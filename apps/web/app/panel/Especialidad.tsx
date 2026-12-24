@@ -19,19 +19,21 @@ export function faltaEspecialidad(c: Ctx, id: string): Partial<Fila> | null {
   const x = de(c, id);
   if (!x) return null;
   const P = x.pasada || x.oculto ? null : faltaPermiso(c, id); // donde lo escrito a mano ya pide el permiso del negocio: se dicen las dos cosas, y lleva a Tus licencias
-  if (x.fija) return { m: c.E2(`ERA DE ${x.fija.es.toUpperCase()}, QUE PIDE PERMISO · NO SALE EN TU PÁGINA`, `IT WAS ${(x.fija.en || x.fija.es).toUpperCase()}, WHICH NEEDS A PERMIT · NOT ON YOUR PAGE`), mFg: "var(--tl-danger)",
-    acts: [{ l: c.E2("Qué puedes hacer", "What you can do"), v: "secondary", icon: "info", onClick: () => c.det(`esp:${id}`) }, ...(faltaPermiso(c, id)?.acts ?? [])] };
-  if (P) return { m: c.E2("SIN ESPECIALIDAD · FALTA TU PERMISO · NO SALE EN TU PÁGINA", "NO SPECIALTY · PERMIT NEEDED · NOT ON YOUR PAGE"), mFg: "var(--tl-danger)", acts: [{ l: c.E2("Escoger especialidad", "Pick specialty"), v: "secondary", icon: "edit", onClick: () => c.det(`esp:${id}`) }, ...(P.acts ?? [])] };
+  if (x.fija) return { m: x.revision ? c.E2(`ERA DE ${x.fija.es.toUpperCase()}, EN REVISIÓN · NO SALE EN TU PÁGINA`, `IT WAS ${(x.fija.en || x.fija.es).toUpperCase()}, UNDER REVIEW · NOT ON YOUR PAGE`)
+    : c.E2(`ERA DE ${x.fija.es.toUpperCase()}, QUE PIDE PERMISO · NO SALE EN TU PÁGINA`, `IT WAS ${(x.fija.en || x.fija.es).toUpperCase()}, WHICH NEEDS A PERMIT · NOT ON YOUR PAGE`), mFg: "var(--tl-danger)",
+    acts: [{ l: c.E2("Qué puedes hacer", "What you can do"), v: "secondary", icon: "info", onClick: () => c.det(`esp:${id}`) }, ...(x.revision ? [] : faltaPermiso(c, id)?.acts ?? [])] };
+  if (P) return { m: c.d.enRevision.includes(id) ? c.E2("SIN ESPECIALIDAD · EN REVISIÓN · NO SALE EN TU PÁGINA", "NO SPECIALTY · UNDER REVIEW · NOT ON YOUR PAGE") : c.E2("SIN ESPECIALIDAD · FALTA TU PERMISO · NO SALE EN TU PÁGINA", "NO SPECIALTY · PERMIT NEEDED · NOT ON YOUR PAGE"), mFg: "var(--tl-danger)", acts: [{ l: c.E2("Escoger especialidad", "Pick specialty"), v: "secondary", icon: "edit", onClick: () => c.det(`esp:${id}`) }, ...(P.acts ?? [])] };
   return { m: estado(c, x), mFg: x.oculto || x.pasada ? "var(--tl-danger)" : undefined, acts: [{ l: c.E2("Escoger especialidad", "Pick specialty"), v: "secondary", icon: "edit", onClick: () => c.det(`esp:${id}`) }] };
 }
 /* «Lo que falta»: un punto para todos los publicados, no uno por servicio. */
 export function faltaEspecialidades(c: Ctx, antes: Bloque[] = [] /* lo demás de «Lo que falta»: van juntos bajo un solo rótulo */): Bloque[] {
-  const L = c.d.especialidad.faltan.filter((x) => !x.oculto && x.vence);
+  const L = c.d.especialidad.faltan.filter((x) => !x.oculto && !x.fija && (x.vence || x.pasada)); // el mismo criterio que cuenta el equipo (especialidadAdmin)
   if (!L.length) return antes;
   const otras = antes.flatMap((b) => (b.type === "rows" ? b.items : []));
-  const fuera = L.filter((x) => x.pasada).length, n = L.length, v = L.filter((x) => !x.pasada).map((x) => x.vence!).sort()[0];
+  const fuera = L.filter((x) => x.pasada).length, n = L.length, v = L.filter((x) => !x.pasada && x.vence).map((x) => x.vence!).sort()[0];
   return [{ type: "rows", k: c.E2("LO QUE FALTA", "WHAT’S LEFT"), items: [...otras, { icon: "scissors", t: n === 1 ? c.E2("Escoge la especialidad de 1 servicio", "Pick the specialty of 1 service") : c.E2(`Escoge la especialidad de ${n} servicios`, `Pick the specialty of ${n} services`),
-    s: v ? c.E2(`Tienes hasta el ${dia(c, v)}. Después ${n === 1 ? "deja" : "dejan"} de salir en tu página; lo ya reservado sigue.`, `You have until ${dia(c, v)}. After that ${n === 1 ? "it stops" : "they stop"} showing on your page; existing bookings stay.`)
+    s: v && fuera ? c.E2(`${fuera} ya no ${fuera === 1 ? "sale" : "salen"} en tu página; para lo demás tienes hasta el ${dia(c, v)}. Lo ya reservado sigue.`, `${fuera} no longer on your page; for the rest you have until ${dia(c, v)}. Existing bookings stay.`)
+      : v ? c.E2(`Tienes hasta el ${dia(c, v)}. Después ${n === 1 ? "deja" : "dejan"} de salir en tu página; lo ya reservado sigue.`, `You have until ${dia(c, v)}. After that ${n === 1 ? "it stops" : "they stop"} showing on your page; existing bookings stay.`)
       : c.E2(`${fuera === 1 ? "Ya no sale" : "Ya no salen"} en tu página hasta que la escojas. Lo ya reservado sigue.`, "Not on your page until you pick it. Existing bookings stay."),
     chev: true, onClick: () => c.det(n === 1 ? `esp:${L[0]!.id}` : "esp:lista") }] }];
 }
@@ -47,9 +49,11 @@ export function especialidadDetalle(c: Ctx, id: string): Sec {
   if (!x) return { ed: null, blocks: [{ type: "head", eye: E2("SERVICIOS", "SERVICES"), t: E2("Especialidad", "Specialty"), onBack: cerrar }, { type: "note", tone: "ok", icon: "check", t: E2("Este servicio ya tiene su especialidad.", "This service already has its specialty.") }] };
   if (x.fija) return { ed: null, blocks: [
     { type: "head", eye: E2("ESPECIALIDAD", "SPECIALTY"), t: E2(`«${bi(x.name)}» no sale en tu página`, `“${bi(x.name)}” is not on your page`), onBack: cerrar },
-    { type: "note", tone: "warn", icon: "law", t: E2(`Era de ${bi(x.fija)}, que pide un permiso que hoy no tienes vigente, y tu negocio ya no tiene esa especialidad. Por eso no se pasa a otra. Si es otro servicio, créalo de nuevo con su especialidad. Si es este, renueva el permiso: verificado, podrás escogerle otra.`,
-      `It belonged to ${bi(x.fija)}, which needs a permit you don’t have current, and your business no longer has that specialty. That is why it can’t be moved to another one. If it is a different service, create it again with its specialty. If it is this one, renew the permit: once verified, you can pick another.`) },
-    { type: "acts", items: [{ l: E2("Crear otro servicio", "Create another service"), v: "primary", icon: "plus", onClick: () => c.det(c.ofi ? "of:new" : "svc:new") }, ...(c.d.lic ? [{ l: E2("Tus licencias", "Your licenses"), v: "secondary" as const, icon: "law", onClick: () => c.go("pag", "lic") }] : [])] }] };
+    { type: "note", tone: "warn", icon: "law", t: x.revision ? E2(`Era de ${bi(x.fija)}, que está en revisión, y tu negocio ya no tiene esa especialidad. No se pasa a otra y ninguna licencia lo cambia. Si es otro servicio, créalo aparte con su especialidad.`,
+      `It belonged to ${bi(x.fija)}, which is under review, and your business no longer has that specialty. It can’t be moved to another one and no license changes that. If it is a different service, create it separately with its specialty.`)
+      : E2(`Era de ${bi(x.fija)}, que pide ${x.pide ? bi(x.pide) : "un permiso"}, y hoy no lo tienes verificado. Tu negocio ya no tiene esa especialidad, y por eso no se pasa a otra. Si es otro servicio, créalo aparte con su especialidad. Con ese permiso verificado podrás escogerle otra.`,
+      `It belonged to ${bi(x.fija)}, which needs ${x.pide ? bi(x.pide) : "a permit"}, and you don’t have it verified. Your business no longer has that specialty, so it can’t be moved to another one. If it is a different service, create it separately with its specialty. With that permit verified, you can pick another.`) },
+    { type: "acts", items: [{ l: E2("Crear otro servicio", "Create another service"), v: "primary", icon: "plus", onClick: () => c.det(c.ofi ? "of:new" : "svc:new") }, ...(c.d.lic && !x.revision ? [{ l: E2("Tus licencias", "Your licenses"), v: "secondary" as const, icon: "law", onClick: () => c.go("pag", "lic") }] : [])] }] };
   const publicar = c.ui.espPub === id, sale = !x.oculto && !x.pasada && !c.d.sinPermiso.includes(id);
   const poner = (o: { id: string; name: { es: string; en: string } }) => { if (!c.pending) void c.run(() => servicioEspecialidad(c.d.id, id, o.id, publicar), (r) => (r?.aviso ? E2(r.aviso.es, r.aviso.en) : E2(`Listo: es de ${o.name.es}.`, `Done: it belongs to ${o.name.en || o.name.es}.`)), cerrar); };
   const conf = sale ? X.opciones.find((o) => !o.vale && c.ui.espConf === `${id}:${o.id}`) : undefined;

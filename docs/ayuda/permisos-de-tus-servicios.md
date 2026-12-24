@@ -37,7 +37,9 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 | Un servicio dice **Sin especialidad** | Una de tus especialidades pide permiso, así que cada servicio dice de cuál es. Toca **Escoger especialidad** y elige una de las de tu negocio. Uno nuevo, o que vuelves a mostrar, queda guardado y sale al escogerla. |
 | Ya estaba publicado y no tiene especialidad | Sigue saliendo hasta la fecha que dice (30 días). Después deja de salir hasta que la escojas. Lo ya reservado sigue. |
 | Tu negocio deja una especialidad | Los servicios que eran de esa quedan **sin especialidad**, con el mismo plazo. Quitarla y volver a ponerla no da más días. |
-| Dejaste una especialidad que **pide permiso** y no lo tienes vigente | Ese servicio no sale y no se pasa a otra. Si es otro servicio, créalo de nuevo; si es el mismo, renueva el permiso y podrás escogerle otra. |
+| Dejaste una especialidad que **pide permiso** y no lo tienes vigente | Ese servicio no sale y no se pasa a otra. Si es otro servicio, créalo aparte. Con ese permiso verificado podrás escogerle otra. |
+| Dejaste una especialidad que está **en revisión** | Ese servicio no sale, no se pasa a otra y ninguna licencia lo cambia. Si es otro servicio, créalo aparte. |
+| En **Profesionales**, o si todas tus especialidades piden permiso, tu negocio deja la especialidad de un servicio | Sin tu permiso verificado, ese servicio deja de salir ese mismo día, sin los 30 días. Te avisamos y queda en **Lo que falta** hasta que le escojas otra. |
 | Ofreces servicios de **abogado** o de **inmigración** | Basta la licencia verificada del negocio o la de una persona activa de tu equipo. Si esa persona sale del equipo, deja de contar. |
 
 **Avisos:** te avisamos 30, 7 y 1 día antes de que venza, y el día que vence. Si le falta la fecha, te avisamos al empezar el plazo, 7 días antes de que termine y al pasar. Con 60 días o menos ya puedes tocar **Ya la renové**: tus servicios no dejan de salir mientras la revisamos.
@@ -92,7 +94,9 @@ Only the license To’Latino finds in the official registry counts. What needs a
 | A service says **No specialty** | One of your specialties needs a permit, so each service says which one it belongs to. Tap **Pick specialty** and choose one of your business’s. A new one, or one you show again, stays saved and shows once you pick it. |
 | It was already published and has no specialty | It keeps showing until the date it says (30 days). After that it stops showing until you pick one. Existing bookings stay. |
 | Your business drops a specialty | The services that belonged to it are left with **no specialty**, with the same deadline. Removing it and adding it back doesn’t give more days. |
-| You dropped a specialty that **needs a permit** you don’t have current | That service doesn’t show and can’t be moved to another one. If it is a different service, create it again; if it is the same one, renew the permit and you can pick another. |
+| You dropped a specialty that **needs a permit** you don’t have current | That service doesn’t show and can’t be moved to another one. If it is a different service, create it separately. With that permit verified, you can pick another. |
+| You dropped a specialty that is **under review** | That service doesn’t show, can’t be moved to another one, and no license changes that. If it is a different service, create it separately. |
+| In **Professionals**, or if all your specialties need a permit, your business drops a service’s specialty | Without your permit verified, that service stops showing that same day, without the 30 days. We let you know and it stays in **What’s left** until you pick another. |
 | You offer **lawyer** or **immigration** services | The business’s verified license is enough, or that of one active person on your team. If that person leaves the team, it stops counting. |
 
 **Notices:** we let you know 30, 7 and 1 day before it expires, and the day it expires. If its date is missing, we let you know when the period starts, 7 days before it ends and when it ends. With 60 days or less you can already tap **I renewed it**: your services keep showing while we check it.

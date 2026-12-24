@@ -30,7 +30,9 @@ insert into config_keys (key, min, max, def, unit, section, label, help, editabl
 on conflict (key) do nothing;
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, title, body) values
   ('biz_especialidad', 'biz', null, false, 'nunca', true, false, '{"es":"Escoge la especialidad de tus servicios","en":"Pick the specialty of your services"}',
-   '{"es":"En {negocio} falta escoger la especialidad de {cuantos}. Sin ella, salen en tu página solo hasta el {fecha}. Lo ya reservado sigue.","en":"At {negocio}, {cuantos} still need a specialty. Without it, they show on your page only until {fecha}. Existing bookings stay."}')
+   '{"es":"En {negocio} falta escoger la especialidad de {cuantos}. Sin ella, en tu página solo hasta el {fecha}. Lo ya reservado sigue.","en":"At {negocio}, {cuantos} still need a specialty. Without it, on your page only until {fecha}. Existing bookings stay."}'),
+  ('biz_especialidad_fuera', 'biz', null, false, 'nunca', true, false, '{"es":"Servicios que ya no salen en tu página","en":"Services no longer on your page"}',
+   '{"es":"En {negocio} falta escoger la especialidad de {cuantos}. Fuera de tu página hasta que la escojas. Lo ya reservado sigue.","en":"At {negocio}, {cuantos} still need a specialty. Off your page until you pick it. Existing bookings stay."}')
 on conflict (key) do nothing;
 
 create or replace function especialidad_falta_en(p_module text, p_kind text, p_subcategory text, p_subs text[]) returns boolean language sql immutable as $$
@@ -65,7 +67,8 @@ declare subs text[]; suya text;
 begin
   if pg_has_role(current_user, (select c.relowner from pg_class c where c.oid = 'items'::regclass), 'member') then return new; end if;
   if not servicio_sin_especialidad(new.business_id, new.module, new.svc_kind, new.subcategory_id) then new.falta_especialidad := false; return new; end if;
-  if especialidad_se_cambia(new.business_id, new.template_id, new.subcategory_id, new.created_at) then
+  -- Solo se pone sola a lo que no trae un cambio de especialidad: a quien la está moviendo (fusionar y separar) no se le cambia el destino.
+  if (tg_op = 'INSERT' or new.subcategory_id is null or new.subcategory_id is not distinct from old.subcategory_id) and especialidad_se_cambia(new.business_id, new.template_id, new.subcategory_id, new.created_at) then
     select b.subcategory_ids into subs from businesses b where b.id = new.business_id;
     select x.id into suya from service_templates t cross join lateral (select t.subcategory_id as id union all select m.into_id from subcategory_merges m where m.from_id = t.subcategory_id and m.undone_at is null) x
      where t.id = new.template_id and x.id = any (subs) limit 1;
@@ -104,10 +107,13 @@ create or replace function especialidades_pendientes(p_tope integer) returns set
   with s as materialized (select subcategorias_en_permiso() as v),
        n as materialized (select b.id, b.subcategory_ids as subs from businesses b where b.status = 'active' and b.subcategory_ids && (select v from s)),
        m as materialized (select n.id, bool_or(not i.falta_especialidad and i.subcategory_id is not null) as dejada, bool_or(not i.falta_especialidad) as nueva,
-                                 bool_or(i.falta_especialidad_aviso_at is null and especialidad_se_cambia(i.business_id, i.template_id, i.subcategory_id, i.created_at)) as aviso
+                                 bool_or(i.falta_especialidad_aviso_at is null and especialidad_se_cambia(i.business_id, i.template_id, i.subcategory_id, i.created_at)) as aviso,
+                                 -- donde no hay plazo (negocio_en_permiso), lo que tenía una que el negocio dejó y ya no sale: también se avisa
+                                 bool_or(i.falta_especialidad_aviso_at is null and i.subcategory_id is not null and especialidad_se_cambia(i.business_id, i.template_id, i.subcategory_id, i.created_at) and not especialidad_a_tiempo(i.id)) as fuera
                             from n join items i on i.business_id = n.id where i.sell and i.removed_at is null and especialidad_falta_en(i.module, i.svc_kind, i.subcategory_id, n.subs) group by n.id)
   select x.id from (
-    select m.id from m where m.dejada or ((m.nueva or (m.aviso and exists (select 1 from business_members d where d.business_id = m.id and d.status = 'active' and d.kind = 'owner'))) and not negocio_en_permiso(m.id))
+    select m.id from m where m.dejada or (m.nueva and not negocio_en_permiso(m.id))
+        or ((m.fuera or (m.aviso and not negocio_en_permiso(m.id))) and exists (select 1 from business_members d where d.business_id = m.id and d.status = 'active' and d.kind = 'owner'))
     union
     select i.business_id from items i join businesses b on b.id = i.business_id
      where i.falta_especialidad and i.sell and i.removed_at is null and not (b.subcategory_ids && (select v from s) and especialidad_falta_en(i.module, i.svc_kind, i.subcategory_id, b.subcategory_ids))) x

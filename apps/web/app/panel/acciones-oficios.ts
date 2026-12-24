@@ -155,7 +155,7 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     }
     aviso = (await revisarEscritos(c, a.negocio.id, [itemId === "new" ? nuevoId : itemId])).aviso; // 1146 · lo escrito a mano, contra el catálogo
     const idG = itemId === "new" ? nuevoId : itemId;
-    if (p?.visible !== false && (await faltaEscoger(c, idG))) { escoger = idG; aviso ??= ESCOGER; } // S-91 · la base lo guardó sin salir (1263)
+    if (p?.visible !== false && (await faltaEscoger(c, a.negocio.id, idG))) { escoger = idG; aviso ??= ESCOGER; } // S-91 · la base lo guardó sin salir (1263)
     await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, cobra: x.k, precio: usd(x.cents), ...(gratis ? { gratis: true } : {}), dura: x.a.days ? `${x.a.days[0]}–${x.a.days[1]} días` : x.dur ? `${x.dur} min` : "—", ...(sub ? { especialidad: sub } : {}) });
     return null;
   });

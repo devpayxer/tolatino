@@ -184,7 +184,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     for (const [k, v] of suyos2) await c.query(`insert into staff_services (member_id, item_id, price_cents) values ($1, $2, $3) on conflict (member_id, item_id) do update set price_cents = case when $4::boolean then excluded.price_cents else staff_services.price_cents end`,
       [k, id, !sillas2 || v == null ? null : sillasP.get(k) ?? 0, gratis || (sillas2 && v != null)]);
     aviso = (await revisarEscritos(c, a.negocio.id, [id])).aviso; // 1146 · lo escrito a mano, contra el catálogo
-    if (p?.visible !== false && (await faltaEscoger(c, id))) { escoger = id; aviso ??= ESCOGER; } // S-91 · la base lo guardó sin salir (1263)
+    if (p?.visible !== false && (await faltaEscoger(c, a.negocio.id, id))) { escoger = id; aviso ??= ESCOGER; } // S-91 · la base lo guardó sin salir (1263)
     await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, precio: usd(cents2), ...(gratis ? { gratis: true } : {}), dura: `${dur} min` });
     return null;
   });
@@ -207,7 +207,7 @@ export async function servicioVisible(negocio: string, itemId: string, visible: 
       if (x && !tienePrecio(x.cat, x.k, x.cents, x.dur, x.a, x.gratis)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
     }
     await c.query(`update items set sell = $3, updated_at = now() where id = $2 and business_id = $1 and module = 'svc' and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [a.negocio.id, itemId, !!visible]);
-    if (visible && (await faltaEscoger(c, itemId))) return { ok: true, aviso: ESCOGER, escoger: itemId }; // S-91 · la base no lo publica sin su especialidad (1263)
+    if (visible && (await faltaEscoger(c, a.negocio.id, itemId))) return { ok: true, aviso: ESCOGER, escoger: itemId }; // S-91 · la base no lo publica sin su especialidad (1263)
     await auditar(c, a, visible ? "servicio.mostrar" : "servicio.ocultar", null, { servicio: itemId });
     return null;
   });

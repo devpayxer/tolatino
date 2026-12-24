@@ -115,8 +115,28 @@ async function base() {
         const P = (await app(() => ES.especialidadPanel(NEG, C))).faltan.find((x) => x.id === v); ok(P?.fija?.es && !P.vence, '3 · el panel dice de cuál era', P);
         if (t) { await q(`update items set template_id = $2 where id = $1::bigint`, [t, tpl.id]); await app(() => AS.servicioVisible(NEG, t, false)); r = await app(() => AS.servicioVisible(NEG, t, true)); f = await fila(t); ok(r.escoger === t && f.sub === CTL && !f.sell, '3 · ni sola por su plantilla', [r, f]); }
         await deshecho(async () => { await subs([N2]); await app(() => AS.servicioVisible(NEG, v, false)); await app(() => AS.servicioVisible(NEG, v, true)); f = await fila(v); ok(f.sub === CTL && !f.sale, '3 · ni sola cuando queda una', f); });
-        await deshecho(async () => { await q(`update subcategory_controls set control = 'abogado', license_need = null, reason = jsonb_build_object('es', 'Prueba', 'en', 'Test') where subcategory_id = $1`, [CTL]); const w = await viejo(CTL); r = await escoge(w, N1, true); ok(!r.ok && (await fila(w)).sub === CTL, '3 · ni la que está en revisión', r); });
+        await deshecho(async () => { await q(`update subcategory_controls set control = 'abogado', license_need = null, reason = jsonb_build_object('es', 'Prueba', 'en', 'Test') where subcategory_id = $1`, [CTL]); const w = await viejo(CTL); r = await escoge(w, N1, true); const R = (await app(() => ES.especialidadPanel(NEG, C))).faltan.find((x) => x.id === w);
+          ok(!r.ok && (await fila(w)).sub === CTL && /en revisión/.test(r.mensaje.es) && /ninguna licencia/.test(r.mensaje.es) && !/verificado/.test(r.mensaje.es) && R.revision && !R.pide, '3 · ni la que está en revisión, y no le promete que una licencia la abra', [r, R]); });
+        r = await escoge(v, N1); ok(/Con ese permiso verificado/.test(r.mensaje.es) && !P.revision && P.pide?.es, '3 · le dice qué permiso le abre la puerta', [r, P]);
         await licencia(5); r = await escoge(v, N1, true); f = await fila(v); ok(r.ok && f.sub === N1 && f.sale, '3 · con el permiso vigente, sí', [r, f]);
+      });
+      await deshecho(async () => { // un servicio de otro negocio no se pregunta ni se contesta
+        const mio = NEG, x = (await guarda(T)).id; ok(await ES.faltaEscoger(C, mio, x) && !(await ES.faltaEscoger(C, 'barberia-el-primo', x)), '1 · faltaEscoger solo mira los del negocio');
+        NEG = 'barberia-el-primo'; try { const z = await app(() => AS.servicioVisible(NEG, x, true)); ok(!z.escoger && !(await fila(x)).sell, '1 · «mostrar» con el id de otro negocio no lo toca ni pide nada de él', z); } finally { NEG = mio; }
+      });
+      await deshecho(async () => { // Fusionar especialidades no cambia el destino ni le quita el control a lo que el negocio ya no tiene
+        const E = (await v1(`select s.id from subcategorias_vivas s where s.category_id = $1 and s.id <> all ($2::text[]) order by s.sort desc, s.id limit 1`, [cat, T.S])).id; await q(`delete from subcategory_controls where subcategory_id = $1`, [E]);
+        const funde = (a1, b1) => app(() => C.query(`select catalogo_fusionar($1, $2, $3::uuid, 'Prueba')`, [a1, b1, yo])).then(() => 'pasó', (e) => e.constraint);
+        await deshecho(async () => { const v = await viejo(E); await subs([CTL]); await licencia(5); const x = await funde(E, N2); f = await fila(v); ok(x === 'pasó' && f.sub === N2, '3 · fusionar deja el servicio en la especialidad que lo recibe, no en la única del negocio', [x, f]); });
+        await deshecho(async () => { const v = await viejo(CTL); await subs([N1]); await q(`insert into subcategory_controls (subcategory_id, control, license_need) values ($1, 'permiso', $2)`, [N1, K.clase]); const x = await funde(CTL, E); f = await fila(v); ok(x === 'subcategory_merges_control' && f.sub === CTL && !f.sale, '3 · fusionar la que pide permiso en una que no lo pide se rechaza', [x, f]); });
+        await deshecho(async () => { const v = await viejo(CTL); await subs([N1, N2]); for (const z of [N1, E]) await q(`insert into subcategory_controls (subcategory_id, control, license_need) values ($1, 'permiso', $2)`, [z, K.clase]); const x = await funde(CTL, E); f = await fila(v);
+          ok(x === 'pasó' && f.sub === E && !f.sale, '3 · y en otra que pide lo mismo, sigue pidiéndolo', [x, f]); r = await escoge(v, N2, true); ok(!r.ok && !(await fila(v)).sale, '3 · y tampoco se pasa a una sin control después', r); });
+      });
+      if (todas) await deshecho(async () => { // sin plazo: la que el negocio dejó se oculta al momento, y el dueño se entera
+        const v = await viejo(N1); ok((await fila(v)).sale, '2 · Profesionales: con su especialidad sin control, sale'); await subs([CTL, N2]); f = await fila(v); ok(!f.sale && f.sell, '2 · Profesionales: el negocio la deja y se oculta en el acto', f);
+        avisos.length = 0; await app(() => ES.barrerEspecialidades()); await app(() => ES.barrerEspecialidades()); const mios = avisos.filter((x) => x.b === NEG); ok(mios.length === 1 && mios[0].k === 'biz_especialidad_fuera', '2 · Profesionales: un aviso, el de «ya no sale»', mios);
+        const X = (await app(() => ES.especialidadPanel(NEG, C))).faltan.find((x) => x.id === v), D = await app(() => ES.especialidadAdmin(NEG)); ok(X.pasada && !X.vence && !X.fija && D?.fuera >= 1 && D.fuera === D.n && D.vence === null, '2 · Profesionales: el panel y el equipo lo cuentan como fuera', [X, D]);
+        r = await escoge(v, N2); ok(r.ok && (await fila(v)).sale, '2 · Profesionales: escogida otra, vuelve a salir', r);
       });
       if (!todas) await deshecho(async () => { // sin dueño: no se da por avisado
         await q(`update business_members set status = 'removed' where business_id = $1`, [NEG]); const v = await viejo(); avisos.length = 0; await app(() => ES.barrerEspecialidades());
@@ -187,6 +207,18 @@ async function pantalla() {
     const q = sql(`select subcategory_id from items where id = ${viejo}`), cuantas = sql(`select count(*) from audit_entries where action = 'servicio.especialidad' and target_id = '${id}' and after->>'servicio' = '${viejo}'`); ok([N1, N2].includes(q) && cuantas === '1', `3 · dos pestañas a la vez: gana una sola (${q}) y queda una sola en la auditoría (${cuantas})`);
     await x.goto(`${B}/panel/${id}/hoy`); ok(await espera(x, 'Escoge la especialidad de 1 servicio'), '2 · y «Lo que falta» baja a uno'); await x.waitForTimeout(600); await x.screenshot({ path: `${OUT}s91-lo-que-falta-esc.png` });
     await x.goto(`${B}/panel/${id}/vendes/servicios`); ok(await espera(x, 'SIN ESPECIALIDAD · SALE HASTA EL'), '2 · en Servicios dice hasta cuándo sale'); await x.screenshot({ path: `${OUT}s91-servicios-esc.png` });
+    // Todo en permiso: la fila dice las dos cosas; lo de una especialidad que ya no tiene, «ya no sale» en Lo que falta
+    const foto = async (n, sufijo = '') => { for (const [z, q2] of [[p, 'tel'], [x, 'esc']]) { if (z !== p) await z.goto(p.url()); await z.waitForTimeout(1200); await z.screenshot({ path: `${OUT}s91-${n}-${q2}${sufijo}.png`, fullPage: q2 === 'tel' }); } };
+    sql(`update businesses set subcategory_ids = array['${CTL}'] where id = '${id}'`); await p.goto(`${B}/panel/${id}/vendes/servicios`);
+    ok(await espera(p, 'SIN ESPECIALIDAD · FALTA TU PERMISO · NO SALE EN TU PÁGINA') && (await p.getByText('Ver el permiso que falta').count()) > 0, '2 · todo en permiso: dice que falta la especialidad y el permiso, y lleva a Tus licencias'); await foto('todo-en-permiso');
+    await p.goto(`${B}/panel/${id}/hoy`); ok(await espera(p, 'Escoge la especialidad de 2 servicios') && await espera(p, 'Ya no salen en tu página hasta que la escojas') && !(await texto(p)).includes('Tienes hasta el'), '2 · «Lo que falta» dice «ya no salen», sin plazo'); await foto('ya-no-sale');
+    // La que tenía pide permiso, o está en revisión, y el negocio ya no la tiene: la hoja dice lo que de verdad puede hacer
+    const REV = 'NEG-BELL-36', conSub = (es, s) => { const i = pon(es, true); sql(`update items set subcategory_id = '${s}' where id = ${i}`); return i; }, iP = conSub('Cejas de antes', CTL), iR = conSub('Otro de antes', REV);
+    sql(`update businesses set subcategory_ids = array['${N1}','NEG-BELL-31'] where id = '${id}'`);
+    await p.goto(`${B}/panel/${id}/vendes/servicios?det=esp:${iP}`); ok(await espera(p, '«Cejas de antes» no sale en tu página') && await espera(p, 'Con ese permiso verificado podrás escogerle otra') && await espera(p, 'Tus licencias'), '3 · la hoja de «no se pasa a otra» dice el permiso y lleva a Tus licencias'); await foto('no-se-pasa');
+    await p.goto(`${B}/panel/${id}/vendes/servicios?det=esp:${iR}`); ok(await espera(p, 'ninguna licencia lo cambia') && !(await texto(p)).includes('Con ese permiso verificado'), '3 · en revisión, no le promete que una licencia la abra'); await foto('en-revision');
+    await p.goto(`${B}/panel/${id}/vendes/servicios`); ok(await espera(p, 'EN REVISIÓN · NO SALE EN TU PÁGINA') && await espera(p, 'QUE PIDE PERMISO · NO SALE EN TU PÁGINA'), '3 · y cada fila dice su caso');
+    sql(`update businesses set subcategory_ids = array['${CTL}','${N1}','${N2}'] where id = '${id}'`);
     const c3 = await br.newContext(ESC); await medios(c3); const e = await c3.newPage(); await entrarComo(e, '5705550199', { nombre: 'Ana', apellido: 'Prueba' }); await e.goto(`${B}/admin/negocios/${id}?tab=vende`); ok(await espera(e, 'Servicios publicados sin especialidad: 1'), '2 · el equipo lo ve en la ficha del negocio');
   } finally {
     sql(`update categories set catalog_on = ${antes === 't'} where id = 'NEG-BELL'`); sql(`update businesses set status = 'hidden' where id = '${id}'`); await br.close();
