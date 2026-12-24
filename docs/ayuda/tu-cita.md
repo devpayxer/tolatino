@@ -48,6 +48,9 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 | Una visita a tu casa (o a tu carro) está «Lista» y nadie la cierra | A las 48 horas se cierra sola, como si hubieras tocado **Todo bien**: se cobra solo lo que aprobaste y vuelve lo que sobró. Los dos reciben un aviso. Si pediste ayuda, no se cierra hasta resolverla. |
 | Tu carro está listo en el taller | No se cierra sola: se cierra cuando lo recoges. |
 | Cambias la hora | Pasa a la nueva; si el negocio no acepta el cambio, sigues con tu cita actual. |
+| Al cambiarla en Belleza eliges a otra persona o cambias la nota | Se guarda lo que ves en «Revisa y envía»: la hora, la persona y la nota. Si el cambio lo acepta el negocio, ve las tres cosas antes de contestar; mientras tanto, tu cita sigue igual. |
+| Quieres pasar la cita a otra persona del equipo | Solo si cobra lo mismo y pide el mismo depósito. Con sillas rentadas no se puede: cancela y pide otra. La pantalla te dice a quién no y por qué. |
+| La persona que elegiste ya no recibe citas | No la cambiamos por otra: te avisamos y eliges tú. |
 | Cambias la hora cuando ya sería tarde para cancelar | Lo acepta el negocio, aunque confirme al instante. Mientras contesta, tu cita sigue a su hora. |
 | Cambias la hora de una cita de Auto o de Hogar | Igual: eliges solo el día y la hora (o la franja de llegada de 2 horas, si van a donde estás). El precio, el depósito, el vehículo o la casa y lo que ya dijiste no se tocan. |
 | El negocio cancela tu cita confirmada | Vuelve todo lo que pagaste en la app, aunque falte poco o ya vaya en camino. Te llega un aviso y tu cita dice el motivo. Una visita de tu plan se repone una semana después (o la siguiente, si ese día está cerrado). Si el plan está en pausa o el negocio ya no recibe nada nuevo, no se repone sola. |
@@ -129,6 +132,9 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | A visit to your home (or your car) is «Ready» and nobody closes it | After 48 hours it closes on its own, as if you had tapped **All good**: only what you approved is charged and what was left goes back. Both get a notification. If you asked for help, it does not close until that is solved. |
 | Your car is ready at the shop | It does not close on its own: it closes when you pick it up. |
 | You change the time | It moves to the new one; if the business does not accept the change, you keep your current appointment. |
+| While changing it in Beauty you pick someone else or edit the note | We save what you see in “Review and send”: the time, the person and the note. If the business has to accept the change, it sees all three before answering; meanwhile, your booking stays the same. |
+| You want to move the booking to someone else on the team | Only if they charge the same and ask for the same deposit. With rented chairs it is not possible: cancel and book again. The screen tells you who is not available and why. |
+| The person you picked no longer takes bookings | We do not swap them for someone else: we tell you and you choose. |
 | You change the time of an Auto or Home booking | The same: you pick only the day and the time (or the 2-hour arrival window, if they come to you). The price, the deposit, the vehicle or home and what you already told them stay as they are. |
 | The business cancels your confirmed appointment | Everything you paid in the app comes back, even at the last minute or if they were on the way. You get a notification and your booking shows the reason. A visit from your plan is replaced one week later. |
 | The business proposes another time for a confirmed appointment | Your appointment keeps its time. If you accept, it changes and the deposit moves to the new one; if you say no, or do not answer in time, nothing changes. You have 24 hours, and never past your appointment time or the proposed one. |

@@ -2,7 +2,7 @@ import { cambioTarde } from "@/lib/cambio-cita";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
-import { citasPublica, citaVista, idCita } from "@/lib/citas";
+import { citasPublica, citaVista, idCita, personasAlCambiar } from "@/lib/citas";
 import { paginaCambiar } from "@/lib/cambio-cita";
 import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { askServicio, edadMinima, subsDeNota } from "@/lib/catalogo-sub";
@@ -24,7 +24,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (cv && (cv.salud || cv.pro)) redirect(`/cita/${cv.numero}`);
   const cambiar = cv && cv.negocio.id === id && (cv.st === "pend" || cv.st === "ok") ? cv : null;
   if (sp.cambiar && !cambiar) redirect(u ? `/cita/${sp.cambiar}` : `/entrar?volver=${encodeURIComponent(`/n/${id}/cita?cambiar=${sp.cambiar}`)}`);
-  const cp = await citasPublica(id, u?.id ?? null, u && cambiar ? await idCita(u.id, cambiar.numero) : null);
+  const op = u && cambiar ? await idCita(u.id, cambiar.numero) : null, cp = await citasPublica(id, u?.id ?? null, op);
   if (!cp) notFound();
   if (cambiar) { sp.s = cambiar.svcId ?? undefined; sp.o = cambiar.optIdx; sp.a = cambiar.addIds.join(","); sp.con = cambiar.mid ?? undefined; }
   const s = cp.servicios.find((x) => x.id === sp.s);
@@ -33,9 +33,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   for (const par of String(sp.o ?? "").split(",")) { const m = /^([0-2])-([0-4])$/.exec(par); if (m && s.opts[Number(m[1])]?.o[Number(m[2])]) opts[m[1]!] = Number(m[2]); }
   if (s.opts.some((_, gi) => opts[String(gi)] == null)) redirect(`/n/${id}?tab=svc`);
   const adds = String(sp.a ?? "").split(",").filter((a) => cp.extras.some((x) => x.id === a)).slice(0, 10);
-  const hacen = cp.gente.filter((p) => s.hacen.some((h) => h.id === p.id));
-  const con = hacen.some((p) => p.id === sp.con) ? sp.con! : cp.model === "chair" ? null : "any";
-  if (!con) redirect(`/n/${id}?tab=svc`);
+  // BEL-3 · Al cambiar una cita, solo quien la puede tomar con el mismo precio y depósito. BEL-2 · Si la persona pedida ya no está, no se cambia por otra: se vuelve a elegir (con vacío).
+  const otras = op ? await personasAlCambiar(id, s.id, op) : null;
+  const hacen = cp.gente.filter((p) => s.hacen.some((h) => h.id === p.id) && (!otras || otras.van.includes(p.id)));
+  const con = hacen.some((p) => p.id === sp.con) ? sp.con! : sp.con && sp.con !== "any" ? "" : cp.model === "chair" ? null : "any";
+  if (con === null) redirect(`/n/${id}?tab=svc`);
   const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = u && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: [] } : null;
   // S-1 · Lo que pide el perfil de la subcategoría de este servicio, sus preguntas y la edad mínima; al cambiar de hora no se vuelve a preguntar.
@@ -43,7 +45,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <Booking cp={cp} svcId={s.id} pide={pide} edadMin={edadMin} ejemplo={notaEjemplo(subs)} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
       yo={u?.first_name ? { nombre: [u.first_name, u.last_name].filter(Boolean).join(" "), tel: u.phone } : null}
-      cambiar={cambiar ? { numero: cambiar.numero, st: cambiar.st as "pend" | "ok", dep: cambiar.dep, i: cambiar.i, m: cambiar.m, nino: cambiar.para === "kid", tarde: cambioTarde({ status: cambiar.st === "ok" ? "confirmed" : "pending", mins: cambiar.mins }, cambiar.cxh) } : null} />
+      cambiar={cambiar ? { numero: cambiar.numero, st: cambiar.st as "pend" | "ok", dep: cambiar.dep, i: cambiar.i, m: cambiar.m, total: cambiar.total, dur: cambiar.dur, para: cambiar.para, nombre: cambiar.nombre, edad: cambiar.edad, nota: cambiar.nota ?? "", van: otras?.van ?? [], noVan: otras?.noVan ?? [], nino: cambiar.para === "kid", tarde: cambioTarde({ status: cambiar.st === "ok" ? "confirmed" : "pending", mins: cambiar.mins }, cambiar.cxh) } : null} />
   );
 }
 

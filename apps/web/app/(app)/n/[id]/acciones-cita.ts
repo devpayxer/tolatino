@@ -12,7 +12,7 @@ const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NO_ORIGEN: Bi = { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." };
 const limpio = (q: { svc?: unknown; opts?: unknown; adds?: unknown; con?: unknown; i?: unknown }) => ({
-  svc: String(q?.svc ?? ""), con: q?.con === "any" || UUID.test(String(q?.con)) ? String(q.con) : "any", i: Math.max(0, Math.min(13, Math.floor(Number(q?.i)) || 0)),
+  svc: String(q?.svc ?? ""), con: q?.con == null ? "any" : UUID.test(String(q.con)) ? String(q.con) : q.con === "any" ? "any" : "", i: Math.max(0, Math.min(13, Math.floor(Number(q?.i)) || 0)),
   opts: Object.fromEntries(Object.entries(q?.opts && typeof q.opts === "object" ? (q.opts as Record<string, unknown>) : {}).filter(([k, v]) => /^[0-2]$/.test(k) && Number.isInteger(v)).map(([k, v]) => [k, Number(v)])),
   adds: Array.isArray(q?.adds) ? q.adds.map(String).filter((a) => /^\d{1,18}$/.test(a)).slice(0, 10) : [],
 });
@@ -42,7 +42,7 @@ export async function proximasHoras(negocio: string, dur?: number) {
   return proximas(negocio, Math.max(10, Math.min(480, Math.floor(Number(dur)) || 40)));
 }
 
-export async function pedirCita(negocio: string, f: CitaIn): Promise<{ ok: true; numero: string; st: "pend" | "ok"; cambio?: "pend" } | { ok: false; msg: Bi; entrar?: true; tarjeta?: true; hora?: true }> {
+export async function pedirCita(negocio: string, f: CitaIn): Promise<{ ok: true; numero: string; st: "pend" | "ok"; cambio?: "pend" } | { ok: false; msg: Bi; entrar?: true; tarjeta?: true; hora?: true; persona?: true }> {
   if (!(await mismoOrigen())) return { ok: false, msg: NO_ORIGEN };
   const u = await yo();
   if (!u?.first_name) return { ok: false, entrar: true, msg: { es: "Entra para pedir tu cita.", en: "Sign in to book." } };

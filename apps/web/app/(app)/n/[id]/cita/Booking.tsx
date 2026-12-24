@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { refrescar } from "@/lib/nativo/senal";
 import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
-import type { CitasPublica, HorasCita } from "@/lib/citas";
+import type { CitasPublica, HorasCita, PorQueNo } from "@/lib/citas";
 import { subirFoto } from "@/lib/subir-foto";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
@@ -51,7 +51,8 @@ type Pago = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null
 export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadMin, ejemplo }: {
   cp: CitasPublica; svcId: string; inicial: { opts: Record<string, number>; adds: string[]; con: string; i?: number; h?: number }; es: boolean; pago: Pago; yo: { nombre: string; tel: string | null } | null; // C-005 · i/h: día y hora ya elegidos en la ficha nueva
   ejemplo: EjemploNota; pide: AskServicio | null; edadMin: number; // S-1 · fotos y preguntas de la subcategoría del servicio (null = como siempre) y edad mínima (0 = cualquiera)
-  cambiar?: { numero: string; st: "pend" | "ok"; dep: number; i: number; m: number; tarde: boolean; nino: boolean } | null; // «Cambiar» desde Tu cita: el depósito pasa a la nueva hora. tarde: ya no queda sola, la acepta el negocio
+  cambiar?: { numero: string; st: "pend" | "ok"; dep: number; i: number; m: number; tarde: boolean; nino: boolean;
+    total: number; dur: number; para: "me" | "other" | "kid"; nombre: string | null; edad: string | null; nota: string; van: string[]; noVan: { corto: string; por: PorQueNo }[] } | null; // BEL-3 · lo que la cita ya tiene, quién la puede tomar y quién no. «Cambiar» desde Tu cita: el depósito pasa a la nueva hora. tarde: ya no queda sola, la acepta el negocio
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
@@ -59,18 +60,19 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const s = cp.servicios.find((x) => x.id === svcId)!;
   const silla = cp.model === "chair", w = { uno: nm(cp.w.uno), silla: nm(cp.w.silla) };
   const [paso, setPaso] = useState(0);
-  const [con, setCon] = useState(inicial.con);
+  const [con, setCon] = useState(inicial.con); // "" = la persona elegida ya no está y falta elegir otra (BEL-2)
+  const [seFue, setSeFue] = useState<string | null>(inicial.con ? null : E2("Esa persona ya no recibe citas. Elige otra.", "That person no longer takes bookings. Pick someone else."));
   const [i, setI] = useState(inicial.i ?? 0);
   const [h, setH] = useState<number | null>(inicial.h ?? null);
   const [asig, setAsig] = useState<string | null>(null); // con «Cualquiera»: quién queda a esa hora
   const [H, setHoras] = useState<HorasCita | null>(null);
   const [cargando, setCargando] = useState(true);
   const [prox, setProx] = useState<Record<string, { i: number; m: number } | null>>({});
-  const [para, setPara] = useState<"me" | "other" | "kid">(!edadMin && /niñ|kid|child/i.test(s.name.es + s.name.en) ? "kid" : "me");
+  const [para, setPara] = useState<"me" | "other" | "kid">(cambiar ? cambiar.para : !edadMin && /niñ|kid|child/i.test(s.name.es + s.name.en) ? "kid" : "me");
   const [mayor, setMayor] = useState(false), [resps, setResps] = useState<string[]>([]);
-  const [nombre, setNombre] = useState("");
-  const [edad, setEdad] = useState<string | null>(null), [tutor, setTutor] = useState(false);
-  const [nota, setNota] = useState("");
+  const [nombre, setNombre] = useState(cambiar?.nombre ?? "");
+  const [edad, setEdad] = useState<string | null>(cambiar?.edad ?? null), [tutor, setTutor] = useState(false);
+  const [nota, setNota] = useState(cambiar?.nota ?? "");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]);
   const [subiendo, setSubiendo] = useState(false);
   const [sms, setSms] = useState(true);
@@ -83,15 +85,18 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const [alerta, setAlerta] = useState(false);
   const clave = useRef<string>("");
   const V = useVerificacion(es, pago?.modo, pago?.pk);
-  const abierto = useRef(false), llego = useRef(false);
+  const abierto = useRef(false), llego = useRef(!inicial.con);
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => { clave.current = uuid(); }, []);
   useEffect(() => { let vivo = true; void proximasHoras(cp.negocio.id, s.dur).then((x) => { if (vivo) setProx(x); }); return () => { vivo = false; }; }, [cp.negocio.id, s.dur]);
   const q = useMemo(() => ({ svc: s.id, opts: inicial.opts, adds: inicial.adds, con, i }), [s.id, inicial.opts, inicial.adds, con, i]);
+  const otraPersona = (msg: string) => { llego.current = true; setCon(""); setH(null); setAsig(null); setHoras(null); setSeFue(msg); setPaso(0); refrescar(router); };
   useEffect(() => {
+    if (!con) { setHoras(null); setCargando(false); return; }
     let vivo = true; setCargando(true);
     void horasDeCita(cp.negocio.id, q, cambiar?.numero).then((x) => {
       if (!vivo) return;
+      if (x?.seFue) { setCargando(false); otraPersona(E2("Esa persona ya no recibe citas. Elige otra.", "That person no longer takes bookings. Pick someone else.")); return; }
       // Como el prototipo (start: i = próxima hora libre): la primera vez abre en el primer día con horas libres.
       if (!abierto.current) { abierto.current = true; const d = x?.dias.find((z) => !z.off); if (inicial.h == null && x && d && d.i !== q.i && !x.grupos.some((g) => g.sl.some((z) => z.free))) { setI(d.i); return; } }
       // C-005 · La hora elegida en la ficha: si sigue libre, se queda (y con «Cualquiera», quién atiende) y se abre en «Detalles»; si no, se elige otra aquí.
@@ -101,7 +106,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     return () => { vivo = false; };
   }, [cp.negocio.id, q]);
   useEffect(() => {
-    if (!yo) return; let vivo = true;
+    if (!yo || !con) return; let vivo = true;
     void avisameEstado(cp.negocio.id, con, i).then((x) => { if (vivo) setAlerta(x); });
     return () => { vivo = false; };
   }, [cp.negocio.id, con, i, yo]);
@@ -109,10 +114,11 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   // Lo elegido: precio y tiempo con quien atiende (con «Cualquiera», el del local o el de quien queda a esa hora).
   const own = con !== "any" ? con : asig;
   const quien = own ? cp.gente.find((p) => p.id === own) ?? null : null;
-  const P = precio(s, cp.extras, { opts: inicial.opts, adds: inicial.adds }, own);
+  const P0 = precio(s, cp.extras, { opts: inicial.opts, adds: inicial.adds }, own);
+  const P = cambiar ? { cents: cambiar.total, dur: cambiar.dur, ok: true } : P0; // una cita ya hecha guarda su total y su duración
   // CZ (0536) · Lo marcado «Gratis» se dice «Gratis», nunca «$0».
   const dinero = (c: number) => (s.gratis && !c ? E2("Gratis", "Free") : dineroB(c));
-  const dep = Math.min(quien?.dep ?? (silla ? 0 : Math.max(0, ...cp.gente.map((p) => p.dep))), P.cents);
+  const dep = cambiar ? cambiar.dep : Math.min(quien?.dep ?? (silla ? 0 : Math.max(0, ...cp.gente.map((p) => p.dep))), P.cents);
   const auto = (quien ? quien.auto : cp.pol.auto) && !cambiar?.tarde;
   const resp = quien ? quien.resp : cp.pol.resp;
   const who1 = silla && quien ? quien.corto : cp.negocio.nombre;
@@ -128,12 +134,19 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const grupos = (H?.grupos ?? []).map((g) => ({ k: g.k === "m" ? E2("MAÑANA", "MORNING") : g.k === "t" ? E2("TARDE", "AFTERNOON") : E2("NOCHE", "EVENING"), slots: g.sl.map((x) => ({ t: x.l, taken: !x.free })) }));
   const hayLibres = !!H?.grupos.some((g) => g.sl.some((x) => x.free));
   const onSlot = (t: string) => { const x = H?.grupos.flatMap((g) => g.sl).find((z) => z.l === t && z.free); if (x) { setH(x.m); setAsig(x.who ?? null); setError(null); } };
-  const hacen = cp.gente.filter((p) => s.hacen.some((z) => z.id === p.id));
-  const people = !silla && cp.pol.pick && hacen.length > 1 ? hacen.map((p) => { const nx = prox[p.id]; return { id: p.id, name: p.corto, image: p.foto ?? undefined, initials: iniciales(p.nombre), next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
+  const hacen = cp.gente.filter((p) => s.hacen.some((z) => z.id === p.id) && (!cambiar || cambiar.van.includes(p.id)));
+  const dejaElegir = silla || cp.pol.pick, people = dejaElegir && (seFue !== null ? hacen.length > 0 : hacen.length > 1 && (!silla || !!cambiar)) ? hacen.map((p) => { const nx = prox[p.id]; return { id: p.id, name: p.corto, image: p.foto ?? undefined, initials: iniciales(p.nombre), next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
+  // BEL-3 · Al cambiar, a quién no se le ofrece y por qué (si el negocio deja elegir).
+  const nombresDe = (por: PorQueNo) => (cambiar?.noVan ?? []).filter((x) => x.por === por).map((x) => x.corto).join(", ");
+  const porQueNo = !cambiar || !dejaElegir ? [] : [
+    nombresDe("silla") && E2(`No puedes pasarla a ${nombresDe("silla")}: con sillas rentadas, cada quien cobra lo suyo. Para ir con otra persona, cancela esta cita y pide una nueva.`, `You cannot move it to ${nombresDe("silla")}: with rented chairs, each one charges on their own. To see someone else, cancel this booking and book again.`),
+    nombresDe("precio") && E2(`No puedes pasarla a ${nombresDe("precio")}: su precio es distinto al de tu cita.`, `You cannot move it to ${nombresDe("precio")}: their price is different from your booking.`),
+    nombresDe("deposito") && E2(`No puedes pasarla a ${nombresDe("deposito")}: su depósito es distinto al de tu cita.`, `You cannot move it to ${nombresDe("deposito")}: their deposit is different from your booking.`),
+  ].filter(Boolean) as string[];
   const asigN = con === "any" && asig ? cp.gente.find((p) => p.id === asig)?.corto ?? null : null;
   const stfN = !silla && con !== "any" ? cp.gente.find((p) => p.id === con)?.corto ?? null : null;
   const agenda = silla && quien ? E2(`Estas horas son de la agenda de ${quien.corto}. El local puede estar abierto y su ${w.silla.toLowerCase()} ocupada.`, `These times come from ${quien.corto}'s own schedule. The shop can be open while the ${w.silla.toLowerCase()} is busy.`)
-    : people.length ? (con === "any" ? E2(`Con «Cualquiera» ves todas las horas del local${asigN ? `. A esa hora te atiende ${asigN}.` : "; te toca quien esté libre."}`, `With "Anyone" you see every time at the shop${asigN ? `. At that time ${asigN} takes you.` : "; whoever is free takes you."}`) : E2(`Horas de la agenda de ${stfN}.`, `Times from ${stfN}'s schedule.`))
+    : !con ? "" : people.length ? (con === "any" ? E2(`Con «Cualquiera» ves todas las horas del local${asigN ? `. A esa hora te atiende ${asigN}.` : "; te toca quien esté libre."}`, `With "Anyone" you see every time at the shop${asigN ? `. At that time ${asigN} takes you.` : "; whoever is free takes you."}`) : E2(`Horas de la agenda de ${stfN}.`, `Times from ${stfN}'s schedule.`))
       : P.dur >= 180 ? E2(`${who1} atiende a una persona a la vez: solo ves horas en que cabe tu servicio completo.`, `${who1} takes one client at a time: you only see times that fit your full service.`) : "";
   const pFoto = silla && quien ? quien.foto : cp.negocio.foto;
   const whoCard = {
@@ -164,16 +177,16 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
 
   // ── Revisa y envía ──
   const paraL = para === "me" ? (yo?.nombre ?? E2("Tú", "You")) : para === "kid" ? `${nombre || E2("Tu hijo o hija", "Your child")}${edad ? ` · ${edad}${E2(" años", " yrs")}` : ""}` : nombre || E2("Otra persona", "Someone else");
-  const conL = silla && quien ? `${quien.nombre} · ${w.silla.toLowerCase()} ${quien.silla ?? ""}` : stfN ? (cp.gente.find((p) => p.id === con)?.nombre ?? stfN) : people.length ? `${E2("Cualquiera", "Anyone")}${asigN ? ` · ${asigN}` : ""}` : cp.negocio.nombre;
+  const conL = !con ? E2("Elige con quién", "Choose who") : silla && quien ? `${quien.nombre} · ${w.silla.toLowerCase()} ${quien.silla ?? ""}` : stfN ? (cp.gente.find((p) => p.id === con)?.nombre ?? stfN) : people.length ? `${E2("Cualquiera", "Anyone")}${asigN ? ` · ${asigN}` : ""}` : cp.negocio.nombre;
   const restW = silla && quien ? E2(`en la silla de ${quien.corto}`, `at ${quien.corto}'s chair`) : E2("en el local", "at the shop");
   const filas = [[E2("SERVICIO", "SERVICE"), `${nm(s.name)}${optL ? ` · ${optL}` : ""}`], ...(addL ? [[E2("EXTRAS", "EXTRAS"), addL]] : []),
     [E2("CUÁNDO", "WHEN"), hSel != null ? `${cap(diaLargo(cp.hoy, i, es))} · ${horaL(hSel)} – ${horaL(end!)}` : E2("Elige día y hora", "Choose day and time")],
-    [E2("CON", "WITH"), conL], [E2("DÓNDE", "WHERE"), cp.negocio.direccion ?? (cp.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : cp.negocio.nombre)], [E2("PARA", "FOR"), paraL]];
+    [E2("CON", "WITH"), conL], [E2("DÓNDE", "WHERE"), cp.negocio.direccion ?? (cp.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : cp.negocio.nombre)], [E2("PARA", "FOR"), paraL], ...(nota.trim() || cambiar?.nota ? [[E2("NOTA", "NOTE"), nota.trim() || E2("Sin nota", "No note")]] : [])];
   const baseCents = (own ? s.hacen.find((z) => z.id === own)?.cents : null) ?? s.cents;
   const optD = ol.reduce((n, x) => n + x.o.p, 0), optG = ol.map((x) => `${nm(x.g.t)}: ${nm(x.o.n).toLowerCase()}`).join(" · ");
   // S-1 · Un precio «desde» se dice así hasta el final: el total no es cerrado (como Fresha).
   const din = (c: number) => `${s.desde ? E2("Desde ", "From ") : ""}${dinero(c)}`, varia = s.desde ? E2("El negocio te confirma el precio final.", "The business confirms the final price.") : "";
-  const lineas = [{ label: nm(s.name), sub: [optG, varia].filter(Boolean).join(" · ") || undefined, value: din(baseCents + optD) }, ...al.map((a) => ({ label: nm(a.name), value: dinero(own ? a.hacen.find((z) => z.id === own)?.cents ?? a.cents : a.cents) }))];
+  const lineas = cambiar && P.cents !== P0.cents ? [{ label: nm(s.name), sub: [optG, addL, varia].filter(Boolean).join(" · ") || undefined, value: din(P.cents) }] : [{ label: nm(s.name), sub: [optG, varia].filter(Boolean).join(" · ") || undefined, value: din(baseCents + optD) }, ...al.map((a) => ({ label: nm(a.name), value: dinero(own ? a.hacen.find((z) => z.id === own)?.cents ?? a.cents : a.cents) }))];
   const rest = P.cents - dep;
   const carry = cambiar ? Math.min(cambiar.dep, dep) : 0, necesitaTarjeta = dep > 0 && !cambiar;
   const pay = {
@@ -204,7 +217,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     auto ? ["check", E2(`${who1} confirma al instante.`, `${who1} confirms instantly.`)] : ["bell", E2(`Es una solicitud: queda confirmada cuando ${who1} la acepta.`, `This is a request: it is confirmed once ${who1} accepts it.`)]]
     .filter(Boolean) as [string, string][];
   const listo = (P.ok || !!cambiar) && hSel != null && whoOk && (!necesitaTarjeta || !!tarjeta);
-  const falta = hSel == null ? E2("Elige día y hora", "Choose day and time") : !nombreOk ? (para === "kid" && nombre.trim().length > 1 ? (edad ? E2("Confirma que eres su mamá, papá o tutor", "Confirm you are the parent or guardian") : E2("Elige la edad", "Choose the age")) : E2("Falta el nombre", "Name missing")) : edadMin && !mayor ? E2(`Confirma los ${edadMin} años`, `Confirm age ${edadMin}+`) : !fotoOk ? E2("Agrega una foto de referencia", "Add a reference photo") : necesitaTarjeta && !tarjeta ? E2("Elige la tarjeta para el depósito", "Choose the card for the deposit") : "";
+  const falta = !con ? E2("Elige con quién", "Choose who") : hSel == null ? E2("Elige día y hora", "Choose day and time") : !nombreOk ? (para === "kid" && nombre.trim().length > 1 ? (edad ? E2("Confirma que eres su mamá, papá o tutor", "Confirm you are the parent or guardian") : E2("Elige la edad", "Choose the age")) : E2("Falta el nombre", "Name missing")) : edadMin && !mayor ? E2(`Confirma los ${edadMin} años`, `Confirm age ${edadMin}+`) : !fotoOk ? E2("Agrega una foto de referencia", "Add a reference photo") : necesitaTarjeta && !tarjeta ? E2("Elige la tarjeta para el depósito", "Choose the card for the deposit") : "";
   const enviarL = cambiar ? (auto || cambiar.st === "pend" ? E2("Cambiar a esta hora", "Move to this time") : E2("Pedir el cambio", "Request the change")) : auto ? E2("Confirmar cita", "Confirm booking") : E2("Enviar solicitud", "Send request");
   const payK = dep ? (auto ? E2("HOY PAGAS", "TODAY YOU PAY") : E2("HOY SE RETIENE", "HELD TODAY")) : "TOTAL", payV = dep ? dinero(dep - carry) : din(P.cents);
   const payNote = cambiar && carry ? `${E2("NADA NUEVO HOY · RESTO ", "NOTHING NEW TODAY · REST ")}${din(rest)} · ${restW}`.toUpperCase() : dep ? `${E2("RESTO ", "REST ")}${din(rest)} · ${restW}`.toUpperCase() : s.gratis && !P.cents ? E2("NO SE COBRA NADA", "NOTHING CHARGED") : `${E2("NO SE COBRA NADA AHORA · PAGAS ", "NOTHING CHARGED NOW · PAY ")}${restW}`.toUpperCase();
@@ -216,14 +229,16 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     if (!yo) return entrar();
     setOcupado(true); setError(null);
     const r = await pedirCita(cp.negocio.id, {
-      svc: s.id, vistoGratis: esGratis(s), visto: cambiar ? null : { total: P.cents, dep, cxh: cp.pol.cxh }, opts: inicial.opts, adds: inicial.adds, con, i, m: hSel, para, nombre, edad: edad ?? undefined, ...(para === "kid" ? { tutor, tutorV: TUTOR.v } : {}), nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), cambiar: cambiar?.numero ?? null,
+      svc: s.id, vistoGratis: esGratis(s), visto: cambiar ? null : { total: P.cents, dep, cxh: cp.pol.cxh }, opts: inicial.opts, adds: inicial.adds, con: cambiar && own ? own : con, ...(cambiar ? { conNota: true } : {}), i, m: hSel, para, nombre, edad: edad ?? undefined, ...(para === "kid" ? { tutor, tutorV: TUTOR.v } : {}), nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), cambiar: cambiar?.numero ?? null,
       ...(pide ? { resp: resps.slice(0, pide.preguntas.length) } : {}), ...(edadMin ? { mayor } : {}),
     }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { vibrar("hecho"); router.push(`/cita/${r.numero}${"cambio" in r && r.cambio ? "?cambio=1" : ""}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
-    setError(es ? r.msg.es : r.msg.en); setOcupado(false);
+    setOcupado(false);
+    if ("persona" in r && r.persona) return otraPersona(es ? r.msg.es : r.msg.en);
+    setError(es ? r.msg.es : r.msg.en);
     if ("precio" in r && r.precio) refrescar(router);
     if ("tarjeta" in r && r.tarjeta && tarjeta) setDeclinada(tarjeta.pm); // la clave es la misma: el servidor lleva la cuenta de los intentos (ADM-50)
     if ("hora" in r && r.hora) { setH(null); setPaso(0); void horasDeCita(cp.negocio.id, q, cambiar?.numero).then(setHoras); }
@@ -256,11 +271,14 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
         <div className="min-w-0 flex-1"><div className="text-[14px] font-bold">{whoCard.name}</div>{whoCard.line && <div className="mt-1 font-mono text-[9.5px] font-semibold leading-[1.4] tracking-[0.04em] text-ink/60">{whoCard.line}</div>}</div>
         <span className={`flex-none rounded-[7px] px-2 py-1 font-mono text-[8.5px] font-bold tracking-[0.1em] ${whoCard.aprC}`}>{whoCard.apr}</span>
       </div>
-      {people.length > 0 && (
+      {(people.length > 0 || (seFue !== null && !silla && hacen.length > 0)) && (
         <div className="border-t border-ink/[.07] pt-3.5"><div className={K}>{E2("¿CON QUIÉN?", "WITH WHOM?")}</div>
-          <div className="mt-[11px] grid"><StaffPicker people={people} selected={con} onSelect={(id: string) => { setCon(id); setH(null); setAsig(null); }} anyoneLabel={E2("Cualquiera", "Anyone")} /></div></div>
+          <div className="mt-[11px] grid"><StaffPicker people={people} selected={con} onSelect={(id: string) => { setCon(id); setH(null); setAsig(null); setError(null); }} anyoneLabel={silla ? undefined : E2("Cualquiera", "Anyone")} /></div></div>
       )}
-      <div className="border-t border-ink/[.07] pt-3.5"><div className={K}>{E2("DÍA", "DAY")}</div>
+      {!con && seFue && <div role="alert" ref={verAviso} data-pieza="elige-otra" className="flex items-start gap-2.5 rounded-[14px] bg-pro/[.12] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="users" size={16} color="var(--tl-pro-ink)" /></span>
+        <span className="text-pretty text-[12.5px] font-bold leading-[1.5] text-pro-ink">{hacen.length ? seFue : E2("Quien te atendía ya no recibe citas y nadie más puede tomar esta con el mismo precio y depósito. Escríbele al negocio o cancélala.", "The person who saw you no longer takes bookings and nobody else can take this one at the same price and deposit. Message the business or cancel it.")}</span></div>}
+      {porQueNo.length > 0 && <div data-pieza="no-se-ofrece" className="flex flex-col gap-1 text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{porQueNo.map((t) => <span key={t}>{t}</span>)}</div>}
+      {con && <><div className="border-t border-ink/[.07] pt-3.5"><div className={K}>{E2("DÍA", "DAY")}</div>
         <div className="mt-[11px] grid min-w-0">{dias.length ? <DateStrip days={dias} selected={`d${i}`} onSelect={(id: string) => { setI(Number(id.slice(1))); setH(null); setAsig(null); }} /> : <div className="h-[66px]" />}</div></div>
       {cargando && !H ? <div className="h-24 animate-pulse rounded-[15px] bg-paper" /> : hayLibres ? (
         <div className="flex flex-col gap-3.5" aria-busy={cargando}>
@@ -275,7 +293,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
             <span className={`text-[12.5px] font-semibold ${alerta ? "text-action" : "text-ink/75"}`}>{alerta ? E2("Te avisamos en Avisos si se libera una hora", "We will notify you in Alerts if a time opens up") : E2("Avísame si se libera una hora", "Tell me if a time opens up")}</span>
           </button>
         </div>
-      )}
+      )}</>}
       {hSel != null && (
         <div className="flex items-center gap-[9px] rounded-[13px] bg-action/[.07] px-[13px] py-[11px]"><Icon name="clock" size={15} color="var(--tl-action)" />
           <span className="text-[12.5px] font-bold leading-[1.4] text-action-hover">{E2(`De ${horaL(hSel)} a ~${horaL(end!)} · ${durL(P.dur)}`, `From ${horaL(hSel)} to ~${horaL(end!)} · ${durL(P.dur)}`)}</span></div>
@@ -285,7 +303,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   );
   const bloqueDet = (
     <div className={`flex flex-col gap-4 p-4 ${caja}`}>
-      {!cambiar?.nino && <div>
+      {!cambiar && <div>
         <div className={K}>{E2("¿PARA QUIÉN ES?", "WHO IS IT FOR?")}</div>
         <div className="mt-2.5 flex flex-col gap-2" role="radiogroup">
           {whos.map(([k, l, sub]) => (
@@ -323,11 +341,12 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
       )}
       {pide && pide.preguntas.length > 0 && <div className="flex flex-col gap-3 border-t border-ink/[.07] pt-3.5"><PreguntasServicio es={es} pide={{ ...pide, ask: { ...pide.ask, seguro: false } }} resp={resps} setResp={setResps} seguro={null} setSeguro={() => {}} /></div>}
       {pide?.aviso && <div data-screen-label="Booking · aviso" className="flex items-start gap-2.5 rounded-[14px] bg-ink/[.04] px-3.5 py-3 text-pretty text-[12.5px] font-medium leading-[1.45] text-ink/60"><Icon name="info" size={16} color="rgba(11,14,18,.6)" />{es ? pide.aviso.es : pide.aviso.en}</div>}
-      <div className="border-t border-ink/[.07] pt-3.5">
+      <div className={cambiar ? "" : "border-t border-ink/[.07] pt-3.5"}>
         <label htmlFor="cita-nota" className={K}>{`${E2("NOTA PARA ", "NOTE FOR ")}${notaPara}`}</label>
         <textarea id="cita-nota" value={nota} onChange={(e) => setNota(e.target.value.slice(0, 280))} placeholder={notePh} rows={3}
           className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
-        <div className={`mt-3 ${K}`}>{fotoReq ? E2("FOTO DE REFERENCIA", "REFERENCE PHOTO") : E2("FOTO DE REFERENCIA · OPCIONAL", "REFERENCE PHOTO · OPTIONAL")}</div>
+        {cambiar?.nino && <div className="mt-2 text-pretty text-[12px] font-medium leading-[1.45] text-ink/60">{E2("La nota se guarda cifrada con sus datos: solo la ve el negocio.", "The note is stored encrypted with their details: only the business sees it.")}</div>}
+        {!cambiar && <><div className={`mt-3 ${K}`}>{fotoReq ? E2("FOTO DE REFERENCIA", "REFERENCE PHOTO") : E2("FOTO DE REFERENCIA · OPCIONAL", "REFERENCE PHOTO · OPTIONAL")}</div>
         <div className="mt-[9px] flex flex-wrap gap-2.5">
           {fotos.map((f) => (
             <span key={f.id} className="relative h-[68px] w-[68px] rounded-[13px] bg-photo-bg" style={fondo(f.url, 68)}>
@@ -341,13 +360,13 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
           )}
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void subir(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
-        {para === "kid" && <div className="mt-2 text-pretty text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Solo el estilo o el trabajo que quieres: que no salga tu niño ni sus datos.", "Only the style or work you want: without your child or their details in it.")}</div>}
+        {para === "kid" && <div className="mt-2 text-pretty text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Solo el estilo o el trabajo que quieres: que no salga tu niño ni sus datos.", "Only the style or work you want: without your child or their details in it.")}</div>}</>}
       </div>
-      <div role="switch" aria-checked={sms} aria-label={E2("Recordatorio", "Reminder")} tabIndex={0} onClick={() => setSms(!sms)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setSms(!sms); } }}
+      {!cambiar && <div role="switch" aria-checked={sms} aria-label={E2("Recordatorio", "Reminder")} tabIndex={0} onClick={() => setSms(!sms)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setSms(!sms); } }}
         className="flex cursor-pointer items-center gap-3 border-t border-ink/[.07] pt-3.5">
         <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold">{E2("Recordatorio", "Reminder")}</div><div className="mt-[3px] text-[12px] font-medium text-ink/60">{E2("24 horas y 2 horas antes, en Avisos", "24 hours and 2 hours before, in Alerts")}</div></div>
         <span className={`relative h-6 w-[42px] flex-none rounded-full transition-colors ${sms ? "bg-ink" : "bg-ink/[.18]"}`}><span className={`absolute left-[3px] top-[3px] h-[18px] w-[18px] rounded-full bg-white transition-transform ${sms ? "translate-x-[18px]" : ""}`} /></span>
-      </div>
+      </div>}
     </div>
   );
   const resumen = (
@@ -390,7 +409,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
             <div className="flex items-start gap-2.5 rounded-2xl bg-pro/[.12] px-3.5 py-[13px]">
               <span className="grid flex-none pt-px"><Icon name="edit" size={16} color="var(--tl-pro-ink)" /></span>
               <div className="min-w-0 flex-1"><div className="text-[13px] font-bold leading-[1.4] text-pro-ink">{cambiar.st === "pend" ? E2("Cambiando tu solicitud", "Changing your request") : E2(`Cambiando tu cita de ${diaS(cp.hoy, cambiar.i, es).toLowerCase()} · ${horaL(cambiar.m)}`, `Changing your booking for ${diaS(cp.hoy, cambiar.i, es)} · ${horaL(cambiar.m)}`)}</div>
-                <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-pro-ink">{cambiar.st === "pend" ? E2(`Elige la nueva hora. ${who1} todavía no ha respondido.`, `Pick the new time. ${who1} hasn't replied yet.`) : E2(`Tu hora actual sigue tuya hasta que ${who1} confirme la nueva.`, `Your current time stays yours until ${who1} confirms the new one.`)}</div></div>
+                <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-pro-ink">{cambiar.st === "pend" ? E2(`Elige la nueva hora y revisa tu nota. ${who1} todavía no ha respondido.`, `Pick the new time and check your note. ${who1} hasn't replied yet.`) : E2(`Tu hora actual sigue tuya hasta que ${who1} confirme la nueva.`, `Your current time stays yours until ${who1} confirms the new one.`)}</div></div>
             </div>
           )}{tarjetaSvc}{bloqueHora}</>}
           {paso === 1 && bloqueDet}
@@ -416,7 +435,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
             <div className="flex items-start gap-2.5 rounded-2xl bg-pro/[.12] px-3.5 py-[13px]">
               <span className="grid flex-none pt-px"><Icon name="edit" size={16} color="var(--tl-pro-ink)" /></span>
               <div className="min-w-0 flex-1"><div className="text-[13px] font-bold leading-[1.4] text-pro-ink">{cambiar.st === "pend" ? E2("Cambiando tu solicitud", "Changing your request") : E2(`Cambiando tu cita de ${diaS(cp.hoy, cambiar.i, es).toLowerCase()} · ${horaL(cambiar.m)}`, `Changing your booking for ${diaS(cp.hoy, cambiar.i, es)} · ${horaL(cambiar.m)}`)}</div>
-                <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-pro-ink">{cambiar.st === "pend" ? E2(`Elige la nueva hora. ${who1} todavía no ha respondido.`, `Pick the new time. ${who1} hasn't replied yet.`) : E2(`Tu hora actual sigue tuya hasta que ${who1} confirme la nueva.`, `Your current time stays yours until ${who1} confirms the new one.`)}</div></div>
+                <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-pro-ink">{cambiar.st === "pend" ? E2(`Elige la nueva hora y revisa tu nota. ${who1} todavía no ha respondido.`, `Pick the new time and check your note. ${who1} hasn't replied yet.`) : E2(`Tu hora actual sigue tuya hasta que ${who1} confirme la nueva.`, `Your current time stays yours until ${who1} confirms the new one.`)}</div></div>
             </div>
           </div>)}<div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Servicio", "Service")}</div>{tarjetaSvc}</div>
             <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Día y hora", "Day and time")}</div>{bloqueHora}</div>

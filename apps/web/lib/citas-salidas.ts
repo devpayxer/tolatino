@@ -60,6 +60,7 @@ const DOM_SQL = `(o.details->>'rubro' = 'hogar' or (o.details->>'rubro' = 'auto'
 const WIN_CON = `case when details ? 'win' then details || jsonb_build_object('win', $3::int + 120) else details end`;
 export type Mover = {
   id: string; ymd: string; m: number; tz: string;
+  con?: string | null;     // BEL-3 · y pasa a esta persona, la que se revisó junto con la hora (quien llama la miró: sigue, recibe, hace el servicio y está libre)
   confirma?: boolean;      // con la hora nueva la cita queda confirmada (el cliente aceptó la que propuso el negocio)
   por: { evento: string; actor: "user" | "member" | "system" | "compa"; id: string | null; nota?: Bi };
 };
@@ -73,9 +74,9 @@ export async function moverHora(c: Q, x: Mover): Promise<boolean> {
      update operations set scheduled_at = ${at}, late_notice_at = null, details = (${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera' - 'plazoAntes', updated_at = now(),
             respond_by = case when status = 'pending' then (select vence from z) else respond_by end, answer_h = case when status = 'pending' then (select horas from z) else answer_h end,
             answer_from = case when status = 'pending' and ((select abre from z) > now() or answer_from > now()) then (select abre from z) else answer_from end,
-            confirmed_at = case when $5::boolean then now() else confirmed_at end, status = case when $5::boolean then 'confirmed' else status end
+            confirmed_at = case when $5::boolean then now() else confirmed_at end, status = case when $5::boolean then 'confirmed' else status end, member_id = coalesce($6::uuid, member_id)
       where id = $1::bigint and (status <> 'pending' or (coalesce(respond_by > now(), true) and ${CABE_MOVER})) and kind = 'appointment' and status in ('pending', 'change_proposed', 'confirmed') and coalesce(status_detail, '') = '' returning id::text`,
-    [x.id, x.ymd, x.m, x.tz, x.confirma === true]);
+    [x.id, x.ymd, x.m, x.tz, x.confirma === true, x.con ?? null]);
   if (!r.rows[0]) return false;
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [x.id, x.por.evento, x.por.actor, x.por.id, x.por.nota ? JSON.stringify(x.por.nota) : null]);
   return true;
