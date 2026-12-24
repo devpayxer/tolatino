@@ -28163,8 +28163,8 @@ const guardianes = {
      al revés: alrevesBuscarAlMomento · punta a punta: bus9t (7). */
   buscarEscribeAlMomento() {
     const G = "buscarEscribeAlMomento", T = "apps/web/app/(app)/buscar/teclado.tsx", BU = "apps/web/app/(app)/buscar/Buscar.tsx", AS = "apps/web/app/(app)/AppShell.tsx",
-      BC = "apps/web/app/(app)/c/[slug]/BuscarEnCategoria.tsx", AR = "apps/web/app/(app)/c/[slug]/Armazon.tsx", DE = "apps/web/app/(app)/buscar/Desplegable.tsx", GL = "apps/web/app/globals.css";
-    for (const f of [T, BU, AS, BC, AR, DE, GL]) if (!existsSync(f)) return falla(G, f, 0, "falta (el toque que abre el teclado o la caja que lo recibe)");
+      BC = "apps/web/app/(app)/c/[slug]/BuscarEnCategoria.tsx", AR = "apps/web/app/(app)/c/[slug]/Armazon.tsx", DE = "apps/web/app/(app)/buscar/Desplegable.tsx", GL = "apps/web/app/globals.css", BQ = "packages/ui/src/panel/Bloques.tsx";
+    for (const f of [T, BU, AS, BC, AR, DE, GL, BQ]) if (!existsSync(f)) return falla(G, f, 0, "falta (el toque que abre el teclado o la caja que lo recibe)");
     const t = sinComent(T);
     if (!/document\.body\.appendChild\(el\);\s*el\.focus\(\{ preventScroll: true \}\);/.test(t)) falla(G, T, 0, "el puente se enfoca en el mismo toque (appendChild y focus seguidos, sin esperar): fuera del toque iOS no abre el teclado");
     if (!/font-size:16px/.test(t) || !/opacity:0/.test(t) || !/pointer-events:none/.test(t)) falla(G, T, 0, "el puente mide 16 px (con menos, iOS acerca la página al enfocarlo), no se ve y no recibe toques");
@@ -28190,7 +28190,12 @@ const guardianes = {
     const gl = sinComent(GL);
     if (!gl.includes(':focus-visible:not([data-foco="caja"]) {') || (gl.match(/:focus-visible:not\(/g) ?? []).length !== 1)
       falla(G, GL, 0, 'el anillo de foco tiene una sola excepción, [data-foco="caja"] (el texto de una caja de búsqueda); cualquier otro control lo conserva');
-    const CAJAS = new Map([[BU, /\$\{foco \? "border-ink bg-white" : "border-transparent bg-paper"\}/], [DE, /border-\[1\.5px\] border-action bg-white[^"]*shadow-\[0_0_0_4px_rgba\(75,55,245,\.12\)\]/]]);
+    const CAJAS = new Map([[BU, /\$\{foco \? "border-ink bg-white" : "border-transparent bg-paper"\}/], [DE, /border-\[1\.5px\] border-action bg-white[^"]*shadow-\[0_0_0_4px_rgba\(75,55,245,\.12\)\]/], [BQ, /<span data-foco-marco style=/]]);
+    // 24 dic · En el panel el anillo va en la caja del campo ([data-foco-marco] la dibuja globals.css): cada input sin anillo está dentro de la suya.
+    { const b = sinComent(BQ), en = [...b.matchAll(/<input data-foco="caja"/g)].map((m) => m.index), sueltos = b.split('data-foco="caja"').length - 1;
+      const dentro = en.filter((i) => /<span data-foco-marco style=(?:(?!<\/label>|<\/div>)[\s\S])*$/.test(b.slice(Math.max(0, i - 700), i))).length;
+      if (sueltos !== 2 || dentro !== sueltos) falla(G, BQ, 0, "el campo y el buscador del panel llevan el anillo en su caja (data-foco-marco) y el input de dentro no dibuja otro: ni dos marcos, ni ninguno");
+      if (!/\[data-foco-marco\]:has\(> \[data-foco="caja"\]:focus-visible\) \{\s*outline: 2px solid var\(--tl-brand\) !important;/.test(gl)) falla(G, GL, 0, "la caja de un campo del panel enseña el foco ([data-foco-marco]): sin eso, quien usa el teclado no ve dónde está"); }
     for (const f of archivos) {
       if (!/^(apps|packages)\/.*\.(tsx|jsx|js|ts)$/.test(f) || !existsSync(f)) continue;
       const s = readFileSync(f, "utf8");
