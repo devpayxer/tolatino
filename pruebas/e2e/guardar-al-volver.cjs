@@ -2,11 +2,11 @@
 //   Teléfono en español y computadora en inglés. Uso: PRUEBAS_DB_CONT=… node pruebas/e2e/guardar-al-volver.cjs
 const { chromium } = require('playwright');
 const { B, OUT } = require('../lib/entorno.cjs');
-const { entrarComo, sql, telLibre } = require('../lib/negocio-nuevo.cjs');
+const { entrarComo, sql, telLibre, abiertoTodoElDia } = require('../lib/negocio-nuevo.cjs');
 let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
 const hasta = async (f) => { for (let i = 0; i < 40; i++) { if (await f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 (async () => {
-  const br = await chromium.launch(), BIZ = 'barberia-el-primo';
+  const br = await chromium.launch(), BIZ = 'barberia-el-primo', vuelve2 = abiertoTodoElDia('sabor-dominicano'); // cerrado, un restaurante no abre sus platos
   const EV = sql(`select e.id || '|' || e.slug from events e join event_dates d on d.event_id = e.id and d.listable join cities c on c.id = e.city_id where c.id = 'hzl' and e.slug is not null order by d.starts_at limit 1`).split('|');
   const PL = sql(`select id || '|' || business_id from items where business_id = 'sabor-dominicano' and module = 'menu' and name->>'es' = 'Mofongo de chicharrón' and status = 'live'`).split('|');
   ok(EV[1] && PL[1], 'hay un evento y un plato de la semilla');
@@ -34,6 +34,6 @@ const hasta = async (f) => { for (let i = 0; i < 40; i++) { if (await f()) retur
       }
       ok(errs.length === 0, 'sin errores en la pantalla' + errs.join(' · ')); await c.close();
     }
-  } finally { await br.close(); }
+  } finally { vuelve2(); await br.close(); }
   console.log(`\n${n} comprobaciones: guardar al volver`); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
