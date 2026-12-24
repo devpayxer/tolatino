@@ -12,6 +12,12 @@ export const KINDS_NINOS: [KindNinos, string][] = [["guard", "Guardería"], ["ca
 export const kindNinosDe = (tipo: string | null | undefined, override?: string | null): KindNinos => tipoDe(KINDS_NINOS.map((k) => k[0]), tipo, override, "clase");
 /* Los grados que se pueden poner en vez de la edad (lib/ninos-privado.ts los valida en el servidor). */
 export const GRADOS = ["Pre-K", "K", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
+/* Las edades normales de cada grado en EE. UU.: con el grado basta con que alguna quepa (Ni-1, S3). */
+export const EDAD_GRADO = (g: string): [number, number] => (g === "Pre-K" ? [3, 5] : g === "K" ? [5, 6] : [Number(g) + 5, Number(g) + 6]);
+export function cabeEnEdades(n: { edad: number | null; grado: string | null }, [min, max]: [number, number]) {
+  const [a, z] = n.edad != null ? [n.edad, n.edad] : n.grado ? EDAD_GRADO(n.grado) : [NaN, NaN];
+  return a <= max && z >= min;
+}
 export const esCuidado = (k: KindNinos) => k === "guard" || k === "casa";
 /* Las bandas de edad de la semilla (dash2-cat.js AGES L131). Cada lugar define las suyas dentro de su licencia (§6 #11). */
 export const BANDAS_GUARD: { min: number; max: number; label: Bi }[] = [{ min: 2, max: 2, label: { es: "2 años", en: "Age 2" } }, { min: 3, max: 3, label: { es: "3 años", en: "Age 3" } }, { min: 4, max: 5, label: { es: "4 y 5 años", en: "Ages 4 and 5" } }];
@@ -29,14 +35,6 @@ export type HerrNinos = {
   // Puede recibir solicitudes por la app: el cuidado solo con licencia del DHS vigente (§6 #9); niñera y nana nunca (§6 #10).
   recibe: boolean;
 };
-/* Seguridad · S-36 · LA regla de quién recibe solicitudes de Niños por la app (§6 #9 y #10): niñera y nana, nunca; guardería y cuidado en casa, solo con la licencia del DHS
-   vigente. Devuelve null si recibe o, si no, por qué. La usan la herramienta, la ficha, la inscripción y la lista de espera (guardián inscripcionesReservadas). */
-export function porQueNoRecibe(kind: KindNinos, lic: LicNinos["estado"]): Bi | null {
-  if (kind === "ninera") return { es: "Con una niñera o nana no se pide cupo por la app: llámala o escríbele.", en: "With a babysitter or nanny you do not ask for a spot in the app: call or message them." };
-  if (!esCuidado(kind) || lic === "valid") return null;
-  return { es: "Este lugar no tiene una licencia del estado vigente en To’Latino: por ahora no recibe solicitudes por la app. Llama o escribe al lugar.",
-    en: "This place has no current state license on To’Latino: it is not taking requests in the app for now. Call or message the place." };
-}
 export const usdN0 = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 export function libresNinos(h: HerrNinos) { return h.bandas.reduce((a, b) => a + b.libres, 0); }
 export function edadTexto(e: [number, number] | null, es: boolean) {

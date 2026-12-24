@@ -18,6 +18,7 @@ import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { precioCambio } from "./total-servicio";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* La lista de la noche y la mesa / VIP (Fase 4 · 4nc · fase4-noche.md §3 y §4nc · neg-noche-flow.js).
    - Una lista o una mesa es una operación `night` (N-7101…). La noche es la fecha de la tarde en que abre (corte 6 AM).
@@ -172,6 +173,8 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
       if (!pm) { await c.query("rollback"); return no("Elige la tarjeta para el depósito.", "Choose the card for the deposit.", { tarjeta: true }); }
       fee = Math.min(await comision(c, "noche", dep), dep);
+      const tv = await tarjetaParaCobrar(userId, pm);
+      if (!tv.ok) { await c.query("rollback"); return no(tv.mensaje.es, tv.mensaje.en); }
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
       ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta!, pm, cliente, idem: `noche-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { night: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }

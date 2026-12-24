@@ -38,13 +38,16 @@ const COLS = `o.number as numero, trim(coalesce(u.first_name, '') || ' ' || coal
               coalesce(o.details->>'rubro' = 'auto' and o.details->>'dom' = 'true', false) as dom`;
 const DESDE = `from operations o join cities c on c.id = o.city_id and o.kind = 'appointment' join users u on u.id = o.user_id left join business_members m on m.id = o.member_id`;
 
+/* Doctores en la vista del equipo (vista-equipo.ts): una cita se ve como «Cita», sin el servicio ni si falta decidir por el seguro; el servicio ya dice para qué es. Guardián saludSinDatosAlEquipo. */
+const paraEquipo = <T extends { svc: Bi; st: string; salud?: boolean }>(x: T): T => (soloLectura() && x.salud ? { ...x, svc: { es: "Cita", en: "Visit" }, st: x.st === "seg" ? "pend" : x.st } : x);
+
 /* Lo vivo: pendientes, otra hora propuesta y confirmadas de hoy en adelante (Hoy y la agenda). */
 export async function citasVivas(negocio: string): Promise<FilaCita[]> {
   await vencerCitas({ negocio });
   return (await db().query<FilaCita>(
     `select ${COLS} ${DESDE}
       where o.business_id = $1 and o.kind = 'appointment' and (o.status in ('pending', 'change_proposed') or (o.status = 'confirmed' and o.scheduled_at > now() - interval '12 hours'))
-      order by (o.status = 'pending') desc, o.scheduled_at limit 200`, [negocio])).rows;
+      order by (o.status = 'pending') desc, o.scheduled_at limit 200`, [negocio])).rows.map(paraEquipo);
 }
 export async function citasPendientes(negocio: string) {
   return (await db().query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1 and kind = 'appointment' and status = 'pending'`, [negocio])).rows[0]?.n ?? 0;
@@ -63,7 +66,7 @@ export async function citasLista(negocio: string, f: FiltroCita, q: string, ante
         and ($2 = '' or o.number ilike '%' || $2 || '%' or u.first_name ilike $2 || '%' or u.last_name ilike $2 || '%')
       order by o.id desc limit 31`, [negocio, q.trim().slice(0, 40), antes && /^\d{1,18}$/.test(antes) ? antes : null]);
   const filas = r.rows.slice(0, 30);
-  return { filas: filas.map(({ id: _id, ...x }) => x), mas: r.rows.length > 30 ? filas[filas.length - 1]!.id : null, pend: await citasPendientes(negocio) };
+  return { filas: filas.map(({ id: _id, ...x }) => paraEquipo(x)), mas: r.rows.length > 30 ? filas[filas.length - 1]!.id : null, pend: await citasPendientes(negocio) };
 }
 
 /* Placa y VIN de la cita para el negocio: mientras está abierta y hasta PV_DIAS días después de cerrarse (terminada, no se presentó, cancelada,
@@ -119,8 +122,12 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
        ${DESDE} join businesses b on b.id = o.business_id left join booking_policies bp on bp.business_id = o.business_id left join payments p on p.operation_id = o.id and p.kind = 'deposit'
       where o.business_id = $1 and o.number = $2 and o.kind = 'appointment'`, [negocio, numero, soloLectura()])).rows[0];
   if (!r) return null;
+  Object.assign(r, paraEquipo(r));
+  // De lo guardado en la cita, el equipo recibe solo de qué rubro es: ni su seguro, ni para quién, ni lo que le dijeron del precio, ni su nota o sus fotos.
+  if (soloLectura() && r.salud) Object.assign(r, { det: { rubro: "salud" }, nota: null, total: 0, fotos: [] });
   const tl = (await db().query<{ kind: string; note: Bi | null; at: string; at_en: string }>(
-    `select e.kind, e.note, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMDD/FMMM') as at, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMMM/FMDD') as at_en from operation_events e where e.operation_id = $1::bigint order by e.at, e.id`, [r.id, r.tz])).rows;
+    `select e.kind, e.note, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMDD/FMMM') as at, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMMM/FMDD') as at_en from operation_events e where e.operation_id = $1::bigint order by e.at, e.id`, [r.id, r.tz])).rows
+    .filter((e) => !(soloLectura() && r.salud && e.kind === "declined" && r.st !== "no")); // un «no» del que la cita siguió es el del seguro
   const K: Record<string, Bi> = {
     sent: { es: "Pidió la cita", en: "Booking requested" }, accepted: { es: "Confirmada", en: "Confirmed" }, declined: { es: "No se pudo", en: "Declined" }, expired: { es: "Venció sin respuesta", en: "Expired without reply" },
     change_proposed: { es: "Propusiste otra hora", en: "You proposed another time" }, alt_accepted: { es: "Aceptó la otra hora", en: "Accepted the new time" }, alt_declined: { es: "No aceptó la otra hora", en: "Declined the new time" },
@@ -144,7 +151,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
     pago: r.pago, devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(d.preFotos ?? [])], responde: r.responde, auto: r.auto,
     alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta } : null,
     eta: r.eta_ymd && r.eta_m != null ? { ymd: r.eta_ymd, m: r.eta_m, txt: r.eta_txt ?? "" } : null,
-    tl: tl.map((e) => ({ t: e.note ?? K[e.kind] ?? { es: e.kind, en: e.kind }, at: { es: e.at, en: e.at_en } })),
+    tl: tl.map((e) => ({ t: (soloLectura() && r.salud ? null : e.note) ?? K[e.kind] ?? { es: e.kind, en: e.kind }, at: { es: e.at, en: e.at_en } })),
     enPersona: r.lp_falta != null && d.rubro !== "salud" && d.rubro !== "pro" ? { falta: r.lp_falta, como: r.lp, cuando: r.lp_at, cuandoEn: r.lp_at_en } : null,
     est, rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadMedidaDe(r.det),
     prof: d.rubro === "pro" ? await (async () => {
@@ -157,7 +164,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
         honorario: z.k === "fijo" || z.k === "hora" ? /* «se cotiza» trae un precio DE PARTIDA («Desde $25 por página»): el total lo escribe la oficina */ Number(z.honorario ?? 0) : 0, gov: Number(z.gov ?? 0), hrs: z.hrs ?? null, total: await totalDe(r.id),
         totalDias: await valor("sp_total_escrito_dias") }; // 9n-5 · cuánto vale el total que se manda (Configuración)
     })() : null,
-    sal: d.rubro === "salud" ? await (async () => {
+    sal: d.rubro === "salud" && !soloLectura() ? await (async () => {
       const z = r.det as { seguro?: { kind?: string; acepta?: boolean; last4?: string | null; nombre?: Bi }; para?: string; tele?: boolean; precio?: Bi };
       const p = (await qAcceso<{ reason: string | null; note_enc: Buffer | null; interp: boolean }>({ negocio }, `select reason, note_enc, interp from op_private where operation_id = $1::bigint`, [r.id])).rows[0];
       // Seguridad · S-36 · El seguro, los 4 últimos y «para quién»: solo mientras la cita sigue viva y nunca en la vista del equipo.

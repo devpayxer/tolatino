@@ -9,8 +9,10 @@
    miniatura queda con «Quitar foto» hasta enviar; se puede mandar solo la foto. En la burbuja: la foto (180 × 140; se abre aparte), o «Foto en
    revisión» mientras To'Latino la revisa (quien la mandó la ve con «EN REVISIÓN»), o «Foto quitada por To’Latino». «Ver traducción» ES↔EN
    bajo los mensajes del negocio que no están en tu idioma (useTraducir de la Comunidad: traductor propio, caché y tope; el original se queda). */
+import { conRed } from "@/lib/con-red";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { AdminNote } from "@tolatino/ui";
 import { subirFotoMensaje } from "@/lib/subir-foto";
 import { LineaTr, useTraducir } from "../../../Traducir";
 import type { Conversacion, Msj } from "@/lib/mensajes";
@@ -62,7 +64,7 @@ export function Chat({ c, op, es, yo }: { c: Conversacion; op: string | null; es
     if (TEL.test(normalizarDatos(x))) { // 11 dic (OP1 · C): como el servidor (lib/mensajes.ts › conTelefono)
       ui.toast(E2("Por seguridad, sin teléfonos en los mensajes.", "For your safety, no phone numbers in messages.")); return; }
     start(async () => {
-      const r = await mensajeEnviar(c.negocio.id, x, op, foto?.id ?? null);
+      const r = await conRed(() => mensajeEnviar(c.negocio.id, x, op, foto?.id ?? null));
       if (!r.ok) { ui.toast(es ? r.msg.es : r.msg.en); return; }
       setV(""); setFoto(null);
       if (r.tapado) ui.toast(E2("No compartas eso aquí. Nunca te lo pedimos. Lo tapamos.", "Don't share that here. We never ask for it. We covered it."));
@@ -76,8 +78,14 @@ export function Chat({ c, op, es, yo }: { c: Conversacion; op: string | null; es
   const ctx = (c.ctx ? (es ? c.ctx.es : c.ctx.en) : msjs.length ? E2("Consulta general", "General question") : E2("Conversación nueva", "New conversation")).toUpperCase();
   const B: Bloque[] = [];
   if (rep && hilo) B.push({ type: "note", tone: "info", ic: "warning", s: E2("¿Por qué la reportas? To’Latino la revisa y, solo con tu reporte, puede leerla.", "Why are you reporting it? To’Latino reviews it and, only with your report, can read it.") },
-    { type: "acts", btns: ([...(msjs.some((m) => m.compa) ? [["compa", E2("Una respuesta de El Compa", "An El Compa reply")]] as const : []), ["spam", E2("Spam o publicidad", "Spam or ads")], ["off", E2("Ofensivo o amenaza", "Offensive or threat")], ["pii", E2("Pide datos o dinero", "Asks for data or money")], ["otro", E2("Otra cosa", "Something else")]] as const).map(([k, l]) => [l, "secondary", "warning", () => start(async () => { const r = await mensajeReportar(hilo, k, ""); setRep(false); ui.toast(r.ok ? E2("Gracias. To’Latino lo revisa en 48 horas.", "Thank you. To’Latino reviews it within 48 hours.") : (es ? r.msg.es : r.msg.en)); })] as [string, string, string, () => void]), cols: "1fr 1fr" });
+    { type: "acts", btns: ([...(msjs.some((m) => m.compa) ? [["compa", E2("Una respuesta de El Compa", "An El Compa reply")]] as const : []), ["spam", E2("Spam o publicidad", "Spam or ads")], ["off", E2("Ofensivo o amenaza", "Offensive or threat")], ["pii", E2("Pide datos o dinero", "Asks for data or money")], ["otro", E2("Otra cosa", "Something else")]] as const).map(([k, l]) => [l, "secondary", "warning", () => start(async () => { const r = await conRed(() => mensajeReportar(hilo, k, "")); setRep(false); ui.toast(r.ok ? E2("Gracias. To’Latino lo revisa en 48 horas.", "Thank you. To’Latino reviews it within 48 hours.") : (es ? r.msg.es : r.msg.en)); })] as [string, string, string, () => void]), cols: "1fr 1fr" });
   if (hilo) B.unshift({ type: "tel", b: [{ type: "sec", t: E2("Conversación", "Conversation"), a: rep ? E2("Cancelar", "Cancel") : E2("Reportar", "Report"), onA: () => setRep((x) => !x), mt: "0" }] });
+  // 24 dic · Donde El Compa no contesta solo (Doctores, abogados y Profesionales): la línea fija, siempre y sin leer nada. Se queda pegada bajo el
+  // encabezado, porque la conversación se abre en lo último.
+  if (c.emergencia) B.unshift({ type: "pieza", el: (
+    <div role="note" data-screen-label="Chat · emergencia" className="sticky top-[116px] z-[15] -my-2 bg-paper py-2 lg:top-[136px]">
+      <AdminNote tone="bad" icon="emergency">{E2("Emergencia: 911. Crisis emocional: 988.", "Emergency: 911. Emotional crisis: 988.")}</AdminNote>
+    </div>) });
   B.push({
     type: "chat", ph: c.negocio.foto, ini: c.negocio.nombre.slice(0, 1), ctx, onBiz: () => router.push(`/n/${c.negocio.id}`),
     msgs: msjs.length ? [...msjs.map((m) => {

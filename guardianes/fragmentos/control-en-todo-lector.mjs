@@ -4,7 +4,7 @@
 //   (2) toda consulta de apps/web/lib que lee `items` lleva el control, una vez por lectura. Las que no lo llevan están CONTADAS en SIN_CONTROL con su motivo (el panel del
 //       dueño, el equipo, o algo ya pedido o confirmado): una lectura nueva sin el predicado sube la cuenta y cae. app/panel y app/admin no se miran: solo los abren el
 //       negocio y el equipo, que ven todo;
-//   (3) la base decide: permiso_vigente (0532; desde la 0807, por permiso_de_persona y licencia_vale) compara la fecha en cada consulta y no da por buena una clase sin regla; el disparador items_origen_fijo (0534) no deja quitar
+//   (3) la base decide: permiso_vigente (0532; desde la 0807, por permiso_de_persona y licencia_vale; hoy la 1260 y la 1239) compara la fecha en cada consulta y no da por buena una clase sin regla; el disparador items_origen_fijo (0534) no deja quitar
 //       ni cambiar la plantilla ni la subcategoría; oficioGuardar lo rechaza con su mensaje y la copia de un plato conserva lo que le da su control;
 //       ni la de un estado por la de otro; lo que va a la dirección del cliente pregunta también por el estado de esa dirección (A_DOMICILIO, P4);
 //   (4) cambiar el control o encender lo de abogado pide cat:encender, motivo y auditoría;
@@ -15,18 +15,19 @@
 const G = "controlEnTodoLector";
 export const NOMBRE = G;
 const DM = "packages/db/migrations", VP = "apps/web/lib/visible-publico.ts", LIB = "apps/web/lib", AO = "apps/web/app/panel/acciones-oficios.ts", AM = "apps/web/app/panel/acciones-menu.ts",
-  AS = "apps/web/app/admin/acciones-catalogo-sub.ts", C0 = "0570_control_de_subcategoria.sql", LV = `${DM}/0807_licencia_vigente.sql`;
+  AS = "apps/web/app/admin/acciones-catalogo-sub.ts", C0 = "0570_control_de_subcategoria.sql", LV = `${DM}/0807_licencia_vigente.sql`, PV = `${DM}/1260_permiso_vigente_una_sola.sql`;
 const u = (t) => t.replace(/\s+/g, " ");
 const PRED = /\$\{(CONTROL_OK|PLATO_VIVO|PRODUCTO_MERCADO_VIVO|ARTICULO_TIENDA_VIVO|SERVICIO_VIVO|SERVICIO_BELLEZA|REGLA|EN_SU_PAGINA)\b/g;
 const PANEL = "herramienta o pantalla del dueño", EQUIPO = "pantalla del equipo", OP = "de algo ya pedido o confirmado";
 // archivo → [lecturas de items sin el control, por qué]
 export const SIN_CONTROL = {
-  "admin-alcohol.ts": [1, EQUIPO], "admin-analitica.ts": [4, EQUIPO], "admin-catalogo.ts": [1, EQUIPO], "admin-colas.ts": [4, EQUIPO], "admin-especialidades.ts": [1, EQUIPO], "admin-negocios.ts": [1, EQUIPO], "admin-permisos.ts": [1, `${EQUIPO}: cuántos negocios ofrecen lo que pide cada permiso`],
+  "derechos.ts": [2, `${EQUIPO}: el nombre de lo que señala un aviso de derechos de autor, y la lista para señalarlo`], "derechos-vuelta.ts": [1, `${EQUIPO}: comprueba que lo oculto por un aviso ya no se ve`],
+  "admin-alcohol.ts": [1, EQUIPO], "admin-analitica.ts": [4, EQUIPO], "admin-catalogo.ts": [1, EQUIPO], "admin-colas.ts": [5, EQUIPO], "admin-especialidades.ts": [1, EQUIPO], "admin-negocios.ts": [1, EQUIPO], "admin-rep-neg.ts": [1, `${EQUIPO}: la propiedad reportada, también cuando ya no se ve`], "admin-permisos.ts": [1, `${EQUIPO}: cuántos negocios ofrecen lo que pide cada permiso`],
   "alcohol-entrega.ts": [3, OP], "alcohol-venta.ts": [1, "clasifica lo que ya pasó por pedir o por el mercado"], "apartados.ts": [3, `la tasa de lo que ya se eligió, y dos ${OP}`],
   "autos.ts": [6, PANEL], "ayuda-estafa.ts": [4, `${EQUIPO}: la pausa por estafa`], "buscar-platos.ts": [2, "los candidatos por texto de porQue: la consulta los filtra después con REGLA"],
   "catalogo-sub.ts": [3, "lo que se le pregunta al cliente, la edad mínima de lo que pide (S-1) y la especialidad para el ejemplo de la nota (S-1b, solo un texto); reservar pasa por su motor"], "chofer.ts": [2, OP], "citas-flujo.ts": [1, OP], "citas-negocio.ts": [1, `${OP}: quién del equipo hace ese servicio`], "citas-pro.ts": [1, "los datos de la consulta; enviarCitaPro reserva por citas-salud, que lo mira"],
   "citas.ts": [2, "precios por persona y el margen de un servicio ya filtrado"], "crecimiento/campanas.ts": [1, `${EQUIPO}: cuántos artículos tiene`], "datos/exportar.ts": [1, "la copia de los datos del dueño"],
-  "deporte.ts": [1, PANEL], "edu.ts": [4, PANEL], "estimados.ts": [1, OP], "fe.ts": [1, PANEL], "fiestas.ts": [1, PANEL], "fotos-catalogo.ts": [1, PANEL],
+  "combos.ts": [7, `${PANEL}: armar un combo; leerCombos, que alimenta la ficha, sí lo lleva`], "deporte.ts": [1, PANEL], "edu.ts": [4, PANEL], "estimados.ts": [1, OP], "fe.ts": [1, PANEL], "fiestas.ts": [1, PANEL], "fotos-catalogo.ts": [1, PANEL],
   "hoy.ts": [3, "la foto del artículo de una novedad ya filtrada con NOVEDAD_CONTROL_OK"], "inmuebles.ts": [9, PANEL], "inscripciones.ts": [2, PANEL], "menu.ts": [1, PANEL], "mercado.ts": [2, OP],
   "noche-reservas.ts": [1, OP], "noche.ts": [1, PANEL], "novedades.ts": [2, "el artículo de una novedad ya filtrada con NOVEDAD_CONTROL_OK, y la lista del dueño"], "oficios.ts": [3, PANEL],
   "onb/alta-auto.ts": [1, PANEL], "onb/alta-catalogo.ts": [4, PANEL], "panel-alcohol.ts": [1, PANEL], "panel.ts": [1, PANEL], "pedir.ts": [1, OP], "permisos-negocio.ts": [2, "el panel del dueño: justo lo suyo que no sale por su control, y qué sugeridos ya tiene"], "planes.ts": [3, `el plan que opcionesPlan acaba de validar, y dos ${OP}`],
@@ -100,14 +101,15 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
   if (!plantillas(sinComent(`${LIB}/novedades.ts`)).some((s) => s.includes("p.followers_notified_at is not null as ya") && s.includes('and ${NOVEDAD_CONTROL_OK("p")}) as lista'))) falla(G, `${LIB}/novedades.ts`, 0, "el aviso a los seguidores nombra una oferta que su control no deja salir");
   for (const k of Object.keys(SIN_CONTROL)) if (!vistos.has(k)) falla(G, `${LIB}/${k}`, 0, "está en SIN_CONTROL y ya no lee items sin el control: quítalo de la lista");
   // (3)
+  // Manda la última definición: hoy la 1260 (permiso_vigente y permiso_de_persona) y la 1239 (licencia_vale).
   const pp = u(ultimaFn("permiso_de_persona")), lv = u(ultimaFn("licencia_vale")), pv = u(ultimaFn("permiso_vigente")), ap = u(ultimaFn("articulo_permitido")), of = u(ultimaFn("items_origen_fijo"));
   // La cuenta vive en permiso_de_persona (qué licencia cumple la clase, y de quién) y en licencia_vale (si vale ese día); permiso_vigente la pide sin persona (guardián licenciaVigente: su cuerpo entero).
   if (!pv.trim().startsWith("select permiso_de_persona(p_business, p_class, null::uuid, p_at, p_state)")
     || !["l.business_id = p_business and l.kind = r.kind and l.status = 'valid' and (l.member_id is null or (l.member_id = p_member and exists (select 1 from business_members m where m.id = l.member_id and m.business_id = p_business and m.status = 'active')))",
       "unnest(array[estado_negocio(p_business), coalesce(p_state, estado_negocio(p_business))])", "and ((r.scope = 'US' and not k.local_issuer) or coalesce(l.state, lc.state) = s.state)", "then s.state else 'US' end", "r.license_class = p_class and r.status = 'on'",
-      "exists (select 1 from license_rules x where x.license_class = p_class and x.scope = s.state)", "and not exists ( select 1 from unnest", "where not exists ( select 1 from license_rules r", "and (p_class <> 'licor' or k.alcohol)", "and (k.alcohol or l.expires_on is not null or not k.local_issuer)", "and (not k.alcohol or l.id = alcohol_licencia_vigente(p_business, p_at))", "and licencia_vale(l.id, p_at)"].every((x) => pp.includes(x))
-    || !["l.status = 'valid'", "(l.expires_on is null or l.expires_on >= fecha_en_ciudad(l.city_id, p_at))", "(al.license_id is null or (al.verified_at is not null and al.expires_on >= fecha_en_ciudad(al.city_id, p_at)))"].every((x) => lv.includes(x)))
-    falla(G, LV, 0, "permiso_vigente ya no exige la licencia del negocio, verificada, de cada estado (el suyo y el del cliente; la de una autoridad local, también con regla US), sin vencer y con una regla para su clase");
+      "exists (select 1 from license_rules x where x.license_class = p_class and x.scope = s.state)", "and not exists ( select 1 from unnest", "where not exists ( select 1 from license_rules r", "and (p_class <> 'licor' or k.alcohol)", "and (not k.alcohol or l.id = alcohol_licencia_vigente(p_business, p_at))", "and licencia_vale(l.id, p_at)"].every((x) => pp.includes(x))
+    || !["l.status = 'valid'", "and (k.local_issuer is not true or k.alcohol or l.expires_on is not null)", "and (k.alcohol is not true or al.license_id is not null)", "and (l.expires_on is not null or al.license_id is not null or k.no_vence or l.sin_fecha_hasta >= fecha_en_ciudad(l.city_id, p_at))", "(l.expires_on is null or l.expires_on >= fecha_en_ciudad(l.city_id, p_at))", "(al.license_id is null or (al.verified_at is not null and al.expires_on >= fecha_en_ciudad(al.city_id, p_at)))"].every((x) => lv.includes(x)))
+    falla(G, PV, 0, "permiso_vigente ya no exige la licencia del negocio, verificada, de cada estado (el suyo y el del cliente; la de una autoridad local, también con regla US), sin vencer y con una regla para su clase");
   // El estado del negocio sale de la base, por su id: nunca de lo que diga quien llama.
   const en = readdirSync(DM).filter((x) => /^\d{4}_.*\.sql$/.test(x)).flatMap((x) => u(readFileSync(`${DM}/${x}`, "utf8").replace(/--[^\n]*/g, "")).match(/create (?:or replace )?function estado_negocio\(p_business text\) returns text .*?;/g) ?? []);
   if (!en.length || en.some((x) => !/\bfrom businesses b\b/.test(x) || !/\bb\.id = p_business\b/.test(x))) falla(G, LV, 0, "estado_negocio ya no sale del propio negocio");

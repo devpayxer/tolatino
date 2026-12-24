@@ -10,9 +10,10 @@ import { recalcularFiltrosSP } from "@/lib/salud-pro";
    sitio, miembro activo con acceso a «Lo que vendes» (parte cat), datos revisados en el servidor y una línea en la
    auditoría. Nada se borra (removed_at). Las citas ya pedidas guardan su copia del servicio: cambiar aquí no las toca. */
 import type { PoolClient } from "pg";
+import { avisoPanel } from "@/lib/derechos-retencion";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
-import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
+import { fotosDeCatalogoOk, fotosPorAviso } from "@/lib/fotos-catalogo";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 import { usd } from "@/lib/dinero-comun";
@@ -107,6 +108,8 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     if (delCat && Object.values(p?.hacen ?? {}).some((v) => v != null && v !== -1 && !(Number(v) > 0))) return no("Cada persona que lo hace lleva su precio.", "Each person who does it needs a price.");
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
+    const der = await fotosPorAviso(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] });
+    if (der) return no(der.es, der.en);
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
     // Opciones: hasta 3 grupos de 2 a 5 opciones; cada una cambia el precio (−$200 a +$500) y el tiempo (−120 a +240 min).
     const opts = extra ? [] : (Array.isArray(p?.opts) ? p.opts : []).slice(0, 3).map((g) => ({
@@ -164,6 +167,8 @@ export async function servicioVisible(negocio: string, itemId: string, visible: 
     // E-1 (cambio 2), CA-2a · Un servicio ligado a una subcategoría (o plantilla) del catálogo y sin precio (lib/oficios.ts tienePrecio) no se
     // muestra: primero el precio. La misma regla que CON_PRECIO_CATALOGO (lib/visible-publico.ts).
     if (visible) {
+      const der = (await c.query(`select 1 from items where id = $2::bigint and business_id = $1`, [a.negocio.id, itemId])).rowCount ? await avisoPanel(c, "item", itemId) : null;
+      if (der) return no(der.es, der.en);
       // H-1b (P3) · Un plan que no es de una vez al mes no sale en la página: no se enciende como si saliera.
       if ((await c.query(`select 1 from items i where i.id = $2 and i.business_id = $1 and i.svc_kind = 'plan' and not coalesce(${PLAN_OFRECIDO("i")}, false)`, [a.negocio.id, itemId])).rowCount)
         return no("Ese plan no es de una vez al mes: todavía no se ofrece en la app.", "That plan is not once a month: it is not offered in the app yet.");

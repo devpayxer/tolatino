@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { SOLO_AVISO } from "./derechos-retencion";
 
 /* 4if · «Posible estafa» (fase4-iglesias-inmuebles-autos.md §3 «Estafas de renta» y §4if). «Me cobraron por ver la propiedad», «Pidieron más
    para mudarme de lo publicado» y, en Iglesias, «Me pidieron dinero por la ayuda» no esperan al negocio: van directo a To'Latino con prioridad
@@ -31,7 +32,7 @@ export async function pausarPorAyuda(c: PoolClient, h: H, actor: { kind: "user" 
     if (ya) { kind = "svc"; ref = h.business_id; nombre = "Pedir fecha e inscripciones"; }
   } else if (o.kind === "visit" && o.item && /^\d{1,18}$/.test(o.item)) {
     await (await import("./visitas-inm")).cerrarAnuncio(c, h.business_id, o.item); // S-40 · negocio y artículo primero, como el equipo
-    const r = await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = null, updated_at = now() where id = $1::bigint and business_id = $2 and status = 'live' and removed_at is null`, [o.item, h.business_id, motivo]);
+    const r = await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = null, updated_at = now() where id = $1::bigint and business_id = $2 and (status = 'live' or (status = 'hidden' and hidden_reason ~ $4 and derechos_retenido('item', id::text) is not null)) and removed_at is null`, [o.item, h.business_id, motivo, SOLO_AVISO]); // también si ya lo ocultaba un aviso de derechos: al soltarlo sigue en pausa
     await (await import("./visitas-inm")).retirarAnuncio(c, h.business_id, o.item, "equipo"); // S-40 · las demás visitas de ese anuncio (la de esta ayuda se queda)
     if (!r.rowCount && (await c.query(`select 1 from items where id = $1::bigint and status = 'hidden' and hidden_reason like $2`, [o.item, `${MARCA_PAUSA}%`])).rowCount) { kind = "item"; ref = o.item; nombre = o.nombre; }
     else if (r.rowCount) {
@@ -59,8 +60,12 @@ export async function reanudarPausa(c: PoolClient, helpId: string, staffId: stri
   const otra = (await c.query(`select 1 from help_requests where paused_kind = $1 and paused_ref = $2 and paused_at is not null and unpaused_at is null and id <> $3::bigint limit 1`, [h.kind, h.ref, helpId])).rowCount;
   if (otra) return null;
   if (h.kind === "item") {
-    const r = await c.query(`update items set status = 'live', hidden_reason = null, hidden_by = null, updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $3`, [h.ref, h.business_id, `${MARCA_PAUSA}%`]);
-    if (!r.rowCount) return null;
+    const r = await c.query(`update items set status = 'live', hidden_reason = null, hidden_by = null, updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $3 and derechos_retenido('item', id::text) is null`, [h.ref, h.business_id, `${MARCA_PAUSA}%`]);
+    if (!r.rowCount) {
+      // Lo retiene un aviso de derechos: la pausa queda resuelta y vuelve cuando se suelte.
+      await c.query(`update items set hidden_reason = 'Aviso de derechos de autor ' || derechos_retenido('item', id::text), updated_at = now() where id = $1::bigint and status = 'hidden' and hidden_reason like $2 and derechos_retenido('item', id::text) is not null`, [h.ref, `${MARCA_PAUSA}%`]);
+      return null;
+    }
     await (await import("./visitas-inm")).seguirVisitas(c, h.business_id, h.ref);
     if (h.cat === "NEG-INMUEBLE") { const I = await import("./inmuebles"); await I.horasVisita(c, h.business_id, h.ref); await I.recalcularFiltrosInm(c, h.business_id); }
     if (h.cat === "NEG-DEALER") await (await import("./autos")).recalcularFiltrosAutos(c, h.business_id);
@@ -82,10 +87,10 @@ export async function sancionarPorAyuda(c: PoolClient, helpId: string, staffId: 
        from help_requests h where h.id = $1::bigint for update`, [helpId])).rows[0];
   if (!h) return null;
   const razon = `Retirado por To'Latino (${h.number}): ${motivo}`.slice(0, 300);
-  if (h.kind === "item" && h.ref) await c.query(`update items set hidden_reason = $3, hidden_by = $4, updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $5`, [h.ref, h.business_id, razon, staffId, `${MARCA_PAUSA}%`]);
+  if (h.kind === "item" && h.ref) await c.query(`update items set hidden_reason = $3, hidden_by = $4, hidden_cause = 'seguridad', updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $5`, [h.ref, h.business_id, razon, staffId, `${MARCA_PAUSA}%`]);
   if (h.kind === "svc") await c.query(`update businesses set modules_off = jsonb_set(modules_off, '{svc}', jsonb_build_object('reason', $2::text, 'at', now(), 'by', $3::text)), updated_at = now() where id = $1 and modules_off->'svc'->>'reason' like $4`, [h.business_id, razon, staffId, `${MARCA_PAUSA}%`]);
   await c.query(`insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff) values ('business', $1, $2, 'adv', $3, $4)`, [h.business_id, h.city_id, razon.slice(0, 500), staffId]);
   await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, 'ayuda.estafa.sancionar', 'business', $2, $3, $4::jsonb, $5::jsonb, $6)`,
-    [staffId, h.business_id, h.city_id, JSON.stringify({ solicitud: h.number, estado: "en revisión" }), JSON.stringify({ sancion: "Advertencia", [h.kind === "svc" ? "pedir_fecha" : "anuncio"]: h.nombre ?? "—", estado: h.kind ? "retirado" : "sin anuncio" }), motivo]);
+    [staffId, h.business_id, h.city_id, JSON.stringify({ solicitud: h.number, estado: "en revisión" }), JSON.stringify({ sancion: "Advertencia", [h.kind === "svc" ? "pedir_fecha" : "anuncio"]: h.nombre ?? "—", estado: h.kind ? "retirado" : "sin anuncio", ...(h.kind === "item" ? { causa: "seguridad" } : {}) }), motivo]);
   return h.nombre ?? "";
 }

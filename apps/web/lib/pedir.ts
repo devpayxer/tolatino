@@ -5,6 +5,7 @@ import { VENTAS_SQL, populares, type Ventas30 } from "./menu-ventas";
 import { CONTROL_OK, PLATO_VIVO, SECCION_MENU_VISIBLE } from "./visible-publico";
 import { platosGuardadosDe } from "./platos-guardados";
 import { PUNTO_PUBLICO } from "./punto";
+import { noEstaGuardada } from "./tarjeta-viva";
 import "server-only";
 import { esNoEntrega, type NoEntrega } from "./encargo-no-entregado-comun";
 import { cfgSql } from "./config";
@@ -480,7 +481,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (!conTarjeta && !E.efectivo) { await c.query("rollback"); return no("Este negocio cobra los encargos con tarjeta. Elige con qué tarjeta pagas.", "This business charges special orders by card. Choose the card you pay with.", { tarjeta: true }); }
       if (conTarjeta && !T?.cuenta) { await c.query("rollback"); return no("Este negocio no está cobrando con tarjeta ahora.", "This business is not taking cards right now.", { tarjeta: true }); }
     }
-    if (!E && est.canOrd && !est.modes.includes(modo)) { await c.query("rollback"); return modo === "delivery" ? no(`${b.name} no hace delivery ahora. Pide pickup.`, `${b.name} is not delivering now. Order pickup.`, { menu: true }) : no(`${b.name} no tiene pickup ahora.`, `${b.name} has no pickup now.`, { menu: true }); }
+    if (!E && est.canOrd && !est.modes.includes(modo)) { await c.query("rollback"); return modo === "delivery" ? no(`${b.name} no hace delivery ahora. Pide para recoger.`, `${b.name} is not delivering now. Order pickup.`, { menu: true }) : no(`${b.name} no tiene para recoger ahora.`, `${b.name} has no pickup now.`, { menu: true }); }
     if (!E && !est.canOrd) { await c.query("rollback"); return no(est.closedT ? `${est.closedT}.` : "Este negocio no toma más pedidos en línea este mes. Llama para pedir.", est.closedT ? "Online ordering is not available right now." : "This business takes no more online orders this month. Call to order."); }
     // La forma de pago es una de las que el negocio tiene encendidas ahora (una pantalla vieja puede traer otra). Lo del encargo ya se miró arriba.
     if (!E) {
@@ -507,7 +508,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       const nom = fila.name.es;
       const q = Math.floor(+l.q);
       if (!(q >= 1 && q <= 20)) { await c.query("rollback"); return no(`Revisa la cantidad de «${nom}».`, `Check the quantity of “${fila.name.en || nom}”.`); }
-      if (modo === "pickup" ? !it.pick : !it.dlv) { await c.query("rollback"); return no(`«${nom}» es solo ${modo === "pickup" ? "delivery" : "pickup"}: cambia a ${modo === "pickup" ? "Delivery" : "Pickup"} o quítalo.`, `“${fila.name.en || nom}” is ${modo === "pickup" ? "delivery" : "pickup"} only: switch to ${modo === "pickup" ? "Delivery" : "Pickup"} or remove it.`, { menu: true }); }
+      if (modo === "pickup" ? !it.pick : !it.dlv) { await c.query("rollback"); return no(`«${nom}» es solo ${modo === "pickup" ? "delivery" : "para recoger"}: cambia a ${modo === "pickup" ? "Delivery" : "Recoger"} o quítalo.`, `“${fila.name.en || nom}” is ${modo === "pickup" ? "delivery" : "pickup"} only: switch to ${modo === "pickup" ? "Delivery" : "Pickup"} or remove it.`, { menu: true }); }
       // Porción C (regla 12) · Sin tasa no se vende: se dice cuál, y nunca se cuenta como 0.
       if (fila.tax === null) { await c.query("rollback"); const t = sinTasa(fila.name); return no(t.es, t.en, { menu: true }); }
       // P-2 · En un encargo, lo agotado y los horarios se miran para SU día (reglasCarrito y reservarEncargo), no para hoy.
@@ -565,11 +566,11 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // (la decide y la congela el servidor; la base la comprueba al congelar). Sin eso, el envío del negocio, como siempre.
     let RD: Awaited<ReturnType<typeof reglaDriveDe>> = null;
     if (modo === "delivery") {
-      if (!D) { await c.query("rollback"); return no(`${b.name} no hace delivery ahora. Pide pickup.`, `${b.name} is not delivering now. Order pickup.`, { menu: true }); }
+      if (!D) { await c.query("rollback"); return no(`${b.name} no hace delivery ahora. Pide para recoger.`, `${b.name} is not delivering now. Order pickup.`, { menu: true }); }
       dir = await dirEntrega(c, userId, b.id, D.zone, typeof p.direccion === "string" && UUID.test(p.direccion) ? p.direccion : null);
       if (!dir) { await c.query("rollback"); return no("Agrega la dirección a donde te lo llevan.", "Add the address to deliver to."); }
-      if (dir.mi == null) { await c.query("rollback"); return no("No encontramos tu dirección en el mapa. Revisa la calle y el número en Mis direcciones, o pide pickup.", "We couldn't find your address on the map. Check the street and number in My addresses, or order pickup."); }
-      if (!dir.dentro) { await c.query("rollback"); return no(`Tu dirección queda a ${dir.mi} mi y ${b.name} lleva hasta ${D.zone} mi. Pide pickup.`, `Your address is ${dir.mi} mi away and ${b.name} delivers up to ${D.zone} mi. Order pickup.`); }
+      if (dir.mi == null) { await c.query("rollback"); return no("No encontramos tu dirección en el mapa. Revisa la calle y el número en Mis direcciones, o pide para recoger.", "We couldn't find your address on the map. Check the street and number in My addresses, or order pickup."); }
+      if (!dir.dentro) { await c.query("rollback"); return no(`Tu dirección queda a ${dir.mi} mi y ${b.name} lleva hasta ${D.zone} mi. Pide para recoger.`, `Your address is ${dir.mi} mi away and ${b.name} delivers up to ${D.zone} mi. Order pickup.`); }
       if (D.min && sub < D.min) { await c.query("rollback"); return no(`Delivery desde ${money(D.min)}: te faltan ${money(D.min - sub)}.`, `Delivery from ${money(D.min)}: you need ${money(D.min - sub)} more.`, { menu: true }); }
       envio = D.free && sub >= D.free ? 0 : D.fee;
       let R0 = E ? null : await reglaDriveDe(c, b.id, b.city); // P-2b · un encargo lo lleva el equipo del negocio: nunca la regla de DoorDash
@@ -616,7 +617,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     if (conTarjeta && T?.cuenta && pm) {
       // 9al-3/9al-5 · Con alcohol, el cobro sale a nombre del negocio (retenerPedido lee su cuenta; la base lo exige: 0441).
       ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total, subtotal: sub - desc, pm, userId, numero: num, alcohol: conAlcohol, regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
-      if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
+      if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, noEstaGuardada(ret.codigo) ? {} : { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Pedido #${num} (se retuvo y no se guardó)`, en: `Order #${num} (held and not saved)` }, monto: total, persona: userId, negocio: b.id };
       if (ret.estado === "accion") {
         // 9k · 3-D Secure: el pedido no se guarda todavía; la hoja completa la verificación y la pantalla lo vuelve a enviar con la misma clave (la

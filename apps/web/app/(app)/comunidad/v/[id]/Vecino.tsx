@@ -77,7 +77,7 @@ export function Vecino({ es, yo, ciudad, v, bloqueado }: { es: boolean; yo: YoCo
       on: () => abrirReporte(ui, es, { enviar: (m, n) => comReportar("user", v.id, m, n), despues: { es: "Ya no ves lo que publica. Lo revisamos en 48 h.", en: "You won't see their posts anymore. We review it within 48 h." }, alHecho: () => refrescar(router) }) },
   ] });
   const meta = [v.zona ? (es ? v.zona.es : v.zona.en) : null, v.ciudad, v.desde && v.ciudad ? E2(`EN ${v.ciudad.split(",")[0]!.toUpperCase()} DESDE ${v.desde}`, `IN ${v.ciudad.split(",")[0]!.toUpperCase()} SINCE ${v.desde}`) : null].filter(Boolean).join(" · ").toUpperCase();
-  const stats = v.cuentas ? [[v.cuentas.publicaciones, E2("PUBLICACIONES", "POSTS")], [v.cuentas.seguidores, E2("SEGUIDORES", "FOLLOWERS")], [v.cuentas.siguiendo, E2("SIGUIENDO", "FOLLOWING")]] as [number, string][] : null;
+  const stats = v.cuentas ? [[v.cuentas.publicaciones, v.cuentas.publicaciones === 1 ? E2("PUBLICACIÓN", "POST") : E2("PUBLICACIONES", "POSTS")], [v.cuentas.seguidores, v.cuentas.seguidores === 1 ? E2("SEGUIDOR", "FOLLOWER") : E2("SEGUIDORES", "FOLLOWERS")], [v.cuentas.siguiendo, E2("SIGUIENDO", "FOLLOWING")]] as [number, string][] : null;
   const verMas = async () => {
     if (!mas || busy) return; setBusy(true);
     const r = await vecPublicaciones(v.id, mas).catch(() => null); setBusy(false);
@@ -171,7 +171,7 @@ function MisEnlaces({ es, v, ui, margen }: { es: boolean; v: V; ui: ComUi; marge
     ["shield", es ? rango(v.rango).es : rango(v.rango).en, E2(`${v.puntos.toLocaleString("en-US")} PUNTOS · TU RANGO Y LA TABLA`, `${v.puntos.toLocaleString("en-US")} POINTS · YOUR RANK AND THE BOARD`), () => router.push("/comunidad/rango")],
     ["ticket", E2(`${(v.monedas ?? 0).toLocaleString("en-US")} monedas`, `${(v.monedas ?? 0).toLocaleString("en-US")} coins`), E2("CUPONES DEL BARRIO · SIN VALOR EN DINERO", "NEIGHBORHOOD COUPONS · NO CASH VALUE"), () => router.push("/comunidad/monedas")],
     ["edit", E2("Editar mi perfil", "Edit my profile"), E2("PRESENTACIÓN, CÓMO TE DICEN Y DESDE CUÁNDO", "INTRO, NICKNAME AND SINCE WHEN"), () => ui.setHoja({ title: E2("Mi perfil", "My profile"), sub: E2("Lo ven los vecinos con cuenta. Sin teléfonos, correos ni direcciones.", "Neighbors with an account see it. No phones, emails or addresses."), extra: <Editar es={es} v={v} ui={ui} /> })],
-    ["users", E2("Siguiendo y seguidores", "Following and followers"), v.cuentas ? `${v.cuentas.siguiendo} ${E2("SIGUIENDO", "FOLLOWING")} · ${v.cuentas.seguidores} ${E2("SEGUIDORES", "FOLLOWERS")}` : "", () => router.push("/cuenta/vecinos?l=siguiendo")],
+    ["users", E2("Siguiendo y seguidores", "Following and followers"), v.cuentas ? `${v.cuentas.siguiendo} ${E2("SIGUIENDO", "FOLLOWING")} · ${v.cuentas.seguidores} ${v.cuentas.seguidores === 1 ? E2("SEGUIDOR", "FOLLOWER") : E2("SEGUIDORES", "FOLLOWERS")}` : "", () => router.push("/cuenta/vecinos?l=siguiendo")],
     ["ban", E2("Bloqueados y silenciados", "Blocked and muted"), E2("CON DESHACER", "WITH UNDO"), () => router.push("/cuenta/vecinos?l=bloqueados")],
     ["chat", E2("Mensajes", "Messages"), E2("SOLO CON QUIEN TE SIGUE", "ONLY WITH PEOPLE WHO FOLLOW YOU"), () => router.push("/comunidad/mensajes")],
     ["share", E2("Invita vecinos", "Invite neighbors"), E2("CUENTA PARA CAPITÁN · SIN DINERO", "COUNTS TOWARD CAPTAIN · NO MONEY"), () => router.push("/cuenta/invitar")],

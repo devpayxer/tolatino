@@ -4,7 +4,8 @@ import { TIPO_SQL } from "./tipo-negocio";
 import { db } from "./db";
 import { herramientaEdu } from "./edu";
 import { fechaCorta, precioInsc, type Bi } from "./inscripciones-comun";
-import { edadTexto, esCuidado, kindNinosDe, libresNinos, porQueNoRecibe, usdN0, type HerrNinos, type KindNinos, type LicNinos } from "./ninos-comun";
+import { cierreInsc } from "./puerta-insc-comun";
+import { edadTexto, esCuidado, kindNinosDe, libresNinos, usdN0, type HerrNinos, type LicNinos } from "./ninos-comun";
 
 /* Niños (Fase 4 · bloque 4eb). Plan: docs/diseno/plan/fase4-edu-ninos-deporte.md §2, §3, §4eb y §5. Diseño: dash2-cat.js L465–471
    (guardería y cuidado en casa: cupos por edad, precio por semana sin subsidio, CCIS, extendido, comidas, turno de noche) y L449–463
@@ -15,27 +16,16 @@ import { edadTexto, esCuidado, kindNinosDe, libresNinos, porQueNoRecibe, usdN0, 
 type Q = Pool | PoolClient;
 const HOY_SQL = `(now() at time zone ci.timezone)::date`;
 
-/* Seguridad · S-36 · La licencia del DHS y si sigue vigente hoy: lo dice licencia_vale() (0807), la misma cuenta que en todo lo demás, y ADEMÁS, por ser cuidado de niños, que no haya
-   pasado su fecha: la de la licencia o, si no la hay, la de su próxima revisión («vence», la que muestra la herramienta). Sin ninguna de las dos sigue valiendo. */
+/* Seguridad · S-36 y S-58 · La licencia del DHS y si sigue vigente hoy: lo dice licencia_vale() (1239), la misma cuenta que en todo lo demás, y ADEMÁS, por ser cuidado de niños, que la que
+   todavía no tiene su fecha no haya pasado la de su próxima revisión. La que toca volver a comprobar (1236) no se dice vencida: está en revisión. */
 async function licenciaCuidado(c: Q, negocio: string): Promise<LicNinos> {
-  const L = (await c.query<{ status: string; number: string | null; vence: string | null; vigente: boolean }>(
-    `select l.status, l.number, coalesce(l.expires_on, l.next_review)::text as vence, l.status = 'valid' and licencia_vale(l.id) and coalesce(coalesce(l.expires_on, l.next_review) >= hoy_en_ciudad(b.city_id), true) as vigente
+  const L = (await c.query<{ status: string; number: string | null; vence: string | null; vigente: boolean; comprobar: boolean }>(
+    `select l.status, l.number, l.expires_on::text as vence, l.recomprobar as comprobar, l.status = 'valid' and licencia_vale(l.id) and coalesce(coalesce(l.expires_on, l.next_review) >= hoy_en_ciudad(b.city_id), true) as vigente
        from licenses l join businesses b on b.id = l.business_id
-      where l.business_id = $1 and l.kind = 'pa_dhs_childcare' and l.status not in ('withdrawn', 'not_found', 'revoked') order by vigente desc, (l.status = 'valid') desc, l.id desc limit 1`, [negocio])).rows[0];
+      where l.business_id = $1 and l.kind = 'pa_dhs_childcare' and l.status not in ('withdrawn', 'not_found', 'revoked') order by vigente desc, (l.status = 'review') desc, (l.status = 'valid') desc, l.id desc limit 1`, [negocio])).rows[0];
   if (!L) return { estado: "none", numero: null, vence: null };
-  return { estado: L.vigente ? "valid" : L.status === "valid" || L.status === "expired" ? "expired" : "review", numero: L.number, vence: L.vence };
+  return { estado: L.vigente ? "valid" : (L.status === "valid" && !L.comprobar) || L.status === "expired" ? "expired" : "review", numero: L.number, vence: L.vence };
 }
-/* Lo que pregunta quien va a recibir a alguien (inscribir, lista de espera, ofrecer un cupo), dentro de su transacción. */
-export async function noRecibeNinos(c: Q, negocio: string, kind: KindNinos): Promise<Bi | null> {
-  return porQueNoRecibe(kind, esCuidado(kind) ? (await licenciaCuidado(c, negocio)).estado : "none");
-}
-
-/* Lo mismo para una solicitud que ya existe (confirmarla, proponer o aceptar otro grupo): el tipo de cuidado lo dice el negocio, aunque ya no esté a la vista. */
-export async function negocioNoRecibeNinos(c: Q, negocio: string): Promise<Bi | null> {
-  const h = await herramientaNinos(negocio, c);
-  return h ? porQueNoRecibe(h.kind, h.lic.estado) : null;
-}
-
 export async function herramientaNinos(negocio: string, c: Q = db()): Promise<HerrNinos | null> {
   const b = (await c.query<{ subs: string[]; tipo: string | null; ov: string | null; fv: string[]; edad: [number, number] | null; amin: number | null; amax: number | null; ccis: boolean | null; ext: boolean | null;
     meals: boolean | null; night: boolean | null; tr: boolean | null; med: boolean | null; espera: number | null; semana: number | null; casa: boolean | null; esp: boolean | null }>(
@@ -53,7 +43,7 @@ export async function herramientaNinos(negocio: string, c: Q = db()): Promise<He
     kind, forzado: !!b.ov, cuidado, edad, lic, bandas, semana: b.semana, ccis: b.ccis ?? fv.includes("subsidio"), ext: b.ext ?? fv.includes("extendido"), comidas: b.meals ?? fv.includes("comidas"),
     noche: b.night ?? fv.includes("noche"), casa: b.casa ?? kind === "casa", esp: b.esp ?? fv.includes("esp"), transporte: b.tr ?? fv.includes("transporte"), medicaid: b.med ?? fv.includes("seguro"),
     espera: b.espera, edu: cuidado || kind === "ninera" ? null : await herramientaEdu(negocio, c),
-    recibe: !porQueNoRecibe(kind, lic.estado),
+    recibe: !cierreInsc({ rubro: "ninos", kn: kind, licencia: lic.estado === "valid", kd: null, hasta: null, hoy: "", bandas: bandas.length }, "semana", false),
   };
 }
 

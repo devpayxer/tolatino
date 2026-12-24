@@ -51,10 +51,10 @@ const LLAVE_SQL: Record<string, string> = {
   pro: `(case when coalesce(s.plan, 'free') = 'pro' then '0' else '1' end) || lpad((999999 - least(999998, coalesce(s.review_count, -1) + 1))::text, 6, '0')`,
   top: `lpad((99999999 - least(99999998, floor(coalesce(s.rating_avg, 0) * 1000)::bigint + coalesce(s.review_count, 0)))::text, 8, '0')`,
   new: `lpad((9999999999 - extract(epoch from b.created_at)::bigint)::text, 10, '0')`,
-  rep: `lpad((99999 - least(99999, (select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue = 'medios')))::text, 5, '0')`,
+  rep: `lpad((99999 - least(99999, (select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue in ('medios', 'repNeg'))))::text, 5, '0')`,
   weak: `lpad(coalesce(s.profile_strength, 0)::text, 3, '0')`,
 };
-const REPORTES_SQL = `(select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue = 'medios')`;
+const REPORTES_SQL = `(select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue in ('medios', 'repNeg'))`;
 
 /* Los filtros (ciudades de la persona, búsqueda, categoría, plan, estado y «más») como condiciones SQL; `wCat` es lo mismo sin la categoría (para contar las pestañas). */
 function armarFiltros(s: Staff, f: FiltrosNeg) {
@@ -116,6 +116,7 @@ export async function listaNegocios(s: Staff, f: FiltrosNeg) {
       `select count(*)::int as n, count(*) filter (where s.plan = 'pro')::int as pro, count(*) filter (where s.verified)::int as ver
          from businesses b left join business_stats_cache s on s.business_id = b.id where b.status <> 'merged' and (cardinality($1::text[]) = 0 or b.city_id = any($1::text[]))`, [s.cities]),
   ]);
+  if (f.q && total.rows[0]?.n === 0) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, { tel: f.q.replace(/\D/g, ""), texto: f.q }, "negocios.lista", { alEscribir: true }); // S-45
   const hayMas = filas.rows.length > POR_PAGINA, pagina = filas.rows.slice(0, POR_PAGINA);
   return { filas: pagina, siguiente: hayMas ? aCursor(pagina[pagina.length - 1]!.sk) : null, total: total.rows[0]?.n ?? 0, porCat: Object.fromEntries(cats.rows.map((x) => [x.cat, x.n])), cab: cab.rows[0] ?? { n: 0, pro: 0, ver: 0 } };
 }
@@ -267,7 +268,7 @@ export async function negocio360(s: Staff, id: string) {
       const esp = await (await import("./visitas-inm")).enEspera(id);
       const C = await import("./inmuebles-comun");
       return { titulo: C.sinPropiedades(h.kind) ? "Por servicios" : C.tituloInm(h, true), resumen: C.resumenAdminInm(h), kind: h.kind, forzado: h.forzado, linea: C.lineaInm(h.kind, h.subs).es,
-        props: h.props.map((p) => ({ id: p.id, name: p.name.es, adm: p.adm, espera: esp[p.id] ?? 0, senior: p.senior ? p.seniorSt : null,
+        props: h.props.map((p) => ({ id: p.id, rev: p.rev, name: p.name.es, adm: p.adm, espera: esp[p.id] ?? 0, senior: p.senior ? p.seniorSt : null,
           sub: [C.PROP[p.kind].es, p.rent != null ? `${C.usd(p.rent)}${C.porL(p.kind, true)}` : p.price != null ? C.usd(p.price) : "", p.moveIn != null ? `Para mudarte ${C.usd(p.moveIn)}` : "",
             p.cuota != null ? C.cuotaTexto(p.cuota, p.downPct, true) : "", C.ESTADO(ES)[p.status], p.deal === "renta" ? (p.ssnReq ? "piden seguro social" : "sin seguro social") : "",
             p.addrPublic ? "dirección en su página" : "solo la zona", `${p.horas} horas de visita`].filter(Boolean).join(" · ") })) }; })() : null,

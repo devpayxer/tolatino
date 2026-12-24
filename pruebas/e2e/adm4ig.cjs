@@ -96,11 +96,11 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   ok(await espera(() => Number(sql(`select count(*) from notifications n join users u on u.id = n.user_id where u.phone = '+15705550433' and n.tpl = 'biz_mayores_ok'`)) === m0 + 1), 'el negocio recibe «Vivienda para mayores confirmada»');
 
   // ── 3 · Licencias de las tres: por vencer y vencida vuelven a la cola; «Verificada» mueve la revisión ──
-  const L1 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at) select id, city_id, 'pa_dealer', '{}', 'valid', 'panel', 'PRUEBA-4IG-1', current_date + 5, now() - interval '3 months', now() - interval '3 months' from businesses where id = '${DEA}' returning id`).split('\n')[0];
-  const L2 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at) select id, city_id, 'pa_corredor', '{}', 'valid', 'panel', 'PRUEBA-4IG-2', current_date - 2, now() - interval '3 months', now() - interval '3 months' from businesses where id = '${INM}' returning id`).split('\n')[0];
+  const L1 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at, expires_on) select id, city_id, 'pa_dealer', '{}', 'valid', 'panel', 'PRUEBA-4IG-1', current_date + 5, now() - interval '3 months', now() - interval '3 months', current_date + 300 from businesses where id = '${DEA}' returning id`).split('\n')[0];
+  const L2 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at, expires_on) select id, city_id, 'pa_corredor', '{}', 'valid', 'panel', 'PRUEBA-4IG-2', current_date - 2, now() - interval '3 months', now() - interval '3 months', current_date + 300 from businesses where id = '${INM}' returning id`).split('\n')[0];
   // 9b-3 · Si la prueba se cae a la mitad, sus licencias de prueba igual se retiran: verificadas, autos4ic e inm4ib (barajadas después) no veían «sin verificar».
   // 9n-7 · y la de cualquier otra categoría con licencia (aquí Transporte: la CDL de un chofer), no solo las tres de 4ig.
-  const L3 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at) select id, city_id, 'cdl', '{}', 'valid', 'panel', 'PRUEBA-9N7-1', current_date + 3, now() - interval '3 months', now() - interval '3 months' from businesses where id = 'aeropuerto-seguro' returning id`).split('\n')[0];
+  const L3 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at, expires_on) select id, city_id, 'cdl', '{}', 'valid', 'panel', 'PRUEBA-9N7-1', current_date + 3, now() - interval '3 months', now() - interval '3 months', current_date + 300 from businesses where id = 'aeropuerto-seguro' returning id`).split('\n')[0];
   process.on('exit', () => { try { sql(`update licenses set status = 'withdrawn', updated_at = now() where id in (${L1}, ${L2}, ${L3}) and status <> 'withdrawn'`); } catch { /* la base ya no está */ } });
   barrer();
   ok(sql(`select priority from queue_items where queue = 'lic' and subject_id = '${L3}' and status = 'open'`) === 'normal', '9n-7 · el barrido también reabre la licencia por vencer de otra categoría (Transporte)');
@@ -186,7 +186,7 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   await ad.goto(`${B}/admin/negocios/${INM}?tab=vende`); ok(await ve(ad.getByText(/sin seguro social/).first()), 'Bienes Raíces → Super Admin 360 lo ve');
   const PN = sql(`select i.name->>'es' from property_listings pl join items i on i.id = pl.item_id where pl.business_id = '${INM}' and pl.status = 'available' and i.status = 'live' and i.removed_at is null and i.name->>'es' not like 'Prueba%'
     and not exists (select 1 from operations o where o.kind = 'visit' and o.details->>'item_id' = i.id::text and o.status in ('pending','confirmed','change_proposed')) order by i.id limit 1`);
-  await enFila(ad, PN, 'Ocultar').click(); await decidir(ad, 'Texto contra la vivienda justa', 'Confirmar');
+  await enFila(ad, PN, 'Ocultar').click(); await clic(ad.getByText('Otra cosa: fotos, datos, repetido', { exact: true })); await decidir(ad, 'Texto contra la vivienda justa', 'Confirmar');
   ok(await espera(() => sql(`select status from items where name->>'es' = '${PN}' and business_id = '${INM}' and removed_at is null`) === 'hidden'), `el Super Admin oculta «${PN}»`);
   await pub.goto(`${B}/n/${INM}`); await contiene(pub, 'Rentas Hazleton Latino'); ok(!(await texto(pub)).includes(PN), 'oculta: sale de la ficha');
   await ad.goto(`${B}/admin/negocios/${INM}?tab=vende`); await enFila(ad, PN, 'Volver a mostrar').click(); await (await vis(ad.getByRole('textbox').last())).fill('Prueba 4ig: se revisó'); await clic(ad.getByRole('button', { name: 'Confirmar', exact: true }).last());
@@ -209,7 +209,7 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   const CN = sql(`select i.name->>'es' from vehicle_listings v join items i on i.id = v.item_id where v.business_id = '${DEA}' and v.status = 'lot' and i.status = 'live' and i.removed_at is null and i.name->>'es' not like '%P4IC%'
     and not exists (select 1 from operations o where o.kind = 'visit' and o.details->>'item_id' = i.id::text and o.status in ('pending','confirmed','change_proposed'))
     and (select count(*) from items j where j.business_id = i.business_id and j.name->>'es' = i.name->>'es' and j.removed_at is null) = 1 order by i.id limit 1`);
-  await enFila(ad, CN, 'Ocultar').click(); await decidir(ad, 'Título salvage sin decirlo', 'Confirmar');
+  await enFila(ad, CN, 'Ocultar').click(); await clic(ad.getByText('Otra cosa: fotos, datos, repetido', { exact: true })); await decidir(ad, 'Título salvage sin decirlo', 'Confirmar');
   ok(await espera(() => sql(`select status from items where name->>'es' = '${CN}' and business_id = '${DEA}' and removed_at is null`) === 'hidden'), `el Super Admin oculta «${CN}»`);
   await pub.goto(`${B}/n/${DEA}`); await contiene(pub, 'Autos El Cibao'); ok(!(await texto(pub)).includes(CN), 'oculto: sale de la ficha');
   await ad.goto(`${B}/admin/negocios/${DEA}?tab=vende`); await enFila(ad, CN, 'Volver a mostrar').click(); await (await vis(ad.getByRole('textbox').last())).fill('Prueba 4ig: se revisó'); await clic(ad.getByRole('button', { name: 'Confirmar', exact: true }).last());

@@ -4,6 +4,7 @@
    estado (RECIBIDO · LO ESTÁN VIENDO · TE RESPONDIERON · RESUELTO), la operación ligada, el hilo (las notas internas del equipo nunca llegan
    aquí: las filtra el servidor), «Ya se resolvió», el composer con foto privada y, resuelto, «¿Se resolvió?» Sí / No (hueco #4) y «Abrir
    otro caso» enlazado. Todo lo decide el servidor; aquí solo se muestra. */
+import { conRed } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -189,7 +190,7 @@ function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado
       router.push(`/entrar?volver=${encodeURIComponent(volver)}`); return;
     }
     start(async () => {
-      const r = await casoAbrir({ tema, operacion: op || null, texto: msg, foto: foto?.id ?? null, enlazado: pre.otro, clave }, negocio?.id ?? null);
+      const r = await conRed(() => casoAbrir({ tema, operacion: op || null, texto: msg, foto: foto?.id ?? null, enlazado: pre.otro, clave }, negocio?.id ?? null));
       if (!r.ok) { setErr(L(r.msg)); return; }
       onCreado(r.numero!);
     });
@@ -264,7 +265,7 @@ function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor }: {
   const enviar = () => {
     if (!puede || pend) return;
     start(async () => {
-      const r = await casoEscribir(caso.num, txt, foto?.id ?? null, negocio?.id ?? null);
+      const r = await conRed(() => casoEscribir(caso.num, txt, foto?.id ?? null, negocio?.id ?? null));
       if (!r.ok) { setErr(L(r.msg)); return; }
       setTxt(""); setFoto(null); setErr(""); if (r.mensaje) setAviso(L(r.mensaje)); refrescar(router);
     });
@@ -285,7 +286,7 @@ function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor }: {
     }
   };
   const calificar = (si: boolean) => start(async () => {
-    const r = await casoCalificar(caso.num, si, negocio?.id ?? null);
+    const r = await conRed(() => casoCalificar(caso.num, si, negocio?.id ?? null));
     if (!r.ok) { setErr(L(r.msg)); return; }
     setAviso(si ? E2("Gracias por decirnos.", "Thanks for telling us.") : r.reabierto ? E2("Lo reabrimos: el equipo lo vuelve a ver.", "We reopened it: the team will look again.") : E2("Gracias. Si necesitas algo más con esto, abre otro caso.", "Thanks. If you need anything else about it, open another case."));
     refrescar(router);
@@ -301,7 +302,7 @@ function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor }: {
       <div className="flex flex-wrap items-center gap-2.5 rounded-[15px] border border-ink/[.08] bg-white px-3.5 py-3">
         <C.Tag tone={e.tone}>{L(e.l)}</C.Tag>
         <span className="min-w-[180px] flex-1 text-[12.5px] font-semibold leading-[1.45] text-ink/65 [text-wrap:pretty]">{help}</span>
-        {abierto && caso.propio ? <span role="button" tabIndex={0} data-accion="resuelto" onClick={() => start(async () => { const r = await casoResuelto(caso.num, negocio?.id ?? null); if (!r.ok) setErr(L(r.msg)); else refrescar(router); })}
+        {abierto && caso.propio ? <span role="button" tabIndex={0} data-accion="resuelto" onClick={() => start(async () => { const r = await conRed(() => casoResuelto(caso.num, negocio?.id ?? null)); if (!r.ok) setErr(L(r.msg)); else refrescar(router); })}
           className="inline-flex min-h-11 items-center flex-none cursor-pointer text-[12.5px] font-bold text-action">{E2("Ya se resolvió", "It is resolved")}</span> : null}
         {caso.estado === "unido" && caso.unidoA ? <span role="link" tabIndex={0} onClick={() => router.push(`?${negocio ? `negocio=${negocio.id}&` : ""}caso=${caso.unidoA}`)} className="inline-flex min-h-11 items-center flex-none cursor-pointer text-[12.5px] font-bold text-action">{E2("Ir al caso", "Go to the case")}</span> : null}
       </div>
@@ -318,7 +319,7 @@ function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor }: {
               <div className="flex max-w-[82%] flex-col gap-2 px-[13px] py-2.5 text-[14px] font-medium leading-[1.45] [text-wrap:pretty]"
                 style={{ borderRadius: yo ? "16px 16px 4px 16px" : "16px 16px 16px 4px", background: yo ? "var(--tl-ink)" : "var(--tl-white)", color: yo ? "var(--tl-white)" : "var(--tl-ink)", border: yo ? "none" : "1px solid rgba(11,14,18,.08)" }}>
                 {m.foto ? <a href={m.foto} target="_blank" rel="noopener noreferrer" className="block h-[140px] w-[180px] max-w-full rounded-[10px] bg-photo-bg bg-cover bg-center" style={{ backgroundImage: fotoFondo(m.foto, 180) }} aria-label={E2("Foto", "Photo")} /> : null}
-                {m.oculto ? <span className="italic opacity-70">{E2("Mensaje oculto por el equipo.", "Message hidden by the team.")}</span> : m.body ? <span className="whitespace-pre-wrap">{m.body}</span> : null}
+                {m.oculto ? <span className="italic opacity-70">{E2("Mensaje oculto por el equipo.", "Message hidden by the team.")}</span> : m.borrado ? <span className="italic opacity-70">{E2("Se borró: traía un dato que no se guarda.", "Deleted: it had information we don’t keep.")}</span> : m.body ? <span className="whitespace-pre-wrap">{m.body}</span> : null}
               </div>
               <span className="text-ink/60" style={{ font: `600 8.5px ${MONO}`, letterSpacing: ".06em" }}>{ago(m.at)}</span>
             </div>

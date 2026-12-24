@@ -7,6 +7,7 @@ export type SalidaHoy = { run: string; item: string; svc: { es: string; en: stri
 export type HerrTrans = {
   kind: KindTrans; forzado: boolean; bags: number; extraBag: number | null; hoy: boolean; nino: boolean; rampa: boolean;
   shipDay: "sab" | "mie" | "15d" | null; shipWeeks: "2-3" | "3-4" | "4-6" | null; salidas: SalidaHoy[]; tieneAsiento: boolean; fecha: string;
+  esperan: number; // 1235 · horas de sus rutas que no se abren hasta tener su licencia verificada con su fecha
   // Las próximas salidas: las de hoy que faltan; si ya salieron todas, las de mañana.
   cuando: "hoy" | "manana";
 };

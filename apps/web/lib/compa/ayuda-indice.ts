@@ -26,11 +26,9 @@ export async function audienciasDe(userId: string | null): Promise<Audiencia[]> 
   if (!userId) return ["vecino"];
   const r = (await db().query<{ staff: boolean; negocio: boolean; portero: boolean }>(
     `select exists (select 1 from staff_members where user_id = $1 and status = 'active') as staff,
-            exists (select 1 from business_members m join businesses b on b.id = m.business_id
-                     where m.user_id = $1 and m.status = 'active' and b.status <> 'merged') as negocio,
+            exists (select 1 from equipo_hoy where user_id = $1) as negocio,
             exists (select 1 from door_staff where user_id = $1 and status = 'active')
-              or exists (select 1 from business_members m where m.user_id = $1 and m.status = 'active'
-                          and (m.kind = 'owner' or m.panel_access && array['all', 'evt']::text[])) as portero`, [userId])).rows[0];
+              or exists (select 1 from equipo_hoy where user_id = $1 and partes && array['all', 'evt']::text[]) as portero`, [userId])).rows[0];
   if (r?.staff) return [...TODAS];
   return ["vecino", ...(r?.negocio ? ["negocio" as const] : []), ...(r?.portero ? ["portero" as const] : [])];
 }

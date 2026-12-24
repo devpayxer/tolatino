@@ -4,7 +4,7 @@ import { db } from "./db";
 import { avisoDe } from "./delicado";
 import { MODO_SMS } from "./entorno";
 import { canales, destino, encolar, estadoPushSql } from "./push/cola";
-import { enviarSms } from "./sms";
+import { enviarSms, hayEnvioSms } from "./sms";
 
 /* Avisos (Super Admin secNotif): cada evento deja un aviso en la bandeja de la persona (siempre) y, si la plantilla va por
    SMS, decide si sale: lo crítico siempre; lo demás respeta sus preferencias (users.notif_prefs) y las horas de silencio
@@ -136,6 +136,17 @@ export async function smsRespaldo(nid: string): Promise<string | null> {
     await salirSms("notifications", nid, r.to, r.body, r.tpl, r.city, r.st === "pruebas", r.enlace ? r.href : null);
     return (await db().query<{ s: string }>(`select sms_status as s from notifications where id = $1::bigint`, [nid])).rows[0]?.s ?? null;
   } catch { return null; }
+}
+
+/* Seguridad · S-45 · ¿Se espera que un SMS que no es crítico le llegue ahora a este teléfono? Solo mira si hay envío de SMS (el proveedor con sus llaves), el número (si
+   pidió STOP) y la hora de la ciudad de quien lo manda: responde igual tenga o no cuenta ese número. Es lo que se le puede decir a quien invita; lo que pasó con el SMS queda en su aviso. Ante la duda, no. */
+export async function smsLlegaAhora(tel: string, ciudad: string | null): Promise<boolean> {
+  try {
+    if (!hayEnvioSms()) return false;
+    const [baja, h] = await Promise.all([enBajaSms(tel), db().query<{ noche: boolean }>(
+      `select extract(hour from now() at time zone coalesce((select timezone from cities where id = $1), 'America/New_York')) not between 7 and 21 as noche`, [ciudad])]);
+    return !baja && h.rows[0]?.noche === false;
+  } catch { return false; }
 }
 
 /* 6d · Un aviso a un TELÉFONO (el boleto que te mandan o una cortesía): si el número ya tiene cuenta, es un aviso normal (bandeja + SMS

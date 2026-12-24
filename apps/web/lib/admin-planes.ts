@@ -18,7 +18,7 @@ export async function datosPlanes(s: Staff, tab: TabPlan, est: string | null) {
               count(*) filter (where x.status = 'past_due')::int as fallidos, count(*) filter (where x.status = 'courtesy')::int as cortesia,
               (select count(*)::int from businesses b join business_stats_cache st on st.business_id = b.id join cities c on c.id = b.city_id
                 where ${CIUD} and b.status = 'active' and st.plan = 'free'
-                  and (select count(*) from operations o where o.business_id = b.id and o.kind <> 'table' and o.sent_at >= date_trunc('month', now() at time zone c.timezone) at time zone c.timezone) >= cfg_int('free_ops_cap')) as techo
+                  and (select count(*) from operations o where o.business_id = b.id and o.kind <> 'table' and o.free_quota_month = to_char(now() at time zone c.timezone, 'YYYY-MM')) >= cfg_int('free_ops_cap')) as techo
          from subscriptions x join businesses b on b.id = x.business_id where ${CIUD}`, [s.cities]),
     tab === "subs" ? db().query<FilaSub>(
       `select x.business_id as negocio, b.name as nombre, x.status as estado, x.cycle as ciclo, x.failed_attempts as intentos,

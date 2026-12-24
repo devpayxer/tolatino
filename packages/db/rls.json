@@ -5,6 +5,7 @@
     "encargo": "el sistema (acceso_texto() like 'sistema:%') or la operación es de la persona que declara (operations.user_id) o de su negocio (operations.business_id), comparación cerrada; lee y escribe igual; el equipo de To'Latino NO la ve",
     "operacion": "(select acceso_ve_todo()) or la operación es de la persona (operations.user_id) o de su negocio (operations.business_id)",
     "sistema": "(select acceso_ve_todo())",
+    "legal": "el sistema (acceso_texto() like 'sistema:%') o un Admin activo declarado ((select acceso_es_admin())); lee y escribe igual; el resto del equipo, la persona y el negocio NO la ven",
     "conversacion": "(select acceso_ve_todo()) or quien pide es una de las dos personas de la conversación (a_user_id, b_user_id), comparación cerrada",
     "conversacion_mensaje": "(select acceso_ve_todo()) or el mensaje es de una conversación de la que quien pide es parte (dm_threads), comparación cerrada; al escribir, además, a su propio nombre (sender_user_id)",
     "negocio": "(select acceso_ve_todo()) or la fila es del negocio que declara (business_id = (select acceso_negocio())), comparación cerrada; lee y escribe igual",
@@ -17,11 +18,13 @@
     "compa_mensaje": "(select acceso_ve_todo()) or el mensaje es de una conversación con El Compa de la persona que declara (compa_conversations.user_id), comparación cerrada; al escribir, además, la persona a su nombre (sender 'user' con su id) o la voz de El Compa o del sistema sin persona"
   },
   "activas": {
+    "dmca_private": { "clase": "derechos", "politica": "sistema", "migracion": "1226", "motivo": "los datos de quien firma un aviso de derechos de autor o su respuesta (nombre, dirección, teléfono, correo y firma), cifrados: solo el equipo y el sistema; quien publicó recibe el nombre y la obra, por el servidor" },
     "driver_documents": { "clase": "documentos", "politica": "persona", "migracion": "0391", "motivo": "licencia, seguro y registro del repartidor (la foto en privado/docs/, la fecha de vencimiento, el rechazo)" },
     "driver_background_checks": { "clase": "antecedentes", "politica": "persona", "migracion": "0391", "motivo": "la verificación de antecedentes (FCRA): resultado, decisión, aviso adverso" },
     "driver_background_consents": { "clase": "antecedentes", "politica": "persona", "migracion": "0391", "motivo": "el consentimiento firmado para la verificación" },
     "driver_background_events": { "clase": "antecedentes", "politica": "sistema", "migracion": "0391", "motivo": "los eventos del proveedor (informe y resultado): solo el webhook verificado, el barrido y el equipo" },
     "operation_line_encargo": { "clase": "mensajes", "politica": "encargo", "migracion": "0543", "motivo": "lo que la persona pidió en su encargo (el texto del pastel, la foto de referencia): quien encargó y ese negocio; el equipo no la ve; el sistema, para la purga (Productos P-2)" },
+    "retencion_legal": { "clase": "documentos", "politica": "legal", "migracion": "1123", "motivo": "lo retenido por protección de menores, conservado aparte (Seguridad · S-47): solo un Admin y el sistema; los demás contextos preguntan sí o no por las funciones retencion_*" },
     "op_private": { "clase": "ninos", "politica": "operacion", "migracion": "0391", "motivo": "lo cifrado de una operación: datos del niño y la nota de fe (Niños), la nota de salud o del trámite, la dirección de la casa, el destinatario del envío" },
     "age_attestations": { "clase": "edad", "politica": "persona", "migracion": "0440", "motivo": "la declaración de 21 o más de una persona (alcohol, BQ): solo el resultado y su fecha de declaración, nunca la fecha de nacimiento" },
     "driver_alcohol_certs": { "clase": "documentos", "politica": "persona", "migracion": "0443", "motivo": "la constancia RAMP del repartidor del negocio (alcohol, 9al-6): la foto en privado/ramp/, su vencimiento y el rechazo; el negocio lee por alcohol_ramp_de y solo escriben sus funciones (alcohol_ramp_*)" },
@@ -43,6 +46,8 @@
     "compa_messages": { "clase": "mensajes", "politica": "compa_mensaje", "migracion": "0470", "motivo": "las conversaciones con El Compa: solo su dueña (la persona o el dueño del negocio con su cuenta); WhatsApp/SMS sin cuenta, la auto-respuesta y el copiloto, el sistema o el equipo (Seguridad · S-02)" },
     "admin_messages": { "clase": "mensajes", "politica": "sistema", "migracion": "0470", "motivo": "los mensajes del equipo a una persona o negocio (SMS o push, con su motivo): solo el equipo y el sistema (Seguridad · S-02)" },
     "phone_messages": { "clase": "mensajes", "politica": "sistema", "migracion": "0470", "motivo": "el registro de SMS a un teléfono sin cuenta (teléfono cifrado): solo el sistema (avisos, estado del proveedor, purga) y el equipo (Seguridad · S-02)" },
+    "menu_readings": { "clase": "negocio", "politica": "negocio", "migracion": "0856", "motivo": "la lectura de la carta de un negocio y su borrador (nombres y precios que todavía no publicó): el negocio, lo suyo; el equipo y el sistema (C-6)" },
+    "menu_reading_photos": { "clase": "negocio", "politica": "negocio", "migracion": "0856", "motivo": "las fotos de la carta que un negocio mandó a leer (la llave en privado/carta/): el negocio, lo suyo; el equipo y el sistema, para borrarlas (C-6)" },
     "payments": { "clase": "pago", "politica": "pago", "migracion": "0471", "motivo": "los cobros (tarjeta: marca, últimos 4 y huella; monto, lo devuelto, el estado, la referencia de Stripe): la persona que paga y el negocio que cobra; el equipo y el sistema (webhook de Stripe, barridos, conciliación, liquidaciones). El repartidor no los lee. Lo que el resto necesita (la liquidación de un evento, el recobro de Drive) va por funciones como su dueño; refunds_al_banco exige acceso_exigir_pago" }
   },
   "pendientes": {

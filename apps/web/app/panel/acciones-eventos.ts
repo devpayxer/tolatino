@@ -45,13 +45,13 @@ export async function evtEnviar(negocio: string, id: string): Promise<Res & { en
   return { ok: true, envio: r.envio };
 }
 
-export async function evtRepetir(negocio: string, id: string): Promise<Res & { id?: string }> {
+export async function evtRepetir(negocio: string, id: string): Promise<Res & { id?: string; aviso?: { es: string; en: string } }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   if (!(await esPro(a.negocio.id))) return no("Eventos es parte de Pro.", "Events is part of Pro.");
   const r = await repetirEvento({ userId: a.yo.id, negocio: a.negocio.id }, String(id), (c, g) => auditar(c, a, "evento.repetir", { de: String(id), evento: g.id }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
-  return { ok: true, id: r.id };
+  return { ok: true, id: r.id, ...(r.aviso ? { aviso: r.aviso } : {}) };
 }
 
 /* «Traducir» (hasta El Compa, Fase 7): una sugerencia del traductor propio que el negocio revisa antes de guardar. */

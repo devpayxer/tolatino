@@ -3,6 +3,8 @@
    Los tres canales (Web Push, APNs, FCM) con su interruptor y de dónde sale su llave (nunca la llave), los teléfonos con avisos por canal y app,
    la cola, lo de las últimas 24 h, los errores agrupados por código, los límites (Configuración › Apps, con motivo) y «Mandar un push de prueba a
    mi teléfono». Sin personas. */
+import { fechaCasa } from "@/lib/zona";
+import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -18,7 +20,7 @@ const APP: Record<string, string> = { cliente: "To'Latino", negocio: "Negocios",
 type EF = (es: string, en: string) => string;
 const PROVE = (E2: EF): Record<string, string> => ({ webpush: "Web Push", apns: "APNs", fcm: "FCM", sim: E2("Simulado (semilla)", "Simulated (seed)") });
 const RESE = (E2: EF): Record<string, string> => ({ enviado: E2("entregados al proveedor", "delivered to the provider"), pruebas: E2("en modo pruebas", "in test mode"), invalido: E2("token inválido", "invalid token"), rechazado: E2("rechazados", "rejected"), limite: E2("límite del proveedor", "provider limit"), error: E2("con error", "with errors"), apagado: E2("canal apagado", "channel off") });
-const cuandoE = (E2: EF) => (iso: string) => new Intl.DateTimeFormat((E2("", "x") === "x" ? "en-US" : "es-US"), { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+const cuandoE = (E2: EF) => (iso: string) => fechaCasa(iso, E2("", "x") !== "x", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "");
 
 export function IntegracionesPush({ d, admin }: { d: EstadoPushAdmin; admin: boolean }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), PROV = PROVE(E2), RES = RESE(E2), cuando = cuandoE(E2);
@@ -66,6 +68,6 @@ export function IntegracionesPush({ d, admin }: { d: EstadoPushAdmin; admin: boo
     ...(admin ? { acts: [{ l: E2("Cambiar", "Change"), icon: "edit", onClick: () => setConf({ titulo: bi(k.label), cta: E2("Guardar", "Save"), sub: E2(`Ahora: ${k.v.toLocaleString("en-US")} ${bi(k.unidad)}. Entre ${k.min.toLocaleString("en-US")} y ${k.max.toLocaleString("en-US")}.`, `Now: ${k.v.toLocaleString("en-US")} ${bi(k.unidad)}. Between ${k.min.toLocaleString("en-US")} and ${k.max.toLocaleString("en-US")}.`),
       valor: { k: bi(k.unidad).toUpperCase(), ini: String(k.v), max: 6 }, plantillas: [E2("Ajuste por volumen", "Volume adjustment"), E2("Volver al de fábrica", "Back to default")], nota: "interna", hacer: (m, _e, v) => pushConfig(k.key, v, m) }) }] } : {}),
   })) });
-  B.push({ type: "acts", items: [{ l: pend ? E2("Mandando…", "Sending…") : E2("Mandar un push de prueba a mi teléfono", "Send a test push to my phone"), v: "primary", icon: "bell", off: pend, onClick: () => start(async () => { const r = await pushProbar(); setToast(r.mensaje ?? ""); refrescar(router); }) }] });
+  B.push({ type: "acts", items: [{ l: pend ? E2("Mandando…", "Sending…") : E2("Mandar un push de prueba a mi teléfono", "Send a test push to my phone"), v: "primary", icon: "bell", off: pend, onClick: () => start(async () => { const r = await conRedAdm(() => pushProbar(), E2("", "x") === "x"); setToast(r.mensaje ?? ""); refrescar(router); }) }] });
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /><Toast t={toast} desk={desk} /></div>;
 }

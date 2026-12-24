@@ -31,7 +31,8 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
   // priceFor / metaOf (L60–65, L94–99).
   const precio = (s: CursoPub) => s.gratis ? E2("Gratis", "Free") : !s.cents ? E2("Gratis si calificas", "Free if you qualify")
     : s.k === "curso" ? usdI(s.cents) : `${usdI(s.cents)}/${s.k === "mes" ? E2("mes", "mo") : s.k === "semana" ? E2("semana", "wk") : s.k === "clase" ? E2("clase", "class") : E2("hora", "hr")}`;
-  const proximo = (s: CursoPub) => s.grupos.find((g) => g.libres > 0) ?? null;
+  // Lo que no se pide por la app (puerta-insc-comun: sin licencia vigente, solo contacto o fecha límite pasada) no enseña cupos ni próximo grupo.
+  const proximo = (s: CursoPub) => (s.cerrado ? null : s.grupos.find((g) => g.libres > 0) ?? null);
   const meta = (s: CursoPub) => {
     const g = proximo(s), L: string[] = [];
     if (s.k === "curso") {
@@ -41,11 +42,12 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
     }
     if (s.g1) L.push(E2("PRIMERA CLASE GRATIS", "FIRST CLASS FREE"));
     if (s.porCancha) L.push(E2("POR LA CANCHA", "PER FIELD"));
-    if (s.grupos.length) L.push(g ? E2(`EMPIEZA ${fechaCorta(g.inicio, true).toUpperCase()}`, `STARTS ${fechaCorta(g.inicio, false).toUpperCase()}`) : E2("LLENO · LISTA DE ESPERA", "FULL · WAITLIST"));
+    if (s.cerrado?.cual === "fecha") L.push(E2("INSCRIPCIÓN CERRADA", "SIGNUPS CLOSED"));
+    else if (s.grupos.length && !s.cerrado) L.push(g ? E2(`EMPIEZA ${fechaCorta(g.inicio, true).toUpperCase()}`, `STARTS ${fechaCorta(g.inicio, false).toUpperCase()}`) : E2("LLENO · LISTA DE ESPERA", "FULL · WAITLIST"));
     return L.join(" · ");
   };
   const btn = R === "ninos" ? (ni?.cuidado ? E2("Pedir cupo", "Request a spot") : E2("Inscribir", "Enroll")) : R === "dep" ? (dp?.liga ? E2("Inscribirme", "Sign up") : E2("Ver", "See")) : E2("Inscribirme", "Enroll");
-  const item = (s: CursoPub) => ({ id: s.id, name: nm(s.name), desc: nm(s.desc), foto: s.foto, price: precio(s), meta: meta(s) });
+  const item = (s: CursoPub) => ({ id: s.id, btn: s.cerrado ? E2("Ver", "See") : btn, name: nm(s.name), desc: nm(s.desc), foto: s.foto, price: precio(s), meta: meta(s) });
   const secs = [...ip.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: ip.cursos.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: ip.cursos.filter((s) => !ip.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   // La pestaña por tipo (kind L89; ninos tabL L104; deporte tabL L151).
@@ -78,7 +80,7 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
     if (dp.liga) {
       top = { k: E2("¿QUÉ INCLUYE LA CUOTA?", "WHAT DOES THE FEE INCLUDE?"), v: E2("Toda la temporada · sin cargos por partido", "The whole season · no per-game charges"), s: t ? `${usdD(t.cents)} ${t.team ? E2("por equipo", "per team") : E2("por jugador", "per player")}${t.mat ? E2(` · depósito ${usdD(t.mat)}`, ` · ${usdD(t.mat)} deposit`) : ""}` : linea };
       const g = t ? proximo(t) : null;
-      top2 = { k: E2("INSCRIPCIÓN", "SIGNUPS"), v: !g ? E2("Liga llena · lista de espera", "League full · waitlist") : dp.hasta && dp.hasta >= ip.hoy ? E2(`Hasta el ${fechaCorta(dp.hasta, true)}`, `Until ${fechaCorta(dp.hasta, false)}`) : E2(`Quedan ${g.libres}`, `${g.libres} left`),
+      top2 = { k: E2("INSCRIPCIÓN", "SIGNUPS"), v: t?.cerrado ? E2("Inscripción cerrada", "Signups closed") : !g ? E2("Liga llena · lista de espera", "League full · waitlist") : dp.hasta && dp.hasta >= ip.hoy ? E2(`Hasta el ${fechaCorta(dp.hasta, true)}`, `Until ${fechaCorta(dp.hasta, false)}`) : E2(`Quedan ${g.libres}`, `${g.libres} left`),
         s: dp.sueltos ? E2("Aceptan jugadores sueltos", "Free agents welcome") : "" };
     } else if (dp.memb) {
       const m = ip.cursos.find((x) => x.k === "mes");
@@ -89,7 +91,7 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
   // Notas (máx. 4): la línea fija, cómo se paga y lo de cada tipo.
   const notes: [string, string][] = [["dollar", linea]];
   if (R === "edu" && ip.cursos.some((x) => x.k === "curso" && x.mat)) notes.push(["calendar", E2("La matrícula aparta tu cupo y se descuenta del total. Si el grupo no abre, se devuelve completa.", "The registration fee holds your seat and comes off the total. If the group does not open, it is refunded in full.")]);
-  if (R === "ninos") notes.push(["users", E2("La inscripción es una solicitud: te confirman el cupo antes de empezar.", "Enrollment is a request: they confirm your spot before you start.")], ["shield", E2("Solo recogen a los niños las personas autorizadas, con identificación.", "Only authorized people pick up children, with ID.")]);
+  if (R === "ninos" && ni?.recibe !== false) notes.push(["users", E2("La inscripción es una solicitud: te confirman el cupo antes de empezar.", "Enrollment is a request: they confirm your spot before you start.")], ["shield", E2("Solo recogen a los niños las personas autorizadas, con identificación.", "Only authorized people pick up children, with ID.")]);
   if (R === "dep" && dp?.memb) notes.push(["check", dp.contrato ? E2("Hay contrato: lo que cuesta cancelar antes se dice aquí y por escrito antes de firmar.", "There is a contract: the early cancellation cost is said here and in writing before you sign.") : E2("Sin contrato: cancelas cuando quieras, sin penalidad.", "No contract: cancel any time, no penalty.")]);
   if (R === "dep" && dp?.liga) notes.push(["shield", E2("Si la liga no abre, el depósito se devuelve completo.", "If the league does not open, the deposit is refunded in full.")]);
   if (ip.how.linea) notes.push(["wifi", E2("Clases en línea: el enlace llega solo a los inscritos.", "Online classes: only enrolled students get the link.")]);
@@ -161,7 +163,7 @@ function Fila({ v, it, tarjeta, desc }: { v: In; it: In["primeros"][number]; tar
       ) : (
         <div className="flex min-w-0 flex-1 items-center gap-[13px]">{cuerpo}</div>
       )}
-      {can && <Button variant="soft" size="md" onClick={(e: MouseEvent) => v.abrir(it.id, e)}>{v.btn}</Button>}
+      {can && <Button variant="soft" size="md" onClick={(e: MouseEvent) => v.abrir(it.id, e)}>{it.btn}</Button>}
     </div>
   );
 }
@@ -201,10 +203,10 @@ export function InHoja({ v }: { v: In }) {
     : s.k === "curso" ? E2("Se paga en el lugar el primer día.", "Paid at the place on day one.")
     : s.g1 ? E2("La primera clase es gratis, sin tarjeta y sin compromiso: pagas solo si te quedas.", "The first class is free, no card and no commitment: you pay only if you stay.")
     : s.k === "semana" ? E2("Pagas la semana en el lugar.", "You pay the week at the place.") : s.k === "mes" ? E2("Pagas el mes en el lugar. To’Latino no cobra la mensualidad.", "You pay the month at the place. To’Latino does not charge the monthly fee.") : E2("Se paga en el lugar.", "Paid at the place.");
-  const router = useRouter();
+  const router = useRouter(), enApp = ip.booking && !s.cerrado;
   // 4ee: con un negocio Pro (booking) la hoja lleva a inscribirse; si no, a llamar o escribir.
-  const go = () => { v.cerrar(); if (ip.booking) router.push(`/n/${ip.negocio.id}/inscribirme?svc=${s.id}`); else v.cta.go(); };
-  const ctaL = ip.booking ? (s.grupos.length && !s.grupos.some((g) => g.libres > 0) ? E2("Lista de espera", "Waitlist") : v.btn === "Ver" || v.btn === "See" ? E2("Inscribirme", "Sign up") : v.btn) : v.cta.l;
+  const go = () => { v.cerrar(); if (enApp) router.push(`/n/${ip.negocio.id}/inscribirme?svc=${s.id}`); else v.cta.go(); };
+  const ctaL = enApp ? (s.grupos.length && !s.grupos.some((g) => g.libres > 0) ? E2("Lista de espera", "Waitlist") : v.btn === "Ver" || v.btn === "See" ? E2("Inscribirme", "Sign up") : v.btn) : v.cta.l;
   return (
     <div data-screen-label="Servicio · inscripción" className="fixed inset-0 z-[60]">
       <div onClick={v.cerrar} className="absolute inset-0 bg-ink/50" />
@@ -235,7 +237,7 @@ export function InHoja({ v }: { v: In }) {
                 <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("VA APARTE", "EXTRA")}</div>
                 {s.no.map((z) => <div key={z.es} className="mt-2 text-pretty text-[13px] font-semibold leading-[1.45]">{nm(z)}</div>)}
               </div>)}
-            {s.grupos.length > 0 && (
+            {s.grupos.length > 0 && !s.cerrado && (
               <div data-screen-label="Servicio · grupos" className="rounded-2xl border border-ink/[.08] px-4 py-1">
                 {s.grupos.map((g, i) => (
                   <div key={g.id} className={`flex items-center justify-between gap-3 py-3 ${i ? "border-t border-ink/[.06]" : ""}`}>
@@ -243,13 +245,14 @@ export function InHoja({ v }: { v: In }) {
                     <div className="flex-none font-mono text-[10px] font-bold tracking-[0.08em]" style={{ color: g.libres ? "var(--tl-open-text)" : "rgba(11,14,18,.6)" }}>{g.libres ? E2(`${g.libres} CUPOS`, `${g.libres} SEATS`) : E2("LLENO", "FULL")}</div>
                   </div>))}
               </div>)}
+            {s.cerrado && <div data-screen-label="Servicio · no se pide por la app"><Nota ic="phone" t={nm(s.cerrado.msg)} /></div>}
             <Nota ic="dollar" t={pago} />
-            {!ip.booking && <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{ip.porque ? nm(ip.porque) : E2("Para inscribirte, llama o escribe al lugar: te dicen si hay cupo y te lo apartan.", "To enroll, call or message the place: they tell you if there is room and hold it for you.")}</div>}
+            {!ip.booking && !s.cerrado && <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{ip.porque ? nm(ip.porque) : E2("Para inscribirte, llama o escribe al lugar: te dicen si hay cupo y te lo apartan.", "To enroll, call or message the place: they tell you if there is room and hold it for you.")}</div>}
           </div>
         </div>
         <div className="flex flex-none items-center gap-3.5 border-t border-ink/[.08] bg-white px-4 pb-[22px] pt-3 lg:pb-4">
           <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{E2("PRECIO", "PRICE")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.03em]">{it.price}</div></div>
-          <div className="flex min-w-0 flex-1"><Button block icon={ip.booking ? "calendar" : v.cta.icon} onClick={go}>{ctaL}</Button></div>
+          <div className="flex min-w-0 flex-1"><Button block icon={enApp ? "calendar" : v.cta.icon} onClick={go}>{ctaL}</Button></div>
         </div>
       </div>
     </div>

@@ -7,7 +7,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { notaAlSoltar } from "@/lib/devolucion-cancelar";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { citaAccion, totalDecidir } from "./acciones";
 import type { CitaVista } from "@/lib/citas";
 import { antesDe, horasTxt, plazoFrase, sueleContestar } from "@/lib/plazo-txt";
@@ -16,6 +16,7 @@ import { EstimadoCliente, type PagoEst } from "./EstimadoCliente";
 import { ReciboCita } from "./ReciboCita";
 import { reciboLocal } from "@/lib/pago-local";
 import { abrirComoLlegar } from "@/lib/como-llegar";
+import { queLlevar } from "@/lib/salud-compat";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto, rangoCot } from "@/lib/oficios-texto";
 import { fotoFondo } from "@tolatino/ui";
@@ -40,6 +41,10 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   const [flash, setFlash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  // CAT-2 (23 dic) · Lo que no se pudo casi siempre es porque la cita ya cambió (la canceló el negocio a la vez): la pantalla se pone al día sola y el aviso se trae a la vista.
+  const alerta = useRef<HTMLDivElement>(null);
+  const fallo = (m: { es: string; en: string }) => { setError(es ? m.es : m.en); refrescar(router); };
+  useEffect(() => { if (error) alerta.current?.scrollIntoView({ block: "center" }); }, [error]);
   const aviso = (t: string) => { setFlash(t); setTimeout(() => setFlash(null), 3200); };
   const hacer = async (que: "cancelar" | "nollego" | "aceptar" | "nogracias" | "tarde" | "recibi" | "sinseguro", ok: string, extra?: number, luego?: () => void) => {
     if (ocupado) return; setOcupado(true); setError(null);
@@ -47,7 +52,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     setOcupado(false); setHoja(null);
     // 9v (sexta tanda) · Cancelar o «No me sirve» con la retención que la pasarela no soltó todavía (retenida): se dice, nunca como si se hubiera soltado.
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
-    if (r.ok) { if (luego) return luego(); aviso("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { if (luego) return luego(); aviso("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); refrescar(router); } else fallo(r.msg);
   };
   // Mientras espera respuesta, se mira cada 15 s (la respuesta también llega a Avisos).
   // 21 dic (Auto D-3, cambio 23) · También mientras el carro está en el taller (in, est, work, xtra, ready): cada 15 s, y se corta al llegar a «done» (st ya no es «ok»).
@@ -130,9 +135,9 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   // Doctores (4j): el seguro manda en los textos; nada se cobra en la app.
   const sal = c.salud;
   if (sal) {
-    H.pend = ["clock", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("Solicitud enviada", "Request sent"), `${E2("Revisan tu seguro.", "They check your insurance.")} ${cuando} ${E2("No se ha cobrado nada.", "Nothing has been charged.")}`, E2("PENDIENTE DE CONFIRMAR", "WAITING FOR CONFIRMATION"), "bg-pro/20", "var(--tl-pro-ink)"];
-    if (sal.seg) H.pend = ["warning", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("No aceptan tu seguro", "They do not take your insurance"), E2(`La hora sigue guardada${sal.segHasta ? ` hasta las ${sal.segHasta}` : ` ${horasTxt(sal.segH, true)}`}. Puedes seguir con el precio sin seguro o buscar otro consultorio.`, `Your time is held${sal.segHasta ? ` until ${sal.segHasta}` : ` ${horasTxt(sal.segH, false)}`}. You can continue at the uninsured price or find another clinic.`), E2("NO ACEPTAN TU SEGURO", "INSURANCE NOT ACCEPTED"), "bg-pro/20", "var(--tl-pro-ink)"];
-    H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Cita confirmada", "Visit confirmed"), `${cap(diaL)}${E2(" a las ", " at ")}${horaL(c.m)}. ${sal.acepta ? E2("Aceptaron tu seguro. ", "They took your insurance. ") : ""}${sal.tele ? E2("Escríbele al consultorio en Mensajes para acordar el enlace del video.", "Message the office to agree on the video link.") : E2("Llega 15 minutos antes con tu tarjeta del seguro y una identificación.", "Arrive 15 minutes early with your insurance card and an ID.")}`, E2("CONFIRMADA", "CONFIRMED"), "bg-signal/20", "var(--tl-open-text)"];
+    H.pend = ["clock", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("Solicitud enviada", "Request sent"), `${sal.acepta ? E2("Revisan tu seguro. ", "They check your insurance. ") : ""}${cuando} ${E2("No se ha cobrado nada.", "Nothing has been charged.")}`, E2("PENDIENTE DE CONFIRMAR", "WAITING FOR CONFIRMATION"), "bg-pro/20", "var(--tl-pro-ink)"];
+    if (sal.seg) H.pend = ["warning", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("No aceptan tu seguro", "They do not take your insurance"), E2(`La hora sigue guardada${sal.segHasta ? ` hasta las ${sal.segHasta}` : ` ${horasTxt(sal.segH, true)}`}. ${sal.sin ? "Puedes seguir con el precio sin seguro o buscar otro consultorio." : "Aquí no atienden sin seguro: cambia de seguro o busca otro consultorio."}`, `Your time is held${sal.segHasta ? ` until ${sal.segHasta}` : ` ${horasTxt(sal.segH, false)}`}. ${sal.sin ? "You can continue at the uninsured price or find another clinic." : "They do not see uninsured patients: change insurance or find another clinic."}`), E2("NO ACEPTAN TU SEGURO", "INSURANCE NOT ACCEPTED"), "bg-pro/20", "var(--tl-pro-ink)"];
+    H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Cita confirmada", "Visit confirmed"), `${cap(diaL)}${E2(" a las ", " at ")}${horaL(c.m)}. ${sal.acepta ? E2("Aceptaron tu seguro. ", "They took your insurance. ") : ""}${queLlevar({ tele: sal.tele, seguro: sal.acepta, sinid: sal.sinid }, es)}`, E2("CONFIRMADA", "CONFIRMED"), "bg-signal/20", "var(--tl-open-text)"];
     H.done = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Cita terminada", "Visit done"), `${cap(diaL)}${E2(" con ", " with ")}${withL}. ${E2("Pagaste en la consulta.", "You paid at the visit.")}`, E2("TERMINADA", "DONE"), "bg-signal/20", "var(--tl-open-text)"];
   }
   // Profesionales (4l): la consulta; nada se cobra en la app.
@@ -231,7 +236,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   else if (!dead) plata.push(["store", `${cap(diaL)}, ${restW}`, `${c.desde ? E2("Desde ", "From ") : ""}${dinero(c.dep ? rest : c.total)}`, "var(--tl-ink)", silla && c.con ? E2(`Efectivo o tarjeta, a ${c.con.corto}. No al local.`, `Cash or card, to ${c.con.corto}. Not to the shop.`) : c.desde ? E2("Efectivo o tarjeta. El negocio te confirma el precio final.", "Cash or card. The business confirms the final price.") : E2("Efectivo o tarjeta.", "Cash or card.")]);
   const foto = silla && c.con?.foto ? c.con.foto : c.negocio.foto;
   const llamar = () => { if (c.negocio.telefono) location.href = `tel:${c.negocio.telefono}`; };
-  const DLs = (i: number, ymd: string) => { const z = new Date(`${ymd}T12:00:00Z`); return i === 0 ? E2("hoy", "today") : i === 1 ? E2("mañana", "tomorrow") : `${(DS(es)[z.getUTCDay()] ?? "").toLowerCase()} ${z.getUTCDate()}`; };
+  const DLs = (i: number, ymd: string) => { const z = new Date(`${ymd}T12:00:00Z`); return i === 0 ? E2("hoy", "today") : i === 1 ? E2("mañana", "tomorrow") : es ? `${(DS(es)[z.getUTCDay()] ?? "").toLowerCase()} ${z.getUTCDate()} ${MO(es)[z.getUTCMonth()]}` : `${cap((DS(es)[z.getUTCDay()] ?? "").toLowerCase())}, ${MO(es)[z.getUTCMonth()]} ${z.getUTCDate()}`; }; // CAT-5 · con su mes
   const otra = prof ? `/n/${c.negocio.id}/tramite?s=${c.svcId ?? ""}` : sal ? `/n/${c.negocio.id}/consulta?s=${c.svcId ?? ""}` : c.rubro ? `/n/${c.negocio.id}/visita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.w === "espera" || c.w === "deja" ? { w: c.w } : {}), ...(c.cant.u && !c.cant.nose ? { n: String(c.cant.n) } : {}) })}` : `/n/${c.negocio.id}/cita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.addIds.length ? { a: c.addIds.join(",") } : {}), con: c.mid ?? "any" })}`;
   const lateOk = ok && !c.late && c.mins <= 120 && c.mins > -15;
   // «Al calendario»: un .ics con la hora de la cita (hora local del negocio). Un calendario se comparte: de un consultorio va solo «Cita», la hora y el enlace; de un profesional, su nombre sin el trámite.
@@ -261,7 +266,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   const segOpc = sal?.seg && pend ? (
     <div data-screen-label="Cita · no aceptan tu seguro" className="flex flex-col gap-2.5 rounded-[20px] border-[1.5px] border-ink bg-white p-4">
       <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("¿QUÉ QUIERES HACER?", "WHAT DO YOU WANT TO DO?")}</div>
-      <div className="flex"><Button block disabled={ocupado} onClick={() => void hacer("sinseguro", E2("Listo: tu cita quedó confirmada con el precio sin seguro.", "Done: your visit is confirmed at the uninsured price."))}>{`${E2("Seguir sin seguro", "Continue uninsured")}${sal.sinSeg ? ` · ${dinero(sal.sinSeg)}` : ""}`}</Button></div>
+      {sal.sin && <div className="flex"><Button block disabled={ocupado} onClick={() => void hacer("sinseguro", E2("Listo: tu cita quedó confirmada con el precio sin seguro.", "Done: your visit is confirmed at the uninsured price."))}>{`${E2("Seguir sin seguro", "Continue uninsured")}${sal.sinSeg ? ` · ${sal.esc ? E2("desde ", "from ") : ""}${dinero(sal.sinSeg)}` : ""}`}</Button></div>}
       <div className="flex"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("cancelar", "", undefined, () => router.push(`/n/${c.negocio.id}/consulta?s=${c.svcId ?? ""}`))}>{E2("Cambiar de seguro", "Change insurance")}</Button></div>
       <div className="flex"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("cancelar", "", undefined, () => router.push("/c/doctores"))}>{E2("Buscar otro consultorio", "Find another clinic")}</Button></div>
       <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2("Cambiar de seguro o buscar otro consultorio cancela esta solicitud (es gratis). Si no eliges, la hora se libera sola.", "Changing insurance or finding another clinic cancels this request (free). If you do not choose, the time frees up on its own.")}</div>
@@ -287,9 +292,9 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
         <div className="flex justify-between gap-3 py-3 text-[15px] font-extrabold"><span>{E2("TOTAL POR ESCRITO", "TOTAL IN WRITING")}</span><span>{dinero(tot.total + (tot.status === "accepted" ? tot.extras.filter((_, k) => tot.extrasOk.includes(k)).reduce((n, z) => n + z.cents, 0) : tot.extras.filter((_, k) => xOk.includes(k)).reduce((n, z) => n + z.cents, 0)))}</span></div>
       </div>
       {c.paso === "quote" && <>
-        <div className="flex"><Button block disabled={ocupado} onClick={async () => { setOcupado(true); setError(null); const r = await totalDecidir(c.numero, true, tot.version, xOk).catch(() => ({ ok: false as const, msg: { es: "No se pudo.", en: "Could not." } })); setOcupado(false); if (r.ok) { aviso(E2("Contrataste. Tu acuerdo quedó guardado.", "Hired. Your agreement is saved.")); refrescar(router); } else setError(es ? r.msg.es : r.msg.en); }}>{E2("Aceptar y contratar", "Accept and hire")}</Button></div>
+        <div className="flex"><Button block disabled={ocupado} onClick={async () => { setOcupado(true); setError(null); const r = await totalDecidir(c.numero, true, tot.version, xOk).catch(() => ({ ok: false as const, msg: { es: "No se pudo.", en: "Could not." } })); setOcupado(false); if (r.ok) { aviso(E2("Contrataste. Tu acuerdo quedó guardado.", "Hired. Your agreement is saved.")); refrescar(router); } else fallo(r.msg); }}>{E2("Aceptar y contratar", "Accept and hire")}</Button></div>
         <div className="flex"><Button block variant="secondary" icon="phone" onClick={llamar}>{E2("Llamar para preguntar", "Call to ask")}</Button></div>
-        <div className="flex"><Button block variant="ghost" disabled={ocupado} onClick={async () => { setOcupado(true); const r = await totalDecidir(c.numero, false, tot.version, []).catch(() => ({ ok: false as const, msg: { es: "No se pudo.", en: "Could not." } })); setOcupado(false); if (r.ok) refrescar(router); else setError(es ? r.msg.es : r.msg.en); }}>{E2("No, gracias · solo la consulta", "No, thanks · consultation only")}</Button></div>
+        <div className="flex"><Button block variant="ghost" disabled={ocupado} onClick={async () => { setOcupado(true); const r = await totalDecidir(c.numero, false, tot.version, []).catch(() => ({ ok: false as const, msg: { es: "No se pudo.", en: "Could not." } })); setOcupado(false); if (r.ok) refrescar(router); else fallo(r.msg); }}>{E2("No, gracias · solo la consulta", "No, thanks · consultation only")}</Button></div>
         <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2("Nada se cobra en la app: pagas a la oficina; lo del gobierno, a la agencia.", "Nothing is charged in the app: you pay the office; the government fee, the agency.")}</div>
       </>}
     </div>
@@ -321,7 +326,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div ref={alerta} role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         {cambio && c.chg && !flash && <div className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{E2(`Listo: le pediste el cambio a ${who1}`, `Done: you asked ${who1} for the change`)}</span></div>}
         <div data-screen-label="Cita · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${icBg}`}><Icon name={ic} size={26} color={icFg} strokeWidth={2.2} /></div>

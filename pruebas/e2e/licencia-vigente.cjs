@@ -38,9 +38,9 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
       await q(`insert into businesses (id, city_id, category_id, name, status, modules_on, subcategory_ids, owner_user_id) values ($1, $2, $3, $1, 'active', '{svc}', $4, $5)`, [id, ciudad, cat, subs, dueno]);
       await q(`insert into business_stats_cache (business_id) values ($1) on conflict do nothing`, [id]); return id; };
     const persona = (b) => q1(`insert into business_members (business_id, kind, display_name, status) values ($1, 'staff', 'Ana Prueba', 'active') returning id::text`, [b]);
-    // Una licencia. `vence`: días desde hoy en la ciudad del negocio, o nulo.
-    const lic = (b, kind, { st = 'valid', vence = null, member = null, estado = null } = {}) => q1(`insert into licenses (business_id, kind, title, number, status, checked_at, verified_at, city_id, expires_on, state, member_id)
-      select b.id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', $3, now(), now(), b.city_id, case when $4::int is null then null else fecha_en_ciudad(b.city_id, now()) + $4::int end, $5, $6::uuid from businesses b where b.id = $1 returning id::text`, [b, kind, st, vence, estado, member]);
+    // Una licencia. `vence`: días desde hoy en la ciudad del negocio, o nulo (sin fecha; `plazo`: los días que le quedan sin ella, 1235).
+    const lic = (b, kind, { st = 'valid', vence = 30, plazo = null, member = null, estado = null } = {}) => q1(`insert into licenses (business_id, kind, title, number, status, checked_at, verified_at, city_id, expires_on, state, member_id, sin_fecha_hasta)
+      select b.id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', $3, now(), now(), b.city_id, case when $4::int is null then null else fecha_en_ciudad(b.city_id, now()) + $4::int end, $5, $6::uuid, fecha_en_ciudad(b.city_id, now()) + $7::int from businesses b where b.id = $1 returning id::text`, [b, kind, st, vence, estado, member, plazo]);
     const vale = (id, cuando = 'now()') => q1(`select licencia_vale($1::bigint, ${cuando})`, [id]), clase = (b, c, st = null) => q1(`select permiso_vigente($1, $2, now(), $3)`, [b, c, st]), suya = (b, c, m) => q1(`select permiso_de_persona($1, $2, $3::uuid)`, [b, c, m]);
 
     // La 0788 (País) no deja escribir un estado distinto del de la ciudad: aquí se pone a la fuerza, solo esa línea y solo en esta transacción de prueba, para ver que el permiso lo respeta.
@@ -53,8 +53,8 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
     const man = await cpa({ vence: 1 }); ok(await vale(man) && await vale(man, "now() + interval '1 day'") && !(await vale(man, "now() + interval '2 days'")), 'vence mañana: vale hoy y mañana, y no para una cita de pasado mañana');
     const O = await negocio('NEG-PRO', ['NEG-PRO-19'], 'la-lic'), o = await lic(O, 'cpa'); await q(`update licenses set expires_on = '2027-03-10', checked_at = now() + interval '1 second' where id = $1`, [o]);
     ok(await vale(o, `'2027-03-10 23:30 America/Los_Angeles'::timestamptz`) && !(await vale(o, `'2027-03-11 00:30 America/Los_Angeles'::timestamptz`)), 'el día se cuenta en la ciudad del negocio, no en la de quien pregunta');
-    ok(await vale(await cpa()), 'sin fecha, de un registro oficial: vale');
-    const F = await negocio('NEG-FOOD', ['NEG-FOOD-05']), lF = await lic(F, 'comida_preparada'); ok(await vale(lF) && !(await clase(F, 'alimentos')), 'la que da una autoridad local, sin fecha: no cumple el permiso');
+    ok(await vale(await cpa({ vence: null, plazo: 0 })) && !(await vale(await cpa({ vence: null, plazo: -1 }))) && !(await vale(await cpa({ vence: null }))), 'sin fecha, de un registro oficial: vale hasta su plazo, y sin plazo no');
+    const F = await negocio('NEG-FOOD', ['NEG-FOOD-05']), lF = await lic(F, 'comida_preparada', { vence: null, plazo: 10 }); ok(!(await vale(lF)) && !(await clase(F, 'alimentos')), 'la que da una autoridad local, sin fecha: ni vale ni cumple el permiso, tampoco en su plazo');
     await q(`update licenses set expires_on = fecha_en_ciudad(city_id, now()) + 30, checked_at = now() + interval '1 second' where id = $1`, [lF]); ok(await clase(F, 'alimentos'), 'y con su fecha, sí');
     for (const st of ['review', 'expired', 'not_found', 'revoked', 'withdrawn']) ok(!(await vale(await cpa({ st }))), `${st}: no vale`);
 
@@ -128,9 +128,9 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
 
     console.log('7 · Niños');
     const NI = L('ninos'), G = 'guarderia-mis-angelitos', h = await NI.herramientaNinos(G); ok(h.kind === 'guard', `${G} es un cuidado (${h.kind})`);
-    for (const [v, si, que] of [[null, true, 'sin fecha: recibe'], [0, true, 'vence hoy: recibe'], [-1, false, 'vencida: no recibe']]) await deshecho(async () => {
-      await q(`update licenses set expires_on = case when $2::int is null then null else fecha_en_ciudad(city_id, now()) + $2::int end, checked_at = now() + interval '1 second' where business_id = $1 and kind = 'pa_dhs_childcare' and status = 'valid'`, [G, v]);
-      ok(((await NI.noRecibeNinos(pool, G, h.kind)) === null) === si, que); });
+    for (const [v, si, que] of [[null, true, 'sin fecha, en su plazo: recibe'], [0, true, 'vence hoy: recibe'], [-1, false, 'vencida: no recibe']]) await deshecho(async () => {
+      await q(`update licenses set expires_on = case when $2::int is null then null else fecha_en_ciudad(city_id, now()) + $2::int end, sin_fecha_hasta = fecha_en_ciudad(city_id, now()) + 10, next_review = null, checked_at = now() + interval '1 second' where business_id = $1 and kind = 'pa_dhs_childcare' and status = 'valid'`, [G, v]);
+      ok(((await L('puerta-insc').puertaInsc(G, { id: '0', k: 'clase' }, pool)) === null) === si, que); });
 
     console.log('8 · Un caso sin plazo');
     await q(`update queue_items set status = 'decided' where queue = 'ticket' and status = 'open'`);
@@ -142,7 +142,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
 
     console.log('9 · El estado del negocio, en los dos órdenes');
     await deshecho(async () => {
-      const m7 = ['0807_licencia_vigente', '0821_servicios_de_abogado'].map((f) => fs.readFileSync(path.join(ENT.RAIZ, `packages/db/migrations/${f}.sql`), 'utf8').replace(/^(begin|commit);$/gm, '')).join('\n');
+      const m7 = ['0807_licencia_vigente', '0821_servicios_de_abogado', '1260_permiso_vigente_una_sola'].map((f) => fs.readFileSync(path.join(ENT.RAIZ, `packages/db/migrations/${f}.sql`), 'utf8').replace(/^(begin|commit);$/gm, '')).join('\n');
       await q(`alter table businesses add column if not exists state text`);
       const DE_SU_DIRECCION = `function estado_negocio(p_business text) returns text language sql stable as $$ select coalesce(b.state, c.state) from businesses b join cities c on c.id = b.city_id where b.id = p_business $$`;
       const b = await negocio('NEG-PRO', ['NEG-PRO-05']); await lic(b, 'abogado', { member: await persona(b) }); await ponerEstado(b, 'NJ');

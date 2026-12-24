@@ -1,6 +1,7 @@
 "use client";
 /* APP-NEG-LISTING (prototipo «APP-NEG-LISTING · móvil» y «· desktop»): ficha base de la Fase 1, compuesta con el
    sistema de diseño. Pro: pestañas cuando hay más de una (Resumen, Relacionados…); Free: una sola página. */
+import { conRed } from "@/lib/con-red";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import type { ArticuloRenta } from "@/lib/rentas";
 import type { ArticuloVenta } from "@/lib/apartados";
@@ -27,6 +28,7 @@ import { NoBarra, NoHoja, NoResumen, NoRiel, NoTab, useNoche } from "./Noche";
 import { InBarra, InHoja, InResumen, InRiel, InTab, useInsc } from "./Insc";
 import type { InscPublica } from "@/lib/inscripciones-publico";
 import { FeBarra, FeContacto, FeHoja, FeResumen, FeRiel, FeTab, useFe } from "./Fe";
+import { ReportarContenido } from "./ReportarContenido";
 import { InmBarra, InmHoja, InmResumen, InmRiel, InmTab, useInm } from "./Inmueble";
 import { DlBarra, DlHoja, DlResumen, DlRiel, DlTab, useDealer } from "./Dealer";
 import type { FePublica } from "@/lib/fe-publico";
@@ -116,6 +118,10 @@ export function Ficha({ f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, tr
   useEffect(() => { if (productoHecho.current || !productoInicial || !me) return; productoHecho.current = true; if (me.mp.prods.some((p) => p.id === productoInicial)) me.abrir(productoInicial); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Free con pedidos este mes: se pide desde el Resumen; Free sin pedidos: la lista de platos y Llamar.
   const freeOn = !!mn && !f.pro && (mn.est.freeLeft ?? 0) > 0;
+  // C-1 · ¿Se pide en la app? Pro o Free con cupo, y además con pedidos encendidos (mn.m.pide) o encargos: si no, la barra y la tarjeta dicen que se llama.
+  const sePide = !!mn && (mn.est.encargos.on ? f.pro || freeOn : mn.m.pide && (f.pro || freeOn));
+  const { dl: conDl = false, pk: conPk = false } = f.hoy.ofrece ?? {}; // C-1 · lo que dice la barra cuando no se puede pedir en la app
+  const aviso = conDl || conPk ? `${conDl && conPk ? (es ? "DELIVERY O RECOGER" : "DELIVERY OR PICKUP") : conDl ? "DELIVERY" : es ? "RECOGER" : "PICKUP"} · ${f.telefono ? (es ? "PIDE LLAMANDO" : "CALL TO ORDER") : es ? "PIDE EN EL LOCAL" : "ORDER IN STORE"}` : es ? "PAGO EN EL LOCAL" : "PAY IN STORE";
   const setTab = (id: string) => { setTabS(id); window.scrollTo({ top: 0 }); };
   // «Booking»: en Pro, la pestaña Servicios; en Free (una sola página), la lista del Resumen.
   const irSvc = () => {
@@ -169,7 +175,7 @@ export function Ficha({ f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, tr
   const guardar = async () => {
     const antes = guardado;
     setGuardado(!antes);
-    const r = await guardarNegocio(f.id);
+    const r = await conRed(() => guardarNegocio(f.id));
     if (r.ok) return setGuardado(!!r.on);
     setGuardado(antes);
     if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
@@ -687,6 +693,7 @@ export function Ficha({ f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, tr
                 </div>
               ) : null}
               {preguntas && <div className="px-5 pt-[26px] lg:px-0 lg:pt-0">{preguntas}</div>}
+              <div className="px-5 pt-5 lg:px-0 lg:pt-0"><ReportarContenido kind="business" id={f.id} es={es} conSesion={sesion} volver={`/n/${f.id}`} /></div>
             </div>
             <aside className="hidden lg:flex lg:flex-col lg:gap-3.5 min-[1100px]:sticky min-[1100px]:top-[96px]">
               {rv && <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } setTab("rsv"); }} />}
@@ -706,16 +713,16 @@ export function Ficha({ f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, tr
                 <div data-screen-label="Resumen desktop · pedir" className="rounded-[22px] border border-ink/10 bg-white p-6 shadow-[var(--shadow-float)]">
                   <div className="font-display text-[32px] font-extrabold leading-none tracking-[-0.04em]">{es ? "Desde" : "From"} {usd(mn.m.desde)}</div>
                   <div className="mt-2.5 text-pretty text-[13px] font-medium leading-[1.6] text-ink/60">
-                    {(f.pro ? mn.m.pide : freeOn) ? (mn.m.tarjeta ? (es ? "Pide aquí. Al pagar viene puesta la tarjeta." : "Order here. At checkout your card comes selected.") : mn.est.modes.includes("delivery") ? (es ? "Pide aquí: te lo llevan o pasas a recoger. Pagas en efectivo." : "Order here: delivered or picked up. You pay cash.") : es ? "Pide aquí y pasa a recoger. Pagas en el local." : "Order here and pick it up. You pay at the store.") : (es ? "Llama para pedir o pasa por el local. Pago en el local." : "Call to order or stop by. Pay in store.")}
+                    {sePide ? (mn.m.tarjeta ? (es ? "Pide aquí. Al pagar viene puesta la tarjeta." : "Order here. At checkout your card comes selected.") : mn.est.modes.includes("delivery") ? (es ? "Pide aquí: te lo llevan o pasas a recoger. Pagas en efectivo." : "Order here: delivered or picked up. You pay cash.") : es ? "Pide aquí y pasa a recoger. Pagas en el local." : "Order here and pick it up. You pay at the store.") : (es ? "Llama para pedir o pasa por el local. Pago en el local." : "Call to order or stop by. Pay in store.")}
                   </div>
                   {(f.pro || freeOn) && mn.canOrd && (
                     // Panel v2 · svc: «Pickup 25 min» y «Delivery $3».
                     <div className="mt-3.5 flex flex-wrap gap-1.5">
-                      {mn.est.modes.includes("pickup") && <Chip variant="slot">{`Pickup ${mn.est.readyMin} min`}</Chip>}
+                      {mn.est.modes.includes("pickup") && <Chip variant="slot">{`${es ? "Recoger" : "Pickup"} ${mn.est.readyMin} min`}</Chip>}
                       {mn.est.dlv && mn.est.modes.includes("delivery") && <Chip variant="filter">{`Delivery ${mn.est.dlv.fee ? `$${(mn.est.dlv.fee / 100).toFixed(0)}` : es ? "gratis" : "free"}`}</Chip>}
                     </div>)}
                   <div className="mt-[18px] flex">
-                    {f.pro || freeOn ? <Button icon="bag" block onClick={() => (f.pro ? setTab("menu") : document.querySelector('[data-screen-label="Resumen desktop · menú"]')?.scrollIntoView({ behavior: "smooth", block: "center" }))}>{es ? "Pedir" : "Order"}</Button>
+                    {sePide ? <Button icon="bag" block onClick={() => (f.pro ? setTab("menu") : document.querySelector('[data-screen-label="Resumen desktop · menú"]')?.scrollIntoView({ behavior: "smooth", block: "center" }))}>{es ? "Pedir" : "Order"}</Button>
                       : f.telefono ? <Button icon="phone" block onClick={llamar}>{t.call}</Button> : null}
                   </div>
                 </div>
@@ -745,7 +752,7 @@ export function Ficha({ f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, tr
       {fv && <FeHoja v={fv} />}
       {fv && <FeContacto v={fv} />}
       {iv && tab !== "svc" && tab !== "shop" && <InmBarra v={iv} />}
-      {iv && <InmHoja v={iv} />}
+      {iv && <InmHoja v={iv} sesion={sesion} />}
       {dv && tab !== "svc" && tab !== "shop" && <DlBarra v={dv} />}
       {dv && <DlHoja v={dv} />}
       {fi && tab !== "svc" && tab !== "shop" && <FiBarra v={fi} onCta={irSvc} />}
@@ -759,10 +766,10 @@ export function Ficha({ f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, tr
           <div className="min-w-0 flex-1">
             <div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{es ? "Desde" : "From"} {usd(mn.m.desde)}</div>
             <div className="mt-1.5 truncate font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">
-              {f.pro ? mn.etaCaps : freeOn && mn.m.tarjeta ? `${mn.est.modes.includes("delivery") ? (es ? "DELIVERY O PICKUP" : "DELIVERY OR PICKUP") : "PICKUP"} · ${mn.m.efectivo === "siempre" ? (es ? "TARJETA O EFECTIVO" : "CARD OR CASH") : mn.m.efectivo === "recoger" ? (es ? "TARJETA, O EFECTIVO AL RECOGER" : "CARD, OR CASH AT PICKUP") : mn.m.efectivo === "entrega" ? (es ? "TARJETA, O EFECTIVO AL RECIBIR" : "CARD, OR CASH ON DELIVERY") : es ? "PAGAS CON TARJETA" : "PAY BY CARD"}` : freeOn ? (mn.est.modes.includes("delivery") ? (es ? "DELIVERY O PICKUP · PAGAS EN EFECTIVO" : "DELIVERY OR PICKUP · PAY CASH") : es ? "PICKUP · PAGAS EN EL LOCAL" : "PICKUP · PAY AT THE STORE") : (es ? "PAGO EN EL LOCAL" : "PAY IN STORE")}
+              {!sePide ? aviso : f.pro ? mn.etaCaps : freeOn && mn.m.tarjeta ? `${mn.est.modes.includes("delivery") ? (es ? "DELIVERY O RECOGER" : "DELIVERY OR PICKUP") : es ? "PARA RECOGER" : "PICKUP"} · ${mn.m.efectivo === "siempre" ? (es ? "TARJETA O EFECTIVO" : "CARD OR CASH") : mn.m.efectivo === "recoger" ? (es ? "TARJETA, O EFECTIVO AL RECOGER" : "CARD, OR CASH AT PICKUP") : mn.m.efectivo === "entrega" ? (es ? "TARJETA, O EFECTIVO AL RECIBIR" : "CARD, OR CASH ON DELIVERY") : es ? "PAGAS CON TARJETA" : "PAY BY CARD"}` : freeOn ? (mn.est.modes.includes("delivery") ? (es ? "DELIVERY O RECOGER · PAGAS EN EFECTIVO" : "DELIVERY OR PICKUP · PAY CASH") : es ? "PARA RECOGER · PAGAS EN EL LOCAL" : "PICKUP · PAY AT THE STORE") : (es ? "PAGO EN EL LOCAL" : "PAY IN STORE")}
             </div>
           </div>
-          {f.pro || freeOn ? (
+          {sePide ? (
             <Button icon="bag" onClick={() => { if (f.pro) return setTab("menu"); const el = document.querySelector('[data-screen-label="Resumen · menú"]'); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: "smooth" }); }}>{es ? "Pedir" : "Order"}</Button>
           ) : f.telefono ? <Button icon="phone" onClick={llamar}>{t.call}</Button> : null}
         </div>

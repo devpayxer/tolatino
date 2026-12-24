@@ -3,6 +3,7 @@
    su huella; compuesto con PanelBloques, Icon y Button del sistema). Una fila por tipo de llave: la viva (versión, huella, quién, cuándo,
    vence, lecturas) o «Falta». Subir: el código otra vez al teléfono del Admin → el archivo → la huella. Retirar con motivo. El contenido de
    una llave nunca llega a esta pantalla (el servidor solo contesta la huella). */
+import { fechaCasa } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
@@ -20,7 +21,7 @@ import { useE2 } from "./idioma-admin";
 const { Icon, Button } = UI as unknown as Record<"Icon" | "Button", ComponentType<any>>;
 type Tipo = { k: string; es: string; en?: string; ext: string[] };
 type EF = (es: string, en: string) => string;
-const cuandoE = (E2: EF) => (iso: string) => new Intl.DateTimeFormat((E2("", "x") === "x" ? "en-US" : "es-US"), { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+const cuandoE = (E2: EF) => (iso: string) => fechaCasa(iso, E2("", "x") !== "x", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).replace(/\./g, "");
 export const huellaCorta = (h: string) => `${h.slice(0, 16).replace(/(.{4})(?=.)/g, "$1 ")} … ${h.slice(-4)}`;
 const EXTRA = (E2: EF): Record<string, { k: string; l: string; ph: string } | undefined> => ({
   asc_api_key: { k: "emisor", l: E2("ISSUER ID (DE APP STORE CONNECT)", "ISSUER ID (FROM APP STORE CONNECT)"), ph: "57246542-96fe-1a63-e053-0824d011072a" },

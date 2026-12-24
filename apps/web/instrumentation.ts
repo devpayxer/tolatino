@@ -34,6 +34,7 @@ export async function register() {
    vivo» avisa a los Admins. Nada de aquí puede tumbar la respuesta: si guardar falla, se ignora. Solo en el proceso de Node: la condición con
    NEXT_RUNTIME es la que Next resuelve al compilar, así el borde (middleware) no arrastra la base. */
 export async function onRequestError(err: unknown, request: { path: string }) {
+  if ((err as { digest?: unknown } | null)?.digest === "TL_SESION_TERMINO") return; // ADM-11 · una sesión que venció no es un fallo del servidor (lib/sesion-termino.ts)
   if (process.env.NEXT_RUNTIME === "nodejs") {
     try {
       const { recibirErrorServidor } = await import("./lib/errores/ingesta");
