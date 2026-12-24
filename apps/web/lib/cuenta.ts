@@ -66,7 +66,7 @@ export async function ipCliente(): Promise<string | null> {
 }
 
 /* Paso 1: pedir el código. Devuelve el código solo en modo pruebas (sandbox). */
-export async function pedirCodigo(entrada: string, proposito: "login" | "phone_change" | "account_delete" | "llavero" | "data_export" = "login"): Promise<{ reenviarEn: number; codigoPrueba?: string }> {
+export async function pedirCodigo(entrada: string, proposito: "login" | "phone_change" | "account_delete" | "llavero" | "data_export" | "biz_transfer" = "login", negocio?: string): Promise<{ reenviarEn: number; codigoPrueba?: string }> {
   const tel = normalizarTelefono(entrada);
   if (!tel) throw new ErrorCuenta("telefono_invalido");
   const ip = await ipCliente();
@@ -101,7 +101,7 @@ export async function pedirCodigo(entrada: string, proposito: "login" | "phone_c
     [tel, huellaCodigo(tel, codigo), ip, MODO_SMS === "pruebas" ? "pruebas" : "sms", CODIGO_MIN, proposito],
   );
   // 9l · El SMS del código sale por el único camino de los SMS (plantilla cuenta_codigo; reintentos mientras no venza). En el sandbox, el simulador.
-  const sms = await (await import("./sms/codigo")).smsCodigo(tel, codigo, CODIGO_MIN, await langPantalla());
+  const sms = await (await import("./sms/codigo")).smsCodigo(tel, codigo, CODIGO_MIN, await langPantalla(), proposito === "biz_transfer" ? negocio : undefined);
   if (MODO_SMS === "pruebas") return { reenviarEn: REENVIO_SEG, codigoPrueba: codigo };
   if (!sms || sms.estado === "sin_proveedor" || sms.estado === "fallo") throw new ErrorCuenta("sin_proveedor");
   return { reenviarEn: REENVIO_SEG };
@@ -113,7 +113,7 @@ async function langPantalla(): Promise<"es" | "en"> {
 
 /* Revisa un código (cambiar teléfono, borrar la cuenta) dentro de una transacción: el último vigente de ese propósito,
    con tope de intentos y comparación de tiempo constante. */
-export async function consumirCodigo(c: import("pg").PoolClient, tel: string, proposito: "phone_change" | "account_delete" | "llavero" | "data_export", codigo: string): Promise<"ok" | "codigo_incorrecto" | "codigo_vencido" | "demasiados"> {
+export async function consumirCodigo(c: import("pg").PoolClient, tel: string, proposito: "phone_change" | "account_delete" | "llavero" | "data_export" | "biz_transfer", codigo: string): Promise<"ok" | "codigo_incorrecto" | "codigo_vencido" | "demasiados"> {
   if (!/^\d{6}$/.test(codigo)) return "codigo_incorrecto";
   const f = (await c.query<{ id: number; code_hash: string; attempts: number }>(
     `select id, code_hash, attempts from otp_codes where phone = $1 and purpose = $2 and used_at is null and expires_at > now() order by created_at desc limit 1 for update`, [tel, proposito])).rows[0];

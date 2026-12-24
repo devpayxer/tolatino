@@ -17,6 +17,7 @@ import { TEMAS, type Tema } from "./soporte-comun";
 import { enteroONulo, uuidONulo } from "./llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "./su-persona";
 import { ALC_CASO } from "./admin-alcohol-comun";
+import { VISTO_LIC_SQL } from "./licencias-comun";
 
 /* ADM-COLAS: lo que espera una decisión. El servidor decide qué ve cada persona: las colas de su rol (lib/colas.ts),
    la matriz (colas:ver) y sus ciudades (staff_members.cities; vacío = todas). La más vieja contra su plazo va primero. */
@@ -71,7 +72,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     subject_kind: string; sctype: string | null; sname: string | null; rpreason: string | null; rpn: number; rpbiz: boolean; chreason: string | null; chn: number; chbiz: boolean; dpnum: string | null; sopk: string | null; sopr: string | null; dpamt: number | null; dpreason: string | null; dpdue: string | null;
     lst: string | null; lnext: string | null; vjn: number; vjf: string | null; vji: string | null;
     ctext: string | null; cn: number; creason: string | null; cflag: string | null; uname: string | null; tuname: string | null; apel: string | null; mkind: string | null; vseg: number | null; evt: string | null; sla_h: number;
-    tk: string | null; dinc: string | null; fsig: string | null; alck: string | null;
+    tk: string | null; dinc: string | null; fsig: string | null; alck: string | null; trp: string | null;
   };
   const r = await qAcceso<FilaLista>({ equipo: s.id },
     `select q.id::text, q.queue, q.opened_at, q.priority, q.assigned_to, u.first_name as assignee, q.subject_kind, sc.type as sctype,
@@ -118,12 +119,13 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             (select o.number || '|' || coalesce((select nullif(trim(coalesce(ua.first_name, '') || ' ' || coalesce(ua.last_name, '')), '') from audit_entries e join users ua on ua.id = uuid_o_nulo(e.actor_id)
                                                   where e.action = 'drive.soltar_soporte_firma' and e.target_kind = 'drive_delivery' and e.target_id = q.subject_id and e.actor_kind = 'staff' order by e.at desc, e.id desc limit 1), '')
                from drive_deliveries dd join operations o on o.id = dd.operation_id where q.queue = 'firmar' and dd.id = entero_o_nulo(q.subject_id)) as fsig,
-            case when q.queue = 'alc' then alcohol_caso_resumen(q.id) end as alck
+            case when q.queue = 'alc' then alcohol_caso_resumen(q.id) end as alck,
+            (select 'dueno|' || coalesce(to_char(d.delete_at at time zone 'America/New_York', 'YYYY-MM-DD'), '') from negocio_traspasos t join users d on d.id = t.from_user where q.queue = 'cambio' and q.subject_kind = 'sensitive_change' and t.change_id = q.subject_id) as trp
        from unnest(array(
               select q.id from queue_items q ${UNE_TICKET}
                where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
                  and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1) and ${LEGAL(7)}
-               order by (q.queue = 'cuidado') desc, (q.queue = 'estafa') desc, (q.queue = 'sop' and q.priority = 'alta') desc, (q.subject_kind = 'retencion_legal') desc, extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) desc, q.id
+               order by (q.queue = 'cuidado') desc, (q.queue = 'estafa') desc, (q.queue = 'sop' and q.priority = 'alta') desc, (q.subject_kind = 'retencion_legal') desc, (q.queue = 'cambio' and q.priority = 'alta') desc, extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) desc, q.id
                limit ${CASOS_POR_PAGINA} offset ${(pag - 1) * CASOS_POR_PAGINA})) with ordinality as pg(id, orden)
        join queue_items q on q.id = pg.id ${UNE_TICKET}
        left join businesses b on b.id = q.business_id
@@ -150,6 +152,8 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "lic" ? { title: `Licencia · ${b}`, sub: `${x.ltitle ?? "Licencia"} · ${licEstado(x.lst, x.lnext)}` }
       : x.queue === "vivienda" && x.subject_kind === "listing" ? { title: `Vivienda para mayores · ${b}`, sub: `Declaración de 62 o más por revisar · «${x.vji ?? "Propiedad"}»` }
       : x.queue === "vivienda" ? { title: `Vivienda justa · ${b}`, sub: `${x.vjn} texto${x.vjn === 1 ? "" : "s"} frenado${x.vjn === 1 ? "" : "s"} en 30 días${x.vjf ? ` · «${x.vjf}»` : ""} · nada se publicó` }
+      // El traspaso que pidió el dueño: se lee así, no como un pedido del equipo; si su cuenta se borra, el día (y sube al principio: orden de arriba).
+      : x.queue === "cambio" && x.trp ? { title: `Traspaso · ${b}`, sub: `Lo pidió el dueño · quien lo recibe ya aceptó${x.trp.split("|")[1] ? ` · el dueño se borra el ${new Date(`${x.trp.split("|")[1]}T12:00:00Z`).toLocaleDateString("es-US", { timeZone: "UTC", day: "numeric", month: "short" })}` : ""}` }
       : x.queue === "cambio" && x.subject_kind === "sensitive_change" ? { title: `${CAMBIO_L[x.sctype ?? ""] ?? "Cambio sensible"} · ${x.sname ?? b}`, sub: "Cambio sensible · lo aprueba otra persona" }
       : x.queue === "cambio" ? { title: `Reclamo · ${b}`, sub: "Cambio sensible · lo aprueba una persona" }
       : x.queue === "cuidado" ? { title: `Cuidado de niños · ${b}`, sub: "No cuidaron bien a su niño · directo a To'Latino" }
@@ -193,6 +197,26 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     };
   });
   return { casos, conteo, vencidos, total, hay: nHay, pag, porPagina: CASOS_POR_PAGINA };
+}
+/* El traspaso detrás de un cambio de dueño (null si lo pidió el equipo): las dos confirmaciones, desde cuándo se puede aplicar (72 h desde el aviso al dueño), el día en que la
+   cuenta del dueño se borra y la cuenta de cobro que queda con el negocio. A nombre de quién está lo dice Stripe: aquí, sus 4 últimos y su estado. */
+export type TraspasoCaso = { id: string; pidio: "dueno"; de: string; a: string | null; pedido: string; acepto: string | null; avisado: string | null; sinAviso: boolean; desde: string | null; ya: boolean; seBorra: string | null; estado: string;
+  /* La cuenta de quien lo da y la de quien lo recibe, hoy: active · muted · suspended · banned · deleted_pending… Con la de quien lo da suspendida o baneada no se aplica. */
+  cuentaDe: string; cuentaA: string | null;
+  cobro: { cuenta: string; banco: string | null; estado: string; simulada: boolean } | null };
+async function traspasoDelCambio(staff: string, cambio: string): Promise<TraspasoCaso | null> {
+  const iso = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+  const { HORAS_AVISO } = await import("./negocio-cambios");
+  return (await qAcceso<TraspasoCaso>({ equipo: staff },
+    // nosemgrep: tolatino-sql-con-texto-interpolado — iso() solo recibe nombres de columna fijos de aquí
+    `select t.id::text, 'dueno' as pidio, coalesce(nullif(trim(coalesce(d.first_name, '') || ' ' || coalesce(d.last_name, '')), ''), 'Dueño') as de,
+            nullif(trim(coalesce(n.first_name, '') || ' ' || coalesce(n.last_name, '')), '') as a, t.status as estado,
+            ${iso("t.created_at")} as pedido, ${iso("t.accepted_at")} as acepto, ${iso("t.owner_notified_at")} as avisado, t.owner_notified_at is null as "sinAviso",
+            cuenta_estado(d.status, d.status_until) as "cuentaDe", cuenta_estado(n.status, n.status_until) as "cuentaA", ${iso("t.owner_notified_at + make_interval(hours => $2::int)")} as desde,
+            coalesce(t.owner_notified_at + make_interval(hours => $2::int) <= now(), false) as ya, ${iso("d.delete_at")} as "seBorra",
+            case when k.business_id is not null then jsonb_build_object('cuenta', k.stripe_account_id, 'banco', k.bank_last4, 'estado', k.status, 'simulada', k.simulated) end as cobro
+       from negocio_traspasos t join users d on d.id = t.from_user left join users n on n.id = t.to_user left join stripe_accounts k on k.business_id = t.business_id
+      where t.change_id = $1`, [cambio, HORAS_AVISO])).rows[0] ?? null;
 }
 /* 5d · Lo que dice un caso de la Comunidad en la lista: el motivo principal y cuántos reportes, o la regla que lo marcó. */
 function subCom(n: number, reason: string | null, flag: string | null) {
@@ -275,7 +299,7 @@ export async function caso(s: Staff, id: string) {
         where sc.id = $1 and sc.target_kind = 'business'`, [q.subject_id])).rows[0];
     // 30 nov (0258 · revisión de Fable, I1) · «suya»: transferir un negocio suyo o hacia ella (su persona: su cuenta, sus fusionadas o la cuenta en que terminó). Sin
     // botones y con el candado; decidirCambio lo vuelve a exigir. Guardián equipoNoActuaSobreSuPersona.
-    if (nb) return { ...base, negocio, cambioNeg: { ...nb, nuevo_tel: nb.nuevo_tel ? telefonoBonito(nb.nuevo_tel) : null, mio: nb.requested_by === s.id,
+    if (nb) return { ...base, negocio, cambioNeg: { ...nb, traspaso: nb.type === "transferOwner" ? await traspasoDelCambio(s.id, nb.id) : null, nuevo_tel: nb.nuevo_tel ? telefonoBonito(nb.nuevo_tel) : null, mio: nb.requested_by === s.id,
       suya: await esSuPersona(db(), s.id, ...(nb.type === "transferOwner" ? [nb.nuevo_id, nb.dueno_id] : [])) } };
     const sc = (await db().query<{ id: string; type: string; status: string; reason: string; created_at: string; requested_by: string; quien: string | null; target_id: string;
       nombre: string | null; phone: string; ciudad: string | null; creado: string; negocios: number; estado: string; hacia: string | null; hacia_id: string | null }>(
@@ -304,8 +328,15 @@ export async function caso(s: Staff, id: string) {
     return { ...base, negocio, reclamo: cl ? { ...cl, quien_tel: telefonoBonito(cl.quien_tel), suya: await esSuPersona(db(), s.id, cl.quien_id, cl.dueno_id) } : null };
   }
   if (q.queue === "lic") {
-    const l = (await db().query<{ id: string; status: string; title: string; can: string; number: string | null; label: string; checked: string | null; url: string; site: string; next: string | null; vence: string | null; estado: string; permiso: string[]; kind: string }>(
-      `select l.id::text, l.status, l.kind, l.expires_on::text as vence, coalesce(l.state, ci.state) as estado,
+    const l = (await db().query<{ id: string; visto: string; status: string; title: string; can: string; number: string | null; label: string; checked: string | null; url: string; site: string; next: string | null; vence: string | null; estado: string; permiso: string[]; kind: string; local: boolean; dio: string | null; pideFecha: boolean; chef: boolean; guia: { clase: string; ciudad: string | null; quien: { es: string; en: string }; url: string; confirmada: boolean }[] }>(
+      `select l.id::text, l.status, l.kind, ${VISTO_LIC_SQL("l")} as visto, k.local_issuer as local, l.issued_by as dio, l.expires_on::text as vence,
+              (k.local_issuer and coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), true)) as "pideFecha",
+              -- el chef que cocina en casa del cliente (Chef privado): su control sigue; si su permiso aplica está por confirmar (docs/diseno/plan/permisos-de-comida.md), y se le dice al equipo
+              (l.kind = 'comida_preparada' and exists (select 1 from businesses cb where cb.id = l.business_id and 'NEG-FOOD-04' = any(cb.subcategory_ids))) as chef,
+              -- 0690 · quién da ese permiso en el estado que la dio y en la ciudad del negocio; el equipo ve también lo que está por confirmar
+              coalesce((select jsonb_agg(jsonb_build_object('clase', g.license_class, 'ciudad', gc.name, 'quien', g.issuer, 'url', g.url, 'confirmada', g.confirmed) order by g.license_class, g.city_id nulls last)
+                 from license_guides g left join cities gc on gc.id = g.city_id where g.state = coalesce(l.state, ci.state) and (g.city_id is null or g.city_id = l.city_id)
+                  and g.license_class in (select r.license_class from license_rules r where r.kind = l.kind)), '[]'::jsonb) as guia, coalesce(l.state, ci.state) as estado,
               array(select distinct r.license_class from license_rules r where r.kind = l.kind order by 1) as permiso, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as title, k.can->>'es' as can, l.number, k.number_label as label,
               l.checked_at as checked, k.registry_url as url, k.registry_site as site, l.next_review::text as next
          from licenses l join license_kinds k on k.key = l.kind join cities ci on ci.id = l.city_id where l.id = $1::bigint`, [q.subject_id])).rows[0];

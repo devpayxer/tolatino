@@ -15,6 +15,11 @@ cuenta._
 - **Pedidos:** todos, por mes, con filtro (Todos, En curso, Entregados, Cancelados) y «Ver más». Cada uno con el negocio, el
   estado, número, pickup o delivery, fecha, lo que pediste y el total; «Volver a pedir» y «Escribir reseña» en los
   entregados. Tocarlo abre la página del pedido (recibo y estado en vivo).
+  Bajo el total va **cómo se paga de verdad**, según el cobro y no según el estado del pedido: **TARJETA RETENIDA** (apartado en tu
+  tarjeta, todavía no cobrado), **COBRO PENDIENTE**, **PAGADO**, **DEVUELTO**, **DEVOLUCIÓN EN CAMINO** (pedida y aún sin hacer),
+  **DEVUELTOS $…** (una parte), **NO SE COBRÓ**, **SE COBRÓ $…** (se canceló y hubo cobro), **RETENIDO · SIN SOLTAR TODAVÍA**, **LA TARJETA
+  NO PASÓ**, **PAGAS EN EL LOCAL**, **PAGAS AL RECIBIR** (efectivo a domicilio) o **ESTIMADO · EN EL LOCAL** (mercado por peso). Un pedido ya
+  entregado y pagado en efectivo no lleva nada.
   Arriba, en **Todos**, tus **Apartados** que siguen vivos («LO RECOGES Y PAGAS EN EL LOCAL»): lo que apartaste, el negocio, hasta cuándo te
   lo guardan («VENCE …»), el estado (**ESPERANDO** que confirmen, **FALTA ALGO**, **LISTO**; **EN PLAN** si va en plan de pagos;
   **CONFIRMADO** si te lo envían) y el total (**AL RECOGER**; si te lo envían, se cobra cuando lo envían). **Cómo llegar** abre el mapa
@@ -144,6 +149,11 @@ En el archivo de datos, los platos guardados van como `platos_guardados`.
 - **Orders:** all of them, by month, with a filter (All, In progress, Delivered, Canceled) and «See more». Each one with the business, the
   status, number, pickup or delivery, date, what you ordered and the total; «Order again» and «Write review» on the delivered ones. Tapping it
   opens the order page (receipt and live status).
+  Under the total it says **how it is really paid**, from the charge and not from the order status: **CARD HELD** (set aside on your card, not
+  charged yet), **CHARGE PENDING**, **PAID**, **REFUNDED**, **REFUND ON ITS WAY** (requested, not done yet), **$… REFUNDED** (part),
+  **NOT CHARGED**, **$… CHARGED** (cancelled and there was a charge), **HELD · NOT RELEASED YET**, **THE CARD DID NOT GO THROUGH**,
+  **PAY AT THE STORE**, **PAY WHEN YOU GET IT** (cash on delivery) or **ESTIMATE · IN STORE** (market items by weight). A delivered order paid
+  in cash shows nothing.
   At the top, under **All**, your **On hold** items that are still active («PICK UP AND PAY IN STORE»): what you put on hold, the business, until
   when they keep it («EXPIRES …»), the status (**WAITING** for them to confirm, **SOMETHING IS OUT**, **READY**; **ON LAYAWAY** if it is on
   a payment plan; **CONFIRMED** if they ship it) and the total (**AT PICKUP**; if they ship it, you are charged when they ship it).

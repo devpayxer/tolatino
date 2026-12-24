@@ -27,6 +27,8 @@ export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descarta
   | "com_editar"
   // 18 dic · conexiones a la campana en vivo por persona (/api/avisos/vivo; ventana de 10 min, como «vivo»)
   | "avisos_vivo"
+  // 23 dic (A-2) · conexiones al panel en vivo por persona (/api/panel/vivo; ventana de 10 min, como «vivo»)
+  | "panel_vivo"
   // 23 dic (Seguridad · S-45) · cambios de correo pedidos por persona (también los que no se guardan; lib/perfil.ts, ventana de 10 min)
   | "correo_cambiar"
   // 23 dic (Seguridad · S-45) · la misma búsqueda sin resultado del Super Admin se anota una vez por ventana (lib/admin-busqueda-rastro.ts)

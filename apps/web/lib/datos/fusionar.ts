@@ -34,7 +34,7 @@ import { ponerAcceso } from "../acceso-db";
    30 nov (0264) · Una persona, una vez: nada la cuenta dos veces. Al cerrar la cuenta, la base (users_fusionada_una_vez → persona_una_vez) termina los
    seguimientos dobles o entre sus cuentas (un estado: follows.ended_at), deja contando un solo voto suyo a lo de un tercero y un solo «útil», devuelve la
    primera recomendación que abrió un voto de la misma persona, y recalcula las cifras de cada cuenta suya. La app lee follows con «ended_at is null». */
-export type ResFusion = { ok: true; tablas: Record<string, number>; quedan: Record<string, number>; bloqueos: number; votos: number; puntos: number; utiles: number; coi: number;
+export type ResFusion = { ok: true; avisos: Array<import("../negocio-cambios").Aviso>; tablas: Record<string, number>; quedan: Record<string, number>; bloqueos: number; votos: number; puntos: number; utiles: number; coi: number;
   votosVuelta: number; puntosVuelta: number; utilesVuelta: number } | { ok: false; msg: string };
 
 /* 29 nov · Lo que la fila tiene con la cuenta que QUEDA (LAUNCH 9b «La fusión de dos cuentas que se relacionaban entre sí deja filas que la app no
@@ -187,6 +187,15 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   await ponerAcceso(c, { sistema: "fusion" });
   if (o.pidio === o.aprobo) return { ok: false, msg: "Lo pidió esa misma persona: lo aprueba otra persona del equipo." };
   if (o.desde === o.hacia) return { ok: false, msg: "Es la misma cuenta." };
+  // 23 dic (plan cta2) · Los traspasos vivos de un negocio en los que está cualquiera de las dos (quien lo da, quien lo aceptó, o el teléfono de la que se va, que ya no podrá
+  // aceptarlo): sus candados, antes que los de las cuentas. Se cierran abajo, cuando ya se sabe que la fusión sigue.
+  const { cerrarTraspaso, tomarTraspasos } = await import("../negocio-cambios");
+  const telD = (await c.query<{ t: string | null }>(`select phone as t from users where id = $1::uuid`, [o.desde])).rows[0]?.t ?? null;
+  const TV = (await c.query<{ id: string; negocio: string; suyo: boolean }>(
+    `select t.id::text, t.business_id as negocio, (t.from_user = any($1::uuid[]) or t.to_user = any($1::uuid[])) as suyo from negocio_traspasos t
+      where t.status in ('offered', 'accepted') and (t.from_user = any($1::uuid[]) or t.to_user = any($1::uuid[]) or (t.status = 'offered' and t.to_phone_hash = $2)) order by t.id`,
+    [[o.desde, o.hacia], telD ? (await import("../cifrado")).huella(telD) : null])).rows;
+  if (TV.length) await tomarTraspasos(c, TV.map((x) => x.negocio));
   // 29 nov · «sancion»: una sanción activa, con el criterio que ya usa la app: el estado de la cuenta (cuenta_estado, como Usuarios 360° y
   // efectoSancion de la Comunidad: silenciada, suspendida o baneada y sin vencer) o una sanción viva de la Comunidad que quita algo (sanctions sin
   // levantar ni vencer, como apelaciones.ts: mute7, nopub, susp14, ban; la advertencia no quita nada).
@@ -219,6 +228,11 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
                      (select b.name from business_members m join businesses b on b.id = m.business_id where m.user_id = $1::uuid and m.status = 'active' and b.status <> 'merged' order by b.id limit 1)) as n`,
     [o.desde])).rows[0]?.n;
   if (neg) return { ok: false, msg: `La cuenta que se va es dueña o del equipo de «${neg}»: transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar.` };
+  const avisos: Array<import("../negocio-cambios").Aviso> = [];
+  for (const t of TV) {
+    const x = await cerrarTraspaso(c, { id: t.id, estado: t.suyo ? "canceled" : "expired", actor: { kind: "staff", id: o.aprobo }, razon: t.suyo ? "cuenta_fusionada" : "vencio" });
+    if (x && t.suyo) for (const u of [x.de, x.a]) if (u) avisos.push({ uid: u === o.desde ? o.hacia : u, tpl: "traspaso_cerrado", vars: { negocio: x.nombre }, href: "/soporte", ref: ["business", x.negocio] });
+  }
   const tablas: Record<string, number> = {}, quedan: Record<string, number> = {};
   // 29 nov · Seguridad: los bloqueos y silencios vivos de la cuenta que se va —los que hizo y los que otras personas le hicieron— pasan también a la que
   // queda (es la misma persona), salvo el que haya entre las dos. Antes de mover: el disparador del bloqueo (user_blocks_despues, 0099) quita los
@@ -327,5 +341,5 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   const utilesVuelta = (await c.query(UTIL, [P.todo, P.va])).rowCount ?? 0;
   await c.query(`insert into account_merges (from_user_id, to_user_id, requested_by, approved_by, change_id, reason, tables, stayed) values ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::text, $7::jsonb, $8::jsonb)`,
     [o.desde, o.hacia, o.pidio, o.aprobo, o.cambio, o.motivo.slice(0, 500), JSON.stringify(tablas), JSON.stringify(quedan)]);
-  return { ok: true, tablas, quedan, bloqueos, votos: vt.n, puntos: vt.p, utiles, coi: coi.length, votosVuelta: vv.n, puntosVuelta: vv.p, utilesVuelta };
+  return { ok: true, avisos, tablas, quedan, bloqueos, votos: vt.n, puntos: vt.p, utiles, coi: coi.length, votosVuelta: vv.n, puntosVuelta: vv.p, utilesVuelta };
 }

@@ -793,6 +793,8 @@ const guardianes = {
       "apps/web/app/(app)/reserva/[num]/Estado.tsx": ["rsv_ok", "rsv_hoy"], "apps/web/app/(app)/n/[id]/reservar/Detalles.tsx": ["rsv_ok", "rsv_hoy"],
       "apps/web/app/(app)/CiudadSelector.tsx": ["ciudad_abierta"], "apps/web/lib/textos-fijas.ts": ["ciudad_abierta"], "apps/web/lib/textos-acceso.ts": ["ciudad_abierta"],
       "apps/web/app/panel/Equipo.tsx": ["equipo_invitado"], "apps/web/app/panel/acciones-equipo.ts": ["equipo_invitado"],
+      // CTA-2 · Pasar un negocio: a quien lo recibe le llega el enlace (lib/sms/codigo.ts › smsTraspaso).
+      "apps/web/app/(app)/cuenta/ajustes/negocio/[id]/pasar/Pasar.tsx": ["traspaso_invitacion"],
       // 9n-2 · «Pedir reseña» en un pedido entregado: el cliente recibe «¿Cómo estuvo?» (campana y, si no abre la app, SMS).
       "apps/web/app/panel/Pedidos.tsx": ["resena_pedir"],
       "apps/web/lib/textos.ts": ["foto_rep_quitada", "foto_rep_queda"], "apps/web/app/panel/Menu.tsx": ["biz_quedan_pocos"], "apps/web/app/(app)/n/[id]/apartar/Apartar.tsx": ["lay_listo", "lay_pronto"], 
@@ -13597,7 +13599,7 @@ const guardianes = {
       [/const quitadas = !pag \?/, "las fotos que quitó To’Latino se consultan solo con «Tu página»"],
       [/const avOff = !todo \?/, "los avisos del negocio (Más › Lo que te avisamos) solo para el dueño"],
       [/!todo \? null : db\(\)\.query<\{ n: number \}>\(`select count\(\*\)::int as n from support_cases/, "los casos de Soporte del negocio solo para el dueño"],
-      [/\n    pag \? licenciasDe\(id\) : Promise\.resolve\(\[\]\),/, "las licencias se consultan solo con «Tu página»"],
+      [/\n    pag \? licenciasPanel\(id\) : Promise\.resolve\(\[\]\),/, "las licencias se consultan solo con «Tu página»"],
       [/\n    pag \|\| cat \? permisosDe\(id\) : Promise\.resolve\(SIN_PERMISOS\),/, "qué permisos le faltan se consulta solo con «Tu página» o Lo que vendes"],
       [/const licEq = pag && /, "las licencias del equipo se consultan solo con «Tu página»"],
       [/const tope = !\(ord \|\| cat \|\| pay\) \?/, "el uso del plan Free solo con Hoy, Lo que vendes o Cobros"],
@@ -16301,7 +16303,9 @@ const guardianes = {
     if (!/if \(st === "pendiente" && o\.n\.provider === "telnyx"\) \{\s*const s = await enviarSms\(/.test(cuerpoFn(sinComent(K), "enviar"))) falla(G, K, 0, "El Compa por SMS sale por el único camino (enviarSms)");
     const pc = cuerpoFn(sinComent(CU), "pedirCodigo");
     if (!/smsCodigo\(tel, codigo, CODIGO_MIN/.test(pc) || /^\s*throw new ErrorCuenta\("sin_proveedor"\);/m.test(pc)) falla(G, CU, 0, "el código para entrar sale por el único camino (smsCodigo); ya no «sin proveedor» siempre");
-    if (!/tpl: "cuenta_codigo"/.test(sinComent(CO)) || !/venceSeg: minutos \* 60/.test(sinComent(CO))) falla(G, CO, 0, "el SMS del código usa su plantilla editable y no se reintenta vencido");
+    // 23 dic · CADA SMS que lleva un código (el de entrar y el de pasar un negocio), no solo uno del archivo.
+    const conCodigo = sinComent(CO).split("enviarSms({").slice(1).map((x) => x.slice(0, x.indexOf("});"))).filter((x) => /kind: "codigo"/.test(x));
+    if (!/tpl: "cuenta_codigo"/.test(sinComent(CO)) || !conCodigo.length || !conCodigo.every((x) => /venceSeg: minutos \* 60/.test(x))) falla(G, CO, 0, "el SMS del código usa su plantilla editable y no se reintenta vencido");
     if (existsSync(M)) {
       const m = readFileSync(M, "utf8");
       if (!/raise exception 'ese SMS ya se decidió/.test(m) || !/raise exception 'sms_attempts es solo de inserción/.test(m) || !/raise exception 'sms_outbox no se borra \(estados\)'/.test(m)) falla(G, M, 0, "la base impone que el SMS solo avanza y que sus intentos son de solo inserción");
@@ -20954,6 +20958,7 @@ const guardianes = {
       [AN, "noEsDuplicado", N, String.raw`c, s\.id, b`, /insert into business_dup_decisions/], [AN, "resenaOcultar", P, String.raw`c, s\.id, r\.autor`, /update reviews/],
       [AN, "comentarioOcultar", P, String.raw`c, s\.id, x\.autor`, /update post_comments/],
       [PL, "hacer", N, String.raw`db\(\), s\.id, String\(negocio\)`, /const r = await hacer\(s,/], [AD, "pagosPausar", N, String.raw`db\(\), s\.id, id`, /update stripe_accounts|aplicarPausaEnStripe\(/],
+      [AD, "pausaTraspasoQuitar", N, String.raw`db\(\), s\.id, id`, /update payout_holds|aplicarPausaEnStripe\(/],
       [ACP, "compaAutoNegocio", N, String.raw`db\(\), s\.id, id`, /pausarEn\(|levantarPausa\(/],
       // C-2a · Cerrar una cotización o una pieza desde el equipo: ni la de su propia cuenta ni la que va a un negocio suyo.
       [A + "acciones-cotizaciones.ts", "cotizacionCerrar", P, String.raw`c, s\.id, q\.uid`, /update service_requests set status = 'cancelled'/],
@@ -21150,7 +21155,7 @@ const guardianes = {
         "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
-      [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
+      [AD]: { pagosPausar: [], pausaTraspasoQuitar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
       [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"] },
       [A + "acciones-alcohol.ts"]: { licAlcProponer: [], licAlcConfirmar: [], licAlcRechazar: [], licAlcRevocar: [], alcNegocioPausa: ["hacer"], alcArticuloPausa: ["hacer"],
         alcCuenta: ["cuentaSinAlcohol"], alcCasoCerrar: ["cuentaSinAlcohol"], alcPropuestaCancelar: [], alcCatalogoConfirmar: [] },
@@ -25569,8 +25574,11 @@ const guardianes = {
     const G = "intencionAntesDeStripe", AD = "apps/web/app/admin/acciones-dinero.ts", PB = "apps/web/lib/pagos-banco.ts", BA = "apps/web/lib/barrido.ts";
     if (!existsSync(AD) || !existsSync(PB)) return falla(G, AD, 0, "faltan acciones-dinero o pagos-banco");
     const pp = cuerpoFn(sinComent(AD), "pagosPausar"), ap = cuerpoFn(sinComent(PB), "aplicarPausaEnStripe");
-    const iTx = pp.indexOf("payouts_sync_at = now()"), iSt = pp.indexOf("aplicarPausaEnStripe(id)");
-    if (iTx < 0 || iSt < 0 || iTx > iSt || /pasarela\./.test(pp) || !/where business_id = \$1 and payouts_paused <> \$2/.test(pp)) falla(G, AD, 0, "pagosPausar: la decisión (con el estado anterior en el where) y su marca ANTES de Stripe, y Stripe por aplicarPausaEnStripe");
+    // 23 dic (0700) · La decisión es una causa de payout_holds (una abierta por negocio: poner la que ya está o quitar la que no está no escribe) y la marca la pone la base en la misma transacción.
+    const iTx = Math.max(pp.indexOf("insert into payout_holds"), pp.indexOf("update payout_holds set released_at")), iAu = pp.indexOf("await auditar(c,"), iSt = pp.indexOf("aplicarPausaEnStripe(id)");
+    if (pp.indexOf("insert into payout_holds") < 0 || pp.indexOf("update payout_holds set released_at") < 0 || iAu < iTx || iSt < iAu || /pasarela\./.test(pp)
+        || !/on conflict \(business_id, cause\) where released_at is null do nothing`/.test(pp) || !/where business_id = \$1 and cause = 'equipo' and released_at is null`/.test(pp) || !/if \(!r\.rowCount\) return false;/.test(pp)
+        || (ultimaFn("payout_holds_aplicar").match(/payouts_sync_at = now\(\)/g) ?? []).length !== 2 || !/after insert or update of released_at on payout_holds for each row execute function payout_holds_aplicar\(\)/.test(readFileSync("packages/db/migrations/0700_pausa_de_pagos_por_causa.sql", "utf8"))) falla(G, AD, 0, "pagosPausar: la decisión (con el estado anterior en el where) y su marca ANTES de Stripe, y Stripe por aplicarPausaEnStripe");
     if (!/pasarela\.cuentaPagos\(a\.acct, a\.paused\)/.test(ap) || !/set payouts_sync_at = null where business_id = \$1 and payouts_sync_at = \$2::timestamptz and payouts_paused = \$3/.test(ap)) falla(G, PB, 0, "aplicarPausaEnStripe pide a Stripe lo que dice la base y limpia la marca solo si nadie la cambió");
     if (!existsSync(BA) || !/\["pausasStripe", async \(\) => \(await import\("\.\/pagos-banco"\)\)\.sincronizarPausas\(\)\]/.test(sinComent(BA))) falla(G, BA, 0, "el barrido central vuelve a pedir a Stripe lo que no confirmó (sincronizarPausas)");
     for (const f of codigo) if (/^apps\/web\/app\/.+\.tsx?$/.test(f) && /pasarela\.cuentaPagos\(/.test(sinComent(f))) falla(G, f, 0, "pasarela.cuentaPagos directo desde una acción: anota primero y usa aplicarPausaEnStripe");
@@ -32447,7 +32455,7 @@ const guardianes = {
      dirección guardada (tramo_necesita_direccion, 0286). Lo que se teme: (1) despacho_programados sin saltarse el Mandao de una cuenta con delete_at
      (o saltándose también el Envío de un negocio); (2) pedirCadaSemana pidiendo esa semana (la mira antes de cotizar y de crear); (3) cobrarYAbrir
      reteniendo fuera de sesión; (4) nadie cancela lo que quedó programado (barrerMandao → cancelarDeCuentasEnBorrado → cancelarPorBorrado, que vuelve
-     a mirar el borrado y que nada salió), o lo cancela antes de su ventana dentro de los 30 días (la persona puede arrepentirse); (5) pedirMandao
+     a mirar el borrado y que nada salió), o espera a su ventana o a los 30 días (22 dic, decisión DE, 5: se cancela al pedir el borrado); (5) pedirMandao
      aceptando uno programado con el borrado pedido; (6) la prueba (pruebas/e2e/brr9w12e.cjs) sin correr lo real. Al revés: alreves9w12e.
      Segunda revisión (regla 14, Opus): (7) cancelarPorBorrado miraba sin candado y cancelaba después: si en medio la persona cancelaba el borrado y un
      repartidor aceptaba el tramo, el sistema (la base se lo deja) cancelaba un viaje en camino y soltaba lo retenido de un viaje que seguía. Ahora
@@ -32486,9 +32494,10 @@ const guardianes = {
       falla(G, M, 0, "pedirMandao: con el borrado pedido no se acepta un Mandao que saldría después (programado, cada semana o esperando la dirección)");
     const mb = sinComent(MB), cd = cuerpoFn(mb, "cancelarDeCuentasEnBorrado");
     if (!/await B\.uno\("deBorrado", \(\) => cancelarDeCuentasEnBorrado\(\)\);/.test(cuerpoFn(mb, "barrerMandao"))) falla(G, MB, 0, "barrerMandao corre cancelarDeCuentasEnBorrado");
-    if (!/where l\.status = 'scheduled' and l\.seq = 1 and s\.service = 'mandao' and o\.status = 'confirmed' and u\.delete_at is not null\s+and \(u\.delete_at <= now\(\) or \(l\.quote_id is not null and s\.window_start is not null and s\.window_start <= now\(\) \+ make_interval\(mins => cfg_int\('despacho_programado_min'\)\)\)\)/.test(cd)
-        || !/if \(await M\.cancelarPorBorrado\(x\.id\)\) n\+\+;/.test(cd) || !/limit 200/.test(cd))
-      falla(G, MB, 0, "cancelarDeCuentasEnBorrado: solo el Mandao programado de una cuenta con delete_at, al llegar su ventana (la antelación del despacho) o vencidos los 30 días; por tandas de 200");
+    if (!/where l\.status = 'scheduled' and l\.seq = 1 and s\.service = 'mandao' and o\.status = 'confirmed' and u\.delete_at is not null\s+and \(\$2::uuid is null or u\.id = \$2\) and not \(s\.operation_id = any\(\$1::bigint\[\]\)\)\s+order by/.test(cd)
+        || /window_start|delete_at <= now/.test(cd) || !/if \(await M\.cancelarPorBorrado\(x\.id\)\) n\+\+;/.test(cd) || !/limit 200/.test(cd))
+      falla(G, MB, 0, "cancelarDeCuentasEnBorrado: solo el Mandao programado de una cuenta con delete_at, desde que se pide el borrado (decisión DE, 5: sin esperar su ventana ni los 30 días); por tandas de 200");
+    if (!/cancelarDeCuentasEnBorrado\(f\.persona!?\)/.test(sinComent("apps/web/lib/partes-cierre.ts"))) falla(G, "apps/web/lib/partes-cierre.ts", 0, "al pedir el borrado se cancela ya el Mandao programado (decisión DE, 5)");
     const e2 = sinComent(E2);
     for (const [re, que] of [[/require\('\.\.\/lib\/mandao-prueba\.cjs'\)/, "los archivos reales (mandao-prueba.cjs)"], [/select leg_id::text as l from despacho_programados\(\)/, "despacho_programados de la base"],
       [/const nB = await MB\.cancelarDeCuentasEnBorrado\(\);/, "el barrido que cancela"], [/M\.pedirCadaSemana\(rec\)/, "el «cada semana»"], [/K\.E\.actuarLink\(/, "la dirección por el link (fuera de sesión)"], [/await MB\.barrerMandao\(\);/, "barrerMandao entero"]])
@@ -38231,7 +38240,7 @@ const guardianes = {
       falla(G, PA, 0, "el calendario de una cuenta conectada se escribe en un solo sitio (CALENDARIO): otro weekly_anchor o debit_negative_balances a mano");
     if (!/update stripe_accounts set payouts_sync_at = now\(\) where not simulated/.test(m) || !/update member_payout_accounts set payouts_sync_at = now\(\) where not simulated/.test(m))
       falla(G, M, 0, "las cuentas reales que ya existían (negocios y sillas) quedan marcadas para recibir su calendario");
-    if (!/from member_payout_accounts\s+where payouts_sync_at is not null/.test(pb) || !pb.includes("pasarela.cuentaPagos(x.acct, false)") || !/update member_payout_accounts set payouts_sync_at = null where member_id = \$1::uuid and payouts_sync_at = \$2::timestamptz/.test(pb))
+    if (!/from member_payout_accounts\s+where payouts_sync_at is not null/.test(pb) || !/aplicarEnSilla\(x\)/.test(cuerpoFn(pb, "sincronizarPausas")) || !pb.includes("pasarela.cuentaPagos(x.acct, x.paused)") || !/update member_payout_accounts set payouts_sync_at = null where member_id = \$1::uuid and payouts_sync_at = \$2::timestamptz and payouts_paused = \$3/.test(pb))
       falla(G, PB, 0, "sincronizarPausas también le pide a Stripe el calendario de las sillas marcadas y limpia la marca solo si sigue siendo la misma");
     // (2) El costo real de la tarjeta.
     if (!pa.includes('{ expand: ["data.latest_charge.balance_transaction"] }') || !/costo: typeof x\.latest_charge === "object" && x\.latest_charge \? feeDe\(x\.latest_charge\.balance_transaction\)/.test(pa))

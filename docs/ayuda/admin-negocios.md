@@ -179,7 +179,7 @@ borrador o cerrada por unos días no cuenta: no recibe nada nuevo, pero lo que y
 | Entregar una renta que nadie recogió (al tocar «La recogió» se cancela sin cobro) | Un cobro que ya iba en camino |
 
 Al negocio nunca se le dice por qué su cliente ya no está, ni al cliente por qué el negocio no recibe. Al negocio le sale: «Tu página no está recibiendo nada
-nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.» Suspender no cancela por sí solo lo que está pendiente.
+nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.» Desde el 23 dic, al suspender (o cerrar) lo que el negocio todavía no había aceptado se cancela solo, también si tenía un cambio de hora propuesto: lo retenido se suelta, lo ya cobrado vuelve entero y el cliente recibe un aviso que no dice por qué. Lo aceptado sigue; si el cliente lo cancela, recupera todo, sin importar el plazo. Al suspender, además, sus pagos al banco y los de sus sillas quedan en pausa; al restaurar vuelven solos, salvo que el equipo los haya pausado aparte. Lo que se canceló no vuelve al restaurar.
 
 **Lo que recibe el cliente.** En la siguiente pasada del barrido, cada persona con algo vivo recibe **un** aviso por negocio (no uno por pedido), sin el motivo, y ve una franja
 en la página de cada cosa. Lo que esperaba respuesta (solicitud, pre-estimado) dice «Ya no está disponible» y ofrece buscar otro. La renta que nadie recogió se cierra sola, sin
@@ -382,7 +382,7 @@ hidden, in draft or closed for a few days does not count: it takes nothing new, 
 | Handing over a rental nobody picked up (tapping "Picked up" cancels it, no charge) | A charge already on its way |
 
 The business is never told why its customer is gone, nor the customer why the business takes nothing. The business sees: "Your page is not taking anything new.
-Finish what you already accepted; if you have questions, contact Support." Suspending does not by itself cancel what is pending.
+Finish what you already accepted; if you have questions, contact Support." Since Dec 23, when you suspend (or close) a business, what it had not accepted yet is cancelled automatically, also if a new time had been proposed: what was held is released, what was charged goes back in full, and the customer gets a notice that does not say why. What was accepted continues; if the customer cancels it, they get everything back regardless of the deadline. Suspending also pauses its bank payouts and those of its chairs; restoring resumes them, unless the team paused them separately. What was cancelled does not come back when you restore.
 
 **What the customer gets.** On the next sweep, each person with something live gets **one** notice per business (not one per order), without the reason, and sees a strip on the page
 of each thing. What was waiting for a reply (request, pre-estimate) says "No longer available" and offers to find another. A rental nobody picked up closes by itself, with no charge.

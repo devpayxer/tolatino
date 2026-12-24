@@ -2,7 +2,7 @@ import "server-only";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { cfgSql, valores } from "./config";
-import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
@@ -490,7 +490,7 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc):
         return { ok: true };
       }
       // Un curso: antes de empezar, la matrícula se devuelve completa; después, se queda con la escuela.
-      const tarde = o.status === "confirmed" && empezo(o);
+      const tarde = o.status === "confirmed" && empezo(o) && !(await negocioSeFue(c, o.biz)); // Decisión DE · si el lugar ya no da servicio, todo vuelve
       const pierde = tarde && o.mat > 0 && (o.pay === "captured" || o.pay === "partially_refunded");
       quedo = pierde;
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, respond_by = null, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
@@ -538,7 +538,7 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc):
   return r.ok ? { ok: true, quedo, baja, ...(soltada ? { soltada } : {}) } : r;
 }
 /* El cupo que ocupa una inscripción viva: el del grupo pedido o, si le propusieron otro, el propuesto. */
-async function soltarCupoVivo(c: PoolClient, o: Op) {
+export async function soltarCupoVivo(c: PoolClient, o: Pick<Op, "status" | "det">) {
   if (o.status === "change_proposed") await soltarCupo(c, { group_id: o.det.alt_group_id });
   else await soltarCupo(c, o.det);
 }

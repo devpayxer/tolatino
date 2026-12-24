@@ -19,6 +19,7 @@ import { pedidosPendientes } from "@/lib/pedidos";
 import { ayudaPanel, ayudasNegocio } from "@/lib/ayuda";
 import { avisoCancelaciones } from "@/lib/cancelaciones-aviso";
 import type { RsvPanel } from "../../Reservas";
+import { panelEnVivo } from "@/lib/panel-vivo";
 import { accesoPanel, accesoPanelSoloLectura, datosPanel, primeraSeccion, puedeParte } from "@/lib/panel";
 import { marcarSoloLectura } from "@/lib/vista-equipo";
 import { auditar } from "@/lib/admin";
@@ -39,7 +40,7 @@ import { terminosDeRepartidor } from "@/lib/repartidor-terminos";
 import { envioDelNegocio } from "@/lib/reparto-envios";
 import type { EnvPanel } from "../../Envios";
 import type { JobsData } from "../../JobsPanel";
-import { Panel, type Ruta } from "../../Panel";
+import { Panel, type Ruta, type TraspPanel } from "../../Panel";
 import type { MsjPanel } from "../../MensajesPanel";
 import { conversacionNegocio, hilosNegocio } from "@/lib/mensajes";
 import { serviciosPanel } from "@/lib/servicios";
@@ -225,6 +226,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (ruta.sec === "pay" && sp.vuelta && !acc.soloVer) await actualizarCuenta(d.id).catch(() => undefined);
   // 6e · Cobros también muestra los pagos de eventos por fecha (la liquidación del martes).
   const cob = ruta.sec === "pay" && !ruta.sub ? { ...(await cobrosPanel(d.id)), eventos: await (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, null), drive: await (await import("@/lib/drive-panel")).driveDeLaSemana(d.id) } : undefined; // 9dd-6 · la línea de DoorDash de la semana
+  // CTA-2 · El traspaso del negocio: el pedido en curso (Hoy y Tu página, solo su dueño) y, en Cobros y plan, los envíos al banco en pausa por el cambio de dueño.
+  // Esa pausa es de la cuenta del negocio: a quien alquila una silla no le toca y no se le dice. Al navegador no van los motivos de una pausa: solo si hay otra además de esta.
+  const traspDe = acc.kind === "owner" && !acc.soloVer && (ruta.sec === "hoy" || ruta.sec === "pay" || (ruta.sec === "pag" && !ruta.sub)) ? await (await import("@/lib/traspaso")).estadoTraspaso(acc.yo.id, d.id).catch(() => null) : null;
+  const tv = traspDe?.ok && traspDe.t?.puedeCancelar ? traspDe.t : null, pausas = ruta.sec === "pay" && acc.kind !== "renter" ? await (await import("@/lib/pagos-banco")).pausasDe(d.id).catch(() => []) : [];
+  const trasp: TraspPanel = { t: tv ? { estado: tv.estado === "accepted" ? "accepted" : "offered", quien: tv.quien } : null,
+    pausa: pausas.some((x) => x.causa === "traspaso") ? { suya: !!(traspDe?.ok && traspDe.confirmarCuenta), banco: traspDe?.ok ? traspDe.confirmarCuenta?.banco ?? null : null, otra: pausas.some((x) => x.causa !== "traspaso") } : null };
   // Tu plan (Cobros y plan): el estado del plan, los recibos y las tarjetas guardadas del dueño.
   // C-002 · Patrocinio (Cobros y plan › Patrocinio): lo vivo, lo reservado, los recibos, los puestos de hoy y la vista previa; y su fila en Tu página.
   const pat = ruta.sec === "pay" && ruta.sub === "patrocinio" ? (await (await import("@/lib/patrocinio")).patPanel(d.id, acc.yo.id, lang)) ?? undefined : undefined;
@@ -461,5 +468,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const alcSec = (await import("@/lib/admin-alcohol-comun")).vendeAlcohol(d.cat) && ((ruta.sec === "dlv" && puedeParte(acc.partes, "dlv")) || ((ruta.det?.startsWith("item:") || menu?.sug?.alc.length) && puedeParte(acc.partes, "cat"))
     || ((ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:")) && puedeParte(acc.partes, "ord")) || (ruta.sec === "pay" && !ruta.sub && cobraPanel));
   const alc = alcSec ? await (await import("@/lib/panel-alcohol")).alcoholPanel(d.id, { cobros: ruta.sec === "pay", pedido: ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:") ? { numero: ruta.det.slice(ruta.det.indexOf(":") + 1), usuario: acc.yo.id } : null, entrega: ruta.sec === "dlv" }) : null;
-  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ped} enc={enc} rsv={rsv} res={res} nov={nov} cup={cup} jobs={jobs} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={citas} ofi={ofi} ret={ret} mped={mped} fies={fies} via={via} noc={noc} ins={ins} vis={vis} evt={evt} evp={evp} arts={arts} env={env} /></>;
+  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel trasp={trasp} act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ped} enc={enc} rsv={rsv} res={res} nov={nov} cup={cup} jobs={jobs} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={citas} ofi={ofi} ret={ret} mped={mped} fies={fies} via={via} noc={noc} ins={ins} vis={vis} evt={evt} evp={evp} arts={arts} env={env} enVivo={await panelEnVivo().catch(() => true)} /></>;
 }

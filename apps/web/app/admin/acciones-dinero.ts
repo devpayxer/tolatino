@@ -12,38 +12,81 @@ import { esSuNegocio } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
+/* Por qué siguen en pausa, con la causa verdadera (payout_holds): la suspensión se va al restaurar; la de un cambio de dueño, cuando el nuevo confirma la cuenta de cobro o el
+   equipo la quita con su motivo (pausaTraspasoQuitar). */
+const SIGUEN = (causas: string[]) => {
+  const L = [causas.includes("suspension") ? { es: "el negocio está suspendido (vuelven al restaurarlo)", en: "the business is suspended (they resume when you restore it)" } : null,
+    causas.includes("traspaso") ? { es: "cambió el dueño y falta que confirme la cuenta de cobro", en: "the owner changed and has not confirmed the payout account" } : null,
+    causas.includes("equipo") ? { es: "el equipo los pausó", en: "the team paused them" } : null].filter((x): x is { es: string; en: string } => !!x);
+  return { es: L.map((x) => x.es).join("; "), en: L.map((x) => x.en).join("; ") };
+};
 export async function pagosPausar(negocio: string, pausar: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no pausa pagos.", "Your role does not pause payouts.") };
   const m = String(motivo ?? "").trim().slice(0, 300), id = String(negocio ?? "");
   if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo: queda en la auditoría.", "Write the reason: it goes in the audit log.") };
-  const a = (await qAcceso<{ acct: string; paused: boolean; sync: boolean; city: string; name: string }>({ equipo: s.id },
-    `select a.stripe_account_id as acct, a.payouts_paused as paused, a.payouts_sync_at is not null as sync, b.city_id as city, b.name from stripe_accounts a join businesses b on b.id = a.business_id
-      where a.business_id = $1 and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[]))`, [id, s.cities])).rows[0];
-  if (!a) return { ok: false, mensaje: E2("Ese negocio no tiene cuenta de cobro en tus ciudades.", "That business has no payout account in your cities.") };
+  // 23 dic (0700) · La pausa del equipo es una causa más (payout_holds 'equipo'): se puede poner sin cuenta de cobro y con el negocio suspendido, y quitarla no suelta los
+  // pagos de un negocio que sigue suspendido. Vale para la cuenta del negocio y las de sus sillas.
+  const a = (await qAcceso<{ mia: boolean; otra: boolean; causas: string[]; sync: boolean; city: string; name: string }>({ equipo: s.id },
+    `select exists (select 1 from payout_holds h where h.business_id = b.id and h.cause = 'equipo' and h.released_at is null) as mia,
+            exists (select 1 from payout_holds h where h.business_id = b.id and h.cause <> 'equipo' and h.released_at is null) as otra,
+            array(select h.cause from payout_holds h where h.business_id = b.id and h.cause <> 'equipo' and h.released_at is null order by h.id) as causas,
+            exists (select 1 from stripe_accounts a where a.business_id = b.id and a.payouts_sync_at is not null) or exists (select 1 from member_payout_accounts m where m.business_id = b.id and m.payouts_sync_at is not null) as sync,
+            b.city_id as city, b.name from businesses b where b.id = $1 and b.status <> 'merged' and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[]))`, [id, s.cities])).rows[0];
+  if (!a) return { ok: false, mensaje: E2("Ese negocio no está en tus ciudades.", "That business is not in your cities.") };
   // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni pausar ni reanudar los pagos de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
   if (await esSuNegocio(db(), s.id, id)) return { ok: false, mensaje: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
-  if (a.paused === !!pausar && !a.sync) return { ok: true, mensaje: pausar ? E2("Los pagos ya estaban en pausa.", "Payouts were already paused.") : E2("Los pagos ya estaban activos.", "Payouts were already active.") };
-  // 21 nov (9t2) · (1) La decisión, ANTES de Stripe: el estado (con el anterior en el where), la marca «Stripe todavía no lo confirmó» y la
-  // auditoría, en una transacción. Desde aquí lo nuestro ya respeta la pausa (las liquidaciones de eventos y el simulador miran payouts_paused).
+  const sig = SIGUEN(a.causas);
+  if (!pausar && !a.mia && a.otra) return { ok: false, mensaje: E2(`Los pagos están en pausa por otra causa: ${sig.es}.`, `Payouts are paused for another reason: ${sig.en}.`) };
+  if (a.mia === !!pausar && !a.sync) return { ok: true, mensaje: pausar ? E2("Los pagos ya estaban en pausa.", "Payouts were already paused.") : E2("Los pagos ya estaban activos.", "Payouts were already active.") };
+  // 21 nov (9t2) · (1) La decisión, ANTES de Stripe: la causa (una abierta por negocio, la base no deja dos), la marca «Stripe todavía no lo confirmó» que la base pone en
+  // las cuentas, y la auditoría, en una transacción. Desde aquí lo nuestro ya respeta la pausa (las liquidaciones de eventos y el simulador miran payouts_paused).
   let hecho = false;
-  if (a.paused !== !!pausar) {
+  if (a.mia !== !!pausar) {
     hecho = await tx(async (c) => {
       await ponerAcceso(c, { equipo: s.id });
-      const r = await c.query(`update stripe_accounts set payouts_paused = $2, paused_reason = case when $2 then $3 else null end, paused_at = case when $2 then now() else null end,
-                                     paused_by = case when $2 then $4::uuid else null end, payouts_sync_at = now(), updated_at = now() where business_id = $1 and payouts_paused <> $2`, [id, !!pausar, m, s.id]);
+      const r = pausar
+        ? await c.query(`insert into payout_holds (business_id, cause, reason, held_by) values ($1, 'equipo', $2, $3::uuid) on conflict (business_id, cause) where released_at is null do nothing`, [id, m, s.id])
+        : await c.query(`update payout_holds set released_at = greatest(now(), held_at), released_by = $2::uuid where business_id = $1 and cause = 'equipo' and released_at is null`, [id, s.id]);
       if (!r.rowCount) return false;
       await auditar(c, { actor: s.id, action: pausar ? "negocio.pagos.pausar" : "negocio.pagos.reanudar", targetKind: "business", targetId: id, city: a.city,
-        before: { pagos: pausar ? "activos" : "en pausa" }, after: { pagos: pausar ? "en pausa" : "activos" }, reason: m });
+        before: { pagos: pausar && !a.otra ? "activos" : "en pausa" }, after: { pagos: pausar || a.otra ? "en pausa" : "activos" }, reason: m });
       return true;
     });
     if (!hecho) return { ok: true, mensaje: E2("Ya estaba así.", "It was already like that.") };
   }
   // (2) Stripe, con lo que dice la base. Si no contesta (o el proceso muere aquí), el barrido se lo vuelve a pedir hasta que quede igual.
   const igual = await (await import("@/lib/pagos-banco")).aplicarPausaEnStripe(id);
+  // Ya estaban en pausa por la suspensión, o lo siguen estando: para el negocio no cambió nada y no se le avisa.
+  if (hecho && a.otra) return { ok: true, mensaje: pausar ? E2(`Anotado. Ya estaban en pausa (${sig.es}); aunque eso termine, siguen así hasta que los reanudes.`, `Noted. They were already paused (${sig.en}); even when that ends, they stay paused until you resume them.`) : E2(`Tu pausa se quitó. Los pagos siguen en pausa: ${sig.es}.`, `Your pause was removed. Payouts stay paused: ${sig.en}.`) };
   if (hecho) await avisarNegocio(id, pausar ? "pay_hold" : "pay_resume", { negocio: a.name }, { href: `/panel/${id}/cobros` }).catch(() => undefined);
   if (!igual) return { ok: true, mensaje: pausar ? E2("Pagos en pausa aquí. Stripe no respondió: se le vuelve a pedir solo en unos minutos.", "Payouts paused here. Stripe did not respond: we will ask it again in a few minutes on our own.") : E2("Pagos reanudados aquí. Stripe no respondió: se le vuelve a pedir solo en unos minutos.", "Payouts resumed here. Stripe did not respond: we will ask it again in a few minutes on our own.") };
   if (!hecho) return { ok: true, mensaje: E2("Listo: Stripe ya quedó igual.", "Done: Stripe now matches.") };
   return { ok: true, mensaje: pausar ? E2("Pagos en pausa. El dueño recibió el aviso.", "Payouts paused. The owner got the notice.") : E2("Pagos reanudados: salen el próximo martes.", "Payouts resumed: they go out next Tuesday.") };
+}
+
+/* 23 dic (plan cta2) · La pausa por cambio de dueño la quita el nuevo dueño al confirmar la cuenta de cobro; si no puede, el equipo, con su motivo en la auditoría. Mismo permiso,
+   ciudades y «no es su negocio» que pausar. Solo cierra esa causa: con otra abierta siguen en pausa y no se avisa «reanudados». */
+export async function pausaTraspasoQuitar(negocio: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no reanuda pagos.", "Your role does not resume payouts.") };
+  const m = String(motivo ?? "").trim().slice(0, 300), id = String(negocio ?? "");
+  if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo: queda en la auditoría.", "Write the reason: it goes in the audit log.") };
+  const b = (await db().query<{ city: string; name: string }>(`select city_id as city, name from businesses where id = $1 and status <> 'merged' and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))`, [id, s.cities])).rows[0];
+  if (!b) return { ok: false, mensaje: E2("Ese negocio no está en tus ciudades.", "That business is not in your cities.") };
+  if (await esSuNegocio(db(), s.id, id)) return { ok: false, mensaje: E2("Este negocio es tuyo: lo hace otra persona del equipo.", "This business is yours: another team member does it.") };
+  const otras = await tx(async (c) => {
+    await ponerAcceso(c, { equipo: s.id });
+    if (!(await c.query(`update payout_holds set released_at = greatest(now(), held_at), released_by = $2::uuid where business_id = $1 and cause = 'traspaso' and released_at is null`, [id, s.id])).rowCount) return null;
+    const q = (await c.query<{ cause: string }>(`select cause from payout_holds where business_id = $1 and released_at is null order by payout_holds.id`, [id])).rows.map((x) => x.cause);
+    await auditar(c, { actor: s.id, action: "negocio.pagos.reanudar", targetKind: "business", targetId: id, city: b.city, before: { pagos: "en pausa", causa: "cambio de dueño" }, after: { pagos: q.length ? "en pausa" : "activos" }, reason: m });
+    return q;
+  });
+  if (!otras) return { ok: true, mensaje: E2("Esa pausa ya no estaba.", "That pause was already gone.") };
+  const igual = await (await import("@/lib/pagos-banco")).aplicarPausaEnStripe(id);
+  if (otras.length) { const q = SIGUEN(otras); return { ok: true, mensaje: E2(`Quitada. Los pagos siguen en pausa: ${q.es}.`, `Removed. Payouts stay paused: ${q.en}.`) }; }
+  await avisarNegocio(id, "pay_resume", { negocio: b.name }, { href: `/panel/${id}/cobros` }).catch(() => undefined);
+  return { ok: true, mensaje: igual ? E2("Pagos reanudados: salen el próximo martes.", "Payouts resumed: they go out next Tuesday.") : E2("Pagos reanudados aquí. Stripe no respondió: se le vuelve a pedir solo en unos minutos.", "Payouts resumed here. Stripe did not respond: we will ask it again in a few minutes on our own.") };
 }

@@ -1,4 +1,4 @@
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { menuPublico } from "@/lib/pedir";
@@ -19,7 +19,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const [{ id }, lang, u] = await Promise.all([params, idioma(), yo()]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/n/${id}/pagar`)}`);
   const m = await conUnidades(await menuPublico(id, lang, u.id));
-  if (!m || m.vacio) notFound();
+  // Con un carrito de antes y sin nada que vender ahora (platos ocultos, menú apagado): a su página, que lo dice; no a un «no existe».
+  if (!m || m.vacio) redirect(`/n/${encodeURIComponent(id)}?tab=menu`);
   // Tarjeta en la app: si el negocio cobra con tarjeta, el modo de la pasarela, la llave pública y tus tarjetas guardadas.
   const T = await tarjetaDe(id), modo = T.modo; // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = T.on && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;

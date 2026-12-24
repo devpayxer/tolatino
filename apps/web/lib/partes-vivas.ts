@@ -57,6 +57,8 @@ const segun = (r: { n: boolean; p: boolean } | undefined): Puede => {
 export async function puedeCobrarNuevo(x: Partes, q: Q | null = null): Promise<Puede> {
   return segun((await (q ?? db()).query<{ n: boolean; p: boolean }>(`select not negocio_se_fue($1::text) as n, $2::uuid is null or persona_recibe($2::uuid) as p`, [x.negocio ?? null, x.persona ?? null])).rows[0]);
 }
+/* ¿El negocio dejó de dar servicio? Con la transacción de quien cancela. Quien cancela algo ya aceptado de un negocio que se fue recupera todo, sin importar el plazo. */
+export const negocioSeFue = async (c: Q, negocio: string): Promise<boolean> => (await c.query<{ v: boolean }>(`select negocio_se_fue($1::text) as v`, [negocio])).rows[0]?.v === true;
 /* ¿Se puede EMPEZAR algo con este negocio que no nace en operations (ahí lo exige el disparador)? Comprar un patrocinio, mandar un pre-estimado. */
 export async function puedeEmpezarNuevo(x: Partes, q: Q | null = null): Promise<Puede> {
   return segun((await (q ?? db()).query<{ n: boolean; p: boolean }>(`select negocio_recibe($1::text) as n, $2::uuid is null or persona_recibe($2::uuid) as p`, [x.negocio ?? null, x.persona ?? null])).rows[0]);
@@ -74,10 +76,19 @@ export async function frenarPlan(subId: string, q: Q | null = null): Promise<Fre
     `select s.business_id as biz, s.user_id::text as uid, s.status as st, s.pause_reason as razon,
             case when s.charges_ok > 0 and s.next_visit_on < s.next_charge_on and s.next_visit_on >= (now() at time zone ci.timezone)::date then s.next_visit_on::text end as visita
        from plan_subscriptions s join cities ci on ci.id = s.city_id where s.id = $1::bigint and s.status <> 'cancelled'`, [subId])).rows[0];
-  if (!s || (s.st === "paused" && !s.razon)) return null;
-  const p = await puedeCobrarNuevo({ negocio: s.biz, persona: s.uid }, c);
+  if (!s) return null;
+  // Primero la persona: si pidió borrar su cuenta, manda esa razón sobre cualquier otra pausa (la del negocio, la de un mes o la espera de la cuenta de cobro). Así el plan no
+  // sigue solo si después cancela el borrado o vuelve el negocio: espera a que toque «Reanudar».
+  const mia = await puedeCobrarNuevo({ persona: s.uid, negocio: null }, c), p = mia.ok ? await puedeCobrarNuevo({ negocio: s.biz, persona: s.uid }, c) : mia;
+  if (mia.ok && s.st === "paused" && !s.razon) return null; // la pausa que pidió la persona, o la del banco: sigue siendo suya
   if (p.ok) return s.st === "paused" && s.razon === "negocio" ? { sigue: true } : s.st === "paused" ? { parte: "persona", visita: null } : null;
   await c.query(`update plan_subscriptions set status = 'paused', paused_until = null, account_wait_at = null, retry_on = null, pause_reason = $2, updated_at = now()
-                  where id = $1::bigint and (status = 'active' or (status = 'paused' and pause_reason = 'negocio' and $2 = 'cuenta'))`, [subId, p.parte === "negocio" ? "negocio" : "cuenta"]);
+                  where id = $1::bigint and (status = 'active' or (status = 'paused' and pause_reason is distinct from 'cuenta' and $2 = 'cuenta'))`, [subId, p.parte === "negocio" ? "negocio" : "cuenta"]);
   return { parte: p.parte, visita: s.visita };
 }
+
+/* 23 dic (plan cta2) · Quién puede pagar por un negocio (Pro): su dueño, o alguien activo de su equipo con el permiso de cobros (la misma regla del panel, lib/panel.ts ›
+   accesoPanel). `neg` y `uid` son expresiones SQL fijas del código, nunca lo que llega de fuera. */
+export const PUEDE_PAGAR = (neg: string, uid: string) => `(exists (select 1 from businesses pb where pb.id = ${neg} and pb.owner_user_id = ${uid})
+  or exists (select 1 from business_members pm where pm.business_id = ${neg} and pm.user_id = ${uid} and pm.status = 'active' and (pm.kind = 'owner' or (pm.panel_off_at is null and pm.panel_access && '{all,pay}'::text[]))))`;
+export const puedePagarNegocio = async (negocio: string, uid: string): Promise<boolean> => !!(await db().query(`select 1 where ${PUEDE_PAGAR("$1::text", "$2::uuid")}`, [negocio, uid])).rowCount;

@@ -4,7 +4,7 @@ const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos 
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'parteQueSeVa';
 const M = 'packages/db/migrations/0555_partes_vivas.sql', M6 = 'packages/db/migrations/0556_lo_vivo_con_tope.sql', L = 'apps/web/lib/';
-const PV = L + 'partes-vivas.ts', LA = L + 'layaway.ts', ES = L + 'estimados.ts', SU = L + 'suscripcion.ts', PA = L + 'patrocinio.ts', PE = L + 'patrocinio-evento.ts', ME = L + 'mercado.ts', PU = L + 'datos/purgar.ts';
+const PV = L + 'partes-vivas.ts', LA = L + 'layaway.ts', ES = L + 'estimados.ts', SU = L + 'suscripcion.ts', PA = L + 'patrocinio.ts', PE = L + 'patrocinio-evento.ts', ME = L + 'mercado.ts', PU = L + 'datos/purgar.ts', PC = L + 'partes-cierre.ts', M70 = 'packages/db/migrations/0700_pausa_de_pagos_por_causa.sql';
 const casos = [
   // El disparador: fuera, sin mirar lo ya aceptado, otra excepción, una excepción sin datos, el interruptor encendido.
   [G, M, 'create trigger operations_partes before insert on operations', 'create trigger operations_partes before insert on operation_lines'],
@@ -74,14 +74,14 @@ const casos = [
   [G, L + 'boletos.ts', 'function pagarBoletos(', 'function pagarBoletosDos('],
   // La cuota de quien borra su cuenta; una pausa por la cuenta que pasa a «negocio»; un cobro nunca enviado que sale igual; un «Voy» que no pregunta.
   [G, LA, 'await puedeCobrarNuevo({ negocio: x.biz }, c)', 'await puedeCobrarNuevo({ negocio: x.biz, persona: userId }, c)'],
-  [G, PV, "(status = 'paused' and pause_reason = 'negocio' and $2 = 'cuenta')", "(status = 'paused' and pause_reason is distinct from $2 and pause_reason is not null)"],
+  [G, PV, "(status = 'paused' and pause_reason is distinct from 'cuenta' and $2 = 'cuenta')", "(status = 'paused' and pause_reason is distinct from $2 and pause_reason is not null)"],
   [G, L + 'planes.ts', ' && (a.enviada || (await puedeCobrarNuevo({ negocio: a.negocio, persona: a.payer })).ok);', ';'],
   [G, L + 'rsvp.ts', 'await puedeEmpezarNuevo({ negocio: neg, persona: userId }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   [G, L + 'reparto-envios.ts', '}), quien.negocio ? "negocio" : "cliente");', '}));'],
   // Cancelar el plan del Hogar: con el negocio vivo, una visita ya hecha, otra llave, después de las citas; el aviso de las cuotas con lo que tocaba.
   [G, L + 'planes.ts', 's.next_visit_on < s.next_charge_on and negocio_se_fue(s.business_id))', 's.next_visit_on < s.next_charge_on)'],
-  [G, L + 'planes.ts', 'return r && !r.hecha ?', 'return r ?'],
-  [G, L + 'planes.ts', 'const idem = `plan-cx-${s.id}-${sd.pid}`;', 'const idem = `plan-cx-${Date.now()}`;'],
+  [G, L + 'planes.ts', 'return r && (r.que === "sin_dar" || r.que === "duda") ?', 'return r ?'],
+  [G, L + 'planes.ts', 'const idem = llaveVisita({ sub: s.id, pid: sd.pid });', 'const idem = `visita-${Date.now()}`;'],
   [G, L + 'planes.ts', 'const sd = await visitaSinDar(c, s.id);', 'const sd = null as Awaited<ReturnType<typeof visitaSinDar>>;'],
   [G, LA, 'es: `Te devuelven ${money(dev.devuelto)}', 'es: `Te devuelven ${money(dev.objetivo)}'],
   // Un barrido que pregunta por cada plan.
@@ -97,6 +97,38 @@ const casos = [
   [G, M6, "('op_private', '''operation_id'''),", ''],
   [G, PU, 'and cuenta_con_vivo(u.id))', ')'],
   [G, PU, 'await B.uno(`tope ${x.id}`, () => avisarAlTope(x.id));', ''],
+  // Subida 2 · Un tipo sin cierre; uno que no suelta; un cambio sobre algo aceptado; sin releer; otra llave; una disputa; nadie lo llama; un aviso que dice por qué.
+  [G, PC, '  table: {},\n', ''],
+  [G, PC, 'devolverInventarioMercado(c, o.id)', 'devolverInventarioMercado'],
+  [G, PC, "('pending', 'change_proposed') and o.confirmed_at is null`", "('pending', 'change_proposed')`"],
+  [G, PC, ' and (negocio_se_fue(o.business_id) or not persona_recibe(o.user_id)) as ok', ' as ok'],
+  [G, PC, 'const llave = (pid: string) => `cierre-${pid}`;', 'const llave = (pid: string) => `cierre-${pid}-${Date.now()}`;'],
+  [G, PC, " and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))", ''],
+  [G, PC, 'if (!x.ido) await A.avisarNegocio', 'await A.avisarNegocio'],
+  [G, 'apps/web/app/admin/acciones-negocios.ts', 'cerrarLoNoAceptado({ negocio: id })', 'barrerCierres()'],
+  [G, 'apps/web/app/admin/acciones-colas.ts', 'if (borrada) await', 'if (false) await'],
+  [G, L + 'perfil.ts', 'cerrarLoNoAceptado({ persona: u.id })', 'barrerCierres()'],
+  [G, L + 'barrido.ts', '["partesCierre"', '["partesCierreNo"'],
+  [G, 'packages/db/migrations/0701_lo_que_nadie_acepto.sql', 'no está dando servicio por ahora', 'está suspendido'],
+  // Los pagos al banco: las sillas fuera, sin causa única, suspender no pausa, la app escribe la columna, Stripe no se entera.
+  [G, require('../lib/ultima-fn.cjs').archivoUltimaFn('payout_holds_aplicar'), 'update member_payout_accounts', 'update member_payout_accounts_no'],
+  [G, M70, 'create unique index if not exists payout_holds_abierta_uq', 'create index if not exists payout_holds_abierta_uq'],
+  [G, M70, 'create trigger businesses_pausa_pagos after update of status on businesses', 'create trigger businesses_pausa_pagos after update of name on businesses'],
+  [G, L + 'pagos-banco.ts', 'pasarela.cuentaPagos(x.acct, x.paused)', 'pasarela.cuentaPagos(x.acct, false)'],
+  [G, 'apps/web/app/admin/acciones-dinero.ts', "and cause = 'equipo' and released_at is null`", 'and released_at is null`'],
+  // El depósito de un negocio que se fue, por motor.
+  [G, L + 'citas-salidas.ts', 'o.ido ? "a_tiempo"', 'false ? "a_tiempo"'],
+  ...['fiestas-reservas', 'noche-reservas', 'viajes', 'inscripciones', 'evento-privado'].map((f) => [G, `${L}${f}.ts`, 'await negocioSeFue(c, o.biz)', 'false']),
+  // El plan de quien pide borrarse; la visita que nadie marcó: sin releer, sin plazo, lo empezado, otra llave, una visita gratis, cerrada como hecha.
+  [G, PV, 'if (mia.ok && s.st === "paused" && !s.razon) return null;', ''],
+  [G, L + 'planes.ts', "s.status <> 'cancelled' and s.pause_reason is distinct from 'cuenta'", "s.status = 'active'"],
+  [G, L + 'planes.ts', ' and ${FIN_VISITA} < now() and negocio_se_fue(v.business_id)`', ' and ${FIN_VISITA} < now()`'],
+  [G, L + 'planes.ts', 'if (!v.vence) return { que: "espera" };', ''],
+  [G, L + 'planes.ts', 'if (v.empezo || x.que !== "duda"', 'if (x.que !== "duda"'],
+  [G, L + 'planes.ts', 'idem: llaveVisita(x)', 'idem: `eb-${x.pid}`'],
+  [G, L + 'planes.ts', 'set next_charge_on = least(s.next_charge_on,', 'set next_charge_on = greatest(s.next_charge_on,'],
+  [G, L + 'planes.ts', 'r.hecha ? "hecha" : r.disputa ? "disputa" :', 'r.hecha ? "hecha" :'],
+  [G, L + 'citas-salidas.ts', "        and not (coalesce(o.details->>'plan', '') <> '' and negocio_se_fue(o.business_id)) --", '        --'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

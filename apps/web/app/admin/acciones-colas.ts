@@ -11,7 +11,7 @@ import { db, tx } from "@/lib/db";
 import { ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
 import { fechaIso } from "@/lib/admin-alcohol-comun";
 import { avisar, avisarNegocio } from "@/lib/avisos";
-import { diaReal, LIC_MOTIVO } from "@/lib/licencias-comun";
+import { diaReal, LIC_CAMBIO, LIC_MOTIVO, LIC_SIN_FECHA, motivoLic, VISTO_LIC_SQL } from "@/lib/licencias-comun";
 import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
@@ -526,30 +526,33 @@ export async function decidirRec(id: string, accion: "existe" | "descartar", mot
 
 /* Licencias: verificada (coincide con el registro), vencida o no aparece. La ficha Licencia muestra el estado real; la
    tarjeta, el chip y el filtro «Licencia verificada» solo cuentan las verificadas (licencias_refrescar). */
-export async function decidirLicencia(id: string, accion: "valid" | "expired" | "not_found", motivo: string, x: { vence?: string | null; razon?: string | null } = {}): Promise<ResAdm> {
+export async function decidirLicencia(id: string, accion: "valid" | "expired" | "not_found", motivo: string, x: { vence?: string | null; razon?: string | null; visto?: string } = {}): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   if (!["valid", "expired", "not_found"].includes(accion)) return no(E2("Esa decisión no existe.", "That decision does not exist."));
-  const m = accion === "valid" ? "Coincide con el registro oficial" : motivoOk(motivo);
+  let m = accion === "valid" ? "Coincide con el registro oficial" : motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   // CA-7a (P5) · Verificada con la fecha del registro: MM/DD/AAAA, un día que exista y que no haya pasado (en la ciudad del negocio). Rechazada, con el motivo que ve el negocio (lista cerrada).
   const vTxt = accion === "valid" && typeof x?.vence === "string" ? x.vence.trim() : "", vence = vTxt ? fechaIso(vTxt) : null;
   if (vTxt && !diaReal(vence)) return no(E2("Escribe la fecha como MM/DD/AAAA.", "Type the date as MM/DD/YYYY."));
   const razon = accion === "valid" ? null : accion === "expired" ? "vencida" : typeof x?.razon === "string" && Object.hasOwn(LIC_MOTIVO, x.razon) ? x.razon : "no_aparece";
-  let avisa: { negocio: string; nombre: string; titulo: { es: string; en: string }; licencia: string } | null = null;
+  let avisa: { negocio: string; nombre: string; titulo: { es: string; en: string }; licencia: string; local: boolean } | null = null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "lic") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
-    const l = (await c.query<{ status: string; kind: string; titulo: string; ti: { es: string; en: string }; nombre: string; alcohol: boolean; pasada: boolean; lejos: boolean; vencida: boolean }>(
-      `select l.status, l.kind, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, coalesce(nullif(l.title, '{}'::jsonb), k.title) as ti, b.name as nombre, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as vencida,
-              coalesce($2::date < fecha_en_ciudad(l.city_id, now()), false) as pasada, coalesce($2::date > fecha_en_ciudad(l.city_id, now()) + 3660, false) as lejos, k.alcohol from licenses l join license_kinds k on k.key = l.kind join businesses b on b.id = l.business_id where l.id = $1::bigint for update of l`, [q.subject_id, vence])).rows[0];
+    const l = (await c.query<{ status: string; kind: string; titulo: string; ti: { es: string; en: string }; nombre: string; alcohol: boolean; local: boolean; dio: string | null; visto: string; pasada: boolean; lejos: boolean; vencida: boolean; sin_fecha: boolean }>(
+      `select l.status, l.kind, l.expires_on is null as sin_fecha, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, coalesce(nullif(l.title, '{}'::jsonb), k.title) as ti, b.name as nombre, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as vencida,
+              coalesce($2::date < fecha_en_ciudad(l.city_id, now()), false) as pasada, coalesce($2::date > fecha_en_ciudad(l.city_id, now()) + 3660, false) as lejos, k.local_issuer as local, l.issued_by as dio, ${VISTO_LIC_SQL("l")} as visto, k.alcohol from licenses l join license_kinds k on k.key = l.kind join businesses b on b.id = l.business_id where l.id = $1::bigint for update of l`, [q.subject_id, vence])).rows[0];
     if (!l || l.status === "withdrawn") return E2("El negocio retiró esa licencia.", "The business withdrew that license.");
     // 9al-7 · Una licencia de licor (pa_plcb*) NO se decide aquí: se verifica con dos personas contra el registro del PLCB (acciones-alcohol.ts).
     if (l.alcohol) return E2("Es una licencia de licor: se verifica en dos pasos, con otra persona del equipo, desde su detalle.", "It’s a liquor license: it’s verified in two steps, with another team member, from its detail.");
+    if (x?.visto !== l.visto) return E2(LIC_CAMBIO.es, LIC_CAMBIO.en); // se decide sobre lo que se miró, no sobre lo que el negocio puso después
+    if (l.local && accion === "valid") m = "Comprobada con quien la dio"; // 0690 · no hay un registro único
     // Sin fecha nueva se queda la que tenía; si ya pasó, hay que poner la del registro (si no, seguiría vencida).
     if (accion === "valid" && !vence && l.vencida) return E2("Su fecha ya pasó: usa «Verificada con vencimiento» y pon la nueva.", "Its date has passed: use “Verified with expiration” and enter the new one.");
+    if (accion === "valid" && l.local && !vence && l.sin_fecha) return E2(LIC_SIN_FECHA.es, LIC_SIN_FECHA.en);
     if (l.pasada) return E2("Esa fecha ya pasó: márcala vencida.", "That date has passed: mark it expired.");
     if (l.lejos) return E2("Revisa el año: la fecha queda demasiado lejos.", "Check the year: the date is too far away.");
     await c.query(
@@ -557,20 +560,29 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
               verified_at = case when $2 = 'valid' then now() else verified_at end, verified_by = case when $2 = 'valid' then $4 else verified_by end,
               next_review = case when $2 = 'valid' then least((now() + interval '3 months')::date, coalesce($6::date, expires_on)) else next_review end
         where id = $1::bigint`, [q.subject_id, accion, m, s.id, razon, vence]);
-    if (q.business_id && l.status !== accion) avisa = { negocio: q.business_id, nombre: l.nombre, titulo: l.ti, licencia: q.subject_id };
+    if (q.business_id && l.status !== accion) avisa = { negocio: q.business_id, nombre: l.nombre, titulo: l.ti, licencia: q.subject_id, local: l.local };
     await c.query(`select licencias_refrescar($1)`, [q.business_id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, q.business_id ?? ""); // Niños: la tarjeta sigue a la licencia del DHS (4eb)
     if (q.business_id) await recalcularFiltrosSP(c, q.business_id); // «El médico habla español» sale de las licencias verificadas del equipo
     await cerrar(c, q, s, accion, m);
     const L: Record<string, string> = { valid: "verificada", expired: "vencida", not_found: "no se pudo verificar" };
-    await auditar(c, { actor: s.id, action: accion === "valid" ? "licencia.verificar" : accion === "expired" ? "licencia.vencida" : "licencia.no_aparece", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { licencia: l.titulo, estado: l.status === "valid" ? "verificada, revisión por vencer" : L[l.status] ?? "por verificar" }, after: { licencia: l.titulo, estado: L[accion], ...(vence ? { vence } : {}), ...(razon ? { motivo_para_el_negocio: LIC_MOTIVO[razon]!.es } : {}) }, reason: m });
+    await auditar(c, { actor: s.id, action: accion === "valid" ? "licencia.verificar" : accion === "expired" ? "licencia.vencida" : "licencia.no_aparece", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { licencia: l.titulo, estado: l.status === "valid" ? "verificada, revisión por vencer" : L[l.status] ?? "por verificar" }, after: { licencia: l.titulo, estado: L[accion], ...(vence ? { vence } : {}), ...(l.dio ? { quien_la_dio: l.dio } : {}), ...(razon ? { motivo_para_el_negocio: motivoLic(razon, l.local)!.es } : {}) }, reason: m });
     return "ok";
   });
   if (r !== "ok") return no(r);
   // El negocio lo sabe en cuanto se decide (una revisión que queda igual no avisa).
-  const av = avisa as { negocio: string; nombre: string; titulo: { es: string; en: string }; licencia: string } | null;
-  if (av) await avisarNegocio(av.negocio, accion === "valid" ? "biz_licencia_ok" : "biz_licencia_no", { negocio: av.nombre, licencia: av.titulo, ...(razon ? { motivo: { es: LIC_MOTIVO[razon]!.es, en: LIC_MOTIVO[razon]!.en } } : {}) }, { href: `/panel/${av.negocio}/pagina/lic`, ref: ["license", av.licencia] });
+  const av = avisa as { negocio: string; nombre: string; titulo: { es: string; en: string }; licencia: string; local: boolean } | null;
+  if (av) await avisarNegocio(av.negocio, accion !== "valid" ? "biz_licencia_no" : av.local ? "biz_licencia_ok_local" : "biz_licencia_ok", { negocio: av.nombre, licencia: av.titulo, ...(razon ? { motivo: motivoLic(razon, av.local)! } : {}) }, { href: `/panel/${av.negocio}/pagina/lic`, ref: ["license", av.licencia] });
   listo();
   return { ok: true, mensaje: E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") };
+}
+
+/* Con el cambio de dueño ya guardado: Stripe queda como dice la base (lo que no conteste lo repite el barrido) y salen los avisos. */
+async function despuesDeCambiarDueno(negocio: string, avisos: Array<import("@/lib/negocio-cambios").Aviso>) {
+  await (await import("@/lib/pagos-banco")).aplicarPausaEnStripe(negocio).catch((e) => console.error("[cambio de dueño] la pausa de los pagos: la repite el barrido", e));
+  const dueno = (await db().query<{ d: string | null }>(`select owner_user_id::text as d from businesses where id = $1`, [negocio])).rows[0]?.d;
+  if (dueno) await (await import("@/lib/suscripcion")).soltarVerificacionesDelAnterior(negocio, dueno).catch((e) => console.error("[cambio de dueño] lo que esperaba al banco del anterior: lo repite el barrido", e));
+  const { avisar } = await import("@/lib/avisos");
+  for (const a of avisos) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined);
 }
 
 /* Reclamo (Cambios sensibles): aplicar el cambio de dueño o rechazarlo. Con dueño anterior (decisión R2): solo un Admin
@@ -582,13 +594,17 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  const r = await tx(async (c) => {
+  let avisosNeg: Array<import("@/lib/negocio-cambios").Aviso> = [], cambiado: string | null = null;
+  const { conTraspasos } = await import("@/lib/negocio-cambios");
+  const r = await conTraspasos(() => tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "cambio" || q.subject_kind !== "claim") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     const cl = (await c.query<{ id: string; user_id: string; status: string; role: string; owner_notified_at: string | null }>(
       `select id, user_id, status, role, owner_notified_at from claims where id = $1 for update`, [q.subject_id])).rows[0];
     if (!cl || cl.status !== "pending") return E2("Este reclamo ya se decidió.", "This claim has already been decided.");
+    const NC = await import("@/lib/negocio-cambios");
+    if (aprobar && q.business_id) await NC.tomarTraspasos(c, [q.business_id]); // caso → cambio del traspaso vivo, antes que el negocio
     const b = (await c.query<{ owner: string | null; status: string; name: string }>(`select owner_user_id as owner, status, name from businesses where id = $1 for update`, [q.business_id])).rows[0];
     // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I1) · Ni su propio reclamo ni el de un negocio suyo (quien reclama o el dueño
     // de hoy es de su persona: su cuenta, sus fusionadas en cadena o la cuenta en que terminó): ni aplicarlo ni rechazarlo. Guardián equipoNoActuaSobreSuPersona.
@@ -599,12 +615,10 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
       if (!cl.owner_notified_at || Date.now() - new Date(cl.owner_notified_at).getTime() < 7 * 86_400_000) return E2("El dueño actual tiene 7 días desde el aviso para responder. Todavía no se puede aplicar.", "The current owner has 7 days from the notice to respond. It can’t be applied yet.");
     }
     if (aprobar) {
-      const u = (await c.query<{ nombre: string; phone: string }>(`select /* pantalla */ coalesce(nullif(trim(coalesce(first_name,'') || ' ' || coalesce(last_name,'')), ''), 'Dueño') as nombre, phone from users where id = $1`, [cl.user_id])).rows[0]!;
-      await c.query(`update business_members set status = 'removed', removed_reason = 'claim', removed_at = now(), panel_access = '{}', updated_at = now()
-                      where business_id = $1 and kind = 'owner' and status = 'active' and user_id is distinct from $2`, [q.business_id, cl.user_id]);
-      const ya = (await c.query(`update business_members set kind = 'owner', panel_access = '{all}', status = 'active', updated_at = now() where business_id = $1 and user_id = $2 and status = 'active'`, [q.business_id, cl.user_id])).rowCount;
-      if (!ya) await c.query(`insert into business_members (business_id, user_id, kind, display_name, phone, panel_access, status) values ($1, $2, 'owner', $3, $4, '{all}', 'active')`, [q.business_id, cl.user_id, u.nombre, u.phone]);
-      await c.query(`update businesses set owner_user_id = $2, origin = case when origin = 'self' then origin else 'claim' end, updated_at = now() where id = $1`, [q.business_id, cl.user_id]);
+      const u = (await c.query<{ nombre: string }>(`select /* pantalla */ coalesce(nullif(trim(coalesce(first_name,'') || ' ' || coalesce(last_name,'')), ''), 'Dueño') as nombre from users where id = $1`, [cl.user_id])).rows[0]!;
+      // Un solo sitio cambia el dueño (lib/negocio-cambios.ts): la tarjeta del anterior deja de pagar, la cuenta de cobro espera a que la confirmen y un traspaso vivo se cierra.
+      avisosNeg = await NC.ponerDueno(c, q.business_id!, cl.user_id, "claim", s.id);
+      cambiado = q.business_id;
       const antes = b.owner ? (await c.query<{ n: string }>(`select coalesce(nullif(trim(coalesce(first_name,'') || ' ' || coalesce(last_name,'')), ''), phone) as n from users where id = $1`, [b.owner])).rows[0]?.n : null;
       await auditar(c, { actor: s.id, action: "negocio.dueno.cambiar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { dueno: antes ?? "sin dueño", ref: { usuario: b.owner } }, after: { dueno: u.nombre, reclamo: cl.id, ref: { usuario: cl.user_id } }, reason: m });
     }
@@ -612,29 +626,32 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
     await cerrar(c, q, s, aprobar ? "aprobar" : "rechazar", m);
     await auditar(c, { actor: s.id, action: aprobar ? "reclamo.aprobar" : "reclamo.rechazar", targetKind: "claim", targetId: cl.id, city: q.city_id, before: { estado: "en revisión" }, after: { estado: aprobar ? "aprobado" : "no aprobado" }, reason: m });
     return "ok";
-  });
+  }));
   if (r !== "ok") return no(r);
   listo();
+  if (cambiado) await despuesDeCambiarDueno(cambiado, avisosNeg);
   return { ok: true, mensaje: aprobar ? E2("Cambio aplicado. Ya es el dueño.", "Change applied. They are now the owner.") : E2("Listo. Quien reclamó ve el motivo.", "Done. The claimant sees the reason.") };
 }
 
 /* Cambios sensibles de una cuenta (por ahora, borrar): lo pide una persona del equipo y lo aplica OTRA. Al aplicar el
    borrado: la cuenta queda «borrándose» 30 días (se puede restaurar), sus sesiones se cierran y no puede entrar. */
-export async function decidirCambio(id: string, aprobar: boolean, motivo: string): Promise<ResAdm> {
+export async function decidirCambio(id: string, aprobar: boolean, motivo: string, motivoPersonas?: import("@/lib/traspaso-motivos").MotivoTraspaso): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  let avisosNeg: Array<import("@/lib/negocio-cambios").Aviso> = [], negocioCambiado: string | null = null, rangoDe: string | null = null, rangoFusionada: string | null = null;
-  const r = await tx(async (c) => {
+  let borrada = "";
+  let avisosNeg: Array<import("@/lib/negocio-cambios").Aviso> = [], negocioCambiado: string | null = null, duenoCambiado: string | null = null, rangoDe: string | null = null, rangoFusionada: string | null = null;
+  const { conTraspasos } = await import("@/lib/negocio-cambios");
+  const r = await conTraspasos(() => tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "cambio" || q.subject_kind !== "sensitive_change") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     const sc = (await c.query<{ id: string; type: string; status: string; target_id: string; requested_by: string; personas: string[] }>(
       `select id, type, status, target_id, requested_by,
               case when target_kind = 'user' then array[target_id, payload->>'into']
-                   when type = 'transferOwner' then array[payload->>'to', (select b.owner_user_id::text from businesses b where b.id = target_id)] else '{}'::text[] end as personas
+                   when type = 'transferOwner' then array[payload->>'to', (select b.owner_user_id::text from businesses b where b.id = target_id)] || array[payload->>'de'] else '{}'::text[] end as personas
          from sensitive_changes where id = $1 for update`, [q.subject_id])).rows[0];
     if (!sc || sc.status !== "pending") return E2("Este cambio ya se decidió.", "This change has already been decided.");
     // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I1) · Un cambio sobre su propia persona (borrar o fusionar su cuenta o
@@ -646,19 +663,33 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
     // 9n-8 · Los cambios de un NEGOCIO (fusionar, categoría, dueño): lo que pasa al aplicarlos vive en lib/negocio-cambios.ts. Quitarle el negocio a
     // un dueño que ya lo tiene lo aplica solo un Admin (como un reclamo de un negocio con dueño).
     if (["mergeBiz", "changeCategory", "transferOwner"].includes(sc.type) && aprobar) {
-      const p = (await c.query<{ dup: string | null; to: string | null }>(`select payload->>'dup' as dup, payload->>'to' as to from sensitive_changes where id = $1`, [sc.id])).rows[0]!;
+      const p = (await c.query<{ dup: string | null; to: string | null; de: string | null; traspaso: string | null }>(`select payload->>'dup' as dup, payload->>'to' as to, payload->>'de' as de, payload->>'traspaso' as traspaso from sensitive_changes where id = $1`, [sc.id])).rows[0]!;
       const NC = await import("@/lib/negocio-cambios");
+      if (sc.type === "transferOwner" && s.role !== "admin" && p.traspaso) return E2("Un traspaso lo aplica solo un Admin.", "Only an Admin applies a handover.");
       if (sc.type === "transferOwner" && s.role !== "admin" && (await c.query(`select 1 from businesses where id = $1 and owner_user_id is not null`, [sc.target_id])).rowCount)
         return E2("Este negocio tiene dueño: solo un Admin aplica la transferencia.", "This business has an owner: only an Admin applies the transfer.");
       const ap = sc.type === "mergeBiz" ? (p.dup ? await NC.aplicarFusion(c, { queda: sc.target_id, dup: p.dup, aprobo: s.id, motivo: m }) : { ok: false as const, msg: E2("Al pedido le falta el otro negocio.", "The order is missing the other business.") })
         : !p.to ? { ok: false as const, msg: E2("Al pedido le falta el dato nuevo.", "The order is missing the new detail.") }
-        : sc.type === "changeCategory" ? await NC.aplicarCategoria(c, { id: sc.target_id, a: p.to }) : await NC.aplicarTransferencia(c, { id: sc.target_id, a: p.to });
-      if (!ap.ok) return ap.msg;
+        : sc.type === "changeCategory" ? await NC.aplicarCategoria(c, { id: sc.target_id, a: p.to }) : await NC.aplicarTransferencia(c, { id: sc.target_id, a: p.to, de: p.de, traspaso: p.traspaso, aprobo: s.id });
+      if (!ap.ok) return E2(ap.msg, "en" in ap && ap.en ? ap.en : ap.msg);
       const accion = sc.type === "mergeBiz" ? "negocio.fusionar" : sc.type === "changeCategory" ? "negocio.categoria.cambiar" : "negocio.dueno.cambiar";
       await auditar(c, { actor: s.id, action: accion, targetKind: "business", targetId: sc.target_id, city: q.city_id, before: ap.antes, after: { ...ap.despues, pedido: sc.id }, reason: m });
       if (sc.type === "mergeBiz" && p.dup) await auditar(c, { actor: s.id, action: "negocio.fusionado", targetKind: "business", targetId: p.dup, city: q.city_id, before: { estado: "visible" }, after: { estado: "fusionado", queda: sc.target_id, pedido: sc.id }, reason: m });
       avisosNeg = ap.avisos;
       negocioCambiado = sc.target_id;
+      if (sc.type === "transferOwner" || ap.despues.dueno === "pasó con el duplicado") duenoCambiado = sc.target_id;
+    }
+    // Rechazar un traspaso que pidió el dueño lo termina en la misma transacción (el cambio y el caso los cierra esta decisión, abajo) y lo saben las dos personas.
+    if (sc.type === "transferOwner" && !aprobar) {
+      const t = (await c.query<{ id: string | null }>(`select payload->>'traspaso' as id from sensitive_changes where id = $1`, [sc.id])).rows[0]?.id;
+      if (t) {
+        await c.query(`update sensitive_changes set status = 'rejected', decided_by = $2, decided_at = now(), decision_reason = $3 where id = $1`, [sc.id, s.id, m]);
+        await c.query(`select 1 from businesses where id = $1 for update`, [sc.target_id]);
+        // Las dos personas leen un motivo de la lista fija; lo que escribió el equipo queda en la auditoría.
+        const { MOTIVOS_TRASPASO, motivoTraspaso } = await import("@/lib/traspaso-motivos"), dicho = MOTIVOS_TRASPASO[motivoTraspaso(motivoPersonas)];
+        const x = await (await import("@/lib/negocio-cambios")).cerrarTraspaso(c, { id: t, estado: "rejected", actor: { kind: "staff", id: s.id }, razon: "rechazado" });
+        if (x) avisosNeg = [x.de, x.a].filter((u): u is string => !!u).map((uid) => ({ uid, tpl: "traspaso_rechazado", vars: { negocio: x.nombre, motivo: dicho }, href: "/soporte", ref: ["business", x.negocio] as [string, string] }));
+      }
     }
     // 9d · Fusionar cuentas (L186): la aplica OTRA persona del equipo (fusionar() y la base lo vuelven a exigir).
     if (sc.type === "mergeUser" && aprobar) {
@@ -672,6 +703,7 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
           seguidores: f.tablas["follows.target_id"] ?? 0, votos: f.votos, utiles: f.utiles, coi: f.coi, votosVuelta: f.votosVuelta, utilesVuelta: f.utilesVuelta, ref: { quedan: f.quedan } }, reason: m });
       // 29 nov · Los votos de la que se fue a lo de la que queda dejaron de contar y sus puntos se revirtieron: su rango, después de guardar. 29 nov
       // (0246) · Y al revés (los votos de la que queda a lo que se quedó en la fusionada): el rango de la fusionada.
+      if (f.avisos.length) avisosNeg = f.avisos;
       if (f.puntos < 0) rangoDe = p.into;
       if (f.puntosVuelta < 0) rangoFusionada = sc.target_id;
     }
@@ -682,18 +714,22 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
       if (u.staff) return E2("Es del equipo de To’Latino: quítale el rol en Sistema › Equipo antes.", "It belongs to the To’Latino team: remove the role in System › Team first.");
       await c.query(`update users set status = 'deleted_pending', delete_at = now() + interval '30 days', status_until = null where id = $1::uuid`, [uuidONulo(sc.target_id)]);
       await c.query(`update sessions set signed_out_at = now() where user_id = $1::uuid and signed_out_at is null`, [uuidONulo(sc.target_id)]);
+      borrada = sc.target_id;
       await auditar(c, { actor: s.id, action: "usuario.borrar", targetKind: "user", targetId: sc.target_id, city: q.city_id, before: { estado: EST_CUENTA[u.status] ?? "activa" }, after: { estado: "borrándose · 30 días de gracia", pedido: sc.id }, reason: m });
     }
     await c.query(`update sensitive_changes set status = $2, decided_by = $3, decided_at = now(), decision_reason = $4 where id = $1`, [sc.id, aprobar ? "applied" : "rejected", s.id, m]);
     await cerrar(c, q, s, aprobar ? "aplicar" : "rechazar", m);
     await auditar(c, { actor: s.id, action: aprobar ? "cambio.aplicar" : "cambio.rechazar", targetKind: "sensitive_change", targetId: sc.id, city: q.city_id, before: { estado: "pendiente" }, after: { estado: aprobar ? "aplicado" : "rechazado" }, reason: m });
     return sc.type === "mergeUser" ? "ok-fusion" : ["mergeBiz", "changeCategory", "transferOwner"].includes(sc.type) ? "ok-negocio" : "ok";
-  });
+  }));
   if (r !== "ok" && r !== "ok-fusion" && r !== "ok-negocio") return no(r);
   listo();
   revalidatePath("/admin/usuarios");
+  // Decisión DE · Como si lo pidiera la persona: lo que nadie le aceptó se cancela, con el borrado ya guardado. Lo que falte lo termina el barrido.
+  if (borrada) await (await import("@/lib/partes-cierre")).cerrarLoNoAceptado({ persona: borrada }).catch((e) => console.error("[borrar cuenta] lo no aceptado: lo retoma el barrido", e));
   if (negocioCambiado) { revalidatePath("/admin/negocios"); revalidatePath(`/admin/negocios/${negocioCambiado}`); }
-  if (avisosNeg.length) { const { avisar } = await import("@/lib/avisos"); for (const a of avisosNeg) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined); }
+  if (duenoCambiado) await despuesDeCambiarDueno(duenoCambiado, avisosNeg);
+  else if (avisosNeg.length) { const { avisar } = await import("@/lib/avisos"); for (const a of avisosNeg) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined); }
   if (rangoDe) await (await import("@/lib/puntos")).recalcularRango(rangoDe).catch(() => undefined);
   if (rangoFusionada) await (await import("@/lib/puntos")).recalcularRango(rangoFusionada).catch(() => undefined);
   return { ok: true, mensaje: !aprobar ? E2("Rechazado. Queda en el historial.", "Rejected. It stays in the history.") : r === "ok-fusion" ? E2("Aplicado. Las cuentas quedaron fusionadas; quedó en la auditoría.", "Applied. The accounts were merged; it's in the audit log.") : r === "ok-negocio" ? E2("Aplicado. El dueño recibe su aviso; quedó en la auditoría.", "Applied. The owner gets their notice; it's in the audit log.") : E2("Aplicado. La cuenta tiene 30 días de gracia.", "Applied. The account has a 30-day grace period.") };
