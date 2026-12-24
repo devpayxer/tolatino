@@ -27,6 +27,8 @@ export function puestoSinCobro(h) {
   pide(S, s, "if p.tope is not null and new.qty + coalesce(", "la base: nadie pasa del tope");
   pide(S, s, ">= cfg_int('puestos_pendientes_max') then", "la base: el tope de pendientes por persona");
   pide(L, l, "from puesto_apartado_lineas l where l.apartado_id = a.id and not l.falta) as total", "el total de un apartado es lo que sí hay");
+  pide(L, l, "pr = leerDinero(x?.precio, PRECIO_PUESTO)", "el precio se lee con el lector de la app, de lo escrito");
+  pide(L, l, "antes: antes?.cents, ahora: cents }], x.confirmado);", "un precio que cambia diez veces o más se confirma");
   pide(S, s, "where a.user_id = new.user_id and a.puesto_id = new.puesto_id and a.created_at > now() - interval '24 hours') >= cfg_int('puestos_puesto_dia') then", "la base: el tope del día por persona en un puesto, con lo cancelado");
   pide(S, s, "where a.user_id = new.user_id and a.created_at > now() - interval '24 hours') >= cfg_int('puestos_persona_dia') then", "la base: el tope del día por persona, con lo cancelado");
   pide(S, s, "or p.price_cents <> new.price_cents then", "la base: el precio de la línea es el del producto");

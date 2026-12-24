@@ -63,10 +63,15 @@ const persona = async (nombre) => { const t = await telNuevo(async (q) => ({ v: 
     await vm.waitForURL(new RegExp(`/puesto/${P}$`));
     await clic(vm.getByRole('tab', { name: /Productos/ }).or(vm.getByText('Productos', { exact: true })));
     await clic(vm.getByRole('button', { name: 'Agregar producto' }));
-    await escribe(vm.getByPlaceholder('Tomate de la casa'), 'Tomate de la casa'); await escribe(vm.getByPlaceholder('Unas 3 lb'), 'Unas 3 lb'); await escribe(vm.getByPlaceholder('3.50'), '4.50'); await escribe(vm.getByPlaceholder('Sin tope'), '10');
+    await escribe(vm.getByPlaceholder('Tomate de la casa'), 'Tomate de la casa'); await escribe(vm.getByPlaceholder('Unas 3 lb'), 'Unas 3 lb'); for (const [v, dice1] of [['6,75', 'Se lee $6.75'], ['1,250', 'Se lee $1,250'], ['1.250,50', 'Se lee $1,250.50'], ['1.250', '¿1.250 es 1.25 o 1,250? Escribe 1.25 o 1250.']]) { await escribe(vm.getByPlaceholder('3.50'), v); ok(await ve(vm, dice1), `el precio en el teléfono: «${v}» → ${dice1}`); }
+    await foto(vm, 'precio-pregunta-m'); ok(await vm.getByRole('button', { name: 'Guardar', exact: true }).isDisabled(), 'con un precio que se pregunta, no se guarda');
+    await escribe(vm.getByPlaceholder('3.50'), '4,50'); await escribe(vm.getByPlaceholder('Sin tope'), '10');
     await clic(vm.getByRole('button', { name: 'Guardar', exact: true }));
     ok(await espera(() => sql(`select price_cents || '|' || tope || '|' || (hasta is not null) from puesto_productos where puesto_id = ${P}`) === '450|10|true'), 'su producto queda con precio, tope y «lo hay»');
     ok(await ve(vm, 'ESTA SEMANA'), 'y se ve como de esta semana'); await foto(vm, 'vendedor-productos-m');
+    await clic(vm.getByRole('button', { name: 'Editar', exact: true })); await escribe(vm.getByPlaceholder('3.50'), '450'); await clic(vm.getByRole('button', { name: 'Guardar', exact: true }));
+    ok(await ve(vm, '$4.50 → $450') && sql(`select price_cents from puesto_productos where puesto_id = ${P}`) === '450', 'un precio que cambia diez veces o más: enseña el antes y el después, y no guarda todavía'); await foto(vm, 'precio-confirma-m');
+    await clic(vm.getByRole('button', { name: 'Corregir', exact: true })); await clic(vm.getByRole('button', { name: 'Mejor no', exact: true }));
     await clic(vm.getByText('Ficha', { exact: true }));
     await escribe(vm.getByPlaceholder('Verduras de la finca, miel'), 'Verduras de la finca');
     await clic(vm.getByRole('button', { name: 'Efectivo', exact: true }));

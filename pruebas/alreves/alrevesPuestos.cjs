@@ -35,6 +35,8 @@ const casos = [
   [D, S, 'where x.id = new.producto_id for update;', 'where x.id = new.producto_id;'],
   [D, S, 'if p.tope is not null and new.qty + coalesce(', 'if false and new.qty + coalesce('],
   [D, S, ">= cfg_int('puestos_pendientes_max') then", '>= 1000 then'],
+  [D, L, 'pr = leerDinero(x?.precio, PRECIO_PUESTO)', 'pr = { ok: true as const, v: Math.round(Number(x?.precio) * 100) }'],
+  [D, L, 'antes: antes?.cents, ahora: cents }], x.confirmado);', 'antes: null, ahora: cents }], x.confirmado);'],
   [D, S, ">= cfg_int('puestos_puesto_dia') then", '>= 1000 then'],
   [D, S, ">= cfg_int('puestos_persona_dia') then", '>= 1000 then'],
   [D, L, 'l.apartado_id = a.id and not l.falta) as total', 'l.apartado_id = a.id) as total'],

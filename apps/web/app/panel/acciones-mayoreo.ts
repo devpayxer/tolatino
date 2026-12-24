@@ -5,7 +5,8 @@
 import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
-import { CAJAS_MAX, EMPAQUES, leerEscalones, type Escalon } from "@/lib/mayoreo-comun";
+import { leerDecimal, leerDinero, leerEntero, pideConfirmar } from "@/lib/dinero-comun";
+import { CAJAS_MAX, DESDE_CAJAS, EMPAQUES, leerEscalones, PRECIO_CAJA, TRAE_CAJA, type Escalon } from "@/lib/mayoreo-comun";
 import { cancelarMayoreoNegocio, errorMayoreo, faltoMayoreo, pasoMayoreo, proponerMenos, reglasMayoreo, type AjustesMayoreo, type PasoMayoreo } from "@/lib/mayoreo";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
@@ -40,7 +41,7 @@ export async function mayoreoGuardarAjustes(negocio: string, p: AjustesMayoreo):
   });
 }
 
-export type CajaIn = { on: boolean; empaque: string; trae: number; unidad: { es: string; en: string }; sueltas: boolean; min: number; escalones: Escalon[] };
+export type CajaIn = { on: boolean; empaque: string; trae: string; unidad: { es: string; en: string }; sueltas: boolean; min: number; escalones: { n: string; c: string }[] /* lo escrito */; confirmado?: unknown };
 const palabra = (v: unknown) => (typeof v === "string" ? v.replace(/[\u0000-\u001F\u007F<>]/g, " ").replace(/\s+/g, " ").trim() : "");
 export async function mayoreoGuardarProducto(negocio: string, itemId: string, p: CajaIn): Promise<Res> {
   const a = await entrar(negocio, "cat");
@@ -59,13 +60,23 @@ export async function mayoreoGuardarProducto(negocio: string, itemId: string, p:
       return { ok: true };
     }
     if (!r.disponible) return no("El mayoreo todavía no está disponible en tu ciudad.", "Wholesale is not available in your city yet.");
-    const es = palabra(p.unidad?.es), en = palabra(p.unidad?.en) || es, trae = Math.round(Number(p.trae) * 100) / 100;
+    const es = palabra(p.unidad?.es), en = palabra(p.unidad?.en) || es, tr = leerDecimal(p.trae, TRAE_CAJA);
     if (!(EMPAQUES as readonly string[]).includes(p.empaque)) return no("Elige cómo viene: caja, saco, bulto, cubeta o paleta.", "Choose how it comes: case, sack, bundle, bucket or pallet.");
-    if (!(trae > 0) || trae > 99999) return no("Di cuántas trae: más de 0.", "Say how many it holds: more than 0.");
+    if (!tr.ok) return { ok: false, mensaje: tr.msg };
+    const trae = tr.v;
     if (!es || es.length > 24 || en.length > 24) return no("Di de qué: latas, libras, botellas (hasta 24 letras).", "Say of what: cans, pounds, bottles (up to 24 characters).");
     if (!Number.isInteger(p.min) || p.min < 1 || p.min > CAJAS_MAX) return no(`El mínimo es de 1 a ${CAJAS_MAX}.`, `The minimum is 1 to ${CAJAS_MAX}.`);
-    const E = leerEscalones(it.cents, p.min, p.escalones);
+    const L: Escalon[] = [];
+    for (const x of Array.isArray(p.escalones) ? p.escalones : []) {
+      const n = leerEntero(x?.n, DESDE_CAJAS), k = leerDinero(x?.c, PRECIO_CAJA);
+      if (!n.ok) return { ok: false, mensaje: n.msg };
+      if (!k.ok) return { ok: false, mensaje: k.msg };
+      L.push({ n: n.v, c: k.v });
+    }
+    const E = leerEscalones(it.cents, p.min, L);
     if (!E.ok) return { ok: false, mensaje: E.msg };
+    const viejos = (antes?.escalones ?? []) as Escalon[], pide = pideConfirmar(E.escalones.map((x, i) => ({ campo: `escalon${i + 1}`, nombre: { es: `Precio ${i + 1}`, en: `Price ${i + 1}` }, antes: viejos[i]?.c, ahora: x.c })), p.confirmado); // diez veces o más: se confirma
+    if (pide) return pide;
     await c.query(`insert into item_mayoreo (item_id, business_id, city_id, enabled, empaque, trae, unidad, sueltas, min_cajas, escalones, updated_by) values ($1::bigint, $2, $3, true, $4, $5, $6::jsonb, $7, $8, $9::jsonb, $10::uuid)
       on conflict (item_id) do update set enabled = true, empaque = excluded.empaque, trae = excluded.trae, unidad = excluded.unidad, sueltas = excluded.sueltas, min_cajas = excluded.min_cajas, escalones = excluded.escalones, updated_by = excluded.updated_by, updated_at = now()`,
       [itemId, a.negocio.id, a.negocio.city_id, p.empaque, trae, JSON.stringify({ es, en }), p.sueltas === true, p.min, JSON.stringify(E.escalones), a.yo.id]);

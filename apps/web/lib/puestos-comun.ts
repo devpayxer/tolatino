@@ -51,3 +51,6 @@ export const diaConHora = (d: Dia): Bi => { const t = diaTexto(d.fecha), h = `${
 
 /* «Esta semana»: lo hay hasta un día que alcanza al próximo de ese puesto. Pasado ese día, sin que nadie toque nada, es «Suele traer». */
 export const estaSemana = (hasta: string | null, proximo: string | null): boolean => !!hasta && !!proximo && hasta >= proximo;
+
+/* Lo que se escribe de un producto: un objeto de límites por campo, el mismo en la caja y en el servidor (el precio, en dólares). El tope vacío es «sin tope». */
+export const PRECIO_PUESTO = { min: 0.01, max: 10000 }, TOPE_PUESTO = { min: 1, max: 999 };

@@ -17,7 +17,7 @@ async function hacer(negocio: unknown, parte: "cat" | "ord", f: (q: Extract<Quie
   const a = await entrar(negocio, parte);
   if (!a) return SIN_ACCESO;
   const r = await f({ negocio: a.negocio.id, actor: a.yo.id });
-  return r.ok ? r : { ok: false, mensaje: r.msg };
+  return r.ok ? r : { ok: false, mensaje: r.msg, ...(r.confirma ? { confirma: r.confirma } : {}) };
 }
 
 export async function puestosAjustes(negocio: string, x: AjustesPuestos): Promise<Res> { return hacer(negocio, "cat", (q) => guardarAjustes(q.negocio, q.actor, x)); }

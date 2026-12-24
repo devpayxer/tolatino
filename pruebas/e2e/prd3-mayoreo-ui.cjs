@@ -60,6 +60,12 @@ const persona = (tel, nombre) => sql(`insert into users (phone, phone_verified_a
     await foto(h, 'caja-d'); await clic(h.getByRole('button', { name: 'Guardar', exact: true }));
     ok(await espera(h.getByText(/Caja de 20 libras · \$32/)), 'el producto queda por caja, con su precio por libra');
     await foto(h, 'ajustes-d'); await t.goto(B + `/panel/${N}/vendes/herramienta`); ok(await espera(t.getByText('Vendo al por mayor')), 'se ve lo de la captura 1'); await foto(t, 'ajustes-m');
+    await clic(t.getByText('Arroz largo')); const pr1 = t.getByPlaceholder('32', { exact: true }).first();
+    for (const [v, dice1] of [['6,75', 'Se lee $6.75'], ['1,250', 'Se lee $1,250'], ['1.250,50', 'Se lee $1,250.50'], ['1.250', '¿1.250 es 1.25 o 1,250? Escribe 1.25 o 1250.']]) { await pr1.fill(v); ok(await espera(t.getByText(dice1, { exact: true })), `el precio por caja en el teléfono: «${v}» → ${dice1}`); }
+    await t.getByPlaceholder('5', { exact: true }).first().fill('5'); await clic(t.getByRole('button', { name: 'Guardar', exact: true }));
+    ok(await espera(t.getByText('¿1.250 es 1.25 o 1,250? Escribe 1.25 o 1250.').nth(1)) || sql(`select escalones::text from item_mayoreo m join items i on i.id = m.item_id where i.business_id = '${N}' and i.name->>'es' = 'Arroz largo'`) === '[]', 'y el servidor tampoco lo guarda'); await foto(t, 'precio-pregunta-m');
+    await pr1.fill('30,50'); await clic(t.getByRole('button', { name: 'Guardar', exact: true }));
+    ok(await espera(t.getByText(/desde 5 cajas, \$30\.50/)), '«30,50» queda en $30.50');
 
     ok(await espera(h.getByText(`Pendiente de confirmar por To’Latino. Ya puedes vender por caja; mientras tanto la comisión es del ${pc(false)}`, { exact: false })) && (await dice(h)).includes(`Con la confirmación, ${pc(true)}.`), `pendiente de confirmar: dice lo que paga (${pc(false)}) y lo que pagará (${pc(true)})`);
     await foto(h, 'confirmado-pendiente-d'); await foto(t, 'confirmado-pendiente-m');
@@ -83,6 +89,11 @@ const persona = (tel, nombre) => sql(`insert into users (phone, phone_verified_a
     for (const [l, v] of [['Nombre del negocio', 'Bodega La Esquina'], ['Qué hace tu negocio', 'Bodega'], ['Dirección', '5 E Broad St'], ['Ciudad', 'Hazleton'], ['Estado (2 letras)', 'PA'], ['Código postal', '18201']]) await hoja.getByLabel(l, { exact: true }).fill(v);
     await clic(hoja.getByRole('button', { name: 'Guardar' }));
     ok(await espera(m.locator('[data-may-negocio]').getByText(/Bodega La Esquina/)), 'los datos del negocio comprador');
+    await clic(m.locator('[data-may-negocio]').getByRole('button').last()); await clic(hoja.getByRole('button', { name: 'Quitar mis datos' })); ok(await espera(hoja.getByText(/Los pedidos que ya hiciste conservan/)), '«Quitar mis datos» pide confirmar'); await foto(m, 'quitar-datos-m', false);
+    await clic(hoja.getByRole('button', { name: 'Sí, quitar' })); ok(await espera(m.getByRole('button', { name: 'Agregar datos' })), 'y los quita');
+    await clic(m.getByRole('button', { name: 'Agregar datos' }));
+    for (const [l, v] of [['Nombre del negocio', 'Bodega La Esquina'], ['Qué hace tu negocio', 'Bodega'], ['Dirección', '5 E Broad St'], ['Ciudad', 'Hazleton'], ['Estado (2 letras)', 'PA'], ['Código postal', '18201']]) await hoja.getByLabel(l, { exact: true }).fill(v);
+    await clic(hoja.getByRole('button', { name: 'Guardar' })); ok(await espera(m.locator('[data-may-negocio]').getByText(/Bodega La Esquina/)), 'y se pueden volver a poner');
     const dias = m.locator('[data-para-cuando] [role=radio]'); await dias.last().click();
     await clic(m.locator('[data-para-cuando]').getByRole('radio', { name: '2:00 PM', exact: true }));
     const antes = await dice(m);
