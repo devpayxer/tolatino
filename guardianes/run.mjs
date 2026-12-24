@@ -20713,6 +20713,7 @@ const guardianes = {
       ["apps/web/lib/rentas.ts", "rentaCliente", "liquidarDeposito: la persona misma acepta el daño de su renta (no es el equipo)"],
       ["apps/web/lib/rentas.ts", "rentaNegocio", "liquidarDeposito: el negocio decide sobre su renta desde su panel (no es el equipo; el daño de una renta de su negocio en Colas lo cierra abrir(): equipoNoActuaSobreSuNegocio)"],
       ["apps/web/lib/rentas.ts", "barrerRentas", "liquidarDeposito: el barrido, sin nadie del equipo (los plazos de la renta)"],
+      ["apps/web/lib/inscripciones.ts", "terminarInscSeguridad", "S-46 (decisión IY): devolución total y automática a TODAS las inscripciones de un lugar cerrado por seguridad; nadie elige a quién ni cuánto. Quien cerró el lugar ya pasó por decidirEstafa: ni su negocio ni una ayuda suya"],
     ], dUsadas = new Set(), DINERO = /\b(anotarDevolucionPago|anotarDevolucionOperacion|devolverOperacion|devolverPago|reponerEn)\(/g, CB = "apps/web/lib/cobros.ts";
     let porAdmin = 0;
     for (const f of codigo) {

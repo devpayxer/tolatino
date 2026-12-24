@@ -24,8 +24,9 @@ const casos = [
   [LQ, 'if (!(await sigueCongelado(c, id))) return false;', 'if (true) return false;', 'una en camino nunca mandada no vuelve a retenida'],
   [FR, "await c.query(`select pg_advisory_xact_lock(hashtext('evt-liq:' || $1))`, [x.negocio]);", '', 'congelar no espera al pago que está saliendo'],
   [IN, "::date + 1 and not ${EN_REVISION} and not exists", '::date + 1 and not exists', 'con la iglesia en revisión sale «Es mañana»'],
-  [IN, ' + (await terminarInscSeguridad())', '', 'el barrido no termina lo cancelado'],
-  [IN, 'if (!u.rowCount) continue;\n    await avisarCliente(x.num, "insc_seg_cx"', 'await avisarCliente(x.num, "insc_seg_cx"', 'dos avisos si llegan dos pasadas'],
+  [IN, ' + (await terminarInscSeguridad().catch(falloSeg))', '', 'el barrido no termina lo cancelado'],
+  [IN, 'if (d.e === "cobrada") throw', 'if (d.e === "nunca") throw', 'una cobrada a la vez se da por terminada'],
+  [IN, "+ 1) <= (now() at time zone c.timezone)::date and not ${EN_REVISION} and not ${EN_ESPERA}", '+ 1) <= (now() at time zone c.timezone)::date', 'lo que está en espera termina solo'],
   ['apps/web/lib/ayuda-estafa.ts', 'cortarInscSeguridad(c, h.business_id, staffId)', 'personasInscSeguridad(c, h.business_id)', 'sancionar no cancela lo pendiente'],
   ['apps/web/lib/evt-avisos.ts', "and e.hidden_cause is distinct from 'seguridad'`", '`', 'siguen los recordatorios de un evento oculto por seguridad'],
 ];
