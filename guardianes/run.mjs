@@ -6128,7 +6128,7 @@ const guardianes = {
       [/if k\.abiertas > 0 then raise exception 'evt_liq_disputa/, "sin disputas abiertas"],
       [/if k\.pendientes > 0 then raise exception 'evt_liq_devolucion/, "sin devoluciones pendientes"],
       [/if k\.vivos_cx > 0 then raise exception/, "una fecha cancelada, solo con todo devuelto"],
-      [/if evt_liq_retener_nuevo\(new\.event_id, new\.business_id\) then raise exception 'evt_liq_nuevo/, "la retención del organizador nuevo"],
+      [/if evt_tramo_retener_nuevo\(new\.event_id, new\.business_id, new\.tramo\) then raise exception 'evt_liq_nuevo/, "la retención del organizador nuevo"],
       [/a\.payouts_paused then raise exception 'evt_liq_cuenta/, "la cuenta de cobro habilitada y sin retener"],
       [/new\.base_cents := k\.base;/, "los montos los pone la base (evt_liq_calc)"],
       [/deuda := evt_liq_deuda_de\(new\.business_id, a\.stripe_account_id, new\.id\);/, "la deuda de ajustes la calcula la base"],
@@ -6137,7 +6137,11 @@ const guardianes = {
     ];
     for (const [re, que] of reglas) if (!re.test(t)) falla(G, M, 0, `event_settlements_antes: ${que}`);
     const m = readFileSync(M, "utf8");
-    if (!/idem_key       text not null unique check \(idem_key ~ '\^evt-liq-\\d\{1,18\}\$'\)/.test(m) || !/new\.idem_key := 'evt-liq-' \|\| new\.event_date_id;/.test(t)) falla(G, M, 0, "una llave por fecha (evt-liq-<fecha>, única), la pone la base");
+    if (!/idem_key       text not null unique check \(idem_key ~ '\^evt-liq-\\d\{1,18\}\$'\)/.test(m) || !/new\.idem_key := 'evt-liq-' \|\| new\.event_date_id \|\| case when new\.tramo = 0 then '' else '-' \|\| new\.tramo end;/.test(t)) falla(G, M, 0, "una llave por fecha (evt-liq-<fecha>, única), la pone la base");
+    // S-72 (1247) · Una liquidación por fecha y por dueño que vendió, con su llave y fija: sin el índice, sin el tramo en la llave o con un tramo que cambia, una fecha se paga dos veces.
+    const M72 = "packages/db/migrations/1247_boletos_del_dueno_que_vendio.sql", m72 = readFileSync(M72, "utf8");
+    if (!/create unique index if not exists event_settlements_fecha_tramo on event_settlements \(event_date_id, tramo\);/.test(m72) || !/if \(new\.event_date_id, new\.tramo, [^)]*new\.idem_key, new\.created_at\) is distinct from \(old\.event_date_id, old\.tramo, /.test(t) || !/not exists \(select 1 from business_owner_changes o where o\.id = new\.tramo and o\.business_id = new\.business_id\) then raise exception/.test(t))
+      falla(G, M72, 0, "una liquidación por fecha y dueño que vendió, y su dueño no cambia");
     if (!/event_date_id  bigint not null unique references event_dates/.test(m)) falla(G, M, 0, "una liquidación por fecha");
     const l = sinComent(L), pu = cuerpoFn(l, "pagarUna");
     if (!/pasarela\.transferir\(\{ centavos: s\.net, destino: s\.dest, grupo: `evt-\$\{s\.eid\}`, idem: s\.idem,/.test(pu)) falla(G, L, 0, "pagarUna: el monto, el destino y la llave guardados por la base");
@@ -6870,7 +6874,7 @@ const guardianes = {
   listaConTopeLoQueImporta() {
     const G = "listaConTopeLoQueImporta", E = "apps/web/lib/evt.ts", L = "apps/web/lib/evt-liquidacion.ts";
     if (existsSync(E)) { const b = cuerpoFn(sinComent(E), "eventosDelNegocio"); if (!/where e\.business_id = \$1 and not \$\{ES_PASADO\}/.test(b) || !/limit 200/.test(b)) falla(G, E, 0, "eventosDelNegocio: lo vivo y próximo primero antes del tope (con muchos eventos, el tope cortaba los próximos)"); }
-    if (existsSync(L)) { const b = cuerpoFn(sinComent(L), "liquidacionesPanel"); if (!/order by \(d\.starts_at > now\(\)\), d\.starts_at desc limit 60/.test(b)) falla(G, L, 0, "liquidacionesPanel: las fechas que ya pasaron (dinero en camino o pagado) antes que las próximas"); }
+    if (existsSync(L)) { const b = cuerpoFn(sinComent(L), "liquidacionesPanel"); if (!/order by \(d\.starts_at > now\(\)\), d\.starts_at desc, t\.tramo limit 60/.test(b)) falla(G, L, 0, "liquidacionesPanel: las fechas que ya pasaron (dinero en camino o pagado) antes que las próximas"); }
   },
 
   /* 7a · La ayuda es un producto (fase7-compa.md §3 y §4 7a). Cada docs/ayuda/*.md tiene LA forma única (scripts/ayuda/forma.mjs, la misma
@@ -21304,7 +21308,7 @@ const guardianes = {
       [A + "eventos/[id]/page.tsx", null, [/const suyo = await esSuNegocio\(db\(\), s\.id, e\.org\.id\);/, /puede=\{suyo \? \{ aprobar: false, retirar: false, editar: false, dinero: s\.puede\("tx", "ver"\), destacar: false \}/], "la ficha del evento de su negocio sin decidir, ocultar, el organizador, cupos, venta, congelar, cancelar ni destacar"],
       [A + "EventosAdmin.tsx", null, [/\.\.\.\(suyo \? \[\{ type: "note", tone: "warn", icon: "lock", t: E2\("Este evento es de un negocio tuyo/, /actions: \(o\.suyo \? \[\] : accionesOrg\(o, \{ setConf, puede, E2 \}\)\)/, /L\.some\(\(o\) => o\.suyo\) \? <A\.AdminNote tone="warn" icon="lock">/], "Eventos: la ficha de un evento suyo con su candado, y un organizador que es un negocio suyo sin «Verificar» ni «Bloquear publicación», y lo dicen"],
       [L + "evt-revision.ts", "organizadoresAdmin", [/susNegocios\(db\(\), s\.id\)/, /return r\.rows\.map\(\(x\) => \(\{ \.\.\.x, suyo: mios\.has\(x\.id\) \}\)\);/], "Eventos › Organizadores: «suyo» por fila con sus negocios"],
-      [L + "evt-liquidacion.ts", "liquidacionesAdmin", [/susNegocios\(db\(\), s\.id\)/, /filas: L\.rows\.map\(\(x\) => \(\{ \.\.\.x, suyo: mios\.has\(x\.bizId\) \}\)\)/], "Liquidaciones: «suyo» por fila con sus negocios"],
+      [L + "evt-liquidacion.ts", "liquidacionesAdmin", [/susNegocios\(db\(\), s\.id\)/, /filas: L\.rows\.map\(\(x\) => \(\{ \.\.\.x, suyo: !!x\.suyo \|\| mios\.has\(x\.bizId\) \}\)\)/], "Liquidaciones: «suyo» por fila con sus negocios"],
       [A + "Liquidaciones.tsx", null, [/\.\.\.\(puede\.decidir && !x\.suyo && \(x\.st === "pending"/, /\.\.\.\(puede\.decidir && !x\.suyo && x\.st === "held"/, /puede\.decidir && d\.filas\.some\(\(x\) => x\.suyo\) \? <A\.AdminNote tone="warn" icon="lock">/], "Liquidaciones: la de su negocio sin «Retener» ni «Soltar», y lo dice"],
       [DS, "destacadosAdmin", [/susNegocios\(db\(\), s\.id\)/, /lista: lista\.rows\.map\(\(x\) => \(\{ \.\.\.x, suyo: mios\.has\(x\.negocio\) \}\)\)/, /abierto: b\.open, suyo: mios\.has\(b\.id\)/, /ev: \{ lista: ev\.rows\.map\(\(x\) => \(\{ \.\.\.x, suyo: mios\.has\(x\.negocio\) \}\)\)/, /e\.business_id as negocio, f\.reason as motivo/], "Destacados: «suyo» en la vitrina, la lista y los eventos fijados (el negocio del evento)"],
       [DS, "buscarNegocio", [/susNegocios\(db\(\), s\.id\)/, /return r\.rows\.map\(\(x\) => \(\{ \.\.\.x, suyo: mios\.has\(x\.id\) \}\)\);/], "Destacados › buscar un negocio: «suyo» por resultado"],
@@ -26120,7 +26124,7 @@ const guardianes = {
     if (iTx < 0 || iCx < iTx || iFin < iCx || !/const cx = \/\^evtcx-\(\\d\{1,18\}\)-\\d\{1,18\}\$\/\.exec\(r\.idem\);/.test(f)) falla(G, CB, 0, "devolucionFallidaEnStripe: la cancelación del evento resta lo devuelto en la misma transacción que la deja fallida (por su llave evtcx-)");
     if (!/from ticket_refund_lines l join operations o on o\.id = l\.operation_id/.test(bf) || !f.includes("const bol = await boletosDeFallida(c, r.lineas);") || !/b\.codes/.test(av) || !/b\.num/.test(av) || !/quien/.test(av)) falla(G, CB, 0, "la alerta de una devolución de boletos fallida dice qué boletos, de qué orden y de quién");
     if (/update tickets\b/.test(f + av) || /pasarela\./.test(f + av) || /anotarDevolucion/.test(f + av)) falla(G, CB, 0, "devolucionFallidaEnStripe no repone el boleto ni devuelve otra vez solo: lo decide una persona desde la alerta");
-    if (!/from ticket_refund_lines l join refunds r on r\.id = l\.refund_id\s+where l\.operation_id = p\.op and r\.status in \('pending', 'done'\)/.test(ultimaFn("evt_liq_calc"))) falla(G, "packages/db/migrations", 0, "evt_liq_calc: la comisión cedida cuenta solo con su devolución pendiente o hecha (no con la que Stripe dio por fallida)");
+    if (!/from ticket_refund_lines l join refunds r on r\.id = l\.refund_id\s+where l\.operation_id = p\.op and r\.status in \('pending', 'done'\)/.test(ultimaFn("evt_tramo_calc"))) falla(G, "packages/db/migrations", 0, "evt_liq_calc: la comisión cedida cuenta solo con su devolución pendiente o hecha (no con la que Stripe dio por fallida)");
   },
 
   /* 9t3 (21 nov) · ayudaNoReabreConDinero (LAUNCH «Dinero por clase · lo que quedó» (f)): la ayuda de la cita manda todas las partes y mira en el libro lo que
@@ -27524,7 +27528,7 @@ const guardianes = {
     if (!/create trigger refunds_otra_vez before insert or update on refunds for each row execute function refunds_otra_vez\(\);/.test(mig)) falla(G, "packages/db/migrations", 0, "refunds: sin el trigger refunds_otra_vez");
     // 2 dic · La comisión que To'Latino cede en esos boletos vuelve a contar con la devolución de otra vez (la fallida guarda las líneas). Sin eso, con el
     // martes ya pagado, el organizador quedaría debiendo también la comisión cedida (evt_liq_deuda sale de evt_liq_calc): din9t10 parte 6.
-    if (!/r\.status = 'failed'[\s\S]{0,120}exists \(select 1 from refunds y where y\.lines_of = r\.id and \(?y\.status in \('pending', 'done'\)/.test(ultimaFn("evt_liq_calc").replace(/--.*$/gm, "")))
+    if (!/r\.status = 'failed'[\s\S]{0,120}exists \(select 1 from refunds y where y\.lines_of = r\.id and \(?y\.status in \('pending', 'done'\)/.test(ultimaFn("evt_tramo_calc").replace(/--.*$/gm, "")))
       falla(G, "packages/db/migrations", 0, "evt_liq_calc: la comisión cedida en unos boletos cuenta también con su devolución de otra vez (si no, el organizador con el martes pagado debe la comisión que To'Latino cede)");
     const da = sinComent(DA), dv = cuerpoFn(da, "devolverOtraVez");
     if (!/idem: `bol-otra-\$\{a\.sujeto\}`, otraVezDe: a\.sujeto/.test(dv) || /clave/.test(dv)) falla(G, DA, 0, "devolverOtraVez: la llave sale de la devolución fallida (bol-otra-<id>), nunca de la pantalla: el mismo toque o dos personas = una sola devolución");
@@ -27557,7 +27561,7 @@ const guardianes = {
     const G = "martesMiraFallidas", LQ = "apps/web/lib/evt-liquidacion.ts", DA = "apps/web/lib/dinero-alertas.ts", MG = "packages/db/migrations";
     const sq = (n) => ultimaFn(n).replace(/--.*$/gm, "");
     const mig = readdirSync(MG).filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`${MG}/${y}`, "utf8").replace(/--.*$/gm, "")).join("\n");
-    const fa = sq("evt_liq_fallidas"), ab = sq("evt_liq_fallida_abierta");
+    const fa = sq("evt_tramo_fallidas"), ab = sq("evt_liq_fallida_abierta");
     for (const [re, msg] of [
       [/r\.status = 'failed' and r\.manual_at is null and r\.outside_at is null and r\.chargeback_at is null/, "sin resolver: ni a mano, ni por fuera, ni por el banco"],
       [/not exists \(select 1 from refunds y where y\.retry_of = r\.id\)/, "de cada cadena de «otra vez», solo la última"],
@@ -27604,7 +27608,7 @@ const guardianes = {
     if (!/if old\.status in \('won', 'lost', 'accepted'\) and new\.status is distinct from old\.status then\s+raise exception/.test(sq("disputes_terminal"))
         || !/create trigger disputes_terminal before update of status on disputes for each row execute function disputes_terminal\(\);/.test(mig))
       falla(G, MG, 0, "disputes_terminal: una disputa cerrada (ganada, perdida o aceptada) no cambia de estado en la base");
-    if (!/if new\.status = 'paying' and old\.status is distinct from 'paying' and evt_liq_fallidas\(new\.event_date_id\) > 0 then\s+raise exception/.test(sq("event_settlements_fallidas")))
+    if (!/if new\.status = 'paying' and old\.status is distinct from 'paying' and evt_tramo_fallidas\(new\.event_date_id, new\.tramo\) > 0 then\s+raise exception/.test(sq("event_settlements_fallidas")))
       falla(G, MG, 0, "event_settlements_fallidas: la base no deja pasar a 'paying' una fecha con una devolución de boletos fallida sin resolver");
     if (!/create trigger event_settlements_fallidas before update on event_settlements for each row execute function event_settlements_fallidas\(\);/.test(mig)) falla(G, MG, 0, "event_settlements: sin el trigger event_settlements_fallidas");
     const pf = sq("refunds_por_fuera");
@@ -27624,11 +27628,11 @@ const guardianes = {
       [/if exists \(select 1 from disputes d where d\.payment_id = old\.payment_id and d\.status in \('needs_response', 'under_review'\)\) then\s+raise exception 'por_fuera: el cobro tiene una disputa abierta/, "con una disputa abierta en el cobro, no (si se pierde, el banco ya le devuelve a la persona)"],
     ]) if (!re.test(pf)) falla(G, MG, 0, `refunds_por_fuera: ${msg}`);
     if (!/create trigger refunds_por_fuera before insert or update on refunds for each row execute function refunds_por_fuera\(\);/.test(mig)) falla(G, MG, 0, "refunds: sin el trigger refunds_por_fuera");
-    const calc = sq("evt_liq_calc");
+    const calc = sq("evt_tramo_calc");
     if (!/r\.status in \('pending', 'done'\) or \(r\.status = 'failed' and r\.outside_at is not null\)/.test(calc)) falla(G, MG, 0, "evt_liq_calc: una devuelta por fuera cuenta como devuelta (el organizador la debe igual)");
     if (!/r\.status = 'failed'\s+and \(r\.outside_at is not null/.test(calc) || !/y\.status = 'failed' and y\.outside_at is not null/.test(calc)) falla(G, MG, 0, "evt_liq_calc: la comisión cedida de una devuelta por fuera (también la última de una cadena) cuenta una vez");
     const lq = sinComent(LQ), li = cuerpoFn(lq, "liquidar");
-    if (!/evt_liq_fallidas\(s\.event_date_id\) as fall/.test(li)) falla(G, LQ, 0, "liquidar: mira las devoluciones de boletos fallidas sin resolver de cada fecha (evt_liq_fallidas)");
+    if (!/evt_tramo_fallidas\(s\.event_date_id, s\.tramo\) as fall/.test(li)) falla(G, LQ, 0, "liquidar: mira las devoluciones de boletos fallidas sin resolver de cada fecha (evt_liq_fallidas)");
     if ((li.match(/when x\.fall > 0 then 'devolucion'/g) ?? []).length !== 2 || !/x\.fall = 0 and x\.acc/.test(li) || !/s\.hold_kind in \('disputa', 'cuenta', 'devolucion'\)/.test(li) || !/s\.fall > 0 \? "devolucion"/.test(li))
       falla(G, LQ, 0, "liquidar: con una fallida sin resolver retiene por 'devolucion' (no paga) y la suelta sola al resolverse");
     if (!/devolucion: \{ es: "[^"]{20,}", en: "[^"]{20,}" \}/.test(lq)) falla(G, LQ, 0, "MOTIVO_HOLD: el motivo 'devolucion' en ES/EN (lo ve el organizador)");
@@ -38560,17 +38564,17 @@ const guardianes = {
     const pb = cuerpoFn(readFileSync(BO, "utf8"), "pagarBoletos"), iM = pb.search(/if \(pasarela\.modoDe\(pm\) !== "apagado" && !pasarela\.mismoLado\(pm, v\.cuenta\)\) throw no\(`\$\{pasarela\.mezcla\.es\}[^`]*`, `\$\{pasarela\.mezcla\.en\}[^`]*`, \{ tarjeta: true, codigo: "modo" \}\);/), iR = pb.indexOf("pasarela.retenerPlataforma(");
     if (iM < 0 || iR < 0 || iM > iR) falla(G, BO, 0, "pagarBoletos: antes de retener, la tarjeta tiene que ser del lado de la cuenta del organizador (pasarela.mismoLado(pm, v.cuenta), código «modo»; una tarjeta sin lado aquí sigue a la pasarela, que la rechaza como siempre)");
     const el = readFileSync(EL, "utf8"), lq = cuerpoFn(el, "liquidar");
-    if (!/exists \(select 1 from evt_liq_cuenta\(s\.event_date_id\) a where evt_liq_otro_lado\(s\.event_date_id, a\.stripe_account_id\)\) as modo,/.test(lq)
+    if (!/exists \(select 1 from evt_tramo_cuenta\(s\.event_date_id, s\.tramo\) a where evt_tramo_otro_lado\(s\.event_date_id, a\.stripe_account_id, s\.tramo\)\) as modo,/.test(lq)
         || (lq.match(/when x\.fall > 0 then 'devolucion' when x\.modo then 'modo' when not x\.acc then 'cuenta' end/g) ?? []).length !== 2 || !/\(s\.hold_kind in \('disputa', 'cuenta', 'devolucion'\) or s\.hold_kind = 'modo'\)/.test(lq) || !/x\.fall = 0 and x\.acc and not x\.modo and/.test(lq)
-        || !/const hold = [^;]*s\.modo \? "modo" : !s\.acc \? "cuenta" : null;/.test(lq) || !/evt_liq_otro_lado\(e\.event_date_id, a\.stripe_account_id\)\) as x from event_settlements e where e\.id = \$1::bigint`, \[s\.id\]\)\)\.rows\[0\]\?\.x\) \{\s+modo = true;\s+return false;\s+\}\s+const u = await c\.query\(`update event_settlements set status = 'paying'/.test(lq) || !/if \(modo\) \{ await retenerAuto\(s\.id, "modo"\); retenidas\+\+; return; \}/.test(lq))
+        || !/const hold = [^;]*s\.modo \? "modo" : !s\.acc \? "cuenta" : null;/.test(lq) || !/evt_tramo_otro_lado\(e\.event_date_id, a\.stripe_account_id, e\.tramo\)\) as x from event_settlements e where e\.id = \$1::bigint`, \[s\.id\]\)\)\.rows\[0\]\?\.x\) \{\s+modo = true;\s+return false;\s+\}\s+const u = await c\.query\(`update event_settlements set status = 'paying'/.test(lq) || !/if \(modo\) \{ await retenerAuto\(s\.id, "modo"\); retenidas\+\+; return; \}/.test(lq))
       falla(G, EL, 0, "liquidar: una fecha con cobros del otro lado que la cuenta del organizador queda retenida por «modo» (evt_liq_otro_lado), sale sola, y la carrera con la base (evt_liq_modo) también la retiene");
-    const ra = cuerpoFn(el, "retenerAuto"), iSin = ra.indexOf('if (hold === "modo") return;'), iAv = ra.indexOf("avisarNegocio(");
+    const ra = cuerpoFn(el, "retenerAuto"), iSin = ra.indexOf('if (hold === "modo") return;'), iAv = ra.search(/avisar(?:Negocio|DeSuDinero)\(/);
     if (iSin < 0 || iAv < 0 || iSin > iAv || !/modo: \{ es: "[^"]+", en: "[^"]+" \}/.test(el)) falla(G, EL, 0, "retenerAuto: «modo» tiene su motivo ES/EN y no le avisa al organizador (no lo puede arreglar)");
-    const pu = cuerpoFn(el, "pagarUna"), iO = pu.search(/if \(s\.nueva && s\.net > 0\) \{\s+const vuelta = await tx\(async \(c\) => \{\s+if \(!\(await c\.query<\{ x: boolean \}>\(`select evt_liq_otro_lado\(\$1::bigint, \$2::text\) as x`/), iV = pu.indexOf("if (s.vieja && s.net > 0) return pagarVieja(s);"), iT = pu.indexOf("pasarela.transferir(");
+    const pu = cuerpoFn(el, "pagarUna"), iO = pu.search(/if \(s\.nueva && s\.net > 0\) \{\s+const vuelta = await tx\(async \(c\) => \{\s+if \(!\(await c\.query<\{ x: boolean \}>\(`select evt_tramo_otro_lado\(\$1::bigint, \$2::text, \$3::bigint\) as x`/), iV = pu.indexOf("if (s.vieja && s.net > 0) return pagarVieja(s);"), iT = pu.indexOf("pasarela.transferir(");
     if (iO < 0 || iV < 0 || iT < 0 || iO > iV || iO > iT || !/status = 'held', hold_kind = 'modo'[^`]*where id = \$1::bigint and status = 'paying' and sent_at is null and transfer_id is null`/.test(pu.slice(iO, iV)) || !/await auditar\(c, \{ actor: null, action: "evento\.liquidacion\.retener"/.test(pu.slice(iO, iV)))
       falla(G, EL, 0, "pagarUna: una en camino nunca mandada con cobros del otro lado vuelve a retenida por «modo» con su auditoría, en una transacción, antes de la llave vieja y de transferir");
     const ult = "packages/db/migrations", ma = ultimaFn("event_settlements_antes");
-    if (!/if evt_liq_otro_lado\(new\.event_date_id, a\.stripe_account_id\) then raise exception 'evt_liq_modo:/.test(ma) || !/if old\.status = 'paying' and new\.status = 'held' and new\.hold_kind = 'modo' then\s+if old\.sent_at is not null or old\.transfer_id is not null then raise exception/.test(ma))
+    if (!/if evt_tramo_otro_lado\(new\.event_date_id, a\.stripe_account_id, new\.tramo\) then raise exception 'evt_liq_modo:/.test(ma) || !/if old\.status = 'paying' and new\.status = 'held' and new\.hold_kind = 'modo' then\s+if old\.sent_at is not null or old\.transfer_id is not null then raise exception/.test(ma))
       falla(G, ult, 0, "event_settlements_antes (la última que la define): no pasa a 'paying' con cobros del otro lado (evt_liq_modo) y solo una nunca mandada vuelve a retenida por «modo»");
     const rd = readFileSync(RD, "utf8"), ep = cuerpoFn(rd, "ejecutarPago"), iL = ep.indexOf("if (!p.vieja && !p.tr && (await saldoDelOtroLado(id, p.u, p.acct))) return frenarPorModo(id, p);"), iS = ep.indexOf("sent_at = coalesce(sent_at, now())"), iP = ep.indexOf("pasarela.transferir(");
     if (iL < 0 || iS < 0 || iP < 0 || iL > iS || iL > iP) falla(G, RD, 0, "ejecutarPago: el freno por «modo» va ANTES de anotar que se manda (sent_at) y de transferir: el pago queda creado sin enviar");

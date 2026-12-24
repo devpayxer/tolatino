@@ -209,6 +209,7 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
     { k: E2("VENDIDO", "SOLD"), v: String(k.vendidos), s: E2(`de ${k.capacidad}`, `of ${k.capacidad}`) },
     { k: E2("MESAS", "TABLES"), v: String(k.mesas), s: E2(`de ${k.mesasCap}`, `of ${k.mesasCap}`) },
     { k: E2("ÓRDENES", "ORDERS"), v: String(k.ordenes), s: dinero(k.bruto) }] });
+  if (k.antes) out.push({ type: "note", tone: "info", icon: "wallet", t: E2(`${k.antes === 1 ? "1 orden es" : `${k.antes} órdenes son`} del dueño anterior: esos boletos valen igual en tu puerta, pero su dinero es de esa persona y no está en estas cuentas.`, `${k.antes === 1 ? "1 order belongs" : `${k.antes} orders belong`} to the previous owner: those tickets are just as valid at your door, but the money is theirs and isn’t in these totals.`) });
   if (V.tipos.length) out.push({ type: "rows", k: E2("BOLETOS", "TICKETS"), items: V.tipos.map((x, i) => ({ key: `t${i}`, icon: "ticket", t: x.n, s: `${dinero(x.p)} · ${E2(`${x.vendidos} ${x.vendidos === 1 ? "vendido" : "vendidos"}`, `${x.vendidos} sold`)}`,
     tag: x.quedan === 0 ? E2("AGOTADO", "SOLD OUT") : E2(`QUEDAN ${x.quedan}`, `${x.quedan} LEFT`), tone: x.quedan === 0 ? "danger" : x.quedan <= 10 ? "pro" : "neutral", compact: true, chev: false })) });
   if (V.mesas.length || k.mesasCap) out.push(V.mesas.length ? { type: "rows", k: E2("MESAS · QUIÉN LAS TIENE", "TABLES · WHO HAS THEM"), items: V.mesas.map((m, i) => ({ key: `m${i}`, icon: "drink", t: m.n, s: `${m.quien} · ${m.num}`, compact: true, chev: false })) }
@@ -242,11 +243,12 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
   out.push(L.length ? { type: "evbuy", items: L.map((b) => ({ key: b.num, ini: b.quien.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase(), n: b.quien, m: b.num, open: c.ui.evBuyOpen === b.num,
     onClick: () => c.setUi({ evBuyOpen: c.ui.evBuyOpen === b.num ? null : b.num }),
     lines: [{ icon: "ticket", l: `${b.boletos} ${b.boletos === 1 ? E2("boleto", "ticket") : E2("boletos", "tickets")}${b.mesa ? E2(" · con mesa", " · with table") : ""}${b.extras ? E2(" · con extras", " · with extras") : ""}` },
-      ...(b.devuelto ? [{ icon: "dollar", l: E2(`Devuelto ${dinero(b.devuelto)}${b.vivos ? "" : " · sin boletos vivos"}`, `Refunded ${dinero(b.devuelto)}${b.vivos ? "" : " · no live tickets"}`), tone: "pro" as const }] : [])],
+      ...(b.devuelto ? [{ icon: "dollar", l: E2(`Devuelto ${dinero(b.devuelto)}${b.vivos ? "" : " · sin boletos vivos"}`, `Refunded ${dinero(b.devuelto)}${b.vivos ? "" : " · no live tickets"}`), tone: "pro" as const }] : []),
+      ...(b.antes ? [{ icon: "wallet", l: E2("La vendió el dueño anterior", "Sold by the previous owner") }] : [])],
     tag: b.vivos ? undefined : E2("DEVUELTA", "REFUNDED"), tone: b.vivos ? undefined : "neutral", dim: !b.vivos,
     det: [{ l: E2("Orden", "Order"), v: b.num }, { l: E2("Compró", "Bought"), v: new Date(b.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: c.d.hoy.tz, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) }],
     acts: [{ l: E2("Reenviar boletos", "Resend tickets"), icon: "share", onClick: () => c.run(() => evtReenviar(c.d.id, b.num), E2("Le llegó un aviso con sus boletos.", "They got a notice with their tickets.")) },
-      ...(b.vivos && puedeDev ? [{ l: E2("Devolver", "Refund"), icon: "dollar", onClick: () => void abrirDev(b.num) }] : [])] })) }
+      ...(b.vivos && puedeDev && !b.antes ? [{ l: E2("Devolver", "Refund"), icon: "dollar", onClick: () => void abrirDev(b.num) }] : [])] })) }
     : { type: "empty", icon: "ticket", t: V.compradores.length ? E2("Nadie con ese filtro", "Nobody with that filter") : E2("Todavía nadie compra", "Nobody has bought yet"), s: E2("Cuando alguien compre en To'Latino, sale aquí con su nombre e inicial.", "When someone buys on To'Latino, they show here with their first name and initial.") });
   out.push(...devolverBloques(c), ...despuesBloques(c, e));
   return out;

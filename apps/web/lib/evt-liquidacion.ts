@@ -42,18 +42,21 @@ const MOTIVO_HOLD: Record<string, Bi> = {
   devolucion: { es: "La devolución de un comprador no se completó y la estamos resolviendo: tu pago sale en cuanto quede resuelta.", en: "A buyer's refund didn't go through and we're sorting it out: your payout goes out as soon as it's resolved." },
 };
 
-/* 1) Cada fecha terminada con cobros de boletos tiene su liquidación (una por fecha; una fecha cancelada, solo con su cancelación hecha). */
+/* 1) Cada fecha terminada con cobros de boletos tiene su liquidación (una por fecha; una fecha cancelada, solo con su cancelación hecha).
+   S-72 (1247) · Si el negocio cambió de dueño, una por fecha y por TRAMO: cada boleto es de quien era el dueño al venderse (evt_tramo). */
 export async function crearLiquidaciones(): Promise<number> {
   const r = await qAcceso({ sistema: "liquidacion" }, 
-    `insert into event_settlements (event_date_id)
-     select d.id from event_dates d join events e on e.id = d.event_id
-      where d.ends_at < now() and d.ends_at > now() - interval '180 days' and not exists (select 1 from event_settlements s where s.event_date_id = d.id)
-        and exists (select 1 from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.transfer_group is not null
-                     where o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = d.id and p.status in ('captured', 'partially_refunded', 'refunded'))
+    `insert into event_settlements (event_date_id, tramo)
+     select d.id, t.tramo from event_dates d join events e on e.id = d.event_id
+       cross join lateral (select distinct evt_tramo(o.business_id, o.sent_at) as tramo from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.transfer_group is not null
+                            where o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = d.id and p.status in ('captured', 'partially_refunded', 'refunded')) t
+      where d.ends_at < now() and d.ends_at > now() - interval '180 days'
+        and (not exists (select 1 from event_settlements s where s.event_date_id = d.id) or exists (select 1 from business_owner_changes h where h.business_id = e.business_id))
+        and not exists (select 1 from event_settlements s where s.event_date_id = d.id and s.tramo = t.tramo)
         and (not (d.status = 'cancelled' or e.status = 'cancelled')
              or exists (select 1 from event_cancellations x where x.event_id = e.id and (x.event_date_id is null or x.event_date_id = d.id) and x.status = 'done'))
-      order by d.ends_at limit 500
-     on conflict (event_date_id) do nothing`);
+      order by d.ends_at, t.tramo limit 500
+     on conflict (event_date_id, tramo) do nothing`);
   return r.rowCount ?? 0;
 }
 
@@ -71,11 +74,11 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
   const L = (await qAcceso<{ id: string; st: string; hk: string | null; eid: string; biz: string; city: string; acc: boolean; modo: boolean; nuevo: boolean; abiertas: number; fall: number; pend: number; held: number; vivos: number }>({ sistema: "evt-liquidacion" },
     `select * from (
        select s.id::text, s.id as n, s.pay_on, s.status as st, s.hold_kind as hk, s.event_id::text as eid, s.business_id as biz, s.city_id as city,
-              exists (select 1 from evt_liq_cuenta(s.event_date_id) a where a.stripe_account_id is not null and a.payouts_enabled and not a.payouts_paused) as acc,
-              exists (select 1 from evt_liq_cuenta(s.event_date_id) a where evt_liq_otro_lado(s.event_date_id, a.stripe_account_id)) as modo,
-              coalesce(evt_liq_retener_nuevo(s.event_id, s.business_id), false) as nuevo, coalesce(k.abiertas, 0) as abiertas, evt_liq_fallidas(s.event_date_id) as fall, coalesce(k.pendientes, 0) as pend,
+              exists (select 1 from evt_tramo_cuenta(s.event_date_id, s.tramo) a where a.stripe_account_id is not null and a.payouts_enabled and not a.payouts_paused) as acc,
+              exists (select 1 from evt_tramo_cuenta(s.event_date_id, s.tramo) a where evt_tramo_otro_lado(s.event_date_id, a.stripe_account_id, s.tramo)) as modo,
+              coalesce(evt_tramo_retener_nuevo(s.event_id, s.business_id, s.tramo), false) as nuevo, coalesce(k.abiertas, 0) as abiertas, evt_tramo_fallidas(s.event_date_id, s.tramo) as fall, coalesce(k.pendientes, 0) as pend,
               coalesce(k.retenidos, 0) as held, coalesce(k.vivos_cx, 0) as vivos
-         from event_settlements s join cities ci on ci.id = s.city_id cross join lateral evt_liq_calc(s.event_date_id) k
+         from event_settlements s join cities ci on ci.id = s.city_id cross join lateral evt_tramo_calc(s.event_date_id, s.tramo) k
         where (s.status = 'pending' or (s.status = 'held' and (s.hold_kind in ('disputa', 'cuenta', 'devolucion') or s.hold_kind = 'modo'))) and s.pay_on <= (now() at time zone ci.timezone)::date) x
       where case when x.nuevo then 'nuevo' when x.abiertas > 0 then 'disputa' when x.fall > 0 then 'devolucion' when x.modo then 'modo' when not x.acc then 'cuenta' end is not null
               and (x.st <> 'held' or x.hk is distinct from case when x.nuevo then 'nuevo' when x.abiertas > 0 then 'disputa' when x.fall > 0 then 'devolucion' when x.modo then 'modo' when not x.acc then 'cuenta' end)
@@ -100,7 +103,7 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
       ok = await tx(async (c) => {
         await ponerAcceso(c, { sistema: "evt-liquidacion" });
         if (s.st === "held") await c.query(`update event_settlements set status = 'pending', hold_kind = null, hold_note = null where id = $1::bigint and status = 'held'`, [s.id]);
-        if ((await c.query<{ x: boolean }>(`select exists (select 1 from evt_liq_cuenta(e.event_date_id) a where evt_liq_otro_lado(e.event_date_id, a.stripe_account_id)) as x from event_settlements e where e.id = $1::bigint`, [s.id])).rows[0]?.x) {
+        if ((await c.query<{ x: boolean }>(`select exists (select 1 from evt_tramo_cuenta(e.event_date_id, e.tramo) a where evt_tramo_otro_lado(e.event_date_id, a.stripe_account_id, e.tramo)) as x from event_settlements e where e.id = $1::bigint`, [s.id])).rows[0]?.x) {
           modo = true;
           return false;
         }
@@ -129,12 +132,20 @@ export async function retenidasPorDevolucion(s: Pick<Staff, "cities">): Promise<
         and (cardinality($1::text[]) = 0 or s.city_id = any($1::text[]))`, [s.cities])).rows[0];
   return { n: Number(x?.n ?? 0), dias: Number(x?.dias ?? 14) };
 }
+/* S-72 (1247) · Un dueño anterior ya no entra al panel: si su cuenta dejó de recibir pagos, no puede arreglarla solo. El Inicio del Super Admin lo dice con los mismos días. */
+export async function retenidasDeAntes(s: Pick<Staff, "cities">): Promise<{ n: number; dias: number }> {
+  const x = (await db().query<{ n: number; dias: number }>(
+    `select count(*)::int as n, ${cfgSql("evt_devolucion_alerta_dias")}::int as dias from event_settlements s
+      where s.status = 'held' and s.hold_kind = 'cuenta' and s.held_at <= now() - make_interval(days => ${cfgSql("evt_devolucion_alerta_dias")}) and not evt_tramo_de_hoy(s.business_id, s.tramo)
+        and (cardinality($1::text[]) = 0 or s.city_id = any($1::text[]))`, [s.cities])).rows[0];
+  return { n: Number(x?.n ?? 0), dias: Number(x?.dias ?? 14) };
+}
 async function retenerAuto(id: string, hold: "nuevo" | "disputa" | "cuenta" | "devolucion" | "modo") {
   const s = await tx(async (c) => {
-    const x = (await c.query<{ biz: string; city: string; t: Bi; dia: string; h0: number; eid: string }>(
+    const x = (await c.query<{ biz: string; tramo: string; city: string; t: Bi; dia: string; h0: number; eid: string }>(
       `update event_settlements s set status = 'held', hold_kind = $2, hold_note = null, held_at = now(), held_by = null from event_dates d, events e, cities ci
         where s.id = $1::bigint and s.status in ('pending', 'held') and d.id = s.event_date_id and e.id = s.event_id and ci.id = s.city_id
-        returning s.business_id as biz, s.city_id as city, e.title as t, d.local_date::text as dia, (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0, s.event_id::text as eid`, [id, hold])).rows[0];
+        returning s.business_id as biz, s.tramo::text as tramo, s.city_id as city, e.title as t, d.local_date::text as dia, (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0, s.event_id::text as eid`, [id, hold])).rows[0];
     if (!x) return null;
     await auditar(c, { actor: null, action: "evento.liquidacion.retener", id, city: x.city, after: { motivo: MOTIVO_HOLD[hold]!.es } });
     if (hold === "nuevo") await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('evtpago', 'event_settlement', $1, $2, $3, 'alta')
@@ -145,8 +156,17 @@ async function retenerAuto(id: string, hold: "nuevo" | "disputa" | "cuenta" | "d
   // 9 dic (modo por cuenta) · «modo» es del sandbox y el organizador no puede arreglarlo: sin aviso (queda en su auditoría y en el panel con su motivo).
   if (hold === "modo") return;
   // Un aviso por liquidación y motivo.
-  if ((await db().query(`select 1 from notifications where tpl = 'evt_pago_retenido' and ref_kind = 'evt_liq' and ref_id = $1 limit 1`, [`${id}:${hold}`])).rowCount) return;
-  await (await import("./avisos")).avisarNegocio(s.biz, "evt_pago_retenido", { evento: s.t, cuando: cuandoBi(s.dia, s.h0), motivo: MOTIVO_HOLD[hold]! }, { href: `/panel/${s.biz}/cobros`, ref: ["evt_liq", `${id}:${hold}`] });
+  if ((await db().query(`select 1 from notifications where tpl in ('evt_pago_retenido', 'evt_pago_retenido_antes') and ref_kind = 'evt_liq' and ref_id = $1 limit 1`, [`${id}:${hold}`])).rowCount) return;
+  await avisarDeSuDinero(s.biz, s.tramo, "evt_pago_retenido", { evento: s.t, cuando: cuandoBi(s.dia, s.h0), motivo: MOTIVO_HOLD[hold]! }, `${id}:${hold}`, hold === "cuenta" ? { motivo: CUENTA_ANTES } : {});
+}
+/* S-72 (1247) · El aviso del dinero de una liquidación va a quien vendió esos boletos: el negocio, si es del dueño de hoy; si es de uno anterior, a esa persona (sin panel: Soporte). */
+const CUENTA_ANTES: Bi = { es: "La cuenta con la que cobrabas en ese negocio no recibe pagos ahora: escríbele a Soporte.", en: "The account you got paid with at that business cannot receive payouts right now: write to Support." };
+async function avisarDeSuDinero(biz: string, tramo: string, tpl: "evt_pago" | "evt_pago_retenido", v: Record<string, string | Bi>, ref: string, antes: Record<string, Bi> = {}): Promise<void> {
+  const A = await import("./avisos");
+  const x = (await qAcceso<{ hoy: boolean; uid: string | null; n: string }>({ sistema: "liquidacion" }, `select evt_tramo_de_hoy(b.id, $2::bigint) as hoy, evt_tramo_dueno(b.id, $2::bigint)::text as uid, b.name as n from businesses b where b.id = $1`, [biz, tramo])).rows[0];
+  if (!x) return;
+  if (x.hoy) { await A.avisarNegocio(biz, tpl, v, { href: `/panel/${biz}/cobros`, ref: ["evt_liq", ref] }); return; }
+  if (x.uid) await A.avisar(x.uid, `${tpl}_antes`, { ...v, ...antes, negocio: x.n }, { href: "/soporte", ref: ["evt_liq", ref] });
 }
 
 /* La transferencia de una liquidación ya en 'paying' (monto y destino fijos). Idempotente: la misma llave en cada intento.
@@ -161,8 +181,8 @@ async function retenerAuto(id: string, hold: "nuevo" | "disputa" | "cuenta" | "d
 const VIEJA_LLAVE = "coalesce(s.key_from, s.paying_at) <= now() - make_interval(hours => $2::int)";
 export async function pagarUna(id: string): Promise<boolean> {
   const { HORAS_LLAVE_STRIPE } = await import("./cobros");
-  const s = (await db().query<{ id: string; st: string; net: number; dest: string; idem: string; eid: string; fid: string; biz: string; city: string; t: Bi; dia: string; h0: number; vieja: boolean; n: number; err: string | null; nueva: boolean }>(
-    `select s.id::text, s.status as st, s.net_cents as net, s.destination as dest, s.idem_key as idem, s.event_id::text as eid, s.event_date_id::text as fid, s.business_id as biz, s.city_id as city,
+  const s = (await db().query<{ id: string; st: string; net: number; dest: string; idem: string; eid: string; fid: string; biz: string; city: string; t: Bi; dia: string; h0: number; vieja: boolean; n: number; err: string | null; nueva: boolean; tramo: string }>(
+    `select s.id::text, s.tramo::text as tramo, s.status as st, s.net_cents as net, s.destination as dest, s.idem_key as idem, s.event_id::text as eid, s.event_date_id::text as fid, s.business_id as biz, s.city_id as city,
             e.title as t, d.local_date::text as dia, (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
             ${VIEJA_LLAVE} as vieja, s.attempts as n, s.last_error as err, s.sent_at is null and s.transfer_id is null as nueva
        from event_settlements s join events e on e.id = s.event_id join event_dates d on d.id = s.event_date_id join cities ci on ci.id = s.city_id where s.id = $1::bigint`, [id, HORAS_LLAVE_STRIPE])).rows[0];
@@ -171,7 +191,7 @@ export async function pagarUna(id: string): Promise<boolean> {
   // una que llegó antes): vuelve a retenida por «modo», con su auditoría, en una transacción. Sin aviso al organizador (no lo puede arreglar).
   if (s.nueva && s.net > 0) {
     const vuelta = await tx(async (c) => {
-      if (!(await c.query<{ x: boolean }>(`select evt_liq_otro_lado($1::bigint, $2::text) as x`, [s.fid, s.dest])).rows[0]?.x) return null;
+      if (!(await c.query<{ x: boolean }>(`select evt_tramo_otro_lado($1::bigint, $2::text, $3::bigint) as x`, [s.fid, s.dest, s.tramo])).rows[0]?.x) return null;
       const u = await c.query(`update event_settlements set status = 'held', hold_kind = 'modo', hold_note = null, last_error = 'modo' where id = $1::bigint and status = 'paying' and sent_at is null and transfer_id is null`, [id]);
       if (!u.rowCount) return null;
       await auditar(c, { actor: null, action: "evento.liquidacion.retener", id, city: s.city, after: { motivo: MOTIVO_HOLD.modo!.es, monto: dinero(s.net), destino: s.dest, origen: "antes de transferir" } });
@@ -201,7 +221,7 @@ export async function pagarUna(id: string): Promise<boolean> {
   }
   return cerrarPagada(s, tr);
 }
-type LiqEnCamino = { id: string; net: number; biz: string; city: string; t: Bi; dia: string; h0: number; n: number; err: string | null };
+type LiqEnCamino = { id: string; net: number; biz: string; tramo: string; city: string; t: Bi; dia: string; h0: number; n: number; err: string | null };
 /* El cierre de una liquidación pagada, el mismo para la respuesta de la pasarela y para lo que encontró la consulta: 'paid' una vez (where status =
    'paying') con su auditoría en la misma transacción; después, el aviso al organizador. */
 async function cerrarPagada(s: LiqEnCamino, tr: string | null, porConsulta = false): Promise<boolean> {
@@ -211,7 +231,7 @@ async function cerrarPagada(s: LiqEnCamino, tr: string | null, porConsulta = fal
     await auditar(c, { actor: null, action: "evento.liquidacion.pagar", id: s.id, city: s.city, after: { monto: dinero(s.net), transferencia: tr ?? "sin transferencia (neto $0)", ...(porConsulta ? { origen: "consulta a la pasarela" } : {}) } });
     return true;
   });
-  if (ok && s.net > 0) await (await import("./avisos")).avisarNegocio(s.biz, "evt_pago", { evento: s.t, cuando: cuandoBi(s.dia, s.h0), monto: dinero(s.net) }, { href: `/panel/${s.biz}/cobros`, ref: ["evt_liq", s.id] });
+  if (ok && s.net > 0) await avisarDeSuDinero(s.biz, s.tramo, "evt_pago", { evento: s.t, cuando: cuandoBi(s.dia, s.h0), monto: dinero(s.net) }, s.id);
   return ok;
 }
 /* 9t5 · Una transferencia de más de HORAS_LLAVE: NUNCA a la pasarela con su llave. Se cierra con el último veredicto de la consulta. */
@@ -317,9 +337,11 @@ async function alertaReversionVieja(r: { id: string; amt: number; biz: string; c
 export async function revertirDeudas(): Promise<number> {
   const L = (await qAcceso<{ biz: string; dest: string }>({ sistema: "liquidacion" }, // 24 dic (1144) · por cuenta: cada dueño responde por lo suyo
     `select s.business_id as biz, s.destination as dest from event_settlements s where s.status in ('paid', 'reversed') and s.paid_at < now() - make_interval(days => ${cfgSql("evt_ajuste_dias")})
-        and not exists (select 1 from event_settlements z where z.business_id = s.business_id and coalesce(z.destination, (select k.stripe_account_id from evt_liq_cuenta(z.event_date_id) k)) is not distinct from s.destination and (z.status in ('pending', 'held', 'paying') or z.paid_at >= now() - make_interval(days => ${cfgSql("evt_ajuste_dias")})))
-        and not exists (select 1 from event_dates d join events e on e.id = d.event_id where e.business_id = s.business_id and d.status = 'scheduled' and d.ends_at > now() and exists (select 1 from stripe_accounts a where a.business_id = s.business_id and a.stripe_account_id = s.destination)
-                          and exists (select 1 from payments p where p.transfer_group = 'evt-' || e.id and p.status in ('captured', 'partially_refunded')))
+        and not exists (select 1 from event_settlements z where z.business_id = s.business_id and coalesce(z.destination, (select k.stripe_account_id from evt_tramo_cuenta(z.event_date_id, z.tramo) k)) is not distinct from s.destination and (z.status in ('pending', 'held', 'paying') or z.paid_at >= now() - make_interval(days => ${cfgSql("evt_ajuste_dias")})))
+        -- S-72 · Fechas por llegar en las que ESA cuenta ya vendió: su próxima liquidación descuenta la deuda.
+        and not exists (select 1 from event_dates d join events e on e.id = d.event_id join operations o on o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = d.id join payments p on p.operation_id = o.id and p.kind = 'full'
+                         where e.business_id = s.business_id and d.status = 'scheduled' and d.ends_at > now() and p.transfer_group is not null and p.status in ('captured', 'partially_refunded')
+                           and s.destination = (select k.stripe_account_id from evt_tramo_cuenta(d.id, evt_tramo(o.business_id, o.sent_at)) k))
         and evt_liq_deuda_de(s.business_id, s.destination) > 0 group by s.business_id, s.destination order by min(s.paid_at), s.business_id, s.destination limit 50`)).rows;
   let n = 0;
   // 9t9 · Lo más viejo primero (antes sin orden) y cada organizador por su cuenta (lib/barrido-uno.ts): uno que falla no deja a los demás sin su ajuste.
@@ -429,6 +451,7 @@ export async function resolverReversion(id: string, o: import("./consulta-pasare
 }
 
 /* ── Super Admin › Liquidaciones de eventos: retener con motivo / soltar (Finanzas, tx:aprobar). ── */
+const MIA = (yo: string) => `coalesce(evt_tramo_dueno(s.business_id, s.tramo) = cuenta_que_queda(${yo}::uuid), false)`; // ¿la vendió esta persona?
 const CIUD = "(cardinality($2::text[]) = 0 or s.city_id = any($2::text[]))";
 export async function retenerLiquidacion(s: Staff, id: string, motivo: string): Promise<Res> {
   if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: "Esa liquidación no existe." };
@@ -436,9 +459,11 @@ export async function retenerLiquidacion(s: Staff, id: string, motivo: string): 
   if (m.length < 4) return { ok: false, msg: "Escribe el motivo." };
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
-    const x = (await c.query<{ city: string; st: string; biz: string; hk: string | null }>(`select s.city_id as city, s.status as st, s.business_id as biz, s.hold_kind as hk from event_settlements s where s.id = $1::bigint and ${CIUD} for update`, [id, s.cities])).rows[0];
+    const x = (await c.query<{ city: string; st: string; biz: string; hk: string | null; mia: boolean }>(`select ${MIA("$3")} as mia, s.city_id as city, s.status as st, s.business_id as biz, s.hold_kind as hk from event_settlements s where s.id = $1::bigint and ${CIUD} for update`, [id, s.cities, s.id])).rows[0];
     if (!x) return "Esa liquidación no existe.";
     // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni retener ni soltar la liquidación de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+    // S-72 · Ni la de boletos que vendió esa persona cuando el negocio era suyo.
+    if (x.mia) return E2("Son boletos que vendiste cuando el negocio era tuyo: la decide otra persona del equipo.", "You sold these tickets while the business was yours: another team member decides it.");
     if (await esSuNegocio(c, s.id, x.biz)) return E2("Esta liquidación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.", "This payout is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     if (!["pending", "held"].includes(x.st)) return "Ya se pagó o va en camino: no se retiene.";
     if (x.st === "held" && x.hk === "admin") return "Ya está retenida por To'Latino.";
@@ -458,9 +483,11 @@ export async function soltarLiquidacion(s: Staff, id: string, motivo: string): P
   if (m.length < 4) return { ok: false, msg: "Escribe el motivo." };
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
-    const x = (await c.query<{ city: string; st: string; hk: string | null; biz: string }>(`select s.city_id as city, s.status as st, s.hold_kind as hk, s.business_id as biz from event_settlements s where s.id = $1::bigint and ${CIUD} for update`, [id, s.cities])).rows[0];
+    const x = (await c.query<{ city: string; st: string; hk: string | null; biz: string; mia: boolean; hoy: boolean }>(`select ${MIA("$3")} as mia, evt_tramo_de_hoy(s.business_id, s.tramo) as hoy, s.city_id as city, s.status as st, s.hold_kind as hk, s.business_id as biz from event_settlements s where s.id = $1::bigint and ${CIUD} for update`, [id, s.cities, s.id])).rows[0];
     if (!x) return "Esa liquidación no existe.";
     // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni retener ni soltar la liquidación de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+    // S-72 · Ni la de boletos que vendió esa persona cuando el negocio era suyo.
+    if (x.mia) return E2("Son boletos que vendiste cuando el negocio era tuyo: la decide otra persona del equipo.", "You sold these tickets while the business was yours: another team member decides it.");
     if (await esSuNegocio(c, s.id, x.biz)) return E2("Esta liquidación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.", "This payout is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     if (x.st !== "held") return "No está retenida.";
     if (x.hk === "disputa" || x.hk === "cuenta") return "Esta retención sale sola cuando se cierre la disputa o la cuenta reciba pagos.";
@@ -468,9 +495,10 @@ export async function soltarLiquidacion(s: Staff, id: string, motivo: string): P
     // (Revisión de Fable de 4481db6, 2) La de una devolución fallida no se suelta a mano (diría «soltada» y el martes la volvería a retener; la base no la
     // deja pagar): sale sola al resolver la devolución desde su alerta. Guardián martesMiraFallidas.
     if (x.hk === "devolucion") return E2("Esta retención sale sola al resolver la devolución (Devolver otra vez o Devuelta por fuera, en Planes › Ingresos › Alertas).", "This hold releases on its own when the refund is resolved (Refund again or Refunded outside, in Plans › Revenue › Alerts).");
-    await c.query(`update event_settlements set status = 'pending', hold_kind = null, hold_note = null, released_at = now(), released_by = $2, release_note = $3 where id = $1::bigint`, [id, s.id, m]);
+    await c.query(`update event_settlements set status = 'pending', hold_kind = null, hold_note = null, released_at = now(), released_by = $2, release_note = $3, cleared_nuevo = cleared_nuevo or $4::boolean where id = $1::bigint`, [id, s.id, m, x.hk === "nuevo"]);
     // El primer evento grande ya lo miró Confianza: sus siguientes eventos no se retienen por eso.
-    if (x.hk === "nuevo") await c.query(`insert into event_organizers (business_id, city_id, payout_cleared_at, payout_cleared_by, payout_cleared_note) values ($1, $2, now(), $3, $4)
+    // S-72 · Lo de un dueño anterior queda en su liquidación (cleared_nuevo): no le da confianza al de hoy.
+    if (x.hk === "nuevo" && x.hoy) await c.query(`insert into event_organizers (business_id, city_id, payout_cleared_at, payout_cleared_by, payout_cleared_note) values ($1, $2, now(), $3, $4)
                                          on conflict (business_id) do update set payout_cleared_at = now(), payout_cleared_by = $3, payout_cleared_note = $4`, [x.biz, x.city, s.id, m]);
     await c.query(`update queue_items set status = 'decided', decision = 'soltar', reason = $3, decided_by = $2, decided_at = now() where queue = 'evtpago' and subject_kind = 'event_settlement' and subject_id = $1 and status = 'open'`, [id, s.id, m]);
     await auditar(c, { actor: s.id, action: "evento.liquidacion.soltar", id, city: x.city, after: { estado: "pendiente: sale en el siguiente barrido" }, reason: m });
@@ -486,37 +514,42 @@ async function datosAviso(id: string) {
 
 /* ── Lo que ve el organizador (Panel › la ficha › DINERO DEL EVENTO y Panel › Cobros › PAGOS DE EVENTOS) ── */
 export type FilaLiq = {
-  id: string | null; fecha: string; evento: Bi; eid: string; dia: string; h0: number; st: "proxima" | "pendiente" | "retenida" | "pagando" | "pagada" | "revertida";
+  /* S-72 · dueno: el nombre de quien vendió, solo si no es el dueño de hoy (solo lo ve el equipo). k: una fecha puede tener dos filas. */
+  k: string; dueno: string | null; id: string | null; fecha: string; evento: Bi; eid: string; dia: string; h0: number; st: "proxima" | "pendiente" | "retenida" | "pagando" | "pagada" | "revertida";
   motivo: Bi | null; payOn: string; bruto: number; comision: number; devuelto: number; disputa: number; base: number; descontado: number; neto: number; pagada: string | null; cancelada: boolean;
 };
 /* 9n-6 · pagoDia: el día de la semana en que se TRANSFIERE (evt_pago_dia, ISO 1 = lunes); las pantallas lo dicen con diaSemanaTxt (lib/plazo-txt.ts).
    E1 (LAUNCH 877, decisión del fundador 10 dic) · bancoDia: el día en que eso llega al banco del organizador (pagos_banco_dia, el martes): la transferencia
    sale el día ANTES (0322 lo impone en la base), así el pago semanal al banco nunca espera una semana. */
+const NOMBRE = (uid: string) => `(select /* pantalla */ coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Dueño anterior') from users u where u.id = ${uid})`;
 export type LiqPanel = { filas: FilaLiq[]; deuda: number; pagoDia: number; bancoDia: number };
 export async function liquidacionesPanel(negocio: string, eventoId: string | null, todas = false): Promise<LiqPanel> {
-  // 24 dic (1144) · El panel solo enseña el dinero de las fechas del dueño de hoy; el equipo (todas) las ve todas.
+  // S-72 (1247) · Una fila por fecha y tramo. El panel solo enseña lo que se vendió con el dueño de hoy; el equipo (todas) lo ve todo y de quién es.
   const r = (await db().query<{ id: string | null; fid: string; t: Bi; eid: string; dia: string; h0: number; st: string | null; hk: string | null; hn: string | null; pay_on: string; gross: number; fee: number; refunded: number; disputed: number; base: number; carry: number; net: number; paid: string | null; cx: boolean;
-    kg: number; kf: number; kr: number; kd: number; kb: number }>(
-    `select s.id::text, d.id::text as fid, e.title as t, e.id::text as eid, d.local_date::text as dia,
+    kg: number; kf: number; kr: number; kd: number; kb: number; tramo: string; dueno: string | null }>(
+    `select s.id::text, d.id::text as fid, t.tramo::text as tramo, case when $3::boolean and not evt_tramo_de_hoy(e.business_id, t.tramo) then ${NOMBRE("evt_tramo_dueno(e.business_id, t.tramo)")} end as dueno, e.title as t, e.id::text as eid, d.local_date::text as dia,
             (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
             s.status as st, s.hold_kind as hk, s.hold_note as hn, coalesce(s.pay_on, evt_pago_dia(evt_noche_de(d.ends_at, ci.timezone)))::text as pay_on,
             s.gross_cents as gross, s.fee_cents as fee, s.refunded_cents as refunded, s.disputed_cents as disputed, s.base_cents as base, s.carry_cents as carry, s.net_cents as net,
             ${ISO("s.paid_at")} as paid, d.status = 'cancelled' or e.status = 'cancelled' as cx,
             k.gross as kg, k.fee as kf, k.refunded as kr, k.disputed as kd, k.base as kb
-       from event_dates d join events e on e.id = d.event_id join cities ci on ci.id = d.city_id left join event_settlements s on s.event_date_id = d.id
-       cross join lateral evt_liq_calc(d.id) k
-      where e.business_id = $1 and ($2::bigint is null or e.id = $2::bigint) and e.entry = 'tickets' and ($3::boolean or evt_liq_de_hoy(d.id))
+       from event_dates d join events e on e.id = d.event_id join cities ci on ci.id = d.city_id
+       cross join lateral (select distinct evt_tramo(o.business_id, o.sent_at) as tramo from operations o where o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = d.id
+                           union select y.tramo from event_settlements y where y.event_date_id = d.id) t
+       left join event_settlements s on s.event_date_id = d.id and s.tramo = t.tramo
+       cross join lateral evt_tramo_calc(d.id, t.tramo) k
+      where e.business_id = $1 and ($2::bigint is null or e.id = $2::bigint) and e.entry = 'tickets' and ($3::boolean or evt_tramo_de_hoy(e.business_id, t.tramo))
         and (s.id is not null or (k.gross > 0 and d.ends_at > now() - interval '180 days'
              and ((d.status = 'scheduled' and e.status in ('live', 'paused')) or exists (select 1 from event_cancellations x where x.event_id = e.id and (x.event_date_id is null or x.event_date_id = d.id)))))
       -- 6j · Primero las fechas que ya pasaron (su dinero está en camino o pagado; la más reciente arriba) y después las próximas.
-      order by (d.starts_at > now()), d.starts_at desc limit 60`, [negocio, eventoId, todas])).rows;
+      order by (d.starts_at > now()), d.starts_at desc, t.tramo limit 60`, [negocio, eventoId, todas])).rows;
   const deuda = (await db().query<{ d: number }>(`select evt_liq_deuda_de($1, (select k.cuenta from negocio_cuenta_cobro($1) k)) as d`, [negocio])).rows[0]?.d ?? 0;
   return {
     deuda, pagoDia: await valor("evt_pago_dia"), bancoDia: await valor("pagos_banco_dia"),
     filas: r.map((x): FilaLiq => {
       const fijo = x.st === "paying" || x.st === "paid" || x.st === "reversed";
       const st: FilaLiq["st"] = !x.st ? "proxima" : x.st === "pending" ? "pendiente" : x.st === "held" ? "retenida" : x.st === "paying" ? "pagando" : x.st === "paid" ? "pagada" : "revertida";
-      return { id: x.id, fecha: x.fid, evento: x.t, eid: x.eid, dia: x.dia, h0: x.h0, st, motivo: x.hk ? (x.hk === "admin" && x.hn ? { es: `${MOTIVO_HOLD.admin!.es} ${x.hn}.`, en: `${MOTIVO_HOLD.admin!.en} ${x.hn}.` } : MOTIVO_HOLD[x.hk] ?? null) : null,
+      return { k: `${x.fid}-${x.tramo}`, dueno: x.dueno, id: x.id, fecha: x.fid, evento: x.t, eid: x.eid, dia: x.dia, h0: x.h0, st, motivo: x.hk ? (x.hk === "admin" && x.hn ? { es: `${MOTIVO_HOLD.admin!.es} ${x.hn}.`, en: `${MOTIVO_HOLD.admin!.en} ${x.hn}.` } : MOTIVO_HOLD[x.hk] ?? null) : null,
         payOn: x.pay_on, bruto: fijo ? x.gross : x.kg, comision: fijo ? x.fee : x.kf, devuelto: fijo ? x.refunded : x.kr, disputa: fijo ? x.disputed : x.kd, base: fijo ? x.base : x.kb, descontado: fijo ? x.carry : 0,
         neto: fijo ? x.net : x.kb, pagada: x.paid, cancelada: x.cx };
     }),
@@ -526,23 +559,25 @@ export async function liquidacionesPanel(negocio: string, eventoId: string | nul
 /* ── Super Admin › Liquidaciones de eventos ── */
 export type FilaLiqAdm = { id: string; negocio: string; bizId: string; evento: string; eid: string; dia: string; ciudad: string; st: string; hk: string | null; hn: string | null; payOn: string; bruto: number; comision: number; devuelto: number; disputa: number; neto: number; base: number; descontado: number; transfer: string | null; pagada: string | null; intentos: number; error: string | null;
   /* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Es de un negocio suyo: la pantalla no ofrece «Retener» ni «Soltar» (las dos lo exigen). */
-  suyo?: boolean };
+  suyo?: boolean;
+  /* S-72 · Quien vendió esos boletos, si no es el dueño de hoy: el dinero le llega a esa persona. */
+  dueno: string | null };
 export async function liquidacionesAdmin(s: Staff, st: string | null, q: string) {
   const est = st && ["pending", "held", "paying", "paid", "reversed"].includes(st) ? st : null, qq = String(q ?? "").trim().slice(0, 60);
   const [L, K, mios] = await Promise.all([
     db().query<FilaLiqAdm>(
-      `select s.id::text, b.name as negocio, b.id as "bizId", e.title->>'es' as evento, e.id::text as eid, d.local_date::text as dia, ci.name as ciudad, s.status as st, s.hold_kind as hk, s.hold_note as hn,
+      `select s.id::text, ${MIA("$4")} as suyo, case when not evt_tramo_de_hoy(s.business_id, s.tramo) then ${NOMBRE("evt_tramo_dueno(s.business_id, s.tramo)")} end as dueno, b.name as negocio, b.id as "bizId", e.title->>'es' as evento, e.id::text as eid, d.local_date::text as dia, ci.name as ciudad, s.status as st, s.hold_kind as hk, s.hold_note as hn,
               s.pay_on::text as "payOn", case when s.status in ('paying', 'paid', 'reversed') then s.gross_cents else k.gross end as bruto, case when s.status in ('paying', 'paid', 'reversed') then s.fee_cents else k.fee end as comision,
               case when s.status in ('paying', 'paid', 'reversed') then s.refunded_cents else k.refunded end as devuelto, case when s.status in ('paying', 'paid', 'reversed') then s.disputed_cents else k.disputed end as disputa,
               case when s.status in ('paying', 'paid', 'reversed') then s.net_cents else k.base end as neto, case when s.status in ('paying', 'paid', 'reversed') then s.base_cents else k.base end as base, s.carry_cents as descontado,
               s.transfer_id as transfer, ${ISO("s.paid_at")} as pagada, s.attempts as intentos, s.last_error as error
          from event_settlements s join events e on e.id = s.event_id join event_dates d on d.id = s.event_date_id join businesses b on b.id = s.business_id join cities ci on ci.id = s.city_id
-         cross join lateral evt_liq_calc(s.event_date_id) k
+         cross join lateral evt_tramo_calc(s.event_date_id, s.tramo) k
         where ${CIUD} and ($1::text is null or s.status = $1) and ($3 = '' or b.name ilike '%' || $3 || '%' or e.title->>'es' ilike '%' || $3 || '%')
-        order by (s.status = 'held') desc, s.pay_on desc, s.id desc limit 200`, [est, s.cities, qq]),
+        order by (s.status = 'held') desc, s.pay_on desc, s.id desc limit 200`, [est, s.cities, qq, s.id]),
     db().query<{ martes: number; nM: number; held: number; nH: number; pagado: number; nP: number; deuda: number }>(
-      `select coalesce(sum((evt_liq_calc(s.event_date_id)).base) filter (where s.status = 'pending'), 0)::int as martes, count(*) filter (where s.status = 'pending')::int as "nM",
-              coalesce(sum((evt_liq_calc(s.event_date_id)).base) filter (where s.status = 'held'), 0)::int as held, count(*) filter (where s.status = 'held')::int as "nH",
+      `select coalesce(sum((evt_tramo_calc(s.event_date_id, s.tramo)).base) filter (where s.status = 'pending'), 0)::int as martes, count(*) filter (where s.status = 'pending')::int as "nM",
+              coalesce(sum((evt_tramo_calc(s.event_date_id, s.tramo)).base) filter (where s.status = 'held'), 0)::int as held, count(*) filter (where s.status = 'held')::int as "nH",
               coalesce(sum(s.net_cents) filter (where s.status in ('paid', 'reversed') and s.paid_at > now() - interval '30 days'), 0)::int as pagado,
               count(*) filter (where s.status in ('paid', 'reversed') and s.paid_at > now() - interval '30 days')::int as "nP",
               coalesce((select sum(evt_liq_deuda_de(z.business_id, z.destination)) from (select distinct business_id, destination from event_settlements y where (cardinality($1::text[]) = 0 or y.city_id = any($1::text[])) and y.status in ('paid', 'reversed')) z), 0)::int as deuda
@@ -550,25 +585,25 @@ export async function liquidacionesAdmin(s: Staff, st: string | null, q: string)
     // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Sus negocios, una vez por página: «suyo» por fila. Guardián equipoNoActuaSobreSuNegocio.
     susNegocios(db(), s.id),
   ]);
-  return { filas: L.rows.map((x) => ({ ...x, suyo: mios.has(x.bizId) })), kpi: K.rows[0]!, pagoDia: await valor("evt_pago_dia") };
+  return { filas: L.rows.map((x) => ({ ...x, suyo: !!x.suyo || mios.has(x.bizId) })), kpi: K.rows[0]!, pagoDia: await valor("evt_pago_dia") };
 }
 export type LiqAdmin = Awaited<ReturnType<typeof liquidacionesAdmin>>;
 /* CSV (como Ingresos, 2s): una fila por liquidación, montos en dólares; lo escribe lib/csv.ts. */
-export const CSV_LIQ = ["Liquidación", "Negocio", "Evento", "Fecha", "Ciudad", "Estado", "Motivo", "Se paga", "Bruto", "Comisión", "Devuelto", "Disputas", "Del organizador", "Descontado", "Transferido", "Transferencia", "Pagada"];
+export const CSV_LIQ = ["Liquidación", "Negocio", "Evento", "Fecha", "Ciudad", "Estado", "Motivo", "Se paga", "Bruto", "Comisión", "Devuelto", "Disputas", "Del organizador", "Descontado", "Transferido", "Transferencia", "Pagada", "Dueño anterior"];
 export function liquidacionesCsv(filas: FilaLiqAdm[]): string[][] {
   const m = (x: number) => (x / 100).toFixed(2);
-  return filas.map((x) => [x.id, x.negocio, x.evento, x.dia, x.ciudad, x.st, x.hk ?? "", x.payOn, m(x.bruto), m(x.comision), m(x.devuelto), m(x.disputa), m(x.base), m(x.descontado), m(x.st === "paid" || x.st === "reversed" || x.st === "paying" ? x.neto : 0), x.transfer ?? "", x.pagada ?? ""]);
+  return filas.map((x) => [x.id, x.negocio, x.evento, x.dia, x.ciudad, x.st, x.hk ?? "", x.payOn, m(x.bruto), m(x.comision), m(x.devuelto), m(x.disputa), m(x.base), m(x.descontado), m(x.st === "paid" || x.st === "reversed" || x.st === "paying" ? x.neto : 0), x.transfer ?? "", x.pagada ?? "", x.dueno ?? ""]);
 }
 /* El caso de la cola «Pagos de eventos retenidos» (primer evento grande de un organizador nuevo). */
 export async function casoLiquidacion(id: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
-  const x = (await qAcceso<{ id: string; negocio: string; biz: string; evento: string; eid: string; dia: string; st: string; hk: string | null; bruto: number; neto: number; ordenes: number; devuelto: number; disputas: number; desde: string; eventos: number; verificado: boolean }>({ sistema: "liquidacion" }, 
-    `select s.id::text, b.name as negocio, b.id as biz, e.title->>'es' as evento, e.id::text as eid, d.local_date::text as dia, s.status as st, s.hold_kind as hk, k.gross as bruto, k.base as neto,
-            (select count(*)::int from operations o where o.kind = 'tickets' and o.pay_mode = 'app' and (o.details->>'event_date_id')::bigint = d.id) as ordenes, k.refunded as devuelto,
-            (select count(*)::int from disputes z join payments p on p.id = z.payment_id where p.transfer_group = 'evt-' || e.id) as disputas,
+  const x = (await qAcceso<{ id: string; negocio: string; biz: string; evento: string; eid: string; dia: string; st: string; hk: string | null; bruto: number; neto: number; ordenes: number; devuelto: number; disputas: number; desde: string; eventos: number; verificado: boolean; dueno: string | null }>({ sistema: "liquidacion" }, 
+    `select s.id::text, case when not evt_tramo_de_hoy(s.business_id, s.tramo) then ${NOMBRE("evt_tramo_dueno(s.business_id, s.tramo)")} end as dueno, b.name as negocio, b.id as biz, e.title->>'es' as evento, e.id::text as eid, d.local_date::text as dia, s.status as st, s.hold_kind as hk, k.gross as bruto, k.base as neto,
+            (select count(*)::int from operations o where o.kind = 'tickets' and o.pay_mode = 'app' and (o.details->>'event_date_id')::bigint = d.id and evt_tramo(o.business_id, o.sent_at) = s.tramo) as ordenes, k.refunded as devuelto,
+            (select count(*)::int from disputes z join payments p on p.id = z.payment_id join operations o on o.id = p.operation_id where p.transfer_group = 'evt-' || e.id and evt_tramo(o.business_id, o.sent_at) = s.tramo) as disputas,
             to_char(b.created_at, 'YYYY-MM-DD') as desde, (select count(*)::int from events y where y.business_id = b.id and y.status not in ('draft', 'rejected')) as eventos,
             exists (select 1 from event_organizers o where o.business_id = b.id and o.verified_at is not null) as verificado
-       from event_settlements s join events e on e.id = s.event_id join event_dates d on d.id = s.event_date_id join businesses b on b.id = s.business_id cross join lateral evt_liq_calc(s.event_date_id) k
+       from event_settlements s join events e on e.id = s.event_id join event_dates d on d.id = s.event_date_id join businesses b on b.id = s.business_id cross join lateral evt_tramo_calc(s.event_date_id, s.tramo) k
       where s.id = $1::bigint`, [id])).rows[0];
   return x ?? null;
 }

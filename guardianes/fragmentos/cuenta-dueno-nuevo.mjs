@@ -19,9 +19,15 @@ export function cuentaDelDuenoNuevo({ falla, sinComent, ultimaFn, readFileSync }
   pide(M5, uno(readFileSync(M5, "utf8")), /create trigger payments_cuenta before insert or update of cuenta_cobro on payments/, "un cobro no recuerda la cuenta con la que se hizo");
   fn("payments_cuenta", /if old\.cuenta_cobro is not null then new\.cuenta_cobro := old\.cuenta_cobro; end if;/, "la cuenta de un cobro se puede cambiar");
   fn("payments_cuenta", /where p\.id = new\.renewed_from\), \(select c\.destination from card_attempts c .*?\), \(select o\.destination from offsession_charges o .*?\), \(select a\.stripe_account_id from stripe_accounts a/, "un cobro que salió a una cuenta se anota en otra");
-  fn("evt_liq_cuenta", /o\.at >= d\.ends_at order by o\.at, o\.id limit 1\).* cuenta_que_queda\(a\.owner_user_id\) = \(select cuenta_que_queda\(h\.uid\) from h\)/, "la fecha que terminó con el dueño anterior se le liquida al nuevo");
-  fn("event_settlements_antes", /from evt_liq_cuenta\(new\.event_date_id\).* evt_liq_deuda_de\(new\.business_id, a\.stripe_account_id, new\.id\).* new\.destination := a\.stripe_account_id;/, "la liquidación no va a la cuenta de esa fecha, o descuenta la deuda de otro dueño");
-  fn("evt_liq_deuda_de", /s\.destination = acct and s\.status in .* s\.destination = acct\), 0\)/, "un dueño paga la deuda de otro");
+  // S-72 (1247) · Eventos: el boleto es de quien era el dueño al VENDERSE. Un tramo por dueño, y cada uno con su cuenta, sus devoluciones, sus disputas y su deuda.
+  const M7 = "packages/db/migrations/1247_boletos_del_dueno_que_vendio.sql", f7 = (n, re, m) => pide(M7, uno(ultimaFn(n)), re, m);
+  f7("evt_tramo", /from business_owner_changes o where o\.business_id = p_negocio and o\.at <= p_at order by o\.at desc, o\.id desc limit 1\), 0\)/, "de quién es un boleto no sale de cuándo se vendió");
+  f7("evt_tramo_dueno", /negocio_dueno_al\(p_negocio, /, "quién era el dueño se calcula aparte de la regla única");
+  f7("evt_tramo_cuenta", /evt_tramo_dueno\(e\.business_id, p_tramo\) as uid .*where cuenta_que_queda\(a\.owner_user_id\) = d\.uid or not exists .*from d join stripe_accounts_past p on p\.business_id = d\.biz and cuenta_que_queda\(p\.owner_user_id\) = d\.uid/, "los boletos de un dueño se le pagan a otro");
+  for (const n of ["evt_tramo_calc", "evt_tramo_otro_lado", "evt_tramo_fallidas"]) f7(n, /p_tramo is null or evt_tramo\(o\.business_id, o\.sent_at\) = p_tramo/, `${n}: cuenta ventas de otro dueño`);
+  f7("evt_tramo_retener_nuevo", /negocio_dueno_al\(biz, o\.payout_cleared_at\) is not distinct from k\.uid.*s\.cleared_nuevo and evt_tramo_dueno\(biz, s\.tramo\) is not distinct from k\.uid.*s\.net_cents > 0 and evt_tramo_dueno\(biz, s\.tramo\) is not distinct from k\.uid/, "el organizador nuevo hereda la confianza del anterior");
+  f7("event_settlements_antes", /from evt_tramo_calc\(new\.event_date_id, new\.tramo\).* from evt_tramo_cuenta\(new\.event_date_id, new\.tramo\).* evt_liq_deuda_de\(new\.business_id, a\.stripe_account_id, new\.id\).* new\.destination := a\.stripe_account_id;/, "la liquidación no va a la cuenta de quien vendió, o descuenta la deuda de otro dueño");
+  f7("evt_liq_deuda_de", /\(evt_tramo_calc\(s\.event_date_id, s\.tramo\)\)\.base.* s\.destination = acct and s\.status in .* s\.destination = acct\), 0\)/, "un dueño paga la deuda de otro");
   // El código
   const C = "apps/web/app/panel/acciones-cobros.ts", c = lee(C), D = `${L}cuenta-cobro-dueno.ts`, d = lee(D);
   pide(C, c, /const k = await claveDeCuenta\(a\.negocio\.id\); .{0,300}acct = await pasarela\.cuentaCrear\(k\.clave, a\.negocio\.name, \{ meta: \{ business_id: a\.negocio\.id \}, idem: k\.idem \}\);/, "la cuenta del dueño nuevo se pide con la clave de la anterior (Stripe devuelve la vieja)");
@@ -37,12 +43,21 @@ export function cuentaDelDuenoNuevo({ falla, sinComent, ultimaFn, readFileSync }
   R("drive-dinero.ts", /coalesce\(operacion_cuenta_cobro\(r\.operation_id\), \(select k\.cuenta from negocio_cuenta_cobro\(r\.business_id\) k\)\) as acct/, "lo que DoorDash devuelve va a la cuenta de hoy (o dos veces)");
   R("cobros.ts", /where business_id = \$1 and stripe_account_id = \$6`/, "el estado leído de una cuenta se guarda en otra");
   R("evt-liquidacion.ts", /select evt_liq_deuda_de\(\$1, \$2\) as d`, \[biz, dest\]/, "las deudas de eventos se cobran por negocio y no por cuenta");
-  if (/from stripe_accounts a where a\.business_id = [se]\.business_id and (?:evt_liq|a\.stripe_account_id is not null)/.test(lee(`${L}evt-liquidacion.ts`))) falla(G, `${L}evt-liquidacion.ts`, 0, "el martes mira la cuenta de hoy y no la de esa fecha");
+  if (/from stripe_accounts a where a\.business_id = [se]\.business_id and (?:evt_liq|evt_tramo|a\.stripe_account_id is not null)/.test(lee(`${L}evt-liquidacion.ts`))) falla(G, `${L}evt-liquidacion.ts`, 0, "el martes mira la cuenta de hoy y no la de esa fecha");
   R("pagos-banco.ts", /stripe_account_id = \(select a\.stripe_account_id from stripe_accounts a where a\.business_id = \$1::text\)/, "el dueño nuevo ve los pagos al banco del anterior");
   for (const f of ["pagos-banco.ts", "conciliacion.ts", "saldo-conectadas.ts", "stripe-eventos.ts"]) R(f, /stripe_accounts_past/, "las cuentas de dueños anteriores quedan fuera (su dinero se sigue moviendo)");
   fn("negocio_cambia_cuenta", /insert into business_owner_changes \(business_id, from_owner, to_owner\) values \(new\.id, old\.owner_user_id, new\.owner_user_id\)/, "un dueño sin cuenta no queda en el historial: los boletos de su tiempo se le pagarían al siguiente");
   fn("negocio_cambia_cuenta", /then insert into business_owner_changes .* if found then if cuenta_que_queda\(a\.owner_user_id\) = /, "una cuenta sin dueño conocido pasa a quien llega");
-  R("evt-liquidacion.ts", /\(\$3::boolean or evt_liq_de_hoy\(d\.id\)\)/, "el dueño nuevo ve lo liquidado al anterior");
+  R("evt-liquidacion.ts", /\(\$3::boolean or evt_tramo_de_hoy\(e\.business_id, t\.tramo\)\)/, "el dueño nuevo ve lo liquidado al anterior");
+  const HOY = String.raw`evt_tramo_de_hoy\(o\.business_id, evt_tramo\(o\.business_id, o\.sent_at\)\)`, re = (x) => new RegExp(x);
+  R("evt-liquidacion.ts", re(String.raw`on conflict \(event_date_id, tramo\)`), "una fecha con ventas de dos dueños no tiene dos liquidaciones");
+  if ((lee(`${L}evt-liquidacion.ts`).match(/\$\{MIA\("/g) ?? []).length < 3) falla(G, `${L}evt-liquidacion.ts`, 0, "quien vendió suelta o retiene su propio pago desde el equipo");
+  R("boletos.ts", re(String.raw`cross join lateral \(select ${HOY} as hoy\) h where o\.kind = 'tickets' and o\.business_id = \$2`), "la ficha del evento le suma al dueño nuevo lo que vendió el anterior");
+  R("boletos.ts", /case when h\.hoy then coalesce\(\(select sum\(r\.amount_cents\)/, "el dueño nuevo ve lo que se le devolvió a un comprador del anterior");
+  R("boletos-despues.ts", re(String.raw`${HOY} as hoy, .*if \(!o\.hoy\) throw no\(`), "el dueño nuevo devuelve boletos que cobró el anterior");
+  R("boletos-despues.ts", re(String.raw`o\.business_id = \$2 and ${HOY} and \(o\.details->>'event_id'\)`), "la ficha enseña las devoluciones de lo que vendió el anterior");
+  R("datos/exportar.ts", /const SUYO = `\(o\.kind <> 'tickets' or evt_tramo_de_hoy\(.*\$\{\["subtotal_cents", .*"total_cents"\]\.map\(si\).*sum\(case when \$\{SUYO\} then o\.total_cents end\)/, "el archivo del negocio trae lo que valían los boletos del dueño anterior");
+  R("evt-cambios.ts", /await avisarAntesCx\(cx\)/, "se cancela y el dueño anterior no sabe que sale de su pago");
   R("cobros.ts", /p\.transfer_group is null and not cuenta_de_dueno_anterior\(\$1, p\.cuenta_cobro\) order by p\.id desc limit 30/, "el dueño nuevo ve los cobros que le llegan al anterior");
   if ((lee(`${L}cobros.ts`).match(/not cuenta_de_dueno_anterior\(\$1, /g) ?? []).length !== 5) falla(G, `${L}cobros.ts`, 0, "la semana de Cobros mezcla el dinero de dos dueños");
   R("pagos/pasarela.ts", /!\(await soltarOtraCuenta\(x\.idem, x\.destino, x\.usuario\.id\)\)\) return .{0,90}const v = await this\.verificacionPrevia/, "una verificación del banco para la cuenta anterior paga un pedido del dueño nuevo");

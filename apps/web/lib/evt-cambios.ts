@@ -280,6 +280,7 @@ export async function cancelarEvento(q: Quien, eventoId: string, alcance: "date"
   pasesPronto();
   const p = await procesarCancelacion(cx, { ordenes: lote, ms: 20_000 });
   await avisarCancelacion(cx).catch(() => 0);
+  await avisarAntesCx(cx).catch(() => undefined);
   await revisarCancelaciones(cx).catch(() => undefined);
   return { ok: true, cx, devueltas: p.ordenes, pendientes: p.quedan };
 }
@@ -382,6 +383,16 @@ export function dineroCancelacion(d: DineroCx): Bi {
 }
 /* Los avisos de una cancelación (SMS crítico), una vez por persona: quien pagó (lo que de verdad pasa con su dinero: dineroCancelacion), quien tiene un
    boleto o una cortesía («ya no entran») y quien va con RSVP. */
+/* S-72 (1247) · Lo que se devuelve de boletos que vendió un dueño anterior sale de su pago: se le dice a esa persona, una vez por cancelación, cuánto. */
+export async function avisarAntesCx(cxId: string): Promise<void> {
+  const cx = (await db().query<{ id: string; eid: string; fid: string | null; t: Bi; n: string }>(`select x.id::text, x.event_id::text as eid, x.event_date_id::text as fid, e.title as t, b.name as n from event_cancellations x join events e on e.id = x.event_id join businesses b on b.id = e.business_id where x.id = $1::bigint`, [cxId])).rows[0];
+  if (!cx) return;
+  const L = (await qAcceso<{ uid: string | null; m: number }>({ sistema: "avisos-evt-cx" },
+    `select evt_tramo_dueno(o.business_id, evt_tramo(o.business_id, o.sent_at))::text as uid, sum(p.amount_cents)::int as m from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded', 'refunded')
+      where o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = any($1::bigint[]) and not evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) group by 1`, [await fechasDe(db(), cx)])).rows;
+  const ya = await yaAvisados("evt_cancelado_antes", "evt_cx", cx.id), { avisar } = await import("./avisos");
+  for (const x of L) if (x.uid && !ya.has(x.uid)) await avisar(x.uid, "evt_cancelado_antes", { negocio: cx.n, evento: cx.t, monto: dinero(x.m) }, { href: "/soporte", ref: ["evt_cx", cx.id] });
+}
 export async function avisarCancelacion(cxId: string): Promise<number> {
   const cx = (await db().query<{ id: string; eid: string; fid: string | null; scope: string; reason: MotivoCx | "admin"; note: string | null; t: Bi; slug: string; ldate: string; h0: number; biz: string }>(
     `select x.id::text, x.event_id::text as eid, x.event_date_id::text as fid, x.scope, x.reason_key as reason, x.note, e.title as t, e.slug,

@@ -38,7 +38,7 @@ export function filaLiq(c: Ctx, x: FilaLiq, conEvento: boolean): Fila {
   const [tag, tone, que] = ST[x.st];
   const partes = [`${E2("Bruto", "Gross")} ${dinero(x.bruto)}`, `${E2("comisión", "fee")} −${dinero(x.comision)}`, ...(x.devuelto ? [`${E2("devuelto", "refunded")} −${dinero(x.devuelto)}`] : []),
     ...(x.disputa ? [`${E2("disputas", "disputes")} −${dinero(x.disputa)}`] : []), ...(x.descontado ? [`${E2("ajuste anterior", "earlier adjustment")} −${dinero(x.descontado)}`] : [])];
-  return { key: `liq${x.fecha}`, icon: x.st === "retenida" ? "lock" : "dollar", t: `${conEvento ? `${bi(x.evento, es)} · ` : ""}${diaCorto(x.dia, es)} · ${hora(x.h0)}${x.cancelada ? E2(" · cancelada", " · cancelled") : ""}`,
+  return { key: `liq${x.k}`, icon: x.st === "retenida" ? "lock" : "dollar", t: `${conEvento ? `${bi(x.evento, es)} · ` : ""}${diaCorto(x.dia, es)} · ${hora(x.h0)}${x.cancelada ? E2(" · cancelada", " · cancelled") : ""}`,
     s: `${que} · ${partes.join(" · ")}`, r: dinero(x.neto), tag, tone, chev: false };
 }
 
