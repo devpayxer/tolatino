@@ -1,10 +1,10 @@
 import "server-only";
 import { db, tx } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
-import { anotarDevolucionPago } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarVarios, sinDevoluciones, type DevCancelar } from "./devolucion-cancelar";
-import { cajasVuelven, devolverEncargo, porDevolver, tomarCobro } from "./encargos";
+import { cajasVuelven, devolverEncargo, encargoDicho, tomarCobro } from "./encargos";
 import { DISPUTA_VIVA } from "./mercado";
+import { deber } from "./salida-tienda";
 import type { ResCxNeg } from "./pedido-cancelar";
 import { AYUDA_VIVA_SQL, CLIENTE_CANCELA_SQL, MOTIVO_TARDE_L, MOTIVO_TARDE_SQL, SE_CANCELA_SOLO_SQL, SE_CIERRA_SQL, SIN_RECOGER_SQL, type MotivoTarde } from "./pedido-tarde-comun";
 
@@ -57,9 +57,8 @@ async function cerrar(q: Quien, numero: string, que: "tarde" | "no_recogido"): P
       : q.k === "cliente" ? { es: `Lo canceló el cliente: ${t.es}`, en: `Cancelled by the client: ${t.en}` } : { es: `Se canceló solo: ${t.es}`, en: `Cancelled automatically: ${t.en}` };
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [o.id, que === "no_recogido" ? "not_collected" : "cancelled", q.k === "negocio" ? "member" : POR[q.k], actor, JSON.stringify(nota)]);
     await cajasVuelven(c, o.id);
-    // La devolución COMPLETA de lo cobrado queda anotada aquí mismo; si no se puede (otra en camino), devolverEncargo alerta y el barrido de los encargos sigue.
-    const pg = await porDevolver(c, o.id);
-    if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, por: "policy", actorId: actor, motivo: nota.es, idem: `ccx-${o.id}`, nadieMira: true });
+    // S-82 · Todo lo cobrado se debe desde aquí (lib/devolucion-sola.ts); lo manda devolverEncargo y, si el proceso muere, el barrido.
+    await deber(c, { opId: o.id, idem: `ccx-${o.id}`, motivo: nota, por: "policy", actorId: actor });
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values (case when $1::text is null then 'system' else 'user' end, $1, $2, 'operation', $3, $4, $5::jsonb, $6::jsonb, $7)`,
       [actor, que === "no_recogido" ? "pedido.no_recogido" : "pedido.cancelar_tarde", o.id, z.ciudad, JSON.stringify({ pedido: numero, estado: z.stage ?? "accepted" }), JSON.stringify({ pedido: numero, estado: "cancelado", motivo: m, mayoreo: true }), t.es]);
     return { ok: true };
@@ -67,6 +66,7 @@ async function cerrar(q: Quien, numero: string, que: "tarde" | "no_recogido"): P
   if (!r.ok) return r;
   const d = await devolverEncargo(o.id, actor), dinero = { cliente: dineroAlCancelar(d), negocio: dineroAlCancelarVarios([d], "negocio") };
   await avisar(o.id, d);
+  await encargoDicho(o.id);
   return { ok: true, ...(r.ya ? { ya: true as const } : {}), devolucion: [d].reduce(contar, sinDevoluciones()), dinero };
 }
 
