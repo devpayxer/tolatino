@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'accionProtegida', A = 'apps/web/app/', C = 'apps/web/lib/con-red.ts';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [A + 'panel/Cierre.tsx', 'const r = await f(huella);', 'const r = await Promise.resolve(f(huella));', 'guardaHorario llama a la acción dentro del run del panel'],
+  [A + 'panel/Cierre.tsx', 'run(async () => (await f()) as Res, ok,', 'suelta(async () => (await f()) as Res, ok,', 'guardaHorario llama a la acción dentro del run del panel'],
   [A + 'panel/DireccionPanel.tsx', 'await conRed(() => direccionLeer(negocio))', 'await direccionLeer(negocio)', 'sin protección (tope'],
   ['guardianes/fragmentos/accion-protegida.json', '{', '{ "apps/web/app/panel/Panel.tsx": 2', 'baja su número'],
   [C, 'if (sinRed()) return fallo(SIN_CONEXION);', '', 'sin red no se manda nada'],

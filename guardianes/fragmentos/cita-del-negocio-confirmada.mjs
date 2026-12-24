@@ -16,18 +16,18 @@ export function citaDelNegocioConfirmada({ existsSync, falla, sinComent }) {
   /* El cuerpo de una función, hasta la siguiente. */
   const de = (T, n) => { const i = T.search(new RegExp(`function ${n}\\b`)); if (i < 0) return ""; const r = T.slice(i + 9), j = r.search(/(?:export )?(?:async )?function \w+/); return j < 0 ? r : r.slice(0, j); };
   const orden = (T, ...X) => { let k = -1; return X.every((x) => { const n = T.indexOf(x, k + 1); if (n < 0) return false; k = n; return true; }); };
-  const P = de(S, "pasarCita"), Q = de(S, "aQuien"), H = de(S, "proponerHora"), G = de(S, "agenda"), C = de(S, "cancelarCitaNegocio"), V = de(S, "salidasNegocio"), T0 = de(S, "retirarHora"), SF = `${L}citas-salidas.ts`, AB = de(lee(SF), "abrirPropuesta");
-  if (!P || !Q || !H || !G || !C || !V || !T0 || !AB) return mal(F, "faltan las acciones del negocio sobre una cita confirmada (pasar, proponer, retirar, cancelar y su vista)");
+  const P = de(S, "pasarCita"), Q = de(S, "aQuien") + de(S, "libresPara") + de(S, "pueden") + de(S, "leerEquipo"), H = de(S, "proponerHora"), G = de(S, "agenda"), C = de(S, "cancelarCitaNegocio"), V = de(S, "salidasNegocio"), T0 = de(S, "retirarHora"), SF = `${L}citas-salidas.ts`, AB = de(lee(SF), "abrirPropuesta");
+  if (!P || !de(S, "aQuien") || !H || !G || !C || !V || !T0 || !AB) return mal(F, "faltan las acciones del negocio sobre una cita confirmada (pasar, proponer, retirar, cancelar y su vista)");
 
   if (!C.includes("if (conDinero(o) && pagar !== true) return SIN_COBROS;") || !orden(C, "conDinero(o)", "status = 'cancelled'")) mal(F, "cancelar una cita con dinero de por medio pide el permiso de Cobros, antes de cambiarla");
-  if (!/const conDinero = \(o: Op\) => o\.pay === "held" \|\| \(\(o\.pay === "captured" \|\| o\.pay === "partially_refunded"\) &&/.test(S)) mal(F, "«con dinero» cuenta lo retenido y lo cobrado sin devolver");
+  if (!/const conDinero = \(o: Pick<Op, "pay" \| "amount" \| "dep" \| "refunded">\) => o\.pay === "held" \|\| \(\(o\.pay === "captured" \|\| o\.pay === "partially_refunded"\) &&/.test(S)) mal(F, "«con dinero» cuenta lo retenido y lo cobrado sin devolver");
   if (!/await devolverTodo\(o, \{[^}]*idem: llaveNegocio\(numero\), por: "business" \}\)/.test(C) || !orden(C, "if (!r.ok) return r;", "devolverTodo(")) mal(F, "si cancela el negocio se devuelve todo lo pagado (devolverTodo, después de guardar y con la llave de esa cita)");
   if (/alCancelar\(|\bcxh\b/.test(C)) mal(F, "la devolución del negocio no depende de si es tarde");
   if (!/mot\.length < 4\) return no\(/.test(C)) mal(F, "el negocio cancela con un motivo");
 
   if (!Q.includes("p.recibe && p.id !== o.mid") || !Q.includes("from staff_services s") || !Q.includes("L.filter((p) => hacen.some((h) => h.id === p.id && h.si))")) mal(F, "se pasa solo a quien recibe citas y hace ese servicio");
-  if (!Q.includes("trabaja(x, p, i, m, o.dur)") || !Q.includes("m < z.e && z.s < m + o.dur + o.buf")) mal(F, "se pasa solo a quien trabaja a esa hora y la tiene libre con su margen");
-  if (!/rubro === "salud" \|\| o\.det\?\.rubro === "pro"/.test(Q) || !Q.includes("status = 'valid' and (expires_on is null or expires_on >= $2::date)") || !Q.includes("L.filter((p) => lic.has(p.id))")) mal(F, "en Doctores y Profesionales se pasa solo a quien tiene su licencia verificada y sin vencer");
+  if (!de(S, "aQuien").includes("libresPara(E, o)") || !de(S, "libresPara").includes("pueden(E, o)") || !Q.includes("trabaja(x, p, i, m, o.dur)") || !Q.includes("m < z.e && z.s < m + o.dur + o.buf")) mal(F, "se pasa solo a quien trabaja a esa hora y la tiene libre con su margen");
+  if (!/rubro === "salud" \|\| o\.det\?\.rubro === "pro"/.test(Q) || !Q.includes("member_id is not null and status = 'valid'") || !Q.includes("L.filter((p) => E.lic.some((l) => l.id === p.id && (!l.hasta || l.hasta >= o.ymd)))")) mal(F, "en Doctores y Profesionales se pasa solo a quien tiene su licencia verificada y sin vencer");
   if (!/sillas && pagada && de === "renter"\) return nadie\(/.test(Q) || !Q.includes('!(sillas && pagada && p.kind === "renter")')) mal(F, "una cita con depósito no entra ni sale de una silla rentada");
   if (!orden(P, "await aQuien(c, o)", "sigueLibre(c, o, o.ymd, hm2m(o.hm), a)", "cambiarPersona(c,")) mal(F, "antes de pasarla se vuelve a mirar a la persona dentro del candado");
 

@@ -67,6 +67,7 @@ export type Mover = {
    ya venció no revive, y la que ya casi llega a ese tope no se mueve (quien llama lo dice antes: plazo-negocio › noCabeMover). El tiempo de respuesta
    (answer_from) no empieza otra vez si ya corría y el local está abierto: pasa a la apertura solo si ahora está cerrado, o si todavía no empezaba. */
 export async function moverHora(c: Q, x: Mover): Promise<boolean> {
+  if (!(await conQuienSePropuso(c, x))) return false;
   const at = `(($2::date + make_interval(mins => $3::int)) at time zone $4)`;
   const r = await c.query<{ id: string }>(
     `with z as materialized (select z.vence, z.abre, z.horas from operations q cross join lateral plazo_cita(q.business_id, ${at}, q.sent_at) z where q.id = $1::bigint and q.status = 'pending')
@@ -81,10 +82,27 @@ export async function moverHora(c: Q, x: Mover): Promise<boolean> {
   return true;
 }
 
-/* false: la cita ya cambió, ya empezó o ya era de esa persona. La hora, la franja y los recordatorios siguen igual. */
-export async function cambiarPersona(c: Q, x: { id: string; a: string; por: Mover["por"] }): Promise<boolean> {
-  const r = await c.query(`update operations set member_id = $2::uuid, updated_at = now()
-      where id = $1::bigint and kind = 'appointment' and status = 'confirmed' and coalesce(status_detail, '') = '' and member_id is distinct from $2::uuid`, [x.id, x.a]);
+/* 24 dic (Belleza, pieza A) · La hora que propuso el negocio puede ser con otra persona (change_proposals.proposed.member). Al aceptarla, la cita pasa a esa persona, si sigue en el equipo, recibe
+   citas y esa hora la tiene libre; si no, no se mueve nada. Con la misma persona, o cuando la hora no viene de una propuesta del negocio, no hace nada. */
+async function conQuienSePropuso(c: Q, x: Mover): Promise<boolean> {
+  const p = (await c.query<{ a: string | null; puede: boolean }>(
+    `select q.a::text, coalesce(exists (select 1 from business_members m where m.id = q.a and m.business_id = o.business_id and m.status = 'active' and m.takes_bookings and m.leaving is null)
+            and not exists (select 1 from operations z where z.member_id = q.a and z.id <> o.id and z.kind = 'appointment' and z.status in ('pending', 'confirmed') and coalesce(z.status_detail, '') not in ('done', 'noshow')
+                              and z.scheduled_at < q.en + make_interval(mins => coalesce(o.duration_min, 30) + o.buffer_min) and z.scheduled_at + make_interval(mins => coalesce(z.duration_min, 30) + z.buffer_min) > q.en), false) as puede
+       from operations o
+       cross join lateral (select p.side, p.proposed, p.status, p.answered_at from change_proposals p where p.operation_id = o.id and p.kind = 'time' order by p.id desc limit 1) p
+       cross join lateral (select nullif(p.proposed->>'member', '')::uuid as a, (($2::date + make_interval(mins => $3::int)) at time zone $4) as en) q
+      where o.id = $1::bigint and p.side = 'business' and (p.status = 'open' or (p.status = 'accepted' and p.answered_at = now()))
+        and (p.proposed->>'ymd')::date = $2::date and (p.proposed->>'m')::int = $3::int and q.a is distinct from o.member_id`, [x.id, x.ymd, x.m, x.tz])).rows[0];
+  if (!p?.a) return true;
+  return p.puede && cambiarPersona(c, { id: x.id, a: p.a, por: { evento: "reassigned", actor: "system", id: null, nota: { es: "Cambió quien atiende, con la hora aceptada", en: "Who attends changed, with the accepted time" } }, conHora: true });
+}
+
+/* false: la cita ya cambió, ya empezó o ya era de esa persona. La hora, la franja y los recordatorios siguen igual. El cliente no la eligió: puede cancelar gratis hasta que empiece (details.pasada,
+   alCancelar), salvo que venga con una hora que él mismo aceptó o que se le propone (`conHora`). */
+export async function cambiarPersona(c: Q, x: { id: string; a: string; por: Mover["por"]; conHora?: boolean }): Promise<boolean> {
+  const r = await c.query(`update operations set member_id = $2::uuid, details = case when $3::boolean then details - 'pasada' else details || '{"pasada": true}' end, updated_at = now()
+      where id = $1::bigint and kind = 'appointment' and status in ('pending', 'change_proposed', 'confirmed') and coalesce(status_detail, '') = '' and member_id is distinct from $2::uuid`, [x.id, x.a, x.conHora === true]);
   if (!r.rowCount) return false;
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [x.id, x.por.evento, x.por.actor, x.por.id, x.por.nota ? JSON.stringify(x.por.nota) : null]);
   return true;
@@ -120,7 +138,7 @@ export type Salida = {
 type ParaSalir = { status: string; detail: string | null; det: Record<string, unknown>; mins_to: number; cxh: number; conf_tarde: boolean; fin: number; nl_min: number; dep: number; pay: string | null; amount: number | null; refunded: number | null };
 export function alCancelar(o: ParaSalir): Salida {
   const conf = o.status === "confirmed", d = o.detail ?? "", road = conf && d === "road";
-  const razon = !conf ? "solicitud" : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : o.conf_tarde && o.mins_to > 0 ? "confirmo_tarde" : "tarde"; // pasada la hora ya no: no presentarse sigue costando lo mismo
+  const razon = !conf ? "solicitud" : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : o.conf_tarde && o.mins_to > 0 ? "confirmo_tarde" : o.det?.pasada === true && o.mins_to > 0 ? "confirmo_tarde" : "tarde"; // pasada la hora ya no: no presentarse sigue costando lo mismo
   const cobrado = o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
   const pierde = (razon === "tarde" || razon === "camino") && o.dep > 0 && cobrado > 0;
   // Profesionales: pasada la hora ya no se cancela; la oficina marca qué pasó, y si no atendió, está la Ayuda.

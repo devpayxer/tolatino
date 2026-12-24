@@ -36,10 +36,10 @@ const recontarFotos = (c: PoolClient, id: string) =>
   c.query(`update business_stats_cache set photo_count = (select count(*) from media where owner_kind = 'business' and owner_id = $1 and status = 'visible'), updated_at = now() where business_id = $1`, [id]);
 
 /* ── Hoy · «Cerrar por hoy» / «Abrir de nuevo» ── */
-export async function cerrarPorHoy(id: string, cerrar: boolean, huella?: string): Promise<ResHorario> {
+export async function cerrarPorHoy(id: string, cerrar: boolean): Promise<ResHorario> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
-  const g = await mirando(a, huella, async (c) => {
+  const g = await mirando(a, async (c) => {
     await c.query(
       `update businesses b set closed_on = case when $2 then (now() at time zone c.timezone)::date else null end, updated_at = now()
          from cities c where c.id = b.city_id and b.id = $1`, [a.negocio.id, !!cerrar]);
@@ -149,7 +149,7 @@ export async function logoPoner(id: string, mediaId: string | null): Promise<Res
 /* ── Horario ── Free: un tramo por día. Pro: dos. */
 /* Iglesias (Ig-1, S4): la tarjeta de una despensa dice «Hoy 9 AM a 12 PM»; si cambia el horario o un día especial, se rehace en la misma transacción. */
 const alDiaFe = async (c: PoolClient, a: Acceso) => { if (a.negocio.category_id === "NEG-FE") await (await import("@/lib/fe")).recalcularFiltrosFe(c, a.negocio.id); };
-export async function horarioGuardar(id: string, dias: DiaPanel[], huella?: string): Promise<ResHorario> {
+export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<ResHorario> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   if (!Array.isArray(dias) || dias.length !== 7) return no("Falta algún día.", "A day is missing.");
@@ -158,7 +158,7 @@ export async function horarioGuardar(id: string, dias: DiaPanel[], huella?: stri
   if (limpio.some((d) => d.on && d.two) && !(await esPro(a.negocio.id))) return no("Con Free: un horario por día. Dos tramos es de Pro.", "On Free: one window per day. Two windows are Pro.");
   const filas = aBase(limpio);
   const antes = (await db().query(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [a.negocio.id])).rows;
-  const g = await mirando(a, huella, async (c) => {
+  const g = await mirando(a, async (c) => {
     for (const f of filas) {
       await c.query(
         `insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, $3, $4::jsonb)
@@ -196,12 +196,12 @@ const FECHA = /^\d{4}-\d{2}-\d{2}$/, HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 async function hoyNegocio(id: string): Promise<string> {
   return (await db().query<{ d: string }>(`select (now() at time zone ci.timezone)::date::text as d from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [id])).rows[0]?.d ?? hoyEn();
 }
-export async function feriadoMarcar(id: string, key: string, dia: string, cierra: boolean, huella?: string): Promise<ResHorario> {
+export async function feriadoMarcar(id: string, key: string, dia: string, cierra: boolean): Promise<ResHorario> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const f = (await db().query<{ name: { es: string; en: string } }>(`select name from holiday_catalog where key = $1 and day = $2::date`, [String(key ?? ""), FECHA.test(String(dia)) ? dia : "1900-01-01"])).rows[0];
   if (!f) return no("Ese feriado no está en el calendario.", "That holiday is not on the calendar.");
-  const g = await mirando(a, huella, async (c) => {
+  const g = await mirando(a, async (c) => {
     if (cierra) {
       await c.query(`insert into special_hours (business_id, kind, date_from, date_to, closed, label, holiday_key, created_by) values ($1, 'holiday', $2::date, $2::date, true, $3::jsonb, $4, $5)
                      on conflict (business_id, holiday_key, date_from) where status = 'active' and holiday_key is not null do nothing`, [a.negocio.id, dia, JSON.stringify(f.name), key, a.yo.id]);
@@ -213,7 +213,7 @@ export async function feriadoMarcar(id: string, key: string, dia: string, cierra
   });
   return g.res;
 }
-export async function especialAgregar(id: string, x: { kind: string; desde: string; hasta: string; cerrado: boolean; a?: string; b?: string; nombre?: string }, huella?: string): Promise<ResHorario> {
+export async function especialAgregar(id: string, x: { kind: string; desde: string; hasta: string; cerrado: boolean; a?: string; b?: string; nombre?: string }): Promise<ResHorario> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const kind = ["vacation", "own", "season"].includes(String(x?.kind)) ? String(x.kind) : null;
@@ -236,7 +236,7 @@ export async function especialAgregar(id: string, x: { kind: string; desde: stri
   if (kind === "season" && (await db().query(`select 1 from special_hours where business_id = $1 and status = 'active' and kind = 'season'`, [a.negocio.id])).rowCount)
     return no("Ya tienes una temporada: quítala para poner otra.", "You already have a season: remove it to set another.");
   const label = nombre ? { es: nombre, en: nombre } : null;
-  const g = await mirando(a, huella, async (c) => {
+  const g = await mirando(a, async (c) => {
     await c.query(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges, label, created_by) values ($1, $2, $3::date, $4::date, $5, $6::jsonb, $7::jsonb, $8)`,
       [a.negocio.id, kind, d1, d2, cerrado, JSON.stringify(ranges), label ? JSON.stringify(label) : null, a.yo.id]);
     await auditar(c, a, "panel.dia_especial", null, { tipo: kind === "vacation" ? "vacaciones" : kind === "season" ? "temporada" : "día propio", desde: d1, hasta: d2, cerrado, horas: ranges.map((r) => r.join("–")).join(", ") || null });
@@ -244,11 +244,11 @@ export async function especialAgregar(id: string, x: { kind: string; desde: stri
   });
   return g.res;
 }
-export async function especialQuitar(id: string, eid: string, huella?: string): Promise<ResHorario> {
+export async function especialQuitar(id: string, eid: string): Promise<ResHorario> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   if (!/^\d{1,18}$/.test(String(eid))) return no("Ese día ya no está.", "That day is no longer there.");
-  const g = await mirando(a, huella, async (c) => {
+  const g = await mirando(a, async (c) => {
     const r = (await c.query<{ desde: string; hasta: string }>(`update special_hours set status = 'removed', removed_at = now() where id = $1::bigint and business_id = $2 and status = 'active' returning date_from::text as desde, date_to::text as hasta`, [eid, a.negocio.id])).rows[0];
     if (r) await auditar(c, a, "panel.dia_especial_quitar", { desde: r.desde, hasta: r.hasta }, null);
     await alDiaFe(c, a);

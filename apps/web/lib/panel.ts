@@ -17,6 +17,7 @@ import { estado } from "./tarjeta";
 import { licenciasPanel, licenciasEquipo } from "./licencias";
 import { videoPanel } from "@/lib/video-negocio";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
+import { LE_QUEDA_VIVO, TIPOS_VIVOS } from "./lo-vivo";
 
 /* Panel del negocio: quién entra. El servidor decide en cada lectura y cada cambio: la persona tiene que ser miembro
    activo del negocio (dueño, o equipo con acceso a esa parte del panel). Nunca se confía en lo que diga la pantalla. */
@@ -51,7 +52,7 @@ export async function primeraSeccion(acc: Acceso): Promise<string> {
   const p = acc.partes;
   if (puedeParte(p, "page")) return "";
   const b = (await db().query<{ vende: boolean; evt: boolean; dlv: boolean }>(
-    `select b.modules_on && $2::text[] as vende, coalesce(c.allowed_modules ? 'eventos', false) as evt,
+    `select b.modules_on && $2::text[] or ${LE_QUEDA_VIVO("b")} as vende, coalesce(c.allowed_modules ? 'eventos', false) as evt,
             (b.category_id in ('NEG-FOOD', 'NEG-MERC') and 'pedidos' = any(b.modules_on)) as dlv
        from businesses b left join categories c on c.id = b.category_id where b.id = $1`, [acc.negocio.id, VENDE])).rows[0];
   if (puedeParte(p, "ord") && b?.vende) return "/hoy";
@@ -117,7 +118,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   if (!acc.soloVer) await (await import("./suscripcion")).procesar(id).catch(() => undefined);
   const b = (await db().query<{
     id: string; name: string; cat: string; city: string; ciudad: string; ciudad_on: boolean; status: string; plan: string; verified: boolean; review_count: number;
-    attrs: Record<string, any>; items: number; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; from_home: boolean; mods: string[]; evt_aplica: boolean; compa_lee: boolean; pausa_cot: string | null; pausa_staff: string | null;
+    attrs: Record<string, any>; vivo: string[]; items: number; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; from_home: boolean; mods: string[]; evt_aplica: boolean; compa_lee: boolean; pausa_cot: string | null; pausa_staff: string | null;
     email_ok: boolean; owner: string | null; tz: string; dow: number; hm: string; hoy: string; hora: number; open: boolean; closed_today: boolean; created: string;
     status_reason: string | null; temp_until: string | null; temp_reason: string | null; admin_edits: Record<string, unknown>; phone: string | null; owner_phone: string | null;
     email: string | null; sello: string | null; sello_note: string | null; reclamo_aviso: string | null; sub_until: string | null; sub_days: number | null; sub_used: boolean;
@@ -128,7 +129,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
             -- C-018 · El promedio de lo que vende (módulo principal, solo lo visible) para sugerir su nivel de precio (lib/precio-nivel.ts); solo con «Tu página» ($2).
             case when $2::boolean then (select round(avg(i.price_cents))::int from items i where i.business_id = b.id and i.module = (case when b.category_id = 'NEG-FOOD' then 'menu' when b.category_id in ('NEG-TIENDA', 'NEG-MERC') then 'shop' else 'svc' end)
                 and i.removed_at is null and i.sell and i.status = 'live' and i.price_cents > 0) end as precio_prom,
-            b.operation as op, b.works_from_home as from_home, b.modules_on as mods,
+            b.operation as op, b.works_from_home as from_home, b.modules_on as mods, ${TIPOS_VIVOS("b")} as vivo,
             b.modules_off->'cot'->>'reason' as pausa_cot, b.modules_off->'staff'->>'reason' as pausa_staff,
             coalesce((select cc.allowed_modules ? 'eventos' from categories cc where cc.id = b.category_id), false) as evt_aplica,
             coalesce(u.email_verified, false) as email_ok, u.first_name as owner, c.timezone as tz,
@@ -189,7 +190,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
 
   const pro = b.plan === "pro", c = cfg(b.cat), itemsW = (c.items ?? ["servicios", "services"]) as [string, string];
   const items = b.items; // E-1, CA-2a · SERVICIOS_CONTADOS (lib/visible-publico.ts): una categoría con catalog_on y filas cuenta las visibles con precio; lo demás, el JSON
-  const sells = b.mods.some((m) => VENDE.includes(m));
+  const sells = b.mods.some((m) => VENDE.includes(m)) || b.vivo.length > 0; // regla 6: con algo vivo, Hoy y Clientes siguen aunque el módulo esté apagado
   const equipo: Persona[] = miembros.rows.map((m) => ({
     id: m.id, kind: m.kind, st: m.status === "active" ? "ok" : m.status === "invited" ? "inv" : m.status === "requested" ? "req" : "gone",
     name: m.display_name, role: m.role, photo: m.photo_url, langs: m.languages, sp: m.specialties ?? [], bio: m.bio, wk: m.weekly_schedule, same: m.same_as_business_hours,
@@ -260,7 +261,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // 9n-23 · Vista del equipo (solo lectura): el aviso arriba, «Guardar» apagado y la dirección leída aquí (la pantalla de Dirección y mapa la pide
     // con una acción que exige ser miembro del negocio).
     soloVer: !!acc.soloVer, dirEquipo: acc.soloVer ? await (await import("./direccion-negocio")).direccionNegocio(id) : null,
-    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica, compaReservado: b.compa_lee !== true,   // Seguridad · S-36 · El Compa no contesta sus Mensajes: el panel no lo ofrece
+    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, vivo: b.vivo, mods: b.mods, evtAplica: b.evt_aplica, compaReservado: b.compa_lee !== true,   // Seguridad · S-36 · El Compa no contesta sus Mensajes: el panel no lo ofrece
     // IV (POR-7) · Si puede cobrar algo en la app, qué cobra, si su cuenta ya cobra y si quien mira maneja Cobros. De aquí salen la pestaña «Cobros con tarjeta»,
     // «Lo que falta» de Hoy y «esperando tu cuenta de cobro» donde se pone un depósito. Solo un sí o no: ni la cuenta ni el banco viajan.
     cobro: await cobroDelPanel(id, b.cat, b.mods, pro, pay && !acc.soloVer),

@@ -8,6 +8,8 @@ import { citaPagoLocal, type Cierre } from "@/lib/cita-cierre";
 import { cancelarCitaNegocio, horasNegocio, pasarCita, proponerHora, retirarHora, salidasNegocio, type HorasNegocio, type SalidasNegocio } from "@/lib/citas-negocio";
 import type { DevCuenta } from "@/lib/devolucion-cancelar";
 import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
+import { alFreno, Freno } from "@/lib/cierre-citas";
+import { frenoPersona } from "@/lib/fuera-de-horario";
 import type { Res } from "./acciones";
 
 /* Citas desde el panel (Hoy, Clientes y el detalle): Confirmar / Otra hora / No puedo; Llegó / No llegó / Terminada;
@@ -40,11 +42,12 @@ export async function citaResponder(id: string, numero: string, paso: PasoCita, 
   if (fin?.pago != null && !esComoPago(fin.pago)) return no("Elige cómo te pagó.", "Choose how they paid.");
   const ci: Cierre | null = fin ? { pago: fin.pago ?? null, final: fin.final == null ? null : Number(fin.final) } : null;
   const r = await citaPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, async (c) => {
+    if (paso === "confirmar") { const f = await frenoPersona(c, a.negocio.id, String(numero)); if (f) throw new Freno(f); } // no se confirma a nombre de quien ya no está
     // La auditoría dice lo que quedó escrito, no lo que mandó la pantalla (un precio que no aplica o un pago sin nada por pagar no se guardan).
     const q = cierra ? (await c.query<{ total: number; como: ComoPago | null }>(`select total_cents as total, local_paid as como from operations where business_id = $1 and number = $2 and kind = 'appointment'`, [a.negocio.id, String(numero)])).rows[0] : null;
     await auditar(c, a, `cita.${paso === "noseguro" ? "por_decidir" : paso}`, // sin decir que es por su seguro
       { cita: numero, estado: PASO_L[paso], ...(q ? { ...(a.negocio.category_id === "NEG-SALUD" ? {} : { total_cents: q.total }), ...(q.como ? { pago: comoPagoL(true)[q.como] } : {}) } : {}) });
-  }, mi, ci);
+  }, mi, ci).catch(alFreno);
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
 }

@@ -14,7 +14,9 @@ import { puedeGratis } from "@/lib/oficios-texto";
 import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
 import type { OpcionSvc } from "@/lib/servicios";
 import { accesoPanel, type Acceso } from "@/lib/panel";
+import type { ListaFuera } from "@/lib/cierre-txt";
 import type { Res } from "./acciones";
+import { mirando } from "./mirando";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
@@ -25,17 +27,22 @@ import { depositoCita } from "@/lib/monto";
 import { PLANTILLA_MENSUAL } from "@/lib/visible-publico";
 import { plazoCitaH } from "@/lib/plazos-cita";
 
-async function hacer(id: string, fn: (c: PoolClient, a: Acceso, cat: string) => Promise<Res | null>): Promise<Res & { id?: string }> {
+type ConDentro = Res & { id?: string; dentro?: ListaFuera };
+/* `mira`: el cambio puede dejar citas sin resolver (ocultar un servicio): pasa por la puerta (mirando.ts). */
+async function hacer(id: string, fn: (c: PoolClient, a: Acceso, cat: string) => Promise<Res | null>, mira = false): Promise<ConDentro> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof id === "string" ? await accesoPanel(id, "cat") : null;
   if (!a) return SIN_ACCESO;
-  return tx(async (c) => {
+  const todo = async (c: PoolClient): Promise<Res> => {
     const cat = (await c.query<{ cat: string }>(`select category_id as cat from businesses where id = $1`, [a.negocio.id])).rows[0]?.cat ?? "";
     if (!rubroDe(cat)) return no("Esto es para talleres y servicios del hogar.", "This is for auto shops and home services.");
     const r = await fn(c, a, cat);
     if (!r || r.ok) await recalcularFiltros(c, a.negocio.id);
     return r ?? { ok: true };
-  });
+  };
+  if (!mira) return tx(todo);
+  const g = await mirando(a, todo);
+  return g.r.ok ? { ...g.r, ...g.res } : g.r;
 }
 async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown, after: unknown) {
   await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, 'business', $3, $4, $5::jsonb, $6::jsonb)`,
@@ -48,7 +55,7 @@ export type OficioForm = { name: string; en: string; desc: string; descEn: strin
   subcategory_id?: string | null; template_id?: string | null;
   /* CZ (0531, 0536) · El dueño lo marcó «Gratis» (las formas de GRATIS_K). Sin el campo, al editar se conserva. */
   gratis?: boolean };
-export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm): Promise<Res & { id?: string }> {
+export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm): Promise<ConDentro> {
   let nuevoId: string | undefined;
   const r = await hacer(negocio, async (c, a, cat) => {
     const name = txt(p?.name, 50), en = txt(p?.en, 50), desc = txt(p?.desc, 140), descEn = txt(p?.descEn, 140);
@@ -146,7 +153,7 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     }
     await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, cobra: x.k, precio: usd(x.cents), ...(gratis ? { gratis: true } : {}), dura: x.a.days ? `${x.a.days[0]}–${x.a.days[1]} días` : x.dur ? `${x.dur} min` : "—", ...(sub ? { especialidad: sub } : {}) });
     return null;
-  });
+  }, true);
   return { ...r, id: nuevoId };
 }
 

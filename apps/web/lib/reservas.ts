@@ -770,6 +770,20 @@ export async function horasMesaNegocio(negocio: string, numero: string, i: numbe
   return { dias: L.map((z, k) => { const ymd = fecha(A.x.hoy, k); return { i: k, ymd, dow: dowDe(ymd), num: String(Number(ymd.slice(8))), off: !z.some((h) => h.free) }; }), sl, sig: prox ? { i: k1, m: prox.m } : null };
 }
 
+/* Pieza A · La primera hora con mesa para esa reservación, de la suya en adelante, que no esté en `dadas` («ymd:m»). Solo mira: proponerMesa lo vuelve a comprobar. */
+export async function primeraMesa(negocio: string, numero: string, dadas: Set<string>): Promise<{ ymd: string; m: number } | { no: Bi }> {
+  if (!NUM_MESA.test(numero) || soloLectura()) return { no: (YA_CAMBIO as { msg: Bi }).msg };
+  const c = db(), o = await mesaDelNegocio(c, negocio, numero, false);
+  if (!o) return { no: (NO_ES as { msg: Bi }).msg };
+  const n = await noPropone(c, o), A = n ? null : await agendaMesa(c, negocio, o);
+  if (!A) return { no: n ?? textoParte("negocio", "negocio") };
+  for (let k = 0; k < A.x.s.maxD; k++) {
+    const ymd = fecha(A.x.hoy, k), h = ymd < o.ymd ? null : A.libres(k).find((z) => z.free && (ymd > o.ymd || z.m > hm2m(o.hm)) && !dadas.has(`${ymd}:${z.m}`));
+    if (h) return { ymd, m: h.m };
+  }
+  return { no: { es: "No hay una hora con mesa en los próximos días.", en: "There is no time with a table in the coming days." } };
+}
+
 /* La ÚNICA que guarda la hora que propone el restaurante. El plazo, que contesta el cliente: las horas de las citas (Configuración · cita_prop_h) o, con «Otra hora» desde la lista
    (`corta`), los 15 minutos que dice su aviso; y nunca después de la hora propuesta ni, en la confirmada, de la que tiene. Se copia aquí: cambiar la Configuración no lo toca. */
 async function abrirPropuestaMesa(c: Q, p: { id: string; ymd: string; m: number; area: string; tz: string; actorId: string; corta?: boolean }): Promise<Limite> {

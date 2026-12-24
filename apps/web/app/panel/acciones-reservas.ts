@@ -73,16 +73,15 @@ export async function mesaCancelar(id: string, numero: string, motivo: string): 
   return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 
-export async function reservasModulo(id: string, on: boolean): Promise<Res> {
+export async function reservasModulo(id: string, on: boolean): Promise<ResHorario> {
   const a = await entrar(id, "cat");
   if (!a) return SIN_ACCESO;
-  await tx(async (c) => {
+  return (await mirando(a, async (c) => {
     await c.query(
       `update businesses set modules_on = case when $2 then array(select distinct x from unnest(modules_on || array['rsv']) x) else array_remove(modules_on, 'rsv') end, updated_at = now() where id = $1`,
       [a.negocio.id, !!on]);
     await auditar(c, a, on ? "reservas.encender" : "reservas.apagar", null, { modulo: "Reservaciones", estado: on ? "Encendido" : "Apagado" });
-  });
-  return { ok: true };
+  })).res;
 }
 
 export type AjustesIn = {
@@ -90,7 +89,7 @@ export type AjustesIn = {
   sv: Record<string, { on: boolean; f: number; t: number }>; auto: boolean; tol: number; cxH: number; minH: number; maxD: number; resp: number;
 };
 const AREAS = ["salon", "terraza", "barra"], TURNOS = ["almuerzo", "cena"];
-export async function reservasAjustes(id: string, d: AjustesIn, huella?: string): Promise<ResHorario> {
+export async function reservasAjustes(id: string, d: AjustesIn): Promise<ResHorario> {
   const a = await entrar(id, "cat");
   if (!a) return SIN_ACCESO;
   const ar = Object.fromEntries(AREAS.map((k) => {
@@ -110,7 +109,7 @@ export async function reservasAjustes(id: string, d: AjustesIn, huella?: string)
     dur: pick(d.dur, [60, 90, 120], 90), auto: !!d.auto, tol: pick(d.tol, [10, 15, 20, 30], 15), cxH: pick(d.cxH, [1, 2, 4, 24], 2), minH: pick(d.minH, [1, 2, 24], 1),
     maxD: pick(d.maxD, [7, 14, 30], 14), resp: pick(d.resp, [5, 10, 15, 30], 10),
   };
-  const g = await mirando(a, huella, async (c) => {
+  const g = await mirando(a, async (c) => {
     await c.query(
       `insert into reservation_settings (business_id, areas, join_tables, join_max, walk_in, dur_min, days, periods, auto_confirm, hold_min, cancel_free_h, min_ahead_h, max_days, reply_min)
        values ($1, $2::jsonb, $3, $4, $5, $6, $7::smallint[], $8::jsonb, $9, $10, $11, $12, $13, $14)
@@ -124,7 +123,7 @@ export async function reservasAjustes(id: string, d: AjustesIn, huella?: string)
 }
 
 /* Días sin reservaciones: cerrar un día, un turno o un área (y quitar el cierre). */
-export async function reservasBloqueo(id: string, p: { dia?: string; turno?: string; area?: string; quitar?: string }, huella?: string): Promise<ResHorario> {
+export async function reservasBloqueo(id: string, p: { dia?: string; turno?: string; area?: string; quitar?: string }): Promise<ResHorario> {
   const a = await entrar(id, "cat");
   if (!a) return SIN_ACCESO;
   if (p?.quitar) {
@@ -138,7 +137,7 @@ export async function reservasBloqueo(id: string, p: { dia?: string; turno?: str
   }
   const dia = String(p?.dia ?? ""), turno = String(p?.turno ?? "all"), area = String(p?.area ?? "all");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !["all", "almuerzo", "cena"].includes(turno) || !["all", ...AREAS].includes(area)) return no("Elige el día, el turno y el área.", "Pick the day, shift and area.");
-  const g = await mirando(a, huella, async (c) => {
+  const g = await mirando(a, async (c) => {
     const ok = await c.query(
       `insert into reservation_blocks (business_id, day, period, area, created_by)
        select $1, $2::date, $3, $4, $5 from businesses b join cities c on c.id = b.city_id where b.id = $1 and $2::date >= (now() at time zone c.timezone)::date returning id`,
