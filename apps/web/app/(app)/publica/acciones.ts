@@ -3,24 +3,25 @@ import { TOPE_SUBS } from "@/lib/especialidades-comun";
 import { claveAmenidad } from "@/lib/amenidades";
 import { confianzaDelAlta } from "@/lib/confianza";
 import { SIN_ABOGADO } from "@/lib/catalogo-sub";
+import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
 import { puntoFinal, sugerir } from "@/lib/direcciones";
 import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
 import { anotarReferido, codigoPermitido, codigoVivo } from "@/lib/crecimiento/promotores";
 import { ubicacion } from "@/lib/ubicacion";
-import { falta, guardadas, cocinaCasa, daysOf, derive, descEs, horasDe, items as itemsDe, needZone, ok as okPaso, opOf, limpiasC1, plantillaHoras, SEQ, zoneOf, type Borrador, type PlantillaCat } from "./logica";
+import { falta, precioMal, pesos, guardadas, cocinaCasa, daysOf, derive, descEs, horasDe, items as itemsDe, needZone, ok as okPaso, opOf, limpiasC1, plantillaHoras, SEQ, zoneOf, type Borrador, type PlantillaCat } from "./logica";
 import { evento } from "@/lib/eventos";
 import { ACEPTABLES, aceptarEn, contextoAceptar } from "@/lib/legal";
 import { altaAuto, AltaAutoNo, datosAlta } from "@/lib/onb/alta-auto";
 import { asegurarTarifa } from "@/lib/tarifa";
 import { herramientaAplicar } from "@/lib/oficios";
-import type { PoolClient } from "pg";
 import { nacerSalud } from "@/lib/salud-pro";
 import { altaCatalogo, AltaCatNo, catalogoOn, datosAltaCat } from "@/lib/onb/alta-catalogo";
 import { guardarTrans, recalcularFiltrosTrans } from "@/lib/transporte";
 import { sigueDe } from "@/lib/onb/alta-sigue";
 import { aplicarRespuestas } from "@/lib/onb/alta-respuestas";
 import { altaLista } from "@/lib/onb/alta-lista";
+import { revisarEscritos, type Revisado } from "@/lib/escrito-a-mano";
 import { controlAlta } from "@/lib/onb/sugerencias";
 import { CHIP_ESP, zonaAuto, type Sigue } from "@/lib/onb/alta-auto-comun";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
@@ -131,6 +132,22 @@ export async function anfitriones(q: string, cat: string | null) {
   return r.rows.map((x) => ({ id: x.id, name: x.name, addr: (x.address ?? "").replace(/, Hazleton.*$/i, ""), foto: x.foto }));
 }
 
+/* El punto de la dirección del alta: uno solo para publicar y para avisar en E1. Null = no se ubica; «otro» = está en otro estado que su ciudad (0788). */
+async function puntoDelAlta(c: { query: PoolClient["query"] }, centro: { lat: number; lng: number; state: string }, x: { addr: string; zip?: unknown; pin?: unknown }): Promise<{ lat: number; lng: number; estado: string | null } | "otro" | null> {
+  const zip = /^\d{5}$/.test(String(x.zip ?? "")) ? String(x.zip) : null;
+  const pin = Array.isArray(x.pin) && x.pin.length === 2 ? { lat: Number(x.pin[0]), lng: Number(x.pin[1]) } : null;
+  if (zip) { const u = await puntoFinal(c, x.addr, zip, pin); return u.error ? null : u.estado && u.estado !== centro.state ? "otro" : u.lat != null && u.lng != null ? { lat: u.lat, lng: u.lng, estado: u.hallada ? u.estado : null } : null; }
+  const s = (await sugerir(x.addr, { lat: centro.lat, lng: centro.lng, estado: centro.state }, 1))[0];
+  return s && s.calidad !== "calle" && s.estado === centro.state ? { lat: s.lat, lng: s.lng, estado: s.estado } : null;
+}
+/* E1 · ¿La dirección que escribió se ubica? (con la misma regla de publicar). Sin sesión o corta, no se avisa nada. */
+// solo lectura
+export async function direccionSeUbica(addr: string, zip: string | null, pin: [number, number] | null): Promise<boolean> {
+  const a = String(addr ?? "").replace(/\s+/g, " ").trim().slice(0, 120), me = a.length >= 4 ? await yo() : null;
+  if (!me) return true;
+  return !!(await puntoDelAlta(db(), (await ubicacion(me)).c, { addr: a, zip, pin }));
+}
+
 /* ── Publicar ── El servidor vuelve a pasar TODAS las reglas del diseño (las mismas de la pantalla, lib/onb + logica) y
    crea el negocio en una sola transacción: negocio, plan Pro de prueba, dueño, horario, fotos (pasan de la persona al
    negocio) y, si renta espacio, la solicitud al local. Nada se borra: el borrador queda completado. */
@@ -169,7 +186,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const corto = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
   const d = { ...dIn, name: corto(dIn.name, 48), addr: corto(dIn.addr, 120), ref: corto(dIn.ref, 50), joinName: corto(dIn.joinName, 60),
     subs: (Array.isArray(dIn.subs) ? dIn.subs : []).slice(0, TOPE_SUBS).map((s) => corto(s, 80)),
-    cust: (Array.isArray(dIn.cust) ? dIn.cust : []).slice(0, 60).map((c) => ({ n: corto(c?.n, 60), p: Math.max(0, Math.min(1e6, Number(c?.p) || 0)), u: "fijo", dur: 0 })).filter((c) => c.n.length >= 2),
+    cust: (Array.isArray(dIn.cust) ? dIn.cust : []).slice(0, 60).map((c) => ({ n: corto(c?.n, 60), p: typeof c?.p === "string" ? c.p.slice(0, 20) : Number(c?.p ?? 0), u: "fijo", dur: 0 })).filter((c) => c.n.length >= 2),
     join: typeof dIn.join === "string" && /^[a-z0-9-]{2,80}$/.test(dIn.join) ? dIn.join : null } as Borrador;
   // 9n · La categoría tiene que estar activa en la ciudad de quien publica (Super Admin › Catálogo › activa por ciudad) y, si no tocó su
   // horario, empieza con la plantilla del Catálogo (la misma que vio en la pantalla).
@@ -185,6 +202,8 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   d.altaCat = catOn; // lo decide el servidor (nunca lo que mande la pantalla): D1 lo revisa okAuto y, al publicar, altaCatalogo con la base
   d.own = d.cat ? limpiasC1(d) : {}; // solo respuestas que la pregunta ofrece, y solo de las preguntas que se le hacen
   d.control = d.cat ? (await controlAlta([d.cat]))[d.cat] : undefined; // igual: qué sugerencias están retenidas lo dice la base, nunca la pantalla
+  const malP = precioMal(d); // un precio mal escrito se dice; antes contaba $0
+  if (malP) return no(malP.es, malP.en, "D1");
   for (const p of SEQ) if (!okPaso(p, d)) return no(falta(p, d)!.es, falta(p, d)!.en, p);
   // Br-2 · Bienes Raíces: el nombre y lo que escribe a mano siguen la ley de vivienda justa desde el alta; cada uno vuelve a su paso.
   if (d.cat === "NEG-INMUEBLE") {
@@ -230,7 +249,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const nombreYo = [me.first_name, me.last_name].filter(Boolean).join(" ") || me.nick || "Dueño";
   const minutos = d.t0 ? Math.max(1, Math.round((Date.now() - Number(d.t0)) / 60000)) : 0;
   const acepta = await contextoAceptar();
-  let id: string, creados = 0;
+  let id: string, creados = 0, escritos: Revisado["ocultos"] = [];
   try { // E-1 · fuera del de las fotos: «ya publicado» (otro toque) y el alta de Auto que no se pudo hacer (todo se deshizo)
   try { id = await tx(async (c) => {
     // E-1 (cambio 11) · Un candado por persona: dos toques de «Publicar» no crean dos negocios; el segundo ve el primero y lo devuelve.
@@ -261,12 +280,8 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     // 9m · El punto del negocio (L49 (1), decisión AC): la dirección elegida con su código postal (la casa, el tramo o la calle) y el pin que ajustó;
     // sin código postal, la primera sugerencia con número de su estado cerca del centro de su ciudad. Sin punto, no sale como pin (como antes).
     if ((op !== "casa" || conBase) && op !== "truck" && d.addr.trim().length >= 4) {
-      const zip = /^\d{5}$/.test(String(dIn.zip ?? "")) ? String(dIn.zip) : null;
-      const pin = Array.isArray(dIn.pin) && dIn.pin.length === 2 ? { lat: Number(dIn.pin[0]), lng: Number(dIn.pin[1]) } : null;
-      let pt: { lat: number; lng: number; estado: string | null } | null = null, otro = false;
-      if (zip) { const u = await puntoFinal(c, d.addr, zip, pin); otro = !u.error && !!u.estado && u.estado !== loc.c.state; if (!u.error && u.lat != null && u.lng != null) pt = { lat: u.lat, lng: u.lng, estado: u.hallada ? u.estado : null }; }
-      else { const s = (await sugerir(d.addr, { lat: loc.c.lat, lng: loc.c.lng, estado: loc.c.state }, 1))[0]; if (s && s.calidad !== "calle" && s.estado === loc.c.state) pt = { lat: s.lat, lng: s.lng, estado: s.estado }; }
-      if (otro) throw new AltaCatNo("Esa dirección está en otro estado que tu ciudad. Todavía no podemos cobrar bien ahí: escríbele a Soporte.", "That address is in a different state than your city. We can’t charge correctly there yet: write to Support.", "E1"); // 0788 · la base también lo corta
+      const pt = await puntoDelAlta(c, loc.c, { addr: d.addr, zip: dIn.zip, pin: dIn.pin });
+      if (pt === "otro") throw new AltaCatNo("Esa dirección está en otro estado que tu ciudad. Todavía no podemos cobrar bien ahí: escríbele a Soporte.", "That address is in a different state than your city. We can’t charge correctly there yet: write to Support.", "E1"); // 0788 · la base también lo corta
       // H-3 · Un oficio a domicilio sin punto no se publica callado: sin él no se sabe hasta dónde llega. Se dice y se corrige ahí mismo.
       if (hogarCasa && !pt) throw new AltaCatNo("No encontramos tu punto base en el mapa. Revisa la calle, el número y el código postal, o toca «Usar mi ubicación».", "We could not find your home base on the map. Check the street, number and ZIP code, or tap “Use my location”.", "E1");
       if (pt) await c.query(`update businesses set geo = st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, state = coalesce(state, $4::text) where id = $1`, [slug, pt.lng, pt.lat, pt.estado]); // 0782 · el taller a domicilio no guarda dirección: su estado lo pone el servidor
@@ -325,7 +340,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
         tiene: Array.isArray(own0.has) ? (own0.has as unknown[]).map(String) : [] });
     }
     // CA-5 · Otra categoría encendida: sus sugeridos y lo que agregó, filas reales sin precio y sin vender (el mismo alta común).
-    if (catOn) creados = await altaCatalogo(c, { cat: d.cat!, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? "local", tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n, p: Number(x.p) || 0 })) });
+    if (catOn) creados = await altaCatalogo(c, { cat: d.cat!, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? "local", tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n, p: pesos(x.p) })) });
     // PR-2a F · Profesionales con el catálogo apagado: lo de la lista son servicios de verdad, con su precio y sin vender (pro_servicios_de_alta, 1185 y 1321), también lo que el catálogo retiene.
     if (deAlta) {
       creados = (await c.query<{ n: number }>(`select pro_alta_con_lista($1, $2::jsonb) as n`, [slug, JSON.stringify([...its, ...guardadas(d)].map((it) => ({ name: it.n[0], ne: it.n[1], price: Number(it.p) || 0, unit: it.u || "fijo", dur: Number(it.dur) || 0, desc: descEs(it) })))])).rows[0]?.n ?? 0;
@@ -339,8 +354,10 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
       await c.query(`insert into fiesta_settings (business_id, deposit_cents, updated_by) values ($1, $2, $3) on conflict (business_id) do nothing`, [slug, dep * 100, me.id]);
     }
     if (d.cat && !auto && !catOn && !deAlta) creados = await altaLista(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, its: [...its, ...guardadas(d).map((it) => ({ ...it, ret: true }))].map((it) => ({ ret: "ret" in it, n: it.n, u: it.u, p: Number(it.p) || 0, dur: Number(it.dur) || 0, desc: descEs(it), cust: !!it.cust, bind: it.bind, oc: !!it.oc })), resp: d.own });
+    // 1146 (IX) · Lo que escribió él («Agregar otro»), contra el catálogo: la misma función que el panel. Lo que lo dice tal cual queda oculto y se le avisa.
+    if (d.cust.length) escritos = (await revisarEscritos(c, slug, (await c.query<{ id: string }>(`select id::text from items where business_id = $1 and template_id is null and name->>'es' = any($2::text[])`, [slug, d.cust.map((x) => x.n)])).rows.map((x) => x.id))).ocultos;
     // Lo que contestó en el paso 2, en la herramienta de su categoría (lib/onb/alta-respuestas.ts): su página y su panel lo dicen desde el primer minuto.
-    if (d.cat) await aplicarRespuestas(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, resp: d.own });
+    if (d.cat) await aplicarRespuestas(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? null, resp: d.own });
     if (d.cat === "NEG-HOGAR") await confianzaDelAlta(c, slug, me.id, dv.cx); // H-3 · su seguro y su garantía, como declarados
     // TR-2 (regla 6) · «Asiento de niño» del alta queda encendido de verdad (Tu herramienta, la reserva y el filtro), y los filtros salen de lo guardado.
     if (d.cat === "NEG-TRANS") {
@@ -356,6 +373,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     return slug;
   }); } catch (e) { if (e instanceof FotoNoAdjunta) return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again.", "F1"); throw e; }
   } catch (e) { if (e instanceof YaPublicado) return publicadoDe(me.id); if (e instanceof AltaAutoNo || e instanceof AltaCatNo) return no(e.es, e.en, e.paso); throw e; }
+  for (const x of escritos.slice(0, 3)) await (await import("@/lib/avisos")).avisarNegocio(id, "biz_mano_espera", { item: `«${x.nombre}»` }, { href: `/panel/${id}/vendes` }).catch(() => undefined);
   await evento("publicar_negocio", { ref: id, ciudad: loc.ciudad, userId: me.id, props: { cat: d.cat } });
   // 9n-2 · Quien pidió rentar un espacio: el dueño se entera (Lo que te avisamos › Equipo) para aceptarlo o no desde Tu página › Equipo.
   if (op === "rento" && d.join) await (await import("@/lib/avisos")).avisarNegocio(d.join, "biz_equipo_pide", { nombre: d.name }, { href: `/panel/${d.join}/pagina/equipo`, ref: ["business", d.join] });

@@ -143,6 +143,16 @@ export async function registrarRetencion(c: Q, x: { opId: string; userId: string
   await c.query(`update payment_methods set is_default = (stripe_pm_id = $2) where user_id = $1 and status = 'active' and exists (select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2)`, [x.userId, x.pm]);
 }
 
+/* COM-24 · Una tarjeta guardada que el banco rechazó y nunca ha pagado nada no queda elegida para la próxima: sigue en la lista, y pasa a serlo la última que sí pagó (si hay). */
+export async function tarjetaRechazada(userId: string, pm: string): Promise<void> {
+  await qAcceso({ usuario: userId }, `with mala as (select user_id from payment_methods m where m.user_id = $1::uuid and m.stripe_pm_id = $2 and m.status = 'active' and m.is_default
+        and not exists (select 1 from payments p where p.user_id = m.user_id and p.payment_method = m.stripe_pm_id and p.status <> 'failed')),
+      buena as (select m.id from payment_methods m where m.user_id = $1::uuid and m.stripe_pm_id <> $2 and m.status = 'active'
+        and exists (select 1 from payments p where p.user_id = m.user_id and p.payment_method = m.stripe_pm_id and p.status <> 'failed') order by m.id desc limit 1)
+    update payment_methods m set is_default = coalesce(m.id = (select id from buena), false) where m.user_id = $1::uuid and m.status = 'active' and exists (select 1 from mala)`, [userId, pm])
+    .catch((e) => console.error(`[cobro] la tarjeta rechazada sigue como predeterminada: ${String((e as Error)?.message ?? e).slice(0, 160)}`));
+}
+
 async function evento(c: Q, opId: string, kind: string, note: { es: string; en: string }) {
   await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, $2, 'system', $3::jsonb)`, [opId, kind, JSON.stringify(note)]);
 }
@@ -1489,7 +1499,7 @@ export async function pagoDe(opId: string, quien: Acceso): Promise<PagoVista | n
 /* Panel › Cobros (DASH-COBROS): la cuenta de cobro, lo de esta semana (lunes a domingo) y los últimos cobros con tarjeta. */
 export type CobrosPanel = {
   modo: "stripe" | "simulador" | "apagado";
-  cuenta: { estado: "none" | "pending" | "enabled" | "restricted"; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; simulado: boolean };
+  cuenta: { estado: "none" | "pending" | "enabled" | "restricted"; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; simulado: boolean; anterior?: boolean; dueno?: boolean; protegida?: boolean };
   /* 0313 · arrastre: lo que quedó debiendo de semanas anteriores (lo cubierto de viajes pasó lo cobrado) y se descuenta este martes; pasa: lo que esta
      semana todavía no alcanza a pagar y se descuenta el martes siguiente. Nunca se pierde: neto = max(0, lo de la semana − arrastre). */
   /* BO · servicio: el cargo de servicio + pedido pequeño que pagaron los clientes con tarjeta (de To'Latino, no del negocio, no es comisión): va dentro de lo
@@ -1528,13 +1538,13 @@ export async function arrastreDeViajes(negocio: string): Promise<number> {
           sem as (select g as ini from p0, w, generate_series(p0.ini, w.ini - interval '1 week', interval '1 week') g where p0.ini is not null),
           pg as (select date_trunc('week', p.captured_at at time zone c.tz) as ini, sum(p.amount_cents)::bigint as cob, sum(kt.dev)::bigint as dev,
                         sum(p.fee_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents)::bigint as com
-                   from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, p0, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.transfer_group is null
+                   from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, p0, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.transfer_group is null and not cuenta_de_dueno_anterior($1, p.cuenta_cobro)
                     and p.captured_at at time zone c.tz >= p0.ini and p.captured_at at time zone c.tz < w.ini group by 1),
           lv as (select date_trunc('week', l.created_at at time zone c.tz) as ini, sum(case when l.kind = 'cover' then l.amount_cents else -l.amount_cents end)::bigint as via
-                   from business_trip_ledger l, c, w where l.business_id = $1 and l.created_at at time zone c.tz < w.ini group by 1),
+                   from business_trip_ledger l, c, w where l.business_id = $1 and (not (select negocio_tuvo_otro_dueno($1)) or not operacion_de_dueno_anterior($1, l.operation_id)) and l.created_at at time zone c.tz < w.ini group by 1),
           dd as (select date_trunc('week', r.created_at at time zone c.tz) as ini, sum(case r.kind when 'return' then -r.amount_cents else r.amount_cents end)::bigint as dd
                    from drive_recoveries r, c, w where r.business_id = $1 and (r.kind in ('reverse', 'return') or (r.kind = 'refund_share' and (exists (select 1 from drive_recovery_results z where z.recovery_id = r.id and z.outcome = 'done') or (exists (select 1 from refunds k where k.id = r.refund_id and k.status = 'done') and not exists (select 1 from drive_recovery_results z where z.recovery_id = r.id and z.code <> all ($2::text[]))))))
-                    and r.created_at at time zone c.tz < w.ini group by 1)
+                    and r.created_at at time zone c.tz < w.ini and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(r.operation_id)) group by 1)
      select (coalesce(pg.cob, 0) - coalesce(pg.dev, 0) - coalesce(pg.com, 0) - coalesce(lv.via, 0) - coalesce(dd.dd, 0))::int as neto
        from sem left join pg on pg.ini = sem.ini left join lv on lv.ini = sem.ini left join dd on dd.ini = sem.ini order by sem.ini`, [negocio, [...SIN_RESPUESTA]])).rows;
   let arrastre = 0;
@@ -1552,13 +1562,15 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
        select count(*)::int as n, coalesce(sum(p.amount_cents), 0)::int as cobrado, coalesce(sum(p.fee_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents), 0)::int as comision,
               coalesce(sum(p.service_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents), 0)::int as servicio,
               coalesce(sum(kt.dev), 0)::int as devuelto, to_char((select ini from w) + interval '8 days', 'YYYY-MM-DD') as martes
-         from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at at time zone c.tz >= w.ini and p.transfer_group is null`, [negocio]),
+         from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at at time zone c.tz >= w.ini and p.transfer_group is null
+          -- 24 dic (1144) · Lo que cobró la cuenta de un dueño anterior esta semana le llega a él, no a este banco.
+          and not cuenta_de_dueno_anterior($1, p.cuenta_cobro)`, [negocio]),
     qAcceso<{ num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; brand: string | null; l4: string | null; disputa: string | null }>({ negocio }, 
       `select o.number as num, o.kind as tipo, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, p.amount_cents as monto, p.fee_cents - p.service_cents as comision, p.service_cents as servicio,
               p.refunded_cents as devuelto, p.status as estado, to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.card_brand as brand, p.card_last4 as l4,
               (select d.status from disputes d where d.payment_id = p.id order by d.id desc limit 1) as disputa
          from payments p join operations o on o.id = p.operation_id join users u on u.id = p.user_id
-        where p.business_id = $1 and p.transfer_group is null order by p.id desc limit 30`, [negocio]), // 6e: los boletos (cobro de la plataforma) van en PAGOS DE EVENTOS
+        where p.business_id = $1 and p.transfer_group is null and not cuenta_de_dueno_anterior($1, p.cuenta_cobro) order by p.id desc limit 30`, [negocio]), // 6e: los boletos (cobro de la plataforma) van en PAGOS DE EVENTOS
     // BO · La comisión de pedidos que rige en SU ciudad (Márgenes; sin regla de la ciudad, la de fee_rules).
     db().query<{ r: number }>(`select margen_comision_hoy((select city_id from businesses where id = $1)) as r`, [negocio]),
     (await import("./reparto-paga")).viajesDeLaSemana(negocio),
@@ -1572,7 +1584,7 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
       `with c as (select timezone as tz from cities where id = (select city_id from businesses where id = $1)), w as (select date_trunc('week', now() at time zone c.tz) as ini from c)
        select coalesce(sum(case r.kind when 'return' then -r.amount_cents else r.amount_cents end), 0)::int as dd, coalesce(sum(r.amount_cents) filter (where r.kind = 'refund_share'), 0)::int as dev
          from drive_recoveries r, c, w where r.business_id = $1 and (r.kind in ('reverse', 'return') or (r.kind = 'refund_share' and (exists (select 1 from drive_recovery_results z where z.recovery_id = r.id and z.outcome = 'done') or (exists (select 1 from refunds k where k.id = r.refund_id and k.status = 'done') and not exists (select 1 from drive_recovery_results z where z.recovery_id = r.id and z.code <> all ($2::text[]))))))
-          and r.created_at at time zone c.tz >= w.ini`, [negocio, [...SIN_RESPUESTA]]),
+          and r.created_at at time zone c.tz >= w.ini and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(r.operation_id))`, [negocio, [...SIN_RESPUESTA]]),
   ]);
   const x = a.rows[0], k = s.rows[0]!;
   const drive = dd.rows[0]?.dd ?? 0;
@@ -1580,7 +1592,7 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
   const queda = neto - arrastre;
   return {
     modo: x ? pasarela.modoDe(x.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta; sin cuenta, el de lo nuevo
-    cuenta: x ? { estado: x.status as CobrosPanel["cuenta"]["estado"], banco: x.bank, pide: x.req ?? [], pausado: x.paused, motivo: x.why, simulado: x.sim } : { estado: "none", banco: null, pide: [], pausado: false, motivo: null, simulado: false },
+    cuenta: x ? { estado: x.status as CobrosPanel["cuenta"]["estado"], banco: x.bank, pide: x.req ?? [], pausado: x.paused, motivo: x.why, simulado: x.sim } : { estado: "none", banco: null, pide: [], pausado: false, motivo: null, simulado: false, anterior: await (await import("./cuenta-cobro-dueno")).huboCuentaAnterior(negocio) },
     semana: { n: k.n, cobrado: k.cobrado, comision: k.comision - k.servicio, servicio: k.servicio, devuelto: k.devuelto, driveDev: dd.rows[0]?.dev ?? 0, neto: Math.max(0, queda), martes: k.martes, arrastre, pasa: Math.max(0, -queda), drive },
     cobros: L.rows.map((r) => ({ num: r.num, tipo: r.tipo, quien: r.quien, monto: r.monto, comision: r.comision, servicio: r.servicio, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: r.disputa })),
     tasa: f.rows[0]?.r ?? 1000,
@@ -1596,7 +1608,7 @@ export async function actualizarCuenta(negocio: string) {
   if (!e) return;
   await qAcceso({ negocio }, `update stripe_accounts set charges_enabled = $2, payouts_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4),
                            status = case when $2 and $3 and jsonb_array_length($4::jsonb) = 0 then 'enabled' when $2 or jsonb_array_length($4::jsonb) > 0 then 'restricted' else 'pending' end, updated_at = now()
-                     where business_id = $1`, [negocio, e.cargos, e.pagos, JSON.stringify(e.pide.slice(0, 20)), e.banco]);
+                     where business_id = $1 and stripe_account_id = $6`, [negocio, e.cargos, e.pagos, JSON.stringify(e.pide.slice(0, 20)), e.banco, acct.a]); // la que se leyó: si el negocio cambió de dueño entre medias, la nueva no hereda su estado
 }
 
 /* Las tarjetas guardadas de una persona (solo las del modo que corre: simuladas en el sandbox, reales con Stripe). 9 dic (modo por cuenta) · `modo`: el

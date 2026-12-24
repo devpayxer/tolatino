@@ -19,6 +19,7 @@ import type { FilaAutoSub } from "@/lib/admin-analitica";
 import { ASK_ETIQ, DONDE_ETIQ, KIND_ETIQ, MARCA_ETIQ, PERMISO_ETIQ, type Control } from "@/lib/catalogo-sub-comun";
 import { PQ_ETIQ, ESP, TIPO_ETIQ } from "@/lib/catalogo-auto-comun";
 import { VERBO_SUB } from "./catalogo-verbos";
+import { leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AuditLog" | "AdminNote", ComponentType<any>>;
@@ -188,7 +189,7 @@ export function SubFicha({ d, puede, encender, ed, setEd, setConf, setToast, des
           { type: "field", k: E2("DESCRIPCIÓN · ESPAÑOL", "DESCRIPTION · SPANISH"), val: f.descEs, onChange: (v) => set({ descEs: v }), area: true, rows: 2, max: 200, count: `${f.descEs.length}/200` },
           { type: "field", k: E2("DESCRIPCIÓN · INGLÉS", "DESCRIPTION · ENGLISH"), val: f.descEn, onChange: (v) => set({ descEn: v }), area: true, rows: 2, max: 200, count: `${f.descEn.length}/200` },
           { type: "chips", k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), items: (p?.kinds ?? []).map((x) => chip(kn(x), f.k === x, () => set({ k: x }))) },
-          { type: "field", k: E2("DURACIÓN · MINUTOS (5 A 480)", "DURATION · MINUTES (5 TO 480)"), val: f.dur, onChange: (v) => set({ dur: v.replace(/\D/g, "").slice(0, 3) }), max: 3, im: "numeric" },
+          cajaCantidad(E2, { k: E2("DURACIÓN · MINUTOS (5 A 480)", "DURATION · MINUTES (5 TO 480)"), val: f.dur, decimales: 0, cero: false, onChange: (v) => set({ dur: v }) }),
           { type: "chips", k: E2("DÓNDE SE HACE", "WHERE IT IS DONE"), items: DONDE(E2).map(([v, l]) => chip(l, f.w === v, () => set({ w: v }))) },
           { type: "chips", k: E2("SE COORDINA POR TELÉFONO", "COORDINATED BY PHONE"), items: [chip(E2("Sí", "Yes"), f.coordina, () => set({ coordina: true })), chip(E2("No, se reserva en línea", "No, booked online"), !f.coordina, () => set({ coordina: false }))] },
           { type: "group", k: E2("PREGUNTAS AL CLIENTE · HASTA 3", "QUESTIONS FOR THE CUSTOMER · UP TO 3") },

@@ -39,7 +39,7 @@ export const KINDS_SP: Record<RubroSP, readonly string[]> = { salud: SALUD.kinds
 export type AttrsSP = { esc?: boolean; ses?: number /* Doctores · sesiones del paquete */; seg?: string[] /* Doctores · con qué seguros dice el consultorio que no cuesta */; trae?: string[] /* Doctores · qué traer (TRAE, lib/salud-compat.ts) */; gov?: number; /* la tarifa del gobierno va aparte y no se sabe cuánto */ gx?: boolean; cred?: boolean; rem?: boolean; hrs?: string; mes?: boolean; unit?: "cheque" | "fianza" | "carga" | "caso"; no?: Bi[];
   // Fiestas (4t · neg-fiesta-listing.js): horas del paquete, lo que incluye, invitados, montaje incluido, unidad e invitados por
   // unidad, mínimo (horas o unidades).
-  h?: number; inc?: Bi[]; cap?: number; mont?: boolean; u?: Bi; per?: number; min?: number;
+  h?: number; inc?: Bi[]; cap?: number; mont?: boolean; u?: Bi; per?: number; min?: number; dias?: number[]; // dias: 0 domingo … 6 sábado; sin marcar, todos
   // Transporte (4w · neg-trans-listing.js): horas de salida (0–23), de dónde sale y a dónde va, cuánto dura, asientos o personas,
   // precio de niño y espera incluida (min).
   sal?: number[]; from?: Bi; to?: Bi; dmin?: number; pax?: number; child?: number; wait?: number;
@@ -230,6 +230,7 @@ export function limpiarFiesta(k0: unknown, cents: number, a0: unknown): { ok: tr
   if (inc.length) a.inc = inc.map((z) => ({ es: z.es, en: z.en || z.es }));
   const cap = n(x.cap, 1, 2000); if (cap) a.cap = cap;
   if (x.mont === true) a.mont = true;
+  const dias = [...new Set((Array.isArray(x.dias) ? x.dias : []).map(Number).filter((z) => Number.isInteger(z) && z >= 0 && z <= 6))].sort(); if (k !== "visita" && dias.length && dias.length < 7) a.dias = dias;
   if (k === "pack") { const h = n(x.h, 0, 24); a.h = h ?? 0; if (cents <= 0) return { ok: false, es: "Ponle el precio del paquete.", en: "Set the package price." }; }
   if (k === "hora") { const m = n(x.min, 1, 12); a.min = m ?? 1; if (cents <= 0) return { ok: false, es: "Ponle el precio por hora.", en: "Set the hourly price." }; }
   if (k === "unid") {

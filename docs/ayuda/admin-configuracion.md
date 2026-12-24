@@ -22,7 +22,10 @@ escritorio. Ver: permiso de Sistema. Cambiar: **solo un Admin**. Versión: 14 no
 - **Auto-ocultar por reportes** se ve aquí y se cambia en Contenido › Auto-moderación, junto con el interruptor de su regla.
 
 ## Cómo se usa
-1. Toca el valor. 2. Escribe el valor nuevo (número entero). 3. Elige o escribe el motivo. 4. **Guardar**.
+1. Toca el valor. 2. Escribe el valor nuevo. 3. Elige o escribe el motivo. 4. **Guardar**.
+- El dinero se escribe en **dólares**, con punto o con coma para los centavos: `15`, `15.50`, `15,50` o `1,500.50`. Lo demás (minutos, días, intentos) es un número entero.
+- Lo que se puede leer de dos maneras no se adivina: «1.250» pregunta si es 1.25 o 1,250 y no guarda nada.
+- Un monto que cambia **diez veces o más** enseña el antes y el después; toca **Guardar** otra vez para confirmarlo.
 - Aplica **desde ahora en todas las ciudades**. Lo que ya pasó no cambia (una publicación editada sigue editada).
 - Queda en la auditoría con **antes → después**, quién y el motivo.
 
@@ -31,7 +34,10 @@ escritorio. Ver: permiso de Sistema. Cambiar: **solo un Admin**. Versión: 14 no
 |---|---|
 | Valor dentro de sus límites | Se guarda, aplica al instante y queda en la auditoría. |
 | Fuera de sus límites (p. ej. 2 min para editar, mínimo 5) | «Entre 5 min y 1,440 min.» No se guarda. La base también lo rechaza. |
-| No es un número entero | «Escribe un número entero.» |
+| Escribes el dinero con coma («1,5», «12,50») | Es $1.50 y $12.50. |
+| Escribes «1.250» | «¿1.250 es 1.25 o 1,250? Escribe 1.25 o 1250.» No se guarda. |
+| De $15 a $1.50 (diez veces) | «El precio cambia diez veces o más ($15 → $1.50). Confírmalo para guardar.» Se guarda con un segundo **Guardar**. |
+| No es un número entero donde se pide uno | «Escribe un número entero: 15» No se guarda. |
 | El mismo valor | «Ya tiene ese valor.» |
 | Fila SOLO LECTURA | «Todavía no se cambia aquí: …» con el motivo. |
 | No eres Admin | Ves los valores; «Solo un Admin cambia la configuración.» |
@@ -47,18 +53,18 @@ escritorio. Ver: permiso de Sistema. Cambiar: **solo un Admin**. Versión: 14 no
 ## Soporte
 La sección **Soporte**: horas hábiles para la primera respuesta de un caso (8), días que atiende el equipo (5 = lunes a viernes; 6 hasta el
 sábado; 7 todos los días), hora en que empieza (9) y termina (18), casos que una persona abre al día (5; uno de seguridad nunca se frena),
-**tope de devolución del rol Soporte** por caso (5000 centavos = $50; más lo devuelven Finanzas o un Admin) y días para reabrir un caso resuelto
+**tope de devolución del rol Soporte** por caso ($50; más lo devuelven Finanzas o un Admin) y días para reabrir un caso resuelto
 (7). Las pantallas de Soporte, Mi cuenta (también Avisos › Soporte), el panel y El Compa dicen el horario con estos valores (arriba de la
 sección sale cómo lo dicen: «El equipo atiende lunes a viernes, de 9 AM a 6 PM»); el plazo de cada caso lo calcula la base con ellos, y el
 tope lo lee la base en el momento de devolver.
 
 **English:** the **Support** section: business hours to first reply (8), days the team works (5 = Mon–Fri), start (9) and end (18) hour, cases
-per person per day (5; safety cases are never blocked), the **Support role refund cap** per case (5000 cents = $50; Finance or an Admin refund
+per person per day (5; safety cases are never blocked), the **Support role refund cap** per case ($50; Finance or an Admin refund
 more) and days to reopen a resolved case (7). Screens read the hours from here; the database computes each case deadline and reads the cap at
 refund time.
 
 ## El Compa
-La sección **El Compa**: tope de gasto del mes (10000 centavos = $100; 0 = sin IA), aviso antes del tope (80 %), espera máxima de la IA (8000
+La sección **El Compa**: tope de gasto del mes ($100; 0 = sin IA), aviso antes del tope (80 %), espera máxima de la IA (8000
 ms; pasado eso contestan las reglas fijas), respuesta más larga, mensajes por persona en una hora (20) y en un día (60), turnos por conversación
 (20), cierre de una conversación (24 h), vencimiento de una acción preparada (15 min), operaciones de la persona que ve El Compa (10),
 **cuánto se guardan las conversaciones (12 meses; después solo cifras)**, los límites de las respuestas automáticas, del copiloto y de WhatsApp y
@@ -205,7 +211,10 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 - **Auto-hide by reports** shows here and is changed in Content › Auto-moderation, together with the switch of its rule.
 
 ### How to use it
-1. Tap the value. 2. Type the new value (a whole number). 3. Choose or type the reason. 4. **Save**.
+1. Tap the value. 2. Type the new value. 3. Choose or type the reason. 4. **Save**.
+- Money is typed in **dollars**, with a point or a comma for the cents: `15`, `15.50`, `15,50` or `1,500.50`. Everything else (minutes, days, attempts) is a whole number.
+- Anything that can be read two ways is not guessed: “1.250” asks whether it is 1.25 or 1,250 and saves nothing.
+- An amount that changes **ten times or more** shows the before and after; tap **Save** again to confirm it.
 - It applies **from now on in all cities**. What already happened does not change (an edited post stays edited).
 - It goes into the audit trail with **before → after**, who and the reason.
 
@@ -214,7 +223,10 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 |---|---|
 | Value within its limits | It is saved, applies at once and goes into the audit trail. |
 | Outside its limits (e.g. 2 min to edit, minimum 5) | «Between 5 min and 1,440 min.» It is not saved. The database rejects it too. |
-| Not a whole number | «Type a whole number.» |
+| You type money with a comma (“1,5”, “12,50”) | It is $1.50 and $12.50. |
+| You type “1.250” | “Is 1.250 1.25 or 1,250? Write 1.25 or 1250.” Nothing is saved. |
+| From $15 to $1.50 (ten times) | “The price changes ten times or more ($15 → $1.50). Confirm it to save.” A second **Save** saves it. |
+| Not a whole number where one is needed | “Write a whole number: 15” Nothing is saved. |
 | The same value | «It already has that value.» |
 | READ-ONLY row | «It cannot be changed here yet: …» with the reason. |
 | You are not an Admin | You see the values; «Only an Admin changes settings.» |
@@ -230,13 +242,13 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 ### Support
 The **Support** section: business hours for the first reply to a case (8), days the team works (5 = Monday to Friday; 6 up to Saturday; 7
 every day), the hour it starts (9) and ends (18), cases one person opens per day (5; a safety case is never held back), the **Support role
-refund cap** per case (5000 cents = $50; Finance or an Admin refund more) and days to reopen a resolved case (7). The Support screens, My
+refund cap** per case ($50; Finance or an Admin refund more) and days to reopen a resolved case (7). The Support screens, My
 account (also Notifications › Support), the dashboard and El Compa state the hours with these values (at the top of the section it shows how
 they say it: «The team is available Monday to Friday, 9 AM to 6 PM»); the database computes each case's deadline with them, and it reads the
 cap at the moment of the refund.
 
 ### El Compa
-The **El Compa** section: the monthly spending cap (10000 cents = $100; 0 = no AI), the warning before the cap (80 %), the longest wait for
+The **El Compa** section: the monthly spending cap ($100; 0 = no AI), the warning before the cap (80 %), the longest wait for
 the AI (8000 ms; after that the fixed rules answer), the longest reply, messages per person per hour (20) and per day (60), turns per
 conversation (20), closing a conversation (24 hours), expiry of a prepared action (15 minutes), operations of the person that El Compa sees
 (10), **how long conversations are kept (12 months; after that, numbers only)**, the limits for auto-replies, for the copilot and for WhatsApp

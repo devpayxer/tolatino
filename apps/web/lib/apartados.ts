@@ -1,6 +1,7 @@
 import { notaLinea } from "./nota-linea";
 import { formaExigir } from "./formas-lugar";
 import { FORMA_CERRADA } from "./formas-lugar-comun";
+import { FOTO_ITEM, LOGO_NEG } from "./foto-se-ve";
 import { VE_AL_CLIENTE, VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
@@ -485,7 +486,7 @@ async function leerApartado(quien: { usuario: string } | { negocio: string }, wh
   const VE = "usuario" in quien ? "true" : soloVer ? "false" : VE_AL_CLIENTE("o"); // lib/lugar-pedido.ts · la calle, a quien apartó y a la tienda cuando toca
   const x = (await txAcceso(quien, (t) => t.query<FilaApt>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — leerApartado() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
-    `select o.id::text as op, o.user_id::text as uid, o.number as numero, o.status as st, o.status_detail as detalle, o.business_id as biz, b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, b.logo_url as foto,
+    `select o.id::text as op, o.user_id::text as uid, o.number as numero, o.status as st, o.status_detail as detalle, o.business_id as biz, b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, ${LOGO_NEG("b")} as foto,
             nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente, o.total_cents as tot,
             o.details->>'dia' as dia, (o.details->>'hora')::int as hora, coalesce((o.details->>'sms')::boolean, true) as sms, o.ready_at as hasta, o.respond_by as responde, greatest(0, round(extract(epoch from o.respond_by - now()) / 60))::int as faltan, ${soloVer ? "null::text" : "o.customer_note"} as nota, o.sent_at as enviado, o.confirmed_at as guardado, o.done_at as recogido, o.cancelled_by as "cxBy", coalesce((o.details->>'hold_hours')::int, 48) as horas,
             o.mode = 'delivery' as ship, coalesce(o.delivery_cents, 0) as envio, nullif(case when ${VE} then concat_ws(' · ', ${"usuario" in quien ? "o.details->'to'->>'label'" : "null"}, concat_ws(', ', o.details->'to'->>'street', nullif(o.details->'to'->>'apt', '')), o.details->'to'->>'zip') else o.details->'to'->>'zip' end, '') as "to", coalesce(o.details->>'ship_days', '3-5') as dias,
@@ -498,11 +499,12 @@ async function leerApartado(quien: { usuario: string } | { negocio: string }, wh
             ${COBRO_SQL} as cobro
        from operations o join businesses b on b.id = o.business_id join users u on u.id = o.user_id where o.kind = 'hold' and ${where}`, args))).rows[0];
   if (!x) return null;
-  x.lineas = (await db().query<LineaApartado>(`select l.id::text, l.item_id::text as item, ${NOMBRE_LINEA} as n, l.qty, l.unit_price_cents as precio, l.line_total_cents as total, l.status as st, i.photos[1] as foto, l.variant_label as talla,
+  x.lineas = (await db().query<LineaApartado & { fotoPanel: string | null }>(`select l.id::text, l.item_id::text as item, ${NOMBRE_LINEA} as n, l.qty, l.unit_price_cents as precio, l.line_total_cents as total, l.status as st, ${FOTO_ITEM("i")} as foto, i.photos[1] as "fotoPanel", l.variant_label as talla,
       (select jsonb_build_object('prop', cp.id::text, 'label', cp.proposed->>'label') from change_proposals cp where cp.line_id = l.id and cp.kind = 'items' and cp.status = 'open' order by cp.id desc limit 1) as otra,
       case when l.variant_id is null then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('id', v.id::text, 'label', v.label, 'quedan', v.stock_left) order by v.sort, v.id) from item_variants v
         where v.item_id = l.item_id and v.id <> l.variant_id and v.removed_at is null and v.stock_left >= l.qty), '[]'::jsonb) end as alt
-    from operation_lines l join operations o on o.id = l.operation_id left join items i on i.id = l.item_id where l.operation_id = $1::bigint order by l.id`, [x.op])).rows;
+    from operation_lines l join operations o on o.id = l.operation_id left join items i on i.id = l.item_id where l.operation_id = $1::bigint order by l.id`, [x.op])).rows
+    .map(({ fotoPanel, ...l }) => ({ ...l, foto: "usuario" in quien ? l.foto : fotoPanel })); // Seguridad · S-84 · la tienda ve la suya por su ruta
   x.plan = await (await import("./layaway")).planDe(x.op, quien);
   x.encargo = await (await import("./apartados-encargo")).encargoDe(x.op, quien);
   return x;
@@ -566,7 +568,7 @@ export async function apartadosActivos(userId: string, lang: "es" | "en"): Promi
   await barrerApartados({ userId });
   return (await txAcceso({ usuario: userId }, (t) => t.query<Omit<ApartadoCuenta, "encargo"> & { enc: { f: string; p: string; r: string | null; futuro: boolean } | null }>(
     `select o.number as numero, o.status as st, o.business_id as biz, b.name as bname,
-            coalesce((select i.photos[1] from operation_lines l join items i on i.id = l.item_id where l.operation_id = o.id and l.status = 'ok' and i.photos[1] is not null order by l.id limit 1), b.logo_url) as foto,
+            coalesce((select ${FOTO_ITEM("i")} from operation_lines l join items i on i.id = l.item_id where l.operation_id = o.id and l.status = 'ok' and ${FOTO_ITEM("i")} is not null order by l.id limit 1), ${LOGO_NEG("b")}) as foto,
             coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(nullif((${NOMBRE_LINEA})->>$2, ''), (${NOMBRE_LINEA})->>'es') order by l.id) from operation_lines l where l.operation_id = o.id and l.status = 'ok'), '{}') as items,
             o.total_cents as tot, case when o.status = 'confirmed' and e.operation_id is null then o.ready_at end as hasta, c.timezone as tz, o.mode = 'delivery' as ship,
             (select lp.status from layaway_plans lp where lp.operation_id = o.id and lp.status not in ('cancelled', 'declined')) as plan,

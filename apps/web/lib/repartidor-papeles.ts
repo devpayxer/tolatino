@@ -1,11 +1,15 @@
 import "server-only";
+import type { PoolClient } from "pg";
+import type { Sharp } from "sharp";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { abrirImagenSubida, esPdfDeVerdad } from "./formato-imagen";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
-import { ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
+import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { open } from "node:fs/promises";
 import { borrarObjeto, guardarArchivo, guardarObjeto, listarObjetos, mediosListos } from "./medios";
+import { antesDeGuardar, despuesDeGuardar, archivoSeQueda, papelApartado, papelNoSeAcepta, prepararPapel, retenerSubido, type PorDentro } from "./retencion-papel";
+import { esFotoRetenida } from "./retencion-legal";
 import { esSuPersona } from "./su-persona";
 import * as P from "./antecedentes-proveedor";
 
@@ -99,42 +103,52 @@ export async function guardarDocumento(userId: string, a: { tipo: unknown; vence
   // Los primeros bytes dicen si es un PDF (se guarda tal cual, del disco al almacén por partes); lo demás tiene que ser una foto que sharp abra.
   // 5 dic (9w-12d) · Un PDF con contenido activo (programas, acciones que abren otra cosa, archivos adjuntos, formularios XFA) no se guarda: lo pedimos en
   // foto. Es una capa más (lo comprimido en flujos de objetos no se ve así): la que manda es la entrega (descarga, con «Content-Security-Policy: sandbox»).
-  // Del archivo recién subido (su carpeta temporal, nunca uno del repo): la cabeza y, si es PDF, el archivo entero (≤ MAX_DOC) por el mismo descriptor.
+  // Del archivo recién subido (su carpeta temporal, nunca uno del repo): entero (≤ MAX_DOC), por el mismo descriptor.
   const fh = await open(a.ruta, "r");
+  const crudo = Buffer.alloc(a.bytes);
   let pdf: Buffer | null = null;
   try {
-    const cabeza = Buffer.alloc(5);
-    await fh.read(cabeza, 0, 5, 0);
-    if (cabeza.toString("latin1") === "%PDF-") { pdf = Buffer.alloc(a.bytes); await fh.read(pdf, 0, a.bytes, 0); }
+    await fh.read(crudo, 0, a.bytes, 0);
+    if (crudo.subarray(0, 5).toString("latin1") === "%PDF-") pdf = crudo;
   } finally { await fh.close(); }
   const esPdf = pdf !== null;
   if (pdf && pdfActivo(pdf)) return no("Ese PDF trae contenido que no aceptamos (programas o archivos adjuntos). Sube una foto del documento.", "That PDF has content we do not accept (scripts or attached files). Upload a photo of the document.");
   // Lista blanca de formatos (lib/formato-imagen.ts): lo que dice ser PDF tiene que serlo de verdad (fin de archivo, objetos, catálogo o referencias).
   if (pdf && !esPdfDeVerdad(pdf)) return no("Ese PDF está dañado o no es un PDF. Prueba con otro archivo o sube una foto.", "That PDF is damaged or is not a PDF. Try another file or upload a photo.");
-  let foto: Buffer | null = null;
+  let foto: Buffer | null = null, img: Sharp | null = null;
   if (!esPdf) {
     const ab = await abrirImagenSubida(a.ruta);
     if (!ab.ok) return ab.motivo === "formato" ? no("Ese formato no se acepta. Sube una foto en JPG, PNG o WebP, o un PDF.", "That format is not accepted. Upload a JPG, PNG or WebP photo, or a PDF.")
       : ab.motivo === "pixeles" ? no(ab.mensaje.es, ab.mensaje.en) : no("Eso no parece una foto ni un PDF. Prueba con otro archivo.", "That does not look like a photo or a PDF. Try another file.");
     try {
-      foto = await ab.img.rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 85, mozjpeg: true }).toBuffer();
+      img = ab.img;
+      foto = await ab.img.clone().rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 85, mozjpeg: true }).toBuffer();
     } catch {
       return no("Eso no parece una foto ni un PDF. Prueba con otro archivo.", "That does not look like a photo or a PDF. Try another file.");
     }
   }
-  if (foto && (await (await import("./retencion-subida")).rechazoPorHuella({ datos: foto, userId }))) return no("Esa foto no se puede usar. Prueba con otra.", "That photo can’t be used. Try another one.");
+  // S-47 · Su contenido, reconocido como el de cualquier foto (lib/retencion-papel.ts): antes de guardar y, con su candado, otra vez al anotarlo.
+  const noEs = () => no("Eso no parece una foto ni un PDF. Prueba con otro archivo.", "That does not look like a photo or a PDF. Try another file.");
+  const papel = await prepararPapel({ crudo, pdf, img, foto }).catch(() => null);
+  if (!papel || (await papelNoSeAcepta(papel, userId))) return noEs();
   const mime = esPdf ? "application/pdf" : "image/jpeg", bytes = foto ? foto.length : a.bytes;
   const id = randomUUID(), clave = `privado/docs/${id}.${esPdf ? "pdf" : "jpg"}`;
   if (foto) await guardarObjeto(clave, foto, mime);
   else await guardarArchivo(clave, a.ruta, mime);
   try {
-    const r = await qAcceso<{ id: string }>({ usuario: userId },
-      `insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on) values ($1::uuid, null, $2, $3, $4, $5, $6::date) returning id::text`,
-      [userId, a.tipo, clave, mime, bytes, a.vence]);
-    return { ok: true, id: r.rows[0]!.id };
+    const r = await txAcceso({ usuario: userId }, async (c) => {
+      await antesDeGuardar(c, papel);
+      const f = await c.query<{ id: string }>(
+        `insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on) values ($1::uuid, null, $2, $3, $4, $5, $6::date) returning id::text`,
+        [userId, a.tipo, clave, mime, bytes, a.vence]);
+      await despuesDeGuardar(c, userId, "documento", f.rows[0]!.id, papel);
+      return f.rows[0]!.id;
+    });
+    return { ok: true, id: r };
   } catch (e) {
     // borde: privado — los papeles del repartidor viven en privado/docs/: nunca se sirven por /medios/.
     await borrarObjeto(clave).catch(() => undefined);
+    if (esFotoRetenida(e)) { await retenerSubido(papel, userId); return noEs(); }
     return { ok: false, msg: enPalabras(e) };
   }
 }
@@ -171,9 +185,10 @@ export async function enlaceDocumento(quien: string, docId: string, equipo: Staf
   if (!UUID.test(quien) || !ID.test(docId)) return null;
   const s = secretoEnlaces();
   if (!s) return null;
-  const d = (await qAcceso<{ user_id: string; city_id: string }>(accesoDe(quien, equipo),
-    `select user_id::text, city_id from driver_documents where id = $1::bigint and status <> 'purged' and object_key is not null`, [docId])).rows[0];
-  if (!d || !puedeVer(d, quien, equipo)) return null;
+  const d = (await qAcceso<{ user_id: string; city_id: string; status: string }>(accesoDe(quien, equipo),
+    `select user_id::text, city_id, status from driver_documents where id = $1::bigint and status <> 'purged' and object_key is not null`, [docId])).rows[0];
+  // Uno que no se aprobó ya no se abre desde su cuenta: queda su motivo, como en una foto que no se publicó.
+  if (!d || !puedeVer(d, quien, equipo) || (d.user_id === quien && d.status === "rejected") || (await papelApartado("documento", docId, d.user_id === quien))) return null;
   const hasta = Math.floor(ahora / 1000) + ENLACE_SEG;
   return { url: `/api/repartidor/documento/${docId}?h=${hasta}&f=${firmaDe(docId, quien, hasta, s)}`, vence: hasta };
 }
@@ -190,10 +205,23 @@ export async function documentoParaEntregar(docId: string, q: { h: string | null
   if (hasta < Math.floor(ahora / 1000) || hasta > Math.floor(ahora / 1000) + ENLACE_SEG) return NO;
   const a = Buffer.from(q.f, "hex"), b = Buffer.from(firmaDe(docId, quien, hasta, s), "hex");
   if (a.length !== b.length || !timingSafeEqual(a, b)) return NO;
-  const d = (await qAcceso<{ user_id: string; city_id: string; object_key: string | null; content_type: string }>(accesoDe(quien, equipo),
-    `select user_id::text, city_id, object_key, content_type from driver_documents where id = $1::bigint and status <> 'purged'`, [docId])).rows[0];
+  const d = (await qAcceso<{ user_id: string; city_id: string; object_key: string | null; content_type: string; status: string }>(accesoDe(quien, equipo),
+    `select user_id::text, city_id, object_key, content_type, status from driver_documents where id = $1::bigint and status <> 'purged'`, [docId])).rows[0];
   if (!d?.object_key || !d.object_key.startsWith("privado/docs/") || !puedeVer(d, quien, equipo)) return NO;
+  if (d.user_id === quien && d.status === "rejected") return NO; // como enlaceDocumento
+  if (await papelApartado("documento", docId, d.user_id === quien)) return NO;
   return { ok: true, clave: d.object_key, tipo: d.content_type, ciudad: d.city_id, dueno: d.user_id, delEquipo: d.user_id !== quien };
+}
+
+/* S-47 · Un papel por dentro, para la protección de menores (lib/retencion-papel.ts): el equipo o el sistema, ya declarados en `c`. */
+export async function documentoPorDentro(c: PoolClient, docId: string): Promise<PorDentro | null> {
+  return (await c.query<PorDentro>(`select object_key as clave, status = 'pending' as abierto, status = 'approved' as vigente, city_id as ciudad, user_id::text as subio, user_id::text as "deQuien", null::text as negocio from driver_documents where id = $1::bigint`, [docId])).rows[0] ?? null;
+}
+/* El aviso de un documento que no se aprobó, con su motivo: el mismo de revisarDocumento. */
+const noAprobado = (k: TipoDoc, r: Rechazo): Bi => ({ es: `No pudimos aprobar tu ${NOMBRE_DOC[k].es}: ${RECHAZOS[r].es}`, en: `We could not approve your ${NOMBRE_DOC[k].en}: ${RECHAZOS[r].en}` });
+export async function avisarNoAprobado(docId: string): Promise<void> {
+  const d = (await qAcceso<{ u: string; k: TipoDoc; r: Rechazo }>({ sistema: "papeles" }, `select user_id::text as u, kind as k, reject_code as r from driver_documents where id = $1::bigint and status = 'rejected'`, [docId])).rows[0];
+  if (d && esRechazo(d.r)) await avisarA(d.u, "drv_doc_revisado", { doc: NOMBRE_DOC[d.k], resultado: noAprobado(d.k, d.r) });
 }
 
 /* La nota de quien decide (revisar un papel, decidir o retirar una verificación): de 3 a 300 letras, con los espacios juntados. null si no vale. */
@@ -214,7 +242,7 @@ export async function revisarDocumento(s: Staff, docId: string, x: { aprobar: bo
       const d = (await c.query<{ user_id: string; city_id: string; kind: TipoDoc; status: string; antes: string }>(
         `select d.user_id::text, d.city_id, d.kind, d.status, p.indep_status as antes from driver_documents d join driver_profiles p on p.user_id = d.user_id
           where d.id = $1::bigint for update of d`, [docId])).rows[0];
-      if (!d || (s.cities.length && !s.cities.includes(d.city_id))) return null;
+      if (!d || (s.cities.length && !s.cities.includes(d.city_id)) || (await papelApartado("documento", docId, false, c))) return null;
       if (d.status !== "pending") throw new Error("paso inválido");
       if (await esSuPersona(c, s.id, d.user_id)) return "suyo" as const;
       await c.query(`update driver_documents set status = $2, reviewed_by = $3::uuid, reject_code = $4 where id = $1::bigint`,
@@ -228,7 +256,7 @@ export async function revisarDocumento(s: Staff, docId: string, x: { aprobar: bo
     if (r === "suyo") return no("Ese documento es tuyo, o de una cuenta que se juntó con la tuya: lo revisa otra persona del equipo.", "That document is yours, or from an account merged with yours: another team member reviews it.");
     const resultado: Bi = x.aprobar
       ? { es: `Aprobamos tu ${NOMBRE_DOC[r.kind].es}.`, en: `We approved your ${NOMBRE_DOC[r.kind].en}.` }
-      : { es: `No pudimos aprobar tu ${NOMBRE_DOC[r.kind].es}: ${RECHAZOS[x.motivo as Rechazo].es}`, en: `We could not approve your ${NOMBRE_DOC[r.kind].en}: ${RECHAZOS[x.motivo as Rechazo].en}` };
+      : noAprobado(r.kind, x.motivo as Rechazo);
     await avisarA(r.user_id, "drv_doc_revisado", { doc: NOMBRE_DOC[r.kind], resultado });
     if (r.antes !== "active" && r.ahora === "active") await avisarA(r.user_id, "drv_indep_activo", {}, `indep-activo:${docId}`);
     return { ok: true, estado: x.aprobar ? "approved" : "rejected" };
@@ -247,7 +275,7 @@ export async function documentosPorRevisar(s: Staff, despues: string | null = nu
     `select d.id::text, d.user_id::text as persona, p.display_name as nombre, d.kind as tipo, d.expires_on::text as vence, ${ISO("d.created_at")} as subido, d.city_id as ciudad, zona_ciudad(d.city_id) as tz,
             to_char(d.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || d.id as cursor
        from driver_documents d join driver_profiles p on p.user_id = d.user_id
-      where d.status = 'pending' and ($1::text[] is null or d.city_id = any($1::text[]))
+      where d.status = 'pending' and not papel_apartado('documento', d.id) and ($1::text[] is null or d.city_id = any($1::text[]))
         and ($2::timestamptz is null or (d.created_at, d.id) > ($2::timestamptz, $3::bigint))
       order by d.created_at, d.id limit $4`, [s.cities.length ? s.cities : null, ca, ci, L + 1]);
   const filas = r.rows.slice(0, L);
@@ -673,15 +701,16 @@ export async function barrerPapeles(): Promise<{ vencidos: number; avisos: numbe
        union all
        (select d.id::text, d.object_key from driver_documents d join users u on u.id = d.user_id
          where d.status = 'pending' and u.status = 'deleted' and not (d.id = any($1::bigint[])) order by d.id limit 200)`, [vistos])).rows, (d) => d.id, async (d) => {
-      // borde: privado — los papeles del repartidor viven en privado/docs/.
-      await borrarObjeto(d.object_key);
       await tx(async (c) => { await ponerAcceso(c, BARRIDO);
+        if (await archivoSeQueda(c, "documento", d.id)) return; // S-47 · lo mira un Admin: con la fila del papel tomada, su archivo espera
+        // borde: privado — los papeles del repartidor viven en privado/docs/.
+        await borrarObjeto(d.object_key);
         const x = await c.query<{ user_id: string; city_id: string }>(`update driver_documents set status = 'purged' where id = $1::bigint and status <> 'purged' returning user_id::text, city_id`, [d.id]);
         const f = x.rows[0];
         if (f) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('system', null, 'repartidor.documento.purgar', 'user', $1, $2, $3)`,
           [f.user_id, f.city_id, JSON.stringify({ archivo: "borrado del almacén", ref: { documento: d.id } })]);
+        purgados++;
       });
-      purgados++;
     });
     await B.uno("huerfanos", async () => { huerfanos = await huerfanosDeDocumentos(B); });
   }

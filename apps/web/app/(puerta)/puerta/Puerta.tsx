@@ -5,6 +5,7 @@
    /api/puerta/vivo; si se cae, se pregunta cada 5 s). Ninguna pantalla muestra montos, teléfonos ni correos. 6h: la puerta baja su paquete
    firmado y cifrado al abrir y sigue escaneando y buscando sin señal (sin-conexion/); arriba dice EN LÍNEA / SIN CONEXIÓN · N POR SUBIR ·
    lista de las …; cerrar la puerta sube todo y borra lo guardado. */
+import { avisoPanel } from "@/app/_aviso/avisoPanel";
 import { BottomNav, PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
@@ -163,7 +164,7 @@ export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, i
   };
 
   const B: Bloque[] = [...avisoSinSenal(sc, es, ahora)];
-  if (err) B.push({ type: "note", tone: "danger", icon: "warning", t: err });
+  if (err) B.push(avisoPanel(err));
   if (toast) B.push({ type: "note", tone: "ok", icon: "check", t: toast });
   if (manual) B.push(...manualB(manual));
   else if (t === "escanear") {

@@ -33,7 +33,7 @@ export type Plato = {
   name: { es: string; en: string }; desc: { es: string; en: string }; sec: { es: string; en: string } | null;
   cents: number | null; unit: string; foto: string | null; mi: number | null; open: boolean; zona: number | null;
 };
-export type Platos = { items: Plato[]; total: number; cats: Record<string, number>; dietas: string[] /* C-6 · los filtros de dieta que algún plato encontrado cumple */ };
+export type Platos = { items: Plato[]; total: number; hay: number /* cuántos hay sin ningún filtro */; cats: Record<string, number>; dietas: string[] /* C-6 · los filtros de dieta que algún plato encontrado cumple */ };
 
 /* Una categoría → su regla (negocio + lo que vende). Las mismas que deciden si la ficha lo muestra. */
 const OFF = (k: string) => `not (coalesce(n.off, '{}'::jsonb) ? '${k}')`;
@@ -109,17 +109,17 @@ export type OpcionesPlatos = { punto: Punto; cat?: string | null; filtro?: strin
 
 /* Platos y servicios que encajan con TODAS las palabras (como los negocios); si nada encaja con todas, ninguno (no se muestran «parecidos»). */
 export async function platos(E: Entendido, o: OpcionesPlatos): Promise<Platos> {
-  if (!E.grupos.length) return { items: [], total: 0, cats: {}, dietas: [] };
+  if (!E.grupos.length) return { items: [], total: 0, hay: 0, cats: {}, dietas: [] };
   const params: unknown[] = [o.punto.ciudad];
   const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
   const q = add(tsq(E.grupos, true, o.vivo)), pre = add(`${E.grupos[0]!.w}%`), u = add(o.userId ?? null);
   const limite = Math.max(1, Math.min(o.limite ?? 40, 40));
   const catNeg = o.cat ? ` and b.category_id = ${add(o.cat)}` : "";
   // C-6, pieza 2 · La dieta se mira en cada plato, sobre lo encontrado (como el filtro de categoría): lo no dicho no sale.
-  const dec = o.dieta?.length ? declarado(o.dieta) : null, conds = [o.filtro ? `cat = ${add(o.filtro)}` : "", o.dieta?.length ? (dec ? `dietary @> ${add(JSON.stringify(dec))}::jsonb` : "false") : ""].filter(Boolean);
+  const dec = o.dieta?.length ? declarado(o.dieta) : null, deDieta = o.dieta?.length ? (dec ? `dietary @> ${add(JSON.stringify(dec))}::jsonb` : "false") : "", conds = [o.filtro ? `cat = ${add(o.filtro)}` : "", deDieta].filter(Boolean);
   const filtro = conds.length ? `where ${conds.join(" and ")}` : "";
   const ord = o.orden === "price" ? "cents asc nulls last, score desc, id" : "pro desc, score desc, id";
-  const r = await db().query<Plato & { score: number; total: string; cats: Record<string, number> | null; dietas: Dietary[] | null; dietary: Dietary; bfoto: string | null }>(
+  const r = await db().query<Plato & { score: number; total: string; hay: number; cats: Record<string, number> | null; dietas: Dietary[] | null; dietary: Dietary; bfoto: string | null }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — CTE(punto) revisado; REGLA y DESDE fijos; cat, filtro, q, pre y u entran por add() como $n; el orden es una de dos cadenas fijas y el límite un entero acotado
     `${CTE(o.punto)},
      n as not materialized (select b.id, b.name, b.category_id as cat, s.plan = 'pro' as pro, b.modules_on as mods, b.modules_off as off, b.service_radius_mi as zona,
@@ -143,19 +143,20 @@ export async function platos(E: Entendido, o: OpcionesPlatos): Promise<Platos> {
                join n on n.id = i.business_id join categories ak on ak.id = n.cat and ak.catalog_on
                left join item_sections sec on sec.id = i.section_id
               where al.alias_doc @@ to_tsquery('simple', ${q}) and i.search_doc @@ to_tsquery('simple', ${q}) is not true and ${REGLA})
-     select x.*, count(*) over () as total, (select jsonb_object_agg(cat, k) from (select cat, count(*)::int as k from hit group by cat) z) as cats,
+     select x.*, count(*) over () as total, (select count(*)::int from hit) as hay, (select jsonb_object_agg(cat, k) from (select cat, count(*)::int as k from hit ${deDieta ? `where ${deDieta}` : ""} group by cat) z) as cats,
             (select jsonb_agg(dietary) from (select distinct dietary from hit where plato and dietary <> '{}'::jsonb limit 200) z) as dietas,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = x.biz and m.status = 'visible' order by m.sort limit 1) as bfoto
        from (select * from hit ${filtro}) x order by ${ord} limit ${limite}`, params);
   const deTodo = !r.rows.length && (o.filtro || o.dieta?.length) ? await contar(E, o) : null, dichos = r.rows[0]?.dietas ?? [];
   return {
-    items: r.rows.map(({ score: _s, total: _t, cats: _c, dietas: _d, dietary: _x, bfoto, ...x }) => ({ ...x, foto: foto(x.foto ?? bfoto, 220) })),
-    total: Number(r.rows[0]?.total ?? 0), cats: r.rows[0]?.cats ?? deTodo?.cats ?? {},
+    items: r.rows.map(({ score: _s, total: _t, hay: _h, cats: _c, dietas: _d, dietary: _x, bfoto, ...x }) => ({ ...x, foto: foto(x.foto ?? bfoto, 220) })),
+    total: Number(r.rows[0]?.total ?? 0), hay: r.rows[0]?.hay ?? deTodo?.hay ?? 0, cats: r.rows[0]?.cats ?? deTodo?.cats ?? {},
     dietas: deTodo?.dietas ?? FILTROS_DIETA.filter((f) => dichos.some((d) => cumple(d, f.id))).map((f) => f.id),
   };
 }
 
-/* Con un filtro de categoría que no deja nada, los conteos de las demás (los chips siguen diciendo cuántos hay en cada una). */
-async function contar(E: Entendido, o: OpcionesPlatos): Promise<Pick<Platos, "cats" | "dietas">> {
-  return platos(E, { ...o, filtro: null, dieta: [], limite: 1 });
+/* Cuando los filtros no dejan nada: cuántos hay en cada categoría con la dieta puesta (los números cuentan lo filtrado) y qué dietas se pueden elegir. */
+async function contar(E: Entendido, o: OpcionesPlatos): Promise<Pick<Platos, "cats" | "dietas" | "hay">> {
+  const todo = await platos(E, { ...o, filtro: null, dieta: [], limite: 1 });
+  return { hay: todo.hay, dietas: todo.dietas, cats: o.dieta?.length ? (o.filtro ? (await platos(E, { ...o, filtro: null, limite: 1 })).cats : {}) : todo.cats };
 }

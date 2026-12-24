@@ -106,7 +106,7 @@ const casos = [
   // «No hay mesa» vuelve a tirar lo que dijo la pasarela.
   ['no hay mesa tira el resultado', 'apps/web/lib/noche-reservas.ts', 'const s = await soltarRetencion(o.id, { es: "No hay mesa (el local)", en: "No table (the venue)" }); soltada = vistaSoltada(s);', 'await soltarRetencion(o.id, { es: "No hay mesa (el local)", en: "No table (the venue)" }); const s = { e: "liberada" as const, monto: 0 };'],
   // Un pedido vencido vuelve a liberarOperacion directo (sin alerta si no se suelta).
-  ['pedido vencido con liberarOperacion', 'apps/web/lib/pedidos.ts', '(await soltarRetencion(id, { es: "El pedido venció sin que lo aceptaran", en: "The order expired without being accepted" })).e === "retenida"', '(await liberarOperacion(id)) === "fallo"'],
+  ['pedido vencido con liberarOperacion', 'apps/web/lib/pedidos.ts', 'const L = await saldar(llaveSalida(num));', 'await liberarOperacion(id); const L = await saldar(llaveSalida(num));'],
   // El barrido de pagos vuelve a soltar tirando el resultado.
   ['barrido tira el resultado', 'apps/web/lib/cobros.ts', '    else if ((await soltarRetencion(x.op, SWEEP)).e === "retenida") return;', '    else await liberarOperacion(x.op);'],
   // El mercado suelta con .then y tira lo que pasó.

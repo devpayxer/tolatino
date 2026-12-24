@@ -31,6 +31,7 @@ import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import { VERBO_SUB } from "./catalogo-verbos";
 
 import { tec } from "@/lib/tec";
+import { confirmaAlRepetir } from "@/lib/dinero-comun";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"DenseTable" | "AdminNote" | "AdminList" | "AuditLog" | "HBars" | "PermMatrix" | "Pager" | "Icon", ComponentType<any>>;
 type Hist = { action: string; target_id: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }[];
@@ -114,7 +115,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     key: l.key, icon: "star", t: en ? l.label.en : l.label.es, s: `${l.help ? (en ? l.help.en : l.help.es) : ""}${l.v !== l.def ? E2(` De fábrica: ${l.def}.`, ` Default: ${l.def}.`) : ""}`,
     m: `${l.v.toLocaleString("en-US")} ${en ? l.unidad.en : l.unidad.es}`.toUpperCase(),
     acts: admin ? [{ l: E2("Cambiar", "Change"), icon: "edit", onClick: () => setConf({ titulo: en ? l.label.en : l.label.es, sub: E2(`Entre ${l.min} y ${l.max}. De fábrica: ${l.def}. Aplica al momento en todas las ciudades.`, `Between ${l.min} and ${l.max}. Default: ${l.def}. Applies right away in every city.`), cta: E2("Guardar", "Save"),
-      valor: { k: E2("VALOR NUEVO", "NEW VALUE"), ini: String(l.v), max: 4 }, nota: "interna", hacer: (m, _e, v) => limiteCambiar(l.key, v, m) }) }] : undefined,
+      valor: { k: E2("VALOR NUEVO", "NEW VALUE"), ini: String(l.v), max: 14 }, nota: "interna", hacer: (m, _e, v) => limiteCambiar(l.key, v, m) }) }] : undefined,
   });
   const run = (f: () => Promise<ResAdm>) => start(async () => { const r = await conRedAdm(f, E2("", "x") === "x"); if (r.ok) hecho(r); else setToast(r.mensaje); });
   const historial = (h: Hist): ReactNode => h.length
@@ -432,7 +433,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
         <PanelBloques bloques={[{ type: "group", k: E2("TECHO DE LA APP", "APP CEILING") }, { type: "note", tone: "ink", icon: "shield", t: E2("Por encima de la regla de cualquier estado: ningún cargo de ningún dealer lo pasa.", "Above any state’s rule: no dealer’s fee goes over it.") },
           { type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("TOPE", "CAP"), v: usdC(v.tope) }, { k: "DEALERS", v: String(v.dealers), s: E2(`${v.enTope} en el tope`, `${v.enTope} at the cap`) }, { k: E2("CARROS A LA VISTA", "CARS LISTED"), v: String(v.carros) }] },
           { type: "note", tone: "ink", icon: "dollar", t: E2("Ningún cargo del dealer pasa del tope: al bajarlo, los cargos que pasan bajan al tope y el total en la puerta de cada carro se recalcula por lotes.", "No dealer fee goes over the cap: when it’s lowered, fees above it drop to the cap and each car’s out-the-door total is recalculated in batches.") },
-          ...(v.admin ? [{ type: "acts", pt: "0", items: [{ l: E2("Cambiar el tope", "Change the cap"), v: "action", icon: "edit", off: pend, onClick: () => setConf({ titulo: E2("Tope del cargo del dealer", "Dealer fee cap"), sub: E2("Escribe el tope nuevo en dólares y el motivo (el registro del estado, el año).", "Write the new cap in dollars and the reason (the state record, the year)."), cta: E2("Guardar", "Save"), valor: { k: E2("TOPE EN DÓLARES", "CAP IN DOLLARS"), dinero: true, ini: String(Math.round(v.tope / 100)), max: 5 }, plantillas: [E2("Ajuste anual de PA verificado", "Verified annual PA adjustment")], nota: "interna", hacer: (m, _e, val) => topeCargoDealer(val, m) }) }] } as Bloque] : [{ type: "note", tone: "info", t: E2("Solo un Admin cambia el tope.", "Only an Admin changes the cap.") } as Bloque]),
+          ...(v.admin ? [{ type: "acts", pt: "0", items: [{ l: E2("Cambiar el tope", "Change the cap"), v: "action", icon: "edit", off: pend, onClick: () => setConf({ titulo: E2("Tope del cargo del dealer", "Dealer fee cap"), sub: E2("Escribe el tope nuevo en dólares y el motivo (el registro del estado, el año).", "Write the new cap in dollars and the reason (the state record, the year)."), cta: E2("Guardar", "Save"), valor: { k: E2("TOPE EN DÓLARES", "CAP IN DOLLARS"), dinero: true, ini: String(Math.round(v.tope / 100)), max: 14 }, plantillas: [E2("Ajuste anual de PA verificado", "Verified annual PA adjustment")], nota: "interna", hacer: ((dos) => (m, _e, val) => dos((ok) => conRedAdm(() => topeCargoDealer(val, m, ok), E2("", "x") === "x")))(confirmaAlRepetir()) }) }] } as Bloque] : [{ type: "note", tone: "info", t: E2("Solo un Admin cambia el tope.", "Only an Admin changes the cap.") } as Bloque]),
           { type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
         {historial(v.historial)}
       </>);

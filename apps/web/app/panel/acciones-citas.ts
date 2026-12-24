@@ -10,6 +10,7 @@ import type { DevCuenta } from "@/lib/devolucion-cancelar";
 import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
 import { proximaPoner } from "@/lib/salud-proxima";
 import type { Res } from "./acciones";
+import { enteroDe, leerEntero, primerMal } from "@/lib/dinero-comun";
 
 /* Citas desde el panel (Hoy, Clientes y el detalle): Confirmar / Otra hora / No puedo; Llegó / No llegó / Terminada;
    aceptar o no el cambio que pide el cliente. Pide «Hoy y pedidos» (ord). Todo queda en la auditoría. */
@@ -35,7 +36,8 @@ export async function citaResponder(id: string, numero: string, paso: PasoCita, 
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
   // 21 dic (Auto D-3, cambio 5) · «Recibí el carro» trae el millaje de entrada (opcional): solo entero; el servidor lo valida y lo anota sin decir nada del vehículo.
-  const mi = paso === "recibido" && millas != null && String(millas).trim() !== "" ? Number(String(millas).replace(/[,\s]/g, "")) : null;
+  const mi = paso === "recibido" && millas != null && String(millas).trim() !== "" ? enteroDe(millas) : null, malM = paso === "recibido" ? primerMal([millas, leerEntero]) : null;
+  if (malM) return no(malM.es, malM.en);
   // 22 dic (Citas · dinero, D4 y D5) · Al cerrar: cómo le pagaron y, en Belleza con precio «desde», el precio final. Lo valida lib/cita-cierre.ts.
   const cierra = paso === "entregado" || paso === "terminada", fin = cierra && cierre && typeof cierre === "object" ? cierre : null;
   if (fin?.pago != null && !esComoPago(fin.pago)) return no("Elige cómo te pagó.", "Choose how they paid.");

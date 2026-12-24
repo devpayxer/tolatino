@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { LOGO_NEG } from "./foto-se-ve";
 import { qAcceso } from "./acceso-db";
 import type { CabezaAyuda } from "@/app/(app)/cita/[num]/ayuda/AyudaCita";
 
@@ -8,7 +9,7 @@ import type { CabezaAyuda } from "@/app/(app)/cita/[num]/ayuda/AyudaCita";
 export async function cabezaAyudaCompra(userId: string, numero: string): Promise<CabezaAyuda | null> {
   if (!/^[MA]-\d{1,10}$/.test(numero)) return null;
   const o = (await qAcceso<{ numero: string; nombre: string; tel: string | null; foto: string | null; total: number; app: number; n: number; kind: string }>({ usuario: userId }, 
-    `select o.number as numero, b.name as nombre, b.phone as tel, b.logo_url as foto, o.total_cents as total, o.kind,
+    `select o.number as numero, b.name as nombre, b.phone as tel, ${LOGO_NEG("b")} as foto, o.total_cents as total, o.kind,
             coalesce((select sum(p.amount_cents - p.refunded_cents) from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded')), 0)::int as app,
             (select coalesce(sum(case when l.weight_est is not null then 1 else l.qty end), 0)::int from operation_lines l where l.operation_id = o.id and l.status = 'ok') as n
        from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind in ('market_order', 'hold')`, [numero, userId])).rows[0];
@@ -22,7 +23,7 @@ export async function cabezaAyudaCompra(userId: string, numero: string): Promise
 export async function cabezaAyudaReserva(userId: string, numero: string): Promise<CabezaAyuda | null> {
   if (!/^(?:[FVNI]|EP)-\d{1,10}$/.test(numero)) return null;
   const o = (await qAcceso<{ numero: string; nombre: string; tel: string | null; foto: string | null; total: number; app: number; svc: { es: string; en: string } | null; dia: string }>({ usuario: userId }, 
-    `select o.number as numero, b.name as nombre, b.phone as tel, b.logo_url as foto, o.total_cents as total, o.details->'svc' as svc,
+    `select o.number as numero, b.name as nombre, b.phone as tel, ${LOGO_NEG("b")} as foto, o.total_cents as total, o.details->'svc' as svc,
             coalesce(to_char(o.scheduled_at at time zone ci.timezone, 'DD/MM'), to_char((o.details->>'starts_on')::date, 'DD/MM'), to_char(o.sent_at at time zone ci.timezone, 'DD/MM')) as dia,
             coalesce((select sum(p.amount_cents - p.refunded_cents) from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded')), 0)::int as app
        from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = o.city_id where o.number = $1 and o.user_id = $2 and o.kind in ('party', 'trip', 'night', 'enrollment', 'private_event')`, [numero, userId])).rows[0];
@@ -36,7 +37,7 @@ export async function cabezaAyudaReserva(userId: string, numero: string): Promis
 export async function cabezaAyudaVisita(userId: string, numero: string): Promise<CabezaAyuda | null> {
   if (!/^D-\d{1,10}$/.test(numero)) return null;
   const o = (await db().query<{ numero: string; nombre: string; tel: string | null; foto: string | null; item: { es: string; en: string } | null; que: string; dia: string; mud: number | null; otd: number | null; precio: number | null }>(
-    `select o.number as numero, b.name as nombre, b.phone as tel, b.logo_url as foto, o.details->'item' as item, o.details->>'what' as que,
+    `select o.number as numero, b.name as nombre, b.phone as tel, ${LOGO_NEG("b")} as foto, o.details->'item' as item, o.details->>'what' as que,
             to_char((o.details->>'dia')::date, 'DD/MM') as dia, (o.details->>'move_in_cents')::int as mud, (o.details#>>'{puerta,otd}')::int as otd, (o.details->>'price_cents')::int as precio
        from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind = 'visit'`, [numero, userId])).rows[0];
   if (!o) return null;
@@ -51,7 +52,7 @@ export async function cabezaAyudaVisita(userId: string, numero: string): Promise
 export async function cabezaAyudaBoletos(userId: string, numero: string): Promise<CabezaAyuda | null> {
   if (!/^B-\d{1,10}$/.test(numero)) return null;
   const o = (await qAcceso<{ numero: string; nombre: string; foto: string | null; total: number; app: number; title: { es: string; en: string } | null; dia: string; n: number }>({ usuario: userId }, 
-    `select o.number as numero, b.name as nombre, b.logo_url as foto, o.total_cents as total, o.details->'title' as title, to_char((o.details->>'local_date')::date, 'DD/MM') as dia,
+    `select o.number as numero, b.name as nombre, ${LOGO_NEG("b")} as foto, o.total_cents as total, o.details->'title' as title, to_char((o.details->>'local_date')::date, 'DD/MM') as dia,
             coalesce((select sum(p.amount_cents - p.refunded_cents) from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded')), 0)::int as app,
             (select count(*)::int from tickets t where t.operation_id = o.id and t.status <> 'replaced') as n
        from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind = 'tickets' and o.pay_mode = 'app'`, [numero, userId])).rows[0];

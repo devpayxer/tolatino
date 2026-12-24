@@ -41,7 +41,7 @@ export async function equipoFiesta(s: Staff, numero: string, que: QueEquipo, mot
     if ((await c.query(`select 1 from help_requests where operation_id = $1::bigint and status <> 'resolved'`, [o.id])).rowCount) return no("Esta fiesta tiene un caso abierto: decídelo en Colas › Ayuda.", "This party has an open case: decide it in Queues › Help.");
     if (que === "falla" && o.status !== "confirmed") return no("El negocio todavía no la había confirmado: no se le cuenta. Cancélala sin culpa de nadie.", "The business had not confirmed it yet: it does not count against it. Cancel it as nobody’s fault.");
     const queda = o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? 0) - (o.refunded ?? 0)) : 0, usd = `$${(queda / 100).toFixed(2)}`; /* dinero fijo: super admin */
-    const nota = (es: string, en: string) => c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, 'system', $3, $4::jsonb)`, [o.id, que === "cerrar" ? "done" : "cancelled", s.id, JSON.stringify({ es: `${es}: ${mot}`, en: `${en}: ${mot}` })]);
+    const nota = (es: string, en: string) => c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, 'system', $3, $4::jsonb)`, [o.id, que === "cerrar" ? "done" : "cancelled", s.id, JSON.stringify({ es, en })]);
     if (que === "cerrar") {
       if (o.status !== "confirmed" || !(await puedeTerminar(c, o.id))) return no("Todavía no se puede cerrar: la fiesta no ha terminado o hay algo pendiente de ese día.", "It can’t be closed yet: the party is not over or something from that day is still pending.");
       await marcarTerminada(c, o.id);
@@ -52,7 +52,7 @@ export async function equipoFiesta(s: Staff, numero: string, que: QueEquipo, mot
     const antes = o.status === "confirmed" ? "confirmada" : "por confirmar";
     const terms = o.det.terms as Parameters<typeof diasDe>[0], razon = razonCancelar({ status: o.status, pasada: o.past, diasFaltan: o.days_to, minConfirmada: o.conf_min, terms });
     const pierde = que === "politica" && queda > 0 && (razon === "empezo" ? diasDe(terms) > 0 : pierdeDeposito(razon));
-    await c.query(`update operations set status = 'cancelled', cancelled_by = 'admin', cancelled_at = now(), cancel_reason = $2, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
+    await c.query(`update operations set status = 'cancelled', cancelled_by = 'admin', cancelled_at = now(), cancel_reason = $2, details = (details - 'datosFuera') || $3::jsonb, updated_at = now() where id = $1::bigint`,
       [o.id, que === "falla" ? "negocio" : "equipo", JSON.stringify({ perdio: pierde, motivoEq: mot })]);
     await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
     await c.query(`update party_days set removed_at = now() where operation_id = $1::bigint and removed_at is null`, [o.id]);
@@ -66,8 +66,8 @@ export async function equipoFiesta(s: Staff, numero: string, que: QueEquipo, mot
   // El dinero, después de guardar y con la llave de siempre. Si el proceso muere aquí, lo termina barrerDia.
   const d = r.pierde ? null : await devolverTodo({ id: r.id, pay: r.pay, pid: r.pid, amount: r.amount, refunded: r.refunded }, { actorId: s.id, motivo: que === "falla" ? "El negocio falló: la canceló el equipo" : "La canceló el equipo de To'Latino", idem: que === "falla" ? `fbx-${numero}` : `fcx-${numero}`, por: que === "falla" ? "business" : "policy" });
   const usd = `$${(r.queda / 100).toLocaleString("en-US")}`;
-  await avisarCliente(numero, "fiesta_eq_cx", { motivo: mot, dinero: d ? dineroAlCancelar(d) : { es: `El depósito de ${usd} se queda con el negocio, por su política.`, en: `The business keeps the ${usd} deposit, under its policy.` } });
-  await avisarNeg(numero, "biz_fiesta_eq_cx", { motivo: mot, dinero: d ? dineroAlNegocio(d) : { es: ` El depósito de ${usd} se queda contigo.`, en: ` You keep the ${usd} deposit.` } });
+  await avisarCliente(numero, "fiesta_eq_cx", { dinero: d ? dineroAlCancelar(d) : { es: `El depósito de ${usd} se queda con el negocio, por su política.`, en: `The business keeps the ${usd} deposit, under its policy.` } });
+  await avisarNeg(numero, "biz_fiesta_eq_cx", { dinero: d ? dineroAlNegocio(d) : { es: ` El depósito de ${usd} se queda contigo.`, en: ` You keep the ${usd} deposit.` } });
   await recalcularFiltrosFiesta(db(), r.biz);
   return { ok: true, dev: d, pierde: r.pierde };
 }

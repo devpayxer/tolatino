@@ -5,7 +5,7 @@
 import { SigueAuto } from "./PasosAuto";
 import type { Sigue } from "@/lib/onb/alta-auto-comun";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import * as UI from "@tolatino/ui";
 import { useRef, useState, type ComponentType } from "react";
 import { probarPromo } from "./acciones";
@@ -63,7 +63,7 @@ export function PasoF1({ vende, d, up, es, desk, dw, pv, fechas, len, toast, pro
   const todas = [d.cover, ...(d.gallery || [])].filter((x): x is string => !!x);
   const subir = async (files: FileList | null) => {
     if (!files?.length) return;
-    const lista = Array.from(files).slice(0, Math.max(0, 13 - todas.length));
+    const lista = juntas("business", Array.from(files).slice(0, Math.max(0, 13 - todas.length)));
     setSubiendo(lista.length);
     for (const f of lista) {
       // AJ · Por subirFoto (lib/subir-foto.ts): una foto «en revisión» o «rechazada» se ve como lo que es en la hoja de app/AvisoFoto.tsx.

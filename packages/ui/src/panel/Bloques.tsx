@@ -67,10 +67,11 @@ export type Bloque =
   | { type: "hero"; t: string; s?: string; kn?: number; ph?: string; ini?: string; st: string; stFg: string; stDot: string; plan?: string; planV?: string; kpis: { v: string; k: string; s?: string; sFg?: string; onClick?: Fn }[]; acts: { l: string; icon: string; bg?: string; fg?: string; onClick?: Fn }[] }
   | { type: "kpis"; cols?: string; items: { k: string; v: string; s?: string; sFg?: string; bg?: string; fg?: string; bd?: string; onClick?: Fn }[] }
   | { type: "tabs"; items: { l: string; n?: string; on: boolean; onClick: Fn }[] }
-  | { type: "chips"; k?: string; help?: string; items: { l: string; v: string; onClick?: Fn }[] }
-  | { type: "group"; k: string; first?: boolean; link?: string; onLink?: Fn; link2?: string; onLink2?: Fn }
+  | { type: "chips"; ancla?: string; k?: string; help?: string; items: { l: string; v: string; onClick?: Fn }[] }
+  | { type: "group"; ancla?: string; k: string; first?: boolean; link?: string; onLink?: Fn; link2?: string; onLink2?: Fn }
   | { type: "rows"; k?: string; link?: string; onLink?: Fn; cols?: string; gap?: string; items: Fila[] }
-  | { type: "note"; t: string; tone?: "info" | "ok" | "warn" | "danger" | "ink"; icon?: string; cta?: string; onCta?: Fn }
+  /* 24 dic · falta: es el porqué de un «Guardar» apagado; el panel en el teléfono la pone en la barra de «Guardar», a la vista. */
+  | { type: "note"; t: string; tone?: "info" | "ok" | "warn" | "danger" | "ink"; icon?: string; cta?: string; onCta?: Fn; falta?: boolean; ver?: boolean /* al salir, la pantalla baja hasta ella */ }
   // 8i · Sin cta: el mismo aviso PRO, solo informativo (dentro de las apps de las tiendas no se ofrece comprar Pro).
   | { type: "lock"; t: string; s: string; cta?: string; onCta?: Fn }
   | { type: "kv"; cols?: number; items: { k: string; v: string; fg?: string }[] }
@@ -127,6 +128,8 @@ export type Bloque =
 
 const toque = (on: boolean): CSSProperties => ({ width: 42, height: 24, borderRadius: 99, background: on ? "var(--tl-ink)" : "rgba(11,14,18,.18)", position: "relative", flex: "none", cursor: "pointer", transition: "background .2s" });
 const bolita = (on: boolean): CSSProperties => ({ position: "absolute", top: 3, left: 3, width: 18, height: 18, borderRadius: 99, background: "var(--tl-white)", transform: `translateX(${on ? 18 : 0}px)`, transition: "transform .2s" });
+/* Una nota con `ver`: cuando sale, la pantalla baja hasta ella (una confirmación al final de una hoja larga no se queda sin ver). */
+const llevaAqui = (el: HTMLElement | null) => { el?.scrollIntoView?.({ block: "center" }); };
 const NOTA = { info: ["rgba(75,55,245,.07)", "var(--tl-action-ink)", "info"], ok: ["rgba(0,229,196,.12)", "var(--tl-open-text)", "check"], warn: ["rgba(255,176,32,.14)", "var(--tl-pro-ink)", "warning"], danger: ["rgba(192,57,43,.06)", "var(--tl-danger)", "warning"], ink: ["var(--tl-ink)", "var(--tl-white)", "bolt"] } as const;
 /* 24 dic · Doble toque en un botón de una fila: al contestar la primera, la lista sube y el segundo toque caía en la MISMA posición sobre la fila de otra persona (aceptaba su pedido).
    Un toque en el mismo lugar, sobre otra fila y a menos de 600 ms del anterior, no cuenta. El teclado (detail 0) no pasa por aquí. */
@@ -340,12 +343,12 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
           </span>))}
       </div>);
     case "chips": return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div data-ancla={b.ancla} style={{ scrollMarginTop: 96, display: "flex", flexDirection: "column", gap: 8 }}>
         {b.k ? <span style={{ ...K, display: "flex", justifyContent: "space-between", gap: 10 }}><span>{b.k}</span>{b.help ? <span style={{ fontWeight: 600, letterSpacing: ".06em" }}>{b.help}</span> : null}</span> : null}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{b.items.map((x, i) => <Chip key={i} variant={x.v} onClick={x.onClick}>{x.l}</Chip>)}</div>
       </div>);
     case "group": return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: b.first ? 0 : 14, borderTop: b.first ? "none" : "1px solid rgba(11,14,18,.08)", marginTop: b.first ? 0 : 6 }}>
+      <div data-ancla={b.ancla} style={{ scrollMarginTop: 96, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: b.first ? 0 : 14, borderTop: b.first ? "none" : "1px solid rgba(11,14,18,.08)", marginTop: b.first ? 0 : 6 }}>
         <span style={K}>{b.k}</span>
         <span style={{ display: "flex", alignItems: "center", gap: 16, flex: "none" }}>
           {b.link2 ? <span role="button" onClick={b.onLink2} tabIndex={0} onKeyDown={tecla(b.onLink2)} style={{ font: "700 12px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>{b.link2}</span> : null}
@@ -382,7 +385,7 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
         </div>
       </div>);
     case "note": { const T = NOTA[b.tone ?? "info"]; return (
-      <div style={{ padding: "13px 14px", borderRadius: 16, background: T[0], color: T[1], display: "flex", alignItems: "center", gap: 11 }}>
+      <div ref={b.ver ? llevaAqui : undefined} style={{ padding: "13px 14px", borderRadius: 16, background: T[0], color: T[1], display: "flex", alignItems: "center", gap: 11 }}>
         <Icon name={b.icon ?? T[2]} size={18} color={T[1]} />
         <span style={{ flex: 1, minWidth: 0, font: "600 13px/1.45 Manrope,sans-serif", overflowWrap: "anywhere" }}>{b.t}</span>
         {b.cta ? <span role="button" onClick={b.onCta} tabIndex={0} onKeyDown={tecla(b.onCta)} style={{ font: "800 12.5px Manrope,sans-serif", color: b.tone === "ink" ? "var(--tl-signal)" : "var(--tl-action)", cursor: "pointer", flex: "none" }}>{b.cta}</span> : null}
@@ -708,4 +711,11 @@ function CampoNumero({ leido, ...b }: CampoNumeroBase & { pre?: string; suf?: st
     </div>);
 }
 export function CampoDinero({ k, val, onChange, leido, ph, help, lock }: CampoDineroProps) { return <CampoNumero {...{ k, val, onChange, leido, ph, help, lock }} pre="$" im="decimal" />; }
+/* La misma caja de dinero, en una fila con − y + (los precios de «Publica tu negocio»): solo «$» y lo escrito; la frase de lo mal leído la pone la fila debajo. */
+export function CampoDineroFila({ k, val, onChange }: Pick<CampoDineroProps, "k" | "val" | "onChange">) {
+  return (<>
+    <span style={{ font: "800 14px Sora,sans-serif" }}>$</span>
+    <input value={val} onChange={(e) => onChange(e.target.value)} inputMode="decimal" aria-label={k} style={{ width: Math.max(22, val.length * 9.5) + "px", border: 0, outline: "none", background: "none", padding: 0, font: "800 14px Sora,sans-serif", letterSpacing: "-.02em", color: "var(--tl-ink)" }} />
+  </>);
+}
 export function CampoCantidad({ k, val, onChange, leido, ph, help, lock, suf, entero }: CampoCantidadProps) { return <CampoNumero {...{ k, val, onChange, leido, ph, help, lock, suf }} im={entero ? "numeric" : "decimal"} />; }

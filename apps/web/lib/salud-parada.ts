@@ -39,8 +39,8 @@ export async function pararCitas(c: PoolClient, negocio: string, actorId: string
 function diaDe(iso: string, tz: string): Bi {
   const d = new Date(iso), ymd = (x: Date) => x.toLocaleDateString("en-CA", { timeZone: tz });
   if (ymd(d) === ymd(new Date())) return { es: "de hoy", en: "for today" };
-  const f = (l: string) => d.toLocaleDateString(l, { timeZone: tz, weekday: "long", day: "numeric", month: "long" }).replace(",", "");
-  return { es: `del ${f("es-US")}`, en: `on ${d.toLocaleDateString("en-US", { timeZone: tz, weekday: "long", day: "numeric", month: "long" })}` };
+  const f = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("es-US", { timeZone: tz, ...o });
+  return { es: `del ${f({ weekday: "long" })} ${f({ day: "numeric", month: "long" })}`, en: `on ${d.toLocaleDateString("en-US", { timeZone: tz, weekday: "long", day: "numeric", month: "long" })}` };
 }
 export async function avisarParadas(negocio: string | null = null): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("saludParada"), { avisar } = await import("./avisos");

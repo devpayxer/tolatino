@@ -3,6 +3,7 @@
    según TU seguro, notas (911, idioma, según ingresos, cómo funciona), «Tu seguro» (lista EN TU CUENTA / SOLO ESTA VISITA y
    formulario), la hoja del servicio (precio con o sin seguro, IMPORTANTE, ¿Con quién?) y la columna / barra. Compuesto con el
    sistema de diseño (Button, Chip, Icon). El servidor decide: la compatibilidad se vuelve a calcular al pedir la cita. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -251,7 +252,7 @@ export function SaSeguro({ v }: { v: Sa }) {
           <button type="button" aria-label={E2("Cerrar", "Close")} onClick={cerrar} className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         </div>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
-          {err && <div role="alert" className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
+          {err && <div role="alert" ref={verAviso} className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
           {lista ? (<>
             <div role="radiogroup" aria-label={E2("Tus seguros", "Your insurance")} className="flex flex-col gap-2">
               {v.segs.map((x) => { const on = (v.cita ? v.sel === x.id || (v.sel === "none" && x.kind === "none") : v.seg?.id === x.id); return (
@@ -274,7 +275,7 @@ export function SaSeguro({ v }: { v: Sa }) {
           </>)}
           <div className="flex items-start gap-[11px] rounded-2xl bg-action/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="lock" size={16} color="var(--tl-action)" /></span><span className="flex-1 text-pretty text-[12px] font-medium leading-[1.5] text-ink/70">{E2("To’Latino no ve tu historial médico. Tu seguro solo se usa para decirte si lo aceptan.", "To’Latino never sees your medical records. Your insurance is only used to tell you if it is accepted.")}</span></div>
         </div>
-        <div className="flex flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4">{lista ? <Button block onClick={cerrar}>{E2("Listo", "Done")}</Button> : <Button block disabled={!can || busy} onClick={guardar}>{busy ? E2("Guardando…", "Saving…") : E2("Guardar seguro", "Save insurance")}</Button>}</div>
+        <div className="flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4">{!lista && !can && <div data-te-falta="" className="mb-2 text-center text-[12px] font-bold text-pro-ink">{!f.kind ? E2("Falta: tu seguro", "Still needed: your insurance") : f.kind === "priv" ? E2("Falta: la compañía", "Still needed: the company") : E2("Falta: el plan", "Still needed: the plan")}</div>}<div className="flex">{lista ? <Button block onClick={cerrar}>{E2("Listo", "Done")}</Button> : <Button block disabled={!can || busy} onClick={guardar}>{busy ? E2("Guardando…", "Saving…") : E2("Guardar seguro", "Save insurance")}</Button>}</div></div>
       </div>
     </div>
   );

@@ -3,9 +3,11 @@
    servidor (lib/autos-para-ti.ts). Comparado (regla 4): Carvana y CarMax piden dónde lo registras y descuentan tu carro en la misma cuenta. Aquí además se dice la fecha y la fuente del
    impuesto, y si no se sabe el de un estado, se dice en vez de poner otro. */
 import { useState } from "react";
+import { CampoDinero } from "@tolatino/ui";
 import type { RespParaTi } from "@/lib/autos-para-ti";
 import { pctFino, type ParaTi as Cuenta } from "@/lib/autos-para-ti-comun";
 import { usd } from "@/lib/autos-comun";
+import { cajaDinero, leerDolares, numeroDe } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { ESTADOS } from "@/lib/estados";
 import { carroParaTi } from "./acciones-para-ti";
@@ -16,7 +18,8 @@ export function ParaTi({ item, estado, trade, es }: { item: string; estado: stri
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nombre = (k: string) => (es ? ESTADOS[k]!.es : ESTADOS[k]!.en);
   const [st, setSt] = useState(estado), [val, setVal] = useState(""), [r, setR] = useState<RespParaTi | null>(null), [va, setVa] = useState(false);
   const cambia = (f: () => void) => { f(); setR(null); };
-  const calcula = async () => { setVa(true); try { setR(await carroParaTi(item, st, trade && val ? Number(val) * 100 : 0)); } catch { setR(null); } finally { setVa(false); } };
+  const cambio = trade ? numeroDe(val, leerDolares, 0) : 0; // mal escrito = NaN: la caja lo dice y no se calcula
+  const calcula = async () => { setVa(true); try { setR(await carroParaTi(item, st, cambio)); } catch { setR(null); } finally { setVa(false); } };
   const dia = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const linea = (k: string, v: string, fuerte = false) => (
     <div key={k} className={`flex items-baseline justify-between gap-3 py-1.5 text-[13.5px] ${fuerte ? "border-t border-ink/[.1] font-extrabold" : "font-semibold text-ink/70"}`}><span className="min-w-0 text-pretty">{k}</span><span className="flex-none tabular-nums text-ink">{v}</span></div>);
@@ -35,9 +38,8 @@ export function ParaTi({ item, estado, trade, es }: { item: string; estado: stri
       <div className="mt-1.5 text-pretty text-[13px] font-medium leading-[1.5] text-ink/70">{E2("El total del anuncio es con el impuesto del dealer. Calcula el tuyo.", "The listing’s total uses the dealer’s tax. Work out yours.")}</div>
       <label className="mt-3 flex flex-col gap-1.5"><span className="text-[12.5px] font-bold">{E2("Dónde lo registras", "Where you register it")}</span>
         <select value={st} onChange={(e) => cambia(() => setSt(e.target.value))} className={campo}>{Object.keys(ESTADOS).sort((a, b) => nombre(a).localeCompare(nombre(b), es ? "es" : "en")).map((k) => <option key={k} value={k}>{nombre(k)}</option>)}</select></label>
-      {trade && <label className="mt-2.5 flex flex-col gap-1.5"><span className="text-[12.5px] font-bold">{E2("Cuánto vale tu carro, en dólares (opcional)", "What your car is worth, in dollars (optional)")}</span>
-        <input value={val} inputMode="numeric" placeholder="0" onChange={(e) => cambia(() => setVal(e.target.value.replace(/[^0-9]/g, "").slice(0, 6)))} className={campo} /></label>}
-      <button type="button" disabled={va} onClick={calcula} className="mt-3 min-h-11 w-full rounded-full border border-ink/[.14] bg-white px-4 text-[14px] font-extrabold disabled:opacity-50">{E2("Calcular", "Calculate")}</button>
+      {trade && <div className="mt-2.5"><CampoDinero {...cajaDinero(E2, { k: E2("Cuánto vale tu carro, en dólares (opcional)", "What your car is worth, in dollars (optional)"), val, cero: true, enteros: true, ph: "0", onChange: (v) => cambia(() => setVal(v)) })} /></div>}
+      <button type="button" disabled={va || Number.isNaN(cambio)} onClick={calcula} className="mt-3 min-h-11 w-full rounded-full border border-ink/[.14] bg-white px-4 text-[14px] font-extrabold disabled:opacity-50">{E2("Calcular", "Calculate")}</button>
       <div aria-live="polite">
         {r?.ok && <div className="mt-3">
           {linea(E2("Precio", "Price"), usd(r.c.precio))}

@@ -4,6 +4,7 @@
    el cupo sale de las reservas reales) → 3 Revisa y envía (lo de la puerta, cómo se paga, tu depósito en cada caso, bueno saber, SMS).
    La lista es $0 y queda al instante; la mesa espera al local con el depósito retenido. La línea fija «El cover que ves es el que pagas en
    la puerta.» va en cada paso. Lo decide el servidor (reservarNoche); la pantalla solo muestra. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -187,7 +188,7 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
   );
   // El mensaje del servidor (el precio cambió, la tarjeta no pasó…) llega a la vista aunque se envíe desde arriba, con la barra fija. Igual que la visita.
   useEffect(() => { if (error) requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>('[data-pieza="error-envio"]')].find((e) => e.offsetParent)?.scrollIntoView({ block: "center" })); }, [error]);
-  const errorBox = error ? <div role="alert" data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" data-pieza="error-envio" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const enviarL = lista ? E2("Anotarme", "Join the list") : E2("Enviar solicitud", "Send request");
   const cvM = N ? coverAl(N.cover, N.after, llega) : 0,
     barSub = (!lista && s.gratis ? (cvM ? E2(`Cover aparte: ${usdN(cvM)}`, `Cover separate: ${usdN(cvM)}`) : E2("Sin cover", "No cover")) : `${E2("EN LA PUERTA: ", "AT THE DOOR: ")}${puerta}`).toUpperCase();

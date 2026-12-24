@@ -20,7 +20,7 @@ import {
   type Deal, type EstadoProp, type HerrInm, type KindProp, type Laundry, type PropInm, type Util, type VisitaPat,
 } from "@/lib/inmuebles-comun";
 import { prestamoDe } from "@/lib/cuota-casa";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import { inmEstado, inmGuardar, inmHerramienta } from "./acciones-inm";
 import type { Ctx, Sec } from "./Panel";
 
@@ -129,7 +129,7 @@ export function propiedadDetalle(c: Ctx, id: string): Sec {
   if (p0?.senior && p0.seniorSt === "review") out.push({ type: "note", tone: "info", icon: "clock", t: E2("To’Latino revisa la declaración de vivienda para mayores. Sale en tu página cuando la confirme.", "To’Latino is reviewing the senior housing declaration. It shows on your page once confirmed.") });
   // Fotos (las que ya están en tu galería o nuevas).
   out.push({ type: "photos", k: E2("FOTOS · LA PRIMERA SALE EN LA LISTA", "PHOTOS · THE FIRST ONE SHOWS IN THE LIST"), count: `${d.fotos.length}/8`, cols: 4, items: d.fotos.map((u) => ({ key: u, bg: `url("${u}")`, onClick: () => set({ fotos: d.fotos.filter((x) => x !== u) }) })),
-    addL: E2("Subir foto", "Upload photo"), onAdd: d.fotos.length >= 8 ? undefined : () => c.pickFiles(true, async (fs) => { const L = [...d.fotos]; for (const f of fs.slice(0, 8 - L.length)) { const r = await subirFoto(f); if (r.ok && r.url) L.push(r.url); else { c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); break; } } set({ fotos: L }); }) });
+    addL: E2("Subir foto", "Upload photo"), onAdd: d.fotos.length >= 8 ? undefined : () => c.pickFiles(true, async (fs) => { const L = [...d.fotos]; for (const f of juntas("item", fs.slice(0, 8 - L.length))) { const r = await subirFoto(f); if (r.ok && r.url) L.push(r.url); else { c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); break; } } set({ fotos: L }); }) });
   if (d.fotos.length) out.push({ type: "note", tone: "info", icon: "image", t: E2("Toca una foto para quitarla. Nada de personas ni papeles en las fotos.", "Tap a photo to remove it. No people or documents in photos.") });
   if (isNew) out.push({ type: "chips", k: E2("¿SE RENTA O SE VENDE?", "FOR RENT OR FOR SALE?"), items: (["renta", "venta"] as Deal[]).map((x) => ({ l: x === "renta" ? E2("En renta", "For rent") : E2("En venta", "For sale"), v: d.deal === x ? "selected" : "filter",
     onClick: () => set({ deal: x, kind: x === "venta" ? "venta_casa" : "apto", zona: false }) })) });
@@ -231,7 +231,7 @@ export function propiedadDetalle(c: Ctx, id: string): Sec {
   // Un precio que cambia diez veces o más se confirma viendo el antes y el después (la misma regla de toda la app).
   const conf = confirmaPrecio(E2, { estado: c.ui.inmPrecio as EstadoConfirma, poner: (e) => c.setUi({ inmPrecio: e }), huella: `${id}|${JSON.stringify(d)}` });
   out.push(...conf.bloques((f) => c.run(f, E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), () => c.closeDet())) as Bloque[]);
-  if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
+  if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   return { blocks: out, ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew,
     toast: E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), onDone: () => c.closeDet(),
     apply: (x: FP) => conf.con((si) => conRed(() => inmGuardar(c.d.id, isNew ? "new" : id, {

@@ -1,6 +1,7 @@
 import "server-only";
 import { DE_SU_APARATO_SQL } from "./voto-aparato";
 import type { PoolClient } from "pg";
+import { CARA_NEG, FOTO_CUENTA } from "./foto-se-ve";
 import { db, tx } from "./db";
 import { centroSQL, type Punto } from "./punto";
 import { DESHACER_S, RANGO_ENCUESTA, MAX_FOTOS, diasEncuesta, pareceEmergencia, revisarPublicacion, type Borrador, type Falla } from "./comunidad-filtro";
@@ -60,7 +61,7 @@ export async function autores(ids: string[]) {
   if (faltan.length) {
     // AO · La marca de un anfitrión sale de la base con el autor (com_hosts.gender), nunca de su nombre.
     const r = await db().query<{ id: string; first_name: string | null; last_name: string | null; photo_url: string | null; rango: number; ciudad: string | null; anf: Anf }>(
-      `select u.id::text, u.first_name, u.last_name, u.photo_url, coalesce(cp.rank_level, 1) as rango, u.home_city_id as ciudad, h.gender as anf
+      `select u.id::text, u.first_name, u.last_name, ${FOTO_CUENTA("u")} as photo_url, coalesce(cp.rank_level, 1) as rango, u.home_city_id as ciudad, h.gender as anf
          from users u left join community_profiles cp on cp.user_id = u.id left join com_hosts h on h.user_id = u.id and u.kind = 'host' where u.id = any($1::uuid[])`, [faltan]);
     for (const x of r.rows) { const n = corto(x.first_name, x.last_name); cache.set(x.id, { at: ahora, a: { id: x.id, nombre: n, ini: ini(n), foto: x.photo_url, rango: x.anf ? 1 : x.rango, oficial: false, anfitrion: x.anf ?? null, ciudad: x.ciudad } }); }
   }
@@ -78,7 +79,7 @@ export const COLS = (centro: string | null) => `
   z.name as zona, case when gc.id is not null then gc.name || ', ' || gc.state end as invitado, oc.name || ', ' || oc.state as ciudad_nombre, oa.name as oficial,
   ${centro ? `round((st_distance(p.geom, ${centro}) / 1609.34)::numeric, 1)::float8` : "null::float8"} as mi,
   b.id as biz_id, b.name as biz_name, coalesce(bs.verified, false) as biz_ver, bs.rating_avg::float8 as biz_rating, bs.review_count as biz_reviews, sc.name as biz_sub,
-  coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as biz_foto,
+  ${CARA_NEG("b")} as biz_foto,
   (select coalesce(array_agg(m.url order by m.sort, m.created_at), '{}') from media m where m.owner_kind = 'com_post' and m.owner_id = p.id::text and m.status = 'visible') as fotos,
   (select count(*)::int from media m where m.owner_kind = 'com_post' and m.owner_id = p.id::text and m.status = 'review') as revision,
   p.source_url as fuente_url, p.source_name as fuente_medio`;

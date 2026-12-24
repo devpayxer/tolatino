@@ -5,6 +5,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import { valores } from "./config";
+import { centavosDe } from "./dinero-comun";
 import { TIPO_SQL } from "./tipo-negocio";
 import { LANGS_SALUD, dichoPro, PRO_DEF, PRO_LEGAL, proKind, type Aseguradora, type Bi, type HerrPro, type HerrSalud, type HerrSP, type DichoPro } from "./salud-pro-comun";
 
@@ -28,7 +29,7 @@ export async function nacerSalud(c: PoolClient, negocio: string, actor: string, 
   // DO-2 · Los idiomas, los que marcó: sin marcar ninguno no se dice «habla español» ni sale en ese filtro.
   const langs = Array.isArray(tool?.langs) ? LANGS_SALUD.map((x) => x[0]).filter((l) => (tool!.langs as unknown[]).includes(l)) : [];
   await c.query(`insert into health_settings (business_id, insurers, uninsured, cash_cents, tele, updated_by, langs) values ($1, $2, true, $3, $4, $5, $6) on conflict (business_id) do nothing`,
-    [negocio, ins, cashValido(Math.round(Number(tool?.cash) * 100)), tool?.tele === true, actor, langs]);
+    [negocio, ins, cashValido(centavosDe(tool?.cash)), tool?.tele === true, actor, langs]);
   await recalcularFiltrosSP(c, negocio);
 }
 

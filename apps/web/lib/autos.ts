@@ -10,6 +10,7 @@ import { cfgSql } from "./config";
 import { tasaMax, type ReglaDealer } from "./dealer-estado";
 import { cerrarAnuncio, horasPrueba, retirarAnuncio } from "./visitas-inm";
 import type { Bi } from "./inscripciones-comun";
+import { pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 import {
   garantiaLote, usaPlacasGenerales, BODIES, BODY, DRIVE, FUEL, GARANTIAS_DEALER, MESES_BHPH, MESES_PAGO, TOPE_CARROS_FREE, TRANS, anioCoincide, anioDeVin, conCdl, conInventario, kindAutosDe, limpiarVin, nombreCarro,
   pideMillas, sinVin, usd, vinValido, visibleCarro, pctBp,
@@ -28,7 +29,7 @@ import {
      impuesto los recalcula por lotes, por cursor (recalcularTodosPorLotes; el barrido sigue donde quedó).
    - Aquí no se mueve dinero: la prueba de manejo es gratis y nada se cobra ni se aparta en la app (guardián sinDineroEnVisitas). */
 type Q = Pool | PoolClient;
-type R = { ok: true; id?: string; puerta?: Puerta } | { ok: false; es: string; en: string };
+type R = { ok: true; id?: string; puerta?: Puerta } | { ok: false; es: string; en: string; confirma?: CambioPrecio[] };
 const err = (es: string, en: string): R => ({ ok: false, es, en });
 const ID = /^\d{1,18}$/, FOTO = /^(https?:\/\/|\/)[^\s"']{1,500}$/;
 const HOY_SQL = `(now() at time zone ci.timezone)::date`;
@@ -243,7 +244,7 @@ export type CarroIn = {
   title: Titulo; history: boolean; historySrc: string; inspeccion: boolean; warranty: Garantia; wMonths: number | null; wMiles: number | null; street: boolean; cdl: boolean; placas?: number | null; plan?: PlanCarro | null;
   price: number; desc: Bi; fotos: string[];
 };
-export async function guardarCarro(c: PoolClient, negocio: string, itemId: string, p0: CarroIn, actor: string): Promise<R> {
+export async function guardarCarro(c: PoolClient, negocio: string, itemId: string, p0: CarroIn, actor: string, confirmado?: unknown): Promise<R> {
   const b = (await c.query<{ city: string; anio: number }>(`select b.city_id as city, extract(year from ${HOY_SQL})::int as anio from businesses b join cities ci on ci.id = b.city_id where b.id = $1 and b.category_id = 'NEG-DEALER' for update of b`, [negocio])).rows[0];
   if (!b) return err("Esto es para Venta de Autos.", "This is for car dealers.");
   const p = (p0 ?? {}) as CarroIn, nuevo = itemId === "new";
@@ -288,6 +289,11 @@ export async function guardarCarro(c: PoolClient, negocio: string, itemId: strin
   if (!(price >= 10000 && price <= 50000000 && price % 100 === 0)) return err("Pon el precio en dólares (antes de impuesto, placas y cargos).", "Set the price in dollars (before tax, tags and fees).");
   const own = placasIn(p.placas);
   if (own === undefined) return err(PLACAS_MAL.es, PLACAS_MAL.en);
+  // El precio ya guardado de un carro que cambia diez veces o más se confirma (lib/dinero-comun pideConfirmar).
+  if (!nuevo) {
+    const pide = pideConfirmar([{ campo: "precio", antes: (await c.query<{ p: number }>(`select price_cents as p from vehicle_listings where item_id = $1::bigint and business_id = $2 for update`, [itemId, negocio])).rows[0]?.p, ahora: price }], confirmado);
+    if (pide) return { ok: false, es: pide.mensaje.es, en: pide.mensaje.en, confirma: pide.confirma };
+  }
   const desc = bi(p.desc, 300);
   if ([desc.es, desc.en].some((t) => PAGO_SUELTO.test(t))) return err("El pago al mes, a la semana y el enganche los calcula To’Latino con la tasa y los meses: quítalos de la descripción.", "Monthly or weekly payments and down payments are calculated by To’Latino with the rate and term: remove them from the description.");
   const fotos = (Array.isArray(p.fotos) ? p.fotos : []).filter((u) => typeof u === "string" && FOTO.test(u)).slice(0, 12);

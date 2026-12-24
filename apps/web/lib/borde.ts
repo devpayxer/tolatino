@@ -31,8 +31,9 @@ const TANDA = 500;
 export type MotivoBorde = "cuenta" | "ocultar" | "privada" | "huerfana" | "variante";
 const API_CF = () => origenDePruebas(process.env.CLOUDFLARE_API_BASE)?.origin ?? "https://api.cloudflare.com";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-// Lo único que el borde guarda de las fotos: lo público de n/ (la maestra y sus variantes). Lo privado (privado/…) nunca se sirve por /medios/.
-const PUBLICA = new RegExp(`^n/${UUID}\\.(?:jpg|w[0-9]{1,5}\\.webp)$`);
+// Lo único que el borde guarda: lo público de n/ (la maestra y sus variantes) y de v/ (un video y su portada). Lo privado (privado/…) nunca se sirve por /medios/.
+// La misma regla que edge_purges.path (1128).
+const PUBLICA = new RegExp(`^(?:n/${UUID}\\.(?:jpg|w[0-9]{1,5}\\.webp)|v/${UUID}\\.(?:mp4|jpg))$`);
 
 /* La dirección pública (/medios/<llave>) de cada llave del almacén que el borde pudo guardar; las demás (privadas, otras carpetas) no. Sin repetir. */
 export function rutasDelBorde(claves: (string | null | undefined)[]): string[] {

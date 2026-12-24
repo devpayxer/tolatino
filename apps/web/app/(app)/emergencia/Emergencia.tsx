@@ -2,13 +2,14 @@
 /* APP-NEG-HOGAR-EMERGENCIA (diseño neg-hogar-mas.js › emForm): tu casa, qué pasa (elige uno), con cuántos Pro pueden ir y el rango de sus
    salidas (o, si no llega ninguno, a quién llamar), cómo entrar si no estás, fotos opcionales (hasta 3), cómo funciona y la línea del 911, que nunca
    se suaviza. Una emergencia es ahora (H-1b: se quitó «en las próximas 3 horas»). Hoy no se cobra nada. Compuesto con el sistema de diseño. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { Casa, OficiosPublico } from "@/lib/oficios-publico";
 import { HojaCasa, useOficio } from "../n/[id]/Oficios";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import type { ParaLlamar } from "@/lib/solicitudes";
 import { pedirEmergencia } from "./acciones";
 import { BarraLlamar, LlamaDirecto } from "./LlamaDirecto";
@@ -40,7 +41,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 3) return;
     if (!yo) return entrar();
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("request", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const enviar = async () => {
@@ -117,7 +118,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
           <div className={K}>{E2("CÓMO FUNCIONA", "HOW IT WORKS")}</div>
           <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
         </div>
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.06] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.06] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <LlamaDirecto L={tope} es={es} />
         <div className="hidden lg:block">{barra}</div>
       </div>

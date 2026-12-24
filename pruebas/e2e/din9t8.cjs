@@ -122,6 +122,7 @@ async function tel() {
   const u = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Octava') returning id::text`, [await tel()])).id;
   const b = (await q1(`insert into businesses (id, city_id, category_id, name, status) values ($1, 'hzl', 'NEG-BELL', 'Prueba 9t8', 'active') returning id`, [`p9w-${hex().slice(0, 8)}`])).id;
   await db.query(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, $2, 'enabled', true, true, true)`, [b, `acct_sim_9t8_${b}`]);
+  await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [b, u]);
   const pm = `pm_sim_visa_4242_${hex()}`;
   await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [u, pm]);
   const staffU = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Equipo', 'Dinero') returning id::text`, [await tel()])).id;

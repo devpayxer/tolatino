@@ -1,6 +1,6 @@
 # Permisos y licencias de lo que vendes · Permits and licenses for what you sell
 
-_Pantallas: Panel › Tu página › **Tus licencias** (`/panel/{negocio}/pagina/lic`); Panel › Lo que vendes › Servicios, Menú y Productos; «Publica tu negocio». Para toda categoría. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+_Pantallas: Panel › Tu página › **Tus licencias** (`/panel/{negocio}/pagina/lic`); Panel › Lo que vendes › Servicios, Menú y Productos; «Publica tu negocio». Para toda categoría. Versión: 24 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 Algunos trabajos piden una licencia o un permiso, y cada estado tiene los suyos. **Tus licencias** junta en una sola pantalla:
@@ -28,6 +28,7 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 | **Aún no** | Todavía no podemos comprobar este permiso en tu estado. Hasta entonces, lo que lo pide no sale ni se vende. |
 | Un sugerido dice **Pide permiso** | Puedes hacerlo cuando tengas ese permiso verificado. Tócalo para ver cuál es. |
 | Cambias el número de una verificada | Vuelve a revisión, pierde su fecha y deja de contar hasta que se verifique. |
+| **En revisión** en algo que escribiste tú | Su nombre dice algo que pide licencia, permiso o una revisión legal. Queda guardado y no sale todavía. La nota te dice qué sigue: mandar tu licencia, agregar la de licor en Entrega › Alcohol, o esperar a que lo revisemos. Si es otra cosa, cámbiale el nombre. |
 | Vas a la casa de un cliente en **otro estado** | El permiso cuenta en tu estado y en el del cliente. Agrega la del otro estado en la misma pantalla; sin ella no te llegan visitas allá. |
 | Tenías citas confirmadas cuando venció | No se cancelan: siguen como estaban. Lo nuevo no se vende ni se reserva. |
 | Tu permiso lo da una **oficina local** y no tiene fecha | No cuenta hasta que el equipo confirme hasta cuándo vale. |
@@ -49,7 +50,10 @@ En **Lo que vendes › Servicios**, cada viaje, envío o mudanza dice **a qué e
 
 **Si cambias de tipo de negocio o de especialidad,** cada servicio sigue pidiendo el permiso que ya pedía. Si el tipo nuevo pide menos, escríbenos desde Ayuda: el equipo lo revisa y, si ya no hace falta, lo quita. Mientras tanto ese servicio no sale ni se reserva. Si ya tienes ese permiso verificado, no cambia nada.
 
+**Lo que escribes tú** («Agregar otro», o un servicio, plato, producto o artículo de renta nuevo) sale como siempre. Solo espera si dice tal cual algo que pide licencia, permiso o revisión legal: te lo decimos al guardar, y con tu licencia verificada sale solo. Si solo se parece, sale y una persona del equipo lo mira.
+
 ## Preguntas frecuentes
+**¿Por qué algo que escribí dice «En revisión»?** Porque su nombre coincide con algo que pide licencia, permiso o revisión legal. Una persona lo mira en 48 horas; ábrelo para ver cómo seguir.
 **¿Tengo que subir una foto o el papel?** No. Con el número, el equipo la busca en el registro oficial.
 **¿La fecha que escribo cuenta enseguida?** No. Es lo que dices tú; cuenta cuando el equipo la comprueba. Si no la escribes, el equipo igual la busca.
 **¿Los permisos cambian según el estado?** Sí: se pide lo de tu estado. Si todavía no podemos comprobar ese permiso allí, la pantalla lo dice.
@@ -84,6 +88,7 @@ Only the license To’Latino finds in the official registry counts. What needs a
 | **Not yet** | We can’t check this permit in your state yet. Until then, what needs it doesn’t show or get sold. |
 | A suggestion says **Permit needed** | You can offer it once you have that permit verified. Tap it to see which one. |
 | You change the number of a verified one | It goes back to review, loses its date and stops counting until it is verified. |
+| **Under review** on something you typed | Its name says something that needs a license, a permit or a legal review. It is saved and doesn’t show yet. The note says what’s next: send your license, add your liquor license in Delivery › Alcohol, or wait while we review it. If it is something else, rename it. |
 | You go to a client’s home in **another state** | The permit counts in your state and in the client’s. Add the other state’s on the same screen; without it you don’t get visits there. |
 | You had confirmed appointments when it expired | They are not cancelled: they stay as they were. Nothing new can be sold or booked. |
 | A **local office** issues your permit and it has no date | It doesn’t count until the team confirms how long it is good for. |
@@ -105,7 +110,10 @@ In **What you sell › Services**, each trip, shipment or move says **which stat
 
 **If you change your business type or specialty,** each service keeps needing the permit it already needed. If the new type needs less, write to us from Help: the team reviews it and, if it’s no longer needed, removes it. Until then that service doesn’t show and can’t be booked. If you already have that permit verified, nothing changes.
 
+**What you type yourself** (“Add another”, or a new service, dish, product or rental item) shows as always. It only waits if it says exactly something that needs a license, a permit or a legal review: we tell you when you save, and once your license is verified it shows on its own. If it is only similar, it shows and someone on the team takes a look.
+
 ### FAQ
+**Why does something I typed say “Under review”?** Because its name matches something that needs a license, a permit or a legal review. A person looks at it within 48 hours; open it to see what’s next.
 **Do I have to upload a photo or the paper?** No. With the number, the team looks it up in the official registry.
 **Does the date I type count right away?** No. It is what you say; it counts once the team checks it. If you don’t enter it, the team still looks it up.
 **Do permits change by state?** Yes: your state’s requirements apply. If we can’t check that permit there yet, the screen says so.

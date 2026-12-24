@@ -16,6 +16,8 @@
   const tiendaFe = s => any((s || []).slice(0, 1), /artículos religiosos|botánica/), conCul = s => !tiendaFe(s) && !any((s || []).slice(0, 1), /Funeraria|funerarios|funerario|Cremación|Repatriación|memorial|Despensa|Donación|Refugio|Ayuda migratoria|Labor comunitaria|voluntariado/);
   const PL = ['PLATO', 'PLATE'], SIDE = ['ACOMPAÑANTE', 'SIDE'], DRK = ['BEBIDA', 'DRINK'], SL = ['PORCIÓN', 'SLICE'], MIN = ['MÍNIMO DE CONSUMO', 'MINIMUM SPEND'];
   const GOV = ['HONORARIO · MÁS EL COSTO DEL GOBIERNO', 'FEE · PLUS GOVERNMENT COST'], DON = ['DONATIVO SUGERIDO', 'SUGGESTED DONATION'];
+  // Los mismos valores que guarda Panel › Entrega (acciones-pedidos.ts, ENVIOS).
+  const ENVIO = [C(0, 'Gratis', 'Free'), C(2, '$2'), C(3, '$3'), C(4, '$4'), C(5, '$5')];
   const ZONE = [C(5, '5 mi'), C(10, '10 mi'), C(20, '20 mi'), C(30, '30 mi')];
   const TOWNS = { 5: ['Hazleton, West Hazleton, Hazle Township y McAdoo', 'Hazleton, West Hazleton, Hazle Township and McAdoo'], 10: ['También Drums, Conyngham, Freeland y Weatherly', 'Also Drums, Conyngham, Freeland and Weatherly'], 20: ['También Tamaqua, Jim Thorpe y Nuremberg', 'Also Tamaqua, Jim Thorpe and Nuremberg'], 30: ['También Wilkes-Barre, Bloomsburg y Pottsville', 'Also Wilkes-Barre, Bloomsburg and Pottsville'] };
   const L_LOCAL = O('local', 'store', 'Tengo local', 'I have a place', 'La gente viene a mí.', 'People come to me.');
@@ -63,7 +65,8 @@
       own: { k: ['CÓMO VENDES', 'HOW YOU SELL'], t: ['¿Cómo te compran?', 'How do people buy from you?'], s: ['Marca todo lo que haces. Con esto se encienden tus pedidos y tus mesas.', 'Pick everything you do. This turns on your orders and tables.'], qs: [
         { k: 'how', type: 'chips', t: ['ELIGE UNA O VARIAS', 'PICK ONE OR MORE'], def: [], min: 1, opts: [C('aqui', 'Comer aquí', 'Dine in'), C('llevar', 'Para llevar · recoger', 'Takeout · pickup'), C('delivery', 'Delivery propio', 'Own delivery'), C('catering', 'Catering y eventos', 'Catering and events')] },
         { k: 'rsv', type: 'yn', t: ['Aceptar reservaciones', 'Take reservations'], s: ['Te piden mesa en la app y tú confirmas.', 'People request a table and you confirm.'], def: false, if: o => has(o.how, 'aqui') },
-        { k: 'fee', type: 'money', t: ['Costo del delivery', 'Delivery fee'], s: ['0 = delivery gratis', '0 = free delivery'], min: 0, max: 15, step: 1, def: null, if: o => has(o.how, 'delivery') }] },
+        { k: 'fee', type: 'one', t: ['COSTO DEL DELIVERY', 'DELIVERY FEE'], def: null, opts: ENVIO, if: o => has(o.how, 'delivery') },
+        { k: 'efe', type: 'yn', t: ['Te pagan en efectivo al entregar', 'Cash on delivery'], s: ['Si no, la entrega se enciende cuando conectes tu cuenta y cobres con tarjeta.', 'If not, delivery turns on once you connect your account and take cards.'], def: false, if: o => has(o.how, 'delivery') }] },
       sell: { t: ['Tu menú', 'Your menu'], who: ['los restaurantes', 'restaurants'] },
       pick: s => any(s, /Panader|Reposter|pasteles|Postres|Heladería/) ? 'pan' : any(s, /Mexicana|Tacos|Tamales|Salvadoreña|Guatemalteca|Hondureña|Pupusas/) ? 'mex' : 'dom',
       lists: {
@@ -112,7 +115,8 @@
       top: ['corner store', 'Supermercado latino', 'Carnicería', 'Frutas y verduras', 'Productos dominicanos', 'Tienda de conveniencia', 'Pescadería', 'Mayorista'],
       own: { k: ['CÓMO VENDES', 'HOW YOU SELL'], t: ['¿Cómo te compran?', 'How do people buy from you?'], s: ['Con esto se encienden los pedidos en línea.', 'This turns on online orders.'], qs: [
         { k: 'how', type: 'chips', t: ['ADEMÁS DE LA TIENDA', 'BESIDES THE STORE'], def: [], opts: [C('pickup', 'Para recoger: lo preparo y lo recogen', 'Pickup: I pack it, they pick it up'), C('envio', 'Entrega a domicilio', 'Home delivery')] },
-        { k: 'fee', type: 'money', t: ['Costo de la entrega', 'Delivery fee'], s: ['0 = entrega gratis', '0 = free delivery'], min: 0, max: 15, step: 1, def: null, if: o => has(o.how, 'envio') },
+        { k: 'fee', type: 'one', t: ['COSTO DE LA ENTREGA', 'DELIVERY FEE'], def: null, opts: ENVIO, if: o => has(o.how, 'envio') },
+        { k: 'efe', type: 'yn', t: ['Te pagan en efectivo al entregar', 'Cash on delivery'], s: ['Si no, la entrega se enciende cuando conectes tu cuenta y cobres con tarjeta.', 'If not, delivery turns on once you connect your account and take cards.'], def: false, if: o => has(o.how, 'envio') },
         { k: 'min', type: 'money', t: ['Pedido mínimo', 'Order minimum'], s: ['0 = sin mínimo', '0 = no minimum'], min: 0, max: 100, step: 5, def: null, if: o => (o.how || []).length > 0 },
         { k: 'ebt', type: 'yn', t: ['Aceptas EBT / SNAP', 'You take EBT / SNAP'], s: ['Sale como filtro en Mercados.', 'Shows as a filter in Markets.'], def: false },
         { k: 'lb', type: 'yn', t: ['Vendes por libra', 'You sell by the pound'], s: ['Se pesa delante del cliente y paga el peso real.', 'Weighed in front of the client, who pays the real weight.'], def: false }] },

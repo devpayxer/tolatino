@@ -190,7 +190,8 @@ const PONLE = 'Ponle tu precio para que salga en tu página.';
       r = await SV.servicioVisible(H, id, false); const r2 = await SV.servicioVisible(H, id, true); ok(r.ok && r2.ok && await sale(VP.SERVICIO_VIVO, id), '«Ocultar» y «Mostrar» no la pierden');
       r = await OFI.oficioGuardar(H, id, of({ k, gratis: false })); ok(r.ok === false && msg(r) === PONLE, 'quitarla sin poner precio se rechaza');
       r = await OFI.oficioGuardar(H, id, of({ k, gratis: true, cents: 5000 })); ok(r.ok && !(await fil(id)).g && await sale(VP.SERVICIO_VIVO, id), 'con precio, el precio manda y la marca se apaga');
-      r = await OFI.oficioGuardar(H, id, of({ k, gratis: true })); await q(`update items set price_cents = 4500 where id = $1::bigint`, [id]); await q(`update items set price_cents = 0 where id = $1::bigint`, [id]);
+      r = await OFI.oficioGuardar(H, id, of({ k, gratis: true })); ok(!r.ok && r.confirma?.length === 1 && r.confirma[0].antes === 5000 && r.confirma[0].ahora === 0 && (await fil(id)).c === 5000, 'pasar un precio a «Gratis» se confirma antes: sin eso no cambia'); // 24 dic (ADM-10)
+      r = await OFI.oficioGuardar(H, id, of({ k, gratis: true }), r.confirma); await q(`update items set price_cents = 4500 where id = $1::bigint`, [id]); await q(`update items set price_cents = 0 where id = $1::bigint`, [id]);
       ok(r.ok && !(await fil(id)).g && !(await sale(VP.SERVICIO_VIVO, id)), 'la base: un precio la apaga y volver a $0 no la devuelve');
       await q(`delete from items where id = $1::bigint`, [id]);
     }

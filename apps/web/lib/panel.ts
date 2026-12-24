@@ -17,7 +17,7 @@ import { topeFreeDe } from "./pedir";
 import { citasSinTope } from "./plan";
 import { estado } from "./tarjeta";
 import { licenciasPanel, licenciasEquipo } from "./licencias";
-import { videoPanel } from "@/lib/video-negocio";
+import { tieneVideoAprobado, videoPanel } from "@/lib/video-negocio";
 import { sigueCatalogo } from "@/lib/onb/alta-catalogo";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 import { AMEN_TRANS } from "@/lib/transporte-comun";
@@ -286,7 +286,9 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     kpis: { views7: k.v7, contacts7: k.c7, viewsToday: k.vhoy, viewsTrial: k.vprueba, contactsTrial: k.cprueba },
     fuerza: f, duerme: pag || pay ? seDuerme({ galeria: fotos.rows.length, equipo: nEquipo, items, itemsW, itemsFree: lim.free_items, fotosFree: lim.free_fotos }, es) : "",
     itemsFree: lim.free_items, fotosFree: lim.free_fotos,
-    video: pag ? await videoPanel(b.id) : { aprobado: null, revision: null, rechazado: null }, // C-001 · Video de presentación (Pro)
+    video: pag ? await videoPanel(b.id) : { aprobado: null, revision: null, rechazado: null, oculto: null }, // C-001 · Video de presentación (Pro)
+    // S-47 · ¿Tiene un video aprobado? Tu plan lo dice antes de pasar a Free.
+    videoAprobado: pag || pay ? await tieneVideoAprobado(b.id) : false,
     fotos: fotos.rows, horas: dias, about: pag ? b.about : null, amen: pag ? b.amen : [],
     // C-018 · Nivel de precio (lo elige el negocio; la sugerencia sale de su menú o servicios) y el año en que abrió («10 años o más» en su categoría).
     precio: pag ? b.precio : null, precioSug: pag ? sugerirPrecio(b.precio_prom, moduloPrecio(b.cat)) : null, fundado: pag ? b.fundado : null,
