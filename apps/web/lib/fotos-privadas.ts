@@ -293,8 +293,9 @@ export async function moverAPrivada(f: { id: string; url: string; status: string
   const publica = /^\/medios\/n\/[0-9a-f-]{36}\.jpg$/.test(vieja) ? vieja.slice("/medios/".length) : null;
   let hubo = false;
   if (f.status === "visible" && publica) {
-    try { await guardarObjeto(llavePrivada(f.id), await leerObjeto(publica), "image/jpeg"); hubo = true; }
-    catch (e) { if (!/^almacenamiento 404\b/.test(String((e as Error)?.message ?? e))) throw e; }
+    // Seguridad · S-84 · Si ya no está en su dirección pública, de su copia privada.
+    const datos = (await leerSiHay(publica)) ?? (await (await import("./archivo-publico")).leerMovida(publica));
+    if (datos) { await guardarObjeto(llavePrivada(f.id), datos, "image/jpeg"); hubo = true; }
   }
   const c = await db().connect();
   try {

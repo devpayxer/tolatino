@@ -17,7 +17,7 @@ import {
   tituloAutos, totalPagoTexto, usd, vinValido, visibleCarro,
   type Bhph, type Body, type CarroAuto, type Drive, type EstadoCarro, type Fuel, type Garantia, type HerrAutos, type Pago, type Puerta, type Titulo, type Trans,
 } from "@/lib/autos-comun";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import { cortoVis } from "@/lib/inmuebles-comun";
 import { DIA_FE, horaFe } from "@/lib/fe-comun";
 import { autosEstado, autosGuardar, autosHerramienta, autosTotal } from "./acciones-autos";
@@ -108,7 +108,7 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   if (x0?.adm != null) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino ocultó este vehículo: no sale en tu página. Motivo: ${x0.adm}`, `To’Latino hid this vehicle: it is not on your page. Reason: ${x0.adm}`) });
   // Fotos: la primera sale en la lista. La ayuda de captura: el precio del parabrisas.
   out.push({ type: "photos", k: E2("FOTOS · LA PRIMERA SALE EN LA LISTA", "PHOTOS · THE FIRST ONE SHOWS IN THE LIST"), count: `${d.fotos.length}/12`, cols: 4, items: d.fotos.map((u) => ({ key: u, bg: `url("${u}")`, onClick: () => set({ fotos: d.fotos.filter((z) => z !== u) }) })),
-    addL: E2("Subir foto", "Upload photo"), onAdd: d.fotos.length >= 12 ? undefined : () => c.pickFiles(true, async (fs) => { const L = [...d.fotos]; for (const f of fs.slice(0, 12 - L.length)) { const r = await subirFoto(f); if (r.ok && r.url) L.push(r.url); else { c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); break; } } set({ fotos: L }); }) });
+    addL: E2("Subir foto", "Upload photo"), onAdd: d.fotos.length >= 12 ? undefined : () => c.pickFiles(true, async (fs) => { const L = [...d.fotos]; for (const f of juntas("item", fs.slice(0, 12 - L.length))) { const r = await subirFoto(f); if (r.ok && r.url) L.push(r.url); else { c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); break; } } set({ fotos: L }); }) });
   out.push({ type: "note", tone: "info", icon: "image", t: E2(`${bi(PARABRISAS, true)}: así el precio de la app es el mismo del carro. Toca una foto para quitarla; nada de personas ni papeles con datos.`, `${bi(PARABRISAS, false)}: so the app price matches the car. Tap a photo to remove it; no people or documents with personal data.`) });
   out.push({ type: "chips", k: E2("QUÉ ES", "WHAT IT IS"), items: BODIES.map((k) => ({ l: es ? BODY[k].es : BODY[k].en, v: d.body === k ? "selected" : "filter", onClick: () => set({ body: k, street: BODY[k].calle && d.title !== "salvage", cdl: conCdl(k) ? d.cdl : false }) })) });
   // VIN: 17 letras y números (sin I, O ni Q). El servidor revisa el dígito verificador; aquí solo se avisa mientras se escribe.

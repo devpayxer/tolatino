@@ -51,7 +51,7 @@ const casos = [
   [FN, '[x.negocio, MOTIVO_NEUTRO, x.staff]', '[x.negocio, x.motivo, x.staff]', 'el motivo del equipo sale en Cobros'],
   ['apps/web/lib/barrido.ts', '.barrerFrenados()', '.barrerNada()', 'el barrido no sigue lo que falta'],
   [PL, "and b.hidden_cause = 'seguridad' for update of s", 'for update of s', 'se cancela el plan de un negocio oculto por otra cosa'],
-  [MN, 'h.id is not null or silla_congelada(m.id) as p', 'h.id is not null as p', 'restaurar el negocio suelta la cuenta de la persona'],
+  [require('../lib/ultima-fn.cjs').archivoUltimaFn('payout_holds_aplicar'), 'silla or silla_congelada(m.id) as p', 'silla as p', 'restaurar el negocio suelta la cuenta de la persona'],
   [MN, " or (b.status = 'hidden' and b.hidden_cause = 'seguridad')", '', 'oculto por seguridad sigue cobrando cuotas'],
   [PZ, "'by', 'ayuda', 'antes', modules_off->$2::text", "'by', 'ayuda'", 'la revisión borra la pausa que había'],
   [PZ, 'if (!q && x.ciudad) q = {', 'if (false) q = {', 'la ciudad apagada durante la revisión se pierde'],

@@ -2,6 +2,7 @@ import { leerMotivoCxNeg, motivoCxNegTexto, SOLO_ENTREGA_CX } from "./pedido-can
 import { VE_LA_CASA } from "./lugar-pedido";
 import { noEstaGuardada, tarjetaParaCobrar } from "./tarjeta-viva";
 import { tomarFotoNueva } from "./foto-nueva";
+import { FOTO_ITEM } from "./foto-se-ve";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
@@ -121,7 +122,7 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
   if (!b || b.cat !== "NEG-MERC" || !(b.mods ?? []).includes("pedidos") || (b.off ?? {}).menu || (b.off ?? {}).pedidos) return null;
   const r = (await c.query<{ sub_default: OpcionesMerc["sub"]; slot_cap: number; ebt: boolean }>(`select sub_default, slot_cap, ebt from retail_settings where business_id = $1`, [negocio])).rows[0];
   const P = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number | null; foto: string | null; puede: boolean; edad: number; g: unknown; caja: boolean }>(
-    `select i.id::text, i.name, coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.photos[1] as foto, i.age_min as edad,
+    `select i.id::text, i.name, coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, ${FOTO_ITEM("i")} as foto, i.age_min as edad,
             (i.sell and not i.in_store_only and ${alcoholOkSql("i")} and i.status = 'live' and not ${AGOTADO_SQL("i", "$2")}) as puede,
             ${GRUPOS_MERC_SQL("i")} as g, exists (select 1 from item_mayoreo im where im.item_id = i.id and im.enabled) as caja
        from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and ${CONTROL_OK("i")} order by i.sort, i.id limit 200`, [negocio, b.tz, userId])).rows;

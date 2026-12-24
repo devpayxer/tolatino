@@ -9,6 +9,7 @@ import { conFotoSubida } from "@/lib/subida";
 import { NUM_REPARTO, repartoSql } from "@/lib/reparto-comun";
 import { conTopeDeFotos, fotosEnLaHora, TOPE_FOTOS } from "@/lib/tope-fotos";
 import { conHuella } from "@/lib/retencion-subida";
+import { CAMPOS_DE, COL_DE, deDonde, valoresDe } from "@/lib/foto-propia";
 
 /* 9n · La foto de la entrega (prueba de entrega; fase9 §6 #21). PRIVADA: se guarda bajo «privado/e/» (nginx nunca la sirve), dueña la entrega
    (media.owner_kind 'delivery', owner_id = la operación). Solo la sube el repartidor ASIGNADO a un delivery ACTIVO (?numero=…); se endereza, se
@@ -17,6 +18,8 @@ import { conHuella } from "@/lib/retencion-subida";
 export const dynamic = "force-dynamic";
 const MAX = 12 * 1024 * 1024;
 const err = (status: number, es: string, en: string) => NextResponse.json({ ok: false, mensaje: { es, en } }, { status });
+/* Lo que contesta esta ruta a una foto que no se pudo procesar. */
+const noEsFoto = () => err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
 
 export async function POST(req: NextRequest) {
   if (!(await mismoOrigen())) return err(403, "No permitido.", "Not allowed.");
@@ -54,7 +57,7 @@ export async function POST(req: NextRequest) {
   if ((await fotosEnLaHora(me.id, "entrega")) >= TOPE_FOTOS.entrega) return MUCHAS();
   // 22 nov · La foto llega al disco y se abre con turno (lib/subida.ts conFotoSubida: lugar antes de leer, turno para sharp; 503 si está lleno).
   return conFotoSubida(req, {
-    tope: MAX,
+    tope: MAX, textos: CAMPOS_DE,
     grande: () => err(413, "La foto pesa demasiado (máximo 12 MB).", "The photo is too large (12 MB max)."),
     sinArchivo: () => err(400, "No llegó la foto.", "The photo did not arrive."),
   }, async (f) => {
@@ -62,14 +65,15 @@ export async function POST(req: NextRequest) {
     const ab = await abrirImagenSubida(f.ruta);
     if (!ab.ok) return err(415, ab.mensaje.es, ab.mensaje.en);
     try {
-      img = await ab.img.rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
+      img = await ab.img.rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
     } catch {
-      return err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
+      return noEsFoto();
     }
     // S-47 · Su huella queda en la fila; un contenido retenido se rechaza aquí.
-    return conHuella({ datos: img, userId: me.id }, async (sha) => {
+    const de = deDonde(f.textos, "delivery");
+    return conHuella({ datos: img, userId: me.id, de, noSePudo: noEsFoto }, async (sha) => {
       const id = randomUUID(), clave = `privado/e/${id}.jpg`;
-      const anotada = await conTopeDeFotos(me.id, "entrega", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, sha256) values ($1, 'delivery', $2, $3, $4, 'visible', true, $5)`, [id, o!.id, clave, me.id, sha]));
+      const anotada = await conTopeDeFotos(me.id, "entrega", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, sha256, ${COL_DE}) values ($1, 'delivery', $2, $3, $4, 'visible', true, $5, $6, $7::uuid, $8, $9)`, [id, o!.id, clave, me.id, sha, ...valoresDe(de)]));
       if (!anotada) return MUCHAS();
       // Si el almacén falla después de anotar, la fila queda quitada (nada se borra), como en la foto del Mandao.
       try { await guardarObjeto(clave, img, "image/jpeg"); } catch (e) {

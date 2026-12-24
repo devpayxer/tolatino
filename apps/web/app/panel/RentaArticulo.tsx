@@ -5,7 +5,7 @@
    gente tiene apartadas o fuera (lo dice el servidor). «Quitar» deja el artículo fuera (nada se borra) y solo sin rentas vivas. */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { ArtPanel } from "@/lib/rentas";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import { articuloRentaGuardar, articuloRentaQuitar, articuloRentaVisible } from "./acciones-rentas";
 import type { Ctx, Sec } from "./Panel";
 import { enEspera, esperaCobro } from "./cobro-espera";
@@ -48,7 +48,7 @@ export function articuloRentaEditor(c: Ctx, id: string): Sec {
     items: d.fotos.map((u) => ({ key: u, bg: `url("${u}")`, onClick: () => set({ fotos: d.fotos.filter((z) => z !== u) }) })),
     addL: E2("Subir foto", "Upload photo"), onAdd: d.fotos.length >= 4 ? undefined : () => c.pickFiles(true, async (fs) => {
       const L = [...d.fotos];
-      for (const f of fs.slice(0, 4 - L.length)) { const r = await subirFoto(f); if (r.ok && r.url) L.push(r.url); else { c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "The photo could not be uploaded.")); break; } }
+      for (const f of juntas("item", fs.slice(0, 4 - L.length))) { const r = await subirFoto(f); if (r.ok && r.url) L.push(r.url); else { c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "The photo could not be uploaded.")); break; } }
       set({ fotos: L });
     }) });
   out.push({ type: "note", tone: "info", icon: "image", t: E2("Toca una foto para quitarla. Que se vea lo que se renta, sin personas.", "Tap a photo to remove it. Show what you rent, no people.") },

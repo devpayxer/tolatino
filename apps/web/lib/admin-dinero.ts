@@ -11,7 +11,9 @@ import { esSuNegocio } from "./su-persona";
 export type Dinero = Awaited<ReturnType<typeof datosDinero>>;
 export async function datosDinero(s: Staff, negocio: string) {
   const suyo = await esSuNegocio(db(), s.id, negocio);
-  const [k, cta, sem, sub, fac, L] = await Promise.all([
+  const [pausas, k, cta, sem, sub, fac, L] = await Promise.all([
+    // Por qué están en pausa los envíos al banco: cada causa abierta con su fecha (la del equipo, además, quién y por qué).
+    import("./pagos-banco").then((m) => m.pausasDe(negocio)),
     qAcceso<{ cobrado: number; retenido: number; devuelto: number; comision: number; n: number }>({ equipo: s.id }, 
       `select coalesce(sum(amount_cents) filter (where status in ('captured', 'partially_refunded', 'refunded')), 0)::int as cobrado,
               coalesce(sum(amount_cents) filter (where status = 'held'), 0)::int as retenido,
@@ -69,6 +71,7 @@ export async function datosDinero(s: Staff, negocio: string) {
       array(select coalesce(m.display_name, '—') from business_members m where m.business_id = $1 and m.pay_frozen_at is not null order by m.id) as gente`, [negocio])).rows[0]!, // S-46 · por seguridad: el negocio, sus eventos o alguien de su equipo
     kpi: k.rows[0]!,
     cuenta: c,
+    pausas,
     pagos,
     sub: sub.rows[0] ?? null,
     facturas: fac.rows,

@@ -7,6 +7,7 @@ import { alcoholCobros } from "./AlcoholPanel";
 import type { CobrosPanel } from "@/lib/cobros";
 import { cobrosActualizar, cobrosConectar, cobrosStripe, cobrosTarjeta } from "./acciones-cobros";
 import type { Ctx } from "./Panel";
+import { cuentaCobroConfirmar } from "../(app)/cuenta/ajustes/negocio/acciones";
 import { pagosEventosBloques } from "./EventosCambios";
 
 import { usd as money } from "@/lib/dinero-comun";
@@ -27,6 +28,19 @@ const tasaL = (t: { bp: number; fijo: number }) => `${t.bp / 100} %${t.fijo ? ` 
 
 const numL = (p: { num: string }) => (/^\d/.test(p.num) ? `#${p.num}` : p.num); // «#1001» · «C-4801»
 const DSP = (E2: (a: string, b: string) => string): Record<string, [string, string]> => ({ needs_response: [E2("EN DISPUTA", "DISPUTED"), "danger"], under_review: [E2("EN DISPUTA", "DISPUTED"), "danger"], won: [E2("GANADA", "WON"), "signal"], lost: [E2("PERDIDA", "LOST"), "danger"], accepted: [E2("DEVUELTO", "REFUNDED"), "danger"] });
+/* CTA-2 · Cambió el dueño: los envíos al banco esperan a que el nuevo confirme la cuenta de cobro. En «Tu plan» (los negocios que no ven Cobros) la nota lleva
+   los 4 últimos del banco; en Cobros ya están abajo. */
+export function pausaTraspaso(c: Ctx, conBanco = false): Bloque[] {
+  const { E2, d } = c, p = c.trasp?.pausa;
+  if (!p) return [];
+  const banco = conBanco && p.banco ? ` (·· ${p.banco})` : "";
+  const out: Bloque[] = [{ type: "note", tone: "warn", icon: "clock", t: p.suya
+    ? E2(`Los envíos al banco del negocio están en pausa porque cambió de dueño. Salen cuando confirmes que la cuenta de cobro${banco} es tuya. Las ventas y las devoluciones siguen igual.`, `The business’s bank payouts are on hold because it changed owners. They go out once you confirm the payout account${banco} is yours. Sales and refunds continue as usual.`)
+    : E2("Los envíos al banco del negocio están en pausa porque cambió de dueño. Salen cuando el dueño confirme la cuenta de cobro. Las ventas y las devoluciones siguen igual.", "The business’s bank payouts are on hold because it changed owners. They go out once the owner confirms the payout account. Sales and refunds continue as usual.") }];
+  if (p.suya) out.push({ type: "acts", items: [{ l: E2("Confirmar que es mía", "Confirm it is mine"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => cuentaCobroConfirmar(d.id), p.otra ? E2("Cuenta confirmada.", "Account confirmed.") : E2("Cuenta confirmada. Los envíos al banco siguen.", "Account confirmed. Bank payouts continue.")) },
+    ...(conBanco ? [{ l: E2("Cambiar banco", "Change bank"), v: "secondary", icon: "card", off: c.pending, onClick: () => c.run(() => cobrosStripe(d.id), undefined, (r) => { if (r?.url) { if (r.url.startsWith("/")) c.nav(r.url); else window.location.href = r.url; } }) }] : [])] });
+  return out;
+}
 export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/drive-panel").DriveSemana | null }) | undefined): Bloque[] {
   const { E2, d } = c;
   if (!x) return [{ type: "head", t: E2("Cobros", "Payouts") }, { type: "empty", icon: "card", t: E2("Sin acceso", "No access"), s: E2("Solo el dueño maneja los cobros.", "Only the owner manages payouts.") }];
@@ -38,7 +52,10 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
   if (x.modo === "simulador") out.push({ type: "note", tone: "info", icon: "info", t: E2("Sandbox: los cobros van contra el simulador de To’Latino. Ninguna tarjeta real se cobra.", "Sandbox: payouts run against To’Latino’s simulator. No real card is charged.") });
   if (x.modo === "apagado" && !done) { out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Los cobros con tarjeta todavía no están encendidos en To’Latino. Sigue vendiendo en el local.", "Card payouts are not on in To’Latino yet. Keep selling in person.") }); return out; }
   if (st === "restricted") out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`Stripe necesita un dato más${x.cuenta.pide.length ? ` (${x.cuenta.pide.length})` : ""}.`, `Stripe needs one more detail${x.cuenta.pide.length ? ` (${x.cuenta.pide.length})` : ""}.`), cta: E2("Completar en Stripe", "Complete in Stripe"), onCta: () => c.run(() => cobrosStripe(d.id), undefined, (r) => ir(r?.url)) });
-  if (x.cuenta.pausado) out.push({ type: "note", tone: "danger", icon: "lock", t: `${E2("Pagos al banco retenidos por To’Latino", "Payouts held by To’Latino")}${x.cuenta.motivo ? `: ${x.cuenta.motivo}` : ""}. ${E2("Salen cuando se resuelva; no se pierde nada.", "They go out once resolved; nothing is lost.")}` });
+  // Con el cambio de dueño como única causa, la nota es la suya (con su botón) y no la de una retención del equipo.
+  const tr = c.trasp?.pausa, retenido = x.cuenta.pausado && !(tr && !tr.otra);
+  if (done) out.push(...pausaTraspaso(c));
+  if (retenido) out.push({ type: "note", tone: "danger", icon: "lock", t: `${E2("Pagos al banco retenidos por To’Latino", "Payouts held by To’Latino")}${x.cuenta.motivo ? `: ${x.cuenta.motivo}` : ""}. ${E2("Salen cuando se resuelva; no se pierde nada.", "They go out once resolved; nothing is lost.")}` });
   const pasos: [string, string][] = [
     [E2("Tus datos", "Your details"), E2("Nombre, fecha de nacimiento y dirección.", "Name, date of birth and address.")],
     [E2("Datos fiscales", "Tax details"), E2("Stripe te pide tu SSN, ITIN o EIN: lo exige la ley para pagarte. To’Latino no lo ve ni lo guarda.", "Stripe asks for your SSN, ITIN or EIN: the law requires it to pay you. To’Latino never sees or stores it.")],
@@ -51,7 +68,7 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
       { k: E2("BANCO", "BANK"), v: x.cuenta.banco ? `·· ${x.cuenta.banco}` : E2("En Stripe", "In Stripe") },
       { k: E2("CUÁNDO TE LLEGA", "WHEN IT ARRIVES"), v: E2("Cada martes · lo de lunes a domingo", "Every Tuesday · Monday to Sunday") },
       { k: E2("CARGO DE LA TARJETA", "CARD PROCESSING"), v: E2("Incluido en la comisión", "Included in the fee") },
-      { k: E2("RETENCIÓN", "HOLD"), v: x.cuenta.pausado ? E2("Retenidos por To’Latino", "Held by To’Latino") : E2("Ninguna", "None") },
+      ...(tr && !tr.otra ? [] : [{ k: E2("RETENCIÓN", "HOLD"), v: x.cuenta.pausado ? E2("Retenidos por To’Latino", "Held by To’Latino") : E2("Ninguna", "None") }]),
     ] });
     out.push({ type: "acts", items: [
       { l: E2("Cambiar banco", "Change bank"), v: "secondary", icon: "card", off: c.pending, onClick: () => c.run(() => cobrosStripe(d.id), undefined, (r) => ir(r?.url)) },

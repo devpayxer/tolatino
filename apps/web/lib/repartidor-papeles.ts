@@ -122,7 +122,7 @@ export async function guardarDocumento(userId: string, a: { tipo: unknown; vence
       return no("Eso no parece una foto ni un PDF. Prueba con otro archivo.", "That does not look like a photo or a PDF. Try another file.");
     }
   }
-  if (foto && (await (await import("./retencion-subida")).rechazoPorHuella({ datos: foto, userId }))) return no("Esa foto no se puede usar. Prueba con otra.", "That photo can’t be used. Try another one.");
+  if (foto && (await (await import("./retencion-subida")).rechazoPorHuella({ datos: foto, userId }))) return no("Eso no parece una foto ni un PDF. Prueba con otro archivo.", "That does not look like a photo or a PDF. Try another file.");
   const mime = esPdf ? "application/pdf" : "image/jpeg", bytes = foto ? foto.length : a.bytes;
   const id = randomUUID(), clave = `privado/docs/${id}.${esPdf ? "pdf" : "jpg"}`;
   if (foto) await guardarObjeto(clave, foto, mime);

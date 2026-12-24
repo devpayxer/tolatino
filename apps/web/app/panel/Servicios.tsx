@@ -7,7 +7,7 @@ import { puedeGratis } from "@/lib/oficios-texto";
 import { ctaPro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { sillaInvitarCobro } from "./acciones-servicios";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import type { Persona, Servicio, SvcPanel } from "@/lib/servicios";
 import { cambiosDePrecio, firmaCambios } from "@/lib/modelo-precios";
 import { citasGuardar, citasModulo, modeloGuardar, servicioGuardar, servicioMover, servicioQuitar, servicioVisible, sillaGuardar, type ServicioIn } from "./acciones-servicios";
@@ -198,7 +198,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     opts: d.opts.map((g) => ({ ...g, o: g.o.map((o) => ({ ...o, p: 0 })) })), hacen: Object.fromEntries(Object.entries(d.hacen).map(([k, v]) => [k, v == null ? null : ""])) }) }] }); };
   out.push({ type: "head", eye: `${ex ? "EXTRA" : E2("SERVICIO", "SERVICE")}${secName && !ex ? ` · ${secName.toUpperCase()}` : ""}`, t: isNew ? (ex ? E2("Nuevo extra", "New extra") : E2("Nuevo servicio", "New service")) : s0!.name.es, s: isNew ? (rub === "fe" ? E2("Con nombre y cómo se da ya sale en tu página.", "A name and how it is offered are enough to show on your page.") : rub === "noche" ? E2("Con nombre y qué es ya sale en tu página.", "A name and what it is are enough to show on your page.") : E2("Con nombre, precio y duración ya se puede reservar.", "Name, price and length are enough to book.")) : undefined, onBack: back });
   out.push({ type: "photos", k: E2("FOTO · LA VE EL CLIENTE EN SERVICIOS Y AL RESERVAR", "PHOTO · CLIENTS SEE IT IN SERVICES AND WHEN BOOKING"), count: `${d.foto ? 1 : 0}/1`, cols: 3, items: d.foto ? [{ key: d.foto, bg: `url("${d.foto}")`, onClick: () => setF({ foto: null }) }] : [],
-    addL: E2("Subir foto", "Upload photo"), onAdd: d.foto ? undefined : () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fs[0]!); if (r.ok && r.url) setF({ foto: r.url }); else c.toast(r.mensaje ? r.mensaje[c.es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) });
+    addL: E2("Subir foto", "Upload photo"), onAdd: d.foto ? undefined : () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fotoDe("item", fs[0]!)); if (r.ok && r.url) setF({ foto: r.url }); else c.toast(r.mensaje ? r.mensaje[c.es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) });
   const gal = c.d.fotos.map((x) => x.url);
   if (gal.length && !d.foto) { out.push({ type: "acts", items: [{ l: ui.svGal ? E2("Cerrar tu galería", "Close your gallery") : E2("Elegir de tu galería", "Pick from your gallery"), icon: "image", onClick: () => c.setUi({ svGal: !ui.svGal }) }] });
     if (ui.svGal) out.push({ type: "photos", cols: 4, items: gal.slice(0, 12).map((ph) => ({ key: ph, bg: `url("${ph}")`, onClick: () => { setF({ foto: ph }); c.setUi({ svGal: false }); } })) }); }

@@ -83,14 +83,14 @@ export const ESTADO_PAYOUT: Record<string, Bi> = { pending: { es: "Programado", 
 /* 23 dic (decisión DE, subida 2, 0700) · Los pagos están en pausa si hay alguna causa abierta (payout_holds): 'equipo' (una persona, con su motivo) o 'suspension' (el
    negocio está suspendido: la base la abre y la cierra con su estado). La pausa vale para la cuenta del negocio y para las de sus sillas; no toca cobrar, capturar,
    devolver ni la paga de un repartidor. Para el equipo (Negocio 360° › Dinero): las abiertas, con quién y por qué. El motivo se escribe para el dueño: lo lee en Panel › Cobros (paused_reason); el aviso no lo repite. */
-export type CausaPausa = "equipo" | "suspension" | "seguridad"; // la de seguridad guarda un texto neutro (lib/frenar-negocio.ts)
+export type CausaPausa = "equipo" | "suspension" | "seguridad" | "traspaso"; // traspaso: cambió el dueño y falta que confirme la cuenta de cobro (1124) · la de seguridad guarda un texto neutro (lib/frenar-negocio.ts)
 export async function pausasDe(negocio: string): Promise<{ causa: CausaPausa; motivo: string | null; quien: string | null; desde: string }[]> {
   return (await qAcceso<{ causa: CausaPausa; motivo: string | null; quien: string | null; desde: string }>({ sistema: "pagos-banco" },
     `select h.cause as causa, h.reason as motivo, u.first_name as quien, to_char(h.held_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde
        from payout_holds h left join users u on u.id = h.held_by where h.business_id = $1::text and h.released_at is null order by h.id`, [negocio])).rows;
 }
-/* Al suspender y al restaurar (acciones-negocios.ts), con el estado ya guardado: Stripe queda como dice la base y el negocio lo sabe, solo si de verdad cambió: si el equipo
-   ya los tenía en pausa, suspender no avisa otra vez y restaurar no los suelta. Lo que Stripe no conteste lo repite el barrido. */
+/* Al suspender y al restaurar (acciones-negocios.ts), con el estado ya guardado: Stripe queda como dice la base y el negocio lo sabe, solo si de verdad cambió: si otra
+   causa (el equipo, un cambio de dueño) ya los tenía en pausa, suspender no avisa otra vez y restaurar no los suelta. Lo que Stripe no conteste lo repite el barrido. */
 export async function pausaPorEstado(negocio: string): Promise<{ pausados: boolean }> {
   const h = (await qAcceso<{ id: string | null; suelta: boolean | null; otra: boolean; cuenta: boolean; nombre: string }>({ sistema: "pagos-banco" },
     `select s.id::text, s.released_at is not null as suelta, exists (select 1 from payout_holds e where e.business_id = b.id and e.cause <> 'suspension' and e.released_at is null) as otra,

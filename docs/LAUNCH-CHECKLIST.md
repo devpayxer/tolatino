@@ -2522,7 +2522,7 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · **Super Admin, Auditoría** (23 dic): enseña solo las 50 últimas filas, sin filtro por acción ni persona.
 - [ ] **→ 9b** · **Avisos después de contestar** (23 dic): no se repiten si el servidor cae de golpe en ese instante; garantizarlo pide una tabla de pendientes.
 - [ ] **→ 9b** · **Seguridad · S-65** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
-- [ ] **→ 9b** · **Seguridad · S-47** · segunda pieza, pendiente; bloquea abrir la Comunidad.
+- [ ] **→ 9b** · **Seguridad · S-47** · lo que queda, pendiente; bloquea abrir (documento privado).
 - [ ] **→ 9b** · CI, pieza que va sola: `contexto-imagen.test.sh` cae si Docker Hub limita las bajadas (429). Reintentar con espera o una copia de la imagen, sin dejar de fallar si no pudo mirar (24 dic).
 - [ ] **→ 9b** · Restaurante cerrado: en «Populares» los platos se ven normales pero al tocarlos no pasa nada; en la lista de abajo sí salen apagados. Que abran la ficha solo para mirar, o que se vean apagados (24 dic).
 - [ ] **→ 9b** · Bienes Raíces no se enciende sin Br-5 y Br-6 (24 dic).
@@ -2550,3 +2550,15 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [x] **→ 9o** · Puerta de apertura (24 dic) — construida: la máquina de producción cuenta las casillas abiertas de este documento en el commit exacto y no despliega con una abierta, sin excepciones. Guardián `puertaDeApertura`.
 - [ ] **→ 9o** · **BLOQUEA ABRIR** · Seguridad · S-49: lo que queda (documento privado).
 - [ ] **→ 9o** · Al encender producción, poner `TOLATINO_OK_IDENTIDADES` en los secretos del entorno (quién puede dar el OK). Sin ese dato la máquina no despliega (24 dic).
+- [ ] **→ 9b** · Traspaso: probar con Stripe real la devolución de un cobro en camino y la de un patrocinio de evento (24 dic).
+- [ ] **→ 9b** · Traspaso: la cuenta de Stripe sigue a nombre del dueño anterior hasta que se conecte otra (Alta y S-72) (24 dic).
+- [ ] **→ 9b** · CTA-2: quitar el freno de cambio de dueño (cobraPorLaApp) en el commit que suelte la cuenta de cobro (Alta y Equipo) (24 dic).
+- [ ] **→ 9b** · Colas > Rechazar: la nota salió vacía una vez en computadora, sin causa conocida (24 dic).
+- [ ] **→ 9b** · Videos: probar en un iPhone real que el video privado del panel se puede adelantar (24 dic).
+- [ ] **→ 9b** · Videos: medir videos_por_conciliar con 50 000 videos (24 dic).
+- [ ] **→ 9b** · Validar en otra migración `media_owner_kind_check` y `media_video_quitado` (1129) (24 dic).
+- [ ] **→ 9b** · Decidir cuánto se guardan los archivos de una subida de video que no terminó (24 dic).
+- [ ] **→ 9b** · Probar a la vez retener un video y borrar la cuenta (24 dic).
+- [ ] **→ 9b** · Revisar cada cierto tiempo las copias aparte que no tengan su fila (24 dic).
+- [ ] **→ 9b** · Cuando S-97 esté en main: una sola lista de categorías con aviso neutro (hoy también la llevan resenas.ts, partes-cierre.ts y negocio-se-fue.ts) (24 dic).
+- [ ] **→ 9o** · Seguridad · S-84: probar el vaciado real de Cloudflare al quitar una foto y con un video pedido por partes (24 dic).

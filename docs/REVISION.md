@@ -7,6 +7,15 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 24 dic · Paquete 6, carril Arreglos (sin servir todavía)
+- **CTA-2 · Borrar la cuenta y pasar el negocio.** Mirar: Ajustes > Borrar mi cuenta con un negocio (lo que se va y lo que está en curso); Pasar mi negocio; el enlace que recibe la otra persona; Colas > Cambios sensibles; Cobros con la pausa y «Confirmar que es mía». Al pasar y al recibir un negocio se lee qué verá el nuevo dueño.
+- **Seguridad · S-47 · Tus fotos sin publicar.** Ya no enseñan la miniatura; dicen el motivo, cuándo y dónde se subió, y «Foto 2 de 5». Mirar en Avisos de moderación, teléfono y computadora.
+- **Seguridad · S-47 · Videos.** Un video está en su dirección pública mientras se ve en la página. El equipo lo ve, lo oculta y lo restaura con motivo y registro. Sin Pro deja de verse y vuelve solo con Pro; el dueño lo lee antes de cambiar de plan. Uno retenido se conserva igual que una foto: copia aparte cifrada, datos de la cuenta y caso del Admin. Al levantarlo vuelve a revisión, nunca directo a la página. Quien es del negocio no abre ni toma ese caso, tampoco el de una foto.
+- **Seguridad · S-84.** Un archivo está en su dirección pública mientras algo visible lo usa; donde ya no se ve, sale el espacio sin foto.
+- **COM-22.** Quien escribe una reseña recibe un aviso cuando el negocio le responde, uno por respuesta, con su interruptor en Mi cuenta > Avisos. En Doctores y en lo delicado, neutro.
+- **AUT-60.** Los avisos de reseña nueva, equipo, quedan pocos y alcohol abren su pantalla del panel; antes daban «No encontramos esta página». Los ya mandados también abren bien.
+- **AUT-73.** La ayuda de Reseñas del panel dice que la respuesta se edita hasta 3 veces en 7 días.
+
 ## 24 dic · Paquete 5b, lo que hizo cada carril (en el sandbox; decidido por Claude y reversible salvo que se diga)
 - **Pendientes · Seguridad · S-36.** Una sola lista de subcategorías delicadas; crédito, ITIN, empeño y estética quedan sin decidir (hoy no son delicadas). Con la licencia vencida, lo reservado no se cancela y no se vende lo nuevo. Además, «Cerrar sesión» sin señal ya no deja la pantalla a medias.
 - **Niños y Deporte · Ni-1.** La cita para un niño la confirma su tutor; su nombre, edad, nota y respuestas van cifrados aparte. Se borran a los 30 días de terminar, o antes si la familia toca «Borrar los datos de mi niño». A los 90 días de una mensualidad o semana sin fin se pregunta «¿Sigue viniendo?»; sin respuesta en 30 días se cierra sin cargo y suelta el cupo. Sistema enseña quién vio datos de un menor. En la cita de un niño se siguen aceptando fotos de referencia, con el aviso de que no salga el niño. ND-2 y ND-8: la cuota y el contrato de una membresía se ven antes de enviar y, si empeoran con la página abierta, no se envía.

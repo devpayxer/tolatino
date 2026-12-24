@@ -31,6 +31,8 @@ export function planBloques(c: Ctx, x: PlanPanel | undefined): Bloque[] {
   const out: Bloque[] = [];
   if (x.modo === "simulador") out.push({ type: "note", tone: "info", icon: "info", t: E2("Sandbox: el cobro de Pro va contra el simulador de To’Latino. Ninguna tarjeta real se cobra.", "Sandbox: Pro charges run against To’Latino’s simulator. No real card is charged.") });
   const duerme: Fila = { icon: "lock", ibg: "var(--tl-paper)", ifg: "rgba(11,14,18,.6)", t: E2("Se duerme · queda guardado", "Goes to sleep · stays saved"), s: d.duerme, chev: false, compact: true };
+  // S-47 · Antes de los botones que lo bajan de Pro: qué pasa con su video (solo si tiene uno aprobado).
+  if (p.st !== "free" && d.videoAprobado) out.push({ type: "note", tone: "info", icon: "image", t: E2("Si pasas a Free, tu video deja de verse en tu página. Queda guardado y vuelve solo cuando recuperes Pro.", "If you switch to Free, your video stops showing on your page. It stays saved and comes back on its own when you get Pro again.") });
   if (p.st === "trial") {
     out.push({ type: "rows", items: [{ icon: "star", t: E2(`Pro · prueba · quedan ${p.quedan} ${p.quedan === 1 ? "día" : "días"}`, `Pro · trial · ${p.quedan} ${p.quedan === 1 ? "day" : "days"} left`),
       s: E2(`Termina el ${fin}.`, `Ends ${fin}.`), tag: "PRO", tone: "action", chev: false }] });

@@ -11,7 +11,7 @@ import type { Grupos } from "@/lib/linea-menu";
 import type { MenuPanel, MGrp, MItem, MSec, Av } from "@/lib/menu";
 import { POPULAR_MIN } from "@/lib/menu-ventas";
 import { panelTraducir } from "./acciones-traducir";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { categoriaGuardar, categoriaMover, categoriaQuitar, categoriaVisible, grupoDuplicar, grupoGuardar, grupoOpcion, grupoQuitar, menuAjustes, platoAgotar, platoCuenta, platoDuplicar, platoGuardar, platoMover, platosLote, type PlatoIn, type ShopIn } from "./acciones-menu";
 import { pedLine } from "./Pedidos";
 import { rsvLine } from "./Reservas";
@@ -346,7 +346,7 @@ function platoDet(c: Ctx, iid: string): Sec {
   out.push({ type: "mprev", k: E2("ASÍ SE VE EN TU MENÚ", "HOW IT LOOKS ON YOUR MENU"), name: (es ? d.name : d.en || d.name) || E2("Nombre del plato", "Item name"), desc: (es ? d.desc : d.descEn || d.desc) || "", price: `${fp(Math.round(pr * 100))}${d.shop ? (d.shop.k === "peso" ? "/lb" : "") : porUnidad(E2, it0?.unit)}`, tags: ptags, image: d.photos[0] ?? "", off: d.ago });
   const sp: number | null = ui.mph && ui.mph.id === iid ? ui.mph.i : null;
   out.push({ type: "photos", k: E2("FOTOS · LA PRIMERA ES LA PRINCIPAL", "PHOTOS · THE FIRST IS THE MAIN ONE"), count: `${d.photos.length}/5`, cols: 3, items: d.photos.map((p, i) => ({ key: p, bg: `url("${p}")`, tag: i === 0 ? E2("PRINCIPAL", "MAIN") : undefined, on: sp === i, onClick: () => c.setUi({ mph: sp === i ? null : { id: iid, i } }) })),
-    addL: E2("Subir foto", "Upload photo"), onAdd: d.photos.length < 5 ? () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fs[0]!); if (r.ok && r.url) setF({ photos: [...F.d.photos, r.url].slice(0, 5) }); else c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) : undefined,
+    addL: E2("Subir foto", "Upload photo"), onAdd: d.photos.length < 5 ? () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fotoDe("item", fs[0]!)); if (r.ok && r.url) setF({ photos: [...F.d.photos, r.url].slice(0, 5) }); else c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) : undefined,
     selActs: sp != null && d.photos[sp] ? [...(sp > 0 ? [{ l: E2("Hacer principal", "Make main"), icon: "star", onClick: () => { const a = d.photos.slice(), t = a.splice(sp, 1)[0]!; a.unshift(t); setF({ photos: a }); c.setUi({ mph: { id: iid, i: 0 } }); } }] : []), { l: E2("Quitar foto", "Remove photo"), icon: "trash", onClick: () => { setF({ photos: d.photos.filter((_, j) => j !== sp) }); c.setUi({ mph: null }); } }] : [] });
   const gal = c.d.fotos.map((x) => x.url);
   if (gal.length) { out.push({ type: "acts", items: [{ l: ui.mGal ? E2("Cerrar tu galería", "Close your gallery") : E2("Elegir de tu galería", "Pick from your gallery"), icon: "image", onClick: () => c.setUi({ mGal: !ui.mGal }) }] });

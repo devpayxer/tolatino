@@ -28,7 +28,8 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
 | El código tiene más de 10 minutos | «El código venció. Pide uno nuevo.» | Tocar Reenviar. |
 | Cuenta suspendida (14 días) | «Tu cuenta está suspendida hasta el …. Motivo: *el motivo*.» | Esperar a la fecha (se levanta sola) o escribir a Soporte. |
 | Cuenta baneada, cerrada o fusionada | «Esta cuenta no puede entrar. Motivo: *el motivo*. Escríbele a Soporte.» | Pasar a una persona de Soporte. |
-| Cuenta borrándose (30 días de gracia) | «Esta cuenta se está borrando: se borra del todo el …. Si fue un error, escríbele a Soporte antes.» | Soporte puede pedir a un Admin que la restaure antes de la fecha. |
+| Tú pediste borrar tu cuenta y entras antes de los 30 días | Entras como siempre y el borrado se cancela. | Si todavía quieres borrarla, pídelo otra vez. |
+| El equipo está borrando la cuenta (30 días de gracia) | «Esta cuenta se está borrando: se borra del todo el …. Si fue un error, escríbele a Soporte antes.» | Soporte puede pedir a un Admin que la restaure antes de la fecha. |
 | Dispositivo bloqueado por el equipo | «Desde este dispositivo no se puede entrar. Escríbele a Soporte.» | Pasar a Soporte (puede ser un teléfono perdido o robado). |
 
 ## Preguntas frecuentes
@@ -71,7 +72,8 @@ straight in; if it is new, we ask for your name.
 | The code is more than 10 minutes old | «The code expired. Ask for a new one.» | Tap Resend. |
 | Suspended account (14 days) | «Your account is suspended until *the date*. Reason: *the reason*.» | Wait for the date (it lifts on its own) or write to Support. |
 | Banned, closed or merged account | «This account cannot sign in. Reason: *the reason*. Write to Support.» | Pass to a Support person. |
-| Account being deleted (30 days of grace) | «This account is being deleted: it is fully deleted on *the date*. If it was a mistake, write to Support before then.» | Support can ask an Admin to restore it before the date. |
+| You asked to delete your account and you sign in within 30 days | You sign in as usual and the deletion is cancelled. | If you still want to delete it, ask again. |
+| The team is deleting the account (30 days of grace) | «This account is being deleted: it is fully erased on *the date*. If this is a mistake, contact Support before then.» | Support can ask an Admin to restore it before the date. |
 | Device blocked by the team | «You cannot sign in from this device. Write to Support.» | Pass to Support (it may be a lost or stolen phone). |
 
 ### FAQ

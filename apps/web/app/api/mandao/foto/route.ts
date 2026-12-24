@@ -13,6 +13,7 @@ import { fotoRetenida } from "@/lib/retencion-legal";
 import { conTopeDeFotos, fotosEnLaHora, TOPE_FOTOS_HORA } from "@/lib/tope-fotos";
 import { ubicacion } from "@/lib/ubicacion";
 import { conHuella } from "@/lib/retencion-subida";
+import { CAMPOS_DE, COL_DE, deDonde, valoresDe } from "@/lib/foto-propia";
 
 /* 9w-11 · La foto al recoger de un tramo de TU Mandao (seguimiento). El servidor (mandao-cliente › fotoRecogidaClave) dice la llave y solo si el Mandao es de
    quien la pide; a cualquier otra persona, o si no existe: el MISMO 404 (no se dice si existe). Nunca se guarda (private, no-store). */
@@ -40,6 +41,8 @@ export async function GET(req: NextRequest) {
    con candado (lib/tope-fotos.ts): la fila se anota dentro de conTopeDeFotos y, si el almacén falla después, queda quitada (nada se borra). */
 const MAX = 12 * 1024 * 1024;
 const err = (status: number, es: string, en: string) => NextResponse.json({ ok: false, mensaje: { es, en } }, { status });
+/* Lo que contesta esta ruta a una foto que no se pudo procesar. */
+const noEsFoto = () => err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
 export async function POST(req: NextRequest) {
   if (!(await mismoOrigen())) return err(403, "No permitido.", "Not allowed.");
   const me = await yo();
@@ -55,24 +58,25 @@ export async function POST(req: NextRequest) {
   const MUCHAS = () => err(429, "Subiste muchas fotos seguidas. Prueba en un rato.", "Too many photos in a row. Try again later.");
   if ((await fotosEnLaHora(me.id, "mandao")) >= TOPE_FOTOS_HORA) return MUCHAS();
   return conFotoSubida(req, {
-    tope: MAX,
+    tope: MAX, textos: CAMPOS_DE,
     grande: () => err(413, "La foto pesa demasiado (máximo 12 MB).", "The photo is too large (12 MB max)."),
     sinArchivo: () => err(400, "No llegó la foto.", "The photo did not arrive."),
     // El tipo que declara el navegador, antes de abrirla (como Mensajes); sharp después es la prueba real (lo que no decodifica como imagen no pasa).
-    antes: async (f) => (f.tipo && !/^image\//.test(f.tipo) ? err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.") : null),
+    antes: async (f) => (f.tipo && !/^image\//.test(f.tipo) ? noEsFoto() : null),
   }, async (f) => {
     let img: Buffer;
     const ab = await abrirImagenSubida(f.ruta);
     if (!ab.ok) return err(415, ab.mensaje.es, ab.mensaje.en);
     try {
-      img = await ab.img.rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
+      img = await ab.img.rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
     } catch {
-      return err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
+      return noEsFoto();
     }
     // S-47 · Su huella queda en la fila; un contenido retenido se rechaza aquí.
-    return conHuella({ datos: img, userId: me.id }, async (sha) => {
+    const de = deDonde(f.textos, "delivery");
+    return conHuella({ datos: img, userId: me.id, de, noSePudo: noEsFoto }, async (sha) => {
       const id = randomUUID(), clave = `privado/e/${id}.jpg`;
-      const anotada = await conTopeDeFotos(me.id, "mandao", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, sha256) values ($1, 'delivery', 'mandao', $2, $3, 'visible', true, $4)`, [id, clave, me.id, sha]));
+      const anotada = await conTopeDeFotos(me.id, "mandao", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, sha256, ${COL_DE}) values ($1, 'delivery', 'mandao', $2, $3, 'visible', true, $4, $5, $6::uuid, $7, $8)`, [id, clave, me.id, sha, ...valoresDe(de)]));
       if (!anotada) return MUCHAS();
       try { await guardarObjeto(clave, img, "image/jpeg"); } catch (e) {
         await db().query(`update media set status = 'removed', removed_reason = 'subida_fallida', purged_at = now() where id = $1::uuid and status = 'visible'`, [id]).catch(() => undefined);

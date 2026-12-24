@@ -2,6 +2,7 @@ import "server-only";
 import { horarioHabitualFe, textoHorarioFe } from "./fe-horario";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { cfgSql } from "./config";
+import { FOTO_NEG } from "./foto-se-ve";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { tapar } from "./compa/tapar";
@@ -73,7 +74,7 @@ export type Hilo = { id: string; negocio: string; nombre: string; foto: string |
 export async function misHilos(userId: string, antes?: string | null): Promise<{ hilos: Hilo[]; mas: string | null }> {
   const L = (await qAcceso<Hilo & { cur: string }>({ usuario: userId }, 
     `select t.id::text, t.business_id as negocio, b.name as nombre, t.context as ctx, t.last_text as last, t.last_from as "lastFrom", ${ISO("t.last_at")} as at, t.user_unread as unread,
-            (select x.url from media x where x.owner_kind = 'business' and x.owner_id = b.id and x.status = 'visible' order by x.sort limit 1) as foto,
+            ${FOTO_NEG("b")} as foto,
             ${ISO("t.last_at")} || '|' || t.id as cur
        from chat_threads t join businesses b on b.id = t.business_id
       where t.user_id = $1 and t.last_text is not null and ($2::text is null or (t.last_at, t.id) < (split_part($2, '|', 1)::timestamptz, split_part($2, '|', 2)::bigint))
@@ -117,7 +118,7 @@ export async function conversacionCliente(userId: string, negocio: string, opId?
     `select b.id, b.name as nombre, coalesce(c.name ->> 'es', b.category_id) as cat, s.rating_avg::float as rating, b.status = 'active' as activo,
             coalesce(negocio_abierto(b.id, now() at time zone ci.timezone), false) as abierto,
             exists (select 1 from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active') as "dueño",
-            (select x.url from media x where x.owner_kind = 'business' and x.owner_id = b.id and x.status = 'visible' order by x.sort limit 1) as foto
+            ${FOTO_NEG("b")} as foto
        from businesses b join cities ci on ci.id = b.city_id left join categories c on c.id = b.category_id left join business_stats_cache s on s.business_id = b.id
       where b.id = $1`, [String(negocio ?? "")])).rows[0];
   if (!b) return null;

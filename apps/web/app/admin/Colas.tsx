@@ -2,9 +2,11 @@
 /* ADM-COLAS (Super Admin.dc.html secColas / qDetail): todo lo que espera una decisión de una persona. Lista de
    QueueCard (la más vieja contra su plazo primero), detalle al lado (≥ 1200) o a pantalla completa, confirmación con
    motivo (ReasonConfirm). El servidor decide qué ve y qué puede decidir cada quien. */
+import { fechaCasa } from "@/lib/zona";
 import { elegirCausa, FIJO } from "@/lib/causa-oculto";
 import { conRedAdm } from "@/lib/con-red";
 import { previoNegocio } from "./previo-negocio";
+import { MOTIVOS_TRASPASO, motivoTraspaso } from "@/lib/traspaso-motivos";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -42,6 +44,7 @@ import { horasTxt } from "@/lib/plazo-txt";
 
 import { tec } from "@/lib/tec";
 import { fotoFondo } from "@tolatino/ui";
+import { MOTIVOS_VIDEO } from "@/lib/video-motivos";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"QueueCard" | "AdminNote" | "AdminList" | "ReasonConfirm" | "Button" | "Pager", ComponentType<any>>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -53,7 +56,7 @@ export const PLANT = (E2: EF): Record<"selloNo" | "selloInfo" | "biz" | "hide" |
   hide: [E2("Tiene datos personales", "Contains personal data"), E2("Ofensiva o discriminatoria", "Offensive or discriminatory"), E2("No fue cliente: sin transacción", "Not a customer: no transaction"), E2("Spam o publicidad", "Spam or advertising"), E2("Amenaza o acoso", "Threat or harassment")],
   keep: [E2("No rompe las reglas del barrio", "Doesn't break the neighborhood rules"), E2("Es una opinión sobre el servicio", "It's an opinion about the service"), E2("El reporte no trae evidencia", "The report has no evidence")],
   foto: [E2("No es de este negocio", "Not from this business"), E2("Contenido inapropiado", "Inappropriate content"), E2("Muestra datos personales", "Shows personal data"), E2("Es publicidad o spam", "It's advertising or spam")],
-  video: [E2("No se ve tu negocio ni tu trabajo.", "It doesn’t show your business or your work."), E2("Tiene música de otros artistas.", "It has music by other artists."), E2("Se ve mal: borroso, oscuro o de lado.", "It looks bad: blurry, dark or sideways."), E2("Tiene contenido que no se permite en To'Latino.", "It has content that isn’t allowed on To'Latino."), E2("Tiene teléfonos, precios o enlaces escritos encima.", "It has phone numbers, prices or links written on it.")]
+  video: MOTIVOS_VIDEO.map((m) => E2(m.es, m.en)),
 });
 /* 9f-4 · Las plantillas en los dos idiomas: PLANT(E2) las da con el E2 de quien las muestra; plantE(E2) es lo mismo con el nombre de siempre. */
 type EF = (es: string, en: string) => string;
@@ -154,8 +157,11 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
   const actsRef = useRef<{ l: string; v?: string; off?: boolean; onClick: () => void }[]>([]);
   const [pend, start] = useTransition();
   // 7g · El copiloto en una ayuda escalada (cola «sop»): el borrador va al mensaje de «Resolver con un mensaje»; nada se envía solo.
+  // S-47 · Lo que un Admin abrió de un caso retenido: se baja entero y se mira aquí; al salir del caso se suelta.
+  const [abierto, setAbierto] = useState<{ caso: string; src: string; tipo: "mp4" | "jpg" } | null>(null);
+  useEffect(() => () => { if (abierto) URL.revokeObjectURL(abierto.src); }, [abierto]);
   const [cop, setCop] = useState<(Extract<BorradorCopiloto, { ok: true }> & { caso: string }) | null>(null), [copBusy, setCopBusy] = useState(false);
-  useEffect(() => { setConf(null); setChecks({}); setCop(null); setCopBusy(false); }, [caso?.id]);
+  useEffect(() => { setConf(null); setChecks({}); setCop(null); setCopBusy(false); setAbierto(null); }, [caso?.id]);
   const sugerir = (id: string) => { setCopBusy(true); copilotoSugerir({ cola: id }).then((r) => {
     setCopBusy(false);
     if (!r.ok) { setToast(r.msg); if (r.apagado) refrescar(router); return; }
@@ -320,26 +326,44 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     // 9n-8 · El cambio de un NEGOCIO (lo pidió alguien desde el 360° o desde «Posibles duplicados»): lo aplica otra persona.
     if (k.queue === "cambio" && "cambioNeg" in k && k.cambioNeg) {
       const c = k.cambioNeg, T = c.type;
+      // CTA-2 · El traspaso que pidió el dueño: las dos confirmaciones, desde cuándo se aplica, la cuenta de cobro y, si su cuenta se borra, qué día.
+      const tr = c.traspaso, fTr = (iso: string) => fechaCasa(iso, !en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+      // Las cuentas de las dos personas hoy: con la de quien lo da suspendida o bloqueada, o la de quien recibe sin estar activa, el servidor no lo aplica.
+      const CTA: Record<string, string> = { active: E2("Activa", "Active"), muted: E2("Silenciada", "Muted"), suspended: E2("Suspendida", "Suspended"), banned: E2("Bloqueada", "Banned"), deleted_pending: E2("Se está borrando", "Being deleted"), deleted: E2("Borrada", "Deleted"), merged: E2("Unida a otra", "Merged into another") };
+      const ctaMal = !!tr && (["suspended", "banned", "deleted", "merged"].includes(tr.cuentaDe) || tr.cuentaA !== "active");
+      const ctaKv = (st: string | null, mal: boolean) => ({ v: st ? CTA[st] ?? st : "—", fg: mal ? "var(--tl-danger)" : undefined });
       extra = <A.AdminList rows={[
         { icon: "store", title: c.nombre, sub: T === "mergeBiz" ? `${E2("Queda", "Stays")}${c.ciudad ? ` · ${c.ciudad}` : ""}` : c.ciudad ?? "", chevron: true, onClick: () => router.push(`/admin/negocios/${c.target_id}`) },
         ...(T === "mergeBiz" && c.dup_id ? [{ icon: "store", title: c.dup ?? c.dup_id, sub: E2("Se cierra y su página lleva al que queda", "It closes and its page leads to the one that stays"), chevron: true, onClick: () => router.push(`/admin/negocios/${c.dup_id}`) }] : []),
         ...(T === "transferOwner" && c.nuevo_id ? [{ initials: (c.nuevo ?? "?").slice(0, 1), title: c.nuevo ?? E2("Sin nombre", "No name"), sub: `${E2("Nuevo dueño", "New owner")} · ${c.nuevo_tel ?? ""}`, chevron: true, onClick: () => router.push(`/admin/usuarios/${c.nuevo_id}`) }] : []),
       ]} />;
-      cuerpoB.push({ type: "kv", cols: 2, items: [{ k: E2("LO PIDIÓ", "REQUESTED BY"), v: c.quien ?? E2("Equipo", "Team") }, { k: E2("PEDIDO", "REQUEST"), v: `#${c.id}` },
+      cuerpoB.push({ type: "kv", cols: 2, items: [{ k: E2("LO PIDIÓ", "REQUESTED BY"), v: tr ? E2(`El dueño, con su código por SMS · ${fTr(tr.pedido)}`, `The owner, with their text code · ${fTr(tr.pedido)}`) : c.quien ?? E2("Equipo", "Team") }, ...(tr?.acepto ? [{ k: E2("LO ACEPTÓ", "ACCEPTED BY"), v: E2(`Quien lo recibe, con su cuenta · ${fTr(tr.acepto)}`, `The person receiving it, with their account · ${fTr(tr.acepto)}`) }] : []), { k: E2("PEDIDO", "REQUEST"), v: `#${c.id}` },
+        ...(tr ? [{ k: E2("SE PUEDE APLICAR", "CAN BE APPLIED"), v: tr.ya ? E2("Ya", "Now") : tr.desde ? E2(`Desde el ${fTr(tr.desde)}`, `From ${fTr(tr.desde)}`) : E2("Todavía no", "Not yet"), fg: tr.ya ? "var(--tl-open-text)" : "var(--tl-pro-ink)" },
+          { k: E2("CUENTA DE COBRO", "PAYOUT ACCOUNT"), v: tr.cobro ? `${tr.cobro.cuenta}${tr.cobro.banco ? ` · ${E2("banco", "bank")} ·· ${tr.cobro.banco}` : ""}${tr.cobro.simulada ? E2(" · simulada", " · simulated") : ""}` : E2("No tiene", "None") },
+          { k: E2("CUENTA DEL DUEÑO HOY", "CURRENT OWNER’S ACCOUNT"), ...ctaKv(tr.cuentaDe, ["suspended", "banned", "deleted", "merged"].includes(tr.cuentaDe)) }, { k: E2("CUENTA DEL NUEVO DUEÑO", "NEW OWNER’S ACCOUNT"), ...ctaKv(tr.cuentaA, tr.cuentaA !== "active") }] : []),
         ...(T === "mergeBiz" ? [{ k: E2("SE CIERRA", "CLOSES"), v: c.dup ?? "—" }, { k: E2("AFECTA A", "AFFECTS"), v: E2("Reseñas, seguidores y guardados del duplicado pasan a este; el duplicado se cierra", "The duplicate's reviews, followers and saves move to this one; the duplicate closes") }]
           : T === "changeCategory" ? [{ k: E2("DE", "FROM"), v: c.de ?? "—" }, { k: E2("A", "TO"), v: c.a ?? "—" }]
           : [{ k: E2("DUEÑO HOY", "CURRENT OWNER"), v: c.dueno ?? E2("Sin dueño", "No owner") }, { k: E2("NUEVO DUEÑO", "NEW OWNER"), v: c.nuevo ?? E2("Sin nombre", "No name") }])] });
-      cuerpoB.push({ type: "note", tone: "ink", icon: "quote", t: E2(`MOTIVO · «${c.reason}»`, `REASON · “${c.reason}”`) });
+      if (tr?.sinAviso) cuerpoB.push({ type: "note", tone: "warn", icon: "bell", t: E2("No pudimos avisar al dueño en su teléfono. Las 72 horas empiezan cuando le llegue el aviso; lo intentamos otra vez cada día.", "We could not notify the owner on their phone. The 72 hours start once the notice reaches them; we try again every day.") });
+      if (ctaMal) cuerpoB.push({ type: "note", tone: "warn", icon: "lock", t: E2("Con una de las dos cuentas así, no se puede aplicar.", "With one of the two accounts like this, it can’t be applied.") });
+      if (tr?.seBorra) cuerpoB.push({ type: "note", tone: "danger", icon: "clock", t: E2(`La cuenta del dueño se borra el ${fTr(tr.seBorra)}. Decide antes: ese día el traspaso se cierra sin aplicarse.`, `The owner’s account is deleted on ${fTr(tr.seBorra)}. Decide before then: that day the handover closes without being applied.`) });
+      // El motivo de un traspaso es fijo y ya se lee en «Lo pidió» y «Lo aceptó».
+      if (!tr) cuerpoB.push({ type: "note", tone: "ink", icon: "quote", t: E2(`MOTIVO · «${c.reason}»`, `REASON · “${c.reason}”`) });
       cuerpoB.push({ type: "note", tone: "info", t: T === "mergeBiz"
         ? E2("Al aplicarlo, el duplicado sale de búsquedas y su página lleva al que queda. Sus pedidos y cobros se quedan con él (su liquidación es de su cuenta de cobro). Si tiene pedidos o citas abiertas, o paga Pro, no se puede todavía.", "When applied, the duplicate leaves search and its page leads to the one that stays. Its orders and charges stay with it (its payout belongs to its payout account). If it has open orders or appointments, or pays for Pro, it can't be done yet.")
         : T === "changeCategory" ? E2("Al aplicarlo cambian sus módulos en la página, sus filtros y «lo que importa» en reseñas. Las subcategorías las elige el dueño otra vez; le llega un aviso.", "When applied, its page modules, filters and “what matters” in reviews change. The owner picks subcategories again; they get a notice.")
+        : tr ? `${E2("Al aplicarlo, el nuevo dueño entra al panel con todo el acceso, el anterior sale y su tarjeta deja de pagar.", "When applied, the new owner gets full dashboard access, the previous one is removed and their card stops paying.")}${tr.cobro ? ` ${E2("La cuenta de cobro no cambia (en Stripe se ve a nombre de quién está): los envíos al banco del negocio quedan en pausa hasta que el nuevo dueño la confirme.", "The payout account does not change (Stripe shows whose name it is under): the business’s bank payouts stay on hold until the new owner confirms it.")}` : ""}`
         : E2("Al aplicarlo, el nuevo dueño entra al panel con todo el acceso y el anterior sale; los dos reciben su aviso. La cuenta de cobro es del negocio y no cambia.", "When applied, the new owner gets full dashboard access and the previous one is removed; both are notified. The payout account belongs to the business and doesn't change.") });
       if (c.mio) cuerpoB.push({ type: "note", tone: "warn", icon: "lock", t: E2("Lo pediste tú: lo aplica otra persona del equipo.", "You requested it: another team member applies it.") });
       // 30 nov (0258 · revisión de Fable, I1) · Un cambio sobre su propia persona: sin botones; decidirCambio lo vuelve a exigir.
       else if (c.suya) cuerpoB.push({ type: "note", tone: "warn", icon: "lock", t: E2("Este cambio es sobre tu persona (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.", "This change is about you (your account or one merged with yours): another team member decides it.") });
       acts = c.mio || c.suya ? [] : [
-        { l: E2("Aplicar cambio", "Apply change"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2("Confirmar el cambio", "Confirm the change"), sub: E2("Queda en la auditoría con tu motivo.", "It stays in the audit log with your reason."), cta: E2("Aplicar", "Apply"), peligro: T !== "changeCategory", nota: "interna", hacer: (m) => decidirCambio(k.id, true, m) }) },
-        { l: E2("Rechazar", "Reject"), v: "danger", icon: "close", onClick: () => setConf({ titulo: E2("¿Por qué no se aplica?", "Why isn't it applied?"), nota: "interna", hacer: (m) => decidirCambio(k.id, false, m) }) },
+        { l: E2("Aplicar cambio", "Apply change"), v: "action", icon: "check", off: !!tr && (!tr.ya || ctaMal), onClick: () => setConf({ titulo: E2("Confirmar el cambio", "Confirm the change"), sub: E2("Queda en la auditoría con tu motivo.", "It stays in the audit log with your reason."), cta: E2("Aplicar", "Apply"), peligro: T !== "changeCategory", nota: "interna", hacer: (m) => decidirCambio(k.id, true, m) }) },
+        { l: E2("Rechazar", "Reject"), v: "danger", icon: "close", onClick: () => setConf({ titulo: E2("¿Por qué no se aplica?", "Why isn't it applied?"),
+          // Un traspaso lo leen dos personas: ven el motivo elegido de la lista fija (lib/traspaso-motivos.ts), nunca lo que escribe el equipo.
+          ...(tr ? { sub: E2("Quien lo da y quien lo recibe ven el motivo que elijas. Lo que escribas abajo solo lo ve el equipo.", "The current owner and the person receiving it see the reason you pick. Only the team sees what you write below."),
+            elegir: { label: E2("LO QUE VEN LAS DOS PERSONAS", "WHAT BOTH PEOPLE SEE"), items: Object.entries(MOTIVOS_TRASPASO).map(([x, v]) => { const l = E2(v.es, v.en); return { k: x, l: l.charAt(0).toUpperCase() + l.slice(1) }; }) } } : {}),
+          nota: "interna", hacer: (m, e) => decidirCambio(k.id, false, m, tr ? motivoTraspaso(e) : undefined) }) },
       ];
     }
     if (k.queue === "lic" && "licencia" in k && k.licencia && n) {
@@ -366,7 +390,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     if (k.queue === "medios" && "video" in k && n) {
       // C-001 · Video de presentación: se mira entero (con controles) antes de decidir.
       extra = k.video ? (
-        <div style={{ position: "relative", height: 300, borderRadius: 18, overflow: "hidden", background: "var(--tl-ink)" }}>
+        <div style={{ position: "relative", height: 300, flexShrink: 0, borderRadius: 18, overflow: "hidden", background: "var(--tl-ink)" }}>
           <video src={k.video.src} poster={k.video.poster} controls playsInline preload="metadata" data-video-caso style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
           <span style={{ position: "absolute", left: 10, top: 10, padding: "4px 8px", borderRadius: 7, background: "rgba(11,14,18,.75)", color: "var(--tl-white)", font: "800 9.5px 'JetBrains Mono',monospace", letterSpacing: ".1em" }}>{`VIDEO · ${Math.round(k.video.segundos)} S`}</span>
         </div>) : null;
@@ -375,6 +399,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       acts = k.video?.status === "revision" ? [
         { l: E2("Aprobar video", "Approve video"), v: "action", icon: "check", onClick: () => run(() => decidirVideo(k.id, "aprobar", ""), () => ir({ caso: null })) },
         { l: E2("No aprobar", "Do not approve"), v: "danger", icon: "close", onClick: () => setConf({ titulo: E2("¿Por qué no se aprueba?", "Why is it not approved?"), plantillas: P.video, peligro: true, nota: "persona", hacer: (m) => decidirVideo(k.id, "rechazar", m) }) },
+        retenerAcc(k.id, { setConf, E2, video: true }),
       ] : [];
     }
     if (k.queue === "medios" && "foto" in k && n) {
@@ -738,8 +763,18 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
         sub: E2("Queda en la auditoría. Para sancionar, abre el 360° del repartidor.", "It stays in the audit log. To sanction, open the driver's 360°."), nota: "interna", hacer: (m) => dlvResolver(i.id, m) }) }] : [];
     }
     // 5d · Casos de la Comunidad (rep de publicaciones y comentarios, repUsr, apel y fotos de la Comunidad): ./ColasComunidad.tsx.
-    const com = cuerpoComunidad(k, { setConf, run, fuera: () => ir({ caso: null }), abrir: (h) => window.open(h, "_blank", "noopener"), usuario: (id) => router.push(`/admin/usuarios/${id}`), apelarDias, ahora, E2 });
+    const com = cuerpoComunidad(k, { setConf, run, fuera: () => ir({ caso: null }), abrir: (h) => window.open(h, "_blank", "noopener"), mirar: async (id, tipo) => {
+      const r = await fetch(`/api/medios/legal/${id}`, { cache: "no-store" }).catch(() => null), b = r?.ok ? await r.blob().catch(() => null) : null;
+      if (!b) return { ok: false, mensaje: E2("No se pudo abrir. Prueba otra vez en un momento.", "It couldn’t be opened. Try again in a moment.") };
+      setAbierto({ caso: k.id, src: URL.createObjectURL(b), tipo });
+      return { ok: true, mensaje: E2("Abierto. Quedó en la auditoría.", "Opened. It's in the audit log.") };
+    }, usuario: (id) => router.push(`/admin/usuarios/${id}`), apelarDias, ahora, E2 });
     if (com) { cuerpoB.push(...com.bloques); acts = com.acts; extra = null; }
+    if ("legal" in k && k.legal && abierto?.caso === k.id) extra = (
+      <div style={{ position: "relative", height: 300, flexShrink: 0, borderRadius: 18, overflow: "hidden", background: "var(--tl-ink)" }}>
+        {abierto.tipo === "mp4" ? <video src={abierto.src} controls playsInline preload="metadata" data-video-retenido style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+          : <div data-imagen-retenida style={{ width: "100%", height: "100%", backgroundImage: fotoFondo(abierto.src), backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" }} />}
+      </div>);
     // 6a · Eventos a revisar (k.queue === "evt"): ./ColasEventos.tsx.
     const evt = cuerpoEventos(k, { setConf, abrir: (h) => (h.startsWith("/admin/") ? router.push(h) : window.open(h, "_blank", "noopener")), negocio: (id) => router.push(`/admin/negocios/${id}`), E2 });
     if (evt) { cuerpoB.push(...evt.bloques); acts = evt.acts; extra = null; }

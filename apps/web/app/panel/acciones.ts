@@ -57,9 +57,10 @@ export async function videoQuitar(id: string): Promise<Res> {
     const L = (await c.query<{ id: string }>(`update business_videos set status = 'quitado', ended_at = now() where business_id = $1 and status in ('aprobado', 'revision') returning id::text`, [a.negocio.id])).rows;
     for (const v of L) await c.query(`update queue_items set status = 'decided', decision = 'quitado', reason = 'El negocio quitó su video.', decided_at = now() where queue = 'medios' and subject_kind = 'business_video' and subject_id = $1 and status = 'open'`, [v.id]);
     if (L.length) await auditar(c, a, "negocio.video.quitar", { videos: L.length }, null);
-    return L.length;
+    return L.map((x) => x.id);
   });
-  if (!n) return no("No tienes un video puesto.", "You don’t have a video up.");
+  if (!n.length) return no("No tienes un video puesto.", "You don’t have a video up.");
+  await (await import("@/lib/video-archivo")).conciliarYa(...n); // S-47 · sale de su dirección pública
   return { ok: true };
 }
 

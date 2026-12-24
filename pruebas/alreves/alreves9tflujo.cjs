@@ -21,10 +21,11 @@ const casos = [
   [T, "      await c.query(`select pg_advisory_xact_lock(hashtext('cupo:' || $1))`, [scope]);\n", '', 'bajo el candado del cupo'],
   [P, '            if not recibir(self.rfile, n, os.path.join(tmp, "entrada")):', '            if not open(os.path.join(tmp, "entrada"), "wb").write(self.rfile.read(n)):', 'escribe la entrada a disco por partes'],
   [E, 'if (!/^private,/.test(cabeceras["cache-control"] ?? "") || ', 'if (', 'solo con caché «private»'],
-  [M, 'headers: inm ? { ...headers, "if-none-match": inm } : headers', 'headers', 'abrirObjeto pasa If-None-Match'],
+  [M, '...(inm ? { "if-none-match": inm } : {}), ', '', 'abrirObjeto pasa If-None-Match'],
   [M, ', signal: corte.signal }); }', ' }); }', 'abrirObjeto pide al almacén con `signal`'],
   [M, '  if (r.status === 404) { soltar(r); return null; }', '  if (r.status === 404) { await r.body?.cancel().catch(() => undefined); return null; }', 'espera el cancel del cuerpo'],
   [E, '    const a = await abrirObjeto(l.clave, inm);', '    const x = await fetch("http://127.0.0.1:1/" + l.clave); if (x.status === 299) return new Response(x.body);\n    const a = await abrirObjeto(l.clave, inm);', 'usa en flujo el cuerpo de un fetch del servidor sin `signal`'],
+  [E, 'abrirObjeto(o.clave, null, r === "todo" ? undefined : r)', 'abrirObjeto(o.clave, null, undefined)', 'el trozo se le pide al almacén'],
   ['apps/web/app/api/entrega/foto/[id]/route.ts', '  if (!ok) return no();\n  // 9t · En flujo', '  // 9t · En flujo', 'sin antes contestar 404'],
   ['apps/web/app/api/ayuda/foto/[id]/route.ts', 'const cab = { "cache-control": "private, no-store",', 'const cab = { "cache-control": "public, max-age=3600",', 'caché «private, no-store»'],
 ];

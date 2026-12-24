@@ -6,7 +6,7 @@ import { primerNombre } from "@/lib/nombre";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { Persona } from "@/lib/panel";
 import { fmtHora, hoyPersona, semanaNegocio, type Semana } from "@/lib/panel-reglas";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { equipoCancelar, equipoGuardar, equipoInvitar, equipoMostrar, equipoQuitar, equipoReenviar, equipoResponder } from "./acciones-equipo";
 import { licenciaAgregar, licenciaFecha, licenciaQuitar } from "./acciones";
 import { campoFecha, sinFechaTxt, fechaLic, tagToca, tocaTxt } from "./Licencias";
@@ -135,7 +135,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
   if (propio) {
     out.push({ type: "group", k: E2("TU PERFIL · LO VE EL CLIENTE", "YOUR PROFILE · CLIENTS SEE IT") });
     out.push({ type: "photos", k: E2("TU FOTO", "YOUR PHOTO"), count: `${x.photoUrl ? 1 : 0}/1`, cols: 3, items: x.photoUrl ? [{ bg: `url("${x.photoUrl}")`, onClick: () => F.set({ photo: null, photoUrl: null }) }] : [],
-      onAdd: x.photoUrl ? undefined : () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fs[0]!); if (r.ok && r.id && r.url) F.set({ photo: r.id, photoUrl: r.url }); else c.toast(r.mensaje ? (c.es ? r.mensaje.es : r.mensaje.en) : E2("Una foto no se pudo abrir.", "A photo could not be opened.")); }),
+      onAdd: x.photoUrl ? undefined : () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fotoDe("member", fs[0]!)); if (r.ok && r.id && r.url) F.set({ photo: r.id, photoUrl: r.url }); else c.toast(r.mensaje ? (c.es ? r.mensaje.es : r.mensaje.en) : E2("Una foto no se pudo abrir.", "A photo could not be opened.")); }),
       addL: E2("Subir foto", "Upload photo") });
     if (x.photoUrl) out.push({ type: "note", tone: "info", icon: "image", t: E2("Toca la foto para cambiarla.", "Tap the photo to change it.") });
     out.push(txt(E2("TUS PALABRAS · SALEN EN «QUIÉN ESTÁ DETRÁS»", "YOUR WORDS · SHOWN IN “WHO IS BEHIND IT”"), x.bio[0], (v) => F.set({ bio: [v, x.bio[1]] }), E2("Cuenta cómo empezaste y qué haces mejor.", "Say how you started and what you do best."), 280, { area: true }));
