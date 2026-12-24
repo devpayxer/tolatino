@@ -2,6 +2,7 @@ const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y sec
 // 9b-1 · El SMS que se espera sale de la regla del servidor (de noche, lo que no es crítico espera: «silencio»).
 const { smsEsperado } = require('../lib/negocio-nuevo.cjs');
 const { hidratado } = require('../lib/hidratado.cjs'); // 9 dic · clic antes de hidratar = clic perdido (WebKit da «load» antes; CI 48248898324, iPad)
+const { fila: filaDe } = require('../lib/fila.cjs');
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const OUT = ENT.S + '/cap/', B = ENT.B, BIZ = 'sabor-dominicano', P = '/panel/' + BIZ;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
@@ -96,14 +97,14 @@ const restaurar = () => { try { sql(`update business_hours set ranges='[["11:00"
   ok(sql(`select body from notifications where user_id = ${ANA} and tpl = 'ord_ok' order by id desc limit 1`) === 'Sabor Dominicano aceptó tu pedido #1042. Estará listo a las 7:30 PM.', 'probar: llega a mi bandeja con valores de muestra');
   // 23 dic (0599) · Lo que se ve y se edita en «Nueva solicitud de cita» es lo que recibe el negocio, con {vence}; y tocar «Push» no lo cambia por el de los minutos.
   citaDeFabrica(); await a.goto(B + '/admin/notificaciones'); await a.getByText('PEDIDOS, RESERVACIONES Y SOLICITUDES').first().waitFor();
-  const deCita = (b) => a.locator('div', { has: a.getByText(/^\{cliente\} pide \{servicio\} (para )?el \{dia\}/) }).filter({ has: a.getByText(b, { exact: true }) }).last();
-  const probada = async (re, m) => { const n0 = sql(`select coalesce(max(id), 0) from notifications where user_id = ${ANA}`); await (await hidratado(deCita('Probar en mi teléfono').getByText('Probar en mi teléfono', { exact: true }))).click();
+  const deCita = filaDe(a, /^\{cliente\} pide \{servicio\} (para )?el \{dia\}/);
+  const probada = async (re, m) => { const n0 = sql(`select coalesce(max(id), 0) from notifications where user_id = ${ANA}`); await (await hidratado(deCita.getByText('Probar en mi teléfono', { exact: true }))).click();
     const cuerpo = () => sql(`select body from notifications where user_id = ${ANA} and tpl = 'biz_cita' and id > ${n0} order by id desc limit 1`); let x = ''; for (let i = 0; i < 40 && !(x = cuerpo()); i++) await new Promise((r) => setTimeout(r, 250)); ok(re.test(x) && !/[{}]/.test(x), `${m}: «${x}»`); };
-  ok((await deCita('Editar español').innerText()).includes(PLAZO_ES), 'cita: se ve el texto que sale, «Contesta antes de {vence}»');
-  await (await hidratado(deCita('Apagar push').getByText('Apagar push', { exact: true }))).click(); await (await visible(a.getByRole('textbox').last())).fill('Prueba de push'); await clic(a.getByText('Guardar', { exact: true })); 
+  ok((await deCita.innerText()).includes(PLAZO_ES), 'cita: se ve el texto que sale, «Contesta antes de {vence}»');
+  await (await hidratado(deCita.getByText('Apagar push', { exact: true }))).click(); await (await visible(a.getByRole('textbox').last())).fill('Prueba de push'); await clic(a.getByText('Guardar', { exact: true })); 
   ok(await espera(() => sql(`select push || '|' || (edited_by is not null) from notif_templates where key = 'biz_cita'`), 'false|true') === 'false|true', 'cita: push apagado'); await a.goto(B + '/admin/notificaciones');
   await probada(/Contesta antes de las 4:30 PM del 14\/11\.$/, 'tocar «Push» no cambia el texto');
-  await (await hidratado(deCita('Editar español').getByText('Editar español', { exact: true }))).click(); const areaC = await visible(a.locator('textarea')); ok((await areaC.inputValue()) === PLAZO_ES, 'editar: abre con el texto que sale');
+  await (await hidratado(deCita.getByText('Editar español', { exact: true }))).click(); const areaC = await visible(a.locator('textarea')); ok((await areaC.inputValue()) === PLAZO_ES, 'editar: abre con el texto que sale');
   await areaC.fill('{cliente} pide {servicio} el {dia} a las {hora}{con}. Responde en {min} minutos.'); await (await vis(a.getByRole('textbox').last())).fill('Prueba de texto');
   await clic(a.getByText('Guardar', { exact: true })); await a.getByText(/no conoce \{min\}/).first().waitFor(); ok(true, 'editar: rechaza los minutos, que ya no son su plazo');
   await areaC.fill('{cliente} pide {servicio} para el {dia} a las {hora}{con}. Tienes hasta antes de {vence}.'); await clic(a.getByText('Guardar', { exact: true })); await a.getByText(/Guardada/).first().waitFor();
