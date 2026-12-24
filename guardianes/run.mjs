@@ -8183,6 +8183,7 @@ const guardianes = {
       "apps/web/app/api/datos/archivo/[id]/route.ts": "exportacion", "apps/web/app/api/repartidor/documento/[id]/route.ts": "foto", "apps/web/app/api/mandao/foto/route.ts": "foto",
       "apps/web/app/envio/[token]/foto/route.ts": "foto",   // 9w-12l1 · la foto al recoger en el link (prueba: mdo9w12l1 §4)
       "apps/web/app/api/alcohol/ramp/[id]/route.ts": "foto",   // 9al-13 · la constancia RAMP, solo el equipo con su enlace firmado (prueba: alc9al13servidor)
+      "apps/web/app/api/aviso/foto/[id]/route.ts": "foto",   // Ig-7 · la foto de un aviso de velorio: aprobada y a la vista, su negocio o el equipo con la cola (prueba: fe-velorio)
     };
     const LEE = /\bentregarPrivado\(|\babrirObjeto\(|\bleerObjeto\(|\bbajarExportacion\(/;
     for (const x of archivos) {
@@ -20695,6 +20696,7 @@ const guardianes = {
       ["apps/web/lib/compa/acciones.ts", "confirmar", "yo.id !== q.userId", "la sesión del panel es la de quien pidió la acción a El Compa (un vecino o un negocio, no el equipo)"],
       ["apps/web/lib/crecimiento/campanas.ts", "aprobarCampana", "x.by === s.id", "cuatro ojos: quien creó la campaña no la aprueba"], ["apps/web/lib/pedir.ts", "armar", "s.id === i.sec", "s es una sección del menú"],
       ["apps/web/lib/repartidor-admin.ts", "levantarSancion", "x.by === s.id", "cuatro ojos: quien baneó no levanta el baneo"], ["apps/web/lib/servicios.ts", "serviciosPanel", "h.item === s.id", "s es un servicio"],
+      ["apps/web/app/admin/acciones-velorio.ts", "resolverVel", "q.de !== s.id", "Ig-7: la asignación del caso (lo tiene otra cuenta del equipo), no una persona; lo suyo lo miran caso_es_de y esSuNegocio"],
       ["apps/web/lib/soporte-equipo.ts", "tomar", "k.assigned_staff_id === s.id", "«ya es tuyo»: la asignación del caso"],
       ["apps/web/lib/soporte-equipo.ts", "soltar", "k.assigned_staff_id !== s.id", "«Soltar» (30 nov, «Fusión 0260: lo que queda», (2)): solo lo asignado a ESTA cuenta del equipo (la asignación del caso, no una persona)"], ["apps/web/lib/trans-publico.ts", "transPublico", "x.item === s.id", "s es una salida del transporte"],
       ["apps/web/lib/viajes.ts", "bookingViaje", "r.item === s.id", "s es una salida del viaje"], ["apps/web/lib/viajes.ts", "reservarViaje", "r.item === s.id", "s es una salida del viaje"],
@@ -20968,6 +20970,7 @@ const guardianes = {
       [ACP, "compaAutoNegocio", N, String.raw`db\(\), s\.id, id`, /pausarEn\(|levantarPausa\(/],
       // C-2a · Cerrar una cotización o una pieza desde el equipo: ni la de su propia cuenta ni la que va a un negocio suyo.
       [A + "acciones-cotizaciones.ts", "cotizacionCerrar", P, String.raw`c, s\.id, q\.uid`, /update service_requests set status = 'cancelled'/],
+      [A + "acciones-velorio.ts", "resolverVel", N, String.raw`c, s\.id, w\.negocio`, /velorio_decidir\(/], [A + "acciones-velorio.ts", "resolverVel", P, String.raw`c, s\.id, w\.anoto`, /velorio_decidir\(/],   // Ig-7 · el aviso de velorio de un negocio suyo
       [A + "acciones-cotizaciones.ts", "cotizacionCerrar", N, String.raw`c, s\.id, \.\.\.q\.negocios`, /update service_requests set status = 'cancelled'/],
       ...["gamCuponAprobar", "gamCuponRechazar", "gamCuponCosto", "gamCuponPausar", "gamCuponActivar"].map((fn) => [AGM, fn, N, String.raw`c, s\.id, x\.bid`, /update coupons/]),
       [AH, "hoyRetirar", N, String.raw`c, s\.id, p\.biz`, /update business_posts/], [ATX, "devolverTx", N, String.raw`db\(\), s\.id, o\.negocio`, /devolverOperacion\(/],
@@ -21168,7 +21171,7 @@ const guardianes = {
       [AGM]: Object.fromEntries(["gamCuponAprobar", "gamCuponRechazar", "gamCuponCosto", "gamCuponPausar", "gamCuponActivar"].map((x) => [x, []])),
       [A + "acciones-soporte.ts"]: { sopDevolver: ["resolverYDevolver"], sopTomar: ["tomar"], sopTomarSiguiente: ["tomarSiguienteSop"], sopResponder: ["responder"], sopNota: ["notaInterna"],
         sopResolver: ["resolver"], sopEscalar: ["pasarAFinanzas"], sopUnir: ["unir"], sopReabrir: ["reabrir"], sopLigar: ["ligar"], sopOcultar: ["ocultarMensaje"], sopSoltar: ["soltar"] },
-      [A + "acciones-copiloto.ts"]: { copilotoSugerir: [] },
+      [A + "acciones-copiloto.ts"]: { copilotoSugerir: [] }, [A + "acciones-velorio.ts"]: { decidirVelorio: ["resolverVel"], velorioDesdeNegocio: ["resolverVel"] },
       [AEV]: { evtDecidir: ["decidirEvento"], evtOcultar: ["ocultarEvento"], evtOrganizador: ["organizadorPaso"], evtCancelarAdmin: [], evtCongelar: [], evtCasoCancela: [], liqRetener: ["retenerLiquidacion"],
         liqSoltar: ["soltarLiquidacion"], evtCupo: ["ajustarCupo"], evtExtenderVenta: ["extenderVenta"] },
       [A + "acciones-crecimiento.ts"]: { destacadoFijar: ["fijarDestacado"], destacadoRetirar: ["retirarDestacado"], destacadoEvtFijar: ["fijarDestacadoEvento"], patrocinioTerminar: ["terminarPorAdmin"],
@@ -21838,6 +21841,7 @@ const guardianes = {
       "apps/web/lib/repartidor-barrido.ts": "privadas (privado/e/): sin copias", "apps/web/lib/compa/purga.ts": "privadas (privado/a/): sin copias",
       "apps/web/lib/mensajes-purga.ts": "privadas (privado/m/): sin copias", "apps/web/lib/ayuda-cita.ts": "privadas de una ayuda: sin copias",
       "apps/web/lib/datos/retener.ts": "privadas (privado/r/): sin copias",
+      "apps/web/lib/velorio.ts": "la foto de un aviso de velorio, privada (privado/o/): sin copias; solo la que ningún aviso usa ya",
       "apps/web/lib/mandao-barrido.ts": "privadas (privado/e/) de lo que se manda en un Mandao, que ningún envío tomó: sin copias",
     };
     for (const x of codigo) {
@@ -26915,7 +26919,8 @@ const guardianes = {
     // Cada pantalla que sube con subirFoto está clasificada: lo que solo ve un negocio o el equipo, «privado» (ante la duda, privado).
     const PRIV_FOTO = ["apps/web/app/(app)/cita/[num]/ayuda/AyudaCita.tsx", "apps/web/app/(app)/emergencia/Emergencia.tsx", "apps/web/app/(app)/emergencia/EmergenciaAuto.tsx", "apps/web/app/(app)/n/[id]/cita/Booking.tsx",
       "apps/web/app/(app)/n/[id]/viaje/ViajeBooking.tsx", "apps/web/app/(app)/n/[id]/presupuestos/Presupuestos.tsx", "apps/web/app/(app)/n/[id]/presupuestos/PresupuestosAuto.tsx", "apps/web/app/(app)/n/[id]/pieza/Pieza.tsx", "apps/web/app/(app)/n/[id]/preestimado/PreEstimado.tsx",
-      "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/(app)/n/[id]/encargo.tsx" /* P-2 · la foto de referencia de un encargo */, "apps/web/app/panel/MercadoPanel.tsx", "apps/web/app/panel/Rentas.tsx", "apps/web/app/panel/Estimado.tsx", "apps/web/app/(app)/mandao/Mandao.tsx"];
+      "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/(app)/n/[id]/encargo.tsx" /* P-2 · la foto de referencia de un encargo */, "apps/web/app/panel/MercadoPanel.tsx", "apps/web/app/panel/Rentas.tsx", "apps/web/app/panel/Estimado.tsx", "apps/web/app/(app)/mandao/Mandao.tsx",
+      "apps/web/app/panel/Velorios.tsx" /* Ig-7 · la foto de un aviso de velorio: privada; solo sale por /api/aviso/foto cuando una persona del equipo la aprobó */];
     const PUB_FOTO = ["apps/web/app/e/[code]/AceptarEquipo.tsx", "apps/web/app/(app)/cuenta/perfil/Perfil.tsx", "apps/web/app/(app)/eventos/publicar/Publicar.tsx",
       "apps/web/app/(app)/comunidad/nuevo/Nuevo.tsx", "apps/web/app/(app)/n/[id]/resena/Escribir.tsx", "apps/web/app/panel/Equipo.tsx", "apps/web/app/panel/EventosPanel.tsx",
       "apps/web/app/panel/Autos.tsx", "apps/web/app/panel/Servicios.tsx", "apps/web/app/panel/Oficios.tsx", "apps/web/app/panel/Menu.tsx", "apps/web/app/panel/NovedadesPanel.tsx",
@@ -26955,7 +26960,8 @@ const guardianes = {
     // (update media … set owner_kind = '<k>' con k fuera de los destinos privados) o (b) toma de media una foto todavía de la persona (owner_kind
     // 'user') por un id o una dirección que llega de afuera, exige not private y not rev_sin_c2 en esa misma consulta. Un dueño nuevo cuenta como
     // público (falla cerrado) hasta que se agregue a DESTINO_PRIVADO; una consulta que exige private (soporte, repartidor) es de un destino privado.
-    const DESTINO_PRIVADO = new Set(["request", "appointment", "trip", "help", "line", "estimate_line", "support", "delivery", "chat", "dm", "claim"]);
+    const DESTINO_PRIVADO = new Set(["request", "appointment", "trip", "help", "line", "estimate_line", "support", "delivery", "chat", "dm", "claim",
+      "wake" /* Ig-7 · se queda en privado/o/ y su consulta exige private; al público la entrega /api/aviso/foto solo si la aprobó una persona (guardián velorioEscondido) */]);
     // (b) que toman la foto de la persona para un destino PRIVADO sin exigir private: el daño de una renta (su permiso sale de la renta).
     const TOMA_PRIVADA = new Set(["apps/web/lib/rentas.ts"]);
     const exige = (q) => /\bnot (?:[a-z]\.)?private\b/.test(q) && /\bnot (?:[a-z]\.)?rev_sin_c2\b/.test(q), pidePrivada = (q) => /\band (?:[a-z]\.)?private\b/.test(q.replace(/\bnot (?:[a-z]\.)?private\b/g, ""));
@@ -27091,7 +27097,7 @@ const guardianes = {
       falla(G, FV, 0, "F3b: clavesVariantes conoce las variantes de TODAS las privadas (o, a, m, e, r): si no, la purga de una cuenta las deja");
     // El valor: la línea que cierra el permiso de cada ruta (la variante se elige después de ella); la de Mensajes, por sus dos caminos (servir).
     const VER = { "apps/web/app/api/mensajes/foto/[id]/route.ts": "msg", "apps/web/app/api/ayuda/foto/[id]/route.ts": "if (!ok) return no();", "apps/web/app/api/entrega/foto/[id]/route.ts": "if (!ok) return no();",
-      "apps/web/app/api/admin/reclamo/[id]/route.ts": 'if (!r || !r.url.startsWith("privado/")) return no();' };
+      "apps/web/app/api/admin/reclamo/[id]/route.ts": 'if (!r || !r.url.startsWith("privado/")) return no();', "apps/web/app/api/aviso/foto/[id]/route.ts": "if (!ok) return no();" /* Ig-7 */ };
     const CAB = 'const cab = { "cache-control": "private, no-store", "x-content-type-options": "nosniff", "content-disposition": "inline", vary: "Accept, Cookie" };';
     for (const [f, tipo] of Object.entries(VER)) {
       if (!existsSync(f)) { falla(G, f, 0, "F3b: falta la ruta de una foto privada"); continue; }

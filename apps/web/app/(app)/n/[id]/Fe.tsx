@@ -95,7 +95,7 @@ export type FeV = NonNullable<ReturnType<typeof useFe>>;
 /* Ig-4 · FECHAS ESPECIALES, cuándo es la ayuda, «Horarios actualizados el…» y el botón a la transmisión. */
 function FeHorarios({ v }: { v: FeV }) {
   const { E2 } = v;
-  if (!v.especiales.length && !v.dias.length && !v.alDia && !v.transmision && !v.paises.length && !v.turnos) return null;
+  if (!v.especiales.length && !v.dias.length && !v.alDia && !v.transmision && !v.paises.length && !v.turnos && !v.fp.velorios) return null;
   return (
     <div data-screen-label="Iglesia · horarios al día" className="flex flex-col gap-2.5">
       {v.especiales.length > 0 && <Caja k={E2("FECHAS ESPECIALES", "SPECIAL DATES")}>{v.especiales.map((x) => <Renglon key={x.id} t={x.t} />)}</Caja>}
@@ -104,6 +104,8 @@ function FeHorarios({ v }: { v: FeV }) {
       {v.turnos && <div data-turnos className="flex flex-col gap-1.5"><div className="flex"><Button variant="primary" icon="clock" block onClick={v.irTurno}>{E2("Apartar turno", "Book a turn")}</Button></div>
         <span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Gratis y con un apodo. No es obligatorio: sin turno te atienden igual.", "Free, with a nickname. Not required: you are helped without a turn too.")}</span></div>}
       {v.transmision && <Button variant="secondary" icon="globe" block onClick={() => window.open(v.transmision!, "_blank", "noopener,noreferrer")}>{E2("Ver la transmisión", "Watch the livestream")}</Button>}
+      {/* Ig-7 · Solo el enlace: ningún nombre queda en el HTML de la ficha. */}
+      {v.fp.velorios && <Button variant="secondary" icon="calendar" block onClick={() => window.location.assign(`/aviso/negocio/${v.fp.negocio.id}`)}>{E2("Avisos de velorio", "Funeral notices")}</Button>}
       {v.alDia && <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{v.alDia}</div>}
     </div>
   );

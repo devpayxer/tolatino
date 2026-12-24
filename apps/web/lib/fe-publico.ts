@@ -1,4 +1,5 @@
 import "server-only";
+import { hayVelorios } from "./velorio";
 import { db } from "./db";
 import { herramientaFe } from "./fe";
 import { daTurnos } from "./turnos";
@@ -26,6 +27,7 @@ export type FePublica = {
   kind: KindFe; subs: string[]; otra: boolean; sobria: boolean; linea: Bi; pro: boolean;
   horarios: HorarioFe[]; proximo: ProximoFe | null;
   fechas: FechaFe[]; confirmado: string | null; viejo: boolean; transmision: string | null; ayudaHor: AyudaHorFe[]; ayudaDia: AyudaDiaFe | null; ahora: number; despensa: boolean; resp: RespFe; pideHasta: number;
+  velorios: boolean; // Ig-7 · solo si hay: la ficha nunca recibe un nombre
   bil: boolean; esp: boolean; help: HelpFe[]; agotado: boolean; h24: boolean; paises: PaisRep[]; repatria: boolean; lista: string | null; hoy: string; // Ig-2: «precio claro» solo con su lista de precios
   catequesis: boolean;
   secciones: { id: string; name: Bi }[]; servicios: SvcFePub[]; sellos: SelloPub[];
@@ -72,6 +74,7 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
     horarios: h.horarios, proximo: proximoServicio(serviciosPorFecha(h.horarios, h.fechas, h.hoy, h.ahora, h.cerradoHasta, undefined, h.sinCulto), h.kind),
     // Lo especial de los próximos 60 días; un horario sin confirmar en 90 días lleva «llama antes de ir».
     fechas: h.fechas.filter((x) => x.ymd <= masDias(h.hoy, 60)), confirmado: h.confirmado, viejo: !h.confirmado || h.confirmado < masDias(h.hoy, -90), transmision: h.transmision,
+    velorios: await hayVelorios(b.id),
     ayudaHor: h.ayudaViva, ayudaDia: h.ayudaDia, ahora: h.ahora, despensa: llevaDespensa(h), resp: h.resp, pideHasta: fechasFe(h.hoy).length + 1,
     bil: h.bil, esp: fv.includes("esp") || h.horarios.some((x) => x.lang === "es" || x.lang === "bil"), help: h.help, agotado: h.agotado, h24: h.h24,
     paises: h.paises, repatria: h.repatria, lista: listaAl(h.preciosAl, servicios.filter((x) => x.forma === "tot" || x.forma === "pieza")), hoy: h.hoy, catequesis: h.catequesis,
