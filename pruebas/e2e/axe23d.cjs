@@ -28,11 +28,14 @@ const PANTALLAS = [
     return { x, p };
   };
   const ir = async (p, u) => { const r = await p.goto(B + u, { waitUntil: 'load', timeout: 45000 }); if (!r || r.status() >= 400) throw new Error(`${u} respondió ${r && r.status()}`); await p.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {}); await p.waitForTimeout(500); };
+  // Un aviso sin leer de la vecina: el número de la campana (blanco sobre rosa, 3,5:1) solo se ve con avisos y se escapó la primera vez.
+  const aviso = sql(`with x as (insert into notifications (user_id, tpl, title, body, seen_at) select id, 'axe23d', 'axe23d', 'axe23d', null from users where phone = '+15705550122' returning id) select id from x`);
   try {
     for (const [quien, tel, L] of PANTALLAS) {
       const { x, p } = await abrir(tel);
       for (const u of L) {
         await ir(p, u); const donde = new URL(p.url()).pathname; if (tel && donde === '/entrar') throw new Error(`${u}: la sesión no entró`); vistas++;
+        if (u === '/cuenta') ok(await p.locator('[data-campana-n]').count() > 0, 'la campana de la vecina lleva su número');
         // La página entera a la vista: si no, la barra fija de abajo «tapa» lo que en el teléfono se ve al bajar (dos falsos hallazgos de target-size).
         const alto = await p.evaluate(() => document.documentElement.scrollHeight); await p.setViewportSize({ width: 390, height: Math.min(12000, Math.max(844, alto)) }); await p.waitForTimeout(150);
         const a = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
@@ -77,5 +80,5 @@ const PANTALLAS = [
     await v.x.close();
     } finally { if (grande) sql(`update users set big_text = false where phone = '+15705550122'`); } }
     console.log(`axe23d OK · ${n} comprobaciones`);
-  } finally { await b.close(); }
+  } finally { sql(`update notifications set read_at = now(), seen_at = now() where id = ${aviso}`); await b.close(); }
 })().catch((e) => { console.error(e.message); process.exit(1); });
