@@ -1121,9 +1121,9 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | AUT-34 | Tras «No había nadie», textos de una visita hecha | Auto y Hogar | — | — | No |
 | AUT-42 | Los $95 del diagnóstico no se cobran nunca | Auto y Hogar | — | — | No |
 | AUT-43 | Promete retener un depósito sin Cobros activados | Auto y Hogar | a036d0923 | Paquete 5b | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
-| AUT-48 | El concesionario debe llamar y no tiene el teléfono | Bienes raíces y Autos | 0e45a17a8 | Con Integración | No |
-| AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | No |
-| AUT-50 | Un GAP de $495 dice «Gratis» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | No |
+| AUT-48 | El concesionario debe llamar y no tiene el teléfono | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
+| AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
+| AUT-50 | Un GAP de $495 dice «Gratis» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
 | AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
 | AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | 50e124936, falta el final | Con Servicios | Sí, en copia local; falta el commit final y servirse |
 | AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | — | — | No |
@@ -1340,3 +1340,11 @@ Dónde: `/cita/{número}`, después de «Sí fui» y de «Sí, sí llegó». Se 
 **Comprobación:** Visto dos veces: sin depósito (computadora EN, C-4837) y con depósito (teléfono ES, C-4852). Sigue igual al cerrar la solicitud.
 
 **Textos menores:** al resolver la última, la hoja cambia su título a «Reservas en días que cierras» aunque venga de quitar a alguien o de apagar Citas. Con «Aprobar citas al instante» encendido se sigue leyendo «Apagado: tú confirmas cada una». El aviso de la prueba de manejo manda a la Ayuda para decir que sí fuiste, y la Ayuda no tiene ese motivo; la página dice «escríbele por Mensaje».
+
+## Repetido sobre Bienes raíces y Autos `0e45a17a8` (24 dic, copia local limpia)
+
+Cliente en teléfono ES y computadora EN; el panel, en teléfono ES. La base recién sembrada no trae horas de visita ni de prueba: se pusieron a mano.
+
+- **AUT-48, arreglado:** el teléfono del cliente y «Llamar» salen en el panel al confirmar, no antes. Visto en precalificación (D-8101 y D-8102), oferta por tu carro (D-8107) y precalificación con ITIN de Bienes Raíces (D-8108).
+- **AUT-49, arreglado:** si el precio cambia con la hoja abierta, no se envía, lo dice y enseña el nuevo; al volver a enviar se guarda ese. Visto al subir ($13,163 → $14,223), al bajar ($7,863 → $7,333) y en dos rentas, en una con la renta y en otra con el depósito.
+- **AUT-50, arreglado:** el GAP dice «La llamada · Gratis» y «Precio · $495», y la garantía extendida, $1,295.
