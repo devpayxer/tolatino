@@ -34,6 +34,9 @@ Más atrás, en Clientes › Pedidos.
 
 **¿Por qué «Hechos hoy» no tiene los de ayer?** Solo cuenta los entregados hoy. Los anteriores están en Clientes › Pedidos.
 
+**¿Qué suma «Vendido hoy»?** Lo que cerraste hoy, pedidos y citas, menos lo devuelto y los cargos de To’Latino. Un pedido aceptado suma cuando se entrega. Un
+«No llegó» suma solo el depósito que te quedas; sin depósito, nada. La cita de una silla rentada no suma aquí: la cobra quien la renta.
+
 **¿Se pierde mi búsqueda al actualizarse la pantalla?** No. La pestaña, la búsqueda y los filtros viven en la dirección de la página.
 
 ## English
@@ -69,5 +72,8 @@ Más atrás, en Clientes › Pedidos.
 ones are in Clients › Orders.
 
 **Why does “Done today” not have yesterday’s?** It counts only what was delivered today. Earlier ones are in Clients › Orders.
+
+**What does “Sold today” add up?** What you closed today, orders and bookings, minus refunds and To’Latino’s fees. An accepted order counts once it is delivered. A
+“No-show” counts only the deposit you keep; with no deposit, nothing. A booking with someone who rents a chair does not count here: they collect it.
 
 **Is my search lost when the screen refreshes?** No. The tab, search and filters live in the page address.

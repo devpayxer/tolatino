@@ -7,6 +7,7 @@ const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolati
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
 const N0 = sql(`select value from platform_config where key = 'free_items'`), CATS = ['NEG-BELL', 'NEG-HOGAR', 'NEG-SALUD', 'NEG-MERC'], antes = [];
 const volver = () => { for (const [id, plan] of antes) sql(`update business_stats_cache set plan = '${plan}' where business_id = '${id}'`); sql(N0 ? `update platform_config set value = '${N0}' where key = 'free_items'` : `delete from platform_config where key = 'free_items'`); };
+process.on('exit', volver);
 (async () => {
   const b = await chromium.launch();
   const tel = await (await b.newContext({ ...devices['iPhone 13'], locale: 'es-US' })).newPage(), pc = await (await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'es-US' })).newPage();
@@ -30,5 +31,5 @@ const volver = () => { for (const [id, plan] of antes) sql(`update business_stat
     vistos++;
   }
   ok(vistos === CATS.length, 'los cuatro motores');
-  volver(); await b.close(); console.log('FREE VER TODOS OK');
-})().catch((e) => { console.error('FALLO', e.message.split('\n').slice(0, 5).join(' | ')); volver(); process.exit(1); });
+  await b.close(); console.log('FREE VER TODOS OK');
+})().catch((e) => { console.error('FALLO', e.message.split('\n').slice(0, 5).join(' | ')); process.exitCode = 1; }).then(() => process.exit());
