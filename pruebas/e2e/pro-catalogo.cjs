@@ -52,7 +52,7 @@ async function enLaBase() {
     const [kU, tU] = de({ t: (x) => x.svc_kind === 'cotiza' && x.attrs?.u }), SUB = kU.split('/')[0], [kF, tF] = de({ t: (x) => x.svc_kind === 'fijo' && !x.attrs?.mes }), [kC, tC] = de({ t: (x) => x.svc_kind === 'cons' && x.attrs?.cred });
     await q(NEGOCIO(NEG, dueno, `{${[...new Set([SUB, kF.split('/')[0], kC.split('/')[0]])].join(',')}}`, 'Oficina Procat'));
     const ciudad = (await v1(`select city_id as c from businesses where id = $1`, [NEG])).c, yo = (await v1(`select id::text from business_members where business_id = $1`, [NEG])).id;
-    const AC = cargarApp('apps/web/lib/onb/alta-catalogo.ts', { 'apps/web/lib/db.ts': DB }), ADB = { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C), ponerAcceso: async () => {} };
+    const AC = cargarApp('apps/web/lib/onb/alta-catalogo.ts', { 'apps/web/lib/db.ts': DB }), ADB = { hayAcceso: async () => true, qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C), ponerAcceso: async () => {} };
     await enciende(true);
     await conSp(() => AC.altaCatalogo(C, { cat: CAT, negocio: NEG, ciudad, actor: dueno, op: 'local', tpls: [tU.id, tF.id, tC.id, ...por('permiso').concat(por('abogado')).slice(0, 20).map((x) => x.id)], cust: [] }));
     const F = (await q(`select id::text, template_id::text as t, section_id::text as sec, price_cents as c, sell, is_free as g, svc_kind as k, svc_attrs as a from items where business_id = $1`, [NEG])).rows, it = (t) => F.find((x) => x.t === t.id);
