@@ -204,3 +204,6 @@ Son S-119, S-120 y S-121, cada uno con su guardián, su «al revés» y una mira
 - S-119 usa el candado que ya traía la unión (`'intento:'`), uno solo para todos los motores. El guardián `mismoEnvio` lo exige también a los que vengan.
 - **`lib/datos/exportar.ts` al unir con Servicios** (`ce0957ea9`): conservar las dos reglas. «operaciones»: su unión con `business_members m` y su columna `cobra_quien_renta_silla`, y los importes con `DE_DOCTORES`. «clientes»: su `filter`
   de la silla por fuera y `case when DE_DOCTORES then null` por dentro. Después, `dineroDeLaSilla` y `saludSinDatosAlEquipo` con sus «al revés».
+
+**Estado al cerrar (24 dic, noche).** La 6b sola es `b44b3bfb9`; la punta de la rama le suma lo del 7. En base recién sembrada: 28 pruebas de la 6b y 14 del 7, en verde; los «al revés» de lo tocado, completos. En rojo solo
+`dirigidaEnPartes` y `repartoAsignado`, que se arreglan al medir los repartos. Sin correr aquí: la batería completa, los 9 dispositivos, el contrato con Stripe y `registro-nginx.test.sh`.
