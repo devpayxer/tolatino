@@ -69,11 +69,19 @@ export async function partesAlAceptar(c: PoolClient, miembro: string): Promise<s
   return quedan;
 }
 /* Para la pantalla de Equipo: qué abre cada persona, también quien todavía no acepta. */
-export async function partesDelEquipo(negocio: string): Promise<Map<string, { partes: string[]; dicho: boolean; fuera: boolean }>> {
-  return new Map((await db().query<{ id: string; partes: string[]; dicho: boolean; fuera: boolean }>(`select id::text, panel_access as partes, panel_said_at is not null as dicho, panel_off_at is not null as fuera from business_members where business_id = $1 and status <> 'removed'`, [negocio])).rows.map((x) => [x.id, x]));
+export async function partesDelEquipo(negocio: string): Promise<Map<string, { partes: string[]; dicho: boolean; fuera: boolean; antes: string[] }>> {
+  return new Map((await db().query<{ id: string; partes: string[]; dicho: boolean; fuera: boolean; antes: string[] }>(`select id::text, panel_access as partes, panel_said_at is not null as dicho, panel_off_at is not null as fuera, case when panel_said_at is null then coalesce(partes_antes, '{}') else '{}' end as antes from business_members where business_id = $1 and status <> 'removed'`, [negocio])).rows.map((x) => [x.id, x]));
 }
 
 /* ¿Esta cuenta ya es de ese equipo, aunque To'Latino le tenga quitado el panel? (Al aceptar a quien pide unirse: no entra dos veces.) */
 export async function yaEsDelEquipo(c: PoolClient, negocio: string, persona: string): Promise<boolean> {
   return !!(await c.query(`select 1 from business_members where business_id = $1 and user_id = $2::uuid and status = 'active'`, [negocio, persona])).rowCount;
+}
+
+/* JT · Los últimos cambios de lo que abre una persona, con quién y cuándo (de la auditoría). Solo se le enseñan al dueño (la página del panel lo mira). */
+export async function cambiosDePartes(negocio: string, miembro: string): Promise<{ at: string; quien: string | null; antes: string[]; partes: string[] }[]> {
+  return (await db().query<{ at: string; quien: string | null; antes: string[]; partes: string[] }>(
+    `select a.at::text as at, case when a.actor_kind = 'user' then coalesce(u.first_name, 'Alguien del equipo') end as quien, coalesce(a.after->'antes', '[]'::jsonb) as antes, coalesce(a.after->'partes', '[]'::jsonb) as partes
+       from audit_entries a left join users u on u.id = case when a.actor_kind = 'user' then a.actor_id::uuid end
+      where a.target_kind = 'business' and a.target_id = $1 and a.action = 'panel.equipo_permisos' and a.meta->>'member' = $2 order by a.at desc limit 8`, [negocio, miembro])).rows;
 }

@@ -8,13 +8,13 @@ type EF = (es: string, en: string) => string; // el E2 de la pantalla: así cada
 export type Parte = "ord" | "msg" | "cat" | "page" | "dlv" | "evt" | "pay" | "team";
 export type ParteDicha = { k: Parte; icon: string; l: string; ve: string; aparte?: true };
 export const partesPanel = (E2: EF): ParteDicha[] => [
-  { k: "ord", icon: "bag", l: E2("Hoy y pedidos", "Today and orders"), ve: E2("Ve lo de cada día de todo el negocio (pedidos, citas, reservaciones), con el nombre del cliente y el monto. Confirma, mueve y cancela.", "Sees each day for the whole business (orders, appointments, reservations), with the client’s name and amount. Confirms, moves and cancels.") },
+  { k: "ord", icon: "bag", l: E2("Hoy y pedidos", "Today and orders"), ve: E2("Abre Hoy y Clientes: los pedidos, citas y reservaciones de todo el negocio, con el nombre del cliente y el monto. Confirma, mueve y cancela.", "Opens Today and Clients: orders, appointments and reservations for the whole business, with the client’s name and amount. Confirms, moves and cancels.") },
   { k: "msg", icon: "chat", l: E2("Mensajes", "Messages"), ve: E2("Lee y contesta lo que escriben los clientes.", "Reads and answers what clients write.") },
   { k: "cat", icon: "grid", l: E2("Lo que vendes", "What you sell"), ve: E2("Cambia menú, servicios, precios y existencias.", "Edits menu, services, prices and stock.") },
   { k: "page", icon: "store", l: E2("Tu página", "Your page"), ve: E2("Cambia fotos, horario, novedades y cupones, y contesta reseñas.", "Edits photos, hours, posts and coupons, and answers reviews.") },
   { k: "dlv", icon: "truck", l: E2("Entrega", "Delivery"), ve: E2("Maneja los envíos y a los repartidores.", "Runs deliveries and drivers.") },
   { k: "evt", icon: "ticket", l: E2("Eventos", "Events"), ve: E2("Publica eventos, ve los boletos vendidos y lleva la puerta.", "Publishes events, sees tickets sold and runs the door.") },
-  { k: "pay", icon: "card", l: E2("Cobros y plan", "Payouts and plan"), ve: E2("Ve cuánto entra, a qué banco llega y qué plan pagas. También puede cambiarlo.", "Sees what comes in, which bank gets it and your plan. Can change them too."), aparte: true },
+  { k: "pay", icon: "card", l: E2("Cobros y plan", "Payouts and plan"), ve: E2("Ve cuánto entra y a qué banco llega, y puede cambiar el plan. La cuenta del banco la cambia solo el dueño.", "Sees what comes in and which bank gets it, and can change the plan. Only the owner changes the bank account."), aparte: true },
   { k: "team", icon: "users", l: E2("Equipo", "Team"), ve: E2("Invita, quita y dice qué puede hacer cada persona, sin pasar de lo que ella misma puede.", "Invites, removes and sets what each person can do, never beyond what they can do themselves."), aparte: true },
 ];
 const TODAS: readonly Parte[] = ["ord", "msg", "cat", "page", "dlv", "evt", "pay", "team"];

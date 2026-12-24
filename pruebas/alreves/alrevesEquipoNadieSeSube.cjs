@@ -2,7 +2,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const RZ = ENT.RAIZ, G = 'equipoNadieSeSubeSolo';
-const P = 'apps/web/lib/equipo-partes.ts', R = 'apps/web/lib/equipo-permisos.ts', A = 'apps/web/app/panel/acciones-equipo.ts', I = 'apps/web/lib/equipo-invitacion.ts';
+const P = 'apps/web/lib/equipo-partes.ts', R = 'apps/web/lib/equipo-permisos.ts', A = 'apps/web/app/panel/acciones-equipo.ts', I = 'apps/web/lib/equipo-invitacion.ts', K = 'apps/web/app/panel/acciones-cobros.ts', PG = 'apps/web/app/panel/[id]/[[...r]]/page.tsx', M = 'packages/db/migrations/1246_equipo_cambio_de_dueno.sql';
 const casos = [
   [P, 'export type Parte = "ord"', 'export type Parte = "all" | "ord"', 'no trae «all»'],
   [P, 'partes: ["ord", "msg", "cat", "page", "dlv", "evt"]', 'partes: ["ord", "msg", "cat", "page", "dlv", "evt", "pay"]', 'ningún puesto trae «pay»'],
@@ -29,6 +29,14 @@ const casos = [
   [A, 'puedeTocar(c, a, m.id, undefined, ["requested"])', 'puedeTocar(c, a, m.id, undefined, ["requested", "active"])', 'equipoResponder: pasa por puedeTocar'],
   [I, 'if (bid) await candadoEquipo(c, bid);', '', 'el candado del equipo antes que la fila'],
   [I, 'await partesAlAceptar(c, m.id)', '[] as string[]', 'pasa por partesAlAceptar'],
+  [K, 'if (!a) return SIN_ACCESO;\n  if (a.kind !== "owner") return SOLO_DUENO;\n  if (pasarela', 'if (!a) return SIN_ACCESO;\n  if (pasarela', 'cobrosConectar: la cuenta del banco'],
+  [K, 'if (!a) return SIN_ACCESO;\n  if (a.kind !== "owner") return SOLO_DUENO;\n  const acct', 'if (!a) return SIN_ACCESO;\n  const acct', 'cobrosStripe: la cuenta del banco'],
+  [PG, 'if (acc.kind === "owner" && ruta.det?.startsWith("per:"))', 'if (ruta.det?.startsWith("per:"))', 'quién cambió qué lo ve solo el dueño'],
+  [A, 'exige(await puedeTocar(c, a, m?.id ?? "", undefined, ["invited"]));', '', 'equipoEnlace: pasa por puedeTocar'],
+  [M, "invite_code = null, updated_at = now()\n   where business_id = new.id and status = 'invited'", "updated_at = now()\n   where business_id = new.id and status = 'invited'", 'se cancelan las invitaciones'],
+  [M, "set panel_access = '{}', panel_said_at = null, partes_antes", "set panel_said_at = null, partes_antes", 'quedan vacías las partes'],
+  [M, 'insert into audit_entries', 'insert into otra_tabla', 'lo que abría cada quien'],
+  [M, 'after update of owner_user_id on businesses', 'after update of name on businesses', 'el disparador del cambio de dueño'],
 ];
 let bien = 0;
 const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: RZ, stdio: 'pipe' }); return []; } catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); } };

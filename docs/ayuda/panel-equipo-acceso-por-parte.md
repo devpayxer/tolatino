@@ -6,7 +6,7 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 - A cada persona de tu equipo le das **partes** del panel: Tu página, Hoy y pedidos, Mensajes, Lo que vendes, Entrega, Eventos, Cobros y plan, y Equipo.
   El dueño tiene todas, siempre.
 - **Un puesto las trae marcadas**: Recepción, Profesional o Cajero, Portero, Encargado o Sin panel. Después cambias las que quieras, una por una.
-- **Cobros y plan, y Equipo, van aparte**: ningún puesto los trae. Dalos solo a quien más confías.
+- **Cobros y plan, y Equipo, van aparte**: ningún puesto los trae. Dalos solo a quien más confías. Quien lleva Cobros y plan ve tu dinero y puede cambiar el plan; **la cuenta del banco la cambia solo el dueño**.
 - Cada persona **entra directo a su primera parte**. Si solo lleva Mensajes, al abrir el panel (o la app Negocios) cae en Mensajes, no en una
   pantalla de «Sin acceso».
 - **La barra solo enseña sus partes**: en el teléfono, la barra de abajo; en la computadora, el menú de la izquierda. Más, El Compa, Ayuda y
@@ -28,6 +28,8 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 | Lleva Hoy y pedidos y Mensajes (el negocio recibe pedidos, citas, reservaciones o cotizaciones) | Entra a Hoy. Ve Hoy, Clientes y Mensajes. En Hoy ve las vistas de HOY; las de 7 días y la fuerza no. |
 | Abre a mano la dirección de una parte que no lleva | «Sin acceso a esta área», con un botón para volver a lo que sí puede hacer o a su cuenta. El servidor lo decide en cada pantalla y en cada cambio. |
 | Toca una función de Pro y no lleva Cobros y plan | Ve qué es, sin el botón «Ver Pro»: el plan lo decide quien lleva Cobros. |
+| El negocio cambia de dueño | Nadie más abre el panel hasta que el dueño nuevo lo diga en Equipo › la persona › «Qué puede hacer»; con «Darle lo mismo» le devuelve lo de antes. Sus citas y su ficha siguen. A cada persona se le avisa. |
+| Quieres saber quién le cambió algo a una persona | El dueño lo ve abajo en «Qué puede hacer» › Cambios, con quién y cuándo. |
 | Alguien del equipo tocó «Cerrar por hoy» | A los demás se les dice quién fue. |
 | Abre un enlace a algo de otra parte (una persona del equipo, un repartidor) | No se abre: la pantalla sigue en su sección. |
 | Despacha un pedido sin la parte Entrega | Ve el nombre de cada repartidor, si está en línea y cuántos lleva; su teléfono, su código de invitación y el efectivo del día, no. |
@@ -54,7 +56,7 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 - You give each team member **parts** of the dashboard: Your page, Today and orders, Messages, What you sell, Delivery, Events, Payouts and plan, and Team.
   The owner always has them all.
 - **A role comes with parts already on**: Front desk, Professional or Cashier, Door staff, Manager or No dashboard. Then change any of them, one by one.
-- **Payouts and plan, and Team, are separate**: no role includes them. Give them only to those you trust most.
+- **Payouts and plan, and Team, are separate**: no role includes them. Give them only to those you trust most. Whoever has Payouts and plan sees your money and can change the plan; **only the owner changes the bank account**.
 - Each person **lands on their first part**. If they only handle Messages, opening the dashboard (or the Business app) takes them to Messages,
   not to a «No access» screen.
 - **The bar only shows their parts**: on the phone, the bottom bar; on the computer, the left menu. More, El Compa, Help and My account are for
@@ -76,6 +78,8 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 | Handles Today and orders and Messages (the business takes orders, bookings, reservations or quotes) | Lands on Today. Sees Today, Clients and Messages. Today shows TODAY’s views; 7-day views and strength do not. |
 | Types the address of a part they do not have | «No access to this area», with a button back to what they can do or to their account. The server decides on every screen and every change. |
 | Opens a Pro feature without Payouts and plan | They see what it is, without the «See Pro» button: the plan is up to whoever has Payouts. |
+| The business changes owner | Nobody else opens the dashboard until the new owner sets it in Team › the person › «What they can do»; «Give the same» restores what they had. Their bookings and profile stay. Each person is told. |
+| You want to know who changed something for a person | The owner sees it at the bottom of «What they can do» › Changes, with who and when. |
 | Someone on the team tapped «Close for today» | Everyone else is told who it was. |
 | Opens a link to something from another part (a team member, a driver) | It does not open: the screen stays on their section. |
 | Dispatches an order without the Delivery part | Sees each driver’s name, whether they are online and how many they carry; not their phone, invite code or the day’s cash. |

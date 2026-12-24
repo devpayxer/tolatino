@@ -162,6 +162,31 @@ export async function avisarTelefono(tel: string, tpl: string, v: Vars, o: { hre
   } catch { /* un aviso nunca rompe la acción que lo dispara */ return null; }
 }
 
+/* E-2 · La invitación al equipo mandada de 10 PM a 7 AM espera y sale a las 7 (hora de la ciudad del negocio). Solo la que sigue viva, con SU enlace de hoy (si se reenvió o se
+   canceló, el de antes no sale), y nunca a quien pidió STOP. Una vez: se reclama el estado «silencio» en la misma escritura. Lo corre el barrido. */
+export async function barrerInvitacionesDeNoche(): Promise<number> {
+  const L = (await db().query<{ tel: string; href: string; bid: string; city: string }>(
+    `select m.phone as tel, '/e/' || m.invite_code as href, m.business_id as bid, b.city_id as city
+       from business_members m join businesses b on b.id = m.business_id left join cities c on c.id = b.city_id
+      where m.status = 'invited' and m.invite_code is not null and m.phone is not null and m.invite_expires_at > now() and m.invited_at > now() - interval '1 day'
+        and extract(hour from m.invited_at at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21
+        and extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) between 7 and 21 order by m.invited_at limit 200`)).rows;
+  let n = 0;
+  const { huella } = await import("./cifrado"), sale = MODO_SMS === "pruebas" ? "pruebas" : "pendiente";
+  for (const m of L) {
+    try {
+      const st = (await enBajaSms(m.tel)) ? "baja" : sale;
+      const a = (await db().query<{ id: string; body: string }>(`update notifications set sms_status = $2 where href = $1 and tpl = 'equipo_invitado' and sms_status = 'silencio' and user_id = (select id from users where phone = $3 and status <> 'deleted' limit 1) returning id::text, body`, [m.href, st, m.tel])).rows[0];
+      const p = a ? null : (await qAcceso<{ id: string; body: string }>({ sistema: "avisos" }, `update phone_messages set sms_status = $3 where id = (select id from phone_messages where phone_hash = $1 and tpl = 'equipo_invitado' and ref_id = $2 order by created_at desc limit 1) and sms_status = 'silencio' returning id::text, body`, [huella(m.tel), m.bid, st])).rows[0];
+      const x = a ?? p;
+      if (!x || st === "baja") continue;
+      await salirSms(a ? "notifications" : "phone_messages", x.id, m.tel, x.body, "equipo_invitado", m.city, st === "pruebas", m.href);
+      n++;
+    } catch (e) { console.error(`[avisos] una invitación de anoche no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
+  }
+  return n;
+}
+
 /* El mismo aviso a muchas personas en una sola escritura (p. ej. el resultado de una encuesta a quienes votaron). Solo plantillas
    sin SMS (las que llevan SMS van una por una con avisar()). Las variables pueden cambiar con el idioma de cada persona. */
 export async function avisarMuchos(ids: string[], tpl: string, v: { es: Vars; en: Vars }, o: { href?: string; ref?: [string, string]; actor?: string | null } = {}) {

@@ -99,7 +99,7 @@ export const telefonoBonito = (p: string | null) => (p && /^\+1\d{10}$/.test(p) 
 export type Persona = {
   id: string; kind: "owner" | "staff" | "renter"; st: "ok" | "inv" | "req" | "gone"; name: string; role: Bi | null; photo: string | null; langs: string[];
   sp: Bi[]; bio: Bi | null; wk: ([number, number] | null)[] | null; same: boolean; show: boolean; since: number | null; phone: string;
-  invitedAt: string | null; expires: string | null; sends: number; msg: Bi | null; hidden: string | null; me: boolean; partes: string[]; dicho: boolean; fuera: boolean; // E-2 · lo que abre del panel (la dueña, «all»), si alguien ya lo decidió («Sin panel» también es una decisión) y si To’Latino le quitó el acceso
+  invitedAt: string | null; expires: string | null; sends: number; msg: Bi | null; hidden: string | null; me: boolean; partes: string[]; dicho: boolean; fuera: boolean; antes: string[]; cambios?: { at: string; quien: string | null; antes: string[]; partes: string[] }[]; // E-2 · lo que abre del panel (la dueña, «all»), si alguien ya lo decidió («Sin panel» también es una decisión) y si To’Latino le quitó el acceso
 };
 
 /* E-3 · Lo que apagó de los avisos de este negocio UNA persona: siempre quien mira (no depende de su parte del panel; es suyo). */
@@ -200,7 +200,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     id: m.id, kind: m.kind, st: m.status === "active" ? "ok" : m.status === "invited" ? "inv" : m.status === "requested" ? "req" : "gone",
     name: m.display_name, role: m.role, photo: m.photo_url, langs: m.languages, sp: m.specialties ?? [], bio: m.bio, wk: m.weekly_schedule, same: m.same_as_business_hours,
     show: m.show_on_page, since: m.since_year, phone: telefonoBonito(m.phone), invitedAt: m.invited_at, expires: m.invite_expires_at, sends: m.invite_sends,
-    msg: m.join_message, hidden: m.hidden ? m.hidden_reason ?? "" : null, me: m.user_id === acc.yo.id, partes: m.kind === "owner" ? ["all"] : suyas?.get(m.id)?.partes ?? [], dicho: !eq || !!suyas?.get(m.id)?.dicho, fuera: !!suyas?.get(m.id)?.fuera,
+    msg: m.join_message, hidden: m.hidden ? m.hidden_reason ?? "" : null, me: m.user_id === acc.yo.id, partes: m.kind === "owner" ? ["all"] : suyas?.get(m.id)?.partes ?? [], dicho: !eq || !!suyas?.get(m.id)?.dicho, fuera: !!suyas?.get(m.id)?.fuera, antes: suyas?.get(m.id)?.antes ?? [],
   }));
   const okEquipo = equipo.filter((p) => p.st === "ok" && p.kind !== "owner");
   // PERM · «Se duerme» (Cobros y plan) solo necesita cuántos del equipo hay, no quiénes: sin «Tu página», el número y nada más.

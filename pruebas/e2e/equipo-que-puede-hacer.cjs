@@ -97,6 +97,40 @@ const partes = async (mid) => (await q1(`select array_to_string(array(select unn
     const cad = (await P.db.query(`select after from audit_entries where action = 'panel.equipo_permisos' and target_id = $1 and meta->>'member' = $2 order by id desc limit 2`, [N, estela])).rows.map((x) => x.after);
     ok(dos.every((x) => x.ok) && ['msg,ord', 'cat'].includes(fin) && cad[0].partes.join() === fin && cad[0].antes.join() === cad[1].partes.join(), 'dos cambios a la vez van uno detrás del otro, sin pisarse', { dos, fin, cad });
 
+    // JT · La cuenta del banco, solo el dueño; con Cobros se ve y se cambia el plan
+    const AC = P.accion('app/panel/acciones-cobros'); await da('duena', jefa, ['ord', 'pay', 'team']); await P.sesion(u.jefa);
+    r = await AC.cobrosConectar(N); ok(!r.ok && /solo el dueño/.test(r.mensaje.es), 'con Cobros no conecta la cuenta del banco', r);
+    r = await AC.cobrosStripe(N); ok(!r.ok && /solo el dueño/.test(r.mensaje.es), 'ni la cambia', r);
+    r = await AC.cobrosActualizar(N); ok(r.ok, 'pero sí entra a Cobros', r);
+    const CP = P.accion('lib/equipo-permisos'), h = await CP.cambiosDePartes(N, jefa); ok(h[0].quien && [...h[0].partes].sort().join() === 'ord,pay,team' && h[0].at, 'el dueño ve quién cambió qué y cuándo', h[0]);
+
+    // La invitación de noche espera y sale en la mañana, una vez
+    const AV = P.accion('lib/avisos');
+    i = await invita('duena', await nueva('nocturna'), ['ord']);
+    await q1(`update notifications set sms_status = 'silencio', sms_id = null where user_id = $1 and tpl = 'equipo_invitado' returning id`, [u.nocturna]);
+    await q1(`update business_members set invited_at = (date_trunc('day', now() at time zone 'America/New_York') - interval '1 hour') at time zone 'America/New_York' where id = $1::uuid returning id`, [i.m.id]);
+    const st = async () => q1(`select sms_status as s, sms_id::text as sms from notifications where user_id = $1 and tpl = 'equipo_invitado' order by id desc limit 1`, [u.nocturna]);
+    const hora = (await q1(`select extract(hour from now() at time zone 'America/New_York')::int as h`)).h, deDia = hora >= 7 && hora <= 21;
+    await AV.barrerInvitacionesDeNoche(); const s1 = await st(); await AV.barrerInvitacionesDeNoche(); const s3 = await st();
+    ok(deDia ? s1.s !== 'silencio' && !!s1.sms && s3.sms === s1.sms : s1.s === 'silencio' && !s1.sms, deDia ? 'la invitación de noche sale en la mañana, una vez' : 'de noche la invitación sigue esperando', { s1, s3 });
+    await P.sesion(u.duena); let en = await E.equipoEnlace(N, i.m.id); ok(en.ok && en.ruta === `/e/${i.m.code}`, 'la dueña copia el enlace', en);
+    await P.sesion(u.meche); en = await E.equipoEnlace(N, i.m.id); ok(!en.ok && !en.ruta, 'quien no maneja el equipo no lee el enlace', en);
+
+    // S-71 · Cambia el dueño: nadie más abre nada, la invitación muere y se avisa una vez
+    await da('duena', jefa, ['ord', 'team']); await da('duena', meche, ['ord']);
+    const NC = P.accion('lib/negocio-cambios'), tx1 = await P.db.connect(); u.nueva = await P.persona('nueva');
+    try { await tx1.query('begin'); const t = await NC.aplicarTransferencia(tx1, { id: N, a: u.nueva }); if (!t.ok) throw new Error(t.msg); await tx1.query('commit'); } catch (e) { await tx1.query('rollback'); throw e; } finally { tx1.release(); }
+    const ant = await q1(`select partes_antes, panel_said_at from business_members where id = $1::uuid`, [jefa]);
+    ok((await partes(jefa)) === '' && (await partes(meche)) === '' && [...ant.partes_antes].sort().join() === 'ord,team' && !ant.panel_said_at, 'con otro dueño nadie más abre el panel; queda lo que abría', ant);
+    ok((await q1(`select status from business_members where id = $1::uuid`, [i.m.id])).status === 'removed', 'la invitación sin aceptar se cancela');
+    r = await EI.aceptarEquipo(u.nocturna, i.tel, i.m.code, {}); ok(!r.ok, 'y su enlace ya no sirve', r);
+    r = await da('jefa', meche, ['ord']); ok(!r.ok, 'quien manejaba el equipo ya no da nada', r);
+    const DN = P.accion('lib/equipo-cambio-dueno'); await DN.avisarCambioDeDueno(); await DN.avisarCambioDeDueno();
+    ok((await q1(`select count(*)::int as n from notifications where user_id = $1 and tpl = 'equipo_dueno_nuevo'`, [u.jefa])).n === 1, 'a cada persona se le dice una vez');
+    r = await da('duena', meche, ['ord']); ok(!r.ok && (await partes(meche)) === '', 'la dueña de antes ya no da nada', r);
+    r = await da('nueva', jefa, ['ord', 'team']); ok(r.ok && (await partes(jefa)) === 'ord,team', 'la dueña nueva se lo devuelve', r);
+    u.duena = u.nueva; await da('duena', meche, ['ord']);
+
     // Lo servido
     await da('duena', pag, ['page']); await da('duena', jefa, ['ord', 'team']);
     const html = async (k, ruta) => { const t = await P.sesion(u[k]); return (await fetch(`${B}/panel/${N}${ruta}`, { headers: { cookie: `tl_s=${t}` } })).text(); };

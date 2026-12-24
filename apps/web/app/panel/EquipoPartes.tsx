@@ -3,10 +3,12 @@
    al invitar (dentro de la invitación) y en la ficha de cada persona (?det=per:…). Solo compone bloques del panel; quién puede dar qué lo decide el servidor (acciones-equipo.ts). */
 import { primerNombre } from "@/lib/nombre";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { abre, dichas, partesDelNegocio, puestoDe, puestos, type Negocio2, type ParteDicha } from "@/lib/equipo-partes";
+import { abre, dichas, esParte, partesDelNegocio, puestoDe, puestos, type Negocio2, type ParteDicha } from "@/lib/equipo-partes";
 import { equipoPermisos } from "./acciones-equipo";
 import type { Ctx, Sec } from "./Panel";
 
+/* «23 dic · 8:32 PM», hora del Este (la del negocio). */
+const fechaCorta = (iso: string, es: boolean) => { const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", ...o }).format(new Date(iso)); return `${f({ day: "numeric", month: "short" })} · ${f({ hour: "numeric", minute: "2-digit" })}`; };
 export const negocioDe = (c: Ctx): Negocio2 => ({ cat: c.d.cat, evt: c.d.evtAplica, dlv: (c.d.cat === "NEG-FOOD" || c.d.cat === "NEG-MERC") && c.d.mods.includes("pedidos") });
 /* Lo que quien mira puede dar: lo que él mismo tiene (la dueña, todo). */
 const puedeDar = (c: Ctx, k: string) => abre(c.d, k);
@@ -45,7 +47,7 @@ export function partesBloques(c: Ctx, o0: { nombre: string; partes: string[] | n
   out.push({ type: "rows", k: E2("QUÉ PUEDE ABRIR", "WHAT THEY CAN OPEN"), items: hay.filter((p) => !p.aparte).map(fila) });
   if (o.renta && o.partes.includes("ord")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} renta su espacio, pero con «Hoy y pedidos» ve las citas y los clientes de todo tu negocio, no solo los suyos.`, `${Fn} rents a space, but with “Today and orders” they see appointments and clients for your whole business, not only their own.`) });
   out.push({ type: "rows", k: E2("APARTE · DALO SOLO A QUIEN MÁS CONFÍAS", "SEPARATE · ONLY FOR THOSE YOU TRUST MOST"), items: hay.filter((p) => p.aparte).map(fila) });
-  if (o.partes.includes("pay")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} va a ver tu dinero y puede cambiar el banco al que te llega.`, `${Fn} will see your money and can change the bank it goes to.`) });
+  if (o.partes.includes("pay")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} va a ver tu dinero y puede cambiar tu plan. La cuenta del banco solo la cambias tú, como dueño.`, `${Fn} will see your money and can change your plan. Only you, as the owner, can change the bank account.`) });
   if (o.partes.includes("team")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} va a poder invitar y quitar gente de tu equipo. A ti nadie te puede quitar.`, `${Fn} will be able to invite and remove people. Nobody can remove you.`) });
   const no = hay.filter((p) => !o.partes.includes(p.k)).map((p) => p.l), abreL = dichas(o.partes, E2);
   if (o.partes.length) out.push({ type: "note", tone: "ink", icon: "shield", t: E2(`${Fn} abre: ${abreL}.${no.length ? ` No ve: ${no.join(" · ")}.` : ""}`, `${Fn} opens: ${abreL}.${no.length ? ` Does not see: ${no.join(" · ")}.` : ""}`) });
@@ -61,6 +63,14 @@ export function permisosDetalle(c: Ctx, mid: string): Sec {
   const nt = noTocas(c, m);
   if (nt) return { blocks: [H, nt, { type: "rows", items: [{ icon: "shield", t: E2("Hoy", "Today"), s: resumenPartes(c, m.partes, m.dicho), chev: false }] }], ed: null };
   const F = c.form(`det:per:${m.id}`, { partes: (m.partes.length || m.dicho ? [...m.partes] : null) as string[] | null });
-  return { blocks: [H, ...partesBloques(c, { nombre: fn, partes: F.d.partes, set: (partes) => F.set({ partes }), renta: m.kind === "renter" })],
+  // JT · Lo que se cambió, quién y cuándo: solo lo ve el dueño (sale de la auditoría; lib/equipo-permisos › cambiosDePartes).
+  const hist: Bloque[] = m.cambios?.length ? [{ type: "timeline", k: E2("CAMBIOS", "CHANGES"), items: m.cambios.map((x) => {
+    const da = dichas(x.partes.filter((k) => !x.antes.includes(k)), E2), qu = dichas(x.antes.filter((k) => !x.partes.includes(k)), E2), q = x.quien ?? "To’Latino";
+    return { t: [da ? E2(`${q} le dio: ${da}`, `${q} gave: ${da}`) : null, qu ? E2(`${da ? "le" : `${q} le`} quitó: ${qu}`, `${da ? "" : `${q} `}removed: ${qu}`) : null].filter(Boolean).join(" · ") || E2(`${q} lo dejó sin panel`, `${q} set no dashboard`), s: fechaCorta(x.at, c.es) };
+  }) }] : [];
+  // S-71 · El negocio cambió de dueño: lo que abría está vacío hasta que el dueño nuevo decida; se lo devuelve con un toque (y Guardar).
+  const antes = m.antes.filter((k) => esParte(k) && puedeDar(c, k)), vuelve: Bloque[] = antes.length && !m.partes.length && !m.dicho && F.d.partes === null
+    ? [{ type: "note", tone: "warn", icon: "shield", t: E2(`Con el dueño anterior abría: ${dichas(antes, E2)}. Ahora no abre nada: tú decides.`, `With the previous owner they opened: ${dichas(antes, E2)}. They open nothing now: you decide.`), cta: E2("Darle lo mismo", "Give the same"), onCta: () => F.set({ partes: antes }) }] : [];
+  return { blocks: [H, ...vuelve, ...partesBloques(c, { nombre: fn, partes: F.d.partes, set: (partes) => F.set({ partes }), renta: m.kind === "renter" }), ...hist],
     ed: { F, l: E2("Guardar", "Save"), valid: !!F.d.partes, apply: (z) => equipoPermisos(d.id, m.id, z.partes ?? []), toast: m.st === "inv" ? E2("Listo. Vale cuando acepte.", "Done. Applies once they accept.") : m.fuera ? E2("Guardado.", "Saved.") : E2(`Listo. ${fn} se entera en la app.`, `Done. ${fn} will see it in the app.`), onDone: atras } };
 }

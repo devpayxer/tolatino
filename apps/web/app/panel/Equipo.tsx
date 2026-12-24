@@ -8,7 +8,7 @@ import type { Persona } from "@/lib/panel";
 import { fmtHora, hoyPersona, semanaNegocio, type Semana } from "@/lib/panel-reglas";
 import { subirFoto } from "@/lib/subir-foto";
 import { abrirSalida, salidaBloques } from "./EquipoSalida";
-import { equipoCancelar, equipoGuardar, equipoInvitar, equipoMostrar, equipoReenviar, equipoResponder } from "./acciones-equipo";
+import { equipoCancelar, equipoEnlace, equipoGuardar, equipoInvitar, equipoMostrar, equipoReenviar, equipoResponder } from "./acciones-equipo";
 import { licenciaAgregar, licenciaQuitar } from "./acciones";
 import type { Ctx, Editor, Sec } from "./Panel";
 import { noTocas, partesBloques, resumenPartes } from "./EquipoPartes";
@@ -60,14 +60,18 @@ export function equipoBloques(c: Ctx): (Bloque | null)[] {
       return { ...pic(m), imgW: "44px", t: m.name, s: [L(c, m.role), td.l].filter(Boolean).join(" · "),
         ...(m.kind !== "owner" && !m.partes.length && !m.dicho ? { m: E2("FALTA DECIR QUÉ PUEDE HACER", "SAY WHAT THEY CAN DO"), mFg: "var(--tl-action)" } : {}),
         tag: m.hidden !== null ? E2("QUITADO POR TO’LATINO", "REMOVED BY TO’LATINO") : !m.show ? E2("NO SALE", "HIDDEN") : frX ? E2("NO SALE CON FREE", "NOT ON FREE") : null,
-        tone: m.hidden !== null ? "danger" : "neutral", dim: !m.show || frX, onClick: () => c.det(`stf:${m.id}`) };
+        tone: m.hidden !== null ? "danger" : "neutral", dim: (!m.show || frX) && !(m.kind !== "owner" && !m.partes.length && !m.dicho), onClick: () => c.det(`stf:${m.id}`) };
     }).concat(ok.length === 1 && !inv.length ? [{ icon: "plus", t: E2("Invita a quien trabaja contigo", "Invite who works with you"), s: E2("Le mandamos un SMS. Cuando acepte, sale en tu página con su foto.", "We text them. Once they accept, they show on your page with their photo."), onClick: () => c.det("stf:new") }] : []) });
   if (inv.length) out.push({ type: "rows", k: E2(`INVITACIONES SIN ACEPTAR · ${inv.length}`, `INVITES NOT ACCEPTED · ${inv.length}`), items: inv.map((m): Fila => ({ ...pic(m), imgW: "44px", t: m.name, s: `${E2("Enviada ", "Sent ")}${cuando(c, m.invitedAt, c.ahora)} · SMS · ${m.phone}`, ...(vencida(c, m) ? { tag: E2("VENCIDA", "EXPIRED"), tone: "warn" as const } : {}), dim: true, onClick: () => c.det(`stf:${m.id}`) })) });
   if (!d.pro && ok.length > 1) out.push({ type: "note", tone: "warn", t: E2("Con Free sale 1 persona en tu página: tú. Con Pro sale todo tu equipo, cada quien con su horario.", "On Free, 1 person shows on your page: you. On Pro, your whole team shows, each with a schedule.") });
   return out;
 }
 
-const smsToast = (c: Ctx, si: string) => (r: { sms?: boolean }) => (r.sms ? si : c.E2("Invitación guardada, pero el SMS no salió (ese número pidió no recibir mensajes de To'Latino): avísale tú a la persona.", "Invite saved, but the text did not go out (that number asked not to get To'Latino texts): let the person know yourself."));
+/* E-2 · Qué pasó con el SMS, dicho como es: salió, sale a las 7 AM, ese número pidió no recibirlos, o no salió (el enlace se puede mandar por otro lado). */
+const smsToast = (c: Ctx, si: string) => (r: { sms?: "si" | "manana" | "stop" | "no" }) => r.sms === "si" ? si
+  : r.sms === "manana" ? c.E2("Invitación guardada. De noche no mandamos SMS: sale a las 7 AM.", "Invite saved. We don’t text at night: it goes out at 7 AM.")
+  : r.sms === "stop" ? c.E2("Invitación guardada, pero ese número pidió no recibir SMS de To’Latino. Mándale tú el enlace: está en su invitación.", "Invite saved, but that number asked not to get To’Latino texts. Send them the link yourself: it is in their invite.")
+  : c.E2("Invitación guardada, pero el SMS no salió. Mándale tú el enlace: está en su invitación.", "Invite saved, but the text did not go out. Send them the link yourself: it is in their invite.");
 
 export function equipoDetalle(c: Ctx, mid: string): Sec {
   const { d, E2 } = c, out: (Bloque | null)[] = [], H = (o: { eye?: string; t: string; s?: string }): Bloque => ({ type: "head", onBack: c.closeDet, ...o });
@@ -80,7 +84,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
   if (mid === "new") {
     const canRent = !NO_RENTA.includes(d.cat), bell = d.cat === "NEG-BELL";
     const F = c.form(`det:stf:new:${d.id}`, { kind: "emp", name: "", phone: "", r0: "", partes: null as string[] | null }), x = F.d, ph = x.phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
-    out.push(H({ eye: "STAFF", t: E2("Invitar a alguien", "Invite someone"), s: E2("Le mandamos un SMS. Cuando acepte, pone su foto y su bio, y sale en tu página.", "We text them. Once they accept, they add their photo and bio and show on your page.") }));
+    out.push(H({ eye: E2("EQUIPO", "TEAM"), t: E2("Invitar a alguien", "Invite someone"), s: E2("Le mandamos un SMS. Cuando acepte, pone su foto y su bio, y sale en tu página.", "We text them. Once they accept, they add their photo and bio and show on your page.") }));
     if (canRent) out.push({ type: "chips", k: E2("QUIÉN ES", "WHO IS IT"), items: ([["emp", E2("Trabaja para ti", "Works for you")], ["renta", E2(`Renta ${sp} · su propio negocio`, `Rents a ${sp} · own business`)]] as const).map(([k, l]) => ({ l, v: x.kind === k ? "selected" : "filter", onClick: () => F.set({ kind: k }) })) });
     out.push(txt(E2("NOMBRE", "NAME"), x.name, (v) => F.set({ name: v }), E2("Ej. Yahaira Cruz", "e.g. Yahaira Cruz"), 40));
     out.push(txt(E2("TELÉFONO · LE LLEGA EL SMS", "PHONE · GETS THE TEXT"), x.phone, (v) => F.set({ phone: v.replace(/[^0-9()\-\s+]/g, "") }), "(570) 555-0123", 16, { im: "tel" }));
@@ -108,7 +112,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
     const nt = noTocas(c, m); if (nt) { out.push(nt); return { blocks: out, ed: null }; }
     out.push({ type: "acts", items: cx
       ? [{ l: E2("Sí, cancelar invitación", "Yes, cancel invite"), v: "danger", icon: "trash", onClick: () => c.run(() => equipoCancelar(d.id, m.id), E2("Invitación cancelada.", "Invite canceled."), () => { c.setUi({ stfCx: null }); c.closeDet(); }) }, { l: "No", v: "secondary", onClick: () => c.setUi({ stfCx: null }) }]
-      : [{ l: E2("Reenviar SMS", "Resend SMS"), icon: "chat", v: "secondary", off: c.pending, onClick: () => c.run(() => equipoReenviar(d.id, m.id), smsToast(c, E2(`Le volvimos a mandar el SMS a ${fn}.`, `We texted ${fn} again.`))) }, { l: E2("Cancelar invitación", "Cancel invite"), icon: "trash", v: "secondary", onClick: () => c.setUi({ stfCx: m.id }) }] });
+      : [{ l: E2("Reenviar SMS", "Resend SMS"), icon: "chat", v: "secondary", off: c.pending, onClick: () => c.run(() => equipoReenviar(d.id, m.id), smsToast(c, E2(`Le volvimos a mandar el SMS a ${fn}.`, `We texted ${fn} again.`))) }, ...(vencida(c, m) ? [] : [{ l: E2("Copiar enlace", "Copy link"), icon: "share", v: "secondary" as const, off: c.pending, onClick: () => c.run(async () => { const r = await equipoEnlace(d.id, m.id); if (r.ok && r.ruta) try { await navigator.clipboard.writeText(`${location.origin}${r.ruta}`); } catch { return { ok: false as const, mensaje: { es: "Este navegador no dejó copiar el enlace.", en: "This browser did not allow copying the link." } }; } return r; }, E2(`Enlace copiado. Solo le sirve al teléfono de ${fn}.`, `Link copied. It only works for ${fn}’s phone.`)) }]), { l: E2("Cancelar invitación", "Cancel invite"), icon: "trash", v: "secondary", onClick: () => c.setUi({ stfCx: m.id }) }] });
     return { blocks: out, ed: null };
   }
   if (m.st === "req") {

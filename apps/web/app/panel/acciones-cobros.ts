@@ -10,10 +10,12 @@ import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 
 /* Cobros con tarjeta (Panel v2 · DASH-COBROS · stripe): conectar la cuenta de cobro de Stripe, ver su estado y abrir el
-   panel de Stripe (banco, datos fiscales). Solo quien tiene «Cobros» (el dueño): toca dinero. To'Latino nunca ve el SSN,
+   panel de Stripe (banco, datos fiscales). La cuenta, solo el dueño (JT); el plan, quien tiene «Cobros y plan»: toca dinero. To'Latino nunca ve el SSN,
    el EIN ni los números del banco: los pide Stripe en su propia página. Todo queda en la auditoría. */
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
-const SIN_ACCESO = no("Solo el dueño maneja los cobros.", "Only the owner manages payouts.");
+const SIN_ACCESO = no("No tienes acceso a Cobros y plan.", "You don’t have access to Payouts and plan.");
+/* JT · La cuenta de cobro (conectarla, completarla y cambiar el banco) es solo del dueño, como en Square; quien lleva «Cobros y plan» ve el dinero y cambia el plan. */
+const SOLO_DUENO = no("La cuenta del banco la cambia solo el dueño.", "Only the owner can change the bank account.");
 async function entrar(id: unknown): Promise<Acceso | null> {
   if (!(await mismoOrigen())) return null;
   return typeof id === "string" ? accesoPanel(id, "pay") : null;
@@ -29,6 +31,7 @@ async function origen() { const h = await headers(); return `${h.get("x-forwarde
 export async function cobrosConectar(id: string): Promise<Res & { url?: string }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
+  if (a.kind !== "owner") return SOLO_DUENO;
   if (pasarela.modo() === "apagado") return no("Los cobros con tarjeta todavía no están encendidos en To’Latino.", "Card payouts are not on in To’Latino yet.");
   try {
     let acct = (await qAcceso<{ a: string }>({ negocio: a.negocio.id }, `select stripe_account_id as a from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0]?.a ?? null;
@@ -61,6 +64,7 @@ export async function cobrosActualizar(id: string): Promise<Res> {
 export async function cobrosStripe(id: string): Promise<Res & { url?: string }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
+  if (a.kind !== "owner") return SOLO_DUENO;
   const acct = (await qAcceso<{ a: string; on: boolean }>({ negocio: a.negocio.id }, `select stripe_account_id as a, charges_enabled as on from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0];
   if (!acct) return no("Primero conecta tu cuenta de cobro.", "Connect your payout account first.");
   if (acct.a.startsWith("acct_sim_")) return no("En el sandbox la cuenta es simulada: no hay panel de Stripe.", "In the sandbox the account is simulated: there is no Stripe dashboard.");

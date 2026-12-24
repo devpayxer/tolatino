@@ -135,6 +135,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // persona (?det=stf:…); la nota del sello, a Tu página › Verificación. En las demás secciones llegan vacíos (guardián notaInternaFueraDelArchivo; nota9u2).
   if (!(ruta.sec === "mod" && ruta.sub === "servicios")) d.pausas = { ...d.pausas, cot: null };
   if (!(ruta.sec === "pag" && ruta.sub === "equipo")) d.pausas = { ...d.pausas, staff: null };
+  if (acc.kind === "owner" && ruta.det?.startsWith("per:")) { const mid = ruta.det.slice(4), h = await (await import("@/lib/equipo-permisos")).cambiosDePartes(acc.negocio.id, mid); d.equipo = d.equipo.map((m) => (m.id === mid ? { ...m, cambios: h } : m)); } // JT · quién le cambió qué, solo al dueño
   if (!(ruta.sec === "pag" && ruta.sub === "equipo") && !ruta.det?.startsWith("stf:")) d.equipo = d.equipo.map((m) => ({ ...m, hidden: null }));
   if (!(ruta.sec === "pag" && ruta.sub === "ver")) d.ver = { ...d.ver, selloNote: null };
   // Sin cobros con tarjeta (no es comida): Cobros y plan abre directo «Tu plan». 6e: un organizador de eventos (módulo Eventos encendido) sí

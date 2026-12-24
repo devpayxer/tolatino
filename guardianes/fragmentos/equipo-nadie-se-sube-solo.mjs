@@ -5,6 +5,9 @@
 //   (3) acciones-equipo.ts: todo pide «team»; cada cambio sobre otra persona pasa por puedeTocar en su transacción; invitar, por puedeInvitar; y queda el antes y el después;
 //   (4) al aceptar una invitación se vuelve a mirar si quien invitó puede dar esas partes hoy.
 // Al revés: pruebas/alreves/alrevesEquipoNadieSeSube.cjs. Lo que pasa de verdad: pruebas/e2e/equipo-que-puede-hacer.cjs.
+//   (5) la cuenta del banco la conecta y la cambia solo el dueño, y solo él ve quién cambió qué (JT);
+//   (6) al cambiar el dueño por cualquier camino, las invitaciones mueren y las partes de los demás quedan vacías (S-71, 1246).
+import { readdirSync, readFileSync } from "node:fs";
 const G = "equipoNadieSeSubeSolo";
 export const NOMBRE = G;
 const P = "apps/web/lib/equipo-partes.ts", R = "apps/web/lib/equipo-permisos.ts", A = "apps/web/app/panel/acciones-equipo.ts", I = "apps/web/lib/equipo-invitacion.ts";
@@ -44,4 +47,19 @@ export function equipoNadieSeSubeSolo({ existsSync, falla, sinComent }) {
   if (a.replace(/invite_sends, panel_access, panel_said_at, sort\)/, "").replace(/panel_access = '\{\}'/g, "").includes("panel_access")) falla(G, A, 0, "las partes se escriben con ponerPartes (aquí, solo al crear la invitación, o vacías al quitar a alguien)");
   // (4)
   pide(i, I, [["await partesAlAceptar(c, m.id)", "aceptar la invitación pasa por partesAlAceptar"], [/if \(bid\) await candadoEquipo\(c, bid\);[\s\S]*for update of m/, "aceptar toma el candado del equipo antes que la fila"]]);
+  // (5) JT · la cuenta del banco, solo el dueño
+  const K = "apps/web/app/panel/acciones-cobros.ts", k = existsSync(K) ? u(sinComent(K)) : "";
+  for (const n of ["cobrosConectar", "cobrosStripe"]) if (!new RegExp(`export async function ${n}\\([^{]*\\{ const a = await entrar\\(id\\); if \\(!a\\) return SIN_ACCESO; if \\(a\\.kind !== "owner"\\) return SOLO_DUENO;`).test(k)) falla(G, K, 0, `${n}: la cuenta del banco la toca solo el dueño`);
+  const pag = u(sinComent("apps/web/app/panel/[id]/[[...r]]/page.tsx"));
+  if (!/if \(acc\.kind === "owner" && [^{]*\) \{[^}]*cambiosDePartes\(acc\.negocio\.id,/.test(pag)) falla(G, "apps/web/app/panel/[id]/[[...r]]/page.tsx", 0, "quién cambió qué lo ve solo el dueño");
+  if (!accion("equipoEnlace").includes('exige(await puedeTocar(c, a, m?.id ?? "", undefined, ["invited"]));')) falla(G, A, 0, "equipoEnlace: pasa por puedeTocar en su transacción");
+  // (6) S-71 · al cambiar el dueño por cualquier camino, en la base (la última definición manda)
+  const migs = readdirSync("packages/db/migrations").filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(`packages/db/migrations/${f}`, "utf8")).filter((t) => t.includes("equipo_cambio_de_dueno")), M = "packages/db/migrations/1246_equipo_cambio_de_dueno.sql";
+  const ult = u((migs.filter((t) => /create or replace function equipo_cambio_de_dueno\(/.test(t)).at(-1) ?? "").replace(/--.*$/gm, "")), cuerpo = /function equipo_cambio_de_dueno\(\)([\s\S]*?)end \$\$;/.exec(ult)?.[1] ?? "", todo = u(migs.join("\n").replace(/--.*$/gm, ""));
+  const inv = cuerpo.search(/set status = 'removed'[^;]*invite_code = null[^;]*status = 'invited'/), par = cuerpo.search(/set panel_access = '\{\}', panel_said_at = null, partes_antes = v\.antes/);
+  if (inv < 0) falla(G, M, 0, "al cambiar el dueño se cancelan las invitaciones sin aceptar");
+  if (par < 0) falla(G, M, 0, "al cambiar el dueño quedan vacías las partes de los demás");
+  if (inv >= 0 && par >= 0 && inv > par) falla(G, M, 0, "primero las invitaciones: la que se acepta en ese instante cae en el paso siguiente");
+  if (!/insert into audit_entries/.test(cuerpo)) falla(G, M, 0, "el cambio de dueño deja en la auditoría lo que abría cada quien");
+  if (!/after update of owner_user_id on businesses for each row when \(new\.owner_user_id is not null and new\.owner_user_id is distinct from old\.owner_user_id\) execute function equipo_cambio_de_dueno\(\)/.test(todo) || (todo.match(/drop trigger if exists businesses_cambio_de_dueno/g) ?? []).length !== (todo.match(/create trigger businesses_cambio_de_dueno/g) ?? []).length) falla(G, M, 0, "el disparador del cambio de dueño está puesto");
 }
