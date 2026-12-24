@@ -21,6 +21,7 @@ import { useComunidadVivo } from "@/lib/comunidad-vivo-cliente";
 
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { fechaEn } from "@/lib/zona";
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
@@ -28,9 +29,9 @@ type Bi = { es: string; en: string };
 type R = { ok: boolean; msg?: Bi; entrar?: true };
 
 /* Acciones de una publicación (las usan el muro y la publicación): votar, encuesta, guardar, compartir, menú, borrar con Deshacer. */
-/* «hasta las 7:42 PM»: la hora del teléfono de quien mira. */
-const horaCorta = (iso: string, es: boolean) => new Date(iso).toLocaleTimeString(es ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit" });
-export function useAccionesPub(es: boolean, ui: ComUi, poner: (id: string, f: (p: Pub) => Pub | null) => void, alBorrar?: (p: Pub) => void, alDeshacer?: (p: Pub) => void, alQuitarAutor?: (autor: string) => void, alReportar?: (p: Pub) => void) {
+/* «hasta las 7:42 PM»: la hora de la ciudad de quien mira. */
+const horaCorta = (iso: string, es: boolean, tz: string) => fechaEn(iso, es, tz, { hour: "numeric", minute: "2-digit" });
+export function useAccionesPub(es: boolean, tz: string, ui: ComUi, poner: (id: string, f: (p: Pub) => Pub | null) => void, alBorrar?: (p: Pub) => void, alDeshacer?: (p: Pub) => void, alQuitarAutor?: (autor: string) => void, alReportar?: (p: Pub) => void) {
   const router = useRouter();
   const vec = useVecinoAcciones(es, ui);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -68,7 +69,7 @@ export function useAccionesPub(es: boolean, ui: ComUi, poner: (id: string, f: (p
   const menu = (p: Pub) => {
     const editable = !!p.editarHasta && new Date(p.editarHasta).getTime() > Date.now();
     ui.setHoja({ title: p.mia ? E2("Tu publicación", "Your post") : E2("Publicación", "Post"), rows: p.mia ? [
-      { t: E2("Editar", "Edit"), s: editable ? E2(`Puedes editarla hasta las ${horaCorta(p.editarHasta!, true).replace(/\.$/, "")}.`, `You can edit it until ${horaCorta(p.editarHasta!, false)}.`) : E2("Ya pasó el tiempo para editarla: puedes borrarla y publicar otra.", "The time to edit it has passed: you can delete it and post again."), ic: "edit", off: !editable, on: () => { ui.setHoja(null); router.push(`/comunidad/nuevo?editar=${p.id}`); } },
+      { t: E2("Editar", "Edit"), s: editable ? E2(`Puedes editarla hasta las ${horaCorta(p.editarHasta!, true, tz).replace(/\.$/, "")}.`, `You can edit it until ${horaCorta(p.editarHasta!, false, tz)}.`) : E2("Ya pasó el tiempo para editarla: puedes borrarla y publicar otra.", "The time to edit it has passed: you can delete it and post again."), ic: "edit", off: !editable, on: () => { ui.setHoja(null); router.push(`/comunidad/nuevo?editar=${p.id}`); } },
       // 5f · Sargento Mayor: destacar 1 recomendación al mes (7 días en Negocios › Recomendados por vecinos; nunca cambia el muro).
       ...(p.kind === "recomendacion" ? [{ t: E2("Destacar en Negocios", "Feature in Businesses"), s: E2("Desde Sargento Mayor, una al mes: sale 7 días en «Recomendados por vecinos». El muro no cambia.", "From Sergeant Major, one a month: it shows 7 days in «Recommended by neighbors». The feed does not change."), ic: "star",
         on: async () => { ui.setHoja(null); const r = await correr(() => comDestacar(p.id)); if (!r) return; if (r.ok) ui.setAviso({ t: E2("Destacada 7 días en Negocios.", "Featured for 7 days in Businesses.") }); else fallo(r); } }] : []),
@@ -158,7 +159,7 @@ export function Muro({ es, yo, ciudad, ciudadId, abierta, filtros, inicial, hoy 
   const poner = (id: string, f: (p: Pub) => Pub | null) => setPubs((L) => L.flatMap((p) => { if (p.id !== id) return [p]; const n = f(p); return n ? [n] : []; }));
   // Lo borrado vuelve a su lugar con «Deshacer».
   const quitados = useRef(new Map<string, number>());
-  const acc = useAccionesPub(es, ui, poner, (p) => { quitados.current.set(p.id, pubs.findIndex((x) => x.id === p.id)); },
+  const acc = useAccionesPub(es, yo.tz, ui, poner, (p) => { quitados.current.set(p.id, pubs.findIndex((x) => x.id === p.id)); },
     (p) => setPubs((L) => { const i = quitados.current.get(p.id) ?? 0; return L.some((x) => x.id === p.id) ? L : [...L.slice(0, i), p, ...L.slice(i)]; }),
     (autor) => setPubs((L) => L.filter((x) => x.autor.id !== autor)));
   const ir = (f: Partial<Filtros>) => {

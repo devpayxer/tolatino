@@ -10,13 +10,14 @@
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { RentaVista } from "@/lib/rentas";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../pago/MetodoPago";
 import { useVerificacion } from "../../pago/Verificacion";
 import { rentaAccion } from "./acciones";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { verAviso } from "@/lib/ver-aviso";
 import { uuid } from "@/lib/uuid";
 import { fotoFondo } from "@tolatino/ui";
 
@@ -33,15 +34,16 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function RentaEstado({ r, es, pago, franja = null }: { franja?: ReactNode; r: RentaVista; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [hoja, setHoja] = useState(false), [confirmar, setConfirmar] = useState(false);
+  useEffect(() => { if (r.bajo && r.st === "held") verAviso("bajo"); }, [r.bajo, r.st]);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []);
   // 9t8 · La clave del toque de «Un día más»: la misma mientras no llegue una respuesta del servidor (si la red se corta, repetir no cobra otro día); otra después.
   const clave = useRef(uuid());
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   const fL = (f: string) => { const d = new Date(`${f}T12:00:00Z`); return es ? `${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} de ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
-  const hacer = async (que: "cancelar" | "dia" | "tarjeta" | "dano_ok" | "dano_no", ok: string, pm?: string) => {
+  const hacer = async (que: "cancelar" | "dia" | "tarjeta" | "dano_ok" | "dano_no" | "adelanto_si" | "adelanto_no", ok: string, pm?: string) => {
     if (ocupado) return; setOcupado(true); setError(null);
     let red = false;
-    const x = await rentaAccion(r.numero, que, pm, que === "dia" ? clave.current : undefined).catch(() => { red = true; return { ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }; });
+    const x = await rentaAccion(r.numero, que, pm, que === "dia" ? clave.current : que === "adelanto_si" || que === "adelanto_no" ? r.adelanto?.id : undefined).catch(() => { red = true; return { ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }; });
     // 29 nov (LAUNCH 9q) · El banco pide confirmar «Un día más»: la hoja aquí mismo. Al confirmarla, el servidor ya aplicó el día: solo se vuelve a leer la renta.
     const pide = !x.ok && que === "dia" && V.pide(x, () => { setFlash(E2("Listo: tu banco lo confirmó", "Done: your bank confirmed it")); setTimeout(() => setFlash(null), 3200); refrescar(router); });
     if (que === "dia" && !red) clave.current = uuid();
@@ -62,6 +64,7 @@ export function RentaEstado({ r, es, pago, franja = null }: { franja?: ReactNode
     const lib = r.depSt === "liberado" ? r.dep : Math.max(0, r.dep - r.depCobrado);
     return `${lib > 0 ? E2(`Se liberó ${lib === r.dep ? "el depósito de " : ""}${dinero(lib)} a ${card}.`, `${dinero(lib)}${lib === r.dep ? " deposit" : ""} released to ${card}.`) : E2("El depósito se usó completo.", "The whole deposit was used.")}${tarde}${dn}`;
   })();
+  const nada = r.vuelta ? nm(r.vuelta.t) : E2("No se cobró nada.", "Nothing was charged."); // S-70 · «nada» solo si es verdad: pudo cobrarse por una entrega que se deshizo
   const H: Record<RentaVista["st"], [string, string, string, string, string, string]> = {
     // 27 nov (LAUNCH 9q) · Al recogerla, el banco pide que confirmes el depósito: «Confirmar con mi banco» abre la hoja (/pago/verificar).
     // 28 nov (LAUNCH 9q) · O el COBRO de la renta (el depósito ya retenido): lo mismo, con lo que se cobra.
@@ -70,7 +73,9 @@ export function RentaEstado({ r, es, pago, franja = null }: { franja?: ReactNode
         : E2(`Para entregártela, ${r.bname} cobra ${dinero(r.rent)} de renta. Confírmalo con tu banco en los próximos ${r.banco.min} min; si no, no se cobra nada y sigue apartada.`, `To hand it to you, ${r.bname} charges ${dinero(r.rent)} rent. Confirm it with your bank within the next ${r.banco.min} min; otherwise nothing is charged and it stays on hold.`)]
       : r.banco ? ["card", "bg-action/10", "var(--tl-action)", E2("CONFIRMA CON TU BANCO", "CONFIRM WITH YOUR BANK"), E2("Tu banco pide confirmar el depósito", "Your bank asks you to confirm the deposit"),
       E2(`Para entregártela, ${r.bname} retiene un depósito de ${dinero(r.dep)}. Confírmalo con tu banco en los próximos ${r.banco.min} min; si no, no se cobra nada y sigue apartada.`, `To hand it to you, ${r.bname} holds a ${dinero(r.dep)} deposit. Confirm it with your bank within the next ${r.banco.min} min; otherwise nothing is charged and it stays on hold.`)]
-      : ["bag", "bg-action/10", "var(--tl-action)", E2("APARTADA", "ON HOLD"), `${E2("Recógela ", "Pick it up ")}${pickRel}`, r.cardFailed ? E2("Tu banco no dejó cobrar al recoger. Cambia la tarjeta y avísale al negocio.", "Your bank declined at pickup. Change the card and let the business know.") : E2("Te la guardan 48 horas. Hoy no se cobró nada.", "Held 48 hours. Nothing charged today.")],
+      : ["bag", "bg-action/10", "var(--tl-action)", E2("APARTADA", "ON HOLD"), `${E2("Recógela ", "Pick it up ")}${pickRel}`, r.cardFailed ? E2("Tu banco no dejó cobrar al recoger. Cambia la tarjeta y avísale al negocio.", "Your bank declined at pickup. Change the card and let the business know.") : r.adelanto?.st === "accepted" ? E2("Aceptaste que te la entreguen antes: se cobra cuando te la entreguen. Hasta entonces la puedes cancelar gratis.", "You agreed to get it early: you are charged when it is handed to you. Until then you can cancel for free.")
+      : r.vuelta ? `${E2("Se deshizo la entrega que se marcó antes de su día.", "The handover marked before its day was undone.")} ${nm(r.vuelta.t)} ${E2("Se cobra cuando la recojas.", "You are charged when you pick it up.")}`
+      : E2("Te la guardan 48 horas. Hoy no se cobró nada.", "Held 48 hours. Nothing charged today.")],
     // 29 nov (LAUNCH 9q) · «Un día más» esperando que lo confirmes con tu banco (cerraste la hoja): «Confirmar con mi banco» la vuelve a abrir.
     out: r.banco?.que === "dia" ? ["card", "bg-action/10", "var(--tl-action)", E2("CONFIRMA CON TU BANCO", "CONFIRM WITH YOUR BANK"), E2("Tu banco pide confirmar el día de más", "Your bank asks you to confirm the extra day"),
       E2(`Para quedártela un día más se cobran ${dinero(r.p)}. Confírmalo con tu banco en los próximos ${r.banco.min} min; si no, no se cobra nada y la devuelves el ${fL(r.due)}.`, `To keep it one more day, ${dinero(r.p)} is charged. Confirm it with your bank within the next ${r.banco.min} min; otherwise nothing is charged and you return it on ${fL(r.due)}.`)]
@@ -83,8 +88,8 @@ export function RentaEstado({ r, es, pago, franja = null }: { franja?: ReactNode
         `You returned it ${r.lateD} ${r.lateD === 1 ? "day" : "days"} late: ${r.bname} charges ${dinero(r.lateD * r.p)}. Confirm it with your bank within the next ${Math.max(1, Math.round(r.banco.min / 60))} h; otherwise nothing is charged and it is settled in person.`)]
       : dano ? ["warning", "bg-pro/20", "var(--tl-pro-ink)", r.dmgSt === "asked" ? E2("TE ENSEÑAN UN DAÑO", "DAMAGE SHOWN") : E2("EN REVISIÓN", "UNDER REVIEW"), E2("Devuelta", "Returned"), backS]
       : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("DEVUELTA", "RETURNED"), E2("Gracias", "Thanks"), backS],
-    cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), r.cxBy === "business" ? E2(`${r.bname} canceló el apartado`, `${r.bname} cancelled the hold`) : E2("Ya no la necesitas", "No longer needed"), E2("No se cobró nada.", "Nothing was charged.")],
-    expired: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("VENCIDA", "EXPIRED"), E2("Pasaron las 48 horas", "The 48 hours passed"), E2("Volvió a la tienda. No se cobró nada.", "It went back on the shelf. Nothing was charged.")],
+    cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), r.cxBy === "business" ? E2(`${r.bname} canceló el apartado`, `${r.bname} cancelled the hold`) : E2("Ya no la necesitas", "No longer needed"), nada],
+    expired: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("VENCIDA", "EXPIRED"), E2("Pasaron las 48 horas", "The 48 hours passed"), `${E2("Volvió a la tienda.", "It went back on the shelf.")} ${nada}`],
   };
   const h = H[r.st];
   const steps = [{ label: E2("Apartada", "On hold"), time: hora(r.at), state: "done" }, { label: E2("Recogida", "Picked up"), time: hora(r.outAt), state: ["out", "back"].includes(r.st) ? "done" : r.st === "held" ? "current" : "next" },
@@ -93,7 +98,7 @@ export function RentaEstado({ r, es, pago, franja = null }: { franja?: ReactNode
   const acts: [string, string, () => void][] = r.st === "held" ? [["pin", E2("Cómo llegar", "Directions"), llegar], ["close", E2("Ya no la necesito", "No longer needed"), () => setConfirmar(true)]]
     : r.st === "out" ? [["calendar", `${E2("Un día más · ", "One more day · ")}${dinero(r.p)}`, () => void hacer("dia", E2(`Listo: la devuelves el ${fL(new Date(new Date(`${r.due}T12:00:00Z`).getTime() + 86400000).toISOString().slice(0, 10))}`, "Done: one more day"))], ...(r.tel ? [["phone", E2("Llamar", "Call"), () => { location.href = `tel:${r.tel}`; }] as [string, string, () => void]] : [])]
       : r.st === "back" || r.st === "cancelled" || r.st === "expired" ? [["wrench", E2("Rentar otra vez", "Rent again"), () => router.push(`/n/${r.biz}/rentar?a=${r.itemId}`)]] : [];
-  const depV = `${dinero(r.dep)}${r.depSt === "retenido" ? E2(" · retenido", " · held") : r.depSt === "liberado" ? E2(" · liberado", " · released") : r.depSt === "descontado" || r.depSt === "parcial" ? `${E2(" · se descontaron ", " · ")}${dinero(r.depCobrado)}${es ? "" : " deducted"}` : r.depSt === "no_retenido" ? E2(" · ya no retenido", " · no longer held") : E2(" · al recoger", " · at pickup")}`;
+  const depV = `${dinero(r.dep)}${r.depSt === "retenido" ? E2(" · retenido", " · held") : r.depSt === "soltando" ? E2(" · se está soltando", " · being released") : r.depSt === "liberado" ? E2(" · liberado", " · released") : r.depSt === "descontado" || r.depSt === "parcial" ? `${E2(" · se descontaron ", " · ")}${dinero(r.depCobrado)}${es ? "" : " deducted"}` : r.depSt === "no_retenido" ? E2(" · ya no retenido", " · no longer held") : E2(" · al recoger", " · at pickup")}`;
   const rows: [string, string][] = [[E2("HERRAMIENTA", "TOOL"), nm(r.n)], [E2("DÍAS", "DAYS"), `${r.dias}${r.week ? E2(" · semana, paga 5", " · week, pays 5") : ""}`], [E2("RENTA", "RENT"), `${dinero(r.rent)}${r.st === "held" ? E2(" · al recoger", " · at pickup") : ""}`],
     ...(r.dep ? [[E2("DEPÓSITO", "DEPOSIT"), depV] as [string, string]] : []), [E2("DEVOLVER", "RETURN BY"), `${cap(fL(r.due))}${r.close && r.close !== "24:00" ? ` · ${hL(r.close)}` : ""}`], [E2("DÓNDE", "WHERE"), r.dir.replace(/, Hazleton,? PA.*$/i, "") || r.bname],
     ...(r.st !== "cancelled" && r.st !== "expired" && r.tarjeta ? [[E2("TARJETA", "CARD"), r.tarjeta] as [string, string]] : [])];
@@ -107,6 +112,7 @@ export function RentaEstado({ r, es, pago, franja = null }: { franja?: ReactNode
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
+        {r.bajo && r.st === "held" && <div role="status" data-bajo className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{r.dep > 0 ? E2(`El precio bajó desde que lo viste: la renta quedó en ${dinero(r.rent)} y el depósito en ${dinero(r.dep)}.`, `The price went down since you saw it: the rental is now ${dinero(r.rent)} and the deposit ${dinero(r.dep)}.`) : E2(`El precio bajó desde que lo viste: la renta quedó en ${dinero(r.rent)}.`, `The price went down since you saw it: the rental is now ${dinero(r.rent)}.`)}</span></div>}
         {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Renta · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${h[1]}`}><Icon name={h[0]} size={26} color={h[2]} strokeWidth={2.2} /></div>
@@ -116,6 +122,18 @@ export function RentaEstado({ r, es, pago, franja = null }: { franja?: ReactNode
         </div>
         {(r.st === "held" || (r.st === "out" && r.banco?.que === "dia") || (r.st === "back" && r.banco?.que === "tarde")) && r.banco?.pi && <div className="grid"><Button block icon="card" onClick={() => router.push(`/pago/verificar?pi=${encodeURIComponent(r.banco!.pi)}`)}>{E2("Confirmar con mi banco", "Confirm with my bank")}</Button></div>}
         {r.cardFailed && !r.banco && (r.st === "held" || r.st === "out") && pago &&<div className="grid"><Button block icon="card" onClick={() => setHoja(true)}>{E2("Cambiar la tarjeta", "Change the card")}</Button></div>}
+        {/* S-70 · Te piden entregarla antes de su día: qué cambia, y sí o no (compuesto como el daño: el dato y dos botones). */}
+        {r.st === "held" && r.adelanto?.st === "open" && (
+          <div data-screen-label="Renta · entregarla antes" className="rounded-[18px] border-[1.5px] border-action bg-white p-4">
+            <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-action">{E2("TE PIDEN ENTREGÁRTELA ANTES", "THEY ASK TO HAND IT TO YOU EARLY")}</div>
+            <p className="m-0 mt-2.5 text-pretty text-[13.5px] font-semibold leading-[1.5]">{nm(r.adelanto.detalle)}</p>
+            <div className="mt-1.5 text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Si no contestas o dices que no, todo sigue para su día.", "If you do not answer or say no, everything stays for its day.")}</div>
+            <div className="mt-3.5 grid grid-cols-2 gap-2">
+              <div className="grid"><Button size="md" disabled={ocupado} onClick={() => void hacer("adelanto_si", E2("Listo: ya te la pueden entregar", "Done: they can hand it to you now"))}>{E2("Sí, antes", "Yes, early")}</Button></div>
+              <div className="grid"><Button variant="secondary" size="md" disabled={ocupado} onClick={() => void hacer("adelanto_no", E2("Listo: sigue para su día", "Done: it stays for its day"))}>{E2("No, en su día", "No, on its day")}</Button></div>
+            </div>
+          </div>
+        )}
         {r.dmgSt === "asked" && (
           <div data-screen-label="Renta · daño" className="rounded-[18px] border-[1.5px] border-pro bg-white p-4">
             <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-pro-ink">{E2("EL DAÑO · CON FOTO", "THE DAMAGE · WITH PHOTO")}</div>

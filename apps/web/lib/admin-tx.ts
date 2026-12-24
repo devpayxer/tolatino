@@ -39,6 +39,7 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   estV: number; estAp: number; estCob: number; estFallo: number;
   cant: CantMedida | null; // Cierre de Auto (CT) · la cantidad de una cita por unidad (null fuera de las citas)
   // 4f: planes, rentas y apartados (lo cobrado con tarjeta en la app y lo retenido, de todos sus cobros).
+  desh: boolean; // S-70 · renta entregada antes de su día y todavía sin llegar: el equipo la puede deshacer
   cob: number; reten: number;
   // 4m: Doctores (solo si el seguro se aceptó; nunca el servicio, el motivo ni la nota) y Profesionales (el total por escrito y el paso).
   rub: string | null; segOk: boolean | null; proTot: number | null; proPaso: string | null;
@@ -47,7 +48,7 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   // 4q–4r: apartado de Tiendas: tallas, envío y plan (pagado / total / estado).
   tallas: string | null; lay: { st: string; total: number; pagado: number } | null;
   // P-1 · Apartado: pagado en línea para recoger (o que lo era y pasó a la caja) y su impuesto. Nunca el código.
-  apt: { linea: boolean; caja: boolean; imp: number } | null;
+  apt: { linea: boolean; caja: boolean; imp: number; plan: boolean } | null;
   // 4v: fiesta (día, invitados, versión del acuerdo, quién canceló y si el depósito se quedó).
   fi: { dia: string; g: number | null; v: number | null; perdio: boolean; vis: boolean } | null;
   // 4y: viaje (forma, día y hora, asientos o cajas, la mitad cobrada, si canceló la salida el negocio y la versión del precio cerrado).
@@ -139,7 +140,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.kind = 'private_event' then jsonb_build_object('dia', to_char(o.scheduled_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI'), 'pax', o.party_size,
                 'v', (select max(q.version) from private_event_quotes q join private_event_acceptances a on a.quote_id = q.id where q.operation_id = o.id), 'n', (select count(*)::int from private_event_quotes q where q.operation_id = o.id),
                 'cierre', coalesce(o.cancel_reason, o.status_detail), 'perdio', ${QUEDO}, 'det', o.status_detail) end as ep,
-              case when o.kind = 'hold' then jsonb_build_object('linea', (o.details->>'como' in ('pagado', 'encargo') and o.pay_mode = 'app') is true, 'caja', (o.details->>'como' = 'pagado' and o.pay_mode = 'local') is true, 'imp', coalesce(o.tax_cents, 0)) end as apt,
+              case when o.kind = 'hold' then jsonb_build_object('linea', (o.details->>'como' in ('pagado', 'encargo') and o.pay_mode = 'app') is true, 'caja', (o.details->>'como' = 'pagado' and o.pay_mode = 'local') is true, 'imp', coalesce(o.tax_cents, 0), 'plan', exists (select 1 from layaway_plans lp where lp.operation_id = o.id)) end as apt,
               (select jsonb_build_object('st', lp.status, 'total', lp.total_cents, 'pagado', (select coalesce(sum(lpp.amount_cents), 0) from layaway_payments lpp where lpp.plan_id = lp.id and lpp.status in ('paid', 'waived'))) from layaway_plans lp where lp.operation_id = o.id) as lay,
               case when o.kind = 'appointment' and o.status = 'done' and coalesce(o.details->>'rubro', '') in ('', 'auto', 'hogar') and cita_en_persona(o.id) > 0 then jsonb_build_object('falta', cita_en_persona(o.id), 'como', o.local_paid) end as "enPersona",
               o.mayoreo and o.status = 'confirmed' or coalesce(o.kind in ('order', 'market_order') and not o.mayoreo and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready') and (o.kind <> 'market_order' or coalesce(o.status_detail, 'preparando') in ('preparando', 'pesado', 'listo'))
@@ -151,6 +152,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               (select coalesce(sum(p2.amount_cents), 0)::int from payments p2 where p2.operation_id = o.id and p2.kind in ('estimate', 'extra') and p2.status in ('captured', 'partially_refunded', 'refunded')) as "estCob",
               (select count(*)::int from operation_events ev where ev.operation_id = o.id and ev.kind = 'hold_failed') as "estFallo",
               case when o.kind = 'appointment' then jsonb_build_object('n', o.details->'n', 'u', o.details->'u', 'medida', o.details->'medida', 'nose', o.details->'nose') end as cant,
+              (o.kind = 'rental' and exists (select 1 from rentals r3 join cities c3 on c3.id = r3.city_id where r3.operation_id = o.id and r3.status = 'out' and (now() at time zone c3.timezone)::date < r3.pick_on)) as desh,
               (select coalesce(sum(p3.amount_cents - p3.refunded_cents), 0)::int from payments p3 where p3.operation_id = o.id and p3.status in ('captured', 'partially_refunded')) as cob,
               (select coalesce(sum(coalesce(p3.held_cents, p3.amount_cents)), 0)::int from payments p3 where p3.operation_id = o.id and p3.status = 'held') as reten
          ${DESDE} left join payments py on py.operation_id = o.id and py.kind in ('full', 'deposit') where ${w} order by o.id desc limit ${POR_PAGINA_TX} offset ${(f.pag - 1) * POR_PAGINA_TX}`, v),

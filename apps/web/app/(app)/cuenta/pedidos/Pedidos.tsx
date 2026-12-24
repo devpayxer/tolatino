@@ -63,7 +63,7 @@ export function Pedidos({ puestos = [], d, f, es, yo, pagina, apartados = [] }: 
       return {
         key: o.num, ph: o.foto, ini: o.bname.slice(0, 1), t: o.bname, tag: tagPed(o.st, o.mode, es),
         // P-2 · Un encargo se lista siempre con la fecha para la que es.
-        s: `#${o.num} · ${o.mode === "delivery" ? "DELIVERY" : "PICKUP"} · ${o.para ? E2(`ENCARGO PARA EL ${diaTexto(o.para).es}`, `FOR ${diaTexto(o.para).en}`) : diaCorto(o.at, o.tz, es)}`.toUpperCase(),
+        s: `#${o.num} · ${o.mode === "delivery" ? "DELIVERY" : E2("PARA RECOGER", "PICKUP")} · ${o.para ? E2(`ENCARGO PARA EL ${diaTexto(o.para).es}`, `FOR ${diaTexto(o.para).en}`) : diaCorto(o.at, o.tz, es)}`.toUpperCase(),
         x: items.length ? `${items.slice(0, 2).join(", ")}${items.length > 2 ? E2(` y ${items.length - 2} más`, ` and ${items.length - 2} more`) : ""}` : "",
         v: money(o.merc && o.cobro.cob > 0 ? o.cobro.cob : o.total) /* lo del mercado se cobra por lo que pesó: el total del pedido es el estimado */, vs: comoSePago({ c: o.cobro, pm: o.pm, en: vivo ? "vivo" : cx ? "cerrado" : "hecho", delivery: o.mode === "delivery", porPeso: o.merc, encargoAceptado: !!o.para && o.aceptado }, E2), chev: true, on: () => router.push(o.merc ? `/mercado/${o.num}` : `/pedido/${o.num}`),
         acts: o.st === "hecho" ? [[E2("Volver a pedir", "Order again"), "secondary", () => router.push(`/n/${o.biz}?tab=menu`)], ...(!o.rev ? [[E2("Escribir reseña", "Write review"), "primary", () => router.push(`/n/${o.biz}/resena?pedido=${o.num}`)] as [string, string, () => void]] : [])] : undefined,

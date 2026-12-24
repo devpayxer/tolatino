@@ -34,7 +34,7 @@ const casos = [
   // diaMasConToque
   [D, RE, '    if (!UUID.test(String(clave ?? ""))) return no("Vuelve a intentarlo.", "Try again.");\n', '', 'sin la clave del toque'],
   [D, RE, '    if (ya) return terminarCobroRenta((await CF.intencion(ya.id))!);\n', '', 'el de ESA clave (si lo hay) se termina'],
-  [D, RE, 'actor: userId, toque: clave } })', 'actor: userId } })', 'la clave del toque va con la intención'],
+  [D, RE, 'actor: userId, toque: clave } }, c)', 'actor: userId } })', 'la clave del toque va con la intención'],
   [D, AC, ', typeof clave === "string" ? clave : undefined);', ');', 'la acción pasa la clave del toque'],
   [D, UI, '    if (que === "dia" && !red) clave.current = uuid();\n', '    clave.current = uuid();\n', 'la pantalla manda la clave del toque'],
   // 29 nov · la hoja de «un día más» que, al confirmar, vuelve a mandar la acción (con otra clave cobraría otro día).

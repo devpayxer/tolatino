@@ -49,7 +49,8 @@ const limpiar = () => {
     await clic(card.getByRole('button', { name: 'Apartar' })); await m.waitForURL(/\/rentar\?a=/); await m.getByText('¿Cuántos días?').waitFor();
     if (dias) await clic(m.getByRole('button', { name: dias }));
   };
-  const confirmarApartar = async () => { await clic(m.getByRole('button', { name: /^Apartar · \$/ })); await m.waitForURL(/\/renta\/T-\d+/); await m.getByText('APARTADA').first().waitFor(); return m.url().split('/renta/')[1]; };
+  // S-70 · De noche el primer día para recoger es mañana y antes de su día no se entrega: se pone para hoy (la fecha del dato, no el reloj).
+  const confirmarApartar = async () => { await clic(m.getByRole('button', { name: /^Apartar · \$/ })); await m.waitForURL(/\/renta\/T-\d+/); await m.getByText('APARTADA').first().waitFor(); const T = m.url().split('/renta/')[1]; sql(`update rentals r set pick_on = h.d, due_on = h.d + r.days from (select (now() at time zone 'America/New_York')::date as d) h where r.pick_on > h.d and r.operation_id = (select id from operations where number = '${T}')`); return T; };
 
   // ── 1. La Tienda en la ficha ──
   await m.goto(B + `/n/${D}?tab=shop`); await m.locator('[data-screen-label="Ficha · tienda"]').waitFor();
@@ -391,7 +392,7 @@ const limpiar = () => {
   // ── 9. Vence a las 48 h y ya no la necesito ──
   sql(`update payment_methods set is_default = (stripe_pm_id = '${PM_OK}') where user_id = ${MARISOL}`);
   await apartar('Máquina de lavar alfombras'); const T5 = await confirmarApartar(); ok(STOCK('Máquina de lavar alfombras') === '1', 'alfombras: quedan 1');
-  sql(`update rentals set expires_at = now() - interval '1 minute' where operation_id = (select id from operations where number = '${T5}')`);
+  sql(`update rentals set pick_on = pick_on - 2, due_on = due_on - 2, expires_at = now() - interval '1 minute' where operation_id = (select id from operations where number = '${T5}')`);
   await m.goto(B + `/renta/${T5}`); await m.getByText('VENCIDA').first().waitFor();
   ok(R(T5, 'r.status') === 'expired' && STOCK('Máquina de lavar alfombras') === '2', 'vencida: volvió la unidad');
   ok(sql(`select count(*) from notifications where tpl = 'renta_vence' and ref_id = '${T5}'`) === '1', 'aviso: tu apartado venció');

@@ -59,6 +59,10 @@ const seccion = (id) => sql(`insert into item_sections (business_id, module, nam
     const lic = sql(`insert into licenses (business_id, kind, title, number, issued_by, status, city_id, state, source) select '${P}', 'comida_preparada', '{}', 'P-${RUN}', 'Oficina de salud de prueba', 'valid', 'hzl', 'PA', 'panel' returning id`).split('\n')[0];
     sql(`update licenses set verified_at = now(), checked_at = now(), expires_on = (now() + interval '200 days')::date where id = ${lic}`);
     await completo(P, ip, 'el que pide permiso, con él verificado');
+    // Lo encendido se ve desde fuera: /api/salud da las claves de las categorías con catálogo encendido, y nada más de ellas. Con Comida apagada, su clave no está.
+    const catalogo = async () => { const r = await fetch(B + '/api/salud', { cache: 'no-store' }); return { st: r.status, c: (await r.json()).catalogo }; };
+    const s1 = await catalogo(); ok(s1.st === 200 && Array.isArray(s1.c) && s1.c.includes('NEG-FOOD') && s1.c.every((x) => /^NEG-[A-Z]+$/.test(x)), 'la salud dice que Comida está encendida', s1);
+    enciende(false); const s2 = await catalogo(); enciende(true); ok(s2.st === 200 && Array.isArray(s2.c) && !s2.c.includes('NEG-FOOD'), 'y deja de decirlo al apagarla', s2);
     ok(err.length === 0, 'sin errores en la página', err);
   } finally {
     vuelve(); for (const id of [A, P, V]) { sql(`update operations set status = 'done' where business_id = '${id}' and status in ('confirmed')`); sql(`update businesses set status = 'closed', modules_on = '{}' where id = '${id}'`); }

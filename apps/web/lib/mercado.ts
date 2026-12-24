@@ -166,7 +166,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
   const conTarjeta = p.pago?.tipo === "tarjeta";
   const pm = conTarjeta && typeof p.pago?.pm === "string" && /^pm_[A-Za-z0-9_]{3,80}$/.test(p.pago.pm) ? p.pago.pm : null;
   if (conTarjeta && !pm) return { ...no("Elige con qué tarjeta pagas.", "Choose the card you pay with."), tarjeta: true };
-  if (!conTarjeta && modo === "delivery") return no("El envío se paga con tarjeta. Para pagar en el mercado (EBT o efectivo), elige pickup.", "Delivery is paid by card. To pay at the market (EBT or cash), choose pickup.");
+  if (!conTarjeta && modo === "delivery") return no("El envío se paga con tarjeta. Para pagar en el mercado (EBT o efectivo), elige recogerlo.", "Delivery is paid by card. To pay at the market (EBT or cash), choose pickup.");
   const T = conTarjeta ? await tarjetaDe(p.negocio) : null;
   if (conTarjeta && !T?.on) return { ...no("Este mercado no está cobrando con tarjeta ahora. Elige pagar en el mercado.", "This market is not taking cards right now. Choose to pay at the market."), tarjeta: true };
   await vencerMercado({ negocio: p.negocio });
@@ -192,7 +192,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 pedidos esperando respuesta. Espera a que te contesten.", "You have 3 orders waiting for a reply. Wait for an answer."); }
     const b = await base(c, p.negocio);
     if (!b || b.cat !== "NEG-MERC" || !(b.mods ?? []).includes("pedidos") || (b.off ?? {}).menu || (b.off ?? {}).pedidos) { await c.query("rollback"); return no("Este mercado no toma pedidos en To’Latino.", "This market does not take To’Latino orders."); }
-    if (modo === "pickup" ? !b.pickup : !b.delivery) { await c.query("rollback"); return modo === "pickup" ? no("Este mercado no tiene pickup ahora.", "This market has no pickup now.") : no("Este mercado no hace envíos ahora. Elige pickup.", "This market is not delivering now. Choose pickup."); }
+    if (modo === "pickup" ? !b.pickup : !b.delivery) { await c.query("rollback"); return modo === "pickup" ? no("Este mercado no tiene para recoger ahora.", "This market has no pickup now.") : no("Este mercado no hace envíos ahora. Elige recogerlo.", "This market is not delivering now. Choose pickup."); }
     const paro = paroMercado(b);
     if (paro) { await c.query("rollback"); return no(`${paro.t.es}. ${paro.s.es}`, `${paro.t.en}. ${paro.s.en}`); }
     // Techo Free: los pedidos del mes que cuentan (Pro, sin techo).
@@ -237,8 +237,8 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     if (modo === "delivery") {
       const dir = await dirEntrega(c, userId, b.id, b.zone_mi, typeof p.direccion === "string" && UUID.test(p.direccion) ? p.direccion : null);
       if (!dir) { await c.query("rollback"); return no("Agrega la dirección a donde te lo llevan.", "Add the address to deliver to."); }
-      if (dir.mi == null) { await c.query("rollback"); return no("No encontramos tu dirección en el mapa. Revisa la calle en Mis direcciones, o elige pickup.", "We couldn't find your address on the map. Check it in My addresses, or choose pickup."); }
-      if (!dir.dentro) { await c.query("rollback"); return no(`Tu dirección queda a ${dir.mi} mi y el mercado lleva hasta ${b.zone_mi} mi. Elige pickup.`, `Your address is ${dir.mi} mi away and the market delivers up to ${b.zone_mi} mi. Choose pickup.`); }
+      if (dir.mi == null) { await c.query("rollback"); return no("No encontramos tu dirección en el mapa. Revisa la calle en Mis direcciones, o elige recogerlo.", "We couldn't find your address on the map. Check it in My addresses, or choose pickup."); }
+      if (!dir.dentro) { await c.query("rollback"); return no(`Tu dirección queda a ${dir.mi} mi y el mercado lleva hasta ${b.zone_mi} mi. Elige recogerlo.`, `Your address is ${dir.mi} mi away and the market delivers up to ${b.zone_mi} mi. Choose pickup.`); }
       if (b.min_order_cents && subt < b.min_order_cents) { await c.query("rollback"); return no(`El envío pide un mínimo de ${money(b.min_order_cents)}: te faltan ${money(b.min_order_cents - subt)}.`, `Delivery needs a ${money(b.min_order_cents)} minimum: add ${money(b.min_order_cents - subt)}.`); }
       envio = b.free_over_cents && subt >= b.free_over_cents ? 0 : b.fee_cents;
       // 9dd-3 · Con DoorDash Drive encendido para este mercado (regla del negocio, «reparto.drive» en su ciudad), el envío es el de la regla, congelado.
