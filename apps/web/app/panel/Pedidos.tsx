@@ -40,7 +40,7 @@ export type PedPanel = {
   cx?: AvisoCx | null; // BZ · aviso de la tasa de cancelaciones (Hoy): null o ausente = no toca avisar
 };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null; tail?: (Bloque | null)[] };
-import { usd as money } from "@/lib/dinero-comun";
+import { centavosDe, leerDinero, malEscrito, tecleo, usd as money, cajaDinero } from "@/lib/dinero-comun";
 import { esNoEntrega } from "@/lib/encargo-no-entregado-comun";
 import { tardeBloques } from "./PedidoTarde";
 import { alergiaBloques, type AlergiaVista } from "./AlergiaPanel";
@@ -407,9 +407,9 @@ export function pedidoDetalle(c: Ctx): Sec {
   if (puedeDev && encVivo && !c.ui.dev) out.push({ type: "note", tone: "info", icon: "info", t: x.st === "out" ? E2("«Devolver dinero» es para una parte. Si no se entregó, usa «No se pudo entregar».", "“Refund money” is for a partial amount. If it was not delivered, use “Could not deliver”.") : E2("«Devolver dinero» es para una parte. Para devolver todo, cancela el encargo.", "“Refund money” is for a partial amount. To refund everything, cancel the special order.") });
   if (puedeDev && !c.ui.dev) out.push({ type: "acts", items: [{ l: E2("Devolver dinero", "Refund money"), v: "secondary", icon: "dollar", onClick: () => c.setUi({ dev: { n: encVivo ? "" : ((pg!.monto - pg!.devuelto) / 100).toFixed(2), m: "", k: uuid() } }) }] });
   if (puedeDev && c.ui.dev) {
-    const dv = c.ui.dev as { n: string; m: string; k: string }, cents = Math.round((parseFloat(dv.n) || 0) * 100), max = pg!.monto - pg!.devuelto;
+    const dv = c.ui.dev as { n: string; m: string; k: string }, cents = centavosDe(dv.n, 0), max = pg!.monto - pg!.devuelto;
     out.push({ type: "group", k: E2("DEVOLVER DINERO", "REFUND MONEY") });
-    out.push({ type: "field", k: E2(`MONTO · HASTA ${money(max)}`, `AMOUNT · UP TO ${money(max)}`), val: dv.n, onChange: (v: string) => c.setUi({ dev: { ...dv, n: v.replace(/[^0-9.]/g, "").slice(0, 8) } }) });
+    out.push(cajaDinero(E2, { k: E2(`MONTO · HASTA ${money(max)}`, `AMOUNT · UP TO ${money(max)}`), val: dv.n, cero: false, max: max / 100, onChange: (v: string) => c.setUi({ dev: { ...dv, n: v } }) }));
     out.push({ type: "field", k: E2("MOTIVO · LO VE EL CLIENTE", "REASON · THE CLIENT SEES IT"), val: dv.m, area: true, rows: 2, max: 200, count: `${dv.m.length}/200`, onChange: (v: string) => c.setUi({ dev: { ...dv, m: v.slice(0, 200) } }) });
     out.push({ type: "note", tone: "ink", icon: "info", t: E2("Vuelve a su tarjeta en 3 a 5 días hábiles. Si ya te pagamos esta semana, se descuenta del próximo martes.", "It goes back to their card in 3 to 5 business days. If we already paid you this week, it comes off next Tuesday.") });
     out.push({ type: "acts", items: [
@@ -581,7 +581,7 @@ export function pedidosModBloques(c: Ctx): Sec {
     v.auto ? ["check", E2("Su pedido queda aceptado al instante.", "Their order is accepted instantly.")] : ["bubble", E2(`${d.name} lo acepta en unos minutos.`, `${d.name} accepts it within minutes.`)],
   ].map(([icon, t]) => ({ icon: icon!, t: t!, compact: true, chev: false })) });
   const conTarjeta = stOn && !!v.card, faltaP = a.pickup && !v.cashP && !conTarjeta, faltaD = a.delivery && !(v.cashD && !ext) && !conTarjeta;
-  if (faltaP || faltaD) out.push({ type: "note", tone: "warn", t: `${F.dirty ? E2("Para guardar falta: ", "To save, add: ") : E2("Hoy falta: ", "Missing today: ")}${[faltaP ? E2("cómo te pagan al recoger", "how they pay for pickup") : "", faltaD ? E2("cómo te pagan en delivery", "how they pay for delivery") : ""].filter(Boolean).join(" · ")}.` });
+  if (faltaP || faltaD) out.push({ type: "note", falta: true, tone: "warn", t: `${F.dirty ? E2("Para guardar falta: ", "To save, add: ") : E2("Hoy falta: ", "Missing today: ")}${[faltaP ? E2("cómo te pagan al recoger", "how they pay for pickup") : "", faltaD ? E2("cómo te pagan en delivery", "how they pay for delivery") : ""].filter(Boolean).join(" · ")}.` });
   if (a.on && !a.admOff) out.push({ type: "acts", items: [{ l: E2("Apagar Pedidos en línea", "Turn off Online orders"), v: "secondary", icon: null, onClick: () => c.run(() => pedidosModulo(d.id, false), E2("Pedidos en línea apagado.", "Online orders off.")) }] });
   const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !faltaP && !faltaD, apply: (x: typeof v) => pedidosAjustes(d.id, x), toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now.") };
   return { blocks: out, ed };

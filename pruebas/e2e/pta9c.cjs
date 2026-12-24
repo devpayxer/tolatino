@@ -160,7 +160,8 @@ const OUT = S + '/cap/';
     // «Mandar el código otra vez» (pantalla 36): el mismo código si sigue vigente, uno nuevo si venció; por el mismo canal de la invitación, sin el teléfono en
     // la pantalla ni en el registro, con tope por portero y día (la base).
     const DS = sql(`select id from door_staff where invite_code = '${K}'`);
-    const reenviar = async () => clic(pd.locator(`xpath=//*[text()[contains(., "Daniela Reyes")]]/ancestor::*[.//*[normalize-space()="Mandar el código otra vez"]][1]//*[normalize-space()="Mandar el código otra vez"]`));
+    // Se espera 650 ms: un toque en el mismo sitio antes de 600 ms, con la fila ya cambiada (dice el código nuevo), cuenta como rebote (toqueDeRebote, packages/ui › Bloques).
+    const reenviar = async () => { await pd.waitForTimeout(650); await clic(pd.locator(`xpath=//*[text()[contains(., "Daniela Reyes")]]/ancestor::*[.//*[normalize-space()="Mandar el código otra vez"]][1]//*[normalize-space()="Mandar el código otra vez"]`)); };
     const sms = () => Number(sql(`select count(*) from phone_messages where tpl = 'puerta_invitado' and ref_kind = 'door_staff' and ref_id = '${DS}'`));
     ok(await espera(() => sms() >= 1), 'el SMS de la invitación salió (después de responder)');
     const sms0 = sms();

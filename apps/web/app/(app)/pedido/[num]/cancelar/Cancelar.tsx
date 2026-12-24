@@ -9,6 +9,7 @@ import { useEffect, useState, type ComponentType } from "react";
 import type { PedidoVista } from "@/lib/pedir";
 import { cancelarPedido } from "../acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { verAviso } from "@/lib/ver-aviso";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -66,7 +67,7 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
           {libre && <div className="mt-1.5 text-pretty text-[13px] font-medium leading-[1.5] text-ink/60">{E ? E2(`Para el ${E.para}. Gratis hasta el ${E.cancela.hasta}.`, `For ${E.para}. Free until ${E.cancela.hasta}.`) : E2("Gratis: aún no lo aceptan.", "Free: not accepted yet.")}</div>}
           {libre && devuelve && <div data-que-devuelve className="mt-2 text-pretty text-[13px] font-bold leading-[1.5]">{devuelve}</div>}
         </div>
-        {error && <div role="alert" className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5"><span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span><span className="text-[13.5px] font-bold leading-[1.4] text-danger">{error}</span></div>}
+        {error && <div role="alert" ref={verAviso} className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5"><span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span><span className="text-[13.5px] font-bold leading-[1.4] text-danger">{error}</span></div>}
         {box && (
           <div className="flex items-start gap-[11px] rounded-2xl bg-ink/5 px-[15px] py-3.5">
             <span className="grid flex-none pt-px"><Icon name="ban" size={17} color="var(--tl-ink)" strokeWidth={2} /></span>

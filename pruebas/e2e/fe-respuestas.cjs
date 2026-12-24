@@ -58,6 +58,7 @@ const { panelAcciones } = require('../lib/panel-acciones.cjs');
     sql(`update fe_settings set answers = answers - 'miembro', out_today_on = null, sched_checked_on = null, stream_url = null where business_id = '${NEG}'`); await p.reload(); await p.getByText('LO QUE LA GENTE PREGUNTA').first().waitFor();
     await clic(p.getByRole('button', { name: 'No hace falta', exact: true })); ok(await espera(() => resp(NEG, 'miembro') === 'no'), 'contestar «No hace falta» se guarda');
     ok(await ve(p.getByText(/No\. Puedes venir sin ser miembro\./)), 'el panel enseña la frase exacta que saldrá');
+    await p.waitForTimeout(650); // un segundo toque en el mismo sitio antes de 600 ms cuenta como rebote si la fila cambió (toqueDeRebote, packages/ui › Bloques)
     await clic(p.getByRole('button', { name: 'No hace falta', exact: true })); ok(await espera(() => resp(NEG, 'miembro') === '-'), 'tocarla otra vez la deja sin contestar');
     await clic(p.getByRole('switch', { name: 'Se acabó por hoy' })); ok(await espera(() => sql(`select out_today_on = ${HOY} from fe_settings where business_id = '${NEG}'`) === 't'), 'una parroquia con despensa también dice «Se acabó por hoy»');
     await clic(p.getByRole('switch', { name: 'Se acabó por hoy' })); ok(await espera(() => sql(`select out_today_on is null from fe_settings where business_id = '${NEG}'`) === 't'), 'y se apaga');

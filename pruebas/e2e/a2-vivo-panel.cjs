@@ -151,10 +151,11 @@ const PARTE = { order: 'pedidos', market_order: 'mercado', hold: 'apartados', ap
     await db.query(`update business_members set panel_access = '{msg}' where business_id = $1 and user_id = $2`, [N, ORD]); o.limpia();
     ok(await espera(() => o.ev.some((x) => x.t === 'listo' && !x.partes.length && !Object.keys(x.esperan).length), 33000), 'le quitan todo lo que avisa, sin que entre nada: en 30 s o menos se olvida la cuenta (y deja de sonar)');
     await db.query(`update business_members set panel_access = '{dlv}' where business_id = $1 and user_id = $2`, [N, ORD]); ok(await espera(() => o.ev.at(-1)?.partes?.join() === 'envios', 33000), 'y al devolvérselo vuelve');
-    await db.query(`update business_members set panel_off_at = now(), panel_off_by = $3, panel_off_reason = 'prueba a2' where business_id = $1 and user_id = $2`, [N, ORD, DUE]); o.limpia(); d.limpia();
+    await db.query(`update business_members set panel_off_at = now(), panel_off_by = $3, panel_off_reason = 'prueba a2' where business_id = $1 and user_id = $2`, [N, ORD, DUE]); o.limpia(); d.limpia(); e.limpia();
     await op('shipment');
     ok(await espera(() => o.fin) && o.ev.length === 1 && o.ev[0].t === 'cerrada', 'pierde el acceso: al primer cambio recibe «cerrada», sin el cambio, y se corta');
-    ok(await espera(() => d.de('cambio').length > 0) && !d.fin, 'a las demás les sigue llegando');
+    // A cada una por su conexión y a su paso: se espera también a la de «Entrega». Si su aviso llegaba después de limpiar, abajo parecía un cambio tras cerrar la sesión.
+    ok(await espera(() => d.de('cambio').length > 0 && e.de('cambio').length > 0) && !d.fin && !e.fin, 'a las demás les sigue llegando');
     ok(await estado(C.ORD, N) === 403, 'y no se puede volver a conectar: 403');
     e.limpia(); await db.query(`update sessions set signed_out_at = now() where user_id = $1`, [DLV]);
     ok(await espera(() => e.fin, 33000) && e.ev.length === 1 && e.ev[0].t === 'cerrada', 'cierra sesión en otro lado: se corta en 30 s o menos aunque no haya cambios');

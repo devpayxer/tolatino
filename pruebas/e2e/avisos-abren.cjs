@@ -24,9 +24,10 @@ const plano = (s, i) => { let o = ''; const q = s[i]; for (i++; i < s.length && 
   }
   ok(panel.size >= 20 && otros.size >= 50 && panel.has('/pagina/resenas') && otros.has('/pedido/§'), `se leyeron los enlaces (${panel.size} del panel, ${otros.size} de lo demás)`);
 
-  const tel = telLibre(), BIZ = 'sabor-dominicano';
+  const tel = telLibre(), BIZ = 'sabor-dominicano', MERC = 'mercado-agricultores-hzl';
   const id = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test, notif_prefs) values ('+1${tel}', now(), 'Dueña', 'Prueba', 'hzl', 'es', true, '{"quiet": false}') returning id`);
   const m = sql(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ('${BIZ}', '${id}', 'staff', 'Dueña Prueba', 'active', '{all}') returning id`);
+  const m2 = sql(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ('${MERC}', '${id}', 'staff', 'Dueña Prueba', 'active', '{all}') returning id`);
   const b = await chromium.launch(), err = [];
   try {
     const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage(); p.on('pageerror', (e) => err.push(e.message));
@@ -34,7 +35,8 @@ const plano = (s, i) => { let o = ''; const q = s[i]; for (i++; i < s.length && 
     const abre = async (u) => { const r = await p.request.get(B + u); const t = await r.text(); return { st: r.status(), url: r.url().replace(B, ''), no: r.status() === 404 || />\s*(No encontramos esta página|Sin acceso a esta área)\s*</.test(t) }; };
 
     console.log('1 · El panel');
-    for (const [r, donde] of [...panel].sort()) { const x = await abre(`/panel/${BIZ}${r}`), bien = !x.no && x.st === 200 && x.url === `/panel/${BIZ}${r}`; ok(bien, `/panel/{negocio}${r}${bien ? '' : ` → ${x.st} ${x.url} (${donde.join(', ')})`}`); }
+    // Los puestos son de un mercado de agricultores: esas dos pantallas se abren en el suyo (en otro negocio no existen).
+    for (const [r, donde] of [...panel].sort()) { const de = /(^|\/)puestos$/.test(r) ? MERC : BIZ, x = await abre(`/panel/${de}${r}`), bien = !x.no && x.st === 200 && x.url === `/panel/${de}${r}`; ok(bien, `/panel/{negocio}${r}${bien ? '' : ` → ${x.st} ${x.url} (${donde.join(', ')})`}`); }
 
     console.log('2 · Lo demás');
     const rutas = archivos(path.join(APP, 'app'), /^(page|route)\.tsx?$/).map((f) => '/' + path.relative(path.join(APP, 'app'), path.dirname(f)).split(path.sep).filter((x) => !/^\(.*\)$/.test(x)).join('/'));
@@ -56,7 +58,7 @@ const plano = (s, i) => { let o = ''; const q = s[i]; for (i++; i < s.length && 
     }
     ok(!err.length, `sin errores en la página ${err.join(' | ').slice(0, 200)}`);
   } catch (e) { fallas++; console.log('  ✗ se detuvo:', String(e.stack || e).slice(0, 700)); } finally {
-    await b.close(); sql(`delete from business_members where id = '${m}'; delete from notifications where user_id = '${id}' and body = 'Aviso de prueba'; update sessions set signed_out_at = now() where user_id = '${id}' and signed_out_at is null;`);
+    await b.close(); sql(`delete from business_members where id in ('${m}', '${m2}'); delete from notifications where user_id = '${id}' and body = 'Aviso de prueba'; update sessions set signed_out_at = now() where user_id = '${id}' and signed_out_at is null;`);
   }
   console.log(fallas ? `\n✗ ${fallas} de ${n}` : `\nOK (${n} comprobaciones)`); process.exit(fallas ? 1 : 0);
 })();
