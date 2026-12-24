@@ -134,8 +134,10 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Con
   // otro (el equipo), aparte: estas tablas no se le abren al equipo y su declaración no se cambia.
   const leer = async (q: string, p: unknown[]) => {
     const ya = c ? (await c.query<{ x: string | null }>(`select acceso_texto() as x`)).rows[0]?.x : null;
+    // nosemgrep: tolatino-sql-con-texto-interpolado — leer es de esta función y sus dos llamadas pasan un SQL fijo; los valores van como $1
     if (!c || (ya && !ya.startsWith("sistema:"))) return qAcceso({ sistema: "exportar" }, q, p);
     if (!ya) await ponerAcceso(c, { sistema: "exportar" });
+    // nosemgrep: tolatino-sql-con-texto-interpolado — leer es de esta función y sus dos llamadas pasan un SQL fijo; los valores van como $1
     return c.query(q, p);
   };
   const qf = `select f.id::text from fusionadas_en($1::uuid) f order by f.nivel, f.id`;
