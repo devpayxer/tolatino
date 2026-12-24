@@ -1,7 +1,7 @@
 import "server-only";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
-import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { sinCobro } from "./encendido-pendiente";
@@ -17,7 +17,7 @@ import { diasOcupados, recalcularFiltrosFiesta } from "./fiestas";
 import { diaFiesta, EVT, sumarDias, type Bi, type SvcFiesta } from "./fiestas-comun";
 import { esPolitica, pierdeDeposito, razonCancelar, diasDe, type Plazo, type Politica, type RazonCx, type Terminos } from "./fiestas-politica";
 import { cfgSql } from "./config";
-import { devolverLoCobrado, devolverTodo } from "./citas-salidas";
+import { devolverLoCobrado, devolverTodo } from "./fiestas-devolver";
 import { vigilarCancelan } from "./fiestas-vigilar";
 import { barrerDia, puedeTerminar, vistaDia, type DiaVista } from "./fiestas-dia";
 import { PAUSA_COT } from "./modulo-pausa";
@@ -397,6 +397,7 @@ export async function fiestaCliente(userId: string, numero: string, que: QueFies
     const ya = no("Esta fiesta ya cambió. Actualiza la pantalla.", "This party already changed. Refresh the screen.");
     if (que === "cancelar") {
       if (!["pending", "change_proposed", "confirmed"].includes(o.status)) return ya;
+      if (await negocioSeFue(c, o.biz)) { o.past = false; o.days_to = Infinity; } // Decisión DE · si el negocio ya no da servicio, siempre es a tiempo: todo vuelve
       const razon = razonDe(o), reglaDias = diasDe(o.det.terms as Terminos | undefined);
       if (razon === "empezo") return no("Ya es la hora de tu fiesta: no se cancela desde aquí. Si nadie ha llegado, dilo con «No ha llegado».", "It is already party time: it can’t be cancelled here. If nobody has arrived, tell us with “Not here yet”.");
       const pierde = pierdeDeposito(razon) && o.dep > 0 && (o.pay === "captured" || o.pay === "partially_refunded");

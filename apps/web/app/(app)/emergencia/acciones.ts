@@ -14,7 +14,7 @@ export async function pedirEmergencia(f: EmIn): Promise<{ ok: true; numero: stri
   const x = (f && typeof f === "object" ? f : {}) as Partial<EmIn>;
   const ek = String(x.ek ?? ""), lugar = entradaLugar(x.lugar);
   const r = await pedirEm(u.id, { ek, nota: typeof x.nota === "string" ? x.nota : "", acceso: typeof x.acceso === "string" ? x.acceso : "",
-    fotos: Array.isArray(x.fotos) ? x.fotos.map(String) : [], clave: String(x.clave ?? ""), lugar, veh: typeof x.veh === "string" ? x.veh : null, dest: typeof x.dest === "string" ? x.dest : null });
+    fotos: Array.isArray(x.fotos) ? x.fotos.map(String) : [], resp: Array.isArray(x.resp) ? x.resp.slice(0, 3).map(String) : [], clave: String(x.clave ?? ""), lugar, veh: typeof x.veh === "string" ? x.veh : null, dest: typeof x.dest === "string" ? x.dest : null });
   if (r.ok || !r.directo) return r;
   // H-1b · No salió (nadie Pro llega o el tope del día): a quién llamar, con el mismo lugar que se pidió.
   return { ok: false, msg: r.msg, llamar: await llamarA(u.id, ek, lugar) };

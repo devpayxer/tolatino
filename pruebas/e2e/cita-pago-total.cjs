@@ -99,7 +99,7 @@ const limpio = (t) => t.replace(/\s+/g, ' ').trim();
     console.log('6 · Plan, y nadie en casa');
     const p1 = nueva('hogar', 0, { paso: 'work', det: { plan: { id: 1 } } }); await cerrar('hogar', p1);
     const t3 = await dice('visita de un plan', 'hogar', p1, [0, 0, 0], 'Esta visita va incluida en tu plan.', 'This visit is included in your plan.'); ok(/Esta visita va incluida en tu plan/.test(t3) && !/La visita es gratis/.test(t3), 'la pantalla no dice «La visita es gratis»');
-    const n1 = nueva('hogar', 12000, { dep: 5000, paso: 'road' }); await paso('hogar', n1, 'nadie'); ok(recibo(n1) === null && salio(n1) === '0|0', '«No había nadie»: sin esta cuenta; se queda como estaba');
+    const n1 = nueva('hogar', 12000, { dep: 5000, paso: 'road' }); sql(`update operations set scheduled_at = now() - interval '40 minutes' where number = '${n1}'`); await paso('hogar', n1, 'llegue'); sql(`set session_replication_role = replica; update operation_events set at = at - interval '15 minutes' where kind = 'arrived' and operation_id = (select id from operations where number = '${n1}')`); await paso('hogar', n1, 'nadie'); ok(recibo(n1) === null && salio(n1) === '0|0', '«No había nadie»: sin esta cuenta; se queda como estaba');
     ok(!errores.length, 'sin errores en la pantalla ' + errores.join(' | ')); console.log('OK');
   } finally { tope?.(); X.limpiar(); await br.close(); }
 })().catch((e) => { console.error(e.message ?? e); process.exit(1); });

@@ -8,7 +8,7 @@ import { pasarela } from "./pagos/pasarela";
 import { esSuPersona } from "./su-persona";
 import { hayAcceso, ponerAcceso, qAcceso } from "@/lib/acceso-db";
 import {
-  CIERRE_BASE, CIERRE_DE, devolverAlNegocio, planCierre, type Cierre, type ModoCliente, type PlanCierre, type ReglaVigente,
+  CIERRE_BASE, CIERRE_DE, CULPA_DE, devolverAlNegocio, planCierre, type Cierre, type DatosCierre, type ModoCliente, type PlanCierre, type ReglaVigente,
 } from "./drive-dinero-calculo";
 
 /* 9dd-2 (BN y BO, 11 dic; plan docs/diseno/plan/doordash-drive.md §4.2–§4.9) · El DINERO de las entregas por DoorDash Drive. Todo apagado tras
@@ -175,6 +175,44 @@ async function cobroDe(c: Q, opId: string) {
   return { ...p, restante };
 }
 
+/* 23 dic (doordash-culpas, reglas 9 y 10) · Mercados: la segunda retención (el OK por más) es otro cobro. Lo que queda por devolver de ella y si algo sigue retenido. */
+async function extraDe(c: Q, opId: string): Promise<{ resto: number; retenido: number }> {
+  return (await c.query<{ resto: number; retenido: number }>(
+    `select coalesce(sum(case when p.kind = 'extra' and p.status in ('captured', 'partially_refunded') then p.amount_cents
+              - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status in ('pending', 'done')), 0) else 0 end), 0)::int as resto,
+            coalesce(sum(case when p.status = 'held' then coalesce(p.held_cents, p.amount_cents) else 0 end), 0)::int as retenido
+       from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') and p.method = 'card'`, [opId])).rows[0]!;
+}
+/* Quién paga qué si se cierra así, sin tocar nada: la MISMA cuenta de cerrarDrive (datosCierre + planCierre). `real`: en Mercados, lo que se va a cobrar si todavía está retenido. */
+export async function previaCierre(c: Q, x: { entrega: string; cierre: Cierre; real?: number }): Promise<PlanCierre | null> {
+  if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "drive" });
+  const d = await entregaParaCerrar(c, x.entrega);
+  if (!d) return null;
+  const p = await cobroDe(c, d.op), e = await extraDe(c, d.op);
+  if (!p) return null;
+  const retenido = e.retenido > 0;
+  return planCierre(x.cierre, datosCierre(d, retenido ? { ...p, total: Math.max(0, Math.round(x.real ?? 0)), todo: 0 } : p, { cobro: 0, cancelaPedido: false, extra: retenido ? 0 : e.resto }));
+}
+type EntregaCierre = { id: string; op: string; fee: number | null; tax: number | null; tip: number | null; status: string; aceptada: boolean; returned: boolean; cliente: number; absorbe: boolean; merc: boolean; detalle: string | null };
+async function entregaParaCerrar(c: Q, entrega: string): Promise<EntregaCierre | undefined> {
+  return (await c.query<EntregaCierre>(
+    `select d.id::text, d.operation_id::text as op, d.fee_cents as fee, d.tax_cents as tax, d.tip_cents as tip, d.status, d.accepted_at is not null as aceptada,
+            d.returned_at is not null as returned, s.customer_cents as cliente, drive_vuelta_absorbe(d.city_id, coalesce(d.returned_at, now())) as absorbe, o.kind = 'market_order' as merc, o.status_detail as detalle
+       from drive_deliveries d join operation_drive_splits s on s.operation_id = d.operation_id join operations o on o.id = d.operation_id where d.id = $1::bigint`, [entrega])).rows[0];
+}
+const datosCierre = (d: EntregaCierre, p: { total: number; fee: number; restante: number; todo: number }, x: { cobro: number; cancelaPedido: boolean; extra: number }): DatosCierre => ({
+  total: p.total, fee: p.fee, restante: p.restante, costo: (d.fee ?? 0) + (d.tax ?? 0), propina: d.tip ?? 0, tarifa: d.fee ?? 0, devuelto: p.todo, vuelta: d.returned,
+  cobroDoorDash: x.cobro, cancelaPedido: x.cancelaPedido, vueltaAbsorbe: d.absorbe, extra: x.extra,
+});
+
+/* Lo que todavía se le puede devolver al cliente de un pedido, más lo ya pedido con esa llave (devolverOperacion lo descuenta). */
+async function quedaPorDevolver(op: string, llave: string): Promise<number> {
+  return (await qAcceso<{ n: number }>({ sistema: "drive" },
+    `select coalesce(sum((case when p.status in ('captured', 'partially_refunded') then cobro_queda(p.id) else 0 end)
+              + coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.idem_key = $2 || '-p' || p.id), 0)), 0)::int as n
+       from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra')`, [op, llave])).rows[0]!.n;
+}
+
 export type CierreIn = { entrega: string; cierre: Cierre; cobroDoorDash?: number; cancelaPedido?: boolean; actorId: string | null; motivo: string };
 /* El CIERRE de una entrega (lo llama 9dd-3 cuando DoorDash la termina, o el equipo): quién paga qué (planCierre), una vez por entrega (drive_closures).
    En la transacción: el cierre, los asientos del libro y los movimientos del recobro. Después, con sus llaves: la devolución al cliente (si toca) y el
@@ -191,24 +229,31 @@ export async function cerrarDrive(x: CierreIn): Promise<{ ok: true; plan: PlanCi
       if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "drive" }); // Seguridad · S-02 (0471)
       // El candado de la entrega (el libro y el recobro de la misma entrega van uno detrás del otro); lo congelado se lee después, sin candado.
       await c.query(`select id from drive_deliveries where id = $1::bigint for update`, [x.entrega]);
-      const d = (await c.query<{ id: string; op: string; fee: number | null; tax: number | null; tip: number | null; status: string; aceptada: boolean; returned: boolean; cliente: number; absorbe: boolean; merc: boolean }>(
+      const d = (await c.query<EntregaCierre>(
         `select d.id::text, d.operation_id::text as op, d.fee_cents as fee, d.tax_cents as tax, d.tip_cents as tip, d.status, d.accepted_at is not null as aceptada,
                 d.returned_at is not null as returned, s.customer_cents as cliente, drive_vuelta_absorbe(d.city_id, coalesce(d.returned_at, now())) as absorbe,
-                exists (select 1 from operations o where o.id = d.operation_id and o.kind = 'market_order') as merc
+                exists (select 1 from operations o where o.id = d.operation_id and o.kind = 'market_order') as merc,
+                (select o.status_detail from operations o where o.id = d.operation_id) as detalle
            from drive_deliveries d join operation_drive_splits s on s.operation_id = d.operation_id where d.id = $1::bigint`, [x.entrega])).rows[0];
       if (!d) throw new Error("drive: sin entrega");
+      // Revisión del 24 dic · Con una disputa viva (o perdida: el banco ya le dio el dinero), un pedido perdido no se devuelve además por aquí. Se vuelve a mirar en CADA intento, también el del
+      // barrido: pudo llegar después de decidir. Si el negocio la gana, el barrido termina; si no, el equipo de dinero tiene su alerta (drive-despacho › avisarAtascada).
+      if (x.cierre === "perdido" && (await c.query(`select 1 from payments p join disputes x on x.payment_id = p.id where p.operation_id = $1::bigint and x.status in ('needs_response', 'under_review', 'lost', 'accepted') limit 1`, [d.op])).rowCount) throw Object.assign(new Error("drive: en disputa"), { hint: "drive_disputa" });
       const ya = (await c.query<{ closing: string; refund: number; keep: boolean }>(`select closing, customer_refund_cents as refund, keep_transfer as keep from drive_closures where delivery_id = $1::bigint`, [d.id])).rows[0];
       if (ya) return { op: d.op, plan: null, refund: ya.refund, conserva: ya.keep, cierre: CIERRE_DE[ya.closing]! };
+      // 23 dic (doordash-culpas, regla 5) · Con el pedido ya decidido por el equipo, el cierre es ese y ningún otro.
+      const decidido = CULPA_DE[d.detalle ?? ""];
+      if (decidido && decidido !== x.cierre) throw Object.assign(new Error("drive: otra decisión"), { hint: "drive_decidido" });
       const p = await cobroDe(c, d.op);
+      const extra = await extraDe(c, d.op);
+      // Regla 10 · Un pedido perdido o que falló por el cliente se cierra con todo cobrado: con algo retenido, todavía no.
+      if ((x.cierre === "perdido" || x.cierre === "culpa_cliente") && extra.retenido > 0) throw Object.assign(new Error("drive: algo sigue retenido"), { hint: "drive_sin_cobro" });
       // A-1 · Un pedido del mercado se cobra al final: si el viaje se cancela (sin costo de DoorDash) con el dinero solo retenido, el cierre se anota igual (el
       // crédito al libro) y no hay nada que devolver ni recobrar; lo retenido sigue con el pedido, o lo suelta quien lo cancela (lib/pedido-cancelar.ts).
       const retenido = p?.status === "held" && d.merc && cobro === 0 && x.cierre.startsWith("cancela_");
       if (!p || !(retenido || ["captured", "partially_refunded", "refunded"].includes(p.status))) throw Object.assign(new Error("drive: sin cobro"), { hint: "drive_sin_cobro" });
       const costo = (d.fee ?? 0) + (d.tax ?? 0);
-      const plan = planCierre(x.cierre, {
-        total: retenido ? 0 : p.total, fee: retenido ? 0 : p.fee, restante: retenido ? 0 : p.restante, costo, propina: d.tip ?? 0, tarifa: d.fee ?? 0, devuelto: p.todo, vuelta: d.returned,
-        cobroDoorDash: cobro, cancelaPedido: !!x.cancelaPedido, vueltaAbsorbe: d.absorbe,
-      });
+      const plan = planCierre(x.cierre, datosCierre(d, retenido ? { total: 0, fee: 0, restante: 0, todo: p.todo } : p, { cobro, cancelaPedido: !!x.cancelaPedido, extra: extra.resto }));
       await c.query(
         `insert into drive_closures (delivery_id, operation_id, city_id, closing, doordash_kept_cents, order_cancelled, customer_refund_cents, keep_transfer, created_by, reason)
          select d.id, d.operation_id, d.city_id, $2, $3, $4, $5, $6, $7::uuid, $8 from drive_deliveries d where d.id = $1::bigint`,
@@ -229,20 +274,24 @@ export async function cerrarDrive(x: CierreIn): Promise<{ ok: true; plan: PlanCi
     const h = (e as { hint?: string })?.hint;
     if ((e as Error)?.message === "drive: sin entrega") return no("Esa entrega no existe.", "That delivery does not exist.");
     if (h === "drive_sin_cobro") return no("El pedido no tiene un cobro hecho con tarjeta.", "The order has no completed card charge.");
+    if (h === "drive_disputa") return no("El cliente abrió una disputa con su banco por este pedido: el dinero lo resuelve la disputa.", "The customer opened a dispute with their bank for this order: the dispute settles the money.");
+    if (h === "drive_decidido") return no("Ese pedido ya se decidió de otra manera. Actualiza la pantalla para ver cómo quedó.", "That order was already decided differently. Refresh the screen to see how it ended.");
     if (h === "drive_cierre") return no("Ese cierre no cuadra con cómo terminó la entrega.", "That closing does not match how the delivery ended.");
     if (h === "drive_recobro") return no("No se puede recobrar al negocio más de lo que DoorDash cobró.", "The business can't be charged more than DoorDash charged.");
     throw e;
   }
   // Devolución estándar (cancelaciones): primero la devolución, que se lleva lo del negocio en proporción; después el recobro (todo deuda: ya no queda
   // transferencia). Pedido perdido: primero el reverso (el negocio paga la entrega con lo que le queda), después la devolución que paga To'Latino.
+  // Revisión del 24 dic · Un pedido perdido devuelve TODO lo que queda: si alguien devolvió una parte por otro lado mientras tanto, se pide el resto (pedir de más no devolvería nada).
+  if (r.cierre === "perdido" && r.refund > 0) r.refund = Math.min(r.refund, await quedaPorDevolver(r.op, `drive-dev-${x.entrega}`));
   // S-98 · Lo que el banco ya le devolvió a quien pagó no vuelve a salir: del cierre sale solo el resto (con lo que ya salió con esta misma llave).
   const b = (await qAcceso<{ banco: number; cabe: number }>({ sistema: "drive-cierre" }, `select coalesce(sum(cobro_al_banco(p.id)), 0)::int as banco,
       coalesce(sum(case when cobro_en_disputa(p.id) then p.amount_cents else cobro_queda(p.id) + coalesce((select sum(x.amount_cents) from refunds x where x.payment_id = p.id and x.status in ('pending', 'done') and x.idem_key = 'drive-dev-' || $2 || '-p' || p.id), 0) end), 0)::int as cabe
-      from payments p where p.operation_id = $1::bigint and p.kind = 'full' and p.status in ('captured', 'partially_refunded', 'refunded')`, [r.op, x.entrega])).rows[0]!;
+      from payments p where p.operation_id = $1::bigint and p.kind = any($3::text[]) and p.status in ('captured', 'partially_refunded', 'refunded')`, [r.op, x.entrega, r.cierre === "perdido" ? ["full", "extra"] : ["full"]])).rows[0]!;
   const toca = b.banco > 0 ? Math.min(r.refund, b.cabe) : r.refund;
   const devolver = async () => (toca <= 0 ? { ok: true as const }
     : r.cierre === "cancela_negocio" ? devolverOperacion({ opId: r.op, centavos: toca, kinds: ["full"], por: "business", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva, delCierre: !r.conserva })
-    : devolverOperacion({ opId: r.op, centavos: toca, kinds: ["full"], por: "policy", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva, delCierre: !r.conserva }));
+    : devolverOperacion({ opId: r.op, centavos: toca, kinds: r.cierre === "perdido" ? ["full", "extra"] : ["full"], por: "policy", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva, delCierre: !r.conserva }));
   let d1: Awaited<ReturnType<typeof devolver>> = { ok: true };
   if (!r.conserva) d1 = await devolver();
   const e = await ejecutarRecobrosDrive(r.op);
@@ -361,21 +410,37 @@ export async function devolverCulpaDoorDash(x: { entrega: string; centavos: numb
   if (!k || k.closing !== "delivered") return no("Esto es para un pedido que DoorDash entregó.", "This is for an order DoorDash delivered.");
   // Nadie del equipo se devuelve dinero a sí mismo (equipoNoActuaSobreSuPersona).
   if (await esSuPersona(db(), x.actorId, k.uid)) return no("Ese pedido es tuyo: lo resuelve otra persona del equipo.", "That order is yours: someone else on the team handles it.");
-  const d = await devolverOperacion({ opId: k.op, centavos: n, kinds: ["full"], por: "admin", actorId: x.actorId, motivo: m, idem: `drive-ayuda-${x.idem}`, conservar: true });
+  const d = await devolverOperacion({ opId: k.op, centavos: n, kinds: ["full", "extra"], por: "admin", actorId: x.actorId, motivo: m, idem: `drive-ayuda-${x.idem}`, conservar: true });
   if (!d.ok) return d;
   await db().query(`insert into drive_ledger (delivery_id, city_id, kind, amount_cents, idem_key, source, created_by, note) select d.id, d.city_id, 'absorbed', $2, $3, 'staff', $4::uuid, $5 from drive_deliveries d where d.id = $1::bigint`,
     [x.entrega, n, `drive-ayuda-${x.idem}`, x.actorId, m]).catch(yaHecho);
   return { ok: true };
 }
 
+/* 23 dic (doordash-culpas, regla 12) · Si el proceso cae (o Stripe no contesta) entre la devolución de Ayuda y su nota, el barrido escribe lo que To'Latino absorbió: una nota por
+   toque (la llave sin «-p<cobro>»), con lo que de verdad salió o va en camino. */
+export async function anotarAbsorbidoAyuda(): Promise<number> {
+  return (await qAcceso({ sistema: "drive" },
+    `insert into drive_ledger (delivery_id, city_id, kind, amount_cents, idem_key, source, created_by, note)
+     select x.entrega, x.city_id, 'absorbed', x.n, x.llave, 'staff', x.actor, x.nota
+       from (select k.delivery_id as entrega, k.city_id, regexp_replace(r.idem_key, '-p[0-9]+$', '') as llave, sum(r.amount_cents)::int as n, (array_agg(r.actor_id))[1] as actor, left(min(r.reason), 200) as nota
+               from drive_closures k join payments p on p.operation_id = k.operation_id join refunds r on r.payment_id = p.id
+              where k.closing = 'delivered' and r.idem_key like 'drive-ayuda-%' and r.keep_transfer and r.status = 'done' group by 1, 2, 3
+              having max(r.created_at) < now() - interval '10 minutes') x
+      where not exists (select 1 from drive_ledger l where l.idem_key = x.llave)
+        and not exists (select 1 from refunds r2 where r2.status = 'pending' and r2.idem_key like 'drive-ayuda-%' and regexp_replace(r2.idem_key, '-p[0-9]+$', '') = x.llave)`)).rowCount ?? 0;
+}
+
 /* Un crédito de DoorDash por una entrega ya cerrada (su reporte o soporte; 9dd-3/9dd-6 lo conectan): al libro, con su referencia. Si la entrega llegó y
    To'Latino ya devolvió al cliente por culpa del Dasher, o si el Dasher la PERDIÓ (§4.8, M7: el negocio pagó la entrega y To'Latino devolvió al
    cliente), lo que el negocio cubrió de su bolsillo se le devuelve (una transferencia, devolverAlNegocio: N menos lo ya devuelto). En lo demás (vuelta,
    cancelaciones) el crédito se queda con To'Latino, que fue quien pagó. */
-export async function creditoDoorDash(x: { entrega: string; centavos: number; ref: string; actorId: string | null }): Promise<{ ok: true; alNegocio: number } | { ok: false; msg: Bi }> {
+export async function creditoDoorDash(x: { entrega: string; centavos: number; ref: string; actorId: string | null }): Promise<{ ok: true; alNegocio: number; ya?: true } | { ok: false; msg: Bi }> {
   const n = Math.round(Number(x.centavos));
+  // 23 dic (doordash-culpas, regla 13) · La referencia de DoorDash vale una vez en todo To'Latino, sin distinguir mayúsculas.
+  x = { ...x, ref: typeof x.ref === "string" ? x.ref.trim().toUpperCase() : "" };
   if (!ID.test(String(x.entrega)) || !(n > 0) || typeof x.ref !== "string" || !/^[A-Za-z0-9-]{3,80}$/.test(x.ref)) return no("Revisa el crédito.", "Check the credit.");
-  let op = "", alNegocio = 0;
+  let op = "", alNegocio = 0, ya: { entrega: string; n: number; num: string | null } | undefined;
   try {
     await tx(async (c) => {
       await c.query(`select id from drive_deliveries where id = $1::bigint for update`, [x.entrega]);
@@ -390,6 +455,7 @@ export async function creditoDoorDash(x: { entrega: string; centavos: number; re
       op = k.op;
       const nuevo = (await c.query(`insert into drive_ledger (delivery_id, city_id, kind, amount_cents, idem_key, source, created_by, note) select d.id, d.city_id, 'credit', $2, $3, 'report', $4::uuid, $5 from drive_deliveries d where d.id = $1::bigint returning id`,
         [x.entrega, n, `drive-dd-credit-${x.ref}`, x.actorId, `DoorDash ${x.ref}`])).rowCount;
+      if (!nuevo) ya = (await c.query<{ entrega: string; n: number; num: string | null }>(`select l.delivery_id::text as entrega, l.amount_cents as n, o.number as num from drive_ledger l left join operations o on o.id = l.operation_id where l.idem_key = $1`, [`drive-dd-credit-${x.ref}`])).rows[0];
       // El mismo crédito otra vez (su llave ya estaba): ya se hizo; no se devuelve ni se dice que se devolvió.
       if (nuevo && ((k.closing === "delivered" && k.ayuda > 0) || k.closing === "lost")) {
         alNegocio = devolverAlNegocio(n, k.costo, k.cliente, k.tomado, k.devuelto);
@@ -405,6 +471,8 @@ export async function creditoDoorDash(x: { entrega: string; centavos: number; re
     if (h === "drive_libro") return no("DoorDash no devuelve más de lo que cobró.", "DoorDash doesn't credit more than it charged.");
     throw e;
   }
+  if (ya && (ya.entrega !== x.entrega || ya.n !== n)) return no(`Esa referencia de DoorDash ya está anotada en el pedido ${ya.num ?? "—"} por ${usd(ya.n)}. Revisa el número y el monto.`, `That DoorDash reference is already recorded on order ${ya.num ?? "—"} for ${usd(ya.n)}. Check the number and the amount.`);
+  if (ya) return { ok: true, alNegocio: 0, ya: true };
   if (alNegocio > 0) await ejecutarRecobrosDrive(op);
   return { ok: true, alNegocio };
 }

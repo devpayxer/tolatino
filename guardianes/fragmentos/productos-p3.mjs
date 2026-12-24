@@ -120,7 +120,7 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
   pide(M, fn(m, "mayoreoPanel"), "mayoreo_debe(o.id) as total", "el panel dice lo que se debe ahora");
   // Faltó todo y ya se entregó: vuelve lo que sigue cobrado, con la misma llave; antes de entregar, se cancela.
   pide(M, fa, 'if (todo && o.status !== "done") return no(', "si falta todo antes de entregar, se cancela");
-  pide(M, fa, "if (todo) monto = (await c.query<{ n: number }>(`select cobro_queda(p.id) as n", "si faltó todo vuelve lo que sigue cobrado, nunca más");
+  pide(M, fa, "if (todo) monto = (await c.query<{ n: number }>(`select cobro_queda(p.id) as n from payments p where p.id = $1::bigint", "si faltó todo vuelve lo que sigue cobrado, nunca más");
   for (const n of ["proponerMenos", "decidirMenos", "faltoMayoreo", "cancelarMayoreo", "cancelarMayoreoNegocio"]) pide(M, fn(m, n), "await conTexto(() => ", `${n}: un rechazo de la base se contesta con palabras`);
   // 24 dic · El tope de pedidos en espera es el común (topePersona, 0720): dentro de la transacción, después del candado del negocio y antes de los productos y de la tarjeta.
   pide(M, cr, 'const tope = await topePersona(c, userId, b, "market_order", { conDeposito: conTarjeta });', "el tope de pedidos en espera es el de cada persona (topePersona)");

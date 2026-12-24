@@ -44,7 +44,12 @@ function cargar(rel, stubs = {}) {
     // 23 nov · LA regla de las direcciones de simulador (lib/origen-pruebas.ts) no tiene importaciones: se carga la real, sin stub (un doble podría
     // dejar pasar una dirección que en el servidor se ignora).
     if (/(^|\/)origen-pruebas$/.test(m)) return cargar('apps/web/lib/origen-pruebas.ts');
+    // H-2 · «¿Alguien recibe citas?» (lib/recibe-citas.ts): solo importa visible-publico, que no importa nada; se cargan los reales.
+    if (/(^|\/)recibe-citas$/.test(m)) return cargar('apps/web/lib/recibe-citas.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts') });
     // 25 nov · LA regla del dinero que ve el cliente (lib/dinero-comun.ts: «$45», «$52.50») no tiene importaciones: se carga la real, sin stub.
+    // 24 dic (C-4a, K1) · Quién acepta solo y los motivos de rechazar: puras, sin importaciones; se cargan las reales.
+    if (/(^|\/)pedido-cancelar-comun$/.test(m)) return cargarApp('apps/web/lib/pedido-cancelar-comun.ts'); // la lista de motivos de Comida y Mercados: pura, con sus piezas puras
+    if (/(^|\/)aceptar-solo$/.test(m)) return cargar('apps/web/lib/aceptar-solo.ts');
     if (/(^|\/)dinero-comun$/.test(m)) return cargar('apps/web/lib/dinero-comun.ts');
     // 29 nov · Las llaves hacia la base sin perder el índice (lib/llave-sql.ts: uuidONulo, enteroONulo) no tienen importaciones: se carga la real.
     if (/(^|\/)llave-sql$/.test(m)) return cargar('apps/web/lib/llave-sql.ts');
@@ -79,6 +84,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)foto-nueva$/.test(m)) return cargar('apps/web/lib/foto-nueva.ts');
     // 22 dic · Quién ve la dirección en un pedido (lib/lugar-pedido.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)lugar-pedido$/.test(m)) return cargar('apps/web/lib/lugar-pedido.ts');
+    // 24 dic · De quién es «Llegué» y qué cuenta como entregado (lib/reparto-comun.ts): sin importaciones, la real.
+    if (/(^|\/)reparto-comun$/.test(m)) return cargar('apps/web/lib/reparto-comun.ts');
     // 24 dic (ADM-50) · La llave de cada intento con tarjeta (lib/pagos/intento-tarjeta.ts): se carga la real, con la base que la prueba ya pasó.
     if (/(^|\/)intento-tarjeta$/.test(m)) return cargar('apps/web/lib/pagos/intento-tarjeta.ts', { '../db': stubs['../db'] });
     // 23 dic (IV) · «¿Este negocio cobra con tarjeta ahora?» (lib/cuenta-activa.ts): se carga la real, con la base y la pasarela que la prueba ya pasó en stubs.
@@ -115,6 +122,11 @@ function cargar(rel, stubs = {}) {
     // 23 dic (Hogar H-1b) · El plazo del negocio y el tope de solicitudes de una cita (lib/plazo-negocio.ts, lib/citas-tope.ts y lib/tope-persona.ts): los reales, con la base que pasó la prueba. Son fragmentos de SQL y
     // dos lecturas; un doble dejaría a la prueba con otra cuenta que la del servidor.
     if (/(^|\/)(plazo-negocio|citas-tope|tope-persona)$/.test(m)) return cargar(`apps/web/lib/${m.split('/').pop()}.ts`, { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? {}, './config': stubs['./config'] ?? { cfgSql: (k) => `cfg_int('${k}')` } });
+    // 23 dic (Hogar H-2) · El registro de solicitudes por rubro (lib/solicitudes-comun.ts, sin importaciones) y la regla de la zona (lib/zona-llega.ts: fragmentos de SQL): los reales.
+    if (/(^|\/)solicitudes-comun$/.test(m)) return cargar('apps/web/lib/solicitudes-comun.ts');
+    if (/(^|\/)zona-llega$/.test(m)) return cargar('apps/web/lib/zona-llega.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? {} });
+    // 23 dic (Hogar H-2) · Las opciones de un servicio (lib/opciones-svc.ts): reglas y textos, sin base; las reales, con los textos de oficios reales.
+    if (/(^|\/)opciones-svc$/.test(m)) return cargar('apps/web/lib/opciones-svc.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
     // 23 dic (Hogar H-1b) · La cuenta de «Pagaste en total» (lib/cita-recibo.ts): un texto de SQL, la real.
     if (/(^|\/)cita-recibo$/.test(m)) return cargar('apps/web/lib/cita-recibo.ts');
     if (m.startsWith('.')) throw new Error(`${rel} importa ${m}: pásalo en stubs`);

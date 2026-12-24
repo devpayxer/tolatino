@@ -2,21 +2,25 @@
 /* Reservaciones en el panel (Panel v2 · reqRow k='rsv', detBlocks de una reservación, Clientes y Lo que vendes ›
    Reservaciones: rvsum, evbuy, rvar, mesas por área, grupos, turnos, duración, días sin reservaciones, reglas y «Así lo ve
    el cliente»). La disponibilidad y los estados los decide el servidor (lib/reservas.ts). */
-import { ctaPro } from "./pro-cta";
+import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import type { FiltroMesa, FilaMesa, HorasMesaNegocio, mesaDetalle, mesasPanel, rsvAjustes } from "@/lib/reservas";
-import { hastaEl } from "@/lib/plazo-txt";
-import { mesaCambio, mesaCancelar, mesaHorasNuevas, mesaPaso, mesaProponer, mesaRetirar, reservasAjustes, reservasBloqueo, reservasModulo } from "./acciones-reservas";
+import type { FiltroMesa, FilaMesa, MotivoCxMesa, mesaDetalle, mesasPanel, rsvAjustes } from "@/lib/reservas";
+import { mesaCambio, mesaPaso, mesaPerdonar, mesaProponer, reservasAjustes, reservasBloqueo, reservasModulo } from "./acciones-reservas";
+import { mensajeAbrir } from "./acciones-mensajes";
 import { evpEnReservaciones } from "./EventoPrivado";
+import { filaAjusteBloques } from "./FilaHoy";
+import type { EsperanMesa } from "@/lib/mesa-espera";
 import type { Ctx, Editor } from "./Panel";
+import { usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { antesDe, hastaEl } from "@/lib/plazo-txt";
 
 export type RsvPanel = {
   vivas?: FilaMesa[]; lista?: Awaited<ReturnType<typeof mesasPanel>>; f?: FiltroMesa; q?: string; pendPed?: number; pendRsv?: number;
-  det?: Awaited<ReturnType<typeof mesaDetalle>>; aj?: Awaited<ReturnType<typeof rsvAjustes>>;
+  det?: Awaited<ReturnType<typeof mesaDetalle>>; aj?: Awaited<ReturnType<typeof rsvAjustes>>; esperan?: EsperanMesa[]; fila?: import("@/lib/fila-hoy").FilaPanel | null;
 };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
-type Paso = "confirmar" | "otra" | "nohay" | "llegaron" | "nollegaron" | "sefueron";
+type Paso = "confirmar" | "otra" | "nohay" | "llegaron" | "nollegaron" | "sefueron" | "cancelar" | "sivinieron";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const AREAS = [["salon", "Salón", "Dining room", "restaurant"], ["terraza", "Terraza", "Patio", "coffee"], ["barra", "Barra", "Bar", "drink"]] as const;
 const SZ = [2, 4, 6, 8] as const;
@@ -43,82 +47,73 @@ function paso(c: Ctx, x: { numero: string; who: string }, p: Paso) {
   const t = {
     confirmar: E2(`${n} ya ve su mesa confirmada.`, `${n} now sees the table confirmed.`), otra: E2(`${n} ya ve la hora que le propones.`, `${n} now sees the time you suggest.`),
     nohay: E2(`${n} ya ve que no hay mesa.`, `${n} now sees there is no table.`), llegaron: E2("Anotado · en su mesa.", "Noted · seated."),
-    nollegaron: E2("Anotado · no llegaron.", "Noted · no-show."), sefueron: E2("Anotado · mesa libre.", "Noted · table free."),
+    nollegaron: E2(`Anotado · no llegaron. ${n} ya lo sabe.`, `Noted · no-show. ${n} now knows.`), sefueron: E2("Anotado · mesa libre.", "Noted · table free."), cancelar: "",
+    sivinieron: E2(`Corregido: ${n} ya no sale como que no llegó.`, `Corrected: ${n} no longer shows as a no-show.`),
   }[p];
   c.run(() => mesaPaso(c.d.id, x.numero, p), t);
 }
-const accionesPend = (c: Ctx, x: { numero: string; who: string }, otra = () => paso(c, x, "otra")) => [
+/* C-11a · «Escribirle»: abre la conversación con ese cliente (mesa o pedido). Sale solo si el servidor dijo que se puede (permiso «Mensajes», 7 días, sin bloqueo). */
+export const escribirle = (c: Ctx, numero: string) => (c.msj?.escribe
+  ? { l: c.E2("Escribirle", "Message"), v: "secondary" as const, icon: "chat", off: c.pending, onClick: () => c.run(() => mensajeAbrir(c.d.id, numero), undefined, (r: { hilo: string }) => c.nav(`/panel/${c.d.id}/mensajes?det=msg:${r.hilo}&op=${encodeURIComponent(numero)}`)) } : null);
+const MOTIVOS = (E2: Ctx["E2"]): [MotivoCxMesa, string][] => [["cierre", E2("Ese día cerramos", "We are closed that day")], ["error", E2("La mesa no estaba libre", "The table was not free")], ["evento", E2("Evento privado", "Private event")], ["otro", E2("No podemos a esa hora", "We can't at that time")]];
+/* C-11a · Cancelar una mesa confirmada: primero por qué (lo lee el cliente) y después «Sí, cancelar». */
+function cancelarMesa(c: Ctx, x: { numero: string; who: string }): Bloque[] {
+  const { E2 } = c, k = `rsvCx:${x.numero}`, m = c.ui[k] as MotivoCxMesa | "" | null | undefined, n = x.who.split(" ")[0]!, cierra = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("cat");
+  if (m == null) return [{ type: "acts", items: [{ l: E2("Cancelar la reservación", "Cancel the reservation"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] }];
+  return [
+    { type: "chips", k: E2("¿POR QUÉ? · LO VE EL CLIENTE", "WHY? · THE CLIENT SEES IT"), items: MOTIVOS(E2).map(([v, l]) => ({ l, v: m === v ? "selected" : "filter", onClick: () => c.setUi({ [k]: v }) })) },
+    { type: "note", tone: "warn", icon: "warning", t: E2(`Le avisamos a ${n} al momento y le enseñamos otras mesas. ${m !== "cierre" ? "Esta mesa vuelve a salir en tu página." : cierra ? "Ese día queda cerrado en Reservaciones (lo puedes abrir otra vez); las otras mesas confirmadas de ese día siguen: cancélalas también." : "Pide a quien lleva «Lo que vendes» que cierre ese día en Reservaciones: hasta entonces tu página lo sigue ofreciendo."}`, `We tell ${n} right away and show them other tables. ${m !== "cierre" ? "This table goes back on your page." : cierra ? "That day is closed in Reservations (you can open it again); the other confirmed tables that day stand: cancel them too." : "Ask whoever runs “What you sell” to close that day in Reservations: until then your page keeps offering it."}`) },
+    { type: "acts", items: [{ l: E2("Sí, cancelar", "Yes, cancel"), v: "primary", icon: "close", off: c.pending || !m, onClick: () => c.run(() => mesaPaso(c.d.id, x.numero, "cancelar", m), E2(`${n} ya sabe que se canceló.`, `${n} now knows it was cancelled.`), () => c.setUi({ [k]: null })) },
+      { l: E2("Volver", "Back"), v: "secondary", icon: null, off: c.pending, onClick: () => c.setUi({ [k]: null }) }] },
+  ];
+}
+/* C-11a · Otra hora para una mesa confirmada: las horas con mesa de ese día; se toca una y se propone. */
+function otraHora(c: Ctx, x: { numero: string; who: string }, horas: number[]): Bloque[] {
+  const { E2 } = c, k = `rsvHr:${x.numero}`, v = c.ui[k] as number | "" | null | undefined, n = x.who.split(" ")[0]!;
+  if (!horas.length) return [];
+  if (v == null) return [{ type: "acts", items: [{ l: E2("Proponer otra hora", "Suggest another time"), v: "secondary", icon: "clock", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] }];
+  return [
+    { type: "chips", k: E2("HORAS CON MESA ESE DÍA", "TIMES WITH A TABLE THAT DAY"), items: horas.map((h) => ({ l: hora(h), v: v === h ? "selected" : "filter", onClick: () => c.setUi({ [k]: h }) })) },
+    { type: "note", tone: "info", icon: "calendar", t: E2(`Su mesa sigue en pie hasta que ${n} conteste (tiene hasta 2 horas). Mientras tanto le guardas las dos horas.`, `Their table stands until ${n} replies (they have up to 2 hours). Meanwhile you hold both times.`) },
+    { type: "acts", items: [{ l: v === "" ? E2("Elige una hora", "Choose a time") : E2(`Proponer ${hora(v)}`, `Suggest ${hora(v)}`), v: "primary", icon: "check", off: c.pending || v === "", onClick: () => c.run(() => mesaProponer(c.d.id, x.numero, Number(v)), E2(`${n} ya ve la hora que le propones.`, `${n} now sees the time you suggest.`), () => c.setUi({ [k]: null })) },
+      { l: E2("Volver", "Back"), v: "secondary", icon: null, off: c.pending, onClick: () => c.setUi({ [k]: null }) }] },
+  ];
+}
+const accionesPend = (c: Ctx, x: { numero: string; who: string }) => [
   { l: c.E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "confirmar") },
-  { l: c.E2("Otra hora", "Other time"), v: "secondary", icon: "clock", off: c.pending, onClick: otra },
+  { l: c.E2("Otra hora", "Other time"), v: "secondary", icon: "clock", off: c.pending, onClick: () => paso(c, x, "otra") },
   { l: c.E2("No hay mesa", "No table"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, x, "nohay") },
 ];
 
 /* Fila de una reservación (reqRow k='rsv'): pendiente con Confirmar / Otra hora / No hay mesa; las demás con su etiqueta. */
 export function rsvRow(c: Ctx, x: FilaMesa, conActs = true): Fila {
-  const { E2, es } = c, tg = x.chg ? [E2("PIDE CAMBIO", "CHANGE ASKED"), "action"] as const : x.prop && x.st === "ok" ? [E2("ESPERA RESPUESTA", "AWAITING REPLY"), "action"] as const : TG(E2)[x.st];
+  const { E2, es } = c, tg = x.chg ? [E2("PIDE CAMBIO", "CHANGE ASKED"), "action"] as const : TG(E2)[x.st];
   return {
     icon: "restaurant", t: `${E2("Reservación", "Reservation")} #${x.numero}`, s: `${x.who} · ${es ? x.s.es : x.s.en}`,
     tag: tg ? tg[0] : null, tone: tg ? tg[1] : "neutral", chev: !conActs || x.chg, onClick: () => c.det(`rsv:${x.numero}`),
     acts: conActs && x.st === "pend" ? accionesPend(c, x) : undefined, bd: x.st === "pend" || x.chg ? "1.5px solid var(--tl-ink)" : undefined,
   };
 }
+/* C-11a (S12) · Los que tocaron «Avísame si se libera»: cuántos, para qué hora y para cuántas personas. No hay nada que contestar: la mesa que se libera se le ofrece sola al primero. */
+const grupos = (E2: Ctx["E2"], n: number) => (n === 1 ? E2("1 espera", "1 waiting") : E2(`${n} esperan`, `${n} waiting`));
+export function esperanBloques(c: Ctx): Bloque[] {
+  const { E2 } = c, L = c.rsv?.esperan ?? [];
+  if (!L.length) return [];
+  return [{ type: "rows", k: E2("ESPERAN QUE SE LIBERE UNA MESA", "WAITING FOR A TABLE TO OPEN UP"), items: L.map((x) => ({
+    icon: "clock", t: `${diaL(c, x.ymd, x.dia)} · ${hora(x.h)}`, compact: true, chev: false,
+    s: [`${x.p} ${x.p === 1 ? E2("persona", "guest") : E2("personas", "guests")}`, x.guardadas ? E2(`${x.guardadas} con la mesa guardada por unos minutos`, `${x.guardadas} with a table held for a few minutes`) : null].filter(Boolean).join(" · "),
+    tag: x.esperan ? grupos(E2, x.esperan) : null, tone: "action" as const })) },
+    { type: "note", tone: "info", icon: "calendar", t: E2("No tienes que hacer nada: si cancelan una mesa a esa hora o agregas mesas, se la ofrecemos al primero de la fila.", "Nothing to do: if a table at that time is cancelled or you add tables, we offer it to the first in line.") }];
+}
 /* Para Hoy: las que esperan respuesta y las de hoy (confirmadas, sentados, otra hora propuesta). */
 export function hoyMesas(c: Ctx): { pend: Fila[]; agenda: Fila[] } {
   const V = c.rsv?.vivas ?? [];
-  return { pend: V.filter((x) => x.st === "pend" || x.chg).map((x) => rsvRow(c, x)), agenda: V.filter((x) => x.dia === 0 && ["ok", "in", "alt"].includes(x.st)).map((x) => rsvRow(c, x, false)) };
+  return { pend: V.filter((x) => x.st === "pend" || x.chg).map((x) => rsvRow(c, x)), agenda: [...V.filter((x) => x.dia === 0 && ["ok", "in", "alt"].includes(x.st)).map((x) => rsvRow(c, x, false)), ...hoyEsperan(c)] };
 }
 
-/* 24 dic (CIT-3) · Proponer el día y la hora que elige el restaurante, retirar esa propuesta o cancelar la reservación confirmada. Qué se puede lo dice el servidor
-   (x.salidas); aquí solo se enseña y se manda. Las mismas piezas que en las citas (Citas.tsx › salidasCita). */
-type HorasOk = Extract<HorasMesaNegocio, { dias: unknown }>;
-type Det = NonNullable<NonNullable<RsvPanel["det"]>>;
-const mesaAb = (c: Ctx, x: Det) => (c.ui.salNum === x.numero ? (c.ui.salAb as "hora" | "cx" | undefined) : undefined);
-const mesaCerrar = (c: Ctx) => c.setUi({ salAb: undefined, salH: null, salM: null, salT: "" });
-function mesaHoras(c: Ctx, x: Det, dia: number) {
-  c.setUi({ salDia: dia, salM: null });
-  void c.run(async () => {
-    const r = await mesaHorasNuevas(c.d.id, x.numero, dia);
-    return r && "dias" in r ? { ok: true as const, horas: r } : { ok: false as const, mensaje: r && "no" in r ? r.no : { es: "Esta reservación ya cambió.", en: "This reservation already changed." } };
-  }, undefined, (r: { horas: HorasOk }) => c.setUi({ salH: { dia, ...r.horas }, salM: null }));
-}
-function mesaAbrir(c: Ctx, x: Det, k: "hora" | "cx") {
-  const ab = mesaAb(c, x);
-  c.setUi({ salNum: x.numero, salAb: ab === k ? undefined : k, salH: null, salM: null, salT: "" });
-  if (k === "hora" && ab !== k && x.salidas?.proponer.puede) mesaHoras(c, x, Math.max(0, x.dia));
-}
-function elegirMesa(c: Ctx, x: Det): Bloque[] {
-  const { E2, es, d } = c, S = x.salidas, n = x.quien.split(" ")[0]!, out: Bloque[] = [], conf = x.st === "ok";
-  if (!S || mesaAb(c, x) !== "hora") return out;
-  if (!S.proponer.puede) return [{ type: "note", tone: "warn", icon: "info", t: S.proponer.no ? (es ? S.proponer.no.es : S.proponer.no.en) : "" }];
-  const H = c.ui.salH as (HorasOk & { dia: number }) | null | undefined, m = c.ui.salM as number | null | undefined;
-  if (!H) return out;
-  const dia = (c.ui.salDia as number | undefined) ?? H.dia, listo = H.dia === dia, libres = listo ? H.sl.filter((z) => z.free) : [], el = libres.find((z) => z.m === m), delDia = H.dias.find((z) => z.i === H.dia);
-  out.push({ type: "chips", k: E2("DÍA", "DAY"), items: H.dias.filter((z) => !z.off || z.i === H.dia).map((z) => ({ l: diaL(c, z.ymd, z.i), v: z.i === dia ? "selected" : "filter", onClick: () => mesaHoras(c, x, z.i) })) });
-  // Mientras llegan las horas del día tocado no se enseñan las del anterior.
-  if (libres.length) out.push({ type: "chips", k: E2("HORA", "TIME"), items: libres.map((z) => ({ l: `${hora(z.m)}${z.area !== x.area ? ` · ${areaL(c, z.area)}` : ""}`, v: z.m === m ? "selected" : "filter", onClick: () => c.setUi({ salM: z.m }) })) });
-  else if (listo) out.push({ type: "note", tone: "info", t: E2("No queda mesa para ese grupo ese día. Elige otro.", "No table left for that group that day. Pick another.") });
-  out.push({ type: "note", tone: "info", t: conf ? E2(`La reservación sigue a su hora mientras ${n} contesta.`, `The reservation keeps its time while ${n} answers.`) : E2(`La hora que pidió ${n} queda libre y le guardas la que propones mientras contesta. Si no contesta, la solicitud se cierra.`, `The time ${n} asked for opens up and you hold the one you propose while they answer. If they do not reply, the request closes.`) });
-  if (el && delDia) out.push({ type: "acts", items: [{ l: E2(`Proponer ${diaL(c, delDia.ymd, delDia.i).toLowerCase()} · ${hora(el.m)}`, `Propose ${diaL(c, delDia.ymd, delDia.i)} · ${hora(el.m)}`), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => mesaProponer(d.id, x.numero, H.dia, el.m), E2(`${n} ya ve la hora que le propones.`, `${n} now sees the time you suggest.`), () => mesaCerrar(c)) }] });
-  return out;
-}
-function salidasMesa(c: Ctx, x: Det): Bloque[] {
-  const { E2, d } = c, S = x.salidas, n = x.quien.split(" ")[0]!, ab = mesaAb(c, x), out: Bloque[] = [];
-  if (!S || x.st !== "ok") return out;
-  if (S.retirar) out.push({ type: "acts", items: [{ l: E2("Retirar la propuesta", "Withdraw the proposal"), v: "secondary", icon: null, off: c.pending, onClick: () => c.run(() => mesaRetirar(d.id, x.numero), E2("Retirada: la reservación sigue a su hora.", "Withdrawn: the reservation keeps its time."), () => mesaCerrar(c)) }] });
-  if (!S.cancelar) return out;
-  out.push({ type: "acts", items: [
-    { l: E2("Proponer otra hora", "Propose another time"), v: ab === "hora" ? "primary" : "secondary", icon: null, off: c.pending, onClick: () => mesaAbrir(c, x, "hora") },
-    { l: E2("Cancelar reservación", "Cancel reservation"), v: ab === "cx" ? "primary" : "secondary", icon: null, off: c.pending, onClick: () => mesaAbrir(c, x, "cx") }] });
-  out.push(...elegirMesa(c, x));
-  if (ab === "cx") {
-    const motivo = (c.ui.salT as string | undefined) ?? "";
-    out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`Se le avisa a ${n} y la mesa queda libre. Una mesa no lleva depósito: no hay nada que devolver.`, `${n} is told and the table opens up. A table has no deposit: there is nothing to refund.`) },
-      { type: "field", area: true, rows: 3, max: 200, k: E2("MOTIVO · LO LEE EL CLIENTE", "REASON · THE CLIENT READS IT"), val: motivo, count: `${motivo.length}/200`, onChange: (v) => c.setUi({ salT: v.slice(0, 200) }) },
-      { type: "acts", items: [
-        { l: E2("Sí, cancelar la reservación", "Yes, cancel reservation"), v: "danger", icon: "close", off: c.pending || motivo.trim().length < 4, onClick: () => c.run(() => mesaCancelar(d.id, x.numero, motivo), E2(`Reservación cancelada. ${n} ya lo sabe.`, `Reservation cancelled. ${n} knows.`), () => mesaCerrar(c)) },
-        { l: E2("No, mantenerla", "No, keep it"), v: "secondary", icon: null, onClick: () => mesaCerrar(c) }] });
-  }
-  return out;
+function hoyEsperan(c: Ctx): Fila[] {
+  const { E2 } = c, L = (c.rsv?.esperan ?? []).filter((x) => x.dia === 0 && x.esperan), n = L.reduce((m, x) => m + x.esperan, 0);
+  return n ? [{ icon: "clock", t: E2("Esperan que se libere una mesa hoy", "Waiting for a table to open up today"), s: [...new Set(L.map((x) => hora(x.h)))].slice(0, 4).join(" · "), tag: grupos(E2, n), tone: "action", chev: true, onClick: () => c.nav(`/panel/${c.d.id}/clientes?t=rsv`) }] : [];
 }
 
 /* Detalle de una reservación (detBlocks k='rsv'). */
@@ -141,37 +136,63 @@ export function rsvDetalle(c: Ctx): Sec {
   const extra = [x.occ ? { icon: "star", t: E2("Ocasión", "Occasion"), s: OCC(es)[x.occ] } : null, x.needs.length ? { icon: "users", t: E2("Necesitan", "Needs"), s: x.needs.map((k) => (NEED(es)[k])).join(" · ") } : null]
     .filter(Boolean).map((r) => ({ ...r!, compact: true, chev: false } as Fila));
   if (extra.length) out.push({ type: "rows", k: E2("DETALLE", "DETAIL"), items: extra });
-  if (x.alt) {
-    const cd = diaL(c, x.alt.ymd, x.alt.dia), sigue = x.st === "ok";
-    out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Propusiste ${cd.toLowerCase()} · ${hora(x.alt.h)} · ${areaL(c, x.alt.area)}. ${sigue ? "La reservación sigue a su hora mientras el cliente contesta. " : ""}Tiene ${hastaEl(x.alt.hasta, true)} para responder.`, `You proposed ${cd} · ${hora(x.alt.h)} · ${areaL(c, x.alt.area)}. ${sigue ? "The reservation keeps its time while the client answers. " : ""}They have ${hastaEl(x.alt.hasta, false)} to reply.`) });
-    if (x.salidas?.noHay) out.push({ type: "acts", pt: "4px", items: [{ l: E2("No hay mesa", "No table"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, who, "nohay") }] });
-  }
-  if (x.cxNeg) out.push({ type: "note", tone: "ink", icon: "close", t: x.motivoNeg ? E2(`Cancelaste: «${x.motivoNeg}».`, `You cancelled: “${x.motivoNeg}”.`) : E2("La cancelaste tú.", "You cancelled it.") });
+  if (x.st === "alt" && x.alt) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Propusiste las ${hora(x.alt.h)} · ${areaL(c, x.alt.area)}. El cliente tiene hasta las ${x.alt.hasta} para responder.`, `You proposed ${hora(x.alt.h)} · ${areaL(c, x.alt.area)}. The client has until ${x.alt.hasta} to reply.`) });
   if (x.chg?.st === "pend") {
     // El cliente pidió cambiar su reservación confirmada (compuesto: el diseño no trae este lado). La actual sigue en pie.
     const n = x.quien.split(" ")[0], PC = `${x.chg.p} ${x.chg.p === 1 ? E2("persona", "guest") : E2("personas", "guests")}`;
     const min1 = (t: string) => (es ? t.charAt(0).toLowerCase() + t.slice(1) : t), nuevo = `${min1(diaL(c, x.chg.ymd, x.chg.dia))} · ${hora(x.chg.h)}`, actual = min1(cuando);
     out.push({ type: "note", tone: "warn", icon: "calendar", t: E2(
-      `${n} pide cambiarla a ${nuevo} · ${PC} · ${areaL(c, x.chg.area)}. Si no puedes, su reservación de ${actual} sigue en pie.${x.chg.hasta ? ` Responde antes de las ${x.chg.hasta}.` : ""}`,
-      `${n} asks to move it to ${diaL(c, x.chg.ymd, x.chg.dia)} · ${hora(x.chg.h)} · ${PC} · ${areaL(c, x.chg.area)}. If you can't, the ${cuando} reservation stands.${x.chg.hasta ? ` Reply by ${x.chg.hasta}.` : ""}`) });
+      `${n} pide cambiarla a ${nuevo} · ${PC} · ${areaL(c, x.chg.area)}. Si no puedes, su reservación de ${actual} sigue en pie.${x.chg.hasta ? ` Responde ${antesDe(x.chg.hasta, true)}.` : ""}`,
+      `${n} asks to move it to ${diaL(c, x.chg.ymd, x.chg.dia)} · ${hora(x.chg.h)} · ${PC} · ${areaL(c, x.chg.area)}. If you can't, the ${cuando} reservation stands.${x.chg.hasta ? ` Reply ${antesDe(x.chg.hasta, false)}.` : ""}`) });
     out.push({ type: "acts", pt: "4px", items: [
       { l: E2("Aceptar el cambio", "Accept the change"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => mesaCambio(c.d.id, x.numero, "aceptar"), E2(`${n} ya ve su mesa nueva.`, `${n} now sees the new table.`)) },
       { l: E2("No se puede", "Can't"), v: "secondary", icon: null, off: c.pending, onClick: () => c.run(() => mesaCambio(c.d.id, x.numero, "rechazar"), E2(`${n} ya sabe que su reservación sigue como estaba.`, `${n} now knows the reservation stays as it was.`)) }] });
   }
+  out.push(...garantiaMesa(c, x));
   if (x.tl.length) out.push({ type: "timeline", k: E2("HISTORIAL", "HISTORY"), items: x.tl.map((t, i) => ({ t: es ? t.t.es : t.t.en, s: t.at, now: i === x.tl.length - 1 && x.st !== "pend" }))
     .concat(x.st === "pend" ? [{ t: E2("Tu respuesta", "Your reply"), s: E2("AHORA", "NOW"), now: false, future: true } as never] : []) });
   if (x.st === "pend") {
-    out.push({ type: "acts", pt: "4px", items: accionesPend(c, who, () => mesaAbrir(c, x, "hora")) }, ...elegirMesa(c, x));
-    out.push({ type: "note", tone: "info", t: E2(`Sin depósito. Con «Otra hora» eliges el día y la hora que le propones. Si no respondes antes de las ${x.responde ?? "—"}, se cierra sola.`, `No deposit. With “Other time” you pick the day and time you propose. If you do not reply by ${x.responde ?? "—"}, it closes on its own.`) });
+    out.push({ type: "acts", pt: "4px", items: accionesPend(c, who) });
+    out.push({ type: "note", tone: "info", t: E2(`${x.gar ? "" : "Sin depósito. "}«Otra hora» le propone la hora libre más cercana. Si no respondes ${x.responde ? antesDe(x.responde, true) : "a tiempo"}, se cierra sola.`, `${x.gar ? "" : "No deposit. "}“Other time” suggests the nearest free time. If you do not reply ${x.responde ? antesDe(x.responde, false) : "in time"}, it closes on its own.`) });
   }
   const yaPuede = x.minutosFaltan < -x.hold; // minutosFaltan redondea hacia abajo: con «<» el botón nunca se enciende antes que el servidor
   if (x.st === "ok" && x.dia <= 0) out.push({ type: "acts", items: [
     { l: E2("Llegaron · en su mesa", "Arrived · seated"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "llegaron") },
     { l: E2("No llegaron", "No-show"), v: "secondary", icon: null, off: c.pending || !yaPuede, onClick: () => paso(c, who, "nollegaron") }] });
   if (x.st === "ok" && x.dia <= 0 && !yaPuede) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`«No llegaron» se puede marcar desde las ${hora(x.h + x.hold)} (le guardas la mesa ${x.hold} min).`, `“No-show” can be marked from ${hora(x.h + x.hold)} (you hold the table ${x.hold} min).`) });
-  out.push(...salidasMesa(c, x));
   if (x.st === "in") out.push({ type: "acts", items: [{ l: E2("Se fueron · mesa libre", "Left · table free"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "sefueron") }] });
+  // C-11a · «No llegaron» se corrige (un toque de más, o el cliente dice que sí vino) durante 7 días.
+  if (x.st === "nos" && x.corrige) {
+    if (x.siFuimos === "dicho") out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${x.quien.split(" ")[0]} dice que sí vino. Si fue así, corrígelo; si no, escríbele.`, `${x.quien.split(" ")[0]} says they did come. If so, correct it; if not, message them.`) });
+    out.push({ type: "acts", items: [{ l: E2("Sí vinieron", "They did come"), v: x.siFuimos === "dicho" ? "primary" : "secondary", icon: "check", off: c.pending, onClick: () => paso(c, who, "sivinieron") }] });
+  }
+  const msg = escribirle(c, x.numero);
+  if (msg) out.push({ type: "acts", items: [msg] });
+  if (x.prop) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Le propusiste pasarla a las ${hora(x.prop.h)} · ${areaL(c, x.prop.area)}. Tiene hasta las ${x.prop.hasta} para contestar; mientras tanto, su mesa sigue en pie.`, `You suggested moving it to ${hora(x.prop.h)} · ${areaL(c, x.prop.area)}. They have until ${x.prop.hasta} to reply; meanwhile, their table stands.`) });
+  if (x.st === "ok") out.push(...otraHora(c, who, x.horas));
+  if (x.st === "ok" && !yaPuede) out.push(...cancelarMesa(c, who));
   return { blocks: out, ed: null };
+}
+
+/* C-11a · La garantía de esta mesa: cuánto es, en qué va y «Quitar el cargo» (nunca la tarjeta del cliente). */
+function garantiaMesa(c: Ctx, x: NonNullable<NonNullable<Ctx["rsv"]>["det"]>): Bloque[] {
+  const { E2 } = c, g = x.gar;
+  if (!g) return [];
+  const cobros = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("pay"); // devolver lo cobrado es de quien maneja Cobros (lo decide el servidor)
+  const m = usd(g.monto), n = x.quien.split(" ")[0];
+  const [tone, t]: ["info" | "warn", string] = g.st === "active" ? ["info", E2(`Garantía de ${m} (${x.p} ${x.p === 1 ? "persona" : "personas"}). No se ha cobrado nada: solo se cobra si no llegan o si cancelan después de ${hastaEl(g.gratisHasta, true).replace(/^hasta /, "")}.`, `Guarantee of ${m} (${x.p} ${x.p === 1 ? "guest" : "guests"}). Nothing was charged: only if they do not show up or cancel after ${hastaEl(g.gratisHasta, false).replace(/^until /, "")}.`)]
+    : g.st === "due" ? ["warn", E2(`Garantía de ${m}: ${n} tiene 48 horas para contestar.${g.cobraDesde ? ` No se cobra ${antesDe(g.cobraDesde, true)}.` : ""}`, `Guarantee of ${m}: ${n} has 48 hours to reply.${g.cobraDesde ? ` It is not charged ${antesDe(g.cobraDesde, false)}.` : ""}`)]
+    : g.st === "disputed" ? ["warn", E2(`${n} no está de acuerdo con el cargo de ${m}. Está detenido mientras lo mira To’Latino. Si tiene razón, quítalo tú.`, `${n} disagrees with the ${m} charge. It is on hold while To’Latino reviews it. If they are right, remove it yourself.`)]
+    : g.st === "charging" ? ["info", E2(`Se está cobrando la garantía de ${m}.`, `The ${m} guarantee is being charged.`)]
+    : g.st === "charged" ? ["info", E2(`Se cobró la garantía de ${m}.${g.devuelto ? ` To’Latino devolvió ${usd(g.devuelto)} al cliente.` : ""} Va en tu próximo pago.`, `The ${m} guarantee was charged.${g.devuelto ? ` To’Latino refunded ${usd(g.devuelto)} to the customer.` : ""} It goes in your next payout.`)]
+    : g.st === "failed" ? ["warn", E2(`El banco no aceptó el cargo de ${m}. No se vuelve a intentar.`, `The bank declined the ${m} charge. It is not tried again.`)]
+    : g.st === "owed_back" ? ["info", E2(`La garantía de ${m} va de vuelta completa al cliente.`, `The ${m} guarantee is on its way back in full to the client.`)]
+    : g.st === "refunded" ? ["info", E2(`La garantía de ${m} se devolvió completa.`, `The ${m} guarantee was refunded in full.`)]
+    : ["info", E2("Garantía sin cargo.", "Guarantee released with no charge.")];
+  const quita = g.st === "due" || g.st === "disputed" || g.st === "charging" || (g.st === "charged" && cobros), cobrada = g.st === "charged";
+  return [{ type: "note", tone, icon: "card", t },
+    ...(quita ? [{ type: "acts" as const, items: [{ l: cobrada ? E2(`Devolver ${usd(g.monto - g.devuelto)}`, `Refund ${usd(g.monto - g.devuelto)}`) : E2("Quitar el cargo", "Remove the charge"), v: "secondary" as const, icon: null, off: c.pending,
+      onClick: () => c.run(() => mesaPerdonar(c.d.id, x.numero), cobrada ? E2(`${n} recibe ${usd(g.monto - g.devuelto)} de vuelta.`, `${n} gets ${usd(g.monto - g.devuelto)} back.`) : E2(`Quitaste el cargo. ${n} ya lo sabe.`, `You removed the charge. ${n} has been told.`)) }] }] : [])];
 }
 
 /* Clientes · pestañas Pedidos / Reservaciones (con cuántas esperan respuesta). */
@@ -195,6 +216,7 @@ export function clientesMesas(c: Ctx): (Bloque | null)[] {
     if (p.antes) s.set("antes", p.antes);
     c.nav(`/panel/${c.d.id}/clientes?${s}`);
   };
+  if (!q) out.push(...esperanBloques(c));
   if (!L || !L.cuentas || (!L.cuentas.all && !q)) {
     out.push({ type: "empty", icon: "restaurant", t: E2("Aún no hay reservaciones", "No reservations yet"), s: E2("Cuando alguien reserve una mesa desde tu página, aparece aquí.", "When someone books a table from your page, it shows up here.") });
     return out;
@@ -214,7 +236,7 @@ export function clientesMesas(c: Ctx): (Bloque | null)[] {
 export function rsvLine(c: Ctx): string {
   const { E2 } = c, a = c.rsv?.aj;
   if (!a) return "";
-  if (!a.pro) return E2("Pro · la gente reserva mesa desde tu página", "Pro · people book a table from your page");
+  if (!a.pro) return siVendePro(c, E2("Pro · la gente reserva mesa desde tu página", "Pro · people book a table from your page"));
   if (a.admOff) return E2("Pausadas por To’Latino", "Paused by To’Latino");
   if (!a.on) return E2("Apagadas · no salen en tu página", "Off · not on your page");
   const on = AREAS.filter(([k]) => a.s.areas[k]?.on && SZ.some((z) => (a.s.areas[k]!.t[z] ?? 0) > 0));
@@ -225,20 +247,20 @@ export function rsvLine(c: Ctx): string {
 /* Lo que vendes › Reservaciones (Panel v2 · k='rsv'). */
 type FormR = {
   ar: Record<string, { on: boolean; t: Record<number, number> }>; join: boolean; joinMax: number; walk: number; dur: number; days: number[];
-  sv: Record<"almuerzo" | "cena", { on: boolean; f: number; t: number }>; auto: boolean; tol: number; cxH: number; minH: number; maxD: number; resp: number;
+  sv: Record<"almuerzo" | "cena", { on: boolean; f: number; t: number }>; auto: boolean; tol: number; cxH: number; minH: number; maxD: number; resp: number; gOn: boolean; gMonto: number; gDesde: number;
 };
 export function reservasModBloques(c: Ctx): Sec {
   const { E2, es, d } = c, a = c.rsv?.aj;
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: E2("Reservaciones", "Reservations"), s: E2("Mesas, turnos y reglas: la gente reserva desde tu página y tú confirmas.", "Tables, shifts and rules: people book from your page and you confirm."), onBack: () => c.go("mod") }];
   if (!a) return { blocks: out, ed: null };
   if (!a.pro) {
-    out.push({ type: "lock", t: E2("Reservaciones es de Pro", "Reservations is Pro"), s: E2("Con Pro, la gente reserva mesa desde tu página: eliges tus mesas, turnos y reglas, y confirmas cada una.", "With Pro, people book a table from your page: you set your tables, shifts and rules, and confirm each one."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
+    out.push(candadoPro(c, E2("Reservaciones es de Pro", "Reservations is Pro"), E2("Con Pro, la gente reserva mesa desde tu página: eliges tus mesas, turnos y reglas, y confirmas cada una.", "With Pro, people book a table from your page: you set your tables, shifts and rules, and confirm each one.")));
     return { blocks: out, ed: null };
   }
   const s0 = a.s, abiertos = new Set(a.abiertos);
   const base: FormR = {
     ar: Object.fromEntries(AREAS.map(([k]) => [k, { on: !!s0.areas[k]?.on, t: Object.fromEntries(SZ.map((z) => [z, s0.areas[k]?.t[z] ?? 0])) }])), join: s0.join, joinMax: s0.joinMax, walk: s0.walk, dur: s0.dur,
-    days: s0.days ?? [...abiertos], sv: { almuerzo: { ...s0.periods.almuerzo! }, cena: { ...s0.periods.cena! } }, auto: s0.auto, tol: s0.hold, cxH: s0.cxH, minH: s0.minH, maxD: s0.maxD, resp: s0.reply,
+    days: s0.days ?? [...abiertos], sv: { almuerzo: { ...s0.periods.almuerzo! }, cena: { ...s0.periods.cena! } }, auto: s0.auto, tol: s0.hold, cxH: s0.cxH, minH: s0.minH, maxD: s0.maxD, resp: s0.reply, gOn: s0.gar.on, gMonto: s0.gar.monto, gDesde: s0.gar.desde,
   };
   const F = c.form<FormR>(`rsv:${d.id}`, base), v = F.d;
   const tot = (k: string) => SZ.reduce((n, z) => n + (+v.ar[k]!.t[z]! || 0), 0), seats = (k: string) => SZ.reduce((n, z) => n + z * (+v.ar[k]!.t[z]! || 0), 0);
@@ -299,6 +321,8 @@ export function reservasModBloques(c: Ctx): Sec {
     }) });
   }
 
+  out.push(...esperanBloques(c), ...filaAjusteBloques(c));
+
   // Mesas por área (rvar + mesas por tamaño).
   out.push({ type: "group", k: E2("MESAS POR ÁREA", "TABLES BY AREA"), first: !V.length });
   const abierta = c.ui.rsvA !== undefined ? c.ui.rsvA : onA[0]?.[0] ?? null;
@@ -356,7 +380,7 @@ export function reservasModBloques(c: Ctx): Sec {
   const arL = (x: string) => (x === "all" ? E2("todas las áreas", "all areas") : areaL(c, x));
   out.push({ type: "group", k: E2("DÍAS SIN RESERVACIONES", "DAYS WITHOUT BOOKINGS"), link: bk ? E2("Cancelar", "Cancel") : E2("Agregar", "Add"), onLink: () => c.setUi({ rsvBk: bk ? null : { d: 1, sv: "all", ar: "all" } }) });
   if (a.blk.length) out.push({ type: "rows", items: a.blk.map((b) => ({ key: b.id, icon: "ban", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)", compact: true, chev: false, t: diaL(c, b.day, b.dia), s: `${svL(b.period)} · ${arL(b.area)}`,
-    acts: [{ l: E2("Quitar", "Remove"), v: "soft", icon: "trash", off: c.pending, onClick: () => c.guardaHorario((h) => reservasBloqueo(d.id, { quitar: b.id }, h), E2("Se abrió otra vez para reservar.", "Open for booking again.")) }] })) });
+    acts: [{ l: E2("Quitar", "Remove"), v: "soft", icon: "trash", off: c.pending, onClick: () => c.run(() => reservasBloqueo(d.id, { quitar: b.id }), E2("Se abrió otra vez para reservar.", "Open for booking again.")) }] })) });
   else if (!bk) out.push({ type: "note", tone: "info", icon: "calendar", t: E2("Para un evento privado, un feriado o mal tiempo en la terraza: cierra un día, un turno o un área.", "For a private event, a holiday or bad weather on the patio: close a day, a shift or an area.") });
   if (bk) {
     const setK = (p: Partial<typeof bk>) => c.setUi({ rsvBk: { ...bk, ...p } });
@@ -364,7 +388,7 @@ export function reservasModBloques(c: Ctx): Sec {
     out.push({ type: "chips", k: E2("TURNO", "SHIFT"), items: ["all", ...svOn].map((x) => ({ l: svL(x), v: bk.sv === x ? "selected" : "filter", onClick: () => setK({ sv: x }) })) });
     if (onA.length > 1) out.push({ type: "chips", k: E2("ÁREA", "AREA"), items: ["all", ...onA.map((z) => z[0])].map((x) => ({ l: x === "all" ? E2("Todas", "All") : areaL(c, x), v: bk.ar === x ? "selected" : "filter", onClick: () => setK({ ar: x }) })) });
     out.push({ type: "acts", items: [{ l: `${E2("Cerrar ", "Close ")}${diaL(c, masDias(a.hoy, bk.d), bk.d).toLowerCase()}`, v: "primary", icon: "ban", off: c.pending,
-      onClick: () => c.guardaHorario((h) => reservasBloqueo(d.id, { dia: masDias(a.hoy, bk.d), turno: bk.sv, area: bk.ar }, h), E2("Cerrado para reservar. Tu página ya no lo ofrece.", "Closed for booking. Your page no longer offers it."), () => c.setUi({ rsvBk: null }), true) }] });
+      onClick: () => c.run(() => reservasBloqueo(d.id, { dia: masDias(a.hoy, bk.d), turno: bk.sv, area: bk.ar }), E2("Cerrado para reservar. Tu página ya no lo ofrece.", "Closed for booking. Your page no longer offers it."), () => c.setUi({ rsvBk: null })) }] });
   }
 
   // Reglas.
@@ -372,13 +396,23 @@ export function reservasModBloques(c: Ctx): Sec {
   out.push({ type: "group", k: E2("REGLAS", "RULES") }, { type: "rows", items: [{ icon: "check", t: E2("Confirmar al instante si hay mesa", "Confirm instantly if a table is free"),
     s: v.auto ? E2("El cliente recibe la mesa confirmada sin esperar tu respuesta.", "The client gets the table confirmed without waiting for you.") : E2("Apagado: tú confirmas cada una. Recomendado.", "Off: you confirm each one. Recommended."), tgOn: v.auto, onTg: () => F.set({ auto: !v.auto }), chev: false }] },
     chips(E2("TE GUARDAN LA MESA", "TABLE HELD FOR"), "tol", [[10, "10 min"], [15, "15 min"], [20, "20 min"], [30, "30 min"]], E2("DESPUÉS DE LA HORA", "PAST THE TIME")),
-    chips(E2("AVISO PARA CANCELAR O CAMBIAR", "NOTICE TO CANCEL OR CHANGE"), "cxH", [[1, E2("1 h antes", "1 h before")], [2, E2("2 h antes", "2 h before")], [4, E2("4 h antes", "4 h before")], [24, E2("1 día antes", "1 day before")]], E2("DESPUÉS ES TARDÍA · SIN CARGO", "AFTER THAT IT IS LATE · NO CHARGE")),
+    chips(E2("AVISO PARA CANCELAR O CAMBIAR", "NOTICE TO CANCEL OR CHANGE"), "cxH", [[1, E2("1 h antes", "1 h before")], [2, E2("2 h antes", "2 h before")], [4, E2("4 h antes", "4 h before")], [24, E2("1 día antes", "1 day before")]], v.gOn && a.garPuede ? E2("DESPUÉS ES TARDÍA · CON GARANTÍA, HAY CARGO", "AFTER THAT IT IS LATE · CHARGED IF GUARANTEED") : E2("DESPUÉS ES TARDÍA · SIN CARGO", "AFTER THAT IT IS LATE · NO CHARGE")),
     chips(E2("RESERVAN CON AL MENOS", "BOOKED AT LEAST"), "minH", [[1, E2("1 h antes", "1 h ahead")], [2, E2("2 h antes", "2 h ahead")], [24, E2("1 día antes", "1 day ahead")]]),
     chips(E2("HASTA CUÁNTO ANTES", "HOW FAR AHEAD"), "maxD", [[7, E2("1 semana", "1 week")], [14, E2("2 semanas", "2 weeks")], [30, E2("1 mes", "1 month")]]));
   if (!v.auto) out.push(chips(E2("RESPONDES EN UNOS", "YOU REPLY IN ABOUT"), "resp", [[10, "10 min"], [15, "15 min"], [30, "30 min"]], E2("LO VE EL CLIENTE", "THE CLIENT SEES IT")));
+  // C-11a · Tarjeta en garantía: solo si To'Latino la abrió en su ciudad (o si quedó activada, para poder apagarla).
+  const gOk = a.garPuede && (a.garTarjeta || v.gOn);
+  if (a.garPuede || v.gOn) {
+    out.push({ type: "group", k: E2("TARJETA EN GARANTÍA", "CARD AS A GUARANTEE") }, { type: "rows", items: [{ icon: "card", t: E2("Pedir una tarjeta a los grupos grandes", "Ask larger groups for a card"),
+      s: !gOk ? E2("Primero activa el pago con tarjeta en Cobros.", "First turn on card payments in Payments.") : v.gOn ? E2("No se cobra al reservar. Solo si no llegan o cancelan tarde, y 48 horas después de avisarles.", "Nothing is charged when booking. Only if they do not show up or cancel late, and 48 hours after telling them.") : E2("Apagada: las mesas se reservan sin tarjeta.", "Off: tables are booked without a card."),
+      tgOn: v.gOn, onTg: () => { if (gOk || v.gOn) F.set({ gOn: !v.gOn }); else c.toast(E2("Primero activa el pago con tarjeta en Cobros.", "First turn on card payments in Payments.")); }, chev: false }] });
+    if (v.gOn) out.push(chips(E2("CUÁNTO POR PERSONA", "HOW MUCH PER PERSON"), "gMonto", [500, 1000, 1500, 2000, 2500].map((n) => [n, `$${n / 100}`] as [number, string]), E2("HASTA $25", "UP TO $25")),
+      chips(E2("DESDE CUÁNTAS PERSONAS", "FROM HOW MANY GUESTS"), "gDesde", [[1, E2("Todas las mesas", "Every table")], [4, "4"], [6, "6"], [8, "8"], [10, "10"]]),
+      { type: "note", tone: "info", icon: "info", t: E2("Si tú cancelas, cambias la hora o marcas «Sí vinieron», no hay cargo. También puedes quitar el cargo cuando quieras, y si ya se cobró, se devuelve completo. «No llegaron» cuenta solo si lo marcas en las 48 horas siguientes a la reservación.", "If you cancel, change the time or mark “They did come”, there is no charge. You can also remove the charge at any time, and if it was already charged, it is refunded in full. “No-show” only counts if you mark it within 48 hours of the reservation.") });
+  }
   out.push({ type: "rows", k: E2("ASÍ LO VE EL CLIENTE", "HOW THE CLIENT SEES IT"), items: ([
     ["users", E2(`Grupos de 1 a ${mx}. Más, como evento privado.`, `Groups of 1 to ${mx}. More, as a private event.`)],
-    ["dollar", E2("Sin depósito ni cargo por reservar.", "No deposit or charge to book.")],
+    ["dollar", v.gOn && gOk ? E2(`${v.gDesde > 1 ? `Desde ${v.gDesde} personas, se` : "Se"} pide una tarjeta en garantía: $${v.gMonto / 100} por persona, solo si no llegan o cancelan tarde.`, `${v.gDesde > 1 ? `From ${v.gDesde} guests, a` : "A"} card is kept as a guarantee: $${v.gMonto / 100} per person, only if they do not show up or cancel late.`) : E2("Sin depósito ni cargo por reservar.", "No deposit or charge to book.")],
     ["clock", E2(`Te guardan la mesa ${v.tol} minutos después de la hora.`, `They hold your table ${v.tol} minutes past the time.`)],
     ["calendar", E2(`Cambiar o cancelar: gratis hasta ${hl(v.cxH)} antes.`, `Change or cancel for free up to ${hl(v.cxH)} before.`)],
     ["restaurant", E2(`La mesa es tuya por ${durL(v.dur)}.`, `The table is yours for ${durL(v.dur)}.`)],
@@ -388,7 +422,7 @@ export function reservasModBloques(c: Ctx): Sec {
   const miss = [allT ? null : E2("mesas en al menos un área", "tables in at least one area"), svOn.length ? null : E2("al menos un turno", "at least one shift"), v.days.length ? null : E2("al menos un día", "at least one day")].filter(Boolean);
   if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
   if (a.on && !a.admOff) out.push({ type: "acts", items: [{ l: E2("Apagar Reservaciones", "Turn off Reservations"), v: "secondary", icon: null, onClick: () => c.run(() => reservasModulo(d.id, false), E2("Reservaciones apagado.", "Reservations off.")) }] });
-  const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !miss.length, apply: (x: FormR, h) => reservasAjustes(d.id, { ...x, joinMax: Math.max(big || 2, Math.min(20, x.joinMax)), walk: Math.max(0, Math.min(Math.max(0, allT - 1), x.walk)) }, h),
+  const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !miss.length, apply: (x: FormR) => reservasAjustes(d.id, { ...x, joinMax: Math.max(big || 2, Math.min(20, x.joinMax)), walk: Math.max(0, Math.min(Math.max(0, allT - 1), x.walk)) }),
     toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now."), onDone: () => c.setUi({ rsvA: undefined, rsvBk: null }) };
   return { blocks: out, ed };
 }

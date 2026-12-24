@@ -102,8 +102,8 @@ async function publicar(br) {
     for (const p of ['llegue', 'camino', 'nadie']) {
       const k = cita(h, 'hogar', -200, { win: true, dep: 1500 }); rs = await Promise.all([yo(k, 'nollego'), neg(k, p)]);
       const gano = est(k), dev = devs(k);
-      // «Voy en camino» primero y «No llegó» después valen los dos: el resultado es siempre el del cliente.
-      ok(/^cancelled\|(road)?\|no_llego$/.test(gano) ? rs[0]?.ok && dev === '1|1500' && (p === 'camino' || !rs[1]?.ok) : p !== 'camino' && rs[1]?.ok && !rs[0]?.ok && dev === '0|0', `a la vez que «${p}»: gana uno (${gano}) y el dinero va con él (${dev})`);
+      // 24 dic · Desde que el cliente puede marcar «No llegó», el negocio ya no marca que va, que llegó ni que no había nadie: gana siempre el cliente.
+      ok(gano === 'cancelled||no_llego' && rs[0]?.ok && rs[1]?.ok === false && dev === '1|1500', `a la vez que «${p}»: vale lo del cliente (${gano}) y vuelve su dinero (${dev})`);
     }
     const n3 = cita(h, 'hogar', -200, { win: true, dep: 1200 }); bien(await yo(n3, 'cancelar'), 'cancelar'); ok(est(n3) === 'cancelled||no_llego' && pago(n3) === 'refunded|1200', 'pasado ese momento, «Cancelar» da lo mismo');
     const n4 = cita(h, 'hogar', -200, { win: true, dep: 1200, paso: 'road' }); bien(await yo(n4, 'nollego'), 'en camino'); ok(pago(n4) === 'refunded|1200', 'también si dijo «voy en camino» y no llegó');
@@ -137,8 +137,10 @@ async function publicar(br) {
     console.log('6 · Las que nadie marcó');
     const D3 = -3 * 1440, s1 = cita(h, 'hogar', D3, { win: true, dep: 2000 }), s2 = cita(h, 'hogar', D3, { win: true, dep: 2000, pago: 'held', paso: 'road' }), s3 = cita(BAR, '', D3, { dep: 1000, total: 4000, paso: 'live' });
     const s4 = cita(h, 'hogar', D3, { win: true, dep: 2000, paso: 'work' }), s5 = cita(h, 'hogar', -(48 * 60 + 100), { win: true }), s6 = cita(h, 'hogar', D3, { win: true });
+    // KC (24 dic) · Ya preguntadas dos veces y con su plazo cumplido (el camino entero: cita-silencio.cjs). s5 no: todavía le falta.
+    for (const x of [s1, s2, s6]) sql(`update operations set details = details || jsonb_build_object('sm', jsonb_build_object('p1', now() - interval '2 days', 'p2', now() - interval '1 day', 'hasta', now() - interval '1 minute', 'v', 1)) where number = '${x}'`);
     for (const x of [s1, s2, s3, s4, s5]) await c.goto(B + `/cita/${x}`);
-    ok(est(s1) === 'expired|sinmarcar|' && pago(s1) === 'captured|0' && devs(s1) === '0|0' && op(s1, 'total_cents') === '8900', 'sin marcar: se cierra; el depósito cobrado queda como está y no se cobra nada nuevo');
+    ok(est(s1) === 'expired|sinmarcar|' && pago(s1) === 'refunded|2000' && devs(s1) === '1|2000' && op(s1, 'total_cents') === '8900', 'sin marcar: se cierra; el depósito cobrado vuelve una vez y no se cobra nada nuevo');
     ok(est(s2) === 'expired|sinmarcar|' && pago(s2) === 'released|0', 'en camino y con el depósito solo retenido: se suelta');
     ok(op(s3, `status || '|' || status_detail || '|' || total_cents || '|' || (local_paid is null)`) === 'done|done|4000|true' && pago(s3) === 'captured|0', 'Belleza en atención: se cierra con su total, sin decir cómo pagó');
     ok(est(s4) === 'confirmed|work|' && est(s5) === 'confirmed||', 'con el trabajo empezado no se toca; ni antes de 48 h de terminar la franja');

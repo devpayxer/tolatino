@@ -3,6 +3,7 @@
    horas no pide cuenta; enviar sí, y el servidor vuelve a revisar todo (vehículo o casa, opciones, hora, depósito). */
 import { ipCliente, mismoOrigen, yo } from "@/lib/cuenta";
 import { avisarCitaNueva } from "@/lib/citas";
+import { visitaDeCot } from "@/lib/solicitudes";
 import { enviarVisita, esTraslado, horasVisita, type PedidoVisita, type VisitaIn } from "@/lib/visitas";
 import { avisarCambioPedido } from "@/lib/citas-flujo";
 import { cambiarVisita, horasCambio, type HorasCambio, type ResCambio } from "@/lib/visitas-cambio";
@@ -17,8 +18,13 @@ import { dentroDelTope } from "@/lib/topes";
 export async function horasDeVisita(negocio: string, q: PedidoVisita, i: number, tam: string | null, pre?: string | null) {
   const conPre = typeof pre === "string" && /^[PQ]-\d{1,12}$/.test(pre);
   // C-2b · Con un traslado suyo (pre de modo «tr»), las horas son franjas de 2 h para recoger el carro.
-  const tr = conPre ? await esTraslado(db(), (await yo())?.id ?? null, pre) : false;
-  return horasVisita(String(negocio ?? ""), q, Number(i), typeof tam === "string" && /^[csvmd]$/.test(tam) ? tam : null, conPre, tr);
+  const u = conPre ? (await yo())?.id ?? null : null, tr = conPre ? await esTraslado(db(), u, pre) : false;
+  return horasVisita(String(negocio ?? ""), q, Number(i), typeof tam === "string" && /^[csvmd]$/.test(tam) ? tam : null, conPre, tr, await visitaDeCot(db(), u, pre, String(negocio ?? ""), String(q?.svc ?? "")));
+}
+/* H-2 · La hoja del servicio abierta con un presupuesto de Hogar suyo: lo que cuesta esa visita (null = el precio del servicio). */
+// solo lectura
+export async function visitaDelPresupuesto(negocio: string, svc: string, pre: string): Promise<number | null> {
+  return visitaDeCot(db(), (await yo())?.id ?? null, pre, String(negocio ?? ""), String(svc ?? ""));
 }
 export async function pedirVisita(negocio: string, f: VisitaIn) {
   if (!(await mismoOrigen())) return { ok: false as const, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };

@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "./db";
-import { enLugar } from "./encendido-pendiente";
 import { cuentaActiva, depositoVisible, esPro } from "./cuenta-activa";
+import { enLugar } from "./encendido-pendiente";
 import { herramientaNoche, programaSemana } from "./noche";
 import { SERVICIO_NOCHE, SERVICIO_VIVO } from "./visible-publico";
 import { POR_FECHA, type Bi, type EstaNoche, type FilaNoche, type KindNoche, type NocheDia } from "./noche-comun";
@@ -61,7 +61,7 @@ export async function nochePublica(negocio: string): Promise<NochePublica | null
   // La noche especial sale solo con su evento en vivo (6b).
   const servicios = I.rows.filter((s) => (s.k !== "lista" || h.lista) && (s.k !== "evento" || !!s.ev)).map((s) => ({ ...s, dep: enLugar("noche-reservas") ? 0 : depositoVisible(s.dep, activa), ...(s.k === "lista" && h.listaHasta != null ? { until: h.listaHasta } : {}) }));
   const usados = new Set(servicios.map((x) => x.sec));
-  const lic = (await db().query(`select 1 from licenses where business_id = $1 and kind = 'pa_plcb' and status = 'valid' and member_id is null limit 1`, [negocio])).rowCount! > 0;
+  const lic = (await db().query(`select 1 from licenses l where l.business_id = $1 and l.kind = 'pa_plcb' and l.status = 'valid' and l.member_id is null and licencia_vale(l.id) limit 1`, [negocio])).rowCount! > 0;
   // Hoy (la fecha de la noche, corte 6 AM): ¿abrió, abre más tarde o no abre? Con los días especiales (los lee herramientaNoche).
   const rg = h.rangosHoy.length ? h.rangosHoy : null;
   // La semana: lo anunciado por noche. Se enseña si el local publica su cover o anunció algo.

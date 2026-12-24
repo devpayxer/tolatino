@@ -3,7 +3,7 @@ import { avisar, avisarNegocio } from "../avisos";
 import { db } from "../db";
 
 /* 9l · Los avisos que salen solos (el barrido central, cada minuto; cada uno UNA vez por objeto con notif_once, que es de solo inserción):
-   - pedidosTarde():    «Tu pedido va tarde» (L345): un pedido aceptado que pasó su hora de listo por pedido_tarde_min y no está listo.
+   («Tu pedido va tarde», L345: desde S-89 lo lleva lib/pedido-tarde.ts, con lo que se puede hacer.)
    - recomendados():    «{negocio} ya está en To'Latino» (L60, L143): al vecino que lo recomendó, cuando el negocio publica su página.
    - busquedas():       «Avísame cuando haya» (L84): un negocio nuevo en la ciudad que coincide con lo que la persona buscó (una vez por alerta).
    - pruebaPro():       la prueba de Pro (L126): «Te quedan 10 días» (día 20) y «Hoy termina» (último día), a las 10 AM de la ciudad, solo sin tarjeta
@@ -11,17 +11,6 @@ import { db } from "../db";
    - resumenSemanal():  los lunes desde las 9 AM de la ciudad: al negocio, su semana (push); al vecino con «Resumen semanal del barrio», su correo.
    Nunca lanza una tarea entera por un objeto. */
 const una = async (k: string) => ((await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [k.slice(0, 200)])).rowCount ?? 0) > 0;
-
-export async function pedidosTarde(): Promise<number> {
-  const L = (await db().query<{ id: string; uid: string; num: string; negocio: string }>(
-    `select o.id::text, o.user_id::text as uid, o.number as num, b.name as negocio from operations o join businesses b on b.id = o.business_id
-      where o.kind = 'order' and o.status = 'confirmed' and o.stage in ('preparing', 'accepted') and o.ready_at is not null
-        and o.ready_at < now() - make_interval(mins => cfg_int('pedido_tarde_min')) and o.ready_at > now() - interval '6 hours'
-        and not exists (select 1 from notif_once n where n.key = 'ord_tarde:' || o.id::text) order by o.ready_at limit 200`)).rows;
-  let n = 0;
-  for (const o of L) if (await una(`ord_tarde:${o.id}`)) { await avisar(o.uid, "ord_tarde", { num: o.num, negocio: o.negocio }, { href: `/pedido/${o.num}`, ref: ["order", o.num] }); n++; }
-  return n;
-}
 
 /* «Hoy tienes mesa» (la promesa de Detalles: «Avísame por SMS cuando confirmen y el día de la reservación»): una mesa confirmada para hoy, desde 4 horas antes
    (no antes de las 9 AM de la ciudad). El SMS solo si la persona lo pidió en la reservación (avisarMesa lo lee). */
@@ -47,13 +36,14 @@ export async function recomendados(): Promise<number> {
 }
 
 export async function busquedas(): Promise<number> {
-  // Lo buscado (sin comodines del que escribe) contra el nombre del negocio o el de su categoría; solo negocios que llegaron DESPUÉS de la alerta.
+  // Lo buscado (sin comodines del que escribe) contra el nombre del negocio, el de su categoría o el de uno de sus oficios («Destape de drenajes», H-2); solo negocios que llegaron DESPUÉS de la alerta.
   const L = (await db().query<{ id: string; uid: string; q: string; ciudad: string; negocio: string; bid: string }>(
     `select a.id::text, a.user_id::text as uid, a.query as q, ci.name as ciudad, b.name as negocio, b.id as bid
        from search_alerts a join cities ci on ci.id = a.city_id
        cross join lateral (select b.id, b.name from businesses b left join categories k on k.id = b.category_id
                             where b.city_id = a.city_id and b.status = 'active' and b.created_at > a.created_at and length(trim(a.query)) >= 2
-                              and (b.name ilike '%' || replace(replace(trim(a.query), '%', ''), '_', '') || '%' or k.name::text ilike '%' || replace(replace(trim(a.query), '%', ''), '_', '') || '%')
+                              and (b.name ilike '%' || replace(replace(trim(a.query), '%', ''), '_', '') || '%' or k.name::text ilike '%' || replace(replace(trim(a.query), '%', ''), '_', '') || '%'
+                                or exists (select 1 from subcategorias_vivas s where s.id = any(b.subcategory_ids) and lower(trim(a.query)) in (lower(s.name->>'es'), lower(s.name->>'en'))))
                             order by b.created_at limit 1) b
       where a.kind = 'busqueda' and a.removed_at is null and a.notified_at is null and a.created_at > now() - interval '180 days' order by a.id limit 200`)).rows;
   let n = 0;
@@ -132,5 +122,5 @@ async function correoSemanal(u: { id: string; email: string; lang: string; city:
 
 /* El barrido de 9l: todo lo de arriba (el único camino de los SMS y la retención del correo a Soporte corren aparte en lib/barrido.ts). */
 export async function barrerCanales9l() {
-  return { tarde: await pedidosTarde(), mesas: await recordatorioMesas(), rec: await recomendados(), busq: await busquedas(), pro: await pruebaPro(), semana: await resumenSemanal() };
+  return { mesas: await recordatorioMesas(), rec: await recomendados(), busq: await busquedas(), pro: await pruebaPro(), semana: await resumenSemanal() };
 }

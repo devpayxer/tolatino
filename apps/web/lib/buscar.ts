@@ -127,7 +127,9 @@ const FILTRO: Record<string, string> = {
   free: `b.filter_values && array['gratis','sincover','gratis1','diagfree','presfree']`,
 };
 
-export type Opciones = { punto: Punto; cat?: string | null; quitar?: string[]; orden?: "rel" | "near" | "best"; pagina?: number; limite?: number; vivo?: boolean };
+export type Opciones = { punto: Punto; cat?: string | null; quitar?: string[]; orden?: "rel" | "near" | "best"; pagina?: number; limite?: number; vivo?: boolean;
+  /* H-2 · El oficio del problema (lib/buscar-problema.ts): además de lo que encaja por texto, los negocios que lo tienen; y nunca «lo que más se parece». */
+  oficio?: string | null };
 export type Hallado = Resultado & { score: number };
 
 /* Negocios que encajan. Pro primero; dentro, por puntaje (o distancia / calificación). */
@@ -145,8 +147,10 @@ export async function negocios(E: Entendido, o: Opciones): Promise<{ items: Hall
     // 9t-2 · Por lo que vende cuenta su NOMBRE (prototipo: el negocio encaja por el nombre del plato, no por su descripción).
     const qn = conTexto ? add(soloNombre(tsq(E.grupos, y, o.vivo))) : null;
     const pre = conTexto ? add(`${E.grupos[0]!.w}%`) : null;
+    const ofi = o.oficio ? add(o.oficio) : null;
     // 9t-2 · Un negocio encaja por su documento o por algo que su ficha muestra (pp: NEGOCIOS_POR_PLATO, la regla de Buscar › Platos y servicios).
-    const w = [...filtros, ...(o.cat ? [`b.category_id = ${add(o.cat)}`] : []), ...(q ? [`(b.search_doc @@ to_tsquery('simple', ${q}) or b.id in (select id from pp))`] : [])];
+    const encaja = [...(q ? [`(b.search_doc @@ to_tsquery('simple', ${q}) or b.id in (select id from pp))`] : []), ...(ofi ? [`b.subcategory_ids @> array[${ofi}]::text[]`] : [])];
+    const w = [...filtros, ...(o.cat ? [`b.category_id = ${add(o.cat)}`] : []), ...(encaja.length ? [`(${encaja.join(" or ")})`] : [])];
     const score = q
       ? `ts_rank('{0.15, 0.3, 0.7, 1.0}', b.search_doc, to_tsquery('simple', ${q}), 1) * 100 + (case when lower(unaccent(b.name)) like ${pre} then 3 else 0 end) + (case when negocio_abierto(b.id, t.t) then 0.5 else 0 end)
          + (case when b.id in (select id from pp) then 2 else 0 end)`
@@ -158,11 +162,11 @@ export async function negocios(E: Entendido, o: Opciones): Promise<{ items: Hall
         order by pro desc, ${ord}, id limit ${limite} offset ${desde}`, params);
     return { items: r.rows.map(({ total: _t, score_q, ...x }) => conFotos({ ...x, score: Number(score_q) }) as Hallado), total: Number(r.rows[0]?.total ?? 0) };
   };
-  if (!E.grupos.length && !filtros.length) return { items: [], total: 0, parcial: false };
+  if (!E.grupos.length && !filtros.length && !o.oficio) return { items: [], total: 0, parcial: false };
   let a = await correr(true);
   // La calle, solo si nada más encaja. En una página que no es la primera, vacío puede ser «ya no hay más»: lo decide la primera.
   if (!a.total && E.grupos.length && (off === 0 || !(await correr(true, false, 0)).total)) a = await correr(true, true);
-  if (a.total || E.grupos.length < 2) return { ...a, parcial: false };
+  if (a.total || E.grupos.length < 2 || o.oficio) return { ...a, parcial: false };
   const b = await correr(false);
   return { ...b, total: Math.min(b.total, 20), parcial: b.total > 0 };
 }
@@ -198,10 +202,10 @@ export function resaltar(orig: string, grupos: Grupo[]): [string, string, string
   return best ? [orig.slice(0, best[0]), orig.slice(best[0], best[0] + best[1]), orig.slice(best[0] + best[1])] : [orig, "", ""];
 }
 
-type Sub = { id: string; cat: string; es: string; en: string; n: number; catEs: string; catEn: string; catCorto: string; catCortoEn: string; icon: string; foto: string | null };
+export type Sub = { id: string; cat: string; es: string; en: string; n: number; catEs: string; catEn: string; catCorto: string; catCortoEn: string; icon: string; foto: string | null };
 let subsCache: { at: number; ciudad: string; subs: Sub[] } | null = null;
 /* Subcategorías con cuántos negocios activos tienen en la ciudad (60 s en memoria). 9n · Sin las de una categoría apagada en la ciudad. */
-async function subcategorias(ciudad: string): Promise<Sub[]> {
+export async function subcategorias(ciudad: string): Promise<Sub[]> {
   if (subsCache && subsCache.ciudad === ciudad && Date.now() - subsCache.at < 60_000) return subsCache.subs;
   const r = await db().query<Sub>(
     `with n as (select unnest(subcategory_ids) as id, count(*)::int as n from businesses where city_id = $1 and status = 'active' group by 1)

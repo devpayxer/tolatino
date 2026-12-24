@@ -289,7 +289,7 @@ async function ev(c: PoolClient, op: string, kind: string, actor: "user" | "memb
 }
 /* Los cupos que tiene tomados una visita viva: el de su hora; si espera respuesta a otra hora, el propuesto (el pedido ya se soltó); y confirmada con una propuesta abierta, los dos.
    Es la ÚNICA cuenta: quien cierra una visita suelta esto, con la fila bloqueada y en la misma transacción en que cambia su estado. */
-const grupoVivo = (o: Op): string[] =>
+const grupoVivo = (o: Pick<Op, "status" | "det">): string[] =>
   [...new Set((o.status === "change_proposed" ? [o.det.alt_group_id] : o.status === "confirmed" ? [o.det.group_id, o.det.alt_group_id] : [o.det.group_id]).filter((g) => g != null && ID.test(String(g))).map(String))];
 /* Los candados de esas horas (o del negocio, si no llevan cupo) y de las que se van a tomar, siempre ordenados. */
 async function candadosHora(c: PoolClient, o: Op, mas: unknown[] = []) {
@@ -318,6 +318,8 @@ async function cerrarOtra(c: PoolClient, o: Op, como: "declined" | "expired"): P
   await soltar(c, grupoVivo(o).filter((g) => g === String(o.det.alt_group_id)));
   return true;
 }
+/* La hora de una visita que nadie aceptó, para lib/partes-cierre.ts: dentro de su transacción y con el candado puesto. */
+export const soltarHora = (c: PoolClient, o: Pick<Op, "status" | "det">) => soltar(c, grupoVivo(o));
 const queDe = (o: Op) => (o.det.what as QueVis) ?? "visita";
 /* 25 nov (LAUNCH e) · Lo que dicen los avisos, en los dos idiomas (avisos › avisar pone el de quien lo recibe): el artículo y el día de la visita. */
 const itemL = (o: Op): Bi | string => { const it = o.det.item as Bi | undefined; return it?.es ? { es: it.es, en: it.en || it.es } : ""; };

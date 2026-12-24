@@ -539,7 +539,7 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
         { k: E2("HOGAR · NO LLEGÓ EL CLIENTE", "HOME · CUSTOMER NO-SHOW"), v: String(hogar.no_llego), s: E2(`de ${hogar.visitas} visitas que ya pasaron`, `of ${hogar.visitas} visits that already happened`) },
         { k: E2("AUTO · CITAS", "AUTO · BOOKINGS"), v: String(auto.visitas), s: E2(`${auto.no_llego} no llegaron`, `${auto.no_llego} no-shows`) },
       ]), { type: "group", k: E2("ESTIMADOS: APROBADO CONTRA COBRADO", "ESTIMATES: APPROVED VS. CHARGED") }, kpis([
-        { k: E2("APROBADO", "APPROVED"), v: usd(est.aprobado), s: E2(`${est.con} trabajos terminados con estimado`, `${est.con} finished jobs with an estimate`) },
+        { k: E2("APROBADO", "APPROVED"), v: usd(est.aprobado), s: E2(`${est.con} trabajos terminados con estimado · con la visita, si es lo mínimo`, `${est.con} finished jobs with an estimate · with the visit, if it is the minimum`) },
         { k: E2("COBRADO", "CHARGED"), v: usd(est.cobrado), s: est.aprobado ? E2(`${pct(est.cobrado, est.aprobado)} de lo aprobado · nunca más`, `${pct(est.cobrado, est.aprobado)} of what was approved · never more`) : "—", dark: true },
         { k: E2("EXTRAS CON SU OK", "EXTRAS WITH THEIR OK"), v: String(est.extra), s: E2("algo que apareció y el cliente aprobó", "something that came up and the customer approved") },
       ]), ...autoSubBloques(), { type: "note", tone: "info", icon: "lock", t: E2("Solo cifras: nunca la casa, el carro ni quién pidió.", "Figures only: never the home, the car or who asked.") }]} />);

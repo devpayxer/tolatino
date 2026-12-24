@@ -36,7 +36,8 @@ const estado = (n) => q1(`select o.id::text, o.status, o.stage, o.total_cents as
 const avisos = (n, tpl) => q(`select title, body, user_id::text as uid from notifications where ref_id = $1 and tpl = $2 order by id`, [n, tpl]);
 // Mover un encargo en el tiempo (la fecha no se cambia: se hace como la base, sin sus disparadores). min: minutos de ahora a que empieza su franja.
 const alDia = async (n, min = 0) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica');
-  await c.query(`update operations set scheduled_at = now() + make_interval(mins => $2::int), ready_at = now() + make_interval(mins => $2::int - 15) where number = $1`, [n, min]);
+  await c.query(`update operations set scheduled_at = now() + make_interval(mins => $2::int), ready_at = now() + make_interval(mins => $2::int - 15),
+      promised_at = promised_at + (now() + make_interval(mins => $2::int) - scheduled_at) where number = $1`, [n, min]); // su primera promesa viaja con la hora: es el reloj el que se mueve
   await c.query(`update operation_encargos set fecha = (now() at time zone '${TZ}')::date, prep_from = now() - interval '1 minute', cancel_until = now() - interval '1 minute' where operation_id = (select id from operations where number = $1)`, [n]); await c.query('commit'); } finally { c.release(); } };
 const lanza = async (f, hint) => { const c = await db.connect(); try { await c.query('begin'); await c.query(`select set_config('tl.acceso', 'sistema:prueba', true)`); await f(c); return false; } catch (e) { return !hint || e.hint === hint ? true : `${e.hint}: ${e.message}`; } finally { await c.query('rollback'); c.release(); } };
 
@@ -83,6 +84,7 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     const pedir = async (u, enc, o = {}) => {
       const it = o.item ?? PASTEL, n = o.q ?? 1, sub = 2000 * n, off = o.off ?? 0, modo = o.modo ?? 'delivery', ef = !!o.efectivo, k = MC.cargosDe(RC, sub - off, !ef);
       const envio = modo === 'delivery' ? 400 : 0, propina = modo === 'delivery' && !o.sinPropina ? Math.round(sub * 0.18) : 0, tax = Math.round(Math.round(sub * TAX / 100) * (sub - off) / sub);
+      await q(`update operations set sent_at = sent_at - interval '1 day' where user_id = $1::uuid and business_id = $2 and sent_at > now() - interval '1 day'`, [u, B]); // el tope de 8 en 24 horas lo prueba c4a-plazo
       return PEDIR.crearPedido(u, { negocio: B, lineas: [{ item: it, ch: {}, q: n, ...(it === PASTEL ? { campos: { msg: SECRETO } } : {}) }], cuando: 'asap', clave: crypto.randomUUID(), modo, direccion: o.dir ?? CASA, propina: propina ? { k: 'p18' } : undefined,
         pago: ef ? { tipo: 'efectivo' } : { tipo: 'tarjeta', pm: 'pm_sim_visa_4242' }, regla: RC.regla, visto: { envio, propina, total: sub - off + tax + envio + propina + k.servicio + k.pequeno }, ...(enc ? { encargo: enc } : {}), ...(o.p ?? {}) }, 'pruebas'); };
     const cuantos = async () => (await q1(`select count(*)::int as n from operations where business_id = $1`, [B])).n;
@@ -226,7 +228,8 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     console.log('6 · Cancelar devuelve todo, una vez');
     const c1 = await pedir(U, dia(6)); await PED.cambiarPaso(B, c1.numero, 'aceptar', DU); await Promise.all([1, 2].map(() => PED.cancelarDelCliente(U, c1.numero, 'otra'))); y = await estado(c1.numero); det = await PED.pedidoNegocio(B, c1.numero);
     ok(y.status === 'cancelled' && y.ref === y.total && y.devs === 1 && y.envio === 400 && det.entrega.to === null && !!det.telCliente, 'quien encargó: envío y propina incluidos; el panel deja de ver la dirección', y);
-    await q(`update operations set cancelled_at = now() - interval '49 hours' where business_id = $1 and number = $2`, [B, c1.numero]); ok((await PED.pedidoNegocio(B, c1.numero)).telCliente === null, 'y a las 48 horas, tampoco el teléfono (S-74)');
+    await q(`update operations set cancelled_at = now() - interval '60 days' where number = $1`, [c1.numero]); det = await PED.pedidoNegocio(B, c1.numero);
+    ok(!!det && det.telCliente === null && det.entrega.to === null, 'pasadas las horas de la regla (S-74), tampoco ve el teléfono de quien canceló', !!det?.telCliente);
     const c2 = await listoHoy(U, 6), as2 = await REP.asignarRepartidor(B, c2, R2.id, DU); await Promise.all([1, 2].map(() => CXN.cancelarAceptadoNegocio({ negocio: B, numero: c2, userId: DU, motivo: 'agotado', texto: '', puedeDrive: true }))); y = await estado(c2);
     ok(as2.ok && y.status === 'cancelled' && y.ref === y.total && y.devs === 1 && (await avisos(c2, 'drv_ord_cx')).length === 1 && (await avisos(c2, 'enc_cx_neg')).length === 1, 'el negocio no puede entregar: lo mismo, y el repartidor se entera', [as2, y]);
 
@@ -306,7 +309,7 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     try { // El 14 de marzo de 2027 no existen las 2:00: ni la franja que empieza ahí ni la que terminaría ahí.
       const enEl = { query: (t3, p) => c3.query(String(t3).replace(/\bnow\(\)|clock_timestamp\(\)/g, `timestamptz '2027-03-05 12:00Z'`), p) }, fx = await E.fechasPosibles(enEl, B, lin, { viaje: 15, margen: 30 }), mz = fx.dias.find((d) => d.fecha === '2027-03-14')?.horas ?? [];
       ok(mz.includes('00:30') && !mz.includes('01:00') && !mz.includes('02:00') && !mz.includes('02:30') && mz.includes('03:00'), 'el día del cambio de hora', mz.slice(0, 8));
-      const pz = await E.plazos(c3, { tz: TZ, fecha: '2027-03-14', hora: '03:00', lead: 1, responderH: 24, viaje: 15 }); ok(new Date(pz.para) - new Date(pz.listo) === 15 * 60e3, 'el viaje se cuenta en minutos de verdad');
+      const pz = await E.plazos(c3, { negocio: B, tz: TZ, fecha: '2027-03-14', hora: '03:00', lead: 1, responderH: 24, viaje: 15 }); ok(new Date(pz.para) - new Date(pz.listo) === 15 * 60e3, 'el viaje se cuenta en minutos de verdad');
     } finally { c3.release(); }
 
     console.log('11 · Lo normal no cambia');

@@ -1,7 +1,8 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs --alreves (no se edita a mano). Duraciones del carril «al revés» (s): pruebas/correr.mjs --grupo alreves --parte i/n reparte por tiempo con ellas; guardián dirigidaEnPartes.",
- "fuente": "24 dic: las 16 nuevas del paquete 5 y 38 del 5b, medidas en la máquina de integración, dos a la vez (de las del 5b, 15 terminaron en rojo en esa medida por un estado provisional del árbol; su tiempo es el de la corrida completa)",
+ "fuente": "24 dic, corrida local",
  "seg": {
+  "alrevesUrgenciaSigueASuCita": 6,
   "alreves19caben": 2,
   "alreves5a": 7,
   "alreves5b": 10,
@@ -375,6 +376,7 @@
   "alrevesPrivadoCita": 435,
   "alrevesProSalidas": 307,
   "alrevesPruebasFirmes": 14,
+  "alrevesPuertaApertura": 327,
   "alrevesPuertaFlujo": 49,
   "alrevesPuertaInsc": 400,
   "alrevesPuertaSoloLoTocado": 2,
@@ -385,8 +387,10 @@
   "alrevesPurgaJson": 5,
   "alrevesPurgaPadre": 10,
   "alrevesReactHidrata": 6,
+  "alrevesRedefineServida": 15,
   "alrevesRefrescoConGuarda": 6,
   "alrevesRefsAjenas": 11,
+  "alrevesRegistroSinDatos": 292,
   "alrevesRenglon": 2,
   "alrevesRepartidorEquipo": 348,
   "alrevesReparto": 73,
@@ -404,6 +408,7 @@
   "alrevesS11": 10,
   "alrevesSaludPrecioDeclarado": 310,
   "alrevesSaludSinDatosAlEquipo": 341,
+  "alrevesSandboxMemoria": 292,
   "alrevesSegundaEtapa": 23,
   "alrevesSeguro": 6,
   "alrevesSemanaPago": 1,
@@ -450,6 +455,17 @@
   "seguro9z": 0,
   "textos": 25,
   "tub9b": 1,
-  "zip9tpartes": 5
+  "zip9tpartes": 5,
+  "alrevesCitaSinPerder": 3,
+  "alrevesEstimadoBaja": 9,
+  "alrevesMontoQueVio": 24,
+  "alrevesPatrocinioPrecioAceptado": 25,
+  "alrevesPlazoDelNegocio": 22,
+  "alrevesPrecioSegunModelo": 12,
+  "alrevesTelefonoSoloMientrasDura": 19,
+  "alrevesTopePersona": 8,
+  "alrevesVisitaMinimo": 43,
+  "alrevesYaEsHora": 15,
+  "alrevesZonaUnaRegla": 22
  }
 }

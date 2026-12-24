@@ -14,6 +14,10 @@ const APARTE = new Set([
   "apps/web/lib/puestos.ts › hoyNoAbrimos",                 // el mercado de pulgas no lleva citas ni mesas; cancela y avisa sus apartados ahí mismo
   "apps/web/app/admin/acciones-negocios.ts › cierreTemporal", // lo cierra To'Latino: ve cuántas hay y el negocio recibe el aviso (abajo)
   "apps/web/app/admin/acciones-negocios.ts › reabrir",      // abrir no deja a nadie fuera
+  "apps/web/lib/cerrar-hoy.ts › ponerCierreDeHoy",          // la escritura de «Cerrar por hoy»: solo la llama acciones.ts › cerrarPorHoy, por la puerta (abajo)
+  "apps/web/lib/fila-hoy.ts › ajustarFila",                 // la fila de hoy (queue_*): no es un horario
+  "apps/web/lib/fila-hoy.ts › pausarFila",
+  "apps/web/app/panel/acciones-reservas.ts › mesaPaso",     // cancela una mesa por «Ese día cerramos» y cierra ese día en la misma transacción: las demás de ese día salen en Hoy para decidir
 ]);
 const trozo = (s, desde) => { const i = s.indexOf(desde); if (i < 0) return ""; const j = s.indexOf("\nexport ", i + 10); return s.slice(i, j < 0 ? undefined : j); };
 
@@ -32,6 +36,8 @@ export function horarioMiraDentro({ existsSync, falla, sinComent, archivos }) {
       if (!k || !antes.slice(k.index).includes("await mirando(a, huella, async (c) => {")) falla(G, f, antes.split("\n").length, `${fn} escribe un horario sin mirar las reservas que deja dentro: pasa por mirando(a, huella, …)`);
     }
   }
+  for (const f of archivos.filter((x) => /^apps\/web\/(app|lib)\/.*\.tsx?$/.test(x) && existsSync(x) && x !== "apps/web/lib/cerrar-hoy.ts")) for (const m of sinComent(f).matchAll(/\bponerCierreDeHoy\(/g))
+    if (!/await mirando\(a, huella, async \(c\) => \{\s*await $/.test(sinComent(f).slice(0, m.index))) falla(G, f, 0, "«Cerrar por hoy» se escribe sin mirar las reservas que deja dentro");
   if (vistos < 10) falla(G, F, 0, `solo se encontraron ${vistos} sitios que escriben un horario: la búsqueda dejó de ver`);
   const cierre = trozo(sinComent("apps/web/app/admin/acciones-negocios.ts"), "export async function cierreTemporal");
   if (!cierre.includes("await avisarCierreDentro(id,")) falla(G, "apps/web/app/admin/acciones-negocios.ts", 0, "el cierre temporal no avisa al negocio de lo que tiene dentro");

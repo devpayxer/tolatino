@@ -36,7 +36,7 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
   if (!I.rows.length) return null;
   const L = await db().query<{ kind: string; titulo: Bi; numero: string | null; status: string }>(
     `select l.kind, coalesce(nullif(l.title, '{}'::jsonb), lk.title) as titulo, l.number as numero, l.status from licenses l join license_kinds lk on lk.key = l.kind
-      where l.business_id = $1 and l.member_id is null and l.status in ('valid', 'review') order by l.sort`, [negocio]);
+      where l.business_id = $1 and l.member_id is null and (l.status = 'review' or (l.status = 'valid' and licencia_vale(l.id))) order by l.sort`, [negocio]);
   const h0 = await herramientaTrans(negocio);
   // La próxima salida con asientos de cada ruta: hoy (las que faltan) o mañana.
   let prox: Record<string, { m: number; hoy: boolean; quedan: number }> = {};

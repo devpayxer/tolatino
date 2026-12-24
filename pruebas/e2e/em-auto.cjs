@@ -182,6 +182,10 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
 
     console.log('8 · Hogar: el mismo tope del día, contando «mandar otra vez», con su texto');
     // Hogar lleva su propia cuenta (las de Auto de arriba no cuentan): ya pidió 2 (la que canceló en el paso 5 y la que tomó la plomería).
+    // 24 dic (0738): con quien va en camino no se pide otra: abre la que ya tiene. Terminada esa visita, sí.
+    const ry = await llamar(cl, '/emergencia', ...PEDIR, { ek: 'e:fuga', clave: uuid(), cuando: 'now', nota: 'Otra vez.' });
+    ok(ry.ok === true && ry.numero === EH, 'con la plomería en camino, pedir otra abre la misma');
+    sql(`update operations set status = 'done', status_detail = null, done_at = now() where number = '${ah.cita}'`);
     let usadasH = 2, EHn = null;
     const vencerH = async () => { sql(`update service_requests set respond_by = now() - interval '1 minute' where number = '${EHn}'`); await cl.goto(B + `/pre/${EHn}`); };
     while (usadasH < TOPE) {

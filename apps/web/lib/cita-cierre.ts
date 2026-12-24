@@ -19,6 +19,10 @@ const no = (es: string, en: string): Res => ({ ok: false, msg: { es, en } });
 export type Cierre = { pago?: ComoPago | null; final?: number | null };
 export const FINAL_MAX = 2_000_000;
 
+/* D-3 (23 dic) · Una rebaja que se aplica con la cita ya cerrada (ayuda-acuerdo › aceptarTarde): el total y su impuesto vuelven a salir de la misma cuenta que al cerrar. */
+export async function totalTrasRebaja(c: PoolClient, opId: string): Promise<void> {
+  await c.query(`update operations o set (total_cents, tax_cents) = (t.total, t.tax), updated_at = now() from cita_total_final($1::bigint) t where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'done'`, [opId]);
+}
 export async function cerrarCita(c: PoolClient, opId: string, final: number | null = null): Promise<boolean> {
   const r = await c.query(
     `with x as (select o.id, coalesce(o.details->>'rubro', '') in ('auto', 'hogar') as oficio, coalesce(o.details->>'rubro', '') = '' and o.details->>'desde' = 'true' and $2::int is not null as puso,

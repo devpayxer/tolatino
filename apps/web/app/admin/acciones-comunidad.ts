@@ -3,6 +3,7 @@
    el motivo, sin SMS), fijar arriba de su ciudad hasta 7 días y bloquear o abrir los comentarios (cont:editar). Comentarios de vecinos
    (5b): ocultar o restaurar con motivo (cont:retirar), igual. Cada una: permiso y ciudad de quien actúa → cambio → auditoría con motivo
    y antes → después, en una transacción. Nada se borra. */
+import { noVuelve, soloPorAviso } from "@/lib/derechos-retencion";
 import { revalidatePath } from "next/cache";
 import { auditar, staff } from "@/lib/admin";
 import { avisar } from "@/lib/avisos";
@@ -45,7 +46,9 @@ async function hacer(id: unknown, accion: "retirar" | "editar", motivo: unknown,
 export async function pubOcultar(id: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const h = await hacer(id, "retirar", motivo, async (c, s, p, m) => {
-    if ((p.status === "hidden") === ocultar) return ocultar ? E2("Ya está oculta.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
+    if ((p.status === "hidden") === ocultar && !(ocultar && (await soloPorAviso(c, "com_post", id)))) return ocultar ? E2("Ya está oculta.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
+    const dr = ocultar ? null : await noVuelve(c, "com_post", id, E2); // 24 dic · lo retiene un aviso de derechos de autor
+    if (dr) return dr;
     await c.query(
       `update com_posts set status = $2, hidden_by = $3, hidden_staff_id = $4, hidden_reason = $5, hidden_at = $6,
               pinned_until = case when $2 = 'hidden' then null else pinned_until end where id = $1::bigint`,
@@ -104,7 +107,9 @@ export async function cmComOcultar(id: string, ocultar: boolean, motivo: string)
     // 30 nov (0260 · la DECISIÓN TOMADA «Moderar lo tuyo») · Ni su comentario ni el que recomienda un negocio suyo. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuPersona(c, s.id, x.autor)) return { err: E2("Es tuyo (lo escribió tu cuenta, o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s yours (your account, or one merged with yours, wrote it): another team member decides it.") };
     if (await esSuNegocio(c, s.id, x.negocio)) return { err: E2("Recomienda un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "It recommends a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
-    if ((x.status === "hidden") === ocultar) return { err: ocultar ? E2("Ya está oculto.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.") };
+    if ((x.status === "hidden") === ocultar && !(ocultar && (await soloPorAviso(c, "com_comment", id)))) return { err: ocultar ? E2("Ya está oculto.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.") };
+    const dr = ocultar ? null : await noVuelve(c, "com_comment", id, E2);
+    if (dr) return { err: dr };
     await c.query(`update com_comments set status = $2, hidden_by = $3, hidden_staff_id = $4, hidden_reason = $5, hidden_at = $6 where id = $1::bigint`,
       [id, ocultar ? "hidden" : "visible", ocultar ? "admin" : null, ocultar ? s.id : null, ocultar ? m : null, ocultar ? new Date() : null]);
     await auditar(c, { actor: s.id, action: ocultar ? "com.comentario.ocultar" : "com.comentario.restaurar", targetKind: "com_comment", targetId: id, city: x.city_id,

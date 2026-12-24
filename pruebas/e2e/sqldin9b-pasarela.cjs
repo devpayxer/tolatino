@@ -34,7 +34,7 @@ const PS = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': 
   '../tiendas/revision': { pagoBloqueado: async () => null } });
 const avisados = [];
 const avisos = { avisar: async (u, t, v) => { avisados.push(['u', u, t, v]); }, avisarMuchos: async () => undefined, avisarNegocio: async (b, t, v) => { avisados.push(['b', b, t, v]); } };
-const DI = cargar('apps/web/lib/disputas.ts', { './db': D, './pagos/pasarela': PS, './avisos': avisos, './pdf-simple': {}, './medios': { mediosListos: () => false } });
+const DI = cargar('apps/web/lib/disputas.ts', { './cuenta-cita': cargar('apps/web/lib/cuenta-cita.ts'), './db': D, './pagos/pasarela': PS, './avisos': avisos, './pdf-simple': {}, './medios': { mediosListos: () => false } });
 const P = PS.pasarela;
 const RUN = hex().slice(0, 8);
 const { esFijo } = require('../lib/telefonos-fijos.cjs');

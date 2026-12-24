@@ -21,7 +21,7 @@ const casos = [
   [L + 'drive-dinero.ts', '"disputa" in d1 && d1.disputa', 'false', 'DoorDash avisa al equipo'],
   [L + 'drive-dinero.ts', 'const toca = b.banco > 0 ? Math.min(r.refund, b.cabe) : r.refund;', 'const toca = r.refund;', 'solo lo que no devolvió el banco'],
   [L + 'mercado.ts', 'cobro_queda(p.id) > 0 and not cobro_en_disputa(p.id)', 'true', 'devuelve el resto'],
-  [L + 'planes.ts', 'revisar: r.duda || r.disputa', 'revisar: r.duda', 'le llega al equipo'],
+  [L + 'planes.ts', 'revisar: r.que !== "sin_dar", disputa', 'revisar: r.que === "duda", disputa', 'le llega al equipo'],
   [L + 'alcohol-entrega.ts', 'if (b.disputa || b.banco > 0) {', 'if (false) {', 'el aviso del alcohol'],
   [M, 'if tramo_en_disputa(new.charge_id) then raise', 'if false then raise', 'la de un envío en disputa'],
   [M, " - tramo_al_banco(c.id))::integer", ")::integer", 'de un envío no cuenta'],

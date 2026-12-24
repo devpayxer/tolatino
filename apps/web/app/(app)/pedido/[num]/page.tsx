@@ -3,6 +3,7 @@ import { yo } from "@/lib/cuenta";
 import { MomentoAvisos } from "@/app/_cascara/HojaPermiso";
 import { idioma } from "@/lib/idioma";
 import { ayudaDePedido } from "@/lib/ayuda";
+import { peticionDePedido } from "@/lib/alergia-pedido";
 import { pedidoDe } from "@/lib/pedir";
 import { pedidoConUnidades } from "@/lib/unidades-menu";
 import { clienteVeRuta } from "@/lib/ruta";
@@ -14,16 +15,17 @@ import { Pedido } from "./Pedido";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaPedido } from "@/lib/puede-cancelar";
 import { cierreDelCliente } from "@/lib/cierre-cliente";
+import { tardeDelCliente } from "@/lib/pedido-tarde";
 import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu pedido · To'Latino", "Your order · To'Latino");
 
 /* APP-NEG-PEDIDO (prototipo ordVals): el pedido que hizo la persona. Solo lo ve quien lo hizo. */
-export default async function Page({ params }: { params: Promise<{ num: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ num: string }>; searchParams?: Promise<{ alergia?: string }> }) {
   const [{ num }, lang, u] = await Promise.all([params, idioma(), yo()]);
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/pedido/${num}`)}`);
-  const [p0, a, alc] = await Promise.all([pedidoDe(u.id, num, lang), ayudaDePedido(u.id, num), alcoholDelPedido(u.id, num).catch(() => null)]);
+  const [p0, a, alc, al] = await Promise.all([pedidoDe(u.id, num, lang), ayudaDePedido(u.id, num), alcoholDelPedido(u.id, num).catch(() => null), peticionDePedido(num, { usuario: u.id })]);
   if (!p0) notFound();
   const p = await pedidoConUnidades(p0, u.id, lang === "es");
   // 8e · El mapa en vivo del repartidor: solo el cliente de ESTE pedido, desde «Recogí» (el SSE lo vuelve a revisar en cada cambio).
@@ -35,6 +37,7 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   // 9dd-7 · Si lo lleva DoorDash Drive (la entrega de SU pedido; sin entregas de Drive, null y la pantalla es la de siempre).
   const drive = p.delivery ? await driveDelPedido(u.id, num).catch(() => null) : null;
   const cierre = p.status === "cancelled" ? await cierreDelCliente(u.id, num) : null; // A-1 · qué pasó y qué fue del dinero
+  const tarde = p.status === "confirmed" ? await tardeDelCliente(u.id, num) : null; // S-89 · pasó su hora, o el negocio propuso otra
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Pedido franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego } : null} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Pedido franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego, soloNoListo: a.soloNoListo } : null} tarde={tarde} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;
 }

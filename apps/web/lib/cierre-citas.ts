@@ -10,7 +10,7 @@ import { db, tx } from "./db";
 import { candados, fueraDeHorario, huellaDe, type Fuera } from "./fuera-de-horario";
 import { LIMITE_SQL } from "./plazo-negocio";
 import { limiteAviso, type Limite } from "./plazo-txt";
-import { cancelarMesaNegocio, retirarMesa, rsvCambio, rsvPaso } from "./reservas";
+import { MOTIVOS_CX_MESA, retirarMesa, rsvCambio, rsvPaso } from "./reservas";
 import { cancelarVisita, responderVisita, retirarVisita } from "./visitas-inm";
 
 /* 24 dic (CIT-3; docs/diseno/plan/cierre-con-citas.md) · Qué hace el negocio con lo que le quedó dentro de un cierre. Aquí no se cancela, se devuelve ni se confirma nada: cada salida es la
@@ -114,7 +114,10 @@ async function una(negocio: string, x: Fuera, motivo: string, yo: string, pagar:
     if (s === "rechazar") { const r = await rsvCambio(negocio, n, "rechazar", yo, (c) => aud(c, "reserva.cambio.rechazar", { reservacion: n, cambio: "No se pudo" })); if (r.ok) await avisarMesa(n, "rsv_chg_no"); return r.ok ? { ok: true } : r; }
     if (s === "retirar") return retirarMesa(negocio, n, yo, (c) => aud(c, "reserva.retirar", { reservacion: n }));
     if (s === "nopuedo") { const r = await rsvPaso(negocio, n, "nohay", yo, (c) => aud(c, "reserva.nohay", { reservacion: n, paso: "Sin mesa" })); if (r.ok) await avisarMesa(n, "rsv_no"); return r.ok ? { ok: true } : r; }
-    return cancelarMesaNegocio(negocio, n, motivo, yo, (c) => aud(c, "reserva.cancelar", { reservacion: n, motivo }));
+    // Una mesa se cancela con un motivo de su lista: aquí siempre es que ese día o a esa hora no abren.
+    const r = await rsvPaso(negocio, n, "cancelar", yo, (c) => aud(c, "reserva.cancelar", { reservacion: n, motivo: "cierre" }), "cierre");
+    if (r.ok) { await (await import("./mesa-garantia")).seguirNumero(n); await avisarMesa(n, "rsv_biz_cx", undefined, MOTIVOS_CX_MESA.cierre); }
+    return r.ok ? { ok: true } : r;
   }
   const r = s === "retirar" ? await retirarVisita(negocio, n, yo) : s === "cancelar" ? await cancelarVisita({ negocio, actorId: yo }, n, motivo) : await responderVisita(negocio, n, "nopuede", yo);
   return r.ok ? { ok: true } : r;

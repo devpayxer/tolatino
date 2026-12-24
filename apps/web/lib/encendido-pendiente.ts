@@ -14,7 +14,6 @@ export const PENDIENTE: readonly Pendiente[] = [
   { archivo: "fiestas-reservas", dueno: "Fiestas", categorias: ["NEG-FIESTA"], salidas: 5 },
   { archivo: "inscripciones", dueno: "Inscripciones", categorias: ["NEG-NINOS", "NEG-DEPORTE", "NEG-EDU"], salidas: 3 },
   { archivo: "viajes", dueno: "Viajes", categorias: ["NEG-TRANS"], salidas: 3 },
-  { archivo: "citas-salidas", dueno: "Auto", categorias: ["NEG-BELL", "NEG-PRO"], salidas: 1 },
 ];
 export const pendientesDe = (categoria: string): Pendiente[] => PENDIENTE.filter((x) => x.categorias.includes(categoria));
 
