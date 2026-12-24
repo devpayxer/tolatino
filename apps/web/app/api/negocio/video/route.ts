@@ -25,6 +25,8 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 const MAX = 120 * 1024 * 1024;
 const err = (status: number, es: string, en: string) => NextResponse.json({ ok: false, mensaje: { es, en } }, { status });
+/* Lo que contesta esta ruta a un video que no se pudo procesar. */
+const noEsVideo = () => err(415, "Eso no parece un video. Prueba con otro.", "That doesn’t look like a video. Try another one.");
 const ocupado = () => NextResponse.json({ ok: false, mensaje: { es: "Estamos preparando otros videos en este momento. Prueba en un momento.", en: "We are processing other videos right now. Try again in a moment." } },
   { status: 503, headers: { "Retry-After": "30" } });
 
@@ -52,14 +54,14 @@ export async function POST(req: NextRequest) {
     if (!rec.ok) return err(400, "No llegó el video.", "The video did not arrive.");
     const p = await procesarVideo({ ruta: join(dir, "entrada"), bytes: rec.bytes }, await valor("video_max_s"), dir);
     if (!p.ok) {
-      if (p.error === "no_es_video") return err(415, "Eso no parece un video. Prueba con otro.", "That doesn’t look like a video. Try another one.");
+      if (p.error === "no_es_video") return noEsVideo();
       if (p.error === "muy_grande") return err(413, "El video pesa demasiado (máximo 120 MB).", "The video is too large (120 MB max).");
       return err(503, "No pudimos procesar el video. Prueba otra vez en un rato.", "We couldn’t process the video. Try again in a while.");
     }
     // La portada pasa por sharp como cualquier foto (JPEG limpio, sin metadatos, 1280 px como mucho).
     const portada = await sharp(p.portada, { limitInputPixels: LIMITE_PIXELES }).rotate().resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
     // S-47 · La portada, como toda foto: por su huella.
-    if (await rechazoPorHuella({ datos: portada, userId: a.yo.id })) return err(422, "Ese video no se puede publicar. Prueba con otro.", "That video can’t be published. Try another one.");
+    if (await rechazoPorHuella({ datos: portada, userId: a.yo.id })) return noEsVideo();
     const id = randomUUID(), cv = `v/${id}.mp4`, cp = `v/${id}.jpg`;
     await guardarArchivo(cv, p.mp4.ruta, "video/mp4", p.mp4.sha256);
     await guardarObjeto(cp, portada, "image/jpeg");

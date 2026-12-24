@@ -159,7 +159,9 @@ export async function confianza(userId: string, R: ReglasFotos): Promise<boolean
                             and ((m.status = 'removed' and m.removed_at > now() - make_interval(days => $3)) or (m.status = 'review' and m.rev_capa = 'c3'))))
        and not exists (select 1 from photo_reviews r where r.uploader_id = $1 and r.decision in ('rechazar', 'ocultar') and r.created_at > now() - make_interval(days => $3)
                         -- S-47 · Lo que un Admin levantó no le quita la confianza.
-                        and not (r.motivo is not distinct from 'menores' and retencion_levantada(r.media_id))) as v`,
+                        and not (r.motivo is not distinct from 'menores' and retencion_levantada(r.media_id))
+                        -- S-47 · Ni una callada (guardarNoPublicada).
+                        and not exists (select 1 from media m where m.id = r.media_id and m.owner_kind = 'user' and m.uploaded_by is null)) as v`,
     [userId, R.c4.fotos, R.c4.dias])).rows[0]?.v;
 }
 
@@ -220,8 +222,10 @@ export function veredictosDe(r: Revision, base: { mediaId: string; sha: string; 
 }
 
 /* ── Una subida que NO se publica: la maestra solo en la llave privada, la fila retenida o rechazada, el veredicto y el aviso ── */
-/* `de`: de dónde es (lib/foto-propia.ts deDonde), la misma en toda foto que no se publica. */
-export async function guardarNoPublicada(x: { r: Revision; datos: Buffer; ancho: number; alto: number; sha: string; userId: string; sinC2: boolean; de: DeDonde }): Promise<void> {
+/* `de`: de dónde es (lib/foto-propia.ts deDonde), la misma en toda foto que no se publica. `callada` (lib/retencion-subida.ts): la foto no queda a nombre de
+   nadie (uploaded_by null: ni aviso, ni pantalla, ni Mis datos, ni topes) y quién la subió va en el libro y en su caso. owner_id sigue siendo su cuenta: su
+   archivo sale con la purga. */
+export async function guardarNoPublicada(x: { r: Revision; datos: Buffer; ancho: number; alto: number; sha: string; userId: string; sinC2: boolean; de: DeDonde; callada?: boolean }): Promise<void> {
   const { r } = x, llave = llaveRevision(r.id), rechazada = r.d.estado === "rechazada";
   await guardarObjeto(llave, x.datos, "image/jpeg");
   await tx(async (c) => {
@@ -231,12 +235,12 @@ export async function guardarNoPublicada(x: { r: Revision; datos: Buffer; ancho:
        values ($1, 'user', $2, $3, $4, $5, $13::uuid, $6, $7, $8, now(), $9, $10, $11, $12, 0, case when $6 = 'review' then now() + interval '2 minutes' end,
                case when $6 = 'removed' then 'revision' end, case when $6 = 'removed' then $11 end, $15, $16::uuid, $17, $18, case when $6 = 'removed' then now() end, $14, $14)`,
       // F3 · Una de destino «privado» nunca lleva una dirección pública, tampoco retenida: si se aprueba, vuelve a privado/o/ (aVisible).
-      [r.id, x.userId, x.sinC2 ? urlPrivada(r.id) : `/medios/n/${r.id}.jpg`, x.ancho, x.alto, rechazada ? "removed" : "review", x.datos.length, x.sha, r.d.capa, motivoVisible(r.d.motivo), notaDe(r.d), llave, x.userId, x.sinC2, ...valoresDe(x.de)]);
+      [r.id, x.userId, x.sinC2 ? urlPrivada(r.id) : `/medios/n/${r.id}.jpg`, x.ancho, x.alto, rechazada ? "removed" : "review", x.datos.length, x.sha, r.d.capa, motivoVisible(r.d.motivo), notaDe(r.d), llave, x.callada ? null : x.userId, x.sinC2, ...valoresDe(x.de)]);
     for (const v of veredictosDe(r, { mediaId: r.id, sha: x.sha, uploader: x.userId })) await anotarVeredicto(c, v);
     // S-47 · Retenida por protección de menores: su copia aparte, antes de confirmar.
     if (rechazada && r.d.motivo === "menores") await conservar(c, r.id, { datos: x.datos });
   });
-  await avisarFoto(x.userId, rechazada ? "foto_rechazada" : "foto_revision", r.id, r.d.motivo);
+  if (!x.callada) await avisarFoto(x.userId, rechazada ? "foto_rechazada" : "foto_revision", r.id, r.d.motivo);
 }
 
 /* El aviso, con el motivo en el idioma de la persona. href: Mi cuenta › Avisos de moderación (ahí está «Pedir revisión»). */

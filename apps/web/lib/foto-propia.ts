@@ -3,9 +3,10 @@ import { db } from "./db";
 
 /* Seguridad · S-47 · Lo que ve de su foto quien la subió cuando no se publicó. Una rechazada no enseña su imagen a quien la subió, en ningún lado: en su lugar
    va cuándo la subió, dónde y cuál era de las que iban juntas (dondeSubio). El equipo la ve con su caso abierto, como siempre.
-   La que sigue en revisión sí la enseña (seVe), mientras su contenido no se haya rechazado. La misma condición decide la dirección
+   La que sigue en revisión sí la enseña (seVe), mientras la última decisión de su contenido no sea un rechazo (ultimaDecision). La misma condición decide la dirección
    (app/api/medios/revision/[id]) y la pantalla (lib/apelaciones.ts). Guardián retenidoSeConserva. */
-export const seVe = (m: "m" | "media") => `(${m}.status = 'review' and not retencion_viva(${m}.id) and not exists (select 1 from photo_reviews pr where pr.sha256 = ${m}.sha256 and pr.decision = 'rechazar'))`;
+export const ultimaDecision = (sha: string, col: "decision" | "motivo") => `select pr.${col} from photo_reviews pr where pr.sha256 >= ${sha} and pr.sha256 <= ${sha} and pr.decision in ('publicar', 'rechazar') order by pr.sha256, pr.id desc limit 1`;
+export const seVe = (m: "m" | "media") => `(${m}.status = 'review' and not retencion_viva(${m}.id) and (${ultimaDecision(`${m}.sha256`, "decision")}) is distinct from 'rechazar')`;
 
 type Bi = { es: string; en: string };
 export type DondeSubio = { subida: string; lugar: Bi; n: number; de: number };

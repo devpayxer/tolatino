@@ -30,7 +30,7 @@ export const MOTIVO_TEXTO: Record<MotivoRechazo, Bi> = {
 /* Seguridad · S-47 · El motivo que lee quien la subió (la fila, el aviso, la respuesta de la subida): los graves (GRAVES)
    salen todos como el de las reglas; los demás, con el suyo. UNA sola función para la pantalla, los avisos, la respuesta de la subida y Mis datos (la ayuda dice
    lo mismo). El motivo de verdad queda en el libro (photo_reviews), para el equipo. Guardián retenidoSeConserva. */
-const GRAVES: readonly string[] = ["desnudez", "violencia", "menores"];
+export const GRAVES: readonly string[] = ["desnudez", "violencia", "menores"];
 export const motivoVisible = <T extends string | null>(m: T): T | "reglas" => (m !== null && GRAVES.includes(m) ? "reglas" : m);
 /* Por qué una foto queda retenida (nunca se publica «por si acaso»). «privada»: la foto va solo a un negocio o al equipo (destino «privado» al
    subirla): su dudosa nunca va a la segunda opinión; queda retenida hasta que una persona la revise («Pedir revisión»). */

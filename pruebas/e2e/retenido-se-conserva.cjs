@@ -221,6 +221,9 @@ const staffDe = (id, role) => ({ id, role, roleName: role, cities: [], ciudadesR
     ok(h5.ok === true && r5?.origen === 'equipo' && r5.copiada, 'desde Apelaciones: retenida por una persona');
     ok((await q1(`select status from queue_items where id = $1::bigint`, [q5])).status === 'decided' && (await casosDe(sha(f5))).some((x) => x.status === 'open'), 'su caso pasa al del Admin');
     ok((await q1(`select status from appeals where target_id = $1`, [m5])).status === 'open' && (await AP.avisoDe(A, 'media', m5))?.apelacion?.estado === 'open', 'su apelación sigue abierta, como antes');
+    const RS5 = app('apps/web/lib/retencion-subida.ts'), hR = await RS5.rechazoPorHuella({ datos: f5, userId: A, ancho: 300, alto: 200, de: SIN_LUGAR, sinC2: false, aLaVista: true }), hN = await rechazada(A, await lisa(), 'desnudez');
+    const z5 = await D.tx(async (c) => { await declarar(c, 'sistema:exportar'); return (await EX.vistaPrevia(await EX.datosDeCuenta(A, c), c, 200)).find((x) => x.k === 'fotos').filas; }), fz = (id) => z5.find((x) => x.id === id), dir = (x) => x.url.replace(x.id, 'ID');
+    ok(igual(fz(m5)) === igual(fz(hN)) && igual(fz(hR.id)) === igual(fz(hN)) && dir(fz(hR.id)) === dir(fz(hN)) && !['rev_capa', 'rev_sin_c2'].some((k) => k in fz(m5)) && fz(m5).removed_note === `No se publicó: ${REGLAS.es}.`, 'Mis datos: la retenida por el equipo, la que se retiene al subirla y la rechazada, iguales');
     const au5 = await q1(`select target_id, after, reason from audit_entries where action = 'fotos.caso.abrir' order by id desc limit 1`), n5 = await q1(`select puesta_nota from retencion_legal where id = $1`, [r5.id]);
     ok(au5 && au5.target_id === null && au5.reason === null && n5.puesta_nota === 'Una prueba con foto neutra', 'la auditoría no dice qué foto; el porqué queda en el caso');
 
@@ -258,13 +261,71 @@ const staffDe = (id, role) => ({ id, role, roleName: role, cities: [], ciudadesR
     ok(p1.s === 200 && p2.s === 200 && /^[0-9a-f]{64}$/.test(h ?? ''), 'una foto normal entra y deja su huella');
     await D.tx(async (c) => { await declarar(c, `equipo:${ADM}`); return app('apps/web/lib/retencion-decidir.ts').retenerFoto(c, ADM, p1.j.id); });
     ok((await viva(p1.j.id))?.copiada && (await viva(p2.j.id))?.copiada && (await viva(p2.j.id)).quien === S2, 'retener una retiene también la de otra subida privada con esa huella');
-    const rota = f7p.subarray(0, Math.floor(f7p.length * 0.6)), ult = () => q1(`select id::text, foto_destino from media where uploaded_by = $1 and sha256 = $2 and status = 'removed' order by created_at desc limit 1`, [S1, h]);
+    const rota = f7p.subarray(0, Math.floor(f7p.length * 0.6)), ult = () => q1(`select m.id::text, m.foto_destino from media m join retencion_legal r on r.media_id = m.id where r.quien_subio = $1 and r.sha256 = $2 and m.uploaded_by is null order by m.created_at desc limit 1`, [S1, h]);
     for (const [r, d] of [['ayuda/foto', 'support'], ['reclamo/documento', 'claim'], ['mensajes/foto', 'chat']]) {
       const x = await subir(r, S1, f7p, d === 'support' ? { foto_destino: d } : {}), y = await subir(r, S1, rota), m = await ult();
       ok(x.s === 415 && x.t === y.t && (await viva(m?.id))?.quien === S1 && m.foto_destino === d, `${r}: otra vez, lo mismo que una foto que no se pudo procesar (${x.s} · ${y.s} ${x.t === y.t ? '' : x.t + y.t}), y queda retenida con su lugar`);
     }
+    // Todas las rutas privadas: para quien la sube, después no hay nada que no deje un archivo ilegible. Los permisos de cada ruta los pone la prueba; lo demás es el código real.
+    const P1 = await cuenta('Xochitl'), P2 = await cuenta('Nayeli'), OP = await q1(`select id::text, business_id from operations where business_id is not null order by operations.id limit 1`), NEGP = { id: OP.business_id, city_id: 'hzl' }, VENCE = require('../lib/hoy-ciudad.cjs').hoyCiudad('America/New_York', new Date(Date.now() + 90 * 864e5));
+    const png = () => sharp({ create: { width: 330, height: 250, channels: 3, background: { r: crypto.randomInt(256), g: crypto.randomInt(256), b: crypto.randomInt(256) } } }).png().toBuffer(), jpg = (b, cal = 82) => sharp(b).jpeg({ quality: cal, mozjpeg: true }).toBuffer();
+    // Lo que guarda cada ruta sale con calidad 80, 82 u 85: el libro tiene las tres huellas.
+    const base7 = await png(), grave7 = await png(), video = {};
+    for (const cal of [80, 82, 85]) { await rechazada(S2, await jpg(base7, cal)); await rechazada(S2, await jpg(grave7, cal), cal === 82 ? 'desnudez' : 'violencia'); }
+    const PUERTAS = [[/flag_en_ciudad\('(reparto\.mandao|alcohol\.entrega)'/, [{ on: true }]], [/reparto_etapa_actual/, [{ e: 2 }]], [/from operations o join delivery_drivers d/, [{ id: OP.id }]], [/from driver_profiles p where p\.user_id/, [{ on: true, n: 0 }]],
+      [/select 1 from delivery_drivers where id/, [{}]], [/select plan from business_stats_cache/, [{ plan: 'pro' }]]];
+    const D2 = cargar('apps/web/lib/db.ts'), pool2 = D2.db(), con2 = pool2.connect.bind(pool2), hechos = new WeakSet();
+    const conPuertas = (o) => { const f = o.query.bind(o); o.query = (s, ...v) => { const g = typeof s === 'string' && PUERTAS.find(([r]) => r.test(s)); return g ? Promise.resolve({ rows: g[1], rowCount: g[1].length }) : f(s, ...v); }; };
+    conPuertas(pool2); pool2.connect = async (...a) => { if (a.length) return con2(...a); const c = await con2(); if (!hechos.has(c)) { hechos.add(c); conPuertas(c); } return c; };
+    const STUBS2 = { ...STUBS, 'apps/web/lib/ubicacion.ts': { ubicacion: async () => ({ c: { id: 'hzl' } }) }, 'apps/web/lib/db.ts': D2, 'apps/web/lib/panel.ts': { accesoPanel: async () => ({ yo: SESION.yo, negocio: NEGP, soloVer: false }) },
+      'apps/web/lib/video-negocio.ts': { videoListo: () => true, turnoVideo: async () => async () => {}, carpetaSubida: async () => require('fs').mkdtempSync(path.join(require('os').tmpdir(), 'ret-')), borrarCarpetaSubida: async () => {},
+        procesarVideo: async () => (video.portada ? { ok: true, portada: video.portada, mp4: { ruta: '/no', sha256: '' } } : { ok: false, error: 'no_es_video' }) } };
+    const mandar = async (r, campo, qs, extra, datos, portada = null) => {
+      video.portada = portada; SESION.yo = { id: P1, home_city_id: 'hzl', city_id: 'hzl' }; const f = new FormData(); for (const [k, v] of Object.entries(extra)) f.append(k, v); f.append(campo, new Blob([datos], { type: 'image/png' }), 'a.png');
+      const x = await cargarApp(`apps/web/app/api/${r}/route.ts`, STUBS2).POST(new NextRequest(`http://local/api/${r}${qs}`, { method: 'POST', body: f })); return JSON.stringify([x.status, [...x.headers], await x.text()]);
+    };
+    const { leerZip } = require('../lib/zip.cjs'), TF = app('apps/web/lib/tope-fotos.ts');
+    // Lo que ve la persona: sus avisos (mandados y guardados), Moderación, Mis datos (la vista y el archivo que baja) y lo que cuenta para sus topes.
+    const loQueVe = async () => D.tx(async (c) => {
+      await declarar(c, 'sistema:exportar'); const Q = await EX.datosDeCuenta(P1, c), z = leerZip((await EX.armarZip(Q, false, c)).zip), R = await FR.reglasFotos();
+      return JSON.stringify({ avisos: AVISOS.filter((a) => a[0] === P1), guardados: (await q1(`select count(*)::int as n from notifications where user_id = $1`, [P1])).n, moderacion: await AP.misAvisos(P1), vista: await EX.vistaPrevia(Q, c, 200),
+        archivo: (z instanceof Map ? [...z] : Array.isArray(z) ? z.map((x) => [x.nombre ?? x.name, x.datos ?? x.data]) : Object.entries(z)).filter(([k]) => !/LEEME/i.test(k)).map(([k, v]) => [k, sha(Buffer.from(v))]),
+        topes: [await FR.topeSubidas(P1, R), ...(await Promise.all(['mandao', 'ayuda', 'entrega'].map((x) => TF.fotosEnLaHora(P1, x))))], suyas: (await q1(`select count(*)::int as n from media where uploaded_by = $1`, [P1])).n });
+    });
+    await q(`update users set home_city_id = 'hzl' where id = any($1::uuid[])`, [[P1, P2]]);
+    const antes7 = await loQueVe(); ok(JSON.parse(antes7).archivo.length > 0, 'su archivo se arma y se abre');
+    const deP1 = async () => (await q1(`select count(*)::int as n from retencion_legal where quien_subio = $1 and copiada_at is not null and datos_cifrados is not null`, [P1])).n;
+    const mala = base7.subarray(0, Math.floor(base7.length * 0.5));
+    for (const [r, campo, qs, extra] of [['ayuda/foto', 'foto', '', {}], ['reclamo/documento', 'foto', '', {}], ['mensajes/foto', 'foto', '', {}], ['mandao/foto', 'foto', '', {}], ['repartidor/foto', 'foto', '?numero=1001', {}],
+      ['repartidor/documento', 'documento', '', { tipo: 'license', vence: VENCE }], ['alcohol/ramp', 'constancia', `?negocio=${NEGP.id}&repartidor=1&vence=${VENCE}`, {}], ['negocio/video', 'video', `?negocio=${NEGP.id}`, {}]]) {
+      const n0 = await deP1(), x = await mandar(r, campo, qs, extra, base7, base7), v = await loQueVe(), n1 = await deP1();
+      const g = await mandar(r, campo, qs, extra, grave7, grave7), vg = await loQueVe(), y = await mandar(r, campo, qs, extra, mala), w = await loQueVe();
+      ok(x === y && g === y && /^\[4(00|15),.*Eso no parece un/.test(y) && [v, vg, w].every((z) => z === antes7), `${r}: la retenida, la rechazada por un motivo grave y la ilegible: la misma respuesta y nada en avisos, Moderación, Mis datos, su archivo ni sus topes${x === y && g === y ? '' : ` (${x} · ${g} · ${y})`}`);
+      ok(n1 === n0 + 1 && (await deP1()) === n1, `${r}: el equipo tiene su registro (${n0} → ${n1})`);
+    }
+    // Manda la última decisión: la que una persona aprobó entra; la de un motivo leve, también.
+    const bien7 = await png(), leve7 = await png(), mb = await rechazada(S2, await jpg(bien7), 'desnudez'); await rechazada(S2, await jpg(leve7), 'documento');
+    await q(`insert into photo_reviews (media_id, sha256, uploader_id, capa, decision, staff_id) select id, sha256, uploaded_by, 'persona', 'publicar', $2 from media where id = $1`, [mb, ADM]);
+    ok((await subir('ayuda/foto', P2, bien7)).s === 200 && (await subir('ayuda/foto', P2, leve7)).s === 200, 'la aprobada después y la de un motivo leve sí entran');
+    SESION.staff = null; const eB = crypto.randomUUID(), bB = await jpg(bien7); await MED.guardarObjeto(`privado/rev/${eB}.jpg`, bB, 'image/jpeg');
+    await q(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, sha256, rev_at, rev_capa, rev_motivo, rev_llave, rev_siguiente) values ($1, 'user', $2::text, $3, $2::uuid, 'review', $4, now(), 'c2', 'no_segura', $5, now() + interval '1 hour')`, [eB, P2, `/medios/n/${eB}.jpg`, sha(bB), `privado/rev/${eB}.jpg`]);
+    SESION.yo = { id: P2 }; ok((await REV(eB)).s === 200 && !!(await AP.avisoDe(P2, 'media', eB)).foto, 'y quien la subió vuelve a ver su miniatura');
+    await q(`insert into photo_reviews (media_id, sha256, uploader_id, capa, decision, motivo) values ($1, $2, $3, 'c1', 'rechazar', 'desnudez')`, [eB, sha(bB), P2]);
+    ok((await REV(eB)).s === 404 && (await AP.avisoDe(P2, 'media', eB)).foto === null, 'y si la última la rechaza, deja de verla');
+    await q(`update media set rev_siguiente = null, status = 'removed', removed_reason = 'revision', removed_at = now() where id = $1`, [eB]);
+    // Pasado el tope de una hora: la misma respuesta, sin otra fila.
+    const nP = await deP1(), tope7 = await jpg(base7), algunaP = (await q1(`select media_id from retencion_legal where quien_subio = $1 order by puesta_at, id limit 1`, [P1])).media_id;
+    await q(`insert into photo_reviews (media_id, sha256, uploader_id, capa, decision, motivo) select $1, $2, $3, 'memoria', 'rechazar', 'menores' from generate_series(1, 30)`, [algunaP, sha(tope7), P1]);
+    ok((await mandar('ayuda/foto', 'foto', '', {}, base7)) === (await mandar('ayuda/foto', 'foto', '', {}, mala)) && (await deP1()) === nP && (await loQueVe()) === antes7, 'pasado el tope de una hora: la misma respuesta, sin otra fila');
+    // Al levantarla: ni se publica ni avisa. Y su archivo sale con la cuenta.
+    SESION.yo = null; SESION.staff = staffDe(ADM, 'admin');
+    const kP = await AC.decidirRetencion((await casosDe(sha(tope7))).find((x) => x.status === 'open').id, 'levantar', 'Fue un error del modelo', 'bien');
+    ok(kP.ok && (await loQueVe()) === antes7 && (await q1(`select count(*)::int as n from media where sha256 = $1 and uploaded_by is null and status = 'visible'`, [sha(tope7)])).n === 0, 'al levantarla, sigue sin nada a la vista de esa persona');
+    await q(`update users set delete_at = now() - interval '1 minute', delete_reason = 'priv' where id = $1`, [P1]); const pP = await PG.purgarCuenta(P1);
+    ok(pP.ok && (await q1(`select count(*)::int as n from media where owner_kind = 'user' and owner_id = $1 and purged_at is null`, [P1])).n === 0, 'y sale con la cuenta');
+    await D2.db().end().catch(() => {});
     const mp = crypto.randomUUID(); await q(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, sha256) values ($1, 'user', $2::text, $3, $2::uuid, 'review', true, $4)`, [mp, S2, `privado/a/${mp}.jpg`, h]);
-    await MED.guardarObjeto(`privado/a/${mp}.jpg`, await MED.leerObjeto((await q1(`select rev_llave as k from media where uploaded_by = $1 and rev_llave is not null and sha256 = $2 limit 1`, [S1, h])).k), 'image/jpeg');
+    await MED.guardarObjeto(`privado/a/${mp}.jpg`, await MED.leerObjeto((await q1(`select rev_llave as k from media where rev_llave is not null and sha256 = $1 limit 1`, [h])).k), 'image/jpeg');
     let err = null; try { await q(`update media set status = 'visible' where id = $1`, [mp]); } catch (e) { err = e; }
     ok(err && (await app('apps/web/lib/retencion-subida.ts').quedoRetenida(err, mp)) === true && (await fila(mp)).status === 'removed' && (await viva(mp))?.copiada, 'una que esperaba y se iba a aprobar: queda rechazada y retenida, sin error');
 

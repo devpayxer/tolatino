@@ -44,7 +44,7 @@ export async function retenerFoto(c: PoolClient, staffId: string, mediaId: strin
   if (!m.sha) await candadoRetencion(c, mediaId);
   await candadoRetencion(c, mediaId, sha);
   // Las de ese contenido (por su huella y por el libro) y las de esa dirección (la de su nombre y sus copias: media_url_ajena_idx).
-  const H = (await c.query<{ x: string; cuenta: string | null; u: string | null }>(`select t.x::text as x, cuenta_que_queda(m.uploaded_by)::text as cuenta, substring(m.url from '^/medios/n/([0-9a-f-]{36})[.]jpg$') as u from (select $1::uuid as x
+  const H = (await c.query<{ x: string; cuenta: string | null; u: string | null }>(`select t.x::text as x, cuenta_que_queda(coalesce(m.uploaded_by, uuid_o_nulo(m.owner_id)))::text as cuenta, substring(m.url from '^/medios/n/([0-9a-f-]{36})[.]jpg$') as u from (select $1::uuid as x
         union select s.id from media s where s.sha256 = $2::text
         union select r.media_id from photo_reviews r where r.sha256 = $2::text
         union select x.id from media x where x.url = $3 and x.url like '/medios/%' and strpos(x.url, x.id::text) = 0
@@ -157,9 +157,11 @@ export async function levantarRetencion(c: PoolClient, staffId: string, id: stri
   const L = (await c.query<{ retencion: string; media: string }>(`select retencion::text, media::text from retencion_levantar($1::uuid, $2::uuid, $3::text) l order by l.media`, [id, staffId, motivo.slice(0, 500)])).rows;
   const publicadas: Levantada["publicadas"] = [];
   for (const x of L) {
-    const f = (await c.query<{ subio: string | null; rev: boolean }>(`select uploaded_by::text as subio, rev_llave is not null and purged_at is null as rev from media where id = $1::uuid`, [x.media])).rows[0];
-    if (destino === "bien" && f?.rev && (await decidirFotoPorPersona(c, x.media, staffId, "lifted", motivo))) { publicadas.push({ media: x.media, quien: f.subio }); continue; }
-    await anotarVeredicto(c, { mediaId: x.media, sha: r.sha, uploader: f?.subio ?? null, capa: "persona", decision: destino === "bien" ? "publicar" : "rechazar", motivo: destino === "bien" ? null : "reglas", staffId });
+    // Una callada (lib/retencion-subida.ts) no se publica ni avisa: su contenido puede volver, y el libro dice de quién era.
+    const f = (await c.query<{ subio: string | null; rev: boolean; callada: string | null }>(`select uploaded_by::text as subio, rev_llave is not null and purged_at is null as rev,
+        case when uploaded_by is null then uuid_o_nulo(owner_id)::text end as callada from media where id = $1::uuid`, [x.media])).rows[0];
+    if (destino === "bien" && f?.rev && !f.callada && (await decidirFotoPorPersona(c, x.media, staffId, "lifted", motivo))) { publicadas.push({ media: x.media, quien: f.subio }); continue; }
+    await anotarVeredicto(c, { mediaId: x.media, sha: r.sha, uploader: f?.subio ?? f?.callada ?? null, capa: "persona", decision: destino === "bien" ? "publicar" : "rechazar", motivo: destino === "bien" ? null : "reglas", staffId });
   }
   const pub = new Set(publicadas.map((x) => x.media)), M = L.map((x) => x.media);
   // La que se publicó cierra su apelación; las demás siguen su curso normal (seguirApelaciones).

@@ -70,16 +70,16 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
   if (!antes(rf, "await bytesDe([m.rev, llaveDeUrl(m.url)])", "`purga:${u}`") || !antes(rf, "`purga:${u}`", "for update") || !rf.includes("await conservar(c, f.id, { datos: datos ?? undefined, exigir: !retencion })") || !rf.includes("s.sha256 = $2::text")) no(RD, "retenerFoto lee los bytes, espera a la purga de cada cuenta y conserva (exigir) cada foto con esa huella");
 
   // (4) Lo que lee quien la subió.
-  if (!/const GRAVES: readonly string\[\] = \["desnudez", "violencia", "menores"\];\s*export const motivoVisible = [^;]*\(m !== null && GRAVES\.includes\(m\) \? "reglas" : m\)/.test(sinComent(`${L}/fotos-decision.ts`)) || !/MOTIVO_TEXTO\[motivoVisible\(/.test(fn(`${L}/fotos-decision.ts`, "mensajeSubida"))) no(`${L}/fotos-decision.ts`, "la respuesta de la subida lleva el texto de cualquier foto rechazada");
+  if (!/(?:export )?const GRAVES: readonly string\[\] = \["desnudez", "violencia", "menores"\];\s*export const motivoVisible = [^;]*\(m !== null && GRAVES\.includes\(m\) \? "reglas" : m\)/.test(sinComent(`${L}/fotos-decision.ts`)) || !/MOTIVO_TEXTO\[motivoVisible\(/.test(fn(`${L}/fotos-decision.ts`, "mensajeSubida"))) no(`${L}/fotos-decision.ts`, "la respuesta de la subida lleva el texto de cualquier foto rechazada");
   if (/MOTIVO_TEXTO\[(?!motivoVisible\()/.test(sinComent(FR))) no(FR, "un texto para quien la subió pasa por motivoVisible");
   if (/MOTIVO_TEXTO\[(?!motivoVisible\(|real as MotivoRechazo\] : null;)/.test(sinComent(AP))) no(AP, "un texto para quien la subió pasa por motivoVisible");
-  if (!/if \(tabla === "media" && typeof o\.rev_motivo === "string"\) o\.rev_motivo = motivoVisible\(o\.rev_motivo\);/.test(sinComent(`${L}/datos/exportar.ts`))) no(`${L}/datos/exportar.ts`, "Mis datos dice el motivo que ve en la pantalla");
+  if (!/if \(tabla === "media" && typeof o\.rev_motivo === "string"\) \{\s*o\.rev_motivo = motivoVisible\(o\.rev_motivo\);\s*if \(o\.status === "removed" && [^\n]*o\.removed_note = `No se publicó: \$\{MOTIVO_TEXTO\[o\.rev_motivo as MotivoRechazo\]\.es\}\.`;/.test(sinComent(`${L}/datos/exportar.ts`))) no(`${L}/datos/exportar.ts`, "Mis datos dice el motivo que ve en la pantalla");
   const ap = sinComent(AP), fi = ap.slice(ap.indexOf("const FILAS"), ap.indexOf("const QUE_FOTO")).replace(/^\s*--.*$/gm, "");
   if (!/puedeApelar: !ap && Date\.now\(\) </.test(ap) || !/vence, *fotoRev|vence,\s/.test(ap) || /retencion_\w+/.test(fi)) no(AP, "su aviso y su plazo son los de cualquier foto rechazada");
   // (4b) Una rechazada no se sirve ni se pinta a quien la subió.
   const FP = `${L}/foto-propia.ts`, REV = `${W}/app/api/medios/revision/[id]/route.ts`, MOD = `${W}/app/(app)/cuenta/moderacion/Moderacion.tsx`, AV = `${W}/app/AvisoFoto.tsx`, VISOR = "/api/medios/revision/";
   for (const f of [FP, REV, MOD, AV]) if (!existsSync(f)) return no(f, "falta un archivo de lo que ve quien subió una foto rechazada");
-  if (!sinComent(FP).includes("`(${m}.status = 'review' and not retencion_viva(${m}.id) and not exists (select 1 from photo_reviews pr where pr.sha256 = ${m}.sha256 and pr.decision = 'rechazar'))`")) no(FP, "seVe: quien la subió la ve solo mientras sigue en revisión y su contenido no se rechazó");
+  if (!sinComent(FP).includes("`(${m}.status = 'review' and not retencion_viva(${m}.id) and (${ultimaDecision(`${m}.sha256`, \"decision\")}) is distinct from 'rechazar')`")) no(FP, "seVe: quien la subió la ve solo mientras sigue en revisión y su contenido no se rechazó");
   if (/m\.url\b/.test(fi) || fi.split(VISOR).length !== 2 || !fi.includes(`case when m.rev_llave is not null and \${seVe("m")} then '${VISOR}' || m.id end`)) no(AP, "FILAS: la única foto que lleva un aviso es la que sigue en revisión (seVe)");
   const rv = sinComent(REV);
   if (!rv.includes('${seVe("media")} as propia from media') || !/let ok = me\.id === m\.subio;\s*if \(ok && !m\.propia\) return no\(\);\s*if \(!ok\) \{/.test(rv) || (rv.match(/me\.id === m\.subio/g) ?? []).length !== 1) no(REV, "una rechazada contesta a quien la subió el mismo 404 (no), antes de mirar nada más");
@@ -153,7 +153,20 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
     if ((nuevas.length || /abrirImagenSubida\(|insert into business_videos/.test(x)) && !/\bconHuella\(|\brechazoPorHuella\(/.test(x)) no(f, "toda foto que llega pasa por su huella (lib/retencion-subida.ts)");
   }
   for (const r of ["ayuda/foto", "mandao/foto", "mensajes/foto", "repartidor/foto", "reclamo/documento"]) if (!/\} catch \{\s*return noEsFoto\(\);\s*\}/.test(sinComent(`${W}/app/api/${r}/route.ts`)) || !/return conHuella\(\{[^}]*noSePudo: noEsFoto \}/.test(sinComent(`${W}/app/api/${r}/route.ts`))) no(`${W}/app/api/${r}/route.ts`, "una sola respuesta para la foto que no se pudo subir");
+  const ma = JSON.parse(readFileSync("packages/db/mapa-de-datos.json", "utf8")).archivo.media;
+  for (const k of ["rev_capa", "rev_sin_c2"]) if (ma.sale.includes(k) || !ma.no[k]) no("packages/db/mapa-de-datos.json", `media.${k} no sale en Mis datos: cómo se revisó una foto es del equipo`);
+  if (!/aLaVista: true/.test(sinComent(`${W}/app/api/medios/route.ts`)) || !/\bde, sinC2, aLaVista: true/.test(sinComent(`${W}/app/api/medios/route.ts`)) || !fn(RS, "rechazoPorHuella").includes("sinC2: x.sinC2 ?? true")) no(RS, "la fila lleva el destino con que se subió");
+  // (8b) La que no se acepta en una ruta privada no deja nada a la vista de quien la subió: lo decide un solo sitio.
+  const gn = fn(FR, "guardarNoPublicada");
+  if (!gn.includes("x.callada ? null : x.userId") || !gn.includes("if (!x.callada) await avisarFoto(")) no(FR, "una callada no queda a nombre de nadie ni avisa");
+  if (!fn(RS, "rechazoPorHuella").includes("callada: !x.aLaVista")) no(RS, "una subida que no se acepta no deja nada a nombre de quien la subió");
+  for (const f of archivos) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== RS && f !== `${W}/app/api/medios/route.ts` && /\baLaVista\b/.test(sinComent(f))) no(f, "aLaVista es solo de la subida que rechaza con su aviso");
+  if (!sinComent(FR).includes("m.owner_kind = 'user' and m.uploaded_by is null)) as v`")) no(FR, "una callada no cuenta en la confianza");
+  if (!sinComent(RD).includes("&& !f.callada &&")) no(RD, "una callada no se publica ni avisa al levantarla");
+  if (!/if \(await rechazoPorHuella\([^\n]*\) return noEsVideo\(\);/.test(sinComent(`${W}/app/api/negocio/video/route.ts`))) no(`${W}/app/api/negocio/video/route.ts`, "una sola respuesta para el video que no se pudo subir");
+  const rg = fn(RS, "rechazoGrave");
+  if (!antes(rg, 'if (await contenidoRetenido(sha)) return "menores";', "ultimaDecision(") || !rg.includes("= 'rechazar'`") || !rg.includes("GRAVES.includes(x)")) no(RS, "no se acepta lo retenido ni lo que la última decisión rechazó por un motivo grave");
   const cr = fn(RS, "rechazoPorHuella");
-  if (!antes(cr, "await contenidoRetenido(sha)", "await guardarNoPublicada(") || !fn(RS, "conHuella").includes("esFotoRetenida(e) ? await no()") || !fn(RS, "conHuella").includes("(await rechazoPorHuella(x)) ? x.noSePudo() : null")) no(RS, "un contenido retenido se rechaza y queda retenido, también si se retuvo entre medias");
+  if (!antes(cr, "await rechazoGrave(sha)", "await guardarNoPublicada(") || !fn(RS, "conHuella").includes("esFotoRetenida(e) ? await no()") || !fn(RS, "conHuella").includes("(await rechazoPorHuella(x)) ? x.noSePudo() : null")) no(RS, "un contenido retenido se rechaza y queda retenido, también si se retuvo entre medias");
   for (const [f, k] of [[ACC, 1], [`${W}/app/admin/acciones-confianza.ts`, 2], [`${W}/app/admin/acciones-negocios.ts`, 1], [`${L}/moderacion.ts`, 1]]) if ((sinComent(f).match(/\.quedoRetenida\(/g) ?? []).length !== k) no(f, "quien publica o aprueba contesta un rechazo si ese contenido está retenido");
 }

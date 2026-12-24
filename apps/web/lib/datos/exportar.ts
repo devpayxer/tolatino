@@ -11,7 +11,7 @@ import { celda } from "../csv";
 import { zipPorPartes } from "../pases/zip";
 import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
 import type { PruebaLlave } from "../llaves/llaves";
-import { motivoVisible } from "../fotos-decision";
+import { MOTIVO_TEXTO, motivoVisible, type MotivoRechazo } from "../fotos-decision";
 
 /* 9d · Descargar mis datos (vecino) y Exportar los datos del negocio (panel) (fase9-apertura.md §3.7, §6 #9, §1c «Exportar mis datos»).
    - Se pide con el código de entrada otra vez (propósito data_export; como borrar la cuenta). Uno vivo a la vez y uno cada export_cada_dias (7);
@@ -61,7 +61,10 @@ function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
     o[k] = v instanceof Date ? v.toISOString() : v;
   }
   // S-47 · El motivo de una foto suya, el mismo que ve en la pantalla (también en las filas de antes).
-  if (tabla === "media" && typeof o.rev_motivo === "string") o.rev_motivo = motivoVisible(o.rev_motivo);
+  if (tabla === "media" && typeof o.rev_motivo === "string") {
+    o.rev_motivo = motivoVisible(o.rev_motivo);
+    if (o.status === "removed" && (o.rev_motivo as string) in MOTIVO_TEXTO) o.removed_note = `No se publicó: ${MOTIVO_TEXTO[o.rev_motivo as MotivoRechazo].es}.`;
+  }
   return o;
 }
 /* 22 nov · El JSON y el CSV de una parte salen fila por fila (al flujo de compresión, zipPorPartes().agregarPorPartes) y no como un solo texto: con

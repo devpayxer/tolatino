@@ -27218,6 +27218,7 @@ const guardianes = {
       if (/db\(\)\.query(?:<[^>]*>)?\(\s*`\s*(update media set status|insert into media)/.test(b)) falla(G, F, 0, `«${mm[1]}» cambia el estado de una foto fuera de una transacción`);
       if (!/anotarVeredicto\(c, /.test(b)) falla(G, F, 0, `«${mm[1]}» cambia el estado de una foto sin anotar su veredicto en la misma transacción`);
     }
+    if (!cuerpoFn(f, "aRechazada").includes("await anotarVeredicto(c, { ...v, mediaId: f.id, sha: f.sha256, uploader: f.uploaded_by });")) falla(G, F, 0, "«aRechazada» anota el veredicto de su propia foto (no solo el de las que comparten su archivo)");
     const r = existsSync(R) ? sinComent(R) : "", txr = r.slice(r.indexOf("await tx(async (c) => {"), r.indexOf("});", r.indexOf("await tx(async (c) => {")));
     if (!/insert into media \(/.test(txr) || !/await anotarVeredicto\(c, x\)/.test(txr)) falla(G, R, 0, "la subida publicada guarda la fila y su veredicto en la misma transacción");
     for (const x of codigo) if (/^apps\/web\/.*\.tsx?$/.test(x) && /\b(update|delete from) photo_reviews\b|anotarVeredicto\(db\(\)/.test(sinComent(x))) falla(G, x, 0, "el libro de veredictos no se cambia ni se borra, y se escribe con el cliente de la transacción");

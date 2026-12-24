@@ -258,8 +258,9 @@ const ADM = '5705550199';
     ok(rec.length === 2 && rec.some((x) => x.status === 'approved' && 'reason' in x && x.reason === null) && rec.some((x) => x.status === 'rejected' && String(x.reason).includes(T['claims.reason (rechazado)'])),
       'reclamos: el motivo va en el rechazado y vacío en el aprobado (la columna sigue, el CSV no cambia de forma)');
     const fot = J(archivo('media'));
-    ok(fot.some((x) => x.removed_note === null) && fot.some((x) => String(x.removed_note).includes(T['media.removed_note (admin)'])) && fot.every((x) => !Object.keys(x).some((k) => k.startsWith('__sale__'))),
-      'fotos: la nota de la quitada por el equipo sale; la de la revisión, vacía; ninguna bandera interna en el archivo');
+    const VISIBLE = "No se publicó: no cumple las reglas de To'Latino.", deAdmin = (x) => String(x.removed_note).includes(T['media.removed_note (admin)']);
+    ok(fot.some((x) => x.removed_note === VISIBLE) && fot.every((x) => x.removed_note === null || x.removed_note === VISIBLE || deAdmin(x)) && fot.some((x) => String(x.removed_note).includes(T['media.removed_note (admin)'])) && fot.every((x) => !Object.keys(x).some((k) => k.startsWith('__sale__'))),
+      'fotos: la nota de la quitada por el equipo sale; la de la revisión nunca (va el motivo que ve en la pantalla); ninguna bandera interna en el archivo');
 
     // ── 2 · El archivo del negocio: el motivo de un plato oculto sale mientras está oculto ──
     console.log('2 · El archivo del negocio (catálogo)');

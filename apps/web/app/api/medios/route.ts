@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
       return null;
     }).catch(async (e) => {
       // S-47 · Ese contenido se retuvo entre medias: el archivo recién escrito sale y contesta como cualquier rechazada.
-      const r = esFotoRetenida(e) ? await rechazoPorHuella({ datos: img.data, userId: me.id, ancho: img.info.width, alto: img.info.height, de }) : null;
+      const r = esFotoRetenida(e) ? await rechazoPorHuella({ datos: img.data, userId: me.id, ancho: img.info.width, alto: img.info.height, de, sinC2, aLaVista: true }) : null;
       if (!r) throw e;
       const borde = await encolarBorde([clave], "ocultar");
       await borrarObjeto(clave);
