@@ -16,6 +16,7 @@ const casos = [
   [M2, " in ('resuelta', 'resuelta_a_mano'))", " in ('ninguna'))", 'el equipo puede cerrar la espera de un pago'],
   [P, 'await B.uno("porPagar", () => avisarPorPagar());', '', 'a los 14 días de esperar un pago'],
   [M, "a.kind = 'extra_refund_stuck' and p_tabla", "a.kind = 'refund_stuck' and p_tabla", 'mira su propia alerta (extra_refund_stuck)'],
+  [M, '|revisada:|', '|', 'la alerta «revisada:» no está en dinero_alerta_de'],
   [M, '|tope|alc-vuelta)', '|alc-vuelta)', 'la alerta «tope:» no está en dinero_alerta_de'],
   [M, "a.subject_id = 'deuda:' || d.id and not", "a.subject_id = 'deuda:' || d.id and", 'una deuda que el equipo cerró'],
   [P, ' and cuenta_por_pagar(u.id) > 0', '', 'filtra lo que se debe antes de cortar'],

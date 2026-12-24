@@ -14,7 +14,8 @@ import { anotarDevolucionPago, comisionDeRegla, devDeLaLlave, ejecutarDevolucion
 import { alcoholOkSql, datoPublico, decidirAlcohol, decisionDeOperacion, edadAlPedir, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
 import { avisarSuDinero, detalleRevisada, dicho, dineroCliente, dineroNegocio, llaveSalida, saldar, SE_DEBE_SQL, seDebe, voyADecirlo, yaToca } from "./devolucion-sola";
-import { conEspacio, REVISADO_ANTES_SQL, SUJETO_RESUELTO_SQL, SUJETOS_MERCADO } from "./salida-tienda";
+import { REVISADO_ANTES_SQL, SUJETO_RESUELTO_SQL, SUJETOS_MERCADO } from "./cobro-revisado";
+import { conEspacio } from "./salida-tienda";
 import { vistaSoltada, type DevCancelar, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
 import { impuestoDeLinea, sinTasa, usd } from "./dinero-comun";

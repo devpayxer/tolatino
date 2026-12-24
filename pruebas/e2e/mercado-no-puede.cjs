@@ -162,7 +162,7 @@ const BLOQUES = [
       await q(`insert into money_alert_notes (alert_id, action, note, staff_id) values ($1::bigint, $2, 'prueba', (select user_id from staff_members order by user_id limit 1))`, [a, nota]);
       await MER.repararMercado(B); await otraVuelta(m); await MER.repararMercado(B); ok(await devs(m) === vuelve, que, await devs(m)); }
     // Dos cobros de más: el equipo resolvió uno; el otro sí vuelve, y el pedido deja de ocupar un lugar en el barrido.
-    { const m = await viejo(2), [x1, x2] = (await q(`select id::text from payments where operation_id = $1::bigint and kind = 'extra' order by id`, [m.op])).map((x) => x.id); await alerta(`cobrada:${x1}`, 'resuelta');
+    { const m = await viejo(2), [x1, x2] = (await q(`select id::text from payments where operation_id = $1::bigint and kind = 'extra' order by payments.id`, [m.op])).map((x) => x.id); await alerta(`cobrada:${x1}`, 'resuelta');
       await MER.repararMercado(B); await otraVuelta(m); await otraVuelta(m); await MER.repararMercado(B); const D = (await q(`select r.payment_id::text as p, r.amount_cents::int as n from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint order by 1`, [m.op]));
       ok(D.length === 2 && D.some((d) => d.p === x2 && d.n === 500) && !D.some((d) => d.p === x1) && await deudaOp(m) === 'done true', 'dos cobros de más, uno resuelto por el equipo: vuelve el otro y el resuelto no', [D, x1, await deudaOp(m)]); }
     // Todo resuelto por el equipo: nada sale.

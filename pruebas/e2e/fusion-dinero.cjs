@@ -52,6 +52,8 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
     ['Un cobro de una renta, de un plan o de un patrocinio en camino', cobroSolo(NUM + 8).replace("'renta'", "'patrocinio_negocio'").replace("'done'", "'pending'"), `delete from offsession_charges where id = ${NUM + 8}`],
     ['Una devolución sin terminar', patDev(NUM + 9, 'pending'), quitaPat(NUM + 9)],
     ['Una devolución sin terminar', `${patDev(NUM + 10, 'failed')}; insert into money_alerts (kind, subject_id) values ('refund_stuck', 'sponsorship_refunds:${NUM + 10}')`, quitaPat(NUM + 10)],
+    // 24 dic (S-82) · Un cobro que el equipo tiene que decidir y que solo quedó en su alerta (cerrada deja de contar: purga-devolucion).
+    ['Una devolución sin terminar', `insert into payments (id, operation_id, user_id, business_id, amount_cents, status, seq) overriding system value values (${NUM + 11}, ${OP}, '${U}', '${NEG}', 1500, 'captured', 497); insert into money_alerts (kind, subject_id, detail) values ('refund_stuck', 'revisada:${NUM + 11}', '{"es":"Prueba","en":"Test"}')`, `delete from money_alerts where subject_id = 'revisada:${NUM + 11}'; delete from payments where id = ${NUM + 11}`],
   ];
   const limpiar = () => { for (const [, , q] of C) try { sinDisp(q); } catch (e) { console.log('  (limpiar)', String(e.stderr ?? e).slice(0, 160)); } };
   const b = await chromium.launch();

@@ -14,6 +14,7 @@ const casos = [
   [D, 'from mandao_recurrences m where', 'from users m where', 'DINERO.semanal: ya no mira mandao_recurrences'],
   [D, "then 'retencion' end", "then 'otra' end", 'DINERO.retencion: la fusión dejó de mirarlo'],
   [D, 'from leg_charge_refunds r join', 'from refunds r join', 'DINERO.devolucion: ya no mira leg_charge_refunds'],
+  [D, '\n       or devolucion_solo_en_alerta(array[u.id])', '', 'solo quedó en una alerta por decidir'],
   [D, 'from support_refunds r where', 'from refunds r where', 'DINERO.devolucion: ya no mira support_refunds'],
   [D, 'from gateway_refunds z where', 'from refunds z where', 'DINERO.devolucion: ya no mira gateway_refunds'],
   [D, 'from subscription_charges y where', 'from users y where', 'DINERO.devolucion: ya no mira subscription_charges'],

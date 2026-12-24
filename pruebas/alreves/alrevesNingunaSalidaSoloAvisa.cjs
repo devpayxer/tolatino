@@ -66,7 +66,7 @@ const casos = [
   [L + 'devolucion-sola.ts', '`(${revisado} or ${T.', '`(${T.', 'saldría otra vez'],
   [L + 'devolucion-sola.ts', '    if (porDecidir(p) > 0) return [{ e: "revision", monto: porDecidir(p) }];', '', 'el aviso no diría que'],
   [L + 'devolucion-sola.ts', '  return !(await db().query(`select 1 from refund_dues where idem_key = $1`, [idem])).rowCount;', '  return false;', 'callaría el aviso de uno sin dinero'],
-  [L + 'salida-tienda.ts', 'SUJETO_RESUELTO_SQL(SUJETOS_MERCADO, CIERRE_MERCADO_SQL)', 'SUJETO_RESUELTO_SQL(SUJETOS_MERCADO)', 'el que se resolvió antes de cerrarse'],
+  [L + 'cobro-revisado.ts', 'SUJETO_RESUELTO_SQL(SUJETOS_MERCADO, ANTES_DE_SQL(CIERRE_MERCADO_SQL))', 'SUJETO_RESUELTO_SQL(SUJETOS_MERCADO)', 'el que se resolvió antes de cerrarse'],
   [L + 'cierre-cliente.ts', 'revisa.has(p.id) ? { e: "revision", monto: revisa.get(p.id)! } : ', '', 'la página del pedido prometería'],
   [L + 'encargo-no-entregado.ts', '      else if (revisa.has(p.id)) L.push({ e: "revision", monto: revisa.get(p.id)! });', '', 'la página del pedido prometería'],
   [L + 'devolucion-cancelar.ts', 'está revisando el cobro de ${usd(d.monto)} de este pedido. Si tienes', 'te devuelve ${usd(d.monto)} de este pedido. Si tienes', 'sin prometer el dinero'],

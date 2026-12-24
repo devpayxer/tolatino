@@ -31,6 +31,7 @@ export function fusionSinDineroAtras({ existsSync, falla, readdirSync, readFileS
   if (!(L.get("mesa") ?? "").includes("g.status in ('active', 'due', 'disputed', 'charging', 'owed_back')")) falla(G, D, 0, "DINERO.mesa: una garantía viva o sin resolver no frena la fusión");
   if (!(L.get("cobro") ?? "").includes("'patrocinio_negocio', 'patrocinio_evento'")) falla(G, D, 0, "DINERO.cobro: el cobro de un patrocinio en camino también frena la fusión");
   for (const t of ["sponsorships", "event_sponsorships"]) if (!(L.get("patrocinio") ?? "").includes(`from ${t} s where s.payer_user_id = u.id and s.status in ('activo', 'reservado') and s.card_pm is not null and s.auto_renew`)) falla(G, D, 0, `DINERO.patrocinio: ${t} que se renueva con su tarjeta, por quien lo paga`);
+  if (!(L.get("devolucion") ?? "").includes("or devolucion_solo_en_alerta(array[u.id])")) falla(G, D, 0, "DINERO.devolucion: un dinero que solo quedó en una alerta por decidir también frena la fusión");
   // (2)
   const i = f.indexOf("export async function fusionar("), cuerpo = i < 0 ? "" : f.slice(i), cuentas = cuerpo.indexOf("for update of u"), mira = cuerpo.indexOf("const falta = await dineroAtras(c, o.desde)"),
     para = cuerpo.search(/if \(falta\.length\) return \{ ok: false/), mueve = cuerpo.indexOf("insert into user_blocks");

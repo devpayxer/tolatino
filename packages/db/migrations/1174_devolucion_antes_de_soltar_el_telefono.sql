@@ -32,7 +32,7 @@ end $$;
 -- entrega de DoorDash, la revisión de seguridad o el plan. Se busca desde lo de la persona, por índice: nunca se recorren las alertas de todos. Una forma nueva se suma aquí (lo pide el guardián).
 create or replace function dinero_alerta_de(p_sujeto text) returns text language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
   select case
-    when p_sujeto ~ '^(corta:|cancelacion:.*-p)[0-9]+$' then 'pago:' || substring(p_sujeto from '[0-9]+$')
+    when p_sujeto ~ '^(corta:|revisada:|cancelacion:.*-p)[0-9]+$' then 'pago:' || substring(p_sujeto from '[0-9]+$')
     when p_sujeto ~ '^(sobra|seg-anuncio-op|tope|alc-vuelta):[0-9]+$' or p_sujeto ~ '^cancelacion:(pcx|anx|ccx|drive-vivo)-[0-9]+$' then 'op:' || substring(p_sujeto from '[0-9]+$')
     when p_sujeto ~ '^cancelacion:' then 'num:' || regexp_replace(p_sujeto, '^cancelacion:([a-z]+-)?', '')
     when p_sujeto ~ '^(mano|deuda|rebaja|drive-decidido|seg-plazo):[0-9]+$' then p_sujeto
@@ -92,7 +92,7 @@ create trigger users_purga_devolucion before update of phone on users for each r
 revoke execute on function cuenta_con_devolucion(uuid), devolucion_fallida_abierta(text, bigint, timestamptz, boolean), users_purga_devolucion() from public;
 revoke execute on function alerta_dinero_abierta(bigint), devolucion_solo_en_alerta(uuid[]) from public;
 do $$ begin
-  if exists (select 1 from pg_roles where rolname = 'tolatino_app') then grant execute on function cuenta_con_devolucion(uuid), alerta_dinero_abierta(bigint) to tolatino_app; end if;
+  if exists (select 1 from pg_roles where rolname = 'tolatino_app') then grant execute on function cuenta_con_devolucion(uuid), devolucion_solo_en_alerta(uuid[]), alerta_dinero_abierta(bigint) to tolatino_app; end if;
 end $$;
 select tolatino_privilegios();
 commit;
