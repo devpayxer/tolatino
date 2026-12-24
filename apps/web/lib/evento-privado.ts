@@ -179,7 +179,7 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
     // Lo pedido se copia (si el restaurante cambia sus menús después, la solicitud no cambia).
     const det = { occ: f.occ, area: f.area, menu: { k: menu.k, es: menu.es, en: menu.en, cents: menu.cents }, bud: f.bud, ext: aj.extras.filter((z) => ext.includes(z.k)).map((z) => ({ k: z.k, es: z.es, en: z.en, cents: z.cents })), horas };
     const op = (await c.query<{ id: string }>(
-      `with z as materialized (select vence, abre from plazo_negocio($3, now(), ${ABIERTO_MIN("$12")}, ($5::date + make_interval(mins => $6::int)) at time zone $7, ${PISO_RELOJ("$12")}, true))
+      `with z as materialized (select vence, abre from plazo_negocio($3, now(), ${ABIERTO_MIN("$12")}, ($5::date + make_interval(mins => $6::int)) at time zone $7, ${PISO_RELOJ("$12")}, false))
        insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, customer_note, details, pay_mode, respond_by, answer_from, free_quota_month, client_key, is_test)
        values ($1, 'private_event', $2, $3, $4, 'pending', ($5::date + make_interval(mins => $6::int)) at time zone $7, $8, $9, nullif($10, ''), $11::jsonb, 'app',
                (select vence from z), (select abre from z), $13, $14, $15) returning id::text`,

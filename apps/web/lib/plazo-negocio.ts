@@ -82,13 +82,13 @@ export async function plazoDeSolicitud(opId: string, c: Q = db()): Promise<Plazo
      ${VISTA("x.respond_by")} from x cross join lateral plazo_negocio(x.id, now(), 1, greatest(x.respond_by, x.scheduled_at - interval '60 minutes'), null, true) z`, [opId])).rows[0]);
 }
 
-/* Una mesa pedida ahora (lib/reservas.ts): cuándo contestaría el restaurante. `tope`: la hora de la mesa, si ya se eligió. */
+/* Una mesa pedida ahora (lib/reservas.ts): cuándo contestaría el restaurante. De noche también cuenta si está abierto (regla 3b: comida y mesas no usan p_despierto). `tope`: la hora de la mesa, si ya se eligió. */
 export async function plazoMesa(negocio: string, min: number, tope: string | null = null, c: Q = db()): Promise<PlazoVista | null> {
   return (await c.query<PlazoVista>(
     `select ${LIMITE_SQL("z.vence", "x.tz")} as hasta, coalesce(z.abre <= now(), false) as abierto, case when z.abre > now() then ${LIMITE_SQL("z.abre", "x.tz")} end as abre,
             coalesce(z.abre > now() and z.vence < z.abre + interval '10 minutes', false) as poco
        from (select b.id, coalesce(ci.timezone, 'America/New_York') as tz from businesses b left join cities ci on ci.id = b.city_id where b.id = $1) x
-      cross join lateral plazo_negocio(x.id, now(), $2::int, $3::timestamptz, null, true) z`, [negocio, min, tope])).rows[0] ?? null;
+      cross join lateral plazo_negocio(x.id, now(), $2::int, $3::timestamptz, null, false) z`, [negocio, min, tope])).rows[0] ?? null;
 }
 
 /* El plazo de una visita o una prueba de manejo (lib/visitas-inm.ts): las horas de Configuración con el local abierto y nunca después de una hora antes. ok: queda más de media hora para contestar. */

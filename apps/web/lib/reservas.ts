@@ -366,7 +366,7 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
       await c.query(
         `insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by)
          select $1::bigint, 'time', $2::jsonb, $3, 'customer', z.vence from operations o
-          cross join lateral plazo_negocio(o.business_id, now(), ${MESA_MIN}, least(o.scheduled_at, ($4::date + make_interval(mins => $5::int)) at time zone $6), null, true) z where o.id = $1::bigint`,
+          cross join lateral plazo_negocio(o.business_id, now(), ${MESA_MIN}, least(o.scheduled_at, ($4::date + make_interval(mins => $5::int)) at time zone $6), null, false) z where o.id = $1::bigint`,
         [h.edit_of, JSON.stringify(prop), userId, h.ymd, hm2m(h.hm), x.tz]);
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'change_requested', 'user', $2)`, [h.edit_of, userId]);
       await c.query(`delete from reservation_holds where id = $1`, [holdId]);
@@ -375,7 +375,7 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
     if (h.edit_of) {
       // Cambiar una solicitud que el restaurante todavía no contestó: misma solicitud, nueva hora.
       const r = await c.query<{ number: string }>(
-        `with z as materialized (select vence, abre from plazo_negocio($9, now(), ${MESA_MIN}, ($2::date + make_interval(mins => $3::int)) at time zone $4, null, true))
+        `with z as materialized (select vence, abre from plazo_negocio($9, now(), ${MESA_MIN}, ($2::date + make_interval(mins => $3::int)) at time zone $4, null, false))
          update operations set scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4, party_size = $5, details = details || $6::jsonb, customer_note = nullif($7, ''),
                 respond_by = (select vence from z), answer_from = (select abre from z), updated_at = now()
           where id = $1::bigint and user_id = $8 and status = 'pending' returning number`,
@@ -394,7 +394,7 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
       numero = `R-${(await c.query<{ n: string }>(`select nextval('operations_table_seq')::text as n`)).rows[0]!.n}`;
       const auto = x.s.auto;
       const op = await c.query<{ id: string }>(
-        `with z as materialized (select vence, abre from plazo_negocio($2, now(), ${MESA_MIN}, ($5::date + make_interval(mins => $6::int)) at time zone $7, null, true))
+        `with z as materialized (select vence, abre from plazo_negocio($2, now(), ${MESA_MIN}, ($5::date + make_interval(mins => $6::int)) at time zone $7, null, false))
          insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, customer_note, details, pay_mode, respond_by, answer_from, confirmed_at, answered_at, client_key, is_test)
          values ($1, 'table', (select city_id from businesses where id = $2), $2, $3, $4, ($5::date + make_interval(mins => $6::int)) at time zone $7, $8, $9, nullif($10, ''), $11::jsonb, 'none',
                  (select vence from z), case when $4 = 'pending' then (select abre from z) end, case when $4 = 'confirmed' then now() end, case when $4 = 'confirmed' then now() end,
@@ -498,13 +498,13 @@ export async function rsvDe(userId: string | null, numero: string, negocio?: str
   const r = await db().query<{
     id: string; number: string; business_id: string; name: string; phone: string | null; address: string | null; alConfirmar: boolean; lat: number | null; lng: number | null; status: string; detail: string | null;
     ymd: string; hm: string; party: number; dur: number; details: Record<string, unknown>; customer_note: string | null; sent: string; answered: string | null; tz: string; hoy: string;
-    late: number | null; faltan: number; first_name: string | null; last_name: string | null; s: Record<string, number> | null; resp: Limite | null; abre: Limite | null; cxq: string | null; cxm: string | null; atiempo: boolean;
+    late: number | null; faltan: number; first_name: string | null; last_name: string | null; s: Record<string, number> | null; resp: Limite | null; abre: Limite | null; poco: boolean; cxq: string | null; cxm: string | null; atiempo: boolean;
   }>(
     `select o.id::text, o.number, o.business_id, b.name, b.phone, case when b.works_from_home and not ${VE_LA_CASA_MESA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", st_y((case when ${VE_LA_CASA_MESA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA_MESA("o")} then b.geo else b.geo_publico end)::geometry) as lng, o.status, o.status_detail as detail,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm, o.party_size as party, coalesce(o.duration_min, 90) as dur,
             o.details, o.customer_note, to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as sent, to_char(o.answered_at at time zone c.timezone, 'HH24:MI') as answered, c.timezone as tz,
             (now() at time zone c.timezone)::date::text as hoy, (o.details->>'late')::int as late, floor(extract(epoch from o.scheduled_at - now()) / 60)::int as faltan,
-            u.first_name, u.last_name, to_jsonb(rs) as s, case when o.respond_by is not null then ${LIMITE_SQL("o.respond_by", "c.timezone")} end as resp, case when o.answer_from > now() then ${LIMITE_SQL("o.answer_from", "c.timezone")} end as abre,
+            u.first_name, u.last_name, to_jsonb(rs) as s, case when o.respond_by is not null then ${LIMITE_SQL("o.respond_by", "c.timezone")} end as resp, case when o.answer_from > now() then ${LIMITE_SQL("o.answer_from", "c.timezone")} end as abre, coalesce(o.answer_from > now() and o.respond_by < o.answer_from + interval '10 minutes', false) as poco,
             o.cancelled_by as cxq, o.cancel_reason as cxm, coalesce(o.done_at > now() - interval '${DIAS_SI_FUIMOS} days', false) as atiempo
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
        left join reservation_settings rs on rs.business_id = o.business_id
@@ -533,7 +533,7 @@ export async function rsvDe(userId: string | null, numero: string, negocio?: str
     alt: p && o.status === "change_proposed" ? { h: hm2m(p.proposed.at), area: p.proposed.area, hasta: hora(hm2m(p.hasta)) } : null,
     prop: p && vivaC ? { h: hm2m(p.proposed.at), at: p.proposed.at, area: p.proposed.area, hasta: hora(hm2m(p.hasta)) } : null, tarde: o.late,
     chg, chgOk: !!ch && vivaC && ch.status === "accepted" && ch.reciente, minutosFaltan: o.faltan,
-    quien: [o.first_name, o.last_name].filter(Boolean).join(" ") || "—", responde: o.status === "pending" ? o.resp : null, plazo: o.status === "pending" && o.resp && o.abre ? { hasta: o.resp, abierto: false, abre: o.abre, poco: false } : null,
+    quien: [o.first_name, o.last_name].filter(Boolean).join(" ") || "—", responde: o.status === "pending" ? o.resp : null, plazo: o.status === "pending" && o.resp && o.abre ? { hasta: o.resp, abierto: false, abre: o.abre, poco: o.poco } : null,
   };
 }
 

@@ -292,7 +292,7 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
       `insert into operations (number, kind, mayoreo, mayoreo_bp, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, customer_note, subtotal_cents, tax_cents, total_cents, pay_mode, respond_by, answer_from, free_quota_month,
                                client_key, is_test, details, delivery_cents, service_fee_cents, small_order_fee_cents, margin_rule_id)
        select $1, 'market_order', true, $2, $3, $4, $5, 'pending', 'sent', $6, z.para, z.para, $7, $8, $9, $10, $11, pn.vence, pn.abre, $13, $14, $15, $16::jsonb, $17, $18, $19, $20::bigint
-         from (select ($21::date + $22::time) at time zone $23 as para) z cross join lateral plazo_negocio($4, now(), ${ABIERTO_MIN("$12")}, z.para - interval '2 hours', ${PISO_RELOJ("$12")}, true) pn returning id::text`,
+         from (select ($21::date + $22::time) at time zone $23 as para) z cross join lateral plazo_negocio($4, now(), ${ABIERTO_MIN("$12")}, z.para - interval '2 hours', ${PISO_RELOJ("$12")}, false) pn returning id::text`,
       [num, r.bp, b.city, b.id, userId, modo, nota.nota, sub, tax, est, conTarjeta ? "app" : "local", r.responderH, b.plan === "pro" ? null : b.mes, p.clave, entorno !== "produccion",
         JSON.stringify({ mayoreo: true, est_cents: est, ...(modo === "delivery" ? { to } : { address: b.address }), ...(forma ? { pago_local: forma } : {}) }), envio, K.servicio, K.pequeno, conTarjeta ? RC.regla : null, fecha, hora, r.tz])).rows[0]!;
     for (const x of L) {
