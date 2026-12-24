@@ -71,10 +71,22 @@ export const COBRO_ABIERTO: { es: string; en: string } = { es: "Un repartidor di
 /* Lo mismo, para el repartidor que lo iba a tomar. */
 export const COBRO_ESPERA = { es: "El negocio está aclarando un cobro de este pedido. Por ahora no se puede tomar.", en: "The business is sorting out a payment on this order. It cannot be taken for now." };
 export const cobroPorAclarar = async (c: Pick<import("pg").PoolClient, "query">, op: string): Promise<boolean> => !!(await c.query<{ x: boolean }>(`select op_cobro_por_aclarar($1::bigint) as x`, [op])).rows[0]?.x;
+/* Lo que se le dice a quien lo lleva mientras se aclara el cobro de otra persona. */
+export const NO_COBRES = { es: "Otra persona ya marcó el cobro de este pedido. No cobres otra vez: el negocio lo está aclarando.", en: "Someone else already recorded the payment for this order. Do not collect again: the business is sorting it out." };
 /* 0829 · Por pedido y repartidor cuenta UN efectivo: el que quedó en el pedido. Lo que se le dio por cobrado aparte (l: delivery_late_steps) suma solo si el pedido (o) no tiene ya
-   efectivo suyo (de su cuenta o de una juntada con la suya), y una sola vez. Todo el que sume lo anotado aparte pregunta con esto. */
+   efectivo suyo (de su cuenta o de una juntada con la suya); si se corrigió, cada decisión suma lo que cambió (settled - was). Todo el que sume lo anotado aparte pregunta con esto. */
 export const cuentaAparteSql = (l = "l", o = "o") => `(${l}.outcome = 'cobro' and not ${l}.in_order
-  and not (${o}.cash_collected_cents is not null and exists (select 1 from delivery_drivers dm where dm.id = ${o}.driver_id and cuenta_que_queda(dm.user_id) = cuenta_que_queda(${l}.driver_user)))
-  and not exists (select 1 from delivery_late_steps lz where lz.operation_id = ${l}.operation_id and lz.id > ${l}.id and lz.outcome = 'cobro' and not lz.in_order and cuenta_que_queda(lz.driver_user) = cuenta_que_queda(${l}.driver_user)))`;
+  and not (${o}.cash_collected_cents is not null and exists (select 1 from delivery_drivers dm where dm.id = ${o}.driver_id and cuenta_que_queda(dm.user_id) = cuenta_que_queda(${l}.driver_user))))`;
+/* Lo que cambió esa decisión: el monto entero o, si corrige, la diferencia. */
+export const cambioSql = (l = "l") => `(${l}.settled_cents - coalesce(${l}.was_cents, 0))`;
+/* El cliente pagó dos veces: lo que hay que devolverle por esta decisión. Es lo que pasa del total contando lo que ya había cobrado OTRA persona, y nunca más que lo que se dio por cobrado
+   aquí. Lo que no se entregó lo devuelve el equipo (cobro-tardio › POR_DEVOLVER). */
+export const devolverSql = (l = "l", o = "o") => `(case when ${cuentaAparteSql(l, o)} and ${o}.status <> 'cancelled' and coalesce(${o}.status_detail, '') not in ('devuelto', 'dd_perdido', 'dd_cliente') then (
+  select case when p.antes > 0 then greatest(0, least(${cambioSql(l)}, p.antes + ${l}.settled_cents - ${o}.total_cents)) else 0 end
+    from (select coalesce(${o}.cash_collected_cents, 0) + coalesce((select sum(${cambioSql("lz")}) from delivery_late_steps lz where lz.operation_id = ${o}.id and cuenta_que_queda(lz.driver_user) <> cuenta_que_queda(${l}.driver_user)
+            and (lz.resolved_at, lz.id) < (${l}.resolved_at, ${l}.id) and ${cuentaAparteSql("lz", o)}), 0) as antes) p) else 0 end)::int`;
+/* La cuenta de siempre (suyoSql) sobre un monto cualquiera: lo del negocio. */
+export const negocioDeSql = (x: string, a = "o") => `least(${x}, ${suyoSql(a)})`;
+export const faltaDeSql = (x: string, a = "o") => `(${suyoSql(a)} - ${negocioDeSql(x, a)})`;
 /* El pedido ya salió: lo marcó «Recogí» su repartidor, o el negocio confirmó que se lo dio. Sigue siendo así aunque después se le quite el repartidor: alguien lo tiene en la mano. */
 export const yaSalioSql = (a: string) => `(coalesce(${a}.stage, '') = 'on_the_way' or exists (select 1 from delivery_codes dc where dc.operation_id = ${a}.id and dc.recogido_at is not null))`;
