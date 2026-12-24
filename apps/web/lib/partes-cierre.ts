@@ -140,11 +140,11 @@ async function cerrarSolicitudes(persona: string | null): Promise<void> {
   });
 }
 
-/* El barrido: lo que falte por cerrar y, de lo cerrado en el último día, el aviso que no llegó a salir (su llave: nunca dos). */
+/* El barrido: lo que falte por cerrar y, de lo cerrado en el último día, el aviso que no llegó a salir (su llave: nunca dos), si la otra parte sigue sin estar. */
 export async function barrerCierres(): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("partesCierre");
   await B.uno("cerrar", () => cerrarLoNoAceptado());
   await B.cada((await db().query<{ id: string }>(`select o.id::text from operations o where o.kind = any($2::text[]) and o.cancel_reason in ('ya_no_disponible', 'plan_no_dada') and o.cancel_reason = $1 and o.cancelled_at > now() - interval '1 day' and o.cancelled_at < now() - interval '1 minute'
-      and not exists (select 1 from notifications a where a.tpl in ('cierre_cliente', 'sal_cierre', 'biz_cierre', 'biz_sal_cierre') and a.ref_kind = o.kind and a.ref_id = o.number and a.created_at >= o.cancelled_at) order by o.cancelled_at, o.id limit 200`, [RAZON, KINDS])).rows, (x) => x.id, (x) => avisarCierre(x.id));
+      and not exists (select 1 from notifications a where a.tpl in ('cierre_cliente', 'sal_cierre', 'biz_cierre', 'biz_sal_cierre') and a.ref_kind = o.kind and a.ref_id = o.number and a.created_at >= o.cancelled_at) and (negocio_se_fue(o.business_id) or not persona_recibe(o.user_id)) order by o.cancelled_at, o.id limit 200`, [RAZON, KINDS])).rows, (x) => x.id, (x) => avisarCierre(x.id));
   B.fin();
 }

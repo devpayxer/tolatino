@@ -48,8 +48,10 @@ declare h payout_holds; p_negocio text := new.business_id;
 begin
   perform pg_advisory_xact_lock(hashtextextended('pausa-pagos:' || p_negocio, 0));
   select * into h from payout_holds where business_id = p_negocio and released_at is null order by (cause = 'equipo') desc, id limit 1;
-  update stripe_accounts set payouts_paused = h.id is not null, paused_reason = left(h.reason, 300), paused_at = h.held_at, paused_by = h.held_by, payouts_sync_at = now(), updated_at = now()
-   where business_id = p_negocio and payouts_paused is distinct from (h.id is not null);
+  -- El motivo, quién y cuándo son los de la causa que se aplica; la marca para Stripe, solo si cambia la pausa.
+  update stripe_accounts set payouts_paused = h.id is not null, paused_reason = left(h.reason, 300), paused_at = h.held_at, paused_by = h.held_by,
+         payouts_sync_at = case when payouts_paused is distinct from (h.id is not null) then now() else payouts_sync_at end, updated_at = now()
+   where business_id = p_negocio and (payouts_paused, paused_reason, paused_at, paused_by) is distinct from (h.id is not null, left(h.reason, 300), h.held_at, h.held_by);
   update member_payout_accounts set payouts_paused = h.id is not null, payouts_sync_at = now(), updated_at = now()
    where business_id = p_negocio and payouts_paused is distinct from (h.id is not null);
   return null;
@@ -57,16 +59,21 @@ end $$;
 drop trigger if exists payout_holds_aplicar on payout_holds;
 create trigger payout_holds_aplicar after insert or update of released_at on payout_holds for each row execute function payout_holds_aplicar();
 
--- Una causa cerrada no se reabre ni cambia: se abre otra.
+-- Una causa solo se cierra, una vez: ni se borra ni cambia de negocio, motivo, autor o fecha, y cerrada no se reabre (se abre otra). Borrar, solo con el negocio entero y con el dueño de la base.
 create or replace function payout_holds_fija() returns trigger language plpgsql set search_path = public, pg_temp as $$
 begin
-  if old.released_at is not null and new.released_at is distinct from old.released_at or (new.business_id, new.cause, new.held_at) is distinct from (old.business_id, old.cause, old.held_at) then
+  if tg_op = 'DELETE' then
+    if acceso_es_dueno() then return old; end if;
+    raise exception 'payout_holds: una causa no se borra' using errcode = '42501';
+  end if;
+  if old.released_at is not null and (new.released_at, new.released_by) is distinct from (old.released_at, old.released_by)
+     or (new.business_id, new.cause, new.held_at, new.reason, new.held_by) is distinct from (old.business_id, old.cause, old.held_at, old.reason, old.held_by) then
     raise exception 'payout_holds: una causa solo se cierra, una vez';
   end if;
   return new;
 end $$;
 drop trigger if exists payout_holds_fija on payout_holds;
-create trigger payout_holds_fija before update on payout_holds for each row execute function payout_holds_fija();
+create trigger payout_holds_fija before update or delete on payout_holds for each row execute function payout_holds_fija();
 
 -- Suspender y dejar de estarlo.
 create or replace function businesses_pausa_pagos() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
@@ -104,10 +111,12 @@ create trigger stripe_accounts_pausa_al_nacer after insert on stripe_accounts fo
 
 -- Una cuenta que nace, o una silla que pasa a otro negocio, toma la pausa del suyo.
 create or replace function cuenta_nace_con_pausa() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
-declare p boolean;
+declare p boolean; h payout_holds;
 begin
   perform pg_advisory_xact_lock(hashtextextended('pausa-pagos:' || new.business_id, 0));
-  p := exists (select 1 from payout_holds h where h.business_id = new.business_id and h.released_at is null);
+  select * into h from payout_holds x where x.business_id = new.business_id and x.released_at is null order by (x.cause = 'equipo') desc, x.id limit 1;
+  p := h.id is not null;
+  if p and tg_table_name = 'stripe_accounts' then new.paused_reason := left(h.reason, 300); new.paused_at := h.held_at; new.paused_by := h.held_by; end if;
   if p and not new.payouts_paused then new.payouts_paused := true; new.payouts_sync_at := now();
   elsif not p and new.payouts_paused and tg_op = 'UPDATE' then new.payouts_paused := false; new.payouts_sync_at := now(); end if;
   return new;

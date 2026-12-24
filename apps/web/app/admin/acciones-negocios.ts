@@ -129,6 +129,7 @@ export async function cambiarEstado(id: string, estado: "hidden" | "suspended" |
   if (estado === "closed") { const s = await staff(); if (s?.role !== "admin") return no(E2("Solo un Admin cierra negocios.", "Only an Admin closes businesses.")); }
   const r = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
     if (b.status !== "active") return E2("El negocio ya no está activo. Restáuralo primero.", "The business is no longer active. Restore it first.");
+    await ponerAcceso(c, { equipo: s.id }); // el estado mueve la pausa de sus pagos (0700), y esa cuenta solo la cambia el equipo o el sistema
     await c.query(`update businesses set status = $2, status_reason = $3, status_at = now(), status_by = $4, updated_at = now() where id = $1`, [b.id, estado, m, s.id]);
     await auditar(c, { actor: s.id, action: estado === "hidden" ? "negocio.ocultar" : estado === "suspended" ? "negocio.suspender" : "negocio.cerrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: "visible" }, after: { estado: ESTADO_L[estado] }, reason: m });
     return null;
@@ -147,6 +148,7 @@ export async function restaurar(id: string, motivo: string): Promise<ResAdm> {
   const r = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
     suspendido = b.status === "suspended";
     if (!["hidden", "suspended", "closed"].includes(b.status)) return E2("El negocio ya está activo.", "The business is already active.");
+    await ponerAcceso(c, { equipo: s.id }); // como cambiarEstado
     await c.query(`update businesses set status = 'active', status_reason = null, status_at = now(), status_by = $2, updated_at = now() where id = $1`, [b.id, s.id]);
     await auditar(c, { actor: s.id, action: "negocio.restaurar", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: ESTADO_L[b.status] }, after: { estado: "visible" }, reason: m });
     return null;

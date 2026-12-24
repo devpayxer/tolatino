@@ -47,7 +47,7 @@ export async function registrarPayout(cuenta: string, o: Record<string, unknown>
   // transacción de quien llama (si aún no declara a nadie: nunca cambia otra declaración) o en una propia.
   if (!c) return txAcceso({ sistema: "stripe" }, (k) => registrarPayout(cuenta, o, k));
   if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "stripe" });
-  if (estado === "pending" || estado === "in_transit") await avisarPagoEnPausa(c, id, cuenta, Math.max(0, Math.round(Number(o.amount ?? 0))));
+  if (estado === "pending" || estado === "in_transit") await avisarPagoEnPausa(c, id, cuenta, Math.max(0, Math.round(Number(o.amount ?? 0))), Math.floor(Number(o.created)) || null);
   return !!(await (c ?? db()).query(
     `insert into payouts (stripe_payout_id, stripe_account_id, business_id, city_id, amount_cents, status, arrival_date, failure_code)
      select $1::text, $2::text, a.business_id, coalesce(b.city_id, r.city_id), $3::int, $4::text, $5::date, $6::text from (select 1) x
@@ -60,11 +60,13 @@ export async function registrarPayout(cuenta: string, o: Record<string, unknown>
        arrival_date = coalesce(excluded.arrival_date, payouts.arrival_date), failure_code = coalesce(excluded.failure_code, payouts.failure_code)`,
     [id, cuenta, Math.max(0, Math.round(Number(o.amount ?? 0))), estado, llega, o.failure_code ? String(o.failure_code).slice(0, 60) : null])).rowCount;
 }
-/* 23 dic (0700) · Un pago al banco que nace con la cuenta en pausa y Stripe ya enterado (sin marca) no debería existir: el equipo de dinero lo revisa. Una alerta por pago. */
-async function avisarPagoEnPausa(c: PoolClient, po: string, cuenta: string, monto: number): Promise<void> {
+/* 23 dic (0700) · Un pago al banco que nace con la cuenta en pausa y Stripe ya enterado (sin marca) no debería existir: el equipo de dinero lo revisa. Una alerta por pago. El que Stripe
+   creó antes de la pausa ya iba en camino: no alerta. */
+async function avisarPagoEnPausa(c: PoolClient, po: string, cuenta: string, monto: number, creado: number | null): Promise<void> {
   const x = (await c.query<{ biz: string; city: string | null; nombre: string }>(
     `select b.id as biz, b.city_id as city, b.name as nombre from (select business_id from stripe_accounts where stripe_account_id = $1 and payouts_paused and payouts_sync_at is null
-       union all select business_id from member_payout_accounts where stripe_account_id = $1 and payouts_paused and payouts_sync_at is null) a join businesses b on b.id = a.business_id`, [cuenta])).rows[0];
+       union all select business_id from member_payout_accounts where stripe_account_id = $1 and payouts_paused and payouts_sync_at is null) a join businesses b on b.id = a.business_id
+      where $2::float8 is null or to_timestamp($2::float8) >= (select date_trunc('second', min(h.held_at)) from payout_holds h where h.business_id = b.id and h.released_at is null)`, [cuenta, creado])).rows[0];
   if (x) await (await import("./dinero-alertas")).alertarEnTx(c, "gateway_review", `pago-en-pausa:${po}`, { monto, negocio: x.biz, ciudad: x.city, detalle: {
     es: `Salió un pago al banco de ${x.nombre} con sus pagos en pausa (${po}). Revísalo en Stripe y confirma que la cuenta está en pagos manuales.`,
     en: `A bank payout for ${x.nombre} went out while its payouts are paused (${po}). Check it in Stripe and confirm the account is on manual payouts.` } });
@@ -80,7 +82,7 @@ export const ESTADO_PAYOUT: Record<string, Bi> = { pending: { es: "Programado", 
 
 /* 23 dic (decisión DE, subida 2, 0700) · Los pagos están en pausa si hay alguna causa abierta (payout_holds): 'equipo' (una persona, con su motivo) o 'suspension' (el
    negocio está suspendido: la base la abre y la cierra con su estado). La pausa vale para la cuenta del negocio y para las de sus sillas; no toca cobrar, capturar,
-   devolver ni la paga de un repartidor. Para el equipo (Negocio 360° › Dinero): las abiertas, con quién y por qué. Al negocio nunca se le manda el motivo. */
+   devolver ni la paga de un repartidor. Para el equipo (Negocio 360° › Dinero): las abiertas, con quién y por qué. El motivo se escribe para el dueño: lo lee en Panel › Cobros (paused_reason); el aviso no lo repite. */
 export type CausaPausa = "equipo" | "suspension";
 export async function pausasDe(negocio: string): Promise<{ causa: CausaPausa; motivo: string | null; quien: string | null; desde: string }[]> {
   return (await qAcceso<{ causa: CausaPausa; motivo: string | null; quien: string | null; desde: string }>({ sistema: "pagos-banco" },
