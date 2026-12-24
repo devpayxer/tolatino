@@ -2505,7 +2505,12 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9k** · Pruebas que dependen de la hora (24 dic): visita-cambiar falló a las 23:56 de Pensilvania y pasó después de medianoche (mirar primero si es la app al cruzar el día); compa7e compara dos fotos de Hoy y «AHORA» puede pasar a «HACE…» entre una y otra.
 - [ ] **→ 9k** · Rojas una vez y verdes al repetir en base limpia, sin causa (24 dic): din9paga y prov9v.
 - [ ] **→ 9k** · Pruebas de Fiestas (24 dic): fiestas-sin-cambios sale roja (26/27) si alta-respuestas corrió antes en la misma base: compara también el negocio que esa prueba dejó publicado, y su servicio, creado con el catálogo encendido, pide ubicación al encenderlo. En base recién sembrada da 27/27. Que la foto mire solo negocios de la semilla.
-- [ ] **→ 9k** · a2-ui-panel en iPhone SE con WebKit (24 dic): sin confirmar. Lo confirma la próxima corrida con los anchos extremos.
+- [ ] **→ 9k** · INESTABLE, causa desconocida · a2-ui-panel en iPhone SE con WebKit (24 dic). Dueño: Arreglos, con el CI (aquí no hay WebKit). En 51476341837 falló «y vuelve a sonar»
+      (con arreglo ya hecho); en 51569437108, dos veces, «Sin conexión en vivo… cada 15 segundos y no suena». En Chromium a ese ancho y en iPad pasa. Si vuelve a fallar, la prueba dice qué
+      enseñaba la franja, cuántas veces se reconectó y qué le contestaron.
+- [ ] **→ 9k** · Pruebas inestables vistas el 24 dic (corrida 51569437108), ya arregladas; se cierra con tres corridas seguidas en verde:
+      `beta8f` («la respuesta no espera a simbolizar» comparaba dos relojes, 1 ms; y agitaba antes de que la app escuchara, de ahí el TimeoutError) y
+      `barr9t9b` (los errores que otra prueba dejó sin avisar llenaban el lote de diez).
 - [ ] **→ 9b** · **BLOQUEA ENCENDER Iglesias y Noche** (23 dic): el Super Admin ve el programa por noche, las fechas especiales y el enlace de transmisión, pero no puede ocultar uno suelto; falta esa acción (cierres Ig-8 y No-9).
 - [ ] **→ 9b** · **Mi casa (H-7)** (23 dic): no guarda fotos ni recibos.
 - [ ] **→ 9b** · **Mi casa y Mis vehículos** (23 dic): el texto de un recordatorio escrito por la persona se ve en el registro de Notificaciones del Super Admin.
@@ -2543,3 +2548,6 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · H-3 · Quitar `con-seguro` y `con-licencia` de los negocios de ejemplo que no tienen nada que lo respalde (24 dic).
 - [ ] **→ 9b** · Tope del depósito · Falta enganchar 0835–0837 al aprobar un presupuesto (Auto) y cobrar el resto al terminar (24 dic).
 - [ ] **→ 9b** · Transacciones › Cancelar pedido con uno al por mayor: probado por el motor, falta su prueba en navegador (24 dic).
+- [x] **→ 9o** · Puerta de apertura (24 dic) — construida: la máquina de producción cuenta las casillas abiertas de este documento en el commit exacto y no despliega con una abierta, sin excepciones. Guardián `puertaDeApertura`.
+- [ ] **→ 9o** · **BLOQUEA ABRIR** · Seguridad · S-49: lo que queda (documento privado).
+- [ ] **→ 9o** · Al encender producción, poner `TOLATINO_OK_IDENTIDADES` en los secretos del entorno (quién puede dar el OK). Sin ese dato la máquina no despliega (24 dic).

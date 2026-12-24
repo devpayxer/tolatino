@@ -25,7 +25,7 @@ tramo() { local s=$((SECONDS - TRAMO_T)); TRAMOS="$TRAMOS · $TRAMO_N $s s"; log
 # 24 dic · Construir la app pide ~4,7 GB y este servidor tiene 8 que comparte: el 24 dic el paquete 5 no se pudo servir. Antes de construir, con menos de
 # 6 GB disponibles, se paran los tres ayudantes pesados (moderación, video y traductor) y se encienden otra vez al terminar el build, salga como salga:
 # justo después, al salir del guion (fin_tramos) o, si el servidor se cortó a mitad, en el despliegue siguiente (la lista queda en AYUDANTES_LISTA).
-# Solo vuelven los que estaban encendidos. Nada de esto corta el despliegue. Guardián construirConMemoria; prueba: orden-despliegue.
+# Solo vuelven los que estaban encendidos. Nada de esto corta el despliegue. Guardián sandboxConstruyeConMemoria; prueba: orden-despliegue.
 AYUDANTES_LISTA=/var/lib/tolatino/ayudantes-parados
 MEMORIA_MINIMA_MB=6144
 memoria_libre_mb() { awk '/^MemAvailable:/ { print int($2 / 1024) }' "${TOLATINO_MEMINFO:-/proc/meminfo}" 2>/dev/null || true; }
@@ -38,6 +38,8 @@ ayudantes_paran() {
   ids=$(echo "$ids" | xargs)
   [ -n "$ids" ] || { log "memoria: $libre MB disponibles y ningún ayudante encendido"; return 0; }
   # La lista se escribe ANTES de parar: si no se puede escribir, no se para nada (no habría cómo volver a encenderlos).
+  # Se suma a lo que ya estuviera anotado: uno que no volvió a encender antes no se pierde de la lista.
+  ids=$( { echo "$ids"; cat "$AYUDANTES_LISTA" 2>/dev/null || true; } | tr -s " " "\n" | sort -u | xargs)
   { mkdir -p "${AYUDANTES_LISTA%/*}" && echo "$ids" > "$AYUDANTES_LISTA"; } || { log "memoria: no se pudo anotar qué parar; se construye así"; return 0; }
   log "memoria: $libre MB disponibles; moderación, video y traductor se paran mientras se construye"
   # shellcheck disable=SC2086  # (identificadores de Docker, sin espacios)
@@ -46,6 +48,8 @@ ayudantes_paran() {
 ayudantes_vuelven() {
   local id mal=0
   [ -s "$AYUDANTES_LISTA" ] || return 0
+  # Si Docker no contesta, nadie volvió: la lista se queda para el siguiente intento.
+  docker info >/dev/null 2>&1 || { log "memoria: Docker no contesta; los ayudantes se encienden en el siguiente intento"; return 0; }
   # Uno a uno: el que ya no existe (recreado por su propio paso) no impide encender los demás.
   for id in $(cat "$AYUDANTES_LISTA"); do
     docker container inspect "$id" >/dev/null 2>&1 || continue
@@ -70,7 +74,8 @@ intercambio_listo() {
     { ( umask 077; fallocate -l 4G "$INTERCAMBIO.nuevo" ) && chmod 600 "$INTERCAMBIO.nuevo" && mkswap "$INTERCAMBIO.nuevo" >/dev/null && mv -f "$INTERCAMBIO.nuevo" "$INTERCAMBIO"; } \
       || { rm -f "$INTERCAMBIO.nuevo"; return 1; }
   fi
-  swapon "$INTERCAMBIO" && log "intercambio: 4 GB encendidos"
+  swapon "$INTERCAMBIO" || { rm -f "$INTERCAMBIO"; return 1; } # uno que no sirve se crea de nuevo en el próximo
+  log "intercambio: 4 GB encendidos"
 }
 fin_tramos() {
   local res=ok linea t=/var/www/estado/tramos.txt
@@ -83,6 +88,8 @@ fin_tramos() {
   { mkdir -p /var/www/estado && echo "$(date -Is) $linea" >> "$t" && tail -n 500 "$t" > "$t.nuevo" && mv -f "$t.nuevo" "$t"; } 2>/dev/null || true
 }
 trap 'fin_tramos $?' EXIT
+# 24 dic · Cortado por el tope de tolatino-sync (SIGTERM), sin esto salía con 0 y la línea decía «ok».
+trap 'exit 143' TERM
 
 # 1) El script de sincronización con candado (corrige el choque del primer arranque). Es el ÚNICO camino por el que el servidor se arregla solo (sin
 #    SSH): se instala solo si es bash válido y con cambio atómico (infra/comun/lib.sh · instalar_si_valido); si no, sigue el anterior y /estado/ lo dice.
