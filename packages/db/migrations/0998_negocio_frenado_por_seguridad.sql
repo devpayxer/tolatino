@@ -27,19 +27,21 @@ declare h payout_holds; p_negocio text := new.business_id;
 begin
   perform pg_advisory_xact_lock(hashtextextended('pausa-pagos:' || p_negocio, 0));
   select * into h from payout_holds where business_id = p_negocio and released_at is null order by (cause = 'equipo') desc, (cause = 'seguridad') desc, id limit 1;
-  update stripe_accounts set payouts_paused = h.id is not null, paused_reason = left(h.reason, 300), paused_at = h.held_at, paused_by = h.held_by, payouts_sync_at = now(), updated_at = now()
-   where business_id = p_negocio and payouts_paused is distinct from (h.id is not null);
+  update stripe_accounts set payouts_paused = h.id is not null, paused_reason = left(h.reason, 300), paused_at = h.held_at, paused_by = h.held_by,
+         payouts_sync_at = case when payouts_paused is distinct from (h.id is not null) then now() else payouts_sync_at end, updated_at = now()
+   where business_id = p_negocio and (payouts_paused, paused_reason, paused_at, paused_by) is distinct from (h.id is not null, left(h.reason, 300), h.held_at, h.held_by);
   update member_payout_accounts a set payouts_paused = z.p, payouts_sync_at = now(), updated_at = now()
     from (select m.id, h.id is not null or silla_congelada(m.id) as p from business_members m where m.business_id = p_negocio) z
    where a.business_id = p_negocio and a.member_id = z.id and a.payouts_paused is distinct from z.p;
   return null;
 end $$;
 create or replace function cuenta_nace_con_pausa() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
-declare p boolean;
+declare p boolean; h payout_holds;
 begin
   perform pg_advisory_xact_lock(hashtextextended('pausa-pagos:' || new.business_id, 0));
-  p := exists (select 1 from payout_holds h where h.business_id = new.business_id and h.released_at is null)
-    or silla_congelada((to_jsonb(new)->>'member_id')::uuid);
+  select * into h from payout_holds x where x.business_id = new.business_id and x.released_at is null order by (x.cause = 'equipo') desc, (x.cause = 'seguridad') desc, x.id limit 1;
+  p := h.id is not null or silla_congelada((to_jsonb(new)->>'member_id')::uuid);
+  if h.id is not null and tg_table_name = 'stripe_accounts' then new.paused_reason := left(h.reason, 300); new.paused_at := h.held_at; new.paused_by := h.held_by; end if;
   if p and not new.payouts_paused then new.payouts_paused := true; new.payouts_sync_at := now();
   elsif not p and new.payouts_paused and tg_op = 'UPDATE' then new.payouts_paused := false; new.payouts_sync_at := now(); end if;
   return new;

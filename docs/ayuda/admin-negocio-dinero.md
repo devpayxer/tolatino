@@ -39,8 +39,8 @@ Solo negocios de tus ciudades. Todo pide motivo y queda en el Historial.
 | Anular con cobro fallido, pero el dueño ya confirmó el cobro en su banco | No se anula: «El banco ya había cobrado este período…» y el plan sigue en Pro hasta el fin del período. Si todavía quieres, toca «Anular» otra vez. |
 | Anular mientras el plan se está cobrando | «El plan se está procesando ahora mismo…»: nada cambia; prueba en un minuto. |
 | El plan cambió entre que lo abriste y tocaste | «El plan cambió mientras tanto»: nada cambia (tampoco la auditoría); actualiza y decide otra vez. |
-| Negocio sin cuenta de cobro | Dice «Sin conectar · no cobra en línea». Si el equipo pausa sus pagos, la cuenta que conecte después nace en pausa (desde el 23 dic). |
-| Negocio suspendido | Sus pagos al banco, y los de las sillas con cuenta propia, quedan en pausa solos. Restaurarlo los reanuda, salvo que el equipo los haya pausado aparte: esa pausa se quita con «Reanudar pagos». Con el negocio suspendido, «Reanudar pagos» no los suelta. Cobrar lo aceptado y devolver siguen funcionando. |
+| Negocio sin cuenta de cobro | Dice «Sin conectar · no cobra en línea» y no hay botón de pausa. Si está suspendido cuando conecta su cuenta, la cuenta nace en pausa (desde el 23 dic). |
+| Negocio suspendido | Sus pagos al banco, y los de las sillas con cuenta propia, quedan en pausa solos. Restaurarlo los reanuda, salvo que el equipo ya los tuviera en pausa antes de suspenderlo: esa pausa se quita con «Reanudar pagos». Con el negocio suspendido, «Reanudar pagos» no los suelta: dice que vuelven solos al restaurarlo. El motivo que se escribe al suspender lo lee el dueño, también en Cobros. Cobrar lo aceptado y devolver siguen funcionando. |
 | Sandbox | Todo va contra el simulador: no se mueve dinero real. Los pagos al banco se calculan de lo cobrado. |
 
 ## Preguntas frecuentes
@@ -90,8 +90,8 @@ Only businesses in your cities. Everything asks for a reason and goes into the H
 | Cancel with a failed charge, but the owner already confirmed the charge with their bank | It is not cancelled: «The bank had already charged this period…» and the plan stays Pro until the end of the period. If you still want to, tap «Cancel» again. |
 | Cancel while the plan is being charged | «The plan is being processed right now…»: nothing changes; try again in a minute. |
 | The plan changed between opening it and tapping | «The plan changed meanwhile»: nothing changes (not the audit either); refresh and decide again. |
-| Business without a payout account | It says «Not connected · does not charge online». If the team pauses its payouts, the account it connects later starts paused (since Dec 23). |
-| Suspended business | Its bank payouts, and those of chairs with their own account, are paused automatically. Restoring it resumes them, unless the team paused them separately: that pause is removed with «Resume payouts». While the business is suspended, «Resume payouts» does not release them. Charging what was accepted and refunding keep working. |
+| Business without a payout account | It says «Not connected · does not charge online». There is no pause button. If it is suspended when it connects its account, the account starts paused (since Dec 23). |
+| Suspended business | Its bank payouts, and those of chairs with their own account, are paused automatically. Restoring it resumes them, unless the team had already paused them before suspending it: that pause is removed with «Resume payouts». While the business is suspended, «Resume payouts» does not release them: it says they come back when it is restored. The owner reads the reason written when suspending, also in Payouts. Charging what was accepted and refunding keep working. |
 | Sandbox | Everything goes against the simulator: no real money moves. Bank payouts are calculated from what was charged. |
 
 ### FAQ

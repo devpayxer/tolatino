@@ -462,7 +462,7 @@
     "mandao_recurrences.ended_reason": {"sale": true, "ve": "la pone el servidor al quitar el «cada semana» (lib/reparto-envios.ts cambiarRepeticion: «Quitado por quien lo pidió»)"},
     "vehicle_services.note": {"sale": true, "ve": "la escribe la persona en «Lo hice yo» (Mis vehículos): es suya"},
     "driver_ledger.note":{"sale": false, "ve": "la escribe el equipo al ajustar o reclamar (9w-2): es su porqué interno; el asiento y su monto sí salen"},
-    "payout_holds.reason":{"sale": false, "ve": "la escribe el equipo al pausar los pagos de un negocio o al suspenderlo; el panel dice que los pagos están en pausa con su propio texto"},
+    "payout_holds.reason":{"sale": false, "ve": "la escribe el equipo para el dueño al pausar los pagos de un negocio o al suspenderlo; el dueño la lee en Panel › Cobros (stripe_accounts.paused_reason)"},
     "driver_stripe_accounts.paused_reason":{"sale": false, "ve": "la escribe el equipo al pausar los pagos de un repartidor (9w-2); la app le dice que sus pagos están en pausa con su propio texto"},
     "leg_charge_refunds.reason":{"sale": false, "ve": "la escribe el equipo al devolver lo de un envío (9w-2); quien pagó ve la devolución en su recibo"},
     "claims.note": {"sale": true, "ve": "app/(app)/recuperar/Recuperar.tsx «NOTA»"},

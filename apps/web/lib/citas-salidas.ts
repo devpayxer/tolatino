@@ -114,9 +114,9 @@ export function alCancelar(o: ParaSalir): Salida {
   const pierde = (razon === "tarde" || razon === "camino") && o.dep > 0 && cobrado > 0;
   return { puede: ["pending", "change_proposed", "confirmed"].includes(o.status) && (!d || d === "seg" || road), razon, vuelve: pierde ? 0 : cobrado, queda: pierde ? cobrado : 0, retenido: o.pay === "held" ? o.amount ?? o.dep : 0 };
 }
-/* «No llegó» del cliente, para la pantalla: null si no aplica (no es a domicilio, no está confirmada o ya llegaron). */
+/* «No llegó» del cliente, para la pantalla: null si no aplica (no es a domicilio, no está confirmada, ya llegaron, o el negocio ya no da servicio: ahí cancelar devuelve todo). */
 export const noLlegoVista = (o: ParaSalir & { nl_h: string }): { puede: boolean; desde: string } | null =>
-  (aDom(o.det) && o.status === "confirmed" && ["", "road"].includes(o.detail ?? "") ? { puede: o.fin >= o.nl_min, desde: o.nl_h } : null);
+  (!o.ido && aDom(o.det) && o.status === "confirmed" && ["", "road"].includes(o.detail ?? "") ? { puede: o.fin >= o.nl_min, desde: o.nl_h } : null);
 
 /* Todo lo pagado vuelve. Lo retenido se suelta; si al soltarlo resulta que ya estaba cobrado, se devuelve, con la misma llave (una sola devolución). */
 type Deposito = { id: string; pay: string | null; pid: string | null; amount: number | null; refunded: number | null };

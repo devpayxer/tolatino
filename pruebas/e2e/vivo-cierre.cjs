@@ -6,6 +6,7 @@
 //   3. El plan que pausó la persona no sigue solo: con el negocio ido, con el borrado pedido y al cancelarlo.
 //   4. EB: aviso, plazo de Configuración, vuelve una vez y con aviso; hecha, empezada, en disputa, lista o con el negocio vivo, no; al volver el negocio no queda una visita gratis.
 //   5. A la vez (dos procesos): cancelar y aceptar; dos barridos; el barrido y «Voy en camino»; el barrido y quien cancela su plan.
+// El servidor corre con el papel de la app (DATABASE_URL_APP), como en producción; solo la siembra y lo que se mira van con el dueño de la base.
 // Con el interruptor operaciones.partes_vivas como esté (la 2 corre con él apagado y encendido, y lo deja igual). Guarda de verdad y al final deja sus negocios ocultos y lo suyo
 // cancelado. Uso: node pruebas/e2e/vivo-cierre.cjs
 const ENT = require('../lib/entorno.cjs');
@@ -20,7 +21,7 @@ const RUN = randomBytes(4).toString('hex'), RAZON = `Fraude con tarjetas ${RUN}`
 const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|delet|expuls|banned|congel|frozen/i;
 
 (async () => {
-  const pool = () => new Pool({ connectionString: ENT.DBURL, max: 4 }), A = pool(), B = pool(), negocios = [], personas = [];
+  const pool = (u = ENT.sec('DATABASE_URL_APP')) => new Pool({ connectionString: u, max: 4 }), A = pool(), B = pool(), O = pool(ENT.DBURL), negocios = [], personas = [];
   const pausas = []; let SES = null, S = null, antes = null;
   const proceso = (P) => {
     const db = () => ({ connect: () => P.connect(), query: (t, p) => P.query(t, p) });
@@ -29,13 +30,15 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
     const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': D }), cp = PAS.pasarela.cuentaPagos.bind(PAS.pasarela);
     PAS.pasarela.cuentaPagos = async (a, p) => { pausas.push([a, p]); return cp(a, p); };
     const auditar = (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`, [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, J(a.before ?? null), J(a.after ?? null), a.reason ?? null]);
-    const ST = { 'apps/web/lib/db.ts': D, 'apps/web/lib/pagos/pasarela.ts': PAS, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin.ts': { staff: async () => SES, auditar } };
+    const ST = { 'apps/web/lib/db.ts': D, 'apps/web/lib/pagos/pasarela.ts': PAS, 'next/cache': { revalidatePath() {} }, 'next/headers': { headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin.ts': { staff: async () => SES, auditar } };
     return (f) => cargarApp(`apps/web/${f}.ts`, ST);
   };
-  const LA = proceso(A), LB = proceso(B), q = async (t, p) => (await A.query(t, p)).rows, v1 = async (t, p) => (await q(t, p))[0];
+  const LA = proceso(A), LB = proceso(B), q = async (t, p) => (await O.query(t, p)).rows, v1 = async (t, p) => (await q(t, p))[0];
   try {
+    const rol = async (P) => (await P.query('select current_user as u, (select rolsuper or rolbypassrls from pg_roles where rolname = current_user) as s')).rows[0], ra = await rol(A), rb = await rol(B);
+    ok(ra.u === 'tolatino_app' && !ra.s && rb.u === 'tolatino_app', 'el servidor entra con el papel de la app, sin saltarse la base', { ra, rb });
     antes = (await v1(`select enabled from feature_flags where key = 'operaciones.partes_vivas'`)).enabled;
-    S = await A.connect(); await S.query('set session_replication_role = replica'); // el que siembra
+    S = await O.connect(); await S.query('set session_replication_role = replica'); // el que siembra
     const { telNuevo } = require('../lib/telefono-libre.cjs');
     const persona = async (nom) => { const u = (await v1(`insert into users (phone, first_name, last_name, home_city_id, phone_verified_at, is_test) values ($1, $2, 'Prueba', 'hzl', now(), true) returning id::text`, [await telNuevo(v1), nom])).id; personas.push(u); return u; };
     const borrar = (u, si) => q(`update users set delete_at = case when $2::boolean then now() + interval '30 days' end where id = $1::uuid`, [u, si]);
@@ -49,11 +52,11 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
     };
     const silla = async (b) => { const m = (await v1(`insert into business_members (business_id, kind, status, display_name) values ($1, 'staff', 'active', 'Silla') returning id::text`, [b])).id; await q(`insert into member_payout_accounts (member_id, business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1::uuid, $2, $3, 'enabled', true, true, true)`, [m, b, `acct_sim_m${RUN}${++k}`]); return m; };
     const estado = (b, st) => q(`update businesses set status = $2, status_reason = $3, status_at = now() where id = $1`, [b, st, st === 'active' ? null : RAZON]);
-    const PRE = { appointment: 'C', order: '', market_order: 'M', hold: 'A', private_event: 'EP', plan: 'PL', table: 'R' };
+    const PRE = { appointment: 'C', order: '', market_order: 'M', private_event: 'EP', plan: 'PL', table: 'R', hold: 'A', night: 'N', party: 'F', trip: 'V', enrollment: 'I', visit: 'VI', quote: 'Q' };
     const op = async (b, u, kind, { st = 'pending', acepto = false, det = {}, cuando = '3 days', pago = null, monto = 5000, dt = null } = {}) => {
       const numero = `${PRE[kind]}${PRE[kind] ? '-' : ''}${++num}`;
       const id = (await S.query(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, details, total_cents, pay_mode, sent_at, confirmed_at, scheduled_at, client_key, is_test, service_fee_cents, small_order_fee_cents, duration_min, respond_by)
-        values ($1, $2, 'hzl', $3, $4::uuid, $5, $10, $6::jsonb, $11, case when $2 = 'market_order' then 'local' else 'app' end, now() - interval '1 hour', case when $7::boolean then now() - interval '1 hour' end, now() + $8::interval, $9::uuid, true, 0, 0, 60, now() + interval '1 day') returning id::text`, [numero, kind, b, u, st, J(det), acepto, cuando, randomUUID(), dt, monto])).rows[0].id;
+        values ($1, $2, 'hzl', $3, $4::uuid, $5, $10, $6::jsonb, $11, case when $2 in ('market_order', 'order') then 'local' else 'app' end, now() - interval '1 hour', case when $7::boolean then now() - interval '1 hour' end, now() + $8::interval, $9::uuid, true, 0, 0, 60, now() + interval '1 day') returning id::text`, [numero, kind, b, u, st, J(det), acepto, cuando, randomUUID(), dt, monto])).rows[0].id;
       let pid = null; const pi = `pi_sim_${randomBytes(9).toString('hex')}`;
       if (pago) await S.query(`insert into sim_intents (id, amount_cents, destination, status, captured_cents, card) values ($1, $2, 'acct_sim_' || $3, case when $4 = 'captured' then 'succeeded' else 'requires_capture' end, case when $4 = 'captured' then $2::int else 0 end, 'visa-4242')`, [pi, monto, b, pago]);
       if (pago) pid = (await S.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, stripe_payment_intent, amount_cents, status, held_at, captured_at, simulated, payment_method) values ($1::bigint, $2::uuid, $3, 'hzl', $4, $5, $6, $7, now(), case when $7 = 'captured' then now() end, true, 'pm_sim_visa_4242') returning id::text`, [id, u, b, kind === 'plan' ? 'plan' : kind === 'appointment' || kind === 'private_event' ? 'deposit' : 'full', pi, monto, pago])).rows[0].id;
@@ -65,7 +68,9 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
     const cli = await persona('Clara'), DU = await persona('Dora'), EQ = await persona('Elsa');
     await q(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated) values ($1, 'pm_sim_visa_4242', 'visa', '4242', '12/30', true, true) on conflict do nothing`, [cli]);
     const puede = { id: EQ, role: 'admin', cities: [], puede: () => true }; SES = puede;
-    const NEG = LA('app/admin/acciones-negocios'), DIN = LA('app/admin/acciones-dinero'), PB = LA('lib/pagos-banco'), COB = LA('lib/cobros'), PC = LA('lib/partes-cierre'), PCB = LB('lib/partes-cierre'), PL = LA('lib/planes'), PLB = LB('lib/planes'), CF = LA('lib/citas-flujo');
+    const NEG = LA('app/admin/acciones-negocios'), DIN = LA('app/admin/acciones-dinero'), PB = LA('lib/pagos-banco'), COB = LA('lib/cobros'), PC = LA('lib/partes-cierre'), PCB = LB('lib/partes-cierre'), PL = LA('lib/planes'), PLB = LB('lib/planes'), CF = LA('lib/citas-flujo'), AC = LA('lib/acceso-db');
+    // Lo que intenta alguien declarado como esa persona o ese negocio, con el papel de la app: las filas que cambió, o el código del «no».
+    const como = async (quien, t, p) => { const c = await A.connect(); try { await c.query('begin'); await AC.ponerAcceso(c, quien); const r = await c.query(t, p); await c.query('commit'); return r.rowCount; } catch (e) { await c.query('rollback'); return e.code; } finally { c.release(); } };
 
     console.log('1 · La pausa de los pagos al banco, por causa');
     {
@@ -92,11 +97,29 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       SES = { ...puede, id: DU }; r = await DIN.pagosPausar(b, true, 'Revisión'); ok(!r.ok && /tuyo/.test(r.mensaje) && (await causas()) === '', 'sobre su propio negocio: no', r); SES = puede;
       ok((await v1(`select count(*)::int as n from audit_entries where target_id = $1 and action in ('negocio.pagos.pausar', 'negocio.pagos.reanudar') and reason is not null`, [b])).n === 2, 'cada pausa del equipo queda en la auditoría con su motivo');
       const av = await q(`select title, body from notifications where user_id = $1::uuid and tpl in ('pay_hold', 'pay_resume')`, [DU]); ok(av.length >= 2 && av.every((a) => !`${a.title}${a.body}`.includes(RAZON)), 'al negocio se le avisa sin el motivo', av);
+      // El motivo, quién y cuándo son los de la causa que queda.
+      { const x = await negocio(DU), c = () => v1(`select paused_reason as m, paused_by::text as q, payouts_paused as p, payouts_sync_at::text as marca from stripe_accounts where business_id = $1`, [x]);
+        await NEG.cambiarEstado(x, 'suspended', `Falta un papel ${RUN}`); const c1 = await c(); await DIN.pagosPausar(x, true, `Revisión aparte ${RUN}`); const c2 = await c(); await NEG.restaurar(x, 'Todo bien'); const c3 = await c(); await NEG.cambiarEstado(x, 'suspended', `Otra vez ${RUN}`); await DIN.pagosPausar(x, false, 'Aclarado'); const c4 = await c();
+        ok(c1.m === `Falta un papel ${RUN}` && c1.q === EQ && [c2, c3].every((y) => y.p && y.m === `Revisión aparte ${RUN}`) && c4.p && c4.m === `Otra vez ${RUN}` && [c2, c3, c4].every((y) => !y.marca), 'al cambiar la causa cambian el motivo y quién, sin volver a pedirle a Stripe la misma pausa', { c1, c2, c3, c4 });
+        const nb2 = await negocio(DU, { cuenta: false }); await NEG.cambiarEstado(nb2, 'suspended', `Falta un papel ${RUN}`); await q(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, 'acct_sim_' || $1, 'enabled', true, true, true)`, [nb2]);
+        ok((await v1(`select paused_reason as m from stripe_accounts where business_id = $1`, [nb2])).m === `Falta un papel ${RUN}`, 'la cuenta que nace en pausa nace con su motivo');
+        // Nadie de ese negocio se quita la pausa: ni la dueña ni quien renta la silla.
+        const PA = await persona('Paz'), ms = await silla(x), libre = await negocio(DU); await q(`update business_members set user_id = $2::uuid where id = $1::uuid`, [ms, PA]);
+        const no = [await como({ negocio: x }, `update stripe_accounts set payouts_paused = false where business_id = $1`, [x]), await como({ usuario: PA }, `update member_payout_accounts set payouts_paused = false where member_id = $1::uuid`, [ms]),
+          await como({ usuario: PA }, `update member_payout_accounts set business_id = $2 where member_id = $1::uuid`, [ms, libre]), await como({ negocio: x }, `insert into payout_holds (business_id, cause) values ($1, 'equipo')`, [x])];
+        ok(no.every((y) => y === '42501'), 'la dueña y la silla no se quitan la pausa, ni pasándose a otro negocio, ni escriben una causa', no);
+        const cero = [await como({ negocio: x }, `update payout_holds set released_at = now() where business_id = $1`, [x]), await como({ usuario: PA }, `select 1 from payout_holds where business_id = $1`, [x])]; ok(cero.every((y) => y === 0), 'ni ven ni cierran una causa', cero);
+        ok((await como({ usuario: PA }, `update member_payout_accounts set bank_last4 = '1111' where member_id = $1::uuid`, [ms])) === 1, 'la silla sí cambia lo suyo');
+        const fijo = [await como({ equipo: EQ }, `update payout_holds set reason = 'Otra cosa' where business_id = $1 and released_at is null`, [x]), await como({ equipo: EQ }, `update payout_holds set held_by = null where business_id = $1 and released_at is null`, [x]), await como({ equipo: EQ }, `delete from payout_holds where business_id = $1`, [x]),
+          await como({ equipo: EQ }, `update payout_holds set released_at = null where business_id = $1 and released_at is not null`, [x])]; ok(fijo.every((y) => typeof y === 'string'), 'una causa no se borra, no cambia de motivo ni de autor y no se reabre, tampoco por el equipo', fijo);
+        await PB.sincronizarPausas(); ok((await v1(`select payouts_paused as p from member_payout_accounts where member_id = $1::uuid`, [ms])).p, 'el barrido de Stripe corre y la silla sigue en pausa'); }
       // Lo que no se toca: el repartidor independiente. Su cuenta no depende de la del negocio.
       await S.query(`insert into driver_stripe_accounts (user_id, city_id, stripe_account_id, status, payouts_enabled, simulated) values ($1::uuid, 'hzl', $2, 'enabled', true, true) on conflict do nothing`, [DU, `acct_sim_d${RUN}`]);
       await estado(b, 'suspended'); ok(!(await v1(`select payouts_paused as p from driver_stripe_accounts where user_id = $1::uuid`, [DU])).p, 'el repartidor independiente cobra igual: su cuenta no entra en la pausa'); await estado(b, 'active');
       // Un pago al banco que salió con la pausa puesta y confirmada: el equipo se entera.
-      await DIN.pagosPausar(b, true, 'Revisión'); await PB.registrarPayout(`acct_sim_${b}`, { id: `po_sim_${RUN}`, amount: 1234, status: 'pending', created: 1, arrival_date: 1 }).catch(() => undefined);
+      await DIN.pagosPausar(b, true, 'Revisión'); const ya = Math.floor(Date.now() / 1000), sale = (id, created) => PB.registrarPayout(`acct_sim_${b}`, { id: `po_sim_${id}`, amount: 1234, status: 'pending', created, arrival_date: ya });
+      await sale(`${RUN}v`, ya - 3600); ok(!(await v1(`select 1 as x from money_alerts where subject_id = $1`, [`pago-en-pausa:po_sim_${RUN}v`])) && !!(await v1(`select 1 as x from payouts where stripe_payout_id = $1`, [`po_sim_${RUN}v`])), 'un pago al banco creado antes de la pausa se anota y no alerta');
+      await sale(RUN, ya + 5);
       ok(!!(await v1(`select 1 as x from money_alerts where kind = 'gateway_review' and subject_id = $1`, [`pago-en-pausa:po_sim_${RUN}`])), 'si aun así sale un pago al banco, hay una alerta'); await DIN.pagosPausar(b, false, 'Listo');
     }
 
@@ -126,6 +149,19 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       // El proceso se cortó antes del aviso: el barrido lo manda, una vez.
       await S.query(`delete from notif_once where key like $1`, [`cierre:${pend.id}:%`]); await q(`update notifications set ref_id = 'x' where user_id = $1::uuid and ref_id = $2`, [cli, pend.numero]); await q(`update operations set cancelled_at = now() - interval '5 minutes' where id = $1::bigint`, [pend.id]);
       await PC.barrerCierres(); await PC.barrerCierres(); ok((await avisos(cli, pend.numero)).length === 1, 'el aviso que no salió sale en el barrido, una vez');
+      // El negocio volvió antes de que el barrido repitiera el aviso: ya no sale.
+      await S.query(`delete from notif_once where key like $1`, [`cierre:${pend.id}:%`]); await q(`update notifications set ref_id = 'y' where user_id = $1::uuid and ref_id = $2`, [cli, pend.numero]); await estado(b, 'active'); await PC.barrerCierres(); ok(!(await avisos(cli, pend.numero)).length && !(await avisos(DU, pend.numero)).length, 'si el negocio ya volvió, el barrido no repite el aviso'); await estado(b, 'suspended');
+      // «No llegó» con el negocio ido: no hay botón que conteste «Todavía no»; si se toca en una pantalla vieja, sale como cancelar.
+      { const nl = await op(b, cli, 'appointment', { st: 'confirmed', acepto: true, pago: 'captured', cuando: '-6 hours', det: { rubro: 'hogar', dom: true } }), CS = LA('lib/citas-salidas'), ps = { status: 'confirmed', detail: null, det: { rubro: 'hogar' }, mins_to: -400, cxh: 24, fin: 300, nl_min: 30, nl_h: '1:00 PM', dep: 5000, pay: 'captured', amount: 5000, refunded: 0 };
+        ok(CS.noLlegoVista({ ...ps, ido: true }) === null && CS.noLlegoVista({ ...ps, ido: false }).puede && CS.alCancelar({ ...ps, ido: true }).vuelve === 5000, '«No llegó» no se ofrece con el negocio ido, y cancelar devuelve todo');
+        const r = await CF.citaCliente(cli, nl.numero, 'nollego'); x = await de(nl); ok(r.ok && x.st === 'cancelled' && x.dev === 5000 && x.n === 1, 'y si se toca igual, vuelve todo', { r, x }); }
+      // Cada tipo que espera a que lo acepten se cierra con el papel de la app (lo que ocupa cada uno, de verdad, lo mira vivo-motores).
+      { const mal = []; for (const k of Object.keys(PC.CIERRE).filter((y) => PC.CIERRE[y] && y !== 'order')) { const o = await op(b, cli, k, {}); let e = null; const h = await PC.cerrarUna(o.id).catch((y) => { e = y.message; return false; }); const z = await de(o); if (!h || z.st !== 'cancelled' || (await avisos(cli, o.numero)).length !== 1) mal.push({ k, h, e, z }); }
+        ok(!mal.length, 'cada tipo que espera a que lo acepten se cierra y avisa', mal); }
+      // El cupón del negocio que usó en un pedido sin aceptar vuelve, como en un rechazo.
+      { const post = (await S.query(`insert into business_posts (business_id, city_id, kind, title, status, audience, coupon_code, coupon_off_cents, coupon_min_cents, coupon_uses, ends_at) values ($1, 'hzl', 'cupon', 'Cupón de prueba', 'live', 'fol', 'VIVO2024', 500, 1000, 5, now() + interval '5 days') returning id::text`, [b])).rows[0].id, ped = await op(b, cli, 'order');
+        await S.query(`update operations set coupon_post_id = $2::bigint, discount_cents = 500 where id = $1::bigint`, [ped.id, post]); await S.query(`insert into follower_coupon_uses (post_id, business_id, city_id, user_id, operation_id, code, off_cents) values ($1::bigint, $2, 'hzl', $3::uuid, $4::bigint, 'VIVO2024', 500)`, [post, b, cli, ped.id]);
+        await PC.cerrarUna(ped.id); ok((await de(ped)).st === 'cancelled' && (await v1(`select status from follower_coupon_uses where operation_id = $1::bigint`, [ped.id])).status === 'devuelto', 'el cupón que usó vuelve'); }
       const F = await LA('lib/citas-flujo').citaCliente(cli, conf.numero, 'cancelar'); x = await de(conf); ok(F.ok && x.st === 'cancelled' && x.dev === 5000, 'y lo aceptado se puede cancelar y vuelve entero', { F, x });
       // La persona pide borrar su cuenta.
       const vb = await negocio(DU), u = await persona('Pablo'), p1 = await op(vb, u, 'appointment', { pago: 'held' }), p2 = await op(vb, u, 'appointment', { st: 'confirmed', acepto: true, pago: 'captured' }), otro = await op(vb, cli, 'appointment', { pago: 'held' });
@@ -133,6 +169,9 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       ok(x[0].st === 'cancelled' && x[0].pago === 'released' && x[1].st === 'confirmed' && x[1].n === 0 && x[2].st === 'pending', 'borrado pedido: lo suyo sin aceptar se cancela; lo aceptado y lo de los demás siguen', x);
       a = await avisos(DU, p1.numero); ok(a.length === 1 && a[0].tpl === 'biz_cierre' && limpio(a) && !(await avisos(u, p1.numero)).length, 'el negocio recibe un aviso que no dice por qué', a);
       await borrar(u, false); await PC.cerrarLoNoAceptado({ persona: u }); ok((await de(p1)).st === 'cancelled', 'si cancela el borrado, lo cancelado no revive');
+      // Con su código, por la función de la pantalla.
+      { const w = await persona('Wanda'), t = (await v1(`select phone from users where id = $1::uuid`, [w])).phone, pw = await op(vb, w, 'appointment', { pago: 'held' }), PF = LA('lib/perfil'), cod = await PF.codigoBorrar({ id: w, phone: t }), r = cod.codigoPrueba ? await PF.borrarCuenta({ id: w, phone: t }, cod.codigoPrueba, 'uso') : cod; x = await de(pw);
+        ok(r.ok && x.st === 'cancelled' && x.pago === 'released', 'la persona pide el borrado con su código: lo suyo sin aceptar se cancela en la misma llamada', { r, x }); }
       const vd = await persona('Vero'), suyo = await negocio(vd), pe = await op(suyo, cli, 'appointment', { pago: 'held' }); await borrar(vd, true); await PC.cerrarLoNoAceptado({ persona: vd }); ok((await de(pe)).st === 'cancelled', 'el dueño único que se va: lo de sus clientes sin aceptar también');
       // Evento privado con depósito, de un negocio que se fue: tarde o a tiempo, vuelve entero.
       const ev = await op(b, cli, 'private_event', { st: 'confirmed', acepto: true, pago: 'captured', cuando: '1 hour', det: { k: 'evp' } }); await S.query(`update operations set deposit_cents = 5000 where id = $1::bigint`, [ev.id]);
@@ -184,10 +223,32 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       ok((await de(empezo)).n === 0 && (await de(empezo.v)).st === 'confirmed' && await al(empezo), 'si empezó: no vuelve sola, decide el equipo');
       ok((await de(dis)).n === 0 && await al(dis), 'con el cobro en disputa: no vuelve sola, decide el equipo');
       ok((await de(hecha)).n === 0 && (await de(lista)).n === 0 && (await de(fut)).n === 0 && !(await al(hecha)) && !(await al(lista)), 'hecha, lista o por venir: nada');
+      const marca = async (y) => (await v1(`select details ? 'sinMarcar' as m, details->>'sinMarcarFin' as f from operations where id = $1::bigint`, [y.v.id]));
+      ok((await marca(empezo)).f === 'equipo' && (await marca(dis)).f === 'equipo', 'lo que ya decide el equipo queda dicho y sale del barrido', [await marca(empezo), await marca(dis)]);
+      { const vistas = [], q0 = A.query; A.query = function (t, ...z) { if (typeof t === 'string' && t.includes('with ido as materialized') && t.includes("'sinMarcar")) return q0.call(this, t, ...z).then((y) => { vistas.push(...y.rows.map((w) => w.numero)); return y; }); return q0.call(this, t, ...z); };
+        try { await PL.barrerVisitasSinDar(); } finally { delete A.query; } ok(![empezo, dis, p].some((y) => vistas.includes(y.v.numero)), 'la vuelta siguiente ya no las mira', vistas.slice(0, 10)); }
       const r = await PL.planCliente(p.u, p.numero, 'cancelar'); ok(r.ok && (await de(p)).n === 1, 'cancelar después no devuelve otra vez', r);
       // El negocio vuelve: el mes devuelto no deja una visita gratis.
       const g = await nuevo(); await q(`update plan_subscriptions set next_charge_on = current_date + 400 where id = $1::bigint`, [g.sub]); await PL.barrerVisitasSinDar(); await vence(g.v); await PL.barrerVisitasSinDar(); await PL.barrerPlanes({ numero: g.numero }); await estado(b, 'active'); await PL.barrerPlanes({ numero: g.numero });
       const f = await g.fila(); ok((await de(g)).dev === 14900 && f.st === 'active' && f.cobro === f.visita, 'el negocio vuelve: la próxima visita se cobra su día', f);
+      // Dos meses cobrados: vuelve el de la visita que nadie marcó, y el siguiente sigue pagado.
+      // La segunda cae donde dice la regla del plan (el segundo lunes), como la pone el servidor: a ocho días o más.
+      const dias = (await v1(`select min(d.x - current_date)::int as n from (select g::date as x from generate_series(current_date + 8, current_date + 45, interval '1 day') g) d where extract(isodow from d.x) = 1 and extract(day from d.x) between 8 and 14`)).n;
+      for (const vuelve of [true, false]) {
+        await estado(b, 'active'); const d = await nuevo({ visita: '-3 days' }); await S.query(`update payments set captured_at = now() - interval '30 days' where id = $1::bigint`, [d.pid]);
+        const pi = `pi_sim_${randomBytes(9).toString('hex')}`; await S.query(`insert into sim_intents (id, amount_cents, destination, status, captured_cents, card) values ($1, 14900, 'acct_sim_' || $2, 'succeeded', 14900, 'visa-4242')`, [pi, b]);
+        const p2 = (await S.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, stripe_payment_intent, amount_cents, status, held_at, captured_at, simulated, payment_method, seq) values ($1::bigint, $2::uuid, $3, 'hzl', 'plan', $4, 14900, 'captured', now(), now() - interval '1 day', true, 'pm_sim_visa_4242', 2) returning id::text`, [d.id, d.u, b, pi])).rows[0].id;
+        const v2 = await op(b, d.u, 'appointment', { st: 'confirmed', acepto: true, cuando: `${dias} days`, monto: 0, det: { rubro: 'hogar', dom: true, plan: d.numero, svc: { es: 'Plan casa', en: 'Home plan' } } });
+        await S.query(`update plan_subscriptions set charges_ok = 2, next_visit_on = current_date + $2::int, next_charge_on = current_date + $2::int + 2 where id = $1::bigint`, [d.sub, dias]);
+        const total = async () => (await v1(`select coalesce(sum(refunded_cents), 0)::int as dev, count(*)::int as cobros from payments where operation_id = $1::bigint`, [d.id])), f0 = await d.fila();
+        await estado(b, 'suspended'); await PL.barrerPlanes({ numero: d.numero }); await vence(d.v); await PL.barrerVisitasSinDar(); let t = await total(), f1 = await d.fila();
+        ok(t.dev === 14900 && f1.cobro === f0.cobro && f1.st === 'paused' && (await de(v2)).st === 'confirmed', 'dos meses cobrados: vuelve solo el de la visita sin marcar y el próximo cobro no se adelanta', { t, f0, f1 });
+        if (vuelve) { await estado(b, 'active'); await PL.barrerPlanes({ numero: d.numero }); await PL.barrerPlanes({ numero: d.numero }); t = await total(); f1 = await d.fila(); ok(t.cobros === 2 && t.dev === 14900 && f1.st === 'active' && f1.cobro === f0.cobro && f1.visita === f0.visita && (await de(v2)).st === 'confirmed', 'el negocio vuelve: el mes ya pagado se da y no se cobra otra vez (queda pagado uno: $149)', { t, f0, f1 }); }
+        else { await S.query(`update operations set scheduled_at = now() - interval '3 hours' where id = $1::bigint`, [v2.id]); await vence(v2); await PL.barrerVisitasSinDar(); t = await total(); ok(t.dev === 29800 && t.cobros === 2 && (await v1(`select refunded_cents::int as n from payments where id = $1::bigint`, [p2])).n === 14900, 'el negocio no vuelve: pasa la segunda y vuelve la suya ($298 en total)', t); }
+      }
+      // Vuelve a dar servicio y se va otra vez: el plazo empieza de nuevo, con su aviso.
+      { const w = await nuevo(); await estado(b, 'suspended'); await PL.visitaSinMarcar(w.v.id); await vence(w.v); await estado(b, 'active'); await PL.barrerVisitasSinDar(); const m0 = await marca(w); await estado(b, 'suspended'); const e = await PL.visitaSinMarcar(w.v.id);
+        ok(!m0.m && e === 'espera' && (await de(w)).n === 0 && (await avisos(DU, w.v.numero, 'biz_plan_sin_marcar')).length === 2, 'el negocio vuelve y se va otra vez: 48 h nuevas y otro aviso', { m0, e }); await estado(b, 'active'); }
       // El plazo sale de Configuración.
       const c0 = await v1(`select value from platform_config where key = 'plan_sinhecha_h'`); await q(`insert into platform_config (key, value) values ('plan_sinhecha_h', '72') on conflict (key) do update set value = '72'`);
       try { const h = await nuevo(); await estado(b, 'suspended'); await vence(h.v); ok((await PL.visitaSinMarcar(h.v.id)) === 'espera' && (await de(h)).n === 0, 'con 72 h en Configuración, a las 49 todavía no'); }
@@ -228,7 +289,7 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       await S.query(`update money_alerts set status = 'resolved' where business_id = any($1::text[])`, [negocios]).catch(() => undefined); await S.query(`update users set delete_at = null where id = any($1::uuid[])`, [personas]).catch(() => undefined);
       await S.query('set session_replication_role = origin').catch(() => undefined); S.release();
     }
-    await A.end(); await B.end();
+    await A.end(); await B.end(); await O.end();
   }
   console.log(`\n${fallas ? '✗' : '✓'} vivo-cierre: ${checks - fallas}/${checks}`);
   process.exit(fallas ? 1 : 0);
