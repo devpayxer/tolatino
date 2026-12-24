@@ -1,4 +1,5 @@
 import "server-only";
+import { RECIBOS_SQL, type FilaRecibo, type ReciboCita } from "./cita-recibo";
 import { NO_ENTREGA_SQL, type NoEntrega } from "./encargo-no-entregado-comun";
 import type { Staff } from "./admin";
 import { db } from "./db";
@@ -37,6 +38,7 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   volvio: number; // de la sobra, lo que ya salió
   sobra: number; // 23 dic (DS) · Auto y Hogar: lo que sobró del depósito al cerrar
   estV: number; estAp: number; estCob: number; estFallo: number;
+  recibo?: ReciboCita | null; // 23 dic (H-1b) · cita cerrada de Auto o de Hogar: lo que pagó en total, la misma cuenta que ve el cliente
   cant: CantMedida | null; // Cierre de Auto (CT) · la cantidad de una cita por unidad (null fuera de las citas)
   // 4f: planes, rentas y apartados (lo cobrado con tarjeta en la app y lo retenido, de todos sus cobros).
   cob: number; reten: number;
@@ -176,7 +178,10 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
   // «Devolver» y lo dice (devolverTx lo exige). Guardián equipoNoActuaSobreSuNegocio.
   const negs = [...new Set(L.rows.map((x) => x.biz).filter((x): x is string => !!x))];
   const negSuyos = new Set(negs.length ? (await db().query<{ c: string[] }>(`select array(select x from unnest($2::text[]) x where es_su_negocio($1::uuid, array[x])) as c`, [s.id, negs])).rows[0]?.c ?? [] : []);
-  return { filas: L.rows.map((x) => ({ ...x, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
+  // 23 dic (H-1b) · Lo que pagó en total quien ya cerró su cita de Auto o de Hogar: la misma cuenta que ve en su cita (lib/cita-recibo.ts). Una lectura por página.
+  const citas = L.rows.filter((x) => x.k === "appointment").map((x) => x.num);
+  const recibos = new Map(citas.length ? (await qAcceso<FilaRecibo>({ equipo: s.id }, RECIBOS_SQL, [citas])).rows.map((x) => [x.num, x.r]) : []);
+  return { filas: L.rows.map((x) => ({ ...x, recibo: recibos.get(x.num) ?? null, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
 }
 export type ListaTx = Awaited<ReturnType<typeof listaTx>>;
 

@@ -16,6 +16,7 @@ import { PestanasFicha } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import type { ficha } from "@/lib/ficha";
+import { telBonito } from "@/lib/tel-bonito";
 import type { CitasPublica, HorasCita } from "@/lib/citas";
 import type { ResumenResenas } from "@/lib/resenas";
 import type { NovedadesFicha } from "@/lib/novedades";
@@ -147,7 +148,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
     return { id: p.id, name: p.nombre, short: p.corto, foto: p.foto, owner: p.kind === "owner", silla: p.silla,
       role: p.kind === "owner" ? E2("Dueño", "Owner") : p.silla ? `${sv.w.uno.charAt(0).toUpperCase()}${sv.w.uno.slice(1)} · ${sv.w.silla} ${p.silla}` : `${sv.w.uno.charAt(0).toUpperCase()}${sv.w.uno.slice(1)}`,
       // Lo que daba «Por barbero»: si confirma al instante o en cuánto responde, y su próxima hora.
-      spec: [sv.cp.can ? aprL(p, es) : null, nx ? `${E2("PRÓXIMA HORA", "NEXT OPENING")} · ${sv.nxL(nx)}`.toUpperCase() : null].filter(Boolean).join(" · ") };
+      spec: [sv.cp.can ? aprL(p, es, sv.cp.abierto) : null, nx ? `${E2("PRÓXIMA HORA", "NEXT OPENING")} · ${sv.nxL(nx)}`.toUpperCase() : null].filter(Boolean).join(" · ") };
   }) : [];
   if (!sv) for (const p of f.equipo) gente.push({ id: p.id, name: p.name, short: primerNombre(p.name), role: p.role, spec: "", foto: p.foto, owner: p.owner, silla: null });
   const staffBook = !!sv && sv.cp.can && (sv.silla || (sv.cp.pol.pick && gente.length > 1));
@@ -286,8 +287,6 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
   // 23 nov · Cabecera según la referencia del fundador: nombre + sello (la palomita), una fila de datos y el estado; la dirección vive en Ubicación.
   const metaD = [...metaL, f.ciudad ? f.ciudad.toUpperCase() : null].filter(Boolean) as string[];
   const [contacto, setContacto] = useState(false);
-  // El teléfono como se dice en EE. UU.: +15705550100 → (570) 555-0100; cualquier otro, tal cual.
-  const telBonito = (t: string) => { const m = /^\+?1?(\d{3})(\d{3})(\d{4})$/.exec(t.replace(/[\s().-]/g, "")); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : t; };
   const contactos = [
     llamar ? { k: "llamar", icon: "phone", t: E2("Llamar", "Call"), s: telBonito(f.telefono ?? ""), go: llamar } : null,
     escribir ? { k: "escribir", icon: "chat", t: E2("Escribir", "Message"), s: E2("Un mensaje por To'Latino", "A message on To'Latino"), go: escribir } : null,
@@ -302,7 +301,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
     if (!sv) return { eyebrow: f.hoy.eyebrow, title: vende?.hoy?.title || f.hoy.sub || f.subsLinea || L(cfg.title), cols: vende?.hoy?.cols ?? f.hoy.cols };
     const cp = sv.cp, todosAuto = cp.gente.length > 0 && cp.gente.every((p) => p.auto), resp = Math.min(...cp.gente.map((p) => p.resp).concat(cp.pol.resp));
     const title = !cp.can ? (cp.off === "apagado" ? E2("Sin cita: llegas y esperas turno", "Walk-in: come in and wait your turn") : E2("Pide tu hora por teléfono", "Call for your time"))
-      : todosAuto ? E2("Confirman al instante", "Instant confirmation") : E2(`Responden en ~${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}`, `Reply in ~${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}`);
+      : todosAuto ? E2("Confirman al instante", "Instant confirmation") : !cp.abierto ? E2("Contestan al abrir", "They reply once open") : E2(`Responden en ~${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}`, `Reply in ~${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}`);
     const deps = [...new Set(cp.gente.map((p) => p.dep))];
     const cols = [
       ...(cp.can ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: deps.length === 1 ? (deps[0] ? dinero(deps[0]) : E2("No pide", "None")) : `${E2("Hasta ", "Up to ")}${dinero(Math.max(...deps))}` }] : []),
@@ -403,7 +402,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
   );
   const depRows = sv && dep ? [
     { label: E2("Llegas a tu cita", "You show up"), value: E2("Se descuenta", "Taken off the total"), color: "var(--tl-open-text)" },
-    { label: E2(`El negocio rechaza o no responde en ${sv.cp.pol.exp} h`, `The business declines or does not reply in ${sv.cp.pol.exp} h`), value: E2("Se libera", "Released"), color: "var(--tl-open-text)" },
+    { label: E2("El negocio rechaza o no responde a tiempo", "The business declines or does not reply in time"), value: E2("Se libera", "Released"), color: "var(--tl-open-text)" },
     { label: E2(`Cancelas con ${sv.cp.pol.cxh} h o más`, `You cancel ${sv.cp.pol.cxh} h or more ahead`), value: E2("Se libera", "Released"), color: "var(--tl-open-text)" },
     { label: E2(`Cancelas con menos de ${sv.cp.pol.cxh} h o no llegas`, `You cancel under ${sv.cp.pol.cxh} h or do not show`), value: `${E2("Se cobra", "Charged")} ${dinero(dep)}`, color: "var(--tl-danger)" },
   ] : [];
@@ -829,8 +828,8 @@ function HojaCita({ v, bk, setBk, cfg, es }: { v: Svc; bk: Bk; setBk: (b: Bk | n
 const depositoTexto = (v: Svc, own: string | null, es: boolean) => {
   const p = own ? v.cp.gente.find((x) => x.id === own) : null, dep = p?.dep ?? Math.max(0, ...v.cp.gente.map((x) => x.dep));
   const E2 = (a: string, c: string) => dosIdiomas(es, a, c);
-  return dep ? E2(`Todavía no es una cita: el negocio acepta en unos ${v.cp.pol.resp} min. Si rechaza o no responde en ${v.cp.pol.exp} h, el depósito de ${dinero(dep)} se libera.`, `Not a booking yet: the business accepts in about ${v.cp.pol.resp} min. If it declines or does not reply in ${v.cp.pol.exp} h, the ${dinero(dep)} deposit is released.`)
-    : E2(`Todavía no es una cita: el negocio la confirma en unos ${v.cp.pol.resp} min.`, `Not a booking yet: the business confirms in about ${v.cp.pol.resp} min.`);
+  return dep ? E2(`Todavía no es una cita: el negocio tiene que aceptarla. Si rechaza o no responde a tiempo, el depósito de ${dinero(dep)} se libera.`, `Not a booking yet: the business has to accept it. If it declines or does not reply in time, the ${dinero(dep)} deposit is released.`)
+    : E2("Todavía no es una cita: el negocio tiene que confirmarla.", "Not a booking yet: the business has to confirm it.");
 };
 
 /* Computadora: la tarjeta pegada a la derecha (con quién, servicio, día y hora) y «Continuar» a Booking. */
