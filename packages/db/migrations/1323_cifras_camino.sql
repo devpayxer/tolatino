@@ -1,4 +1,4 @@
--- 1323 · 24 dic · Analítica no cuenta como contrato una cita «de una vez» de Profesionales (1183), y lee las operaciones solo por operations_cifras (0808), que no sacaba esa marca.
+-- 1323 · 24 dic · Analítica no cuenta como contrato una cita «de una vez» de Profesionales (1183), y lee las operaciones solo por operations_cifras (0808, 1300), que no sacaba esa marca.
 --   Sale una columna más, «camino»: es una de dos palabras de una lista ('una_vez', o nada); no dice quién ni qué trámite.
 -- compatible: una columna más al final de la vista. Vuelta atrás: puede quedarse.
 begin;
@@ -11,6 +11,7 @@ create or replace view operations_cifras as
          o.details->>'rubro' as rubro, o.details->>'k' as k, o.details->>'item_id' as item_id, o.details->>'svcId' as svc_id,
          o.details->>'est_cents' as est_cents, o.details->>'como' as como, o.details->>'cobroMitad' as cobro_mitad,
          case when coalesce(o.details->'seguro'->>'kind', '') <> 'none' then o.details->'seguro'->>'acepta' end as seguro_acepta,
+         (o.details ? 'mayoreo') as mayoreo,
          o.details->>'camino' as camino
     from operations o;
 

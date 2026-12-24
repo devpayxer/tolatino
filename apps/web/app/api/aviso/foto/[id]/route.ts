@@ -26,7 +26,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
   }
   if (!ok) return no();
-  if (await fotoRetenida(f!.id)) return no(); // S-47 · lo retenido no se entrega a nadie por aquí
+  const media = f!.id;
+  if (await fotoRetenida(media)) return no(); // S-47 · lo retenido no se entrega a nadie por aquí
   const cab = { "cache-control": "private, no-store", "x-content-type-options": "nosniff", "content-disposition": "inline", vary: "Accept, Cookie" };
   const llaves = llavesAEntregar(req, url!, f!.w);
   return entregarPrivado(req, llaves, cab, no, ver).catch(() => entregarPrivado(req, llaves.slice(-1), cab, no, ver));

@@ -5,8 +5,8 @@ const R = ENT.RAIZ, G = 'turnoSoloHoy', M = 'packages/db/migrations/', M1 = M + 
 const casos = [
   [M2, 'and t.on_date = hoy_en_ciudad(ciudad) and t.status in', 'and t.status in', 'la lista enseña otros días'],
   [M2, 'and t.on_date = hoy and t.status in', 'and t.status in', '«Llegó» vale para otro día'],
-  [M2, 'case when p_lista then m.aid_list else', "case when p_lista then m.aid_list or m.kind = 'owner' else", 'el dueño abre la lista sin el permiso'],
-  [M2, "m.status = 'active' and m.panel_off_at is null and b.status", 'b.status', 'quien ya no es del equipo abre la lista'],
+  [M2, 'case when p_lista then (select m.aid_list from', "case when p_lista then (select m.aid_list or m.kind = 'owner' from", 'el dueño abre la lista sin el permiso'],
+  [M2, 'from equipo_hoy e join', 'from business_members e join', 'quien ya no es del equipo abre la lista'],
   [M2, 'insert into aid_turn_opens (business_id, city_id, user_id, what) values', 'perform 1; -- insert into aid_turn_opens values', 'abrir la lista no se anota'],
   [M2, 'apodo text, cuantos integer, estado text)', 'apodo text, cuantos integer, estado text, persona uuid)', 'la lista dice la persona'],
   [M2, "t.status in ('vivo', 'vencido') and t.created_at", "t.status = 'nadie' and t.created_at", 'apuntar en la puerta con la hora empezada no ocupa lugar'],

@@ -198,7 +198,7 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
       for (let i = 0; i < 6; i++) {
         x = await hp({ min: -45 }); mias.push(x); const [a, b] = await Promise.all([W.viajeCliente(yo, x, 'nollego'), W.pasoViaje(VN, x, 'salio', yo)]), e = await est(qp, x);
         if (!((e === 'cancelled|no_llego|10000|1' && a.ok && !b.ok) || (e === 'confirmed||0|0' && b.ok))) throw new Error('ASSERT no llegó contra salió ' + JSON.stringify([a, b, e]));
-        x = await hp({ min: -45 }); mias.push(x); const R = await Promise.all([W.viajeCliente(yo, x, 'nollego'), W.negocioCancela(VN, x, 'No pudimos ir', yo), W.viajeCliente(yo, x, 'llegue'), W.viajeCliente(yo, x, 'nollego')]), e2 = await est(qp, x);
+        x = await hp({ min: -45 }); mias.push(x); const R = await Promise.all([W.viajeCliente(yo, x, 'nollego'), W.negocioCancela(VN, x, 'No pudimos ir', yo, true), W.viajeCliente(yo, x, 'llegue'), W.viajeCliente(yo, x, 'nollego')]), e2 = await est(qp, x);
         if (R.filter((z) => z.ok).length !== 1 || !/^(cancelled\|(no_llego|negocio)\|10000\|1|done\|\|0\|0)$/.test(e2)) throw new Error('ASSERT cuatro a la vez ' + JSON.stringify([R, e2]));
       }
       ok(true, '«no llegó» contra «Salió», y contra cancelar, «Llegué bien» y otro «no llegó», seis veces: gana uno y una sola devolución');
