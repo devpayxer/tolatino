@@ -880,3 +880,25 @@ Pasa al corregir «No llegaron» con «Sí vinieron» antes de que acabe la mesa
 «Nuevo reservación de…»; «Responde en 10 minutos» cuando son 30 (`acciones-reserva.ts:55`); y «En tu reservación hay otras mesas» cuando puede no haber ninguna (`0866_mesa_sin_callejon.sql:10`).
 
 **Comprobación:** Vistos una vez; el código lo explica. Cierto.
+
+## Eventos, paquete 1, repetido (24 dic, copia local limpia de `03120cfa3`)
+
+Pasa: EVT-8, EVT-11, EVT-29, Seguridad · S-61, Seguridad · S-63, «me cobraron dos veces» (compra repetida, devolución normal y cortesía; montos malos y hoja vieja incluidos) y cancelar el evento: a cada persona le vuelve lo que faltaba y el organizador queda en $0. No se probó: dos cobros dentro de la misma orden, transferir en varios días ni EVT-27. Siguen igual EVT-7, EVT-16, EVT-17 y EVT-19 (no eran de este paquete). De EVT-16: hoy esa pieza la usan solo la orden de boletos y un diseño. De EVT-17: la misma pantalla sirve la ayuda de los demás módulos, así que el texto sale en todos en computadora.
+
+### EVT-31 · Al cancelar el evento, la hoja promete devolver más de lo que vuelve · menor
+
+Dónde: panel › evento › Cancelar evento. Si alguien canceló antes por su cuenta, la hoja suma también su cargo de servicio, que no se devuelve: decía $96.75 y volvieron $95. El dinero está bien. Causa: `evt-cambios.ts:517-519` suma el cobro de todas las órdenes, tengan o no boletos vivos.
+
+**Comprobación:** Visto una vez; el código lo explica. Cierto.
+
+### EVT-32 · «El boleto sigue valiendo» en una orden cuyo evento se canceló · menor
+
+Dónde: `/eventos/orden/B-…`. Pasos: el equipo da una cortesía y después el organizador cancela. Se ve «Evento cancelado», el boleto DEVUELTO y, arriba, «El boleto sigue valiendo». La frase se guarda al dar la cortesía (`boletos-devolucion-equipo.ts:118`) y se pinta sin mirar el estado de hoy; por el código, también en DEVOLUCIONES del panel.
+
+**Comprobación:** Visto una vez en la orden (EN); el código lo explica. Cierto.
+
+### EVT-33 · La puerta en inglés dice «DOOR PRINCIPAL» al escanear y «DOOR MAIN» en lo demás · menor
+
+Causa: `Escanear.tsx:177` (y `:125`) pinta el nombre guardado sin traducir.
+
+**Comprobación:** Visto dos veces. Cierto.
