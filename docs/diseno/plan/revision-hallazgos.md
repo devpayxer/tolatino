@@ -1107,8 +1107,8 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | BEL-1 | El recordatorio dice «mañana» para una cita de hoy | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
 | BEL-2 | La cita sale con otra persona | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
 | BEL-3 | Al cambiar la hora se pierden la persona y la nota | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
-| BEL-4 | A domicilio, la cita no pide la dirección | Servicios | — | — | No |
-| BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | — | — | No: en 902ccd2ca sigue igual |
+| BEL-4 | A domicilio, la cita no pide la dirección | Servicios | 66ca56bdc | Con Servicios | Sí, en copia local de aed5612e6; falta servirse |
+| BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | f43b84317, solo el servidor | — | No: faltan las pantallas |
 | BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | 902ccd2ca | Con Servicios | Sí, con CIT-3, en copia local; AUT-85 sin mirar; falta servirse |
 | BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
 | POR-10 | «No llegó» en las demás citas: no avisa al cliente y le dice «Cita terminada» | Servicios | En el 5b | Paquete 5b | Salud, sí, en la unión e5dd659c1; falta servirse. Noche, por código |
@@ -1301,3 +1301,8 @@ Va en la subida siguiente al Paquete 6. **Arreglados:**
 
 - **COM-25:** al pagar, «Efectivo» sale solo donde el negocio lo tiene encendido. Vistas las cuatro combinaciones, al recoger y a domicilio, en teléfono ES y computadora EN. La prueba `pedido-salida-ui` pasa entera.
 - **COM-26:** lista abierta a las 9:50 y «Proponer las 10:10 AM» tocado a las 9:55:03, ya en otro tramo: al cliente le llegan las 10:10 (pedido 1095). Visto una vez en pantalla.
+
+## Repetido sobre Servicios `aed5612e6` (24 dic, copia local limpia)
+
+- **BEL-4, arreglado** (teléfono ES y computadora EN). Quien solo va a domicilio pide la dirección y sin ella no se envía. Una fuera de su zona sale apagada, con «Fuera de la zona». Sin su radio, la página dice «Escríbele» y Hoy le recuerda ponerlo. El negocio ve «Zona aproximada · 1 mi» antes de confirmar, la dirección completa después, y deja de verla si se cancela (C-4831). Quien tiene local y también va a domicilio deja elegir; ese caso se vio hasta «Continuar», sin enviar.
+- **BEL-5, a medias:** está la parte del servidor y faltan las pantallas. Con una cita viva (C-4832) ya no quita a la persona, pero vuelve a la lista sin decir nada. AUT-61 y AUT-85 van en la misma pieza y no se miraron.
