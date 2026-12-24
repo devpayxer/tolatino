@@ -160,7 +160,7 @@ export function SaHoja({ v }: { v: Sa }) {
     : !sp.clinica.sin && v.cp && !v.cp.puede ? E2("Aquí solo atienden con un seguro que acepten.", "They only see patients with an insurance they take.")
       : s.k === "pack" ? E2("Apartas la primera sesión. El paquete se paga en el local; nada se cobra en la app.", "You book the first session. The package is paid in person; nothing is charged in the app.")
       : s.k === "cotiza" || s.k === "desde" ? E2(`${v.Sitio} te dice el total antes de hacer nada. Nada se cobra en la app.`, `${v.Sitio} gives you the total before doing anything. Nothing is charged in the app.`)
-      : E2("Pagas en la consulta. Nada se cobra antes.", "You pay at the visit. Nothing is charged before.");
+      : E2("Pagas en la cita. Nada se cobra antes.", "You pay at the visit. Nothing is charged before.");
   return (
     <div data-screen-label="Servicio · Salud" className="fixed inset-0 z-[60]">
       <div onClick={v.cerrar} className="absolute inset-0 bg-ink/50" />
@@ -197,7 +197,7 @@ export function SaHoja({ v }: { v: Sa }) {
           </div>
         </div>
         <div className="flex flex-none items-center gap-3.5 border-t border-ink/[.08] bg-white px-4 pb-[22px] pt-3 lg:pb-4">
-          <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{v.seg && !v.cp?.sinSeguro && v.cp?.ok ? E2("CON TU SEGURO", "WITH YOUR INSURANCE") : !sp.clinica.sin ? E2("PRECIO", "PRICE") : E2("SIN SEGURO", "UNINSURED")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{P.l}</div></div>
+          <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{!v.conSeg ? E2("PRECIO", "PRICE") : v.seg && !v.cp?.sinSeguro && v.cp?.ok ? E2("CON TU SEGURO", "WITH YOUR INSURANCE") : !sp.clinica.sin ? E2("PRECIO", "PRICE") : E2("SIN SEGURO", "UNINSURED")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{P.l}</div></div>
           <div className="flex min-w-0 flex-1"><Button block icon={walk ? "pin" : llamar ? "phone" : "calendar"} onClick={go}>{cta}</Button></div>
         </div>
       </div>
