@@ -7,7 +7,12 @@ Vale para toda categoría con citas, no solo Belleza. Lo de dinero va aparte, co
 Lo de CIT-3 (Fresha y Booksy). Queda por comprobar en el encargo de cada pieza cómo pasan una cita a otra persona y cómo piden la dirección a domicilio; sin eso la pieza no se da por hecha.
 
 ## Pieza A · «¿Hay algo vivo?», en un solo sitio
-Cambia una regla de CIT-3: **ya no existe «Guardar y resolver después»**. No se guarda sin decidir qué pasa con cada reserva.
+Cambia CIT-3 (precisión de la coordinación, 24 dic): **lo nuevo se corta al momento y lo que ya existe obliga a decidir.**
+- Cerrar un día, apagar un módulo o quitar a alguien deja de recibir reservas nuevas en ese toque, también si quien lo hace no tiene permiso de citas. No espera a nada.
+- En la misma respuesta sale la lista de lo que ya existía, para decidir ahí. Hasta que cada una tenga su decisión, sigue en Hoy y en la campana. Una propuesta enviada cuenta como decidida mientras la persona contesta.
+- Quitar a alguien con citas futuras tiene dos tiempos: deja de recibir al momento, y sale del equipo cuando no le queda ninguna sin decidir.
+- Equivocarse se arregla como hoy: quitando ese día u horario.
+- Desde el teléfono, para una lista larga: **«Proponer otra hora a todas»** y **«Cancelar todas y avisar»** (con lo que vuelve), además de una por una.
 
 | Cambio | Qué cuenta como vivo | Quién decide y qué puede |
 |---|---|---|
@@ -19,22 +24,23 @@ Cambia una regla de CIT-3: **ya no existe «Guardar y resolver después»**. No 
 | Un reclamo o una transferencia cambia al dueño | sus citas como persona | nadie se frena: salen en Hoy como sueltas (regla 5) |
 
 Reglas (cada una es una prueba):
-1. La pregunta va dentro de la transacción que guarda, con los candados de CIT-3. Falta una decisión, o llegó otra reserva mientras decidía: no guarda y devuelve la lista nueva.
-2. **Las decisiones se guardan con el cambio, en la misma transacción** (tabla nueva, 0619), y se cumplen después, una por una, por la función de su motor. Si se corta, las termina el barrido.
+1. La cuenta de lo que queda dentro va en la transacción que guarda, con los candados de CIT-3: ninguna reserva entra entre el corte y la lista. Guardar nunca falla por tener reservas dentro.
+2. **Las decisiones se guardan** (tabla nueva, 0619) y se cumplen una por una, por la función de su motor. Si se corta, las termina el barrido.
    Repetir no repite avisos ni devoluciones. La que no se pudo queda en Hoy con su motivo. Nada se cancela solo.
-3. «Proponer otra hora» se elige después de guardar, con las horas del horario nuevo. Mientras no se mande o la persona no conteste, sigue en Hoy.
+3. «Proponer otra hora» usa las horas del horario nuevo. **A todas:** a cada una, su primera hora libre a partir de la suya, con la misma persona o, si ya no está, con otra que la pueda tomar (regla 4); se enseña la lista de horas antes de mandar
+   y nunca se ofrece la misma hora a dos. A quien no le queda hora se le dice y sigue por decidir. Mientras la persona no conteste dice «Esperando respuesta»; si la rechaza o vence, vuelve a pedir una decisión.
 4. **Pasar a otra persona:** alguien activo, que recibe citas, hace ese servicio y está libre a esa hora, con el mismo total y el mismo depósito; vale para confirmadas y para solicitudes.
    La persona recibe el aviso con el nombre y puede cancelar gratis hasta que empiece esa cita. Con silla rentada, solo si no hay dinero de por medio; si lo hay, cancelar.
 5. Una cita a nombre de quien ya no está cuenta como suelta y sale en Hoy, también las de antes de este cambio. Es una cuenta propia: el horario del negocio no la da por buena. No se confirma a su nombre.
 6. **Mientras quede algo vivo, Hoy, Clientes, el detalle y la campana siguen a mano**, aunque el módulo esté apagado, en pausa o la categoría haya cambiado (`primeraSeccion` y `sells` miran lo vivo). Reservar de nuevo sí queda cerrado.
 7. El recordatorio de una cita que quedó en un día cerrado no sale, salvo que el negocio dijo «La atiendo igual».
-8. Quien no tiene «Hoy y pedidos» no puede decidir: ve cuántas hay y no guarda. Cambia la regla 12 de CIT-3; lo mira el servidor en `mirando`.
+8. Quien no tiene «Hoy y pedidos» guarda igual y ve cuántas quedan por decidir, sin nombres; la campana avisa a quien sí puede.
 9. Sin el permiso de Cobros no se decide «cancelar» sobre una confirmada con depósito: se le dice que lo haga quien lo tiene, y las otras salidas siguen.
 10. **Lo que aquí no se puede decidir no frena el cambio:** con un reclamo abierto decide To'Latino; la que está en curso se termina; la que ya espera respuesta a otra hora que sí cabe, sigue esperando.
 11. Pedidos, apartados, rentas, fiestas, noche, viajes, inscripciones y visitas: al apagar su módulo se cuentan y se terminan igual, cada uno en su pantalla; esta pieza no los cancela.
 12. Guardián: todo sitio que escribe uno de esos cambios pasa por la pregunta o está en la lista cerrada con su porqué (la de `horarioMiraDentro`, ampliada), con su «al revés».
 
-A LAUNCH: pausa de un módulo por ciudad y cuenta del dueño suspendida o borrada (hoy solo vale la regla 6).
+A LAUNCH, **como condición para abrir**: pausa de un módulo por ciudad y cuenta del dueño suspendida o borrada, con citas vivas (hoy solo vale la regla 6).
 
 ## Pieza B · La cita sale como se revisó (BEL-2 y BEL-3)
 1. Si la persona elegida ya no está, no recibe citas o no hace ese servicio: se para, «Esa persona ya no recibe citas. Elige otra», y vuelve al paso de elegir. Nunca se cambia por otra. Con «Cualquiera» sigue igual.
