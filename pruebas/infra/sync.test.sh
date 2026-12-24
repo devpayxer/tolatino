@@ -195,10 +195,14 @@ ok "… y a la vuelta siguiente se comprueba solo, y se rechaza" "$(sed -n 2p "$
 ( T="$T/dormida"; mkdir -p "$T/trabajo/docs" "$T/estado"; git init -q --bare "$T/origen.git"; cp -r "${LISTA%/docs/*}/infra" "$T/trabajo/infra"; git init -q -b pruebas "$T/trabajo"; LISTA="$T/trabajo/docs/LAUNCH-CHECKLIST.md"
   G remote add origin "$T/origen.git"; export GIT_COMMITTER_DATE="$(date -d '-120 days' -Is)"; lista; A=$(commit viejo 0); G push -q origin pruebas pruebas:produccion 2>/dev/null
   git clone -q --depth 1 --branch produccion "file://$T/origen.git" "$T/maquina" 2>/dev/null; echo "$A" > "$T/estado/last-deploy"; G rev-parse "$A" > "$T/estado/last-deploy-sha"
-  commit medio >/dev/null; unset GIT_COMMITTER_DATE; U=$(commit nuevo); G tag -a "ok-produccion/u" "$U" -m "OK del fundador: «dale»"; G push -q origin pruebas pruebas:produccion --tags 2>/dev/null
+  mkdir -p "$T/w"; REAL=$(command -v git); printf '#!/bin/bash\ncase " $* " in *" --unshallow "*) echo x >> %s/w/visto ;; esac\nexec %s "$@"\n' "$T" "$REAL" > "$T/w/git"; chmod +x "$T/w/git"
+  commit medio >/dev/null; unset GIT_COMMITTER_DATE; U=$(commit nuevo); G push -q origin pruebas pruebas:produccion 2>/dev/null
+  r=$(SYNC_PATH="$T/w:" SYNC_URL="file://" correr); r="$r $(SYNC_PATH="$T/w:" SYNC_URL="file://" correr)"; echo "$r:$(wc -l < "$T/w/visto")" > "$T/sin-ok"
+  G tag -a "ok-produccion/u" "$U" -m "OK del fundador: «dale»"; G push -q origin pruebas pruebas:produccion --tags 2>/dev/null
   r=$(SYNC_URL="file://" correr); echo "$r:$([ "$(ult)" = "$U" ] && echo el-nuevo)" > "$T/dijo"
   G checkout -q --orphan otra; X=$(commit reescrita); G tag -a "ok-produccion/x" "$X" -m "OK del fundador: «dale»"; G push -q -f origin otra:produccion otra:pruebas --tags 2>/dev/null
   r=$(SYNC_URL="file://" correr); echo "$r:$([ "$(ult)" = "$U" ] && echo el-de-antes)" >> "$T/dijo" )
+ok "tras más de 90 días, sin el OK se rechaza y la historia entera se baja una sola vez" "$(cat "$T/dormida/sin-ok")" "RECHAZADO RECHAZADO:1"
 ok "tras más de 90 días sin desplegar, lo que avanza se despliega" "$(sed -n 1p "$T/dormida/dijo")" "OK:el-nuevo"
 ok "… y una historia reescrita se sigue rechazando" "$(sed -n 2p "$T/dormida/dijo")" "RECHAZADO:el-de-antes"
 

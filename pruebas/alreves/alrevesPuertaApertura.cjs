@@ -41,6 +41,7 @@ const casos = [
   [S, '    git clean -qfd\n', '    git clean -qfd; REMOTE=$(git rev-parse HEAD)\n', 'se resuelve una sola vez'],
   [S, '--unshallow --refmap= origin "refs/heads/$BR" refs/heads/pruebas', '--unshallow origin "+refs/heads/$BR:refs/remotes/origin/$BR"', 'un fetch solo trae historia'],
   [S, ' || ! git merge-base --is-ancestor "$DESPLEGADO" "$REMOTE" 2>/dev/null; }; then', '; }; then', 'antes de decir que la reescribieron'],
+  [S, '  [ -f "$d/.git/shallow" ] || { desde=(); pocos=(); }\n', '', 'no se vuelve a recortar'],
   // Seguridad · S-49
   [S, '    [ "$(git cat-file -t "refs/tags/$t" 2>/dev/null)" = tag ] || continue\n', '', S49],
   [S, `    [ "$(printf '%s\\n' "$cab" | head -3)" = "$(printf 'object %s\\ntype commit\\ntag %s' "$1" "$t")" ] || continue\n`, '', S49],

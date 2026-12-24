@@ -82,7 +82,7 @@ const casos = [
   ['sandboxSeArreglaSolo', SP, 'ok "queda un shallow.lock', 'echo "queda un shallow.lock', 'no tiene el caso «queda un shallow.lock»'],
   // 26 nov · produccionSeArreglaSola: lo del incidente del sandbox, en el tolatino-sync de producción.
   ['produccionSeArreglaSola', SYP, '  printf \'%s\\n\' "$CANDADOS" | while IFS= read -r f; do rm -f -- "$f"; done\n', '', 'borra los *.lock que dejó una vuelta cortada'],
-  ['produccionSeArreglaSola', SYP, '  err=$(timeout -k 10 "$FETCH_TOPE" "${GIT[@]}" -C "$d" fetch -q --shallow-since', '  err=$("${GIT[@]}" -C "$d" fetch -q --shallow-since', 'cada fetch de tolatino-sync va con tope'],
+  ['produccionSeArreglaSola', SYP, '  err=$(timeout -k 10 "$FETCH_TOPE" "${GIT[@]}" -C "$d" fetch -q "${desde[@]}"', '  err=$("${GIT[@]}" -C "$d" fetch -q "${desde[@]}"', 'cada fetch de tolatino-sync va con tope'],
   ['produccionSeArreglaSola', SYP, '\nGIT=(git -c gc.autoDetach=false -c maintenance.autoDetach=false)\n', '\nGIT=(git)\n', 'git sin trabajos aparte'],
   ['produccionSeArreglaSola', SYP, '      timeout -k 60 "$TOPE_DEPLOY" bash infra/produccion/deploy.sh', '      bash infra/produccion/deploy.sh', 'corre deploy.sh con tope'],
   ['produccionSeArreglaSola', SYP, 'TOPE_DEPLOY=${TOLATINO_SYNC_TOPE_DEPLOY:-3000}', 'TOPE_DEPLOY=${TOLATINO_SYNC_TOPE_DEPLOY:-3500}', 'caben en la unidad'],
