@@ -24510,7 +24510,10 @@ const guardianes = {
         falla(G, f, 0, "la ficha no abre la hoja del plato de ?plato= una sola vez, ya hidratada");
     }
     const mc = existsSync(MC) ? sinComent(MC) : "";
-    if (!/const open = \(id: string, desk = false\): boolean => \{\s*const it = m\.items\[id\]; if \(!it \|\| offOf\(it\) \|\| !puede\(it\)\) return false;/.test(mc) || !/const puede = \(it: PItem\) => canOrd \|\| \(est\.encargos\.on && !!it\.encargo\);/.test(mc)) falla(G, MC, 0, "abrir un plato desde fuera del menú tiene que respetar agotado, horario y pedidos (y decir si lo abrió)");
+    // El plato se abre SIEMPRE (24 dic: fuera de su hora no hacía nada al tocarlo); lo que no se puede pedir ahora lo dice su botón, apagado, y ni «Agregar» ni el «+» lo meten en el pedido.
+    if (!/const open = \(id: string, desk = false\): boolean => \{\s*const it = m\.items\[id\]; if \(!it\) return false;/.test(mc)) falla(G, MC, 0, "un plato de la carta se abre siempre, y uno que no es de ella no abre nada");
+    if (!/const puede = \(it: PItem\) => canOrd \|\| \(est\.encargos\.on && !!it\.encargo\);/.test(mc) || !/if \(!it \|\| ms\.length \|\| subiendo \|\| noSePide\(it\)\) return;/.test(mc) || !/disabled: ms\.length > 0 \|\| subiendo \|\| !!noSePide\(it\),/.test(mc)
+      || !/const quick = \(id: string, desk = false\) => \{\s*const it = m\.items\[id\]; if \(!it \|\| offOf\(it\) \|\| !puede\(it\)\) return;/.test(mc) || !/: offOf\(it\) \? \([^\n]*: !puede\(it\) \? /.test(mc)) falla(G, MC, 0, "agregar un plato tiene que respetar agotado, horario y si el negocio toma pedidos (noSePide en la hoja y en «Agregar», offOf/puede en el «+»)");
   },
 
   /* 9t-2 · vozDelDesplegable: el micrófono del desplegable de escritorio es el MISMO de la página de Buscar (./voz.ts): el aviso la primera vez (lo procesan
@@ -31038,6 +31041,7 @@ const guardianes = {
       ["apps/web/lib/encargo-no-entregado.ts", "(select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as drv", "A-1 · el repartidor que ESTE pedido tiene asignado (o.driver_id) recibe el aviso de que se cerró, fijo o independiente"],
       ["apps/web/lib/nadie-abre.ts", "with r as (select o.id, o.city_id, d.user_id as uid, d.display_name as rep", "A-1 · las tres pruebas de «nadie abre» son de quien lleva ESE pedido (d.id = o.driver_id), fijo o independiente; el negocio no se lee del repartidor"],
       ["apps/web/lib/nadie-abre.ts", "select o.id::text, o.business_id as negocio, d.display_name as rep, o.stage, o.alcohol from operations o join delivery_drivers d", "A-1 · avisa «nadie abre» quien lleva ESE pedido (d.id = o.driver_id), fijo o independiente; el negocio sale del pedido"],
+      ["apps/web/lib/pedido-tarde.ts", "nullif(trim(d.display_name), '') as rep, 'biz_rep_no_llega:'", "S-89 · al negocio, que quien lleva ESE pedido (d.id = o.driver_id) no pasa por él, fijo o independiente; el negocio sale del pedido"],
       ["apps/web/lib/chofer.ts", "select r.business_id as biz from trip_runs r join delivery_drivers d on d.id = r.driver_id", "la salida (trip_runs) es del negocio y él la asigna a SUS choferes (asignarChofer acota business_id): un independiente nunca tiene una"],
       ["apps/web/lib/repartidor-admin.ts", "o.business_id as biz, o.city_id as city from operations o join delivery_drivers d on d.id = o.driver_id where o.number = $1 and d.user_id = $2", "la incidencia de un pedido que llevó esa persona: el negocio y la ciudad salen del pedido, valga para fijo o independiente"],
       ["apps/web/lib/repartidor-admin.ts", "update delivery_drivers set online = false where user_id = $1 and status = 'active'", "una sanción de To'Latino desconecta a la persona en TODAS sus fuentes: lo que la mantiene fuera es la base (delivery_drivers_fuente y driver_profiles_antes miran repartidor_sancionado, y la sanción ya está escrita); esto y el perfil la apagan a la vista"],

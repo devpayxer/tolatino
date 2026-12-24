@@ -198,8 +198,7 @@ export async function cerrarNoRecogido(q: { negocio: string; userId: string } | 
 /* El alcohol de uno que nadie recogió, en la transacción que lo cierra: sus líneas quedan devueltas, vuelve al inventario y su parte (con su impuesto) se anota para devolver.
    Si no se puede anotar, no se cierra nada. */
 async function alcoholAlEstante(c: PoolClient, op: string, app: boolean): Promise<{ monto: number; ids: string[] }> {
-  await c.query(`update operation_lines l set returned_at = now() from operation_lines x left join items i on i.id = x.item_id
-                  where l.id = x.id and l.operation_id = $1::bigint and l.returned_at is null and l.status = 'ok' and coalesce(x.alcohol_class, i.alcohol_class) is not null`, [op]);
+  await c.query(`update operation_lines l set returned_at = now() where l.operation_id = $1::bigint and l.returned_at is null and l.status = 'ok' and l.alcohol_class is not null`, [op]);
   await (await import("./pedidos")).devolver(c, op, true);
   if (!app) return { monto: 0, ids: [] };
   const z = (await c.query<{ saldo: number; ya: number }>(`select coalesce(sum(x.amount_cents - x.ya), 0)::int as saldo, coalesce(sum(x.ya), 0)::int as ya from (select p.amount_cents, p.refunded_cents + coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0) as ya
