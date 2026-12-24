@@ -2,7 +2,7 @@
 
 _24 dic 2026, sobre `main` f0e929c0c, en una base local. Rutas desde `apps/web/`. Lo de seguridad, permisos, datos personales o dinero que se pueda aprovechar no está aquí: va aparte (Seguridad · S-100 a S-103 y otros sin número, ya repartidos por la coordinación)._
 
-**Informe en curso (primera parte).** Hechos: presupuesto, cotizar, piezas y llantas en pantalla; dinero, plazos, alta y equipo en el código. En marcha: citas de taller y a domicilio, concesionario y Mis vehículos. Falta: grúa y auxilio, lavado, flotas, panel y Super Admin en pantalla.
+**Informe en curso.** Hechos: citas de taller y a domicilio, presupuesto, cotizar, piezas y llantas en pantalla; dinero, plazos, alta y equipo en el código. En marcha: concesionario, Mis vehículos, grúa y auxilio, lavado y flotas. Falta: alta, panel y Super Admin en pantalla.
 
 «Comprobación» la hizo otro modelo intentando refutar el hallazgo. Cada una dice si se vio **en pantalla**, se reprodujo con las **funciones del servidor**, o solo se leyó en el **código**.
 
@@ -16,19 +16,29 @@ Dónde: panel › cita con el carro en el taller › Armar el estimado, teléfon
 ### AUT-2 · El depósito de las citas se come el punto: «25.00» se guarda como $250 y «5.00» como $500 · frena abrir (amplía COM-19)
 Dónde: panel › Lo que vendes › Citas › DEPÓSITO, Auto y Hogar. Pasos: teclear «25.00» y Guardar. Se ve: «Guardado» y un depósito de $250. Pasa la regla «de 5 en 5», así que nada avisa. Debería verse: $25. Código: `app/panel/Oficios.tsx:342`, y el trabajo grande en `:350-352`. Con un servicio con precio, el depósito no pasa de ese precio; en «desde», cotización o a $0 va entero (`lib/total-servicio.ts:69-78`).
 
-**Comprobación:** el guardado lo vio en pantalla el carril Revisión, solo con «trabajo grande» encendido. En `main` 7a0d1b811, que arregla CIT-1, el campo sigue igual (`Oficios.tsx:343`) y ya se guarda siempre (la regla nueva, ejecutada aparte, acepta los $250). Qué se le retiene al cliente: leído en el código, sin ver.
+**Comprobación:** el guardado lo vio en pantalla el carril Revisión, solo con «trabajo grande» encendido. En `main` 7a0d1b811, que arregla CIT-1, el campo sigue igual (`Oficios.tsx:343`) y ya se guarda siempre (la regla nueva, ejecutada aparte, acepta los $250). Lado del cliente, en pantalla: con «25.00» guardado, un servicio «Desde $50» enseña, retiene y cobra $250 (dos veces), y uno que «se cotiza», también; con precio cerrado de $40 se queda en $40.
 
 ### AUT-3 · Con la cita abierta, el estimado llega con lo necesario sin marcar y el botón principal lo rechaza todo; con una versión 2, aprobar falla · frena abrir
 Dónde: `/cita/<número>` del cliente. Pasos (a): 1) abrir la cita antes de que llegue el estimado; 2) el taller lo manda y la pantalla se refresca sola. Se ve: «Necesario ahora» sin marcar y el botón «No hacer arreglos»; un toque lo rechaza todo y el taller ya no puede mandar otro. Recién abierta sale marcada y dice «Aprobar». Pasos (b): 1) tener abierta la versión 1; 2) llega la 2; 3) marcar y aprobar. Se ve: «El estimado cambió. Revísalo otra vez», siempre, hasta recargar. Código: `app/(app)/cita/[num]/EstimadoCliente.tsx:29` y `Estado.tsx:344`. Parecido a CAT-20, en otra pantalla.
 
 **Comprobación:** reproducido dos veces con el componente real, sin navegador. Falta verlo en pantalla. Arreglo: `key` con la versión del estimado en `Estado.tsx:344`.
 
+### AUT-33 · Con el depósito ya cobrado, «Tu dinero» dice «Vuelve a tu tarjeta $50 · No se ha cobrado ni retenido nada» · frena abrir
+Dónde: `/cita/<número>`, teléfono, ES. Pasos: 1) cita con depósito de $50 cobrado; 2) el taller recibe el carro y manda el estimado; 3) abrir la cita sin contestar. Debería verse: los $50 ya pagados, que se descuentan de lo que apruebe. La frase también sale si luego aprueba menos que el depósito, o nada. El dinero sale bien: aprobó $636, se retuvieron $586 y quedó en $636. Igual en Hogar. Código: `lib/estimados.ts:135`; `app/(app)/cita/[num]/EstimadoCliente.tsx:165-187`.
+
+**Comprobación:** en pantalla en dos citas; la cuenta, con las funciones del servidor.
+
+### AUT-34 · Tras «No había nadie», el cliente ve «al terminar la visita $145», «el depósito se descuenta del total» y «¿Cómo te quedó?» · frena abrir
+Dónde: `/cita/<número>`, a domicilio, computadora, EN. Pasos: confirmar, Voy en camino, No había nadie, abrir la cita como cliente. Debería verse: cerrada, el depósito se quedó con el negocio y nada por pagar. La reseña verificada solo se enseña: el servidor no la deja escribir. POR-8 daba por bueno el domicilio, y solo lo está el encabezado. Igual en Hogar. Código: `app/(app)/cita/[num]/Estado.tsx:235`.
+
+**Comprobación:** repetido en pantalla; confirmado en el código.
+
 ## Se nota
 
 ### AUT-4 · Un carro nuevo se publica con «Inspección del estado: Sí» sin que nadie lo diga, también con título salvage · se nota
 Dónde: panel › Inventario › Agregar. Pasos: llenar el carro con título salvage, sin tocar la inspección, y publicarlo. Debería: nacer apagada, y con salvage no poder encenderse. Código: `app/panel/Autos.tsx:93`; `app/(app)/n/[id]/Dealer.tsx:114`.
 
-**Comprobación:** código y base (acepta salvage con inspección). Falta en pantalla.
+**Comprobación:** repetido dos veces en pantalla. Un carro salvage, además, ofrece prueba de manejo hasta el último paso.
 
 ### AUT-5 · Elegir garantía en «Tu herramienta» cambia la de todos los carros, sin avisar ni poder deshacer · se nota
 Pasos: un carro «como está» y otro de 12 meses; Tu herramienta › «3 meses». Se ve: los dos quedan en 3 meses. Solo se salvan los de garantía de fábrica o certificados. Está dicho en la ayuda, no en la pantalla. Código: `lib/autos.ts:326-332`.
@@ -38,7 +48,7 @@ Pasos: un carro «como está» y otro de 12 meses; Tu herramienta › «3 meses�
 ### AUT-6 · «Vendido» u «Oculto» cancela las pruebas de manejo con un toque, sin preguntar · se nota
 Pasos: carro con prueba confirmada; panel › Tu herramienta › apagar «En el lote»; volver a encender. Se ve: la prueba sigue cancelada y el cliente ya recibió el aviso. Código: `app/panel/Autos.tsx:239-241`, `lib/autos.ts:272-296`.
 
-**Comprobación:** código. Cancelar es a propósito; falta preguntar antes si hay pruebas vivas.
+**Comprobación:** en pantalla una vez y en el código. Cancelar es a propósito; falta preguntar antes si hay pruebas vivas.
 
 ### AUT-7 · Sin señal, «Ya lo hice» contesta «Ya estaba al día», y no guardó nada · se nota
 Dónde: Mis vehículos › un vehículo › recordatorio. Código: `app/(app)/cuenta/vehiculos/[id]/Historial.tsx:70-71`. En `avisos/Bandeja.tsx:41-53` y `app/panel/Autos.tsx:99-103` hay otros botones que no dicen nada si falla la red.
@@ -58,7 +68,7 @@ Dónde: Publica tu negocio › Venta de Autos › Tu inventario. Se guardan en `
 ### AUT-10 · Un depósito por encima del tope dice «Guardado» y queda en $0 · se nota · ARREGLADO en `main` 7a0d1b811 (visto en el código)
 Pasos: Lo que vendes › Citas › DEPÓSITO 600 › Guardar. Se ve: queda en $0; el de trabajo grande de $1,500 desaparece. Debería: rechazarlo con «Hasta $500». Código: `app/panel/acciones-oficios.ts:208-209`.
 
-**Comprobación:** código y la misma cuenta repetida aparte. Falta en pantalla.
+**Comprobación:** repetido dos veces en pantalla sobre f0e929c0c.
 
 ### AUT-11 · «Estimado aprobado», con hora, sale antes de que el cliente apruebe · se nota
 Dónde: `/cita/<número>` con el estimado esperando. La hora es la del envío, incluso después de aprobar. En Hogar, «Precio aprobado». Código: `app/(app)/cita/[num]/Estado.tsx:168`, `lib/citas.ts:528`.
@@ -105,6 +115,26 @@ Solo puede cancelar, y queda como cancelada por el negocio. Código: `lib/citas-
 
 **Comprobación:** reproducido dos veces con las funciones del servidor.
 
+### AUT-35 · Con el estimado sin contestar, la cita dice TOTAL $0 · se nota
+Debería decir «Por aprobar». Igual en Hogar. Código: fila TOTAL de `app/(app)/cita/[num]/Estado.tsx`.
+
+**Comprobación:** repetido en pantalla; confirmado en el código.
+
+### AUT-36 · Un precio «Desde» o «Se cotiza» queda como total cerrado en la cita y en el panel · se nota
+«Desde $165» pasa a TOTAL $165; uno que suele costar de $2,500 a $4,500, a TOTAL $2,500. La revisión antes de enviar sí dice «Desde». El «Desde» falla igual en Hogar. Código: `lib/visitas.ts:293-305` no lo guarda; `lib/citas.ts:632` y `lib/citas-panel.ts:150` lo buscan ahí.
+
+**Comprobación:** en pantalla, tres citas; confirmado en la base.
+
+### AUT-37 · «No había nadie» se queda con el depósito con un solo toque, sin preguntar ni deshacer · se nota
+Igual en Hogar. «No puedo» también va directo, y ahí solo se suelta la retención. Código: `app/panel/Citas.tsx:79`, `:266-267`.
+
+**Comprobación:** en pantalla una vez; confirmado en el código.
+
+### AUT-38 · Diagnóstico de $89: «Tu dinero» dice «Pagas en el taller», y va a la tarjeta · se nota
+La tarjeta de abajo sí avisa «Se retiene al aprobar $89»; las dos se contradicen y el botón «No hacer arreglos» no dice el monto. Igual en Hogar. Código: `app/(app)/cita/[num]/EstimadoCliente.tsx`.
+
+**Comprobación:** en pantalla una vez; confirmado en el código.
+
 ## Menor
 
 - **AUT-20 ·** Un «Sí» a «Algo más» no dice a qué línea responde (`app/(app)/cita/[num]/acciones.ts:31`). Con las funciones del servidor.
@@ -120,3 +150,9 @@ Solo puede cancelar, y queda como cancelada por el negocio. Código: `lib/citas-
 - **AUT-30 ·** En Venta de Autos el panel dice «Visitas» y avisa «con la dirección» en una precalificación u oferta, que son por teléfono; los avisos de Auto dicen «presupuesto» donde la pantalla dice «cotización». Código y base.
 - **AUT-31 ·** Ayudas que nombran botones o pantallas que no existen: `auto-historial-del-vehiculo.md`, `auto-mis-vehiculos.md`, `admin-auto-llantas-traslado-y-flotas.md`. Código.
 - **AUT-32 ·** El Negocio 360° no enseña marcas, tipos de vehículo ni piezas, que deciden quién recibe flotas, traslado y urgencias. Código.
+- **AUT-39 ·** «1 reseñas» en el panel (`ResenasPanel.tsx:37`; familia de CAT-14). En pantalla.
+- **AUT-40 ·** Super Admin › Transacciones enseña la comisión entera ($4.00) tras devolver en parte; quedan $1.60 (`lib/admin-tx.ts:122`). En pantalla y código.
+- **AUT-41 ·** La ayuda de una cita marcada «No había nadie» no tiene el motivo «Sí estaba»; solo «No me devolvieron el depósito» u «Otra cosa» (`lib/ayuda-cita.ts:87`, `:170`). Igual en Hogar. En pantalla y código.
+
+## Ya conocidos que también pasan en Autos
+CAT-10 («Atrás» en el paso 3 de la reserva pierde todo), CIT-2, CIT-4, CIT-6 y POR-10 (el taller no tiene «No llegó»; la decisión JS ya manda ponerlo).
