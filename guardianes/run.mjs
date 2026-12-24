@@ -22759,6 +22759,8 @@ const guardianes = {
     if (!/new EventSource\(`\/api\/vivo/.test(vc) || !/espera = Math\.min\(espera \* 2, 30000\)/.test(vc)) falla(G, "apps/web/lib/vivo-cliente.ts", 0, "EventSource a /api/vivo con espera creciente al reconectar");
     const R = "apps/web/app/api/vivo/route.ts", r = existsSync(R) ? sinComent(R) : "";
     if (!/const u = await yo\(\);\n  if \(!u\) return NO\(\);/.test(r) || !/accesoPanel\(negocio, "msg"\)/.test(r)) falla(G, R, 0, "la ruta en vivo pide sesión y, para un negocio, la parte «Mensajes» de su panel");
+    // S-118 · En cada latido se vuelve a mirar la sesión, la cuenta y el acceso al negocio: quien ya no entra deja de escuchar.
+    if (!/const sigue = async \(\) => \(await yo\(\)\)\?\.id === u\.id && \(!negocio \|\| !!\(await accesoPanel\(negocio, "msg"\)\)\);/.test(r) || !/latido = setInterval\(async \(\) => \{[\s\S]{0,80}if \(!\(await sigue\(\)\)\) return fin\(\);[\s\S]{0,400}?\}, 20000\);/.test(r)) falla(G, R, 0, "el canal en vivo sigue abierto para quien ya no entra (cada latido mira otra vez la sesión y el acceso)");
     if (/\bbody\b|last_text|\btexto\b|\bselect\b|\bdb\(\)/i.test(r)) falla(G, R, 0, "el aviso en vivo no lleva texto ni consulta mensajes: solo de qué conversación es");
     const L = "apps/web/lib/mensajes-vivo.ts", l = existsSync(L) ? sinComent(L) : "";
     if (!/c\.query\("listen mensajes"\)/.test(l)) falla(G, L, 0, "una conexión por proceso con LISTEN mensajes");
