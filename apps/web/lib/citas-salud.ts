@@ -165,9 +165,10 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     // DO-7 · El precio del paquete es de todas sus sesiones: solo la primera lo lleva.
     const ses = s.k === "pack" && s.ses ? await sesionQueSigue(c, userId, negocio, s.id, s.ses, para, (await c.query<{ t: number }>(`select extract(epoch from ($1::date + make_interval(mins => $2::int)) at time zone $3)::float8 as t`, [fecha(x.hoy, i), m, x.tz])).rows[0]!.t) : null, sigue = !!ses?.sigue;
     const sinSeg = sigue ? null : sinSeguroDe(it), total = acc ? 0 : sinSeg ?? 0;
-    const visto = f.visto?.total ?? 0, subio = !acc && sinSeg === null && visto > 0
+    // Lo que vio es el precio del paquete, también en las sesiones que no lo suman: se compara con ese, no con lo que lleva esta cita.
+    const dice = sinSeguroDe(it), visto = f.visto?.total ?? 0, subio = !acc && dice === null && visto > 0
       ? { es: `Algo cambió mientras reservabas: el consultorio ya no dice el precio (viste ${usd(visto)}). No se envió nada. Si estás de acuerdo, envíala otra vez.`, en: `Something changed while you were booking: the clinic no longer lists the price (you saw ${usd(visto)}). Nothing was sent. If you agree, send it again.` }
-      : subioLoVisto(f.visto, { total });
+      : subioLoVisto(f.visto, { total: acc ? 0 : dice ?? 0 });
     if (subio) { await c.query("rollback"); return no(subio.es, subio.en, { precio: true }); }
     // Con un seguro que revisar, la cita espera al consultorio aunque confirme solo: «confirmada» no se dice de algo que nadie miró.
     const auto = x.pol.auto && !acc, ymd = fecha(x.hoy, i);

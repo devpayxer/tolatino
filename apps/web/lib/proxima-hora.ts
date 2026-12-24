@@ -44,6 +44,8 @@ export async function proximaHora(negocio: string, cat: CatProxima = "NEG-PRO"):
   return null;
 }
 
+/* La etiqueta es algo calculado, no un cambio del negocio: no mueve su updated_at (tolatino.solo_doc, 0020). Si lo moviera, el barrido se llamaría a sí mismo cada minuto. */
+const SIN_MOVER = "(select set_config('tolatino.solo_doc', 'on', true) as v offset 0) solo";
 export async function recalcularProxima(negocio: string) {
   // La marca se toma antes de leer la agenda, con 5 s de margen: lo que cambie mientras se calcula lo ve el barrido siguiente.
   const b0 = (await db().query<{ c: CatProxima; t: string }>(`select category_id as c, (now() - interval '5 seconds')::text as t from businesses where id = $1`, [negocio])).rows[0], cat = b0?.c ?? "NEG-PRO";
@@ -53,7 +55,7 @@ export async function recalcularProxima(negocio: string) {
         || jsonb_build_object('tarjeta', (coalesce(b.category_attrs->'tarjeta', '{}'::jsonb) - 'eta') || case when $2::jsonb is null then '{}'::jsonb else jsonb_build_object('eta', $2::jsonb) end)
         || jsonb_build_object('prox', jsonb_build_object('calc', $6::timestamptz, 'dia', (now() at time zone ci.timezone)::date, 'at', case when $3::date is null then null else ($3::date + make_interval(mins => $4::int)) at time zone ci.timezone end)),
         filter_values = array_remove(coalesce(b.filter_values, '{}'), 'hoy') || case when $5::boolean then array['hoy'] else '{}'::text[] end
-       from cities ci where ci.id = b.city_id and b.id = $1 and (b.category_attrs->'tarjeta'->'eta' is null or b.category_attrs ? 'prox')`,
+       from cities ci, ${SIN_MOVER} where solo.v = 'on' and ci.id = b.city_id and b.id = $1 and (b.category_attrs->'tarjeta'->'eta' is null or b.category_attrs ? 'prox')`,
     [negocio, t ? JSON.stringify(t) : null, p?.ymd ?? null, p?.vence ?? 0, p?.i === 0, b0?.t ?? null]); // el filtro «Cita hoy» dice lo mismo que la tarjeta
 }
 
@@ -74,7 +76,7 @@ export async function barrerProximaHora(): Promise<number> {
     catch (e) { // uno que falla no frena a los demás: pierde su etiqueta (nunca una hora vieja) y vuelve a la cola en una hora
       console.error("proximaHora", x.id, e);
       await db().query(`update businesses set category_attrs = category_attrs || jsonb_build_object('tarjeta', coalesce(category_attrs->'tarjeta', '{}'::jsonb) - 'eta', 'prox', jsonb_build_object('calc', now(), 'dia', (now() at time zone (select timezone from cities ci where ci.id = businesses.city_id))::date, 'at', null)), filter_values = array_remove(filter_values, 'hoy')
-        where id = $1 and (category_attrs->'tarjeta'->'eta' is null or category_attrs ? 'prox')`, [x.id]);
+        from ${SIN_MOVER} where solo.v = 'on' and id = $1 and (category_attrs->'tarjeta'->'eta' is null or category_attrs ? 'prox')`, [x.id]);
     }
   }
   return L.length;

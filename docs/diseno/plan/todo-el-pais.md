@@ -176,3 +176,20 @@ de una fiesta sin depósito dice que el negocio se lo queda (avisado a Fiestas).
   mirada, y la respuesta puede ser enviar solo dentro de Pensilvania. Ojo: varios estados vecinos suman tasas locales, y la del estado sola no basta.
 - C (reparto y panel) y los informes por día (0781), sobre lo de Pendientes.
 - `n/[id]/page.tsx` (el estado de la dirección en los datos para buscadores), `compa/contexto-negocio.ts`, `ficha.ts`, `alcohol-reglas.ts`, `legal.ts`, `Entrar.tsx`, la portada y el pie: textos y reglas que dan por hecha Pensilvania.
+
+## 12. Paquete 6b (24 dic): qué lleva esta rama
+**Qué se unió**, sobre `claude/integracion` `c819990a0` (el 5b y el 6 cerrados): Profesionales `e7ad59fc0`, Doctores `a14b2db42`, Bienes Raíces y Venta de Autos `0e45a17a8`, Tiendas `eef6ca631`, Transporte, Iglesias, Noche
+y lo de este carril. Las migraciones de la unión son 1321–1325, 1340 y 1341; quedan libres 1326–1329.
+- `1340`: `caso_partes` con todas sus ramas. Va por número después de la 1331, que no conocía las de vivienda (1046) ni las de velorio (1031). **Quien la rehaga, parte de la 1340.**
+- `1341`: `archivo_se_ve` conoce la foto de un aviso de velorio. **Quien la rehaga, parte de la 1341.**
+
+**Reglas que quedaron al unir** (no se vuelven a separar):
+- Todo precio de Autos, Bienes Raíces, Viajes, Iglesias, Doctores y Profesionales se escribe en `cajaDinero` o `cajaCantidad` y se lee con `lib/dinero-comun.ts`. `lib/numero-escrito.ts` se borró y su guardián no lo deja volver.
+- La dirección de otro estado se rechaza en `puntoDelAlta` (0788), que contesta «otro» y no publica.
+- El aviso de un apartado soltado lo manda solo `barrerSoltados`, con su motivo; `barrerDeudas` salda ese dinero, pero no avisa.
+- El seguro y «para quién» de una cita salen en el panel solo mientras la cita sigue viva, también dentro del precio de una sesión de paquete.
+- La página de la fila (`/n/[id]/fila`) es una sola para clínicas (`FilaSalud`) y restaurantes (`Fila`).
+
+**Los dos repartos** (`pruebas/reparto*.json`) son los de Integración: los mide ella al unir. Hasta entonces, `dirigidaEnPartes` y `repartoAsignado` salen en rojo aquí.
+**Falta por entrar**, después: «dinero de citas» (S-82: manda su versión de `apartados.ts` y `layaway.ts`; luego se repiten tie0-soltar, tie0-recoger, lay4r y apt4q) y «cierre de Belleza».
+**Los textos para REVISION y LAUNCH** están en `docs/diseno/plan/paquete-6b-pendientes.md`: los pega Integración.
