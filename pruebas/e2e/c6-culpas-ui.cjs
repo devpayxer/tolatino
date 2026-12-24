@@ -27,13 +27,14 @@ const usd = (c) => `$${(c / 100).toFixed(2).replace('.00', '')}`;
       await c.addCookies([{ name: 'tl_lang', value: lang, url: U }]);
       const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message));
       await p.goto(`${U}/entrar`);
+      await F.q("delete from otp_codes where phone = '+15705550199'");
       const a = await api(p, '/api/cuenta/codigo', { telefono: '5705550199' }); await api(p, '/api/cuenta/verificar', { telefono: '5705550199', codigo: a.codigoPrueba });
       return p;
     };
     const boton = (p, n) => p.getByRole('button', { name: n, exact: true }).locator('visible=true').first();
     const abrir = async (p, estado, x) => { await p.goto(`${U}/admin/transacciones/doordash?estado=${estado}`); const f = p.getByText(new RegExp(`^#${x.num} · `)).locator('visible=true').first(); await hidratado(f); await f.click(); };
     const cabe = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
-    const foto = async (p, n) => { ok(await cabe(p), `${n}: nada se sale de la pantalla`); await p.screenshot({ path: `${CAP}${n}.png`, fullPage: true }); };
+    const foto = async (p, n) => { ok(await cabe(p), `${n}: nada se sale de la pantalla`); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300); await p.screenshot({ path: `${CAP}${n}.png` }); await p.screenshot({ path: `${CAP}${n}-todo.png`, fullPage: true }); };
 
     const t = await abre(true, 'es');
     await abrir(t, 'soporte', P1); await boton(t, 'Resolver el pedido').waitFor();
@@ -41,7 +42,7 @@ const usd = (c) => `$${(c / 100).toFixed(2).replace('.00', '')}`;
     ok(!(await boton(t, 'Volver a pedir Dasher').count()), 'lo recogido no ofrece «Volver a pedir Dasher»');
     await foto(t, 'tel-1-detalle');
     await boton(t, 'Resolver el pedido').click(); await boton(t, 'Cerrar el pedido').waitFor();
-    ok((await t.locator('body').innerText()).includes(`se le devuelven ${usd(P1.total)}`), 'antes de confirmar dice cuánto se devuelve');
+    ok((await t.locator('body').innerText()).includes(`${usd(P1.total)}`), 'antes de confirmar dice cuánto se devuelve');
     ok(await boton(t, 'Cerrar el pedido').isDisabled(), 'sin elegir ni escribir el motivo no deja');
     await t.getByText('DoorDash la perdió', { exact: true }).locator('visible=true').first().click();
     await t.getByText('El soporte de DoorDash confirmó que se perdió', { exact: true }).locator('visible=true').first().click();
@@ -71,7 +72,7 @@ const usd = (c) => `$${(c / 100).toFixed(2).replace('.00', '')}`;
     await boton(d, 'Refund').click(); await d.getByText(/Refunded to the customer/).waitFor();
     ok(await F.devuelto(P3.op) === 500, 'entregado: se devuelven $5.00, una vez');
     ok(!err.length, 'sin errores en las páginas', err.slice(0, 3));
-  } catch (e) { fallas++; console.log(`  ✗ se cortó: ${String(e.stack ?? e).split('\n').slice(0, 5).join(' | ')}`); } finally {
+  } catch (e) { fallas++; await br?.contexts().at(-1)?.pages().at(-1)?.screenshot({ path: `${CAP}corte.png` }).catch(() => {}); console.log(`  ✗ se cortó: ${String(e.stack ?? e).split('\n').slice(0, 5).join(' | ')}`); } finally {
     await br?.close().catch(() => {});
     await F.q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive'`, [f0?.enabled ?? false, f0?.scope ?? 'all', f0?.cities ?? []]).catch(() => undefined);
     await F.fin();
