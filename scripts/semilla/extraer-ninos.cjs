@@ -60,7 +60,7 @@ for (const b of w.TLNinos.B) {
   if (k === "casa") out.push(`  insert into care_openings (business_id, city_id, band_min, band_max, label, openings, sort) select b, city_id, ${e ? e[0] : 0}, ${e ? Math.min(12, e[1]) : 12}, ${J(bi(e && e[0] === 0 ? `Bebés a ${e[1]} años` : `${e ? e[0] : 0} a ${e ? e[1] : 12} años`, e && e[0] === 0 ? `Babies to ${e[1]}` : `Ages ${e ? e[0] : 0}–${e ? e[1] : 12}`))}, 2, 0 from businesses where id = b;`);
   // Licencia de EJEMPLO del DHS (verificada en pruebas) solo para cuidado y after school que el prototipo marca con licencia.
   if (tg.includes("lic") && (k === "guard" || k === "casa" || k === "after"))
-    out.push(`  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review) select b, 'pa_dhs_childcare', ${J(bi("Licencia de cuidado infantil (DHS)", "Child care certificate (DHS)"))}, null, ${q("PRUEBA-" + (b.id.length * 7919 % 90000 + 10000))}, 'valid', city_id, 'semilla', 1, now(), (now() + interval '6 months')::date from businesses where id = b;`);
+    out.push(`  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review, checked_at, expires_on) select b, 'pa_dhs_childcare', ${J(bi("Licencia de cuidado infantil (DHS)", "Child care certificate (DHS)"))}, null, ${q("PRUEBA-" + (b.id.length * 7919 % 90000 + 10000))}, 'valid', city_id, 'semilla', 1, now(), (now() + interval '6 months')::date, now(), (now() + interval '1 year')::date from businesses where id = b;`);
   if (!secs.length) { out.push("end $$;"); continue; }
   out.push("  update businesses set modules_on = (select array(select distinct unnest(modules_on || array['svc']::text[]))) where id = b;");
   secs.forEach((g, gi) => {

@@ -17,7 +17,8 @@ export function inscripcionesReservadas({ readFileSync, existsSync, falla, sinCo
 
   // (1) Quién recibe.
   const n = una(sinComent(N));
-  pide(n, N, "l.status = 'valid' and coalesce(coalesce(l.expires_on, l.next_review) >= hoy_en_ciudad(b.city_id), true) as vigente", "la licencia del cuidado vale hasta su fecha, con el día de la ciudad del negocio");
+  pide(n, N, "l.status = 'valid' and licencia_vale(l.id) and coalesce(coalesce(l.expires_on, l.next_review) >= hoy_en_ciudad(b.city_id), true) as vigente", "la licencia del cuidado vale hasta su fecha, con el día de la ciudad del negocio");
+  pide(n, N, 'estado: L.vigente ? "valid" : (L.status === "valid" && !L.comprobar) || L.status === "expired" ? "expired" : "review"', "la herramienta no enseña vigente una licencia con su fecha pasada");
   pide(n, N, "recibe: !porQueNoRecibe(kind, ", "la ficha y el panel dicen si recibe con la misma regla");
   for (const [de, a, que] of [["export async function inscribirme(", "export async function anotarmeEspera(", "inscribirse"], ["export async function anotarmeEspera(", "export async function ", "la lista de espera"], ["export async function ofrecerCupo(", "export async function ", "ofrecer un cupo"]])
     if (!/noRecibeNinos\(c, x\.id, x\.kn\)/.test(tramo(de, a))) falla(G, I, 0, `${que}: el servidor mira si el lugar recibe solicitudes de Niños, en la misma transacción`);

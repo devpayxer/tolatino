@@ -208,7 +208,7 @@ const datosCierre = (d: EntregaCierre, p: { total: number; fee: number; restante
 /* Lo que todavía se le puede devolver al cliente de un pedido, más lo ya pedido con esa llave (devolverOperacion lo descuenta). */
 async function quedaPorDevolver(op: string, llave: string): Promise<number> {
   return (await qAcceso<{ n: number }>({ sistema: "drive" },
-    `select coalesce(sum((case when p.status in ('captured', 'partially_refunded') then p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0) else 0 end)
+    `select coalesce(sum((case when p.status in ('captured', 'partially_refunded') then cobro_queda(p.id) else 0 end)
               + coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.idem_key = $2 || '-p' || p.id), 0)), 0)::int as n
        from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra')`, [op, llave])).rows[0]!.n;
 }

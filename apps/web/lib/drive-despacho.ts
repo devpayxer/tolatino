@@ -771,7 +771,7 @@ export async function barridoDrive(): Promise<number> {
         and (k.delivery_id is null or k.customer_refund_cents > coalesce((select sum(r.amount_cents) from payments p join refunds r on r.payment_id = p.id
                 where p.operation_id = d.operation_id and split_part(r.idem_key, '~fallida-', 1) = 'drive-dev-' || d.id || '-p' || p.id), 0)
                and exists (select 1 from payments p where p.operation_id = d.operation_id and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded')
-                             and p.amount_cents - p.refunded_cents > coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)))
+                             and cobro_queda(p.id) > 0))
       order by o.done_at < now() - interval '1 day', d.id limit 50`)).rows;
   for (const x of [...C, ...M]) { await cerrarSiFalta(x.id).catch(() => undefined); n++; }
   n += await anotarAbsorbidoAyuda().catch(() => 0);
