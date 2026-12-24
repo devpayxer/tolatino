@@ -13,5 +13,7 @@ Los de Doctores y Bienes Raíces ya los tiene Integración. Cuando estén pegado
 - El estado de la dirección en los datos para buscadores (`n/[id]/page.tsx`) sale siempre como Pensilvania.
 - Hay dos mecanismos de aviso neutro (S-36 y S-97): juntarlos en uno.
 - Doctores: si se cancela (o no se llega a) la primera sesión de un paquete, la que sigue pasa a ser la primera y dice el precio, pero su total guardado se queda en $0. Nada se cobra en la app; solo afecta a los totales del panel.
+- Doctores: la pantalla cuenta la sesión de un paquete desde hoy y el servidor desde la hora elegida: a punto de cumplirse los 180 días, la pantalla puede decir «sesión 3» y guardarse un paquete nuevo. El precio de arriba sí es el correcto.
+- Doctores: una sesión 2 o posterior cancelada enseña en el panel el precio del paquete, aunque su total es $0.
 - Las licencias que abren un viaje se miran sin el alcance de la regla (de la persona o del negocio).
 - Por decidir (fundador): «Suspender por licencia o seguridad» de Doctores no congela los pagos del consultorio.

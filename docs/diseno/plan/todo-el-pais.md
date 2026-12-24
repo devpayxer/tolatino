@@ -178,7 +178,7 @@ de una fiesta sin depósito dice que el negocio se lo queda (avisado a Fiestas).
 - `n/[id]/page.tsx` (el estado de la dirección en los datos para buscadores), `compa/contexto-negocio.ts`, `ficha.ts`, `alcohol-reglas.ts`, `legal.ts`, `Entrar.tsx`, la portada y el pie: textos y reglas que dan por hecha Pensilvania.
 
 ## 12. Paquete 6b (24 dic): qué lleva esta rama
-**Qué se unió**, sobre `claude/integracion` `c819990a0` (el 5b y el 6 cerrados): Profesionales `e7ad59fc0`, Doctores `a14b2db42`, Bienes Raíces y Venta de Autos `0e45a17a8`, Tiendas `eef6ca631`, Transporte, Iglesias, Noche
+**Qué se unió**, sobre `claude/integracion` `e1487cde8` (el 5b y el 6, con sus pruebas al día y KP): Profesionales `e7ad59fc0`, Doctores `a14b2db42`, Bienes Raíces y Venta de Autos `0e45a17a8`, Tiendas `eef6ca631`, Transporte, Iglesias, Noche
 y lo de este carril. Las migraciones de la unión son 1321–1325, 1340 y 1341; quedan libres 1326–1329.
 - `1340`: `caso_partes` con todas sus ramas. Va por número después de la 1331, que no conocía las de vivienda (1046) ni las de velorio (1031). **Quien la rehaga, parte de la 1340.**
 - `1341`: `archivo_se_ve` conoce la foto de un aviso de velorio. **Quien la rehaga, parte de la 1341.**
@@ -192,4 +192,6 @@ y lo de este carril. Las migraciones de la unión son 1321–1325, 1340 y 1341; 
 
 **Los dos repartos** (`pruebas/reparto*.json`) son los de Integración: los mide ella al unir. Hasta entonces, `dirigidaEnPartes` y `repartoAsignado` salen en rojo aquí.
 **Falta por entrar**, después: «dinero de citas» (S-82: manda su versión de `apartados.ts` y `layaway.ts`; luego se repiten tie0-soltar, tie0-recoger, lay4r y apt4q) y «cierre de Belleza».
+**Comprobado aquí:** tipos, semgrep, redefiniciones y todos los guardianes (salvo los dos repartos); más de 130 pruebas de lo tocado en base recién sembrada, y los «al revés» de lo que cambió en la unión.
+**Sin correr aquí:** la batería completa, los 9 dispositivos, el contrato con Stripe (no se pudo bajar `stripe-mock`) y `registro-nginx.test.sh` (no hay nginx). Los corre la completa.
 **Los textos para REVISION y LAUNCH** están en `docs/diseno/plan/paquete-6b-pendientes.md`: los pega Integración.
