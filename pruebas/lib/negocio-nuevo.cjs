@@ -73,7 +73,11 @@ async function publicarBarberia(browser, { tel = telLibre(), nombre: dueno = 'Ma
     const grupos = p.locator('[data-screen-label^="ONB-NEG-C1"] > div'); const n = await grupos.count();
     for (let g = 0; g < n; g++) { const opc = grupos.nth(g).locator('div[role=button], span[style*="border-radius: 999px"], div[style*="cursor: pointer"]').first(); if (await opc.count()) await opc.click().catch(() => {}); await p.waitForTimeout(120); }
   }
-  if (await p.locator('[data-screen-label^="ONB-NEG-C1"]').count()) await p.getByText('Seguir', { exact: true }).last().click();
+  /* 24 dic · El último bloque de C1 es el del «Seguir»: el bucle de arriba puede tocarlo y pasar a D1. Con la máquina cargada se veía todavía C1 y se tocaba
+     el «Seguir» de D1, apagado hasta marcar un servicio (30 s y roja). Se toca solo mientras la pantalla siga siendo C1, y se vuelve a mirar. */
+  for (let i = 0; i < 10 && (await p.locator('[data-screen-label^="ONB-NEG-C1"]').count()); i++) {
+    await p.locator('[data-screen-label^="ONB-NEG-C1"]').getByText('Seguir', { exact: true }).last().click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(300);
+  }
   await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 });
   await p.locator('[data-screen-label^="ONB-NEG-D1"] [role=checkbox]').first().click(); // 23 dic · nada viene marcado
   await p.locator('button, span, div').filter({ hasText: /^Seguir · / }).last().click();
