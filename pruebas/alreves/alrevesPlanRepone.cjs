@@ -40,7 +40,7 @@ const casos = [
   [V, P, 'if (aplicado) await volverRepuestas({ id: a.ref, numero: p.num }).catch(repuestaTarde);\n    else', 'if (!aplicado)', 'y la visita no vuelve'],
   [V, P, 'if (await pagadaSegun(c, v.num, () => pagado(v.de))) {', 'if (true) {', 'y la visita no vuelve'],
   [V, P, "scheduled_at <= now() and not (details ? 'repuestaPor')", 'scheduled_at <= now()', 'cuenta como dada'],
-  [V, P, "and not v.repuesta and v.dia >= p.desde", 'and v.dia >= p.desde', 'cuenta como dada'],
+  [V, P, "and not v.repuesta and case when s.filas then v.mes = p.desde else v.dia >= p.desde", 'and case when s.filas then v.mes = p.desde else v.dia >= p.desde', 'cuenta como dada'],
   [V, P, "and ($2::date is null or (o.details->>'reponeDe')::date < $2::date)`, [deOtroMes, v?.desde ?? null, subId])).rows)\n      await (await import(\"./dinero-alertas\")).anotarNuevaEnTx(c, \"plan_visit_lost\"", "and false`, [deOtroMes])).rows)\n      await (await import(\"./dinero-alertas\")).anotarNuevaEnTx(c, \"otra\"", 'el equipo frena un negocio'],
   [V, P, 'if (sd && deOtroMes.length) for', 'if (sd && false) for', 'se pierde sin que nadie lo sepa'],
   [V, L + 'ayuda-cita.ts', "    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);\n    await ponerAcceso(c, { negocio });", '    await ponerAcceso(c, { negocio });', 'responderAyudaCita repone una visita sin el candado'],

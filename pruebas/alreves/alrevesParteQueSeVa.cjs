@@ -150,7 +150,7 @@ const casos = [
   [G, L + 'planes.ts', '[x.sub, x.ultimo]', '[x.sub, true]'],
   [G, L + 'planes.ts', 'await fin("equipo");', ''],
   [G, L + 'planes.ts', "and not (v.details ? 'sinMarcarFin')", ''],
-  [G, L + 'planes.ts', "and not v.repuesta and v.dia >= p.desde", 'and v.dia >= p.desde'],
+  [G, L + 'planes.ts', "and not v.repuesta and case when s.filas then v.mes = p.desde else v.dia >= p.desde", 'and case when s.filas then v.mes = p.desde else v.dia >= p.desde'],
   [G, L + 'planes.ts', "v.details ? 'repuestaPor' as repuesta", 'false as repuesta'],
   [G, L + 'planes.ts', '    if ((await cobroDeVisita(c, id))?.pid !== p.pid) return { que: "nada" };\n', ''],
   [G, L + 'planes.ts', "    await c.query(`select 1 from operations where id = $1::bigint for update`, [id]);\n    await c.query(`select 1 from plan_subscriptions s join payments x", "    await c.query(`select 1 from payments where id = $1::bigint for update`, [p.pid]);\n    await c.query(`select 1 from plan_subscriptions s join payments x"],
