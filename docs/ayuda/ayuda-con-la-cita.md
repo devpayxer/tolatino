@@ -39,6 +39,7 @@ Hoy («Ayuda que espera tu respuesta») y el detalle de la cita, Super Admin ›
 | Más de 5 solicitudes en 24 horas (To’Latino puede ajustar ese número; un reporte de seguridad nunca se frena) | «Abriste muchas solicitudes hoy. Prueba mañana.» |
 | El negocio acepta una devolución sin depósito pagado | Se arregla en el local; la persona lo ve así. |
 | El negocio propone más que el depósito | No deja: «A su tarjeta puedes devolver hasta $X (el depósito)». |
+| Es una visita de un plan del Hogar que ya se dio | No hay depósito: lo que puede volver es lo cobrado en la app por el mes de esa visita, menos lo ya devuelto. El negocio lo ve antes de aceptar, y el equipo, en Colas. Los casos están en «Planes del hogar». |
 | Responde alguien del equipo sin permiso de Cobros y hay que devolver | «Solo el dueño puede devolver dinero.» |
 | El negocio está cerrado cuando pides ayuda | Su plazo son 24 horas y, si en ese tiempo no abrió al menos 4, sigue hasta que las tenga abiertas, con un máximo de 7 días. La solicitud dice hasta cuándo. Si cambia su horario después, el plazo no se mueve. |
 | Pasa el plazo del negocio sin respuesta | Pasa a To'Latino (cola Ayuda con pedidos y citas) y la persona lo ve. |
@@ -55,7 +56,7 @@ Si el trabajo que te hicieron tiene garantía, puedes reclamarla desde **Ayuda c
 - ¿Cómo se cuenta? Desde el día en que se terminó el trabajo, los meses que daba el negocio al reservar (en Auto, los del taller). Un mes desde el 31 de enero termina el 28 de febrero. En Auto, las millas las revisa el taller.
 
 ## Preguntas frecuentes
-**¿Me devuelven todo lo que pagué?** A la tarjeta vuelve, como mucho, el depósito que pagaste en la app. Lo que pagaste en
+**¿Me devuelven todo lo que pagué?** A la tarjeta vuelve, como mucho, el depósito que pagaste en la app (en una visita de un plan, lo cobrado por ese mes). Lo que pagaste en
 el local te lo devuelve el negocio en el local.
 **¿Cuándo llega el dinero?** De 3 a 5 días hábiles a tu tarjeta. Te avisamos en Avisos.
 **¿Quién ve mis fotos?** El negocio de esa cita y To'Latino.
@@ -98,6 +99,7 @@ con la cita.
 | More than 5 requests in 24 hours (To’Latino can adjust that number; a safety report is never blocked) | «You opened many requests today. Try tomorrow.» |
 | The business accepts a refund with no deposit paid | It is settled at the business; the client sees it that way. |
 | The business proposes more than the deposit | It will not let it: «You can refund up to $X (the deposit) to their card». |
+| It is a visit of a home plan that already happened | There is no deposit: what can go back is what was charged in the app for the month of that visit, minus what was already refunded. The business sees it before accepting, and the team sees it in Queues. The cases are in “Home plans”. |
 | Someone on the team without Charges permission replies and a refund is needed | «Only the owner can refund money.» |
 | The business is closed when you ask for help | It has 24 hours and, if it was not open for at least 4 of them, the time runs until it has been, up to 7 days. The request says until when. If it changes its hours later, the deadline does not move. |
 | The business's deadline passes with no reply | It goes to To'Latino (Order and appointment help queue) and the client sees it. |
@@ -114,7 +116,7 @@ If your job came with a warranty, you can claim it from **Appointment help** (or
 - How is it counted? From the day the job was finished, the months the business offered when you booked (for Auto, the shop's). One month from January 31 ends on February 28. For Auto, the shop checks the mileage.
 
 ### FAQ
-**Do I get back everything I paid?** At most, the deposit you paid in the app goes back to the card. What you paid at the business, the business refunds at
+**Do I get back everything I paid?** At most, the deposit you paid in the app goes back to the card (on a plan visit, what was charged for that month). What you paid at the business, the business refunds at
 the business.
 **When does the money arrive?** 3 to 5 business days to your card. We notify you in Notices.
 **Who sees my photos?** The business of that appointment and To'Latino.

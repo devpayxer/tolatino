@@ -3,6 +3,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const B = 'apps/web/lib/plan-botones.ts', CF = 'apps/web/lib/citas-flujo.ts', S5 = 'packages/db/migrations/1274_plan_meses_botones.sql', ES = 'apps/web/app/(app)/cita/[num]/Estado.tsx', PE = 'apps/web/app/(app)/plan/[num]/PlanEstado.tsx';
+const AP = 'apps/web/lib/ayuda-plan.ts', AC = 'apps/web/lib/ayuda-cita.ts', COL = 'apps/web/app/admin/acciones-colas.ts';
 const R = ENT.RAIZ, G = 'planUnMesUnPago', S = 'packages/db/migrations/1270_plan_meses.sql', S2 = 'packages/db/migrations/1271_plan_meses_partes.sql', P = 'apps/web/lib/planes.ts', PV = 'apps/web/lib/partes-vivas.ts', T = 'apps/web/lib/plan-meses.ts', I = 'scripts/datos/plan-meses-en-seco.mjs', S3 = 'packages/db/migrations/1272_plan_meses_revisar.sql', CO = 'apps/web/lib/cobros.ts', DI = 'apps/web/lib/disputas.ts', SE = 'apps/web/lib/stripe-eventos.ts', S4 = 'packages/db/migrations/1273_plan_meses_cobro.sql';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
@@ -111,6 +112,21 @@ const casos = [
   [S5, "if not new.details ? 'dia0' then", 'if true then', 'más de 60 días'],
   [ES, 'const dev = devPlan ? devPlan : ', 'const dev = ', 'sin mirar'],
   [PE, 'B?.pagada && B.cita && !B.tarde ? setPagado(que)', 'false ? setPagado(que)', 'sin mirar'],
+  // S-111 · la ayuda de una visita de plan ya dada
+  [AP, 'm.month = plan_mes_de_visita(o.details, o.scheduled_at, ci.timezone)', "m.month = date_trunc('month', o.scheduled_at)::date", 'no sale del cobro de su mes'],
+  [AP, 'cobro_queda(p.id) as queda', 'p.amount_cents as queda', 'no sale del cobro de su mes'],
+  [AP, 'if (v.filas) return { que: "no_se_sabe" };', '', 'no sale del cobro de su mes'],
+  [P, 'x?.esta && x.n === 1 ? p.pid : null', 'x?.esta ? p.pid : null', 'que pudo pagar otra visita'],
+  [AP, 'p.mal === "disputa" ? "disputa"', 'false ? "disputa"', 'con otra devolución en camino se devuelve'],
+  [AP, 'm?.que === "cobrado" && !m.no ? m.pago : null', 'm?.que === "cobrado" ? m.pago : null', 'con otra devolución en camino se devuelve'],
+  [COL, 'mes?.que === "cobrado" && (mes.no === "disputa" || mes.no === "camino")', 'false', 'con otra devolución en camino se devuelve'],
+  [AP, ' for update of s`', '`', 'no toma todo en orden'],
+  [AP, 'return pagoDeVisita(c, cita); // otra vez', 'return m; // otra vez', 'no toma todo en orden'],
+  [AC, 'if (devuelve && pagoQueVuelve(mes) !== pagoQueVuelve(ahora)) throw', 'if (false) throw', 'puede salir dos veces'],
+  [AC, "where id = $1::bigint and status = 'answered' and decision = 'alt'`, [h.id])).rowCount) return null;\n    const a = await cobros", "where id = $1::bigint`, [h.id])).rowCount) return null;\n    const a = await cobros", 'puede salir dos veces'],
+  [AC, 'const alEquipo = sinMes && (', 'const alEquipo = false && (', 'promete un monto'],
+  [AC, 'if (sinMes && dec === "alt") return', 'if (false) return', 'promete un monto'],
+  ['apps/web/app/admin/Colas.tsx', 'const t = hayDelMes(h.mes, "equipo");', 'const t = { es: "", en: "" };', 'no sale de lo cobrado de verdad'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

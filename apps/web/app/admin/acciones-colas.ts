@@ -26,6 +26,8 @@ import { acordarRebaja } from "@/lib/ayuda-acuerdo";
 import { etapaConCandado } from "@/lib/ayuda-etapa";
 import { cancelarNoAtendida, devolverNoAtendida } from "@/lib/citas-no-atendida";
 import { DE_PLAN_SQL } from "@/lib/ayuda-cita";
+import { tomarPagoDeVisita } from "@/lib/ayuda-plan";
+import { hayDelMes, porQueNo } from "@/lib/ayuda-plan-txt";
 import { nombreOTel } from "@/lib/nombre-equipo";
 
 export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string; segunda?: { n: number; centavos: number; fallidas: number; clave: string } /* se puede, con una segunda confirmación (previo-negocio.ts) */ };
@@ -896,7 +898,11 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       return { rf: null, estado: null, cancelada: q.op };
     }
     if (etapa !== "fuera") return E2("La cita sigue abierta: el dinero se ve cuando termine. Resuélvelo con un mensaje o espera a que cierre.", "The booking is still open: money is handled when it ends. Resolve it with a message or wait until it closes.");
-    const p = (await c.query<{ pid: string }>(`select p.id::text as pid from payments p where p.operation_id = $1::bigint and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [q.op])).rows[0];
+    // S-111 · La visita de un plan que sí se dio: vuelve lo cobrado por su mes, con todo tomado; en disputa o con otra devolución en camino, no.
+    const mes = await tomarPagoDeVisita(c, q.biz, q.op, q.hid);
+    if (mes?.que === "cobrado" && (mes.no === "disputa" || mes.no === "camino")) { const t = porQueNo(mes)!; return E2(t.es, t.en); }
+    const p = mes?.que === "cobrado" && mes.equipo > 0 ? { pid: mes.pago } : (await c.query<{ pid: string }>(`select p.id::text as pid from payments p where p.operation_id = $1::bigint and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [q.op])).rows[0];
+    if (!p && mes) { const t = hayDelMes(mes, "equipo"); return E2(t.es, t.en); }
     // A-1 · En camino y con el pago solo retenido: no hay cobro que devolver; la salida es cerrarlo como no entregado, y la retención se suelta.
     if (!p) return (await c.query(`select 1 from operations o join payments p on p.operation_id = o.id where o.id = $1::bigint and o.status = 'confirmed' and o.stage = 'on_the_way' and p.status = 'held' limit 1`, [q.op])).rowCount
       ? E2("El pago de este pedido está solo retenido y sigue en camino: no hay nada cobrado que devolver. Lo cierra el negocio con «No se pudo entregar» › «No pudimos llevarlo», y la retención se suelta.", "This order's payment is only on hold and it is still on its way: there is no charge to refund. The business closes it with “Could not deliver” › “We could not deliver it”, and the hold is released.")
