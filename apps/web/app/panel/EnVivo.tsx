@@ -145,15 +145,16 @@ function crear(negocio: string, router: Tienda["router"]): Tienda {
   };
   const quitarRed = alCambiarRed((red) => { if (red && !parado) void conectar(); });
   document.addEventListener("visibilitychange", volver);
-  document.addEventListener("pointerdown", despertarAudio, true);
-  document.addEventListener("keydown", despertarAudio, true);
+  // En un teléfono el navegador solo deja sonar al LEVANTAR el dedo (pointerup, click); al bajarlo (pointerdown) no cuenta.
+  const TOQUES = ["pointerdown", "pointerup", "click", "keydown"] as const;
+  for (const t of TOQUES) document.addEventListener(t, despertarAudio, true);
   function parar() {
     if (parado) return;
     parado = true; ctl?.abort(); ctl = null;
     for (const t of [reintento, junta]) if (t) clearTimeout(t);
     for (const t of [respaldo, vigila, sonando]) if (t) clearInterval(t);
     document.removeEventListener("visibilitychange", volver); quitarRed();
-    document.removeEventListener("pointerdown", despertarAudio, true); document.removeEventListener("keydown", despertarAudio, true);
+    for (const t of TOQUES) document.removeEventListener(t, despertarAudio, true);
     ajustar();
   }
   if (T.s.pide) abrirAudio();
