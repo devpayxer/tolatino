@@ -1,7 +1,7 @@
 /* Seguridad · S-94 · Los códigos de 6 números que salen a un teléfono: el de entrar y todos los demás. Emitir y gastar pasan SOLO por aquí (otp_codes).
    Cada código es del aparato que lo pidió (su cookie tl_dev, que solo lee el servidor; aquí, su huella): solo vale desde ahí y solo desde ahí se le gastan intentos.
-   Pedir otro anula el anterior del mismo aparato y fin en la misma transacción; usar uno anula todos los de ese teléfono y fin. Vivos a la vez, 3 como mucho: el
-   de un aparato que ya entró a esa cuenta nunca lo desplaza uno nuevo. Cada código sirve una vez y solo para el fin con que se pidió. Los candados son por
+   Pedir otro anula el anterior del mismo aparato y fin en la misma transacción; usar uno anula todos los de ese teléfono y fin. Lo que pide
+   un aparato nunca toca el código vivo de otro (S-116): cada uno tiene el suyo, con su vencimiento y sus intentos, y los fallos se cuentan además por cuenta. Cada código sirve una vez y solo para el fin con que se pidió. Los candados son por
    teléfono, por aparato y por red, siempre en ese orden: dos usos a la vez van en fila y ningún tope se pasa pidiendo o probando a la vez. Se guarda solo la huella del código y se compara en tiempo constante. Guardián codigoUnaSolaVez; prueba codigos-una-vez. */
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -19,7 +19,6 @@ type Tope = { codigo: "espera" | "demasiados"; seg?: number; hoy?: boolean } | n
 export type Quien = { aparato: string | null; ip: string | null; alLlegar?: () => void; porHoy?: () => void; porGarantia?: () => void };
 export const CODIGO_MIN = 10;
 export const REENVIO_SEG = 30;
-export const MAX_VIVOS = 3;
 export const MAX_INTENTOS_CODIGO = 5;
 /* Fallos en una hora: por aparato, por red y, muy arriba, por teléfono entre los aparatos nuevos. A uno que ya entró a esa cuenta solo lo frenan los suyos: los de otros nunca lo
    dejan fuera, y los suyos no les cuentan a los demás. Con los topes de pedir, los aparatos nuevos no llegan solos al del teléfono:
@@ -27,6 +26,8 @@ export const MAX_INTENTOS_CODIGO = 5;
 export const MAX_INTENTOS_APARATO_HORA = 15;
 export const MAX_INTENTOS_RED_HORA = 30;
 export const MAX_INTENTOS_TELEFONO_HORA = 50;
+/* S-116 · Los de una cuenta, sumados entre todos sus aparatos conocidos: tener varios códigos vivos no da más oportunidades que los 10 de la hora (10 por 5). Uno solo no llega: lo frenan antes sus 15. */
+export const MAX_INTENTOS_CUENTA_HORA = 50;
 /* Fallos en un día con un teléfono desde aparatos nuevos: al llegar, solo se frenan ellos; el que ya entró sigue igual. */
 export const MAX_FALLOS_DIA = 100;
 /* Códigos en una hora para un teléfono desde una misma red, en aparatos nuevos: una sola red no se lleva los del teléfono. */
@@ -36,8 +37,10 @@ export const MAX_ENVIOS_RED_TELEFONO = 3;
    teléfono de un NEGOCIO, que no es de quien lo pide: su cuenta es aparte y más corta. */
 const TOPES = { normal: { tel: 5, dia: 1000, ip: 20 }, claim_call: { tel: 3, dia: 5, ip: 5 }, conocido: { tel: 5, juntos: 10, dia: 30 } } as const;
 /* El cupo de los conocidos es común: uno solo no gasta más de la mitad (en la hora, 5 de 10; en el día, 15 de 30) y, acabado el común o su mitad, cada uno conserva un código por hora,
-   3 al día como mucho. Los de esa vía no cuentan en el común. */
+   3 al día como mucho. Los de esa vía no cuentan en el común. S-116 · Solo los 5 aparatos usados más recientemente, y 6 al día entre todos los de la cuenta. */
 export const MAX_GARANTIZADOS_DIA = 3;
+export const MAX_GARANTIZADOS_CUENTA_DIA = 6;
+export const APARATOS_GARANTIZADOS = 5;
 
 export const huellaCodigo = (tel: string, codigo: string) => createHmac("sha256", secretoAuth()).update(`${tel}:${codigo}`).digest("hex");
 const huellaAparato = (a: string) => createHmac("sha256", secretoAuth()).update(`aparato:${a}`).digest("hex");
@@ -55,6 +58,14 @@ async function esConocido(c: Q, tel: string, fin: FinCodigo, aparato: string): P
      and not exists (select 1 from blocked_devices b where b.device = s.device and b.lifted_at is null) limit 1`, [tel, aparato])).rowCount;
 }
 
+/* ¿Está entre los aparatos conocidos de esa cuenta que se usaron más recientemente? La misma regla de conocido que esConocido. */
+async function entreLosRecientes(c: Q, tel: string, aparato: string): Promise<boolean> {
+  return !!(await c.query(`select 1 from (select s.device from sessions s join users u on u.id = s.user_id where u.phone = $1 and s.device is not null and not s.blocked and s.expires_at > now() and (s.signed_out_at is null or s.salio_solo)
+     and not exists (select 1 from sessions r where r.user_id = s.user_id and r.device = s.device and r.signed_out_at >= s.created_at and not r.salio_solo)
+     and not exists (select 1 from blocked_devices b where b.device = s.device and b.lifted_at is null)
+     group by s.device order by max(s.last_seen_at) desc, s.device limit $3) d where d.device = $2::uuid`, [tel, aparato, APARATOS_GARANTIZADOS])).rowCount;
+}
+
 /* La red de una IP: en IPv6, su /64 (a cada conexión le dan el bloque entero, así que cambiar de dirección dentro de él no es cambiar de red); en IPv4, la IP. */
 export function redDe(ip: string | null): string | null {
   if (!ip || isIP(ip) !== 6) return ip;
@@ -68,16 +79,17 @@ export async function topeDePedir(c: Q, tel: string, fin: FinCodigo, q: Quien): 
   q = { ...q, ip: redDe(q.ip) };
   if (!q.aparato) return { codigo: "demasiados" };
   if (await esConocido(c, tel, fin, q.aparato)) {
-    const x = (await c.query<{ ultimo: number | null; hora: number; juntos: number; dia: number; mia: number; gar: number }>(
+    const x = (await c.query<{ ultimo: number | null; hora: number; juntos: number; dia: number; mia: number; gar: number; gart: number }>(
       `select extract(epoch from clock_timestamp() - max(created_at) filter (where aparato = $2))::float as ultimo,
               count(*) filter (where aparato = $2 and created_at > now() - interval '1 hour')::int as hora,
               count(*) filter (where created_at > now() - interval '1 hour' and not garantizado)::int as juntos, count(*) filter (where not garantizado)::int as dia,
-              count(*) filter (where aparato = $2 and not garantizado)::int as mia, count(*) filter (where aparato = $2 and garantizado)::int as gar
+              count(*) filter (where aparato = $2 and not garantizado)::int as mia, count(*) filter (where aparato = $2 and garantizado)::int as gar, count(*) filter (where garantizado)::int as gart
          from otp_codes where phone = $1 and conocido and created_at > now() - interval '1 day'`, [tel, huellaAparato(q.aparato)])).rows[0];
     if (x?.ultimo != null && x.ultimo < REENVIO_SEG) return { codigo: "espera", seg: Math.ceil(REENVIO_SEG - x.ultimo) };
     const lleno = (x?.hora ?? 0) >= TOPES.conocido.tel || (x?.juntos ?? 0) >= TOPES.conocido.juntos || (x?.dia ?? 0) >= TOPES.conocido.dia || (x?.mia ?? 0) >= TOPES.conocido.dia / 2;
     if (!lleno) return null;
-    if ((x?.hora ?? 0) > 0 || (x?.gar ?? 0) >= MAX_GARANTIZADOS_DIA) return { codigo: "demasiados" };
+    if ((x?.hora ?? 0) > 0 || (x?.gar ?? 0) >= MAX_GARANTIZADOS_DIA || (x?.gart ?? 0) >= MAX_GARANTIZADOS_CUENTA_DIA) return { codigo: "demasiados" };
+    if (!(await entreLosRecientes(c, tel, q.aparato))) return { codigo: "demasiados" };
     q.porGarantia?.(); return null;
   }
   const t = fin === "claim_call" ? TOPES.claim_call : TOPES.normal;
@@ -106,12 +118,6 @@ export async function emitirCodigo(x: Quien & { tel: string; fin: FinCodigo; hue
     const ap = huellaAparato(x.aparato), conocido = await esConocido(c, x.tel, x.fin, x.aparato);
     if (garantizado && !conocido) return { codigo: "demasiados" }; // lo olvidaron justo ahora: la vía garantizada es solo de los conocidos
     await c.query(`update otp_codes set used_at = now() where phone = $1 and purpose = $2 and aparato = $3 and used_at is null`, [x.tel, x.fin, ap]);
-    // De los conocidos quedan dos como mucho, el nuevo incluido: así uno de fuera siempre cabe sin quitarles el suyo.
-    if (conocido) await c.query(`update otp_codes set used_at = now() where id in (select o.id from otp_codes o where o.phone = $1 and o.purpose = $2 and o.conocido and o.used_at is null and o.expires_at > clock_timestamp()
-       order by o.created_at desc, o.id desc offset $3)`, [x.tel, x.fin, MAX_VIVOS - 2]);
-    // Con el nuevo quedan MAX_VIVOS como mucho: se van primero los de aparatos nuevos, del más viejo al más reciente.
-    await c.query(`update otp_codes set used_at = now() where id in (select o.id from otp_codes o where o.phone = $1 and o.purpose = $2 and o.used_at is null and o.expires_at > clock_timestamp()
-       order by o.conocido desc, o.created_at desc, o.id desc offset $3)`, [x.tel, x.fin, MAX_VIVOS - 1]);
     await c.query(`insert into otp_codes (phone, purpose, code_hash, ip, channel, aparato, conocido, created_at, expires_at, garantizado) values ($1, $2, $3, $4::inet, $6, $7, $8, clock_timestamp(), clock_timestamp() + make_interval(mins => $9), $5)`,
       [x.tel, x.fin, x.huella, x.ip, garantizado, x.canal, ap, conocido, CODIGO_MIN]);
     return null;
@@ -137,11 +143,12 @@ export async function gastarCodigo(c: PoolClient, tel: string, fin: FinCodigo, c
   await candado(c, "aparato", q.aparato);
   const conocido = f.conocido && (await esConocido(c, tel, fin, q.aparato)); // si le cerraron la sesión después de pedirlo, ya no
   if (!conocido) for (const r of redes) await candado(c, "red", r);
-  const n = (await c.query<{ tel: number; aparato: number; red: number; dia: number }>(
+  const n = (await c.query<{ tel: number; aparato: number; red: number; dia: number; cuenta: number }>(
     `select coalesce(sum(attempts) filter (where phone = $1 and not conocido and hora), 0)::int as tel, coalesce(sum(attempts) filter (where aparato = $2 and hora), 0)::int as aparato,
-            coalesce(sum(attempts) filter (where ip = any($3::inet[]) and not conocido and hora), 0)::int as red, coalesce(sum(attempts) filter (where phone = $1 and not conocido), 0)::int as dia
+            coalesce(sum(attempts) filter (where ip = any($3::inet[]) and not conocido and hora), 0)::int as red, coalesce(sum(attempts) filter (where phone = $1 and not conocido), 0)::int as dia,
+            coalesce(sum(attempts) filter (where phone = $1 and conocido and hora), 0)::int as cuenta
        from (select o.*, o.created_at > now() - interval '1 hour' as hora from otp_codes o where (o.phone = $1 or o.aparato = $2 or o.ip = any($3::inet[])) and o.created_at > now() - interval '1 day') x`, [tel, huellaAparato(q.aparato), redes])).rows[0]!;
-  if (f.attempts >= MAX_INTENTOS_CODIGO || n.aparato >= MAX_INTENTOS_APARATO_HORA || (!conocido && (n.tel >= MAX_INTENTOS_TELEFONO_HORA || n.red >= MAX_INTENTOS_RED_HORA || n.dia >= MAX_FALLOS_DIA))) { if (!conocido && n.dia >= MAX_FALLOS_DIA) q.porHoy?.(); return "demasiados"; }
+  if (f.attempts >= MAX_INTENTOS_CODIGO || n.aparato >= MAX_INTENTOS_APARATO_HORA || (conocido && n.cuenta >= MAX_INTENTOS_CUENTA_HORA) || (!conocido && (n.tel >= MAX_INTENTOS_TELEFONO_HORA || n.red >= MAX_INTENTOS_RED_HORA || n.dia >= MAX_FALLOS_DIA))) { if (!conocido && n.dia >= MAX_FALLOS_DIA) q.porHoy?.(); return "demasiados"; }
   const a = Buffer.from(f.code_hash, "hex"), b = Buffer.from(huellaCodigo(tel, codigo), "hex");
   if (a.length !== b.length || !timingSafeEqual(a, b)) { await c.query("update otp_codes set attempts = attempts + 1, conocido = $2 where id = $1::bigint", [f.id, conocido]); if (!conocido && n.dia + 1 >= MAX_FALLOS_DIA) q.alLlegar?.(); return "codigo_incorrecto"; }
   await anularCodigos(c, tel, fin); // el usado y los de cualquier otro aparato
