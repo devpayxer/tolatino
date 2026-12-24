@@ -51,6 +51,7 @@ const usd = (c) => `$${(c / 100).toFixed(2).replace('.00', '')}`;
     ok((await F.estado(P1.op)).det === 'dd_perdido' && await F.devuelto(P1.op) === P1.total && (await F.cierre(P1.e)).length === 1, 'perdido: el pedido se cerró y el cliente recuperó todo');
     await abrir(t, 'terminadas', P1); await boton(t, 'Anotar crédito de DoorDash').waitFor();
     ok(await t.getByText('POR RECLAMARLE').locator('visible=true').count() === 1 && !(await boton(t, 'Resolver el pedido').count()), 'la ficha dice cómo quedó y ya no se resuelve otra vez');
+    ok(!(await t.getByText('Averigua con el soporte').count()), 'resuelto: el aviso ya no pide resolverlo');
     await foto(t, 'tel-3-resuelto');
     await boton(t, 'Anotar crédito de DoorDash').click();
     const campos = t.locator('input:visible');
