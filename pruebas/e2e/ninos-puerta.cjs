@@ -65,6 +65,11 @@ const noSale = async (p, antes, re, m) => { const d = await dice(p, re); ok(d &&
     await noSale(cli, antes, LIC, 'guardería sin licencia vigente · enviar'); await cli.screenshot({ path: OUT + 'np-licencia-m.png', fullPage: true });
     // 1b · Verificada, pero con su fecha ya pasada: tampoco (nadie tiene que cambiarle el estado).
     lic('valid'); await llenar(cli, NIN, SEM, { nino: { edad: 2 } }); antes = cuantas(); fechaLic('current_date - 2'); await enviar(cli); await noSale(cli, antes, LIC, 'licencia con la fecha pasada · enviar'); fechaLic('null'); lic('expired');
+    // 1c · En computadora el porqué queda a la vista (salía debajo del borde).
+    { lic('valid'); const pc = await ctx(CLI, 1280); await pc.goto(`${B}/n/${NIN}/inscribirme?svc=${SEM}`); await (await vis(pc.getByLabel('Nombre de pila'))).fill('Mateo'); await (await vis(pc.getByLabel('Edad', { exact: true }))).selectOption('2'); await clic(pc.getByRole('checkbox', { name: /Soy su mamá/ }));
+      const e = pc.locator('[data-insc-error]:visible'); lic('expired'); await enviar(pc); await e.first().waitFor(); const cabe = () => e.first().evaluate((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+      ok(await espera(cabe) && LIC.test(await e.first().innerText()), 'computadora: el porqué del rechazo queda dentro de la pantalla'); await pc.screenshot({ path: OUT + 'np-licencia-d.png' });
+      await pc.goto(`${B}/n/${NIN}?tab=svc`); await pc.getByText('Guardería · tiempo completo', { exact: true }).first().waitFor(); ok(!(await vis(pc.getByRole('button', { name: 'Pedir cupo', exact: true }))), 'la ficha no ofrece «Pedir cupo» en cada renglón'); await pc.close(); }
     // 2 · Entrar directo a la dirección de la solicitud lleva a la ficha, que dice por qué.
     await cli.goto(`${B}/n/${NIN}/inscribirme?svc=${SEM}`); ok(/\/n\/guarderia-mis-angelitos\?tab=svc/.test(cli.url()), 'la solicitud de un servicio cerrado vuelve a la ficha');
     await cli.goto(`${B}/n/${NIN}?tab=svc`); await clic(cli.getByText('Guardería · tiempo completo', { exact: true })); ok(await dice(cli, LIC), 'la ficha dice por qué no se pide por la app');
