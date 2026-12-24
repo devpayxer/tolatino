@@ -42,8 +42,8 @@ const hoja = (p) => p.locator('[data-pantalla="PAGO-3DS"]');
     const transferir = async (id, a) => { const c = await db.connect(); try { await c.query('begin'); let r = await CB.aplicarTransferencia(c, { id, a }); if (!r.ok && /ya cobra por la app/.test(r.msg)) { frenados++; await CB.tomarTraspasos(c, [id]); await CB.ponerDueno(c, id, a, 'transfer', null); r = { ok: true }; } if (!r.ok) throw new Error(JSON.stringify(r)); await c.query('commit'); } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
     const cliente = async () => { const t = N.telLibre(), p = await pagina(br, true); await N.entrarComo(p, t, { nombre: 'Celia', apellido: 'Cliente' }); N.tarjeta(t, '3184'); return { p, u: (await q1(`select id::text as u from users where phone = $1`, [`+1${t}`])).u }; };
     const llenar = async (m, id) => {
-      const sv = (await q1(`select id::text as i from items where business_id = $1 and module = 'svc' and removed_at is null order by id limit 1`, [id])).i, con = (await q1(`select id::text as i from business_members where business_id = $1 and kind = 'owner' and status = 'active'`, [id])).i;
-      await m.goto(`${B}/n/${id}/cita?s=${sv}&con=${con}`);
+      const sv = (await q1(`select id::text as i from items where business_id = $1 and module = 'svc' and removed_at is null order by id limit 1`, [id])).i;
+      await m.goto(`${B}/n/${id}/cita?s=${sv}&con=any`); // «Cualquiera»: con el dueño de entonces, al cambiar de dueño la cita ya no se acepta (dejó el equipo) y no se llegaría al cobro
       const bk = m.locator('[data-screen-label="APP-NEG-BOOKING · móvil"]'), barra = m.locator('[data-screen-label="Booking · barra"]'); await bk.getByText('DÍA', { exact: true }).waitFor().catch(async (e) => { console.log(m.url(), (await m.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 600)); throw e; });
       const quieto = () => m.waitForFunction(() => !document.querySelector('[aria-busy="true"]')); await quieto();
       for (let d = 1; d < 8; d++) {

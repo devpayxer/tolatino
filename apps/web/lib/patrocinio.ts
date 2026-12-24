@@ -756,7 +756,7 @@ export async function cambiarTarjetaPatrocinio(kind: "negocio" | "evento", quien
   if (!/^\d{1,18}$/.test(String(id))) return no("Ese patrocinio no existe.", "That sponsorship does not exist.");
   const T = kind === "evento" ? "event_sponsorships" : "sponsorships", K = kind === "evento" ? "patrocinio_evento" : "patrocinio_negocio";
   return tx(async (c): Promise<ResPat> => {
-    const s = (await c.query<{ ref: string; ciudad: string }>(`select ${kind === "evento" ? "event_id::text" : "business_id"} as ref, city_id as ciudad from ${T}
+    const s = (await c.query<{ ref: string; ciudad: string }>(`select ${kind === "evento" ? "event_id::text as ref, city_id as ciudad from event_sponsorships" : "business_id as ref, city_id as ciudad from sponsorships"}
        where id = $1::bigint and payer_user_id = $2::uuid and card_pm = $3 and status in ('activo', 'reservado') for update`, [id, quien, de])).rows[0];
     if (!s) return no("Ese patrocinio ya cambió.", "That sponsorship already changed.");
     await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:' || $1 || ':' || $2))`, [K, id]);
