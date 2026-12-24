@@ -9,7 +9,7 @@ import type { ComponentType } from "react";
 import type { Dinero } from "@/lib/admin-dinero";
 import { pagosPausar } from "./acciones-dinero";
 import { planAnular, planCortesia, planExtender, mayoristaConfirmar, planQuitarCortesia, planReintentar } from "./acciones-planes";
-import { soltarCongelados } from "./previo-negocio";
+import { reanudarPagos, soltarCongelados } from "./previo-negocio";
 import type { Confirmar } from "./Colas";
 import { driveBloques } from "./DriveAdmin";
 import { useE2 } from "./idioma-admin";
@@ -61,7 +61,7 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
   const L: Bloque[] = [];
   if (P.pausar && (cg.todo || gente)) L.push({ type: "acts", items: soltarCongelados(E2, id, nombre, cg.todo, gente, setConf) });
   if (c && P.pausar && (c.estado === "enabled" || c.pausado)) L.push({ type: "acts", items: [c.pausado
-    ? { l: E2("Reanudar pagos", "Resume payouts"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Reanudar los pagos de ${nombre}`, `Resume payouts for ${nombre}`), cta: E2("Reanudar", "Resume"), sub: E2("Lo pendiente sale el próximo martes. El dueño recibe el aviso.", "What’s pending goes out next Tuesday. The owner gets the notice."), plantillas: [E2("Se resolvió la disputa.", "The dispute was resolved."), E2("Se confirmó que no hubo fraude.", "Confirmed there was no fraud.")], nota: "interna", hacer: (m) => pagosPausar(id, false, m) }) }
+    ? { l: E2("Reanudar pagos", "Resume payouts"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Reanudar los pagos de ${nombre}`, `Resume payouts for ${nombre}`), cta: E2("Reanudar", "Resume"), sub: E2("Lo pendiente sale el próximo martes. El dueño recibe el aviso.", "What’s pending goes out next Tuesday. The owner gets the notice."), plantillas: [E2("Se resolvió la disputa.", "The dispute was resolved."), E2("Se confirmó que no hubo fraude.", "Confirmed there was no fraud.")], nota: "interna", hacer: reanudarPagos(E2, id, nombre, setConf) }) }
     : { l: E2("Pausar pagos", "Pause payouts"), v: "danger", icon: "lock", onClick: () => setConf({ titulo: E2(`Pausar los pagos de ${nombre}`, `Pause payouts for ${nombre}`), cta: E2("Pausar", "Pause"), peligro: true, sub: E2("El dinero sigue cobrándose pero no sale al banco hasta que lo reanudes. Úsalo con disputas o sospecha de fraude. El dueño recibe el aviso.", "Money is still charged but doesn’t go to the bank until you resume. Use it with disputes or suspected fraud. The owner gets the notice."), plantillas: POR(E2), nota: "persona", hacer: (m) => pagosPausar(id, true, m) }) }] });
 
   const pagos: Bloque = d.pagos.length

@@ -216,7 +216,7 @@ const MiB = 1024 * 1024;
       const P = cargarApp('apps/web/app/api/medios/privada/[id]/route.ts', {
         '@/lib/db': { db: () => ({}), tx: async () => undefined }, '@/lib/cuenta': { yo: async () => quien }, '@/lib/admin': { staff: async () => null, auditar: async () => undefined },
         '@/lib/admin-colas': { colasVisibles: () => [] }, '@/lib/sistema/vidrio': { vidrioVigente: async () => false },
-        '@/lib/fotos-privadas': { anchoServido: () => 640, llaveVariantePrivada: () => 'privado/o/maestra.w640.webp', permisoFotoPrivada: async () => (quien.id === 'cliente' ? { ok: true, por: 'cliente', llave: 'privado/o/maestra.jpg', anchos: [640] } : { ok: false }) },
+        '@/lib/fotos-privadas': { RESERVADA_SQL: 'false', anchoServido: () => 640, llaveVariantePrivada: () => 'privado/o/maestra.w640.webp', permisoFotoPrivada: async () => (quien.id === 'cliente' ? { ok: true, por: 'cliente', llave: 'privado/o/maestra.jpg', anchos: [640] } : { ok: false }) },
       });
       const rp = await P.GET(new NextRequest(`http://x/api/medios/privada/${id}?w=640`, { headers: { accept: 'image/webp' } }), { params: Promise.resolve({ id }) });
       const bp = Buffer.from(await rp.arrayBuffer());

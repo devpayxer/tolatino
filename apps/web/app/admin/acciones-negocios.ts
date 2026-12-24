@@ -170,17 +170,20 @@ export async function cambiarEstado(id: string, estado: "hidden" | "suspended" |
 export async function restaurar(id: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   let suspendido = false, congelado = false;
+  const p96: { x: Awaited<ReturnType<typeof import("@/lib/frenar").pausaAlRestaurar>> } = { x: null };
   const r = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
     suspendido = b.status === "suspended";
     if (!["hidden", "suspended", "closed"].includes(b.status)) return E2("El negocio ya está activo.", "The business is already active.");
     await ponerAcceso(c, { equipo: s.id }); // como cambiarEstado
+    const F = await import("@/lib/frenar"); p96.x = await F.pausaAlRestaurar(c, s, b.id, E2); // S-96
     await c.query(`update businesses set status = 'active', status_reason = null, status_at = now(), status_by = $2, updated_at = now() where id = $1`, [b.id, s.id]);
     congelado = (await c.query<{ x: boolean }>(`select pagos_congelados($1) as x`, [b.id])).rows[0]!.x;
-    await auditar(c, { actor: s.id, action: "negocio.restaurar", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: ESTADO_L[b.status] }, after: { estado: "visible", ...(congelado ? { pagos: "siguen congelados" } : {}) }, reason: m });
+    await auditar(c, { actor: s.id, action: "negocio.restaurar", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: ESTADO_L[b.status] }, after: { estado: "visible", ...(congelado ? { pagos: "siguen congelados" } : {}), ...(p96.x ? { ...(congelado ? {} : { pagos: "siguen en pausa" }), ...F.loQueFaltaba(p96.x.debe) } : {}) }, reason: m });
     return null;
   }, E2("Restaurado.", "Restored."));
   if (r.ok && suspendido) {
     const p = await (await import("@/lib/pagos-banco")).pausaPorEstado(id).catch((e) => { console.error(`[restaurar] los pagos de ${id}: los retoma el barrido`, e); return null; });
+    if (p96.x) return { ok: true, mensaje: `${E2("Restaurado.", "Restored.")} ${p96.x.frase} ${E2("Sus pagos al banco siguen en pausa: se reanudan en Dinero cuando terminen.", "Its bank payouts stay paused: resume them from Money once they finish.")}` };
     if (p?.pausados && !congelado) return { ok: true, mensaje: E2("Restaurado. Sus pagos al banco siguen en pausa: se sueltan aparte, desde Dinero o desde su caso en Colas.", "Restored. Its bank payouts stay paused: they are released separately, from Money or from their case in Queues.") };
   }
   if (r.ok && congelado) return { ok: true, mensaje: E2("Restaurado. Sus pagos siguen congelados por seguridad: se sueltan aparte, desde Dinero o desde su caso en Colas.", "Restored. Its payouts stay frozen for safety: they are released separately, from Money or from their case in Queues.") };

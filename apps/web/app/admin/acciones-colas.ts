@@ -1279,8 +1279,8 @@ export async function decidirEstafa(id: string, accion: "sancion" | "sin_accion"
   if (biz && accion === "sancion") await (await import("@/lib/inscripciones")).terminarInscSeguridad(biz).catch((e) => console.error("[colas] insc seguridad", String((e as Error)?.message ?? e).slice(0, 200)));
   if (biz) {
     const { avisarNegocio } = await import("@/lib/avisos");
-    if (accion === "sancion") await avisarNegocio(biz, "biz_help_sancion", { item: item ? `«${item}»` : { es: "Tu anuncio", en: "Your listing" } }, { ref: ["help", hnum!] });
-    else if (item) await avisarNegocio(biz, "biz_help_reanuda", { item: `«${item}»` }, { ref: ["help", hnum!] });
+    if (accion === "sancion") await avisarNegocio(biz, "biz_help_sancion", { item: item ? `«${item}»` : { es: "Tu anuncio", en: "Your listing" } }, { ref: ["business", biz] });
+    else if (item) await avisarNegocio(biz, "biz_help_reanuda", { item: `«${item}»` }, { ref: ["business", biz] });
   }
   listo();
   return { ok: true, mensaje: accion === "sancion" ? E2("Sancionado: el anuncio queda fuera y el negocio tiene una advertencia. La persona ve tu respuesta.", "Penalized: the listing is taken down and the business gets a warning. The person sees your reply.") : item ? E2("Sin acción: el anuncio se ve otra vez. La persona ve tu respuesta.", "No action: the listing shows again. The person sees your reply.") : E2("Sin acción. La persona ve tu respuesta.", "No action. The person sees your reply.") };
