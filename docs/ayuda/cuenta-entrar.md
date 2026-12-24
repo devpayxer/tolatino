@@ -29,6 +29,7 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
 | Cuenta suspendida (14 días) | «Tu cuenta está suspendida hasta el …. Motivo: *el motivo*.» | Esperar a la fecha (se levanta sola) o escribir a Soporte. |
 | Cuenta baneada, cerrada o fusionada | «Esta cuenta no puede entrar. Motivo: *el motivo*. Escríbele a Soporte.» | Pasar a una persona de Soporte. |
 | Cuenta borrándose (30 días de gracia) | «Esta cuenta se está borrando: se borra del todo el …. Si fue un error, escríbele a Soporte antes.» | Soporte puede pedir a un Admin que la restaure antes de la fecha. |
+| Tu número pidió STOP | El código para entrar te llega igual, hasta 5 al día. Después: «Hoy ya se pidieron muchos códigos para este número. Prueba mañana.» | Para recibir los demás mensajes, responder START. |
 | Dispositivo bloqueado por el equipo | «Desde este dispositivo no se puede entrar. Escríbele a Soporte.» | Pasar a Soporte (puede ser un teléfono perdido o robado). |
 
 ## Preguntas frecuentes
@@ -72,6 +73,7 @@ straight in; if it is new, we ask for your name.
 | Suspended account (14 days) | «Your account is suspended until *the date*. Reason: *the reason*.» | Wait for the date (it lifts on its own) or write to Support. |
 | Banned, closed or merged account | «This account cannot sign in. Reason: *the reason*. Write to Support.» | Pass to a Support person. |
 | Account being deleted (30 days of grace) | «This account is being deleted: it is fully deleted on *the date*. If it was a mistake, write to Support before then.» | Support can ask an Admin to restore it before the date. |
+| Your number asked for STOP | The sign-in code still arrives, up to 5 a day. After that: «Too many codes were requested for this number today. Try tomorrow.» | To get the other messages, reply START. |
 | Device blocked by the team | «You cannot sign in from this device. Write to Support.» | Pass to Support (it may be a lost or stolen phone). |
 
 ### FAQ

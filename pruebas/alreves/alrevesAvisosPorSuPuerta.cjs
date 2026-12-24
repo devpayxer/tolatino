@@ -2,7 +2,8 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, L = 'apps/web/lib/', G = 'avisosPorSuPuerta';
-const C = L + 'push/cola.ts', S = L + 'sms/index.ts', CO = L + 'sms/codigo.ts', CU = L + 'cuenta.ts', A = L + 'avisos.ts', AC = L + 'avisos-comunidad.ts', K = L + 'compa/canales.ts', H = L + 'comunidad-hilo.ts', V = L + 'vecinos.ts', M = L + 'mandao-avisos.ts';
+const C = L + 'push/cola.ts', S = L + 'sms/index.ts', CO = L + 'sms/codigo.ts', CU = L + 'cuenta.ts', A = L + 'avisos.ts', AC = L + 'avisos-comunidad.ts', K = L + 'compa/canales.ts', H = L + 'comunidad-hilo.ts', V = L + 'vecinos.ts', M = L + 'mandao-avisos.ts',
+  PF = L + 'perfil.ts', MC = L + 'mandao-cliente.ts', MP = 'apps/web/app/(app)/mandao/Mandao.tsx', MB = 'packages/db/migrations/0826_avisos_bajas_por_hora.sql';
 const casos = [
   // La etiqueta.
   [C, 'col = N.map((x) => etiquetaDe({ uid: x.uid, kind: x.ref_kind, ref: x.ref_id, clara: x.clara }));', 'col = N.map((x) => `${x.ref_kind}:${x.ref_id}`);', 'la etiqueta a mano'],
@@ -15,14 +16,38 @@ const casos = [
   [L + 'push/apns.ts', 'return JSON.stringify({ aps, u: x.url });', 'return JSON.stringify({ aps, u: x.url, c: x.hilo });', 'otro campo a Apple'],
   [L + 'push/fcm.ts', 'data: { u: x.url, n: x.n }', 'data: { u: x.url, n: x.n, c: x.colapso ?? "" }', 'otro campo a Google'],
   // STOP.
-  [S, '    if (baja === null) return null;\n', '', 'sin poder leer la baja, sale'],
+  [S, '    if (baja === null) return { id, estado: "pendiente" };\n', '', 'sin poder leer la baja, sale'],
+  [S, 'if (baja === null && x.origen.kind === "codigo") return null;', 'if (baja === null) return null;', 'sin poder leer la baja, se pierde'],
   [S, '    if (baja) return { id, estado: await cortarBaja(id) };\n', '', 'el SMS a un teléfono de baja sale'],
   [S, '  if (baja) return cortarBaja(id);\n', '', 'el reintento a un teléfono de baja sale'],
   [S, 'if (o.kind === "codigo" && o.id === CODIGO_PROPIO) return false;', 'if (o.kind === "codigo") return false;', 'cualquier código se salta la baja'],
-  [S, "s.phone_hash = ${hash} and s.channel = 'sms'", "s.phone_hash = ${hash} and s.business_id is null and s.channel = 'sms'", 'solo el STOP a un número'],
-  [S, "and a.id > s.id\n", "\n", 'un START viejo la quita'],
-  [CO, 'para === "cuenta" ? CODIGO_PROPIO : "reclamo"', 'CODIGO_PROPIO', 'todo código lleva la excepción'],
+  [S, '    return true;\n  } catch { return null; }', '    if (o.kind === "aviso" && o.id === "urgente") return false;\n    return true;\n  } catch { return null; }', 'una tercera excepción'],
+  [S, "c.at > now() - interval '5 minutes'", "c.at > now() - interval '5 days'", 'la confirmación, mucho después'],
+  [S, ' and x.id is distinct from $4::bigint) as v`', ' and x.id = $4::bigint and false) as v`', 'dos confirmaciones del mismo STOP'],
+  [S, 'esConfirmacion(x.origen) ? 1 : Math.max', 'Math.max', 'la confirmación se repite'],
+  [S, " and s.error_code is distinct from 'baja')", ')', 'STOP cuenta como fallido'],
+  [MB, "(a.business_id is null or a.business_id is not distinct from s.business_id)\n                      and not a.sin_hora and coalesce(a.hora, a.at) > coalesce(s.hora, s.at)", "(a.business_id is null or a.business_id is not distinct from s.business_id)\n                      and a.id > s.id", 'vale el orden, no la hora'],
+  [MB, "then return 'repetida'; end if;", "then null; end if;", 'la misma entrada, dos veces'],
+  [MB, 'least(p_hora, clock_timestamp()), p_hora is null', 'clock_timestamp(), false', 'la hora de anotarlo, no la del mensaje'],
+  [K, 'cambio === "cambia" && (canal', 'cambio !== "repetida" && (canal', 'un segundo STOP se confirma otra vez'],
+  [K, '(canal !== "sms" || (await valor("canal_stop_propia")) === 1)', 'true', 'la confirmación doble (la nuestra y la de Telnyx)'],
+  [K, '    return { result: k === "stop" ? "baja" : "alta" };\n  }\n  if (await enBaja())', '    if (k === "stop") await enviar({ ...base, kind: "baja", texto: LINEAS_CANAL.baja[lang0] });\n    return { result: k === "stop" ? "baja" : "alta" };\n  }\n  if (await enBaja())', 'la confirmación sale dos veces'],
+  [K, 'fin = e === "baja" ? "baja" :', 'fin = e === "baja" ? "fallo" :', 'STOP queda como fallo'],
+  [CO, 'para === "cuenta" ? CODIGO_PROPIO : para', 'CODIGO_PROPIO', 'todo código lleva la excepción'],
   [CU, 'await langPantalla(), "reclamo")', 'await langPantalla(), "cuenta")', 'el reclamo lleva la excepción'],
+  [CU, 'proposito === "phone_change" ? "nuevo" : "cuenta"', '"cuenta"', 'un número nuevo lleva la excepción'],
+  [CU, 'if (cabe !== "cabe") throw', 'if (cabe === null) throw', 'sin tope al día'],
+  [L + 'sms/baja.ts', '(await sumarTope("codigo_baja", tel, { ventanaS: DIA }))', '(await cuentaTope("codigo_baja", tel, DIA))', 'el tope se lee sin sumar'],
+  [PF, 'if (b !== "no") return', 'if (b === "tope") return', 'cambiar a un número de baja'],
+  [PF, 'if (sms === "baja") await A.avisar', 'if (false) await A.avisar', 'la alerta del número viejo se pierde'],
+  [MC, 'cot: { ...c.cot, sinSms: s.aviso }', 'cot: { ...c.cot }', 'Mandao no lo dice al cotizar'],
+  [MC, 'if (b.aviso && p.sinSmsVisto !== b.aviso.es) {', 'if (false) {', 'Mandao no lo mira al pagar'],
+  [MP, '            {sinSms}\n            {errPedido', '            {errPedido', 'el resumen no lo enseña'],
+  // `mandar` con una variable y el código de la cuenta, desde otro archivo.
+  [M, 'export async function mandarNadieSms(', 'export async function zz(p: "telnyx", t: string) { const { mandar } = await import("./compa/canales-proveedor"); return mandar(p, "", t, "x"); }\nexport async function mandarNadieSms(', 'mandar con una variable'],
+  [L + 'canales/plantillas-wa.ts', 'import { crearPlantillaMeta, wabaListo }', 'import { crearPlantillaMeta, mandar as m2, wabaListo }', 'mandar con otro nombre'],
+  [M, 'export async function mandarNadieSms(', 'export async function zz(t: string) { const { smsCodigo } = await import("./sms/codigo"); return smsCodigo(t, "123456", 5, "es", "cuenta"); }\nexport async function mandarNadieSms(', 'el código de la cuenta desde otro archivo'],
+  [M, 'export async function mandarNadieSms(', 'export const zz = "confirma_stop:1";\nexport async function mandarNadieSms(', 'otro archivo usa la confirmación'],
   [K, "(e.kind === \"stop\" || e.kind === \"start\")) {", "e.kind === \"start\") {", 'un STOP que no se anota'],
   [M, 'origen: { kind: "telefono", id: `mandao:${opId}` }', 'origen: { kind: "codigo", id: "codigo_propio" }', 'otro archivo usa la excepción'],
   // Nadie fuera de las puertas.

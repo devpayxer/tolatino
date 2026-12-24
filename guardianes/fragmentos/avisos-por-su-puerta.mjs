@@ -1,8 +1,10 @@
 // 23 dic · Seguridad · S-78 · Guardián avisosPorSuPuerta (datos personales y regla legal): por dónde sale cada aviso.
 //   (1) la etiqueta de un push la hace etiquetaDe (lib/push/cola.ts): en claro solo si la base dice que no es delicado ni privado; si no, opaca; y mandarUno
 //       no manda otra forma. Lo que va al proveedor lleva solo el texto de cargaDe, la dirección /app/aviso/<n> y esa etiqueta;
-//   (2) la baja (STOP) se mira dentro de lib/sms: antes de encolar y antes de cada intento, con una sola excepción (CODIGO_PROPIO, que solo pone el código de
-//       la propia cuenta); si no se puede leer, no sale; STOP y START por SMS se anotan siempre;
+//   (2) la baja (STOP) se mira dentro de lib/sms: antes de encolar y antes de cada intento, con DOS excepciones por su nombre y ninguna más: CODIGO_PROPIO (solo la
+//       pone pedirCodigo para la propia cuenta, con su tope al día) y CONFIRMA_STOP (solo la pone la salida de El Compa: una, de un STOP recién recibido, y solo si
+//       el ajuste dice que la mandamos nosotros). Si no se puede leer, no sale y espera en la cola. STOP y START se anotan siempre y valen por su hora (0826). Quien
+//       pide algo para otro teléfono lo sabe antes: cambiar de número y Mandao, con sesión y pocos números al día;
 //   (3) solo lib/push/cola.ts, lib/sms y lib/avisos.ts escriben o mandan: nadie más anota notificaciones, encola ni habla con un proveedor;
 //   (4) «Avisos de la Comunidad al teléfono» lo miran las dos vías (avisar y estadoPushSql), y toda notificación nace con una de ellas;
 //   (6) si un aviso va sin el nombre del negocio lo dice negocio_delicado (0805), no una categoría escrita a mano;
@@ -12,7 +14,7 @@ const G = "avisosPorSuPuerta";
 export const NOMBRE = G;
 const una = (t) => t.replace(/\s+/g, " ");
 
-export function avisosPorSuPuerta({ existsSync, codigo, falla, sinComent }) {
+export function avisosPorSuPuerta({ existsSync, codigo, falla, sinComent, ultimaFn }) {
   const L = "apps/web/lib/", C = `${L}push/cola.ts`, S = `${L}sms/index.ts`, CO = `${L}sms/codigo.ts`, CU = `${L}cuenta.ts`, A = `${L}avisos.ts`, AC = `${L}avisos-comunidad.ts`,
     K = `${L}compa/canales.ts`, MV = `${L}mensajes-vecinos.ts`;
   for (const f of [C, S, CO, CU, A, AC, K, MV]) if (!existsSync(f)) return falla(G, f, 0, "falta una de las puertas de los avisos");
@@ -36,20 +38,49 @@ export function avisosPorSuPuerta({ existsSync, codigo, falla, sinComent }) {
 
   // (2) STOP.
   const s = pide(S, [
-    ["if (o.kind === \"codigo\" && o.id === CODIGO_PROPIO) return false;", "la única excepción es el código de la propia cuenta"],
-    ["as v`, [hash])).rows[0]?.v ?? null; } catch { return null; }", "si la baja no se puede leer, no se sabe (null)"],
-    ["select to_hash as h, origin_kind as kind, origin_id as id from sms_outbox where id = $1::bigint`, [id])).rows[0]; return f ? await hashEnBaja(f.h, f) : null;", "la fila de la cola vuelve a mirar la baja, con la misma excepción"],
-    ["s.phone_hash = ${hash} and s.channel = 'sms' and s.action = 'stop'", "la baja es por teléfono, a cualquiera de los números"],
-    ["a.action = 'start' and a.id > s.id and (a.business_id is null or a.business_id is not distinct from s.business_id)", "la quita un START posterior a ese número o al de To'Latino"],
+    ["if (v !== true) return v; if (o.kind === \"codigo\" && o.id === CODIGO_PROPIO) return false; if (esConfirmacion(o)) return !(await confirmaEsteStop(hash, String(o.id), fila)); return true; } catch { return null; }", "las dos excepciones de la baja, por su nombre, y ninguna más; si no se puede leer, no se sabe (null)"],
+    ["(`select sms_en_baja($1) as v`, [hash])).rows[0]?.v ?? null;", "la baja la dice la base (sms_en_baja)"],
+    ["o.kind === \"compa\" && !!o.id?.startsWith(`${CONFIRMA_STOP}:`)", "la confirmación de un STOP lleva su nombre"],
+    ["c.phone_hash = $1 and c.channel = 'sms' and c.action = 'stop' and c.inbound_id = $2::bigint and c.at > now() - interval '5 minutes') and not exists (select 1 from sms_outbox x where x.origin_kind = 'compa' and x.origin_id = $3 and x.id is distinct from $4::bigint)", "la confirmación es de un STOP de ese teléfono recién recibido, y una sola"],
+    ["esConfirmacion(x.origen) ? 1 : Math.max(1, cfg.sms_reintentos)", "la confirmación de un STOP tiene un solo intento"],
+    ["select to_hash as h, origin_kind as kind, origin_id as id from sms_outbox where id = $1::bigint`, [id])).rows[0]; return f ? await hashEnBaja(f.h, f, id) : null;", "la fila de la cola vuelve a mirar la baja, con la misma excepción"],
+    ["s.status in ('fallo', 'vencido') and s.error_code is distinct from 'baja'", "lo que no salió por STOP no cuenta como fallido"],
   ]);
   const orden = (t, xs) => xs.every((x, i) => t.indexOf(x) >= 0 && (!i || t.indexOf(x) > t.indexOf(xs[i - 1])));
   const cuerpo = (n) => { const i = s.indexOf(`async function ${n}(`), j = s.indexOf("async function ", i + 20); return i < 0 ? "" : s.slice(i, j < 0 ? undefined : j); };
-  if (!orden(cuerpo("enviarSms"), ["const baja = await hashEnBaja(huella(tel), x.origen); if (baja === null) return null;", "insert into sms_outbox", "if (baja) return { id, estado: await cortarBaja(id) };", "await intentar(id)"])) falla(G, S, 0, "enviarSms mira la baja antes de encolar y no intenta el de un teléfono de baja; si no la puede leer, no encola");
+  if (!orden(cuerpo("enviarSms"), ["const baja = await hashEnBaja(huella(tel), x.origen); if (baja === null && x.origen.kind === \"codigo\") return null;", "insert into sms_outbox", "if (baja) return { id, estado: await cortarBaja(id) };", "if (baja === null) return { id, estado: \"pendiente\" };", "await intentar(id)"])) falla(G, S, 0, "enviarSms mira la baja antes de encolar y no intenta el de un teléfono de baja; si no la puede leer, no lo intenta: queda en la cola (un código, no)");
   if (!orden(cuerpo("intentar"), ["const baja = await filaEnBaja(id); if (baja === null) return \"pendiente\"; if (baja) return cortarBaja(id);", "update sms_outbox set attempts = attempts + 1", "mandar(\"telnyx\""])) falla(G, S, 0, "intentar mira la baja antes de cada intento; si no la puede leer, no manda");
-  pide(CO, [["origen: { kind: \"codigo\", id: para === \"cuenta\" ? CODIGO_PROPIO : \"reclamo\" }", "solo el código de la propia cuenta lleva la excepción"]]);
-  const cu = lee(CU);
-  if ((cu.match(/smsCodigo\([^;]*"cuenta"\)/g) ?? []).length !== 1 || !/async function pedirCodigo\((?:(?!async function ).)*smsCodigo\([^;]*"cuenta"\)/.test(cu)) falla(G, CU, 0, "la excepción es solo de pedirCodigo (el código que la persona pide para su cuenta)");
-  pide(K, [["if ((!n || !tel) && e.channel === \"sms\" && (e.kind === \"stop\" || e.kind === \"start\")) { await db().query(`insert into compa_canal_consent", "STOP y START por SMS se anotan aunque el número no esté en la lista"]]);
+  pide(CO, [["origen: { kind: \"codigo\", id: para === \"cuenta\" ? CODIGO_PROPIO : para }", "solo el código de la propia cuenta lleva la excepción"]]);
+  const PC = "smsCodigo(tel, codigo, CODIGO_MIN, await langPantalla(), proposito === \"phone_change\" ? \"nuevo\" : \"cuenta\")";
+  const cu = lee(CU), pc = cu.slice(cu.indexOf("async function pedirCodigo("), cu.indexOf("async function langPantalla("));
+  if (!orden(pc, ["const cabe = await (await import(\"./sms/baja\")).cabeCodigo(tel); if (cabe !== \"cabe\") throw new ErrorCuenta(", "insert into otp_codes (phone, purpose, code_hash, ip, channel, expires_at) values ($1, $6", PC, "if (sms?.estado === \"baja\") throw new ErrorCuenta(\"de_baja\");"])) falla(G, CU, 0, "pedirCodigo: el tope al día de un teléfono de baja antes de crear el código, y la excepción solo para la propia cuenta (nunca para un número nuevo)");
+  pide(CU, [["await langPantalla(), \"reclamo\"); if (sms?.estado === \"baja\") throw new ErrorCuenta(\"de_baja\");", "el código de un reclamo a un teléfono de baja lo dice"]]);
+  pide(`${L}sms/baja.ts`, [
+    ["(await sumarTope(\"codigo_baja\", tel, { ventanaS: DIA })) <= CODIGOS_BAJA_DIA ? \"cabe\" : \"tope\"", "el tope al día se suma y se lee en una sola sentencia de la base"],
+    ["CODIGOS_BAJA_DIA = 5;", "cinco códigos al día a un teléfono de baja"],
+    ["if ((await sumarTope(\"baja_mirar\", userId, { ventanaS: DIA })) > tope) return \"tope\";", "de cuántos números distintos se dice la baja al día, con tope por persona"],
+  ]);
+  const pf = lee(`${L}perfil.ts`);
+  if (!orden(pf, ["mirarBaja(u.id, tel, NUMEROS_DIA); if (b !== \"no\") return", "pedirCodigo(tel, \"phone_change\")"])) falla(G, `${L}perfil.ts`, 0, "cambiar de teléfono a un número de baja no manda el código: lo dice, con tope");
+  if (!pf.includes("if (sms === \"baja\") await A.avisar(u.id, \"cuenta_tel_cambio\"")) falla(G, `${L}perfil.ts`, 0, "si el número viejo está de baja, la alerta del cambio queda en la campana");
+  // STOP y START: una puerta que los anota, por su hora; la confirmación, una y solo si la mandamos nosotros.
+  const k = pide(K, [
+    ["if ((!n || !tel) && e.channel === \"sms\" && (e.kind === \"stop\" || e.kind === \"start\")) { await anotar(e, \"sms\", n?.business_id ?? null, e.kind);", "STOP y START por SMS se anotan aunque el número no esté en la lista"],
+    ["select compa_canal_anotar($1, $2, $3, $4, $5, $6::bigint, $7::timestamptz) as v`, [e.from_hash, canal, negocio, accion, e.provider === \"sim\" ? \"simulador\" : \"mensaje\", e.id, e.provider_at]", "se anotan con la hora que trae el mensaje"],
+    ["if (k === \"start\" ? cambio !== \"repetida\" : cambio === \"cambia\" && (canal !== \"sms\" || (await valor(\"canal_stop_propia\")) === 1)) await enviar(", "la confirmación de un STOP: una sola, si ese mensaje cambió algo y el ajuste dice que la mandamos nosotros"],
+    ["const conf = o.kind === \"baja\" && !!o.inboundId;", "solo la confirmación de una entrada lleva la excepción"],
+    ["fin = e === \"baja\" ? \"baja\" :", "lo que no salió por STOP queda «baja», no «fallo»"],
+  ]);
+  if ((k.match(/kind: k === "stop" \? "baja" : "alta"/g) ?? []).length !== 1 || /kind: ?["']baja["']/.test(k)) falla(G, K, 0, "la confirmación de un STOP sale de un solo sitio");
+  const an = una(ultimaFn("compa_canal_anotar")), eb = una(ultimaFn("sms_en_baja"));
+  const MB = "packages/db/migrations/0826_avisos_bajas_por_hora.sql";
+  if (!orden(an, ["pg_advisory_xact_lock(", "inbound_id = p_entrada) then return 'repetida';", "insert into compa_canal_consent", "least(p_hora, clock_timestamp()), p_hora is null"])) falla(G, MB, 0, "compa_canal_anotar: con candado, una vez por entrada y con su hora");
+  if (!eb.includes("not a.sin_hora and coalesce(a.hora, a.at) > coalesce(s.hora, s.at)")) falla(G, MB, 0, "sms_en_baja: vale la hora del mensaje; con empate o sin hora, gana STOP");
+  // Mandao: se dice antes de pagar y se vuelve a mirar al pagar.
+  const mc = lee(`${L}mandao-cliente.ts`), pm = mc.slice(mc.indexOf("export async function pedirMandao("), mc.indexOf("async function conLinks("));
+  if (!mc.includes("return { ok: true, cot: { ...c.cot, sinSms: s.aviso } };")) falla(G, `${L}mandao-cliente.ts`, 0, "la cotización dice si a la otra persona no le llegan los mensajes");
+  if (!orden(pm, ["const b = await sinMensajes(userId, r); if (\"no\" in b) return { ok: false, msg: b.no };", "if (b.aviso && p.sinSmsVisto !== b.aviso.es) {", "await crearEnvio("])) falla(G, `${L}mandao-cliente.ts`, 0, "al pagar se vuelve a mirar, antes de crear y de cobrar");
+  if ((lee("apps/web/app/(app)/mandao/Mandao.tsx").match(/\{sinSms\}/g) ?? []).length !== 2) falla(G, "apps/web/app/(app)/mandao/Mandao.tsx", 0, "el aviso se enseña donde se elige a la persona y en el resumen antes de pagar");
 
   // (3), (4) y (5) · Todo el código.
   const PUERTAS = new Set([C, S, A]);
@@ -58,9 +89,16 @@ export function avisosPorSuPuerta({ existsSync, codigo, falla, sinComent }) {
     if (!/^(apps\/web|services|packages)\/.*\.(?:tsx?|mjs|cjs|js)$/.test(f) || /node_modules/.test(f) || !existsSync(f)) continue;
     const t = lee(f);
     if (/\bCODIGO_PROPIO\b|["'`]codigo_propio["'`]/.test(t) && f !== S && f !== CO) falla(G, f, 0, "la excepción de la baja solo la usan lib/sms/index.ts y lib/sms/codigo.ts");
+    if (/\bCONFIRMA_STOP\b|["'`]confirma_stop\b/.test(t) && f !== S && f !== K) falla(G, f, 0, "la confirmación de un STOP solo la ponen lib/sms/index.ts y lib/compa/canales.ts");
+    if (/\bsmsCodigo\(/.test(t) && f !== CO && f !== CU) falla(G, f, 0, "el código por SMS solo lo pide lib/cuenta.ts (con sus topes)");
+    if (f === CU && t.replace(PC, "").match(/smsCodigo\([^;]*(?:"cuenta"|'cuenta'|`cuenta`)/)) falla(G, f, 0, "la excepción de la baja es solo de pedirCodigo");
+    if (/insert into compa_canal_consent\b/i.test(t)) falla(G, f, 0, "un STOP o un START se anota con compa_canal_anotar (una vez por entrada y con su hora)");
     if (/insert into (?:notifications|push_outbox|sms_outbox)\b/i.test(t) && !PUERTAS.has(f)) falla(G, f, 0, "un aviso, un push o un SMS solo se anota en su puerta (lib/avisos.ts, lib/push/cola.ts, lib/sms/index.ts)");
     if (/\b(?:enviarWebPush|enviarApns|enviarFcm|cuerpoApns|mensajeFcm)\(/.test(t) && !/^apps\/web\/lib\/push\/(?:cola|webpush|apns|fcm)\.ts$/.test(f)) falla(G, f, 0, "un push solo sale por lib/push/cola.ts");
-    if (/api\.telnyx\.com\/v2\/messages|\bmandar\( ?["']telnyx["']/.test(t) && f !== S) falla(G, f, 0, "un SMS solo sale por enviarSms (lib/sms/index.ts)");
+    if (/api\.telnyx\.com\/v2\/messages/.test(t) && f !== S || /\bmandar\( ?["'`]telnyx["'`]/.test(t) && f !== S) falla(G, f, 0, "un SMS solo sale por enviarSms (lib/sms/index.ts)");
+    // `mandar` habla con el proveedor que se le diga: con una variable también saldría un SMS. Lo usan lib/sms y la salida de El Compa (que a Telnyx va por enviarSms).
+    if (/import \* as \w+ from ["'][^"']*canales-proveedor["']|import(?: type)? \{[^}]*\bmandar\b[^}]*\} from ["'][^"']*canales-proveedor["']|canales-proveedor["']\)\)?\.mandar\b|\{[^}]*\bmandar\b[^}]*\} = await import\(["'][^"']*canales-proveedor["']\)/.test(t) && f !== S && f !== K) falla(G, f, 0, "`mandar` habla con el proveedor: un SMS solo sale por enviarSms (lib/sms/index.ts)");
+    if (f === K && ((t.match(/\bmandar\(/g) ?? []).length !== 1 || !t.includes("if (st === \"pendiente\" && o.n.provider === \"telnyx\") { "))) falla(G, f, 0, "la salida de El Compa: por Telnyx, enviarSms; `mandar`, una sola vez y para lo demás");
     // (5) Un aviso de la Comunidad escrito a mano con quien lo provoca. dm_message pregunta lo suyo (mensajes-vecinos.ts).
     for (const m of t.matchAll(/\bavisar(Muchos)?\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g)) {
       const tpl = /["'](com_[a-z0-9_]+|dm_message)["']/.exec(m[2])?.[1];

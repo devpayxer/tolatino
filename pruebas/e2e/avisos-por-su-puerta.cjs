@@ -1,6 +1,6 @@
 // 23 dic · Seguridad · S-78 · Por dónde y con qué sale cada aviso, con las funciones reales del servidor (pruebas/lib/ts-servidor.cjs) y la base local.
 // Todo corre dentro de UNA transacción que se deshace al final. Los proveedores (Apple, Google, navegador) son dobles que anotan lo que reciben.
-//   1. la etiqueta de cada push;   2. STOP y START;   3. la Comunidad «al teléfono»;   4. «Me sirvió» y el seguidor nuevo con bloqueos y silencios.
+//   1. la etiqueta de cada push;   2. STOP y START (su hora, su confirmación, los códigos, quien pide para otro teléfono);   3. la Comunidad «al teléfono»;   4. «Me sirvió» y el seguidor nuevo con bloqueos y silencios.
 // Con PUERTA_REF=<commit> corre el código de ese commit (para ver el antes).
 const ENT = require('../lib/entorno.cjs');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
@@ -13,7 +13,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
 (async () => {
   const cli = new Client({ connectionString: ENT.DBURL }); await cli.connect();
   let n = 0, rota = false;
-  const q = (t, v) => (rota && /compa_canal_consent/.test(typeof t === 'string' ? t : t.text) ? Promise.reject(new Error('la base no contesta')) : cli.query(typeof t === 'string' ? t.replace("cfg_int('com_resumen_hora')", '0') : t, v)); // el resumen, a cualquier hora
+  const q = (t, v) => (rota && /compa_canal_consent|sms_en_baja|compa_canal_en_baja/.test(typeof t === 'string' ? t : t.text) ? Promise.reject(new Error('la base no contesta')) : cli.query(typeof t === 'string' ? t.replace("cfg_int('com_resumen_hora')", '0') : t, v)); // el resumen, a cualquier hora
   const cx = () => { const pila = []; return { release() {}, query: (t, v) => {
     if (/^begin/.test(t)) { pila.push(`ap${++n}`); return cli.query(`savepoint ${pila.at(-1)}`); }
     if (t === 'commit') return cli.query(`release savepoint ${pila.pop()}`);
@@ -31,6 +31,10 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
   const app = (rel) => cargarApp(rel, { 'apps/web/lib/db.ts': DB, [`${P}llaves.ts`]: LL, [`${P}apns.ts`]: APNS, [`${P}fcm.ts`]: FCM, [`${P}webpush.ts`]: WEB,
     'apps/web/lib/compa/ayuda-indice.ts': {}, 'next/headers': { cookies: async () => ({ get: () => undefined }), headers: async () => new Map() }, 'next/cache': { unstable_cache: (f) => f, revalidateTag() {}, revalidatePath() {} } }, O);
   const q1 = async (t, v) => Object.values((await cli.query(t, v)).rows[0] ?? {})[0];
+  // El tope al día aguanta peticiones a la vez: ocho conexiones, ocho números distintos (fuera de la transacción; su fila se quita).
+  { const clave = `s78-${process.pid}-${Date.now()}`, L = await Promise.all(Array.from({ length: 8 }, async () => { const x = new Client({ connectionString: ENT.DBURL }); await x.connect(); return x; }));
+    const v = await Promise.all(L.map((x) => x.query(`select tope_sumar('codigo_baja', $1, 86400) as n`, [clave]).then((r) => r.rows[0].n))); await Promise.all(L.map((x) => x.end()));
+    await cli.query(`delete from rate_counters where key_hash = $1`, [clave]); ok(v.sort((a, b) => a - b).join() === '1,2,3,4,5,6,7,8', 'el tope al día: ocho a la vez, ninguno toma el lugar de otro'); }
   await cli.query('begin');
   try {
     const A = app('apps/web/lib/avisos.ts'), C = app(`${P}cola.ts`), S = app('apps/web/lib/sms/index.ts'), F = app('apps/web/lib/cifrado.ts');
@@ -84,7 +88,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
 
     console.log('2 · STOP y START');
     const t1 = `+1${telLibre()}`, h = F.huella(t1);
-    const dice = (accion, biz = null, hash = h) => cli.query(`insert into compa_canal_consent (phone_hash, channel, business_id, action, via) values ($1, 'sms', $2, $3, 'mensaje')`, [hash, biz, accion]);
+    const dice = (accion, biz = null, hash = h) => cli.query(`insert into compa_canal_consent (phone_hash, channel, business_id, action, via, hora) values ($1, 'sms', $2, $3, 'mensaje', clock_timestamp())`, [hash, biz, accion]);
     const fila = async (id) => (await cli.query(`select status, error_code, attempts from sms_outbox where id = $1::bigint`, [id])).rows[0];
     const manda = (origen = { kind: 'telefono', id: 'x' }, tel = t1) => S.enviarSms({ tel, texto: 'Hola', tpl: null, origen, ciudad: 'hzl' });
     ok(['enviado', 'entregado'].includes((await manda())?.estado), 'sin STOP, sale');
@@ -106,8 +110,10 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
     ok((await S.intentar(c1)) === 'baja' && (await fila(c1)).attempts === 0, 'lo que esperaba en la cola tampoco sale'); ok(['enviado', 'entregado'].includes(await S.intentar(c2)), 'el código propio que esperaba, sí');
     // La base no contesta: no sale y no se gasta.
     await dice('start'); const c3 = await pend(['telefono', 'x']), antes = await q1(`select count(*)::int from sms_outbox`); rota = true;
-    ok((await manda()) === null && (await S.intentar(c3)) === 'pendiente', 'si la baja no se puede leer, no sale'); ok(['enviado', 'entregado'].includes((await SC.smsCodigo(t1, '123456', 5, 'es', 'cuenta'))?.estado), 'salvo el código propio'); rota = false;
-    ok((await fila(c3)).status === 'pendiente' && (await q1(`select count(*)::int from sms_outbox`)) === antes + 1, 'y lo que esperaba sigue esperando');
+    const rr = await manda(), rc = [await SC.smsCodigo(t1, '123456', 5, 'es', 'cuenta'), await SC.smsCodigo(t1, '123456', 5, 'es', 'reclamo')], ri = await S.intentar(c3); rota = false;
+    ok(rr?.estado === 'pendiente' && !!rr.id && (await fila(rr.id)).attempts === 0 && ri === 'pendiente', 'si la baja no se puede leer, no sale y queda en la cola');
+    ok(rc.every((x) => x === null) && (await q1(`select count(*)::int from sms_outbox`)) === antes + 1, 'un código no espera en la cola: se pide otra vez');
+    ok((await fila(c3)).status === 'pendiente' && ['enviado', 'entregado'].includes(await S.intentar(rr.id)), 'cuando se puede leer, lo que esperaba sale');
     // El aviso de una cuenta dice «baja» y queda en la campana.
     const v = await persona(t1); await dice('stop', normal);
     const smsTpl = await q1(`select key from notif_templates where sms and not sms_promo and grp = 'tx' and pref is null and sms_mode = 'sin_push' order by key limit 1`);
@@ -117,6 +123,58 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
     const entra = async (texto) => { const e = await K.recibir({ proveedor: 'sim', canal: 'sms', id: `ap-${Date.now()}-${++m}`, de: t2, para: '+15705550100', texto, media: false, hora: new Date() }); return K.procesar(e.id); };
     ok((await entra('STOP')) === 'baja' && (await manda(undefined, t2))?.estado === 'baja', 'un STOP a un número fuera de la lista se anota');
     ok((await entra('START')) === 'alta' && ['enviado', 'entregado'].includes((await manda(undefined, t2))?.estado), 'y su START la quita');
+
+    // La hora del mensaje, no el orden en que se procesa.
+    const hace = (min) => new Date(Date.now() - min * 60000), t4 = () => `+1${telLibre()}`;
+    const llega = async (tel, texto, hora, para = '+15705550100') => K.recibir({ proveedor: 'sim', canal: 'sms', id: `ap-${Date.now()}-${++m}`, de: tel, para, texto, media: false, hora }).then((e) => e.id);
+    const baja = async (tel) => (await manda(undefined, tel))?.estado === 'baja';
+    { const a = t4(), viejo = await llega(a, 'START', hace(10)); await K.procesar(await llega(a, 'STOP', hace(5))); await K.procesar(viejo); ok(await baja(a), 'un START viejo que se procesa después no quita un STOP posterior');
+      await K.procesar(await llega(a, 'START', hace(1))); ok(!(await baja(a)), 'un START posterior, sí'); await K.procesar(await llega(a, 'STOP', hace(3))); ok(!(await baja(a)), 'un STOP viejo que se procesa después no quita ese START');
+      const h1 = hace(0); await K.procesar(await llega(a, 'STOP', h1)); await K.procesar(await llega(a, 'START', h1)); ok(await baja(a), 'con la misma hora, gana STOP');
+      const b = t4(); await K.procesar(await llega(b, 'STOP', hace(5))); await K.procesar(await llega(b, 'START', null)); ok(await baja(b), 'un START sin hora no la quita');
+      const c = t4(); await K.procesar(await llega(c, 'START', new Date(Date.now() + 3600e3))); await K.procesar(await llega(c, 'STOP', new Date(Date.now() + 5))); ok(await baja(c), 'un START con la hora adelantada no tapa el STOP que sigue'); }
+
+    // La confirmación de un STOP: el proveedor «encendido» y el SMS por el simulador.
+    const adm = await q1(`select user_id::text from staff_members limit 1`), nuestro = `+1${telLibre()}`;
+    await cli.query(`insert into compa_channel_numbers (channel, provider, address, city_id, reason, added_by) select 'sms', 'telnyx', $1, 'hzl', 'prueba S-78', $2::uuid where not exists (select 1 from compa_channel_numbers where address = $1 and status = 'active')`, [nuestro, adm]);
+    const KP = { ...cargarApp('apps/web/lib/compa/canales-proveedor.ts', {}, O), hayLlaves: () => true }; let propia = 0;
+    const CF = app('apps/web/lib/config.ts'), CFG = { ...CF, valor: async (k) => (k === 'canal_stop_propia' ? propia : CF.valor(k)) };
+    const K2 = cargarApp('apps/web/lib/compa/canales.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/compa/canales-proveedor.ts': KP, 'apps/web/lib/config.ts': CFG, 'apps/web/lib/compa/ayuda-indice.ts': {},
+      'apps/web/lib/compa/interruptores.ts': { ...app('apps/web/lib/compa/interruptores.ts'), canalEncendido: async () => true }, 'next/headers': { cookies: async () => ({ get: () => undefined }), headers: async () => new Map() }, 'next/cache': { unstable_cache: (f) => f, revalidateTag() {}, revalidatePath() {} } }, O);
+    const confs = async (tel) => (await cli.query(`select o.status, x.status as sms, x.max_attempts as max from compa_outbound o left join sms_outbox x on x.id = o.sms_id where o.to_hash = $1 and o.kind = 'baja'`, [F.huella(tel)])).rows;
+    ok((await q1(`select def::int from config_keys where key = 'canal_stop_propia'`)) === 0, 'de fábrica, la confirmación la manda Telnyx');
+    { const a = t4(); ok((await K2.procesar(await llega(a, 'STOP', hace(2), nuestro))) === 'baja' && !(await confs(a)).length, 'con Telnyx, nosotros no mandamos ninguna'); }
+    propia = 1; const a = t4(), e1 = await llega(a, 'STOP', hace(2), nuestro); await K2.procesar(e1);
+    let cs = await confs(a); ok(cs.length === 1 && cs[0].status !== 'fallo' && ['enviado', 'entregado'].includes(cs[0].sms) && cs[0].max === 1, `con la nuestra, sale una (${JSON.stringify(cs)})`);
+    await cli.query(`set local session_replication_role = replica`); await cli.query(`update compa_inbound set estado = 'procesando', attempts = 1, received_at = now() - interval '6 minutes' where id = $1::bigint`, [e1]); await cli.query(`set local session_replication_role = origin`);
+    await K2.procesar(e1); ok((await confs(a)).length === 1 && (await q1(`select count(*)::int from compa_canal_consent where inbound_id = $1::bigint`, [e1])) === 1, 'un reintento de la misma entrada no anota ni manda otra');
+    await K2.procesar(await llega(a, 'STOP', hace(1), nuestro)); ok((await confs(a)).length === 1, 'un segundo STOP estando ya de baja, tampoco');
+    ok((await manda({ kind: 'compa', id: `confirma_stop:${e1}` }, a))?.estado === 'baja' && (await manda({ kind: 'compa', id: 'confirma_stop:999999999' }, a))?.estado === 'baja' && (await manda({ kind: 'telefono', id: `confirma_stop:${e1}` }, a))?.estado === 'baja', 'la excepción no sirve dos veces, ni para otra entrada, ni para otro SMS');
+    // Lo que se corta por STOP no es un fallo.
+    { const b = t4(); await K2.procesar(await llega(b, 'STOP', hace(2), nuestro)); const antesF = (await S.entregaSms([], null)).kpi, r = await manda(undefined, b), k = (await S.entregaSms([], null));
+      ok(r.estado === 'baja' && k.kpi.fallidos === antesF.fallidos && k.kpi.bajas === antesF.bajas + 1 && k.filas.find((x) => x.id === r.id)?.estado === 'baja', 'en la entrega de SMS cuenta como STOP, no como fallido');
+      const num = (await cli.query(`select id::text, channel, provider, address, business_id, city_id from compa_channel_numbers where address = $1`, [nuestro])).rows[0];
+      ok((await K2.enviar({ inboundId: null, n: num, tel: b, hash: F.huella(b), ciudad: 'hzl', kind: 'respuesta', texto: 'Hola' })) === 'baja', 'una respuesta de El Compa a ese teléfono queda «baja»'); }
+
+    // El código: el propio, con tope al día; el de un número nuevo, no.
+    const CU = app('apps/web/lib/cuenta.ts'), PF = app('apps/web/lib/perfil.ts'), pasan = (tel) => cli.query(`update otp_codes set created_at = created_at - interval '3 hours' where phone = $1`, [tel]);
+    const codigo = async (f, tel) => { try { await f(); return 'ok'; } catch (e) { return e.codigo ?? String(e.message); } finally { await pasan(tel); } };
+    const de1 = t4(); await K.procesar(await llega(de1, 'STOP', hace(2))); const vs = []; for (let i = 0; i < 6; i++) vs.push(await codigo(() => CU.pedirCodigo(de1), de1));
+    ok(vs.slice(0, 5).every((x) => x === 'ok') && vs[5] === 'demasiados_dia', `a un teléfono de baja, cinco códigos al día (${vs.join(' ')})`);
+    const de0 = t4(), v0 = []; for (let i = 0; i < 6; i++) v0.push(await codigo(() => CU.pedirCodigo(de0), de0)); ok(v0.every((x) => x === 'ok'), 'a los demás no les cambia nada');
+    const yo = await persona(), U = { id: yo.id, phone: yo.tel, lang: 'es' }, de2 = t4(); await K.procesar(await llega(de2, 'STOP', hace(2)));
+    const cn = await PF.codigoTelNuevo(U, de2.slice(2)); ok(cn.ok === false && /START/.test(cn.msg.es) && /START/.test(cn.msg.en) && !(await q1(`select count(*)::int from otp_codes where phone = $1`, [de2])), 'cambiar a un número de baja: no manda el código y lo dice');
+    ok((await SC.smsCodigo(de2, '123456', 5, 'es', 'nuevo'))?.estado === 'baja', 'y aunque se pidiera, no sale');
+    const B = app('apps/web/lib/sms/baja.ts'); let vt; for (let i = 0; i < 12; i++) vt = await B.mirarBaja(yo.id, i < 11 ? t4() : de2, 10); ok(vt === 'baja' && (await B.mirarBaja(yo.id, t4(), 10)) === 'tope', 'de otros números se dice hasta diez al día; el mismo otra vez no cuenta');
+    ok((await codigo(() => CU.codigoReclamo(de2), de2)) === 'de_baja', 'el reclamo de un negocio a un teléfono de baja lo dice');
+    // La alerta al número viejo.
+    { const w1 = await persona(); await K.procesar(await llega(w1.tel, 'STOP', hace(2))); const nu = t4(), c = await PF.codigoTelNuevo({ id: w1.id, phone: w1.tel, lang: 'es' }, nu.slice(2));
+      const r = await PF.cambiarTelefono({ id: w1.id, phone: w1.tel, lang: 'es' }, nu.slice(2), c.codigoPrueba); const x = (await cli.query(`select sms_status, body from notifications where user_id = $1 and tpl = 'cuenta_tel_cambio'`, [w1.id])).rows;
+      ok(r.ok && x.length === 1 && x[0].body.includes(nu.slice(-4)) && x[0].sms_status === 'apagado', 'cambió el teléfono y el viejo está de baja: la alerta queda en la campana'); }
+    // Mandao: se dice, con el tope de sus links.
+    { const MA = app('apps/web/lib/mandao-avisos.ts'), z = await persona(), r = await MA.avisoDeBaja(z.id, [{ nombre: 'Rosa Gómez', telefono: de2 }]), s = await MA.avisoDeBaja(z.id, [{ nombre: 'Ana', telefono: t4() }]);
+      ok(/^Rosa pidió no recibir/.test(r.aviso?.es ?? '') && /START/.test(r.aviso.en) && s.aviso === null, 'Mandao dice que a esa persona no le llega nada, con lo de START');
+      let u2; for (let i = 0; i < 12; i++) u2 = await MA.avisoDeBaja(z.id, [{ nombre: 'Ana', telefono: t4() }]); ok('no' in u2 && u2.tope, 'y no sirve para averiguar números en masa'); }
 
     console.log('3 · La Comunidad «al teléfono»');
     const g = await persona(); await telefono(g.id, 'apns');

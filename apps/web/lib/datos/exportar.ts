@@ -299,6 +299,7 @@ export async function pedirCodigoArchivo(tel: string): Promise<ResExp> {
   catch (e) {
     const k = e instanceof ErrorCuenta ? e.codigo : "";
     return k === "espera" ? no("Espera un momento para pedir otro código.", "Wait a moment to ask for another code.")
+      : k === "demasiados_dia" ? no("Hoy ya se pidieron muchos códigos para este número. Prueba mañana.", "Too many codes were requested for this number today. Try tomorrow.")
       : k === "demasiados" ? no("Demasiados intentos. Pide un código nuevo en un rato.", "Too many tries. Ask for a new code in a while.")
       : no("No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later.");
   }

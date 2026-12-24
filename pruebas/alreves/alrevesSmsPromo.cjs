@@ -67,8 +67,8 @@ const casos = [
   [G, 'el estado de Pedir reseña supone el SMS', 'apps/web/lib/resena-pedir.ts', "select not sms_promo_cortado('resena_pedir') as sms,", 'select true as sms,', true],
   // Controles: no deben caer.
   [G, 'control: un comentario más en lib/sms', S, 'import { simularEnvio } from "./simulador";', 'import { simularEnvio } from "./simulador"; // control', false],
-  [G, 'control: El Compa sigue sin plantilla (contesta a quien escribió)', 'apps/web/lib/compa/canales.ts', 'const s = await enviarSms({ tel: o.tel, texto, origen: { kind: "compa", id }, ciudad: o.ciudad, de: o.n.address });',
-    'const s = await enviarSms({ tel: o.tel, texto, origen: { kind: "compa", id }, ciudad: o.ciudad, de: o.n.address }); // control', false],
+  [G, 'control: El Compa sigue sin plantilla (contesta a quien escribió)', 'apps/web/lib/compa/canales.ts', 'const s = await enviarSms({ tel: o.tel, texto, origen: { kind: "compa", id: conf ? `${CONFIRMA_STOP}:${o.inboundId}` : id }, ciudad: o.ciudad, de: o.n.address, venceSeg: conf ? 300 : null });',
+    'const s = await enviarSms({ tel: o.tel, texto, origen: { kind: "compa", id: conf ? `${CONFIRMA_STOP}:${o.inboundId}` : id }, ciudad: o.ciudad, de: o.n.address, venceSeg: conf ? 300 : null }); // control', false],
 ];
 const correr = (g) => {
   try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }

@@ -36,7 +36,7 @@ Versión: 11 nov 2026. Audiencia: vecino. Tema: cuenta._
 | Saliste de tu cuenta en un teléfono | Ese teléfono deja de recibir tus avisos al instante. |
 | Bloqueaste los avisos en el teléfono | Mi cuenta te dice dónde volver a permitirlos (en la app, «Abrir Ajustes»). |
 | «No están disponibles aquí» | El navegador no puede recibirlos (por ejemplo, sin conexión segura https, o el iPhone sin la web en la pantalla de inicio). Te llegan en la campana y por texto. |
-| Respondiste STOP a un mensaje nuestro | No te mandamos **ningún** texto más, tampoco el link de un Mandao. Solo te llega el código que tú mismo pides para entrar o para tu cuenta. Los avisos push y la campana siguen. Para volver a recibir textos, responde **START** a ese mismo número. |
+| Respondiste STOP a un mensaje nuestro | No te mandamos **ningún** texto más, tampoco el link de un Mandao. Solo te llega el código que tú mismo pides para entrar o para tu cuenta (hasta 5 al día) y, una sola vez, la confirmación de tu STOP. Los avisos push y la campana siguen. Para volver a recibir textos, responde **START** a ese mismo número. |
 
 ## Preguntas frecuentes
 **¿Me cobran algo?** No. Los avisos son gratis.
@@ -82,7 +82,7 @@ anterior). De Salud, Soporte y tu cuenta, ni eso: solo que tienes un aviso nuevo
 | You signed out on a phone | That phone stops receiving your notifications at once. |
 | You blocked notifications on the phone | My account tells you where to allow them again (in the app, «Open Settings»). |
 | «Not available here» | This browser cannot receive them (for example without a secure https connection, or iPhone without the web on the home screen). You get them in the bell and by text. |
-| You replied STOP to one of our texts | We send you **no** more texts, not even a Mandao link. You only get the code you ask for yourself to sign in or for your account. Push notifications and the bell continue. To get texts again, reply **START** to that same number. |
+| You replied STOP to one of our texts | We send you **no** more texts, not even a Mandao link. You only get the code you ask for yourself to sign in or for your account (up to 5 a day) and, one time only, the confirmation of your STOP. Push notifications and the bell continue. To get texts again, reply **START** to that same number. |
 
 ### FAQ
 **Does it cost anything?** No. Notifications are free.

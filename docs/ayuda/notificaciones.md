@@ -101,7 +101,7 @@ dice el horario del equipo («El equipo atiende lunes a viernes, de 9 AM a 6 PM�
   lo entrega, se vuelve a intentar solo, con una espera que crece; si tu número es inválido o pediste STOP, no se insiste. Un código para entrar no se
   reintenta si ya venció: pide otro.
 - **STOP:** respondes STOP a un SMS nuestro y no te llega ninguno más, de ningún número de To'Latino (la campana y el push siguen). Solo sale el código
-  que tú mismo pides para entrar o para tu cuenta. Para volver, responde START a ese mismo número.
+  que tú mismo pides para entrar o para tu cuenta (hasta 5 al día) y una sola confirmación de tu STOP. Para volver, responde START a ese mismo número.
 - **Correo:** «Resumen semanal del barrio» (Mi cuenta › Avisos › Correo, apagado de fábrica): los lunes, los negocios nuevos y lo que viene en tu
   ciudad. Las campañas por correo traen «Darme de baja» al pie y el botón de baja de tu correo (Gmail, Yahoo) funciona con un toque.
 
@@ -217,7 +217,7 @@ Right there it states the team's hours ("The team is available Monday to Friday,
   deliver it, it is retried by itself, with a wait that grows; if your number is invalid or you asked STOP, it is not pushed. A sign-in code is
   not retried if it already expired: ask for another one.
 - **STOP:** you reply STOP to one of our texts and you get no more, from any To'Latino number (the bell and push keep working). Only the code you ask for
-  yourself, to sign in or for your account, goes out. To come back, reply START to that same number.
+  yourself, to sign in or for your account, goes out (up to 5 a day), plus a single confirmation of your STOP. To come back, reply START to that same number.
 - **Email:** "Weekly neighborhood digest" (My account › Notifications › Email, off by default): on Mondays, the new businesses and what is coming in
   your city. Email campaigns carry "Unsubscribe" at the bottom and your mail app's unsubscribe button (Gmail, Yahoo) works with one tap.
 
