@@ -378,7 +378,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const [eid = "", fver = null] = ruta.det?.startsWith("evt:") ? ruta.det.slice(4).replace(/^(edit|pat):/, "").split("@") : ruta.det?.startsWith("door:") ? ruta.det.slice(5).replace(/\.(reglas|vivo|historial|mesas|cierre)$/, "").split("@") : [""];
     const [lista0, formatos, generos, org, cfg, fee, b, mod, quien] = await Promise.all([
       E.eventosDelNegocio(d.id), E.formatosDe(d.cat, d.id), E.generos(), E.organizadorDe(d.id), valores("evt_revision_h", "evt_fotos_max", "evt_dias_adelante", "evt_fechas_max", "evt_dias_seguidos_max", "evt_pago_dia", "pagos_banco_dia"),
-      db().query<{ bp: number; fixed: number }>(`select rate_bp as bp, fixed_cents as fixed from fee_rules where kind = 'bol' and effective_from <= now() order by effective_from desc, id desc limit 1`),
+      db().query<{ bp: number; fixed: number }>(`select rate_bp as bp, fixed_cents as fixed from fee_rules where kind = 'bol' and effective_from <= now() and voided_at is null order by effective_from desc, id desc limit 1`),
       db().query<{ dir: string | null }>(`select address as dir from businesses where id = $1`, [d.id]),
       // 6b · El módulo Eventos: si su categoría lo admite, si está encendido y si To'Latino lo pausó (con el motivo).
       db().query<{ aplica: boolean; on: boolean; pausa: string | null }>(

@@ -81,11 +81,13 @@ export async function vistaReclamos(s: Staff, cur: string | null) {
   return { reclamos: rec.rows, sinDueno: filas, sinDuenoTotal: total.rows[0]?.n ?? 0, siguiente: hay ? filas[filas.length - 1]!.sk : null };
 }
 
-/* Los cambios sensibles pendientes de un negocio (su 360°): para no pedir dos veces lo mismo y decir «en la cola». */
-export async function cambiosPendientes(id: string) {
-  return (await db().query<{ id: string; type: string; caso: string | null }>(
-    `select x.id, x.type, (select q.id::text from queue_items q where q.subject_kind = 'sensitive_change' and q.subject_id = x.id and q.status = 'open' limit 1) as caso
-       from sensitive_changes x where x.target_kind = 'business' and x.status = 'pending' and (x.target_id = $1 or x.payload->>'dup' = $1) order by x.created_at`, [id])).rows;
+/* Los cambios sensibles pendientes de un negocio (su 360°): para no pedir dos veces lo mismo y decir «en la cola». `retira` (ADM-20): lo pidió esta persona y lo puede
+   retirar desde aquí (la misma regla que retirarCambio, también sobre su propio negocio: retirar solo deshace). */
+export async function cambiosPendientes(s: Staff, id: string) {
+  return (await db().query<{ id: string; type: string; caso: string | null; retira: boolean }>(
+    `select x.id, x.type, (select q.id::text from queue_items q where q.subject_kind = 'sensitive_change' and q.subject_id = x.id and q.status = 'open' limit 1) as caso,
+              $2::boolean and cuenta_que_queda(x.requested_by) = cuenta_que_queda($3::uuid) as retira
+       from sensitive_changes x where x.target_kind = 'business' and x.status = 'pending' and (x.target_id = $1 or x.payload->>'dup' = $1) order by x.created_at`, [id, s.puede("neg", "editar"), s.id])).rows;
 }
 
 /* Las 17 categorías (para «Cambiar categoría»). */

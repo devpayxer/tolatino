@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada, llaveDentro, otroMonto } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
@@ -7,7 +8,7 @@ import { SIN_RESPUESTA, VIEJO } from "./cobro-fuera";
 import { pasarela } from "./pagos/pasarela";
 import { pideVerificar } from "./pagos/verificacion";
 import { esSuNegocio, esSuPersona } from "./su-persona";
-import { ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* 9w-2 · El dinero del repartidor independiente (decisiones AZ y BA, 3 dic; plan repartidor-envios-mandao.md §2.5 y §3; migración 0269). Sin pantallas:
@@ -446,7 +447,11 @@ export async function intencionDevolucionTramo(c: PoolClient, s: Staff | Devuelv
   }
   const ya = (await c.query<{ id: string; pi: string; estado: string; ciudad: string; monto: number }>(
     `select r.id::text, c.pi, r.status as estado, r.city_id as ciudad, r.amount_cents as monto from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.idem_key = $1 and r.charge_id = $2::bigint`, [idem, cobro])).rows[0];
-  if (ya) return ya;
+  // Seguridad · S-65 · la misma llave con otro monto no es la misma devolución
+  if (ya) return centavos !== "resto" && centavos !== Number(ya.monto) ? { ok: false, msg: otroMonto(Number(ya.monto)) } : ya;
+  const lla = llaveDentro(idem), de = lla?.clase === "devolucion_tramo" ? cobro : null; // al cancelar el envío, su número lo mira cancelarEnvioEquipo
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { equipo: s.id }); // Seguridad · S-65 · la llave tiene RLS
+  if (lla) { const cb = await llaveCambiada(c, s.id, lla.clave, lla.clase, de); if (cb) return { ok: false, msg: cb }; }
   // Seguridad · S-65
   if (visto !== undefined && visto !== Number(t.resto)) return { ok: false, msg: (await import("./cobros")).yaDevuelto(visto - Number(t.resto)) };
   const monto = centavos === "resto" ? Number(t.resto) : centavos;
@@ -454,6 +459,7 @@ export async function intencionDevolucionTramo(c: PoolClient, s: Staff | Devuelv
   const ins = (await c.query<{ id: string; ciudad: string }>(
     `insert into leg_charge_refunds (charge_id, city_id, amount_cents, reason, idem_key, created_by) values ($1::bigint, null, $2, $3, $4, $5::uuid)
      on conflict (idem_key) do nothing returning id::text, city_id as ciudad`, [cobro, monto, m, idem, s.id])).rows[0];
+  if (ins && lla?.clase === "devolucion_tramo") await cerrarLlave(c, s.id, lla.clave, lla.clase, de, { ref: `leg_charge_refunds:${ins.id}`, monto }); // Seguridad · S-65
   // La auditoría, en la transacción de quien llama: el equipo como «staff» (auditar); el negocio como «user», con su negocio.
   if ("devuelveNegocio" in s) {
     if (ins) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('user', $1, 'repartidor.devolver_tramo', 'leg_charge', $2, $3, null, $4::jsonb, $5)`,
@@ -712,11 +718,14 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
   // reclamos a la vez no suman de más). Un reintento con la misma llave sigue siendo el mismo asiento (on conflict) y no vuelve a contar. «reclamado» es lo
   // reclamado de ESE tramo (los asientos clawback, en positivo), no un saldo: el saldo sigue saliendo de la base (guardián saldoEsElLibro).
   if (!(await esDeSuCiudad(s, x.repartidor))) return no("Ese repartidor no es de una ciudad tuya.", "That driver isn't in one of your cities.");
+  const suya = x.llave.replace(/^adm-/, ""), clase = x.clase === "clawback" ? "reclamo_rep" as const : "ajuste_rep" as const; // Seguridad · S-65 · la acción le pone «adm-» delante
   try {
     const r = await tx(async (c) => {
       if (await esSuPersona(c, s.id, x.repartidor)) return "suyo" as const;
       // Seguridad · S-65
       if (x.visto !== undefined) await c.query(`select pg_advisory_xact_lock(hashtext('asiento-equipo:' || $1::text))`, [x.repartidor]);
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { equipo: s.id }); // Seguridad · S-65 · la llave tiene RLS
+      { const cb = await llaveCambiada(c, s.id, suya, clase, x.repartidor); if (cb) return { cambio: cb }; }
       if (x.clase === "clawback") {
         await c.query(`select pg_advisory_xact_lock(hashtext('reclamo:' || $1::text))`, [String(x.tramo)]);
         const t = (await c.query<{ ganado: number; reclamado: number; repetido: boolean }>(
@@ -752,6 +761,7 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
           if (!p) return "noRep" as const;
           await auditar(c, { actor: s.id, action: "repartidor.ajuste_pedido", targetKind: "user", targetId: x.repartidor, city: p.ciudad,
             after: { monto: usd(x.centavos), pedido: p.id, tope: usd(t.tope), usado: usd(t.usado) }, reason: m });
+          await cerrarLlave(c, s.id, suya, clase, x.repartidor, { monto: Math.abs(x.centavos) }); // Seguridad · S-65
           return { porAprobar: true as const, nuevo: { id: p.id, ciudad: p.ciudad } };
         }
       }
@@ -767,6 +777,7 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
       else if (!(await c.query(
         `select 1 from driver_ledger l where l.idempotency_key = $1 and l.user_id = $2::uuid and l.kind = $3 and l.amount_cents = $4 and l.leg_id is not distinct from $5::bigint and l.created_by = $6::uuid`,
         [`equipo:${x.llave}`, x.repartidor, x.clase, x.centavos, x.tramo == null ? null : String(x.tramo), s.id])).rowCount) return "otraLlave" as const;
+      await cerrarLlave(c, s.id, suya, clase, x.repartidor, { monto: Math.abs(x.centavos) }); // Seguridad · S-65
       return "ok" as const;
     });
     if (r === "suyo") return no("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it.");

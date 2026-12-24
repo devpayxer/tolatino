@@ -13,10 +13,11 @@
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import type { ModoTarjeta } from "../MetodoPago";
 import { Verificacion, type VerificarT } from "../Verificacion";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { pedirLlave } from "../../llave/acciones";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button } = UI as unknown as Record<"Button", ComponentType<any>>;
@@ -24,6 +25,9 @@ export function VerificarCobro({ es, v, estado, negocio, rentaNum, planNum, patH
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [abierta, setAbierta] = useState(estado === "pendiente"), [listo, setListo] = useState(estado === "verificada");
+  // Seguridad · S-65 · Aquí ya leyó que el día de más quedó hecho: su renta no se lo vuelve a decir, y puede pedir otro.
+  const diaVisto = listo && v.que === "dia" ? rentaNum : null;
+  useEffect(() => { if (diaVisto) void pedirLlave("renta_dia", diaVisto, { otro: true }).catch(() => undefined); }, [diaVisto]);
   const plan = rentaNum ? `/renta/${rentaNum}` : planNum ? `/plan/${planNum}` : patHref ? patHref : negocio ? `/panel/${negocio}/cobros/plan` : "/cuenta";
   const t = v.que === "patrocinio" ? (listo ? [E2("Listo: tu banco lo confirmó", "Done: your bank confirmed it"), E2("La renovación de tu patrocinio quedó cobrada. En tu panel ves hasta cuándo sales en Patrocinados; te llega el aviso.", "Your sponsorship renewal went through. Your dashboard shows until when you show in Sponsored; you will get the notice.")]
     : estado === "pendiente" ? [E2("Tu banco pide confirmar la renovación de tu patrocinio", "Your bank asks you to confirm your sponsorship renewal"), E2("Confírmalo con tu banco para que tu patrocinio se renueve. Mientras tanto no sales en Patrocinados; si no lo confirmas, no se cobra nada y el patrocinio no se renueva.", "Confirm it with your bank so your sponsorship renews. Until then you do not show in Sponsored; if you do not confirm, nothing is charged and the sponsorship does not renew.")]

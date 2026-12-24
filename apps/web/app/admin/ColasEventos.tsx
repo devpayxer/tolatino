@@ -10,6 +10,7 @@ import { EVT_NO, diaCorto, dinero, hora, type BorradorEvt, repL } from "@/lib/ev
 import { evtCasoCancela, evtDecidir, evtOcultar, evtOrganizador, liqRetener, liqSoltar } from "./acciones-eventos";
 import type { Confirmar } from "./Colas";
 import type { ResAdm } from "./acciones-colas";
+import { horaAdmin } from "@/lib/hora-admin";
 
 /* 9f-4 · E2(español, English) según el idioma de la persona del equipo (quien llama lo pasa con useE2()); sin él, español. */
 type EF = (es: string, en: string) => string;
@@ -17,7 +18,7 @@ const ES: EF = (es) => es;
 const esEn = (E2: EF) => E2("", "x") === "x";
 type Acc = { l: string; v?: string; icon?: string; off?: boolean; onClick: () => void };
 type Ctx = { setConf: (c: Confirmar) => void; abrir: (h: string) => void; negocio: (id: string) => void; puede: { aprobar: boolean; retirar: boolean }; E2?: EF };
-const fecha = (d: string, en = false) => new Date(d).toLocaleString(en ? "en-US" : "es-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+const fecha = (d: string, en = false) => horaAdmin(d, en);
 const ENTRADA = (E2: EF): Record<string, string> => ({ free: E2("Entrada libre · sin lista", "Free entry · no list"), rsvp: E2("Gratis con RSVP", "Free with RSVP"), tickets: E2("Boletos", "Tickets") });
 const CAMPO = (E2: EF): Record<string, string> => ({
   dia: E2("Día", "Day"), h0: E2("Empieza", "Starts"), h1: E2("Termina", "Ends"), puertas: E2("Puertas", "Doors"), donde: E2("Dónde", "Where"),

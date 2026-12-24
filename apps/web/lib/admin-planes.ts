@@ -30,7 +30,7 @@ export async function datosPlanes(s: Staff, tab: TabPlan, est: string | null) {
         order by case x.status when 'past_due' then 0 when 'trial' then 1 when 'canceling' then 2 when 'active' then 3 when 'courtesy' then 4 else 5 end, x.updated_at desc limit 200`, [s.cities, est]) : Promise.resolve({ rows: [] as FilaSub[] }),
     tab === "fees" ? db().query<{ id: string; kind: string; rate_bp: number; fixed_cents: number; desde: string; vigente: boolean; reason: string | null }>(
       `select f.id::text, f.kind, f.rate_bp, f.fixed_cents, to_char(f.effective_from at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde, f.effective_from <= now() as vigente, f.reason
-         from fee_rules f where f.effective_from > now() or f.id in (select distinct on (kind) id from fee_rules where effective_from <= now() order by kind, effective_from desc, id desc)
+         from fee_rules f where f.voided_at is null and (f.effective_from > now() or f.id in (select distinct on (kind) id from fee_rules where effective_from <= now() and voided_at is null order by kind, effective_from desc, id desc))
         order by f.kind, f.effective_from`) : Promise.resolve({ rows: [] }),
   ]);
   const x = k.rows[0]!, precio = Math.round(PRECIO_PRO * 100);

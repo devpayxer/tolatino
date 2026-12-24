@@ -7,6 +7,7 @@ import { db, tx } from "./db";
 import { motivoBi, sinPunto } from "./motivos-plantilla";
 import { entornoActual, MODO_SMS, secretoAuth } from "./entorno";
 import { cookieSegura } from "@/lib/cookie-segura";
+import { fechaEn } from "@/lib/zona";
 
 /* Cuenta: teléfono verificado con código de 6 números, sesión persistente por dispositivo (decisión E).
    Seguridad: el código y el token solo se guardan como huella; límites de intentos por teléfono y por IP;
@@ -40,7 +41,7 @@ export async function dispositivo(crear: boolean): Promise<string | null> {
   jar.set("tl_dev", n, { path: "/", maxAge: 5 * 365 * 86400, sameSite: "lax", httpOnly: true, secure: await cookieSegura() });
   return n;
 }
-const fechaCorta = (d: string | Date, en = false) => new Date(d).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "long", year: "numeric", timeZone: "America/New_York" });
+const fechaCorta = (d: string | Date, tz: string, en = false) => fechaEn(d, !en, tz, { day: "numeric", month: "long", year: "numeric" });
 
 /* (570) 555-0134 → +15705550134. Solo EE. UU. por ahora (+1, área 2–9). */
 export function normalizarTelefono(entrada: string): string | null {
@@ -221,13 +222,14 @@ export async function abrirSesionEn(c: import("pg").PoolClient, ctx: { dev: stri
   if (["suspended", "banned", "deleted_pending", "deleted", "merged"].includes(user.status)) {
     const sx = (await c.query<{ id: string; reason: string }>(
       `select id::text, reason from sanctions where target_kind = 'user' and target_id = $1::text and lifted_at is null and kind in ('susp14', 'ban') order by starts_at desc limit 1`, [user.id])).rows[0];
+    const tz = (await c.query<{ z: string }>(`select zona_persona($1::uuid) as z`, [user.id])).rows[0]!.z;
     const m = sx?.reason;
     const mb = m ? motivoBi(m) : null; // TAR-4 · la plantilla del equipo, en cada idioma
     const por = mb ? { es: ` Motivo: ${sinPunto(mb.es)}.`, en: ` Reason: ${sinPunto(mb.en)}.` } : { es: "", en: "" };
     const det = user.status === "suspended" && user.until
-      ? { es: `Tu cuenta está suspendida hasta el ${fechaCorta(user.until)}.${por.es}`, en: `Your account is suspended until ${fechaCorta(user.until, true)}.${por.en}` }
+      ? { es: `Tu cuenta está suspendida hasta el ${fechaCorta(user.until, tz)}.${por.es}`, en: `Your account is suspended until ${fechaCorta(user.until, tz, true)}.${por.en}` }
       : user.status === "deleted_pending" && user.delete_at
-        ? { es: `Esta cuenta se está borrando: se borra del todo el ${fechaCorta(user.delete_at)}. Si fue un error, escríbele a Soporte antes.`, en: `This account is being deleted: it is fully erased on ${fechaCorta(user.delete_at, true)}. If this is a mistake, contact Support before then.` }
+        ? { es: `Esta cuenta se está borrando: se borra del todo el ${fechaCorta(user.delete_at, tz)}. Si fue un error, escríbele a Soporte antes.`, en: `This account is being deleted: it is fully erased on ${fechaCorta(user.delete_at, tz, true)}. If this is a mistake, contact Support before then.` }
         : { es: `Esta cuenta no puede entrar.${por.es} Escríbele a Soporte.`, en: `This account can't sign in.${por.en} Contact Support.` };
     // 9n-7 · Con la suspensión o el baneo vivo, quien probó su teléfono (código por SMS) puede apelarlo desde «Entrar» (verificarCodigo).
     return { error: "cuenta_bloqueada" as const, detalle: det, ...(sx && ["suspended", "banned"].includes(user.status) && ctx.via === "codigo" ? { sancion: { uid: user.id, id: sx.id } } : {}) };

@@ -4,6 +4,7 @@ import { PanelBloques } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useE2 } from "../../../idioma-admin";
 import { MAIL_TPL } from "../../../mail-tpl";
+import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 
@@ -17,7 +18,7 @@ export function VerCorreo({ c }: { c: { id: string; tpl: string; to: string; sta
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={[
         { type: "head", eye: E2("NOTIFICACIONES · CORREO", "NOTIFICATIONS · EMAIL"), t: MAIL_TPL(E2)[c.tpl] ?? c.tpl, onBack: () => router.push("/admin/notificaciones?tab=mail"), h1: 22 },
-        { type: "kv", cols: 3, items: [{ k: E2("PARA", "TO"), v: c.to }, { k: E2("ESTADO", "STATUS"), v: EST(E2)[c.status] ?? c.status }, { k: E2("CUÁNDO", "WHEN"), v: new Date(c.at).toLocaleString(en ? "en-US" : "es-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }) }] },
+        { type: "kv", cols: 3, items: [{ k: E2("PARA", "TO"), v: c.to }, { k: E2("ESTADO", "STATUS"), v: EST(E2)[c.status] ?? c.status }, { k: E2("CUÁNDO", "WHEN"), v: horaAdmin(c.at, en, { year: "numeric" }) }] },
         { type: "note", tone: "info", icon: "lock", t: E2("Aquí se ve qué correo salió y cuándo. Lo que dice no se muestra al equipo.", "This shows which email went out and when. What it says is not shown to the team.") },
       ]} />
     </div>

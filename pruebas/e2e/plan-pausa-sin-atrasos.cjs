@@ -3,7 +3,8 @@
 //   1 la pausa que terminó: 9 vueltas, ningún cobro atrasado, el próximo en su día del mes, y el aviso a la persona y al negocio una vez
 //   2 vuelve el mismo día de su cobro: uno, no más · 3 «Pausar un mes» no se acepta con meses fijos; en uno de cada mes sí, y al volver se cobra su mes una vez
 //   4 el barrido parado: el mes que tuvo su visita se cobra una vez y los demás no; sin visita, ninguno · 5 la tarjeta que falló y se arregló: tarde no cobra lo parado; a tiempo, su mes
-//   6 un cobro ya mandado sin respuesta se termina con su llave, una vez · 7 Pro: varios meses vencidos, un cobro; un mes perdonado con servicio dado, una alerta al equipo de dinero
+//   6 un cobro ya mandado sin respuesta se termina con su llave, una vez · 8 saltar, pausar o cancelar con un mes debido · 9 una intención que nunca salió · 10 patrocinios vencidos con el barrido parado: empiezan hoy
+//   7 Pro: varios meses vencidos, un cobro; un mes perdonado con servicio dado, una alerta al equipo de dinero
 // Precondiciones: solo la base sembrada (pruebas/servir/base.sh) y DATABASE_URL; sin servidor web ni build. Todo en UNA transacción que se deshace: corre dos veces seguidas.
 // Uso: node pruebas/e2e/plan-pausa-sin-atrasos.cjs
 //   Para verla en rojo con el código de antes: PLANES_REF=<commit> node pruebas/e2e/plan-pausa-sin-atrasos.cjs (carga apps/web de ese commit con git show).
@@ -136,6 +137,68 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const c = (await v1(`select count(*)::int as n from subscription_charges where business_id = $1 and status = 'done'`, [b])).n, s = await v1(`select status as st, current_period_end > now() as vivo, current_period_end < now() + interval '32 days' as justo from subscriptions where business_id = $1`, [b]);
       ok(c === 1 && s.st === 'active' && s.vivo && s.justo, 'un solo cobro: el del mes que corre', { c, s });
       const al = await perdon(`pro:${b}:%`); ok(al.length >= 3 && al.length <= 4 && new Set(al.map((x) => x.s)).size === al.length && al.every((x) => x.monto > 0 && /Pro/.test(x.es) && /Pro/.test(x.en)), 'y una alerta por cada mes que siguió con Pro y no se cobró', al);
+    }
+    console.log('8 · Saltar, pausar o cancelar con un mes debido: su cobro falló y su visita se dio');
+    { const dc = Math.min(28, Number(mas(-9).slice(8)));
+      for (const que of ['saltar', 'pausar', 'cancelar']) {
+        const x = await plan({ next_visit_on: mas(21), next_charge_on: mas(-9), charge_day: dc, fail_count: 1, retry_on: mas(2), charges_ok: 1 }); await x.visita(mas(-7)); const s0 = await x.sub();
+        const r = await PL.planCliente(yo, x.num, que), al = await perdon(`plan:${s0.id}:%`), s = await x.sub();
+        ok(r.ok && s.cobro !== s0.cobro && (await x.pagos()) === 0 && al.length === 1 && al[0].s === `plan:${s0.id}:${s0.cobro}`, `${que}: el mes con su visita dada avisa al equipo de dinero, una vez`, { r, s0, s, al });
+        const y = await plan({ next_visit_on: mas(21), next_charge_on: mas(-9), charge_day: dc, fail_count: 1, retry_on: mas(2), charges_ok: 1 }), r2 = await PL.planCliente(yo, y.num, que);
+        ok(r2.ok && (await perdon(`plan:${(await y.sub()).id}:%`)).length === 0, `${que}: sin visita dada, nadie avisa`, r2);
+      }
+    }
+    console.log('9 · Una intención anotada que nunca salió, de un mes que ya pasó entero');
+    { const CF = L('cobro-fuera'), P0 = enMes(-3, DIA);
+      const anotada = async (x) => { const s = await x.sub(), a = await CF.anotarCobro({ kind: 'plan', ref: s.id, para: `periodo-${P0}`, op: s.op, negocio: b, ciudad: 'hzl', payer: yo, monto: 14900, fee: 0, destino: `acct_sim_${b}`, pm: PM, idem: (k) => `plan-${s.id}-${P0}-i${k}`, detalle: { meta: {}, next: P0, day: DIA } }); return a.id; };
+      const st = async (i) => (await v1(`select status as st from offsession_charges where id = $1::bigint`, [i])).st;
+      const x = await plan({ next_visit_on: mas(9), next_charge_on: P0 }), i = await anotada(x), k = llaves.length; await x.vueltas(3); let s = await x.sub();
+      ok((await st(i)) === 'failed' && (await x.pagos()) === 0 && llaves.length === k && s.cobro === prox && s.fallos === 0, 'sin visita: se suelta, no sale nada, no cuenta como fallo y el próximo cobro es en su día', { s, st: await st(i), l: llaves.slice(k) });
+      const y = await plan({ next_visit_on: mas(9), next_charge_on: P0 }); await y.visita(mas(2, P0)); const j = await anotada(y); await y.vueltas(3); s = await y.sub();
+      ok((await st(j)) === 'done' && (await y.pagos()) === 1 && s.cobro === prox, 'con su visita dada: se cobra ese mes, una vez', { s, st: await st(j), pagos: await y.pagos() });
+    }
+    console.log('10 · Los patrocinios que vencieron con el barrido parado');
+    { const PAT = L('patrocinio'), PEV = L('patrocinio-evento'), CF = L('cobro-fuera');
+      await q(`update sponsorships set status = case when status = 'reservado' then 'cancelado' else 'terminado' end, end_kind = 'admin', end_reason = 'Prueba', ended_at = now(), auto_renew = false where city_id = 'hzl' and category_id = 'NEG-HOGAR' and status in ('activo', 'reservado')`);
+      await q(`update event_sponsorships set status = case when status = 'reservado' then 'cancelado' else 'terminado' end, end_kind = 'admin', end_reason = 'Prueba', ended_at = now(), auto_renew = false where city_id = 'hzl' and status in ('activo', 'reservado')`);
+      const pmp = await tarjeta(DU), NY = `'America/New_York'`, fin7 = mas(7), unMes = (await v1(`select (($1::date + interval '1 month')::date)::text as d`, [hoy])).d; let k = 0;
+      const evento = async () => { await C.query('set local session_replication_role = replica');
+        const e = (await v1(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at) values ($1, 'hzl', $2, 'noche', '{"es":"Prueba","en":"Test"}'::jsonb, current_date + 90, 1200, 1320, 'free', 'live', now()) returning id::text`, [`pp-${RUN}-${++k}`, b])).id;
+        await q(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date, listable, status) values ($1::bigint, 'hzl', now() + interval '90 days', now() + interval '90 days 2 hours', now() + interval '90 days', current_date + 90, true, 'scheduled')`, [e]);
+        await C.query('set local session_replication_role = origin'); return e; };
+      const otroNeg = async () => { const o = `pq-${RUN}-${++k}`; await q(`insert into businesses (id, city_id, category_id, name, status, geo) values ($1, 'hzl', 'NEG-HOGAR', 'Otro', 'active', st_setsrid(st_makepoint(-75.97, 40.96), 4326)::geography)`, [o]); return o; };
+      for (const [nom, tabla, col, kind, renovar] of [['negocio', 'sponsorships', 'category_id', 'patrocinio_negocio', (i) => PAT.renovacionConsultada(i)], ['evento', 'event_sponsorships', 'event_id', 'patrocinio_evento', (i) => PEV.renovacionConsultadaEvt(i)]]) {
+        // Cada caso en su sitio (el negocio, o un evento nuevo) y terminado al acabar, para que no ocupe puesto ni se cruce con el siguiente.
+        const nuevo = async (ini, fin, dur, st = 'activo', ren = true, neg = b) => (await v1(`insert into ${tabla} (business_id, ${col}, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew)
+          values ($1, $2, 'hzl', $3::date::timestamp at time zone ${NY}, $4::date::timestamp at time zone ${NY}, $5, $6, 1500, $7, $8, $9) returning id::text`, [neg, tabla === 'sponsorships' ? 'NEG-HOGAR' : await evento(), ini, fin, dur, st, DU, pmp, ren])).id;
+        const ver = (i) => v1(`select s.status as st, s.renew_note as nota, n.id::text as nid, (n.starts_at at time zone ${NY})::date::text as a, (n.ends_at at time zone ${NY})::date::text as z, abs(extract(epoch from n.starts_at - now())) < 5 as ya,
+          (select count(*)::int from offsession_charges x where x.kind = '${kind}' and x.ref_id = s.id::text and x.status = 'done') as cobros from ${tabla} s left join ${tabla} n on n.renewed_from = s.id where s.id = $1::bigint`, [i]);
+        const cerrar = () => q(`update ${tabla} set status = 'terminado', end_kind = 'admin', end_reason = 'Prueba', ended_at = now(), auto_renew = false where city_id = 'hzl' and status = 'activo' and payer_user_id = $1`, [DU]);
+        const intento = (i, desde, hasta) => CF.anotarCobro({ kind, ref: i, para: 'renovacion', negocio: b, ciudad: 'hzl', payer: DU, monto: 1500, fee: 0, destino: null, pm: pmp, idem: (n) => `pat-${nom}-renov-${i}${n ? `-i${n}` : ''}`, detalle: { meta: {}, desde, hasta } });
+        let i = await nuevo(mas(-10), mas(-3), 'week'); await renovar(i); await renovar(i); let v = await ver(i);
+        ok(v.st === 'terminado' && v.cobros === 1 && v.a === hoy && v.ya && v.z === fin7, `${nom}: semana vencida hace tres días: empieza hoy, entera, y se cobra una`, v); await cerrar();
+        i = await nuevo(mas(-36), mas(-6), 'month'); await renovar(i); v = await ver(i);
+        ok(v.cobros === 1 && v.a === hoy && v.z === unMes, `${nom}: mes vencido hace seis días: un mes entero desde hoy`, v); await cerrar();
+        i = await nuevo(mas(-7), hoy, 'week'); await renovar(i); v = await ver(i);
+        ok(v.cobros === 1 && v.a === hoy && v.z === fin7, `${nom}: vencida hoy: sigue desde donde terminó`, v); await cerrar();
+        i = await nuevo(mas(-20), mas(-13), 'week'); await renovar(i); v = await ver(i);
+        ok(v.st === 'terminado' && !v.nid && v.cobros === 0 && /ya pasaron/.test(v.nota ?? ''), `${nom}: la semana que tocaba ya pasó entera: termina sin cobrar`, v); await cerrar();
+        // Una anotada que nunca salió, con las fechas viejas: se suelta y se cobra una sola, con su llave nueva.
+        i = await nuevo(mas(-10), mas(-3), 'week'); let a = await intento(i, `${mas(-3)}T05:00:00.000Z`, `${mas(4)}T05:00:00.000Z`), n0 = llaves.length; await renovar(i); v = await ver(i);
+        const vieja = await v1(`select status as st, sent_at is not null as salio, last_error as e from offsession_charges where id = $1::bigint`, [a.id]);
+        ok(vieja.st === 'failed' && !vieja.salio && vieja.e === 'empieza_hoy' && v.cobros === 1 && v.a === hoy && v.z === fin7 && llaves.length === n0 + 1 && llaves[n0] === `pat-${nom}-renov-${i}-i1`, `${nom}: la anotada que nunca salió se suelta y sale una, desde hoy`, { vieja, v, l: llaves.slice(n0) }); await cerrar();
+        // Una mandada sin respuesta conserva las fechas con que se mandó y su llave.
+        i = await nuevo(mas(-10), mas(-3), 'week'); a = await intento(i, `${mas(-3)}T05:00:00.000Z`, `${mas(4)}T05:00:00.000Z`); await q(`update offsession_charges set sent_at = now(), attempts = 1 where id = $1::bigint`, [a.id]); n0 = llaves.length; await renovar(i); v = await ver(i);
+        ok(v.cobros === 1 && v.a === mas(-3) && v.z === mas(4) && new Set(llaves.slice(n0)).size === 1 && llaves[n0] === a.idem, `${nom}: la que ya se mandó sigue con sus fechas y su llave`, { v, l: llaves.slice(n0) }); await cerrar();
+        sinRespuesta = 1; i = await nuevo(mas(-10), mas(-3), 'week'); await renovar(i); v = await ver(i); const enC = v.st === 'activo' && !v.nid; await renovar(i); v = await ver(i);
+        ok(enC && v.cobros === 1 && v.a === hoy && v.z === fin7, `${nom}: mandada desde hoy y sin respuesta: se termina con las fechas de hoy`, { enC, v }); await cerrar();
+        // Los puestos se miran con las fechas nuevas: los toman reservados que empiezan después del fin viejo (mas(4)) y antes del nuevo (mas(7)).
+        const cap = (await v1(`select cfg_int($1)::int as n`, [nom === 'negocio' ? 'patrocinio_puestos' : 'patrocinio_evt_puestos'])).n, res = [];
+        i = await nuevo(mas(-10), mas(-3), 'week'); for (let r = 0; r < cap; r++) res.push(await nuevo(mas(5), mas(12), 'week', 'reservado', false, nom === 'negocio' ? await otroNeg() : b));
+        await renovar(i); v = await ver(i);
+        ok(v.st === 'terminado' && !v.nid && v.cobros === 0 && v.nota === 'no quedaba puesto', `${nom}: sin puesto en las fechas nuevas (sí en las viejas): no se cobra`, v);
+        await q(`update ${tabla} set status = 'cancelado', end_kind = 'dueno', ended_at = now() where id = any($1::bigint[])`, [res]); await cerrar();
+      }
     }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally { await cola; await C.query('rollback').catch(() => undefined); await C.end(); }

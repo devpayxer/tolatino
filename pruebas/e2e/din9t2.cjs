@@ -342,7 +342,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
   console.log('8 · Webhook charge.refund.updated (firmado)');
   process.env.STRIPE_WEBHOOK_SECRET = `whsec_prueba_${RUN}`;
   const stripe = cargar('apps/web/lib/pagos/stripe.ts');
-  const DI = cargar('apps/web/lib/disputas.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos });
+  const DI = cargar('apps/web/lib/disputas.ts', { './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos });
   class Resp { constructor(b, i) { this.body = b; this.status = i?.status ?? 200; } static json(j) { const r = new Resp(JSON.stringify(j)); r.j = j; return r; } }
   // 3 dic (0267) · La ruta solo verifica la firma; anotar, reclamar y aplicar viven en lib/stripe-eventos.ts (lo que se reprocesa lo prueba webhook9t).
   const EVS = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/db': D, '@/lib/disputas': DI, '@/lib/cobros': cobros, '@/lib/dinero-alertas': alertas });

@@ -29,6 +29,7 @@ import { hojaEt, useE2 } from "./idioma-admin";
 import { crearSemilla,
  decidirCambio, decidirLicencia, decidirMedios, decidirVideo, decidirNuevo, decidirRec, decidirReclamo, decidirRep, decidirSop, reponerSop, decidirSello, tomarCaso, tomarSiguiente, chatOcultarMensaje, decidirChat, decidirDisputa, decidirRenta, decidirNoche, decidirEstafa, pausaEstafa, decidirVivienda, type ResAdm, verNinoCaso } from "./acciones-colas";
 import { compaHilo } from "./acciones-compa";
+import { botonRetirar } from "./retirar-pedido";
 import { verFotosSalud } from "./acciones-sistema";
 import { copilotoSugerir } from "./acciones-copiloto";
 import type { BorradorCopiloto } from "@/lib/compa/copiloto";
@@ -39,6 +40,7 @@ import { horasTxt } from "@/lib/plazo-txt";
 
 import { tec } from "@/lib/tec";
 import { fotoFondo } from "@tolatino/ui";
+import { horaAdmin } from "@/lib/hora-admin";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"QueueCard" | "AdminNote" | "AdminList" | "ReasonConfirm" | "Button" | "Pager", ComponentType<any>>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -393,7 +395,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
         onCta: () => setConf({ titulo: E2("Ver las fotos de Salud", "View the Health photos"), cta: E2("Ver las fotos", "View the photos"), sub: E2("El motivo queda en la auditoría con tu nombre. Las fotos se abren solo para ti durante 10 minutos.", "The reason stays in the audit log with your name. The photos open only for you for 10 minutes."),
           plantillas: [E2("Revisar la factura para decidir la ayuda.", "Review the bill to decide the help request."), E2("El paciente pidió que revisemos su cobro.", "The patient asked us to review their charge.")], nota: "interna", hacer: async (m) => { const r = await verFotosSalud(h.hid, m); quedarse.current = r.ok; return r; } }) });
       else if (h.fotos.length) cuerpoB.push({ type: "photos", k: E2("SUS FOTOS", "THEIR PHOTOS"), cols: 4, items: h.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) });
-      const fecha = (iso: string) => new Date(iso).toLocaleString(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/a\.\s?m\./i, "AM").replace(/p\.\s?m\./i, "PM");
+      const fecha = (iso: string) => horaAdmin(iso, en);
       if (h.ampliada && h.antes) {
         const x = h.antes, dijo = x.resolution ?? x.reply;
         cuerpoB.push({ type: "note", tone: "ink", icon: "clock", t: `${E2(`AMPLIADA EL ${fecha(h.ampliada)}. Arriba, lo de ahora. ANTES`, `ADDED TO ON ${fecha(h.ampliada)}. Above: the request now. BEFORE`)} (${fecha(x.at)}): ${motivoAyuda(E2, x.reason, h.rub)} · ${quiereAyuda(E2, x.wants)}${x.amount ? ` · ${usd(x.amount)}` : ""} · «${x.body}»${dijo ? ` · ${x.resolution ? E2("Se resolvió", "Resolved") : E2("El negocio respondió", "The business replied")}: «${dijo}»` : ""}` });
@@ -505,7 +507,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       // 4ie · Las visitas marcadas «No vino» en 30 días. Pausar quita las visitas de su página (modules_off.svc) hasta que se reanude.
       const p = k.plantones;
       cuerpoB.push({ type: "kv", cols: 3, items: [{ k: E2("«NO VINO» EN 30 DÍAS", "“NO-SHOW” IN 30 DAYS"), v: String(p.L.length), fg: "var(--tl-pro-ink)" }, { k: E2("VISITAS QUE PASARON", "PAST VISITS"), v: String(p.tot) }, { k: E2("VISITAS", "VISITS"), v: p.pausado ? E2("En pausa", "Paused") : E2("Activas", "Active") }] });
-      cuerpoB.push({ type: "rows", k: E2("CADA UNA", "EACH ONE"), items: p.L.map((x) => ({ icon: "clock", t: `${x.num} · ${x.item ?? ""}`, s: `${(({ visita: E2("Visita", "Visit"), prueba: E2("Prueba de manejo", "Test drive"), cita: E2("Cita", "Appointment"), precal: E2("Precalificación", "Pre-qualification"), oferta: E2("Oferta", "Offer") }) as Record<string, string>)[x.que] ?? x.que} · ${E2(`para el ${x.dia}`, `for ${x.dia}`)} · ${x.quien} · ${E2("marcada", "marked")} ${new Date(x.marcada).toLocaleString(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` })) });
+      cuerpoB.push({ type: "rows", k: E2("CADA UNA", "EACH ONE"), items: p.L.map((x) => ({ icon: "clock", t: `${x.num} · ${x.item ?? ""}`, s: `${(({ visita: E2("Visita", "Visit"), prueba: E2("Prueba de manejo", "Test drive"), cita: E2("Cita", "Appointment"), precal: E2("Precalificación", "Pre-qualification"), oferta: E2("Oferta", "Offer") }) as Record<string, string>)[x.que] ?? x.que} · ${E2(`para el ${x.dia}`, `for ${x.dia}`)} · ${x.quien} · ${E2("marcada", "marked")} ${horaAdmin(x.marcada, en)}` })) });
       if (k.puedeDecidir) acts = [
         ...(p.pausado ? [] : [{ l: E2("Pausar visitas", "Pause visits"), v: "danger", icon: "warning", onClick: () => setConf({ titulo: E2("¿Por qué se pausan las visitas?", "Why are visits paused?"), sub: E2("Sus visitas y pruebas de manejo salen de su página hasta que las reanudes desde Negocios 360°. El dueño ve el motivo en su panel. Lo ya confirmado sigue en pie.", "Their visits and test drives leave their page until you resume them from Business 360°. The owner sees the reason in their dashboard. Anything already confirmed still stands."), cta: E2("Pausar", "Pause"), peligro: true,
           plantillas: [E2("Marca «No vino» para que no lo califiquen.", "Marks “No-show” to avoid being rated."), E2("Los clientes dicen que sí fueron.", "Customers say they did go.")], nota: "persona", hacer: (m) => decidirNoche(k.id, true, m) }) }]),
@@ -516,7 +518,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     if (k.queue === "vivienda" && "vivienda" in k && k.vivienda) {
       // 4ig · Vivienda justa: la propiedad que se declara para mayores de 62, o los textos que no se guardaron por una frase de la lista.
       const v = k.vivienda, usd = (c: number) => `$${(c / 100).toLocaleString("en-US")}`;
-      const fecha = (t: string) => new Date(t).toLocaleString(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+      const fecha = (t: string) => horaAdmin(t, en);
       if (v.tipo === "mayores" && v.propiedad) {
         const p = v.propiedad, EST: Record<string, string> = { available: E2("Disponible", "Available"), pending: E2("Apartada", "On hold"), rented: E2("Rentada", "Rented"), sold: E2("Vendida", "Sold"), hidden: E2("Oculta", "Hidden") };
         cuerpoB.push({ type: "kv", cols: 2, items: [{ k: E2("PROPIEDAD", "PROPERTY"), v: p.name }, { k: E2("TIPO", "TYPE"), v: E2("Vivienda para mayores de 62", "Housing for people 62+") }, { k: E2("RENTA AL MES", "MONTHLY RENT"), v: p.rent != null ? usd(p.rent) : "—" },
@@ -717,6 +719,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     const alc = k.queue === "alc" || k.queue === "lic" ? cuerpoAlcohol(k, { setConf, run, fuera: () => ir({ caso: null }), usuario: (id) => router.push(`/admin/usuarios/${id}`), negocio: (id) => router.push(`/admin/negocios/${id}?tab=alc`), E2 }) : null;
     if (alc) { cuerpoB.length = 0; cuerpoB.push(...alc.bloques); acts = alc.acts; extra = alc.extra; }
     const arriba = k.queue === "medios" || ("cambio" in k && !!k.cambio) || ("cambioNeg" in k && !!k.cambioNeg);
+    const retira = ("cambio" in k && !!k.cambio?.retira) || ("cambioNeg" in k && !!k.cambioNeg?.retira);
     if (conf) return <><ConfirmarMotivo objeto={titulo} c={conf} desk={false} onBack={() => setConf(null)} onDone={hecho} /></>;
     // 30 nov (0260) · Lo suyo: sin decidir (cada acción lo exige); «Asignar a…» sí, a otra persona (equipoDeCola no ofrece a quien es el caso).
     if (suyo) acts = [];
@@ -733,6 +736,8 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
         {extra && !arriba ? extra : null}
         {k.queue === "sello" ? <A.AdminNote tone="ink" icon="shield">{E2("Nunca se piden documentos de identidad para el sello.", "Identity documents are never requested for the seal.")}</A.AdminNote> : null}
         {k.puedeDecidir ? <PanelBloques bloques={[{ type: "acts", items: acts.map((a) => ({ ...a, off: a.off || pend })) }]} /> : null}
+        {/* ADM-20 · Quien pidió el cambio lo retira (aunque su rol no decida la cola); aplicarlo o rechazarlo sigue siendo de otra persona. */}
+        {retira ? <PanelBloques bloques={[{ type: "acts", items: [botonRetirar(E2, k.id, setConf, pend)] }]} /> : null}
       </>
     );
   }

@@ -16,6 +16,7 @@ import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, plantE, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
 import { fotoFondo } from "@tolatino/ui";
+import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 
@@ -25,7 +26,7 @@ const TIPO = (E2: EF): Record<string, string> => ({
   pregunta: E2("PREGUNTA", "QUESTION"), recomendacion: E2("RECOMENDACIÓN", "RECOMMENDATION"), encuesta: E2("ENCUESTA", "POLL"),
   publicacion: E2("PUBLICACIÓN", "POST")
 });
-const fecha = (iso: string, en = false) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "").toUpperCase();
+const fecha = (iso: string, en = false) => horaAdmin(iso, en).toUpperCase();
 const rk = (n: number, en = false) => (n >= 4 ? { label: (en ? rango(n).en : rango(n).es).toUpperCase(), tone: n >= 9 ? "ink" : "neutral" } : null);
 
 export function HiloAdmin({ h, marcado, puede }: { h: H; marcado: string | null; puede: boolean }) {

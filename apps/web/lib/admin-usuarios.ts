@@ -150,10 +150,11 @@ export async function usuario360(s: Staff, id: string) {
       `select cl.id, cl.status, cl.created_at as at, b.name as negocio, b.id as bid,
               (select q.id::text from queue_items q where q.subject_kind = 'claim' and q.subject_id = cl.id order by q.opened_at desc limit 1) as caso
          from claims cl join businesses b on b.id = cl.business_id where cl.user_id = $1 order by cl.created_at desc limit 10`, [id]),
-    db().query<{ id: string; type: string; status: string; reason: string; at: string; quien: string | null; caso: string | null; decision_reason: string | null }>(
+    db().query<{ id: string; type: string; status: string; reason: string; at: string; quien: string | null; caso: string | null; decision_reason: string | null; retira: boolean }>(
       `select c.id, c.type, c.status, c.reason, c.created_at as at, nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), '') as quien,
-              (select q.id::text from queue_items q where q.subject_kind = 'sensitive_change' and q.subject_id = c.id order by q.opened_at desc limit 1) as caso, c.decision_reason
-         from sensitive_changes c left join users a on a.id = c.requested_by where c.target_kind = 'user' and c.target_id = $1 order by c.created_at desc limit 10`, [id]),
+              (select q.id::text from queue_items q where q.subject_kind = 'sensitive_change' and q.subject_id = c.id order by q.opened_at desc limit 1) as caso, c.decision_reason,
+              c.status = 'pending' and $2::boolean and cuenta_que_queda(c.requested_by) = cuenta_que_queda($3::uuid) as retira
+         from sensitive_changes c left join users a on a.id = c.requested_by where c.target_kind = 'user' and c.target_id = $1 order by c.created_at desc limit 10`, [id, s.puede("usr", "editar"), s.id]),
     db().query<{ action: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }>(
       `select e.action, e.before, e.after, e.reason, e.at, nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), '') as quien
          from audit_entries e left join users a on a.id = uuid_o_nulo(e.actor_id)

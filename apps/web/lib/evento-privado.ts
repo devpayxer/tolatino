@@ -1,8 +1,9 @@
 import { notaLinea } from "./nota-linea";
+import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 import "server-only";
-import { type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
+import { hayAcceso, type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
@@ -161,6 +162,8 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "evento_privado", negocio); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
     await c.query(`select pg_advisory_xact_lock(hashtext('evp:' || $1::text))`, [userId]);
     const x = await contexto(c, negocio, ["NEG-FOOD"]);
     if (!x) return no("Este restaurante no está disponible.", "This restaurant is not available.");
@@ -189,6 +192,7 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
                least(now() + make_interval(hours => $12::int), ($5::date + make_interval(mins => $6::int)) at time zone $7), $13, $14, $15) returning id::text`,
       [numero, x.city, x.id, userId, f.fecha, m, x.tz, horas * 60, p, nota, JSON.stringify(det), cfg.evp_responder_h, x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'sent', 'user', $2)`, [op, userId]);
+    await cerrarLlave(c, userId, f.clave, "evento_privado", negocio, { numero }); // Seguridad · S-65
     return { ok: true, numero };
   }).catch(sinParte("cliente")); // Decisión DE
 }
@@ -384,6 +388,8 @@ export async function aceptarEvp(userId: string, numero: string, version: number
     const Q = await propuestas(c, o.id), q = Q[Q.length - 1];
     // Doble toque: la primera ya confirmó con esta versión → «listo», sin cobrar otra vez.
     if (o.status === "confirmed" && q && q.v === Math.round(Number(version)) && q.st === "accepted") { await c.query("rollback"); ya = true; return { ok: true }; }
+    { const cb = await llaveCambiada(c, userId, clave, "evento_privado_ok", numero); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
+    if (await llaveHecha(c, userId, clave)) { await c.query("rollback"); ya = true; return { ok: true }; }
     if (o.status !== "change_proposed" || !q || q.kind === "change") { await c.query("rollback"); return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen."); }
     if (q.v !== Math.round(Number(version)) || q.st === "superseded") { await c.query("rollback"); return no("El restaurante mandó una propuesta nueva. Mírala antes de aceptar.", "The restaurant sent a new proposal. Check it before accepting."); }
     if (q.st !== "sent") { await c.query("rollback"); return no("Esta propuesta ya venció. No se cobró nada.", "This proposal expired. Nothing was charged."); }
@@ -408,6 +414,7 @@ export async function aceptarEvp(userId: string, numero: string, version: number
               (subtotal_cents, tax_cents, total_cents, deposit_cents) = ($7, $8, $9, $10), pay_mode = 'app', confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`,
       [o.id, q.ymd, q.m, o.tz, q.dur, q.p, q.sub, q.tax, q.tot, q.dep]);
     await ev(c, o.id, "quote_ok", "user", userId, { es: `Aceptó la propuesta v${q.v}: total ${dinero(q.tot)} · depósito ${dinero(q.dep)}`, en: `Accepted proposal v${q.v}: total ${dinero(q.tot)} · deposit ${dinero(q.dep)}` });
+    await cerrarLlave(c, userId, clave, "evento_privado_ok", numero, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
   } catch (err) {
@@ -695,7 +702,7 @@ const menuDe = (d: Record<string, unknown>) => { const m = (d.menu ?? {}) as { k
 const extrasDe = (d: Record<string, unknown>) => ((d.ext as { k?: string; es: string; en: string; cents?: number | null }[] | undefined) ?? []).map((z) => ({ k: String(z.k ?? ""), es: z.es, en: z.en, cents: z.cents ?? null }));
 /* ── El cliente: su solicitud (/privado/[num]) ── */
 export type EvpVista = {
-  numero: string; status: string; detalle: string | null; negocio: { id: string; nombre: string; foto: string | null; direccion: string | null; alConfirmar: boolean; telefono: string | null; lat: number | null; lng: number | null };
+  tz: string; tzYo: string; numero: string; status: string; detalle: string | null; negocio: { id: string; nombre: string; foto: string | null; direccion: string | null; alConfirmar: boolean; telefono: string | null; lat: number | null; lng: number | null };
   pedido: { occ: string; personas: number; area: string; ymd: string; m: number; horas: number; menu: Bi & { k: string; cents: number | null }; bud: string; ext: (Bi & { k: string; cents: number | null })[]; nota: string | null };
   ymd: string; m: number; dur: number; p: number; quote: Quote | null; acuerdo: Quote | null; cambio: Quote | null; pago: { st: string | null; monto: number; devuelto: number; marca: string | null; l4: string | null };
   /* 9v · Lo que de la devolución no está hecho (cobros › devolucionesDe): en camino o que no salió; la pantalla nunca dice «Te devolvemos» sin mirar. */
@@ -712,8 +719,8 @@ export async function evpVista(userId: string, numero: string): Promise<EvpVista
     propuestas(db(), o.id),
     db().query<{ at: number; kind: string; note: Bi | null }>(`select (extract(epoch from at) * 1000)::float8 as at, kind, note from operation_events where operation_id = $1::bigint order by id`, [o.id]),
     db().query<{ kind: string; nota: string; at: number }>(`select kind, note as nota, (extract(epoch from created_at) * 1000)::float8 as at from private_event_asks where operation_id = $1::bigint order by id`, [o.id]),
-    qAcceso<{ foto: string | null; dir: string | null; alConfirmar: boolean; tel: string | null; lat: number | null; lng: number | null; marca: string | null; l4: string | null; resena: boolean }>({ usuario: userId },
-      `select b.logo_url as foto, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, st_y((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lng,
+    qAcceso<{ foto: string | null; dir: string | null; alConfirmar: boolean; tel: string | null; lat: number | null; lng: number | null; marca: string | null; l4: string | null; resena: boolean; tz: string; tzYo: string }>({ usuario: userId },
+      `select b.logo_url as foto, zona_ciudad(o.city_id) as tz, coalesce((select c.timezone from users u join cities c on c.id = u.home_city_id where u.id = o.user_id), zona_ciudad(o.city_id)) as "tzYo", case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, st_y((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lng,
               (select p.card_brand from payments p where p.operation_id = $2::bigint and p.kind = 'deposit') as marca, (select p.card_last4 from payments p where p.operation_id = $2::bigint and p.kind = 'deposit') as l4,
               exists (select 1 from reviews r where r.operation_id = $2::bigint) as resena from businesses b join operations o on o.id = $2::bigint where b.id = $1`, [o.biz, o.id]),
     db().query<{ nombre: string; tel4: string }>(`select coalesce(nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), ''), '') as nombre, right(phone, 4) as tel4 from users where id = $1`, [userId]),
@@ -727,7 +734,7 @@ export async function evpVista(userId: string, numero: string): Promise<EvpVista
       where s.is_on and b.status = 'active' and b.city_id = $1 and b.id <> $2 and s.capacity >= $3 order by b.name limit 2`, [o.city, o.biz, o.p])).rows : [];
   const d = o.det as Record<string, unknown>, bb = b.rows[0]!;
   return {
-    numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.negocio, foto: bb.foto, direccion: bb.dir, alConfirmar: bb.alConfirmar, telefono: bb.tel, lat: bb.lat, lng: bb.lng },
+    tz: bb.tz, tzYo: bb.tzYo, numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.negocio, foto: bb.foto, direccion: bb.dir, alConfirmar: bb.alConfirmar, telefono: bb.tel, lat: bb.lat, lng: bb.lng },
     pedido: { occ: String(d.occ ?? ""), personas: o.p, area: String(d.area ?? "salon"), ymd: o.ymd, m: o.m, horas: Number(d.horas ?? Math.round(o.dur / 60)), menu: menuDe(d), bud: String(d.bud ?? ""), ext: extrasDe(d), nota: o.nota },
     ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, quote, acuerdo, cambio, pago: { st: o.pst, monto: o.amount ?? 0, devuelto: o.refunded ?? 0, marca: bb.marca, l4: bb.l4 },
     devolucion: o.status === "cancelled" ? await devolucionesDe(o.id) : { camino: 0, fallida: 0 },

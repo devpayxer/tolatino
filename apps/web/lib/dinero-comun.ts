@@ -273,7 +273,7 @@ export const confirmaPrecio = (E2: E2Fn, o: { estado: EstadoConfirma; poner: (e:
     con: <R>(f: (ok: CambioPrecio[] | null) => Promise<R>): Promise<R> => manda(f, null),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     bloques: (correr: (f: () => Promise<any>) => unknown) => (!e ? [] : [
-      { type: "note" as const, tone: "warn" as const, icon: "warning", t: E2("Este precio cambia diez veces o más. ¿Es correcto?", "This price changes ten times or more. Is it right?") },
+      { type: "note" as const, tone: "warn" as const, icon: "warning", ver: true, t: E2("Este precio cambia diez veces o más. ¿Es correcto?", "This price changes ten times or more. Is it right?") },
       { type: "kv" as const, cols: 1, items: e.L.map((x) => ({ k: x.nombre ? E2(x.nombre.es, x.nombre.en) : E2("ANTES → DESPUÉS", "BEFORE → AFTER"), v: `${usd(x.antes)} → ${usd(x.ahora)}` })) },
       { type: "acts" as const, items: [{ l: E2("Sí, guardar", "Yes, save"), v: "primary" as const, onClick: () => void correr(() => manda(e.f, e.L)) }, { l: E2("Corregir", "Fix it"), v: "secondary" as const, onClick: () => o.poner(null) }] },
     ]),

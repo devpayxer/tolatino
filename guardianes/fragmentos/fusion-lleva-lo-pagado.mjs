@@ -30,7 +30,7 @@ const SE_QUEDA = {
   cuenta: { t: { es: "Es de la cuenta y no de la persona: su entrada, sus teléfonos, sus avisos, sus borradores y sus cifras.", en: "It belongs to the account, not the person: sign-in, devices, notices, drafts and counters." },
     cols: ["users.id", "users.merged_into", "account_changes.user_id", "community_profiles.user_id", "user_stats_cache.user_id", "search_logs.user_id", "event_save_reminders.user_id", "user_event_plans.user_id", "user_days.user_id",
       "onboarding_drafts.user_id", "onboarding_drafts_done.user_id", "notif_digests.user_id", "notifications.user_id", "notifications.actor_user_id", "email_verifications.user_id", "email_outbox.user_id", "contact_taps.user_id",
-      "otp_codes.phone", "sessions.user_id", "push_tokens.user_id", "passkeys.user_id", "passkey_log.user_id", "webauthn_challenges.user_id", "app_events.user_id", "media.uploaded_by", "ugc_translations.target_id",
+      "otp_codes.phone", "sessions.user_id", "push_tokens.user_id", "passkeys.user_id", "passkey_log.user_id", "webauthn_challenges.user_id", "action_keys.user_id", "app_events.user_id", "media.uploaded_by", "ugc_translations.target_id",
       "phone_messages.phone_hash", "sms_outbox.to_hash", "campaign_sends.user_id", "email_unsubscribes.user_id", "city_beta_invites.user_id", "city_notices.user_id"] },
   votos: { t: { es: "Un voto o una marca cuenta una vez por persona: pasarlos la contaría dos veces.", en: "A vote or a mark counts once per person: moving them would count it twice." },
     cols: ["post_votes.user_id", "post_poll_votes.user_id", "post_comment_votes.user_id", "review_helpful.user_id", "com_votes.user_id", "com_poll_votes.user_id", "com_mentions.user_id"] },

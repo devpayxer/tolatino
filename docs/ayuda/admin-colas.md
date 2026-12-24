@@ -37,6 +37,7 @@ To'Latino. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
 | Un caso tomado hace más del tiempo | Vuelve a «sin asignar» y queda en la auditoría. |
 | Quitas una cola a un rol | Esas personas dejan de verla la próxima vez que abren Colas. |
 | Cambias un plazo | La lista, los vencidos y la Analítica lo usan desde ese momento. |
+| Pediste un cambio sensible (borrar o fusionar una cuenta; fusionar, cambiar de categoría o de dueño un negocio) y te equivocaste | En su caso, **Retirar mi pedido** › el motivo › «Retirar», mientras nadie lo haya decidido (aunque alguien lo haya tomado). No se aplica nada, el caso se cierra como retirado, queda en la auditoría y la ficha 360 te deja pedirlo otra vez. No puedes aplicarlo tú ni retirar el de otra persona. Si otra persona lo decide en ese momento, gana una sola: la otra ve «Este cambio ya se decidió.» |
 | Un cambio sensible o un reclamo sobre tu persona (borrar o fusionar tu cuenta o una que To'Latino juntó con la tuya, fusionar otra hacia la tuya, transferir un negocio tuyo o hacia ti, tu reclamo o el de un negocio tuyo) | Sale sin botones y con el candado: «Este cambio es sobre tu persona…» o «Este reclamo es tuyo, o el negocio es tuyo…». Ni aplicarlo ni rechazarlo: lo decide otra persona del equipo. |
 | Abres una ayuda con un pedido o una cita | Queda en la auditoría quién la abrió y cuándo. |
 | Abres una ayuda ya resuelta | Ves el resumen: qué pasó, qué pidió y cómo se resolvió. Para ver otra vez lo que escribieron y sus fotos, **Reabrir con motivo**: vale 10 minutos, solo para ti, y queda en la auditoría. Lo que se decidió no cambia. |
@@ -91,6 +92,7 @@ To'Latino. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
 | A batch with Support cases | Those are worked in Support: they stay out of the batch. |
 | A case taken longer than the time | It goes back to «unassigned» and is audited. |
 | You remove a queue from a role | Those people stop seeing it the next time they open Queues. |
+| You requested a sensitive change (deleting or merging an account; merging a business, or changing its category or owner) and got it wrong | On its case, **Withdraw my request** › the reason › «Withdraw», as long as no one has decided it (even if someone took it). Nothing is applied, the case closes as withdrawn, it stays in the audit log and the 360° lets you request it again. You can't apply it yourself or withdraw someone else's. If another person decides it at that moment, only one wins: the other sees «This change has already been decided.» |
 | A sensitive change or a claim about your own person (deleting or merging your account or one To'Latino merged into yours, merging another into yours, transferring a business of yours or to you, your claim or one on a business of yours) | It shows no buttons and a lock: «This change is about you…» or «This claim is yours, or the business is yours…». You neither apply nor reject it: another team member decides. |
 | You change a deadline | The list, overdue cases and Analytics use it from then on. |
 | You open a help request about an order or a booking | The audit log keeps who opened it and when. |

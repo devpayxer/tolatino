@@ -7,12 +7,13 @@ import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { Caso } from "@/lib/admin-colas";
 import { driveLiberar } from "./acciones-drive";
 import type { Confirmar } from "./Colas";
+import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 const ES: EF = (es) => es;
 type Acc = { l: string; v?: string; icon?: string; off?: boolean; onClick: () => void };
 type Ctx = { setConf: (c: Confirmar) => void; abrir: (h: string) => void; E2?: EF };
-const cuando = (d: string, en: boolean) => new Date(d).toLocaleString(en ? "en-US" : "es-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+const cuando = (d: string, en: boolean) => horaAdmin(d, en);
 
 export function tituloDrive(k: Caso, E2: EF = ES): string | null {
   if (k.queue === "firmar") return E2(`Por firmar · ${k.negocio?.name ?? ""}`, `To sign · ${k.negocio?.name ?? ""}`);

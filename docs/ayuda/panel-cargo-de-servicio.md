@@ -20,7 +20,7 @@ _Pantallas: Panel › Pedidos (el detalle del pedido) y Panel › Cobros (la sem
 
 ## Preguntas frecuentes
 - **¿Puedo quitar el cargo de servicio?** No: lo decide To'Latino por ciudad.
-- **¿Me avisan si cambia mi comisión?** Sí, en cuanto se programa, 30 días antes de que rija. Lo ya vendido no cambia.
+- **¿Me avisan si cambia mi comisión?** Sí, en cuanto se programa, 30 días antes de que rija. Lo ya vendido no cambia. Si ese cambio se anula antes de su fecha, también te avisamos: «La comisión de To'Latino ya no cambia».
 - **¿Me cobra impuesto el cargo?** El impuesto del pedido se calcula solo sobre tus productos.
 
 ## English
@@ -43,5 +43,5 @@ _Pantallas: Panel › Pedidos (el detalle del pedido) y Panel › Cobros (la sem
 
 ### Frequently asked questions
 - **Can I remove the service fee?** No: To'Latino decides it per city.
-- **Will you tell me if my commission changes?** Yes, as soon as it's scheduled, 30 days before it takes effect. Past sales don't change.
+- **Will you tell me if my commission changes?** Yes, as soon as it's scheduled, 30 days before it takes effect. Past sales don't change. If that change is canceled before its date, we tell you too: "To'Latino's fee is no longer changing".
 - **Is the fee taxed?** The order's tax is calculated only on your products.

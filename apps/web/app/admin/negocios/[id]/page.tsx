@@ -31,7 +31,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const cpa = cpa0 && n.suyo ? { ...cpa0, puedeApagar: false } : cpa0; // 30 nov (0260) · ni apagar El Compa en su propio negocio (compaAutoNegocio lo exige)
   // 9n-8 · Los cambios sensibles que esperan (para no pedirlos dos veces), las categorías (Cambiar categoría) y, en Confianza, sus posibles duplicados.
   const D = await import("@/lib/admin-negocios-dup");
-  const [cambios, cats, dups] = await Promise.all([D.cambiosPendientes(n.id), D.categorias(), tab === "confianza" ? D.paresDup(s, { negocio: n.id }).then((r) => r.filas) : null]);
+  const [cambios, cats, dups] = await Promise.all([D.cambiosPendientes(s, n.id), D.categorias(), tab === "confianza" ? D.paresDup(s, { negocio: n.id }).then((r) => r.filas) : null]);
   // 9al-7 · Alcohol: la licencia de licor, la pausa y los artículos (solo en las categorías que pueden vender alcohol); se lee solo en esa pestaña.
   // Las mismas categorías que el panel (lib/admin-alcohol-comun.ts › vendeAlcohol: Comida y Mercados; Noche fuera, F5).
   const alc = !vendeAlcohol(n.cat_id) ? undefined : tab === "alc" ? await (await import("@/lib/admin-alcohol")).alcoholDeNegocio(s, n.id, { art: typeof sp.art === "string" ? sp.art : null }) : null;

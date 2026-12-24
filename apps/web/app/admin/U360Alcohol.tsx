@@ -12,6 +12,7 @@ import { MOTIVO_CUENTA, MOTIVO_REANUDAR, RESULTADO_ID_CORTO } from "@/lib/admin-
 import { alcCuenta } from "./acciones-alcohol";
 import type { Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AdminNote", ComponentType<any>>;
@@ -19,7 +20,7 @@ const A = UI as unknown as Record<"AdminNote", ComponentType<any>>;
 export function U360Alcohol({ a, corto, desk, puede, setConf }: { a: AlcPersona; corto: string; desk: boolean; puede: boolean; setConf: (c: Confirmar) => void }) {
   const { E2 } = useE2(), en = E2("", "x") === "x", router = useRouter();
   const mas = (k: "dec" | "rev", v: string) => router.push(`/admin/usuarios/${encodeURIComponent(a.uid)}?tab=alc&${k}=${v}`);
-  const cuando = (iso: string) => new Date(iso).toLocaleString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+  const cuando = (iso: string) => horaAdmin(iso, en, { year: "numeric" });
   const motivos = (L: Record<string, { es: string; en: string }>) => Object.entries(L).map(([k, v]) => ({ k, l: E2(v.es, v.en) }));
   const b = a.bloqueo;
   const B: Bloque[] = [

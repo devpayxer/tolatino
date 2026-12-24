@@ -16,13 +16,14 @@ import { hoyEn } from "@/lib/fecha-local";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 import { usd, cajaCantidad, cajaDinero, centavosDe, leerDinero, leerEntero, LIM_NUM, numeroDe } from "@/lib/dinero-comun";
+import { fechaEn } from "@/lib/zona";
 
 type N = "Icon" | "Button" | "Chip" | "OrderTracker" | "EventCard";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, OrderTracker, EventCard } = UI as unknown as Record<N, ComponentType<any>>;
 export type VistaPub = {
-  lang: "es" | "en"; ciudad: string; yo: boolean; revisionH: number;
-  orgs: { id: string; name: string; cat: string; addr: string | null; foto: string | null; pro: boolean; hoy: string; ciudad: string; formatos: FormatoEvt[]; bloqueado: string | null }[];
+  lang: "es" | "en"; ciudad: string; tz: string; yo: boolean; revisionH: number;
+  orgs: { id: string; name: string; cat: string; addr: string | null; foto: string | null; pro: boolean; hoy: string; tz: string; ciudad: string; formatos: FormatoEvt[]; bloqueado: string | null }[];
 };
 type F = { org: string | null; fmt: string | null; name: string; desc: string; foto: { id: string; url: string } | null; dia: number; h0: number; h1: number; puertas: 0 | 30 | 60;
   donde: "own" | "other"; lugar: string; dir: string; cp: string; entrada: "free" | "rsvp" | "tickets" | null; precio: string; cupo: string; edad: number;
@@ -62,7 +63,7 @@ export function Publicar({ v }: { v: VistaPub }) {
   useEffect(() => { let b: Partial<F> = {}; try { b = JSON.parse(localStorage.getItem(DK) ?? "{}") ?? {}; } catch { /* sin almacenamiento */ }
     const org = v.orgs.length === 1 ? v.orgs[0]!.id : b.org && v.orgs.some((o) => o.id === b.org) ? b.org : null; setF({ ...F0, ...b, org }); }, [v.orgs]);
   const up = (o: Partial<F>) => setF((x) => { const n = { ...x, ...o }; try { localStorage.setItem(DK, JSON.stringify(n)); } catch { /* sin almacenamiento */ } return n; });
-  const O = v.orgs.find((o) => o.id === f.org) ?? null, Fs = O?.formatos ?? [], F = Fs.find((x) => x.key === f.fmt) ?? null, hoy = O?.hoy ?? hoyEn();
+  const O = v.orgs.find((o) => o.id === f.org) ?? null, Fs = O?.formatos ?? [], F = Fs.find((x) => x.key === f.fmt) ?? null, hoy = O?.hoy ?? hoyEn(v.tz);
   const dia = sumarDias(hoy, f.dia), ages = F?.ages ?? [0, 18, 21];
   const faltan = () => {
     const m: string[] = [];
@@ -90,7 +91,7 @@ export function Publicar({ v }: { v: VistaPub }) {
       esp: f.esp.filter((x) => x.es.trim()).map((x) => ({ t: { es: x.es, en: "" }, hasta: x.hasta })) }).catch(() => ({ ok: false as const, error: "otro" as const, msg: undefined }));
     setEnviando(false);
     if (r.ok) {
-      setSent({ id: r.id, org: r.org, f, at: new Date().toLocaleTimeString(es ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit" }), publicado: r.envio === "publicado" });
+      setSent({ id: r.id, org: r.org, f, at: fechaEn(Date.now(), es, O?.tz, { hour: "numeric", minute: "2-digit" }), publicado: r.envio === "publicado" });
       setF({ ...F0, org: f.org }); setTried(false); try { localStorage.removeItem(DK); } catch { /* sin almacenamiento */ } window.scrollTo(0, 0);
     } else if (r.error === "entrar") router.push(`/entrar?volver=${encodeURIComponent(ruta)}`);
     else if (r.error === "pro") setError(E2("Eventos es parte de Pro. Empieza la prueba de 30 días (sin tarjeta) en tu panel › Cobros y plan.", "Events is part of Pro. Start the 30-day trial (no card) in your dashboard › Payouts and plan."));

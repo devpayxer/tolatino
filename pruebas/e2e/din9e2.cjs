@@ -45,7 +45,7 @@ const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela':
   './consulta-pasarela': K, './devolucion-consulta': DC, './soporte': { avisarCaso: async () => undefined } });
 Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas }));
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K }));
-Object.assign(DI, cargar('apps/web/lib/disputas.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos, './pdf-simple': {}, './medios': { mediosListos: () => false } }));
+Object.assign(DI, cargar('apps/web/lib/disputas.ts', { './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos, './pdf-simple': {}, './medios': { mediosListos: () => false } }));
 
 const db = D.db();
 const q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
@@ -275,7 +275,7 @@ const atrasar = (id, min) => db.query(`update disputes set created_at = created_
       const Bt = { db: () => ({ query: suelta }), tx: (f) => enFila(() => conSp(() => f(C))) };
       const av = [];
       const avisos2 = { avisar: async () => undefined, avisarMuchos: async () => undefined, avisarNegocio: async (b, t, v, o) => { av.push({ b, t, llave: o?.unaVez ?? null }); return true; } };
-      const DI2 = cargar('apps/web/lib/disputas.ts', { './db': Bt, './pagos/pasarela': { pasarela: P }, './avisos': avisos2, './pdf-simple': {}, './medios': { mediosListos: () => false } });
+      const DI2 = cargar('apps/web/lib/disputas.ts', { './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': Bt, './pagos/pasarela': { pasarela: P }, './avisos': avisos2, './pdf-simple': {}, './medios': { mediosListos: () => false } });
       const AL2 = cargar('apps/web/lib/dinero-alertas.ts', { './db': Bt, './avisos': avisos2, './disputas': DI2 });
       const Y = `pe2y-${crypto.randomBytes(4).toString('hex')}`, sufijo = `e2y_${RUN}`;
       const duenio = (await suelta(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Dueña') returning id::text`, [await telNuevo()])).rows[0].id;

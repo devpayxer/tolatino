@@ -35,9 +35,11 @@ import { accionesOrg, estadoEvt } from "./ColasEventos";
 import { diaCorto, hora, type Bi } from "@/lib/evt-comun";
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
+import { botonRetirar } from "./retirar-pedido";
 
 import { tec } from "@/lib/tec";
 import { fotoFondo } from "@tolatino/ui";
+import { horaAdmin, SOLO_HORA } from "@/lib/hora-admin";
 /* 6a · Contenido › Eventos: los eventos del negocio (no los borradores) y su estado de organizador. 6j: liquidaciones y cancelaciones. */
 const LIQ_N = (E2: (a: string, b: string) => string): Record<string, string> => ({ pending: E2("PENDIENTES", "PENDING"), held: E2("RETENIDAS", "HELD"), paid: E2("PAGADAS", "PAID"), reversed: E2("AJUSTADAS", "ADJUSTED"), paying: E2("EN CAMINO", "ON THE WAY") });
 export type Evts360 = { filas: { id: string; t: Bi; st: string; hidden: boolean; pending: string | null; dia: string; h0: number; entrada: string }[]; org: { verificado: boolean; bloqueado: string | null }; puede: { aprobar: boolean; retirar: boolean }; liq: { st: string; n: number; neto: number }[]; cx: { evento: Bi; scope: string; reason: string; by: string; ordenes: number; devuelto: number; at: string }[] };
@@ -132,7 +134,7 @@ const VENDE = ["NEG-FOOD", ...VENDE_SVC, ...VENDE_RET];
 const KL = (E2: EF): Record<string, string> => ({ club: E2("Discoteca", "Nightclub"), salsa: E2("Salsa y bachata", "Salsa and bachata"), urbano: E2("Urbano", "Urban"), banda: E2("Banda y cantina", "Banda and cantina"), bar: E2("Bar", "Bar"), sport: E2("Bar deportivo", "Sports bar"), karaoke: E2("Karaoke", "Karaoke"), billar: E2("Billar", "Pool hall"), cerve: E2("Cervecería", "Brewery"), lounge: E2("Lounge", "Lounge"), show: E2("Espectáculos", "Shows"), dj: E2("DJ (por fecha)", "DJ (by date)"), promo: E2("Promotor (por fecha)", "Promoter (by date)"), salon: E2("Salón (por fecha)", "Venue (by date)") });
 export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
   alc?: AlcNegocio | null; alcPuede?: PuedeAlc; auto?: AutoFicha360 | null;
-  cambios?: { id: string; type: string; caso: string | null }[]; cats?: { id: string; l: string; l_en?: string }[]; dups?: ParDup[] | null }) {
+  cambios?: { id: string; type: string; caso: string | null; retira?: boolean }[]; cats?: { id: string; l: string; l_en?: string }[]; dups?: ParDup[] | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const bi = (x: { es: string; en?: string } | null | undefined) => (x ? (en ? x.en || x.es : x.es) : "");
@@ -176,6 +178,8 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
   const CAMBIO_N: Record<string, string> = { mergeBiz: E2("Una fusión", "A merge"), changeCategory: E2("Un cambio de categoría", "A category change"), transferOwner: E2("Una transferencia de dueño", "An owner transfer") };
   for (const c of cambios) notasEstado.push(<A.AdminNote key={`cs-${c.id}`} tone="warn" icon="lock" cta={c.caso ? E2("Ver en Colas", "See in Queues") : undefined} onCta={() => router.push(`/admin/colas?caso=${c.caso}`)}>
     {E2(`${CAMBIO_N[c.type] ?? "Un cambio sensible"} espera en Cambios sensibles (#${c.id}): lo aplica otra persona del equipo.`, `${CAMBIO_N[c.type] ?? "A sensitive change"} is waiting in Sensitive changes (#${c.id}): someone else on the team applies it.`)}</A.AdminNote>);
+  // ADM-20 · Lo que pidió esta persona, también se retira desde aquí.
+  for (const c of cambios) if (c.retira && c.caso) notasEstado.push(<PanelBloques key={`rt-${c.id}`} bloques={[{ type: "acts", items: [botonRetirar(E2, c.caso, setConf, pend)] }]} />);
   const pendiente = (t: string) => cambios.some((c) => c.type === t);
   const LIC_ST: Record<string, [string, string, string]> = { valid: [E2("Verificada", "Verified"), E2("VERIFICADA", "VERIFIED"), "signal"], review: [E2("Pide revisión", "Needs review"), E2("EN REVISIÓN", "IN REVIEW"), "action"], expired: [E2("Vencida según el registro", "Expired per the registry"), E2("VENCIDA", "EXPIRED"), "danger"], not_found: [E2("No se pudo verificar", "Couldn’t verify"), "NO", "danger"], revoked: [E2("No se pudo verificar", "Couldn’t verify"), "NO", "danger"] };
   // Lo que se decide de una licencia desde la ficha. La que da una autoridad local (0690) no se verifica aquí: la fila lleva a su caso en Colas › Licencias (la guía, la dirección y la fecha).
@@ -331,7 +335,7 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
           ...n.herramientaEdu.cursos.map((x) => ({ icon: "star", title: `${x.t}${x.vende ? "" : E2(" · oculto", " · hidden")}`, sub: x.s }))]} /> : null}
         {n.herramientaNoche ? <>
           <A.AdminList label={E2("ESTA NOCHE · SOLO LECTURA", "TONIGHT · READ ONLY")} rows={[{ icon: "drink", title: E2("Esta noche", "Tonight"), sub: `${n.herramientaNoche.resumen}${E2(" · tipo ", " · type ")}${kl(n.herramientaNoche.kind, KINDS_LOCAL.find((k) => k[0] === n.herramientaNoche!.kind)?.[1] ?? n.herramientaNoche.kind)}${n.herramientaNoche.forzado ? E2(" (ajustado por To’Latino)", " (adjusted by To’Latino)") : E2(" (por subcategoría)", " (by subcategory)")}` },
-            ...n.herramientaNoche.hist.map((p) => ({ icon: "clock", title: p.t, sub: `${new Date(p.at).toLocaleString(en ? "en-US" : "es-US", { weekday: "short", hour: "numeric", minute: "2-digit" })} · ${p.quien ?? "—"}` }))]} />
+            ...n.herramientaNoche.hist.map((p) => ({ icon: "clock", title: p.t, sub: `${horaAdmin(p.at, en, { ...SOLO_HORA, weekday: "short" })} · ${p.quien ?? "—"}` }))]} />
         </> : null}
         {n.tipoNegocio ? <PanelBloques bloques={[{ type: "chips", k: E2("TIPO DE NEGOCIO · DECIDE SU HERRAMIENTA, LA PESTAÑA Y EL BOTÓN", "BUSINESS TYPE · SETS THEIR TOOL, THE TAB AND THE BUTTON"), items: [
           { l: `${E2("Por subcategoría", "By subcategory")} · ${bi(n.tipoNegocio.deSubsNombre)}`, v: n.tipoNegocio.forzado ? "filter" : "selected",
@@ -368,6 +372,14 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
       <>
         {dueño ? <A.AdminList label={E2("CUENTAS CON ACCESO AL PANEL", "ACCOUNTS WITH DASHBOARD ACCESS")} rows={[{ icon: "shield", title: n.owner ?? dueño.name, sub: E2(`Dueño · ${n.owner_phone || "—"}`, `Owner · ${n.owner_phone || "—"}`), tag: E2("DUEÑO", "OWNER"), tone: "ink", chevron: !!n.owner_id, onClick: n.owner_id ? () => router.push(`/admin/usuarios/${n.owner_id}`) : undefined }]} />
           : <A.AdminNote tone="warn" icon="lock">{E2("Nadie tiene acceso: el negocio no está reclamado.", "No one has access: the business isn’t claimed.")}</A.AdminNote>}
+        {n.comoTrabaja ? (() => { const t = n.comoTrabaja, silla = t.model === "chair", dep = (c: number) => (c ? E2(`depósito $${c / 100}`, `$${c / 100} deposit`) : E2("sin depósito", "no deposit"));
+          return <A.AdminList label={E2("CÓMO TRABAJA · SOLO LECTURA", "HOW THEY WORK · READ ONLY")} rows={[
+            { icon: "users", title: silla ? E2("Rentan silla", "Rent chairs") : t.model === "comm" ? E2("A comisión", "On commission") : E2("Empleados", "Employees"),
+              sub: silla ? E2("Cada persona tiene su precio, su depósito y su confirmación", "Each person has their own price, deposit and approval") : E2("Un precio y una regla de citas para todos", "One price and one booking rule for everyone") },
+            { icon: "calendar", title: E2("Regla de citas", "Booking rule"), sub: [t.auto ? E2("confirma al instante", "instant approval") : E2(`confirma a mano, en ~${t.resp} min`, `approves by hand, in ~${t.resp} min`), dep(t.dep),
+              E2(`cancelar gratis hasta ${t.cxh} h antes`, `free cancellation up to ${t.cxh} h before`), E2(`${t.tol} min de tolerancia`, `${t.tol} min grace`)].join(" · ") },
+            ...(silla ? n.equipo.filter((m) => m.status === "active").map((m) => ({ icon: "scissors", title: `${m.seat != null ? E2(`Silla ${m.seat} · `, `Chair ${m.seat} · `) : ""}${m.name}`,
+              sub: [m.cauto ? E2("confirma al instante", "instant approval") : E2("confirma a mano", "approves by hand"), dep(m.cdep ?? t.dep)].join(" · ") })) : [])]} />; })() : null}
         {/* 9n · Staff: la pausa del módulo (la misma que el Catálogo pone por ciudad). Pausado, su página no presenta al equipo; reservar sigue igual. */}
         <A.AdminList label={E2("MÓDULO", "MODULE")} rows={[(() => { const off = n.modsOff.staff as { reason?: string } | undefined; return {
           icon: "users", title: "Staff", sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : E2("La pestaña y el riel del equipo en su página (reservar con quién sigue igual)", "The team tab and rail on their page (choosing who to book with stays the same)"), tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",

@@ -84,7 +84,7 @@ export function useCuentaUi() {
   return { hoja, setHoja, aviso, toast };
 }
 
-export type Yo = { nombre: string; ini: string; badge: string };
+export type Yo = { nombre: string; ini: string; badge: string; tz: string };
 
 export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo, ui, home = false }: {
   es: boolean; code: string; t: string; s: string; back?: string | null; act?: { l: string; ic: string; on: Fn }; blocks: (Bloque | null | false)[]; rcards?: Tarjeta[];

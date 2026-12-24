@@ -15,12 +15,13 @@ import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { PESTANAS_SISTEMA } from "./sistema/Pestanas";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button } = UI as unknown as Record<"Icon" | "Button", ComponentType<any>>;
 type Tipo = { k: string; es: string; en?: string; ext: string[] };
 type EF = (es: string, en: string) => string;
-const cuandoE = (E2: EF) => (iso: string) => new Intl.DateTimeFormat((E2("", "x") === "x" ? "en-US" : "es-US"), { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+const cuandoE = (E2: EF) => (iso: string) => horaAdmin(iso, E2("", "x") === "x", { year: "numeric" });
 export const huellaCorta = (h: string) => `${h.slice(0, 16).replace(/(.{4})(?=.)/g, "$1 ")} … ${h.slice(-4)}`;
 const EXTRA = (E2: EF): Record<string, { k: string; l: string; ph: string } | undefined> => ({
   asc_api_key: { k: "emisor", l: E2("ISSUER ID (DE APP STORE CONNECT)", "ISSUER ID (FROM APP STORE CONNECT)"), ph: "57246542-96fe-1a63-e053-0824d011072a" },

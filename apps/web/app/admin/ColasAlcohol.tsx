@@ -12,12 +12,13 @@ import { alcCasoCerrar, alcPropuestaCancelar, licAlcConfirmar, licAlcProponer, l
 import { CASO_ALC, MOTIVO_CUENTA, MOTIVO_RECHAZO_LIC, MOTIVO_REVOCAR_LIC, RESULTADO_ID_CORTO, fechaDeIso, fechaIso, fechaTecleada } from "@/lib/admin-alcohol-comun";
 import { ESTADO_LICENCIA_ALCOHOL, EVENTO_LICENCIA_ALCOHOL } from "@/lib/alcohol-comun";
 import type { Confirmar } from "./Colas";
+import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 const ES: EF = (es) => es;
 type Acc = { l: string; v?: string; icon?: string; off?: boolean; onClick: () => void };
 type Ctx = { setConf: (c: Confirmar) => void; run: (f: () => Promise<ResAdm>, after?: (r: ResAdm) => void) => void; fuera: () => void; usuario: (id: string) => void; negocio: (id: string) => void; E2?: EF };
-const cuando = (d: string, en: boolean) => new Date(d).toLocaleString(en ? "en-US" : "es-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+const cuando = (d: string, en: boolean) => horaAdmin(d, en);
 const dia = (iso: string, en: boolean) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 type LicAlc = NonNullable<Extract<Caso, { alcLic?: unknown }>["alcLic"]>;
 type AlcCaso = NonNullable<Extract<Caso, { alc?: unknown }>["alc"]>;

@@ -263,7 +263,6 @@ export async function quien(c: PoolClient, userId: string, ciudad: string): Prom
             coalesce(u.lang, 'es') as lang, coalesce(cp.rank_level, 1) as rango, ciudad_abierta_para($2::text, u.id) as "ciudadOn"
        from users u left join community_profiles cp on cp.user_id = u.id where u.id = $1`, [userId, ciudad])).rows[0] ?? null;
 }
-export const fechaHasta = (iso: string | null, es: boolean) => iso ? new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: "America/New_York" }) : "";
 
 /* Un negocio que la persona maneja (dueña o en su equipo): no se lo recomienda a sí misma (guardián noTePromuevas). */
 export async function esSuNegocio(c: PoolClient, userId: string, negocio: string) {

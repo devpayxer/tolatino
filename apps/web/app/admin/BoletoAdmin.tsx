@@ -15,6 +15,7 @@ import { evtBoleto } from "./acciones-eventos";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 const ST = (E2: EF): Record<string, [string, string]> => ({ valid: [E2("VÁLIDO", "VALID"), "signal"], used: [E2("USADO", "USED"), "neutral"], refunded: [E2("DEVUELTO", "REFUNDED"), "neutral"], void: [E2("ANULADO", "VOIDED"), "danger"], replaced: [E2("TRANSFERIDO", "TRANSFERRED"), "neutral"] });
@@ -32,7 +33,7 @@ const PLOG = (E2: EF): Record<string, string> => ({ emitido: E2("Emitido", "Issu
   baja: E2("Un teléfono dejó de seguirlo", "A phone stopped following it"), aviso: E2("Aviso de cambio enviado a Apple", "Change notice sent to Apple"), aviso_fallo: E2("El aviso a Apple no salió (se dejó de intentar)", "The notice to Apple didn’t go out (stopped retrying)"), google: E2("Google Wallet al día", "Google Wallet up to date"), google_fallo: E2("Google Wallet no respondió (se dejó de intentar)", "Google Wallet didn’t respond (stopped retrying)"), enviado: E2("El teléfono bajó el pase al día", "The phone downloaded the updated pass") });
 const PPOR = (E2: EF): Record<string, string> => ({ boleto: E2("el boleto ya no vale", "the ticket is no longer valid"), dueno: E2("cambió de dueño", "changed owner"), fecha: E2("la fecha se canceló", "the date was canceled"), evento: E2("el evento se canceló", "the event was canceled") });
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
-const cuando = (at: string, tz: string, en = false) => new Date(at).toLocaleString(en ? "en-US" : "es-US", { timeZone: tz, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const cuando = (at: string, tz: string, en = false) => horaAdmin(at, en, { timeZone: tz });
 
 export function BoletoAdmin({ b, puede, escaneos = [], pases = [] }: { b: BoletoAdm; puede: { editar: boolean; retirar: boolean }; escaneos?: Awaited<ReturnType<typeof escaneosBoleto>>; pases?: PaseAdm[] }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";

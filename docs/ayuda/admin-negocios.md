@@ -101,7 +101,7 @@ Arriba de Negocios hay tres vistas: **Lista**, **Posibles duplicados** y **Recla
 
 | Caso | Qué pasa |
 |---|---|
-| Quien lo pidió abre el caso | Ve «Lo pediste tú» y no puede aplicarlo. |
+| Quien lo pidió abre el caso | Ve «Lo pediste tú» y no puede aplicarlo. Si se equivocó, **Retirar mi pedido** (con motivo; también sale en el 360°) lo cierra y el botón vuelve a su 360°. |
 | El duplicado tiene pedidos, citas o reservas abiertas | No se aplica: hay que esperar a que terminen. |
 | El duplicado paga Pro | No se aplica: primero se cancela en su pestaña Dinero. |
 | Los dos tienen dueño distinto | No se pide ni se aplica: que uno reclame o transfiera antes. |
@@ -146,7 +146,8 @@ cuenta por Soporte sin pedirle capturas.
 ## Operación (360°)
 La pestaña **Operación** del Negocio 360° dice cómo trabaja el negocio con lo que le piden: en 90 días, cuántas operaciones tuvo, cuánto
 acepta de lo que le piden, en cuántos minutos responde (promedio) y cuántas se cancelaron o no se dieron; en 30 días, sus vistas, los
-contactos (toques en su ficha: Llamar, WhatsApp, Cómo llegar…), pedidos o citas y la conversión; las vistas de los últimos 7 días; lo que
+contactos (toques en su ficha: Llamar, WhatsApp, Cómo llegar…), pedidos o citas y la conversión (de cada 100 personas que vieron su
+ficha, cuántas pidieron después; con menos de 20 personas dice «Sin datos suficientes»); las vistas de los últimos 7 días; lo que
 tocan en su ficha y, si es Free, cuántos pedidos o citas en línea le quedan este mes. Abajo, sus operaciones de 90 días por tipo (Pedidos,
 Citas, Mesas, Boletos, Apartados), de 8 en 8; tocar una abre Transacciones con su número. Una cita terminada
 dice su total final y, si el negocio lo marcó, cómo le pagaron en persona («según el negocio»): es un dato suyo, no un cobro de To'Latino. Solo la ve quien ve Transacciones (como Dinero).
@@ -306,7 +307,7 @@ At the top of Businesses there are three views: **List**, **Possible duplicates*
 
 | Case | What happens |
 |---|---|
-| The person who asked opens the case | They see «You requested it» and cannot apply it. |
+| The person who asked opens the case | They see «You requested it» and cannot apply it. If they got it wrong, **Withdraw my request** (with a reason; it's also on the 360°) closes it and the button returns to its 360°. |
 | The duplicate has open orders, bookings or reservations | It is not applied: wait until they finish. |
 | The duplicate pays for Pro | It is not applied: cancel it first in its Money tab. |
 | Both have different owners | It cannot be requested or applied: one claims or transfers first. |
@@ -352,7 +353,8 @@ what the owner reports through Support without asking for screenshots.
 ### Operations (360°)
 The **Operations** tab of the Business 360° shows how the business handles what people ask for: in 90 days, how many operations it had, how much
 of what is requested it accepts, in how many minutes it replies (average) and how many were cancelled or did not happen; in 30 days, its views,
-contacts (taps on its page: Call, WhatsApp, Directions…), orders or bookings and the conversion; views for the last 7 days; what people tap on its
+contacts (taps on its page: Call, WhatsApp, Directions…), orders or bookings and the conversion (of every 100 people who viewed
+its page, how many ordered afterward; with fewer than 20 people it says “Not enough data”); views for the last 7 days; what people tap on its
 page and, if it is Free, how many online orders or bookings it has left this month. Below, its operations from the last 90 days by type (Orders,
 Bookings, Tables, Tickets, Holds), 8 at a time; tapping one opens Transactions with its number. A finished booking
   shows its final total and, if the business marked it, how it was paid in person (“according to the business”): that is their note, not a To'Latino charge. Only people who can see Transactions see it

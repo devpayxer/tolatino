@@ -347,8 +347,8 @@ const totalDe = (d) => Number(sql(`select count(distinct d.event_id) from event_
     ok(FM[1] === '2026-03-31 00:00 → 2026-04-30 00:00', `2.º mes siguiente: 31 mar → 30 abr (abril no tiene 31: su último día): ${FM[1]}`);
     const FV = await PM_.calcular({ tabla: 'event_sponsorships', negocio: NEG, evento: EV, payer: D0 }, ['2026-01-31', '2026-02-28', '2026-03-28'], 1);
     ok(FV[0] === '2026-03-28 00:00 → 2026-04-28 00:00', `una cadena que ya venía corrida sigue con su día (28 mar → 28 abr): lo comprado no se recalcula hacia atrás: ${FV[0]}`);
-    // La renovación de verdad: una cadena que empezó un 31 y otra corrida, cuyo mes siguiente es el que corre hoy, y una que venció hace meses.
-    const C31 = PM_.cadena31(HOY), CC = PM_.cadenaCorrida(HOY);
+    // La renovación de verdad: una cadena de dos meses y otra corrida, que terminan hoy, y una que venció hace meses.
+    const C31 = PM_.cadenaHoy(HOY, 2), CC = PM_.cadenaCorrida(HOY);
     const sembrar = (x, c) => c.bordes.slice(1).map((z, i) => insM(x, i === c.bordes.length - 2 ? 'activo' : 'terminado', NY(c.bordes[i]), NY(z))).pop();
     const per = (id) => sql(`select to_char(starts_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') || ' → ' || to_char(ends_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') from event_sponsorships where id = ${id}`);
     const sig = (id) => sql(`select coalesce((select id::text from event_sponsorships where renewed_from = ${id}), '')`);
@@ -357,7 +357,7 @@ const totalDe = (d) => Number(sql(`select count(distinct d.event_id) from event_
     const P1 = insM(L2, 'activo', NY('2026-01-31'), NY('2026-02-28')), M1 = sembrar(EM, C31), V2 = sembrar(EV, CC);
     await barrerHasta(() => sig(M1) && sig(V2) && estado(P1).startsWith('terminado'));
     const M2 = sig(M1), V3 = sig(V2);
-    ok(!!M2 && per(M2) === `${fin(C31)} 00:00 → ${C31.sigue} 00:00`, `la renovación que toca hoy, de un mes que empezó un 31: ${M2 && per(M2)}`);
+    ok(!!M2 && per(M2) === `${fin(C31)} 00:00 → ${C31.sigue} 00:00`, `la renovación que toca hoy sigue desde donde terminó, hasta el mismo día del mes que viene: ${M2 && per(M2)}`);
     ok(!!V3 && per(V3) === `${fin(CC)} 00:00 → ${CC.sigue} 00:00`, `y la de una cadena que ya venía corrida sigue con su día: ${V3 && per(V3)}`);
     ok(sql(`select count(*) || '|' || min(amount_cents) || '|' || min(reason) from sponsorship_payments where kind = 'evento' and ref_id in (${M2 || 0}, ${V3 || 0})`) === `2|${MES}|renovacion`, `dos cobros de renovación del mes ($${(MES / 100).toFixed(2)}), uno por período`);
     ok(estado(P1) === 'terminado|las fechas que tocaba renovar ya pasaron y no se cobró nada' && sig(P1) === '' && sql(`select count(*) from offsession_charges where kind = 'patrocinio_evento' and ref_id = '${P1}'`) === '0',
@@ -367,6 +367,12 @@ const totalDe = (d) => Number(sql(`select count(distinct d.event_id) from event_
     const M3 = sembrar(L1, C31);
     await barrerHasta(() => estado(M3).startsWith('terminado'));
     ok(estado(M3) === 'terminado|no quedaba puesto' && sig(M3) === '', 'la tercera no encuentra puesto: termina sin cobrar');
+    // 23 dic · Vencida hace cinco días con el barrido parado: esos días no salió, así que la renovación empieza HOY, un mes entero, y se cobra uno.
+    terminarVivos();
+    const CT = PM_.cadenaTarde(HOY, 5), T1 = sembrar(L2, CT);
+    await barrerHasta(() => sig(T1));
+    const T2 = sig(T1);
+    ok(!!T2 && per(T2).startsWith(`${HOY} `) && per(T2).endsWith(` → ${CT.sigue} 00:00`) && sql(`select count(*) || '|' || min(amount_cents) from sponsorship_payments where kind = 'evento' and ref_id = ${T2 || 0}`) === `1|${MES}`, `vencida hace cinco días: empieza hoy, un mes entero, un cobro: ${T2 && per(T2)}`);
     terminarVivos(); ponerCfg('patrocinio_evt_puestos', Number(PUESTOS0));
 
     console.log('11 · «Renovar otro mes» con un fin a más de 60 días: la pantalla enseña las fechas que se cobran');

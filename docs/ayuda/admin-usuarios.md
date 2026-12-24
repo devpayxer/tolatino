@@ -55,7 +55,7 @@ equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 | Restablecer verificación | usr · editar | Se cierran sus sesiones, **se quitan sus llaves de acceso** y al entrar le pedimos el código otra vez (la llave no lo salta). |
 | Cambiar ciudad | usr · editar | Se salta la regla de 30 días. Si la ciudad no ha abierto, queda en su lista de espera. |
 | Quitar foto de perfil | usr · editar | Sale la foto; queda el motivo. |
-| Borrar datos | usr · editar | Entra a Cambios sensibles. **Otra persona** lo aplica: la cuenta no puede entrar y tiene 30 días de gracia; un Admin la puede restaurar. |
+| Borrar datos | usr · editar | Entra a Cambios sensibles. **Otra persona** lo aplica: la cuenta no puede entrar y tiene 30 días de gracia; un Admin la puede restaurar. Si lo pediste por error, **Retirar mi pedido**, aquí mismo o en su caso de Colas, antes de que lo decidan. |
 | Exportar sus datos | usr · exportar | Pide el archivo para la persona, con su caso de Soporte abierto (TK-…) y un motivo; le llega a ella y el equipo no lo baja. Uno cada 7 días, sin gastar el de la persona. Queda en la auditoría. |
 
 Nadie del equipo hace nada aquí sobre su propia persona: su cuenta, una cuenta que To'Latino juntó con la suya (también en cadena) o la cuenta en
@@ -169,7 +169,7 @@ Solo lectura ve las cifras. Si el texto ya se borró por la retención, la fila 
 | Reset verification | usr · edit | Their sessions are closed, **their passkeys are removed** and when they sign in we ask for the code again (the passkey does not skip it). |
 | Change city | usr · edit | It skips the 30-day rule. If the city has not opened, they stay on its waitlist. |
 | Remove profile photo | usr · edit | The photo is removed; the reason stays. |
-| Delete data | usr · edit | It enters Sensitive changes. **Another person** applies it: the account cannot sign in and has a 30-day grace period; an Admin can restore it. |
+| Delete data | usr · edit | It enters Sensitive changes. **Another person** applies it: the account cannot sign in and has a 30-day grace period; an Admin can restore it. If you requested it by mistake, **Withdraw my request**, right here or on its case in Queues, before it's decided. |
 | Export their data | usr · export | Requests the file for the person, with their open Support case (TK-…) and a reason; it goes to them and the team does not download it. One every 7 days, without using up the person's own. It is logged in the audit. |
 
 No team member does anything here to their own person: their account, an account To'Latino merged into theirs (also in a chain) or the account

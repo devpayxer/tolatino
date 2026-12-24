@@ -10,6 +10,7 @@ import { pasarela } from "./pagos/pasarela";
    entrega, los mensajes) o acepta la devolución. Estados: needs_response → under_review → won | lost | accepted. */
 type Bi = { es: string; en: string };
 import { usd as money } from "./dinero-comun";
+import { horaAdmin } from "./hora-admin";
 import type { ComoPago } from "./pago-local";
 export const MOTIVO: Record<string, Bi> = {
   fraudulent: { es: "Dice que no hizo la compra", en: "Says they did not make the purchase" },
@@ -171,7 +172,7 @@ export async function evidenciaDe(disputa: string, staffId?: string | null): Pro
        from disputes d join operations o on o.id = d.operation_id join businesses b on b.id = o.business_id join users u on u.id = o.user_id
        join cities c on c.id = o.city_id left join payments p on p.id = d.payment_id where d.id = $1::bigint`, [disputa])).rows[0];
   if (!o) return null;
-  const hora = (iso: string) => new Intl.DateTimeFormat("es-US", { timeZone: o.tz, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+  const hora = (iso: string) => horaAdmin(iso, false, { timeZone: o.tz });
   // 9n · La prueba de la entrega (foto privada o el código del cliente), con su hora: va en la constancia.
   const PE = (await db().query<{ kind: string; at: string }>(`select kind, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from delivery_proofs where operation_id = (select operation_id from disputes where id = $1::bigint) order by at`, [disputa]).catch(() => ({ rows: [] as { kind: string; at: string }[] }))).rows;
   const [L, E, M] = await Promise.all([

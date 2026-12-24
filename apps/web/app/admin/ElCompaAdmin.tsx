@@ -19,6 +19,7 @@ import { compaDesmarcar, compaInterruptor, compaLevantar, compaMarcar, compaNoSu
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 import { confirmaAlRepetir } from "@/lib/dinero-comun";
 import { conRedAdm } from "@/lib/con-red";
 
@@ -61,7 +62,7 @@ const mapas = (E2: EF) => ({
     "compa.no_supo_corregido": E2("Corrigió", "Fixed"), "compa.modelo": E2("Cambió el modelo", "Changed the model") } as Record<string, string>,
 });
 const plata = (c: number) => `$${(c / 100).toFixed(c > 0 && c < 1 ? 4 : 2)}`;
-const cuandoL = (iso: string | null, en: boolean) => (iso ? new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "") : "—");
+const cuandoL = (iso: string | null, en: boolean) => (iso ? horaAdmin(iso, en) : "—");
 const valores = (o: Record<string, string> | null) => (o ? Object.values(o).join(" · ") : "");
 const pares = (o: Record<string, string> | null) => (o ? Object.entries(o).map(([k, v]) => `${k}: ${v}`).join(" · ") : "");
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];

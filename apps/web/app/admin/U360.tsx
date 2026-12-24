@@ -32,6 +32,7 @@ import type { Vehiculo360 } from "@/lib/vehiculos";
 import { MARCAS } from "@/lib/catalogo-auto-comun";
 import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import { useE2 } from "./idioma-admin";
+import { botonRetirar } from "./retirar-pedido";
 import { SoporteDe360, type CasoSop } from "./SoporteDe360";
 import type { CompaUsuario } from "@/lib/compa/admin-compa";
 import { useAhora } from "@/lib/ahora";
@@ -131,6 +132,8 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
     {pedido.type === "mergeUser" ? E2(`Pedido de fusión con otra cuenta en Cambios sensibles (#${pedido.id}): lo aplica otra persona del equipo.`, `Request to merge with another account in Sensitive changes (#${pedido.id}): another team member applies it.`)
       : pedido.type === "deleteUser" ? E2(`Pedido de borrado en Cambios sensibles (#${pedido.id}): lo aplica otra persona del equipo.`, `Deletion request in Sensitive changes (#${pedido.id}): another team member applies it.`)
       : E2(`Cambio pendiente en Cambios sensibles (#${pedido.id}): lo aplica otra persona del equipo.`, `Pending change in Sensitive changes (#${pedido.id}): another team member applies it.`)}</A.AdminNote>);
+  // ADM-20 · Los que pidió esta persona, también se retiran desde aquí.
+  for (const c of u.cambiosSensibles) if (c.retira && c.caso) avisos.push(<PanelBloques key={`rt-${c.id}`} bloques={[{ type: "acts", items: [botonRetirar(E2, c.caso, setConf, pend)] }]} />);
 
   const alertas = u.compartidos.length + (u.phone_ok ? 0 : 1);
   const tabs: Bloque = { type: "tabs", items: ([["resumen", E2("Resumen", "Summary")], ["act", E2("Actividad", "Activity")], ...(din !== undefined ? [["din", E2("Dinero", "Money")] as [string, string]] : []), ["seguridad", E2("Seguridad", "Security"), alertas], ["confianza", E2("Confianza", "Trust"), vigentes.length], ["privacidad", E2("Privacidad", "Privacy")], ...(alc !== undefined ? [["alc", E2("Alcohol", "Alcohol")] as [string, string]] : []), ["comunidad", E2("Comunidad", "Community")], ...(sop ? [["soporte", E2("Soporte", "Support")] as [string, string]] : []), ...(cpa !== undefined ? [["compa", "El Compa"] as [string, string]] : [])] as [string, string, number?][])

@@ -16,6 +16,9 @@ const DOBLE_DRIVE = { reglaDriveDe: async () => null, congelarDrive: async () =>
   // 0432 · cobros llama a estas dos al devolver tras un reverso de Drive: sin reverso no hay parte que anotar ni que mandar.
   anotarParteDevolucion: async () => { throw new Error('drive-dinero sin stub: pásala en stubs para devolver tras un recobro de DoorDash'); }, mandarPartesDevolucion: async () => undefined };
 const DOBLE_TARJETA = { tarjetaParaCobrar: async () => ({ ok: true }), fijarTarjeta: async () => ({ ok: true }), TARJETA_QUITADA: { es: 'Esa tarjeta ya no está guardada: elige otra.', en: 'That card is no longer saved: choose another.' }, noEstaGuardada: (c) => c === 'tarjeta_quitada' || c === 'tarjeta_ajena' };
+// Seguridad · S-65 · La llave de un cobro (lib/llave-servidor.ts) pregunta a la base: sin stub, este doble dice «no es de aquí» (lo que contesta para una app anterior). La de verdad
+// corre con cargarApp y en el servidor (pruebas/e2e/llave-del-servidor.cjs).
+const DOBLE_LLAVE = { llaveCambiada: async () => null, cerrarLlave: async () => undefined, llaveHecha: async () => null, otroMonto: (c) => ({ es: `Ya se devolvieron ${c}`, en: `Already refunded ${c}` }), llaveDentro: () => null, purgarLlaves: async () => 0 };
 const DOBLE_BORDE = { encolarBorde: async () => [], purgarBordeYa() {}, rutasDelBorde: () => [] };
 // 27 nov · La medida de las consultas que ejecuta la suite (pruebas/lib/consultas-medir.cjs) solo anotaba las del SERVIDOR: lib/db.ts anota si
 // TOLATINO_ENTORNO=pruebas y PRUEBAS_ANOTAR_SQL (lo lee al cargarse), y las pruebas de Node (din9t…, que cargan la db.ts real) no llevan
@@ -76,6 +79,7 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
     // 23 dic (TAR-1) · La tarjeta sigue guardada (lib/tarjeta-viva.ts) pregunta a la base a nombre de quien paga (RLS): con `cargar` la base puede ser de mentira y
     // quien paga no se declara (acceso-doble), así que sin stub este doble la da por viva. La de verdad corre con cargarApp y en el servidor (pruebas/e2e/tarjeta-quitada.cjs).
+    if (/(^|\/)llave-servidor$/.test(m)) return DOBLE_LLAVE;
     if (/(^|\/)tarjeta-viva$/.test(m)) return DOBLE_TARJETA;
     // 22 dic · Quién ve la dirección en un pedido (lib/lugar-pedido.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)lugar-pedido$/.test(m)) return cargar('apps/web/lib/lugar-pedido.ts');

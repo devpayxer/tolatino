@@ -23,11 +23,12 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { useE2 } from "./idioma-admin";
 import { usd } from "@/lib/dinero-comun";
 import { textoPrueba } from "./IntegracionesProveedores";
+import { horaAdmin, SOLO_HORA } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 export const dineroDrive = usd;
-const cuando = (iso: string | null, en: boolean) => (iso ? new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "") : "—");
-const hora = (iso: string | null, en: boolean) => (iso ? new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(iso)) : "—");
+const cuando = (iso: string | null, en: boolean) => (iso ? horaAdmin(iso, en) : "—");
+const hora = (iso: string | null, en: boolean) => (iso ? horaAdmin(iso, en, SOLO_HORA) : "—");
 
 /* Lo que dice cada estado de la entrega de DoorDash y de qué color va. */
 const ESTADO = (E2: EF): Record<string, [string, "action" | "signal" | "neutral" | "danger" | "warn"]> => ({

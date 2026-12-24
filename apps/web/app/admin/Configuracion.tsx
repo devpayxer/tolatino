@@ -14,6 +14,7 @@ import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { PESTANAS_SISTEMA } from "./sistema/Pestanas";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 import { confirmaAlRepetir } from "@/lib/dinero-comun";
 import { conRedAdm } from "@/lib/con-red";
 
@@ -72,7 +73,7 @@ const SUB_EVT: [string, RegExp][] = [
 let EN = false;
 const bi = (b: { es: string; en?: string } | null | undefined) => (b ? (EN ? b.en || b.es : b.es) : "");
 const fmt = (f: { key: string; unidad: { es: string; en?: string } }, v: number) => (f.key.endsWith("_cents") ? `$${(v / 100).toFixed(2)}` : `${v.toLocaleString("en-US")} ${bi(f.unidad)}`);
-const cuando = (iso: string) => new Intl.DateTimeFormat(EN ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+const cuando = (iso: string) => horaAdmin(iso, EN);
 
 type Modelos = { papeles: ModeloPapel[]; modelos: { id: string; label: string; entrada: number; salida: number }[] };
 export function Configuracion({ filas, admin, autoOcultar, modelos = null, horario = null }: { filas: FilaConfig[]; admin: boolean; autoOcultar: { reportes: number; horas: number } | null;

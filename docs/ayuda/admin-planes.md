@@ -12,7 +12,8 @@ comisiones e impuestos). Versión: 15 nov 2026. Audiencia: equipo. Tema: equipo.
   cobro N días), **Quitar cortesía** (pasa a Free; nada se borra), **Reintentar cobro**.
 - **Comisiones:** la vigente por tipo (pedidos y mercado 10 %; citas, planes del hogar, inscripciones, fiestas, viajes y envíos y eventos privados 8 %;
   apartados y rentas 6 %; boletos y noche 5 % + $1; reservaciones $0) y las programadas. En una ciudad con Márgenes propios, la de pedidos y mercado es
-  la de Márgenes. **Programar cambio**: aplica en 30 días; lo ya vendido no cambia.
+  la de Márgenes. **Programar cambio**: aplica en 30 días; lo ya vendido no cambia. **Anular la programada**
+  (permiso aprobar, con motivo): mientras no rija, no entra en vigor y sigue la de hoy. En el último minuto antes de su fecha ya no se puede.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -24,6 +25,9 @@ comisiones e impuestos). Versión: 15 nov 2026. Audiencia: equipo. Tema: equipo.
 | Reintentar y el banco pide confirmar | Lo dice; al dueño le llega el aviso con el enlace para confirmar. Cuenta como intento. |
 | Reintentar mientras el cobro ya se está procesando | Dice que se está procesando: no se intenta dos veces; el resultado sale en unos minutos. |
 | Comisión fuera de 0–30 % | No deja. |
+| Programaste una comisión por error | **Anular la programada**: sigue la de hoy y puedes programar la correcta (30 días desde ese momento). A los negocios que ya habían recibido el aviso les llega, una vez, que ya no cambia. Nada se borra: queda quién la anuló y por qué. |
+| Anular una comisión que ya rige | No deja: «Esa comisión ya rige: no se anula, se programa otra.» |
+| Dos personas anulan la misma a la vez | La anula una; la otra ve «Ese cambio ya estaba anulado.» |
 | Negocio de otra ciudad | No aparece ni se puede tocar. |
 
 Todo queda en la auditoría con el motivo.
@@ -91,7 +95,7 @@ or deleted — schedule a new one; past quotes and sales keep their percent.
   or is charged, and the owner. Actions with a reason: **Extend trial** (1 to 60 days), **Courtesy** (Pro with no charge for N days),
   **Remove courtesy** (moves to Free; nothing is deleted), **Retry charge**.
 - **Fees:** the current one by type (orders and market 10 %; bookings, home plans, enrollments, parties, trips and shipping and private events 8 %; holds and rentals 6 %; tickets and nightlife 5 % + $1; reservations $0) and the scheduled ones. In a city with its own Margins, the orders and market fee is the one in Margins.
-  **Schedule change**: applies in 30 days; what was already sold does not change.
+  **Schedule change**: applies in 30 days; what was already sold does not change. **Cancel the scheduled one** (approve permission, with a reason): until it takes effect, it never does and today's stays. In the last minute before its date it can no longer be canceled.
 
 ### What happens in each case
 | Case | What happens |
@@ -103,6 +107,9 @@ or deleted — schedule a new one; past quotes and sales keep their percent.
 | Retrying and the bank asks to confirm | It says so; the owner gets the notice with the link to confirm. It counts as an attempt. |
 | Retrying while the charge is already being processed | It says it is being processed: it is not tried twice; the result shows in a few minutes. |
 | Fee outside 0–30 % | Not allowed. |
+| You scheduled a fee by mistake | **Cancel the scheduled one**: today's stays and you can schedule the right one (30 days from that moment). Businesses that already got the notice are told, once, that it is no longer changing. Nothing is deleted: who canceled it and why is kept. |
+| Canceling a fee already in effect | Not allowed: «That fee is already in effect: it isn't canceled, schedule another one.» |
+| Two people cancel the same one at once | One cancels it; the other sees «That change was already canceled.» |
 | Business in another city | It does not appear and cannot be touched. |
 
 Everything is recorded in the audit log with the reason.
