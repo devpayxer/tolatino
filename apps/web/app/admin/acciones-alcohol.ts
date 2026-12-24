@@ -147,7 +147,7 @@ export async function licAlcConfirmar(propuesta: string): Promise<ResAdm> {
     throw e;
   }
   const a = aviso as { negocio: string; vence: string; licencia: string } | null;
-  if (a) await avisarNegocio(a.negocio, "biz_alc_licencia_ok", { fecha: a.vence }, { href: `/panel/${encodeURIComponent(a.negocio)}/dlv`, ref: ["license", a.licencia] }).catch(() => undefined);
+  if (a) await avisarNegocio(a.negocio, "biz_alc_licencia_ok", { fecha: a.vence }, { href: `/panel/${encodeURIComponent(a.negocio)}/entrega`, ref: ["license", a.licencia] }).catch(() => undefined);
   listo();
   return { ok: true, mensaje: E2("Verificada con dos personas. El negocio recibe el aviso.", "Verified by two people. The business gets the notice.") };
 }
@@ -213,7 +213,7 @@ export async function licAlcRechazar(caso: string, motivo: string): Promise<ResA
     if (e instanceof Alto) return no(e.msg);
     throw e;
   }
-  if (neg) await avisarNegocio(neg, "biz_alc_licencia_no", { motivo: m }, { href: `/panel/${encodeURIComponent(neg)}/dlv`, ref: ["business", neg] }).catch(() => undefined);
+  if (neg) await avisarNegocio(neg, "biz_alc_licencia_no", { motivo: m }, { href: `/panel/${encodeURIComponent(neg)}/entrega`, ref: ["business", neg] }).catch(() => undefined);
   listo();
   return { ok: true, mensaje: E2("Listo. El negocio ve el motivo y puede enviarla otra vez.", "Done. The business sees the reason and can send it again.") };
 }
@@ -245,7 +245,7 @@ export async function licAlcRevocar(negocio: string, motivo: string): Promise<Re
     if (e instanceof Alto) return no(e.msg);
     throw e;
   }
-  await avisarNegocio(negocio, "biz_alc_licencia_revocada", { motivo: m }, { href: `/panel/${encodeURIComponent(negocio)}/dlv`, ref: ["business", negocio] }).catch(() => undefined);
+  await avisarNegocio(negocio, "biz_alc_licencia_revocada", { motivo: m }, { href: `/panel/${encodeURIComponent(negocio)}/entrega`, ref: ["business", negocio] }).catch(() => undefined);
   listo();
   return { ok: true, mensaje: E2("Revocada. Su alcohol dejó de venderse y el negocio recibe el aviso.", "Revoked. Its alcohol stopped selling and the business gets the notice.") };
 }
@@ -290,7 +290,7 @@ async function hacer(negocio: string, item: string | null, pausar: boolean, clav
   const k = L[clave]!;
   const que = item ? { es: `«${nombreArt}» dejó de mostrarse y venderse.`, en: `“${nombreArt}” stopped showing and selling.` } : { es: "Tus artículos con alcohol dejaron de mostrarse y venderse.", en: "Your alcohol items stopped showing and selling." };
   const queOn = item ? { es: `«${nombreArt}» vuelve a venderse.`, en: `“${nombreArt}” is back on sale.` } : { es: "Tus artículos con alcohol vuelven a venderse.", en: "Your alcohol items are back on sale." };
-  await avisarNegocio(negocio, pausar ? "biz_alc_pausa" : "biz_alc_reanuda", { que: pausar ? que : queOn, motivo: pausar ? { es: `${k.es}. ${m}`, en: `${k.en}. ${m}` } : { es: m, en: m } }, { href: `/panel/${encodeURIComponent(negocio)}/dlv`, ref: ["business", negocio] }).catch(() => undefined);
+  await avisarNegocio(negocio, pausar ? "biz_alc_pausa" : "biz_alc_reanuda", { que: pausar ? que : queOn, motivo: pausar ? { es: `${k.es}. ${m}`, en: `${k.en}. ${m}` } : { es: m, en: m } }, { href: `/panel/${encodeURIComponent(negocio)}/entrega`, ref: ["business", negocio] }).catch(() => undefined);
   listo();
   return { ok: true, mensaje: pausar ? E2("Pausado. El negocio recibe el aviso con el motivo.", "Paused. The business gets the notice with the reason.") : E2("Reanudado. El negocio recibe el aviso.", "Resumed. The business gets the notice.") };
 }

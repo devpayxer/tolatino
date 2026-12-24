@@ -26,7 +26,7 @@ const LO_QUE_NO_ES_UN_NUMERO = [
   ["app/admin/IntegracionesProveedores.tsx", "setCodigo(v", 3, COD], ["app/admin/IntegracionesWallet.tsx", "setCodigo(v", 1, COD], ["app/admin/dos-pasos/DosPasos.tsx", "setCodigo(v", 1, COD],
   ["app/admin/seguridad/MisDosPasos.tsx", "setCodigo(v", 1, COD], ["app/admin/acciones-colas.ts", 'String(mensaje ?? "0")', 1, ID], ["app/admin/acciones-tx.ts", 'String(pago ?? "")', 4, ID],
   ["app/admin/acciones-usuarios.ts", 'String(telefono ?? "")', 1, TEL],
-  ["app/panel/AlcoholPanel.tsx", "F.set({ lid: x", 1, "número de registro del PLCB"], ["app/panel/Apartados.tsx", "c.setUi({ [key]: v", 2, COD], ["app/panel/Citas.tsx", "F.set({ hrs: v", 1, HORAS],
+  ["app/panel/AlcoholPanel.tsx", "F.set({ lid: x", 1, "número de registro del PLCB"], ["app/panel/Apartados.tsx", "c.setUi({ [key]: v", 2, COD], ["app/panel/Citas.tsx", "F.set({ hrs: v", 1, HORAS], ["app/panel/Cobros.tsx", "F.set({ codigo: v", 1, COD],
   ["app/panel/Entrega.tsx", "{ ...inv, t: v", 1, TEL], ["app/panel/Entrega.tsx", "inv.t", 1, TEL], ["app/panel/Equipo.tsx", "x.phone", 1, TEL], ["app/panel/Equipo.tsx", "F.set({ phone: v", 1, TEL], ["app/panel/Equipo.tsx", "m.phone", 1, TEL],
   ["app/panel/EventoPrivado.tsx", "set({ fecha: v", 1, FECHA], ["app/panel/EventosPanel.tsx", "Fc.set({ tel: v", 1, TEL], ["app/panel/EventosPanel.tsx", "set({ cp: v", 1, ZIP], ["app/panel/EventosPuerta.tsx", "nuevo.t", 1, TEL],
   ["app/panel/Fiestas.tsx", "c.setUi({ fiOtra: v", 1, FECHA], ["app/panel/Inmuebles.tsx", "set({ zip: v", 1, ZIP], ["app/panel/JobsPanel.tsx", "a.phone", 1, TEL], ["app/panel/Puestos.tsx", "V.t", 1, TEL],

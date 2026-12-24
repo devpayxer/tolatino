@@ -2,6 +2,7 @@
 /* Reseñas en la ficha (prototipo «Resumen · reseñas», «Ficha · reseñas», «Reseñas · reportar», «Reseñas · foto» y sus
    versiones desktop). Cada reseña es la ReviewCard del sistema de diseño. Las cifras, las barras y «lo que importa»
    llegan calculadas del servidor (reseñas visibles); aquí solo se muestran. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -641,7 +642,7 @@ export function ResCapas({ v }: { v: CtlResenas }) {
                     <span className="grid flex-none pt-px"><Icon name="shield" size={15} color="rgba(11,14,18,.6)" /></span>
                     <span className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/[.62]">{E2("Reportar no la quita: la revisa una persona de To'Latino. Solo se oculta si rompe las reglas.", "Reporting does not remove it: a person at To'Latino reviews it. It is only hidden if it breaks the rules.")}</span>
                   </div>
-                  {rep.err && <div role="alert" className="text-[12.5px] font-semibold text-danger">{rep.err}</div>}
+                  {rep.err && <div role="alert" ref={verAviso} className="text-[12.5px] font-semibold text-danger">{rep.err}</div>}
                 </div>
                 <div className="border-t border-ink/[.08] px-5 pb-[22px] pt-3"><div className="flex"><Button block disabled={!rep.why || rep.busy} onClick={v.enviarRep}>{E2("Enviar reporte", "Send report")}</Button></div></div>
               </>

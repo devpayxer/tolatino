@@ -11,7 +11,7 @@ import type { Grupos } from "@/lib/linea-menu";
 import type { MenuPanel, MGrp, MItem, MSec, Av } from "@/lib/menu";
 import { POPULAR_MIN } from "@/lib/menu-ventas";
 import { panelTraducir } from "./acciones-traducir";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { categoriaGuardar, categoriaMover, categoriaQuitar, categoriaVisible, grupoDuplicar, grupoGuardar, grupoOpcion, grupoQuitar, menuAjustes, platoAgotar, platoCuenta, platoDuplicar, platoGuardar, platoMover, platosLote, type PlatoIn, type ShopIn } from "./acciones-menu";
 import { pedLine } from "./Pedidos";
 import { rsvLine } from "./Reservas";
@@ -60,6 +60,7 @@ const avDef = (c: Ctx): Av => { const h = c.d.horas.find((z) => z.on), f = h ? M
 const usos = (M: MenuPanel, gid: string) => M.items.filter((i) => i.grp.includes(gid));
 import { ponPrecioNota, ponPrecioTag, sugeridosCatBloques } from "./SugeridosCat";
 import { faltaPermiso } from "./Licencias";
+import { enRevision, esMano, etiquetaOculto, notaMano } from "@/lib/escrito-comun";
 const N = (c: Ctx) => c.menu!;
 /* La pestaña Menú de la ficha (con carrito) está desde el bloque 2b: el módulo dice «EN TU PÁGINA». */
 const MENU_EN_FICHA = true;
@@ -124,8 +125,9 @@ export function menuBloques(c: Ctx): Sec {
     cats: { l: shop ? E2("Nueva sección", "New section") : E2("Nueva categoría", "New category"), icon: "plus", onClick: () => c.det("mcat:new") }, grps: { l: E2("Nuevo grupo", "New group"), icon: "plus", onClick: () => { c.setUi({ mGrpSug: null }); c.det("mgrp:new"); } } }[v as "items"] ?? undefined;
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: shop ? E2("Productos", "Products") : E2("Menú", "Menu"), onBack: () => c.go("mod"), act,
     s: shop ? E2("Lo que pones aquí sale en la pestaña Productos de tu página: precio, cómo se vende, tallas y lo que solo se vende en la tienda.", "What you add here shows in the Products tab of your page: price, how it is sold, sizes and in-store-only items.") : undefined }];
-  const nH = M.items.filter((i) => i.hidden).length;
+  const nMano = M.items.filter((i) => i.hidden && esMano(i.hiddenReason)).length, nH = M.items.filter((i) => i.hidden).length - nMano;
   if (M.off.menu || M.off.pedidos) out.push({ type: "note", tone: "danger", icon: "warning", t: M.off.menu ? E2(`To’Latino pausó tu Menú: la pestaña no sale en tu página. Motivo: ${M.off.menu}`, `To’Latino paused your Menu: the tab does not show on your page. Reason: ${M.off.menu}`) : E2(`To’Latino pausó tus pedidos en línea: tu menú se ve, pero no se puede pedir. Motivo: ${M.off.pedidos}`, `To’Latino paused your online orders: your menu shows but cannot be ordered. Reason: ${M.off.pedidos}`) });
+  if (nMano) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(...enRevision(nMano)) });
   if (nH) out.push({ type: "note", tone: "danger", icon: "ban", t: nH === 1 ? E2("1 plato lo ocultó To’Latino: no sale en tu menú.", "1 item was hidden by To’Latino: it is not on your menu.") : E2(`${nH} platos los ocultó To’Latino: no salen en tu menú.`, `${nH} items were hidden by To’Latino: they are not on your menu.`) });
   if (M.cfg.pause) out.push({ type: "note", tone: "ink", icon: "clock", t: E2(`Pedidos en línea en pausa hasta ${horaLocal(c, M.cfg.pause)}. Tu menú se sigue viendo.`, `Online orders paused until ${horaLocal(c, M.cfg.pause)}. Your menu still shows.`), cta: E2("Reanudar", "Resume"), onCta: () => c.run(() => menuAjustes(c.d.id, { pause: null }), E2("Recibes pedidos otra vez.", "Taking orders again.")) });
   const V: [string, string, number, string][] = [["items", shop ? E2("Productos", "Products") : E2("Platos", "Items"), M.items.length, shop ? "bag" : "restaurant"], ["cats", shop ? E2("Secciones", "Sections") : E2("Categorías", "Categories"), M.sections.length, "grid"], ["grps", E2("Opciones", "Options"), M.groups.length, "filter"], ["inv", E2("Inventario", "Stock"), nAgo + nOff, "bag"], ["hrs", E2("Horarios", "Hours"), 0, "clock"]];
@@ -151,7 +153,7 @@ function mRow(c: Ctx, M: MenuPanel, i: MItem): Fila {
     i.shop ? skL(c, i.shop.k).toUpperCase() : null, i.shop?.tallas.length ? i.shop.tallas.map((t) => `${t.label} ${t.stock}`).join(" ") : null,
     i.edad ? E2("21+ · SOLO EN LA TIENDA", "21+ · IN STORE ONLY") : i.tienda ? E2("SOLO EN LA TIENDA", "IN STORE ONLY") : null, i.shop?.ebt ? "EBT" : null,
     i.rest ? E2("NO VA CON DOORDASH", "NOT BY DOORDASH") : null].filter(Boolean).join(" · ");
-  const tag = i.hidden ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : i.ago ? E2("AGOTADO", "SOLD OUT") : !i.sell ? E2("SOLO CATÁLOGO", "CATALOG ONLY") : i.sinTasa ? E2("SIN IMPUESTO · NO SE VENDE", "NO TAX SET · NOT SOLD") : isLow ? E2(`QUEDAN ${i.left}`, `${i.left} LEFT`) : null;
+  const tag = i.hidden ? E2(...etiquetaOculto(i.hiddenReason)) : i.ago ? E2("AGOTADO", "SOLD OUT") : !i.sell ? E2("SOLO CATÁLOGO", "CATALOG ONLY") : i.sinTasa ? E2("SIN IMPUESTO · NO SE VENDE", "NO TAX SET · NOT SOLD") : isLow ? E2(`QUEDAN ${i.left}`, `${i.left} LEFT`) : null;
   const pp = i.hidden ? null : ponPrecioTag(c, M.sug, i.id); // CA-5 · de una plantilla y sin precio: no sale hasta tenerlo
   const o: Fila = { key: i.id, ...img(i), imgW: "56px", t: i.name.es, s: i.desc.es || E2("Sin descripción", "No description"), m: meta || undefined, mFg: i.ago ? "var(--tl-danger)" : undefined, r: `${fp(i.cents)}${porUnidad(E2, i.unit)}`, tag, tone: i.hidden || i.ago || (i.sell && i.sinTasa) ? "danger" : isLow ? "ink" : "neutral", dim: (i.ago || i.hidden) && !sel };
   const fp0 = i.hidden || sel ? null : faltaPermiso(c, i.id); // CA-7a · sin su permiso no sale: lo dice y lleva a Tus licencias
@@ -340,13 +342,15 @@ function platoDet(c: Ctx, iid: string): Sec {
     : { name: "", en: "", desc: "", descEn: "", price: "", sec: sec0, tax: shop ? 0 : 6, photos: [], sell: true, ch: ["dlv", "pick"], ago: false, agoU: "hoy", stk: "none", left: 10, par: 10, maxQ: 0, dietary: {}, extra: 0, feat: false, avail: "cat", av: null, grp: [], shop: sh0, rest: null, clase: null };
   const F = c.form<FPlato>(`det:mi:${iid}`, base), d = F.d, setF = F.set, pr = (centavosDe(d.price, 0) || 0) / 100, sec = M.sections.find((s) => s.id === d.sec) ?? null;
   const more = !isNew || ui.mMore === true, out: (Bloque | null)[] = [];
-  if (it0?.hidden) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino ocultó este plato: no sale en tu menú. Motivo: ${it0.hiddenReason ?? ""}`, `To’Latino hid this item: it is not on your menu. Reason: ${it0.hiddenReason ?? ""}`) });
+  const mano = notaMano(it0?.hiddenReason); // 1146 · en revisión por lo que dice su nombre: con cómo seguir
+  if (mano) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(mano.es, mano.en) });
+  else if (it0?.hidden) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino ocultó este plato: no sale en tu menú. Motivo: ${it0.hiddenReason ?? ""}`, `To’Latino hid this item: it is not on your menu. Reason: ${it0.hiddenReason ?? ""}`) });
   out.push(head({ eye: (shop ? E2("PRODUCTOS", "PRODUCTS") : E2("MENÚ", "MENU")) + (sec ? ` · ${sec.name.es.toUpperCase()}` : ""), t: isNew ? (shop ? E2("Nuevo producto", "New product") : E2("Nuevo plato", "New item")) : it0!.name.es, s: isNew ? E2("Con nombre, precio y categoría ya se puede pedir. Lo demás, cuando puedas.", "Name, price and category are enough to sell. The rest whenever you can.") : undefined }));
   const ptags = [...(d.ago ? [{ label: E2("AGOTADO HOY", "SOLD OUT TODAY"), tone: "danger" }] : []), ...(d.feat ? [{ label: "POPULAR", tone: "action" }] : [])];
   out.push({ type: "mprev", k: E2("ASÍ SE VE EN TU MENÚ", "HOW IT LOOKS ON YOUR MENU"), name: (es ? d.name : d.en || d.name) || E2("Nombre del plato", "Item name"), desc: (es ? d.desc : d.descEn || d.desc) || "", price: `${fp(Math.round(pr * 100))}${d.shop ? (d.shop.k === "peso" ? "/lb" : "") : porUnidad(E2, it0?.unit)}`, tags: ptags, image: d.photos[0] ?? "", off: d.ago });
   const sp: number | null = ui.mph && ui.mph.id === iid ? ui.mph.i : null;
   out.push({ type: "photos", k: E2("FOTOS · LA PRIMERA ES LA PRINCIPAL", "PHOTOS · THE FIRST IS THE MAIN ONE"), count: `${d.photos.length}/5`, cols: 3, items: d.photos.map((p, i) => ({ key: p, bg: `url("${p}")`, tag: i === 0 ? E2("PRINCIPAL", "MAIN") : undefined, on: sp === i, onClick: () => c.setUi({ mph: sp === i ? null : { id: iid, i } }) })),
-    addL: E2("Subir foto", "Upload photo"), onAdd: d.photos.length < 5 ? () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fs[0]!); if (r.ok && r.url) setF({ photos: [...F.d.photos, r.url].slice(0, 5) }); else c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) : undefined,
+    addL: E2("Subir foto", "Upload photo"), onAdd: d.photos.length < 5 ? () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fotoDe("item", fs[0]!)); if (r.ok && r.url) setF({ photos: [...F.d.photos, r.url].slice(0, 5) }); else c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) : undefined,
     selActs: sp != null && d.photos[sp] ? [...(sp > 0 ? [{ l: E2("Hacer principal", "Make main"), icon: "star", onClick: () => { const a = d.photos.slice(), t = a.splice(sp, 1)[0]!; a.unshift(t); setF({ photos: a }); c.setUi({ mph: { id: iid, i: 0 } }); } }] : []), { l: E2("Quitar foto", "Remove photo"), icon: "trash", onClick: () => { setF({ photos: d.photos.filter((_, j) => j !== sp) }); c.setUi({ mph: null }); } }] : [] });
   const gal = c.d.fotos.map((x) => x.url);
   if (gal.length) { out.push({ type: "acts", items: [{ l: ui.mGal ? E2("Cerrar tu galería", "Close your gallery") : E2("Elegir de tu galería", "Pick from your gallery"), icon: "image", onClick: () => c.setUi({ mGal: !ui.mGal }) }] });
@@ -469,7 +473,7 @@ function platoDet(c: Ctx, iid: string): Sec {
         { k: E2("PUESTO", "RANK"), v: rk >= 0 ? (it0.feat ? E2("Fijado en Populares", "Pinned to Popular") : E2(`${rk + 1}.º en Populares`, `No. ${rk + 1} in Popular`)) : v.pedidos ? E2(`Faltan ${falta} pedidos para Populares`, `${falta} more orders for Popular`) : E2("Sin pedidos todavía", "No orders yet") }] });
   }
   const miss = [d.shop?.k === "talla" && !d.shop.tallas.length ? E2("tallas", "sizes") : null, contradice(d.dietary) || marSinDecir(d.dietary, it0?.tags ?? []) ? E2("corregir «Alergias y dieta»", "fix “Allergies and diet”") : null, d.name.trim().length < 2 ? E2("nombre", "name") : null, pr > 0 ? null : E2("precio", "price"), d.sec ? null : E2("categoría", "category"), d.sell && !d.ch.length ? E2("delivery o pickup", "delivery or pickup") : null, d.avail === "own" && d.av && !d.av.d.length ? E2("días de su horario", "days for its hours") : null].filter(Boolean), valid = !miss.length;
-  if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
+  if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   const askDel = !isNew && ui.mDel === iid;
   if (askDel) out.push({ type: "note", tone: "danger", icon: "trash", t: E2(`¿Quitar «${it0!.name.es}» del menú? Los pedidos ya hechos lo conservan. Si solo se acabó, mejor márcalo agotado.`, `Remove “${it0!.name.es}” from the menu? Past orders keep it. If it just ran out, mark it sold out instead.`) });
   const extra = isNew ? [] : askDel ? [{ l: E2("Sí, quitar", "Yes, remove"), v: "danger", icon: "trash", onClick: () => { c.setUi({ mDel: null }); c.run(() => platosLote(c.d.id, [iid], "del"), E2("Quitado del menú. Los pedidos ya hechos lo conservan.", "Removed from the menu. Past orders keep it."), back); } }, { l: E2("Cancelar", "Cancel"), v: "soft", onClick: () => c.setUi({ mDel: null }) }]
@@ -495,7 +499,7 @@ function catDet(c: Ctx, key: string): Sec {
     items: its.length ? its.map((i) => ({ key: i.id, ...img(i), imgW: "40px", compact: true, t: i.name.es, s: fp(i.cents) + (i.ago ? E2(" · agotado", " · sold out") : ""), onClick: () => c.det(`item:${i.id}`) }))
       : [{ icon: "plus", t: E2("Agregar el primer plato", "Add the first item"), s: E2("Sin platos no sale en tu menú.", "Without items it does not show on your menu."), onClick: () => { c.setUi({ mNewCat: s0.id, mMore: false }); c.det("item:new"); } }] });
   const nm2 = d.name.trim(), dupe = M.sections.some((s) => s.name.es.toLowerCase() === nm2.toLowerCase() && s.id !== key), noDay = d.avail === "own" && !!d.av && !d.av.d.length, valid = nm2.length >= 2 && !dupe && !noDay;
-  if (dupe) out.push({ type: "note", tone: "warn", t: E2("Ya tienes una categoría con ese nombre.", "You already have a category with that name.") });
+  if (dupe) out.push({ type: "note", falta: true, tone: "warn", t: E2("Ya tienes una categoría con ese nombre.", "You already have a category with that name.") });
   const others = M.sections.filter((s) => s.id !== key), nI = its.length, askDel = !isNew && ui.mCDel === key, to: string = ui.mCTo && others.some((s) => s.id === ui.mCTo) ? ui.mCTo : others[0]?.id ?? "", stuck = nI > 0 && !others.length;
   if (askDel) { if (stuck) out.push({ type: "note", tone: "danger", icon: "trash", t: E2("Es tu única categoría y tiene platos. Crea otra primero para pasarlos ahí.", "It is your only category and it has items. Create another one first to move them there.") });
     else { out.push({ type: "note", tone: "danger", icon: "trash", t: nI ? E2(`¿Quitar «${s0!.name.es}»? Sus ${nI} ${nI === 1 ? "plato pasa a:" : "platos pasan a:"}`, `Remove “${s0!.name.es}”? Its ${nI} ${nI === 1 ? "item moves to:" : "items move to:"}`) : E2(`¿Quitar «${s0!.name.es}»? No tiene platos.`, `Remove “${s0!.name.es}”? It has no items.`) });
@@ -557,7 +561,7 @@ function grpDet(c: Ctx, key: string): Sec {
   if (d.req && nO && offN === nO) out.push({ type: "note", tone: "danger", t: E2("Todas agotadas y es obligatorio: los platos que lo usan no se pueden pedir.", "All sold out and it is required: items using it cannot be ordered.") });
   else if (offN && d.use.length) out.push({ type: "note", tone: "warn", t: E2(`${offN} ${offN > 1 ? "agotadas: no se pueden elegir" : "agotada: no se puede elegir"} en los ${d.use.length} platos que usan este grupo.`, `${offN} sold out: cannot be picked on the ${d.use.length} items using this group.`) });
   const miss = [d.o.some((o) => contradice(o.dietary ?? {})) ? E2("corregir las alergias de una opción", "fix an option’s allergies") : null, d.es.trim().length < 2 ? E2("nombre del grupo", "group name") : null, nO ? null : E2("al menos una opción con nombre", "at least one named option"), op && d.o.some((o) => o.es.trim() && !/\d/.test(o.p)) ? E2("el precio de cada opción", "the price of each option") : null].filter(Boolean), valid = !miss.length;
-  if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
+  if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   const askG = !isNew && ui.mGDel === key, nU = isNew ? 0 : usos(M, key).length;
   if (askG) out.push({ type: "note", tone: "danger", icon: "trash", t: nU ? E2(`¿Quitar «${g0!.name.es}»? Se quita de ${nU} ${nU === 1 ? "plato" : "platos"} y el cliente ya no lo elige. Los pedidos ya hechos no cambian.`, `Remove “${g0!.name.es}”? It comes off ${nU} ${nU === 1 ? "item" : "items"} and clients can no longer pick it. Past orders do not change.`) : E2(`¿Quitar «${g0!.name.es}»? No se usa en ningún plato.`, `Remove “${g0!.name.es}”? It is not used on any item.`) });
   const extra = isNew ? [] : askG ? [{ l: E2("Sí, quitar", "Yes, remove"), v: "danger", icon: "trash", onClick: () => { c.setUi({ mGDel: null }); c.run(() => grupoQuitar(c.d.id, key), E2("Grupo quitado de tu menú.", "Group removed from your menu."), back); } }, { l: E2("Cancelar", "Cancel"), v: "soft", onClick: () => c.setUi({ mGDel: null }) }]

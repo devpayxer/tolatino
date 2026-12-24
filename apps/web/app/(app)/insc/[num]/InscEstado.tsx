@@ -3,6 +3,7 @@
    NO PUDO · SIN RESPUESTA · CANCELACIÓN PEDIDA · CANCELADA. Pasos (Enviada · Confirmada · En curso · Terminada), tu inscripción (lo que
    se copió al enviar), tu dinero (matrícula retenida / cobrada / liberada / devuelta / se quedó; lo que se paga en el lugar; el plan por
    escrito con las cuotas marcadas) y las acciones: Cómo llegar · Llamar · Cancelar / Cancelar mi membresía (con la regla real). */
+import { verAviso } from "@/lib/ver-aviso";
 import { cancelaInsc } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -120,7 +121,7 @@ export function InscEstado({ x, es, franja = null, bajo = false }: { bajo?: bool
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
         {bajo && !flash && <div role="status" className="rounded-[14px] bg-signal/[.16] px-3.5 py-[11px] text-[12.5px] font-semibold">{E2("Algo bajó de precio mientras te inscribías: vale lo que ves aquí.", "Something got cheaper while you were enrolling: what you see here is what applies.")}</div>}
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Inscripción · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${h[1]}`}><Icon name={h[0]} size={26} color={h[2]} strokeWidth={2.2} /></div>
           <div className="mt-[13px] font-mono text-[9.5px] font-bold tracking-[0.14em]" style={{ color: h[2] }}>{h[3]}</div>
@@ -177,7 +178,7 @@ export function InscEstado({ x, es, franja = null, bajo = false }: { bajo?: bool
           <div role="dialog" aria-modal="true" aria-label={E2("Cancelar", "Cancel")} className="absolute inset-x-0 bottom-0 flex flex-col gap-3 rounded-t-[26px] bg-white px-5 pb-6 pt-5 lg:inset-auto lg:left-1/2 lg:top-1/2 lg:w-[460px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
             <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{memb && x.estado === "confirmed" ? E2("¿Cancelar tu membresía?", "Cancel your membership?") : E2("¿Cancelar la inscripción?", "Cancel the enrollment?")}</div>
             <p className="m-0 text-pretty text-[13.5px] leading-[1.55] text-ink/70">{reglaCx}</p>
-            {aviso && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold leading-[1.5] text-danger">{aviso}</div>}
+            {aviso && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold leading-[1.5] text-danger">{aviso}</div>}
             <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block variant="secondary" onClick={() => setConfirmar(false)}>{E2("No, volver", "No, go back")}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block disabled={ocupado} onClick={() => void hacer("cancelar", memb && x.estado === "confirmed" ? E2("Listo: pediste la baja", "Done: cancellation requested") : E2("Listo: cancelada", "Done: cancelled"))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div></div>
           </div>

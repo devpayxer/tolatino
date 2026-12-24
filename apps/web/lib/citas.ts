@@ -2,6 +2,7 @@ import "server-only";
 import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
 import { cadaSilla } from "./modelo-precios";
 import { VE_LA_CASA } from "./lugar-pedido";
+import { FOTO_ITEM, FOTO_PERSONA, LOGO_NEG } from "./foto-se-ve";
 import { diasEspeciales } from "./dias-especiales";
 import { ESTA_EN_LA_CITA, SERVICIO_BELLEZA } from "./visible-publico";
 import type { DatosNino } from "./ninos-privado";
@@ -87,7 +88,7 @@ export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BEL
     id: string; name: string; tz: string; city: string; plan: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, { reason?: string }> | null;
     hoy: string; hm: string; mes: string; model: CitasPublica["model"] | null; cerrado_hasta: string | null; cerrado_hoy: boolean; pol: Record<string, unknown> | null; acct: string | null; subs: string[];
   }>(
-    `select b.id, b.name, ci.timezone as tz, b.city_id as city, coalesce(st.plan, 'free') as plan, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, b.logo_url as foto, b.modules_on as mods, b.modules_off as off,
+    `select b.id, b.name, ci.timezone as tz, b.city_id as city, coalesce(st.plan, 'free') as plan, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, ${LOGO_NEG("b")} as foto, b.modules_on as mods, b.modules_off as off,
             (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'HH24:MI') as hm, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes,
             b.svc_model as model, b.subcategory_ids as subs, (b.temp_closed_until at time zone ci.timezone)::date::text as cerrado_hasta, coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as cerrado_hoy,
             to_jsonb(p) as pol, (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra) as acct
@@ -140,7 +141,7 @@ async function servicios(c: Q, x: Ctx, G: Persona[], op: string | null = null) {
   const S = await c.query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [x.id]);
   const I = await c.query<Omit<ServicioPub, "hacen">>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, coalesce(i.duration_min, 30) as dur,
-              i.price_from as desde, i.svc_opts as opts, i.is_extra as extra, i.is_free as gratis, i.photos[1] as foto, (i.subcategory_id is not null or i.template_id is not null) as cat
+              i.price_from as desde, i.svc_opts as opts, i.is_extra as extra, i.is_free as gratis, ${FOTO_ITEM("i")} as foto, (i.subcategory_id is not null or i.template_id is not null) as cat
          from items i where i.business_id = $1 and (${SERVICIO_BELLEZA("i")} or ${ESTA_EN_LA_CITA("i", "$2")}) order by i.is_extra, i.sort, i.id`, [x.id, op]);
   const H = await c.query<{ item: string; member: string; cents: number | null }>(
       `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [x.id]);
@@ -626,8 +627,8 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     fin: number; nl_min: number; nl_h: string; ido: boolean; sola_h: number; conf_tarde: boolean; ay_momento: PedirAyuda["momento"]; ay_desde: string | null;
     eta_h: string | null; eta_ymd: string | null; eta_es: string | null; eta_en: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null; dos: boolean; flota: boolean;
   }>({ usuario: userId }, 
-    `select o.number as numero, o.status, b.id as biz, b.name as nombre, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as direccion, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as telefono, b.logo_url as foto, b.svc_model as model, b.subcategory_ids as subs,
-            m.display_name as con, case when b.svc_model = 'chair' then m.chair_seat end as silla, m.photo_url as cfoto, o.details as det, o.member_id::text as mid, o.cancel_reason as razon,
+    `select o.number as numero, o.status, b.id as biz, b.name as nombre, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as direccion, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as telefono, ${LOGO_NEG("b")} as foto, b.svc_model as model, b.subcategory_ids as subs,
+            m.display_name as con, case when b.svc_model = 'chair' then m.chair_seat end as silla, ${FOTO_PERSONA("m")} as cfoto, o.details as det, o.member_id::text as mid, o.cancel_reason as razon,
             floor(extract(epoch from o.scheduled_at - now()) / 60)::int as mins, ${SALIDA_SQL}, ${PEDIR_AYUDA_SQL},
             exists (select 1 from reviews r where r.user_id = o.user_id and r.business_id = o.business_id and r.status <> 'removed') as resena,
             (select p.proposed from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open' order by p.id desc limit 1) as alt,

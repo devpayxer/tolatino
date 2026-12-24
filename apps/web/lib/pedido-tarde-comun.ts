@@ -2,7 +2,7 @@
    listo que nadie recoge. Uno solo para el pedido del día y para el encargo: las pantallas, el barrido, la ayuda y la función que cancela preguntan con estas
    mismas condiciones. Sin importaciones que toquen la base. Todo sobre operations o. */
 import type { ClaveConfig } from "./config";
-import { FRANJA_MIN, horaPared, momentoTexto } from "./encargos-comun";
+import { diaTexto, FRANJA_MIN, franjaTexto, horaPared, momentoTexto } from "./encargos-comun";
 import { CON_DOORDASH_SQL } from "./entrega-tarde-comun";
 
 type Bi = { es: string; en: string };
@@ -111,6 +111,21 @@ export type CierreTarde = { m: MotivoTarde | "no_recogido"; por: "user" | "syste
 export const NO_RECOGIDO_SQL = `(o.kind = 'order' and o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and o.cancelled_at > now() - interval '7 days')`;
 export const NO_ESTABA_LISTO_SQL = `(${SIN_RECOGER_SQL} and now() >= ${PROMETIDA_SQL} or ${CLIENTE_CANCELA_SQL} or ${NO_RECOGIDO_SQL})`;
 
+/* A qué hora está listo hoy: la que el cliente aceptó o, si no, la de siempre. */
+export const LISTO_AHORA_SQL = `coalesce((select td.new_at from operation_delays td where td.operation_id = o.id and td.accepted_at is not null), o.ready_at)`;
+/* Y a qué hora empieza la franja de un encargo con entrega: la de la hora que aceptó (null: la suya de siempre). */
+export const FRANJA_NUEVA_SQL = `(select td.new_at - interval '${FRANJA_MIN} minutes' from operation_delays td where td.operation_id = o.id and td.accepted_at is not null and o.kind = 'order')`;
+/* Lo que el repartidor tiene que saber de un encargo: a qué hora empieza su franja y, si no es hoy, qué día («HH:MM» o «AAAA-MM-DD HH:MM»; null: no es un encargo). Un encargo que
+   pasó a mañana dice su día en la oferta, en el pedido y en el aviso: sin él, quien lo lleva saldría hoy (COM-11). */
+export const FRANJA_REP_SQL = `(select case when tx.t::date <> (now() at time zone tx.z)::date then to_char(tx.t, 'YYYY-MM-DD HH24:MI') else to_char(tx.t, 'HH24:MI') end
+  from (select coalesce(${FRANJA_NUEVA_SQL}, o.scheduled_at) at time zone tz.timezone as t, tz.timezone as z from cities tz where tz.id = o.city_id) tx
+  where exists (select 1 from operation_encargos te where te.operation_id = o.id))`;
+export type FranjaRep = { hora: string; dia: Bi | null };
+export const franjaRep = (x: string | null | undefined): FranjaRep | null => { if (!x) return null; const [a = "", b] = x.split(" "); return b ? { hora: b, dia: diaTexto(a) } : { hora: a, dia: null }; };
+/* «vie, 25 de dic · 4:00 PM–5:00 PM», o solo la franja si es hoy. */
+export const franjaRepTexto = (f: FranjaRep): Bi => { const t = franjaTexto(f.hora); return { es: f.dia ? `${f.dia.es} · ${t}` : t, en: f.dia ? `${f.dia.en} · ${t}` : t }; };
+/* La calle del aviso, con el día y la franja detrás cuando el encargo no es para hoy. */
+export const calleConDia = (calle: string, x: string | null): string | Bi => { const f = franjaRep(x); if (!f?.dia) return calle; const t = franjaRepTexto(f); return { es: `${calle} (${t.es})`, en: `${calle} (${t.en})` }; };
 /* Lo que ve el cliente en su pedido y el negocio en su panel. Las horas ya vienen en palabras y en el reloj del negocio. */
 export type TardeCliente = { era: Bi; nueva: Bi | null; hora: Bi | null; dd: boolean; visto: string | null; paso: boolean; veces: number; acepto: boolean; espera: boolean; puede: boolean; desde: Bi | null; sola: Bi | null };
 export type TardePanel = { era: Bi; dd: boolean; paso: boolean; nueva: Bi | null; acepto: boolean; espera: boolean; puede: boolean; desde: Bi | null; sola: Bi | null; propone: { min: number; hora: Bi }[] };

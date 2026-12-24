@@ -81,6 +81,12 @@ const avisos = (tpl) => A.avisados.filter((z) => z[2] === tpl).length;
     await F.barrerFila(); ok(await st(ie) === 'waiting', 'abierto: el barrido no toca a nadie');
     await horario(B, false); ok(!(await F.anotarEnPuerta(B, 'Tarde', 2, jefe)).ok, 'cerrado: tampoco se anota en la puerta'); await F.barrerFila(); await F.barrerFila();
     ok(await st(ie) === 'closed' && await st(ip) === 'closed' && await st(il) === 'closed' && avisos('fila_cerro') === nc + 2, 'cerró: la fila termina y se le dice una vez a cada quien, también al que ya se había llamado');
+    // «Cerrar por hoy» cierra la fecha entera: la media hora de quien ya viene se cuenta desde que se tocó (COM-13).
+    await horario(B, true); const HOY = A.modulo('apps/web/lib/cerrar-hoy.ts'), cierre = async (v) => { const k = await db.connect(); try { await k.query('begin'); await HOY.ponerCierreDeHoy(k, B, v); await k.query('commit'); } finally { k.release(); } };
+    const espera = await pon(c), viene = (await q1(`insert into walkin_queue (city_id, business_id, guest_name, party_size, status, called_at, call_until, answered_at) select city_id, id, 'Voy', 2, 'coming', now(), now() + interval '10 minutes', now() from businesses where id = $1 returning id::text as id`, [B])).id;
+    await cierre(true); await F.barrerFila(); ok(await st(espera) === 'closed' && await st(viene) === 'coming', '«Cerrar por hoy»: quien esperaba sale; a quien dijo «Voy» se le deja media hora');
+    await db.query(`update businesses set closed_on_at = now() - interval '31 minutes' where id = $1`, [B]); await F.barrerFila(); ok(await st(viene) === 'closed', 'pasada la media hora, también termina');
+    await cierre(false); ok((await q1(`select closed_on_at from businesses where id = $1`, [B])).closed_on_at === null, 'abrir de nuevo borra la hora'); await horario(B, false);
     ok((await q1(`select guest_name as g from walkin_queue where id = $1::bigint`, [ip])).g === 'Doña Rosa', 'el nombre de la puerta sigue el mismo día');
     await db.query(`insert into walkin_queue (city_id, business_id, guest_name, party_size, joined_at, status, ended_at) select city_id, id, 'Ayer', 2, now() - interval '25 hours', 'seated', now() from businesses where id = $1`, [B]);
     await F.barrerFila(); ok(await n1(`select count(*)::int as n from walkin_queue where business_id = $1 and guest_name = 'Ayer'`, [B]) === 0, 'a las 24 horas el nombre se borra');

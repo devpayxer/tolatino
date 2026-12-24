@@ -11,7 +11,9 @@ import { esSuNegocio } from "./su-persona";
 export type Dinero = Awaited<ReturnType<typeof datosDinero>>;
 export async function datosDinero(s: Staff, negocio: string) {
   const suyo = await esSuNegocio(db(), s.id, negocio);
-  const [k, cta, sem, sub, fac, L] = await Promise.all([
+  const [pausas, k, cta, sem, sub, fac, L] = await Promise.all([
+    // Por qué están en pausa los envíos al banco: cada causa abierta con su fecha (la del equipo, además, quién y por qué).
+    import("./pagos-banco").then((m) => m.pausasDe(negocio)),
     qAcceso<{ cobrado: number; retenido: number; devuelto: number; comision: number; n: number }>({ equipo: s.id }, 
       `select coalesce(sum(amount_cents) filter (where status in ('captured', 'partially_refunded', 'refunded')), 0)::int as cobrado,
               coalesce(sum(amount_cents) filter (where status = 'held'), 0)::int as retenido,
@@ -32,6 +34,8 @@ export async function datosDinero(s: Staff, negocio: string) {
               to_char((date_trunc('week', p.captured_at at time zone c.tz) + interval '8 days') at time zone c.tz at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as martes,
               sum(p.amount_cents - p.refunded_cents - p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents)::int as neto, count(*)::int as n
          from payments p, c where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at > now() - interval '50 days'
+          -- 24 dic (1144) · Solo lo que le llega al dueño de hoy: ni lo cobrado con la cuenta de uno anterior ni los boletos de sus fechas.
+          and not cuenta_de_dueno_anterior($1, p.cuenta_cobro) and evt_liq_de_hoy((select (o.details ->> 'event_date_id')::bigint from operations o where o.id = p.operation_id and p.transfer_group is not null))
         group by 1, 2 order by 1 desc limit 7`, [negocio]),
     db().query<{ estado: string; ciclo: string; precio: number | null; fin: string | null; intentos: number; desde: string; usada: boolean }>(
       `select status as estado, cycle as ciclo, price_cents as precio, failed_attempts as intentos, trial_started_at is not null as usada,
@@ -68,7 +72,8 @@ export async function datosDinero(s: Staff, negocio: string) {
     congelado: (await qAcceso<{ todo: boolean; gente: string[] }>({ equipo: s.id }, `select exists (select 1 from payout_holds h where h.business_id = $1 and h.cause = 'seguridad' and h.released_at is null) or exists (select 1 from event_organizers o where o.business_id = $1 and o.pay_frozen_at is not null) as todo,
       array(select coalesce(m.display_name, '—') from business_members m where m.business_id = $1 and m.pay_frozen_at is not null order by m.id) as gente`, [negocio])).rows[0]!, // S-46 · por seguridad: el negocio, sus eventos o alguien de su equipo
     kpi: k.rows[0]!,
-    cuenta: c,
+    cuenta: c, anteriores: await (await import("./cuenta-cobro-dueno")).cuentasAnteriores(s.id, negocio), // 24 dic (1144) · las de dueños anteriores
+    pausas,
     pagos,
     sub: sub.rows[0] ?? null,
     facturas: fac.rows,

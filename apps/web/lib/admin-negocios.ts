@@ -317,6 +317,7 @@ export async function negocio360(s: Staff, id: string) {
               r.reply is not null as reply, r.status, r.hidden_reason,
               (select q.id::text from queue_items q where q.queue = 'rep' and q.subject_kind = 'review' and q.subject_id = r.id::text and q.status = 'open' limit 1) as caso
          from reviews r join users u on u.id = r.user_id where r.business_id = $1 and r.status <> 'removed' order by r.id desc limit 8`, [b.id])).rows,
+    videos: await (await import("./video-negocio")).videosDe360(id),
     // Contenido · novedades (hasta 20: primero las que no quitó el dueño, con su estado y votos).
     novedades: (await db().query<{ id: string; kind: string; title: string; body: string; st: string; hidden_reason: string | null; up: number; dn: number; h: number }>(
       `select p.id::text, p.kind, p.title, p.body, p.hidden_reason,

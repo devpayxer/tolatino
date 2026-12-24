@@ -255,7 +255,7 @@ const casos = [
   [PG, PSA, "    } catch { return { ok: false }; }\n    });\n  },\n  /* 9 dic (modo por cuenta) · `via`: la cuenta de destino", "    } catch { return { ok: true, hallado: null }; }\n    });\n  },\n  /* 9 dic (modo por cuenta) · `via`: la cuenta de destino"],
   [PG, KP, 'if (resultado === "varios" || resultado === "monto_distinto") await alertaRevisar(', 'if (false) await alertaRevisar('],
   // (4) Lo que encontró la consulta se cierra por fuera del cierre del flujo (sin el período, sin el libro, sin el aviso).
-  [PG, SU, "    await registrarPeriodo(s, a, v.stripe);\n    return { ok: true };", "    await db().query(`update subscription_charges set status = 'done', stripe_pi = $2 where id = $1::bigint`, [a.id, v.stripe]);\n    return { ok: true };"],
+  [PG, SU, "    await registrarPeriodo(s, a, v.stripe);\n    return (await aplicada(a.idem)) ? { ok: true }", "    await db().query(`update subscription_charges set status = 'done', stripe_pi = $2 where id = $1::bigint`, [a.id, v.stripe]);\n    return (await aplicada(a.idem)) ? { ok: true }"],
   [PG, LQ, "  if (v?.resultado === \"hecho\" && v.stripe) return cerrarPagada(s, v.stripe, true);", "  if (v?.resultado === \"hecho\" && v.stripe) { await db().query(`update event_settlements set status = 'paid', transfer_id = $2 where id = $1::bigint`, [s.id, v.stripe]); return true; }"],
   [FA, CFU, 'resolverCobroFuera(x.id, { origen: "barrido" })', 'intencion(x.id)'],
   // (5) «Preguntar a Stripe ahora» sin el permiso, sobre algo que ya no está en camino, o el botón siempre; la alerta que no se cierra sola.

@@ -5,7 +5,7 @@
 import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import type { perfilDe } from "@/lib/perfil";
 import { perfilFoto, perfilGuardar, perfilVerificar } from "../acciones-perfil";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
@@ -34,7 +34,7 @@ export function Perfil({ p, es, yo, drive = false }: { p: P; es: boolean; yo: Yo
   const foto = async (fl: File | undefined) => {
     if (!fl) return;
     setBusy(true);
-    const up = await subirFoto(fl).catch(() => null);
+    const up = await subirFoto(fotoDe("profile", fl)).catch(() => null);
     const r = up?.ok && up.id ? await perfilFoto(up.id).catch(() => null) : null;
     setBusy(false);
     if (r?.ok) { ui.toast(E2("Foto lista.", "Photo updated.")); refrescar(router); } else ui.toast(up?.mensaje ? (es ? up.mensaje.es : up.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));

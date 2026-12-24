@@ -33,6 +33,7 @@ const SIN_PASAR = 12;
 // S-62 · Las que cancelan y pueden quedarse con algo de la persona: comparan con cargoVisto y se paran ANTES de escribir o soltar nada. Cada motor entra aquí al engancharse, y no sale.
 const CANCELA = new Set([
   "evento-privado.ts:cancelarEvp",
+  "fiestas-reservas.ts:fiestaCliente", // S-62 · fiestas
   "inscripciones.ts:inscCliente",
   "citas-flujo.ts:citaCliente", // S-62 · citas de servicios
 ]);

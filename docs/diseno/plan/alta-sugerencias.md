@@ -18,7 +18,7 @@
 
 **Lo ya publicado.** Las altas anteriores guardaron lo marcado en `category_attrs.items`, que ninguna página ni el panel enseñan (solo se cuenta), así que nada retenido salió a la venta por ahí. No se borra ni se pasa solo a artículos.
 
-**Fuera de esta pieza.** Lo que el dueño escribe a mano («Agregar otro») no se cruza con el catálogo, ni aquí ni en el panel. Una categoría con su catálogo encendido sigue con su alta propia (CA-7a): enseña lo que pide permiso, sin marcar y con su aviso, y no sale hasta comprobarlo.
+**Fuera de esta pieza.** Lo que el dueño escribe a mano («Agregar otro» y el panel) se cruza con el catálogo en su propia pieza: `escrito-a-mano.md`. Una categoría con su catálogo encendido sigue con su alta propia (CA-7a): enseña lo que pide permiso, sin marcar y con su aviso, y no sale hasta comprobarlo.
 
 **Comparación (BU).** DoorDash no deja vender alcohol hasta aprobar la licencia del local; Google Local Services pide licencias por categoría antes de anunciar. Se toma eso: lo regulado no se ofrece antes de comprobarlo. Diferencia: aquí el resto del negocio se publica sin esperar.
 Fuentes: https://help.doordash.com/en-us/merchants/article/can-i-add-alcohol-products-to-my-doordash-menu · https://support.google.com/localservices/answer/12174778

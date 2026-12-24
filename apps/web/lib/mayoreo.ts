@@ -1,3 +1,4 @@
+import { FOTO_ITEM } from "./foto-se-ve";
 import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso } from "./acceso-db";
@@ -125,7 +126,7 @@ async function dias(c: Q, r: ReglasMayoreo, b: Base): Promise<DiaMayoreo[]> {
 /* ── Los productos por caja, con el precio de la base ── */
 type Fila = { id: string; name: Bi; lista: number; oferta: number | null; tax: number | null /* sin tasa: no se vende */; foto: string | null; stk: string; left: number; puede: boolean; g: unknown; empaque: string; trae: number; unidad: Bi; sueltas: boolean; min: number; escalones: Escalon[] };
 const leerCajas = async (c: Q, negocio: string, tz: string, userId: string | null, ids: string[] | null) => (await c.query<Fila>(
-  `select i.id::text, i.name, i.price_cents as lista, oferta_precio(i.id, $3::uuid) as oferta, tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.photos[1] as foto,
+  `select i.id::text, i.name, i.price_cents as lista, oferta_precio(i.id, $3::uuid) as oferta, tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, ${FOTO_ITEM("i")} as foto,
           i.stock_mode as stk, ${QUEDAN_SQL("i", "$2")} as left,
           (i.sell and not i.in_store_only and i.status = 'live' and i.stock_mode <> 'day' and i.age_min = 0 and i.alcohol_class is null and i.restricted is null and not ${AGOTADO_SQL("i", "$2")}) as puede,
           ${GRUPOS_MERC_SQL("i")} as g, m.empaque, m.trae::float as trae, m.unidad, m.sueltas, m.min_cajas as min, m.escalones

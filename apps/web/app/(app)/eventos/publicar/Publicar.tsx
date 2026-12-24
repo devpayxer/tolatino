@@ -5,11 +5,12 @@
    «Así lo ven los vecinos» y, enviado, «Tu evento está en revisión» con sus 3 pasos → el panel. Decisiones del grupo (§6 #1–#2, #5):
    el precio que pones es el que paga el vecino (cargos incluidos, la comisión sale de lo tuyo); la venta es en la app (nunca en la puerta); Eventos es Pro.
    El borrador vive en este teléfono hasta enviarlo. */
+import { verAviso, verLista } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { CampoCantidad, CampoDinero } from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType, type CSSProperties } from "react";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { bi, diaCorto, hora, sumarDias, type Bi, type FormatoEvt } from "@/lib/evt-comun";
 import { publicarEvento } from "./acciones";
 import { hoyEn } from "@/lib/fecha-local";
@@ -99,7 +100,7 @@ export function Publicar({ v }: { v: VistaPub }) {
   };
   const subir = async (file: File | undefined) => {
     if (!file) return; setSubiendo(true);
-    const r = await subirFoto(file).catch(() => null); setSubiendo(false);
+    const r = await subirFoto(fotoDe("event", file)).catch(() => null); setSubiendo(false);
     if (r?.ok && r.id && r.url) up({ foto: { id: r.id, url: r.url } }); else if (r?.estado !== "revision") setError(r?.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const atras = () => router.push("/eventos");
@@ -216,8 +217,8 @@ export function Publicar({ v }: { v: VistaPub }) {
             </div>
 
             {!D ? <div style={{ display: "flex", flexDirection: "column", gap: 8 }}><span style={K}>{E2("ASÍ LO VEN LOS VECINOS", "HOW NEIGHBORS SEE IT")}</span><div style={{ display: "flex", justifyContent: "center" }}><EventCard {...pv} width={300} /></div></div> : null}
-            {miss.length ? <div style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(11,14,18,.04)", display: "flex", flexDirection: "column", gap: 4 }}><span style={{ font: `700 9.5px ${MONO}`, letterSpacing: ".14em", color: "rgba(11,14,18,.6)" }}>{E2("TE FALTA", "STILL NEEDED")}</span>{miss.map((t) => <span key={t} style={{ font: "600 13px Manrope,sans-serif", color: "rgba(11,14,18,.7)" }}>· {t}</span>)}</div> : null}
-            {error ? <span role="alert" style={{ font: "700 13px/1.5 Manrope,sans-serif", color: "var(--tl-danger)" }}>{error}</span> : null}
+            {miss.length ? <div role="alert" ref={verLista} style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(11,14,18,.04)", display: "flex", flexDirection: "column", gap: 4 }}><span style={{ font: `700 9.5px ${MONO}`, letterSpacing: ".14em", color: "rgba(11,14,18,.6)" }}>{E2("TE FALTA", "STILL NEEDED")}</span>{miss.map((t) => <span key={t} style={{ font: "600 13px Manrope,sans-serif", color: "rgba(11,14,18,.7)" }}>· {t}</span>)}</div> : null}
+            {error ? <span role="alert" ref={verAviso} style={{ font: "700 13px/1.5 Manrope,sans-serif", color: "var(--tl-danger)" }}>{error}</span> : null}
             {!D ? <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingBottom: 24 }}><div style={{ display: "flex" }}>{boton}</div><span style={{ textAlign: "center", font: "600 11.5px Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{revS}</span></div> : null}
           </>) : (
             <div data-screen-label="Publica tu evento · en revisión" style={{ display: "flex", flexDirection: "column", gap: 14 }}>

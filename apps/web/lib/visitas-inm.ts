@@ -1,6 +1,7 @@
 import "server-only";
 import { cfgSql } from "./config";
 import { AYUDA_HORAS_AHORA, plazoVisita } from "./plazo-negocio";
+import { FOTO_NEG } from "./foto-se-ve";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
@@ -687,7 +688,7 @@ function copiaDe(det: Record<string, any>): VisVista["copia"] {
 }
 async function vista(o: Op, cliente: boolean): Promise<VisVista> {
   const x = (await db().query<{ foto: string | null; phone: string | null; vence: string | null; cxr: string | null; mn: string | null; nota: string | null; resena: boolean; ay: boolean; puedeAy: boolean; ayH: number }>(
-    `select (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto, b.phone,
+    `select ${FOTO_NEG("b")} as foto, b.phone,
             o.respond_by::text as vence, o.cancel_reason as cxr, o.details->>'motivoNeg' as mn, o.customer_note as nota, exists (select 1 from reviews r where r.operation_id = o.id) as resena,
             exists (select 1 from help_requests h where h.operation_id = o.id) as ay, ${AYUDA_HORAS_AHORA("o.business_id")} as "ayH",
             (o.status = 'done' or (o.status = 'confirmed' and o.scheduled_at <= now() + interval '15 minutes')) and coalesce(o.done_at, o.updated_at) > now() - interval '7 days' as "puedeAy"

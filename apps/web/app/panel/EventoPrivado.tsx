@@ -105,7 +105,7 @@ export function evpAjustes(c: Ctx): Sec {
     ["bubble", E2(`${d.name} suele responder en ${v.replyH} h.`, `${d.name} usually replies within ${v.replyH} h.`)],
   ] as [string, string][]).map(([icon, t]) => ({ icon, t, compact: true, chev: false })) });
   const malo = !v.areas.length ? E2("al menos un área", "at least one area") : !v.menus.length || v.menus.some((z) => z.es.trim().length < 2) ? E2("el nombre de cada menú", "each menu's name") : v.extras.some((z) => z.es.trim().length < 2) ? E2("el nombre de cada extra", "each extra's name") : "";
-  if (malo && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${malo}.` });
+  if (malo && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${malo}.` });
   return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: !malo, toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now."), onDone: () => c.setUi({ evpMi: null, evpXi: null }),
     apply: (x: FormA, ok) => noSiMal([x.whole ? x.wholeUsd : "", leerDinero], ...x.menus.map((z) => [z.usd, leerDinero] as const), ...x.extras.map((z) => [z.usd, leerDinero] as const)) ?? evpGuardar(d.id, { on: x.on, minParty: x.minParty, capacity: x.capacity, leadDays: x.leadDays, depositPct: x.depositPct, areas: x.areas, wholeCents: x.whole ? cents(x.wholeUsd) : null, replyH: x.replyH,
       menus: x.menus.map((z) => ({ k: z.k, es: z.es, en: z.en, des: z.des, desEn: z.desEn, cents: z.usd === "" ? null : cents(z.usd) })), extras: x.extras.map((z) => ({ k: z.k, es: z.es, en: z.en, cents: z.usd === "" ? null : cents(z.usd) })) }, ok) } };

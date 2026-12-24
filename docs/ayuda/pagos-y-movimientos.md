@@ -16,8 +16,8 @@ orden y su recibo. En un Mandao se ve «Mandao» en lugar del negocio, sin la ta
 | Movimiento | Qué quiere decir |
 |---|---|
 | Cobrado | Se cobró a tu tarjeta. |
-| Retenido · aún no se cobra | Un depósito o una reserva apartada en tu tarjeta: se cobra cuando se cumple lo acordado o se libera. |
-| Liberado · no se cobró | Lo retenido se soltó: no se te cobró. |
+| Retenido · aún no se cobra | Sale sin signo, porque todavía no es un cobro. Un depósito o una reserva apartada en tu tarjeta: se cobra cuando se cumple lo acordado o se libera. |
+| Se soltó · no se cobró | Lo retenido se soltó: no se te cobró. |
 | Devolución en camino | Pedimos la devolución a tu banco: suele verse en 3 a 5 días hábiles, según tu banco. |
 | Devolución sin hacer · no llegó a tu tarjeta | Ese intento de devolución no pasó y no se repite solo. Si no ves otra devolución después y te la deben, escribe a Ayuda y soporte. |
 | Devuelto | La devolución quedó hecha (a tu tarjeta o, si no se pudo, por otro medio). |
@@ -46,7 +46,7 @@ Tap one to open its order and its receipt. A Mandao shows “Mandao” instead o
 | Item | What it means |
 |---|---|
 | Charged | Your card was charged. |
-| Held · not charged yet | A deposit or a reservation set aside on your card: it is charged when what was agreed is met, or it is released. |
+| Held · not charged yet | Shown with no minus sign, because it is not a charge yet. A deposit or a reservation set aside on your card: it is charged when what was agreed is met, or it is released. |
 | Released · not charged | What was held was let go: you were not charged. |
 | Refund on the way | We asked your bank for the refund: it usually shows in 3 to 5 business days, depending on your bank. |
 | Refund not made · it did not reach your card | That refund attempt did not go through and is not repeated by itself. If you see no other refund afterwards and you are owed it, write to Help and support. |
