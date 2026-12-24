@@ -4,7 +4,8 @@
    - Salir borra lo guardado en el teléfono (boletos, listas de puertas, entregas), y ahí puede haber trabajo sin enviar: los escaneos de una puerta hechos sin señal
      (hasta que suben, el mismo boleto vuelve a salir válido) y los pasos de una entrega. Antes se suben los escaneos; si queda algo, se dice cuánto y se pide otra
      confirmación. Lo que queda no se pierde: olvidarTodo deja esa cola y se envía cuando la misma persona vuelve a entrar en este teléfono.
-   - Si el servidor contesta mal, la sesión sigue y se dice. */
+   - Si el servidor contesta mal o no contesta (wifi sin internet), la sesión sigue, se dice y NO se borra nada: solo se borra cuando de verdad saliste, y antes de
+     cambiar de pantalla. */
 import { useRouter } from "next/navigation";
 import { olvidarSinConexion } from "@/lib/boletos-sin-conexion";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -32,12 +33,13 @@ export function useSalir(es: boolean, ui: ReturnType<typeof useCuentaUi>) {
       const que = q.escaneos && q.pasos ? E2(`${e} y ${p}`, `${e} and ${p}`) : q.escaneos ? e : p;
       return ui.setHoja({
         title: E2("Te queda trabajo sin enviar", "You have work that was not sent"),
-        sub: q.escaneos ? E2(`Sin enviar: ${que}. Hasta que se envíe, esos boletos pueden volver a salir válidos en otra puerta. Si cierras sesión, queda guardado en este teléfono y se envía cuando vuelvas a entrar aquí.`, `Not sent: ${que}. Until it is sent, those tickets can show as valid again at another door. If you sign out, it stays saved on this phone and is sent when you sign in here again.`)
+        sub: q.escaneos ? E2(`Sin enviar: ${que}. Hasta que se envíe, esos boletos pueden volver a salir válidos en otra puerta. Si cierras sesión, queda guardado en este teléfono y se envía si vuelves a entrar aquí pronto: después de unos días ya no se puede enviar.`, `Not sent: ${que}. Until it is sent, those tickets can show as valid again at another door. If you sign out, it stays saved on this phone and is sent if you sign in here again soon: after a few days it can no longer be sent.`)
           : E2(`Sin enviar: ${que}. Si cierras sesión, queda guardado en este teléfono y se envía cuando vuelvas a entrar aquí.`, `Not sent: ${que}. If you sign out, it stays saved on this phone and is sent when you sign in here again.`),
         yes: E2("Cerrar sesión de todos modos", "Sign out anyway"), onYes: () => void salir(true),
       });
     }
-    try { await olvidarSinConexion(); await fetch("/api/cuenta/salir", { method: "POST" }).then((r) => { if (!r.ok) throw new Error("salir"); }); } catch { return noSalio(); }
+    try { await fetch("/api/cuenta/salir", { method: "POST" }).then((r) => { if (!r.ok) throw new Error("salir"); }); } catch { return noSalio(); }
+    await olvidarSinConexion();
     router.replace("/entrar");
   };
   return () => salir();

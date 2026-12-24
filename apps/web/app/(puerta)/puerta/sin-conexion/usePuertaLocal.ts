@@ -204,7 +204,7 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
 
 /* Una puerta que ya no está abierta para esta persona: lo que quedó en su cola se sube (la base lo acepta si se cerró por ella, el panel o
    el barrido y no venció; revocada = no) y después se borra todo de esa puerta. Sin señal: se intenta la próxima vez (sigue cifrado).
-   "ajena": la hizo otra cuenta en este mismo teléfono; se queda cifrada hasta que esa persona vuelva a entrar. */
+   "ajena": la hizo otra cuenta en este mismo teléfono; se borra su lista y los escaneos se quedan cifrados hasta que esa persona vuelva a entrar. */
 export async function soltarSesion(s: string): Promise<boolean | "ajena"> {
   try {
     for (let vuelta = 0; vuelta < 50; vuelta++) {
@@ -212,7 +212,7 @@ export async function soltarSesion(s: string): Promise<boolean | "ajena"> {
       if (!C.length) break;
       const lote = C.slice(0, 200), r = await post("/api/puerta/escanear", { tipo: "cola", sesion: s, ahora: Date.now(), escaneos: lote });
       if (!r) return false;
-      if (!r.j.ok) { if (r.j.ajena) return "ajena"; if (r.j.cerrada) break; return false; }  // revocada o vencida: lo que quedó ya no cuenta. Otro fallo (la sesión venció, el servidor): se queda para después
+      if (!r.j.ok) { if (r.j.ajena) { await L.soloCola(s); return "ajena"; } if (r.j.cerrada) break; return false; }  // revocada o vencida: lo que quedó ya no cuenta. Otro fallo (la sesión venció, el servidor): se queda para después
       const h = ((r.j.hechos as unknown[]) ?? []).length;
       await L.quitarDeCola(lote.slice(0, h).map((x) => x.id));
       if (h < lote.length) return false;
