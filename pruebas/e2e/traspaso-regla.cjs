@@ -121,6 +121,8 @@ const caso = async (cs) => (await q1(`select id::text from queue_items where sub
     await db.query(`insert into subscriptions (business_id, status, card_pm, payer_user_id) values ($1, 'active', 'pm_de_la_anterior', $2) on conflict (business_id) do update set status = 'active', card_pm = 'pm_de_la_anterior', payer_user_id = $2`, [B, DU.id]);
     await db.query(`insert into stripe_accounts (business_id, stripe_account_id, simulated) values ($1, $2, true)`, [B, `acct_sim_${RUN}`]);
     await db.query(`insert into business_members (business_id, kind, status, display_name, phone, invite_code, invite_expires_at) values ($1, 'staff', 'invited', 'Recibe', $2, $3, now() + interval '3 days'), ($1, 'staff', 'invited', 'Ajena', $4, $5, now() + interval '3 days')`, [B, RE.tel, `a${RUN}`.slice(0, 8), OT.tel, `b${RUN}`.slice(0, 8)]);
+    r = await deciden(equipo(ADM.id), true); ok(!r.ok && /ya cobra por la app/.test(JSON.stringify(r)) && (await dueno(B)) === DU.id && (await fila(B)).status === 'accepted', 'T15b · con cuenta de cobro no se aplica, y nada cambia', r);
+    await db.query(`delete from stripe_accounts where business_id = $1`, [B]);
     const vP = await verif(B, DU, 'requires_action');
     r = await deciden(equipo(ADM.id), true);
     ok((await estadoPi(vP)).a === 'vencida' && (await estadoPi(vP)).s === 'canceled' && (await q1(`select status from subscription_charges where stripe_pi = $1`, [vP])).status === 'failed', '1 · lo que esperaba al banco del dueño anterior se suelta en Stripe al aplicarse', await estadoPi(vP));
@@ -128,15 +130,14 @@ const caso = async (cs) => (await q1(`select id::text from queue_items where sub
     ok(r.ok && (await dueno(B)) === RE.id && (await fila(B)).status === 'applied', 'un Admin lo aplica: cambia el dueño y el traspaso queda aplicado', r);
     const s = await q1(`select card_pm, payer_user_id from subscriptions where business_id = $1`, [B]);
     ok(s.card_pm === null && s.payer_user_id === null, 'T14 · la tarjeta del anterior deja de pagar', s);
-    ok((await q1(`select payouts_paused as p from stripe_accounts where business_id = $1`, [B])).p === true, 'T15 · los envíos al banco quedan en pausa');
     const M = (await db.query(`select user_id::text as u, kind, status from business_members where business_id = $1`, [B])).rows;
     ok(M.filter((x) => x.status === 'active').length === 1 && M.some((x) => x.u === RE.id && x.kind === 'owner' && x.status === 'active') && !M.some((x) => x.status === 'invited'), 'T21 · su fila invitada es la suya y la otra venció', M);
-    ok(['traspaso_aplicado', 'traspaso_cuenta_cobro'].every((t) => avisados.some((x) => x.u === RE.id && x.tpl === t)) && avisados.some((x) => x.u === DU.id && x.tpl === 'biz_transferido_antes'), 'T19 · lo saben las dos personas');
-    ok(!(await T.confirmarCuentaCobro(DU.id, B)).ok && (await T.confirmarCuentaCobro(RE.id, B)).ok && (await q1(`select payouts_paused as p from stripe_accounts where business_id = $1`, [B])).p === false, 'T15 · solo el nuevo dueño la confirma, y los envíos siguen');
+    ok(avisados.some((x) => x.u === RE.id && x.tpl === 'traspaso_aplicado') && avisados.some((x) => x.u === DU.id && x.tpl === 'biz_transferido_antes'), 'T19 · lo saben las dos personas');
     f = await fila(B); ok(f.to_phone_enc === null && f.to_phone_hash === null, 'T16 · terminado, el teléfono completo sale de la fila');
     const au = (await db.query(`select after::text as a from audit_entries where target_id = $1`, [B])).rows.map((x) => x.a).join(); ok(!au.includes(RE.tel) && !au.includes(RE.tel.slice(2)), 'T16 · la auditoría no lleva el teléfono completo');
 
     console.log('4 · Cancelar, rechazar y otros caminos');
+    const AX0 = cargarApp('apps/web/lib/acceso-db.ts', STUBS);
     const nuevo = async (b, d, a) => { const x = await pedir(d, b, a.tel); if (!x.ok) throw new Error(x.mensaje.es); const y = await T.aceptarTraspaso(a.id, code()); if (!y.ok) throw new Error(y.mensaje.es); return fila(b); };
     const D3 = await persona('Dueño3'), A3 = await persona('Acepta3'), B3 = await negocio(D3);
     f = await nuevo(B3, D3, A3); r = await T.cancelarTraspaso(D3.id, B3);
@@ -147,6 +148,27 @@ const caso = async (cs) => (await q1(`select id::text from queue_items where sub
     f = await nuevo(B3, D3, A3); await pasan72(B3); Q = await caso(f.change_id);
     const [x1, x2] = await Promise.all([deciden(equipo(ADM.id), true), T.cancelarTraspaso(D3.id, B3)]);
     ok(x1.ok !== x2.ok && (await dueno(B3)) === (x1.ok ? A3.id : D3.id), 'T10 · aplicar y cancelar a la vez: gana uno solo', { x1, x2 });
+    const Dc5 = await persona('Dueño5'), Ac5 = await persona('Acepta5'), Bc5 = await negocio(Dc5), cobra = async (si) => db.query(si ? `insert into stripe_accounts (business_id, stripe_account_id, simulated) values ($1, 'acct_sim_5' || $2, true)` : `delete from stripe_accounts where business_id = $1 and $2 <> ''`, [Bc5, RUN]);
+    await cobra(true); r = await T.pedirCodigoTraspaso(Dc5.id, Bc5); const rc5 = await T.estadoTraspaso(Dc5.id, Bc5);
+    ok(!r.ok && /ya cobra por la app/.test(r.mensaje.es) && !!r.mensaje.en && rc5.ok && /ya cobra por la app/.test(rc5.freno?.es ?? ''), 'T15b · con cuenta de cobro ni se pide, y la pantalla dice por qué', { r, rc5 });
+    await cobra(false); r = await pedir(Dc5, Bc5, Ac5.tel); if (!r.ok) throw new Error(r.mensaje.es); const kc5 = code(); await cobra(true); r = await T.aceptarTraspaso(Ac5.id, kc5);
+    ok(!r.ok && /ya cobra por la app/.test(r.mensaje.es) && (await fila(Bc5)).status === 'offered' && !(await fila(Bc5)).change_id, 'T15b · si empezó a cobrar después de ofrecerlo, no se acepta', r);
+    await cobra(false); ok((await T.aceptarTraspaso(Ac5.id, kc5)).ok, 'T15b · y sin cuenta de cobro, sí');
+    await T.cancelarTraspaso(Dc5.id, Bc5); await cobra(true); r = await D.tx(async (c) => { await AX0.ponerAcceso(c, { equipo: ADM.id }); return NC.aplicarTransferencia(c, { id: Bc5, a: Ac5.id, aprobo: ADM.id }); });
+    ok(!r.ok && /ya cobra por la app/.test(r.msg) && (await dueno(Bc5)) === Dc5.id, 'T15b · la transferencia que pide el equipo, tampoco', r);
+    // Con el papel de la app (el que obedece los permisos de la base) y sin que quien llama declare nada: el freno la ve igual y no deja nada declarado.
+    const rol = await D.tx(async (c) => { await c.query('set local role tolatino_app'); const sinVer = (await c.query(`select 1 from stripe_accounts where business_id = $1`, [Bc5])).rowCount; return { sinVer, cobra: await NC.cobraPorLaApp(c, Bc5), otro: await NC.cobraPorLaApp(c, B3), queda: (await c.query(`select 1 from stripe_accounts where business_id = $1`, [Bc5])).rowCount }; });
+    ok(rol.sinVer === 0 && rol.cobra === true && rol.otro === false && rol.queda === 0, 'T15b · el freno mira como el sistema, llame quien llame', rol);
+    // La cuenta de cobro que Stripe termina de crear cuando el negocio ya es de otra persona: no se guarda (y con el dueño de siempre, sí).
+    const Dc6 = await persona('Dueño6c'), Ac6 = await persona('Acepta6c'), Bc6 = await negocio(Dc6); let enMedio = async () => undefined, nc = 0;
+    const CB = cargarApp('apps/web/app/panel/acciones-cobros.ts', { ...STUBS, 'next/headers': { headers: async () => new Map([['host', 'x']]) }, 'apps/web/lib/cobros.ts': { actualizarCuenta: async () => undefined },
+      'apps/web/lib/panel.ts': { accesoPanel: async () => ({ yo: { id: Dc6.id }, negocio: { id: Bc6, name: 'X', city_id: 'hzl' }, kind: 'owner', partes: ['all'] }) },
+      'apps/web/lib/pagos/pasarela.ts': { pasarela: { modo: () => 'simulado', modoDe: () => 'simulado', cuentaCrear: async () => { await enMedio(); return `acct_sim_c${++nc}${RUN}`; }, cuentaEnlace: async (x) => `/enlace/${x}` } } });
+    const cuentas = async () => (await q1(`select count(*)::int as n from stripe_accounts where business_id = $1`, [Bc6])).n;
+    enMedio = async () => { await D.tx(async (c) => { await AX0.ponerAcceso(c, { equipo: ADM.id }); const z = await NC.aplicarTransferencia(c, { id: Bc6, a: Ac6.id, aprobo: ADM.id }); if (!z.ok) throw new Error(z.msg); }); };
+    r = await CB.cobrosConectar(Bc6); ok(!r.ok && !r.url && (await cuentas()) === 0 && (await dueno(Bc6)) === Ac6.id, 'T15b · si el negocio cambió de dueño mientras Stripe creaba la cuenta, esa cuenta no se guarda ni da enlace', r);
+    await db.query(`update businesses set owner_user_id = $2 where id = $1`, [Bc6, Dc6.id]); enMedio = async () => undefined;
+    r = await CB.cobrosConectar(Bc6); ok(r.ok && !!r.url && (await cuentas()) === 1, 'T15b · con quien maneja sus cobros, sí', r);
     const D4 = await persona('Dueño4'), A4 = await persona('Acepta4'), C4 = await persona('Reclama4'), B4 = await negocio(D4);
     f = await nuevo(B4, D4, A4);
     await D.tx(async (c) => { await NC.tomarTraspasos(c, [B4]); await NC.ponerDueno(c, B4, C4.id, 'claim', ADM.id); });
@@ -169,7 +191,7 @@ const caso = async (cs) => (await q1(`select id::text from queue_items where sub
     await db.query(`insert into member_payout_accounts (member_id, business_id, stripe_account_id, simulated) values ($1, $2, $3, true)`, [m6, B6, `acct_sim_s${RUN}`]);
     const vb1 = await verif(B6, D6, 'requires_action');
     ok(!!(await VE.verificacionDe(D6.id, vb1)) && await SU.puedeConfirmarPro(B6, S6.id) && !(await SU.puedeConfirmarPro(B6, OT.id)), '1, 4 · paga el dueño o quien tiene el permiso de cobros; nadie más');
-    const cambia = (b, a) => D.tx(async (c) => { await AX.ponerAcceso(c, { equipo: ADM.id }); await NC.tomarTraspasos(c, [b]); await NC.ponerDueno(c, b, a.id, 'claim', ADM.id); return (await c.query(`select acceso_texto() as t`)).rows[0].t; });
+    const deDueno = [], cambia = (b, a) => D.tx(async (c) => { await AX.ponerAcceso(c, { equipo: ADM.id }); await NC.tomarTraspasos(c, [b]); deDueno.push(...await NC.ponerDueno(c, b, a.id, 'claim', ADM.id)); return (await c.query(`select acceso_texto() as t`)).rows[0].t; });
     ok((await cambia(B6, N6)) === `equipo:${ADM.id}`, '7 · ponerDueno devuelve la declaración de quien llama');
     ok(!(await VE.verificacionDe(D6.id, vb1)) && !(await VE.confirmarVerificacion(D6.id, vb1)).ok && !(await VE.simularBanco(D6.id, vb1, true)).ok && (await estadoPi(vb1)).s === 'requires_action', '1 · el dueño anterior ya no la ve ni la confirma');
     await SU.barrerVerificacionesDelAnterior(B6);
@@ -191,6 +213,7 @@ const caso = async (cs) => (await q1(`select id::text from queue_items where sub
     ok(sp.status === 'terminado' && sp.n === 0 && (await q1(`select status from gateway_refunds where stripe_id = $1`, [pp]))?.status === 'done' && (await q1(`select last_error as e from offsession_charges where idem_key = $1`, [kp])).e === 'devuelto', '1 · la renovación de un patrocinio que confirmó el anterior no se aplica: se devuelve', sp);
 
     const pausa = async () => q1(`select (select payouts_paused from stripe_accounts where business_id = $1) as neg, (select payouts_paused from member_payout_accounts where business_id = $1) as silla`, [B6]);
+    ok(deDueno.some((x) => x.uid === N6.id && x.tpl === 'traspaso_cuenta_cobro'), 'T19 · el nuevo dueño sabe que su cuenta de cobro lo espera');
     let p6 = await pausa(); ok(p6.neg === true && p6.silla === false, '3 · la pausa por cambio de dueño no toca las sillas', p6);
     await db.query(`update businesses set status = 'suspended', status_reason = 'x' where id = $1`, [B6]); await PB.pausaPorEstado(B6); p6 = await pausa();
     ok(p6.silla === true && !alNegocio.some((x) => x.b === B6 && x.tpl === 'pay_hold'), '3, 5 · la suspensión sí; y no se avisa otra vez de una pausa que ya había', p6);
@@ -199,6 +222,8 @@ const caso = async (cs) => (await q1(`select id::text from queue_items where sub
     SESION.staff = equipo(ADM.id); const mp = await AD.pagosPausar(B6, false, 'Probando'); ok(!mp.ok && /cambió el dueño/.test(mp.mensaje) && !/suspendido/.test(mp.mensaje), '2 · el mensaje dice la causa verdadera', mp);
     SESION.staff = { ...equipo(ADM.id), puede: () => false }; const m0 = await AD.pausaTraspasoQuitar(B6, 'Confirmado por teléfono'); SESION.staff = equipo(ADM.id);
     ok(!m0.ok && !(await AD.pausaTraspasoQuitar(B6, '')).ok && (await AD.pausaTraspasoQuitar(B6, 'Confirmado por teléfono')).ok && !(await pausa()).neg && alNegocio.some((x) => x.b === B6 && x.tpl === 'pay_resume'), '2 · el equipo la quita con permiso y motivo');
+    await db.query(`insert into payout_holds (business_id, cause, reason) values ($1, 'traspaso', 'prueba')`, [B6]);
+    ok((await pausa()).neg && !(await T.confirmarCuentaCobro(D6.id, B6)).ok && (await T.confirmarCuentaCobro(N6.id, B6)).ok && !(await pausa()).neg, 'T15 · solo el nuevo dueño la confirma, y los envíos siguen');
     const pm6 = `pm_sim_visa_4242_${RUN}`; await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated) values ($1, $2, 'visa', '4242', '12/30', true, true)`, [S6.id, pm6]);
     await db.query(`update subscriptions set status = 'ended', ended_at = now() - interval '1 day', next_attempt_at = null where business_id = $1`, [B6]);
     await db.query(`update business_members set panel_access = '{page}' where id = $1`, [m6]); r = await SU.seguirConPro(B6, S6.id, pm6, 'year'); ok(!r.ok && /ya no maneja los cobros/.test(r.msg.es), '4 · del equipo sin el permiso de cobros, no paga', r);

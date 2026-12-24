@@ -69,6 +69,18 @@ const cerrarVivos = async (c: PoolClient, negocio: string, quien: string | null,
   }
 };
 
+/* 24 dic (Arreglos, CTA-2; decisión KB) · Freno: un negocio que ya cobra por la app no cambia de dueño todavía. La cuenta de cobro es de quien la abrió: soltarla del negocio, con
+   lo que esa persona ya cobró y sus devoluciones, es otra pieza; el commit que la traiga quita este freno. Lo miran, con el negocio bloqueado, el traspaso (pedir, aceptar y aplicar),
+   la transferencia del equipo, el reclamo y la fusión que pasa el dueño. Guardián traspasoConDosFirmas. */
+export const COBRA_POR_LA_APP = { es: "Este negocio ya cobra por la app: por ahora no puede cambiar de dueño.", en: "This business already takes payments in the app: for now it can’t change owners." };
+export async function cobraPorLaApp(c: PoolClient, negocio: string): Promise<boolean> {
+  const antes = await accesoPuesto(c); // la mira el sistema, llame quien llame: sin declararlo, la base no enseña la fila y el freno no frenaría
+  await ponerAcceso(c, { sistema: "traspaso" });
+  const cobra = !!(await c.query(`select 1 from stripe_accounts where business_id = $1`, [negocio])).rowCount;
+  await volverAcceso(c, antes);
+  return cobra;
+}
+
 /* El ÚNICO sitio que cambia el dueño de un negocio (traspaso, transferencia del equipo, reclamo y fusión), con el negocio ya bloqueado; quien llama lo audita y
    manda los avisos que devuelve después de guardar. El anterior sale del panel con su razón, y con él:
    · la tarjeta guardada se suelta siempre, sea de quien sea: Pro queda sin tarjeta y los patrocinios vivos, sin renovación (lo ya pagado se cumple). Lo que esperaba la
@@ -124,6 +136,7 @@ export async function aplicarFusion(c: PoolClient, x: { queda: string; dup: stri
   if (!q || !d) return { ok: false, msg: "Uno de los dos negocios ya no existe." };
   if (!VIVO.includes(q.status) || !VIVO.includes(d.status)) return { ok: false, msg: "Uno de los dos ya está cerrado o fusionado." };
   if (q.city_id !== d.city_id) return { ok: false, msg: "Son de ciudades distintas: no se fusionan." };
+  if (!q.owner && d.owner && await cobraPorLaApp(c, q.id)) return { ok: false, msg: COBRA_POR_LA_APP.es, en: COBRA_POR_LA_APP.en };
   if (q.owner && d.owner && q.owner !== d.owner) return { ok: false, msg: "Los dos tienen dueño distinto: que uno reclame o transfiera antes de fusionar." };
   if ((await c.query(`select 1 from operations where business_id = $1 and kind in ('order', 'market_order', 'hold', 'appointment', 'party', 'private_event', 'table', 'night', 'trip', 'enrollment', 'visit', 'tickets', 'rental', 'plan') and status in ('pending', 'change_proposed', 'confirmed') limit 1`, [d.id])).rowCount)
     return { ok: false, msg: "El duplicado tiene pedidos, citas o reservas abiertas: espera a que terminen." };
@@ -186,6 +199,7 @@ export async function aplicarTransferencia(c: PoolClient, x: { id: string; a: st
   const b = (await c.query<{ name: string; status: string; owner: string | null }>(`select name, status, owner_user_id::text as owner from businesses where id = $1 for update`, [x.id])).rows[0];
   if (!b || !(x.traspaso ? VIVO_TRASPASO : VIVO).includes(b.status)) return { ok: false, msg: "El negocio ya no está activo.", en: "The business is no longer active." };
   if (b.owner === x.a) return { ok: false, msg: "Esa persona ya es la dueña.", en: "That person is already the owner." };
+  if (await cobraPorLaApp(c, x.id)) return { ok: false, msg: COBRA_POR_LA_APP.es, en: COBRA_POR_LA_APP.en };
   if (x.traspaso || x.de) {
     const t = (await c.query<{ st: string; a: string | null; de: string; faltan: number | null }>(
       `select status as st, to_user::text as a, from_user::text as de, ceil(extract(epoch from owner_notified_at + make_interval(hours => $3::int) - now()) / 3600)::int as faltan
