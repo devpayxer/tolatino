@@ -1,13 +1,15 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { textoParteFuera } from "./partes-vivas";
 import { cifrar } from "./cifrado";
 import { contexto, fecha, gente, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { db } from "./db";
+import { usd } from "./dinero-comun";
 import { ponerAcceso } from "./acceso-db";
 import { aceptan, nombreSeguro, precioSalud, sinSeguroDe, type CatSeguro, type Clinica, type SeguroRef } from "./salud-compat";
 import { herramientaSP } from "./salud-pro";
-import { precioCambio } from "./total-servicio";
+import { precioCambio, subioLoVisto, type Visto } from "./total-servicio";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
 
@@ -67,7 +69,7 @@ export async function horasSalud(negocio: string, svc: string, con: string, i0: 
   return { dias, sl, sig, dur };
 }
 
-export type CitaSaludIn = { vistoGratis?: boolean; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; pagoSin?: boolean; clave: string };
+export type CitaSaludIn = { vistoGratis?: boolean; visto?: Visto | null; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; pagoSin?: boolean; clave: string };
 type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true; seguro?: true };
 const no = (es: string, en: string, extra?: { hora?: true; precio?: true; seguro?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
@@ -85,8 +87,10 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     await c.query("begin");
     // Seguridad · S-02 · quien pide la cita, declarada desde el principio: su seguro (user_insurances) y lo privado (op_private) tienen RLS.
     await ponerAcceso(c, { usuario: userId });
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number, st: ya.status === "confirmed" ? "ok" : "pend" }; }
+    { const cb = await llaveCambiada(c, userId, f.clave, "cita", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     const P = await preparar(c, negocio, f.svc, f.con);
     if (!P) { await c.query("rollback"); return no("Ese servicio no se reserva en línea.", "That service is not booked online."); }
@@ -119,6 +123,10 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     // Lo que paga sin seguro (null = el consultorio no lo dijo). Nada se cobra en la app: con seguro, o sin precio dicho, el total queda en 0 y la pantalla enseña el texto.
     const sinSeg = sinSeguroDe(it), total = acc ? 0 : sinSeg ?? 0;
+    const visto = f.visto?.total ?? 0, subio = !acc && sinSeg === null && visto > 0
+      ? { es: `Algo cambió mientras reservabas: el consultorio ya no dice el precio (viste ${usd(visto)}). No se envió nada. Si estás de acuerdo, envíala otra vez.`, en: `Something changed while you were booking: the clinic no longer lists the price (you saw ${usd(visto)}). Nothing was sent. If you agree, send it again.` }
+      : subioLoVisto(f.visto, { total });
+    if (subio) { await c.query("rollback"); return no(subio.es, subio.en, { precio: true }); }
     // Con un seguro que revisar, la cita espera al consultorio aunque confirme solo: «confirmada» no se dice de algo que nadie miró.
     const auto = x.pol.auto && !acc, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
@@ -140,6 +148,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     await c.query(`insert into op_private (operation_id, reason, note_enc, interp) values ($1::bigint, $2, $3, $4)`, [op, why, nota ? cifrar(nota) : null, f.interp === true]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);
+    await cerrarLlave(c, userId, f.clave, "cita", negocio, { numero }); // Seguridad · S-65
     await c.query("commit");
     return { ok: true, numero, st: auto ? "ok" : "pend" };
   } catch (e) {

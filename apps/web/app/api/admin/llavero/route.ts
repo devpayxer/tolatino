@@ -7,6 +7,7 @@ import { olvidarLlaves } from "@/lib/llaves-proveedores";
 import { esTipo, esTipoProveedor, firmaRepetida, FirmaRepetida, guardar, guardarTexto, LlaveNoSirve, llaveroListo, MAX_BYTES, revisarArchivo, revisarTexto, TIPOS } from "@/lib/tiendas/llavero";
 import { llegoPorHttps } from "@/lib/tiendas/tuberia";
 import { leerFormulario } from "@/lib/subida";
+import { diaReal, NO_EXISTE } from "@/lib/fecha-real";
 
 /* 8a · Subir una llave al llavero de las tiendas (Super Admin › Sistema › Integraciones › Llaves de las tiendas). Solo un Admin con
    integ:editar, desde nuestra página, con el código que acaba de pedir (propósito «llavero», un uso) — todo revisado AQUÍ, en el servidor.
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
   if (!(archivo instanceof File)) return no("Elige el archivo de la llave.", 400);
   if (motivo.length < 3) return no("Escribe el motivo: queda en la auditoría.", 400);
   if (vence && !/^\d{4}-\d{2}-\d{2}$/.test(vence)) return no("La fecha de vencimiento es AAAA-MM-DD.", 400);
+  if (vence && !diaReal(vence)) return no(NO_EXISTE.es, 400);
   if (archivo.size > MAX_BYTES) return no("El archivo es demasiado grande (64 KB).", 413);
   const b = Buffer.from(await archivo.arrayBuffer());
   const extra: Record<string, string> = {};

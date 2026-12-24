@@ -8,9 +8,11 @@ import { qAcceso } from "@/lib/acceso-db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { cambiarPaso, guardarSeguimiento, type Paso } from "@/lib/pedidos";
 import { responderAyuda } from "@/lib/ayuda";
+import { pedirMinutos } from "@/lib/pedido-minutos";
 import type { Res } from "./acciones";
 import { centavosEnteros, MONTO_MAL, motivoDinero, MOTIVO_DEVOLUCION_MAX, usd } from "@/lib/dinero-comun";
 import type { DevCancelar, DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
+import { leerMotivoCxNeg } from "@/lib/pedido-cancelar-comun";
 import type { PruebaNadie } from "@/lib/encargo-no-entregado-comun";
 
 /* Pedidos desde el panel (Panel v2 · Hoy, Clientes y Lo que vendes › Pedidos en línea). Responder y mover un pedido
@@ -33,14 +35,17 @@ async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown
     [a.yo.id, action, a.negocio.id, a.negocio.city_id, JSON.stringify(before ?? null), JSON.stringify(after ?? null)]);
 }
 
-/* Aceptar · Rechazar · Listo para recoger · Entregado. */
-export async function pedidoPaso(id: string, numero: string, paso: Paso): Promise<Res & { soltada?: SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo" }> {
+/* Aceptar · Rechazar (con su motivo) · Listo para recoger · Entregado. */
+export async function pedidoPaso(id: string, numero: string, paso: Paso, conPeticion = false, porQue?: { m: string; t: string } | null): Promise<Res & { soltada?: SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo" }> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
+  // dueno-7 · El motivo del rechazo, de la lista de siempre. Sin él (una pantalla abierta desde antes) se rechaza igual: nunca se deja a un cliente esperando por eso.
+  const mo = paso === "rechazar" && porQue ? leerMotivoCxNeg(porQue.m, porQue.t) : null;
+  if (mo && !mo.ok) return { ok: false, mensaje: mo.msg };
   // 9al-7 · Un pedido con alcohol para recoger no se entrega sin una revisión de identificación en regla: lo decide la base (operations_alcohol_mostrador,
   // 0444, hint sin_revision; y operations_alcohol_entregado, 0443, hint alcohol_entrega, que además la pide reciente).
-  const r = await cambiarPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, (c) => auditar(c, a, ACCION[paso], { pedido: `#${numero}` }, { pedido: `#${numero}`, paso: PASO_L[paso] }))
+  const r = await cambiarPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, (c) => auditar(c, a, ACCION[paso], { pedido: `#${numero}` }, { pedido: `#${numero}`, paso: PASO_L[paso], ...(mo ? { motivo: mo.m } : {}) }), { peticion: conPeticion === true, motivo: mo && { m: mo.m, t: mo.t } })
     .catch((e: unknown) => { if (["sin_revision", "alcohol_entrega"].includes((e as { hint?: string })?.hint ?? "")) return null; throw e; });
   if (r === null) return no("Antes de entregarlo, revisa la identificación de quien recoge.", "Before handing it over, check the pickup person’s ID.");
   if (!r.ok) return { ok: false, mensaje: r.msg };
@@ -54,6 +59,25 @@ export async function pedidoPaso(id: string, numero: string, paso: Paso): Promis
   return r2;
 }
 
+/* C-4a (K1) · «Más minutos» en un pedido aceptado y no listo, de Comida (#) o Mercados (M-). lib/pedido-minutos.ts lo decide y avisa al cliente. */
+export async function pedidoMinutos(id: string, numero: string, min: number): Promise<Res & { hora?: string; extra?: number }> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const r = await pedirMinutos({ negocio: a.negocio.id, numero: String(numero ?? ""), min: Number(min), actorId: a.yo.id },
+    (c) => auditar(c, a, "pedido.mas_minutos", { pedido: String(numero) }, { pedido: String(numero), minutos: `+${Number(min)}` }));
+  return r.ok ? { ok: true, hora: r.hora, extra: r.extra } : { ok: false, mensaje: r.msg };
+}
+
+/* C-6 · «Proponer un cambio» a un pedido con petición de alergia: el cliente lo ve en su pedido y lo aprueba o lo cancela sin que se le cobre. La auditoría no lleva el texto. */
+export async function pedidoAjuste(id: string, numero: string, texto: string): Promise<Res> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const num = String(numero ?? ""), r = await (await import("@/lib/alergia-pedido")).proponerAjuste(a.negocio.id, num, a.yo.id, String(texto ?? ""), (c) => auditar(c, a, "pedido.cambio_propuesto", { pedido: `#${num}` }, { pedido: `#${num}` }));
+  if (!r.ok) return { ok: false, mensaje: r.msg };
+  await avisarPedido(num, "ord_cambio");
+  return { ok: true };
+}
+
 /* BX (12 dic) · «Cancelar pedido» de un pedido YA ACEPTADO (aceptado, en cocina o listo), con motivo de la lista cerrada: devolución completa al cliente,
    rastro, auditoría y la tasa del Super Admin (lib/pedido-cancelar.ts decide todo lo demás). Mueve dinero: el dueño, «todo el panel» o quien tiene «Hoy y
    pedidos» Y «Cobros» (como «Devolver dinero»); con DoorDash vivo, solo el dueño o «todo el panel» (lo que DoorDash cobre lo paga el negocio). */
@@ -65,6 +89,29 @@ export async function pedidoCancelar(id: string, numero: string, motivo: string,
   const r = await (await import("@/lib/pedido-cancelar")).cancelarAceptadoNegocio({ negocio: a.negocio.id, numero: String(numero ?? ""), userId: a.yo.id, motivo, texto, puedeDrive: dueno });
   if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.soporte ? { soporte: true } : {}) };
   return { ok: true, devolucion: r.devolucion };
+}
+
+/* S-89 · Un pedido que va tarde: proponer otra hora (la elige de las que da el servidor; no mueve dinero). El cliente puede decir que no y cancelar. */
+export async function pedidoOtraHora(id: string, numero: string, min: number, visto: string): Promise<Res> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const num = String(numero ?? ""), r = await (await import("@/lib/pedido-tarde")).proponerHora(a.negocio.id, num, a.yo.id, min, visto, (c) => auditar(c, a, "pedido.otra_hora", { pedido: `#${num}` }, { pedido: `#${num}`, minutos: Number(min) }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+/* S-89 · Listo y sin recoger: guardarlo un día más. */
+export async function pedidoGuardarMas(id: string, numero: string): Promise<Res & { hora?: { es: string; en: string } }> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const num = String(numero ?? ""), r = await (await import("@/lib/pedido-tarde")).guardarMas(a.negocio.id, num, a.yo.id, (c) => auditar(c, a, "pedido.guardar_mas", { pedido: `#${num}` }, { pedido: `#${num}` }));
+  return r.ok ? { ok: true, hora: r.hora } : { ok: false, mensaje: r.msg };
+}
+/* S-89 · «Nadie lo recogió»: cierra uno listo que nadie vino a buscar. Lo cobrado se queda: el mismo permiso que cancelar un pedido aceptado. */
+export async function pedidoNoRecogido(id: string, numero: string): Promise<Res & { dinero?: { es: string; en: string } }> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar un pedido que nadie recogió decide qué pasa con el dinero: lo hace el dueño o quien tiene «Cobros».", "Closing an uncollected order decides what happens to the money: the owner or someone with “Payouts” does it.");
+  const r = await (await import("@/lib/pedido-tarde")).cerrarNoRecogido({ negocio: a.negocio.id, userId: a.yo.id }, String(numero ?? ""));
+  return r.ok ? { ok: true, dinero: r.dinero } : { ok: false, mensaje: r.msg };
 }
 
 /* P-2b · «No se pudo entregar»: cierra un encargo con entrega que ya salió (lib/encargo-no-entregado.ts decide si se puede y cuánto vuelve). Mueve dinero: el
@@ -106,17 +153,18 @@ export async function pedidoSeguimiento(id: string, numero: string, url: string)
   return { ok: true };
 }
 
-/* Encender o apagar el módulo Pedidos en línea (la página sigue con su menú). */
-export async function pedidosModulo(id: string, on: boolean): Promise<Res> {
+/* Encender o apagar el módulo Pedidos en línea (la página sigue con su menú). Los que ya entraron se terminan igual en su pantalla (belleza-cierre.md, regla 11): `vivos` dice cuántos son, sin decidir nada. */
+export async function pedidosModulo(id: string, on: boolean): Promise<Res & { vivos?: number }> {
   const a = await entrar(id, "cat");
   if (!a) return SIN_ACCESO;
-  await tx(async (c) => {
+  const vivos = await tx(async (c) => {
     await c.query(
       `update businesses set modules_on = case when $2 then array(select distinct x from unnest(modules_on || array['pedidos']) x) else array_remove(modules_on, 'pedidos') end, updated_at = now() where id = $1`,
       [a.negocio.id, !!on]);
     await auditar(c, a, on ? "pedidos.encender" : "pedidos.apagar", null, { modulo: "Pedidos en línea", estado: on ? "Encendido" : "Apagado" });
+    return on ? 0 : (await c.query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1 and kind in ('order', 'market_order', 'hold') and status in ('pending', 'change_proposed', 'confirmed')`, [a.negocio.id])).rows[0]!.n;
   });
-  return { ok: true };
+  return vivos ? { ok: true, vivos } : { ok: true };
 }
 
 /* Pedidos en línea: tiempo de preparación, programados, aceptar al instante y efectivo al recoger. */
@@ -151,32 +199,38 @@ export async function pedidosAjustes(id: string, p: { prep: number; sched: boole
 }
 
 /* Entrega (DASH-ENTREGA): cómo entregas, zona y costo, tiempos y quién lleva. Pide el permiso «Entrega» (dlv). */
-export type EntregaIn = { delivery: boolean; pickup: boolean; pkNote: string; zone: number; fee: number; free: number; min: number; travel: number; dEnd: number; who: "team" | "external"; ext: string | null };
-const ZONAS = [1, 3, 5, 10], ENVIOS = [0, 200, 300, 400, 500], GRATIS = [0, 2500, 4000, 6000], MINIMOS = [0, 1000, 1500, 2000, 2500], CAMINO = [10, 15, 20], ULTIMO = [0, 30, 60];
+export type EntregaIn = { delivery: boolean; pickup: boolean; pkNote: string; zone: number; fee: number; free: number; min: number; travel: number; dEnd: number; who: "team" | "external"; ext: string | null; autoMax?: number };
+/* C-4a (regla 13) · Lo que cobra por llevarlo: cualquier valor de $0 a $15 en centavos enteros. */
+const ENVIO_MAX = 1500, AUTO_MAX = { min: 100, max: 1_000_000 };
+const ZONAS = [1, 3, 5, 10], GRATIS = [0, 2500, 4000, 6000], MINIMOS = [0, 1000, 1500, 2000, 2500], CAMINO = [10, 15, 20], ULTIMO = [0, 30, 60];
 export async function entregaAjustes(id: string, p: EntregaIn): Promise<Res> {
   const a = await entrar(id, "dlv");
   if (!a) return SIN_ACCESO;
   if (!p?.delivery && !p?.pickup) return no("Para guardar falta: una forma de entrega.", "To save, add: a delivery method.");
   const n = (v: unknown, ok: number[]) => ok.includes(Number(v));
-  if (!n(p.zone, ZONAS) || !n(p.fee, ENVIOS) || !n(p.free, GRATIS) || !n(p.min, MINIMOS) || !n(p.travel, CAMINO) || !n(p.dEnd, ULTIMO) || !["team", "external"].includes(p.who))
+  if (!n(p.zone, ZONAS) || !n(p.free, GRATIS) || !n(p.min, MINIMOS) || !n(p.travel, CAMINO) || !n(p.dEnd, ULTIMO) || !["team", "external"].includes(p.who))
     return no("Revisa la zona, el costo y los tiempos.", "Check the area, fee and times.");
+  // Lo que ya estaba guardado (de antes, o puesto por el equipo) se puede volver a guardar aunque pase de $15.
+  const ya = (await qAcceso<{ fee: number }>({ negocio: a.negocio.id }, `select fee_cents as fee from delivery_settings where business_id = $1`, [a.negocio.id])).rows[0]?.fee;
+  if (!(Number.isSafeInteger(p.fee) && p.fee >= 0 && (p.fee <= ENVIO_MAX || p.fee === ya))) return no("Lo que cobras por llevarlo va de $0 a $15.", "Your delivery fee goes from $0 to $15.");
+  if (p.autoMax !== undefined && !(Number.isSafeInteger(p.autoMax) && p.autoMax >= AUTO_MAX.min && p.autoMax <= AUTO_MAX.max)) return no("El monto para decidir tú va de $1 a $10,000.", "The amount to decide yourself goes from $1 to $10,000.");
   const ext = p.who === "external" && ["doordash", "uber_eats", "other"].includes(String(p.ext)) ? String(p.ext) : null;
   if (p.who === "external" && !ext) return no("Elige cuál app externa lleva tus pedidos.", "Pick which external app delivers your orders.");
   const nota = String(p.pkNote ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
   const usdN = (c: unknown) => (Number(c) ? usd(Number(c)) : "—");
   const L = (x: Record<string, unknown> | null) => x && { pickup: x.pickup ? "Sí" : "No", delivery: x.delivery ? "Sí" : "No", zona: `${x.zone_mi} mi`, envio: usdN(x.fee_cents), gratis_desde: usdN(x.free_over_cents),
-    minimo: usdN(x.min_order_cents), camino: `${x.travel_min} min`, quien: x.who === "external" ? `App externa (${x.external_app})` : "Mi equipo", nota: x.nota ?? "" };
+    minimo: usdN(x.min_order_cents), camino: `${x.travel_min} min`, quien: x.who === "external" ? `App externa (${x.external_app})` : "Mi equipo", decide_desde: usdN(x.auto_max_cents), nota: x.nota ?? "" };
   await tx(async (c) => {
     const antes = (await c.query<Record<string, unknown>>(
-      `select pickup, delivery, zone_mi, fee_cents, free_over_cents, min_order_cents, travel_min, last_delivery_min, who, external_app, pickup_note->>'es' as nota from delivery_settings where business_id = $1`, [a.negocio.id])).rows[0] ?? null;
+      `select pickup, delivery, zone_mi, fee_cents, free_over_cents, min_order_cents, travel_min, last_delivery_min, who, external_app, auto_max_cents, pickup_note->>'es' as nota from delivery_settings where business_id = $1`, [a.negocio.id])).rows[0] ?? null;
     await c.query(
-      `insert into delivery_settings (business_id, pickup, delivery, pickup_note, zone_mi, fee_cents, free_over_cents, min_order_cents, travel_min, last_delivery_min, who, external_app)
-       values ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12)
+      `insert into delivery_settings (business_id, pickup, delivery, pickup_note, zone_mi, fee_cents, free_over_cents, min_order_cents, travel_min, last_delivery_min, who, external_app, auto_max_cents)
+       values ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, coalesce($13::int, 15000))
        on conflict (business_id) do update set pickup = $2, delivery = $3, pickup_note = $4::jsonb, zone_mi = $5, fee_cents = $6, free_over_cents = $7, min_order_cents = $8,
-         travel_min = $9, last_delivery_min = $10, who = $11, external_app = $12,
+         travel_min = $9, last_delivery_min = $10, who = $11, external_app = $12, auto_max_cents = coalesce($13::int, delivery_settings.auto_max_cents),
          pay_cash_delivery = case when $11 = 'external' then false else delivery_settings.pay_cash_delivery end, updated_at = now()`,
-      [a.negocio.id, !!p.pickup, !!p.delivery, nota ? JSON.stringify({ es: nota, en: nota }) : null, Number(p.zone), Number(p.fee), Number(p.free), Number(p.min), Number(p.travel), Number(p.dEnd), p.who, ext]);
-    await auditar(c, a, "entrega.ajustes", L(antes), L({ pickup: p.pickup, delivery: p.delivery, zone_mi: p.zone, fee_cents: p.fee, free_over_cents: p.free, min_order_cents: p.min, travel_min: p.travel, who: p.who, external_app: ext, nota }));
+      [a.negocio.id, !!p.pickup, !!p.delivery, nota ? JSON.stringify({ es: nota, en: nota }) : null, Number(p.zone), Number(p.fee), Number(p.free), Number(p.min), Number(p.travel), Number(p.dEnd), p.who, ext, p.autoMax ?? null]);
+    await auditar(c, a, "entrega.ajustes", L(antes), L({ pickup: p.pickup, delivery: p.delivery, zone_mi: p.zone, fee_cents: p.fee, free_over_cents: p.free, min_order_cents: p.min, travel_min: p.travel, who: p.who, external_app: ext, auto_max_cents: p.autoMax ?? antes?.auto_max_cents ?? 15000, nota }));
   });
   return { ok: true };
 }
@@ -205,7 +259,7 @@ export async function ayudaReponer(id: string, numero: string, texto: string): P
 
 /* Devolver dinero de un pedido pagado con tarjeta (total o parcial, con motivo). Solo el dueño (Cobros): mueve dinero.
    La comisión de To'Latino baja en proporción; el cliente recibe el aviso. Idempotente por la clave del intento. */
-export async function pedidoDevolver(id: string, numero: string, centavos: number, motivo: string, clave: string): Promise<Res> {
+export async function pedidoDevolver(id: string, numero: string, centavos: number, motivo: string, clave: string, visto: number): Promise<Res> {
   const a = await entrar(id, "pay");
   if (!a) return no("Solo el dueño puede devolver dinero.", "Only the owner can refund money.");
   if (!/^\d{1,12}$/.test(String(numero ?? "")) || !/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return no("Ese pedido no existe.", "That order does not exist.");
@@ -218,11 +272,12 @@ export async function pedidoDevolver(id: string, numero: string, centavos: numbe
   const p = (await qAcceso<{ id: string; vivo: boolean; queda: number }>({ negocio: a.negocio.id },
     `select p.id::text, encargo_vivo(o.id) as vivo, (p.amount_cents - p.refunded_cents)::int as queda from payments p join operations o on o.id = p.operation_id where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.kind = 'full'`, [a.negocio.id, String(numero)])).rows[0];
   if (!p) return no("Este pedido no se pagó con tarjeta.", "This order was not paid by card.");
+  if (!Number.isInteger(visto) || visto < 0) return no("Actualiza la pantalla antes de devolver.", "Refresh the screen before refunding.");
   // P-2 · Devolver todo un encargo que sigue en pie es cancelarlo: por ahí se devuelve completo, se avisa con su fecha y se libera su lugar.
   if (p.vivo && cents >= p.queda) return no("Este encargo sigue en pie. Para devolver todo, cancélalo.", "This special order is still on. To refund everything, cancel it.");
   const { devolverPago } = await import("@/lib/cobros");
   // La devolución va a Stripe; lo devuelto y esta auditoría entran juntos en la transacción que lo anota.
-  const r = await devolverPago({ paymentId: p.id, centavos: cents, por: "business", actorId: a.yo.id, motivo: m, idem: `neg-${clave}` },
+  const r = await devolverPago({ paymentId: p.id, centavos: cents, por: "business", actorId: a.yo.id, motivo: m, idem: `neg-${clave}`, visto: { devuelto: visto, kinds: ["full"] } },
     (c) => auditar(c, a, "pedido.devolver", { pedido: `#${numero}` }, { pedido: `#${numero}`, monto: usd(cents), motivo: m.slice(0, 120) }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };

@@ -1,15 +1,16 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
 import { textoParteFuera } from "./partes-vivas";
 import { fecha, huecos } from "./citas";
 import { DIAS_S, filtroHoy, prepararSP } from "./citas-salud";
 import { db } from "./db";
-import { ponerAcceso, qAcceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { soloLectura } from "./vista-equipo";
 import { precioPro } from "./pro-comun";
 import { herramientaSP } from "./salud-pro";
-import { precioCambio } from "./total-servicio";
+import { precioCambio, subioLoVisto, type Visto } from "./total-servicio";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
 
@@ -21,7 +22,7 @@ type Bi = { es: string; en: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, ID = /^\d{1,18}$/;
 export const SITUACION = ["primera", "caso", "carta", "fecha"] as const;
 export const MODOS = ["oficina", "video", "telefono"] as const;
-export type CitaProIn = { vistoGratis?: boolean; svc: string; con: string; i: number; m: number; modo: string; sit?: string | null; nota?: string; sms?: boolean; clave: string };
+export type CitaProIn = { vistoGratis?: boolean; visto?: Visto | null; svc: string; con: string; i: number; m: number; modo: string; sit?: string | null; nota?: string; sms?: boolean; clave: string };
 type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true };
 const no = (es: string, en: string, extra?: { hora?: true; precio?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
@@ -49,14 +50,19 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
   const c = await db().connect();
   try {
     await c.query("begin");
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number, st: ya.status === "confirmed" ? "ok" : "pend" }; }
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "cita", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     const P = await prepararSP(c, negocio, f.svc, f.con, "NEG-PRO");
     if (!P || !P.cand.length) { await c.query("rollback"); return no("Ese servicio no se pide en línea.", "That service is not booked online."); }
     const { x, s } = P;
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
+    const subio = subioLoVisto(f.visto, { total: s.cents, pct: s.k === "pct" });
+    if (subio) { await c.query("rollback"); return no(subio.es, subio.en, { precio: true }); }
     if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma consultas en línea por ahora: llama a la oficina.`, `${x.name} is not taking online consultations right now: call the office.`); }
     if (x.plan !== "pro") {
       const r = (await c.query<{ cap: number; usados: number }>(`select cfg_int('free_ops_cap') as cap, (select count(*)::int from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2) as usados`, [x.id, x.mes])).rows[0];
@@ -90,6 +96,7 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, $2, $3)`, [op, sit, nota ? cifrar(nota) : null]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);
+    await cerrarLlave(c, userId, f.clave, "cita", negocio, { numero }); // Seguridad · S-65
     await c.query("commit");
     return { ok: true, numero, st: auto ? "ok" : "pend" };
   } catch (e) {

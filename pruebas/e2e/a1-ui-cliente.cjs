@@ -139,7 +139,7 @@ const esperaCerrado = (m, motivo) => hasta(async () => { const e = await est(m);
       [`entrega:${C2.op}`, F, C2.total, JSON.stringify({ es: `El pedido #${C2.num} salió y nadie lo cerró.`, en: `Order #${C2.num} left and nobody closed it.` })]);
     for (const [p, n] of ADMS) {
       await p.goto(B + '/admin/transacciones'); const fila = p.getByText(new RegExp(`^#${C2.num} · Comida a1`)); await verV(fila); await foto(p, `admin-alerta-${n}`, fila);
-      await clic(fila); await hasta(async () => p.url().includes(`q=${C2.num}`), `${n}: la alerta lleva al pedido`);
+      await clic(fila); await hasta(async () => /[?&]b=/.test(p.url()) /* S-75: un número tan largo va en la llave, no a la vista */ && (await p.getByRole('textbox').evaluateAll((L) => L.map((x) => x.value))).includes(C2.num), `${n}: la alerta lleva al pedido`);
     }
     const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null }, 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => null } };
     const pedida = await cargarApp('apps/web/lib/ayuda-cita.ts', S).pedirAyudaCita(CLI, M1.num, { reason: 'nollego', wants: 'rev', body: 'Llevo rato esperando y no llega' }); ok(pedida.ok, `la clienta dice «No me llegó» ${JSON.stringify(pedida)}`);

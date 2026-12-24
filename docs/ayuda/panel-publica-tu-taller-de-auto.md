@@ -8,7 +8,7 @@ Al publicar un taller o un servicio de Auto, To'Latino arma tu lista de servicio
 general, a domicilio, llantas, grúa y las demás). Cada especialidad trae sus **servicios sugeridos**, los que decide el equipo de To'Latino en el
 Catálogo. Tú marcas los que haces y, en tu panel, les pones **tu precio**. Nada sale a la venta sin precio.
 
-- **Tus especialidades.** En el primer paso eliges hasta 5. De ellas salen los servicios sugeridos y las preguntas del paso 2.
+- **Tus especialidades.** En el primer paso eliges hasta 3. De ellas salen los servicios sugeridos y las preguntas del paso 2.
 - **Datos de tu especialidad.** Solo te preguntamos lo que tu especialidad necesita: los tipos de vehículo y las marcas que atiendes (sin marcas
   marcadas, atiendes todas), la garantía de tu trabajo (3 meses · 3,000 mi, 12 meses · 12,000 mi o 24 meses · 24,000 mi), si atiendes las 24
   horas, hasta dónde vas (10, 15, 20 o 30 millas) y si vendes o instalas piezas. «Sala de espera» y «Te llevamos», que marcas en «Lo que tienes»,
@@ -19,7 +19,8 @@ Catálogo. Tú marcas los que haces y, en tu panel, les pones **tu precio**. Nad
   medimos hasta dónde vas y quién está más cerca de un carro varado.
 - **Lo que sigue.** Al publicar, la pantalla «Publicada» te dice qué falta para recibir clientes según lo que haces: poner el precio a tus
   servicios; para grúa y auxilio, atender las 24 horas, seguir con Pro, tu punto en el mapa y el precio de tu grúa; para cotizaciones, piezas y
-  flotas, mostrar un servicio de esa especialidad; para llantas, marcar «el precio depende de la medida».
+  flotas, mostrar un servicio de esa especialidad; si vas a donde está el carro, tu punto en el mapa (mientras falte, tu página dice que todavía
+  no atiendes a domicilio y nadie puede reservarlo); para llantas, marcar «el precio depende de la medida».
 
 ## Cómo se usa
 1. Entra a **Publica tu negocio** con tu teléfono y el código que te llega.

@@ -10,7 +10,7 @@ const casos = [
   [E, ESCRIBE, `    for (let i = 0; i < f(")"); i++) {\n ${UNA.replace('l.id', 'i')}\n if (i) return no("x", "x"); }\n${ESCRIBE}`, 'ajustarFinal: un «return no(…)» dentro de un bucle que escribe', S],
   [E, ESCRIBE, `    while (L.length) { if (L.length > 3) return no("x", "x"); ${UNA.replace('l.id', 'L.pop()')} }\n${ESCRIBE}`, 'ajustarFinal: un «return no(…)» dentro de un bucle que escribe', S],
   [A, '      if (!P.length) return no("No te ofrecieron otra talla."', '      for (const p of P) { if (!p.v) return no("x", "x"); await c.query(`update change_proposals set status = status where id = $1::bigint`, [p.id]); }\n      if (!P.length) return no("No te ofrecieron otra talla."', 'apartadoCliente: un «return no(…)» dentro de un bucle que escribe', S],
-  [A, '        if (!v.rowCount) return no(`La talla ${p.label} ya se acabó.', '        if (!v.rowCount) throw new Error(`La talla ${p.label} ya se acabó.', 'quítala de BUCLE_PENDIENTE (solo puede encoger)', S],
+  [A, '        if (!v.rowCount) { agotada = p.label; throw new Error("apartados: la otra talla ya no alcanza"); }', '        if (!v.rowCount) return no("x", "x");', 'apartadoCliente: un «return no(…)» dentro de un bucle que escribe', S],
   [E, ESCRIBE, `    for (const l of L) { if (l.tot < 0) return no("x", "x"); }\n${ESCRIBE}`, null, S], // revisar en un bucle que no escribe está bien
   [E, ESCRIBE, `    for (const l of L) { if (l.tot < 0) throw new Error("x"); ${UNA} }\n${ESCRIBE}`, null, S], // lanzar deshace
 ];

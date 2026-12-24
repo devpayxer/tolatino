@@ -34,7 +34,7 @@ function stripeFalso() {
     const r = F.llaves.get(o.idem); if (r.error) throw new ErrorStripe(...r.error); return r.pi;
   };
   F.retenidos = () => [...F.pis.values()].filter((x) => x.status === 'requires_capture').length;
-  F.P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': { llaveYa: () => 'sk_test_x', llave: async () => 'sk_test_x' },
+  F.P = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': { llaveYa: () => 'sk_test_x', llave: async () => 'sk_test_x' },
     './stripe': { ErrorStripe, stripe: F.stripe, stripeArchivo: async () => { throw new Error('no'); } }, '../tiendas/revision': { pagoBloqueado: async () => null }, ...LUEGO(() => F.P) }).pasarela;
   return F;
 }
@@ -57,16 +57,17 @@ async function regla() {
   { const { F, pago } = mk(); F.corta = true; const st = F.stripe; await pago(A); F.corta = false; F.pis.clear(); const r = await pago(Z); ok(!r.ok && r.codigo === 'sin_respuesta' && F.retenidos() === 0 && st, 'si todavía no se sabe, se pide esperar y no se cobra con la otra'); }
   { const { pago, F } = mk(), s = await pago(A); F.pis.get(s.pi).status = 'canceled'; const t = await pago(A); ok(t.ok && t.pi !== s.pi && F.retenidos() === 1, 'lo que se soltó no se da por retenido: es otro intento'); }
   { const { pago, F } = mk(), s = await pago(A), t = await pago(A, { centavos: 9900 }); ok(s.ok && t.ok && t.pi !== s.pi && F.retenidos() === 1 && F.pis.get(t.pi).amount === 9900, 'retenido sin compra y cambió el total: se suelta y queda una, por el nuevo'); }
-  { const { pago, F } = mk(), s = await pago(A), pay = sql(`select id from payments where stripe_payment_intent is not null order by id desc limit 1`), pi = sql(`select stripe_payment_intent from payments where id = ${pay}`);
-    F.pis.set(pi, { ...F.pis.get(s.pi), id: pi }); F.pis.delete(s.pi); sql(`update card_attempts set payment_intent = '${pi}' where payment_intent = '${s.pi}'`);
-    const t = await pago(A, { centavos: 9900 }); ok(!t.ok && F.pis.get(pi).status === 'requires_capture', 'lo que respalda una compra guardada nunca se suelta'); }
+  { const { pago, F } = mk(), s = await pago(A), pi = s.pi; // la compra es suya: antes tomaba el último pago de la base, y en una recién sembrada no hay ninguno
+    sql(`insert into payments (operation_id, user_id, business_id, city_id, kind, stripe_payment_intent, amount_cents, held_cents, status, held_at, simulated) select o.id, '${U}', o.business_id, o.city_id, 'full', '${pi}', 1500, 1500, 'held', now(), true from operations o where o.business_id is not null and not exists (select 1 from payments p where p.operation_id = o.id) order by o.id limit 1`);
+    ok(sql(`select count(*) from payments where stripe_payment_intent = '${pi}'`) === '1', 'hay una compra guardada con esa retención');
+    const t = await pago(A, { centavos: 9900 }); ok(!t.ok && F.pis.get(pi).status === 'requires_capture', 'lo que respalda una compra guardada nunca se suelta'); sql(`delete from payments where stripe_payment_intent = '${pi}'`); }
   { const { pago, F } = mk(); F.banco = 'cae'; const r = await pago(A); F.banco = 'si'; const s = await pago(A); ok(!r.ok && !r.definitivo && !s.ok, 'Stripe se cayó: no se sabe, se pide esperar'); 
     sql(`update card_attempts set sent_at = now() - interval '3 minutes' where status = 'revisar' and pm = '${A}'`); const t = await pago(A); ok(t.ok && F.retenidos() === 1, 'y a los dos minutos la misma tarjeta pasa, sin quedarse con esa llave caída'); }
   { const { pago, F, clave } = mk(); await pago(A, { fuera: true }); ok(sql(`select count(*) from card_attempts where grp = 'cita-${clave}-*'`) === '0' && F.llaves.has(`ret-cita-${clave}-${A.slice(-24)}`), 'lo que se cobra sin la persona delante conserva sus llaves'); }
 }
 async function simulador() {
   console.log('2 · El simulador');
-  const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('no'); } }, '../tiendas/revision': { pagoBloqueado: async () => null }, ...LUEGO(() => P) }).pasarela;
+  const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('no'); } }, '../tiendas/revision': { pagoBloqueado: async () => null }, ...LUEGO(() => P) }).pasarela;
   const clave = uno(), pago = (l4) => { const pm = `pm_sim_visa_${l4}`; return P.retenerPlataforma({ centavos: 1500, pm, idem: `pat-negocio-x-${clave}-pm${pm}`, grupo: 'patrocinio-negocio', meta: { kind: 'x' }, usuario: { id: U } }); };
   const a = await pago('0408'), b = await pago('4242');
   ok(!a.ok && b.ok && sql(`select (select status from sim_intents where id = 'pi_sim_pat-negocio-x-${clave}-pmpm_sim_visa_0408') || ',' || (select status from sim_intents where id = '${b.pi}')`) === 'canceled,requires_capture', 'salió sin contestar, se cambió de tarjeta: la primera se soltó y queda una');

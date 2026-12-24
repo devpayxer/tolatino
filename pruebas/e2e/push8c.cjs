@@ -7,6 +7,7 @@
 // la llave privada de la página, la entrega al service worker (CDP ServiceWorker.deliverPushMessage con lo descifrado), showNotification y el
 // toque (notificationclick) que abre la pantalla. Las cáscaras: el puente nativo simulado (como app8a) con el plugin PushNotifications.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const { configLista } = require('../lib/config-lista.cjs'); // 22 nov · la Configuración llegó al servidor (mira que la escucha viva), en vez de dormir 16 s
 const { chromium } = require('playwright'); const { execSync } = require('child_process'); const crypto = require('crypto');
 const S = ENT.S, OUT = S + '/cap/', B = ENT.B, REPO = ENT.RAIZ;
@@ -310,6 +311,7 @@ const PUENTE = (token) => `if (window === window.top) {
     ok(await espera(() => sql(`select enabled from feature_flags where key = 'push.webpush'`) === 'f'), 'Web Push apagado');
     ok(sql(`select count(*) from audit_entries where action = 'push.canal.apagar' and reason = 'El proveedor está fallando' and at >= '${T0}'`) === '1', 'en la auditoría con su motivo');
     await configLista(); // la Configuración llegó al servidor (config-lista.cjs mira que la escucha viva)
+    require('../lib/negocio-nuevo.cjs').yaListos('5705550122'); // van seis aceptados en esta prueba: sin esto llega al tope de pedidos por delante
     const n7 = await pedir(po); await aceptar(pd, n7);
     ok(await espera(() => /\|sin_app\|pruebas$/.test(aviso(MARI, 'ord_ok', n7))), 'con el canal apagado: el aviso no va por push y el SMS sale como hoy');
     await pa.reload(); await pa.locator('[role="switch"][aria-label="Web Push (navegadores y la web instalada)"]').click();
@@ -366,6 +368,7 @@ const PUENTE = (token) => `if (window === window.top) {
 
     console.log('12 · La hoja previa en el momento útil (el primer pedido) y la cola sin duplicados');
     // La web INSTALADA en la pantalla de inicio (display-mode standalone; en una pestaña no se interrumpe con la hoja).
+    require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // ya van ocho pedidos hoy, solo en esta prueba
     const pt = await ctx(390, IOS, { k: 'pestaña' }); await entrar(pt, MARI); await pedir(pt); await dormir(2500);
     ok(!(await texto(pt)).includes('¿Te avisamos cuando tu pedido'), 'en una pestaña del navegador, la hoja no interrumpe (se encienden en Mi cuenta › Avisos)');
     const pf = await ctx(390, IOS, { k: 'momento' });

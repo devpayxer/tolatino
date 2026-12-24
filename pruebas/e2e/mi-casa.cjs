@@ -17,7 +17,7 @@ const cargarOP = (DB) => cargar('apps/web/lib/oficios-publico.ts', new Proxy({ '
 async function carreras() {
   const { Pool } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg')), P = new Pool({ connectionString: ENT.DBURL, max: 4 });
   const DB = { db: () => P, tx: async (f) => { const c = await P.connect(); try { await c.query('begin'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } } };
-  const MC = cargar('apps/web/lib/mi-casa.ts', { './db': DB }), OP = cargarOP(DB), U = (await P.query(`insert into users (phone, first_name) values ($1, 'Carrera') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(async (t, p) => (await P.query(t, p)).rows[0])])).rows[0].id;
+  const MC = cargar('apps/web/lib/mi-casa.ts', { './db': DB, './garantia-reclamo': cargar('apps/web/lib/garantia-reclamo.ts', { './db': DB, './plazo-negocio': {} }) }), OP = cargarOP(DB), U = (await P.query(`insert into users (phone, first_name) values ($1, 'Carrera') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(async (t, p) => (await P.query(t, p)).rows[0])])).rows[0].id;
   try {
     const D = (await P.query(`insert into user_addresses (user_id, street, zip) select $1, g || ' Race St', '18201' from generate_series(1, 2) g returning id::text`, [U])).rows.map((x) => x.id), b = { kind: 'casa', tenure: 'dueno' };
     const vivas = async () => (await P.query(`select id::text, is_default as def from user_homes where user_id = $1 and removed_at is null`, [U])).rows;
@@ -38,7 +38,7 @@ async function carreras() {
   let prendido = 1, falla = false; const avisos = [];
   try {
     await C.query('begin');
-    const MC = cargar('apps/web/lib/mi-casa.ts', { './db': DB });
+    const MC = cargar('apps/web/lib/mi-casa.ts', { './db': DB, './garantia-reclamo': cargar('apps/web/lib/garantia-reclamo.ts', { './db': DB, './plazo-negocio': {} }) });
     const RC = cargar('apps/web/lib/recordatorios-casa.ts', { './db': DB, './mi-casa': MC, './config': { valor: async () => prendido, cfgSql: () => '10' }, './avisos': { avisar: async (u, tpl, vars, o) => { if (falla) return false; avisos.push({ u, tpl, vars, ...o }); } } });
     const [A, B] = (await q(`select id::text from users where not exists (select 1 from user_homes h where h.user_id = users.id) and status = 'active' and purged_at is null order by users.created_at, users.id limit 2`)).rows.map((x) => x.id);
     // El mediodía donde vive Ana (y la fecha de allá), a cualquier hora que corra la prueba.

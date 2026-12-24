@@ -16,8 +16,10 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
   (hora de tu ciudad).
 - Cada respuesta dice **EL COMPA · IA** y de dónde salió: **SEGÚN EL CENTRO DE AYUDA** (con el artículo, que puedes abrir) o **SEGÚN TU PANEL**.
 - Debajo, **Respuestas automáticas** (Pro, para el dueño o quien lleva Mensajes): El Compa contesta a tus clientes cuando tu negocio está cerrado,
-  con lo que dice tu página. Todo en la ayuda «Panel: respuestas automáticas de El Compa».
-  En Doctores, Iglesias y las oficinas con asuntos confidenciales no contesta a tus clientes: aquí te explica tu panel y nada más.
+  con lo que dice tu página. En Doctores, Iglesias, abogados e inmigración, las demás oficinas con asuntos confidenciales (impuestos, seguros, empleo…) y los
+  negocios con un servicio delicado (por ejemplo, empeño o financiar con ITIN), El Compa no lee ni contesta esos mensajes: aquí te explica tu panel y nada más.
+  En el resto de Profesionales (diseño, imprenta…) no contesta solo, pero con Pro te propone un borrador que mandas tú. Todo en la ayuda «Panel: respuestas
+  automáticas de El Compa».
 
 ## Cómo se usa
 1. Abre **El Compa**: en el escritorio, en el menú de la izquierda (**Tu negocio**); en el teléfono, en **Más**.
@@ -33,7 +35,7 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 | Eres del equipo con algunas partes del panel | Solo conoce y te lleva a lo que tú puedes abrir. Si preguntas por algo de otra parte, te dice **Eso lo ve el dueño del negocio**, sin enlace. |
 | Algo de dinero que no cuadra | Pasa tu caso a Soporte con el resumen (si tu parte del panel incluye Cobros y plan; si no, te dice que eso lo ve el dueño). |
 | Transferir o reclamar el negocio, una sanción o algo que crees falso en tu página | Pasa tu caso a Soporte con el resumen. |
-| Escribes un número de tarjeta, una cuenta del banco o una contraseña | Se tapa antes de guardarse y no le llega a la IA. Nunca te los pedimos. |
+| Escribes un número de tarjeta, una cuenta del banco o una contraseña | Tapamos lo que reconocemos antes de guardarlo y de que llegue a la IA; no los escribas. Nunca te los pedimos. |
 | El Compa no sabe la respuesta | Te dice «No tengo ese dato» y puedes tocar **Con una persona**. |
 | La IA tarda o falla | Contestan reglas fijas con la ayuda del panel (dice **EL COMPA · SIN IA**). |
 | To'Latino pausó El Compa o llegó al tope de gasto del mes | La pantalla dice «El Compa no está disponible ahora» y te lleva a **Ayuda y Soporte**. El resto del panel funciona igual. |
@@ -63,7 +65,10 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 - Every answer says **EL COMPA · AI** and where it came from: **PER THE HELP CENTER** (with the article, which you can open) or **PER YOUR
   DASHBOARD**.
 - Below, **Auto-replies** (Pro, for the owner or whoever handles Messages): El Compa replies to your customers when your business is closed,
-  with what your page says. All of it in the help «Dashboard: El Compa auto-replies».
+  with what your page says. In Doctors, Churches, legal and immigration services, other offices with confidential matters (taxes, insurance, employment…) and
+  businesses with a sensitive service (for example, a pawn shop or ITIN financing), El Compa does not read or reply to those messages: here it explains your
+  dashboard and nothing else. In the rest of Professionals (design, printing…) it does not reply on its own, but with Pro it suggests a draft that you send.
+  All of it in the help «Dashboard: El Compa auto-replies».
 
 ### How to use it
 1. Open **El Compa**: on desktop, in the left menu (**Your business**); on the phone, in **More**.
@@ -79,7 +84,7 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 | You are on the team with some parts of the dashboard | It only knows and takes you to what you can open. If you ask about something in another part, it says **The business owner handles that**, without a link. |
 | Something about money that does not add up | It passes your case to Support with the summary (if your part of the dashboard includes Payouts and plan; if not, it tells you the owner handles that). |
 | Transferring or claiming the business, a sanction or something you think is false on your page | It passes your case to Support with the summary. |
-| You type a card number, a bank account or a password | It is covered before being saved and does not reach the AI. We never ask you for them. |
+| You type a card number, a bank account or a password | We cover what we recognize before it is saved and reaches the AI; do not type them. We never ask you for them. |
 | El Compa does not know the answer | It tells you «I don't have that information» and you can tap **Talk to a person**. |
 | The AI is slow or fails | Fixed rules answer with the dashboard help (it says **EL COMPA · NO AI**). |
 | To'Latino paused El Compa or the monthly spending cap was reached | The screen says «El Compa is not available right now» and takes you to **Help and Support**. The rest of the dashboard works the same. |

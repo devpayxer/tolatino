@@ -2,7 +2,7 @@ import "server-only";
 import { etiquetasDeNegocio } from "./esp-etiquetas";
 import { db, tx } from "./db";
 import { cuentaActiva, depositoVisible } from "./cuenta-activa";
-import { SERVICIO_VIVO } from "./visible-publico";
+import { SERVICIO_VIVO, SUBS_A_LA_VISTA, FILTROS_A_LA_VISTA } from "./visible-publico";
 import { alguienRecibe } from "./recibe-citas";
 import { enPausa } from "./modulo-pausa";
 import { ESP_GUARDA, MARCAS } from "./catalogo-auto-comun";
@@ -14,6 +14,7 @@ import { EMER, EMER_AUTO } from "./solicitudes";
 import { SOL } from "./solicitudes-comun";
 import { valor } from "./config";
 import { topesDe, type ReglaDeposito, type Topes } from "./total-servicio";
+import { leerEntero } from "./dinero-comun";
 
 /* La ficha de un taller (Auto) o un servicio del hogar (Hogar) para el cliente (Fase 4 · 4b). Diseño: neg-auto-book.js
    (TLAutoBook: svcs, sheetVals, compat, depOf, Mi vehículo) y neg-hogar-book.js (TLHogarBook: Mi casa, zona, inquilino).
@@ -45,6 +46,8 @@ export type OficiosPublico = {
   secciones: { id: string; name: Bi }[]; servicios: OficioPub[]; pol: PolPub; topes: Topes; can: boolean; off: "pausa" | "tope" | "apagado" | null;
   /* 22 dic · Hay alguien del equipo que recibe visitas (la misma regla de la agenda: lib/recibe-citas.ts). Sin nadie no hay ni un día libre: la ficha no ofrece reservar, ofrece llamar. */
   atiende: boolean;
+  /* 24 dic · Auto: el negocio todavía no puso su punto en el mapa. Lo que se hace donde está el carro no se ofrece ni se reserva (lib/lugar-auto.ts zonaNegocio). */
+  sinPunto: boolean;
   /* 9n · Cotizaciones en pausa (modules_off.cot): sin «Pedir pre-estimado» ni «Pedir a hasta 3». */
   cotOff: boolean;
   /* C-2a · Los interruptores globales de Auto (sol_pq_auto: «Pedir a hasta 3»; sol_pz: «Preguntar por una pieza»): true = apagado, la ficha no ofrece la entrada. */
@@ -65,9 +68,9 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   /* CA-2b · Ficha de oficios = motor de Auto y Hogar: el filtro por categoría se queda (encender la experiencia en otra categoría no le abre este flujo). */
   const b = (await db().query<{ id: string; name: string; cat: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; attrs: Record<string, unknown>;
     fv: string[]; plan: string; hoy: string; mes: string; zone: number | null; ubic: boolean; subs: string[] | null }>(
-    `select b.id, b.name, b.category_id as cat, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, b.logo_url as foto, b.modules_on as mods, b.modules_off as off, b.category_attrs as attrs, b.filter_values as fv,
+    `select b.id, b.name, b.category_id as cat, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, b.logo_url as foto, b.modules_on as mods, b.modules_off as off, b.category_attrs as attrs, ${FILTROS_A_LA_VISTA("b")} as fv,
             coalesce(st.plan, 'free') as plan, (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes, b.service_radius_mi as zone,
-            b.geo is not null as ubic, b.subcategory_ids as subs
+            b.geo is not null as ubic, ${SUBS_A_LA_VISTA("b")} as subs
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id
       where b.id = $1 and b.status = 'active' and b.category_id in ('NEG-AUTO', 'NEG-HOGAR')`, [negocio])).rows[0];
   if (!b) return null;
@@ -89,21 +92,22 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
     // CA-7a (H2) · El perfil solo cuenta con la categoría encendida (catalog_on): cargada y apagada, la ficha no enseña especialidades ni el rótulo del equipo.
     db().query<{ id: string; name: Bi; equipo: Bi | null; perfil: boolean }>(
       `select s.id, s.name, p.staff_label as equipo, p.subcategory_id is not null as perfil
-         from businesses b cross join lateral unnest(b.subcategory_ids) with ordinality u(id, n) join subcategorias_vivas s on s.id = u.id
+         from businesses b cross join lateral unnest(${SUBS_A_LA_VISTA("b")}) with ordinality u(id, n) join subcategorias_vivas s on s.id = u.id
          join categories k on k.id = s.category_id
          left join subcategory_profiles p on p.subcategory_id = s.id and k.catalog_on where b.id = $1 order by u.n`, [negocio]),
   ]);
   if (!I.rows.length) return null;
   // La grúa que el despacho puede elegir (la misma condición que candEm, con precio de salida, salvo la zona y la ciudad, que dependen de dónde está el carro).
   const h24 = !!T.rows[0]?.h24, subs = b.subs ?? [], tiposSub = Object.values(EMER_AUTO).some((t) => t[2].some((x) => subs.includes(x)));
-  const despacha = (s: { k: string; a: Attrs | null; cents: number }) => {
+  const gruas = I.rows.filter((x) => x.k === "grua").length;
+  const despacha = (s: { k: string; a: Attrs | null; cents: number; sub: string | null }) => {
     if (rubro === "hogar" && s.k === "emer") {
       const marca = (s.a as { sym?: unknown } | null)?.sym;
       return b.plan === "pro" && h24 && Object.entries(EMER).some(([ek, t]) => t[2].some((x) => subs.includes(x)) && (marca === undefined || (Array.isArray(marca) && marca.includes(ek))));
     }
     if (rubro !== "auto" || s.k !== "grua" || !(s.cents > 0) || b.plan !== "pro" || !h24 || !b.ubic) return false;
     const sym = Array.isArray((s.a as { sym?: unknown } | null)?.sym) ? ((s.a as { sym: unknown[] }).sym).map(String) : [];
-    return sym.some((z) => z.startsWith("u:")) ? sym.some((z) => !!EMER_AUTO[z]) : tiposSub;
+    return sym.some((z) => z.startsWith("u:")) ? sym.some((z) => !!EMER_AUTO[z]) : s.sub ? subs.includes(s.sub) && Object.values(EMER_AUTO).some((t) => t[2].includes(s.sub!)) : tiposSub && gruas === 1; // AUT-75 · sin marcar, por su especialidad; varias sin nada no se adivinan
   };
   const offC: OficiosPublico["off"] = !mods.includes("citas") ? "apagado" : off.citas ? "pausa" : b.plan !== "pro" && !!U.rows[0] && U.rows[0].usados >= U.rows[0].cap ? "tope" : null;
   const at = b.attrs ?? {}, fv = b.fv ?? [];
@@ -115,7 +119,7 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   return {
     rubro, negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, secciones: S.rows, servicios: I.rows.map(({ cta, perfil, ask, ...s }) => ({ ...s, opts: Array.isArray(s.opts) ? s.opts : [], ...(cta ? { cta } : {}), ...(perfil ? { ask: askPub(ask) } : {}), ...(s.k === "grua" || s.k === "emer" ? { desp: despacha(s) } : {}) })),
     // IV (POR-6) · Sin cuenta de cobro activa no se retiene nada: el depósito puesto no viaja a la página (con dep 0, depositoDe da 0 en todas sus formas).
-    pol: P.rows[0] ? { ...P.rows[0], ...(await cuentaActiva(negocio) ? {} : { dep: depositoVisible(P.rows[0].dep, false), big: null, bigOver: null }) } : { auto: false, resp: 30, dep: 0, cxh: 2, exp: 2, kinds: [], bigOver: null, big: null, min: null }, topes: await topesDeposito(db(), negocio, null), can: offC === null, off: offC, atiende: await alguienRecibe(db(), negocio), cotOff: enPausa(off, "cot"), solOff: { pq: (await valor(SOL[rubro].on)) !== 1, pz: (await valor("sol_pz")) !== 1 },
+    pol: P.rows[0] ? { ...P.rows[0], ...(await cuentaActiva(negocio) ? {} : { dep: depositoVisible(P.rows[0].dep, false), big: null, bigOver: null }) } : { auto: false, resp: 30, dep: 0, cxh: 2, exp: 2, kinds: [], bigOver: null, big: null, min: null }, topes: await topesDeposito(db(), negocio, null), can: offC === null, off: offC, atiende: await alguienRecibe(db(), negocio), sinPunto: rubro === "auto" && !b.ubic, cotOff: enPausa(off, "cot"), solOff: { pq: (await valor(SOL[rubro].on)) !== 1, pz: (await valor("sol_pz")) !== 1 },
     tool: { ...(T.rows[0] ?? { rate: TARIFA_FABRICA, warrM: null, warrMi: null, cut: null, h24: false, eta: 60 }), zone: b.zone },
     compat: { veh: Array.isArray(at.veh) ? (at.veh as string[]) : null, mk: Array.isArray(at.mk) ? (at.mk as string[]) : null, tenure },
     vehiculos: userId && rubro === "auto" ? await misVehiculos(userId) : [], casas: userId && rubro === "hogar" ? await misCasas(userId, negocio) : [],
@@ -179,7 +183,9 @@ export async function guardarCasa(userId: string, p: CasaIn): Promise<Res> {
   if (!kind) return { ok: false, msg: { es: "Elige el tipo de casa.", en: "Pick the home type." } };
   if (!tenure) return { ok: false, msg: { es: "Di si eres dueño o inquilino.", en: "Say whether you own or rent." } };
   const beds = p?.beds == null ? null : Math.max(0, Math.min(5, Math.round(Number(p.beds)))), baths = p?.baths == null ? null : [1, 1.5, 2, 3].includes(Number(p.baths)) ? Number(p.baths) : null;
-  const sqft = p?.sqft ? Math.max(100, Math.min(20000, Math.round(Number(p.sqft)))) : null, access = String(p?.access ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || null;
+  const pies = p?.sqft == null || (p.sqft as unknown) === "" ? null : leerEntero(p.sqft, { min: 100, max: 20000 });
+  if (pies && !pies.ok) return { ok: false, msg: { es: `Pies²: ${pies.msg.es}`, en: `Sq ft: ${pies.msg.en}` } };
+  const sqft = pies?.v ?? null, access = String(p?.access ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || null;
   const AGE = ["5", "10", "20", "mas", "ns"] as const;
   return tx(async (c) => {
     await candado(c, userId);

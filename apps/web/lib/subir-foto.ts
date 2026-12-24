@@ -1,3 +1,5 @@
+import { uuid } from "./uuid";
+
 /* En el teléfono: reduce la foto (como el prototipo novUp: lado mayor 1600 px, JPEG) y la sube a /api/medios.
    El servidor la vuelve a abrir, la endereza y le quita los metadatos; aquí solo se ahorra peso. */
 export async function reducir(file: File): Promise<Blob> {
@@ -20,11 +22,22 @@ async function lista(file: File): Promise<Blob | null> { const b = await reducir
    «No llegó la foto» a una foto normal recién elegida; en WebKit la foto ya reducida a veces llega vacía o cortada). Solo si no hubo respuesta
    o el servidor dijo 400: lo demás (413, 415, 429, 403…) es una respuesta de verdad y se muestra. Una subida que falló no deja nada guardado. */
 type Resp = Subida & { revision?: boolean };
+/* 23 dic · De dónde es cada foto, para decirle después a quien la subió cuál fue (lib/foto-propia.ts, la lista la decide el servidor): `fotoDe` una sola,
+   `juntas` las que se eligieron de una vez, en su orden. La pantalla lo dice al elegirlas y viaja con la subida. */
+export type LugarFoto = "business" | "item" | "event" | "review" | "com_post" | "post" | "member" | "profile" | "support" | "request" | "appointment" | "trip" | "help";
+const DE = new WeakMap<File, Record<string, string>>();
+export const fotoDe = (lugar: LugarFoto, f: File): File => { DE.set(f, { foto_destino: lugar }); return f; };
+export function juntas(lugar: LugarFoto, L: File[]): File[] {
+  if (L.length < 2) return L.map((f) => fotoDe(lugar, f));
+  const envio = uuid();
+  L.forEach((f, i) => DE.set(f, { foto_destino: lugar, foto_envio: envio, foto_orden: String(i + 1), foto_total: String(L.length) }));
+  return L;
+}
 async function mandar(url: string, file: File, extra: Record<string, string> = {}): Promise<Resp> {
   const f = await lista(file); if (!f) return PESADA;
   const una = async (b: Blob): Promise<{ st: number; j: Resp | null }> => {
     const fd = new FormData(); fd.append("foto", b, "foto.jpg");
-    for (const [k, v] of Object.entries(extra)) fd.append(k, v);
+    for (const [k, v] of Object.entries({ ...DE.get(file), ...extra })) fd.append(k, v);
     const r = await fetch(url, { method: "POST", body: fd }).catch(() => null);
     return { st: r?.status ?? 0, j: r ? ((await r.json().catch(() => null)) as Resp | null) : null };
   };

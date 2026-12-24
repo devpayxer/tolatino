@@ -34,6 +34,8 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
   entrega vale **lo que estaba acordado en el momento de entregarla**: si tu negocio cambia lo acordado, lo ya entregado no cambia. Un viaje que terminó **Devuelto** también cuenta como entrega. Una entrega que
   hiciste cuando todavía no había nada acordado se cuenta aparte («1 sin acordado») y no suma. Por negocio ves lo acordado por entrega, cada cuánto se
   paga y lo de la semana. Mientras no tengas nada acordado vigente, Ganancias solo cuenta tus **entregas** y **propinas**.
+- **Si repartes para un negocio y cobras en efectivo,** la propina te la quedas en el momento y le entregas el resto al negocio. Ganancias cuenta la
+  propina que de verdad te quedó: si el cliente dio menos, lo que faltó salió primero de ella. La propina con tarjeta la recibe tu negocio y te la paga.
 - **Un reclamo en un viaje.** Si el equipo de To'Latino te reclama una parte de un viaje (por ejemplo, un pedido incompleto), el viaje en Ganancias
   dice **reclamo -$…** y el movimiento **Reclamo** baja tu saldo. Lo que ganaste por el viaje no cambia en su fila: el reclamo es un movimiento aparte,
   con su nota.
@@ -120,6 +122,8 @@ drivers (those who work on their own, not a business's team). Version: Dec 5, 20
   what you already delivered does not change. A trip that ended **Returned** also counts as a delivery. A delivery you made when nothing was agreed yet is counted apart ("1 with no agreement") and adds
   nothing. By business you see what was agreed per delivery, how often it is paid and this week's total. While you have nothing agreed in force,
   Earnings only counts your **deliveries** and **tips**.
+- **If you deliver for a business and collect cash,** you keep the tip on the spot and hand the rest to the business. Earnings counts the tip you
+  really kept: if the customer gave less, what was missing came out of it first. Card tips go to your business, which pays them to you.
 - **A claim on a trip.** If the To'Latino team claims part of a trip from you (for example, an incomplete order), the trip in Earnings says **claim
   -$…** and the **Claim** entry lowers your balance. What you earned for the trip does not change in its row: the claim is a separate entry, with its note.
 - **«To confirm».** When a trip ends, an independent driver's pay appears in the balance once the server posts it to your ledger; until then the trip says

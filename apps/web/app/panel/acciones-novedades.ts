@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import { avisarSeguidores, guardarNovedad, moduloNovedades, pasoNovedad, responderComentario, type NovIn, type PasoNov } from "@/lib/novedades";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
+import { type CambioPrecio } from "@/lib/dinero-comun";
 
 /* Novedades desde el panel (Tu página › Novedades). Pide acceso a «Tu página»; cada cambio queda en la auditoría. */
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
@@ -19,12 +20,12 @@ async function auditar(c: PoolClient, a: Acceso, action: string, after: unknown)
 }
 const PASOS = new Set<PasoNov>(["detener", "ya", "otravez", "fijar", "desfijar", "quitar"]);
 
-export async function novGuardar(id: string, p: NovIn): Promise<Res & { nid?: string; avisados?: number }> {
+export async function novGuardar(id: string, p: NovIn, confirmado?: CambioPrecio[] | null): Promise<Res & { nid?: string; avisados?: number }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const r = await guardarNovedad(a.negocio.id, p && typeof p === "object" ? p : ({} as NovIn), a.yo.id,
-    (c, g) => auditar(c, a, p?.id ? "novedad.editar" : "novedad.publicar", { novedad: g.id, tipo: String(p?.kind ?? ""), titulo: String(p?.title ?? "").slice(0, 60) }));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
+    (c, g) => auditar(c, a, p?.id ? "novedad.editar" : "novedad.publicar", { novedad: g.id, tipo: String(p?.kind ?? ""), titulo: String(p?.title ?? "").slice(0, 60) }), confirmado);
+  if (!r.ok) return { ok: false, mensaje: r.msg, confirma: r.confirma };
   // 9n-2 · «Avisar a tus seguidores» (L297): una vez por novedad, solo si ya está en vivo, con tope por día; el servidor decide si sale.
   let avisados = 0;
   if (p?.avisar === true) { const v = await avisarSeguidores(a.negocio.id, r.id, a.yo.id, (c, x) => auditar(c, a, "novedad.avisar_seguidores", { novedad: r.id, n: x.L.length })); if (v.ok) avisados = v.n; }

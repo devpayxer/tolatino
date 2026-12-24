@@ -37,7 +37,7 @@ const VISIBLE = (u: string, n: string) => `((${n}::text is null and c.business_i
       and 'all' = any(e.partes)))))`;
 
 /* El hilo de la persona: nunca las notas internas (ni las líneas internas del sistema). */
-export const HILO_VECINO_SQL = `select m.id::text, m.sender, case when m.hidden_at is null then m.body end as body, m.hidden_at is not null as oculto,
+export const HILO_VECINO_SQL = `select m.id::text, m.sender, case when m.hidden_at is null then m.body end as body, m.hidden_at is not null as oculto, (m.hidden_at is null and m.purged_at is not null) as borrado,
     case when m.photo_media_id is not null and m.hidden_at is null then '/api/ayuda/foto/' || m.photo_media_id::text end as foto, m.sys_key, m.vars,
     ${ISO("m.at")} as at, su.first_name as equipo, coalesce(m.user_id = $2, false) as mio
   from support_messages m left join users su on su.id = m.staff_id
@@ -127,7 +127,7 @@ export async function casosAbiertos(userId: string): Promise<number> {
   return (await db().query<{ n: number }>(`select count(*)::int as n from support_cases where user_id = $1 and business_id is null and status not in ('resolved', 'merged')`, [userId])).rows[0]?.n ?? 0;
 }
 
-export type MsjVecino = { id: string; sender: "user" | "staff" | "system"; body: string | null; oculto: boolean; foto: string | null; sys_key: string | null; vars: Record<string, string> | null; at: string; equipo: string | null; mio: boolean };
+export type MsjVecino = { id: string; sender: "user" | "staff" | "system"; body: string | null; oculto: boolean; borrado: boolean; foto: string | null; sys_key: string | null; vars: Record<string, string> | null; at: string; equipo: string | null; mio: boolean };
 export type CasoVecino = {
   num: string; tema: Tema; estado: EstadoVecino; status: string; titulo: string; ref: Bi | null; quienVe: string | null; resueltoPor: "user" | "staff" | null;
   csat: "yes" | "no" | null; puedeReabrir: boolean; unidoA: string | null; enlazado: string | null; msjs: MsjVecino[]; negocio: { id: string; name: string } | null; propio: boolean;

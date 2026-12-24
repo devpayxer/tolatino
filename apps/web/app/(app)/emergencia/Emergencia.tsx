@@ -2,15 +2,18 @@
 /* APP-NEG-HOGAR-EMERGENCIA (diseño neg-hogar-mas.js › emForm): tu casa, qué pasa (elige uno), con cuántos Pro pueden ir y el rango de sus
    salidas (o, si no llega ninguno, a quién llamar), cómo entrar si no estás, fotos opcionales (hasta 3), cómo funciona y la línea del 911, que nunca
    se suaviza. Una emergencia es ahora (H-1b: se quitó «en las próximas 3 horas»). Hoy no se cobra nada. Compuesto con el sistema de diseño. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { Casa, OficiosPublico } from "@/lib/oficios-publico";
 import { HojaCasa, PreguntasServicio, useOficio } from "../n/[id]/Oficios";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import type { ParaLlamar, PideEm } from "@/lib/solicitudes";
 import { pedirEmergencia } from "./acciones";
+import { PrecioCambio, rangoSalida } from "./PrecioCambio";
+import type { PrecioCambio as Precio } from "@/lib/urgencia-ronda";
 import { BarraLlamar, LlamaDirecto } from "./LlamaDirecto";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -21,7 +24,6 @@ type N = "Icon" | "Button" | "Chip";
 const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
-const dinero = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 export type OpcionEm = { ek: string; t: { es: string; en: string }; n: number; lo: number; hi: number; llamar: ParaLlamar[]; pide: PideEm };
 
 export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911, op }: { opciones: OpcionEm[]; casa: Casa | null; es: boolean; yo: boolean; desde: string | null; ek0: string | null; linea911: { es: string; en: string }; op: OficiosPublico | null }) {
@@ -32,6 +34,9 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
   useEffect(() => { if (casaId !== primera.current) { primera.current = casaId; refrescar(router); } }, [casaId, router]);
   const [ek, setEk] = useState<string | null>(ek0), [nota, setNota] = useState(""), [acceso, setAcceso] = useState("");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false), [tope, setTope] = useState<ParaLlamar[]>([]);
+  // La salida subió desde que la vio: el rango de ahora, hasta que diga que sí o que no. Es de ese tipo y de esa casa.
+  const [cambio, setCambio] = useState<Precio | null>(null);
+  useEffect(() => setCambio(null), [ek, casaId]);
   const fileRef = useRef<HTMLInputElement>(null), clave = useRef(uuid());
   // Las respuestas son de ese tipo de urgencia: al cambiar de tipo no se arrastran.
   const [resps, setResps] = useState<Record<string, string[]>>({});
@@ -42,26 +47,27 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 3) return;
     if (!yo) return entrar();
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("request", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
-  const enviar = async () => {
+  const enviar = async (si?: Precio) => {
     if (!yo) return entrar();
     if (miss.length || ocupado || !ek) return;
     setOcupado(true); setError(null); setTope([]);
-    const r = await pedirEmergencia({ ek, nota, acceso, fotos: fotos.map((f) => f.id), resp: resps[ek] ?? [], clave: clave.current }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." }, llamar: [] }));
+    const r = await pedirEmergencia({ ek, nota, acceso, fotos: fotos.map((f) => f.id), resp: resps[ek] ?? [], clave: clave.current, visto: si ?? (o?.n ? { lo: o.lo, hi: o.hi } : null) }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." }, llamar: [] }));
     setOcupado(false);
-    if (r.ok) router.push(`/pre/${r.numero}`); else { setError(es ? r.msg.es : r.msg.en); setTope(r.llamar ?? []); }
+    if (r.ok) router.push(`/pre/${r.numero}`); else if ("precio" in r && r.precio) setCambio(r.precio); else { setCambio(null); setError(es ? r.msg.es : r.msg.en); setTope(r.llamar ?? []); }
   };
   const como = [E2("Se manda a los negocios Pro 24/7 que llegan a tu casa.", "It goes to the Pro 24/7 businesses that reach your home."),
     E2("El primero que acepta, va. Ves su nombre, su precio de salida y cuándo llega.", "The first to accept comes. You see their name, call-out price and arrival time."),
     E2("Hoy no se cobra nada. La salida se paga al terminar; lo demás te lo cotizan antes en la app.", "Nothing is charged now. The call-out is paid when done; anything else is quoted in the app first.")];
-  const rango = o?.n ? (o.lo === o.hi ? dinero(o.lo) : `${dinero(o.lo)}–${dinero(o.hi)}`) : "";
-  const barra = nadie && o?.llamar.length && !tope.length ? <BarraLlamar es={es} t={E2("Ningún negocio Pro 24/7 llega ahora a tu casa para esto.", "No Pro 24/7 business can reach your home for this right now.")} /> : (
+  // El rango exacto, con sus centavos: es lo más que puede acabar pagando sin decir que sí otra vez.
+  const rango = cambio ? rangoSalida(cambio) : o?.n ? rangoSalida(o) : "";
+  const barra = cambio ? <PrecioCambio p={cambio} es={es} ocupado={ocupado} onSi={() => void enviar(cambio)} onNo={() => { setCambio(null); refrescar(router); }} /> : nadie && o?.llamar.length && !tope.length ? <BarraLlamar es={es} t={E2("Ningún negocio Pro 24/7 llega ahora a tu casa para esto.", "No Pro 24/7 business can reach your home for this right now.")} /> : (
       <div className="flex flex-col gap-2">
         {miss.length > 0 && <div className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}
         <div className="flex items-center justify-between gap-2"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-open-text">{E2("HOY NO SE COBRA NADA", "NOTHING IS CHARGED NOW")}</span></div>
-        <div className="grid"><Button block variant="danger" icon="warning" disabled={miss.length > 0 || ocupado} onClick={enviar}>{ocupado ? E2("Enviando…", "Sending…") : E2("Pedir ayuda ahora", "Get help now")}</Button></div>
+        <div className="grid"><Button block variant="danger" icon="warning" disabled={miss.length > 0 || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : E2("Pedir ayuda ahora", "Get help now")}</Button></div>
       </div>
     );
   return (
@@ -72,7 +78,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{E2("SE MANDA A LOS PRO 24/7 QUE LLEGAN A TU CASA", "SENT TO THE PRO 24/7 BUSINESSES THAT REACH YOUR HOME")}</div></div>
       </div>
       <div className="mx-auto flex max-w-[620px] flex-col gap-3 px-4 pt-4">
-        <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.09] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{es ? linea911.es : linea911.en}</span></div>
+        <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.06] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{es ? linea911.es : linea911.en}</span></div>
         <div className={`flex flex-col gap-3 p-4 ${caja}`}>
           <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Tu casa", "Your home")}</div>
           <button type="button" onClick={() => (v ? v.setSheet("casa") : router.push(`/cuenta/direcciones?volver=${encodeURIComponent("/emergencia")}`))} className="flex w-full items-center gap-3 rounded-[15px] bg-paper px-3.5 py-[13px] text-left">
@@ -120,7 +126,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
           <div className={K}>{E2("CÓMO FUNCIONA", "HOW IT WORKS")}</div>
           <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
         </div>
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.06] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <LlamaDirecto L={tope} es={es} />
         <div className="hidden lg:block">{barra}</div>
       </div>

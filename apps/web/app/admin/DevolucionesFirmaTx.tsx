@@ -12,7 +12,7 @@ import { repDevolucionDecidir } from "./acciones-reparto";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
-import { fechaCasa } from "@/lib/zona";
+import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -20,7 +20,7 @@ const EST = (E2: EF): Record<string, [string, string]> => ({
   awaiting: [E2("POR APROBAR", "TO APPROVE"), "action"], approved: [E2("APROBADA", "APPROVED"), "signal"], rejected: [E2("RECHAZADA", "REJECTED"), "neutral"],
 });
 const SALIDA = (E2: EF): Record<string, string> => ({ pending: E2("en camino a Stripe", "on its way to Stripe"), done: E2("devuelta al cliente", "refunded to the customer"), failed: E2("Stripe no la aceptó", "Stripe did not accept it") });
-const fecha = (iso: string, en = false) => fechaCasa(iso, !en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "");
+const fecha = (iso: string, en = false) => horaAdmin(iso, en);
 
 export function DevolucionesFirmaTx({ d, f }: { d: DatosDevFirma; f: FiltroDevFirma }) {
   const router = useRouter(), desk = useAncho() >= 1024, k = d.kpi, { E2 } = useE2(), en = E2("", "x") === "x", est = EST(E2), sal = SALIDA(E2);

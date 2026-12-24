@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { metaCasa } from "@/lib/casa-comun";
 import { garantiaDetalle, mesesTexto, type Bi } from "@/lib/confianza-comun";
-import { usd } from "@/lib/dinero-comun";
+import { LIM_NUM, leerDinero, malEscrito, tecleo, usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { Apunte, CitaCasa, Equipo, MiCasa, Pagina, TipoEquipo } from "@/lib/mi-casa";
 import { refrescar } from "@/lib/nativo/senal";
@@ -75,7 +75,7 @@ export function Casa({ es, hoy, yo, c, tipos, equipos, recs, gars, hist, serv }:
     { k: E2("¿QUÉ SE HIZO?", "WHAT WAS DONE?"), v: an.que, onV: (x) => { setAn({ ...an, que: x }); setErr(""); }, max: 80, ph: E2("Ej.: Cambié el filtro del aire", "E.g. Changed the air filter") },
     { k: E2("FECHA", "DATE"), v: an.fecha, onV: (x) => setAn({ ...an, fecha: x }), type: "date", max: 10 },
     ...(equipos.length ? [{ k: E2("¿A CUÁL EQUIPO?", "WHICH ITEM?"), opt: OPC, v: "", onV: () => undefined, chips: equipos.map((e) => ({ l: nomEq(e), on: an.equipo === e.id, onClick: () => setAn({ ...an, equipo: an.equipo === e.id ? "" : e.id }) })) }] : []),
-    { k: E2("CUÁNTO COSTÓ", "COST"), opt: OPC, v: an.costo, onV: (x) => setAn({ ...an, costo: x.slice(0, 12) }), ph: E2("Ej.: 24.99", "E.g. 24.99"), max: 12 },
+    { k: E2("CUÁNTO COSTÓ", "COST"), opt: OPC, v: an.costo, onV: (x) => setAn({ ...an, costo: tecleo(x) }), ph: E2("Ej.: 24.99", "E.g. 24.99"), max: 20, h: malEscrito(E2, an.costo, (t) => leerDinero(t, LIM_NUM.costoCasa)) },
     { k: E2("NOTA", "NOTE"), opt: OPC, v: an.nota, onV: (x) => setAn({ ...an, nota: x }), ta: true, max: 300, ph: E2("Quién lo hizo, dónde compraste la pieza…", "Who did it, where you bought the part…") },
   ] }, pie(E2("Guardar en el historial", "Save to history"), () => guardar(() => apunteGuardar(c.id, { que: an.que, fecha: an.fecha, costo: an.costo || null, nota: an.nota || null, equipo: an.equipo || null }),
     E2("Anotado en el historial.", "Added to the history."), () => { setMasS([]); setSigS(undefined); }))];
@@ -93,7 +93,7 @@ export function Casa({ es, hoy, yo, c, tipos, equipos, recs, gars, hist, serv }:
     { type: "sec", t: E2("Equipos", "Equipment"), s: E2("Calefacción, calentador, electrodomésticos", "Heating, water heater, appliances"), a: E2("Agregar", "Add"), onA: nuevoEq },
     equipos.length ? { type: "rows", rows: equipos.map(filaEq) } : { type: "empty", ic: "bolt", t: E2("Sin equipos", "No equipment"), s: E2("Guarda la marca y el modelo una vez: los tienes a mano cuando algo falle.", "Save the brand and model once: you have them at hand when something breaks."), cta: E2("Agregar equipo", "Add item"), onCta: nuevoEq },
     gars.length > 0 && { type: "sec", t: E2("Garantías vigentes", "Active warranties"), s: E2("La garantía que daba el negocio cuando lo pediste", "The warranty the business gave when you booked") },
-    gars.length > 0 && { type: "rows", rows: gars.map((x): Fila => ({ key: x.numero, ic: "shield", ibg: "rgba(0,229,196,.12)", ifg: "var(--tl-open-text)", al: "flex-start", t: nm(x.svc) || E2("Servicio", "Service"), chev: true, on: () => router.push(`/cita/${x.numero}`),
+    gars.length > 0 && { type: "rows", rows: gars.map((x): Fila => ({ key: x.numero, ic: "shield", ibg: "rgba(0,229,196,.12)", ifg: "var(--tl-open-text)", al: "flex-start", t: nm(x.svc) || E2("Servicio", "Service"), chev: true, on: () => router.push(`/cita/${x.numero}/ayuda`), // HGR-4 · cada garantía viva lleva a su reclamo
       s: `${x.negocio} · ${E2(`hasta el ${fechaL(x.garantia!.hasta, true)}`, `until ${fechaL(x.garantia!.hasta, false)}`)}`.toUpperCase(), x: [nm(mesesTexto(x.garantia!.meses)) + ".", nm(garantiaDetalle(x.garantia!))].filter(Boolean).join(" ") })) },
     { type: "sec", t: E2("Historial", "History"), s: E2("Los trabajos de esta casa en To’Latino", "This home’s jobs on To’Latino") },
     citas.length ? { type: "rows", rows: citas.map(filaCita) } : { type: "empty", ic: "calendar", t: E2("Sin trabajos todavía", "No jobs yet"), s: E2("Cada servicio que pidas para esta casa queda aquí, con su recibo y su garantía.", "Every service you book for this home shows up here, with its receipt and warranty.") },

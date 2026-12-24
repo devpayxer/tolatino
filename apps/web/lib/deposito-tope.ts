@@ -16,14 +16,13 @@ import { topeAntes, type SalidaTope, type TopeAntes } from "./deposito-tope-comu
 type Q = { query: PoolClient["query"] };
 /* Lo que el negocio tiene cobrado del depósito (con «o» = operations): cobrado − devuelto − en camino o resuelto a mano − lo que el banco le quitó en una disputa. Lo que salió por el tope y Stripe
    rechazó también se descuenta, porque lo tiene el equipo de dinero; lo que el equipo ya devolvió después por ese cobro lo repone, para no restarlo dos veces. */
-const TIENE = `greatest(0, coalesce((select sum(p.amount_cents - p.refunded_cents
-      - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and (r.status = 'pending' or (r.status = 'failed' and r.chargeback_at is null
+const TIENE = `greatest(0, coalesce((select sum(cobro_queda(p.id)
+      - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'failed' and r.chargeback_at is null
             and r.idem_key not like 'dtp-%' and (r.manual_at is not null or r.outside_at is not null)
-            and not exists (select 1 from refunds k where k.retry_of = r.id and k.status in ('pending', 'done'))))), 0)
+            and not exists (select 1 from refunds k where k.retry_of = r.id and k.status in ('pending', 'done'))), 0)
       - greatest(0, coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'failed' and r.chargeback_at is null and r.idem_key like 'dtp-%'), 0)
           - coalesce((select sum(k.amount_cents) from refunds k where k.payment_id = p.id and k.status in ('pending', 'done') and k.idem_key not like 'dtp-%'
-              and k.id > (select min(r.id) from refunds r where r.payment_id = p.id and r.status = 'failed' and r.chargeback_at is null and r.idem_key like 'dtp-%')), 0))
-      - coalesce((select sum(d.amount_cents) from disputes d where d.payment_id = p.id and d.status in ('lost', 'accepted')), 0))
+              and k.id > (select min(r.id) from refunds r where r.payment_id = p.id and r.status = 'failed' and r.chargeback_at is null and r.idem_key like 'dtp-%')), 0))) -- S-98 · lo que ya devolvió el banco lo descuenta cobro_queda (0617)
     from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0))::int`;
 const LISTO = `o.status = 'confirmed' and o.deposit_max_cents is not null
   and exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status in ('captured', 'partially_refunded') and p.amount_cents - p.refunded_cents > 0)

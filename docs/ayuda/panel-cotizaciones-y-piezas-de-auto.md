@@ -53,6 +53,10 @@ Una persona puede tener hasta 3 apartados abiertos en tu negocio.
 | **NO LO HACES** | Respondiste que no haces el trabajo. |
 | **NO LA TIENES** | Respondiste que no tienes la pieza. |
 
+**Lo que ves de la persona.** Su nombre, su nota, su vehículo y sus fotos se ven mientras puedes responder, mientras tu respuesta vale y si te eligió. En una vencida, cerrada o que no haces te queda tu historial: número, qué pidieron, estado, fecha y lo que respondiste.
+
+**Si te eligen y no puedes.** Al tocar **No puedo** (o cancelar la cita), la persona puede elegir a otro de los que respondieron y tú ya no sales como opción. Si no te eligieron y el elegido no puede, tu respuesta vuelve a **VISTA** mientras tu precio valga.
+
 **Qué ves de la persona y hasta cuándo.** Ves su nombre con la inicial del apellido, su vehículo, lo que contó, sus respuestas y sus fotos **solo mientras tu aviso está
 vivo**: sin responder dentro de tu plazo, o respondido mientras tu precio vale. También si te elige. **Nunca ves su teléfono ni su dirección antes de que te
 elija.** Cuando tu aviso deja de estar vivo, el detalle muestra el estado, el número, la fecha y tu propia respuesta; ya no el nombre ni lo de la persona.
@@ -124,6 +128,10 @@ Settings. One person can have up to 3 open holds at your business.
 | **CLOSED** | The person chose another business, cancelled, or the To'Latino team closed the request. |
 | **YOU DON’T DO IT** | You replied that you do not do the job. |
 | **YOU DON’T HAVE IT** | You replied that you do not have the part. |
+
+**What you see about the person.** Their name, note, vehicle and photos show while you can reply, while your reply is good and if they chose you. On one that expired, closed or that you don't do, you keep your history: number, what they asked for, status, date and what you replied.
+
+**If they choose you and you can't.** When you tap **Can't** (or cancel the appointment), the person can choose another of the ones that replied and you are no longer an option. If you weren't chosen and the chosen one can't, your reply goes back to **SEEN** while your price is good.
 
 **What you see of the person and until when.** You see their name with the initial of their last name, their vehicle, what they told you, their answers and their photos
 **only while your alert is alive**: not yet replied within your deadline, or replied while your price is good. Also if they choose you. **You never see their phone or

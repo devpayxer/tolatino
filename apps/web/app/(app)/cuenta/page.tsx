@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { misDirecciones, numeroVecino } from "@/lib/direcciones";
 import { idioma } from "@/lib/idioma";
 import { resumen } from "@/lib/mi-cuenta";
+import { motivoBi, sinPunto } from "@/lib/motivos-plantilla";
 import { misNegocios } from "@/lib/panel";
 import { misPuestos } from "@/lib/puestos";
 import { estadoVecino } from "@/lib/compa/hoja";
@@ -46,7 +47,7 @@ export default async function Page() {
   const c0 = com.rows[0];
   return <Inicio es={es} yo={me} r={r} dirs={dirs.length} ciudad={nv?.ciudad ?? null} nick={u.nick} borrar={del.rows[0]?.d ?? null}
     nombre={[u.first_name, u.last_name].filter(Boolean).join(" ")} negocio={negs[0] ? { id: negs[0].id, name: negs[0].name } : null}
-    sanciones={sanciones.rows.map((x) => ({ kind: x.kind, reason: x.reason, hasta: x.ends_at }))}
+    sanciones={sanciones.rows.map((x) => ({ kind: x.kind, reason: sinPunto(motivoBi(x.reason)[es ? "es" : "en"]), hasta: x.ends_at }))}
     com={c0?.en ? { rango: c0.rango, nombre: c0.nombre ?? { es: "Recluta", en: "Recruit" }, monedas: c0.monedas } : null}
     soporte={{ abiertos: sopN, horario: horarioCorto(sopH, es), compa }} repartir={repartir} puesto={puesto} />;
 }

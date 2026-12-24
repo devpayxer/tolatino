@@ -1,9 +1,11 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
-import { sinParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
+import { sinCobro } from "./encendido-pendiente";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
@@ -72,7 +74,7 @@ async function servicio(c: Q, negocio: string, id: string): Promise<SvcV | null>
 async function licOk(c: Q, negocio: string) {
   const k = await kindTrans(negocio, c), req = LIC_TRANS[k?.kind ?? "taxi"] ?? [];
   if (!req.length) return true;
-  return (await c.query(`select 1 from licenses where business_id = $1 and member_id is null and status = 'valid' and kind = any($2::text[]) limit 1`, [negocio, req])).rowCount! > 0;
+  return (await c.query(`select 1 from licenses l where l.business_id = $1 and l.member_id is null and l.status = 'valid' and l.kind = any($2::text[]) and licencia_vale(l.id) limit 1`, [negocio, req])).rowCount! > 0;
 }
 async function ajustes(c: Q, negocio: string) {
   const s = (await c.query<{ bags: number; extra: number | null; nino: boolean }>(`select bags_included as bags, extra_bag_cents as extra, child_seat as nino from trans_settings where business_id = $1`, [negocio])).rows[0];
@@ -86,7 +88,7 @@ export type BookingViaje = {
   aj: { bags: number; extra: number | null; nino: boolean }; enApp: boolean; booking: boolean; zone: number | null; dirs: { id: string; t: string; enZona: boolean; def: boolean }[];
 };
 export async function bookingViaje(negocio: string, svcId: string, userId: string | null): Promise<BookingViaje | null> {
-  const c = db(), x = await contexto(c, negocio, ["NEG-TRANS"]);
+  const c = db(), x = sinCobro("viajes", await contexto(c, negocio, ["NEG-TRANS"]));
   if (!x) return null;
   const s = await servicio(c, negocio, svcId);
   if (!s) return null;
@@ -116,7 +118,7 @@ async function tomarAsientos(c: PoolClient, op: string, run: string, seats: numb
                  on conflict (operation_id, run_id) do update set seats = excluded.seats, status = 'held', updated_at = now()`, [op, run, seats]);
   return true;
 }
-async function soltarAsientos(c: PoolClient, op: string) {
+export async function soltarAsientos(c: PoolClient, op: string) {
   const L = (await c.query<{ run: string; seats: number }>(`select run_id::text as run, seats from run_seats where operation_id = $1::bigint and status in ('held', 'boarded', 'noshow')`, [op])).rows;
   for (const x of L) {
     await c.query(`select pg_advisory_xact_lock(hashtext('salida:' || $1))`, [x.run]);
@@ -147,9 +149,12 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
   let retenido: Retenida | null = null;
   try {
     await c.query("begin");
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
-    const x = await contexto(c, negocio, ["NEG-TRANS"]), s = x ? await servicio(c, negocio, String(f.svc)) : null;
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "viaje", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
+    const x = sinCobro("viajes", await contexto(c, negocio, ["NEG-TRANS"])), s = x ? await servicio(c, negocio, String(f.svc)) : null;
     if (!x || !s) { await c.query("rollback"); return no("Ese servicio no se reserva en línea.", "That service is not booked online."); }
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
@@ -235,6 +240,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
       [op, s.id, JSON.stringify(s.name), Math.max(1, calc.seats || calc.boxes || 1), s.cents, tot]);
     if (ret?.ok) await registrarRetencion(c, { opId: op, userId, negocio: x.id, city: x.city, total: tot, comision: fee, r: ret, pm: f.pm ?? undefined, kind: "full" });
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
+    await cerrarLlave(c, userId, f.clave, "viaje", negocio, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     return { ok: true, numero };
@@ -364,7 +370,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
     const ya = no("Este viaje ya cambió. Actualiza la pantalla.", "This trip already changed. Refresh the screen.");
     if (que === "cancelar") {
       if (!["pending", "change_proposed", "confirmed"].includes(o.status) || o.detail === "camino" || o.detail === "recogida") return ya;
-      const conf = o.status === "confirmed", aTiempo = !conf || o.hours_to >= 24;
+      const conf = o.status === "confirmed", aTiempo = !conf || o.hours_to >= 24 || (await negocioSeFue(c, o.biz)); // Decisión DE · si el negocio ya no da servicio, todo vuelve
       // Tarde: se cobra la mitad (redondeo a favor del cliente: se queda con la mitad hacia abajo).
       const cobra = conf && !aTiempo && o.tot > 0 ? Math.floor(o.tot / 2) : 0;
       await soltarAsientos(c, o.id);

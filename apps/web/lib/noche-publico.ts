@@ -1,8 +1,9 @@
 import "server-only";
 import { db } from "./db";
 import { cuentaActiva, depositoVisible, esPro } from "./cuenta-activa";
+import { enLugar } from "./encendido-pendiente";
 import { herramientaNoche, programaSemana } from "./noche";
-import { SERVICIO_NOCHE, SERVICIO_VIVO } from "./visible-publico";
+import { SERVICIO_NOCHE, SERVICIO_VIVO, FILTROS_A_LA_VISTA } from "./visible-publico";
 import { POR_FECHA, type Bi, type EstaNoche, type FilaNoche, type KindNoche, type NocheDia } from "./noche-comun";
 
 /* La ficha de un negocio de Noche (4nb · fase4-noche.md §4nb · neg-noche-listing.js listingAdd L118–157, tonight L114–117, liveIt
@@ -33,7 +34,7 @@ export async function nochePublica(negocio: string): Promise<NochePublica | null
   const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; off: Record<string, unknown> | null; fv: string[]; cat: string; mods: string[];
     ahora: number; hay: boolean }>(
     `select b.id, b.name, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            b.modules_off as off, b.filter_values as fv, b.category_id as cat, b.modules_on as mods,
+            b.modules_off as off, ${FILTROS_A_LA_VISTA("b")} as fv, b.category_id as cat, b.modules_on as mods,
             (extract(hour from now() at time zone ci.timezone) * 60 + extract(minute from now() at time zone ci.timezone))::int as ahora,
             exists (select 1 from noche_settings s where s.business_id = b.id) as hay
        from businesses b join cities ci on ci.id = b.city_id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
@@ -58,9 +59,9 @@ export async function nochePublica(negocio: string): Promise<NochePublica | null
         and ${SERVICIO_NOCHE("i")} order by i.sort, i.id`, [negocio]);
   // La Lista sigue a «Esta noche»: sin lista esa noche, no sale; la hora es la de la herramienta.
   // La noche especial sale solo con su evento en vivo (6b).
-  const servicios = I.rows.filter((s) => (s.k !== "lista" || h.lista) && (s.k !== "evento" || !!s.ev)).map((s) => ({ ...s, dep: depositoVisible(s.dep, activa), ...(s.k === "lista" && h.listaHasta != null ? { until: h.listaHasta } : {}) }));
+  const servicios = I.rows.filter((s) => (s.k !== "lista" || h.lista) && (s.k !== "evento" || !!s.ev)).map((s) => ({ ...s, dep: enLugar("noche-reservas") ? 0 : depositoVisible(s.dep, activa), ...(s.k === "lista" && h.listaHasta != null ? { until: h.listaHasta } : {}) }));
   const usados = new Set(servicios.map((x) => x.sec));
-  const lic = (await db().query(`select 1 from licenses where business_id = $1 and kind = 'pa_plcb' and status = 'valid' and member_id is null limit 1`, [negocio])).rowCount! > 0;
+  const lic = (await db().query(`select 1 from licenses l where l.business_id = $1 and l.kind = 'pa_plcb' and l.status = 'valid' and l.member_id is null and licencia_vale(l.id) limit 1`, [negocio])).rowCount! > 0;
   // Hoy (la fecha de la noche, corte 6 AM): ¿abrió, abre más tarde o no abre? Con los días especiales (los lee herramientaNoche).
   const rg = h.rangosHoy.length ? h.rangosHoy : null;
   // La semana: lo anunciado por noche. Se enseña si el local publica su cover o anunció algo.

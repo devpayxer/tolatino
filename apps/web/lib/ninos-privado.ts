@@ -2,7 +2,7 @@ import "server-only";
 import { cfgSql } from "./config";
 import type { PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
-import { qAcceso, txAcceso } from "./acceso-db";
+import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { db } from "./db";
 import { soloLectura } from "./vista-equipo";
 
@@ -14,7 +14,7 @@ import { soloLectura } from "./vista-equipo";
      social, y la hoja dice «No escribas datos médicos aquí».
    - Quién lo ve: el papá o la mamá que inscribió y el panel de ese negocio. Nunca en avisos, búsqueda, analítica ni El Compa.
    - Se borra a los ninos_purga_dias de su final: cuál es el final de cada una, abajo (barrido: purgarNinos). */
-export type DatosNino = { nombre: string; edad: number | null; grado: string | null; escuela: string | null; nota: string | null; rango?: string | null; resp?: { q: { es: string; en: string }; a: string }[] | null }; // rango y resp: la edad por tramo y las respuestas a las preguntas del servicio, de una cita (Ni-1)
+export type DatosNino = { nombre: string; edad: number | null; grado: string | null; escuela: string | null; nota: string | null; rango?: string | null; resp?: { q: { es: string; en: string }; a: string }[] | null; pide?: NotaPedida | null }; // rango y resp: la edad por tramo y las respuestas a las preguntas del servicio, de una cita (Ni-1)
 export { GRADOS } from "./ninos-comun";
 import { GRADOS } from "./ninos-comun";
 type R<T> = { ok: true; v: T } | { ok: false; es: string; en: string };
@@ -59,6 +59,72 @@ export function limpiarNinoCita(p: { nombre: unknown; rango: unknown; nota: unkn
   return Buffer.byteLength(JSON.stringify(v)) > MAX_NINO ? no("La nota es muy larga.", "The note is too long.") : { ok: true, v };
 }
 const MAX_NINO = 1300; // sin las respuestas, que ya traen su tope (catalogo-sub, 8000); op_private.note_enc admite 9800 bytes, ya cifrado (1205)
+/* BEL-3 (24 dic) · La nota al cambiar una cita. La que vale vive donde la dejó al reservar: la de un niño, aquí y cifrada; las demás, en la operación. La que pide con un cambio que el negocio
+   todavía no contesta va SIEMPRE cifrada aquí (la de un niño, junto a sus datos; las demás, con el motivo 'otro'), atada a su propuesta (`de`): la propuesta solo dice que la nota cambia.
+   Se borra con el mismo plazo que lo demás de este archivo. Cada una declara quién pide (`quien`) en la transacción de quien llama, que ya tiene la cita bloqueada. */
+export type NotaPedida = { de: string; t: string };
+type QuienNota = { usuario: string } | { negocio: string };
+const MAX_CIFRADO = 9700;
+const datosDe = (enc: Buffer | null | undefined): DatosNino | null => { const t = descifrar(enc); if (!t) return null; try { return JSON.parse(t) as DatosNino; } catch { return null; } };
+const SIN_DATOS = no<never>("La nota no se puede cambiar ahora. Deja la que estaba o escríbele al negocio.", "The note cannot be changed right now. Keep the one you had or message the business.");
+const filaPrivada = async (c: PoolClient, operacion: string) =>
+  (await c.query<{ reason: string; enc: Buffer | null }>(`select reason, note_enc as enc from op_private where operation_id = $1::bigint for update`, [operacion])).rows[0] ?? null;
+async function ponerNino(c: PoolClient, operacion: string, v: DatosNino): Promise<R<true>> {
+  const t = JSON.stringify(v);
+  if (Buffer.byteLength(t) > MAX_CIFRADO) return no("La nota es muy larga.", "The note is too long.");
+  await c.query(`update op_private set note_enc = $2 where operation_id = $1::bigint and reason = 'nino'`, [operacion, cifrar(t)]);
+  return { ok: true, v: true };
+}
+/* La nota nueva, limpia, si de verdad cambia; null si es la que ya tenía. */
+export async function notaNueva(c: PoolClient, quien: QuienNota, operacion: string, nino: boolean, nota: string): Promise<R<string | null>> {
+  await ponerAcceso(c, quien);
+  if (!nino) {
+    const a = (await c.query<{ n: string | null }>(`select customer_note as n from operations where id = $1::bigint`, [operacion])).rows[0]?.n ?? "";
+    return { ok: true, v: a === nota ? null : nota };
+  }
+  const v = datosDe((await filaPrivada(c, operacion))?.enc), t = limpio(nota, 280);
+  if (!v) return t ? SIN_DATOS : { ok: true, v: null };
+  if ((v.nota ?? "") === t) return { ok: true, v: null };
+  if (FECHA.test(t) || NUM9.test(t)) return no("No escribas fechas de nacimiento ni números de seguro social: no hacen falta.", "Do not write birth dates or social security numbers: they are not needed.");
+  return { ok: true, v: t };
+}
+export async function ponerNotaCita(c: PoolClient, quien: QuienNota, operacion: string, nino: boolean, nota: string): Promise<R<true>> {
+  await ponerAcceso(c, quien);
+  if (!nino) { await c.query(`update operations set customer_note = nullif($2, ''), updated_at = now() where id = $1::bigint and kind = 'appointment' and coalesce(details->>'para', '') <> 'kid'`, [operacion, nota]); return { ok: true, v: true }; }
+  const f = await filaPrivada(c, operacion), v = f?.reason === "nino" ? datosDe(f.enc) : null;
+  return v ? ponerNino(c, operacion, { ...v, nota: nota || null, pide: null }) : SIN_DATOS;
+}
+export async function pedirNotaCita(c: PoolClient, quien: QuienNota, operacion: string, nino: boolean, pide: NotaPedida): Promise<R<true>> {
+  await ponerAcceso(c, quien);
+  if (nino) {
+    const f = await filaPrivada(c, operacion), v = f?.reason === "nino" ? datosDe(f.enc) : null;
+    return v ? ponerNino(c, operacion, { ...v, pide }) : SIN_DATOS;
+  }
+  const r = await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'otro', $2)
+                           on conflict (operation_id) do update set note_enc = excluded.note_enc, purge_at = null where op_private.reason = 'otro'`, [operacion, cifrar(JSON.stringify(pide))]);
+  return r.rowCount ? { ok: true, v: true } : SIN_DATOS;
+}
+const pideDe = (t: string | null, propuesta: string): string | null => { try { const p = t ? JSON.parse(t) as NotaPedida : null; return p?.de === propuesta && typeof p.t === "string" ? p.t : null; } catch { return null; } };
+/* El negocio aceptó: la nota de ESA propuesta pasa a ser la de la cita, y la pedida se borra. false = no está (no se acepta lo que no se pudo enseñar). */
+export async function aceptarNotaCita(c: PoolClient, quien: QuienNota, operacion: string, nino: boolean, propuesta: string): Promise<boolean> {
+  await ponerAcceso(c, quien);
+  const f = await filaPrivada(c, operacion);
+  if (nino) {
+    const v = f?.reason === "nino" ? datosDe(f.enc) : null;
+    return !!v && v.pide?.de === propuesta && (await ponerNotaCita(c, quien, operacion, true, v.pide.t)).ok;
+  }
+  const t = f?.reason === "otro" ? pideDe(descifrar(f.enc), propuesta) : null;
+  if (t == null) return false;
+  await c.query(`update op_private p set note_enc = null where p.reason = 'otro' and p.operation_id = $1::bigint`, [operacion]);
+  return (await ponerNotaCita(c, quien, operacion, false, t)).ok;
+}
+/* La nota pedida, para el negocio de esa cita (la de un niño sale por leerNino, que anota quién mira). En la vista del equipo, nunca. */
+export async function leerNotaPedida(operacion: string, negocio: string, propuesta: string): Promise<string | null> {
+  if (soloLectura()) return null;
+  const r = (await qAcceso<{ enc: Buffer | null }>({ negocio },
+    `select p.note_enc as enc from op_private p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.reason = 'otro' and o.business_id = $2 and o.kind = 'appointment'`, [operacion, negocio])).rows[0];
+  return r ? pideDe(descifrar(r.enc), propuesta) : null;
+}
 export async function guardarNinoCita(c: PoolClient, operacion: string, v: DatosNino) {
   await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'nino', $2)`, [operacion, cifrar(JSON.stringify(v))]);
 }
@@ -203,11 +269,11 @@ async function cifrarNotasViejas(): Promise<number> {
 
 /* Ni-1 · Lo privado que la persona escribió en sus inscripciones y citas (los datos de su niño, la nota de otra persona o de su iglesia), abierto para su propio archivo (lib/datos/exportar.ts). */
 export async function privadoDe(usuario: string): Promise<Record<string, unknown>[]> {
-  const L = (await qAcceso<{ operacion: string; reason: string; enc: Buffer }>({ usuario },
-    `select o.number as operacion, p.reason, p.note_enc as enc from op_private p join operations o on o.id = p.operation_id
+  const L = (await qAcceso<{ operacion: string; kind: string; reason: string; enc: Buffer }>({ usuario },
+    `select o.number as operacion, o.kind, p.reason, p.note_enc as enc from op_private p join operations o on o.id = p.operation_id
       where o.user_id = $1::uuid and o.kind in ('enrollment', 'appointment') and p.reason in ('nino', 'fe', 'otro') and p.note_enc is not null order by o.id`, [usuario])).rows;
   return L.map((f) => {
-    const t = descifrar(f.enc), n = f.reason === "nino" && t ? JSON.parse(t) as DatosNino : null;
-    return { operacion: f.operacion, de: n ? "nino" : "nota", nombre: n?.nombre ?? null, edad: n?.edad ?? n?.rango ?? null, grado: n?.grado ?? null, escuela: n?.escuela ?? null, nota: n ? n.nota : t, respuestas: n?.resp ?? null };
+    const n = f.reason === "nino" ? datosDe(f.enc) : null, cita = f.reason === "otro" && f.kind === "appointment", t0 = descifrar(f.enc), t = cita && t0 ? (JSON.parse(t0) as NotaPedida).t : t0;
+    return { operacion: f.operacion, de: n ? "nino" : "nota", nombre: n?.nombre ?? null, edad: n?.edad ?? n?.rango ?? null, grado: n?.grado ?? null, escuela: n?.escuela ?? null, nota: n ? n.nota : t, ...(n?.pide ? { nota_pedida: n.pide.t } : {}), respuestas: n?.resp ?? null };
   });
 }

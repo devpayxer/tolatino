@@ -19,7 +19,7 @@ const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo
 const stop = (e?: MouseEvent) => e?.stopPropagation();
 const SALE = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { sab: E2("Sábado", "Saturday"), mie: E2("Miércoles", "Wednesday"), "15d": E2("Cada 15 días", "Every 2 weeks") }; };
 
-export function useViaje(tp: TransPublico | null, es: boolean, pro: boolean) {
+export function useViaje(tp: TransPublico | null, es: boolean, pro: boolean, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [hoja, setHoja] = useState<string | null>(null);
@@ -42,7 +42,7 @@ export function useViaje(tp: TransPublico | null, es: boolean, pro: boolean) {
     : [{ k: E2("PRECIO", "PRICE"), v: E2("Cerrado", "Fixed") }, { k: E2("DISPONIBLE", "AVAILABLE"), v: disp }, h?.rampa ? { k: E2("RAMPA", "RAMP"), v: E2("Sí", "Yes") } : { k: E2("CRUZA ESTADOS", "CROSSES STATES"), v: tp.tags.includes("estados") ? E2("Sí", "Yes") : E2("No", "No") }];
   const llamar = () => { if (tp.negocio.telefono) location.href = `tel:${tp.negocio.telefono}`; };
   return { tp, es, E2, nm, pro, secs, notes, riel, desde, linea, hoja, router, llamar,
-    abrir: (id: string, e?: MouseEvent) => { stop(e); if (pro) setHoja(id); }, cerrar: () => setHoja(null), top: tp.servicios.slice(0, pro ? 4 : 5).map(item) };
+    abrir: (id: string, e?: MouseEvent) => { stop(e); if (pro) setHoja(id); }, cerrar: () => setHoja(null), top: tp.servicios.slice(0, tope).map(item), total: tp.servicios.length };
 }
 export type Vi = NonNullable<ReturnType<typeof useViaje>>;
 
@@ -100,6 +100,7 @@ export function ViHoja({ v }: { v: Vi }) {
   const P = precioTrans(s, es), meta = metaTrans(s, es), cot = s.k === "cotiza";
   const pago = cot ? E2("Mandas fotos y te dan el precio cerrado. No se cobra nada hasta que lo aceptes.", "Send photos and get a fixed price. Nothing is charged until you accept it.")
     : s.gratis ? E2("Es gratis: no se cobra nada ni se pide tarjeta.", "It is free: nothing is charged and no card is needed.")
+    : tp.enLugar ? E2("Al reservar no se cobra nada ni se pide tarjeta: pagas en el lugar.", "Nothing is charged when you book and no card is needed: you pay in person.")
     : E2("Se retiene en tu tarjeta al reservar y se cobra cuando confirman. Si no sale o no confirman, se libera completo.", "Held on your card when you book and charged once they confirm. If it does not run or they do not confirm, it is fully released.");
   const enApp = tp.booking && !(cot && tp.cotOff);
   const go = () => { if (!enApp) return v.llamar(); v.router.push(`/n/${tp.negocio.id}/viaje?s=${s.id}`); };
@@ -144,7 +145,7 @@ export function ViResumen({ v, desk, onAll }: { v: Vi; desk: boolean; onAll?: ()
     ["dollar", E2("PRECIO", "PRICE"), E2("Cerrado antes de salir, con lo que dice «incluye»", "Fixed before leaving, with what “includes” lists")],
     ...(lic ? [["shield", E2("LICENCIA", "LICENSE"), `${lic} · ${E2("verificada por To’Latino", "verified by To’Latino")}`] as [string, string, string]] : []),
     ...(tp.h?.bags ? [["bag", E2("EQUIPAJE", "LUGGAGE"), `${E2(`${tp.h.bags} maletas incluidas`, `${tp.h.bags} bags included`)}${tp.h.extraBag != null ? E2(` · la extra ${usd(tp.h.extraBag)}`, ` · extra bag ${usd(tp.h.extraBag)}`) : ""}`] as [string, string, string]] : []),
-    ["card", E2("PAGO", "PAYMENT"), E2("Con tarjeta al confirmar · si no sale, se devuelve", "By card on confirmation · refunded if it does not run")],
+    ["card", E2("PAGO", "PAYMENT"), tp.enLugar ? E2("En el lugar · al reservar no se cobra nada", "In person · nothing is charged when you book") : E2("Con tarjeta al confirmar · si no sale, se devuelve", "By card on confirmation · refunded if it does not run")],
   ];
   return (
     <div>

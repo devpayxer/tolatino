@@ -1,5 +1,6 @@
 import "server-only";
 import { qAcceso, txAcceso } from "./acceso-db";
+import { FOTO_NEG } from "./foto-se-ve";
 import { vencerCitas } from "./citas-flujo";
 import { db } from "./db";
 import { sinBloqueos } from "./comunidad";
@@ -8,13 +9,14 @@ import { misPlatosGuardados } from "./platos-guardados";
 import { vencer } from "./pedidos";
 import { vencerMesas } from "./reservas";
 import { EN_PAUSA } from "./visitas-inm";
-import { NOVEDAD_CONTROL_OK } from "./visible-publico";
+import { NOVEDAD_CONTROL_OK, SUBS_A_LA_VISTA } from "./visible-publico";
+import { ESTADO_SOL } from "./solicitante";
 
 /* Mi cuenta (diseño «To'Latino Mi cuenta»: homeV, ordersV, citasV): lo de la persona, del servidor. Fechas al navegador en
    ISO con Z y la zona de la ciudad para mostrarlas. Listas con cursor (sent_at, id). Solo lo de quien pregunta. */
 type Bi = { es: string; en: string };
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-const FOTO = `(select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)`;
+const FOTO = FOTO_NEG("b");
 
 /* ── Pedidos ── */
 export type FiltroPed = "todo" | "curso" | "hechos" | "cx";
@@ -183,20 +185,20 @@ export type Resumen = Awaited<ReturnType<typeof resumen>>;
 export type { Bi };
 
 /* ── Guardados (USR-FAVORITOS, diseño favV): negocios que guardas o sigues, platos (9t: lib/platos-guardados.ts), vacantes y novedades guardadas ── */
-export async function misGuardados(userId: string) {
+export async function misGuardados(userId: string, lang: "es" | "en" = "es") {
   const [N, V, P, I, C] = await Promise.all([
     db().query<{ id: string; name: string; foto: string | null; subs: string | null; rating: number | null; reviews: number; verified: boolean; open: boolean | null; saved: boolean; sigue: boolean }>(
       `with ids as (select target_id as id, created_at from favorites where user_id = $1 and kind = 'business'
                     union select target_id, created_at from follows where follower_user_id = $1 and target_kind = 'business' and ended_at is null)
        select b.id, b.name, ${FOTO} as foto,
-              (select string_agg(sc.name->>'es', ' · ') from (select * from subcategorias_vivas where id = any(b.subcategory_ids) limit 1) sc) as subs,
+              (select string_agg(coalesce(nullif(sc.name->>$2, ''), sc.name->>'es'), ' · ') from (select * from subcategorias_vivas where id = any(${SUBS_A_LA_VISTA("b")}) limit 1) sc) as subs,
               s.rating_avg::float as rating, coalesce(s.review_count, 0) as reviews, coalesce(s.verified, false) as verified,
               negocio_abierto(b.id, now() at time zone c.timezone) as open,
               exists (select 1 from favorites f where f.user_id = $1 and f.kind = 'business' and f.target_id = b.id) as saved,
               exists (select 1 from follows f where f.follower_user_id = $1 and f.target_kind = 'business' and f.target_id = b.id and f.ended_at is null) as sigue
          from (select id, max(created_at) as at from ids group by id) x join businesses b on b.id = x.id and b.status = 'active'
          join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id
-        order by x.at desc limit 100`, [userId]),
+        order by x.at desc limit 100`, [userId, lang]),
     db().query<{ id: string; biz: string; bname: string; title: Bi; kind: string; payFrom: number; payTo: number | null; tips: boolean; foto: string | null }>(
       `select j.id::text, j.business_id as biz, b.name as bname, j.title, j.kind, j.pay_from_cents as "payFrom", j.pay_to_cents as "payTo", j.tips, ${FOTO} as foto
          from job_saves s join job_postings j on j.id = s.job_id join businesses b on b.id = j.business_id
@@ -241,7 +243,7 @@ export type MisResenas = Awaited<ReturnType<typeof misResenas>>;
 /* ── Empleos: tus solicitudes ── */
 export async function misSolicitudes(userId: string) {
   return (await db().query<{ num: string; job: string; biz: string; bname: string; foto: string | null; title: Bi; st: string; ivOk: boolean; iv: string | null; at: string; tz: string }>(
-    `select a.number as num, a.job_id::text as job, a.business_id as biz, b.name as bname, ${FOTO} as foto, j.title, a.status as st, a.interview_confirmed as "ivOk",
+    `select a.number as num, a.job_id::text as job, a.business_id as biz, b.name as bname, ${FOTO} as foto, j.title, ${ESTADO_SOL} as st, a.interview_confirmed as "ivOk",
             ${ISO("a.interview_at")} as iv, ${ISO("a.created_at")} as at, c.timezone as tz
        from job_applications a join job_postings j on j.id = a.job_id join businesses b on b.id = a.business_id join cities c on c.id = a.city_id
       where a.user_id = $1 order by a.id desc limit 100`, [userId])).rows;

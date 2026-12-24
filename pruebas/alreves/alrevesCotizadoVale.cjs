@@ -14,6 +14,8 @@ const casos = [
   [OT, 'abierto: cot.hi > cot.lo || cot.ver === true || falta,', 'abierto: false,', 'quedan abiertos'],
   [OT, '(v.cot || v.abierto) && v.total > 0', 'v.abierto && v.total > 0', 'paraDeposito'],
   [OT, 'sinMedida(det) || (precioDe(det).desde &&', 'sinMedida(det) || (false &&', 'sinPrecio'],
+  ['apps/web/lib/citas-flujo.ts', 'const falta = sinPrecio(o.det) &&', 'const falta = sinMedida(o.det) &&', '«Sí, se hizo» a domicilio'], // el hueco que se vio al unir (24 dic)
+  ['apps/web/lib/cita-cuenta-db.ts', ' and not x.abierto', '', 'no «Sin cargo de visita»'],
   [V, 'if (vale?.cot) Object.assign(calc, {', 'if (vale?.abierto) Object.assign(calc, {', 'guardan lo que dice valeCita'],
   [V, '...(vale?.abierto ? { desde: true,', '...(vale?.cot ? { desde: true,', 'guardan lo que dice valeCita'],
   [V, "(visto?.hasta ?? null) !== vale.hasta", "false", 'lo cotizado que la pantalla enseñó'],
@@ -28,12 +30,15 @@ const casos = [
   [`${N}Oficios.tsx`, '(cotEnPausa(s.k, op.cotOff, pre) && !a.walk) || ', '', 'cotizaciones en pausa'],
   ['apps/web/lib/admin-tx.ts', "as aprobado, ${CITA_DESDE(\"o\")} as desde, ${CITA_HASTA(\"o\")} as hasta, coalesce(", "as aprobado, false as desde, null::int as hasta, coalesce(", 'dice también si su precio está abierto'],
   ['docs/ayuda/pre-estimado.md', '- **Lo que te contestan es lo que vale tu cita.**', '- **Lo que te contestan vale en tu cita.**', null],
+  ['apps/web/lib/admin-tx.ts', "in ('auto', 'hogar') and not ${CITA_DESDE(\"o\")}", "in ('auto', 'hogar')", 'la lista diría $0'], // el fallo que se vio al unir (24 dic)
+  ['apps/web/lib/compa/contexto-vecino.ts', "in ('auto', 'hogar') and not ${CITA_DESDE(\"o\")}", "in ('auto', 'hogar')", 'la lista diría $0'],
+  ['apps/web/lib/vehiculos.ts', "o.status = 'done' or ${CITA_DESDE(\"o\")} then", "o.status = 'done' then", 'la lista diría $0'],
   ['apps/web/lib/admin-buscar.ts', '${CITA_DESDE("o")} as desde', 'false as desde', 'dice también si su precio está abierto'],
   ['apps/web/lib/citas-panel.ts', '...precioVivo(r.total, r.det, est, r.st === "done"),', 'total: r.total, desde: false, hasta: null,', 'precioVivo'],
   ['apps/web/lib/admin-colas.ts', '${CITA_DESDE("o")} as desde', 'false as desde', 'dice también si su precio está abierto'],
   ['apps/web/app/admin/Colas.tsx', 'h.desde ? precioCitaL(h.total, h, !en) : usd(h.aprobado ?? h.total)', 'usd(h.total)', 'precioCitaL'],
   ['apps/web/app/(app)/cita/[num]/ayuda/AyudaCita.tsx', 'precioCitaL(c.total, c, es)', 'dinero(c.total)', 'precioCitaL'],
-  ['apps/web/app/admin/Transacciones.tsx', 'x.desde ? precioCitaL(x.total, x, !en) : money(x.total)', 'money(x.total)', 'precioCitaL'],
+  ['apps/web/app/admin/Transacciones.tsx', 'x.desde ? precioCitaL(x.total, x, !en) : !x.total', '!x.total', 'precioCitaL'],
   [P, 'reservar(z?.svc ?? x.item ?? "", x.negocio.id)', 'reservar(x.item ?? "", x.negocio.id)', 'salen de visitaDe'],
   ['apps/web/lib/mi-casa.ts', 'import "server-only";\n', 'import "server-only";\nimport { valeCita } from "./oficios-texto";\nexport const otra = () => valeCita({ k: "fijo" }, 1, 0, null);\n', 'y nadie más'],
 ];

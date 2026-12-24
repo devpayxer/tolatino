@@ -8,9 +8,36 @@ type S = { k: string; cents: number; dur: number | null; a: Attrs };
 const money = usd;
 /* La mano de obra por hora de fábrica de Auto y Hogar: el default de trade_settings.labor_rate_cents (0048). Para cobrar, lib/tarifa.ts. */
 export const TARIFA_FABRICA = 9500;
+/* GUA-1 · Dónde se puede hacer un servicio de Auto según su especialidad (subcategory_profiles.ask.ubic): «req» solo a domicilio, «no» nunca a domicilio,
+   «opt» o sin perfil lo que elija el negocio. Una sola regla para el panel (lo que ofrece) y el servidor (lib/oficios.ts wPorPerfil, lo que guarda).
+   La grúa («se llama») no pasa por aquí. dondeQueda: lo que queda si lo elegido no se puede (el primero permitido). */
+export type Donde = "espera" | "deja" | "ambos" | "dom";
+export type Ubic = "req" | "opt" | "no" | null | undefined;
+const DONDE: readonly Donde[] = ["espera", "deja", "ambos", "dom"];
+export const dondePermitido = (ubic: Ubic): readonly Donde[] => (ubic === "req" ? ["dom"] : ubic === "no" ? DONDE.filter((w) => w !== "dom") : DONDE);
+export const dondeQueda = (ubic: Ubic, w: string): Donde => { const p = dondePermitido(ubic); return p.find((x) => x === w) ?? p[0]!; };
 /* 22 dic (D2 de docs/diseno/plan/citas-dinero-salidas.md) · Regla fija, sin interruptor: el diagnóstico (Auto) y la visita (Hogar) con precio se descuentan SIEMPRE si el
    cliente aprueba un trabajo del estimado, diga lo que diga svc_attrs.cred (un servicio viejo puede no traerlo). La usan el cobro (lib/estimados.ts) y todo texto que lo dice. */
 export const seDescuenta = (k: string): boolean => k === "diag" || k === "visita";
+/* 24 dic · «Gratis si lo arreglan»: la visita (Hogar) con esa opción, y el diagnóstico (Auto) en $0 con su «si no hace el arreglo contigo». Lo que paga quien no aprueba nada; 0 = no lleva
+   esa opción y rige «lo mínimo es la visita». `visita` = lo que cuesta la visita con sus opciones, sin los extras. Se copia en la cita al reservar (details.siNo, lib/visitas.ts). */
+export const siNoDe = (s: { k: string; a: Attrs | null; gratis?: boolean }, visita: number): number =>
+  s.gratis ? 0 : s.k === "visita" ? (s.a?.free ? visita : 0) : s.k === "diag" && !visita ? s.a?.alt ?? 0 : 0;
+/* Lo que se le dice al cliente de esa opción, igual en la reserva, en la cita y en el estimado. */
+export const gratisSiL = (auto: boolean, siNo: number, E2: (es: string, en: string) => string): string => auto
+  ? E2(`Gratis si apruebas el arreglo; si no, el diagnóstico cuesta ${money(siNo)}.`, `Free if you approve the repair; otherwise the diagnosis costs ${money(siNo)}.`)
+  : E2(`Gratis si apruebas el arreglo; si no, la visita cuesta ${money(siNo)}.`, `Free if you approve the work; otherwise the visit costs ${money(siNo)}.`);
+/* 24 dic (HGR-40, sobre la decisión DS) · Cómo se dice una visita que cuesta $0, igual en la ficha, la reserva, el presupuesto, la cita y el panel. «Gratis» es solo lo que el negocio marcó
+   (items.is_free), que va sin depósito. A $0 sin esa marca es «Sin cargo de visita» y, si lleva depósito, se dice cuánto y que vuelve. `dep` es el que se cobra (depositoDe), nunca otra cuenta;
+   `siNo`, lo que se paga si no aprueba nada (siNoDe): eso es gratis solo con el arreglo. corto = el precio; largo = la frase entera. Guardián gratisSinDeposito. */
+export function visitaCero(v: { gratis?: boolean; dep?: number; siNo?: number }, es: unknown): { corto: string; largo: string; gratis: boolean } {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), dep = v.dep ?? 0;
+  if (v.siNo) { const t = E2("Gratis con el arreglo", "Free with the repair"); return { corto: t, largo: dep ? `${t} · ${E2(`depósito de ${money(dep)}`, `${money(dep)} deposit`)}` : t, gratis: false }; }
+  if (v.gratis && !dep) { const t = E2("Gratis", "Free"); return { corto: t, largo: t, gratis: true }; }
+  const corto = E2("Sin cargo de visita", "No visit charge");
+  return { corto, largo: dep ? `${corto} · ${E2(`depósito de ${money(dep)}, vuelve si no apruebas nada`, `${money(dep)} deposit, refunded if you approve nothing`)}` : corto, gratis: false };
+}
+const UNIT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { pie2: E2("pie²", "sq ft"), cuarto: E2("cuarto", "room"), salida: E2("salida", "vent") }; };
 /* Las unidades de «por medida» como van junto al precio («$6/pie²», «$450/cuadro»), en el orden en que se ofrecen: la ficha y el editor del panel. */
 export type Medida = (typeof HOGAR.unidades)[number];
 export const unidadL = (es: unknown): Record<Medida, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { pie2: E2("pie²", "sq ft"), pie: E2("pie lineal", "linear ft"), cuarto: E2("cuarto", "room"), cuadro: E2("cuadro", "square"), yarda: E2("yarda cúbica", "cubic yard"), punto: E2("punto", "outlet or light"), salida: E2("salida", "vent") }; };
@@ -25,11 +52,11 @@ export function precioL(s: Pick<S, "k" | "cents" | "a"> & { gratis?: boolean }, 
   const E2 = (x: string, y: string) => dosIdiomas(es, x, y), a = s.a ?? {};
   if (s.k === "cotiza") return E2("Se cotiza", "Quoted");
   if (s.k === "lav" && a.sz) return `${E2("Desde ", "From ")}${money(a.sz[0])}`;
-  if (s.gratis) return E2("Gratis", "Free");
+  if (s.gratis) return visitaCero({ gratis: true }, es).corto;
   if (s.k === "hora") return `${money(s.cents)}/h`;
   if (s.k === "area") return `${money(s.cents)}${medidaDe(a.u) ? `/${unidadL(es)[medidaDe(a.u)!]}` : ""}`;
   if (s.k === "plan") return `${money(s.cents)}${{ mes: E2("/mes", "/mo"), temp: E2("/temporada", "/season"), semana: "", quincena: "", nevada: "" }[a.fr ?? "mes"]}`;
-  if (!s.cents) return E2("Gratis", "Free");
+  if (!s.cents) return visitaCero({ siNo: siNoDe({ k: s.k, a }, 0) }, es).corto;
   return `${s.k === "desde" ? E2("Desde ", "From ") : ""}${money(s.cents)}`;
 }
 export const cuandoL = (s: Pick<S, "dur" | "a">, es: boolean) => { const d = s.a?.days, E2 = (x: string, y: string) => dosIdiomas(es, x, y); if (d) return d[0] === d[1] ? `${d[0]}${d[0] === 1 ? E2(" día", " day") : E2(" días", " days")}` : `${d[0]}–${d[1]}${E2(" días", " days")}`; const m = s.dur ?? 0; return m ? (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`) : ""; };
@@ -40,10 +67,10 @@ export function detalleL(r: "auto" | "hogar", s: S, es: boolean) {
     if (a.per) L.push({ eje: E2("por eje", "per axle"), goma: E2("por goma", "per tire"), sensor: E2("por sensor", "per sensor") }[a.per]);
     if (s.k === "desde") L.push(E2("final en el estimado", "final in the estimate"));
     if (s.k === "cotiza" && a.rng) L.push(`${E2("suele ser ", "usually ")}${money(a.rng[0])}–${money(a.rng[1])}`);
-    if (seDescuenta(s.k) && s.cents) L.push(E2("se descuenta si lo arreglas aquí", "credited if fixed here"));
+    if (seDescuenta(s.k) && s.cents) L.push(E2("se descuenta si lo arreglas aquí", "credited if fixed here"), E2("mínimo, el diagnóstico", "the diagnosis is the minimum"));
     if (s.k === "diag" && !s.cents && a.alt) L.push(`${E2("gratis con el arreglo · si no, ", "free with the repair · otherwise ")}${money(a.alt)}`);
   } else {
-    if (s.k === "visita") L.push(a.free ? `${E2("gratis si lo arreglan · si no, ", "free with the repair · otherwise ")}${money(s.cents)}` : `${E2("visita", "visit")}${s.cents ? E2(" · se descuenta si lo arreglan", " · credited if they fix it") : ""}`);
+    if (s.k === "visita") L.push(a.free && s.cents ? `${E2("gratis si lo arreglan · si no, ", "free with the repair · otherwise ")}${money(s.cents)}` : `${E2("visita", "visit")}${s.cents ? E2(" · se descuenta si lo arreglan · mínimo, la visita", " · credited if they fix it · the visit is the minimum") : ""}`);
     if (s.k === "fijo") L.push(cuandoL(s, es), E2("precio cerrado", "fixed price"));
     if (s.k === "hora") L.push(`${E2("mínimo ", "minimum ")}${a.mh ?? 1} h`, E2("materiales aparte", "materials extra"));
     if (s.k === "area") L.push(cuandoL(s, es), unidadNota(medidaDe(a.u), es)?.corta ?? "", `${E2("mínimo ", "minimum ")}${money(a.min ?? s.cents)}`);
@@ -165,7 +192,7 @@ export function cantidadPregunta(u: Unidad, es: unknown): string {
 export const cantidadInicial = (u: Unidad | null): number => (u === "goma" || u === "sensor" ? 4 : 1);
 
 /* El «desde $N» de un taller (la ficha y la tarjeta de la categoría, lib/categoria.ts EXTRAS): fuera lo que se cotiza, lo que va por hora, los
-   planes, la grúa y la emergencia; el lavado cuenta con su precio del tamaño chico (a.sz[0]). null = ese servicio no cuenta.
+   planes, la grúa y la emergencia; el lavado cuenta con su precio del tamaño chico (a.sz[0]) y lo que va por medida, con su cobro mínimo. null = ese servicio no cuenta.
    24 dic (H-2) · Con opciones, la combinación más barata: el cliente elige una de cada grupo, así que ningún otro precio menor se puede reservar. La lista (precioLista,
    lib/opciones-svc.ts) y la ficha de Belleza dicen el mismo. En SQL, para la tarjeta: MAS_BARATA_SQL, que hace la misma cuenta (prueba: hogar-desde.cjs). */
 export const SIN_DESDE = ["cotiza", "hora", "plan", "grua", "emer"];
@@ -175,7 +202,7 @@ export const MAS_BARATA_SQL = (i: string): string => `coalesce((select sum((sele
 export function desdeDe(s: Pick<S, "k" | "cents" | "a"> & ConOpc): number | null {
   if (SIN_DESDE.includes(s.k)) return null;
   const c = s.k === "lav" && Array.isArray(s.a?.sz) ? Number(s.a.sz[0] ?? 0) : s.cents, lo = c + masBarata(s.opts);
-  return c > 0 && lo > 0 ? lo : null;
+  return c > 0 && lo > 0 ? Math.max(lo, cobroMinimo(s)) : null;
 }
 /* 23 dic · Lo cotizado, como se dice en la reserva y en la cita: «$300–$400», o «$300» si es uno solo. */
 export const rangoCot = (lo: number, hi: number): string => (hi > lo ? `${usd(lo)}–${usd(hi)}` : usd(lo));

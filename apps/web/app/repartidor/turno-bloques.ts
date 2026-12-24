@@ -1,3 +1,4 @@
+import { franjaRepTexto } from "@/lib/pedido-tarde-comun";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { OfertaRep, OfertaTramo } from "@/lib/repartidor-ofertas";
 import type { LugarVisto } from "@/lib/reparto-envios";
@@ -32,7 +33,7 @@ export function ofertaDePedido(o: OfertaRep, E2: Tr): OfertaVista {
   const base = acordado != null ? money(acordado) : E2("Lo acordado con tu negocio", "What you agreed with your business");
   return { id: o.id, clase: "pedido", aTodos: false, seg: o.seg, pago: o.propina ? `${base} + ${money(o.propina)} ${E2("de propina", "tip")}` : base, millas: mi(o.mi), zona: o.calle ?? "—",
     eye: `${o.negocio.nombre.toUpperCase()} · ${o.mercado ? E2("MERCADO", "MARKET") : E2("PEDIDO", "ORDER")}`, recoges: o.negocio.direccion ?? o.negocio.nombre, llevas: o.calle ?? "—",
-    tags: [`${o.items} ${o.items === 1 ? E2("artículo", "item") : E2("artículos", "items")}`, o.efectivo != null ? E2(`Cobrar ${money(o.efectivo)}`, `Collect ${money(o.efectivo)}`) : E2("Pagado", "Paid")] };
+    tags: [...(o.encargo ? [`${E2("Encargo", "Special order")} · ${E2(franjaRepTexto(o.encargo).es, franjaRepTexto(o.encargo).en)}`] : []), `${o.items} ${o.items === 1 ? E2("artículo", "item") : E2("artículos", "items")}`, o.efectivo != null ? E2(`Cobrar ${money(o.efectivo)}`, `Collect ${money(o.efectivo)}`) : E2("Pagado", "Paid")] };
 }
 export function bloquesOferta(a: { E2: Tr; o: OfertaVista; quedan: number; pend: boolean; rechazando: boolean; motivo: string; motivos: [string, string][];
   aceptar: Fn; pedirRechazo: Fn; rechazar: Fn; cancelarRechazo: Fn; elegirMotivo: (k: string) => void }): Bloque[] {

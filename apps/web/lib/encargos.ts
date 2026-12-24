@@ -1,15 +1,19 @@
 import "server-only";
-import { NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
+import { esNoEntrega, NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { esAlcoholSql } from "./alcohol-comun";
-import { anotarDevolucionPago, devDeLaLlave, devolverAlCancelar, ejecutarDevolucionPago, soltarRetencion } from "./cobros";
+import { devDeLaLlave } from "./cobros";
+import { dicho, saldar } from "./devolucion-sola";
+import { deber, RESUELTA_SQL, tomarCobros, yaLaResolvio } from "./salida-tienda";
 import { cfgSql } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import type { DevCancelar } from "./devolucion-cancelar";
 import { diasEspeciales, rangosDia, type Semana } from "./dias-especiales";
-import { FRANJA_MIN, horaTexto, esFecha, horasDeEntrega, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
+import { FRANJA_MIN, horaTexto, horasDeEntrega, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
+import { diaReal } from "./fecha-real";
 import { uuidONulo } from "./llave-sql";
+import { PLAZO_HORAS } from "./plazo-negocio";
 import { esSuPersona } from "./su-persona";
 import { CONTROL_OK } from "./visible-publico";
 import { soloLectura } from "./vista-equipo";
@@ -90,12 +94,14 @@ export async function reglasCarrito(c: Q, negocio: string, lineas: LineaEncargo[
 
 /* Un día que el negocio podría hacerlo. horas vacío con lleno = ya no tiene cupo. quedan: null = sin tope. */
 export type DiaEncargo = { fecha: string; horas: string[]; quedan: number | null; lleno: boolean };
-export type Fechas = { ok: true; lead: number; diasMax: number; dias: DiaEncargo[] } | No;
+/* contesta: hasta cuándo contestaría el negocio si se envía ahora (pared, «AAAA-MM-DD HH:MM»), antes de mirar cuándo empieza la preparación. */
+export type Fechas = { ok: true; lead: number; diasMax: number; contesta: string; dias: DiaEncargo[] } | No;
 export async function fechasPosibles(c: Q, negocio: string, lineas: LineaEncargo[], entrega: EntregaPlan | null = null): Promise<Fechas> {
   const r = await reglasCarrito(c, negocio, lineas, entrega);
   if (!r.ok) return r;
   if (!r.hay) return no("Nada de tu pedido es por encargo.", "Nothing in your order is made to order.");
-  return { ok: true, lead: r.lead, diasMax: r.negocio.diasMax, dias: await dias(c, r, null, 0) };
+  const n = r.negocio, contesta = (await c.query<{ h: string }>(`select to_char(${PLAZO_HORAS("$1::text", "$2", "null::timestamptz")} at time zone $3, 'YYYY-MM-DD HH24:MI') as h`, [n.id, Math.min(24, n.responderH), n.tz])).rows[0]!.h;
+  return { ok: true, lead: r.lead, diasMax: n.diasMax, contesta, dias: await dias(c, r, null, 0) };
 }
 async function dias(c: Q, r: Extract<Carrito, { hay: true }>, solo: string | null, gracia: number): Promise<DiaEncargo[]> {
   const n = r.negocio, ent = r.entrega, H = (await c.query<Semana[number]>(`select weekday, open, ranges from business_hours where business_id = $1 and module = ''`, [n.id])).rows;
@@ -111,12 +117,13 @@ async function dias(c: Q, r: Extract<Carrito, { hay: true }>, solo: string | nul
   }
   if (!D.length) return [];
   // El reloj lo pone la base, con la zona de la ciudad del negocio: la hora que ese día no existe (cambio de hora) no sale; la preparación empieza a la misma
-  // hora de pared, `lead` días antes; y tiene que quedar entero el plazo para contestar.
+  // hora de pared, `lead` días antes; y tiene que quedar entero el plazo para contestar (la misma cuenta con la que vence, con el local abierto).
   const V = (await c.query<{ d: string; m: number }>(
-    `select x.d::text as d, x.m from unnest($1::date[], $2::int[]) x(d, m), lateral (select x.d + make_interval(mins => x.m) as loc) l
-      where (l.loc at time zone $3) at time zone $3 = l.loc and (l.loc - make_interval(days => $4::int)) at time zone $3 >= now() + make_interval(mins => $5::int)
+    `with z as materialized (select ${PLAZO_HORAS("$8::text", "$5", "null::timestamptz")} - make_interval(mins => $7::int) as desde)
+     select x.d::text as d, x.m from z, unnest($1::date[], $2::int[]) x(d, m), lateral (select x.d + make_interval(mins => x.m) as loc) l
+      where (l.loc at time zone $3) at time zone $3 = l.loc and (l.loc - make_interval(days => $4::int)) at time zone $3 >= z.desde
         and ($6::int = 0 or ((l.loc + make_interval(mins => $6::int)) at time zone $3) at time zone $3 = l.loc + make_interval(mins => $6::int))
-      order by x.d, x.m`, [D, M, n.tz, r.lead, n.responderH * 60 - gracia, ent ? FRANJA_MIN : 0])).rows;
+      order by x.d, x.m`, [D, M, n.tz, r.lead, Math.min(24, n.responderH), ent ? FRANJA_MIN : 0, gracia, n.id])).rows;
   const por = new Map<string, string[]>();
   for (const v of V) (por.get(v.d) ?? por.set(v.d, []).get(v.d)!).push(horaTexto(v.m));
   const usados = n.cupo == null ? new Map<string, number>() : new Map((await c.query<{ d: string; n: number }>(
@@ -128,15 +135,15 @@ async function dias(c: Q, r: Extract<Carrito, { hay: true }>, solo: string | nul
 }
 
 /* Los momentos de un encargo, en ISO (los calcula la base): para cuándo es; desde cuándo se prepara (la misma hora de pared, `lead` días antes); hasta cuándo
-   se cancela solo (lo mismo); y hasta cuándo contesta el negocio: 24 h, o antes si la preparación empieza antes. listo (P-2b): cuándo tiene que estar hecho; con
+   se cancela solo (lo mismo); y hasta cuándo contesta el negocio: encargo_responder_h con el local abierto (lib/plazo-negocio.ts › PLAZO_HORAS), o antes si la preparación empieza antes. listo (P-2b): cuándo tiene que estar hecho; con
    entrega, el viaje antes de que empiece la franja (el viaje no suma días de anticipación). */
 export type Plazos = { para: string; listo: string; prepFrom: string; cancelUntil: string; respondBy: string };
-export async function plazos(c: Q, x: { tz: string; fecha: string; hora: string; lead: number; responderH: number; viaje?: number }): Promise<Plazos> {
+export async function plazos(c: Q, x: { negocio: string; tz: string; fecha: string; hora: string; lead: number; responderH: number; viaje?: number }): Promise<Plazos> {
   const [h = 0, m = 0] = x.hora.split(":").map(Number);
   const r = (await c.query<{ para: Date; prep: Date; resp: Date }>(
-    `select l.loc at time zone $2 as para, p.prep, least(now() + make_interval(hours => $5::int), p.prep) as resp
+    `select l.loc at time zone $2 as para, p.prep, ${PLAZO_HORAS("$6::text", "$5", "p.prep")} as resp
        from (select $1::date + make_interval(mins => $3::int) as loc) l, lateral (select (l.loc - make_interval(days => $4::int)) at time zone $2 as prep) p`,
-    [x.fecha, x.tz, h * 60 + m, x.lead, Math.min(24, x.responderH)])).rows[0]!;
+    [x.fecha, x.tz, h * 60 + m, x.lead, Math.min(24, x.responderH), x.negocio])).rows[0]!;
   return { para: r.para.toISOString(), listo: new Date(r.para.getTime() - (x.viaje ?? 0) * 60_000).toISOString(), prepFrom: r.prep.toISOString(), cancelUntil: r.prep.toISOString(), respondBy: r.resp.toISOString() };
 }
 
@@ -150,7 +157,7 @@ export async function reservarEncargo(c: PoolClient, x: { negocio: string; userI
   const r = await reglasCarrito(c, x.negocio, x.lineas, ent);
   if (!r.ok) return r;
   if (!r.hay) return no("Nada de tu pedido es por encargo.", "Nothing in your order is made to order.");
-  if (typeof x.fecha !== "string" || !esFecha(x.fecha) || typeof x.hora !== "string" || !HM.test(x.hora)) return no("Elige el día y la hora.", "Pick the day and time.", { fecha: true });
+  if (typeof x.fecha !== "string" || !diaReal(x.fecha) || typeof x.hora !== "string" || !HM.test(x.hora)) return no("Elige el día y la hora.", "Pick the day and time.", { fecha: true });
   const campos: CampoLimpio[][] = [];
   for (const l of x.lineas) {
     const a = r.articulos.get(String(l.item))!, v = leerCampos(a.campos, l.campos);
@@ -169,7 +176,7 @@ export async function reservarEncargo(c: PoolClient, x: { negocio: string; userI
   const d = (await dias(c, r, x.fecha, GRACIA_MIN))[0];
   if (d?.lleno) return no("Ese día ya no tiene cupo. Elige otro.", "That day is full. Pick another.", { fecha: true });
   if (!d || !d.horas.includes(x.hora)) return no("Ese día o esa hora ya no se puede. Elige otra.", "That day or time is no longer available. Pick another.", { fecha: true });
-  const p = await plazos(c, { tz: r.negocio.tz, fecha: x.fecha, hora: x.hora, lead: r.lead, responderH: r.negocio.responderH, viaje: ent?.viaje ?? 0 });
+  const p = await plazos(c, { negocio: x.negocio, tz: r.negocio.tz, fecha: x.fecha, hora: x.hora, lead: r.lead, responderH: r.negocio.responderH, viaje: ent?.viaje ?? 0 });
   return { ok: true, plan: { ...p, negocio: x.negocio, modo, fecha: x.fecha, hora: x.hora, lead: r.lead, efectivo: r.negocio.efectivo, campos } };
 }
 /* lineas: los ids de operation_lines, en el mismo orden que las líneas que se reservaron. */
@@ -249,13 +256,13 @@ const SOLTAR = { es: "Un encargo que ya no va", en: "A special order that is off
 const NUMERO = /^(?:[A-Z]{1,3}-)?\d{1,12}$/;
 const NO_ES: No = no("Ese encargo no existe.", "That special order does not exist.");
 /* Lo cobrado de un encargo que todavía no vuelve (ni está en camino de volver). */
-async function porDevolver(c: Q, op: string): Promise<{ pid: string; falta: number } | undefined> {
+export async function porDevolver(c: Q, op: string): Promise<{ pid: string; falta: number } | undefined> {
   return (await c.query<{ pid: string; falta: number }>(
-    `select p.id::text as pid, (p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0))::int as falta
+    `select p.id::text as pid, cobro_queda(p.id) as falta
        from payments p where p.operation_id = $1::bigint and p.kind = 'full' and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [op])).rows[0];
 }
 /* El cobro se toma antes que la operación, como todo lo que mueve dinero (cobros.ts): cancelar mientras se cobra espera su turno, no se bloquean entre sí. */
-const tomarCobro = (c: Q, numero: string) => c.query(`select 1 from payments p where p.operation_id = (select o.id from operations o where o.number = $1 and o.kind in ('order', 'hold', 'market_order')) and p.kind = 'full' order by p.id for update`, [numero]);
+export const tomarCobro = (c: Q, numero: string) => c.query(`select 1 from payments p where p.operation_id = (select o.id from operations o where o.number = $1 and o.kind in ('order', 'hold', 'market_order')) and p.kind = 'full' order by p.id for update`, [numero]);
 /* P-3 · Mayoreo: las cajas de un pedido que ya no va vuelven al inventario, en la transacción que lo cierra: lo que el mayorista dijo tener (o lo pedido) menos lo
    que faltó. Solo existencias fijas. Lo que no es mayoreo no tiene operation_line_mayoreo: no toca nada. */
 export async function cajasVuelven(c: PoolClient, opId: string): Promise<void> {
@@ -284,9 +291,8 @@ export async function cancelarEncargo(userId: string, numero: string, motivo: st
     await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user', cancel_reason = $2, updated_at = now() where id = $1::bigint`, [id, motivo ? motivo.slice(0, 40) : null]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'cancelled', 'user', $2::uuid)`, [id, userId]);
     await cajasVuelven(c, id);
-    // Lo ya cobrado: la devolución COMPLETA queda anotada aquí mismo. Si no se puede anotar (otra devolución en camino), devolverEncargo alerta y el barrido sigue.
-    const pg = await porDevolver(c, id);
-    if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, por: "policy", actorId: userId, motivo: MOTIVO.es, idem: `ccx-${id}`, nadieMira: true });
+    // Todo vuelve, retenido o cobrado: la deuda queda escrita aquí mismo.
+    await deber(c, { opId: id, idem: `ccx-${id}`, motivo: MOTIVO, por: "policy", actorId: userId });
     return { ok: true, opId: id, aceptado: o.confirmado };
   });
   if (!r.ok) return r;
@@ -303,8 +309,9 @@ export async function cancelarEncargoNegocio(x: { negocio: string; numero: strin
     await tomarCobro(c, x.numero);
     const id = (await c.query<{ id: string }>(`select o.id::text from operations o where o.number = $1 and o.business_id = $2 and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o`, [x.numero, x.negocio])).rows[0]?.id;
     if (!id) return NO_ES;
-    const o = (await c.query<{ uid: string | null; status: string; por: string | null }>(`select status, cancelled_by as por, user_id::text as uid from operations where id = $1::bigint`, [id])).rows[0]!;
-    if (o.status === "cancelled" && o.por === por) return { ok: true, ya: true, opId: id };
+    const o = (await c.query<{ uid: string | null; status: string; por: string | null; motivo: string | null }>(`select status, cancelled_by as por, cancel_reason as motivo, user_id::text as uid from operations where id = $1::bigint`, [id])).rows[0]!;
+    // Lo que salió y no se entregó, o nadie recogió, se cerró con su propia cuenta: esto no es su segundo toque.
+    if (o.status === "cancelled" && o.por === por && !esNoEntrega(o.motivo) && o.motivo !== "no_recogido") return { ok: true, ya: true, opId: id };
     if (o.status === "pending") return no("Este encargo todavía no está aceptado: contesta que no puedes.", "This special order is not accepted yet: answer that you cannot.");
     if (o.status !== "confirmed") return no("Este encargo ya no está activo.", "This special order is no longer active.");
     if (x.equipo) {
@@ -316,38 +323,31 @@ export async function cancelarEncargoNegocio(x: { negocio: string; numero: strin
       details = case when $3::text is null then details else details || jsonb_build_object('cxEq', jsonb_build_object('m', $3::text, 't', $4::text)) end, updated_at = now() where id = $1::bigint`, [id, por, x.equipo?.m ?? null, x.equipo?.t ?? null]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'cancelled', $3, $2::uuid, $4::jsonb)`, [id, x.actorId, por, x.equipo ? JSON.stringify(x.equipo.nota) : null]);
     await cajasVuelven(c, id);
-    const pg = await porDevolver(c, id);
-    if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, ...(!x.equipo ? { por: "business" as const, motivo: `El negocio canceló el encargo: ${x.motivo}`.slice(0, 200), idem: `ccx-${id}` }
-      : { por: "admin" as const, motivo: `El equipo de To'Latino canceló el encargo: ${x.motivo}`.slice(0, 200), idem: `ccx-${id}` }), actorId: x.actorId, nadieMira: true });
+    await deber(c, { opId: id, idem: `ccx-${id}`, motivo: { es: `${x.equipo ? "El equipo de To'Latino" : "El negocio"} canceló el encargo: ${x.motivo}`.slice(0, 200), en: x.equipo ? "The To'Latino team cancelled the special order" : "The business cancelled the special order" }, por: x.equipo ? "policy" : "business", actorId: x.actorId });
     await x.alGuardar?.(c);
     return { ok: true, opId: id };
   });
   return r.ok ? { ...r, devolucion: await devolverEncargo(r.opId, x.actorId) } : r;
 }
 
-/* El dinero de un encargo que ya no va: lo retenido se suelta; lo cobrado se devuelve completo, una vez, con la llave ccx-<op>. Si al soltar resulta que la
-   captura ya había pasado, también se devuelve todo. */
+/* El dinero de un encargo que ya no va: lo retenido se suelta y lo cobrado vuelve completo, una vez, con la llave ccx-<op> (S-82: una deuda, lib/devolucion-sola.ts). Quien lo cerró ya la dejó
+   escrita en su transacción; si cierra otro (un pedido de comida), se escribe aquí. Solo con el encargo cerrado. Quien avisa llama después a encargoDicho. */
 export async function devolverEncargo(opId: string, actorId: string | null): Promise<DevCancelar> {
-  const leer = async () => (await qAcceso<{ pid: string; st: string; amt: number; ref: number }>({ sistema: "encargos" },
-    `select id::text as pid, status as st, amount_cents as amt, refunded_cents as ref from payments where operation_id = $1::bigint and kind = 'full' order by id desc limit 1`, [opId])).rows[0];
-  let y = await leer();
-  if (!y) return { e: "nada", monto: 0 };
-  if (y.st === "held") {
-    const s = await soltarRetencion(opId, SOLTAR);
-    if (s.e === "retenida") return { e: "retenida", monto: s.monto };
-    y = (await leer())!;
-  }
-  if (y.st === "released") return { e: "liberada", monto: y.amt };
-  if (!["captured", "partially_refunded", "refunded"].includes(y.st)) return { e: "nada", monto: 0 };
   const llave = `ccx-${opId}`;
-  const pend = (await db().query<{ id: string }>(`select id::text from refunds where payment_id = $1::bigint and idem_key = $2 and status = 'pending' and manual_at is null`, [y.pid, llave])).rows[0];
-  if (pend) await ejecutarDevolucionPago(pend.id, { nadieMira: true });
-  const d = (await devDeLaLlave(y.pid, llave)) ?? (await devolverAlCancelar({ id: opId, pay: y.st, pid: y.pid, amount: y.amt, refunded: y.ref }, { actorId, motivo: MOTIVO.es, idem: llave, por: "policy" }));
+  await tx(async (c) => {
+    await tomarCobros(c, opId);
+    if (!(await yaLaResolvio(c, llave)) && (await c.query(`select 1 from operations where id = $1::bigint and status in ('cancelled', 'declined', 'expired') for no key update`, [opId])).rowCount) await deber(c, { opId, idem: llave, motivo: SOLTAR, por: "policy", actorId });
+  });
+  const L = await saldar(llave);
+  const y = (await qAcceso<{ pid: string; st: string; amt: number }>({ sistema: "encargos" }, `select id::text as pid, status as st, amount_cents as amt from payments where operation_id = $1::bigint and kind = 'full' order by id desc limit 1`, [opId])).rows[0];
+  const d: DevCancelar = L[0] ?? (y?.st === "released" ? { e: "liberada", monto: y.amt } : y?.st === "refunded" ? (await devDeLaLlave(y.pid, llave)) ?? { e: "hecha", monto: 0 } : { e: "nada", monto: 0 });
   // La alerta «resultó cobrada» (soltarRetencion, la ponga quien la ponga) pide mirarlo a mano: con la devolución hecha ya no hace falta.
-  if (d.e === "hecha") await (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", `cobrada:${y.pid}`,
+  if (y && d.e === "hecha") await (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", `cobrada:${y.pid}`,
     { es: "Cerrada sola: era un encargo cancelado y se devolvió completo.", en: "Closed by itself: it was a cancelled special order and it was fully refunded." }).catch(() => false);
   return d;
 }
+/* Las dos partes ya saben qué pasó con el dinero (lib/encargos-ciclo.ts): el barrido no lo repite. */
+export const encargoDicho = (opId: string): Promise<boolean> => dicho(`ccx-${opId}`);
 
 /* El barrido (lib/barrido.ts, cada minuto): un encargo que ya no va (cancelado, rechazado o vencido) y quedó cobrado sin su devolución: la captura iba en
    camino cuando se canceló. Solo encargos; una vez (la llave ccx-<op>; la del negocio, pcx-<op>, también cuenta). Con una disputa abierta no se toca.
@@ -358,8 +358,11 @@ export async function barrerEncargosSinDevolver(): Promise<number> {
        join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded') and p.refunded_cents < p.amount_cents
       where e.fecha > (now() - interval '60 days')::date and o.status in ('cancelled', 'declined', 'expired') and o.updated_at < now() - interval '2 minutes'
         and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) in ('ccx-' || o.id, 'pcx-' || o.id)))
-        and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))
+        and not ${RESUELTA_SQL("'ccx-' || o.id")}
+        and not exists (select 1 from refund_dues d where d.operation_id = o.id)
+        and cobro_queda(p.id) > 0
         and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}
+        and (o.mayoreo or coalesce(o.cancel_reason, '') <> 'no_recogido') -- S-89 · se preparó y nadie lo recogió; en mayoreo las cajas vuelven y el dinero también
       order by o.updated_at, o.id limit 50`)).rows;
   let n = 0;
   const B = new (await import("./barrido-uno")).Fallos("encargosSinDevolver");

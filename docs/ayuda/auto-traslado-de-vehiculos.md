@@ -32,6 +32,7 @@ precio y el pago se arreglan con el transportista.
 | Ya tienes una abierta para ese servicio | Se abre la que ya tenías. |
 | Llegaste al tope de 3 abiertas o al tope del día | La pantalla lo dice con el número de hoy. Cancela una o vuelve mañana. |
 | El destino no se encuentra | Corrige la dirección o mueve el pin; fuera del estado también vale. |
+| Pones el mismo lugar para recoger y entregar | Te pedimos otro destino: con menos de 80 metros entre los dos no hay traslado. |
 | El transportista pausó o apagó el servicio | Ya no sale como opción; sus respuestas vigentes valen hasta que vencen. |
 | Escribes una dirección o teléfono en la nota | No la pongas: se pide aparte y se ve solo con la cita confirmada. |
 
@@ -75,6 +76,7 @@ app**: price and payment are settled with the transporter.
 | You already have one open for that service | The one you had opens. |
 | You reached the limit of 3 open or the daily limit | The screen says so, with today's number. Cancel one or come back tomorrow. |
 | The destination is not found | Fix the address or move the pin; outside the state works too. |
+| You enter the same place for pickup and delivery | We ask for another destination: with less than 80 meters between them there is nothing to move. |
 | The transporter paused or turned off the service | It stops showing as an option; its current answers are valid until they expire. |
 | You type an address or phone in the note | Do not: they are asked separately and seen only with the appointment confirmed. |
 

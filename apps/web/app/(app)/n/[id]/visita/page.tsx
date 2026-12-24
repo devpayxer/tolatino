@@ -38,6 +38,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!op) notFound();
   const s = op.servicios.find((x) => x.id === sp.s);
   if (!op.can || !op.atiende || !s || s.a?.walk || ["grua", "emer", "plan"].includes(s.k)) redirect(`/n/${id}?tab=svc`);
+  // Va donde está el carro y el negocio todavía no puso su punto: no hay visita que reservar; su hoja lo dice y ofrece llamar o ir.
+  if (op.sinPunto && s.a?.w === "dom") redirect(`/n/${id}?tab=svc&of=${s.id}`);
   // Un servicio con precio según la medida se pregunta primero: sin un pre-estimado no hay horas que enseñar (vuelve a su hoja, que lo dice).
   if (s.a?.pm && !sp.pre && !sp.warr) redirect(`/n/${id}?tab=svc&of=${s.id}`);
   const opts: Record<string, number> = {};
@@ -52,6 +54,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
   // 4e: con un pre-estimado o presupuesto vigente (P-/Q-), la cita lo lleva; la nota sale de lo que mandaste.
   const pre = u && sp.pre ? await preVigente(u.id, sp.pre, id, s.id) : null;
+  // AUT-16 · La pantalla enseña el carro que se cotizó, no el principal de hoy (el servidor hace lo mismo al enviar).
+  if (pre?.veh && op.rubro === "auto" && op.vehiculos.some((x) => x.id === pre.veh)) op.vehiculos = op.vehiculos.map((x) => ({ ...x, def: x.id === pre.veh })).sort((a, b) => Number(b.def) - Number(a.def));
   // H-1b (P3) · Con un pre-estimado que ya venció no se abre una reserva normal como si nada: vuelve a su pantalla, que lo dice y deja pedirlo otra vez.
   if (u && sp.pre && !pre && (await solicitudVista(u.id, sp.pre))?.vencida) redirect(`/pre/${sp.pre}`);
   // 9n-4 · La visita de garantía a $0 (?warr=H-…): la pantalla no cobra ni pide tarjeta; el servidor vuelve a mirar que la garantía es suya y sigue libre.

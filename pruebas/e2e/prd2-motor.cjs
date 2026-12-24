@@ -27,12 +27,15 @@ const P = completarPasarela({
   async liberar(pi) { this.liberadas.push(pi); return this.yaCobrada.has(pi) ? { ok: false, codigo: 'ya_cobrado', cobrado: this.yaCobrada.get(pi) } : { ok: true }; },
   async devolver(pi, n, llave) { if (this.decir) return this.decir; const ya = this.devueltas.find((x) => x.llave === llave); if (!ya) this.devueltas.push({ pi, n, llave }); return { ok: true, id: `re_prd2_${llave}` }; },
 });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': {}, './devolucion-consulta': {} });
 const NOTA = cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') });
 const COMUN = cargar('apps/web/lib/encargos-comun.ts', { './nota-linea': NOTA });
 const vista = { on: false };
-const E = cargar('apps/web/lib/encargos.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './cobros': cobros, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'),
+// S-82 · Lo que devuelve solo, de verdad, con esta base y esta pasarela.
+const SOLA = cargar('apps/web/lib/devolucion-sola.ts', { './db': D, './cobros': cobros, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './dinero-comun': cargar('apps/web/lib/dinero-comun.ts'), './avisos': avisos, './dinero-alertas': alertas });
+const SALT = cargar('apps/web/lib/salida-tienda.ts', { './db': D, './cobros': cobros, './devolucion-sola': SOLA, './avisos': avisos });
+const E = cargar('apps/web/lib/encargos.ts', { './devolucion-sola': SOLA, './salida-tienda': SALT, './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './cobros': cobros, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'),
   './encargos-comun': COMUN, './vista-equipo': { soloLectura: () => vista.on }, './dinero-alertas': alertas });
 const medios = { mediosListos: () => true }, V = { ANCHOS: [320, 640, 1080, 1600], cifrasGuardadas: async () => ({}), clavesVariantes: () => [] }, borde = { encolarBorde: async () => [], purgarBordeYa() {} };
 const FP = cargar('apps/web/lib/fotos-privadas.ts', { './db': D, './medios': medios, './fotos-variantes': V, './borde': borde });
@@ -86,7 +89,7 @@ const no = async (p, hint) => { try { await p; return false; } catch (e) { retur
     ok(flag.enabled, 'productos.encargos está encendido en pruebas');
 
     console.log('7 y 9 · Plazos, cambio de hora y medianoche');
-    const pl = (t, fecha, hora, lead, tz = 'America/Denver') => E.plazos(enEl(t), { tz, fecha, hora, lead, responderH: 24 });
+    const pl = (t, fecha, hora, lead, tz = 'America/Denver') => E.plazos(enEl(t), { negocio: B, tz, fecha, hora, lead, responderH: 24 });
     let p = await pl('2027-03-01 12:00Z', '2027-03-15', '10:00', 2);
     ok(p.para === '2027-03-15T16:00:00.000Z' && p.prepFrom === '2027-03-13T17:00:00.000Z' && p.cancelUntil === p.prepFrom, `Denver, pasando al horario de verano: la preparación empieza a las 10 AM de allá (${p.prepFrom})`);
     ok(p.respondBy === '2027-03-02T12:00:00.000Z', 'contesta en 24 h');
@@ -168,7 +171,7 @@ const no = async (p, hint) => { try { await p; return false; } catch (e) { retur
     ok((await E.puedeCancelar(db, v.op, U)).puede && (await E.puedeCancelar(db, v.op, U2)) === null && !(await E.cancelarEncargo(U2, v.num, null)).ok, 'puede quien encargó; otra persona, no');
     const dos = await Promise.all([E.cancelarEncargo(U, v.num, 'otra'), E.cancelarEncargo(U, v.num, 'otra')]);
     const otra = await E.cancelarEncargo(U, v.num, 'otra');
-    ok(dos.every((x) => x.ok) && otra.ya && dev(v).length === 1 && dev(v)[0].n === 1000 && dev(v)[0].llave === `ccx-${v.op}` && (await pago(v)).ref === 1000, `tres toques: una sola devolución de todo (${dos.map((x) => x.devolucion?.e)})`);
+    ok(dos.every((x) => x.ok) && otra.ya && dev(v).length === 1 && dev(v)[0].n === 1000 && dev(v)[0].llave.startsWith(`ccx-${v.op}-p`) && (await pago(v)).ref === 1000, `tres toques: una sola devolución de todo (${dos.map((x) => x.devolucion?.e)})`);
     ok((await q1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'cancelled'`, [v.op])).n === 1, '… y un solo evento');
     const tarde = await crear(U, [pastel()]); await aceptar(tarde);
     await db.query(`set session_replication_role = replica; update operation_encargos set cancel_until = now() - interval '1 minute', prep_from = now() - interval '1 minute' where operation_id = ${tarde.op}; set session_replication_role = default`);
@@ -184,7 +187,7 @@ const no = async (p, hint) => { try { await p; return false; } catch (e) { retur
     const enc = await crear(U, [pastel()]); await aceptar(enc, false); P.yaCobrada.set(enc.pi, 1000);
     const re = await E.cancelarEncargo(U, enc.num, null);
     const al = await q1(`select (select n.action from money_alert_notes n where n.alert_id = a.id order by n.id desc limit 1) as x from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'cobrada:' || (select id::text from payments where operation_id = $1::bigint)`, [enc.op]);
-    ok(re.ok && re.devolucion.e === 'hecha' && dev(enc).length === 1 && (await pago(enc)).ref === 1000 && al?.x === 'resuelta_sola', 'resultó cobrada al soltar: se devuelve todo y la alerta se cierra sola');
+    ok(re.ok && re.devolucion.e === 'hecha' && dev(enc).length === 1 && (await pago(enc)).ref === 1000 && !al, 'resultó cobrada al soltar: se devuelve todo y el equipo no recibe nada (S-82)');
     // La captura se anota DESPUÉS de cancelar (el proceso que cobraba tardó): lo termina el barrido, una vez.
     const lento = await crear(U, [pastel()]); await aceptar(lento, false);
     await db.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), updated_at = now() - interval '5 minutes' where id = $1::bigint`, [lento.op]);
@@ -193,8 +196,8 @@ const no = async (p, hint) => { try { await p; return false; } catch (e) { retur
     ok(dev(lento).length === 1 && dev(lento)[0].n === 1000 && (await pago(lento)).ref === 1000, 'cancelado y cobrado sin devolver: el barrido lo termina una vez');
     // Sin respuesta de la pasarela: queda en camino, con su llave; el segundo toque la termina y no la repite.
     const red = await crear(U, [pastel()]); await aceptar(red); P.decir = { ok: false, codigo: 'red' };
-    const r2 = await E.cancelarEncargo(U, red.num, null); P.decir = null; const r3 = await E.cancelarEncargo(U, red.num, null);
-    ok(r2.devolucion.e === 'en_camino' && r3.devolucion.e === 'hecha' && dev(red).length === 1, 'sin respuesta: en camino; después, hecha una vez');
+    const r2 = await E.cancelarEncargo(U, red.num, null); P.decir = null; const r3 = await E.cancelarEncargo(U, red.num, null); for (const f of (await db.query(`select r.id::text as id from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.status = 'pending'`, [red.op])).rows) await cobros.ejecutarDevolucionPago(f.id, { barrido: true });
+    ok(r2.devolucion.e === 'en_camino' && ['en_camino', 'hecha'].includes(r3.devolucion.e) && dev(red).length === 1 && (await pago(red)).ref === 1000, 'sin respuesta: en camino; el barrido la termina, una vez');
     ok((await q1(`select count(*)::int as n from operations o join payments p on p.operation_id = o.id where o.business_id = $1 and o.status = 'cancelled' and p.status = 'captured'`, [B])).n === 0, 'ningún encargo cancelado se quedó con el dinero');
 
     console.log('4 y 5 · Quién ve el texto y la foto');

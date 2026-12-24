@@ -59,6 +59,8 @@ const LLAMAR = {
      palabras de otra cosa, y ni se atan ni se cuentan.
    « x2»: cuántas veces aparece en el archivo (una si no se dice). Una copia más, o una menos, es un fallo. */
 const LEGITIMAS = [
+  ["no son formas de un servicio: son las dos clases de cobro fuera de sesión (offsession_charges.kind) que frenan una fusión de cuentas", {
+    "apps/web/lib/datos/fusion-dinero.ts": ["sql:plan renta"] }],
   ["rótulos propios de la pantalla (lo que el dueño o el cliente lee de cada forma, con su explicación): al sumar una forma se suma aquí", {
     "apps/web/app/panel/Oficios.tsx": ["#formas=auto+hogar x2"], "apps/web/app/panel/Servicios.tsx": ["#KF=fiesta", "#KT=trans", "#KN=noche", "#KE=edu+ninos+deporte x3", "#KL=salud+pro x2"], "apps/web/lib/inscripciones-comun.ts": ["#FORMA=edu+ninos+deporte"],
     "apps/web/app/(app)/n/[id]/Pro.tsx": ["#meta=pro"], "apps/web/app/(app)/n/[id]/Salud.tsx": ["#meta=salud"], "apps/web/app/admin/Transacciones.tsx": ["obj:asiento priv caja cotiza=trans"],
@@ -76,7 +78,8 @@ const LEGITIMAS = [
     "apps/web/app/(app)/n/[id]/visita/Visita.tsx": ["arr:desde cotiza pres diag visita hora area", "arr:desde pres", "arr:diag desde cotiza", "arr:visita hora area pres", "arr:lav insp"],
     "apps/web/app/(app)/n/[id]/visita/page.tsx": ["arr:grua emer plan"], "apps/web/lib/visitas.ts": ["arr:grua emer plan"], "apps/web/lib/total-servicio.ts": ["arr:desde cotiza pres"],
     "apps/web/app/panel/Oficios.tsx": ["arr:fijo desde goma x4", "arr:desde hora area emer plan", "arr:fijo insp goma grua", "arr:fijo diag lav goma insp", "arr:visita fijo hora area pres"],
-    "apps/web/app/panel/acciones-oficios.ts": ["arr:fijo insp goma grua", "arr:desde cotiza pres", "arr:fijo diag lav goma insp", "arr:visita fijo hora area pres"],
+    "apps/web/lib/cita-cuenta-db.ts": ["sql:cotiza desde"],
+    "apps/web/app/panel/acciones-oficios.ts": ["arr:visita pres diag", "arr:fijo insp goma grua", "arr:desde cotiza pres", "arr:fijo diag lav goma insp", "arr:visita fijo hora area pres"],
     "apps/web/lib/estimados.ts": ["#EST_K x2"], "apps/web/lib/solicitudes-comun.ts": ["#SOL x2"], "apps/web/lib/oficios-texto.ts": ["#SIN_DESDE", "#CON_ESTIMADO x2", "arr:fijo desde goma"],
     "apps/web/lib/oficios.ts": ["arr:fijo desde goma", "arr:fijo desde", "arr:fijo area"], "apps/web/lib/solicitudes.ts": ["sql:diag visita x2"] }],
   ["qué formas se guardan como «desde» o pueden ir sin precio al crear la fila: un subconjunto", {

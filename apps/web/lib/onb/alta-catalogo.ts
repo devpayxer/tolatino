@@ -9,7 +9,7 @@ import { editorDe } from "@/lib/modulos-editor";
 import { tienePrecio, wPorPerfil, type Attrs } from "@/lib/oficios";
 import { limpiarBell, limpiarFe, limpiarFiesta, limpiarInsc, limpiarNoche, limpiarSP, limpiarTrans, rubroSvc } from "@/lib/servicios";
 import { permisoNombre, permisosDe } from "@/lib/permisos-negocio";
-import { POR_SUB, TOPE_ALTA, type AutoAlta, type Sigue } from "./alta-auto-comun";
+import { claveSug, POR_SUB, sinRepetir, TOPE_ALTA, type AutoAlta, type Sigue } from "./alta-auto-comun";
 import { PLANTILLA_MENSUAL } from "../visible-publico";
 
 /* CA-5 (plan docs/diseno/plan/catalogo-abierto.md, pieza CA-5 y cambios 1, 2, 16 y 18 de su revisión) · El alta del catálogo COMÚN: lo que hacía
@@ -70,15 +70,18 @@ export async function datosAltaCat(cat: string): Promise<AutoAlta | null> {
     `select s.id, s.name->>'es' as es, coalesce(nullif(s.name->>'en', ''), s.name->>'es') as en, p.family as familia, p.biz_fields as biz, p.ask->>'ubic' as ubic
        from subcategorias_vivas s join subcategory_profiles p on p.subcategory_id = s.id where s.category_id = $1 and ${SIN_ABOGADO("s.id")} order by s.sort, s.id`, [cat]);
   const T = await plantillasCat(cat, null, c);
-  return { cat, subs: S.rows, tpl: T.map((t) => ({ id: t.id, sub: t.sub, n: [t.name.es, t.name.en || t.name.es], k: t.k, dur: t.dur, mod: t.mod, u: t.unit, ...(t.permiso ? { permiso: [permisoNombre(t.permiso).es, permisoNombre(t.permiso).en] as [string, string] } : {}) })) };
+  return { cat, subs: S.rows, tpl: T.map((t) => ({ id: t.id, sub: t.sub, n: [t.name.es, t.name.en || t.name.es], k: t.k, dur: t.dur, mod: t.mod, u: t.unit, ...(t.mod === "svc" ? {} : { v: ventaTpl(t) }), ...(t.permiso ? { permiso: [permisoNombre(t.permiso).es, permisoNombre(t.permiso).en] as [string, string] } : {}) })) };
 }
 
-/* Los ids que se crean: SOLO de las plantillas leídas de la base (los demás se ignoran); sin lista, los primeros POR_SUB de cada subcategoría. El tope
+const ventaTpl = (t: TplCat) => (t.mod === "svc" ? "" : `${t.unit ?? ""},${t.sk ?? ""},${t.reglas.tienda ? 1 : 0}`);
+const claveTpl = (t: TplCat) => claveSug(t.name.es, t.mod, t.k, !!t.permiso, ventaTpl(t));
+/* Los ids que se crean, sin repetir el mismo servicio de dos subcategorías (BEL-22): SOLO de las plantillas leídas de la base (los demás se ignoran); sin lista, los primeros POR_SUB de cada subcategoría. El tope
    (TOPE_ALTA) lo pone quien crea las filas, contando solo las que su motor admite. */
 export function pedidasDe(T: readonly TplCat[], subs: readonly string[], tpls: unknown): string[] {
-  const porId = new Set(T.map((t) => t.id));
-  return (Array.isArray(tpls) ? [...new Set(tpls.map(String))].filter((i) => ID.test(i) && porId.has(i))
-    : subs.flatMap((s) => T.filter((t) => t.sub === s).filter((t) => !t.permiso).slice(0, POR_SUB).map((t) => t.id))); // CA-7a · lo que pide permiso no sale marcado de fábrica
+  const porId = new Map(T.map((t) => [t.id, t]));
+  if (Array.isArray(tpls)) return sinRepetir([...new Set(tpls.map(String))].filter((i) => ID.test(i) && porId.has(i)), (i) => claveTpl(porId.get(i)!));
+  const U = sinRepetir(subs.flatMap((s) => T.filter((t) => t.sub === s)), claveTpl);
+  return (subs.flatMap((s) => U.filter((t) => t.sub === s).filter((t) => !t.permiso).slice(0, POR_SUB).map((t) => t.id))); // CA-7a · lo que pide permiso no sale marcado de fábrica
 }
 
 /* Auto y Hogar (oficios): dónde se hace según el perfil (wPorPerfil); la grúa se llama. La misma regla del alta de Auto. */
@@ -125,6 +128,8 @@ export function motorSvc(cat: string, p: Perfil | undefined, op: string, k: stri
   return null;
 }
 
+/* AUT-66 · El mismo nombre no crea dos servicios: se compara sin tildes, mayúsculas ni espacios de más. */
+export const nombreIgual = (t: unknown) => String(t ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 export type FilaCat = { sub: string; tpl: string | null; mod: Modulo; name: Bi; desc: Bi; k: string | null; dur: number | null; a: Attrs; unit: string | null; sk: string | null; reglas?: ReglasTpl; secc?: Bi /* H-2 (pieza 4) · solo Hogar: la sección de su plantilla */;
   alcohol?: { clase: string; ml: number; abv: number | null } }; // solo lo pone el editor de alcohol
 /* Inserta las filas: una sección por (módulo, subcategoría) que tiene filas, después de las que ya haya; todas sin precio y sin vender. En Hogar, la de su plantilla
@@ -201,8 +206,12 @@ export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number
   // lo que escribió se queda como hoy: en category_attrs.items (JSON), con el precio que puso; nunca una fila de tienda a $0 sin dónde ponerle precio.
   const modC: Modulo | null = k0 && (m?.mods ?? []).includes("svc") ? "svc" : editorDe(x.cat);
   const sueltos = modC ? [] : x.cust.slice(0, TOPE_ALTA - filas.length).map((cu) => ({ name: cu.n, ne: cu.n, price: Number(cu.p) || 0, unit: "fijo", dur: 0, desc: "" }));
+  const yaEsta = new Set(filas.flatMap((f) => [nombreIgual(f.name.es), nombreIgual(f.name.en)]));
   for (const cu of sub0 && modC ? x.cust : []) {
     if (filas.length >= TOPE_ALTA) break;
+    const nm = nombreIgual(cu.n);
+    if (yaEsta.has(nm)) continue; // AUT-66
+    yaEsta.add(nm);
     const v = modC === "svc" ? motorSvc(x.cat, p0, x.op, k0!, {}) : null;
     filas.push({ sub: sub0!, tpl: null, mod: modC!, name: { es: cu.n, en: "" }, desc: { es: "", en: "" }, k: v?.k ?? null, dur: v ? 30 : null, a: v?.a ?? {}, unit: modC === "svc" ? null : "u", sk: null });
   }
@@ -231,10 +240,13 @@ export async function sigueCatalogo(negocio: string, c: Q = db()): Promise<Sigue
        from items i join businesses b on b.id = i.business_id
       where i.business_id = $1 and i.removed_at is null and (not i.is_extra or i.svc_kind = 'extra') and (i.template_id is not null or i.subcategory_id is not null) and i.module in ('svc', 'menu', 'shop')`, [negocio])).rows
     .filter((i) => i.mod === "svc" || i.mod === editorDe(i.cat));
-  if (!I.length) return [];
+  // 24 dic · Hogar va a la casa del cliente: se le pide su punto en el mapa (como a Auto cuando va a domicilio).
+  const h = (await c.query<{ punto: boolean }>(`select b.geo is not null as punto from businesses b where b.id = $1 and b.category_id = 'NEG-HOGAR'`, [negocio])).rows[0];
+  const punto: Sigue[] = h ? [{ k: "punto", dom: "hogar", href: `/panel/${negocio}/pagina/dir`, ok: h.punto }] : [];
+  if (!I.length) return punto;
   const sin = I.filter((i) => (i.mod === "svc" ? !tienePrecio(i.cat, i.k, i.cents, i.dur, i.a, i.gratis) : i.cents <= 0));
   const mod = (sin[0] ?? I[0])!.mod, base = `/panel/${negocio}/vendes`;
-  return [{ k: "precio", ok: sin.length === 0, n: sin.length, href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }];
+  return [{ k: "precio", ok: sin.length === 0, n: sin.length, href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }, ...punto];
 }
 
 /* ── Panel · «Sugeridos para tu negocio» de una categoría encendida que no usa oficios (Auto y Hogar tienen Oficios.tsx) ── */
@@ -255,9 +267,12 @@ export async function sugeridosPanel(negocio: string, mod: Modulo, c: Q = db()):
        from items where business_id = $1 and module = $2 and removed_at is null and (not is_extra or svc_kind = 'extra') and (template_id is not null or subcategory_id is not null)`, [negocio, mod])).rows;
   const sinPrecio = I.filter((i) => (mod === "svc" ? !tienePrecio(b.cat, i.k, i.cents, i.dur, i.a) : i.cents <= 0)).map((i) => i.id);
   if (!on && !sinPrecio.length) return null;
+  // BEL-22 · Lo que ya tiene por una especialidad no se le vuelve a sugerir por la otra.
+  const suyas = new Set(I.map((i) => i.tpl).filter((x): x is string => !!x)), claves = new Set([...T, ...A].filter((t) => suyas.has(t.id)).map(claveTpl));
+  const tiene = [...new Set([...suyas, ...[...T, ...A].filter((t) => claves.has(claveTpl(t))).map((t) => t.id)])];
   return { espec: vivas.map((v) => ({ id: v.id, name: { es: v.name.es, en: v.name.en || v.name.es } })), sug: T.map((t) => ({ id: t.id, sub: t.sub, name: bi(t.name), k: t.k, dur: t.dur, unit: t.unit, edad: t.reglas.edad, tienda: t.reglas.tienda, ebt: t.reglas.ebt })),
     alc: A.map((t) => ({ id: t.id, sub: t.sub, name: bi(t.name), clase: t.alc! })),
-    tiene: [...new Set(I.map((i) => i.tpl).filter((x): x is string => !!x))], sinPrecio };
+    tiene, sinPrecio };
 }
 
 /* Agrega un sugerido desde el panel (dentro de la transacción de la acción): la plantilla tiene que venir de la base, encendida, del módulo pedido y de una

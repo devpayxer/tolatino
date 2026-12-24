@@ -1,10 +1,10 @@
 "use server";
 /* Visitas, pruebas de manejo, citas, precalificaciones y ofertas desde el panel (4ie · fase4-iglesias-inmuebles-autos.md §4ie): Confirmar ·
-   Otra hora · No se puede; Pasó · No vino; cancelar una confirmada con motivo. Miembro activo con acceso a «Hoy y pedidos» (parte ord) de un
+   Otra hora · No se puede; Pasó · No vino; proponer otra hora a una confirmada y retirarla; cancelar una confirmada con motivo. Miembro activo con acceso a «Hoy y pedidos» (parte ord) de un
    negocio de Bienes Raíces o Venta de Autos. El servidor decide todo (lib/visitas-inm.ts). Nada se cobra. */
 import { mismoOrigen } from "@/lib/cuenta";
 import { accesoPanel } from "@/lib/panel";
-import { cancelarVisita, marcarVisita, responderVisita, type PasoVis } from "@/lib/visitas-inm";
+import { cancelarVisita, marcarVisita, proponerVisita, responderVisita, retirarVisita, type PasoVis } from "@/lib/visitas-inm";
 import type { Res } from "./acciones";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
@@ -19,6 +19,14 @@ export async function visResponder(id: string, numero: string, paso: PasoVis, al
   const a = await entrar(id); if (!a) return SIN_ACCESO;
   if (!["confirmar", "otra", "nopuede"].includes(paso)) return no("Ese paso no existe.", "That step does not exist.");
   return r2(await responderVisita(a.negocio.id, String(numero ?? ""), paso, a.yo.id, alt == null ? undefined : String(alt)));
+}
+export async function visProponer(id: string, numero: string, hora: string): Promise<Res> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  return r2(await proponerVisita(a.negocio.id, String(numero ?? ""), String(hora ?? ""), a.yo.id));
+}
+export async function visRetirar(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  return r2(await retirarVisita(a.negocio.id, String(numero ?? ""), a.yo.id));
 }
 export async function visMarcar(id: string, numero: string, que: "paso" | "no_vino"): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;

@@ -3,13 +3,16 @@
    está el carro, luego qué pasa en opciones grandes, el vehículo, el destino solo si es remolque, cuántos pueden ir y el precio de salida ANTES de pedir; como
    AAA, los tipos de auxilio (remolque, ponchadura, sin gasolina, paso de corriente, abrir el carro). La línea del 911 va siempre arriba y nunca se suaviza.
    Una urgencia de Auto es ahora (sin «para cuándo» ni «cómo entrar»). Hoy no se cobra nada. Compuesto con el sistema de diseño. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import type { ParaLlamar } from "@/lib/solicitudes";
 import { alcanceEmergencia, llamarDirecto, pedirEmergencia, type AlcanceEm } from "./acciones";
+import { PrecioCambio, rangoSalida } from "./PrecioCambio";
+import type { PrecioCambio as Precio } from "@/lib/urgencia-ronda";
 import { BarraLlamar, LlamaDirecto } from "./LlamaDirecto";
 import { LugarCarro } from "../../_dir/LugarCarro";
 import { uuid } from "@/lib/uuid";
@@ -21,7 +24,6 @@ type N = "Icon" | "Button" | "Chip";
 const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
-const dinero = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 type Bi = { es: string; en: string };
 
 export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, dirs, vehiculos }: { tipos: { ek: string; t: Bi }[]; es: boolean; yo: boolean; desde: string | null; ek0: string | null; linea911: Bi; telefono: string | null;
@@ -36,6 +38,9 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
 
   // Cuántos llegan depende del punto: al elegir o cambiar el lugar (la referencia no cuenta) se pregunta al servidor, con una espera corta y descartando respuestas viejas.
   const llave = lugar ? JSON.stringify("dir" in lugar ? { d: lugar.dir } : { s: lugar.street, z: lugar.zip, p: lugar.pin ?? null }) : "";
+  // La salida subió desde que la vio: el rango de ahora, hasta que diga que sí o que no. Es de ese tipo y de ese lugar; con «Ahora no» se pregunta otra vez cuántos llegan.
+  const [cambio, setCambio] = useState<Precio | null>(null), [vez, setVez] = useState(0);
+  useEffect(() => setCambio(null), [ek, llave]);
   const lugarRef = useRef(lugar); lugarRef.current = lugar;
   useEffect(() => {
     const mio = ++turno.current;
@@ -49,7 +54,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
       if (r.ok) setAlcance(r.por); else setErrLugar(es ? r.msg.es : r.msg.en);
     }, 400);
     return () => clearTimeout(t);
-  }, [llave, yo, es]);
+  }, [llave, yo, es, vez]);
 
   const o = alcance?.find((x) => x.ek === ek) ?? null, nadie = !!o && !o.n;
   // Ningún Pro llega para lo que eligió: a quién llamar (se pregunta al servidor con el mismo lugar). `tope`: la lista que vino con el «no» al pedir.
@@ -61,29 +66,30 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
   }, [nadie, ek, llave]);
   const miss = [!lugar ? E2("Dinos dónde está tu carro", "Tell us where your car is") : null, !ek ? E2("Elige qué pasa", "Pick what is going on") : null,
     lugar && ek && errLugar ? errLugar : null, lugar && ek && !errLugar && buscando ? E2("Buscando quién llega…", "Finding who can reach you…") : null, lugar && ek && nadie ? E2("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now.") : null].filter(Boolean) as string[];
-  const rango = o?.n ? (o.lo === o.hi ? dinero(o.lo) : `${dinero(o.lo)}–${dinero(o.hi)}`) : "";
+  // El rango exacto, con sus centavos: es lo más que puede acabar pagando sin decir que sí otra vez.
+  const rango = cambio ? rangoSalida(cambio) : o?.n ? rangoSalida(o) : "";
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 3) return;
     if (!yo) return entrar();
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("request", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
-  const enviar = async () => {
+  const enviar = async (si?: Precio) => {
     if (!yo) return entrar();
     if (miss.length || ocupado || !ek || !lugar) return;
     setOcupado(true); setError(null); setTope([]);
-    const r = await pedirEmergencia({ ek, nota, fotos: fotos.map((f) => f.id), clave: clave.current, lugar, veh, dest: ek === "u:grua" ? dest : null }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." }, llamar: [] }));
+    const r = await pedirEmergencia({ ek, nota, fotos: fotos.map((f) => f.id), clave: clave.current, lugar, veh, dest: ek === "u:grua" ? dest : null, visto: si ?? (o?.n ? { lo: o.lo, hi: o.hi } : null) }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." }, llamar: [] }));
     setOcupado(false);
-    if (r.ok) router.push(`/pre/${r.numero}`); else { setError(es ? r.msg.es : r.msg.en); setTope(r.llamar ?? []); }
+    if (r.ok) router.push(`/pre/${r.numero}`); else if ("precio" in r && r.precio) setCambio(r.precio); else { setCambio(null); setError(es ? r.msg.es : r.msg.en); setTope(r.llamar ?? []); }
   };
   const como = [E2("Se manda a los negocios Pro 24/7 que llegan a donde está tu carro.", "It goes to the Pro 24/7 businesses that can reach your car."),
     E2("El primero que acepta, va. Ves su nombre, su precio de salida y cuándo llega.", "The first to accept comes. You see their name, call-out price and arrival time."),
     E2("Hoy no se cobra nada. Le pagas al negocio al terminar, al precio de salida que ves antes de pedir.", "Nothing is charged now. You pay the business when the job is done, at the call-out price you see before requesting.")];
-  const barra = nadie && !errLugar && !buscando && llamar.length && !tope.length ? <BarraLlamar es={es} t={E2("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now.")} /> : (
+  const barra = cambio ? <PrecioCambio p={cambio} es={es} ocupado={ocupado} onSi={() => void enviar(cambio)} onNo={() => { setCambio(null); setVez((x) => x + 1); }} /> : nadie && !errLugar && !buscando && llamar.length && !tope.length ? <BarraLlamar es={es} t={E2("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now.")} /> : (
     <div className="flex flex-col gap-2">
       {miss.length > 0 && <div data-pieza="falta" className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}
       <div className="flex items-center justify-between gap-2"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-open-text">{E2("HOY NO SE COBRA NADA", "NOTHING IS CHARGED NOW")}</span></div>
-      <div className="grid"><Button block variant="danger" icon="warning" disabled={miss.length > 0 || ocupado} onClick={enviar}>{ocupado ? E2("Enviando…", "Sending…") : E2("Pedir ayuda ahora", "Get help now")}</Button></div>
+      <div className="grid"><Button block variant="danger" icon="warning" disabled={miss.length > 0 || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : E2("Pedir ayuda ahora", "Get help now")}</Button></div>
     </div>
   );
   return (
@@ -94,7 +100,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{E2("SE MANDA A LOS PRO 24/7 QUE LLEGAN A DONDE ESTÁS", "SENT TO THE PRO 24/7 BUSINESSES THAT CAN REACH YOU")}</div></div>
       </div>
       <div className="mx-auto flex max-w-[620px] flex-col gap-3 px-4 pt-4">
-        <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.09] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{es ? linea911.es : linea911.en}</span></div>
+        <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.06] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{es ? linea911.es : linea911.en}</span></div>
         <LugarCarro es={es} dirs={dirs} valor={lugar} onValor={setLugar} onEntrar={yo ? undefined : entrar} error={errLugar ?? undefined} ayuda={{ es: "La ayuda va a donde está tu carro. Elige una dirección tuya o escribe otra.", en: "Help comes to where your car is. Pick one of your addresses or type another." }} />
         <div className={`flex flex-col gap-4 p-4 ${caja}`}>
           <div><div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("¿Qué pasa?", "What is going on?")}</div>
@@ -134,7 +140,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
           <div className={K}>{E2("CÓMO FUNCIONA", "HOW IT WORKS")}</div>
           <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
         </div>
-        {error && <div role="alert" data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} data-pieza="error-envio" className="rounded-[14px] bg-danger/[.06] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <LlamaDirecto L={tope} es={es} />
         <div className="hidden lg:block">{barra}</div>
       </div>

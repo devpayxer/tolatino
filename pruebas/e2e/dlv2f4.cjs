@@ -1,4 +1,5 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const OUT = ENT.S + '/cap/', B = ENT.B, BIZ = 'sabor-dominicano', P = '/panel/' + BIZ;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"')}"`).toString().trim();
@@ -38,9 +39,9 @@ const op = (n, c) => sql(`select ${c} from operations where number='${n}'`);
   await entrar(m, '5705550122');
   await m.goto(B + `/n/${BIZ}?tab=menu`); await m.evaluate(() => { localStorage.removeItem('tl-carrito-v1'); localStorage.removeItem('tl-modo-v1'); }); await m.reload();
   const tabs = await vis(m.getByRole('tablist').filter({ hasText: 'Delivery' }));
-  ok(!!tabs && (await tabs.innerText()).includes('Delivery') && (await tabs.innerText()).includes('Pickup'), 'menú: Delivery / Pickup');
+  ok(!!tabs && (await tabs.innerText()).includes('Delivery') && (await tabs.innerText()).includes('Recoger'), 'menú: Delivery / Recoger');
   ok(!!(await vis(m.getByText(/^LLEGA ENTRE/))), 'delivery primero: «LLEGA ENTRE …»');
-  ok(!!(await vis(m.getByText('SOLO PICKUP'))), 'la Limonada dice SOLO PICKUP');
+  ok(!!(await vis(m.getByText('SOLO RECOGER'))), 'la Limonada dice SOLO RECOGER');
   // Mínimo de delivery: con Tostones ($5) no alcanza
   await (await vis(m.locator('[aria-label="Agregar"]').nth(0))) && null;
   await m.evaluate(() => localStorage.setItem('tl-carrito-v1', JSON.stringify({ 'sabor-dominicano': { at: Date.now(), lines: [{ id: '9', ch: {}, q: 1, nt: '', k: {} }] } })));
@@ -135,9 +136,9 @@ const op = (n, c) => sql(`select ${c} from operations where number='${n}'`);
   await m.goto(B + `/n/${BIZ}?tab=menu`); await m.locator('[data-screen-label="Ficha · barra del pedido"]').click().catch(() => {});
   await m.evaluate(() => localStorage.setItem('tl-carrito-v1', JSON.stringify({ 'sabor-dominicano': { at: Date.now(), lines: [{ id: '7', ch: {}, q: 2, nt: '', k: {} }] } })));
   await m.reload(); await m.locator('[data-screen-label="Ficha · barra del pedido"]').click();
-  await cart.getByText('No llega a tu dirección').waitFor(); ok(await cart.getByText(/lleva hasta 3 mi\. Pide pickup\./).isVisible(), 'fuera de la zona: «No llega a tu dirección»');
+  await cart.getByText('No llega a tu dirección').waitFor(); ok(await cart.getByText(/lleva hasta 3 mi\. Pide para recoger\./).isVisible(), 'fuera de la zona: «No llega a tu dirección»');
   // Cambia a Pickup y se puede
-  await cart.getByRole('tab', { name: 'Pickup' }).click(); await cart.getByText(/^Ir a pagar · \$29\.68$/).waitFor(); ok(true, 'cambiando a Pickup se puede pedir (sin envío)');
+  await cart.getByRole('tab', { name: 'Recoger' }).click(); await cart.getByText(/^Ir a pagar · \$29\.68$/).waitFor(); ok(true, 'cambiando a Recoger se puede pedir (sin envío)');
   sql(`update user_addresses set is_default = false where user_id=${MARISOL} and removed_at is null`);
   sql(`update user_addresses set is_default = true where user_id=${MARISOL} and removed_at is null and label = 'casa'`);
   ok(err.length === 0, 'sin errores en consola: ' + err.join(' | '));

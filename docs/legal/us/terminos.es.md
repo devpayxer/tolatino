@@ -6,7 +6,7 @@ Las reglas para usar To'Latino, en palabras claras. Si tienes un negocio en To'L
 
 ## Lo que cambió
 - Primera versión de los Términos de uso.
-- Corregido (23 dic): To'Latino abre en cinco ciudades, no solo en Hazleton.
+- Corregido (23 dic): To'Latino abre en cinco ciudades, no solo en Hazleton; qué pasa al borrar tu cuenta.
 
 ## Quiénes somos
 To'Latino es una plataforma para encontrar negocios, pedir, reservar, comprar boletos y participar en la comunidad de tu ciudad. Abre en cinco
@@ -24,8 +24,8 @@ Al usar To'Latino aceptas estos Términos y la [Privacidad](/privacidad). Si no 
 - Para entrar a la Comunidad nos dices que tienes 18 años o más. No pedimos tu fecha de nacimiento. [pendiente: la edad mínima para tener una
   cuenta, a confirmar con el abogado.]
 - Nunca te pedimos tu estatus migratorio ni tu número de seguro social.
-- Puedes borrar tu cuenta cuando quieras en Mi cuenta › Ajustes › Borrar mi cuenta. Se borra del todo a los 30 días; si entras antes, se
-  cancela. Lo que pasa con cada dato está en la [Privacidad](/privacidad).
+- Puedes borrar tu cuenta cuando quieras en Mi cuenta › Ajustes › Borrar mi cuenta. Se borra a los 30 días; si la pediste tú y
+  entras antes, el borrado se cancela. Lo que la ley o el dinero piden guardar queda sin tu nombre ni tu teléfono. Lo que pasa con cada dato está en la [Privacidad](/privacidad).
 
 ## Lo que hace To'Latino y lo que hace cada negocio
 - To'Latino muestra los negocios y te ayuda a pedir, reservar o pagar. **Cada negocio** es quien vende, presta el servicio y responde por lo que

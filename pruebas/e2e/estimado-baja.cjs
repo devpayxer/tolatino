@@ -1,7 +1,7 @@
 // 23 dic (fallos de Hogar y Auto, D-1 y R16) · «Lo final» se guarda todo o nada, con la acción real del panel (acciones-estimado › finalAjustar) y los avisos reales, sin servidor:
 //   1. Tres líneas con la segunda mala (pasa lo aprobado, no aprobada, de otra cita, monto que no es número): no se guarda ninguna, sin evento, sin auditoría y sin aviso.
 //   2. La misma línea repetida, dicho que no.   3. Bien: guarda todas, un evento, una auditoría y un aviso con el total de antes y el de ahora, ES e inglés.
-//   4. Guardar lo mismo no avisa; subir hasta lo aprobado, tampoco.   5. Dos ajustes a la vez quedan los dos y cada aviso dice su total.   6. Sin permiso o con la cita cerrada, no.
+//   4. Guardar lo mismo no avisa; bajar y volver a subir (hasta lo aprobado) sí, con su propio aviso.   5. Dos ajustes a la vez quedan los dos y cada aviso dice su total.   6. Sin permiso o con la cita cerrada, no.
 const { panelAcciones } = require('../lib/panel-acciones.cjs');
 let checks = 0, fallas = 0;
 const ok = (c, m) => { checks++; if (!c) fallas++; console.log(`  ${c ? '✓' : '✗'} ${m}`); };
@@ -23,7 +23,7 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
   const finales = async (x) => (await db.query(`select final_cents as f from estimate_lines where operation_id = $1::bigint order by sort`, [x.id])).rows.map((r) => r.f);
   const eventos = async (x) => (await db.query(`select note->>'es' as t from operation_events where operation_id = $1::bigint and kind = 'final_adjusted' order by id`, [x.id])).rows.map((r) => r.t);
   const auditadas = async (n, x) => Number((await q1(`select count(*)::int as n from audit_entries where action = 'cita.lo_final' and target_id = $1 and after->>'cita' = $2`, [n.id, x.num])).n);
-  const avisos = async (x) => (await db.query(`select title, body, href from notifications where tpl = 'est_baja' and ref_id = $1 order by id`, [x.num])).rows;
+  const avisos = async (x, tpl = 'est_baja') => (await db.query(`select title, body, href from notifications where tpl = $2 and ref_id = $1 order by id`, [x.num, tpl])).rows;
   const nada = async (n, x, m) => igual([await finales(x), await eventos(x), await auditadas(n, x), (await avisos(x)).length], [[null, null, null, null], [], 0, 0], m);
   const dice = (r, re, m) => ok(r?.ok === false && re.test(r.mensaje?.es ?? '') && !!r.mensaje?.en, `${m} («${r?.mensaje?.es}»)`);
   try {
@@ -50,6 +50,9 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
       igual([av.length, av[0]?.title, av[0]?.body, av[0]?.href], [1, 'Bajó tu precio final', 'Taller EB bajó el total de tu cita de $200 a $120. No tienes que hacer nada.', `/cita/${x.num}`], 'un aviso con el total de antes y el de ahora');
       ok((await guardar(x, { [a]: 5000, [b]: 6000, [c]: 1000 })).ok && (await avisos(x)).length === 1, 'guardar lo mismo otra vez no avisa');
       ok((await guardar(x, { [a]: 10000, [b]: 6000, [c]: 4000 })).ok && (await avisos(x)).length === 1, 'volver a lo aprobado no dice que bajó');
+      const su = await avisos(x, 'est_sube');
+      igual([su.length, su[0]?.title, su[0]?.body, su[0]?.href], [1, 'Subió tu precio final', 'Taller EB lo había bajado y ahora tu total pasa de $120 a $200. Sigue sin pasar de lo que aprobaste.', `/cita/${x.num}`], 'dice que subió, con los dos totales');
+      ok((await guardar(x, { [a]: 10000, [b]: 6000, [c]: 4000 })).ok && (await avisos(x, 'est_sube')).length === 1, 'guardar lo mismo no lo repite');
       igual((await eventos(x)).at(-1), 'Lo final quedó como lo aprobado', 'y el evento lo dice');
       ok((await guardar(x, { [a]: 5000 })).ok && (await avisos(x)).length === 2, 'otra rebaja de verdad: otro aviso');
 
@@ -61,6 +64,8 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
       console.log(`${rubro} · 6 · Quién y cuándo`);
       const en = await cita(n, eng, rubro); await guardar(en, { [en.L[0]]: 5000 });
       igual((await avisos(en))[0]?.body, 'Taller EB lowered your booking total from $200 to $150. There is nothing you need to do.', 'en inglés para quien usa inglés');
+      await guardar(en, { [en.L[0]]: 7000 });
+      igual((await avisos(en, 'est_sube'))[0]?.body, 'Taller EB had lowered it and now your total goes from $150 to $170. It is still no more than what you approved.', 'y si sube una parte, también');
       const cerrada = await cita(n, cli, rubro); await db.query(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where id = $1::bigint`, [cerrada.id]);
       dice(await guardar(cerrada, { [cerrada.L[0]]: 5000 }), /ya cambió/, 'con la cita cerrada');
       const nueva = await cita(n, cli, rubro), ajena = await negocio(cat);
