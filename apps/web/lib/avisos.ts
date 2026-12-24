@@ -1,4 +1,5 @@
 import "server-only";
+import { neutroDe } from "./aviso-neutro";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
 import { MODO_SMS } from "./entorno";
@@ -60,8 +61,11 @@ async function enBajaSms(tel: string): Promise<boolean> {
 /* 18 dic (0483) · grupo: el aviso de la Comunidad agrupado (lib/avisos-comunidad.ts): se anota con su grupo y quiénes van, y los anteriores del mismo grupo
    sin leer quedan unidos a este (leídos y vistos, merged_into: no salen ni cuentan; nada se borra; lo une lib/avisos-comunidad.ts). sinPush: solo a la campana (el Me gusta que no es el
    primero del grupo, o el tope de push por hora de la Comunidad). */
-export async function avisar(userId: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; sinSms?: boolean; actor?: string | null; unaVez?: string; sinPush?: boolean; grupo?: { key: string; actores: string[] } } = {}): Promise<boolean | undefined> {
+export async function avisar(userId: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; sinSms?: boolean; actor?: string | null; unaVez?: string; sinPush?: boolean; grupo?: { key: string; actores: string[] }; negocio?: string } = {}): Promise<boolean | undefined> {
   try {
+    // Seguridad · S-97 · El aviso de un mensaje: neutro según la categoría del negocio (lib/aviso-neutro.ts), sin ninguna variable.
+    const nt = await neutroDe(tpl, o.negocio);
+    if (nt) { tpl = nt.tpl; v = {}; o = { ...o, sinSms: o.sinSms || nt.sinSms }; }
     const r = (await db().query<{ grp: string; pref: string | null; sms: boolean; sms_mode: string; push: boolean; enlace: boolean; title: { es: string; en: string }; body: { es: string; en: string }; lang: string; phone: string; prefs: Record<string, boolean>; city: string | null; tz: string; silencio: boolean; pn: number }>(
       `select tp.grp, tp.pref, tp.sms, tp.sms_mode, tp.push, tp.sms_enlace as enlace, tp.title, case when $4 then coalesce(tp.body_plazo, tp.body) else tp.body end as body, u.lang, u.phone, u.notif_prefs as prefs, u.home_city_id as city, coalesce(c.timezone, 'America/New_York') as tz,
               extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21 as silencio,

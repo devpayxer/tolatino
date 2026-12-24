@@ -23,6 +23,8 @@ Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisi�
   los dos: lo escrito y las fotos. Un mes antes te avisamos y la conversación dice el día. Si alguno escribe antes, se queda y la cuenta
   empieza otra vez. No se borra mientras haya una cita, un pedido, una ayuda o un reporte abierto. Con los demás negocios, los mensajes se
   quedan hasta que borras tu cuenta.
+- **El aviso de un mensaje con un consultorio** (Doctores) dice solo «Tienes un mensaje en To'Latino», para ti y para el consultorio. Con quién es y
+  qué dice, lo ves al abrirlo.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -114,6 +116,8 @@ promete nada; la IA solo ve la página del negocio y esta conversación.
   both sides: the text and the photos. One month before, we notify you and the conversation shows the day. If either of you writes first, it
   stays and the count starts again. It is not deleted while a visit, an order, a help request or a report is open. With other businesses,
   messages stay until you delete your account.
+- **The notification for a message with a health office** (Doctors) only says “You have a message on To'Latino”, for you and for the office. You see who it is
+  and what it says when you open it.
 
 ### What happens in each case
 | Case | What happens |

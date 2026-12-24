@@ -224,7 +224,7 @@ async function avisarEquipo(negocio: string, v: Record<string, string | { es: st
   const { avisar } = await import("./avisos");
   const L = (await db().query<{ id: string }>(
     `select distinct user_id::text as id from equipo_hoy where business_id = $1 and partes && array['all', 'msg']::text[]`, [negocio])).rows;
-  for (const u of L) await avisar(u.id, "biz_msg", v, { href: `/panel/${negocio}/mensajes?det=msg:${threadId}`, ref: ["chat", threadId] });
+  for (const u of L) await avisar(u.id, "biz_msg", v, { href: `/panel/${negocio}/mensajes?det=msg:${threadId}`, ref: ["chat", threadId], negocio });
 }
 
 /* ── Negocio ── */
@@ -299,7 +299,7 @@ export async function enviarNegocio(negocio: string, nombreNegocio: string, user
   if (!r) return no("No encontramos esa conversación.", "We could not find that conversation.");
   if (r.unread === 0) {
     const { avisar } = await import("./avisos");
-    await avisar(r.user, "msg_user", { negocio: nombreNegocio, texto: corto(L.t || FOTO_TXT).slice(0, 80) }, { href: `/cuenta/mensajes/${negocio}`, ref: ["chat", r.id] }).catch(() => undefined);
+    await avisar(r.user, "msg_user", { negocio: nombreNegocio, texto: corto(L.t || FOTO_TXT).slice(0, 80) }, { href: `/cuenta/mensajes/${negocio}`, ref: ["chat", r.id], negocio }).catch(() => undefined);
   }
   return { ok: true, id: r.id, tapado: L.tapado, revision: r.revision };
 }
@@ -378,6 +378,6 @@ export async function avisarFotoAprobada(media: string, staffId: string): Promis
   if (x.de === "user") await avisarEquipo(x.biz, { cliente: x.cliente ?? { es: "Un cliente", en: "A customer" }, texto: FOTO_TXT }, x.tid);
   else if (x.de === "business") {
     const { avisar } = await import("./avisos");
-    await avisar(x.user, "msg_user", { negocio: x.negocio, texto: FOTO_TXT }, { href: `/cuenta/mensajes/${x.biz}`, ref: ["chat", x.tid] });
+    await avisar(x.user, "msg_user", { negocio: x.negocio, texto: FOTO_TXT }, { href: `/cuenta/mensajes/${x.biz}`, ref: ["chat", x.tid], negocio: x.biz });
   }
 }
