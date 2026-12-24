@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import type { CosaD } from "./derechos-comun";
-import { retenidoPor, SOLO_AVISO } from "./derechos-retencion";
+import { candadoCosas, retenidoPor, SOLO_AVISO } from "./derechos-retencion";
 
 /* 24 dic (carril Confianza, pieza 2) · Ocultar una foto señalada y volver a mostrar lo señalado: el único camino que suelta la marca (el equipo y el barrido).
    Vuelve SOLO lo que oculta un aviso y nada más: con otra causa, o si lo retiene otro aviso, sigue oculto. */
@@ -49,10 +49,13 @@ async function reponer(c: PoolClient, x: Pick<Señalado, "kind" | "target_id" | 
   }
   return r > 0;
 }
+/* Al volver a mostrar se tocan también las cuentas y los filtros del negocio: dos avisos a la vez van por los negocios en el mismo orden. */
+const enOrden = <T extends Señalado>(L: T[]): T[] => { const k = (x: T) => `${x.business_id ?? ""}|${x.kind}|${x.target_id}`; return [...L].sort((a, b) => (k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0)); };
 /* Suelta la marca y vuelve a mostrar. `vuelven`: se ven otra vez. `siguen`: siguen ocultas, por otra causa o por otro aviso. */
 export async function volverAMostrar(c: PoolClient, L: Señalado[], por: { why: "contra" | "retirado" | "error"; staff: string | null }): Promise<{ vuelven: string[]; siguen: string[] }> {
   const vuelven: string[] = [], siguen: string[] = [];
-  for (const x of L) {
+  await candadoCosas(c, L);
+  for (const x of enOrden(L)) {
     const s = await c.query(`update dmca_items set status = 'restored', held = false, released_at = now(), released_by = $2, release_why = $3 where id = $1::bigint and status = 'hidden' and held`, [x.id, por.staff, por.why]);
     if (!s.rowCount) continue;
     if (await reponer(c, x)) vuelven.push(x.id);
@@ -63,9 +66,10 @@ export async function volverAMostrar(c: PoolClient, L: Señalado[], por: { why: 
 /* Un aviso que no se aceptó (no procede, o le falta algo) después de una aceptación a medias: lo que se alcanzó a ocultar vuelve. */
 export async function soltarNoAceptado(c: PoolClient, aviso: string): Promise<void> {
   if (!(await c.query(`select 1 from dmca_notices where id = $1::bigint and status in ('incomplete', 'rejected') for update`, [aviso])).rowCount) return;
-  await c.query(`update dmca_items set status = 'kept', held = false where notice_id = $1::bigint and status = 'reported'`, [aviso]);
   const L = (await c.query<Señalado>(`select id::text, kind, target_id, business_id from dmca_items where notice_id = $1::bigint and kind <> 'page' order by dmca_items.id for update`, [aviso])).rows;
-  for (const x of L) await reponer(c, x);
+  await candadoCosas(c, L);
+  await c.query(`update dmca_items set status = 'kept', held = false where notice_id = $1::bigint and status = 'reported'`, [aviso]);
+  for (const x of enOrden(L)) await reponer(c, x);
 }
 /* El aviso se cierra cuando ya no queda nada oculto por contestar ni una respuesta viva. */
 export async function cerrarAviso(c: PoolClient, aviso: string, ya = false): Promise<void> {

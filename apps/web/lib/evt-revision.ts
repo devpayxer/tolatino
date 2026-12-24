@@ -31,7 +31,7 @@ const panel = (negocio: string, id: string) => `/panel/${negocio}/eventos?det=ev
 
 /* Avisos de lo que To'Latino oculta o bloquea: siempre con el motivo y la ruta para apelar (guardián ocultarAvisaYApela). */
 export async function avisarEvtOculto(negocio: string, id: string, evento: string, motivo: string) {
-  if (await calla("event", id)) return; // 24 dic · ya sale el del aviso de derechos de autor
+  if (await calla("event", id, motivo)) return; // 24 dic · ya sale el del aviso de derechos de autor
   await avisarNegocio(negocio, "evt_oculto", { evento, motivo: motivo.slice(0, 160) }, { href: RUTA_AVISO("event", id), ref: ["event", id] }).catch(() => undefined);
 }
 export async function avisarOrgBloqueado(negocio: string, nombre: string, motivo: string) {

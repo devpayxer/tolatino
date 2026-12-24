@@ -231,7 +231,7 @@ function editor(c: Ctx, v: string): Sec {
   else if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para publicar falta: ", "To post, add: ")}${miss.join(" · ")}.` });
   return { blocks: out, ed: {
     F, l: !edita || j0?.st === "draft" ? (x.pub ? E2("Publicar", "Post") : E2("Guardar borrador", "Save draft")) : E2("Guardar", "Save"), valid: !miss.length && !hit, always: !edita,
-    apply: (y: FV) => vacGuardarP(d.id, { id: edita ? j0!.id : null, t0: y.t0, t1: y.t1, kind: y.kind, lo: Number(y.lo), hi: y.hi ? Number(y.hi) : null, tips: y.tips, days: y.dd, start: y.h0, end: y.h1, openings: y.left,
+    apply: (y: FV) => vacGuardarP(d.id, { id: edita ? j0!.id : null, de: edita ? null : j0?.id ?? null, t0: y.t0, t1: y.t1, kind: y.kind, lo: Number(y.lo), hi: y.hi ? Number(y.hi) : null, tips: y.tips, days: y.dd, start: y.h0, end: y.h1, openings: y.left,
       les: y.les, len: y.len, d0: y.d0, d1: y.d1, req: y.req, ben: y.ben, pub: borrador ? y.pub : true }),
     toast: borrador && !x.pub ? E2("Guardada como borrador.", "Saved as a draft.") : edita && j0?.st !== "draft" ? E2("Guardado · ya se ve en la pestaña Jobs de tu página", "Saved · it shows in the Jobs tab of your page") : E2("Publicada en la pestaña Jobs de tu página.", "Posted in the Jobs tab of your page."),
     onDone: edita && j0 ? () => c.det(`vac:${j0.id}`) : () => c.go("mod", "jobs"),

@@ -2,7 +2,7 @@
 /* Menú del panel (Lo que vendes › Menú): platos, categorías, grupos de opciones, inventario y horarios. Cada acción:
    mismo sitio, miembro activo con acceso a «Lo que vendes» (parte cat), datos revisados en el servidor y una línea en la
    auditoría. Nada se borra (removed_at). Los pedidos ya hechos guardan su copia del plato: cambiar aquí no los toca. */
-import { avisoPanel } from "@/lib/derechos-retencion";
+import { AVISO_PANEL, avisoPanel, noSeCopia } from "@/lib/derechos-retencion";
 import { mismoOrigen } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -88,7 +88,7 @@ function completar(p: PlatoIn, g: Guardado): PlatoIn {
 /* Cómo se dice la talla, en los dos idiomas. */
 const DICE_TALLA = new Set(["Talla", "Número", "Medida", "Tamaño"]);
 
-export async function platoGuardar(negocio: string, itemId: string, entra: PlatoIn): Promise<Res & { id?: string }> {
+export async function platoGuardar(negocio: string, itemId: string, entra: PlatoIn): Promise<Res & { id?: string; aviso?: Bi }> {
   if (!(await entrar(negocio))) return SIN_ACCESO;
   const nuevo = itemId === "new";
   if (!nuevo && !ID.test(itemId)) return no("Ese plato no existe.", "That item doesn’t exist.");
@@ -159,6 +159,8 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     const fot = [...new Set((Array.isArray(p?.photos) ? p.photos : []).filter((u) => typeof u === "string" && u.length < 500))].slice(0, 5);
     const nuevas = fot.filter((u) => !(prev?.photos ?? []).includes(u));
     if (nuevas.length) {
+      const der = await noSeCopia(c, { fotos: nuevas });
+      if (der.fotos.length) return no(AVISO_PANEL.es, AVISO_PANEL.en);
       const mias = (await c.query<{ url: string }>(
         `select url from media where url = any($1::text[]) and status = 'visible' and not rev_sin_c2 and not private and ((owner_kind = 'business' and owner_id = $2) or (owner_kind = 'user' and owner_id = $3))`, [nuevas, b, a.yo.id])).rows.map((x) => x.url);
       if (nuevas.some((u) => !mias.includes(u))) return no("Vuelve a subir la foto.", "Upload the photo again.");
@@ -200,7 +202,9 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     const de = (r: string | null, e: number, k: string | null, t: number) => ({ ...(prev?.restricted || rest ? { noDoorDash: r } : {}), ...((prev?.edad ?? 0) !== edad ? { edad: e } : {}), ...((prev?.clase ?? null) !== clase ? { impuesto: k } : {}), ...(prev && (prev.tax === 0) !== (tax === 0) ? { exento: t === 0 } : {}) });
     await auditar(c, a, nuevo ? (mod === "shop" ? "producto.agregar" : "menu.plato.agregar") : (mod === "shop" ? "producto.editar" : "menu.plato.editar"), prev ? { plato: prev.name.es, precio: prev.cents, ...de(prev.restricted, prev.edad, prev.clase, prev.tax) } : null, { plato: name, precio: cents, ...de(rest, edad, clase, tax) });
     if (mod === "shop") await recalcularFiltrosRetail(c, b);
-    return { ok: true, id } as Res & { id: string };
+    // 24 dic · Se guarda lo escrito, pero lo que oculta un aviso de derechos de autor no sale en la página: se dice en vez de «ya se ve».
+    const der = nuevo ? null : await avisoPanel(c, "item", id);
+    return { ok: true, id, ...(der ? { aviso: der } : {}) } as Res & { id: string; aviso?: Bi };
   });
 }
 
@@ -264,17 +268,22 @@ export async function platoMover(negocio: string, itemId: string, dir: number): 
    (PLATO_VIVO, PRODUCTO_MERCADO_VIVO y el disparador de la 0522); sin ella salía a $0 en la página.
    CA-7a, P2 · Y su plantilla, su edad, «solo en la tienda» y su alcohol: copiar no le quita el control a nada.
    Porción C, regla 7 · Y todo lo demás: cómo se vende, su unidad, EBT, su clase de impuesto, sus marcas y sus tallas (en 0: la copia no tiene existencias contadas). */
-export async function platoDuplicar(negocio: string, itemId: string): Promise<Res & { id?: string }> {
+export async function platoDuplicar(negocio: string, itemId: string): Promise<Res & { id?: string; aviso?: Bi }> {
   if (!ID.test(itemId)) return no("Ese plato no existe.", "That item doesn’t exist.");
   return hacer(negocio, async (c, a) => {
+    // Lo que oculta un aviso de derechos no se copia; una foto suya retenida tampoco (lib/derechos-retencion.ts noSeCopia).
+    const o = (await c.query<{ photos: string[] | null }>(`select photos from items where id = $2::bigint and business_id = $1 and removed_at is null`, [a.negocio.id, itemId])).rows[0];
+    const der = await noSeCopia(c, { kind: "item", id: o ? itemId : null, fotos: o?.photos ?? [] });
+    if (der.cosa) return no(der.cosa.es, der.cosa.en);
     const r = (await c.query<{ id: string }>(
       `insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv, restricted, sort, subcategory_id)
        select business_id, module, section_id, jsonb_set(name, '{es}', to_jsonb(left(name->>'es' || ' (copia)', 60))), descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv, restricted, sort + 1, subcategory_id
          from items where id = $2::bigint and business_id = $1 and removed_at is null returning id::text`, [a.negocio.id, itemId])).rows[0];
     if (!r) return no("Ese plato ya no está en tu menú.", "That item is no longer on your menu.");
     await c.query(`insert into item_variants (item_id, business_id, label, sort, stock_left, updated_by) select $1::bigint, business_id, label, sort, 0, $3 from item_variants where item_id = $2::bigint and business_id = $4 and removed_at is null`, [r.id, itemId, a.yo.id, a.negocio.id]);
+    if (der.fotos.length) await c.query(`update items set photos = array(select f.u from unnest(photos) with ordinality as f(u, n) where not (f.u = any ($2::text[])) order by f.n) where id = $1::bigint`, [r.id, der.fotos]);
     await auditar(c, a, "menu.plato.duplicar", null, { de: itemId, nuevo: r.id });
-    return { ok: true, id: r.id } as Res & { id: string };
+    return { ok: true, id: r.id, ...(der.faltan ? { aviso: der.faltan } : {}) } as Res & { id: string };
   });
 }
 
@@ -287,21 +296,31 @@ const SIN_PRECIO = `price_cents <= 0`, CATALOGO_SIN_PRECIO = `(price_cents <= 0 
 export async function platosLote(negocio: string, ids: string[], op: string, val?: string): Promise<Res & { fuera?: number; aviso?: Bi }> {
   const L = [...new Set((Array.isArray(ids) ? ids : []).filter((x) => ID.test(String(x))))].slice(0, 500);
   if (!L.length) return no("Elige al menos un plato.", "Pick at least one item.");
-  let fuera = 0;
-  const pon = () => ({ es: `Ponle precio a ${fuera} primero.`, en: `Set a price on ${fuera} first.` });
+  // `fuera`: las que no se tocaron, por no tener precio (sinP) o porque las oculta un aviso de derechos de autor (ret; 24 dic).
+  let fuera = 0, sinP = 0, ret: string[] = [];
+  const pon = (): Bi => {
+    const D = ret.length ? { es: `No se encendieron: ${ret.length}. ${AVISO_PANEL.es}`, en: `Not turned on: ${ret.length}. ${AVISO_PANEL.en}` } : null;
+    if (!sinP) return D ?? { es: "", en: "" };
+    return { es: `Ponle precio a ${sinP} primero.${D ? ` ${D.es}` : ""}`, en: `Set a price on ${sinP} first.${D ? ` ${D.en}` : ""}` };
+  };
   const r = await hacer(negocio, async (c, a) => {
     const b = a.negocio.id, w = `business_id = $1 and id = any($2::bigint[]) and removed_at is null`;
     // Las que no se pueden cambiar por no tener precio (y las del catálogo sin él), con el lote bloqueado: nadie les cambia el precio mientras tanto.
     // true = no queda ninguna que cambiar.
-    const ninguna = async (cual: "sin" | "cat") => {
-      const x = (await c.query<{ sin: boolean; cat: boolean }>(
-        `select price_cents <= 0 as sin, price_cents <= 0 and (template_id is not null or subcategory_id is not null) as cat
+    const entran = () => L.filter((x) => !ret.includes(x));
+    const ninguna = async (cual: "sin" | "cat" | "on") => {
+      const x = (await c.query<{ id: string; sin: boolean; cat: boolean }>(
+        `select id::text, price_cents <= 0 as sin, price_cents <= 0 and (template_id is not null or subcategory_id is not null) as cat
            from items where business_id = $1 and id = any($2::bigint[]) and removed_at is null order by items.id for update`, [b, L])).rows;
-      fuera = x.filter((y) => y[cual]).length;
+      // Encender (o poner a la venta) lo que oculta un aviso no lo muestra: se queda como está. Cambiar el precio sí entra.
+      ret = cual === "sin" ? [] : (await c.query<{ id: string }>(`select x.id::text from unnest($1::bigint[]) x(id) where derechos_retenido('item', x.id::text) is not null`, [x.map((y) => y.id)])).rows.map((y) => y.id);
+      sinP = cual === "on" ? 0 : x.filter((y) => y[cual] && !ret.includes(y.id)).length;
+      fuera = sinP + ret.length;
       return fuera > 0 && fuera === x.length;
     };
     if (op === "ago") await c.query(`update items set sold_out = true, sold_out_until = 'hoy', sold_out_at = now(), updated_at = now() where ${w}`, [b, L]);
-    else if (op === "on") await c.query(`update items set sold_out = false, sold_out_at = null, stock_left = case when stock_mode <> 'none' and stock_left = 0 then case when stock_mode = 'day' then stock_par else 1 end else stock_left end, stock_day = ${hoyLocal}, updated_at = now() where ${w}`, [b, L]);
+    else if (op === "on" && (await ninguna("on"))) return no(pon().es, pon().en);
+    else if (op === "on") await c.query(`update items set sold_out = false, sold_out_at = null, stock_left = case when stock_mode <> 'none' and stock_left = 0 then case when stock_mode = 'day' then stock_par else 1 end else stock_left end, stock_day = ${hoyLocal}, updated_at = now() where ${w}`, [b, entran()]);
     else if (op === "move") {
       if (!ID.test(String(val)) || !(await c.query(`select 1 from item_sections where id = $1::bigint and business_id = $2 and removed_at is null`, [val, b])).rowCount) return no("Esa categoría ya no existe.", "That category no longer exists.");
       await c.query(`update items set section_id = $3::bigint, updated_at = now() where ${w}`, [b, L, val]);
@@ -313,13 +332,13 @@ export async function platosLote(negocio: string, ids: string[], op: string, val
       await c.query(`update items set price_cents = greatest(25, round((${F[String(val)]}) / 25.0) * 25), updated_at = now() where ${w} and not ${SIN_PRECIO}`, [b, L]);
     } else if (op === "ch") {
       if ((val === "ambos" || val === "pick") && (await ninguna("cat"))) return no(pon().es, pon().en);
-      if (val === "ambos") await c.query(`update items set sell = true, channels = '{dlv,pick}', updated_at = now() where ${w} and not ${CATALOGO_SIN_PRECIO}`, [b, L]);
-      else if (val === "pick") await c.query(`update items set sell = true, channels = '{pick}', updated_at = now() where ${w} and not ${CATALOGO_SIN_PRECIO}`, [b, L]);
+      if (val === "ambos") await c.query(`update items set sell = true, channels = '{dlv,pick}', updated_at = now() where ${w} and not ${CATALOGO_SIN_PRECIO}`, [b, entran()]);
+      else if (val === "pick") await c.query(`update items set sell = true, channels = '{pick}', updated_at = now() where ${w} and not ${CATALOGO_SIN_PRECIO}`, [b, entran()]);
       else if (val === "cat") await c.query(`update items set sell = false, updated_at = now() where ${w}`, [b, L]);
       else return no("Elige dónde se pide.", "Pick where it is ordered.");
     } else if (op === "del") await c.query(`update items set removed_at = now() where ${w}`, [b, L]);
     else return no("Esa acción no existe.", "That action doesn’t exist.");
-    await auditar(c, a, `menu.lote.${op}`, null, { platos: L.length - fuera, valor: val ?? null, ...(fuera ? { sin_precio: fuera } : {}) });
+    await auditar(c, a, `menu.lote.${op}`, null, { platos: L.length - fuera, valor: val ?? null, ...(sinP ? { sin_precio: sinP } : {}), ...(ret.length ? { retenidos: ret.length } : {}) });
     return null;
   });
   return r.ok && fuera ? { ...r, fuera, aviso: pon() } : r;

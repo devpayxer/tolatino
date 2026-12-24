@@ -358,6 +358,15 @@ export async function alFusionar(c: PoolClient, queda: string, dup: string): Pro
   await c.query(`update queue_items set status = 'decided', decision = 'fusion', reason = 'El negocio se juntó con otro que ya tiene su caso.', decided_at = now() where queue = 'dmca' and subject_kind = 'business' and subject_id = $1 and status = 'open'`, [dup]);
   for (const n of new Set(L)) await mirarReincidencia(c, n);
 }
+/* Dos cuentas que se juntan (lib/datos/fusionar.ts): el caso abierto por reincidencia es de la que queda, y uno solo; si juntas llegan al número, se abre. Lo señalado
+   y las respuestas siguen con la cuenta que las hizo (sus_cuentas las suma). Va con la cuenta ya fusionada. */
+export async function alFusionarCuentas(c: PoolClient, desde: string, hacia: string): Promise<void> {
+  await c.query(`update queue_items q set subject_id = $2 where q.queue = 'dmca' and q.subject_kind = 'user' and q.subject_id = $1 and q.status = 'open'
+    and not exists (select 1 from queue_items o where o.queue = 'dmca' and o.subject_kind = 'user' and o.subject_id = $2 and o.status = 'open')`, [desde, hacia]);
+  await c.query(`update queue_items set status = 'decided', decision = 'fusion', reason = 'La cuenta se juntó con otra que ya tiene su caso.', decided_at = now() where queue = 'dmca' and subject_kind = 'user' and subject_id = $1 and status = 'open'`, [desde]);
+  const L = (await c.query<{ n: string }>(`select distinct notice_id::text as n from dmca_items where owner_side = 'persona' and status = 'hidden' and user_id = any ((select sus_cuentas($1::uuid))::uuid[])`, [desde])).rows;
+  for (const x of L) await mirarReincidencia(c, x.n);
+}
 /* Al llegar a dmca_reincidencia_n: un caso para que un Admin decida. Nunca se cierra solo. */
 export async function mirarReincidencia(c: PoolClient, aviso: string): Promise<void> {
   await c.query(

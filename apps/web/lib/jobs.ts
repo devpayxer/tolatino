@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { PROHIBIDO } from "./jobs-txt";
 import { usd } from "./dinero-comun";
+import { noSeCopia } from "./derechos-retencion";
 export { PROHIBIDO };
 
 /* Jobs (prototipo jobAdd / jobDetVals / jobApVals / jobStVals; panel jobBlocks / jobDet; modelo «JobPosting» y
@@ -178,6 +179,8 @@ export async function solicitudesNuevas(negocio: string) {
 }
 
 export type VacIn = {
+  /* «Duplicar»: de qué vacante sale (el formulario llega ya escrito). */
+  de?: string | null;
   id?: string | null; t0: string; t1?: string; kind: string; lo: number; hi?: number | null; tips: boolean; days: number[]; start: number; end: number; openings: number;
   les: string; len: string; d0?: string; d1?: string; req: [string, string][]; ben: [string, string][]; pub: boolean;
 };
@@ -203,6 +206,9 @@ export async function guardarVacante(negocio: string, p: VacIn, actorId: string,
     const b = (await c.query<{ city_id: string; pro: boolean }>(`select b.city_id, coalesce(s.plan, 'free') = 'pro' as pro from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
     if (!b.pro) return no("Jobs es de Pro.", "Jobs is a Pro feature.");
+    // Lo que oculta un aviso de derechos no se copia (lib/derechos-retencion.ts noSeCopia).
+    const der = await noSeCopia(c, { kind: "job", id: !p.id && p.de ? String(p.de) : null });
+    if (der.cosa) return no(der.cosa.es, der.cosa.en);
     const vals = [JSON.stringify({ es: t0, en: t1 }), kind, lo, hi, p.tips === true, days, start, end, openings, les, len, JSON.stringify({ es: d0, en: d1 || d0 }), JSON.stringify(req.map(([a, e]) => [a, e || a])), JSON.stringify(ben.map(([a, e]) => [a, e || a]))];
     let id: string;
     if (p.id) {

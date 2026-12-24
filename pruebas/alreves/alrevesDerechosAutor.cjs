@@ -52,7 +52,28 @@ const casos = [
   [`${L}/ayuda-estafa.ts`, " and derechos_retenido('item', id::text) is null", '', 'reanudarPausa vuelve a mostrar'],
   [`${L}/datos/purgar.ts`, 'and not derechos_retiene_cuenta(u.id)', '', 'la purga borra'],
   [M6, 'mn := least(14, greatest(10, cfg_int', 'mn := least(14, greatest(1, cfg_int', 'no cuida los plazos'],
+  [`${L}/derechos-retencion.ts`, '  if (new RegExp(SOLO_AVISO).test(motivo.trim())) return true;\n', '', 'puedes apelar'],
+  [`${L}/datos/fusionar.ts`, '  await (await import("../derechos")).alFusionarCuentas(c, o.desde, o.hacia);', '', 'se queda en la que se fue'],
+  [DE, "decision = 'fusion', reason = 'La cuenta se juntó con otra que ya tiene su caso.'", "decision = 'x', reason = 'La cuenta se juntó con otra que ya tiene su caso.'", 'quedan dos casos de reincidencia'],
+  ['apps/web/app/panel/acciones-menu.ts', 'ret = cual === "sin" ? []', 'ret = true ? []', 'el lote dice «listo»'],
+  ['apps/web/app/panel/acciones-menu.ts', 'const der = nuevo ? null : await avisoPanel(c, "item", id);', 'const der = null;', 'dice que ya se ve'],
+  [AC, 'return `aviso|${p}`;', 'return null as never;', 'dice que no se pudo'],
   [`${L}/barrido.ts`, '["derechos", async', '["derechosX", async', 'nadie corre los plazos'],
+  // Dos avisos sobre lo mismo a la vez, y las copias.
+  [`${L}/derechos-vuelta.ts`, '  await candadoCosas(c, L);\n  for (const x of enOrden(L)) {', '  for (const x of enOrden(L)) {', 'volverAMostrar suelta sin el candado'],
+  [`${L}/derechos-vuelta.ts`, '  await candadoCosas(c, L);\n  await c.query(`update dmca_items set status = \'kept\'', '  await c.query(`update dmca_items set status = \'kept\'', 'soltarNoAceptado suelta sin el candado'],
+  [AC, '    await candadoCosas(c, x.L); // si a la vez', '    // si a la vez', 'decidirDmca acepta sin el candado'],
+  [`${L}/derechos-retencion.ts`, '.map((x) => `derechos:${x.kind}:${x.target_id}`))].sort();', '.map((x) => `derechos:${x.kind}:${x.target_id}`))];', 'no se toman todos en el mismo orden'],
+  ['apps/web/app/panel/acciones-menu.ts', '    if (der.cosa) return no(der.cosa.es, der.cosa.en);\n', '', 'platoDuplicar copia algo que oculta un aviso'],
+  ['apps/web/app/panel/acciones-menu.ts', '      if (der.fotos.length) return no(AVISO_PANEL.es, AVISO_PANEL.en);\n', '', 'un plato usa una foto que oculta un aviso'],
+  [`${L}/evt.ts`, '  if (der.cosa) return no(der.cosa.es, der.cosa.en);\n', '', 'repetirEvento copia algo que oculta un aviso'],
+  [`${L}/evt.ts`, ' and not (url = any ($4::text[]))', '', 'repetirEvento copia algo que oculta un aviso'],
+  [`${L}/novedades.ts`, 'if (der.cosa || der.fotos.length) return', 'if (der.cosa) return', 'guardarNovedad copia algo que oculta un aviso'],
+  [`${L}/jobs.ts`, 'id: !p.id && p.de ? String(p.de) : null', 'id: null', 'guardarVacante copia algo que oculta un aviso'],
+  [`${L}/inmuebles.ts`, 'const der = await fotosPorAviso(c, ', 'const der = null && await fotosPorAviso(c, ', 'falta fotosPorAviso'],
+  [`${L}/derechos-retencion.ts`, "\n    and derechos_retenido('media', m.id::text) is not null", '', 'noSeCopia ya no mira la marca'],
+  ['apps/web/app/panel/JobsPanel.tsx', 'de: edita ? null : j0?.id ?? null, ', '', 'no dice de dónde sale'],
+  [`${L}/fotos-catalogo.ts`, 'export async function fotosPorAviso(', 'export async function copiarFoto(c: PoolClient) { await c.query(`insert into media (id, url) select gen_random_uuid(), url from media`); }\nexport async function fotosPorAviso(', 'copiarFoto copia algo que oculta un aviso'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

@@ -1179,12 +1179,23 @@ export async function pausaEstafa(id: string, pausar: boolean, texto: string): P
     if (await esSuPersona(c, s.id, h.user_id)) return E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.");
     if (h.on === pausar) return pausar ? E2("Ya está en pausa.", "It is already paused.") : E2("No está en pausa.", "It is not paused.");
     const item = pausar ? await E.pausarPorAyuda(c, h, { kind: "staff", id: s.id }) : await E.reanudarPausa(c, h.id, s.id, m);
+    if (item == null && !pausar) {
+      // 24 dic · La pausa sí se quitó, pero un aviso de derechos de autor lo sigue ocultando: se dice eso, y queda en la auditoría.
+      const p = (await c.query<{ n: string | null }>(`select derechos_retenido('item', paused_ref) as n from help_requests h where h.id = $1::bigint and h.paused_kind = 'item' and h.unpaused_at is not null
+        and not exists (select 1 from help_requests x where x.paused_kind = h.paused_kind and x.paused_ref = h.paused_ref and x.paused_at is not null and x.unpaused_at is null)`, [h.id])).rows[0]?.n;
+      if (p) {
+        await auditar(c, { actor: s.id, action: "estafa.reanudar", targetKind: "case", targetId: q.id, city: q.city_id, before: { anuncio: "en pausa" }, after: { anuncio: "oculto por un aviso de derechos de autor", aviso: p, solicitud: h.number }, reason: m });
+        return `aviso|${p}`;
+      }
+    }
     if (item == null) return pausar ? E2("No hay nada que pausar (ya no se ve en su página).", "There is nothing to pause (it no longer shows on its page).") : E2("No se pudo reanudar: otra revisión abierta o el equipo lo ocultó por otra razón.", "It could not be resumed: another review is open or the team hid it for another reason.");
     await auditar(c, { actor: s.id, action: pausar ? "estafa.pausar" : "estafa.reanudar", targetKind: "case", targetId: q.id, city: q.city_id, before: { anuncio: pausar ? "visible" : "en pausa" }, after: { anuncio: pausar ? "en pausa" : "visible", solicitud: h.number }, reason: m });
     return "ok";
   });
-  if (r !== "ok") return no(r);
+  const der = r.startsWith("aviso|") ? r.slice(6) : null;
+  if (r !== "ok" && !der) return no(r);
   listo();
+  if (der) return { ok: true, mensaje: E2(`Quitaste la pausa. Lo sigue ocultando el aviso de derechos de autor ${der}: vuelve cuando ese aviso se levante.`, `You lifted the pause. Copyright notice ${der} still keeps it hidden: it comes back when that notice is lifted.`) };
   return { ok: true, mensaje: pausar ? E2("En pausa mientras decides.", "Paused while you decide.") : E2("Se ve otra vez; el caso sigue abierto.", "It shows again; the case stays open.") };
 }
 
@@ -1307,7 +1318,7 @@ export async function decidirDmca(id: string, accion: "aceptar" | "falta" | "no"
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   type I = { id: string; kind: string; target_id: string | null; business_id: string | null; status: string; held: boolean; city_id: string };
-  const V = await import("@/lib/derechos-vuelta"), D = await import("@/lib/derechos"), { RAZON } = await import("@/lib/derechos-retencion");
+  const V = await import("@/lib/derechos-vuelta"), D = await import("@/lib/derechos"), { RAZON, candadoCosas } = await import("@/lib/derechos-retencion");
   const leer = async (c: PoolClient) => {
     const q = await abrirDmca(c, s, id, "dmca_notice", E2);
     if (typeof q === "string") return q;
@@ -1339,6 +1350,7 @@ export async function decidirDmca(id: string, accion: "aceptar" | "falta" | "no"
     if (typeof x === "string") return x;
     if (x.L.some((y) => y.kind === "page" && y.status === "reported")) return E2("Un enlace es a la página entera: señala primero qué foto o qué texto es.", "One link is to the whole page: point out first which photo or text it is.");
     if (!x.L.some((y) => y.kind !== "page")) return E2("No hay nada señalado que ocultar.", "There is nothing reported to hide.");
+    await candadoCosas(c, x.L); // si a la vez se levanta otro aviso sobre lo mismo, uno espera al otro
     await c.query(`update dmca_items set held = true where notice_id = $1::bigint and status = 'reported' and kind <> 'page'`, [x.n.id]);
     return x;
   });
@@ -1373,6 +1385,7 @@ export async function decidirDmca(id: string, accion: "aceptar" | "falta" | "no"
   const r = await tx(async (c) => {
     const x = await leer(c);
     if (typeof x === "string") return x;
+    await candadoCosas(c, x.L);
     for (const y of x.L) if (y.kind !== "page" && (!y.held || (await V.seVe(c, y.kind as CosaD, y.target_id!)))) return E2("Algo de lo señalado todavía se ve. Inténtalo otra vez.", "Something reported still shows. Try again.");
     await c.query(`update dmca_notices set status = 'accepted', decided_by = $2, decided_at = now(), reason = $3 where id = $1::bigint`, [x.n.id, s.id, m]);
     await c.query(`update dmca_items set status = 'hidden', hidden_at = now() where notice_id = $1::bigint and held and status = 'reported'`, [x.n.id]);

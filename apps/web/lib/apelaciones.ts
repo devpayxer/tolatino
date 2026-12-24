@@ -27,7 +27,7 @@ const okId = (k: string, id: string) => (k === "media" ? UUID.test(id) : k === "
 
 /* ── Avisos ── */
 export async function avisarOculto(userId: string, k: Exclude<Apelable, "sanction">, id: string, motivo: string, o: { auto?: boolean } = {}) {
-  if (await calla(k, id)) return; // 24 dic · lo ocultó un aviso de derechos de autor: sale el suyo (dmca_oculto), que lleva a contestar
+  if (await calla(k, id, motivo)) return; // 24 dic · lo ocultó un aviso de derechos de autor: sale el suyo (dmca_oculto), que lleva a contestar
   const tpl = k === "com_post" ? (o.auto ? "com_autohide" : "com_hide") : k === "com_comment" ? (o.auto ? "com_cm_autohide" : "com_cm_hide") : k === "dm_message" ? "dm_hide" : "mod_foto";
   await avisar(userId, tpl, { motivo: motivo.slice(0, 160) }, { href: RUTA_AVISO(k, id), ref: [k, id], sinSms: true }).catch(() => undefined);
 }
