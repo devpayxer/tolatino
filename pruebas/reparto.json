@@ -452,6 +452,7 @@
    "qa2-chat-y-horas",
    "qa2-fiesta-decimal",
    "qa4-gente",
+   "urgencia-otra",
    "zona-una-regla"
   ],
   [
@@ -555,6 +556,7 @@
    "perm-panel-miembro",
    "traslado-ui",
    "traslado",
+   "urgencia-carreras",
    "visita-minimo"
   ],
   [
@@ -1164,6 +1166,8 @@
   "tope-persona": 60,
   "traslado-ui": 120,
   "traslado": 60,
+  "urgencia-carreras": 60,
+  "urgencia-otra": 60,
   "veh-base": 60,
   "veh-mios-ui": 60,
   "veh-mios": 60,

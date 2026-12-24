@@ -34,7 +34,7 @@ type Bi = { es: string; en: string };
 /* ── Cuándo termina ── (con «o» = operations y «c» = cities). La franja (details.win, en minutos del día) si la hay; a domicilio sin franja guardada, las 2 horas que se le
    dicen al cliente; en lo demás, lo que dura. Una franja que no pasa de su inicio no vale. */
 const INICIO_M = `(extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int`;
-export const FIN_SQL = `(o.scheduled_at + make_interval(mins => case
+export const FIN_SQL = `coalesce(o.promised_at, o.scheduled_at + make_interval(mins => case
     when jsonb_typeof(o.details->'win') = 'number' and (o.details->>'win')::numeric > ${INICIO_M} then (o.details->>'win')::numeric::int - ${INICIO_M}
     when o.details->>'rubro' = 'auto' and o.details->>'dom' = 'true' then 120
     else coalesce(o.duration_min, 30) end))`;
@@ -46,8 +46,8 @@ const CONFIRMO_TARDE = `(o.status = 'confirmed' and coalesce(o.confirmed_at > ${
          (select max(cp.created_at) from change_proposals cp where cp.operation_id = o.id and cp.kind = 'time' and cp.side = 'customer' and cp.status = 'accepted')))`;
 /* Lo que alCancelar necesita del reloj, para el select de una cita: minutos desde que terminó, cuántos se esperan, a qué hora se puede marcar «No llegó» y si la confirmaron tarde (con «bp» =
    booking_policies). */
-export const SALIDA_SQL = `${CONFIRMO_TARDE} as conf_tarde, floor(extract(epoch from now() - ${FIN_SQL}) / 60)::int as fin, ${cfgSql("cita_nollego_min")} as nl_min,
-       to_char((${FIN_SQL} + make_interval(mins => ${cfgSql("cita_nollego_min")})) at time zone c.timezone, 'FMHH12:MI AM') as nl_h`;
+export const SALIDA_SQL = `${CONFIRMO_TARDE} as conf_tarde, floor(extract(epoch from now() - ${FIN_SQL}) / 60)::int as fin, case when o.promised_at is null then ${cfgSql("cita_nollego_min")} else ${cfgSql("em_nollego_min")} end as nl_min,
+       to_char((${FIN_SQL} + make_interval(mins => case when o.promised_at is null then ${cfgSql("cita_nollego_min")} else ${cfgSql("em_nollego_min")} end)) at time zone c.timezone, 'FMHH12:MI AM') as nl_h`;
 /* El negocio marca «Llegué» desde estos minutos antes de la hora; y se le avisa que lo esperan a estos minutos de terminar la franja. */
 export const LLEGUE_ANTES_MIN = 60;
 const ESPERA_MIN = 15;

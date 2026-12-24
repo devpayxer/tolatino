@@ -26,6 +26,7 @@ export async function cancelarNoAtendida(c: PoolClient, negocio: string, opId: s
     `update operations o set status = 'cancelled', cancelled_by = $3, cancelled_at = now(), cancel_reason = 'no_atendio', details = o.details || '{"perdio": false}'::jsonb, updated_at = now()
       where o.id = $1::bigint and o.business_id = $2 and ${CITA_SIN_EMPEZAR} and exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio')`, [opId, negocio, q.por]);
   if (!u.rowCount) return false;
+  await (await import("./urgencia-otra")).cayoEm(c, opId, "late");
   await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [opId]);
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'cancelled', $2, $3, $4::jsonb)`, [opId, q.por === "business" ? "member" : q.por, q.actorId, JSON.stringify(NOTA[q.por])]);
   return true;

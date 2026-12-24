@@ -6,7 +6,7 @@ import { db } from "./db";
 /* E-2 (mandato E de Auto; plan auto-e.md, cambios 6 y 14) · Super Admin › Colas › Urgencias de Auto: las urgencias en carretera de los últimos 7 días de las
    ciudades del rol, las más nuevas primero, por cursor (created_at, id) sobre service_requests (no es una cola de queue_items). Comparado con Openbay (toda
    solicitud tiene respuesta: el operador ve lo que nadie respondió y lo escala) y Thumbtack Pro (tiempo de respuesta a la vista).
-   Lo que sale, cerrado: número, tipo de auxilio, subcategoría, ciudad, minutos esperando (desde created_at hasta que alguien aceptó, venció o ahora), el
+   Lo que sale, cerrado: número, tipo de auxilio, subcategoría, ciudad, minutos esperando (desde created_at, o desde que volvió a salir si quien la tomó no fue, hasta que alguien aceptó, venció o ahora), el
    estado (vencida = respond_by ya pasó sin que nadie aceptara, calculado aquí y no leído de status, que vence de forma perezosa), cuántos negocios la
    recibieron y sus nombres, y quién la tomó. NUNCA la persona (ni nombre ni teléfono), el vehículo, la nota, el lugar, la zona, el destino del remolque,
    la placa ni el VIN: el equipo ve solo la ciudad. Solo Auto (una urgencia de Hogar lleva la casa de la persona). Acceso: Colas › ver y las ciudades
@@ -27,9 +27,9 @@ export async function urgenciasAdmin(s: Staff, f: { ciudad?: string | null; curs
   // Revisión E (regla 12) · La sostiene el índice parcial service_requests_cola_em_idx (0517): mismo filtro (mode 'em', rubro 'auto') y mismo orden del cursor.
   const L = (await qAcceso<UrgAdminFila & { iso: string }>({ equipo: s.id },
     `select r.id::text, r.number as numero, r.form->'svc' as tipo, r.subcategory_id as sub, r.city_id as ciudad,
-            case when r.accepted_business_id is not null then 'tomada' when r.status = 'cancelled' then 'cerrada' when r.respond_by < now() then 'nadie' else 'busca' end as st,
+            case when r.status = 'cancelled' then 'cerrada' when r.accepted_business_id is not null then 'tomada' when r.respond_by < now() then 'nadie' else 'busca' end as st,
             to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as iso, to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
-            greatest(0, floor(extract(epoch from coalesce(r.accepted_at, least(now(), r.respond_by)) - r.created_at) / 60))::int as min,
+            greatest(0, floor(extract(epoch from coalesce(r.accepted_at, least(now(), r.respond_by)) - coalesce(r.reopened_at, r.created_at)) / 60))::int as min,
             coalesce((select array_agg(b.name order by t.sort, t.id) from request_targets t join businesses b on b.id = t.business_id where t.request_id = r.id), '{}') as negocios,
             (select b.name from businesses b where b.id = r.accepted_business_id) as tomo,
             (cuenta_que_queda(r.user_id) = yo.cuenta or exists (select 1 from request_targets t where t.request_id = r.id and t.business_id = any(yo.negocios))) as suyo

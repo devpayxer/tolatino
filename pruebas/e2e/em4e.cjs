@@ -79,6 +79,8 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   const gano = sql(`select accepted_business_id from service_requests where id = ${rid}`), perd = gano === H ? r2 : h;
   ok(!!(await vis(perd.getByText('Ya la tomó otro negocio.'))), `el otro ve «Ya la tomó otro negocio» (ganó ${gano})`);
   // ── Nadie en 15 min ──
+  // Las dos visitas de arriba ya terminaron: con quien va en camino no se manda otra urgencia del mismo rubro (24 dic, 0738).
+  sql(`update operations set status = 'done', status_detail = null, done_at = now() where status = 'confirmed' and id in (select operation_id from service_requests where number in ('${E}', '${E2n}'))`);
   const E3 = 'E-' + sql(`select nextval('service_request_seq')`);
   const rid3 = sql(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, home_id, form, respond_by, created_at) values ('${E3}', 'em', ${MARISOL}, 'hzl', 'NEG-HOGAR', 'hogar', '${casa}', '{"svc":{"es":"Sin calefacción","en":"No heat"},"k":"emer","ek":"e:calef","nota":"","cuando":"now","casa":{"dir":"112 W Oak St, 18201","tenure":"dueno"}}'::jsonb, now() - interval '1 minute', now() - interval '2 days') returning id`).split('\n')[0];
   sql(`insert into request_targets (request_id, business_id, item_id, sort) values (${rid3}, '${H}', ${itemH}, 0)`);

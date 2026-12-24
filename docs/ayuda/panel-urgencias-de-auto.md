@@ -55,10 +55,14 @@ taller sigue con **Recibí el carro** y **Lo entregué**, sin cambios.
 |---|---|
 | Dos negocios aceptan a la vez | Gana uno; el otro ve «Ya la tomó otro negocio» y le llega el aviso. |
 | Pasaron los minutos | «Pasaron los {n} minutos: la emergencia se cerró.» |
+| Cancelas una que tomaste | Sale en el momento a los demás y a ti no te vuelve a salir. Dejas de ver la dirección, cómo entrar, el destino y el teléfono. |
+| Llega la hora que prometiste y no marcaste **Llegué** | Te avisamos. 15 minutos después el cliente puede buscar a otro; si lo hace, te llega «No vayas». |
+| Dejaste 3 en 24 horas (las cancelaste o no llegaste a tiempo) | No recibes ni tomas otras hasta que la más vieja cumpla 24 horas. |
+| El cliente la cancela | Te llega «No vayas» con el número de la urgencia. |
 | Tu plan no es Pro o el 24/7 está apagado | «Para tomar urgencias necesitas el plan Pro con 24/7 encendido.» |
 | El cliente reserva un servicio a domicilio fuera de tu zona | No lo puede enviar: «Queda fuera de la zona de {tu negocio}». |
 
-**Los plazos y topes** (cuántos minutos hay para aceptar, cuántas urgencias pide una persona por día y a cuántos negocios llega cada una) los fija
+**Los plazos y topes** (cuántos minutos hay para aceptar, cuánto se espera después de la hora prometida, cuántas puedes dejar en un día, cuántas urgencias pide una persona por día y a cuántos negocios llega cada una) los fija
 To'Latino en su Configuración; la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
@@ -120,10 +124,14 @@ The shop appointment keeps **Car received** and **Handed back**, unchanged.
 |---|---|
 | Two businesses accept at the same time | One wins; the other sees «Another business took it» and gets the notice. |
 | The minutes passed | «The {n} minutes passed: the emergency closed.» |
+| You cancel one you took | It goes to the others right away and does not come to you again. You stop seeing the address, how to get in, the destination and the phone. |
+| The time you promised comes and you did not mark **I arrived** | We tell you. 15 minutes later the customer can find someone else; if they do, you get «Do not go». |
+| You dropped 3 in 24 hours (you cancelled them or did not get there on time) | You get and take no more until the oldest is 24 hours old. |
+| The customer cancels it | You get «Do not go» with the emergency number. |
 | Your plan is not Pro or 24/7 is off | «To take emergencies you need the Pro plan with 24/7 on.» |
 | A customer books an at-location service outside your area | They cannot send it: «It is outside {your business}'s service area». |
 
-**The time limits and caps** (how many minutes to accept, how many emergencies one person can request per day and how many businesses get each one) are
+**The time limits and caps** (how many minutes to accept, how long we wait after the promised time, how many you can drop in a day, how many emergencies one person can request per day and how many businesses get each one) are
 set by To'Latino in its Settings; the screen always shows the one in force at that moment.
 
 ### FAQ

@@ -520,6 +520,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   await vencerCitas({ userId, numero });
   if (que === "recibi") await cobrarAntesDeCerrar({ userId, numero });
+  const em = await (await import("./urgencia-otra")).urgenciaCliente(userId, numero, que, extra, por); if (em) return em; // la cita de una urgencia: su solicitud cambia con ella
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined;
   const biz = (await db().query<{ b: string }>(`select business_id as b from operations where number = $1 and user_id = $2 and kind = 'appointment'`, [numero, userId])).rows[0]?.b;
   if (!biz) return no("Esa cita no existe.", "That booking does not exist.");
@@ -554,6 +555,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
         [o.id, nadie ? "no_llego" : conf ? (aTiempo ? "a_tiempo" : "tarde") : "solicitud", JSON.stringify({ perdio: pierde })]);
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
+      await (await import("./urgencia-otra")).cayoEm(c, o.id, "cliente");
       if (nadie) await (await import("./citas-no-atendida")).cerrarNoAtendida(c, o.id, "La cita quedó cancelada porque el negocio no llegó: se devuelve lo pagado.");
       // La visita de un plan que se perdió así se repone (lib/planes.ts): el plan ya la pagó.
       if (nadie && typeof o.det?.plan === "string") await (await import("./planes")).reponerVisita(c, o.det.plan, { id: o.id, numero, ymd: o.ymd });

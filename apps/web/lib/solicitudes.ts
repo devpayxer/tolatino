@@ -13,6 +13,7 @@ import { admiteLlanta, admitePq, admitePz, clasesFlota, esModoAuto, flotaDe, for
 import { direccionCita, entradaLugar, lugarCita, lugarDe, lugarMio, millasCasa, zonaNegocio, type DirVista, type EntradaLugar, type Lugar, type LugarVista } from "./lugar-auto";
 import { ZONA_GRADOS } from "./punto";
 import { DESTINO_VIVO } from "./fotos-privadas";
+import { candadoEm, ponerRonda, SIN_SOLTAR_DE_MAS, urgenciaConCita } from "./urgencia-ronda";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { atiendeEnDestino, ESTADO_DIR, ESTADO_TEXTO, SIN_PERMISO_AHI } from "./estado-cliente";
 
@@ -286,9 +287,10 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
   if (!NUM.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
   await vencerSolicitudes({ userId });
   const r = await tx(async (c): Promise<Res & { biz?: string[]; mode?: string; svc?: { es: string; en: string }; cl?: string; mi?: Record<string, string> }> => {
-    const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; cl: string | null; rubro: string; ek: string; lat: number | null; lng: number | null; lugar: string | null; ciudad: string;
+    if (numero.startsWith("E-")) await candadoEm(c, userId); // antes que la fila: el orden de lib/urgencia-ronda.ts
+    const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; cl: string | null; rubro: string; ek: string; lat: number | null; lng: number | null; lugar: string | null; casa: string | null; tomo: string | null; ciudad: string;
       origen: string | null; pieza: string | null; z: number | null; neg: string | null; ll: boolean; flota: unknown; tr_paso: boolean | null; vencida: boolean }>(`select r.id::text, r.status as st, r.mode, ${RESPUESTA_VENCIDA("r")} as vencida, coalesce(r.form#>>'{svc,es}', '') as svc, coalesce(nullif(r.form#>>'{svc,en}', ''), r.form#>>'{svc,es}', '') as svc_en, nullif(u.first_name, '') as cl,
-      r.rubro, coalesce(r.form->>'ek', '') as ek, st_y(r.address_geom::geometry) as lat, st_x(r.address_geom::geometry) as lng, r.address_text as lugar, r.city_id as ciudad,
+      r.rubro, coalesce(r.form->>'ek', '') as ek, st_y(r.address_geom::geometry) as lat, st_x(r.address_geom::geometry) as lng, r.address_text as lugar, r.home_id::text as casa, (select b.name from businesses b where b.id = r.accepted_business_id) as tomo, r.city_id as ciudad,
       case when r.form->>'origen' ~ '^[0-9]{1,18}$' then r.form->>'origen' end as origen, r.form->>'pieza' as pieza,
       case when r.form->>'z' ~ '^[0-2]$' then (r.form->>'z')::int end as z, r.mode = 'pz' and r.form ? 'medida' as ll, r.form->'flota' as flota,
       case when r.form#>>'{tr,fecha}' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then (r.form#>>'{tr,fecha}')::date < (select (now() at time zone ci.timezone)::date from cities ci where ci.id = r.city_id) end as tr_paso,
@@ -296,6 +298,7 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
       from service_requests r join users u on u.id = r.user_id where r.user_id = $1 and r.number = $2 for update of r`, [userId, numero])).rows[0];
     if (!s) return no("Esa solicitud no existe.", "That request does not exist.");
     if (que === "cancelar") {
+      if (s.mode === "em" && s.st === "taken" && s.tomo) return no(`${s.tomo} ya la tomó. Cancélala en tu visita.`, `${s.tomo} already took it. Cancel it from your visit.`);
       if (!["sent", "answered"].includes(s.st)) return no("Esta solicitud ya cambió.", "This request already changed.");
       await c.query(`update service_requests set status = 'cancelled', updated_at = now() where id = $1::bigint`, [s.id]);
       await c.query(`update request_targets set status = 'cancelled' where request_id = $1::bigint and status in ('sent', 'rng', 'see', 'ten', 'con')`, [s.id]);
@@ -310,24 +313,16 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
     if (s.mode === "em" && rEm && rEm === s.rubro) {
       await c.query(`select pg_advisory_xact_lock(hashtext('em:' || $1::text))`, [userId]);
       if ((await c.query(`select 1 from service_requests where user_id = $1 and mode = 'em' and rubro = $2 and status = 'sent' and respond_by > now()`, [userId, rEm])).rowCount) return no("Ya tienes una urgencia buscando quién vaya.", "You already have an emergency looking for help.");
+      if (await urgenciaConCita(c, userId, rEm)) return no("Ya tienes una urgencia con quien va en camino.", "You already have an emergency with someone on the way.");
       const tope = await valor("sol_em_dia");
       if ((await urgenciasHoy(c, userId, rEm)) >= tope) return topeDia(tope, rEm);
-      const L = MOTOR_EM[rEm].lugar === "casa" ? await candEm(c, userId, s.ek)
-        : s.lat != null && s.lng != null ? await candEm(c, userId, s.ek, { lat: Number(s.lat), lng: Number(s.lng), ciudad: s.ciudad }) : [];
+      const L = MOTOR_EM[rEm].lugar === "casa" ? await candEm(c, userId, s.ek, null, { rid: s.id, casa: s.casa })
+        : s.lat != null && s.lng != null ? await candEm(c, userId, s.ek, { lat: Number(s.lat), lng: Number(s.lng), ciudad: s.ciudad }, { rid: s.id, casa: null }) : [];
       if (!L.length) return rEm === "auto" ? NADIE_AUTO : NADIE_HOGAR;
-      await c.query(`update service_requests set status = 'sent', respond_by = now() + make_interval(mins => ${cfgSql("sol_em_min")}), updated_at = now(),
-                       form = jsonb_set(form, '{re}', (case when jsonb_typeof(form->'re') = 'array' then form->'re' else '[]'::jsonb end) || to_jsonb(now())) where id = $1::bigint`, [s.id]);
-      let k = (await c.query<{ n: number }>(`select count(*)::int as n from request_targets where request_id = $1::bigint`, [s.id])).rows[0]!.n;
-      const B: string[] = [];
-      for (const x of L) {
-        const u = await c.query(`update request_targets set status = 'sent', notified_at = now(), item_id = $3::bigint where request_id = $1::bigint and business_id = $2 and status = 'expired'`, [s.id, x.id, x.item]);
-        if (!u.rowCount) {
-          const n = await c.query(`insert into request_targets (request_id, business_id, item_id, sort) select $1::bigint, $2, $3::bigint, $4 where not exists (select 1 from request_targets where request_id = $1::bigint and business_id = $2)`, [s.id, x.id, x.item, k++]);
-          if (!n.rowCount) continue;
-        }
-        B.push(x.id);
-      }
-      const mi = await millasZona(c, B, MOTOR_EM[rEm].lugar === "casa" ? { casa: userId } : s.lat != null && s.lng != null ? { lat: Number(s.lat), lng: Number(s.lng) } : null);
+      await plazoEm(c, s.id, "sent");
+      await c.query(`update service_requests set form = jsonb_set(form, '{re}', (case when jsonb_typeof(form->'re') = 'array' then form->'re' else '[]'::jsonb end) || to_jsonb(now())) where id = $1::bigint`, [s.id]);
+      const B = await ponerRonda(c, s.id, L);
+      const mi = await millasZona(c, B, MOTOR_EM[rEm].lugar === "casa" ? { casa: userId, id: s.casa } : s.lat != null && s.lng != null ? { lat: Number(s.lat), lng: Number(s.lng) } : null);
       return { ok: true, biz: B, mode: s.mode, svc: { es: s.svc, en: s.svc_en }, cl: s.cl ?? undefined, mi };
     }
     // Cotizar a hasta 3, piezas y traslados (MODOS_AUTO): el mismo candado por persona que al pedir («pq:»).
@@ -852,12 +847,12 @@ async function pedirPqHogar(userId: string, f: PqIn): Promise<Res<{ numero: stri
 /* C-2b · Las millas del AVISO al negocio (biz_tr, biz_em): desde el centro de la zona (~500 m, ZONA_GRADOS, la misma de ZONA_X_GEO de lugar-auto.ts)
    del lugar de la persona, nunca desde el punto exacto. La lista que ve la persona dueña sigue con sus millas exactas. p: el punto (origen de un
    traslado o lugar del carro de una urgencia) o { casa: userId } (la casa de una urgencia de Hogar, la misma de candEm). */
-async function millasZona(c: Q, ids: string[], p: { lat: number; lng: number } | { casa: string } | null): Promise<Record<string, string>> {
+async function millasZona(c: Q, ids: string[], p: { lat: number; lng: number } | { casa: string; id?: string | null } | null): Promise<Record<string, string>> {
   const out: Record<string, string> = Object.fromEntries(ids.map((id) => [id, "—"]));
   if (!p || !ids.length) return out;
   const pt = "casa" in p
     ? (await c.query<{ lat: number | null; lng: number | null }>(`select st_y(a.geo::geometry) as lat, st_x(a.geo::geometry) as lng from user_homes h join user_addresses a on a.id = h.address_id
-        where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1`, [p.casa])).rows[0] ?? null
+        where h.user_id = $1 and case when $2::uuid is null then h.removed_at is null and a.removed_at is null else h.id = $2::uuid end order by h.is_default desc, h.created_at desc limit 1`, [p.casa, p.id ?? null])).rows[0] ?? null
     : p;
   if (pt?.lat == null || pt.lng == null) return out;
   const R = (await c.query<{ id: string; mi: number }>(
@@ -1146,8 +1141,10 @@ const tipoEm = (ek: string) => { const r = rubroEm(ek); return r ? MOTOR_EM[r].t
 const NADIE_AUTO = { ...no("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now."), directo: true as const };
 
 export type CandEm = { id: string; nombre: string; foto: string | null; telefono: string | null; item: string; salida: number; recargo: number; eta: number; millas: number | null };
+const NO_FALLO = (rid: "$4" | "$6") => `not exists (select 1 from request_targets ff where ff.request_id = ${rid}::bigint and ff.business_id = b.id and ff.fell_at is not null)`;
 type PuntoEm = { lat: number; lng: number; ciudad: string | null };
-async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null): Promise<CandEm[]> {
+/* `de`: la solicitud que vuelve a salir. Su casa (no la que hoy sea la de siempre) y sin quien ya la tomó y no fue (request_targets.fell_at). */
+async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null, de: { rid: string; casa: string | null } | null = null): Promise<CandEm[]> {
   const r = rubroEm(ek);
   if (!r) return [];
   if (r === "auto") {
@@ -1165,12 +1162,12 @@ async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null):
                                    then i.svc_attrs->'sym' ? $3 else b.subcategory_ids && $4::text[] end
                         order by (coalesce(i.svc_attrs->'sym', '[]'::jsonb) ? $3) desc, i.price_cents limit 1) i on true
         where b.category_id = 'NEG-AUTO' and b.status = 'active' and t.h24 and coalesce(st.plan, 'free') = 'pro' and b.geo is not null and b.city_id = $5
-          and ST_DWithin(p.g, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344)
-        order by millas, eta, b.id limit ${cfgSql("sol_em_max_neg")}`, [punto.lng, punto.lat, ek, EMER_AUTO[ek]![2], punto.ciudad])).rows;
+          and ST_DWithin(p.g, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344) and ${NO_FALLO("$6")} and ${SIN_SOLTAR_DE_MAS("b.id")}
+        order by millas, eta, b.id limit ${cfgSql("sol_em_max_neg")}`, [punto.lng, punto.lat, ek, EMER_AUTO[ek]![2], punto.ciudad, de?.rid ?? null])).rows;
   }
   const e = EMER[ek]!;
   return (await c.query<CandEm>(
-    `with casa as (select a.geo, a.city_id, ${ESTADO_DIR("a")} as estado from user_homes h join user_addresses a on a.id = h.address_id where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1)
+    `with casa as (select a.geo, a.city_id, ${ESTADO_DIR("a")} as estado from user_homes h join user_addresses a on a.id = h.address_id where h.user_id = $1 and case when $5::uuid is null then h.removed_at is null and a.removed_at is null else h.id = $5::uuid end order by h.is_default desc, h.created_at desc limit 1)
      select b.id, b.name as nombre, b.logo_url as foto, b.phone as telefono, i.id::text as item, i.price_cents as salida, coalesce((i.svc_attrs->>'sur')::int, 0) as recargo, coalesce(t.emergency_eta_min, 60) as eta,
             (select round((ST_Distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float from casa a where a.geo is not null and b.geo_publico is not null) as millas
        from businesses b join trade_settings t on t.business_id = b.id left join business_stats_cache st on st.business_id = b.id
@@ -1178,8 +1175,8 @@ async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null):
                        and not exists (select 1 from casa a where not articulo_en_estado(i.id, a.estado))
                        and (not (i.svc_attrs ? 'sym') or i.svc_attrs->'sym' ? $2) order by i.price_cents limit 1) i on true
       where b.category_id = 'NEG-HOGAR' and b.status = 'active' and t.h24 and coalesce(st.plan, 'free') = 'pro' and b.subcategory_ids && $3::text[]
-        and exists (select 1 from casa a where a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344))
-      order by eta, salida limit ${cfgSql("sol_em_max_neg")}`, [userId, ek, e[2]])).rows;
+        and exists (select 1 from casa a where a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344)) and ${NO_FALLO("$4")} and ${SIN_SOLTAR_DE_MAS("b.id")}
+      order by eta, salida limit ${cfgSql("sol_em_max_neg")}`, [userId, ek, e[2], de?.rid ?? null, de?.casa ?? null])).rows;
 }
 /* Para la pantalla: los candidatos de un tipo. En Auto hace falta el punto (sin él, ninguno: la pantalla lo pide primero). */
 export async function candidatosEm(userId: string | null, ek: string, punto?: PuntoEm | null): Promise<CandEm[]> { return userId && rubroEm(ek) ? candEm(db(), userId, ek, punto) : []; }
@@ -1260,6 +1257,8 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
     // Una emergencia abierta a la vez por rubro (Hogar y Auto cuentan aparte): si ya hay una de ese rubro buscando, se abre esa.
     const abierta = (await c.query<{ number: string }>(`select number from service_requests where user_id = $1 and mode = 'em' and rubro = $2 and status = 'sent' and respond_by > now()`, [userId, rubro])).rows[0];
     if (abierta) return { ok: true, numero: abierta.number };
+    const conCita = await urgenciaConCita(c, userId, rubro); // o la que ya tiene quien vaya
+    if (conCita) return { ok: true, numero: conCita };
     // El tope por persona y día vale para los dos rubros (MOTOR_EM), contando los reenvíos.
     const tope = await valor("sol_em_dia");
     if ((await urgenciasHoy(c, userId, rubro)) >= tope) return topeDia(tope, rubro);
@@ -1322,12 +1321,16 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
 export async function aceptarEm(negocio: string, numero: string, actorId: string, entorno: string, alGuardar?: AlGuardar<{ ok: true; cita: string }>): Promise<Res<{ cita: string }>> {
   if (!/^E-\d{1,10}$/.test(numero)) return no("Esa emergencia no existe.", "That emergency does not exist.");
   await vencerEmergencias();
-  let aviso: { uid: string; negocio: string; eta: number; otros: string[] } | null = null;
+  let aviso: { uid: string; negocio: string; eta: number; otros: string[]; hora: string; cents: number } | null = null;
   const r = await txAuditada(alGuardar, async (c): Promise<Res<{ cita: string }>> => {
     const t = (await c.query<{ rid: string; tid: string; item: string; st: string }>(
       `select r.id::text as rid, t.id::text as tid, t.item_id::text as item, t.status as st from request_targets t join service_requests r on r.id = t.request_id where t.business_id = $1 and r.number = $2 and r.mode = 'em'`, [negocio, numero])).rows[0];
     if (!t) return no("Esa emergencia no existe.", "That emergency does not exist.");
     const pn = await puedeEmpezarNuevo({ negocio }, c); if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "negocio") }; // Decisión DE
+    if (t.st === "sent" && !(await c.query<{ bien: boolean }>(`select ${SIN_SOLTAR_DE_MAS("$1")} as bien`, [negocio])).rows[0]!.bien) {
+      const n = await valor("em_suelta_n");
+      return no(`Dejaste ${n} urgencias en las últimas 24 horas. Podrás tomar otra cuando la más vieja cumpla ese tiempo.`, `You dropped ${n} emergencies in the last 24 hours. You can take another once the oldest one is that old.`);
+    }
     const gana = (await c.query<{ uid: string; home: string | null; veh: string | null; form: Record<string, unknown>; city: string; rubro: RubroEm }>(
       `update service_requests set accepted_business_id = $2, accepted_at = now(), status = 'taken', updated_at = now()
         where id = $1::bigint and accepted_business_id is null and status = 'sent' and respond_by > now()
@@ -1336,19 +1339,23 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
                        where b.id = $2 and b.status = 'active' and ts.h24 and coalesce(st.plan, 'free') = 'pro')
         returning user_id::text as uid, home_id::text as home, vehicle_id::text as veh, form, city_id as city, rubro`, [t.rid, negocio])).rows[0];
     if (!gana) {
-      const x = (await c.query<{ st: string; acc: string | null; puede: boolean; abierta: boolean; vivo: boolean }>(
-        `select r.status as st, r.accepted_business_id as acc, r.status = 'sent' and r.respond_by > now() as abierta,
+      const x = (await c.query<{ st: string; acc: string | null; puede: boolean; abierta: boolean; vivo: boolean; dejo: boolean }>(
+        `select r.status as st, r.accepted_business_id as acc, exists (select 1 from request_targets t where t.request_id = r.id and t.business_id = $2 and t.fell_at is not null) as dejo, r.status = 'sent' and r.respond_by > now() as abierta,
                 exists (select 1 from request_targets t where t.request_id = r.id and t.business_id = $2 and t.status = 'sent') as vivo,
                 exists (select 1 from businesses b join trade_settings ts on ts.business_id = b.id left join business_stats_cache st on st.business_id = b.id
                          where b.id = $2 and b.status = 'active' and ts.h24 and coalesce(st.plan, 'free') = 'pro') as puede
            from service_requests r where r.id = $1::bigint`, [t.rid, negocio])).rows[0]!;
+      if (x.dejo) return no("Ya la habías tomado y no fuiste. Esta urgencia no te vuelve a salir.", "You already took it and did not go. This emergency will not come to you again.");
+      if (x.st === "cancelled") return no("El cliente ya no la necesita.", "The customer no longer needs it.");
       if (x.acc) return no("Ya la tomó otro negocio.", "Another business already took it.");
       if (!x.puede) return no("Para tomar urgencias necesitas el plan Pro con 24/7 encendido.", "To take emergencies you need the Pro plan with 24/7 on.");
       if (x.abierta && !x.vivo) return no("Esta urgencia ya no está disponible para tu negocio.", "This emergency is no longer available to your business.");
       const m = await valor("sol_em_min");
       return no(`Pasaron los ${m} minutos: la emergencia se cerró.`, `The ${m} minutes passed: the emergency closed.`);
     }
-    await c.query(`update request_targets set status = case when business_id = $2 then 'taken' else 'lost' end, answered_at = case when business_id = $2 then now() else answered_at end, answered_by = case when business_id = $2 then $3::uuid else answered_by end where request_id = $1::bigint`, [t.rid, negocio, actorId]);
+    // «La tomó otro» es solo para quien la tenía viva en esta salida: quien ya la perdió, no contestó o la dejó antes no recibe otro aviso.
+    const otros = (await c.query<{ b: string }>(`update request_targets set status = 'lost' where request_id = $1::bigint and business_id <> $2 and status = 'sent' returning business_id as b`, [t.rid, negocio])).rows.map((x) => x.b);
+    await c.query(`update request_targets set status = 'taken', answered_at = now(), answered_by = $3::uuid where request_id = $1::bigint and business_id = $2`, [t.rid, negocio, actorId]);
     const it = (await c.query<{ name: Bi; cents: number; eta: number; mem: string | null; tz: string; m: number }>(
       `select i.name, i.price_cents as cents, coalesce(ts.emergency_eta_min, 60) as eta,
               (select id::text from business_members where business_id = $2 and user_id = $3 and status = 'active' limit 1) as mem, ci.timezone as tz,
@@ -1377,29 +1384,55 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
     if (gana.rubro === "auto") await c.query(`update operations o set address_text = r.address_text, address_ref = r.address_ref, address_geom = r.address_geom, tow_dest = r.tow_dest from service_requests r where o.id = $1::bigint and r.id = $2::bigint`, [op, t.rid]);
     // 21 dic (mandato D, cambio 3) · La cita guarda el vehículo de la solicitud solo si es de la misma persona (comprobado en la misma consulta).
     if (gana.rubro === "auto" && gana.veh) await c.query(`update operations o set vehicle_id = v.id from user_vehicles v where o.id = $1::bigint and v.id = $2::uuid and v.user_id = $3::uuid`, [op, gana.veh, gana.uid]);
+    const hora = (await c.query<{ h: string }>(`update operations o set promised_at = now() + make_interval(mins => $2::int) from cities ci where o.id = $1::bigint and ci.id = o.city_id returning to_char(o.promised_at at time zone ci.timezone, 'FMHH12:MI AM') as h`, [op, it.eta])).rows[0]!.h;
     await c.query(`update service_requests set operation_id = $2::bigint where id = $1::bigint`, [t.rid, op]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2, $3::jsonb), ($1::bigint, 'accepted', 'member', $4, $5::jsonb), ($1::bigint, 'on_the_way', 'member', $4, null)`,
       [op, gana.uid, JSON.stringify({ es: `Emergencia ${numero}`, en: `Emergency ${numero}` }), actorId, JSON.stringify({ es: "Tomó la emergencia", en: "Took the emergency" })]);
-    const otros = (await c.query<{ b: string }>(`select business_id as b from request_targets where request_id = $1::bigint and status = 'lost'`, [t.rid])).rows.map((x) => x.b);
     const nb = (await c.query<{ n: string }>(`select name as n from businesses where id = $1`, [negocio])).rows[0]!.n;
-    aviso = { uid: gana.uid, negocio: nb, eta: it.eta, otros };
+    aviso = { uid: gana.uid, negocio: nb, eta: it.eta, otros, hora, cents: it.cents };
     return { ok: true, cita };
   }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && aviso) {
-    const a = aviso as { uid: string; negocio: string; eta: number; otros: string[] }, av = await import("./avisos");
-    await av.avisar(a.uid, "em_ok", { negocio: a.negocio, eta: String(a.eta) }, { href: `/cita/${r.cita}`, ref: ["appointment", r.cita] });
+    const a = aviso as { uid: string; negocio: string; eta: number; otros: string[]; hora: string; cents: number }, av = await import("./avisos");
+    await av.avisar(a.uid, "em_ok", { negocio: a.negocio, eta: String(a.eta), ...(a.cents > 0 ? { vence: a.hora, salida: money(a.cents) } : {}) }, { href: `/cita/${r.cita}`, ref: ["appointment", r.cita] });
     for (const b of a.otros) await av.avisarNegocio(b, "em_tomada", { num: numero }, { ref: ["request", numero] });
   }
   return r;
 }
 
+/* Quien la tomó no fue (lib/urgencia-otra.ts › cayoEm, con los candados puestos y su destino ya marcado): la misma solicitud vuelve a buscar desde SU lugar, sin él y con su plazo entero.
+   Con `sola` en false, con otra viva del mismo rubro o sin a quién mandarla, queda «nobody» en el momento. La copia de cómo entrar que llevaba la cita que se cayó se borra ya. */
+export async function volverASalir(c: PoolClient, reqId: string, userId: string, opId: string, sola: boolean): Promise<"sent" | "nobody"> {
+  await c.query(`update operations set details = details - 'accesoNota' where id = $1::bigint and kind = 'appointment' and details ? 'accesoNota'`, [opId]);
+  const s = (await c.query<{ ek: string; rubro: string; casa: string | null; ciudad: string; lat: number | null; lng: number | null }>(
+    `select coalesce(form->>'ek', '') as ek, rubro, home_id::text as casa, city_id as ciudad, st_y(address_geom::geometry) as lat, st_x(address_geom::geometry) as lng from service_requests where id = $1::bigint and mode = 'em'`, [reqId])).rows[0]!;
+  const rubro = rubroEm(s.ek), punto = s.lat != null && s.lng != null ? { lat: Number(s.lat), lng: Number(s.lng), ciudad: s.ciudad } : null;
+  const libre = sola && !!rubro && rubro === s.rubro && !(await otraBuscando(c, userId, rubro)) && !(await urgenciaConCita(c, userId, rubro));
+  const B = libre && (rubro === "hogar" || punto) ? await ponerRonda(c, reqId, await candEm(c, userId, s.ek, punto, { rid: reqId, casa: s.casa })) : [], st = B.length ? "sent" : "nobody";
+  await c.query(`update service_requests set status = $2, accepted_business_id = null, accepted_at = null, operation_id = null, reopened_at = now(), em_round = em_round + 1 where id = $1::bigint`, [reqId, st]);
+  await plazoEm(c, reqId, st);
+  return st;
+}
+/* Una urgencia que sale otra vez (la persona la manda, o quien la tomó no fue) tiene su plazo entero; si no queda nadie, se cierra ya. Va por reloj: solo sale a quien atiende 24/7. */
+async function plazoEm(c: Q, id: string, st: "sent" | "nobody") {
+  await c.query(`update service_requests set status = $2, updated_at = now(), respond_by = case when $2 = 'sent' then now() + make_interval(mins => ${cfgSql("sol_em_min")}) else least(respond_by, now()) end where id = $1::bigint`, [id, st]);
+}
+const otraBuscando = async (c: Q, userId: string, rubro: string) => !!(await c.query(`select 1 from service_requests z where z.user_id = $1 and z.mode = 'em' and z.rubro = $2 and z.status = 'sent' and z.respond_by > now()`, [userId, rubro])).rowCount;
+/* Las millas del aviso de una solicitud: desde la zona de su lugar o de su casa. */
+export async function millasDeSolicitud(reqId: string, ids: string[]): Promise<Record<string, string>> {
+  const s = (await db().query<{ uid: string; casa: string | null; lat: number | null; lng: number | null }>(`select user_id::text as uid, home_id::text as casa, st_y(address_geom::geometry) as lat, st_x(address_geom::geometry) as lng from service_requests where id = $1::bigint`, [reqId])).rows[0];
+  return millasZona(db(), ids, !s ? null : s.lat != null && s.lng != null ? { lat: Number(s.lat), lng: Number(s.lng) } : { casa: s.uid, id: s.casa });
+}
+
 /* Nadie aceptó a tiempo: «nadie disponible» (no se cobró nada). */
 export async function vencerEmergencias(f: { userId?: string } = {}) {
+  // La solicitud y sus avisos se cierran en la misma sentencia: con dos, apagaría los de una salida que acaba de empezar.
   const L = (await db().query<{ id: string; number: string; uid: string }>(
-    `update service_requests set status = 'nobody', updated_at = now() where mode = 'em' and status = 'sent' and respond_by < now() ${f.userId ? "and user_id = $1" : ""}
-     returning id::text, number, user_id::text as uid`, f.userId ? [f.userId] : [])).rows;
+    `with s as (update service_requests set status = 'nobody', updated_at = now() where mode = 'em' and status = 'sent' and respond_by < now() ${f.userId ? "and user_id = $1" : ""}
+                returning id, number, user_id),
+          t as (update request_targets q set status = 'expired' from s where q.request_id = s.id and q.status = 'sent' returning q.id)
+     select s.id::text, s.number, s.user_id::text as uid from s`, f.userId ? [f.userId] : [])).rows;
   for (const x of L) {
-    await db().query(`update request_targets set status = 'expired' where request_id = $1::bigint and status = 'sent'`, [x.id]);
     await (await import("./avisos")).avisar(x.uid, "em_nadie", { num: x.number, min: String(await valor("sol_em_min")) }, { href: `/pre/${x.number}`, ref: ["request", x.number] });
   }
 }
@@ -1409,7 +1442,8 @@ export async function vencerEmergencias(f: { userId?: string } = {}) {
    confirmada, todo (Auto por lugarCita). La lista de Hoy solo llega a negocios activos, Pro y con 24/7 (la condición del despacho).
    La vista de solo lectura del equipo nunca recibe el lugar exacto, la referencia, la nota, el acceso ni el destino. */
 export type EmFila = { numero: string; rubro: RubroEm; que: Bi; ek: string; casa: string; zona: { lat: number; lng: number } | null; lugar: LugarVista | null; millas: number | null; min: number;
-  nota: string; acceso: string | null; dest: string | null; veh: string | null; fotos: string[]; salida: number; st: string; cita: string | null; quien: string };
+  nota: string; acceso: string | null; dest: string | null; veh: string | null; fotos: string[]; salida: number; st: string; cita: string | null; quien: string;
+  dejo: "cancelled" | "late" | "not_there" | null }; // este negocio la tomó y no fue: por qué (no le vuelve a salir)
 /* La zona aproximada (~500 m, el redondeo de ZONA_PUNTO) del punto de la urgencia, escrita fija para que la consulta se pueda comprobar de antemano. */
 const ZONA_PG = `case when p.g is null then null else round(st_y(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lat,
    case when p.g is null then null else round(st_x(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lng`;
@@ -1422,7 +1456,7 @@ export async function emergenciasPanel(negocio: string, numero?: string): Promis
     `select /* pantalla */ r.id::text, r.number as numero, r.rubro, r.form->'svc' as que, r.form->>'ek' as ek,
             case when x.ok and r.rubro = 'hogar' then coalesce(r.form#>>'{casa,dir}', '') else '' end as casa, greatest(0, ceil(extract(epoch from r.respond_by - now()) / 60))::int as min,
             case when $3::boolean then '' else coalesce(r.form->>'nota', '') end as nota, case when x.ok then r.form->>'acceso' end as acceso, case when x.ok then r.tow_dest end as dest,
-            r.form#>>'{veh,t}' as veh, t.status as st, (select number from operations where id = r.operation_id) as cita,
+            r.form#>>'{veh,t}' as veh, t.status as st, t.fell_why as dejo, (select number from operations where id = r.operation_id and business_id = $1) as cita,
             coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as quien, i.price_cents as salida,
             case when p.g is not null and b.geo is not null then round((ST_Distance(case when x.ok then p.g else ${ZONA_PG_GEO} end, b.geo) / 1609.344)::numeric, 1)::float end as millas, ${ZONA_PG},
             array(select m.url from media m where m.owner_kind = 'request' and m.owner_id = r.id::text and m.status = 'visible' order by m.sort) as fotos
