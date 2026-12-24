@@ -1,0 +1,58 @@
+// 24 dic · Seguridad · S-87 · Lo que se debe devolver se anota al cancelar y se termina solo: cada razón que devuelve, con el corte en medio, sin límite de días, una vez y con su llave.
+//   Uso: PRUEBAS_DB_CONT=… node pruebas/e2e/llegada-devuelve.cjs   (el código del servidor contra la base; pasarela simulada; llega hasta payments, refunds y el simulador)
+const L = require('../lib/llegada-base.cjs');
+const { sql, ok, cita, est, pago, salio, devs, debe, pi, pon, hace, alertas, deOp, avisa, op } = L;
+(async () => {
+  const Ana = L.persona('Ana'), Dora = L.persona('Dora'), A = L.app(), C = L.app(true), A2 = L.app();
+  const H = L.negocio('NEG-HOGAR', 'dhogar', Dora), Bz = L.negocio('NEG-BELL', 'dbell', Dora);
+  const yo = (num, que, z = A) => z.F.citaCliente(Ana.id, num, que, undefined, 'user', 999999), cx = (n, num, z = A) => z.N.cancelarCitaNegocio(n.id, num, 'Se dañó la camioneta', Dora.id, true), seCae = async (p) => { try { await p; return false; } catch (e) { return /se cortó/.test(String(e.message)); } };
+  const noAt = async (num, z) => { await z.DB.tx(async (c) => { await z.AC.ponerAcceso(c, { sistema: 'prueba' }); await z.NA.cancelarNoAtendida(c, Bz.id, op(num, 'id'), { por: 'system', actorId: null }); }); await z.NA.devolverNoAtendida(op(num, 'id'), null); };
+  /* razón · cómo se llega · su llave */
+  const casos = {
+    a_tiempo: [() => cita(H.id, Ana, 'hogar', { d: 3, h: 10 }, { dep: 2000 }), (x, z) => yo(x, 'cancelar', z), (x) => `cx-${x}`],
+    no_llego: [() => { const x = cita(H.id, Ana, 'hogar', -200, { dep: 2000 }); pon(x, -181); return x; }, (x, z) => yo(x, 'nollego', z), (x) => `cx-${x}`],
+    negocio: [() => cita(H.id, Ana, 'hogar', { d: 3, h: 10 }, { dep: 2000 }), (x, z) => cx(H, x, z), (x) => `cbx-${x}`],
+    no_atendio: [() => { const x = cita(Bz.id, Ana, '', -90, { dep: 2000 }); L.ayuda(x, 'noatendio'); return x; }, (x, z) => noAt(x, z), (x) => `ayr-${sql(`select id from help_requests where operation_id = ${deOp(x)}`)}-p${sql(`select id from payments where operation_id = ${deOp(x)}`)}`],
+  };
+
+  console.log('1 · Por el camino de siempre: se anota, se devuelve y se cierra');
+  for (const [razon, [nueva, hazlo, llave]] of Object.entries(casos)) { const x = nueva(); await hazlo(x, A);
+    ok(est(x) === `cancelled||${razon}` && devs(x) === `${llave(x)} 2000 done` && pago(x) === 'refunded|2000' && salio(x) === '1|2000', `${razon}: vuelven los $20, una vez y con su llave (${devs(x)})`);
+    ok(debe(x) === `${llave(x)} hecha`, `${razon}: quedó anotada y cerrada (${debe(x)})`); }
+
+  console.log('2 · El proceso se corta entre cancelar y devolver');
+  for (const [razon, [nueva, hazlo, llave]] of Object.entries(casos)) for (const [t, dias] of [['6 minutes', null], ['15 days', '15 days']]) { const x = nueva();
+    ok(await seCae(hazlo(x, C)) && est(x) === `cancelled||${razon}` && devs(x) === 'ninguna', `${razon}: quedó cancelada y sin devolver`);
+    await A.barre(x); ok(devs(x) === 'ninguna', '… recién cancelada no se toca: su propia cancelación la puede estar moviendo');
+    hace(x, t, dias); await A.barre(x); await Promise.all([A.barre(x), A2.barre(x)]);
+    ok(devs(x) === `${llave(x)} 2000 done` && pago(x) === 'refunded|2000' && salio(x) === '1|2000', `${razon}${dias ? ', de hace 15 días' : ''}: vuelve sola, una vez aunque pase tres veces (${devs(x)})`);
+    ok(debe(x) === `${llave(x)} hecha`, `… y deja de deberse (${debe(x)})`); }
+
+  console.log('3 · Con el depósito retenido');
+  const r1 = cita(H.id, Ana, 'hogar', { d: 3, h: 10 }, { dep: 2000, pago: 'held' }); await yo(r1, 'cancelar'); ok(pago(r1) === 'released|0' && devs(r1) === 'ninguna' && debe(r1) === `cx-${r1} soltada`, `se suelta y no se debe nada más (${debe(r1)})`);
+  const r2 = cita(H.id, Ana, 'hogar', { d: 3, h: 10 }, { dep: 2000, pago: 'held', sim: 'succeeded' }); await seCae(cx(H, r2, C)); hace(r2, '6 minutes'); await A.barre(r2);
+  ok(devs(r2) === 'ninguna' && / abierta$/.test(debe(r2)), 'el proceso se cortó con la retención puesta: se sigue debiendo');
+  const CO = require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/cobros.ts'); await CO.soltarRetencion(op(r2, 'id'), CO.SWEEP); await A.barre(r2);
+  ok(devs(r2) === `cbx-${r2} 2000 done` && salio(r2) === '1|2000' && debe(r2) === `cbx-${r2} hecha`, `la pasarela ya la había cobrado: al saberlo, vuelve con la llave del negocio (${devs(r2)})`);
+
+  console.log('4 · Otra devolución de ese cobro va en camino');
+  const d1 = cita(H.id, Ana, 'hogar', { d: 3, h: 10 }, { dep: 2000 }); sql(`insert into refunds (payment_id, amount_cents, status, idem_key, reason, initiated_by) select id, 500, 'pending', 'dtp-${d1}', 'prueba', 'policy' from payments where operation_id = ${deOp(d1)}`);
+  const rd = await cx(H, d1); ok(rd?.ok === true && rd.devolucion && est(d1) === 'cancelled||negocio' && alertas(d1) === 0, 'no alerta al equipo: la que va en camino no es un fallo');
+  ok(/va en camino/.test(sql(`select body from notifications where tpl = 'cita_biz_cx' and ref_id = '${d1}' order by id desc limit 1`)), 'al cliente se le dice que va en camino'); hace(d1, '6 minutes'); await A.barre(d1);
+  ok(devs(d1) === `dtp-${d1} 500 pending` && / abierta$/.test(debe(d1)) && alertas(d1) === 0, 'mientras tanto se espera, y se sigue debiendo');
+  sql(`update refunds set status = 'done', done_at = now() where idem_key = 'dtp-${d1}'`); sql(`update payments set refunded_cents = 500, status = 'partially_refunded' where operation_id = ${deOp(d1)}`); sql(`update sim_intents set refunded_cents = 500 where id = '${pi(d1)}'`);
+  await A.barre(d1); await A.barre(d1); ok(devs(d1) === `dtp-${d1} 500 done,cbx-${d1} 1500 done` && pago(d1) === 'refunded|2000' && debe(d1) === `cbx-${d1} hecha`, `cuando termina, sale lo que falta (${devs(d1)})`);
+  ok(avisa(d1, 'cita_biz_cx') === 1, 'y no se repite el aviso que ya tenía');
+
+  console.log('5 · Lo que se perdió no se repara nunca');
+  const t1 = cita(H.id, Ana, 'hogar', 60, { dep: 2000 }), t2 = cita(H.id, Ana, 'hogar', 100, { dep: 2000, paso: 'road' });
+  for (const [x, m] of [[t1, 'tarde'], [t2, 'con el negocio en camino']]) { await yo(x, 'cancelar'); hace(x, '6 minutes'); await A.barre(x); ok(/^cancelled\|(road)?\|tarde$/.test(est(x)) && devs(x) === 'ninguna' && pago(x) === 'captured|0' && ['nada', 'sin tabla'].includes(debe(x)), `${m}: el depósito se queda y nada se debe (${debe(x)})`); }
+
+  console.log('6 · Dos a la vez y el banco');
+  const q = cita(H.id, Ana, 'hogar', { d: 3, h: 10 }, { dep: 2000 }), rs = await Promise.all([yo(q, 'cancelar'), yo(q, 'cancelar', A2), cx(H, q, A2)]);
+  ok(rs.filter((x) => x.ok).length === 1 && salio(q) === '1|2000' && pago(q) === 'refunded|2000', 'cancelan los dos a la vez: gana uno y sale una devolución');
+  const b = cita(H.id, Ana, 'hogar', { d: 3, h: 10 }, { dep: 2000 }); await seCae(yo(b, 'cancelar', C)); hace(b, '6 minutes');
+  sql(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, status, simulated) select 'dp_ld_' || operation_id, id, operation_id, business_id, 'hzl', 2000, 'needs_response', true from payments where operation_id = ${deOp(b)}`);
+  await A.barre(b); ok(devs(b) === 'ninguna' && / abierta$/.test(debe(b)), 'con una disputa abierta en el banco no sale por otro lado'); sql(`update disputes set status = 'won' where operation_id = ${deOp(b)}`); await A.barre(b); ok(devs(b) === `cx-${b} 2000 done`, 'si el banco se la da al negocio, vuelve lo que se debía');
+  L.fin('✓ lo que se debe, vuelve');
+})().catch((e) => { console.error(e); process.exit(1); });

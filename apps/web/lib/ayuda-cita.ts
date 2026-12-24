@@ -6,6 +6,7 @@ import { COLA_AYUDA_SQL } from "./colas";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
+import { SIN_AYUDA_SQL } from "./cita-razones";
 import { devolverOperacion } from "./cobros";
 import { dineroAlNegocio } from "./devolucion-cancelar";
 import { escalarVencidas } from "./ayuda";
@@ -163,9 +164,9 @@ const ESTADO_SQL = `case when ${BOL_PAGADA} then 'done' when o.kind = 'tickets' 
                              when o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req') then 'done' when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' else o.status end`;
 const RECIENTE_SQL = `case when o.kind = 'tickets' then ${BOL_RECIENTE} else coalesce(o.done_at, o.updated_at) > now() - interval '7 days' or (o.status_detail = 'hired' and b.category_id = 'NEG-PRO') or ${CITA_A_MEDIAS} or ${PUEDE_NO_ATENDIDA}
               or (o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req')) end`;
-/* La cita ya terminó (dada, cancelada o cerrada sin marcar) y la solicitud es de antes: se puede ampliar una vez. La que se canceló por «No me atendieron» ya devolvió todo. */
+/* La cita ya terminó (dada, cancelada o cerrada sin marcar) y la solicitud es de antes: se puede ampliar una vez. Las que ya devolvieron todo por esto mismo, no (cita-razones › sinAyuda). */
 const AMPLIABLE_SQL = `(o.kind = 'appointment' and (h.widened_at is null and h.created_at < coalesce(o.done_at, o.cancelled_at)
-    or h.widened_at is null and o.status = 'expired' and h.created_at < (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'expired')) and coalesce(o.cancel_reason, '') <> 'no_atendio')`;
+    or h.widened_at is null and o.status = 'expired' and h.created_at < (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'expired')) and coalesce(o.cancel_reason, '') not in ${SIN_AYUDA_SQL})`;
 const motivosDe = (r: RubroAyuda, m: Momento, detalle: string | null): MotivoCita[] => m === "noatendio" ? ["noatendio"] : m === "media" ? (detalle === "road" ? EN_CAMINO : A_MEDIAS[r] ?? []) : m === "dada" ? MOTIVOS[r] : m === "sindar" ? [...SIN_CITA] : [];
 export async function ayudaDeCita(userId: string, numero: string): Promise<CitaAyudaVista | null> {
   if (!NUM.test(numero)) return null;

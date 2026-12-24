@@ -29811,8 +29811,9 @@ const guardianes = {
     // tarjeta con lo que está en la base; (d) ord_no lleva {dinero} leído del cobro (avisarPedido); (e) la cita y el apartado muestran retenida.
     { const CF = "apps/web/lib/citas-flujo.ts", cf = existsSync(CF) ? sinComent(CF) : "";
       cf.split("\n").forEach((l, i) => { if (/\bdevolverPago\(/.test(l) && !/^import /.test(l)) falla(G, CF, i + 1, "la cita devuelve con devolverPago(…) tirando el resultado: va por devolverAlCancelar (lo que pasó, y el «no» alerta al equipo)"); });
-      if (!/\? await devolverAlCancelar\(o, \{ actorId: userId, [^\n]*idem: `cx-\$\{numero\}`, por: "policy" \}\)/.test(cuerpoFn(cf, "citaCliente")) || !/soltada = vistaSoltada\(d\);/.test(cuerpoFn(cf, "citaCliente")))
-        falla(G, CF, 0, "cancelar la cita no lee lo que pasó con el depósito (const d = … await devolverAlCancelar(o, …), soltada = vistaSoltada(d))");
+      const csT = cuerpoFn(existsSync("apps/web/lib/citas-salidas.ts") ? sinComent("apps/web/lib/citas-salidas.ts") : "", "devolverTodo"); // 24 dic · la cita devuelve por devolverTodo, que es devolverAlCancelar y contesta lo que pasó
+      if (!/const d = await devolverAlCancelar\(o, x\);\s*return d\.e === "cobrada" \? devolverLoCobrado\(o\.id, x\) : d;/.test(csT) || !/\? await devolverTodo\(o, \{ actorId: userId, [^\n]*idem: `cx-\$\{numero\}`, por: "policy" \}\)/.test(cuerpoFn(cf, "citaCliente")) || !/soltada = vistaSoltada\(d\);/.test(cuerpoFn(cf, "citaCliente")))
+        falla(G, CF, 0, "cancelar la cita no lee lo que pasó con el depósito (const d = … await devolverTodo(o, …), que es devolverAlCancelar, y soltada = vistaSoltada(d))");
       const CV = "apps/web/lib/citas.ts", cv = existsSync(CV) ? sinComent(CV) : "";
       if (!/devolucion: r\.pago \? await devolucionesDe\(r\.oid\)/.test(cv) || !/p\.refunded_cents as devuelto/.test(cv)) falla(G, CV, 0, "la vista de la cita no lee lo devuelto ni lo que no está hecho (devolucionesDe): la pantalla diría «Te devolvemos» sin mirar");
       const CE = "apps/web/app/(app)/cita/[num]/Estado.tsx", ce = existsSync(CE) ? sinComent(CE) : "";

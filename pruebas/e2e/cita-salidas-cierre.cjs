@@ -94,7 +94,9 @@ async function enFila(biz, a, b) {
     for (const [k, rubro, p] of [['hogar', 'hogar', 'llegue'], ['auto', 'auto', 'recibido'], ['bell', '', 'llego']]) {
       const a = cita(N[k].id, Ana, rubro, 20, { dep: 1000 }), b = cita(N[k].id, Ana, rubro, 20, { dep: 1000 });
       rs = await enFila(N[k].id, () => cx(N[k], a), () => paso(N[k], a, p)); ok(rs[0]?.ok && rs[1]?.ok === false && est(a) === 'cancelled||negocio' && salio(a) === '1|1000', `${k}: primero la cancelación, y «${p}» ya no entra`);
-      rs = await enFila(N[k].id, () => paso(N[k], b, p), () => cx(N[k], b)); ok(rs[0]?.ok && rs[1]?.ok === false && /^confirmed\|(in|live)\|$/.test(est(b)) && salio(b) === '0|0', `${k}: primero «${p}», y ya no se cancela`);
+      rs = await enFila(N[k].id, () => paso(N[k], b, p), () => cx(N[k], b)); // 24 dic · En la casa y sin nada aprobado, el negocio todavía la cancela (vuelve todo); en el taller y en el local, no.
+      if (k === 'hogar') ok(rs[0]?.ok && rs[1]?.ok && est(b) === 'cancelled|in|negocio' && salio(b) === '1|1000', 'hogar: primero «Llegué», y todavía se cancela: vuelve todo, una vez');
+      else ok(rs[0]?.ok && rs[1]?.ok === false && /^confirmed\|(in|live)\|$/.test(est(b)) && salio(b) === '0|0', `${k}: primero «${p}», y ya no se cancela`);
     }
     const f1 = cita(N.bell.id, Ana, '', -60, { dep: 1000 }), f2 = cita(N.bell.id, Ana, '', -60, { dep: 1000 }), f3 = cita(N.hogar.id, Ana, 'hogar', -260, { dep: 1000 }); bien(await pide(f1), 'pedir'); bien(await pide(f2), 'pedir');
     rs = await enFila(N.bell.id, () => contesta(N.bell, f1, 'ok'), () => paso(N.bell, f1, 'llego')); ok(rs[0]?.ok && rs[1]?.ok === false && est(f1) === 'cancelled||no_atendio' && salio(f1) === '1|1000', '«No me atendieron» aceptado primero: queda cancelada y no se empieza');
@@ -102,9 +104,10 @@ async function enFila(biz, a, b) {
     rs = await enFila(N.hogar.id, () => yo(f3, 'nollego'), () => paso(N.hogar, f3, 'llegue')); ok(rs[0]?.ok && rs[1]?.ok === false && est(f3) === 'cancelled||no_llego' && salio(f3) === '1|1000', '«No llegó» primero: «Llegué» ya no entra');
 
     // Lo que el cliente ya dijo no se le voltea: con su reclamo abierto el negocio no marca «No llegó», y pasado el tiempo de «No llegó» el negocio no marca «No había nadie».
-    const f4 = cita(N.bell.id, Ana, '', -60, { dep: 1000 }), f5 = cita(N.hogar.id, Ana, 'hogar', -260, { dep: 1000 }), f6 = cita(N.hogar.id, Ana, 'hogar', -30, { dep: 1000 }); bien(await pide(f4), 'pedir');
-    malo(await paso(N.bell, f4, 'nollego'), /Contéstale en la Ayuda/, 'con «No me atendieron» abierto, «No llegó» no entra'); malo(await paso(N.hogar, f5, 'nadie'), /antes de las/, 'pasada la franja y su espera, «No había nadie» ya no'); bien(await paso(N.hogar, f6, 'nadie'), 'nadie');
-    ok(est(f4) === 'confirmed||' && est(f5) === 'confirmed||' && est(f6) === 'done|noshow|', 'a tiempo, sí');
+    const f4 = cita(N.bell.id, Ana, '', -60, { dep: 1000 }), f5 = cita(N.hogar.id, Ana, 'hogar', -260, { dep: 1000, paso: 'in' }), f6 = cita(N.hogar.id, Ana, 'hogar', -30, { dep: 1000 }); bien(await pide(f4), 'pedir');
+    malo(await paso(N.hogar, f6, 'nadie'), /Primero marca «Llegué»/, 'sin «Llegué», «No había nadie» no'); bien(await paso(N.hogar, f6, 'llegue'), 'llegué'); malo(await paso(N.hogar, f6, 'nadie'), /Espera hasta/, 'recién llegado, tampoco'); sql(`set session_replication_role = replica; update operation_events set at = at - interval '15 minutes' where kind = 'arrived' and operation_id = (select id from operations where number = '${f6}')`);
+    malo(await paso(N.bell, f4, 'nollego'), /Contéstale en la Ayuda/, 'con «No me atendieron» abierto, «No llegó» no entra'); malo(await paso(N.hogar, f5, 'nadie'), /antes de las? /, 'pasada la franja y su espera, «No había nadie» ya no'); bien(await paso(N.hogar, f6, 'nadie'), 'nadie');
+    ok(est(f4) === 'confirmed||' && est(f5) === 'confirmed|in|' && est(f6) === 'done|noshow|', 'a tiempo, sí');
 
     console.log('8 · Los plazos, desde Configuración');
     const S = await (await br.newContext(X.TEL)).newPage(); await X.entrar(S, '5705550199'); await S.goto(B + '/admin'); const CFG = idDe('configCambiar', 'acciones-config'), pon = async (k, v) => { volver.push(configurar(k, Number(sql(`select cfg_int('${k}')`)))); bien(await accion(S, CFG, [k, String(v), 'prueba']), k); };

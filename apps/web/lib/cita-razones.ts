@@ -1,0 +1,25 @@
+/* 24 dic · Seguridad · S-87 · Por qué se canceló una cita (operations.cancel_reason) y qué significa: UNA lista para el motor, el barrido, los planes y la Ayuda. Sin dependencias.
+   - vuelve: se le devuelve todo lo pagado. «si_no_perdio» = depende de lo que se decidió al cancelar (details.perdio): tarde, lo que se perdió se queda.
+   - llave: la de su única devolución · cx-<cita>: por la regla del cliente · cbx-<cita>: la canceló el negocio · ayr-<ayuda>-p<cobro>: la de la Ayuda «No me atendieron».
+   - repone: si era la visita de un plan, se le da otra (lib/planes.ts).   - garantia: si era la visita sin cargo de una garantía, se puede volver a reservar (la misma cuenta la hace la base:
+     garantia_perdida, 0735).   - cuenta: a quién se le anota que no se dio.   - sinAyuda: ya volvió todo y no queda qué ampliar en la Ayuda.   - prevista: todavía no la escribe nadie.
+   Una razón nueva entra aquí primero. Guardián razonesDeCita. Prueba: pruebas/e2e/llegada-devuelve.cjs. */
+export type Razon = "solicitud" | "a_tiempo" | "tarde" | "no_llego" | "negocio" | "no_atendio" | "lic_vencida" | "nadie_vino" | "silencio";
+export type Llave = "cx-" | "cbx-" | "ayr-";
+export type QueRazon = { vuelve: true | "si_no_perdio"; llave: Llave; repone: boolean; garantia: boolean; cuenta: "negocio" | "cliente" | null; sinAyuda?: true; prevista?: true };
+export const RAZON: Record<Razon, QueRazon> = {
+  solicitud:   { vuelve: true, llave: "cx-", repone: false, garantia: false, cuenta: null },
+  a_tiempo:    { vuelve: true, llave: "cx-", repone: false, garantia: false, cuenta: null },
+  tarde:       { vuelve: "si_no_perdio", llave: "cx-", repone: false, garantia: false, cuenta: "cliente" },
+  no_llego:    { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio" },
+  negocio:     { vuelve: true, llave: "cbx-", repone: true, garantia: true, cuenta: null },
+  no_atendio:  { vuelve: true, llave: "ayr-", repone: false, garantia: true, cuenta: "negocio", sinAyuda: true },
+  lic_vencida: { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true, prevista: true },
+  nadie_vino:  { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true, prevista: true },
+  silencio:    { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true, prevista: true },
+};
+/* Para el sql, escritas a mano (así se comprueban las consultas que las usan); razonesDeCita exige que digan lo mismo que la lista. */
+export const REPONEN_SQL = "('no_llego', 'negocio', 'lic_vencida', 'nadie_vino', 'silencio')"; // repone
+export const SIN_AYUDA_SQL = "('no_atendio', 'lic_vencida', 'nadie_vino', 'silencio')";       // sinAyuda
+/* ¿Se le debe el depósito? `perdio`: lo que se decidió al cancelar. */
+export const seDebe = (razon: Razon, perdio: boolean) => RAZON[razon].vuelve === true || (RAZON[razon].vuelve === "si_no_perdio" && !perdio);

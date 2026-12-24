@@ -24,7 +24,7 @@ const quien = (n) => op(n, 'member_id');
 
     console.log('1 · «Voy en camino»');
     const c1 = cita(N.hogar.id, Ana, 'hogar', 200), c2 = cita(N.hogar.id, Ana, 'hogar', 100), c3 = cita(N.auto.id, Ana, 'auto', 200, { dom: true });
-    malo(await paso(N.hogar, c1, 'camino'), /desde 2 horas antes de las/, 'Hogar, 200 minutos antes: todavía no'); malo(await paso(N.auto, c3, 'camino'), /2 horas antes/, 'Auto a domicilio, igual'); ok(est(c1) === 'confirmed||' && est(c3) === 'confirmed||', 'y nada cambia');
+    malo(await paso(N.hogar, c1, 'camino'), /desde 2 horas antes de las? /, 'Hogar, 200 minutos antes: todavía no'); malo(await paso(N.auto, c3, 'camino'), /2 horas antes/, 'Auto a domicilio, igual'); ok(est(c1) === 'confirmed||' && est(c3) === 'confirmed||', 'y nada cambia');
     ok((await ver(N.hogar, c1))?.camino?.puede === false && (await ver(N.hogar, c2))?.camino?.puede === true, 'el panel lo sabe antes de tocar'); bien(await paso(N.hogar, c2, 'camino'), 'camino'); ok(est(c2) === 'confirmed|road|', '100 minutos antes, sí');
     // Desde Configuración, por su acción real: lo que se sale de los límites no entra; lo que entra aplica ya.
     const S = await (await br.newContext(X.TEL)).newPage(); await X.entrar(S, '5705550199'); await S.goto(B + '/admin'); const CFG = idDe('configCambiar', 'acciones-config'); volver = X.configurar('cita_camino_min', 120);
@@ -48,7 +48,7 @@ const quien = (n) => op(n, 'member_id');
       // Dos citas a la misma hora para la misma persona, a la vez: entra una.
       const h1 = { d: 2, h: 14 }, a = cita(n.id, Ana, rubro, h1, { svc: it }), b = cita(n.id, Eva, rubro, h1, { svc: it }); rs = await Promise.all([pasar(n, a, sabe), pasar(n, b, sabe)]);
       ok(rs.filter((y) => y?.ok).length === 1 && [a, b].filter((y) => quien(y) === sabe).length === 1, `${k}: dos a la vez a la misma persona y hora, una`);
-      const emp = cita(n.id, Ana, rubro, 30, { svc: it, paso: rubro ? 'in' : 'live' }); ok((await ver(n, emp)) === null && (await pasar(n, emp, sabe))?.ok === false, `${k}: empezada, ya no`);
+      const emp = cita(n.id, Ana, rubro, 30, { svc: it, paso: rubro ? 'in' : 'live' }); r = await ver(n, emp); ok((k === 'hogar' ? r?.pasar?.puede === false && r.hora.puede === false && r.cancelar.puede === true : r === null) && (await pasar(n, emp, sabe))?.ok === false, `${k}: empezada, ya no${k === 'hogar' ? ' (en la casa, solo cancelar)' : ''}`);
       void otra;
     }
     const its = X.servicio(N.silla.id, null, 4000), r1 = X.miembro(N.silla.id, 'Raúl Silla', { kind: 'renter', silla: 1 }), r2 = X.miembro(N.silla.id, 'Ciro Silla', { kind: 'renter', silla: 2 });
@@ -123,7 +123,8 @@ const quien = (n) => op(n, 'member_id');
     const z0 = cita(N.auto.id, Ana, 'auto', 500); for (const q of [Leo.p, Eva.p]) for (const f of [() => cx(N.auto, z0, 'No puedo', q), () => pasar(N.auto, z0, N.auto.dueno, q), () => prop(N.auto, z0, 2, 600, q)]) if ((await f())?.ok !== false) throw new Error('ASSERT permiso'); ok(est(z0) === 'confirmed||' && (await ver(N.auto, z0, Leo.p)) === null, 'sin «Hoy y pedidos», o de fuera, nada'); r = await cx(N.hogar, z0); ok(r?.ok === false && est(z0) === 'confirmed||', 'ni desde otro negocio');
     await Ana.p.goto(B + `/cita/${cita(N.auto.id, Ana, 'auto', 700)}`); const z1 = cita(N.hogar.id, Ana, 'hogar', 45, { dep: 1500, pago: 'held' }), z2 = cita(N.hogar.id, Ana, 'hogar', 45, { dep: 1500, pago: 'held', sim: 'succeeded' }), z3 = cita(N.hogar.id, Ana, 'hogar', 45, { dep: 1500, paso: 'road' }), z4 = cita(N.hogar.id, Ana, 'hogar', 45, { dep: 1500, paso: 'in' });
     bien(await cx(N.hogar, z1), 'retenido'); ok(pago(z1) === 'released|0' && salio(z1) === '0|0', 'lo retenido se suelta'); bien(await cx(N.hogar, z2), 'ya cobrado'); ok(pago(z2) === 'refunded|1500' && salio(z2) === '1|1500', 'lo que decía «retenido» y ya estaba cobrado, vuelve');
-    bien(await cx(N.hogar, z3), 'en camino'); ok(est(z3) === 'cancelled|road|negocio' && salio(z3) === '1|1500', 'también si ya iba en camino: el cliente no pierde nada'); r = await cx(N.hogar, z4); ok(r?.ok === false && est(z4) === 'confirmed|in|' && salio(z4) === '0|0', 'ya empezada, no');
+    bien(await cx(N.hogar, z3), 'en camino'); ok(est(z3) === 'cancelled|road|negocio' && salio(z3) === '1|1500', 'también si ya iba en camino: el cliente no pierde nada'); bien(await cx(N.hogar, z4), 'en la casa'); ok(est(z4) === 'cancelled|in|negocio' && salio(z4) === '1|1500', 'y ya en la casa, sin nada aprobado: vuelve todo');
+    const z4b = cita(N.hogar.id, Ana, 'hogar', 45, { dep: 1500, paso: 'work' }), z4c = cita(N.auto.id, Ana, 'auto', 45, { dep: 1500, paso: 'in' }); malo(await cx(N.hogar, z4b), /ya aprobó/, 'trabajando, no'); r = await cx(N.auto, z4c); ok(r?.ok === false && est(z4b) === 'confirmed|work|' && est(z4c) === 'confirmed|in|' && salio(z4b) === '0|0' && salio(z4c) === '0|0', 'ni el carro que ya está en el taller');
     await Ana.p.goto(B + `/cita/${z1}`); ok(/motivoNeg\\?":\\?"Se enfermó quien atiende/.test(await Ana.p.content()), 'el cliente lee el motivo en su cita');
     const z5 = cita(N.salud.id, Ana, 'salud', 300); bien(await cx(N.salud, z5, 'Motivo privado del consultorio'), 'salud'); ok(avisos(z5, 'sal_cita_biz_cx') === 1 && !/Negocio|privado/.test(aviso(z5, 'sal_cita_biz_cx')) && sql(`select count(*) from audit_entries where after->>'cita' = '${z5}' and after::text like '%privado%'`) === '0', 'Doctores: aviso neutro, y el motivo no va a la auditoría');
     const zp = cita(N.pro.id, Ana, 'pro', 300); malo(await cx(N.pro, zp, 'Llámame al 570-555-0142 y lo vemos'), /teléfonos/, 'un teléfono en el motivo no pasa'); bien(await cx(N.pro, zp, 'Tu caso necesita otra oficina'), 'pro');
@@ -148,7 +149,9 @@ const quien = (n) => op(n, 'member_id');
     console.log('5 · Las carreras');
     for (let i = 0; i < 3; i++) for (const [k, rubro, p] of [['hogar', 'hogar', 'llegue'], ['auto', 'auto', 'recibido'], ['bell', '', 'llego']]) {
       const x = cita(N[k].id, Ana, rubro, 20, { dep: 1000 }); rs = i % 2 ? await Promise.all([paso(N[k], x, p), cx(N[k], x)]) : await Promise.all([cx(N[k], x), paso(N[k], x, p)]); const e = est(x), d = salio(x);
-      ok(rs.filter((y) => y?.ok).length === 1 && (/^cancelled/.test(e) ? d === '1|1000' : /^confirmed\|(in|live)\|$/.test(e) && d === '0|0'), `${k}: cancelar a la vez que «${p}», gana uno (${e} · ${d})`);
+      // 24 dic · A domicilio, «Llegué» primero no le quita al negocio cancelar: queda cancelada siempre y vuelve todo, una vez.
+      if (k === 'hogar') ok((i % 2 ? rs[1] : rs[0])?.ok && /^cancelled\|(in)?\|negocio$/.test(e) && d === '1|1000', `hogar: cancelar a la vez que «llegue»: cancelada y vuelve todo, una vez (${e} · ${d})`);
+      else ok(rs.filter((y) => y?.ok).length === 1 && (/^cancelled/.test(e) ? d === '1|1000' : /^confirmed\|(in|live)\|$/.test(e) && d === '0|0'), `${k}: cancelar a la vez que «${p}», gana uno (${e} · ${d})`);
     }
     for (let i = 0; i < 3; i++) {
       const x = cita(N.bell.id, Ana, '', 40, { dep: 1000 }); rs = await Promise.all(i % 2 ? [yo(x, 'cancelar'), cx(N.bell, x)] : [cx(N.bell, x), yo(x, 'cancelar')]); const e = est(x), d = salio(x);

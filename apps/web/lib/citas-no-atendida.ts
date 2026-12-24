@@ -1,8 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { qAcceso, ponerAcceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { CITA_SIN_EMPEZAR } from "./ayuda-etapa";
-import { devolverAlCancelar } from "./cobros";
 import { db, tx } from "./db";
 import { dineroAlCancelar, dineroAlNegocio, type DevCancelar } from "./devolucion-cancelar";
 import { AYUDA_VENCIDA } from "./plazo-negocio";
@@ -27,6 +26,8 @@ export async function cancelarNoAtendida(c: PoolClient, negocio: string, opId: s
       where o.id = $1::bigint and o.business_id = $2 and ${CITA_SIN_EMPEZAR} and exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio')`, [opId, negocio, q.por]);
   if (!u.rowCount) return false;
   await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [opId]);
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { negocio }); // sin declarar quién pide, el cobro no se vería y no quedaría anotado
+  await (await import("./citas-salidas")).deberDevolucion(c, { opId, razon: "no_atendio" }); // lo que se debe, en la misma transacción
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'cancelled', $2, $3, $4::jsonb)`, [opId, q.por === "business" ? "member" : q.por, q.actorId, JSON.stringify(NOTA[q.por])]);
   return true;
 }
@@ -50,8 +51,8 @@ export async function devolverNoAtendida(opId: string, actorId: string | null, a
        left join payments p on p.operation_id = o.id and p.kind = 'deposit'
       where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'cancelled' and o.cancel_reason = 'no_atendio'`, [opId])).rows[0];
   if (!o) return { e: "nada", monto: 0 };
-  let d = await devolverAlCancelar(o, { actorId, motivo: "No atendieron la cita", idem: `ayr-${o.hid}-p${o.pid ?? 0}`, por: "policy" });
-  if (d.e === "cobrada") d = await (await import("./citas-salidas")).devolverLoCobrado(o.id, { actorId, motivo: "No atendieron la cita", idem: `ayr-${o.hid}-p${o.pid ?? 0}`, por: "policy" }); // al soltarla resultó que ya estaba cobrada: se devuelve, con la misma llave
+  const S = await import("./citas-salidas"), d = await S.devolverTodo(o, { actorId, motivo: "No atendieron la cita", idem: `ayr-${o.hid}-p${o.pid ?? 0}`, por: "policy" }); // si al soltarla resultó que ya estaba cobrada, se devuelve con la misma llave
+  await S.cerrarDebidas(o.id);
   if (!avisa) return d;
   const { avisar, avisarNegocio } = await import("./avisos");
   const sal = o.rubro === "salud", con = !!o.pay && o.pay !== "failed", dia = { es: o.dia, en: o.dia_en }, t = dineroAlCancelar(d);

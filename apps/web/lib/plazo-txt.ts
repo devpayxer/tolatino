@@ -13,7 +13,9 @@ export const diaSemanaTxt = (n: number, es: boolean) => (es ? `el ${diaSemana(n,
 /* 23 dic (Hogar H-1b, P5) · La hora límite de una respuesta, con el día cuando no es hoy: «antes de las 5:00 PM», «antes de mañana a las 2:42 AM», «antes del 26/12 a las 2:42 AM». Los
    días y la hora llegan de la base, en la hora de la ciudad (lib/citas-salidas.ts › LIMITE_SQL). limiteAviso es para un aviso, que se puede leer al día siguiente: siempre la fecha. */
 export type Limite = { h: string; dias: number; ymd: string };
-const laHora = (h: string) => `${/^1:/.test(h) ? "la" : "las"} ${h}`;
+/* Una hora del día, en minutos (0 a 1439; lo que se pasa da la vuelta): «2:00 PM». */
+export const horaL = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+export const laHora = (h: string) => `${/^1:/.test(h) ? "la" : "las"} ${h}`;
 const diaMes = (ymd: string, es: boolean) => { const d = Number(ymd.slice(8, 10)), m = Number(ymd.slice(5, 7)); return es ? `${d}/${m}` : `${m}/${d}`; };
 export const antesDe = (x: Limite, es: boolean) => es ? (x.dias <= 0 ? `antes de ${laHora(x.h)}` : x.dias === 1 ? `antes de mañana a ${laHora(x.h)}` : `antes del ${diaMes(x.ymd, true)} a ${laHora(x.h)}`)
   : x.dias <= 0 ? `before ${x.h}` : x.dias === 1 ? `before tomorrow at ${x.h}` : `before ${diaMes(x.ymd, false)} at ${x.h}`;

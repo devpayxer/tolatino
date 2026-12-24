@@ -4,6 +4,7 @@ import { hoyEn } from "./fecha-local";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
+import { REPONEN_SQL } from "./cita-razones";
 import { comision } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 
@@ -150,8 +151,9 @@ async function crearVisita(c: PoolClient, numero: string, fecha: string, entorno
     `select o.id::text as op, o.business_id as biz, o.city_id as city, o.user_id::text as uid, s.window_m as win, ci.timezone as tz, o.details as plan, s.note, s.access, s.home_id::text as home
        from operations o join plan_subscriptions s on s.operation_id = o.id join cities ci on ci.id = o.city_id where o.number = $1`, [numero])).rows[0];
   if (!p) return null;
+  // Las razones previstas en cita-razones (lic_vencida, silencio) reponen con reponerVisita al juntar Hogar 2: se conecta entonces.
   // La que el cliente marcó «No llegó», o la que canceló el negocio, tampoco se vuelve a crear ese día: ya tiene la suya de repuesto (reponerVisita).
-  if ((await c.query(`select 1 from operations where kind = 'appointment' and details->>'plan' = $1 and (scheduled_at at time zone $3)::date = $2::date and (status <> 'cancelled' or cancel_reason in ('no_llego', 'negocio'))`, [numero, fecha, p.tz])).rowCount) return null;
+  if ((await c.query(`select 1 from operations where kind = 'appointment' and details->>'plan' = $1 and (scheduled_at at time zone $3)::date = $2::date and (status <> 'cancelled' or cancel_reason in ${REPONEN_SQL})`, [numero, fecha, p.tz])).rowCount) return null;
   const mem = (await c.query<{ id: string }>(`select id::text from business_members where business_id = $1 and kind = 'owner' and status = 'active' limit 1`, [p.biz])).rows[0]?.id ?? null;
   const pl = p.plan as { svc: Bi; svcId: string; casa: { dir: string; tenure: string } };
   const cita = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
@@ -234,7 +236,7 @@ const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as
            and not (s.id = any(array(select q.ref_id::bigint from offsession_charges q join payment_actions pa on pa.base_idem = q.idem_key || '-cobro'
                                       where q.kind = 'plan' and q.status = 'pending' and q.ref_id ~ '^[0-9]{1,18}$' and pa.status = 'pendiente' and pa.expires_at > now()))))
        or (s.status = 'active' and s.next_visit_on is not null and s.updated_at > now() - interval '1 day'
-           and not exists (select 1 from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and (v.status <> 'cancelled' or v.cancel_reason in ('no_llego', 'negocio'))
+           and not exists (select 1 from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and (v.status <> 'cancelled' or v.cancel_reason in ${REPONEN_SQL})
                              and (v.scheduled_at at time zone ci.timezone)::date = s.next_visit_on)))
    order by least(case when s.status = 'paused' then s.paused_until end, s.next_charge_on, s.next_visit_on) nulls last, s.id
    limit 50`;

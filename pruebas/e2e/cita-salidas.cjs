@@ -102,8 +102,8 @@ async function publicar(br) {
     for (const p of ['llegue', 'camino', 'nadie']) {
       const k = cita(h, 'hogar', -200, { win: true, dep: 1500 }); rs = await Promise.all([yo(k, 'nollego'), neg(k, p)]);
       const gano = est(k), dev = devs(k);
-      // «Voy en camino» primero y «No llegó» después valen los dos: el resultado es siempre el del cliente.
-      ok(/^cancelled\|(road)?\|no_llego$/.test(gano) ? rs[0]?.ok && dev === '1|1500' && (p === 'camino' || !rs[1]?.ok) : p !== 'camino' && rs[1]?.ok && !rs[0]?.ok && dev === '0|0', `a la vez que «${p}»: gana uno (${gano}) y el dinero va con él (${dev})`);
+      // 24 dic · Desde que el cliente puede marcar «No llegó», el negocio ya no marca que va, que llegó ni que no había nadie: gana siempre el cliente.
+      ok(gano === 'cancelled||no_llego' && rs[0]?.ok && rs[1]?.ok === false && dev === '1|1500', `a la vez que «${p}»: vale lo del cliente (${gano}) y vuelve su dinero (${dev})`);
     }
     const n3 = cita(h, 'hogar', -200, { win: true, dep: 1200 }); bien(await yo(n3, 'cancelar'), 'cancelar'); ok(est(n3) === 'cancelled||no_llego' && pago(n3) === 'refunded|1200', 'pasado ese momento, «Cancelar» da lo mismo');
     const n4 = cita(h, 'hogar', -200, { win: true, dep: 1200, paso: 'road' }); bien(await yo(n4, 'nollego'), 'en camino'); ok(pago(n4) === 'refunded|1200', 'también si dijo «voy en camino» y no llegó');

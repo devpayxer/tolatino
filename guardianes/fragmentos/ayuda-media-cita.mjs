@@ -40,7 +40,7 @@ export function ayudaMediaCitaSinDevolver({ existsSync, falla, sinComent, archiv
   // (5)
   const ca = fn(N, "cancelarNoAtendida");
   if (!orden(ca, "pg_advisory_xact_lock(hashtext('cita:' || $1))", "update operations", "${CITA_SIN_EMPEZAR}", "h.reason = 'noatendio'")) falla(G, N, 0, "cancelarNoAtendida: con el candado, y solo una cita confirmada sin empezar que tiene su «No me atendieron»");
-  if (!/devolverAlCancelar\(o, \{[^}]*idem: `ayr-\$\{o\.hid\}-p/.test(fn(N, "devolverNoAtendida"))) falla(G, N, 0, "devolverNoAtendida: por devolverAlCancelar, con la llave de la solicitud");
+  if (!/await S\.devolverTodo\(o, \{[^}]*idem: `ayr-\$\{o\.hid\}-p/.test(fn(N, "devolverNoAtendida")) || !/devolverAlCancelar\(o, x\)/.test(sinComent("apps/web/lib/citas-salidas.ts"))) falla(G, N, 0, "devolverNoAtendida: por devolverTodo (devolverAlCancelar), con la llave de la solicitud");
   // (6)
   if (!/h\.widened_at is null and h\.created_at < coalesce\(o\.done_at, o\.cancelled_at\)/.test(t[A]) || !orden(fn(A, "ampliar"), "widened_at = now()", "first_version = jsonb_build_object(", "${AMPLIABLE_SQL}")) falla(G, A, 0, "ampliar: una sola vez, después de terminar, y guarda cómo estaba");
 }

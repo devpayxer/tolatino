@@ -16481,7 +16481,7 @@
   {"id":"NEG-PANEL-CITAS.e2-8990fd89ae5b","es":"MILLAJE DE ENTRADA · OPCIONAL","en":"MILEAGE IN · OPTIONAL","max_len":50,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-8aae0c6c989a","es":"SIN CUENTA DE COBRO","en":"NO PAYOUT ACCOUNT","max_len":19,"locked":true,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-8abaabac8892","es":"Zona aproximada","en":"Approximate area","max_len":40,"locked":false,"n":12,"donde":["app/panel/Citas.tsx","app/panel/FiestasReservas.tsx","app/panel/Solicitudes.tsx","app/panel/ViajesPanel.tsx"]},
-  {"id":"NEG-PANEL-CITAS.e2-8d8b07a7ff26","es":"No había nadie","en":"Nobody home","max_len":40,"locked":false,"n":5,"donde":["app/(app)/cita/[num]/Estado.tsx","app/panel/Citas.tsx"]},
+  {"id":"NEG-PANEL-CITAS.e2-8d8b07a7ff26","es":"No había nadie","en":"Nobody home","max_len":40,"locked":false,"n":4,"donde":["app/(app)/cita/[num]/Estado.tsx","app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-9228fb56c0d5","es":"Empezar","en":"Start","max_len":40,"locked":false,"n":2,"donde":["app/panel/Citas.tsx","app/repartidor/alta-bloques.ts"]},
   {"id":"NEG-PANEL-CITAS.e2-95dda621ec3d","es":"Dep. ","en":"Dep. ","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-960316b75532","es":"El depósito cubre el precio final: no hay nada más que cobrar.","en":"The deposit covers the final price: there is nothing else to collect.","max_len":110,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
