@@ -1,10 +1,10 @@
 -- 24 dic (Seguridad · S-118; permisos) · Quién es del equipo hoy pide también que su CUENTA esté activa (o solo silenciada en la comunidad): con la cuenta suspendida o cerrada no es de
 --   ningún equipo mientras dure, ni para entrar ni para recibir avisos ni repartos. Al levantarse vuelve sola, con las mismas partes. La regla del estado es cuenta_estado, la de la sesión.
---   Es la vista de la 1240 entera más esa condición; las columnas no cambian y equipo_hoy_puede la sigue. Guardián equipoUnaSolaPuerta; prueba: equipo-cuenta-suspendida.cjs. Idempotente.
+--   Quien está saliendo del equipo (leaving, 0619) tampoco cuenta ya. Es la vista vigente entera más esas condiciones; las columnas no cambian y equipo_hoy_puede la sigue. Guardián equipoUnaSolaPuerta; prueba: equipo-cuenta-suspendida.cjs. Idempotente.
 begin;
 create or replace view equipo_hoy as
   select m.id as member_id, m.business_id, m.user_id, m.kind,
          case when m.kind = 'owner' then array['all']::text[] else coalesce(m.panel_access, '{}'::text[]) end as partes
     from business_members m join businesses b on b.id = m.business_id join users u on u.id = m.user_id
-   where m.status = 'active' and m.user_id is not null and m.panel_off_at is null and b.status <> 'merged' and cuenta_estado(u.status, u.status_until) in ('active', 'muted');
+   where m.status = 'active' and m.user_id is not null and m.panel_off_at is null and m.leaving is null and b.status <> 'merged' and cuenta_estado(u.status, u.status_until) in ('active', 'muted');
 commit;

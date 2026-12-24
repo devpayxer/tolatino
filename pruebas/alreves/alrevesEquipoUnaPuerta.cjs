@@ -7,6 +7,7 @@ const SOLA = 'por su cuenta: se usa equipo_hoy', CASA = 'pregunta si alguien es 
 // [archivo, texto (una vez; null = archivo nuevo), defecto, mensaje que tiene que salir]
 const casos = [
   [V, ' and m.panel_off_at is null', '', VIVA],
+  [V, ' and m.leaving is null', '', VIVA],
   [V, "m.status = 'active' and ", '', VIVA],
   [V, " and b.status <> 'merged'", '', VIVA],
   [V, "then array['all']::text[] else", "then coalesce(m.panel_access, '{}') else", 'la dueña, todo'],
