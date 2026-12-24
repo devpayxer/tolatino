@@ -221,7 +221,9 @@ const HOY = `hoy_en_ciudad('hzl')`;
     await entrar(p, tel(ana)); await p.goto(`${B}/cuenta/ajustes/privacidad/datos`); await p.getByText('Tu archivo está listo').first().waitFor();
     const baja = p.waitForEvent('download', { timeout: 60000 }); await p.getByText('Bajar', { exact: true }).last().click(); const zip = await (await baja).path();
     const dentro = execSync(`python3 -c "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); [print(n, z.read(n).decode('utf-8','replace')) for n in z.namelist()]" "${zip}"`, { maxBuffer: 64 << 20 }).toString();
-    ok(dentro.includes('AVISO-NORMAL') && !NADA.test(dentro), 'el ZIP que pide el equipo y recibe la persona: trae sus avisos normales y nada de turnos, ni en los nombres de los archivos');
+    ok(dentro.includes('AVISO-NORMAL') && dentro.includes('turnos_de_ayuda'), 'lo recibe la persona, entero: sus avisos y también sus turnos, que son suyos');
+    const EX = sql(`select id from data_exports where user_id = '${ana}' order by requested_at desc limit 1`); await d.goto(`${B}/admin/usuarios/${ana}?tab=privacidad`); await d.getByText('Exportar sus datos', { exact: true }).last().waitFor();
+    ok((await d.evaluate(async (id) => (await fetch(`/api/datos/archivo/${id}`, { method: 'POST' })).status, EX)) === 404 && !NADA.test(await d.innerText('body')), 'el equipo que lo pidió no lo puede bajar, y su pantalla no dice nada de turnos');
     ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));
   } finally {
     await P.cerrarSesiones().catch(() => undefined); await P.db.end().catch(() => undefined); await b.close();

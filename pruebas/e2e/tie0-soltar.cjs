@@ -137,10 +137,12 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': P.D });
     const real = cargarApp('apps/web/lib/cobros.ts', { 'apps/web/lib/db.ts': P.D }), cae = async () => { throw new Error('el proceso cayó'); };
     const M = cargarSoltar({ 'apps/web/lib/cobros.ts': { ...real, devolverPago: cae, soltarRetencion: cae }, 'apps/web/lib/layaway.ts': { ...L, reembolsarPlan: cae } });
-    const m1 = await pagado(); await panel(m1, { que: 'tengo' }); await M.soltarApartadoNegocio({ negocio: T, userId: duena, cobros: true, numero: m1, motivo: 'danado' }).catch(() => 0);
-    ok((await est(m1)).st === 'cancelled' && (await pago(m1)).st === 'held', 'quedó soltado con la tarjeta todavía retenida'); await APT.repararApartados(T); ok((await pago(m1)).st === 'released', 'el barrido la suelta');
-    const m2 = await conPlan(); await M.soltarApartadoNegocio({ negocio: T, userId: duena, cobros: true, numero: m2, motivo: 'danado' }).catch(() => 0); ok((await plan(m2)).queda === 1800, 'el plan quedó soltado sin devolver');
     const DS = cargarApp('apps/web/lib/devolucion-sola.ts', { 'apps/web/lib/db.ts': P.D }), deuda = async (n) => q1(`select d.status as st, d.told_at is not null as dicho from refund_dues d join operations o on o.id = d.operation_id where o.number = $1`, [n]);
+    // S-82 · Con su deuda escrita, quien la termina es el barrido de las deudas (uno solo): el de los apartados no la toca.
+    const yaToca = (n) => db.query(`update refund_dues d set created_at = now() - interval '5 minutes', next_at = now() from operations o where o.id = d.operation_id and o.number = $1 and d.status <> 'done'`, [n]);
+    const m1 = await pagado(); await panel(m1, { que: 'tengo' }); await M.soltarApartadoNegocio({ negocio: T, userId: duena, cobros: true, numero: m1, motivo: 'danado' }).catch(() => 0);
+    ok((await est(m1)).st === 'cancelled' && (await pago(m1)).st === 'held', 'quedó soltado con la tarjeta todavía retenida'); await yaToca(m1); await Promise.all([APT.repararApartados(T), DS.barrerDeudas(m1)]); ok((await pago(m1)).st === 'released', 'el barrido la suelta');
+    const m2 = await conPlan(); await M.soltarApartadoNegocio({ negocio: T, userId: duena, cobros: true, numero: m2, motivo: 'danado' }).catch(() => 0); ok((await plan(m2)).queda === 1800, 'el plan quedó soltado sin devolver');
     await db.query(`update refund_dues d set created_at = now() - interval '5 minutes', next_at = now() from operations o where o.id = d.operation_id and o.number = any($1::text[])`, [[m1, m2]]);
     await Promise.all([APT.repararApartados(T), DS.barrerDeudas(m2), DS.barrerDeudas(m2)]); await DS.barrerDeudas(m1); await db.query(`update refund_dues set next_at = now() where status <> 'done' and operation_id = (select id from operations where number = $1)`, [m2]); await DS.barrerDeudas(m2);
     p = await plan(m2); ok(p.queda === 0 && p.dev === 1800, 'los barridos (el del plan y el de las deudas, a la vez) devuelven el abono una vez', p); ok((await deuda(m1)).st === 'done' && (await deuda(m2)).st === 'done', 'y las dos deudas quedan cerradas', [await deuda(m1), await deuda(m2)]);
@@ -158,7 +160,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
       const n = await conPlan(); r = await noCobra.pagarCuota(C, n, PM, await cuota(n)); p = await plan(n); ok(!r.ok && p.ret === 1, 'el banco no deja cobrar la cuota: queda retenida', [r, p]);
       if (barrido) { r = await L.cancelarPlan({ numero: n, userId: C }, 'user', C); ok(r.ok && (await plan(n)).ret === 1, 'cancelado al momento, sigue retenida (puede estar pagándose)', r); }
       await db.query(`update payments p set held_at = now() - interval '11 minutes' from operations o where o.id = p.operation_id and o.number = $1 and p.status = 'held'`, [n]);
-      if (barrido) await APT.repararApartados(T); else { r = await soltar(n, 'danado'); ok(r.ok, 'pasados unos minutos se puede soltar', r); }
+      if (barrido) { await yaToca(n); await Promise.all([APT.repararApartados(T), DS.barrerDeudas(n)]); } else { r = await soltar(n, 'danado'); ok(r.ok, 'pasados unos minutos se puede soltar', r); }
       p = await plan(n); const cobradas = (await q1(`select count(*)::int as n from payments p join operations o on o.id = p.operation_id where o.number = $1 and p.kind = 'balance' and p.captured_at is not null`, [n])).n;
       ok(p.ret === 0 && cobradas === 0 && p.queda === (barrido ? p.cargo : 0), `${barrido ? 'el barrido' : 'soltar'} suelta la cuota y no la cobra`, [p, cobradas]);
     }
