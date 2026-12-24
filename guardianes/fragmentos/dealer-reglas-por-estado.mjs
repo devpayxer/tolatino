@@ -31,6 +31,11 @@ export function dealerReglasPorEstado({ falla, sinComent }) {
   // S12 · Sin el impuesto de su ciudad, borrador: ni sale ni enseña un total.
   pide(/planDe\(h, puerta\.otd, espera \? \{ off: true \} : plan, year\)/.test(a) && /return espera \? \{ ok: true, id \} : \{ ok: true, id, puerta \};/.test(a) && /set status = 'hidden', waits_tax = true/.test(a), A, "sin el impuesto de su ciudad el carro queda en borrador, sin total ni pago");
   pide(/if \(visibleCarro\(st\) && \(await herramientaAutos\(negocio, c\)\)\?\.taxBp == null\) return err\(/.test(a) && /check \(not waits_tax or status = 'hidden'\)/.test(readFileSync("packages/db/migrations/1052_carro_en_borrador_sin_impuesto.sql", "utf8")), A, "un borrador que espera el impuesto no se enseña: ni el servidor ni la base lo dejan");
+  // D2 y D3 · El estimado para quien compra: aparte, del servidor, con la regla del estado que elige; sin ella, sin número. Nunca escribe.
+  const T = "apps/web/lib/autos-para-ti.ts", TC = "apps/web/lib/autos-para-ti-comun.ts", U = "apps/web/app/(app)/n/[id]/ParaTi.tsx", t = sinComent(T), tc = sinComent(TC), u = sinComent(U);
+  pide(/const tasaBp = casa \? propia : !r \? null :/.test(tc) && /if \(tasaBp == null \|\| /.test(tc) && /cambio > c\.precio\) return null/.test(tc), TC, "sin el impuesto de ese estado no hay estimado, y un cambio que pasa del precio tampoco");
+  pide(/r\.scope = \$2 and r\.topic = 'car_tax'/.test(t) && /r\.expires_on > /.test(t) && /CONTROL_OK\("i"\)/.test(t) && /\(cambio > 0 && !x\.trade\)/.test(t) && !/\b(update|insert into|delete from)\b/.test(t), T, "el estimado usa la regla vigente del estado que se elige, solo de un carro que se ve, y no escribe nada");
+  pide(/Es un estimado: el precio del anuncio no cambia\./.test(u) && /Total estimado para ti/.test(u), U, "el estimado dice que lo es y que el anuncio no cambia");
   // (4)
   pide(/if \(!s \|\| s\.role !== "admin"\) return no\(/.test(w) && w.indexOf('s.role !== "admin"') < w.indexOf("insert into dealer_rules") && /if \(fuente\.length < 3\) return no\(/.test(w) && /action: "catalogo\.dealer_regla\.poner"/.test(w), W, "solo un Admin pone una regla, con su fuente y su auditoría");
   pide(/if \(ya\?\.luego\) return E2\(/.test(w) && /as_of > \$3::date as luego/.test(w), W, "una regla con fecha anterior a la que manda no se guarda como si mandara");

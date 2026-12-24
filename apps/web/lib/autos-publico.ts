@@ -27,7 +27,7 @@ export type AutosPublica = {
   negocio: { id: string; nombre: string; telefono: string | null; foto: string | null; radio: number | null; casa: boolean };
   kind: KindAutos; subs: string[]; linea: Bi; pro: boolean; esp: boolean; publica: boolean;
   carros: CarroPub[]; secciones: { id: string; name: Bi }[]; servicios: SvcAutoPub[];
-  fin: boolean; itin: boolean; noCredit: boolean; trade: boolean; casa: boolean; reporta: boolean; garantia: "todas" | "algunas" | "ninguna"; lot: number; taxBp: number | null;
+  fin: boolean; itin: boolean; noCredit: boolean; trade: boolean; casa: boolean; reporta: boolean; garantia: "todas" | "algunas" | "ninguna"; lot: number; taxBp: number | null; /** El estado del dealer. */ estado: string;
   sellos: SelloPub[]; lic: string | null;
   booking: boolean; // 4ie: la prueba de manejo, la oferta, la precalificación y la cita se piden en la app (/n/{id}/ver).
   td?: { k: string; v: string }[]; // las columnas de la tarjeta de Hoy (las pone la página)
@@ -38,13 +38,14 @@ type FilaC = Omit<CarroPub, "puerta" | "est" | "bhph"> & { price: number; taxBp:
 
 export async function autosPublica(negocio: string): Promise<AutosPublica | null> {
   const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; radio: number | null; casaB: boolean; subs: string[]; tipo: string | null; fv: string[]; ca: Record<string, any> | null; plan: string;
-    off: Record<string, unknown> | null; ov: string | null; fin: boolean | null; itin: boolean | null; nc: boolean | null; trade: boolean | null; casa: boolean | null; rep: boolean | null; tax: number | null }>(
+    off: Record<string, unknown> | null; ov: string | null; fin: boolean | null; itin: boolean | null; nc: boolean | null; trade: boolean | null; casa: boolean | null; rep: boolean | null; tax: number | null; estado: string }>(
     `select b.id, b.name, b.phone, b.service_radius_mi as radio, b.works_from_home as "casaB", b.filter_values as fv, b.category_attrs as ca, b.modules_off as off,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
             coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan,
             s.kind_override as ov, s.fin, s.itin, s.no_credit as nc, s.trade, s.home_test as casa, s.reports_credit as rep,
-            (select t.parts_bp from tax_rules t where t.city_id = b.city_id and t.category_id = 'NEG-DEALER' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1) as tax
+            (select t.parts_bp from tax_rules t where t.city_id = b.city_id and t.category_id = 'NEG-DEALER' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1) as tax,
+            (select ci.state from cities ci where ci.id = b.city_id) as estado
        from businesses b left join dealer_settings s on s.business_id = b.id where b.id = $1 and b.status = 'active' and b.category_id = 'NEG-DEALER'`, [negocio])).rows[0];
   if (!b) return null;
   const [C, S, I, L] = await Promise.all([
@@ -88,7 +89,7 @@ export async function autosPublica(negocio: string): Promise<AutosPublica | null
     // Sin fila todavía: lo que dice hoy la página o lo que se dijo en Publica tu negocio (como herramientaAutos).
     fin: b.fin ?? (itin || onb.own?.fin === "si" || onb.own?.fin === "itin"), itin, noCredit: b.nc ?? fv.includes("sincredito"), trade: b.trade ?? (fv.includes("tradein") || onb.tool?.trade === true),
     casa: b.casa ?? fv.includes("casa"), reporta: b.rep ?? fv.includes("reporta"), garantia: garantiaLote(carros),
-    lot: C.rows[0]?.total ?? 0, taxBp: b.tax, sellos: L.rows, lic: L.rows.find((x) => x.kind === "pa_dealer")?.numero ?? null, booking: true,
+    lot: C.rows[0]?.total ?? 0, taxBp: b.tax, estado: b.estado, sellos: L.rows, lic: L.rows.find((x) => x.kind === "pa_dealer")?.numero ?? null, booking: true,
   };
 }
 
@@ -103,7 +104,7 @@ export function faqAutos(p: AutosPublica, es: boolean): { q: string; a: string }
     : E2("El precio + impuesto + placas + el cargo del dealer, antes de firmar.", "Price + tax + tags + dealer fee, before you sign.") };
   const ITIN = { q: E2("¿Puedo comprar con ITIN?", "Can I buy with ITIN?"), a: p.itin ? E2("Sí. La tasa, los meses y el enganche te los dan por escrito antes de firmar; nadie garantiza la aprobación.", "Yes. Rate, term and down payment are put in writing before you sign; no one guarantees approval.") : E2("No financian con ITIN; puedes pagar al contado o traer tu préstamo.", "No ITIN financing; you can pay cash or bring your own loan.") };
   const GAR = { q: E2("¿Tiene garantía?", "Is there a warranty?"), a: p.garantia === "todas" ? E2("Sí, todos los que ves aquí. Cada carro dice cuánto dura la suya.", "Yes, every car you see here. Each one says how long its warranty lasts.") : p.garantia === "algunas" ? E2("Unos sí y otros se venden como están. Cada carro lo dice.", "Some do and some are sold as is. Each car says so.") : E2("Se vende como está; pide que tu mecánico lo revise antes de comprar. Cada carro dice la suya.", "Sold as is; have your mechanic check it before buying. Each car shows its own.") };
-  const TRADE = { q: E2("¿Aceptan mi carro como parte de pago?", "Do you take trade-ins?"), a: p.trade ? E2("Sí. Te dicen cuánto vale por escrito y se descuenta del precio.", "Yes. They put its value in writing and take it off the price.") : E2("No en este negocio.", "Not at this business.") };
+  const TRADE = { q: E2("¿Aceptan mi carro como parte de pago?", "Do you take trade-ins?"), a: p.trade ? E2("Sí. Te dicen cuánto vale por escrito y se descuenta. En la hoja de cada carro puedes calcular cuánto te queda.", "Yes. They put its value in writing and take it off. On each car’s page you can work out what is left.") : E2("No en este negocio.", "Not at this business.") };
   const TIT = { q: E2("¿El título está limpio?", "Is the title clean?"), a: E2("Cada carro dice su título y si trae historial, y de quién. Si no lo dice, pregúntalo antes de la prueba.", "Each car states its title and whether it comes with a history report, and from whom. If not, ask before the test drive.") };
   const K: Record<KindAutos, { q: string; a: string }[]> = {
     lot: [TOT, ITIN, GAR, TRADE], new: [TOT, { q: E2("¿Qué cubre la garantía de fábrica?", "What does the factory warranty cover?"), a: E2("Los nuevos traen la de fábrica; los certificados usados, la del fabricante por escrito.", "New cars carry the factory warranty; certified pre-owned, the manufacturer’s in writing.") }, ITIN, TRADE],

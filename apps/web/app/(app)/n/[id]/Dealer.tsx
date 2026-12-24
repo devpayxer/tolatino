@@ -11,6 +11,7 @@ import {
 } from "@/lib/autos-comun";
 import type { AutosPublica, CarroPub, SvcAutoPub } from "@/lib/autos-publico";
 import { Barra, Caja, Datos, Hoja, Lista, Nota, Renglon, Resumen, Riel, Top, stop, type Cta, type Item, type Td, type TopT } from "./Kit4i";
+import { ParaTi } from "./ParaTi";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { QUE, noCircula } from "@/lib/visitas-inm-comun";
 
@@ -133,6 +134,7 @@ export function DlHoja({ v }: { v: DlV }) {
           </div>))}
         <div className="mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{p.tags == null ? bi(PLACAS_APARTE, es) : E2("Antes de firmar; nada se agrega después.", "Before you sign; nothing is added later.")}</div>
       </Caja>
+      {ap.estado && <ParaTi item={c.id} estado={ap.estado} trade={ap.trade} es={es} />}
       <Datos L={datos} />
       <Caja k={E2("LO QUE DEBES SABER", "GOOD TO KNOW")} label="Carro · lo que debes saber">{notas.map((n) => <Renglon key={n} t={n} />)}</Caja>
       {/* 9m · Retiros del fabricante (L524), con los datos públicos de NHTSA por marca, modelo y año; si ESTE carro ya se arregló, lo confirma el VIN. */}

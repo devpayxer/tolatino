@@ -23,15 +23,16 @@ export async function reglaDealerPoner(x: ReglaDealerIn, motivo: string): Promis
   const m = limpio(motivo, 300), fuente = limpio(x?.fuente, 160), url = limpio(x?.url, 300), desde = limpio(x?.desde, 10), topic = String(x?.topic), mode = String(x?.mode);
   if (m.length < 3) return no(E2("Escribe el motivo.", "Write the reason."));
   if (typeof x.st !== "string" || !Object.hasOwn(ESTADOS, x.st)) return no(E2("Ese estado no existe. Escribe sus dos letras.", "That state does not exist. Type its two letters."));
-  if (!["doc_fee", "max_rate"].includes(topic) || !["cap", "none"].includes(mode)) return no(E2("Elige qué dice la ley.", "Pick what the law says."));
+  if (!["doc_fee", "max_rate", "car_tax"].includes(topic) || !["cap", "none"].includes(mode)) return no(E2("Elige qué dice la ley.", "Pick what the law says."));
   if (fuente.length < 3) return no(E2("Escribe de dónde sale la regla.", "Write where the rule comes from."));
   if (url && !/^https:\/\/[^\s"'<>]+\.[^\s"'<>]+$/.test(url)) return no(E2("El enlace empieza con https://.", "The link starts with https://."));
   if (!diaReal(desde)) return no(E2("La fecha va así: 2026-12-17.", "The date goes like this: 2026-12-17."));
   let num: number | null = null, alt: number | null = null, years: number | null = null;
   if (mode === "cap") {
     const lee = (t: string, decimales: number) => numeroDe(t, (z) => leerDecimal(z, { decimales }));
-    const d = topic === "doc_fee" ? 0 : 2;
-    num = Math.round(lee(x.num, d) * 100); alt = Math.round(lee(x.alt, d) * 100);
+    const d = topic === "doc_fee" ? 0 : topic === "car_tax" ? 3 : 2;
+    num = Math.round(lee(x.num, d) * (topic === "car_tax" ? 1000 : 100)); alt = topic === "car_tax" ? (x.alt === "1" ? 1 : x.alt === "0" ? 0 : NaN) : Math.round(lee(x.alt, d) * 100);
+    if (topic === "car_tax" && !(num >= 1 && num <= 20000 && (alt === 0 || alt === 1))) return no(E2("El impuesto va hasta 20 %, y di si el carro a cambio lo baja.", "The tax goes up to 20%, and say if a trade-in lowers it."));
     if (topic === "doc_fee" && !(num >= 0 && num <= 200000 && alt >= 0 && alt <= 200000)) return no(E2("El tope va de $0 a $2,000, en dólares enteros.", "The cap goes from $0 to $2,000, in whole dollars."));
     if (topic === "max_rate") {
       years = lee(x.years, 0);

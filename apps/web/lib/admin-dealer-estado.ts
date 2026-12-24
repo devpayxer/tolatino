@@ -18,15 +18,15 @@ export async function reglasDealerAdmin(): Promise<ReglasDealerAdmin> {
   return { hoy: e.rows[0]?.hoy ?? "", reglas: r.rows, estados: e.rows.map(({ st, dealers }) => ({ st, dealers })) };
 }
 
-const REGLA = { doc_fee: { es: "Tope del cargo del dealer", en: "Dealer fee cap" }, max_rate: { es: "Tasa máxima de una venta a plazos", en: "Maximum rate on an installment sale" }, tax: { es: "Impuesto de Venta de Autos", en: "Car sales tax" } } as const;
-const TEMAS: TemaDealer[] = ["doc_fee", "max_rate"];
+const REGLA = { doc_fee: { es: "Tope del cargo del dealer", en: "Dealer fee cap" }, max_rate: { es: "Tasa máxima de una venta a plazos", en: "Maximum rate on an installment sale" }, car_tax: { es: "Impuesto de carros del estado", en: "State car tax" }, tax: { es: "Impuesto de Venta de Autos", en: "Car sales tax" } } as const;
+const TEMAS: TemaDealer[] = ["doc_fee", "max_rate", "car_tax"];
 /* Al empezar el año (el tope del cargo se ajusta en enero), a 30 días de vencer, vencida o sin poner: un aviso a cada Admin, una vez por estado, regla y motivo. Solo estados con dealers. */
 export async function avisarReglasDealer(): Promise<number> {
   const d = await reglasDealerAdmin(), L: { st: string; topic: TemaDealer | "tax"; clave: string; motivo: { es: string; en: string } }[] = [];
   const en30 = new Date(Date.parse(`${d.hoy}T12:00:00Z`) + 30 * 86400000).toISOString().slice(0, 10), anio = d.hoy.slice(0, 4);
   for (const e of d.estados) if (e.dealers > 0) for (const topic of TEMAS) {
     const r = d.reglas.find((x) => x.st === e.st && x.topic === topic);
-    if (!r) L.push({ st: e.st, topic, clave: "falta", motivo: { es: "falta, y sin ella los dealers de ese estado no pueden anunciarlo", en: "it is missing, and dealers there cannot show it without it" } });
+    if (!r) L.push({ st: e.st, topic, clave: "falta", motivo: topic === "car_tax" ? { es: "falta, y sin eso no se sabe si un carro a cambio baja el impuesto ahí", en: "it is missing, and without it we cannot tell if a trade-in lowers the tax there" } : { es: "falta, y sin ella los dealers de ese estado no pueden anunciarlo", en: "it is missing, and dealers there cannot show it without it" } });
     else if (r.vencida) L.push({ st: e.st, topic, clave: `vencida:${r.hasta}`, motivo: { es: "ya venció y dejó de aplicarse", en: "it expired and no longer applies" } });
     else if (r.vieja) L.push({ st: e.st, topic, clave: `anio:${anio}`, motivo: { es: `empezó ${anio} y el número es del año pasado`, en: `${anio} started and the number is from last year` } });
     else if (r.hasta <= en30) L.push({ st: e.st, topic, clave: `vence:${r.hasta}`, motivo: { es: "vence en menos de 30 días", en: "it expires in less than 30 days" } });
