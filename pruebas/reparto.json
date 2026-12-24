@@ -478,6 +478,7 @@
    "tarjeta-hoja",
    "tie0-tienda",
    "traspaso-regla",
+   "tu-dinero-cita",
    "vi-auto-pantalla",
    "ya-es-hora"
   ],
@@ -1597,6 +1598,7 @@
   "traslado-ui": 120,
   "traslado": 60,
   "traspaso-regla": 60,
+  "tu-dinero-cita": 60,
   "un-solo-numero": 60,
   "una-retencion-por-pago": 60,
   "urgencia-carreras": 60,
