@@ -13,7 +13,8 @@
 import { usd } from "./dinero-comun";
 type Bi = { es: string; en: string };
 export type EstadoCancelar = "hecha" | "en_camino" | "fallida" | "liberada" | "retenida" | "cobrada" | "disputada" | "nada";
-export type DevCancelar = { e: EstadoCancelar; monto: number; regla?: ReglaTarde };
+/* total: todo lo devuelto de ese pedido, solo cuando antes ya se había devuelto una parte (lib/devuelto-total.ts): así el texto y la etiqueta dicen lo mismo. */
+export type DevCancelar = { e: EstadoCancelar; monto: number; regla?: ReglaTarde; total?: number };
 /* 25 nov (revisión de 00ac9b7) · «cobrada» en una cancelación TARDE de quien pagó: la regla se aplicó con lo cobrado (cobros › reglaTardeConLoCobrado):
    queda = lo que se quedó el negocio; dev = lo que pasó con la devolución del resto (viaje) o null (evento privado: el depósito se queda). */
 export type ReglaTarde = { queda: number; dev: DevCancelar | null };
@@ -27,7 +28,7 @@ export const usdTxt = usd;
 /* {dinero} del aviso a quien pagó. */
 export function dineroAlCancelar(d: DevCancelar): Bi {
   // 26 nov (revisión de 5255ce2, a) · «hecha» sin cifra (monto 0): ya se había devuelto todo lo cobrado antes de esta cancelación (cobros › devolverAlCancelar).
-  if (d.e === "hecha") return d.monto > 0 ? { es: `Te devolvimos ${usd(d.monto)} a tu tarjeta; tu banco lo muestra en 3–5 días hábiles.`, en: `We refunded ${usd(d.monto)} to your card; your bank shows it in 3–5 business days.` }
+  if (d.e === "hecha") return d.monto > 0 ? { es: `Te devolvimos ${usd(d.total ?? d.monto)}${d.total ? " en total" : ""} a tu tarjeta; tu banco lo muestra en 3–5 días hábiles.`, en: `We refunded ${usd(d.total ?? d.monto)}${d.total ? " in total" : ""} to your card; your bank shows it in 3–5 business days.` }
     : { es: "Ya se te había devuelto todo lo cobrado.", en: "Everything charged had already been refunded to you." };
   if (d.e === "en_camino") return { es: `La devolución de ${usd(d.monto)} a tu tarjeta va en camino: la seguimos mandando sola.`, en: `The ${usd(d.monto)} refund to your card is on its way: we keep sending it automatically.` };
   if (d.e === "fallida") return { es: `La devolución de ${usd(d.monto)} no salió: el equipo de To'Latino ya tiene el aviso para resolverlo contigo.`, en: `The ${usd(d.monto)} refund did not go through: the To'Latino team already has the alert to sort it out with you.` };

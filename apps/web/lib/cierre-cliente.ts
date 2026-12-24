@@ -5,6 +5,7 @@ import { db } from "./db";
 import { MOTIVO_TARDE_L, type CierreTarde } from "./pedido-tarde-comun";
 import { cierreTarde } from "./pedido-tarde";
 import { dineroAlCancelarVarios, type DevCancelar } from "./devolucion-cancelar";
+import { conLoYaDevuelto } from "./devuelto-total";
 import { dineroNoEntregadoCliente } from "./encargo-no-entregado";
 import { esNoEntrega, NO_ENTREGA_L, type NoEntrega } from "./encargo-no-entregado-comun";
 import { llaveCancelado } from "./mercado";
@@ -49,5 +50,5 @@ async function dineroDelCancelado(userId: string, o: { id: string; kind: string;
       }
     }
   }
-  return dineroAlCancelarVarios(L);
+  return dineroAlCancelarVarios(await conLoYaDevuelto(o.id, L));
 }
