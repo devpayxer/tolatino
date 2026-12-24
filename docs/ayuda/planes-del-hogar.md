@@ -53,7 +53,10 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 | Cancelas con el negocio sin dar servicio y pagaste una visita que no recibiste | Ese cobro vuelve a tu tarjeta y la pantalla te dice cómo va. |
 | Cancelas y la hora de esa visita ya pasó sin que nadie la marcara como hecha (o esperaba un cambio) | No vuelve sola: el equipo de To'Latino lo revisa y decide. Te lo decimos al cancelar. |
 | Cancelas y habías reclamado ese cobro a tu banco | Lo decide tu banco; no se devuelve dos veces. |
-| Pides borrar tu cuenta | El plan no cobra más y queda en pausa; la visita ya pagada sigue en pie. Si cancelas el borrado, toca «Reanudar». |
+| No cancelas, la hora de la visita pagada pasó y el negocio (que ya no da servicio) no la marcó | El negocio recibe un aviso y tiene **48 horas** para marcarla hecha (To'Latino puede cambiar ese número). Si no la marca, vuelve solo a tu tarjeta lo que pagaste de ese mes, una vez, y te avisamos. Si la visita empezó o habías reclamado el cobro a tu banco, lo revisa el equipo. Desde el 23 dic. |
+| El negocio marcó hecha una visita que no te dieron | Abre esa cita y reclámalo, como en cualquier visita. |
+| Pausaste el plan y el negocio deja de dar servicio | Tu pausa sigue siendo tuya: cuando el negocio vuelve, el plan no sigue solo; toca «Reanudar». |
+| Pides borrar tu cuenta | El plan no cobra más y queda en pausa, también si ya lo tenías pausado; la visita ya pagada sigue en pie. Si cancelas el borrado, toca «Reanudar». |
 | La página del negocio está oculta o cerrada unos días | Tu plan sigue como siempre. |
 
 ## Preguntas frecuentes
@@ -123,7 +126,10 @@ conditioning in April), charged every month to your card.
 | You cancel while the business gives no service and you paid for a visit you did not get | That charge goes back to your card and the screen tells you where it stands. |
 | You cancel and that visit's time already passed with nobody marking it done (or it was waiting for a change) | It is not refunded automatically: the To'Latino team reviews it and decides. We tell you when you cancel. |
 | You cancel and you had disputed that charge with your bank | Your bank decides it; it is not refunded twice. |
-| You ask to delete your account | The plan stops charging and is paused; the visit already paid still stands. If you cancel the deletion, tap "Resume". |
+| You do not cancel, the paid visit's time passed and the business (no longer giving service) did not mark it | The business gets a notice and has **48 hours** to mark it done (To'Latino can change that number). If it does not, what you paid for that month goes back to your card by itself, once, and we tell you. If the visit was started or you had disputed the charge with your bank, the team reviews it. Since Dec 23. |
+| The business marked done a visit you did not get | Open that booking and report it, like any other visit. |
+| You paused the plan and the business stops giving service | Your pause is still yours: when the business comes back the plan does not continue by itself; tap "Resume". |
+| You ask to delete your account | The plan stops charging and is paused, also if you had already paused it; the visit already paid still stands. If you cancel the deletion, tap "Resume". |
 | The business page is hidden or closed for a few days | Your plan continues as usual. |
 
 ### FAQ

@@ -29,7 +29,7 @@ async function auditar(c: PoolClient, a: Acceso, action: string, after: unknown)
 export async function evtGuardar(negocio: string, id: string | null, d: unknown, enviar: boolean): Promise<Res & { id?: string; envio?: Envio }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
-  if (!(await esPro(a.negocio.id))) return no("Eventos es parte de Pro. Empieza la prueba de 30 días en Cobros y plan.", "Events is part of Pro. Start the 30-day trial in Payouts and plan.");
+  if (!(await esPro(a.negocio.id))) return no("Eventos no está en tu plan.", "Events is not in your plan.");
   const r = await guardarEvento({ userId: a.yo.id, negocio: a.negocio.id }, id === null ? null : String(id), d, { enviar: !!enviar, origen: "panel" },
     (c, g) => auditar(c, a, id ? "evento.editar" : "evento.crear", { evento: g.id, envio: g.envio }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
@@ -39,19 +39,19 @@ export async function evtGuardar(negocio: string, id: string | null, d: unknown,
 export async function evtEnviar(negocio: string, id: string): Promise<Res & { envio?: Envio }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
-  if (!(await esPro(a.negocio.id))) return no("Eventos es parte de Pro.", "Events is part of Pro.");
+  if (!(await esPro(a.negocio.id))) return no("Eventos no está en tu plan.", "Events is not in your plan.");
   const r = await enviarEvento({ userId: a.yo.id, negocio: a.negocio.id }, String(id), (c, g) => auditar(c, a, "evento.enviar", { evento: String(id), envio: g.envio }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true, envio: r.envio };
 }
 
-export async function evtRepetir(negocio: string, id: string): Promise<Res & { id?: string }> {
+export async function evtRepetir(negocio: string, id: string): Promise<Res & { id?: string; aviso?: { es: string; en: string } }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
-  if (!(await esPro(a.negocio.id))) return no("Eventos es parte de Pro.", "Events is part of Pro.");
+  if (!(await esPro(a.negocio.id))) return no("Eventos no está en tu plan.", "Events is not in your plan.");
   const r = await repetirEvento({ userId: a.yo.id, negocio: a.negocio.id }, String(id), (c, g) => auditar(c, a, "evento.repetir", { de: String(id), evento: g.id }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
-  return { ok: true, id: r.id };
+  return { ok: true, id: r.id, ...(r.aviso ? { aviso: r.aviso } : {}) };
 }
 
 /* «Traducir» (hasta El Compa, Fase 7): una sugerencia del traductor propio que el negocio revisa antes de guardar. */
@@ -96,7 +96,7 @@ export async function evtModulo(negocio: string, on: boolean): Promise<Res> {
 export async function evtCodigoCrear(negocio: string, eventoId: string, x: { code: string; kind: "pct" | "amount"; value: number; usos: number }): Promise<Res> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
-  if (!(await esPro(a.negocio.id))) return no("Eventos es parte de Pro.", "Events is part of Pro.");
+  if (!(await esPro(a.negocio.id))) return no("Eventos no está en tu plan.", "Events is not in your plan.");
   const r = await (await import("@/lib/codigos-evt")).crearCodigo(a.negocio.id, a.yo.id, String(eventoId), x ?? {},
     (c) => auditar(c, a, "eventos.codigo.crear", { codigo: String(x?.code ?? "").toUpperCase().slice(0, 16), usos: Number(x?.usos) || 0 }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
@@ -123,7 +123,7 @@ export async function evtReenviar(negocio: string, numero: string): Promise<Res>
 export async function evtCortesia(negocio: string, eventoId: string, x: { nombre: string; tel: string; q: number; tipo: string | null }): Promise<Res & { numero?: string }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
-  if (!(await esPro(a.negocio.id))) return no("Eventos es parte de Pro.", "Events is part of Pro.");
+  if (!(await esPro(a.negocio.id))) return no("Eventos no está en tu plan.", "Events is not in your plan.");
   const r = await (await import("@/lib/boletos-despues")).darCortesia(a.negocio.id, a.yo.id, String(eventoId), x ?? {},
     (c, g) => auditar(c, a, "eventos.cortesia.dar", { evento: String(eventoId), orden: g.numero, entradas: Math.floor(Number(x?.q)) || 0, sms: g.sms ? "Sí" : "No" }));
   if (!r.ok) return { ok: false, mensaje: r.msg };

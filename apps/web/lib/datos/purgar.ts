@@ -83,6 +83,7 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
       where u.delete_at is not null and u.delete_at <= now() and u.purged_at is null and u.status <> 'merged'
         and not exists (select 1 from purge_runs p where p.user_id = u.id and (p.ok or p.finished_at > now() - interval '1 hour'))
         and not (exists (select 1 from purge_runs p where p.user_id = u.id and p.finished_at > now() - interval '1 day') and cuenta_con_vivo(u.id))
+        and not derechos_retiene_cuenta(u.id) -- 24 dic (1227) · algo suyo lo guarda un aviso de derechos de autor con el caso abierto: espera a que se cierre
         and not exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active')
         and not (u.id = any($2::uuid[]))
       order by u.delete_at, u.id limit $1`, [max, vistos])).rows, (x) => `cuenta ${x.id}`, async (x) => {
@@ -411,6 +412,8 @@ export async function purgarCuenta(cuenta: string): Promise<ResPurga> {
     const v = (await c.query(`select 1 from users where id = $1::uuid and delete_at <= now() and status <> 'merged'
                                 and not exists (select 1 from purge_runs p where p.user_id = $1::uuid and p.ok) for update`, [cuenta])).rowCount;
     if (!v) return { cuenta, ok: false, filas: 0, tablas: 0, pendientes: 0, negocios: 0, fotos: 0, cola: [] };
+    // 24 dic · Un aviso de derechos de autor pudo llegar entre elegirla y aquí: lo que guarda un caso abierto no se borra; el barrido la toma cuando se cierre.
+    if ((await c.query<{ r: boolean }>(`select derechos_retiene_cuenta($1::uuid) as r`, [cuenta])).rows[0]?.r) return { cuenta, ok: false, filas: 0, tablas: 0, pendientes: 0, negocios: 0, fotos: 0, cola: [] };
     await c.query(`select set_config('tl.purga', 'si', true)`);
     const lote = (await c.query<{ n: number }>(`select cfg_int('purga_lote') as n`)).rows[0]!.n;
     // Sus fusionadas sin purga completa, con candado, primero (fusionar ya no fusiona en una cuenta que se está borrando: ninguna llega a mitad).

@@ -40,6 +40,7 @@ const OTROS = new Set([
   "apps/web/lib/llamada.ts",
   "apps/web/lib/evento-privado.ts",
   "apps/web/lib/datos/purgar.ts",
+  "apps/web/lib/retencion-legal.ts", // S-47 · la copia cifrada de lo retenido por ley: no la ve ningún negocio
   "apps/web/lib/negocio-cambios.ts",
   "apps/web/app/admin/acciones.ts",
   "apps/web/app/admin/acciones-colas.ts",

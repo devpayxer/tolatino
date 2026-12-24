@@ -18,7 +18,8 @@ export function ContactoRepartidor({ numero, es, llamar, nombre }: { numero: str
     const r = await chatHilo(numero).catch(() => null);
     if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
     if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
-    setMsgs(r.msgs.map((m) => ({ t: es ? m.t.es : m.t.en, mio: m.mio, hora: hora(m.at) }))); setActivo(r.activo); if (r.nombre) setNom(r.nombre);
+    // repartidor2-6 · Lo que escribió quien lo llevaba antes sale con su nombre, no con el de quien lo lleva ahora.
+    setMsgs(r.msgs.map((m) => ({ t: `${m.de && m.de !== r.nombre ? `${m.de}: ` : ""}${es ? m.t.es : m.t.en}`, mio: m.mio, hora: hora(m.at) }))); setActivo(r.activo); if (r.nombre) setNom(r.nombre);
   };
   useEffect(() => { if (!abierto) return; void cargar(); const t = setInterval(() => void cargar(), 8000); return () => clearInterval(t); }, [abierto]); // eslint-disable-line react-hooks/exhaustive-deps
   const enviar = (kind: string, texto: string) => start(async () => {

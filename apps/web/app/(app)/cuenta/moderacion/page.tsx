@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { avisoDe, misAvisos } from "@/lib/apelaciones";
 import { yo } from "@/lib/cuenta";
+import { misDerechos } from "@/lib/derechos";
 import { idioma } from "@/lib/idioma";
 import { yoMarco } from "../yo";
 import { Moderacion } from "./Moderacion";
@@ -21,5 +22,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
     const a = await avisoDe(u.id, String(sp.k), String(sp.id));
     return <Moderacion es={es} yo={me} uno={a} buscado lista={null} />;
   }
-  return <Moderacion es={es} yo={me} uno={null} buscado={false} lista={await misAvisos(u.id)} />;
+  const [lista, derechos] = await Promise.all([misAvisos(u.id), misDerechos(u.id)]);
+  return <Moderacion es={es} yo={me} uno={null} buscado={false} lista={lista} derechos={derechos} />;
 }

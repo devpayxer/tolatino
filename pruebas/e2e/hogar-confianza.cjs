@@ -42,7 +42,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
     ok(f.includes('seguro') && !f.includes('lic'), 'el filtro del seguro declarado aparece solo; el de licencia verificada no');
     ok((await K.declaran(DB.db(), [NEG, 'no-existe'], 'seguro_responsabilidad')).has(NEG), 'declaran() lo dice para varios negocios de una vez');
     // Lo verificado lo pone el equipo (licenses), con la regla de su estado.
-    await q(`insert into licenses (business_id, kind, city_id, title, number, status, checked_at) select id, 'pa_hic', city_id, '{}', 'PA123', 'valid', now() from businesses where id = $1`, [NEG]);
+    await q(`insert into licenses (business_id, kind, city_id, title, number, status, checked_at, expires_on) select id, 'pa_hic', city_id, '{}', 'PA123', 'valid', now(), current_date + 60 from businesses where id = $1`, [NEG]);
     ok(await est('registro_contratista') === 'verificada' && (await fv()).includes('lic'), 'con el registro comprobado por el equipo: «verificada» y su filtro');
     await q(`update licenses set status = 'expired' where business_id = $1 and kind = 'pa_hic'`, [NEG]).catch(() => q(`update licenses set status = 'review' where business_id = $1 and kind = 'pa_hic'`, [NEG]));
     ok(await est('registro_contratista') === 'declarada' && !(await fv()).includes('lic'), 'si deja de valer, vuelve a «declarada» y pierde el filtro');

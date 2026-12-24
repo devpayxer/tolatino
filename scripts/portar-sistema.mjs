@@ -542,6 +542,9 @@ const FOTO = {
   ],
   "booking/StaffPicker.js": [
     ["background: p.image ? 'center/cover url(' + p.image + ')' :", "background: p.image ? 'center/cover ' + __ds_scope.__fondo(p.image, 66) :"],
+    // 24 dic · Sin foto, sus iniciales (los colores del círculo de la cuenta, SiteHeader › Avatar), no un cuadro vacío.
+    [": 'var(--tl-desk)',\n        border: on ? '2.5px solid var(--tl-ink)' : 'none',\n        boxSizing: 'border-box'\n      }\n    }), ",
+      ": p.initials ? 'rgba(75,55,245,.12)' : 'var(--tl-desk)',\n        border: on ? '2.5px solid var(--tl-ink)' : 'none',\n        boxSizing: 'border-box',\n        display: 'grid',\n        placeItems: 'center',\n        color: 'var(--tl-action)',\n        font: '800 18px ' + mono\n      }\n    }, p.image ? null : p.initials), "],
   ],
   "account/NeighborCard.js": [
     ["background: photo ? `url(${photo}) center/cover` :", "background: photo ? __ds_scope.__fondo(photo, 66) + ' center/cover' :"],
@@ -995,6 +998,14 @@ import * as React from "react";
 import { __ds_scope } from "${profundidad}/scope.js";
 `;
   mkdirSync(dirname(join(DESTINO, rel)), { recursive: true });
+  // 24 dic · Un plato que no se puede pedir ahora se abre igual (abre): la fila sigue atenuada y sin «+», y dentro dice por qué.
+  if (rel === "menu/MenuItemRow.js") {
+    const i = t.indexOf("function MenuItemRow({"), j = t.indexOf("function MenuTile({"); let r = t.slice(i, j); const antes = r;
+    r = r.replace("  off,\n", "  off,\n  abre,\n").replaceAll("off ? undefined : onOpen", "off && !abre ? undefined : onOpen").replace("cursor: off ? 'default'", "cursor: off && !abre ? 'default'");
+    if (i < 0 || j < i || r.split("off && !abre").length !== 5) throw new Error("parche MenuItemRow (abre): el origen cambió, revisar");
+    t = t.slice(0, i) + r + t.slice(j);
+    t = t.replace("off = no disponible hoy (atenuada, sin botón).", "off = no disponible hoy (atenuada, sin botón); con abre, tocarla abre igual el plato (dice por qué no se puede pedir).");
+  }
   writeFileSync(join(DESTINO, rel), cabecera + "\n" + t);
 }
 

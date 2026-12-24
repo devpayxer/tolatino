@@ -211,7 +211,7 @@ async function base() {
     ok(/nada se borra/.test((await falla(`delete from delivery_drivers where id = $1::bigint`, [di.id])) ?? ''), 'una fuente no se borra (status = removed)');
     ok(!(await TE.proponerTerminos(NEG, ua, di.id, { turno: 'Siempre', pagoCents: 1, periodo: 'weekly' })).ok, 'a un independiente no se le proponen términos de negocio');
     ok(/fijo de ese negocio/.test((await falla(`insert into driver_terms (driver_id, business_id, city_id, shift, pay_per_delivery_cents, pay_period, proposed_by) values ($1::bigint, $2, 'hzl', 'Siempre', 1, 'weekly', $3)`, [di.id, NEG, ua])) ?? ''), 'ni por la base');
-    const REP = cargar('apps/web/lib/repartidor.ts', { './db': B, './cobros': {}, './config': {}, './ruta': {}, './dinero-comun': { usd: (n) => `$${n}` }, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts') });
+    const REP = cargar('apps/web/lib/repartidor.ts', { './repartidor-pase': require('../lib/pase-real.cjs')(B), './db': B, './cobros': {}, './config': {}, './ruta': {}, './dinero-comun': { usd: (n) => `$${n}` }, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts') });
     const CH = cargar('apps/web/lib/chofer.ts', { './db': B, './viajes': {}, './transporte-comun': {} });
     const negocios = (await suelta(`select id from businesses order by id`)).rows.map((x) => x.id);
     let aparece = 0;
