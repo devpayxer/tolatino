@@ -2,6 +2,7 @@
 //   (1) los formatos: ninguno usa una variable con lo que va detrás del «?» ni el código de un enlace; la ruta y el referer salen de sus dos mapas;
 //   (2) cada server dice su registro (con uno de esos formatos, o apagado) y su registro de errores en «emerg»: nada hereda los formatos de fábrica;
 //       Las rutas con código son las de apps/web/lib/errores/rutas-con-codigo.ts, la lista única: la misma en los dos nginx y en los errores de la app;
+//       También los nginx provisionales que escriben los guiones de infra/: sin registro de acceso;
 //   (3) la prueba con un nginx de verdad está y corre con las demás de infraestructura.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesRegistroSinDatos.cjs. Prueba: pruebas/infra/registro-nginx.test.sh.
 const G = "registroSinDatos";
@@ -48,6 +49,16 @@ export function registroSinDatos({ readFileSync, existsSync, archivos, falla }) 
     }
     for (const m of una.matchAll(/\berror_log ([^;]*);/g)) if (!/ emerg$/.test(m[1].trim())) falla(G, f, 0, `error_log ${m[1].trim()}: solo «emerg»`);
   }
+  // Los que escribe un guion (el provisional de /estado/, el de una máquina que se reconstruye).
+  let guiones = 0;
+  for (const f of archivos.filter((x) => /^infra\/.*\.sh$/.test(x) && existsSync(x))) {
+    const t = readFileSync(f, "utf8").replace(/^\s*#.*$/gm, "").replace(/\\n/g, "\n");
+    for (const m of t.matchAll(/\bserver\s*\{([\s\S]*?)(?:\n\}|$)/g)) {
+      guiones++;
+      if (!/^\s*access_log off;$/m.test(m[1]) || !/^\s*error_log \S+ emerg;$/m.test(m[1]) || (m[1].match(/access_log/g) ?? []).length !== 1) falla(G, f, t.slice(0, m.index).split("\n").length, "un nginx provisional registra peticiones: access_log off y error_log en «emerg»");
+    }
+  }
+  if (guiones < 2) falla(G, "infra/produccion/nginx-sitio.sh", 0, "no reconozco los nginx provisionales de infra/");
   // (3) La prueba.
   if (!/bash pruebas\/infra\/registro-nginx\.test\.sh \|\| mal=1/.test(readFileSync(K, "utf8"))) falla(G, K, 0, "la prueba del registro no corre con las de infraestructura");
   const p = readFileSync(T, "utf8");

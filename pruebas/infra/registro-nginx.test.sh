@@ -3,12 +3,13 @@
 # bien y que fallan (la app caída, un archivo que no está, un cuerpo enorme) con una marca en lo que va detrás del «?», en el referer y en el código de un
 # enlace; ningún archivo del registro la tiene, y la petición sí queda anotada. Con un control, para saber que la prueba mira donde es.
 # nginx: el del sistema (el CI lo trae) o, si no está, la imagen nginx:alpine si ya está bajada; sin ninguno avisa y no corre. En el CI tiene que correr.
+# NGINX_IMAGEN=<imagen ya bajada> la repite con esa versión.
 # Uso: bash pruebas/infra/registro-nginx.test.sh   → «N/N casos».
 set -uo pipefail
 RAIZ=$(cd "$(dirname "$0")/../.." && pwd); cd "$RAIZ" || exit 1
-MODO=""
-if command -v nginx >/dev/null; then MODO=sistema
-elif docker image inspect nginx:alpine >/dev/null 2>&1; then MODO=imagen
+MODO=""; IMG=${NGINX_IMAGEN:-nginx:alpine}
+if [ -z "${NGINX_IMAGEN:-}" ] && command -v nginx >/dev/null; then MODO=sistema
+elif docker image inspect "$IMG" >/dev/null 2>&1; then MODO=imagen
 elif [ "${CI:-}" = true ]; then echo "✗ registro: en el CI tiene que correr y falta nginx"; exit 1
 else echo "· registro: nginx no está (no corrió)"; exit 0; fi
 # La prueba no borra nada: la carpeta temporal se queda (unos KB) y cada arranque usa la suya, $D.
@@ -48,8 +49,8 @@ http {
   include $T/sitio.conf;
 }
 EOF
-  ng nginx:alpine nginx -t -c "$T/nginx.conf" -p "$T" > "$T/t.log" 2>&1 || { tail -3 "$T/t.log"; return 1; }
-  ng nginx:alpine nginx -c "$T/nginx.conf" -p "$T" -g 'daemon off;' > "$T/salida.log" 2>&1 &
+  ng "$IMG" nginx -t -c "$T/nginx.conf" -p "$T" > "$T/t.log" 2>&1 || { tail -3 "$T/t.log"; return 1; }
+  ng "$IMG" nginx -c "$T/nginx.conf" -p "$T" -g 'daemon off;' > "$T/salida.log" 2>&1 &
   for _ in $(seq 1 80); do curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$PN/zz-lista" && return 0; sleep 0.1; done; return 1
 }
 pide() { curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H "Referer: https://tolatino.com/mapa?cerca=$M" "$@"; }

@@ -17536,7 +17536,9 @@ const guardianes = {
      salida temprana escribe /estado/ y la página dice desde cuándo y por qué no se puede bajar la rama (también si falla el reset --hard), sin secretos;
      (4) a las RECLONAR_TRAS vueltas fallidas se vuelve a clonar con pruebas y las etiquetas ok-produccion/*, el clon queda en lo desplegado y su .git
      reemplaza al roto (si no, vuelve el de antes); (5) antes de deploy.sh, bash -n de lo que carga, y tolatino-sync se reinstala solo si es bash válido;
-     (6) la prueba (pruebas/infra/sync.test.sh) tiene los casos. Lo de «solo avanza» lo vigila produccionSoloAvanza. Al revés: alrevesDespliegue. */
+     (6) la prueba (pruebas/infra/sync.test.sh) tiene los casos. Lo de «solo avanza» lo vigila produccionSoloAvanza;
+     (7) 24 dic · nginx: una configuración que no vale para deploy.sh antes de los fijos, de migrar y de cambiar de color, y queda la última buena
+     (infra/produccion/nginx-sitio.sh, despliegue-nginx.test.sh); nada recarga nginx por su cuenta. Al revés: alrevesDespliegue. */
   produccionSeArreglaSola() {
     const G = "produccionSeArreglaSola", S = "infra/produccion/tolatino-sync", D = "infra/produccion/deploy.sh", CI = "infra/produccion/cloud-init.yml", T = "pruebas/infra/sync.test.sh";
     if (!existsSync(S)) { falla(G, S, 0, "falta el tolatino-sync de producción"); return; }
@@ -17601,6 +17603,29 @@ const guardianes = {
       if (!t.includes(x)) falla(G, T, 0, `la prueba del tolatino-sync de producción no tiene el caso «${que}»`);
     const c = readFileSync("pruebas/infra/correr.sh", "utf8"), iA = c.indexOf('\nif [ "$AISLADO" = 1 ]; then\n'), iS = c.search(/\n  seccion "[^"]*"; bash pruebas\/infra\/sync\.test\.sh \|\| mal=1\n/);
     if (iA < 0 || iS < iA) falla(G, "pruebas/infra/correr.sh", 0, "las pruebas de infra no corren pruebas/infra/sync.test.sh (el tolatino-sync de producción), aisladas");
+    // (7) nginx.
+    const NS = "infra/produccion/nginx-sitio.sh", AV = "infra/comun/azulverde.sh", TN = "pruebas/infra/despliegue-nginx.test.sh";
+    for (const x of [NS, AV, TN]) if (!existsSync(x)) return falla(G, x, 0, "falta");
+    const ns = sinC(readFileSync(NS, "utf8")), av = sinC(readFileSync(AV, "utf8")), de = (f, t) => (new RegExp(`\\n${f}\\(\\) \\{\\n([\\s\\S]*?)\\n\\}`).exec("\n" + t) ?? [])[1] ?? "";
+    const pa = de("paso_app", d), iN = pa.search(/\n  if ! nginx_sitio; then\n(?:    [^\n]*\n)*?    registrar_despliegue [^\n]* fallo "\$NGINX_MOTIVO"[^\n]*\n    abrir_incidente [^\n]*\$NGINX_MOTIVO[^\n]*\n    return 1\n  fi\n/);
+    const iF7 = pa.indexOf('\n  "${F[@]}" up -d --build barrido'), iZ = pa.indexOf("\n  desplegar_azulverde ");
+    if (iN < 0 || iF7 < iN || iZ < iN || (d.match(/\bnginx_sitio\b(?!\.)/g) ?? []).length !== 1) falla(G, D, 0, "si el sitio de nginx no queda, paso_app PARA (return 1) antes de los fijos, de migrar y de cambiar de color, y lo anota con su incidente");
+    if (!/\n  nginx_provisional \|\| \{ [^\n]*exit 1; \}\n/.test(d)) falla(G, D, 0, "un sitio provisional que no arranca para el despliegue y lo dice (nunca «|| true»)");
+    const si = de("nginx_sitio", ns), vo = de("nginx_volver", ns), ap = de("nginx_aplicar", ns);
+    const pr = si.indexOf('elif ! nginx_probar "$v"; then'), en = si.indexOf('if enlazar "$v/sitio.conf" "$NGINX_ENLACE" && nginx_aplicar; then\n      enlazar "$v" "$NGINX_BUENA"');
+    if (pr < 0 || en < pr || (ns.match(/enlazar "[^"]*" "\$NGINX_BUENA"/g) ?? []).length !== 1) falla(G, NS, 0, "la versión nueva se prueba antes de ponerla, y es la copia buena solo después de pasar «nginx -t» y cargarse");
+    if (!/\n  nginx_volver "\$antes" "\$cambiado"\n[^\n]*\n  return 1$/.test(si) || !/if \[ -s "\$NGINX_BUENA\/sitio\.conf" \]; then\n[^\n]*readlink -f "\$NGINX_BUENA"[^\n]*\n[^\n]*enlazar "\$b" "\$NGINX_ENLACE"/.test(vo) || !/NGINX_DICE=\$\(nginx -t -q 2>&1\); then/.test(vo))
+      falla(G, NS, 0, "si la versión nueva no queda, vuelve la última buena, comprobada con «nginx -t», y sale con 1");
+    if (!/^  local antes\n  NGINX_DICE=\$\(nginx -t -q 2>&1\) \|\| \{[^\n]*return 1; \}\n/.test(ap) || !/nginx_obreros \| grep -vxF/.test(ap)) falla(G, NS, 0, "nginx_aplicar prueba antes de cargar y comprueba que nginx cargó la configuración");
+    if (!/\nenlazar\(\) \{ ln -sfn "\$1" "\$NGINX_VERSIONES\/\.enlace" && mv -Tf "\$NGINX_VERSIONES\/\.enlace" "\$2"; \}/.test(ns)) falla(G, NS, 0, "el sitio cambia con un rename (enlazar): un corte a mitad no deja una configuración a medias");
+    for (const x of archivos.filter((f) => /^infra\/(produccion|comun)\/.*\.(sh|yml)$/.test(f) && existsSync(f))) {
+      const y = sinC(readFileSync(x, "utf8")).replace(x === NS ? ap : "\0", "");
+      if (/systemctl\s+(?:-\S+\s+)*(?:reload|restart|try-restart|reload-or-restart)\s+nginx|\bnginx\b[^\n|;]*\s-s\s+reload/.test(y)) falla(G, x, 0, "una recarga de nginx suelta: todas pasan por nginx_aplicar (nginx -t, recargar y comprobar)");
+    }
+    if (!/\nAV_NGINX_RECARGAR=\$\{AV_NGINX_RECARGAR:-nginx_aplicar\}/.test(av) || !/\n    if ! apuntar_nginx "\$\(puerto_de "\$activo"\)"; then\n(?:      [^\n]*\n)*?      return 2\n    fi\n/.test(av)) falla(G, AV, 0, "el azul/verde recarga con nginx_aplicar y, si nginx no vuelve a la versión anterior, no apaga la que sigue sirviendo");
+    if (!/bash pruebas\/infra\/despliegue-nginx\.test\.sh \|\| mal=1/.test(c)) falla(G, "pruebas/infra/correr.sh", 0, "la prueba del paso de nginx no corre con las de infraestructura");
+    const tn = readFileSync(TN, "utf8");
+    for (const x of ["tras REINICIAR nginx también", "la primera vez, sin copia buena:", "un puerto ocupado): PARA", "uno de otra llave: PARA", "un corte a mitad de escribir", '[ "$total" = 32 ]']) if (!tn.includes(x)) falla(G, TN, 0, `la prueba del paso de nginx perdió «${x}»`);
   },
 
   /* 9o · migracionReversible: toda migración desde la 0145 es expandir → contraer. Un drop / rename de una tabla, una columna o una función que el código

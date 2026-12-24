@@ -105,7 +105,11 @@ caso "una tabla grande siguió ocupada (lock_timeout) → fallo con su motivo, a
 grep -q "compose verde" "$ESC/docker" && echo "  ✗ … y se tocó el color nuevo igual" || { bien=$((bien + 1)); echo "  ✓ … y el color nuevo ni se tocó (ni up ni stop)"; }; total=$((total + 1))
 grep -q '|alta|migracion-mala|una migración falló al desplegar abc1234: 0999_x.sql' "$ESC/incidentes" && { bien=$((bien + 1)); echo "  ✓ … y el incidente dice cuál y por qué"; } || echo "  ✗ el incidente no dice cuál ni por qué: $(cat "$ESC/incidentes" 2>/dev/null)"; total=$((total + 1))
 nuevo_escenario azul; export AV_NGINX_RECARGAR="false"
-caso "nginx no acepta el cambio → fallo, el archivo de nginx vuelve al de antes" 1 azul 3001 fallo "nginx" no
+caso "nginx no acepta el cambio → fallo, el archivo de nginx vuelve al de antes" 1 azul 3001 fallo "nginx" si
+# 24 dic · Si al volver atrás nginx no acepta el cambio, la nueva sigue detrás de nginx: no se apaga, y queda dicho con su incidente crítico.
+nuevo_escenario azul "FALLA_3002=tras:4"; export AV_NGINX_RECARGAR='grep -q :3002 "$AV_UPSTREAM"'
+caso "vuelta atrás y nginx no vuelve → sigue la nueva, sin apagarla" 2 verde 3002 fallo "salud falló 3.*nginx no volvió a la versión anterior" si
+total=$((total + 1)); if ! grep -q "compose verde stop web" "$ESC/docker" && grep -q '|critica|despliegue-malo|' "$ESC/incidentes"; then bien=$((bien + 1)); echo "  ✓ … no se apagó y el incidente es crítico"; else echo "  ✗ se apagó la que sirve, o el incidente no es crítico"; fi
 unset AV_NGINX_RECARGAR
 
 # decidir() por sí sola: los bordes.

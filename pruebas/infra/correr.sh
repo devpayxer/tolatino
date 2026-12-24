@@ -16,7 +16,7 @@ RAIZ=$(cd "$(dirname "$0")/../.." && pwd); cd "$RAIZ" || exit 1
 mal=0
 seccion() { echo; echo "▸ $*"; }
 seccion "sintaxis y shellcheck"
-SCRIPTS=$(ls infra/comun/*.sh infra/comun/respaldos/*.sh infra/produccion/deploy.sh infra/produccion/tolatino-sync infra/pruebas/deploy.sh infra/pruebas/tolatino-sync \
+SCRIPTS=$(ls infra/comun/*.sh infra/comun/respaldos/*.sh infra/produccion/deploy.sh infra/produccion/nginx-sitio.sh infra/produccion/tolatino-sync infra/pruebas/deploy.sh infra/pruebas/tolatino-sync \
   infra/ensayo/*.sh scripts/produccion/*.sh packages/db/migrar.sh pruebas/infra/*.sh 2>/dev/null)
 for f in $SCRIPTS; do bash -n "$f" || { echo "  ✗ $f no es bash válido"; mal=1; }; done
 echo "  ✓ bash -n: $(echo "$SCRIPTS" | wc -w) scripts"
@@ -41,6 +41,7 @@ seccion "la imagen de la app: su huella (huella-imagen.test.sh)"; bash pruebas/i
 seccion "la imagen de la app: lo que BuildKit de verdad manda (contexto-imagen.test.sh)"; bash pruebas/infra/contexto-imagen.test.sh || mal=1
 seccion "la página de mantenimiento con el nginx del sandbox (mantenimiento-nginx.test.sh)"; bash pruebas/infra/mantenimiento-nginx.test.sh || mal=1
 seccion "el registro de nginx, sandbox y producción (registro-nginx.test.sh)"; bash pruebas/infra/registro-nginx.test.sh || mal=1
+seccion "el paso de nginx del despliegue de producción: una configuración que no vale lo para y la web sigue, también tras reiniciar (despliegue-nginx.test.sh)"; bash pruebas/infra/despliegue-nginx.test.sh || mal=1
 seccion "el origen cifrado del sandbox: llave, solicitud, certificado y el 443 con el nginx del sandbox (origen-https.test.sh)"; bash pruebas/infra/origen-https.test.sh || mal=1
 # 22 nov · Primero el aislamiento (aislar.sh): las que corren un deploy.sh o un tolatino-sync de verdad como root no corren si no está (un revisor
 # corrió una sin él y desplegó de verdad en su máquina).

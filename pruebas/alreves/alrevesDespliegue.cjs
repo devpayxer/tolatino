@@ -53,6 +53,7 @@ const N = 'infra/pruebas/nginx-pruebas.conf', O = 'pruebas/infra/orden-despliegu
 const AV = 'infra/comun/azulverde.sh', DP = 'infra/produccion/deploy.sh', AT = 'pruebas/infra/azulverde.test.sh', MT = 'pruebas/infra/migrar.test.sh', F9 = 'docs/diseno/plan/fase9-apertura.md';
 const AI = 'pruebas/infra/aislar.sh', SP = 'pruebas/infra/sync-pruebas.test.sh', W = '.github/workflows/sandbox-rescate.yml', RD = 'infra/pruebas/rescate-disco.sh';
 const I = '.dockerignore', DF = 'infra/pruebas/Dockerfile', Y = 'infra/pruebas/docker-compose.yml', AN = 'apps/web/lib/app-nativa-comun.ts';
+const NS = 'infra/produccion/nginx-sitio.sh';
 const SYP = 'infra/produccion/tolatino-sync', STP = 'pruebas/infra/sync.test.sh';
 const PM = 'scripts/produccion/maquinas.sh', PP = 'scripts/produccion/proveedor.sh', PV = 'scripts/produccion/vultr.sh', PH = 'scripts/produccion/hetzner.sh', PE = 'infra/produccion/entorno.conf';
 const PC = 'infra/produccion/cloud-init.yml', PD = 'infra/produccion/disco-base.sh', PR = 'infra/produccion/red-privada.sh', PT = 'pruebas/infra/proveedor.test.sh';
@@ -382,6 +383,21 @@ const casos = [
   ['proveedorProduccion', PT, 'ok "crear: la lista de discos falla', 'echo "crear: la lista de discos falla', 'perdió el caso «una lectura que falla no es «no existe»»'],
   ['proveedorProduccion', PT, 'ok "un disco sin firma legible pero con datos', 'echo "un disco sin firma legible pero con datos', 'perdió el caso «un disco dañado no se formatea»'],
   ['proveedorProduccion', PT, 'ok "Vultr dio una IP dentro de la red fija', 'echo "Vultr dio una IP dentro de la red fija', 'perdió el caso «IP repetidas»'],
+  // 24 dic · nginx: parar, la copia buena y las recargas.
+  ['produccionSeArreglaSola', DP, '\n    return 1\n  fi\n  if [ -s "$NGINX_BUENA/origen.crt" ]', '\n  fi\n  if [ -s "$NGINX_BUENA/origen.crt" ]', 'paso_app PARA'],
+  ['produccionSeArreglaSola', DP, '  if ! nginx_sitio; then\n', '  nginx_sitio || true\n  if false; then\n', 'paso_app PARA'],
+  ['produccionSeArreglaSola', DP, '  nginx_provisional || {', '  nginx_provisional || true || {', 'nunca «|| true»'],
+  ['produccionSeArreglaSola', DP, '  # Lo fijo (barrido, push', '  nginx -t && systemctl reload nginx\n  # Lo fijo (barrido, push', 'recarga de nginx suelta'],
+  ['produccionSeArreglaSola', NS, '  nginx_volver "$antes" "$cambiado"\n', '', 'vuelve la última buena'],
+  ['produccionSeArreglaSola', NS, '  if [ -s "$NGINX_BUENA/sitio.conf" ]; then', '  if false; then', 'vuelve la última buena'],
+  ['produccionSeArreglaSola', NS, '  elif ! nginx_probar "$v"; then', '  elif enlazar "$v" "$NGINX_BUENA"; ! nginx_probar "$v"; then', 'es la copia buena solo después'],
+  ['produccionSeArreglaSola', NS, '"$NGINX_ENLACE" && nginx_aplicar; then', '"$NGINX_ENLACE"; then', 'es la copia buena solo después'],
+  ['produccionSeArreglaSola', NS, ' || { NGINX_DICE="nginx -t: $NGINX_DICE"; log "$NGINX_DICE"; return 1; }', ' || true', 'prueba antes de cargar'],
+  ['produccionSeArreglaSola', NS, 'ln -sfn "$1" "$NGINX_VERSIONES/.enlace" && mv -Tf "$NGINX_VERSIONES/.enlace" "$2"', 'ln -sfn "$1" "$2"', 'cambia con un rename'],
+  ['produccionSeArreglaSola', AV, 'AV_NGINX_RECARGAR:-nginx_aplicar}', 'AV_NGINX_RECARGAR:-true}', 'el azul/verde recarga con nginx_aplicar'],
+  ['produccionSeArreglaSola', AV, '\n      return 2\n    fi\n', '\n    fi\n', 'no apaga la que sigue sirviendo'],
+  ['produccionSeArreglaSola', 'pruebas/infra/correr.sh', 'bash pruebas/infra/despliegue-nginx.test.sh || mal=1', 'true', 'la prueba del paso de nginx no corre'],
+  ['produccionSeArreglaSola', 'pruebas/infra/despliegue-nginx.test.sh', 'tras REINICIAR nginx también', 'tras recargar', 'la prueba del paso de nginx perdió'],
   ['proveedorProduccion', PT, 'ok "más reglas que el tope de Vultr', 'echo "más reglas que el tope de Vultr', 'perdió el caso «el tope de reglas»'],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;

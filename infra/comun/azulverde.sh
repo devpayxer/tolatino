@@ -20,22 +20,27 @@ AV_LOG=${AV_LOG:-/var/log/nginx/tolatino-vigia.log}
 AV_PASO_S=${AV_PASO_S:-30}
 AV_GATE_N=${AV_GATE_N:-60}
 AV_GATE_P=${AV_GATE_P:-3}
-AV_NGINX_RECARGAR=${AV_NGINX_RECARGAR:-"nginx -t -q && systemctl reload nginx"}
+AV_NGINX_RECARGAR=${AV_NGINX_RECARGAR:-nginx_aplicar}   # infra/produccion/nginx-sitio.sh: nginx -t, recargar y comprobar que cargó
 
 puerto_de() { [ "$1" = azul ] && echo 3001 || echo 3002; }
 otro_color() { [ "$1" = azul ] && echo verde || echo azul; }
 color_activo() { local c; c=$(cat "$AV_ESTADO/activo" 2>/dev/null || true); case "$c" in azul|verde) echo "$c" ;; esac; }
 
-# El destino de nginx (un upstream con un solo servidor). Si nginx no acepta el archivo, se deja el de antes.
+# El destino de nginx (un upstream con un solo servidor), siempre con un rename: nunca queda a medio escribir.
+upstream_escribir() { printf 'upstream tolatino_app {\n    server 127.0.0.1:%s;\n    keepalive 16;\n}\n' "$1" > "$AV_UPSTREAM.tmp" && mv -f "$AV_UPSTREAM.tmp" "$AV_UPSTREAM"; }
+# Si falta o no es el suyo, se rehace con el color que sirve (sin él, nginx no arrancaría).
+upstream_asegurar() {
+  local c; c=$(color_activo)
+  [ "$(cat "$AV_UPSTREAM" 2>/dev/null | tr -s ' \n' ' ')" = "upstream tolatino_app { server 127.0.0.1:$(puerto_de "${c:-azul}"); keepalive 16; } " ] || upstream_escribir "$(puerto_de "${c:-azul}")"
+}
+# Si nginx no carga el cambio, se deja el de antes (y se vuelve a cargar).
 apuntar_nginx() {
-  local puerto="$1" antes
-  antes=$(cat "$AV_UPSTREAM" 2>/dev/null || true)
-  printf 'upstream tolatino_app {\n    server 127.0.0.1:%s;\n    keepalive 16;\n}\n' "$puerto" > "$AV_UPSTREAM.tmp" && mv "$AV_UPSTREAM.tmp" "$AV_UPSTREAM"
-  if ! bash -c "$AV_NGINX_RECARGAR"; then
-    if [ -n "$antes" ]; then printf '%s\n' "$antes" > "$AV_UPSTREAM"; else rm -f "$AV_UPSTREAM"; fi
-    bash -c "$AV_NGINX_RECARGAR" || true
-    return 1
-  fi
+  local puerto="$1" antes=""
+  [ ! -s "$AV_UPSTREAM" ] || { cp -p "$AV_UPSTREAM" "$AV_UPSTREAM.antes" && antes=1; }
+  if upstream_escribir "$puerto" && eval "$AV_NGINX_RECARGAR"; then return 0; fi
+  [ -z "$antes" ] || mv -f "$AV_UPSTREAM.antes" "$AV_UPSTREAM"
+  eval "$AV_NGINX_RECARGAR" || true
+  return 1
 }
 
 # Un umbral de Configuración (cfg_int, con sus límites); si la base no contesta, el de fábrica.
@@ -101,6 +106,7 @@ desplegar_azulverde() {
   if ! apuntar_nginx "$puerto"; then
     av_compose "$nuevo" stop web >/dev/null 2>&1 || true
     registrar_despliegue "$entorno" "$commit" "$previo" "$digest" "$nuevo" "$inicio" "$sano" fallo "nginx no aceptó el cambio: sigue la versión anterior" "" "" "$okref" >/dev/null
+    abrir_incidente "$entorno" alta despliegue-malo "$commit: nginx no aceptó el cambio de versión" "se apagó la nueva; la anterior siguió sirviendo" despliegue
     return 1
   fi
   echo "$nuevo" > "$AV_ESTADO/activo"
@@ -125,7 +131,14 @@ desplegar_azulverde() {
   if [ -n "$motivo" ] && [ -n "$activo" ]; then
     log "azul/verde: VUELTA ATRÁS — $motivo"
     t1=$(date +%s)
-    if apuntar_nginx "$(puerto_de "$activo")"; then echo "$activo" > "$AV_ESTADO/activo"; fi
+    # Si nginx no vuelve, sigue apuntando a la nueva: no se apaga (sería dejar la web sin nadie detrás). Queda el incidente crítico y no se reintenta solo.
+    if ! apuntar_nginx "$(puerto_de "$activo")"; then
+      echo "$commit" > "$AV_ESTADO/commit"
+      id=$(registrar_despliegue "$entorno" "$commit" "$previo" "$digest" "$nuevo" "$inicio" "$sano" fallo "$motivo; y nginx no volvió a la versión anterior: sigue sirviendo la nueva" "$w" "" "$okref" | tr -dc 0-9)
+      abrir_incidente "$entorno" critica despliegue-malo "$commit: $motivo; nginx no volvió a ${previo:-la versión anterior}" "" despliegue "$id"
+      return 2
+    fi
+    echo "$activo" > "$AV_ESTADO/activo"
     av_compose "$nuevo" stop web >/dev/null 2>&1 || true
     vuelta=$(( $(date +%s) - t1 ))
     id=$(registrar_despliegue "$entorno" "$commit" "$previo" "$digest" "$nuevo" "$inicio" "$sano" vuelta_atras "$motivo" "$w" "$vuelta" "$okref" | tr -dc 0-9)

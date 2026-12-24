@@ -27,6 +27,10 @@ const casos = [
   [P, '    deny all;\n    access_log off;\n', '    deny all;\n', 'un server de la red privada con el heredado'],
   [P, "'$msec $status $request_time $upstream_addr'", "'$msec $status $request_time $upstream_addr $request_uri'", 'el registro del azul/verde'],
   [P, 'location / { return 404; }', 'location / { access_log /var/log/nginx/otro.log main; return 404; }', 'una ubicación con otro formato'],
+  // Los provisionales.
+  ['infra/produccion/nginx-sitio.sh', '    access_log off;\n', '', 'el sitio provisional con el registro de fábrica'],
+  ['infra/produccion/nginx-sitio.sh', 'error.log emerg;', 'error.log;', '… y con el de errores'],
+  ['infra/produccion/deploy.sh', '    access_log off;\\n', '', 'el provisional en contenedor'],
   // La lista de la app y la de nginx, la misma.
   [S, '|cuenta/+boletos|', '|cuenta/+boletos|zz|', 'nginx con una ruta que la app no tiene'],
   [K, 'bash pruebas/infra/registro-nginx.test.sh || mal=1', 'true', 'la prueba no corre'],
