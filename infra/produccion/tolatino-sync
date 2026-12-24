@@ -88,14 +88,16 @@ se_pudo_bajar() {
 
 # bajar_ramas CARPETA: baja la rama del entorno y pruebas con su nombre (un clon superficial solo sigue la suya) y 90 días de historia (lo que se sube a
 # produccion es reciente); si eso falla, solo la rama. Después, las etiquetas ok-produccion/* (una etiqueta llegada después no se baja sola en un clon
-# superficial). Si no hay origin/$BR, sale con 1 y escribe lo que dijo git.
+# superficial). Si no hay origin/$BR, sale con 1 y escribe lo que dijo git. Si la carpeta ya tiene la historia entera (se bajó porque lo desplegado tenía
+# más de 90 días) no se vuelve a recortar: se bajaría entera otra vez en cada vuelta mientras el commit nuevo siga rechazado.
 bajar_ramas() {
-  local d="$1" err r
-  err=$(timeout -k 10 "$FETCH_TOPE" "${GIT[@]}" -C "$d" fetch -q --shallow-since="90 days ago" origin "+refs/heads/$BR:refs/remotes/origin/$BR" "+refs/heads/pruebas:refs/remotes/origin/pruebas" 2>&1); r=$?
+  local d="$1" err r desde=(--shallow-since="90 days ago") pocos=(--depth 200)
+  [ -f "$d/.git/shallow" ] || { desde=(); pocos=(); }
+  err=$(timeout -k 10 "$FETCH_TOPE" "${GIT[@]}" -C "$d" fetch -q "${desde[@]}" origin "+refs/heads/$BR:refs/remotes/origin/$BR" "+refs/heads/pruebas:refs/remotes/origin/pruebas" 2>&1); r=$?
   if [ "$r" != 0 ]; then
     [ "$r" = 124 ] && err="git fetch pasó de $FETCH_TOPE s y se cortó. $err"
     echo "$(date -Is) fetch de $BR y pruebas falló; se intenta solo $BR: ${err:0:300}" >>"$LOG"
-    err=$(timeout -k 10 "$FETCH_TOPE" "${GIT[@]}" -C "$d" fetch -q --depth 200 origin "+refs/heads/$BR:refs/remotes/origin/$BR" 2>&1); r=$?
+    err=$(timeout -k 10 "$FETCH_TOPE" "${GIT[@]}" -C "$d" fetch -q "${pocos[@]}" origin "+refs/heads/$BR:refs/remotes/origin/$BR" 2>&1); r=$?
     if [ "$r" != 0 ]; then
       [ "$r" = 124 ] && err="git fetch pasó de $FETCH_TOPE s y se cortó. $err"
       printf '%s' "${err:-git fetch falló sin decir por qué}"; return 1

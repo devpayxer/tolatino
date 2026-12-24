@@ -77,6 +77,7 @@ export function puertaDeApertura({ readFileSync, existsSync, falla }) {
   if (mueve.length !== 2 || !mueve[0].includes('git -C "$nuevo" checkout -q -B "$BR" "$base"') || !mueve[1].includes('ERR=$(git reset -q --hard "$REMOTE" 2>&1)'))
     falla(G, S, 0, "ningún reset, checkout ni otra orden que mueva el árbol va a una referencia que cambia: solo «reset --hard \"$REMOTE\"» (y el clon de rescate, a lo ya desplegado)");
   if (!s.includes('{ [ -z "$DESPLEGADO" ] || ! git merge-base --is-ancestor "$DESPLEGADO" "$REMOTE" 2>/dev/null; }; then')) falla(G, S, 0, "tras más de 90 días sin desplegar se baja la historia entera antes de decir que la reescribieron");
+  if (!s.includes('\n  [ -f "$d/.git/shallow" ] || { desde=(); pocos=(); }\n')) falla(G, S, 0, "una historia que ya se bajó entera no se vuelve a recortar (se bajaría entera en cada vuelta)");
   for (const l of des.split("\n")) if (/\bfetch\b/.test(l) && !/ fetch -q --unshallow --refmap= origin "refs\/heads\/\$BR" refs\/heads\/pruebas /.test(l)) falla(G, S, 0, "después de resolver REMOTE, un fetch solo trae historia (--refmap= y sin destino)");
   if (!s.includes('\n    git rev-parse --short "$REMOTE" > "$STATE/last-deploy"; echo "$REMOTE" > "$STATE/last-deploy-sha"\n')) falla(G, S, 0, "lo anotado como desplegado es REMOTE");
 
