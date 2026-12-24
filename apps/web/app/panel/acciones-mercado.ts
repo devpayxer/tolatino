@@ -14,14 +14,14 @@ const SIN: Res = { ok: false, mensaje: { es: "No tienes acceso a esta parte del 
 async function entrar(id: unknown) { if (!(await mismoOrigen())) return null; return typeof id === "string" ? accesoPanel(id, "ord") : null; }
 // 9v (quinta tanda) · retenida: la pasarela no soltó todavía la retención que se soltaba (cobros › soltarRetencion): el panel no dice «se liberó».
 // 26 nov (LAUNCH (2)) · soltada: también la que Stripe ya había cobrado (devolucion-cancelar › vistaSoltada); el panel la dice con notaAlSoltar.
-const r2 = (r: { ok: true; soltada?: SoltadaVista } | { ok: false; msg: { es: string; en: string } }): Res & { soltada?: SoltadaVista } => (r.ok ? (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) : { ok: false, mensaje: r.msg });
+// S-82 · mensaje: lo que pasó con el dinero al rechazar (soltado, o cobrado y devuelto), para que el panel lo diga.
+const r2 = (r: { ok: true; soltada?: SoltadaVista; mensaje?: { es: string; en: string } } | { ok: false; msg: { es: string; en: string } }): Res & { soltada?: SoltadaVista; mensaje?: { es: string; en: string } } => (r.ok ? (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true, ...(r.mensaje ? { mensaje: r.mensaje } : {}) }) : { ok: false, mensaje: r.msg });
 
 export async function mercPaso(id: string, numero: string, paso: PasoMerc): Promise<Res & { soltada?: SoltadaVista; mensaje?: { es: string; en: string } }> {
   const a = await entrar(id); if (!a) return SIN;
   if (!["aceptar", "rechazar", "mandar", "mas", "listo", "camino", "entregado"].includes(paso)) return { ok: false, mensaje: { es: "Ese paso no existe.", en: "That step does not exist." } };
   // 9al-8 · Un error crudo de la base (alcohol_entrega, sin_revision, alcohol_ramp…) se dice en palabras, nunca tal cual.
-  // S-82 · mensaje: lo que pasó con el dinero al rechazar (soltado, o cobrado y devuelto), para que el panel lo diga.
-  try { const r = await pasoMercado(a.negocio.id, String(numero ?? ""), paso, a.yo.id); return r.ok && r.mensaje ? { ...r2(r), mensaje: r.mensaje } : r2(r); } catch (e) { const m = errorDeBaseAlcohol(e); if (m) return { ok: false, mensaje: m }; throw e; }
+  try { return r2(await pasoMercado(a.negocio.id, String(numero ?? ""), paso, a.yo.id)); } catch (e) { const m = errorDeBaseAlcohol(e); if (m) return { ok: false, mensaje: m }; throw e; }
 }
 /* A-1 · «Cancelar pedido» de un pedido del mercado YA ACEPTADO que no ha salido, con motivo. Mueve dinero: el dueño, «todo el panel» o quien tiene «Hoy y
    pedidos» Y «Cobros», como en Comida (acciones-pedidos › pedidoCancelar). Con DoorDash vivo no: primero se cancela el viaje. */

@@ -68,7 +68,7 @@ export function MayCondiciones({ cat, es }: { cat: CatalogoMayoreo; es: boolean 
   const min = cat.minimo ? `${E2("Pedido mínimo", "Minimum order")} ${money(cat.minimo)}` : E2("Sin pedido mínimo", "No minimum order");
   return (
     <div data-may-condiciones className="flex items-start gap-[11px] rounded-2xl bg-action/[.07] px-3.5 py-[13px]"><span className="grid flex-none pt-px"><Icon name="store" size={17} color="var(--tl-action)" /></span>
-      <span className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{`${min}${cat.entrega.on && cat.minimoEntrega > cat.minimo ? E2(` · con entrega ${money(cat.minimoEntrega)}`, ` · ${money(cat.minimoEntrega)} with delivery`) : ""}. ${cat.soloNegocios ? E2("Vende solo a negocios.", "Sells to businesses only.") : E2("Vende a negocios y a cualquier persona.", "Sells to businesses and to anyone.")}`}</span></div>
+      <span className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{`${min}${cat.entrega.on && !cat.lleno && cat.minimoEntrega > cat.minimo ? E2(` · con entrega ${money(cat.minimoEntrega)}`, ` · ${money(cat.minimoEntrega)} with delivery`) : ""}. ${cat.soloNegocios ? E2("Vende solo a negocios.", "Sells to businesses only.") : E2("Vende a negocios y a cualquier persona.", "Sells to businesses and to anyone.")}`}</span></div>
   );
 }
 

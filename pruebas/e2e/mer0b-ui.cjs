@@ -125,6 +125,7 @@ const ID = crypto.randomBytes(3).toString('hex'), PIERNA = 'Pierna de cerdo', AR
     for (const [p, d] of [[c, '390'], [cd, '1360']]) { await p.evaluate(([bz, i]) => localStorage.setItem('tl-mayoreo', JSON.stringify({ biz: bz, lines: [{ item: i, q: 2 }] })), [MERC, IH]); await p.goto(B + `/n/${MERC}?tab=svc`);
       const caja = await verV(p.locator(`[data-caja="${IH}"]`)); await verV(p.locator('[data-merc-lleno]')); await foto(p, `mayoreo-lleno-${d}`);
       ok(!(await vis(p.getByRole('button', { name: /^Ordenar/ }))) && !(await caja.getByRole('button', { name: /Agregar|Más|Sumar|^\+$/ }).count()), `${d}: el mayorista lleno enseña sus cajas y no deja armar un pedido`);
+      ok(!/con entrega/i.test(await texto(p)), `${d}: ni habla de una entrega`);
       await p.goto(B + `/n/${MERC}/mercado?may=1`); await verV(p.locator('[data-merc-lleno]')); ok(!/\/mercado/.test(new URL(p.url()).pathname), `${d}: ni entrando directo a pedir: vuelve a la ficha, que lo dice`); }
     quitaMay();
     await c.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await c.goto(B + `/n/${MERC}`); ok(/takes no more online orders this month/.test(await (await verV(c.locator('[data-merc-lleno]'))).innerText()), 'y en inglés'); quitaLleno();
