@@ -5,6 +5,7 @@ import { devolverPago, refDe, soltarRetencion } from "./cobros";
 import { db } from "./db";
 import { dineroAlCancelar, dineroAlCancelarVarios, dineroAlNegocio, type DevCancelar } from "./devolucion-cancelar";
 import { usd } from "./dinero-comun";
+import type { Duda } from "./cobro-queda";
 
 /* 24 dic (S-82) · Lo que se debe devolver, en UN solo lugar. Contrato, para cualquier motor:
    1. `seDebe(c, …)` DENTRO de la transacción que termina la operación (o SE_DEBE_SQL en la misma sentencia): «todo lo pagado o retenido de esta operación vuelve, menos seQueda».
@@ -34,21 +35,22 @@ type Fila = { id: string; op: string; idem: string; keep: number; kinds: string[
 const FILA = `select d.id::text, d.operation_id::text as op, d.idem_key as idem, d.keep_cents as keep, d.kinds, d.reason, d.initiated_by as por, d.actor_id::text as actor, d.status as st, d.tries,
        o.number as num, o.kind, o.user_id::text as uid, o.business_id as biz, o.city_id as city from refund_dues d join operations o on o.id = d.operation_id`;
 
-/* Un cobro como está AHORA. pend: suma en camino (de cualquier llave). espera: hay una que Stripe todavía puede contestar. fuera: fallidas que el equipo resolvió por fuera de Stripe.
-   perd: lo que el banco ya devolvió por una disputa perdida. mia: la devolución de esta deuda. */
-type Pago = { id: string; kind: string; st: string; amt: number; ret: number; ref: number; pend: number; espera: boolean; fuera: number; disp: boolean; perd: number; mia: string | null; mia_amt: number; mia_ok: boolean };
+/* Un cobro como está AHORA. dev: lo que ya volvió o va de vuelta, y duda: todavía no se sabe con certeza (lib/cobro-queda.ts). espera: hay una que Stripe todavía puede contestar. fuera: fallidas que el equipo resolvió por fuera de Stripe.
+   perd: lo que el banco ya devolvió por una disputa perdida. mia: la devolución de esta deuda (una que no llegó a mandarse por una disputa no cuenta: al cerrarse la disputa se decide otra vez). */
+type Pago = { id: string; kind: string; st: string; amt: number; ret: number; ref: number; dev: number; duda: Duda; espera: boolean; fuera: number; disp: boolean; perd: number; mia: string | null; mia_amt: number; mia_ok: boolean };
 /* payments tiene RLS: sin declarar quién lee, cero filas y parecería que no hay nada que devolver. */
 const leerPagos = async (d: Pick<Fila, "op" | "idem" | "kinds">): Promise<Pago[]> => (await qAcceso<Pago>({ sistema: "cobros" },
   `select p.id::text, p.kind, p.status as st, p.amount_cents as amt, coalesce(nullif(p.held_cents, 0), p.amount_cents) as ret, coalesce(p.refunded_cents, 0) as ref,
-          coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as pend,
+          cobro_devuelto(p.id) as dev, cobro_en_duda(p.id) as duda,
           exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending' and r.manual_at is null) as espera,
           coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'failed' and (r.manual_at is not null or r.outside_at is not null)), 0)::int as fuera,
-          exists (select 1 from disputes x where (x.payment_id = p.id or (x.payment_id is null and x.operation_id = p.operation_id)) and x.status in ('needs_response', 'under_review')) as disp,
+          cobro_en_disputa(p.id) as disp,
           coalesce((select sum(x.amount_cents) from disputes x where x.payment_id = p.id and x.status in ('lost', 'accepted')), 0)::int as perd,
           m.st as mia, coalesce(m.amt, 0) as mia_amt, coalesce(m.bien, false) as mia_ok
      from payments p
      left join lateral (select r.status as st, r.amount_cents as amt, r.status = 'done' or r.manual_at is not null or r.outside_at is not null as bien from refunds r
-                         where r.payment_id = p.id and split_part(r.idem_key, '~fallida-', 1) = $2 || '-p' || p.id order by r.id desc limit 1) m on true
+                         where r.payment_id = p.id and split_part(r.idem_key, '~fallida-', 1) in ($2, $2 || '-p' || p.id)
+                           and not (r.status = 'failed' and r.sent_at is null and r.last_error = 'charge_disputed' and r.manual_at is null and r.outside_at is null) order by r.id desc limit 1) m on true
     where p.operation_id = $1::bigint and (cardinality($3::text[]) = 0 or p.kind = any($3::text[])) order by p.id`, [d.op, d.idem, d.kinds])).rows;
 
 const COBRADO = new Set(["captured", "partially_refunded"]);
@@ -57,7 +59,7 @@ function faltan(P: Pago[], keep: number): Map<string, number> {
   const M = new Map<string, number>(); let queda = keep;
   for (const p of P) {
     if (!COBRADO.has(p.st)) continue;
-    const resto = Math.max(0, p.amt - p.ref - p.pend - p.fuera - p.perd), q = Math.min(queda, resto); queda -= q;
+    const resto = Math.max(0, p.amt - p.dev - p.fuera - p.perd), q = Math.min(queda, resto); queda -= q;
     M.set(p.id, resto - q);
   }
   return M;
@@ -72,7 +74,8 @@ function contar(P: Pago[], F: Map<string, number>): DevCancelar[] {
     if (p.mia_ok) return [{ e: "hecha", monto: p.mia_amt }];
     if (p.mia === "pending") return [{ e: "en_camino", monto: p.mia_amt }];
     const f = F.get(p.id) ?? 0;
-    if (f > 0) return [{ e: rechazada(p) ? "fallida" : p.disp ? "disputada" : "en_camino", monto: f }];
+    if (f > 0) return [{ e: rechazada(p) ? "fallida" : p.duda === "mano" ? "fallida" : p.disp ? "disputada" : "en_camino", monto: f }];
+    if (p.perd > 0 && COBRADO.has(p.st)) return [{ e: "banco", monto: Math.min(p.perd, p.amt) }]; // S-98 · ya se lo devolvió su banco
     return p.st === "refunded" ? [{ e: "hecha", monto: p.ref }] : [];
   });
 }
@@ -86,7 +89,7 @@ export async function saldar(idem: string): Promise<DevCancelar[]> {
   if (mia && d.st === "open") await mover(d).catch((e) => console.error(`[se debe] ${d.num}: ${String((e as Error)?.message ?? e).slice(0, 200)}`)); // si algo falla, se anota igual: así las vueltas cuentan
   const P = await leerPagos(d), F = faltan(P, d.keep);
   if (mia) await anotar(d, P, F);
-  return contar(P, F);
+  return contar(P, faltan(P.map((p) => (p.duda ? { ...p, dev: p.ref } : p)), d.keep)); // para decirlo, en duda manda lo que Stripe enseña
 }
 async function mover(d: Fila): Promise<void> {
   let P = await leerPagos(d);
@@ -95,10 +98,11 @@ async function mover(d: Fila): Promise<void> {
     if (P.some((p) => p.st === "held" && ["full", "deposit"].includes(p.kind))) { const s = await soltarRetencion(d.op, d.reason); if (s.e === "retenida") return; } // sigue retenida: su alerta ya existe y la próxima vuelta la suelta
     P = await leerPagos(d); // Stripe pudo haberla cobrado, u otro la movió mientras tanto. Los demás retenidos (extra, estimado) los suelta su propio barrido.
   }
+  if (d.keep > 0 && P.some((p) => p.espera || p.duda)) return; // lo que se queda sale una vez: primero se sabe qué hay en cada cobro
   const F = faltan(P, d.keep);
   for (const p of [...P].reverse()) { // desde el más nuevo
     const falta = F.get(p.id) ?? 0;
-    if (falta <= 0 || p.disp || p.espera || p.mia) continue;
+    if (falta <= 0 || p.disp || p.espera || p.mia || p.duda) continue;
     const x = { paymentId: p.id, centavos: falta, actorId: d.actor, motivo: d.reason.es, idem: `${d.idem}-p${p.id}`, nadieMira: true };
     // Ya con el candado del cobro: si el banco abrió una disputa hace un instante, no se anota nada.
     const sinDisputa = async (c: PoolClient) => { if ((await c.query(`select 1 from disputes x where (x.payment_id = $1::bigint or (x.payment_id is null and x.operation_id = $2::bigint)) and x.status in ('needs_response', 'under_review') limit 1`, [p.id, d.op])).rowCount) throw new Disputada(); };
@@ -107,14 +111,16 @@ async function mover(d: Fila): Promise<void> {
 }
 const VUELTAS = 12;
 async function anotar(d: Fila, P: Pago[], F: Map<string, number>): Promise<void> {
-  const deben = P.filter((p) => (F.get(p.id) ?? 0) > 0), viva = P.some((p) => p.st === "held" || p.espera), disp = deben.some((p) => p.disp);
+  const deben = P.filter((p) => (F.get(p.id) ?? 0) > 0), viva = P.some((p) => p.st === "held" || p.espera || p.duda), disp = deben.some((p) => p.disp);
   const st = !deben.length && !viva ? "done" : deben.some((p) => !rechazada(p)) || viva ? "open" : "stuck";
   await db().query(`update refund_dues set status = $2, done_at = case when $2 = 'done' then now() end, next_at = now() + make_interval(mins => $3::int) where id = $1::bigint`,
-    [d.id, st, disp ? 360 : st === "stuck" || viva ? 60 : 10]);
+    [d.id, st, disp ? 360 : P.some((p) => p.st === "held") ? 10 : st === "stuck" || viva ? 60 : 10]);
   if (st === "done" && d.tries >= VUELTAS - 1) await (await import("./dinero-alertas")).cerrarAlertaSola("refund_stuck", `deuda:${d.id}`, { es: "El dinero ya volvió a quien pagó", en: "The money is back with the payer" }).catch(() => false);
+  if (st === "done") for (const r of (await qAcceso<{ id: string }>({ sistema: "cobros" }, `select r.id::text from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.status = 'failed' and r.sent_at is null and r.last_error = 'charge_disputed'`, [d.op])).rows)
+    await (await import("./dinero-alertas")).cerrarAlertaSola("refund_stuck", r.id, { es: "La disputa se cerró y no falta nada por devolver", en: "The dispute closed and nothing is left to refund" }).catch(() => false);
   if (st !== "open" || disp || d.tries + 1 < VUELTAS) return;
   const monto = deben.reduce((s, p) => s + (F.get(p.id) ?? 0), 0) || P.filter((p) => p.st === "held").reduce((s, p) => s + p.ret, 0);
-  if (monto <= 0) return; // solo falta que Stripe conteste una devolución ya mandada: esa tiene su propia alerta
+  if (monto <= 0) return; // solo falta que Stripe conteste una devolución ya mandada, o el cobro está en duda: cada una tiene su propia alerta
   await (await import("./dinero-alertas")).alertar("refund_stuck", `deuda:${d.id}`, { monto, negocio: d.biz, ciudad: d.city, detalle: {
     es: `${d.num} · ${d.reason.es}: después de ${VUELTAS} intentos siguen sin volver ${usd(monto)} a quien pagó. Se sigue intentando solo: mira en Stripe qué lo frena antes de devolver nada a mano.`,
     en: `${d.num} · ${d.reason.en}: after ${VUELTAS} tries ${usd(monto)} still has not gone back to the payer. It keeps retrying by itself: check in Stripe what is holding it before refunding anything by hand.` } })
@@ -134,14 +140,16 @@ export async function avisarSuDinero(idem: string, L: DevCancelar[]): Promise<bo
 /* Las dos partes ya saben qué pasó: el barrido no lo repite. */
 export async function dicho(idem: string): Promise<boolean> { return !!(await db().query(`update refund_dues set told_at = now() where idem_key = $1 and told_at is null`, [idem])).rowCount; }
 
+/* Las de un negocio frenado y las de quien ya no sigue: su aviso lo manda y lo repite su propio motor (barrerFrenados, barrerCierres), que sabe a quién y con qué palabras. Aquí solo se salda. */
+const DE_SU_MOTOR = /^(seg|cierre)-op-/; // la misma en la consulta de abajo
 /* Cada minuto (lib/barrido.ts): lo que falta por volver y lo que nadie llegó a decir. Dos minutos de espera: la petición que la abrió termina antes. */
 export async function barrerDeudas(numero: string | null = null): Promise<void> {
   const L = (await db().query<{ idem: string }>(
     `select d.idem_key as idem from refund_dues d join operations o on o.id = d.operation_id
-      where ((d.status <> 'done' and d.next_at <= now()) or (d.told_at is null and d.created_at > now() - interval '2 days')) and d.created_at < now() - interval '2 minutes' and ($1::text is null or o.number = $1)
+      where ((d.status <> 'done' and d.next_at <= now()) or (d.told_at is null and d.idem_key !~ '^(seg|cierre)-op-' and d.created_at > now() - interval '2 days')) and d.created_at < now() - interval '2 minutes' and ($1::text is null or o.number = $1)
       order by d.told_at is null desc, d.next_at limit 50`, [numero])).rows;
   const B = new (await import("./barrido-uno")).Fallos("deudas");
-  await B.cada(L, (x) => x.idem, async (x) => { const R = await saldar(x.idem); await decir(x.idem, R); });
+  await B.cada(L, (x) => x.idem, async (x) => { const R = await saldar(x.idem); if (!DE_SU_MOTOR.test(x.idem)) await decir(x.idem, R); });
   B.fin();
 }
 /* Cada aviso lleva su llave (unaVez): se manda primero y se anota después, solo si quedaron los dos; si no, la próxima vuelta manda el que falta. */

@@ -1,6 +1,7 @@
 "use server";
+import { avisarNegocio } from "@/lib/avisos";
 import { mismoOrigen, yo } from "@/lib/cuenta";
-import { cancelarDelCliente, lineasComoCarrito, personalizarOtraVez } from "@/lib/pedidos";
+import { aprobarCambioCliente, cancelarDelCliente, lineasComoCarrito, personalizarOtraVez } from "@/lib/pedidos";
 import { avisarAyuda, pedirAyuda, pedirRevisionAyuda, type AyudaIn } from "@/lib/ayuda";
 
 /* El cliente sobre su pedido (APP-NEG-PEDIDO): cancelar gratis mientras el negocio no lo acepta, y traer las líneas para
@@ -13,6 +14,32 @@ export async function cancelarPedido(numero: string, motivo: string): Promise<Re
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para cancelar.", en: "Sign in to cancel." } };
   return cancelarDelCliente(u.id, String(numero ?? ""), String(motivo ?? ""));
+}
+
+/* C-6 · El negocio propuso un cambio por la petición de alergia: quien pidió lo aprueba y el pedido queda aceptado (y ahí se cobra). No aprobarlo es cancelar, sin cobro. */
+export async function aprobarCambio(numero: string): Promise<ResCli> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
+  const u = await yo();
+  if (!u) return { ok: false, msg: { es: "Entra otra vez.", en: "Sign in again." } };
+  const num = String(numero ?? ""), r = await aprobarCambioCliente(u.id, num);
+  if (!r.ok) return r;
+  await avisarNegocio(r.negocio, "biz_cambio_ok", { num }, { href: `/panel/${r.negocio}/hoy?det=ped:${num}`, ref: ["order", num] }).catch((e) => console.error(`[alergia] ${num}: el aviso al negocio no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  return { ok: true };
+}
+
+/* S-89 · El pedido pasó su hora sin estar listo: seguir esperando, aceptar la otra hora que propuso el negocio (visto: la que tenía en la pantalla) o cancelarlo con todo de
+   vuelta. Cada una vuelve a mirar el reloj en el servidor. */
+export async function pedidoTarde(numero: string, que: "esperar" | "aceptar" | "cancelar", visto: string | null): Promise<ResCli> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
+  const u = await yo();
+  if (!u) return { ok: false, msg: { es: "Entra otra vez.", en: "Sign in again." } };
+  const num = String(numero ?? "");
+  if (que === "cancelar") {
+    const r = await (await import("@/lib/pedido-cancelar")).cancelarTardeCliente(u.id, num);
+    return r.ok ? { ok: true } : { ok: false, msg: r.msg };
+  }
+  const T = await import("@/lib/pedido-tarde"), r = que === "aceptar" ? await T.aceptarHora(u.id, num, visto) : await T.seguirEsperando(u.id, num);
+  return r.ok ? { ok: true } : r;
 }
 
 export async function lineasDelPedido(numero: string) {

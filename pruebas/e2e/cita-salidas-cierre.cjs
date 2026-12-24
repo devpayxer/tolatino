@@ -7,7 +7,7 @@
 const { chromium } = require('playwright');
 const X = require('../lib/citas-negocio-base.cjs');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
-const { sql, ok, bien, malo, msg, accion, idDe, cita, op, est, pago, salio, cobros, aviso, avisos, eventos, abiertas, barrido, configurar, deOp, primero, B, ENT } = X;
+const { sql, ok, bien, malo, msg, accion, idDe, cita, op, est, pago, salio, cobros, aviso, avisos, eventos, abiertas, barrido, callada, configurar, deOp, primero, B, ENT } = X;
 const { Client } = require(require.resolve('pg', { paths: [ENT.RAIZ + '/apps/web'] }));
 const uuid = () => require('crypto').randomUUID(), D3 = -3 * 1440, espera = (ms) => new Promise((s) => setTimeout(s, ms));
 
@@ -41,24 +41,24 @@ async function enFila(biz, a, b) {
     console.log('1 · La pasada general de las 48 horas');
     const casos = [];
     for (const [k, rubro, dom] of [['auto', 'auto', true], ['auto', 'auto', false], ['hogar', 'hogar', false], ['bell', '', false]]) {
-      const n = N[k].id, a = cita(n, Ana, rubro, D3, { dep: 2000, dom }), b = cita(n, Ana, rubro, D3, { dep: 2000, pago: 'held', dom }); casos.push([k, a, b]);
+      const n = N[k].id, a = callada(cita(n, Ana, rubro, D3, { dep: 2000, dom })), b = callada(cita(n, Ana, rubro, D3, { dep: 2000, pago: 'held', dom })); casos.push([k, a, b]);
     }
     const viva = cita(N.bell.id, Ana, '', D3, { dep: 1000, total: 4000, paso: 'live' }), salud = cita(N.salud.id, Ana, 'salud', D3, { total: 5000, paso: 'live' }), joven = cita(N.bell.id, Ana, '', -47 * 60, {});
-    const rec = cita(N.bell.id, Ana, '', D3, { dep: 1000 }), dev = cita(N.bell.id, Ana, '', D3, { dep: 1000 }), ret = cita(N.auto.id, Ana, 'auto', D3, { dep: 1000 }), taller = cita(N.auto.id, Ana, 'auto', D3, { dep: 1000, paso: 'work' });
+    const rec = callada(cita(N.bell.id, Ana, '', D3, { dep: 1000 })), dev = callada(cita(N.bell.id, Ana, '', D3, { dep: 1000 })), ret = callada(cita(N.auto.id, Ana, 'auto', D3, { dep: 1000 })), taller = cita(N.auto.id, Ana, 'auto', D3, { dep: 1000, paso: 'work' });
     reclamo(rec, 'noatendio'); sql(`insert into refunds (payment_id, amount_cents, status, idem_key, reason, initiated_by) select id, 300, 'pending', 'prueba-${dev}', 'prueba', 'policy' from payments where operation_id = ${deOp(dev)}`);
     sql(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, seq) select id, user_id, business_id, city_id, 'estimate', 'card', 'pi_sim_ret_' || id, 5000, 5000, 0, 'held', 'visa', '4242', now(), true, 1 from operations where number = '${ret}'`);
     const sinTocar = [joven, rec, dev, ret, taller], antes = sinTocar.map(est).join(' '), plata = () => [...casos.flatMap(([, a]) => a), viva].map(cobros).join(' '), p0 = plata();
     await Promise.all([pasada(), pasada(), ...casos.slice(0, 2).map(([, a]) => c.request.get(B + `/cita/${a}`)), c.request.get(B + `/cita/${viva}`)]);
-    for (const [k, a, b] of casos) ok(est(a) === 'expired|sinmarcar|' && pago(a) === 'captured|0' && salio(a) === '0|0' && eventos(a, 'expired') === 1 && avisos(a, 'cita_sinmarcar') === 1 && est(b) === 'expired|sinmarcar|' && pago(b) === 'released|0', `${k}: se cierra una vez; lo cobrado queda como está y lo retenido se suelta`);
+    for (const [k, a, b] of casos) ok(est(a) === 'expired|sinmarcar|' && pago(a) === 'refunded|2000' && salio(a) === '1|2000' && eventos(a, 'expired') === 1 && avisos(a, 'cita_sinmarcar') === 1 && est(b) === 'expired|sinmarcar|' && pago(b) === 'released|0', `${k}: se cierra una vez; lo cobrado vuelve una vez y lo retenido se suelta`);
     ok(op(viva, `status || '|' || total_cents || '|' || (local_paid is null)`) === 'done|4000|true' && eventos(viva, 'done') === 1 && op(salud, 'status') === 'done' && plata() === p0, 'en atención (Belleza y Doctores): se cierra con su total, y nadie cobra nada nuevo');
-    ok(sinTocar.map(est).join(' ') === antes, 'con «No me atendieron» abierto, una devolución en camino, una retención sin liquidar, en el taller o antes de 48 h: no se toca');
+    ok(sinTocar.map(est).join(' ') === antes, 'con «No me atendieron» abierto, una devolución en camino, trabajo con su retención (lo decide el equipo), en el taller o antes de su plazo: no se toca');
     sql(`update refunds set status = 'failed' where idem_key = 'prueba-${dev}'`); sql(`update payments set status = 'released' where operation_id = ${deOp(ret)} and kind = 'estimate'`);
-    await pasada(); ok(est(dev) === 'expired|sinmarcar|' && est(ret) === 'expired|sinmarcar|' && est(rec) === 'confirmed||', 'cuando ese dinero termina, sí se cierra; la del reclamo sigue esperando');
+    await pasada(); ok(est(dev) === 'expired|sinmarcar|' && est(ret) === 'confirmed||' && avisos(ret, 'cita_equipo') === 1 && est(rec) === 'confirmed||', 'cuando esa devolución termina, sí se cierra; la del equipo y la del reclamo siguen esperando');
 
     console.log('2 · La rebaja acordada');
     // Solo se acuerda con el trabajo de Auto o de Hogar a medias, y esas no las cierra sola la app como hechas: si nadie marcó nada, el dinero queda como está y el caso pasa al equipo.
     const w1 = cita(N.auto.id, Ana, 'auto', D3, { dep: 2000, paso: 'road', dom: true }), w2 = cita(N.hogar.id, Ana, 'hogar', D3, { dep: 2000, paso: 'road' }), w3 = cita(N.bell.id, Ana, '', -30, { dep: 1000, paso: 'live' }), w4 = cita(N.hogar.id, Ana, 'hogar', D3, { dep: 2000, paso: 'ready' });
-    for (const x of [w1, w2, w4]) reclamo(x, 'medias', acuerdo(500)); await Promise.all([pasada(), pasada()]);
+    for (const x of [w1, w2]) callada(x); for (const x of [w1, w2, w4]) reclamo(x, 'medias', acuerdo(500)); await Promise.all([pasada(), pasada()]);
     ok([w1, w2].every((x) => est(x) === 'expired|sinmarcar|' && ay(x, 'agreed_state') === 'cancelled' && pago(x) === 'captured|0' && salio(x) === '0|0'), 'si nadie marcó que se dio, no se mueve dinero solo');
     ok([w1, w2].every((x) => ay(x, `status || '|' || escalated_by`) === 'escalated|system' && sql(`select count(*) from queue_items where subject_kind = 'help_request' and status = 'open' and subject_id = '${ay(x, 'id')}'`) === '1' && eventos(x, 'rebate_review') === 1 && /rebaja/.test(aviso(x, 'cita_sinmarcar'))), 'y la rebaja que el negocio aceptó la revisa el equipo, una vez, dicho al cliente'); ok(est(w4) === 'confirmed|ready|' && ay(w4, 'agreed_state') === 'agreed', 'con el trabajo listo no se cierra sola: la rebaja sigue acordada');
     r = await pide(w3, 'medias', { amount: '5' }); ok(r?.ok === false && ay(w3, 'count(*)') === '0', `en Belleza no se acuerda a media cita (${msg(r)})`);
@@ -113,7 +113,7 @@ async function enFila(biz, a, b) {
     const S = await (await br.newContext(X.TEL)).newPage(); await X.entrar(S, '5705550199'); await S.goto(B + '/admin'); const CFG = idDe('configCambiar', 'acciones-config'), pon = async (k, v) => { volver.push(configurar(k, Number(sql(`select cfg_int('${k}')`)))); bien(await accion(S, CFG, [k, String(v), 'prueba']), k); };
     const g1 = cita(N.hogar.id, Ana, 'hogar', -155, { dep: 1000 }), g2 = cita(N.bell.id, Ana, '', -50, { dep: 1000 }), g3 = cita(N.bell.id, Ana, '', -30 * 60, { dep: 1000 });
     malo(await yo(g1, 'nollego'), /Todavía no/, '35 minutos después de la franja, no'); await pon('cita_nollego_min', 30); bien(await yo(g1, 'nollego'), 'con 30'); ok(salio(g1) === '1|1000', 'con el plazo en 30, sí');
-    await pon('cita_noatendio_min', 60); malo(await pide(g2), /60 minutos|1 hora/, '«No me atendieron», con 60, a los 50 no'); await pon('cita_sinmarcar_h', 24); await pasada(); ok(est(g3) === 'expired|sinmarcar|', 'con 24 horas, se cierra a las 30');
+    await pon('cita_noatendio_min', 60); malo(await pide(g2), /60 minutos|1 hora/, '«No me atendieron», con 60, a los 50 no'); await pon('cita_sinmarcar_h', 24); { const h = Number(sql(`select extract(hour from now() at time zone '${X.TZ}')`)); if (h >= 9 && h < 21) { await pasada(); ok(Math.round(Number(op(g3, `extract(epoch from (details #>> '{sm,hasta}')::timestamptz - now()) / 3600`))) <= 36 && avisos(g3, 'cita_sehizo') === 1, 'con 24 horas, el plazo que se le dice es el corto'); } else { await pasada(); ok(avisos(g3, 'cita_sehizo') === 0, 'de noche no se pregunta'); } } callada(g3); await pasada(); ok(est(g3) === 'expired|sinmarcar|', 'y se cierra al cumplirse');
     for (const k of ['cita_nollego_min', 'cita_noatendio_min', 'cita_sinmarcar_h']) { r = await accion(S, CFG, [k, '99999', 'prueba']); if (r?.ok !== false) throw new Error('ASSERT límites de ' + k); } ok(sql(`select count(*) from audit_entries where action = 'config.cambiar' and target_id = 'cita_nollego_min'`) !== '0', 'con sus límites y en la auditoría');
     while (volver.length > 1) volver.pop()();
 

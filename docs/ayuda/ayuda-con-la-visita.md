@@ -40,6 +40,7 @@ devolver a su tarjeta. Tu respuesta la ve el cliente en su cita.
 ## FAQ
 - **¿Se cierra mi visita sin avisarme?** Con una solicitud de ayuda, no: antes te llega un aviso con la fecha.
 - **¿Puedo pedir que vuelvan sin cargo?** Sí. Si el negocio acepta, coordinan la nueva visita (por Mensajes o por teléfono).
+- **La visita era de mi plan y no se dio: ¿puedo pedir ayuda?** Sí, 7 días, aunque no tenga depósito: toca «Sí estaba» o «Ayuda con la visita». Puedes pedir que vuelvan sin cargo o solo avisar.
 - **¿Pedir ayuda borra mi reseña?** No.
 
 ## La visita sin cargo (garantía)
@@ -99,6 +100,7 @@ card. The client sees your reply in their appointment.
 ### FAQ
 - **Does my visit close without telling me?** With a help request, no: you get a notice with the date first.
 - **Can I ask them to come back at no charge?** Yes. If the business accepts, you arrange the new visit (by Messages or by phone).
+- **The visit was part of my plan and did not happen: can I ask for help?** Yes, for 7 days, even without a deposit: tap "I was home" or "Visit help". You can ask them to come back at no charge or just let them know.
 - **Does asking for help delete my review?** No.
 
 ### The free visit (warranty)

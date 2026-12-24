@@ -1,6 +1,6 @@
 // 24 dic · Guardián llegadaConTope (Seguridad · S-87; dinero: CE, nace con su «al revés»). Cuándo valen «Voy en camino», «Llegué» y «No había nadie» en una visita a domicilio.
 //   (1) Los tres pasan por llegadaPuede (citas-salidas) con la cita bloqueada y ANTES de escribir, y el panel usa la misma cuenta.   (2) «Voy en camino» y «Llegué» tienen tope después de la franja, que
-//   nunca pasa de la hora en que el cliente puede marcar «No llegó».   (3) «Llegué» le avisa siempre al cliente.   (4) «No había nadie» exige haber llegado, nada aprobado, ninguna Ayuda sin resolver, la
+//   nunca pasa de la hora en que el cliente puede marcar «No llegó».   (3) «Llegué» le avisa siempre al cliente, una vez: en una urgencia, em_dice; en las demás, cita_llego.   (4) «No había nadie» exige haber llegado, nada aprobado, ninguna Ayuda sin resolver, la
 //   espera desde lo último entre «Llegué» y la hora de la cita (o la prometida) más lo que el cliente avisó, y que siga a tiempo.   (5) Empezar cierra solo el cambio de HORA; aceptar, también.
 // Al revés: pruebas/alreves/alrevesLlegadaConTope.cjs. De verdad: pruebas/e2e/llegada-tope.cjs.
 export const NOMBRE = "llegadaConTope";
@@ -21,10 +21,11 @@ export function llegadaConTope({ existsSync, falla, sinComent }) {
   if (!s.includes('least(${cfgSql("llegue_tope_min")}, ${cfgSql("cita_nollego_min")}) as lleg_tope')) mal(S, "el tope de «Llegué» nunca pasa de la hora en que el cliente puede marcar «No llegó»");
   if (!dos.includes('paso === "llegue" && o.mins_to > LLEGUE_ANTES_MIN') || !dos.includes('paso === "camino" && o.mins_to > o.cam_min')) mal(S, "ni «Llegué» ni «Voy en camino» se marcan antes de su momento");
   // (3)
-  if (!orden(ll, 'await pasa("in", "arrived");', 'despues = async () => { await avisarCliente(numero, "cita_llego"); };')) mal(F, "«Llegué» le avisa siempre al cliente");
+  if (!orden(ll, 'await pasa("in", "arrived");', 'despues = async () => { if (o.det?.emer) await (await import("./urgencia-otra")).avisarLlego(numero); else await avisarCliente(numero, "cita_llego"); };')) mal(F, "«Llegué» le avisa siempre al cliente, con un solo aviso: em_dice en una urgencia, cita_llego en las demás");
   // (4)
-  if (!orden(lp, "if (o.aprobado) return APROBADA;", 'if (o.detail === "est") return', 'if (o.detail !== "in") return', "if (o.ayuda_viva) return", "if (o.fin >= o.nl_min) return", "Math.max(o.llego_tras, horaPrometida(o)) + o.nadie_min + Math.max(0, Math.min(60, Number(o.det?.late) || 0))", "return o.mins_to <= 0 && o.pasan >= desde ? null"))
+  if (!orden(lp, "if (o.aprobado) return APROBADA;", 'if (o.detail === "est") return', 'if (o.detail !== "in") return', "if (o.ayuda_viva) return", "if (o.prometio == null && o.fin >= o.nl_min) return", "Math.max(o.llego_tras, horaPrometida(o)) + o.nadie_min + Math.max(0, Math.min(60, Number(o.det?.late) || 0))", "return o.mins_to <= 0 && o.pasan >= desde ? null"))
     mal(S, "«No había nadie» pide haber llegado, nada aprobado, ninguna Ayuda sin resolver, ser a tiempo y esperar al cliente desde su hora");
+  if (!s.includes("case when o.details ? 'emer' then ceil(extract(epoch from ${PROMETIDA_SQL} - o.scheduled_at) / 60)::int end as prometio") || !s.includes("export const horaPrometida = (o: { prometio: number | null }): number => Math.max(0, o.prometio ?? 0);")) mal(S, "la hora prometida de una urgencia sale de operations.arrive_by");
   if (!/h\.status <> 'resolved'\) as ayuda_viva/.test(s) || !/e\.kind = 'arrived'\), o\.updated_at\) - o\.scheduled_at\) \/ 60\)::int as llego_tras/.test(s)) mal(S, "la espera y la Ayuda se leen de la base");
   if (!/in \('work', 'xtra', 'ready'\) or exists \(select 1 from estimate_lines l where l\.operation_id = o\.id and l\.decision = 'ok'\)\)`/.test(s)) mal(S, "«aprobado» = trabajando o listo, o una línea del estimado con su sí");
   // (5)

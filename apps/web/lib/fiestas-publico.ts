@@ -1,7 +1,10 @@
 import "server-only";
 import { db } from "./db";
+import { pasarela } from "./pagos/pasarela";
+import { cuentaActiva, depositoVisible } from "./cuenta-activa";
+import { enLugar } from "./encendido-pendiente";
 import { enPausa } from "./modulo-pausa";
-import { SERVICIO_VIVO } from "./visible-publico";
+import { SERVICIO_VIVO, FILTROS_A_LA_VISTA } from "./visible-publico";
 import { diasOcupados } from "./fiestas";
 import { findes, sumarDias, tuFechaValida, type Bi, type CalFiesta, type SvcFiesta, type TuFecha } from "./fiestas-comun";
 
@@ -19,21 +22,25 @@ export type FiestaPublico = {
 
 export async function fiestaPublico(negocio: string, userId: string | null): Promise<FiestaPublico | null> {
   const b = (await db().query<{ id: string; name: string; address: string | null; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; fv: string[];
-    cat: string; zone: number | null; casa: boolean; hoy: string; ciudad: string; langs: string[] }>(
+    cat: string; zone: number | null; casa: boolean; hoy: string; ciudad: string; langs: string[]; acct: string | null; cancel: number }>(
     `select b.id, b.name, b.address, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            b.modules_on as mods, b.modules_off as off, b.filter_values as fv, b.category_id as cat, b.service_radius_mi as zone, b.works_from_home as casa,
-            (now() at time zone ci.timezone)::date::text as hoy, ci.name as ciudad, b.languages as langs
+            b.modules_on as mods, b.modules_off as off, ${FILTROS_A_LA_VISTA("b")} as fv, b.category_id as cat, b.service_radius_mi as zone, b.works_from_home as casa,
+            (now() at time zone ci.timezone)::date::text as hoy, ci.name as ciudad, b.languages as langs,
+            (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra) as acct,
+            (select dias from fiesta_plazo(b.id)) as cancel
        from businesses b join cities ci on ci.id = b.city_id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-FIESTA" || (b.off ?? {}).svc) return null;
-  const s = (await db().query<{ dep: number; guests: number | null; ahead: number; cancel: number }>(
-    `select deposit_cents as dep, guests_max as guests, book_ahead_days as ahead, cancel_full_days as cancel from fiesta_settings where business_id = $1`, [negocio])).rows[0];
+  const s = (await db().query<{ dep: number; guests: number | null; ahead: number }>(
+    `select deposit_cents as dep, guests_max as guests, book_ahead_days as ahead from fiesta_settings where business_id = $1`, [negocio])).rows[0];
+  // IV (POR-6) · Sin cuenta de cobro activa no se cobra depósito: la página no lo anuncia.
+  const activa = await cuentaActiva(negocio);
   const ahead = s?.ahead ?? 180, hasta = sumarDias(b.hoy, ahead);
   const [S, I, D, F] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<SvcFiesta>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.is_free as gratis, coalesce(i.svc_kind, 'fijo') as k,
               (i.svc_attrs->>'h')::float8 as h, (i.svc_attrs->>'cap')::int as cap, coalesce((i.svc_attrs->>'mont')::boolean, false) as mont,
-              coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.svc_attrs->'u' as u, (i.svc_attrs->>'per')::int as per, (i.svc_attrs->>'min')::int as min, i.photos[1] as foto
+              coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.svc_attrs->'u' as u, (i.svc_attrs->>'per')::int as per, (i.svc_attrs->>'min')::int as min, i.svc_attrs->'dias' as dias, i.photos[1] as foto
          from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
     diasOcupados(negocio, b.hoy, hasta),
     userId ? db().query<{ e: string; day: string; g: number | null; w: string }>(`select coalesce(kind, '') as e, day::text as day, guests as g, coalesce(where_kind, '') as w from user_event_plans where user_id = $1`, [userId]) : Promise.resolve({ rows: [] }),
@@ -45,10 +52,12 @@ export async function fiestaPublico(negocio: string, userId: string | null): Pro
   const usados = new Set(I.rows.map((x) => x.sec)), tags = b.fv ?? [];
   const soloTienda = tags.includes("walk") && !tags.includes("cita") && !tags.includes("visita");
   const fila = F.rows[0];
+  // FI-1a (D6) · La ficha promete lo mismo que cobra la reserva (Booking › depositoEnApp): sin cuenta de cobro en la app no se retiene ningún depósito.
+  const dep = pasarela.cuentaUsable(b.acct) ? s?.dep ?? 0 : 0;
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, telefono: b.phone, foto: b.foto, ciudad: b.ciudad },
     secciones: S.rows.filter((x) => usados.has(x.id)), servicios: I.rows,
-    cal: { hoy: b.hoy, hasta, ocupadas, libres, guests: s?.guests ?? null }, dep: s?.dep ?? 0, zone: b.zone, cancel: s?.cancel ?? 30, tags,
+    cal: { hoy: b.hoy, hasta, ocupadas, libres, guests: s?.guests ?? null }, dep: enLugar("fiestas-reservas") ? 0 : depositoVisible(dep, activa), zone: b.zone, cancel: b.cancel, tags,
     sinLocal: b.casa, soloTienda, booking: (b.mods ?? []).includes("citas") && !(b.off ?? {}).citas, cotOff: enPausa(b.off, "cot"), esp: tags.includes("esp") || (b.langs ?? []).includes("es"),
     fecha: fila ? { e: fila.e, day: fila.day, g: fila.g, w: fila.w } : null, sesion: !!userId,
   };

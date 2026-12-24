@@ -8,7 +8,7 @@
 export const NOMBRE = "apartadoDineroClaro";
 // Con qué empieza el número de cada tipo y quién lo crea. Un tipo nuevo en DEVUELVE sin su línea aquí es un fallo.
 const NUMERO = { order: ["", null], hold: ["A-", "apartados.ts"], appointment: ["C-", "citas.ts"], party: ["F-", "fiestas-reservas.ts"], trip: ["V-", "viajes.ts"], night: ["N-", "noche-reservas.ts"],
-  enrollment: ["I-", "inscripciones.ts"], private_event: ["EP-", "evento-privado.ts"], plan: ["PL-", "planes.ts"], rental: ["T-", "rentas.ts"] };
+  enrollment: ["I-", "inscripciones.ts"], private_event: ["EP-", "evento-privado.ts"], plan: ["PL-", "planes.ts"], rental: ["T-", "rentas.ts"], table: ["R-", "reservas.ts"] /* C-11a · la garantía cobrada */ };
 
 export function apartadoDineroClaro({ existsSync, falla, sinComent }) {
   const G = NOMBRE, W = "apps/web", TX = `${W}/app/admin/acciones-tx.ts`, UI = `${W}/app/admin/Transacciones.tsx`, PA = `${W}/app/panel/Apartados.tsx`, T = `${W}/app/(app)/n/[id]/Tienda.tsx`, AP = `${W}/lib/apartados.ts`;
@@ -31,9 +31,9 @@ export function apartadoDineroClaro({ existsSync, falla, sinComent }) {
   if (lee < 0 || paga < lee) no(TX, "un plan de pagos no se devuelve por monto: se niega antes de devolver nada");
   if (!/DEVUELVE\.has\(x\.k\) && [^\n]*!x\.apt\?\.plan &&/.test(ui)) no(UI, "la pantalla no ofrece «Devolver» en un plan de pagos");
 
-  // Con una disputa del banco que no se ganó, tampoco: el dinero ya va por el banco.
-  const dis = dev.search(/if \(\(await qAcceso\(\{ equipo: s\.id \}, `select 1 from disputes d join payments p on p\.id = d\.payment_id where p\.operation_id = \$1::bigint and d\.status <> 'won'`, \[o\.id\]\)\)\.rowCount\) return \{ ok: false/);
-  if (dis < 0 || paga < dis) no(TX, "con una disputa del banco sin ganar no se devuelve por monto");
+  // Con una disputa del banco abierta, tampoco: el dinero ya va por el banco. S-98 · La perdida la frena la puerta común, que deja solo el resto (devolverConDisputa).
+  const dis = dev.search(/if \(\(await qAcceso\(\{ equipo: s\.id \}, `select 1 from payments p where p\.operation_id = \$1::bigint and cobro_en_disputa\(p\.id\)`, \[o\.id\]\)\)\.rowCount\) return \{ ok: false/);
+  if (dis < 0 || paga < dis) no(TX, "con una disputa del banco abierta no se devuelve por monto");
   // Un encargo devuelto entero no se anuncia pagado ni se entrega.
   if (!/else if \(sinPagar\) out\.push\([^\n]*\n\s*else if \(x\.etapa === "ready"\)/.test(pa) || !/if \(e\.puedeEntregar && R && !sinPagar\)/.test(pa)) no(PA, "un encargo devuelto entero no sale «Listo y pagado» ni se ofrece entregarlo");
 

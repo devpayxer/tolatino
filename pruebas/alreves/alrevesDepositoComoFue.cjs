@@ -2,7 +2,7 @@
 // limpio. Solo textos (sin base). Lo que pasa de verdad en el servidor: pruebas/e2e/deposito-y-llave.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'depositoComoFue', L = 'apps/web/lib/', D = L + 'cita-deposito.ts', DC = L + 'deposito-comun.ts', F = L + 'citas-flujo.ts', C = L + 'citas.ts', V = L + 'visitas.ts', CO = L + 'cobros.ts', PA = L + 'pagos/pasarela.ts', OH = 'packages/db/migrations/0793_otra_hora_deposito_por_decir.sql';
+const R = ENT.RAIZ, G = 'depositoComoFue', L = 'apps/web/lib/', D = L + 'cita-deposito.ts', DC = L + 'deposito-comun.ts', F = L + 'citas-flujo.ts', C = L + 'citas.ts', V = L + 'visitas.ts', CO = L + 'cobros.ts', PA = L + 'pagos/pasarela.ts', OH = 'packages/db/migrations/0795_otra_hora_deposito_por_decir.sql';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [D, 'depositoCobrado(p) ? "cobrado" : p === "held" ? "despues"', 'depositoCobrado(p) || p === "held" ? "cobrado" : p === "held" ? "despues"', 'solo lo que la base tiene cobrado'],
@@ -27,7 +27,11 @@ const casos = [
   [C, 'if (!(await fotosListas(c, userId, fotos))) {', 'if (false) {', 'las fotos se comprueban antes de retener'],
   [V, 'if (!(await fotosListas(c, userId, fotos))) {', 'if (false) {', 'las fotos se comprueban antes de retener'],
   [V, 'const yaD = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`', 'const yaD = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2 and false`', 'con el candado puesto se vuelve a mirar'],
-  [V, 'const llave = `visita-${f.clave}-${dep}-${pm.slice(-24)}`;', 'const llave = `visita-${f.clave}-${pm.slice(-24)}`;', 'lleva el monto y la tarjeta'],
+  [V, 'pago: `visita-${f.clave}-`, ', '', 'del intento con su tarjeta'],
+  [C, 'llave: `cita-${f.clave}-${pm.slice(-24)}` };', 'llave: `cita-${f.clave}` };', 'del intento con su tarjeta'],
+  [V, 'meta: { booking_key: f.clave,', 'meta: { appointment: numero,', 'del intento con su tarjeta'],
+  [L + 'pagos/intento-tarjeta.ts', "else if ((await db().query(`select 1 from payment_actions where pi = $1 and status = 'soltada'`, [f.pi])).rowCount)", 'else if (false)', 'se suelta antes de retener otra'],
+  [F, ' if (o.dep) await (await import("./cita-deposito")).decirDeposito(numero); };', ' };', 'se dice en el momento'],
   [CO, 'const libro = x.llave ? await gastarLlave(pi, { ...x, llave: x.llave }) : "suelta";', 'const libro: string = "suelta";', 'la llave se gasta antes de soltar'],
   [CO, 'if (libro === "guardada") return { e: "retenida", alertada: false };', '', 'la llave se gasta antes de soltar'],
   [CO, '  if (libro === "no_se_sabe") return noSeSabe(pi, x);\n', '', 'la llave se gasta antes de soltar'],

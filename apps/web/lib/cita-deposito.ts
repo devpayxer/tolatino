@@ -10,7 +10,7 @@ import { usd } from "./dinero-comun";
      · se cobró → «confirmada, depósito cobrado» y se quita la marca;
      · no se sabe o se va a reintentar → «confirmada», sin decir cobrado, y la marca queda en 'espera';
      · ya no se puede cobrar → a la persona, que no se le cobró nada y paga el total con el negocio; al negocio, que la cita quedó sin depósito. Y se quita la marca.
-   Aceptar la otra hora también confirma: la base deja la marca 'espera' (0793) y lo dice el barrido, sin repetirle a la persona que su cita está confirmada (la acaba de aceptar).
+   Aceptar la otra hora también confirma: la base deja la marca 'espera' (0795) y se dice al momento (si no se pudo, el barrido), sin repetirle a la persona que su cita está confirmada (la acaba de aceptar).
    barrerDepositos vuelve a mirar las que esperan: cuando el reintento cobra (o ya no puede), se dice una sola vez. Cada aviso va con su llave (notif_once) y la marca se quita después de mandarlo:
    si el proceso se corta entre las dos cosas, el siguiente barrido no lo repite. Las citas de antes no tienen marca: nadie recibe un aviso atrasado. Prueba: pruebas/e2e/deposito-y-llave.cjs. */
 type Fila = { id: string; st: string; marca: string | null; dep: number; pago: string | null; monto: number | null; codigo: string | null };

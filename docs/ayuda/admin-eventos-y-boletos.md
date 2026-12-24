@@ -22,6 +22,13 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
   evento · otro.
 - **Ocultar del módulo / Volver a mostrar** (con motivo; al ocultar se elige si es por seguridad o por otra cosa): sale de Eventos y de su página; el panel del negocio dice «OCULTO POR TO'LATINO»
   y le llega el aviso con la apelación. Volver a mostrar devuelve el estado que tenía.
+- **Ocultar por «Seguridad o posible estafa»:** antes de confirmar ves a cuántas personas se les devuelve y cuánto. Al confirmar, lo que no ha empezado se
+  cancela, a cada comprador se le devuelve todo lo que pagó, cargos incluidos, y se le avisa que se canceló (nunca por qué), y los **pagos de eventos del organizador
+  se congelan**. Una fecha que ya empezó o ya pasó no se devuelve sola: va a **Colas › Pagos de eventos retenidos**, con las devoluciones que faltan y las que no
+  salieron, para mirarla caso por caso. **Soltar los pagos** o **Mantener congelados**, con motivo (Transacciones · aprobar), desde ese caso, la ficha del evento o
+  Liquidaciones. Un pago que ya se había mandado no se manda otra vez: se mira en Stripe si llegó. Volver a mostrar el evento no revive lo cancelado ni suelta los
+  pagos. Con **Otra cosa** no se cancela ni se devuelve nada: quien ya compró entra igual. Un evento oculto por otra cosa puede pasar a seguridad con **Es por
+  seguridad**.
 - **Organizadores:** **Verificar** (sus eventos se publican al enviarlos, sin revisión previa) / **Quitar verificado**; **Bloquear
   publicación** (no envía ni publica; aviso con motivo y apelación) / **Permitir publicar**.
 - **Colas › Eventos a revisar:** cada evento nuevo o cambio que importa de un organizador sin verificar; «Tomar», el plazo y las mismas
@@ -124,7 +131,7 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
 - **Cifras:** BRUTO BOLETOS dice la comisión vigente (la regla «bol» de Planes, hoy 5 % + $1).
 - **La ficha del evento › CUPOS** (de UNA fecha: la próxima, o elige otra en «FECHA QUE ESTÁS VIENDO»): cada tipo de boleto, mesa y el aforo del día
   con vendidos / cupo, apartados y lo que queda. **Ajustar cupo** (Eventos · editar): escribe el cupo nuevo y el motivo. **Nunca baja de lo vendido
-  + apartado** (lo dice antes de guardar y la base lo vuelve a imponer). Manda sobre lo que guarde el organizador para esa fecha (si vuelve a guardar
+  + apartado** (lo dice antes de guardar y la base lo vuelve a imponer). En el aforo del día, 0 es «Sin límite». Manda sobre lo que guarde el organizador para esa fecha (si vuelve a guardar
   su editor, el ajuste de To'Latino se queda). El organizador recibe «To'Latino ajustó tu evento» con el motivo y su panel lo dice.
 - **VENTA EN LÍNEA HASTA** y **Extender ventas** (Eventos · editar): si el organizador cierra la venta un día antes o al abrir las puertas, puedes
   dejarla abierta hasta las puertas o hasta que empieza. **Nunca después del inicio: en la puerta no se venden boletos (D1).** Con motivo, aviso al
@@ -181,6 +188,13 @@ adds payouts by status and cancellations.
   capacity exceeds the venue's capacity · the description promises something that cannot be guaranteed · the photo does not match the event · other.
 - **Hide from the module / Show again** (with a reason; when hiding, you pick whether it is for safety or for another reason): it leaves Events and its page; the business panel says «HIDDEN BY TO'LATINO» and the business gets
   the notice with the appeal. Showing again brings back the status it had.
+- **Hide with «Safety or a possible scam»:** before you confirm, you see how many people get refunded and how much. When you confirm, whatever has not started is
+  canceled, every buyer gets back everything they paid, fees included, and is told it was canceled (never why), and the organizer's **event payouts are
+  frozen**. A date that already started or happened is not refunded on its own: it goes to **Queues › Held event payouts**, with the refunds still to go and those that
+  failed, to be reviewed case by case. **Release the payouts** or **Keep frozen**, with a reason (Transactions · approve), from that case, the event page or
+  Payouts. A payout already sent is not sent again: check in Stripe whether it arrived. Showing the event again does not bring back what was canceled and does not
+  release the payouts. With **Something else** nothing is canceled or refunded: people who already bought still get in. An event hidden for something else can be
+  moved to safety with **It’s for safety**.
 - **Organizers:** **Verify** (their events are published when sent, with no prior review) / **Remove verified**; **Block publishing** (they cannot send or
   publish; notice with the reason and appeal) / **Allow publishing**.
 - **Queues › Events to review:** every new event or change that matters from an unverified organizer; «Take», the deadline and the same decisions. Each
@@ -280,7 +294,7 @@ one that applies at that moment.
 - **Figures:** TICKET GROSS says the current commission (the «bol» rule in Plans, today 5 % + $1).
 - **Event page › CAPACITY** (for ONE date: the next one, or pick another in «DATE YOU'RE VIEWING»): each ticket type, table and the day's capacity with
   sold / capacity, held and what is left. **Adjust capacity** (Events · edit): type the new capacity and the reason. **It never goes below sold + held** (it
-  says so before saving and the database enforces it again). It overrides what the organizer saves for that date (if their editor saves again, To'Latino's
+  says so before saving and the database enforces it again). For the day's capacity, 0 means «No limit». It overrides what the organizer saves for that date (if their editor saves again, To'Latino's
   adjustment stays). The organizer gets «To'Latino adjusted your event» with the reason and their panel says so.
 - **ONLINE SALES UNTIL** and **Extend sales** (Events · edit): if the organizer closes sales a day before or when doors open, you can leave them open until
   doors or until it starts. **Never after the start: tickets are not sold at the door (D1).** With a reason, notice to the organizer, EVENT CHANGES and audit.

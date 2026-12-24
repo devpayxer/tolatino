@@ -727,7 +727,7 @@ for (const src of archivos) {
     // 18 dic · La campana con su número (avisos en vivo, como Facebook e Instagram): con un número, el contador («99+» desde 100) y el nombre
     // «Notificaciones, N sin leer»; con true, el punto de siempre.
     const c0 = t;
-    t = t.replace("  }), unread ? /*#__PURE__*/React.createElement(\"span\", {\n    style: {\n      position: 'absolute',\n", "  }), typeof unread === 'number' && unread > 0 ? /*#__PURE__*/React.createElement(\"span\", {\n    // 18 dic \u00b7 Con un n\u00famero (la campana en vivo de la app): el contador, como Facebook e Instagram; \u00ab99+\u00bb desde 100.\n    \"data-campana-n\": unread,\n    \"aria-hidden\": true,\n    style: {\n      position: 'absolute',\n      top: 4,\n      right: 3,\n      minWidth: 18,\n      height: 18,\n      padding: '0 5px',\n      boxSizing: 'border-box',\n      borderRadius: 99,\n      background: 'var(--tl-mod-events)',\n      border: '1.5px solid var(--tl-white)',\n      color: 'var(--tl-white)',\n      display: 'grid',\n      placeItems: 'center',\n      font: \"700 10px/1 'JetBrains Mono',monospace\"\n    }\n  }, unread > 99 ? '99+' : String(unread)) : unread ? /*#__PURE__*/React.createElement(\"span\", {\n    style: {\n      position: 'absolute',\n");
+    t = t.replace("  }), unread ? /*#__PURE__*/React.createElement(\"span\", {\n    style: {\n      position: 'absolute',\n", "  }), typeof unread === 'number' && unread > 0 ? /*#__PURE__*/React.createElement(\"span\", {\n    // 18 dic \u00b7 Con un n\u00famero (la campana en vivo de la app): el contador, como Facebook e Instagram; \u00ab99+\u00bb desde 100.\n    \"data-campana-n\": unread,\n    \"aria-hidden\": true,\n    style: {\n      position: 'absolute',\n      top: 4,\n      right: 3,\n      minWidth: 18,\n      height: 18,\n      padding: '0 5px',\n      boxSizing: 'border-box',\n      borderRadius: 99,\n      background: 'var(--tl-mod-events)',\n      border: '1.5px solid var(--tl-white)',\n      color: 'var(--tl-ink)',\n      display: 'grid',\n      placeItems: 'center',\n      font: \"700 10px/1 'JetBrains Mono',monospace\"\n    }\n  }, unread > 99 ? '99+' : String(unread)) : unread ? /*#__PURE__*/React.createElement(\"span\", {\n    style: {\n      position: 'absolute',\n");
     t = t.replaceAll("    label: bellLabel || (lang === 'EN' ? (unread ? 'Notifications, unread' : 'Notifications') : unread ? 'Notificaciones, sin leer' : 'Notificaciones')", "    label: bellLabel || (typeof unread === 'number' && unread > 0 ? (lang === 'EN' ? `Notifications, ${unread} unread` : `Notificaciones, ${unread} sin leer`) : lang === 'EN' ? (unread ? 'Notifications, unread' : 'Notifications') : unread ? 'Notificaciones, sin leer' : 'Notificaciones')");
     if (t === c0 || !t.includes("data-campana-n") || (t.match(/\$\{unread\} sin leer/g) || []).length !== 2) throw new Error("parche SiteHeader (campana con número): el origen cambió, revisar");
   }
@@ -998,6 +998,14 @@ import * as React from "react";
 import { __ds_scope } from "${profundidad}/scope.js";
 `;
   mkdirSync(dirname(join(DESTINO, rel)), { recursive: true });
+  // 24 dic · Un plato que no se puede pedir ahora se abre igual (abre): la fila sigue atenuada y sin «+», y dentro dice por qué.
+  if (rel === "menu/MenuItemRow.js") {
+    const i = t.indexOf("function MenuItemRow({"), j = t.indexOf("function MenuTile({"); let r = t.slice(i, j); const antes = r;
+    r = r.replace("  off,\n", "  off,\n  abre,\n").replaceAll("off ? undefined : onOpen", "off && !abre ? undefined : onOpen").replace("cursor: off ? 'default'", "cursor: off && !abre ? 'default'");
+    if (i < 0 || j < i || r.split("off && !abre").length !== 5) throw new Error("parche MenuItemRow (abre): el origen cambió, revisar");
+    t = t.slice(0, i) + r + t.slice(j);
+    t = t.replace("off = no disponible hoy (atenuada, sin botón).", "off = no disponible hoy (atenuada, sin botón); con abre, tocarla abre igual el plato (dice por qué no se puede pedir).");
+  }
   writeFileSync(join(DESTINO, rel), cabecera + "\n" + t);
 }
 

@@ -207,6 +207,7 @@ async function inscFe(p, neg, svc, o = {}) {
   sql(`update operations set scheduled_at = now() - interval '30 minutes' where number = '${VN}'`);
   await juan.goto(`${B}/panel/${DL}/hoy?det=vis:${VN}`); await clic(detalleOPagina(juan).getByRole('button', { name: 'No vino' }));
   ok(await espera(() => st(VN) === 'done:noshow'), '«No vino» (sin multa)');
+  ok(await espera(() => sql(`select count(*) from notifications where tpl = 'vis_noshow' and ref_id = '${VN}'`) === '1'), '«No vino»: le llega el aviso, y dice que puede contestar');
   ok(sql(`select count(*) from queue_items where queue = 'plantones' and business_id = '${DL}' and status = 'open'`) === '1', '3 «No vino» en 30 días → caso en Colas › Plantones');
 
   // 9 · Iglesias: catecismo «para mi hijo» (datos cifrados, solo en el panel con auditoría, borrados a los 30 días).
@@ -216,7 +217,7 @@ async function inscFe(p, neg, svc, o = {}) {
   await luis.goto(`${B}/panel/${FE}/hoy?det=insc:${IC}`); await luis.getByText('Mateo').first().waitFor(); ok(true, 'la parroquia ve el nombre del niño solo en el detalle');
   await luis.screenshot({ path: OUT + 'v4ie-fe-panel-m.png', fullPage: true });
   await clic(detalleOPagina(luis).getByRole('button', { name: 'Confirmar', exact: true }));
-  ok(await espera(() => st(IC) === 'confirmed') && sql(`select count(*) from notifications where ref_id = '${IC}' and tpl = 'insc_fe_ok'`) === '1', 'confirmada con el aviso de la iglesia (insc_fe_ok)');
+  ok(await espera(() => st(IC) === 'confirmed') && sql(`select count(*) from notifications where ref_id = '${IC}' and tpl = 'insc_fen_ok'`) === '1', 'confirmada con el aviso neutro de la iglesia (insc_fen_ok)');
   sql(`update operations set status = 'cancelled', cancelled_at = now() - interval '31 days' where number = '${IC}'`); barrer();
   ok(await espera(() => sql(`select note_enc is null from op_private p join operations o on o.id = p.operation_id where o.number = '${IC}'`) === 't'), 'a los 30 días los datos del niño se borran');
   // «Pedir fecha» (la bendición de la casa): la fecha deseada y la franja; la oficina propone otra fecha.

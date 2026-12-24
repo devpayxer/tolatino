@@ -20,5 +20,11 @@ export function reclamoFrenaLosPasos({ falla, sinComent }) {
   }
   const n = sinComent(N), k = n.indexOf("export async function pasarCita("), q = k < 0 ? "" : n.slice(k).split(/\n}\n/)[0], y = q.indexOf(FRENO('"pasar"')), z = q.indexOf("aQuien(");
   if (y < 0 || z < 0 || y > z) falla(NOMBRE, N, 0, "pasarCita cambia a quien atiende con el reclamo abierto");
+  // 24 dic · Tampoco se propone, se acepta ni se cambia la hora por ningún lado: el negocio, el cliente en su cita, y al reservar encima de ella.
+  for (const [ruta, nombre, freno, mueve, dice] of [[N, "proponerHora", FRENO('"cambio"'), "abrirPropuesta(", "el negocio propone otra hora"], [F, "citaCliente", FRENO('"cliente"'), "moverHora(", "el cliente acepta la otra hora"],
+    ["apps/web/lib/visitas-cambio.ts", "", 'const freno = await frenoPorReclamo(c, o.id, "cliente"); if (freno) return await mal(', "moverHora(c", "el cliente cambia la hora"], ["apps/web/lib/citas.ts", "", 'const freno = cam ? await frenoPorReclamo(c, cam.id, "cliente") : null; if (freno) {', "moverHora(c", "el cliente cambia la cita al reservar"]]) {
+    const s = sinComent(ruta), d = nombre ? s.indexOf(`export async function ${nombre}(`) : 0, t = d < 0 ? "" : s.slice(d), a = t.indexOf(freno), b = t.indexOf(mueve);
+    if (a < 0 || b < 0 || a > b) falla(NOMBRE, ruta, 0, `${dice} con el reclamo abierto`);
+  }
   if (!sinComent(A).includes('if (noAtendio && dec === "no") await (await import("./citas-no-atendida")).avisarSiAtendio(numero);')) falla(NOMBRE, A, 0, "«sí se atendió» no le llega al cliente con su plazo");
 }

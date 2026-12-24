@@ -12,7 +12,7 @@ const casos = [
   // ── llantaPorCantidad ──
   [L, OT, '{ goma: 6, sensor: 6, eje: 3, ', '{ goma: 99, sensor: 6, eje: 3, '], // 99 llantas en una cita
   [L, OT, 'return typeof n === "number" && Number.isInteger(n) && n >= minimoUnidad(s)', 'return Number.isInteger(Number(n)) && Number(n) >= minimoUnidad(s)'], // un texto «4» pasa
-  [L, OT, 'n <= (u ? TOPE_UNIDAD[u] : 1);', 'n <= (u ? TOPE_UNIDAD[u] : 6);'], // cantidad en un servicio sin unidad
+  [L, OT, 's.k === "area" ? 0 : 1);', 's.k === "area" ? 0 : 6);'], // cantidad en un servicio sin unidad
   [L, OT, 'd.n <= TOPE_UNIDAD[u] ? d.n : 1, u };', 'd.n <= 999 ? d.n : 1, u };'], // la vista cree cualquier cantidad guardada
   [L, V, '  if (!cantidadValida(s, n)) return null;\n', ''], // la cuenta sin validar la cantidad
   [L, V, 'Math.max(unit * n, cobroMinimo(s))', 'Math.max(unit, cobroMinimo(s))'], // se cobra una sola unidad
@@ -37,6 +37,14 @@ const casos = [
   [L, V, '...(calc.nose ? { nose: true } : {}),', ''], // nadie sabe que falta la medida
   [L, OT, '|| (n === null && puedeNoSaber(unidadDe(s)))', '|| n === null'], // «no sé» cuántas llantas
   [L, 'apps/web/lib/citas-flujo.ts', 'if (sinMedida(o.det) && !(await', 'if (false && !(await'], // «Listo» sin que el cliente aprobara una medida
+  // 23 dic (Hogar H-2) · las unidades
+  [L, OT, 'pie: 5000, ', 'pie: 500000, '], // un tope que nadie decidió
+  [L, OT, 's.k === "area" ? 0 : 1);', '1);'], // por medida sin unidad se reserva como si fuera una
+  [L, OT, 'x === u) ?? null; }', 'x === u) ?? "pie2"; }'], // lo que no dice su unidad vale pie²
+  [L, 'apps/web/lib/oficios.ts', 'HOGAR.unidades.find((x) => x === s.u);', 'HOGAR.unidades.find((x) => x === s.u) ?? "pie2";'], // el servidor elige la unidad por el dueño
+  [L, 'apps/web/lib/cobro/hogar.ts', '"yarda", ', ''], // la base y el código dicen unidades distintas
+  [L, V, ' || (visto.u !== undefined && visto.u !== calc.u)', ''], // vio pie² y reserva yardas
+  [L, 'packages/db/catalogo/hogar.json', '"u": "punto"', '"cred": true'], // un sugerido por medida sin unidad
   [L, V, 'export function calcularVisita(', '// calcularVisita: (precio + opciones) × cantidad + extras\nexport function calcularVisita(', false], // control: un comentario
   // ── plantillaSinDireccion ──
   [P, CAT, '"es": "¿Qué subasta?"', '"es": "¿Dónde se recoge y a dónde se lleva?"'], // la dirección en texto libre vuelve a la plantilla de traslado (la 0499 dejó «¿Qué subasta?»)

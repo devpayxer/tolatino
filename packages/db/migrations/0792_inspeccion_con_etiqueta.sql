@@ -11,7 +11,8 @@
 --     (antes de comprar, DOT de camiones, flotas, frenos, varios puntos, arreglos para pasarla) no entra.
 --   · Lo que ya estaba: lo escrito a mano se liga; lo que vino de otro sugerido o iba como extra pasa a ser un servicio aparte, y el taller lo ve en su panel con lo que falta.
 --   · En la cola del equipo sale el taller que la declaró (su licencia, por verificar) y también el que la ofrece sin haberla declarado (su negocio).
---   · license_kinds.no_vence: la que no lleva fecha de vencimiento (la etiqueta la quita el equipo).
+--   · Ninguna licencia queda sin fecha (1235 y 1236): estas dos llevan la de volver a comprobarla, a 12 meses en su ciudad (`recomprobar`). La etiqueta la comprueba otra vez el equipo:
+--     al pasar esa fecha la inspección deja de salir. «Sin programa» no es un documento: la renueva el barrido (lib/licencias.ts) mientras la regla de ese estado siga encendida.
 --
 -- compatible: una columna con valor por defecto, dos licencias, dos reglas y disparadores; ninguna función existente cambia. La app anterior oculta lo mismo y dice «falta el permiso».
 -- Vuelta atrás: `update service_templates set control = 'normal', license_need = null, control_reason = null where license_need = 'inspeccion_estado'` y quitar los disparadores que empiezan por `inspeccion_`.
@@ -19,12 +20,12 @@ begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
 
-alter table license_kinds add column if not exists no_vence boolean not null default false;
-insert into license_kinds (key, category_id, title, can, cannot, issuer, registry_site, registry_url, number_label, sort, local_issuer, no_vence) values
+alter table licenses add column if not exists recomprobar boolean not null default false; -- la misma de la 1236, que va después en una base nueva
+insert into license_kinds (key, category_id, title, can, cannot, issuer, registry_site, registry_url, number_label, sort, local_issuer) values
   ('inspector_estatal', 'NEG-AUTO', '{"es":"Inspector autorizado por el estado","en":"State-authorized inspector"}', '{"es":"Hacer la inspección del estado y la de emisiones.","en":"Do the state inspection and the emissions test."}', null,
-   '{"es":"La autoridad de vehículos de tu estado","en":"Your state’s vehicle authority"}', 'usa.gov', 'https://www.usa.gov/state-motor-vehicle-services', '#', 30, false, true),
+   '{"es":"La autoridad de vehículos de tu estado","en":"Your state’s vehicle authority"}', 'usa.gov', 'https://www.usa.gov/state-motor-vehicle-services', '#', 30, false),
   ('inspeccion_sin_programa', 'NEG-AUTO', '{"es":"El estado no tiene programa de inspección","en":"The state has no inspection program"}', '{"es":"No se pide etiqueta en ese estado.","en":"No label is needed in that state."}', null,
-   '{"es":"La autoridad de vehículos de tu estado","en":"Your state’s vehicle authority"}', 'usa.gov', 'https://www.usa.gov/state-motor-vehicle-services', '#', 31, false, true)
+   '{"es":"La autoridad de vehículos de tu estado","en":"Your state’s vehicle authority"}', 'usa.gov', 'https://www.usa.gov/state-motor-vehicle-services', '#', 31, false)
 on conflict (key) do nothing;
 delete from license_kind_categories where kind in ('inspector_estatal', 'inspeccion_sin_programa');
 
@@ -82,7 +83,7 @@ $$;
 -- La licencia de ESTE negocio al día con su etiqueta. Bloquea primero el negocio: dos cambios a la vez no se cruzan.
 -- Corre con los permisos de quien la llama: los disparadores (de la base) sí pueden escribir esas filas; llamada desde fuera, no.
 create or replace function inspeccion_al_dia(p_business text) returns void language plpgsql set search_path = public, pg_temp as $$
-declare b record; quiere text; est text; l record; v_id bigint; sin_decir boolean := false;
+declare b record; quiere text; est text; l record; v_id bigint; sin_decir boolean := false; hasta date;
 begin
   select x.id, x.status, x.city_id, x.category_id, x.subcategory_ids, (x.category_attrs->>'inspector_pide')::timestamptz as pide, 'inspector' = any (coalesce(x.filter_values, '{}')) as etiqueta, (x.category_attrs->'declarado'->>'inspector_pa')::boolean as declara, c.state
     into b from businesses x join cities c on c.id = x.city_id where x.id = p_business for no key update of x;
@@ -106,18 +107,21 @@ begin
     update queue_items set status = 'decided', decision = 'withdrawn', reason = 'Ya no la pide o no la declara', decided_at = now() where queue = 'lic' and subject_kind = 'license' and subject_id = l.id::text and status = 'open';
   end loop;
   if quiere is null then return; end if;
+  hasta := case when est = 'valid' then (fecha_en_ciudad(b.city_id, now()) + interval '12 months')::date end; -- cuándo se vuelve a comprobar
   select id, status, state, checked_at into l from licenses where business_id = b.id and member_id is null and kind = quiere order by (status <> 'withdrawn') desc, id desc limit 1 for update;
   if not found then
-    insert into licenses (business_id, kind, title, can, issuer, registry_url, status, city_id, source, state, verified_at, checked_at)
-      select b.id, k.key, k.title, '[]', k.issuer->>'es', k.registry_url, est, b.city_id, 'panel', b.state, case when est = 'valid' then now() end, case when est = 'valid' then now() end from license_kinds k where k.key = quiere
+    insert into licenses (business_id, kind, title, can, issuer, registry_url, status, city_id, source, state, verified_at, checked_at, expires_on, recomprobar, next_review)
+      select b.id, k.key, k.title, '[]', k.issuer->>'es', k.registry_url, est, b.city_id, 'panel', b.state, case when est = 'valid' then now() end, case when est = 'valid' then now() end, hasta, hasta is not null, hasta from license_kinds k where k.key = quiere
       returning id into v_id;
   else
     v_id := l.id;
     -- Lo que el equipo ya buscó y no encontró no vuelve solo a la cola: vuelve cuando el negocio lo declara otra vez, después de esa respuesta.
     if l.status = 'not_found' and est = 'review' and coalesce(b.pide <= coalesce(l.checked_at, '-infinity'), true) then return; end if;
+    -- Verificada y con su fecha pasada se queda como está: solo el equipo la vuelve a dar por buena.
     if l.status is distinct from est or l.state is distinct from b.state then
       update licenses set status = est, city_id = b.city_id, state = b.state, biz_reason = null, status_reason = null, updated_at = now(),
-             verified_at = case when est = 'valid' then now() end, checked_at = case when est = 'valid' then now() else checked_at end where id = v_id;
+             verified_at = case when est = 'valid' then now() end, checked_at = case when est = 'valid' then now() else checked_at end,
+             expires_on = hasta, recomprobar = hasta is not null, next_review = hasta where id = v_id;
     end if;
   end if;
   if est = 'review' then insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', v_id::text, b.id, b.city_id) on conflict do nothing;

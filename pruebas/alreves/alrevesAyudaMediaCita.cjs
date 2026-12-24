@@ -21,7 +21,7 @@ const casos = [
   ['packages/db/migrations/0733_minimo_la_visita.sql', 'else cita_deposito(o.id) end)::integer', 'else 0 end)::integer', 'conserva el piso del depósito'],
   [N, "and ${CITA_SIN_EMPEZAR} and exists", "and o.status = 'confirmed' and exists", 'cancelarNoAtendida: con el candado'],
   [N, 'deuda = llaveCita("no_atendio", o.num, o.hid)', 'deuda = `can-${o.id}`', 'devolverNoAtendida: por la puerta común'],
-  [A, "h.widened_at is null and h.created_at <", 'h.created_at <', 'ampliar: una sola vez'],
+  [A, "h.widened_at is null and h.created_at < coalesce(", 'h.created_at < coalesce(', 'ampliar: una sola vez'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

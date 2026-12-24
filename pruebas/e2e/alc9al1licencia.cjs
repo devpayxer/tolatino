@@ -42,7 +42,7 @@ const LIC = cargar('apps/web/lib/alcohol-licencia.ts', { './db': D, './alcohol-c
 const REG = cargar('apps/web/lib/alcohol-reglas.ts', { './db': D, './alcohol-comun': comun, './acceso-db': ACC });
 // El aviso REAL (lib/avisos.ts; sin push ni SMS): escribe la campana y la marca notif_once que dice «entregado». Por encima, el registro de lo que se
 // pidió y un interruptor para que el aviso de los negocios de esta corrida falle (el reintento).
-const avisosReal = cargar('apps/web/lib/avisos.ts', { './db': D, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
+const avisosReal = cargar('apps/web/lib/avisos.ts', { './solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), './delicado': cargar('apps/web/lib/delicado.ts', { './db': D }), './db': D, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
   './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: (_u, _tp, _tz, can) => `(case when ${can} is null then 'no' else 'no' end)` },
   './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
 const avisados = [];
@@ -56,7 +56,8 @@ const avisos = { avisar: async (u, tpl, vars, o) => {
 const deLic = (lic) => avisados.filter((a) => String(a.unaVez).startsWith(`alc_lic:${lic}:`));
 const barrer = async () => { try { return { r: await BARRIDO.barrerLicenciasAlcohol(), err: null }; } catch (e) { return { r: null, err: String(e.message) }; } };
 const fechaLarga = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-const BARRIDO = cargar('apps/web/lib/licencias.ts', { './db': D, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './avisos': avisos, './licencias-comun': cargar('apps/web/lib/licencias-comun.ts') });
+const BARRIDO = cargar('apps/web/lib/licencias.ts', { './db': D, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './avisos': avisos, './licencias-comun': cargar('apps/web/lib/licencias-comun.ts'), './admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts'),
+  './ninos': { recalcularFiltrosNinos: async () => undefined }, './transporte': { recalcularFiltrosTrans: async () => undefined }, './salud-pro': { recalcularFiltrosSP: async () => undefined } }); // los filtros de su categoría no son de esta prueba
 
 const vigente = async (b, en) => (await q1(`select alcohol_licencia_vigente($1, coalesce($2::timestamptz, now()))::text as id`, [b, en ?? null])).id;
 const okDe = async (b) => (await q1(`select alcohol_ok from business_stats_cache where business_id = $1`, [b]))?.alcohol_ok;

@@ -102,7 +102,7 @@ const parte = (t) => console.log(`\n${t}`);
       await otra();
       // Caducó o la soltó otro en la pasarela (nadie aquí lo sabe): tampoco se usa.
       const pmC = await T.tarjeta(yo), claveC = T.uuid(), tC = turno();
-      await T.q(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card) values ($1, $2, 0, $3, 'canceled', $4)`, [`pi_sim_${rub === 'salon' ? 'cita' : 'visita'}-${claveC}-${dep}-${pmC.slice(-24)}`, dep, `acct_sim_${b}`, pmC]);
+      await T.q(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card) values ($1, $2, 0, $3, 'canceled', $4)`, [`pi_sim_${rub === 'salon' ? 'cita' : 'visita'}-${claveC}-${pmC.slice(-24)}`, dep, `acct_sim_${b}`, pmC]);
       const c1 = await enviar(rub, pmC, { clave: claveC, t: tC });
       ok(c1.ok && (await viva(c1.numero)), `${rub} · una retención que ya caducó no se usa: nueva`, { c1, p: c1.ok ? await T.pago(c1.numero) : null });
       // Doble toque: dos envíos a la vez, con dos personas libres a esa hora.
@@ -121,9 +121,9 @@ const parte = (t) => console.log(`\n${t}`);
       const acepta = async (l4, antes) => { const r = await enviar(rub, await T.tarjeta(yo, l4)); if (!r.ok) { ok(false, `${rub}: la cita se envió`, r); return null; }
         const p = await FL.citaPaso(b, r.numero, 'otra', T.duena); if (!p.ok) { ok(false, `${rub}: el negocio propone otra hora`, p); return null; }
         if (antes) await antes((await T.pago(r.numero)).pi); const a = await FL.citaCliente(yo, r.numero, 'aceptar'); if (!a.ok) ok(false, `${rub}: acepta la otra hora`, a); return r.numero; };
-      const si = await acepta('4242'); if (si) { await barrer(b); await barrer(b); const p = await T.pago(si), a = await suyos(si); ok(p.st === 'captured' && a.length === 1 && dice(a, COB) && !dice(a, /confirmada/) && !(await delNegocio(si)).length, `${rub} · se cobró: se dice una vez, sin repetir que está confirmada`, { p, a }); }
+      const si = await acepta('4242'); if (si) { const ya = await suyos(si); ok(ya.length === 1 && dice(ya, COB), `${rub} · se cobró: se dice al aceptar, sin esperar al barrido`, ya); await barrer(b); await barrer(b); const p = await T.pago(si), a = await suyos(si); ok(p.st === 'captured' && a.length === 1 && dice(a, COB) && !dice(a, /confirmada/) && !(await delNegocio(si)).length, `${rub} · se cobró: se dice una vez, sin repetir que está confirmada`, { p, a }); }
       const no = await acepta('4242', (pi) => T.q(`update sim_intents set status = 'canceled' where id = $1`, [pi]));
-      if (no) { await barrer(b); await barrer(b); const c = await T.cita(no), p = await T.pago(no), a = await suyos(no), n = await delNegocio(no);
+      if (no) { const ya = [(await suyos(no)).length, (await delNegocio(no)).length]; ok(ya[0] === 1 && ya[1] === 1, `${rub} · no se pudo: se dice al aceptar, sin esperar al barrido`, ya); await barrer(b); await barrer(b); const c = await T.cita(no), p = await T.pago(no), a = await suyos(no), n = await delNegocio(no);
         ok(c.status === 'confirmed' && p.st !== 'captured' && a.length === 1 && /no se te cobró/.test(a[0].body) && n.length === 1 && /cobra el total/.test(n[0].body), `${rub} · ya no se puede cobrar: una vez a cada uno, y la cita sigue confirmada`, { c: c.status, p, a, n }); }
       const calla = await acepta('0404');
       if (calla) { const pi = (await T.pago(calla)).pi; await barrer(b); const a0 = await suyos(calla); await T.q(`update sim_intents set card = replace(card, '_0404_', '_4242_') where id = $1`, [pi]); await barrer(b); await barrer(b); const a = await suyos(calla);

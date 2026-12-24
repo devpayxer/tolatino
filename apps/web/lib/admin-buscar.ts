@@ -2,7 +2,7 @@ import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
 import { gruposNav } from "./admin-nav";
-import { telefonoBonito } from "./panel";
+import { telCompleto, telTapado } from "./nombre-equipo";
 import { uuidONulo } from "./llave-sql";
 
 /* 9n-3 · El buscador global del Super Admin (⌘K): negocio, usuario, # de operación y sección, en una sola caja. Cada grupo solo se busca si la persona
@@ -27,16 +27,16 @@ export async function buscarTodo(s: Staff, entrada: string): Promise<Resultados>
       : null,
     s.puede("usr", "ver")
       ? db().query<{ id: string; nombre: string | null; phone: string; ciudad: string | null }>(
-          `select u.id, nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') as nombre, u.phone, ci.name as ciudad
+          `select u.id, nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') as nombre, ${telTapado("u")} as phone, ci.name as ciudad
              from users u left join cities ci on ci.id = u.home_city_id
             where (cardinality($2::text[]) = 0 or u.home_city_id = any($2::text[]))
               and (lower(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')) like '%' || lower($1) || '%' or lower(coalesce(u.nick, '')) like '%' || lower($1) || '%'
-                   or ($3 <> '' and length($3) >= 3 and u.phone like '%' || $3 || '%') or lower(coalesce(u.email::text, '')) like '%' || lower($1) || '%' or u.id = $4::uuid)
-            order by u.last_seen_at desc nulls last limit ${MAX}`, [q, s.cities, dig, uuidONulo(q)])
+                   or ($3 <> '' and u.phone = $3) or lower(coalesce(u.email::text, '')) like '%' || lower($1) || '%' or u.id = $4::uuid)
+            order by u.last_seen_at desc nulls last limit ${MAX}`, [q, s.cities, telCompleto(q), uuidONulo(q)])
       : null,
     s.puede("tx", "ver") && /^[A-Za-z]{0,3}-?[0-9A-Za-z]{2,}$/.test(q)
       ? db().query<{ number: string; kind: string; total: number | null; bname: string | null }>(
-          `select o.number, o.kind, case when o.details->>'rubro' = 'salud' then null else o.total_cents end as total, b.name as bname from operations o left join businesses b on b.id = o.business_id
+          `select o.number, o.kind, case when o.details->>'rubro' = 'salud' or b.category_id = 'NEG-SALUD' then null when o.kind = 'enrollment' then coalesce(o.deposit_cents, 0) else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, b.name as bname from operations o left join businesses b on b.id = o.business_id
             where o.kind in ('order', 'market_order', 'hold', 'appointment', 'party', 'private_event', 'table', 'night', 'trip', 'enrollment', 'visit', 'tickets', 'rental', 'plan') and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[])) and upper(o.number) like upper($1) || '%' order by o.sent_at desc limit ${MAX}`, [q, s.cities])
       : null,
     gruposNav((k) => s.puede(k, "ver")),
@@ -46,8 +46,8 @@ export async function buscarTodo(s: Staff, entrada: string): Promise<Resultados>
   return {
     q,
     negocios: (neg?.rows ?? []).map((x) => ({ t: x.name, s: `${x.cat} · ${x.ciudad}`, href: `/admin/negocios/${x.id}`, icon: "store" })),
-    usuarios: (usr?.rows ?? []).map((x) => ({ t: x.nombre ?? "(sin nombre todavía)", s: `${telefonoBonito(x.phone)}${x.ciudad ? ` · ${x.ciudad}` : ""}`, href: `/admin/usuarios/${x.id}`, icon: "users" })),
-    operaciones: (ops?.rows ?? []).map((x) => ({ t: `#${x.number}`, s: `${x.bname ?? "Sin negocio"}${x.total == null ? "" : ` · $${(x.total / 100).toFixed(2)}`}`, href: `/admin/transacciones?q=${encodeURIComponent(x.number)}`, icon: "bag" })), /* dinero fijo: super admin */
+    usuarios: (usr?.rows ?? []).map((x) => ({ t: x.nombre ?? "(sin nombre todavía)", s: `${x.phone}${x.ciudad ? ` · ${x.ciudad}` : ""}`, href: `/admin/usuarios/${x.id}`, icon: "users" })),
+    operaciones: (ops?.rows ?? []).map((x) => ({ t: `#${x.number}`, s: `${x.bname ?? "Sin negocio"}${x.total == null ? "" : x.kind === "enrollment" ? (x.total ? ` · matrícula $${(x.total / 100).toFixed(2)}` : "") : ` · $${(x.total / 100).toFixed(2)}`}`, href: `/admin/transacciones?q=${encodeURIComponent(x.number)}`, icon: "bag" })), /* dinero fijo: super admin */
     secciones: grupos.flatMap((g) => g.items).filter((i) => i.href && i.label.toLowerCase().includes(ql)).slice(0, MAX).map((i) => ({ t: i.label, s: "Sección", href: i.href!, icon: i.icon })),
   };
 }

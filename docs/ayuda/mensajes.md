@@ -8,14 +8,17 @@ Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisi�
 - **Vecino:** le escribes a cualquier negocio que ya está en To'Latino (tiene dueño). Una conversación por negocio; si
   vienes de un pedido o una reservación, arriba dice cuál («Pedido #1051»). Tu número no se comparte. La respuesta te
   llega sola mientras tienes la conversación abierta y, si no, te avisamos.
-- **Negocio:** contesta desde el panel (el dueño o quien tenga Mensajes en el equipo). Respuestas rápidas, **Compartir mi
+- **Negocio:** contesta desde el panel (el dueño o quien tenga Mensajes en el equipo). También escribe primero con **Escribirle**, solo a quien
+  tiene con él un pedido o una mesa (en curso o cerrados hace 7 días o menos), desde el detalle de ese pedido o esa mesa. Respuestas rápidas, **Compartir mi
   teléfono** (sale como aviso dentro de la conversación), **Quién lo lleva** (Pro con equipo), **Bloquear** y **Reportar
   a To'Latino**. **Respuesta automática fuera de horario**: cuando el negocio está cerrado contesta sola
-  «Gracias por escribir… te contestamos cuando abramos» (una vez cada 12 horas por cliente).
+  «Gracias por escribir… te contestamos cuando abramos» (una vez cada 12 horas por cliente). La de una iglesia trae también su horario de
+  misas o cultos, si lo puso.
 - **El Compa · IA:** algunos negocios Pro encienden las respuestas automáticas de El Compa. Cuando el negocio está **cerrado**, El Compa te
   contesta con lo que dice la página del negocio (horario, dirección, lo que ofrece y sus precios, cómo pedir). La primera vez se presenta («Soy
   El Compa, el asistente de IA *del negocio*.») y cada respuesta dice **EL COMPA · IA**: no es el dueño. Nunca confirma, no da descuentos ni
   promete nada: eso se lo pasa al negocio, que lee tu mensaje y te contesta cuando abra. Mientras contesta ves «El Compa está escribiendo…».
+  En consultorios, iglesias, oficinas con asuntos confidenciales y negocios con un servicio delicado (como empeño o financiar con ITIN) El Compa no lee ni contesta: te contesta su gente.
 - **To'Latino:** no lee conversaciones. Solo cuando alguien reporta una, se abre un caso en «Mensajes reportados» y el
   equipo puede leerla mientras el caso está abierto. Puede **ocultar un mensaje** (quien lo escribió ve el motivo) y
   cerrar el caso (**Todo bien** o **Resuelto**). Nada se borra.
@@ -28,10 +31,11 @@ Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisi�
 | Escribes muy rápido | Máximo 20 mensajes cada 10 minutos y 8 conversaciones nuevas al día. |
 | El negocio está cerrado y tiene la respuesta automática | Te contesta sola una vez; el negocio lee tu mensaje cuando abra. |
 | El negocio te bloquea | Ya no puedes escribirle: «Este negocio no recibe mensajes tuyos». |
-| Avisos | Al negocio le llega un aviso con el primer mensaje sin leer (no uno por cada mensaje). A ti, cuando el negocio contesta. |
+| Avisos | Al negocio le llega un aviso con el primer mensaje sin leer (no uno por cada mensaje). A ti, cuando el negocio contesta. Con un consultorio o una iglesia el aviso solo dice «Tienes un mensaje nuevo»; con Profesionales dice el nombre de la oficina, sin el texto. |
 | To'Latino oculta un mensaje | En la conversación sale «Mensaje oculto por To'Latino» y a quien lo escribió le llega el motivo. |
 | El negocio está cerrado y tiene El Compa | Te contesta El Compa con la página del negocio (marcado **EL COMPA · IA**); no sale la respuesta fija. Tu mensaje sigue llegándole al negocio. |
 | Le pides a El Compa un descuento, que te guarde algo o si hay lugar | «Eso lo decide *el negocio*: le pasé tu mensaje y te contesta cuando abra.» |
+| Le escribes a un negocio de Doctores, de Profesionales (abogados, impuestos, seguros…), a una iglesia o a uno con un servicio delicado | Te contesta una persona: ahí El Compa no contesta solo. Arriba del chat ves siempre «Emergencia: 911. Crisis emocional: 988.». |
 | Una respuesta de El Compa no está bien | **Reportar › Una respuesta de El Compa**. To'Latino la revisa y puede apagar El Compa en esa conversación. |
 
 ## Mensajes entre vecinos y reportes
@@ -39,6 +43,9 @@ Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisi�
   `comunidad-vecinos-seguir-bloquear-y-mensajes.md`.
 - **Colas › Mensajes reportados** también recibe las conversaciones entre vecinos («Mensajes entre vecinos · Comunidad»): se leen
   solo con el caso y un reporte abiertos; «Ocultar» un mensaje avisa a quien lo escribió («Ocultamos tu mensaje», con el motivo).
+- **El resultado:** al cerrar el caso, quien reportó (el vecino o el negocio) recibe «Revisamos tu reporte». Dice «tomamos medidas» solo si, después de su
+  reporte, se ocultó un mensaje de la otra parte o quien cierra el caso la sancionó desde Usuarios; si no, que no hay una falta («Todo bien») o que cerramos
+  el caso («Resuelto»). Nunca dice qué medida fue ni el motivo del equipo.
 - **Reportar otra vez:** si ya habías reportado una conversación y el caso se cerró, el nuevo reporte la vuelve a abrir (antes
   daba error).
 
@@ -96,13 +103,16 @@ promete nada; la IA solo ve la página del negocio y esta conversación.
 - **Neighbor:** you write to any business that is already on To'Latino (it has an owner). One conversation per business; if you come from an order
   or a booking, the top says which one ("Order #1051"). Your number is not shared. The reply reaches you by itself while you have the
   conversation open and, if not, we notify you.
-- **Business:** replies from the dashboard (the owner or whoever on the team has Messages). Quick replies, **Share my phone** (it shows as a notice
+- **Business:** replies from the dashboard (the owner or whoever on the team has Messages). It can also write first with **Message**, only to
+  someone who has an order or a table with it (in progress, or closed 7 days ago or less), from the detail of that order or table. Quick replies, **Share my phone** (it shows as a notice
   inside the conversation), **Who handles it** (Pro with a team), **Block** and **Report to To'Latino**. **Auto-reply outside business hours**:
   when the business is closed it answers by itself "Thanks for writing… we will answer when we open" (once every 12 hours per customer).
+  A church's reply also has its Mass or service schedule, if it added one.
 - **El Compa · AI:** some Pro businesses turn on El Compa's automatic replies. When the business is **closed**, El Compa answers you with what the
   business page says (hours, address, what it offers and its prices, how to order). The first time it introduces itself ("I am El Compa, the AI
   assistant of *the business*.") and every reply says **EL COMPA · AI**: it is not the owner. It never confirms, gives discounts or promises
   anything: it passes that to the business, which reads your message and answers you when it opens. While it answers you see "El Compa is writing…".
+  At doctor's offices, churches, offices with confidential matters and businesses with a sensitive service (such as a pawn shop or ITIN financing) El Compa does not read or answer: their people reply to you.
 - **To'Latino:** does not read conversations. Only when someone reports one, a case is opened in "Reported messages" and the team can read it
   while the case is open. It can **hide a message** (whoever wrote it sees the reason) and close the case (**All good** or **Resolved**). Nothing
   is deleted.
@@ -115,10 +125,11 @@ promete nada; la IA solo ve la página del negocio y esta conversación.
 | You write too fast | At most 20 messages every 10 minutes and 8 new conversations a day. |
 | The business is closed and has the auto-reply | It answers you by itself once; the business reads your message when it opens. |
 | The business blocks you | You can no longer write to them: "This business does not receive messages from you." |
-| Notices | The business gets a notice with the first unread message (not one for every message). You get one when the business replies. |
+| Notices | The business gets a notice with the first unread message (not one for every message). You get one when the business replies. With a doctor's office or a church the notice only says "You have a new message"; with Professionals it names the office, without the text. |
 | To'Latino hides a message | The conversation shows "Message hidden by To'Latino" and whoever wrote it gets the reason. |
 | The business is closed and has El Compa | El Compa answers you using the business page (marked **EL COMPA · AI**); the fixed reply does not show. Your message still reaches the business. |
 | You ask El Compa for a discount, to hold something for you or whether there is room | "*the business* decides that: I passed on your message and they will answer you when they open." |
+| You write to a business in Doctors or Professionals (lawyers, taxes, insurance…), a church or one with a sensitive service | A person replies: El Compa does not reply on its own there. At the top of the chat you always see "Emergency: 911. Emotional crisis: 988.". |
 | An El Compa reply is not right | **Report › An El Compa reply**. To'Latino reviews it and can turn El Compa off in that conversation. |
 
 ### Messages between neighbors and reports
@@ -126,6 +137,9 @@ promete nada; la IA solo ve la página del negocio y esta conversación.
   `comunidad-vecinos-seguir-bloquear-y-mensajes.md`.
 - **Queues › Reported messages** also receives conversations between neighbors ("Messages between neighbors · Community"): they are read only with
   a case and a report open; "Hide" on a message notifies whoever wrote it ("We hid your message," with the reason).
+- **The result:** when the case is closed, whoever reported (the neighbor or the business) gets "We reviewed your report". It says "took action" only if, after
+  their report, a message from the other side was hidden or whoever closes the case sanctioned them from Users; otherwise, that nothing breaks the rules
+  ("All good") or that we closed the case ("Resolved"). It never says what the action was or the team's reason.
 - **Reporting again:** if you had already reported a conversation and the case was closed, the new report reopens it (before, it gave an error).
 
 ### Live and what gets covered

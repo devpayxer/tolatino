@@ -10,11 +10,13 @@ import { esSuNegocio } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { centesimasDeTexto } from "@/lib/margenes-calculo";
-import { milesimasDeTexto } from "@/lib/dinero-comun";
+import { enteroDe, leerEntero, milesimasDeTexto, primerMal, type CambioPrecio } from "@/lib/dinero-comun";
 import { esClaseConTasa } from "@/lib/impuesto-clases";
 import { anularMargen, nuevoMargen, simularMargen, type EjemploMargen, type ValoresMargen } from "@/lib/margenes";
-import { avisarCambiosDeComision } from "@/lib/comision-aviso";
+import { avisarCambiosDeComision, avisarComisionesAnuladas } from "@/lib/comision-aviso";
+import { anularComision } from "@/lib/comision-anular";
 import { after } from "next/server";
+import { revalidatePath } from "next/cache";
 
 async function negocioMio(s: Staff, negocio: string) {
   const r = (await db().query<{ city: string }>(`select city_id as city from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))`, [String(negocio ?? ""), s.cities])).rows[0];
@@ -39,12 +41,14 @@ async function hacer(accion: "editar" | "aprobar", negocio: string, motivo: stri
 }
 export async function planExtender(negocio: string, dias: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const n = Math.round(Number(String(dias ?? "").replace(/\D/g, "")) || 0);
+  const mal = primerMal([dias, leerEntero]), n = enteroDe(dias, 0);
+  if (mal) return { ok: false, mensaje: E2(mal.es, mal.en) };
   return hacer("editar", negocio, motivo, (s, al) => extenderPrueba(String(negocio), n, s.id, String(motivo ?? "").trim(), al), "plan.extender_prueba", { dias: n }, E2(`Prueba extendida ${n} días. El dueño lo ve en Tu plan.`, `Trial extended ${n} days. The owner sees it in Your plan.`));
 }
 export async function planCortesia(negocio: string, dias: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const n = Math.round(Number(String(dias ?? "").replace(/\D/g, "")) || 0);
+  const mal = primerMal([dias, leerEntero]), n = enteroDe(dias, 0);
+  if (mal) return { ok: false, mensaje: E2(mal.es, mal.en) };
   return hacer("aprobar", negocio, motivo, (s, al) => darCortesia(String(negocio), n, s.id, String(motivo ?? "").trim(), al), "plan.cortesia", { dias: n }, E2(`Pro de cortesía por ${n} días.`, `Complimentary Pro for ${n} days.`));
 }
 export async function planQuitarCortesia(negocio: string, motivo: string): Promise<ResAdm> {
@@ -74,7 +78,7 @@ export async function comisionProgramar(kind: string, pct: string, motivo: strin
   if (bp === null || bp > 3000) return { ok: false, mensaje: E2("La comisión va de 0 a 30 %, con dos decimales como mucho (por ejemplo 10 o 9.5).", "The fee ranges from 0 to 30 %, with at most two decimals (for example 10 or 9.5).") };
   const p = bp / 100;
   const id = await tx(async (c) => {
-    const actual = (await c.query<{ fixed_cents: number; rate_bp: number }>(`select fixed_cents, rate_bp from fee_rules where kind = $1 and effective_from <= now() order by effective_from desc, id desc limit 1`, [kind])).rows[0];
+    const actual = (await c.query<{ fixed_cents: number; rate_bp: number }>(`select fixed_cents, rate_bp from fee_rules where kind = $1 and effective_from <= now() and voided_at is null order by effective_from desc, id desc limit 1`, [kind])).rows[0];
     const n = (await c.query<{ id: string }>(`insert into fee_rules (kind, rate_bp, fixed_cents, effective_from, created_by, reason) values ($1, $2, $3, now() + interval '30 days', $4, $5) returning id::text`, [kind, bp, actual?.fixed_cents ?? 0, s.id, m])).rows[0]!.id;
     await auditar(c, { actor: s.id, action: "plan.comision_programar", targetKind: "fee_rule", targetId: kind, before: { tasa: `${(actual?.rate_bp ?? 0) / 100} %` }, after: { tasa: `${p} %`, desde: "en 30 días" }, reason: m });
     return n;
@@ -82,6 +86,48 @@ export async function comisionProgramar(kind: string, pct: string, motivo: strin
   // 9dd-10 · «Los negocios reciben el aviso»: el de este cambio sale ya, después de responder (lo que no quede lo termina el barrido: lib/comision-aviso.ts).
   after(() => avisarCambiosDeComision({ fuente: "fee", id }).catch((e) => console.error(`[comision-aviso] fee:${id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`)));
   return { ok: true, mensaje: E2(`Programado: ${p} % en 30 días. Lo ya vendido no cambia.`, `Scheduled: ${p} % in 30 days. What was already sold does not change.`) };
+}
+
+/* ADM-40 (23 dic) · Anular una comisión programada (la que rige sigue): lib/comision-anular.ts. A quien le llegó el aviso de la tasa se le dice que ya no cambia. */
+export async function comisionAnular(id: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión no sirve para esto.", "Your session can't do this.") };
+  const r = await anularComision(s, String(id ?? ""), String(motivo ?? ""));
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  after(() => avisarComisionesAnuladas(String(id)).catch((e) => console.error(`[comision-aviso] anulada:${id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`)));
+  return { ok: true, mensaje: E2(`Anulada. Sigue en ${r.sigue / 100} %. A los negocios que recibieron el aviso les llega que ya no cambia.`, `Canceled. It stays at ${r.sigue / 100}%. Businesses that got the notice are told it’s no longer changing.`) };
+}
+
+/* P-3 · Mayorista confirmado: con la confirmación, sus pedidos al por mayor pagan la comisión «mayor»; sin ella, la de Mercados. Mismo permiso que cambiar una
+   comisión (plan:aprobar), negocios de sus ciudades y nunca el propio (la base lo vuelve a exigir). Lo ya pedido no cambia: cada pedido congeló la suya. */
+export async function mayoristaConfirmar(negocio: string, confirmar: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("plan", "aprobar")) return { ok: false, mensaje: E2("Tu rol no confirma mayoristas.", "Your role does not confirm wholesalers.") };
+  const m = String(motivo ?? "").trim(), id = String(negocio ?? ""), si = confirmar === true;
+  if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo: queda en la auditoría.", "Write the reason: it goes in the audit log.") };
+  if (m.length > 300) return { ok: false, mensaje: E2("El motivo va hasta 300 letras.", "The reason can be up to 300 characters.") };
+  const city = await negocioMio(s, id);
+  if (!city) return { ok: false, mensaje: E2("Ese negocio no es de tus ciudades.", "That business is not in your cities.") };
+  if (await esSuNegocio(db(), s.id, id)) return { ok: false, mensaje: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
+  const r = await tx(async (c): Promise<{ msg: string } | { nombre: string; bp: number }> => {
+    // El mismo candado que toma un pedido nuevo de ese negocio: un pedido sale entero con una comisión o con la otra.
+    await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [id]);
+    const b = (await c.query<{ nombre: string; estado: string | null; bp: number }>(`select b.name as nombre, mayorista_estado(b.id) as estado, mayoreo_comision_bp(b.id) as bp from businesses b where b.id = $1 for no key update`, [id])).rows[0];
+    if (!b?.estado) return { msg: E2("Ese negocio no está en la categoría Mayorista.", "That business is not in the Wholesaler category.") };
+    if ((b.estado === "confirmado") === si) return { msg: si ? E2("Ya estaba confirmado.", "It was already confirmed.") : E2("No estaba confirmado.", "It was not confirmed.") };
+    await c.query(`insert into mayorista_confirmaciones (business_id, city_id, confirmado, staff_id, motivo) values ($1, $2, $3, $4::uuid, $5)`, [id, city, si, s.id, m]);
+    const bp = (await c.query<{ bp: number }>(`select mayoreo_comision_bp($1) as bp`, [id])).rows[0]!.bp;
+    await auditar(c, { actor: s.id, action: si ? "negocio.mayorista.confirmar" : "negocio.mayorista.quitar", targetKind: "business", targetId: id, city,
+      before: { mayorista: { confirmado: "confirmado", quitada: "sin confirmación (quitada)" }[b.estado] ?? "sin confirmar", comision: `${b.bp / 100} %` }, after: { mayorista: si ? "confirmado" : "sin confirmación (quitada)", comision: `${bp / 100} %` }, reason: m });
+    return { nombre: b.nombre, bp };
+  });
+  if ("msg" in r) return { ok: false, mensaje: r.msg };
+  const aviso = await (await import("@/lib/avisos")).avisarNegocio(id, si ? "biz_may_conf" : "biz_may_desconf", { negocio: r.nombre, comision: `${r.bp / 100} %`, motivo: m }, { href: `/panel/${id}/vendes/herramienta` }).catch(() => false);
+  revalidatePath(`/admin/negocios/${id}`); revalidatePath("/admin/planes/mayoristas");
+  const fin = aviso ? E2("El negocio recibió el aviso.", "The business got the notice.") : E2("El aviso al negocio no salió.", "The notice to the business did not go out.");
+  return { ok: true, mensaje: `${si ? E2(`Mayorista confirmado: ${r.bp / 100} % desde ahora.`, `Wholesaler confirmed: ${r.bp / 100} % from now on.`) : E2(`Confirmación quitada: ${r.bp / 100} % desde ahora.`, `Confirmation removed: ${r.bp / 100} % from now on.`)} ${fin}` };
 }
 
 /* 9n-19 · Impuestos (L471): una regla NUEVA para una ciudad y categoría desde una fecha (ahora, el 1.º del mes que viene o el 1.º de enero, hora
@@ -190,14 +236,14 @@ const malCampo = (E2: (a: string, b: string) => string, k: keyof ValoresMargen) 
     servicioMax: ["el máximo", "the maximum"], pequenoBajo: ["el umbral del pedido pequeño", "the small order threshold"], pequenoCargo: ["el cargo de pedido pequeño", "the small order fee"] };
   return E2(`Revisa ${N[k][0]}: un número de 0 en adelante con dos decimales como mucho (por ejemplo 8 o 0.99), sin signos ni letras.`, `Check ${N[k][1]}: a number from 0 up with at most two decimals (for example 8 or 0.99), no signs or letters.`);
 };
-export async function margenGuardar(ciudad: string, valores: MargenTexto, motivo: string, vista: string | null): Promise<ResAdm> {
+export async function margenGuardar(ciudad: string, valores: MargenTexto, motivo: string, vista: string | null, confirmado: CambioPrecio[] | null = null): Promise<ResAdm & { confirma?: CambioPrecio[] }> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s) return { ok: false, mensaje: E2("Tu sesión no sirve para esto.", "Your session can't do this.") };
   const v = leerMargen(valores);
   if (typeof v === "string") return { ok: false, mensaje: malCampo(E2, v) };
-  const r = await nuevoMargen(s, String(ciudad ?? ""), v, String(motivo ?? ""), vista ? String(vista) : null);
-  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  const r = await nuevoMargen(s, String(ciudad ?? ""), v, String(motivo ?? ""), vista ? String(vista) : null, confirmado);
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en), confirma: r.confirma };
   // 9dd-10 · Si cambia la comisión (programada a 30 días), los negocios de comida y del mercado de la ciudad reciben el aviso (lib/comision-aviso.ts).
   if (r.programada) after(() => avisarCambiosDeComision({ fuente: "margen", id: r.id }).catch((e) => console.error(`[comision-aviso] margen:${r.id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`)));
   return { ok: true, mensaje: r.programada ? E2(`Programado: rige desde el ${r.desde} (la comisión cambia a 30 días). Los pedidos de antes no cambian.`, `Scheduled: it takes effect on ${r.desde} (the commission changes in 30 days). Earlier orders don’t change.`)

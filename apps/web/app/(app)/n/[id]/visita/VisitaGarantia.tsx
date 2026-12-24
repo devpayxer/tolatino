@@ -4,12 +4,12 @@
    deja escribirle o pedir que To'Latino lo revise. Las horas, lo que cubre y si se puede los decide el servidor (lib/visita-garantia.ts). */
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useState, type ComponentType } from "react";
 import type { HorasGarantia } from "@/lib/visita-garantia";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { uuid } from "@/lib/uuid";
 import { vibrar } from "@/lib/nativo/haptica";
 import { ayudaCitaResponder } from "../../../cita/[num]/ayuda/acciones";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { horasDeGarantia, pedirGarantia } from "./acciones";
 
 type N = "Icon" | "Button" | "StepHeader" | "DateStrip" | "TimeSlots" | "Chip";
@@ -28,7 +28,7 @@ export function VisitaGarantia({ neg, g, alto: alto0, es }: { neg: { id: string;
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: Bi) => (es ? b.es : b.en || b.es);
   const DOW = [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")];
   const DL = [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")];
-  const router = useRouter(), clave = useRef(uuid()), franja = !!g?.franja, num = g?.num ?? "";
+  const router = useRouter(), llave = useLlave("cita", neg.id, es, !!g && !alto0), clave = llave.clave, franja = !!g?.franja, num = g?.num ?? "";
   const [i, setI] = useState(0), [hSel, setH] = useState<number | null>(null), [H, setHoras] = useState<HorasGarantia | null>(null), [cargando, setCargando] = useState(!!g && !alto0);
   const [acceso, setAcceso] = useState<"casa" | "llave">("casa"), [accNota, setAccNota] = useState(""), [landlord, setLandlord] = useState(false);
   const [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
@@ -45,7 +45,9 @@ export function VisitaGarantia({ neg, g, alto: alto0, es }: { neg: { id: string;
   const enviar = async () => {
     if (!listo || hSel == null) return;
     setOcupado(true); setError(null);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await pedirGarantia(neg.id, { warr: num, i, m: hSel, clave: clave.current, acceso, accesoNota: accNota, landlord }).catch(sinRed);
+    if (!(await llave.contesto(r, r.ok ? `/cita/${r.numero}` : null))) { setOcupado(false); return; }
     if (r.ok) { vibrar("hecho"); router.push(`/cita/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     setError(nm(r.msg)); setOcupado(false);
@@ -54,6 +56,7 @@ export function VisitaGarantia({ neg, g, alto: alto0, es }: { neg: { id: string;
   const revisar = async () => {
     if (!g || ocupado) return;
     setOcupado(true); setError(null);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await ayudaCitaResponder(g.de, "revisar", clave.current).catch(sinRed);
     if (r.ok) { router.push(`/cita/${g.de}/ayuda`); return; }
     setError(nm(r.msg)); setOcupado(false);
@@ -132,6 +135,7 @@ export function VisitaGarantia({ neg, g, alto: alto0, es }: { neg: { id: string;
           </aside>
         </div>
       </div>
+      {llave.hoja}
     </div>
   );
 }

@@ -1,0 +1,3 @@
+/* El nombre de cada tipo de correo del registro (Notificaciones › Correos). */
+type EF = (es: string, en: string) => string;
+export const MAIL_TPL = (E2: EF): Record<string, string> => ({ verify: E2("Confirma tu correo", "Confirm your email"), receipt_order: E2("Recibo de pedido", "Order receipt"), receipt_table: E2("Mesa confirmada", "Table confirmed"), receipt_pro: E2("Recibo de Pro", "Pro receipt"), receipt_tickets: E2("Recibo de boletos", "Ticket receipt"), report: E2("Reporte programado", "Scheduled report"), founder_daily: E2("Reporte diario", "Daily report"), campaign: E2("Campaña", "Campaign"), support_reply: E2("Respuesta de Soporte", "Support reply"), support_ack: E2("Soporte: recibimos tu correo", "Support: we got your email") });

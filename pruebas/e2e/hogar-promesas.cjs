@@ -38,6 +38,8 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
   const base = { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': avisos }, L = (f) => cargarApp(`apps/web/lib/${f}.ts`, base);
   try {
     await C.query('begin');
+    // 23 dic (H-2) · «Hasta 3» se pide y se reenvía por el servicio de presupuesto de cada negocio, y cada reenvío cuenta en el día: aquí el tope del día no es lo que se prueba (hogar-hasta-3).
+    await q(`insert into platform_config (key, value) values ('sol_hg_dia', '20') on conflict (key) do update set value = excluded.value`);
     const S = L('solicitudes'), OP = L('oficios-publico'), PL = L('planes'), V = L('visitas'), CS = L('catalogo-sub'), AC = L('onb/alta-catalogo'), OF = L('oficios'), TX = L('oficios-texto');
     const tel = require('../lib/telefono-libre.cjs').telNuevo;
     const persona = async (nom) => (await v1(`insert into users (phone, first_name, last_name, home_city_id, phone_verified_at) values ($1, $2, 'Prueba', 'hzl', now()) returning id::text`, [await tel(v1), nom])).id;
@@ -68,7 +70,7 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
     const ficha = async () => (await OP.oficiosPublico(lp, null)).servicios, F = (await ficha()).map((x) => x.id);
     ok(NO.every((x) => !F.includes(x)), 'la ficha no trae el de cada semana, cada dos semanas, por nevada, cada tres meses ni varias veces por semana', { F, NO });
     ok(SI.every((x) => F.includes(x)) && F.includes(plan.temp), 'sí el de cada mes (dicho o sin decir) y el «por temporada» que ya existía', { F, SI });
-    const contrata = async (svc, fecha, quien = yo) => PL.empezarPlan(quien, { negocio: lp, svc, fecha, pm: PM, clave: id() }, 'pruebas');
+    const contrata = async (svc, fecha, quien = yo) => PL.empezarPlan(quien, { negocio: lp, svc, fecha, pm: PM, clave: id(), visto: { total: 14900 } }, 'pruebas');
     const op = await PL.opcionesPlan(lp, plan.mes), fecha = op?.dias[0]?.fechas[0];
     ok(!!fecha && !!(await PL.opcionesPlan(lp, tMes)) && !!(await PL.opcionesPlan(lp, plan.sinDecir)), 'el de cada mes tiene días para empezar', op);
     const cuantos = async () => (await v1(`select (select count(*) from plan_subscriptions where business_id = $1)::int as s, (select count(*) from operations where business_id = $1)::int as o`, [lp])), a0 = await cuantos();
@@ -77,11 +79,11 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
     ok(J(await cuantos()) === J(a0), 'no quedó ninguna suscripción ni operación', await cuantos());
     // El candado vuelve a mirar: dejó de ser de una vez al mes entre leer las opciones y contratar.
     const PLc = cargarApp('apps/web/lib/planes.ts', { ...base, 'apps/web/lib/db.ts': { ...D, tx: async (f) => { await q(`update items set svc_attrs = '{"fr":"semana"}' where id = $1::bigint`, [plan.sinDecir]); return tx(f); } } });
-    const rc = await PLc.empezarPlan(yo, { negocio: lp, svc: plan.sinDecir, fecha, pm: PM, clave: id() }, 'pruebas'); ok(!rc.ok && J(await cuantos()) === J(a0), 'si cambia mientras se contrata, tampoco', rc);
+    const rc = await PLc.empezarPlan(yo, { negocio: lp, svc: plan.sinDecir, fecha, pm: PM, clave: id(), visto: { total: 14900 } }, 'pruebas'); ok(!rc.ok && J(await cuantos()) === J(a0), 'si cambia mientras se contrata, tampoco', rc);
 
     // H-7 (0840) · quita la casa en otra pestaña justo antes de que nazca el plan.
     const PLq = cargarApp('apps/web/lib/planes.ts', { ...base, 'apps/web/lib/db.ts': { ...D, tx: (f) => tx((c) => f({ ...c, query: async (t, p) => { if (/insert into plan_subscriptions/.test(String(t))) await c.query(`update user_homes set removed_at = now(), is_default = false where id = $1`, [casa]); return c.query(t, p); } })) } });
-    const av0 = avisados.length, rq = await PLq.empezarPlan(yo, { negocio: lp, svc: plan.mes, fecha, pm: PM, clave: id() }, 'pruebas'); ok(!rq.ok && rq.msg.es === 'Esa casa ya no está. Elige otra.' && J(await cuantos()) === J(a0) && avisados.length === av0, 'si quita la casa mientras contrata, se lo dice, y no queda ni plan, ni visita, ni aviso', rq);
+    const av0 = avisados.length, rq = await PLq.empezarPlan(yo, { negocio: lp, svc: plan.mes, fecha, pm: PM, clave: id(), visto: { total: 14900 } }, 'pruebas'); ok(!rq.ok && rq.msg.es === 'Esa casa ya no está. Elige otra.' && J(await cuantos()) === J(a0) && avisados.length === av0, 'si quita la casa mientras contrata, se lo dice, y no queda ni plan, ni visita, ni aviso', rq);
 
     const rm = await contrata(plan.mes, fecha); ok(rm.ok, 'el de cada mes se contrata', rm);
     const sub = () => v1(`select s.status as st, s.next_visit_on::text as visita, s.next_charge_on::text as cobro, s.price_cents as cents, o.status as op, (select count(*)::int from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number) as visitas from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [rm.numero]);
@@ -115,9 +117,9 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
 
     // El filtro «Planes» guardado: la 0592 se lo quita, una vez y sin tocar las demás etiquetas, a quien no vende un plan de cada mes; repetida, no cambia nada.
     const SQL92 = /update businesses b set filter_values = [\s\S]*?;/.exec(require('fs').readFileSync(path.join(ENT.RAIZ, 'packages/db/migrations/0592_planes_con_su_frecuencia.sql'), 'utf8'))[0], fl = {};
-    for (const [k, cat, fr] of [['mes', 'NEG-HOGAR', 'mes'], ['temp', 'NEG-HOGAR', 'temp'], ['nada', 'NEG-AUTO', null], ['otra', 'NEG-BELL', null]]) { fl[k] = await negocio(`Filtro ${k}`, { cat }); if (fr) await servicio(fl[k], 'Plan', 'plan', { fr }, { cents: 5000 }); await q(`update businesses set filter_values = '{plan,seguro}' where id = $1`, [fl[k]]); }
+    for (const [k, cat, fr] of [['mes', 'NEG-HOGAR', 'mes'], ['temp', 'NEG-HOGAR', 'temp'], ['nada', 'NEG-AUTO', null], ['otra', 'NEG-BELL', null]]) { fl[k] = await negocio(`Filtro ${k}`, { cat }); if (fr) await servicio(fl[k], 'Plan', 'plan', { fr }, { cents: 5000 }); await q(`update businesses set filter_values = '{plan,h24}' where id = $1`, [fl[k]]); }
     const lee = async () => { const o = {}; for (const k in fl) o[k] = (await v1(`select filter_values as f from businesses where id = $1`, [fl[k]])).f.includes('plan'); return J(o); };
-    await q(SQL92); const f1 = await lee(), r92 = await q(SQL92); ok(f1 === '{"mes":true,"temp":false,"nada":false,"otra":true}' && r92.rowCount === 0 && (await v1(`select filter_values as f from businesses where id = $1`, [fl.temp])).f.includes('seguro'), 'el filtro «Planes» guardado queda solo en quien vende uno de cada mes', f1);
+    await q(SQL92); const f1 = await lee(), r92 = await q(SQL92); ok(f1 === '{"mes":true,"temp":false,"nada":false,"otra":true}' && r92.rowCount === 0 && (await v1(`select filter_values as f from businesses where id = $1`, [fl.temp])).f.includes('h24'), 'el filtro «Planes» guardado queda solo en quien vende uno de cada mes', f1);
     await q(`update businesses set status = 'hidden' where id = any($1::text[])`, [Object.values(fl)]);
 
     console.log('10 · Un pre-estimado vencido no se reserva');
@@ -152,12 +154,13 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
     const Pv = await pide(pl, visita); await contesta(pl, Pv); ok(!(await S.solicitudCliente(yo, Pv, 'reenviar')).ok, 'uno que todavía vale no se manda otra vez');
     // Hasta 3 presupuestos: vuelve a quien contestó y a quien no; no a quien dijo que no lo hace.
     const p2 = await negocio('Plomería Dos', { subs: ['NEG-HOGAR-03'] }), v2 = await servicio(p2, 'Visita', 'visita', {}, { cents: 5000 }), p3 = await negocio('Plomería Tres', { subs: ['NEG-HOGAR-03'] }), v3 = await servicio(p3, 'Visita', 'visita', {}, { cents: 5000 });
-    const Q = await pide(pl, visita, { mode: 'pq', num: `Q-9${String(++n).padStart(7, '0')}`, mas: [[p2, v2], [p3, v3]] }); await contesta(pl, Q); await contesta(p2, Q, 'no'); await pasan(Q, 8); await q(`update service_requests set respond_by = now() - interval '5 days' where number = $1`, [Q]);
+    const pre1 = await servicio(pl, 'Presupuesto', 'pres'), pre2 = await servicio(p2, 'Presupuesto', 'pres'), pre3 = await servicio(p3, 'Presupuesto', 'pres'); for (const x of [pl, p2, p3]) await q(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [x]);
+    const Q = await pide(pl, pre1, { mode: 'pq', num: `Q-9${String(++n).padStart(7, '0')}`, mas: [[p2, pre2], [p3, pre3]] }); await contesta(pl, Q); await contesta(p2, Q, 'no'); await pasan(Q, 8); await q(`update service_requests set respond_by = now() - interval '5 days' where number = $1`, [Q]);
     vi = await S.solicitudVista(yo, Q); r = await S.solicitudCliente(yo, Q, 'reenviar');
     const de = Object.fromEntries((await q(`select t.business_id as b, t.status as st from request_targets t join service_requests r on r.id = t.request_id where r.number = $1`, [Q])).rows.map((x) => [x.b, x.st]));
     ok(vi.vencida && r.ok && de[pl] === 'sent' && de[p3] === 'sent' && de[p2] === 'no', 'hasta 3 presupuestos: vuelve a quien contestó y a quien no; no a quien dijo que no', { v: vi.vencida, r, de });
     // Uno de los que contestó ya no da servicio: no se le manda, su respuesta queda guardada y cerrada, y no vuelve a valer cuando conteste otro.
-    const p4 = await negocio('Plomería Cuatro', { subs: ['NEG-HOGAR-03'] }), v4 = await servicio(p4, 'Visita', 'visita', {}, { cents: 5000 }), R = await pide(pl, visita, { mode: 'pq', num: `Q-9${String(++n).padStart(7, '0')}`, mas: [[p4, v4]] }); await contesta(pl, R); await contesta(p4, R); await pasan(R, 8);
+    const p4 = await negocio('Plomería Cuatro', { subs: ['NEG-HOGAR-03'] }), v4 = await servicio(p4, 'Visita', 'visita', {}, { cents: 5000 }), pre4 = await servicio(p4, 'Presupuesto', 'pres'), R = await pide(pl, pre1, { mode: 'pq', num: `Q-9${String(++n).padStart(7, '0')}`, mas: [[p4, pre4]] }); await contesta(pl, R); await contesta(p4, R); await pasan(R, 8);
     await q(`update businesses set status = 'suspended', status_at = now() where id = $1`, [p4]); r = await S.solicitudCliente(yo, R, 'reenviar');
     const deR = async () => Object.fromEntries((await q(`select t.business_id as b, t.status as st, t.reply from request_targets t join service_requests r on r.id = t.request_id where r.number = $1`, [R])).rows.map((x) => [x.b, x])); let dR = await deR();
     ok(r.ok && dR[pl].st === 'sent' && dR[pl].reply === null && dR[p4].st === 'expired' && dR[p4].reply?.lo === 10000 && (await rastro(R)).map((x) => x.b).join() === pl, 'quien quedó fuera del reenvío: vencido, con su respuesta guardada', { r, dR });

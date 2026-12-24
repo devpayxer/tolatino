@@ -52,7 +52,8 @@ export function N360Oper({ o, id, grupo, desk }: { o: Oper360; id: string; grupo
       { k: E2("VISTAS · 30 D", "VIEWS · 30 D"), v: String(o.k30.vistas) },
       { k: E2("CONTACTOS", "CONTACTS"), v: String(o.k30.contactos), s: E2("toques en su ficha", "taps on their page") },
       { k: E2("PEDIDOS O CITAS", "ORDERS OR BOOKINGS"), v: String(o.k30.ops) },
-      { k: E2("CONVERSIÓN", "CONVERSION"), v: o.k30.conv == null ? "—" : `${o.k30.conv} %` },
+      { k: E2("CONVERSIÓN", "CONVERSION"), v: o.k30.conv == null ? "—" : `${o.k30.conv} %`,
+        s: o.k30.conv == null ? E2("Sin datos suficientes", "Not enough data") : E2(`${o.k30.pidieron} de ${o.k30.vieron} personas pidieron después de verla`, `${o.k30.pidieron} of ${o.k30.vieron} people ordered after viewing it`) },
     ] },
     { type: "chart", k: E2("VISTAS · 7 DÍAS", "VIEWS · 7 DAYS"), v: String(o.dias.reduce((a, d) => a + d.n, 0)),
       bars: o.dias.map((d, i) => ({ h: `${Math.max(4, Math.round((d.n / max7) * 84))}px`, on: i === o.dias.length - 1, l: dow[new Date(`${d.d}T12:00:00Z`).getUTCDay()] })) },
@@ -84,7 +85,7 @@ export function N360Oper({ o, id, grupo, desk }: { o: Oper360; id: string; grupo
     { type: "group", k: E2("OPERACIONES · 90 DÍAS", "PURCHASES · 90 DAYS"), link: o.cuenta.all ? E2("Ver en Transacciones", "See in Transactions") : undefined, onLink: () => router.push(`/admin/transacciones?q=${encodeURIComponent(id)}`) },
     ...(o.cuenta.all ? [{ type: "chips", items: CHIPS(E2).filter(([k]) => k === "all" || o.cuenta[k]).map(([k, l]) => ({ l: `${l} · ${o.cuenta[k] ?? 0}`, v: grupo === k ? "selected" : "filter", onClick: () => ir(k) })) } as Bloque] : []),
     o.filas.length
-      ? { type: "rows", items: o.filas.map((x) => ({ key: x.num, icon: kind[x.k]?.[1] ?? "bag", t: `${kind[x.k]?.[0] ?? x.k} ${x.num}${x.total ? ` · ${money(x.total)}` : ""}`, s: `${x.quien} · ${dia(x.at, en, o.tz)}${x.noLlego ? E2(" · el negocio no llegó", " · the business did not come") : ""}${x.como ? ` · ${pagoLocalAdmin(!en, x.como)}` : ""}`,
+      ? { type: "rows", items: o.filas.map((x) => ({ key: x.num, icon: kind[x.k]?.[1] ?? "bag", t: `${kind[x.k]?.[0] ?? x.k} ${x.num}${x.total ? ` · ${money(x.total)}` : ""}`, s: `${x.quien} · ${dia(x.at, en, o.tz)}${x.noLlego ? E2(" · el negocio no llegó", " · the business did not come") : ""}${x.mat != null && x.total ? (x.mat ? E2(` · por la app, matrícula de ${money(x.mat)}`, ` · through the app, ${money(x.mat)} registration fee`) : E2(" · se paga en el lugar", " · paid at the place")) : ""}${x.como ? ` · ${pagoLocalAdmin(!en, x.como)}` : ""}`,
           tag: st[x.st]?.[0], tone: st[x.st]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/transacciones?q=${encodeURIComponent(x.num)}`) })) }
       : { type: "note", tone: "info", icon: "bag", t: E2("Sin operaciones en 90 días.", "No purchases in 90 days.") },
   ];

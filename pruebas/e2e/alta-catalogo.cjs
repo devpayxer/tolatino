@@ -183,9 +183,9 @@ const entrarEsc = async (br, tel) => {
     ok(sql(`select count(*) from items i where i.id = ${cu} and (${VP.PRODUCTO_MERCADO_VIVO('i')})`) === '1', 'con precio lo propio también sale');
     await c2.close();
 
-    // ── 4 · Una categoría apagada (Belleza) sigue EXACTAMENTE como hoy: la lista de datos.ts y el JSON ──
+    // ── 4 · Una categoría apagada (Belleza) usa la lista de datos.ts; desde el 23 dic lo marcado son filas de su panel, no un JSON ──
     const bb = await publicarBarberia(br); negocios.push(bb.id);
-    ok(sql(`select (jsonb_array_length(category_attrs->'items') > 0)::text from businesses where id = '${bb.id}'`) === 'true' && sql(`select count(*) from items where business_id = '${bb.id}' and template_id is not null`) === '0', 'Belleza (apagada): category_attrs.items y ninguna fila de plantilla');
+    ok(sql(`select (category_attrs ? 'items')::text from businesses where id = '${bb.id}'`) === 'false' && sql(`select count(*) || '|' || count(template_id) || '|' || count(*) filter (where sell) from items where business_id = '${bb.id}'`) === '1|0|0', 'Belleza (apagada): lo marcado es una fila de su panel, sin plantilla, y sin precio no se vende; nada en el JSON');
 
     // ── 5 · Escritorio: el paso de sugeridos (otra cuenta, sin publicar) y el panel con «Pon el precio» ──
     const e = await br.newContext(ESC); await medios(e); const q = await e.newPage();
@@ -204,6 +204,7 @@ const entrarEsc = async (br, tel) => {
     if (negocios.length) { const L = negocios.map((x) => `'${x}'`).join(','); limpia(`update businesses set status = 'temp_closed' where id in (${L})`); limpia(`delete from items where business_id in (${L}) and (template_id is not null or subcategory_id is not null)`); }
     for (const x of antes.on) { const [cat, v] = x.split('='); limpia(`update categories set catalog_on = ${v === 't'} where id = '${cat}'`); }
     if (!antes.edad) limpia(`delete from catalog_age_ready where category_id = 'NEG-MERC'`);
+    limpia(`delete from catalogo_frases where template_id in (select id from service_templates where subcategory_id = any(array['${SUBS_J.join("','")}'])${antes.tpl.length ? ` and id not in (${antes.tpl.join(',')})` : ''})`); // 1146
     limpia(`delete from service_templates where subcategory_id = any(array['${SUBS_J.join("','")}'])${antes.tpl.length ? ` and id not in (${antes.tpl.join(',')})` : ''}`);
     limpia(`delete from subcategory_profiles where subcategory_id = any(array['${SUBS_J.join("','")}'])${antes.prof.length ? ` and subcategory_id not in (${antes.prof.map((x) => `'${x}'`).join(',')})` : ''}`);
     limpia(`set session_replication_role = replica; delete from catalog_families where category_id in ('NEG-SALUD', 'NEG-MERC')${antes.fam.length ? ` and category_id || '|' || key not in (${antes.fam.map((x) => `'${x}'`).join(',')})` : ''}; reset session_replication_role`);

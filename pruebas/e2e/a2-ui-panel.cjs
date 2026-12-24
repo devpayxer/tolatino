@@ -31,8 +31,8 @@ const bandera = (on) => db.query(`update feature_flags set enabled = $1 where ke
 
 /* Lo que se espía en cada pantalla: cuántos tonos se crearon, los pedidos de pantalla encendida y las conexiones en vivo. */
 const ESPIA = () => {
-  window.__tonos = 0; window.__despierta = 0;
-  const C = window.AudioContext; if (C) { const f = C.prototype.createOscillator; C.prototype.createOscillator = function () { window.__tonos++; return f.call(this); }; }
+  window.__tonos = 0; window.__despierta = 0; window.__audio = [];
+  const C = window.AudioContext; if (C) { window.AudioContext = class extends C { constructor(...a) { super(...a); window.__audio.push(this); } }; const f = C.prototype.createOscillator; C.prototype.createOscillator = function () { window.__tonos++; return f.call(this); }; }
   Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { window.__despierta++; return { release: async () => undefined }; } } });
 };
 /* El navegador que no deja sonar hasta que alguien toca (y aquí, ni así). */
@@ -183,17 +183,28 @@ const mirar = (p, ve) => p.evaluate((v) => { Object.defineProperty(document, 'vi
     const perdido = await op('order'); await dormir(1000);
     ok(await espera(() => seVe(sc, perdido.num), 17000), 'sin la conexión, pregunta cada 15 s y lo nuevo aparece');
     ok(await tonos(sc) === 0 && await enFranja(sc, /Sin conexión en vivo\. El panel se actualiza cada 15 segundos y no suena/), 'lo dice, y no suena a ciegas');
+    // Safari no deja sonar hasta que la persona toca algo (cualquier cosa): aquí toca el aire de la pantalla, sin activar nada.
+    await sc.locator('body').click({ position: { x: 3, y: 3 } });
     await tc.unroute('**/api/panel/vivo**');
     ok(await espera(() => enFranja(sc, /1 pedido espera tu respuesta/), 20000), 'al volver la conexión se pone al día');
-    ok(await espera(async () => await tonos(sc) > 0, 8000), 'y vuelve a sonar');
+    { const sono = await espera(async () => await tonos(sc) > 0, 8000); ok(sono, 'y vuelve a sonar', sono ? undefined : [await franja(sc).innerText(), await sc.evaluate(() => (window.__audio ?? []).map((x) => x.state))]); }
+    // El aparato calló el audio (una llamada, otra app) y nadie toca la pantalla: con algo esperando, vuelve solo.
+    if (await sc.evaluate(async () => { for (const x of window.__audio ?? []) await x.suspend(); return (window.__audio ?? []).length > 0; })) {
+      const callado = await tonos(sc); ok(await espera(async () => await tonos(sc) > callado, 14000), 'si el aparato calló el audio, vuelve a sonar sin tocar nada');
+    }
     await sc.close();
 
     console.log('H · Cortada con la franja puesta, se dice');
     const tq = await contexto(false, TEL.DUE);
     const sq = await pantalla(tq, `/panel/${N}/hoy`, 'se-corta'); ok(await espera(() => enFranja(sq, /espera/), 8000), 'con la franja puesta');
-    await tq.route('**/api/panel/vivo**', (r) => r.fulfill({ status: 500, body: '' }));
+    // 24 dic · En iPhone SE (WebKit) salió roja sin decir por qué: si falla, dice qué enseña la franja, cuántas veces se volvió a conectar y qué le contestaron.
+    const antesH = sq.__vivo, dicho = []; let cortadas = 0;
+    sq.on('response', (r) => { if (r.url().includes('/api/panel/vivo')) dicho.push(r.status()); });
+    sq.on('requestfailed', (r) => { if (r.url().includes('/api/panel/vivo')) dicho.push(r.failure()?.errorText ?? 'falló'); });
+    await tq.route('**/api/panel/vivo**', (r) => { cortadas++; return r.fulfill({ status: 500, body: '' }); });
     await mirar(sq, true); await sq.evaluate(() => window.dispatchEvent(new Event('online')));
-    ok(await espera(() => enFranja(sq, /Sin conexión en vivo/), 8000), '«Sin conexión en vivo… cada 15 segundos y no suena»');
+    { const dice = await espera(() => enFranja(sq, /Sin conexión en vivo/), 8000);
+      ok(dice, '«Sin conexión en vivo… cada 15 segundos y no suena»', dice ? undefined : { franja: await franja(sq).allInnerTexts(), pedidas: sq.__vivo - antesH, cortadas, dicho, url: sq.url() }); }
     await sq.close();
 
     console.log('I · 404 y navegador que bloquea');

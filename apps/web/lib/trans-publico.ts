@@ -1,7 +1,8 @@
 import "server-only";
 import { db } from "./db";
+import { enLugar } from "./encendido-pendiente";
 import { enPausa } from "./modulo-pausa";
-import { SERVICIO_VIVO } from "./visible-publico";
+import { SERVICIO_VIVO, FILTROS_A_LA_VISTA } from "./visible-publico";
 import { herramientaTrans, kindTrans, salidasDe } from "./transporte";
 import { LIC_TRANS, type Bi, type HerrTrans, type KindTrans, type SvcTrans } from "./transporte-comun";
 
@@ -12,7 +13,7 @@ import { LIC_TRANS, type Bi, type HerrTrans, type KindTrans, type SvcTrans } fro
 export type TransPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; telefono: string | null; foto: string | null; ciudad: string };
   secciones: { id: string; name: Bi }[]; servicios: SvcTrans[]; kind: KindTrans; h: Omit<HerrTrans, "salidas"> | null;
-  lic: { kind: string; titulo: Bi; numero: string | null }[]; licOk: boolean; licEnRevision: boolean; booking: boolean; cotOff: boolean;
+  lic: { kind: string; titulo: Bi; numero: string | null }[]; licOk: boolean; licEnRevision: boolean; booking: boolean; cotOff: boolean; enLugar: boolean;
   tags: string[]; zone: number | null; sinLocal: boolean; h24: boolean;
 };
 
@@ -20,7 +21,7 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
   const b = (await db().query<{ id: string; name: string; address: string | null; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; fv: string[];
     cat: string; zone: number | null; casa: boolean; ciudad: string; pro: boolean }>(
     `select b.id, b.name, b.address, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            b.modules_on as mods, b.modules_off as off, b.filter_values as fv, b.category_id as cat, b.service_radius_mi as zone, b.works_from_home as casa, ci.name as ciudad,
+            b.modules_on as mods, b.modules_off as off, ${FILTROS_A_LA_VISTA("b")} as fv, b.category_id as cat, b.service_radius_mi as zone, b.works_from_home as casa, ci.name as ciudad,
             coalesce(st.plan, 'free') = 'pro' as pro
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-TRANS" || (b.off ?? {}).svc) return null;
@@ -35,7 +36,7 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
   if (!I.rows.length) return null;
   const L = await db().query<{ kind: string; titulo: Bi; numero: string | null; status: string }>(
     `select l.kind, coalesce(nullif(l.title, '{}'::jsonb), lk.title) as titulo, l.number as numero, l.status from licenses l join license_kinds lk on lk.key = l.kind
-      where l.business_id = $1 and l.member_id is null and l.status in ('valid', 'review') order by l.sort`, [negocio]);
+      where l.business_id = $1 and l.member_id is null and (l.status = 'review' or (l.status = 'valid' and licencia_vale(l.id))) order by l.sort`, [negocio]);
   const h0 = await herramientaTrans(negocio);
   // La próxima salida con asientos de cada ruta: hoy (las que faltan) o mañana.
   let prox: Record<string, { m: number; hoy: boolean; quedan: number }> = {};
@@ -60,7 +61,7 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
     negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, telefono: b.phone, foto: b.foto, ciudad: b.ciudad },
     secciones: S.rows.filter((x) => usados.has(x.id)), servicios: I.rows.map((s) => ({ ...s, prox: prox[s.id] ?? null })), kind, h,
     lic: valid.map((x) => ({ kind: x.kind, titulo: x.titulo, numero: x.numero })), licOk, licEnRevision: !licOk && L.rows.some((x) => x.status === "review" && req.includes(x.kind)),
-    booking: b.pro && (b.mods ?? []).includes("citas") && !(b.off ?? {}).citas && licOk, cotOff: enPausa(b.off, "cot"), tags, zone: b.zone,
+    booking: b.pro && (b.mods ?? []).includes("citas") && !(b.off ?? {}).citas && licOk, cotOff: enPausa(b.off, "cot"), enLugar: enLugar("viajes"), tags, zone: b.zone,
     sinLocal: b.casa || !b.address || ["grua", "courier", "mud", "cdl"].includes(kind), h24: h24 || tags.includes("24h"),
   };
 }

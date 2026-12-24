@@ -5,9 +5,9 @@ import { centroSQL, DENTRO, PUNTO_PUBLICO, radioSQL, type Punto } from "./punto"
 import { db } from "./db";
 import { foto, slugCat } from "./directorio";
 import type { Lang } from "./idioma";
-import { NOVEDAD_CONTROL_OK, SERVICIO_BELLEZA, SERVICIO_VIVO } from "./visible-publico";
+import { NOVEDAD_CONTROL_OK, SERVICIO_BELLEZA, SERVICIO_VIVO, SUBS_A_LA_VISTA, TIENE_SUB_A_LA_VISTA, CON_FILTRO, FILTROS_A_LA_VISTA } from "./visible-publico";
 import type { Cta, Familia } from "./catalogo-sub";
-import { SIN_DESDE } from "./oficios-texto";
+import { MAS_BARATA_SQL, SIN_DESDE } from "./oficios-texto";
 
 /* Página de categoría (APP-NEG-CAT). El servidor decide: qué mosaico está elegido, qué filtros existen (solo los
    activos en filter_options), el orden y la página. La configuración sale de categories.page (+ page_admin). */
@@ -93,14 +93,15 @@ export type PedidoGrupos = { subGrupos?: string[][]; tagsOr?: string[]; sqls?: C
 export type Cond = (add: (v: unknown) => string) => string;
 export type Pedido = { punto: Punto; cat: string; sub: Regla | null; filtros: string[]; orden: Orden; pagina: number; porPagina?: number } & PedidoGrupos;
 /* C-018 · Tipo de lugar de Comida, derivado (sin columna): camión de comida (NEG-FOOD-06/07), hecho en casa (opera desde casa o «Comida casera»),
-   cafetería (49), panadería (42) y restaurante (el resto). La tarjeta lo muestra y el filtro «Tipo de lugar» lo usa: la MISMA expresión. */
+   cafetería (49), panadería (42) y restaurante (el resto). S-106 · Sale de sus especialidades a la vista; si la que lo decide no está a la vista, no se dice ninguno. La tarjeta lo muestra y el filtro «Tipo de lugar» lo usa: la MISMA expresión. */
 export const LUGARES = ["truck", "casa", "cafe", "panaderia", "restaurante"] as const;
 export type Lugar = (typeof LUGARES)[number];
 export const LUGAR_SQL = (b: string) => `case when ${b}.category_id <> 'NEG-FOOD' then null
-    when ${b}.subcategory_ids && array['NEG-FOOD-06', 'NEG-FOOD-07'] then 'truck'
-    when ${b}.operation = 'casa' or ${b}.subcategory_ids && array['NEG-FOOD-01'] then 'casa'
-    when ${b}.subcategory_ids && array['NEG-FOOD-49'] then 'cafe'
-    when ${b}.subcategory_ids && array['NEG-FOOD-42'] then 'panaderia' else 'restaurante' end`;
+    when ${TIENE_SUB_A_LA_VISTA(b, "array['NEG-FOOD-06', 'NEG-FOOD-07']")} then 'truck'
+    when ${b}.operation = 'casa' or ${TIENE_SUB_A_LA_VISTA(b, "array['NEG-FOOD-01']")} then 'casa'
+    when ${TIENE_SUB_A_LA_VISTA(b, "array['NEG-FOOD-49']")} then 'cafe'
+    when ${TIENE_SUB_A_LA_VISTA(b, "array['NEG-FOOD-42']")} then 'panaderia'
+    when ${b}.subcategory_ids && array['NEG-FOOD-01', 'NEG-FOOD-06', 'NEG-FOOD-07', 'NEG-FOOD-42', 'NEG-FOOD-49'] then null else 'restaurante' end`;
 /* La oferta viva de un negocio Pro: su Novedad «oferta» publicada, visible y de las últimas 24 horas (la misma regla que «Hoy en el barrio», lib/hoy.ts,
    que es la que la tarjeta ya mostraba). Usa business_posts_negocio_idx (business_id, status, publish_at). */
 export const OFERTA_VIVA = (p: string, id: string) => `${p}.business_id = ${id} and ${p}.kind = 'oferta' and ${p}.status = 'live' and ${p}.hidden_at is null
@@ -136,7 +137,7 @@ export function condicionClave(f: string, add: (v: unknown) => string): string {
   const envio = ENVIO.find((k) => k === f), dieta = claveDieta(f); // C-6, pieza 2
   if (envio) return CON_ENVIO(envio);
   if (dieta) return CON_PLATO_DECLARADO(add(JSON.stringify(declarado([dieta]))));
-  return `b.filter_values @> array[${add(f)}]::text[]`;
+  return CON_FILTRO("b", "@>", `array[${add(f)}]`);
 }
 
 /* Condiciones SQL de un mosaico y de los filtros. Los valores siempre van como parámetros. */
@@ -145,8 +146,8 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, p
   const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
   const s = p.sub;
   if (s) {
-    if (s.subs?.length) w.push(`b.subcategory_ids && ${add(s.subs)}::text[]`);
-    if (s.tag) w.push(`b.filter_values @> array[${add(s.tag)}]::text[]`);
+    if (s.subs?.length) w.push(TIENE_SUB_A_LA_VISTA("b", add(s.subs)));
+    if (s.tag) w.push(CON_FILTRO("b", "@>", `array[${add(s.tag)}]`));
     if (s.attr && s.value != null) w.push(`(jsonb_typeof(b.category_attrs->${add(s.attr)}) = 'array' and b.category_attrs->$${params.length} ? ${add(String(s.value))})`);
     if (s.cap_gte != null) w.push(`(b.category_attrs->>'cap' is null or (b.category_attrs->>'cap')::numeric >= ${add(s.cap_gte)})`);
     if (s.dia && /^\d{4}-\d{2}-\d{2}$/.test(s.dia)) {
@@ -168,8 +169,8 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, p
     else w.push(condicionClave(f, add));
   }
   for (const c of p.sqls ?? []) w.push(c(add));
-  if (orTags.length) w.push(`b.filter_values && ${add(orTags)}::text[]`);
-  for (const g of p.subGrupos ?? []) if (g.length) w.push(`b.subcategory_ids && ${add(g)}::text[]`);
+  if (orTags.length) w.push(CON_FILTRO("b", "&&", add(orTags)));
+  for (const g of p.subGrupos ?? []) if (g.length) w.push(TIENE_SUB_A_LA_VISTA("b", add(g)));
   if (dietas.length) { const d = declarado(dietas); w.push(d ? CON_PLATO_DECLARADO(add(JSON.stringify(d))) : "false"); } // todas en el mismo plato
   if (precios.length) w.push(`b.price_level = any(${add([...new Set(precios)])}::smallint[])`);
   if (lugares.length) w.push(`(${LUGAR_SQL("b")}) = any(${add([...new Set(lugares)])}::text[])`);
@@ -186,7 +187,7 @@ export const COLUMNAS = `b.id, b.category_id as cat, b.name, s.plan = 'pro' as p
                    case when b.geo_publico is null then null else round((st_distance(b.geo_publico, c.center) / 1609.34)::numeric, 1)::float end as mi,
                    b.service_radius_mi as radius, b.works_from_home as "fromHome", b.phone,
                    ${PUNTO_PUBLICO("b")},
-                   b.subcategory_ids as subs, b.filter_values as tags, b.category_attrs as attrs,
+                   ${SUBS_A_LA_VISTA("b")} as subs, ${FILTROS_A_LA_VISTA("b")} as tags, b.category_attrs as attrs,
                    negocio_abierto(b.id, t.t) as open,
                    coalesce(s.rating_avg, 0) * ln(s.review_count + 2) as score,
                    b.price_level as precio, (extract(year from t.t)::int - b.founded_year) as anos, ${LUGAR_SQL("b")} as lugar,
@@ -194,6 +195,8 @@ export const COLUMNAS = `b.id, b.category_id as cat, b.name, s.plan = 'pro' as p
 export const DESDE = `from businesses b join business_stats_cache s on s.business_id = b.id, c, t
              where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD("b")}
                and ${DENTRO("c.default_radius")}`;
+/* FI-1a · Fiestas: quien cancela fiestas confirmadas sale al final de su grupo (Pro o no) mientras dura su baja (lib/fiestas-vigilar.ts), sea cual sea el orden elegido. */
+const BAJA_FIESTA = (cat: string) => (cat === "NEG-FIESTA" ? "(exists (select 1 from fiesta_settings f where f.business_id = r.id and f.baja_hasta > now())), " : "");
 export const FOTO = (x: string) =>
   `(select m.url from media m where m.owner_kind = 'business' and m.owner_id = ${x}.id and m.status = 'visible' order by m.sort limit 1) as photo`;
 export const conFoto = <X extends { photo: string | null }>(x: X) => ({ ...x, photo: foto(x.photo) });
@@ -214,14 +217,14 @@ export const conFotos = <X extends ConFotosJ>({ fotos_j, ...x }: X) => {
 /* C-018 · Lo de la tarjeta que sale de otras tablas, en UNA subconsulta por negocio de la página (después del límite, como FOTOS; nunca una consulta
    por tarjeta). «desde $N» usa items_biz_idx (Belleza y Auto); el perfil de la principal, la llave de subcategory_profiles; «llega hoy», la llave de trade_settings; la oferta, business_posts_negocio_idx. */
 /* «desde» de Auto: la misma regla que la ficha (lib/oficios-texto.ts desdeDe): fuera lo que se cotiza, por hora, planes, grúa y emergencia; el lavado
-   cuenta con su precio del tamaño chico (svc_attrs.sz[0]). El perfil es el de la PRIMERA subcategoría VIVA en el orden de subcategory_ids (como la ficha),
+   cuenta con su precio del tamaño chico (svc_attrs.sz[0]); con opciones, la combinación más barata (MAS_BARATA_SQL), también en Belleza. El perfil es el de la PRIMERA subcategoría VIVA en el orden de subcategory_ids (como la ficha),
    en toda categoría con la experiencia encendida (categories.catalog_on, CA-2b; una lectura por su llave primaria). */
 const SIN_DESDE_SQL = `array[${SIN_DESDE.map((k) => `'${k}'`).join(", ")}]::text[]`;
 export const EXTRAS = (x: string) =>
-  `case when ${x}.cat = 'NEG-BELL' then (select min(i.price_cents) from items i where i.business_id = ${x}.id and ${SERVICIO_BELLEZA("i")}
-                                            and not i.is_extra and i.price_cents > 0)
-        when ${x}.cat = 'NEG-AUTO' then (select min(d.c) from (select case when i.svc_kind = 'lav' and jsonb_typeof(i.svc_attrs->'sz') = 'array' then (i.svc_attrs->'sz'->>0)::int else i.price_cents end as c
-                                           from items i where i.business_id = ${x}.id and ${SERVICIO_VIVO("i")} and coalesce(i.svc_kind, 'fijo') <> all(${SIN_DESDE_SQL})) d where d.c > 0) end as "desdeCents",
+  `case when ${x}.cat = 'NEG-BELL' then (select min(d.c) from (select i.price_cents + ${MAS_BARATA_SQL("i")} as c from items i where i.business_id = ${x}.id and ${SERVICIO_BELLEZA("i")}
+                                            and not i.is_extra and i.price_cents > 0) d where d.c > 0)
+        when ${x}.cat = 'NEG-AUTO' then (select min(d.c + d.o) from (select case when i.svc_kind = 'lav' and jsonb_typeof(i.svc_attrs->'sz') = 'array' then (i.svc_attrs->'sz'->>0)::int else i.price_cents end as c, ${MAS_BARATA_SQL("i")} as o
+                                           from items i where i.business_id = ${x}.id and ${SERVICIO_VIVO("i")} and coalesce(i.svc_kind, 'fijo') <> all(${SIN_DESDE_SQL})) d where d.c > 0 and d.c + d.o > 0) end as "desdeCents",
    case when (select k.catalog_on from categories k where k.id = ${x}.cat) then (select case when p.subcategory_id is not null then jsonb_build_object('cta', p.cta, 'familia', p.family, 'cita', (select 'citas' = any(bb.modules_on) and coalesce(bb.modules_off->'citas', 'null'::jsonb) in ('null'::jsonb, 'false'::jsonb) from businesses bb where bb.id = ${x}.id)) end
                                            from unnest(${x}.subs) with ordinality u(id, n) join subcategorias_vivas sv on sv.id = u.id
                                            left join subcategory_profiles p on p.subcategory_id = sv.id order by u.n limit 1) end as "perfilSub",
@@ -259,14 +262,14 @@ export async function resultados(p: Pedido): Promise<{ items: Resultado[]; total
   params.push(pagina * n);
   const off = `$${params.length}`;
   // Pro primero siempre (prototipo negVals). En «Relevancia» los Pro rotan cada día para repartir la vitrina.
-  const orden = {
+  const orden = BAJA_FIESTA(p.cat) + {
     rel: `case when pro then mod(rn - mod(dia, greatest(npro, 1)) + npro, greatest(npro, 1)) end, score desc, id`,
     near: `mi asc nulls last, id`,
     top: `rating desc nulls last, id`,
     rev: `reviews desc, id`,
   }[p.orden];
   const r = await db().query<Resultado & ConFotosJ & { total: string }>(
-    // nosemgrep: tolatino-sql-con-texto-interpolado — condiciones() solo pone $n; el orden sale de un mapa fijo; CTE validado; offset como $n
+    // nosemgrep: tolatino-sql-con-texto-interpolado — condiciones() solo pone $n; BAJA_FIESTA es un texto fijo; el orden sale de un mapa fijo; CTE validado; offset como $n
     `${CTE(p.punto)},
           base as (select ${COLUMNAS} ${DESDE} and b.category_id = $2${extra}),
           r as (
@@ -326,7 +329,7 @@ export async function cifras(p: Punto, cat: string, tag: string) {
   const r = await db().query<{ total: number; abiertos: number; con: number }>(
     `${CTE(p)}
      select count(*)::int as total, (count(*) filter (where negocio_abierto(b.id, t.t)))::int as abiertos,
-            (count(*) filter (where b.filter_values @> array[$3]::text[]))::int as con
+            (count(*) filter (where ${CON_FILTRO("b", "@>", "array[$3]")}))::int as con
        from businesses b, c, t where b.city_id = $1 and b.category_id = $2 and b.status = 'active' and ${DENTRO("c.default_radius")}`,
     [p.ciudad, cat, tag],
   );

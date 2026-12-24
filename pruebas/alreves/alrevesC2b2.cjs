@@ -16,6 +16,8 @@ const casos = [
   [L, OT, 'export const MEDIDA_RE = /^[0-9]{3}\\/[0-9]{2}R[0-9]{2}$/;', 'export const MEDIDA_RE = /^.{3,20}$/;'], // una medida que la base no acepta
   [L, V, '  if (medida === false) return no(', '  if (medida === null) return no('], // lo que no es medida pasa
   [L, V, 'where id = $1::uuid and user_id = $2 and removed_at is null`, [veh.id, userId, medida]', 'where id = $1::uuid and removed_at is null`, [veh.id, userId, medida]'], // la medida en el vehículo de otro
+  [L, V, 'from user_vehicles where user_id = $1 and removed_at is null and ($2::uuid is null or id = $2::uuid)', 'from user_vehicles where removed_at is null and ($2::uuid is null or id = $2::uuid)'], // el carro de otra persona
+  [L, V, 'from service_requests where user_id = $1 and number = $2`, [userId, String(f.pre)]', 'from service_requests where number = $2 and $1::text is not null`, [userId, String(f.pre)]'], // AUT-16 · la cotización de otra persona
   [L, V, '[veh.id, userId, medida]', '[String(f.veh ?? veh.id), userId, medida]'], // el vehículo lo dice la pantalla
   [L, V, '...(calc.u === "goma" && medida ? { medida } : {}),', '...(medida ? { medida } : {}),'], // la medida en un servicio que no es por llanta
   [L, V, '  if (s.a?.pm && !conPre) return PM;\n', ''], // un servicio pm se reserva directo

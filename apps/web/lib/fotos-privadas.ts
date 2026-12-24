@@ -119,21 +119,27 @@ export type PermisoFoto =
    appointment / trip → la operación · line → la línea del pedido del mercado, o la de un encargo
    (P-2: el negocio, hasta 30 días después de terminar; el equipo nunca: sin operación no hay caso que la abra) · estimate_line → la línea del estimado · help → la ayuda ·
    request → la solicitud (quien la pidió, siempre) y cada negocio cuyo destino sigue vivo (DESTINO_VIVO) · user → todavía de quien la subió, o el
-   daño de una renta (rentals.damage_photo). Todas por llave primaria o índice (owner_id numérico → bigint; rentals_dano_foto_idx de 0197): una
+   daño de una renta (rentals.damage_photo) · la del lugar cuando el negocio no pudo entrar (operations.details.ausencia, 0766). Todas por llave primaria o índice (owner_id numérico → bigint; rentals_dano_foto_idx de 0197): una
    pasada, sin N+1. */
 /* «Destino vivo» de una solicitud (C-2a, 19 dic), en UN solo lugar: lo leen el detalle y la lista «Respondidas» del panel (lib/solicitudes.ts), el
    cierre del equipo (app/admin/acciones-cotizaciones.ts) y las fotos de la solicitud (aquí). Con alias t = request_targets y r = service_requests.
    Vivo es: el aviso sin responder dentro de su plazo (respond_by); la respuesta de una cotización o un pre-estimado («rng», «hay que verlo») mientras
    su precio vale (valid_until); la de una pieza («ten», «con») mientras vale su precio (reply.hasta); y el elegido (su cita, su apartado o la
-   urgencia que tomó). Con esa misma condición salen lo de la persona, su placa y su VIN, y sus fotos. */
+   urgencia que tomó) mientras ese trabajo no se rechazó, canceló ni venció sin respuesta (S-103): lo leen también las urgencias y los avisos guardados
+   (lib/solicitud-cerrada.ts). Con esa misma condición salen lo de la persona, su placa y su VIN, y sus fotos. */
 export const DESTINO_VIVO = `((t.status = 'sent' and r.status in ('sent', 'answered') and r.respond_by > now())
   or (t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now())
   or (t.status in ('ten', 'con') and r.status = 'answered' and (t.reply->>'hasta')::timestamptz > now())
-  or t.status in ('used', 'taken'))`;
+  or (t.status in ('used', 'taken') and not exists (select 1 from operations ov where ov.id = r.operation_id
+       and (ov.status in ('declined', 'cancelled') or (ov.status = 'expired' and ov.status_detail is distinct from 'sinmarcar')))))`;
+/* Las fotos de un reporte de seguridad no las ve el negocio: la misma regla de lib/ayuda-estafa.ts › esReservada, en la base. Con alias h = help_requests. */
+export const RESERVADA_SQL = `(h.reason in ('ver', 'mudar', 'inseguro', 'cuidado') or (h.reason = 'cobro' and exists (select 1 from businesses bz join operations oz on oz.id = h.operation_id where bz.id = h.business_id and bz.category_id = 'NEG-FE' and oz.kind in ('visit', 'enrollment'))))`;
 /* P-2b · La foto de «llegó mal» en la ayuda de un encargo de comida: el negocio la ve mientras la ayuda sigue y hasta 30 días después de resolverse (o de su
-   respuesta, si nadie la siguió). Las demás ayudas, como siempre. Con alias h = help_requests. La usan la ruta de la foto y el detalle del panel. */
-export const FOTO_AYUDA_NEGOCIO = `(not exists (select 1 from operation_encargos ec join operations oc on oc.id = ec.operation_id where ec.operation_id = h.operation_id and oc.kind = 'order')
+   respuesta, si nadie la siguió). La de un reporte de seguridad, nunca. Las demás ayudas, como siempre. Con alias h = help_requests. La usan la ruta de la foto y el detalle del panel. */
+export const FOTO_AYUDA_NEGOCIO = `not ${RESERVADA_SQL} and (not exists (select 1 from operation_encargos ec join operations oc on oc.id = ec.operation_id where ec.operation_id = h.operation_id and oc.kind = 'order')
   or coalesce(h.resolved_at, case when h.status = 'answered' then h.reply_at end, now()) > now() - interval '30 days')`;
+/* La foto del lugar de una urgencia que se cayó: se ve mientras sale en su lista (lib/urgencia-reclamo.ts); con un caso abierto de esa visita, por el caso. */
+const FOTO_LUGAR = `(t.fell_why = 'not_there' and t.fell_at > now() - interval '7 days')`;
 const LADOS = `
   m as (select x.id, x.owner_kind, x.uploaded_by, x.var_widths, case when x.owner_id ~ '^[0-9]{1,18}$' then x.owner_id::bigint end as nid
           from media x where x.id = $1::uuid and x.private and x.status = 'visible' and x.purged_at is null and x.url = '/api/medios/privada/' || $1::text),
@@ -144,6 +150,8 @@ const LADOS = `
     union all select o.user_id, o.business_id, o.id from m join estimate_lines e on m.owner_kind = 'estimate_line' and e.id = m.nid join operations o on o.id = e.operation_id
     union all select h.user_id, case when ${FOTO_AYUDA_NEGOCIO} then h.business_id end, h.operation_id from m join help_requests h on m.owner_kind = 'help' and h.id = m.nid
     union all select r.user_id, r.business_id, r.operation_id from m join rentals r on m.owner_kind = 'user' and r.damage_photo = m.id
+    union all select null::uuid, case when ${FOTO_LUGAR} then t.business_id end, t.fell_op from m join request_targets t on m.owner_kind = 'user' and t.reply_photo = m.id
+    union all select o.user_id, o.business_id, o.id from m join operations o on m.owner_kind = 'user' and o.details ? 'ausencia' and o.details #>> '{ausencia,foto}' = m.id::text
     union all select r.user_id, null::text, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid
     union all select null::uuid, t.business_id, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid join request_targets t on t.request_id = r.id
       where ${DESTINO_VIVO})`;
@@ -173,6 +181,11 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
       where x.id = $1::uuid and r.mode in ('pq', 'pz', 'tr')`, [id])).rows[0];
   if (S) return !e.ciudades.length || e.ciudades.includes(S.ciudad)
     ? { ok: true, por: "equipo", ...base, caso: { cola: "cot", ciudad: S.ciudad, kind: "service_request", ref: S.ref, salud: false }, staff: e.id }
+    : { ok: false };
+  // 24 dic · La foto del lugar con la que un negocio contesta «no había nadie» (request_targets.reply_photo): la ve el equipo de Colas de esa ciudad.
+  const P = (await q.query<{ ref: string; ciudad: string }>(`select r.id::text as ref, r.city_id as ciudad from request_targets t join service_requests r on r.id = t.request_id where t.reply_photo = $1::uuid and ${FOTO_LUGAR} and not (t.business_id = any(sus_negocios($2::uuid)))`, [id, e.id])).rows[0];
+  if (P) return !e.ciudades.length || e.ciudades.includes(P.ciudad)
+    ? { ok: true, por: "equipo", ...base, caso: { cola: "cot", ciudad: P.ciudad, kind: "service_request", ref: P.ref, salud: false }, staff: e.id }
     : { ok: false };
   const C = (await q.query<CasoFoto>(
     `with ${LADOS}
@@ -293,8 +306,9 @@ export async function moverAPrivada(f: { id: string; url: string; status: string
   const publica = /^\/medios\/n\/[0-9a-f-]{36}\.jpg$/.test(vieja) ? vieja.slice("/medios/".length) : null;
   let hubo = false;
   if (f.status === "visible" && publica) {
-    try { await guardarObjeto(llavePrivada(f.id), await leerObjeto(publica), "image/jpeg"); hubo = true; }
-    catch (e) { if (!/^almacenamiento 404\b/.test(String((e as Error)?.message ?? e))) throw e; }
+    // Seguridad · S-84 · Si ya no está en su dirección pública, de su copia privada.
+    const datos = (await leerSiHay(publica)) ?? (await (await import("./archivo-publico")).leerMovida(publica));
+    if (datos) { await guardarObjeto(llavePrivada(f.id), datos, "image/jpeg"); hubo = true; }
   }
   const c = await db().connect();
   try {

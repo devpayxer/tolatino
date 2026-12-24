@@ -4,6 +4,7 @@ import { cacheConAviso } from "./cache-aviso";
 import { BLOQUES, normalizarBloques, type BloqueHome } from "./cms-home";
 import { db, tx } from "./db";
 import { olvidarCadenas } from "./cms";
+import { fechaHoraReal, NO_EXISTE } from "./fecha-real";
 
 /* 9f · Super Admin › Textos y páginas › Cadenas, Rótulos por categoría y Home por ciudad (fase9-apertura.md §4 9f). Todo cambio lleva autor y motivo, queda en
    la versión de la cadena (la escribe la base: cms_string_versions, solo inserción) y en la auditoría, en la MISMA transacción. Las respuestas van en los
@@ -261,6 +262,7 @@ export async function crearAnuncio(s: Staff, ciudad: string, audiencia: string, 
   if (!E || !N) return mal("El anuncio lleva los dos idiomas.", "The announcement needs both languages.");
   if (audiencia !== "todos" && audiencia !== "vecinos" && audiencia !== "negocios") return mal("Elige a quién le sale.", "Choose who sees it.");
   if (!FECHA.test(desde) || !FECHA.test(hasta)) return mal("Las fechas van como AAAA-MM-DD HH:MM, en la hora de la ciudad.", "Dates go as YYYY-MM-DD HH:MM, in the city time.");
+  if (!fechaHoraReal(desde) || !fechaHoraReal(hasta)) return mal(NO_EXISTE.es, NO_EXISTE.en);
   if (m.length < 3) return mal("Escribe el motivo: queda en el historial.", "Write the reason: it goes in the history.");
   try {
     const r = await tx(async (c) => {

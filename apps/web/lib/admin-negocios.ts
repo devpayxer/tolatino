@@ -18,6 +18,7 @@ import { licenciasTodas } from "./licencias";
 import { telefonoBonito } from "./panel";
 import { esSuNegocio } from "./su-persona";
 import { opcionesEspecialidades } from "./admin-especialidades";
+import { telTapado } from "./nombre-equipo";
 
 /* ADM-NEG · Negocios: lista con filtros y el 360° de un negocio. Todo acotado a las ciudades de la persona
    (staff_members.cities; vacío = todas). 9n-3: paginado POR CURSOR (de a 14; el cursor es la llave de orden de la última fila, sin OFFSET ni tope de
@@ -51,10 +52,10 @@ const LLAVE_SQL: Record<string, string> = {
   pro: `(case when coalesce(s.plan, 'free') = 'pro' then '0' else '1' end) || lpad((999999 - least(999998, coalesce(s.review_count, -1) + 1))::text, 6, '0')`,
   top: `lpad((99999999 - least(99999998, floor(coalesce(s.rating_avg, 0) * 1000)::bigint + coalesce(s.review_count, 0)))::text, 8, '0')`,
   new: `lpad((9999999999 - extract(epoch from b.created_at)::bigint)::text, 10, '0')`,
-  rep: `lpad((99999 - least(99999, (select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue = 'medios')))::text, 5, '0')`,
+  rep: `lpad((99999 - least(99999, (select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue in ('medios', 'repNeg'))))::text, 5, '0')`,
   weak: `lpad(coalesce(s.profile_strength, 0)::text, 3, '0')`,
 };
-const REPORTES_SQL = `(select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue = 'medios')`;
+const REPORTES_SQL = `(select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue in ('medios', 'repNeg'))`;
 
 /* Los filtros (ciudades de la persona, búsqueda, categoría, plan, estado y «más») como condiciones SQL; `wCat` es lo mismo sin la categoría (para contar las pestañas). */
 function armarFiltros(s: Staff, f: FiltrosNeg) {
@@ -82,7 +83,7 @@ function armarFiltros(s: Staff, f: FiltrosNeg) {
   if (f.mas.includes("inact")) w.push("not exists (select 1 from operations o where o.business_id = b.id and o.kind in ('order', 'market_order', 'hold', 'appointment', 'party', 'private_event', 'table', 'night', 'trip', 'enrollment', 'visit', 'tickets', 'rental', 'plan') and o.sent_at > now() - interval '30 days') and coalesce(b.updated_at, b.created_at) < now() - interval '30 days'");
   if (f.mas.includes("stripe")) w.push("exists (select 1 from negocio_cuenta_cobro(b.id) z where z.cobra)");
   if (f.mas.includes("nostripe")) w.push("coalesce(s.plan, 'free') = 'pro' and not exists (select 1 from negocio_cuenta_cobro(b.id) z where z.cobra)");
-  if (f.mas.includes("lic")) w.push("exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and l.kind <> 'inspeccion_sin_programa')");
+  if (f.mas.includes("lic")) w.push("exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and l.kind <> 'inspeccion_sin_programa' and licencia_vale(l.id))");
   const whereCat = wCat.join(" and ");
   if (f.cat) add("b.category_id = $1", f.cat);
   return { w, p, wCat, pCat, whereCat };
@@ -98,10 +99,11 @@ export async function listaNegocios(s: Staff, f: FiltrosNeg) {
   if (cur !== null) { pc.push(cur); wl.push(`${llave} > $${pc.length}`); }
   const whereLista = wl.join(" and ");
   const [filas, total, cats, cab] = await Promise.all([
-    db().query<{ sk: string; id: string; name: string; cat: string; cat_id: string; subs: string | null; plan: string; trial: boolean; verified: boolean; rating: number | null; reviews: number; perfil: number; estado: string; cover: string | null }>(
+    db().query<{ sk: string; id: string; name: string; cat: string; cat_en: string; cat_id: string; subs: string | null; subs_en: string | null; plan: string; trial: boolean; verified: boolean; rating: number | null; reviews: number; perfil: number; estado: string; cover: string | null }>(
       // nosemgrep: tolatino-sql-con-texto-interpolado — armarFiltros() solo pone condiciones fijas con $n; la llave sale de LLAVE_SQL (mapa fijo)
       `select ${llave} as sk, b.id, b.name, c.name->>'es' as cat, b.category_id as cat_id,
               (select string_agg(sc.name->>'es', ', ' order by array_position(b.subcategory_ids, sc.id)) from subcategories sc where sc.id = any(b.subcategory_ids[1:2])) as subs,
+            (select string_agg(coalesce(sc.name->>'en', sc.name->>'es'), ', ' order by array_position(b.subcategory_ids, sc.id)) from subcategories sc where sc.id = any(b.subcategory_ids[1:2])) as subs_en, coalesce(c.name->>'en', c.name->>'es') as cat_en,
               coalesce(s.plan,'free') as plan, coalesce((b.category_attrs->'onb'->'trial'->>'until')::timestamptz > now(), false) as trial,
               coalesce(s.verified, false) as verified, s.rating_avg::float as rating, coalesce(s.review_count, 0) as reviews, coalesce(s.profile_strength, 0) as perfil,
               ${ESTADO_SQL} as estado,
@@ -133,7 +135,7 @@ export async function negociosCsv(s: Staff, f: FiltrosNeg): Promise<{ csv: strin
             coalesce(s.review_count, 0) as reviews, coalesce(s.profile_strength, 0) as perfil, ${ESTADO_SQL} as estado,
             (select count(*)::int from operations o where o.business_id = b.id and o.kind in ('order', 'market_order', 'hold', 'appointment', 'party', 'private_event', 'table', 'night', 'trip', 'enrollment', 'visit', 'tickets', 'rental', 'plan') and o.sent_at > now() - interval '30 days' and not o.is_test) as pedidos30,
             exists (select 1 from negocio_cuenta_cobro(b.id) z where z.cobra) as stripe,
-            exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and l.kind <> 'inspeccion_sin_programa') as licencia, to_char(b.created_at, 'YYYY-MM-DD') as creado
+            exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and l.kind <> 'inspeccion_sin_programa' and licencia_vale(l.id)) as licencia, to_char(b.created_at, 'YYYY-MM-DD') as creado
        from businesses b join categories c on c.id = b.category_id join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id
       where ${w.join(" and ")} order by b.city_id, b.name, b.id limit ${CSV_MAX}`, p);
   const cab = ["id", "negocio", "ciudad", "categoria", "plan", "verificado", "calificacion", "resenas", "perfil_pct", "estado", "pedidos_30d", "cobros_stripe", "licencia_verificada", "creado"];
@@ -145,8 +147,8 @@ export async function negociosCsv(s: Staff, f: FiltrosNeg): Promise<{ csv: strin
 export async function negocio360(s: Staff, id: string) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id.length > 80) return null;
   const b = (await db().query<{
-    id: string; name: string; cat: string; cat_id: string; city: string; ciudad: string; subs: string | null; status: string; estado: string;
-    status_reason: string | null; status_at: string | null; temp_until: string | null; temp_reason: string | null; closed_today: boolean;
+    id: string; name: string; cat: string; cat_en: string; cat_id: string; city: string; ciudad: string; subs: string | null; subs_en: string | null; status: string; estado: string;
+    status_reason: string | null; causa: string | null; status_at: string | null; temp_until: string | null; temp_reason: string | null; closed_today: boolean;
     phone: string | null; address: string | null; email: string | null; about: { es: string; en: string } | null; amen: string[]; logo: string | null;
     created: string; updated: string; plan: string; verified: boolean; rating: number | null; reviews: number; perfil: number; origin: string;
     owner_id: string | null; owner: string | null; owner_phone: string | null; trial_until: string | null; trial_days: number | null;
@@ -156,7 +158,8 @@ export async function negocio360(s: Staff, id: string) {
   }>(
     `select b.id, b.name, c.name->>'es' as cat, b.category_id as cat_id, b.city_id as city, ci.name as ciudad,
             (select string_agg(sc.name->>'es', ', ' order by array_position(b.subcategory_ids, sc.id)) from subcategories sc where sc.id = any(b.subcategory_ids[1:2])) as subs,
-            b.status, ${ESTADO_SQL} as estado, b.status_reason, b.status_at, b.temp_closed_until as temp_until, b.temp_closed_reason as temp_reason,
+            (select string_agg(coalesce(sc.name->>'en', sc.name->>'es'), ', ' order by array_position(b.subcategory_ids, sc.id)) from subcategories sc where sc.id = any(b.subcategory_ids[1:2])) as subs_en, coalesce(c.name->>'en', c.name->>'es') as cat_en,
+            b.status, b.hidden_cause as causa, ${ESTADO_SQL} as estado, b.status_reason, b.status_at, b.temp_closed_until as temp_until, b.temp_closed_reason as temp_reason,
             coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as closed_today,
             b.phone, b.address, b.email, b.about, b.amenities as amen, b.logo_url as logo, b.created_at as created, b.updated_at as updated,
             coalesce(s.plan,'free') as plan, coalesce(s.verified,false) as verified, s.rating_avg::float as rating, coalesce(s.review_count,0) as reviews,
@@ -180,11 +183,11 @@ export async function negocio360(s: Staff, id: string) {
       `select id, url, status, removed_reason, removed_note, sort from media where owner_kind = 'business' and owner_id = $1
          and (status = 'visible' or removed_reason = 'admin') order by status = 'visible' desc, sort, created_at`, [id]),
     db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [id]),
-    db().query<{ id: string; kind: string; status: string; name: string; role: { es: string } | null; since: number | null; phone: string | null; show: boolean; hidden: boolean; hidden_reason: string | null;
+    db().query<{ id: string; kind: string; status: string; name: string; role: { es: string } | null; since: number | null; phone: string | null; show: boolean; hidden: boolean; hidden_reason: string | null; causa: string | null;
       panel: boolean; panel_off: string | null; seat: number | null; cauto: boolean | null; cdep: number | null }>(
-      `select id, kind, status, chair_seat as seat, chair_auto as cauto, chair_deposit_cents as cdep, display_name as name, role, since_year as since, phone, show_on_page as show, hidden_by_admin is not null as hidden, hidden_reason,
+      `select id, kind, status, chair_seat as seat, chair_auto as cauto, chair_deposit_cents as cdep, display_name as name, role, since_year as since, ${telTapado("m")} as phone, show_on_page as show, hidden_by_admin is not null as hidden, hidden_reason, hidden_cause as causa,
               (user_id is not null and cardinality(panel_access) > 0) as panel, panel_off_reason as panel_off
-         from business_members where business_id = $1 and status <> 'removed' order by (kind = 'owner') desc, sort, id`, [id]),
+         from business_members m where business_id = $1 and status <> 'removed' order by (kind = 'owner') desc, sort, id`, [id]),
     db().query<{ text: string; quien: string | null; at: string }>(
       `select n.text, u.first_name as quien, n.at from admin_notes n left join users u on u.id = n.by_staff where n.target_kind = 'business' and n.target_id = $1 order by n.at desc limit 20`, [id]),
     db().query<{ action: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null; actor_kind: string }>(
@@ -205,11 +208,16 @@ export async function negocio360(s: Staff, id: string) {
               (select string_agg(v.label || ' ' || v.stock_left, ' · ' order by v.sort) from item_variants v where v.item_id = i.id and v.removed_at is null) as tallas
          from items i left join item_sections s on s.id = i.section_id where i.business_id = $1 and i.module in ('menu', 'svc', 'shop') and i.removed_at is null order by i.module, s.sort, i.sort, i.id`, [id]),
     // Pedidos en línea de este mes (mes de la ciudad): los que cuentan para el techo Free y todos.
-    db().query<{ off: Record<string, { reason: string; at: string }>; mes: number; free: number; cap: number | null; rmes: number; rpend: number; rsv: boolean }>(
+    db().query<{ off: Record<string, { reason: string; at: string }>; mes: number; free: number; cap: number | null; rmes: number; rpend: number; rsv: boolean; fon: boolean; fviva: number; fhoy: number; fsent: number; fsal: number }>(
       `select b.modules_off as off,
               (select count(*)::int from operations o where o.business_id = b.id and o.kind = 'order' and o.sent_at >= date_trunc('month', now() at time zone c.timezone) at time zone c.timezone) as mes,
               (select count(*)::int from operations o where o.business_id = b.id and o.kind = 'table' and o.sent_at >= date_trunc('month', now() at time zone c.timezone) at time zone c.timezone) as rmes,
               (select count(*)::int from operations o where o.business_id = b.id and o.kind = 'table' and o.status = 'pending') as rpend, 'rsv' = any(b.modules_on) as rsv,
+              coalesce((select r.queue_on from reservation_settings r where r.business_id = b.id), false) as fon,
+              (select count(*)::int from walkin_queue q where q.business_id = b.id and q.status in ('waiting', 'called', 'coming')) as fviva,
+              (select count(*)::int from walkin_queue q where q.business_id = b.id and q.joined_at >= date_trunc('day', now() at time zone c.timezone) at time zone c.timezone) as fhoy,
+              (select count(*)::int from walkin_queue q where q.business_id = b.id and q.status = 'seated' and q.joined_at >= date_trunc('day', now() at time zone c.timezone) at time zone c.timezone) as fsent,
+              (select count(*)::int from walkin_queue q where q.business_id = b.id and q.status in ('left', 'removed') and q.joined_at >= date_trunc('day', now() at time zone c.timezone) at time zone c.timezone) as fsal,
               (select count(*)::int from operations o where o.business_id = b.id and o.kind = 'order' and o.free_quota_month = to_char(now() at time zone c.timezone, 'YYYY-MM')) as free,
               cfg_int('free_ops_cap') as cap
          from businesses b join cities c on c.id = b.city_id where b.id = $1`, [id]),
@@ -224,7 +232,7 @@ export async function negocio360(s: Staff, id: string) {
   return {
     fuerza: fz,
     ...b, phone: telefonoBonito(b.phone), owner_phone: telefonoBonito(b.owner_phone), trial: tr && tr.on ? tr : null,
-    fotos: fotos.rows, horas: dias, equipo: equipo.rows.map((m) => ({ ...m, phone: telefonoBonito(m.phone) })), notas: notas.rows, historial: historial.rows,
+    fotos: fotos.rows, horas: dias, equipo: equipo.rows, notas: notas.rows, historial: historial.rows,
     casos: casos.rows, sello: sello.rows[0] ?? null, licencias: lic, cifras: cifras.rows[0] ?? { v30: 0, c30: 0 },
     menu: menu.rows.filter((x) => x.module === 'menu'), servicios: menu.rows.filter((x) => x.module === 'svc' && x.k !== 'renta' && x.k !== 'venta' && x.k !== 'auto'), productos: menu.rows.filter((x) => x.module === 'shop'), modsOff: mods.rows[0]?.off ?? {}, pedidosMes: mods.rows[0]?.mes ?? 0, pedidosFree: mods.rows[0]?.free ?? 0, pedidosCap: mods.rows[0]?.cap ?? 10,
     // CA-3 · El tipo de negocio (las 9 categorías con tipos): el que vale, el de sus subcategorías, el forzado y los tipos encendidos de su categoría.
@@ -290,13 +298,17 @@ export async function negocio360(s: Staff, id: string) {
       // La semana anunciada (quién toca), en solo lectura.
       const semana = h.noches.flatMap((n) => { const p = S.get(n.fecha); return p ? [{ fecha: n.fecha, abre: n.abre, artista: p.artista, nota: p.nota, fijo: p.fijo, evento: !!p.href }] : []; });
       return { semana, resumen: resumenNoche(h, true), kind: h.kind, forzado: h.forzado, hist: H.map((p) => ({ t: postTexto(p.field, p.value, true), at: p.at, quien: p.quien })) }; })() : null,
-    herramientaFiesta: b.cat_id === "NEG-FIESTA" ? await (async () => { const h = await herramientaFiesta(id); return h ? { resumen: resumenFiesta(h, true) } : null; })() : null,
+    confianzaHogar: b.cat_id === "NEG-HOGAR" ? await (await import("./confianza")).confianzaPanel(id) : null, // H-3 · lo que declara y su garantía
+    herramientaFiesta: b.cat_id === "NEG-FIESTA" ? await (async () => { const h = await herramientaFiesta(id); return h ? { resumen: resumenFiesta(h, true, !(await (await import("./cuenta-activa")).cuentaActiva(id))) } : null; })() : null,
     herramientaSP: b.cat_id === "NEG-SALUD" || b.cat_id === "NEG-PRO" ? await (async () => { const h = await herramientaSP(id, b.cat_id === "NEG-SALUD" ? "salud" : "pro"); return h ? { resumen: resumenSP(h, true, { ok: lic.filter((l) => l.status === "valid").length, rev: lic.filter((l) => l.status === "review").length }), gov: h.rubro === "pro" ? h.gov : [], acepta: h.rubro === "salud" && h.ins.length ? aceptaTexto(h, true) : null } : null; })() : null,
     rsvMes: mods.rows[0]?.rmes ?? 0, rsvPend: mods.rows[0]?.rpend ?? 0, rsvOn: !!mods.rows[0]?.rsv,
+    filaOn: !!mods.rows[0]?.fon, filaViva: mods.rows[0]?.fviva ?? 0, filaHoy: mods.rows[0]?.fhoy ?? 0, filaSent: mods.rows[0]?.fsent ?? 0, filaSal: mods.rows[0]?.fsal ?? 0, // C-11a · la fila de hoy: cuántos, nunca quiénes
     // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Su propio negocio (su persona es la dueña o es de su equipo con algo del panel): sin
     // ningún permiso y el candado arriba (hacer() lo exige en cada acción). Guardián equipoNoActuaSobreSuNegocio.
     puede: suyo ? { editar: false, retirar: false, cerrar: false, destacar: false } : { editar: s.puede("neg", "editar"), retirar: s.puede("neg", "retirar"), cerrar: s.puede("neg", "retirar") && s.role === "admin", destacar: s.puede("mkt", "editar") },
     suyo,
+    // IV (POR-6) · ¿rige ya lo que pide de depósito? Sin cuenta de cobro activa espera, y el 360° lo dice.
+    cobraActiva: await (await import("./cuenta-activa")).cuentaActiva(id),
     // A6 · Especialidades (subcategorías): la lista ordenada, las que se pueden elegir y qué trae cada una (perfil y servicios del negocio ligados).
     esp: await opcionesEspecialidades(b.id, b.cat_id),
     // Contenido · reseñas (las 8 más recientes, visibles u ocultas; el caso abierto si alguien la reportó).
@@ -305,6 +317,7 @@ export async function negocio360(s: Staff, id: string) {
               r.reply is not null as reply, r.status, r.hidden_reason,
               (select q.id::text from queue_items q where q.queue = 'rep' and q.subject_kind = 'review' and q.subject_id = r.id::text and q.status = 'open' limit 1) as caso
          from reviews r join users u on u.id = r.user_id where r.business_id = $1 and r.status <> 'removed' order by r.id desc limit 8`, [b.id])).rows,
+    videos: await (await import("./video-negocio")).videosDe360(id),
     // Contenido · novedades (hasta 20: primero las que no quitó el dueño, con su estado y votos).
     novedades: (await db().query<{ id: string; kind: string; title: string; body: string; st: string; hidden_reason: string | null; up: number; dn: number; h: number }>(
       `select p.id::text, p.kind, p.title, p.body, p.hidden_reason,

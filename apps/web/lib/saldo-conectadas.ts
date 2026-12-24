@@ -35,6 +35,7 @@ export async function cuentasAMirar(o: Opc = {}): Promise<Cuenta[]> {
                 union select business_id from event_settlement_reversals where created_at > now() - make_interval(days => $1::int)
                 union select business_id from disputes where created_at > now() - make_interval(days => $1::int) and business_id is not null),
           c as (select a.stripe_account_id as acct, a.business_id as biz from stripe_accounts a where a.business_id in (select biz from b)
+                union select h.stripe_account_id, h.business_id from stripe_accounts_past h where h.restored_at is null and h.business_id in (select biz from b)
                 union select m.stripe_account_id, m.business_id from member_payout_accounts m where m.business_id in (select biz from b)
                 union select x.acct, x.biz from (select split_part(al.subject_id, ':', 2) as acct, al.business_id as biz from money_alerts al
                                                    where al.kind = 'connected_negative' and ${ABIERTA("al")}) x

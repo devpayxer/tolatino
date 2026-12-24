@@ -1,5 +1,7 @@
 import "server-only";
+import { tapar } from "./compa/tapar";
 import type { PoolClient } from "pg";
+import { FOTO_CUENTA } from "./foto-se-ve";
 import { avisar } from "./avisos";
 import { db, tx } from "./db";
 import { qAcceso, txAcceso } from "./acceso-db";
@@ -33,7 +35,7 @@ const SOLO_SIGUE: Bi = { es: "Solo le escribes a quien te sigue.", en: "You can 
 async function otraPersona(viewer: string, otro: string) {
   if (!UUID.test(otro) || otro === viewer) return null;
   return (await db().query<{ id: string; first_name: string | null; last_name: string | null; photo_url: string | null; rango: number; zona: Bi | null; me_sigue: boolean; activa: boolean }>(
-    `select u.id::text, u.first_name, u.last_name, u.photo_url, coalesce(cp.rank_level, 1) as rango, z.name as zona,
+    `select u.id::text, u.first_name, u.last_name, ${FOTO_CUENTA("u")} as photo_url, coalesce(cp.rank_level, 1) as rango, z.name as zona,
             exists (select 1 from follows f where f.follower_user_id = u.id and f.target_kind = 'user' and f.target_id = $1::uuid::text and f.ended_at is null) as me_sigue,
             cuenta_estado(u.status, u.status_until) in ('active', 'muted') as activa
        from users u join community_profiles cp on cp.user_id = u.id and cp.adult is true and cp.welcome_at is not null
@@ -147,7 +149,7 @@ const FOTO_NO = () => no("Esa foto ya no se puede mandar. Elígela otra vez.", "
 
 export async function enviar(viewer: string, otroId: string, texto: unknown, ciudad: string, foto?: unknown): Promise<Res<{ id: string; msj: MsjV; crisis: boolean; revision: boolean }>> {
   const fid = fotoId(foto);
-  const body = String(texto ?? "").replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  const body = tapar(String(texto ?? "").replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim()).texto;
   // Con foto, el texto puede quedar vacío; si hay texto, las mismas reglas de siempre.
   const f = fid && !body ? null : revisarMensaje(String(texto ?? ""));
   if (f) return { ok: false, msg: f.msg, campo: f.campo };
@@ -218,7 +220,7 @@ export async function reportarConversacion(viewer: string, otroId: string, motiv
   const t = (await qAcceso<{ id: string; city: string }>({ usuario: viewer },
     `select t.id::text, t.city_id as city from dm_threads t where t.a_user_id = least($1::uuid, $2::uuid) and t.b_user_id = greatest($1::uuid, $2::uuid) and t.last_at is not null`, [viewer, otroId])).rows[0];
   if (!t) return NO_ESTA();
-  const n = String(nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 300) || null;
+  const n = tapar(String(nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim()).texto.slice(0, 300) || null;
   const r = await tx(async (c) => {
     const ya = (await c.query(`select 1 from content_reports where target_kind = 'dm' and target_id = $1 and reporter_user_id = $2 and status = 'open'`, [t.id, viewer])).rowCount;
     if (ya) return null;

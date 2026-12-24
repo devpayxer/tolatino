@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { FOTO_CUENTA } from "./foto-se-ve";
 import { avisar } from "./avisos";
 import { db, tx } from "./db";
 import { insignias } from "./puntos";
@@ -56,7 +57,7 @@ export async function perfilVecino(viewer: string, id: string, cursor: string | 
   if (!UUID.test(quien)) return null;
   const yo = quien === viewer;
   const r = (await db().query<FilaVec>(
-    `select u.id::text, u.first_name, u.last_name, u.nick, u.photo_url, coalesce(cp.rank_level, 1) as rango, cp.bio, cp.since_year, coalesce(cp.hide_counts, false) as hide_counts,
+    `select u.id::text, u.first_name, u.last_name, u.nick, ${FOTO_CUENTA("u")} as photo_url, coalesce(cp.rank_level, 1) as rango, cp.bio, cp.since_year, coalesce(cp.hide_counts, false) as hide_counts,
             coalesce(cp.followers_n, 0) as seg, coalesce(cp.following_n, 0) as sig, coalesce(cp.posts_n, 0) as pubs, z.name as zona, c.name || ', ' || c.state as ciudad,
             exists (select 1 from follows f where f.follower_user_id = $1 and f.target_kind = 'user' and f.target_id = u.id::text and f.ended_at is null) as yo_sigo,
             exists (select 1 from follows f where f.follower_user_id = u.id and f.target_kind = 'user' and f.target_id = $1::uuid::text and f.ended_at is null) as me_sigue,
@@ -154,7 +155,7 @@ export async function deshacer(userId: string, target: string, kind: "block" | "
 /* ── Listas de Mi cuenta (cursor por (created_at, id)) ── */
 export type Persona = { id: string; nombre: string; ini: string; foto: string | null; rango: number; lugar: string; yoSigo: boolean; meSigue: boolean; at: string; anfitrion: Anf };
 type FilaP = { id: string; first_name: string | null; last_name: string | null; photo_url: string | null; rango: number; zona: Bi | null; ciudad: string | null; yo_sigo: boolean; me_sigue: boolean; at: string; cur: string; anf: Anf };
-const PERSONA = (u: string) => `${u}.id::text, ${u}.first_name, ${u}.last_name, ${u}.photo_url, coalesce(pc.rank_level, 1) as rango, pz.name as zona, pci.name || ', ' || pci.state as ciudad,
+const PERSONA = (u: string) => `${u}.id::text, ${u}.first_name, ${u}.last_name, ${FOTO_CUENTA(u)} as photo_url, coalesce(pc.rank_level, 1) as rango, pz.name as zona, pci.name || ', ' || pci.state as ciudad,
   exists (select 1 from follows a where a.follower_user_id = $1 and a.target_kind = 'user' and a.target_id = ${u}.id::text and a.ended_at is null) as yo_sigo,
   exists (select 1 from follows b where b.follower_user_id = ${u}.id and b.target_kind = 'user' and b.target_id = $1::uuid::text and b.ended_at is null) as me_sigue,
   (select h.gender from com_hosts h where h.user_id = ${u}.id and ${u}.kind = 'host') as anf`;

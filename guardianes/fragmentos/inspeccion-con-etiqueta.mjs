@@ -13,6 +13,10 @@ const u = (t) => t.replace(/\s+/g, " ");
 export function inspeccionConEtiqueta({ existsSync, falla, sinComent, archivos }) {
   if (!existsSync(M)) return falla(G, M, 0, "falta la migración que pide la etiqueta de inspector");
   const m = u(readFileSync(M, "utf8").replace(/^\s*--.*$/gm, "")), pn = u(sinComent(PN)), ao = u(sinComent(AO));
+  // (0) 24 dic · Ninguna licencia sin fecha (licenciaConFecha, licenciaSeVuelveAComprobar): estas dos llevan la de volver a comprobarla y la etiqueta solo la renueva el equipo.
+  if (!m.includes("hasta := case when est = 'valid' then (fecha_en_ciudad(b.city_id, now()) + interval '12 months')::date end;") || !m.includes("hasta, hasta is not null, hasta from license_kinds") || !m.includes("expires_on = hasta, recomprobar = hasta is not null, next_review = hasta where id = v_id;")) falla(G, M, 0, "la etiqueta verificada lleva la fecha de volver a comprobarla");
+  if (!u(sinComent(LI)).includes("where kind = 'inspeccion_sin_programa' and status = 'valid' and recomprobar and expires_on <") || !u(sinComent(LI)).includes("l.kind = 'inspector_estatal' and l.status = 'valid' and not licencia_vale(l.id) and l.expires_on < fecha_en_ciudad(l.city_id, now()) - 1)")) falla(G, LI, 0, "«sin programa» se renueva sola y la etiqueta con su fecha pasada se quita");
+  if (!u(sinComent(AC)).includes('if (esInspeccion(l.kind) && q.business_id) await (await import("@/lib/licencias")).quitarInspector(c, q.business_id);')) falla(G, AC, 0, "al decir que no aparece, la etiqueta también se quita");
   // (1)
   if (!m.includes("update service_templates set control = 'permiso', license_need = 'inspeccion_estado'") || !m.includes("('inspeccion_estado', 'US', 'inspector_estatal')") || !pn.includes("suyo.has(clase) ? {} : { sinComprobar: true as const }")) falla(G, M, 0, "en todo estado sin comprobar se pide la etiqueta");
   if (!m.includes("(license_class = 'inspeccion_estado') = (kind in ('inspector_estatal', 'inspeccion_sin_programa')) and not (kind = 'inspeccion_sin_programa' and scope = 'US')")) falla(G, M, 0, "«sin programa» se dice estado por estado y solo de este permiso");

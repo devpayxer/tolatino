@@ -6,7 +6,7 @@
    (garantía del taller visible): el dueño marca lo que hace y pone su precio después, en su panel; nada sale a la venta sin precio. */
 export type SubAlta = { id: string; es: string; en: string; familia: string; biz: string[]; ubic: "req" | "opt" | "no" | null };
 /* CA-5 · mod: servicio, plato o producto (u: su unidad); cat: la categoría de estos datos (el alta común sirve a toda categoría con catalog_on). */
-export type SugAlta = { id: string; sub: string; n: [string, string]; k: string; dur: number | null; mod?: "svc" | "menu" | "shop"; u?: string | null; permiso?: [string, string] /* CA-7a · el permiso que pide */ };
+export type SugAlta = { id: string; sub: string; n: [string, string]; k: string; dur: number | null; mod?: "svc" | "menu" | "shop"; u?: string | null; v?: string /* cómo se vende (ventaTpl) */; permiso?: [string, string] /* CA-7a · el permiso que pide */ };
 export type AutoAlta = { cat?: string; subs: SubAlta[]; tpl: SugAlta[] };
 
 /* Tope de servicios que crea el alta (cambio 22: hay hasta 14 plantillas por subcategoría y 5 subcategorías) y cuántos salen marcados por especialidad. */
@@ -30,14 +30,23 @@ export function subsElegidas(a: AutoAlta | null, nombres: readonly string[]): Su
   for (const n of nombres) { const s = a.subs.find((x) => nn(x.es) === nn(n)); if (s && !out.includes(s)) out.push(s); }
   return out;
 }
-/* Los sugeridos de esas subcategorías (en su orden) y los marcados: los que eligió o, si no tocó la lista, los primeros POR_SUB de cada una. */
+/* 24 dic (BEL-22) · El mismo servicio en dos especialidades («Tinte completo» en Salón y en Colorista) es UNO: sale en la primera que eligió y se crea una vez.
+   Es el mismo si coinciden el nombre, el módulo, cómo se vende (unidad, tipo de producto, solo en tienda), si es extra y si pide permiso (el que lo pide nunca se cambia por el que no). La pantalla y el servidor usan esta clave. */
+export const claveSug = (nombre: string, mod: string | null | undefined, k: string | null | undefined, permiso: boolean, venta = "") => `${nn(nombre)}|${mod ?? "svc"}|${venta}|${k === "extra" ? 1 : 0}|${permiso ? 1 : 0}`;
+export function sinRepetir<T>(l: readonly T[], clave: (t: T) => string): T[] {
+  const v = new Set<string>();
+  return l.filter((t) => { const k = clave(t); return v.has(k) ? false : (v.add(k), true); });
+}
+const claveAlta = (t: SugAlta) => claveSug(t.n[0], t.mod, t.k, !!t.permiso, t.v);
+/* Los sugeridos de esas subcategorías (en su orden, sin repetir) y los marcados: los que eligió o, si no tocó la lista, los primeros POR_SUB de cada una. */
 export function sugeridosDe(a: AutoAlta | null, nombres: readonly string[]): SugAlta[] {
   const s = subsElegidas(a, nombres);
-  return s.flatMap((e) => (a?.tpl ?? []).filter((t) => t.sub === e.id));
+  return sinRepetir(s.flatMap((e) => (a?.tpl ?? []).filter((t) => t.sub === e.id)), claveAlta);
 }
 export function marcadas(a: AutoAlta | null, nombres: readonly string[], tpls: unknown): string[] {
-  const L = sugeridosDe(a, nombres), ids = new Set(L.map((t) => t.id));
-  const pedidas = Array.isArray(tpls) ? [...new Set(tpls.map(String))].filter((x) => ids.has(x))
+  const L = sugeridosDe(a, nombres), elegidas = new Set(subsElegidas(a, nombres).map((e) => e.id)), deClave = new Map(L.map((t) => [claveAlta(t), t.id]));
+  const queda = new Map((a?.tpl ?? []).filter((t) => elegidas.has(t.sub)).map((t) => [t.id, deClave.get(claveAlta(t))!])); // un repetido de un borrador de antes cuenta como el que se ve
+  const pedidas = Array.isArray(tpls) ? [...new Set(tpls.map(String).filter((x) => queda.has(x)).map((x) => queda.get(x)!))]
     : subsElegidas(a, nombres).flatMap((e) => L.filter((t) => t.sub === e.id && !t.permiso).slice(0, POR_SUB).map((t) => t.id));
   return pedidas.slice(0, TOPE_ALTA);
 }
@@ -47,13 +56,14 @@ export const familias = (s: readonly SubAlta[]) => new Set(s.map((x) => x.famili
 
 /* «Lo que sigue» de un taller recién publicado, por familia (cambio 10): lo calcula el servidor (lib/onb/alta-auto.ts loQueSigue) y la pantalla
    solo lo pinta. Cada paso dice si ya está y a qué parte del panel lleva. */
-export type Sigue = { que?: [string, string]; k: "permiso" | "precio" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida"; ok: boolean; n?: number; href: string; dom?: "auto" | "hogar" /* el punto, para quien va a domicilio */ };
+export type Sigue = { que?: [string, string]; k: "revision" | "permiso" | "precio" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida" | "cobro"; ok: boolean; n?: number; href: string; dom?: "auto" | "hogar" /* el punto, para quien va a domicilio */ };
 /* 24 dic · Por qué se pide el punto a quien va a domicilio (Auto: sin él no se le reserva; Hogar: con él se sabe quién queda en su zona y le llegan las emergencias). */
 export const SIGUE_PUNTO: Record<"auto" | "hogar", [string, string]> = {
   auto: ["Vas donde está el carro: hasta que lo pongas, tu página no ofrece ese servicio a domicilio.", "You go to the car: until you add it, your page does not offer that home service."],
   hogar: ["Con él sabemos quién está dentro de tu zona y te llegan las emergencias.", "We use it to know who is in your area and to send you emergencies."],
 };
 export const SIGUE_T: Record<Sigue["k"], { t: [string, string]; s: [string, string] }> = {
+  revision: { t: ["Algo tuyo está en revisión", "Something of yours is under review"], s: ["Lo que escribiste pide una licencia, un permiso o una revisión legal: no sale todavía. Ábrelo para ver cómo seguir.", "What you typed needs a license, a permit or a legal review: it is not showing yet. Open it to see what’s next."] },
   permiso: { t: ["Manda tu permiso a verificar", "Send your permit for verification"], s: ["Hasta que esté verificado, lo que lo pide no sale en tu página ni se vende.", "Until it is verified, what needs it does not show on your page or get sold."] },
   precio: { t: ["Pon el precio a tus servicios", "Set the price of your services"], s: ["Sin precio no salen en tu página ni se reservan.", "Without a price they do not show on your page or get booked."] },
   h24: { t: ["Atiende las 24 horas", "Be open 24 hours"], s: ["Las urgencias llegan a quien atiende las 24 horas.", "Emergencies go to shops open 24 hours."] },
@@ -62,4 +72,5 @@ export const SIGUE_T: Record<Sigue["k"], { t: [string, string]; s: [string, stri
   grua: { t: ["Ponle precio a tu servicio de grúa", "Set the price of your tow service"], s: ["Sin precio de salida no se manda ninguna urgencia.", "Without a call-out price no emergency is sent."] },
   cotiza: { t: ["Muestra un servicio que se cotiza", "Show a quoted service"], s: ["Así te llegan las solicitudes de precio de tu especialidad.", "So price requests for your specialty reach you."] },
   medida: { t: ["Marca tus llantas por medida", "Mark your tires by size"], s: ["En el servicio de llantas: «el precio depende de la medida».", "In the tire service: “price depends on the size”."] },
+  cobro: { t: ["Conecta tu cuenta de cobro", "Connect your payout account"], s: ["Para cobrar con tarjeta en la app. Sin ella, los depósitos esperan y tus clientes no los ven.", "To take cards in the app. Without it, deposits wait and your clients don’t see them."] },
 };

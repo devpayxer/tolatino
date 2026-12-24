@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { sinParte, textoParteFuera } from "./partes-vivas";
 import { esAlcoholSql } from "./alcohol-comun";
@@ -6,6 +7,7 @@ import { agotado, cuentaDe, MAX_LINEAS, NO_TASA, RELOJ, SinTasa, tasasDe, type A
 import { valor } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import type { DevCancelar } from "./devolucion-cancelar";
+import { deber, tomarCobros } from "./salida-tienda";
 import { sinTasa, usd } from "./dinero-comun";
 import { cancelarEncargoNegocio, errorEncargo, fechasPosibles, guardarEncargo, leerPersonalizado, negocioEncargo, puedeCancelar, reservarEncargo, type LineaEncargo, type Personalizado } from "./encargos";
 import { avisarEncargoCanceladoNegocio, avisarEncargoNuevo, avisarEncargoRecogido, avisarEncargoVencido, avisarPasoEncargo, cancelarEncargoCliente, terminarAceptar } from "./encargos-ciclo";
@@ -71,6 +73,7 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       await c.query(`select pg_advisory_xact_lock(hashtextextended('encargar:' || $1::text, 0))`, [userId]);
       const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1::uuid and client_key = $2::uuid`, [userId, f.clave])).rows[0];
       if (ya) return { ok: true, numero: ya.number };
+      { const cb = await llaveCambiada(c, userId, f.clave, "apartado", f.negocio); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
       const esperando = (await c.query<{ n: number }>(`select count(*)::int as n from operations o where o.user_id = $1::uuid and o.kind = 'hold' and o.status = 'pending' and o.respond_by > now() and ${ES_ENCARGO}`, [userId])).rows[0]!.n;
       if (esperando >= MAX_ESPERANDO) return no(`Tienes ${MAX_ESPERANDO} encargos esperando respuesta. Espera a que te contesten.`, `You have ${MAX_ESPERANDO} special orders waiting for a reply. Wait for an answer.`);
       const res = await reservarEncargo(c, { negocio: f.negocio, userId, modo: "pickup", fecha: f.encargo?.fecha, hora: f.encargo?.hora, lineas: L.map((l) => ({ item: l.item, q: l.qty, campos: l.campos })) });
@@ -122,6 +125,7 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2::uuid, $3::jsonb)`,
         [op, userId, JSON.stringify({ es: `Mandó el encargo · se retuvieron ${usd(cta.total)}`, en: `Sent the special order · ${usd(cta.total)} held` })]);
       nuevo = true;
+      await cerrarLlave(c, userId, f.clave, "apartado", f.negocio, { numero }); // Seguridad · S-65
       return { ok: true, numero };
     });
     if (!r.ok && retenido) await cob.soltarSuelta((retenido as import("./cobros").Retenida).pi, retenido);
@@ -202,6 +206,7 @@ export async function encargoNegocio(x: XApt, negocio: string, a: QueNegocioApt,
   if (a?.que !== "tengo" && a?.que !== "no" && a?.que !== "listo") return no("Un encargo no se cambia: acéptalo como lo pidió o di que no puedes.", "A special order cannot be changed: accept it as requested or say you cannot.");
   const p = PASOS[a.que];
   const r = await tx(async (c): Promise<{ ok: true } | { ok: false; msg: Bi }> => {
+    if (a.que === "no") await tomarCobros(c, x.op);
     const o = await conCandado(c, x.op, negocio);
     if (!o) return no("Ese encargo no existe.", "That special order does not exist.");
     const mal = p.puede(o);
@@ -209,6 +214,7 @@ export async function encargoNegocio(x: XApt, negocio: string, a: QueNegocioApt,
     await c.query(`update operations set status = case $2::text when 'accepted' then 'confirmed' when 'declined' then 'declined' else status end, stage = case $2::text when 'accepted' then 'accepted' when 'ready' then 'ready' else stage end,
         answered_at = case when $2::text = 'ready' then answered_at else now() end, confirmed_at = case when $2::text = 'accepted' then now() else confirmed_at end, updated_at = now() where id = $1::bigint`, [x.op, p.ev]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, 'business', $3::uuid, $4::jsonb)`, [x.op, p.ev, actorId, JSON.stringify(p.nota)]);
+    if (a.que === "no") await deber(c, { opId: x.op, idem: `ccx-${x.op}`, motivo: { es: "La tienda no pudo aceptar el encargo", en: "The store could not accept the special order" }, por: "business", actorId });
     await alGuardar?.(c);
     return { ok: true };
   }).catch(sinParte("negocio")); // Decisión DE
@@ -262,8 +268,10 @@ async function entregarEncargo(x: XApt, negocio: string, a: { codigo?: string | 
 /* ── La tienda no contestó a tiempo ── (apartados › barrerApartados) No toca las existencias: no las había tomado. */
 export async function soltarSinRespuesta(op: string): Promise<boolean> {
   const ok = await tx(async (c) => {
+    await tomarCobros(c, op);
     const u = await c.query(`update operations o set status = 'expired', status_detail = 'sin_respuesta', cancelled_at = now(), cancelled_by = 'system', updated_at = now() where o.id = $1::bigint and o.kind = 'hold' and o.status = 'pending' and o.respond_by <= clock_timestamp() and ${ES_ENCARGO}`, [op]);
     if (u.rowCount) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'expired', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "La tienda no contestó a tiempo", en: "The store did not answer in time" })]);
+    if (u.rowCount) await deber(c, { opId: op, idem: `ccx-${op}`, motivo: { es: "La tienda no contestó a tiempo", en: "The store did not answer in time" }, por: "policy", actorId: null });
     return !!u.rowCount;
   });
   if (ok) await avisarEncargoVencido(op);

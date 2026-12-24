@@ -1,16 +1,18 @@
 // Prueba al revés del guardián razonesDeCita (Seguridad · S-87, 24 dic): se inyecta el defecto, el guardián debe fallar con SU mensaje; se restaura.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'razonesDeCita', L = 'apps/web/lib/', RZ = L + 'cita-razones.ts', S = L + 'citas-salidas.ts', F = L + 'citas-flujo.ts', N = L + 'citas-negocio.ts', NA = L + 'citas-no-atendida.ts', P = L + 'planes.ts', A = L + 'ayuda-cita.ts';
+const R = ENT.RAIZ, G = 'razonesDeCita', L = 'apps/web/lib/', RZ = L + 'cita-razones.ts', S = L + 'citas-salidas.ts', F = L + 'citas-flujo.ts', N = L + 'citas-negocio.ts', NA = L + 'citas-no-atendida.ts', P = L + 'planes.ts', A = L + 'ayuda-cita.ts', U = L + 'urgencia-otra.ts';
 let bien = 0, total = 0;
 const casos = [
   [RZ, 'tarde:       { vuelve: "si_no_perdio"', 'tarde:       { vuelve: true', 'devuelve lo que se perdió'],
-  [RZ, "('no_llego', 'negocio', 'lic_vencida', 'nadie_vino', 'silencio')", "('no_llego', 'negocio')", 'REPONEN_SQL no dice lo mismo'],
-  [RZ, "('no_atendio', 'lic_vencida', 'nadie_vino', 'silencio')", "('no_atendio')", 'SIN_AYUDA_SQL no dice lo mismo'],
+  [RZ, "('no_llego', 'negocio', 'nadie_vino', 'silencio', 'lic_vencida')", "('no_llego', 'negocio')", 'REPONEN_SQL no dice lo mismo'],
+  [RZ, "('no_atendio', 'nadie_vino', 'silencio', 'lic_vencida')", "('no_atendio')", 'SIN_AYUDA_SQL no dice lo mismo'],
   [NA, "cancel_reason = 'no_atendio', details", "cancel_reason = 'otra_cosa', details", 'no está en cita-razones'],
   [F, 'const deuda = await deberDevolucion(c, { opId: o.id, razon, perdio: pierde, actorId: userId });', 'const deuda = null as string | null;', 'que cancela el cliente'],
   [N, 'deuda = await deberDevolucion(c, { opId: o.id, razon: "negocio", actorId });', '', 'que cancela el negocio'],
   [NA, '.deberDevolucion(c, { opId, razon: "no_atendio", actorId: q.actorId })', '.anotar(opId)', 'por «No me atendieron»'],
+  [U, 'deuda = await deberDevolucion(c, { opId: o.id, razon, perdio: false, actorId: userId });', '', 'de una urgencia que se cancela'],
+  [U, '  if (deuda && D.length)', '  await devolverPago({} as never);\n  if (deuda && D.length)', 'segundo camino'],
   [S, '  if (!vuelveTodo(x.razon, x.perdio === true)) return null;\n', '', 'nunca lo que se perdió'],
   [S, 'idem = llaveCita(x.razon, o.num, o.hid);', 'idem = `x-${o.num}`;', 'con la llave de su razón'],
   [RZ, '=== "si_no_perdio" && !perdio);', '=== "si_no_perdio");', 'solo si no se perdió'],

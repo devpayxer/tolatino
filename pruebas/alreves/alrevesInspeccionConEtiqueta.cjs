@@ -5,6 +5,10 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'inspeccionConEtiqueta', M = 'packages/db/migrations/0792_inspeccion_con_etiqueta.sql', PN = 'apps/web/lib/permisos-negocio.ts', AO = 'apps/web/app/panel/acciones-oficios.ts';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
+  [M, "hasta := case when est = 'valid' then (", "hasta := case when false then (", 'la fecha de volver a comprobarla'],
+  [M, 'expires_on = hasta, recomprobar = hasta is not null, next_review = hasta where id', 'expires_on = expires_on where id', 'la fecha de volver a comprobarla'],
+  ['apps/web/lib/licencias.ts', " and l.expires_on < fecha_en_ciudad(l.city_id, now()) - 1)", ')', 'la etiqueta con su fecha pasada se quita'],
+  ['apps/web/app/admin/acciones-colas.ts', 'if (esInspeccion(l.kind) && q.business_id) await', 'if (false) await', 'la etiqueta también se quita'],
   [M, "('inspeccion_estado', 'US', 'inspector_estatal')", "('inspeccion_estado', 'NY', 'inspector_estatal')", 'en todo estado sin comprobar'],
   [M, " and not (kind = 'inspeccion_sin_programa' and scope = 'US')", '', 'estado por estado y solo de este permiso'],
   [M, '    new.template_id := v_tpl;\n', '', 'se liga a su sugerido'],

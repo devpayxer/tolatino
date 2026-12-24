@@ -10,7 +10,7 @@ import { db, tx } from "./db";
    - Una sola sentencia por tope (tope_sumar): dos procesos nunca leen la misma cuenta.
    - Si la base no responde, el tope dice «no» (cerrado): lo que cuida un tope no se abre porque falte el contador. */
 
-export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descartados" | "errores_servidor" | "pase_ws" | "ruta_pos" | "qr" | "lista" | "dir" | "vivo" | "vitales" | "vitales_ip" | "vitales_descartados" | "ayuda_ediciones"
+export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descartados" | "errores_servidor" | "pase_ws" | "ruta_pos" | "qr" | "lista" | "dir" | "vivo" | "vitales" | "vitales_ip" | "vitales_descartados" | "dmca_intentos" | "dmca_ip_hora" | "dmca_ip_dia" | "ayuda_ediciones"
   // 9w-12h2 · cotizar un Mandao (por persona) y confirmar el link de la otra persona (por link): cada vez el servidor mide la ruta y deja una cotización
   | "mandao_cotizar" | "link_confirmar"
   // 10 dic (E4) · intentos FALLIDOS del código de arranque del primer Admin, por persona y por conexión (lib/admin.ts › arrancar)
@@ -21,12 +21,16 @@ export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descarta
   | "llave_probar"
   // 14 dic (Seguridad · S-14) · mapas de fuente NUEVOS abiertos para simbolizar errores, en todo el sistema (lib/errores/simbolizar.ts)
   | "errores_mapas"
+  // 24 dic (Seguridad · S-75) · cambiar lo escrito en un buscador por su llave, por persona (app/_buscar/acciones.ts)
+  | "buscar_llave"
   // 16 dic (mandato «Comunidad») · conexiones a la Comunidad en vivo por persona y minuto (/api/comunidad/vivo)
   | "com_vivo"
   // 16 dic (revisión del mandato «Comunidad») · ediciones de comentarios por persona y hora (cada edición avisa en vivo a quien mira el hilo)
   | "com_editar"
   // 18 dic · conexiones a la campana en vivo por persona (/api/avisos/vivo; ventana de 10 min, como «vivo»)
   | "avisos_vivo"
+  // 23 dic (Seguridad · S-36) · «¿este lugar queda en la zona?» (zonaCarro), por persona y por conexión, ventana de 10 min
+  | "zona_usuario" | "zona_ip"
   // 23 dic (A-2) · conexiones al panel en vivo por persona (/api/panel/vivo; ventana de 10 min, como «vivo»)
   | "panel_vivo"
   // 23 dic (C-6) · fotos de la carta que sube una persona de un negocio (ventana de 10 min: topes_purgar la guarda eso)

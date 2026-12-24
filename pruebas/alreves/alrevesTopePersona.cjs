@@ -1,8 +1,9 @@
 // Prueba al revés de topePorPersona (23 dic, Hogar H-1b, regla 13; guardianes/fragmentos/tope-por-persona.mjs): un defecto por regla; el guardián tiene que fallar con SU mensaje; se
 // restaura y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad en el servidor: pruebas/e2e/tope-persona.cjs.
 const ENT = require('../lib/entorno.cjs');
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'topePorPersona', L = 'apps/web/lib/', C = L + 'citas.ts', V = L + 'visitas.ts', S = L + 'citas-salud.ts', P = L + 'citas-pro.ts', M = 'packages/db/migrations/0720_tope_persona.sql';
+const R = ENT.RAIZ, G = 'topePorPersona', L = 'apps/web/lib/', C = L + 'citas.ts', V = L + 'visitas.ts', S = L + 'citas-salud.ts', P = L + 'citas-pro.ts', M = archivoUltimaFn('tope_persona');
 const PASA = 'pasa por topeSolicitudes antes de guardarla', DIA = 'en cualquier estado';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
@@ -13,6 +14,8 @@ const casos = [
   [C, 'await topeSolicitudes(c, userId, P.x, dep > 0)', 'await topeSolicitudes(c, userId, P.x)', 'si la cita lleva depósito'],
   [S, 'if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }', 'void tope;', 'la cita no se guarda y se explica'],
   [P, "await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);", '', 'después del candado del negocio'],
+  [L + 'pedir.ts', 'await topePersona(c, userId, { id: p.negocio, name: nombreNeg }, "order")', 'null', 'la lista declara 0'],
+  [L + 'pedir.ts', 'if (topeP) { await c.query("rollback"); return no(topeP.es, topeP.en); }', 'void topeP;', 'el pedido no se guarda y se explica'],
   [L + 'mercado.ts', 'insert into operations (', 'insert into operations (number) values (1); insert into operations (', 'la lista declara 1'],
   [L + 'cambio-cita.ts', 'export const cambioTarde', "export const otra = (c) => c.query(`insert into operations (number) values (1)`);\nexport const cambioTarde", 'la lista declara 0'],
   [L + 'mercado.ts', 'insert into operations (', "${await topePersona(c, userId, negocio, 'market_order')} insert into operations (", 'ya pasa por el tope'],
@@ -22,6 +25,8 @@ const casos = [
   [M, "  perform pg_advisory_xact_lock(hashtext('persona:' || p_user::text));\n", '', 'toma el candado de la persona antes de contar'],
   [M, "(y.espera or y.status = 'confirmed') and y.futura", 'y.espera and y.futura', 'lo confirmado que todavía no pasa'],
   [M, "and (o.sent_at > now() - interval '24 hours' or o.status in", 'and (o.status in', DIA],
+  [M, "coalesce(coalesce(o.scheduled_at, o.ready_at) > now(), false)", 'coalesce(o.scheduled_at > now(), true)', 'solo hasta su hora'],
+  [L + 'tope-persona.ts', 'por delante en ${x}. Podrás pedir otro cuando recibas uno de los que ya tienes', 'por delante en ${x}. Cancela uno', 'no se le manda cancelarlos'],
   [M, "coalesce(o.respond_by > now(), true)", 'true', 'lo que ya venció'],
   [M, "and not (o.details ?| array['plan', 'emer', 'warr'])", '', 'ni la garantía'],
   [M, "and o.free_quota_month = v_mes)", "and o.free_quota_month = v_mes and o.status <> 'cancelled')", 'cuenta todo lo enviado'],

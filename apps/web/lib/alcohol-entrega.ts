@@ -113,12 +113,13 @@ function rampEnPalabras(e: unknown): Bi {
   return { es: "No pudimos guardar la constancia. Inténtalo otra vez.", en: "We could not save the certificate. Try again." };
 }
 /* El negocio sube la constancia RAMP de un repartidor de su equipo (el archivo ya está en privado/ramp/ por la subida privada). */
-export async function subirRamp(userId: string, driverId: string, llave: string, vence: string, alGuardar?: AlGuardar<{ id: string }>): Promise<ResE & { id?: string }> {
+export async function subirRamp(userId: string, driverId: string, llave: string, vence: string, alGuardar?: AlGuardar<{ id: string }>, antes?: (c: PoolClient) => Promise<void>): Promise<ResE & { id?: string }> {
   if (!UUID.test(userId) || !ID.test(driverId)) return no("Ese repartidor no existe.", "That driver does not exist.");
   if (!RAMP_LLAVE.test(llave)) return no("Sube la constancia otra vez (foto o PDF).", "Upload the certificate again (photo or PDF).");
   if (!DIA.test(vence) || Number.isNaN(Date.parse(`${vence}T12:00:00Z`))) return no("Escribe la fecha de vencimiento de la constancia.", "Enter the certificate's expiration date.");
   try {
     return await txAcceso({ usuario: userId }, async (c) => {
+      if (antes) await antes(c); // S-47 · su contenido, antes de su fila
       const r = (await c.query<{ r: { ok: boolean; id?: number; motivo?: string } }>(`select alcohol_ramp_subir($1::uuid, $2::bigint, $3, $4::date) as r`, [userId, driverId, llave, vence])).rows[0]?.r;
       if (!r?.ok) return r?.motivo === "vencida" ? no("Esa constancia ya venció. Sube la vigente.", "That certificate is expired. Upload the current one.") : no(rampEnPalabras(null).es, rampEnPalabras(null).en);
       if (alGuardar) await alGuardar(c, { id: String(r.id) });
@@ -266,7 +267,7 @@ export async function devueltoSinId(opId: string, checkId: string, actorId: stri
     if (x) {
       // El aviso al cliente sale por la forma de pago y lo que TOCA devolver (alcoholDevuelto), no por lo que salió de la pasarela en este momento.
       await avisarVuelta(opId, null);
-      await avisarNegocio(x.biz, "biz_alc_devuelto", { cliente: x.cliente ?? "", num: r.num }, { href: `/panel/${x.biz}/hoy?det=${detPanel(r.num)}`, ref: ["order", r.num] }).catch(() => undefined);
+      await avisarNegocio(x.biz, "biz_alc_devuelto", { cliente: x.cliente ?? { es: "Un cliente", en: "A customer" }, num: r.num }, { href: `/panel/${x.biz}/hoy?det=${detPanel(r.num)}`, ref: ["order", r.num] }).catch(() => undefined);
     }
   }
   return { ok: true, devuelto, cerro: r.cerro };
@@ -282,6 +283,16 @@ async function avisarVuelta(opId: string, hecho: number | null): Promise<void> {
   const { avisar } = await import("./avisos");
   const donde: Bi = x.mode === "delivery" ? { es: "el alcohol volvió a la tienda", en: "the alcohol went back to the store" } : { es: "el alcohol se quedó en la tienda", en: "the alcohol stayed at the store" };
   const toca = hecho ?? (x.pay === "app" ? await alcoholDevuelto(opId) : 0);
+  // S-98 · Con una disputa no se promete el dinero: se dice que lo está viendo el banco, o que ya lo devolvió.
+  if (toca > 0 && hecho === null) {
+    const b = (await qAcceso<{ disputa: boolean; banco: number }>({ sistema: "alcohol-vuelta" }, `select coalesce(bool_or(cobro_en_disputa(p.id)), false) as disputa, coalesce(sum(cobro_al_banco(p.id)), 0)::int as banco
+         from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra')`, [opId])).rows[0]!;
+    if (b.disputa || b.banco > 0) {
+      const { dineroAlCancelar } = await import("./devolucion-cancelar");
+      const dinero: Bi = dineroAlCancelar(b.disputa ? { e: "disputada", monto: toca } : { e: "banco", monto: b.banco });
+      return void await avisar(x.uid, "alc_devuelto_banco", { negocio: x.negocio, num: x.num, donde, dinero }, { href: hrefCliente(x.num), ref: ["order", x.num] }).catch(() => undefined);
+    }
+  }
   await (toca > 0
     ? avisar(x.uid, "alc_devuelto", { negocio: x.negocio, num: x.num, donde, monto: money(toca) }, { href: hrefCliente(x.num), ref: ["order", x.num] })
     : avisar(x.uid, "alc_devuelto_sin_cobro", { negocio: x.negocio, num: x.num, donde }, { href: hrefCliente(x.num), ref: ["order", x.num] })).catch(() => undefined);
@@ -300,8 +311,8 @@ export function cuentaDeLaVuelta(L: { total: number; tax: number }[], reposicion
 }
 
 /* Lo que vuelve al cliente por el alcohol devuelto, en centavos (solo las líneas de alcohol marcadas como devueltas). */
-export async function alcoholDevuelto(opId: string): Promise<number> {
-  const L = (await db().query<{ total: number; tax: number; merc: boolean; rep: number }>(
+export async function alcoholDevuelto(opId: string, c: Pick<PoolClient, "query"> = db()): Promise<number> {
+  const L = (await c.query<{ total: number; tax: number; merc: boolean; rep: number }>(
     `select l.line_total_cents as total, tasa_de_linea(l)::float8 as tax, o.kind = 'market_order' as merc, cfg_int('alcohol_reposicion_cents') as rep
        from operation_lines l join operations o on o.id = l.operation_id left join items i on i.id = l.item_id
       where l.operation_id = $1::bigint and l.returned_at is not null and coalesce(l.alcohol_class, i.alcohol_class) is not null`, [opId])).rows;
@@ -325,21 +336,29 @@ async function dineroDeLaVuelta(opId: string, tragar = true): Promise<number> {
     else await cb.cobrarOperacion(opId);
     const t = (await qAcceso<{ held: number; neto: number }>({ sistema: "alcohol-vuelta" }, 
       `select count(*) filter (where p.status = 'held')::int as held,
-              (coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded')), 0)
+              -- S-98 · sin lo que ya devolvió el banco
+              greatest(0, coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded')), 0) - coalesce(sum(cobro_al_banco(p.id)) filter (where p.status in ('captured', 'partially_refunded')), 0)
                + coalesce((select sum(r.amount_cents) from refunds r join payments q on q.id = r.payment_id where q.operation_id = $1::bigint and r.idem_key like 'alc-vuelta-' || $1 || '-p%'), 0))::int as neto
          from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra')`, [opId])).rows[0]!;
     if (t.held > 0) throw new Error("la vuelta del alcohol: el cobro sigue retenido");
     const m = Math.min(n, t.neto);
+    let espera = false;
     if (m > 0) {
       const d = await cb.devolverOperacion({ opId, centavos: m, kinds: ["full", "extra"], por: "policy", actorId: null, motivo: "Alcohol devuelto a la tienda: no se pudo revisar la identificación", idem: `alc-vuelta-${opId}` })
         .catch((e: unknown) => ({ ok: false as const, msg: { es: String((e as Error)?.message ?? e), en: String((e as Error)?.message ?? e) } }));
       // Carrera (el segundo toque y el barrido a la vez): antes de dar error se releen las llaves; si el otro ya la hizo entera, quien perdió no falla.
-      if (!d.ok && !(await yaDevuelto(opId, m))) throw new Error(`la devolución del alcohol no salió: ${d.msg.es}`);
+      // S-98 · En disputa con el banco: queda como deuda, con estas mismas llaves; vuelve sola cuando la cierre, si todavía falta (lib/devolucion-sola.ts).
+      if (!d.ok && "disputa" in d && d.disputa) {
+        const { seDebe, dicho } = await import("./devolucion-sola"), idem = `alc-vuelta-${opId}`;
+        await txAcceso({ sistema: "alcohol-vuelta" }, (c) => seDebe(c, { opId, idem, motivo: { es: "Alcohol devuelto a la tienda", en: "Alcohol returned to the store" }, por: "policy", actorId: null, seQueda: t.neto - m, kinds: ["full", "extra"] }));
+        await dicho(idem); // lo dice el aviso de la vuelta (alc_devuelto_banco)
+        espera = true;
+      } else if (!d.ok && !(await yaDevuelto(opId, m))) throw new Error(`la devolución del alcohol no salió: ${d.msg.es}`);
     }
     await db().query(`insert into operation_events (operation_id, kind, actor, note) select $1::bigint, 'alc_dinero', 'system', $2::jsonb
                        where not exists (select 1 from operation_events e where e.operation_id = $1::bigint and e.kind = 'alc_dinero')`,
-      [opId, JSON.stringify({ es: `Alcohol devuelto: vuelven ${money(m)} al cliente`, en: `Alcohol returned: ${money(m)} back to the customer` })]);
-    return m;
+      [opId, JSON.stringify(espera ? { es: `Alcohol devuelto: ${money(m)} esperan a que el banco cierre la disputa del cobro`, en: `Alcohol returned: ${money(m)} wait for the bank to close the dispute on the charge` } : { es: `Alcohol devuelto: vuelven ${money(m)} al cliente`, en: `Alcohol returned: ${money(m)} back to the customer` })]);
+    return espera ? 0 : m;
   })());
 }
 
@@ -367,7 +386,7 @@ export async function barrerVueltasAlcohol(): Promise<number> {
   await B.cada(P, (p) => p.id, async (p) => {
     if (!p.viejo) {
       const m = await dineroDeLaVuelta(p.id, false);
-      if (m > 0) await avisarVuelta(p.id, m);
+      if (m > 0) await avisarVuelta(p.id, m); // S-98 · en disputa vuelve 0: ya se lo dijo el aviso del cierre
       return;
     }
     await (await import("./dinero-alertas")).alertar("refund_stuck", `alc-vuelta:${p.id}`, { monto: p.n, negocio: p.biz, ciudad: p.city,

@@ -5,12 +5,16 @@ const R = ENT.RAIZ, G = 'reclamoFrenaLosPasos', F = 'apps/web/lib/citas-flujo.ts
 let bien = 0, total = 0;
 const casos = [
   [F, X, '', 'sin mirar si el cliente reclamó'],
-  [F, (o) => o.replace(X, '').replace('if (paso === "llego") { if (o.detail) return ya;', (z) => `${z} ${X}`), null, 'antes de todos los pasos'],
+  [F, (o) => o.replace(X, '').replace('if (paso === "llego") { if (o.detail || o.det?.rubro === "pro") return ya;', (z) => `${z} ${X}`), null, 'antes de todos los pasos'],
   [F, (o) => { const Y = X.replace('paso)', '"cambio")'); return o.replace(Y, ''); }, null, 'citaCambio mueve la hora'],
   ['apps/web/lib/citas-negocio.ts', X.replace('paso)', '"pasar")'), '', 'pasarCita cambia a quien atiende'],
   [F, X.replace('paso)', '"eta")'), '', 'citaEta sigue adelante'],
   ['apps/web/lib/estimados.ts', X.replace('paso)', '"estimado")'), '', 'mandarEstimado sigue adelante'],
   ['apps/web/lib/estimados.ts', X.replace('paso)', '"extra")'), '', 'pedirExtra sigue adelante'],
+  ['apps/web/lib/citas-negocio.ts', X.replace('paso)', '"cambio")'), '', 'el negocio propone otra hora'],
+  [F, X.replace('paso)', '"cliente")'), '', 'el cliente acepta la otra hora'],
+  ['apps/web/lib/visitas-cambio.ts', 'const freno = await frenoPorReclamo(c, o.id, "cliente"); if (freno) return await mal({ ok: false, msg: freno });', '', 'el cliente cambia la hora'],
+  ['apps/web/lib/citas.ts', 'const freno = cam ? await frenoPorReclamo(c, cam.id, "cliente") : null;', 'const freno = null;', 'el cliente cambia la cita al reservar'],
   [E, "status in ('open', 'escalated')`, [opId]", "status = 'open'`, [opId]", 'está en revisión'],
   [A, 'if (noAtendio && dec === "no") await (await import("./citas-no-atendida")).avisarSiAtendio(numero); else ', '', 'con su plazo'],
 ];

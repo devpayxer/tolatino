@@ -30,7 +30,7 @@ Cada especialidad de Auto pide unos datos propios, y aquí solo ves los que pide
 
 ## Preguntas frecuentes
 **¿Dónde pongo mi horario?** En tu horario normal del panel; esta sección es de datos de la especialidad.
-**¿Cómo agrego la etiqueta ASE?** Enciéndela en **LO QUE DECLARAS**. To'Latino la revisa; hasta que la verifique dice «Declarado por ti, sin verificar».
+**¿Cómo agrego la etiqueta ASE?** Enciéndela en **LO QUE DECLARAS**. To'Latino la revisa; hasta que la verifique dice «Declarado por ti, sin verificar». Te avisamos cuando la verifica y también si la quita.
 **¿Puedo apagar una etiqueta verificada?** Apagar lo que declaraste no quita la verificación; pídeselo a To'Latino.
 **¿Por qué no veo «Vendes piezas»?** Solo sale si una de tus especialidades lo pide.
 
@@ -64,6 +64,6 @@ Each Auto specialty asks for some details of its own, and here you only see the 
 
 ### FAQ
 **Where do I set my hours?** In your regular hours in the panel; this section is for specialty details.
-**How do I add the ASE tag?** Turn it on under **WHAT YOU DECLARE**. To'Latino reviews it; until verified it says “Declared by you, not verified”.
+**How do I add the ASE tag?** Turn it on under **WHAT YOU DECLARE**. To'Latino reviews it; until verified it says “Declared by you, not verified”. We let you know when it is verified and also if it is removed.
 **Can I turn off a verified tag?** Turning off what you declared does not remove the verification; ask To'Latino.
 **Why do I not see “You sell parts”?** It only shows if one of your specialties asks for it.

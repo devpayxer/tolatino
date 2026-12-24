@@ -1,15 +1,17 @@
 import "server-only";
+import { hayAcceso, ponerAcceso } from "./acceso-db";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
 import { valores } from "./config";
 import { montoVisto } from "./monto-visto";
 import { db, tx } from "./db";
 import { pasarela } from "./pagos/pasarela";
-import { BAJO, CLAVE, DEVOLUCION, RENOV_ADMIN_SQL, RENOV_BANCO_COMPRA, RENOV_BANCO_SQL, RENOV_CAMINO_COMPRA, RENOV_PANEL_SQL, RENOV_SUBIO, SOLO_QUIEN_PAGA, TOPE_RENOV, anotarPago, capturarCobro, cerrarRenovEnEspera, cobrar, devolucionEstado, devolverPatrocinio, devolverPendientes, devolverYDecir, errorDePuestos, esperaRenovacion, EVT_NO_APLICA, fechasPeriodo, money, noCabe, renovRechazada, YA_TIENE, renovEnCaminoSql, renovEnEsperaDice, renovSueltasEnEspera, soltarRetenido, tarjetaDe, terminarRenovacionSuelta, type Bi, type Cobro, type PatAdm, type Recibo, type RenovOk, type RenovPanel, type ResPat } from "./patrocinio";
+import { RENOV_PASADA, RENOV_TARDE_MS, fechasMandadas, BAJO, CLAVE, DEVOLUCION, RENOV_ADMIN_SQL, RENOV_BANCO_COMPRA, RENOV_BANCO_SQL, RENOV_CAMINO_COMPRA, RENOV_PANEL_SQL, RENOV_SUBIO, SOLO_QUIEN_PAGA, TOPE_RENOV, anotarPago, capturarCobro, cerrarRenovEnEspera, cobrar, devolucionEstado, devolverPatrocinio, devolverPendientes, devolverYDecir, errorDePuestos, esperaRenovacion, EVT_NO_APLICA, fechasPeriodo, money, noCabe, renovRechazada, YA_TIENE, renovEnCaminoSql, renovEnEsperaDice, renovSueltasEnEspera, soltarRetenido, tarjetaDe, terminarRenovacionSuelta, type Bi, type Cobro, type PatAdm, type Recibo, type RenovOk, type RenovPanel, type ResPat } from "./patrocinio";
 import type { TarjetaEvt } from "./evt-publico";
 import { esSuNegocio } from "./su-persona";
 import { llave } from "./llaves-proveedores";
 import { puedeEmpezarNuevo, textoParte } from "./partes-vivas";
-import { tarjetaParaCobrar } from "./tarjeta-viva";
+import { fijarTarjeta, tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* C-003 · Patrocinados de la página de Eventos (canvas tolatino-master+, entrega/cambios.md C-003; migración 0174). Usa la misma caja que el
    patrocinio de un negocio (lib/patrocinio.ts: cobrar, el libro, la tarjeta, errorDePuestos, fechasPeriodo):
@@ -174,6 +176,11 @@ export async function comprarPatrocinioEvento(negocio: string, evento: string, q
   try {
     const r = await tx(async (c): Promise<ResPat & { aviso?: { hasta: string } }> => {
       await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`patevt:${e.ciudad}`]);
+      // Seguridad · S-65
+      const hecha = (await c.query<{ id: string }>(`select ref_id::text as id from sponsorship_payments where idem_key = $1`, [idem])).rows[0];
+      if (hecha) return { ok: true, id: hecha.id };
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: quien }); // Seguridad · S-65 · la llave tiene RLS
+      { const cb = await llaveCambiada(c, quien, x.clave, "patrocinio_evento", evento); if (cb) return no(cb.es, cb.en); }
       const cruza = (await c.query(`select 1 from event_sponsorships where event_id = $1::bigint and status in ('reservado', 'activo') and starts_at < $3::timestamptz and ends_at > $2::timestamptz`, [evento, f.a, f.b])).rowCount;
       if (cruza) return no("Este evento ya tiene un patrocinio en esas fechas.", "This event already has a sponsorship on those dates.");
       // 0247 · Su propia renovación en camino (esperando al banco de quien la paga, o a que Stripe conteste) cubre esas fechas: otro sería cobrar dos veces.
@@ -181,6 +188,9 @@ export async function comprarPatrocinioEvento(negocio: string, evento: string, q
       if (ren) return ren.banco ? no(RENOV_BANCO_COMPRA.es, RENOV_BANCO_COMPRA.en) : no(RENOV_CAMINO_COMPRA.es, RENOV_CAMINO_COMPRA.en);
       const vivos = (await c.query<{ n: number }>(`select patrocinio_evt_a_la_vez($1, $2::timestamptz, $3::timestamptz, null) as n`, [e.ciudad, f.a, f.b])).rows[0]!.n;
       if (vivos >= P.puestos) return { ok: false, sinPuestos: true, msg: { es: "Ya no quedan puestos en esas fechas. No se cobró nada.", en: "There are no slots left on those dates. Nothing was charged." } };
+      // POR-2 · La tarjeta queda tomada hasta guardar el patrocinio (el último candado).
+      const fj = await fijarTarjeta(c, quien, card.pm);
+      if (!fj.ok) return { ok: false, msg: fj.mensaje };
       const cobro: Cobro = { kind: "evento", negocio, ciudad: e.ciudad, payer: quien, pm: card.pm, centavos, idem, razon: renovarDe ? "renovacion" : "compra", meta: { business_id: negocio, event_id: evento, duration: x.dur }, enSesion: true };
       const p = await cobrar(cobro);
       // 3-D Secure: la hoja del banco (verificar) y la pantalla vuelve a mandar lo mismo con la misma clave; no se guardó nada.
@@ -193,6 +203,7 @@ export async function comprarPatrocinioEvento(negocio: string, evento: string, q
       const cobrado = await capturarCobro(p, centavos);
       await anotarPago(c, { ...cobro, centavos: cobrado, ref: id, pi: p.pi, marca: p.marca, l4: p.l4 });
       otroMonto = { id, cobrado };
+      await cerrarLlave(c, quien, x.clave, "patrocinio_evento", evento, {}); // Seguridad · S-65
       await c.query(`update sponsorship_waits set status = 'compro' where kind = 'evento' and business_id = $1 and status = 'espera'`, [negocio]);
       await auditarEvento(c, quien, evento, e.ciudad, renovarDe ? "patrocinio_evento.renovar" : "patrocinio_evento.comprar",
         { patrocinio: id, negocio, duracion: x.dur, desde: f.a, hasta: f.b, monto: money(centavos), semanas: f.semanas, renovar_solo: renovar, estado: empiezaHoy ? "activo" : "reservado" });
@@ -511,7 +522,11 @@ async function vencerUnoEvt(id: string): Promise<VencidoE | null> {
     const P = await preciosEvento();
     let motivo: Bi | null = null;
     if (!mandada && (!e || !vivoEvt(e) || (e.dia && e.dia < s.fin))) motivo = { es: "el evento ya pasó", en: "the event is over" };
-    const f = motivo || s.duration === "until_event" ? null : (await fechasPeriodo(c, s.city_id, s.fin, s.duration, { tabla: "event_sponsorships", negocio: s.business_id, evento: s.event_id }))!;
+    let f = motivo || s.duration === "until_event" ? null : (await fechasPeriodo(c, s.city_id, s.fin, s.duration, { tabla: "event_sponsorships", negocio: s.business_id, evento: s.event_id }))!;
+    // 23 dic (dinero) · Más de un día atrás y sin terminar: la renovación empieza HOY, entera; una ya mandada sigue con sus fechas (lib/patrocinio.ts › vencerUno).
+    const tarde = !!f && !mandada && Date.parse(f.b) > Date.now() && Date.now() - Date.parse(f.a) > RENOV_TARDE_MS;
+    if (tarde) f = (await fechasPeriodo(c, s.city_id, "hoy", s.duration as "week" | "month", { tabla: "event_sponsorships", negocio: s.business_id, evento: s.event_id }))!;
+    if (f && mandada) f = { ...f, ...fechasMandadas(camino!.detalle) };
     // 0247 · El evento ya tiene otro en esas fechas («Renovar otra semana»): no se cobra lo que no se puede aplicar; si es SU renovación, termina sin aviso
     // (lib/patrocinio.ts › vencerUno, YA_TIENE).
     const otro = f && !mandada ? (await c.query<{ n: number; suyo: boolean }>(`select count(*)::int as n, coalesce(bool_or(renewed_from = $2::bigint), false) as suyo from event_sponsorships
@@ -525,6 +540,8 @@ async function vencerUnoEvt(id: string): Promise<VencidoE | null> {
     else if (f && !mandada && (await c.query<{ n: number }>(`select patrocinio_evt_a_la_vez($1, $2::timestamptz, $3::timestamptz, $4::bigint) as n`, [s.city_id, f.a, f.b, id])).rows[0]!.n >= P.puestos) motivo = { es: "no quedaba puesto", en: "there was no slot left" };
     const tarjeta = motivo ? null : mandada ? { pm: camino!.pm } : s.card_pm ? await tarjetaDe(s.payer_user_id, s.card_pm) : null;
     if (!motivo && !tarjeta) motivo = { es: "la tarjeta ya no está guardada", en: "the card is no longer saved" };
+    // 23 dic (dinero) · Un período que ya pasó entero no se cobra (lib/patrocinio.ts › vencerUno, RENOV_PASADA).
+    if (f && !mandada && Date.parse(f.b) <= Date.now()) motivo = RENOV_PASADA;
     if (motivo && camino && !mandada) await CF.soltarSinMandar(camino.id, motivo.en.replace(/\W+/g, "_").slice(0, 60));
     if (!motivo && f && tarjeta) {
       const centavos = s.duration === "week" ? P.week : P.month, idem = `pat-evento-renov-${id}`;
@@ -534,11 +551,12 @@ async function vencerUnoEvt(id: string): Promise<VencidoE | null> {
       // su fecha sin cobro. Una renovación ya mandada a Stripe se termina con su monto.
       const v = montoVisto({ total: mandada ? aCobrar : s.tope }, { total: aCobrar });
       if (!v.vale) return await sinSuOk(aCobrar);
-      const cobro: Cobro = { kind: "evento", negocio: s.business_id, ciudad: s.city_id, payer: s.payer_user_id, pm: tarjeta.pm, centavos: aCobrar, idem, razon: "renovacion", meta: { business_id: s.business_id, event_id: s.event_id, duration: s.duration }, ref: id };
+      const cobro: Cobro = { sinDueno: !s.card_pm, kind: "evento", negocio: s.business_id, ciudad: s.city_id, payer: s.payer_user_id, pm: tarjeta.pm, centavos: aCobrar, idem, razon: "renovacion", meta: { business_id: s.business_id, event_id: s.event_id, duration: s.duration }, ref: id };
       // 0247 · Con su período (la renovación en camino guarda su puesto) y, si la renovación se apagó o el evento ya no sigue mientras esperaba al banco, sin
       // seguir esperando (forzar: su intento se cancela; si ya la habían confirmado, se renueva con ese cobro). lib/patrocinio.ts › vencerUno.
       // 29 nov (revisión de Fable de 61f4aba (3)) · El evento que dejó de verse (oculto, en revisión, cancelado o ya pasado) también: la renovación no se puede
       // aplicar a un evento que no se ve (la base no lo deja); su motivo lo dice así («no_sigue»), no «apagaste la renovación».
+      if (tarde && camino && !(await CF.soltarSinMandar(camino.id, "empieza_hoy"))) return null; // 23 dic · la anotada con las fechas viejas
       const p = await cobrar({ ...cobro, periodo: { desde: f.a, hasta: f.b }, forzar: !s.auto_renew ? "apagada" : !e || !vivoEvt(e) ? "no_sigue" : false });
       // Stripe no contestó: nada cambia (el patrocinio no termina ni se avisa); el próximo paso del barrido la termina con la misma llave.
       if (!p.ok && p.enCamino) return null;
@@ -650,4 +668,10 @@ export async function terminarPorAdminEvento(staffId: string, ciudades: string[]
         ? { es: "Patrocinio terminado. Stripe no aceptó la devolución: el equipo de dinero tiene la alerta para hacerla por fuera. Quedó en la auditoría.", en: "Sponsorship ended. Stripe did not accept the refund: the money team has the alert to make it outside Stripe. It is in the audit log." }
         : { es: "Patrocinio terminado. La devolución sigue pendiente: el barrido la reintenta. Quedó en la auditoría.", en: "Sponsorship ended. The refund is still pending: the sweep retries it. It is in the audit log." })
     : { es: "Patrocinio terminado sin devolver. Quedó en la auditoría.", en: "Sponsorship ended with no refund. It is in the audit log." } };
+}
+
+/* 23 dic (plan cta2, T14) · El negocio cambió de dueño (lib/negocio-cambios.ts › ponerDueno, en su transacción): los patrocinios vivos de sus eventos, los haya pagado quien los haya pagado, se cumplen
+   hasta su fecha y no se renuevan; su tarjeta sale de la fila. */
+export async function soltarTarjetaDelAnteriorEvento(c: PoolClient, negocio: string): Promise<void> {
+  await c.query(`update event_sponsorships set auto_renew = false, card_pm = null, updated_at = now() where business_id = $1 and status in ('activo', 'reservado')`, [negocio]);
 }

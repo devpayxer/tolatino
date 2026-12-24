@@ -346,7 +346,7 @@ const casos = [
   // … no corre en el barrido
   ['repartoSolo', BA, ', ["repartoSolo", async () => (await import("./repartidor-auto")).asignarSolos()]', ''],
   // recordatorioVisitaPlan: la visita del plan ya no dice su franja
-  ['recordatorioVisitaPlan', CF, 'if (k === "rec24" && x.plan && x.h1) await avisarCliente(x.number, "plan_visita", { franja: { es: `${x.h1} y las ${x.h2}`, en: `${x.h1} and ${x.h2}` } });', 'if (false) await avisarCliente(x.number, "plan_visita2", {});'],
+  ['recordatorioVisitaPlan', CF, 'if (k === "rec24" && !x.hoy && x.plan && x.h1) await avisarCliente(x.number, "plan_visita", { franja: { es: `${x.h1} y las ${x.h2}`, en: `${x.h1} and ${x.h2}` } });', 'if (false) await avisarCliente(x.number, "plan_visita2", {});'],
   // … el recordatorio deja fuera las citas de $0
   ['recordatorioVisitaPlan', CF, "and not (o.details ? '${k}') and o.scheduled_at", "and o.total_cents > 0 and not (o.details ? '${k}') and o.scheduled_at"],
   // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión con cobrarFuera») · Como estaba: «un día más», los días tarde y el plan del Hogar
@@ -421,6 +421,8 @@ const casos = [
   ['tresDSecureEnTodos', RE, 'en: `did not confirm the rent charge with their bank · ${n.en}` }, dep);', 'en: `did not confirm the rent charge with their bank · ${n.en}` });'],
   // … nadaDe sin la retención que Stripe ya había cobrado
   ['tresDSecureEnTodos', RE, '  if (s.e === "cobrada") return {', '  if (s.e === "cobrada_no") return {'],
+  // … ni con la que se devuelve sola (S-82)
+  ['tresDSecureEnTodos', RE, '  if (s.e === "cobrada" && s.sola) return {', '  if (s.e === "cobrada_no" && s.sola) return {'],
   // … el aviso del barrido sin lo anotado del depósito
   ['tresDSecureEnTodos', RE, "case when c.hold_pi is not null then jsonb_build_object('fin', c.hold_end,", "case when false then jsonb_build_object('fin', c.hold_end,"],
   // 29 nov (LAUNCH 9q «Cobros fuera de sesión 0243: lo que dejó la revisión de Fable», 0245) · Como estaba: la verificación de quien no está se le pregunta a

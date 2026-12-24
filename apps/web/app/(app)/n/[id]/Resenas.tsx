@@ -2,6 +2,7 @@
 /* Reseñas en la ficha (prototipo «Resumen · reseñas», «Ficha · reseñas», «Reseñas · reportar», «Reseñas · foto» y sus
    versiones desktop). Cada reseña es la ReviewCard del sistema de diseño. Las cifras, las barras y «lo que importa»
    llegan calculadas del servidor (reseñas visibles); aquí solo se muestran. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -10,6 +11,7 @@ import { masResenas, reportarRes, utilResena } from "./acciones-resena";
 import { LineaTr, useTraducir, type Tr } from "../../Traducir";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { useAvisoFallo } from "../../AvisoFallo";
 
 type N = "Icon" | "Button" | "Chip" | "ReviewCard";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -85,13 +87,11 @@ function hechos(c: Tarjeta, es: boolean) {
     if (A.trato != null && A.trato !== 0) add(A.trato === 1, "bubble", A.trato === 1 ? E2("Con respeto", "With respect") : E2("Mal trato", "Treated badly"));
     return f.slice(0, 6);
   }
-  // Doctores y Profesionales (4m): seguro aceptado, idioma, espera, explicación, cobro, lo que podía por ley, fecha, trato.
-  if (["lengua", "explico", "cobro", "ley", "fecha", "seguro"].some((k) => k in A) || F.seg != null || F.hired != null) {
+  // Doctores y Profesionales (4m): idioma, espera, explicación, cobro, lo que podía por ley, fecha, trato.
+  if (c.sp) {
     const add = (ok: boolean | null, icon: string, label: string) => f.push({ icon, label, color: ok === null ? NEUTRO : ok ? BIEN : MAL });
-    if (F.seg) add(!!F.segOk, "shield", F.segOk ? E2("Aceptaron su seguro", "Took their insurance") : E2("No aceptaron su seguro · avisaron antes", "Did not take their insurance · told them first"));
-    else if (A.seguro) add(A.seguro === "sin" ? null : A.seguro === "si", "shield", A.seguro === "si" ? E2("Aceptaron su seguro", "Took their insurance") : A.seguro === "no" ? E2("No aceptaron su seguro", "Did not take their insurance") : E2("Fue sin seguro", "Went uninsured"));
-    if (F.hired != null && F.tot != null && F.hired) add(true, "dollar", E2(`Total por escrito: $${Math.round(F.tot / 100).toLocaleString("en-US")}`, `Written total: $${Math.round(F.tot / 100).toLocaleString("en-US")}`));
-    if (A.lengua) add(A.lengua === "no" ? false : true, "bubble", A.lengua === "es" ? ("ley" in A || "fecha" in A || F.hired != null ? E2("Lo atendieron en español", "Served in Spanish") : E2("El médico habló español", "The doctor spoke Spanish")) : A.lengua === "int" ? E2("Con intérprete", "With an interpreter") : E2("No lo entendieron", "Not understood"));
+    // Seguridad · S-36 · Ni el seguro ni lo que costó salen junto al nombre: el servidor no los manda (lib/resenas-filtro.ts publicable).
+    if (A.lengua) add(A.lengua === "no" ? false : true, "bubble", A.lengua === "es" ? (c.sp === "pro" ? E2("Lo atendieron en español", "Served in Spanish") : E2("El médico habló español", "The doctor spoke Spanish")) : A.lengua === "int" ? E2("Con intérprete", "With an interpreter") : E2("No lo entendieron", "Not understood"));
     if (A.wait) add(A.wait === "a" ? true : A.wait === "c" ? false : null, "clock", { a: E2("Lo atendieron a la hora", "Seen on time"), b: E2("Esperó hasta 30 min", "Waited up to 30 min"), c: E2("Esperó más de 30 min", "Waited over 30 min") }[A.wait]);
     if (A.explico != null && A.explico !== 0) add(A.explico === 1, "check", A.explico === 1 ? E2("Le explicaron todo", "Explained everything") : E2("No le explicaron", "Did not explain"));
     if (A.cobro != null) add(A.cobro === 1, "dollar", A.cobro === 1 ? E2("Cobraron lo que dijeron", "Charged what they said") : E2("Cobraron algo que no dijeron", "Charged something not mentioned"));
@@ -180,7 +180,8 @@ export function useResenas(r: ResumenResenas | null, negocioId: string, sesion: 
     setUtil((u) => ({ ...u, [c.id]: { on: !cur.on, n: cur.n + (cur.on ? -1 : 1) } }));
     const x = await utilResena(c.id).catch(() => null);
     if (x?.ok) setUtil((u) => ({ ...u, [c.id]: { on: x.on, n: x.n } }));
-    else { setUtil((u) => ({ ...u, [c.id]: cur })); if (x && "entrar" in x && x.entrar) entrar(); else if (x && !x.ok) avisar(es ? x.msg.es : x.msg.en); }
+    else { setUtil((u) => ({ ...u, [c.id]: cur })); if (x && "entrar" in x && x.entrar) entrar(); else if (x && !x.ok) avisar(es ? x.msg.es : x.msg.en);
+      else avisar(es ? "No se pudo. Revisa tu conexión." : "Could not do it. Check your connection."); }
   };
   const abrirRep = (c: Tarjeta) => { if (!sesion) return entrar(); setRep({ id: c.id, name: c.name, when: revWhen(c.d, es), why: "", note: "", sent: false, err: null, busy: false }); };
   const enviarRep = async () => {
@@ -423,16 +424,17 @@ export function ResTab({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMe
   const [q, setQ] = useState<{ f: string; star: number; sort: string }>({ f: "all", star: 0, sort: "rec" });
   const [lista, setLista] = useState<{ cards: Tarjeta[]; n: number; cursor: string | null } | null>(null);
   const [cargando, setCargando] = useState(false);
-  const pedir = async (nq: typeof q, cursor: string | null) => {
+  const [fallo, decir] = useAvisoFallo();
+  const pedir = async (nq: typeof q, cursor: string | null, toque = true) => {
     setCargando(true);
     const x = await masResenas(v.negocioId, { ...nq, cursor, miembro: v.r.miembro }).catch(() => null);
     setCargando(false);
-    if (!x) return;
+    if (!x) { if (toque) decir(E2("No se pudo cargar. Revisa tu conexión.", "Could not load. Check your connection.")); return; }
     setLista((l) => (cursor && l ? { cards: [...l.cards, ...x.cards], n: x.n, cursor: x.cursor } : x));
   };
   // Primera carga al abrir la pestaña.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (r.n > 0) void pedir(q, null); }, []);
+  useEffect(() => { if (r.n > 0) void pedir(q, null, false); }, []);
   const cambiar = (o: Partial<typeof q>) => { const nq = { ...q, ...o }; setQ(nq); void pedir(nq, null); };
   const filt = q.f !== "all" || !!q.star;
   const asp = aspectos(v), rich = r.n >= 5;
@@ -574,6 +576,7 @@ export function ResTab({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMe
     <div data-screen-label="Ficha · reseñas · desktop" className="grid grid-cols-[minmax(240px,270px)_minmax(0,1fr)] items-start gap-9 pt-6">
       <div className="sticky top-[96px] flex flex-col gap-4">{cabeza}{barras}{aspB}{temasB}{cta}{como}</div>
       <div className="flex min-w-0 flex-col gap-4">{top}{filtros}</div>
+      {fallo}
     </div>
   );
   return (
@@ -586,6 +589,7 @@ export function ResTab({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMe
       {top}
       {filtros}
       {como}
+      {fallo}
     </div>
   );
 }
@@ -638,7 +642,7 @@ export function ResCapas({ v }: { v: CtlResenas }) {
                     <span className="grid flex-none pt-px"><Icon name="shield" size={15} color="rgba(11,14,18,.6)" /></span>
                     <span className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/[.62]">{E2("Reportar no la quita: la revisa una persona de To'Latino. Solo se oculta si rompe las reglas.", "Reporting does not remove it: a person at To'Latino reviews it. It is only hidden if it breaks the rules.")}</span>
                   </div>
-                  {rep.err && <div role="alert" className="text-[12.5px] font-semibold text-danger">{rep.err}</div>}
+                  {rep.err && <div role="alert" ref={verAviso} className="text-[12.5px] font-semibold text-danger">{rep.err}</div>}
                 </div>
                 <div className="border-t border-ink/[.08] px-5 pb-[22px] pt-3"><div className="flex"><Button block disabled={!rep.why || rep.busy} onClick={v.enviarRep}>{E2("Enviar reporte", "Send report")}</Button></div></div>
               </>

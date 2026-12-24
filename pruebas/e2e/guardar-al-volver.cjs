@@ -10,6 +10,9 @@ const hasta = async (f) => { for (let i = 0; i < 40; i++) { if (await f()) retur
   const EV = sql(`select e.id || '|' || e.slug from events e join event_dates d on d.event_id = e.id and d.listable join cities c on c.id = e.city_id where c.id = 'hzl' and e.slug is not null order by d.starts_at limit 1`).split('|');
   const PL = sql(`select id || '|' || business_id from items where business_id = 'sabor-dominicano' and module = 'menu' and name->>'es' = 'Mofongo de chicharrón' and status = 'live'`).split('|');
   ok(EV[1] && PL[1], 'hay un evento y un plato de la semilla');
+  // El restaurante, abierto a cualquier hora en que corra la prueba: cerrado, su menú no abre la hoja del plato.
+  const horas = sql(`select coalesce(json_agg(json_build_object('d', weekday, 'o', open, 'r', ranges)), '[]') from business_hours where business_id = '${PL[1]}' and module = ''`);
+  sql(`update business_hours set ranges = '[["00:00","00:00"]]'::jsonb, open = true where business_id = '${PL[1]}' and module = ''`);
   try {
     for (const [lang, vp] of [['es', { width: 390, height: 844 }], ['en', { width: 1280, height: 900 }]]) {
       const tel = telLibre(), c = await br.newContext({ viewport: vp, deviceScaleFactor: 2 }); await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]);
@@ -35,6 +38,9 @@ const hasta = async (f) => { for (let i = 0; i < 40; i++) { if (await f()) retur
       }
       ok(errs.length === 0, 'sin errores en la pantalla' + errs.join(' · ')); await c.close();
     }
-  } finally { vuelve2(); await br.close(); }
+  } finally {
+    sql(`update business_hours h set open = (x->>'o')::boolean, ranges = x->'r' from json_array_elements('${horas}'::json) j(y), lateral (select j.y::jsonb as x) z where h.business_id = '${PL[1]}' and h.module = '' and h.weekday = (x->>'d')::int`);
+    vuelve2(); await br.close();
+  }
   console.log(`\n${n} comprobaciones: guardar al volver`); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -57,6 +57,7 @@ export type Cierre = "entregado" | "culpa_cliente" | "perdido" | "cancela_negoci
 export type DatosCierre = {
   total: number; fee: number; restante: number; costo: number; propina: number; tarifa: number; devuelto: number; vuelta: boolean;
   cobroDoorDash: number; cancelaPedido: boolean; vueltaAbsorbe: boolean; devuelveLineas?: number;
+  extra?: number;                   // Mercados: lo cobrado de más con el OK del cliente (la segunda retención) que queda por devolver; solo cuenta en «perdido»
 };
 export type Asiento = { kind: "cancel_fee" | "return_fee" | "credit" | "absorbed"; centavos: number };
 export type PlanCierre = {
@@ -84,8 +85,9 @@ export function planCierre(cierre: Cierre, d: DatosCierre): PlanCierre {
     recobrar(R + F, d.restante);
   } else if (cierre === "perdido") {
     recobrar(R, d.restante);
-    plan.cliente = completa; plan.conserva = true; plan.absorbe = completa;
-    if (completa) plan.libro.push({ kind: "absorbed", centavos: completa });
+    const todo = completa + Math.max(0, d.extra ?? 0);
+    plan.cliente = todo; plan.conserva = true; plan.absorbe = todo;
+    if (todo) plan.libro.push({ kind: "absorbed", centavos: todo });
   } else {
     // Cancelada: DoorDash devuelve lo que no se quedó.
     const queda = Math.max(0, Math.min(R, d.cobroDoorDash)), credito = R - queda;
@@ -118,6 +120,10 @@ export function reglaDriveVistaVale(vista: unknown, rige: string | null): boolea
 export const CIERRE_BASE: Record<Cierre, string> = {
   entregado: "delivered", culpa_cliente: "customer_fault", perdido: "lost", cancela_negocio: "business_cancel", cancela_tolatino: "tolatino_cancel", cancela_doordash: "doordash_cancel",
 };
+/* 23 dic (doordash-culpas) · Lo que el equipo decide de un pedido que DoorDash recogió y no entregó: su cierre y cómo queda el pedido (operations.status_detail, 0858). */
+export type Culpa = "perdido" | "culpa_cliente";
+export const DETALLE_CULPA: Record<Culpa, string> = { perdido: "dd_perdido", culpa_cliente: "dd_cliente" };
+export const CULPA_DE: Record<string, Culpa> = { dd_perdido: "perdido", dd_cliente: "culpa_cliente" };
 export const CIERRE_DE: Record<string, Cierre> = Object.fromEntries(Object.entries(CIERRE_BASE).map(([a, b]) => [b, a as Cierre]));
 
 /* Lo que se le devuelve al negocio cuando DoorDash acredita una entrega que el negocio ya pagó y cuyo cliente recibió su dinero de To'Latino (culpa del

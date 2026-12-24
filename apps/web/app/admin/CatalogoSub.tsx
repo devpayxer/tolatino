@@ -17,12 +17,16 @@ import type { PlantillaAdmin } from "@/lib/admin-catalogo";
 import type { FilaAutoSub } from "@/lib/admin-analitica";
 import { ASK_ETIQ, DONDE_ETIQ, KIND_ETIQ, MARCA_ETIQ, PERMISO_ETIQ, type Control } from "@/lib/catalogo-sub-comun";
 import { PQ_ETIQ, ESP, TIPO_ETIQ } from "@/lib/catalogo-auto-comun";
+import { unidadL } from "@/lib/oficios-texto";
 import { VERBO_SUB } from "./catalogo-verbos";
+import { leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AuditLog" | "AdminNote", ComponentType<any>>;
 type Bi = { es: string; en: string };
 type EF = (es: string, en: string) => string;
+/* Por medida, también su unidad («Por área · por cuadro»): la que lee el cliente. */
+const uniDe = (t: PlantillaAdmin, es: boolean) => (t.k === "area" && typeof t.a.u === "string" ? (unidadL(es) as Record<string, string>)[t.a.u] : undefined);
 export type SubExp = {
   id: string; cat: string; catEs: string; catEn: string; es: string; en: string; status: string; rubro: string | null; kinds: string[];
   /* CA-2b · la experiencia de la categoría (categories.catalog_on), sus familias (catalog_families) y lo que acepta en ask y biz_fields (lib/catalogo-kinds.ts). */
@@ -185,7 +189,7 @@ export function SubFicha({ d, puede, encender, ed, setEd, setConf, setToast, des
           { type: "field", k: E2("DESCRIPCIÓN · ESPAÑOL", "DESCRIPTION · SPANISH"), val: f.descEs, onChange: (v) => set({ descEs: v }), area: true, rows: 2, max: 200, count: `${f.descEs.length}/200` },
           { type: "field", k: E2("DESCRIPCIÓN · INGLÉS", "DESCRIPTION · ENGLISH"), val: f.descEn, onChange: (v) => set({ descEn: v }), area: true, rows: 2, max: 200, count: `${f.descEn.length}/200` },
           { type: "chips", k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), items: (p?.kinds ?? []).map((x) => chip(kn(x), f.k === x, () => set({ k: x }))) },
-          { type: "field", k: E2("DURACIÓN · MINUTOS (5 A 480)", "DURATION · MINUTES (5 TO 480)"), val: f.dur, onChange: (v) => set({ dur: v.replace(/\D/g, "").slice(0, 3) }), max: 3, im: "numeric" },
+          cajaCantidad(E2, { k: E2("DURACIÓN · MINUTOS (5 A 480)", "DURATION · MINUTES (5 TO 480)"), val: f.dur, decimales: 0, cero: false, onChange: (v) => set({ dur: v }) }),
           { type: "chips", k: E2("DÓNDE SE HACE", "WHERE IT IS DONE"), items: DONDE(E2).map(([v, l]) => chip(l, f.w === v, () => set({ w: v }))) },
           { type: "chips", k: E2("SE COORDINA POR TELÉFONO", "COORDINATED BY PHONE"), items: [chip(E2("Sí", "Yes"), f.coordina, () => set({ coordina: true })), chip(E2("No, se reserva en línea", "No, booked online"), !f.coordina, () => set({ coordina: false }))] },
           { type: "group", k: E2("PREGUNTAS AL CLIENTE · HASTA 3", "QUESTIONS FOR THE CUSTOMER · UP TO 3") },
@@ -227,7 +231,7 @@ export function SubFicha({ d, puede, encender, ed, setEd, setConf, setToast, des
           ...(encender ? [{ type: "acts", items: [{ l: E2("Cambiar el control", "Change the control"), v: "secondary", icon: "lock", onClick: () => setEd(ctlDe(t)) }] } as Bloque] : []),
           { type: "kv", cols: desk ? 2 : 1, items: [
             { k: E2("QUÉ ES", "WHAT IT IS"), v: L(t.desc) || "—" }, { k: E2("SECCIÓN", "SECTION"), v: t.seccion ? L(t.seccion) : "—" },
-            { k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), v: t.mod === "svc" ? kn(t.k) : MODL(E2)[t.mod] }, { k: E2("DURACIÓN", "DURATION"), v: t.dur ? `${t.dur} min` : "—" },
+            { k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), v: t.mod === "svc" ? `${kn(t.k)}${uniDe(t, !en) ? ` · ${E2("por", "per")} ${uniDe(t, !en)}` : ""}` : MODL(E2)[t.mod] }, { k: E2("DURACIÓN", "DURATION"), v: t.dur ? `${t.dur} min` : "—" },
             ...(t.k === "plan" ? [{ k: E2("CADA CUÁNTO", "HOW OFTEN"), v: cadaL(t.cada, E2) }] : []),
             { k: E2("LO BUSCAN COMO", "PEOPLE SEARCH IT AS"), v: t.alias.join(" · ") || "—" }, { k: E2("MARCAS", "MARKS"), v: t.marcas.map((m) => marcaL(m, en)).join(" · ") || "—" }, ...(t.edad ? [{ k: E2("EDAD MÍNIMA", "MINIMUM AGE"), v: E2(`${t.edad} años`, `${t.edad} years`) }] : [])] },
           ...(t.aviso ? [{ type: "note", tone: "info", icon: "warning", t: `${E2("Aviso para el cliente", "Notice for the customer")}: ${L(t.aviso)}` } as Bloque] : []),

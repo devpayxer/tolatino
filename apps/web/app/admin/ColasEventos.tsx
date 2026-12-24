@@ -3,15 +3,17 @@
    lo que hace falta para decidir un evento nuevo o un cambio que importa (lo publicado y lo que cambia), y las decisiones Aprobar ·
    Pedir cambios · No aprobar (con los motivos de evtNo; el negocio recibe el motivo; no aprobar se puede apelar), Ocultar del módulo /
    Volver a mostrar con motivo. Lo usan Colas (la cola «evt») y la ficha del evento (/admin/eventos/[id]). El servidor decide. */
+import { conRed } from "@/lib/con-red";
 import { elegirCausa } from "@/lib/causa-oculto";
-import { fechaCasa } from "@/lib/zona";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { Caso } from "@/lib/admin-colas";
 import type { EvtAdm } from "@/lib/evt-revision";
 import { EVT_NO, diaCorto, dinero, hora, type BorradorEvt, repL } from "@/lib/evt-comun";
-import { evtCasoCancela, evtDecidir, evtOcultar, evtOrganizador, liqRetener, liqSoltar } from "./acciones-eventos";
+import { soltarCongelados } from "./previo-negocio";
+import { evtCasoCancela, evtDecidir, evtOcultar, evtOrganizador, evtPagosCongelados, evtPrevioOcultar, liqRetener, liqSoltar, pagoRevisionDejar } from "./acciones-eventos";
 import type { Confirmar } from "./Colas";
 import type { ResAdm } from "./acciones-colas";
+import { horaAdmin } from "@/lib/hora-admin";
 
 /* 9f-4 · E2(español, English) según el idioma de la persona del equipo (quien llama lo pasa con useE2()); sin él, español. */
 type EF = (es: string, en: string) => string;
@@ -19,7 +21,7 @@ const ES: EF = (es) => es;
 const esEn = (E2: EF) => E2("", "x") === "x";
 type Acc = { l: string; v?: string; icon?: string; off?: boolean; onClick: () => void };
 type Ctx = { setConf: (c: Confirmar) => void; abrir: (h: string) => void; negocio: (id: string) => void; puede: { aprobar: boolean; retirar: boolean }; E2?: EF };
-const fecha = (d: string, en = false) => fechaCasa(d, !en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const fecha = (d: string, en = false) => horaAdmin(d, en);
 const ENTRADA = (E2: EF): Record<string, string> => ({ free: E2("Entrada libre · sin lista", "Free entry · no list"), rsvp: E2("Gratis con RSVP", "Free with RSVP"), tickets: E2("Boletos", "Tickets") });
 const CAMPO = (E2: EF): Record<string, string> => ({
   dia: E2("Día", "Day"), h0: E2("Empieza", "Starts"), h1: E2("Termina", "Ends"), puertas: E2("Puertas", "Doors"), donde: E2("Dónde", "Where"),
@@ -76,6 +78,17 @@ export function bloquesEvt(e: EvtAdm, x: Ctx): Bloque[] {
   return B;
 }
 
+/* S-46 · Lo que el equipo lee antes de confirmar «Seguridad o posible estafa»: a cuántas personas se les devuelve y cuánto dinero. */
+const previoSeguridad = (id: string, E2: EF) => async (causa: string | null) => {
+  if (causa !== "seguridad") return null;
+  const p = await conRed(() => evtPrevioOcultar(id));
+  if (!p || "sinRed" in p) throw new Error("previo");
+  const usd = `$${(p.centavos / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return [p.personas ? E2(`Se cancela y se devuelve ${usd} a ${p.personas} ${p.personas === 1 ? "persona" : "personas"}. No se puede deshacer.`, `It is cancelled and ${usd} is refunded to ${p.personas} ${p.personas === 1 ? "person" : "people"}. This can’t be undone.`) : E2("Nadie tiene un boleto pagado por devolver. Si el evento no ha empezado, se cancela y no se puede deshacer.", "No one has a paid ticket to refund. If the event has not started, it is cancelled and this can’t be undone."),
+    p.empezadas ? E2(`${p.empezadas} ${p.empezadas === 1 ? "orden es" : "órdenes son"} de fechas que ya empezaron o ya pasaron: no se devuelven solas, quedan en Colas.`, `${p.empezadas} ${p.empezadas === 1 ? "order is" : "orders are"} for dates that already started or happened: they are not refunded automatically and stay in Queues.`) : "",
+    E2("Los pagos de eventos del organizador quedan congelados.", "The organizer’s event payouts are frozen.")].filter(Boolean).join(" ");
+};
+
 /* Las decisiones. */
 export function accionesEvt(e: EvtAdm, x: Ctx): Acc[] {
   const E2 = x.E2 ?? ES, en = esEn(E2);
@@ -88,9 +101,13 @@ export function accionesEvt(e: EvtAdm, x: Ctx): Acc[] {
     { l: E2("Aprobar", "Approve"), v: "action", icon: "check", onClick: () => x.setConf({ titulo: e.pendiente ? E2("¿Se aprueba el cambio?", "Approve the change?") : E2("¿Se publica?", "Publish it?"), sub: e.pendiente ? E2("El cambio pasa a la versión publicada y el negocio recibe el aviso.", "The change goes to the published version and the business is notified.") : E2("Sale en Eventos y en su página; el negocio recibe el aviso.", "It shows in Events and on their page; the business is notified."), cta: E2("Aprobar", "Approve"), plantillas: [E2("Cumple las reglas", "Follows the rules"), E2("Revisado: fecha, lugar y edad claros", "Reviewed: date, venue and age are clear")], nota: "persona", hacer: (m) => evtDecidir(e.id, "aprobar", null, m) }) },
     { l: E2("Pedir cambios", "Ask for changes"), icon: "edit", onClick: () => x.setConf({ titulo: E2("¿Qué tiene que cambiar?", "What needs to change?"), sub: E2("El negocio recibe el motivo tal cual y lo vuelve a enviar.", "The business gets the reason as written and resubmits."), elegir: razones, plantillas: plantNo, cta: E2("Pedir cambios", "Ask for changes"), nota: "persona", hacer: (m, k) => evtDecidir(e.id, "cambios", k, propio(m, k)) }) },
     { l: E2("No aprobar", "Don't approve"), v: "danger", icon: "close", onClick: () => x.setConf({ titulo: e.pendiente ? E2("¿Por qué no se aprueba el cambio?", "Why isn't the change approved?") : E2("¿Por qué no se aprueba?", "Why isn't it approved?"), sub: e.pendiente ? E2("Sigue en vivo la versión publicada. El negocio recibe el motivo.", "The published version stays live. The business gets the reason.") : E2("No se publica. El negocio recibe el motivo y puede apelar; la apelación la decide otra persona.", "It isn't published. The business gets the reason and can appeal; another person decides the appeal."), peligro: true, elegir: razones, plantillas: plantNo, cta: E2("No aprobar", "Don't approve"), nota: "persona", hacer: (m, k) => evtDecidir(e.id, "rechazar", k, propio(m, k)) }) });
+  // S-46 · Oculto por otra cosa y resultó ser una estafa: pasa a seguridad, con lo mismo que ocultarlo así desde el principio.
+  if (x.puede.retirar && e.hidden && e.causa !== "seguridad" && e.st !== "draft") A.push({ l: E2("Es por seguridad", "It is for safety"), v: "danger", icon: "ban", onClick: () => x.setConf({ titulo: E2(`«${e.t.es}» · seguridad o posible estafa`, `“${e.t.en || e.t.es}” · safety or possible scam`),
+    sub: E2("Ya está oculto. Además se cancela lo que no ha empezado, se devuelve completo y se congelan los pagos de eventos del organizador. El organizador ve el motivo y puede apelar.", "It is already hidden. What has not started is also cancelled and fully refunded, and the organizer’s event payouts are frozen. The organizer sees the reason and can appeal."), peligro: true, cta: E2("Pasar a seguridad", "Move to safety"), previo: () => previoSeguridad(e.id, E2)("seguridad"),
+    plantillas: [E2("Evento falso o engañoso", "Fake or misleading event"), E2("Reportes de vecinos", "Neighbor reports")], nota: "persona", hacer: (m) => evtOcultar(e.id, true, m, "seguridad") }) });
   if (x.puede.retirar && e.st !== "draft") A.push(e.hidden
     ? { l: E2("Volver a mostrar", "Show again"), icon: "check", onClick: () => x.setConf({ titulo: E2("¿Por qué vuelve?", "Why is it back?"), plantillas: [E2("No rompe las reglas", "Doesn't break the rules"), E2("El organizador lo corrigió", "The organizer fixed it"), E2("Apelación aceptada", "Appeal accepted")], cta: E2("Mostrar", "Show"), nota: "interna", hacer: (m) => evtOcultar(e.id, false, m) }) }
-    : { l: E2("Ocultar del módulo", "Hide from the module"), v: "danger", icon: "ban", onClick: () => x.setConf({ titulo: E2(`Ocultar «${e.t.es}»`, `Hide “${e.t.en || e.t.es}”`), sub: E2("Sale de Eventos y de su página. El organizador recibe el motivo y puede apelar; su panel dice «OCULTO POR TO’LATINO».", "It leaves Events and its page. The organizer gets the reason and can appeal; their dashboard says “HIDDEN BY TO’LATINO”."), peligro: true, plantillas: plantNo.concat([E2("Reportes de vecinos", "Neighbor reports"), E2("Evento falso o engañoso", "Fake or misleading event")]), cta: E2("Ocultar", "Hide"), elegir: elegirCausa(E2), nota: "persona", hacer: (m, k) => evtOcultar(e.id, true, m, k) }) });
+    : { l: E2("Ocultar del módulo", "Hide from the module"), v: "danger", icon: "ban", onClick: () => x.setConf({ titulo: E2(`Ocultar «${e.t.es}»`, `Hide “${e.t.en || e.t.es}”`), sub: E2("Sale de Eventos y de su página. El organizador recibe el motivo y puede apelar; su panel dice «OCULTO POR TO’LATINO».", "It leaves Events and its page. The organizer gets the reason and can appeal; their dashboard says “HIDDEN BY TO’LATINO”."), peligro: true, plantillas: plantNo.concat([E2("Reportes de vecinos", "Neighbor reports"), E2("Evento falso o engañoso", "Fake or misleading event")]), cta: E2("Ocultar", "Hide"), previo: previoSeguridad(e.id, E2), elegir: elegirCausa(E2), nota: "persona", hacer: (m, k) => evtOcultar(e.id, true, m, k) }) });
   return A;
 }
 
@@ -111,6 +128,7 @@ export function accionesOrg(o: { id: string; name: string; verificado: boolean; 
 export function tituloEventos(k: Caso, E2: EF = ES): string | null {
   if (k.queue === "evt" && "evt" in k) return k.evt ? `${k.evt.pendiente ? E2("Cambio · ", "Change · ") : ""}${k.evt.t.es}` : E2("Evento", "Event");
   if (k.queue === "evtcx") return E2(`Organizador que cancela · ${k.negocio?.name ?? ""}`, `Organizer who cancels · ${k.negocio?.name ?? ""}`);
+  if (k.queue === "evtpago" && "congelado" in k) return E2(`Pagos congelados · ${k.negocio?.name ?? ""}`, `Frozen payouts · ${k.negocio?.name ?? ""}`);
   if (k.queue === "evtpago") return E2(`Pago de evento retenido · ${k.negocio?.name ?? ""}`, `Held event payout · ${k.negocio?.name ?? ""}`);
   return null;
 }
@@ -131,6 +149,32 @@ export function cuerpoEventos(k: Caso, x: Omit<Ctx, "puede">): { bloques: Bloque
       { l: E2("Revisado, sin cambios", "Reviewed, no changes"), icon: "check", onClick: () => x.setConf({ titulo: E2("¿Qué encontraste?", "What did you find?"), sub: E2("El caso se cierra; si vuelve a cancelar en el plazo, se abre otro.", "The case closes; if they cancel again within the window, a new one opens."), cta: E2("Cerrar el caso", "Close the case"),
         plantillas: [E2("Cada cancelación tiene una razón razonable (clima, el artista).", "Each cancellation has a reasonable cause (weather, the artist)."), E2("Hablamos con el organizador.", "We talked to the organizer."), E2("A todos se les devolvió completo.", "Everyone got a full refund.")], nota: "interna", hacer: (m) => evtCasoCancela(k.id, false, m) }) },
     ];
+    return { bloques, acts };
+  }
+  // S-46 · Pagos de eventos congelados por seguridad: qué se ocultó, cómo van las devoluciones y lo que toca mirar a mano.
+  if (k.queue === "evtpago" && "congelado" in k) {
+    const g = k.congelado;
+    if (!g) return { bloques: [{ type: "empty", icon: "wallet", t: E2("Ese negocio ya no está", "That business is gone"), s: E2("No hay nada que decidir.", "There is nothing to decide.") }], acts: [] };
+    const manual = g.eventos.flatMap((v) => v.empezadas.map((z) => ({ ...z, eid: v.eid, t: v.t })));
+    const bloques: Bloque[] = [
+      { type: "note", tone: "danger", icon: "lock", t: g.desde ? `${E2("CONGELADOS", "FROZEN")} · ${fecha(g.desde, en)}${g.quien ? ` · ${g.quien}` : ""}${g.motivo ? ` · ${g.motivo}` : ""}` : E2("Los pagos de este negocio ya no están congelados.", "This business’s payouts are no longer frozen.") },
+      ...(g.eventos.length || g.retenido.fechas ? [{ type: "kv", cols: 2, items: [{ k: E2("RETENIDO AL ORGANIZADOR", "HELD FROM THE ORGANIZER"), v: usd(g.retenido.centavos), fg: "var(--tl-pro-ink)" }, { k: E2("FECHAS YA PASADAS", "PAST DATES"), v: String(g.retenido.fechas) }] } as Bloque] : []),
+      ...(g.retenido.camino ? [{ type: "note", tone: "danger", icon: "clock", t: E2(`${g.retenido.camino} ya iban en camino al congelar: no se mandan otra vez. Mira en Stripe si llegaron.`, `${g.retenido.camino} were already on their way when frozen: they are not sent again. Check in Stripe whether they arrived.`) } as Bloque] : []),
+      ...(g.negocioFrenado ? [{ type: "kv", cols: 2, items: [{ k: E2("CANCELADO SIN RECIBIR", "CANCELLED, NOT RECEIVED"), v: String(g.negocioFrenado.canceladas) }, { k: E2("PERSONAS", "PEOPLE"), v: String(g.negocioFrenado.personas) }] } as Bloque,
+        ...(g.negocioFrenado.gente.length ? [{ type: "note", tone: "ink", icon: "users", t: `${E2("PERSONAS DEL EQUIPO CON SU CUENTA CONGELADA", "TEAM MEMBERS WITH A FROZEN ACCOUNT")} · ${g.negocioFrenado.gente.join(", ")}` } as Bloque] : []),
+        ...(g.negocioFrenado.faltan ? [{ type: "note", tone: "warn", icon: "clock", t: E2(`Faltan ${g.negocioFrenado.faltan} por terminar de devolver o de avisar: siguen solas.`, `${g.negocioFrenado.faltan} still to be refunded or notified: they continue on their own.`) } as Bloque] : []),
+        ...(g.negocioFrenado.fallidas ? [{ type: "note", tone: "danger", icon: "warning", t: E2(`${g.negocioFrenado.fallidas} ${g.negocioFrenado.fallidas === 1 ? "devolución no salió" : "devoluciones no salieron"}: Planes › Ingresos › Alertas.`, `${g.negocioFrenado.fallidas} ${g.negocioFrenado.fallidas === 1 ? "refund" : "refunds"} failed: Plans › Revenue › Alerts.`) } as Bloque] : []),
+        ...(g.negocioFrenado.revisar.length ? [{ type: "note", tone: g.negocioFrenado.revisar.some((z) => z.vencida) ? "danger" : "warn", icon: "clock", t: E2("A cada persona se le dijo para cuándo le contestamos. Devuelve en Transacciones o deja el pago como está.", "Each customer was told when we will answer. Refund in Transactions or leave the payment as it is.") } as Bloque,
+          { type: "rows", k: E2("PAGOS POR DECIDIR · 24 HORAS", "PAYMENTS TO DECIDE · 24 HOURS"), items: g.negocioFrenado.revisar.map((z) => ({ key: z.numero, icon: z.vencida ? "warning" : "clock", t: z.numero, s: `${E2(`Cobrado ${usd(z.monto)}`, `${usd(z.monto)} charged`)} · ${z.vencida ? E2("plazo vencido", "deadline passed") : E2(`contestar antes de ${fecha(z.vence, en)}`, `answer before ${fecha(z.vence, en)}`)}`, compact: true, chev: true, onClick: () => x.abrir(`/admin/transacciones?q=${encodeURIComponent(z.numero)}`) })) } as Bloque] : []),
+        ...(g.negocioFrenado.empezadas.length ? [{ type: "rows", k: E2("YA EMPEZÓ O SE ENTREGÓ · SE MIRA UNA POR UNA", "ALREADY STARTED OR DELIVERED · REVIEWED ONE BY ONE"), items: g.negocioFrenado.empezadas.map((z) => ({ key: z.numero, icon: "search", t: z.numero, s: z.monto ? E2(`Cobrado ${usd(z.monto)}`, `${usd(z.monto)} charged`) : E2("Visita de un plan", "Plan visit"), compact: true, chev: true, onClick: () => x.abrir(`/admin/transacciones?q=${encodeURIComponent(z.numero)}`) })) } as Bloque] : [])] : []),
+      ...(g.eventos.length ? [{ type: "rows", k: E2("OCULTOS POR SEGURIDAD", "HIDDEN FOR SAFETY"), items: g.eventos.map((v) => ({ key: v.eid, icon: v.fallidas || v.faltan ? "clock" : "check", t: v.t, s: `${E2(`${v.ordenes} órdenes devueltas · ${usd(v.devuelto)}`, `${v.ordenes} orders refunded · ${usd(v.devuelto)}`)}${v.faltan ? E2(` · faltan ${v.faltan}, siguen solas`, ` · ${v.faltan} to go, they continue on their own`) : ""}${v.fallidas ? E2(` · ${v.fallidas} no salieron: Planes › Ingresos › Alertas`, ` · ${v.fallidas} failed: Plans › Revenue › Alerts`) : ""}`, compact: true, chev: true, onClick: () => x.abrir(`/admin/eventos/${v.eid}`) })) } as Bloque] : []),
+      ...(manual.length ? [{ type: "rows", k: E2("YA EMPEZÓ O YA PASÓ · SE MIRA CASO POR CASO", "ALREADY STARTED OR HAPPENED · REVIEWED CASE BY CASE"), items: manual.map((z) => ({ key: `${z.eid}-${z.dia}`, icon: "search", t: `${z.t} · ${z.dia}`, s: E2(`${z.ordenes} ${z.ordenes === 1 ? "orden" : "órdenes"} · cobrado ${usd(z.bruto)} · sin pagar al organizador`, `${z.ordenes} ${z.ordenes === 1 ? "order" : "orders"} · ${usd(z.bruto)} charged · not paid to the organizer`), compact: true, chev: true, onClick: () => x.abrir(`/admin/eventos/${z.eid}`) })) } as Bloque] : []),
+      { type: "note", tone: "info", icon: "info", t: E2("Soltar vuelve a pagarle lo que no se devolvió, en su día. Volver a mostrar el negocio, el evento o la persona no suelta los pagos.", "Releasing resumes paying what was not refunded, on its day. Showing the business, the event or the person again does not release the payouts.") },
+    ];
+    const acts: Acc[] = !(g.desde && "puedeSoltar" in k && k.puedeSoltar) ? [] : [
+      ...(g.negocioFrenado?.revisar ?? []).slice(0, 6).map((z) => ({ l: E2(`Dejar ${z.numero} como está`, `Leave ${z.numero} as is`), icon: "check", onClick: () => x.setConf({ titulo: E2(`${z.numero} se queda como está`, `${z.numero} stays as it is`), sub: E2("No se devuelve nada. La persona recibe la respuesta, sin tu motivo. Para devolverlo, ábrelo en Transacciones.", "Nothing is refunded. The customer gets the answer, without your reason. To refund it, open it in Transactions."), cta: E2("Dejar como está", "Leave as is"), plantillas: [E2("Lo recibió completo", "They received it in full"), E2("Se aclaró con la persona", "Cleared up with the customer")], nota: "interna", hacer: (m: string) => pagoRevisionDejar(g.negocio, z.numero, m) }) }) as Acc),
+      ...soltarCongelados(E2, g.negocio, g.nombre, g.organizador || !!g.negocioFrenado?.todo, (g.negocioFrenado?.gente ?? []).join(", "), x.setConf),
+      { l: E2("Mantener congelados", "Keep frozen"), v: "danger", icon: "lock", onClick: () => x.setConf({ titulo: E2("¿Por qué siguen congelados?", "Why do they stay frozen?"), sub: E2("El caso se cierra y los pagos siguen congelados. Se sueltan desde la ficha 360° del negocio › Dinero.", "The case closes and the payouts stay frozen. Release them from the business 360° › Money."), peligro: true, cta: E2("Mantener", "Keep"), plantillas: [E2("Estafa confirmada", "Confirmed scam"), E2("Faltan devoluciones por decidir", "Refunds still to be decided")], nota: "interna", hacer: (m) => evtPagosCongelados(g.negocio, false, m) }) }];
     return { bloques, acts };
   }
   // 6e · Pagos de eventos retenidos (§6 #16): la liquidación del primer evento grande y el historial del organizador.

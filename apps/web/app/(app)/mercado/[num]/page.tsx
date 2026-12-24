@@ -7,6 +7,10 @@ import { clienteVeRuta } from "@/lib/ruta";
 import { llamadaDisponiblePedido } from "@/lib/llamada";
 import { hiloDelCliente } from "@/lib/chat-cliente";
 import { MercadoEstado } from "./MercadoEstado";
+import { vistaMayoreo } from "@/lib/mayoreo";
+import { MayoreoEstado } from "./MayoreoEstado";
+import { db } from "@/lib/db";
+import { cierreTarde, guardaDelCliente, tardeDelCliente } from "@/lib/pedido-tarde";
 import { alcoholDelPedido } from "@/lib/alcohol-pedido";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
@@ -22,6 +26,15 @@ export const generateMetadata = titulo("Tu pedido del mercado · To'Latino", "Yo
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {
   const [{ num }, lang, u] = await Promise.all([params, idioma(), yo()]);
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/mercado/${num}`)}`);
+  // P-3 · Un pedido al por mayor tiene su propia pantalla: se pregunta primero.
+  const may = await vistaMayoreo(num, { userId: u.id });
+  if (may) {
+    const tz = (await db().query<{ tz: string }>(`select c.timezone as tz from businesses b join cities c on c.id = b.city_id where b.id = $1`, [may.negocio.id])).rows[0]!.tz;
+    // S-89 · Pasó su hora (o el mayorista propuso otra), y cómo quedó si se cerró por eso.
+    const vivo = ["aceptado", "armando", "listo"].includes(may.estado), [tarde, cierre] = await Promise.all([vivo ? tardeDelCliente(u.id, num) : null, may.estado === "cancelado" ? cierreTarde({ usuario: u.id }, num) : null]);
+    const guarda = may.estado === "listo" && may.modo !== "delivery" ? await guardaDelCliente(u.id, num) : null;
+    return <MayoreoEstado guarda={guarda} v={may} es={lang === "es"} tz={tz} tarde={tarde} cierre={cierre?.cliente ?? null} />;
+  }
   const v = await vistaMercado(num, { userId: u.id });
   if (!v) notFound();
   // 9n-4 · La hoja del banco (3-D Secure) del OK por más necesita el modo de la pasarela y la llave pública.

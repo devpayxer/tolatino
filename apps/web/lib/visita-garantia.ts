@@ -1,4 +1,6 @@
 import "server-only";
+import { hayAcceso, ponerAcceso } from "./acceso-db";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { textoParteFuera } from "./partes-vivas";
 import { contexto, fecha, gente, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { db } from "./db";
@@ -113,10 +115,13 @@ export async function enviarGarantia(userId: string, negocio: string, f: Garanti
   const mal = async (r: Res) => { await c.query("rollback"); return r; };
   try {
     await c.query("begin");
-    // Un candado por negocio (el mismo de toda cita), y después la solicitud: dos toques a la vez son una sola visita.
-    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
+    // El mismo envío espera al suyo y mira si ya nació; después, un candado por negocio (el mismo de toda cita) y la solicitud: dos toques a la vez son una sola visita.
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) return await mal({ ok: true, numero: ya.number, st: ya.status === "confirmed" ? "ok" : "pend" });
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "cita", negocio); if (cb) return await mal(no(cb.es, cb.en)); } // Seguridad · S-65
+    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     const v = await visitaDeGarantia(c, userId, String(f.warr), { negocio, bloquear: true });
     if (!v.ok) return await mal({ ok: false, msg: v.msg });
     const g = v.g, fuera = await fueraDeGarantia(c, g, f as VisitaIn);
@@ -157,6 +162,7 @@ export async function enviarGarantia(userId: string, negocio: string, f: Garanti
     await mismoVehiculo(c, userId, g.opId, op);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);
+    await cerrarLlave(c, userId, f.clave, "cita", negocio, { numero }); // Seguridad · S-65
     await c.query("commit");
     return { ok: true, numero, st: auto ? "ok" : "pend" };
   } catch (e) {
