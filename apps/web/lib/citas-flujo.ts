@@ -430,8 +430,8 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     if (paso === "nollego") {
       if (o.detail) return ya;
       const h = await yaEsHora(c, { op: o.id, paso: "nollego", que: "falto" }); if (!h.vale) return { ok: false, msg: h.msg }; // S-70 · nunca antes de la hora
-      // Con su «No me atendieron» abierto, lo que pasó se contesta en la Ayuda: marcarlo «No llegó» le quitaría el depósito sin responderle.
-      if ((await c.query(`select 1 from help_requests where operation_id = $1::bigint and reason = 'noatendio' and status <> 'resolved'`, [o.id])).rowCount) return no("El cliente dice que llegó y no lo atendieron. Contéstale en la Ayuda.", "The client says they came and were not seen. Answer them in Help.");
+      // Contestado su «No me atendieron» y mientras puede pedir la revisión, tampoco «No llegó»: le quitaría el depósito. Abierto o en revisión ya lo paró frenoPorReclamo.
+      if ((await c.query(`select 1 from help_requests where operation_id = $1::bigint and reason = 'noatendio' and status <> 'resolved'`, [o.id])).rowCount) return no("El cliente dijo que llegó y ya le contestaste. Si no pide que To'Latino lo revise, la cita se cierra sola.", "The client said they came and you already replied. If they don't ask To'Latino to review it, the booking closes on its own.");
       // La tolerancia que se le dijo al cliente (citaVista › tol) y, si avisó que va tarde, los minutos que avisó.
       const espera = o.tol + Math.max(0, Math.min(60, Number(o.det?.late) || 0)), desde = horaL((hm2m(o.hm) + espera) % 1440);
       if (o.pasan < espera) return no(`Espera hasta las ${desde}: es el tiempo que se le dijo al cliente.`, `Wait until ${desde}: that is the time the customer was told.`);

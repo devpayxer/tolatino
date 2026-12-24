@@ -9,8 +9,8 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
 const texto = (p) => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')), hasta = async (f) => { for (let i = 0; i < 60; i++) { if (await f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 const uno = (q) => sql(q).split('\n')[0], id = () => crypto.randomUUID();
 (async () => {
-  const br = await chromium.launch(), pedidos = [];
-  const PAS = { pasarela: { cuentaUsable: () => 'acct_prueba', cliente: async () => null, retener: async (x) => { pedidos.push(x.centavos); return { ok: false, mensaje: { es: 'Tarjeta de mentira.', en: 'Fake card.' } }; } } };
+  const br = await chromium.launch(), pedidos = [], llaves = [];
+  const PAS = { pasarela: { cuentaUsable: () => 'acct_prueba', cliente: async () => null, retener: async (x) => { pedidos.push(x.centavos); llaves.push(x.idem); return { ok: false, mensaje: { es: 'Tarjeta de mentira.', en: 'Fake card.' } }; } } };
   const CI = cargarApp('apps/web/lib/citas.ts', { 'apps/web/lib/pagos/pasarela.ts': PAS }), SA = cargarApp('apps/web/lib/citas-salud.ts'), PR = cargarApp('apps/web/lib/citas-pro.ts');
   try {
     const D = negocioSinDueno('barberia-el-primo', 'Visto'), BIZ = D.id;
@@ -38,6 +38,9 @@ const uno = (q) => sql(q).split('\n')[0], id = () => crypto.randomUUID();
     sql(`update booking_policies set cancel_free_h = 24 where business_id = '${BIZ}'`);
     r = await pide({ total: 3000, dep: 1000, cxh: 2 }); ok(!r.ok && r.precio && /hasta 24 h antes \(viste 2 h\)/.test(r.msg.es) && !pedidos.length, `con depósito, cancelar gratis se acortó: se dice (${r.msg?.es})`);
     r = await pide({ total: 3000, dep: 1500, cxh: 24 }); ok(pedidos.join() === '1000' && !r.precio, 'el depósito bajó de $15 a $10: se retiene el más bajo');
+    // Verificó la tarjeta por $10 y el depósito sube a $12: se le dice, y al reenviar con la misma clave se retiene de nuevo, no se toma lo verificado por $10.
+    { const clave = id(); await pide({ total: 3000, dep: 1000, cxh: 24 }, { clave }); await pide({ total: 3000, dep: 1000, cxh: 24 }, { clave }); sql(`update business_members set chair_deposit_cents = 1200 where id = '${luis}'`);
+      r = await pide({ total: 3000, dep: 1000, cxh: 24 }, { clave }); await pide({ total: 3000, dep: 1200, cxh: 24 }, { clave }); const [a, b, c] = llaves.slice(-3); ok(r.precio && a === b && c !== b && pedidos.at(-1) === 1200, 'con otro depósito, otra retención; con el mismo, la misma'); }
 
     console.log('2 · Salud y Profesionales');
     const intenta = async (f) => { let z = null; for (let i = 1; i < 13; i++) for (let h = 480; h < 1140; h += 30) { z = await f(i, h); if (z.ok || !z.hora) return z; } return z; };

@@ -177,13 +177,14 @@ const CUENTO = 'Dejaron el carro abierto y se fueron, llevo dos horas aquí.', u
     // S-85 · Con su reclamo abierto ningún paso del negocio mueve la cita ni cambia lo prometido. Contestado «sí se atendió», al cliente le llega con su plazo y el negocio ya puede seguir.
     for (const [n, neg, pasos] of [[cita(BAR, '', null, 4000, { dep: 1000, paso: null }), Z, ['llego', 'nollego', 'terminada']], [cita(A.id, 'auto', fijo, 10000, { k: 'fijo', dep: 1000, paso: null }), A, ['recibido', 'empezar', 'listo', 'entregado']]]) {
       bien(await pide(n, 'noatendio'), 'pedir'); for (const p of pasos) malo(await paso(neg, n, p), /Contéstale en la Ayuda/, `con el reclamo abierto, «${p}» no entra`);
+      malo(await accion(neg.p, idDe('citaPasar', 'acciones-citas'), [neg.id, n, crypto.randomUUID()]), /Contéstale en la Ayuda/, 'ni se le pasa a otra persona');
       ok(estado(n) === 'confirmed|-|-' && ay(n, 'status') === 'open' && salio(n) === '0|0', 'la cita y el reclamo siguen igual'); vence(n); await barrer(); await barrido('ayudas', 'citasNoAtendidas');
       ok(estado(n) === 'cancelled|-|no_atendio' && salio(n) === '1|1000', 'el negocio calló: se cancela y vuelve todo, como se le dijo');
     }
     { const n = cita(BAR, '', null, 4000, { dep: 1000, paso: null }), n2 = cita(BAR, '', null, 4000, { dep: 1000, paso: null }); for (const y of [n, n2]) { bien(await pide(y, 'noatendio'), 'pedir'); bien(await contesta(Z, y, 'no'), 'no'); }
       const t = sql(`select body from notifications where tpl = 'cita_noat_si' and href like '%${n}%'`), h = sql(`select to_char((h.reply_at + make_interval(hours => cfg_int('cita_sinmarcar_h'))) at time zone c.timezone, 'FMHH12:MI AM') from help_requests h join operations o on o.id = h.operation_id join cities c on c.id = o.city_id where o.number = '${n}'`);
       ok(avisos(n, 'cita_noat_si') === '1' && avisos(n, 'help_reply') === '0' && t.includes(h) && /revise antes de las/.test(t), `«sí se atendió»: al cliente le llega con su plazo (${t})`);
-      bien(await paso(Z, n, 'llego'), 'contestado, sigue'); bien(await dice(n2, 'revisar'), 'revisar'); malo(await paso(Z, n2, 'llego'), /lo está revisando/, 'y si To\'Latino lo revisa, tampoco se mueve'); }
+      malo(await paso(Z, n, 'nollego'), /ya le contestaste/, 'contestado, «No llegó» sigue sin entrar y dice por qué'); bien(await paso(Z, n, 'llego'), 'contestado, sigue'); bien(await dice(n2, 'revisar'), 'revisar'); malo(await paso(Z, n2, 'llego'), /lo está revisando/, 'y si To\'Latino lo revisa, tampoco se mueve'); }
     const b3 = cita(BAR, '', null, 4000, { dep: 1000, paso: null }); bien(await pide(b3, 'noatendio'), 'pedir'); bien(await contesta(Z, b3, 'no'), 'no'); bien(await dice(b3, 'revisar'), 'revisar'); const q3 = cola(b3);
     malo(await accion(S, SOP, [q3, 'Tienes razón, disculpa.', '4', uuid(), null]), /todo lo pagado/, 'el equipo tampoco devuelve a medias'); bien(await accion(S, SOP, [q3, 'Tienes razón, disculpa.', '10', uuid(), null]), 'equipo');
     ok(estado(b3) === 'cancelled|-|no_atendio' && salio(b3) === '1|1000' && ay(b3, 'refunded_cents') === '1000', 'el equipo le da la razón: cancelada y vuelve todo, una vez');

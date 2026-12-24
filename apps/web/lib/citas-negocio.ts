@@ -1,5 +1,6 @@
 import "server-only";
 import { cadaSilla } from "./modelo-precios";
+import { frenoPorReclamo } from "./ayuda-etapa";
 import { ponerAcceso, txAcceso } from "./acceso-db";
 import { noCambia, type NoCambia } from "./cambio-cita";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, trabaja, DIAS, type Ctx, type Hueco, type Persona, type Q } from "./citas";
@@ -96,6 +97,7 @@ export async function pasarCita(negocio: string, numero: string, miembro: string
     const o = await citaDelNegocio(c, negocio, numero, true);
     if (!o) return NO_ES;
     if (!sinEmpezar(o) || o.mid === a) return YA;
+    const freno = await frenoPorReclamo(c, o.id, "pasar"); if (freno) return { ok: false, msg: freno }; // S-85
     if (await yaVarias(c, o.id, "reassigned")) return no(`Ya cambiaste ${VECES} veces a quien atiende esta cita. Llama al cliente o cancélala.`, `You already changed who takes this booking ${VECES} times. Call the client or cancel it.`);
     const q = await aQuien(c, o);
     if (q.no) return { ok: false, msg: q.no };

@@ -7,6 +7,7 @@ const casos = [
   [F, X, '', 'sin mirar si el cliente reclamó'],
   [F, (o) => o.replace(X, '').replace('if (paso === "llego") { if (o.detail) return ya;', (z) => `${z} ${X}`), null, 'antes de todos los pasos'],
   [F, (o) => { const Y = X.replace('paso)', '"cambio")'); return o.replace(Y, ''); }, null, 'citaCambio mueve la hora'],
+  ['apps/web/lib/citas-negocio.ts', X.replace('paso)', '"pasar")'), '', 'pasarCita cambia a quien atiende'],
   [E, "status in ('open', 'escalated')`, [opId]", "status = 'open'`, [opId]", 'está en revisión'],
   [A, 'if (noAtendio && dec === "no") await (await import("./citas-no-atendida")).avisarSiAtendio(numero); else ', '', 'con su plazo'],
 ];
