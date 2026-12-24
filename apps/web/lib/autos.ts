@@ -9,7 +9,7 @@ import type { Bi } from "./inscripciones-comun";
 import {
   garantiaLote, usaPlacasGenerales, BODIES, BODY, DRIVE, FUEL, GARANTIAS_DEALER, MESES_BHPH, MESES_PAGO, TOPE_CARROS_FREE, TRANS, anioCoincide, anioDeVin, conCdl, conInventario, kindAutosDe, limpiarVin, nombreCarro,
   pideMillas, sinVin, usd, vinValido, visibleCarro,
-  type Bhph, type Body, type CarroAuto, type Drive, type EstadoCarro, type Fuel, type Garantia, type HerrAutos, type KindAutos, type Pago, type Puerta, type Titulo, type Trans,
+  type Bhph, type Body, type CarroAuto, type Drive, type EstadoCarro, type PlanCarro, type Fuel, type Garantia, type HerrAutos, type KindAutos, type Pago, type Puerta, type Titulo, type Trans,
 } from "./autos-comun";
 
 /* Venta de Autos (Fase 4 · bloque 4ic). Plan: docs/diseno/plan/fase4-iglesias-inmuebles-autos.md §2 «0093», §3 «Precio en la puerta (Autos)»,
@@ -65,6 +65,30 @@ export function totalBhph(otd: number, enganche: number, semana: number, meses: 
   return aprBp > 20000 ? null : { down: enganche, week: semana, weeks, months: meses, total, aprBp };
 }
 
+/* D7 y D8 · El plan que enseña un carro: el suyo; si no tiene, el general del dealer. Sin todos sus datos no hay plan (Regulation Z): la app no rellena ninguno. */
+type DePlan = Pick<HerrAutos, "kind" | "fin" | "itinDown" | "aprBp" | "termM" | "bhphDown" | "bhphWeek" | "bhphMonths">;
+export function planDe(h: DePlan, otd: number, propio: PlanCarro | null): { est: Pago | null; bhph: Bhph | null } {
+  const q = propio && !("off" in propio) ? propio : null;
+  if (propio && !q) return { est: null, bhph: null };
+  if (h.kind === "bhph") {
+    const d = q ? q.down : h.bhphDown, w = q ? q.week ?? null : h.bhphWeek, m = q ? q.months : h.bhphMonths;
+    return { est: null, bhph: d != null && w != null && m != null ? totalBhph(otd, d, w, m) : null };
+  }
+  if (!h.fin) return { est: null, bhph: null };
+  return { est: q ? pagoEjemplo(otd, q.down, q.aprBp ?? null, q.months) : pagoEjemplo(otd, h.itinDown, h.aprBp, h.termM), bhph: null };
+}
+const PLAN_MAL = { es: "El plan de este carro va completo: enganche, meses y tu tasa (o tu pago a la semana).", en: "This car’s plan must be complete: down payment, months and your rate (or your weekly payment)." };
+/* Lo que manda el editor: null = el general; «sin plan»; o el suyo, completo y con los mismos límites que el general. */
+function planIn(v: unknown, bhph: boolean): PlanCarro | null | undefined {
+  if (v == null) return null;
+  const x = v as { off?: unknown; down?: unknown; months?: unknown; aprBp?: unknown; week?: unknown };
+  if (x.off === true) return { off: true };
+  const ent = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
+  if (!ent(x.down) || x.down > 50000000 || x.down % 100 !== 0 || !ent(x.months)) return undefined;
+  if (bhph) return ent(x.week) && x.week >= 2500 && x.week <= 100000 && x.week % 100 === 0 && (MESES_BHPH as readonly number[]).includes(x.months) ? { down: x.down, months: x.months, week: x.week } : undefined;
+  return ent(x.aprBp) && x.aprBp <= 3000 && x.aprBp % 10 === 0 && (MESES_PAGO as readonly number[]).includes(x.months) ? { down: x.down, months: x.months, aprBp: x.aprBp } : undefined;
+}
+
 /* ── Lo de cada negocio: la herramienta (o lo de base), el tope y el impuesto de su ciudad ── */
 type FilaB = { subs: string[]; tipo: string | null; fv: string[]; ca: Record<string, any> | null; city: string; hay: boolean; ov: string | null; fee: number | null; tags: number | null; fin: boolean | null; itin: boolean | null;
   nc: boolean | null; idown: number | null; apr: number | null; term: number | null; trade: boolean | null; casa: boolean | null; rep: boolean | null; gar: number | null;
@@ -92,6 +116,7 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
     `select i.id::text, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos as fotos, v.vin, v.year, v.make, v.model, v.trim_level as trim, v.body, v.miles, v.engine_hours as hours,
             v.transmission as trans, v.fuel, v.drivetrain as drive, v.title, v.history_report as history, v.history_src as "historySrc", (v.pa_inspection and v.title <> 'salvage') as inspeccion, v.warranty,
             v.warranty_months as "wMonths", v.warranty_miles as "wMiles", v.street_legal as street, v.cdl, v.price_cents as price, v.tax_bp as "taxBp", v.tax_cents as tax, v.tags_cents as "tagsC", v.tags_own_cents as "tagsOwn",
+            case when v.plan_off then '{"off":true}'::jsonb when v.plan_down_cents is not null then jsonb_build_object('down', v.plan_down_cents, 'months', v.plan_months, 'aprBp', v.plan_apr_bp, 'week', v.plan_week_cents) end as plan,
             v.doc_fee_cents as "feeC", v.otd_cents as otd, v.est_down_cents as ed, v.est_apr_bp as ea, v.est_months as em, v.est_payment_cents as ep, v.est_total_cents as et,
             v.bhph_down_cents as bd, v.bhph_week_cents as bw, v.bhph_weeks as bk, v.bhph_total_cents as bt, v.bhph_apr_bp as ba, v.status,
             case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm
@@ -103,16 +128,16 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
     carros: C.rows.map((x) => ({
       id: x.id, name: x.name, desc: x.desc, fotos: x.fotos, vin: x.vin, year: x.year, make: x.make, model: x.model, trim: x.trim, body: x.body, miles: x.miles, hours: x.hours, trans: x.trans, fuel: x.fuel,
       drive: x.drive, title: x.title, history: x.history, historySrc: x.historySrc, inspeccion: x.inspeccion, warranty: x.warranty, wMonths: x.wMonths, wMiles: x.wMiles, street: x.street, cdl: x.cdl,
-      status: x.status, adm: x.adm, tagsOwn: x.tagsOwn, puerta: { price: x.price, taxBp: x.taxBp, tax: x.tax, tags: x.tagsC, fee: x.feeC, otd: x.otd },
+      status: x.status, adm: x.adm, tagsOwn: x.tagsOwn, plan: x.plan, puerta: { price: x.price, taxBp: x.taxBp, tax: x.tax, tags: x.tagsC, fee: x.feeC, otd: x.otd },
       est: x.ep != null ? { down: x.ed!, aprBp: x.ea!, months: x.em!, pago: x.ep, total: x.et! } : null,
       bhph: x.bt != null ? { down: x.bd!, week: x.bw!, weeks: x.bk!, months: Math.round((x.bk! * 12) / 52), total: x.bt, aprBp: x.ba! } : null,
     })),
     // Sin fila todavía: lo que dice hoy la página o lo que se dijo en Publica tu negocio (como state() L190).
-    fin: b.fin ?? (itin || onb.own?.fin === "si" || onb.own?.fin === "itin"), itin, noCredit: b.nc ?? fv.includes("sincredito"), itinDown: b.idown ?? 150000, aprBp: b.apr, termM: b.term,
+    fin: b.fin ?? (itin || onb.own?.fin === "si" || onb.own?.fin === "itin"), itin, noCredit: b.nc ?? fv.includes("sincredito"), itinDown: b.idown, aprBp: b.apr, termM: b.term,
     trade: b.trade ?? (fv.includes("tradein") || onb.tool?.trade === true), casa: b.casa ?? fv.includes("casa"), reporta: b.rep ?? fv.includes("reporta"),
     garantia: b.gar ?? (garOnb === 6 ? 6 : garOnb > 0 || fv.includes("garantia") ? 3 : 0),
     fee: Math.min(b.fee ?? Math.max(0, Math.round(Number(onb.tool?.fee ?? 0)) * 100), b.tope), tags: b.tags,
-    bhphDown: b.bd ?? 99900, bhphWeek: b.bw ?? 9500, bhphMonths: b.bm ?? 18,
+    bhphDown: b.bd, bhphWeek: b.bw, bhphMonths: b.bm,
     prueba: { pattern: Array.isArray(b.tp) ? b.tp : [], cupo: b.tc ?? 1, horas: b.th },
   };
 }
@@ -144,13 +169,11 @@ export async function recalcularTotales(c: PoolClient, negocio: string): Promise
   if (!s) return 0;
   const fee = Math.min(s.fee, h.tope);
   if (fee !== s.fee) await c.query(`update dealer_settings set doc_fee_cents = $2, updated_at = now() where business_id = $1`, [negocio, fee]);
-  const financia = h.fin && h.kind !== "bhph";
   const U: [string, Puerta, Pago | null, Bhph | null][] = [];
   for (const x of h.carros) {
     if (x.status === "sold") continue;
     const p = enLaPuerta(x.puerta.price, h.taxBp, placasDe(x.tagsOwn, s.tags, x.body, x.street), fee);
-    const e = financia ? pagoEjemplo(p.otd, h.itinDown, h.aprBp, h.termM) : null;
-    const bh = h.kind === "bhph" ? totalBhph(p.otd, h.bhphDown, h.bhphWeek, h.bhphMonths) : null;
+    const { est: e, bhph: bh } = planDe(h, p.otd, x.plan);
     if (JSON.stringify([p, e, bh]) !== JSON.stringify([x.puerta, x.est, x.bhph])) U.push([x.id, p, e, bh]);
   }
   if (!U.length) return 0;
@@ -179,18 +202,19 @@ async function topeFree(c: Q, negocio: string, excepto: string | null): Promise<
 }
 
 /* ── El total en la puerta de un precio, para el editor (en vivo, sin guardar) ── */
-export async function cotizarCarro(negocio: string, priceCents: number, o: { placas: number | null; body: string; calle: boolean }): Promise<{ puerta: Puerta; est: Pago | null; bhph: Bhph | null } | null> {
+export async function cotizarCarro(negocio: string, priceCents: number, o: { placas: number | null; body: string; calle: boolean; plan?: unknown }): Promise<{ puerta: Puerta; est: Pago | null; bhph: Bhph | null } | null> {
   const h = await herramientaAutos(negocio);
-  const p = entero(priceCents), own = placasIn(o?.placas);
+  const p = entero(priceCents), own = placasIn(o?.placas), plan = planIn(o?.plan, h?.kind === "bhph");
   if (!h || h.taxBp == null || own === undefined || !BODIES.includes(o.body as Body) || !(p >= 10000 && p <= 50000000)) return null;
   const puerta = enLaPuerta(p, h.taxBp, placasDe(own, h.tags, o.body as Body, o.calle === true), Math.min(h.fee, h.tope));
-  return { puerta, est: h.fin && h.kind !== "bhph" ? pagoEjemplo(puerta.otd, h.itinDown, h.aprBp, h.termM) : null, bhph: h.kind === "bhph" ? totalBhph(puerta.otd, h.bhphDown, h.bhphWeek, h.bhphMonths) : null };
+  // Un plan a medio escribir no enseña ningún pago (el total, sí).
+  return { puerta, ...planDe(h, puerta.otd, plan === undefined ? { off: true } : plan) };
 }
 
 /* ── El vehículo: crear o guardar (todo revisado aquí) ── */
 export type CarroIn = {
   vin: string; year: number | null; make: string; model: string; trim: string; body: Body; miles: number | null; hours: number | null; trans: Trans | null; fuel: Fuel | null; drive: Drive | null;
-  title: Titulo; history: boolean; historySrc: string; inspeccion: boolean; warranty: Garantia; wMonths: number | null; wMiles: number | null; street: boolean; cdl: boolean; placas?: number | null;
+  title: Titulo; history: boolean; historySrc: string; inspeccion: boolean; warranty: Garantia; wMonths: number | null; wMiles: number | null; street: boolean; cdl: boolean; placas?: number | null; plan?: PlanCarro | null;
   price: number; desc: Bi; fotos: string[];
 };
 export async function guardarCarro(c: PoolClient, negocio: string, itemId: string, p0: CarroIn, actor: string): Promise<R> {
@@ -249,7 +273,10 @@ export async function guardarCarro(c: PoolClient, negocio: string, itemId: strin
   const h = (await herramientaAutos(negocio, c))!;
   if (h.taxBp == null) return err("Falta el impuesto de tu ciudad: To’Latino lo revisa.", "Your city’s tax is missing: To’Latino will check it.");
   const puerta = enLaPuerta(price, h.taxBp, placasDe(own, h.tags, body, street), Math.min(h.fee, h.tope));
-  const est = h.fin && h.kind !== "bhph" ? pagoEjemplo(puerta.otd, h.itinDown, h.aprBp, h.termM) : null, bh = h.kind === "bhph" ? totalBhph(puerta.otd, h.bhphDown, h.bhphWeek, h.bhphMonths) : null;
+  const plan = planIn(p.plan, h.kind === "bhph");
+  if (plan === undefined) return err(PLAN_MAL.es, PLAN_MAL.en);
+  const { est, bhph: bh } = planDe(h, puerta.otd, plan), pl = plan && !("off" in plan) ? plan : null;
+  if (pl && !est && !bh && (h.kind === "bhph" || h.fin)) return err("Con ese plan no se cubre el total en la puerta de este carro: revisa el enganche, el pago y los meses.", "That plan does not cover this car’s out-the-door total: check the down payment, the payment and the months.");
   const nombre = nombreCarro(year, make, model, trim);
   let id = itemId;
   if (nuevo) {
@@ -264,18 +291,20 @@ export async function guardarCarro(c: PoolClient, negocio: string, itemId: strin
   await c.query(
     `insert into vehicle_listings (item_id, business_id, city_id, vin, year, make, model, trim_level, body, miles, engine_hours, transmission, fuel, drivetrain, title, history_report, history_src,
         pa_inspection, warranty, warranty_months, warranty_miles, street_legal, cdl, price_cents, tax_bp, tax_cents, tags_cents, doc_fee_cents, otd_cents,
-        est_down_cents, est_apr_bp, est_months, est_payment_cents, est_total_cents, bhph_down_cents, bhph_week_cents, bhph_weeks, bhph_total_cents, bhph_apr_bp, tags_own_cents)
-     values ($1::bigint, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40)
+        est_down_cents, est_apr_bp, est_months, est_payment_cents, est_total_cents, bhph_down_cents, bhph_week_cents, bhph_weeks, bhph_total_cents, bhph_apr_bp, tags_own_cents, plan_off, plan_down_cents, plan_apr_bp, plan_week_cents, plan_months)
+     values ($1::bigint, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45)
      on conflict (item_id) do update set vin = excluded.vin, year = excluded.year, make = excluded.make, model = excluded.model, trim_level = excluded.trim_level, body = excluded.body,
         miles = excluded.miles, engine_hours = excluded.engine_hours, transmission = excluded.transmission, fuel = excluded.fuel, drivetrain = excluded.drivetrain, title = excluded.title,
         history_report = excluded.history_report, history_src = excluded.history_src, pa_inspection = excluded.pa_inspection, warranty = excluded.warranty, warranty_months = excluded.warranty_months,
         warranty_miles = excluded.warranty_miles, street_legal = excluded.street_legal, cdl = excluded.cdl, price_cents = excluded.price_cents, tax_bp = excluded.tax_bp, tax_cents = excluded.tax_cents,
         tags_cents = excluded.tags_cents, doc_fee_cents = excluded.doc_fee_cents, otd_cents = excluded.otd_cents, est_down_cents = excluded.est_down_cents, est_apr_bp = excluded.est_apr_bp,
         est_months = excluded.est_months, est_payment_cents = excluded.est_payment_cents, est_total_cents = excluded.est_total_cents, bhph_down_cents = excluded.bhph_down_cents,
-        bhph_week_cents = excluded.bhph_week_cents, bhph_weeks = excluded.bhph_weeks, bhph_total_cents = excluded.bhph_total_cents, bhph_apr_bp = excluded.bhph_apr_bp, tags_own_cents = excluded.tags_own_cents, updated_at = now()`,
+        bhph_week_cents = excluded.bhph_week_cents, bhph_weeks = excluded.bhph_weeks, bhph_total_cents = excluded.bhph_total_cents, bhph_apr_bp = excluded.bhph_apr_bp, tags_own_cents = excluded.tags_own_cents,
+        plan_off = excluded.plan_off, plan_down_cents = excluded.plan_down_cents, plan_apr_bp = excluded.plan_apr_bp, plan_week_cents = excluded.plan_week_cents, plan_months = excluded.plan_months, updated_at = now()`,
     [id, negocio, b.city, vin || null, year, make, model, trim, body, miles, hours, trans, fuel, drive, title, history, historySrc, p.inspeccion === true && title !== "salvage", warranty, wMonths, wMiles, street, cdl,
       price, puerta.taxBp, puerta.tax, puerta.tags, puerta.fee, puerta.otd, est?.down ?? null, est?.aprBp ?? null, est?.months ?? null, est?.pago ?? null, est?.total ?? null,
-      bh?.down ?? null, bh?.week ?? null, bh?.weeks ?? null, bh?.total ?? null, bh?.aprBp ?? null, own]);
+      bh?.down ?? null, bh?.week ?? null, bh?.weeks ?? null, bh?.total ?? null, bh?.aprBp ?? null, own,
+      !!plan && "off" in plan, pl?.down ?? null, pl?.aprBp ?? null, pl?.week ?? null, pl?.months ?? null]);
   await recalcularTotales(c, negocio);
   return { ok: true, id, puerta };
 }
@@ -305,7 +334,7 @@ export async function cambiarEstadoCarro(c: PoolClient, negocio: string, itemId:
 /* ── Tu herramienta: un toque a la vez (dash2-cat.js L429–443). Cada toque recalcula los totales de todos los carros (misma transacción). ── */
 export type AutosIn = {
   fin?: boolean; itin?: boolean; noCredit?: boolean; trade?: boolean; casa?: boolean; reporta?: boolean; enganche?: number; garantia?: number; cargo?: number; placas?: number | null;
-  pago?: { aprBp: number; meses: number } | null; bhphEng?: number; bhphSem?: number; bhphMeses?: number;
+  pago?: { aprBp: number; meses: number; enganche?: number } | null; bhphPlan?: { down: number; week: number; months: number }; bhphEng?: number; bhphSem?: number; bhphMeses?: number;
   estado?: { item: string; status: string }; precio?: { item: string; cents: number };
   prueba?: { pattern: { dow: number; min: number; on: boolean }[]; cupo: number };
 };
@@ -347,8 +376,16 @@ export async function guardarHerramientaAutos(c: PoolClient, negocio: string, p:
       const apr = entero(p.pago.aprBp), m = entero(p.pago.meses);
       if (!(apr >= 0 && apr <= 3000 && apr % 10 === 0)) return err("La tasa va de 0 % a 30 %.", "The rate goes from 0% to 30%.");
       if (!(MESES_PAGO as readonly number[]).includes(m)) return err("Elige los meses.", "Pick the term.");
-      await set(`apr_bp = $2, term_m = $3, fin = true`, [apr, m]);
+      // Con su enganche si todavía no lo había dicho: los tres juntos o ninguno.
+      const eng = p.pago.enganche === undefined ? h.itinDown : entero(p.pago.enganche);
+      if (eng == null || !(eng >= 50000 && eng <= 2000000 && eng % 100 === 0)) return err("Escribe tu enganche: desde $500.", "Type your down payment: from $500.");
+      await set(`apr_bp = $2, term_m = $3, itin_down_cents = $4, fin = true`, [apr, m, eng]);
     }
+  } else if (p.bhphPlan !== undefined) {
+    if (!bhph) return err("Esto es para compre aquí pague aquí.", "This is for buy here pay here.");
+    const q = planIn(p.bhphPlan, true);
+    if (!q || "off" in q || q.down > 1000000) return err("Escribe el plan completo: enganche hasta $10,000, pago a la semana de $25 a $1,000 y meses.", "Type the full plan: down payment up to $10,000, weekly payment from $25 to $1,000, and months.");
+    await set(`bhph_down_cents = $2, bhph_week_cents = $3, bhph_months = $4`, [q.down, q.week, q.months]);
   } else if (p.bhphEng !== undefined || p.bhphSem !== undefined || p.bhphMeses !== undefined) {
     if (!bhph) return err("Esto es para compre aquí pague aquí.", "This is for buy here pay here.");
     if (p.bhphEng !== undefined) { const v = entero(p.bhphEng); if (!(v >= 0 && v <= 1000000 && v % 10000 === 0)) return err("El enganche va de $100 en $100.", "The down payment goes in $100 steps."); await set(`bhph_down_cents = $2`, [v]); }
@@ -401,7 +438,8 @@ export async function recalcularFiltrosAutos(c: Q, negocio: string) {
   const V = h.carros.filter((x) => visibleCarro(x.status) && x.adm == null), bhph = h.kind === "bhph";
   if (h.itin) F.add("itin");
   if (bhph || h.noCredit || h.subs.includes("Sin crédito")) F.add("sincredito");
-  if ((h.itin && h.itinDown <= 150000) || (bhph && h.bhphDown <= 150000)) F.add("enganche");
+  // D7 · «Enganche bajo» sale de lo que dice algún carro que se ve, no del plan general.
+  if ((h.itin || bhph) && V.some((x) => (x.est?.down ?? x.bhph?.down ?? Infinity) <= 150000)) F.add("enganche");
   const gar = garantiaLote(V);
   if (gar !== "ninguna") F.add("garantia");
   if (h.trade) F.add("tradein");
@@ -415,7 +453,8 @@ export async function recalcularFiltrosAutos(c: Q, negocio: string) {
       : h.kind === "rv" ? { es: `${n} ${uno ? "vehículo" : "vehículos"} en el lote`, en: `${n} ${uno ? "vehicle" : "vehicles"} on the lot` }
       : h.kind === "work" ? { es: `${n} ${uno ? "van o camión" : "vans y camiones"} en el lote`, en: `${n} ${uno ? "van or truck" : "vans and trucks"} on the lot` }
       : { es: `${n} ${uno ? "carro" : "carros"} en el lote`, en: `${n} ${uno ? "car" : "cars"} on the lot` };
-    if (bhph) tj.fee = { es: "Sin crédito · el total que pagas, por escrito en cada carro", en: "No credit · the total you pay, in writing on every car" };
+    // D8 · «En cada carro», solo si todos los que se ven traen su plan.
+    if (bhph) tj.fee = n > 0 && V.every((x) => x.bhph) ? { es: "Sin crédito · el total que pagas, por escrito en cada carro", en: "No credit · the total you pay, in writing on every car" } : { es: "Sin crédito · pide el total que pagas por escrito", en: "No credit · ask for the total you pay in writing" };
     else if (h.itin) tj.fee = { es: "Financian con ITIN · tasa, meses y enganche por escrito", en: "ITIN financing · rate, term and down payment in writing" };
     else if (gar === "todas") tj.fee = { es: "Todos con garantía por escrito", en: "All with a written warranty" };
     else if (h.casa) tj.fee = { es: "Prueba de manejo en tu casa", en: "Test drive at your home" };
@@ -450,7 +489,7 @@ async function firmaTotales(): Promise<string> {
     `select ${cfgSql(TOPE_KEY)} as tope,
             (select string_agg(id::text, ',' order by city_id) from (select distinct on (city_id) id, city_id from tax_rules
               where category_id = 'NEG-DEALER' and effective_from <= now() order by city_id, effective_from desc, id desc) v) as tax`)).rows[0]!;
-  return `2:${x.tope}:${x.tax ?? "-"}`; // «2»: la cuenta con placas y título por carro (1049); cambiar la fórmula cambia este número y todo se rehace
+  return `3:${x.tope}:${x.tax ?? "-"}`; // «3»: la cuenta con placas y título y con plan por carro (1049 y 1050); cambiar la fórmula cambia este número y todo se rehace
 }
 /* Por cursor (business_id), de 100 en 100, cada lote en su transacción corta: nadie queda bloqueado. Guarda dónde va en platform_config
    («autos_totales»: hecha · objetivo · cursor) para que el barrido siga donde quedó. max = cuántos negocios como mucho en esta vuelta. */

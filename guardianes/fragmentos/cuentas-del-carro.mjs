@@ -1,6 +1,7 @@
 // 24 dic (Va-1; venta-autos-completa.md D1, D5, D6, D10 a D12; decisión GU) · Guardián cuentasDelCarro: ningún número de un carro lo pone la app.
 //   · Placas y título: los del carro o los generales que escribió el dealer; sin dato, null: no entran en el total y se dice. Ni un valor de fábrica, en el código ni en la base.
 //   · Un bote, un remolque, un carrito de golf o un título salvage no llevan el general.
+//   · El plan de pago (enganche, meses y tasa o pago a la semana): el del carro o el general que escribió el dealer, siempre completo; sin dato no hay pago (D7 y D8, 1050).
 //   · La garantía de la herramienta no toca la de los carros; la tarjeta, el filtro y las preguntas la sacan de los carros que se ven.
 //   · La tasa del pago de ejemplo la escribe el dealer; la inspección del estado nace apagada; con salvage, nunca.
 //   · «Desde» es el total en la puerta más bajo; «carros en el lote» son los que se ven; «Gratis», solo si está marcado gratis.
@@ -10,7 +11,7 @@ import { readFileSync } from "node:fs";
 const G = "cuentasDelCarro";
 export const NOMBRE = G;
 const A = "apps/web/lib/autos.ts", C = "apps/web/lib/autos-comun.ts", P = "apps/web/lib/autos-publico.ts", U = "apps/web/app/panel/Autos.tsx", D = "apps/web/app/(app)/n/[id]/Dealer.tsx";
-const M = "packages/db/migrations/1049_placas_y_titulo_por_carro.sql", O = "apps/web/lib/onb/datos.ts";
+const M = "packages/db/migrations/1049_placas_y_titulo_por_carro.sql", M2 = "packages/db/migrations/1050_plan_de_pago_por_carro.sql", O = "apps/web/lib/onb/datos.ts";
 
 export function cuentasDelCarro({ falla, sinComent }) {
   const a = sinComent(A), c = sinComent(C), p = sinComent(P), u = sinComent(U), d = sinComent(D), m = readFileSync(M, "utf8").replace(/--[^\n]*/g, ""), o = readFileSync(O, "utf8");
@@ -39,6 +40,13 @@ export function cuentasDelCarro({ falla, sinComent }) {
   pide(/const gar = garantiaLote\(V\);\s*if \(gar !== "ninguna"\) F\.add\("garantia"\);/.test(a) && /garantia: garantiaLote\(carros\),/.test(p) && !/warranty_default/.test(p), A, "lo que se dice de la garantía sale de los carros que se ven");
   pide(!/aprBp: h\.aprBp \?\?|aprBp: \d/.test(u), U, "la tasa la escribe el dealer: la app no trae ninguna");
   pide(/inspeccion: false, warranty/.test(u) && /p\.inspeccion === true && title !== "salvage"/.test(a), U, "la inspección del estado nace apagada y con salvage no se guarda");
+  // El plan de pago: el del carro o el general, completo, y nunca un número de la app.
+  pide(/itinDown: b\.idown,/.test(a) && /bhphDown: b\.bd, bhphWeek: b\.bw, bhphMonths: b\.bm,/.test(a) && !/coalesce\([^)]*(itin_down|bhph_(down|week)|bhph)_?(cents|months),\s*[1-9]/.test(a + p) && !/(itinDown|bhphDown|bhphWeek|bhphMonths) (\?\?|\|\|) [1-9]/.test(a + p + u + c), A, "un enganche o un plan que el dealer no ha dicho es null: la app no pone un número");
+  pide((a.match(/planDe\(h, /g) ?? []).length === 3 && (a.match(/(?<!function )pagoEjemplo\(|(?<!function )totalBhph\(/g) ?? []).length === 3, A, "al cotizar, al guardar y al recalcular, el plan de cada carro sale de planDe");
+  pide(/if \(plan === undefined\) return err\(PLAN_MAL\.es, PLAN_MAL\.en\);/.test(a), A, "un plan de un carro a medias no se guarda");
+  pide(/bhph\) && V\.some\(\(x\) => \(x\.est\?\.down \?\? x\.bhph\?\.down \?\? Infinity\) <= 150000\)/.test(a) && /V\.every\(\(x\) => x\.bhph\)/.test(a), A, "«enganche bajo» y «en cada carro» salen de los planes que se ven");
+  const m2 = readFileSync(M2, "utf8").replace(/--[^\n]*/g, "");
+  pide(["itin_down_cents", "bhph_down_cents", "bhph_week_cents", "bhph_months"].every((k) => new RegExp(`alter column ${k} drop default, alter column ${k} drop not null`).test(m2)) && /\(plan_apr_bp is null\) <> \(plan_week_cents is null\)/.test(m2), M2, "el plan no trae valores de fábrica y la base no acepta uno a medias");
   // Desde, en el lote, gratis.
   pide(!/Math\.min\([^;]*puerta\.price|minBy\([^)]*\) => x\.puerta\.price/.test(d + p), D, "«desde» es el total en la puerta más bajo, no el precio solo");
   pide(!/lot_total/.test(a + p), A, "«carros en el lote» son los que se ven, contados");

@@ -4,7 +4,15 @@ const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos 
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'cuentasDelCarro', A = 'apps/web/lib/autos.ts', C = 'apps/web/lib/autos-comun.ts', P = 'apps/web/lib/autos-publico.ts', U = 'apps/web/app/panel/Autos.tsx', D = 'apps/web/app/(app)/n/[id]/Dealer.tsx';
 const M = 'packages/db/migrations/1049_placas_y_titulo_por_carro.sql';
+const M2 = 'packages/db/migrations/1050_plan_de_pago_por_carro.sql';
 const casos = [
+  [A, 'itinDown: b.idown,', 'itinDown: b.idown ?? 150000,'],
+  [A, 'bhphWeek: b.bw,', 'bhphWeek: b.bw ?? 9500,'],
+  [A, '= planDe(h, p.otd, x.plan);', '= planDe(h, p.otd, null), otro = pagoEjemplo(p.otd, h.itinDown, h.aprBp, h.termM);'],
+  [A, 'if (plan === undefined) return err(PLAN_MAL.es, PLAN_MAL.en);', ''],
+  [A, 'n > 0 && V.every((x) => x.bhph)', 'n > 0'],
+  [M2, 'alter column bhph_week_cents drop default, ', ''],
+  [M2, '(plan_apr_bp is null) <> (plan_week_cents is null)', 'true'],
   [A, 'tags: b.tags,', 'tags: b.tags ?? 15000,'],
   [A, 'placasDe(x.tagsOwn, s.tags, x.body, x.street)', 's.tags'],
   [A, 'Promise<number> {\n  await candadoCuentas(c, negocio);', 'Promise<number> {'],

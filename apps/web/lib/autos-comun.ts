@@ -175,12 +175,14 @@ export type CarroAuto = {
   id: string; name: Bi; desc: Bi; fotos: string[]; vin: string | null; year: number; make: string; model: string; trim: string | null; body: Body;
   miles: number | null; hours: number | null; trans: Trans | null; fuel: Fuel | null; drive: Drive | null; title: Titulo; history: boolean; historySrc: string | null; inspeccion: boolean;
   warranty: Garantia; wMonths: number | null; wMiles: number | null; street: boolean; cdl: boolean;
-  tagsOwn: number | null; puerta: Puerta; est: Pago | null; bhph: Bhph | null; status: EstadoCarro; adm: string | null;
+  tagsOwn: number | null; plan: PlanCarro | null; puerta: Puerta; est: Pago | null; bhph: Bhph | null; status: EstadoCarro; adm: string | null;
 };
+/* D7 · El plan de ESTE carro: enganche y meses con su tasa (financiamiento) o con su pago a la semana (compre aquí pague aquí), o sin plan. null = el general. */
+export type PlanCarro = { off: true } | { down: number; months: number; aprBp?: number | null; week?: number | null };
 export type HerrAutos = {
   kind: KindAutos; forzado: boolean; subs: string[]; pro: boolean; carros: CarroAuto[];
-  fin: boolean; itin: boolean; noCredit: boolean; itinDown: number; aprBp: number | null; termM: number | null; trade: boolean; casa: boolean; reporta: boolean; garantia: number;
-  fee: number; tags: number | null; tope: number; taxBp: number | null; vendidos30: number; bhphDown: number; bhphWeek: number; bhphMonths: number; lic: string | null;
+  fin: boolean; itin: boolean; noCredit: boolean; itinDown: number | null; aprBp: number | null; termM: number | null; trade: boolean; casa: boolean; reporta: boolean; garantia: number;
+  fee: number; tags: number | null; tope: number; taxBp: number | null; vendidos30: number; bhphDown: number | null; bhphWeek: number | null; bhphMonths: number | null; lic: string | null;
   // 4ie · Horas de prueba de manejo «cualquier carro» (patrón semanal → 14 días adelante) y cuántas siguen abiertas.
   prueba: { pattern: { dow: number; min: number; on: boolean }[]; cupo: number; horas: number };
 };
@@ -197,7 +199,7 @@ export function resumenAutos(h: HerrAutos, es: boolean) {
   if (!conInventario(h.kind)) return es ? "Lo tuyo va en Servicios: la gente pide cita o llama" : "Yours goes in Services: people book or call";
   const V = vivos(h), n = V.length, v = h.vendidos30, g = V.filter((x) => x.warranty !== "como_esta").length;
   return [`${n} ${es ? "en tu página" : "on your page"}`, v ? (es ? `${v} ${v === 1 ? "vendido" : "vendidos"}` : `${v} sold`) : "",
-    h.kind === "bhph" ? `${es ? "enganche" : "down"} ${usd(h.bhphDown)} + ${usd(h.bhphWeek)}${es ? "/semana" : "/week"}`
-      : [h.itin ? `ITIN${es ? " desde" : " from"} ${usd(h.itinDown)}` : "", g ? (es ? `${g} con garantía` : `${g} with warranty`) : ""].filter(Boolean).join(" · "),
+    h.kind === "bhph" ? h.bhphDown == null || h.bhphWeek == null ? (es ? "sin plan general" : "no general plan") : `${es ? "enganche" : "down"} ${usd(h.bhphDown ?? 0)} + ${usd(h.bhphWeek ?? 0)}${es ? "/semana" : "/week"}`
+      : [h.itin ? h.itinDown == null ? "ITIN" : `ITIN${es ? " desde" : " from"} ${usd(h.itinDown)}` : "", g ? (es ? `${g} con garantía` : `${g} with warranty`) : ""].filter(Boolean).join(" · "),
     `${es ? "cargo del dealer" : "dealer fee"} ${usd(h.fee)}`].filter(Boolean).join(" · ");
 }

@@ -15,7 +15,7 @@ import {
   BODIES, BODY, BUYERS_GUIDE, DRIVE, ESTADO_CARRO, FUEL, GARANTIA, LINEA_AUTOS_SUB, MESES_BHPH, MESES_PAGO, NO_OBLIGATORIA, PARABRISAS, SALVAGE, SIN_GARANTIA, TITULO, TOPE_CARROS_FREE, TRANS,
   anioDeVin, bhphTexto, conCdl, conInventario, garantiaTexto, limpiarVin, lineaAutos, marcaDeVin, nombreCarro, notasCarro, pagoTexto, pctBp, pideMillas, puertaK, puertaTexto, usaPlacasGenerales, reglasAutos, resumenAutos, sinVin,
   tituloAutos, totalPagoTexto, usd, vinValido, visibleCarro,
-  type Bhph, type Body, type CarroAuto, type Drive, type EstadoCarro, type Fuel, type Garantia, type HerrAutos, type Pago, type Puerta, type Titulo, type Trans,
+  type Bhph, type Body, type CarroAuto, type Drive, type EstadoCarro, type Fuel, type Garantia, type HerrAutos, type Pago, type PlanCarro, type Puerta, type Titulo, type Trans,
 } from "@/lib/autos-comun";
 import { subirFoto } from "@/lib/subir-foto";
 import { cortoVis } from "@/lib/inmuebles-comun";
@@ -73,10 +73,17 @@ export function inventarioBloques(c: Ctx): Sec {
 /* ── Vehículo: el editor (auto:new · auto:{id}) ── */
 type FC = {
   vin: string; year: string; make: string; model: string; trim: string; body: Body; miles: string; hours: string; trans: Trans | null; fuel: Fuel | null; drive: Drive | null; title: Titulo;
-  history: boolean; historySrc: string; inspeccion: boolean; warranty: Garantia; wMonths: string; wMiles: string; street: boolean; cdl: boolean; price: string; placas: string; desc: string; descEn: string; fotos: string[];
+  history: boolean; historySrc: string; inspeccion: boolean; warranty: Garantia; wMonths: string; wMiles: string; street: boolean; cdl: boolean; price: string; placas: string; plan: "gen" | "own" | "off"; pDown: string; pApr: string; pWeek: string; pMon: number | null; desc: string; descEn: string; fotos: string[];
 };
 type Cot = { k: string; puerta: Puerta; est: Pago | null; bhph: Bhph | null };
 const dol = (s: string) => Math.round(parseFloat(s.replace(/[^0-9.]/g, "")) || 0) * 100;
+const planF = (q: PlanCarro | null): Pick<FC, "plan" | "pDown" | "pApr" | "pWeek" | "pMon"> => (!q || "off" in q ? { plan: q ? "off" : "gen", pDown: "", pApr: "", pWeek: "", pMon: null }
+  : { plan: "own", pDown: String(q.down / 100), pApr: q.aprBp != null ? String(q.aprBp / 100) : "", pWeek: q.week != null ? String(q.week / 100) : "", pMon: q.months });
+const tasaBp = (s: string) => (/^\d{1,2}(\.\d)?$/.test(s) ? Math.round(Number(s) * 100) : null);
+const tasaT = (v: string) => v.replace(",", ".").replace(/[^0-9.]/g, "").slice(0, 4);
+/* Lo que se manda: null = el general, sin plan, o el suyo. Un dato que falta va null y el servidor dice qué falta. */
+const planDeF = (z: FC, bhph: boolean) => (z.plan === "gen" ? null : z.plan === "off" ? { off: true as const }
+  : { down: z.pDown ? dol(z.pDown) : (null as unknown as number), months: z.pMon as number, ...(bhph ? { week: z.pWeek ? dol(z.pWeek) : null } : { aprBp: tasaBp(z.pApr) }) });
 const num = (v: string, n = 9) => v.replace(/[^0-9]/g, "").slice(0, n);
 let espera: ReturnType<typeof setTimeout> | null = null;
 
@@ -86,22 +93,22 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   const base: FC = x0 ? {
     vin: x0.vin ?? "", year: String(x0.year), make: x0.make, model: x0.model, trim: x0.trim ?? "", body: x0.body, miles: x0.miles != null ? String(x0.miles) : "", hours: x0.hours != null ? String(x0.hours) : "",
     trans: x0.trans, fuel: x0.fuel, drive: x0.drive, title: x0.title, history: x0.history, historySrc: x0.historySrc ?? "", inspeccion: x0.inspeccion, warranty: x0.warranty,
-    wMonths: x0.wMonths != null ? String(x0.wMonths) : "", wMiles: x0.wMiles != null ? String(x0.wMiles) : "", street: x0.street, cdl: x0.cdl, price: String(x0.puerta.price / 100), placas: x0.tagsOwn != null ? String(x0.tagsOwn / 100) : "",
+    wMonths: x0.wMonths != null ? String(x0.wMonths) : "", wMiles: x0.wMiles != null ? String(x0.wMiles) : "", street: x0.street, cdl: x0.cdl, price: String(x0.puerta.price / 100), placas: x0.tagsOwn != null ? String(x0.tagsOwn / 100) : "", ...planF(x0.plan),
     desc: x0.desc.es, descEn: x0.desc.en === x0.desc.es ? "" : x0.desc.en, fotos: x0.fotos,
   } : {
     vin: "", year: "", make: "", model: "", trim: "", body: h.kind === "moto" ? "moto" : h.kind === "work" ? "trabajo" : "carro", miles: "", hours: "", trans: "automatica", fuel: "gasolina", drive: null, title: "limpio",
     history: false, historySrc: "", inspeccion: false, warranty: h.garantia ? "dealer" : "como_esta", wMonths: h.garantia ? String(h.garantia) : "", wMiles: h.garantia ? String(h.garantia * 1000) : "",
-    street: true, cdl: false, price: "", placas: "", desc: "", descEn: "", fotos: [],
+    street: true, cdl: false, price: "", placas: "", ...planF(null), desc: "", descEn: "", fotos: [],
   };
   const F = c.form<FC>(`det:auto:${id}`, base), d = F.d, set = F.set, B = BODY[d.body];
   const vin = limpiarVin(d.vin), yr = Number(d.year) || 0, cents = dol(d.price);
   // El total en la puerta mientras se escribe el precio: lo calcula el servidor (impuesto de la ciudad, placas y cargo ≤ tope).
-  const llave = (z: FC) => `${dol(z.price)}|${z.placas}|${usaPlacasGenerales(z.body, z.street)}`;
+  const llave = (z: FC) => `${dol(z.price)}|${z.placas}|${usaPlacasGenerales(z.body, z.street)}|${JSON.stringify(planDeF(z, h.kind === "bhph"))}`;
   const cotizar = (z: FC) => {
     const precio = dol(z.price), k = llave(z);
     if (espera) clearTimeout(espera);
     if (!(precio >= 10000)) { c.setUi({ [`otd:${id}`]: null }); return; }
-    espera = setTimeout(() => { void autosTotal(c.d.id, precio, { placas: z.placas ? dol(z.placas) : null, body: z.body, calle: z.street }).then((r) => c.setUi({ [`otd:${id}`]: r.ok ? ({ k, puerta: r.puerta, est: r.est, bhph: r.bhph } as Cot) : { k, falla: true } })).catch(() => c.setUi({ [`otd:${id}`]: { k, falla: true } })); }, 350);
+    espera = setTimeout(() => { void autosTotal(c.d.id, precio, { placas: z.placas ? dol(z.placas) : null, body: z.body, calle: z.street, plan: planDeF(z, h.kind === "bhph") }).then((r) => c.setUi({ [`otd:${id}`]: r.ok ? ({ k, puerta: r.puerta, est: r.est, bhph: r.bhph } as Cot) : { k, falla: true } })).catch(() => c.setUi({ [`otd:${id}`]: { k, falla: true } })); }, 350);
   };
   // Lo que mueve el total (precio, placas, qué es, título, si va por la calle) pide la cuenta otra vez.
   const setC = (z: Partial<FC>) => { set(z); cotizar({ ...d, ...z }); };
@@ -161,7 +168,18 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   out.push({ type: "kv", items: [{ k: E2("EN LA PUERTA · LO CALCULA TO’LATINO", "OUT THE DOOR · CALCULATED BY TO’LATINO"), v: vivo ? puertaTexto(vivo.puerta, es) : cents && falla ? E2("No se pudo calcular ahora. Al guardar sale con su total.", "Could not calculate it now. It gets its total when you save.") : cents ? E2("Calculando…", "Calculating…") : E2("Escribe el precio", "Type the price") }] });
   if (vivo?.est) out.push({ type: "note", tone: "info", icon: "dollar", t: `${pagoTexto(vivo.est, es)}. ${totalPagoTexto(vivo.est, es)}.` });
   if (vivo?.bhph) out.push({ type: "note", tone: "info", icon: "dollar", t: `${bhphTexto(vivo.bhph, es)}.` });
-  if (h.kind === "bhph" && vivo && !vivo.bhph) out.push({ type: "note", tone: "warn", icon: "dollar", t: E2("Con tu enganche y tu pago a la semana no se cubre el total en la puerta de este carro: no sale plan de pagos. Cámbialos en Tu herramienta.", "Your down payment and weekly payment do not cover this car’s out-the-door total: no payment plan shows. Change them in Your tool.") });
+  // D7 · El plan de este carro. Solo si el negocio financia: el suyo, el general o ninguno.
+  const esB = h.kind === "bhph";
+  if (esB || h.fin) {
+    out.push({ type: "chips", k: E2("PLAN DE PAGO DE ESTE CARRO", "PAYMENT PLAN FOR THIS CAR"), items: ([["gen", E2("El de Tu herramienta", "The one in Your tool")], ["own", E2("Uno propio", "Its own")], ["off", E2("Sin plan", "No plan")]] as const).map(([k, l]) => ({ l, v: d.plan === k ? "selected" : "filter", onClick: () => setC({ plan: k }) })) });
+    if (d.plan === "own") {
+      out.push({ type: "field", k: E2("ENGANCHE", "DOWN PAYMENT"), val: d.pDown, pre: "$", im: "numeric", max: 6, onChange: (v) => setC({ pDown: num(v, 6) }) },
+        esB ? { type: "field", k: E2("PAGO A LA SEMANA", "WEEKLY PAYMENT"), val: d.pWeek, pre: "$", im: "numeric", max: 4, onChange: (v) => setC({ pWeek: num(v, 4) }) }
+          : { type: "field", k: E2("TASA (APR)", "RATE (APR)"), val: d.pApr, im: "decimal", max: 4, suf: "%", onChange: (v) => setC({ pApr: tasaT(v) }) },
+        { type: "chips", k: E2("MESES", "MONTHS"), help: E2("van juntos o no sale ningún pago", "all together or no payment shows"), items: (esB ? MESES_BHPH : MESES_PAGO).map((n) => ({ l: String(n), v: d.pMon === n ? "selected" : "filter", onClick: () => setC({ pMon: n }) })) });
+    }
+  }
+  if (h.kind === "bhph" && vivo && !vivo.bhph && d.plan !== "off") out.push({ type: "note", tone: "warn", icon: "dollar", t: E2("Con tu enganche y tu pago a la semana no se cubre el total en la puerta de este carro: no sale plan de pagos. Cámbialos en Tu herramienta o ponle uno propio.", "Your down payment and weekly payment do not cover this car’s out-the-door total: no payment plan shows. Change them in Your tool or give it its own.") });
   out.push({ type: "field", k: E2("DESCRIPCIÓN · OPCIONAL", "DESCRIPTION · OPTIONAL"), val: d.desc, area: true, rows: 3, max: 300, count: `${d.desc.length}/300`, ph: E2("Un dueño, gomas nuevas, mantenimiento al día…", "One owner, new tires, maintenance up to date…"),
     help: E2("El pago al mes y el enganche los calcula To’Latino con la tasa y los meses: no los escribas aquí.", "Monthly payments and down payments are calculated by To’Latino with the rate and term: don’t type them here."), onChange: (v) => set({ desc: v.slice(0, 300) }) },
     { type: "field", k: E2("DESCRIPCIÓN EN INGLÉS · OPCIONAL", "DESCRIPTION IN ENGLISH · OPTIONAL"), val: d.descEn, area: true, rows: 2, max: 300, onChange: (v) => set({ descEn: v.slice(0, 300) }) });
@@ -177,14 +195,15 @@ export function carroDetalle(c: Ctx, id: string): Sec {
     onClick: () => (x0!.status !== s && CIERRA(s) ? c.setUi({ autoCierra: { id, st: s } }) : ponEstado(s)) })) }, ...confirmarCierre(c, id, ponEstado));
   // El dígito verificador lo revisa el servidor al guardar (y dice qué está mal); aquí solo que estén los 17.
   const miss = [!sinVin(d.body, yr || 2000) && vin.length !== 17 ? "VIN" : null, !(yr >= 1900) ? E2("año", "year") : null, !d.make.trim() ? E2("marca", "make") : null, !d.model.trim() ? E2("modelo", "model") : null,
-    pideMillas(d.body) && !d.miles ? E2("millaje", "mileage") : null, !(cents >= 10000) ? E2("precio", "price") : null, d.warranty !== "como_esta" && !Number(d.wMonths) ? E2("meses de garantía", "warranty months") : null].filter(Boolean);
+    pideMillas(d.body) && !d.miles ? E2("millaje", "mileage") : null, !(cents >= 10000) ? E2("precio", "price") : null, d.warranty !== "como_esta" && !Number(d.wMonths) ? E2("meses de garantía", "warranty months") : null,
+    (esB || h.fin) && d.plan === "own" && (!d.pDown || !d.pMon || (esB ? !d.pWeek : tasaBp(d.pApr) == null)) ? E2("el plan completo", "the full plan") : null].filter(Boolean);
   if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   return { blocks: out, ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew,
     toast: x0 && (x0.adm != null || !visibleCarro(x0.status)) ? E2("Guardado · no sale en tu página: no está en el lote", "Saved · not on your page: it is not on the lot") : E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), onDone: () => c.closeDet(),
     apply: (z: FC) => autosGuardar(c.d.id, isNew ? "new" : id, {
       vin: z.vin, year: z.year ? Number(z.year) : null, make: z.make, model: z.model, trim: z.trim, body: z.body, miles: z.miles ? Number(z.miles) : null, hours: z.hours ? Number(z.hours) : null,
       trans: z.trans, fuel: z.fuel, drive: z.drive, title: z.title, history: z.history, historySrc: z.historySrc, inspeccion: z.inspeccion, warranty: z.warranty,
-      wMonths: z.wMonths ? Number(z.wMonths) : null, wMiles: z.wMiles ? Number(z.wMiles) : null, street: z.street, cdl: z.cdl, price: dol(z.price), placas: z.placas ? dol(z.placas) : null, desc: { es: z.desc, en: z.descEn }, fotos: z.fotos,
+      wMonths: z.wMonths ? Number(z.wMonths) : null, wMiles: z.wMiles ? Number(z.wMiles) : null, street: z.street, cdl: z.cdl, price: dol(z.price), placas: z.placas ? dol(z.placas) : null, plan: planDeF(z, h.kind === "bhph"), desc: { es: z.desc, en: z.descEn }, fotos: z.fotos,
     }) } };
 }
 
@@ -208,10 +227,18 @@ export function herramientaAutosBloques(c: Ctx): Sec {
   out.push({ type: "note", tone: "ink", icon: "lock", t: bi(lineaAutos(h.kind, h.pro), es) });
   const bhph = h.kind === "bhph", tax = h.taxBp ?? 0;
   if (bhph) {
-    out.push(pasoSrv({ t: E2("Enganche", "Down payment"), s: E2("Lo que pagan para llevarse el carro.", "What they pay to drive off."), n: h.bhphDown, fmt: usd, sig: (n, d) => d < 0 ? Math.max(0, n - 10000) : n + 10000, save: (n) => save({ bhphEng: n }) }),
-      pasoSrv({ t: E2("Pago a la semana", "Weekly payment"), s: E2("Sale en cada carro con el total pagado y la tasa.", "Shows on each car with the total paid and the rate."), n: h.bhphWeek, fmt: usd,
+    // D8 · El plan general lo escribe el dealer completo la primera vez; después se ajusta con − y +.
+    const g = (c.ui.bhphG as { d?: string; w?: string; m?: number } | undefined) ?? {}, ponG = (z: typeof g) => c.setUi({ bhphG: { ...g, ...z } });
+    if (h.bhphDown == null || h.bhphWeek == null || h.bhphMonths == null) out.push({ type: "note", tone: "info", icon: "dollar", t: E2("Todavía no has puesto tu plan: ningún carro enseña pagos. Escríbelo completo, o ponle el suyo a cada carro.", "You have not set your plan yet: no car shows payments. Type it in full, or give each car its own.") },
+      { type: "field", k: E2("ENGANCHE", "DOWN PAYMENT"), val: g.d ?? "", pre: "$", im: "numeric", max: 5, onChange: (v) => ponG({ d: num(v, 5) }) },
+      { type: "field", k: E2("PAGO A LA SEMANA", "WEEKLY PAYMENT"), val: g.w ?? "", pre: "$", im: "numeric", max: 4, help: E2("Desde $25.", "From $25."), onChange: (v) => ponG({ w: num(v, 4) }) },
+      { type: "chips", k: E2("MESES", "MONTHS"), items: MESES_BHPH.map((n) => ({ l: String(n), v: g.m === n ? "selected" : "filter", onClick: () => ponG({ m: n }) })) },
+      { type: "acts", pt: "0", items: [{ l: E2("Poner mi plan", "Set my plan"), v: "secondary", icon: "check", off: c.pending || !g.d || !g.w || !g.m, onClick: () => save({ bhphPlan: { down: dol(g.d!), week: dol(g.w!), months: g.m! } }) }] });
+    else out.push(pasoSrv({ t: E2("Enganche", "Down payment"), s: E2("Lo que pagan para llevarse el carro.", "What they pay to drive off."), n: h.bhphDown!, fmt: usd, sig: (n, d) => d < 0 ? Math.max(0, n - 10000) : n + 10000, save: (n) => save({ bhphEng: n }) }),
+      pasoSrv({ t: E2("Pago a la semana", "Weekly payment"), s: E2("Sale en cada carro con el total pagado y la tasa.", "Shows on each car with the total paid and the rate."), n: h.bhphWeek!, fmt: usd,
         sig: (n, d) => d < 0 ? (n - 500 < 2500 ? undefined : n - 500) : n + 500, tope: () => c.toast(E2("El pago a la semana va desde $25.", "The weekly payment starts at $25.")), save: (n) => save({ bhphSem: n }) }),
-      { type: "chips", k: E2("MESES", "MONTHS"), items: MESES_BHPH.map((n) => ({ l: String(n), v: h.bhphMonths === n ? "selected" : "filter", onClick: () => save({ bhphMeses: n }) })) },
+      { type: "chips", k: E2("MESES", "MONTHS"), items: MESES_BHPH.map((n) => ({ l: String(n), v: h.bhphMonths === n ? "selected" : "filter", onClick: () => save({ bhphMeses: n }) })) });
+    out.push(
       { type: "rows", items: [{ icon: "check", t: E2("Reportas los pagos al crédito", "You report payments to credit"), s: h.reporta ? E2("Tu página dice que pagar a tiempo sube el puntaje.", "Your page says paying on time builds credit.") : E2("Tu página dice que no reportas.", "Your page says you do not report."), tgOn: h.reporta, onTg: () => save({ reporta: !h.reporta }) }] });
   } else {
     out.push({ type: "rows", k: E2("FINANCIAMIENTO Y GARANTÍA", "FINANCING AND WARRANTY"), cols: cols2, items: [
@@ -221,15 +248,16 @@ export function herramientaAutosBloques(c: Ctx): Sec {
       { icon: "car", t: E2("Aceptas carros a cambio", "You take trade-ins"), tgOn: h.trade, onTg: () => save({ trade: !h.trade }), compact: true },
       { icon: "home", t: E2("Prueba de manejo en casa", "Test drive at home"), tgOn: h.casa, onTg: () => save({ casa: !h.casa }), compact: true }] });
     if (h.fin) {
-      out.push(pasoSrv({ t: h.itin ? E2("Enganche con ITIN desde", "ITIN down payment from") : E2("Enganche desde", "Down payment from"), s: E2("Sale en cada carro con la tasa y los meses.", "Shows on each car with the rate and term."), n: h.itinDown, fmt: usd,
+      if (h.itinDown != null) out.push(pasoSrv({ t: h.itin ? E2("Enganche con ITIN desde", "ITIN down payment from") : E2("Enganche desde", "Down payment from"), s: E2("Sale en cada carro con la tasa y los meses.", "Shows on each car with the rate and term."), n: h.itinDown!, fmt: usd,
         sig: (n, d) => d < 0 ? (n - 10000 < 50000 ? undefined : n - 10000) : n + 10000, tope: () => c.toast(E2("El enganche va desde $500.", "The down payment starts at $500.")), save: (n) => save({ enganche: n }) }));
       out.push({ type: "chips", k: E2("PAGO DE EJEMPLO · MESES", "EXAMPLE PAYMENT · TERM"), help: E2("con tasa, meses y enganche juntos", "rate, term and down payment together"),
         items: [{ l: E2("Sin ejemplo", "No example"), v: h.termM == null && !c.ui.pagoM ? "selected" : "filter", onClick: () => { c.setUi({ pagoM: undefined, pagoT: undefined }); if (h.termM != null) save({ pago: null }); } },
-          ...MESES_PAGO.filter((n) => n >= 24).map((n) => ({ l: `${n}`, v: (h.termM ?? c.ui.pagoM) === n ? "selected" : "filter", onClick: () => (h.aprBp != null ? save({ pago: { aprBp: h.aprBp, meses: n } }) : c.setUi({ pagoM: n })) }))] });
+          ...MESES_PAGO.filter((n) => n >= 24).map((n) => ({ l: `${n}`, v: (h.termM ?? c.ui.pagoM) === n ? "selected" : "filter", onClick: () => (h.aprBp != null && h.itinDown != null ? save({ pago: { aprBp: h.aprBp, meses: n } }) : c.setUi({ pagoM: n })) }))] });
       // D6 · La tasa la escribe el dealer: la app no pone ninguna. Sin ella no hay ejemplo.
-      const pagoM = c.ui.pagoM as number | undefined, tasa = (c.ui.pagoT as string | undefined) ?? "", tasaBp = /^\d{1,2}(\.\d)?$/.test(tasa) ? Math.round(Number(tasa) * 100) : NaN;
-      if (h.aprBp == null && pagoM) out.push({ type: "field", k: E2("TU TASA (APR)", "YOUR RATE (APR)"), val: tasa, im: "decimal", max: 4, suf: "%", ph: "0", help: E2("La que das por escrito a la mayoría. Sin tu tasa no sale ningún pago.", "The one you put in writing for most buyers. Without your rate, no payment shows."), onChange: (v) => c.setUi({ pagoT: v.replace(",", ".").replace(/[^0-9.]/g, "").slice(0, 4) }) },
-        { type: "acts", pt: "0", items: [{ l: E2("Poner el ejemplo", "Add the example"), v: "secondary", icon: "check", off: c.pending || !(tasaBp >= 0 && tasaBp <= 3000), onClick: () => { c.setUi({ pagoM: undefined, pagoT: undefined }); save({ pago: { aprBp: tasaBp, meses: pagoM } }); } }] });
+      const pagoM = c.ui.pagoM as number | undefined, tasa = (c.ui.pagoT as string | undefined) ?? "", engT = (c.ui.pagoE as string | undefined) ?? "", bp = h.aprBp ?? tasaBp(tasa), eng = h.itinDown ?? (engT ? dol(engT) : null);
+      if (h.itinDown == null && pagoM) out.push({ type: "field", k: E2("TU ENGANCHE", "YOUR DOWN PAYMENT"), val: engT, pre: "$", im: "numeric", max: 5, help: E2("Desde $500.", "From $500."), onChange: (v) => c.setUi({ pagoE: num(v, 5) }) });
+      if (h.aprBp == null && pagoM) out.push({ type: "field", k: E2("TU TASA (APR)", "YOUR RATE (APR)"), val: tasa, im: "decimal", max: 4, suf: "%", ph: "0", help: E2("La que das por escrito a la mayoría. Sin tu tasa no sale ningún pago.", "The one you put in writing for most buyers. Without your rate, no payment shows."), onChange: (v) => c.setUi({ pagoT: tasaT(v) }) });
+      if ((h.aprBp == null || h.itinDown == null) && pagoM) out.push({ type: "acts", pt: "0", items: [{ l: E2("Poner el ejemplo", "Add the example"), v: "secondary", icon: "check", off: c.pending || bp == null || bp > 3000 || eng == null || eng < 50000, onClick: () => { c.setUi({ pagoM: undefined, pagoT: undefined, pagoE: undefined }); save({ pago: { aprBp: bp!, meses: pagoM, enganche: eng! } }); } }] });
       if (h.aprBp != null && h.termM != null) out.push(pasoSrv({ t: E2("Tasa (APR) del ejemplo", "Example rate (APR)"), s: E2("La que das por escrito a la mayoría.", "The one you put in writing for most buyers."), n: h.aprBp, fmt: pctBp,
         sig: (n, d) => d < 0 ? Math.max(0, n - 50) : n + 50 > 3000 ? undefined : n + 50, tope: () => c.toast(E2("La tasa va hasta 30 %.", "The rate goes up to 30%.")), save: (n) => save({ pago: { aprBp: n, meses: h.termM! } }) }));
       out.push({ type: "note", tone: "info", icon: "info", t: `${bi(NO_OBLIGATORIA, es)} ${bi(SIN_GARANTIA, es)}` });

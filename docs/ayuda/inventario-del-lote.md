@@ -48,7 +48,10 @@ semanas) y la tasa que resulta.
 - **«Desde» en tu página** es el total en la puerta más bajo de los carros que se ven, no el precio solo.
 - **Un servicio sin precio** dice «Pregunta el precio». Dice «Gratis» solo si lo marcaste gratis.
 - **El pago de ejemplo** solo sale con tasa (APR), meses y enganche juntos, sobre el total en la puerta menos el enganche, y dice «estimado,
-  sujeto a aprobación». Sin tasa no hay ejemplo. **No escribas pagos ni enganches en la descripción**: no se guarda.
+  sujeto a aprobación». Los tres los escribes tú: si falta uno, no hay ejemplo. **No escribas pagos ni enganches en la descripción**: no se guarda.
+- **Cada carro puede llevar su propio plan.** En el carro, «PLAN DE PAGO DE ESTE CARRO»: **El de Tu herramienta**, **Uno propio** (enganche, meses y tu tasa; en
+  compre aquí pague aquí, tu pago a la semana en vez de la tasa) o **Sin plan**. El propio va completo o no se guarda, y cambiar el general no lo toca.
+- **To'Latino no pone ningún enganche ni pago por ti.** Hasta que escribas tu plan, tus carros dicen el total en la puerta y ningún pago.
 - **Compre aquí pague aquí**: si tu enganche y tu pago a la semana no cubren el total en la puerta de un carro, ese carro no muestra plan y
   el panel te avisa.
 - **Free**: se ven **5 vehículos** a la vez (los vendidos u ocultos no cuentan). Con Pro, todos.
@@ -124,8 +127,11 @@ and the resulting rate.
 - **"From" on your page** is the lowest out-the-door total among the cars shown, not the price alone.
 - **A service with no price** says "Ask for the price." It says "Free" only if you marked it free.
 - **The example payment** only shows with rate (APR), months and down payment together, on the out-the-door total minus the down payment, and it
-  says "estimated, subject to approval." Without a rate there is no example. **Do not write payments or down payments in the description**: it is
+  says "estimated, subject to approval." You type all three: if one is missing, there is no example. **Do not write payments or down payments in the description**: it is
   not saved.
+- **Each car can have its own plan.** On the car, "PAYMENT PLAN FOR THIS CAR": **The one in Your tool**, **Its own** (down payment, months and your rate; for buy here pay
+  here, your weekly payment instead of the rate) or **No plan**. Its own plan must be complete or it is not saved, and changing the general one does not touch it.
+- **To'Latino never sets a down payment or a payment for you.** Until you type your plan, your cars show the out-the-door total and no payment.
 - **Buy here pay here**: if your down payment and your weekly payment do not cover a car's out-the-door total, that car does not show a plan and
   the dashboard tells you.
 - **Free**: **5 vehicles** are shown at a time (sold or hidden ones do not count). With Pro, all of them.
