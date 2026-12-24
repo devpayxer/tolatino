@@ -2538,6 +2538,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
       por qué. Pasa si escribe antes de que la página termine de cargar. Visto en «Pedir a hasta 3» de Autos con la carga demorada 2,5 s (la nota escrita quedó en «0 / 500»). Hay que mirarlo en todos.
 - [ ] **→ 9b** · S-47 · Quedan puntos menores de papeles; el detalle lo tiene la coordinación.
 - [ ] **→ 9k** · Mensajes por WhatsApp y SMS del negocio: solo hay plan, nada construido. No se empieza hasta que el fundador lo pida.
+- [ ] **→ 9k** · Fiestas no se enciende sin P5 y sin dos arreglos menores de su reserva (la devolución al cancelar una fecha y el reenvío del mismo intento para otro día); el detalle lo tiene la coordinación.
+- [ ] **→ 9k** · Devoluciones que salen solas: dos arreglos menores del carril de Planes (el texto del aviso en Salud y el reintento de una operación de cierre rechazada); el detalle lo tiene la coordinación.
 - [ ] **→ 9b** · **Seguridad · S-47** · lo que queda, pendiente; bloquea abrir (documento privado).
 - [ ] **→ 9b** · CI, pieza que va sola: `contexto-imagen.test.sh` cae si Docker Hub limita las bajadas (429). Reintentar con espera o una copia de la imagen, sin dejar de fallar si no pudo mirar (24 dic).
 - [ ] **→ 9b** · Restaurante cerrado: en «Populares» los platos se ven normales pero al tocarlos no pasa nada; en la lista de abajo sí salen apagados. Que abran la ficha solo para mirar, o que se vean apagados (24 dic).
