@@ -1110,7 +1110,7 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | BEL-4 | A domicilio, la cita no pide la dirección | Servicios | — | — | No |
 | BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | — | — | No |
 | BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | — | — | No |
-| BEL-7 | El alta con la categoría apagada pierde los servicios | Por confirmar: Niños y Deporte | — | — | No |
+| BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | No |
 | HGR-3 | La visita sin cargo aceptada no se puede reservar | Auto y Hogar; en planes, Hogar 2 | — | — | No |
 | HGR-1, 2, 34, 35, 36, 37 y 41 | Dinero, en privado | Repartidos por la coordinación | — | — | No |
 | AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | 129e7e7ca | — | No |
