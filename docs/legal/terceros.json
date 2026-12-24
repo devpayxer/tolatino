@@ -27,8 +27,8 @@
         "en": ["Private photos (Messages, help, delivery, claims, appointments, requests, trips).", "Phone numbers or emails from Support."]
       },
       "retencion": "pendiente",
-      "privacidad": { "es": ["Anthropic", "reducida", "640", "no se difuminan", "retención cero"], "en": ["Anthropic", "downsized", "640", "not blurred", "zero retention"] },
-      "ia": { "es": ["Anthropic", "reducida", "640", "no se difuminan", "retención cero"], "en": ["Anthropic", "downsized", "640", "not blurred", "zero retention"] },
+      "privacidad": { "es": ["Anthropic", "versión reducida", "640", "reducidas \\(hasta 1568", "no se difuminan", "retención cero"], "en": ["Anthropic", "downsized version", "640", "downsized \\(up to 1568", "not blurred", "zero retention"] },
+      "ia": { "es": ["Anthropic", "versión reducida", "640", "reducidas \\(hasta 1568", "no se difuminan", "retención cero"], "en": ["Anthropic", "downsized version", "640", "downsized \\(up to 1568", "not blurred", "zero retention"] },
       "temas": [
         { "datos": "fotos", "patron": "\\bfotos?\\b|\\bphotos?\\b|\\bim[aá]genes\\b|\\bimages?\\b", "salvo": "Anthropic|segunda opini[oó]n|second opinion|primera revisi[oó]n|first (photo )?review|privad[ao]s?|private" }
       ]
@@ -112,7 +112,7 @@
       "hosts": ["cloudflare.com"],
       "senales": ["cloudflare\\.com"],
       "recibe": { "es": ["En producción, todo lo que la persona envía y recibe del sitio pasa por Cloudflare (DNS, CDN, protección). Todavía no encendido."], "en": ["In production, everything the person sends to and receives from the site passes through Cloudflare (DNS, CDN, protection). Not turned on yet."] },
-      "privacidad": { "es": ["Cloudflare"], "en": ["Cloudflare"] }
+      "privacidad": { "es": ["Cloudflare:", "Cloudflare R2:"], "en": ["Cloudflare:", "Cloudflare R2:"] }
     },
     {
       "id": "doordash",
