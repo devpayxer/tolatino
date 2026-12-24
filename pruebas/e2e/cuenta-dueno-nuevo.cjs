@@ -144,12 +144,23 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     await EC.barrerCancelaciones(); ok(mando.filter(([u, t]) => u === uA && t === 'evt_movido_antes').length === 1, 'si se mueve la fecha, quien vendió antes sabe que su pago espera');
     const SP = cargarApp('apps/web/lib/su-persona.ts', { 'apps/web/lib/db.ts': D });
     ok((await SP.vendioEsosBoletos(db, uA, deA.op)) && !(await SP.vendioEsosBoletos(db, uA, deBop)) && !(await SP.vendioEsosBoletos(db, eq, deA.op)), 'nadie del equipo decide sobre los boletos que vendió');
-    const AC = cargarApp('apps/web/lib/ayuda-cita.ts', { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': AV, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' } }), hid = await crudo(async (k) => (await k.query(`insert into help_requests (operation_id, business_id, user_id, city_id, number, reason, wants, body, amount_cents) values ($1::bigint, $2, $3, 'hzl', $4, 'otro', 'devolver', 'No puedo ir ese día', 100) returning id::text`, [deA.op, id, uB, `AY-${hex()}`])).rows[0].id);
-    const ra = await AC.responderAyudaCita(id, deA.num, { decision: 'ok', texto: 'Claro que sí', clave: crypto.randomUUID() }, uB, true);
+    const AY = cargarApp('apps/web/lib/ayuda-cita.ts', { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': AV, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' } }), hid = await crudo(async (k) => (await k.query(`insert into help_requests (operation_id, business_id, user_id, city_id, number, reason, wants, body, amount_cents) values ($1::bigint, $2, $3, 'hzl', $4, 'otro', 'devolver', 'No puedo ir ese día', 100) returning id::text`, [deA.op, id, uB, `AY-${hex()}`])).rows[0].id);
+    const ra = await AY.responderAyudaCita(id, deA.num, { decision: 'ok', texto: 'Claro que sí', clave: crypto.randomUUID() }, uB, true);
     ok(!ra.ok && /dueño anterior/.test(ra.msg.es) && !(await q1(`select 1 as x from refunds where payment_id = $1::bigint`, [deA.p])), 'ni contestando la Ayuda devuelve lo que cobró el anterior'); await crudo((k) => k.query(`delete from help_requests where id = $1::bigint`, [hid]));
     ok((await BD.boletosOrdenPanel(id, deA.num)).length === 0, 'ni abre los boletos de esa orden');
     const XP = cargarApp('apps/web/lib/datos/exportar.ts', { 'apps/web/lib/db.ts': D }), sqlDe = Object.fromEntries(XP.datosDeNegocio(id).map((x) => [x.nombre, x.sql])), ops = await q(sqlDe.operaciones, [id]);
     ok(ops.find((x) => x.numero === deA.num).total_cents === null && ops.filter((x) => x.tipo === 'tickets' && x.total_cents !== null).every((x) => [2000, 150000, 700].includes(x.total_cents)) && (await q(sqlDe.clientes, [id])).find((x) => x.tipo === 'tickets').total_cents === 154700, 'el archivo del negocio trae las órdenes del anterior sin sus montos');
+    // Lo que ve en su panel, en teléfono y en computadora.
+    await crudo(async (k) => { const tt = (await k.query(`insert into ticket_types (event_id, city_id, cfg_key, name, price_cents, quantity) values ($1::bigint, 'hzl', 'general', '{"es":"General","en":"General"}'::jsonb, 2000, 100) returning id::text`, [futura.e])).rows[0].id;
+      await k.query(`insert into tickets (event_id, event_date_id, operation_id, city_id, kind, status, price_cents, code, ticket_type_id, holder_user_id) select $1::bigint, $2::bigint, o.id, 'hzl', 'paid', 'valid', o.total_cents, 'TL-' || translate(upper(substr(md5(random()::text), 1, 3)), '01', 'XY') || '-' || (2222 + row_number() over ()), $4::bigint, $3::uuid from operations o where o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = $2::bigint`, [futura.e, futura.f, uB, tt]); });
+    await db.query(`update businesses set modules_on = array_append(modules_on, 'eventos') where id = $1 and not 'eventos' = any(modules_on)`, [id]);
+    const pbc = await br.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: CAP ? 2 : 1, storageState: await pb.context().storageState() }), pbe = await pbc.newPage(); pbe.on('pageerror', (e) => errores.push(e.message.slice(0, 160)));
+    for (const [p, k] of [[pb, 'telefono'], [pbe, 'escritorio']]) {
+      await p.goto(`${B}/panel/${id}/eventos?det=evt:${futura.e}`); await p.getByText('del dueño anterior: esos boletos valen igual en tu puerta', { exact: false }).first().waitFor({ timeout: 20000 });
+      ok((await vis(p.getByText('La vendió el dueño anterior', { exact: false }))) && !(await vis(p.getByText('$51', { exact: false }))) && !(await vis(p.getByText('$31', { exact: false }))), `su panel dice cuáles vendió el anterior, sin su dinero (${k})`); await foto(p, `eventos-1-ficha-${k}`);
+      await clic(p.getByRole('button', { name: 'Cancelar evento', exact: true })); await p.getByText('Devolvemos $20 completo', { exact: false }).first().waitFor({ timeout: 10000 });
+      ok(await vis(p.getByText('El monto de arriba es solo lo tuyo', { exact: false })), `y al cancelar, qué parte es suya (${k})`); await foto(p, `eventos-2-cancelar-${k}`);
+    }
     const CO = cargarApp('apps/web/lib/cobros.ts', { 'apps/web/lib/db.ts': D }), cp = await CO.cobrosPanel(id), num1 = (await q1(`select number as n from operations where id = $1::bigint`, [p1.op])).n;
     ok(cp.cobros.length > 0 && !cp.cobros.some((x) => x.num === num1), 'Cobros del dueño nuevo no enseña los cobros que le llegan al anterior');
     // 1147 · Quién era el dueño en cada momento, y el archivo del negocio: lo de antes no es del nuevo.
@@ -189,6 +200,8 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     console.log('5 · Super Admin');
     const ad = await pagina(br, false); await N.entrarComo(ad, '5705550199'); await ad.goto(`${B}/admin/negocios/${id}?tab=din`); await ad.getByText('CUENTAS ANTERIORES').first().waitFor({ timeout: 15000 });
     ok(!!(await vis(ad.getByText('Beto Segundo', { exact: false }))) && !!(await vis(ad.getByText('Ana Primera', { exact: false }))), 'el equipo ve las cuentas anteriores, de quién y hasta cuándo'); await foto(ad, 'admin-1-anteriores');
+    await ad.goto(`${B}/admin/eventos/${futura.e}`); await ad.getByText('Lo vendió Ana Primera, dueño anterior', { exact: false }).first().waitFor({ timeout: 20000 }); ok(true, 'y en el evento, cuál pago es de quién'); await foto(ad, 'admin-2-evento');
+    await ad.goto(`${B}/admin/negocios/${id}?tab=din`); await ad.getByText('CUENTAS ANTERIORES').first().waitFor({ timeout: 15000 });
     const pausada = (a) => q1(`select payouts_paused as p, payouts_sync_at is null as listo from stripe_accounts_past where stripe_account_id = $1 and restored_at is null`, [a]);
     await db.query(`update stripe_accounts_past set payouts_paused = false where stripe_account_id = $1 and restored_at is null`, [a2]); await ad.reload();
     await clic(ad.getByText('Beto Segundo', { exact: false })); await ad.locator('textarea').last().fill('Revisión de una disputa'); await clic(ad.getByRole('button', { name: 'Pausar', exact: true }).last());
