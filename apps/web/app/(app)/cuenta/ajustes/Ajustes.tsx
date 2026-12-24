@@ -10,7 +10,7 @@ import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import { useSalir } from "../useSalir";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
-export function Ajustes({ es, yo, ciudad, negocio, letra = false }: { es: boolean; yo: Yo; ciudad: string | null; negocio: { id: string; name: string } | null; letra?: boolean }) {
+export function Ajustes({ es, yo, ciudad, negocio, letra = false, pasar = [] }: { pasar?: { id: string; name: string }[]; es: boolean; yo: Yo; ciudad: string | null; negocio: { id: string; name: string } | null; letra?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi(), ir = (h: string) => router.push(h);
   const lang = async (l: "es" | "en") => { const r = await idiomaCuenta(l).catch(() => null); if (r?.ok) refrescar(router); };
@@ -28,7 +28,7 @@ export function Ajustes({ es, yo, ciudad, negocio, letra = false }: { es: boolea
   const B: Bloque[] = [
     { type: "sec", t: E2("Idioma y pantalla", "Language and display"), fs: "14px", mt: "0" },
     { type: "rows", rows: [{ ic: "globe", t: E2("Idioma", "Language"), s: es ? "ESPAÑOL" : "ENGLISH", acts: [["Español", es ? "primary" : "secondary", () => void lang("es")], ["English", es ? "secondary" : "primary", () => void lang("en")]] },
-      { key: "letra", ic: "edit", t: E2("Letra más grande", "Larger text"), s: E2("MÁS FÁCIL DE LEER", "EASIER TO READ"), tog: grande, onTog: () => void cambiarLetra() }] },
+      { key: "letra", ic: "edit", t: E2("Letra más grande", "Larger text"), s: E2("SOLO EN LA APP, NO EN TU PANEL", "ONLY IN THE APP, NOT IN YOUR PANEL"), tog: grande, onTog: () => void cambiarLetra() }] },
     { type: "sec", t: E2("Tu cuenta", "Your account"), fs: "14px" },
     { type: "rows", rows: [
       { ic: "pin", t: E2("Mi ciudad", "My city"), s: `${ciudad ? `${ciudad}, PA` : E2("SIN ELEGIR", "NOT CHOSEN")}${E2(" · CAMBIA CADA 30 DÍAS", " · CHANGES EVERY 30 DAYS")}`.toUpperCase(), chev: true, on: () => ir("/cuenta/ajustes/ciudad") },
@@ -38,6 +38,8 @@ export function Ajustes({ es, yo, ciudad, negocio, letra = false }: { es: boolea
       { ic: "card", t: E2("Pagos", "Payments"), s: E2("TUS TARJETAS GUARDADAS", "YOUR SAVED CARDS"), chev: true, on: () => ir("/cuenta/pagos") },
       negocio ? { ic: "store", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: negocio.name, s: E2("TU NEGOCIO · ABRIR MI PANEL", "YOUR BUSINESS · OPEN MY DASHBOARD"), chev: true, on: () => ir(`/panel/${negocio.id}/hoy`) }
         : { ic: "store", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: E2("¿Tienes negocio?", "Have a business?"), s: E2("PRO 30 DÍAS GRATIS · SIN TARJETA", "PRO FREE FOR 30 DAYS · NO CARD"), chev: true, on: () => ir("/publica") },
+      // CTA-2 · Pasar un negocio suyo a otra persona (y ver o cancelar el que está en curso: aquí llevan sus avisos).
+      ...pasar.map((n) => ({ key: `pasar-${n.id}`, ic: "users", t: E2("Pasar mi negocio", "Hand over my business"), s: `${pasar.length > 1 ? `${n.name.toUpperCase()} · ` : ""}${E2("A OTRA PERSONA", "TO SOMEONE ELSE")}`, chev: true, on: () => ir(`/cuenta/ajustes/negocio/${n.id}/pasar`) })),
     ] },
     { type: "rows", rows: [
       { ic: "close", ibg: "rgba(11,14,18,.05)", ifg: "rgba(11,14,18,.6)", t: E2("Cerrar sesión", "Sign out"), on: () => ui.setHoja({ title: E2("¿Cerrar sesión?", "Sign out?"), sub: E2("Para volver a entrar te pedimos tu teléfono.", "To sign back in we ask for your phone."), yes: E2("Cerrar sesión", "Sign out"), onYes: salir }) },

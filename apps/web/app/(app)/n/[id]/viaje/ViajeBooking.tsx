@@ -12,7 +12,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { esGratis } from "@/lib/total-servicio";
 import { useRef, useState, type ComponentType } from "react";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { LINEA_TRANS } from "@/lib/transporte-comun";
 import type { BookingViaje } from "@/lib/viajes";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
@@ -92,7 +92,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 6) return;
     if (!yo) return entrar();
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("trip", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const campo = (k: keyof typeof dest, l: string, ph: string, max: number, tipo = "text") => (

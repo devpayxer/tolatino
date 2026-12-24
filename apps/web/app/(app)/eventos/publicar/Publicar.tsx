@@ -9,7 +9,7 @@ import { verAviso, verLista } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType, type CSSProperties } from "react";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { bi, diaCorto, hora, sumarDias, type Bi, type FormatoEvt } from "@/lib/evt-comun";
 import { publicarEvento } from "./acciones";
 import { hoyEn } from "@/lib/fecha-local";
@@ -99,7 +99,7 @@ export function Publicar({ v }: { v: VistaPub }) {
   };
   const subir = async (file: File | undefined) => {
     if (!file) return; setSubiendo(true);
-    const r = await subirFoto(file).catch(() => null); setSubiendo(false);
+    const r = await subirFoto(fotoDe("event", file)).catch(() => null); setSubiendo(false);
     if (r?.ok && r.id && r.url) up({ foto: { id: r.id, url: r.url } }); else if (r?.estado !== "revision") setError(r?.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const atras = () => router.push("/eventos");

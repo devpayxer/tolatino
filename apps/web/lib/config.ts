@@ -89,7 +89,7 @@ export type ClaveConfig =
   // 8i · Cuentas de revisión y fichas de las tiendas (0132)
   | "revision_intentos_hora" | "fichas_subidas_dia"
   // 9d · Tus datos: exportar, la purga a los 30 días y las retenciones (0134; Configuración › Retención)
-  | "export_cada_dias" | "export_vence_h" | "purga_lote" | "purga_foto_alerta_intentos" | "huerfanas_tope_vuelta" | "huerfanas_margen_min" | "retener_escaneos_meses" | "retener_doc_reclamo_dias" | "retener_sesiones_dias" | "retener_busquedas_dias" | "retener_codigos_dias" | "retener_alergia_dias" | "retener_lecturas_meses" | "lectura_equipo_min" | "vivo_tope_dias"
+  | "export_cada_dias" | "export_vence_h" | "purga_lote" | "purga_foto_alerta_intentos" | "huerfanas_tope_vuelta" | "huerfanas_margen_min" | "retener_escaneos_meses" | "retener_doc_reclamo_dias" | "retener_fiesta_dias" | "retener_sesiones_dias" | "retener_busquedas_dias" | "retener_codigos_dias" | "retener_alergia_dias" | "retener_lecturas_meses" | "lectura_equipo_min" | "vivo_tope_dias"
   // 9h · Crecimiento: campañas, destacados, Fundadores y promotores (0138; Configuración › Crecimiento)
   | "campana_por_semana" | "campana_sms_por_mes" | "campana_aprobar_desde" | "campana_lote" | "destacados_por_ciudad" | "destacados_dias"
   | "fundadores_vecinos" | "fundadores_negocios" | "promotor_operaciones" | "promotor_recompensa_cents" | "promotor_dias_prueba"
@@ -122,7 +122,7 @@ export type ClaveConfig =
   // 9n · Colas: el «tomado» que vence y el plazo de cada cola (0144; Configuración › Colas)
   | "cola_tomado_min" | "cola_sla_sello" | "cola_sla_nuevo" | "cola_sla_lic" | "cola_sla_medios" | "cola_sla_cambio" | "cola_sla_rep" | "cola_sla_chat" | "cola_sla_disputa"
   | "cola_sla_sop" | "cola_sla_renta" | "cola_sla_mesa" | "cola_sla_noid" | "cola_sla_cuidado" | "cola_sla_salir" | "cola_sla_grupo" | "cola_sla_plantones" | "cola_sla_estafa"
-  | "cola_sla_vivienda" | "cola_sla_repusr" | "cola_sla_apel" | "cola_sla_evtcx" | "cola_sla_evtpago" | "cola_sla_rec" | "cola_sla_entrega"
+  | "cola_sla_vivienda" | "cola_sla_mano" | "cola_sla_repusr" | "cola_sla_apel" | "cola_sla_evtcx" | "cola_sla_evtpago" | "cola_sla_rec" | "cola_sla_entrega"
   | "cola_sla_firmar"
   // 9n-6 · Hogar y Auto: pre-estimado, presupuesto, emergencia y apartado (0150; Configuración › Hogar y Auto) y el techo de Free (Configuración › Dinero)
   | "sol_pre_h" | "sol_pq_h" | "sol_em_min" | "sol_em_dia" | "sol_em_max_neg" | "apartado_h" | "free_ops_cap"

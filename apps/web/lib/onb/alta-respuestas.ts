@@ -19,7 +19,7 @@ import { guardarHerramientaAutos, herramientaAutos, recalcularFiltrosAutos } fro
 import { conInventario } from "../autos-comun";
 
 type Resp = Record<string, unknown>;
-type Ctx = { c: PoolClient; id: string; yo: string; ciudad: string; r: Resp };
+type Ctx = { c: PoolClient; id: string; yo: string; ciudad: string; r: Resp; op: string | null };
 type Res = { ok: true } | { ok: false; es: string; en: string };
 const van = (x: Res | { ok: boolean; es?: string; en?: string }) => { if (!x.ok) throw new AltaCatNo((x as { es: string }).es, (x as { en: string }).en, "C1"); };
 const cents = (v: unknown) => Math.round(Number(v) * 100);
@@ -40,9 +40,10 @@ async function licenciaPorVerificar({ c, id, ciudad }: Ctx, kind: string) {
 async function autoTaller({ c, id, yo, r }: Ctx) {
   if (r.bays != null) await c.query(`insert into trade_settings (business_id, bays, updated_by) values ($1, $2, $3) on conflict (business_id) do update set bays = $2`, [id, r.bays, yo]);
 }
-async function comida({ c, id, r }: Ctx) {
+async function comida({ c, id, r, op }: Ctx) {
   const how = lista(r.how);
-  await c.query(`insert into delivery_settings (business_id, pickup, delivery) values ($1, $2, $3) on conflict (business_id) do nothing`, [id, how.includes("llevar"), how.includes("delivery")]);
+  // Un camión nace sin dirección en el mapa y desde ella se mide la entrega: «Delivery propio» queda apagado hasta que la guarde en su panel (E1 se lo dice).
+  await c.query(`insert into delivery_settings (business_id, pickup, delivery, pay_cash_delivery) values ($1, $2, $3, $4) on conflict (business_id) do nothing`, [id, how.includes("llevar"), how.includes("delivery") && op !== "truck", r.efe === true]);
   if (r.fee != null) await c.query(`update delivery_settings set fee_cents = $2 where business_id = $1`, [id, cents(r.fee)]);
 }
 async function hogar({ c, id, yo, r }: Ctx) {
@@ -56,7 +57,7 @@ async function noche({ c, id, yo, r }: Ctx) {
 }
 async function mercado({ c, id, yo, r }: Ctx) {
   const how = lista(r.how);
-  await c.query(`insert into delivery_settings (business_id, pickup, delivery) values ($1, $2, $3) on conflict (business_id) do nothing`, [id, how.includes("pickup"), how.includes("envio")]);
+  await c.query(`insert into delivery_settings (business_id, pickup, delivery, pay_cash_delivery) values ($1, $2, $3, $4) on conflict (business_id) do nothing`, [id, how.includes("pickup"), how.includes("envio"), r.efe === true]);
   if (r.fee != null) await c.query(`update delivery_settings set fee_cents = $2 where business_id = $1`, [id, cents(r.fee)]);
   if (r.min != null) await c.query(`update delivery_settings set min_order_cents = $2 where business_id = $1`, [id, cents(r.min)]);
   await c.query(`insert into retail_settings (business_id, ebt, cash, weighs_front, updated_by) values ($1, $2, false, $3, $4) on conflict (business_id) do nothing`, [id, r.ebt === true, r.lb === true, yo]);
@@ -136,8 +137,8 @@ const POR_CAT: Record<string, (x: Ctx) => Promise<void>> = {
   "NEG-EDU": cursos, "NEG-NINOS": ninos, "NEG-DEPORTE": deporte, "NEG-FE": iglesia, "NEG-INMUEBLE": inmuebles, "NEG-DEALER": autos,
 };
 /* publicar() la llama una vez, con el negocio, su dueño y sus servicios ya creados. Belleza, Salud y Profesionales guardan lo suyo en publicar() (./destinos.ts). */
-export async function aplicarRespuestas(c: PoolClient, p: { cat: string; negocio: string; ciudad: string; actor: string; resp: Resp }) {
-  await POR_CAT[p.cat]?.({ c, id: p.negocio, yo: p.actor, ciudad: p.ciudad, r: p.resp });
+export async function aplicarRespuestas(c: PoolClient, p: { cat: string; negocio: string; ciudad: string; actor: string; resp: Resp; op: string | null }) {
+  await POR_CAT[p.cat]?.({ c, id: p.negocio, yo: p.actor, ciudad: p.ciudad, r: p.resp, op: p.op });
   await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after)
     select 'user', $1, 'alta.respuestas', 'business', $2, $3, jsonb_build_object('via', 'publica', 'categoria', $4::text, 'contesto', $5::jsonb,
            'licencias', (select coalesce(jsonb_agg(l.kind order by l.kind), '[]'::jsonb) from licenses l where l.business_id = $2 and l.source = 'publica'))`,

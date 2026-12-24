@@ -19,6 +19,14 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Arreglos · AUT-73.** La ayuda de Reseñas del panel dice que la respuesta se edita hasta 3 veces en 7 días.
 - **Alta · Seguridad · S-94.** Además: Salud e Integraciones muestran la última prueba de una llave aunque haya dos en el mismo segundo (guardián ultimaPorColumna).
 - **Alta · IX.** El alta avisa si la dirección no se ubica (publicar no se detiene); un camión sin dirección nace con el delivery propio apagado.
+- **Arreglos · CTA-2 · Borrar la cuenta y pasar el negocio.** Mirar: Ajustes > Borrar mi cuenta con un negocio (lo que se va y lo que está en curso); Pasar mi negocio; el enlace que recibe la otra persona; Colas > Cambios sensibles; Cobros con la pausa y «Confirmar que es mía». Al pasar y al recibir un negocio se lee qué verá el nuevo dueño.
+- **Arreglos · Seguridad · S-47 · Tus fotos sin publicar.** Ya no enseñan la miniatura; dicen el motivo, cuándo y dónde se subió, y «Foto 2 de 5». Mirar en Avisos de moderación, teléfono y computadora.
+- **Alta · VIII · Seguridad · S-72 · La cuenta de cobro es de cada dueño.** Mirar: Cobros > Cambiar banco (con código); Negocio 360° > Dinero > Cuentas anteriores. La historia de operaciones y clientes se queda con el negocio. No se sirve sin la parte de eventos (1247, carril Equipo). El freno de cambio de dueño con cuenta de cobro sigue puesto.
+- **Alta · IX · Escrito a mano.** Mirar: Colas > Escrito a mano; el editor de un artículo en revisión. Los platos leídos de una foto de la carta pasan por la misma revisión.
+- **Alta · din9paga** cuenta los ajustes de DoorDash de la semana.
+- **Comida 2 · C-11a.** Mirar: un pedido listo dice desde qué hora lo está y hasta cuándo se guarda; al mover la hora aceptada se mueve la de llegada; «Cerrar por hoy» y «Quitar» preguntan si hay gente en la fila.
+- **Fiestas · Seguridad · S-46, S-48, S-59 y S-62.** Mirar: un paquete se vende solo en los días que marca el negocio; al pedir y al cancelar rige lo que la persona vio. La calle, la nota y los motivos de una fiesta se borran a los 30 días de su fecha; con una ayuda, un caso o una disputa abierta, esperan.
+- **Unión de Alta y Arreglos.** 1332: la liquidación de una fecha mira de qué dueño era y si los pagos del organizador están congelados.
 
 ## 24 dic · Paquete 5b, lo que hizo cada carril (en el sandbox; decidido por Claude y reversible salvo que se diga)
 - **Pendientes · Seguridad · S-36.** Una sola lista de subcategorías delicadas; crédito, ITIN, empeño y estética quedan sin decidir (hoy no son delicadas). Con la licencia vencida, lo reservado no se cancela y no se vende lo nuevo. Además, «Cerrar sesión» sin señal ya no deja la pantalla a medias.

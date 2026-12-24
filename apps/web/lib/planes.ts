@@ -1,5 +1,6 @@
 import "server-only";
 import { cerradoElDia, diasEspeciales } from "./dias-especiales";
+import { LOGO_NEG } from "./foto-se-ve";
 import { hoyEn } from "./fecha-local";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
@@ -1021,7 +1022,7 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
   if (!NUM.test(numero)) return null;
   await barrerPlanes({ numero });
   const p = (await db().query<Omit<PlanVista, "proximas" | "cobros" | "parado"> & { next: string | null; tz: string }>(
-    `select o.number as numero, s.status as st, jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', b.logo_url,
+    `select o.number as numero, s.status as st, jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', ${LOGO_NEG("b")},
               'quien', (select display_name from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active' limit 1)) as negocio,
             i.name as svc, s.price_cents as precio, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, s.dow, s.nth, s.window_m as win, s.visit_months as meses, o.details#>>'{casa,dir}' as casa,
             s.note as nota, s.access as acceso, s.next_visit_on::text as next, s.next_charge_on::text as "proxCobro", s.fail_count as fallos, s.retry_on::text as reintento,

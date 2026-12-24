@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import { EMERGENCIA911, MAX_FOTOS, MAX_TEXTO, MIN_TEXTO, RANGO_ENCUESTA, TEMAS, pareceEmergencia, reglas, revisarPublicacion, type Borrador, type Tipo } from "@/lib/comunidad-filtro";
 import { TIPO, rango } from "@/lib/comunidad-comun";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import type { NegocioRec } from "@/lib/comunidad";
 import { comEditar, comNegocios, comPublicar } from "../acciones";
 import { Avatar, LINE, MONO, Marco, Reglas, useAncho, useComUi, type YoCom } from "../Marco";
@@ -71,7 +71,7 @@ export function Nuevo({ es, yo, ciudad, abierta, k, texto, editar, diasEnc }: {
   const subir = async (files: FileList | null) => {
     if (!files?.length) return;
     setSubiendo(true); setErr(null);
-    for (const f of Array.from(files).slice(0, MAX_FOTOS - fotos.length)) {
+    for (const f of juntas("com_post", Array.from(files).slice(0, MAX_FOTOS - fotos.length))) {
       const r = await subirFoto(f);
       if (r.ok && r.id && r.url) setFotos((L) => (L.length < MAX_FOTOS ? [...L, { id: r.id!, url: r.url! }] : L));
       else { if (r.estado !== "revision") setErr(r.mensaje ?? { es: "No se pudo subir la foto.", en: "The photo could not be uploaded." }); break; }

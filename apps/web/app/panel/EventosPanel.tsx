@@ -9,7 +9,7 @@
    6f; la puerta, en 6g. El servidor decide todo (lib/evt.ts, lib/boletos.ts). */
 import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import {
   EXTRA_KINDS, EXTRA_KIND_L, LIM, bi, diaCorto, dinero, dowDe, esAlcohol, etiquetaEvt, faltaEvt, fechasSerie, hora, mesCorto, nuevoBorrador, repL, spanL, sumarDias,
   type Bi, type BorradorEvt, type FormatoEvt, type FormatoKey,
@@ -375,7 +375,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
     addL: d.fotos.length ? E2("Subir foto", "Upload photo") : E2("Subir cartel", "Upload poster"),
     onAdd: d.fotos.length < max ? () => c.pickFiles(true, async (files) => {
       const nuevas: { id: string; url: string }[] = [];
-      for (const f of files.slice(0, max - d.fotos.length)) { const r = await subirFoto(f).catch(() => null); if (r?.ok && r.id && r.url) nuevas.push({ id: r.id, url: r.url }); else { c.toast(r?.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo.")); break; } }
+      for (const f of juntas("event", files.slice(0, max - d.fotos.length))) { const r = await subirFoto(f).catch(() => null); if (r?.ok && r.id && r.url) nuevas.push({ id: r.id, url: r.url }); else { c.toast(r?.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo.")); break; } }
       if (nuevas.length) set({ fotos: [...d.fotos, ...nuevas].slice(0, max) });
     }) : undefined,
     selActs: sp != null && d.fotos[sp] ? [...(sp > 0 ? [{ l: E2("Hacer cartel", "Make poster"), icon: "star", v: "secondary", onClick: () => { const a = d.fotos.slice(), [t] = a.splice(sp, 1); set({ fotos: [t!, ...a] }); c.setUi({ evPh: { k: Fm.key, i: 0 } }); } }] : []),

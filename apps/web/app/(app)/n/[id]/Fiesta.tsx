@@ -45,7 +45,7 @@ export function useFiesta(fp: FiestaPublico | null, es: boolean, pro: boolean) {
   const dispo = dispoFiesta(fp.cal, fecha, es);
   const diaF = fecha ? diaFiesta(fecha.day, es) : "";
   const item = (s: SvcFiesta) => {
-    const P = precioFiesta(s, es), d = fecha && s.k !== "visita" ? dispoFiesta(fp.cal, fecha, es, s.cap) : null;
+    const P = precioFiesta(s, es), d = fecha && s.k !== "visita" ? dispoFiesta(fp.cal, fecha, es, s.cap, s.dias) : null;
     return { id: s.id, name: nm(s.name), foto: s.foto, price: P.l, visita: s.k === "visita",
       meta: [metaFiesta(s, es), P.s, d ? `${d.short} ${E2("EL", "ON")} ${diaF}`.toUpperCase() : ""].filter(Boolean).join(" · ") };
   };
@@ -147,7 +147,7 @@ export function FiHoja({ v }: { v: Fi }) {
   if (!v.hoja) return null;
   const s = fp.servicios.find((x) => x.id === v.hoja);
   if (!s) return null;
-  const P = precioFiesta(s, es), visita = s.k === "visita", d = dispoFiesta(fp.cal, fecha, es, s.cap), meta = metaFiesta(s, es);
+  const P = precioFiesta(s, es), visita = s.k === "visita", d = dispoFiesta(fp.cal, fecha, es, s.cap, s.dias), meta = metaFiesta(s, es);
   const pago = visita ? E2("La visita es gratis y no aparta la fecha.", "The tour is free and does not hold the date.")
     : s.gratis ? E2("Es gratis: no se cobra nada ni se pide depósito.", "It is free: nothing is charged and no deposit is needed.")
     : fp.dep ? E2(`Hoy se retiene el depósito de ${usd(fp.dep)} para apartar la fecha y se cobra cuando confirman; se descuenta del total. Si no confirman, se libera completo.`, `Today the ${usd(fp.dep)} deposit is held to reserve the date and charged once they confirm; credited to the total. If they do not confirm, it is fully released.`)

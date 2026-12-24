@@ -294,7 +294,6 @@
   "alrevesFechasMesCalendario": 1,
   "alrevesFichaFija": 5,
   "alrevesFiestasDia": 509,
-  "alrevesFiestasPolitica": 516,
   "alrevesFijoQuitado": 4,
   "alrevesFin": 2,
   "alrevesFinallyTapa": 2,
@@ -454,6 +453,7 @@
   "seguro9z": 0,
   "textos": 25,
   "tub9b": 1,
-  "zip9tpartes": 5
+  "zip9tpartes": 5,
+  "alrevesCuentaDuenoNuevo": 216
  }
 }

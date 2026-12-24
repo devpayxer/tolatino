@@ -29,7 +29,7 @@ export function ReportarContenido({ kind, id, es, conSesion, volver }: { kind: K
   });
   return (
     <div data-reportar={`${kind}:${id}`} className="flex flex-col gap-2">
-      <button type="button" onClick={abrir} className="inline-flex items-center gap-1.5 self-start py-1 text-[12.5px] font-bold text-ink/60">
+      <button type="button" onClick={abrir} className="inline-flex min-h-[44px] items-center gap-1.5 self-start text-[12.5px] font-bold text-ink/60">
         <Icon name="warning" size={14} color="rgba(11,14,18,.6)" />{kind === "business" ? E2("Reportar este negocio", "Report this business") : kind === "property" ? E2("Reportar esta propiedad", "Report this property") : kind === "job" ? E2("Reportar esta vacante", "Report this job") : E2("Reportar esta publicación", "Report this post")}
       </button>
       {abierto ? (

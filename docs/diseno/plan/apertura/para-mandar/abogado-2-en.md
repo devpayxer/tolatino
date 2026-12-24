@@ -16,11 +16,11 @@ The figures and laws we mention are the team's understanding. They are not verif
 
 ### 20. DoorDash as delivery backup
 
-If a business has no driver, To'Latino buys the delivery from DoorDash Drive and charges it inside the order. Drive's terms require insurance, each business's acceptance of DoorDash's own terms, and that a delivery be offered to another provider only if DoorDash cannot do it.
+If the business turns it on, To'Latino buys the delivery from DoorDash Drive when the business has no driver online or no one on its team accepts in time; the business can also choose to always use DoorDash. The customer pays, inside the order, the delivery fee the business sets; To'Latino pays DoorDash and deducts the cost of the trip and the tip from what the business receives. Drive's terms require insurance, each business's acceptance of DoorDash's own terms, and that a delivery be offered to another provider only if DoorDash cannot do it.
 
 **Question:** Can we sign them as they are, and does that last rule reach the business's own driver? What addendum does the business need? Who answers to the customer if the order is lost or arrives in bad shape? What must the customer be told about their data, DoorDash's messages and the tip requested at checkout?
 
-**Today:** Built and off. DoorDash receives name, phone, address, instructions, order number, item count, value and tip. The customer complains to To'Latino, which refunds. If the business is at fault, it is deducted from the business; if DoorDash is, To'Latino pays and claims it from DoorDash. Today we ask DoorDash not to send its own messages to the customer.
+**Today:** Built and off. DoorDash receives name, phone, address, instructions, order number, item count, value and tip. The customer files the complaint in the app: the business answers first and, if it does not answer in time or the customer asks, To'Latino steps in. Today, a refund made from the screens deducts the business's share from the business, whoever is at fault. To'Latino paying the whole refund when DoorDash is at fault, and recording any credit DoorDash grants, is coded but has no screen yet; the claim to DoorDash is made by hand. Today we ask DoorDash not to send its own messages to the customer.
 
 **Depending on the answer:** We sign, buy the insurance and write the addendum. Otherwise we open with the business's own drivers only.
 
@@ -30,7 +30,7 @@ Some businesses cook at home. The founder wants them to use the app and delivery
 
 **Question:** What permit does Pennsylvania require to sell home-cooked food online, and does it change with meat or refrigerated food? May it be delivered, and what liability does To'Latino have for displaying it?
 
-**Today:** The business declares that it cooks at home and accepts that it follows its state's laws. Today the registration is neither requested nor checked. It is approved that, at opening, home-cooked food will show only with a permit our team has verified.
+**Today:** The business declares that it cooks at home and accepts that it follows its state's laws. In testing, the homemade food, weekend-only cooking, cakes and pastry, and cake decorating specialties already require the permit: new items do not show until our team verifies it; what was published before keeps showing. It is approved that, at opening, all home-cooked food will show only with a permit our team has verified.
 
 **Depending on the answer:** We ask for the permit you indicate and limit what food is sold. A switch turns DoorDash off for home kitchens; stopping the business's own driver too would have to be built.
 
@@ -38,11 +38,11 @@ Some businesses cook at home. The founder wants them to use the app and delivery
 
 A contractor can ask for a deposit in the app. Charging a project in stages, each one when the customer approves it, is planned.
 
-**Question:** Is the one-third cap on jobs over $1,000 correct? What must the written contract say, and how many days are there to cancel? Must we require the contractor registration, or give notice about lead paint and asbestos?
+**Question:** Is the one-third cap on jobs over $1,000 correct? What must the written contract say, and how many days are there to cancel? Must we require the contractor registration, or give notice about lead paint and asbestos? If we place a hold on the card for the rest of the job without charging it yet, does that hold count toward the one-third cap?
 
-**Today:** The cap is applied automatically. No text about the law is shown and the registration is not required. The written contract is planned and will stay off.
+**Today:** The cap is applied automatically, on the price known at booking. If the job is quoted after a visit, the deposit (up to $500) is asked before the total is known and is not compared with it again; if the visit is marked as free, no deposit is asked. No text about the law is shown and the registration is not required. The written contract is planned and will stay off.
 
-**Depending on the answer:** We adjust the cap and turn on the contract with your text.
+**Depending on the answer:** We adjust the cap and turn on the contract with your text. Until you answer, we count it: deposit and hold together will not exceed the cap.
 
 ### 23. Non-refundable deposits and no-show fees
 
@@ -116,7 +116,7 @@ A business on the Pro plan can let El Compa answer its customers: outside its ho
 
 ### 30. Coins and coupons
 
-Neighbors earn coins for taking part and exchange them for business coupons.
+Neighbors get 100 welcome coins, once, and 200 if they finish in the top three of their city's monthly leaderboard, which is ranked by the points they earn for taking part. Our team can change those amounts and adjust balances with a stated reason. Coins are exchanged for business coupons.
 
 **Question:** Are they gift cards, a sweepstakes or unclaimed property? What should the text say?
 
@@ -130,9 +130,9 @@ The business plan ($14.99 a month) is bought on the website. The Apple and Googl
 
 **Question:** May the apps link to the website to buy it, under today's U.S. rules? What must be said about automatic renewal?
 
-**Today:** There is a 30-day trial without a card. The apps ship without mentioning Pro.
+**Today:** There is a 30-day trial without a card (60 days with a promo code). The apps do not sell Pro, show its price in the dashboard or link to buying it, but they do mention it: the main app advertises the free trial to anyone listing a business, and the business app shows the plan status and receipts.
 
-**Depending on the answer:** Not blocking: they ship without Pro until you answer.
+**Depending on the answer:** Not blocking: they ship without selling Pro until you answer.
 
 ## Blocks a category or a group of services
 
@@ -142,7 +142,7 @@ Medical offices receive appointments through the app. The app does not charge fo
 
 **Question:** (a) Are we a business associate under HIPAA, and is a contract with each office needed? (b) With Medicaid or Medicare patients, are the subscription, time-based ads and a cap on appointments in the free plan safe? (c) What is required for video visits, including mental health, addiction and minors? (d) Is it enough to state "I have their permission" when booking for another adult, and what separate consent does each state require?
 
-**Today:** The reason is stored as a code; the note is encrypted and deleted after 30 days. Video appointments work in testing, for health and for professional services, and the app does not send the link. The video visits suggested by the health catalog are off.
+**Today:** The reason is stored as a code; the note is encrypted and deleted after 30 days. Video appointments work in testing, for health and for professional services, and the app does not send the link. The health services catalog is a proposal, not loaded. A medical office can already offer video visits: sign-up suggests them if it says it works that way, and it can also type them in itself. We do not block that today.
 
 **Depending on the answer:** We sign the contracts you require or stop collecting data. 49 services are waiting: 37 video visits and 12 for psychiatry and addiction. Health is not turned on without (a) and (b).
 
@@ -152,7 +152,7 @@ There are daycares, nannies, after-school programs and school transportation. Su
 
 **Question:** What must the team do, whom do they call and by when? Is the ChildLine number we show correct? What may we say about a place with or without a license? May a business charge for help with the FAFSA, for attending school meetings or for guiding relatives who raise children? What is required to teach foster care or home health aide (HHA) courses, or to run an after-school program without certification? What may we promise about nannies and children's photos?
 
-**Today:** Cases go to a queue with a 4-hour deadline, without a written protocol. An unlicensed place receives no requests. Nannies are contact only.
+**Today:** Cases go to a queue with a 4-hour deadline, without a written protocol. The page of a daycare or home childcare says whether it has a verified license. Children is off. Once turned on, a childcare place without a current license will not receive requests. An after-school program, camp or class does receive them without a license. Nannies are contact only.
 
 **Depending on the answer:** We write the protocol before turning on Children. 7 family and school services are waiting.
 
@@ -172,7 +172,7 @@ Dealers list cars. The app can show a sample payment with down payment, rate and
 
 **Question:** (a) What notices and license do the sample payment, "buy here, pay here", "no credit", ITIN and leases require? (b) Does our warranty text match the Buyers Guide? (c) What is today's cap on the dealer's documentary fee? (d) What license do extended warranties and GAP require? (e) Who is liable in an at-home test drive? (f) Are the license badges correct? (g) Is it correct to let the dealer enter rates from 0 to 30% in the sample payment, and to let the resulting rate in "buy here, pay here" reach 200%?
 
-**Today:** The payment says "estimated, subject to approval". The cap loaded, $477, is unconfirmed. In testing, the sample payment, "buy here, pay here", ITIN and "no credit" are on. The catalog of financing and warranties is a proposal, not loaded.
+**Today:** The payment says "estimated, subject to approval". The cap loaded, $477, is the one the state published for 2025; for 2026 it publishes $490 (electronic) and $409 (non-electronic). It still has to be updated. In testing, the sample payment, "buy here, pay here", ITIN and "no credit" are on. The catalog of financing and warranties is a proposal, not loaded.
 
 **Depending on the answer:** 66 proposed services wait for (a) and 18 for (d). Without an answer, we build a switch and cars are listed with no mention of credit.
 
@@ -192,7 +192,7 @@ In this community "notario" is confused with lawyer. Some businesses and churche
 
 **Question:** Who may fill in or review a form for a fee? What name and notice must a notary carry? How is an accredited representative verified?
 
-**Today:** In testing, churches can offer guidance and classes without a badge; form filing with an accredited representative is off among the suggested services. Lawyers' services and document translation are on. A business can also type in what it offers; we do not block that today. The app does not ask for status.
+**Today:** In testing, churches can offer guidance and classes without a badge; form filing with an accredited representative is off among the suggested services. The suggested list for these trades is still off. Once turned on, document translation and almost all lawyers' services would appear (accident and workers' compensation services stay held). At opening, business sign-up will suggest immigration filings only to lawyers, not to document helpers or notaries. A business can also type in what it offers; we do not block that today. The app does not ask for status.
 
 **Depending on the answer:** 21 services are waiting. Whatever is not allowed stays off for good.
 
@@ -202,7 +202,7 @@ Local businesses send money, cash checks, lend, repair credit, and sell insuranc
 
 **Question:** What license must the app verify for each before showing it? Is it enough to be the agent of a licensed company? What must the page say, and what may not be charged in advance? What registration, beyond the license, is needed to sell ACA or Medicare plans?
 
-**Today:** The suggested services in this group are off. The business can still have a page and type in what it offers; we do not block that today. The app would not move that money: it would only show the business.
+**Today:** The list of suggested services for this group is still off. Once turned on, money transfer, check, bill payment, credit, investment, loan, mortgage, bail and health plan services stay held; auto, home, life, dental and commercial insurance services would appear. Business sign-up already suggests auto, home, life and commercial insurance today, in testing. The business can still have a page and type in what it offers; we do not block that today. The app would not move that money: it would only show the business.
 
 **Depending on the answer:** Waiting: 31 credit and investment services, 30 money transfer and check services, and 8 health insurance and bail services.
 
@@ -212,7 +212,7 @@ There are intercity vans, airport rides, party buses, movers, tow trucks and box
 
 **Question:** (a) Does To'Latino need its own broker or intermediary registration for charging moves, freight and boxes? (b) Is the list of permits per service correct (in-state, interstate, by sea, by air)? (c) Does a fixed price based on photos count as a written moving estimate? (d) Is showing a "declared value" selling insurance? (e) What is required for wheelchairs, service animals and drivers of children or patients? (f) What registration, license and insurance are needed to transport farm workers or to drive the customer's own car?
 
-**Today:** Without a verified permit there is no booking in the app. The permit depends on the type of business, not on each service. The suggested farm worker and designated driver services are off; a business can still type them in.
+**Today:** At opening, vans, airport and local rides, moving, freight, boxes, and medical, school or worker transport will not be bookable in the app without a verified and current permit. Towing, courier and vehicle rental can be booked, on the Pro plan, without us asking for any permit. The permit depends on the type of business, not on each service. The suggested farm worker and designated driver services are off; a business can still type them in.
 
 **Depending on the answer:** We correct the permits in the app. Without (a), movers and boxes show a phone number only. 14 services wait for (f).
 
@@ -222,7 +222,7 @@ Salons and professionals offer laser, peels, body devices, whitening, henna, mas
 
 **Question:** What may a salon do, and what requires a clinic or a doctor? Is at-home service allowed, barbers included? May a minor be tattooed or pierced with a guardian, babies too? Is a massage license enough for prenatal and post-surgery massage?
 
-**Today:** The suggested services in this group are off. The business can still have a page and type in what it offers; we do not block that today. Among those suggested, tattoos and piercings are for adults 18 and over only.
+**Today:** The list of suggested beauty services is still off. Once turned on, 63 stay held until your answer and 13 for microblading and permanent makeup until the permit is verified; ordinary massages, tattoos and piercings would appear. Business sign-up already suggests relaxing massage and microblading today, in testing. The business can still have a page and type in what it offers; we do not block that today. Among those suggested, tattoos and piercings are for adults 18 and over only.
 
 **Depending on the answer:** 63 services are waiting, not counting at-home barbers.
 
@@ -252,7 +252,7 @@ There are laboratories, food coaches and botanicas.
 
 **Question:** May tests be offered without a doctor's order? Who may give nutrition consultations, and under what title? What may a botanica say about its herbs?
 
-**Today:** In testing, botanicas already show almost all of their suggested products; eucalyptus and rue are off. A laboratory can have a page and type in its services. There are no suggested prescription products yet.
+**Today:** The suggested product lists for botanicas are loaded and still off. Once turned on, almost all would appear; in Markets, eucalyptus and rue stay held, but in the Churches list rue would appear, with a notice. A laboratory can have a page and type in its services. There are no suggested prescription products yet.
 
 **Depending on the answer:** 14 services are waiting. Texts carry no health promises.
 
@@ -262,7 +262,7 @@ Pawn and consignment, second-hand goods, cash home buyers, auction car buying, V
 
 **Question:** What license or registration must the app verify for each? Must a funeral home's page show its price list, and does its payment plan need a notice? Are the funeral home and nonprofit badges correct?
 
-**Today:** The suggested services in this group are off. The business can still have a page and type in what it offers; we do not block that today. The funeral home page is contact only. Churches charge nothing in the app.
+**Today:** The suggested lists for stores, funeral homes, investigators and fireworks are still off. Once turned on, pawn, consignment, prepaid funeral plans, surveillance, locating people and the fireworks show stay held; second-hand clothing and the rest would appear. VIN verification is already suggested to auto shops. The lists for home buyers and car auctions are proposals, not loaded. Business sign-up already suggests funeral services today, in testing. The business can still have a page and type in what it offers; we do not block that today. The funeral home page is contact only. Churches charge nothing in the app.
 
 **Depending on the answer:** Turned on one by one: 16 for pawn and consignment and 14 for the rest.
 
@@ -317,7 +317,7 @@ _Draft of December 23, 2026, pending legal review._
 The Community is the place to ask and recommend in your city. Nothing is bought here: neighbor votes set the order.
 
 ### What changed
-- Corrected (23 Dec): photos can be held automatically, and how many reports hide something.
+- Corrected (23 Dec): photos can be held automatically, how many reports hide something, what stops showing and what can be appealed.
 - First version of the Community rules, with how things are reported, hidden and appealed.
 
 ### The rules
@@ -331,8 +331,10 @@ The Community is the place to ask and recommend in your city. Nothing is bought 
 To enter the Community you accept these rules and tell us you are 18 or older.
 
 ### How they are kept
-- **Reporting:** any neighbor can report a post, a comment, a profile or a conversation. What was reported stops showing for the person who
-  reported it and a person on the team reviews it within 48 hours. The reported person does not know who it was.
+- **Reporting:** any neighbor can report a post, a comment, a profile or a conversation. The reported post
+  or comment stops showing for the person who reported it; if they report a person, they stop seeing what that person posts. They still see a
+  reported conversation. A person on the team reviews it
+  within 48 hours. The reported person does not know who it was.
 - **What the automatic rules check:** repeated texts, hate, scam or immigration words, signs of where someone lives or license plates, and phrases
   suggesting someone may hurt themselves: they flag it so a person
   decides. A photo can be held or rejected automatically, and you can ask for a person to review it. Phones, emails and private numbers are not posted: they are stopped while typing.
@@ -341,11 +343,13 @@ To enter the Community you accept these rules and tell us you are 18 or older.
 - **Daily limits:** the same for everyone, to stop spam.
 
 ### If To'Latino hides something of yours
-- We tell you why. You can still see what was hidden. Nothing is deleted.
+- We tell you why. You can still see what was hidden and nothing is deleted, except a photo you sent in a message: if the team removes
+  it, it stops showing and cannot be appealed from the app (write to Support).
 - Sanctions go from a warning to a mute, a posting block, a suspension or, in the most serious cases, closing the account. Each one says until
   when and why.
 - **Appeal:** once, up to 14 days after the notice, from the notice or My account › Moderation notices. Another person on the team reviews it,
-  never the one who decided, and we reply within 72 hours. That answer is final.
+  never the one who decided, and we reply within 72 hours. That answer is final. A sanction can only be appealed
+  while it is in force.
 
 ### If someone is in danger
 If it is an emergency, call 911. If in a post, a comment or a message to a neighbor we detect that someone is thinking of hurting themselves, we show them the 988 line (call or text, also
@@ -423,10 +427,11 @@ You can send a counter-notice with:
 3. Your name, your address and your phone, and that you consent to the jurisdiction of the federal court for your address.
 4. Your signature.
 
-We pass it on to whoever sent the notice. [pending: the timeframes to show it again, to be confirmed with the lawyer.]
+We pass it on to whoever sent the notice. [pending: who passes it on and the timeframes to show it again, to be confirmed with the lawyer.]
 
 ### Repeat infringers
-We close the account of anyone who posts other people's work without permission again and again.
+We close the account of anyone who posts other people's work without permission again and again. [pending: how many times and who
+decides, to be confirmed with the lawyer.]
 
 ## Artificial intelligence on To'Latino
 
@@ -488,8 +493,7 @@ or emails) goes to the same AI provider.
   version of the photo (up to 640 pixels per side, without the camera's data) goes to an AI provider (Anthropic) in the US, with a fixed
   guideline, to say whether it is published and, if not, for what reason. Who uploaded it, their business and their city are not sent. Faces
   and text are not blurred.
-- If the provider does not answer, the photo stays under review: it is never published «just in case». Someone who runs a verified
-  business and has a clean history may publish doubtful photos without this second opinion.
+- If the provider does not answer, the photo stays under review: it is never published «just in case». An owner or team member of a checked business (with the badge, an approved claim or a verified license) may publish doubtful photos without this second opinion if the business has at least 10 visible photos and none removed in the last 90 days or hidden because of reports, and if that person has had no photo rejected or hidden in that period.
 - A public photo hidden because of reports is sent too.
 - Private photos (Messages, help, delivery, claims, appointments, requests, trips) are not sent to that provider.
 - [pending: how long the provider keeps what it receives and whether zero retention is contracted, with the lawyer.]
@@ -514,6 +518,9 @@ changes something is confirmed in the app. If you reply STOP, we stop writing to
 
 Separately, if you write by WhatsApp or SMS to the number of a business that turned on auto-replies, El Compa may answer you on its behalf.
 
+By WhatsApp and SMS, To'Latino's El Compa says it is AI if you ask or if you write HELP. When it answers for a business, it says so in its
+first reply.
+
 [pending: what the laws on AI notices require in the states where To'Latino opens, to be reviewed with the lawyer.]
 
 ## Cookies
@@ -533,7 +540,7 @@ They are all our own (only To'Latino reads them) and none is used for ads.
 | Cookie | What for | How long |
 |---|---|---|
 | `tl_s` | Your session: so you stay signed in to your account. | 180 days, or until you sign out. |
-| `tl_dev` | A random number for this browser, for our own analytics and to stop abuse. It does not say who you are. | 5 years. |
+| `tl_dev` | A random number for this browser, for our own analytics and to stop abuse. On its own it does not say who you are, but To'Latino links it to the accounts that sign in from that browser. | 5 years. |
 | `tl_lang` | Your language (Spanish or English). | 1 year. |
 | `tl_loc` | The city you are viewing and where nearby is measured from. If you tapped «Use my location», that point is stored in this cookie, not in your account. | 1 year. |
 | `tl_bk` | The key to open your tickets with no signal. It only exists in My tickets. | 180 days, or until you sign out. |
@@ -596,7 +603,7 @@ _Draft of December 23, 2026, pending legal review._
 The verification badge and verified licenses are given by the To'Latino team after a review. They cannot be bought.
 
 ### What changed
-- Corrected (23 Dec): what we do not ask for, for the badge and licenses, and how to tell us about a business.
+- Corrected (23 Dec): how a local permit is checked, what we do not ask for and how to tell us about a business.
 - First version: what we check for the badge and for each license, and what we never ask for.
 
 ### The verification badge
@@ -612,8 +619,7 @@ remove the badge if something stops being true, and the business sees it in its 
 ### Licenses
 - When a job requires a license, the business page shows which one, who issued it, its number and what that license allows and does not
   allow.
-- The team looks it up in the official registry and marks it **Verified** (with the date), **Expired** or **Not found**. A verified license is
-  checked again every 3 months, and a new number goes back to review.
+- The team looks it up in the official registry and marks it **Verified** (with the date), **Expired** or **Not found**. A local permit, such as food permits, is checked with whoever issued it; in that case the page does not say which office it was and the link is a general guide. A verified license is checked again every 3 months; a liquor license, as its expiry approaches. A new number goes back to review.
 - The link to the official registry comes from To'Latino's list, never from what the business types, so you can check it yourself.
 
 ### What we never ask for
@@ -662,7 +668,7 @@ _Draft of December 23, 2026, pending legal review._
 A property on To'Latino is advertised for what it is, never for who may live in it. Equal housing opportunity.
 
 ### What changed
-- Corrected (23 Dec): the sample phrases and how to tell us about a property.
+- Corrected (23 Dec): what To'Latino stops on saving, the sample phrases and how to tell us about a property.
 - First version: what cannot be advertised, how To'Latino checks it and the exceptions.
 
 ### What the law says
@@ -670,9 +676,8 @@ The US Fair Housing Act forbids discrimination in renting or selling housing bec
 disability or familial status (for example, having children). Each state's laws may protect more; what applies in Pennsylvania is below.
 
 ### What To'Latino does not let you post
-- A property that prefers or excludes someone because of who they are or who lives with them: race, color, religion, sex, orientation or
-  identity, disability, familial status, national origin, ancestry or age.
-- Phrases such as «no children», «adults only», «Christians only», «Hispanics only» or «no Section 8», in Spanish or in
+- It is forbidden to advertise a property that prefers or excludes someone because of who they are or who lives with them: race, color, religion, sex, orientation or identity, disability, familial status, national origin, ancestry or age. On saving, To'Latino only stops a list of common phrases; it does not recognize every way of saying it.
+- Phrases such as «no children», «adults only», «ideal for couple», «Christians only», «Hispanics only» or «no Section 8», in Spanish or in
   English. Section 8 can be **accepted**; excluding it is never advertised.
 - On saving, To'Latino checks the name, the description, what is required, the lease and the other payments. If it finds a phrase like that,
   the property is not saved and it says which one to remove.
@@ -760,16 +765,16 @@ Copy, dated December 23, 2026, of the public help article. The Community Rules a
 ### FAQ
 - **Does the person know I reported them?** No. Never.
 - **Who decides?** A person on the To'Latino team, with a reason that is kept. The appeal, another person.
-- **Do they read my messages?** Only if someone reports that conversation (and only while the case is open), or the message you appealed.
+- **Do they read my messages?** The text, only if someone reports that conversation (and only while the case is open) or if you appeal a hidden message. Also, a photo that the automatic check flags or cannot check is looked at by a person. And if a bank disputes the charge for an order, your chat with the business about that order is included in the evidence.
 - **Do they take away my points?** Yes: what is hidden under the rules subtracts the points it gave; if you win the appeal, they come back.
 
 # Attachment C. Table of permits
 
-What the app has loaded today. It is the team's understanding, not a legal conclusion. The permits are federal, from Pennsylvania, or from an insurer or association; there are no rules for other states. Please correct each row. It goes with questions 27, 32 to 41 and 44.
+What the app has loaded today. It is the team's understanding, not a legal conclusion. The permits are federal, from Pennsylvania, from an insurer or association and, for food, from the business's state, county or city authority. The food rule is the same in every state, and each permit counts only in the state that issued it. There are no specific rules for other states. Please correct each row. It goes with questions 27, 32 to 41 and 44.
 
 ## Transportation
 
-Without the verified permit, the service cannot be booked in the app. Where there are two, today one is enough. The permit depends on the type of business, not on each service.
+At opening, without a verified and current permit the service cannot be booked in the app. Where there are two, today one is enough. The permit depends on the type of business, not on each service.
 
 | Service | Permit required today |
 |---|---|
@@ -787,7 +792,7 @@ Courier, towing and vehicle rental: no permit is required today.
 
 ## Permits the app recognizes
 
-The team checks the number in the official registry before showing the badge.
+The team checks each permit in the official registry, or with whoever issued it if it is local, before marking it as verified. That mark is separate from the business's verification badge.
 
 ### Car dealers
 
@@ -828,6 +833,12 @@ The team checks the number in the official registry before showing the badge.
 | Permit | What we believe it allows | Limit | Issuer |
 |---|---|---|---|
 | Liquor license (PLCB) | Sell alcohol under its license | To'Latino does not sell alcohol: the business sells it under its license, always with ID | Pennsylvania Liquor Control Board (PLCB) |
+| Permit to prepare and sell food | Prepare and sell food |  | The state, county or city authority |
+| Homemade food permit | Sell the kinds of homemade food the permit allows |  | The state, county or city authority |
+| Mobile food permit | Sell food from a truck or trailer |  | The state, county or city authority |
+| Street food vending permit | Sell food on the street, from a cart or stand |  | The state, county or city authority |
+
+With the Food list turned on, new items in ten specialties are not published without their verified permit; what was published before stays up.
 
 ### Real estate
 

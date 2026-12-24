@@ -44,7 +44,7 @@ export function EstaNoche({ es, ciudad, slides, inicio }: { es: boolean; ciudad:
       <div style={{ font: `700 10px ${MONO}`, letterSpacing: ".18em", color: "var(--tl-mod-events)" }}>{head}</div>
       <div className="font-display text-[22px] font-extrabold tracking-[-0.03em]">{E2(`Hoy no hay eventos en ${ciudad}`, `No events in ${ciudad} today`)}</div>
       <div className="max-w-[320px] text-[13px] leading-[1.6] text-white/65">{E2("Mira lo que viene este fin de semana y más adelante.", "See what is coming this weekend and later.")}</div>
-      <button type="button" onClick={cerrar} className="mt-2 rounded-[14px] px-5 py-3 text-[13.5px] font-extrabold" style={{ background: "var(--tl-mod-events)" }}>{E2("Ver todos los eventos", "See all events")}</button>
+      <button type="button" onClick={cerrar} className="mt-2 rounded-[14px] px-5 py-3 text-[13.5px] font-extrabold text-ink" style={{ background: "var(--tl-mod-events)" }}>{E2("Ver todos los eventos", "See all events")}</button>
     </div>
   );
   const cur = slides[Math.min(i, slides.length - 1)]!;
@@ -78,7 +78,7 @@ export function EstaNoche({ es, ciudad, slides, inicio }: { es: boolean; ciudad:
                 <div className="mt-2 flex items-center gap-[7px] text-white/75" style={{ font: `600 11px ${MONO}`, letterSpacing: ".05em" }}><Icon name="pin" size={13} /><span>{s.lugar}</span></div>
                 {van(s) && <div className="mt-2.5 text-white/75" style={{ font: `600 10.5px ${MONO}`, letterSpacing: ".04em" }}>{van(s)}</div>}
                 <div className="mt-3.5 flex items-center gap-2.5">
-                  <button type="button" onClick={() => cta(s)} className="flex-1 rounded-[14px] p-3.5 text-center text-[14px] font-extrabold" style={{ background: "var(--tl-mod-events)" }}>{ctaL(s)}</button>
+                  <button type="button" onClick={() => cta(s)} className="flex-1 rounded-[14px] p-3.5 text-center text-[14px] font-extrabold text-ink" style={{ background: "var(--tl-mod-events)" }}>{ctaL(s)}</button>
                   <button type="button" onClick={() => router.push(s.href)} className="whitespace-nowrap rounded-[14px] px-4 py-3.5 text-[13px] font-extrabold" style={{ background: "rgba(255,255,255,.12)", backdropFilter: "blur(8px)" }}>{E2("Ver más", "Details")}</button>
                 </div>
                 <div className="mt-[9px] text-center text-white/50" style={{ font: `600 9.5px ${MONO}`, letterSpacing: ".08em" }}>{s.precioT}</div>
@@ -107,7 +107,7 @@ export function EstaNoche({ es, ciudad, slides, inicio }: { es: boolean; ciudad:
               <div className="flex items-center gap-2 text-white/70" style={{ font: `600 12px ${MONO}`, letterSpacing: ".05em" }}><Icon name="pin" size={14} /><span>{cur.lugar}</span></div>
               {van(cur) && <div className="mt-3.5 text-white/70" style={{ font: `600 11.5px ${MONO}`, letterSpacing: ".04em" }}>{van(cur)}</div>}
               <div className="mt-5 flex flex-wrap gap-2.5">
-                <button type="button" onClick={() => cta(cur)} className="rounded-[14px] px-[26px] py-3.5 text-[14px] font-extrabold" style={{ background: "var(--tl-mod-events)" }}>{ctaL(cur)}</button>
+                <button type="button" onClick={() => cta(cur)} className="rounded-[14px] px-[26px] py-3.5 text-[14px] font-extrabold text-ink" style={{ background: "var(--tl-mod-events)" }}>{ctaL(cur)}</button>
                 <button type="button" onClick={() => router.push(cur.href)} className="rounded-[14px] bg-white/10 px-5 py-3.5 text-[13.5px] font-extrabold">{E2("Ver más", "Details")}</button>
                 {corazon(cur, 48)}
               </div>

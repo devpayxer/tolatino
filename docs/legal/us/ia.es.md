@@ -57,8 +57,7 @@ al mismo proveedor de IA.
   versión reducida de la foto (hasta 640 píxeles por lado, sin los datos de la cámara) va a un proveedor de IA (Anthropic) en EE. UU., con una
   pauta fija, para que diga si se publica o no y, si no, por qué motivo. No se le manda quién la subió, ni su negocio, ni su ciudad. No se
   difuminan caras ni textos.
-- Si el proveedor no responde, la foto queda en revisión: nunca se publica «por si acaso». Quien administra un negocio verificado y tiene
-  historial limpio puede publicar fotos dudosas sin esta segunda opinión.
+- Si el proveedor no responde, la foto queda en revisión: nunca se publica «por si acaso». Quien es dueño o parte del equipo de un negocio comprobado (con sello, reclamo aprobado o licencia verificada) puede publicar fotos dudosas sin esta segunda opinión si el negocio tiene al menos 10 fotos a la vista y ninguna quitada en los últimos 90 días ni oculta por reportes, y si a esa persona no se le rechazó ni ocultó ninguna foto en ese plazo.
 - También se manda una foto pública que se oculta por reportes.
 - Las fotos privadas (Mensajes, ayuda, entrega, reclamos, citas, solicitudes, viajes) no se mandan a ese proveedor.
 - [pendiente: cuánto tiempo conserva el proveedor lo que recibe y si se contrata retención cero, con el abogado.]
@@ -82,5 +81,8 @@ Solo si encendiste «Hablar con El Compa por WhatsApp y SMS» en Mi cuenta › A
 confirma en la app. Si respondes STOP, dejamos de escribirte por ese número.
 
 Aparte, si escribes por WhatsApp o SMS al número de un negocio que encendió las respuestas automáticas, El Compa puede contestarte por él.
+
+Por WhatsApp y SMS, El Compa de To'Latino dice que es IA si se lo preguntas o si escribes AYUDA. Cuando contesta por un negocio, lo dice en su
+primera respuesta.
 
 [pendiente: lo que piden las leyes sobre avisos de IA en los estados donde abre To'Latino, a revisar con el abogado.]
