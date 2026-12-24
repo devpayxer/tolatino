@@ -15,7 +15,7 @@ import type { InscVista } from "@/lib/inscripciones";
 import { inscAccion } from "./acciones";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { cobradoVisto, notaAlSoltar, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
+import { cobradoVisto, notaAlSoltar, alCancelarIdo, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
 
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -82,6 +82,7 @@ export function InscEstado({ x, es, franja = null }: { franja?: ReactNode; x: In
   const vivo = cancelaInsc(x);
   const empezo = x.detalle === "started" || (!!x.inicio && x.inicio <= x.hoy);
   const reglaCx = memb && x.estado === "confirmed" ? `${x.rubro === "dep" && x.k === "mes" ? `${contratoTexto({ contrato: x.contrato, salir: x.salir }, es)}. ` : ""}${E2(`Pides la baja aquí con fecha y hora; el lugar la confirma o a las ${x.plazos.baja} horas queda cancelada. To'Latino no cobra penalidades.`, `You ask to cancel here with date and time; the place confirms or after ${x.plazos.baja} hours it is cancelled. To'Latino charges no penalties.`)}`
+    : x.ido ? nm(alCancelarIdo(pg, usdI))
     : x.estado !== "confirmed" ? `${E2("Aún no confirman: es gratis.", "Not confirmed yet: it is free.")} ${pideCx || sinCargo}`
     : !x.mat ? E2("Cancelar es gratis.", "Cancelling is free.")
     : !empezo ? `${E2("Todavía no empieza: es gratis.", "It has not started yet: it is free.")} ${pideCx || sinCargo}`

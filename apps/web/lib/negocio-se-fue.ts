@@ -1,5 +1,6 @@
 import "server-only";
 import { slugCat } from "./directorio";
+import { qAcceso } from "./acceso-db";
 import { db } from "./db";
 import type { Bi } from "./partes-vivas";
 
@@ -20,19 +21,24 @@ export const NOMBRE: Record<string, Bi> = { appointment: { es: "Cita", en: "Appo
 const TIPOS = `'appointment', 'table', 'order', 'market_order', 'hold', 'party', 'trip', 'night', 'visit', 'private_event', 'rental', 'enrollment', 'tickets', 'plan'`;
 /* Una operación viva para su cliente. Los boletos, hasta que termina la fecha. La mesa y el viaje los cierra el negocio a mano: pasada su hora (3 horas, como en
    lib/reservas.ts; un día el viaje, que puede ir en camino) ya no cuentan aunque nadie los marcara. La renta que nadie recogió no: esa se cierra sola, con su propio aviso. */
-const VIVA = `o.status in ('pending', 'change_proposed', 'confirmed') and o.kind in (${TIPOS})
+export const VIVA = `o.status in ('pending', 'change_proposed', 'confirmed') and o.kind in (${TIPOS})
   and (o.kind <> 'tickets' or exists (select 1 from event_dates d where d.id = case when o.details->>'event_date_id' ~ '^[0-9]{1,18}$' then (o.details->>'event_date_id')::bigint end and d.status = 'scheduled' and d.ends_at > now()))
   and (o.kind not in ('table', 'trip') or coalesce(o.scheduled_at, now()) > now() - case o.kind when 'table' then interval '3 hours' else interval '24 hours' end)
   and (o.kind <> 'rental' or not exists (select 1 from rentals r where r.operation_id = o.id and r.status = 'held'))`;
 /* Una solicitud que ese negocio todavía tenía en sus manos (la urgencia no: dura minutos y se manda a varios). */
 const ABIERTA = `r.mode <> 'em' and r.status in ('sent', 'answered') and (r.status = 'sent' or r.valid_until is null or r.valid_until > now()) and t.status in ('sent', 'rng', 'see', 'ten', 'con')`;
 
-/* La franja de la página de algo suyo: el nombre del negocio y si ya se lo había aceptado; null = no sale. Es suyo si lo pidió o si lleva uno de sus boletos. */
-export async function franjaSeFue(persona: string, numero: string): Promise<{ negocio: string; aceptado: boolean } | null> {
-  return (await db().query<{ negocio: string; aceptado: boolean }>(
-    `select b.name as negocio, o.confirmed_at is not null or o.status = 'confirmed' as aceptado from operations o join businesses b on b.id = o.business_id
+/* La franja de la página de algo suyo: el nombre del negocio, si ya se lo había aceptado y lo que de verdad hay de su dinero (con quien la pidió; a quien solo lleva un boleto, nada);
+   null = no sale. Es suyo si lo pidió o si lleva uno de sus boletos. */
+export type FranjaIdo = { negocio: string; aceptado: boolean; dinero: { cobrado: number; retenido: number; devuelto: number } | null };
+export async function franjaSeFue(persona: string, numero: string): Promise<FranjaIdo | null> {
+  const x = (await qAcceso<{ negocio: string; aceptado: boolean; pidio: boolean; cobrado: number; retenido: number; devuelto: number }>({ usuario: persona },
+    `select b.name as negocio, o.confirmed_at is not null or o.status = 'confirmed' as aceptado, o.user_id = $2::uuid as pidio, p.cobrado, p.retenido, p.devuelto from operations o join businesses b on b.id = o.business_id
+       left join lateral (select coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded')), 0)::int as cobrado, coalesce(sum(p.amount_cents) filter (where p.status = 'held'), 0)::int as retenido,
+         coalesce(sum(p.refunded_cents), 0)::int as devuelto from payments p where p.operation_id = o.id) p on true
       where o.number = $1 and (o.user_id = $2::uuid or (o.kind = 'tickets' and exists (select 1 from tickets k where k.operation_id = o.id and k.holder_user_id = $2::uuid)))
-        and ${VIVA} and negocio_se_fue(o.business_id)`, [numero, persona])).rows[0] ?? null;
+        and ${VIVA} and negocio_se_fue(o.business_id)`, [numero, persona])).rows[0];
+  return x ? { negocio: x.negocio, aceptado: x.aceptado, dinero: x.pidio ? { cobrado: x.cobrado, retenido: x.retenido, devuelto: x.devuelto } : null } : null;
 }
 
 /* La página de un negocio que se fue, solo para quien tiene algo vivo con él: su nombre, lo suyo (hasta 10) y su categoría para buscar otro. null = no existe. */

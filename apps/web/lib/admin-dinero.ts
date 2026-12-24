@@ -2,6 +2,7 @@ import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
 import { qAcceso } from "./acceso-db";
+import { pausasDe } from "./pagos-banco";
 import { pasarela } from "./pagos/pasarela";
 import { esSuNegocio } from "./su-persona";
 
@@ -11,7 +12,7 @@ import { esSuNegocio } from "./su-persona";
 export type Dinero = Awaited<ReturnType<typeof datosDinero>>;
 export async function datosDinero(s: Staff, negocio: string) {
   const suyo = await esSuNegocio(db(), s.id, negocio);
-  const [k, cta, sem, sub, fac, L] = await Promise.all([
+  const [k, cta, sem, sub, fac, L, pausas, tz] = await Promise.all([
     qAcceso<{ cobrado: number; retenido: number; devuelto: number; comision: number; n: number }>({ equipo: s.id }, 
       `select coalesce(sum(amount_cents) filter (where status in ('captured', 'partially_refunded', 'refunded')), 0)::int as cobrado,
               coalesce(sum(amount_cents) filter (where status = 'held'), 0)::int as retenido,
@@ -51,6 +52,8 @@ export async function datosDinero(s: Staff, negocio: string) {
               (select d.status from disputes d where d.payment_id = p.id order by d.id desc limit 1) as disputa
          from payments p join operations o on o.id = p.operation_id join users u on u.id = p.user_id
         where p.business_id = $1 order by p.id desc limit 12`, [negocio]),
+    pausasDe(negocio), // todas las causas abiertas de la pausa, con cuenta de cobro o sin ella
+    db().query<{ tz: string }>(`select c.timezone as tz from businesses b join cities c on c.id = b.city_id where b.id = $1`, [negocio]),
   ]);
   const ahora = Date.now(), c = cta.rows[0] ?? null;
   const pagos = sem.rows.filter((w) => w.neto > 0).map((w) => {
@@ -64,6 +67,8 @@ export async function datosDinero(s: Staff, negocio: string) {
     drive,
     kpi: k.rows[0]!,
     cuenta: c,
+    pausas,
+    tz: tz.rows[0]?.tz ?? null,
     pagos,
     sub: sub.rows[0] ?? null,
     facturas: fac.rows,

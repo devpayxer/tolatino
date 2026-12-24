@@ -615,7 +615,7 @@ export type ViajeVista = {
   devolucion: { camino: number; fallida: number };
   numero: string; status: string; detalle: string | null; negocio: { id: string; nombre: string; telefono: string | null; direccion: string | null; alConfirmar: boolean }; svc: Bi; svcId: string; k: string;
   ymd: string; m: number; adults: number; kids: number; childSeat: boolean; bagsIncl: number; bagsExtra: number; inc: Bi[]; from: Bi | null; to: Bi | null; pickup: string | null;
-  tot: number; pago: { st: string | null; monto: number; devuelto: number; marca: string | null; l4: string | null }; horasFaltan: number; cobroMitad: number; motivoNeg: string | null;
+  tot: number; pago: { st: string | null; monto: number; devuelto: number; marca: string | null; l4: string | null }; horasFaltan: number; cobroMitad: number; motivoNeg: string | null; ido: boolean;
   alt: { ymd: string; m: number } | null; tarde: number | null; linea: { at: number; kind: string; note: Bi | null }[];
   // 4y-2: caja (cajas, destinatario descifrado solo para su dueño, rastreo) y mudanza (fotos, destino, precio cerrado)
   boxes: number; dest: Destino | null; rastreo: string | null; fotos: string[]; drop: string | null; precio: Precio | null;
@@ -639,6 +639,7 @@ export async function viajeVista(userId: string, numero: string): Promise<ViajeV
     tot: o.tot, pago: { st: o.pay, monto: o.amount ?? o.tot, devuelto: o.refunded ?? 0, marca: b?.marca ?? null, l4: b?.l4 ?? null }, horasFaltan: o.hours_to, cobroMitad: Number(d.cobroMitad ?? 0), motivoNeg: (d.motivoNeg as string | undefined) ?? null,
     alt: P.rows[0] ?? null, tarde: R.rows[0]?.m ?? null, linea: E.rows,
     devolucion: await devolucionesDe(o.id),
+    ido: await negocioSeFue(db(), o.biz), // lo mismo que mira quien cancela
     boxes: Number(d.boxes ?? 0), dest: d.k === "caja" ? await destinatarioDe(o.id, { usuario: userId }) : null, rastreo: ((d.tracking as { code?: string } | undefined)?.code) ?? null,
     fotos: d.k === "cotiza" ? await fotosDe(o.id) : [], drop: (d.drop as string | undefined) ?? null, precio: d.k === "cotiza" ? await precioDe(o.id) : null,
   };

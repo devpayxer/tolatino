@@ -60,6 +60,7 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | To'Latino oculta un servicio | Sale «Oculto por To'Latino» con el motivo; no se puede volver a mostrar desde el panel. |
 
 ## Preguntas frecuentes
+**Toco Confirmar y dice «Esta persona ya no está; no se puede aceptar». ¿Qué hago?** Nada: no se le cobró y la solicitud se cancela sola. Lo que ya habías aceptado sigue igual.
 **¿El cliente ve el tiempo entre citas?** No. Solo ve la duración del servicio con las opciones que elija.
 **¿Quién decide el depósito si rento sillas?** Cada silla. Las reglas del negocio valen para quien no tenga las suyas.
 **¿Basta con dejar el precio en $0?** No: enciende **Gratis**. Así sabemos que no fue un olvido.
@@ -115,6 +116,7 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | To'Latino hides a service | It shows «Hidden by To'Latino» with the reason; it cannot be shown again from the panel. |
 
 ### FAQ
+**I tap Confirm and it says «This person is no longer here; it can’t be accepted». What do I do?** Nothing: they were not charged and the request is cancelled by itself. What you already accepted stays the same.
 **Does the client see the time between appointments?** No. They only see the service's duration with the options they choose.
 **Who decides the deposit if I rent chairs?** Each chair. The business's rules apply to anyone who does not have their own.
 **Is leaving the price at $0 enough?** No: turn on **Free**. That way we know it was not an oversight.

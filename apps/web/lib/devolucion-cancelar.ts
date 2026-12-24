@@ -168,6 +168,11 @@ export function pideAlCancelar(p: PagoVisto, f: (c: number) => string = usd): Bi
   if (q > 0) return { es: `Pedimos la devolución de ${f(q)} a tu tarjeta; aquí ves cuando salga.`, en: `We request a refund of ${f(q)} to your card; you see here when it goes through.` };
   return { es: "", en: "" };
 }
+/* 24 dic (decisión DE) · Con el negocio ido (ido: negocio_se_fue, lo mismo que mira quien cancela), cancelar es siempre a tiempo, sin importar el plazo: la hoja lo dice así. */
+export function alCancelarIdo(p: PagoVisto, f: (c: number) => string = usd): Bi {
+  const q = pideAlCancelar(p, f);
+  return { es: `Este negocio ya no da servicio: cancelar no te cuesta nada. ${q.es || "No se cobra nada."}`, en: `This business no longer gives service: cancelling costs you nothing. ${q.en || "Nothing is charged."}` };
+}
 /* Si no confirman (vence, «No hay mesa / cupo») o si la otra hora no te sirve: SOLO se suelta la retención. Con espacio delante (las pantallas y los
    avisos noche_alt, fiesta_alt y viaje_alt, que terminan en «.{dinero}»: 0224). Vacío si no hay nada retenido: no se promete nada. */
 export function pideSoltarSi(si: "confirman" | "sirve", p: { st: string | null; monto: number }, f: (c: number) => string = usd): Bi {

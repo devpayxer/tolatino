@@ -165,7 +165,7 @@ const casos = [
   ['acción pedidos sin soltada', 'apps/web/app/panel/acciones-pedidos.ts', 'const r2 = (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true })', 'const r2 = ({ ok: true })'],
   // 25 nov (restos de la clase) · Lo que se dice ANTES de actuar y cuando no se pudo mirar (regla 13).
   // La hoja de cancelar la solicitud vuelve a prometer «Te devolvemos los $X».
-  ['cita hoja promete te devolvemos', 'apps/web/app/(app)/cita/[num]/Estado.tsx', '${E2("Es gratis. ", "It is free. ")}${pideCx}`\n    : aTiempo', '${E2("Es gratis. ", "It is free. ")}${c.dep ? E2(`Te devolvemos los ${dinero(c.dep)} del depósito.`, "") : ""}`\n    : aTiempo'],
+  ['cita hoja promete te devolvemos', 'apps/web/app/(app)/cita/[num]/Estado.tsx', '${E2("Es gratis. ", "It is free. ")}${pideCx}`\n    : c.ido', '${E2("Es gratis. ", "It is free. ")}${c.dep ? E2(`Te devolvemos los ${dinero(c.dep)} del depósito.`, "") : ""}`\n    : c.ido'],
   // «Te propone otra hora» vuelve a «Si no te sirve, te devolvemos los $X».
   ['cita otra hora promete', 'apps/web/app/(app)/cita/[num]/Estado.tsx', '${pideAlt || E2("Decide abajo.", "Decide below.")}', '${c.dep ? E2(`Si no te sirve, te devolvemos los ${dinero(c.dep)}.`, "") : E2("Decide abajo.", "Decide below.")}'],
   // La hoja dice lo de la retención sin mirar el cobro.

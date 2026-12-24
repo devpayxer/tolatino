@@ -29,6 +29,7 @@ import { crearSemilla,
 import { compaHilo } from "./acciones-compa";
 import { verFotosSalud } from "./acciones-sistema";
 import { copilotoSugerir } from "./acciones-copiloto";
+import { previoBorrado, type ResPrevio } from "./acciones-previo";
 import type { BorradorCopiloto } from "@/lib/compa/copiloto";
 import { uuid } from "@/lib/uuid";
 import { hoyEn } from "@/lib/fecha-local";
@@ -77,7 +78,8 @@ const MOTIVO_RESENA_L = (E2: EF): Record<string, string> => ({
 /* A quién le llega lo que se escribe en la nota (lo prueba el servidor, no el nombre de la acción): "persona" = se le manda a la persona o al negocio (aviso) o lo ve
    en su pantalla; "interna" = solo queda en la auditoría o en una nota del equipo; "banco" = se envía al banco en una disputa. Cada Confirmar lo dice (guardián notaDiceAQuien). */
 export type NotaPara = "persona" | "interna" | "banco";
-export type Confirmar = { titulo: string; nota: NotaPara; sub?: string; plantillas?: string[]; peligro?: boolean; cta?: string; ini?: string; elegir?: { label: string; items: { k: string; l: string }[]; ini?: string; multi?: boolean /* varias casillas: `elegido` llega como «h,n» (vacío = ninguna, válido) */ }; textoSi?: string /* A-1 · el texto solo hace falta con esta elección («Otro motivo»); con las demás puede quedar vacío */; valor?: { fecha?: boolean /* CA-7a · MM/DD/AAAA: pone las barras y abre el teclado de números */; k: string; ini: string; area?: boolean; max: number }; hacer: (motivo: string, elegido: string | null, valor: string) => Promise<ResAdm> };
+/* previo: lo que va a pasar, con números del servidor, antes de confirmar (acciones-previo.ts). */
+export type Confirmar = { previo?: () => Promise<ResPrevio>; titulo: string; nota: NotaPara; sub?: string; plantillas?: string[]; peligro?: boolean; cta?: string; ini?: string; elegir?: { label: string; items: { k: string; l: string }[]; ini?: string; multi?: boolean /* varias casillas: `elegido` llega como «h,n» (vacío = ninguna, válido) */ }; textoSi?: string /* A-1 · el texto solo hace falta con esta elección («Otro motivo»); con las demás puede quedar vacío */; valor?: { fecha?: boolean /* CA-7a · MM/DD/AAAA: pone las barras y abre el teclado de números */; k: string; ini: string; area?: boolean; max: number }; hacer: (motivo: string, elegido: string | null, valor: string) => Promise<ResAdm> };
 
 /* Confirmación con motivo (patrón 2ao): ReasonConfirm, con elección y, si hace falta, el campo del valor nuevo. */
 /* Una sola cabecera por vista (guardián unaCabeceraPorVista): la hoja trae la suya y, si actúa sobre algo (un negocio, una persona, un pedido…), `objeto` lo nombra
@@ -87,10 +89,14 @@ export function ConfirmarMotivo({ c, onBack, onDone, desk, objeto }: { c: Confir
   // C-002 · `elegir.ini`: una elección que ya viene marcada (p. ej. «Devolver lo que no se usó», encendido de entrada); se puede cambiar.
   const [motivo, setMotivo] = useState(c.ini ?? ""), [elegido, setElegido] = useState<string | null>(c.elegir?.ini ?? null), [valor, setValor] = useState(c.valor?.ini ?? "");
   const [pend, start] = useTransition(), [err, setErr] = useState<string | null>(null);
-  const falta = (!motivo.trim() && (!c.textoSi || elegido === c.textoSi)) || (!!c.elegir && !c.elegir.multi && !elegido) || (!!c.valor && !valor.trim() && c.valor.k !== "QUIÉNES SOMOS");
+  const [previo, setPrevio] = useState<ResPrevio | null>(null), pedir = useRef(c.previo);
+  useEffect(() => { let vivo = true; void pedir.current?.().catch(() => ({ ok: false as const, mensaje: E2("No se pudo calcular qué va a pasar. Vuelve atrás y ábrelo otra vez.", "Could not work out what will happen. Go back and open it again.") })).then((r) => { if (vivo) setPrevio(r); }); return () => { vivo = false; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const falta = (!!c.previo && !previo?.ok) || (!motivo.trim() && (!c.textoSi || elegido === c.textoSi)) || (!!c.elegir && !c.elegir.multi && !elegido) || (!!c.valor && !valor.trim() && c.valor.k !== "QUIÉNES SOMOS");
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {c.valor ? <PanelBloques bloques={[{ type: "field", k: c.valor.k, val: valor, onChange: (v: string) => setValor(c.valor!.fecha ? fechaTecleada(v) : v), ...(c.valor.fecha ? { im: "numeric", ph: E2("MM/DD/AAAA", "MM/DD/YYYY") } : {}), area: c.valor.area, rows: 4, max: c.valor.max, count: `${valor.length}/${c.valor.max}` }]} /> : null}
+      {!c.previo ? null : !previo ? <A.AdminNote tone="info" icon="clock">{E2("Calculando qué va a pasar…", "Working out what will happen…")}</A.AdminNote>
+        : previo.ok ? <div data-previo><PanelBloques bloques={[{ type: "group", k: E2("QUÉ VA A PASAR", "WHAT WILL HAPPEN") }, { type: "kv", cols: 1, items: previo.items }]} /></div> : <A.AdminNote tone="bad">{previo.mensaje}</A.AdminNote>}
       <A.ReasonConfirm {...hojaEt(E2)} desk={desk} title={c.titulo} sub={c.sub ?? (c.nota === "persona" ? E2("El motivo lo ve la persona afectada y queda en la auditoría.", "The person affected sees the reason, and it stays in the audit log.") : c.nota === "banco" ? E2("Lo lee el banco junto con la evidencia.", "The bank reads it with the evidence.") : E2("Solo lo ve el equipo.", "Only the team sees it."))}
         placeholder={c.nota === "persona" ? E2("Escríbelo como se lo dirías a la persona.", "Write it the way you would say it to the person.") : c.nota === "banco" ? E2("Escríbelo para el banco, en inglés si puedes.", "Write it for the bank, in English if you can.") : E2("Queda en la auditoría con tu nombre.", "It stays in the audit log under your name.")}
         choices={c.elegir ? [{ label: c.elegir.label, items: c.elegir.items.map((x) => ({ label: x.l, on: c.elegir!.multi ? (elegido ?? "").split(",").includes(x.k) : elegido === x.k, onClick: () => setElegido(c.elegir!.multi ? ((elegido ?? "").split(",").filter(Boolean).includes(x.k) ? (elegido ?? "").split(",").filter((y) => y && y !== x.k) : (elegido ?? "").split(",").filter(Boolean).concat(x.k)).join(",") : x.k) })), empty: E2("No hay a quién elegir.", "No one to choose.") }] : []}
@@ -286,7 +292,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       else if (c.suya) cuerpoB.push({ type: "note", tone: "warn", icon: "lock", t: E2("Este cambio es sobre tu persona (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.", "This change is about you (your account or one merged with yours): another team member decides it.") });
       acts = c.mio || c.suya ? [] : [
         { l: E2("Aplicar cambio", "Apply change"), v: "action", icon: "check", onClick: () => setConf(fusion ? { titulo: E2("Confirmar la fusión", "Confirm the merge"), sub: E2("Todo lo que se mueve pasa a la otra cuenta y esta ya no entra. Queda en la auditoría.", "Everything that moves goes to the other account and this one can no longer sign in. It stays in the audit log."), cta: E2("Aplicar", "Apply"), peligro: true, nota: "interna", hacer: (m) => decidirCambio(k.id, true, m) }
-          : { titulo: E2("Confirmar el borrado", "Confirm the deletion"), sub: E2("La cuenta no puede entrar desde ahora y tiene 30 días de gracia. Queda en la auditoría.", "The account can't sign in from now on and has a 30-day grace period. It stays in the audit log."), cta: E2("Aplicar", "Apply"), peligro: true, nota: "interna", hacer: (m) => decidirCambio(k.id, true, m) }) },
+          : { previo: () => previoBorrado(k.id), titulo: E2("Confirmar el borrado", "Confirm the deletion"), sub: E2("La cuenta no puede entrar desde ahora y tiene 30 días de gracia. Queda en la auditoría.", "The account can't sign in from now on and has a 30-day grace period. It stays in the audit log."), cta: E2("Aplicar", "Apply"), peligro: true, nota: "interna", hacer: (m) => decidirCambio(k.id, true, m) }) },
         { l: E2("Rechazar", "Reject"), v: "danger", icon: "close", onClick: () => setConf({ titulo: E2("¿Por qué no se aplica?", "Why isn't it applied?"), nota: "interna", hacer: (m) => decidirCambio(k.id, false, m) }) },
       ];
     }

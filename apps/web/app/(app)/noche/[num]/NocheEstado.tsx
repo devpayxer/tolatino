@@ -13,7 +13,7 @@ import type { NocheVista } from "@/lib/noche-reservas";
 import { nocheAccion } from "./acciones";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { cobradoVisto, notaAlSoltar, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
+import { cobradoVisto, notaAlSoltar, alCancelarIdo, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
 
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -81,6 +81,7 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
   const vivo = cancelaNoche(x);
   const corte = hNoche(x.cut ?? x.corteBase);
   const reglaCx = lista ? E2("Puedes salir de la lista cuando quieras. No se cobra nada.", "You can leave the list any time. Nothing is charged.")
+    : x.ido ? nm(alCancelarIdo(x.pago, usdN))
     : x.status !== "confirmed" ? `${E2("Aún no confirman: es gratis.", "Not confirmed yet: it is free.")} ${pideCx || sinCargo}`
     : !dep ? E2("No dejaste depósito: no se cobra nada.", "You left no deposit: nothing is charged.")
     : x.nowN < (x.cut ?? x.corteBase) ? `${E2(`Antes de las ${corte} de esa noche: es gratis.`, `Before ${corte} that night: it is free.`)} ${pideCx || sinCargo}`

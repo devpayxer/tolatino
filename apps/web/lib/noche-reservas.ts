@@ -585,7 +585,7 @@ export type NocheVista = {
   // 9v · Las devoluciones que no están hechas: en camino o que no salieron (cobros › devolucionesDe).
   devolucion: { camino: number; fallida: number };
   numero: string; status: string; detalle: string | null; k: "lista" | "mesa" | "vip"; negocio: { id: string; nombre: string; telefono: string | null; direccion: string | null; alConfirmar: boolean; foto: string | null };
-  svc: Bi; night: string; hoy: boolean; dow: number; llega: number; pax: number; occ: string | null; nota: string | null; code: string | null; puerta: { es: string; en: string };
+  ido: boolean; svc: Bi; night: string; hoy: boolean; dow: number; llega: number; pax: number; occ: string | null; nota: string | null; code: string | null; puerta: { es: string; en: string };
   edad: number; hold: number; resp: number | null; corteBase: number; cut: number | null; nowN: number; dep: number; pago: { st: string | null; monto: number; devuelto: number; marca: string | null; l4: string | null };
   alt: { m: number } | null; motivoNeg: string | null; perdio: boolean; inN: number | null; cover: number; gratis: boolean; resena: boolean;
   linea: { at: string; kind: string; note: Bi | null }[];
@@ -614,6 +614,7 @@ export async function nocheVista(userId: string, numero: string): Promise<NocheV
     cut: d.cut == null ? null : Number(d.cut), nowN: o.nowN, dep: o.dep, pago: { st: o.pst, monto: o.amt ?? o.dep, devuelto: o.dev ?? 0, marca: o.marca, l4: o.l4 }, alt, motivoNeg: (d.motivoNeg as string) ?? null,
     perdio: !!d.perdio, inN: d.in_n == null ? null : Number(d.in_n), cover: Number(d.cover_cents ?? 0), gratis: d.gratis === true, resena, linea: L,
     devolucion: await devolucionesDe(o.id),
+    ido: await negocioSeFue(db(), o.biz), // lo mismo que mira quien cancela
   };
 }
 

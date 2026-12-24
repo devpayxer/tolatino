@@ -11,6 +11,7 @@ import { pagosPausar } from "./acciones-dinero";
 import { planAnular, planCortesia, planExtender, planQuitarCortesia, planReintentar } from "./acciones-planes";
 import type { Confirmar } from "./Colas";
 import { driveBloques } from "./DriveAdmin";
+import { fechaEn } from "@/lib/zona";
 import { useE2 } from "./idioma-admin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -31,6 +32,8 @@ const D = (n: number) => ({ k: String(n), l: EN ? `${n} days` : `${n} días` });
 export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: string; nombre: string; desk: boolean; setConf: (c: Confirmar) => void }) {
   const router = useRouter(), c = d.cuenta, s = d.sub, P = d.puede, k = d.kpi, { E2 } = useE2();
   EN = E2("", "x") === "x";
+  const enPausa = d.pausas.length > 0, porEquipo = d.pausas.some((h) => h.causa === "equipo"), porSusp = d.pausas.some((h) => h.causa === "suspension");
+  const cuando = (iso: string) => fechaEn(iso, !EN, d.tz, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
   const CU = CUENTA(E2), SB = SUB(E2), FA = FAC(E2), PG = PAGO(E2), DS = DISP(E2);
   const B: Bloque[] = [
     { type: "kpis", cols: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
@@ -43,15 +46,20 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
     { type: "kv", cols: desk ? 3 : 1, items: [
       { k: E2("CUENTA", "ACCOUNT"), v: c ? CU[c.estado]?.[0] ?? c.estado : E2("Sin conectar · no cobra en línea", "Not connected · no online payments"), fg: c ? CU[c.estado]?.[1] : undefined },
       { k: E2("BANCO", "BANK"), v: c?.banco ? E2(`Termina en ${c.banco}`, `Ends in ${c.banco}`) : "—" },
-      { k: E2("PAGOS", "PAYOUTS"), v: !c ? "—" : c.pausado ? E2("En pausa por To’Latino", "Paused by To’Latino") : E2("Cada semana · los martes", "Weekly · on Tuesdays"), fg: c?.pausado ? "var(--tl-pro-ink)" : undefined },
+      { k: E2("PAGOS", "PAYOUTS"), v: enPausa ? E2("En pausa por To’Latino", "Paused by To’Latino") : !c ? "—" : E2("Cada semana · los martes", "Weekly · on Tuesdays"), fg: enPausa ? "var(--tl-pro-ink)" : undefined },
     ] },
   ];
-  if (c?.pausado) B.push({ type: "note", tone: "danger", icon: "lock", t: E2(`Pagos en pausa desde el ${fecha(c.desde)}${c.quien ? ` por ${c.quien}` : ""}: ${c.motivo ?? "sin motivo"}. Se sigue cobrando; nada sale al banco hasta reanudar. El dueño lo ve en Cobros.`, `Payouts paused since ${fecha(c.desde)}${c.quien ? ` by ${c.quien}` : ""}: ${c.motivo ?? "no reason"}. Charging continues; nothing goes to the bank until resumed. The owner sees it in Payments.`) });
+  // Cada causa abierta en su renglón: qué, desde cuándo y quién. Quitar una no suelta lo que otra sostiene (payout_holds).
+  if (enPausa) {
+    B.push({ type: "rows", items: d.pausas.map((h) => ({ key: h.causa, icon: "lock", t: h.causa === "equipo" ? E2("Pausa del equipo", "Paused by the team") : E2("El negocio está suspendido", "The business is suspended"),
+      s: `${E2("Desde el", "Since")} ${cuando(h.desde)}${h.quien ? ` · ${h.quien}` : ""} · ${h.motivo ?? E2("sin motivo", "no reason")}`, tag: E2("EN PAUSA", "PAUSED"), tone: "danger", chev: false })) });
+    B.push({ type: "note", tone: "danger", icon: "lock", t: `${E2("Se sigue cobrando; nada sale al banco. El dueño lo ve en Cobros.", "Charging continues; nothing goes to the bank. The owner sees it in Payments.")} ${porSusp ? (porEquipo ? E2("Son dos causas: los pagos vuelven cuando se quiten las dos.", "There are two causes: payouts resume once both are gone.") : E2("Vuelven solos al restaurar el negocio.", "They resume by themselves when the business is restored.")) : E2("Vuelven al reanudarlos.", "They come back when you resume them.")}` });
+  }
   if (c && c.pide.length) B.push({ type: "note", tone: "warn", icon: "info", t: E2(`Stripe todavía pide ${c.pide.length} ${c.pide.length === 1 ? "dato" : "datos"} al dueño. Mientras falten, los pagos al banco pueden detenerse.`, `Stripe still needs ${c.pide.length} ${c.pide.length === 1 ? "item" : "items"} from the owner. Until then, payouts may stop.`) });
   if (d.modo !== "stripe" || c?.sim) B.push({ type: "note", tone: "info", icon: "info", t: E2("Sandbox: los cobros van contra el simulador y no se mueve dinero real. Los pagos al banco se calculan de lo cobrado.", "Sandbox: charges go to the simulator and no real money moves. Payouts are calculated from what was charged.") });
   const L: Bloque[] = [];
-  if (c && P.pausar && (c.estado === "enabled" || c.pausado)) L.push({ type: "acts", items: [c.pausado
-    ? { l: E2("Reanudar pagos", "Resume payouts"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Reanudar los pagos de ${nombre}`, `Resume payouts for ${nombre}`), cta: E2("Reanudar", "Resume"), sub: E2("Lo pendiente sale el próximo martes. El dueño recibe el aviso.", "What’s pending goes out next Tuesday. The owner gets the notice."), plantillas: [E2("Se resolvió la disputa.", "The dispute was resolved."), E2("Se confirmó que no hubo fraude.", "Confirmed there was no fraud.")], nota: "interna", hacer: (m) => pagosPausar(id, false, m) }) }
+  if (P.pausar) L.push({ type: "acts", items: [porEquipo
+    ? { l: E2("Reanudar pagos", "Resume payouts"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Reanudar los pagos de ${nombre}`, `Resume payouts for ${nombre}`), cta: E2("Reanudar", "Resume"), sub: porSusp ? E2("Se quita solo la pausa que puso el equipo. Sigue en pausa porque el negocio está suspendido.", "Only the pause the team set is removed. It stays paused because the business is suspended.") : E2("Lo pendiente sale el próximo martes. El dueño recibe el aviso.", "What’s pending goes out next Tuesday. The owner gets the notice."), plantillas: [E2("Se resolvió la disputa.", "The dispute was resolved."), E2("Se confirmó que no hubo fraude.", "Confirmed there was no fraud.")], nota: "interna", hacer: (m) => pagosPausar(id, false, m) }) }
     : { l: E2("Pausar pagos", "Pause payouts"), v: "danger", icon: "lock", onClick: () => setConf({ titulo: E2(`Pausar los pagos de ${nombre}`, `Pause payouts for ${nombre}`), cta: E2("Pausar", "Pause"), peligro: true, sub: E2("El dinero sigue cobrándose pero no sale al banco hasta que lo reanudes. Úsalo con disputas o sospecha de fraude. El dueño recibe el aviso.", "Money is still charged but doesn’t go to the bank until you resume. Use it with disputes or suspected fraud. The owner gets the notice."), plantillas: POR(E2), nota: "persona", hacer: (m) => pagosPausar(id, true, m) }) }] });
 
   const pagos: Bloque = d.pagos.length

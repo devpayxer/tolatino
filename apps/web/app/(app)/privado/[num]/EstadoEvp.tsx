@@ -17,7 +17,7 @@ import { aceptarEvpAccion, cambioEvpAccion, evpClienteAccion } from "./acciones"
 import { uuid } from "@/lib/uuid";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { cobradoVisto, pideAlCancelar, quedaVisto } from "@/lib/devolucion-cancelar";
+import { cobradoVisto, alCancelarIdo, pideAlCancelar, quedaVisto } from "@/lib/devolucion-cancelar";
 import { fechaConSigla } from "@/lib/zona";
 
 type N = "Icon" | "Button" | "OrderTracker" | "Tag" | "BusinessRow" | "IconButton";
@@ -70,7 +70,8 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
   // retenido se cobra primero (cancelarEvp › cobrarOperacion). Nunca «te devolvemos» antes de actuar: lo que pasó lo dice la nota de «CANCELADO» después.
   const cobrado = cobradoVisto(x.pago), queda = quedaVisto(x.pago), retenido = x.pago.st === "held" && x.pago.monto > 0;
   const pideCx = nm(pideAlCancelar(x.pago, dinero), es), sinCargo = E2("No se cobra nada.", "Nothing is charged.");
-  const cxS = st !== "confirmed" ? E2(`No se cobró nada. ${B} recibe el aviso.`, `Nothing was charged. ${B} gets the notice.`)
+  const cxS = x.ido ? nm(alCancelarIdo(x.pago, dinero), es)
+    : st !== "confirmed" ? E2(`No se cobró nada. ${B} recibe el aviso.`, `Nothing was charged. ${B} gets the notice.`)
     : enTiempo ? `${E2(`Faltan más de ${x.cancelH} h: es gratis.`, `More than ${x.cancelH} h left: it is free.`)} ${pideCx || sinCargo}`
     : cobrado && queda > 0 ? (queda === x.pago.monto ? E2(`Faltan menos de ${x.cancelH} h: el depósito de ${dinero(queda)} se queda con ${B}.`, `Less than ${x.cancelH} h left: the ${dinero(queda)} deposit stays with ${B}.`)
       : E2(`Faltan menos de ${x.cancelH} h: lo que queda del depósito (${dinero(queda)}) se queda con ${B}.`, `Less than ${x.cancelH} h left: what is left of the deposit (${dinero(queda)}) stays with ${B}.`))

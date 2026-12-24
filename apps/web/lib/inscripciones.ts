@@ -790,6 +790,7 @@ export async function vencerInsc(f: { negocio?: string; userId?: string; numero?
 
 /* ── Vistas ── */
 export type InscVista = {
+  ido: boolean; // el lugar ya no da servicio (negocio_se_fue)
   gratis: boolean; // 0536 · el negocio marcó el servicio «Gratis»
   // 9v · Las devoluciones que no están hechas: en camino o que no salieron (cobros › devolucionesDe).
   devolucion: { camino: number; fallida: number };
@@ -826,6 +827,7 @@ async function vista(o: Op, cliente: boolean): Promise<InscVista> {
     para: o.det.for as Para, nivel: (o.det.level as Nivel) ?? null, equipo: (o.det.team_name as string) ?? null, precio: Number(o.det.price_cents ?? 0), gratis: o.det.gratis === true, mat: o.mat,
     matLocal: o.mat ? 0 : Number(o.det.mat_cents ?? 0), pago: o.pay, monto: o.amount ?? o.mat, devuelto: o.refunded ?? 0,
     devolucion: await devolucionesDe(o.id),
+    ido: await negocioSeFue(db(), o.biz), // lo mismo que mira quien cancela
     plan: t ? { cal: t.schedule, pagadas, texto: t.text } : null, cert: (o.det.cert as Bi) ?? null, oficial: !!o.det.oficial, certDado: !!o.det.cert_given,
     contrato: Number(o.det.contract_m ?? 0), salir: Number(o.det.cancel_fee_cents ?? 0), g1: !!o.det.g1, vence: x.vence, alt: alt ? { label: alt.label, inicio: alt.starts_on } : null,
     perdio: !!o.det.perdio, cancelo: x.cxr, motivoNeg: x.mn, bajaPedida: o.detail === "cancel_req" ? o.cxReq : null,

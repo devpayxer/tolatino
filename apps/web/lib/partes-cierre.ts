@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso } from "./acceso-db";
 import { db, tx } from "./db";
-import { NOMBRE, RUTA } from "./negocio-se-fue";
+import { NOMBRE, RUTA, VIVA } from "./negocio-se-fue";
 import type { Bi } from "./partes-vivas";
 
 /* 23 dic (decisión DE, «lo vivo», subida 2) · Lo que nadie llegó a aceptar cuando una de las partes ya no sigue: el negocio (negocio_se_fue) o la persona (persona_recibe, su
@@ -147,4 +147,32 @@ export async function barrerCierres(): Promise<void> {
   await B.cada((await db().query<{ id: string }>(`select o.id::text from operations o where o.kind = any($2::text[]) and o.cancel_reason in ('ya_no_disponible', 'plan_no_dada') and o.cancel_reason = $1 and o.cancelled_at > now() - interval '1 day' and o.cancelled_at < now() - interval '1 minute'
       and not exists (select 1 from notifications a where a.tpl in ('cierre_cliente', 'sal_cierre', 'biz_cierre', 'biz_sal_cierre') and a.ref_kind = o.kind and a.ref_id = o.number and a.created_at >= o.cancelled_at) and (negocio_se_fue(o.business_id) or not persona_recibe(o.user_id)) order by o.cancelled_at, o.id limit 200`, [RAZON, KINDS])).rows, (x) => x.id, (x) => avisarCierre(x.id));
   B.fin();
+}
+
+/* 24 dic (subida 2, pantallas) · Qué va a pasar si ese negocio se suspende o esa persona se borra, ANTES de confirmarlo (Super Admin). Solo lee, con las mismas reglas que después
+   lo cierran (SIN_ACEPTAR, CIERRE, VIVA y lo que está en disputa no se devuelve); son totales, en una sola consulta. Entra también el negocio que se queda sin dueño con ese borrado.
+   La renta que nadie recogió y el Mandao programado se cancelan aunque ya estén confirmados: cuentan como lo que se cancela. */
+export type Previo = { cancela: number; suelta: number; vuelve: number; sigue: number; sigueCobrado: number; sigueRetenido: number; disputas: number; planes: number; solicitudes: number; negocios: number };
+export async function previoDeIrse(equipo: string, f: { negocio: string } | { persona: string }): Promise<Previo> {
+  const { qAcceso } = await import("./acceso-db"), persona = "persona" in f ? f.persona : null;
+  const suyos = persona ? (await db().query<{ b: string }>(
+    `select m.business_id as b from business_members m join businesses b on b.id = m.business_id and b.status <> 'merged' where m.user_id = $1::uuid and m.kind = 'owner' and m.status = 'active'
+        and not exists (select 1 from business_members z where z.business_id = m.business_id and z.kind = 'owner' and z.status = 'active' and z.user_id is not null and z.user_id <> m.user_id and persona_recibe(z.user_id))`, [persona])).rows.map((x) => x.b) : [(f as { negocio: string }).negocio];
+  const r = (await qAcceso<Omit<Previo, "negocios">>({ equipo },
+    `with x as materialized (select o.id from operations o where o.business_id = any($1::text[]) and o.status in ('pending', 'change_proposed', 'confirmed')
+         union select o.id from operations o where o.user_id = $2::uuid and o.status in ('pending', 'change_proposed', 'confirmed')),
+       c as materialized (select o.id, coalesce(o.kind = any($3::text[]) and ${SIN_ACEPTAR}, false)
+             or (o.business_id = any($1::text[]) and exists (select 1 from rentals r where r.operation_id = o.id and r.status = 'held'))
+             or (o.user_id = $2::uuid and o.kind = 'mandao' and o.status = 'confirmed' and exists (select 1 from delivery_legs l where l.operation_id = o.id and l.seq = 1 and l.status = 'scheduled')) as cae,
+             (${VIVA} and o.kind <> 'plan') or (o.kind in ('shipment', 'mandao') and o.status = 'confirmed') as vive from x join operations o on o.id = x.id),
+       p as materialized (select c.cae, c.vive, p.status = 'held' as retenido, p.amount_cents as monto,
+             case when p.status in ('captured', 'partially_refunded') then greatest(0, p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)) else 0 end::int as queda,
+             exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disputa from c join payments p on p.operation_id = c.id)
+     select (select count(*)::int from c where cae) as cancela, (select count(*)::int from c where vive and not cae) as sigue,
+            coalesce((select sum(monto) from p where cae and retenido), 0)::int as suelta, coalesce((select sum(queda) from p where cae and not disputa), 0)::int as vuelve,
+            coalesce((select sum(queda) from p where vive and not cae), 0)::int as "sigueCobrado", coalesce((select sum(monto) from p where vive and not cae and retenido), 0)::int as "sigueRetenido",
+            (select count(*)::int from disputes d join payments p on p.id = d.payment_id where d.status in ('needs_response', 'under_review') and (p.business_id = any($1::text[]) or p.user_id = $2::uuid)) as disputas,
+            (select count(*)::int from plan_subscriptions s where s.status = 'active' and (s.business_id = any($1::text[]) or s.user_id = $2::uuid)) as planes,
+            (select count(*)::int from service_requests r where r.user_id = $2::uuid and r.status in ('sent', 'answered')) as solicitudes`, [suyos, persona, KINDS])).rows[0]!;
+  return { ...r, negocios: persona ? suyos.length : 0 };
 }

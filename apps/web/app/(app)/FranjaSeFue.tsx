@@ -7,5 +7,5 @@ import { AvisoSeFue } from "./NegocioSeFue";
    no tiene «Pedir ayuda» (la del plan). */
 export async function FranjaSeFue({ persona, numero, cancela, ayuda, es }: { persona: string; numero: string; cancela: boolean; ayuda?: boolean; es: boolean }) {
   const f = await franjaSeFue(persona, numero).catch(() => null);
-  return f ? <AvisoSeFue negocio={f.negocio} aceptado={f.aceptado} cancela={cancela} ayuda={ayuda} es={es} /> : null;
+  return f ? <AvisoSeFue negocio={f.negocio} aceptado={f.aceptado} dinero={f.dinero} cancela={cancela} ayuda={ayuda} es={es} /> : null;
 }

@@ -46,6 +46,13 @@ Compa como copiloto del equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema:
 Toda acción pide motivo (salvo las aprobaciones, que guardan uno fijo) y queda en la auditoría: quién, qué, antes →
 después, motivo y cuándo. Nada se borra.
 
+**Antes de suspender o cerrar** (24 dic) la confirmación dice «Qué va a pasar» con los números de ese momento: cuántas cosas sin aceptar se cancelan y cuánto se suelta o vuelve,
+qué queda vivo, los planes mensuales que se paran, cuántas están en disputa y, al suspender, que los pagos al banco quedan en pausa. Aplicar el borrado de una cuenta (Cambios
+sensibles) enseña lo mismo de esa persona. Si no se pueden calcular, no se puede confirmar: vuelve atrás y ábrelo otra vez.
+
+**Si falta una de las partes** (el negocio se fue o la persona se está borrando) no se puede empezar ni aceptar nada nuevo. Aquí ves el motivo de verdad; el cliente y el negocio leen
+un texto neutro, y a ellos tampoco les digas por qué.
+
 ## Preguntas frecuentes
 **¿Por qué «Restaurar foto» dice que no se puede?** Cuatro casos, con su motivo en pantalla: (1) «La foto ya no está en el almacén: pídele al negocio que
 la vuelva a subir.»: su archivo ya no existe (si queda su copia de la revisión automática, la foto vuelve de ella sola y no ves este mensaje); (2) «Esa
@@ -246,6 +253,13 @@ A los 90 días de pedido el borrado (se cambia en Configuración › Retención,
 
 Every action asks for a reason (except approvals, which store a fixed one) and goes to the audit log: who, what, before → after, reason and when.
 Nothing is deleted.
+
+**Before you suspend or close** (Dec 24) the confirmation says «What will happen» with the numbers of that moment: how many items nobody accepted are cancelled and how much is released
+or refunded, what stays open, the monthly plans that stop, how many are in dispute and, when suspending, that bank payouts are paused. Applying an account deletion (Sensitive changes)
+shows the same for that person. If the numbers can’t be worked out, you can’t confirm: go back and open it again.
+
+**If one of the parties is missing** (the business left or the person is being deleted) nothing new can be started or accepted. Here you see the real reason; the customer and the business
+read a neutral text, so do not tell them why either.
 
 ### FAQ
 **Why does «Restore photo» say it can't?** Four cases, with the reason on screen: (1) "The photo is no longer in storage: ask the business to upload it

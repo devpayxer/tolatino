@@ -11,6 +11,8 @@ copiloto del equipo). Versión: 21 nov 2026. Audiencia: equipo. Tema: equipo._
   ENVIADO, PRÓXIMO o EN PAUSA.
 - **Pausar pagos / Reanudar pagos** (con motivo): el negocio sigue cobrando, pero nada sale al banco hasta reanudar. Para
   disputas o sospecha de fraude. Con Stripe real, el calendario de pagos de la cuenta pasa a manual y vuelve a semanal.
+- **Las causas de la pausa** (24 dic): si los pagos están en pausa, sale cada causa con desde cuándo, quién y el motivo: «Pausa del equipo» y «El negocio está suspendido».
+  Pueden estar las dos; los pagos vuelven cuando se quitan las dos.
 - **Plan y facturas:** plan, estado (prueba, Pro, cobro fallido, cortesía, Free), próximo cobro y desde cuándo; los cobros de
   Pro, los fallidos y lo que hizo el equipo. Acciones: **Pro de cortesía** (30, 60 o 90 días), **Quitar cortesía**,
   **Extender prueba** (7, 14 o 30 días), **Reintentar cobro** y **Anular suscripción**.
@@ -39,8 +41,8 @@ Solo negocios de tus ciudades. Todo pide motivo y queda en el Historial.
 | Anular con cobro fallido, pero el dueño ya confirmó el cobro en su banco | No se anula: «El banco ya había cobrado este período…» y el plan sigue en Pro hasta el fin del período. Si todavía quieres, toca «Anular» otra vez. |
 | Anular mientras el plan se está cobrando | «El plan se está procesando ahora mismo…»: nada cambia; prueba en un minuto. |
 | El plan cambió entre que lo abriste y tocaste | «El plan cambió mientras tanto»: nada cambia (tampoco la auditoría); actualiza y decide otra vez. |
-| Negocio sin cuenta de cobro | Dice «Sin conectar · no cobra en línea» y no hay botón de pausa. Si está suspendido cuando conecta su cuenta, la cuenta nace en pausa (desde el 23 dic). |
-| Negocio suspendido | Sus pagos al banco, y los de las sillas con cuenta propia, quedan en pausa solos. Restaurarlo los reanuda, salvo que el equipo ya los tuviera en pausa antes de suspenderlo: esa pausa se quita con «Reanudar pagos». Con el negocio suspendido, «Reanudar pagos» no los suelta: dice que vuelven solos al restaurarlo. El motivo que se escribe al suspender lo lee el dueño, también en Cobros. Cobrar lo aceptado y devolver siguen funcionando. |
+| Negocio sin cuenta de cobro | Dice «Sin conectar · no cobra en línea». También se puede pausar: cuando conecte su cuenta, nace en pausa. Si está suspendido cuando conecta su cuenta, la cuenta nace en pausa (desde el 23 dic). |
+| Negocio suspendido | Sus pagos al banco, y los de las sillas con cuenta propia, quedan en pausa solos. Restaurarlo los reanuda, salvo que el equipo ya los tuviera en pausa antes de suspenderlo: esa pausa se quita con «Reanudar pagos». Con el negocio suspendido también puedes pausar (tu pausa sigue aunque se restaure); «Reanudar pagos» quita solo la del equipo y dice «Sigue en pausa porque el negocio está suspendido». El motivo que se escribe al suspender lo lee el dueño, también en Cobros. Cobrar lo aceptado y devolver siguen funcionando. |
 | Sandbox | Todo va contra el simulador: no se mueve dinero real. Los pagos al banco se calculan de lo cobrado. |
 
 ## Preguntas frecuentes
@@ -62,6 +64,8 @@ Solo negocios de tus ciudades. Todo pide motivo y queda en el Historial.
   go out (every week, on Tuesdays). A list of the bank payouts of the last weeks with their status: SENT, NEXT or ON HOLD.
 - **Pause payouts / Resume payouts** (with a reason): the business keeps charging, but nothing goes out to the bank until you resume. For
   disputes or suspected fraud. With real Stripe, the account's payout schedule switches to manual and goes back to weekly.
+- **Why payouts are paused** (Dec 24): if payouts are paused, each cause shows since when, by whom and the reason: «Paused by the team» and «The business is suspended».
+  Both can be there; payouts resume once both are gone.
 - **Plan and invoices:** plan, status (trial, Pro, failed charge, courtesy, Free), next charge and since when; Pro charges, failed ones and what
   the team did. Actions: **Courtesy Pro** (30, 60 or 90 days), **Remove courtesy**, **Extend trial** (7, 14 or 30 days), **Retry charge** and
   **Cancel subscription**.
@@ -90,8 +94,8 @@ Only businesses in your cities. Everything asks for a reason and goes into the H
 | Cancel with a failed charge, but the owner already confirmed the charge with their bank | It is not cancelled: «The bank had already charged this period…» and the plan stays Pro until the end of the period. If you still want to, tap «Cancel» again. |
 | Cancel while the plan is being charged | «The plan is being processed right now…»: nothing changes; try again in a minute. |
 | The plan changed between opening it and tapping | «The plan changed meanwhile»: nothing changes (not the audit either); refresh and decide again. |
-| Business without a payout account | It says «Not connected · does not charge online». There is no pause button. If it is suspended when it connects its account, the account starts paused (since Dec 23). |
-| Suspended business | Its bank payouts, and those of chairs with their own account, are paused automatically. Restoring it resumes them, unless the team had already paused them before suspending it: that pause is removed with «Resume payouts». While the business is suspended, «Resume payouts» does not release them: it says they come back when it is restored. The owner reads the reason written when suspending, also in Payouts. Charging what was accepted and refunding keep working. |
+| Business without a payout account | It says «Not connected · does not charge online». You can still pause it: when it connects its account, the account starts paused. If it is suspended when it connects its account, the account starts paused (since Dec 23). |
+| Suspended business | Its bank payouts, and those of chairs with their own account, are paused automatically. Restoring it resumes them, unless the team had already paused them before suspending it: that pause is removed with «Resume payouts». While the business is suspended you can also pause (your pause stays even if it is restored); «Resume payouts» removes only the team's pause and says «It stays paused because the business is suspended». The owner reads the reason written when suspending, also in Payouts. Charging what was accepted and refunding keep working. |
 | Sandbox | Everything goes against the simulator: no real money moves. Bank payouts are calculated from what was charged. |
 
 ### FAQ

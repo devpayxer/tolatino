@@ -688,7 +688,7 @@ export type EvpVista = {
   ymd: string; m: number; dur: number; p: number; quote: Quote | null; acuerdo: Quote | null; cambio: Quote | null; pago: { st: string | null; monto: number; devuelto: number; marca: string | null; l4: string | null };
   /* 9v · Lo que de la devolución no está hecho (cobros › devolucionesDe): en camino o que no salió; la pantalla nunca dice «Te devolvemos» sin mirar. */
   devolucion: { camino: number; fallida: number };
-  cancelH: number; hLeft: number; pasada: boolean; motivoNo: string | null; motivoNeg: string | null; motivoCambioNo: string | null; perdio: boolean; asks: { kind: string; nota: string; at: number }[];
+  ido: boolean; cancelH: number; hLeft: number; pasada: boolean; motivoNo: string | null; motivoNeg: string | null; motivoCambioNo: string | null; perdio: boolean; asks: { kind: string; nota: string; at: number }[];
   linea: { at: number; kind: string; note: Bi | null }[]; resena: boolean; otros: { id: string; nombre: string; foto: string | null; cap: number }[]; yo: { nombre: string; tel4: string }; cambiosMax: number;
 };
 export async function evpVista(userId: string, numero: string): Promise<EvpVista | null> {
@@ -719,6 +719,7 @@ export async function evpVista(userId: string, numero: string): Promise<EvpVista
     pedido: { occ: String(d.occ ?? ""), personas: o.p, area: String(d.area ?? "salon"), ymd: o.ymd, m: o.m, horas: Number(d.horas ?? Math.round(o.dur / 60)), menu: menuDe(d), bud: String(d.bud ?? ""), ext: extrasDe(d), nota: o.nota },
     ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, quote, acuerdo, cambio, pago: { st: o.pst, monto: o.amount ?? 0, devuelto: o.refunded ?? 0, marca: bb.marca, l4: bb.l4 },
     devolucion: o.status === "cancelled" ? await devolucionesDe(o.id) : { camino: 0, fallida: 0 },
+    ido: await negocioSeFue(db(), o.biz), // lo mismo que mira quien cancela
     cancelH: acuerdo?.cancelH ?? ult?.cancelH ?? cfg.evp_cancelar_h, hLeft: o.h_left, pasada: o.past, motivoNo: (d.motivoNo as string | undefined) ?? null, motivoNeg: (d.motivoNeg as string | undefined) ?? null,
     motivoCambioNo: (d.motivoCambioNo as string | undefined) ?? null, perdio: !!d.perdio, asks: A.rows, linea: E.rows, resena: bb.resena, otros, yo: u.rows[0] ?? { nombre: "", tel4: "" }, cambiosMax: cfg.evp_cambios_max,
   };

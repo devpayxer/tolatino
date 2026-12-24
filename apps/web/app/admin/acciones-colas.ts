@@ -818,11 +818,13 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
   if (!m) return no(E2("Escribe la respuesta para el cliente.", "Write the reply for the customer."));
   // 11 dic (QA6) · motivoOk ya recorta a 500: el tope se mira en lo que llegó (antes esta línea nunca caía y lo de más se perdía en silencio). Guardián dineroEntradaEstricta.
   if (motivoLargo(mensaje)) return no(E2("Máximo 500 letras.", "Maximum 500 letters."));
+  let de: { negocio: string | null; persona: string | null } = { negocio: null, persona: null };
   const r = await tx(async (c) => {
     const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string; num: string; uid: string; cliente: string }>(
       `select q.subject_id, q.business_id, q.city_id, o.number as num, h.user_id::text as uid, o.user_id::text as cliente from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id
         where q.id = $1::bigint and q.queue = 'sop' and q.status = 'open' and o.kind = 'order' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) for update of q`, [id, s.cities])).rows[0];
     if (!q) return no(E2("Este caso ya se decidió.", "This case has already been decided."));
+    de = { negocio: q.business_id, persona: q.cliente };
     // 30 nov (0258 · segunda revisión de Fable, I1) · Ni reponerse su propio pedido. Guardián equipoNoActuaSobreSuPersona.
     if (await esSuPersona(c, s.id, q.uid, q.cliente)) return no(E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it."));
     // 30 nov (0260) · Ni reponer el pedido de un negocio suyo (la cocina de su negocio hace el pedido de $0); los negocios del caso, de caso_partes
@@ -840,10 +842,10 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
     await c.query(`update queue_items set status = 'decided', decision = 'resuelta', reason = $2, decided_by = $3, decided_at = now() where id = $1::bigint`, [id, m, s.id]);
     await auditar(c, { actor: s.id, action: "soporte.reponer", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: (h.rows[0] as { number: string }).number, estado: "abierta" }, after: { estado: "resuelta", repuesto: `#${x.nuevo}` }, reason: m });
     return { ok: true as const, mensaje: E2(`Resuelta: pedido #${x.nuevo} de $0, ya aceptado por el negocio. El cliente lo sabe.`, `Resolved: order #${x.nuevo} for $0, already accepted by the business. The customer knows.`), num: q.num, nuevo: x.nuevo };
-  }).catch((e: unknown) => {
+  }).catch(async (e: unknown) => {
     if (e instanceof NoReponer) return no(e.message);
-    // 5 dic (9w-12d) · el «no» que reponerEn lanza después de escribir (NoReponerTarde): tx ya lo deshizo.
-    if (e instanceof Error && e.name === "NoReponerTarde" && "msg" in e) { const b = (e as Error & { msg: { es: string; en: string } }).msg; return no(E2(b.es, b.en)); }
+    // 5 dic (9w-12d) · el «no» que reponerEn lanza después de escribir (NoReponerTarde): tx ya lo deshizo. Decisión DE · si falta una de las partes, al equipo se le dice cuál y por qué.
+    if (e instanceof Error && e.name === "NoReponerTarde" && "msg" in e) { const b = await (await import("@/lib/partes-vivas")).textoParteEquipo((e as Error & { msg: { es: string; en: string } }).msg, de); return no(E2(b.es, b.en)); }
     throw e;
   });
   if (!r.ok || !("nuevo" in r)) return r;

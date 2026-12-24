@@ -12,7 +12,7 @@ import { diaFiesta, EVT, LINEA_FIESTA } from "@/lib/fiestas-comun";
 import type { FiestaVista } from "@/lib/fiestas-reservas";
 import { fiestaAccion } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { cobradoVisto, notaAlSoltar, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
+import { cobradoVisto, notaAlSoltar, alCancelarIdo, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
 
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -66,7 +66,8 @@ export function FiestaEstado({ x, es, franja = null }: { franja?: ReactNode; x: 
   const resto = Math.max(0, x.tot - dep), cotiza = x.k === "cotiza";
   const depEstado = !dep ? "" : x.pago.st === "held" ? E2("RETENIDO", "HELD") : x.pago.st === "captured" ? E2("COBRADO", "CHARGED") : liberado ? E2("LIBERADO", "RELEASED") : devuelto ? E2("DEVUELTO", "REFUNDED") : x.perdio ? E2("SE QUEDÓ", "KEPT") : "";
   const vivo = cancelaFiesta(x);
-  const reglaCx = x.status !== "confirmed" ? `${E2("Aún no confirman: es gratis.", "Not confirmed yet: it is free.")} ${pideCx || sinCargo}`
+  const reglaCx = x.ido ? nm(alCancelarIdo(x.pago, dinero))
+    : x.status !== "confirmed" ? `${E2("Aún no confirman: es gratis.", "Not confirmed yet: it is free.")} ${pideCx || sinCargo}`
     : !dep ? E2("No pagaste depósito: no se cobra nada.", "You paid no deposit: nothing is charged.")
     : x.diasFaltan >= x.cancelDias ? `${E2(`Faltan ${x.diasFaltan} días (${x.cancelDias} o más): es gratis.`, `${x.diasFaltan} days left (${x.cancelDias} or more): it is free.`)} ${pideCx || sinCargo}`
       : cobrado && queda > 0 ? (queda === dep ? E2(`Faltan menos de ${x.cancelDias} días: el depósito de ${dinero(queda)} se queda con ${B}.`, `Less than ${x.cancelDias} days left: ${B} keeps the ${dinero(queda)} deposit.`)

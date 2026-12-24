@@ -148,7 +148,7 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
     }
     await estado(B, 'suspended');
     const cu = await LAY.pagarCuota(CL, plan.number, 'pm_card_visa');
-    ok(cu.ok === false && /no está recibiendo nada nuevo/.test(cu.msg.es) && !(await q1(`select 1 as x from payments where operation_id = $1::bigint`, [plan.id])), `la cuota no se cobra: «${cu.msg?.es?.slice(0, 60)}»`);
+    ok(cu.ok === false && /no está recibiendo pedidos/.test(cu.msg.es) && !(await q1(`select 1 as x from payments where operation_id = $1::bigint`, [plan.id])), `la cuota no se cobra: «${cu.msg?.es?.slice(0, 60)}»`);
     await LAY.barrerPlanes({ numero: plan.number }); await LAY.barrerPlanes({ numero: plan.number });
     const c2 = await q1(`select string_agg(status, ',' order by seq) as st, min(due_at) filter (where seq = 1) > now() + interval '2 days' as lejos, (max(due_at) filter (where seq = 2) - max(due_at) filter (where seq = 1)) between interval '14 days' and interval '15 days' as orden from layaway_payments where plan_id = $1::bigint`, [lp]);
     ok(c2.st === 'waived,due,due' && c2.lejos && c2.orden, 'sin atraso: el calendario se corre entero');

@@ -19,12 +19,12 @@ export type Parte = "negocio" | "persona";
 type Q = Pick<PoolClient, "query">;
 
 const PARA_CLIENTE: Record<Parte, Bi> = {
-  negocio: { es: "Este negocio no está recibiendo nada nuevo por ahora. No se cobró nada. Lo que ya te aceptó sigue igual.", en: "This business is not taking anything new right now. Nothing was charged. What it already accepted stays the same." },
+  negocio: { es: "Este negocio no está recibiendo pedidos ni nada nuevo ahora. No se cobró nada. Lo que ya te aceptó sigue igual.", en: "This business is not taking orders or anything new right now. Nothing was charged. What it already accepted stays the same." },
   persona: { es: "Tu cuenta se está borrando: no se puede empezar nada nuevo. Si lo pediste tú y cambias de idea, cancela el borrado en tu perfil.", en: "Your account is being deleted: nothing new can be started. If you asked for it and change your mind, cancel the deletion in your profile." },
 };
 const PARA_NEGOCIO: Record<Parte, Bi> = {
   negocio: { es: "Tu página no está recibiendo nada nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.", en: "Your page is not taking anything new. Finish what you already accepted; if you have questions, contact Support." },
-  persona: { es: "Ese cliente ya no está disponible. No se le cobró nada.", en: "That client is no longer available. They were not charged." },
+  persona: { es: "Esta persona ya no está; no se puede aceptar. No se le cobró nada.", en: "This person is no longer here; it can’t be accepted. They were not charged." },
 };
 export const textoParte = (parte: Parte, para: "cliente" | "negocio"): Bi => (para === "negocio" ? PARA_NEGOCIO : PARA_CLIENTE)[parte];
 
@@ -36,6 +36,19 @@ export function parteFuera(e: unknown): Parte | null {
 export function textoParteFuera(e: unknown, para: "cliente" | "negocio"): Bi | null {
   const p = parteFuera(e);
   return p && textoParte(p, para);
+}
+
+/* Para el equipo (Super Admin), el motivo de verdad, leído de la base cuando la transacción ya se deshizo. Solo para sus pantallas: ni el negocio ni el cliente lo ven. msg: el «no» que
+   dio el motor; si no es el de una parte que falta, se queda como está. */
+export async function textoParteEquipo(msg: Bi, x: { negocio: string | null; persona: string | null }): Promise<Bi> {
+  const parte = (["negocio", "persona"] as const).find((p) => [PARA_NEGOCIO, PARA_CLIENTE].some((T) => T[p].es === msg.es));
+  if (!parte) return msg;
+  if (parte === "persona") return { es: "La cuenta de esta persona se está borrando: no se le puede empezar ni aceptar nada nuevo.", en: "This person’s account is being deleted: nothing new can be started or accepted for them." };
+  const st = (await db().query<{ st: string }>(`select status as st from businesses where id = $1::text`, [x.negocio])).rows[0]?.st ?? "";
+  const M: Record<string, Bi> = { suspended: { es: "está suspendido", en: "is suspended" }, closed: { es: "está cerrado", en: "is closed" }, merged: { es: "se juntó con otro", en: "was merged into another" }, hidden: { es: "está oculto", en: "is hidden" }, draft: { es: "está en borrador", en: "is a draft" },
+    active: { es: "se quedó sin dueño: su cuenta se está borrando", en: "has no owner left: their account is being deleted" } };
+  const m = M[st] ?? { es: "no está publicado", en: "is not published" };
+  return { es: `No se puede: el negocio ${m.es}. No recibe nada nuevo; lo ya aceptado se termina o se devuelve.`, en: `Not possible: the business ${m.en}. It takes nothing new; what was accepted is finished or refunded.` };
 }
 
 /* Lo mismo para una transacción entera: `.catch(sinParte("cliente"))` da el «no» con su texto; cualquier otro error sigue. Ya se deshizo todo; si había algo

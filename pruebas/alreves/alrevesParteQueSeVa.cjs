@@ -48,8 +48,8 @@ const casos = [
   [G, LA, "where business_id in (select business_id from siguen)", ''],
   [G, LA, 'if (x.disputa) continue;', ''],
   // Los textos.
-  [G, PV, 'es: "Ese cliente ya no está disponible. No se le cobró nada."', 'es: "Ese cliente está borrando su cuenta."'],
-  [G, PV, 'es: "Este negocio no está recibiendo nada nuevo por ahora.', 'es: "Este negocio está suspendido.'],
+  [G, PV, 'es: "Esta persona ya no está; no se puede aceptar. No se le cobró nada."', 'es: "Ese cliente está borrando su cuenta."'],
+  [G, PV, 'es: "Este negocio no está recibiendo pedidos ni nada nuevo ahora.', 'es: "Este negocio está suspendido.'],
   [G, L + 'pedidos.ts', 'textoParteFuera(e, "negocio")', 'textoParteFuera(e, "cliente")'],
   // Un motor que no traduce, o que contesta antes de soltar lo retenido.
   [G, L + 'pedir.ts', 'const fuera = textoParteFuera(e, "cliente"); if (fuera)', 'const fuera = null as { es: string; en: string } | null; if (fuera)'],
@@ -150,6 +150,17 @@ const casos = [
   [G, L + 'planes.ts', "v.details ? 'sinMarcarFin') and not negocio_se_fue(v.business_id)", "v.details ? 'sinMarcarFin')"],
   [G, L + 'planes.ts', 'r.hecha ? "hecha" : r.disputa ? "disputa" :', 'r.hecha ? "hecha" :'],
   [G, L + 'citas-salidas.ts', "        and not (coalesce(o.details->>'plan', '') <> '' and negocio_se_fue(o.business_id)) --", '        --'],
+  // Subida 2, pantallas · Una operación que nace en una pantalla o en una flecha, el motivo fuera del equipo, la hoja con la política normal y los números sin permiso.
+  [G, 'apps/web/app/admin/acciones-previo.ts', 'type EF =', 'export const suelta = (c: { query: (t: string) => unknown }) => c.query(`insert into operations (number) values (1)`);\ntype EF ='],
+  [G, L + 'reservas.ts', 'export async function ', 'const suelta = (c: { query: (t: string) => unknown }) => c.query(`insert into operations (number) values (1)`);\nexport async function '],
+  [G, 'apps/web/app/admin/acciones-colas.ts', '.textoParteEquipo(', '.textoOtro('],
+  [G, L + 'pedidos.ts', 'const msg = textoParteFuera(e, "negocio");', 'const msg = textoParteFuera(e, "negocio"); void (await import("./partes-vivas")).textoParteEquipo;'],
+  [G, L + 'noche-reservas.ts', 'ido: await negocioSeFue(db(), o.biz)', 'ido: false'],
+  [G, 'apps/web/app/(app)/viaje/[num]/ViajeEstado.tsx', 'x.ido ? nm(alCancelarIdo(x.pago, dinero))\n    : ', ''],
+  [G, 'apps/web/app/(app)/cita/[num]/Estado.tsx', ': c.ido ?', ': c.noshow ?'],
+  [G, 'apps/web/app/admin/acciones-previo.ts', '  if (await esSuNegocio(db(), s.id, b.id)) return NO(E2);\n', ''],
+  [G, 'apps/web/app/admin/N360.tsx', 'previo: () => previoNegocio(n.id, "suspended"), ', ''],
+  [G, L + 'admin-dinero.ts', 'pausasDe(negocio)', 'Promise.resolve([])'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

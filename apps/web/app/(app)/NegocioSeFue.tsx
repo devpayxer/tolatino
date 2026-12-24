@@ -5,7 +5,8 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import type { NegocioIdo } from "@/lib/negocio-se-fue";
+import { usd } from "@/lib/dinero-comun";
+import type { FranjaIdo, NegocioIdo } from "@/lib/negocio-se-fue";
 
 type N = "InfoCard" | "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -13,17 +14,28 @@ const { InfoCard, Icon, Button } = UI as unknown as Record<N, ComponentType<any>
 const TXT = "text-pretty text-[13.5px] font-medium leading-[1.5] text-ink";
 
 /* ayuda: si esa pantalla tiene «Pedir ayuda» (la del plan, no). Solo se ofrece lo que ahí se puede hacer. */
-export function AvisoSeFue({ negocio, aceptado, cancela, ayuda = true, es }: { negocio: string; aceptado: boolean; cancela: boolean; ayuda?: boolean; es: boolean }) {
+export function AvisoSeFue({ negocio, aceptado, dinero, cancela, ayuda = true, es }: { negocio: string; aceptado: boolean; dinero: FranjaIdo["dinero"]; cancela: boolean; ayuda?: boolean; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const cola = cancela && ayuda ? E2("Si prefieres no esperar, aquí puedes cancelarlo o pedir ayuda.", "If you would rather not wait, you can cancel it or ask for help here.")
     : cancela ? E2("Si prefieres no esperar, aquí puedes cancelarlo.", "If you would rather not wait, you can cancel it here.")
       : ayuda ? E2("Si prefieres no esperar, puedes pedir ayuda.", "If you would rather not wait, you can ask for help.") : null;
+  // Lo que hay hoy de su dinero, leído de la base; lo que pasaría al cancelar lo dice la hoja de cancelar, antes de confirmar.
+  const D = !dinero ? [] : [
+    dinero.retenido > 0 ? (aceptado ? E2(`Hay ${usd(dinero.retenido)} retenidos en tu tarjeta, sin cobrar.`, `There is a ${usd(dinero.retenido)} hold on your card, not charged.`)
+      : E2(`Hay ${usd(dinero.retenido)} retenidos en tu tarjeta, sin cobrar. Si no te lo aceptan, se sueltan.`, `There is a ${usd(dinero.retenido)} hold on your card, not charged. If it is not accepted, the hold comes off.`)) : "",
+    dinero.cobrado > 0 ? E2(`Pagaste ${usd(dinero.cobrado)} con tu tarjeta.`, `You paid ${usd(dinero.cobrado)} with your card.`) : "",
+    dinero.devuelto > 0 ? E2(`Ya se te devolvieron ${usd(dinero.devuelto)}.`, `${usd(dinero.devuelto)} was already refunded to you.`) : "",
+    dinero.retenido + dinero.cobrado + dinero.devuelto === 0 ? E2("No has pagado nada en la app.", "You have not paid anything in the app.") : "",
+    cancela && dinero.retenido + dinero.cobrado > 0 ? E2("Si cancelas, te decimos qué pasa con ese dinero antes de confirmar.", "If you cancel, we tell you what happens with that money before you confirm.") : "",
+  ].filter(Boolean);
   return (
     <div data-negocio-se-fue="franja" role="note">
       <InfoCard label={E2("SOBRE ESTE NEGOCIO", "ABOUT THIS BUSINESS")}>
+        <div className="mb-1 text-[15px] font-extrabold leading-[1.3] text-ink">{E2("Este negocio ya no está en To'Latino", "This business is no longer on To'Latino")}</div>
         <div className={TXT}>{aceptado
           ? E2(`${negocio} no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual.`, `${negocio} is not taking anything new right now. What it already accepted stays the same.`)
           : E2(`${negocio} no está recibiendo nada nuevo por ahora y esto todavía no te lo ha aceptado.`, `${negocio} is not taking anything new right now and has not accepted this yet.`)}{" "}{cola}</div>
+        {D.length ? <div data-dinero-ido className={`mt-2 ${TXT}`}>{D.join(" ")}</div> : null}
       </InfoCard>
     </div>
   );

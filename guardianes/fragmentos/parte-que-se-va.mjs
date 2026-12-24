@@ -106,7 +106,7 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
   if (!/textoParteFuera\(e, para\)/.test(fn(`${L}/reparto-envios.ts`, "atrapa")) || !fn(`${L}/reparto-envios.ts`, "crearEnvio").includes('}), quien.negocio ? "negocio" : "cliente");')) no(`${L}/reparto-envios.ts`, "crearEnvio: al negocio se le contesta con el texto del negocio");
 
   // (5b) Todo motor traduce el «no» de la base: cada función que hace nacer una operación o la acepta. Lo retenido se suelta antes de contestar.
-  const TRADUCE = /textoParteFuera\(|sinParte\(/, NACE = /insert into operations \(/, ACEPTA = /update operations\b[^`]*\bconfirmed_at = (?:now\(\)|coalesce\(confirmed_at|case when \$2(?:::text)? = '(?:confirmed|accepted)')/;
+  const TRADUCE = /textoParteFuera\(|sinParte\(/, NACE = /insert into operations\s*\(/i, ACEPTA = /update operations\b[^`]*\bconfirmed_at = (?:now\(\)|coalesce\(confirmed_at|case when \$2(?:::text)? = '(?:confirmed|accepted)')/;
   // Estas las traduce quien las llama: la función que lo hace, por su nombre.
   const POR = { "planes.ts:crearVisita": "visitaSiDeja" }, CON = { "boletos-despues.ts:darCortesia": "atrapa(", "reparto-envios.ts:crearEnvio": "atrapa(" };
   for (const f of archivos.filter((x) => x.startsWith(`${L}/`) && x.endsWith(".ts"))) {
@@ -120,6 +120,17 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
       if (/soltarSuelta\(/.test(c) && /textoParteFuera\(/.test(c) && c.indexOf("soltarSuelta(") > c.indexOf("textoParteFuera(")) no(f, `${m0[1]}: lo retenido se suelta antes de contestar`);
     }
   }
+  // Una operación nace solo dentro de una función de lib/ que el guardián sabe leer: ni en una pantalla o una acción, ni suelta en una flecha donde nadie traduciría el «no».
+  for (const f of archivos.filter((x) => x.startsWith("apps/web/") && /\.tsx?$/.test(x))) {
+    const t0 = sinComent(f), n = (t0.match(/insert into operations\s*\(/gi) ?? []).length;
+    if (!n) continue;
+    if (!f.startsWith(`${L}/`)) { no(f, "una operación nace en lib/, donde se traduce la respuesta de la base cuando falta una de las partes (partes-vivas)"); continue; }
+    const en = [...t0.matchAll(/^(?:export )?async function (\w+)\([\s\S]*?\n\}/gm)].reduce((a, m0) => a + (m0[0].match(/insert into operations\s*\(/gi) ?? []).length, 0);
+    if (en !== n) no(f, "una operación nace fuera de una función async de su archivo: nadie traduce ahí la respuesta de la base (partes-vivas)");
+  }
+  // Al equipo, el motivo de verdad; a nadie más.
+  if (!/await \(await import\("@\/lib\/partes-vivas"\)\)\.textoParteEquipo\(/.test(sinComent("apps/web/app/admin/acciones-colas.ts"))) no("apps/web/app/admin/acciones-colas.ts", "reponerSop: al equipo se le dice qué parte falta y por qué (textoParteEquipo)");
+  for (const f of archivos.filter((x) => x.startsWith("apps/web/") && /\.tsx?$/.test(x) && x !== PV && !x.startsWith("apps/web/app/admin/"))) if (/textoParteEquipo/.test(sinComent(f))) no(f, "textoParteEquipo dice el motivo: solo en Super Admin");
   // Lo ya aceptado se termina aunque la página no esté publicada; loAceptado cambia solo el estado del negocio.
   if (!sinComent(PV).includes("`(b.status = 'active' or (${aceptado}::boolean and b.status not in ('draft', 'merged')))`")) no(PV, "ESTADO_NEGOCIO: loAceptado quita solo el «publicado»; sin él, publicado");
   for (const f of ["citas.ts", "reservas.ts"]) if (!/\$\{ESTADO_NEGOCIO\("\$\d"\)\}[\s\S]*!!o\.loAceptado\]/.test(fn(`${L}/${f}`, "contexto"))) no(`${L}/${f}`, "contexto: el estado del negocio sale de ESTADO_NEGOCIO");
@@ -210,6 +221,21 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
   if (!/o\.ido \? "a_tiempo"/.test(sinComent(`${L}/citas-salidas.ts`)) || !/negocio_se_fue\(o\.business_id\) as ido/.test(sinComent(`${L}/citas-salidas.ts`))) no(`${L}/citas-salidas.ts`, "cancelar una cita de un negocio que se fue es siempre a tiempo");
   if (!/\(!o\.ido && aDom\(o\.det\)/.test(sinComent(`${L}/citas-salidas.ts`)) || !fn(`${L}/citas-flujo.ts`, "citaCliente").includes('que === "nollego" && !nadie && !o.ido')) no(`${L}/citas-flujo.ts`, "«No llegó» con el negocio ido no se ofrece, y si se toca sale como cancelar");
   for (const [f, n] of [["fiestas-reservas.ts", "fiestaCliente"], ["noche-reservas.ts", "nocheCliente"], ["viajes.ts", "viajeCliente"], ["inscripciones.ts", "inscCliente"], ["evento-privado.ts", "cancelarEvp"]]) if (!/await negocioSeFue\(c, o\.biz\)/.test(fn(`${L}/${f}`, n))) no(`${L}/${f}`, `${n}: con el negocio ido el depósito vuelve entero, sin importar el plazo`);
+
+  // La hoja de cancelar lee lo mismo que quien cancela, y lo dice antes de confirmar.
+  const APP = "apps/web/app/(app)";
+  for (const [f, n, p] of [["fiestas-reservas.ts", "fiestaVista", "fiesta/[num]/FiestaEstado.tsx"], ["noche-reservas.ts", "nocheVista", "noche/[num]/NocheEstado.tsx"], ["viajes.ts", "viajeVista", "viaje/[num]/ViajeEstado.tsx"], ["inscripciones.ts", "vista", "insc/[num]/InscEstado.tsx"], ["evento-privado.ts", "evpVista", "privado/[num]/EstadoEvp.tsx"]]) {
+    if (!/ido: await negocioSeFue\(db\(\), o\.biz\)/.test(fn(`${L}/${f}`, n))) no(`${L}/${f}`, `${n}: la pantalla sabe si el negocio se fue por negocioSeFue, lo mismo que mira quien cancela`);
+    if (!/x\.ido \? nm\(alCancelarIdo\(/.test(sinComent(`${APP}/${p}`))) no(`${APP}/${p}`, "con el negocio ido, la hoja de cancelar dice que todo vuelve (alCancelarIdo), no la política normal");
+  }
+  if (!/ido: r\.ido, cancelar: alCancelar\(S\)/.test(fn(`${L}/citas.ts`, "citaVista")) || !antes(sinComent(`${APP}/cita/[num]/Estado.tsx`), ": c.ido ?", ": aTiempo ?")) no(`${APP}/cita/[num]/Estado.tsx`, "con el negocio ido, la cita no dice «Faltan más de X h»: dice que cancelar no cuesta");
+
+  // (11) Super Admin: antes de confirmar, los números; y todas las causas de la pausa.
+  const AP = "apps/web/app/admin/acciones-previo.ts", prv = existsSync(AP) ? sinComent(AP) : "";
+  if (!/s\.puede\("neg", "retirar"\)/.test(prv) || !/await esSuNegocio\(db\(\), s\.id, b\.id\)/.test(prv) || !/s\.puede\("colas", "aprobar"\)/.test(prv) || !/await esSuPersona\(db\(\), s\.id, u\.uid\)/.test(prv) || (prv.match(/cardinality\(\$2::text\[\]\) = 0 or /g) ?? []).length !== 2) no(AP, "lo que va a pasar se enseña con el mismo permiso, ciudad y «nunca lo suyo» que la acción");
+  if (!/\$\{SIN_ACEPTAR\}/.test(fn(PCI, "previoDeIrse")) || !/\[suyos, persona, KINDS\]/.test(fn(PCI, "previoDeIrse"))) no(PCI, "previoDeIrse cuenta con las mismas reglas que cierran (SIN_ACEPTAR, CIERRE)");
+  if (!/previo: \(\) => previoNegocio\(n\.id, "suspended"\)/.test(sinComent("apps/web/app/admin/N360.tsx")) || !/previo: \(\) => previoBorrado\(k\.id\)/.test(sinComent("apps/web/app/admin/Colas.tsx"))) no("apps/web/app/admin/N360.tsx", "suspender y aplicar un borrado enseñan antes lo que va a pasar");
+  if (!/pausasDe\(negocio\)/.test(sinComent(`${L}/admin-dinero.ts`)) || !/d\.pausas\.map\(/.test(sinComent("apps/web/app/admin/N360Dinero.tsx"))) no("apps/web/app/admin/N360Dinero.tsx", "el 360 enseña todas las causas de la pausa (pausasDe)");
 
   // (10) Los planes de quien pide borrarse, y la visita pagada que nadie marcó.
   if (!antes(fp, "puedeCobrarNuevo({ persona: s.uid, negocio: null }, c)", "puedeCobrarNuevo({ negocio: s.biz, persona: s.uid }, c)") || !fp.includes('if (mia.ok && s.st === "paused" && !s.razon) return null;')) no(PV, "frenarPlan: primero la persona (si pidió borrarse, la pausa es por la cuenta); la pausa que ella pidió no la cambia un negocio que se va");
