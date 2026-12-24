@@ -44,7 +44,7 @@ const PREFIJO = { order: '', market_order: 'M-', hold: 'A-', appointment: 'C-', 
   try {
     await entrarComo(p, tel, { nombre: 'Paz', apellido: 'Movida' });
     const U = sql(`select id from users where phone = '+1${tel}'`);
-    const tipos = Object.keys(RUTA).filter((k) => k !== 'mandao'); // lo de Mandao se cobra en leg_charges: no sale en esta lista
+    const tipos = Object.keys(RUTA).filter((k) => k !== 'mandao'); // lo de Mandao se cobra en leg_charges: su caso, aparte (2b)
     const base = 100000000 + crypto.randomInt(800000000), num = {};
     const cobro = (op, k, i, estado = 'captured') => sql(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, captured_at, simulated)
       values (${op}, '${U}', '${BIZ}', '${CIUDAD}', 'full', 'card', 'pi_sim_pm${base}${i}', ${1000 + i}, ${1000 + i}, 0, '${estado}', 'visa', '4242', now() - make_interval(mins => ${i + 10}), true) returning id`).split('\n')[0];
@@ -68,6 +68,52 @@ const PREFIJO = { order: '', market_order: 'M-', hold: 'A-', appointment: 'C-', 
     dev(122, 'pending');
     const hecha = dev(133, 'done'); sql(`update refunds set status = 'done' where id = ${hecha}`);
     const mano = dev(144, 'pending'); sql(`update refunds set attempts = 1 where id = ${mano}`); sql(`update refunds set manual_at = now(), manual_by = '${U}', manual_note = 'pagada por fuera (prueba)' where id = ${mano}`);
+
+    // Mandao: su cobro vive en leg_charges. Un tramo cobrado, uno retenido, uno devuelto y uno de otra persona; montados directo (sin disparadores,
+    // que piden cotización y tramo de verdad). Y el cobro de tramo de un pedido que ya sale por payments (el mismo intento), que no se repite.
+    const OTRO = telLibre(); const U2 = sql(`insert into users (phone, first_name, last_name, home_city_id, lang, is_test) values ('+1${OTRO}', 'Otra', 'Persona', '${CIUDAD}', 'es', true) returning id`).split('\n')[0];
+    const LISTA = sql(`select id from shipment_prohibited_lists order by id desc limit 1`);
+    const mandao = (numero, quien, tramo) => {
+      const op = sql(`insert into operations (number, kind, city_id, user_id, status, pay_mode, client_key, is_test) values ('${numero}', 'mandao', '${CIUDAD}', '${quien}', 'cancelled', 'app', gen_random_uuid(), true) returning id`).split('\n')[0];
+      sql(`set session_replication_role = replica; insert into shipments (operation_id, city_id, service, requested_by, type, what, category, size, when_mode, payer, address_by, prohibited_list_id, prohibited_accepted_at)
+        values (${op}, '${CIUDAD}', 'mandao', '${quien}', 'between', 'Llaves', 'llaves', 'bag', 'asap', 'requester', 'requester', ${LISTA}, now())`);
+      // Las dos partes (la pantalla dice de quién sale y a quién llega) y el tramo entre ellas.
+      sql(`set session_replication_role = replica; insert into shipment_parties (operation_id, city_id, role, name, user_id, phone_enc, phone_hash, phone_last2) values (${op}, '${CIUDAD}', 'requester', 'Ana Prueba', '${quien}', null, null, null), (${op}, '${CIUDAD}', 'counterpart', 'Luis Prueba', null, decode(repeat('00', 32), 'hex'), repeat('a', 64), '00')`);
+      sql(`set session_replication_role = replica; insert into delivery_legs (id, operation_id, seq, city_id, pickup_kind, pickup_party_id, dropoff_kind, dropoff_party_id, status)
+        overriding system value select ${tramo}, ${op}, 1, '${CIUDAD}', 'party', a.id, 'party', b.id, 'cancelled' from shipment_parties a, shipment_parties b where a.operation_id = ${op} and a.role = 'requester' and b.operation_id = ${op} and b.role = 'counterpart'`);
+      return op;
+    };
+    const tramoCobro = (op, quien, tramo, cents, estado, pi) => sql(`set session_replication_role = replica; insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents,
+        driver_user, pi, transfer_group, idem_key, status, simulated, held_at, captured_at, refunded_cents)
+      values (${tramo}, 'leg', '${CIUDAD}', ${op}, '${quien}', 1, ${cents}, ${cents}, 0, '${quien}', '${pi}', 'leg-${tramo}', 'pm-${base}-${tramo}', '${estado}', true, now(),
+        ${estado === 'held' ? 'null' : 'now()'}, ${estado === 'refunded' ? cents : 0}) returning id`).split('\n').filter((x) => /^\d+$/.test(x))[0];
+    const MD = [1, 2, 3].map((n) => `MD-${base + 5000 + n}`), AJENO = `MD-${base + 5004}`; // números que no contienen los de los otros movimientos
+    tramoCobro(mandao(MD[0], U, base + 1), U, base + 1, 2001, 'captured', `pi_sim_md${base}1`);
+    tramoCobro(mandao(MD[1], U, base + 2), U, base + 2, 2002, 'held', `pi_sim_md${base}2`);
+    const devuelto = tramoCobro(mandao(MD[2], U, base + 3), U, base + 3, 2003, 'refunded', `pi_sim_md${base}3`);
+    sql(`set session_replication_role = replica; insert into leg_charge_refunds (charge_id, city_id, amount_cents, stripe_refund_id, status, reason, idem_key, done_at)
+      values (${devuelto}, '${CIUDAD}', 2003, 're_sim_md${base}', 'done', 'prueba', 'pm-md-${base}', now())`);
+    tramoCobro(mandao(AJENO, U2, base + 4), U2, base + 4, 2004, 'captured', `pi_sim_md${base}4`);
+    // El pedido con entrega (el primero, cobrado en payments) con un tramo del MISMO intento de cobro.
+    const opPedido = sql(`select operation_id from payments where id = ${primero}`);
+    sql(`update operations set mode = 'delivery' where id = ${opPedido}`);
+    tramoCobro(opPedido, U, base + 5, 1000, 'captured', `pi_sim_pm${base}0`);
+
+    console.log('2b · Lo de Mandao sale; lo ajeno no; el pedido con entrega, una vez');
+    await p.goto(B + '/cuenta/pagos');
+    const filas = async (texto) => (await p.getByRole('link').filter({ hasText: texto }).allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+    const f1 = await filas(MD[0]), f2 = await filas(MD[1]), f3 = await filas(MD[2]);
+    ok(f1.length === 1 && f1[0].includes('Cobrado · Mandao') && f1[0].includes('−$20.01'), `cobrado: ${f1}`);
+    ok(f2.length === 1 && f2[0].includes('Retenido · aún no se cobra · Mandao') && f2[0].includes('$20.02'), `retenido: ${f2}`);
+    ok(f3.length === 2 && f3.some((t) => t.includes('Devuelto · Mandao') && t.includes('+$20.03')) && f3.some((t) => t.includes('Cobrado · Mandao')), `devuelto (su cobro y su devolución): ${f3}`);
+    ok(!(await p.locator('body').innerText()).includes(AJENO), 'el Mandao de otra persona no sale');
+    const fp = await filas(num.order);
+    ok(fp.filter((t) => t.includes('Cobrado')).length === 1, `el pedido con entrega, un solo cobro: ${fp.join(' | ')}`);
+    await p.screenshot({ path: OUT + 'pagos-movimientos-mandao-390.png', fullPage: true });
+    await p.getByRole('link').filter({ hasText: MD[0] }).click(); await p.waitForURL((u) => u.pathname === '/mandao' && u.searchParams.get('n') === MD[0]);
+    await p.waitForLoadState('load');
+    const tm = await p.locator('body').innerText();
+    ok(tm.includes('Llaves') && !/No encontramos ese Mandao|This page could not be found/.test(tm), `el movimiento de Mandao abre su seguimiento: ${tm.replace(/\s+/g, ' ').slice(0, 500)}`);
 
     console.log('2 · Cada movimiento abre su pantalla');
     for (const k of tipos) {

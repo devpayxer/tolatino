@@ -54,7 +54,7 @@ el equipo puede **resolver y reponer** igual, o **resolver y devolver** a tu tar
 ### What it does
 - **El Compa first:** tapping **Help** opens the **El Compa** sheet (To'Latino's AI assistant) over your item, with fixed options; **Something is wrong** brings you to this usual form. If El Compa is off or paused, if To'Latino reached the monthly
   AI cap, or if you already opened a help request, you come straight here. See `el-compa.md`.
-- **The customer**, on an order already received (up to **7 days** later), taps **Order help** and picks what happened: something is missing,
+- **The customer**, on an order already received (up to **7 days** later), taps **Help with this order** and picks what happened: something is missing,
   the wrong thing arrived, cold or badly prepared, damaged or spilled; on delivery also arrived late or did not arrive; a payment problem or
   other. If it is about dishes, they pick which ones and how many. Then what they would like: **to have it replaced** (delivery), **to be
   refunded for those dishes** or **just let them know**, and a detail (300 characters; required for "other").
