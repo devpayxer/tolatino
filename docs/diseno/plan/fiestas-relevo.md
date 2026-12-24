@@ -16,6 +16,7 @@ Rama `claude/carril-fiestas`. En pausa por orden de la coordinadora: se vuelve s
 - **P5, adelantar la devolución cuando al negocio no le alcanza: es condición para encender Fiestas.** Espera P-3 y «lo vivo» 2 de Productos en `main`. Plan: `fiestas-fi1a-p5.md`. Antes: ver en el modo de prueba de Stripe el código de «sin saldo» y si deja revertir después.
 - FI-1b y de FI-2 a FI-10, en serie (`fiestas-completa.md`). Ninguno empezado.
 - Enganches que esperan a otros en `main`: S-42 y las funciones comunes de topes y plazos (Auto); `lib/frenar.ts` (Planes); el interruptor del depósito por estado, `c20de1105` (País); la lista de inflables, dron, licor y pirotecnia con su fuente se le manda a País al abrir FI-2.
+- Ya se puede enganchar (Auto, `main` `8374bb4de`): `VE_LA_NOTA_FECHA` en `lib/lugar-pedido.ts` para la nota en `fiestaPanel` (S-42), `tope_persona` (0720) y `plazo_negocio` (0596–0599, `lib/plazo-negocio.ts`). Los plazos de `pedirFecha` siguen en `POR_RELOJ`: los cambia Auto en su segunda subida; si se tocan antes desde aquí, avisarle y quitar su línea. `negocio_llega` (0730) todavía no está.
 - Texto por arreglar en `FiestaEstado.tsx`: el acuerdo dice «después, el depósito se queda con el negocio» aunque la fiesta no tenga depósito (lo vio País). Con su prueba, al reabrir esa pantalla.
 - Aviso que sobra en `FiestaEstado.tsx`: si el negocio cancela con la hoja del cliente abierta, la pantalla se pone al día pero arriba sigue «Esta fiesta ya cambió. Actualiza la pantalla.» (lo vio Revisión, CAT-2; menor).
 
