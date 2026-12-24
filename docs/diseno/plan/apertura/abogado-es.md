@@ -511,3 +511,25 @@ Leímos el capítulo 73 del título 75 de las leyes de Pensilvania. Entendimos q
 **Hoy:** La app no hace nada con esto. Avisa de que el carro está listo y la cita queda abierta, sin plazo, hasta que el taller marca que lo entregó o el cliente que lo recogió. No cobra almacenaje, no manda avisos de abandono, y el depósito no cambia solo.
 
 **Según la respuesta:** Queda fuera de la app hasta su respuesta. Después decidimos qué avisos, plazos y cargos puede ofrecer la app al taller, y qué se le dice al cliente al reservar.
+
+### 50. Qué puede decir la app del plan Pro, y los anuncios
+
+Amplía la pregunta 31. Ya está decidido: el plan Pro se vende solo en la web. El negocio lo compra ahí, y la app To'Latino Negocios lo reconoce y enciende sus funciones. Un negocio también puede pagar para salir como «Patrocinado» en la app de los vecinos.
+
+**Pregunta:** En Estados Unidos, con las reglas vigentes de Apple y de Google: (a) ¿Puede la app encender funciones compradas en la web sin ofrecer también la compra dentro de la app? ¿Qué excepción nos cubre? (b) ¿Qué puede decir del Pro: que existe, que hay prueba gratis, el estado del plan, «se compra en la web», el precio, un enlace? (c) ¿Cobran Apple o Google comisión si la app enlaza a la web, y cuánto? ¿Y si solo lo menciona? (d) Si un negocio compra un patrocinio desde la app, ¿tiene que ser con la compra de Apple o de Google, y entra en su comisión? ¿Y si lo compra en la web y se ve en la app?
+
+Reglas de Apple, [página oficial](https://developer.apple.com/app-store/review/guidelines/), con fecha del 16 de octubre de 2026, leída el 24 de diciembre de 2026:
+
+- **3.1.1:** lo que abre funciones dentro de la app, como una suscripción, se vende con la compra de Apple.
+- **3.1.1(a):** en la tienda de Estados Unidos no hace falta permiso especial para poner botones, enlaces o invitaciones a comprar fuera. La página no dice si Apple cobra comisión por eso.
+- **3.1.3(b):** una app puede dar lo comprado en la web «provided those items are also available as in-app purchases within the app», es decir, si también se vende dentro. Nosotros no lo vendemos dentro.
+- **3.1.3(f):** libra de la compra de Apple a las apps gratuitas que acompañan a una herramienta web pagada, pero nombra solo VoIP, almacenamiento en la nube, correo y alojamiento web. Pide que no haya compra ni invitación a comprar fuera. No sabemos si nos cubre.
+- **3.1.3(g):** «buying advertisements to display in the same app» tiene que usar la compra de Apple. La excepción es para apps que solo administran campañas y no muestran los anuncios.
+
+Sobre la comisión de Apple por los enlaces, un buscador indica que sigue en los tribunales (Epic contra Apple); no lo comprobamos.
+
+Reglas de Google: no pudimos abrir sus páginas. Según un buscador, en Estados Unidos se puede enlazar fuera, pero desde el 1 de octubre de 2026 hay que reportar esas ventas y pagar una tarifa, con otro plazo hasta el 1 de febrero de 2027. Hay que leerlo en la [política de pagos](https://support.google.com/googleplay/android-developer/answer/9858738) y en el [aviso para Estados Unidos](https://support.google.com/googleplay/android-developer/answer/15582165).
+
+**Hoy:** Las apps no venden Pro ni patrocinios: comprar y renovar un patrocinio está bloqueado también en el servidor. La app de Negocios muestra el estado del plan, los recibos y las cifras del patrocinio. La app principal menciona la prueba gratis a quien publica su negocio.
+
+**Según la respuesta:** Hasta entonces, en iPhone no hay precio, botón de compra ni enlace de pago del Pro, y en Android tampoco. Si hace falta, quitamos también las menciones. Conviene tener la respuesta antes de mandar la app de Negocios a Apple.

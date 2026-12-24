@@ -34,7 +34,9 @@ Crear las cuatro apps y sus fichas (lo que la API de Apple no deje, serán unos 
 
 - Si D&B tiene mal el tipo de empresa, se corrige escribiéndoles con los documentos. El cambio tarda hasta 2 días hábiles en llegar a Apple ✓.
 - Todas las apps deben declarar si comparten ubicación («Shared Location») antes del 12 de enero de 2027 ✓. Las nuestras, al ser nuevas, lo declaran en el primer envío. La del repartidor probablemente cuenta.
-- Comida, citas y boletos se cobran fuera de la compra de Apple ✓. El plan Pro sería compra dentro de la app si se vendiera ahí. En EE. UU. Apple permite enlazar a la web ✓; de momento las apps salen sin mencionarlo.
+- Comida, citas y boletos se cobran fuera de la compra de Apple ✓. El plan Pro sería compra dentro de la app si se vendiera ahí. En EE. UU. Apple permite enlazar a la web ✓.
+- **Decidido (KF, 24 dic): el Pro se vende solo en la web.** La app de Negocios no lleva precio, botón ni enlace de pago del Pro. Qué puede decir lo confirma el abogado (pregunta 50) **antes de mandar esa app a Apple**: la excepción que usa nuestro plan, la 3.1.3(f), nombra solo VoIP, nube, correo y alojamiento web ✓, y puede no cubrirnos.
+- Los patrocinios tampoco se compran en la app: Apple pide su compra propia para anuncios que se ven en la misma app (3.1.3(g)) ✓.
 - Apple exige borrar la cuenta desde la app, y poder reportar y bloquear a otras personas ✓.
 - No encontramos aviso de Apple sobre retrasos por las fiestas de 2026.
 

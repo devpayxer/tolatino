@@ -60,6 +60,7 @@ Para nosotros: cuando llegue una respuesta, aquí se ve qué pregunta vieja y qu
 | 47 | Titulares de noticias | A-51 |
 | 48 | Grabar la pantalla para mejorar la web | A-07 |
 | 49 | Un carro que se queda en el taller y nadie recoge | nueva (24 dic); para una entrega futura, no va en la segunda |
+| 50 | Qué puede decir la app del plan Pro, y los anuncios | nueva (24 dic, decisión KF); amplía la 31; para una entrega futura |
 
 ## Contador
 

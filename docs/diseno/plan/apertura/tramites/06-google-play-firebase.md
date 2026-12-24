@@ -34,6 +34,7 @@ Firmar y subir las apps, las fichas, el formulario de datos, la página web para
 - Una cuenta personal nueva obliga a 12 personas probando 14 días. La regla solo nombra cuentas personales.
 - Si Firebase no deja crear la llave, es un bloqueo que Google pone a las organizaciones nuevas. Avísanos: se quita en el proyecto.
 - Google exige poder borrar la cuenta desde la app y desde una página web.
+- El plan Pro se vende solo en la web (KF, 24 dic), y los patrocinios tampoco se compran en la app. En EE. UU. Google deja enlazar a una compra de fuera, pero desde el 1 de octubre de 2026 hay que reportarla y pagar una tarifa (b). Por eso la app no lleva enlace de compra hasta que conteste el abogado (pregunta 50).
 
 ## Sin comprobar
 
@@ -45,5 +46,6 @@ Plazos de verificación y de revisión; si basta un correo de Gmail para Firebas
 - https://support.google.com/googleplay/android-developer/answer/6112435
 - https://support.google.com/googleplay/android-developer/answer/14151465
 - https://support.google.com/googleplay/android-developer/answer/13327111
+- https://support.google.com/googleplay/android-developer/answer/15582165
 - https://firebase.google.com/pricing
 - https://firebase.google.com/docs/cloud-messaging/send/v1-api

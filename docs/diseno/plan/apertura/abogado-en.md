@@ -511,3 +511,25 @@ We read chapter 73 of title 75 of the Pennsylvania statutes. We understood that 
 **Today:** The app does nothing about this. It says the car is ready, and the appointment stays open, with no deadline, until the shop marks it delivered or the customer marks it picked up. It charges no storage, sends no abandonment notices, and the deposit does not change on its own.
 
 **Depending on the answer:** It stays out of the app until you answer. Then we decide what notices, deadlines and charges the app can offer the shop, and what the customer is told when booking.
+
+### 50. What the app may say about the Pro plan, and ads
+
+This expands question 31. One thing is decided: the Pro plan is sold only on the website. The business buys it there, and the To'Latino Negocios app recognizes it and turns on its features. A business can also pay to appear as "Sponsored" in the neighbors' app.
+
+**Question:** In the United States, under Apple's and Google's current rules: (a) May the app turn on features bought on the website without also offering the purchase inside the app? Which exception covers us? (b) What may it say about Pro: that it exists, that there is a free trial, the plan status, "buy it on the website", the price, a link? (c) Do Apple or Google charge a commission if the app links to the website, and how much? What if it only mentions it? (d) If a business buys a sponsorship from the app, must it use Apple's or Google's purchase system, and does their commission apply? What if it is bought on the website and shown in the app?
+
+Apple's rules, [official page](https://developer.apple.com/app-store/review/guidelines/), dated October 16, 2026, read on December 24, 2026:
+
+- **3.1.1:** anything that unlocks features inside the app, such as a subscription, is sold through Apple's in-app purchase.
+- **3.1.1(a):** on the United States storefront no special permission is needed for buttons, links or calls to buy elsewhere. The page does not say whether Apple charges a commission for that.
+- **3.1.3(b):** an app may give access to what was bought on the website "provided those items are also available as in-app purchases within the app". We do not sell it inside.
+- **3.1.3(f):** exempts free apps that accompany a paid web tool from in-app purchase, but names only VoIP, cloud storage, email and web hosting. It requires no purchasing in the app and no calls to buy outside it. We do not know whether it covers us.
+- **3.1.3(g):** "buying advertisements to display in the same app" must use in-app purchase. The exception is for apps that only manage campaigns and do not show the ads.
+
+On Apple's commission for links, a search engine indicates it is still in court (Epic v. Apple); we have not verified this.
+
+Google's rules: we could not open its pages. According to a search engine, linking outside is allowed in the United States, but since October 1, 2026 those sales must be reported and a fee paid, with another deadline of February 1, 2027. This must be read in the [payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) and the [United States notice](https://support.google.com/googleplay/android-developer/answer/15582165).
+
+**Today:** The apps sell neither Pro nor sponsorships: buying and renewing a sponsorship is also blocked on the server. The business app shows the plan status, receipts and sponsorship figures. The main app mentions the free trial to anyone listing a business.
+
+**Depending on the answer:** Until then, the iPhone app shows no price, purchase button or payment link for Pro, and neither does Android. If needed, we also remove the mentions. It is best to have the answer before sending the business app to Apple.
