@@ -54,7 +54,7 @@ const casos = [
   // La devolución del negocio deja de alertar: sin nadieMira.
   ['cancelación sin nadieMira', 'apps/web/lib/cobros.ts', 'idem: x.idem, nadieMira: true });', 'idem: x.idem });'],
   // ejecutarDevolucionPago vuelve a alertar solo por política o barrido.
-  ['el «no» sin alerta', 'apps/web/lib/cobros.ts', 'o.barrido || o.nadieMira || r.por === "policy" ? "stuck" : null', 'o.barrido || r.por === "policy" ? "stuck" : null'],
+  ['el «no» sin alerta', 'apps/web/lib/cobros.ts', 'codigo, o.barrido || o.nadieMira || r.por === "policy" ? "stuck" : null', 'codigo, o.barrido || r.por === "policy" ? "stuck" : null'],
   // La que va en camino se da por hecha.
   ['en camino como hecha', 'apps/web/lib/cobros.ts', 'if (f?.st === "pending") return { e: "en_camino"', 'if (f?.st === "pending") return { e: "hecha"'],
   // La que ni siquiera se anotó no alerta a nadie.
