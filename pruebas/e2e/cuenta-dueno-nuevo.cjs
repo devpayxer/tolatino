@@ -93,6 +93,14 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     ok(LP.deuda === 0 && !LP.filas.some((x) => x.fecha === vieja.f) && LP.filas.some((x) => x.fecha === futura.f) && LA.filas.some((x) => x.fecha === vieja.f), 'ni sale en su panel, donde solo están sus fechas; el equipo ve todas');
     const CO = cargarApp('apps/web/lib/cobros.ts', { 'apps/web/lib/db.ts': D }), cp = await CO.cobrosPanel(id), num1 = (await q1(`select number as n from operations where id = $1::bigint`, [p1.op])).n;
     ok(cp.cobros.length > 0 && !cp.cobros.some((x) => x.num === num1), 'Cobros del dueño nuevo no enseña los cobros que le llegan al anterior');
+    // 1147 · Quién era el dueño en cada momento, y el archivo del negocio: lo de antes no es del nuevo.
+    const al = async (dt) => (await q1(`select negocio_dueno_al($1, now() + $2::interval)::text as u`, [id, dt])).u, de = async (op) => (await q1(`select operacion_de_dueno_anterior($1, $2::bigint) as x`, [id, op])).x;
+    ok((await al('-20 days')) === uA && (await al('0')) === uB, 'la base sabe quién era el dueño en cada momento');
+    const hoyB = await cobro(), vendido = (await q1(`select o.id::text from operations o where o.business_id = $1 and o.kind = 'tickets' order by o.id limit 1`, [id])).id;
+    ok((await de(p1.op)) && (await de(vendido)) && !(await de(hoyB.op)), 'lo cobrado y los boletos vendidos antes son del anterior; lo de hoy, del nuevo');
+    const EX = fs.readFileSync(path.join(ENT.RAIZ, 'apps/web/lib/datos/exportar.ts'), 'utf8'), cq = /L\("cobros", `([^`]+)`/.exec(EX)[1];
+    const arch = (await q(cq, [id])).map((x) => x.operacion), numB = (await q1(`select number as n from operations where id = $1::bigint`, [hoyB.op])).n;
+    ok(arch.includes(numB) && !arch.includes(num1), 'el archivo del negocio trae sus cobros y no los del anterior');
     await crudo((k) => k.query(`update event_settlements set base_cents = base_cents - 700, net_cents = net_cents - 700 where event_date_id = $1::bigint`, [vieja.f]));
 
     console.log('4 · El banco, la pausa y la vuelta');

@@ -48,5 +48,10 @@ export function cuentaDelDuenoNuevo({ falla, sinComent, ultimaFn, readFileSync }
   R("pagos/pasarela.ts", /!\(await soltarOtraCuenta\(x\.idem, x\.destino, x\.usuario\.id\)\)\) return .{0,90}const v = await this\.verificacionPrevia/, "una verificación del banco para la cuenta anterior paga un pedido del dueño nuevo");
   R("rentas.ts", /payment_method, cuenta_cobro\) values .{0,700}a\.pm, a\.destino\]\);/, "el depósito de una renta se anota en una cuenta que no lo recibió");
   pide(C, c, /if \(k\.anterior && k\.dueno !== a\.yo\.id\) return no\(/, "quien manejaba Cobros con el dueño anterior puede poner su propia cuenta");
+  // 1147 · Lo que la mirada corta encontró: el archivo del negocio, DoorDash y los viajes también separan el dinero por dueño.
+  R("datos/exportar.ts", /not coalesce\(operacion_de_dueno_anterior\(\$1, p\.operation_id\), cuenta_de_dueno_anterior\(\$1, p\.cuenta_cobro\)\)/, "el archivo del negocio trae lo que cobró el dueño anterior");
+  R("drive-panel.ts", /from drive_recoveries r, c, w where r\.business_id = \$1 and not cuenta_de_dueno_anterior\(\$1, operacion_cuenta_cobro\(r\.operation_id\)\)/, "DoorDash de la semana suma viajes del dueño anterior");
+  for (const f of ["reparto-paga.ts", "cobros.ts"]) R(f, /from business_trip_ledger l, c, w where l\.business_id = \$1 and not operacion_de_dueno_anterior\(\$1, l\.operation_id\)/, "los viajes que cubrió el dueño anterior se le restan al nuevo");
+  fn("negocio_dueno_al", /o\.at > p_at order by o\.at, o\.id limit 1/, "quién era el dueño en un momento sale mal");
   R("pagos/intento-tarjeta.ts", /f\.monto !== x\.centavos \|\| \(f\.destino && f\.destino !== \(x\.destino \?\? null\)\)/, "lo retenido para la cuenta anterior se da por retenido para la nueva");
 }

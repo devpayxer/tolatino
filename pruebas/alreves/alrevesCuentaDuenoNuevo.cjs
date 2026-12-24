@@ -40,6 +40,11 @@ const casos = [
   [G, "apps/web/lib/pagos/pasarela.ts", "!(await soltarOtraCuenta(x.idem, x.destino, x.usuario.id))", "false"],
   [G, "apps/web/lib/rentas.ts", "a.pm, a.destino]);", "a.pm, null]);"],
   [G, "apps/web/app/panel/acciones-cobros.ts", "if (k.anterior && k.dueno !== a.yo.id) return no(", "if (false) return no("],
+  [G, "apps/web/lib/datos/exportar.ts", "and not coalesce(operacion_de_dueno_anterior($1, p.operation_id), cuenta_de_dueno_anterior($1, p.cuenta_cobro))", ""],
+  [G, "apps/web/lib/drive-panel.ts", " and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(r.operation_id))", ""],
+  [G, "apps/web/lib/reparto-paga.ts", " and not operacion_de_dueno_anterior($1, l.operation_id)", ""],
+  [G, "apps/web/lib/cobros.ts", " and not operacion_de_dueno_anterior($1, l.operation_id)", ""],
+  [G, "packages/db/migrations/1147_cambiar_banco_con_codigo.sql", "and o.at > p_at order", "order"],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

@@ -8,12 +8,14 @@ import { actualizarCuenta } from "@/lib/cobros";
 import { TARJETA_EN_COBROS } from "@/lib/cobros-modulos";
 import { cuentaActiva } from "@/lib/cuenta-activa";
 import { claveDeCuenta, mismoDueno } from "@/lib/cuenta-cobro-dueno";
+import { avisarBancoAbierto, cuentaProtegida, esElDueno, gastarCodigoBanco, pedirCodigoBanco, SOLO_DUENO } from "@/lib/banco-cobro";
 import { pasarela } from "@/lib/pagos/pasarela";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 
 /* Cobros con tarjeta (Panel v2 · DASH-COBROS · stripe): conectar la cuenta de cobro de Stripe, ver su estado y abrir el
-   panel de Stripe (banco, datos fiscales). Solo quien tiene «Cobros» (el dueño): toca dinero. To'Latino nunca ve el SSN,
+   panel de Stripe (banco, datos fiscales). La ve quien tiene «Cobros»; el banco de una cuenta que ya
+   recibe lo cambia solo el dueño, con un código a su teléfono (1147, lib/banco-cobro.ts). To'Latino nunca ve el SSN,
    el EIN ni los números del banco: los pide Stripe en su propia página. Todo queda en la auditoría. */
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("Solo el dueño maneja los cobros.", "Only the owner manages payouts.");
@@ -53,6 +55,8 @@ export async function cobrosConectar(id: string): Promise<Res & { url?: string }
       if (!puso) return SIN_ACCESO;
       acct = (await qAcceso<{ a: string }>({ negocio: a.negocio.id }, `select stripe_account_id as a from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0]?.a ?? acct;
     }
+    // 1147 · Este enlace también deja poner otro banco: con la cuenta ya activa o con su banco puesto, el camino es «Cambiar banco» (el dueño, con su código).
+    if (await cuentaProtegida(a.negocio.id)) return no("Tu cuenta ya está conectada. Para otro banco usa «Cambiar banco».", "Your account is already connected. To change your bank use “Change bank”.");
     const base = pasarela.modoDe(acct) === "stripe" ? await origen() : ""; // 9 dic · el de SU cuenta: la simulada vuelve dentro del sandbox (relativa)
     const url = await pasarela.cuentaEnlace(acct, `${base}/panel/${a.negocio.id}/cobros?vuelta=1`, `${base}/panel/${a.negocio.id}/cobros?otra=1`);
     return { ok: true, url };
@@ -69,13 +73,25 @@ export async function cobrosActualizar(id: string): Promise<Res> {
   return { ok: true };
 }
 
-/* «Cambiar banco» / «Completar en Stripe»: el panel de Stripe de la cuenta (ahí se cambia el banco con su verificación). */
-export async function cobrosStripe(id: string): Promise<Res & { url?: string }> {
+/* 1147 · «Cambiar banco», paso 1: un código al teléfono del dueño. Nadie más lo pide, aunque maneje Cobros. */
+export async function cobrosBancoCodigo(id: string): Promise<Res & { codigoPrueba?: string }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
+  if (!(await esElDueno(a))) return { ok: false, mensaje: SOLO_DUENO };
+  if (!(await cuentaProtegida(a.negocio.id))) return no("Primero conecta tu cuenta de cobro.", "Connect your payout account first.");
+  return pedirCodigoBanco(a.yo.phone);
+}
+/* «Cambiar banco» / «Completar en Stripe», paso 2: con el código, el panel de Stripe de la cuenta (ahí se cambia el banco con su verificación). */
+export async function cobrosStripe(id: string, codigo: string): Promise<Res & { url?: string; simulada?: true }> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  if (!(await esElDueno(a))) return { ok: false, mensaje: SOLO_DUENO };
   const acct = (await qAcceso<{ a: string; on: boolean }>({ negocio: a.negocio.id }, `select stripe_account_id as a, charges_enabled as on from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0];
   if (!acct) return no("Primero conecta tu cuenta de cobro.", "Connect your payout account first.");
-  if (acct.a.startsWith("acct_sim_")) return no("En el sandbox la cuenta es simulada: no hay panel de Stripe.", "In the sandbox the account is simulated: there is no Stripe dashboard.");
+  const mal = await gastarCodigoBanco(a, typeof codigo === "string" ? codigo : "");
+  if (mal) return { ok: false, mensaje: mal };
+  await avisarBancoAbierto(a);
+  if (acct.a.startsWith("acct_sim_")) return { ok: true, simulada: true }; // en el sandbox la cuenta es simulada: no hay panel de Stripe que abrir
   try {
     const url = acct.on ? await pasarela.cuentaPanel(acct.a) : await pasarela.cuentaEnlace(acct.a, `${await origen()}/panel/${a.negocio.id}/cobros?vuelta=1`, `${await origen()}/panel/${a.negocio.id}/cobros?otra=1`);
     await tx((c) => auditar(c, a, "cobros.abrir_stripe", null)); // sin cambio en la base: la apertura misma es lo auditado

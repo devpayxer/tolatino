@@ -225,7 +225,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (ruta.sec === "pay" && sp.vuelta && !acc.soloVer) await actualizarCuenta(d.id).catch(() => undefined);
   // 6e · Cobros también muestra los pagos de eventos por fecha (la liquidación del martes).
   const cob0 = ruta.sec === "pay" && !ruta.sub ? await cobrosPanel(d.id) : null;
-  const cob = cob0 ? { ...cob0, tasas: await (await import("@/lib/cobro-panel")).tasasDelPanel(d.cat, d.mods, cob0.tasa), eventos: await (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, null), drive: await (await import("@/lib/drive-panel")).driveDeLaSemana(d.id) } : undefined; // 9dd-6 · la línea de DoorDash de la semana
+  const cob = cob0 ? { ...cob0, cuenta: { ...cob0.cuenta, dueno: await (await import("@/lib/banco-cobro")).esElDueno(acc) }, tasas: await (await import("@/lib/cobro-panel")).tasasDelPanel(d.cat, d.mods, cob0.tasa), eventos: await (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, null), drive: await (await import("@/lib/drive-panel")).driveDeLaSemana(d.id) } : undefined; // 9dd-6 · la línea de DoorDash de la semana
   // Tu plan (Cobros y plan): el estado del plan, los recibos y las tarjetas guardadas del dueño.
   // C-002 · Patrocinio (Cobros y plan › Patrocinio): lo vivo, lo reservado, los recibos, los puestos de hoy y la vista previa; y su fila en Tu página.
   const pat = ruta.sec === "pay" && ruta.sub === "patrocinio" ? (await (await import("@/lib/patrocinio")).patPanel(d.id, acc.yo.id, lang)) ?? undefined : undefined;
