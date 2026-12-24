@@ -83,7 +83,13 @@ const crudo = async (f) => { const k = await db.connect(); try { return await f(
     await crudo((k) => k.query(`update business_members set panel_access = '{own}' where id = $1::uuid`, [ana]));
     await crudo((k) => k.query(`update business_members set panel_off_at = now(), panel_off_by = $2::uuid, panel_off_reason = 'Prueba' where id = $1::uuid`, [ana, u.duena])); ok((await Q.miCita(S, u.ana, c2)) === null && !(await marca('ana', S, c2, 'llego')).ok, 'suspendida por To’Latino: nada'); await crudo((k) => k.query(`update business_members set panel_off_at = null, panel_off_by = null, panel_off_reason = null where id = $1::uuid`, [ana]));
     const renta = await P.equipoCon(S, u.otra, ['own'], 'Julia renta'); await crudo((k) => k.query(`update business_members set kind = 'renter' where id = $1::uuid`, [renta])); const cr = await cita(S, renta, 33);
-    ok((await Q.miCita(S, u.otra, cr)) === null && !(await marca('otra', S, cr, 'llego')).ok, 'quien renta un espacio todavía no entra por aquí');
+    const deAna = await cita(S, ana, 34), J = async () => (await Q.misCitas(S, u.otra)).vivas.map((x) => x.numero), abreR = (p) => crudo((k) => k.query(`update business_members set panel_access = $2::text[] where id = $1::uuid`, [renta, p]));
+    ok((await Q.miCita(S, u.otra, cr))?.numero === cr && (await marca('otra', S, cr, 'llego')).ok && (await Q.miCita(S, u.otra, deAna)) === null, 'quien renta un espacio ve y marca las suyas, no las de los demás');
+    // S-118 · Tenga lo que tenga guardado, de ese negocio abre lo suyo: ni todo Hoy, ni Mensajes, ni Cobros, ni Equipo.
+    await abreR(['ord', 'pay', 'msg', 'team', 'evt', 'dlv', 'pac', 'cat']); const abreAhora = (await q1(`select partes from equipo_hoy where member_id = $1::uuid`, [renta])).partes; ok(abreAhora.join() === 'cat,own', `con todo guardado, abre solo lo suyo (${abreAhora.join()})`);
+    ok((await J()).join() === cr && !(await q1(`select equipo_hoy_puede($1, $2::uuid, '{ord,pay,msg,team}') as x`, [S, u.otra])).x && (await Q.miCita(S, u.otra, deAna)) === null, 'y su lista sigue siendo la suya');
+    { const FL = P.accion('lib/citas-flujo'); for (const paso of ['confirmar', 'cancelar', 'rechazar', 'nollego', 'terminada']) { const antesE = await est(deAna), x = await FL.citaPaso(S, deAna, paso, u.otra); if (x.ok || JSON.stringify(await est(deAna)) !== JSON.stringify(antesE)) throw new Error(`renta: ${paso} movió la cita de otra persona`); } ok(true, 'ni mueve, cancela ni cierra la de otra persona'); }
+    await abreR(['all']); ok((await q1(`select cardinality(partes) as n from equipo_hoy where member_id = $1::uuid`, [renta])).n === 0, 'y «todo» no vale para quien renta');
 
     // Avisos, una vez cada uno
     const av = async (k, num) => (await db.query(`select tpl from notifications where user_id = $1 and ref_id = $2 and tpl like 'mi\\_cita%' order by id`, [u[k], num])).rows.map((x) => x.tpl.slice(8)).join();

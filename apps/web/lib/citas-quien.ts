@@ -23,8 +23,8 @@ const COLS = `o.number as numero, trim(coalesce(u.first_name, '') || ' ' || coal
   (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m, coalesce(o.duration_min, 30) as dur,
   case when o.status = 'done' and o.status_detail = 'noshow' then 'nos' when o.status = 'done' then 'done' when o.status_detail in ('live', 'in') then 'in' when o.status_detail in ('road', 'work', 'ready') then o.status_detail
        when o.status_detail in ('est', 'xtra') then 'est' else 'ok' end as st`;
-/* La misma regla que quienCita, para una lista: su fila del equipo de hoy, con «own» y sin renta. $1 negocio · $2 persona. */
-const MIAS = `from operations o join equipo_hoy e on e.member_id = o.member_id and e.business_id = o.business_id and e.user_id = $2::uuid and e.kind <> 'renter' and 'own' = any(e.partes)
+/* La misma regla que quienCita, para una lista: su fila del equipo de hoy, con «own». Quien renta un espacio también: de ese negocio solo abre las suyas. $1 negocio · $2 persona. */
+const MIAS = `from operations o join equipo_hoy e on e.member_id = o.member_id and e.business_id = o.business_id and e.user_id = $2::uuid and 'own' = any(e.partes)
   join cities c on c.id = o.city_id join users u on u.id = o.user_id join businesses b on b.id = o.business_id
   where o.business_id = $1 and o.kind = 'appointment' and (o.status = 'confirmed' or (o.status = 'done' and o.done_at > now() - interval '${DIAS_TERMINADA} days'))`;
 
@@ -94,7 +94,7 @@ export async function avisarMisCitas(): Promise<number> {
             ${cuando("o.scheduled_at")}, coalesce(o.details->'svc', '{"es":"","en":""}'::jsonb) as svc, b.category_id as cat, b.subcategory_ids as subs, e.user_id::text as para, e.member_id::text as mid,
             (select m.user_id::text from business_members m where m.id = o.member_id) as sigue, q.nadie
        from cita_avisos_cola q join operations o on o.id = q.operation_id join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
-       left join equipo_hoy e on e.member_id = o.member_id and e.kind <> 'renter' and 'own' = any(e.partes) order by q.intentos, q.desde limit 200`)).rows;
+       left join equipo_hoy e on e.member_id = o.member_id and 'own' = any(e.partes) order by q.intentos, q.desde limit 200`)).rows;
   let n = 0;
   for (const x of L) try { n += await avisarUna(x); } catch (e) { console.error(`[mis citas] ${x.numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); await tropezo(x.op); }
   return n;

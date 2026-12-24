@@ -4,7 +4,7 @@ import type { PoolClient } from "pg";
 import { mismoOrigen, normalizarTelefono } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
-import { dichas, type Parte } from "@/lib/equipo-partes";
+import { dichas, partesDeRenta, type Parte } from "@/lib/equipo-partes";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { candadoEquipo, partesPedidas, ponerPartes, profesionalEspera, puedeInvitar, puedeTocar, yaEsDelEquipo, type Veredicto } from "@/lib/equipo-permisos";
 import { empezarSalida, esSalida, queTiene, resolverLoSuyo, sinDevolver, soltarLoSuyo, type Hecho, type QueTiene, type Salida, terminarSalidas } from "@/lib/equipo-salida";
@@ -68,7 +68,7 @@ export async function equipoInvitar(id: string, x: { kind: string; name: string;
   const kind = x?.kind === "renta" && !NO_RENTA.includes(a.negocio.category_id) ? "renter" : "staff";
   const falta = [name.length < 2 ? "nombre" : null, !tel ? "teléfono de 10 números" : null, !role && a.negocio.category_id !== "NEG-BELL" ? "qué hace" : null].filter(Boolean);
   if (falta.length) return no(`Para enviar falta: ${falta.join(" · ")}.`, "Some fields are missing.");
-  const partes = partesPedidas(x?.partes ?? []);
+  const pide = partesPedidas(x?.partes ?? []), partes = pide && kind === "renter" ? partesDeRenta(pide) : pide;
   if (!partes) return no("Revisa qué puede hacer esta persona.", "Check what this person can do.");
   const code = randomBytes(6).toString("base64url");
   try {
@@ -180,11 +180,12 @@ export async function equipoMostrar(id: string, mid: string, show: boolean): Pro
 export async function equipoPermisos(id: string, mid: string, pedidas: string[]): Promise<ResEq> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
-  const partes = partesPedidas(pedidas);
-  if (!partes || typeof mid !== "string" || !UUID.test(mid)) return no("Revisa qué puede hacer esta persona.", "Check what this person can do.");
-  let avisa = false;
+  const pide = partesPedidas(pedidas);
+  if (!pide || typeof mid !== "string" || !UUID.test(mid)) return no("Revisa qué puede hacer esta persona.", "Check what this person can do.");
+  let avisa = false, partes: Parte[] = pide;
   const r = await cambio(async (c) => {
     const m = exige(await puedeTocar(c, a, mid, partes, ["active", "invited"]));
+    if (m.kind === "renter") partes = partesDeRenta(partes); // S-118
     const antes = [...m.partes].sort();
     const igual = antes.join() === partes.join();
     if (igual && m.dicho) return;
