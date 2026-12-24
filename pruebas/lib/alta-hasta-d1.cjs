@@ -24,4 +24,10 @@ async function hastaD1(p, B, tel, cat, subs, nombre, respuestas = [], { marca = 
   const casillas = p.locator('[data-screen-label^="ONB-NEG-D1"] [role=checkbox]');
   if (marca && await casillas.count() && !(await p.locator('[data-screen-label^="ONB-NEG-D1"] [role=checkbox][aria-checked=true]').count())) await casillas.first().click();
 }
-module.exports = { hastaD1 };
+// 24 dic (H-3) · E1: quien va a domicilio da un punto base que el mapa encuentre (las tablas de direcciones están vacías en una base nueva: eso lo prueba
+// alta-hogar-base). Aquí el negocio tiene local y también va: se publica con su dirección, como antes.
+async function direccionE1(p, calle = '412 N Wyoming St') {
+  if (await p.locator('[data-punto-base]').count()) { await p.getByText('Tengo local y también voy', { exact: true }).click(); await p.locator('[data-punto-base]').waitFor({ state: 'detached', timeout: 5000 }); }
+  const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await dir.fill(calle);
+}
+module.exports = { hastaD1, direccionE1 };

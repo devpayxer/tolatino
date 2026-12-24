@@ -32,7 +32,10 @@ const NEGOCIO = (id, dueno, subs, nombre) => `
 async function enLaBase() {
   const C = new Client({ connectionString: ENT.DBURL }); await C.connect();
   let k = 0;
-  const conSp = async (f) => { const s = `bc_${++k}`; await C.query(`savepoint ${s}`); try { const r = await f(); await C.query(`release savepoint ${s}`); return r; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } };
+  // Una conexión sola: lo que el código lanza a la vez (barrerPro, el barrido de Profesionales) se pone en fila, o los puntos de guardado se pisan.
+  const dentro = new (require('async_hooks').AsyncLocalStorage)(); let cola = Promise.resolve();
+  const conSp = (f) => { if (dentro.getStore()) return punto(f); const r = cola.then(() => dentro.run(true, () => punto(f))); cola = r.catch(() => {}); return r; };
+  const punto = async (f) => { const s = `bc_${++k}`; await C.query(`savepoint ${s}`); try { const r = await f(); await C.query(`release savepoint ${s}`); return r; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } };
   const q = (t, p) => conSp(() => C.query(t, p)), v1 = async (t, p) => (await q(t, p)).rows[0], cod = async (t, p) => { try { await q(t, p); return 'pasó'; } catch (e) { return e.constraint || e.code; } };
   // enviarCita abre su propia transacción: aquí es un punto de guardado de la que se deshace al final.
   const conectar = async () => { const s = `cx_${++k}`; return { release() {}, query: (t, p) => (/^begin$/i.test(t) ? C.query(`savepoint ${s}`) : /^commit$/i.test(t) ? C.query(`release savepoint ${s}`) : /^rollback$/i.test(t) ? C.query(`rollback to savepoint ${s}`) : C.query(t, p)) }; };
@@ -155,7 +158,7 @@ async function enLaBase() {
 
     // El negocio ve lo que contestó (función real del panel).
     const CP = cargarApp('apps/web/lib/citas-panel.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) }, 'apps/web/lib/pagos/pasarela.ts': PAS });
-    const dp = await CP.citaPanel(TAT, r.numero); ok(dp?.of?.mayor === 18 && dp.of.respuestas.length === 1 && dp.of.respuestas[0].a === 'En el brazo' && dp.desde === true, 'el negocio ve en la cita la respuesta y la edad confirmada');
+    const dp = await CP.citaPanel(TAT, r.numero, dueno); ok(dp?.of?.mayor === 18 && dp.of.respuestas.length === 1 && dp.of.respuestas[0].a === 'En el brazo' && dp.desde === true, 'el negocio ve en la cita la respuesta y la edad confirmada');
     // La edad cuenta también por un extra: una perforación añadida a un corte de niño (ronda de revisión).
     await q(`update businesses set subcategory_ids = '{NEG-BELL-01,NEG-BELL-34}' where id = $1`, [NEG]);
     const nuevo = async (sub, key, x, c) => (await v1(`insert into items (business_id, module, name, price_cents, duration_min, sell, status, svc_kind, is_extra, subcategory_id, template_id) select $1, 'svc', name, $4, 30, true, 'live', svc_kind, $5, subcategory_id, id from service_templates where subcategory_id = $2 and key = $3 returning id::text`, [NEG, sub, key, c, x])).id;
