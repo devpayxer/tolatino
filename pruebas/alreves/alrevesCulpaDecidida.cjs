@@ -33,7 +33,7 @@ const casos = [
   [DD, '    if (recogido) {\n', '    if (false) {\n', 'nunca a otro viaje solo'],
   [M2, 'after insert on drive_events', 'after update on drive_events', 'aunque llegue después de'],
   [M2, ' or d.picked_up_at is not null)) then', ')) then', 'otro repartidor no toma'],
-  ['apps/web/lib/repartidor-ofertas.ts', 'D.driveRecogido(c, o.id)', 'D.driveVivo(c, o.id)', 'no se asigna, no se ofrece'],
+  ['apps/web/lib/repartidor-ofertas.ts', 'driveVivo(c, o.id, true)', 'driveVivo(c, o.id)', 'no se asigna, no se ofrece'],
   ['apps/web/lib/repartidor-auto.ts', ' or dd.picked_up_at is not null)', ')', 'la oferta sola no sale'],
 ];
 let bien = 0;

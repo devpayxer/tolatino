@@ -21618,6 +21618,7 @@
   {"id":"REP.e2-7c18cf3a7960","es":"Tu cuenta de repartidor está suspendida.","en":"Your driver account is suspended.","max_len":60,"locked":false,"n":1,"donde":["app/repartidor/Repartidor.tsx"]},
   {"id":"REP.e2-7cb7e1cc4e84","es":"Moto","en":"Motorbike","max_len":40,"locked":false,"n":4,"donde":["app/repartidor/Repartidor.tsx","app/repartidor/alta-bloques.ts","app/repartidor/cuenta-bloques.ts"]},
   {"id":"REP.e2-7d76a30f5a71","es":"Toca el timbre","en":"Ring the bell","max_len":40,"locked":false,"n":2,"donde":["app/diseno-9w/Maqueta.tsx","app/repartidor/Repartidor.tsx"]},
+  {"id":"REP.e2-7f84bd77f19b","es":"Se cortó la señal y no sabemos si quedó. Vuelve a tocarlo cuando tengas señal.","en":"The signal dropped and we don't know if it went through. Tap it again when you have signal.","max_len":140,"locked":false,"n":1,"donde":["app/repartidor/Repartidor.tsx"]},
   {"id":"REP.e2-81c3926f8d91","es":"Llegué, estoy afuera.","en":"I'm here, I'm outside.","max_len":40,"locked":false,"n":2,"donde":["app/repartidor/Repartidor.tsx","app/repartidor/turno-bloques.ts"]},
   {"id":"REP.e2-8327f67ec30e","es":"ENTREGAS HOY","en":"DELIVERIES TODAY","max_len":40,"locked":false,"n":2,"donde":["app/repartidor/Repartidor.tsx","app/repartidor/cuenta-bloques.ts"]},
   {"id":"REP.e2-83d00de1d087","es":"para el negocio, sin tu propina","en":"for the business, without your tip","max_len":60,"locked":false,"n":1,"donde":["app/repartidor/Repartidor.tsx"]},

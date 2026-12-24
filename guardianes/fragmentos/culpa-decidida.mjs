@@ -51,7 +51,7 @@ export function culpaDecidida({ existsSync, falla, sinComent }) {
   if (!/update drive_deliveries set picked_up_at = new\.received_at where id = new\.delivery_id and picked_up_at is null/.test(r2) || !/create trigger drive_events_recogida after insert on drive_events/.test(r2)) falla(G, M2, 0, "la base: el aviso de que recogió cuenta aunque llegue después de «cancelada»");
   if (!/not drive_estado_final\(d\.status\) or d\.picked_up_at is not null\)\) then/.test(r2)) falla(G, M2, 0, "la base: otro repartidor no toma un pedido que DoorDash ya recogió");
   for (const [f, n] of [["apps/web/lib/repartidor.ts", 1], ["apps/web/lib/repartidor-ofertas.ts", 1], ["apps/web/lib/mercado.ts", 1]])
-    if ((sinComent(f).match(/driveRecogido\(c, o\.id\)/g) ?? []).length < n) falla(G, f, 0, "lo que DoorDash ya recogió no se asigna, no se ofrece ni lo lleva el negocio");
+    if ((sinComent(f).match(/driveVivo\(c, o\.id, true\)/g) ?? []).length < n) falla(G, f, 0, "lo que DoorDash ya recogió no se asigna, no se ofrece ni lo lleva el negocio");
   if (!/dd\.operation_id = o\.id and \(not drive_estado_final\(dd\.status\) or dd\.picked_up_at is not null\)/.test(sinComent("apps/web/lib/repartidor-auto.ts"))) falla(G, "apps/web/lib/repartidor-auto.ts", 0, "la oferta sola no sale para lo que DoorDash ya recogió");
   // (e)
   const cr = fn(d, "creditoDoorDash");

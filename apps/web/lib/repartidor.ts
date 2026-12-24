@@ -5,7 +5,7 @@ import type { PoolClient } from "pg";
 import { cobrarOperacion } from "./cobros";
 import { cfgSql, valor } from "./config";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { encargoEnSuDiaSql, KIND_REPARTO, llegoSql, NUM_REPARTO, propinaSinEntregar, repartoSql, efectivoFaltaSql, efectivoNegocioSql, propinaRealSql, PROPINA_EFECTIVO_MAX, repartirEfectivo } from "./reparto-comun";
+import { encargoEnSuDiaSql, KIND_REPARTO, llegoSql, NUM_REPARTO, propinaSinEntregar, repartoSql, efectivoFaltaSql, efectivoNegocioSql, propinaRealSql, efectivoMal, repartirEfectivo } from "./reparto-comun";
 import type { ResultadoId } from "./alcohol-id";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 
@@ -98,8 +98,7 @@ export async function asignarRepartidor(negocio: string, numero: string, driverI
     if (o.mode !== "delivery" || o.status !== "confirmed" || o.stage === "delivered") return no("Solo se asigna un delivery aceptado que no se ha entregado.", "Only an accepted, undelivered delivery can be assigned.");
     if (o.who === "external") return no("Este negocio entrega con una app externa.", "This business delivers with an external app.");
     // 9dd-3 · Un solo reparto: el pedido que va por DoorDash no se asigna al equipo (la base también lo impide: operations_un_solo_reparto).
-    if (driverId !== null && (await (await import("./drive-despacho")).driveVivo(c, o.id))) return no("Este pedido ya lo lleva DoorDash.", "DoorDash is already delivering this order.");
-    if (driverId !== null) { const D = await import("./drive-despacho"); if (await D.driveRecogido(c, o.id)) return { ok: false, msg: D.YA_RECOGIDO } as const; }
+    if (driverId !== null && (await (await import("./drive-despacho")).driveVivo(c, o.id, true))) return no("Este pedido ya lo tiene DoorDash.", "DoorDash already has this order.");
     if (driverId !== null && o.kind === "market_order" && o.detail !== "listo") return no("El pedido del mercado se asigna cuando está listo: pesado y con el OK del cliente si hacía falta.", "A market order is assigned once it is ready: weighed and with the customer's OK if needed.");
     // P-2b · Un encargo se asigna en su día, «Listo» y cobrado (quitar al repartidor se puede siempre).
     const sale = driverId !== null && o.enc ? await (await import("./encargo-salida")).noSaleAun(c, o.id, o.futuro) : null;
@@ -296,8 +295,8 @@ export async function pasoRepartidor(userId: string, numero: string, paso: PasoR
     if (o.alcohol) { const m = await (await import("./alcohol-entrega")).motivoEntrega(c, o.id); if (m) return { ok: false, msg: m } as const; }
     // Entregado: en efectivo, el repartidor dice cuánto le dieron (JW: el total, menos o más) y el servidor lo reparte con LA cuenta (repartirEfectivo).
     const dado = o.pay === "entrega" ? Number(efectivo) : null;
-    if (dado !== null && (efectivo == null || !Number.isSafeInteger(dado) || dado < 0)) return no(`Confirma cuánto te dieron en efectivo. El pedido es de ${money(o.total)}.`, `Confirm how much cash you were given. The order is ${money(o.total)}.`);
-    if (dado !== null && dado > o.total + PROPINA_EFECTIVO_MAX) return no(`Eso es mucho más que el pedido (${money(o.total)}). Revisa lo que escribiste.`, `That is much more than the order (${money(o.total)}). Check what you typed.`);
+    const mal = dado === null ? null : efectivoMal(efectivo, o.total, money);
+    if (mal) return no(mal.es, mal.en);
     const ef = dado === null ? null : repartirEfectivo(dado, o.total, o.tip);
     // 9n · Prueba de entrega (guardián entregaConPrueba): la foto que subiste de ESTE pedido, o el código que te dice el cliente. La base vuelve a
     // exigirla (trigger operations_prueba) si el negocio la pide.
@@ -405,7 +404,7 @@ export async function problemaRepartidor(userId: string, numero: string, motivo:
     if (inc) await (await import("./repartidor-admin")).incidenciaACola(inc.id, true).catch(() => undefined);
   }
 
-  return { ok: true, aviso: { negocio: o.negocio, vars: { repartidor: o.rep, num: numero, motivo: m.es.toLowerCase() } } };
+  return { ok: true, aviso: { negocio: o.negocio, vars: { repartidor: o.rep, num: numero, motivo: { es: m.es.toLowerCase(), en: m.en.toLowerCase() } } } };
 }
 
 /* Ganancias (repartidor del negocio: solo registro): entregas, propinas y efectivo por día, 14 días. */

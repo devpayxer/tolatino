@@ -33,7 +33,7 @@ import { compartirRuta, dejarDeCompartir, estadoRuta, type EstadoRuta, type Toke
 import { mantenerEncendida } from "@/lib/nativo/pantalla";
 import { vibrar } from "@/lib/nativo/haptica";
 import { horaCorta } from "@/lib/mapa-ruta";
-import { numVisible, PROPINA_EFECTIVO_MAX, repartirEfectivo } from "@/lib/reparto-comun";
+import { numVisible, repartirEfectivo, topeEfectivo } from "@/lib/reparto-comun";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { uuid } from "@/lib/uuid";
@@ -598,7 +598,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       if (cash && !cobro) B.push({ type: "acts", items: [{ l: E2(`Cobrar ${money(x.efectivo!)}`, `Collect ${money(x.efectivo!)}`), v: "primary", icon: "dollar", off: pend, onClick: () => setCobro(true) }] });
       else if (cash && cobro) {
         // JW · Lo que es del negocio y lo que es suyo, con LA cuenta (repartirEfectivo), la misma del servidor. «Me dieron otra cantidad»: menos sale primero de la propina.
-        const tope = { min: 0, max: (x.efectivo! + PROPINA_EFECTIVO_MAX) / 100 }, dado = otro === null ? x.efectivo! : centavosDe(otro), l = otro === null ? null : leerDinero(otro, tope), vale = Number.isSafeInteger(dado) && (!l || l.ok);
+        const tope = topeEfectivo(x.efectivo!), dado = otro === null ? x.efectivo! : centavosDe(otro), l = otro === null ? null : leerDinero(otro, tope), vale = Number.isSafeInteger(dado) && (!l || l.ok);
         const ef = vale ? repartirEfectivo(dado, x.efectivo!, x.propina) : null;
         B.push({ type: "note", tone: "warn", icon: "dollar", t: E2(`Cobra ${money(x.efectivo!)} en efectivo. Si te dan más, da el cambio.`, `Collect ${money(x.efectivo!)} in cash. Give change if they hand you more.`) });
         if (otro !== null) B.push(cajaDinero(E2, { k: E2("¿CUÁNTO TE QUEDASTE EN TOTAL, YA DADO EL CAMBIO?", "HOW MUCH DID YOU KEEP IN TOTAL, AFTER GIVING CHANGE?"), val: otro, onChange: setOtro, cero: true, ...tope }));

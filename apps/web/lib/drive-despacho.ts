@@ -718,8 +718,8 @@ export async function cancelarEntregaDrive(x: { opId: string; por: "business" | 
 export async function driveRecogido(c: Q, opId: string): Promise<boolean> {
   return !!(await c.query(`select 1 from drive_deliveries where operation_id = $1::bigint and picked_up_at is not null`, [opId])).rowCount;
 }
-export const YA_RECOGIDO: Bi = { es: "DoorDash ya recogió este pedido. El equipo de To’Latino está viendo qué pasó.", en: "DoorDash already picked up this order. The To’Latino team is looking into what happened." };
-export async function driveVivo(c: Q, opId: string): Promise<boolean> {
+export async function driveVivo(c: Q, opId: string, oRecogido = false): Promise<boolean> {
+  if (oRecogido && await driveRecogido(c, opId)) return true; // lo que el Dasher ya recogió tampoco lo toma nadie más, aunque su entrega se haya cancelado
   return !!(await c.query(`select 1 from drive_deliveries where operation_id = $1::bigint and ${VIVO}`, [opId])).rowCount;
 }
 

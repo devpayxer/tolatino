@@ -994,8 +994,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
     if (paso === "camino") {
       if (o.mode !== "delivery" || o.detail !== "listo") return cambio;
       if (o.driver) return no("Ya lo tiene un repartidor: quítaselo primero si lo vas a llevar tú.", "A driver already has it: remove them first if you will take it yourself.");
-      if (await (await import("./drive-despacho")).driveVivo(c, o.id)) return no("Lo lleva DoorDash: si lo vas a llevar tú, cancela primero la entrega de DoorDash.", "DoorDash has it: if you will take it yourself, cancel the DoorDash delivery first.");
-      { const D = await import("./drive-despacho"); if (await D.driveRecogido(c, o.id)) return { ok: false, msg: D.YA_RECOGIDO }; }
+      if (await (await import("./drive-despacho")).driveVivo(c, o.id, true)) return no("Lo lleva DoorDash: si lo vas a llevar tú, cancela primero la entrega de DoorDash.", "DoorDash has it: if you will take it yourself, cancel the DoorDash delivery first.");
       await c.query(`update delivery_offers set status = 'cancelled' where operation_id = $1::bigint and status = 'open'`, [o.id]);
       await c.query(`update operations set status_detail = 'camino', stage = 'on_the_way', updated_at = now() where id = $1::bigint`, [o.id]);
       await ev(c, o.id, "on_the_way", "member", actorId, { es: "Va en camino · lo lleva el mercado", en: "On the way · the market delivers it" });
