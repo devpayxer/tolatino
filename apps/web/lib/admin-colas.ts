@@ -167,6 +167,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "apel" ? { title: `Apelación ${(x.apel ?? "").split("|")[0]} · ${APELABLE[(x.apel ?? "|sanction").split("|")[1] as Apelable]?.es ?? "contenido"}`, sub: "Segunda revisión · la decide otra persona" }
       // 6a · Eventos a revisar: un evento nuevo o un cambio que importa (la versión anterior sigue en vivo).
       : x.queue === "evtcx" ? { title: `Organizador que cancela · ${b}`, sub: "Canceló eventos con boletos vendidos · a cada comprador se le devolvió todo" }
+      : x.queue === "evtpago" && x.subject_kind === "business" ? { title: `Pagos de eventos congelados · ${b}`, sub: "Se ocultó un evento suyo por seguridad · los suelta el equipo con un motivo" }
       : x.queue === "evtpago" ? { title: `Pago de evento retenido · ${b}`, sub: "Primer evento grande de un organizador nuevo · revisa antes de pagar" }
       : x.queue === "evt" ? { title: `Evento · ${(x.evt ?? "|").split("|").slice(1).join("|")}`, sub: `${b}${(x.evt ?? "").startsWith("cambio") ? " · cambio que importa · sigue en vivo la versión anterior" : " · nuevo · nada se publica antes"}` }
       : x.queue === "medios" && x.mkind === "com_post" ? { title: "Foto de la Comunidad", sub: x.cflag ? x.cflag.split("|").slice(1).join("|") : "Espera revisión" }
@@ -359,6 +360,7 @@ export async function caso(s: Staff, id: string) {
     const o = (await db().query<{ bloqueado: string | null }>(`select blocked_reason as bloqueado from event_organizers where business_id = $1`, [q.business_id])).rows[0];
     return { ...base, negocio, evtcx: { L, bloqueado: o?.bloqueado ?? null, puedeBloquear: s.puede("evt", "retirar") } };
   }
+  if (q.queue === "evtpago" && q.subject_kind === "business") return { ...base, negocio, congelado: await (await import("./frenar")).casoCongelado(q.subject_id), puedeSoltar: s.puede("tx", "aprobar") };
   if (q.queue === "evtpago") return { ...base, negocio, evtpago: await (await import("./evt-liquidacion")).casoLiquidacion(q.subject_id), puedeSoltar: s.puede("tx", "aprobar") };
   if (q.queue === "apel") {
     const ap = q.status === "open" ? await (await import("./apelaciones")).apelacionDeCaso(s.id, q.subject_id) : null;

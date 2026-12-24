@@ -4789,7 +4789,7 @@ const guardianes = {
         }
       }
       const er = sinComent(ER);
-      for (const [fn, k] of [["avisarEvtOculto", "event"], ["avisarOrgBloqueado", "evt_org"]]) { const b = cuerpoFn(er, fn); if (!/motivo/.test(b) || !new RegExp(`href: RUTA_AVISO\\("${k}"`).test(b)) falla(G, ER, 0, `${fn} debe avisar con el motivo y la ruta de la apelación (RUTA_AVISO("${k}", …))`); }
+      for (const [fn, k] of [["avisarEvtOculto", "event"], ["avisarEvtFrenado", "event"], ["avisarOrgBloqueado", "evt_org"]]) { const b = cuerpoFn(er, fn); if (!/motivo/.test(b) || !new RegExp(`href: RUTA_AVISO\\("${k}"`).test(b)) falla(G, ER, 0, `${fn} debe avisar con el motivo y la ruta de la apelación (RUTA_AVISO("${k}", …))`); }
       const mc = sinComent("apps/web/lib/moderacion-comun.ts");
       if (!/"event"/.test(/export type Apelable = [^;]+;/.exec(mc)?.[0] ?? "") || !/"evt_org"/.test(/export type Apelable = [^;]+;/.exec(mc)?.[0] ?? "")) falla(G, "apps/web/lib/moderacion-comun.ts", 0, "un evento oculto y un bloqueo de organizador se pueden apelar (Apelable: event, evt_org)");
       const ant = ultimaFn("appeals_antes");
@@ -20980,6 +20980,7 @@ const guardianes = {
       [AEV, "evtCancelarAdmin", N, String.raw`db\(\), s\.id, await negocioDelEvento\(String\(id\)\)`, /cancelarEvento\(/], [AEV, "evtCongelar", N, String.raw`db\(\), s\.id, await negocioDelEvento\(String\(id\)\)`, /congelarVenta\(/],
       [AEV, "evtCasoCancela", N, String.raw`db\(\), s\.id, q\.biz`, /organizadorPaso\(|update queue_items/],
       [ER, "decidirEvento", N, String.raw`c, s\.id, e\.business_id`, /update events/], [ER, "ocultarEvento", N, String.raw`c, s\.id, e\.business_id`, /update events/],
+      ["apps/web/lib/frenar.ts", "soltarPagosEvt", N, String.raw`c, s\.id, negocio`, /update event_organizers/], ["apps/web/lib/frenar.ts", "mantenerPagosEvt", N, String.raw`c, s\.id, negocio`, /update queue_items/],
       [ER, "organizadorPaso", N, String.raw`c, s\.id, negocio`, /insert into event_organizers/], [EA, "ajustarCupo", N, String.raw`c, s\.id, f\.biz`, /insert into event_stock_overrides|update events set/],
       [EA, "extenderVenta", N, String.raw`c, s\.id, f\.biz`, /update event_dates set/], [EL, "retenerLiquidacion", N, String.raw`c, s\.id, x\.biz`, /update event_settlements/],
       [EL, "soltarLiquidacion", N, String.raw`c, s\.id, x\.biz`, /update event_settlements/], [DS, "fijarDestacado", N, String.raw`c, s\.id, p\.negocio`, /insert into featured/],
@@ -21158,7 +21159,7 @@ const guardianes = {
         sopResolver: ["resolver"], sopEscalar: ["pasarAFinanzas"], sopUnir: ["unir"], sopReabrir: ["reabrir"], sopLigar: ["ligar"], sopOcultar: ["ocultarMensaje"], sopSoltar: ["soltar"] },
       [A + "acciones-copiloto.ts"]: { copilotoSugerir: [] },
       [AEV]: { evtDecidir: ["decidirEvento"], evtOcultar: ["ocultarEvento"], evtOrganizador: ["organizadorPaso"], evtCancelarAdmin: [], evtCongelar: [], evtCasoCancela: [], liqRetener: ["retenerLiquidacion"],
-        liqSoltar: ["soltarLiquidacion"], evtCupo: ["ajustarCupo"], evtExtenderVenta: ["extenderVenta"] },
+        liqSoltar: ["soltarLiquidacion"], evtCupo: ["ajustarCupo"], evtExtenderVenta: ["extenderVenta"], evtPagosCongelados: ["soltarPagosEvt", "mantenerPagosEvt"] },
       [A + "acciones-crecimiento.ts"]: { destacadoFijar: ["fijarDestacado"], destacadoRetirar: ["retirarDestacado"], destacadoEvtFijar: ["fijarDestacadoEvento"], patrocinioTerminar: ["terminarPorAdmin"],
         patrocinioEventoTerminar: ["terminarPorAdminEvento"] },
       [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
@@ -21176,6 +21177,7 @@ const guardianes = {
       [ADR]: { drivePausar: ["pausarDriveNegocio", "reanudarDriveNegocio"], driveCancelar: ["pedidoDeSuNegocio"], driveVolverAPedir: ["pedidoDeSuNegocio"], driveRecobros: ["pedidoDeSuNegocio"], driveLiberar: ["entregaDeSuNegocio"], driveConciliacionNota: ["notaDriveDif"] },
     };
     const SIN_NEGOCIO = [
+      [AEV, ["evtPrevioOcultar"], "solo lee cuántas personas y cuánto dinero se devolvería al ocultar un evento: no cambia nada"],
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
       [ACG, ["etiquetaGuardar"], "el rótulo ES/EN de una etiqueta de Auto de toda la plataforma (esp_etiquetas, 0516): no recibe ni cambia un negocio"],
       ["apps/web/app/admin/acciones-permisos.ts", ["reglaAgregar", "reglaEstado", "subControl"], "CA-7a: las reglas de permisos de un estado entero y el control de una subcategoría entera (de toda la plataforma): no reciben ni cambian un negocio"],

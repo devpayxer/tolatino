@@ -43,6 +43,9 @@ export function ocultarConMotivo({ existsSync, falla, sinComent, codigo }) {
       if (/^(?:propiedad|carro)Ocultar\(.*, true\)$/.test(m[0])) continue; // «Pausar»: aún no se decide nada
       llamadas++;
       const antes = t.slice(Math.max(0, m.index - 90), m.index);
+      // S-46 · Un evento enseña antes a cuántos se les devuelve y cuánto. «Es por seguridad» (ya estaba oculto por otra cosa) no pregunta la causa: es esa.
+      if (m[0].startsWith("evtOcultar(") && !/previo: (?:\(\) => )?previoSeguridad\(/.test(t.slice(Math.max(0, m.index - 420), m.index))) falla(G, f, 0, `${m[0].slice(0, 60)}: antes de confirmar se lee cuántas personas y cuánto dinero se devuelve`);
+      if (/^evtOcultar\(e\.id, true, m, "seguridad"\)$/.test(m[0])) continue;
       if (!/elegir: elegirCausa\(E2\)/.test(antes)) falla(G, f, 0, `${m[0].slice(0, 60)}: la pantalla pregunta con qué motivo`);
     }
   }

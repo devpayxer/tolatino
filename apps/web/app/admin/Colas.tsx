@@ -78,7 +78,7 @@ const MOTIVO_RESENA_L = (E2: EF): Record<string, string> => ({
 /* A quién le llega lo que se escribe en la nota (lo prueba el servidor, no el nombre de la acción): "persona" = se le manda a la persona o al negocio (aviso) o lo ve
    en su pantalla; "interna" = solo queda en la auditoría o en una nota del equipo; "banco" = se envía al banco en una disputa. Cada Confirmar lo dice (guardián notaDiceAQuien). */
 export type NotaPara = "persona" | "interna" | "banco";
-export type Confirmar = { titulo: string; nota: NotaPara; sub?: string; plantillas?: string[]; peligro?: boolean; cta?: string; ini?: string; elegir?: { label: string; items: { k: string; l: string }[]; ini?: string; multi?: boolean /* varias casillas: `elegido` llega como «h,n» (vacío = ninguna, válido) */ }; textoSi?: string /* A-1 · el texto solo hace falta con esta elección («Otro motivo»); con las demás puede quedar vacío */; valor?: { fecha?: boolean /* CA-7a · MM/DD/AAAA: pone las barras y abre el teclado de números */; k: string; ini: string; area?: boolean; max: number }; hacer: (motivo: string, elegido: string | null, valor: string) => Promise<ResAdm> };
+export type Confirmar = { titulo: string; nota: NotaPara; sub?: string; plantillas?: string[]; peligro?: boolean; cta?: string; ini?: string; elegir?: { label: string; items: { k: string; l: string }[]; ini?: string; multi?: boolean /* varias casillas: `elegido` llega como «h,n» (vacío = ninguna, válido) */ }; previo?: (elegido: string | null) => Promise<string | null> /* S-46 · lo que va a pasar con esta elección (a cuántos y cuánto): se lee del servidor y se enseña ANTES de poder confirmar */; textoSi?: string /* A-1 · el texto solo hace falta con esta elección («Otro motivo»); con las demás puede quedar vacío */; valor?: { fecha?: boolean /* CA-7a · MM/DD/AAAA: pone las barras y abre el teclado de números */; k: string; ini: string; area?: boolean; max: number }; hacer: (motivo: string, elegido: string | null, valor: string) => Promise<ResAdm> };
 
 /* Confirmación con motivo (patrón 2ao): ReasonConfirm, con elección y, si hace falta, el campo del valor nuevo. */
 /* Una sola cabecera por vista (guardián unaCabeceraPorVista): la hoja trae la suya y, si actúa sobre algo (un negocio, una persona, un pedido…), `objeto` lo nombra
@@ -88,7 +88,16 @@ export function ConfirmarMotivo({ c, onBack, onDone, desk, objeto }: { c: Confir
   // C-002 · `elegir.ini`: una elección que ya viene marcada (p. ej. «Devolver lo que no se usó», encendido de entrada); se puede cambiar.
   const [motivo, setMotivo] = useState(c.ini ?? ""), [elegido, setElegido] = useState<string | null>(c.elegir?.ini ?? null), [valor, setValor] = useState(c.valor?.ini ?? "");
   const [pend, start] = useTransition(), [err, setErr] = useState<string | null>(null);
-  const falta = (!motivo.trim() && (!c.textoSi || elegido === c.textoSi)) || (!!c.elegir && !c.elegir.multi && !elegido) || (!!c.valor && !valor.trim() && c.valor.k !== "QUIÉNES SOMOS");
+  const [previo, setPrevio] = useState<{ de: string | null; t: string | null; mal?: boolean } | null>(null), leer = c.previo;
+  useEffect(() => {
+    if (!leer) return;
+    let vivo = true;
+    leer(elegido).then((t) => { if (vivo) setPrevio({ de: elegido, t }); }, () => { if (vivo) setPrevio({ de: elegido, t: null, mal: true }); });
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- se lee otra vez solo al elegir otra cosa
+  }, [elegido]);
+  const sinPrevio = !!leer && (previo?.de !== elegido || !!previo.mal);
+  const falta = sinPrevio || (!motivo.trim() && (!c.textoSi || elegido === c.textoSi)) || (!!c.elegir && !c.elegir.multi && !elegido) || (!!c.valor && !valor.trim() && c.valor.k !== "QUIÉNES SOMOS");
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {c.valor ? <PanelBloques bloques={[{ type: "field", k: c.valor.k, val: valor, onChange: (v: string) => setValor(c.valor!.fecha ? fechaTecleada(v) : v), ...(c.valor.fecha ? { im: "numeric", ph: E2("MM/DD/AAAA", "MM/DD/YYYY") } : {}), area: c.valor.area, rows: 4, max: c.valor.max, count: `${valor.length}/${c.valor.max}` }]} /> : null}
@@ -100,6 +109,8 @@ export function ConfirmarMotivo({ c, onBack, onDone, desk, objeto }: { c: Confir
         autoFocus={!c.plantillas?.length} cta={pend ? E2("Guardando…", "Saving…") : c.cta ?? E2("Confirmar", "Confirm")} danger={c.peligro} disabled={falta || pend}
         onConfirm={() => { if (falta || pend) return; start(async () => { const r = await c.hacer(motivo.trim(), elegido, valor); if (!r.ok) setErr(r.mensaje); else onDone(r); }); }}
         onBack={onBack} eyebrow={objeto ? `${hojaEt(E2).eyebrow} · ${objeto}` : hojaEt(E2).eyebrow} />
+      {leer && previo?.de === elegido && previo.mal ? <A.AdminNote tone="bad">{E2("No se pudo leer cuánto se devuelve. Vuelve atrás y ábrelo otra vez.", "We couldn’t read how much would be refunded. Go back and open it again.")}</A.AdminNote>
+        : leer && previo?.de === elegido && previo.t ? <A.AdminNote tone="warn">{previo.t}</A.AdminNote> : null}
       {err ? <A.AdminNote tone="bad">{err}</A.AdminNote> : null}
     </div>
   );

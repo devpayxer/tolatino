@@ -415,11 +415,13 @@ async function aFree(negocio: string, por: string, esperado: string) {
   });
   if (!hecho) return;
   await evento(negocio, "ended", { note: { por } });
-  await avisarDueño(negocio, "pro_free", { negocio: await nombre(negocio) });
-  await cuponesEnFree(negocio);
+  try { await avisarDueño(negocio, "pro_free", { negocio: await nombre(negocio) }); } finally { await cuponesEnFree(negocio); }
 }
 /* 23 dic · Los cupones que los vecinos ya canjearon se siguen validando en Free: el negocio sabe cuántos le quedan. */
-const cuponesEnFree = async (negocio: string) => (await import("./cupones")).avisarCodigosVivos(negocio, await nombre(negocio)).catch(() => undefined);
+async function cuponesEnFree(negocio: string) {
+  // El plan ya cambió: si el aviso no sale, el cambio queda igual.
+  try { await (await import("./cupones")).avisarCodigosVivos(negocio, await nombre(negocio)); } catch (e) { console.error("[suscripcion] cupones en Free", String((e as Error)?.message ?? e).slice(0, 200)); }
+}
 
 /* Procesa lo vencido: fin de prueba, renovación, reintentos, cortesía y avisos del día 25. Una sola vez a la vez. */
 let ultimo = 0;
