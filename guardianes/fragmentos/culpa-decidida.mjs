@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 export const NOMBRE = "culpaDecidida";
 
 export function culpaDecidida({ existsSync, falla, sinComent }) {
-  const G = NOMBRE, ST = "apps/web/lib/drive-staff.ts", D = "apps/web/lib/drive-dinero.ts", DD = "apps/web/lib/drive-despacho.ts", M = "packages/db/migrations/0858_dd_decidido.sql";
+  const G = NOMBRE, ST = "apps/web/lib/drive-staff.ts", D = "apps/web/lib/drive-dinero.ts", DD = "apps/web/lib/drive-despacho.ts", M = "packages/db/migrations/0858_dd_decidido.sql", M2 = "packages/db/migrations/0861_dd_recogida_segura.sql";
   for (const f of [ST, D, DD, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la decisión de DoorDash");
   const fn = (t, n) => { const i = t.search(new RegExp(`\\bfunction ${n}\\(`)); if (i < 0) return ""; const j = t.slice(i + 1).search(/\n(?:export )?(?:async )?(?:function|const|type) /); return j < 0 ? t.slice(i) : t.slice(i, i + 1 + j); };
   const enOrden = (t, ...P) => { let i = 0; for (const p of P) { const k = t.slice(i).search(p); if (k < 0) return false; i += k + 1; } return true; };
@@ -42,6 +42,12 @@ export function culpaDecidida({ existsSync, falla, sinComent }) {
   const b = fn(dd, "barridoDrive");
   if (!/o\.status_detail in \('dd_perdido', 'dd_cliente'\)/.test(b) || !/for \(const x of \[\.\.\.C, \.\.\.M\]\)/.test(b) || !/await anotarAbsorbidoAyuda\(\)/.test(b)) falla(G, DD, 0, "barridoDrive: termina lo decidido que quedó a medias y anota lo que Ayuda devolvió");
   if (!/if \(!r\?\.ok\) await avisarAtascada\(/.test(fn(dd, "terminarDecidida")) || !/alertar\("refund_stuck", `drive-decidido:/.test(fn(dd, "avisarAtascada"))) falla(G, DD, 0, "terminarDecidida: lo decidido que no se puede cerrar, el equipo de dinero lo sabe");
+  // (d2) recogido = cualquier paso desde «recogió», también si se leyó tarde: si no, el sistema pediría solo otro viaje
+  const r2 = readFileSync(M2, "utf8").replace(/--.*$/gm, "");
+  if (!/if drive_estado_orden\(new\.status\) >= 5 then new\.picked_up_at := now\(\);/.test(r2) || !/elsif new\.status = 'cancelled' then\s+select min\(e\.received_at\) into new\.picked_up_at from drive_events e/.test(r2) || !/'DASHER_PICKED_UP'/.test(r2)
+    || !/create trigger drive_deliveries_recogida before update of status on drive_deliveries/.test(r2)) falla(G, M2, 0, "la base: recogido cuenta desde cualquier paso posterior y desde el aviso de DoorDash");
+  if (!/picked_up_at = coalesce\(picked_up_at, case when accepted_at is not null then \$9::timestamptz end\)/.test(fn(dd, "sincronizarDrive"))) falla(G, DD, 0, "sincronizarDrive: guarda la hora de recogida que dice DoorDash");
+  if (!enOrden(fn(dd, "efectos"), /if \(ahora === "cancelled"\) \{\s+if \(recogido\) \{/, /await aSoporteTrasRecoger\(entrega\);\s+return;/, /await mandarDrive\(/)) falla(G, DD, 0, "efectos: cancelada después de recoger va al equipo, nunca a otro viaje solo");
   // (e)
   const cr = fn(d, "creditoDoorDash");
   if (!/x\.ref\.trim\(\)\.toUpperCase\(\)/.test(cr) || !/if \(ya && \(ya\.entrega !== x\.entrega \|\| ya\.n !== n\)\) return no\(/.test(cr)) falla(G, D, 0, "creditoDoorDash: la referencia vale una vez en todo To'Latino, sin distinguir mayúsculas");

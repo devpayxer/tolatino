@@ -512,8 +512,9 @@ export async function sincronizarDrive(entrega: string, fuente: "webhook" | "api
       await c.query(`update drive_deliveries set status = case when $2::text is null then status else $2 end, dasher_name = coalesce($3, dasher_name), tracking_url = coalesce($4, tracking_url),
                             support_reference = coalesce($5, support_reference), pickup_eta = coalesce($6::timestamptz, pickup_eta), dropoff_eta = coalesce($7::timestamptz, dropoff_eta),
                             cancelled_by = case when $2 = 'cancelled' then coalesce(cancelled_by, 'doordash') else cancelled_by end,
-                            cancel_reason = case when $2 = 'cancelled' then coalesce(cancel_reason, $8) else cancel_reason end, synced_at = now()
-                      where id = $1::bigint`, [entrega, avanza ? nuevo : null, e.dasher, e.seguimiento, e.referenciaSoporte, e.recogidaEstimada, e.entregaEstimada, e.motivoCancelacion]);
+                            cancel_reason = case when $2 = 'cancelled' then coalesce(cancel_reason, $8) else cancel_reason end,
+                            picked_up_at = coalesce(picked_up_at, case when accepted_at is not null then $9::timestamptz end), synced_at = now()
+                      where id = $1::bigint`, [entrega, avanza ? nuevo : null, e.dasher, e.seguimiento, e.referenciaSoporte, e.recogidaEstimada, e.entregaEstimada, e.motivoCancelacion, e.recogidaReal]);
     } catch (x) {
       if ((x as { hint?: string })?.hint !== "drive_estado") throw x;
       await c.query(`rollback to savepoint mover`);
