@@ -9,15 +9,16 @@ import { DESDE_CAJAS, PRECIO_CAJA, TRAE_CAJA, EMPAQUES, ESCALONES_MAX, empaqueTe
 import { cajasTexto, escalonesTexto, porUnaTexto, vieneTexto } from "@/lib/mayoreo-texto";
 import { diaTexto, franjaTexto, horaPared } from "@/lib/encargos-comun";
 import { opcionesTexto } from "@/lib/merc-texto";
+import { fechaEn } from "@/lib/zona";
 import { cajaCantidad, cajaDinero, confirmaPrecio, textoDeCentavos, usd as money, type EstadoConfirma } from "@/lib/dinero-comun";
 import { mayoreoCancelar, mayoreoFalto, mayoreoGuardarAjustes, mayoreoGuardarProducto, mayoreoMenos, mayoreoPaso } from "./acciones-mayoreo";
 import type { Ctx, Sec } from "./Panel";
 
-export type MayPanel = { tz?: string; hoy?: FilaMayoreo[]; det?: MayoreoVista | null; aj?: ReglasMayoreo | null; prods?: ProductoPanel[] };
+export type MayPanel = { tz: string; hoy?: FilaMayoreo[]; det?: MayoreoVista | null; aj?: ReglasMayoreo | null; prods?: ProductoPanel[] };
 
 const estadoL = (c: Ctx, e: string, modo: string) => { const { E2 } = c; return ({ espera: E2("POR CONTESTAR", "TO ANSWER"), menos: E2("ESPERA AL CLIENTE", "AWAITING CLIENT"), aceptado: E2("ACEPTADO", "ACCEPTED"), armando: E2("ARMANDO", "PACKING"), listo: E2("ARMADO", "PACKED"), camino: E2("EN CAMINO", "ON THE WAY"),
   entregado: modo === "delivery" ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP"), cancelado: E2("CANCELADO", "CANCELLED"), rechazado: E2("NO PUDISTE", "DECLINED"), vencido: E2("VENCIÓ", "EXPIRED") } as Record<string, string>)[e] ?? e; };
-const momento = (es: boolean, iso: string, timeZone?: string) => new Date(iso).toLocaleString(es ? "es-US" : "en-US", { timeZone, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "");
+const momento = (es: boolean, iso: string, tz: string | undefined) => fechaEn(iso, es, tz, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "");
 const horaL = (modo: string, h: string) => (modo === "delivery" ? franjaTexto(h) : horaPared(h));
 
 /* «Al por mayor» en Hoy: lo que espera respuesta, lo aceptado y lo entregado, por día. */

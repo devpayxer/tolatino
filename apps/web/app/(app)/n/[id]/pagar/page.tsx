@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -9,9 +8,10 @@ import { sinAceptarVigente } from "@/lib/legal";
 import { Pagar } from "./Pagar";
 import { llave } from "@/lib/llaves-proveedores";
 import { db } from "@/lib/db";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Finalizar pedido · To'Latino" };
+export const generateMetadata = titulo("Finalizar pedido · To'Latino", "Checkout · To'Latino");
 
 /* APP-NEG-CHECKOUT (prototipo ckVals, master 1f · pantalla 3): pickup o delivery, con tarjeta (si el negocio cobra con
    tarjeta) o en el local. Sin sesión → Entra y vuelve. */

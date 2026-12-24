@@ -1,7 +1,7 @@
 # Licencia · License
 
 _Pantallas: APP-NEG-LICENCIA (`/n/{negocio}/licencia`), tarjeta «¿Puede hacerlo por ley?» de la ficha, «Tus licencias» del panel y la cola «Licencias»
-del Super Admin. Trámites y profesionales (NEG-PRO). Versión: 5 nov 2026. Audiencia: vecino. Tema: explorar._
+del Super Admin. Trámites y profesionales (NEG-PRO). Versión: 23 dic 2026. Audiencia: vecino. Tema: explorar._
 
 ## Qué hace
 - **Para el vecino:** muestra lo que la licencia del negocio le permite hacer por ley, lo que no puede hacer, quién la
@@ -18,7 +18,7 @@ del Super Admin. Trámites y profesionales (NEG-PRO). Versión: 5 nov 2026. Audi
 | Estado | Lo que ve el vecino | En la tarjeta de la ficha, el chip y el filtro «Licencia verificada» | En el panel |
 |---|---|---|---|
 | En revisión | «POR VERIFICAR · TO’LATINO LA REVISA EN 72 H» | No cuenta | EN REVISIÓN |
-| Verificada | «VERIFICADA POR TO’LATINO · {fecha}», próxima revisión en 3 meses | Sí | VERIFICADA |
+| Verificada | «VERIFICADA POR TO’LATINO · *la fecha*», próxima revisión en 3 meses | Sí | VERIFICADA |
 | Vencida | «VENCIDA · TO’LATINO LA REVISA» | No | NO VERIFICADA |
 | No aparece | «NO SE PUDO VERIFICAR · PREGÚNTALE AL NEGOCIO» | No | NO VERIFICADA |
 | Quitada por el negocio | No sale | No | No sale (queda en el historial) |
@@ -34,8 +34,12 @@ tu caso no lo garantiza nadie.
 
 **¿Cada cuánto se revisa?** Cada 3 meses. En todas las categorías con licencia (Salud, Profesionales, Niños, Educación,
 Transporte, Fiestas, Noche, Iglesias, Bienes Raíces, Venta de Autos…) el barrido la devuelve sola a la cola «Licencias» 14 días
-antes de su fecha de revisión (y con prioridad si ya pasó; los 14 días se cambian en Sistema › Configuración). Nadie la marca
+antes de su fecha de revisión (y con prioridad si ya pasó; los 14 días los puede cambiar To'Latino). Nadie la marca
 vencida sin mirarla: el sello sigue mientras una persona la revisa en el registro oficial.
+
+## Ajustes del equipo
+<!-- solo-equipo -->
+Los 14 días de aviso antes de la revisión se cambian en Sistema › Configuración; la licencia vuelve a la cola «Licencias».
 
 ## English
 
@@ -53,7 +57,7 @@ vencida sin mirarla: el sello sigue mientras una persona la revisa en el registr
 | Status | What the neighbor sees | On the listing card, the chip and the «Verified license» filter | In the panel |
 |---|---|---|---|
 | In review | «PENDING · TO’LATINO CHECKS IT WITHIN 72 H» | Does not count | IN REVIEW |
-| Verified | «VERIFIED BY TO’LATINO · {date}», next review in 3 months | Yes | VERIFIED |
+| Verified | «VERIFIED BY TO’LATINO · *the date*», next review in 3 months | Yes | VERIFIED |
 | Expired | «EXPIRED · TO’LATINO IS CHECKING» | No | NOT VERIFIED |
 | Not found | «COULD NOT BE VERIFIED · ASK THE BUSINESS» | No | NOT VERIFIED |
 | Removed by the business | It does not show | No | It does not show (it stays in the history) |
@@ -68,5 +72,9 @@ keeps at least one license in the panel.
 
 **How often is it reviewed?** Every 3 months. In every category with licenses (Health, Professionals, Children, Education, Transportation, Parties,
 Nightlife, Churches, Real Estate, Car Sales…) the sweep sends it back to the «Licenses» queue on its own 14 days before its review date (and with priority if
-it already passed; the 14 days are changed in System › Configuration). Nobody marks it expired without looking at it: the badge stays while a person checks
+it already passed; To'Latino can change the 14 days). Nobody marks it expired without looking at it: the badge stays while a person checks
 it in the official registry.
+
+### Team settings
+<!-- solo-equipo -->
+The 14 days before the review are changed in System › Configuration; the license goes back to the «Licenses» queue.

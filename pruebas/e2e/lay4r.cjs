@@ -78,7 +78,8 @@ const PAYS = (n) => sql(`select string_agg(p.kind || case when p.kind = 'balance
   ok(LP(A1).startsWith('0:paid:app,1:paid:app,2:due') && PAYS(A1) === 'deposit:captured:6400:0,balance1:captured:6400:0', 'pago 1 cobrado en el acto');
   await det(A1); await clic(detalle(h).getByRole('button', { name: /Pagó en la tienda · \$64/ })); await h.getByText('Listo: pago anotado.').first().waitFor();
   ok(LP(A1).startsWith('0:paid:app,1:paid:app,2:waived:store,3:due'), 'pago 2: pagó en la tienda (sin cobro en la app)');
-  await h.screenshot({ path: OUT + 'l6-panel-plan-d.png', fullPage: true });
+  await h.screenshot({ path: OUT + 'l6-panel-plan-d.png', fullPage: true }); const tv = await detalle(h).innerText();
+  ok(/lo recoge al terminar de pagar/i.test(tv) && !/undefined|NaN|paga en la caja/.test(tv), 'panel: el plan vivo dice cuándo se recoge, sin día ni caja');
 
   // ── 4. Atrasado 15 días → la tienda cancela: lo abonado ($192) menos 10 % ($19.20); tarjeta $108.80 y la tienda $64 ──
   sql(`update layaway_payments set due_at = now() - interval '15 days' where seq = 3 and plan_id = (select lp.id from layaway_plans lp join operations o on o.id = lp.operation_id where o.number = '${A1}')`);
@@ -98,7 +99,10 @@ const PAYS = (n) => sql(`select string_agg(p.kind || case when p.kind = 'balance
   ok(PLAN(A2, 'lp.status') === 'paid' && await espera(m.getByText('LISTO PARA RECOGER')), 'pagó todo: listo para recoger');
   ok(sql(`select sum(amount_cents) from payments p join operations o on o.id = p.operation_id where o.number = '${A2}' and p.status = 'captured'`) === '32000', 'Σ pagos = total ($320), nunca más');
   ok(sql(`select count(*) from notifications where tpl = 'lay_listo' and ref_id = '${A2}'`) === '1', 'aviso: terminaste de pagar');
-  await det(A2); await clic(detalle(h).getByRole('button', { name: 'Lo recogió' })); await h.getByText('Listo: recogido.').first().waitFor();
+  // TIE-0 · El detalle decía «PASA undefined» y «en la caja» también en un plan ya pagado: la tienda podía cobrarlo otra vez.
+  await det(A2); const tp = await detalle(h).innerText();
+  ok(/pagado completo: no se cobra nada al entregarlo/i.test(tp) && /· plan de pagos/.test(tp) && !/undefined|NaN|en la caja/.test(tp), 'panel: el plan pagado no pide cobrar nada ni pinta un día que no tiene');
+  await clic(detalle(h).getByRole('button', { name: 'Lo recogió' })); await h.getByText('Listo: recogido.').first().waitFor();
   ok(O2(A2) === 'done', 'lo recogió');
 
   // ── 6. No lo tiene → se libera el abono ──

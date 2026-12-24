@@ -2,8 +2,7 @@
 
 _Pantallas: **Tu rango** (`/comunidad/rango`, desde la pastilla del rango arriba a la derecha o «Tu rango» en la navegación), **Tabla del Barrio**
 (`/comunidad/tabla`, tercera pestaña de la Comunidad), **el perfil de un vecino** (insignias), **la tarjeta de una reseña** («SARGENTO · 23 RESEÑAS»,
-«+15 PUNTOS») y **Mi cuenta › Invita vecinos** (`/cuenta/invitar`). Teléfono y escritorio. Solo con cuenta, salvo la tarjeta de reseña. Versión: 7 nov
-2026. Audiencia: vecino. Tema: comunidad._
+«+15 PUNTOS») y **Mi cuenta › Invita vecinos** (`/cuenta/invitar`). Teléfono y escritorio. Solo con cuenta, salvo la tarjeta de reseña. Versión: 23 dic 2026. Audiencia: vecino. Tema: comunidad._
 
 ## Qué hace
 - **Aquí nada se compra: los puntos salen de los votos de tus vecinos, nunca de estar conectado.**
@@ -38,7 +37,7 @@ _Pantallas: **Tu rango** (`/comunidad/rango`, desde la pastilla del rango arriba
 - **Tu rango** muestra: el número y el nombre, tus puntos (total y de hoy, «X DE 100 HOY»), lo que falta para el siguiente (puntos y la
   condición, por ejemplo «3 / 5 VOTOS + EN UNA PUBLICACIÓN»), lo que ya puedes hacer, la escalera completa, cómo se ganan los puntos, tus
   últimos movimientos (también lo que se restó o volvió) y tus insignias.
-- **Al subir** te llega el aviso «Subiste de rango · Ahora eres {rango}. Ya puedes: …».
+- **Al subir** te llega el aviso «Subiste de rango · Ahora eres *tu nuevo rango*. Ya puedes: …».
 - **Insignias:** Fundador (primeros 500 de tu ciudad), Mejor respuesta ×10, 50 recomendaciones votadas, **Top del mes** (los 3 primeros de
   la Tabla), Avisos de la ciudad y Moderación local (las da el equipo). Salen en tu perfil y en Tu rango.
 - **La Tabla del Barrio** (por ciudad): el mes en curso y el anterior; pestañas **General · Recomendaciones · Respuestas**; «Vas #N con X
@@ -47,8 +46,8 @@ _Pantallas: **Tu rango** (`/comunidad/rango`, desde la pastilla del rango arriba
   - El mes **se congela** el último día a medianoche (hora de tu ciudad). Hay 72 h para revisar trampas y **se cierra el día 3** (o antes, si
     lo cierra el equipo): los 3 primeros reciben la insignia «Top del mes» y el aviso; quien ya es Comandante toma la plaza de General.
   - Quien hizo trampa **no sale** (lo excluye el equipo con motivo y se le avisa; sus puntos y su rango siguen igual).
-  - La cuenta oficial «To'Latino {Ciudad}» **no gana puntos ni sale en la Tabla**.
-- **Invita vecinos:** tu código es tu nombre y tu número de vecino (por ejemplo **RAMON-12**); tu enlace es `/i/{código}`. Quien crea su
+  - La cuenta oficial «To'Latino *tu ciudad*» **no gana puntos ni sale en la Tabla**.
+- **Invita vecinos:** tu código es tu nombre y tu número de vecino (por ejemplo **RAMON-12**); tu enlace para invitar lleva ese mismo código. Quien crea su
   cuenta por tu enlace sale en «Tus invitados» (**SE UNIÓ**) y cuenta para Capitán cuando **participa** (publica, comenta, pide o reserva).
   **No hay premios en dinero.** No cuenta una cuenta tuya en tu mismo teléfono.
 
@@ -111,7 +110,7 @@ _Pantallas: **Tu rango** (`/comunidad/rango`, desde la pastilla del rango arriba
 - **Your rank** shows: the number and the name, your points (total and today's, "X OF 100 TODAY"), what is missing for the next one (points and
   the condition, for example "3 / 5 UPVOTES ON A POST"), what you can already do, the full ladder, how points are earned, your latest moves
   (including what was subtracted or came back) and your badges.
-- **When you move up** you get the notice "You moved up a rank · You are now {rank}. You can now: …".
+- **When you move up** you get the notice "You moved up a rank · You are now *your new rank*. You can now: …".
 - **Badges:** Founder (first 500 in your city), Best answer ×10, 50 recommendations voted, **Top of the month** (the first 3 on the Board), City
   notices and Local moderation (given by the team). They show on your profile and in Your rank.
 - **The Neighborhood Board** (per city): the current month and the previous one; tabs **Overall · Recommendations · Answers**; "You are #N with X
@@ -120,8 +119,8 @@ _Pantallas: **Tu rango** (`/comunidad/rango`, desde la pastilla del rango arriba
   - The month **freezes** on the last day at midnight (your city's time). There are 72 hours to review cheating and it **closes on day 3** (or
     earlier, if the team closes it): the first 3 get the "Top of the month" badge and the notice; whoever is already Commander takes the General seat.
   - Whoever cheated **does not appear** (the team excludes them with a reason and they are told; their points and rank stay the same).
-  - The official account "To'Latino {City}" **earns no points and does not appear on the Board**.
-- **Invite neighbors:** your code is your name and your neighbor number (for example **RAMON-12**); your link is `/i/{code}`. Whoever creates an
+  - The official account "To'Latino *your city*" **earns no points and does not appear on the Board**.
+- **Invite neighbors:** your code is your name and your neighbor number (for example **RAMON-12**); your invite link carries that same code. Whoever creates an
   account through your link shows in "Your invitees" (**JOINED**) and counts toward Captain once they **take part** (post, comment, order or
   book). **There are no cash rewards.** A second account of yours on your own phone does not count.
 

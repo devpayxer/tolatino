@@ -642,3 +642,68 @@ begin
 end $comida$;
 
 commit;
+
+begin;
+set local lock_timeout = '30s';
+set local statement_timeout = '120s';
+-- 23 dic (B-0) · Belleza de muestra: sus tarjetas decían «Desde $20» y al entrar no había ningún servicio (solo Barbería El Primo los tenía). Cada negocio de muestra llega hasta 6 servicios y
+-- 2 extras por subcategoría, de los sugeridos normales y sin edad mínima, con un precio de muestra que sale del tiempo que toman. La categoría sigue apagada: esto no la enciende. Repetible.
+do $bell$
+declare b record; t record; sec bigint; h bigint; cents int; tope int; n int;
+begin
+  if to_regprocedure('public.legal_entorno()') is null or legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas); el contenido de Belleza no corre aqui';
+  end if;
+  for b in select z.id, sc as sub, sb.name from businesses z cross join lateral unnest(z.subcategory_ids) sc join subcategories sb on sb.id = sc
+            join subcategory_profiles sp on sp.subcategory_id = sc and coalesce(sp.control, 'normal') = 'normal'
+            where z.is_demo and z.category_id = 'NEG-BELL' and z.status = 'active'
+              and not exists (select 1 from business_members m where m.business_id = z.id) order by z.id, sc loop
+    continue when exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.subcategory_id = b.sub);
+    sec := null; n := 0;
+    foreach tope in array array[6, 2] loop
+      for t in select pt.* from service_templates pt where pt.subcategory_id = b.sub and pt.module = 'svc' and pt.status = 'on' and pt.control = 'normal' and pt.age_min = 0
+                and (case when tope = 6 then pt.svc_kind in ('fijo', 'desde') and pt.duration_min is not null else pt.svc_kind = 'extra' end) order by pt.sort, pt.id limit tope loop
+        if sec is null then
+          insert into item_sections (business_id, module, name, sort)
+          values (b.id, 'svc', b.name, coalesce((select max(e.sort) + 1 from item_sections e where e.business_id = b.id and e.module = 'svc'), 0)) returning id into sec;
+        end if;
+        h := abs(hashtext(b.id || ':' || t.key)::bigint); n := n + 1;
+        cents := case when t.svc_kind = 'extra' then (1 + h % 4) * 500 else greatest(1000, (round(t.duration_min * (60 + h % 40) / 500.0) * 500)::int) end;
+        insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, sort, subcategory_id, template_id, is_extra)
+        values (b.id, 'svc', sec, t.name, t.descr, cents, t.duration_min, t.svc_kind = 'desde', t.svc_kind, coalesce(t.attrs, '{}'::jsonb), n, b.sub, t.id, t.svc_kind = 'extra');
+      end loop;
+    end loop;
+  end loop;
+  -- Sin nadie que atienda ni el módulo encendido, la página no enseña los servicios: dos personas inventadas por negocio, con el horario del local.
+  for b in select z.id from businesses z where z.is_demo and z.category_id = 'NEG-BELL' and z.status = 'active'
+              and exists (select 1 from items i where i.business_id = z.id and i.module = 'svc' and i.template_id is not null and i.removed_at is null)
+              and not exists (select 1 from business_members m where m.business_id = z.id) loop
+    h := abs(hashtext(b.id)::bigint);
+    insert into business_members (business_id, kind, display_name, status, show_on_page, takes_bookings, same_as_business_hours, sort)
+    select b.id, 'staff', (array['Yesenia Marte', 'Carolina Peña', 'Wendy Cabrera', 'Nathaly Ortiz', 'Yokasta Reyes', 'Rosanna Díaz', 'Melissa Then', 'Arelis Santos'])[1 + (h + k * 3) % 8], 'active', true, true, true, k
+      from generate_series(0, 1) k;
+    update businesses set modules_on = array(select distinct m from unnest(coalesce(modules_on, '{}'::text[]) || array['svc', 'citas', 'staff']) m) where id = b.id;
+  end loop;
+end $bell$;
+commit;
+
+begin;
+set local lock_timeout = '10s';
+-- 23 dic · «Panel en vivo y con sonido» (panel.en_vivo) encendido en el SANDBOX. En producción nace apagado (0568) y lo enciende una persona en Super Admin >
+-- Sistema > Interruptores. UNA sola vez: con un renglón de auditoría (de aquí o de una persona) no se toca, para no deshacer lo que alguien decidió.
+do $envivo$
+begin
+  if legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas)';
+  end if;
+  perform 1 from feature_flags where key = 'panel.en_vivo' and not enabled for update;
+  if not found or exists (select 1 from audit_entries where target_kind = 'feature_flag' and target_id = 'panel.en_vivo' and action = 'sistema.flag') then
+    return;
+  end if;
+  update feature_flags set enabled = true, updated_at = now(), updated_by = null where key = 'panel.en_vivo';
+  insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, before, after, reason)
+  values ('system', null, 'sistema.flag', 'feature_flag', 'panel.en_vivo', '{"encendido":"no","alcance":"todas las ciudades"}', '{"encendido":"sí","alcance":"todas las ciudades"}',
+    'Encendido en el sandbox para probar el aviso y el sonido de los pedidos (23 dic)');
+end $envivo$;
+
+commit;
