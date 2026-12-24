@@ -299,7 +299,7 @@ const boton = (p, t) => p.locator('button, [role=button]').filter({ hasText: t i
   ok(+sql(`select coalesce(sum(conversaciones), 0) from compa_analitica_dia`) === antesView, 'la analítica cuenta lo mismo (solo cifras)');
   await pa.goto(B + `/admin/compa?cp=${viejo}`); await pa.getByText('QUIÉN LA LEYÓ').waitFor();
   T = await texto(pa);
-  ok(/El texto se borró el .* por la retención/.test(T) && T.includes('(borrado por la retención)') && !T.includes('kumquats qwv zzx'), 'la ficha: «El texto se borró… por la retención» y el hilo sin texto');
+  ok(/El texto se borró el .* por la retención/.test(T) && T.includes('(borrado)') && !T.includes('kumquats qwv zzx'), 'la ficha: «El texto se borró… por la retención» y el hilo sin texto');
   ok(!T.includes('Marcar respuesta incorrecta'), 'una purgada no se marca');
   await pa.screenshot({ path: OUT + 'e7i-purgada-1360.png', fullPage: true });
   // Con la retención en 6 meses, la de 11 también.

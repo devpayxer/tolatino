@@ -32,8 +32,13 @@ export function compaCrisisYEsIA({ readFileSync, existsSync, falla, sinComent })
     const M = cargar(readFileSync(CR, "utf8"), () => ({ LINEA988: { es: "988", en: "988" } }));
     for (const v of SI) if (!M.esCrisisCompa(v)) falla(G, CR, 0, `no reconoce la crisis «${v}»`);
     for (const v of NO) if (M.esCrisisCompa(v)) falla(G, CR, 0, `toma por crisis «${v}»`);
-    if (M.CRISIS_CADA_H !== 12) falla(G, CR, 0, "la línea de crisis se repite una vez por hilo cada 12 horas");
+    if (!(M.CRISIS_CANAL_DIA >= 10)) falla(G, CR, 0, "por WhatsApp/SMS la línea sale al menos 10 veces al día antes del freno contra el abuso");
   } catch (e) { falla(G, CR, 0, `no pude probar esCrisisCompa(): ${String(e.message).slice(0, 80)}`); }
+  // Cada vez que lo escribe (24 dic: la segunda vez seguía al modelo y contestaba con un artículo cualquiera): en la app nada la salta por «ya dicha».
+  const ca = cuerpoFn(c, "crisisApp"), eh = cuerpoFn(c, "crisisEnHilo");
+  if (/TEXTO_CRISIS\.es|return null|numero === null/.test(ca) || !/\breturn crisisApp\(/.test(cuerpoFn(c, "turno")) || !/return \{ \.\.\.\(await crisisApp\(/.test(cuerpoFn(c, "turnoPanel")) || /TEXTO_CRISIS|chat_messages/.test(eh) || !/historial: null, ctx, crisis \}\)/.test(cuerpoFn(c, "probarAuto")))
+    falla(G, C, 0, "la línea del 988 sale CADA vez que alguien habla de hacerse daño; la segunda nunca sigue al modelo");
+  if (!/if \(f\?\.si\) return \{ result: "limite" \};/.test(k)) falla(G, K, 0, "lo que frena el tope de abuso no sigue al modelo");
   // (2) El orden en cada uso.
   const antes = (fn, que, ...luego) => {
     const b = cuerpoFn(c, fn), i = b.indexOf(que);

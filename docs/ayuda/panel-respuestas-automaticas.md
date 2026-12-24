@@ -45,7 +45,7 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Un cliente escribe que quiere hacerse daño | El Compa contesta enseguida con la línea **988** (y **911** si hay peligro), aunque estés abierto, sin Pro, al tope o El Compa esté en pausa, y te pasa el mensaje. Solo si tienes encendidas las respuestas automáticas. Una vez por conversación cada 12 horas. |
+| Un cliente escribe que quiere hacerse daño | El Compa contesta enseguida con la línea **988** (y **911** si hay peligro), aunque estés abierto, sin Pro, al tope o El Compa esté en pausa, y te pasa el mensaje. Solo si tienes encendidas las respuestas automáticas. Cada vez que lo escriba. |
 | Tocas Sugerir respuesta en un mensaje así | El borrador es la línea 988 y ves una nota para ti. Contesta con calma; si hay peligro, que llamen al 911. |
 | Tu negocio está abierto | El Compa no contesta: contestas tú. |
 | El cliente pregunta el horario, la dirección, el menú o cómo pedir | Contesta con tu página. |
@@ -115,7 +115,7 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| A customer writes that they want to hurt themselves | El Compa replies right away with the **988** line (and **911** if there is danger), even if you are open, without Pro, at a cap or El Compa is paused, and passes you the message. Only if you have auto-replies turned on. Once per conversation every 12 hours. |
+| A customer writes that they want to hurt themselves | El Compa replies right away with the **988** line (and **911** if there is danger), even if you are open, without Pro, at a cap or El Compa is paused, and passes you the message. Only if you have auto-replies turned on. Every time they write it. |
 | You tap Suggest a reply on a message like that | The draft is the 988 line and you see a note for you. Reply calmly; if there is danger, they should call 911. |
 | Your business is open | El Compa does not reply: you do. |
 | The customer asks about hours, address, menu or how to order | It replies with your page. |

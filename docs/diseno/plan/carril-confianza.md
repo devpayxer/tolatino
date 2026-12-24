@@ -105,7 +105,7 @@ si el negocio ya está cerrado o la propiedad ya no está, el caso lo dice. Al d
 
 **4 · El Compa.** La lista de la Comunidad trae palabras que en una barbería o en una tienda no son una crisis («cortarme», «matarme de risa»): El Compa usa frases propias, con sus pruebas de lo que NO es, y
 un mínimo fijo en el código si la base no contesta. Va en una función propia antes de la de emergencia. Se salta los topes de la persona, del hilo y el apagado de El Compa en la app; **no** se salta STOP ni un
-canal apagado. Una vez por hilo cada 12 horas, para no repetirse. La marca «El Compa, IA:» va solo en lo que escribe El Compa: nunca en lo que escribe una persona del equipo ni en STOP/START; se suma antes
+canal apagado. Cada vez que lo escribe (corregido el 24 dic: antes era una vez por hilo cada 12 horas y la segunda seguía al modelo); por WhatsApp y SMS, tras 10 en un día, una por hora. La marca «El Compa, IA:» va solo en lo que escribe El Compa: nunca en lo que escribe una persona del equipo ni en STOP/START; se suma antes
 de recortar el SMS y no se repite con la presentación.
 
 ## 6 · La fecha de la licencia es obligatoria (1235)

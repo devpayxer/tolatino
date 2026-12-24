@@ -29,8 +29,8 @@ export async function compaCuando(negocio: string, hilo: string | null, userId: 
 }
 
 /* Crisis: El Compa contesta ya, aunque esté apagado, al tope o el negocio abierto (lib/compa/crisis.ts). */
-export async function compaCrisis(negocio: string, hilo: string | null, texto: string): Promise<boolean> {
-  return (await import("./conversacion")).crisisEnHilo(negocio, hilo, texto);
+export async function compaCrisis(negocio: string, texto: string): Promise<boolean> {
+  return (await import("./conversacion")).crisisEnHilo(negocio, texto);
 }
 
 /* El turno, aparte (lo llama after() de la acción del cliente; si el proceso se cae, el barrido lo retoma). Nunca lanza. */

@@ -171,7 +171,7 @@ export async function enviarCliente(userId: string, negocio: string, texto: unkn
   // tope, límites). Cualquier falla = no: todo sigue como antes.
   // 9n-7 · Con «Si no contestas en N min» o «Siempre, al instante» El Compa también contesta con el negocio abierto: el servidor decide el CUÁNDO.
   const compa = await (await import("./compa/respuesta-auto")).compaCuando(b.id, previo.rows[0]?.id ?? null, userId).catch(() => null);
-  const crisis = await (await import("./compa/respuesta-auto")).compaCrisis(b.id, previo.rows[0]?.id ?? null, L.t).catch(() => false);
+  const crisis = await (await import("./compa/respuesta-auto")).compaCrisis(b.id, L.t).catch(() => false);
   const yo = (await db().query<{ nombre: string | null; lang: string }>(`select nullif(trim(coalesce(first_name, '') || ' ' || left(coalesce(last_name, ''), 1)), '') as nombre, coalesce(lang, 'es') as lang from users where id = $1`, [userId])).rows[0];
   // 9t · El idioma del texto (para «Ver traducción»), ANTES de abrir la transacción: enviar nunca espera al traductor con la base tomada.
   const lang = L.t ? idiomaTexto(await detectarIdioma(L.t), yo?.lang) : null;

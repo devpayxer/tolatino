@@ -2,12 +2,12 @@ import "server-only";
 import { LINEA988 } from "../moderacion-comun";
 
 /* Crisis (carril Confianza §4): quien escribe que quiere hacerse daño recibe la línea del 988 (y el 911 si hay peligro ahora) ANTES de la
-   emergencia, del modelo, de los topes de la persona y del hilo y del apagado de El Compa; una vez por hilo cada 12 horas. STOP y un canal
-   apagado se respetan. Frases PROPIAS y fijas en el código (no dependen de la base): la lista de la Comunidad (mod_terms) trae «cortarme» y
+   emergencia, del modelo, de los topes de la persona y del hilo y del apagado de El Compa. CADA vez que lo escribe: quien insiste es quien más la necesita, y ese mensaje nunca sigue al
+   modelo. STOP y un canal apagado se respetan. Por WhatsApp y SMS, donde cada envío cuesta, tras CRISIS_CANAL_DIA en 24 horas al mismo teléfono sale una por hora. Frases PROPIAS y fijas en el código (no dependen de la base): la lista de la Comunidad (mod_terms) trae «cortarme» y
    «matarme», que en una barbería no son una crisis. Ante la duda entre una broma y una crisis, el 988; las bromas conocidas quedan fuera.
    Guardián compaCrisisYEsIA; prueba pruebas/e2e/compa-crisis.cjs. */
 export const TEXTO_CRISIS = LINEA988;
-export const CRISIS_CADA_H = 12;
+export const CRISIS_CANAL_DIA = 10;
 
 // Sobre el texto sin acentos y en minúsculas (la «ñ» queda como «n»).
 const BROMA = "(?! (de (la |el |tanta |tanto |puro |pura )?(risa|hambre|sueno|pena|verguenza|calor|frio|aburrimiento|ganas|envidia|amor|emocion|gusto|felicidad|cansancio|sed|ternura)\\b))";

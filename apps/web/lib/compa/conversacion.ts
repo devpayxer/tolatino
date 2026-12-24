@@ -5,7 +5,7 @@ import { valor, valores } from "../config";
 import { db, tx } from "../db";
 import { ponerRespuestaFija } from "../mensajes";
 import { proponer, validarAccion, type Propuesta } from "./acciones";
-import { CRISIS_CADA_H, esCrisisCompa, TEXTO_CRISIS } from "./crisis";
+import { esCrisisCompa, TEXTO_CRISIS } from "./crisis";
 import { articulo, audienciasDe, titulosVisibles, trozosCompa, type Audiencia } from "./ayuda-indice";
 import { contextoCopiloto } from "./contexto-copiloto";
 import { contextoNegocio, TEMAS, type ContextoNegocio, type Tema } from "./contexto-negocio";
@@ -92,16 +92,14 @@ async function anotarNoSupo(c: import("pg").PoolClient, x: { conv: number; ciuda
 }
 
 /* Crisis en la app (lib/compa/crisis.ts): antes de todo (apagado, topes de la persona y de la conversación, emergencia y modelo). Guarda la pregunta
-   tapada y la línea del 988 en la conversación abierta, o en una nueva. null = esa conversación ya la dijo hace poco: sigue el camino de siempre. */
-async function crisisApp(q: { userId: string }, x: { uso: "neighbor" | "owner"; canal: Canal; superficie: string; ciudad: string; negocio: string | null; conversacion?: string | null; lang: Lang; texto: string }): Promise<TurnoOk | null> {
+   tapada y la línea del 988 en la conversación abierta, o en una nueva. Cada vez: nunca sigue al modelo. */
+async function crisisApp(q: { userId: string }, x: { uso: "neighbor" | "owner"; canal: Canal; superficie: string; ciudad: string; negocio: string | null; conversacion?: string | null; lang: Lang; texto: string }): Promise<TurnoOk> {
   const t = tapar(x.texto), linea = TEXTO_CRISIS[x.lang], ciudad = x.ciudad;
-  const numero = await txAcceso({ usuario: q.userId }, async (c): Promise<string | null> => {
+  const numero = await txAcceso({ usuario: q.userId }, async (c): Promise<string> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`compa:${q.userId}`]);
     let conv = NUM_CP.test(String(x.conversacion ?? "")) ? (await c.query<{ id: number; number: string }>(
       `select id::int, number from compa_conversations where number = $1 and user_id = $2 and use = $3 and closed_at is null and ($4::text is null or business_id = $4) for update`,
       [x.conversacion, q.userId, x.uso, x.uso === "owner" ? x.negocio : null])).rows[0] : undefined;
-    if (conv && (await c.query(`select 1 from compa_messages where conversation_id = $1 and sender = 'compa' and at > now() - make_interval(hours => $2::int) and (position($3 in text) > 0 or position($4 in text) > 0)`,
-      [conv.id, CRISIS_CADA_H, TEXTO_CRISIS.es, TEXTO_CRISIS.en])).rowCount) return null;
     conv ??= (await c.query<{ id: number; number: string }>(
       `insert into compa_conversations (number, use, channel, surface, user_id, city_id, lang, business_id) values ('CP-' || nextval('compa_conversation_seq'), $1, $2, $3, $4, $5, $6, $7) returning id::int, number`,
       [x.uso, x.canal, x.superficie, q.userId, x.ciudad, x.lang, x.negocio])).rows[0]!;
@@ -110,7 +108,7 @@ async function crisisApp(q: { userId: string }, x: { uso: "neighbor" | "owner"; 
     return conv.number;
   });
   // Como en la emergencia: tipo «emergencia», con «Con una persona» a la vista en la pantalla.
-  return numero === null ? null : { ok: true, conversacion: numero, motor: "reglas", texto: linea, tipo: "emergencia", fuente: null, fuenteCuenta: false, chips: [], accion: null, persona: null, aviso: t.tapado ? AVISO_TAPADO : null, porque: "crisis" };
+  return { ok: true, conversacion: numero, motor: "reglas", texto: linea, tipo: "emergencia", fuente: null, fuenteCuenta: false, chips: [], accion: null, persona: null, aviso: t.tapado ? AVISO_TAPADO : null, porque: "crisis" };
 }
 
 export async function turno(q: { userId: string }, x: { conversacion?: string | null; texto: string; uso: Uso; canal: Canal; superficie: "support_page" | "help_sheet" | "channel"; lang: Lang; operacion?: string | null;
@@ -121,8 +119,7 @@ export async function turno(q: { userId: string }, x: { conversacion?: string | 
   if (crudo.length < 2) return { ok: false, msg: { es: "Escribe tu pregunta.", en: "Write your question." } };
   if (esCrisisCompa(crudo)) {
     const suya = (await db().query<{ c: string }>(`select coalesce(home_city_id, 'hzl') as c from users where id = $1`, [q.userId])).rows[0]?.c ?? "hzl";
-    const r = await crisisApp(q, { uso: "neighbor", canal: x.canal, superficie: x.superficie, ciudad: suya, negocio: null, conversacion: x.conversacion, lang, texto: crudo });
-    if (r) return r;
+    return crisisApp(q, { uso: "neighbor", canal: x.canal, superficie: x.superficie, ciudad: suya, negocio: null, conversacion: x.conversacion, lang, texto: crudo });
   }
   // 7d · La hoja de una operación: la operación tiene que ser de ESTA persona (y no sensible); si no, no existe.
   const op = x.operacion ? await opVecino(q.userId, String(x.operacion)) : null;
@@ -450,8 +447,7 @@ export async function turnoPanel(q: { userId: string }, x: { negocio: string; co
   if (crudo.length < 2) return { ok: false, msg: { es: "Escribe tu pregunta.", en: "Write your question." } };
   const ciudad = ctx.negocio.ciudad, negocio = ctx.negocio.id;
   if (!x.persona && esCrisisCompa(crudo)) {
-    const r = await crisisApp(q, { uso: "owner", canal: "app", superficie: "panel", ciudad, negocio, conversacion: x.conversacion, lang, texto: crudo });
-    if (r) return { ...r, etiqueta: null };
+    return { ...(await crisisApp(q, { uso: "owner", canal: "app", superficie: "panel", ciudad, negocio, conversacion: x.conversacion, lang, texto: crudo })), etiqueta: null };
   }
   const d = await disponible({ uso: "owner", canal: "app", ciudad, negocio });
   if (!d.ok || (await alTope())) return { ok: false, apagado: true, msg: LINEAS.panelApagado };
@@ -664,14 +660,12 @@ export const MODOS_AUTO = ["closed", "no_reply_10m", "always"] as const;
 export type ModoAuto = (typeof MODOS_AUTO)[number];
 /* 9n-7 · ¿Contesta El Compa este mensaje y cuándo? «ahora» (fuera de tu horario o siempre) o «espera» (si nadie del negocio contesta en
    compa_auto_espera_min). null = no contesta (Mensajes sigue como siempre, con la fija si la tiene). */
-/* Crisis en el hilo de un negocio: solo donde el negocio tiene encendidas sus respuestas de El Compa, y si el hilo no dijo ya la línea. */
-export async function crisisEnHilo(negocio: string, hilo: string | null, texto: string): Promise<boolean> {
+/* Crisis en el hilo de un negocio: solo donde el negocio tiene encendidas sus respuestas de El Compa. Cada vez que lo escribe. */
+export async function crisisEnHilo(negocio: string, texto: string): Promise<boolean> {
   // Doctores y Medicina: El Compa no lee ni escribe en esos mensajes, tampoco esto (interruptores.ts).
   if (!esCrisisCompa(texto) || (await sinCompaEnMensajes(negocio))) return false;
   return !!(await qAcceso<{ si: boolean }>({ sistema: "compa-auto" },
-    `select (s.enabled and b.status = 'active' and not exists (select 1 from chat_messages m where m.thread_id = $2::bigint and m.compa and m.created_at > now() - make_interval(hours => $3::int)
-              and (position($4 in m.body) > 0 or position($5 in m.body) > 0))) as si
-       from businesses b join compa_business_settings s on s.business_id = b.id where b.id = $1`, [negocio, hilo, CRISIS_CADA_H, TEXTO_CRISIS.es, TEXTO_CRISIS.en])).rows[0]?.si;
+    `select (s.enabled and b.status = 'active') as si from businesses b join compa_business_settings s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0]?.si;
 }
 export async function cuandoContesta(negocio: string, hilo: string | null, userId: string): Promise<"ahora" | "espera" | null> {
   // Lectura barata primero (la mayoría de los negocios no lo tiene encendido): solo entonces la decisión completa.
@@ -705,7 +699,7 @@ export async function respuestaAuto(q: { userId: string | null }, x: { borrador:
   const lang = x.lang, N = x.negocio.nombre;
   const pasar = (l: Bi, porque: string): Auto => (x.borrador ? { texto: LINEAS_AUTO.borradorRevisar[lang], pasar: false, motor: "reglas", fuente: null, porque: `borrador:${porque}` }
     : { texto: l[lang], pasar: true, motor: "reglas", fuente: null, porque });
-  // Crisis: la línea del 988 antes que nada (quien llama ya miró que el hilo no la haya dicho hace poco).
+  // Crisis: la línea del 988 antes que nada.
   if (x.crisis) return crisisAuto(N, lang, x.borrador);
   // ── Lo que decide el servidor antes del modelo ──
   const det = detectar(x.ultimo);
@@ -794,8 +788,8 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
   const iUlt = M.map((m) => m.sender !== "user").lastIndexOf(true), pendientes = M.slice(iUlt + 1).filter((m) => m.sender === "user");
   if (!pendientes.length) { await qAcceso({ sistema: "compa-auto" }, `update chat_threads set compa_pending_until = null where id = $1`, [t.id]); return "nada"; }
   const hasta = pendientes[pendientes.length - 1]!.id;
-  // Crisis: se contesta aunque El Compa esté apagado, al tope o al límite del hilo (una vez cada 12 horas).
-  const crisis = await crisisEnHilo(t.negocio, t.id, pendientes.map((m) => m.body).join("\n"));
+  // Crisis: se contesta aunque El Compa esté apagado, al tope o al límite del hilo, cada vez.
+  const crisis = await crisisEnHilo(t.negocio, pendientes.map((m) => m.body).join("\n"));
   // ¿Sigue tocando a El Compa? (se pudo apagar o llegar al tope entre el mensaje y ahora; el negocio pudo abrir).
   if (!crisis && !(await debeContestarAuto(t.negocio, t.id, t.cliente).catch(() => false))) return comoAntes(t, "ya_no");
   const [lim, seguidas, aj] = await Promise.all([
@@ -974,9 +968,7 @@ export async function probarAuto(q: { userId: string }, x: { negocio: string; te
   const ctx = await contextoNegocio(negocio, lang, aj.temas, aj.nota);
   if (!ctx) return { ok: false, msg: NO_NEG };
   const primera = !(await qAcceso({ usuario: q.userId }, `select 1 from compa_messages where conversation_id = $1 and sender = 'compa'`, [conv.id])).rowCount;
-  const dicha = crisis && !!(await qAcceso({ usuario: q.userId }, `select 1 from compa_messages where conversation_id = $1 and sender = 'compa' and at > now() - make_interval(hours => $2::int) and (position($3 in text) > 0 or position($4 in text) > 0)`,
-    [conv.id, CRISIS_CADA_H, TEXTO_CRISIS.es, TEXTO_CRISIS.en])).rowCount;
-  const a = await respuestaAuto(q, { borrador: false, convId: conv.id, ciudad, negocio: { id: negocio, nombre: b.nombre }, lang, ultimo: t.texto, historial: null, ctx, crisis: crisis && !dicha });
+  const a = await respuestaAuto(q, { borrador: false, convId: conv.id, ciudad, negocio: { id: negocio, nombre: b.nombre }, lang, ultimo: t.texto, historial: null, ctx, crisis });
   if ("off" in a) return { ok: false, apagado: true, msg: { es: "El Compa no está contestando ahora. Mientras tanto, tus clientes reciben tu respuesta de siempre.", en: "El Compa is not replying right now. Meanwhile, your clients get your usual reply." } };
   const texto = `${primera ? `${LINEAS_AUTO.presentacion(b.nombre)[lang]} ` : ""}${a.texto}`.slice(0, 1000), label = etiquetaAuto(a, b.nombre, lang === "es");
   await qAcceso({ usuario: q.userId }, `insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine) values ($1, $2, 'compa', $3, $4, $5, '{}', $6)`,

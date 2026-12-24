@@ -81,6 +81,7 @@ const espera = async (f, ms = 8000) => { const t = Date.now(); while (Date.now()
   await ad.reload(); await ad.waitForLoadState('networkidle');
   await clic(ad.getByRole('button', { name: 'Verificar', exact: true }));
   await clic(ad.getByText('Coincide con el registro oficial', { exact: true }));
+  await (await visEspera(ad.getByPlaceholder('MM/DD/AAAA'))).pressSequentially(sql(`select to_char(now() + interval '300 days', 'MMDDYYYY')`)); // 23 dic · verificar pide la fecha de vencimiento
   await clic(ad.getByRole('button', { name: /^(Confirmar|Verificar)/ }).last());
   ok(await espera(() => /(^|[{,])lic([,}]|$)/.test(fv()) && tj().eta?.es === 'Quedan 3 cupos · 2 a 5 años'), 'verificada otra vez → vuelve «con licencia» y los cupos');
 

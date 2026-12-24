@@ -8,7 +8,10 @@ const CR = `${L}/compa/crisis.ts`, C = `${L}/compa/conversacion.ts`, K = `${L}/c
 const casos = [
   [G, CR, '  "\\\\bsuicid", "\\\\bautolesion",', '  "\\\\bautolesion",', 'no reconoce la crisis'],
   [G, CR, '"\\\\bkill(ing)? myself\\\\b', '"\\\\bkill(ing)? me\\\\b', 'toma por crisis'],
-  [G, CR, 'export const CRISIS_CADA_H = 12;', 'export const CRISIS_CADA_H = 1;', 'cada 12 horas'],
+  [G, CR, 'export const CRISIS_CANAL_DIA = 10;', 'export const CRISIS_CANAL_DIA = 1;', 'al menos 10 veces al día'],
+  [G, C, '    return crisisApp(q, {', '    const r = await crisisApp(q, {', 'sale CADA vez'],
+  [G, C, "`select (s.enabled and b.status = 'active') as si from businesses b join", "`select (s.enabled and not exists (select 1 from chat_messages)) as si from businesses b join", 'sale CADA vez'],
+  [G, K, 'if (f?.si) return { result: "limite" };', '', 'no sigue al modelo'],
   [G, MC, 'call or text 988 (Spanish available)', 'call a line (Spanish available)', 'no dice 988'],
   [G, C, '  if (esCrisisCompa(crudo)) {', '  if (esCrisisCompa(crudo) && false) {', 'turno: la crisis va antes'],
   [G, C, '  if (!x.persona && esCrisisCompa(crudo)) {', '  if (false) {', 'turnoPanel: la crisis va antes'],

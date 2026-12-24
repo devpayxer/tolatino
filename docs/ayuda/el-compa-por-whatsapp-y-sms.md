@@ -40,7 +40,7 @@ Audiencia: vecino. Tema: cuenta._
 - **Dinero o algo de seguridad:** pasa tu caso a una persona del equipo (te dice el número TK-…). Si es cambiar tu teléfono, tu ciudad o tu
   privacidad, te manda un enlace de un uso para abrir Mi cuenta. Si es una emergencia, llama al 911.
 - **Escribes que quieres hacerte daño:** te contesta la línea **988** (llamar o escribir) y **911** si hay peligro ahora, aunque no tengas cuenta,
-  no lo hayas encendido, hayas llegado al límite del día o El Compa esté apagado. Una vez cada 12 horas. No se salta un **STOP** ni un canal apagado.
+  no lo hayas encendido, hayas llegado al límite del día o El Compa esté apagado. Cada vez que lo escribas; si son más de 10 en un día, una por hora. No se salta un **STOP** ni un canal apagado.
 - **STOP:** deja de mandarte mensajes al instante por el canal y el número al que lo enviaste (SMS o WhatsApp), y queda anotado. Si lo envías por
   SMS al número de To'Latino, también paran los avisos por SMS de To'Latino. Con **START** vuelve. Mientras estás de baja no te contesta nada.
 - **Escribiste muchos mensajes en un día:** te avisa una vez que llegaste al límite y sigue en la app.
@@ -96,7 +96,7 @@ Audiencia: vecino. Tema: cuenta._
 - **Money or something about safety:** it passes your case to a person on the team (it tells you the number TK-…). If it is changing your phone,
   your city or your privacy, it sends you a one-use link to open My account. If it is an emergency, call 911.
 - **You write that you want to hurt yourself:** it replies with the **988** line (call or text) and **911** if there is danger right now, even if you
-  have no account, did not turn it on, reached the day's limit or El Compa is off. Once every 12 hours. It never overrides a **STOP** or a channel that is off.
+  have no account, did not turn it on, reached the day's limit or El Compa is off. Every time you write it; after more than 10 in a day, once an hour. It never overrides a **STOP** or a channel that is off.
 - **STOP:** it immediately stops sending you messages on the channel and number you sent it to (SMS or WhatsApp), and it is recorded. If you send it
   by SMS to To'Latino's number, To'Latino's SMS notices stop too. With **START** it comes back. While you are opted out it does not reply to
   anything.

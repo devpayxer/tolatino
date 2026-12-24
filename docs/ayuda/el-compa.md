@@ -37,7 +37,7 @@ abajo) y escritorio (panel a la derecha). Versión: 10 nov 2026. Audiencia: veci
 | Preguntas por los datos de otra persona | «No tengo ese dato»: El Compa solo ve lo tuyo. |
 | Tienes varias solicitudes y no dices cuál, o dices una que no es tuya | El Compa te pregunta cuál (con el negocio y la fecha); si es de otra persona, no prepara nada. |
 | Escribes una tarjeta, tu seguro social, tu número de inmigración, un código o una contraseña | Tapamos lo que reconocemos y ves «No compartas eso aquí. Nunca te lo pedimos.»; no los escribas. |
-| Escribes que quieres hacerte daño | Antes que nada te dice que llames o escribas al **988** (en español también) y, si hay peligro ahora, al **911**. Lo dice aunque El Compa esté apagado, en pausa o hayas llegado a un límite; una vez por conversación cada 12 horas. |
+| Escribes que quieres hacerte daño | Antes que nada te dice que llames o escribas al **988** (en español también) y, si hay peligro ahora, al **911**. Lo dice aunque El Compa esté apagado, en pausa o hayas llegado a un límite, y cada vez que lo escribas. |
 | Es dinero o seguridad | No lo resuelve El Compa: pasa a una persona con el resumen. Cambiar tu teléfono, tu ciudad o tu privacidad te abre Mi cuenta. |
 | Escribes muchos mensajes seguidos | Te pide esperar y te ofrece «Con una persona». |
 | El Compa está apagado o en pausa | La Ayuda abre directo el formulario de siempre y Soporte dice «Escríbenos». |
@@ -91,7 +91,7 @@ abajo) y escritorio (panel a la derecha). Versión: 10 nov 2026. Audiencia: veci
 | You ask about another person's data | «I don't have that information»: El Compa only sees what is yours. |
 | You have several requests and don't say which, or you name one that isn't yours | El Compa asks which one (with the business and the date); if it belongs to someone else, it prepares nothing. |
 | You write a card, your social security number, your immigration number, a code or a password | We cover what we recognize and you see «Don't share that here. We never ask for it.»; do not type them. |
-| You write that you want to hurt yourself | Before anything else it tells you to call or text **988** (Spanish available) and, if there is danger right now, **911**. It says so even if El Compa is off, paused or you reached a limit; once per conversation every 12 hours. |
+| You write that you want to hurt yourself | Before anything else it tells you to call or text **988** (Spanish available) and, if there is danger right now, **911**. It says so even if El Compa is off, paused or you reached a limit, and every time you write it. |
 | It is money or safety | El Compa does not resolve it: it goes to a person with the summary. Changing your phone, your city or your privacy opens My account. |
 | You write many messages in a row | It asks you to wait and offers «Talk to a person». |
 | El Compa is off or paused | Help opens the usual form directly and Support says «Write to us». |

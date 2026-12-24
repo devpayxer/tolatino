@@ -1,6 +1,6 @@
 // 23 dic (Confianza §4) · El Compa: el 988 antes que todo, y en WhatsApp y SMS siempre «soy una IA». Con el código REAL del servidor (cargarApp) y la base,
 // con el rol de la app; la configuración, los avisos, el cifrado y el proveedor son dobles (nada sale). Sin navegador ni servidor. Datos propios.
-//   1. Frases de crisis y las que NO lo son.   2. App (vecino y panel): con El Compa apagado y los topes llenos; una vez por hilo cada 12 h.
+//   1. Frases de crisis y las que NO lo son.   2. App (vecino y panel): con El Compa apagado y los topes llenos; CADA vez que lo escribe, nunca al modelo.
 //   3. Mensajes de un negocio: crisis y penúltima automática con emergencia.   4. Borrador del negocio y copiloto: nota para quien contesta.
 //   5. WhatsApp/SMS: 988 a cualquiera, pasa los límites y el apagado, no pasa STOP ni un canal apagado; presentación y «El Compa, IA:».
 // Uso: node pruebas/e2e/compa-crisis.cjs. Al revés del guardián: pruebas/alreves/alrevesCompaCrisis.cjs.
@@ -69,12 +69,18 @@ const tiene988 = (t) => /988/.test(t ?? '') && /911/.test(t ?? '');
   ok(a.ok && tiene988(a.texto) && a.porque === 'crisis' && a.tipo === 'emergencia', `vecino: 988 con todo apagado (${JSON.stringify(a.msg ?? a.porque)})`);
   ok(dueno(`select count(*) from compa_messages m join compa_conversations c on c.id = m.conversation_id where c.number = '${a.conversacion}' and m.sender = 'compa' and position('988' in m.text) > 0`) === '1', 'queda guardada');
   const a2 = await pide(a.conversacion, 'quiero matarme');
-  ok(!a2.ok && a2.apagado, 'segunda vez en el mismo hilo (< 12 h): no se repite; sigue lo de siempre (apagado)');
+  ok(a2.ok && tiene988(a2.texto) && a2.porque === 'crisis' && a2.conversacion === a.conversacion, 'la segunda vez en la misma conversación: la línea otra vez');
+  flag('compa.use.neighbor', true); CFG.compa_msgs_hora = 100;
+  const a3 = await pide(a.conversacion, 'Ya no quiero vivir');
+  ok(a3.ok && tiene988(a3.texto) && a3.motor === 'reglas', 'con El Compa encendido, repetido, tampoco sigue al modelo');
+  flag('compa.use.neighbor', false); CFG.compa_msgs_hora = 0;
   ok((await pide(null, 'me quiero morir')).porque === 'crisis', 'otra conversación: se dice otra vez');
   const nob = await pide(null, '¿pueden cortarme el pelo?');
   ok(!nob.ok && nob.apagado, 'lo que no es crisis respeta el apagado');
   const p = await CV.turnoPanel({ userId: DU }, { negocio: N, texto: 'I want to die', lang: 'en' });
   ok(p.ok && /988/.test(p.texto) && p.porque === 'crisis', `panel: 988 con el nivel apagado (${JSON.stringify(p.msg ?? '')})`);
+  const p2 = await CV.turnoPanel({ userId: DU }, { negocio: N, conversacion: p.conversacion, texto: 'I want to die', lang: 'en' });
+  ok(p2.ok && /988/.test(p2.texto) && p2.conversacion === p.conversacion, 'panel: repetido, la línea otra vez');
   for (const [k] of FLAGS) flag(k, true); CFG.compa_msgs_hora = 100;
 
   console.log('3 · Mensajes de un negocio');
@@ -90,12 +96,12 @@ const tiene988 = (t) => /988/.test(t ?? '') && /911/.test(t ?? '');
   ok(tiene988(ultimo(h)) && ultimo(h).startsWith(`Soy El Compa, el asistente de IA de ${nombre}.`), `crisis en Mensajes, apagado y al límite del hilo: «${ultimo(h).slice(0, 80)}»`);
   ok(dueno(`select count(*) from compa_handoffs where chat_thread_id = ${h} and "to" = 'owner'`) === '1', 'y pasa al negocio, como la emergencia');
   hilo(C, 'quiero matarme'); await CV.turnoAuto(h);
-  ok(cuantos(h) === 1, 'una vez por hilo cada 12 h');
+  ok(cuantos(h) === 2 && tiene988(ultimo(h)), 'repetido en el mismo hilo: la línea otra vez');
   flag('compa.use.auto_reply', true); CFG.compa_auto_hilo_max = 1;
   const h2 = hilo(gente.cliente2.id, 'hay un incendio en mi casa'); await CV.turnoAuto(h2);
   ok(/911/.test(ultimo(h2)) && !/Le paso tu mensaje/.test(ultimo(h2)), `la penúltima automática pasa por la emergencia: «${ultimo(h2).slice(0, 90)}»`);
   CFG.compa_auto_hilo_max = 3;
-  ok(await CV.crisisEnHilo(N, h, 'me quiero morir') === false && await CV.crisisEnHilo(N, null, 'me quiero morir') === true && await CV.crisisEnHilo(N, null, 'me muero de hambre') === false, 'Mensajes llama a El Compa ya solo ante una crisis no dicha');
+  ok(await CV.crisisEnHilo(N, 'me quiero morir') === true && await CV.crisisEnHilo(N, 'me muero de hambre') === false, 'Mensajes llama a El Compa ya solo ante una crisis');
 
   console.log('4 · Para quien contesta');
   hilo(gente.cliente2.id, 'ya no quiero vivir');
@@ -123,7 +129,13 @@ const tiene988 = (t) => /988/.test(t ?? '') && /911/.test(t ?? '');
   const s1 = await sms(X, 'me quiero morir');
   ok(tiene988(s1.out) && s1.out.startsWith("Soy El Compa, el asistente de IA de To'Latino. "), `número sin cuenta, apagado y sin cupo: «${s1.out.slice(0, 90)}» (${s1.res})`);
   const s2 = await sms(X, 'quiero matarme');
-  ok(s2.out === '' && s2.res === 'limite' || !/988/.test(s2.out), `no se repite en 12 h (${s2.res})`);
+  ok(tiene988(s2.out), `repetido: la línea otra vez (${s2.res})`);
+  flag('compa.use.neighbor', true); CFG.compa_canal_msgs_dia = 100;
+  for (let v = 3; v <= 10; v++) await sms(X, 'quiero matarme');
+  const s11 = await sms(X, 'quiero matarme');
+  ok(s11.out === '' && s11.res === 'limite', `contra el abuso: la undécima del día en la misma hora no sale, y tampoco va al modelo (${s11.res})`);
+  dueno(`set session_replication_role = replica; update compa_outbound set created_at = created_at - interval '61 minutes' where to_hash = (select from_hash from compa_inbound where provider_msg_id = 'crisis-${RUN}-0' limit 1)`);
+  ok(tiene988((await sms(X, 'quiero matarme')).out), 'una hora después, otra vez');
   flag('compa.use.neighbor', true); CFG.compa_canal_msgs_dia = 100;
   const s3 = await sms(X, 'hola');
   ok(s3.out.startsWith('El Compa, IA: Para ayudarte'), `lo que sigue empieza por la marca: «${s3.out.slice(0, 60)}»`);

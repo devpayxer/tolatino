@@ -72,7 +72,7 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
     ok(!d.ok && d.por === 'salud' && r.ok, `por ${canal}: el consultorio no, el restaurante sí`); }
   // La línea del 988 tampoco: en un consultorio El Compa no lee ese hilo. En el restaurante, sí.
   const CR = 'me quiero quitar la vida';
-  ok(!(await C.crisisEnHilo(med.id, med.h, CR)) && (await C.crisisEnHilo(rest.id, rest.h, CR)), 'una crisis: El Compa no entra en el hilo del consultorio; en el del restaurante, sí');
+  ok(!(await C.crisisEnHilo(med.id, CR)) && (await C.crisisEnHilo(rest.id, CR)), 'una crisis: El Compa no entra en el hilo del consultorio; en el del restaurante, sí');
   ok((await I.disponible({ uso: 'owner', canal: 'app', ciudad: 'hzl', negocio: med.id })).ok, 'el asistente del panel del consultorio sigue');
 
   console.log('4 · Encenderlo, el panel y el Super Admin');

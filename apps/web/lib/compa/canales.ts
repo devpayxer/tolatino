@@ -8,7 +8,7 @@ import { db, tx } from "../db";
 import { ENTORNO } from "../entorno";
 import { respuestaAutoCanal, idiomaDe, turno } from "./conversacion";
 import { crearEnlace } from "./enlace";
-import { CRISIS_CADA_H, esCrisisCompa, TEXTO_CRISIS } from "./crisis";
+import { CRISIS_CANAL_DIA, esCrisisCompa, TEXTO_CRISIS } from "./crisis";
 import { hayLlaves, mandar, mandarPlantilla, type Entrante } from "./canales-proveedor";
 import { enviarSms } from "../sms";
 import { canalEncendido, disponible, sinCompaEnMensajes } from "./interruptores";
@@ -226,10 +226,15 @@ async function turnoCanal(e: Fila): Promise<{ result: string; userId?: string | 
   if (await sobreElTope(e.id, e.from_hash)) return { result: "tope_global" };
   if (k === "help") { await enviar({ ...base, kind: "ayuda", texto: LINEAS_CANAL.ayuda(`${BASE()}/ayuda/el-compa-por-whatsapp-y-sms`)[lang0] }); return { result: "ayuda" }; }
 
-  // ── Crisis (lib/compa/crisis.ts): pasa por encima de los límites y del apagado de El Compa (no de STOP ni de un canal apagado); una vez cada 12 h ──
-  const crisis = esCrisisCompa(texto) && !(await db().query(
-    `select 1 from compa_outbound where to_hash = $1 and channel = $2 and number_id = $3::bigint and status in ('pendiente', 'simulado', 'enviado', 'entregado')
-        and created_at > now() - make_interval(hours => $4::int) and (position($5 in body) > 0 or position($6 in body) > 0) limit 1`, [e.from_hash, canal, n.id, CRISIS_CADA_H, TEXTO_CRISIS.es, TEXTO_CRISIS.en])).rowCount;
+  // ── Crisis (lib/compa/crisis.ts): pasa por encima de los límites y del apagado de El Compa (no de STOP ni de un canal apagado); cada vez ──
+  const crisis = esCrisisCompa(texto);
+  if (crisis) {
+    // Solo contra el abuso (cada envío cuesta): pasadas CRISIS_CANAL_DIA en 24 horas a este teléfono, una por hora. Lo que no se repite no sigue al modelo.
+    const f = (await db().query<{ si: boolean }>(
+      `select count(*) >= $4::int and coalesce(max(created_at) > now() - interval '1 hour', false) as si from compa_outbound where to_hash = $1 and channel = $2 and number_id = $3::bigint
+        and status in ('pendiente', 'simulado', 'enviado', 'entregado') and created_at > now() - interval '1 day' and (position($5 in body) > 0 or position($6 in body) > 0)`, [e.from_hash, canal, n.id, CRISIS_CANAL_DIA, TEXTO_CRISIS.es, TEXTO_CRISIS.en])).rows[0];
+    if (f?.si) return { result: "limite" };
+  }
 
   // ── Límite por teléfono al día (todas las entradas de ese teléfono): avisa una vez y calla ──
   const lim = await valor("compa_canal_msgs_dia");
