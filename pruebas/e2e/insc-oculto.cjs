@@ -16,13 +16,14 @@ const { cargarApp } = require('../lib/ts-servidor.cjs');
     const est = async (n) => (await q1(`select status as s from operations where number = $1`, [n])).s;
     const servicio = (st, c = db) => c.query(`update items set status = $2, updated_at = now() where id = $1::bigint`, [it, st]);
     const negocio = (st) => db.query(`update businesses set status = $2 where id = $1`, [E, st]);
-    for (const [que, pon, quita] of [['el servicio oculto', () => servicio('hidden'), () => servicio('live')], ['el negocio oculto', () => negocio('hidden'), () => negocio('active')], ['el negocio suspendido', () => negocio('suspended'), () => negocio('active')]]) {
+    const pausa = (m) => db.query(`update businesses set modules_off = case when $2::text is null then modules_off - 'svc' else modules_off || jsonb_build_object('svc', jsonb_build_object('reason', $2::text, 'at', now(), 'by', 'ayuda')) end where id = $1`, [E, m]);
+    for (const [que, pon, quita] of [['en pausa por posible estafa', () => pausa("Pausa por revisión de To'Latino (H-1): posible estafa."), () => pausa(null)], ['retirado tras la revisión', () => pausa("Retirado por To'Latino (H-1): pidió dinero"), () => pausa(null)], ['el servicio oculto', () => servicio('hidden'), () => servicio('live')], ['el negocio oculto', () => negocio('hidden'), () => negocio('active')], ['el negocio suspendido', () => negocio('suspended'), () => negocio('active')]]) {
       const a = await pide(), b = await pide(), c = await pide(), d = await pide();
       for (const x of [b, c]) if (!(await I.responderInsc(E, x.n, 'otro', D, g2)).ok) throw new Error('no se propuso el otro grupo');
       const w = await H.persona('Espera'), we = (await q1(`insert into waitlist_entries (business_id, city_id, item_id, group_id, user_id) values ($1, 'hzl', $2::bigint, $3::bigint, $4) returning id::text`, [E, it, g1, w])).id;
       await pon();
       const of = await I.ofrecerCupo(E, we, D); ok(!of.ok && (await q1(`select status as s from waitlist_entries where id = $1::bigint`, [we])).s === 'waiting', `${que}: tampoco se ofrece su cupo a quien espera`);
-      const r = await I.responderInsc(E, a.n, 'confirmar', D); ok(!r.ok && (que === 'el servicio oculto' ? /revisando/.test(r.msg.es) && /reviewing/.test(r.msg.en) : r.msg.es.length > 10 && !/revisando este servicio/.test(r.msg.es)), `${que}: no se confirma, y dice por qué`); igual(await est(a.n), 'pending', 'la solicitud sigue esperando');
+      const r = await I.responderInsc(E, a.n, 'confirmar', D); ok(!r.ok && (!/^el negocio/.test(que) ? /revisando/.test(r.msg.es) && /reviewing/.test(r.msg.en) : r.msg.es.length > 10 && !/revisando este servicio/.test(r.msg.es)), `${que}: no se confirma, y dice por qué`); igual(await est(a.n), 'pending', 'la solicitud sigue esperando');
       ok(!(await I.responderInsc(E, a.n, 'otro', D, g2)).ok && await est(a.n) === 'pending', `${que}: tampoco se propone otro grupo`);
       const ac = await I.inscCliente(b.u, b.n, 'aceptar'); ok(!ac.ok && ac.msg.es.length > 10 && await est(b.n) === 'change_proposed', `${que}: la persona no acepta la propuesta`);
       ok((await I.inscCliente(c.u, c.n, 'nogracias')).ok, `${que}: decir que no le sirve, sí`);
@@ -30,6 +31,10 @@ const { cargarApp } = require('../lib/ts-servidor.cjs');
       await quita();
       ok((await I.responderInsc(E, a.n, 'confirmar', D)).ok && (await I.inscCliente(b.u, b.n, 'aceptar')).ok, `${que}: al volver a mostrarse, se confirma y se acepta`);
     }
+    { // Otra pausa del equipo («Grupos que no abrieron», la ciudad): no entra nadie nuevo, pero lo ya pedido sigue su camino.
+      const a = await pide(), b = await pide(); await I.responderInsc(E, b.n, 'otro', D, g2); await pausa('Muchos grupos cancelados');
+      const n = await pide().then(() => true, () => false);
+      ok(!n && (await I.responderInsc(E, a.n, 'confirmar', D)).ok && (await I.inscCliente(b.u, b.n, 'aceptar')).ok, 'con una pausa que no es por estafa: no se pide nada nuevo, y lo ya pedido se confirma y se acepta'); await pausa(null); }
     const a = await pide(), cx = await db.connect();
     try {
       await cx.query('begin'); await servicio('hidden', cx);

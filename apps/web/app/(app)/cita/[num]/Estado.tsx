@@ -7,17 +7,20 @@ import { refrescar } from "@/lib/nativo/senal";
 import { notaAlSoltar } from "@/lib/devolucion-cancelar";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
-import { citaAccion, totalDecidir } from "./acciones";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { citaAccion } from "./acciones";
+import { cabezaSalida, CasoPro, totalConExtras } from "./CasoPro";
 import { BorrarNino } from "../../BorrarNino";
 import type { CitaVista } from "@/lib/citas";
-import { antesDe, horasTxt } from "@/lib/plazo-txt";
+import { antesDe, horasTxt, plazoFrase, sueleContestar } from "@/lib/plazo-txt";
 import { noCambiaTxt, paginaCambiar } from "@/lib/cambio-cita";
 import { EstimadoCliente, type PagoEst } from "./EstimadoCliente";
+import { ReciboCita } from "./ReciboCita";
 import { reciboLocal } from "@/lib/pago-local";
 import { abrirComoLlegar } from "@/lib/como-llegar";
+import { queLlevar } from "@/lib/salud-compat";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { cantidadTexto } from "@/lib/oficios-texto";
+import { cantidadTexto, rangoCot } from "@/lib/oficios-texto";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "OrderTracker";
@@ -32,7 +35,7 @@ const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dos
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 
-export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { franja?: ReactNode; c: CitaVista; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
+export function Estado({ c, yo, es, cambio, pago = null, franja = null, seguridad = null }: { franja?: ReactNode; seguridad?: ReactNode; c: CitaVista; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -40,14 +43,21 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   const [flash, setFlash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [cxCambio, setCxCambio] = useState<string | null>(null); // S-62 · cancelar cambió de costo con la hoja abierta: se dice ahí mismo y se decide otra vez
+  // CAT-2 (23 dic) · Lo que no se pudo casi siempre es porque la cita ya cambió (la canceló el negocio a la vez): la pantalla se pone al día sola y el aviso se trae a la vista.
+  const alerta = useRef<HTMLDivElement>(null);
+  const fallo = (m: { es: string; en: string }) => { setError(es ? m.es : m.en); refrescar(router); };
+  useEffect(() => { if (error) alerta.current?.scrollIntoView({ block: "center" }); }, [error]);
   const aviso = (t: string) => { setFlash(t); setTimeout(() => setFlash(null), 3200); };
   const hacer = async (que: "cancelar" | "nollego" | "aceptar" | "nogracias" | "tarde" | "recibi" | "sinseguro", ok: string, extra?: number, luego?: () => void) => {
     if (ocupado) return; setOcupado(true); setError(null);
-    const r = await citaAccion(c.numero, que, extra).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
-    setOcupado(false); setHoja(null);
+    const r = await citaAccion(c.numero, que, extra, que === "cancelar" ? c.cancelar.queda : undefined).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (!r.ok && "cargo" in r && r.cargo != null) { setCxCambio(es ? r.msg.es : r.msg.en); setHoja("cx"); refrescar(router); return; }
+    setHoja(null); setCxCambio(null);
     // 9v (sexta tanda) · Cancelar o «No me sirve» con la retención que la pasarela no soltó todavía (retenida): se dice, nunca como si se hubiera soltado.
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
-    if (r.ok) { if (luego) return luego(); aviso("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { if (luego) return luego(); aviso("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); refrescar(router); } else fallo(r.msg);
   };
   // Mientras espera respuesta, se mira cada 15 s (la respuesta también llega a Avisos).
   // 21 dic (Auto D-3, cambio 23) · También mientras el carro está en el taller (in, est, work, xtra, ready): cada 15 s, y se corta al llegar a «done» (st ya no es «ok»).
@@ -81,12 +91,14 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     : cobrado && queda > 0 ? E2(`Pedimos la devolución de ${dinero(queda)} a tu tarjeta; aquí ves cuando salga.`, `We request a refund of ${dinero(queda)} to your card; you see here when it goes through.`) : "";
   // «No, gracias» y la otra hora que vence solo sueltan la retención (citas-flujo › soltarRetencion): con la otra hora no se promete ninguna devolución.
   const pideAlt = !c.dep ? "" : c.pago === "held" ? E2(`Si no te sirve, pedimos que se suelte la retención de ${dinero(c.cobro)} de tu tarjeta.`, `If it does not work for you, we ask for the ${dinero(c.cobro)} hold to come off your card.`) : "";
+  // Reglas 6 y 7 · Hasta cuándo contesta (con su día) y, con el local abierto, lo que suele tardar. Nada de «en 2 horas».
+  const cuando = c.plazo ? `${plazoFrase(c.plazo, who1, !!es)}${c.plazo.abierto && !c.plazo.poco ? ` ${sueleContestar(c.resp, !!es)}` : ""}` : E2(`${who1} todavía no contestó.`, `${who1} has not replied yet.`);
   const H: Record<CitaVista["st"], [string, string, string, string, string, string, string, string]> = {
-    pend: ["clock", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("Solicitud enviada", "Request sent"), E2(`${who1} tiene ${c.exp} horas para contestar y dice que contesta en ${mins}. Te avisamos en Avisos apenas responda.`, `${who1} has ${c.exp} hours to reply and says they reply in ${mins}. We notify you in Alerts as soon as they do.`), E2("PENDIENTE DE CONFIRMAR", "WAITING FOR CONFIRMATION"), "bg-pro/20", "var(--tl-pro-ink)"],
+    pend: ["clock", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("Solicitud enviada", "Request sent"), `${cuando} ${E2("Te avisamos en Avisos apenas responda.", "We notify you in Alerts as soon as they do.")}`, E2("PENDIENTE DE CONFIRMAR", "WAITING FOR CONFIRMATION"), "bg-pro/20", "var(--tl-pro-ink)"],
     ok: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Cita confirmada", "Booking confirmed"), `${cap(diaL)}${E2(" a las ", " at ")}${horaL(c.m)}${E2(" con ", " with ")}${withL}.`, `${E2("CONFIRMADA POR ", "CONFIRMED BY ")}${silla ? who1 : E2("EL NEGOCIO", "THE BUSINESS")}`.toUpperCase(), "bg-signal/20", "var(--tl-open-text)"],
     alt: ["calendar", "bg-action/10", "var(--tl-action)", E2("Te propone otra hora", "A new time was proposed"), `${E2(`${who1} no puede a las ${horaL(c.m)}. `, `${who1} cannot do ${horaL(c.m)}. `)}${pideAlt || E2("Decide abajo.", "Decide below.")}`, E2("TE PROPONEN UN CAMBIO", "THEY PROPOSE A CHANGE"), "bg-action/10", "var(--tl-action)"],
     no: ["close", "bg-danger/10", "var(--tl-danger)", E2("No pudo tomarla", "Could not take it"), `${E2(`${who1} no tiene otra hora que ofrecerte. `, `${who1} has no other time to offer. `)}${dev}`, E2("NO PUDO", "COULD NOT"), "bg-danger/10", "var(--tl-danger)"],
-    exp: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("Sin respuesta", "No reply"), `${E2(`${who1} no contestó en ${c.exp} horas. `, `${who1} did not reply in ${c.exp} hours. `)}${dev}`, E2("VENCIDA", "EXPIRED"), "bg-ink/[.06]", "rgba(11,14,18,.6)"],
+    exp: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("Sin respuesta", "No reply"), `${E2(`${who1} no contestó a tiempo. `, `${who1} did not reply in time. `)}${dev}`, E2("VENCIDA", "EXPIRED"), "bg-ink/[.06]", "rgba(11,14,18,.6)"],
     cx: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", c.cxRazon === "negocio" ? E2("El negocio canceló tu cita", "The business cancelled your booking") : c.cxRazon === "no_llego" ? E2("Nadie llegó", "Nobody came") : c.cxRazon === "alt_no" ? E2("No aceptaste la otra hora", "You declined the new time") : c.cxRazon === "alt_vencida" ? E2("Venció la otra hora", "The new time expired") : E2("Cita cancelada", "Booking cancelled"),
       c.cxRazon === "negocio" ? `${c.motivoNeg ? `«${c.motivoNeg.replace(/[.\s]+$/, "")}». ` : ""}${dev}`
         : c.perdio && c.paso === "road" ? E2(`Cancelaste cuando ya iban en camino: ${queda === c.cobro ? "el depósito" : "lo que quedaba del depósito"} (${dinero(queda)}) se queda con ${who1}.`, `You cancelled when they were already on the way: ${queda === c.cobro ? "the deposit" : "what was left of the deposit"} (${dinero(queda)}) stays with ${who1}.`)
@@ -128,29 +140,37 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   // Doctores (4j): el seguro manda en los textos; nada se cobra en la app.
   const sal = c.salud;
   if (sal) {
-    H.pend = ["clock", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("Solicitud enviada", "Request sent"), E2(`Revisan tu seguro y confirman en unos ${mins}. No se ha cobrado nada.`, `They check your insurance and confirm in about ${mins}. Nothing has been charged.`), E2("PENDIENTE DE CONFIRMAR", "WAITING FOR CONFIRMATION"), "bg-pro/20", "var(--tl-pro-ink)"];
-    if (sal.seg) H.pend = ["warning", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("No aceptan tu seguro", "They do not take your insurance"), E2(`La hora sigue guardada${sal.segHasta ? ` hasta las ${sal.segHasta}` : ` ${horasTxt(sal.segH, true)}`}. Puedes seguir con el precio sin seguro o buscar otro consultorio.`, `Your time is held${sal.segHasta ? ` until ${sal.segHasta}` : ` ${horasTxt(sal.segH, false)}`}. You can continue at the uninsured price or find another clinic.`), E2("NO ACEPTAN TU SEGURO", "INSURANCE NOT ACCEPTED"), "bg-pro/20", "var(--tl-pro-ink)"];
-    H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Cita confirmada", "Visit confirmed"), `${cap(diaL)}${E2(" a las ", " at ")}${horaL(c.m)}. ${sal.acepta ? E2("Aceptaron tu seguro. ", "They took your insurance. ") : ""}${sal.tele ? E2("Escríbele al consultorio en Mensajes para acordar el enlace del video.", "Message the office to agree on the video link.") : E2("Llega 15 minutos antes con tu tarjeta del seguro y una identificación.", "Arrive 15 minutes early with your insurance card and an ID.")}`, E2("CONFIRMADA", "CONFIRMED"), "bg-signal/20", "var(--tl-open-text)"];
+    H.pend = ["clock", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("Solicitud enviada", "Request sent"), `${sal.acepta ? E2("Revisan tu seguro. ", "They check your insurance. ") : ""}${cuando} ${E2("No se ha cobrado nada.", "Nothing has been charged.")}`, E2("PENDIENTE DE CONFIRMAR", "WAITING FOR CONFIRMATION"), "bg-pro/20", "var(--tl-pro-ink)"];
+    if (sal.seg) H.pend = ["warning", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("No aceptan tu seguro", "They do not take your insurance"), E2(`La hora sigue guardada${sal.segHasta ? ` hasta las ${sal.segHasta}` : ` ${horasTxt(sal.segH, true)}`}. ${sal.sin ? "Puedes seguir con el precio sin seguro o buscar otro consultorio." : "Aquí no atienden sin seguro: cambia de seguro o busca otro consultorio."}`, `Your time is held${sal.segHasta ? ` until ${sal.segHasta}` : ` ${horasTxt(sal.segH, false)}`}. ${sal.sin ? "You can continue at the uninsured price or find another clinic." : "They do not see uninsured patients: change insurance or find another clinic."}`), E2("NO ACEPTAN TU SEGURO", "INSURANCE NOT ACCEPTED"), "bg-pro/20", "var(--tl-pro-ink)"];
+    H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Cita confirmada", "Visit confirmed"), `${cap(diaL)}${E2(" a las ", " at ")}${horaL(c.m)}. ${sal.acepta ? E2("Aceptaron tu seguro. ", "They took your insurance. ") : ""}${queLlevar({ tele: sal.tele, seguro: sal.acepta, sinid: sal.sinid }, es)}`, E2("CONFIRMADA", "CONFIRMED"), "bg-signal/20", "var(--tl-open-text)"];
     H.done = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Cita terminada", "Visit done"), `${cap(diaL)}${E2(" con ", " with ")}${withL}. ${E2("Pagaste en la consulta.", "You paid at the visit.")}`, E2("TERMINADA", "DONE"), "bg-signal/20", "var(--tl-open-text)"];
   }
   // Profesionales (4l): la consulta; nada se cobra en la app.
   const prof = c.pro;
   if (prof) {
-    H.pend = ["clock", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("Solicitud enviada", "Request sent"), E2(`Confirman la hora en unos ${mins}. No se ha cobrado nada.`, `They confirm the time in about ${mins}. Nothing has been charged.`), E2("PENDIENTE DE CONFIRMAR", "WAITING FOR CONFIRMATION"), "bg-pro/20", "var(--tl-pro-ink)"];
+    H.pend = ["clock", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("Solicitud enviada", "Request sent"), `${cuando} ${E2("No se ha cobrado nada.", "Nothing has been charged.")}`, E2("PENDIENTE DE CONFIRMAR", "WAITING FOR CONFIRMATION"), "bg-pro/20", "var(--tl-pro-ink)"];
     const tot = prof.total, tl = tot ? dinero(tot.total) : "";
     if (c.paso === "consulted") H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Pasó tu consulta", "Your consultation is done"), E2("La oficina te manda el total por escrito. Nada se cobra hasta que lo aceptes.", "The office sends you the written total. Nothing is charged until you accept."), E2("CONSULTA HECHA", "CONSULTATION DONE"), "bg-signal/20", "var(--tl-open-text)"];
     else if (c.paso === "quote" && tot) H.ok = ["dollar", "bg-pro/[.18]", "var(--tl-pro-ink)", E2(`Te mandaron el total: ${tl}`, `Your total: ${tl}`), E2("Revísalo con calma. Nada se cobra hasta que lo aceptes.", "Review it calmly. Nothing is charged until you accept."), E2("TOTAL POR ESCRITO", "TOTAL IN WRITING"), "bg-pro/20", "var(--tl-pro-ink)"];
-    else if (c.paso === "hired") H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2(`Tu trámite está en manos de ${c.con?.nombre ?? c.negocio.nombre}`, `Your case is with ${c.con?.nombre ?? c.negocio.nombre}`), E2(`Total por escrito: ${dinero(c.total + (tot?.gov ?? 0))}. Si algo cambia, te piden tu OK primero.`, `Written total: ${dinero(c.total + (tot?.gov ?? 0))}. If anything changes, they ask for your OK first.`), E2("CONTRATADO", "HIRED"), "bg-signal/20", "var(--tl-open-text)"];
+    else if (c.paso === "hired") H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2(`Tu trámite está en manos de ${c.con?.nombre ?? c.negocio.nombre}`, `Your case is with ${c.con?.nombre ?? c.negocio.nombre}`), E2(`Total por escrito: ${(tot ? dinero(totalConExtras(tot)) : dinero(c.total))}. Si algo cambia, te piden tu OK primero.`, `Written total: ${(tot ? dinero(totalConExtras(tot)) : dinero(c.total))}. If anything changes, they ask for your OK first.`), E2("CONTRATADO", "HIRED"), "bg-signal/20", "var(--tl-open-text)"];
     else H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Consulta confirmada", "Consultation confirmed"),     `${cap(diaL)}${E2(" a las ", " at ")}${horaL(c.m)}. ${prof.modo === "oficina" ? E2("Trae tu identificación y los papeles de tu trámite.", "Bring your ID and the papers for your case.") : E2("Escríbele a la oficina en Mensajes para acordar el enlace o la llamada.", "Message the office to agree on the link or the call.")}`, E2("CONFIRMADA", "CONFIRMED"), "bg-signal/20", "var(--tl-open-text)"];
     if (c.st === "done") H.done = c.paso === "nohire" ? ["check", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("No contrataste", "You did not hire"), c.total ? E2(`Solo pagaste la consulta: ${dinero(c.total)}.`, `You only paid the consultation: ${dinero(c.total)}.`) : E2("Solo fue la consulta.", "It was only the consultation."), E2("TERMINADA", "DONE"), "bg-ink/[.06]", "rgba(11,14,18,.6)"]
       : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Trámite terminado", "Case finished"), E2(`${c.negocio.nombre} terminó tu trámite.`, `${c.negocio.nombre} finished your case.`), E2("TERMINADO", "FINISHED"), "bg-signal/20", "var(--tl-open-text)"];
+    const sale = cabezaSalida(c, es);
+    if (sale) H[c.st] = sale;
   }
+  // POR-8 (23 dic) · «No llegó» en el local, en la consulta o en la oficina: se dice eso y lo que pasó con el depósito; no hay «terminada», ni saldo por pagar, ni reseña.
+  const falto = c.st === "done" && c.noshow;
+  if (falto && !aDom) H.done = ["warning", "bg-danger/10", "var(--tl-danger)", E2("Marcaron que no llegaste", "You were marked as a no-show"),
+    `${E2(`${c.negocio.nombre} marcó que no llegaste a tu cita del ${diaL} a las ${horaL(c.m)}. `, `${c.negocio.nombre} marked that you did not come to your booking on ${diaL} at ${horaL(c.m)}. `)}${cobrado && queda > 0
+      ? E2(`El depósito de ${dinero(queda)} se lo queda el negocio. Si no fue así, pide ayuda aquí abajo.`, `The business keeps the ${dinero(queda)} deposit. If that is not right, ask for help below.`) : E2("Si no fue así, escríbele al negocio.", "If that is not right, message the business.")}`,
+    E2("NO LLEGASTE", "NO-SHOW"), "bg-danger/10", "var(--tl-danger)"];
   const [ic, icBg, icFg, t, line, pill, pillBg, pillFg] = H[c.st];
   const pend = c.st === "pend", ok = c.st === "ok", alt = c.st === "alt", done = c.st === "done", dead = c.st === "no" || c.st === "exp" || c.st === "cx";
   const steps = [{ label: E2("Solicitud enviada", "Request sent"), time: horaL(c.enviada), state: "done" },
     { label: pend ? `${E2("Esperando a ", "Waiting for ")}${who1}` : ok || done ? (c.auto ? E2("Confirmada al instante", "Confirmed instantly") : `${E2("Confirmada por ", "Confirmed by ")}${who1}`) : alt ? E2("Propuso otra hora", "Proposed another time") : c.st === "no" ? E2("No pudo tomarla", "Could not take it") : c.sinMarcar ? E2("Quedó sin marcar", "Left unmarked") : c.st === "exp" ? E2("Sin respuesta", "No reply") : E2("Cancelada", "Cancelled"),
-      time: c.contestada != null ? horaL(c.contestada) : pend ? `~${mins.toUpperCase()}` : "", state: pend || alt ? "current" : "done" },
-    ...(dead ? [] : [{ label: E2("Tu cita", "Your appointment"), time: `${diaS} ${horaL(c.m)}`.toUpperCase(), state: done ? "done" : ok ? "current" : "next" }, { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" }])];
+      time: c.contestada != null ? horaL(c.contestada) : pend && c.plazo?.abierto ? `~${mins.toUpperCase()}` : "", state: pend || alt ? "current" : "done" },
+    ...(dead ? [] : [{ label: E2("Tu cita", "Your appointment"), time: `${diaS} ${horaL(c.m)}`.toUpperCase(), state: done ? "done" : ok ? "current" : "next" }, falto ? { label: aDom ? E2("No había nadie", "Nobody home") : E2("Marcaron que no llegaste", "Marked as a no-show"), time: "", state: "done" } : { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" }])];
   // Auto y Hogar: el camino de la visita (diseño: en camino → en tu casa / en el taller → trabajando → listo).
   if (c.rubro && (ok || done) && !c.noshow) {
     // 21 dic (Auto D-3) · La hora de cada paso que ya pasó (de los eventos de la lista blanca; hoy solo la hora, otro día con su fecha).
@@ -163,21 +183,24 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
       { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" });
   }
   // Profesionales (4l): consulta → total por escrito → contratado → terminado.
-  if (prof && (ok || done)) {
-    const ORD = ["consulted", "quote", "hired", "done"], k = done ? (c.paso === "nohire" ? 2 : 4) : Math.max(0, ORD.indexOf(c.paso ?? ""));
+  if (prof && (ok || done) && !falto) {
+    const ORD = ["consulted", "quote", "hired", "done"], FIN: Record<string, [number, string]> = { nohire: [2, E2("No contrataste", "You did not hire")], sintotal: [1, E2("No te mandaron el total", "No total was sent")], sinterminar: [3, E2("Cerrado sin terminar", "Closed unfinished")], noshow: [0, E2("No llegaste", "No-show")] };
+    const corte = done ? FIN[c.paso ?? ""] : undefined, k = done ? (corte ? corte[0] : 4) : Math.max(0, ORD.indexOf(c.paso ?? ""));
     const LB = [E2("Consulta", "Consultation"), E2("Total por escrito", "Total in writing"), E2("Contratado", "Hired"), E2("Terminado", "Finished")];
-    steps.splice(2, steps.length - 2, ...LB.map((label, j) => ({ label: done && c.paso === "nohire" && j >= 2 ? (j === 2 ? E2("No contrataste", "You did not hire") : label) : label, time: j === 0 && !c.paso ? `${diaS} ${horaL(c.m)}`.toUpperCase() : "", state: j < k ? "done" : j === k && !done ? "current" : done && j < k ? "done" : "next" })));
+    // Una salida corta el camino donde quedó: lo que ya no va a pasar no se enseña como pendiente.
+    steps.splice(2, steps.length - 2, ...LB.slice(0, corte ? corte[0] + 1 : 4).map((label, j) => ({ label: corte && j === corte[0] ? corte[1] : label, time: j === 0 && !c.paso ? `${diaS} ${horaL(c.m)}`.toUpperCase() : "", state: j < k ? "done" : j === k && !done ? "current" : corte ? "done" : "next" })));
   }
   const optL = c.opts.map((o) => nm(o.o)).join(" · "), addL = c.adds.map((a) => nm(a.name)).join(" · ");
   const paraL = c.para === "me" ? yo : `${c.nombre ?? (c.para === "kid" ? E2("Tu hijo o hija", "Your child") : E2("Otra persona", "Someone else"))}${c.para === "kid" && c.edad ? ` · ${c.edad}${E2(" años", " yrs")}` : ""}`;
   const cantL = cantidadTexto(c.cant, es);
   // CZ (22 dic) · La visita o el presupuesto que el negocio marcó «Gratis» se dice así, no «$0»; con un estimado o extras, el dinero es el del estimado.
+  const cot = c.cotizado && c.st !== "done" && !(c.est && (c.est.estimado || c.est.extras.length)) ? rangoCot(c.cotizado.lo, c.cotizado.hi) : null;
   const libre = (c.gratis || c.rubro === "hogar") && c.total === 0 && !c.dep && !(c.est && (c.est.estimado || c.est.extras.length));
   const rows = [[E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${cantL ? ` · ${cantL}` : ""}${optL ? ` · ${optL}` : ""}`], ...(addL ? [["EXTRAS", addL]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`],
     [E2("CON", "WITH"), withL], ...(c.veh ? [[E2("VEHÍCULO", "VEHICLE"), c.veh]] : []),
     // B3 · placa y VIN de tu vehículo, «va por seguro» y tus respuestas a las preguntas del servicio.
     ...(c.placa ? [[E2("PLACA", "PLATE"), c.placa]] : []), ...(c.vin ? [["VIN", c.vin]] : []), ...(c.seguro != null ? [[E2("VA POR SEGURO", "INSURANCE CLAIM"), c.seguro ? E2("Sí", "Yes") : E2("No", "No")]] : []),
-    ...c.respuestas.map((x) => [nm(x.q), x.a]), [E2("DÓNDE", "WHERE"), c.casa ?? (c.lugar ? `${c.lugar.texto}${c.lugar.ref ? ` · ${c.lugar.ref}` : ""}` : null) ?? c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], ...(c.rubro ? [] : [[E2("PARA", "FOR"), paraL]]), ...(c.nota ? [[E2("NOTA", "NOTE"), c.nota]] : []), ["TOTAL", libre ? E2("Gratis", "Free") : c.est && (c.est.estimado || c.est.extras.length) ? dinero(c.est.dinero.final) : `${c.desde ? E2("Desde ", "From ") : ""}${dinero(c.total)}`]];
+    ...c.respuestas.map((x) => [nm(x.q), x.a]), [E2("DÓNDE", "WHERE"), c.casa ?? (c.lugar ? `${c.lugar.texto}${c.lugar.ref ? ` · ${c.lugar.ref}` : ""}` : null) ?? (aDom ? (hogar ? E2("En tu casa", "At your home") : E2("Donde está tu carro", "Where your car is")) : null) ?? c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], ...(c.rubro ? [] : [[E2("PARA", "FOR"), paraL]]), ...(c.nota ? [[E2("NOTA", "NOTE"), c.nota]] : []), ["TOTAL", libre ? (c.plan ? E2("Incluida en tu plan", "Included in your plan") : E2("Gratis", "Free")) : c.est && (c.est.estimado || c.est.extras.length) ? dinero(c.est.dinero.final) : cot ? cot : `${c.desde ? E2("Desde ", "From ") : ""}${dinero(c.total)}`]];
   if (prof) {
     const MO: Record<string, string> = { oficina: E2("En la oficina", "At the office"), video: E2("Por video", "By video"), telefono: E2("Por teléfono", "By phone") };
     rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CÓMO", "HOW"), MO[prof.modo] ?? ""],
@@ -198,6 +221,9 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     else if (pend || alt) {
       if (c.pago === "held") plata.push(["card", E2("Depósito retenido", "Deposit held"), dinero(c.cobro), "var(--tl-pro-ink)", `${tarjeta}${alt ? E2(" · se cobra solo si aceptas la otra hora", " · charged only if you accept the new time") : E2(" · se cobra solo si confirman", " · charged only if they confirm")}`]);
       else if (cobrado) plata.push(["card", E2("Depósito cobrado", "Deposit charged"), dinero(c.cobro), "var(--tl-pro-ink)", tarjeta]);
+    } else if (falto && cobrado) {
+      if (queda > 0) plata.push(["warning", `${E2("Se queda con ", "Kept by ")}${who1}`, dinero(queda), "var(--tl-danger)", aDom ? E2("No había nadie", "Nobody home") : E2("No llegaste", "No-show")]);
+      if (c.devuelto) plata.push(["check", E2("Depósito devuelto", "Deposit refunded"), dinero(c.devuelto), "var(--tl-open-text)", tarjeta]);
     } else if (ok || done) {
       // Confirmada con la captura que no salió (el cobro sigue retenido): retenido, nunca «pagado».
       if (cobrado) plata.push(["check", E2("Depósito pagado", "Deposit paid"), dinero(c.cobro), "var(--tl-open-text)", `${tarjeta}${E2(" · se descuenta del total", " · taken off the total")}`]);
@@ -218,22 +244,33 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
       if (!c.devuelto && !camino && !fallida) plata.push(["warning", E2("Depósito cobrado", "Deposit charged"), dinero(c.cobro), "var(--tl-danger)", E2("Escríbenos en Soporte", "Write to us in Support")]);
     }
   }
-  if (!dead && prof) plata.push(["store", E2("En la oficina", "At the office"), c.total ? dinero(c.total) : "$0", "var(--tl-ink)", c.paso === "hired" ? E2("Honorario − crédito + extras que aceptaste. Lo del gobierno, aparte, a la agencia. Nada se cobra en la app.", "Fee − credit + extras you accepted. The government fee goes separately to the agency. Nothing is charged in the app.") : E2("Antes de contratar te dan el total por escrito. Nada se cobró en la app.", "Before hiring you get the total in writing. Nothing was charged in the app.")]);
+  // D6 · El dinero suma lo mismo que el total aceptado: lo de la oficina y, aparte, lo del gobierno. Antes de contratar, el precio de lo que pidió.
+  if (falto) { if (!plata.length) plata.push(["check", E2("No se cobró nada", "Nothing was charged"), "$0", "var(--tl-ink)", E2("La cita no se dio", "The booking did not happen")]); }
+  else if (!dead && prof) {
+    const tv = prof.total?.status === "accepted" ? prof.total : null, donde = prof.modo === "oficina" ? E2("En la oficina", "At the office") : prof.modo === "video" ? E2("La consulta por video", "The video consultation") : E2("La consulta por teléfono", "The phone consultation");
+    if (tv) { plata.push(["store", E2("Para la oficina", "For the office"), dinero(totalConExtras(tv) - tv.gov), "var(--tl-ink)", E2("Honorario − crédito + extras que aceptaste. Nada se cobra en la app.", "Fee − credit + extras you accepted. Nothing is charged in the app.")]);
+      if (tv.gov) plata.push(["law", E2("Para el gobierno", "For the government"), dinero(tv.gov), "var(--tl-ink)", E2("Aparte, a la agencia. Lo pagas tú.", "Separately, to the agency. You pay it.")]); }
+    else if (!c.noshow) plata.push(["store", donde, c.total ? dinero(c.total) : nm(prof.precio).split(" · ")[0] || "$0", "var(--tl-ink)", E2("Antes de contratar te dan el total por escrito. Nada se cobró en la app.", "Before hiring you get the total in writing. Nothing was charged in the app.")]);
+  }
   else if (!dead && sal) plata.push(["store", E2("En la consulta", "At the visit"), nm(sal.precio).split(" · ")[0] ?? "", "var(--tl-ink)", E2("Copago o precio sin seguro. Nada se cobró en la app.", "Copay or uninsured price. Nothing was charged in the app.")]);
+  else if (!dead && libre && c.plan) plata.push(["calendar", E2("Va en tu plan", "On your plan"), E2("Incluida", "Included"), "var(--tl-open-text)", E2("Esta visita va incluida en tu plan.", "This visit is included in your plan.")]);
   else if (!dead && libre) plata.push(["check", E2("La visita es gratis", "The visit is free"), E2("Gratis", "Free"), "var(--tl-open-text)", E2("No pagas nada por la visita.", "You pay nothing for the visit.")]);
   // 22 dic (D5) · Cerrada: lo que se le paga al negocio, con lo que el negocio dijo; nunca «pagado» sin que alguien lo diga.
   else if (done && !c.noshow && c.enPersona) { if (c.enPersona.falta > 0) { const z = reciboLocal(es, c.enPersona.como, c.negocio.nombre); plata.push([z.pagado ? "check" : "store", z.k, dinero(c.enPersona.falta), z.pagado ? "var(--tl-open-text)" : "var(--tl-ink)", c.precioPuesto ? `${z.s} ${E2(`${c.negocio.nombre} puso el precio final: ${dinero(c.total)}.`, `${c.negocio.nombre} set the final price: ${dinero(c.total)}.`)}` : z.s]); } }
+  else if (!dead && cot) plata.push(["store", `${cap(diaL)}, ${restW}`, cot, "var(--tl-ink)", c.dep ? E2("Lo que te cotizaron, menos tu depósito. El negocio te confirma el precio final.", "What you were quoted, minus your deposit. The business confirms the final price.") : E2("Lo que te cotizaron. El negocio te confirma el precio final.", "What you were quoted. The business confirms the final price.")]);
   else if (!dead) plata.push(["store", `${cap(diaL)}, ${restW}`, `${c.desde ? E2("Desde ", "From ") : ""}${dinero(c.dep ? rest : c.total)}`, "var(--tl-ink)", silla && c.con ? E2(`Efectivo o tarjeta, a ${c.con.corto}. No al local.`, `Cash or card, to ${c.con.corto}. Not to the shop.`) : c.desde ? E2("Efectivo o tarjeta. El negocio te confirma el precio final.", "Cash or card. The business confirms the final price.") : E2("Efectivo o tarjeta.", "Cash or card.")]);
   const foto = silla && c.con?.foto ? c.con.foto : c.negocio.foto;
   const llamar = () => { if (c.negocio.telefono) location.href = `tel:${c.negocio.telefono}`; };
-  const DLs = (i: number, ymd: string) => { const z = new Date(`${ymd}T12:00:00Z`); return i === 0 ? E2("hoy", "today") : i === 1 ? E2("mañana", "tomorrow") : `${(DS(es)[z.getUTCDay()] ?? "").toLowerCase()} ${z.getUTCDate()}`; };
+  const DLs = (i: number, ymd: string) => { const z = new Date(`${ymd}T12:00:00Z`); return i === 0 ? E2("hoy", "today") : i === 1 ? E2("mañana", "tomorrow") : es ? `${(DS(es)[z.getUTCDay()] ?? "").toLowerCase()} ${z.getUTCDate()} ${MO(es)[z.getUTCMonth()]}` : `${cap((DS(es)[z.getUTCDay()] ?? "").toLowerCase())}, ${MO(es)[z.getUTCMonth()]} ${z.getUTCDate()}`; }; // CAT-5 · con su mes
   const otra = prof ? `/n/${c.negocio.id}/tramite?s=${c.svcId ?? ""}` : sal ? `/n/${c.negocio.id}/consulta?s=${c.svcId ?? ""}` : c.rubro ? `/n/${c.negocio.id}/visita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.w === "espera" || c.w === "deja" ? { w: c.w } : {}), ...(c.cant.u && !c.cant.nose ? { n: String(c.cant.n) } : {}) })}` : `/n/${c.negocio.id}/cita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.addIds.length ? { a: c.addIds.join(",") } : {}), con: c.mid ?? "any" })}`;
   const lateOk = ok && !c.late && c.mins <= 120 && c.mins > -15;
-  // «Al calendario»: un .ics con la hora de la cita (hora local del negocio).
+  // «Al calendario»: un .ics con la hora de la cita (hora local del negocio). Un calendario se comparte: de un consultorio va solo «Cita», la hora y el enlace; de un profesional, su nombre sin el trámite.
+  const reservada = !!sal || !!prof;
   const ics = () => {
     const p = (n: number) => String(n).padStart(2, "0"), ymd = c.ymd.replace(/-/g, ""), f = (m: number) => `${ymd}T${p(Math.floor(m / 60))}${p(m % 60)}00`;
     const txt = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//To'Latino//Citas//ES", "BEGIN:VEVENT", `UID:${c.numero}@tolatino`, `DTSTART:${f(c.m)}`, `DTEND:${f(c.m + c.dur)}`,
-      `SUMMARY:${nm(c.svc)} · ${c.negocio.nombre}`, `LOCATION:${((c.dom && c.lugar ? c.lugar.texto : c.negocio.direccion) ?? "").replace(/[,;]/g, " ")}`, `DESCRIPTION:${E2("Cita", "Booking")} ${c.numero} · ${withL}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+      ...(reservada ? [`SUMMARY:${prof ? c.negocio.nombre : E2("Cita", "Booking")}`, `URL:${location.origin}/cita/${c.numero}`, `DESCRIPTION:${location.origin}/cita/${c.numero}`]
+        : [`SUMMARY:${nm(c.svc)} · ${c.negocio.nombre}`, `LOCATION:${((aDom ? c.casa ?? c.lugar?.texto : c.negocio.direccion) ?? "").replace(/[,;]/g, " ")}`, `DESCRIPTION:${E2("Cita", "Booking")} ${c.numero} · ${withL}`]), "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/calendar" })); a.download = `${c.numero}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const llegar = () => abrirComoLlegar({ dir: c.negocio.direccion ?? c.negocio.nombre });
@@ -243,48 +280,24 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     : ok ? [["calendar", E2("Al calendario", "Add to calendar"), ics], ...(autoDom || c.negocio.alConfirmar ? [] : [["pin", E2("Cómo llegar", "Directions"), llegar] as [string, string, () => void]]),
       ["clock", E2("Voy tarde", "Running late"), () => (lateOk ? setHoja("late") : aviso(c.late ? E2(`Ya avisaste: llegas ${c.late} min tarde`, `Already sent: ${c.late} min late`) : E2("Disponible 2 h antes de tu cita", "Available 2 h before your booking")))],
       ["edit", E2("Cambiar hora", "Change time"), () => (c.alt ? aviso(E2("Contesta primero la hora que te propusieron", "Answer the proposed time first")) : c.chg ? aviso(E2("Ya pediste un cambio: espera la respuesta", "You already asked for a change: wait for the reply")) : c.mins <= 0 ? aviso(E2(`La hora de tu cita ya empezó: escríbele a ${who1}`, `Your booking time already started: message ${who1}`)) : router.push(paginaCambiar(c.negocio.id, c.numero, c.rubro)))]]
+    : done && prof && c.noshow ? [["calendar", E2("Pedir otra consulta", "Request another consultation"), () => router.push(otra)]]
+    : done && prof && c.paso === "sinterminar" ? [["help", E2("Ayuda con el trámite", "Case help"), () => router.push(`/cita/${c.numero}/ayuda`)]]
     : done ? [["calendar", E2("Volver a reservar", "Book again"), () => router.push(otra)], ["help", c.rubro === "hogar" ? E2("Ayuda con la visita", "Visit help") : prof ? E2("Ayuda con el trámite", "Case help") : E2("Ayuda con la cita", "Appointment help"), () => router.push(`/cita/${c.numero}/ayuda`)]]
       : pend ? [["edit", E2("Cambiar", "Change"), () => router.push(paginaCambiar(c.negocio.id, c.numero, c.rubro))], ["close", E2("Cancelar solicitud", "Cancel request"), () => setHoja("cx")]] : [];
   // 22 dic · Una visita de un plan, un traslado, una flota o una urgencia no cambian de hora desde aquí: sin botón y con el porqué (lib/cambio-cita.ts).
   const fijaTxt = c.noCambia && (pend || (ok && !enCurso)) ? noCambiaTxt(c.noCambia, c.negocio.nombre) : null, sigueHora = (i: string) => i !== "edit" || !c.noCambia;
   if (fijaTxt && c.noCambia === "plan" && c.plan) acts.push(["calendar", E2("Ver tu plan", "See your plan"), () => router.push(`/plan/${c.plan}`)]);
   // Doctores: cambiar = cancelar gratis y pedir otra (el consultorio revisa el seguro de nuevo); por video, sin «Cómo llegar».
-  const actsV = prof ? (c.paso && c.st === "ok" ? (c.paso === "hired" && !c.ayuda ? [["help", E2("Ayuda con el trámite", "Case help"), () => router.push(`/cita/${c.numero}/ayuda`)]] as [string, string, () => void][] : []) : acts.filter(([i]) => i !== "edit" && !(prof.modo !== "oficina" && i === "pin"))) : sal ? acts.filter(([i]) => i !== "edit" && !(sal.tele && i === "pin")) : hogar && ok ? acts.filter(([i]) => i !== "pin" && i !== "clock" && sigueHora(i)) : autoDom && ok ? acts.filter(([i]) => i !== "clock" && sigueHora(i)) : acts.filter(([i]) => sigueHora(i));
+  // Profesionales, pasada la hora: ya no se avisa que va tarde (la oficina marca qué pasó).
+  const actsV = prof ? (c.paso && c.st === "ok" ? (["consulted", "quote", "hired"].includes(c.paso) && !c.ayuda ? [["help", E2("Ayuda con el trámite", "Case help"), () => router.push(`/cita/${c.numero}/ayuda`)]] as [string, string, () => void][] : []) : acts.filter(([i]) => i !== "edit" && !(i === "clock" && ok && c.mins <= -15) && !(prof.modo !== "oficina" && i === "pin"))) : sal ? acts.filter(([i]) => i !== "edit" && !(sal.tele && i === "pin")) : hogar && ok ? acts.filter(([i]) => i !== "pin" && i !== "clock" && sigueHora(i)) : autoDom && ok ? acts.filter(([i]) => i !== "clock" && sigueHora(i)) : acts.filter(([i]) => sigueHora(i));
   // Doctores · «No aceptan tu seguro»: la hora sigue guardada (Configuración · sp_seguro_guardar_h); el paciente elige.
   const segOpc = sal?.seg && pend ? (
     <div data-screen-label="Cita · no aceptan tu seguro" className="flex flex-col gap-2.5 rounded-[20px] border-[1.5px] border-ink bg-white p-4">
       <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("¿QUÉ QUIERES HACER?", "WHAT DO YOU WANT TO DO?")}</div>
-      <div className="flex"><Button block disabled={ocupado} onClick={() => void hacer("sinseguro", E2("Listo: tu cita quedó confirmada con el precio sin seguro.", "Done: your visit is confirmed at the uninsured price."))}>{`${E2("Seguir sin seguro", "Continue uninsured")}${sal.sinSeg ? ` · ${dinero(sal.sinSeg)}` : ""}`}</Button></div>
+      {sal.sin && <div className="flex"><Button block disabled={ocupado} onClick={() => void hacer("sinseguro", E2("Listo: tu cita quedó confirmada con el precio sin seguro.", "Done: your visit is confirmed at the uninsured price."))}>{`${E2("Seguir sin seguro", "Continue uninsured")}${sal.sinSeg ? ` · ${sal.esc ? E2("desde ", "from ") : ""}${dinero(sal.sinSeg)}` : ""}`}</Button></div>}
       <div className="flex"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("cancelar", "", undefined, () => router.push(`/n/${c.negocio.id}/consulta?s=${c.svcId ?? ""}`))}>{E2("Cambiar de seguro", "Change insurance")}</Button></div>
       <div className="flex"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("cancelar", "", undefined, () => router.push("/c/doctores"))}>{E2("Buscar otro consultorio", "Find another clinic")}</Button></div>
       <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2("Cambiar de seguro o buscar otro consultorio cancela esta solicitud (es gratis). Si no eliges, la hora se libera sola.", "Changing insurance or finding another clinic cancels this request (free). If you do not choose, the time frees up on its own.")}</div>
-    </div>
-  ) : null;
-  const [xOk, setXOk] = useState<number[]>([]);
-  const tot = prof?.total;
-  const totalCard = prof && tot && (c.paso === "quote" || c.paso === "hired") ? (
-    <div data-screen-label="Cita · total por escrito" className="flex flex-col gap-3 rounded-[20px] border-[1.5px] border-ink bg-white p-4">
-      <div className="flex items-baseline justify-between gap-3"><div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{`${E2("DE ", "FROM ")}${c.negocio.nombre}`.toUpperCase()}</div><div className="font-mono text-[9px] font-bold tracking-[0.1em] text-ink/60">{tot.status === "accepted" ? `${E2("ACEPTADO ", "ACCEPTED ")}${tot.aceptado ?? ""}` : `${E2("VÁLIDO HASTA ", "VALID UNTIL ")}${tot.vence} · V${tot.version}`}</div></div>
-      {prof.legal && <div className="rounded-[12px] bg-paper px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-ink/70">{E2("Nadie te garantiza un resultado. Este total es lo que cobran por el trabajo, no una promesa de resultado.", "No one can guarantee a result. This total is what they charge for the work, not a promise of a result.")}</div>}
-      <div className="flex flex-col">
-        {[[E2("Honorario", "Fee"), dinero(tot.fee), tot.hours ? E2(`Estimado de ${tot.hours} horas. Si pasa, te piden tu OK antes.`, `Estimated ${tot.hours} hours. If it goes over, they ask for your OK first.`) : E2(`A ${c.negocio.nombre}`, `To ${c.negocio.nombre}`)],
-          ...(tot.credit ? [[E2("Crédito de la consulta", "Consultation credit"), `−${dinero(tot.credit)}`, ""]] : []),
-          ...(tot.gov ? [[E2("Gobierno", "Government"), dinero(tot.gov), E2("Se paga aparte, a la agencia. Lo pagas tú.", "Paid separately, to the agency. You pay it.")]] : [])].map(([k, v2, sub]) => (
-          <div key={k} className="flex items-start justify-between gap-3 border-b border-ink/[.06] py-2.5"><div><div className="text-[13px] font-bold">{k}</div>{sub && <div className="text-[11.5px] font-medium text-ink/60">{sub}</div>}</div><div className="text-[13px] font-bold">{v2}</div></div>))}
-        {tot.extras.map((z, k) => { const on = tot.status === "accepted" ? tot.extrasOk.includes(k) : xOk.includes(k); return (
-          <label key={k} className="flex cursor-pointer items-start justify-between gap-3 border-b border-ink/[.06] py-2.5">
-            <span className="flex items-start gap-2.5"><input type="checkbox" aria-label={nm(z.name)} checked={on} disabled={tot.status === "accepted"} onChange={() => setXOk(on ? xOk.filter((q) => q !== k) : [...xOk, k])} className="mt-0.5 h-[18px] w-[18px] accent-[var(--tl-ink)]" />
-              <span><span className="block text-[13px] font-bold">{nm(z.name)}</span><span className="block font-mono text-[9px] font-bold tracking-[0.1em] text-pro-ink">{E2("OPCIONAL · TU OK", "OPTIONAL · YOUR OK")}</span><span className="block text-[11.5px] font-medium text-ink/60">{E2("Te lo piden aparte. Puedes traerlo tú.", "Asked separately. You can bring it yourself.")}</span></span></span>
-            <span className="text-[13px] font-bold">{dinero(z.cents)}</span>
-          </label>); })}
-        <div className="flex justify-between gap-3 py-3 text-[15px] font-extrabold"><span>{E2("TOTAL POR ESCRITO", "TOTAL IN WRITING")}</span><span>{dinero(tot.total + (tot.status === "accepted" ? tot.extras.filter((_, k) => tot.extrasOk.includes(k)).reduce((n, z) => n + z.cents, 0) : tot.extras.filter((_, k) => xOk.includes(k)).reduce((n, z) => n + z.cents, 0)))}</span></div>
-      </div>
-      {c.paso === "quote" && <>
-        <div className="flex"><Button block disabled={ocupado} onClick={async () => { setOcupado(true); setError(null); const r = await totalDecidir(c.numero, true, tot.version, xOk).catch(() => ({ ok: false as const, msg: { es: "No se pudo.", en: "Could not." } })); setOcupado(false); if (r.ok) { aviso(E2("Contrataste. Tu acuerdo quedó guardado.", "Hired. Your agreement is saved.")); refrescar(router); } else setError(es ? r.msg.es : r.msg.en); }}>{E2("Aceptar y contratar", "Accept and hire")}</Button></div>
-        <div className="flex"><Button block variant="secondary" icon="phone" onClick={llamar}>{E2("Llamar para preguntar", "Call to ask")}</Button></div>
-        <div className="flex"><Button block variant="ghost" disabled={ocupado} onClick={async () => { setOcupado(true); const r = await totalDecidir(c.numero, false, tot.version, []).catch(() => ({ ok: false as const, msg: { es: "No se pudo.", en: "Could not." } })); setOcupado(false); if (r.ok) refrescar(router); else setError(es ? r.msg.es : r.msg.en); }}>{E2("No, gracias · solo la consulta", "No, thanks · consultation only")}</Button></div>
-        <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2("Nada se cobra en la app: pagas a la oficina; lo del gobierno, a la agencia.", "Nothing is charged in the app: you pay the office; the government fee, the agency.")}</div>
-      </>}
     </div>
   ) : null;
   const cxT = pend ? E2("¿Cancelar la solicitud?", "Cancel the request?") : E2("¿Cancelar tu cita?", "Cancel your booking?");
@@ -294,6 +307,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   // Tarde o con el negocio en camino: se queda lo que queda del depósito COBRADO (menos lo ya devuelto); si solo estaba retenido, se pide soltarlo.
   const cxS = pend ? `${E2("Es gratis. ", "It is free. ")}${pideCx}`
     : aTiempo ? `${E2(`Faltan más de ${c.cxh} h: es gratis. `, `More than ${c.cxh} h to go: it is free. `)}${pideCx}`
+      : C.razon === "confirmo_tarde" ? `${E2(`${c.negocio.nombre} confirmó cuando ya faltaban menos de ${c.cxh} h: es gratis. `, `${c.negocio.nombre} confirmed with less than ${c.cxh} h to go: it is free. `)}${pideCx}`
       : C.razon === "no_llego" ? nlT
         : `${C.razon === "camino" ? E2(`${c.negocio.nombre} ya va en camino. `, `${c.negocio.nombre} is already on the way. `) : E2(`Faltan menos de ${c.cxh} h. `, `Less than ${c.cxh} h to go. `)}${c.dep && cobrado && queda > 0 ? (queda === c.cobro ? E2(`El depósito de ${dinero(queda)} se queda con ${who1}.`, `The ${dinero(queda)} deposit stays with ${who1}.`) : E2(`Lo que queda del depósito (${dinero(queda)}) se queda con ${who1}.`, `What is left of the deposit (${dinero(queda)}) stays with ${who1}.`))
           : pideCx || E2(`No hay cargo, pero avísale a ${who1}.`, `No charge, but let ${who1} know.`)}`;
@@ -313,7 +327,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div ref={alerta} role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         {cambio && c.chg && !flash && <div className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{E2(`Listo: le pediste el cambio a ${who1}`, `Done: you asked ${who1} for the change`)}</span></div>}
         <div data-screen-label="Cita · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${icBg}`}><Icon name={ic} size={26} color={icFg} strokeWidth={2.2} /></div>
@@ -327,10 +341,10 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
           <div className="text-pretty text-[13px] font-bold leading-[1.45]">{E2("Ya pasó tu franja. ¿Nadie llegó?", "Your window has passed. Did nobody come?")}</div>
           <div className="grid"><Button variant="secondary" disabled={ocupado} onClick={() => setHoja("nl")}>{E2("No llegó", "Nobody came")}</Button></div>
         </div> : c.i === 0 ? <div data-pieza="no-llego-desde" className="flex items-start gap-2.5 rounded-2xl bg-ink/[.05] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="info" size={16} color="rgba(11,14,18,.6)" /></span><span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/75">{E2(`Si nadie llega, podrás marcarlo desde las ${nl.desde}.`, `If nobody comes, you can mark it from ${nl.desde}.`)}</span></div> : null)}
-        {totalCard}
+        {prof && <CasoPro c={c} es={es} aviso={aviso} error={setError} llamar={llamar} />}
         {c.est && (ok || done) && !c.noshow && <EstimadoCliente c={c} es={es} pago={pago} aviso={aviso} />}
         {ok && c.late && <div className="flex items-start gap-2.5 rounded-2xl bg-pro/[.12] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="clock" size={16} color="var(--tl-pro-ink)" /></span><span className="text-[12.5px] font-semibold leading-[1.5] text-pro-ink">{E2(`Le avisaste a ${who1} que llegas ${c.late} min tarde. Tolerancia: ${c.tol} min.`, `You told ${who1} you are ${c.late} min late. Grace period: ${c.tol} min.`)}</span></div>}
-        {c.chg && (ok || pend) && <div className="flex items-start gap-2.5 rounded-2xl bg-action/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="calendar" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/75">{E2(`Pediste cambiarla a ${DLs(c.chg.i, c.chg.ymd)} · ${hv(c.chg.m)}. Esta hora sigue tuya hasta que ${who1} confirme la nueva.`, `You asked to move it to ${DLs(c.chg.i, c.chg.ymd)} · ${hv(c.chg.m)}. This time stays yours until ${who1} confirms the new one.`)}</span></div>}
+        {c.chg && (ok || pend) && <div className="flex items-start gap-2.5 rounded-2xl bg-action/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="calendar" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/75">{E2(`Pediste cambiarla a ${DLs(c.chg.i, c.chg.ymd)} · ${hv(c.chg.m)}. Esta hora sigue tuya hasta que ${who1} confirme la nueva.`, `You asked to move it to ${DLs(c.chg.i, c.chg.ymd)} · ${hv(c.chg.m)}. This time stays yours until ${who1} confirms the new one.`)}{c.chg.hasta ? ` ${E2(`Te contesta ${antesDe(c.chg.hasta, true)}.`, `They reply ${antesDe(c.chg.hasta, false)}.`)}` : ""}</span></div>}
         {(alt || ok) && c.alt && (
           <div data-screen-label="Cita · otra hora propuesta" className="rounded-[20px] border-[1.5px] border-ink bg-white p-4">
             <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("TE PROPONE", "PROPOSED TIME")}</div>
@@ -344,14 +358,14 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
             </div>
           </div>
         )}
-        {done && (
+        {done && !falto && !(prof && prof.disputa && !prof.total) && (
           <div data-screen-label="Cita · calificar" className="rounded-[20px] border border-ink/[.07] bg-white p-4 text-center">
             {c.resena ? (
               <button type="button" onClick={() => router.push(`/n/${c.negocio.id}/resena/tuya`)} className="flex w-full items-center justify-center gap-2 text-[13px] font-bold"><Icon name="check" size={15} color="var(--tl-open)" />{E2("Tu reseña está publicada", "Your review is posted")}<span className="text-action">{E2("Ver", "See")}</span></button>
             ) : (
               <>
                 <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("TU CITA", "YOUR APPOINTMENT")}</div>
-                <div className="mt-1.5 font-display text-[18px] font-extrabold tracking-[-0.03em]">{E2("¿Cómo te quedó?", "How did it turn out?")}</div>
+                <div className="mt-1.5 font-display text-[18px] font-extrabold tracking-[-0.03em]">{prof ? E2("¿Cómo te atendieron?", "How were you treated?") : E2("¿Cómo te quedó?", "How did it turn out?")}</div>
                 <div className="mt-1 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`Toca las estrellas. Sale como reseña verificada en la página de ${c.negocio.nombre}.`, `Tap the stars. It posts as a verified review on ${c.negocio.nombre}'s page.`)}</div>
                 <div className="mt-3 flex justify-center gap-1.5">{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-label={E2(`${n} estrellas`, `${n} stars`)} onClick={() => router.push(`/n/${c.negocio.id}/resena?pedido=${c.numero}&e=${n}`)} className="grid h-10 w-10 place-items-center rounded-xl bg-paper"><Icon name="star" size={20} color="var(--tl-pro)" /></button>)}</div>
               </>
@@ -370,16 +384,16 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
           <div className="flex items-center gap-3 border-b border-ink/[.07] px-[15px] py-3.5">
             <span className="grid h-11 w-11 flex-none place-items-center rounded-[14px] bg-photo-bg font-display text-[15px] font-extrabold text-ink/60" style={fondo(foto, 48)}>{foto ? null : who1.charAt(0)}</span>
             <div className="min-w-0 flex-1"><div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("TU CITA", "YOUR BOOKING")}</div><div className="mt-[5px] font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em]">{withL}</div>
-              <div className="mt-[3px] font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{(c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)).toUpperCase()}</div></div>
+              {!aDom && <div className="mt-[3px] font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60" data-dir-negocio="1">{(c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)).toUpperCase()}</div>}</div>
           </div>
           <div className="px-[15px] py-0.5">
             {rows.map(([k, v], n) => <div key={k} className={`flex justify-between gap-3.5 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className="flex-none pt-0.5 font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</span><span className="text-right text-[12.5px] font-bold leading-[1.45]">{v}</span></div>)}
             {c.fotos.length > 0 && <div className="flex gap-2 border-t border-ink/[.06] py-[11px]">{c.fotos.map((u) => <span key={u} className="h-14 w-14 rounded-xl bg-photo-bg" style={fondo(u, 56)} />)}</div>}
           </div>
         </div>
-        {!(c.est && (c.est.estimado || c.est.extras.length) && (ok || done)) && <div className="rounded-[18px] border border-ink/[.07] bg-white p-[15px]">
+        {!(prof && !plata.length) && !(c.est && (c.est.estimado || c.est.extras.length) && (ok || done)) && <div className="rounded-[18px] border border-ink/[.07] bg-white p-[15px]">
           <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("DINERO", "MONEY")}</div>
-          {c.dep > 0 && !dead && <div className="mt-3 flex h-1.5 gap-[3px]"><span className="rounded-full bg-ink" style={{ flex: c.dep }} /><span className="rounded-full bg-ink/[.12]" style={{ flex: Math.max(rest, 1) }} /></div>}
+          {c.dep > 0 && !dead && !falto && <div className="mt-3 flex h-1.5 gap-[3px]"><span className="rounded-full bg-ink" style={{ flex: c.dep }} /><span className="rounded-full bg-ink/[.12]" style={{ flex: Math.max(rest, 1) }} /></div>}
           <div className="mt-3 flex flex-col gap-[11px]">
             {plata.map(([icon, k, v, fg, sub]) => (
               <div key={k} className="flex items-center gap-[11px]">
@@ -389,6 +403,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
               </div>
             ))}
           </div>
+          {c.est?.dinero.recibo && (c.est.dinero.recibo.pagado > 0 || c.est.dinero.recibo.porPagar > 0) && <ReciboCita es={es} r={c.est.dinero.recibo} como={c.enPersona?.como ?? null} negocio={c.negocio.nombre} nota={false} rebaja={c.est.dinero.rebaja} />}
         </div>}
         {fijaTxt && <div data-pieza="no-cambia" className="flex items-start gap-2.5 rounded-2xl bg-ink/[.05] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="info" size={16} color="rgba(11,14,18,.6)" /></span><span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/75">{nm(fijaTxt)}</span></div>}
         {actsV.length > 0 && <div className="grid grid-cols-2 gap-2">{actsV.map(([icon, l, on]) => <div key={l} className="grid"><Button variant="secondary" size="md" icon={icon} onClick={on}>{l}</Button></div>)}</div>}
@@ -396,10 +411,11 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
           {c.negocio.telefono && <div className="grid min-w-0 flex-1"><Button variant="secondary" size="md" icon="phone" onClick={llamar}>{E2("Llamar", "Call")}</Button></div>}
           <div className="grid min-w-0 flex-1"><Button variant="secondary" size="md" icon="bubble" onClick={() => router.push(`/cuenta/mensajes/${c.negocio.id}?op=${encodeURIComponent(c.numero)}`)}>{E2("Mensaje", "Message")}</Button></div>
         </div>
-        {ok && !c.ayuda && c.pedirAyuda.puede && !(prof && c.paso === "hired") && <div className="grid"><Button variant="secondary" size="md" icon="help" onClick={() => router.push(`/cita/${c.numero}/ayuda`)}>{ayudaT}</Button></div>}
+        {seguridad}
+        {ok && !c.ayuda && c.pedirAyuda.puede && !(prof && c.paso) && <div className="grid"><Button variant="secondary" size="md" icon="help" onClick={() => router.push(`/cita/${c.numero}/ayuda`)}>{ayudaT}</Button></div>}
         {ok && !c.ayuda && !c.pedirAyuda.puede && c.pedirAyuda.desde && <div className="text-pretty px-1 text-center text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2(`Si no te atienden, podrás decirlo desde las ${c.pedirAyuda.desde}.`, `If you are not seen, you can say so from ${c.pedirAyuda.desde}.`)}</div>}
         {(done || dead) && c.purga != null && <BorrarNino numero={c.numero} dias={c.purga} es={es} />}
-        {puedeCx && <div className="py-1 text-center"><button type="button" onClick={() => setHoja("cx")} className="text-[12.5px] font-bold text-danger">{E2("Cancelar cita", "Cancel booking")}</button></div>}
+        {puedeCx && <div className="py-1 text-center"><button type="button" onClick={() => { setCxCambio(null); setHoja("cx"); }} className="text-[12.5px] font-bold text-danger">{E2("Cancelar cita", "Cancel booking")}</button></div>}
       </div>
       {hoja && (
         <div className="fixed inset-0 z-[60]">
@@ -409,6 +425,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
             {hoja === "cx" ? (
               <>
                 <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{cxT}</div>
+                {cxCambio && <div role="alert" className="mt-3 text-pretty rounded-2xl bg-danger/10 px-3.5 py-3 text-[12.5px] font-bold leading-[1.5] text-danger">{cxCambio}</div>}
                 <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{cxS}</p>
                 <div className="mt-5 flex flex-col gap-2">
                   <div className="grid"><Button variant="danger" disabled={ocupado} onClick={() => hacer("cancelar", E2("Listo: cancelada", "Done: cancelled"))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>

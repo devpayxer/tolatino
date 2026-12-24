@@ -11,7 +11,7 @@ on conflict (key) do nothing;
 
 -- Avisos: nunca dicen que es de un niño, su nombre, el lugar ni el servicio (guardián avisoNinosNeutro).
 insert into notif_templates (key, grp, pref, sms, title, body, sms_mode, app) values
-  ('insc_sigue', 'tx', 'cit', false, '{"es":"¿Sigue tu inscripción?","en":"Is your enrollment still going?"}',
+  ('insc_sigue_q', 'tx', 'cit', false, '{"es":"¿Sigue tu inscripción?","en":"Is your enrollment still going?"}',
     '{"es":"Dinos en To''Latino si sigue. Si nadie contesta antes del {hasta}, se cierra sola.","en":"Tell us in To''Latino if it goes on. If no one answers before {hasta}, it closes on its own."}', 'nunca', 'cliente'),
   ('insc_sigue_fin', 'tx', 'cit', false, '{"es":"Tu inscripción se cerró","en":"Your enrollment was closed"}',
     '{"es":"Nadie contestó si seguía y se cerró. No se cobró nada. Si sigue, inscríbete otra vez.","en":"No one said it was still going, so it was closed. Nothing was charged. If it goes on, enroll again."}', 'nunca', 'cliente')

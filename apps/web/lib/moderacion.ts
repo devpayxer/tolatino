@@ -7,6 +7,7 @@ import { leerObjeto } from "./medios";
 import { revisarImagen } from "./moderacion-img";
 import { LIMITES, MAX_NOTA, REP, type Limite, type ReglaKey } from "./moderacion-comun";
 import { SANCIONES, type Sancion } from "./sanciones";
+import { fechaEn, ZONA_CASA } from "./zona";
 import { avisarOculto } from "./apelaciones";
 import { enteroONulo } from "./llave-sql";
 
@@ -31,7 +32,7 @@ const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg
 const ID = /^\d{1,18}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /* 11 dic (QA1) · Toda fecha de una sanción se escribe en el servidor con la zona de la ciudad de la persona (cities.timezone; sin ciudad, Nueva York): la misma en Publicar,
    en el hilo y en Mensajes, sin depender de la zona del navegador. */
-const fecha = (iso: string | null, es: boolean, tz = "America/New_York") => iso ? new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: tz }) : "";
+const fecha = (iso: string | null, es: boolean, tz: string) => iso ? fechaEn(iso, es, tz, { day: "numeric", month: "long" }) : "";
 
 /* ── Reglas ── */
 export type Reglas = Record<ReglaKey, { on: boolean; p: Record<string, number> }>;
@@ -82,7 +83,7 @@ export async function efectoSancion(c: Q, userId: string): Promise<Efecto> {
                                           and (x.ends_at is null or x.ends_at > now()) and x.kind in ('mute7', 'nopub', 'susp14', 'ban') order by x.starts_at desc limit 1) s on true
       where u.id = $1`, [userId])).rows[0];
   const todo = SANCIONES.adv.puede, nada = SANCIONES.ban.puede;
-  if (!r) return { kind: null, hasta: null, motivo: null, sancionId: null, tz: "America/New_York", ...nada };
+  if (!r) return { kind: null, hasta: null, motivo: null, sancionId: null, tz: ZONA_CASA, ...nada };
   if (r.estado === "active") return { kind: null, hasta: null, motivo: null, sancionId: null, tz: r.tz, ...todo };
   if (r.estado === "muted") {
     const k: Sancion = r.kind === "nopub" ? "nopub" : "mute7";
@@ -201,11 +202,12 @@ export async function revisarFotosCom(postId: string): Promise<{ revision: numbe
         and not exists (select 1 from mod_flags f where f.target_kind = 'media' and f.target_id = m.id::text)`, [postId])).rows;
   let revision = 0;
   await Promise.all(F.map(async (f) => {
+    const retenida = async (e: unknown) => { if (!(await (await import("./retencion-subida")).quedoRetenida(e, f.id))) throw e; };
     // 30 nov (revisión de Fable de 377d59e, 3) · Solo la que espera esta moderación (sin rev_llave): una oculta por la revisión automática no se publica aquí.
-    if (f.veredicto || !R.img.on) { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [f.id]); return; }
+    if (f.veredicto || !R.img.on) { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [f.id]).catch(retenida); return; }
     const datos = await leerObjeto(f.url.replace(/^\/medios\//, "")).catch(() => null);
     const r = datos ? await revisarImagen(datos, R.img.p.umbral ?? 0.6) : { estado: "sin_servicio" as const, desnudez: null, ms: null };
-    if (r.estado === "ok") { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [f.id]); return; }
+    if (r.estado === "ok") { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [f.id]).catch(retenida); return; }
     revision++;
     await tx((c) => marcar(c, { kind: "media", id: f.id, regla: "img", autor: f.autor, ciudad: f.ciudad,
       detalle: r.estado === "marcada" ? `El modelo la marcó por desnudez (${Math.round((r.desnudez ?? 0) * 100)} %). No se ve hasta que la revises.` : "El modelo no respondió: revisión manual. No se ve hasta que la revises." }));

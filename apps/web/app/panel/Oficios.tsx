@@ -5,6 +5,7 @@
    (neg-hogar-listing.js: visita · fijo · hora · área · presupuesto · emergencia · plan) — anotado en docs/REVISION.md. */
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
+import { plazoChips } from "./plazo-chips";
 import { subirFoto } from "@/lib/subir-foto";
 import type { Attrs, Bi, OfiPanel, Oficio, Rubro, SugOficio } from "@/lib/oficios";
 import { cuandoL, detalleL, precioL, puedeGratis, seDescuenta } from "@/lib/oficios-texto";
@@ -14,8 +15,10 @@ import { citasModulo, servicioMover, servicioQuitar, servicioVisible } from "./a
 import { filasRenta } from "./RentaArticulo";
 import { faltaPermiso, pidePermiso } from "./Licencias";
 import type { Ctx, Sec } from "./Panel";
+import { enEspera, esperaCobro } from "./cobro-espera";
 
 import { usd as money } from "@/lib/dinero-comun";
+import { depositoCita } from "@/lib/monto";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA } from "@/lib/esp-etiquetas-comun";
 const dol = (c: number | null | undefined) => (c ? String(c / 100) : "");
@@ -58,7 +61,7 @@ export function vendesOficios(c: Ctx): Fila[] {
       s: auto ? E2(`${money(t.rate)}/h · garantía ${t.warrM ?? 12} meses · mismo día antes de las ${hL(t.cut ?? 14)}`, `${money(t.rate)}/h · ${t.warrM ?? 12}-month warranty · same day before ${hL(t.cut ?? 14)}`)
         : E2(`${money(t.rate)}/h · hasta ${t.zone ?? 20} mi · ${t.h24 ? "emergencias 24 h" : "sin emergencias"}`, `${money(t.rate)}/h · up to ${t.zone ?? 20} mi · ${t.h24 ? "24 h emergencies" : "no emergencies"}`),
       tag: E2("TU HERRAMIENTA", "YOUR TOOL"), tone: "action", chev: true, onClick: () => c.go("mod", "herramienta") },
-    { icon: "calendar", t: E2("Citas", "Bookings"), s: !X.on ? E2("Apagado · tu página no recibe solicitudes en línea", "Off · your page takes no online requests") : `${X.pol.auto ? E2("Al instante", "Instant") : E2(`Tú confirmas · ~${X.pol.resp} min`, `You confirm · ~${X.pol.resp} min`)} · ${X.pol.dep ? E2(`depósito ${money(X.pol.dep)}`, `${money(X.pol.dep)} deposit`) : E2("sin depósito", "no deposit")}`,
+    { icon: "calendar", t: E2("Citas", "Bookings"), s: !X.on ? E2("Apagado · tu página no recibe solicitudes en línea", "Off · your page takes no online requests") : `${X.pol.auto ? E2("Al instante", "Instant") : E2(`Tú confirmas · ~${X.pol.resp} min`, `You confirm · ~${X.pol.resp} min`)} · ${X.pol.dep ? `${E2(`depósito ${money(X.pol.dep)}`, `${money(X.pol.dep)} deposit`)}${enEspera(c, X.pol.dep)}` : E2("sin depósito", "no deposit")}`,
       ...(X.off.citas != null ? { m: E2("PAUSADAS POR TO’LATINO", "PAUSED BY TO’LATINO"), mFg: "var(--tl-danger)" } : {}), tag: X.on && X.off.citas == null ? E2("ENCENDIDO", "ON") : null, tone: "signal", chev: true, onClick: () => c.go("mod", "citas") },
   ];
 }
@@ -326,19 +329,21 @@ function espBloques(c: Ctx, save: (p: Parameters<typeof herramientaGuardar>[1]) 
 }
 
 /* ── Citas de un taller o servicio del hogar (Panel v2 · citas, con el depósito de DEP: por forma, trabajo grande y mínimo) ── */
-type FCo = { auto: boolean; resp: number; dep: string; cxh: number; pick: boolean; kinds: string[]; big: boolean; bigOver: string; bigAmt: string; min: string };
+type FCo = { auto: boolean; resp: number; dep: string; cxh: number; pick: boolean; kinds: string[]; big: boolean; bigOver: string; bigAmt: string; min: string; exp: number };
 export function citasOficioBloques(c: Ctx): Sec {
   const { E2 } = c, X = O(c), p = X.pol;
-  const F = c.form<FCo>("cito", { auto: p.auto, resp: p.resp, dep: dol(p.dep), cxh: p.cxh, pick: p.pick, kinds: p.kinds ?? [], big: p.big != null, bigOver: dol(p.bigOver), bigAmt: dol(p.big), min: dol(p.min) }), d = F.d;
+  const F = c.form<FCo>("cito", { auto: p.auto, resp: p.resp, dep: dol(p.dep), cxh: p.cxh, pick: p.pick, kinds: p.kinds ?? [], big: p.big != null, bigOver: dol(p.bigOver), bigAmt: dol(p.big), min: dol(p.min), exp: p.exp }), d = F.d;
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: E2("Citas", "Bookings"), s: E2("Cómo te piden cita en tu página: si confirmas tú, el depósito y hasta cuándo se cancela gratis.", "How clients book on your page: whether you confirm, the deposit and the free cancellation window."), onBack: () => c.go("mod") }];
   if (X.off.citas != null) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Citas: tu página no recibe solicitudes en línea. Motivo: ${X.off.citas}`, `To’Latino paused your Bookings: your page takes no online requests. Reason: ${X.off.citas}`) });
   else if (!X.on) out.push({ type: "note", tone: "warn", icon: "calendar", t: E2("Citas está apagado: tu página no recibe solicitudes en línea.", "Bookings is off: your page takes no online requests."), cta: E2("Encender", "Turn on"), onCta: () => c.run(() => citasModulo(c.d.id, true), E2("Citas encendido.", "Bookings on.")) });
   out.push({ type: "rows", items: [{ icon: "check", t: E2("Aprobar citas al instante", "Approve bookings instantly"), s: E2("Apagado: tú confirmas cada una. Recomendado.", "Off: you confirm each one. Recommended."), tgOn: d.auto, onTg: () => F.set({ auto: !d.auto }) }] });
-  if (!d.auto) out.push({ type: "chips", k: E2("TARDAS EN CONTESTAR", "YOU REPLY IN"), help: E2(`EL CLIENTE LO VE EN TU PÁGINA · SI NO CONTESTAS EN ${p.exp} HORAS, LA SOLICITUD VENCE Y SE DEVUELVE EL DEPÓSITO`, `CLIENTS SEE IT ON YOUR PAGE · IF YOU DON’T REPLY IN ${p.exp} HOURS, THE REQUEST EXPIRES AND THE DEPOSIT IS REFUNDED`),
+  if (!d.auto) out.push({ type: "chips", k: E2("TARDAS EN CONTESTAR", "YOU REPLY IN"), help: E2(`EL CLIENTE LO VE EN TU PÁGINA · SI NO CONTESTAS A TIEMPO, LA SOLICITUD VENCE Y SE DEVUELVE EL DEPÓSITO`, `CLIENTS SEE IT ON YOUR PAGE · IF YOU DON’T REPLY IN TIME, THE REQUEST EXPIRES AND THE DEPOSIT IS REFUNDED`),
     items: ([[15, "15 min"], [30, "30 min"], [60, "1 h"], [180, "3 h"]] as [number, string][]).map(([n, l]) => ({ l, v: d.resp === n ? "selected" : "filter", onClick: () => F.set({ resp: n }) })) });
+  if (!d.auto) out.push(plazoChips(E2, d.exp, X.plazoMin, (n) => F.set({ exp: n })));
   out.push({ type: "group", k: E2("DEPÓSITO AL PEDIR LA CITA", "DEPOSIT WHEN BOOKING") },
     { type: "field", k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, pre: "$", im: "numeric", ph: "0", help: E2("De 5 en 5. Se retiene al enviar y se cobra cuando confirmas; se descuenta del total. Si no confirmas, se libera. En 0, sin depósito.", "In steps of 5. Held when sent and charged when you confirm; taken off the total. Released if you don’t confirm. At 0, no deposit."), onChange: (v) => F.set({ dep: v.replace(/\D/g, "").slice(0, 3) }) });
   if (cts(d.dep)) {
+    out.push(...esperaCobro(c, cts(d.dep)));
     // 23 dic (DS) · El depósito no paga la ida: si no se aprueba nada, vuelve completo.
     out.push({ type: "note", tone: "info", icon: "info", t: X.rubro === "auto" ? E2("Lo que sobre del depósito vuelve al cliente al cerrar. Si no aprueba nada, vuelve completo: para cobrar la revisión, ponle precio al diagnóstico.", "What is left of the deposit goes back to the client at closing. If they approve nothing, all of it goes back: to charge for the check, set a price on the diagnosis.")
       : E2("Lo que sobre del depósito vuelve al cliente al cerrar. Si no aprueba nada, vuelve completo: para cobrar la ida, pon un cargo de visita.", "What is left of the deposit goes back to the client at closing. If they approve nothing, all of it goes back: to charge for the trip, set a visit fee.") });
@@ -352,7 +357,8 @@ export function citasOficioBloques(c: Ctx): Sec {
   out.push({ type: "chips", k: E2("CANCELAR GRATIS HASTA", "FREE CANCELLATION UP TO"), help: E2("SI CANCELAN MÁS TARDE O NO ESTÁN, EL DEPÓSITO SE QUEDA CONTIGO", "IF THEY CANCEL LATER OR ARE NOT THERE, YOU KEEP THE DEPOSIT"),
     items: ([[2, E2("2 h antes", "2 h before")], [4, E2("4 h antes", "4 h before")], [12, E2("12 h antes", "12 h before")], [24, E2("24 h antes", "24 h before")], [72, E2("3 días antes", "3 days before")]] as [number, string][]).map(([n, l]) => ({ l, v: d.cxh === n ? "selected" : "filter", onClick: () => F.set({ cxh: n }) })) });
   if (X.on && X.off.citas == null) out.push({ type: "acts", items: [{ l: E2("Apagar Citas", "Turn off Bookings"), v: "ghost", icon: "ban", onClick: () => c.run(() => citasModulo(c.d.id, false), E2("Citas apagado: tu página no recibe solicitudes en línea.", "Bookings off: your page takes no online requests.")) }] });
-  const okDep = cts(d.dep) % 500 === 0 && (!d.big || (cts(d.bigOver) > 0 && cts(d.bigAmt) % 500 === 0 && cts(d.bigAmt) > 0)) && cts(d.min) % 500 === 0;
-  if (!okDep) out.push({ type: "note", tone: "warn", t: E2("Los montos van de 5 en 5 dólares; el trabajo grande necesita desde qué precio y su depósito.", "Amounts go in steps of $5; a big job needs its starting price and its deposit.") });
-  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: okDep, apply: (x: FCo) => citasOficioGuardar(c.d.id, { auto: x.auto, resp: x.resp, dep: cts(x.dep), cxh: x.cxh, pick: x.pick, kinds: x.kinds, bigOver: x.big ? cts(x.bigOver) : null, big: x.big ? cts(x.bigAmt) : null, min: cts(x.min) || null } satisfies CitasOficioIn), toast: E2("Guardado.", "Saved.") } };
+  // La misma regla que el servidor (lib/monto.ts): encendido sin su monto es 0, y se dice qué falta; apagado es null.
+  const montos = (x: FCo) => ({ dep: cts(x.dep), big: x.big ? cts(x.bigAmt) : null, bigOver: x.big ? cts(x.bigOver) : null, min: cts(x.min) || null }), D = depositoCita(montos(d)), falta = cts(d.dep) > 0 && d.big && !(cts(d.bigAmt) > 0 && cts(d.bigOver) > 0);
+  if ("mal" in D || falta) out.push({ type: "note", tone: "warn", t: "mal" in D ? E2(D.mal.es, D.mal.en) : E2("El trabajo grande necesita desde qué precio y su depósito, de 5 en 5 dólares.", "A big job needs its starting price and its deposit, in steps of $5.") });
+  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: !("mal" in D) && !falta, apply: (x: FCo) => citasOficioGuardar(c.d.id, { auto: x.auto, resp: x.resp, cxh: x.cxh, pick: x.pick, exp: x.exp, kinds: x.kinds, ...montos(x) } satisfies CitasOficioIn), toast: E2("Guardado.", "Saved.") } };
 }

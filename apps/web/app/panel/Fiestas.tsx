@@ -9,6 +9,7 @@ import { resumenFiesta } from "@/lib/fiestas-comun";
 import { POLITICAS, POLITICA_L } from "@/lib/fiestas-politica";
 import { fiestaDia, fiestaGuardar, type FiestaIn } from "./acciones-fiesta";
 import type { Ctx, Sec } from "./Panel";
+import { esperaCobro } from "./cobro-espera";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const usd = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
@@ -21,7 +22,7 @@ const sumar = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z
 export function filaHerramientaFiesta(c: Ctx): Fila | null {
   const h = c.svc?.fiesta, { E2 } = c;
   if (!h) return null;
-  return { icon: "calendar", t: E2("Calendario y depósito", "Calendar and deposit"), s: resumenFiesta(h, c.es), tag: E2("TU HERRAMIENTA", "YOUR TOOL"), tone: "action", chev: true, onClick: () => c.go("mod", "herramienta") };
+  return { icon: "calendar", t: E2("Calendario y depósito", "Calendar and deposit"), s: resumenFiesta(h, c.es, !c.d.cobro.activa), tag: E2("TU HERRAMIENTA", "YOUR TOOL"), tone: "action", chev: true, onClick: () => c.go("mod", "herramienta") };
 }
 
 export function herramientaFiestaBloques(c: Ctx): Sec {
@@ -38,7 +39,7 @@ export function herramientaFiestaBloques(c: Ctx): Sec {
     { type: "head", eye: E2("LO QUE VENDES · TU HERRAMIENTA", "WHAT YOU SELL · YOUR TOOL"), onBack: () => c.go("mod"), t: E2("Calendario y depósito", "Calendar and deposit"),
       s: E2("Las fechas que ya están tomadas y lo que se deja para apartar una. Tu página dice «Libre el sábado» u «Ocupada» con esto.", "The dates already taken and what it takes to hold one. Your page says “Free on Saturday” or “Booked” from this.") },
     pasoSrv({ t: E2("Depósito para apartar la fecha", "Deposit to hold the date"), s: E2("Se retiene al pedir y se cobra cuando confirmas. Si no confirmas, se libera completo.", "Held when they ask and charged when you confirm. If you do not confirm, it is fully released."),
-      n: h.dep, fmt: (n) => n ? usd(n) : E2("Sin depósito", "No deposit"), sig: (n, d) => d < 0 ? Math.max(0, n - 5000) : Math.min(300000, n + 5000), save: (n) => save({ dep: n }) }),
+      n: h.dep, fmt: (n) => n ? usd(n) : E2("Sin depósito", "No deposit"), sig: (n, d) => d < 0 ? Math.max(0, n - 5000) : Math.min(300000, n + 5000), save: (n) => save({ dep: n }) }), ...esperaCobro(c, h.dep),
     pasoSrv({ t: E2("Invitados como máximo", "Maximum guests"), s: E2("Si piden más, la app dice «No caben». En 0 no aplica (DJ, fotos…).", "If they ask for more, the app says “Won’t fit”. At 0 it does not apply (DJ, photos…)."),
       n: h.guests ?? 0, fmt: (n) => n ? String(n) : E2("No aplica", "N/A"), sig: (n, d) => d < 0 ? (n <= 10 ? 0 : n - 10) : Math.min(1000, n + 10), save: (n) => save({ guests: n || null }) }),
     pasoSrv({ t: E2("Eventos el mismo día", "Events the same day"), s: E2("Cuántas fiestas puedes atender en un día. Al llenarse, la fecha sale ocupada.", "How many parties you can serve in a day. When full, the date shows as booked."),

@@ -25,7 +25,7 @@ const casos = [
   // Drive deja de ser solo del dueño
   [A + 'acciones-drive.ts', '  if (!(a.kind === "owner" || a.partes.includes("all"))) return no("Cancelar el viaje', '  if (false) return no("Cancelar el viaje', 'DoorDash es solo del dueño'],
   // el cobro se lee en la misma sentencia que el candado
-  [L + 'evento-privado.ts', '  if (lock) await c.query(`select 1 from operations o', '  if (false) await c.query(`select 1 from operations o', 'leerEvp: el candado'],
+  [L + 'evento-privado.ts', '  if (lock && !(await c.query(`select 1 from operations o', '  if (false && !(await c.query(`select 1 from operations o', 'leerEvp: el candado'],
   // antes de su fecha
   [I, '    if (o.det.starts_on && !empezo(o)) return TODAVIA(String(o.det.starts_on));\n', '', 'marcarInsc: antes de su fecha'],
   [I, '    if (g.inicio > g.hoy) return no(', '    if (false) return no(', 'marcarGrupo: antes de su fecha'],

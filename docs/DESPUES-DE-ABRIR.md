@@ -73,3 +73,5 @@ Uber Direct (DA-02) · vista previa por rama con Vercel (decisión D).
 **Decisión AZ (3 dic):** los Repartidores de To'Latino (antes DA-03) y la llamada con número oculto (antes R1) ya no están fuera: entran antes
 de abrir, con Envíos y Mandao (`docs/diseno/plan/repartidor-envios-mandao.md`), y sus líneas están en LAUNCH con destino 9w-N (9w-0, 3 dic).
 Uber Direct sigue fuera.
+- **Puerto Rico (FU, 23 dic):** después de la apertura. La zona y el estado ya son dato de la ciudad (`cities.timezone`, `cities.state`): falta añadir su zona a la lista de Super Admin › Ciudades y sus reglas por estado.
+- **El lugar diario del camión de comida, desde el teléfono (KH, 24 dic):** el dueño dice dónde está hoy desde el teléfono o compartiendo su ubicación. Comparado con DoorDash, que deja cambiarlo en su portal o compartir la ubicación del camión. Al abrir, el dueño cambia de lugar en su panel, con calle, número y código postal.

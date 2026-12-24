@@ -15,13 +15,13 @@ import { bajarArchivo, filasArchivo, puedePedir } from "@/app/(app)/cuenta/ajust
 import { alBajarSinSenal } from "@/lib/bajar-post";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
-export function Exportar({ es, negocio, dueno, tel, archivos, dias, pruebas, llave = false }: { es: boolean; negocio: { id: string; name: string }; dueno: boolean; tel: string; archivos: Exportacion[]; dias: number; pruebas: boolean; llave?: boolean }) {
+export function Exportar({ es, tz, negocio, dueno, tel, archivos, dias, pruebas, llave = false }: { es: boolean; tz: string; negocio: { id: string; name: string }; dueno: boolean; tel: string; archivos: Exportacion[]; dias: number; pruebas: boolean; llave?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [paso, setPaso] = useState<"ver" | "codigo">("ver"), [code, setCode] = useState(""), [msg, setMsg] = useState<string | null>(null), [busy, setBusy] = useState(false), [prueba, setPrueba] = useState<string | null>(null);
   const atras = () => router.push(`/panel/${negocio.id}/mas`);
   const telL = tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "+1 ($1) $2-$3");
-  const p = puedePedir(archivos, es);
+  const p = puedePedir(archivos, es, tz);
   // 9t · La llave: el servidor dice si la cuenta tiene una y aquí se ofrecen (`llave`); el dispositivo, si puede usarla (`cap`).
   useEffect(() => alBajarSinSenal(() => setMsg(E2("Sin señal. Si el archivo no se guardó, revisa tu internet y vuelve a tocar Bajar.", "No signal. If the file did not save, check your internet and tap Download again."))));
   const [cap, setCap] = useState(false);
@@ -59,7 +59,7 @@ export function Exportar({ es, negocio, dueno, tel, archivos, dias, pruebas, lla
     B.push({ type: "lock", t: E2("Solo el dueño exporta los datos del negocio", "Only the owner exports the business data"), s: E2("Pídeselo al dueño desde Equipo.", "Ask the owner from Team.") });
     return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720, padding: "18px 16px 60px", margin: "0 auto" }}><PanelBloques bloques={B} /></div>;
   }
-  B.push(archivos.length ? { type: "rows", k: E2("TU ARCHIVO", "YOUR FILE"), items: filasArchivo(archivos, es).map((f) => ({ key: f.id, icon: f.icon, t: f.t, s: f.s, tag: f.tag[0], tone: f.tag[1],
+  B.push(archivos.length ? { type: "rows", k: E2("TU ARCHIVO", "YOUR FILE"), items: filasArchivo(archivos, es, tz).map((f) => ({ key: f.id, icon: f.icon, t: f.t, s: f.s, tag: f.tag[0], tone: f.tag[1],
     acts: f.bajar ? [{ l: E2("Bajar", "Download"), v: "primary", icon: "folder", onClick: () => bajarArchivo(f.id, () => refrescar(router)) }] : undefined })) }
     : { type: "empty", icon: "folder", t: E2("Todavía no pediste el archivo", "You have not requested the file yet"), s: E2("Es un ZIP con JSON y CSV, y un LEEME.", "It is a ZIP with JSON and CSV, plus a README.") });
   if (msg) B.push({ type: "note", tone: "ink", icon: "info", t: msg });

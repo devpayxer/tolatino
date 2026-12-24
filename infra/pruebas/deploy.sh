@@ -22,8 +22,64 @@ PREVIO=$(cat /var/lib/tolatino/last-deploy 2>/dev/null || true)
 # /estado/tramos.txt (una por despliegue; las últimas 500). Nunca cambia el resultado del despliegue.
 TRAMO_N=preparar; TRAMO_T=$SECONDS; TRAMOS=""
 tramo() { local s=$((SECONDS - TRAMO_T)); TRAMOS="$TRAMOS · $TRAMO_N $s s"; log "tramo $TRAMO_N: $s s"; TRAMO_N="$1"; TRAMO_T=$SECONDS; }
+# 24 dic · Construir la app pide ~4,7 GB y este servidor tiene 8 que comparte: el 24 dic el paquete 5 no se pudo servir. Antes de construir, con menos de
+# 6 GB disponibles, se paran los tres ayudantes pesados (moderación, video y traductor) y se encienden otra vez al terminar el build, salga como salga:
+# justo después, al salir del guion (fin_tramos) o, si el servidor se cortó a mitad, en el despliegue siguiente (la lista queda en AYUDANTES_LISTA).
+# Solo vuelven los que estaban encendidos. Nada de esto corta el despliegue. Guardián sandboxConstruyeConMemoria; prueba: orden-despliegue.
+AYUDANTES_LISTA=/var/lib/tolatino/ayudantes-parados
+MEMORIA_MINIMA_MB=6144
+memoria_libre_mb() { awk '/^MemAvailable:/ { print int($2 / 1024) }' "${TOLATINO_MEMINFO:-/proc/meminfo}" 2>/dev/null || true; }
+ayudantes_paran() {
+  local libre s ids=""
+  libre=$(memoria_libre_mb)
+  case "$libre" in ''|*[!0-9]*) libre=0 ;; esac
+  [ "$libre" -lt "$MEMORIA_MINIMA_MB" ] || { log "memoria: $libre MB disponibles, no hace falta parar nada"; return 0; }
+  for s in moderacion-img video traductor; do ids="$ids $(docker ps -q --filter "label=com.docker.compose.service=$s" 2>/dev/null | tr '\n' ' ' || true)"; done
+  ids=$(echo "$ids" | xargs)
+  [ -n "$ids" ] || { log "memoria: $libre MB disponibles y ningún ayudante encendido"; return 0; }
+  # La lista se escribe ANTES de parar: si no se puede escribir, no se para nada (no habría cómo volver a encenderlos).
+  # Se suma a lo que ya estuviera anotado: uno que no volvió a encender antes no se pierde de la lista.
+  ids=$( { echo "$ids"; cat "$AYUDANTES_LISTA" 2>/dev/null || true; } | tr -s " " "\n" | sort -u | xargs)
+  { mkdir -p "${AYUDANTES_LISTA%/*}" && echo "$ids" > "$AYUDANTES_LISTA"; } || { log "memoria: no se pudo anotar qué parar; se construye así"; return 0; }
+  log "memoria: $libre MB disponibles; moderación, video y traductor se paran mientras se construye"
+  # shellcheck disable=SC2086  # (identificadores de Docker, sin espacios)
+  docker stop -t 30 $ids >/dev/null 2>&1 || log "memoria: algún ayudante no paró"
+}
+ayudantes_vuelven() {
+  local id mal=0
+  [ -s "$AYUDANTES_LISTA" ] || return 0
+  # Si Docker no contesta, nadie volvió: la lista se queda para el siguiente intento.
+  docker info >/dev/null 2>&1 || { log "memoria: Docker no contesta; los ayudantes se encienden en el siguiente intento"; return 0; }
+  # Uno a uno: el que ya no existe (recreado por su propio paso) no impide encender los demás.
+  for id in $(cat "$AYUDANTES_LISTA"); do
+    docker container inspect "$id" >/dev/null 2>&1 || continue
+    docker start "$id" >/dev/null 2>&1 || mal=1
+  done
+  if [ "$mal" = 0 ]; then rm -f "$AYUDANTES_LISTA"; log "memoria: los ayudantes que se pararon están encendidos otra vez"
+  else log "memoria: algún ayudante no volvió a encender (se reintenta al terminar y en el próximo despliegue)"; fi
+}
+# 24 dic · Y un archivo de intercambio de 4 GB si el servidor no tiene ninguno: un pico de memoria va más lento en vez de matar el build. No va en fstab:
+# se enciende aquí antes de construir, que es cuando hace falta. Con menos de 12 GB de disco libre no se crea.
+INTERCAMBIO=/var/lib/tolatino/intercambio
+intercambio_listo() {
+  local libre
+  [ "$(wc -l < "${TOLATINO_SWAPS:-/proc/swaps}" 2>/dev/null || echo 0)" -gt 1 ] && return 0
+  if [ ! -f "$INTERCAMBIO" ]; then
+    mkdir -p "${INTERCAMBIO%/*}" || return 1
+    libre=$(df -Pm "${INTERCAMBIO%/*}" 2>/dev/null | awk 'NR == 2 { print $4 }')
+    case "$libre" in ''|*[!0-9]*) libre=0 ;; esac
+    [ "$libre" -ge 12288 ] || { log "intercambio: $libre MB de disco libre, no se crea"; return 0; }
+    # A un nombre provisional: un corte a mitad no deja un archivo que parezca listo. 600: guarda trozos de memoria.
+    rm -f "$INTERCAMBIO.nuevo"
+    { ( umask 077; fallocate -l 4G "$INTERCAMBIO.nuevo" ) && chmod 600 "$INTERCAMBIO.nuevo" && mkswap "$INTERCAMBIO.nuevo" >/dev/null && mv -f "$INTERCAMBIO.nuevo" "$INTERCAMBIO"; } \
+      || { rm -f "$INTERCAMBIO.nuevo"; return 1; }
+  fi
+  swapon "$INTERCAMBIO" || { rm -f "$INTERCAMBIO"; return 1; } # uno que no sirve se crea de nuevo en el próximo
+  log "intercambio: 4 GB encendidos"
+}
 fin_tramos() {
   local res=ok linea t=/var/www/estado/tramos.txt
+  ayudantes_vuelven || true
   [ "$1" = 0 ] || res="fallo en $TRAMO_N"
   [ -z "${AVISOS:-}" ] || res="$res, con avisos"
   log "tramo $TRAMO_N: $((SECONDS - TRAMO_T)) s" || true
@@ -32,6 +88,8 @@ fin_tramos() {
   { mkdir -p /var/www/estado && echo "$(date -Is) $linea" >> "$t" && tail -n 500 "$t" > "$t.nuevo" && mv -f "$t.nuevo" "$t"; } 2>/dev/null || true
 }
 trap 'fin_tramos $?' EXIT
+# 24 dic · Cortado por el tope de tolatino-sync (SIGTERM), sin esto salía con 0 y la línea decía «ok».
+trap 'exit 143' TERM
 
 # 1) El script de sincronización con candado (corrige el choque del primer arranque). Es el ÚNICO camino por el que el servidor se arregla solo (sin
 #    SSH): se instala solo si es bash válido y con cambio atómico (infra/comun/lib.sh · instalar_si_valido); si no, sigue el anterior y /estado/ lo dice.
@@ -153,17 +211,21 @@ fi
 #     huella, sin imagen, otra imagen) se construye. Un build que falla NO se reintenta como si fuera la base (antes: dos builds cada 15 min) y no
 #     toca la app: sigue la versión anterior. La app se recrea igual en 4b: TOLATINO_COMMIT (environment) cambia y /api/salud dice el commit desplegado.
 tramo imagen
+ayudantes_vuelven || true   # los que dejó parados un despliegue cortado a mitad
 HUELLA=$(huella_imagen || true)
 IMAGEN_ANTES=$(docker image inspect tolatino/web:pruebas --format '{{.Id}}' 2>/dev/null || true)
 if [ -n "$HUELLA" ] && [ -n "$IMAGEN_ANTES" ] && [ "$(cat /var/lib/tolatino/imagen-huella 2>/dev/null || true)" = "$HUELLA $IMAGEN_ANTES" ]; then
   log "imagen: no cambió lo que entra en ella (huella ${HUELLA:0:12}): se reutiliza ${IMAGEN_ANTES:7:12}"
 else
   log "imagen: se construye (commit $COMMIT, huella ${HUELLA:-sin huella})"
+  intercambio_listo || log "intercambio: no se pudo encender (se construye así)"
+  ayudantes_paran || true
   if ! "${COMPOSE[@]}" build web; then
     diag "la imagen no se pudo construir"
     log "la imagen no se pudo construir: la app sigue con lo de antes"
     exit 1
   fi
+  ayudantes_vuelven || true
   # La huella queda con la imagen que salió (la próxima subida con la misma huella y esta imagen no construye).
   mkdir -p /var/lib/tolatino
   if [ -n "$HUELLA" ]; then echo "$HUELLA $(docker image inspect tolatino/web:pruebas --format '{{.Id}}' 2>/dev/null || true)" > /var/lib/tolatino/imagen-huella

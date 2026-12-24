@@ -1,6 +1,6 @@
 # Cotizaciones y piezas de Auto en tu panel · Auto quotes and part requests in your dashboard
 
-_Pantallas: Panel › Hoy (la solicitud en espera, el detalle `sol:{número}`, **Respondidas** y **Apartados**) y Tu herramienta. Versión: 20 dic 2026.
+_Pantallas: Panel › Hoy (la solicitud en espera, el detalle `sol:{número}`, **Respondidas** y **Apartados**) y Tu herramienta. Versión: 23 dic 2026.
 Audiencia: negocio. Tema: panel._
 
 ## Qué hace
@@ -59,7 +59,7 @@ elija.** Cuando tu aviso deja de estar vivo, el detalle muestra el estado, el n�
 En el detalle de una solicitud cerrada o vencida verás «Esta solicitud ya se cerró.» o «Esta solicitud ya venció.»
 
 **Avisos.** Cuando la persona elige a otro negocio te llega «Eligieron a otro negocio». Si el equipo de To'Latino cierra una solicitud te llega «To'Latino cerró la
-solicitud {número}: ya no hay nada que responder. Motivo: …».
+solicitud …: ya no hay nada que responder. Motivo: …».
 
 **Los plazos y topes de esta página** (cuántas horas tienes para responder, cuántas horas vale el precio de una pieza y se guarda apartada, cuántas solicitudes
 recibe un negocio al día) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
@@ -129,7 +129,7 @@ their address before they choose you.** When your alert is no longer alive, the 
 anything from the person. On a closed or expired request you will see «This request is already closed.» or «This request has expired.»
 
 **Alerts.** When the person chooses another business you get «They chose another business». If the To'Latino team closes a request you get «To'Latino closed request
-{number}: there is nothing left to reply to. Reason: …».
+…: there is nothing left to reply to. Reason: …».
 
 **The deadlines and limits on this page** (how many hours you have to reply, how many hours the price of a part is good and the part is held, how many requests a
 business gets per day) are today's: To'Latino sets them in its Settings and the screen always says the one that applies at that moment.

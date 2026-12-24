@@ -18,6 +18,7 @@ import { uuid } from "@/lib/uuid";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cobradoVisto, pideAlCancelar, quedaVisto } from "@/lib/devolucion-cancelar";
+import { fechaConSigla } from "@/lib/zona";
 
 type N = "Icon" | "Button" | "OrderTracker" | "Tag" | "BusinessRow" | "IconButton";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -25,7 +26,7 @@ const { Icon, Button, OrderTracker, Tag, BusinessRow, IconButton } = UI as unkno
 const K = "font-mono text-[10.5px] font-extrabold tracking-[0.12em]";
 const CAJA = "rounded-[17px] border border-ink/[.08] bg-white";
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const hora = (t: number | undefined) => (t ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) : "");
+const hora = (t: number | undefined, x: EvpVista) => (t ? fechaConSigla(t, false, x.tz, { hour: "numeric", minute: "2-digit" }, x.tzYo) : "");
 type Q = NonNullable<EvpVista["quote"]>;
 
 export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; x: EvpVista; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
@@ -54,7 +55,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
     // 9n-4 · 3-D Secure: la hoja del banco y, al confirmar, la misma aceptación con la misma clave.
     if (V.pide(r, () => { void aceptar(q); })) return;
     if ("tarjeta" in r && r.tarjeta) setRechazo(true);
-    fallo(r); clave.current = uuid();
+    fallo(r); // la clave es la misma: el servidor lleva la cuenta de los intentos (ADM-50)
   };
 
   const cuando = (ymd: string, m: number, dur: number) => `${cap(diaEvp(ymd, es))} · ${horaL(m)} – ${horaL(m + dur)}`;
@@ -69,6 +70,8 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
   // retenido se cobra primero (cancelarEvp › cobrarOperacion). Nunca «te devolvemos» antes de actuar: lo que pasó lo dice la nota de «CANCELADO» después.
   const cobrado = cobradoVisto(x.pago), queda = quedaVisto(x.pago), retenido = x.pago.st === "held" && x.pago.monto > 0;
   const pideCx = nm(pideAlCancelar(x.pago, dinero), es), sinCargo = E2("No se cobra nada.", "Nothing is charged.");
+  // S-62 · Lo que esta hoja dice que se pierde: viaja con el toque y el servidor lo compara. Las mismas condiciones que la frase de abajo.
+  const cargoCx = st !== "confirmed" || enTiempo ? 0 : cobrado && queda > 0 ? queda : retenido ? x.pago.monto : 0;
   const cxS = st !== "confirmed" ? E2(`No se cobró nada. ${B} recibe el aviso.`, `Nothing was charged. ${B} gets the notice.`)
     : enTiempo ? `${E2(`Faltan más de ${x.cancelH} h: es gratis.`, `More than ${x.cancelH} h left: it is free.`)} ${pideCx || sinCargo}`
     : cobrado && queda > 0 ? (queda === x.pago.monto ? E2(`Faltan menos de ${x.cancelH} h: el depósito de ${dinero(queda)} se queda con ${B}.`, `Less than ${x.cancelH} h left: the ${dinero(queda)} deposit stays with ${B}.`)
@@ -96,7 +99,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
   // Pasos
   const sentAt = x.linea.find((e) => e.kind === "sent")?.at;
   const steps = [
-    { label: E2("Solicitud enviada", "Request sent"), time: hora(sentAt), state: "done" },
+    { label: E2("Solicitud enviada", "Request sent"), time: hora(sentAt, x), state: "done" },
     { label: `${E2("Propuesta de ", "Proposal from ")}${B}`, time: st === "pending" ? "" : "", state: st === "pending" ? "current" : ["declined", "expired"].includes(st) && !q ? "next" : "done" },
     { label: E2("Aceptas y pagas el depósito", "You accept and pay the deposit"), time: ac ? dinero(ac.dep) : "", state: ac ? "done" : st === "change_proposed" ? "current" : "next" },
     { label: E2("El día del evento", "Event day"), time: cap(diaEvp(x.ymd, es, true)), state: st === "done" ? "done" : st === "confirmed" ? "current" : "next" },
@@ -104,7 +107,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
   // Título y subtítulo
   const H: Record<string, [string, string]> = {
     pending: [E2("Solicitud enviada", "Request sent"), E2(`${B} responde con una propuesta y el precio total. Si no responde a tiempo, se cancela sola.`, `${B} replies with a proposal and the full price. If they do not reply in time, it cancels on its own.`)],
-    quote: [E2("Te mandaron su propuesta", "They sent their proposal"), q ? E2(`Revísala y decide. Vale hasta ${new Date(q.vence).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}; después vence.`, `Review it and decide. Valid until ${new Date(q.vence).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}; then it expires.`) : ""],
+    quote: [E2("Te mandaron su propuesta", "They sent their proposal"), q ? E2(`Revísala y decide. Vale hasta ${fechaConSigla(q.vence, true, x.tz, { weekday: "short", hour: "numeric", minute: "2-digit" }, x.tzYo)}; después vence.`, `Review it and decide. Valid until ${fechaConSigla(q.vence, false, x.tz, { weekday: "short", hour: "numeric", minute: "2-digit" }, x.tzYo)}; then it expires.`) : ""],
     alt: [E2("Te proponen otra fecha", "They suggest another date"), q ? `${q.nota ? `${q.nota} ` : ""}${cuando(q.ymd, q.m, q.dur)}.` : ""],
     counter: [E2("Pediste un cambio", "You asked for a change"), E2(`${B} te responde. Mientras, su propuesta sigue y la puedes aceptar.`, `${B} will reply. Meanwhile, their proposal still stands and you can accept it.`)],
     confirmed: [E2("Tu evento está confirmado", "Your event is confirmed"), `${cuando(x.ymd, x.m, x.dur)} · ${B}. ${E2("Si algo cambia, te avisamos aquí y en tus avisos.", "If anything changes, we let you know here and in your notifications.")}`],
@@ -141,7 +144,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
   // Acciones
   type A = { l: string; v: string; on: () => void; ic: string; off?: boolean };
   let acts: A[] = [];
-  if (st === "pending") acts = [{ l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }, { l: E2("Cancelar solicitud", "Cancel request"), v: "secondary", on: () => setCx(true), ic: "close" }];
+  if (st === "pending") acts = [{ l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }, { l: E2("Cancelar solicitud", "Cancel request"), v: "secondary", on: () => { setError(null); setCx(true); }, ic: "close" }];
   if (st === "change_proposed" && q) acts = [
     { l: `${det === "alt" ? `${E2("Aceptar el ", "Accept ")}${diaEvp(q.ymd, es, true)}` : E2("Aceptar", "Accept")}${E2(" y pagar ", " and pay ")}${dinero(q.dep)}`, v: "primary", on: () => void aceptar(q), ic: "check", off: ocupado },
     ...(det !== "counter" && x.asks.length < x.cambiosMax ? [{ l: E2("Pedir un cambio", "Ask for a change"), v: "secondary", on: () => setCambio(true), ic: "chat" }] : [{ l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }]),
@@ -149,7 +152,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
     { l: E2("No, gracias", "No, thanks"), v: "secondary", on: () => void correr(() => evpClienteAccion(x.numero, "nogracias"), E2("Listo: no se cobró nada", "Done: nothing was charged")), ic: "close", off: ocupado }];
   if (st === "confirmed") acts = [{ l: E2("Agregar al calendario", "Add to calendar"), v: "secondary", on: ics, ic: "calendar" }, ...(llegar ? [{ l: E2("Cómo llegar", "Directions"), v: "secondary", on: llegar, ic: "pin" }] : []),
     { l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }, ...(!det && x.asks.length < x.cambiosMax && !x.pasada ? [{ l: E2("Pedir un cambio", "Ask for a change"), v: "secondary", on: () => setCambio(true), ic: "edit" }] : []),
-    ...(cancelaPrivado(x) ? [{ l: E2("Cancelar el evento", "Cancel the event"), v: "secondary", on: () => setCx(true), ic: "close" }] : [])];
+    ...(cancelaPrivado(x) ? [{ l: E2("Cancelar el evento", "Cancel the event"), v: "secondary", on: () => { setError(null); setCx(true); }, ic: "close" }] : [])];
   if (st === "declined" || st === "expired") acts = [{ l: E2("Probar otra fecha", "Try another date"), v: "primary", on: otraVez, ic: "calendar" }, { l: E2("Reservar mesas aparte", "Book separate tables"), v: "secondary", on: () => router.push(`/n/${x.negocio.id}?tab=rsv`), ic: "restaurant" }];
   if (st === "cancelled") acts = [{ l: E2("Pedir otro evento", "Request another event"), v: "secondary", on: otraVez, ic: "party" }];
   if (st === "done") acts = [...(!x.resena ? [{ l: E2("Calificar", "Rate"), v: "primary", on: () => router.push(`/n/${x.negocio.id}/resena?pedido=${x.numero}`), ic: "star" }] : []),
@@ -231,13 +234,14 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
             {resumen.map(([ic, t]) => <div key={ic} className="flex items-center gap-2.5 text-[13.5px] font-semibold leading-[1.4]"><Icon name={ic} size={15} color="rgba(11,14,18,.6)" /><span className="min-w-0 flex-1">{t}</span></div>)}</div>
         </div>
       </div>
-      {cx && (
+      {cx && ["pending", "change_proposed", "confirmed"].includes(st) && (
         <div data-screen-label="Evento privado · cancelar" className="fixed inset-0 z-[96]">
           <div onClick={() => setCx(false)} className="absolute inset-0 bg-ink/50" />
           <div role="dialog" aria-modal="true" aria-label={E2("Cancelar", "Cancel")} className="absolute inset-x-0 bottom-0 flex flex-col gap-3.5 rounded-t-[26px] bg-white px-[22px] pb-7 pt-[22px] lg:inset-auto lg:left-1/2 lg:top-24 lg:w-[480px] lg:-translate-x-1/2 lg:rounded-[22px]">
             <span className="font-display text-[20px] font-extrabold leading-[1.2] tracking-[-0.03em]">{st === "confirmed" ? E2("¿Cancelar el evento?", "Cancel the event?") : E2("¿Cancelar la solicitud?", "Cancel the request?")}</span>
             <span className="text-pretty text-[13.5px] font-medium leading-[1.55] text-ink/[.68]">{cxS}</span>
-            <div className="flex"><Button block disabled={ocupado} onClick={() => void correr(() => evpClienteAccion(x.numero, "cancelar"), E2("Listo: cancelado", "Done: canceled"), () => setCx(false))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
+            {error && <div role="alert" className="text-[12.5px] font-semibold text-danger">{error}</div>}
+            <div className="flex"><Button block disabled={ocupado} onClick={() => void correr(() => evpClienteAccion(x.numero, "cancelar", undefined, cargoCx), E2("Listo: cancelado", "Done: canceled"), () => setCx(false)).then((r) => { if (r && !r.ok) refrescar(router); })}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
             <div className="flex"><Button block variant="secondary" onClick={() => setCx(false)}>{E2("No", "No")}</Button></div>
           </div>
         </div>)}

@@ -49,7 +49,7 @@ const ISOX = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH
 export type PasoExpediente = { id: string; de: string | null; a: string; papel: string; en: string; nota: string | null };
 export type PruebaExpediente = { id: string; tipo: "recogida" | "codigo" | "puerta" | "devuelto"; foto: string | null; purgada: boolean; en: string };
 export type ExpedienteTramo = {
-  disputa: string; numero: string; ciudad: string; estado: string; monto: number; tramo: { id: string; seq: number; estado: string };
+  disputa: string; numero: string; ciudad: string; tz: string; estado: string; monto: number; tramo: { id: string; seq: number; estado: string };
   cobro: { id: string; clase: string; monto: number; estado: string };
   cotizacion: { precioCents: number; millas: number; minutos: number; pico: boolean; lluvia: boolean; aceptada: string } | null;
   prohibidos: { lista: string; aceptado: string };
@@ -57,9 +57,9 @@ export type ExpedienteTramo = {
 };
 export async function expedienteDisputa(s: Staff, disputa: string): Promise<ExpedienteTramo | null> {
   if (!s.puede("tx", "ver") || !/^[0-9]{1,18}$/.test(String(disputa ?? ""))) return null;
-  const d = (await db().query<{ id: string; numero: string; ciudad: string; estado: string; monto: number; tramo: string; seq: number; tramoEstado: string; cobro: string; clase: string; cobroMonto: number; cobroEstado: string;
+  const d = (await db().query<{ id: string; numero: string; ciudad: string; tz: string; estado: string; monto: number; tramo: string; seq: number; tramoEstado: string; cobro: string; clase: string; cobroMonto: number; cobroEstado: string;
     lista: string; aceptado: string; precio: number | null; millas: number | null; minutos: number | null; pico: boolean | null; lluvia: boolean | null; cotizada: string | null }>(
-    `select d.id::text, o.number as numero, d.city_id as ciudad, d.status as estado, d.amount_cents as monto, l.id::text as tramo, l.seq, l.status as "tramoEstado",
+    `select d.id::text, o.number as numero, d.city_id as ciudad, zona_ciudad(d.city_id) as tz, d.status as estado, d.amount_cents as monto, l.id::text as tramo, l.seq, l.status as "tramoEstado",
             c.id::text as cobro, c.kind as clase, c.amount_cents as "cobroMonto", c.status as "cobroEstado", sh.prohibited_list_id::text as lista, ${ISOX("sh.prohibited_accepted_at")} as aceptado,
             q.customer_price_cents as precio, q.miles::float as millas, q.minutes as minutos, q.peak as pico, q.rain as lluvia, ${ISOX("q.created_at")} as cotizada
        from disputes d join leg_charges c on c.id = d.leg_charge_id join delivery_legs l on l.id = c.leg_id join operations o on o.id = l.operation_id
@@ -74,7 +74,7 @@ export async function expedienteDisputa(s: Staff, disputa: string): Promise<Expe
       `select p.id::text, p.kind as tipo, p.media_id::text as foto, (p.media_id is not null and (m.id is null or m.purged_at is not null or m.status <> 'visible')) as purgada, ${ISOX("p.at")} as en
          from delivery_leg_proofs p left join media m on m.id = p.media_id where p.leg_id = $1::bigint order by p.id limit 8`, [d.tramo]),
   ]);
-  return { disputa: d.id, numero: d.numero, ciudad: d.ciudad, estado: d.estado, monto: d.monto, tramo: { id: d.tramo, seq: d.seq, estado: d.tramoEstado }, cobro: { id: d.cobro, clase: d.clase, monto: d.cobroMonto, estado: d.cobroEstado },
+  return { disputa: d.id, numero: d.numero, ciudad: d.ciudad, tz: d.tz, estado: d.estado, monto: d.monto, tramo: { id: d.tramo, seq: d.seq, estado: d.tramoEstado }, cobro: { id: d.cobro, clase: d.clase, monto: d.cobroMonto, estado: d.cobroEstado },
     cotizacion: d.precio == null ? null : { precioCents: d.precio, millas: d.millas ?? 0, minutos: d.minutos ?? 0, pico: !!d.pico, lluvia: !!d.lluvia, aceptada: d.cotizada ?? "" },
     prohibidos: { lista: d.lista, aceptado: d.aceptado }, pasos: pa.rows, pruebas: pr.rows, puedeFotos: s.puede("tx", "ver") };
 }

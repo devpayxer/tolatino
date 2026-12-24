@@ -22,6 +22,21 @@ set +a
 . "$REPO/infra/comun/lib.sh"
 PGPASSWORD=${POSTGRES_PASSWORD:-}; export PGPASSWORD
 PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt)
+# Seguridad · S-47 · --conservado: baja de legal/ del respaldo la copia que toca hoy (una al día, por turno), la abre con la llave de los datos y la compara con
+# su huella. Corre en la máquina de la app (respaldar.sh sobre, cada día): la réplica no tiene esa llave. No deja ningún archivo.
+if [ "${1:-}" = --conservado ]; then
+  [ -n "${DATOS_SECRET:-}" ] || { echo "falta la llave de los datos en esta máquina"; exit 1; }
+  X=$("${PSQL[@]}" -F ' ' -c "with r as (select id, copia_sha256, row_number() over (order by puesta_at, id) - 1 as k, count(*) over () as n from retencion_legal where estado <> 'levantada' and copiada_at < now() - interval '2 days') select id, copia_sha256 from r where k = (current_date - date '2026-01-01') % n" </dev/null) || { echo "la base no contestó"; exit 1; }
+  [ -n "$X" ] || { echo "nada que comprobar"; exit 0; }
+  TLS_EXTRA=""; [ "${RESPALDO_S3_VERIFICAR_TLS:-y}" = n ] && [ "$TOLATINO_ENTORNO" = ensayo ] && TLS_EXTRA="-e RCLONE_NO_CHECK_CERTIFICATE=true"
+  export DATOS_SECRET RCLONE_CONFIG_R_TYPE=s3 RCLONE_CONFIG_R_PROVIDER=Other RCLONE_CONFIG_R_ENDPOINT="https://$RESPALDO_S3_ENDPOINT" RCLONE_CONFIG_R_REGION="${RESPALDO_S3_REGION:-auto}" \
+    RCLONE_CONFIG_R_ACCESS_KEY_ID="${RESPALDO_S3_KEY_ID:-}" RCLONE_CONFIG_R_SECRET_ACCESS_KEY="${RESPALDO_S3_SECRET:-}" RCLONE_CONFIG_R_FORCE_PATH_STYLE=true
+  # shellcheck disable=SC2086  # TLS_EXTRA son dos argumentos
+  docker run --rm --network host -e RCLONE_CONFIG_R_TYPE -e RCLONE_CONFIG_R_PROVIDER -e RCLONE_CONFIG_R_ENDPOINT -e RCLONE_CONFIG_R_REGION -e RCLONE_CONFIG_R_ACCESS_KEY_ID \
+      -e RCLONE_CONFIG_R_SECRET_ACCESS_KEY -e RCLONE_CONFIG_R_FORCE_PATH_STYLE $TLS_EXTRA rclone/rclone:1.68.2 cat "R:$RESPALDO_S3_BUCKET/$TOLATINO_ENTORNO/legal/${X% *}.jpg" 2>/dev/null \
+    | docker run --rm -i --network none -e DATOS_SECRET -v "$REPO":/repo:ro -w /repo node:22-alpine node infra/comun/respaldos/abrir-conservado.mjs "${X% *}" "${X#* }"
+  exit $?
+fi
 PUNTO="${1:-$(date -u -d '-1 hour' '+%F %T+00')}"
 N="tl-restauracion-$(date +%s)"; C="${RESTAURAR_COPIA:-$N}"
 INICIO=$(date -u +%FT%TZ); T0=$(date +%s)

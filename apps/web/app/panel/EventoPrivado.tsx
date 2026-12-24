@@ -16,6 +16,8 @@ import { notaCobros } from "./cobros-permiso";
 import { evpCancelarNeg, evpGuardar, evpNoPuedo, evpProponer } from "./acciones-evento-privado";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Sec } from "./Panel";
+import { enEspera } from "./cobro-espera";
+import { fechaEn } from "@/lib/zona";
 
 export type EvpData = { hoy?: FilaEvp[]; det?: EvpPanelV | null; aj?: AjustesEvp & { min: number; tarjeta: boolean } };
 const cents = (s: string) => Math.round((Number(String(s).replace(/[^\d.]/g, "")) || 0) * 100);
@@ -45,7 +47,7 @@ export function evpEnReservaciones(c: Ctx): Bloque[] {
   const { E2 } = c, a = c.evp?.aj;
   if (!a) return [];
   return [{ type: "group", k: E2("EVENTO PRIVADO", "PRIVATE EVENT") }, { type: "rows", items: [{ icon: "party", t: E2("Evento privado", "Private event"), chev: true, onClick: () => c.det("evp:aj"),
-    s: a.on ? E2(`Encendido · de ${a.minParty} a ${a.capacity} personas · depósito ${a.depositPct} % al aceptar`, `On · ${a.minParty} to ${a.capacity} guests · ${a.depositPct}% deposit on accept`) : E2("Apagado: los grupos grandes te llaman.", "Off: large groups call you."),
+    s: a.on ? E2(`Encendido · de ${a.minParty} a ${a.capacity} personas · depósito ${a.depositPct} % al aceptar${enEspera(c, 1)}`, `On · ${a.minParty} to ${a.capacity} guests · ${a.depositPct}% deposit on accept${enEspera(c, 1)}`) : E2("Apagado: los grupos grandes te llaman.", "Off: large groups call you."),
     tag: a.on ? E2("ENCENDIDO", "ON") : E2("APAGADO", "OFF"), tone: a.on ? "signal" : "neutral" }] }];
 }
 
@@ -59,7 +61,7 @@ export function evpAjustes(c: Ctx): Sec {
     menus: a.menus.map((z) => ({ ...z, usd: usd(z.cents) })), extras: a.extras.map((z) => ({ ...z, usd: usd(z.cents) })), replyH: a.replyH };
   const F = c.form<FormA>(`evp:${d.id}`, base), v = F.d, out: (Bloque | null)[] = [head];
   const mi = c.ui.evpMi as number | null | undefined, xi = c.ui.evpXi as number | null | undefined;
-  if (!a.tarjeta) out.push({ type: "note", tone: "warn", icon: "card", t: E2("Para encenderlo conecta Cobros con tarjeta: el depósito se cobra en la app y llega a tu cuenta.", "To turn it on, connect Card payouts: the deposit is charged in the app and goes to your account."), cta: E2("Cobros", "Payouts"), onCta: () => c.go("pay") });
+  if (!c.d.cobro.activa) out.push({ type: "note", tone: "warn", icon: "card", t: E2("Para encenderlo conecta Cobros con tarjeta: el depósito se cobra en la app y llega a tu cuenta.", "To turn it on, connect Card payouts: the deposit is charged in the app and goes to your account."), cta: E2("Cobros", "Payouts"), onCta: () => c.go("pay") });
   out.push({ type: "rows", items: [{ icon: "party", t: E2("Recibir eventos privados", "Take private events"), s: v.on ? E2("La tarjeta de grupos grandes en Reservar dice «Pedir evento privado».", "The large-group card in Book says “Request private event”.") : E2("Apagado: los grupos grandes te llaman.", "Off: large groups call you."), tgOn: v.on, onTg: () => F.set({ on: !v.on }), chev: false }] });
   out.push({ type: "group", k: E2("QUIÉN PUEDE PEDIR", "WHO CAN ASK") },
     { type: "step", t: E2("Grupos desde", "Groups from"), s: E2("Menos que esto, reservan mesa normal.", "Fewer than this, they book a regular table."), v: `${v.minParty} ${E2("personas", "guests")}`, onM: () => F.set({ minParty: Math.max(2, v.minParty - 1) }), onP: () => F.set({ minParty: Math.min(v.capacity, v.minParty + 1) }) },
@@ -238,7 +240,7 @@ export function evpDetalle(c: Ctx): Sec {
   }
   out.push({ type: "acts", items: [{ l: E2("Escribirle", "Message"), icon: "chat", v: "secondary", onClick: () => (x.hilo ? c.det(`msg:${x.hilo}`) : c.nav(`/panel/${c.d.id}/mensajes`)) }] });
   out.push(...ayudaCita(c, x.numero, x.who));
-  out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.eventos.map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: e.note ? nm(e.note, es) : verbo(e.kind, es), s: new Date(e.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), compact: true, chev: false })) });
+  out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.eventos.map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: e.note ? nm(e.note, es) : verbo(e.kind, es), s: fechaEn(e.at, es, c.d.hoy.tz, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), compact: true, chev: false })) });
   return { blocks: out, ed: null };
 }
 function verbo(k: string, es: boolean) {

@@ -67,7 +67,7 @@ const EDU = 'ingles-para-todos', NIN = 'guarderia-mis-angelitos';
   // ── Colas › No me dejan cancelar (la ayuda «salir» que el gimnasio no respondió en 24 h) ──
   // Re-corrida: si ayu4f no dejó una ayuda «salir» abierta, se reabre la última (la prueba arma su propio punto de partida).
   if (sql(`select count(*) from help_requests where reason = 'salir' and status = 'open'`) === '0') sql(`update help_requests set status = 'open', escalated_at = null, escalated_by = null, resolution = null where id = (select max(id) from help_requests where reason = 'salir')`);
-  sql(`update help_requests set created_at = now() - interval '25 hours' where reason = 'salir' and status = 'open'`);
+  sql(`update help_requests set created_at = now() - interval '25 hours', respond_by = now() - interval '1 minute' where reason = 'salir' and status = 'open'`);
   await ad.goto(B + '/admin/colas'); // escalarVencidas corre al abrir las ayudas; se fuerza con el barrido
   execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}' ${B}/api/interno/barrido`);
   const QS = requiere('ayu4f', () => sql(`select id from queue_items where queue = 'salir' and status = 'open' order by id desc limit 1`), { que: 'el caso abierto de «No me dejan cancelar»' });

@@ -62,8 +62,9 @@ notificaciones.
 **¿Por qué no puedo pedir el CV o los papeles?** Porque en To'Latino nadie tiene que mostrar su estatus, SSN ni pagar para
 pedir trabajo. Lo que necesitas saber se habla en la entrevista.
 
-**¿Quién ve mi teléfono?** Solo el negocio al que aplicaste y quien del equipo tenga acceso a «Lo que vendes», mientras tu solicitud
-está abierta y hasta 30 días después de cerrarse. El equipo de To'Latino, si mira el panel del negocio, no lo ve. Tú siempre ves lo que mandaste.
+**¿Quién ve mi teléfono?** Solo el negocio al que aplicaste y quien del equipo tenga acceso a «Lo que vendes», mientras tu solicitud siga viva. Si la retiras, no te
+seleccionan o cierran la vacante, dejan de verlo. Si te llamaron o te invitaron a una entrevista, lo ven hasta 30 días después de cubrirla. El equipo de To'Latino, si mira el panel del negocio, no lo ve.
+Tú siempre ves lo que mandaste.
 
 **Cubrí la vacante y ya no veo el apellido de quien contraté.** El nombre completo se queda si en «Le vas a llamar» y «Entrevista» hay como mucho tantas
 personas como puestos buscabas. Al cubrirla, marca «No seleccionado» a quien no elegiste (tienes 30 días) y guarda aparte los datos de quien contrates.
@@ -124,8 +125,9 @@ personas como puestos buscabas. Al cubrirla, marca «No seleccionado» a quien n
 **Why can't I ask for the résumé or papers?** Because at To'Latino nobody has to show their status or SSN, or pay, to ask for work. What you need to know is
 discussed in the interview.
 
-**Who sees my phone?** Only the business you applied to and whoever on the team has access to «What you sell», while your application is open and up
-to 30 days after it closes. The To'Latino team, if they look at the business panel, does not see it. You always see what you sent.
+**Who sees my phone?** Only the business you applied to and whoever on the team has access to «What you sell», while your application is active. If you withdraw it, you are not
+selected or the job closes, they stop seeing it. If they called you or invited you to an interview, they see it up to 30 days after the job is filled. The To'Latino team, if they look at the business panel, does not
+see it. You always see what you sent.
 
 **I filled the job and no longer see the last name of the person I hired.** The full name stays if «You will call» and «Interview» hold at most as many people
 as openings you had. When you fill it, mark «Not selected» for those you did not choose (you have 30 days) and keep your hire's details on your side.

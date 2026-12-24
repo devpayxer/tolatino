@@ -1,6 +1,6 @@
 # Para el contador · For the accountant
 
-_Documento para el contador. Versión: 23 nov 2026; preguntas C-13 a C-16 sumadas el 3 dic 2026 (decisión AZ). C-17 a C-20 sumadas el 11 dic 2026 (decisión BN). Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
+_Documento para el contador. Versión: 23 nov 2026; preguntas C-13 a C-16 sumadas el 3 dic 2026 (decisión AZ). C-17 a C-20 sumadas el 11 dic 2026 (decisión BN). C-21 y C-22 sumadas el 23 dic 2026. Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
 
 ## Qué es To'Latino
 
@@ -27,13 +27,13 @@ Bloquea abrir: «sí» = sin su respuesta no abrimos con esa parte encendida y a
 | Tema | Preguntas | Bloquean abrir |
 |---|---|---|
 | La empresa y sus registros | 1 (C-01) | 1 |
-| Impuesto de ventas de lo que venden los negocios | 5 (C-02 – C-06) | 4 |
+| Impuesto de ventas de lo que venden los negocios | 6 (C-02 – C-06 y C-21) | 5 |
 | Lo que cobra To'Latino por sí misma | 1 (C-07) | 1 |
 | Dinero de otros que pasa por To'Latino | 4 (C-08 – C-11) | 3 |
-| Libros y reportes | 1 (C-12) | 0 |
+| Libros y reportes | 2 (C-12 y C-22) | 0 |
 | Repartidores independientes, Envíos y Mandao (decisión AZ) | 4 (C-13 – C-16) | 0 |
 | DoorDash Drive de respaldo (decisión BN) | 4 (C-17 – C-20) | 0 |
-| **Total** | **20** | **9** |
+| **Total** | **22** | **10** |
 
 ## Las preguntas
 
@@ -125,6 +125,20 @@ _Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía.
 
 _Para nosotros: LAUNCH «4ic · Tope del cargo del dealer de PA»._
 
+#### C-21 · Quién entrega a Pennsylvania el impuesto de un pedido pagado en la app
+
+**La pregunta.** Cuando alguien paga en la app un pedido de un restaurante, ¿quién entrega a Pennsylvania el impuesto de venta: el restaurante o To'Latino? Si el cliente paga en efectivo al recoger o al recibir, ¿cambia?
+
+**Qué hace hoy To'Latino.** Con tarjeta, el dinero va a la cuenta conectada del negocio en Stripe, menos la comisión de To'Latino, y el impuesto cobrado va incluido en lo que se transfiere al negocio. En efectivo, el cliente le paga al negocio y el dinero no pasa por To'Latino. En los dos casos To'Latino no declara ni paga ese impuesto.
+
+**Qué asumimos.** Que lo declara y lo paga el negocio. No hemos verificado si las reglas de Pennsylvania para plataformas de venta (marketplace facilitator) se lo encargan a To'Latino.
+
+**Qué cambiaría según la respuesta.** A qué cuenta va el impuesto, el registro de To'Latino ante el estado (C-01), los reportes y lo que se le dice al negocio.
+
+**Bloquea abrir: sí.**
+
+_Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía._
+
 ### Lo que cobra To'Latino por sí misma
 
 #### C-07 · Ingresos propios de To'Latino: Pro, patrocinios y comisiones
@@ -215,6 +229,20 @@ _Para nosotros: LAUNCH «Pagar la recompensa del promotor a la Wallet»._
 
 _Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía._
 
+#### C-22 · La propina que el negocio le paga a su repartidor
+
+**La pregunta.** Si la propina de un pedido entra a la cuenta del negocio y este se la paga a su repartidor, ¿cómo debe registrarla el negocio (ingreso y gasto, nómina o solo dinero de paso)?
+
+**Qué hace hoy To'Latino.** En un pedido con repartidor del propio negocio, el envío y la propina van íntegros a la cuenta del negocio y no llevan impuesto en la app. El negocio le paga a su repartidor por fuera; To'Latino no registra ese pago.
+
+**Qué asumimos.** Sin supuesto.
+
+**Qué cambiaría según la respuesta.** Si el panel del negocio debe separar las propinas en su reporte, por repartidor y por fecha.
+
+**Bloquea abrir: no.**
+
+_Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía._
+
 ### Repartidores independientes, Envíos y Mandao (decisión AZ)
 
 #### C-13 · Formularios 1099 de los repartidores independientes
@@ -293,7 +321,7 @@ _Para nosotros: plan docs/diseno/plan/doordash-drive.md §4.10 y §2.6; sin lín
 
 **La pregunta.** ¿Lleva impuesto de ventas de Pennsylvania el cargo de entrega que paga el cliente cuando la entrega la hace DoorDash? ¿Y el cargo de servicio al cliente (8 % del subtotal, mínimo $0.99, máximo $4.99, decisión BO)?
 
-**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas solo el conector, probado contra un simulador propio; no hay cuenta de DoorDash ni nada encendido. Si el negocio no tiene repartidor propio, el pedido lo lleva un repartidor de DoorDash (Dasher) que To'Latino pide por la API de DoorDash Drive y paga To'Latino. El impuesto del cargo de entrega de un repartidor propio ya se pregunta en C-15; el cargo de servicio se calcula en el servidor y todavía no está encendido.
+**Qué hace hoy To'Latino.** Construido el 11 dic en el entorno de pruebas solo el conector, probado contra un simulador propio; no hay cuenta de DoorDash ni nada encendido. Si el negocio no tiene repartidor propio, el pedido lo lleva un repartidor de DoorDash (Dasher) que To'Latino pide por la API de DoorDash Drive y paga To'Latino. El impuesto del cargo de entrega de un repartidor propio ya se pregunta en C-15; el cargo de servicio está construido y en pruebas, solo en pedidos con tarjeta.
 
 **Qué asumimos.** Que ninguno de los dos lleva impuesto cuando se cobra aparte y separado en el recibo.
 
@@ -369,6 +397,8 @@ Para nosotros: cuando lleguen las respuestas, cada línea de la lista de pendien
 | C-18 · Impuesto de ventas de PA sobre el cargo de entrega y el cargo de servicio | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
 | C-19 · Formularios 1099 con DoorDash Drive | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
 | C-20 · La factura de DoorDash y su deducción | (sin línea: pregunta nueva; plan doordash-drive.md §4.10) |
+| C-21 · Quién entrega a Pennsylvania el impuesto de un pedido pagado en la app | (sin línea: pregunta nueva) |
+| C-22 · La propina que el negocio le paga a su repartidor | (sin línea: pregunta nueva) |
 
 
 ## English
@@ -398,13 +428,13 @@ Blocks opening: "yes" = without your answer we do not open with that part turned
 | Topic | Questions | Block opening |
 |---|---|---|
 | The company and its registrations | 1 (C-01) | 1 |
-| Sales tax on what businesses sell | 5 (C-02 – C-06) | 4 |
+| Sales tax on what businesses sell | 6 (C-02 – C-06 and C-21) | 5 |
 | What To'Latino charges for itself | 1 (C-07) | 1 |
 | Other people's money that passes through To'Latino | 4 (C-08 – C-11) | 3 |
-| Books and reports | 1 (C-12) | 0 |
+| Books and reports | 2 (C-12 and C-22) | 0 |
 | Independent drivers, Shipments and Mandao (decision AZ) | 4 (C-13 – C-16) | 0 |
 | DoorDash Drive backup (decision BN) | 4 (C-17 – C-20) | 0 |
-| **Total** | **20** | **9** |
+| **Total** | **22** | **10** |
 
 ### The questions
 
@@ -496,6 +526,20 @@ _For us: a new question in this document, with no LAUNCH line yet._
 
 _For us: LAUNCH "4ic · Tope del cargo del dealer de PA" (in Spanish, as in our checklist)._
 
+##### C-21 · Who remits the tax on an order paid in the app to Pennsylvania
+
+**The question.** When someone pays in the app for a restaurant order, who remits the sales tax to Pennsylvania: the restaurant or To'Latino? If the customer pays cash at pickup or on delivery, does that change?
+
+**What To'Latino does today.** With a card, the money goes to the business's connected Stripe account, minus To'Latino's commission, and the tax collected is included in what is transferred to the business. With cash, the customer pays the business and the money does not pass through To'Latino. In both cases To'Latino neither files nor pays that tax.
+
+**What we assume.** That the business files and pays it. We have not verified whether Pennsylvania's marketplace facilitator rules put it on To'Latino.
+
+**What would change depending on the answer.** Which account the tax goes to, To'Latino's state registration (C-01), the reports and what businesses are told.
+
+**Blocks opening: yes.**
+
+_For us: new question in this document, no LAUNCH line yet._
+
 #### What To'Latino charges for itself
 
 ##### C-07 · To'Latino's own revenue: Pro, sponsorships and commissions
@@ -586,6 +630,20 @@ _For us: LAUNCH "Pagar la recompensa del promotor a la Wallet" (in Spanish, as i
 
 _For us: a new question in this document, with no LAUNCH line yet._
 
+##### C-22 · The tip the business pays to its own driver
+
+**The question.** If an order's tip goes into the business's account and the business pays it to its driver, how should the business record it (income and expense, payroll, or pass-through money only)?
+
+**What To'Latino does today.** On an order with the business's own driver, the delivery fee and the tip go entirely to the business's account and carry no tax in the app. The business pays its driver outside the app; To'Latino does not record that payment.
+
+**What we assume.** No assumption.
+
+**What would change depending on the answer.** Whether the business's dashboard must break out tips in its report, by driver and by date.
+
+**Blocks opening: no.**
+
+_For us: new question in this document, no LAUNCH line yet._
+
 #### Independent drivers, Shipments and Mandao (decision AZ)
 
 ##### C-13 · 1099 forms for independent drivers
@@ -664,7 +722,7 @@ _For us: plan docs/diseno/plan/doordash-drive.md §4.10 and §2.6; no LAUNCH lin
 
 **The question.** Does Pennsylvania sales tax apply to the delivery charge the customer pays when DoorDash makes the delivery? And to the customer service charge (8% of the subtotal, minimum $0.99, maximum $4.99, decision BO)?
 
-**What To'Latino does today.** Only the connector was built on Dec 11 in the test environment, tested against our own simulator; there is no DoorDash account and nothing is turned on. If the business has no driver of its own, the order is carried by a DoorDash driver (Dasher) that To'Latino requests through the DoorDash Drive API and To'Latino pays for. The tax on the delivery charge of a business's own driver is already asked in C-15; the service charge is computed on the server and is not turned on yet.
+**What To'Latino does today.** Only the connector was built on Dec 11 in the test environment, tested against our own simulator; there is no DoorDash account and nothing is turned on. If the business has no driver of its own, the order is carried by a DoorDash driver (Dasher) that To'Latino requests through the DoorDash Drive API and To'Latino pays for. The tax on the delivery charge of a business's own driver is already asked in C-15; the service charge is built and in testing, only on card orders.
 
 **What we assume.** That neither carries tax when charged separately and shown separately on the receipt.
 
@@ -740,3 +798,5 @@ For us: when the answers arrive, each line of our pending list (LAUNCH) is close
 | C-18 · PA sales tax on the delivery charge and the service charge | (no line: new question; plan doordash-drive.md §4.10) |
 | C-19 · 1099 forms with DoorDash Drive | (no line: new question; plan doordash-drive.md §4.10) |
 | C-20 · The DoorDash invoice and its deduction | (no line: new question; plan doordash-drive.md §4.10) |
+| C-21 · Who remits the tax on an order paid in the app to Pennsylvania | (no line: new question) |
+| C-22 · The tip the business pays to its own driver | (no line: new question) |

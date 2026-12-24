@@ -7,7 +7,7 @@ import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
-import { olvidarSinConexion } from "@/lib/boletos-sin-conexion";
+import { useSalir } from "./useSalir";
 
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -67,7 +67,7 @@ const NAV: ([string, string] | [string, string, string, string, string])[] = [
   ["USR-CITAS", "Citas y reservas", "Bookings", "calendar", "/cuenta/citas"], ["USR-COTIZACIONES", "Mis cotizaciones", "My quotes", "dollar", "/cuenta/cotizaciones"], ["USR-BOLETOS", "Boletos", "Tickets", "ticket", "/cuenta/boletos"], ["USR-FAVORITOS", "Guardados", "Saved", "heart", "/cuenta/guardados"],
   ["USR-RESENAS", "Reseñas", "Reviews", "star", "/cuenta/resenas"], ["USR-EMPLEOS", "Empleos", "Jobs", "brief", "/cuenta/empleos"],
   ["USR-MENSAJES", "Mensajes", "Messages", "chat", "/cuenta/mensajes"], ["USR-VECINOS", "Vecinos", "Neighbors", "smile", "/cuenta/vecinos"],
-  ["MI CUENTA", "MY ACCOUNT"], ["USR-PERFIL", "Perfil", "Profile", "users", "/cuenta/perfil"], ["USR-DIRECCIONES", "Direcciones", "Addresses", "home", "/cuenta/direcciones"], ["USR-VEHICULOS", "Mis vehículos", "My vehicles", "car", "/cuenta/vehiculos"], ["USR-SEGUROS", "Mis seguros", "My insurance", "insurance", "/cuenta/seguros"],
+  ["MI CUENTA", "MY ACCOUNT"], ["USR-PERFIL", "Perfil", "Profile", "users", "/cuenta/perfil"], ["USR-DIRECCIONES", "Direcciones", "Addresses", "home", "/cuenta/direcciones"], ["USR-CASAS", "Mi casa", "My home", "wrench", "/cuenta/casas"], ["USR-VEHICULOS", "Mis vehículos", "My vehicles", "car", "/cuenta/vehiculos"], ["USR-SEGUROS", "Mis seguros", "My insurance", "insurance", "/cuenta/seguros"],
   ["USR-AVISOS", "Avisos", "Notifications", "bell", "/cuenta/avisos"], ["USR-AJUSTES", "Ajustes", "Settings", "shield", "/cuenta/ajustes"], ["USR-INVITAR", "Invita vecinos", "Invite neighbors", "share", "/cuenta/invitar"],
   ["USR-AYUDA", "Ayuda", "Help", "help", "/ayuda"], ["APP-SOPORTE", "Ayuda y soporte", "Help and support", "chat", "/soporte"],
 ];
@@ -84,7 +84,7 @@ export function useCuentaUi() {
   return { hoja, setHoja, aviso, toast };
 }
 
-export type Yo = { nombre: string; ini: string; badge: string };
+export type Yo = { nombre: string; ini: string; badge: string; tz: string };
 
 export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo, ui, home = false }: {
   es: boolean; code: string; t: string; s: string; back?: string | null; act?: { l: string; ic: string; on: Fn }; blocks: (Bloque | null | false)[]; rcards?: Tarjeta[];
@@ -98,7 +98,7 @@ export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo,
   const lay = M ? { cols: "minmax(0,1fr)", pad: "14px 16px 0", nav: false, cpad: "0", chips: false, rail: false, railCol: "1", railPad: "0", pb: home ? "110px" : bar ? "140px" : "40px" }
     : { cols: c3 ? "240px minmax(0,1fr) 320px" : c1 ? "minmax(0,1fr)" : "220px minmax(0,1fr)", pad: "0", nav: !c1, cpad: c1 ? "22px 24px 40px" : "26px 30px 40px", chips: c1, rail: rc.length > 0, railCol: c3 ? "3" : c1 ? "1" : "2", railPad: c3 ? "26px 24px 40px 0" : c1 ? "0 24px 40px" : "0 30px 40px", pb: "0" };
   const ir = (h: string) => router.push(h);
-  const salir = async () => { await olvidarSinConexion(); await fetch("/api/cuenta/salir", { method: "POST" }); router.replace("/entrar"); };
+  const salir = useSalir(es, ui);
   const items = NAV.map((x) => x.length === 2 ? { isH: true, l: es ? x[0] : x[1] } : { isH: false, code: x[0], l: es ? x[1] : x[2], ic: x[3], href: x[4] });
   const B = blocks.filter((b): b is Bloque => !!b);
   if (M && B.some((b) => b.type === "chat")) lay.pb = B.some((b) => b.type === "chat" && !!b.adj) ? "170px" : "110px"; // 9t · con la foto elegida, el composer crece
@@ -226,7 +226,7 @@ function Pieza({ b, M }: { b: Bloque; M: boolean }): ReactNode {
               {r.x && <div style={{ marginTop: 5, font: "500 12.5px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.64)", textWrap: "pretty" }}>{r.x}</div>}
               {r.acts?.length ? <div style={{ marginTop: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>{r.acts.map(([l, v, on], j) => <span key={j} onClick={(e) => { e.stopPropagation(); on(); }}><Button variant={v} size="sm">{l}</Button></span>)}</div> : null}
             </div>
-            {r.v != null && <div style={{ textAlign: "right", flex: "none" }}><div style={{ font: "800 14px Sora,sans-serif" }}>{r.v}</div>{r.vs && <div style={{ marginTop: 4, font: `600 9px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)" }}>{r.vs}</div>}</div>}
+            {r.v != null && <div style={{ textAlign: "right", flex: "none", maxWidth: 108 }}><div style={{ font: "800 14px Sora,sans-serif" }}>{r.v}</div>{r.vs && <div data-como-se-pago="" style={{ marginTop: 4, font: `600 9px/1.4 ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)", textWrap: "balance" }}>{r.vs}</div>}</div>}
             {r.tog != null && <span role="switch" aria-checked={r.tog} aria-label={r.t} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); r.onTog?.(); } }} onClick={(e) => { e.stopPropagation(); r.onTog?.(); }} style={{ width: 44, height: 26, borderRadius: 99, background: r.tog ? "var(--tl-action)" : "rgba(11,14,18,.18)", position: "relative", flex: "none", cursor: "pointer", transition: "background .2s" }}><span style={{ position: "absolute", top: 3, left: r.tog ? 21 : 3, width: 20, height: 20, borderRadius: 99, background: "var(--tl-white)", transition: "left .2s" }} /></span>}
             {r.chev && <span style={{ display: "grid", flex: "none" }}><Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" /></span>}
           </div>))}

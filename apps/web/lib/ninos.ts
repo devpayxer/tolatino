@@ -37,12 +37,21 @@ export async function negocioNoRecibeNinos(c: Q, negocio: string): Promise<Retur
   return h ? porQueNoRecibe(h.kind, h.lic.estado) : null;
 }
 
+/* IV · Guardería y cuidado en casa: su cupo es por edad, pero una «Temporada o sesión» se inscribe por grupo con fecha y es lo único que cobran con tarjeta.
+   Sin esto se podía crear en Servicios y no había dónde abrirle el grupo: nadie podía inscribirse ni pagar. Sin temporadas, nada cambia. */
+async function temporadas(negocio: string, c: Q) {
+  const e = await herramientaEdu(negocio, c), cursos = (e?.cursos ?? []).filter((x) => x.k === "curso");
+  if (!e || !cursos.length) return null;
+  const G = cursos.flatMap((x) => (x.vende ? x.grupos : [])).filter((g) => g.estado === "open" && g.libres > 0);
+  return { ...e, cursos, abiertos: G.length, libres: G.reduce((a, g) => a + g.libres, 0), gratis: 0 };
+}
+
 export async function herramientaNinos(negocio: string, c: Q = db()): Promise<HerrNinos | null> {
   const b = (await c.query<{ subs: string[]; tipo: string | null; ov: string | null; fv: string[]; edad: [number, number] | null; amin: number | null; amax: number | null; ccis: boolean | null; ext: boolean | null;
-    meals: boolean | null; night: boolean | null; tr: boolean | null; med: boolean | null; espera: number | null; semana: number | null; casa: boolean | null; esp: boolean | null }>(
+    meals: boolean | null; night: boolean | null; tr: boolean | null; med: boolean | null; espera: number | null; semana: number | null; casa: boolean | null; esp: boolean | null; tramite: boolean }>(
     `select ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs, s.kind_override as ov, b.filter_values as fv,
             case when jsonb_typeof(b.category_attrs->'edad') = 'array' then array[(b.category_attrs->'edad'->>0)::int, (b.category_attrs->'edad'->>1)::int] end as edad,
-            s.age_min as amin, s.age_max as amax, s.ccis, s.extended as ext, s.meals, s.night, s.transport as tr, s.medicaid as med, s.eval_wait_w as espera, s.week_cents as semana, s.home_based as casa, s.esp
+            s.age_min as amin, s.age_max as amax, s.ccis, s.extended as ext, s.meals, s.night, s.transport as tr, s.medicaid as med, s.eval_wait_w as espera, s.week_cents as semana, s.home_based as casa, s.esp, coalesce(s.license_pending, false) as tramite
        from businesses b left join insc_settings s on s.business_id = b.id where b.id = $1 and b.category_id = 'NEG-NINOS'`, [negocio])).rows[0];
   if (!b) return null;
   const kind = kindNinosDe(b.tipo, b.ov), cuidado = esCuidado(kind), fv = b.fv ?? [];
@@ -51,9 +60,9 @@ export async function herramientaNinos(negocio: string, c: Q = db()): Promise<He
     `select id::text, label, band_min as min, band_max as max, openings as libres from care_openings where business_id = $1 and removed_at is null order by sort, care_openings.id`, [negocio])).rows : [];
   const edad: [number, number] | null = b.amin != null && b.amax != null ? [b.amin, b.amax] : b.edad;
   return {
-    kind, forzado: !!b.ov, cuidado, edad, lic, bandas, semana: b.semana, ccis: b.ccis ?? fv.includes("subsidio"), ext: b.ext ?? fv.includes("extendido"), comidas: b.meals ?? fv.includes("comidas"),
+    kind, forzado: !!b.ov, cuidado, edad, lic: { ...lic, tramite: b.tramite }, bandas, semana: b.semana, ccis: b.ccis ?? fv.includes("subsidio"), ext: b.ext ?? fv.includes("extendido"), comidas: b.meals ?? fv.includes("comidas"),
     noche: b.night ?? fv.includes("noche"), casa: b.casa ?? kind === "casa", esp: b.esp ?? fv.includes("esp"), transporte: b.tr ?? fv.includes("transporte"), medicaid: b.med ?? fv.includes("seguro"),
-    espera: b.espera, edu: cuidado || kind === "ninera" ? null : await herramientaEdu(negocio, c),
+    espera: b.espera, edu: kind === "ninera" ? null : cuidado ? await temporadas(negocio, c) : await herramientaEdu(negocio, c),
     recibe: !porQueNoRecibe(kind, lic.estado) && !cierreInsc({ rubro: "ninos", kn: kind, kd: null, hasta: null, hoy: "", bandas: bandas.length }, "semana", false),
   };
 }

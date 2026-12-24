@@ -1,37 +1,57 @@
 import "server-only";
+import { valor } from "./config";
 import { db } from "./db";
-import { EST_TX, type EstTx } from "./admin-tx";
+import { RESPUESTA_MIN } from "./plazo-negocio";
+import { EST_TX, motivoCierreCita, type EstTx } from "./admin-tx";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
+import { citasSinTope } from "./plan";
+import { ZONA_CASA } from "./zona";
 
 /* 9n-18 · Negocio 360° › Operación (Super Admin.dc.html, tab 'oper'): cómo trabaja el negocio con lo que le piden. Arriba, 90 días: operaciones,
    cuánto acepta de lo que le piden, en cuánto responde (promedio) y cuántas se cancelaron o no se dieron; 30 días: vistas, contactos (toques en
    su ficha), pedidos o citas y la conversión; las vistas de 7 días; lo que tocan en su ficha; si es Free, lo que le queda del mes. Abajo, sus
    operaciones de 90 días por tipo, de a 8 con cursor, cada una a Transacciones. Lee, no escribe; cifras desde la base (índices por negocio). */
-export type FilaOper = { id: string; num: string; k: string; st: EstTx; quien: string; at: string; total: number; mat: number | null; como: import("./pago-local").ComoPago | null };
+export type FilaOper = { id: string; num: string; k: string; st: EstTx; quien: string; at: string; total: number; noLlego: boolean; mat: number | null; como: import("./pago-local").ComoPago | null };
 export type Oper360 = {
-  k90: { ops: number; acepta: number | null; resp: number | null; canc: number };
+  k90: { ops: number; acepta: number | null; resp: number | null; canc: number; noLlego: number }; // noLlego: citas en que el negocio no llegó (lo marcó el cliente)
   k30: { vistas: number; contactos: number; ops: number; conv: number | null };
-  dias: { d: string; n: number }[]; toques: { k: string; n: number }[]; free: { quedan: number; cap: number } | null;
+  dias: { d: string; n: number }[]; toques: { k: string; n: number }[]; free: { quedan: number; cap: number; soloPedidos: boolean } | null;
   cuenta: Record<string, number>; filas: FilaOper[]; siguiente: string | null;
-  cx: CxNeg360;
+  cx: CxNeg360; tz: string;
+  plazoCita: number | null; // 23 dic · horas para contestar una cita (booking_policies.expires_h, 1 a 48); null = sin reglas de citas
+  plazoMin: number; // si son 24 o más (de reloj), las que siempre tiene con el local abierto (plazo_min_abierto_h)
 };
 /* BX (12 dic) · Las cancelaciones de pedidos YA aceptados que hizo el negocio: su tasa de 30 días (derivada en la base: tasa_cancelacion_negocio, 0433;
    nunca se guarda ni se edita) y las últimas 10 con su motivo, en qué estado estaba, si tenía DoorDash o repartidor propio y quién lo hizo. */
-export type FilaCxNeg = { num: string; m: { es: string; en: string }; etapa: string | null; drive: boolean; rep: boolean; quien: string; at: string };
-export type CxNeg360 = { aceptados: number; cancelados: number; tasa: number; filas: FilaCxNeg[] };
+export type FilaCxNeg = { num: string; k: string; m: { es: string; en: string }; etapa: string | null; drive: boolean; rep: boolean; quien: string; at: string };
+export type CxNeg360 = { aceptados: number; cancelados: number; tasa: number; citas: number; filas: FilaCxNeg[] }; // citas: citas y visitas aceptadas (ya sumadas en aceptados)
+/* 23 dic (admin-avisos-5) · También citas y visitas. El motivo de Salud y Profesionales no sale (como en su línea de tiempo). */
 export async function cancelacionesNegocio(id: string): Promise<CxNeg360> {
-  const [T, L] = await Promise.all([
-    db().query<{ aceptados: number; cancelados: number; tasa: string }>(`select aceptados, cancelados, tasa::text from tasa_cancelacion_negocio($1, 30)`, [id]),
+  const [T, L, C, CL] = await Promise.all([
+    db().query<{ aceptados: number; cancelados: number }>(`select aceptados, cancelados from tasa_cancelacion_negocio($1, 30)`, [id]),
     db().query<{ num: string; reason: string; reason_text: string | null; stage: string | null; had_drive: boolean; had_driver: boolean; quien: string; at: string }>(
       `select o.number as num, x.reason, x.reason_text, x.stage, x.had_drive, x.had_driver,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), ''), '—') as quien,
               to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
          from order_business_cancellations x join operations o on o.id = x.operation_id left join users u on u.id = x.actor_id
         where x.business_id = $1 order by x.created_at desc limit 10`, [id]),
+    db().query<{ aceptados: number; cancelados: number }>(
+      `select count(*)::int as aceptados, count(*) filter (where status = 'cancelled' and cancelled_by = 'business')::int as cancelados
+         from operations where business_id = $1 and kind in ('appointment', 'visit') and confirmed_at is not null and sent_at >= now() - interval '30 days'`, [id]),
+    db().query<{ num: string; k: string; razon: string | null; motivo: string | null; rub: string | null; quien: string; at: string }>(
+      `select o.number as num, o.kind as k, o.cancel_reason as razon, o.details->>'motivoNeg' as motivo, o.details->>'rubro' as rub,
+              coalesce((select nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), '') from operation_events e join users u on u.id = uuid_o_nulo(e.actor_id)
+                         where e.operation_id = o.id and e.kind in ('cancelled', 'vis_biz_cx') order by e.at desc, e.id desc limit 1), '—') as quien,
+              to_char(o.cancelled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
+         from operations o where o.business_id = $1 and o.kind in ('appointment', 'visit') and o.status = 'cancelled' and o.cancelled_by = 'business' and o.confirmed_at is not null
+        order by o.cancelled_at desc limit 10`, [id]),
   ]);
-  const t = T.rows[0];
-  return { aceptados: t?.aceptados ?? 0, cancelados: t?.cancelados ?? 0, tasa: Number(t?.tasa ?? 0),
-    filas: L.rows.map((r) => ({ num: r.num, m: motivoCxNegTexto(r.reason, r.reason_text), etapa: r.stage, drive: r.had_drive, rep: r.had_driver, quien: r.quien, at: r.at })) };
+  const t = T.rows[0], c = C.rows[0]!, aceptados = (t?.aceptados ?? 0) + c.aceptados, cancelados = (t?.cancelados ?? 0) + c.cancelados;
+  const filas: FilaCxNeg[] = [
+    ...L.rows.map((r) => ({ num: r.num, k: "order", m: motivoCxNegTexto(r.reason, r.reason_text), etapa: r.stage, drive: r.had_drive, rep: r.had_driver, quien: r.quien, at: r.at })),
+    ...CL.rows.map((r) => ({ num: r.num, k: r.k, m: motivoCierreCita(r.razon, r.motivo, r.rub), etapa: null, drive: false, rep: false, quien: r.quien, at: r.at })),
+  ].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, 10);
+  return { aceptados, cancelados, tasa: aceptados ? Math.round((1000 * cancelados) / aceptados) / 10 : 0, citas: c.aceptados, filas };
 }
 export const GRUPOS_OPER: Record<string, string[]> = {
   ped: ["order", "market_order"], cita: ["appointment", "visit", "enrollment", "party", "trip"], rsv: ["table", "night", "private_event"], bol: ["tickets"], apt: ["hold", "rental", "plan"],
@@ -40,22 +60,23 @@ const POR = 8;
 
 export async function operacion360(id: string, grupo: string, antes: string | null): Promise<Oper360> {
   const kinds = GRUPOS_OPER[grupo] ?? null, cur = antes && /^\d{1,18}$/.test(antes) ? antes : null;
-  const [K, D, T, F, C, L, X] = await Promise.all([
-    db().query<{ ops: number; acepta: number | null; resp: number | null; canc: number; ops30: number; vistas: number; contactos: number }>(
+  const [K, D, T, F, C, L, X, P] = await Promise.all([
+    db().query<{ ops: number; acepta: number | null; resp: number | null; canc: number; noLlego: number; ops30: number; vistas: number; contactos: number }>(
       `select count(*)::int as ops,
               round(100.0 * count(*) filter (where o.confirmed_at is not null) / nullif(count(*) filter (where o.confirmed_at is not null or o.status in ('declined', 'expired')), 0))::int as acepta,
-              round(avg(extract(epoch from o.answered_at - o.sent_at) / 60) filter (where o.answered_at is not null and o.answered_at >= o.sent_at))::int as resp,
+              round(avg(${RESPUESTA_MIN}) filter (where o.answered_at is not null and o.answered_at >= o.sent_at))::int as resp,
               count(*) filter (where o.status in ('cancelled', 'expired') or o.status_detail = 'noshow')::int as canc,
+              count(*) filter (where o.status = 'cancelled' and o.cancel_reason = 'no_llego')::int as "noLlego",
               count(*) filter (where o.sent_at > now() - interval '30 days')::int as ops30,
-              (select coalesce(sum(n), 0)::int from business_views_daily where business_id = $1 and day > (now() at time zone 'America/New_York')::date - 30) as vistas,
+              (select coalesce(sum(n), 0)::int from business_views_daily where business_id = $1 and day > (now() at time zone zona_negocio($1))::date - 30) as vistas,
               (select count(*)::int from contact_taps where business_id = $1 and at > now() - interval '30 days') as contactos
          from operations o where o.business_id = $1 and o.sent_at > now() - interval '90 days' and not (o.kind = 'tickets' and o.pay_mode = 'none')`, [id]),
     db().query<{ d: string; n: number }>(
-      `select g::date::text as d, coalesce(v.n, 0)::int as n from generate_series((now() at time zone 'America/New_York')::date - 6, (now() at time zone 'America/New_York')::date, interval '1 day') g
+      `select g::date::text as d, coalesce(v.n, 0)::int as n from generate_series((now() at time zone zona_negocio($1))::date - 6, (now() at time zone zona_negocio($1))::date, interval '1 day') g
          left join business_views_daily v on v.business_id = $1 and v.day = g::date order by g`, [id]),
     db().query<{ k: string; n: number }>(`select kind as k, count(*)::int as n from contact_taps where business_id = $1 and at > now() - interval '30 days' group by kind order by n desc limit 6`, [id]),
-    db().query<{ plan: string; cap: number; usados: number }>(
-      `select coalesce(s.plan, 'free') as plan, cfg_int('free_ops_cap') as cap,
+    db().query<{ plan: string; tz: string; cap: number; usados: number; cat: string | null; pedidos: boolean }>(
+      `select coalesce(s.plan, 'free') as plan, c.timezone as tz, b.category_id as cat, 'pedidos' = any(b.modules_on) as pedidos, cfg_int('free_ops_cap') as cap,
               (select count(*)::int from operations o where o.business_id = b.id and o.kind <> 'table' and o.free_quota_month = to_char(now() at time zone c.timezone, 'YYYY-MM')) as usados
          from businesses b join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1`, [id]),
     db().query<{ k: string; n: number }>(
@@ -63,21 +84,23 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
     db().query<FilaOper & { quien: string }>(
       `select o.id::text, o.number as num, o.kind as k, ${EST_TX} as st,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), ''), 'Cliente') as quien,
-              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, coalesce(o.total_cents, 0) as total, o.local_paid as como,
+              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, coalesce(case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end, 0) as total, o.local_paid as como,
+              coalesce(o.status = 'cancelled' and o.cancel_reason = 'no_llego', false) as "noLlego",
               case when o.kind = 'enrollment' then coalesce(o.deposit_cents, 0) end as mat -- D8 · de una clase, por la app solo pasa la matrícula
          from operations o left join users u on u.id = o.user_id
         where o.business_id = $1 and o.sent_at > now() - interval '90 days' and not (o.kind = 'tickets' and o.pay_mode = 'none')
           and ($2::text[] is null or o.kind = any($2::text[])) and ($3::bigint is null or o.id < $3::bigint)
         order by o.id desc limit ${POR + 1}`, [id, kinds, cur]),
     cancelacionesNegocio(id),
+    db().query<{ h: number }>(`select expires_h as h from booking_policies where business_id = $1`, [id]),
   ]);
   const k = K.rows[0]!, f = F.rows[0], cuenta: Record<string, number> = { all: 0 };
   for (const x of C.rows) { cuenta.all! += x.n; for (const [g, ks] of Object.entries(GRUPOS_OPER)) if (ks.includes(x.k)) cuenta[g] = (cuenta[g] ?? 0) + x.n; }
   const mas = L.rows.length > POR, filas = L.rows.slice(0, POR);
   return {
-    k90: { ops: k.ops, acepta: k.acepta, resp: k.resp, canc: k.canc },
+    k90: { ops: k.ops, acepta: k.acepta, resp: k.resp, canc: k.canc, noLlego: k.noLlego },
     k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: k.vistas && k.ops30 <= k.vistas ? Math.round((1000 * k.ops30) / k.vistas) / 10 : null }, // las vistas se cuentan de menos: con más pedidos que vistas no hay conversión
-    dias: D.rows, toques: T.rows, free: f && f.plan !== "pro" ? { quedan: Math.max(0, f.cap - f.usados), cap: f.cap } : null,
-    cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X,
+    dias: D.rows, toques: T.rows, free: f && f.plan !== "pro" && !(citasSinTope(f.cat) && !f.pedidos) ? { quedan: Math.max(0, f.cap - f.usados), cap: f.cap, soloPedidos: citasSinTope(f.cat) } : null,
+    cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X, tz: f?.tz ?? ZONA_CASA, plazoCita: P.rows[0]?.h ?? null, plazoMin: await valor("plazo_min_abierto_h"),
   };
 }

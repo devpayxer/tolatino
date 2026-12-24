@@ -1,5 +1,7 @@
+import { soloLectura } from "./vista-equipo";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
+import { telBonito } from "./tel-bonito";
 import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { PROHIBIDO } from "./jobs-txt";
@@ -22,8 +24,7 @@ export type Vacante = {
   langEs: "need" | "plus" | "no"; langEn: "need" | "plus" | "no"; descr: Bi; req: [string, string][]; ben: [string, string][]; ago: number;
 };
 const VAC_SQL = `j.id::text, j.title, j.kind, j.pay_from_cents as "payFrom", j.pay_to_cents as "payTo", j.tips, j.days, j.start_min as start, j.end_min as "end", j.openings,
-  j.lang_es as "langEs", j.lang_en as "langEn", j.descr, j.requirements as req, j.benefits as ben, greatest(0, ((now() at time zone 'America/New_York')::date - (coalesce(j.published_at, j.created_at) at time zone 'America/New_York')::date))::int as ago`;
-const telBonito = (p: string) => { const d = p.replace(/\D/g, "").slice(-10); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : p; };
+  j.lang_es as "langEs", j.lang_en as "langEn", j.descr, j.requirements as req, j.benefits as ben, greatest(0, ((now() at time zone zona_ciudad(j.city_id))::date - (coalesce(j.published_at, j.created_at) at time zone zona_ciudad(j.city_id))::date))::int as ago`;
 
 /* Pestaña Jobs de la ficha: las vacantes en vivo, con lo guardado y la última solicitud de la persona. */
 export async function vacantesFicha(negocio: string, userId: string | null) {
@@ -237,8 +238,8 @@ export async function pasoVacante(negocio: string, id: string, paso: PasoVac, al
   const Q: Record<PasoVac, [string[], string]> = {
     pausar: [["live"], `status = 'paused'`], publicar: [["draft", "paused", "filled"],
       // S-42 · Cubierta hace más del plazo: vuelve como nueva (otra fecha), y las solicitudes de antes siguen cerradas.
-      `status = 'live', published_at = case when published_at is null or (status = 'filled' and updated_at <= now() - ${PLAZO_SQL}) then now() else published_at end`],
-    cubrir: [["live", "paused"], `status = 'filled'`], quitar: [["draft", "live", "paused", "filled"], `status = 'removed'`],
+      `status = 'live', published_at = case when published_at is null or (status = 'filled' and updated_at <= now() - ${PLAZO_SQL}) then now() else published_at end, filled_at = null`],
+    cubrir: [["live", "paused"], `status = 'filled', filled_at = now()`], quitar: [["draft", "live", "paused", "filled"], `status = 'removed'`],
   };
   return txAuditada(alGuardar, async (c) => {
     const j = (await c.query<{ status: string; hidden: boolean }>(`select status, hidden_at is not null as hidden from job_postings where id = $1::bigint and business_id = $2 for update`, [id, negocio])).rows[0];
@@ -283,11 +284,14 @@ export async function horarioVac(negocio: string) {
 export async function responderSolicitud(negocio: string, appId: string, paso: "contact" | "interview" | "not_selected", iv?: { d: number; h: number } | null, alGuardar?: AlGuardar): Promise<Res> {
   if (!/^\d{1,18}$/.test(appId)) return no("Esa solicitud no existe.", "That application does not exist.");
   return txAuditada(alGuardar, async (c) => {
-    const a = (await c.query<{ status: EstApp; tz: string; vencida: boolean }>(
-      `select a.status, ci.timezone as tz, ${VENCIDA_SQL} as vencida from job_applications a join job_postings j on j.id = a.job_id join cities ci on ci.id = a.city_id where a.id = $1::bigint and a.business_id = $2 for update of a`, [appId, negocio])).rows[0];
+    const a = (await c.query<{ status: EstApp; tz: string; vencida: boolean; vac: string }>(
+      `select a.status, ci.timezone as tz, j.status as vac, ${VENCIDA_SQL} as vencida from job_applications a join job_postings j on j.id = a.job_id join cities ci on ci.id = a.city_id where a.id = $1::bigint and a.business_id = $2 for update of a`, [appId, negocio])).rows[0];
     if (!a) return no("Esa solicitud ya no está.", "That application is gone.");
     if (a.status === "withdrawn") return no("La persona retiró su solicitud.", "The person withdrew the application.");
     if (a.vencida) return no(`Esta solicitud se cerró hace más de ${SOLICITUD_DIAS} días y ya no se puede cambiar.`, `This application closed more than ${SOLICITUD_DIAS} days ago and can no longer be changed.`);
+    // Seguridad · S-74 · Con la vacante cerrada no se retoma a quien no se había contestado (volvería a verse su teléfono).
+    if (paso !== "not_selected" && a.vac !== "live" && a.vac !== "paused" && !(a.vac === "filled" && (a.status === "contact" || a.status === "interview")))
+      return no("Esta vacante está cerrada. Publícala otra vez para contactar a más personas.", "This job is closed. Publish it again to contact more people.");
     if (paso === "interview") {
       if (!iv || !Number.isInteger(iv.d) || iv.d < 1 || iv.d > 10 || !Number.isInteger(iv.h) || iv.h < 6 || iv.h > 21) return no("Elige el día y la hora.", "Pick the day and time.");
       // Un día que el negocio abre (horario general) y a una hora dentro de su horario.

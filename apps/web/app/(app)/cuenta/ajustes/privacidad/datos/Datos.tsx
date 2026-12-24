@@ -21,7 +21,7 @@ export function Datos({ es, yo, tel, archivos, pruebas, dias, llave = false }: {
   const router = useRouter(), ui = useCuentaUi();
   const [paso, setPaso] = useState<"ver" | "codigo">("ver"), [code, setCode] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [prueba, setPrueba] = useState<string | null>(null);
   const t = E2("Descargar mis datos", "Download my data");
-  const p = puedePedir(archivos, es);
+  const p = puedePedir(archivos, es, yo.tz);
   const telL = tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "+1 ($1) $2-$3");
   // 9t · La llave: el servidor dice si la cuenta tiene una y aquí se ofrecen (`llave`); el dispositivo, si puede usarla (`cap`).
   useEffect(() => alBajarSinSenal(() => ui.toast(E2("Sin señal. Si el archivo no se guardó, revisa tu internet y vuelve a tocar Bajar.", "No signal. If the file did not save, check your internet and tap Download again."))));
@@ -56,7 +56,7 @@ export function Datos({ es, yo, tel, archivos, pruebas, dias, llave = false }: {
     { type: "note", tone: "info", ic: "folder", s: E2(FIJAS.es.exportar, FIJAS.en.exportar) },
     { type: "sec", t: E2("Tu archivo", "Your file"), fs: "14px" },
   ];
-  B.push(archivos.length ? { type: "rows", rows: filasArchivo(archivos, es).map((f) => ({ key: f.id, ic: f.icon, t: f.t, s: f.s, tag: f.tag, acts: f.bajar ? [[E2("Bajar", "Download"), "primary", () => bajarArchivo(f.id, () => refrescar(router))]] as [string, string, () => void][] : undefined })) }
+  B.push(archivos.length ? { type: "rows", rows: filasArchivo(archivos, es, yo.tz).map((f) => ({ key: f.id, ic: f.icon, t: f.t, s: f.s, tag: f.tag, acts: f.bajar ? [[E2("Bajar", "Download"), "primary", () => bajarArchivo(f.id, () => refrescar(router))]] as [string, string, () => void][] : undefined })) }
     : { type: "empty", ic: "folder", t: E2("Todavía no pediste tu archivo", "You have not requested your file yet"), s: E2("Es un ZIP con lo tuyo en JSON y CSV, y un LEEME.", "It is a ZIP with your data in JSON and CSV, plus a README.") });
   if (paso === "codigo") {
     if (pruebas && prueba) B.push({ type: "note", tone: "warn", ic: "info", s: E2(`Sandbox: el código es ${prueba} (en producción llega por SMS).`, `Sandbox: the code is ${prueba} (in production it arrives by text).`) });

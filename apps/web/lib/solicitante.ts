@@ -1,6 +1,7 @@
 import "server-only";
 import { nombreCorto } from "./puerta-comun";
 import { soloLectura } from "./vista-equipo";
+import { VE_TELEFONO_CANDIDATO } from "./ve-telefono";
 
 /* Seguridad · S-42 · LA regla de lo que el negocio recibe de quien aplicó a una vacante. Toda lectura de job_applications hacia el negocio pasa por aquí:
    la consulta trae SOLICITANTE_SQL (con los alias a = job_applications y j = job_postings) y la fila sale por paraNegocio.
@@ -10,7 +11,8 @@ import { soloLectura } from "./vista-equipo";
    - La vista del equipo de To'Latino (lib/vista-equipo.ts): nombre e inicial, siempre.
    «Contratada» no es un estado de la base: es quien seguía en «le va a llamar» o «entrevista» al cubrirse la vacante, si no son más que los puestos que
    había (si son más, no se sabe quién fue y vale lo más reservado). Sin la fecha del cierre, también lo más reservado.
-   Guardián solicitanteReservado. */
+   - S-74 · El teléfono, además, solo mientras dura el trato (lib/ve-telefono.ts): sale si las DOS reglas lo dejan.
+   Guardianes solicitanteReservado y telefonoSoloMientrasDura. */
 export const SOLICITUD_DIAS = 30;
 export const PLAZO_SQL = "interval '30 days'"; // = SOLICITUD_DIAS, escrito fijo para que sql9u compruebe estas consultas; el guardián exige que sean el mismo
 /* Desde cuándo está cerrada (null: viva). Una solicitud de antes de que la vacante volviera a publicarse (published_at, pasoVacante) es de una ronda ya vencida.
@@ -18,7 +20,7 @@ export const PLAZO_SQL = "interval '30 days'"; // = SOLICITUD_DIAS, escrito fijo
 const CIERRE = `case when a.status = 'withdrawn' or a.created_at < j.published_at then '-infinity'::timestamptz
     when a.status = 'not_selected' then coalesce(a.answered_at, '-infinity') when j.status in ('filled', 'removed') then j.updated_at end`;
 export const VENCIDA_SQL = `coalesce(${CIERRE} <= now() - ${PLAZO_SQL}, false)`;
-export const SOLICITANTE_SQL = `a.name, a.phone, a.note, ${VENCIDA_SQL} as vencida,
+export const SOLICITANTE_SQL = `a.name, case when ${VE_TELEFONO_CANDIDATO("a", "j")} then a.phone end as phone, a.note, ${VENCIDA_SQL} as vencida,
   (a.status in ('contact', 'interview') and count(*) filter (where a.status in ('contact', 'interview')) over (partition by a.job_id, a.created_at < j.published_at) <= j.openings) as contratada`;
 
 type Crudo = { name: string; phone: string | null; note: string | null; vencida: boolean; contratada: boolean };

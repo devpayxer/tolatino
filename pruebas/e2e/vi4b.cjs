@@ -22,6 +22,7 @@ const limpiar = () => {
   sql(`insert into user_vehicles (user_id, year, make, model, mileage, veh_type, size, tire_size, is_default) values (${MARISOL}, 2016, 'honda', 'CR-V', 84200, 's', 's', '225/65R17', true)`);
   sql(`insert into user_addresses (user_id, label, street, zip, geo, geo_quality, city_id, is_default) select ${MARISOL}, 'casa', '112 W Oak St', '18201', ST_SetSRID(ST_MakePoint(-75.9775, 40.9584), 4326)::geography, 'numero', 'hzl', false where not exists (select 1 from user_addresses where user_id = ${MARISOL} and street = '112 W Oak St' and removed_at is null)`);
   sql(`insert into user_homes (user_id, address_id, kind, tenure, is_default) select ${MARISOL}, id, 'casa', 'inq', true from user_addresses where user_id = ${MARISOL} and street = '112 W Oak St' and removed_at is null limit 1`);
+  require('../lib/negocio-nuevo.cjs').sinTopeDeCitas('5705550122');
   require('../lib/negocio-nuevo.cjs').tarjeta('5705550122'); // la 4242 de Marisol; si ese id ya es de otra cuenta, el helper le da el suyo
   sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, bank_last4, simulated) values ('${H}', 'acct_sim_${H}', 'enabled', true, true, '[]'::jsonb, '7788', true) on conflict (business_id) do nothing`);
   const b = await chromium.launch(); const err = [];

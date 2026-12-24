@@ -91,6 +91,7 @@ dic 2026. Audiencia: equipo. Tema: equipo._
 - **Pedidos que salieron y nadie cerró:** la lista de arriba. Comida y mercado, a las **3 horas** en camino; tiendas, al máximo de días del envío más **9** (2 del aviso y 7 más).
   Es también una alerta del dinero. Habla con el negocio: lo cierra él, como «Entregado» o «No se pudo entregar». La alerta se cierra sola cuando el pedido deja de estar en camino.
 - **Ver cierre** (en uno cancelado): quién lo cerró, cuándo, el motivo, qué pasó con cada cobro y, si fue «Nadie lo recibió», las pruebas del repartidor.
+  También en una **cita o visita** cancelada. En Salud y Profesionales el motivo que escribió el negocio no sale. Cada cita dice **para cuándo es**, en la hora de su ciudad.
 
 | Caso | Qué pasa |
 |---|---|
@@ -197,6 +198,7 @@ ni «Devolver a Hoy». Transacciones: una operación de un negocio tuyo sale sin
 - **Orders that left and were never closed:** the list at the top. Food and market, after **3 hours** on their way; stores, after the shipment's maximum number of days plus
   **9** (2 for the notice and 7 more). It is also a money alert. Talk to the business: they close it, as "Delivered" or "Could not deliver". The alert closes by itself once the order is no longer on its way.
 - **See how it closed** (on a cancelled one): who closed it, when, the reason, what happened with each charge and, if it was "Nobody received it", the driver's evidence.
+  Also on a cancelled **booking or visit**. In Health and Professionals the reason the business wrote is not shown. Each booking says **when it is for**, in its city's time.
 
 | Case | What happens |
 |---|---|

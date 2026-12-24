@@ -3,7 +3,7 @@
 _Pantallas: la página de cada categoría (`/c/{categoría}`, la fila **Patrocinados** debajo de las pestañas); Panel › Cobros y plan ›
 **Patrocinio** (`/panel/{negocio}/cobros/patrocinio`; también desde Tu página); Super Admin › Crecimiento › **Patrocinios** y Sistema ›
 Configuración › Crecimiento. Eventos: la página de Eventos (`/eventos`, arriba de todo) y Panel › Eventos › el evento › **Patrocinar**
-(`/panel/{negocio}/eventos?det=evt:pat:{evento}`). Teléfono y escritorio. Free y Pro. Versión: 29 nov 2026. Audiencia: negocio. Tema:
+(`/panel/{negocio}/eventos?det=evt:pat:{evento}`). Teléfono y escritorio. Free y Pro. Versión: 23 dic 2026. Audiencia: negocio. Tema:
 panel._
 
 ## Qué hace
@@ -25,7 +25,7 @@ panel._
      **renovar otra semana / otro mes**, encender o apagar **Renovar solo** y **Terminar antes**.
 - **Sin puestos:** si los 6 están ocupados, ves cuándo se libera uno. Puedes **reservar desde ese día** (pagas hoy y empieza ese día) o
   tocar **Avísame si se libera antes** y te mandamos un aviso cuando haya un puesto.
-- El precio lo pone To'Latino (Configuración); lo que ya pagaste no cambia si el precio cambia después.
+- El precio lo pone To'Latino; lo que ya pagaste no cambia si el precio cambia después.
 - **Devolver lo que no se usó:** si cancelas una **reserva** que todavía no empieza, te devolvemos **todo**. Si To'Latino termina tu
   patrocinio (o se cancela tu evento), te devolvemos los **días enteros que no se usaron**, en proporción a los días que compraste (el día
   que ya empezó cuenta como usado; si empiezas «hoy», hoy es uno de los días que compraste aunque lo compres a última hora). La devolución va a la misma tarjeta, sale en tus **recibos** («Devolución») y te llega el aviso «Te
@@ -43,6 +43,9 @@ panel._
 | Otro negocio tomó el último puesto mientras pagabas | No se cobra nada: «Ya no quedan puestos en esas fechas». |
 | Ya tienes uno en esas fechas | No deja comprar otro que se cruce. Usa **Renovar** para seguir después del que tienes. |
 | Renovar solo encendido | Al terminar, se cobra el mismo plazo con tu tarjeta y sigue sin cortes. Te llega «Tu patrocinio se renovó». |
+| Renovar solo y el precio **subió** | No se cobra el precio nuevo sin tu OK. Unos días antes de que termine te llega «El patrocinio va a costar más» con los dos precios, y en el panel sale **Aceptar $X**. Si lo aceptas, se renueva a ese precio; si no contestas, termina en su fecha y no se cobra nada. Lo acepta solo quien lo pagó, porque se cobra a su tarjeta. |
+| Renovar solo y el precio **bajó** | Se renueva y se cobra el precio menor, sin preguntarte nada. |
+| El precio cambia mientras estás por pagar | Si subió, no se cobra: te enseña el precio nuevo y confirmas otra vez. Si bajó, se cobra el menor y te lo dice. |
 | Renovar solo y la tarjeta no pasa (o ya no hay puesto) | Termina y te avisamos por qué: «Tu patrocinio no se renovó». Puedes comprar otro. |
 | Renovar solo encendido y ya compraste el siguiente («Renovar otra semana / otro mes») | No se cobra dos veces: sigue el que compraste y la renovación sola no cobra nada. Si tienes otro patrocinio en esas fechas, tampoco: «no se renovó: ya tenías otro patrocinio en esas fechas y no se cobró nada». |
 | Terminar antes (uno activo) | Dejas de salir al momento. **Lo pagado no se devuelve** (lo dice la pantalla antes de confirmar). |
@@ -182,6 +185,9 @@ panel._
 | It starts another day (or you booked) | It is **Booked**; that day at midnight (your city's time) it starts on its own and we tell you. |
 | Another business took the last slot while you were paying | Nothing is charged: «There are no slots left on those dates». |
 | You already have one on those dates | It does not let you buy another that overlaps. Use **Renew** to continue after the one you have. |
+| Auto-renew is on and the price **went up** | We never charge the new price without your OK. A few days before it ends you get «Your sponsorship will cost more» with both prices, and your dashboard shows **Accept $X**. If you accept it, it renews at that price; if you do not answer, it ends on its date and nothing is charged. Only the person who paid can accept it, because it is charged to their card. |
+| Auto-renew is on and the price **went down** | It renews at the lower price, without asking you anything. |
+| The price changes while you are about to pay | If it went up, nothing is charged: it shows the new price and you confirm again. If it went down, you are charged the lower one and it tells you. |
 | Auto-renew on | When it ends, the same length is charged to your card and it continues without a gap. You get «Your sponsorship renewed». |
 | Auto-renew and the card fails (or there is no slot) | It ends and we tell you why: «Your sponsorship did not renew». You can buy another. |
 | Auto-renew on and you already bought the next one («Renew another week / month») | You are not charged twice: the one you bought continues and the auto-renewal charges nothing. If you have another sponsorship on those dates, neither: «did not renew: you already had another sponsorship on those dates and nothing was charged». |

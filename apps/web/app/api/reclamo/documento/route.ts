@@ -6,6 +6,7 @@ import { guardarVariantesEn } from "@/lib/fotos-privadas";
 import { guardarObjeto, mediosListos } from "@/lib/medios";
 import { abrirImagenSubida } from "@/lib/formato-imagen";
 import { conFotoSubida } from "@/lib/subida";
+import { conHuella, soltar } from "@/lib/retencion-subida";
 
 /* Foto del documento de un reclamo (Recuperar tu negocio). PRIVADA: se guarda bajo «privado/» (nginx nunca la sirve) y
    solo el equipo la ve por /api/admin/reclamo/{id}/documento. Se endereza, se reduce y se vuelve a codificar sin
@@ -36,11 +37,14 @@ export async function POST(req: NextRequest) {
     } catch {
       return err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
     }
-    const id = randomUUID(), clave = `privado/r/${id}.jpg`;
-    await guardarObjeto(clave, img, "image/jpeg");
-    await db().query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private) values ($1, 'claim', $2, $3, $4, 'visible', true)`, [id, me.id, clave, me.id]);
-    // F3b · Sus variantes, al lado de la maestra y con el mismo permiso; un fallo no tumba la subida.
-    await guardarVariantesEn(clave, img);
-    return NextResponse.json({ ok: true, id });
+    // S-47 · Su huella queda en la fila; un contenido retenido se rechaza aquí.
+    return conHuella({ datos: img, userId: me.id }, async (sha) => {
+      const id = randomUUID(), clave = `privado/r/${id}.jpg`;
+      await guardarObjeto(clave, img, "image/jpeg");
+      await db().query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, sha256) values ($1, 'claim', $2, $3, $4, 'visible', true, $5)`, [id, me.id, clave, me.id, sha]).catch(soltar(clave));
+      // F3b · Sus variantes, al lado de la maestra y con el mismo permiso; un fallo no tumba la subida.
+      await guardarVariantesEn(clave, img);
+      return NextResponse.json({ ok: true, id });
+    });
   });
 }

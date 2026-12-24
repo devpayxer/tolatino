@@ -100,6 +100,10 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "vehicle_odometer.user_id": { columnas: { vehicle_id: SUYO, operation_id: SUYO } },
   "vehicle_services.user_id": { columnas: { vehicle_id: SUYO } },
   "vehicle_reminders.user_id": { columnas: { vehicle_id: SUYO, operation_id: SUYO, source_line_id: NADIE } },
+  // 23 dic (Hogar H-7, 0840) · Los equipos, los apuntes y los recordatorios van con su casa.
+  "home_equipment.user_id": { columnas: { home_id: SUYO, kind: NADIE } },
+  "home_services.user_id": { columnas: { home_id: SUYO, equipment_id: SUYO } },
+  "home_reminders.user_id": { columnas: { home_id: SUYO, equipment_id: SUYO } },
   // D-4 (0508) · Los retiros que ya vio el vehículo van con su vehículo (la llave es vehículo y campaña: la fusión no repite el aviso, cambio 9).
   "vehicle_recall_seen.user_id": { columnas: { vehicle_id: SUYO } },
   "operations.user_id": { columnas: { business_id: NEGOCIO_PASA, member_id: NEGOCIO_PASA, driver_id: EQUIPO, coupon_post_id: NEGOCIO_PASA, margin_rule_id: NADIE,
@@ -112,6 +116,7 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "plan_subscriptions.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, home_id: SUYO } },
   "service_requests.user_id": { columnas: { vehicle_id: SUYO, home_id: SUYO, accepted_business_id: NEGOCIO_PASA, operation_id: SUYO, category_id: NADIE, subcategory_id: NADIE } },
   "waitlist_entries.user_id": { columnas: { business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, group_id: NEGOCIO_PASA, band_id: NEGOCIO_PASA, operation_id: SUYO, offered_by: EQUIPO } },
+  "puesto_apartados.user_id": { columnas: { business_id: NEGOCIO_PASA, puesto_id: { pasa: "apartar no cobra nada: si el puesto lo lleva la cuenta que queda, ve lo apartado por los dos lados y lo cancela" } } },
   "help_requests.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, reply_by: EQUIPO, resolved_by: EQUIPO, replacement_op_id: SUYO, warranty_op_id: SUYO } },
   "job_applications.user_id": { columnas: { job_id: NEGOCIO_PASA, business_id: NEGOCIO_PASA } },
   "reviews.user_id": {
