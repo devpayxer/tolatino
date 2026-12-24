@@ -13,6 +13,7 @@ export function bloquesMisCobros({ E2, filas, forma, set, pend, enviar }: { E2: 
   const que = (x: MiCobroTarde) => (x.estado === "abierto"
     ? (x.desacuerdo ? E2("Dijiste que no estás de acuerdo: lo revisa el equipo de To'Latino.", "You said you disagree: the To'Latino team is reviewing it.") : E2("Lo guardamos: lo aclara el negocio.", "We saved it: the business will sort it out."))
     : x.decision === "cobro" ? E2("Decidido: quedó como cobrado por ti.", "Decided: recorded as collected by you.")
+      : x.decision === "no_cobro" && x.sigue ? E2(`Decidido: este monto no cuenta. Sigue lo ya decidido: ${usd(x.sigue)}.`, `Decided: this amount does not count. What was already decided stands: ${usd(x.sigue)}.`)
       : x.decision === "no_cobro" ? E2("Decidido: dicen que no lo cobraste.", "Decided: they say you did not collect it.") : E2("Decidido: quedó sin efecto.", "Decided: set aside."));
   const B: Bloque[] = [{ type: "rows", k: E2("COBROS QUE SUBIERON TARDE", "PAYMENTS SENT LATE"), items: filas.map((x) => ({ key: x.id, icon: x.estado === "abierto" ? "clock" : x.decision === "cobro" ? "check" : "info",
     t: `${numVisible(x.numero)} · ${x.negocio}${x.monto === null ? "" : ` · ${usd(x.monto)}`}`, s: `${que(x)}${x.estado === "decidido" && x.motivo ? ` ${E2("Motivo", "Reason")}: ${x.motivo}` : ""}`,

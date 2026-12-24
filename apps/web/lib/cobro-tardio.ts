@@ -167,6 +167,9 @@ const debeSql = (l = "l", o = "o") => `(case when ${l}.outcome = 'cobro' and (${
 /* Cobrado aparte y el pedido no se entregó: lo que falta devolverle de esa persona. Lo que el negocio ya le devolvió no se vuelve a pedir. */
 const quedaSinEntregarSql = (l = "l") => `greatest(0, least(${l}.settled_cents - (select coalesce(sum(lr.returned_cents), 0) from delivery_late_steps lr where lr.operation_id = ${l}.operation_id and ${misma("lr", l)}),
   (select sum(lw.settled_cents) from delivery_late_steps lw where lw.operation_id = ${l}.operation_id and lw.outcome = 'cobro' and not lw.in_order and ${ultimoCobroSql("lw")}) - (select coalesce(sum(lr.returned_cents), 0) from delivery_late_steps lr where lr.operation_id = ${l}.operation_id)))::int`;
+/* Lo que ya se le había dado por cobrado a esa persona de este pedido cuando se decidió esta fila (en el pedido o aparte): si esta queda en «no cobró», eso sigue. */
+const SIGUE = `coalesce((select ls.settled_cents from delivery_late_steps ls where ls.operation_id = l.operation_id and ls.outcome = 'cobro' and ${misma("ls", "l")} and ${tras("l", "ls")} order by ls.resolved_at desc, ls.id desc limit 1),
+  case when ${MISMO} and o.cash_collected_at <= l.received_at and not exists (select 1 from delivery_late_steps lp where lp.operation_id = l.operation_id and lp.in_order) then o.cash_collected_cents end)`;
 const FALTO = `(case when l.in_order then ${faltaDeSql("l.settled_cents")} - case when l.was_cents is null then 0 else ${faltaDeSql("l.was_cents")} end else 0 end)::int`;
 const EN_CORTE = `(l.outcome = 'cobro' and (l.in_order or ${cuentaAparteSql()}))`;
 const CASO_SQL = `case when l.cash_cents is null then 'pagado' when o.status = 'cancelled' then 'cancelado'
@@ -286,7 +289,7 @@ export async function resolverCobro(q: Decisor, id: string, decision: Decision, 
   if (!ID.test(String(id)) || !["cobro", "no_cobro", "sin_efecto"].includes(decision)) return no("Ese cobro no existe.", "That payment does not exist.");
   const motivo = limpio(x.motivo), equipo = "equipo" in q, quien = equipo ? q.equipo.id : q.userId;
   if (decision !== "cobro" && motivo.length < 3) return no("Escribe por qué: lo ve el repartidor.", "Write why: the driver sees it.");
-  type Hecho = { ok: true; f: Fila; cerro: boolean; falta: number; otro: string | null; dev: number } | { ok: true; ya: true } | No;
+  type Hecho = { ok: true; f: Fila; cerro: boolean; falta: number; otro: string | null; dev: number; sigue: number | null } | { ok: true; ya: true } | No;
   const r = await tx(async (c): Promise<Hecho> => {
     const op = (await c.query<{ op: string }>(`select operation_id::text as op from delivery_late_steps where id = $1::bigint and ($2::text is null or business_id = $2) and (cardinality($3::text[]) = 0 or city_id = any($3::text[]))`,
       [id, equipo ? null : q.negocio, equipo ? q.equipo.cities : []])).rows[0]?.op;
@@ -330,7 +333,8 @@ export async function resolverCobro(q: Decisor, id: string, decision: Decision, 
     if (equipo) await auditar(c, { actor: quien, action: "pedido.cobro_tarde", targetKind: "operation", targetId: f.op, city: f.ciudad, before: antes, after: despues, reason: motivo || null });
     else await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('user', $1, 'pedido.cobro_tarde', 'operation', $2, $3, $4::jsonb, $5::jsonb, $6)`, [quien, f.op, f.ciudad, JSON.stringify(antes), JSON.stringify(despues), motivo || null]);
     const otro = toca && f.actual && f.actual !== f.did ? (await c.query<{ uid: string | null }>(`select user_id::text as uid from delivery_drivers where id = $1::bigint and business_id = $2`, [f.actual, f.biz])).rows[0]?.uid ?? null : null;
-    return { ok: true, f, cerro: toca && f.caso === "espera", falta: toca ? ef?.falta ?? 0 : 0, otro, dev: decision === "cobro" ? (await c.query<{ n: number }>(`select max(${devolverSql()}) as n from delivery_late_steps l join operations o on o.id = l.operation_id where l.operation_id = $1::bigint`, [f.op])).rows[0]!.n : 0 };
+    return { ok: true, f, cerro: toca && f.caso === "espera", falta: toca ? ef?.falta ?? 0 : 0, otro, dev: decision === "cobro" ? (await c.query<{ n: number }>(`select max(${devolverSql()}) as n from delivery_late_steps l join operations o on o.id = l.operation_id where l.operation_id = $1::bigint`, [f.op])).rows[0]!.n : 0,
+      sigue: decision === "no_cobro" ? (await c.query<{ n: number | null }>(`select ${SIGUE} as n from delivery_late_steps l join operations o on o.id = l.operation_id where l.id = $1::bigint`, [id])).rows[0]!.n : null };
   });
   if (!r.ok) return r;
   if ("ya" in r) return { ok: true, ya: true };
@@ -339,7 +343,7 @@ export async function resolverCobro(q: Decisor, id: string, decision: Decision, 
   if (r.cerro) await avisarCierre(f.op, f.numero, f.merc, falto);
   else if (falto) await A.avisarNegocio(f.biz, "biz_dlv_falta", { num: f.numero, monto: usd(falto.falta) }, { href: `/panel/${f.biz}/hoy?det=${detPanel(f.numero)}`, ref }).catch(() => undefined);
   await (await import("./dinero-alertas")).cerrarAlertaSola("cash_late_stuck", `cobro:${f.id}`, { es: "Cerrada sola: ya se decidió.", en: "Closed by itself: it was decided." }).catch(() => undefined);
-  if (f.monto !== null) await A.avisar(f.uid, AVISO.decidido, { num: f.numero, negocio: f.bname, que: QUE_REP[decision], motivo: motivo || "—" }, { href: "/repartidor", ref, unaVez: `cobro_decidido:${f.id}:${f.disp ? 2 : 1}` }).catch(() => undefined);
+  if (f.monto !== null) await A.avisar(f.uid, AVISO.decidido, { num: f.numero, negocio: f.bname, que: r.sigue ? { es: `los ${usd(f.otro ?? f.monto)} que dijiste después no cuentan; sigue lo ya decidido, ${usd(r.sigue)}`, en: `the ${usd(f.otro ?? f.monto)} you reported later does not count; what was already decided stands, ${usd(r.sigue)}` } : QUE_REP[decision], motivo: motivo || "—" }, { href: "/repartidor", ref, unaVez: `cobro_decidido:${f.id}:${f.disp ? 2 : 1}` }).catch(() => undefined);
   if (r.otro) await A.avisar(r.otro, AVISO.quitado, { num: f.numero, negocio: f.bname }, { href: "/repartidor", ref }).catch(() => undefined);
   return { ok: true, ...(r.cerro ? { cerro: true as const } : {}), ...(r.dev > 0 ? { devolver: r.dev } : {}) };
 }
@@ -348,10 +352,12 @@ const QUE_EN: Record<Decision, string> = { cobro: "collected", no_cobro: "did no
 const QUE_REP: Record<Decision, Bi> = { cobro: { es: "quedó como cobrado por ti", en: "it was recorded as collected by you" }, no_cobro: { es: "dicen que no lo cobraste", en: "they say you did not collect it" }, sin_efecto: { es: "quedó sin efecto", en: "it was set aside" } };
 
 /* ── El repartidor ── */
-export type MiCobroTarde = { id: string; numero: string; negocio: string; monto: number | null; llego: string; estado: "abierto" | "decidido"; decision: Decision | null; motivo: string | null; desacuerdo: boolean; puedeNoEstarDeAcuerdo: boolean };
+export type MiCobroTarde = { id: string; numero: string; negocio: string; monto: number | null; llego: string; estado: "abierto" | "decidido"; decision: Decision | null; motivo: string | null; desacuerdo: boolean; puedeNoEstarDeAcuerdo: boolean;
+  /* «No cobró» sobre un monto nuevo: lo que ya estaba decidido sigue, y es esto. */
+  sigue: number | null };
 export async function misCobrosTarde(userId: string): Promise<MiCobroTarde[]> {
   return (await db().query<MiCobroTarde>(`select l.id::text, o.number as numero, b.name as negocio, coalesce(l.settled_cents, l.other_cents, l.cash_cents) as monto, ${Z("l.received_at")} as llego, case l.status when 'open' then 'abierto' else 'decidido' end as estado, l.outcome as decision, l.reason as motivo,
-      l.disputed_at is not null as desacuerdo, l.outcome in ('no_cobro', 'sin_efecto') and l.disputed_at is null and l.cash_cents is not null as "puedeNoEstarDeAcuerdo"
+      l.disputed_at is not null as desacuerdo, l.outcome in ('no_cobro', 'sin_efecto') and l.disputed_at is null and l.cash_cents is not null as "puedeNoEstarDeAcuerdo", case when l.outcome = 'no_cobro' then ${SIGUE} end as sigue
       from delivery_late_steps l join operations o on o.id = l.operation_id join businesses b on b.id = l.business_id
      where l.driver_user = any (sus_cuentas(cuenta_que_queda($1::uuid))::uuid[]) and (l.status = 'open' or l.resolved_at > now() - interval '14 days') order by l.id desc limit 30`, [userId])).rows;
 }
@@ -388,8 +394,8 @@ async function alEquipo(c: Q, id: string, que: "decidir" | "devolver" = "decidir
   const x = (await c.query<{ id: string; nueva: boolean }>(
     `insert into delivery_incidents (operation_id, driver_user, driver_id, business_id, city_id, kind, note)
      select l.operation_id, l.driver_user, l.driver_id, l.business_id, l.city_id, 'otro', case when $2 = 'devolver' and ${CORRIGE_CASO} then jsonb_build_object(
-         'es', 'Pedido ' || o.number || ': se corrigió ese cobro. Hay que devolverle al cliente $' || to_char(${quedaSinEntregarSql()} / 100.0, 'FM999990.00') || ' en total por esa persona, no lo que decía antes. Si ya se le devolvió algo, solo cuenta la diferencia.',
-         'en', 'Order ' || o.number || ': that payment was corrected. The client has to get back $' || to_char(${quedaSinEntregarSql()} / 100.0, 'FM999990.00') || ' in total for that person, not the earlier amount. If something was already returned, only the difference counts.') else jsonb_build_object(
+         'es', 'Pedido ' || o.number || ': se corrigió ese cobro. Falta devolverle al cliente $' || to_char(${quedaSinEntregarSql()} / 100.0, 'FM999990.00') || ' por esa persona: es lo que falta, y sustituye a lo que decía antes.',
+         'en', 'Order ' || o.number || ': that payment was corrected. The client still has to get back $' || to_char(${quedaSinEntregarSql()} / 100.0, 'FM999990.00') || ' for that person: that is what is left, and it replaces the earlier amount.') else jsonb_build_object(
          'es', 'Pedido ' || o.number || ': el repartidor dice que cobró $' || to_char(case when $2 = 'devolver' then ${quedaSinEntregarSql()} else coalesce(l.other_cents, l.cash_cents) end / 100.0, 'FM999990.00') || case when $2 = 'devolver' then ' en efectivo y el pedido no se entregó. Hay que devolverle ese dinero al cliente.' else ' en efectivo y falta decidirlo' || case when l.disputed_at is not null then ' (no está de acuerdo con el negocio)' else '' end || '.' end,
          'en', 'Order ' || o.number || ': the driver says they collected $' || to_char(case when $2 = 'devolver' then ${quedaSinEntregarSql()} else coalesce(l.other_cents, l.cash_cents) end / 100.0, 'FM999990.00') || case when $2 = 'devolver' then ' in cash and the order was not delivered. That money has to go back to the client.' else ' in cash and it still needs a decision' || case when l.disputed_at is not null then ' (they disagree with the business)' else '' end || '.' end) end
        from delivery_late_steps l join operations o on o.id = l.operation_id where l.id = $1::bigint and (l.status = 'open') = ($2 = 'decidir')
