@@ -44,8 +44,8 @@ Compa como copiloto del equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema:
 | Ocultar / Mostrar una vacante · Pausar / Reanudar Jobs | 360 › Contenido | neg · retirar | La vacante sale de su página y nadie nuevo aplica (las solicitudes se quedan; por seguridad, las abiertas se cierran, cada persona recibe su aviso y el negocio deja de ver sus datos); panel: «OCULTA POR TO’LATINO» con el motivo. En pausa: sin pestaña Jobs; el dueño ve el motivo |
 
 **Al ocultar** un negocio, un artículo (plato, producto, servicio, propiedad o carro), a alguien del equipo, una vacante o un evento se elige además por qué: **Seguridad o
-posible estafa** u **Otra cosa** (fotos, datos, repetido). No viene nada marcado y sin elegirlo no se oculta. Queda en la auditoría; el negocio lee el motivo que escribes, no
-esta elección. «Pausar» no lo pide: todavía no se ha decidido nada.
+posible estafa** u **Otra cosa** (fotos, datos, repetido). No viene nada marcado y sin elegirlo no se oculta. Queda en la auditoría. Con **Otra cosa**, el negocio lee
+el motivo que escribes. Con **Seguridad** lee un aviso fijo («Estamos revisando tu página por seguridad», y que puede escribir a Soporte) y tu motivo queda interno. «Pausar» no lo pide: todavía no se ha decidido nada.
 **Suspender y cerrar** un negocio también lo piden.
 
 **Con «Seguridad o posible estafa»** en un negocio (ocultar, suspender o cerrar), antes de confirmar lees a cuántas personas se les cancela, cuánto se devuelve, cuánto se suelta y
@@ -57,7 +57,7 @@ cuántas ya empezaron. Al confirmar:
 - Lo pagado que ya había empezado y no ha terminado (un pedido en camino, un estimado pagado) sale en ese caso como **«Pagos por decidir · 24 horas»**. La persona lee, en su aviso y en
   la página de lo suyo, que estamos revisando su pago y para cuándo le contestamos. Lo devuelves en Transacciones, o tocas «Dejar … como está» con un motivo, y la persona recibe la
   respuesta. Si pasan las 24 horas sin decidir, sale una alerta en Planes › Ingresos › Alertas. El caso no se cierra con pagos por decidir; soltar los pagos contesta los que quedaban.
-- Cada cliente recibe un aviso: se canceló, no es culpa suya y qué pasa con su dinero. No dice por qué. El negocio recibe el motivo que escribes.
+- Cada cliente recibe un aviso: se canceló, no es culpa suya y qué pasa con su dinero. No dice por qué. El negocio recibe el aviso fijo, sin tu motivo.
 - Si una devolución no sale, se intenta hasta tres veces y queda a la vista en el caso y en Planes › Ingresos › Alertas.
 
 **Volver a mostrarlo no suelta los pagos ni revive lo cancelado.** Los suelta quien aprueba transacciones, con motivo, desde su caso en Colas o en su 360° › Dinero › «Soltar los
@@ -270,8 +270,8 @@ A los 90 días de pedido el borrado (se cambia en Configuración › Retención,
 | Hide / Show an opening · Pause / Resume Jobs | 360 › Content | biz · remove | The opening leaves its page and no new person applies (applications stay; if it is for safety, open ones are closed, each person is notified and the business no longer sees their details); dashboard: «HIDDEN BY TO’LATINO» with the reason. When paused: no Jobs tab; the owner sees the reason |
 
 **When you hide** a business, an item (dish, product, service, property or car), someone on its team, a job or an event, you also pick why: **Safety or possible scam** or
-**Something else** (photos, details, duplicate). Nothing is preselected, and without it nothing is hidden. It stays in the audit log; the business reads the reason you write,
-not this choice. “Pause” does not ask for it: nothing has been decided yet.
+**Something else** (photos, details, duplicate). Nothing is preselected, and without it nothing is hidden. It stays in the audit log. With **Something else**, the business reads
+the reason you write. With **Safety** it reads a fixed notice (“We are reviewing your page for safety”, and that it can contact Support) and your reason stays internal. “Pause” does not ask for it: nothing has been decided yet.
 **Suspending and closing** a business ask for it too.
 
 **With “Safety or possible scam”** on a business (hide, suspend or close), before confirming you read how many people are affected, how much is refunded, how much is released and how
@@ -283,7 +283,7 @@ many have already started. When you confirm:
 - Anything paid that had started and is not finished (an order on its way, a paid estimate) shows in that case as **“Payments to decide · 24 hours”**. The customer reads, in the notice
   and on the page of what is theirs, that we are reviewing the payment and by when we will answer. Refund it in Transactions, or tap “Leave … as is” with a reason, and the customer
   gets the answer. If 24 hours go by undecided, an alert shows in Plans › Revenue › Alerts. The case can’t be closed with payments to decide; releasing the payouts answers the rest.
-- Each customer gets a notice: it was cancelled, it is not their fault and what happens with their money. It does not say why. The business gets the reason you write.
+- Each customer gets a notice: it was cancelled, it is not their fault and what happens with their money. It does not say why. The business gets the fixed notice, without your reason.
 - If a refund fails, it is tried up to three times and stays visible in the case and in Plans › Revenue › Alerts.
 
 **Showing it again does not release the payouts or bring back what was cancelled.** Whoever approves transactions releases them, with a reason, from the case in Queues or in its 360° ›

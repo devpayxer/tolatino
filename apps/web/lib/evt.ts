@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { avisarNegocio } from "./avisos";
 import { valores } from "./config";
+import { EVENTO_EN, EVENTO_ES, lenguaDe, motivoNegocioSql, motivoParaNegocio } from "./motivo-seguridad";
 import { db, txAuditada, type AlGuardar } from "./db";
 import {
   EXTRA_KINDS, IMPORTA, LIM, cambiosQueImportan, esAlcohol, faltaEvt, fechasSerie, sumarDias,
@@ -119,14 +120,14 @@ type Fila = {
   dress_code: Bi | null; kids: "fam" | "care" | null; food_paid_at_venue: boolean; before_you_go: Bi[]; specials: unknown; venue_mode: "own" | "other"; venue_name: string | null; venue_address: string | null; venue_zip: string | null;
   start_date: string; start_min: number; end_min: number; doors_before_min: 0 | 30 | 60; entry: Entrada; rsvp_capacity: number; party_max: number; door_count: boolean;
   sales_until: "start" | "doors" | "day_before"; max_per_person: number | null; tickets_cfg: Boleto[]; tables_cfg: Mesa[]; addons_cfg: Extra[];
-  status: EstadoEvt; hidden_at: string | null; hidden_reason: string | null; review_note: string | null; review_reason_key: string | null; reviewed_at: string | null;
+  status: EstadoEvt; hidden_at: string | null; hidden_reason: string | null; hidden_cause: string | null; review_note: string | null; review_reason_key: string | null; reviewed_at: string | null;
   pending: Partial<BorradorEvt> | null; pending_status: "review" | "changes" | "rejected" | null; pending_note: string | null; pending_at: string | null;
   submitted_at: string | null; approved_at: string | null; version: number; origin: "panel" | "publica"; cancel_reason: string | null; created_at: string;
   kind: "single" | "series" | "span"; rep: Repite | null; span_days: number; day_hours: HorarioDia[] | null; day_cap: number;
 };
 const COLS = `e.id::text, e.slug, e.business_id, e.city_id, e.format, e.title, e.description, e.genres, e.min_age, e.id_required, e.dress_code, e.kids, e.food_paid_at_venue, e.before_you_go, e.specials,
   e.venue_mode, e.venue_name, e.venue_address, e.venue_zip, e.start_date::text, e.start_min, e.end_min, e.doors_before_min, e.entry, e.rsvp_capacity, e.party_max, e.door_count, e.sales_until,
-  e.max_per_person, e.tickets_cfg, e.tables_cfg, e.addons_cfg, e.status, e.hidden_at, e.hidden_reason, e.review_note, e.review_reason_key, e.reviewed_at, e.pending, e.pending_status,
+  e.max_per_person, e.tickets_cfg, e.tables_cfg, e.addons_cfg, e.status, e.hidden_at, e.hidden_reason, e.hidden_cause, e.review_note, e.review_reason_key, e.reviewed_at, e.pending, e.pending_status,
   e.pending_note, e.pending_at, e.submitted_at, e.approved_at, e.version, e.origin, e.cancel_reason, e.created_at, e.kind, e.rep, e.span_days, e.day_hours, e.day_cap`;
 export async function filaEvento(q: Pick<PoolClient, "query">, id: string, negocio: string | null, lock = false) {
   return (await q.query<Fila>(`select ${COLS} from events e where e.id = $1::bigint and ($2::text is null or e.business_id = $2) ${lock ? "for update" : ""}`, [id, negocio])).rows[0] ?? null;
@@ -408,24 +409,25 @@ export type FilaPanelEvt = {
 /* 9n-2 · Panel › Eventos con cursor (L972). Lo vivo y próximo (y los borradores) sale completo (hasta 200); lo PASADO o cancelado sale de a 20, lo más
    reciente primero, con «Ver más» (cursor = fecha de inicio + id, sin OFFSET). Un organizador con cientos de eventos ya no baja todos. */
 export const PASADOS_PAGINA = 20;
-const COLS_EVT = `e.id::text, e.title as t, e.format as fmt, e.status as st, e.hidden_at is not null as hidden, e.pending_status as pending,
+const COLS_EVT = (frase: string) => `e.id::text, e.title as t, e.format as fmt, e.status as st, e.hidden_at is not null as hidden, e.pending_status as pending,
             coalesce(case when e.kind = 'series' then (select min(d.local_date) from event_dates d where d.event_id = e.id and d.status = 'scheduled' and d.ends_at > now()) end, e.start_date)::text as dia,
             e.start_date::text as inicio, e.kind, e.rep, e.span_days as span, e.start_min as h0,
             (select count(*)::int from event_dates d where d.event_id = e.id and d.status = 'scheduled' and d.ends_at > now()) as nf,
             e.entry as entrada, e.rsvp_capacity as cupo, coalesce((select sum((x->>'cap')::int) from jsonb_array_elements(e.tickets_cfg) x), 0)::int as cap,
             (select min((x->>'p')::int) from jsonb_array_elements(e.tickets_cfg) x) as desde,
             (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as foto,
-            e.origin as origen, coalesce(e.hidden_reason, case when e.status in ('changes', 'rejected') then e.review_note end, case when e.pending_status in ('changes', 'rejected') then e.pending_note end) as nota,
+            e.origin as origen, coalesce(${motivoNegocioSql("e.hidden_reason", "e.hidden_cause", frase)}, case when e.status in ('changes', 'rejected') then e.review_note end, case when e.pending_status in ('changes', 'rejected') then e.pending_note end) as nota,
             e.start_date + (e.span_days - 1) < (now() at time zone c.timezone)::date
               and not exists (select 1 from event_dates d where d.event_id = e.id and d.status = 'scheduled' and d.ends_at > now()) as pasado,
             exists (select 1 from featured f where f.event_id = e.id and f.retired_at is null and f.from_at <= now() and f.to_at > now()) as destacado`;
 const ES_PASADO = `(e.status <> 'draft' and ((e.status in ('cancelled', 'rejected', 'done')) or (e.start_date + (e.span_days - 1) < (now() at time zone c.timezone)::date
                 and not exists (select 1 from event_dates d where d.event_id = e.id and d.status = 'scheduled' and d.ends_at > now()))))`;
 export async function eventosDelNegocio(negocio: string): Promise<{ filas: FilaPanelEvt[]; mas: boolean }> {
+  const lang = await lenguaDe();
   const [vivos, pas] = await Promise.all([
-    db().query<FilaPanelEvt>(`select ${COLS_EVT} from events e join cities c on c.id = e.city_id where e.business_id = $1 and not ${ES_PASADO}
+    db().query<FilaPanelEvt>(`select ${COLS_EVT(lang === "en" ? EVENTO_EN : EVENTO_ES)} from events e join cities c on c.id = e.city_id where e.business_id = $1 and not ${ES_PASADO}
        order by abs(e.start_date - (now() at time zone c.timezone)::date), e.start_min, e.id limit 200`, [negocio]),
-    db().query<FilaPanelEvt>(`select ${COLS_EVT} from events e join cities c on c.id = e.city_id where e.business_id = $1 and ${ES_PASADO} order by e.start_date desc, e.id desc limit ${PASADOS_PAGINA + 1}`, [negocio]),
+    db().query<FilaPanelEvt>(`select ${COLS_EVT(lang === "en" ? EVENTO_EN : EVENTO_ES)} from events e join cities c on c.id = e.city_id where e.business_id = $1 and ${ES_PASADO} order by e.start_date desc, e.id desc limit ${PASADOS_PAGINA + 1}`, [negocio]),
   ]);
   return { filas: [...vivos.rows, ...pas.rows.slice(0, PASADOS_PAGINA)], mas: pas.rows.length > PASADOS_PAGINA };
 }
@@ -433,7 +435,8 @@ export async function eventosDelNegocio(negocio: string): Promise<{ filas: FilaP
 export async function pasadosPagina(negocio: string, antes: string): Promise<{ filas: FilaPanelEvt[]; mas: boolean } | null> {
   const m = /^(\d{4}-\d{2}-\d{2})\|(\d{1,18})$/.exec(String(antes ?? ""));
   if (!m) return null;
-  const r = await db().query<FilaPanelEvt>(`select ${COLS_EVT} from events e join cities c on c.id = e.city_id where e.business_id = $1 and ${ES_PASADO} and (e.start_date, e.id) < ($2::date, $3::bigint)
+  const lang = await lenguaDe();
+  const r = await db().query<FilaPanelEvt>(`select ${COLS_EVT(lang === "en" ? EVENTO_EN : EVENTO_ES)} from events e join cities c on c.id = e.city_id where e.business_id = $1 and ${ES_PASADO} and (e.start_date, e.id) < ($2::date, $3::bigint)
        order by e.start_date desc, e.id desc limit ${PASADOS_PAGINA + 1}`, [negocio, m[1], m[2]]);
   return { filas: r.rows.slice(0, PASADOS_PAGINA), mas: r.rows.length > PASADOS_PAGINA };
 }
@@ -464,7 +467,7 @@ export async function eventoPanel(negocio: string, id: string): Promise<EvtPanel
   ]);
   const vivo = aBorrador(e, x), d = conPendiente(vivo, e.pending);
   return {
-    id: e.id, slug: e.slug, st: e.status, hidden: e.hidden_reason, nota: e.review_note, razon: e.review_reason_key, pending: e.pending_status, pendingNota: e.pending_note,
+    id: e.id, slug: e.slug, st: e.status, hidden: motivoParaNegocio("evento", e.hidden_reason, e.hidden_cause, await lenguaDe()), nota: e.review_note, razon: e.review_reason_key, pending: e.pending_status, pendingNota: e.pending_note,
     cambios: e.pending ? cambiosQueImportan(vivo, d) : [], version: e.version, origen: e.origin, d, vivo, enviado: e.submitted_at, aprobado: e.approved_at, log: log.rows,
     apelacion: ap.rows[0] ?? null, puedeApelar: !ap.rows[0] && (!!e.hidden_at || e.status === "rejected"),
     kind: e.kind, fechas, destacado: fx.rows[0] ?? null,

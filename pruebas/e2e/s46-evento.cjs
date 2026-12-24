@@ -111,8 +111,22 @@ const TAG = `[s46e ${Date.now().toString(36)}]`;
     // ── 6 · Volver a mostrar no revive ni suelta; soltar es una decisión con motivo ──
     await abrir(pa, A.id, 'Volver a mostrar'); await clic(btn(pa, 'Apelación aceptada')); await clic(pa.getByRole('button', { name: 'Mostrar', exact: true }));
     ok(await espera(() => sql(`select hidden_at is null from events where id = ${A.id}`) === 't') && sql(`select status from events where id = ${A.id}`) === 'cancelled' && sql(`select pay_frozen_at is not null from event_organizers where business_id = '${NEG}'`) === 't', 'volver a mostrar: lo cancelado sigue cancelado y los pagos siguen congelados');
-    await pa.goto(B + `/admin/colas?cola=evtpago&caso=${caso}`); await clic(btn(pa, 'Soltar los pagos')); await clic(btn(pa, 'Revisado: no era una estafa')); await clic(pa.getByRole('button', { name: 'Soltar', exact: true }));
+// Lo que lee el organizador mientras está oculto: la frase fija, nunca el motivo del equipo (se vuelve a ocultar solo en la base, un momento, para mirarlo).
+    { const po = await pag(sql(`select phone from users where id = '${DUE}'`)), pd = await pag(sql(`select phone from users where id = '${DUE}'`), 1360, 900);
+      sql(`begin; set local session_replication_role = replica; update events set hidden_at = now(), hidden_cause = 'seguridad', hidden_reason = 'Tres denuncias de estafa' where id = ${A.id}; commit;`);
+      for (const [n, p] of [['m', po], ['d', pd]]) { await p.goto(B + `/panel/${NEG}/eventos?det=evt:${A.id}`); await p.getByText(/Estamos revisando tu evento por seguridad/).first().waitFor(); const x = await texto(p); ok(!/denuncia|estafa/i.test(x), `el organizador lee la frase fija, sin el motivo del equipo (${n})`); await p.screenshot({ path: `${OUT}s46e-organizador-${n}.png` }); }
+      sql(`begin; set local session_replication_role = replica; update events set hidden_at = null, hidden_cause = null, hidden_reason = null where id = ${A.id}; commit;`); }
+    // Seguridad · S-96 · Con una devolución que no salió, soltar tiene un segundo paso, con las cifras y el motivo en blanco.
+    const DEV = sql(`select r.id || '|' || p.id || '|' || p.status || '|' || p.refunded_cents from refunds r join payments p on p.id = r.payment_id where p.business_id = '${NEG}' and p.operation_id = (select id from operations where number = '${O[0]}') order by r.id desc limit 1`).split('|');
+    sql(`begin; set local session_replication_role = replica; update refunds set status = 'failed' where id = ${DEV[0]}; update payments set status = 'captured', refunded_cents = 0 where id = ${DEV[1]}; commit;`);
+    for (const [n, p] of [['m', pm], ['d', pa]]) {
+      await p.goto(B + `/admin/colas?cola=evtpago&caso=${caso}`); await clic(btn(p, 'Soltar los pagos')); await clic(btn(p, 'Revisado: no era una estafa')); await clic(p.getByRole('button', { name: 'Soltar', exact: true }));
+      await p.getByText(/queda 1 devolución por \$/).first().waitFor(); await p.screenshot({ path: `${OUT}s46e-soltar-igual-${n}.png` });
+      ok(await (await vis(p.getByRole('button', { name: 'Soltar de todos modos', exact: true }))).isDisabled() && (await p.locator('textarea').last().inputValue()) === '' && sql(`select pay_frozen_at is not null from event_organizers where business_id = '${NEG}'`) === 't', `el segundo paso nace en blanco y nada se ha soltado (${n})`);
+    }
+    await pa.locator('textarea').last().fill('El banco confirmó que la devolución sale mañana'); await clic(pa.getByRole('button', { name: 'Soltar de todos modos', exact: true }));
     ok(await espera(() => sql(`select pay_frozen_at is null from event_organizers where business_id = '${NEG}'`) === 't') && liq(V.F) === 'pending|' && sql(`select status || '|' || decision from queue_items where id = ${caso}`) === 'decided|soltar', 'soltar con su motivo: los pagos vuelven a su día y el caso se cierra');
+    sql(`begin; set local session_replication_role = replica; update refunds set status = 'done' where id = ${DEV[0]}; update payments set status = '${DEV[2]}', refunded_cents = ${DEV[3]} where id = ${DEV[1]}; commit;`);
 
     // ── 7 · «Otra cosa»: lo comprado sigue; y si resulta ser una estafa, pasa a seguridad ──
     const C = evento('Fotos repetidas', 1), OC = await comprar(P[0], C, 1), G = evento('Gratis mañana', 1, 'rsvp');

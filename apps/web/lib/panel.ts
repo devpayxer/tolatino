@@ -2,6 +2,7 @@ import "server-only";
 import { moduloPrecio, sugerirPrecio } from "./precio-nivel";
 import { vendeAlcohol } from "./admin-alcohol-comun";
 import { estadoDeKind } from "./estados";
+import { motivoParaNegocio } from "./motivo-seguridad";
 import { permisosDe, SIN_PERMISOS } from "./permisos-negocio";
 import { quienValido } from "./quien-belleza";
 import { valor, valores } from "./config";
@@ -117,7 +118,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     id: string; name: string; cat: string; city: string; ciudad: string; ciudad_on: boolean; status: string; plan: string; verified: boolean; review_count: number;
     attrs: Record<string, any>; items: number; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; from_home: boolean; mods: string[]; evt_aplica: boolean; pausa_cot: string | null; pausa_staff: string | null;
     email_ok: boolean; owner: string | null; tz: string; dow: number; hm: string; hoy: string; hora: number; open: boolean; closed_today: boolean; created: string;
-    status_reason: string | null; temp_until: string | null; temp_reason: string | null; admin_edits: Record<string, unknown>; phone: string | null; owner_phone: string | null;
+    status_reason: string | null; causa: string | null; temp_until: string | null; temp_reason: string | null; admin_edits: Record<string, unknown>; phone: string | null; owner_phone: string | null;
     email: string | null; sello: string | null; sello_note: string | null; reclamo_aviso: string | null; sub_until: string | null; sub_days: number | null; sub_used: boolean;
   }>(
     `select b.id, b.name, b.category_id as cat, b.city_id as city, c.name as ciudad, ciudad_abierta_para(c.id, b.owner_user_id) as ciudad_on, b.status, coalesce(s.plan, 'free') as plan,
@@ -136,7 +137,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
             coalesce(b.closed_on = (now() at time zone c.timezone)::date, false) as closed_today, b.created_at as created,
             -- 9u-2 (2) · El motivo de To’Latino viaja solo cuando el Panel lo pinta (avisosAdmin): la página oculta, suspendida o cerrada, y el
             -- cierre temporal vigente. Con la página activa (o el cierre vencido) el motivo que quedó en la columna no sale.
-            case when b.status in ('hidden', 'suspended', 'closed') then b.status_reason end as status_reason,
+            case when b.status in ('hidden', 'suspended', 'closed') then b.status_reason end as status_reason, b.hidden_cause as causa,
             case when b.temp_closed_until > now() then b.temp_closed_until end as temp_until, case when b.temp_closed_until > now() then b.temp_closed_reason end as temp_reason, b.admin_edits,
             -- PERM · Lo de «Verificación y sello» (Tu página) solo se lee con esa parte ($2); el aviso del reclamo, solo para el dueño ($3).
             b.phone, case when $2::boolean then u.phone end as owner_phone, case when $2::boolean then u.email end as email,
@@ -160,9 +161,9 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     !pag ? nada : db().query<{
       id: string; user_id: string | null; kind: Persona["kind"]; status: string; display_name: string; role: Bi | null; photo_url: string | null; languages: string[];
       specialties: Bi[]; bio: Bi | null; weekly_schedule: ([number, number] | null)[] | null; same_as_business_hours: boolean; show_on_page: boolean;
-      since_year: number | null; phone: string | null; invited_at: string | null; invite_expires_at: string | null; invite_sends: number; join_message: Bi | null; hidden_reason: string | null; hidden: boolean;
+      since_year: number | null; phone: string | null; invited_at: string | null; invite_expires_at: string | null; invite_sends: number; join_message: Bi | null; hidden_reason: string | null; hidden_cause: string | null; hidden: boolean;
     }>(`select id, user_id, kind, status, display_name, role, photo_url, languages, specialties, bio, weekly_schedule, same_as_business_hours, show_on_page,
-               since_year, phone, invited_at, invite_expires_at, invite_sends, join_message, hidden_reason, hidden_by_admin is not null as hidden
+               since_year, phone, invited_at, invite_expires_at, invite_sends, join_message, hidden_reason, hidden_cause, hidden_by_admin is not null as hidden
           from business_members where business_id = $1 and (status <> 'removed' or hidden_by_admin is not null)
          order by (kind = 'owner') desc, sort, invited_at nulls first, id`, [id]),
     !pag && !ord ? nada : db().query<{ v7: number; vhoy: number; vprueba: number; c7: number; cprueba: number }>(
@@ -192,7 +193,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     id: m.id, kind: m.kind, st: m.status === "active" ? "ok" : m.status === "invited" ? "inv" : m.status === "requested" ? "req" : "gone",
     name: m.display_name, role: m.role, photo: m.photo_url, langs: m.languages, sp: m.specialties ?? [], bio: m.bio, wk: m.weekly_schedule, same: m.same_as_business_hours,
     show: m.show_on_page, since: m.since_year, phone: telefonoBonito(m.phone), invitedAt: m.invited_at, expires: m.invite_expires_at, sends: m.invite_sends,
-    msg: m.join_message, hidden: m.hidden ? m.hidden_reason ?? "" : null, me: m.user_id === acc.yo.id,
+    msg: m.join_message, hidden: m.hidden ? motivoParaNegocio("persona", m.hidden_reason ?? "", m.hidden_cause, lang) : null, me: m.user_id === acc.yo.id,
   }));
   const okEquipo = equipo.filter((p) => p.st === "ok" && p.kind !== "owner");
   // PERM · «Se duerme» (Cobros y plan) solo necesita cuántos del equipo hay, no quiénes: sin «Tu página», el número y nada más.
@@ -263,7 +264,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, itemsW, items,
     st: { open: st.open, text: st.text, closedToday: b.closed_today },
     // Lo que hizo To'Latino (triángulo): el dueño siempre ve qué pasó y por qué.
-    adm: { status: b.status, reason: b.status_reason, tempUntil: b.temp_until, tempReason: b.temp_reason, nombre: !!b.admin_edits?.name, about: !!b.admin_edits?.about, fotos: quitadas.map((x) => x.note ?? ""), reclamo: acc.kind === "owner" && b.reclamo_aviso ? b.reclamo_aviso : null },
+    adm: { status: b.status, reason: motivoParaNegocio("pagina", b.status_reason, b.causa, lang), tempUntil: b.temp_until, tempReason: b.temp_reason, nombre: !!b.admin_edits?.name, about: !!b.admin_edits?.about, fotos: quitadas.map((x) => x.note ?? ""), reclamo: acc.kind === "owner" && b.reclamo_aviso ? b.reclamo_aviso : null },
     ver: pag ? { phone: telefonoBonito(b.phone), phoneOk: !!b.phone && b.phone === b.owner_phone, email: b.email_ok ? b.email : null, sello: b.verified ? "ok" : (b.sello as string | null) ?? "none", selloNote: b.sello_note }
       : { phone: "", phoneOk: false, email: null, sello: "none", selloNote: null },
     ph: fotos.rows[0]?.url ?? null, logo: b.logo,

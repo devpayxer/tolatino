@@ -2,7 +2,7 @@
 /* Acciones del 360° de un negocio (ADM-NEG). Cada una: permiso de la matriz (neg:editar / neg:retirar; cerrar = rol
    Admin) y ciudad de la persona → cambio → auditoría con motivo (y antes → después), en una transacción. El dueño ve
    el resultado y el motivo en su panel; la página, lo que corresponde (triángulo panel ↔ página ↔ admin). */
-import { FALTA_CAUSA, causaOculto } from "@/lib/causa-oculto";
+import { FALTA_CAUSA, causaOculto, quienLoLee } from "@/lib/causa-oculto";
 import { revalidatePath } from "next/cache";
 import { recalcularFiltrosFe } from "@/lib/fe";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
@@ -153,7 +153,7 @@ export async function cambiarEstado(id: string, estado: "hidden" | "suspended" |
     return null;
   }, seguridad ? E2("Frenado por seguridad. Lo que no se había recibido se cancela con su devolución completa y sus pagos quedan congelados: el caso está en Colas.", "Stopped for safety. What had not been received is cancelled with a full refund and its payouts are frozen: the case is in Queues.") : estado === "hidden" ? E2("Oculto. El dueño ve el motivo en su panel.", "Hidden. The owner sees the reason in their dashboard.") : estado === "suspended" ? E2("Suspendido. El dueño ve el motivo en su panel.", "Suspended. The owner sees the reason in their panel.") : E2("Cerrado. Se puede reabrir.", "Closed. It can be reopened."));
   // Decisión DE · Con el estado ya guardado: los pagos al banco quedan en pausa (suspendido) y lo que nadie había aceptado se cancela. Lo que falte lo termina el barrido.
-  if (r.ok && seguridad) await (await import("@/lib/frenar-negocio")).despuesDeFrenar(id, nombre, razon);
+  if (r.ok && seguridad) await (await import("@/lib/frenar-negocio")).despuesDeFrenar(id, nombre);
   else if (r.ok && estado !== "hidden") {
     if (estado === "suspended") await (await import("@/lib/pagos-banco")).pausaPorEstado(id).catch((e) => console.error(`[suspender] los pagos de ${id}: los retoma el barrido`, e));
     await (await import("@/lib/partes-cierre")).cerrarLoNoAceptado({ negocio: id }).catch((e) => console.error(`[suspender] lo no aceptado de ${id}: lo retoma el barrido`, e));
@@ -320,7 +320,7 @@ export async function staffPagina(id: string, memberId: string, quitar: boolean,
     if (k === "seguridad") await (await import("@/lib/frenar-negocio")).frenarPersona(c, { negocio: b.id, ciudad: b.city_id, miembro: memberId, staff: s.id });
     return null;
   }, k === "seguridad" ? E2("Quitada por seguridad. Sus citas por hacer se cancelan con su devolución completa y su cuenta de cobro queda congelada: el caso está en Colas.", "Removed for safety. Their upcoming appointments are cancelled with a full refund and their payout account is frozen: the case is in Queues.") : quitar ? E2("Quitada de la página. El dueño ve el motivo en su panel.", "Removed from the page. The owner sees the reason in their panel.") : E2("Se ve otra vez en la ficha.", "It shows again on the listing."));
-  if (res.ok && k === "seguridad") await (await import("@/lib/frenar-negocio")).despuesDeFrenarPersona(id, memberId, razon);
+  if (res.ok && k === "seguridad") await (await import("@/lib/frenar-negocio")).despuesDeFrenarPersona(id, memberId);
   return res;
 }
 
@@ -405,7 +405,7 @@ export async function platoOcultar(id: string, itemId: string, ocultar: boolean,
     await visitasDelAnuncio(c, b.id, itemId, ocultar, false); // S-40 · un servicio también puede tener visitas pedidas
     await auditar(c, { actor: s.id, action: ocultar ? "menu.plato.ocultar" : "menu.plato.mostrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { plato: it.name, estado: ocultar ? "visible" : "oculto" }, after: { estado: ocultar ? "oculto" : "visible", ...(k ? { causa: k } : {}) }, reason: m });
     return null;
-  }, ocultar ? E2("Plato oculto. El dueño ve el motivo en su panel.", "Dish hidden. The owner sees the reason in their panel.") : E2("El plato se ve otra vez.", "The dish shows again."));
+  }, ocultar ? `${E2("Plato oculto.", "Dish hidden.")} ${quienLoLee(E2, k)}` : E2("El plato se ve otra vez.", "The dish shows again."));
   if (r.ok && nota) return { ...r, mensaje: nota };
   if (r.ok) await avisarVisitasDelAnuncio(String(id));
   return r;
@@ -469,7 +469,7 @@ export async function vacanteOcultar(id: string, job: string, ocultar: boolean, 
     if (ocultar) await c.query(`update content_reports set status = 'actioned', decided_by = $2, decided_at = now() where target_kind = 'job' and target_id = $1 and status = 'open'`, [String(job), s.id]);
     await auditar(c, { actor: s.id, action: ocultar ? "vacante.ocultar" : "vacante.mostrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { vacante: j.title, estado: j.hidden ? "oculta" : "visible" }, after: { estado: ocultar ? "oculta" : "visible", ...(k ? { causa: k } : {}), ...(cortadas.length ? { solicitudes_cerradas: cortadas.length } : {}) }, reason: m });
     return null;
-  }, ocultar ? E2("Vacante oculta. El dueño ve el motivo en su panel.", "Job opening hidden. The owner sees the reason in their panel.") : E2("La vacante se ve otra vez.", "The job opening shows again."));
+  }, ocultar ? `${E2("Vacante oculta.", "Job opening hidden.")} ${quienLoLee(E2, k)}` : E2("La vacante se ve otra vez.", "The job opening shows again."));
   if (r.ok) await (await import("@/lib/frenar-negocio")).avisarCortadas(cortadas);
   return r;
 }
@@ -652,7 +652,7 @@ export async function propiedadOcultar(id: string, itemId: string, ocultar: bool
     await I.recalcularFiltrosInm(c, b.id);
     await auditar(c, { actor: s.id, action: ocultar ? "inm.propiedad.ocultar" : "inm.propiedad.mostrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { propiedad: it.name, estado: ocultar ? "visible" : "oculta" }, after: { estado: ocultar ? soloPausar ? "en pausa" : "oculta" : "visible", visitas: vis, ...(k ? { causa: k } : {}) }, reason: m });
     return null;
-  }, ocultar && soloPausar ? E2("Propiedad en pausa. Sus visitas esperan y ya se avisó.", "Property paused. Its viewings are on hold and both sides were told.") : ocultar ? E2("Propiedad oculta y sus visitas canceladas, con aviso. El dueño ve el motivo en su panel.", "Property hidden and its viewings cancelled, with notice. The owner sees the reason in their panel.") : E2("La propiedad se ve otra vez.", "The property shows again."));
+  }, ocultar && soloPausar ? E2("Propiedad en pausa. Sus visitas esperan y ya se avisó.", "Property paused. Its viewings are on hold and both sides were told.") : ocultar ? `${E2("Propiedad oculta y sus visitas canceladas, con aviso.", "Property hidden and its viewings cancelled, with notice.")} ${quienLoLee(E2, k)}` : E2("La propiedad se ve otra vez.", "The property shows again."));
   if (r.ok && nota) return { ...r, mensaje: nota };
   if (r.ok) await avisarVisitasDelAnuncio(String(id));
   return r;
@@ -701,7 +701,7 @@ export async function carroOcultar(id: string, itemId: string, ocultar: boolean,
     await A.recalcularFiltrosAutos(c, b.id);
     await auditar(c, { actor: s.id, action: ocultar ? "autos.carro.ocultar" : "autos.carro.mostrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { vehiculo: it.name, estado: ocultar ? "visible" : "oculto" }, after: { estado: ocultar ? soloPausar ? "en pausa" : "oculto" : "visible", visitas: vis, ...(k ? { causa: k } : {}) }, reason: m });
     return null;
-  }, ocultar && soloPausar ? E2("Vehículo en pausa. Sus pruebas esperan y ya se avisó.", "Vehicle paused. Its test drives are on hold and both sides were told.") : ocultar ? E2("Vehículo oculto y sus pruebas canceladas, con aviso. El dueño ve el motivo en su panel.", "Vehicle hidden and its test drives cancelled, with notice. The owner sees the reason in their panel.") : E2("El vehículo se ve otra vez.", "The vehicle shows again."));
+  }, ocultar && soloPausar ? E2("Vehículo en pausa. Sus pruebas esperan y ya se avisó.", "Vehicle paused. Its test drives are on hold and both sides were told.") : ocultar ? `${E2("Vehículo oculto y sus pruebas canceladas, con aviso.", "Vehicle hidden and its test drives cancelled, with notice.")} ${quienLoLee(E2, k)}` : E2("El vehículo se ve otra vez.", "The vehicle shows again."));
   if (r.ok && nota) return { ...r, mensaje: nota };
   if (r.ok) await avisarVisitasDelAnuncio(String(id));
   return r;

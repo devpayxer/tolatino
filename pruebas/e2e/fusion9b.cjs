@@ -64,7 +64,7 @@ const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': D, '../../../../p
 const F = cargar('apps/web/lib/datos/fusionar.ts', { './mapa': mapaTs });
 // 29 nov · La exportación y la sanción reales (con sus importaciones de la app: las que no tocan la base, las reales; avisos y config, dobles).
 const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../db': D, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts') });
-const AP = cargar('apps/web/lib/apelaciones.ts', { './db': D, './avisos': { avisar: async () => undefined }, './config': { cfgSql: (k) => `cfg_int('${k}')` },
+const AP = cargar('apps/web/lib/apelaciones.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './db': D, './avisos': { avisar: async () => undefined }, './config': { cfgSql: (k) => `cfg_int('${k}')` },
   './fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), './moderacion-comun': cargar('apps/web/lib/moderacion-comun.ts'), './sanciones': cargar('apps/web/lib/sanciones.ts') });
 const { leerZip } = require('../lib/zip.cjs');
 const db = D.db();

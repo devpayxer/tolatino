@@ -26,7 +26,7 @@ export function frenarPorSeguridad({ existsSync, falla, sinComent, codigo, ultim
   ], FR);
   pide(fn(FR, "congelarPagosEvt"), [[/insert into queue_items .*'evtpago', 'business'/, "congelar deja el caso en la cola del equipo"]], FR);
   pide(fn(FR, "soltarPagosEvt"), [
-    [/for update`, \[negocio, s\.cities\]\).*pg_advisory_xact_lock\(hashtext\('evt-liq:' \|\| \$1\)\).*const faltan = await \(await import\("\.\/frenar-negocio"\)\)\.sinTerminar\(c, negocio\); if \(faltan\) return \{ err:.*update event_organizers set pay_frozen_at = null/, "con algo de sus clientes por cancelar o devolver no se suelta, y se cuenta con el negocio y sus liquidaciones bloqueados"],
+    [/for update`, \[negocio, s\.cities\]\).*pg_advisory_xact_lock\(hashtext\('evt-liq:' \|\| \$1\)\).*const FN = await import\("\.\/frenar-negocio"\); const faltan = await FN\.sinTerminar\(c, negocio\); if \(faltan\) return \{ err:.*update event_organizers set pay_frozen_at = null/, "con algo de sus clientes por cancelar o devolver no se suelta, y se cuenta con el negocio y sus liquidaciones bloqueados"],
     [/if \(m\.length < 4\) return/, "soltar los pagos pide el motivo"], [/auditar\(c, \{ actor: s\.id, action: "evento\.pagos\.soltar"/, "soltar los pagos queda en la auditoría, en su transacción"],
   ], FR);
   for (const f of codigo) if (f !== FR && f.startsWith("apps/") && /event_organizers[^`]*pay_frozen_at = (?:null|now)|pay_frozen_at = null/.test(una(f))) falla(G, f, 0, "los pagos se congelan y se sueltan solo en lib/frenar.ts");
@@ -80,7 +80,7 @@ export function frenarPorSeguridad({ existsSync, falla, sinComent, codigo, ultim
     [/if \(r\.ok && seguridad\) await \(await import\("@\/lib\/frenar-negocio"\)\)\.despuesDeFrenar\(/, "por seguridad se cancela y se devuelve al guardar"],
   ], AN);
   pide(fn(CO, "decidirNuevo"), [[/if \(k === "seguridad" && !s\.puede\("neg", "retirar"\)\) return no\(/, "decidirNuevo: por seguridad pide el mismo permiso que ocultar"], [/k === "seguridad"\) \{ await \(await import\("@\/lib\/frenar-negocio"\)\)\.frenarNegocio\(c, /, "decidirNuevo: congela en su transacción"], [/if \(frenado\) await \(await import\("@\/lib\/frenar-negocio"\)\)\.despuesDeFrenar\(/, "decidirNuevo: cancela y devuelve al guardar"]], CO);
-  pide(fn(AN, "staffPagina"), [[/if \(k === "seguridad"\) await \(await import\("@\/lib\/frenar-negocio"\)\)\.frenarPersona\(c, /, "quitar a una persona por seguridad congela su cuenta en la misma transacción"], [/despuesDeFrenarPersona\(id, memberId, razon\)/, "y cancela lo suyo al guardar"]], AN);
+  pide(fn(AN, "staffPagina"), [[/if \(k === "seguridad"\) await \(await import\("@\/lib\/frenar-negocio"\)\)\.frenarPersona\(c, /, "quitar a una persona por seguridad congela su cuenta en la misma transacción"], [/despuesDeFrenarPersona\(id, memberId\)/, "y cancela lo suyo al guardar"]], AN);
   pide(fn(AN, "previoFrenar"), [[/if \(!s\.puede\("neg", "retirar"\)\) return "permiso";/, "lo que se devolvería lo lee solo quien puede ocultar"]], AN);
   pide(fn(FN, "cortarUna"), [
     [/from payments where operation_id = \$1::bigint order by payments\.id for update.*from operations where id = \$1::bigint for update.*\$\{SIN_RECIBIR\} and \$\{FRENADO\} as ok/, "cada una se vuelve a mirar ya bloqueada: si se recibió, o el negocio volvió, no se toca"],
@@ -119,4 +119,35 @@ export function frenarPorSeguridad({ existsSync, falla, sinComent, codigo, ultim
   pide(ultimaFn("business_members_congelar_quien").replace(/\s+/g, " "), [[/coalesce\(acceso_es_dueno\(\) or acceso_ve_todo\(\), false\) then return new;.*pay_frozen_at is null and new\.pay_frozen_by is null.*is not distinct from \(old\.pay_frozen_at, old\.pay_frozen_by\).*errcode = '42501'/, "los pagos de una persona del equipo los congela y los suelta solo el equipo o el sistema"]], M);
   pide(ultimaFn("businesses_pausa_pagos").replace(/\s+/g, " "), [[/case when new\.hidden_cause = 'seguridad' then neutro else left\(new\.status_reason, 500\) end/, "la suspensión por seguridad lleva el texto neutro"]], M);
   for (const [f, n] of [[AN, "pedirFusion"], [AN, "pedirTransferencia"], [CO, "decidirCambio"]]) if (!/frenaElCambio\(c, /.test(fn(f, n))) falla(G, f, 0, `${n}: con pagos congelados no se fusiona ni cambia de dueño`);
+
+  // Seguridad · S-96 · Con devoluciones a clientes sin terminar no se sueltan; solo un Admin, en dos pasos, con sus cifras leídas, su motivo escrito y la auditoría.
+  pide(fn(FR, "soltarPagosEvt"), [
+    [/const debe = await FN\.porDevolver\(c, negocio\); if \(debe\.n && !\(s\.role === "admin" && igual === debe\.clave\)\) \{ .*? return s\.role === "admin" \? \{ err: .*?, confirma: debe \} : \{ err: .*? \}; \} if \(debe\.n && m\.length < MOTIVO_IGUAL\) return \{ err: .*update event_organizers set pay_frozen_at = null/, "con devoluciones sin terminar solo suelta un Admin que confirmó esas mismas, con motivo escrito"],
+    [/con_devoluciones_sin_terminar: debe\.n, por_devolver: debe\.centavos, no_salieron: debe\.fallidas, clave: debe\.clave, confirmado_dos_veces/, "la auditoría dice cuántas devoluciones faltaban y cuánto"],
+  ], FR);
+  if (!/const MOTIVO_IGUAL = 10;/.test(una(FR))) falla(G, FR, 0, "el motivo de soltar igual se escribe: 10 letras o más");
+  pide(fn(FN, "porDevolver"), [[/ponerAcceso\(c, \{ sistema: "frenar" \}\).*count\(\*\) filter \(where r\.status = 'failed'\).*string_agg\(r\.id \|\| ':' \|\| r\.status \|\| ':' \|\| r\.amount_cents.*from refunds r join payments p on p\.id = r\.payment_id where \(p\.business_id = \$1 or exists \(select 1 from operations o where o\.id = p\.operation_id and o\.business_id = \$1\)\) and \$\{SIN_RESOLVER\}/, "porDevolver cuenta todas las del negocio y su clave cambia con ellas"]], FN);
+  if (!/const SIN_RESOLVER = `r\.manual_at is null and r\.outside_at is null and r\.chargeback_at is null and \(r\.status = 'pending' or \(r\.status = 'failed' and p\.status in \('captured', 'partially_refunded'\) and p\.refunded_cents < p\.amount_cents and not exists \(select 1 from refunds y where y\.retry_of = r\.id\)/.test(una(FN))) falla(G, FN, 0, "una devolución en camino, o fallida que nadie resolvió, cuenta como sin terminar");
+  if (!/const CON_DEUDA = `.*?p\.status = 'held'\) and not exists \(select 1 from payments p where p\.operation_id = o\.id and p\.status in \('captured', 'partially_refunded'\).*?and p\.amount_cents > coalesce\(\(select sum\(r\.amount_cents\) from refunds r where r\.payment_id = p\.id/.test(una(FN))) falla(G, FN, 0, "lo cancelado con dinero todavía sin anotar sigue contando como por terminar");
+  if (!/\.soltarPagosEvt\(s, r\.slice\(11\), m\);/.test(fn(LQ, "soltarLiquidacion"))) falla(G, LQ, 0, "desde Liquidaciones no se confirma soltar con devoluciones sin terminar");
+  const PV = "apps/web/app/admin/previo-negocio.ts", seg = /if \(d\) setConf\(\{ .*?hacer: \(m2\) => paso\(m2, d\.clave\) \}\);/.exec(una(PV))?.[0] ?? "";
+  if (!seg || /plantillas/.test(seg) || !/return \(m: string\) => paso\(m, null\);/.test(una(PV))) falla(G, PV, 0, "la segunda confirmación es otra hoja, con las cifras y sin motivos puestos");
+  for (const f of codigo) if (f.startsWith("apps/web/app/") && f !== PV && /evtPagosCongelados\([^()]*, true, /.test(una(f))) falla(G, f, 0, "soltar los pagos pasa por soltarPagos (previo-negocio.ts), que trae el segundo paso");
+
+  // El motivo que lee el negocio por seguridad es una frase fija; lo que escribe el equipo queda interno.
+  const MS = "apps/web/lib/motivo-seguridad.ts", tm = una(MS), L = "apps/web/lib/";
+  if (!/causa === "seguridad" \|\| deRevision\(motivo\) \? MOTIVO\[q\]\[lang\] : motivo;/.test(tm) || !/case when \$\{causa\} = 'seguridad' or \$\{motivo\} like 'Pausa por revisión de To''Latino%' or \$\{motivo\} like 'Retirado por To''Latino%' then '\$\{frase\}' else \$\{motivo\} end/.test(tm)) falla(G, MS, 0, "por seguridad el negocio lee la frase fija, nunca el motivo del equipo");
+  if (/report|denunc|queja|complain|estafa|scam|fraud/i.test(/const ANUNCIO_ES.*?(?=const MARCAS)/.exec(tm)?.[0] ?? "report")) falla(G, MS, 0, "la frase fija no dice cuántos reportes hay ni de dónde vienen");
+  for (const f of ["inmuebles", "servicios", "autos", "oficios", "menu", "jobs"]) {
+    const x = una(`${L}${f}.ts`), n = (x.match(/\b[ij]\.hidden_reason\b/g) ?? []).length, m = (x.match(/motivoNegocioSql\("[ij]\.hidden_reason", "[ij]\.hidden_cause", lang === "en" \? (?:ANUNCIO_EN : ANUNCIO_ES|VACANTE_EN : VACANTE_ES)\)/g) ?? []).length;
+    if (!m || n !== m) falla(G, `${L}${f}.ts`, 0, "el motivo de lo oculto le llega al negocio por motivoNegocioSql");
+  }
+  if (!/motivoParaNegocio\("anuncio", off\.svc\.reason \?\? "", null, lang\)/.test(una(`${L}servicios.ts`))) falla(G, `${L}servicios.ts`, 0, "la pausa de una revisión no enseña su número ni su motivo");
+  const pn = una(`${L}panel.ts`), ev = una(`${L}evt.ts`);
+  if (!/reason: motivoParaNegocio\("pagina", b\.status_reason, b\.causa, lang\)/.test(pn) || !/motivoParaNegocio\("persona", m\.hidden_reason \?\? "", m\.hidden_cause, lang\)/.test(pn)) falla(G, `${L}panel.ts`, 0, "el Panel enseña la frase fija de la página y de la persona");
+  if (!/hidden: motivoParaNegocio\("evento", e\.hidden_reason, e\.hidden_cause, /.test(ev) || !/coalesce\(\$\{motivoNegocioSql\("e\.hidden_reason", "e\.hidden_cause", frase\)\}/.test(ev)) falla(G, `${L}evt.ts`, 0, "el organizador lee la frase fija en su evento y en su lista");
+  if (!/coalesce\(\$\{motivoNegocioSql\("e\.hidden_reason", "e\.hidden_cause", frase\)\}/.test(una(`${L}apelaciones.ts`))) falla(G, `${L}apelaciones.ts`, 0, "y también al apelar");
+  if (!/motivo: MOTIVO\.evento/.test(fn(ER, "avisarEvtFrenado")) || !/motivo: punto\(FRASE_PAGINA\)/.test(fn(FN, "despuesDeFrenar")) || !/motivo: punto\(MOTIVO\.persona\)/.test(fn(FN, "despuesDeFrenarPersona"))) falla(G, FN, 0, "los avisos de un freno llevan la frase fija");
+  if (/"biz_help_(?:sancion|reanuda)", \{[^}]*(?:motivo|num):/.test(una(CO)) || /"biz_help_pausa", \{[^}]*num:/.test(una(`${L}ayuda-cita.ts`))) falla(G, CO, 0, "el aviso de una revisión no lleva el motivo del equipo ni el número de la solicitud");
+  if (!/if \(r\.closedBy === "admin" && esEstafa\(r\.reason, rubroDe\(r\.cat, numero\)\)\) r\.resolution = /.test(fn(`${L}ayuda-cita.ts`, "ayudaCitaPanel"))) falla(G, `${L}ayuda-cita.ts`, 0, "lo que encontró el equipo lo lee la persona, no el negocio");
 }

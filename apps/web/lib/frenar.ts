@@ -6,6 +6,7 @@ import { ponerAcceso, qAcceso } from "./acceso-db";
 import { db, tx } from "./db";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { idioma } from "./idioma";
+import { usd } from "./dinero-comun";
 import { esSuNegocio } from "./su-persona";
 
 /* S-46 (23 dic, decisiones IS e IY) · Lo que pasa cuando el equipo oculta algo por «Seguridad o posible estafa»:
@@ -67,14 +68,18 @@ export async function frenaElCambio(c: Q, ids: (string | null | undefined)[]): P
   if (!x) return null;
   return dosIdiomas((await idioma()) !== "en", "Los pagos de este negocio están congelados por seguridad: primero se decide su caso en Colas.", "This business’s payouts are frozen for safety: decide its case in Queues first.");
 }
-/* Soltarlos: una persona del equipo de dinero, con su motivo; nunca en lo suyo. Las liquidaciones retenidas por esto vuelven a su día de pago. */
+/* Soltarlos: una persona del equipo de dinero, con su motivo; nunca en lo suyo. Las liquidaciones retenidas por esto vuelven a su día de pago.
+   Seguridad · S-96 · Con una devolución a un cliente en camino o que no salió, no se sueltan. Solo un Admin puede decidirlo igual, en dos pasos: lee cuántas y cuánto (`confirma`), y
+   confirma esas mismas (su clave) con un motivo escrito; si algo cambió entre los dos pasos, se le enseña otra vez. Queda en la auditoría con sus cifras. */
+export type Confirma = import("./frenar-negocio").PorDevolver;
+const MOTIVO_IGUAL = 10;
 export type QueSuelta = "negocio" | "equipo"; // los del negocio y sus eventos, o los de las personas de su equipo: cada decisión suelta lo suyo
-export async function soltarPagosEvt(s: Staff, negocio: string, motivo: string, que: QueSuelta = "negocio"): Promise<{ err: string | null }> {
+export async function soltarPagosEvt(s: Staff, negocio: string, motivo: string, que: QueSuelta = "negocio", igual: string | null = null): Promise<{ err: string | null; confirma?: Confirma }> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const m = String(motivo ?? "").trim().slice(0, 300);
   if (!NEG.test(negocio)) return { err: E2("Ese negocio no existe.", "That business does not exist.") };
   if (m.length < 4) return { err: E2("Escribe el motivo.", "Write the reason.") };
-  const r = await tx(async (c): Promise<{ err: string | null; nombre?: string; banco?: boolean; soloGente?: boolean; otra?: boolean; sueltos?: Awaited<ReturnType<typeof import("./pago-en-revision").cerrarAlSoltar>> }> => {
+  const r = await tx(async (c): Promise<{ err: string | null; confirma?: Confirma; nombre?: string; banco?: boolean; soloGente?: boolean; otra?: boolean; sueltos?: Awaited<ReturnType<typeof import("./pago-en-revision").cerrarAlSoltar>> }> => {
     const b = (await c.query<{ name: string; city: string }>(`select name, city_id as city from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [negocio, s.cities])).rows[0];
     if (!b) return { err: E2("Ese negocio no existe.", "That business does not exist.") };
     if (await esSuNegocio(c, s.id, negocio)) return { err: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
@@ -83,8 +88,17 @@ export async function soltarPagosEvt(s: Staff, negocio: string, motivo: string, 
     await c.query(`select 1 from event_settlements where business_id = $1 and status = 'held' and hold_kind = 'seguridad' order by id for update`, [negocio]);
     await c.query(`select pg_advisory_xact_lock(hashtext('evt-liq:' || $1))`, [negocio]);
     // Con algo de sus clientes por cancelar o por devolver, el dinero no se suelta: primero vuelve lo suyo. Se cuenta aquí, con todo bloqueado.
-    const faltan = await (await import("./frenar-negocio")).sinTerminar(c, negocio);
+    const FN = await import("./frenar-negocio");
+    const faltan = await FN.sinTerminar(c, negocio);
     if (faltan) return { err: E2(`Todavía ${faltan === 1 ? "falta 1 cancelación o devolución" : `faltan ${faltan} cancelaciones o devoluciones`} de sus clientes. Salen solas: suelta los pagos cuando terminen.`, `${faltan === 1 ? "1 customer cancellation or refund is" : `${faltan} customer cancellations or refunds are`} still going out. They finish on their own: release the payouts after that.`) };
+    const debe = await FN.porDevolver(c, negocio);
+    if (debe.n && !(s.role === "admin" && igual === debe.clave)) {
+      const cual = E2(`${debe.n === 1 ? "Hay 1 devolución" : `Hay ${debe.n} devoluciones`} a sus clientes sin terminar: ${usd(debe.centavos)}${debe.fallidas ? `, ${debe.fallidas} que no ${debe.fallidas === 1 ? "salió" : "salieron"} (Planes › Ingresos › Alertas)` : ""}.`,
+        `${debe.n === 1 ? "1 refund to its customers is" : `${debe.n} refunds to its customers are`} not finished: ${usd(debe.centavos)}${debe.fallidas ? `, ${debe.fallidas} that failed (Plans › Revenue › Alerts)` : ""}.`);
+      return s.role === "admin" ? { err: `${cual} ${E2("Decídelo desde su caso en Colas o en su 360° › Dinero.", "Decide it from the case in Queues or in its 360° › Money.")}`, confirma: debe }
+        : { err: `${cual} ${E2("Los pagos se sueltan cuando terminen. Antes, solo lo decide un Admin.", "The payouts are released once they finish. Before that, only an Admin decides.")}` };
+    }
+    if (debe.n && m.length < MOTIVO_IGUAL) return { err: E2("Escribe con tus palabras por qué se sueltan antes de que terminen esas devoluciones.", "Write in your own words why they are released before those refunds finish.") };
     const u = await c.query(`update event_organizers set pay_frozen_at = null, pay_frozen_by = null, pay_frozen_reason = null, updated_at = now() where business_id = $1 and pay_frozen_at is not null and $2::boolean`, [negocio, N]);
     // Sus pagos al banco, si se frenó el negocio entero. Con otra causa abierta (suspendido, o en pausa por el equipo) siguen en pausa por esa.
     await ponerAcceso(c, { equipo: s.id });
@@ -95,11 +109,11 @@ export async function soltarPagosEvt(s: Staff, negocio: string, motivo: string, 
     await c.query(`update event_settlements set status = 'pending', hold_kind = null, hold_note = null, released_at = now(), released_by = $2, release_note = $3 where business_id = $1 and status = 'held' and hold_kind = 'seguridad' and $4::boolean`, [negocio, s.id, m, N]);
     await c.query(`update queue_items set status = 'decided', decision = 'soltar', reason = $3, decided_by = $2, decided_at = now() where queue = 'evtpago' and subject_kind = 'business' and subject_id = $1 and status = 'open' and not pagos_congelados($1)`, [negocio, s.id, m]);
     await auditar(c, { actor: s.id, action: "evento.pagos.soltar", targetKind: "business", targetId: negocio, city: b.city, before: { ...(u.rowCount ? { pagos_de_eventos: "congelados por seguridad" } : {}), ...(g.rowCount ? { cuentas_de_su_equipo: g.rows.map((x: { id: string }) => x.id) } : {}), ...(h.rowCount ? { pagos_al_banco: "en pausa por seguridad" } : {}) },
-      after: { ...(u.rowCount ? { pagos_de_eventos: "salen en su día" } : {}), ...(h.rowCount ? { pagos_al_banco: otra ? "siguen en pausa por otra causa" : "salen en su día" } : {}) }, reason: m });
+      after: { ...(u.rowCount ? { pagos_de_eventos: "salen en su día" } : {}), ...(h.rowCount ? { pagos_al_banco: otra ? "siguen en pausa por otra causa" : "salen en su día" } : {}), ...(debe.n ? { con_devoluciones_sin_terminar: debe.n, por_devolver: debe.centavos, no_salieron: debe.fallidas, clave: debe.clave, confirmado_dos_veces: "sí" } : {}) }, reason: m });
     const sueltos = await (await import("./pago-en-revision")).cerrarAlSoltar(c, negocio, s.id, m);
     return { err: null, nombre: b.name, banco: !!h.rowCount || !!g.rowCount, soloGente: !h.rowCount && !u.rowCount, otra, sueltos };
   });
-  if (r.err) return { err: r.err };
+  if (r.err) return { err: r.err, confirma: r.confirma };
   if (r.sueltos?.length) await (await import("./pago-en-revision")).contestarSueltos(r.sueltos);
   if (r.banco) await (await import("./pagos-banco")).aplicarPausaEnStripe(negocio).catch((e) => console.error(`[frenar] los pagos de ${negocio}: los retoma el barrido`, e));
   if (r.otra) return { err: null }; // para el negocio siguen en pausa

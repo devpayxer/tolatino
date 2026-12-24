@@ -17,11 +17,24 @@ export const previoNegocio = (id: string, E2: EF, miembro: string | null = null)
     miembro ? E2("Si tiene su propia cuenta de cobro, queda congelada.", "If they have their own payout account, it is frozen.") : E2("Sus pagos al banco quedan congelados.", "Its bank payouts are frozen.")].filter(Boolean).join(" ");
 };
 
+/* Soltar, con su segundo paso si quedan devoluciones a clientes sin terminar: el servidor dice cuántas y cuánto, y solo a un Admin le ofrece decidirlo igual, en otra hoja y con su motivo escrito. */
+export const soltarPagos = (E2: EF, id: string, nombre: string, que: "negocio" | "equipo", setConf: (c: Confirmar) => void) => {
+  const paso = async (m: string, igual: string | null) => {
+    const r = await evtPagosCongelados(id, true, m, que, igual), d = r.ok ? null : r.confirma;
+    if (d) setConf({ titulo: E2(`${nombre}: ${d.n === 1 ? "queda 1 devolución" : `quedan ${d.n} devoluciones`} por ${usd(d.centavos)}`, `${nombre}: ${d.n === 1 ? "1 refund" : `${d.n} refunds`} for ${usd(d.centavos)} not finished`),
+      sub: E2(`${d.fallidas ? `${d.fallidas} no ${d.fallidas === 1 ? "salió" : "salieron"}. ` : ""}Si sueltas ahora, el negocio cobra antes de que sus clientes reciban lo suyo, y To’Latino puede tener que ponerlo. Lo normal es resolverlas primero en Planes › Ingresos › Alertas.`,
+        `${d.fallidas ? `${d.fallidas} failed. ` : ""}If you release now, the business gets paid before its customers get their money back, and To’Latino may have to cover it. Normally you resolve them first in Plans › Revenue › Alerts.`),
+      peligro: true, cta: E2("Soltar de todos modos", "Release anyway"), nota: "interna", hacer: (m2) => paso(m2, d.clave) });
+    return r;
+  };
+  return (m: string) => paso(m, null);
+};
+
 /* «Soltar» lo congelado, en su caso de Colas y en 360° › Dinero: los pagos del negocio (y sus eventos) por un lado y los de personas de su equipo por otro; cada decisión con su motivo. */
 export const soltarCongelados = (E2: EF, id: string, nombre: string, todo: boolean, gente: string, setConf: (c: Confirmar) => void) => {
   const p = [E2("Revisado: no era una estafa", "Reviewed: it was not a scam"), E2("Se aclaró con el negocio", "Cleared up with the business")];
   return [
-    ...(todo ? [{ l: E2("Soltar los pagos", "Release the payouts"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Soltar · ${nombre}`, `Release · ${nombre}`), sub: E2("Los pagos del negocio y de sus eventos vuelven a salir en su día. El negocio recibe un aviso, sin tu motivo.", "The business’s and its events’ payouts go out on their day again. The business is notified, without your reason."), cta: E2("Soltar", "Release"), plantillas: p, nota: "interna", hacer: (m) => evtPagosCongelados(id, true, m, "negocio") }) }] : []),
-    ...(gente ? [{ l: E2(`Soltar los de ${gente}`, `Release ${gente}’s`), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Soltar los pagos de ${gente}`, `Release ${gente}’s payouts`), sub: E2("Los de su cuenta de cobro vuelven a salir en su día. Lo demás no cambia.", "Payouts to their account go out on their day again. Nothing else changes."), cta: E2("Soltar", "Release"), plantillas: p, nota: "interna", hacer: (m) => evtPagosCongelados(id, true, m, "equipo") }) }] : []),
+    ...(todo ? [{ l: E2("Soltar los pagos", "Release the payouts"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Soltar · ${nombre}`, `Release · ${nombre}`), sub: E2("Los pagos del negocio y de sus eventos vuelven a salir en su día. El negocio recibe un aviso, sin tu motivo.", "The business’s and its events’ payouts go out on their day again. The business is notified, without your reason."), cta: E2("Soltar", "Release"), plantillas: p, nota: "interna", hacer: soltarPagos(E2, id, nombre, "negocio", setConf) }) }] : []),
+    ...(gente ? [{ l: E2(`Soltar los de ${gente}`, `Release ${gente}’s`), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Soltar los pagos de ${gente}`, `Release ${gente}’s payouts`), sub: E2("Los de su cuenta de cobro vuelven a salir en su día. Lo demás no cambia.", "Payouts to their account go out on their day again. Nothing else changes."), cta: E2("Soltar", "Release"), plantillas: p, nota: "interna", hacer: soltarPagos(E2, id, gente, "equipo", setConf) }) }] : []),
   ];
 };

@@ -2,7 +2,7 @@
 /* ADM-NEG · 360° (Super Admin.dc.html negDetail): el negocio como lo ve el cliente, como lo edita el dueño y lo que
    hizo el equipo. Pestañas: Resumen, Ficha, Lo que vende, Operación (9n-18), Dinero (2o), Equipo, Contenido y Confianza (Operación llega con
    Analítica). Cada acción pide motivo y queda en la auditoría. */
-import { elegirCausa } from "@/lib/causa-oculto";
+import { elegirCausa, quienLoLee } from "@/lib/causa-oculto";
 import { previoNegocio } from "./previo-negocio";
 import { refrescar } from "@/lib/nativo/senal";
 import { SoporteDe360, type CasoSop } from "./SoporteDe360";
@@ -167,8 +167,8 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
   // y lo dice arriba, en cada pestaña. Guardián equipoNoActuaSobreSuNegocio.
   if (n.suyo) notasEstado.push(<A.AdminNote key="suyo" tone="info" icon="lock">{E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): desde aquí no cambias nada de él. Lo hace otra persona del equipo; lo tuyo, en tu panel.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): you can’t change anything on it from here. Another team member does it; your own, in your dashboard.")}</A.AdminNote>);
   if (malo) notasEstado.push(<A.AdminNote key="e" tone="bad" icon="ban" cta={P.retirar ? E2("Restaurar", "Restore") : undefined} onCta={() => setConf({ titulo: E2("¿Por qué se restaura?", "Why is it being restored?"), nota: "interna", hacer: (m) => restaurar(n.id, m) })}>
-    {E2(`${n.estado === "cerrado" ? "Cerrado" : n.estado === "susp" ? "Suspendido" : "Oculto"}: ${n.status_reason ?? "sin motivo"} · No sale en búsquedas ni en la categoría; el dueño ve el motivo en su panel.`,
-      `${n.estado === "cerrado" ? "Closed" : n.estado === "susp" ? "Suspended" : "Hidden"}: ${n.status_reason ?? "no reason"} · It doesn’t show in search or in the category; the owner sees the reason in their dashboard.`)}</A.AdminNote>);
+    {E2(`${n.estado === "cerrado" ? "Cerrado" : n.estado === "susp" ? "Suspendido" : "Oculto"}: ${n.status_reason ?? "sin motivo"} · No sale en búsquedas ni en la categoría. ${quienLoLee(E2, n.causa === "seguridad" ? "seguridad" : null)}`,
+      `${n.estado === "cerrado" ? "Closed" : n.estado === "susp" ? "Suspended" : "Hidden"}: ${n.status_reason ?? "no reason"} · It doesn’t show in search or in the category. ${quienLoLee(E2, n.causa === "seguridad" ? "seguridad" : null)}`)}</A.AdminNote>);
   else if (n.status === "merged") notasEstado.push(<A.AdminNote key="m" tone="info" icon="users" cta={n.merged_into ? E2("Ver el que queda", "See the one that stays") : undefined} onCta={() => router.push(`/admin/negocios/${n.merged_into}`)}>
     {E2(`Fusionado con ${n.merged_name ?? "otro negocio"}: sus reseñas, seguidores y guardados pasaron allá y su página lleva a ese negocio. Sus pedidos y cobros se quedan aquí.`,
       `Merged into ${n.merged_name ?? "another business"}: its reviews, followers and saves moved there and its page points to that business. Its orders and payments stay here.`)}</A.AdminNote>);

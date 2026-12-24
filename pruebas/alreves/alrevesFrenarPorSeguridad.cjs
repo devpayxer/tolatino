@@ -82,6 +82,21 @@ const casos = [
   [MR, "if coalesce(acceso_es_dueno() or acceso_ve_todo(), false) then return new; end if;\n  if tg_op = 'INSERT'", "return new;\n  if tg_op = 'INSERT'", 'cualquiera congela o suelta'],
   [MR, "case when new.hidden_cause = 'seguridad' then neutro else left(new.status_reason, 500) end", 'left(new.status_reason, 500)', 'el dueño lee el motivo del equipo'],
   [CO, 'frenaElCambio(c, [sc.target_id, p.dup])', 'nada(c, [sc.target_id, p.dup])', 'se fusiona con los pagos congelados'],
+  [FR, 'if (debe.n && !(s.role === "admin" && igual === debe.clave)) {', 'if (debe.n && s.role !== "admin") {', 'sin la segunda confirmación'],
+  [FR, 'if (debe.n && !(s.role === "admin" && igual === debe.clave)) {', 'if (debe.n && igual !== debe.clave) {', 'lo confirma quien no es Admin'],
+  [FR, 'MOTIVO_IGUAL = 10', 'MOTIVO_IGUAL = 0', 'sin motivo escrito'],
+  [FR, 'con_devoluciones_sin_terminar: debe.n, ', '', 'no queda en el registro'],
+  [FN, "(r.status = 'pending' or (r.status = 'failed'", "(false or (r.status = 'failed'", 'una en camino no cuenta'],
+  [FN, "where (p.business_id = $1 or exists", "where false and (p.business_id = $1 or exists", 'no cuenta ninguna'],
+  [FN, 'and p.amount_cents > coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and (r.status in', 'and 0 > coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and (r.status in', 'lo que falta por anotar no cuenta'],
+  ['apps/web/lib/evt-liquidacion.ts', '.soltarPagosEvt(s, r.slice(11), m)', '.soltarPagosEvt(s, r.slice(11), m, "negocio", "x")', 'Liquidaciones confirma por su cuenta'],
+  ['apps/web/app/admin/previo-negocio.ts', 'hacer: (m2) => paso(m2, d.clave)', 'plantillas: p2, hacer: (m2) => paso(m2, d.clave)', 'el motivo viene puesto'],
+  ['apps/web/lib/motivo-seguridad.ts', 'causa === "seguridad" || deRevision(motivo) ? MOTIVO[q][lang] : motivo;', 'motivo;', 'el negocio lee el motivo del equipo'],
+  ['apps/web/lib/motivo-seguridad.ts', 'EVENTO_ES = "Estamos revisando tu evento por seguridad"', 'EVENTO_ES = "Recibimos 3 reportes de tu evento"', 'dice cuántos reportes hay'],
+  ['apps/web/lib/menu.ts', '${motivoNegocioSql("i.hidden_reason", "i.hidden_cause", lang === "en" ? ANUNCIO_EN : ANUNCIO_ES)} as "hiddenReason"', 'i.hidden_reason as "hiddenReason"', 'un plato enseña el motivo'],
+  ['apps/web/lib/panel.ts', 'motivoParaNegocio("pagina", b.status_reason, b.causa, lang)', 'b.status_reason', 'la página enseña el motivo'],
+  ['apps/web/lib/evt-revision.ts', 'motivo: MOTIVO.evento', 'motivo: evento', 'el aviso del evento deja la frase'],
+  ['apps/web/lib/ayuda-cita.ts', 'if (r.closedBy === "admin" && esEstafa(', 'if (false && esEstafa(', 'el negocio lee lo que encontró el equipo'],
 ];
 const guardian = () => { const r = spawnSync('node', ['guardianes/run.mjs', '--solo', G], { cwd: R, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return `${r.stdout || ''}${r.stderr || ''}`; };
 let bien = 0;

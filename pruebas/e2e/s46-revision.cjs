@@ -4,6 +4,7 @@
 //   3. Vencido el plazo: una alerta de dinero, una vez; se cierra sola al decidir. Lo que está en disputa no entra.
 //   4. Un anuncio suelto oculto por seguridad: a quien pidió verlo se le avisa una vez; lo pagado que es solo de él vuelve; un pedido con algo más sigue; por otra causa, nada.
 //   5. La base: congelar o soltar los pagos de una persona del equipo es solo del equipo o del sistema; la causa «suspension» por seguridad lleva el texto neutro.
+//   6. Seguridad · S-96.  7. Lo que lee el negocio por seguridad es una frase fija, sin el motivo del equipo ni números.
 // Guarda de verdad y al final deja sus negocios ocultos y lo suyo cancelado. Uso: node pruebas/e2e/s46-revision.cjs
 const ENT = require('../lib/entorno.cjs');
 const path = require('path'), { randomUUID, randomBytes } = require('crypto');
@@ -171,11 +172,51 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
     ok((await frena(b6, 'suspended')).ok && (await neutro(b6)).length === 1 && !(await neutro(b6))[0].includes(RAZON) && (await pr(b6)).p === true, 'uno ya suspendido que pasa a seguridad cambia al texto neutro sin soltar la pausa', await neutro(b6));
     await frena(b7, 'suspended', 'otra'); await estado(b7, 'active'); ok((await neutro(b7)).length === 0 && (await pr(b7)).p === false, 'volver de suspendido suelta su causa, como siempre');
 
+    console.log('6 · Seguridad · S-96');
+    {
+      const nada = { ...puede, role: 'support' }, LARGO = `Lo hablé con el banco ${RUN}`;
+      const b = await negocio(DU), p = await camino(await op(b, cli, 'order', conf)); await frena(b);
+      const an = async (centavos, idem) => { const c = await A.connect(); try { await c.query('begin'); await LA('lib/acceso-db').ponerAcceso(c, { sistema: 'cobros' }); const d = await COB.anotarDevolucionPago(c, { paymentId: p.pid, centavos, por: 'admin', actorId: EQ, motivo: 'La pidió la persona', idem }); await c.query('commit'); return d; } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
+      const d1 = await an(1000, `s96-${RUN}-1`), debe = async (x) => { const c = await A.connect(); try { await c.query('begin'); return await FN.porDevolver(c, x); } finally { await c.query('rollback'); c.release(); } }, poner = (id, set) => S.query(`update refunds set ${set} where id = $1::bigint`, [id]);
+      const suelta = (igual = null, m = LARGO, que = 'negocio') => EVT.evtPagosCongelados(b, true, m, que, igual);
+      SES = nada; let r = await suelta(); ok(!r.ok && !r.confirma && /Hay 1 devolución.*\$10\. .*solo lo decide un Admin/.test(r.mensaje) && (await abiertas(b)) === 'seguridad', 'una en camino: quien no es Admin no los suelta, y lee cuánto falta', r);
+      SES = puede; r = await suelta(); const k1 = r.confirma; ok(!r.ok && k1.n === 1 && k1.centavos === 1000 && k1.fallidas === 0 && (await abiertas(b)) === 'seguridad', 'un Admin recibe la segunda confirmación con cuántas y cuánto, y nada se suelta', r);
+      SES = nada; r = await suelta(k1.clave); ok(!r.ok && (await abiertas(b)) === 'seguridad', 'esa confirmación no le sirve a quien no es Admin', r); SES = puede;
+      await poner(d1.id, `status = 'failed'`); r = await suelta(k1.clave); const k2 = r.confirma; ok(!r.ok && k2.fallidas === 1 && k2.clave !== k1.clave && (await abiertas(b)) === 'seguridad', 'si algo cambió entre los dos pasos, se le enseña otra vez', r);
+      SES = nada; r = await suelta(); ok(!r.ok && /que no salió/.test(r.mensaje), 'una que no salió también los detiene', r); SES = puede;
+      r = await suelta(k2.clave, 'ok va'); ok(!r.ok && !r.confirma && (await abiertas(b)) === 'seguridad', 'confirmar pide el motivo escrito', r);
+      await poner(d1.id, `outside_at = now()`); ok((await debe(b)).n === 0, 'resuelta por fuera ya no cuenta'); await poner(d1.id, `outside_at = null`);
+      const d2 = await an(1000, `s96-${RUN}-1~fallida-2`); await poner(d2.id, `status = 'done'`); ok((await debe(b)).n === 0, 'si otro intento de la misma devolución salió, tampoco'); await poner(d2.id, `status = 'failed'`);
+      const k3 = await debe(b); ok(k3.n === 1 && k3.centavos === 1000, 'de dos intentos que no salieron cuenta uno', k3);
+      r = await suelta(k3.clave); const au = await v1(`select after, reason, actor_id::text as por from audit_entries where action = 'evento.pagos.soltar' and target_id = $1 order by id desc limit 1`, [b]);
+      ok(r.ok && (await abiertas(b)) === '' && au.por === EQ && au.reason === LARGO && au.after.con_devoluciones_sin_terminar === 1 && au.after.por_devolver === 1000 && au.after.no_salieron === 1 && au.after.clave === k3.clave, 'un Admin, con la segunda confirmación y su motivo, los suelta, y queda en el registro con sus cifras', { r, au });
+      const b9 = await negocio(DU), c9 = await op(b9, cli, 'appointment', conf); await frena(b9); await S.query(`update operations set details = details - 'segAt' where id = $1::bigint`, [c9.id]);
+      await S.query(`update refunds set status = 'failed' where payment_id = $1::bigint`, [c9.pid]); await S.query(`update payments set status = 'captured', refunded_cents = 0 where id = $1::bigint`, [c9.pid]);
+      r = await FR.soltarPagosEvt(puede, b9, LARGO); ok(r.err && r.confirma?.n === 1 && r.confirma.fallidas === 1, 'una cita cancelada cuya devolución no salió la decide el Admin; no queda esperando para siempre', r);
+      await S.query(`update refunds set status = 'pending', amount_cents = 1000 where payment_id = $1::bigint`, [c9.pid]);
+      r = await FR.soltarPagosEvt(puede, b9, LARGO); ok(/falta 1 cancelación o devolución/.test(r.err ?? '') && !r.confirma, 'con una parte en camino y el resto sin anotar, falta por terminar: ni un Admin los suelta todavía', r);
+    }
+
+    console.log('7 · Lo que lee el negocio');
+    {
+      const MS = LA('lib/motivo-seguridad'), b = await negocio(DU, { cat: 'NEG-HOGAR' }), NUM = `C-${RUN}`;
+      const it = (await v1(`insert into items (business_id, module, name, price_cents, sell, status, hidden_reason, hidden_cause) values ($1, 'svc', '{"es":"Pintura","en":"Painting"}', 5000, true, 'hidden', $2, 'seguridad') returning id::text`, [b, RAZON])).id;
+      const lee = async (motivo, causa, en = false) => { await q(`update items set hidden_reason = $2, hidden_cause = $3 where id = $1::bigint`, [it, motivo, causa]); return (await v1(`select ${MS.motivoNegocioSql('i.hidden_reason', 'i.hidden_cause', en ? MS.ANUNCIO_EN : MS.ANUNCIO_ES)} as m from items i where i.id = $1::bigint`, [it])).m; };
+      ok((await lee(RAZON, 'seguridad')) === MS.ANUNCIO_ES && (await lee(RAZON, 'seguridad', true)) === MS.ANUNCIO_EN, 'por seguridad: la frase fija y qué hacer, en los dos idiomas');
+      ok((await lee(`Pausa por revisión de To'Latino (${NUM})`, null)) === MS.ANUNCIO_ES && (await lee(`Retirado por To'Latino (${NUM}): ${RAZON}`, null)) === MS.ANUNCIO_ES, 'una revisión no enseña el número de la solicitud ni el motivo');
+      ok((await lee('Las fotos no son de tu trabajo', 'otra')) === 'Las fotos no son de tu trabajo', 'por otra cosa sigue leyendo su motivo');
+      for (const k of Object.keys(MS.MOTIVO)) for (const l of ['es', 'en']) { const m = MS.motivoParaNegocio(k, RAZON, 'seguridad', l); ok(m === MS.MOTIVO[k][l] && !/\d|report|denun|queja|complain|estafa|scam|fraud/i.test(m), `${k} (${l}): sin cifras ni de dónde viene`, m); }
+      const T = await q(`select key, title || body as t from (select key, title::text as title, body::text as body from notif_templates where key in ('biz_help_pausa', 'biz_help_sancion', 'biz_help_reanuda')) x`);
+      ok(T.length === 3 && T.every((x) => !/\{(?:num|motivo)\}/.test(x.t)), 'los avisos de una revisión no llevan número ni motivo', T);
+      const b8 = await negocio(DU); await frena(b8); const av = await q(`select title, body from notifications where ref_id = $1 and user_id = $2::uuid`, [b8, DU]); ok(av.length >= 1 && av.every((x) => !`${x.title}${x.body}`.includes(RAZON)) && av.some((x) => /Estamos revisando tu página por seguridad/.test(x.body)), 'el aviso al frenar la página dice la frase fija', av);
+    }
+
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally {
     if (antes !== null) await q(`update feature_flags set enabled = $1 where key = 'operaciones.partes_vivas'`, [antes]).catch(() => undefined);
     if (S) {
       await S.query(`update operations set status = 'cancelled', cancelled_at = coalesce(cancelled_at, now()) where business_id = any($1::text[]) and status not in ('done', 'cancelled')`, [negocios]).catch((e) => console.log(e.message));
+      await S.query(`update refunds r set outside_at = now() from payments p where p.id = r.payment_id and p.business_id = any($1::text[]) and r.status <> 'done'`, [negocios]).catch(() => undefined);
       await S.query(`update plan_subscriptions set status = 'cancelled' where business_id = any($1::text[])`, [negocios]).catch(() => undefined); await S.query(`update businesses set status = 'hidden' where id = any($1::text[])`, [negocios]).catch(() => undefined);
       await S.query(`update queue_items set status = 'decided', decision = 'prueba', decided_at = now() where business_id = any($1::text[]) and status = 'open'`, [negocios]).catch(() => undefined); await S.query(`update money_alerts set status = 'resolved' where business_id = any($1::text[])`, [negocios]).catch(() => undefined); await S.query(`update users set delete_at = null where id = any($1::uuid[])`, [personas]).catch(() => undefined);
       await S.query('set session_replication_role = origin').catch(() => undefined); S.release();

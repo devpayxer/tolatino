@@ -4,6 +4,7 @@ import { ponerAcceso, qAcceso } from "./acceso-db";
 import { SEG_VIVAS } from "./inscripciones";
 import type { Staff } from "./admin";
 import { db, tx } from "./db";
+import { FRASE_PAGINA, MOTIVO } from "./motivo-seguridad";
 import { congelarPagosEvt, previoEvento, SIN_EMPEZAR, tieneSinEmpezar } from "./frenar";
 import { CIERRE } from "./partes-cierre";
 
@@ -51,7 +52,26 @@ const FRENADO = `(exists (select 1 from businesses b where b.id = o.business_id 
   or (${SUYA} and exists (select 1 from business_members m where m.id = o.member_id and m.hidden_by_admin is not null and m.hidden_cause = 'seguridad'))
   or (${DE_ANUNCIO}))`;
 
-/* Lo que falta de un negocio con algo frenado: lo que aún no se ha cancelado, y lo cancelado que no ha terminado con su dinero y su aviso. Dentro de la transacción de quien
+/* Una devolución a un cliente que todavía no terminó: va en camino, o el banco dijo que no y nadie la ha resuelto (ni otra vez, ni por fuera, ni la disputa, ni a mano). De los intentos
+   de una misma devolución cuenta solo el último, y una fallida deja de contar cuando el cobro ya volvió entero. */
+const raizDev = (r: string) => `split_part(${r}.idem_key, '~fallida-', 1)`;
+const SIN_RESOLVER = `r.manual_at is null and r.outside_at is null and r.chargeback_at is null and (r.status = 'pending' or (r.status = 'failed' and p.status in ('captured', 'partially_refunded') and p.refunded_cents < p.amount_cents
+  and not exists (select 1 from refunds y where y.retry_of = r.id) and not exists (select 1 from refunds y where y.payment_id = r.payment_id and y.id > r.id and ${raizDev("y")} = ${raizDev("r")})))`;
+/* Todo lo de esta operación que tiene que volver ya está anotado, y algo de eso no ha terminado: eso lo cuenta porDevolver. Si queda un centavo sin anotar (y sin disputa), sigue faltando. */
+const CON_DEUDA = `exists (select 1 from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and ${SIN_RESOLVER}) and not exists (select 1 from payments p where p.operation_id = o.id and p.status = 'held')
+  and not exists (select 1 from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') and not exists (select 1 from disputes x where x.payment_id = p.id and x.status in ${DISPUTA})
+    and p.amount_cents > coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and (r.status in ('pending', 'done') or r.manual_at is not null or r.outside_at is not null or r.chargeback_at is not null or (${SIN_RESOLVER}))), 0))`;
+export type PorDevolver = { n: number; centavos: number; fallidas: number; clave: string };
+/* Las devoluciones a clientes de este negocio que no han terminado, dentro de la transacción de quien pregunta. La clave cambia si cambia cualquiera de ellas. */
+export async function porDevolver(c: PoolClient, negocio: string): Promise<PorDevolver> {
+  await ponerAcceso(c, { sistema: "frenar" });
+  return (await c.query<PorDevolver>(
+    `select count(*)::int as n, coalesce(sum(r.amount_cents), 0)::int as centavos, count(*) filter (where r.status = 'failed')::int as fallidas,
+            md5(coalesce(string_agg(r.id || ':' || r.status || ':' || r.amount_cents, ',' order by r.id), '')) as clave
+       from refunds r join payments p on p.id = r.payment_id where (p.business_id = $1 or exists (select 1 from operations o where o.id = p.operation_id and o.business_id = $1)) and ${SIN_RESOLVER}`, [negocio])).rows[0]!;
+}
+
+/* Lo que falta de un negocio con algo frenado: lo que aún no se ha cancelado, y lo cancelado que no ha terminado con su dinero y su aviso. Lo que ya tiene su devolución anotada y no ha salido lo cuenta porDevolver. Dentro de la transacción de quien
    pregunta (soltarPagosEvt). Un cobro en disputa no cuenta: lo decide el banco. */
 export async function sinTerminar(c: PoolClient, negocio: string): Promise<number> {
   await ponerAcceso(c, { sistema: "frenar" });
@@ -59,11 +79,11 @@ export async function sinTerminar(c: PoolClient, negocio: string): Promise<numbe
     `with b as (select id from businesses where id = $1 and status in ('hidden', 'suspended', 'closed') and hidden_cause = 'seguridad')
      select ((select count(*) from operations o where o.business_id = $1 and o.kind not in ('tickets', 'plan', 'enrollment') and ${SIN_RECIBIR} and ${FRENADO})
            + (select count(*) from operations o where o.kind = 'enrollment' and ${SEG_VIVAS} and exists (select 1 from b))
-           + (select count(*) from operations o where o.business_id = $1 and o.kind <> 'tickets' and o.cancel_reason = '${RAZON}' and not (o.details ? 'segAt'))
+           + (select count(*) from operations o where o.business_id = $1 and o.kind <> 'tickets' and o.cancel_reason = '${RAZON}' and not (o.details ? 'segAt') and not (${CON_DEUDA}))
            + (select count(*) from plan_subscriptions s where s.business_id = $1 and s.status <> 'cancelled' and exists (select 1 from b))
            + (select count(*) from events e where e.business_id = $1 and exists (select 1 from b) and exists (select 1 from event_dates d where d.event_id = e.id and ${SIN_EMPEZAR}))
            + (select count(*) from operations o join event_dates d on d.id = (o.details->>'event_date_id')::bigint join events e on e.id = d.event_id
-               where e.business_id = $1 and d.status = 'cancelled' and (e.hidden_cause = 'seguridad' or exists (select 1 from b)) and o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed'
+               where e.business_id = $1 and d.status = 'cancelled' and (e.hidden_cause = 'seguridad' or exists (select 1 from b)) and o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' and not (${CON_DEUDA})
                  and exists (select 1 from tickets t where t.operation_id = o.id and t.kind = 'paid' and t.status in ('valid', 'used'))
                  and not exists (select 1 from payments p join disputes x on x.payment_id = p.id where p.operation_id = o.id and x.status in ${DISPUTA})))::int as n`, [negocio])).rows[0]!.n;
 }
@@ -166,15 +186,15 @@ export async function terminarFrenoPersona(miembro: string): Promise<number> {
   B.fin();
   return n;
 }
-export async function despuesDeFrenarPersona(negocio: string, miembro: string, motivo: string): Promise<void> {
+export async function despuesDeFrenarPersona(negocio: string, miembro: string): Promise<void> {
   const x = (await db().query<{ negocio: string; persona: string | null }>(`select b.name as negocio, m.display_name as persona from business_members m join businesses b on b.id = m.business_id where m.id = $1::uuid and b.id = $2`, [miembro, negocio])).rows[0];
-  if (x) await (await import("./avisos")).avisarNegocio(negocio, "biz_seg_persona", { negocio: x.negocio, persona: x.persona ?? { es: "Una persona de tu equipo", en: "Someone on your team" }, motivo: punto(motivo) }, { href: `/panel/${negocio}/hoy`, ref: ["business", negocio] }).catch((e) => console.error(`[frenar] ${negocio}: aviso al negocio`, e));
+  if (x) await (await import("./avisos")).avisarNegocio(negocio, "biz_seg_persona", { negocio: x.negocio, persona: x.persona ?? { es: "Una persona de tu equipo", en: "Someone on your team" }, motivo: punto(MOTIVO.persona) }, { href: `/panel/${negocio}/hoy`, ref: ["business", negocio] }).catch((e) => console.error(`[frenar] ${negocio}: aviso al negocio`, e));
   // Si cobra en su propia cuenta, lo sabe también esa persona.
   const y = (await qAcceso<{ uid: string; negocio: string }>({ sistema: "frenar" }, `select m.user_id::text as uid, b.name as negocio from business_members m join businesses b on b.id = m.business_id join member_payout_accounts a on a.member_id = m.id where m.id = $1::uuid and m.user_id is not null limit 1`, [miembro])).rows[0];
   if (y) await (await import("./avisos")).avisar(y.uid, "seg_persona_pagos", { negocio: y.negocio }, { href: `/cuenta/silla/${miembro}`, ref: ["business", negocio] }).catch((e) => console.error(`[frenar] ${miembro}: aviso a la persona`, e));
   await terminarFrenoPersona(miembro).catch((e) => console.error(`[frenar] ${miembro}: lo sigue el barrido`, String((e as Error)?.message ?? e).slice(0, 300)));
 }
-const punto = (m: string) => (/[.!?]$/.test(m) ? m : `${m}.`);
+const punto = (m: { es: string; en: string }) => ({ es: `${m.es}.`, en: `${m.en}.` });
 
 /* Una operación: se cancela con los candados de su motor y, ya bloqueada, se vuelve a mirar (si llegó a recibirse, no se toca). Después, su dinero. */
 export async function cortarUna(id: string, por: string | null): Promise<boolean> {
@@ -348,7 +368,7 @@ export async function casoNegocio(negocio: string): Promise<CasoNegocio | null> 
 }
 
 /* Con el negocio ya guardado como frenado: el aviso a su equipo y todo lo demás, sin que un fallo tape la decisión (lo que falte lo sigue el barrido). */
-export async function despuesDeFrenar(negocio: string, nombre: string, motivo: string): Promise<void> {
-  await (await import("./avisos")).avisarNegocio(negocio, "biz_seg_frenado", { negocio: nombre, motivo: punto(motivo) }, { href: `/panel/${negocio}/hoy`, ref: ["business", negocio] }).catch((e) => console.error(`[frenar] ${negocio}: aviso al negocio`, e));
+export async function despuesDeFrenar(negocio: string, nombre: string): Promise<void> {
+  await (await import("./avisos")).avisarNegocio(negocio, "biz_seg_frenado", { negocio: nombre, motivo: punto(FRASE_PAGINA) }, { href: `/panel/${negocio}/hoy`, ref: ["business", negocio] }).catch((e) => console.error(`[frenar] ${negocio}: aviso al negocio`, e));
   await terminarFreno(negocio).catch((e) => console.error(`[frenar] ${negocio}: lo sigue el barrido`, String((e as Error)?.message ?? e).slice(0, 300)));
 }

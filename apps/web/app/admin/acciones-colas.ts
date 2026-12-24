@@ -22,7 +22,7 @@ import { acordarRebaja } from "@/lib/ayuda-acuerdo";
 import { etapaConCandado } from "@/lib/ayuda-etapa";
 import { cancelarNoAtendida, devolverNoAtendida } from "@/lib/citas-no-atendida";
 
-export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string };
+export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string; confirma?: { n: number; centavos: number; fallidas: number; clave: string } /* se puede, con una segunda confirmación (previo-negocio.ts) */ };
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
 const motivoLargo = (m: unknown) => typeof m === "string" && m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().length > 500;
@@ -325,7 +325,7 @@ export async function decidirNuevo(id: string, accion: "ok" | "ocultar", motivo:
     return "ok";
   });
   if (r !== "ok") return no(r);
-  if (frenado) await (await import("@/lib/frenar-negocio")).despuesDeFrenar(frenado.id, frenado.nombre, m);
+  if (frenado) await (await import("@/lib/frenar-negocio")).despuesDeFrenar(frenado.id, frenado.nombre);
   listo();
   return { ok: true, mensaje: accion === "ok" ? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") : frenado ? E2("Frenado por seguridad. Lo que no se había recibido se cancela con su devolución completa y sus pagos quedan congelados: el caso está en Colas.", "Stopped for safety. What had not been received is cancelled with a full refund and its payouts are frozen: the case is in Queues.") : E2("Oculto. El dueño ve el motivo en su panel.", "Hidden. The owner sees the reason in their dashboard.") };
 }
@@ -1111,7 +1111,7 @@ export async function decidirEstafa(id: string, accion: "sancion" | "sin_accion"
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = motivoOk(texto);
-  if (m.length < 8) return no(E2("Escribe lo que encontraste (lo ve la persona y el negocio).", "Write what you found (the person and the business see it)."));
+  if (m.length < 8) return no(E2("Escribe lo que encontraste (lo ve la persona).", "Write what you found (the person sees it)."));
   if (accion !== "sancion" && accion !== "sin_accion") return no(E2("Elige qué decides.", "Pick what you decide."));
   const E = await import("@/lib/ayuda-estafa");
   const r = await tx(async (c) => {
@@ -1137,8 +1137,8 @@ export async function decidirEstafa(id: string, accion: "sancion" | "sin_accion"
   if (biz && accion === "sancion") await (await import("@/lib/inscripciones")).terminarInscSeguridad(biz).catch((e) => console.error("[colas] insc seguridad", String((e as Error)?.message ?? e).slice(0, 200)));
   if (biz) {
     const { avisarNegocio } = await import("@/lib/avisos");
-    if (accion === "sancion") await avisarNegocio(biz, "biz_help_sancion", { num: hnum!, motivo: m.endsWith(".") ? m : `${m}.`, item: item ? `«${item}»` : "" }, { ref: ["help", hnum!] });
-    else if (item) await avisarNegocio(biz, "biz_help_reanuda", { num: hnum!, motivo: m, item: `«${item}»` }, { ref: ["help", hnum!] });
+    if (accion === "sancion") await avisarNegocio(biz, "biz_help_sancion", { item: item ? `«${item}»` : { es: "Tu anuncio", en: "Your listing" } }, { ref: ["help", hnum!] });
+    else if (item) await avisarNegocio(biz, "biz_help_reanuda", { item: `«${item}»` }, { ref: ["help", hnum!] });
   }
   listo();
   return { ok: true, mensaje: accion === "sancion" ? E2("Sancionado: el anuncio queda fuera y el negocio tiene una advertencia. La persona ve tu respuesta.", "Penalized: the listing is taken down and the business gets a warning. The person sees your reply.") : item ? E2("Sin acción: el anuncio se ve otra vez. La persona ve tu respuesta.", "No action: the listing shows again. The person sees your reply.") : E2("Sin acción. La persona ve tu respuesta.", "No action. The person sees your reply.") };

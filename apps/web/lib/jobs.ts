@@ -4,6 +4,7 @@ import { telBonito } from "./tel-bonito";
 import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { PROHIBIDO } from "./jobs-txt";
+import { VACANTE_EN, VACANTE_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
 import { usd } from "./dinero-comun";
 export { PROHIBIDO };
 
@@ -134,9 +135,10 @@ export async function guardarVacanteCliente(userId: string, jobId: string): Prom
 /* ── Panel (Lo que vendes › Jobs) ─────────────────────────────────────────────────────────────────────────────── */
 export type FilaVac = Vacante & { st: "draft" | "live" | "paused" | "filled" | "adm"; hidden: string | null; apps: number; nuevas: number; pend: number };
 export async function vacantesPanel(negocio: string) {
+  const lang = await lenguaDe();
   const [L, m] = await Promise.all([
     db().query<FilaVac>(
-      `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, j.hidden_reason as hidden,
+      `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, ${motivoNegocioSql("j.hidden_reason", "j.hidden_cause", lang === "en" ? VACANTE_EN : VACANTE_ES)} as hidden,
               (select count(*)::int from job_applications a where a.job_id = j.id) as apps,
               (select count(*)::int from job_applications a where a.job_id = j.id and a.status = 'sent') as nuevas,
               (select count(*)::int from job_applications a where a.job_id = j.id and a.status in ('sent', 'seen')) as pend
@@ -152,8 +154,9 @@ const APP_SQL = `a.id::text, a.number, a.name, a.phone, a.experience as exp, a.d
   to_char(a.interview_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as iv, a.interview_confirmed as "ivOk", to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at`;
 export async function vacantePanel(negocio: string, id: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
+  const lang = await lenguaDe();
   const j = (await db().query<FilaVac & { tz: string }>(
-    `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, j.hidden_reason as hidden, 0 as apps, 0 as nuevas, 0 as pend, ci.timezone as tz
+    `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, ${motivoNegocioSql("j.hidden_reason", "j.hidden_cause", lang === "en" ? VACANTE_EN : VACANTE_ES)} as hidden, 0 as apps, 0 as nuevas, 0 as pend, ci.timezone as tz
        from job_postings j join cities ci on ci.id = j.city_id where j.business_id = $1 and j.id = $2::bigint and j.status <> 'removed'`, [negocio, id])).rows[0];
   if (!j) return null;
   const [apps, ivDias] = await Promise.all([
