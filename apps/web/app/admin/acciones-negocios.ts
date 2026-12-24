@@ -666,6 +666,7 @@ async function avisarOculto(tabla: "reviews" | "post_comments", fila: string, ti
    (filter_values) es esta, con neg:editar, la ciudad de quien actúa, motivo y auditoría. Solo se verifica lo que hoy declara. Guardián declaradoVerificaElEquipo. */
 export async function especialidadVerificar(id: string, clave: string, si: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  let negocio = ""; // su nombre, cuando ya quedó hecho
   const k = ETIQUETAS_EDITABLES.find((x) => x === clave);
   if (!k || typeof si !== "boolean") return no(E2("Ese dato no se verifica aquí.", "That item is not verified here."));
   return hacer(id, "editar", motivo, async (c, s, b, m) => {
@@ -676,8 +677,18 @@ export async function especialidadVerificar(id: string, clave: string, si: boole
     if (si && r.dec !== true) return E2("El negocio no lo declara: primero lo marca en su panel.", "The business does not declare it: they mark it in their dashboard first.");
     await c.query(si ? `update businesses set filter_values = array_append(coalesce(filter_values, '{}'), $2::text), updated_at = now() where id = $1` : `update businesses set filter_values = array_remove(filter_values, $2::text), updated_at = now() where id = $1`, [b.id, FILTRO_ETIQUETA[k]]);
     await auditar(c, { actor: s.id, action: si ? "negocio.declarado.verificar" : "negocio.declarado.quitar", targetKind: "business", targetId: b.id, city: b.city_id, before: { [k]: r.ver ? "verificado" : "sin verificar" }, after: { [k]: si ? "verificado" : "sin verificar" }, reason: m });
+    negocio = b.name;
     return null;
-  }, si ? E2("Verificado. Sale en su página y en los filtros.", "Verified. It shows on their page and in the filters.") : E2("Verificación quitada. Ya no sale en su página.", "Verification removed. It no longer shows on their page."));
+  }, si ? E2("Verificado. Sale en su página y en los filtros.", "Verified. It shows on their page and in the filters.") : E2("Verificación quitada. Ya no sale en su página.", "Verification removed. It no longer shows on their page.")).then(async (x) => {
+    // AUT-70 · El dueño lo sabe al decidirse, como con una licencia. El motivo es nota interna del equipo: no va en el aviso.
+    if (!x.ok || !negocio) return x;
+    // Ya quedó hecho: si el aviso falla, queda en el registro y la acción sigue diciendo que se hizo.
+    try {
+      const dato = (await (await import("@/lib/esp-etiquetas")).rotulosEsp())[k];
+      await avisarNegocio(id, si ? "biz_dato_ok" : "biz_dato_no", { negocio, dato }, { href: `/panel/${id}/vendes/herramienta` });
+    } catch (e) { console.error("[admin] aviso del dato verificado", (e as Error).message); }
+    return x;
+  });
 }
 
 /* C-018 · Corregir el nivel de precio ($ · $$ · $$$ o «Sin indicar») con motivo (neg:editar y la ciudad de quien actúa). Queda la marca
