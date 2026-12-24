@@ -1,0 +1,11 @@
+{
+  "comentario": "23 dic · Lo único que axe23d (WCAG 2.2 AA, serio o crítico) deja pasar, con su porqué. No crece: lo que axe encuentre de más se arregla.",
+  "exentos": [
+    {
+      "u": "/mapa",
+      "regla": "target-size",
+      "html": "^<div role=\"button\" aria-label=\"[^\"]*\" tabindex=\"0\" style=\"position: absolute; left: calc\\(50%",
+      "porque": "Los pines que se tapan: el sitio de un pin es el del negocio (WCAG 2.5.8, excepción «esencial»). El toque elige el más cercano hasta 22 px (axe23d lo toca) y la lista de abajo trae los mismos negocios con filas grandes."
+    }
+  ]
+}

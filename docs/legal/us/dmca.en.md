@@ -32,7 +32,8 @@ You can send a counter-notice with:
 3. Your name, your address and your phone, and that you consent to the jurisdiction of the federal court for your address.
 4. Your signature.
 
-We pass it on to whoever sent the notice. [pending: the timeframes to show it again, to be confirmed with the lawyer.]
+We pass it on to whoever sent the notice. [pending: who passes it on and the timeframes to show it again, to be confirmed with the lawyer.]
 
 ## Repeat infringers
-We close the account of anyone who posts other people's work without permission again and again.
+We close the account of anyone who posts other people's work without permission again and again. [pending: how many times and who
+decides, to be confirmed with the lawyer.]
