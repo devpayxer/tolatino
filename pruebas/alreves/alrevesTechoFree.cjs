@@ -9,6 +9,8 @@ const casos = [
   [P, "and kind <> 'table' and free_quota_month = $2) as usados`", "and kind <> 'table' and to_char(sent_at, 'YYYY-MM') = $2) as usados`", 'sin free_quota_month'],
   [CI, "and kind <> 'table' and free_quota_month = $2) as usados`", "and kind <> 'table' and to_char(sent_at, 'YYYY-MM') = $2) as usados`", 'sin free_quota_month'],
   [PE, "`update operations set status = case when alergia_espera(id)", "`update operations set free_quota_month = '2026-12', status = case when alergia_espera(id)", 'vuelve a poner el mes'],
+  ['apps/web/lib/citas-flujo.ts', "details = details || jsonb_strip_nulls(jsonb_build_object('qmes', free_quota_month)), free_quota_month = null", 'free_quota_month = null', 'vuelve a poner el mes'],
+  ['apps/web/lib/total-escrito.ts', "coalesce(free_quota_month, details->>'qmes')", "to_char(now(), 'YYYY-MM')", 'vuelve a poner el mes'],
 ];
 let bien = 0;
 for (const [f, a, b, dice] of casos) {

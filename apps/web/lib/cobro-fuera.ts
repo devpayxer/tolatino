@@ -602,7 +602,7 @@ export async function barrerCobrosFuera(): Promise<number> {
   const uno = async (x: { id: string; kind: TipoCobro }) => {
     const a = await intencion(x.id);
     if (!a || a.st !== "pending") return;
-    if (await termina(a, true)) n++;
+    if (await terminarIntencion(a, true)) n++;
   };
   // 29 nov (LAUNCH 9q, revisión de 0243 (1)) · Primero lo de verdad (Stripe no contestó, el proceso se cortó, la verificación con quien paga delante o ya
   // vencida): las que esperan a quien no está con su verificación viva (ESPERA_LARGA_SQL) no entran aquí, ni ocupan las tandas de las demás.
@@ -691,7 +691,7 @@ export async function barrerCobrosFuera(): Promise<number> {
 }
 /* Pasos 2 y 3 de una intención, por el flujo que la anotó (también con lo que contestó la consulta). true = quedó hecha. 9t9 · El barrido (lanzar) deja que
    el error llegue a su ayudante (la tarea sale fallida); la consulta lo anota y sigue, como siempre. */
-async function termina(a: Intencion, lanzar = false): Promise<boolean> {
+async function terminarIntencion(a: Intencion, lanzar = false): Promise<boolean> {
   const f = async (): Promise<boolean> => a.kind === "plan" ? (await import("./planes")).terminarCobroPlan(a)
     : a.kind === "renta" ? (await (await import("./rentas")).terminarCobroRenta(a, true)).ok
     : a.kind === "mesa" ? (await import("./mesa-garantia")).terminarCobroMesa(a)
@@ -714,7 +714,7 @@ export async function resolverCobroFuera(id: string, o: import("./consulta-pasar
     if (a.kind === "patrocinio_negocio") await (await import("./patrocinio")).renovacionConsultada(a.ref).catch(() => undefined);
     if (a.kind === "patrocinio_evento") await (await import("./patrocinio-evento")).renovacionConsultadaEvt(a.ref).catch(() => undefined);
     const b = await intencion(id);
-    if (b?.st === "pending") await termina(b);
+    if (b?.st === "pending") await terminarIntencion(b);
   }
   const b = await intencion(id);
   const quedo: Quedo = b?.st === "done" ? "hecha" : b?.st === "failed" ? (b.err === "nunca_llego" ? "no_llego" : b.err === "devuelto" ? "devuelto" : "fallida") : "sigue";

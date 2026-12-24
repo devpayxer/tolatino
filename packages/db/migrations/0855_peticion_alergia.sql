@@ -40,10 +40,7 @@ create index if not exists operation_allergies_por_borrar_idx on operation_aller
 
 alter table menu_settings add column if not exists alergias boolean not null default true;
 
--- ¿Esta persona atiende pedidos en este negocio? Lo mismo que accesoPanel(negocio, 'ord') en la app: miembro activo, con su panel, dueño o con «todo el panel» o «Hoy y pedidos».
-create or replace function atiende_pedidos(p_negocio text, p_persona uuid) returns boolean language sql stable as $$
-  select exists (select 1 from business_members m where m.business_id = p_negocio and m.user_id = p_persona and m.status = 'active' and m.panel_off_at is null
-                   and (m.kind = 'owner' or m.panel_access && array['all', 'ord']::text[])) $$;
+-- ¿Esta persona atiende pedidos en este negocio? Lo dice atiende_pedidos (1283), con la única lectura del equipo (equipo_hoy_puede, 1240).
 
 create or replace function operation_allergies_antes() returns trigger language plpgsql as $$
 declare o record;
