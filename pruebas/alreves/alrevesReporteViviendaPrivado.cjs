@@ -23,7 +23,8 @@ const casos = [
   ['apps/web/lib/admin-colas.ts', "not (q.queue = 'ticket' and vivienda_oculta_a(", "not (false and vivienda_oculta_a("],
   ['apps/web/lib/admin-colas.ts', 'q.business_id, suyoN || ', 'q.business_id, false && '],
   ['apps/web/app/api/ayuda/foto/[id]/route.ts', 'vivienda_oculta_a(', 'es_nulo('],
-  ['apps/web/lib/datos/purgar.ts', 'if (espera) return', 'if (false) return'],
+  ['apps/web/lib/datos/purgar.ts', 'if (espera) { await', 'if (false) { await'],
+  ['apps/web/lib/datos/purgar.ts', 'if (espera) { await c.query("rollback to savepoint traspasos"); return', 'if (espera) { return'],
   ['apps/web/lib/visitas-inm.ts', ' and not vivienda_retenida(business_id, user_id)', ''],
 ];
 let bien = 0, total = 0;

@@ -44,7 +44,7 @@ export function reporteViviendaPrivado({ falla, sinComent }) {
   if (!/not \(q\.queue = 'ticket' and vivienda_oculta_a\(/.test(ac) || !/not \(q\.queue = 'vivienda' and q\.business_id = any \(coalesce\(\(select vivienda_sus_negocios\(/.test(ac) || !/datosCasoVivienda\([^)]*\), q\.subject_kind, q\.subject_id, q\.business_id, suyoN \|\| !!\(await db\(\)\.query<\{ x: boolean \}>\(`select \$1 = any \(vivienda_sus_negocios\(/.test(ac)) falla(G, AC, 0, "Colas no enseña a quien es del negocio ni el reporte ni su caso de Vivienda justa");
   const FO = "apps/web/app/api/ayuda/foto/[id]/route.ts"; if (!/vivienda_oculta_a\(/.test(sinComent(FO))) falla(G, FO, 0, "la foto de un reporte tampoco");
   const PU = "apps/web/lib/datos/purgar.ts", pc0 = sinComent(PU), pu = pc0.slice(pc0.indexOf("export async function purgarCuenta(")), q1 = pu.indexOf("vivienda_reporto($1::uuid)"), q2 = pu.indexOf("set_config('tl.purga'");
-  if (q1 < 0 || q2 < q1 || !/if \(espera\) return /.test(pu)) falla(G, PU, 0, "con un reporte abierto la cuenta espera: se mira antes de encender la purga");
+  if (q1 < 0 || q2 < q1 || !/if \(espera\) \{ await c\.query\("rollback to savepoint traspasos"\); return /.test(pu)) falla(G, PU, 0, "con un reporte abierto la cuenta espera: se mira antes de encender la purga, y los traspasos ya cancelados se deshacen");
   const VI = "apps/web/lib/visitas-inm.ts"; if ((sinComent(VI).match(/not vivienda_retenida\(/g) ?? []).length < 2) falla(G, VI, 0, "la nota y la dirección de una visita no se borran con un reporte abierto");
   const k2 = sql.lastIndexOf("create or replace function soporte_purgar_casos("), pc = sql.slice(k2, sql.indexOf("end $$;", k2));
   if (!/housing_reports/.test(pc)) falla(G, dir, 0, "soporte_purgar_casos no vacía un reporte abierto");
