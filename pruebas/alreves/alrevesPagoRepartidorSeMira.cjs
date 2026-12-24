@@ -5,7 +5,7 @@ const ENT = require('../lib/entorno.cjs'), fs = require('fs'), path = require('p
 const R = ENT.RAIZ, G = 'pagoRepartidorSeVuelveAMirar', RD = 'apps/web/lib/repartidor-dinero.ts', F = 'apps/web/lib/repartidor-freno.ts', A = 'apps/web/lib/repartidor-admin.ts', MI = 'packages/db/migrations/1005_pagos_repartidor_en_revision.sql', MJ = 'packages/db/migrations/1350_pagos_repartidor_decidir_revision.sql', DA = 'apps/web/lib/dinero-alertas.ts';
 const casos = [
   [RD, 'if (mira?.freno) return pagoEnEspera(id, p, mira.freno, !p.tr);', '', 'S-114 (1)', 'e2e'],
-  [RD, 'if (antes.freno, !p.tr) return pagoEnEspera(id, p, antes.freno, !p.tr);', '', 'S-114 (2)', 'e2e'],
+  [RD, 'if (antes.freno) return pagoEnEspera(id, p, antes.freno, !p.tr);', '', 'S-114 (2)', 'e2e'],
   [RD, '\n        and not exists (select 1 from driver_pay_holds h where h.user_id = a.user_id and h.released_at is null)', '', 'S-114 (3)'],
   [RD, '  await terminarRevisiones(B);\n', '', 'S-114 (4)'],
   [RD, 'await cerrarRevision(c, s.id, userId, m, null, s.cities)', '0', 'S-114 (5)', 'e2e'],

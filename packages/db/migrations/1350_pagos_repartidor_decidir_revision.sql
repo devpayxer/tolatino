@@ -132,7 +132,7 @@ begin
   new.created_at := now();
   return new;
 end $$;
-create or replace function driver_payouts_cargo_vuelve() returns trigger language plpgsql as $$
+create or replace function driver_payouts_cargo_vuelve() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if tg_when = 'AFTER' then
     perform set_config('tl.pago_repartidor', '1', true);
@@ -150,6 +150,7 @@ begin
   end if;
   return new;
 end $$;
+revoke execute on function driver_payouts_cargo_vuelve() from public;
 drop trigger if exists driver_payouts_cargo_vuelve_antes on driver_payouts;
 create trigger driver_payouts_cargo_vuelve_antes before insert or update on driver_payouts for each row execute function driver_payouts_cargo_vuelve();
 drop trigger if exists driver_payouts_cargo_vuelve on driver_payouts;

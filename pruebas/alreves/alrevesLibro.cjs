@@ -146,15 +146,15 @@ async function base() {
     const d1 = await tramo(C2, cli, 4000), d2 = await tramo(C2, cli, 6000);
     await suelta(`insert into disputes (stripe_dispute_id, city_id, amount_cents, reason, status, simulated, leg_charge_id) values ($1, 'hzl', $2, 'fraudulent', 'needs_response', true, $3)`, [`dp_sim_ar${base}`, d1.q.cliente, d1.cobro]);
     const sd = await RD.miSaldo(C2);
-    ok(sd.retenido === d1.q.repartidor && sd.disponible === sd.saldo - d1.q.repartidor, `lo del tramo en disputa queda retenido (${sd.retenido} de ${sd.saldo})`);
+    ok(sd.retenido === 0 && sd.disponible === sd.saldo && sd.saldo > d1.q.repartidor, `una disputa del cliente no le retiene nada (S-114): disponible ${sd.disponible} de ${sd.saldo}`);
     const todo = await RD.cobrarAhora(C2, sd.saldo, `todo-${base}`);
-    ok(!todo.ok && /disponible/.test(todo.msg.es) && /available/.test(todo.msg.en), `pedir todo el saldo con una disputa abierta: «${todo.ok ? 'pasó' : todo.msg.es}» (ES/EN)`);
+    ok(!todo.ok && /disponible/.test(todo.msg.es) && /available/.test(todo.msg.en), `pedir todo el saldo, sin dejar para el cargo: «${todo.ok ? 'pasó' : todo.msg.es}» (ES/EN)`);
     // 7 dic · La semana que paga el barrido (RD.semanaAPagar): con la semana en curso, el barrido de los lunes pagaba otra vez (guardián semanaDePagoEnPruebas).
     const sem = (await RD.semanaAPagar()).semana;
     await RD.pagarSemana({ semana: sem, forzar: true });
-    ok((await v1(`select amount_cents from driver_payouts where user_id = $1 and kind = 'weekly'`, [C2]))?.amount_cents === sd.disponible, `el lunes le paga lo disponible, no lo de la disputa (${sd.disponible})`);
+    ok((await v1(`select amount_cents from driver_payouts where user_id = $1 and kind = 'weekly'`, [C2]))?.amount_cents === sd.disponible, `el lunes le paga todo, con lo de la disputa (${sd.disponible})`);
     await suelta(`update disputes set status = 'won' where stripe_dispute_id = $1`, [`dp_sim_ar${base}`]);
-    ok((await RD.miSaldo(C2)).disponible === d1.q.repartidor, 'ganada la disputa, lo del tramo vuelve a estar disponible');
+    ok((await RD.miSaldo(C2)).disponible === 0, 'ganada la disputa, no se le paga otra vez');
 
     console.log('\nA7. Devolver después de pagarle al repartidor');
     const D7 = await M.repartidor(v1, RD, 'Dora');
