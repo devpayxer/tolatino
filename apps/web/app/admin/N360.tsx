@@ -369,6 +369,14 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
       <>
         {dueño ? <A.AdminList label={E2("CUENTAS CON ACCESO AL PANEL", "ACCOUNTS WITH DASHBOARD ACCESS")} rows={[{ icon: "shield", title: n.owner ?? dueño.name, sub: E2(`Dueño · ${n.owner_phone || "—"}`, `Owner · ${n.owner_phone || "—"}`), tag: E2("DUEÑO", "OWNER"), tone: "ink", chevron: !!n.owner_id, onClick: n.owner_id ? () => router.push(`/admin/usuarios/${n.owner_id}`) : undefined }]} />
           : <A.AdminNote tone="warn" icon="lock">{E2("Nadie tiene acceso: el negocio no está reclamado.", "No one has access: the business isn’t claimed.")}</A.AdminNote>}
+        {n.comoTrabaja ? (() => { const t = n.comoTrabaja, silla = t.model === "chair", dep = (c: number) => (c ? E2(`depósito $${c / 100}`, `$${c / 100} deposit`) : E2("sin depósito", "no deposit"));
+          return <A.AdminList label={E2("CÓMO TRABAJA · SOLO LECTURA", "HOW THEY WORK · READ ONLY")} rows={[
+            { icon: "users", title: silla ? E2("Rentan silla", "Rent chairs") : t.model === "comm" ? E2("A comisión", "On commission") : E2("Empleados", "Employees"),
+              sub: silla ? E2("Cada persona tiene su precio, su depósito y su confirmación", "Each person has their own price, deposit and approval") : E2("Un precio y una regla de citas para todos", "One price and one booking rule for everyone") },
+            { icon: "calendar", title: E2("Regla de citas", "Booking rule"), sub: [t.auto ? E2("confirma al instante", "instant approval") : E2(`confirma a mano, en ~${t.resp} min`, `approves by hand, in ~${t.resp} min`), dep(t.dep),
+              E2(`cancelar gratis hasta ${t.cxh} h antes`, `free cancellation up to ${t.cxh} h before`), E2(`${t.tol} min de tolerancia`, `${t.tol} min grace`)].join(" · ") },
+            ...(silla ? n.equipo.filter((m) => m.status === "active").map((m) => ({ icon: "scissors", title: `${m.seat != null ? E2(`Silla ${m.seat} · `, `Chair ${m.seat} · `) : ""}${m.name}`,
+              sub: [m.cauto ? E2("confirma al instante", "instant approval") : E2("confirma a mano", "approves by hand"), dep(m.cdep ?? t.dep)].join(" · ") })) : [])]} />; })() : null}
         {/* 9n · Staff: la pausa del módulo (la misma que el Catálogo pone por ciudad). Pausado, su página no presenta al equipo; reservar sigue igual. */}
         <A.AdminList label={E2("MÓDULO", "MODULE")} rows={[(() => { const off = n.modsOff.staff as { reason?: string } | undefined; return {
           icon: "users", title: "Staff", sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : E2("La pestaña y el riel del equipo en su página (reservar con quién sigue igual)", "The team tab and rail on their page (choosing who to book with stays the same)"), tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",

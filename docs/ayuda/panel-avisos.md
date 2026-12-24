@@ -67,7 +67,7 @@ notificación del teléfono. Panel › Más › «Lo que te avisamos». Teléfon
 
 ### How to use it
 - **In To'Latino Negocios:** when you open the dashboard, the app asks once whether you want notifications; tap **Continue** and then **Allow**.
-- **On the web** (for example the business computer): Dashboard › **More** › **Your apps** › «Dashboard notifications on this phone».
+- **On the web** (for example the business computer): Dashboard › **Your notices and more** (on the phone, **More**) › **Your apps** › «Dashboard notifications on this phone».
 - **Your drivers and door staff** use To'Latino Repartidor and To'Latino Puerta: they join with the code you give them in Delivery and in
   Events, and turn on their own notifications there.
 - To turn them off on a phone: the same switch.
