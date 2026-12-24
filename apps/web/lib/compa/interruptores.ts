@@ -35,8 +35,8 @@ export type CasoMensajes = "salud" | "abogados" | "profesionales";
 /* El caso de un negocio, en SQL: `b` es el alias de businesses; `sin` y `solo`, los parámetros con las dos listas de arriba. */
 export const casoSql = (b: string, sin: string, solo: string) =>
   `case when ${b}.category_id = any (${sin}::text[]) then 'salud' when ${b}.subcategory_ids && ${sin}::text[] or (${b}.category_id = any (${solo}::text[]) and cardinality(${b}.subcategory_ids) = 0) then 'abogados' when ${b}.category_id = any (${solo}::text[]) then 'profesionales' end`;
-/* Lo escrito antes de que el negocio cambiara a qué se dedica no se le manda al modelo: pudo escribirse con la protección de arriba (1225). `m` es el alias de chat_messages. */
-export const DESDE_COMPA_SQL = (m: string) => `${m}.created_at >= coalesce((select b.compa_mensajes_desde from businesses b join chat_threads h on h.business_id = b.id where h.id = ${m}.thread_id), '-infinity')`;
+/* Lo escrito antes de que el negocio cambiara a qué se dedica no se le manda al modelo: pudo escribirse con la protección de arriba (1225). `m` es el alias de los mensajes y `neg`, el parámetro con el negocio. */
+export const DESDE_COMPA_SQL = (m: string, neg: string) => `${m}.created_at >= coalesce((select b.compa_mensajes_desde from businesses b where b.id = ${neg}), '-infinity')`;
 /* ¿Qué frena a El Compa en los mensajes de este negocio? null = nada. `borrador`: lo que se pide es un borrador que manda una persona. */
 export async function frenoMensajes(negocio: string, borrador = false): Promise<CasoMensajes | null> {
   const caso = (await db().query<{ caso: CasoMensajes | null }>(`select ${casoSql("b", "$2", "$3")} as caso from businesses b where b.id = $1`, [String(negocio ?? ""), SIN_COMPA_EN_MENSAJES, COMPA_SOLO_BORRADOR])).rows[0]?.caso ?? null;

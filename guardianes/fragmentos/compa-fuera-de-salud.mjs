@@ -54,7 +54,7 @@ export function compaFueraDeSalud({ falla }) {
   // Lo escrito antes de cambiar a qué se dedica no va al modelo, y ninguna función nueva de conversacion.ts lee los mensajes para él por su cuenta.
   if (!T.I.includes("${m}.created_at >= coalesce((select b.compa_mensajes_desde from businesses b")) mal(F.I, "DESDE_COMPA_SQL() corta en businesses.compa_mensajes_desde");
   const lecturas = [...T.C.matchAll(/select \* from chat_messages[^`]*/g)].map((x) => x[0]);
-  if (lecturas.length !== 2 || lecturas.some((x) => !x.includes('${DESDE_COMPA_SQL("m")}'))) mal(F.C, "las dos lecturas de mensajes que van al modelo llevan DESDE_COMPA_SQL (y no hay más)");
+  if (lecturas.length !== 2 || lecturas.some((x) => !x.includes('${DESDE_COMPA_SQL("m", "$2")}'))) mal(F.C, "las dos lecturas de mensajes que van al modelo llevan DESDE_COMPA_SQL (y no hay más)");
   for (const f of [...archivos("apps/web/lib"), ...archivos("apps/web/app")]) {
     if (SABIDOS.has(f)) continue;
     const t = sinCom(readFileSync(f, "utf8"));
