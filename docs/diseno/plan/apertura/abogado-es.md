@@ -404,7 +404,7 @@ Hay vans entre ciudades, aeropuerto, party bus, mudanzas, grúas y cajas a otros
 
 **Pregunta:** (a) ¿Necesita To'Latino registro propio de intermediario por cobrar mudanzas, carga y cajas? (b) ¿Es correcta la lista de permisos por servicio (dentro del estado, entre estados, por barco, por avión)? (c) ¿Un precio cerrado con fotos vale como estimado escrito de mudanza? (d) ¿Enseñar un «valor declarado» es vender seguro? (e) ¿Qué se exige sobre silla de ruedas, animales de servicio y choferes de niños o pacientes? (f) ¿Qué registro, licencia y seguro necesita quien transporta trabajadores agrícolas o maneja el carro del cliente?
 
-**Hoy:** Vans, aeropuerto, viajes locales, mudanzas, carga, cajas y traslados médicos, escolares o de trabajadores no se reservan en la app sin el permiso comprobado. Grúas, mensajería y renta de vehículos sí pueden reservarse, con plan Pro, sin que pidamos ningún permiso. El permiso depende del tipo de negocio, no de cada servicio. Los servicios sugeridos de trabajadores agrícolas y conductor designado están apagados; un negocio todavía puede escribirlos a mano.
+**Hoy:** Al abrir, vans, aeropuerto, viajes locales, mudanzas, carga, cajas y traslados médicos, escolares o de trabajadores no se reservarán en la app sin el permiso comprobado y vigente. Grúas, mensajería y renta de vehículos sí pueden reservarse, con plan Pro, sin que pidamos ningún permiso. El permiso depende del tipo de negocio, no de cada servicio. Los servicios sugeridos de trabajadores agrícolas y conductor designado están apagados; un negocio todavía puede escribirlos a mano.
 
 **Según la respuesta:** Corregimos los permisos en la app. Sin (a), mudanzas y cajas salen solo con teléfono. 14 servicios esperan (f).
 

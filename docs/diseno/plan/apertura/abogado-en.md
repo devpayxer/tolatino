@@ -404,7 +404,7 @@ There are intercity vans, airport rides, party buses, movers, tow trucks and box
 
 **Question:** (a) Does To'Latino need its own broker or intermediary registration for charging moves, freight and boxes? (b) Is the list of permits per service correct (in-state, interstate, by sea, by air)? (c) Does a fixed price based on photos count as a written moving estimate? (d) Is showing a "declared value" selling insurance? (e) What is required for wheelchairs, service animals and drivers of children or patients? (f) What registration, license and insurance are needed to transport farm workers or to drive the customer's own car?
 
-**Today:** Vans, airport and local rides, moving, freight, boxes, and medical, school or worker transport cannot be booked in the app without a verified permit. Towing, courier and vehicle rental can be booked, on the Pro plan, without us asking for any permit. The permit depends on the type of business, not on each service. The suggested farm worker and designated driver services are off; a business can still type them in.
+**Today:** At opening, vans, airport and local rides, moving, freight, boxes, and medical, school or worker transport will not be bookable in the app without a verified and current permit. Towing, courier and vehicle rental can be booked, on the Pro plan, without us asking for any permit. The permit depends on the type of business, not on each service. The suggested farm worker and designated driver services are off; a business can still type them in.
 
 **Depending on the answer:** We correct the permits in the app. Without (a), movers and boxes show a phone number only. 14 services wait for (f).
 

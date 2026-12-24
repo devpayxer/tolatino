@@ -212,7 +212,7 @@ There are intercity vans, airport rides, party buses, movers, tow trucks and box
 
 **Question:** (a) Does To'Latino need its own broker or intermediary registration for charging moves, freight and boxes? (b) Is the list of permits per service correct (in-state, interstate, by sea, by air)? (c) Does a fixed price based on photos count as a written moving estimate? (d) Is showing a "declared value" selling insurance? (e) What is required for wheelchairs, service animals and drivers of children or patients? (f) What registration, license and insurance are needed to transport farm workers or to drive the customer's own car?
 
-**Today:** Vans, airport and local rides, moving, freight, boxes, and medical, school or worker transport cannot be booked in the app without a verified permit. Towing, courier and vehicle rental can be booked, on the Pro plan, without us asking for any permit. The permit depends on the type of business, not on each service. The suggested farm worker and designated driver services are off; a business can still type them in.
+**Today:** At opening, vans, airport and local rides, moving, freight, boxes, and medical, school or worker transport will not be bookable in the app without a verified and current permit. Towing, courier and vehicle rental can be booked, on the Pro plan, without us asking for any permit. The permit depends on the type of business, not on each service. The suggested farm worker and designated driver services are off; a business can still type them in.
 
 **Depending on the answer:** We correct the permits in the app. Without (a), movers and boxes show a phone number only. 14 services wait for (f).
 
@@ -317,7 +317,7 @@ _Draft of December 23, 2026, pending legal review._
 The Community is the place to ask and recommend in your city. Nothing is bought here: neighbor votes set the order.
 
 ### What changed
-- Corrected (23 Dec): photos can be held automatically, and how many reports hide something.
+- Corrected (23 Dec): photos can be held automatically, how many reports hide something, what stops showing and what can be appealed.
 - First version of the Community rules, with how things are reported, hidden and appealed.
 
 ### The rules
@@ -331,8 +331,10 @@ The Community is the place to ask and recommend in your city. Nothing is bought 
 To enter the Community you accept these rules and tell us you are 18 or older.
 
 ### How they are kept
-- **Reporting:** any neighbor can report a post, a comment, a profile or a conversation. What was reported stops showing for the person who
-  reported it and a person on the team reviews it within 48 hours. The reported person does not know who it was.
+- **Reporting:** any neighbor can report a post, a comment, a profile or a conversation. The reported post
+  or comment stops showing for the person who reported it; if they report a person, they stop seeing what that person posts. They still see a
+  reported conversation. A person on the team reviews it
+  within 48 hours. The reported person does not know who it was.
 - **What the automatic rules check:** repeated texts, hate, scam or immigration words, signs of where someone lives or license plates, and phrases
   suggesting someone may hurt themselves: they flag it so a person
   decides. A photo can be held or rejected automatically, and you can ask for a person to review it. Phones, emails and private numbers are not posted: they are stopped while typing.
@@ -341,11 +343,13 @@ To enter the Community you accept these rules and tell us you are 18 or older.
 - **Daily limits:** the same for everyone, to stop spam.
 
 ### If To'Latino hides something of yours
-- We tell you why. You can still see what was hidden. Nothing is deleted.
+- We tell you why. You can still see what was hidden and nothing is deleted, except a photo you sent in a message: if the team removes
+  it, it stops showing and cannot be appealed from the app (write to Support).
 - Sanctions go from a warning to a mute, a posting block, a suspension or, in the most serious cases, closing the account. Each one says until
   when and why.
 - **Appeal:** once, up to 14 days after the notice, from the notice or My account › Moderation notices. Another person on the team reviews it,
-  never the one who decided, and we reply within 72 hours. That answer is final.
+  never the one who decided, and we reply within 72 hours. That answer is final. A sanction can only be appealed
+  while it is in force.
 
 ### If someone is in danger
 If it is an emergency, call 911. If in a post, a comment or a message to a neighbor we detect that someone is thinking of hurting themselves, we show them the 988 line (call or text, also

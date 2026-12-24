@@ -6,7 +6,7 @@ What data To'Latino keeps, why, who it is shared with, how long it is kept and w
 
 ## What changed
 - First version: it comes from the data inventory and the map of what is exported and deleted.
-- Corrected: doubtful photos go downsized to Anthropic; Cloudflare and Stripe are named. Own covers (23 Nov): Pexels no longer receives data.
+- Corrected: doubtful photos go downsized to Anthropic; Cloudflare and Stripe are named. Own covers (23 Nov): Pexels no longer receives data. Point saved with an address, photo in a message and denied permissions (23 Dec).
 - Added: DoorDash and hidden-number calls (Dec); text messages, location of an online driver, Vultr and menu photos (23 Dec).
 
 ## What we do not do
@@ -19,7 +19,8 @@ What data To'Latino keeps, why, who it is shared with, how long it is kept and w
 - **Your account:** your phone, your name and, if you add it, your email.
 - **What you do:** your orders, appointments, bookings, tickets and payments; your delivery addresses if you save them.
 - **What you post:** reviews, posts, comments, photos and messages.
-- **Your location:** only when you tap «Use my location», to show you what is nearby. As a customer, never in the background.
+- **Your location:** only when you tap «Use my location», to show you what is nearby or to fill in an address. If you use it in an address and
+  save it, the point where your phone is becomes your door's point; you can move it before saving. As a customer, never in the background.
 - **If you are a driver:** during a delivery your location is shared even with the screen off, with a visible notice on your phone. The order's
   business sees where you are and where you have been; the person who ordered sees your latest position from pickup on. The To'Latino team can see the
   route, with a recorded reason. It is kept 14 days.
@@ -99,7 +100,7 @@ The full list, item by item, is below in «The data we use and why».
   that does not pass is neither stored nor sent. They do not appear on the business page. They are deleted when the business adds the items or
   discards the reading, or if the reading fails; if it does nothing, from 30 days on. A photo that is uploaded but never read is deleted from
   24 hours on. [pending: still off.]
-- **Private photos** (Messages, help, delivery, claims, appointments, requests, trips) are not sent to Anthropic: To'Latino's model checks them and, if it flags one or cannot check it, a person looks at it. The delivery photo can go to Stripe if a bank disputes the charge (above).
+- **Private photos** (Messages, help, delivery, claims, appointments, requests, trips) are not sent to Anthropic: To'Latino's model checks them and, if it flags one or cannot check it, a person looks at it. A photo in a message is looked at this way by a person on the team even if nobody reports it, and it is logged. The delivery photo can go to Stripe if a bank disputes the charge (above).
 - **«Directions»:** if you tap it, the address of the place goes to your phone's maps app (on a computer, to Google Maps in your browser).
 - **If the law requires it:** [pending: how we respond to a legal order, to be written with the lawyer.]
 
@@ -122,7 +123,8 @@ The full list, item by item, is below in «The data we use and why».
   you delete your account» says what is done with each one and why.
 - **Correct:** you change your name, your photo, your email and your addresses in My account.
 - **Notifications, sessions and permissions:** you turn off each type of notification in My account › Notifications; you close your sessions
-  and your passkeys in My account › Privacy; you say no to the camera, location or notifications, and the app asks again only when it uses them.
+  and your passkeys in My account › Privacy; you say no to the camera, location or notifications, and the app keeps
+  working; if you use something that needs one, it tells you how to turn it on in your phone's or your browser's settings.
 
 ## Security
 Everything travels encrypted (HTTPS). The most sensitive data (health notes, children's data, notification tokens) is stored encrypted. The

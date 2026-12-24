@@ -6,7 +6,7 @@ The rules for using To'Latino, in plain words. If you have a business on To'Lati
 
 ## What changed
 - First version of the Terms of use.
-- Corrected (23 Dec): To'Latino opens in five cities, not only in Hazleton.
+- Corrected (23 Dec): To'Latino opens in five cities, not only in Hazleton; what happens when you delete your account.
 
 ## Who we are
 To'Latino is a platform to find businesses, order, book, buy tickets and take part in your city's community. It opens in five
@@ -24,8 +24,8 @@ By using To'Latino you accept these Terms and the [Privacy policy](/privacidad).
 - To enter the Community you tell us you are 18 or older. We do not ask for your date of birth. [pending: the minimum age to have an account,
   to be confirmed with the lawyer.]
 - We never ask for your immigration status or your social security number.
-- You can delete your account anytime in My account › Settings › Delete my account. It is fully erased after 30 days; if you sign in before
-  then, it is cancelled. What happens to each piece of data is in the [Privacy policy](/privacidad).
+- You can delete your account anytime in My account › Settings › Delete my account. It is erased after 30 days; if you asked for it
+  and sign in before then, the deletion is cancelled. What the law or payments require us to keep stays without your name or phone. What happens to each piece of data is in the [Privacy policy](/privacidad).
 
 ## What To'Latino does and what each business does
 - To'Latino shows businesses and helps you order, book or pay. **Each business** is the one that sells, provides the service and is responsible
