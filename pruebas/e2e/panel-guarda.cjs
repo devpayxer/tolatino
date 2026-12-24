@@ -11,8 +11,10 @@ const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
 const { sql, entrarComo, medios } = require('../lib/negocio-nuevo.cjs');
 const B = ENT.B;
-// Uno por categoría, y los que tienen otra forma de trabajar (grúa, a domicilio).
-const NEGOCIOS = { 'hermanos-diaz-multiservicios': '5705550377', 'plomeria-rodriguez': '5705550222', 'taller-hermanos-pena': '5705550211', 'gruas-el-primo': '5705550234', 'ramon-mecanico-a-domicilio': '5705550377', 'barberia-el-primo': '5705550166', 'sabor-dominicano': '5705550133' };
+// Uno por categoría, y los que tienen otra forma de trabajar (grúa, a domicilio). El dueño sale de la base; al que no tiene, se le pone uno mientras corre la prueba.
+const NEGOCIOS = ['hermanos-diaz-multiservicios', 'plomeria-rodriguez', 'taller-hermanos-pena', 'gruas-el-primo', 'ramon-mecanico-a-domicilio', 'barberia-el-primo', 'sabor-dominicano'];
+const PRESTADO = '5705550222'; // el de plomeria-rodriguez
+const dueno = (z) => sql(`select substr(u.phone, 3) from business_members m join users u on u.id = m.user_id where m.business_id = '${z}' and m.kind = 'owner' and m.status = 'active' order by m.sort limit 1`);
 // Rechazos que la persona entiende porque hablan de lo que acaba de tocar.
 const NO_ES_FALLO = /^(Ponle (tu )?precio|Pon (el|la) |Un servicio gratis no lleva)/;
 const CONTROLES = '[role=switch],input:not([type=file]):not([type=search]),textarea,select,[aria-pressed],[role=button][style*="999px"][style*="min-height"]';
@@ -54,6 +56,7 @@ async function guardar(p) {
 async function pantalla(p, z, u, fallos) {
   const url = `${B}/panel/${z}${u}`, ir = async () => { await p.goto(url); await p.waitForTimeout(650); };
   await ir(); if (p.url() !== url) return null; // no es una pantalla de este negocio
+  if (/Sin acceso a esta área/.test(await p.innerText('body'))) { fallos.push(`${z}${u}: sin acceso, no se probó`); return 0; }
   let base = await foto(p), probados = 0;
   const poner = async (k, v) => { const h = await control(p, k); if (!h) return false; if (k.startsWith('IN ')) await h.fill(v); else await h.click(); await p.waitForTimeout(400); return true; };
   for (const k of Object.keys(base)) {
@@ -80,20 +83,32 @@ async function pantalla(p, z, u, fallos) {
   return probados;
 }
 
+// Un negocio sin dueño en la semilla: se le pone el dueño prestado y se quita al terminar (también si la prueba falla).
+function prestar(z) {
+  sql(`update businesses set owner_user_id = (select id from users where phone = '+1${PRESTADO}') where id = '${z}' and owner_user_id is null`);
+  sql(`insert into business_members (business_id, user_id, kind, display_name, phone, panel_access, status) select '${z}', id, 'owner', 'Prueba', phone, '{all}', 'active' from users where phone = '+1${PRESTADO}'`);
+  return () => {
+    sql(`update business_members set status = 'removed', removed_at = now() where business_id = '${z}' and display_name = 'Prueba' and phone = '+1${PRESTADO}'`);
+    sql(`update businesses set owner_user_id = null where id = '${z}'`);
+  };
+}
+
 (async () => {
   const pedidos = process.argv.slice(2), rx = process.env.RUTAS ? new RegExp(process.env.RUTAS) : null, fallos = []; let total = 0;
   const b = await chromium.launch();
-  for (const z of pedidos.length ? pedidos : Object.keys(NEGOCIOS)) {
-    if (!NEGOCIOS[z]) throw new Error(`no conozco al dueño de ${z}: ponlo en NEGOCIOS`);
-    const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); c.setDefaultTimeout(12000); await medios(c);
-    const p = await c.newPage(); await entrarComo(p, NEGOCIOS[z]);
-    for (const u of rutas(z)) {
-      if (rx && !rx.test(u)) continue;
-      const n0 = fallos.length, n = await pantalla(p, z, u, fallos); if (n === null) continue;
-      total += n; console.log(`  ${fallos.length > n0 ? '✗' : '✓'} ${z}${u}: ${n} cambios`);
-      for (const f of fallos.slice(n0)) console.log(`      ${f}`);
-    }
-    await c.close();
+  for (const z of pedidos.length ? pedidos : NEGOCIOS) {
+    const suyo = dueno(z), total0 = total, quitar = suyo ? null : prestar(z);
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); c.setDefaultTimeout(12000);
+    try {
+      await medios(c); const p = await c.newPage(); await entrarComo(p, suyo || PRESTADO);
+      for (const u of rutas(z)) {
+        if (rx && !rx.test(u)) continue;
+        const n0 = fallos.length, n = await pantalla(p, z, u, fallos); if (n === null) continue;
+        total += n; console.log(`  ${fallos.length > n0 ? '✗' : n ? '✓' : '·'} ${z}${u}: ${n ? `${n} cambios` : 'nada que cambiar'}`);
+        for (const f of fallos.slice(n0)) console.log(`      ${f}`);
+      }
+      if (total === total0) fallos.push(`${z}: no se probó ningún cambio`);
+    } finally { await c.close(); if (quitar) quitar(); }
   }
   await b.close();
   if (!total) { console.error('✗ no se probó ningún cambio: revisa la base y la app'); process.exit(1); }
