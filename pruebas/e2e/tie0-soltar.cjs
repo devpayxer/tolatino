@@ -160,7 +160,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
       const n = await conPlan(); r = await noCobra.pagarCuota(C, n, PM, await cuota(n)); p = await plan(n); ok(!r.ok && p.ret === 1, 'el banco no deja cobrar la cuota: queda retenida', [r, p]);
       if (barrido) { r = await L.cancelarPlan({ numero: n, userId: C }, 'user', C); ok(r.ok && (await plan(n)).ret === 1, 'cancelado al momento, sigue retenida (puede estar pagándose)', r); }
       await db.query(`update payments p set held_at = now() - interval '11 minutes' from operations o where o.id = p.operation_id and o.number = $1 and p.status = 'held'`, [n]);
-      if (barrido) { await yaToca(n); await Promise.all([APT.repararApartados(T), DS.barrerDeudas(n)]); } else { r = await soltar(n, 'danado'); ok(r.ok, 'pasados unos minutos se puede soltar', r); }
+      if (barrido) { await yaToca(n); await Promise.all([APT.repararApartados(T), DS.barrerDeudas(n)]); await yaToca(n); await DS.barrerDeudas(n); /* con cargo, primero se suelta la cuota y a la vuelta siguiente vuelve lo abonado */ } else { r = await soltar(n, 'danado'); ok(r.ok, 'pasados unos minutos se puede soltar', r); }
       p = await plan(n); const cobradas = (await q1(`select count(*)::int as n from payments p join operations o on o.id = p.operation_id where o.number = $1 and p.kind = 'balance' and p.captured_at is not null`, [n])).n;
       ok(p.ret === 0 && cobradas === 0 && p.queda === (barrido ? p.cargo : 0), `${barrido ? 'el barrido' : 'soltar'} suelta la cuota y no la cobra`, [p, cobradas]);
     }
