@@ -5,7 +5,7 @@
 import * as UI from "@tolatino/ui";
 import { useEffect, useState, type ComponentType, type CSSProperties } from "react";
 import { anfitriones } from "./acciones";
-import { ahora, cocinaCasa, DAYS, daysOf, F, fmt, Fl, horasDe, metaOf, money, needZone, opOf, own, pesos, puntoBase, phDe, precioFrase, rows, status, stepOf, X, zoneOf, type Borrador, type Dia } from "./logica";
+import { pesos, precioFrase, hayRetenidas, ahora, cocinaCasa, DAYS, daysOf, F, fmt, Fl, horasDe, metaOf, money, needZone, opOf, own, panelDe, puntoBase, phDe, rows, status, stepOf, X, zoneOf, type Borrador, type Dia, type Fila } from "./logica";
 import { K } from "./PasosBC";
 
 import { tec } from "@/lib/tec";
@@ -28,7 +28,15 @@ export function PasoD1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
   const setRow = (key: string, patch: Record<string, unknown>) => up((z) => ({ sel: { ...z.sel, [key]: { ...(z.sel || {})[key], ...patch } } }));
   const caja = (op: number, bd: string): CSSProperties => ({ flex: "none", display: "flex", alignItems: "center", height: 34, padding: "0 2px", borderRadius: 11, border: `1px solid ${bd}`, background: "var(--tl-white)", opacity: op });
   const boton: CSSProperties = { width: 26, height: 30, display: "grid", placeItems: "center", cursor: "pointer", color: "rgba(11,14,18,.6)" };
-  const addOk = add.n.trim().length >= 2 && !precioFrase(add.p);
+  const addOk = add.n.trim().length >= 2 && !precioFrase(add.p), enPanel = panelDe(d);
+  // El primer «+» de algo sin precio pone el más bajo de lo típico (o un paso); el «−» en ese piso lo deja otra vez sin precio.
+  const sube = (r: Fila, stp: number) => (r.p > 0 ? Math.round((r.p + stp) * 100) / 100 : r.lo > 0 ? r.lo : stp);
+  if (enPanel) return (
+    <div data-screen-label="ONB-NEG-D1 · en tu panel" style={{ display: "flex", alignItems: "flex-start", gap: 12, marginTop: 4, padding: 16, borderRadius: 16, background: "var(--tl-paper)", animation: "oFade .2s ease-out" }}>
+      <span style={{ display: "grid", flex: "none", marginTop: 1 }}><Icon name={d.cat === "NEG-DEALER" ? "car" : "key"} size={20} /></span>
+      <div><div style={{ font: "700 15px/1.35 Manrope,sans-serif" }}>{E2(enPanel.t[0], enPanel.t[1])}</div><div style={{ marginTop: 5, font: "500 13.5px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2(enPanel.s[0], enPanel.s[1])}</div></div>
+    </div>
+  );
   return (
     <div data-screen-label="ONB-NEG-D1 · lo que vendes" style={{ display: "flex", flexDirection: "column", gap: 12, animation: "oFade .2s ease-out" }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, marginTop: 4 }}>
@@ -48,11 +56,12 @@ export function PasoD1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
             {!free ? (
               <div style={caja(op, "rgba(11,14,18,.12)")}>
                 <span role="button" aria-label="−" onClick={() => setRow(r.key, { p: Math.max(0, Math.round((r.p - stp) * 100) / 100), on: true, flag: false })} {...tec(() => setRow(r.key, { p: Math.max(0, Math.round((r.p - stp) * 100) / 100), on: true, flag: false }))} style={boton}><Icon name="minus" size={13} /></span>
-                <CampoDineroFila {...cajaDinero(E2, { k: E2("Precio", "Price"), val: r.praw != null ? r.praw : String(r.p), cero: true, onChange: (p) => setRow(r.key, { p, on: true, flag: false }) })} />
-                <span role="button" aria-label="+" onClick={() => setRow(r.key, { p: Math.round((r.p + stp) * 100) / 100, on: true, flag: false })} {...tec(() => setRow(r.key, { p: Math.round((r.p + stp) * 100) / 100, on: true, flag: false }))} style={{ ...boton, color: undefined }}><Icon name="plus" size={13} /></span>
+                <CampoDineroFila {...cajaDinero(E2, { k: E2("Precio", "Price"), val: r.praw != null ? r.praw : r.p > 0 ? String(r.p) : "", cero: true, onChange: (p) => setRow(r.key, { p, on: true, flag: false }) })} />
+                <span role="button" aria-label="+" onClick={() => setRow(r.key, { p: sube(r, stp), on: true, flag: false })} {...tec(() => setRow(r.key, { p: sube(r, stp), on: true, flag: false }))} style={{ ...boton, color: undefined }}><Icon name="plus" size={13} /></span>
               </div>
             ) : <span style={{ flex: "none", font: "800 13px Sora,sans-serif", color: "var(--tl-open-text)", opacity: op }}>{E2("Gratis", "Free")}</span>}
           </div>{r.on && !free ? <Mal p={r.praw} es={es} /> : null}</div>); })}
+        {hayRetenidas(d) ? <div data-retenidas="1" style={{ padding: "12px 0", borderBottom: "1px solid rgba(11,14,18,.08)", font: "500 13px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("Lo que pide licencia, permiso o revisión legal no sale en esta lista. Lo agregas después, desde tu panel.", "Anything that needs a license, a permit or a legal review is not on this list. You add it later, from your dashboard.")}</div> : null}
         {(d.cust || []).map((x, i) => (
           <div key={"c" + i} style={{ borderBottom: "1px solid rgba(11,14,18,.08)" }}><div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0" }}>
             <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12 }}>

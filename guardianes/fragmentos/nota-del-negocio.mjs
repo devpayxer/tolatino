@@ -6,7 +6,7 @@
 const G = "notaDelNegocio";
 export const NOMBRE = G;
 const W = "apps/web/", L = `${W}lib/nota-negocio.ts`, P = `${W}app/panel/[id]/[[...r]]/page.tsx`, C = `${W}app/panel/NotaDelEquipo.tsx`, A = `${W}app/admin/acciones-sistema.ts`;
-const CONOCIDOS = new Set(["apartados", "apartados-encargo", "ayuda", "citas", "citas-panel", "citas-pro", "citas-salud", "datos/exportar", "encargos-panel", "evento-privado", "fiestas-reservas", "inscripciones", "lugar-pedido", "mercado",
+const CONOCIDOS = new Set(["apartados", "apartados-encargo", "ayuda", "citas", "citas-panel", "citas-pro", "citas-salud", "datos/exportar", "encargos-panel", "evento-privado", "fiestas-reservas", "inscripciones", "lugar-pedido", "mayoreo", "mercado",
   "ninos-privado", "noche-reservas", "nota-negocio", "pedidos", "pedir", "planes", "reservas", "solicitudes", "viajes", "visitas", "visitas-inm"].map((x) => `${W}lib/${x}.ts`));
 const u = (t) => t.replace(/\s+/g, " ");
 
@@ -26,5 +26,7 @@ export function notaDelNegocio({ existsSync, falla, sinComent, archivos }) {
   const iA = a.indexOf("export async function verNotaNegocio("), bA = iA < 0 ? "" : a.slice(iA, a.indexOf("export async", iA + 10));
   if (!bA.includes('{ const s = await requerir("neg", "ver"); return leerNotaNegocio(s, ')) falla(G, A, 0, "verNotaNegocio exige el permiso en el servidor");
   for (const f of archivos.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x) && !CONOCIDOS.has(x) && existsSync(x))) if (/\bcustomer_note\b/.test(sinComent(f))) falla(G, f, 0, "lee la nota del cliente desde un archivo nuevo: al panel entra por sinTextoDePersonas y al equipo solo por lib/nota-negocio.ts");
+  { const M = `${W}lib/mayoreo.ts`, m = u(sinComent(M));
+    if (!m.includes('const equipo = "negocio" in quien && !!quien.equipo;') || !m.includes("nota: equipo ? null : l.nota") || !m.includes("nota: equipo ? null : o.nota") || (m.match(/\bo\.nota\b/g) ?? []).length !== 1) falla(G, M, 0, "la nota de un pedido al por mayor no llega al equipo que mira el panel"); }
   for (const f of archivos.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x) && x !== L && x !== A && existsSync(x))) if (/\bleerNotaNegocio\b/.test(sinComent(f))) falla(G, f, 0, "la nota se lee solo por la acción con permiso (verNotaNegocio)");
 }

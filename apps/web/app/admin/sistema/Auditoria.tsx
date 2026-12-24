@@ -20,6 +20,7 @@ export async function Auditoria({ limite = 50, titulo }: { limite?: number; titu
             nullif(trim(coalesce(u.first_name,'') || ' ' || coalesce(u.last_name,'')), '') as quien,
             upper(left(coalesce(u.first_name,'?'),1) || left(coalesce(u.last_name,''),1)) as ini
        from audit_entries a left join users u on a.actor_kind = 'staff' and u.id = uuid_o_nulo(a.actor_id)
+      where a.action not in ('insc.ver_nino', 'cita.ver_nino')
       order by a.at desc limit $1`,
     [limite],
   );

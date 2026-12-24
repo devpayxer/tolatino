@@ -30,6 +30,7 @@ import { MiniMapa } from "@/app/_dir/MiniMapa";
 import { Hoja } from "../../eventos/Despues";
 import { useAncho } from "@/app/_ancho/Ancho";
 import { guardarNegocio } from "../../acciones";
+import { dejarGuardar, useGuardarAlVolver } from "@/lib/guardar-al-volver";
 import { contarToque } from "@/lib/contar-toque";
 import { horasDeCita } from "./acciones-cita";
 import { aprL, citaUrl, dinero, diaS, durL, horaL, precio, SvcHoja, useSvc, type Svc } from "./Servicios";
@@ -66,6 +67,8 @@ import { InBarra, InHoja, InRiel, InTab, useInsc, InResumen } from "./Insc";
 import { FeBarra, FeContacto, FeHoja, FeRiel, FeTab, useFe, FeResumen } from "./Fe";
 import { InmBarra, InmHoja, InmRiel, InmTab, useInm, InmResumen } from "./Inmueble";
 import { DlBarra, DlHoja, DlRiel, DlTab, useDealer, DlResumen } from "./Dealer";
+import { PuestosFicha } from "./Puestos";
+import type { MercadoPuestos } from "@/lib/puestos";
 import { MeBarra, MeHoja, MeRiel, useMerc, MeResumen, MeMenu, MeOrderBar } from "./Mercado";
 import { TiendaTab } from "./Tienda";
 import { HojaEntrar } from "../../HojaEntrar";
@@ -90,7 +93,8 @@ type Grupo = { label: string; name: string; items: Fila[] };
 type Persona = { id: string; name: string; short: string; role: string; spec: string; foto: string | null; owner: boolean; silla: number | null };
 
 type TiendaP = Pick<ComponentProps<typeof TiendaTab>, "L" | "V" | "mia" | "horas" | "plan" | "local">;
-export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
+export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
+  puestos?: MercadoPuestos | null;
   f: F; t: Textos; svc: CitasPublica | null; menu?: MenuPublico | null; rsv?: RsvPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null;
   merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null;
   inm?: InmPublica | null; dl?: AutosPublica | null; tienda?: (TiendaP & { L: ArticuloRenta[]; V: ArticuloVenta[]; pop?: string[]; g?: string[] }) | null;
@@ -194,8 +198,8 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
     if (fv) return X(fv, { resumen: (d) => <FeResumen v={fv} desk={d} onAll={irCat} />, tab: (d) => <FeTab v={fv} desk={d} />, riel: <FeRiel v={fv} />, barra: <FeBarra v={fv} />, capas: <><FeHoja v={fv} /><FeContacto v={fv} /></>, pick: (id) => fv.abrir(id), hoy: deTd(fv.td, f.hoy.sub || fv.linea) });
     if (iv) return X(iv, { resumen: (d) => <InmResumen v={iv} desk={d} onAll={irCat} />, tab: (d) => <InmTab v={iv} desk={d} />, riel: <InmRiel v={iv} />, barra: <InmBarra v={iv} />, capas: <InmHoja v={iv} />, pick: (id) => iv.abrir(id), hoy: deTd(iv.td, f.hoy.sub || iv.linea) });
     if (dv) return X(dv, { resumen: (d) => <DlResumen v={dv} desk={d} onAll={irCat} />, tab: (d) => <DlTab v={dv} desk={d} />, riel: <DlRiel v={dv} />, barra: <DlBarra v={dv} />, capas: <DlHoja v={dv} />, pick: (id) => dv.abrir(id), hoy: deTd(dv.td, f.hoy.sub || dv.linea) });
-    if (me) return { resumen: (d) => <MeResumen v={me} desk={d} onAll={irCat} />, tab: (d) => <MeMenu v={me} desk={d} />, riel: <MeRiel v={me} onCta={irCat} />, barra: me.mio && me.tot.n ? <MeOrderBar v={me} /> : <MeBarra v={me} onCta={irCat} />, capas: <MeHoja v={me} />,
-      top: me.top.slice(0, 3).map((x) => ({ id: x.id, name: me.nm(x.name), meta: me.precio(x).s, price: me.precio(x).l })), n: me.secs.reduce((a, g) => a + g.items.length, 0), pick: (id) => me.abrir(id), hoy: deRiel(me.riel) };
+    if (me && !(puestos && !me.mp.prods.length && !me.may)) return { resumen: (d) => <MeResumen v={me} desk={d} onAll={irCat} />, tab: (d) => <MeMenu v={me} desk={d} />, riel: <MeRiel v={me} onCta={irCat} />, barra: me.mio && me.tot.n ? <MeOrderBar v={me} /> : <MeBarra v={me} onCta={irCat} />, capas: <MeHoja v={me} />,
+      top: me.top.slice(0, 3).map((x) => ({ id: x.id, name: me.nm(x.name), meta: me.precio(x).s, price: me.precio(x).l })), n: me.secs.reduce((a, g) => a + g.items.length, 0) + (me.may?.cat.productos.length ?? 0), pick: (id) => me.abrir(id), hoy: deRiel(me.riel) };
     // C-1 · Sin pedidos en línea (ni encargos) la barra no ofrece «Ordenar»: ofrece llamar.
     const sePide = !!mn && (mn.m.pide || mn.est.encargos.on);
     if (mn) return { tab: (d) => (d ? <MenuDesk mn={mn} unaColumna={false} pegaEn={CAB_DESK + NOMBRE_DESK + 76} /> : <MenuMovil mn={mn} card />), riel: <PedidoTarjeta mn={mn} />,
@@ -273,9 +277,10 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
     const r = await conRed(() => guardarNegocio(f.id));
     if (r.ok) { setGuardado(!!r.on); avisar(r.on ? E2("Guardado en tus negocios", "Saved to your places") : E2("Quitado de guardados", "Removed from saved")); return; }
     setGuardado(antes);
-    if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
+    if ("entrar" in r && r.entrar) dejarGuardar("negocio", f.id), router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
     else avisar(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."), 5000);
   };
+  useGuardarAlVolver("negocio", f.id, async (id) => { const r = await guardarNegocio(id, true).catch(() => null); if (r?.ok) { setGuardado(!!r.on); if (r.on) avisar(E2("Guardado en tus negocios", "Saved to your places")); } });
   const verFotos = () => router.push(`/n/${f.id}/fotos`);
 
   // ── Encabezado (una sola vez el estado) ──
@@ -310,6 +315,8 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
     ].slice(0, 3);
     return { eyebrow: f.hoy.eyebrow, title, cols };
   }, [sv, f, es]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Sin nada que pedir ni reservar y sin datos de hoy (solo quedaría la frase general del pago), la tarjeta no sale: arriba ya está si abre y hasta cuándo.
+  const hoyVacia = !porContrato && !sv && !vende && !hoy.cols.length;
 
   // ── La barra de abajo (una sola acción) y la tarjeta de la derecha ──
   const primera = useMemo(() => {
@@ -353,7 +360,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
   const conf = f.conf ? <TarjetaConfianza conf={f.conf.l} garantia={f.conf.garantia} es={es} /> : null;
   const ley = f.ley ? (
     <button type="button" data-screen-label="Resumen · puede hacerlo por ley" disabled={!f.ley.enlace} onClick={() => router.push(`/n/${f.id}/licencia`)} className="flex w-full items-center gap-3 rounded-[17px] border border-line bg-white px-3.5 py-[13px] text-left">
-      <span className="grid size-[42px] flex-none place-items-center rounded-xl bg-ink"><Icon name={f.ley.enlace ? "verified" : "ban"} size={20} color="var(--tl-white)" /></span>
+      <span className="grid size-[42px] flex-none place-items-center rounded-xl bg-ink"><Icon name={f.ley.rev ? "law" : f.ley.enlace ? "verified" : "ban"} size={20} color="var(--tl-white)" /></span>
       <span className="min-w-0 flex-1"><span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{f.ley.enlace ? t.leyK : t.leyNoK}</span>
         <span className="mt-1 block text-[14px] font-bold leading-[1.3]">{f.ley.titulo}</span>{f.ley.texto ? <span className="mt-0.5 block text-[12px] font-medium leading-[1.45] text-ink/60">{f.ley.texto}</span> : null}</span>
       {f.ley.enlace ? <span className="flex-none text-[12.5px] font-bold text-action">{t.leyCta}</span> : null}
@@ -525,11 +532,12 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
             <div className="flex flex-col gap-6 px-5 pt-5" data-screen-label="Ficha · resumen">
               <div className="flex flex-col gap-3">
                 {miCita}
-                <div className="grid"><TodayCard eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>
+                {hoyVacia ? null : <div className="grid"><TodayCard eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>}
                 {oferta}
               </div>
               {dueno(false)}
               {ley}{conf}
+              {puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} /> : null}
               {!sv && mn ? <MenuResumen mn={mn} desk={false} onAll={() => setTab("cat")} /> : null}
               {rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } setTab("rsv"); }} /> : null}
               {vende?.resumen ? vende.resumen(false) : popular.length ? (
@@ -650,7 +658,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_372px] items-start gap-12 pt-8">
           <div className="flex min-w-0 flex-col gap-16">
-            {seccion("res", null, <div className="flex flex-col gap-4">{miCita}{dueno(true)}<div className="grid"><TodayCard desktop eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>{oferta}{rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } ir("rsv"); }} /> : null}{ley}{conf}{vende?.resumen ? vende.resumen(true) : null}{esTuyo}</div>)}
+            {seccion("res", null, <div className="flex flex-col gap-4">{miCita}{dueno(true)}{hoyVacia ? null : <div className="grid"><TodayCard desktop eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>}{oferta}{rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } ir("rsv"); }} /> : null}{ley}{conf}{puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} desk /> : null}{vende?.resumen ? vende.resumen(true) : null}{esTuyo}</div>)}
             {novedades?.posts.length ? seccion("nov", E2("Novedades", "Updates"), <div className="max-w-[680px]"><NovTab v={novedades} logo={f.logo ?? null} sesion={sesion} es={es} onHoras={() => ir("hor")} onItem={(id) => { ir("cat"); if (id && me) setTimeout(() => me.abrir(id), 60); }} /></div>) : null}
             {!sv && vende ? seccion("cat", vende.tabL ?? L(cfg.title), <div>{vende.tab(true)}</div>) : null}
             {sv && nItems ? seccion("cat", L(cfg.title), (

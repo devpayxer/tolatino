@@ -2,6 +2,7 @@ import "server-only";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { llaveDerivada } from "./cifrado";
+import { esNumeroDeAlgo } from "./numero-de-algo";
 
 /* 24 dic (S-75) · Lo que alguien busca (un nombre, un teléfono, un correo) no va en la dirección: las direcciones quedan en registros y en el historial del navegador.
    La UNA forma de todos los buscadores del Super Admin y del panel: la pantalla manda lo escrito en el cuerpo (app/_buscar/acciones.ts llaveBusqueda) y recibe una llave corta
@@ -31,22 +32,26 @@ export function abrirBusqueda(b: string, uid: string): string | null {
   } catch { return null; }
 }
 
-/* El número de una operación o de un caso («841443», «C-20931», «TK-1204», «N-906501»): nunca un teléfono, un correo ni un nombre. */
-export const esNumeroDeAlgo = (q: string): boolean => /^(?:\d{1,6}|[A-Za-z]{1,4}-?\d[A-Za-z0-9-]{0,13})$/.test(q);
-
 type Sp = Record<string, string | undefined>;
-/* Los filtros de la dirección con lo buscado ya abierto en `campo`. Para una acción (exportar), que no puede mandar a otra dirección. */
-export function filtrosConBusqueda(sp: Sp, uid: string, campo = "q"): Sp {
+/* Los filtros de la dirección con lo buscado ya abierto en `campo`. Para una acción (exportar), que no puede mandar a otra dirección.
+   null: la llave venció o no es suya. Quien llama lo dice y no sigue: sin lo buscado saldría la lista entera. */
+export function filtrosConBusqueda(sp: Sp, uid: string, campo = "q"): Sp | null {
   const { b, ...r } = sp;
-  if (typeof b === "string" && b) return { ...r, [campo]: abrirBusqueda(b, uid) ?? "" };
+  if (typeof b === "string" && b) { const v = abrirBusqueda(b, uid); return v === null ? null : { ...r, [campo]: v }; }
   return typeof r[campo] === "string" && !esNumeroDeAlgo(r[campo]!.trim()) ? { ...r, [campo]: undefined } : r;
 }
-/* Lo mismo para una página: un enlace viejo con lo buscado a la vista cambia solo a su llave (la dirección de antes no queda en el historial). */
+export const BUSQUEDA_VENCIDA = { es: "Tu búsqueda venció. Vuelve a buscar y exporta otra vez.", en: "Your search expired. Search again and export once more." };
+/* Lo mismo para una página: un enlace viejo con lo buscado a la vista cambia solo a su llave (la dirección de antes no queda en el historial); una llave vencida o ajena se
+   quita y la pantalla lo dice (?bv=1 · app/_buscar/AvisoBusqueda.tsx). */
 export function conBusqueda(ruta: string, sp: Sp, uid: string, campo = "q"): Sp {
-  const v = sp[campo];
+  const v = sp[campo], f = filtrosConBusqueda(sp, uid, campo);
+  if (!f) {
+    const u = new URLSearchParams(); for (const [k, x] of Object.entries(sp)) if (typeof x === "string" && k !== campo && k !== "b" && k !== "antes") u.set(k, x);
+    u.set("bv", "1"); redirect(`${ruta}?${u}`);
+  }
   if (!sp.b && typeof v === "string" && v.trim() && !esNumeroDeAlgo(v.trim())) {
     const u = new URLSearchParams(); for (const [k, x] of Object.entries(sp)) if (typeof x === "string" && k !== campo) u.set(k, x);
     u.set("b", sellarBusqueda(v, uid)); redirect(`${ruta}?${u}`);
   }
-  return filtrosConBusqueda(sp, uid, campo);
+  return f;
 }

@@ -21,6 +21,8 @@ export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descarta
   | "llave_probar"
   // 14 dic (Seguridad · S-14) · mapas de fuente NUEVOS abiertos para simbolizar errores, en todo el sistema (lib/errores/simbolizar.ts)
   | "errores_mapas"
+  // 24 dic (Seguridad · S-75) · cambiar lo escrito en un buscador por su llave, por persona (app/_buscar/acciones.ts)
+  | "buscar_llave"
   // 16 dic (mandato «Comunidad») · conexiones a la Comunidad en vivo por persona y minuto (/api/comunidad/vivo)
   | "com_vivo"
   // 16 dic (revisión del mandato «Comunidad») · ediciones de comentarios por persona y hora (cada edición avisa en vivo a quien mira el hilo)

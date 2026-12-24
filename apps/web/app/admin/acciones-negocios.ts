@@ -2,7 +2,7 @@
 /* Acciones del 360° de un negocio (ADM-NEG). Cada una: permiso de la matriz (neg:editar / neg:retirar; cerrar = rol
    Admin) y ciudad de la persona → cambio → auditoría con motivo (y antes → después), en una transacción. El dueño ve
    el resultado y el motivo en su panel; la página, lo que corresponde (triángulo panel ↔ página ↔ admin). */
-import { filtrosConBusqueda } from "@/lib/busqueda";
+import { BUSQUEDA_VENCIDA, filtrosConBusqueda } from "@/lib/busqueda";
 import { FALTA_CAUSA, causaOculto } from "@/lib/causa-oculto";
 import { revalidatePath } from "next/cache";
 import { recalcularFiltrosFe } from "@/lib/fe";
@@ -359,6 +359,29 @@ export async function platoOcultar(id: string, itemId: string, ocultar: boolean,
   return r;
 }
 
+/* P-3 · Mercado de agricultores: ocultar o volver a mostrar un puesto o un producto suyo (neg:retirar), con motivo. Quien lo lleva ve el motivo; nadie más lo
+   vuelve a mostrar. Lo apartado en un puesto oculto se cancela con aviso (lib/puestos.ts). */
+const ocultarEnMercado = (x: { puesto: string } | { producto: string }, ocultar: boolean, es: boolean) => async (c: PoolClient, s: Staff, b: B, m: string): Promise<string | null> => {
+  const E2 = (a: string, z: string) => dosIdiomas(es, a, z), P = await import("@/lib/puestos"), puesto = "puesto" in x;
+  const o = await P.ocultarDelMercado(c, s.id, b.id, x, ocultar, m);
+  if (!o) return E2("Eso ya no está en el mercado.", "That is no longer at the market.");
+  if (o.suyo) return E2("Ese puesto lo llevas tú (o una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "You run that stand (or an account merged with yours does): another team member decides it.");
+  if (o.estaba) return ocultar ? E2("Ya está oculto.", "It is already hidden.") : E2("Ya se ve en la página.", "It already shows on the page.");
+  await auditar(c, { actor: s.id, action: `${puesto ? "puesto" : "puesto.producto"}.${ocultar ? "ocultar" : "mostrar"}`, targetKind: "business", targetId: b.id, city: b.city_id, before: { nombre: o.nombre, estado: ocultar ? "visible" : "oculto" }, after: { estado: ocultar ? "oculto" : "visible" }, reason: m });
+  return null;
+};
+const dichoMercado = (ocultar: boolean, es: boolean) => (ocultar ? dosIdiomas(es, "Oculto. Quien lo lleva ve el motivo.", "Hidden. Whoever runs it sees the reason.") : dosIdiomas(es, "Se ve otra vez.", "It shows again."));
+export async function puestoOcultar(id: string, puesto: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", si = ocultar === true, x = { puesto: String(puesto ?? "") };
+  const r = await hacer(id, "retirar", motivo, ocultarEnMercado(x, si, es), dichoMercado(si, es));
+  if (r.ok && si) await (await import("@/lib/puestos")).cancelarOcultado(x.puesto);
+  return r;
+}
+export async function puestoProductoOcultar(id: string, producto: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", si = ocultar === true;
+  return hacer(id, "retirar", motivo, ocultarEnMercado({ producto: String(producto ?? "") }, si, es), dichoMercado(si, es));
+}
+
 /* Contenido · ocultar o restaurar una reseña con motivo (neg:retirar). Sale de la página y de las ★; el autor ve el motivo. */
 export async function resenaOcultar(id: string, resena: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -662,7 +685,9 @@ export async function exportarNegocios(filtros: Record<string, string | undefine
   const m = motivoOk(motivo);
   if (m.length < 3) return no(E2("Escribe el motivo.", "Write the reason."));
   const { leerFiltros, negociosCsv } = await import("@/lib/admin-negocios");
-  const f = leerFiltros(filtrosConBusqueda(filtros ?? {}, s.id));
+  const con = filtrosConBusqueda(filtros ?? {}, s.id);
+  if (!con) return no(E2(BUSQUEDA_VENCIDA.es, BUSQUEDA_VENCIDA.en));
+  const f = leerFiltros(con);
   const hecho = await tx(async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`neg-csv:${s.id}`]);
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from audit_entries where actor_id = $1 and action = 'negocios.exportar' and at > now() - interval '1 hour'`, [s.id])).rows[0]!.n;

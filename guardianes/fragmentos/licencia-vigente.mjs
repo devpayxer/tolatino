@@ -41,8 +41,8 @@ export const SIN_CUENTA = {
 export const PROPIOS = {
   [`${L}licencias.ts`]: [5, "el estado que se enseña (vencida en cuanto pasa su fecha), a cuáles les toca volver a revisión, los avisos de la que vence y los dos barridos de la de licor"],
   [`${L}ninos.ts`]: [1, "el orden en que se elige cuál enseñar, después de la vigente"],
+  [`${L}cita-licencia.ts`]: [1, "busca las que DEJARON de valer (vencida, o su fecha ya pasó) para marcar sus citas: qué cita se marca lo dice la base con permiso_vigente"],
   [`${L}ayuda-cita.ts`]: [1, "cuáles vuelven a la cola para que el equipo las mire otra vez, venza cuando venza"],
-  [`${L}cita-licencia.ts`]: [1, "de qué negocios del hogar venció una (busca las vencidas, no da ninguna por buena); si vale o no lo contesta licencia_para, que pregunta a permiso_vigente"],
 };
 // Los cuerpos de licencia_vale que se han revisado: el de la 0807 y la 1234, y el de la 1235 (sin fecha, solo dentro de su plazo). La última definición tiene que ser uno de ellos;
 // quien la cambie añade aquí el suyo, a la vista.
@@ -50,7 +50,7 @@ const BASE = "select exists ( select 1 from licenses l left join alcohol_license
 const CUENTAS = [BASE, BASE.replace("licenses l left join alcohol", "licenses l left join license_kinds k on k.key = l.kind left join alcohol")
   .replace(" and (al.license_id is null", " and (l.expires_on is not null or al.license_id is not null or k.no_vence or l.sin_fecha_hasta >= fecha_en_ciudad(l.city_id, p_at)) and (al.license_id is null")];
 const EN_SQL = { [M7]: [2, "la propia cuenta, y el índice de las que vencen"],
-  ...Object.fromEntries(["0846_cita_licencia_vencida", "0849_licencia_que_dejo_de_valer"].map((x) => [`${DM}/${x}.sql`, [1, "licencia_para: la que ya pasó su fecha (vencida); «vale» lo contesta permiso_vigente"]])) };
+  [`${DM}/0846_cita_licencia_vencida.sql`]: [1, "si vale lo dice permiso_vigente; esto distingue la que venció de la que nunca hubo"], [`${DM}/0849_licencia_que_dejo_de_valer.sql`]: [1, "lo mismo, con la que dejó de valer sin vencer"] };
 
 /* Cuántas veces mira status 'valid' de licenses y cuántas llama a la cuenta, en un texto con SQL. `sueltos` = los alias de licenses de su archivo (para un trozo sin su from). */
 const TABLA = /\blicenses(?: (?:as )?(?!(?:where|set|join|left|inner|cross|on|order|group|limit|for|using|union|natural|drop|add|to|from|is)\b)([a-z]\w*))?/gi;

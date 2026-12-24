@@ -21,6 +21,7 @@ const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t h
 const ID = /^\d{1,18}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 import { usd, leerCentavos, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
+import { depositoCita } from "@/lib/monto";
 import { PLANTILLA_MENSUAL } from "@/lib/visible-publico";
 import { plazoCitaH } from "@/lib/plazos-cita";
 
@@ -210,30 +211,21 @@ export type CitasOficioIn = { auto: boolean; resp: number; dep: number; cxh: num
 export async function citasOficioGuardar(negocio: string, p: CitasOficioIn, confirmado?: CambioPrecio[] | null): Promise<Res> {
   return hacer(negocio, async (c, a, cat) => {
     const resp = [15, 30, 60, 180].includes(Number(p?.resp)) ? Number(p.resp) : 30, cxh = [2, 4, 12, 24, 72].includes(Number(p?.cxh)) ? Number(p.cxh) : 2;
-    // Lo que pasa del tope o no va de $5 en $5 se dice: antes un depósito de más de $500 quedaba en $0 sin avisar.
-    let mal: { es: string; en: string } | null = null;
-    const cent = (v: unknown, max: number) => {
-      if (v == null) return null;
-      const r = leerCentavos(v, { min: 0, max: max / 100 });
-      if (!r.ok) { mal ??= r.msg; return null; }
-      if (r.v % 500) { mal ??= { es: "Los montos van de 5 en 5 dólares.", en: "Amounts go in steps of $5." }; return null; }
-      return r.v;
-    };
-    const dep = cent(p?.dep, 50000) ?? 0, big = cent(p?.big, 100000), bigOver = cent(p?.bigOver, 10_000_000), min = cent(p?.min, 10_000_000);
-    if (mal) return no((mal as { es: string; en: string }).es, (mal as { es: string; en: string }).en);
+    const D = depositoCita(p); // lo que no puso es null y lo que no cabe se rechaza (lib/monto.ts)
+    if ("mal" in D) return no(D.mal.es, D.mal.en);
+    const { dep, big, bigOver, min } = D.v;
     const era = (await c.query<{ dep: number | null; big: number | null; over: number | null; min: number | null }>(`select deposit_cents as dep, deposit_big_cents as big, deposit_big_over_cents as over, deposit_min_price_cents as min from booking_policies where business_id = $1 for update`, [a.negocio.id])).rows[0];
     const pide = pideConfirmar([{ campo: "dep", nombre: { es: "Depósito", en: "Deposit" }, antes: dep ? era?.dep : null, ahora: dep }, { campo: "big", nombre: { es: "Depósito del trabajo grande", en: "Big job deposit" }, antes: big ? era?.big : null, ahora: big ?? 0 },
       { campo: "over", nombre: { es: "Desde qué precio es grande", en: "Price that makes it big" }, antes: big && bigOver ? era?.over : null, ahora: bigOver ?? 0 }, { campo: "min", nombre: { es: "Precio mínimo para pedir depósito", en: "Minimum price to ask for a deposit" }, antes: min ? era?.min : null, ahora: min ?? 0 }], confirmado);
     if (pide) return pide;
     const K = cat === "NEG-AUTO" ? ["fijo", "diag", "lav", "goma", "insp"] : ["visita", "fijo", "hora", "area", "pres"];
     const kinds = (Array.isArray(p?.kinds) ? p.kinds : []).map(String).filter((k) => K.includes(k));
-    if (big != null && (bigOver == null || bigOver <= 0)) return no("Di desde qué precio es un trabajo grande.", "Say from what price a job is big.");
     await c.query(`insert into booking_policies (business_id, auto_approve, response_min, deposit_cents, cancel_free_h, staff_pick, deposit_kinds, deposit_big_over_cents, deposit_big_cents, deposit_min_price_cents, updated_by, updated_at, expires_h)
                    values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), coalesce($12::int, 2))
                    on conflict (business_id) do update set auto_approve = $2, response_min = $3, deposit_cents = $4, cancel_free_h = $5, staff_pick = $6, deposit_kinds = $7, deposit_big_over_cents = $8,
                      deposit_big_cents = $9, deposit_min_price_cents = $10, updated_by = $11, updated_at = now(), expires_h = coalesce($12::int, booking_policies.expires_h)`,
-      [a.negocio.id, !!p?.auto, resp, dep, cxh, p?.pick !== false, kinds, big != null ? bigOver : null, big, min, a.yo.id, plazoCitaH(p?.exp)]);
-    await auditar(c, a, "citas.reglas", null, { al_instante: p?.auto ? "sí" : "no", contesta_en: `${resp} min`, deposito: usd(dep), solo_en: kinds.join(", ") || "todos", trabajo_grande: big != null ? `${usd(big)} desde ${usd(bigOver ?? 0)}` : "—", cancelar_gratis: `${cxh} h`, ...(plazoCitaH(p?.exp) ? { plazo_para_contestar: `${plazoCitaH(p?.exp)} h` } : {}) });
+      [a.negocio.id, !!p?.auto, resp, dep, cxh, p?.pick !== false, kinds, bigOver, big, min, a.yo.id, plazoCitaH(p?.exp)]);
+    await auditar(c, a, "citas.reglas", null, { al_instante: p?.auto ? "sí" : "no", contesta_en: `${resp} min`, deposito: usd(dep), solo_en: kinds.join(", ") || "todos", trabajo_grande: big != null ? `${usd(big)} desde ${usd(bigOver ?? 0)}` : "—", solo_desde: min != null ? usd(min) : "—", cancelar_gratis: `${cxh} h`, ...(plazoCitaH(p?.exp) ? { plazo_para_contestar: `${plazoCitaH(p?.exp)} h` } : {}) });
     return null;
   });
 }
