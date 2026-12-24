@@ -180,7 +180,7 @@ ok "un motivo larguísimo sale recortado en /estado/ (400 letras)" "$(grep -oE '
 echo "lo comprobado es lo desplegado (23 dic):"
 # Lo desplegado queda fuera de los 90 días (la máquina baja la historia entera) y, justo entonces, entra otro empujón a produccion.
 ( T="$T/viejo"; mkdir -p "$T/trabajo/docs" "$T/estado" "$T/w"; git init -q --bare "$T/origen.git"; cp -r "${LISTA%/docs/*}/infra" "$T/trabajo/infra"; git init -q -b pruebas "$T/trabajo"; LISTA="$T/trabajo/docs/LAUNCH-CHECKLIST.md"
-  G remote add origin "$T/origen.git"; export GIT_COMMITTER_DATE="$(date -d '-120 days' -Is)"; lista; A=$(commit viejo 0); commit otro >/dev/null; unset GIT_COMMITTER_DATE
+  G remote add origin "$T/origen.git"; GIT_COMMITTER_DATE="$(date -d '-120 days' -Is)"; export GIT_COMMITTER_DATE; lista; A=$(commit viejo 0); commit otro >/dev/null; unset GIT_COMMITTER_DATE
   U=$(commit bueno); G tag -a "ok-produccion/u" "$U" -m "OK del fundador: «dale»"; G push -q origin pruebas pruebas:produccion --tags 2>/dev/null
   G checkout -q -b intruso; lista '- [ ] a'; N=$(commit intruso); G push -q origin intruso 2>/dev/null
   git clone -q --depth 1 --branch produccion "file://$T/origen.git" "$T/maquina" 2>/dev/null  # sin lo desplegado en su historia
@@ -194,7 +194,7 @@ ok "… y a la vuelta siguiente se comprueba solo, y se rechaza" "$(sed -n 2p "$
 
 # La máquina guarda lo desplegado (más de 90 días), pero la historia que baja ya no lo une a la rama: se baja entera y se despliega.
 ( T="$T/dormida"; mkdir -p "$T/trabajo/docs" "$T/estado"; git init -q --bare "$T/origen.git"; cp -r "${LISTA%/docs/*}/infra" "$T/trabajo/infra"; git init -q -b pruebas "$T/trabajo"; LISTA="$T/trabajo/docs/LAUNCH-CHECKLIST.md"
-  G remote add origin "$T/origen.git"; export GIT_COMMITTER_DATE="$(date -d '-120 days' -Is)"; lista; A=$(commit viejo 0); G push -q origin pruebas pruebas:produccion 2>/dev/null
+  G remote add origin "$T/origen.git"; GIT_COMMITTER_DATE="$(date -d '-120 days' -Is)"; export GIT_COMMITTER_DATE; lista; A=$(commit viejo 0); G push -q origin pruebas pruebas:produccion 2>/dev/null
   git clone -q --depth 1 --branch produccion "file://$T/origen.git" "$T/maquina" 2>/dev/null; echo "$A" > "$T/estado/last-deploy"; G rev-parse "$A" > "$T/estado/last-deploy-sha"
   mkdir -p "$T/w"; REAL=$(command -v git); printf '#!/bin/bash\ncase " $* " in *" --unshallow "*) echo x >> %s/w/visto ;; esac\nexec %s "$@"\n' "$T" "$REAL" > "$T/w/git"; chmod +x "$T/w/git"
   commit medio >/dev/null; unset GIT_COMMITTER_DATE; U=$(commit nuevo); G push -q origin pruebas pruebas:produccion 2>/dev/null

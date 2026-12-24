@@ -387,6 +387,10 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
       const EV = cargar('apps/web/lib/errores/vivo.ts', { '../config': { valor: async () => 1000000 }, '../db': base, '../avisos': AVISOS, '../barrido-uno': UNO });
       const grupo = async () => (await q1(`insert into app_error_groups (fingerprint, app, platform, kind, title, status, count, first_seen)
           values ($1, 'web', 'web', 'js', 'Error de prueba 9t9b', 'nuevo', 900000000, now()) returning id::text`, [crypto.randomBytes(20).toString('hex')])).id;
+      // 24 dic · Los errores que otra prueba de la misma base dejó sin avisar llenaban el lote de diez (la base pone en 0 la cuenta de un grupo nuevo, así que los de aquí van al
+      // final): dentro de esta transacción, que se deshace, quedan como ya avisados.
+      await c.query(`insert into app_error_alerts (group_id, kind, release, events_n, notified_n) select g.id, k.kind, coalesce(case k.kind when 'nuevo' then g.first_build else g.last_build end, ''), 1, 0
+        from app_error_groups g, (values ('nuevo'), ('regresion')) k(kind) on conflict do nothing`);
       const G1 = await grupo(), G2 = await grupo();
       sinVeneno(); veneno = (t, p) => /insert into app_error_alerts/.test(t) && String(p[0]) === G1;
       const msg = await corre(() => EV.barrerErrores(10));
