@@ -90,7 +90,10 @@ const persona = async (nom) => {
       const RE = lib('rentas');
       const it = (await q1(`insert into items (business_id, module, name, price_cents, deposit_cents, stock_mode, stock_left, sell, status) values ($1, 'renta', '{"es":"Taladro","en":"Drill"}', 3000, 5000, 'qty', 3, true, 'live') returning id::text`, [T])).id;
       const o = await RE.opcionesRenta(T, it), clave = (await K.darLlave(C.id, 'renta', `${T}:${it}`)).clave;
-      const apartar = () => RE.apartarRenta(C.id, { negocio: T, item: it, dias: 1, recoger: o.dias[0].f, pm: C.pm, clave }, 'pruebas');
+      const apartar = (visto = { total: 3000, deposito: 5000 }) => RE.apartarRenta(C.id, { negocio: T, item: it, dias: 1, recoger: o.dias[0].f, pm: C.pm, clave, visto }, 'pruebas');
+      // La pantalla manda el precio y el depósito que enseña (S-48): sin ellos, o con los de antes, no se aparta y la misma llave sigue sirviendo.
+      const sin = [await apartar(null), await apartar({ total: 2900, deposito: 5000 }), await apartar({ total: 3000, deposito: 4000 })];
+      ok(sin.every((x) => !x.ok && x.cambio) && await n(`rentals where user_id = $1`, [C.id]) === 0, 'sin el precio que se veía, o con uno viejo: no se aparta', sin);
       const r = await Promise.all([apartar(), apartar()]), h = await K.darLlave(C.id, 'renta', `${T}:${it}`);
       ok(r.every((x) => x.ok) && r[0].numero === r[1].numero && await n(`rentals where user_id = $1`, [C.id]) === 1 && h.hecho?.numero === r[0].numero, 'dos envíos a la vez: una renta; al reabrir se enseña', { r, h });
       const num = r[0].numero, rec = await RE.rentaNegocio(T, num, { que: 'recogio' }, DU.id);

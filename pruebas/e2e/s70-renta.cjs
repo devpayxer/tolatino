@@ -47,7 +47,7 @@ const ZONA = 's70z';
     };
     const como = async (id, f) => { await P.sesion(id); return f(); };
     const panel = (x, a, quien = duena, biz = H) => como(quien, () => rentaAccionPanel(biz, x.num, a));
-    const suyo = (x, que, clave, quien = x.id) => como(quien, () => rentaAccion(x.num, que, undefined, clave));
+    const suyo = async (x, que, clave, quien = x.id) => { const f = que === 'dia' ? (await REN.rentaVista(x.id, x.num)).due : undefined; return como(quien, () => rentaAccion(x.num, que, undefined, clave, undefined, f)); }; // «Un día más» manda la fecha que la pantalla enseña (S-65)
     const est = (x) => q1(`select r.status as st, r.pick_on::text as pick, r.due_on::text as due, r.rent_cents as renta, r.days as dias, o.stage, o.pay_status as pago, coalesce((o.details->>'deshechas')::int, 0) as des,
         (select count(*)::int from payments p where p.operation_id = o.id and p.kind = 'rental') as cobros, (select coalesce(sum(p.amount_cents - p.refunded_cents), 0)::int from payments p where p.operation_id = o.id and p.kind = 'rental') as queda,
         (select count(*)::int from payments p where p.operation_id = o.id and p.kind = 'security' and p.status = 'held') as ret, (select count(*)::int from payments p where p.operation_id = o.id and p.kind = 'security') as deps,
@@ -137,7 +137,13 @@ const ZONA = 's70z';
       await sim(5000); r = await panel(x, { que: 'deshacer' }); await sim(0); e = await est(x); const w = (await REN.rentaVista(x.id, x.num)).vuelta?.st, t2 = await enTexto(x);
       ok(r.ok && /lo revisa To'Latino/.test(r.aviso?.es) && !/se termina solo/.test(r.aviso?.es) && w === 'revisa' && /To'Latino/.test(t2) && !/Se te devuelven/.test(t2) && e.pago === 'captured', `${que} · la devolución rechazada: lo revisa To'Latino, y no dice que se termina sola`, [r, w, t2, e]);
       await dia(x.num, 0); r = await panel(x, { que: 'recogio' }); ok(!r.ok && (await est(x)).cobros === 1, `${que} · rechazada tampoco se cobra otra vez`, r);
-      r = await como(equipo, () => devolverTx(x.num, '50.00', 'La devolución de la entrega deshecha.', uid())); const f = await est(x), q = await panel(x, { que: 'recogio' }); e = await est(x);
+      // Transacciones manda lo ya devuelto que enseña (S-65): sin eso, o con otro monto, no sale nada.
+      const visto = (await q1(`select coalesce(sum(p.refunded_cents), 0)::int as n from payments p join operations o on o.id = p.operation_id where o.number = $1`, [x.num])).n, dev = (v) => como(equipo, () => devolverTx(x.num, '50.00', 'La devolución de la entrega deshecha.', uid(), v));
+      // Al rehusar por el monto viejo la acción refresca la página: fuera de Next eso no existe, y solo aquí se le quita.
+      const NC = require(require.resolve('next/cache', { paths: [`${process.cwd()}/apps/web`] })), refresca = NC.revalidatePath; let refrescos = 0; NC.revalidatePath = () => { refrescos++; };
+      let m; try { m = [await dev(undefined), await dev(visto + 100)]; } finally { NC.revalidatePath = refresca; }
+      { const z = await est(x); ok(m.every((y) => !y.ok && /Actualiza la pantalla antes de devolver/.test(y.mensaje)) && refrescos === 1 && z.queda === 5000 && z.vuelto === 0, `${que} · sin lo ya devuelto que se veía, o con otro: no se devuelve`, [m, z]); }
+      r = await dev(visto); const f = await est(x), q = await panel(x, { que: 'recogio' }); e = await est(x);
       ok(r.ok && f.queda === 0 && f.pago === 'refunded' && q.ok && e.cobros === 2 && e.queda === 5000, `${que} · el equipo la devuelve y entonces sí se entrega`, [r, f, q, e]); }
     x = await entregada('Uma'); await sinContestar(() => panel(x, { que: 'deshacer' })); { const a = (await REN.rentaVista(x.id, x.num)).vuelta?.t.es; r = await suyo(x, 'cancelar'); const v = await REN.rentaVista(x.id, x.num);
       ok(r.ok && /en camino/.test(a) && v.st === 'cancelled' && /en camino/.test(v.vuelta?.t.es), 'cancelada después de deshacer: no dice que no se cobró nada', [r, a, v.vuelta]); }
