@@ -33,6 +33,16 @@ const S = { 'apps/web/lib/db.ts': D }, PEDIR = cargarApp('apps/web/lib/pedir.ts'
 
     const s1 = (await q1(`insert into combo_slots (item_id, business_id, name) values ($1::bigint, $2, '{"es":"Bebida"}') returning id::text`, [IT, B])).id;
     await niega(IT, 'con partes de combo: no entra, lo dice y no guarda nada');
+    if (await fetch(`${ENT.B}/api/salud`).then((x) => x.ok).catch(() => false)) { // con servidor: también en el navegador (el carrito viejo y «Volver a pedir» llevan a este menú)
+      const { chromium, devices } = require('playwright'), br = await chromium.launch();
+      try {
+        const p = await (await br.newContext(devices['iPhone 13'])).newPage(); await p.goto(`${ENT.B}/n/${B}?tab=menu`);
+        await p.getByText('NO SE PUEDE PEDIR AHORA').locator('visible=true').first().waitFor(); await p.screenshot({ path: `${ENT.S}/cap/freno-combo-tel.png` });
+        await p.getByText('Arroz', { exact: true }).locator('visible=true').first().click(); await p.waitForTimeout(700);
+        const bs = p.getByRole('button', { name: /^(Agregar|Añadir)/ }).locator('visible=true');
+        ok(!(await bs.count()) || await bs.first().isDisabled(), 'en el menú del cliente lo dice y no se puede agregar', await bs.allInnerTexts());
+      } finally { await br.close(); }
+    }
     await db.query(`update combo_slots set removed_at = now() where id = $1::bigint`, [s1]);
     r = await pedir(IT); ok(r.ok, 'quitadas las partes, vuelve a entrar', r);
 
