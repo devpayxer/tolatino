@@ -24,7 +24,7 @@ parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 23 dic 202
 | Caso | Qué pasa |
 |---|---|
 | Cancelas con 300 órdenes | Se devuelven unas en el acto y el resto en los siguientes minutos, solas. Nada se devuelve dos veces. La ficha dice cuántas van. |
-| Cancelas y parte de los boletos los vendió el dueño anterior | Se devuelve todo a todos. Lo de esos boletos sale del dinero del dueño anterior, y se lo avisamos; la pantalla te dice solo lo tuyo. Si mueves la fecha, también le avisamos. |
+| Cancelas y parte de los boletos los vendió el dueño anterior | Se devuelve todo a todos. Lo de esos boletos sale del dinero del dueño anterior, y se lo avisamos; la pantalla te dice cuánto sale de tus ventas. Si mueves la fecha, también le avisamos. |
 | Cancelas otra vez un evento (o una fecha) que ya cancelaste: doble toque, otra pestaña, otra persona del equipo a la vez | «Ya está cancelado.» No se hace nada más: una sola cancelación, una sola devolución por orden y un solo aviso a cada comprador. |
 | La tarjeta de un comprador no acepta la devolución en ese momento | Queda «en camino» y se reintenta sola hasta que pase. |
 | Un comprador abrió una disputa con su banco | Ese dinero ya lo lleva el banco: sus boletos se anulan y no se devuelve dos veces. |
@@ -63,7 +63,7 @@ parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 23 dic 202
 | Case | What happens |
 |---|---|
 | You cancel with 300 orders | Some are refunded right away and the rest in the next few minutes, on their own. Nothing is refunded twice. The event page says how many have gone. |
-| You cancel and the previous owner sold some of the tickets | Everyone gets a full refund. For those tickets it comes out of the previous owner's money, and we tell them; the screen shows only your part. If you move the date, we also tell them. |
+| You cancel and the previous owner sold some of the tickets | Everyone gets a full refund. For those tickets it comes out of the previous owner's money, and we tell them; the screen tells you how much comes out of your sales. If you move the date, we also tell them. |
 | You cancel an event (or a date) again that you already cancelled: a double tap, another tab, another team member at the same time | "Already cancelled." Nothing else happens: one cancellation, one refund per order and one notice to each buyer. |
 | A buyer's card does not accept the refund at that moment | It stays «on its way» and is retried on its own until it goes through. |
 | A buyer opened a dispute with their bank | The bank already has that money: their tickets are voided and it is not refunded twice. |

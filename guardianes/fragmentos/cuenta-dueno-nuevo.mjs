@@ -57,7 +57,7 @@ export function cuentaDelDuenoNuevo({ falla, sinComent, ultimaFn, readFileSync }
   R("boletos.ts", /case when h\.hoy then coalesce\(\(select sum\(r\.amount_cents\)/, "el dueño nuevo ve lo que se le devolvió a un comprador del anterior");
   R("boletos-despues.ts", re(String.raw`${HOY} as hoy, .*if \(!o\.hoy\) throw no\(`), "el dueño nuevo devuelve boletos que cobró el anterior");
   R("boletos-despues.ts", re(String.raw`o\.business_id = \$2 and ${HOY} and \(o\.details->>'event_id'\)`), "la ficha enseña las devoluciones de lo que vendió el anterior");
-  R("datos/exportar.ts", /const SUYO = `\(o\.kind <> 'tickets' or evt_tramo_de_hoy\(.*\$\{\["subtotal_cents", .*"total_cents"\]\.map\(si\).*sum\(case when \$\{SUYO\} then o\.total_cents end\)/, "el archivo del negocio trae lo que valían los boletos del dueño anterior");
+  R("datos/exportar.ts", /const SUYO = `\(not \(select negocio_tuvo_otro_dueno\(\$1\)\) or case when o\.kind = 'tickets' then evt_tramo_de_hoy\(.* else not coalesce\(operacion_de_dueno_anterior\(o\.business_id, o\.id\), false\) end\)`.*\$\{\["subtotal_cents", .*"total_cents"\]\.map\(si\).*sum\(case when \$\{SUYO\} then o\.total_cents end\)/, "el archivo del negocio trae lo que valían las operaciones del dueño anterior");
   const EC = lee(`${L}evt-cambios.ts`);
   if ((EC.match(/await avisarAntesCx\(/g) ?? []).length !== 3) falla(G, `${L}evt-cambios.ts`, 0, "se cancela y el dueño anterior no sabe que sale de su pago (al cancelar y, si se cortó, en el barrido)");
   R("evt-cambios.ts", /r\.idem_key = 'evtcx-' \|\| \$2 \|\| '-' \|\| o\.id and r\.status in \('pending', 'done'\)/, "el aviso de cancelación le dice al dueño anterior un monto que no es lo devuelto");

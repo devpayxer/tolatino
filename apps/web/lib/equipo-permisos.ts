@@ -67,6 +67,21 @@ export async function puedeInvitar(c: PoolClient, a: Acceso, partes: readonly Pa
 export async function ponerPartes(c: PoolClient, miembro: string, partes: readonly Parte[], dicho = true, quien: string | null = null) {
   await c.query(`update business_members set panel_access = $2::text[], invited_by = case when status = 'invited' then coalesce($4::uuid, invited_by) else invited_by end, panel_said_at = case when $3::boolean then now() end, updated_at = now() where id = $1::uuid and kind <> 'owner'`, [miembro, partes, dicho, quien]);
 }
+/* JT · El negocio acaba de pasar a una categoría o especialidad donde «Profesional» no se da: quien lo tenía (o lo traía en su invitación) queda sin él en ese momento. Va después de
+   guardar la categoría, en la misma transacción y con candadoEquipo tomado antes que la fila del negocio. Devuelve los avisos: a cada persona y, al dueño, que elija otro puesto. */
+export async function quitarProfesional(c: PoolClient, negocio: string): Promise<{ uid: string; tpl: string; vars: Record<string, string>; href: string; ref: [string, string] }[]> {
+  const b = (await c.query<{ cat: string; subs: string[] | null; city: string; name: string; dueno: string | null }>(`select category_id as cat, subcategory_ids as subs, city_id as city, name, owner_user_id::text as dueno from businesses where id = $1`, [negocio])).rows[0];
+  if (!b || !clienteReservado(b.cat, b.subs)) return [];
+  const L = (await c.query<{ id: string; uid: string | null; nombre: string; status: string; partes: string[] }>(`select id::text, user_id::text as uid, display_name as nombre, status, panel_access as partes from business_members where business_id = $1 and status in ('active', 'invited') and kind <> 'owner' order by id for update`, [negocio])).rows.filter((m) => soloProfesional(m.partes));
+  for (const m of L) {
+    await ponerPartes(c, m.id, [], false);
+    await c.query(`insert into audit_entries (actor_kind, action, target_kind, target_id, city_id, after, meta) values ('system', 'panel.equipo_permisos', 'business', $1, $2, $3::jsonb, $4::jsonb)`,
+      [negocio, b.city, JSON.stringify({ antes: m.partes, partes: [] }), JSON.stringify({ member: m.id, causa: "cambio_de_categoria" })]);
+  }
+  const ref: [string, string] = ["business", negocio], avisos = L.filter((m) => m.uid && m.status === "active").map((m) => ({ uid: m.uid!, tpl: "equipo_sin_panel", vars: { negocio: b.name, nombre: m.nombre } as Record<string, string>, href: "/cuenta", ref }));
+  if (L.length && b.dueno) avisos.push({ uid: b.dueno, tpl: "biz_equipo_sin_puesto", vars: { negocio: b.name, personas: L.map((m) => m.nombre).join(", ") }, href: `/panel/${negocio}/pagina/equipo`, ref });
+  return avisos;
+}
 /* Al aceptar la invitación: las partes que traía valen solo si quien las dio (quien invitó o quien las cambió después; ponerPartes lo anota) las puede dar HOY. Si no, la persona entra al equipo sin partes y el dueño ve «Falta decir qué puede hacer». */
 export async function partesAlAceptar(c: PoolClient, miembro: string): Promise<string[]> {
   const m = (await c.query<{ negocio: string; invito: string | null; partes: string[] }>(`select business_id as negocio, invited_by::text as invito, panel_access as partes from business_members where id = $1::uuid and kind <> 'owner'`, [miembro])).rows[0];

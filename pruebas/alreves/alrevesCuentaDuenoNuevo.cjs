@@ -28,6 +28,7 @@ const casos = [
   [G, BD, "if (!o.hoy) throw no(", "if (false) throw no("],
   [G, BD, " and evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) and (o.details->>'event_id')", " and (o.details->>'event_id')"],
   [G, "apps/web/lib/datos/exportar.ts", "sum(case when ${SUYO} then o.total_cents end)", "sum(o.total_cents)"],
+  [G, "apps/web/lib/datos/exportar.ts", "else not coalesce(operacion_de_dueno_anterior(o.business_id, o.id), false) end)", "else true end)"],
   [G, "apps/web/lib/evt-cambios.ts", "  await avisarAntesCx(cx).catch(() => undefined);\n", ""],
   [G, "apps/web/lib/evt-cambios.ts", " join refunds r on r.payment_id = p.id and r.idem_key = 'evtcx-' || $2 || '-' || o.id and", " join refunds r on r.payment_id = p.id and"],
   [G, "apps/web/lib/evt-cambios.ts", 'avisar(v.uid, "evt_movido_antes"', 'avisar(v.uid, "evt_movido"'],

@@ -6,12 +6,14 @@
 //   (4) al aceptar una invitación se vuelve a mirar si quien invitó puede dar esas partes hoy.
 // Al revés: pruebas/alreves/alrevesEquipoNadieSeSube.cjs. Lo que pasa de verdad: pruebas/e2e/equipo-que-puede-hacer.cjs.
 //   (5) la cuenta del banco la conecta y la cambia solo el dueño, y solo él ve quién cambió qué (JT);
+//   (8) al cambiar de categoría o de especialidad a una donde «Profesional» no se da, quien lo tenía lo pierde en ese momento;
 //   (6) al cambiar el dueño por cualquier camino, las invitaciones mueren y las partes de los demás quedan vacías (S-71, 1246).
 import { readdirSync, readFileSync } from "node:fs";
 const G = "equipoNadieSeSubeSolo";
 export const NOMBRE = G;
 const P = "apps/web/lib/equipo-partes.ts", R = "apps/web/lib/equipo-permisos.ts", A = "apps/web/app/panel/acciones-equipo.ts", I = "apps/web/lib/equipo-invitacion.ts";
 const u = (t) => t.replace(/\s+/g, " ");
+const archivosTs = (d) => readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.name === "node_modules" || x.name.startsWith(".") ? [] : x.isDirectory() ? archivosTs(`${d}/${x.name}`) : /\.tsx?$/.test(x.name) ? [`${d}/${x.name}`] : []));
 export function equipoNadieSeSubeSolo({ existsSync, falla, sinComent }) {
   for (const f of [P, R, A, I]) if (!existsSync(f)) return falla(G, f, 0, "no existe");
   const p = u(sinComent(P)), r = u(sinComent(R)), a = u(sinComent(A)), i = u(sinComent(I));
@@ -74,4 +76,12 @@ export function equipoNadieSeSubeSolo({ existsSync, falla, sinComent }) {
   if (!u(sinComent("apps/web/lib/equipo-permisos.ts")).includes("if (quedan.length && (await profesionalEspera(c, m.negocio, quedan as Parte[]))) { await ponerPartes(c, miembro, [], false); return []; }")) falla(G, "apps/web/lib/equipo-permisos.ts", 0, "«Profesional» espera donde el cliente es reservado, al aceptar");
   for (const f of ["equipoReenviar", "equipoEnlace"]) if (!accion(f).includes("await sinEspera(c, a, hoy.partes);")) falla(G, A, 0, `«Profesional» espera donde el cliente es reservado, en ${f}`);
   if (!accion("equipoInvitar").includes("const espera = await profesionalEspera(c, a.negocio.id, partes); if (espera) throw new NoToca(espera);")) falla(G, A, 0, "«Profesional» espera donde el cliente es reservado, al invitar");
+  // (8) JT · El negocio pasa a una categoría o especialidad donde no se da: quien lo tenía lo pierde en ese momento, con aviso al dueño
+  const qp = fn(u(sinComent(R)), "export async function quitarProfesional("), NC = "apps/web/lib/negocio-cambios.ts", AN = "apps/web/app/admin/acciones-negocios.ts", an = u(sinComent(AN));
+  pide(qp, R, [["if (!b || !clienteReservado(b.cat, b.subs)) return [];", "al cambiar de categoría se mira si «Profesional» se puede dar ahí"], [/status in \('active', 'invited'\) and kind <> 'owner' order by id for update`, \[negocio\]\)\)\.rows\.filter\(\(m\) => soloProfesional\(m\.partes\)\);/, "quien era Profesional, o lo traía en su invitación, pierde el puesto al cambiar de categoría"],
+    [/for \(const m of L\) \{ await ponerPartes\(c, m\.id, \[\], false\); await c\.query\(`insert into audit_entries/, "perder Profesional queda vacío y en la auditoría"], [/if \(L\.length && b\.dueno\) avisos\.push\(\{ uid: b\.dueno, tpl: "biz_equipo_sin_puesto"/, "el dueño se entera de que tiene que elegir otro puesto"]]);
+  if (!/export async function aplicarCategoria\([^)]*\): Promise<Aplicado> \{ await candadoEquipo\(c, x\.id\);.*?update businesses set category_id = .*?avisos\.push\(\.\.\.\(await quitarProfesional\(c, x\.id\)\)\); return \{ ok: true, avisos,/.test(nc)) falla(G, NC, 0, "cambiar de categoría quita «Profesional» donde no se da, con el candado del equipo");
+  if (!/set subcategory_ids = \$2::text\[\].*?avisos = await EP\.quitarProfesional\(c, b\.id\); return null; \}, E2\([^)]*\), false, \(c\) => EP\.candadoEquipo\(c, id\)\);/.test(an) || !/await primero\?\.\(c\); const b = await negocio\(c, e\.s, id\);/.test(an)) falla(G, AN, 0, "cambiar las especialidades quita «Profesional» donde no se da, con el candado del equipo");
+  const escriben = archivosTs("apps/web").filter((f) => /set (?:category_id = [^`]*, )?subcategory_ids = /.test(u(sinComent(f)))).sort().join();
+  if (escriben !== `${AN},${NC}`) falla(G, NC, 0, `la categoría o las especialidades de un negocio se cambian en otro sitio (${escriben}): ahí también hay que quitar «Profesional»`);
 }

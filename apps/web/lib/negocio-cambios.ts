@@ -1,7 +1,7 @@
 import "server-only";
 import { marcarDerivados } from "./tipo-cambio";
 import type { PoolClient } from "pg";
-import { candadoEquipo } from "./equipo-permisos";
+import { candadoEquipo, quitarProfesional } from "./equipo-permisos";
 import { asegurarTarifa } from "./tarifa";
 
 /* 9n-8 · Cambios sensibles de un NEGOCIO (sensitive_changes mergeBiz · changeCategory · transferOwner, 0019): los pide una persona del
@@ -68,6 +68,7 @@ export async function aplicarFusion(c: PoolClient, x: { queda: string; dup: stri
 /* Cambiar de categoría: cambian sus módulos en la ficha, sus filtros y «lo que importa» en reseñas. Las subcategorías se vacían (el dueño elige
    las de la nueva) y de los filtros quedan solo los que existen en la categoría nueva (o en todas). */
 export async function aplicarCategoria(c: PoolClient, x: { id: string; a: string }): Promise<Aplicado> {
+  await candadoEquipo(c, x.id); // JT · nadie da «Profesional» mientras cambia la categoría; antes que la fila del negocio
   const b = (await c.query<{ name: string; status: string; owner: string | null; cat: string }>(`select name, status, owner_user_id::text as owner, category_id as cat from businesses where id = $1 for update`, [x.id])).rows[0];
   if (!b || !VIVO.includes(b.status)) return { ok: false, msg: "El negocio ya no está activo." };
   if (b.cat === x.a) return { ok: false, msg: "Ya está en esa categoría." };
@@ -79,6 +80,7 @@ export async function aplicarCategoria(c: PoolClient, x: { id: string; a: string
   await asegurarTarifa(c, x.id); // si pasa a Auto u Hogar: su tarifa por hora, la de fábrica (si ya la tuvo, la suya)
   await marcarDerivados(c, x.id); // si ya tuvo la herramienta de esa categoría, el barrido rehace su tarjeta y sus filtros
   const avisos: Aviso[] = b.owner ? [{ uid: b.owner, tpl: "biz_categoria_cambio", vars: { negocio: b.name, categoria: cat.es, categoria_en: cat.en }, href: `/panel/${x.id}`, ref: ["business", x.id] }] : [];
+  avisos.push(...(await quitarProfesional(c, x.id)));
   return { ok: true, avisos, antes: { categoria: cat.antes }, despues: { categoria: cat.es, subcategorias: "las elige el dueño" } };
 }
 

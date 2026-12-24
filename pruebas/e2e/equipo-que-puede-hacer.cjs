@@ -112,7 +112,16 @@ const partes = async (mid) => (await q1(`select array_to_string(array(select unn
     i = await invita('duena', await nueva('cambia'), ['ord']); await q1(`update businesses set category_id = 'NEG-SALUD' where id = $1 returning id`, [N]);
     await P.sesion(u.duena); r = await E.equipoReenviar(N, i.m.id); let en0 = await E.equipoEnlace(N, i.m.id); ok(!r.ok && !en0.ok && !en0.ruta, 'ni se reenvía ni se copia su enlace', [r, en0]);
     r = await EI.aceptarEquipo(u.cambia, i.tel, i.m.code, {}); ok(r.ok && (await partes(i.m.id)) === '', 'la invitación de antes no trae Profesional a un consultorio', r);
-    await q1(`update businesses set category_id = 'NEG-BELL' where id = $1 returning id`, [N]);
+    // JT · El negocio cambia de categoría: quien era Profesional pierde el puesto en ese momento, y el dueño recibe el aviso para que elija otro
+    await q1(`update businesses set category_id = 'NEG-BELL' where id = $1 returning id`, [N]); await da('duena', estela, ['ord']); await da('duena', meche, ['ord', 'msg']);
+    await q1(`update businesses set owner_user_id = $2 where id = $1 returning id`, [N, u.duena]); await da('duena', estela, ['ord']); await da('duena', meche, ['ord', 'msg']); await da('duena', jefa, ['ord', 'team']); const ci = await invita('duena', await nueva('citada'), ['ord']);
+    const cat = async (a, dentro) => { const k = await P.db.connect(); try { await k.query('begin'); const t = await P.accion('lib/negocio-cambios').aplicarCategoria(k, { id: N, a }); if (!t.ok) throw new Error(t.msg); if (dentro) await dentro(); await k.query('commit'); return t; } catch (e) { await k.query('rollback'); throw e; } finally { k.release(); } };
+    let en1; r = await cat('NEG-SALUD', async () => { await P.sesion(u.duena); en1 = E.equipoPermisos(N, pag, ['ord']); await new Promise((x) => setTimeout(x, 400)); }); en1 = await en1;
+    ok((await partes(estela)) === '' && (await partes(ci.m.id)) === '' && !en1.ok && (await partes(pag)) !== 'ord', 'al pasar a Doctores pierde Profesional, y nadie lo da en ese instante', en1);
+    ok((await partes(meche)) === 'msg,ord' && (await partes(jefa)) === 'ord,team', 'los demás puestos siguen');
+    const ad = r.avisos.filter((x) => x.tpl === 'biz_equipo_sin_puesto'); ok(ad.length === 1 && ad[0].uid === u.duena && /Estela/.test(ad[0].vars.personas) && r.avisos.some((x) => x.tpl === 'equipo_sin_panel' && x.uid === u.estela), 'el dueño y la persona se enteran', r.avisos);
+    ok(!!(await q1(`select 1 as x from audit_entries where target_id = $1 and meta->>'member' = $2 and meta->>'causa' = 'cambio_de_categoria' and after->'antes' = '["ord"]'::jsonb`, [N, estela])), 'y queda en la historia de la persona');
+    r = await cat('NEG-BELL'); ok(!r.avisos.some((x) => /equipo/.test(x.tpl)) && (await partes(estela)) === '', 'de vuelta en Belleza no se le quita nada a nadie, ni vuelve solo', r.avisos);
 
     // JT · La cuenta del banco, solo el dueño; con Cobros se ve y se cambia el plan
     const AC = P.accion('app/panel/acciones-cobros'); await da('duena', jefa, ['ord', 'pay', 'team']); await P.sesion(u.jefa);

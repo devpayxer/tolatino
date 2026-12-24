@@ -29,6 +29,7 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 | Lleva Hoy y pedidos y Mensajes (el negocio recibe pedidos, citas, reservaciones o cotizaciones) | Entra a Hoy. Ve Hoy, Clientes y Mensajes. En Hoy ve las vistas de HOY; las de 7 días y la fuerza no. |
 | Abre a mano la dirección de una parte que no lleva | «Sin acceso a esta área», con un botón para volver a lo que sí puede hacer o a su cuenta. El servidor lo decide en cada pantalla y en cada cambio. |
 | Toca una función de Pro y no lleva Cobros y plan | Ve qué es, sin el botón «Ver Pro»: el plan lo decide quien lleva Cobros. |
+| El negocio pasa a una categoría donde «Profesional» no se puede dar | Quien lo tenía pierde ese puesto en ese momento y sigue en el equipo, sin panel. Al dueño le llega «Elige otro puesto en tu equipo» con los nombres, y a la persona también se le avisa. |
 | El negocio cambia de dueño | Nadie más abre el panel hasta que el dueño nuevo lo diga en Equipo › la persona › «Qué puede hacer»; con «Darle lo mismo» le devuelve lo de antes. Sus citas y su ficha siguen. A cada persona se le avisa. |
 | Quieres saber quién le cambió algo a una persona | El dueño lo ve abajo en «Qué puede hacer» › Cambios, con quién y cuándo. |
 | Alguien del equipo tocó «Cerrar por hoy» | A los demás se les dice quién fue. |
@@ -80,6 +81,7 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 | Handles Today and orders and Messages (the business takes orders, bookings, reservations or quotes) | Lands on Today. Sees Today, Clients and Messages. Today shows TODAY’s views; 7-day views and strength do not. |
 | Types the address of a part they do not have | «No access to this area», with a button back to what they can do or to their account. The server decides on every screen and every change. |
 | Opens a Pro feature without Payouts and plan | They see what it is, without the «See Pro» button: the plan is up to whoever has Payouts. |
+| The business moves to a category where “Professional” can't be given | Whoever had it loses that role right then and stays on the team, without the dashboard. The owner gets “Pick another role on your team” with the names, and the person is told too. |
 | The business changes owner | Nobody else opens the dashboard until the new owner sets it in Team › the person › «What they can do»; «Give the same» restores what they had. Their bookings and profile stay. Each person is told. |
 | You want to know who changed something for a person | The owner sees it at the bottom of «What they can do» › Changes, with who and when. |
 | Someone on the team tapped «Close for today» | Everyone else is told who it was. |

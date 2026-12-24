@@ -44,11 +44,12 @@ async function negocio(c: PoolClient, s: Staff, id: string): Promise<B | null> {
     `select id, city_id, status, name, temp_closed_until from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [id, s.cities])).rows[0] ?? null;
 }
 const listo = (id: string) => { revalidatePath(`/admin/negocios/${id}`); revalidatePath("/admin/negocios"); };
-async function hacer(id: string, accion: "editar" | "retirar", motivo: unknown, fn: (c: PoolClient, s: Staff, b: B, m: string) => Promise<string | null>, ok: string, sinMotivo = false): Promise<ResAdm> {
+async function hacer(id: string, accion: "editar" | "retirar", motivo: unknown, fn: (c: PoolClient, s: Staff, b: B, m: string) => Promise<string | null>, ok: string, sinMotivo = false, primero?: (c: PoolClient) => Promise<void>): Promise<ResAdm> {
   const e = await entrar(id, accion, motivo, sinMotivo);
   if ("error" in e) return no(e.error!);
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
+    await primero?.(c); // un candado que va antes que la fila del negocio
     const b = await negocio(c, e.s, id);
     if (!b) return E2("Ese negocio no existe.", "That business does not exist.");
     // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Nada del 360° sobre su propio negocio (su persona es la dueña o es de su equipo con
@@ -224,7 +225,9 @@ export async function editarCampo(id: string, campo: keyof typeof CAMPOS, valor:
    se actualiza solo (el trigger del documento de búsqueda corre en este mismo update). */
 export async function especialidadesCambiar(id: string, subs: string[], motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  return hacer(id, "editar", motivo, async (c, s, b, m) => {
+  const EP = await import("@/lib/equipo-permisos");
+  let avisos: Awaited<ReturnType<typeof EP.quitarProfesional>> = [];
+  const r = await hacer(id, "editar", motivo, async (c, s, b, m) => {
     const x = (await c.query<{ cat: string; subs: string[] }>(`select category_id as cat, subcategory_ids as subs from businesses where id = $1`, [b.id])).rows[0]!;
     const v = await validarEspecialidades(c, x.cat, subs, x.subs);
     if (!v.ok) return E2(v.es, v.en);
@@ -234,8 +237,11 @@ export async function especialidadesCambiar(id: string, subs: string[], motivo: 
     await c.query(`update businesses set subcategory_ids = $2::text[], admin_edits = admin_edits || jsonb_build_object('subcategory_ids', jsonb_build_object('at', now(), 'by', $3::text)) where id = $1`, [b.id, v.ids, s.id]);
     await (await import("@/lib/tipo-cambio")).marcarDerivados(c, b.id); // su tipo sale de sus subcategorías: el barrido rehace su tarjeta y sus filtros (hallazgo C)
     await auditar(c, { actor: s.id, action: "negocio.especialidades", targetKind: "business", targetId: b.id, city: b.city_id, before: { especialidades: antes, ids: x.subs }, after: { especialidades: despues, ids: v.ids }, reason: m });
+    avisos = await EP.quitarProfesional(c, b.id); // JT · si con estas especialidades «Profesional» no se da, quien lo tenía lo pierde ahora
     return null;
-  }, E2("Guardado. La página y Buscar la usan en menos de un minuto.", "Saved. The page and Search use it in under a minute."));
+  }, E2("Guardado. La página y Buscar la usan en menos de un minuto.", "Saved. The page and Search use it in under a minute."), false, (c) => EP.candadoEquipo(c, id));
+  if (r.ok && avisos.length) { const { avisar } = await import("@/lib/avisos"); for (const a of avisos) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined); }
+  return r;
 }
 
 /* Fotos: quitar (nunca la única visible) o restaurar una que quitó el equipo. */

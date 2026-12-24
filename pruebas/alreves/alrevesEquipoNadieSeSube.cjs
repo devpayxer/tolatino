@@ -37,13 +37,23 @@ const casos = [
   [M, "set panel_access = '{}', panel_said_at = null, partes_antes", "set panel_said_at = null, partes_antes", 'quedan vacías las partes'],
   [M, 'insert into audit_entries', 'insert into otra_tabla', 'lo que abría cada quien'],
   [M, 'after update of owner_user_id on businesses', 'after update of name on businesses', 'el disparador del cambio de dueño'],
-  ['apps/web/lib/negocio-cambios.ts', 'await candadoEquipo(c, x.id);', '', 'transferir y unir toman el candado'],
+  ['apps/web/lib/negocio-cambios.ts', 'await candadoEquipo(c, x.id); // S-71', '// S-71', 'transferir y unir toman el candado'],
   ['apps/web/app/admin/acciones-colas.ts', '.candadoEquipo(c, q.business_id!);', '.ponerNada(c, q.business_id!);', 'aprobar un reclamo toma el candado'],
   [R, '? await profesionalEspera(c, a.negocio.id, partes) : null;', '? null : null;', 'reservado, al dar partes'],
   [A, 'await sinEspera(c, a, hoy.partes);\n    if (hoy.envios', 'if (hoy.envios', 'en equipoReenviar'],
   [A, 'await sinEspera(c, a, hoy.partes);\n    ruta =', 'ruta =', 'en equipoEnlace'],
   [R, 'if (quedan.length && (await profesionalEspera(c, m.negocio, quedan as Parte[])))', 'if (false)', 'reservado, al aceptar'],
   [A, 'if (espera) throw new NoToca(espera);', '', 'reservado, al invitar'],
+  // JT · Al cambiar de categoría o de especialidad
+  [R, 'if (!b || !clienteReservado(b.cat, b.subs)) return [];', 'if (b) return [];', 'se mira si «Profesional» se puede dar ahí'],
+  [R, '.rows.filter((m) => soloProfesional(m.partes));', '.rows.filter(() => false);', 'pierde el puesto al cambiar de categoría'],
+  [R, 'for (const m of L) {\n    await ponerPartes(c, m.id, [], false);', 'for (const m of L) {', 'perder Profesional queda vacío'],
+  [R, 'if (L.length && b.dueno) avisos.push(', 'if (!b) avisos.push(', 'tiene que elegir otro puesto'],
+  ['apps/web/lib/negocio-cambios.ts', 'avisos.push(...(await quitarProfesional(c, x.id)));', '', 'cambiar de categoría quita «Profesional»'],
+  ['apps/web/lib/negocio-cambios.ts', 'await candadoEquipo(c, x.id); // JT', '// JT', 'cambiar de categoría quita «Profesional»'],
+  ['apps/web/app/admin/acciones-negocios.ts', 'avisos = await EP.quitarProfesional(c, b.id);', '', 'cambiar las especialidades quita «Profesional»'],
+  ['apps/web/app/admin/acciones-negocios.ts', 'false, (c) => EP.candadoEquipo(c, id));', 'false);', 'cambiar las especialidades quita «Profesional»'],
+  ['apps/web/app/admin/acciones-negocios.ts', 'primero?.(c)', 'null', 'cambiar las especialidades quita «Profesional»'],
 ];
 let bien = 0;
 const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: RZ, stdio: 'pipe' }); return []; } catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); } };

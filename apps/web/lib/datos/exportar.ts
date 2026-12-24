@@ -135,7 +135,7 @@ export function datosDeNegocio(negocio: string): Consulta[] {
   const L = (nombre: string, sql: string, tabla?: string, fuera: string[] = []): Consulta => ({ nombre, sql, args: [negocio], fuera: new Set(fuera), tabla });
   const cliente = `nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), '')`;
   // S-72 (1247) · Los boletos que vendió un dueño anterior salen (hay que recibir a esa gente) sin sus montos: ese dinero no es del de hoy.
-  const SUYO = `(o.kind <> 'tickets' or evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)))`, si = (col: string) => `case when ${SUYO} then o.${col} end as ${col}`;
+  const SUYO = `(not (select negocio_tuvo_otro_dueno($1)) or case when o.kind = 'tickets' then evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) else not coalesce(operacion_de_dueno_anterior(o.business_id, o.id), false) end)`, si = (col: string) => `case when ${SUYO} then o.${col} end as ${col}`;
   return [
     L("negocio", `select id, name, category_id, subcategory_ids, city_id, status, operation, address, phone, whatsapp, email, instagram, facebook, languages, about, founded_year,
                          amenities, payment_modes, modules_on, created_at from businesses where id = $1`),
