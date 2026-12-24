@@ -16,7 +16,7 @@ const casos = [
   [RE, "filter (where q.status = 'done'), 0))", "filter (where q.status in ('done', 'pending')), 0))", 'devuelto de verdad'],
   [RE, 'return v.falta > 0 || v.retenido; };', 'return v.falta > 0; };', 'el depósito retenido'],
   [RE, 'if (y.des && (await sinVolver(c, x.op))) return no(', 'if (false) return no(', 'ya volvió'],
-  [RE, 'const y = await tomarRenta(c, x);\n      if (y.st !== "out") return "no";', 'const y = x;\n      if (y.st !== "out") return "no";', '«Un día más»'],
+  [RE, 'const y = await tomarRenta(c, x);\n      await c.query(`select pg_advisory_xact_lock(hashtext(\'cobro-fuera:renta:', 'const y = x;\n      await c.query(`select pg_advisory_xact_lock(hashtext(\'cobro-fuera:renta:', '«Un día más»'],
   [RE, 'actor: userId, toque: clave } }, c);', 'actor: userId, toque: clave } });', '«Un día más»'],
   [PA, 'if (a.que === "deshacer" && !puedeParte(x.partes, "pay")) return', 'if (false) return', 'pide «Cobros y plan»'],
   [RE, 'const n = ok ? await loCobrado(x.op) : null;', 'const n = ok ? { es: "No se cobró nada.", en: "Nothing was charged." } : null;', 'solo si es verdad'],

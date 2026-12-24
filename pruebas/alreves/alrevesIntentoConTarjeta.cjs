@@ -11,7 +11,8 @@ const casos = [
   [G, I, 'else if (r.definitivo || NADA_SALIO.has(r.codigo)) await cerrar', 'else if (!r.ok) await cerrar'],
   [G, I, 'for (const o of abiertos) if (!(await resolver(o, x.usuario!.id, m))) return espera;', ''],
   [G, I, 'if (!q.ok) return false;', 'if (!q.ok) return true;'],
-  [G, I, 'if (!(await m.soltar(h.id, { monto: h.centavos, persona }))) return false;', 'await m.soltar(h.id, { monto: h.centavos, persona });'],
+  [G, I, 'if (!compras.includes(h.id) && !(await m.soltar(h.id, { monto: h.centavos, persona }))) return false;', 'if (!compras.includes(h.id)) await m.soltar(h.id, { monto: h.centavos, persona });'],
+  [G, I, 'for (const h of vivos) if (!compras.includes(h.id)', 'if (!compras.length) for (const h of vivos) if (!compras.includes(h.id)'], // con una compra anotada, las otras retenciones quedaban vivas en la tarjeta
   [G, I, 'const HORAS_LLAVE = 23;', 'const HORAS_LLAVE = 72;'],
   [G, I, 'meta: { ...f.meta, tl_intencion', 'meta: { ...x.meta, tl_intencion'],
   [G, P, '![401, 403, 409, 429].includes(e.estado)', 'true'],
