@@ -114,7 +114,7 @@ const fila = async (b) => q1(`select status, charges_enabled as c, payouts_enabl
     }
 
     // ── 3 · devolverAlCancelar: la devolución no se pudo ni anotar ──
-    console.log('3 · devolverAlCancelar: la devolución no se puede anotar (otra de ese cobro sigue en camino)');
+    console.log('3 · devolverAlCancelar: otra devolución de ese cobro sigue en camino');
     {
       const c = await cobro(X, 'captured');
       P.devolverPaso = 'red';
@@ -126,12 +126,13 @@ const fila = async (b) => q1(`select status, charges_enabled as c, payouts_enabl
       const llave = `c9b-cx-${RUN}`, antes = P.devueltas.length;
       const o = { id: c.op, pay: 'captured', pid: c.p, amount: 5000, refunded: 0 };
       const r = await cobros.devolverAlCancelar(o, { actorId: null, motivo: 'Prueba sql9b', idem: llave, por: 'business' });
-      ok(r.e === 'fallida' && r.monto === 5000, `«fallida» por lo que faltaba devolver (${r.e}, ${r.monto})`);
+      ok(r.e === 'en_camino' && r.monto === 4000, `«en camino» por lo que faltaba devolver, $40 (${r.e}, ${r.monto})`); // S-95: queda como deuda y vuelve sola
       ok(!(await q1(`select 1 as x from refunds where split_part(idem_key, '~fallida-', 1) = $1`, [llave])) && P.devueltas.length === antes, 'ninguna devolución con esa llave y nada a la pasarela');
       const al = await q1(`select count(*)::int as n, min(amount_cents)::int as amt, min(business_id) as biz, min(detail->>'es') as es, min(detail->>'en') as en from money_alerts where kind = 'refund_stuck' and subject_id = $1`, [`cancelacion:${llave}`]);
-      ok(al.n === 1 && al.amt === 5000 && al.biz === X.b && /no se pudo anotar/.test(al.es) && /could not be recorded/.test(al.en), 'UNA alerta refund_stuck cancelacion:<llave> al equipo de dinero, con el monto y el negocio (ES/EN)');
-      const r2 = await cobros.devolverAlCancelar(o, { actorId: null, motivo: 'Prueba sql9b', idem: llave, por: 'business' });
-      ok(r2.e === 'fallida' && Number((await q1(`select count(*)::int as n from money_alerts where kind = 'refund_stuck' and subject_id = $1`, [`cancelacion:${llave}`])).n) === 1, 'otra vez: la misma alerta (no dos)');
+      const deuda = () => q1(`select count(*)::int as n, min(status) as st from refund_dues where idem_key = $1`, [llave]);
+      let d = await deuda(); ok(al.n === 0 && d.n === 1 && d.st === 'open', 'lo que falta queda escrito como deuda, sin molestar al equipo');
+      const r2 = await cobros.devolverAlCancelar(o, { actorId: null, motivo: 'Prueba sql9b', idem: llave, por: 'business' }); d = await deuda();
+      ok(r2.e === 'en_camino' && r2.monto === 4000 && d.n === 1, 'otra vez: lo mismo y una sola deuda');
       // La otra devolución se cierra por su camino real: no queda nada en camino.
       const rc = await cobros.ejecutarDevolucionPago(pend.id);
       ok(rc.ok && (await q1(`select status from refunds where id = $1::bigint`, [pend.id])).status === 'done' && (await pagoDe(c.p)).ref === 1000, 'la otra devolución se cierra hecha ($10 devueltos): nada queda en camino');
