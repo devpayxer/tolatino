@@ -549,8 +549,16 @@ export async function cobrarLiquidacion(opId: string): Promise<void> {
   const parte = (await db().query<{ n: number }>(`select greatest(0, e.credit_cents - $2::int)::int as n from estimates e where e.operation_id = $1::bigint and e.status = 'answered' and e.visit_min and exists (select 1 from estimate_lines l where l.estimate_id = e.id and l.decision = 'ok' and not l.is_extra) order by e.version desc limit 1`, [opId, tx0.tot])).rows[0]?.n ?? 0;
   const sinImp = (n: number) => (tx0.tot ? Math.round(n * (1 - tx0.tax / (tx0.tot + parte))) : n);
   let cob = 0, lib = 0;
+  const porCobrar = P.reduce((n, p) => n + p.t, 0);
   for (const p of P) {
     if (p.t > 0) {
+      // Seguridad · S-128 · Justo antes de cobrar: con una disputa abierta de esta cita no se cobra. Sigue retenido, el equipo lo sabe (una vez) y el barrido lo vuelve a mirar.
+      if ((await db().query<{ d: boolean }>(`select cita_en_disputa($1::bigint) as d`, [opId])).rows[0]?.d !== false) {
+        await (await import("./dinero-alertas")).alertar("hold_stuck", `disputa:${opId}`, { monto: porCobrar, negocio: p.biz, ciudad: p.city, detalle: {
+          es: `${p.num}: quedan ${money(porCobrar)} por cobrar de lo aprobado y el banco tiene una disputa abierta de esta cita. No se cobró. Se cobra solo cuando el banco conteste, si la retención sigue viva; si vence antes, resuélvelo con el negocio y la persona.`,
+          en: `${p.num}: ${money(porCobrar)} of the approved work is still to be charged and the bank has an open dispute on this booking. Nothing was charged. It charges on its own once the bank answers, if the hold is still alive; if it expires first, sort it out with the business and the person.` } });
+        continue;
+      }
       const fee = Math.min(await comision(db(), "cita", sinImp(p.t)), p.t);
       const r = await pasarela.cobrar(p.pi, p.t, fee);
       if (!r.ok) { await qAcceso({ sistema: "estimados" }, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint`, [p.id, r.codigo ?? "error"]); continue; }
@@ -649,10 +657,11 @@ export async function renovacionRetencion(pago: string): Promise<import("./renov
 export async function repararEstimados(negocio: string): Promise<void> {
   if (soloLectura()) return; // 9n-23 · la vista del equipo (solo lectura) no cobra ni libera nada al mirar: lo hace el barrido de cada minuto
   // 9t9 · Solo lo que el cuerpo hace algo con ello (una con su monto a cobrar todavía «confirmada» no hace nada y ocupaba la tajada para siempre), lo más
-  // viejo primero (antes sin orden), y cada cita por su cuenta (lib/barrido-uno.ts), también la renovación de después.
+  // viejo primero (antes sin orden), y cada cita por su cuenta (lib/barrido-uno.ts), también la renovación de después. S-128 · La que espera a una disputa, ya con su alerta, no ocupa la tajada.
   const L = (await qAcceso<{ op: string; st: string; t: number | null }>({ sistema: "estimados" }, 
     `select p.operation_id::text as op, o.status as st, max(p.capture_target_cents) as t from payments p join operations o on o.id = p.operation_id
-      where p.business_id = $1 and p.status = 'held' and p.kind in ('estimate', 'extra') and ((p.capture_target_cents is not null and o.status = 'done') or o.status in ('cancelled', 'declined', 'expired'))
+      where p.business_id = $1 and p.status = 'held' and p.kind in ('estimate', 'extra') and ((p.capture_target_cents is not null and o.status = 'done'
+               and not (p.capture_target_cents > 0 and cita_en_disputa(o.id) and exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'disputa:' || o.id::text))) or o.status in ('cancelled', 'declined', 'expired'))
       group by p.operation_id, o.status order by min(p.held_at) nulls first, p.operation_id limit 20`, [negocio])).rows;
   const B = new (await import("./barrido-uno")).Fallos(`estimados.reparar ${negocio}`);
   await B.cada(L, (x) => `op ${x.op}`, async (x) => {

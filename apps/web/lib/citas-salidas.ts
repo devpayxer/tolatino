@@ -275,7 +275,7 @@ async function avisarEspera(a: Avisos, numero: string | null) {
    El carro en el taller y la visita empezada no se cierran. Tampoco la que tiene su «No me atendieron» sin resolver (lo cierra lib/citas-no-atendida.ts), ni la que tiene una devolución en
    camino. Con el «No me atendieron» ya contestado o resuelto se cierra sin devolver: ahí nadie calló, y lo que se decidió no se deshace. */
 /* Seguridad · S-112 · El banco está decidiendo sobre un cobro de esta cita: nada se cierra ni se cobra solo hasta que conteste. */
-const DISPUTA_ABIERTA = `cita_en_disputa(o.id)`;
+export const DISPUTA_ABIERTA = `cita_en_disputa(o.id)`;
 /* En una cita «En atención» frena cualquier Ayuda sin contestar, no solo «No me atendieron»: cerrarla sola cobraría lo que se está reclamando. */
 const RECLAMO_ABIERTO = `exists (select 1 from help_requests h where h.operation_id = o.id and (h.reason = 'noatendio' or o.status_detail = 'live')
           and (h.status in ('open', 'escalated') or (h.status = 'answered' and h.reply_at > now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}))))`;
@@ -293,8 +293,8 @@ export const REVISA_EQUIPO = `(${DECIDE_EQUIPO} or o.details #>> '{sm,eq}' is no
 export const EQ_NUEVO = `jsonb_build_object('eq', now(), 'ep', coalesce(o.status_detail, ''))`;
 export const LA_TIENE_EL_EQUIPO = `(o.details #>> '{sm,eq}' is not null and case when coalesce(o.status_detail, '') in ('', 'road') then coalesce(o.details #>> '{sm,ep}', '') in ('', 'road')
           else ${DOM_SQL} and o.status_detail in ('in', 'est', 'work', 'xtra') and o.status_detail = o.details #>> '{sm,ep}' end)`;
-/* El equipo ya dio por resuelta su alerta (después de tenerla): la cita se cierra sin mover dinero. */
-const EQUIPO_RESOLVIO = `exists (select 1 from money_alerts m where m.kind = 'visit_stuck' and m.subject_id = 'cita:' || o.id
+/* El equipo ya dio por resuelta su alerta (después de tenerla): la cita se cierra sin mover dinero. Con una disputa abierta, no (S-128): espera al banco, y el equipo lo sabe (cita-silencio › pasarAlEquipo). */
+export const EQUIPO_RESOLVIO = `exists (select 1 from money_alerts m where m.kind = 'visit_stuck' and m.subject_id = 'cita:' || o.id
           and (select n.action in ('resuelta', 'resuelta_a_mano') and n.at >= (o.details #>> '{sm,eq}')::timestamptz from money_alert_notes n where n.alert_id = m.id order by n.at desc, n.id desc limit 1))`;
 /* Se pregunta (y se puede contestar) desde estos minutos después de terminar su hora. */
 export const PREGUNTA_MIN = 30;
@@ -329,7 +329,7 @@ export async function negocioDiceQueNo(c: Q, opId: string): Promise<boolean> {
 const VENCIO_SIN_MARCAR = `(o.scheduled_at < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}) and ${FIN_SQL} < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}))`;
 const SIN_MARCAR = `o.kind = 'appointment' and o.status = 'confirmed' and o.scheduled_at < now()
         and ((o.status_detail = 'live' and coalesce(o.details->>'rubro', '') in ('', 'salud') and ${VENCIO_SIN_MARCAR} and not ${DISPUTA_ABIERTA} and not exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status = 'held'))
-          or (${LA_TIENE_EL_EQUIPO} and ${EQUIPO_RESOLVIO})
+          or (${LA_TIENE_EL_EQUIPO} and ${EQUIPO_RESOLVIO} and not ${DISPUTA_ABIERTA})
           or (coalesce(o.status_detail, '') in ('', 'road') and o.details #>> '{sm,eq}' is null
             and ((o.details #>> '{sm,p2}' is not null and (o.details #>> '{sm,hasta}')::timestamptz <= now()) or (${RECLAMO_CONTESTADO} and ${VENCIO_SIN_MARCAR}))))
         and ${SIN_OTRO_DUENO}

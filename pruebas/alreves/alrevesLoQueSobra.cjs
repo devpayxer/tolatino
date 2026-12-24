@@ -36,6 +36,13 @@ const casos = [
   ['packages/db/migrations/0629_cita_en_disputa.sql', "\n      or exists (select 1 from payments p where p.operation_id = p_op and cobro_en_disputa(p.id))", '', 'con una disputa abierta'],
   [S, "(h.reason = 'noatendio' or o.status_detail = 'live')", "h.reason = 'noatendio'", 'cualquier Ayuda sin contestar'],
   [L + 'ayuda-cita.ts', 'hogar: ["win", "more", ', 'hogar: ["win", "inseguro", "more", ', 'el negocio lo notaría'],
+  // Seguridad · S-128
+  [E, '.rows[0]?.d !== false) {', '.rows[0]?.d === null) {', 'cobra lo acordado con una disputa abierta'],
+  [E, '`select cita_en_disputa($1::bigint) as d`', '`select $1::bigint is null as d`', 'cobra lo acordado con una disputa abierta'],
+  [S, ' and ${EQUIPO_RESOLVIO} and not ${DISPUTA_ABIERTA})', ' and ${EQUIPO_RESOLVIO})', 'que el equipo ya resolvió se cierra'],
+  [E, " and exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'disputa:' || o.id::text)", '', 'solo cuando el equipo ya tiene su alerta'],
+  [L + 'dinero-alertas.ts', "z.status in ('held', 'released') and z.capture_target_cents > 0", "z.status = 'held' and z.capture_target_cents > 0", 'con la retención vencida y sin cobrar'],
+  [L + 'cita-silencio.ts', "\n        and not exists (select 1 from money_alerts m where m.kind = 'visit_stuck' and m.subject_id = 'disputa:' || o.id)", '', 'espera al banco'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {
