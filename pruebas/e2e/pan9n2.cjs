@@ -61,6 +61,7 @@ const lang = async (p, l) => { await p.context().addCookies([{ name: 'tl_lang', 
     await llenar(d.getByPlaceholder('Ej. Yahaira Cruz'), `Ines Equipo${ID}`);
     await llenar(d.getByPlaceholder('(570) 555-0123'), INV);
     await llenar(d.getByPlaceholder('Ej. Cocina, Delivery, Caja'), 'Caja y mostrador');
+    await clic(d.getByText('Recepción', { exact: true })); // E-2: no se invita sin decir qué puede hacer
     await d.screenshot({ path: OUT + 'pan9n2-1-invitar-1360.png' });
     await clic(d.getByRole('button', { name: /Mandar invitación/ }));
     ok(await espera(() => sql(`select status from business_members where business_id = '${BIZ}' and phone = '+1${INV}'`), 'invited') === 'invited', 'el dueño invita desde Tu página › Equipo');

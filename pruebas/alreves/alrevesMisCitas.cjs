@@ -25,7 +25,7 @@ const casos = [
   [L, 'if (x.nadie) ok = await avisarNadie(', 'if (!x) ok = await avisarNadie(', 'sin que el dueño sepa'],
   [PE, 'return sinRepetir([...new Set(x as Parte[])].sort());', 'return [...new Set(x as Parte[])].sort();', 'salta la espera'],
   [PE, 'x.every((k) => cubre(yo, k))', 'x.every((k) => yo.includes("all") || yo.includes(k))', 'no puede dar «Mis citas»'],
-  [EP, 'partes.filter((k) => k !== "own") : [...partes]', '[...partes] : [...partes]', 'salta la espera'],
+  [EP, 'partes.filter((k) => k !== "own") : partes', '[...partes] : partes', 'salta la espera'],
   [M, "where e.member_id = old.member_id and 'own' = any(e.partes)", 'where false', 'saldría como nueva'],
   [M, 'do update set v = cita_avisos_cola.v + 1', 'do nothing', 'mientras se avisa se pierde'],
   [M, 'after update of status, member_id, scheduled_at on operations', 'after update of status on operations', 'no avisa a quien la atiende'],
