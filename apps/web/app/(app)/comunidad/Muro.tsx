@@ -47,7 +47,7 @@ export function useAccionesPub(es: boolean, tz: string, ui: ComUi, poner: (id: s
   const encuesta = async (p: Pub, i: number) => {
     const r = await correr(() => comEncuesta(p.id, i)); if (!r) return;
     const enc = "encuesta" in r ? r.encuesta : undefined;
-    if (enc) poner(p.id, (x) => ({ ...x, encuesta: enc })); // también si ya se votó desde este aparato: ve los %
+    if (enc) poner(p.id, (x) => ({ ...x, encuesta: enc })); // también si ya se votó desde este aparato: queda bloqueada
     if (!r.ok) fallo(r);
   };
   const guardar = async (p: Pub) => {

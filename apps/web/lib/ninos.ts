@@ -25,7 +25,7 @@ export async function herramientaNinos(negocio: string, c: Q = db()): Promise<He
   if (!b) return null;
   const kind = kindNinosDe(b.tipo, b.ov), cuidado = esCuidado(kind), fv = b.fv ?? [];
   const L = (await c.query<{ status: string; number: string | null; vence: string | null }>(
-    `select case when status = 'valid' and not licencia_vale(id) then 'expired' else status end as status, number, expires_on::text as vence from licenses where business_id = $1 and kind = 'pa_dhs_childcare' and status not in ('withdrawn', 'not_found', 'revoked') order by (status = 'valid' and licencia_vale(id)) desc, (status = 'review') desc, id desc limit 1`, [negocio])).rows[0];
+    `select case when status = 'valid' and not licencia_vale(id) then case when recomprobar then 'review' else 'expired' end else status end as status, number, expires_on::text as vence from licenses where business_id = $1 and kind = 'pa_dhs_childcare' and status not in ('withdrawn', 'not_found', 'revoked') order by (status = 'valid' and licencia_vale(id)) desc, (status = 'review') desc, id desc limit 1`, [negocio])).rows[0];
   const lic: LicNinos = !L ? { estado: "none", numero: null, vence: null } : { estado: L.status === "valid" ? "valid" : L.status === "expired" ? "expired" : "review", numero: L.number, vence: L.vence };
   const bandas = cuidado ? (await c.query<{ id: string; label: Bi; min: number; max: number; libres: number }>(
     `select id::text, label, band_min as min, band_max as max, openings as libres from care_openings where business_id = $1 and removed_at is null order by sort, care_openings.id`, [negocio])).rows : [];

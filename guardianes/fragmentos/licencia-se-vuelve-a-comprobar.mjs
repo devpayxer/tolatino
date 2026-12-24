@@ -29,12 +29,13 @@ export function licenciaSeVuelveAComprobar({ existsSync, falla, sinComent, ultim
     if (!t.includes(`recomprobar = case when $2 = 'valid' and ${up} else recomprobar end`)) falla(G, `${W}/app/admin/${f}`, 0, "la fecha se guarda sin decir si es la del documento o la de volver a comprobar");
   }
   if (!js(CO).includes("`licencia_comprobar_hasta(${l}.city_id)`") || !u(ultimaFn("licencia_comprobar_hasta")).includes("select (fecha_en_ciudad(p_ciudad, now()) + interval '12 months')::date")) falla(G, CO, 0, "el tope ya no son 12 meses en su ciudad");
-  const p3 = js(`${W}/app/admin/N360.tsx`); if ((p3.match(/verificar\(l, true\)/g) ?? []).length !== (p3.match(/!l\.local \? \[verificar\(l, true\)\]/g) ?? []).length) falla(G, `${W}/app/admin/N360.tsx`, 0, "la ficha 360 ofrece «no trae vencimiento» en una de autoridad local: va por su caso en Colas");
+  const p3 = js(`${W}/app/admin/N360.tsx`); if ((p3.match(/verificar\(l, true\)/g) ?? []).length !== (p3.match(/!l\.alcohol && !l\.local \? \[verificar\(l, true\)\]/g) ?? []).length) falla(G, `${W}/app/admin/N360.tsx`, 0, "la ficha 360 ofrece «no trae vencimiento» en una de licor o de autoridad local: va por su caso en Colas");
   // (3)
   const pe = js(`${W}/app/admin/acciones-permisos.ts`), iN = pe.indexOf("if (noVence) return E2(");
   if (iN < 0 || iN > pe.indexOf("update license_kinds set no_vence") || /tipoNoVence\([^)]*\btrue\b/.test(js(`${W}/app/admin/CatalogoPermisos.tsx`))) falla(G, `${W}/app/admin/acciones-permisos.ts`, 0, "un tipo se puede volver a marcar «no vence»");
   // (4)
   const li = js(LI);
+  if (/licencia_vale\(id\) then 'expired'/.test(js(`${W}/lib/ninos.ts`))) falla(G, `${W}/lib/ninos.ts`, 0, "la guardería dice que venció una que solo toca volver a comprobar");
   if (!li.includes('x.status === "sin_fecha" || tocaComprobar({ ...x, recomprobar }) ? { ...x, status: "review" }')) falla(G, LI, 0, "la página pública dice que venció una que solo toca volver a comprobar");
   if (!li.includes('`biz_licencia_${a.otra ? "comprobar_" : ""}${a.marca}`')) falla(G, LI, 0, "los avisos de volver a comprobar dicen que la licencia vence");
   // (5)

@@ -121,6 +121,19 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
   dueno(`insert into chat_messages (thread_id, sender, sender_user_id, body) values (${pro.h}, 'user', '${P}', '${CR}')`);
   x = await contar(() => C.borradorNegocio({ userId: OW }, { negocio: pro.id, hilo: pro.h, lang: 'es' })); ok(x.n === 0 && x.r.ok && /988/.test(x.r.texto) && mios(pro) === 0, 'impuestos: en una crisis, el borrador es la línea del 988 y nadie la manda sola');
 
+  console.log('6b · Sin decir a qué se dedica, y lo escrito antes de cambiar');
+  await q(`update businesses set subcategory_ids = '{}' where id = $1`, [pro.id]);
+  ok((await I.frenoMensajes(pro.id, true)) === 'abogados' && !(await R.sugerirDisponible(pro.id)), 'Profesionales sin subcategoría: ni el borrador');
+  x = await contar(() => C.borradorNegocio({ userId: OW }, { negocio: pro.id, hilo: pro.h, lang: 'es' })); ok(x.n === 0 && !x.r.ok, 'y no toca el modelo');
+  await q(`update businesses set subcategory_ids = '{NEG-PRO-20}' where id = $1`, [pro.id]);
+  x = await contar(() => C.borradorNegocio({ userId: OW }, { negocio: pro.id, hilo: pro.h, lang: 'es' })); ok(x.n === 0 && !x.r.ok, 'al elegirla se permite el borrador, pero lo escrito antes no va al modelo');
+  dueno(`insert into chat_messages (thread_id, sender, sender_user_id, body) values (${pro.h}, 'user', '${P}', 'hola, ¿abren mañana?')`);
+  x = await contar(() => C.borradorNegocio({ userId: OW }, { negocio: pro.id, hilo: pro.h, lang: 'es' })); ok(x.n === 1 && x.r.ok, 'lo escrito después, sí');
+  { const c0 = dueno(`select compa_mensajes_desde from businesses where id = '${pro.id}'`); await q(`update businesses set subcategory_ids = subcategory_ids || '{NEG-PRO-21}' where id = $1`, [pro.id]); ok(dueno(`select compa_mensajes_desde from businesses where id = '${pro.id}'`) === c0, 'sumar otra no corta el historial'); }
+  await q(`update businesses set category_id = 'NEG-BELL', subcategory_ids = '{}' where id = $1`, [med.id]); espera(med);
+  x = await contar(() => C.turnoAuto(med.h)); ok(x.n === 0 && mios(med) === 0, `el consultorio que pasa a otra categoría: lo que esperaba de antes no va al modelo (${JSON.stringify(x.r)})`);
+  await q(`update businesses set category_id = 'NEG-SALUD' where id = $1`, [med.id]);
+
   console.log('7 · La línea fija del chat del cliente');
   const MS = cargarApp('apps/web/lib/mensajes.ts', { ...STUBS, 'apps/web/lib/compa/respuesta-auto.ts': R });
   for (const [b, si] of [[med, true], [abo, true], [pro, true], [rest, false]]) ok((await MS.conversacionCliente(P, b.id)).emergencia === si, `${b.id.split('-').pop()}: ${si ? 'con' : 'sin'} la línea`);

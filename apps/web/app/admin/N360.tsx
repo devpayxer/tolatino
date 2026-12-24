@@ -194,7 +194,7 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
   ] : [
     ...(!l.local ? [verificar(l)]
       : l.caso ? [{ label: E2("Ver en Colas", "See in Queues"), variant: "secondary", onClick: () => router.push(`/admin/colas?cola=lic&caso=${l.caso}`) }] : []),
-    ...(!l.local ? [verificar(l, true)] : []),
+    ...(!l.alcohol && !l.local ? [verificar(l, true)] : []),
     ...(l.status === "review" ? [{ label: E2("No se pudo", "Couldn’t verify"), variant: "secondary", onClick: () => setConf({ titulo: E2(`No se pudo verificar: ${l.title.es}`, `Couldn’t verify: ${bi(l.title)}`), peligro: true, nota: "interna", hacer: (m) => licencia(n.id, l.id, "not_found", m, l.visto) }) }] : []),
   ];
   const diaLic = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(E2("es-US", "en-US"), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });

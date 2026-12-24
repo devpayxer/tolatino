@@ -86,7 +86,7 @@ export async function novedadesFicha(negocio: string, userId: string | null) {
   const posts: Post[] = r.rows.map((x) => ({
     id: x.id, kind: x.kind, title: x.title, body: x.body, fotos: x.fotos, h: Math.max(0, x.h), pinned: x.pinned, ends: x.ends, link: x.link_kind, url: x.url, was: x.was, now: x.now, aviso: x.aviso,
     item: x.item_id && x.item_name ? { id: x.item_id, name: x.item_name, ph: x.item_ph, cents: x.item_cents ?? 0, peso: x.item_peso, k: x.item_shop ? (b.cat === "NEG-MERC" ? "merc" : "tienda") : "plato" } : null, evento: x.ev, vacante: x.vac, cupon: x.cup ?? null,
-    poll: x.poll ? { opts: x.poll.map((l, i) => ({ l, n: x.poll_n[i] ?? 0 })), mine: x.poll_mine, aparato: x.poll_mine == null && x.poll_ap, total: x.poll_n.reduce((a, n) => a + n, 0), closesH: x.closes_h } : null,
+    poll: x.poll ? { opts: x.poll.map((l, i) => ({ l, n: x.poll_mine != null ? x.poll_n[i] ?? 0 : 0 })) /* antes de votar no salen del servidor */, mine: x.poll_mine, aparato: x.poll_mine == null && x.poll_ap, total: x.poll_n.reduce((a, n) => a + n, 0), closesH: x.closes_h } : null,
     score: x.score, myVote: x.my_vote, saved: x.saved, hoy: enHoy.get(x.id) ?? null,
     cm: cms.filter((c) => c.post === x.id).map((c) => { const name = nombreCorto(c.first_name, c.last_name); return { id: c.id, name, ini: name.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase(), h: Math.max(0, c.h), body: c.body, lang: c.lang, up: c.up, mine: c.mine, reply: c.reply, propio: c.propio }; }),
   }));

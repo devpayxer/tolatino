@@ -112,9 +112,9 @@ async function propios(ids: string[], viewer: string) {
 }
 
 /* La encuesta como la ve quien mira (prototipo: show = voted || closed): los votos y los % (los calcula el servidor) solo después
-   de votar (o si ya se votó desde su aparato) o al cerrar; antes no salen del servidor. */
+   de votar o al cerrar; antes no salen del servidor. Si ya se votó desde su aparato con otra cuenta tampoco: con pocos votos dirían qué votó esa persona. */
 export function encuesta(opts: string[], conteo: number[], mio: number | null, cierra: string, cerrada: boolean, aparato = false): NonNullable<Pub["encuesta"]> {
-  const ver = mio != null || cerrada || aparato, n = opts.map((_, i) => (ver ? conteo[i] ?? 0 : 0)), pc = porcentajes(n);
+  const ver = mio != null || cerrada, n = opts.map((_, i) => (ver ? conteo[i] ?? 0 : 0)), pc = porcentajes(n);
   return { opts: opts.map((l, i) => ({ l, n: n[i]!, pc: pc[i]! })), mio, total: ver ? n.reduce((a, x) => a + x, 0) : 0, cierra, cerrada, ver, aparato };
 }
 

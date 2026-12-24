@@ -12,7 +12,7 @@ import { contextoNegocio, TEMAS, type ContextoNegocio, type Tema } from "./conte
 import { contextoPanel, seccionPedida } from "./contexto-panel";
 import { contextoVecino, type ContextoVecino, type OpRef } from "./contexto-vecino";
 import { opVecino, razonesDe, type RazonK } from "./hoja";
-import { disponible, hiloApagado, frenoMensajes, TXT_FRENO } from "./interruptores";
+import { disponible, hiloApagado, DESDE_COMPA_SQL, frenoMensajes, TXT_FRENO } from "./interruptores";
 import { ErrorModelo, ESQUEMA_COPILOTO, modelo, motorActivo, type Canal, type Lang, type MensajeModelo, type Motor, type Salida, type TrozoModelo, type Uso } from "./modelo";
 import { borradorCopilotoConReglas, ordenConReferencia, responderAutoConReglas, responderConReglas, responderPanelConReglas, soloReferencia, verboPreguntado, type OpCtx } from "./modelo-reglas";
 import { pasarAPersona, type Motivo } from "./persona";
@@ -784,7 +784,7 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
   // Lo que el cliente escribió y nadie contestó todavía (lo del negocio o una respuesta automática cierra la tanda).
   // 9t · Un mensaje que es solo la foto llega como «[foto]»: El Compa no ve fotos (y un texto vacío no se le manda al modelo).
   const M =(await qAcceso<{ id: string; sender: string; body: string; compa: boolean }>({ sistema: "compa-auto" }, 
-    `select x.id::text as id, x.sender, case when x.body = '' and x.media_id is not null then '[foto]' else x.body end as body, x.compa from (select * from chat_messages where thread_id = $1 and hidden_at is null order by id desc limit 10) x order by x.id`, [t.id])).rows;
+    `select x.id::text as id, x.sender, case when x.body = '' and x.media_id is not null then '[foto]' else x.body end as body, x.compa from (select * from chat_messages m where m.thread_id = $1 and m.hidden_at is null and ${DESDE_COMPA_SQL("m")} order by m.id desc limit 10) x order by x.id`, [t.id])).rows;
   const iUlt = M.map((m) => m.sender !== "user").lastIndexOf(true), pendientes = M.slice(iUlt + 1).filter((m) => m.sender === "user");
   if (!pendientes.length) { await qAcceso({ sistema: "compa-auto" }, `update chat_threads set compa_pending_until = null where id = $1`, [t.id]); return "nada"; }
   const hasta = pendientes[pendientes.length - 1]!.id;
@@ -995,7 +995,7 @@ export async function borradorNegocio(q: { userId: string }, x: { negocio: strin
   const freno = await frenoMensajes(negocio, true);
   if (freno) return { ok: false, msg: TXT_FRENO[freno] };
   const M = (await qAcceso<{ sender: string; body: string }>({ negocio },
-    `select sender, case when body = '' and media_id is not null then '[foto]' else body end as body from (select * from chat_messages where thread_id = $1 and hidden_at is null and sender in ('user', 'business', 'auto') order by id desc limit 10) x order by id`, [b.hilo])).rows;
+    `select sender, case when body = '' and media_id is not null then '[foto]' else body end as body from (select * from chat_messages m where m.thread_id = $1 and m.hidden_at is null and m.sender in ('user', 'business', 'auto') and ${DESDE_COMPA_SQL("m")} order by m.id desc limit 10) x order by id`, [b.hilo])).rows;
   // Lo que va al modelo termina en el último mensaje del cliente (es lo que se contesta).
   const iUser = M.map((m) => m.sender === "user").lastIndexOf(true), ult = iUser >= 0 ? M[iUser] : undefined;
   if (!ult) return { ok: false, msg: { es: "Todavía no hay un mensaje del cliente para contestar.", en: "There is no client message to answer yet." } };

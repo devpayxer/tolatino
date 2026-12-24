@@ -27,8 +27,8 @@ const MSG = /^Ya se votó desde este teléfono\. En una encuesta cuenta un voto 
   const NEG = (await q1(`select b.id from businesses b join business_stats_cache s on s.business_id = b.id where b.status = 'active' and s.plan = 'pro' and 'nov' = any(b.modules_on) and not (b.modules_off ? 'nov') order by b.id limit 1`)).id;
   const nov = async (n) => (await q1(`insert into business_posts (business_id, city_id, kind, title, body, link_kind, poll, status, publish_at) select id, city_id, 'encuesta', $2, '', 'none', array['Sí','No'], 'live', now() from businesses where id = $1 returning id::text`, [NEG, `Encuesta ${n} ${RUN}`])).id;
   const LADOS = [
-    { n: 'Comunidad', t: 'com_poll_votes', nueva: enc, vota: (u, p, o, dev = null) => H.votarEncuesta(u, p, o, dev, 'hzl'), lee: async (u, p) => { const e = (await CO.publicacion(p, u)).pub.encuesta; return { ap: e.aparato, mio: e.mio, ver: e.ver, total: e.total }; } },
-    { n: 'Novedades', t: 'post_poll_votes', nueva: nov, vota: (u, p, o, dev = null) => N.votarEncuesta(u, p, o, dev), lee: async (u, p) => { const e = (await N.novedadesFicha(NEG, u)).posts.find((x) => x.id === p).poll; return { ap: e.aparato, mio: e.mine, ver: e.aparato || e.mine != null, total: e.total }; } }];
+    { n: 'Comunidad', t: 'com_poll_votes', nueva: enc, vota: (u, p, o, dev = null) => H.votarEncuesta(u, p, o, dev, 'hzl'), lee: async (u, p) => { const e = (await CO.publicacion(p, u)).pub.encuesta; return { ap: e.aparato, mio: e.mio, ver: e.ver, total: e.total, suma: e.opts.reduce((a, o) => a + o.n, 0) }; } },
+    { n: 'Novedades', t: 'post_poll_votes', nueva: nov, vota: (u, p, o, dev = null) => N.votarEncuesta(u, p, o, dev), lee: async (u, p) => { const e = (await N.novedadesFicha(NEG, u)).posts.find((x) => x.id === p).poll; return { ap: e.aparato, mio: e.mine, ver: e.mine != null, suma: e.opts.reduce((a, o) => a + o.n, 0), total: e.total }; } }];
   for (const S of LADOS) {
     console.log(S.n);
     const cuantos = async (p) => (await q1(`select count(*)::int n from ${S.t} where post_id = $1::bigint`, [p])).n;
@@ -36,7 +36,7 @@ const MSG = /^Ya se votó desde este teléfono\. En una encuesta cuenta un voto 
     let r = await S.vota(A, p, 0); ok(r.ok && await cuantos(p) === 1, 'la primera cuenta del aparato vota', r);
     r = await S.vota(B, p, 1); ok(!r.ok && MSG.test(r.msg.es) && /one vote per device/.test(r.msg.en) && await cuantos(p) === 1, 'la segunda no, y se le dice en ES y EN', r);
     ok(!JSON.stringify(r).includes(A) && !JSON.stringify(r).includes('Voto'), 'sin decir quién votó');
-    x = await S.lee(B, p); ok(x.ap && x.ver && x.mio === null && x.total === 1, 've los resultados como quien ya votó, sin marcar una opción', x);
+    x = await S.lee(B, p); ok(x.ap && !x.ver && x.mio === null && x.suma === 0, 'y no recibe los conteos: con un solo voto dirían qué votó la otra cuenta', x);
     r = await S.vota(A, p, 1); ok(!r.ok && /^Ya votaste/.test(r.msg.es), 'quien votó oye que ya votó: su voto no se cambia', r); x = await S.lee(A, p); ok(!x.ap && x.mio === 0, 'y lee el suyo', x);
     r = await S.vota(E, p, 1, tel); ok(!r.ok && MSG.test(r.msg.es), 'una cuenta sin sesión de ese aparato, si la petición viene de él, tampoco', r);
     r = await S.vota(C, p, 1, otro); ok(r.ok && await cuantos(p) === 2, 'desde otro aparato sí', r);

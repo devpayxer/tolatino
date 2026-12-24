@@ -428,8 +428,8 @@ export async function meSirvio(userId: string, postId: string, commentId: string
   return { ok: true, mejor: r.mejor };
 }
 
-/* Encuesta: un voto por persona y por aparato, no se cambia; abierta hasta su cierre (la base también lo impone). Devuelve los % del servidor; a quien ya no puede votar porque se votó desde su
-   aparato (lib/voto-aparato.ts), también: los ve como quien ya votó. */
+/* Encuesta: un voto por persona y por aparato, no se cambia; abierta hasta su cierre (la base también lo impone). Devuelve los % del servidor. A quien ya no puede votar porque se votó desde su
+   aparato (lib/voto-aparato.ts), no: los ve al cerrar, porque con pocos votos dirían qué votó la otra persona. */
 type VotoEnc = { ok: true; encuesta: NonNullable<Pub["encuesta"]> } | (Extract<Res, { ok: false }> & { encuesta?: NonNullable<Pub["encuesta"]> });
 export async function votarEncuesta(userId: string, id: string, opt: number, device: string | null, donde: string | null): Promise<VotoEnc> {
   if (!ID.test(id) || !Number.isInteger(opt) || opt < 0 || opt > 3) return no("Esa encuesta ya no está.", "That poll is gone.");

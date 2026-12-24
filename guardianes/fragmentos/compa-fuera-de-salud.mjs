@@ -25,7 +25,8 @@ export function compaFueraDeSalud({ falla }) {
   for (const n of ["01", "02", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13"]) if (!lista.includes(`"NEG-PRO-${n}"`)) mal(F.I, `SIN_COMPA_EN_MENSAJES lleva los abogados y la ayuda de inmigración (falta NEG-PRO-${n})`);
   if (!/export const COMPA_SOLO_BORRADOR = \["NEG-PRO"\]/.test(T.I)) mal(F.I, "COMPA_SOLO_BORRADOR lleva Profesionales entero (NEG-PRO)");
   if (!/category_id = any \(\$\{sin\}::text\[\]\) then 'salud'/.test(T.I) || !/category_id = any \(\$\{solo\}::text\[\]\) then 'profesionales'/.test(T.I)) mal(F.I, "casoSql() lee la categoría del negocio en la base");
-  if (!/subcategory_ids && \$\{sin\}::text\[\] then 'abogados'/.test(T.I)) mal(F.I, "casoSql() mira TODAS las subcategorías del negocio, no solo la principal");
+  if (!T.I.includes("or (${b}.category_id = any (${solo}::text[]) and cardinality(${b}.subcategory_ids) = 0) then 'abogados'")) mal(F.I, "un negocio de Profesionales sin subcategoría cuenta como abogado: todavía no dice a qué se dedica");
+  if (!/subcategory_ids && \$\{sin\}::text\[\] or /.test(T.I)) mal(F.I, "casoSql() mira TODAS las subcategorías del negocio, no solo la principal");
   const fm = cuerpo(T.I, "frenoMensajes");
   if (!/\$\{casoSql\("b", "\$2", "\$3"\)\} as caso from businesses b where b\.id = \$1`, \[String\(negocio \?\? ""\), SIN_COMPA_EN_MENSAJES, COMPA_SOLO_BORRADOR\]/.test(fm)) mal(F.I, "frenoMensajes() pregunta a la base con las dos listas");
   if (!fm.includes('return borrador && caso === "profesionales" ? null : caso;')) mal(F.I, "el borrador solo se permite en el resto de Profesionales, nunca en Doctores ni abogados");
@@ -50,9 +51,13 @@ export function compaFueraDeSalud({ falla }) {
   if (!/if \(c\.emergencia\) B\.unshift\(/.test(T.H) || !T.H.includes('role="note"') || !T.H.includes('className="sticky ') || !T.H.includes('E2("Emergencia: 911. Crisis emocional: 988.", "Emergency: 911. Emotional crisis: 988.")')) mal(F.H, "el chat lleva la línea fija del 911 y el 988 (ES y EN), pegada arriba");
   if (!/if \(a\.caso\) \{/.test(T.P)) mal(F.P, "el panel del consultorio dice que El Compa no lee ni contesta esos mensajes");
   if (!/if \(a\.caso\) return \[/.test(T.N)) mal(F.N, "el Super Admin ve que están apagadas en Doctores y Medicina");
+  // Lo escrito antes de cambiar a qué se dedica no va al modelo, y ninguna función nueva de conversacion.ts lee los mensajes para él por su cuenta.
+  if (!T.I.includes("${m}.created_at >= coalesce((select b.compa_mensajes_desde from businesses b")) mal(F.I, "DESDE_COMPA_SQL() corta en businesses.compa_mensajes_desde");
+  const lecturas = [...T.C.matchAll(/select \* from chat_messages[^`]*/g)].map((x) => x[0]);
+  if (lecturas.length !== 2 || lecturas.some((x) => !x.includes('${DESDE_COMPA_SQL("m")}'))) mal(F.C, "las dos lecturas de mensajes que van al modelo llevan DESDE_COMPA_SQL (y no hay más)");
   for (const f of [...archivos("apps/web/lib"), ...archivos("apps/web/app")]) {
     if (SABIDOS.has(f)) continue;
     const t = sinCom(readFileSync(f, "utf8"));
-    if (/\bchat_messages\b/.test(t) && /\bmodelo\((?:motor|motorActivo\(\))/.test(t)) mal(f, "lee los mensajes con un negocio y habla con el modelo: pasa por lib/compa/conversacion.ts, que deja fuera a los consultorios");
+    if (/\bchat_messages\b/.test(t) && /\bmodelo\(/.test(t)) mal(f, "lee los mensajes con un negocio y habla con el modelo: pasa por lib/compa/conversacion.ts, que deja fuera a los consultorios");
   }
 }

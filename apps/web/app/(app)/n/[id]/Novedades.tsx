@@ -122,13 +122,13 @@ export function NovTab({ v, logo, sesion, es, onItem, onHoras }: { v: NovedadesF
       );
     }
     if (p.kind === "encuesta" && p.poll) {
-      const P = p.poll, voto = P.mine != null || P.aparato, tot = P.total;
+      const P = p.poll, voto = P.mine != null, tot = P.total;
       return (
         <div className="mt-3 flex flex-col gap-1.5">
           {P.opts.map((o, j) => {
             const pc = tot ? Math.round((100 * o.n) / tot) : 0, on = P.mine === j;
             return (
-              <button key={j} type="button" disabled={voto} onClick={() => hacer(() => novEncuesta(p.id, j))} className="relative box-border flex min-h-[46px] items-center gap-2.5 overflow-hidden rounded-xl bg-paper px-3.5 py-3 text-left">
+              <button key={j} type="button" disabled={voto || P.aparato} onClick={() => hacer(() => novEncuesta(p.id, j))} className="relative box-border flex min-h-[46px] items-center gap-2.5 overflow-hidden rounded-xl bg-paper px-3.5 py-3 text-left">
                 <span className="absolute inset-y-0 left-0 transition-[width] duration-[400ms]" style={{ width: voto ? `${pc}%` : "0%", background: on ? "rgba(75,55,245,.14)" : "rgba(11,14,18,.05)" }} />
                 <span className={`relative min-w-0 flex-1 text-[13.5px] leading-[1.3] ${on ? "font-extrabold" : "font-bold"}`}>{o.l}</span>
                 {voto && <span className="relative font-display text-[13px] font-bold tracking-[-0.02em]">{pc}%</span>}

@@ -30,7 +30,7 @@ buscadores. Versión: 16 dic 2026. Audiencia: vecino. Tema: comunidad._
 - **«Me sirvió»** (solo en preguntas y solo quien preguntó): marcas el comentario que te sirvió. La pregunta queda **RESUELTA**
   y esa respuesta sale arriba. Si después otra te sirvió más, en el menú (⌄) de ese comentario está **«Esta me sirvió más»**:
   siempre hay una sola.
-- **Encuestas:** votas una opción y ves los **%** (antes de votar no se ven). Tu voto no se cambia. Cuenta **un voto por aparato**: si otra cuenta ya votó desde el mismo teléfono, ves los % y no votas. Al cerrar, todos ven el
+- **Encuestas:** votas una opción y ves los **%** (antes de votar no se ven). Tu voto no se cambia. Cuenta **un voto por aparato**: si otra cuenta ya votó desde el mismo teléfono, no votas, y ves los % cuando cierre. Al cerrar, todos ven el
   resultado y quien la publicó y quienes votaron reciben un aviso con el resultado (una sola vez).
 - **Tu comentario:** en su menú (**…**):
   - **Editar comentario:** el texto pasa a la caja con la franja «Editando · ✕»; al guardar sale «Cambios guardados.» y el comentario queda
@@ -76,7 +76,7 @@ Nunca te avisamos de lo tuyo, y nunca de alguien con quien hay un bloqueo (en cu
 | Dos vecinos votan al mismo tiempo | Cuentan los dos, exacto. |
 | Votas una encuesta cerrada | «Esta encuesta ya cerró.» |
 | Votas dos veces la encuesta | «Ya votaste: tu voto no se cambia.» |
-| Otra cuenta ya votó en la encuesta desde tu mismo teléfono | «Ya se votó desde este teléfono. En una encuesta cuenta un voto por aparato.» Ves los %, sin decirte quién votó ni qué. |
+| Otra cuenta ya votó en la encuesta desde tu mismo teléfono | «Ya se votó desde este teléfono. En una encuesta cuenta un voto por aparato.» Los % se ven al cerrar. No se dice quién votó ni qué. |
 | Hay un bloqueo entre tú y quien publicó o comentó | No ves lo suyo ni él lo tuyo; no puedes comentar, votar ni responder ahí. |
 | Tu cuenta está silenciada | Lees todo; comentar dice hasta cuándo y por qué. |
 | Más de 100 comentarios en 24 horas (50 si la cuenta es de hoy) | «Llegaste a … comentarios en 24 horas.» Los borrados cuentan. |
@@ -129,7 +129,7 @@ publicaciones y To'Latino lo ajusta en Configuración). Después, puedes borrarl
 - **"Helped me"** (only on questions and only the person who asked): you mark the comment that helped you. The question becomes **RESOLVED** and
   that answer goes to the top. If another one helps you more later, in that comment's menu (⌄) there is **"This one helped me more"**: there is
   always only one.
-- **Polls:** you vote for one option and see the **%** (before voting they are not visible). Your vote cannot be changed. It counts **one vote per device**: if another account already voted from the same phone, you see the % and do not vote. When it closes, everyone
+- **Polls:** you vote for one option and see the **%** (before voting they are not visible). Your vote cannot be changed. It counts **one vote per device**: if another account already voted from the same phone, you do not vote, and you see the % once it closes. When it closes, everyone
   sees the result, and the person who posted it and those who voted get a notice with the result (only once).
 - **Your comment:** in its menu (**…**):
   - **Edit comment:** the text goes into the box with the strip "Editing · ✕"; when you save it says "Changes saved." and the comment keeps an
@@ -176,7 +176,7 @@ We never notify you about your own content, and never about someone you have a b
 | Two neighbors vote at the same time | Both count, exactly. |
 | You vote on a closed poll | "This poll has already closed." |
 | You vote twice on the poll | "You already voted: your vote cannot be changed." |
-| Another account already voted on the poll from your same phone | "Someone already voted from this phone. A poll counts one vote per device." You see the %, without being told who voted or for what. |
+| Another account already voted on the poll from your same phone | "Someone already voted from this phone. A poll counts one vote per device." The % shows once it closes. You are not told who voted or for what. |
 | There is a block between you and whoever posted or commented | You do not see theirs and they do not see yours; you cannot comment, vote or reply there. |
 | Your account is muted | You read everything; commenting tells you until when and why. |
 | More than 100 comments in 24 hours (50 if the account is from today) | "You reached … comments in 24 hours." Deleted ones count. |

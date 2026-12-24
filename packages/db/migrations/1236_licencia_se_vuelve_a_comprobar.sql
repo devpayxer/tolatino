@@ -7,6 +7,7 @@
 --   · Avisos biz_licencia_comprobar_30, _7, _1 y _vencida: los mismos momentos, con «se vuelve a comprobar».
 -- compatible: una columna con valor de fábrica, tres funciones y dos disparadores nuevos. Las licencias de antes siguen como están. La app anterior solo pierde el interruptor «no vence».
 -- Vuelta atrás: drop trigger licenses_vencimiento_recomprobar on licenses; drop trigger license_kinds_todas_con_fecha on license_kinds. La columna se queda.
+--   La app anterior no la escribe: al volver a ella, `update licenses set recomprobar = false` y después el drop, para que una fecha real no choque con el tope.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '2min';

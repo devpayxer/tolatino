@@ -2,7 +2,7 @@
 //   (1) quién comparte aparato lo decide pts_mismo_dispositivo, la regla de los puntos: no hay otra;
 //   (2) la pregunta va con el candado de esa encuesta, en la transacción del voto y antes de escribirlo; ningún otro sitio de la app escribe un voto de encuesta;
 //   (3) el aparato sale de la petición (cookie del servidor), no de la pantalla;
-//   (4) quien ya no puede votar ve los resultados como quien ya votó, y el mensaje no dice quién ni qué.
+//   (4) quien ya no puede votar no ve los resultados hasta que cierre (con pocos votos dirían qué votó la otra persona), y el mensaje no dice quién ni qué.
 // Al revés: pruebas/alreves/alrevesVotoAparatoLicencia.cjs. Prueba: pruebas/e2e/encuesta-un-voto.cjs.
 const G = "unVotoPorAparato";
 export const NOMBRE = G;
@@ -20,5 +20,5 @@ export function unVotoPorAparato({ codigo, existsSync, falla, sinComent }) {
   }
   for (const f of codigo) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== H && f !== N && /insert into (?:com|post)_poll_votes/.test(sinComent(f))) falla(G, f, 0, "un voto de encuesta se escribe fuera de votarEncuesta");
   for (const [f, t] of [[`${AP}/comunidad/acciones.ts`, "Number(opt), await dispositivo(true), await dondeEsta(q.u))"], [`${AP}/n/[id]/acciones-novedades.ts`, "Number(opt), await dispositivo(true))"]]) if (!js(f).includes(t)) falla(G, f, 0, "el voto ya no lleva el aparato de la petición");
-  if (!js(C).includes('from com_poll_votes va where va.post_id = x.id and ${DE_SU_APARATO_SQL(') || !js(C).includes("mio != null || cerrada || aparato") || !js(N).includes('from post_poll_votes va where va.post_id = p.id and ${DE_SU_APARATO_SQL(')) falla(G, C, 0, "quien ya no puede votar no ve los resultados como quien ya votó");
+  if (!js(C).includes('from com_poll_votes va where va.post_id = x.id and ${DE_SU_APARATO_SQL(') || !js(C).includes("const ver = mio != null || cerrada, n") || !js(N).includes("n: x.poll_mine != null ? x.poll_n[i] ?? 0 : 0") || !js(N).includes('from post_poll_votes va where va.post_id = p.id and ${DE_SU_APARATO_SQL(')) falla(G, C, 0, "los resultados salen antes de votar: a otra cuenta del mismo aparato le dirían qué se votó");
 }

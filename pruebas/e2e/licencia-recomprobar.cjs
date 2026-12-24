@@ -70,6 +70,14 @@ const ADM = { ...ST, 'apps/web/lib/admin.ts': { staff: async () => s0(), auditar
   c = await abre(a); r = await AC.decidirLicencia(c, 'valid', '', { visto: await visto(a) }); ok(!r.ok, 'sin fecha nueva no se da por buena', r);
   r = await AC.decidirLicencia(c, 'expired', 'Dice que venció', { visto: await visto(a) }); ok(r.ok && !COMUN.tocaComprobar(await mia('licenciasPanel')) && (await mia('licenciasDe')).status === 'expired', 'si el equipo la marca vencida, sí dice vencida', r);
 
+  { const G = `licn-${RUN}`, NI = cargarApp('apps/web/lib/ninos.ts', ST);
+    await q(`insert into businesses (id, city_id, category_id, name, address, geo, status, origin) select $1, 'hzl', 'NEG-NINOS', $2, address, geo, 'active', origin from businesses where id = $3`, [G, `Licn ${RUN}`, B]);
+    const g = (await q1(`insert into licenses (business_id, city_id, kind, title, status, source, number) values ($1, 'hzl', 'pa_dhs_childcare', '{"es":"L","en":"L"}', 'review', 'panel', 'G-1') returning id::text`, [G])).id;
+    for (const [otra, sale] of [[true, 'review'], [false, 'expired']]) {
+      await q(`update licenses set status = 'valid', checked_at = now(), expires_on = $2::date, recomprobar = $3 where id = $1::bigint`, [g, dia(50), otra]); const a1 = (await NI.herramientaNinos(G)).lic.estado; pasa(g, dia(-1)); const a2 = (await NI.herramientaNinos(G)).lic.estado;
+      ok(a1 === 'valid' && a2 === sale, `una guardería ${otra ? 'que toca volver a comprobar sale en trámite, no vencida' : 'con su fecha pasada sale vencida'}`, [a1, a2]); }
+    dueno(`update licenses set status = 'withdrawn' where business_id = '${G}'; update businesses set status = 'closed' where id = '${G}'`); }
+
   console.log('4 · Los avisos');
   c = await abre(a); await AC.decidirLicencia(c, 'valid', '', { visto: await visto(a), sinVence: true });
   const DE = async () => { const n = avisos.length; await LI.barrerLicenciasFecha(); return avisos.slice(n).filter((y) => y.o?.ref?.[1] === a); };
