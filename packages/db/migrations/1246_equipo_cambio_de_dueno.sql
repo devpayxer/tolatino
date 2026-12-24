@@ -20,6 +20,8 @@ begin
        q as (update business_members m set panel_access = '{}', panel_said_at = null, partes_antes = v.antes, partes_antes_at = now(), updated_at = now() from v where m.id = v.id returning m.id, v.antes)
   insert into audit_entries (actor_kind, action, target_kind, target_id, city_id, after, meta)
     select 'system', 'panel.equipo_permisos', 'business', new.id, new.city_id, jsonb_build_object('antes', to_jsonb(q.antes), 'partes', '[]'::jsonb), jsonb_build_object('member', q.id, 'causa', 'cambio_de_dueno') from q;
+  -- Lo que abría con un dueño de antes del anterior ya no se ofrece.
+  update business_members set partes_antes = null, partes_antes_at = null where business_id = new.id and partes_antes is not null and partes_antes_at < now();
   return null;
 end $$;
 revoke execute on function equipo_cambio_de_dueno() from public;

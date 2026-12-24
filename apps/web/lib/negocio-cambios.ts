@@ -1,6 +1,7 @@
 import "server-only";
 import { marcarDerivados } from "./tipo-cambio";
 import type { PoolClient } from "pg";
+import { candadoEquipo } from "./equipo-permisos";
 import { asegurarTarifa } from "./tarifa";
 
 /* 9n-8 · Cambios sensibles de un NEGOCIO (sensitive_changes mergeBiz · changeCategory · transferOwner, 0019): los pide una persona del
@@ -30,6 +31,7 @@ async function ponerDueno(c: PoolClient, bid: string, uid: string, razon: "trans
    queda; el duplicado queda «merged» (sale de todo y su ficha redirige). Si el que queda no tiene dueño y el duplicado sí, el dueño pasa con él. */
 export async function aplicarFusion(c: PoolClient, x: { queda: string; dup: string; aprobo: string; motivo: string }): Promise<Aplicado> {
   for (const id of [x.queda, x.dup].sort()) await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [id]); // E-4 · quien sale suelta sus citas: el mismo candado que reservar y confirmar, y antes que las filas
+  for (const id of [x.queda, x.dup].sort()) await candadoEquipo(c, id); // S-71 · nadie da partes ni invita mientras cambia el dueño (después del de las citas, como al quitar a alguien)
   const L = (await c.query<{ id: string; name: string; status: string; owner: string | null; city_id: string }>(
     `select id, name, status, owner_user_id::text as owner, city_id from businesses where id = any($1::text[]) order by id for update`, [[x.queda, x.dup]])).rows;
   const q = L.find((b) => b.id === x.queda), d = L.find((b) => b.id === x.dup);
@@ -84,6 +86,7 @@ export async function aplicarCategoria(c: PoolClient, x: { id: string; a: string
    (Stripe) es del NEGOCIO: no cambia; si el nuevo dueño cobra a otro nombre, la reconecta en su panel › Cobros. */
 export async function aplicarTransferencia(c: PoolClient, x: { id: string; a: string }): Promise<Aplicado> {
   await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.id]); // E-4 · quien sale suelta sus citas: el mismo candado que reservar y confirmar, y antes que las filas
+  await candadoEquipo(c, x.id); // S-71 · nadie da partes ni invita mientras cambia el dueño (después del de las citas, como al quitar a alguien)
   const b = (await c.query<{ name: string; status: string; owner: string | null }>(`select name, status, owner_user_id::text as owner from businesses where id = $1 for update`, [x.id])).rows[0];
   if (!b || !VIVO.includes(b.status)) return { ok: false, msg: "El negocio ya no está activo." };
   if (b.owner === x.a) return { ok: false, msg: "Esa persona ya es la dueña." };

@@ -165,19 +165,25 @@ export async function avisarTelefono(tel: string, tpl: string, v: Vars, o: { hre
 /* E-2 · La invitación al equipo mandada de 10 PM a 7 AM espera y sale a las 7 (hora de la ciudad del negocio). Solo la que sigue viva, con SU enlace de hoy (si se reenvió o se
    canceló, el de antes no sale), y nunca a quien pidió STOP. Una vez: se reclama el estado «silencio» en la misma escritura. Lo corre el barrido. */
 export async function barrerInvitacionesDeNoche(): Promise<number> {
-  const L = (await db().query<{ tel: string; href: string; bid: string; city: string }>(
-    `select m.phone as tel, '/e/' || m.invite_code as href, m.business_id as bid, b.city_id as city
+  const T = (await db().query<{ tel: string; href: string; bid: string; city: string; espera: boolean }>(
+    `select m.phone as tel, '/e/' || m.invite_code as href, m.business_id as bid, b.city_id as city,
+            exists (select 1 from notifications n join users u on u.id = n.user_id where u.phone = m.phone and n.tpl = 'equipo_invitado' and n.sms_status = 'silencio' and n.href = '/e/' || m.invite_code) as espera
        from business_members m join businesses b on b.id = m.business_id left join cities c on c.id = b.city_id
       where m.status = 'invited' and m.invite_code is not null and m.phone is not null and m.invite_expires_at > now() and m.invited_at > now() - interval '1 day'
         and extract(hour from m.invited_at at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21
-        and extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) between 7 and 21 order by m.invited_at limit 200`)).rows;
+        and extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) between 7 and 21 order by m.invited_at`)).rows;
+  if (!T.length) return 0;
   let n = 0;
   const { huella } = await import("./cifrado"), sale = MODO_SMS === "pruebas" ? "pruebas" : "pendiente";
+  // Las que siguen en silencio (con cuenta, su aviso; sin cuenta, el SMS a su número): las que ya salieron no ocupan lugar en la tanda.
+  const S = new Set((await qAcceso<{ k: string }>({ sistema: "avisos" }, `select phone_hash || ':' || ref_id as k from phone_messages where tpl = 'equipo_invitado' and sms_status = 'silencio' and purged_at is null and created_at > now() - interval '1 day'`)).rows.map((x) => x.k));
+  const L = T.filter((m) => m.espera || S.has(`${huella(m.tel)}:${m.bid}`)).slice(0, 200);
   for (const m of L) {
     try {
       const st = (await enBajaSms(m.tel)) ? "baja" : sale;
       const a = (await db().query<{ id: string; body: string }>(`update notifications set sms_status = $2 where href = $1 and tpl = 'equipo_invitado' and sms_status = 'silencio' and user_id = (select id from users where phone = $3 and status <> 'deleted' limit 1) returning id::text, body`, [m.href, st, m.tel])).rows[0];
-      const p = a ? null : (await qAcceso<{ id: string; body: string }>({ sistema: "avisos" }, `update phone_messages set sms_status = $3 where id = (select id from phone_messages where phone_hash = $1 and tpl = 'equipo_invitado' and ref_id = $2 order by created_at desc limit 1) and sms_status = 'silencio' returning id::text, body`, [huella(m.tel), m.bid, st])).rows[0];
+      // La de un número que después abrió cuenta también se cierra aquí: el mismo enlace no sale dos veces.
+      const p = (await qAcceso<{ id: string; body: string }>({ sistema: "avisos" }, `update phone_messages set sms_status = $3 where id = (select id from phone_messages where phone_hash = $1 and tpl = 'equipo_invitado' and ref_id = $2 order by created_at desc limit 1) and sms_status = 'silencio' returning id::text, body`, [huella(m.tel), m.bid, st])).rows[0];
       const x = a ?? p;
       if (!x || st === "baja") continue;
       await salirSms(a ? "notifications" : "phone_messages", x.id, m.tel, x.body, "equipo_invitado", m.city, st === "pruebas", m.href);

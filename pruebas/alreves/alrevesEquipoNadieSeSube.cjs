@@ -37,6 +37,8 @@ const casos = [
   [M, "set panel_access = '{}', panel_said_at = null, partes_antes", "set panel_said_at = null, partes_antes", 'quedan vacías las partes'],
   [M, 'insert into audit_entries', 'insert into otra_tabla', 'lo que abría cada quien'],
   [M, 'after update of owner_user_id on businesses', 'after update of name on businesses', 'el disparador del cambio de dueño'],
+  ['apps/web/lib/negocio-cambios.ts', 'await candadoEquipo(c, x.id);', '', 'transferir y unir toman el candado'],
+  ['apps/web/app/admin/acciones-colas.ts', '.candadoEquipo(c, q.business_id!);', '.ponerNada(c, q.business_id!);', 'aprobar un reclamo toma el candado'],
 ];
 let bien = 0;
 const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: RZ, stdio: 'pipe' }); return []; } catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); } };

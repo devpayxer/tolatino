@@ -522,6 +522,7 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
       `select id, user_id, status, role, owner_notified_at from claims where id = $1 for update`, [q.subject_id])).rows[0];
     if (!cl || cl.status !== "pending") return E2("Este reclamo ya se decidió.", "This claim has already been decided.");
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [q.business_id]); // E-4 · quien sale suelta sus citas: el mismo candado que reservar y confirmar
+    await (await import("@/lib/equipo-permisos")).candadoEquipo(c, q.business_id!); // S-71 · nadie da partes ni invita mientras cambia el dueño
     const b = (await c.query<{ owner: string | null; status: string; name: string }>(`select owner_user_id as owner, status, name from businesses where id = $1 for update`, [q.business_id])).rows[0];
     // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I1) · Ni su propio reclamo ni el de un negocio suyo (quien reclama o el dueño
     // de hoy es de su persona: su cuenta, sus fusionadas en cadena o la cuenta en que terminó): ni aplicarlo ni rechazarlo. Guardián equipoNoActuaSobreSuPersona.

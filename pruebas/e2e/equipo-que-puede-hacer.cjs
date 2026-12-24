@@ -118,8 +118,11 @@ const partes = async (mid) => (await q1(`select array_to_string(array(select unn
 
     // S-71 · Cambia el dueño: nadie más abre nada, la invitación muere y se avisa una vez
     await da('duena', jefa, ['ord', 'team']); await da('duena', meche, ['ord']);
+    let tarde; await da('duena', estela, []);
     const NC = P.accion('lib/negocio-cambios'), tx1 = await P.db.connect(); u.nueva = await P.persona('nueva'); await q1(`update users set phone_verified_at = coalesce(phone_verified_at, now()) where id = $1 returning id`, [u.nueva]);
-    try { await tx1.query('begin'); const t = await NC.aplicarTransferencia(tx1, { id: N, a: u.nueva }); if (!t.ok) throw new Error(t.msg); await tx1.query('commit'); } catch (e) { await tx1.query('rollback'); throw e; } finally { tx1.release(); }
+    try { await tx1.query('begin'); const t = await NC.aplicarTransferencia(tx1, { id: N, a: u.nueva }); if (!t.ok) throw new Error(t.msg);
+      await P.sesion(u.jefa); tarde = E.equipoPermisos(N, estela, ['ord']); await new Promise((r) => setTimeout(r, 400)); await tx1.query('commit'); } catch (e) { await tx1.query('rollback'); throw e; } finally { tx1.release(); }
+    tarde = await tarde; ok(!tarde.ok && (await partes(estela)) === '', 'dar una parte justo cuando cambia el dueño: espera y se rechaza', tarde);
     const ant = await q1(`select partes_antes, panel_said_at from business_members where id = $1::uuid`, [jefa]);
     ok((await partes(jefa)) === '' && (await partes(meche)) === '' && [...ant.partes_antes].sort().join() === 'ord,team' && !ant.panel_said_at, 'con otro dueño nadie más abre el panel; queda lo que abría', ant);
     ok((await q1(`select status from business_members where id = $1::uuid`, [i.m.id])).status === 'removed', 'la invitación sin aceptar se cancela');

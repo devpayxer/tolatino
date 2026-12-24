@@ -81,7 +81,7 @@ export async function yaEsDelEquipo(c: PoolClient, negocio: string, persona: str
 /* JT · Los últimos cambios de lo que abre una persona, con quién y cuándo (de la auditoría). Solo se le enseñan al dueño (la página del panel lo mira). */
 export async function cambiosDePartes(negocio: string, miembro: string): Promise<{ at: string; quien: string | null; antes: string[]; partes: string[] }[]> {
   return (await db().query<{ at: string; quien: string | null; antes: string[]; partes: string[] }>(
-    `select a.at::text as at, case when a.actor_kind = 'user' then coalesce(u.first_name, 'Alguien del equipo') end as quien, coalesce(a.after->'antes', '[]'::jsonb) as antes, coalesce(a.after->'partes', '[]'::jsonb) as partes
+    `select to_char(a.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, case when a.actor_kind = 'user' then coalesce(u.first_name, 'Alguien del equipo') end as quien, coalesce(a.after->'antes', '[]'::jsonb) as antes, coalesce(a.after->'partes', '[]'::jsonb) as partes
        from audit_entries a left join users u on u.id = case when a.actor_kind = 'user' then a.actor_id::uuid end
       where a.target_kind = 'business' and a.target_id = $1 and a.action = 'panel.equipo_permisos' and a.meta->>'member' = $2 order by a.at desc limit 8`, [negocio, miembro])).rows;
 }

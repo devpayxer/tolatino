@@ -8,7 +8,7 @@ import { equipoPermisos } from "./acciones-equipo";
 import type { Ctx, Sec } from "./Panel";
 
 /* «23 dic · 8:32 PM», hora del Este (la del negocio). */
-const fechaCorta = (iso: string, es: boolean) => { const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", ...o }).format(new Date(iso)); return `${f({ day: "numeric", month: "short" })} · ${f({ hour: "numeric", minute: "2-digit" })}`; };
+const fechaCorta = (iso: string, es: boolean) => { const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", ...o }).format(new Date(iso)); return `${f({ day: "numeric", month: "short" })} · ${new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })}`; };
 export const negocioDe = (c: Ctx): Negocio2 => ({ cat: c.d.cat, evt: c.d.evtAplica, dlv: (c.d.cat === "NEG-FOOD" || c.d.cat === "NEG-MERC") && c.d.mods.includes("pedidos") });
 /* Lo que quien mira puede dar: lo que él mismo tiene (la dueña, todo). */
 const puedeDar = (c: Ctx, k: string) => abre(c.d, k);
@@ -47,7 +47,7 @@ export function partesBloques(c: Ctx, o0: { nombre: string; partes: string[] | n
   out.push({ type: "rows", k: E2("QUÉ PUEDE ABRIR", "WHAT THEY CAN OPEN"), items: hay.filter((p) => !p.aparte).map(fila) });
   if (o.renta && o.partes.includes("ord")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} renta su espacio, pero con «Hoy y pedidos» ve las citas y los clientes de todo tu negocio, no solo los suyos.`, `${Fn} rents a space, but with “Today and orders” they see appointments and clients for your whole business, not only their own.`) });
   out.push({ type: "rows", k: E2("APARTE · DALO SOLO A QUIEN MÁS CONFÍAS", "SEPARATE · ONLY FOR THOSE YOU TRUST MOST"), items: hay.filter((p) => p.aparte).map(fila) });
-  if (o.partes.includes("pay")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} va a ver tu dinero y puede cambiar tu plan. La cuenta del banco solo la cambias tú, como dueño.`, `${Fn} will see your money and can change your plan. Only you, as the owner, can change the bank account.`) });
+  if (o.partes.includes("pay")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} va a ver tu dinero y puede cambiar tu plan. La cuenta del banco la cambia solo el dueño.`, `${Fn} will see your money and can change your plan. Only the owner can change the bank account.`) });
   if (o.partes.includes("team")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} va a poder invitar y quitar gente de tu equipo. A ti nadie te puede quitar.`, `${Fn} will be able to invite and remove people. Nobody can remove you.`) });
   const no = hay.filter((p) => !o.partes.includes(p.k)).map((p) => p.l), abreL = dichas(o.partes, E2);
   if (o.partes.length) out.push({ type: "note", tone: "ink", icon: "shield", t: E2(`${Fn} abre: ${abreL}.${no.length ? ` No ve: ${no.join(" · ")}.` : ""}`, `${Fn} opens: ${abreL}.${no.length ? ` Does not see: ${no.join(" · ")}.` : ""}`) });
