@@ -10,7 +10,7 @@ export function ocultarConMotivo({ existsSync, falla, sinComent, codigo }) {
   const A = "apps/web/app/admin/";
 
   // (1)
-  const SIN = new Map([["apps/web/lib/ayuda-estafa.ts", ["hidden_by = null", "la pausa automática de un reporte: todavía no lo ha mirado nadie; al confirmarla el equipo, la causa se escribe"]]]);
+  const SIN = new Map([["apps/web/lib/pausas.ts", ["hidden_by = null", "la pausa automática de un reporte: todavía no lo ha mirado nadie; al confirmarla el equipo, la causa se escribe"]]]);
   let ordenes = 0;
   for (const f of codigo) {
     if (!/^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f)) continue;

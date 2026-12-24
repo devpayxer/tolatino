@@ -57,6 +57,19 @@ export function frenarPorSeguridad({ existsSync, falla, sinComent, codigo, ultim
   if (!/if \(d\.e === "cobrada"\) throw [^;]+;[^]{0,200}?if \(\(await avisarCliente\(x\.num, [^;]*`isg:\$\{x\.num\}`\)\) === false\) throw [^;]+; n \+= \(await db\(\)\.query\(`update operations set details = details \|\| jsonb_build_object\('segAt', now\(\)\)/.test(ti) || !/idem: `isg-\$\{x\.num\}`, por: "admin"/.test(ti)) falla(G, IN, 0, "lo cancelado por seguridad se devuelve con una sola llave, se avisa una vez y solo entonces se da por terminado");
   if (!/\)\)\.rowCount\) \{ canceladas = await \(await import\("\.\/inscripciones"\)\)\.cortarInscSeguridad\(c, h\.business_id, staffId\); \}/.test(una(ES))) falla(G, ES, 0, "sancionar cancela lo pendiente en la misma transacción");
 
+  // Dos pausas a la vez (lib/pausas.ts): la revisión manda y guarda debajo la que había; al levantar una, la otra sigue; 360° no levanta la de una revisión abierta.
+  const PZ = "apps/web/lib/pausas.ts", AN0 = "apps/web/app/admin/acciones-negocios.ts";
+  pide(fn(PZ, "revisarModulo"), [[/'antes', modules_off->\$2::text\)\)\)/, "la revisión guarda debajo la pausa que había"]], PZ);
+  pide(fn(PZ, "levantarModulo"), [[/x\.p\?\.antes \?\? null; if \(q\?\.ciudad === true && !x\.ciudad\) q = q\.antes \?\? null; if \(!q && x\.ciudad\) q = \{/, "al levantar una, la otra sigue, y la de la ciudad se mira ahora"]], PZ);
+  pide(fn(PZ, "revisarArticulo"), [[/set hidden_prev = case when status = 'hidden' then jsonb_strip_nulls\(/, "la revisión guarda debajo por qué estaba oculto"]], PZ);
+  pide(fn(PZ, "levantarArticulo"), [[/set status = case when hidden_prev is null then 'live' else 'hidden' end/, "al levantar la revisión, si había otra sigue oculto"]], PZ);
+  pide(fn(PZ, "enRevision"), [[/unpaused_at is null and status <> 'resolved'/, "solo cuenta la revisión abierta"]], PZ);
+  pide(fn(ES, "pausarPorAyuda"), [[/\.revisarModulo\(c, h\.business_id, "svc", motivo\); kind = "svc";/, "la denuncia se anota aunque ya estuviera en pausa"], [/\.revisarArticulo\(c, h\.business_id, o\.item, motivo\); if \(r\) \{ kind = "item";/, "la denuncia se anota aunque ya estuviera oculto"]], ES);
+  pide(una(AN0).split("async function otraPausa(")[1]?.split(" export ")[0] ?? "", [[/if \(rev && !ocultar\) return \{ err:/, "360° no vuelve a mostrar lo que está en revisión"]], AN0);
+  for (const n of ["platoOcultar", "propiedadOcultar", "carroOcultar"]) pide(fn(AN0, n), [[/await otraPausa\(c, s, b, String\(itemId\), ocultar, m, k, E2\); if \(otra\) \{.*update items set status/, "mira si hay otra pausa antes de cambiarlo"]], AN0);
+  pide(fn(AN0, "moduloPausar"), [[/if \(!pausar && modulo === "svc" && await P\.enRevision\(c, "svc", b\.id\)\) return/, "360° no levanta la pausa de una revisión abierta"]], AN0);
+  pide(fn(AN0, "vacanteOcultar"), [[/update job_postings set hidden_at.*if \(k === "seguridad"\) cortadas = await .*\.cortarVacantes\(c, b\.id, String\(job\)\)/, "una vacante oculta por seguridad cierra sus solicitudes en la misma transacción"]], AN0);
+
   // El negocio entero y una persona de su equipo (24 dic): pagos congelados en la transacción que decide, y lo no recibido cancelado con su devolución por cobro.
   const FN = "apps/web/lib/frenar-negocio.ts", AN = "apps/web/app/admin/acciones-negocios.ts", CO = "apps/web/app/admin/acciones-colas.ts", PL = "apps/web/lib/planes.ts", tn = una(FN);
   pide(fn(AN, "cambiarEstado"), [

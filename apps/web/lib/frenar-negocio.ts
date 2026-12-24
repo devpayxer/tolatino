@@ -93,7 +93,7 @@ export async function terminarFreno(negocio: string): Promise<number> {
     if (b.por) n += await tx((c) => I.cortarInscSeguridad(c, negocio, b.por!));
     await I.terminarInscSeguridad(negocio);
   });
-  await B.uno(`vacantes ${negocio}`, () => cortarVacantes(negocio));
+  await B.uno(`vacantes ${negocio}`, () => tx((c) => cortarVacantes(c, negocio)).then(avisarCortadas));
   // Los códigos canjeados y sin usar: las monedas vuelven (cup_frenar) y cada persona lo sabe.
   await B.uno(`cupones ${negocio}`, async () => {
     const L = (await tx((c) => c.query<{ persona: string; codigo: string; monedas: number; nombre: string; salud: boolean }>(`select f.persona::text, f.codigo, f.monedas, b.name as nombre, b.category_id = 'NEG-SALUD' as salud from cup_frenar($1) f join businesses b on b.id = $1`, [negocio]))).rows;
@@ -110,13 +110,16 @@ export async function terminarFreno(negocio: string): Promise<number> {
   return n;
 }
 
-/* Las solicitudes de sus vacantes: las cierra lib/jobs.ts (cortarSolicitudes, en transacción; avisarSolicitud, ya guardado). Repetirlo no cambia nada. */
-type Vacantes = { cortarSolicitudes?: (c: PoolClient, negocio: string) => Promise<string[]>; avisarSolicitud: (id: string, paso: string) => Promise<unknown> };
-async function cortarVacantes(negocio: string): Promise<void> {
+/* Las solicitudes de sus vacantes: las cierra lib/jobs.ts (cortarSolicitudes, en la transacción que oculta y después de ocultar; avisarSolicitud, ya guardado). Repetirlo no
+   cambia nada. Con `vacante`, solo las de esa. */
+type Vacantes = { cortarSolicitudes?: (c: PoolClient, negocio: string, vacante?: string) => Promise<string[]>; avisarSolicitud: (id: string, paso: string) => Promise<unknown> };
+export async function cortarVacantes(c: PoolClient, negocio: string, vacante?: string): Promise<string[]> {
   const J: Vacantes = await import("./jobs");
-  const cortar = J.cortarSolicitudes;
-  if (!cortar) return;
-  for (const id of await tx((c) => cortar(c, negocio))) await J.avisarSolicitud(id, "cut").catch((e) => console.error(`[frenar] solicitud ${id}: aviso`, e));
+  return J.cortarSolicitudes ? J.cortarSolicitudes(c, negocio, vacante) : [];
+}
+export async function avisarCortadas(ids: string[]): Promise<void> {
+  const J: Vacantes = await import("./jobs");
+  for (const id of ids) await J.avisarSolicitud(id, "cut").catch((e) => console.error(`[frenar] solicitud ${id}: aviso`, e));
 }
 
 /* S-46 · Una persona del equipo quitada por seguridad: en la transacción que la quita, su cuenta de cobro queda congelada y el caso se abre. El negocio sigue. */

@@ -1037,7 +1037,8 @@ export async function decidirNoche(id: string, pausar: boolean, texto: string): 
     // 4ie · «Plantones» pausa las visitas y pruebas de manejo (svc).
     const mod = q.queue === "grupo" || q.queue === "plantones" ? "svc" : "rsv";
     if (pausar) {
-      await c.query(`update businesses set modules_off = modules_off || jsonb_build_object($4::text, jsonb_build_object('reason', $2::text, 'at', now(), 'by', $3::text)), updated_at = now() where id = $1 and not (modules_off ? $4::text)`, [q.business_id, m, s.id, mod]);
+      // Con una revisión de «Posible estafa» encima, esta queda anotada debajo (lib/pausas.ts).
+      if ((await (await import("@/lib/pausas")).moduloDebajo(c, q.business_id, mod, m, s.id)) === "no") await c.query(`update businesses set modules_off = modules_off || jsonb_build_object($4::text, jsonb_build_object('reason', $2::text, 'at', now(), 'by', $3::text)), updated_at = now() where id = $1 and not (modules_off ? $4::text)`, [q.business_id, m, s.id, mod]);
       await auditar(c, { actor: s.id, action: "negocio.modulo.pausar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { modulo: q.queue === "grupo" ? "Inscripciones" : q.queue === "plantones" ? "Visitas" : "Mesas y lista", estado: "activo" }, after: { estado: "pausado", cola: q.queue === "mesa" ? "Mesas no respetadas" : q.queue === "plantones" ? "Plantones" : q.queue === "grupo" ? "Grupos que no abrieron" : "Sin identificación" }, reason: m });
     }
     await cerrar(c, q, s, pausar ? "pausar" : "revisado", m);
@@ -1161,7 +1162,7 @@ export async function pausaEstafa(id: string, pausar: boolean, texto: string): P
     if (await esSuPersona(c, s.id, h.user_id)) return E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.");
     if (h.on === pausar) return pausar ? E2("Ya está en pausa.", "It is already paused.") : E2("No está en pausa.", "It is not paused.");
     const item = pausar ? await E.pausarPorAyuda(c, h, { kind: "staff", id: s.id }) : await E.reanudarPausa(c, h.id, s.id, m);
-    if (item == null) return pausar ? E2("No hay nada que pausar (ya no se ve en su página).", "There is nothing to pause (it no longer shows on its page).") : E2("No se pudo reanudar: otra revisión abierta o el equipo lo ocultó por otra razón.", "It could not be resumed: another review is open or the team hid it for another reason.");
+    if (item == null) return pausar ? E2("No hay nada que pausar.", "There is nothing to pause.") : E2("Tu parte quedó levantada, pero sigue sin verse: hay otra revisión abierta o está en pausa por otra razón.", "Your part was lifted, but it still doesn’t show: another review is open or it is paused for another reason.");
     await auditar(c, { actor: s.id, action: pausar ? "estafa.pausar" : "estafa.reanudar", targetKind: "case", targetId: q.id, city: q.city_id, before: { anuncio: pausar ? "visible" : "en pausa" }, after: { anuncio: pausar ? "en pausa" : "visible", solicitud: h.number }, reason: m });
     return "ok";
   });

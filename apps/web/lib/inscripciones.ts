@@ -589,6 +589,7 @@ export async function cancelarInscNegocio(negocio: string, numero: string, motiv
    Lo que no ha empezado (sin contestar, con otra fecha propuesta o confirmado) se cancela en la transacción de quien decide (`c`); la devolución completa y el aviso
    van después, uno por uno, con su llave: `terminarInscSeguridad` la llama quien decidió y la repite el barrido hasta que no quede ninguna. Lo que ya empezó sigue. */
 const EN_REVISION = `exists (select 1 from businesses bz where bz.id = o.business_id and bz.modules_off->'svc'->>'reason' like 'Pausa por revisión de To''Latino%')`;
+const POR_ESTAFA = `(bz.modules_off->'svc'->>'reason' like 'Pausa por revisión de To''Latino%' or bz.modules_off->'svc'->>'reason' like 'Retirado por To''Latino%')`; // otra pausa deja seguir lo ya pedido
 const EN_ESPERA = `coalesce((select e.kind from operation_events e where e.operation_id = o.id and e.kind in ('insc_espera', 'insc_sigue') order by e.id desc limit 1), '') = 'insc_espera'`;
 // A quien se le pidió esperar no fue: aunque su fecha ya pasara, cuenta como sin empezar.
 export const SEG_VIVAS = `o.business_id = $1 and o.status in ('pending', 'change_proposed', 'confirmed') and coalesce(o.status_detail, '') not in ('started', 'cancel_req')
@@ -652,14 +653,14 @@ async function esperarRevision(): Promise<number> {
        from operation_events v join operations o on o.id = v.operation_id and o.kind = 'enrollment' join cities c on c.id = o.city_id
       where v.kind = 'insc_espera' and v.at > now() - interval '60 days' and o.status = 'confirmed'
         and not exists (select 1 from operation_events w where w.operation_id = o.id and w.kind in ('insc_espera', 'insc_sigue') and w.id > v.id)
-        and not exists (select 1 from businesses bz where bz.id = o.business_id and bz.modules_off ? 'svc') order by v.id limit 200`)).rows;
+        and not exists (select 1 from businesses bz where bz.id = o.business_id and ${POR_ESTAFA}) order by v.id limit 200`)).rows;
   let n = E.length;
   for (const x of V) {
     const ok = await tx(async (c) => {
       await lockN(c, x.biz);
       await ponerAcceso(c, { sistema: "barrido-insc" });
       const o = await leerInsc(c, "o.number = $1", [x.num], true);
-      if (!o || o.status !== "confirmed" || (await c.query(`select 1 from businesses where id = $1 and modules_off ? 'svc'`, [x.biz])).rowCount) return false;
+      if (!o || o.status !== "confirmed" || (await c.query(`select 1 from businesses bz where bz.id = $1 and ${POR_ESTAFA}`, [x.biz])).rowCount) return false;
       if (x.sigue) return !!(await c.query(`insert into operation_events (operation_id, kind, actor) select o.id, 'insc_sigue', 'system' from operations o where o.id = $1::bigint and ${EN_ESPERA}`, [o.id])).rowCount;
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), cancel_reason = 'cierre_equipo', details = details || '{"segPaso": true}'::jsonb, updated_at = now() where id = $1::bigint`, [o.id]);
       await soltarCupoVivo(c, o);
