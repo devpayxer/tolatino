@@ -1129,7 +1129,7 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | — | — | No |
 | HOG-5 | Cancelar a tiempo la visita ya cobrada de un plan | Hogar 2 | — | — | No: va en su segunda entrega |
 | HOG-6 | Saltar o pausar y cancelar el plan hacía perder la visita pagada | Hogar 2 | dff9c7878 | Con Hogar 2 | Sí, en copia local; falta servirse |
-| AUT-88 y HGR-42 | El equipo no puede devolver una cita cobrada sin depósito (cuenta en Autos y en Hogar) | Iglesias y Noche | — | — | No |
+| AUT-88 y HGR-42 | El equipo no puede devolver una cita cobrada sin depósito (cuenta en Autos y en Hogar) | Iglesias y Noche | d2041b088 | Con Integración | Sí, en copia local de d2041b088; falta servirse |
 
 **Belleza, revisada sobre `595a70022`** (`claude/carril-servicios`), no sobre `f0e929c0c`. No se probó: la cola de licencias de Belleza, encender la categoría desde el Super Admin, el alta de una silla rentada desde cero, el tope de 10 citas de Free en pantalla, el archivo del calendario, aparatos reales y cambiar de idioma a mitad de una reserva.
 
@@ -1356,3 +1356,19 @@ Cliente en teléfono ES y computadora EN; el panel, en teléfono ES. La base rec
 - **BEL-5 y AUT-61, repetidos:** siguen bien, ahora también pasando una solicitud a otra persona.
 - **Cancelar una cita con el cobro en disputa:** el panel dice que no se devuelve nada hasta que cierre el banco, y al cliente se le avisa igual. Al cerrarla, visto en tres citas de $10: ganada, vuelven $10; perdida entera, no se devuelve dos veces; perdida por $4, vuelven los otros $6. El cierre del banco se puso en la base, no llegó por Stripe.
 - **Pasan enteras:** `cita-sin-perder`, `nada-suelto`, `belleza-domicilio`, `belleza-sin-cambios` y `cita-si-fui`.
+
+## Repetido sobre el dinero de citas de Hogar y Auto, `d2041b088` (24 dic, copia local limpia)
+
+Incluye `35ad729fc`. Equipo en computadora y teléfono; clientes en teléfono ES y computadora EN.
+
+- **AUT-88 y HGR-42, arreglados.** En Transacciones, una cita con dos cobros y sin depósito ($1,325 y $139.80) trae «Devolver» y propone los $1,464.80. Se devolvieron $1,400 y después los $64.80 que quedaban; entonces el botón desaparece. La cola de ayuda y Soporte proponen también todo lo cobrado ($159, no solo los $50 de depósito). Al cliente la cita le dice lo que pagó y lo que volvió.
+- **HGR-10, arreglado:** la emergencia cancelada dice quién la canceló, que ya no va nadie, y ofrece pedir otra (E-2131 en ES y EN, E-2132 y E-2134).
+- **HGR-20, arreglado:** si el elegido dice «No puedo», la cita ofrece «Elegir otro presupuesto» y el otro sigue con su precio (Q-2150, C-4992).
+- **Pasan enteras:** `tx-devolver-queda`, `solicitud-cerrada`, `solicitud-cerrada-ui`, `urgencia-precio`, `urgencia-precio-ui`, `visita-sin-cargo`, `hogar-visita-vista` y `cita-cuenta`.
+- **Sin repetir por mí en pantalla:** HGR-14, 21, 22, 26, 40 y 41.
+
+### SOP-1 · Soporte dice «ya se devolvieron $2,000» cuando no salió nada, y no deja devolver · se nota (nuevo)
+
+Super Admin › Soporte › un caso con operación › «Resolver y devolver». Se escribe un monto mayor que lo que queda: «Puedes devolver hasta $1,464.80». Se corrige a $300 y contesta «Con este envío ya se devolvieron $2,000. No se devolvió nada más: actualiza la pantalla antes de hacer otra». No salió ningún dinero, y actualizar no lo arregla: esa persona del equipo ya no puede devolver desde ese caso, ni entrando en otro navegador. Debería decir el tope y aceptar el monto corregido.
+
+Repetido en dos citas (TK-90001 en teléfono, TK-90002 en computadora) y en un pedido (TK-90003). La cola de ayuda y Transacciones sí aceptan el monto corregido, así que hay otro camino. El intento queda como fallido y el barrido no lo paga. Código: `lib/soporte-equipo.ts`, la comparación de monto (`fila.amount !== cents`) va antes de mirar si la fila falló, y la llave sigue abierta tras el «no». Llegó en `3ed35a7fc`; no está en `main`.
