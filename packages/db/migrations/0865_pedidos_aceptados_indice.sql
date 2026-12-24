@@ -5,4 +5,4 @@
 -- Nada se borra.
 set lock_timeout = '5s';
 set statement_timeout = '5min';
-create index concurrently if not exists operations_pedidos_aceptados_idx on operations (id) where kind = 'order' and status = 'confirmed';
+create index concurrently if not exists operations_pedidos_aceptados_idx on operations (id) where kind in ('order', 'market_order') and status = 'confirmed';

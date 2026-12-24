@@ -19,7 +19,7 @@ const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } })
 const NO_ES = no("Ese pedido no existe.", "That order does not exist.");
 const NUMERO = /^M-\d{1,12}$/;
 const POR = { cliente: "user", negocio: "business", sistema: "system" } as const;
-type Fila = { status: string; stage: string | null; motivoYa: string | null; por: string | null; ciudad: string; toca: boolean; vivo: boolean; motivo: MotivoTarde; disputa: boolean; ayuda: boolean };
+type Fila = { status: string; stage: string | null; motivoYa: string | null; por: string | null; ciudad: string; motivo: MotivoTarde; disputa: boolean; ayuda: boolean };
 
 export const cancelarMayoreoTardeCliente = (userId: string, numero: string): Promise<ResCxNeg> => cerrar({ k: "cliente", id: userId }, numero, "tarde");
 export const cancelarMayoreoTardeSolo = (numero: string): Promise<ResCxNeg> => cerrar({ k: "sistema" }, numero, "tarde");
@@ -33,18 +33,20 @@ async function cerrar(q: Quien, numero: string, que: "tarde" | "no_recogido"): P
   const o = (await db().query<{ id: string }>(`select o.id::text from operations o where o.number = $1 and o.mayoreo and ($2::uuid is null or o.user_id = $2::uuid) and ($3::text is null or o.business_id = $3)`,
     [numero, q.k === "cliente" ? q.id : null, q.k === "negocio" ? q.negocio : null])).rows[0];
   if (!o) return NO_ES;
-  const actor = q.k === "sistema" ? null : q.id, reloj = que === "no_recogido" ? `(${SIN_RECOGER_SQL} and coalesce(now() >= ${SE_CIERRA_SQL}, false))` : q.k === "cliente" ? CLIENTE_CANCELA_SQL : SE_CANCELA_SOLO_SQL;
+  const actor = q.k === "sistema" ? null : q.id;
   const r = await tx(async (c): Promise<{ ok: true; ya?: true } | { ok: false; msg: Bi }> => {
     await ponerAcceso(c, { sistema: "encargos" });
     await tomarCobro(c, numero);
     await c.query(`select 1 from operations o where o.id = $1::bigint for update of o`, [o.id]);
-    const z = (await c.query<Fila>(
-      `select o.status, o.stage, o.cancel_reason as "motivoYa", o.cancelled_by as por, o.city_id as ciudad, ${reloj} as toca, ${que === "no_recogido" ? SIN_RECOGER_SQL : "true"} as vivo, ${MOTIVO_TARDE_SQL} as motivo, ${AYUDA_VIVA_SQL} as ayuda,
+    const z = (await c.query<Fila & { alCliente: boolean; solo: boolean; recoger: boolean; sinRecoger: boolean }>(
+      `select o.status, o.stage, o.cancel_reason as "motivoYa", o.cancelled_by as por, o.city_id as ciudad, ${CLIENTE_CANCELA_SQL} as "alCliente", ${SE_CANCELA_SOLO_SQL} as solo, ${SIN_RECOGER_SQL} as "sinRecoger", coalesce(now() >= ${SE_CIERRA_SQL}, false) as recoger, ${MOTIVO_TARDE_SQL} as motivo, ${AYUDA_VIVA_SQL} as ayuda,
               exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa from operations o where o.id = $1::bigint`, [o.id])).rows[0]!;
+    // Cada quien con su reloj: el cliente, el que cancela solo, o el de lo que nadie recogió.
+    const toca = que === "no_recogido" ? z.sinRecoger && z.recoger : q.k === "cliente" ? z.alCliente : z.solo, vivo = que !== "no_recogido" || z.sinRecoger;
     const suyo = que === "no_recogido" ? z.motivoYa === "no_recogido" : z.motivoYa === "sin_listo" || z.motivoYa === "sin_salir";
     if (z.status === "cancelled" && suyo && (q.k === "sistema" || z.por === POR[q.k])) return { ok: true, ya: true };
-    if (z.status !== "confirmed" || !z.vivo) return no("Este pedido ya cambió. Actualiza la pantalla.", "This order already changed. Refresh the screen.");
-    if (!z.toca) return que === "no_recogido" ? no("Todavía no: se le guarda hasta la hora que le dijimos al cliente.", "Not yet: it is held until the time we told the client.")
+    if (z.status !== "confirmed" || !vivo) return no("Este pedido ya cambió. Actualiza la pantalla.", "This order already changed. Refresh the screen.");
+    if (!toca) return que === "no_recogido" ? no("Todavía no: se le guarda hasta la hora que le dijimos al cliente.", "Not yet: it is held until the time we told the client.")
       : no("Todavía no se puede cancelar: no ha pasado el plazo desde su hora.", "It cannot be cancelled yet: not enough time has passed since its time.");
     if (z.disputa) return q.k === "cliente" ? no("Ya hiciste un reclamo en tu banco por este cobro: se resuelve ahí.", "You already disputed this charge with your bank: it is resolved there.")
       : no("El cliente reclamó este cobro a su banco: lo resuelve el equipo de To'Latino.", "The client disputed this charge with their bank: the To'Latino team resolves it.");

@@ -276,7 +276,7 @@ export async function barrerPedidosTarde(): Promise<void> {
               now() >= ${EFECTIVA_SQL} + ${PLAZO_TARDE_EQUIPO_SQL} and not ${abierta(`'listo:' || o.id`)} as "avisaEquipo",
               ${SE_CANCELA_SOLO_SQL} and (d.tried_at is null or d.tried_at < now() - interval '${REINTENTO_MIN} minutes') as cancela
          from operations o join cities c on c.id = o.city_id join businesses b on b.id = o.business_id left join operation_delays d on d.operation_id = o.id
-        where ${DEL_RELOJ_SQL} and o.status = 'confirmed' and ${SIN_LISTO_SQL} and now() >= ${EFECTIVA_SQL} and ${EFECTIVA_SQL} > now() - interval '30 days' and not (o.id = any($1::bigint[]))) x
+        where o.kind in ('order', 'market_order') and ${DEL_RELOJ_SQL} and o.status = 'confirmed' and ${SIN_LISTO_SQL} and now() >= ${EFECTIVA_SQL} and ${EFECTIVA_SQL} > now() - interval '30 days' and not (o.id = any($1::bigint[]))) x
       where x."avisaNegocio" or x."avisaCliente" or x."avisaEquipo" or x.cancela order by x.orden, x.id limit ${TANDA}`, [vistos])).rows, (x) => x.id, async (x) => {
     const ref: [string, string] = ["order", x.num], panel = panelDe(x.biz, x.num);
     // Primero lo que cierra: si se cancela, los demás avisos ya no aplican.
@@ -303,7 +303,7 @@ export async function barrerPedidosTarde(): Promise<void> {
     `select * from (select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.city_id as ciudad, coalesce(o.total_cents, 0) as total, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, ${pared(ESPERA_DESDE_SQL)} as era,
               ${ESPERA_DESDE_SQL} as orden, ${RECUERDA_SQL} as recuerda, coalesce(now() >= ${SE_CIERRA_SQL}, false) and (d.tried_at is null or d.tried_at < now() - interval '1 hour') as cierra, ${abierta(`'reco_:' || o.id`)} as alerta
          from operations o join cities c on c.id = o.city_id join businesses b on b.id = o.business_id left join operation_delays d on d.operation_id = o.id
-        where ${DEL_RELOJ_SQL} and o.status = 'confirmed' and ${SIN_RECOGER_SQL} and now() >= ${NADIE_DESDE_SQL} and ${ESPERA_DESDE_SQL} > now() - interval '30 days' and not (o.id = any($1::bigint[]))) x
+        where o.kind in ('order', 'market_order') and ${DEL_RELOJ_SQL} and o.status = 'confirmed' and ${SIN_RECOGER_SQL} and now() >= ${NADIE_DESDE_SQL} and ${ESPERA_DESDE_SQL} > now() - interval '30 days' and not (o.id = any($1::bigint[]))) x
       where x.recuerda is not null or x.cierra order by x.orden, x.id limit ${TANDA}`, [vistos])).rows, (x) => x.id, async (x) => {
     if (x.recuerda) {
       // La hora se anota antes de decirla, con el pedido tomado: la que se dice es la que vale, aunque el aviso se repita o cambie el horario.
@@ -329,17 +329,17 @@ export async function barrerPedidosTarde(): Promise<void> {
   }));
   // Lo mismo con uno cancelado por ir tarde: la función que cancela, sobre uno ya cancelado, solo termina lo que falte (misma llave, mismos avisos una vez).
   await B.uno("avisosCancelados", async () => { for (const x of (await db().query<{ id: string; num: string; uid: string | null }>(`select o.id::text, o.number as num, case when o.cancelled_by = 'user' then o.user_id::text end as uid from operations o
-      where ${DEL_RELOJ_SQL} and o.status = 'cancelled' and o.cancel_reason in ('sin_listo', 'sin_salir', 'dd_tarde') and o.cancelled_at between now() - interval '1 day' and now() - interval '2 minutes'
+      where o.kind in ('order', 'market_order') and ${DEL_RELOJ_SQL} and o.status = 'cancelled' and o.cancel_reason in ('sin_listo', 'sin_salir', 'dd_tarde') and o.cancelled_at between now() - interval '1 day' and now() - interval '2 minutes'
         and not exists (select 1 from notif_once n where n.key = 'ord_cx_tarde:' || o.id || ':' || o.user_id) order by o.id limit 50`)).rows)
     await B.uno(`cancelado ${x.id}`, async () => { const P = await import("./pedido-cancelar"); await (x.uid ? P.cancelarTardeCliente(x.uid, x.num) : P.cancelarTardeSolo(x.num)); }); });
   // El aviso de uno que se cerró y no salió (el proceso murió después de cerrar).
-  await B.uno("avisos", async () => { for (const x of (await db().query<{ id: string }>(`select o.id::text from operations o where (${NO_RECOGIDO_SQL} or o.mayoreo and o.status = 'cancelled' and o.cancel_reason = 'no_recogido') and o.cancelled_at between now() - interval '1 day' and now() - interval '2 minutes'
+  await B.uno("avisos", async () => { for (const x of (await db().query<{ id: string }>(`select o.id::text from operations o where o.kind in ('order', 'market_order') and (${NO_RECOGIDO_SQL} or o.mayoreo and o.status = 'cancelled' and o.cancel_reason = 'no_recogido') and o.cancelled_at between now() - interval '1 day' and now() - interval '2 minutes'
       and not exists (select 1 from notif_once n where n.key = 'ord_no_recogido:' || o.id || ':' || o.user_id) order by o.id limit 50`)).rows) await B.uno(`cerrado ${x.id}`, () => avisarNoRecogido(x.id)); });
   await B.uno("cerrar", () => U.porTandas(B, TANDA, async (vistos) => (await db().query<{ s: string }>(
     `select a.subject_id as s from money_alerts a
       where a.kind = 'listo_stuck' and not (a.subject_id = any($1::text[]))
         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_sola', 'resuelta_a_mano')
-        and exists (select 1 from operations o where o.id = entero_o_nulo(substr(a.subject_id, 7)) and ${DEL_RELOJ_SQL} and (o.status <> 'confirmed' or a.subject_id like 'listo:%' and not ${SIN_LISTO_SQL}))
+        and exists (select 1 from operations o where o.id = entero_o_nulo(substr(a.subject_id, 7)) and o.kind in ('order', 'market_order') and ${DEL_RELOJ_SQL} and (o.status <> 'confirmed' or a.subject_id like 'listo:%' and not ${SIN_LISTO_SQL}))
       order by a.id limit ${TANDA}`, [vistos])).rows, (x) => x.s, async (x) => {
     await D.cerrarAlertaSola("listo_stuck", x.s, { es: "Cerrada sola: el pedido ya siguió su camino o se cerró.", en: "Closed by itself: the order moved on or was closed." });
   }));

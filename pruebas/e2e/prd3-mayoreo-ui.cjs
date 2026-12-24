@@ -221,6 +221,20 @@ const persona = (tel, nombre) => sql(`insert into users (phone, phone_verified_a
     await clic(det.getByRole('button', { name: /abre ese día/ })); await foto(h, 'cancelar-negocio-d', false); await clic(det.getByRole('button', { name: 'Sí, cancelar' }));
     ok(await llega(CN, 'cancelled') && dev(CN) > 0, 'el negocio lo cancela con motivo y vuelve lo cobrado'); await m.goto(B + `/mercado/${CN}`); ok(await espera(m.getByText(/Te devolvimos \$/)), 'y el cliente lo ve'); await foto(m, 'cancelado-negocio-m');
 
+    console.log('11b · Pasó su hora (S-89)');
+    sql(`update operations set sent_at = sent_at - interval '1 day' where business_id = '${N}' and kind = 'market_order' and sent_at > now() - interval '1 day'`); // el tope de solicitudes por persona no se prueba aquí
+    // Era para hace `min` minutos: la fecha de un encargo no se edita, se mueve sin los disparadores (solo aquí). El barrido lo ve en su vuelta.
+    const era = (no, min, mas = '') => sql(`begin; set local session_replication_role = replica; update operations set scheduled_at = now() - interval '${min} minutes' where number = '${no}'; update operation_encargos set fecha = (now() at time zone 'America/New_York')::date, prep_from = now() - interval '2 days', cancel_until = now() - interval '2 days' where operation_id = (select id from operations where number = '${no}'); ${mas} commit`);
+    const TA = await otroMas(); await abre(TA); await clic(det.getByRole('button', { name: 'Aceptar', exact: true })); await llega(TA, 'confirmed'); era(TA, 40);
+    await h.goto(B + `/panel/${N}/hoy`); ok(await espera(h.getByText('VA TARDE').first()), 'en Hoy: va tarde'); await foto(h, 'tarde-lista-d', false); await abre(TA); ok(await espera(det.getByText(/Va tarde: era para/)), 'el detalle dice qué puede hacer el cliente'); await foto(h, 'tarde-panel-d', false);
+    await t.goto(B + `/panel/${N}/hoy?det=merc:${TA}`); ok(await espera(t.getByText(/Va tarde: era para/)), 'y en el teléfono'); await foto(t, 'tarde-panel-m');
+    await m.goto(B + `/mercado/${TA}`); ok(await espera(m.getByText('Tu pedido se está tardando')), 'el cliente lo ve'); await foto(m, 'tarde-m'); await d.goto(B + `/mercado/${TA}`); ok(await espera(d.getByText('Tu pedido se está tardando')), 'también en la computadora'); await foto(d, 'tarde-d');
+    await clic(m.getByRole('button', { name: 'Cancelar y que me devuelvan todo' })); await foto(m, 'tarde-pregunta-m'); await clic(m.getByRole('button', { name: /^Sí, cancel/ }));
+    ok(await llega(TA, 'cancelled') && dev(TA) > 0, 'lo cancela y vuelve todo'); ok(await espera(m.locator('[data-may-estado]').getByText('Pedido cancelado')), 'y la página lo dice'); await foto(m, 'tarde-cancelado-m');
+    const RE = await otroMas(); await abre(RE); await clic(det.getByRole('button', { name: 'Aceptar', exact: true })); await llega(RE, 'confirmed'); await clic(det.getByRole('button', { name: 'Ya está armado' })); await llega(RE, 'confirmed:ready');
+    era(RE, 90, `update operation_events set at = now() - interval '90 minutes' where operation_id = (select id from operations where number = '${RE}');`);
+    await abre(RE); ok(await espera(det.getByText(/Está listo y/)), 'armado y nadie viene: lo dice'); await foto(h, 'sinrecoger-panel-d', false); await t.goto(B + `/panel/${N}/hoy?det=merc:${RE}`); ok(await espera(t.getByText(/Está listo y/)), 'y en el teléfono'); await foto(t, 'sinrecoger-panel-m');
+
     console.log('12 · Quitar la confirmación');
     await a.goto(B + `/admin/negocios/${N}?tab=din`); await decide('Quitar la confirmación', 'Quitar', 'Vende sobre todo al detalle.');
     ok(await est('quitada') && await espera(a.getByText('Confirmación quitada', { exact: true })), 'quitada, con su motivo'); await foto(a, 'confirmado-quitada-d');
