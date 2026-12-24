@@ -156,7 +156,7 @@ const MiB = 1024 * 1024;
       const t0 = est.tomados;
       est.plan = 'free';
       const r = await subir(D.formularioEnFlujo({ largo: 1 * MiB }));
-      ok(r.st === 403 && /es de Pro/.test(r.j.mensaje?.es ?? ''), `Free → 403 «${r.j.mensaje?.es}»`);
+      ok(r.st === 403 && /no está en tu plan/.test(r.j.mensaje?.es ?? ''), `Free → 403 «${r.j.mensaje?.es}»`);
       est.plan = 'pro'; est.hoy = 10;
       const r2 = await subir(D.formularioEnFlujo({ largo: 1 * MiB }));
       ok(r2.st === 429 && /Prueba mañana/.test(r2.j.mensaje?.es ?? ''), `10 por día → 429 «${r2.j.mensaje?.es}»`);
