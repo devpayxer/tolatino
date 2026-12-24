@@ -290,6 +290,7 @@ export async function negocio360(s: Staff, id: string) {
       // La semana anunciada (quién toca), en solo lectura.
       const semana = h.noches.flatMap((n) => { const p = S.get(n.fecha); return p ? [{ fecha: n.fecha, abre: n.abre, artista: p.artista, nota: p.nota, fijo: p.fijo, evento: !!p.href }] : []; });
       return { semana, resumen: resumenNoche(h, true), kind: h.kind, forzado: h.forzado, hist: H.map((p) => ({ t: postTexto(p.field, p.value, true), at: p.at, quien: p.quien })) }; })() : null,
+    confianzaHogar: b.cat_id === "NEG-HOGAR" ? await (await import("./confianza")).confianzaPanel(id) : null, // H-3 · lo que declara y su garantía
     herramientaFiesta: b.cat_id === "NEG-FIESTA" ? await (async () => { const h = await herramientaFiesta(id); return h ? { resumen: resumenFiesta(h, true, !(await (await import("./cuenta-activa")).cuentaActiva(id))) } : null; })() : null,
     herramientaSP: b.cat_id === "NEG-SALUD" || b.cat_id === "NEG-PRO" ? await (async () => { const h = await herramientaSP(id, b.cat_id === "NEG-SALUD" ? "salud" : "pro"); return h ? { resumen: resumenSP(h, true, { ok: lic.filter((l) => l.status === "valid").length, rev: lic.filter((l) => l.status === "review").length }), gov: h.rubro === "pro" ? h.gov : [], acepta: h.rubro === "salud" && h.ins.length ? aceptaTexto(h, true) : null } : null; })() : null,
     rsvMes: mods.rows[0]?.rmes ?? 0, rsvPend: mods.rows[0]?.rpend ?? 0, rsvOn: !!mods.rows[0]?.rsv,

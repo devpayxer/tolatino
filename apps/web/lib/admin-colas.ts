@@ -30,6 +30,8 @@ export const SLA_SQL = slaCase(cfgSql);
 /* 29 nov · La lista, sus cuentas y el contador de la barra recorren TODOS los casos abiertos: el plazo de «ticket» va por la unión (uneTicket, una vez
    por fila) y no por la subconsulta de SLA_SQL en cada sitio donde se evalúa (la columna, «Vencidos», el orden). Guardián plazoUnaVezPorConsulta. */
 const TK = "sla_tk", SLA_UNIDO = slaCase(cfgSql, TK), UNE_TICKET = uneTicket(TK);
+/* H-3 · Un aviso de seguridad de una visita no le sale a quien, siendo del equipo, es la otra parte (caso_reservado, 0844): ni la fila, ni el conteo, ni la ficha. */
+const NO_RESERVADO = (p: string) => `(q.queue <> 'ticket' or not caso_reservado(entero_o_nulo(q.subject_id), ${p}::uuid))`;
 /* El plazo de cada cola en horas (Configuración › Colas, 9n), para lo que se dice en pantalla. */
 export async function slasColas(): Promise<Record<Cola, number>> {
   const claves = [...new Set(Object.values(COLAS).map((x) => x.slaCfg).filter((k): k is ClaveCola => !!k))];
@@ -55,14 +57,14 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
   if (!colas.length) return { casos: [] as CasoLista[], conteo: {} as Record<string, number>, vencidos: 0, total: 0, hay: 0, pag: 1, porPagina: CASOS_POR_PAGINA };
   const cuentas = (await db().query<{ queue: Cola; n: number; late: number }>(
     `select q.queue, count(*)::int as n, count(*) filter (where extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1)::int as late
-       from queue_items q ${UNE_TICKET} where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) and ${LEGAL(3)} group by q.queue`,
-    [vis, s.cities, esAdmin(s)])).rows;
+       from queue_items q ${UNE_TICKET} where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) and ${LEGAL(3)} and ${NO_RESERVADO("$4")} group by q.queue`,
+    [vis, s.cities, esAdmin(s), s.id])).rows;
   const conteo: Record<string, number> = {};
   let vencidos = 0, total = 0;
   for (const c of cuentas) { conteo[c.queue] = c.n; vencidos += c.late; total += c.n; }
   const hay = await db().query<{ n: number }>(
     `select count(*)::int as n from queue_items q ${UNE_TICKET}
-      where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
+      where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) and ${NO_RESERVADO("$5")}
         and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1) and ${LEGAL(7)}`,
     [colas, s.cities, !!f.mios, !!f.sinAsignar, s.id, !!f.vencidos, esAdmin(s)]);
   const nHay = hay.rows[0]?.n ?? 0;
@@ -124,7 +126,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
        from unnest(array(
               select q.id from queue_items q ${UNE_TICKET}
                where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
-                 and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1) and ${LEGAL(7)}
+                 and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1) and ${LEGAL(7)} and ${NO_RESERVADO("$5")}
                order by (q.queue = 'cuidado') desc, (q.queue = 'estafa') desc, (q.queue = 'sop' and q.priority = 'alta') desc, (q.subject_kind = 'retencion_legal') desc, extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) desc, q.id
                limit ${CASOS_POR_PAGINA} offset ${(pag - 1) * CASOS_POR_PAGINA})) with ordinality as pg(id, orden)
        join queue_items q on q.id = pg.id ${UNE_TICKET}
@@ -221,8 +223,8 @@ export async function casosAbiertos(s: Staff) {
   if (!vis.length) return { n: 0, late: false };
   const r = await db().query<{ n: number; late: number }>(
     `select count(*)::int as n, count(*) filter (where extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1)::int as late
-       from queue_items q ${UNE_TICKET} where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) and ${LEGAL(3)}`,
-    [vis, s.cities, esAdmin(s)]);
+       from queue_items q ${UNE_TICKET} where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) and ${LEGAL(3)} and ${NO_RESERVADO("$4")}`,
+    [vis, s.cities, esAdmin(s), s.id]);
   return { n: r.rows[0]?.n ?? 0, late: (r.rows[0]?.late ?? 0) > 0 };
 }
 
@@ -231,7 +233,7 @@ export async function caso(s: Staff, id: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
   const q = (await db().query<{ id: string; queue: Cola; subject_kind: string; subject_id: string; business_id: string | null; city_id: string | null; opened_at: string; status: string; assigned_to: string | null; assignee: string | null; decision: string | null }>(
     `select q.id::text, q.queue, q.subject_kind, q.subject_id, q.business_id, q.city_id, q.opened_at, q.status, q.assigned_to, u.first_name as assignee, q.decision
-       from queue_items q left join users u on u.id = q.assigned_to where q.id = $1`, [id])).rows[0];
+       from queue_items q left join users u on u.id = q.assigned_to where q.id = $1 and ${NO_RESERVADO("$2")}`, [id, s.id])).rows[0];
   if (!q || !colasVisibles(s).includes(q.queue) || (s.cities.length && (!q.city_id || !s.cities.includes(q.city_id))) || casoSoloAdmin(s, q.subject_kind)) return null;
   const sc = COLAS[q.queue].slaCfg, sla = sc ? await valor(sc) : COLAS[q.queue].sla;
 

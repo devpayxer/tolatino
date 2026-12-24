@@ -1,5 +1,5 @@
 // GENERADO por scripts/catalogo/portar-onboarding.mjs junto con datos.ts. No editar a mano.
-// fuente: sha256 de datos.ts = 7b4f92a8e0f2ffec4246856dd15f524ed7533b0beacf094336b4d96341b14c43
+// fuente: sha256 de datos.ts = 257aeaaa28a8e0af82516169470f94f9870050c83d368e91a9f73c1263cf02a2
 /* Cada par ES/EN que trae la config de «Publica tu negocio» (datos.ts), escrito como E2("es", "en") para que el extractor de cadenas (scripts/cms/extraer.mjs) lo
    meta al catálogo del CMS. La pantalla los lee con E2(x[0], x[1]) y dosIdiomas busca el par exacto: lo que se edite en Super Admin › Cadenas sale ahí.
    No se llama: solo existe para que el catálogo vea los textos. */
@@ -267,9 +267,15 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Emergencias 24 horas", "24-hour emergencies"),
     E2("Sales en «Abierto ahora» a cualquier hora.", "You show in “Open now” at any hour."),
     E2("LO QUE TIENES", "WHAT YOU HAVE"),
-    E2("Con licencia", "Licensed"),
-    E2("Con seguro", "Insured"),
+    E2("Seguro de responsabilidad civil", "General liability insurance"),
     E2("Presupuesto gratis", "Free estimate"),
+    E2("GARANTÍA DE TU MANO DE OBRA", "YOUR LABOR WARRANTY"),
+    E2("Sin garantía", "No warranty"),
+    E2("1 mes", "1 month"),
+    E2("3 meses", "3 months"),
+    E2("6 meses", "6 months"),
+    E2("1 año", "1 year"),
+    E2("2 años", "2 years"),
     E2("los negocios del hogar", "home pros"),
     E2("Visita y diagnóstico", "Visit and diagnosis"),
     E2("Destape de fregadero o inodoro", "Sink or toilet unclog"),

@@ -216,6 +216,9 @@ export async function editarCampo(id: string, campo: keyof typeof CAMPOS, valor:
       await c.query(`update businesses set phone = $2 where id = $1`, [b.id, t]);
     } else {
       if (v.length < 5 || v.length > 160) return E2("Revisa la dirección.", "Check the address.");
+      // H-3 · Quien trabaja desde su casa no tiene calle guardada: escribirla aquí se la enseñaría a quien reserva. Guardián puntoBaseNuncaExacto.
+      const casa = (await c.query<{ casa: boolean }>(`select category_id in ('NEG-AUTO', 'NEG-HOGAR') and (works_from_home or operation = 'casa') as casa from businesses where id = $1`, [b.id])).rows[0]?.casa;
+      if (casa) return E2("Trabaja desde su casa: su calle no se guarda. El negocio cambia su punto base en su panel.", "They work from home: their street isn’t saved. The business changes its home base in its dashboard.");
       antes = (await c.query<{ address: string | null }>(`select address from businesses where id = $1`, [b.id])).rows[0]?.address; despues = v;
       await c.query(`update businesses set address = $2 where id = $1`, [b.id, v]);
     }

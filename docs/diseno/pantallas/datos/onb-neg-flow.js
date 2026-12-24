@@ -80,7 +80,8 @@
       own: { k: ['TU ZONA', 'YOUR AREA'], t: ['¿Hasta dónde vas?', 'How far do you go?'], s: ['Sales en las búsquedas de esa zona alrededor de Hazleton.', 'You show up in searches within that area around Hazleton.'], qs: [
         { k: 'zone', type: 'one', t: ['MILLAS DESDE HAZLETON', 'MILES FROM HAZLETON'], def: 10, opts: ZONE, towns: 1 },
         { k: 'h24', type: 'yn', t: ['Emergencias 24 horas', '24-hour emergencies'], s: ['Sales en «Abierto ahora» a cualquier hora.', 'You show in “Open now” at any hour.'], def: false },
-        { k: 'has', type: 'chips', t: ['LO QUE TIENES', 'WHAT YOU HAVE'], def: [], opts: [C('Con licencia', 'Con licencia', 'Licensed'), C('Con seguro', 'Con seguro', 'Insured'), C('Presupuesto gratis', 'Presupuesto gratis', 'Free estimate')] }] },
+        { k: 'has', type: 'chips', t: ['LO QUE TIENES', 'WHAT YOU HAVE'], def: [], opts: [C('seguro', 'Seguro de responsabilidad civil', 'General liability insurance'), C('Presupuesto gratis', 'Presupuesto gratis', 'Free estimate')] },
+        { k: 'gar', type: 'one', t: ['GARANTÍA DE TU MANO DE OBRA', 'YOUR LABOR WARRANTY'], def: null, opts: [C(0, 'Sin garantía', 'No warranty'), C(1, '1 mes', '1 month'), C(3, '3 meses', '3 months'), C(6, '6 meses', '6 months'), C(12, '1 año', '1 year'), C(24, '2 años', '2 years')] }] },
       sell: { t: ['Tus servicios', 'Your services'], who: ['los negocios del hogar', 'home pros'] },
       pick: s => any(s, /Limpieza|Lavado a presión|Alfombra/) ? 'limp' : any(s, /césped|Jardinería|Poda|nieve|Riego/) ? 'jard' : 'def',
       lists: {
@@ -89,7 +90,7 @@
         jard: [P('Corte de césped', 'Lawn mowing', 'desde', 35, 60, 45, 1, { m: ['POR VISITA', 'PER VISIT'] }), P('Corte y orilla cada semana', 'Weekly mow and edge', 'mes', 140, 220, 160, 1), P('Limpieza de hojas', 'Leaf cleanup', 'desde', 120, 250, 150, 1), P('Poda de arbustos', 'Hedge trimming', 'desde', 80, 150, 100, 1), P('Remoción de nieve · entrada', 'Snow removal · driveway', 'desde', 40, 75, 50, 1), P('Mulch y canteros', 'Mulch and flower beds', 'desde', 150, 300, 200, 0)] },
       ops: [O('casa', 'car', 'Voy a domicilio', 'I go to them', 'Trabajo en la casa del cliente.', 'I work at the client’s home.'), O('ambos', 'pin', 'Tengo local y también voy', 'I have a place and also go out', '', ''), O('local', 'store', 'Tengo tienda o taller', 'I have a store or workshop', 'La gente viene a mí.', 'People come to me.')], opDef: 'casa', zoneFrom: 'zone',
       hours: W7(i => i < 5 ? H(1, 8, 17) : i === 5 ? H(1, 8, 12) : H(0)),
-      map: o => ({ zone: o.zone || 10, amen: (o.has || []).concat(o.h24 ? ['Emergencia 24/7'] : []), tags: o.h24 ? ['h24'] : [], tool: { zone: o.zone || 10, h24: !!o.h24 }, cx: { h24: o.h24 ? 1 : 0 }, mods: { svc: 1, cot: 1, citas: 1 } }),
+      map: o => ({ zone: o.zone || 10, amen: (o.has || []).filter(x => x === 'Presupuesto gratis').concat(o.h24 ? ['Emergencia 24/7'] : []), tags: o.h24 ? ['h24'] : [], tool: { zone: o.zone || 10, h24: !!o.h24 }, cx: { h24: o.h24 ? 1 : 0, seguro: has(o.has, 'seguro') ? 1 : 0, garantia: typeof o.gar === 'number' ? o.gar : null }, mods: { svc: 1, cot: 1, citas: 1 } }),
       sum: (o, es) => (o.zone || 10) + (es ? ' MILLAS' : ' MILES') + (o.h24 ? ' · 24 H' : '')
     },
     'NEG-NOCHE': {

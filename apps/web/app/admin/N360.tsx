@@ -36,6 +36,7 @@ import { accionesOrg, estadoEvt } from "./ColasEventos";
 import { diaCorto, hora, type Bi } from "@/lib/evt-comun";
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
+import { N360Confianza } from "./N360Confianza";
 
 import { tec } from "@/lib/tec";
 import { fotoFondo } from "@tolatino/ui";
@@ -59,6 +60,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "negocio.video.rechazar": E2("no aprobó el video de presentación de", "did not approve the intro video of"),
   "negocio.equipo.quitar_acceso": E2("le quitó el acceso al panel a alguien de", "removed dashboard access for someone at"),
   "negocio.equipo.devolver_acceso": E2("devolvió el acceso al panel a alguien de", "restored dashboard access for someone at"),
+  "negocio.declaracion_quitar": E2("retiró una declaración de", "removed a declaration of"), "negocio.declaracion_devolver": E2("permitió otra vez una declaración a", "allowed a declaration again for"),
   "negocio.fusion.pedir": E2("pidió fusionar un duplicado con", "requested merging a duplicate into"),
   "negocio.duplicado.no": E2("marcó que no es duplicado", "marked as not a duplicate"),
   "negocio.categoria.pedir": E2("pidió cambiar la categoría de", "requested a category change for"),
@@ -496,7 +498,8 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
           <PanelBloques bloques={[{ type: "group", k: E2(`POSIBLES DUPLICADOS · ${dups.filter((d) => d.st === "open").length}`, `POSSIBLE DUPLICATES · ${dups.filter((d) => d.st === "open").length}`) }]} />
           {dups.length ? <A.AdminList rows={filasDup(dups, { desde: n.id, puede: P.editar, setConf, ir: (h) => router.push(h), E2 })} /> : <A.AdminNote tone="ok">{E2("Ninguno.", "None.")}</A.AdminNote>}
         </> : null}
-        {historial((a) => /ocultar|suspender|cerrar|restaurar|sello|cierre|reabrir|fusion|duplicado|categoria|dueno|transferir/.test(a))}
+        {n.confianzaHogar ? <N360Confianza x={n.confianzaHogar} id={n.id} nombre={n.name} setConf={setConf} puede={P.editar} /> : null}
+        {historial((a) => /ocultar|suspender|cerrar|restaurar|sello|cierre|reabrir|fusion|duplicado|categoria|dueno|transferir|declaracion/.test(a))}
       </>);
   } else {
     const selloL = n.verified ? E2("Verificado", "Verified") : n.sello?.status === "review" ? E2("En revisión", "In review") : n.sello?.status === "info" ? E2("Te falta un dato", "Missing information") : n.sello?.status === "no" ? E2("No aprobado", "Not approved") : n.sello?.status === "revoked" ? E2("Quitado por To’Latino", "Removed by To’Latino") : E2("Sin sello", "No badge");
