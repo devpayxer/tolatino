@@ -39,6 +39,12 @@ const casos = [
   ['apps/web/lib/admin-tx.ts', 'import "server-only";', 'import "server-only"; // answers_enc', 'no se leen desde aquí', 'proRespuestas'],
   ['apps/web/app/(app)/n/[id]/Resenas.tsx', '${F.sinGob ? " más la tarifa del gobierno" : ""}', '', 'el aviso y la reseña', 'proRespuestas'],
   ['apps/web/lib/total-escrito.ts', 'const aparte = !gov && llevaGob(o.det);', 'const aparte = false;', 'el aviso y la reseña', 'proRespuestas'],
+  ['apps/web/lib/citas-pro.ts', 'if (O.ol.length && !vioLoMismo(O, V?.opc))', 'if (false)', 'se comparan con lo que vio', 'proOpciones'],
+  ['apps/web/lib/citas-pro.ts', 'const dur = O.dur;', 'const dur = s.dur;', 'los minutos de esa cuenta', 'proOpciones'],
+  ['apps/web/lib/citas-pro.ts', 'honorario: O.cents, gov: O.gov', 'honorario: s.cents, gov: A.gov', 'los minutos de esa cuenta', 'proOpciones'],
+  ['apps/web/lib/citas-salud.ts', 'dur = O?.dur ??', 'dur =', 'del tiempo elegido', 'proOpciones'],
+  ['apps/web/lib/pro-opciones.ts', 'gov: aparte ? 0 : s.gov', 'gov: s.gov', 'va aparte si cambia', 'proOpciones'],
+  ['apps/web/app/panel/acciones-servicios.ts', 'rub === "pro" && k !== "fijo" && opts.some(', 'false && opts.some(', 'no guarda una opción con precio', 'proOpciones'],
 ];
 let bien = 0;
 for (const [f, a, b, msg, g = G] of casos) {
