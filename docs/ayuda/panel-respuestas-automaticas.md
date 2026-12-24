@@ -23,7 +23,8 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia:
 - **Sugerir respuesta con El Compa** (Pro), dentro de cada conversación de Mensajes: escribe un **borrador** en tu campo con la conversación y
   tu página. **Nunca se envía solo**: lo lees, lo cambias si quieres y lo envías tú, con tu nombre.
 - **Donde El Compa no contesta:** en **Doctores**, en **Iglesias** y en las oficinas de **Profesionales** que llevan asuntos confidenciales (legal,
-  inmigración, impuestos, seguros, empleo…), El Compa no lee ni contesta los mensajes de tus clientes, no sugiere respuestas y no se puede encender, tampoco
+  inmigración, impuestos, seguros, empleo…), y también si ofreces financiar un carro con ITIN, una casa con ITIN o sin crédito, casa de empeño, depilación láser
+  o control de peso, El Compa no lee ni contesta los mensajes de tus clientes, no sugiere respuestas y no se puede encender, tampoco
   con Pro. El panel te dice por qué. Si tu negocio tiene varias subcategorías, basta con que una sea de estas; si es de Profesionales y no eligió ninguna,
   también. Contestas tú o tu equipo, y tu **respuesta fija fuera de horario** sigue igual. La de una iglesia lleva además su **horario de misas o cultos**, el que
   puso en su herramienta (los grupos no salen).
@@ -51,7 +52,7 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia:
 | Caso | Qué pasa |
 |---|---|
 | Tu negocio está abierto | El Compa no contesta: contestas tú. |
-| Eres consultorio, iglesia u oficina con asuntos confidenciales | El Compa no contesta nunca aquí, ni en el chat ni por WhatsApp o SMS. Sale tu respuesta fija, si la tienes encendida. |
+| Eres consultorio, iglesia, oficina con asuntos confidenciales u ofreces uno de esos servicios | El Compa no contesta nunca aquí, ni en el chat ni por WhatsApp o SMS. Sale tu respuesta fija, si la tienes encendida. |
 | Eres iglesia, estás cerrada y tienes puesto tu horario | Tu respuesta fija termina con «Nuestro horario de siempre: Misa: los domingos a las 10 AM…». No dice si hay misa hoy ni habla de una fecha. Sin horario puesto, sale la respuesta de siempre. |
 | El cliente pregunta el horario, la dirección, el menú o cómo pedir | Contesta con tu página. |
 | Pide un descuento, que le guardes algo, si hay lugar, una devolución | «Eso lo decide *tu negocio*: le pasé tu mensaje…» y te llega el aviso. |
@@ -97,7 +98,8 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia:
 - **Suggest a reply with El Compa** (Pro), inside each conversation in Messages: it writes a **draft** in your field with the conversation and
   your page. **It is never sent on its own**: you read it, change it if you want and send it yourself, under your name.
 - **Where El Compa does not reply:** for **Doctors**, **Churches** and the **Professionals** offices that handle confidential matters (legal, immigration, taxes,
-  insurance, employment…), El Compa does not read or answer your customers' messages, does not suggest replies and cannot be turned on, not with Pro either. The
+  insurance, employment…), and also if you offer car financing with an ITIN, a home with an ITIN or no credit, a pawn shop, laser hair removal or weight
+  coaching, El Compa does not read or answer your customers' messages, does not suggest replies and cannot be turned on, not with Pro either. The
   dashboard tells you why. If your business has several subcategories, one of these is enough; a Professionals business with none chosen counts too. You or your
   team reply, and your **fixed closed-hours reply** stays the same. A church's reply also has its **Mass or service schedule**, the one it added in its tool
   (groups are not shown).
@@ -125,7 +127,7 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia:
 | Case | What happens |
 |---|---|
 | Your business is open | El Compa does not reply: you do. |
-| You are a doctor's office, a church or an office with confidential matters | El Compa never replies here, in the chat or on WhatsApp or SMS. Your fixed reply goes out, if you have it on. |
+| You are a doctor's office, a church, an office with confidential matters, or offer one of those services | El Compa never replies here, in the chat or on WhatsApp or SMS. Your fixed reply goes out, if you have it on. |
 | You are a church, you are closed and your schedule is set | Your fixed reply ends with «Our usual schedule: Mass: Sundays at 10 AM…». It does not say whether there is Mass today or mention a date. With no schedule set, the usual one goes out. |
 | The customer asks about hours, address, menu or how to order | It replies with your page. |
 | They ask for a discount, for you to hold something, if there is room, a refund | «*Your business* decides that: I passed your message on…» and you get the notice. |

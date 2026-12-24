@@ -81,6 +81,10 @@ const RUN = randomBytes(3).toString('hex'), TXT = 'Quiero saber el horario de mi
       ok((await v1(`select negocio_compa_lee($1) as x`, [`no-existe-${RUN}`])).x === false, 'un negocio que no se encuentra: El Compa no puede');
       const no = (await v1(`select array_agg(id order by id) as l from subcategories where category_id = 'NEG-PRO' and delicada is false`)).l;
       ok(no.length === 19 && !no.some((x) => ['NEG-PRO-49', 'NEG-PRO-50', 'NEG-PRO-52', 'NEG-PRO-55'].includes(x) || Number(x.slice(8)) <= 37), 'Profesionales: 19 no lo son; las demás, sí', no);
+      // 0828 · ITIN y sin crédito al financiar, empeño, láser y control de peso; el resto de la estética de salón y de los dealers, no.
+      const CINCO = ['NEG-BELL-22', 'NEG-BELL-36', 'NEG-DEALER-06', 'NEG-INMUEBLE-22', 'NEG-TIENDA-19'];
+      const otras = (await v1(`select array_agg(id order by id) as l from subcategories where category_id in ('NEG-BELL', 'NEG-DEALER', 'NEG-TIENDA') and delicada`)).l;
+      ok((await cuantos(`subcategories where id = any($1) and delicada and compa_lee is false`, [CINCO])) === 5 && JSON.stringify(otras) === JSON.stringify(CINCO.filter((x) => !x.startsWith('NEG-INMUEBLE'))), 'ITIN y sin crédito, empeño, láser y control de peso: sí; el resto de Belleza, Dealers y Tiendas, no', otras);
       await C.query('savepoint falta'); await q(`update subcategories set delicada = null where id = 'NEG-PRO-48'`);
       ok((await v1(`select negocio_delicado($1) as x`, [N.prono.id])).x === true, 'si falta el dato de una subcategoría, cuenta como confidencial');
       ok((await v1(`select subcategoria_delicada('NEG-PRO-48') as a, subcategoria_delicada('NO-EXISTE') as b, subcategoria_delicada('NEG-FE-27') as c, subcategoria_delicada('NEG-BELL-01') as d`)).a === true, 'y por subcategoría, lo mismo');

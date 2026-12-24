@@ -38,14 +38,17 @@ async function enLaBase() {
   try {
     await C.query('begin');
     const enciende = (v) => q(`update categories set catalog_on = $2 where id = $1`, [CAT, v]);
-    const T = new Map((await q(`select id::text, subcategory_id || '/' || key as k, svc_kind, status, control, attrs from service_templates where subcategory_id like 'NEG-PRO-%'`)).rows.map((x) => [x.k, x]));
+    const T = new Map((await q(`select id::text, subcategory_id || '/' || key as k, svc_kind, status, control, license_need as need, attrs from service_templates where subcategory_id like 'NEG-PRO-%'`)).rows.map((x) => [x.k, x]));
     const L = [...LISTA.subcategorias.flatMap((s) => [...s.servicios, ...(s.fuera?.apagado_abogado ?? []).map((t) => ({ ...t, ab: 1 }))].map((t) => ({ s, t }))), ...LISTA.apagado_abogado.subcategorias.flatMap((s) => s.servicios.map((t) => ({ s, t: { ...t, ab: 1 } })))];
-    const faltan = L.filter(({ s, t }) => { const x = T.get(`${s.id}/${t.key}`); return !x || x.svc_kind !== t.kind || x.control !== (t.control?.grupo ?? 'normal') || (t.ab && x.control !== 'abogado'); });
+    // 0821 (GK 4) · Lo «normal» de los abogados (01, 04 a 13) pide licencia desde entonces; lo demás, como la lista.
+    const DE_ABOGADO = /^NEG-PRO-(01|0[4-9]|1[0-3])$/, control = (s, t) => { const g = t.control?.grupo ?? 'normal'; return g === 'normal' && !t.ab && DE_ABOGADO.test(s.id) ? 'permiso' : g; };
+    const faltan = L.filter(({ s, t }) => { const x = T.get(`${s.id}/${t.key}`); return !x || x.svc_kind !== t.kind || (t.ab ? x.control !== 'abogado' : x.control !== control(s, t)); });
     const por = (g) => [...T.values()].filter((x) => x.control === g);
-    ok(T.size === 509 && L.length === 509 && !faltan.length && por('normal').length === 408 && por('permiso').length === 9 && por('abogado').length === 92, `509 sugeridos como la lista: 408 normales, 9 con permiso, 92 de abogado${faltan.length ? ` (mal: ${faltan.slice(0, 3).map((x) => x.t.key)})` : ''}`);
-    ok([...por('permiso'), ...por('abogado')].every((x) => x.status === 'off'), 'los 101 regulados nacen apagados');
-    ok(por('normal').every((x) => ['cons', 'fijo', 'hora', 'pct', 'walk', 'cotiza'].includes(x.svc_kind) && !('gov' in (x.attrs ?? {}))), 'solo formas del motor de Profesionales; ningún sugerido trae una tarifa del gobierno');
-    ok(por('normal').every((x) => !x.attrs?.cred || x.svc_kind === 'cons'), '«se descuenta si lo contrata» solo en consultas');
+    ok(T.size === 509 && L.length === 509 && !faltan.length && por('normal').length === 325 && por('permiso').length === 92 && por('abogado').length === 92, `509 sugeridos como la lista: 325 normales, 92 con permiso (83 son de abogados), 92 que revisa un abogado${faltan.length ? ` (mal: ${faltan.slice(0, 3).map((x) => x.t.key)})` : ''}`);
+    const deAb = (x) => /^(inmigracion|abogado)$/.test(x.need ?? ''), pideLic = por('permiso').filter(deAb);
+    ok([...por('permiso').filter((x) => !deAb(x)), ...por('abogado')].every((x) => x.status === 'off') && pideLic.length === 83 && pideLic.every((x) => x.status === 'on'), 'los 101 regulados de la lista nacen apagados; los 83 de abogados siguen encendidos y piden su licencia');
+    ok([...por('normal'), ...pideLic].every((x) => ['cons', 'fijo', 'hora', 'pct', 'walk', 'cotiza'].includes(x.svc_kind) && !('gov' in (x.attrs ?? {}))), 'solo formas del motor de Profesionales; ningún sugerido trae una tarifa del gobierno');
+    ok([...por('normal'), ...pideLic].every((x) => !x.attrs?.cred || x.svc_kind === 'cons'), '«se descuenta si lo contrata» solo en consultas');
 
     const us = (await q(`select id::text from users order by users.created_at, users.id limit 2`)).rows.map((x) => x.id), [dueno, cliente] = us, NEG = 'procat-tx';
     const de = (f) => [...T.entries()].find(([k, x]) => x.control === 'normal' && x.status === 'on' && k.startsWith(f.sub ?? 'NEG-PRO-') && f.t(x));
@@ -54,7 +57,7 @@ async function enLaBase() {
     const ciudad = (await v1(`select city_id as c from businesses where id = $1`, [NEG])).c, yo = (await v1(`select id::text from business_members where business_id = $1`, [NEG])).id;
     const AC = cargarApp('apps/web/lib/onb/alta-catalogo.ts', { 'apps/web/lib/db.ts': DB }), ADB = { hayAcceso: async () => true, qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C), ponerAcceso: async () => {} };
     await enciende(true);
-    await conSp(() => AC.altaCatalogo(C, { cat: CAT, negocio: NEG, ciudad, actor: dueno, op: 'local', tpls: [tU.id, tF.id, tC.id, ...por('permiso').concat(por('abogado')).slice(0, 20).map((x) => x.id)], cust: [] }));
+    await conSp(() => AC.altaCatalogo(C, { cat: CAT, negocio: NEG, ciudad, actor: dueno, op: 'local', tpls: [tU.id, tF.id, tC.id, ...por('permiso').filter((x) => x.status === 'off').concat(por('abogado')).slice(0, 20).map((x) => x.id)], cust: [] }));
     const F = (await q(`select id::text, template_id::text as t, section_id::text as sec, price_cents as c, sell, is_free as g, svc_kind as k, svc_attrs as a from items where business_id = $1`, [NEG])).rows, it = (t) => F.find((x) => x.t === t.id);
     ok(F.length === 3 && F.every((x) => x.c === 0 && !x.sell && !x.g), 'el alta crea los tres normales, sin precio y sin vender; nada de lo apagado');
     ok(it(tU).a.u.es === tU.attrs.u.es && it(tC).a.cred === true, 'la unidad y el «se descuenta» viajan con el sugerido');

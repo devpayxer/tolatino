@@ -19144,7 +19144,7 @@ const guardianes = {
       if (!existsSync(f)) { falla(G, f, 0, "falta"); continue; }
       const t = sinComent(f);
       if (/\bfetch\(\s*["'`]https?:/.test(t)) falla(G, f, 0, "una llamada a otro servidor desde las direcciones o el mapa");
-      if (/DireccionCampo/.test(f) && !/fetch\(`\/api\/direcciones\?/.test(t)) falla(G, f, 0, "las sugerencias salen de /api/direcciones (nuestra base)");
+      if (/DireccionCampo/.test(f) && !/\bfetch\("\/api\/direcciones", \{ method: "POST"/.test(t)) falla(G, f, 0, "las sugerencias salen de /api/direcciones (nuestra base)");
       if (/(MapaPin|MiniMapa)/.test(f) && !/\bteselas\(/.test(t)) falla(G, f, 0, "el mapa se pinta con las teselas propias (lib/mapa-geo.ts teselas)");
     }
     const lib = sinComent("apps/web/lib/direcciones.ts");

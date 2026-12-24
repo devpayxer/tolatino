@@ -150,7 +150,7 @@ export async function confianza(userId: string, R: ReglasFotos): Promise<boolean
         where bm.user_id = $1 and bm.status = 'active' and bm.kind in ('owner', 'staff') and b.status = 'active'
           and (exists (select 1 from business_stats_cache s where s.business_id = b.id and s.verified)
                or exists (select 1 from claims cl where cl.business_id = b.id and cl.status = 'approved')
-               or exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid'))
+               or exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and licencia_vale(l.id)))
           and (select count(*) from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible') >= $2
           and not exists (select 1 from media m where m.owner_kind = 'business' and m.owner_id = b.id
                             and ((m.status = 'removed' and m.removed_at > now() - make_interval(days => $3)) or (m.status = 'review' and m.rev_capa = 'c3'))))

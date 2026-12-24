@@ -79,8 +79,8 @@ export const uneTicket = (a: string) =>
   `left join lateral (select greatest(extract(epoch from sct.sla_due_at - q.opened_at) / 3600.0, 0.1) as h from support_cases sct where q.queue = 'ticket' and sct.id = entero_o_nulo(q.subject_id) limit 1) ${a} on true`;
 /* 9n · Los roles de fábrica de cada cola (COLAS[…].roles) solo sembraron queue_roles en 0144; quién ve qué lo decide la base (Staff.colas). */
 /* Envejecimiento contra el plazo (qCard / wait del prototipo). */
-export function espera(abierto: string | Date, sla: number, ahora = Date.now()) {
-  const ms = ahora - new Date(abierto).getTime(), h = ms / 3_600_000, r = h / sla;
+export function espera(abierto: string | Date, sla: number | null, ahora = Date.now()) {
+  const ms = ahora - new Date(abierto).getTime(), h = ms / 3_600_000, r = sla ? h / sla : 0; // sin plazo (un caso que espera a la persona): se dice cuánto lleva, nunca «vencido»
   const t = h < 1 ? `${Math.max(1, Math.round(ms / 60_000))} min` : h < 24 ? `${Math.floor(h)} h` : `${Math.floor(h / 24)} d`;
   return { r, t, state: r >= 1 ? "late" : r >= 0.7 ? "soon" : "ok", label: r >= 1 ? `${t} · VENCIDO` : r >= 0.7 ? `${t} / ${sla} h` : t };
 }

@@ -4,6 +4,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, L = 'apps/web/lib/', G = 'inscripcionesReservadas', I = L + 'inscripciones.ts', N = L + 'ninos.ts', NP = L + 'ninos-privado.ts', A = L + 'admin-tx.ts', X = L + 'datos/exportar.ts', M1 = 'packages/db/migrations/0815_inscripciones_reservadas.sql', M2 = 'packages/db/migrations/0816_avisos_inscripciones_reservadas.sql';
 const casos = [
   [N, 'coalesce(l.expires_on, l.next_review) >= hoy_en_ciudad(b.city_id)', 'true', 'la fecha de la licencia no se mira'],
+  [N, 'licencia_vale(l.id) and ', '', 'la fecha de la licencia no se mira con la cuenta común'],
   [I, 'await noRecibeNinos(c, x.id, x.kn)', 'null', 'inscribirse sin mirar la regla'],
   [I, 'await negocioNoRecibeNinos(c, negocio)', 'null', 'confirmar sin mirar la regla'],
   [I, 'await negocioNoRecibeNinos(c, o.biz)', 'null', 'aceptar sin mirar la regla'],

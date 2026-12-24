@@ -35,7 +35,12 @@ tu caso no lo garantiza nadie.
 **¿Cada cuánto se revisa?** Cada 3 meses. En todas las categorías con licencia (Salud, Profesionales, Niños, Educación,
 Transporte, Fiestas, Noche, Iglesias, Bienes Raíces, Venta de Autos…) el barrido la devuelve sola a la cola «Licencias» 14 días
 antes de su fecha de revisión (y con prioridad si ya pasó; los 14 días los puede cambiar To'Latino). Nadie la marca
-vencida sin mirarla: el sello sigue mientras una persona la revisa en el registro oficial.
+vencida sin mirarla: si solo pasó su fecha de revisión, el sello sigue mientras una persona la revisa en el registro oficial.
+Las guarderías son la excepción: si su licencia no tiene vencimiento escrito y ya pasó su fecha de revisión, no reciben solicitudes
+nuevas hasta que el equipo la revise; lo ya pedido sigue.
+
+**¿Y si la licencia tiene fecha de vencimiento y pasa?** Vale todo ese día, en la hora de la ciudad del negocio. Desde el día siguiente deja de contar sola: se
+quitan el sello y el filtro, y lo que la pide no se vende ni se reserva. Lo que ya estaba reservado no se cancela. Renovada y verificada, vuelve a contar.
 
 ## Ajustes del equipo
 <!-- solo-equipo -->
@@ -72,8 +77,13 @@ keeps at least one license in the panel.
 
 **How often is it reviewed?** Every 3 months. In every category with licenses (Health, Professionals, Children, Education, Transportation, Parties,
 Nightlife, Churches, Real Estate, Car Sales…) the sweep sends it back to the «Licenses» queue on its own 14 days before its review date (and with priority if
-it already passed; To'Latino can change the 14 days). Nobody marks it expired without looking at it: the badge stays while a person checks
-it in the official registry.
+it already passed; To'Latino can change the 14 days). Nobody marks it expired without looking at it: if only its review date passed, the badge
+stays while a person checks it in the official registry.
+Daycares are the exception: if their license has no written expiration date and its review date passed, they take no new requests until the
+team reviews it; what was already requested stays.
+
+**What if the license has an expiration date and it passes?** It is good through that whole day, in the business's city time. From the next day it stops counting on
+its own: the badge and the filter are removed, and what needs it can't be sold or booked. What was already booked is not cancelled. Once renewed and verified, it counts again.
 
 ### Team settings
 <!-- solo-equipo -->

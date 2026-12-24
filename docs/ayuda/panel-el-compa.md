@@ -17,7 +17,7 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 - Cada respuesta dice **EL COMPA · IA** y de dónde salió: **SEGÚN EL CENTRO DE AYUDA** (con el artículo, que puedes abrir) o **SEGÚN TU PANEL**.
 - Debajo, **Respuestas automáticas** (Pro, para el dueño o quien lleva Mensajes): El Compa contesta a tus clientes cuando tu negocio está cerrado,
   con lo que dice tu página. Todo en la ayuda «Panel: respuestas automáticas de El Compa».
-  En Doctores, Iglesias y las oficinas con asuntos confidenciales no contesta a tus clientes: aquí te explica tu panel y nada más.
+  En Doctores, Iglesias, las oficinas con asuntos confidenciales y los negocios con un servicio delicado (por ejemplo, empeño o financiar con ITIN) no contesta a tus clientes: aquí te explica tu panel y nada más.
 
 ## Cómo se usa
 1. Abre **El Compa**: en el escritorio, en el menú de la izquierda (**Tu negocio**); en el teléfono, en **Más**.
@@ -64,6 +64,8 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
   DASHBOARD**.
 - Below, **Auto-replies** (Pro, for the owner or whoever handles Messages): El Compa replies to your customers when your business is closed,
   with what your page says. All of it in the help «Dashboard: El Compa auto-replies».
+  It does not reply to your customers in Doctors, Churches, offices with confidential matters and businesses with a sensitive service (for example, a pawn
+  shop or ITIN financing): there it explains your dashboard and nothing else.
 
 ### How to use it
 1. Open **El Compa**: on desktop, in the left menu (**Your business**); on the phone, in **More**.

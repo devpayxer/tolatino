@@ -28,7 +28,11 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 | Un sugerido dice **Pide permiso** | Puedes hacerlo cuando tengas ese permiso verificado. Tócalo para ver cuál es. |
 | Cambias el número de una verificada | Vuelve a revisión, pierde su fecha y deja de contar hasta que se verifique. |
 | Vas a la casa de un cliente en **otro estado** | El permiso cuenta en tu estado y en el del cliente. Agrega la del otro estado en la misma pantalla; sin ella no te llegan visitas allá. |
-| Tenías citas confirmadas cuando venció | Siguen como estaban. Lo nuevo no se puede reservar. |
+| Tenías citas confirmadas cuando venció | No se cancelan: siguen como estaban. Lo nuevo no se vende ni se reserva. |
+| Tu permiso lo da una **oficina local** y no tiene fecha | No cuenta hasta que el equipo confirme hasta cuándo vale. |
+| Escribiste tú un servicio de **Profesionales**, sin especialidad | Si alguna de las especialidades de tu negocio pide permiso, ese servicio también lo pide. |
+| Un servicio dice **Especialidad en revisión** | Todavía no se ofrece aquí y ninguna licencia lo cambia. No sale en tu página. |
+| Ofreces servicios de **abogado** o de **inmigración** | Basta la licencia verificada del negocio o la de una persona activa de tu equipo. Si esa persona sale del equipo, deja de contar. |
 
 **Avisos:** te avisamos 30, 7 y 1 día antes de que venza, y el día que vence. Con 60 días o menos ya puedes tocar **Ya la renové**: tus servicios no dejan de salir mientras la revisamos.
 
@@ -68,7 +72,11 @@ Only the license To’Latino finds in the official registry counts. What needs a
 | A suggestion says **Permit needed** | You can offer it once you have that permit verified. Tap it to see which one. |
 | You change the number of a verified one | It goes back to review, loses its date and stops counting until it is verified. |
 | You go to a client’s home in **another state** | The permit counts in your state and in the client’s. Add the other state’s on the same screen; without it you don’t get visits there. |
-| You had confirmed appointments when it expired | They stay as they were. New ones can’t be booked. |
+| You had confirmed appointments when it expired | They are not cancelled: they stay as they were. Nothing new can be sold or booked. |
+| A **local office** issues your permit and it has no date | It doesn’t count until the team confirms how long it is good for. |
+| You wrote a **Professionals** service yourself, with no specialty | If any of your business’s specialties needs a permit, that service needs it too. |
+| A service says **Specialty under review** | It isn’t offered here yet and no license changes that. It doesn’t show on your page. |
+| You offer **lawyer** or **immigration** services | The business’s verified license is enough, or that of one active person on your team. If that person leaves the team, it stops counting. |
 
 **Notices:** we let you know 30, 7 and 1 day before it expires, and the day it expires. With 60 days or less you can already tap **I renewed it**: your services keep showing while we check it.
 
