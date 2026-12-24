@@ -200,9 +200,9 @@ export async function negocio360(s: Staff, id: string) {
               (select count(*)::int from contact_taps where business_id = $1 and at > now() - interval '30 days') as c30`, [id]),
     licenciasTodas(id),
     // Menú (Comida): los platos con su estado, para ocultar uno con motivo (el dueño lo ve en su panel).
-    db().query<{ id: string; name: string; sec: string | null; cents: number; hidden: boolean; reason: string | null; module: string; dur: number | null; extra: boolean; own: boolean; k: string | null; a: Record<string, unknown>; sk: string | null; edad: number; tienda: boolean; tallas: string | null; porTipo: string[] | null }>(
-      `select i.id::text, i.name->>'es' as name, s.name->>'es' as sec, i.price_cents as cents, i.status = 'hidden' as hidden, i.hidden_reason as reason, i.module,
-              i.duration_min as dur, i.is_extra as extra, i.sell as own, i.svc_kind as k, i.svc_attrs as a, i.shop_kind as sk, i.age_min as edad, i.in_store_only as tienda,
+    db().query<{ id: string; name: string; en: string | null; sec: string | null; cents: number; hidden: boolean; reason: string | null; module: string; dur: number | null; extra: boolean; own: boolean; k: string | null; a: Record<string, unknown>; tipo: string | null; sk: string | null; edad: number; tienda: boolean; tallas: string | null; porTipo: string[] | null }>(
+      `select i.id::text, i.name->>'es' as name, i.name->>'en' as en, s.name->>'es' as sec, i.price_cents as cents, i.status = 'hidden' as hidden, i.hidden_reason as reason, i.module,
+              i.duration_min as dur, i.is_extra as extra, i.sell as own, i.svc_kind as k, i.svc_attrs as a, case when i.svc_attrs->>'fe' = 'don' then fe_tipo_de(i.subcategory_id, i.template_id) end as tipo, i.shop_kind as sk, i.age_min as edad, i.in_store_only as tienda,
               (select string_agg(v.label || ' ' || v.stock_left, ' · ' order by v.sort) from item_variants v where v.item_id = i.id and v.removed_at is null) as tallas,
               case when i.kinds_before <> '{}' and viaje_por_revisar(i.id) then array(select k from viaje_clases_antes(i.id) k where k not in (select viaje_clases_hoy(i.id)) order by k) end as "porTipo"
          from items i left join item_sections s on s.id = i.section_id where i.business_id = $1 and i.module in ('menu', 'svc', 'shop') and i.removed_at is null order by i.module, s.sort, i.sort, i.id`, [id]),
@@ -223,12 +223,15 @@ export async function negocio360(s: Staff, id: string) {
     sello: b.verified, correo: b.email_ok, faqs: b.faqs, resenasSinResponder: b.crit ?? 0, equipo: equipo.rows.filter((m) => m.kind !== "owner" && m.status === "active").length,
     aDomicilio: b.op === "casa", diasAbiertos: dias.filter((d) => d.on).length, amenidades: b.amen.length, pro: b.plan === "pro",
   });
+  // Ig-2 · Con qué es el lugar se sabe si un «donativo» de su tienda es su precio de caja (igual que en su página y en su panel).
+  const CFe = await import("./fe-comun"), hFe = b.cat_id === "NEG-FE" ? await (await import("./fe")).herramientaFe(id) : null;
   return {
     fuerza: fz,
     ...b, phone: telefonoBonito(b.phone), owner_phone: telefonoBonito(b.owner_phone), trial: tr && tr.on ? tr : null,
     fotos: fotos.rows, horas: dias, equipo: equipo.rows.map((m) => ({ ...m, phone: telefonoBonito(m.phone) })), notas: notas.rows, historial: historial.rows,
     casos: casos.rows, sello: sello.rows[0] ?? null, licencias: lic, cifras: cifras.rows[0] ?? { v30: 0, c30: 0 },
-    menu: menu.rows.filter((x) => x.module === 'menu'), servicios: menu.rows.filter((x) => x.module === 'svc' && x.k !== 'renta' && x.k !== 'venta' && x.k !== 'auto').map((x) => ({ ...x, porTipo: x.porTipo?.map((k) => ({ k, ...permisoNombre(k) })) ?? null })), productos: menu.rows.filter((x) => x.module === 'shop'), modsOff: mods.rows[0]?.off ?? {}, pedidosMes: mods.rows[0]?.mes ?? 0, pedidosFree: mods.rows[0]?.free ?? 0, pedidosCap: mods.rows[0]?.cap ?? 10,
+    menu: menu.rows.filter((x) => x.module === 'menu'), servicios: menu.rows.filter((x) => x.module === 'svc' && x.k !== 'renta' && x.k !== 'venta' && x.k !== 'auto').map((x) => ({ ...x, porTipo: x.porTipo?.map((k) => ({ k, ...permisoNombre(k) })) ?? null }))
+      .map((x) => (hFe && CFe.cajaAlLeer(hFe, { k: x.k, fe: x.a?.fe as string | undefined, cents: x.cents, tipo: x.tipo, name: { es: x.name, en: x.en ?? "" } }) ? { ...x, a: { ...x.a, fe: "pcaja" } } : x)), productos: menu.rows.filter((x) => x.module === 'shop'), modsOff: mods.rows[0]?.off ?? {}, pedidosMes: mods.rows[0]?.mes ?? 0, pedidosFree: mods.rows[0]?.free ?? 0, pedidosCap: mods.rows[0]?.cap ?? 10,
     // CA-3 · El tipo de negocio (las 9 categorías con tipos): el que vale, el de sus subcategorías, el forzado y los tipos encendidos de su categoría.
     tipoNegocio: await (await import("./tipo-negocio")).tipoDelNegocio(id),
     // Tu herramienta (Auto y Hogar, 4a): solo lectura en el Super Admin.
@@ -256,14 +259,22 @@ export async function negocio360(s: Staff, id: string) {
         bandas: h.bandas.map((b) => `${b.label.es}: ${b.libres}`).join(" · ") }; })() : null,
     // Deporte (4ec): «Membresías y contrato» o «Liga e inscripciones» en solo lectura (summary L308).
     // Iglesias (4ia): «Horarios y ayuda», «La ayuda de hoy» o «Precios y repatriación» en solo lectura (summary L315–317).
-    herramientaFe: b.cat_id === "NEG-FE" ? await (async () => { const h = await (await import("./fe")).herramientaFe(id); if (!h) return null;
-      const C = await import("./fe-comun");
+    // Ig-7 · Sus avisos de velorio: cuántos y en qué estado, sin nombres. Esconder y devolver, con la misma puerta que la cola (acciones-velorio.ts) y nunca los de un negocio suyo.
+    puedeVelorio: !suyo && s.puede("colas", "aprobar") && s.colas.includes("velorio"),
+    velorios: b.cat_id === "NEG-FE" ? await (await import("./velorio")).velorios360(id) : [],
+    herramientaFe: b.cat_id === "NEG-FE" ? await (async () => { const h = hFe; if (!h) return null;
+      const C = CFe;
       return { titulo: h.kind === "tienda" ? "Por contacto" : C.tituloFe(h, true), resumen: C.resumenFe(h, true), kind: h.kind, forzado: h.forzado,
         horarios: h.horarios.map((x) => `${x.label.es} · ${C.cortoFe(x.dow, x.min, true)} · ${C.LANG_FE[x.lang].es}`), linea: C.lineaFe(h.kind, h.subs).es,
         // Ig-1 e Ig-4 · Lo que su página dice de más: fechas, ayuda, transmisión, cuándo confirmó y qué contestó (lo no contestado se cuenta).
         mas: [...h.fechas.map((x) => ({ t: C.fechaFeTexto(x, true), k: "fecha" as const })), ...h.ayudaHor.map((x) => ({ t: `${x.que === "ropa" ? "Ropa" : "Despensa"} · ${C.DIA_FE(true)[x.dow]![1]} ${C.rangoFe(x.min, x.fin, true)}`, k: "ayuda" as const })),
           ...(h.transmision ? [{ t: h.transmision, k: "video" as const }] : []), ...(C.conHorarios(h.kind) ? [{ t: h.confirmado ?? "Sin confirmar", k: "confirmado" as const }] : []),
-          ...C.preguntasDe(h).map((q) => ({ t: `${q.q.es} ${C.respuestaFe(h.resp, q.k, true) ?? "Sin contestar"}`, k: "respuesta" as const }))] }; })() : null,
+          // Ig-6 · Cuántos turnos hubo por día (de 1 a 4 no se guarda el número). Nunca de quién.
+          ...(await (await import("./turnos")).conteoTurnos(id)).map((x) => ({ t: `${x.ymd} · ${x.n ?? "menos de 5"}`, en: `${x.ymd} · ${x.n ?? "fewer than 5"}`, k: "turnos" as const })),
+          ...C.preguntasDe(h).map((q) => ({ t: `${q.q.es} ${C.respuestaFe(h.resp, q.k, true) ?? "Sin contestar"}`, k: "respuesta" as const })),
+          // Ig-2 · La funeraria: su lista de precios, sus piezas sueltas y a qué países repatría.
+          ...(h.kind === "fun" ? [{ t: ((al) => (al ? C.listaTexto(al, h.hoy, true) : "Sin lista: su página dice «Pregunta el precio»"))(C.listaAl(h.preciosAl, [...h.totales, ...h.piezas].filter((x) => x.vende))), k: "lista" as const },
+            ...h.paises.map((x) => ({ t: C.paisTexto(x, true), k: "pais" as const }))] : [])] }; })() : null,
     // Bienes Raíces (4ib): «Propiedades y visitas» y sus variantes en solo lectura (summary L319), cada propiedad con su estado y sus montos
     // (calculados por el servidor), la línea fija y la declaración de mayores por revisar. La dirección exacta no sale aquí.
     herramientaInm: b.cat_id === "NEG-INMUEBLE" ? await (async () => { const h = await (await import("./inmuebles")).herramientaInm(id); if (!h) return null;

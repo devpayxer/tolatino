@@ -13,7 +13,7 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 
 const CO = 'apps/web/lib/colas.ts', LI = 'apps/web/lib/drive-liberar.ts', FI = 'apps/web/lib/drive-firmas.ts', DS = 'apps/web/lib/drive-despacho.ts', AC = 'apps/web/lib/admin-colas.ts',
   UI = 'apps/web/app/admin/ColasDrive.tsx', M = 'packages/db/migrations/0436_drive_por_firmar.sql',
-  M455 = require('../lib/ultima-fn.cjs').archivoUltimaFn('caso_partes'); // la última definición de caso_partes (Seguridad · S-02)
+  M455 = require('../lib/ultima-fn.cjs').archivoUltimaFn('caso_partes'); // la última definición de caso_partes (0455, S-02; hoy 1031, Ig-7)
 const G = 'driveFirmarCola', V = 'colaConVista', B = 'colasEnLaBase', N = 'equipoNoActuaSobreSuNegocio', P = 'avisoConPlantilla';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]

@@ -45,7 +45,7 @@ const DIA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     await d.goto(`${B}/n/parroquia-santa-maria`); await d.waitForLoadState('networkidle'); await d.screenshot({ path: OUT + 'f4id-iglesia-d.png', fullPage: true });
     // Funeraria: «Pedir información» = contacto, sin presión.
     await m.goto(`${B}/n/funeraria-la-paz`); await m.waitForLoadState('networkidle');
-    ok(await ve(m.getByText('¿ME DAN EL PRECIO ANTES?')) && await ve(m.getByText('Sí, el total por escrito')), 'Funeraria: «¿ME DAN EL PRECIO ANTES?»');
+    ok(await ve(m.getByText('¿ME DAN EL PRECIO ANTES?')) && await ve(m.getByText('Sí, precio claro')), 'Funeraria: «¿ME DAN EL PRECIO ANTES?»');
     await clic(m.locator('[data-screen-label="Ficha · barra de iglesia"]').getByRole('button', { name: 'Pedir información' }));
     ok(await ve(m.getByText('SIN PRESIÓN')) && await ve(m.getByText(/La familia decide con calma/)), 'Funeraria: «Pedir información» abre el contacto con «Sin presión»');
     ok(await ve(m.getByRole('button', { name: 'Llamar' }).last()) && await ve(m.getByRole('button', { name: 'Escribir' })), 'Funeraria: llamar o escribir (nada se cobra ni se agenda)');

@@ -24,7 +24,7 @@ export const cancelaPedido = (p: Pick<PedidoVista, "status" | "sinRespuesta" | "
 export const cancelaMercado = (v: Pick<MercadoVista, "st">) => v.st === "pending";
 export const cancelaReserva = (r: Pick<RsvVista, "st">) => r.st === "ok" || r.st === "pend";
 export const cancelaInsc = (x: Pick<InscVista, "estado" | "detalle">) => VIVO.includes(x.estado) && x.detalle !== "cancel_req";
-export const cancelaNoche = (x: Pick<NocheVista, "status" | "k" | "inN">) => VIVO.includes(x.status) && !(x.k === "lista" && x.inN);
+export const cancelaNoche = (x: Pick<NocheVista, "status" | "inN">) => VIVO.includes(x.status) && !x.inN;
 export const cancelaFiesta = (x: Pick<FiestaVista, "status" | "pasada">) => VIVO.includes(x.status) && !(x.status === "confirmed" && x.pasada);
 /* El viaje: lo dice el servidor (viajes-salidas › alCancelarViaje), la misma cuenta que la acción. */
 export const cancelaViaje = (x: Pick<ViajeVista, "salida">) => x.salida.puede;

@@ -110,6 +110,8 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
 - La ubicación de una entrega: 14 días; después solo la distancia y el tiempo.
 - La analítica propia: 13 meses. Los cierres y errores de la app: 90 días.
 - Las conversaciones con El Compa: 12 meses. Tus casos de Soporte: mientras están abiertos y un año después.
+- Un turno para la ayuda de una iglesia o despensa (tu apodo, la hora y para cuántos): 7 días después del turno, y al momento si pides borrar tu
+  cuenta. Si ese lugar pide esperar para volver, guardamos desde qué día puedes hacerlo, 31 días como mucho. Nuestras copias de seguridad van cifradas y se borran a los 35 días.
 - Los escaneos de un boleto en la puerta: 13 meses con el detalle; después solo las cifras.
 - Una llamada con número oculto: nuestro registro (la hora, la duración, el costo y cómo terminó, sin números de teléfono) se guarda como parte del
   pedido; la huella del teléfono de quien llama se borra al día siguiente. [pendiente: plazo propio del registro, a fijar con el abogado.]

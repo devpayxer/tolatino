@@ -74,7 +74,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     if (rubroDe(cat)) return no("Este servicio se edita en Servicios de tu taller o de tu oficio.", "Edit this service in your shop or trade Services.");
     let k: string | null = null, attrs: AttrsSP | null = null, cents2 = cents;
     // CZ (0536) · «Gratis» es lo que el dueño marca, nunca un $0: solo en las formas que lo admiten y sin nada que cobre. Un precio mayor que $0 lo apaga.
-    const antesG = itemId !== "new" && ID.test(itemId) ? (await c.query<{ g: boolean }>(`select is_free as g from items where id = $2 and business_id = $1 and module = 'svc' for update`, [a.negocio.id, itemId])).rows[0]?.g === true : false;
+    const antes0 = itemId !== "new" && ID.test(itemId) ? (await c.query<{ g: boolean; cents: number; fe: string | null }>(`select is_free as g, price_cents as cents, svc_attrs->>'fe' as fe from items where id = $2 and business_id = $1 and module = 'svc' for update`, [a.negocio.id, itemId])).rows[0] : undefined, antesG = antes0?.g === true;
     const kG = rub === "fe" ? (p?.k === "curso" ? "curso" : p?.k === "gratis" ? "clase" : "don") : rub ? String(p?.k ?? "") : "", puedeG = !extra && puedeGratis(rub ?? "gen", kG);
     if (p?.gratis === true && !puedeG) return no("Esa forma de cobrar no puede ser gratis.", "That way to charge can’t be free.");
     const gratis = (p?.gratis === undefined ? antesG : p.gratis === true) && puedeG && cents === 0;
@@ -86,7 +86,8 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       // Un servicio gratis se revisa como los demás (salidas, asientos, semanas…) con un precio de paso de $1 que nunca se guarda: queda en $0. El depósito,
       // la matrícula y los pagos van en 0 (no ausentes): mesas y cursos exigen que vengan.
       const cV = gratis ? 100 : cents, aV = gratis ? { ...sinCobros(p?.a), dep: 0, plan_n: 0 } : p?.a;
-      const v = rub === "fe" ? limpiarFe(p?.k, Math.round(Number(p?.price) * 100), p?.a, fun) : rub === "fiesta" ? limpiarFiesta(p?.k, cV, aV) : rub === "trans" ? limpiarTrans(p?.k, cV, aV) : rub === "noche" ? limpiarNoche(p?.k, cV, aV) : rub === "edu" || rub === "ninos" || rub === "dep" ? limpiarInsc(p?.k, cV, aV, rub) : limpiarSP(rub, p?.k, rub === "pro" && p?.k === "pct" ? Math.round(Number(p?.price) * 100) : cV, aV);
+      const familia = rub === "fe" ? await (await import("@/lib/fe")).familiaFe(c, a.negocio.id, itemId, p?.k, { es: name, en }) : null; // Ig-2: precio de caja y piezas, solo en su familia
+      const v = rub === "fe" ? limpiarFe(p?.k, Math.round(Number(p?.price) * 100), p?.a, fun, familia) : rub === "fiesta" ? limpiarFiesta(p?.k, cV, aV) : rub === "trans" ? limpiarTrans(p?.k, cV, aV) : rub === "noche" ? limpiarNoche(p?.k, cV, aV) : rub === "edu" || rub === "ninos" || rub === "dep" ? limpiarInsc(p?.k, cV, aV, rub) : limpiarSP(rub, p?.k, rub === "pro" && p?.k === "pct" ? Math.round(Number(p?.price) * 100) : cV, aV);
       if (!v.ok) return no(v.es, v.en);
       k = v.k; attrs = v.a; cents2 = gratis ? 0 : v.cents;
       // Doctores · «Gratis con tu seguro»: con cuáles, de los que acepta hoy. Lo dice el consultorio; sin ninguno no se guarda como gratis.
@@ -177,6 +178,8 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     if (rub === "noche" || rub === "edu" || rub === "ninos" || rub === "dep") await c.query(`update items set deposit_cents = $3 where id = $2 and business_id = $1`, [a.negocio.id, id, attrs?.dep ?? 0]);
     // Iglesias (4ia): nunca un depósito (§3); el donativo es sugerido y se da en persona.
     if (rub === "fe") await c.query(`update items set deposit_cents = 0 where id = $2 and business_id = $1 and deposit_cents <> 0`, [a.negocio.id, id]);
+    // La lista de precios lleva la fecha del último cambio de PRECIO (o de uno nuevo), no la de una foto o un nombre.
+    if (rub === "fe" && (attrs?.fe === "tot" || attrs?.fe === "pieza") && cents2 > 0 && (antes0?.cents !== cents2 || (antes0.fe !== "tot" && antes0.fe !== "pieza"))) await (await import("@/lib/fe")).tocarLista(c, a.negocio.id);
     // Quién lo hace (y su precio, con sillas rentadas). Solo gente activa de este negocio.
     const gente = (await c.query<{ id: string }>(`select id::text from business_members where business_id = $1 and status = 'active'`, [a.negocio.id])).rows.map((x) => x.id);
     const hacen = Object.entries(p?.hacen ?? {}).filter(([k, v]) => UUID.test(k) && gente.includes(k) && v !== undefined);
@@ -215,6 +218,9 @@ export async function servicioVisible(negocio: string, itemId: string, visible: 
       const y = x ? undefined : (await c.query<{ k: string; cents: number; a: Attrs }>(`select coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.svc_attrs as a from items i join businesses b on b.id = i.business_id
         where i.id = $2 and i.business_id = $1 and i.module = 'svc' and b.category_id = 'NEG-PRO' and i.price_cents <= 0 and not i.is_extra`, [a.negocio.id, itemId])).rows[0];
       if (y && !limpiarSP("pro", y.k, y.cents, y.a).ok) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
+      // Ig-2 · Un precio de caja sin ser ya tienda, o una pieza sin ser ya funeraria: se dice claro (la base tampoco lo deja: items_fe_forma).
+      if ((await c.query(`select 1 from items i where i.id = $2 and i.business_id = $1 and i.svc_attrs->>'fe' in ('pcaja', 'pieza') and not fe_item_cabe(i.business_id, i.svc_attrs->>'fe', i.subcategory_id, i.template_id)`, [a.negocio.id, itemId])).rowCount)
+        return no("Ese precio es de una tienda religiosa o de una funeraria, y tu negocio ya no lo es. Ábrelo y ponlo «Gratis» o con «Donativo sugerido».", "That price is for a religious goods store or a funeral home, and your business no longer is one. Open it and set it as “Free” or “Suggested donation”.");
     }
     await c.query(`update items set sell = $3, svc_attrs = svc_attrs - 'alta', updated_at = now() where id = $2 and business_id = $1 and module = 'svc' and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [a.negocio.id, itemId, !!visible]);
     await auditar(c, a, visible ? "servicio.mostrar" : "servicio.ocultar", null, { servicio: itemId });

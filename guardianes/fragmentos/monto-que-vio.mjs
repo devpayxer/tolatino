@@ -35,6 +35,7 @@ const CANCELA = new Set([
   "evento-privado.ts:cancelarEvp",
   "inscripciones.ts:inscCliente",
   "citas-flujo.ts:citaCliente", // S-62 · citas de servicios
+  "noche-reservas.ts:nocheCliente",
 ]);
 
 export function montoQueVio({ falla, sinComent, archivos }) {

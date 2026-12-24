@@ -57,13 +57,24 @@ const OCULTO_AL_EQUIPO: Record<string, string> = {
   reviews: "conversacion_reservada(reviews.business_id)",
   user_insurances: "true",
 };
+/* Iglesias, Ig-6 · Lo que el equipo no recibe ni vacío: los turnos de una ayuda y desde cuándo puede volver (ni la parte sale: su sola fila ya diría que la persona pidió ayuda), y sus
+   avisos. El archivo que pide la propia persona sí los trae. Si un día la consulta de avisos cambia de forma, no sale ninguno. Guardián equipoNoVeTurno. */
+const SOLO_DE_LA_PERSONA = new Set(["aid_turns", "aid_turn_again"]);
+const sinAvisosDeTurno = (q: Consulta): Consulta => {
+  if (q.tabla !== "notifications") return q;
+  const sql = q.sql.replace(/ from "?notifications"? where /, (m) => `${m}tpl not in ('turno_hora', 'turno_cambio') and `);
+  return { ...q, sql: sql === q.sql ? q.sql.replace(/ order by /, " and false order by ") : sql };
+};
 /* Las mismas consultas, marcando esas filas: «limpiar» las vacía. Lo privado que escribió la persona (Ni-1: su niño, su nota) no va, ni la cuenta de cuánto hay. */
 export const paraElEquipo = (todas: Consulta[]): Consulta[] => marcadas(todas.filter((q) => !q.privado));
 const marcadas = (Q: Consulta[]): Consulta[] =>
-  Q.map((q) => (q.tabla && Object.hasOwn(OCULTO_AL_EQUIPO, q.tabla) ? { ...q, sql: q.sql.replace(/^select \*/, `select *, ${OCULTO_AL_EQUIPO[q.tabla]} as "__delicada__"`) } : q));
+  Q.map((q) => (q.tabla && Object.hasOwn(OCULTO_AL_EQUIPO, q.tabla) ? { ...q, sql: q.sql.replace(/^select \*/, `select *, ${OCULTO_AL_EQUIPO[q.tabla]} as "__delicada__"`) } : q)).filter((q) => !(q.tabla && SOLO_DE_LA_PERSONA.has(q.tabla))).map(sinAvisosDeTurno);
 
 /* Una fila legible: fechas en ISO, sin binarios, sin lo que nunca sale ni lo de otra persona, y sin las notas internas del equipo (9u-2: una nota
    «interna» o sin clasificar no sale; una que sale solo en ciertas filas va vacía en las demás: la bandera «__sale__<col>» la pone la consulta). */
+/* Noche · Mientras falta aclarar una mesa, lo que contestó el local no sale en el archivo del cliente (la pantalla tampoco lo enseña: noche-reservas › lineaDe). Después, sí. */
+const DEL_LOCAL = new Set(["fue_neg", "fue_neg_at"]);
+const sinLoDelLocal = (d: unknown): unknown => (d && typeof d === "object" ? Object.fromEntries(Object.entries(d).filter(([k]) => !DEL_LOCAL.has(k))) : d);
 function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
   const o: Fila = {};
   for (const [k, v] of Object.entries(f)) {
@@ -75,7 +86,7 @@ function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
     const s = tabla ? notaSale(tabla, k) : true;
     if (s === false) continue;
     if (typeof s === "string" && f[`__sale__${k}`] !== true) { o[k] = null; continue; }
-    o[k] = v instanceof Date ? v.toISOString() : v;
+    o[k] = v instanceof Date ? v.toISOString() : tabla === "operations" && k === "details" && f.status_detail === "por_aclarar" ? sinLoDelLocal(v) : v;
   }
   return o;
 }
@@ -403,7 +414,8 @@ export async function armarPendientes(max = 3): Promise<number> {
       await db().query(
         `update data_exports set status = 'listo', media_key = $2, sha256 = $3, bytes = $4::int, sections = $5::jsonb, ready_at = now(), expires_at = now() + make_interval(hours => cfg_int('export_vence_h'))
           where id = $1::uuid and status = 'armando'`,
-        [e.id, clave, sha256, bytes, JSON.stringify({ ...Object.fromEntries([...secciones].map(([k, v]) => [k, v.filas])),
+        // Ig-6 · Cuántos turnos traía el archivo no se anota: esta fila se queda y los turnos se borran a los 7 días.
+        [e.id, clave, sha256, bytes, JSON.stringify({ ...Object.fromEntries([...secciones].filter(([k]) => !/(^|\/)(turnos_de_ayuda|ayuda_puedes_volver)$/.test(k)).map(([k, v]) => [k, v.filas])),
           ...([...secciones].some(([, v]) => v.partes > 1 || v.fuera) ? { _partes: Object.fromEntries([...secciones].filter(([, v]) => v.partes > 1 || v.fuera).map(([k, v]) => [k, v])) } : {}),
           _ms: Date.now() - t0 })]);
       const { avisar } = await import("../avisos");

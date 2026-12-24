@@ -7,6 +7,7 @@ export const NOMBRE = "yaEsHora";
 const L = "apps/web/lib/", M = L + "ya-es-hora.ts";
 const MARCA = [
   "citas-flujo.ts:citaPaso:llego:hecho", "citas-flujo.ts:citaPaso:nollego:falto", // citas de Belleza, Doctores y Profesionales («terminada» solo sale de «en atención»)
+  "noche-reservas.ts:marcarNoche:entraron:hecho", "noche-reservas.ts:marcarNoche:llegaron:hecho", "noche-reservas.ts:marcarLlegada::hecho", // la noche, desde el panel y desde la app Puerta («no llegaron»: puertaASuHora)
 ];
 export function yaEsHora({ falla, sinComent, archivos }) {
   const G = NOMBRE, t = sinComent(M);

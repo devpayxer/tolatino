@@ -28,7 +28,7 @@ export type ClaveConfig =
   // PR-1 · Profesionales: las salidas de una consulta y de un caso (1180, lib/total-escrito.ts)
   | "pro_nollego_min" | "pro_sipaso_d" | "pro_sintotal_aviso_d" | "pro_sintotal_cierra_d" | "pro_total_aviso_d" | "pro_total_renueva_d" | "pro_ayuda_meses"
   | "ayuda_negocio_h" | "cita_noatendio_min" | "sp_nollego_veces" | "sp_nollego_meses"
-  | "noche_responder_min" | "noche_mesa_guardada_min" | "noche_fila_viva_min" | "noche_corte_min"
+  | "noche_aclarar_h" | "noche_responder_min" | "noche_mesa_guardada_min" | "noche_fila_viva_min" | "noche_corte_min"
   | "insc_responder_h" | "insc_oferta_h" | "insc_baja_h" | "ninos_purga_dias" | "ninos_sigue_dias" | "ninos_sigue_resp_dias" | "insc_grupos_n" | "insc_grupos_dias"
   | "fe_responder_h" | "vis_responder_h" | "vis_paso_h" | "vis_purga_dias" | "lic_aviso_dias" | "dealer_doc_fee_cap_cents"
   // 6a · Eventos (0106)
@@ -187,6 +187,8 @@ export type ClaveConfig =
   | "alcohol_id_vigencia_min" | "alcohol_id_radio_m" | "alcohol_reposicion_cents" | "alcohol_vuelta_espera_min"
   // 9al-7 · el plazo de la cola «alc» y la pregunta F4 (comisión y cargo de servicio sobre el alcohol; fijas en 100 = igual que hoy, 0444)
   | "cola_sla_alc" | "alcohol_comision_pct" | "alcohol_servicio"
+  // Ig-7 · El aviso de velorio (1031): el plazo de su cola, lo que se guarda después de cerrarlo y los topes de «Quitar este aviso» (los lee la base).
+  | "cola_sla_velorio" | "velorio_permiso_meses" | "velorio_huella_dias" | "velorio_quitar_ip_h" | "velorio_quitar_aviso_h" | "velorio_quitar_total_h"
   // 9w-12k1 · el tope de «Confirmar» por link al día (0297; lo cuenta la base: link_confirmar_pasa)
   | "link_confirmar_dia";
 

@@ -129,7 +129,7 @@ View route** only with a written reason, which is audited. And the **app pipelin
 many **rejected attempts per minute** it takes before answering «wait» (60) and the **max size** of a file the CI uploads (95 MB).
 
 ## Noche: plazos y el corte de las 6 PM
-- **Noche** ya se cambia aquí: cuánto responde el local una mesa (`noche_responder_min`), cuánto se guarda la mesa (`noche_mesa_guardada_min`), cuánto dura la fila «ahora» (`noche_fila_viva_min`) y el **corte para cancelar gratis** (`noche_corte_min`, 360 = 6 PM; nunca cae a menos de 2 h antes de la llegada).
+- **Noche** ya se cambia aquí: cuántas horas tienen el cliente y el local para decir si llegaron a una mesa con depósito sin marcar (`noche_aclarar_h`, 48; si el local dice que no llegaron, el cliente tiene otro plazo igual desde que el aviso le llega), cuánto responde el local una mesa (`noche_responder_min`), cuánto se guarda la mesa (`noche_mesa_guardada_min`), cuánto dura la fila «ahora» (`noche_fila_viva_min`) y el **corte para cancelar gratis** (`noche_corte_min`, 360 = 6 PM; nunca cae a menos de 2 h antes de la llegada).
 - Cada reserva copia el corte al reservar: un cambio solo toca las nuevas. La reserva dice los minutos de verdad que le quedan al local.
 
 **¿Por qué otros plazos siguen en «solo lectura»?** Porque sus textos en pantalla todavía dicen el número escrito («24 h», «30 días»); se abren cuando cada texto lee el valor. Ya se cambian aquí también los de Educación, Niños y Deporte (responder, la oferta de la lista de espera, la baja de una membresía, el borrado de los datos del niño) y los de Visitas e Iglesias (responder, «Pasó», el borrado de lo privado): sus pantallas y avisos dicen el valor de aquí.
@@ -286,7 +286,7 @@ The **per-minute caps** of this section (errors per minute and per phone, Wallet
 together**, and what the error cap discards is counted over the last 24 hours (System › Apps).
 
 ### Night: deadlines and the 6 PM cutoff
-- **Night** can now be changed here: how long the venue has to answer a table request (`noche_responder_min`), how long the table is held
+- **Night** can now be changed here: how many hours the customer and the venue have to say whether they arrived at an unmarked table with a deposit (`noche_aclarar_h`, 48; if the venue says they did not arrive, the customer gets another equal period once the notice reaches them), how long the venue has to answer a table request (`noche_responder_min`), how long the table is held
   (`noche_mesa_guardada_min`), how long the «now» queue lasts (`noche_fila_viva_min`) and the **cutoff for free cancellation**
   (`noche_corte_min`, 360 = 6 PM; it never falls below 2 hours before arrival).
 - Each reservation copies the cutoff when it is booked: a change only affects new ones. The reservation shows the minutes the venue really has left.

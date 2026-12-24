@@ -14,12 +14,16 @@ import type { CompaNegocio } from "@/lib/compa/admin-compa";
 import type { Negocio360 } from "@/lib/admin-negocios";
 import type { ParDup } from "@/lib/admin-negocios-dup";
 import { filasDup } from "./DupFila";
+import { usd } from "@/lib/dinero-comun";
 import { fmtHora } from "@/lib/panel-reglas";
 import { KIND_ETIQ } from "@/lib/catalogo-sub-comun";
 import { KINDS_LOCAL, nocheCorta } from "@/lib/noche-comun";
 import { PuntoAdmin } from "./PuntoAdmin";
 import { cambiarEstado, suspenderSalud, especialidadVerificar, precioCorregir, quienCorregir, tipoForzado, tipoServicioRevisado, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
 import type { ResAdm } from "./acciones-colas";
+import { DEVOLVER_VEL } from "./ColasVelorio";
+import { velorioDesdeNegocio } from "./acciones-velorio";
+import { MOTIVOS_EQUIPO_VEL } from "@/lib/velorio-comun";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { N360Dinero } from "./N360Dinero";
 import { EspecialidadesNegocio } from "./EspecialidadesNegocio";
@@ -125,9 +129,10 @@ const KIND_L = (E2: EF): Record<string, string> => ({
   emer: E2("Emergencia 24/7", "24/7 emergency"), cover: E2("Entrada (sigue al cover)", "Entry (follows the cover)"),
   evento: E2("Noche especial (espera a Eventos)", "Special night (waits for Events)")
 });
-/* Iglesias (4ia): la forma de cada servicio (nunca un cobro en la app): gratis · donativo sugerido · precio total · curso. */
+/* Iglesias (4ia): la forma de cada servicio (nunca un cobro en la app): gratis · donativo sugerido · precio total · curso · precio de caja (tienda) · pieza suelta (funeraria). */
 const usdN = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 const feL = (i: { k: string | null; cents: number; a: Record<string, unknown> }, E2: EF = (es) => es) => i.a?.fe === "tot" ? E2(`Precio total por escrito ${usdN(i.cents)}`, `Total price in writing ${usdN(i.cents)}`)
+  : i.a?.fe === "pcaja" ? E2(`Precio de caja ${usd(i.cents)}`, `Register price ${usd(i.cents)}`) : i.a?.fe === "pieza" ? E2(`Pieza suelta ${usd(i.cents)}`, `Single item ${usd(i.cents)}`)
   : `${i.k === "curso" ? E2(`Curso · ${Number(i.a?.sem ?? 0)} semanas · `, `Course · ${Number(i.a?.sem ?? 0)} weeks · `) : ""}${i.cents ? E2(`Donativo sugerido ${usdN(i.cents)}`, `Suggested donation ${usdN(i.cents)}`) : E2("Gratis", "Free")}`;
 /* Las categorías con «Lo que vende» en el 360: la pestaña y su contenido salen de la MISMA lista (guardián pestanaVende). */
 const VENDE_SVC = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO", "NEG-FIESTA", "NEG-TRANS", "NEG-NOCHE", "NEG-EDU", "NEG-NINOS", "NEG-DEPORTE", "NEG-FE", "NEG-INMUEBLE", "NEG-DEALER"];
@@ -324,7 +329,14 @@ export function N360({ puestos = null, auto = null, n, tab, din, oper, operK = "
         {n.herramientaTrans ? <A.AdminList label={E2("SU HERRAMIENTA · SOLO LECTURA", "THEIR TOOL · READ ONLY")} rows={[{ icon: "truck", title: n.herramientaTrans.titulo, sub: `${n.herramientaTrans.resumen}${E2(" · tipo ", " · type ")}${n.herramientaTrans.kind}${n.herramientaTrans.forzado ? E2(" (forzado)", " (forced)") : ""}` }]} /> : null}
         {n.herramientaFe ? <A.AdminList label={`${n.herramientaFe.titulo.toUpperCase()} · ${E2("SOLO LECTURA", "READ ONLY")}`} rows={[{ icon: "bell", title: n.herramientaFe.titulo, sub: `${n.herramientaFe.resumen}${E2(" · tipo ", " · type ")}${n.herramientaFe.kind}${n.herramientaFe.forzado ? E2(" (forzado)", " (forced)") : ""}` },
           ...n.herramientaFe.horarios.map((t) => ({ icon: "calendar", title: t, sub: E2("Horario de la semana", "Weekly schedule") })),
-          ...n.herramientaFe.mas.map((x) => ({ icon: x.k === "respuesta" ? "help" : x.k === "video" ? "globe" : x.k === "fecha" ? "calendar" : "clock", title: x.t, sub: { fecha: E2("Fecha especial", "Special date"), ayuda: E2("Día de ayuda", "Help day"), video: E2("Transmisión en video", "Video livestream"), confirmado: E2("Horarios confirmados", "Times confirmed"), respuesta: E2("Lo que la gente pregunta", "What people ask") }[x.k] })), { icon: "lock", title: E2("Línea fija", "Fixed line"), sub: n.herramientaFe.linea }]} /> : null}
+          ...n.herramientaFe.mas.map((x) => ({ icon: x.k === "respuesta" ? "help" : x.k === "lista" ? "dollar" : x.k === "video" || x.k === "pais" ? "globe" : x.k === "fecha" ? "calendar" : "clock", title: "en" in x ? E2(x.t, x.en) : x.t, sub: { fecha: E2("Fecha especial", "Special date"), ayuda: E2("Día de ayuda", "Help day"), turnos: E2("Turnos de ese día", "Turns that day"), video: E2("Transmisión en video", "Video livestream"), confirmado: E2("Horarios confirmados", "Times confirmed"), respuesta: E2("Lo que la gente pregunta", "What people ask"), lista: E2("Lista de precios", "Price list"), pais: E2("Repatriación", "Repatriation") }[x.k] })), { icon: "lock", title: E2("Línea fija", "Fixed line"), sub: n.herramientaFe.linea }]} /> : null}
+        {n.velorios.length ? <A.AdminList label={E2("AVISOS DE VELORIO", "FUNERAL NOTICES")} rows={n.velorios.map((x) => ({ icon: x.escondido ? "lock" : "calendar",
+          title: x.estado === "closed" ? E2("Cerrado · datos borrados", "Closed · data deleted") : x.estado === "draft" ? E2("Borrador", "Draft") : `${x.estado === "cancelled" ? E2("Cancelado", "Canceled") : E2("Publicado", "Posted")}${x.escondido ? E2(" · escondido", " · hidden") : x.visible ? "" : E2(" · no se ve", " · not showing")}`,
+          sub: `${E2(`${x.fechas} ${x.fechas === 1 ? "fecha" : "fechas"}`, `${x.fechas} ${x.fechas === 1 ? "date" : "dates"}`)} · ${E2("cierra el", "closes on")} ${x.cierra}${x.peticiones ? E2(` · peticiones de quitarlo: ${x.peticiones}`, ` · requests to remove it: ${x.peticiones}`) : ""}${(x.estado === "published" || x.estado === "cancelled") && !x.escondido && !x.visible ? (x.encendido ? E2(" · la licencia, el sello o el negocio no están al día", " · the license, badge or business is not current") : E2(" · los avisos de velorio están apagados en su ciudad", " · funeral notices are off in their city")) : ""}`,
+          actions: x.estado !== "published" && x.estado !== "cancelled" ? undefined : [
+            ...(x.visible ? [{ label: E2("Ver", "View"), variant: "secondary", onClick: () => window.open(`/aviso/${x.id}`, "_blank", "noopener") }] : []),
+            ...(!n.puedeVelorio ? [] : !x.escondido ? [{ label: E2("Esconder", "Hide"), variant: "danger", onClick: () => setConf({ titulo: E2("Esconder el aviso de velorio", "Hide the funeral notice"), cta: E2("Esconder", "Hide"), sub: E2("Deja de verse en este momento. Puedes devolverlo desde aquí.", "It stops showing right away. You can show it again from here."), peligro: true, plantillas: MOTIVOS_EQUIPO_VEL.esconder.map(bi), nota: "interna", hacer: (m) => velorioDesdeNegocio(x.id, "esconder", x.version, x.peticion, m) }) }]
+              : x.peticion ? [{ label: E2("Devolver a la vista", "Show it again"), variant: "secondary", onClick: () => setConf({ titulo: E2("Devolver el aviso a la vista", "Show the notice again"), cta: E2("Devolver", "Show again"), sub: DEVOLVER_VEL(E2), plantillas: MOTIVOS_EQUIPO_VEL.devolver.map(bi), nota: "interna", hacer: (m) => velorioDesdeNegocio(x.id, "devolver", x.version, x.peticion, m) }) }] : [])] }))} /> : null}
         {n.herramientaInm ? <A.AdminList label={`${n.herramientaInm.titulo.toUpperCase()} · ${E2("SOLO LECTURA", "READ ONLY")}`} rows={[{ icon: "key", title: n.herramientaInm.titulo, sub: `${n.herramientaInm.resumen}${E2(" · tipo ", " · type ")}${n.herramientaInm.kind}${n.herramientaInm.forzado ? E2(" (forzado)", " (forced)") : ""}` },
           { icon: "lock", title: E2("Línea fija", "Fixed line"), sub: n.herramientaInm.linea },
           ...n.herramientaInm.props.map((p) => ({ icon: "home", title: p.name, sub: `${p.sub}${p.senior ? E2(` · mayores de 62: ${p.senior === "review" ? "por revisar" : p.senior === "ok" ? "confirmada" : "no confirmada"}`, ` · 62 and older: ${p.senior === "review" ? "to review" : p.senior === "ok" ? "confirmed" : "not confirmed"}`) : ""}${p.adm != null ? E2(` · Oculta: ${p.adm}`, ` · Hidden: ${p.adm}`) : ""}`,

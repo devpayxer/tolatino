@@ -8,12 +8,13 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { esGratis } from "@/lib/total-servicio";
-import { useRef, useState, type ComponentType } from "react";
-import { coverAl, coverTexto, diaNoche, hNoche, LINEA_NOCHE, mesaGratisL, precioNoche, usdN as usdB } from "@/lib/noche-comun";
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import { ARREPENTIRSE_MIN, coverAl, coverTexto, cuentaNoche, diaNoche, hNoche, LINEA_NOCHE, mesaPuertaL, type MesaCuenta, precioNoche, usdN as usdB, coverDespues, montosNoche } from "@/lib/noche-comun";
 import type { BookingNoche } from "@/lib/noche-reservas";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
+import { Cuenta } from "../../../noche/Cuenta";
 import { reservarNocheAccion } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -44,10 +45,11 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
   const N = b.noches.find((n) => n.fecha === noche), dep = b.dep, P = precioNoche({ ...s, pax: s.pax }, es);
   const nocheL = (f: string) => { const i = b.noches.findIndex((n) => n.fecha === f), n = b.noches[i]; return !n ? "" : i === 0 ? E2("Esta noche", "Tonight") : i === 1 ? E2("Mañana", "Tomorrow") : E2(`El ${diaNoche(n.dow, true)}`, diaNoche(n.dow, false)); };
   const ya = lista && b.mias.some((m) => m.fecha === noche);
+  const mesa: MesaCuenta = { gratis: s.gratis, hr: s.hr, cents: s.cents, cover: N?.cover ?? 0, after: N?.after ?? null, llega, ...(s.cov == null ? {} : { cov: s.cov }), pax };
   // Lo de la puerta (la vista; el servidor lo copia al enviar).
-  const despues = N ? (N.after && b.listaHasta != null && N.after.min <= b.listaHasta ? N.after.cents : N.cover) : 0;
+  const despues = N ? coverDespues(N.cover, N.after, b.listaHasta) : 0;
   const puerta = lista ? `${s.cents ? E2(`${usdN(s.cents)} por persona`, `${usdN(s.cents)} per person`) : E2("Gratis", "Free")}${b.listaHasta != null ? E2(` antes de las ${hNoche(b.listaHasta)}`, ` before ${hNoche(b.listaHasta)}`) : ""}${N ? E2(`; después, ${despues ? `cover ${usdN(despues)}` : "sin cover"}`, `; after that, ${despues ? `${usdN(despues)} cover` : "no cover"}`) : ""}`
-    : s.gratis ? mesaGratisL(N?.cover ?? 0, N?.after ?? null, llega, es) : s.hr ? `${usdN(s.cents)}${E2("/hora", "/hr")}` : s.cents ? E2(`Mínimo ${usdN(s.cents)} en consumo`, `${usdN(s.cents)} minimum spend`) : E2("Sin mínimo", "No minimum");
+    : mesaPuertaL(mesa, es);
   const ok0 = pax >= 1 && pax <= maxP;
   const ok1 = !!N && elegible(N) && llega != null && N.slots.includes(llega);
   const listo = ok0 && ok1 && (!dep || !!tarjeta);
@@ -63,7 +65,7 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
     if (!listo || ocupado || llega == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await reservarNocheAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), noche, llega, pax, ocasion: occ || null, nota, sms, pm: dep ? tarjeta?.pm ?? null : null, clave: clave.current })
+    const r = await reservarNocheAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), visto: montosNoche(mesa, dep, lista ? { hasta: b.listaHasta } : undefined), noche, llega, pax, ocasion: occ || null, nota, sms, pm: dep ? tarjeta?.pm ?? null : null, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/noche/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
@@ -141,20 +143,25 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
       <div className="px-[15px] py-0.5">{filas.map(([k, v2], n) => <div key={k} className={`flex justify-between gap-3.5 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className="flex-none pt-0.5 font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</span><span className="text-right text-[12.5px] font-bold leading-[1.45]">{v2}</span></div>)}</div>
     </div>
   );
+  // D8 · Con depósito, hoy se retiene; el cobro es cuando confirmen.
+  const payK = dep ? E2("HOY SE RETIENE", "HELD TODAY") : E2("HOY PAGAS", "TODAY YOU PAY");
   const pay = {
     screenLabel: "Reserva · pago", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(s.name), value: lista || s.gratis ? E2("Gratis", "Free") : dep ? E2(`Depósito ${usdN(dep)}`, `${usdN(dep)} deposit`) : E2("Sin depósito", "No deposit") }],
-    totalLabel: E2("HOY PAGAS", "TODAY YOU PAY"), total: usdN(dep), howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"), bar: null,
+    totalLabel: payK, total: usdN(dep), howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"), bar: null,
     rows: [[lista ? E2("Anotarte", "Joining") : E2("Hoy, al enviar · depósito", "Today, on sending · deposit"), lista ? E2("Anotarte no cobra nada.", "Joining costs nothing.") : dep ? E2("Se retiene en tu tarjeta y se cobra cuando confirmen; se descuenta de tu cuenta. Si no confirman, se libera completo.", "Held on your card and charged when they confirm; it comes off your bill. If they do not confirm, it is fully released.") : E2("No pide depósito ni tarjeta.", "No deposit or card needed."), dep],
-      [E2("En el local", "At the venue"), lista ? puerta : s.gratis ? `${puerta}.` : E2(`${puerta}. El mínimo es consumo, no un cargo aparte.`, `${puerta}. The minimum is spend, not an extra fee.`), null]]
+      [E2("En el local", "At the venue"), lista ? puerta : s.gratis || s.hr || !s.cents ? `${puerta}.` : E2(`${puerta}. El mínimo es consumo, no un cargo aparte.`, `${puerta}. The minimum is spend, not an extra fee.`), null]]
       .map(([label, sub, v], k) => ({ label, sub, value: v == null ? E2("En el local", "At the venue") : usdN(Number(v)), dot: k === 0 && dep ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
     card: dep > 0 ? { screenLabel: "Reserva · método de pago", kind: (yo && tarjeta ? "brand" : "none") as "brand" | "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : !yo ? E2("Tu tarjeta", "Your card") : tarjetas.length === 0 ? E2("Agregar tarjeta", "Add a card") : E2("Elegir tarjeta", "Choose a card"),
       sub: !yo ? E2("Entra para elegir tu tarjeta", "Sign in to choose your card") : declinada && tarjeta?.pm === declinada ? E2("Tu banco la rechazó. Cambia de tarjeta.", "Your bank declined it. Change card.") : tarjeta ? E2("Tarjeta del depósito. Se retiene al enviar", "Deposit card. Held when you send") : E2("Crédito o débito. Tarjeta del depósito. Se retiene al enviar.", "Credit or debit. Deposit card. Held when you send."),
       change: yo && tarjeta ? E2("Cambiar", "Change") : yo && tarjetas.length === 0 ? E2("Agregar", "Add") : E2("Elegir", "Choose"), onClick: () => (yo ? setHoja(true) : entrar()) } : null,
   };
-  const corte = hNoche(llega != null ? Math.max(0, Math.min(b.corte, llega - 120)) : b.corte), GR = "var(--tl-open-text)", RD = "var(--tl-danger)", dev = `${E2("Se libera ", "Released ")}${usdN(dep)}`;
+  const corte = hNoche(llega != null ? Math.max(0, Math.min(b.corte, llega - 120)) : b.corte), GR = "var(--tl-open-text)", RD = "var(--tl-danger)", 
+    // D5 · Si el corte ya pasó (o le quedan menos minutos que esos), al confirmarse hay 15 minutos para arrepentirse, y nunca después de la hora de llegada.
+    justo = noche === b.noches[0]?.fecha && b.ahoraN + ARREPENTIRSE_MIN >= (llega != null ? Math.max(0, Math.min(b.corte, llega - 120)) : b.corte),
+    dev = `${E2("Se libera ", "Released ")}${usdN(dep)}`;
   const salidas = dep > 0 ? { screenLabel: "Reserva · tu depósito", title: `${E2("Tu depósito de ", "Your deposit of ")}${usdN(dep)}`.toUpperCase(),
     rows: [[E2("No hay mesa o no contestan", "No table or no reply"), dev, GR], [E2("Te proponen otra hora y no te sirve", "They propose another time and it does not work"), dev, GR],
-      [E2(`Cancelas antes de las ${corte} de esa noche`, `You cancel before ${corte} that night`), `${E2("Te devolvemos ", "We refund ")}${usdN(dep)}`, GR], [E2(`Cancelas después de las ${corte}`, `You cancel after ${corte}`), E2("Se queda con el local", "Kept by the venue"), RD],
+      [justo ? E2(`Cancelas en los ${ARREPENTIRSE_MIN} minutos después de que confirmen, y antes de tu hora`, `You cancel within ${ARREPENTIRSE_MIN} minutes after they confirm, and before your time`) : E2(`Cancelas antes de las ${corte} de esa noche`, `You cancel before ${corte} that night`), `${E2("Te devolvemos ", "We refund ")}${usdN(dep)}`, GR], [justo ? E2("Cancelas más tarde", "You cancel later") : E2(`Cancelas después de las ${corte}`, `You cancel after ${corte}`), E2("Se queda con el local", "Kept by the venue"), RD],
       [E2("No llegas, o no entras sin identificación", "You do not show, or get turned away without ID"), E2("Se queda con el local", "Kept by the venue"), RD], [E2("El local cancela", "The venue cancels"), `${E2("Te devolvemos ", "We refund ")}${usdN(dep)}`, GR]]
       .map(([label, value, color], k) => ({ label, value, color, top: k ? "1px solid rgba(11,14,18,.07)" : "none" })),
     foot: E2("Lo que se libera vuelve a tu tarjeta en unos días; lo devuelto, en 3 a 5 días hábiles.", "Released holds clear in a few days; refunds take 3 to 5 business days.") } : null;
@@ -162,11 +169,14 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
     <div data-screen-label="Reserva · bueno saber" className={`flex flex-col gap-2.5 p-4 ${caja}`}>
       <div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>
       {[linea, E2(`Todos con identificación: ${b.edad}+. Sin identificación no entras, aunque estés en la lista.`, `Everyone with ID: ${b.edad}+. No ID, no entry, even if you are on the list.`),
-        lista ? E2("Puedes salir de la lista cuando quieras.", "You can leave the list any time.") : E2(`Cancelar antes de las ${corte} de esa noche devuelve el depósito; después, se queda con el local.`, `Cancelling before ${corte} that night refunds the deposit; after that, the venue keeps it.`),
+        lista ? E2("Puedes salir de la lista cuando quieras.", "You can leave the list any time.") : !dep ? E2("Cancelar es gratis: no dejas depósito.", "Cancelling is free: you leave no deposit.")
+          : justo ? E2(`Desde que confirmen tienes ${ARREPENTIRSE_MIN} minutos para cancelar gratis, y nunca después de tu hora de llegada; después, el depósito se queda con el local.`, `Once they confirm you have ${ARREPENTIRSE_MIN} minutes to cancel for free, and never after your arrival time; after that, the venue keeps the deposit.`)
+          : E2(`Cancelar antes de las ${corte} de esa noche devuelve el depósito; después, se queda con el local.`, `Cancelling before ${corte} that night refunds the deposit; after that, the venue keeps it.`),
         ...(lista ? [] : [E2(`Confirman en menos de ${b.reply >= 60 ? `${Math.round(b.reply / 60)} hora` : `${b.reply} min`}. La mesa se guarda ${b.hold} minutos después de tu hora.`, `They confirm within ${b.reply >= 60 ? `${Math.round(b.reply / 60)} hour` : `${b.reply} min`}. The table is held ${b.hold} minutes after your time.`)])]
         .map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.5] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open-text)" /></span>{t}</div>)}
     </div>
   );
+  const cuenta = lista || !ok1 ? null : <Cuenta c={cuentaNoche(mesa, dep)} es={es} />;
   const extras = (
     <div className={`flex flex-col gap-3.5 p-4 ${caja}`}>
       <div role="switch" aria-checked={sms} aria-label={E2("Avisos", "Alerts")} tabIndex={0} onClick={() => setSms(!sms)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setSms(!sms); } }} className="flex cursor-pointer items-center gap-3">
@@ -175,9 +185,11 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
       </div>
     </div>
   );
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  // El mensaje del servidor (el precio cambió, la tarjeta no pasó…) llega a la vista aunque se envíe desde arriba, con la barra fija. Igual que la visita.
+  useEffect(() => { if (error) requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>('[data-pieza="error-envio"]')].find((e) => e.offsetParent)?.scrollIntoView({ block: "center" })); }, [error]);
+  const errorBox = error ? <div role="alert" data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const enviarL = lista ? E2("Anotarme", "Join the list") : E2("Enviar solicitud", "Send request");
-  const payK = E2("HOY PAGAS", "TODAY YOU PAY"), cvM = N ? coverAl(N.cover, N.after, llega) : 0,
+  const cvM = N ? coverAl(N.cover, N.after, llega) : 0,
     barSub = (!lista && s.gratis ? (cvM ? E2(`Cover aparte: ${usdN(cvM)}`, `Cover separate: ${usdN(cvM)}`) : E2("Sin cover", "No cover")) : `${E2("EN LA PUERTA: ", "AT THE DOOR: ")}${puerta}`).toUpperCase();
 
   return (
@@ -187,7 +199,7 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
         <div className="flex flex-col gap-3 px-4 pt-4">
           {paso === 0 && <>{tarjetaSvc}{bloqueNoche}</>}
           {paso === 1 && bloqueHora}
-          {paso === 2 && <>{resumen}<ResumenPago {...pay} />{salidas && <SalidasDeposito {...salidas} />}{bueno}{extras}</>}
+          {paso === 2 && <>{resumen}{cuenta}<ResumenPago {...pay} />{salidas && <SalidasDeposito {...salidas} />}{bueno}{extras}</>}
           {errorBox}
         </div>
         <div data-screen-label="Reserva · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
@@ -208,7 +220,7 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
             <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Antes de enviar", "Before you send")}</div><div className="flex flex-col gap-3">{salidas && <SalidasDeposito {...salidas} />}{bueno}{extras}</div></div>
           </div>
           <aside className="sticky top-[96px] flex flex-col gap-3">
-            {resumen}<ResumenPago {...pay} />
+            {resumen}{cuenta}<ResumenPago {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
               {!listo && !soloTarjeta && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
               <div className="flex items-center gap-3.5">

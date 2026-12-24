@@ -1,6 +1,7 @@
 {
   "$fuente": "E5, decisión BM (10 dic): RLS solo en las tablas de datos delicados (documentos y antecedentes del repartidor, mensajes, datos de pago, niños). Diseño: docs/diseno/plan/base-acceso.md §3. Guardián rlsTablasDelicadas.",
   "politicas": {
+    "turno": "el sistema (acceso_texto() like 'sistema:%') o la persona (user_id = (select acceso_usuario())), comparación cerrada; lee y escribe igual; ni el equipo de To'Latino ni el negocio la ven: el negocio pide por las funciones aid_* (1026)",
     "persona": "(select acceso_ve_todo()) or user_id = (select acceso_usuario())",
     "encargo": "el sistema (acceso_texto() like 'sistema:%') or la operación es de la persona que declara (operations.user_id) o de su negocio (operations.business_id), comparación cerrada; lee y escribe igual; el equipo de To'Latino NO la ve",
     "comprador": "la misma de «encargo», para operation_comprador: el sistema (acceso_texto() like 'sistema:%') o la operación es de la persona que declara (operations.user_id) o de su negocio (operations.business_id); el equipo de To'Latino NO la ve",
@@ -26,6 +27,14 @@
     "compa_mensaje": "(select acceso_ve_todo()) or el mensaje es de una conversación con El Compa de la persona que declara (compa_conversations.user_id), comparación cerrada; al escribir, además, la persona a su nombre (sender 'user' con su id) o la voz de El Compa o del sistema sin persona"
   },
   "activas": {
+    "wake_notices": { "clase": "documentos", "politica": "negocio", "migracion": "1029", "motivo": "el aviso de velorio (nombre de una persona fallecida, a veces un menor, y su foto): el negocio que lo publica, el equipo y el sistema; el público lee solo por velorio_publico, que no devuelve nada si está escondido o cerrado (Ig-7)" },
+    "wake_services": { "clase": "documentos", "politica": "negocio", "migracion": "1029", "motivo": "las fechas y lugares de un aviso de velorio; en una casa, solo la zona (Ig-7)" },
+    "wake_consents": { "clase": "documentos", "politica": "negocio", "migracion": "1029", "motivo": "el permiso de la familia mientras el aviso vive: familiar, parentesco, fecha y quién lo anotó; nunca sale al público (Ig-7)" },
+    "wake_consents_kept": { "clase": "documentos", "politica": "sistema", "migracion": "1029", "motivo": "lo que queda del permiso al cerrar el aviso, hasta que vence su plazo de Configuración: solo el equipo y el sistema; el negocio ya no (Ig-7)" },
+    "wake_removals": { "clase": "documentos", "politica": "sistema", "migracion": "1029", "motivo": "las peticiones de «Quitar este aviso» con la huella de la red (nunca la dirección): solo el equipo y el sistema; escribe velorio_quitar (Ig-7)" },
+    "wake_saves": { "clase": "documentos", "politica": "persona", "migracion": "1029", "motivo": "quién guardó un aviso de velorio: solo esa persona, el equipo y el sistema (Ig-7)" },
+    "aid_turns": { "clase": "ayuda", "politica": "turno", "migracion": "1025", "motivo": "el turno de una persona en un lugar que da ayuda (apodo y para cuántas): solo ella y el sistema (barrido, purga, fusión); se borra a los 7 días (Iglesias, Ig-6)" },
+    "aid_turn_again": { "clase": "ayuda", "politica": "turno", "migracion": "1025", "motivo": "desde cuándo puede volver la persona y hasta cuándo elige primero: solo ella y el sistema; se borra al pasar la fecha (Iglesias, Ig-6)" },
     "driver_documents": { "clase": "documentos", "politica": "persona", "migracion": "0391", "motivo": "licencia, seguro y registro del repartidor (la foto en privado/docs/, la fecha de vencimiento, el rechazo)" },
     "driver_background_checks": { "clase": "antecedentes", "politica": "persona", "migracion": "0391", "motivo": "la verificación de antecedentes (FCRA): resultado, decisión, aviso adverso" },
     "driver_background_consents": { "clase": "antecedentes", "politica": "persona", "migracion": "0391", "motivo": "el consentimiento firmado para la verificación" },

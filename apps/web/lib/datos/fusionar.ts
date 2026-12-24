@@ -244,6 +244,8 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // a la persona de la fila (com_comments_forma, early_access_reglas) salvo dentro de ESTA transacción y de ESTA cuenta a ESA otra (fusion_en_curso:
   // tl.fusion = '<de>><a>', local con set_config(…, true)); se apaga al terminar de mover. Solo este archivo la enciende (guardián fusionMueveLoQueDice).
   await c.query(`select set_config('tl.fusion', $1::text, true)`, [`${o.desde}>${o.hacia}`]);
+  // Iglesias, Ig-6 · Los turnos de una ayuda: con dos vivos queda el más próximo y el otro se cancela. No se anotan en account_merges (diría que la persona pidió ayuda).
+  await c.query(`select aid_turnos_fusionar($1, $2)`, [o.desde, o.hacia]);
   for (const f of (await mapa(c)).filter((x) => x.fusion === "mover" && x.rol === "persona")) {
     const T = ident(f.tabla), K = ident(f.columna);
     const choque = (await unicos(c, f.tabla, f.columna)).map((resto) =>

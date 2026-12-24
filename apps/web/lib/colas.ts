@@ -2,7 +2,7 @@
    cola; además del rol, la matriz de permisos (colas:ver / colas:aprobar) decide. */
 import type { ClaveConfig } from "./config";
 export type ClaveCola = Extract<ClaveConfig, "evt_revision_h" | `cola_sla_${string}`>;
-export type Cola = "sello" | "nuevo" | "lic" | "medios" | "rec" | "cambio" | "rep" | "sop" | "chat" | "disputa" | "renta" | "mesa" | "noid" | "cuidado" | "salir" | "grupo" | "plantones" | "estafa" | "vivienda" | "repUsr" | "apel" | "evt" | "evtcx" | "evtpago" | "ticket" | "entrega" | "firmar" | "alc" | "fcancela";
+export type Cola = "sello" | "nuevo" | "lic" | "medios" | "rec" | "cambio" | "rep" | "sop" | "chat" | "disputa" | "renta" | "mesa" | "noid" | "cuidado" | "salir" | "grupo" | "plantones" | "estafa" | "vivienda" | "repUsr" | "apel" | "evt" | "evtcx" | "evtpago" | "ticket" | "entrega" | "firmar" | "velorio" | "alc" | "fcancela";
 /* slaCfg: el plazo sale de Configuración (lib/config.ts); `sla` es solo el de fábrica para mostrar mientras llega. */
 /* slaSql (7b): el plazo sale de la fila misma (un caso de Soporte vence en horas HÁBILES: support_cases.sla_due_at); la lista mide la espera
    contra ese vencimiento. Va con el alias q de queue_items. */
@@ -53,13 +53,15 @@ export const COLAS: Record<Cola, { es: string; en: string; icon: string; sla: nu
   // 9al-7 · Alcohol (BQ): lo que el sistema marca solo (0444): una persona que declaró menos de 21 y vuelve a declarar, una identificación de menor o de
   // alguien tomado en la mano, o tres pedidos sin una revisión en regla en 90 días. Las licencias de licor van por «lic».
   alc: { es: "Alcohol", en: "Alcohol", icon: "drink", sla: 24, slaCfg: "cola_sla_alc", roles: ["admin", "ciudad", "verificador", "soporte", "lectura"], regla: ["Lo marcó el sistema solo. Quitar el alcohol a la cuenta avisa a la persona con el motivo y puede apelar; lo demás de su cuenta sigue igual. Nunca se guarda la fecha de nacimiento ni la identificación.", "Flagged by the system on its own. Removing alcohol from the account notifies the person with the reason and they can appeal; everything else on the account stays the same. The date of birth and the ID are never stored."] },
+  // Ig-7 · Avisos de velorio: cada uno se ve al publicarse y se revisa después; con «Quitar este aviso» pasa delante (prioridad alta).
+  velorio: { es: "Avisos de velorio", en: "Funeral notices", icon: "calendar", sla: 4, slaCfg: "cola_sla_velorio", roles: ["admin", "moderador", "ciudad", "lectura"], regla: ["Una familia en duelo: primero las peticiones de quitarlo. Solo tu decisión devuelve a la vista un aviso escondido; aprobar no.", "A grieving family: removal requests go first. Only your decision shows a hidden notice again; approving does not."] },
   rec: { es: "Recomendaciones de vecinos", en: "Neighbor recommendations", icon: "like", sla: 168, slaCfg: "cola_sla_rec", roles: ["admin", "ciudad", "lectura"], regla: ["Semilla = negocio no reclamado que el dueño puede reclamar.", "Seed = unclaimed business the owner can claim."] },
 };
 /* 9n · Las reglas de una cola pueden decir un valor de Configuración entre llaves ({insc_grupos_n}): la pantalla lo pone con el valor de hoy (textoCola). */
 export const textoCola = (t: string, cfg: Record<string, number>) => t.replace(/\{([a-z0-9_]+)\}/g, (x, k: string) => (cfg[k] != null ? String(cfg[k]) : x));
 /* Título de una ayuda según la operación (Colas y su caso). */
 export const AYUDA_DE: Record<string, string> = { appointment: "Ayuda con una cita", hold: "Ayuda con una compra", market_order: "Ayuda con un pedido del mercado", party: "Ayuda con una fiesta", trip: "Ayuda con un viaje", night: "Ayuda con la noche", enrollment: "Ayuda con una inscripción", visit: "Ayuda con una visita", order: "Ayuda con un pedido", tickets: "Ayuda con una orden de boletos" };
-export const ORDEN_COLAS: Cola[] = ["cuidado", "estafa", "disputa", "firmar", "sop", "entrega", "ticket", "salir", "grupo", "plantones", "vivienda", "renta", "fcancela", "mesa", "noid", "cambio", "sello", "nuevo", "lic", "alc", "medios", "evt", "evtpago", "evtcx", "rep", "repUsr", "chat", "apel", "rec"];
+export const ORDEN_COLAS: Cola[] = ["cuidado", "velorio", "estafa", "disputa", "firmar", "sop", "entrega", "ticket", "salir", "grupo", "plantones", "vivienda", "renta", "fcancela", "mesa", "noid", "cambio", "sello", "nuevo", "lic", "alc", "medios", "evt", "evtpago", "evtcx", "rep", "repUsr", "chat", "apel", "rec"];
 /* La cola de una ayuda que pasa a To'Latino: «No cuidaron bien a mi niño» y «No me dejan cancelar» tienen la suya (4eg); «Me cobraron por
    ver», «Pidieron más para mudarme» y, en Iglesias, «Me pidieron dinero por la ayuda» van a «Posible estafa» (4if). */
 export const COLA_AYUDA_SQL = `(select case when h.reason in ('ver', 'mudar') or (h.reason = 'cobro' and b.category_id = 'NEG-FE') then 'estafa' when h.reason = 'cuidado' then 'cuidado' when h.reason = 'salir' then 'salir' else 'sop' end
