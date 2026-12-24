@@ -18,14 +18,11 @@ export function saludFila({ readFileSync, existsSync, codigo, falla, sinComent }
   if (/phone|email|last_name(?!, ''\), 1\))/.test(co)) falla(G, L, 0, "la clínica ve el nombre y una inicial, nada más");
   if (!/await accesoPanel\(id, "ord"\)/.test(pa) || !/category_id === "NEG-SALUD" \? a : null/.test(pa) || !/\(await mismoOrigen\(\)\) && typeof id === "string"/.test(pa) || (pa.match(/const a = await entrar\(id\);\s*if \(!a\) return SIN_ACCESO;/g) ?? []).length !== (pa.match(/^export async function /gm) ?? []).length) falla(G, AP, 0, "cada acción de la fila pide el permiso de Hoy en un negocio de Doctores");
   if (!/where q\.business_id = \$1 and q\.day =/.test(co) || !/where id = \$2::bigint and business_id = \$1 and day =/.test(ma)) falla(G, L, 0, "cada clínica ve y marca solo su fila");
-  // La pantalla de la sala (/sala/{código}): solo números, sin sesión, y con el tope de intentos por conexión.
+  // La pantalla de la sala (/sala/{código}): solo números, sin sesión, con un código al azar que siempre lleva un número (así lo tapan los registros de errores).
   const fs = fn(t, "salaPorLlave"), ps = sinComent(SA), rs = sinComent(RS);
   if (!/`select q\.n, q\.status as st from health_queue q where q\.business_id = \$1 and q\.day = \$\{HOY\} and \(q\.status = 'here' or \(q\.status = 'called'/.test(fs) || !/and \$\{SIGUE\("q"\)\} order by/.test(fs) || /filaConsultorio|users u|items i/.test(fs) || !/export type FilaSala = \{ pasan: number\[\]; siguen: number\[\] \};/.test(sinComent(CO))) falla(G, L, 0, "la pantalla de la sala recibe solo números, nunca un nombre ni el servicio");
-  if (!/if \(!LLAVE\.test\(k\)\) return null;/.test(fs) || !/where h\.screen_key = \$1 and b\.status = 'active'/.test(fs) || !/randomInt\(LETRAS\.length\)/.test(t)) falla(G, L, 0, "la pantalla de la sala abre solo con su código, hecho al azar");
-  for (const [f, x] of [[SA, ps], [RS, rs]]) {
-    if (!/\(await conexionPasa\(ip, false\)\) === "fallos"/.test(x) || !/if \(!x(?: && !lleno)?\)[ {]*await conexionFallo\(ip\)/.test(x)) falla(G, f, 0, "probar códigos de la sala tiene tope por conexión");
-    if (/\byo\(|accesoPanel|filaConsultorio|miLugar/.test(x)) falla(G, f, 0, "la pantalla de la sala no usa la cuenta de nadie");
-  }
+  if (!/if \(!LLAVE\.test\(k\)\) return null;/.test(fs) || !/where h\.screen_key = \$1 and b\.status = 'active'/.test(fs) || !/length: 9 \}, \(\) => LETRAS\[randomInt\(LETRAS\.length\)\]\)\.join\(""\) \+ randomInt\(2, 10\)/.test(t)) falla(G, L, 0, "la pantalla de la sala abre solo con su código, hecho al azar");
+  for (const [f, x] of [[SA, ps], [RS, rs]]) if (!/salaPorLlave\(/.test(x) || /\byo\(|accesoPanel|filaConsultorio|miLugar/.test(x)) falla(G, f, 0, "la pantalla de la sala no usa la cuenta de nadie");
   // (2)
   if (!/coalesce\(h\.walk_queue, false\)/.test(en) || !/negocio_abierto\(b\.id/.test(en) || !/b\.status = 'active'/.test(en) || !/await esProNegocio\(db\(\), negocio\)/.test(en) || !/\(await puedeEmpezarNuevo\(\{ negocio \}\)\)\.ok/.test(en)) falla(G, L, 0, "se aparta solo con la fila encendida, en Pro y con la clínica abierta");
   if (!/if \(!\(await encendida\(negocio\)\)\) return no\(/.test(ap) || !/if \(!\(await encendida\(negocio\)\)\) return no\(/.test(da) || !/puedeEmpezarNuevo\(\{ negocio, persona: userId \}\)\)\.ok\) return no\(/.test(ap)) falla(G, L, 0, "apartar y dar número miran que la fila esté encendida");

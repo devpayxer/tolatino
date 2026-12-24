@@ -20,7 +20,7 @@ export type FilaRes = { ok: boolean; entrar?: true; msg?: Bi };
 const SISTEMA = { sistema: "salud-fila" };
 const FILA_MAX = 40, POR_DIA = 3, VENCE_H = 3, CERCA = 2; // lugares a la vez · veces que una persona aparta en el mismo sitio hoy · horas para llegar · a cuántos de distancia se avisa
 const LLAMADO_MIN = 20; // la sala deja de enseñar un llamado que nadie marcó
-const LETRAS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", LLAVE = /^[A-HJKMNP-Z2-9]{10}$/; // sin O, 0, I, L ni 1: se escribe con el control de la tele
+const LETRAS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", LLAVE = /^[A-HJKMNP-Z2-9]{9}[2-9]$/; // sin O, 0, I, L ni 1: se escribe con el control de la tele. Siempre termina en número: así los registros de errores lo tapan (lib/errores/tapar.ts)
 const ID = /^\d{1,18}$/;
 const no = (es: string, en: string): FilaRes => ({ ok: false, msg: { es, en } });
 // El día de la fila cambia a las 4 de la mañana del consultorio: quien espera a medianoche en una clínica nocturna no pierde su lugar.
@@ -120,7 +120,7 @@ export async function filaConsultorio(negocio: string): Promise<FilaConsultorio 
       `select q.id::text, q.n, q.status as st, q.people as personas, i.name as svc, nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien, q.user_id is null as mostrador
          from health_queue q left join users u on u.id = q.user_id left join items i on i.id = q.item_id and ${CONTROL_OK("i")}
         where q.business_id = $1 and q.day = ${HOY} and q.status in ${VIVO} and ${SIGUE("q")} order by q.status <> 'called', q.n`, [negocio]).then((r) => r.rows)]);
-  if (!on && !L.length) return null;
+  if (!on && !L.length && !llave) return null;
   return { on, n: L.length, llave: soloLectura() ? null : llave, host: new URL(BASE_URL()).host, L: soloLectura() ? [] : L };
 }
 
@@ -137,10 +137,11 @@ export async function salaPorLlave(llave: string): Promise<{ nombre: string; sal
   return { nombre: b.name, sala: { pasan: L.filter((x) => x.st === "called").slice(0, 4).map((x) => x.n), siguen: L.filter((x) => x.st === "here").map((x) => x.n).sort((x, y) => x - y).slice(0, 6) } };
 }
 
-/* El consultorio crea el enlace de su pantalla o lo cambia: el de antes deja de abrir. */
+/* El consultorio crea el enlace de su pantalla o lo cambia: el de antes deja de abrir. Cambiarlo se puede también con la fila apagada. */
 export async function llaveSala(negocio: string, anotar: (c: PoolClient, n: number | null) => Promise<void>): Promise<FilaRes> {
-  if (!(await prendida(negocio))) return no("Enciende la fila primero.", "Turn the line on first.");
-  const k = Array.from({ length: 10 }, () => LETRAS[randomInt(LETRAS.length)]).join("");
+  const ya = (await db().query(`select 1 from health_settings where business_id = $1 and screen_key is not null`, [negocio])).rowCount;
+  if (!ya && !(await prendida(negocio))) return no("Enciende la fila primero.", "Turn the line on first.");
+  const k = Array.from({ length: 9 }, () => LETRAS[randomInt(LETRAS.length)]).join("") + randomInt(2, 10);
   return txAcceso(SISTEMA, async (c) => {
     await c.query(`update health_settings set screen_key = $2 where business_id = $1`, [negocio, k]);
     await anotar(c, null);

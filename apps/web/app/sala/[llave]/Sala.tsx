@@ -9,36 +9,39 @@ import type { FilaSala } from "@/lib/salud-fila-comun";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon } = UI as unknown as Record<"Icon", ComponentType<any>>;
-const CADA = 5_000, VIEJO = 20_000;
+const CADA = 5_000, VIEJO = 20_000, NO_ABRE = 60_000;
+type Como = "bien" | "viejo" | "noabre";
 
-export function Sala({ es, llave, nombre, de0 }: { es: boolean; llave: string; nombre: string | null; de0: FilaSala | null }) {
+export function Sala({ es, llave, de0, como0 }: { es: boolean; llave: string; de0: { nombre: string; sala: FilaSala | null } | null; como0: Como }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const [s, setS] = useState(de0), [sirve, setSirve] = useState(nombre !== null), [viejo, setViejo] = useState(false);
+  const [x, setX] = useState(de0), [como, setComo] = useState<Como>(como0);
   useEffect(() => {
-    if (!sirve) return;
-    let vivo = true, pidiendo = false, ultimo = Date.now();
+    let vivo = true, pidiendo = false, ultimo = Date.now(), pausa = 0;
     const pedir = async () => {
-      if (pidiendo || document.visibilityState !== "visible") return;
+      if (pidiendo || document.visibilityState !== "visible" || Date.now() < pausa) return;
       pidiendo = true;
       try {
         const r = await fetch(`/api/sala/${encodeURIComponent(llave)}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
-        if (!vivo) return;
-        if (r.status === 404) setSirve(false); // el consultorio cambió el enlace: se deja de pedir
-        else if (r.ok) { const x = (await r.json()) as { sala: FilaSala | null }; if (vivo) { setS(x.sala); ultimo = Date.now(); setViejo(false); } }
+        if (r.status === 404) { if (vivo) setComo("noabre"); pausa = Date.now() + NO_ABRE; } // el enlace cambió (o el negocio está en pausa): prueba de vez en cuando
+        else if (r.ok) { const y = (await r.json()) as { nombre: string; sala: FilaSala | null }; if (vivo) { setX(y); setComo("bien"); } }
+        else return; // el servidor falló: cuenta como sin señal
+        ultimo = Date.now();
       } catch { /* sin señal: lo dice el reloj de abajo */ } finally { pidiendo = false; }
     };
-    const volver = () => { if (document.visibilityState === "visible") { void mantenerEncendida(false).then(() => (vivo ? mantenerEncendida(true) : undefined)); void pedir(); } };
+    const reloj = () => { if (Date.now() - ultimo > VIEJO) setComo((c) => (c === "bien" ? "viejo" : c)); };
+    const volver = () => { if (document.visibilityState === "visible") { reloj(); void mantenerEncendida(false).then(() => (vivo ? mantenerEncendida(true) : undefined)); void pedir(); } };
     volver();
-    const t = setInterval(() => { if (Date.now() - ultimo > VIEJO) setViejo(true); void pedir(); }, CADA);
+    const t = setInterval(() => { reloj(); void pedir(); }, CADA);
     document.addEventListener("visibilitychange", volver);
     return () => { vivo = false; clearInterval(t); document.removeEventListener("visibilitychange", volver); void mantenerEncendida(false); };
-  }, [llave, sirve]);
+  }, [llave]);
+  const s = x?.sala;
   const [ahora, ...otros] = s?.pasan ?? [];
   return (
     <main data-screen-label="Pantalla de la sala" className="flex min-h-[100dvh] flex-col gap-[3vmin] bg-paper p-[4vmin] landscape:h-[100dvh]">
-      {nombre && sirve && <h1 className="m-0 font-display text-[clamp(22px,5vmin,56px)] font-extrabold leading-[1.1] tracking-[-0.04em]">{nombre}</h1>}
-      {!sirve ? <Aviso icono="lock" t={E2("Este enlace no abre. Pide el nuevo en Hoy › Fila de hoy.", "This link does not open. Get the new one in Today › Today’s line.")} />
-        : viejo ? <Aviso icono="warning" t={E2("Sin señal. Pregunta en el mostrador.", "No signal. Ask at the front desk.")} />
+      {x && como !== "noabre" && <h1 className="m-0 font-display text-[clamp(22px,5vmin,56px)] font-extrabold leading-[1.1] tracking-[-0.04em]">{x.nombre}</h1>}
+      {como === "noabre" ? <Aviso icono="lock" t={E2("Este enlace no abre. Pide el nuevo en Hoy › Fila de hoy.", "This link does not open. Get the new one in Today › Today’s line.")} />
+        : como === "viejo" ? <Aviso icono="warning" t={E2("Sin señal. Pregunta en el mostrador.", "No signal. Ask at the front desk.")} />
           : !s ? <Aviso icono="clock" t={E2("La fila está apagada. Pregunta en el mostrador.", "The line is off. Ask at the front desk.")} />
             : <div className="grid min-h-0 flex-1 gap-[3vmin] landscape:grid-cols-[1.5fr_1fr]">
               <section data-pieza="pasan" aria-live="polite" className="flex min-h-0 flex-col items-center justify-center gap-[3vmin] rounded-[28px] bg-ink p-[4vmin] text-white">
