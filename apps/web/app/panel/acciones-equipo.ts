@@ -95,7 +95,8 @@ export async function equipoInvitar(id: string, x: { kind: string; name: string;
 /* Lo que promete una invitación de antes: si ese puesto espera en este negocio, ni se reenvía ni se copia su enlace; se cambia antes lo que puede hacer. */
 async function sinEspera(c: PoolClient, a: Acceso, partes: readonly string[]) {
   const espera = await profesionalEspera(c, a.negocio.id, partes as Parte[]);
-  if (espera) throw new NoToca(espera);
+  if (!espera) return;
+  throw new NoToca(espera);
 }
 export async function equipoReenviar(id: string, mid: string): Promise<ResEq> {
   const a = await entrar(id);

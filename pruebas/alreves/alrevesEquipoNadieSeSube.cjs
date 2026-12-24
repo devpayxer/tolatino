@@ -40,7 +40,8 @@ const casos = [
   ['apps/web/lib/negocio-cambios.ts', 'await candadoEquipo(c, x.id);', '', 'transferir y unir toman el candado'],
   ['apps/web/app/admin/acciones-colas.ts', '.candadoEquipo(c, q.business_id!);', '.ponerNada(c, q.business_id!);', 'aprobar un reclamo toma el candado'],
   [R, '? await profesionalEspera(c, a.negocio.id, partes) : null;', '? null : null;', 'reservado, al dar partes'],
-  [A, 'await sinEspera(c, a, hoy.partes);', '', 'en equipoReenviar'],
+  [A, 'await sinEspera(c, a, hoy.partes);\n    if (hoy.envios', 'if (hoy.envios', 'en equipoReenviar'],
+  [A, 'await sinEspera(c, a, hoy.partes);\n    ruta =', 'ruta =', 'en equipoEnlace'],
   [R, 'if (quedan.length && (await profesionalEspera(c, m.negocio, quedan as Parte[])))', 'if (false)', 'reservado, al aceptar'],
   [A, 'if (espera) throw new NoToca(espera);', '', 'reservado, al invitar'],
 ];
