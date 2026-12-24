@@ -224,7 +224,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
   const S = { id: staffU, role: 'admin', cities: [], first_name: 'Equipo', puede: () => true };
   async function caso() {
     const c = await cobro(X);
-    const num = `TK-${String(++NUM).slice(-8)}`;
+    const num = `TK-${String(++NUM).slice(-8).padStart(8, "0")}`;
     const k = (await q1(`insert into support_cases (number, user_id, city_id, topic, sla_due_at, operation_id, business_id) values ($1, $2, 'hzl', 'pago', now() + interval '1 day', $3::bigint, $4) returning id::text`, [num, X.u, c.op, X.b])).id;
     return { ...c, k, num };
   }
