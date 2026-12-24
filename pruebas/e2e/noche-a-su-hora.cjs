@@ -101,6 +101,9 @@ const Z = 'zns', TZ = `(select timezone from cities where id = '${Z}')`, HOY = `
     ok(!(await marca(f, 'llegaron')).ok, 'y un sí para otra hora no vale para la de ahora');
     const ma = await mesa(600, { noche: 1 }); ok(!(await marca(ma, 'llegaron')).ok && !(await N.proponerEntrada(L, ma.num, u)).ok, 'la reserva de mañana ni se marca ni se adelanta hoy');
 
+    { const c0 = await cobro(d), q = await N.nocheCliente(u, d.num, 'cancelar', 0), o1 = await lee(d);
+      ok(!q.ok && /Ya entraste/.test(q.msg.es) && o1.st === 'confirmed' && await cobro(d) === c0, 'marcada la llegada, el cliente ya no cancela la mesa y el depósito no se mueve'); }
+
     console.log('5 · Deshacer');
     r = await Promise.all([N.deshacerEntrada(L, d.num, u), N.deshacerEntrada(L, d.num, u)]); o = await lee(d);
     ok(r.filter((x) => x.ok).length === 1 && o.st === 'confirmed' && ['in_n', 'in_at', 'in_by', 'llego'].every((k) => !(k in o.det)) && await evs(d, 'night_in_undo') === 1, 'vuelve a como estaba, con su línea en el historial; dos toques deshacen una vez');

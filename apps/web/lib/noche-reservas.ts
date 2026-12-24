@@ -413,7 +413,7 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
     const lista = o.det.k === "lista";
     if (que === "cancelar") {
       if (!VIVAS.includes(o.status)) return ya;
-      if (lista && o.det.in_n) return no("Ya entraste esta noche.", "You already got in tonight.");
+      if (yaEntro(o)) return no("Ya entraste esta noche.", "You already got in tonight."); // también la mesa: el depósito va a su cuenta. Si el local se equivocó, lo deshace
       // El corte se mide con la hora real de esa noche (nunca la fija del prototipo, Preguntas #14).
       const conf = o.status === "confirmed", aTiempo = lista || !conf || o.nowN < Number(o.det.cut ?? 360);
       const pierde = conf && !aTiempo && o.dep > 0 && (o.pay === "captured" || o.pay === "partially_refunded");

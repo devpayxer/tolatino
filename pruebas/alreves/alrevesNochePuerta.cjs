@@ -12,6 +12,8 @@ const casos = [
   ['apps/web/lib/noche-reservas.ts', '(que === "noid" ? llega : llega + guarda)', 'llega'],
   // se cierra una que ya entró
   ['apps/web/lib/noche-reservas.ts', '    if (yaEntro(o)) return YA_ENTRO;\n    const desde', '    const desde'],
+  // el cliente cancela una mesa ya marcada como llegada
+  ['apps/web/lib/noche-reservas.ts', '      if (yaEntro(o)) return no("Ya entraste', '      if (lista && yaEntro(o)) return no("Ya entraste'],
   // se borra la entrada
   ['apps/web/lib/noche-reservas.ts', '      if (!lista && k === 0 && yaEntro(o)) return YA_ENTRO;\n', ''],
   // S-70 · se cierra sin mirar la hora del lugar, o mirándola y siguiendo

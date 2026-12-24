@@ -19,7 +19,7 @@ o código. Desde el detalle de cada reserva respondes, marcas la puerta o cancel
    la mesa); **No entró: sin identificación** (se puede marcar desde su hora de llegada). Si ya marcaste que llegaron, no se puede
    cerrar como «No llegaron» ni «Sin identificación».
    - **Llegaron antes de tiempo:** toca **Preguntarle si ya llegó**. Al cliente le llega el aviso y contesta en su reserva. Con su sí ya puedes marcarlo; si dice que no o no contesta, todo sigue a su hora. Se pregunta una vez.
-   - **Marcaste por error:** toca **Deshacer «Llegaron»** (o **Deshacer la entrada**, en la lista) mientras la noche siga abierta. La reserva vuelve a como estaba y queda en su línea de tiempo.
+   - **Marcaste por error:** toca **Deshacer «Llegaron»** (o **Deshacer la entrada**, en la lista) mientras la noche siga abierta. La reserva vuelve a como estaba y queda en su línea de tiempo. Si la entrada se marcó con la app Puerta, el conteo de personas de la puerta no baja solo.
 4. **Cancelar una mesa confirmada:** escribe el motivo (el cliente lo ve). **Siempre se devuelve todo el depósito.**
 
 5. **Mesas que quedaron sin marcar:** si no marcaste una mesa con depósito, al otro día sale arriba en Hoy. Ábrela y toca **Sí llegaron** o **No llegaron**.
@@ -77,7 +77,7 @@ you answer, mark the door or cancel with a reason.
    held); **Turned away: no ID** (can be marked from their arrival time). Once you mark that they arrived, the table can no longer be closed as
    «No-show» or «no ID».
    - **They came early:** tap **Ask if they are here**. The customer gets the notice and answers in their booking. With their yes you can mark it; if they say no or do not answer, everything stays at its time. You can ask once.
-   - **Marked by mistake:** tap **Undo “They arrived”** (or **Undo the entry**, for the list) while the night is still open. The booking goes back to how it was and it stays in its timeline.
+   - **Marked by mistake:** tap **Undo “They arrived”** (or **Undo the entry**, for the list) while the night is still open. The booking goes back to how it was and it stays in its timeline. If the entry was marked with the Door app, the door's people count does not go down by itself.
 4. **Cancel a confirmed table:** type the reason (the customer sees it). **The whole deposit is always refunded.**
 
 5. **Tables left unmarked:** if you did not mark a table with a deposit, it shows at the top of Today the next day. Open it and tap **They arrived** or **No-show**.
