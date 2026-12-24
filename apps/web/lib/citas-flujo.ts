@@ -30,6 +30,7 @@ const NUM = /^C-\d{1,10}$/;
 /* Las categorías que dan citas: responder, proponer y aceptar otra hora vale para todas (Doctores y Profesionales también). */
 const CON_CITA = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
 import { usd as money } from "./dinero-comun";
+import { yaEsHora } from "./ya-es-hora";
 import { sinMedida } from "./oficios-texto";
 import { enteroONulo } from "./llave-sql";
 export type Op = {
@@ -413,7 +414,11 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     }
     // Un solo cierre: Auto y Hogar terminan con «entregado» o «recibí», nunca con los pasos de Belleza (el total y la liquidación van ahí).
     if (rubro === "auto" || rubro === "hogar") return no("Esta cita se cierra cuando la entregas, no así.", "This booking closes when you hand it over, not this way.");
-    if (paso === "llego") { if (o.detail) return ya; await c.query(`update operations set status_detail = 'live', updated_at = now() where id = $1::bigint`, [o.id]); await cerrarCambio(c, o.id); await ev(c, o.id, "arrived", "member", actorId); return { ok: true }; }
+    if (paso === "llego") { if (o.detail) return ya;
+      // Seguridad · S-70 · Antes de su momento no: atenderla quita la cancelación. Para adelantarla está «Proponer otra hora»: la persona la acepta y la cita se mueve.
+      const h = await yaEsHora(c, { op: o.id, paso: "llego", que: "hecho" });
+      if (!h.vale) return { ok: false, msg: { es: `${h.msg.es} Para empezar antes, propónle otra hora.`, en: `${h.msg.en} To start earlier, propose another time.` } };
+      await c.query(`update operations set status_detail = 'live', updated_at = now() where id = $1::bigint`, [o.id]); await cerrarCambio(c, o.id); await ev(c, o.id, "arrived", "member", actorId); return { ok: true }; }
     if (paso === "nollego") {
       if (o.detail) return ya;
       if (o.mins_to > 0) return no("Todavía no es la hora de la cita.", "It is not time for the booking yet.");
