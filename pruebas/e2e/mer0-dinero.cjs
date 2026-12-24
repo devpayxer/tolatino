@@ -318,7 +318,7 @@ async function limpiar() {
     CARNE = await item('Carne mer0', 1000, 'peso', ['mar', 'nuez', 'pica']); ARROZ = await item('Arroz mer0', 500, 'unid'); JABON = await item('Frijol mer0', 300, 'unid');
     U = await persona('Cliente'); DUENA = await persona('Dueña');
     const solo = process.argv[2];
-    for (const [t, f] of BLOQUES) if (!solo || t.toLowerCase().includes(solo.toLowerCase())) { console.log(t); await f(); }
+    for (const [t, f] of BLOQUES) if (!solo || t.toLowerCase().includes(solo.toLowerCase())) { console.log(t); U = await persona('Cliente'); await f(); } // cada bloque con su persona: los topes por persona no se heredan
   } catch (e) { fallas++; console.error('✗', e); }
   finally { await esperar(50); await limpiar().catch((e) => { fallas++; console.error('✗ limpiar', e.message); }); await due.end(); await app.end(); }
   console.log(`${fallas ? '✗' : '✓'} mer0-dinero: ${checks - fallas}/${checks}`);

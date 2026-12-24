@@ -321,12 +321,12 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       await panel(); await clic(D.getByRole('button', { name: /^Pedir OK por \$/ }));
       ok(await espera(() => sql(`select (not (details ? 'ok_mas_no'))::text from operations where id = ${O}`), 'true') === 'true', 'el peso nuevo: otra vez el OK por más (el «no» era del peso anterior)');
       mas = Number(sql(`select (details->>'ok_mas')::int from operations where id = ${O}`));
-      // El recordatorio de los 10 min (una vez): el peso se mandó hace 11 minutos.
-      sql(`update operations set details = jsonb_set(details, '{weighed_at}', to_jsonb(now() - interval '11 minutes')) where id = ${O}`);
+      // MER-0b · El recordatorio a los 5 min (una vez): el peso se mandó hace 6 minutos. A los 10 vence (pruebas/e2e/mer0b-servidor.cjs).
+      sql(`update operations set details = jsonb_set(details, '{weighed_at}', to_jsonb(now() - interval '6 minutes')) where id = ${O}`);
       await m.goto(B + `/mercado/${N}`); await m.getByText(/THEY ASK YOUR OK FOR/).first().waitFor();
-      ok(await espera(() => sql(`select count(*) from notifications where tpl = 'merc_rec10' and ref_id = '${N}'`), '1') === '1', 'a los 10 min sin tocar «Looks good, charge»: un recordatorio');
+      ok(await espera(() => sql(`select count(*) from notifications where tpl = 'merc_rec_mas' and ref_id = '${N}'`), '1') === '1', 'a los 5 min sin tocar «Looks good, charge»: un recordatorio');
       await m.reload(); await m.getByText(/THEY ASK YOUR OK FOR/).first().waitFor();
-      ok(sql(`select count(*) from notifications where tpl = 'merc_rec10' and ref_id = '${N}'`) === '1', 'el recordatorio sale una sola vez');
+      ok(sql(`select count(*) from notifications where tpl = 'merc_rec_mas' and ref_id = '${N}'`) === '1', 'el recordatorio sale una sola vez');
       // «Looks good, charge»: la hoja del banco → se retiene lo que falta → se cobra lo real una vez.
       const real = Number(sql(`select coalesce(sum(final_cents + round(final_cents * tax_pct / 100)), 0)::int + coalesce((select o.delivery_cents + k.servicio + k.pequeno from operations o cross join lateral cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, (select sum(z.final_cents)::int from operation_lines z where z.operation_id = o.id)) k where o.id = ${O}), 0) from operation_lines where operation_id = ${O}`));
       // BO, DF · Lo real del mercado lleva el cargo de servicio y el de pedido pequeño sobre lo que recibe, nunca más de los que vio (mercado.ts › totales).

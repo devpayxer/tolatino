@@ -65,7 +65,10 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     let nH = 0; // cada pedido en su franja: el cupo por franja es del mercado
     const cuenta = (ls, o = {}) => { const s = C.sumar(ls.map((l) => ({ q: l.q, unit: l.visto, tax: cat.productos.find((p) => p.id === l.item)?.tax ?? 0 }))), k = cat.cargos, tarj = !o.local; const serv = tarj ? Math.min(k.max, Math.max(k.min, Math.floor((s.sub * k.bp + 5000) / 10000))) : 0;
       return { ...s, serv, peq: tarj && s.sub < k.bajo ? k.pequeno : 0, total: s.sub + s.tax + serv + (tarj && s.sub < k.bajo ? k.pequeno : 0) + (o.envio ?? 0) }; };
-    const pedir = (ls, o = {}) => M.crearPedidoMayoreo(o.u ?? U, { negocio: o.b ?? B, clave: o.clave ?? crypto.randomUUID(), lineas: ls, modo: o.modo ?? 'pickup', fecha: o.fecha ?? DIA, hora: o.hora ?? HORAS[nH++ % HORAS.length], pago: o.local ? { tipo: 'local', forma: o.local } : { tipo: 'tarjeta', pm: 'pm_prd3_visa' },
+    // MER-0b · Su tope por persona ya cuenta también aquí: lo terminado se manda a ayer (lo que espera respuesta sí cuenta).
+    const ayer = (u) => q(`update operations set sent_at = sent_at - interval '25 hours' where user_id = $1 and status <> 'pending' and sent_at > now() - interval '24 hours'`, [u]);
+    const pedir = async (ls, o = {}) => { if (!o.sinAyer) await ayer(o.u ?? U); return pedirYa(ls, o); };
+    const pedirYa = (ls, o = {}) => M.crearPedidoMayoreo(o.u ?? U, { negocio: o.b ?? B, clave: o.clave ?? crypto.randomUUID(), lineas: ls, modo: o.modo ?? 'pickup', fecha: o.fecha ?? DIA, hora: o.hora ?? HORAS[nH++ % HORAS.length], pago: o.local ? { tipo: 'local', forma: o.local } : { tipo: 'tarjeta', pm: 'pm_prd3_visa' },
       direccion: o.dir ?? null, regla: 'regla' in o ? o.regla : cat.cargos.regla, total: o.total ?? cuenta(ls, o).total, ordenCompra: o.oc, nota: o.nota }, 'pruebas');
     const cola = (n, visto) => ({ item: COLA, q: n, visto: visto ?? (n >= 10 ? 1600 : n >= 5 ? 1700 : 1800) });
     // Contesta lo que quede esperando, para no llegar al tope de 3 por persona.
@@ -307,8 +310,9 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
 
     console.log('Cada clase con su tope, sus palabras y la purga');
     const U3 = await persona('Tope'), tres = []; for (let i = 0; i < 3; i++) tres.push((await pedir([cola(10)], { u: U3 })).numero);
-    const cuarto = await pedir([cola(10)], { u: U3 }), normal = await MER.crearPedidoMercado(U3, { negocio: B, clave: crypto.randomUUID(), lineas: [{ item: SUELTO, q: 2 }], modo: 'pickup', sub: 'call', dia: 'man', hora: '10:00', pago: { tipo: 'local' }, regla: null }, 'pruebas');
-    ok(tres.every(Boolean) && !cuarto.ok && cuarto.msg.es.includes('3 pedidos') && normal.ok, 'tres al por mayor en espera no quitan el sitio de un pedido normal, y el cuarto al por mayor no entra');
+    const normal = await MER.crearPedidoMercado(U3, { negocio: B, clave: crypto.randomUUID(), lineas: [{ item: SUELTO, q: 2 }], modo: 'pickup', sub: 'call', dia: 'man', hora: '10:00', pago: { tipo: 'local' }, regla: null }, 'pruebas');
+    const quinto = await pedir([cola(10)], { u: U3 });
+    ok(tres.every(Boolean) && normal.ok && !quinto.ok && quinto.msg.es.includes('4 pedidos esperando respuesta'), 'tres al por mayor y uno normal en espera entran; el quinto no (el tope por persona es uno solo)', [normal, quinto]);
     await MER.cancelarMercado(U3, normal.numero); for (const n of tres) await cerrar(n);
     const hints = [...new Set([...require('fs').readFileSync(require('path').join(ENT.RAIZ, 'packages/db/migrations/0557_mayoreo.sql'), 'utf8').matchAll(/hint = '((?:mayoreo|encargo)_[a-z_]+)'/g)].map((x) => x[1]))], sin = hints.filter((h) => { const t = M.errorMayoreo({ hint: h }); return !t?.es || !t?.en; });
     ok(hints.length > 15 && !sin.length && M.errorMayoreo({ hint: 'mayoreo_otro' }).en.includes('Check it') && M.errorMayoreo({ hint: 'otra_cosa' }) === null && M.errorMayoreo(new Error('x')) === null, `los ${hints.length} rechazos de la base tienen su texto en los dos idiomas; un error de verdad sigue siendo un error ${sin.join(', ')}`);

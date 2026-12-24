@@ -1326,7 +1326,7 @@ export async function noHay(negocio: string, numero: string, linea: string, sust
       const lb = s.k === "peso" ? (l.peso ? l.lb ?? 1 : 1) : null, porLb = lb != null ? "/lb" : "";
       if (o.mode === "delivery") {
         const nd = await sustitutoSinDrive(c, o.id, negocio, linea, { item: sustituto, cents: Math.round(s.cents * (lb ?? (l.peso ? 1 : l.q))), libras: lb ?? 0 });
-        if (nd) return no(nd.es, nd.en);
+        if (nd) return no(`Con ese producto DoorDash no puede llevar el pedido. ${nd.es}`, `With that product DoorDash can’t take the order. ${nd.en}`);
       }
       await marcar();
       await c.query(`insert into change_proposals (operation_id, kind, proposed, side, respond_by, created_by, line_id) values ($1::bigint, 'items', $2::jsonb, 'customer', now() + interval '10 minutes', $3, $4::bigint)`,
