@@ -2653,3 +2653,4 @@ Los dio el dueño al entregar `d2041b088`; ninguno frena y esta revisión no los
 - [ ] **→ 9b** · Las fotos de la solicitud no se ven en la disputa ni en la ayuda de una cita que no se hizo · se nota.
 - [ ] **→ 9b** · El presupuesto no se reabre si el cliente cancela, si rechaza otra hora, si la cita vence sin respuesta, ni si se cerró antes de la migración 0772 · se nota.
 - [ ] **→ 9b** · En «hasta 3» se lee «Sin cargo de visita» aunque el negocio la marcó Gratis; «Llama directo» enseña el precio de hoy · menor.
+- [ ] **→ 9b** · Seguridad · S-124.
