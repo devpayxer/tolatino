@@ -303,7 +303,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 12 · soporte: dos casos que pasaron su plazo; el aviso del primero lanza → el segundo recibe el suyo ──
     {
-      const SE = cargar('apps/web/lib/soporte-equipo.ts', { './reportar': {}, './admin': {}, './compa/tapar': {}, './db': base, './panel': {}, './soporte': {}, './soporte-comun': { TEMAS: {} }, './avisos': AVISOS });
+      const SE = cargar('apps/web/lib/soporte-equipo.ts', { './boletos-devolucion-equipo': {}, './reportar': {}, './admin': {}, './compa/tapar': {}, './db': base, './panel': {}, './soporte': {}, './soporte-comun': { TEMAS: {} }, './avisos': AVISOS });
       const staff = await usuario('Soporte'), cliente9 = await usuario('Cliente');
       const caso = async () => (await q1(`insert into support_cases (number, user_id, city_id, topic, status, priority, sla_due_at, assigned_staff_id, origin)
           values ('TK-' || (90000000 + floor(random() * 9999999))::bigint, $1::uuid, 'hzl', 'cuenta', 'new', 'normal', now() - interval '1 hour', $2::uuid, 'form') returning number as num`, [cliente9, staff])).num;

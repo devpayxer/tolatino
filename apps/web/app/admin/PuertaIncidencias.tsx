@@ -10,7 +10,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition, type ComponentType } from "react";
 import { useAhora } from "@/lib/ahora";
 import type { ResumenInc } from "@/lib/puerta-admin";
-import { INCIDENCIAS, INCIDENCIAS_AUTO, RESULTADO, type Bi } from "@/lib/puerta-comun";
+import { INCIDENCIAS, INCIDENCIAS_AUTO, puertaNombre, RESULTADO, type Bi } from "@/lib/puerta-comun";
 import type { FilaCola, incidenciaAdmin } from "@/lib/puerta-flujo";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { puertaIncEstado, puertaIncNota } from "./acciones-puerta-adm";
@@ -97,7 +97,7 @@ export function PuertaIncidencias({ filas, siguiente, estado, tipo, res, detalle
         onClick: () => { if (final || !puede.aprobar || k === "nueva" || detalle.estado === k) return; abrirEstado(k); } })) },
       { type: "kv", cols: 2, items: [
         { k: E2("EVENTO", "EVENT"), v: txtBi(detalle.evento, en) }, { k: E2("NEGOCIO", "BUSINESS"), v: detalle.negocio },
-        { k: E2("PUERTA Y PORTERO", "DOOR AND STAFF"), v: [detalle.puerta, detalle.portero].filter(Boolean).join(" · ") || "—" }, { k: E2("PLAZO", "DEADLINE"), v: plazo(E2, detalle.venceIso, ahora, final).txt },
+        { k: E2("PUERTA Y PORTERO", "DOOR AND STAFF"), v: [detalle.puerta && puertaNombre(detalle.puerta, !en), detalle.portero].filter(Boolean).join(" · ") || "—" }, { k: E2("PLAZO", "DEADLINE"), v: plazo(E2, detalle.venceIso, ahora, final).txt },
         { k: E2("LA ESCALÓ", "ESCALATED BY"), v: detalle.origen === "sistema" ? E2("El sistema", "The system") : detalle.escalo ?? E2("El negocio", "The business") }, { k: E2("LA TIENE", "ASSIGNED TO"), v: detalle.dueno ?? E2("Nadie todavía", "No one yet") }] },
       { type: "timeline", k: E2("LO QUE PASÓ", "WHAT HAPPENED"), items: [
         ...h.map((x, i) => {
@@ -110,7 +110,7 @@ export function PuertaIncidencias({ filas, siguiente, estado, tipo, res, detalle
         ...(final ? [] : [{ t: E2("Decisión con motivo", "Decision with a reason"), future: true }])] },
       { type: "rows", k: E2("BOLETOS Y ESCANEOS RELACIONADOS", "RELATED TICKETS AND SCANS"), items: [
         ...detalle.escaneos.map((x, i): Fila => ({ key: `e${i}`, icon: RESULTADO[x.res].tono === "bad" ? "warning" : "check", ibg: RESULTADO[x.res].tono === "bad" ? "rgba(192,57,43,.1)" : "rgba(0,229,196,.18)", ifg: RESULTADO[x.res].tono === "bad" ? "var(--tl-danger)" : "var(--tl-open-text)",
-          t: `${en ? RESULTADO[x.res].t.en : RESULTADO[x.res].t.es}${detalle.code4 ? ` · TL-···-${detalle.code4}` : ""}`, s: `${E2("Puerta", "Door")} ${x.puerta}${x.offline ? E2(" · sin conexión", " · offline") : ""}${x.primero ? E2(" · primera entrada", " · first entry") : ""}`, m: x.hora, compact: true, chev: false })),
+          t: `${en ? RESULTADO[x.res].t.en : RESULTADO[x.res].t.es}${detalle.code4 ? ` · TL-···-${detalle.code4}` : ""}`, s: `${E2("Puerta", "Door")} ${puertaNombre(x.puerta, !en)}${x.offline ? E2(" · sin conexión", " · offline") : ""}${x.primero ? E2(" · primera entrada", " · first entry") : ""}`, m: x.hora, compact: true, chev: false })),
         { key: "aud", icon: "clock", t: E2("Auditoría de esta fecha", "Audit of this date"), s: E2("Sesiones de portero, escaneos con hora del servidor y lo que hizo el negocio.", "Door sessions, scans with server time and what the business did."), compact: true, chev: true, onClick: () => router.push(`/admin/eventos/puerta/auditoria?fecha=${detalle.fecha}`) }] }];
     if (detalle.deSuNegocio && detalle.estado !== "resuelta") B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Esta incidencia es de un negocio tuyo (eres su dueño o de su equipo): la decide otra persona del equipo.", "This incident is about a business of yours (you own it or are on its team): another team member decides it.") });
     else if (final) B.push({ type: "note", tone: "ink", icon: "lock", t: E2(`Resuelta${detalle.resolucion ? `: «${detalle.resolucion}»` : ""}. Es final: no cambia más y queda en la auditoría.`, `Resolved${detalle.resolucion ? `: “${detalle.resolucion}”` : ""}. It is final: it does not change anymore and stays in the audit log.`) });

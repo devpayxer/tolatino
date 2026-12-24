@@ -22,7 +22,7 @@ const ID = /^\d{1,18}$/;
 function traducir(e: unknown): { ok: false; msg: Bi; lleno?: boolean } | null {
   const m = String((e as Error)?.message ?? "");
   const q = /^evt_cupo_lleno: quedan (\d+)/.exec(m);
-  if (q) return Number(q[1]) > 0 ? no(`Solo quedan ${q[1]} lugares. Baja las personas o prueba otra fecha.`, `Only ${q[1]} spots left. Lower the number of people or try another date.`, true) : no("Cupo lleno. Ya no quedan lugares.", "Full. No spots left.", true);
+  if (q) return Number(q[1]) > 0 ? no(`${q[1] === "1" ? "Solo queda 1 lugar" : `Solo quedan ${q[1]} lugares`}. Baja las personas o prueba otra fecha.`, `Only ${q[1]} ${q[1] === "1" ? "spot" : "spots"} left. Lower the number of people or try another date.`, true) : no("Cupo lleno. Ya no quedan lugares.", "Full. No spots left.", true);
   if (/^evt_cupo_lleno/.test(m)) return no("Cupo lleno. Ya no quedan lugares.", "Full. No spots left.", true);
   if (/^evt_rsvp_cerrado/.test(m)) return no("El RSVP de esta fecha ya cerró.", "RSVP for this date is closed.");
   const p = /^evt_rsvp_personas: hasta (\d+)/.exec(m);

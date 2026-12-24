@@ -239,7 +239,7 @@ export async function actividadEventos(userId: string) {
       `select e.title as evento, e.id::text as eid, d.local_date::text as dia, r.party, r.status as st, coalesce(r.arrived_n, 0) as llegaron
          from rsvps r join events e on e.id = r.event_id join event_dates d on d.id = r.event_date_id where r.user_id = $1::uuid order by r.id desc limit 12`, [userId]),
     db().query<{ devuelto: number; ordenes: number }>(
-      `select coalesce(sum(l.amount_cents), 0)::int as devuelto, count(distinct l.operation_id)::int as ordenes from ticket_refund_lines l join operations o on o.id = l.operation_id where o.user_id = $1::uuid`, [userId]),
+      `select coalesce(sum(l.amount_cents), 0)::int as devuelto, count(distinct l.operation_id)::int as ordenes from ticket_refund_lines l join operations o on o.id = l.operation_id where o.user_id = $1::uuid and l.refund_id is not null`, [userId]),
   ]);
   return { kpi: K.rows[0]!, boletos: T.rows, rsvp: V.rows, devuelto: X.rows[0]! };
 }

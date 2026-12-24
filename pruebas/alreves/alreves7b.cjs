@@ -5,6 +5,7 @@ const R = ENT.RAIZ;
 const M = 'packages/db/migrations/0117_soporte.sql', L = 'apps/web/lib/soporte.ts', E = 'apps/web/lib/soporte-equipo.ts', T = 'apps/web/lib/compa/tapar.ts',
   A = 'apps/web/app/(app)/soporte/acciones.ts', UI = 'apps/web/app/(app)/soporte/Soporte.tsx', C = 'apps/web/lib/colas.ts', F = 'apps/web/app/api/ayuda/foto/[id]/route.ts',
   CI = 'apps/web/lib/ayuda-cita.ts', AD = 'apps/web/app/admin/SoporteAdmin.tsx', SEM = 'infra/pruebas/semilla/0040_soporte.sql', PN = 'apps/web/lib/panel.ts';
+const MF = require('../lib/ultima-fn.cjs').archivoUltimaFn('support_refunds_antes');
 const casos = [
   // soporteCasoConSla
   ['soporteCasoConSla', M, '  sla_due_at            timestamptz not null,', '  sla_due_at            timestamptz,'],
@@ -24,10 +25,12 @@ const casos = [
   ['notaInternaNoSale', UI, 'const yo = m.sender === "user" && m.mio;', 'const yo = m.sender === "user" && m.mio && !(m as { internal?: boolean }).internal;'],
   // soporteDevolverConTope
   ['soporteDevolverConTope', M, "when exists (select 1 from role_permissions where role = rol and section = 'sop' and action = 'editar' and allowed) then cfg_int('soporte_devolver_max_cents')", "when exists (select 1 from role_permissions where role = rol and section = 'sop' and action = 'editar' and allowed) then null"],
-  ['soporteDevolverConTope', M, "    if ya + new.amount_cents > tope then raise exception 'devolucion_sobre_tope", "    if new.amount_cents > tope then raise exception 'devolucion_sobre_tope"],
-  ['soporteDevolverConTope', M, "  select * into c from support_cases where id = new.case_id for update;   -- una decisión a la vez por caso", "  select * into c from support_cases where id = new.case_id;"],
-  ['soporteDevolverConTope', M, "  select role into rol from staff_members where user_id = new.staff_id and status = 'active';", "  rol := new.staff_role;"],
-  ['soporteDevolverConTope', M, 'p.operation_id <> c.operation_id or p.user_id <> c.user_id', 'p.operation_id <> c.operation_id'],
+  ['soporteDevolverConTope', MF, "    if ya + new.amount_cents > tope then raise exception 'devolucion_sobre_tope", "    if new.amount_cents > tope then raise exception 'devolucion_sobre_tope"],
+  ['soporteDevolverConTope', MF, "  select * into c from support_cases where id = new.case_id for update;   -- una decisión a la vez por caso", "  select * into c from support_cases where id = new.case_id;"],
+  ['soporteDevolverConTope', MF, "  select role into rol from staff_members where user_id = new.staff_id and status = 'active';", "  rol := new.staff_role;"],
+  ['soporteDevolverConTope', MF, 'p.user_id <> c.user_id or (p.operation_id <> c.operation_id', '(p.operation_id <> c.operation_id'],
+  ['soporteDevolverConTope', MF, 'p.user_id <> c.user_id or (p.operation_id <> c.operation_id and not exists (', 'p.user_id <> c.user_id or (false and not exists ('],
+  ['soporteDevolverConTope', MF, " and a.user_id = b.user_id and a.details->>'event_date_id' = b.details->>'event_date_id'", ' and a.user_id = b.user_id'],
   ['soporteDevolverConTope', E, "  const idem = `tk-${clave}`;", "  const idem = `tk-${clave}-${Date.now()}`;"],
   // 9t2 · la devolución se anota con el monto de la FILA (no el que manda el teléfono), en la misma transacción que la fila.
   ['soporteDevolverConTope', E, 'const a = await cobros.anotarDevolucionPago(c, { paymentId: fx.pid, centavos: fx.amount,', 'const a = await cobros.anotarDevolucionPago(c, { paymentId: fx.pid, centavos: cents,'],
@@ -77,7 +80,46 @@ for (const [g, f, a, b] of casos) {
   fs.writeFileSync(ruta, orig);
   console.log(`  ${falla ? '✓' : '✗'} ${g} al revés (${f.split('/').pop()})${out ? ' → ' + out.trim().slice(0, 150) : ''}`); if (falla) bien++;
 }
+// 23 dic · Los buscadores de la última definición de una función: ultimaFn (guardianes/run.mjs y sus copias en guardianes/fragmentos/) y archivoUltimaFn (pruebas/lib/ultima-fn.cjs). El
+// fallo real: la 0819 escribió support_refunds_antes como la da pg_dump («CREATE OR REPLACE FUNCTION public.x()» con $function$), los buscadores no la vieron y este guardián siguió leyendo
+// la vieja, en verde. Aquí se escribe así a propósito, con y sin defecto.
+const malBuscador = (() => {
+const path = require('path'), { archivoUltimaFn } = require('../lib/ultima-fn.cjs');
+const G = 'soporteDevolverConTope', FN = 'support_refunds_antes', F = path.join(R, archivoUltimaFn(FN)), orig = fs.readFileSync(F, 'utf8');
+const cae = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return false; } catch (e) { return String(e.stderr).includes(`[${G}]`); } };
+let mal = 0;
+const ok = (c, m) => { if (!c) mal++; console.log(`  ${c ? '✓' : '✗'} ${m}`); };
+const i = orig.indexOf(`create or replace function ${FN}(`), j = orig.indexOf('$$;', i) + 3;
+const comoDump = (t) => t.replace(`create or replace function ${FN}()`, `CREATE OR REPLACE FUNCTION public.${FN}()`).replace(' as $$', '\nAS $function$').replace('$$;', '$function$;');
+const TOPE = 'if ya + new.amount_cents > tope then';
+try {
+  ok(i >= 0 && orig.slice(i, j).split(TOPE).length === 2, 'la función está en su migración, con el tope una vez');
+  fs.writeFileSync(F, orig.slice(0, i) + comoDump(orig.slice(i, j)) + orig.slice(j));
+  ok(/CREATE OR REPLACE FUNCTION public\./.test(fs.readFileSync(F, 'utf8')) && path.join(R, archivoUltimaFn(FN)) === F, 'archivoUltimaFn encuentra la escrita con mayúsculas, public. y $function$');
+  ok(!cae(), 'escrita así y bien, el guardián no cae (control)');
+  fs.writeFileSync(F, orig.slice(0, i) + comoDump(orig.slice(i, j)).replace(TOPE, 'if new.amount_cents > tope then') + orig.slice(j));
+  ok(cae(), 'escrita así y sin sumar lo ya devuelto, el guardián cae: lee la última, no la vieja');
+} finally { fs.writeFileSync(F, orig); }
+// 24 dic · Cada forma de escribirla, en una migración nueva (la última): bien, el guardián no cae; sin sumar lo ya devuelto, cae. Y un «drop» posterior también cuenta.
+const N = path.join(R, 'packages/db/migrations/9999_al_reves_buscador.sql'), def = orig.slice(i, j), cab = `create or replace function ${FN}()`, sin = (t) => t.replace(TOPE, 'if new.amount_cents > tope then');
+const formas = { 'sin «or replace»': `create function ${FN}()`, 'con espacios de más': `create  or  replace   function   ${FN} ()`, 'con saltos de línea': `create or replace\nfunction\n  ${FN}()`, 'con comillas': `create or replace function "public"."${FN}"()`, 'con espacios en el punto': `CREATE FUNCTION public . ${FN}()` };
+try {
+  for (const [k, c] of Object.entries(formas)) {
+    const t = def.replace(cab, () => c);
+    fs.writeFileSync(N, `${t}\n`); const b = !cae() && path.join(R, archivoUltimaFn(FN)) === N;
+    fs.writeFileSync(N, `${sin(t)}\n`); ok(t !== def && b && cae(), `escrita ${k}: bien no cae y sin sumar lo ya devuelto sí`);
+  }
+  fs.writeFileSync(N, `drop function if exists ${FN}() cascade;\n`); ok(cae(), 'quitada con drop function después, el guardián cae: no lee la que ya no existe');
+  fs.writeFileSync(N, `drop function if exists otra_cosa(int), public.${FN}() cascade;\n`); ok(cae(), 'quitada junto con otra en el mismo drop, también');
+  fs.writeFileSync(N, `drop function ${FN}() cascade;\n${def}\n`); ok(!cae(), 'quitada y vuelta a crear bien: no cae');
+  fs.writeFileSync(N, `-- Vuelta atrás: drop function ${FN}();\n-- create function ${FN}() as $$ nada $$;\nselect 1;\n`); ok(!cae() && path.join(R, archivoUltimaFn(FN)) === F, 'en un comentario no cuenta');
+} finally { fs.rmSync(N, { force: true }); }
+// El buscador tiene UNA copia: la de pruebas/lib/ultima-fn.cjs.
+const copias = fs.readdirSync(path.join(R, 'guardianes/fragmentos')).map((x) => `guardianes/fragmentos/${x}`).concat('guardianes/run.mjs').filter((x) => /const ultimaFn = \(nombre\) => \{/.test(fs.readFileSync(path.join(R, x), 'utf8')));
+ok(!copias.length, `nadie lleva su propia copia del buscador${copias.length ? ` (${copias.join(', ')})` : ''}`);
+return mal;
+})();
 console.log(`\n${bien}/${casos.length} al revés`);
 require('../lib/alreves-fin.cjs')(R, { heredar: true });
 // 9b-3 · alrevesQueFalla: un defecto sin cazar pone la prueba en rojo (antes salía con 0 y el CI la contaba en verde).
-if (bien !== casos.length) process.exit(1);
+if (bien !== casos.length || malBuscador) process.exit(1);

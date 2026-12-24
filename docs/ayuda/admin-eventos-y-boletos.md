@@ -42,7 +42,7 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
   boletos de la misma orden, la línea de tiempo de la orden y lo que pasó con el boleto. Acciones con motivo: **Reenviar** (aviso en su cuenta),
   **Reemitir** (QR nuevo; el anterior deja de entrar) y **Anular** (deja de entrar; no devuelve dinero: para devolver, el comprador cancela, el organizador devuelve, se resuelve una ayuda B- o se cancela la fecha). Todo queda en
   la auditoría y la persona recibe el aviso.
-- **La ficha del evento** suma **VENDIDOS · BRUTO · COMISIÓN · DEVUELTOS** y las últimas órdenes (abren el boleto). **Transacciones ›
+- **La ficha del evento** suma **VENDIDOS · BRUTO · COMISIÓN · DEVUELTOS** (las mismas cifras que el libro del organizador: la comisión baja con lo devuelto, y lo que To'Latino pagó de cortesía se dice aparte) y las últimas órdenes (abren el boleto). **Transacciones ›
   Boletos** lista las órdenes B- con su cobro y comisión.
 - **El boleto** suma su **historial** después de comprar: **TRANSFERIDO** (y a qué boleto pasó), **TRANSFERENCIAS** (de quién, a «••23»,
   ESPERANDO · RECIBIDO · DESHECHO · VENCIÓ; nunca el teléfono), **SE ESTÁ TRANSFIRIENDO: ningún QR entra**, la **DEVOLUCIÓN** de ese boleto
@@ -52,8 +52,10 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
   Boletos** muestra lo devuelto de cada orden; las cortesías (sin dinero) no salen ahí. Transacciones **no devuelve boletos por monto** (dejaría
   boletos vivos): se devuelven desde la orden (el comprador) o el panel (el organizador).
 - **Colas › Ayuda con pedidos:** «Ayuda con una orden de boletos» (B-: cobro doble, otro monto, pagó y no tiene boletos) llega directo, sin
-  esperar al organizador. **Resolver con un mensaje** o **Resolver y devolver** (hasta lo cobrado; vuelve a la tarjeta; los boletos siguen
-  valiendo). Lo decide quien aprueba dinero en Transacciones.
+  esperar al organizador. **Resolver con un mensaje** o **Resolver y devolver** (vuelve a la tarjeta): la hoja
+  dice qué cobro vuelve, quién lo paga y si los boletos se anulan o siguen valiendo. Si hay otra devolución de esa orden en camino que Stripe todavía
+  no confirma, no ofrece nada y lo dice: prueba en unos minutos. Con el evento cancelado, esa orden espera sola y después vuelve justo lo que falta;
+  si pasa de 10 minutos, sale en las alertas de dinero. Lo decide quien aprueba dinero en Transacciones.
 
 ## Cambios del evento y Liquidaciones
 - **La ficha del evento** suma **CAMBIOS DEL EVENTO** (pausas, cambios de fecha u hora, cancelaciones, congelados; quién y cuándo), el aviso de
@@ -200,7 +202,7 @@ adds payouts by status and cancellations.
   order's timeline and what happened to the ticket. Actions with a reason: **Resend** (notice in their account), **Reissue** (new QR; the old one stops
   getting in) and **Void** (it stops getting in; it does not refund money: to refund, the buyer cancels, the organizer refunds, a B- help request is resolved
   or the date is canceled). Everything goes in the audit log and the person gets the notice.
-- **The event page** adds **SOLD · GROSS · COMMISSION · REFUNDED** and the latest orders (they open the ticket). **Transactions › Tickets** lists the B-
+- **The event page** adds **SOLD · GROSS · COMMISSION · REFUNDED** (the same figures as the organizer's ledger: the commission goes down with what is refunded, and what To'Latino paid as a courtesy is shown apart) and the latest orders (they open the ticket). **Transactions › Tickets** lists the B-
   orders with their charge and commission.
 - **The ticket** adds its **history** after purchase: **TRANSFERRED** (and to which ticket it went), **TRANSFERS** (from whom, to «••23», WAITING · RECEIVED ·
   UNDONE · EXPIRED; never the phone number), **BEING TRANSFERRED: no QR gets in**, that ticket's **REFUND** (how much, who: the buyer or the organizer, the fee
@@ -210,8 +212,10 @@ adds payouts by status and cancellations.
   was refunded on each order; complimentary tickets (no money) do not show there. Transactions **does not refund tickets by amount** (it would leave live
   tickets): they are refunded from the order (the buyer) or the panel (the organizer).
 - **Queues › Order help:** «Help with a ticket order» (B-: double charge, different amount, paid and has no tickets) arrives directly, without waiting for the
-  organizer. **Resolve with a message** or **Resolve and refund** (up to what was charged; it goes back to the card; the tickets stay valid). Whoever approves
-  money in Transactions decides.
+  organizer. **Resolve with a message** or **Resolve and refund** (it goes back to the card): the sheet says
+  which charge is refunded, who pays for it and whether the tickets are voided or stay valid. If another refund on that order is on its way and Stripe
+  has not confirmed it yet, it offers nothing and says so: try again in a few minutes. If the event was cancelled, that order waits by itself and then
+  exactly what is left is refunded; past 10 minutes, it shows in the money alerts. Whoever approves money in Transactions decides.
 
 ### Event changes and Payouts
 - **The event page** adds **EVENT CHANGES** (pauses, date or time changes, cancellations, freezes; who and when), the **CANCELED** notice with its progress

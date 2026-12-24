@@ -678,7 +678,7 @@ const SANC_CONTENIDO = ["adv", "mute7", "nopub", "susp14"] as const;
    (3) con el caso bloqueado otra vez: el caso se cierra y help_requests.refunded_cents suma lo que de verdad salió (la devolución del caso, hecha),
        una sola vez (quien cierra el caso). Si el proceso muere entre (1) y (3), el caso sigue abierto en la cola y la devolución la termina el
        barrido; al decidirlo otra vez se usa ESA devolución (con su monto), nunca otra. */
-export async function decidirSop(id: string, mensaje: string, monto?: string | null, clave?: string | null, borrador?: string | null): Promise<ResAdm> {
+export async function decidirSop(id: string, mensaje: string, monto?: string | null, clave?: string | null, borrador?: string | null, eleccion?: { modo: string; huella: string } | null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
@@ -691,7 +691,9 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   // rechazan (antes «-5» devolvía $5). Guardián dineroEntradaEstricta.
   const cents = !String(monto ?? "").trim() || esCeroTexto(monto) ? 0 : centavosDeTexto(monto);
   if (cents === null) return no(E2(MONTO_MAL.es, MONTO_MAL.en));
-  if (cents > 0) {
+  // 23 dic · Boletos: qué devolución es (repetido, normal o cortesía) y lo que enseñó la hoja; el servidor lo vuelve a mirar (lib/boletos-devolucion-equipo).
+  const equipoB = await import("@/lib/boletos-devolucion-equipo"), elec = equipoB.eleccionOk(eleccion);
+  if (cents > 0 || elec) {
     if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no devuelve dinero.", "Your role does not refund money."));
     if (!/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return no(E2("Prueba de nuevo.", "Try again."));
   }
@@ -699,13 +701,14 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   const COLA = `q.queue in ('sop', 'cuidado', 'salir') and q.status = 'open' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))`;
   const cobros = await import("@/lib/cobros");
   // (1) La intención: el caso bloqueado, la devolución del caso (la que ya tenga o una nueva) y su auditoría, juntas.
+  let bol: import("@/lib/boletos-devolucion-equipo").DevAnotada | null = null;
   const a = await tx(async (c): Promise<string | { rf: string | null; estado: "pending" | "done" | "manual" | null; acordado?: number; cancelada?: string }> => {
     await ponerAcceso(c, { equipo: s.id });
     // El candado de la cita antes que el caso: el mismo orden que quien cancela la cita y cierra su reclamo.
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || h.business_id)) from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id
                     where q.id = $1::bigint and q.subject_kind = 'help_request' and o.kind = 'appointment'`, [id]);
-    const q = (await c.query<{ hid: string; op: string; num: string; city: string | null; uid: string; cliente: string | null; biz: string; reason: string }>(
-      `select h.id::text as hid, h.operation_id::text as op, h.number as num, q.city_id as city, h.business_id as biz, h.reason, h.user_id::text as uid, o.user_id::text as cliente
+    const q = (await c.query<{ hid: string; op: string; num: string; city: string | null; uid: string; cliente: string | null; biz: string; reason: string; okind: string | null }>(
+      `select o.kind as okind, h.id::text as hid, h.operation_id::text as op, h.number as num, q.city_id as city, h.business_id as biz, h.reason, h.user_id::text as uid, o.user_id::text as cliente
          from queue_items q join help_requests h on h.id = q.subject_id::bigint left join operations o on o.id = h.operation_id
         where q.id = $1::bigint and ${COLA} for update of q`, [id, s.cities])).rows[0];
     if (!q) return E2("Este caso ya se decidió.", "This case has already been decided.");
@@ -721,9 +724,22 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     if (ya) {
       // Ya salió (o va saliendo) dinero por este caso: se resuelve con ESA devolución, nunca con otra.
       if (cents > 0 && cents !== ya.amt) return E2(`En este caso ya hay una devolución de ${usd(ya.amt)} ${ya.st === "done" || ya.mano ? "hecha" : "en camino"}. Resuélvelo con ese monto (o sin monto); si hace falta más, usa Transacciones.`, `This case already has a refund of ${usd(ya.amt)} ${ya.st === "done" || ya.mano ? "done" : "on the way"}. Resolve it with that amount (or without an amount); if more is needed, use Transactions.`);
+      if (elec) {
+        const hecha = (await c.query<{ modo: string; es: string; en: string }>(`select v.note->>'modo' as modo, v.note->>'es' as es, v.note->>'en' as en from refunds r join payments p on p.id = r.payment_id join operation_events v on v.operation_id = p.operation_id and v.kind = 'team_refund' and v.note->>'devolucion' = r.id::text where r.id = $1::bigint limit 1`, [ya.id])).rows[0];
+        if (hecha && hecha.modo !== elec.modo) return E2(`En este caso ya se decidió otra devolución. ${hecha.es} Resuélvelo con un mensaje, sin elegir otra.`, `Another refund was already decided in this case. ${hecha.en} Resolve it with a message, without choosing another one.`);
+      }
       return { rf: ya.id, estado: ya.mano ? "manual" : ya.st === "done" ? "done" : "pending" };
     }
-    if (!(cents > 0)) return { rf: null, estado: null };
+    if (!(cents > 0) && !elec) return { rf: null, estado: null };
+    if (q.okind === "tickets") {
+      if (!elec) return E2("Elige qué devolución es: quién la paga y qué pasa con el boleto.", "Choose which refund this is: who pays it and what happens to the ticket.");
+      const b = await equipoB.anotarEquipo(c, { opId: q.op, eleccion: elec, centavos: cents, actor: s.id, motivo: m, idem }, (y) => cobros.anotarDevolucionPago(c, { ...y, por: "admin" }));
+      if (!b.ok) return E2(b.msg.es, b.msg.en);
+      await auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: b.d.aviso.op, city: q.city, after: { solicitud: q.num, monto: usd(b.d.monto), cobro: `pago ${b.d.pago}`, que: b.d.que.es, desde: "Colas › Ayuda" }, reason: m });
+      bol = b.d;
+      return { rf: b.d.rf, estado: "pending" };
+    }
+    if (!(cents > 0)) return E2(MONTO_MAL.es, MONTO_MAL.en);
     // 22 dic (S4 de docs/diseno/plan/citas-dinero-salidas.md) · La misma regla que el negocio: con la cita abierta la Ayuda no devuelve (el cobro final lo volvería a tomar). En marcha,
     // queda acordado y se aplica al cerrar; en «No me atendieron», la cita se cancela y vuelve todo lo pagado. Con el candado de la cita. Guardián ayudaMediaCitaSinDevolver.
     const etapa = await etapaConCandado(c, q.biz, q.op);
@@ -756,7 +772,8 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   if (typeof a === "string") return no(a);
   // (2) La pasarela, fuera de la base, con la llave del caso (la misma llave nunca devuelve dos veces).
   if (a.rf && a.estado === "pending") {
-    const d = await cobros.ejecutarDevolucionPago(a.rf);
+    const d = (await equipoB.esDeBoletos(a.rf)) ? await equipoB.mandarBoletos(a.rf) : await cobros.ejecutarDevolucionPago(a.rf);
+    if (bol) await equipoB.avisarAnulados(bol);
     if (!d.ok) return no(d.enCamino ? E2(`${d.msg.es} El caso sigue abierto: resuélvelo cuando termine.`, `${d.msg.en} The case stays open: resolve it when it finishes.`) : d.msg.es);
   }
   // «No me atendieron»: lo pagado vuelve por la cancelación, con la llave de la solicitud (lo suma su cierre). Si el proceso muere aquí, lo termina barrerNoAtendidas.
@@ -796,6 +813,8 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       const n = (await import("@/lib/db")).db; const o = (await n().query<{ num: string; k: string }>(`select o.number as num, o.kind as k from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint`, [r.caso])).rows[0];
       // Solo la ayuda de un pedido de comida usa avisarAyuda (enlace a /pedido/…); las demás (citas, mercado, apartados, fiestas, viajes,
       // noche, inscripciones y visitas) usan avisarAyudaCita, que enlaza a su propia pantalla (guardián avisoAyudaPorTipo).
+      // 23 dic · De la devolución de unos boletos la persona ya recibió su aviso al salir el dinero (cobros › deEquipo): uno, no dos.
+      if (o?.k === "tickets" && a.rf && await cobros.deEquipo(a.rf)) return { ok: true as const, mensaje: r.mensaje };
       if (o?.k === "order") await (await import("@/lib/ayuda")).avisarAyuda(o.num, "help_done");
       else if (o) await (await import("@/lib/ayuda-cita")).avisarAyudaCita(o.num, "help_done");
     }

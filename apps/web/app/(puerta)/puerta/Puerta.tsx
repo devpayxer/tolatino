@@ -9,7 +9,7 @@ import { BottomNav, PanelBloques, type PanelBloqueT as Bloque, type PanelFila as
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { diaCorto } from "@/lib/evt-comun";
-import { INCIDENCIAS, lineaUltimo, MOTIVOS_MANUAL, QUE_HACER, RESULTADO, textoIncidencia, type FilaPuerta, type Resumen } from "@/lib/puerta-comun";
+import { INCIDENCIAS, lineaUltimo, MOTIVOS_MANUAL, puertaNombre, QUE_HACER, RESULTADO, textoIncidencia, type FilaPuerta, type Resumen } from "@/lib/puerta-comun";
 import type { aforo as Aforo, cierre as Cierre, CtxPuerta, equipo as Equipo, incidencias as Incid, ultimos as Ultimos } from "@/lib/puerta";
 import type { cierreApp as CierreApp, MesasApp } from "@/lib/puerta-app";
 import type { FilaListaPuerta } from "@/lib/noche-reservas";
@@ -127,7 +127,7 @@ export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, i
     if (!z.ok) { if ("cerrada" in z && z.cerrada) { cerrada(); return; } setErr(bi(z.msg)); return; }
     const resx = "v" in z ? z.v.res : (z as unknown as { res: keyof typeof RESULTADO }).res;
     const R = RESULTADO[resx];
-    if (R.tono === "bad" || R.tono === "warn") { const h = QUE_HACER[resx]; setErr(`${bi(R.t)}${"v" in z && z.v.ya ? E2(` · entró por ${z.v.ya.puerta} a las ${z.v.ya.hora}`, ` · in through ${z.v.ya.puerta} at ${z.v.ya.hora}`) : ""}${h ? ` · ${bi(h)}` : ""}`); }
+    if (R.tono === "bad" || R.tono === "warn") { const h = QUE_HACER[resx]; setErr(`${bi(R.t)}${"v" in z && z.v.ya ? E2(` · entró por ${puertaNombre(z.v.ya.puerta, es)} a las ${z.v.ya.hora}`, ` · in through ${puertaNombre(z.v.ya.puerta, es)} at ${z.v.ya.hora}`) : ""}${h ? ` · ${bi(h)}` : ""}`); }
     else setToast(x.kind === "rsvp" ? E2(`${n > 1 ? `Llegaron ${n}` : "Llegó"}: ${x.nombre}`, `${n > 1 ? `${n} arrived` : "Arrived"}: ${x.nombre}`) : E2(`Entró: ${x.nombre}${n > 1 ? ` (${n})` : ""}`, `In: ${x.nombre}${n > 1 ? ` (${n})` : ""}`));
     setManual(null);
     if (t === "buscar" && q.trim().length >= 2) {
@@ -208,7 +208,7 @@ export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, i
       B.push({ type: "chart", k: E2("ENTRADAS POR HORA", "ENTRIES BY HOUR"), v: String(A.r.entraron), bars: A.horas.map((h, i) => ({ h: `${Math.max(6, Math.round((h.n * 100) / max))}%`, l: h.h.replace(/:00 /, " "), on: i === A.horas.length - 1 })),
         s: E2(`La hora más fuerte: ${tope.h.replace(/:00 /, " ")} (${tope.n}).`, `Busiest hour: ${tope.h.replace(/:00 /, " ")} (${tope.n}).`) });
     }
-    B.push(A.puertas.length ? { type: "rows", k: E2("POR PUERTA", "BY DOOR"), items: A.puertas.map((x, i): Fila => ({ key: `p${i}`, icon: "key", t: x.puerta, s: E2(`adentro ${x.adentro}${x.cap ? ` de ${x.cap}` : ""} · rechazados ${x.rechazados}`, `inside ${x.adentro}${x.cap ? ` of ${x.cap}` : ""} · rejected ${x.rechazados}`), r: String(x.entraron), compact: true, chev: false,
+    B.push(A.puertas.length ? { type: "rows", k: E2("POR PUERTA", "BY DOOR"), items: A.puertas.map((x, i): Fila => ({ key: `p${i}`, icon: "key", t: puertaNombre(x.puerta, es), s: E2(`adentro ${x.adentro}${x.cap ? ` de ${x.cap}` : ""} · rechazados ${x.rechazados}`, `inside ${x.adentro}${x.cap ? ` of ${x.cap}` : ""} · rejected ${x.rechazados}`), r: String(x.entraron), compact: true, chev: false,
       ...(x.cap && x.adentro >= x.cap ? { tag: E2("LLENA", "FULL"), tone: "danger" } : x.cap && x.adentro * 10 >= x.cap * 9 ? { tag: E2("CASI LLENA", "ALMOST FULL"), tone: "pro" } : {}) })) } : { type: "note", tone: "info", icon: "key", t: E2("Todavía nadie entró.", "Nobody has come in yet.") });
     if (A.tipos.length) B.push({ type: "rows", k: E2("POR TIPO", "BY TYPE"), items: A.tipos.map((x, i): Fila => ({ key: `t${i}`, icon: "ticket", t: x.tipo, r: `${x.entraron} / ${x.de}`, compact: true, chev: false })) });
   } else if (t === "mas") {
@@ -272,7 +272,7 @@ export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, i
     // 33 · Equipo: cada puerta es un teléfono (desde cuándo, cuántos dejó entrar, lo que subió sin conexión y si el negocio lo quitó). Sin chat (fuera de V1).
     B.push({ type: "head", t: E2("Equipo", "Team"), s: E2("Quién está en cada puerta y cuántos dejó entrar.", "Who is at each door and how many they let in."), onBack: () => ir("?t=mas") });
     B.push(equipo?.length ? { type: "rows", items: equipo.map((x): Fila => ({ key: x.sesion, icon: "key", t: `${x.nombre}${x.sesion === ctx.sesion ? E2(" (tú)", " (you)") : ""}`,
-      s: `${x.puerta} · ${E2("desde", "since")} ${x.desde}${x.ultimo ? E2(` · último ${x.ultimo}`, ` · last ${x.ultimo}`) : ""}${x.sinConexion ? E2(` · ${x.sinConexion} sin conexión`, ` · ${x.sinConexion} offline`) : ""}${x.repetidos ? E2(` · ${x.repetidos} repetidos`, ` · ${x.repetidos} repeated`) : ""}`,
+      s: `${puertaNombre(x.puerta, es)} · ${E2("desde", "since")} ${x.desde}${x.ultimo ? E2(` · último ${x.ultimo}`, ` · last ${x.ultimo}`) : ""}${x.sinConexion ? E2(` · ${x.sinConexion} sin conexión`, ` · ${x.sinConexion} offline`) : ""}${x.repetidos ? E2(` · ${x.repetidos} repetidos`, ` · ${x.repetidos} repeated`) : ""}`,
       r: String(x.entradas), tag: x.activa ? E2("EN LA PUERTA", "AT THE DOOR") : x.cerradaPor === "revoked" ? E2("REVOCADA", "REVOKED") : E2("CERRÓ", "CLOSED"), tone: x.activa ? "signal" : x.cerradaPor === "revoked" ? "danger" : "neutral", compact: true, chev: false })) } : { type: "empty", icon: "users", t: E2("Solo tú", "Just you"), s: "" });
     B.push({ type: "note", tone: "info", icon: "users", t: E2("El chat entre porteros llega después de abrir. Por ahora, lo urgente va por «Incidencias».", "Chat between door staff comes after launch. For now, urgent things go through “Incidents”.") });
   } else if (t === "cierre" && cierre) {
@@ -280,7 +280,7 @@ export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, i
     const C = cierre, esperan = C.boletos + C.cortesias + C.rsvp, pct = esperan > 0 ? Math.round((C.llegaron * 100) / esperan) : 0;
     B.push({ type: "head", eye: hh, t: E2("Cierre de la noche", "Close the night"), s: `${bi(ctx.titulo)} · ${diaCorto(ctx.dia, es)}`, onBack: () => ir("?t=mas") });
     B.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("ENTRARON", "CAME IN"), v: String(C.entraron), s: esperan > 0 ? `${pct} %` : undefined, bg: "var(--tl-ink)", fg: "var(--tl-white)" }, { k: E2("BOLETOS", "TICKETS"), v: String(C.boletos + C.cortesias) }, { k: E2("NO VINIERON", "NO-SHOWS"), v: String(C.noVinieron) }] });
-    B.push({ type: "rows", k: E2(`TU PUERTA · ${ctx.puerta.toUpperCase()}`, `YOUR DOOR · ${ctx.puerta.toUpperCase()}`), items: [
+    B.push({ type: "rows", k: E2(`TU PUERTA · ${puertaNombre(ctx.puerta, es).toUpperCase()}`, `YOUR DOOR · ${puertaNombre(ctx.puerta, es).toUpperCase()}`), items: [
       { key: "t1", icon: "key", t: E2("Dejaste entrar", "You let in"), s: mia?.tuPuerta ? E2(`Desde las ${mia.tuPuerta.desde}`, `Since ${mia.tuPuerta.desde}`) : undefined, r: String(mia?.tuPuerta?.entradas ?? 0), compact: true, chev: false },
       { key: "t2", icon: "wifi", t: E2("Escaneos sin conexión", "Offline scans"), s: sc.porSubir > 0 ? E2(`${sc.porSubir} por subir`, `${sc.porSubir} to upload`) : E2("Todos subidos", "All uploaded"), r: String(mia?.tuPuerta?.sinConexion ?? 0), compact: true, chev: false }] });
     B.push({ type: "rows", k: E2("TODA LA NOCHE", "THE WHOLE NIGHT"), items: ([
@@ -333,7 +333,7 @@ export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, i
   // y lo que cambió mientras no había señal. Se queda hasta «Seguir escaneando».
   const pz = escanea ? sc.puesta ?? null : null;
   const lado = (l: LadoChoque) => l.aqui ? E2(`aquí ${l.hora}${l.sinSenal ? " sin conexión" : ""}`, `here ${l.hora}${l.sinSenal ? " offline" : ""}`)
-    : E2(`Puerta ${l.puerta} ${l.hora}${l.quien ? ` (${l.quien})` : ""}`, `${l.puerta} door ${l.hora}${l.quien ? ` (${l.quien})` : ""}`);
+    : E2(`Puerta ${puertaNombre(l.puerta, es)} ${l.hora}${l.quien ? ` (${l.quien})` : ""}`, `${puertaNombre(l.puerta, es)} door ${l.hora}${l.quien ? ` (${l.quien})` : ""}`);
   const cambio = (n: number, uno: Bi, varios: Bi) => (n === 1 ? bi(uno) : bi(varios)).replace("{n}", String(n));
   const puestaB: Bloque[] = !pz ? [] : [
     { type: "head", eye: E2(`PUESTA AL DÍA · ${horaAhora(ctx.tz, pz.hora)}`, `CATCH-UP · ${horaAhora(ctx.tz, pz.hora)}`), t: E2("Volvió la señal", "The signal is back"),
@@ -364,7 +364,7 @@ export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, i
     kpiOscuro(E2("FALTAN", "TO COME"), String(r.faltan), E2(`de ${r.esperados}`, `of ${r.esperados}`)), kpiOscuro(E2("RECHAZADOS", "REJECTED"), String(r.rechazados), r.repetidos ? E2(`${r.repetidos} ya ${r.repetidos === 1 ? "había" : "habían"} entrado`, `${r.repetidos} already in`) : undefined)];
   return (
     <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
-      <Cabeza eye={`${E2("PUERTA", "DOOR")} ${ctx.puerta.toUpperCase()} · ${ctx.negocioNombre.toUpperCase()}`} t={bi(ctx.titulo)} kpis={kp}>
+      <Cabeza eye={`${E2("PUERTA", "DOOR")} ${puertaNombre(ctx.puerta, es).toUpperCase()} · ${ctx.negocioNombre.toUpperCase()}`} t={bi(ctx.titulo)} kpis={kp}>
         <EstadoPuerta x={sc} es={es} />
         {escanea && !pz ? <Escanear sesion={ctx.sesion} es={es} reentrada={ctx.reentrada} libre={libre} puerta={ctx.puerta} tz={ctx.tz} cierre={ctx.cierre} onCerrada={cerrada} onCambio={() => { /* la cabecera llega por SSE */ }} local={sc} /> : null}
       </Cabeza>

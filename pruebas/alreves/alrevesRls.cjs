@@ -78,7 +78,8 @@ const casos = [
   [M71, "  perform acceso_exigir_pago(pid, 'refunds_al_banco');\n", ''],
   [M71, "  perform acceso_exigir_ve_todo('metricas_resumir');\n", ''],
   [M71, 'alter function refunds_tope() security definer set search_path = public, pg_temp;\n', ''],
-  [M71, 'alter function evt_liq_calc(bigint) security definer set search_path = public, pg_temp;\n', ''],
+  // La última que la define (hoy 0818) ya la hace correr como su dueño en su cabecera: el caso la rompe ahí (la línea de la 0471 ya no decide).
+  [require('../lib/ultima-fn.cjs').archivoUltimaFn('evt_liq_calc'), 'language sql stable security definer set search_path = public, pg_temp as $$\n  with p as (', 'language sql stable as $$\n  with p as ('],
   [M71, 'alter view evt_ventas_negocio_dia set (security_invoker = true);\n', ''],
   ['apps/web/lib/barrido.ts', '({ sistema: "barrido" }, ', '('],
   // Seguridad · S-02 (0471) · El nombre se resuelve en su archivo o por su import real: una consulta sin declarar sigue cayendo aunque su función se
