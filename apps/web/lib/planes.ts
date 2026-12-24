@@ -169,24 +169,31 @@ async function crearVisita(c: PoolClient, numero: string, fecha: string, entorno
   return cita;
 }
 
-/* 22 dic (salidas, regla 13) · La visita de un plan a la que nadie llegó, o que canceló el negocio, se repone una semana después, a la misma hora (si el negocio cierra ese día, la semana siguiente). El plan sigue
+/* 22 dic (salidas, regla 13) · La visita de un plan a la que nadie llegó, o que canceló el negocio, se repone una semana después, a la misma hora (si el negocio cierra ese día, la semana siguiente; si ya no abre ese día de la
+   semana, el primero que sí abra después: CIT-3, regla 11). Devuelve la fecha que queda, para decirla. El plan sigue
    igual: ni otro cobro ni otra fecha. Va en la transacción de quien canceló. Un plan en pausa o cancelado no agenda visitas. */
-export async function reponerVisita(c: PoolClient, plan: string, v: { id: string; numero: string; ymd: string }): Promise<void> {
+export async function reponerVisita(c: PoolClient, plan: string, v: { id: string; numero: string; ymd: string }): Promise<string | null> {
   const s = (await c.query<{ biz: string; hoy: string }>(`select s.business_id as biz, (now() at time zone ci.timezone)::date::text as hoy from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id where o.number = $1 and s.status = 'active' for update of s`, [plan])).rows[0];
-  let n: string | null = null;
+  let n: string | null = null, queda: string | null = null;
   if (s) {
     const E = await diasEspeciales(c, s.biz, s.hoy, 90);
+    // Los días de la semana que abre (sin horario puesto, todos).
+    const W = (await c.query<{ d: number; on: boolean }>(`select weekday as d, open as on from business_hours where business_id = $1 and module = ''`, [s.biz])).rows;
+    const abre = (f: string) => !W.length || W.some((w) => w.on && w.d === new Date(`${f}T12:00:00Z`).getUTCDay());
+    let f0 = addD(v.ymd, 7);
+    for (let j = 0; j < 6 && !abre(f0); j++) f0 = addD(f0, 1);
     // El primer día que sirve, de semana en semana: ya por venir, abierto y sin otra visita del plan.
-    for (let k = 0, f = addD(v.ymd, 7); k < 8 && !n; k++, f = addD(f, 7)) {
-      if (f <= s.hoy || cerradoElDia(E, f)) continue;
+    for (let k = 0, f = f0; k < 8 && !n; k++, f = addD(f, 7)) {
+      if (f <= s.hoy || !abre(f) || cerradoElDia(E, f)) continue;
       // Decisión DE · Si el negocio o la persona ya no reciben nada nuevo, la base no deja crear otra: cancelar nunca se frena por eso.
       await c.query("savepoint reponer_visita");
-      try { n = await crearVisita(c, plan, f, ENTORNO, v.numero); await c.query("release savepoint reponer_visita"); }
+      try { n = await crearVisita(c, plan, f, ENTORNO, v.numero); if (n) queda = f; await c.query("release savepoint reponer_visita"); }
       catch (e) { if (!parteFuera(e)) throw e; await c.query("rollback to savepoint reponer_visita"); break; }
     }
   }
   if (n) await c.query(`update operations set details = details || jsonb_build_object('repuesta', $2::text) where id = $1::bigint`, [v.id, n]);
   else await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'plan_no_replacement', 'system', $2::jsonb)`, [v.id, JSON.stringify({ es: "No se pudo reponer sola la visita del plan: el plan está en pausa o el negocio no recibe nada nuevo", en: "The plan visit could not be replaced automatically: the plan is paused or the business is not taking anything new" })]);
+  return queda;
 }
 
 /* ── El barrido (idempotente): cobros que tocan, visitas que siguen, pausas que terminan ── */

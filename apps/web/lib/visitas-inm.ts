@@ -127,6 +127,7 @@ async function horasDe(c: Q, x: Ctx, it: ItemVis, _quien: string | null): Promis
       `select g.id::text, g.starts_on::text as dia, g.start_min as min, greatest(0, g.seats_total - g.seats_outside - g.seats_booked)::int as libres
          from class_groups g
         where g.business_id = $1 and g.status = 'open' and g.purpose = $2 and ($2 = 'prueba' or g.item_id = $3::bigint) and ($2 = 'visita' or g.item_id is null or g.item_id = $3::bigint)
+          and not negocio_dia_cerrado(g.business_id, g.starts_on) -- CIT-3 · un día cerrado entero no ofrece su cupo
           and g.starts_on between $4::date and $4::date + 13 and ((g.starts_on + make_interval(mins => g.start_min)) at time zone $5) > now() + interval '2 hours'
         order by g.starts_on, g.start_min limit 120`, [x.id, it.que, it.id, x.hoy, x.tz]);
     return r.rows;
@@ -327,8 +328,18 @@ type ResV = { ok: true } | { ok: false; msg: Bi };
 const yaCambio = () => no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
 
 /* ── El negocio responde: Confirmar · Otra hora · No se puede ── */
+/* 24 dic (CIT-3, regla 10) · ¿El negocio cerró esa hora después de que se pidiera o se propusiera? Con cupo, solo un día cerrado entero (o «Cerrar por hoy»); sin cupo, la hora entera dentro de su
+   horario. Lo que dijo que atiende igual sigue en pie. */
+async function cierraVis(c: Q, o: Op, dia: string, min: number): Promise<boolean> {
+  const ig = o.det.igual as { ymd?: string; m?: number } | undefined;
+  if (ig?.ymd === dia && ig.m === min) return false;
+  return (await c.query<{ no: boolean }>(
+    `select negocio_dia_cerrado(b.id, $2::date) or coalesce(b.closed_on = $2::date, false) or (not $4::boolean and not exists (select 1 from jsonb_array_elements(negocio_rangos_dia(b.id, $2::date)) r
+              where $3::int >= extract(epoch from (r->>0)::time) / 60 and $3::int + 60 <= case when (r->>1)::time <= (r->>0)::time then 1440 else extract(epoch from (r->>1)::time) / 60 end)) as no
+       from businesses b where b.id = $1`, [o.biz, dia, min, ["visita", "prueba"].includes(queDe(o))])).rows[0]?.no === true;
+}
 export type PasoVis = "confirmar" | "otra" | "nopuede";
-export async function responderVisita(negocio: string, numero: string, paso: PasoVis, actorId: string, alt?: string): Promise<ResV> {
+export async function responderVisita(negocio: string, numero: string, paso: PasoVis, actorId: string, alt?: string, igual = false): Promise<ResV> {
   if (!NUM_P.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
   await barrerVisitas({ numero });
   const o0 = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
@@ -350,6 +361,7 @@ export async function responderVisita(negocio: string, numero: string, paso: Pas
       return { ok: true };
     }
     if (o.pausa) return enPausaMsg();
+    if (paso === "confirmar" && !igual && (await cierraVis(c, o, String(o.det.dia), Number(o.det.min)))) return no("Ese día ya no abres a esa hora. Propón otra hora, o ábrela en Hoy › «Reservas en días que cierras» y toca «La atiendo igual».", "You are no longer open at that time. Propose another time, or open it in Today › “Bookings on days you close” and tap “I will still take it”.");
     if (paso === "otra" && !(await contexto(c, negocio))) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
     if (paso === "otra") {
       const x = (await contexto(c, negocio))!, it = await itemDe(c, x, String(o.det.item_id), o.id);
@@ -403,6 +415,7 @@ export async function decidirOtraHora(userId: string, numero: string, acepta: bo
       return { ok: true };
     }
     if (o.pausa) return enPausaMsg(); // S-40 · aceptar vuelve a mirar el anuncio
+    if (await cierraVis(c, o, p.v.dia, Number(p.v.min))) return no("El negocio ya no abre a esa hora. Toca «No me sirve» y pide otra.", "The business is no longer open at that time. Tap “Does not work” and ask for another."); // CIT-3
     await c.query(`update operations set status = 'confirmed', confirmed_at = now(), respond_by = null, scheduled_at = $2::timestamptz, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
       [o.id, p.v.at, JSON.stringify({ group_id: p.v.group_id, alt_group_id: null, alt: null, dia: p.v.dia, min: p.v.min })]);
     await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1`, [p.id]);

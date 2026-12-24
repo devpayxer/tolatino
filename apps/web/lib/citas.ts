@@ -81,7 +81,7 @@ export type Ctx = {
 };
 export type Persona = PersonaPub & { recibe: boolean; mismo: boolean; wk: ([number, number] | null)[] | null; cuenta: string | null }; // cuenta: a dónde va el depósito
 
-export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR"], o: LoAceptado = {}): Promise<Ctx | null> {
+export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR"], o: LoAceptado = {}, dias = DIAS): Promise<Ctx | null> {
   const b = (await c.query<{
     id: string; name: string; tz: string; city: string; plan: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, { reason?: string }> | null;
     hoy: string; hm: string; mes: string; model: CitasPublica["model"] | null; cerrado_hasta: string | null; cerrado_hoy: boolean; pol: Record<string, unknown> | null; acct: string | null; subs: string[];
@@ -96,7 +96,7 @@ export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BEL
   // Una tras otra: `c` puede ser el cliente de la transacción de enviarCita.
   const h = await c.query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = ''`, [negocio]);
   // 9n-10 · Días especiales Y la temporada («Abro por temporada»: fuera de ella no se ofrece ningún día), de lib/dias-especiales.ts.
-  const e = await diasEspeciales(c, negocio, b.hoy, DIAS);
+  const e = await diasEspeciales(c, negocio, b.hoy, dias);
   const rng = (L: [string, string][]) => L.map(([a, z]) => { const A = hm2m(a), Z = hm2m(z); return [A, Z <= A ? Math.min(Z + 1440, 1440) : Z] as [number, number]; });
   const horas: Ctx["horas"] = {};
   for (const d of h.rows) horas[d.weekday] = d.open ? rng(d.ranges) : [];
@@ -243,8 +243,24 @@ export async function ocupadas(c: Q, x: Ctx, sinOp?: string | null): Promise<Ocu
   return r.rows.map((o) => { const s = hm2m(o.hm); return { m: o.m, ymd: o.ymd, s, e: s + o.d + o.b }; });
 }
 /* Si esa persona trabaja a esa hora: el tramo entero cabe en su horario de ese día (el suyo o el del negocio, con días cerrados y temporadas). */
-export const trabaja = (x: Ctx, p: Persona, i: number, m: number, dur: number) => rangos(x, p, i).some(([a, z]) => a <= m && m + dur <= z);
-function rangos(x: Ctx, p: Persona, i: number): [number, number][] {
+/* 24 dic (CIT-3, regla 10) · ¿Esa hora ya no cabe en el horario de quien atiende? Para volver a mirarlo al ACEPTAR una hora que se pidió o se propuso antes: el negocio pudo cerrar ese día entre
+   medias. Una urgencia va fuera de horario a propósito, y lo que el negocio dijo que atiende igual (details.igual) sigue en pie. */
+export async function cierraA(c: Q, o: { biz: string; mid: string | null; dur: number; det: Record<string, unknown> }, ymd: string, m: number): Promise<boolean> {
+  const ig = o.det?.igual as { ymd?: string; m?: number } | undefined;
+  if (o.det?.emer || (ig?.ymd === ymd && ig.m === m)) return false;
+  const x = await contexto(c, o.biz, CATS_CITA, { loAceptado: true }, 400);
+  if (!x) return false;
+  const p = o.mid ? (await c.query<Turno>(`select same_as_business_hours as mismo, weekly_schedule as wk from business_members where id = $1::uuid and status = 'active'`, [o.mid])).rows[0] : null;
+  return !trabaja(x, p ?? { mismo: true, wk: null }, Math.round((Date.parse(ymd) - Date.parse(x.hoy)) / 864e5), m, o.dur);
+}
+export const CATS_CITA = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
+export const YA_CIERRA: Record<"cliente" | "negocio", Bi> = {
+  cliente: { es: "El negocio ya no abre a esa hora. Toca «No, gracias» y elige otra.", en: "The business is no longer open at that time. Tap “No, thanks” and choose another." },
+  negocio: { es: "Ese día ya no abres a esa hora. Propón otra hora, o ábrela en Hoy › «Reservas en días que cierras» y toca «La atiendo igual».", en: "You are no longer open at that time. Propose another time, or open it in Today › “Bookings on days you close” and tap “I will still take it”." },
+};
+export type Turno = Pick<Persona, "mismo" | "wk">;
+export const trabaja = (x: Ctx, p: Turno, i: number, m: number, dur: number) => rangos(x, p, i).some(([a, z]) => a <= m && m + dur <= z);
+function rangos(x: Ctx, p: Turno, i: number): [number, number][] {
   const ymd = fecha(x.hoy, i), dow = dowDe(ymd);
   if (i === 0 && x.cerradoHoy) return [];
   if (x.cerradoHasta && ymd <= x.cerradoHasta) return [];

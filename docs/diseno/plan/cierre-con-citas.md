@@ -64,7 +64,7 @@ Se mira la hora de la reserva y también la que está **propuesta** o pedida por
 2. Reglas 10 y 11: valen también sin CIT-3 y van primero en la subida. — Opus
 3. Las salidas que faltan. **Mesas:** cancelar una confirmada y proponer día y hora que elige el negocio (hoy solo busca cerca de la misma hora y no guarda el día).
    **Visitas:** proponer otra hora en una confirmada, y retirar o decir «no se puede» con una propuesta abierta. **Citas:** que el negocio elija la hora también en una pendiente. — Opus
-4. Migración 0612 (último plazo dicho, «La atiendo igual», plantillas), resolver una o todas y el aviso del plazo. — Opus
+4. Migración 0614 (último plazo dicho, «La atiendo igual», plantillas), resolver una o todas y el aviso del plazo. — Opus
 5. Las pantallas y la tarea de Hoy, con piezas de `packages/ui`. — Sonnet
 6. Guardián «nadie escribe el horario sin mirar lo que hay dentro» (lista cerrada de escritores) y su «al revés»; `docs/ayuda/panel-horario.md`; el espejo en el Super Admin.
 

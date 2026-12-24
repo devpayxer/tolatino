@@ -161,6 +161,28 @@ function areaLibre(x: Ctx, d: Dia, h: number, p: number, area: string, occ: Ocup
   return "";
 }
 
+/* 24 dic (CIT-3) · ¿Esa mesa sigue dentro del horario? El día abierto, la mesa entera en sus horas (con lo que ella dura), en un turno y un área que se reservan y sin un cierre encima. No
+   mira si hay mesa libre ni la anticipación: es de una reservación que ya existe o de una hora que ya se propuso. `causa`: lo que lo decide, además del horario del negocio. */
+export async function horarioMesas(c: Q, negocio: string): Promise<((ymd: string, h: number, dur: number | null, area: string) => { cabe: boolean; causa: unknown }) | null> {
+  const x = await contexto(c, negocio, { loAceptado: true });
+  if (!x) return null;
+  const B = await bloqueos(c, x, x.hoy, "9999-12-31");
+  return (ymd, h, dur, area) => cabeMesa(x, B, ymd, h, dur, area);
+}
+function cabeMesa(x: Ctx, B: Awaited<ReturnType<typeof bloqueos>>, ymd: string, h: number, dur: number | null, area: string) {
+    const on = areasOn(x.s), d = dia(x, Math.round((Date.parse(ymd) - Date.parse(x.hoy)) / 864e5)), tu = turnoDe(x, h), T = dur ?? x.s.dur;
+    const blk = B.filter((b) => b.day === ymd && (b.period === "all" || b.period === tu) && (b.area === "all" || b.area === area));
+    return { cabe: d.abierto && d.hrs.some(([a, z]) => h >= a && h + T <= z) && !!tu && on.includes(area) && !blk.length, causa: [x.s.days?.includes(d.dow) ?? true, tu, on.includes(area), blk.map((b) => b.id)] };
+}
+/* Regla 10 · Al aceptar una mesa se vuelve a mirar el horario (dentro de su candado). Lo que el restaurante dijo que atiende igual sigue en pie. */
+async function cierraMesa(c: Q, negocio: string, o: { dur: number | null; igual?: { ymd?: string; m?: number } | null }, ymd: string, h: number, area: string): Promise<boolean> {
+  if (o.igual?.ymd === ymd && o.igual.m === h) return false;
+  const x = await contexto(c, negocio, { loAceptado: true });
+  return !!x && !cabeMesa(x, await bloqueos(c, x, ymd, ymd), ymd, h, o.dur, area).cabe;
+}
+const MESA_CIERRA_N = ["Ese día ya no abres a esa hora. Propón otra hora, o ábrela en Hoy › «Reservas en días que cierras» y toca «La atiendo igual».", "You are no longer open at that time. Propose another time, or open it in Today › “Bookings on days you close” and tap “I will still take it”."] as const;
+const MESA_CIERRA_C = ["El restaurante ya no abre a esa hora. Elige otra.", "The restaurant is no longer open at that time. Choose another."] as const;
+
 export type Grupo = { k: string; t: Bi; f: number; z: number; sl: { h: number; l: string; free: boolean }[] };
 async function grupos(c: Q, x: Ctx, i: number, p: number, area: string, sin?: { op?: string | null; hold?: string | null }): Promise<Grupo[]> {
   const d = dia(x, i);
@@ -318,6 +340,7 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
     await c.query(`select pg_advisory_xact_lock(hashtext('mesa:' || $1))`, [h.business_id]);
     const aceptada = !!h.edit_of && !!(await c.query(`select 1 from operations where id = $1::bigint and user_id = $2::uuid and confirmed_at is not null`, [h.edit_of, userId])).rowCount;
     const x = await contexto(c, h.business_id, { loAceptado: aceptada }); if (!x) return { ok: false, msg: textoParte("negocio", "cliente") }; // Decisión DE
+    if (await cierraMesa(c, h.business_id, { dur: null }, h.ymd, hm2m(h.hm), h.area)) return no(...MESA_CIERRA_C); // CIT-3 · cerró mientras la persona escribía
     if (!h.vivo) {
       // Pasaron los 5 minutos: si sigue libre, se toma igual (nadie la reservó entretanto).
       const d0 = dia(x, Math.round((Date.parse(h.ymd) - Date.parse(x.hoy)) / 864e5));
@@ -551,13 +574,13 @@ export async function rsvCliente(userId: string, numero: string, que: "cancelar"
 
 /* ── El restaurante (panel): confirmar, proponer otra hora, no hay mesa, llegaron, no llegaron, se fueron ── */
 export type PasoMesa = "confirmar" | "otra" | "nohay" | "llegaron" | "nollegaron" | "sefueron";
-export async function rsvPaso(negocio: string, numero: string, paso: PasoMesa, actorId: string, alGuardar?: AlGuardar): Promise<ResR> {
+export async function rsvPaso(negocio: string, numero: string, paso: PasoMesa, actorId: string, alGuardar?: AlGuardar, igual = false): Promise<ResR> {
   if (!/^R-\d{1,10}$/.test(numero)) return no("Esa reservación no existe.", "That reservation does not exist.");
   await vencerMesas({ negocio, numero });
   return txAuditada(alGuardar, async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtext('mesa:' || $1))`, [negocio]);
-    const o = (await c.query<{ id: string; status: string; detail: string | null; ymd: string; hm: string; party: number; area: string; hold: number; esDia: boolean; yaPaso: boolean }>(
-      `select o.id::text, o.status, o.status_detail as detail, coalesce(rs.hold_min, 15)::int as hold, (o.scheduled_at at time zone ci.timezone)::date <= (now() at time zone ci.timezone)::date as "esDia",
+    const o = (await c.query<{ id: string; dur: number | null; igual: { ymd?: string; m?: number } | null; status: string; detail: string | null; ymd: string; hm: string; party: number; area: string; hold: number; esDia: boolean; yaPaso: boolean }>(
+      `select o.id::text, o.duration_min as dur, o.details->'igual' as igual, o.status, o.status_detail as detail, coalesce(rs.hold_min, 15)::int as hold, (o.scheduled_at at time zone ci.timezone)::date <= (now() at time zone ci.timezone)::date as "esDia",
               coalesce(now() >= o.scheduled_at + make_interval(mins => coalesce(rs.hold_min, 15)), false) as "yaPaso", (o.scheduled_at at time zone ci.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone ci.timezone, 'HH24:MI') as hm,
               o.party_size as party, coalesce(o.details->>'area', 'salon') as area
          from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = b.city_id left join reservation_settings rs on rs.business_id = o.business_id
@@ -567,6 +590,7 @@ export async function rsvPaso(negocio: string, numero: string, paso: PasoMesa, a
     const ev = async (kind: string, note?: Bi) => c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1, $2, 'member', $3, $4::jsonb)`, [o.id, kind, actorId, note ? JSON.stringify(note) : null]);
     if (paso === "confirmar" || paso === "nohay") {
       if (o.status !== "pending") return o.status === "expired" ? no("Pasó el tiempo para responder: la solicitud se cerró.", "The time to reply passed: the request was closed.") : ya;
+      if (paso === "confirmar" && !igual && (await cierraMesa(c, negocio, o, o.ymd, hm2m(o.hm), o.area))) return no(...MESA_CIERRA_N);
       await c.query(`update operations set status = $2, answered_at = now(), confirmed_at = case when $2 = 'confirmed' then now() end, updated_at = now() where id = $1`, [o.id, paso === "confirmar" ? "confirmed" : "declined"]);
       await ev(paso === "confirmar" ? "accepted" : "declined");
       return { ok: true };
