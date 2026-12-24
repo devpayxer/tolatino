@@ -39,7 +39,7 @@ const vinCon = (s16) => { const W = [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 
 const totalesBien = () => sql(`select count(*) from vehicle_listings v join dealer_settings s on s.business_id = v.business_id where v.business_id = '${NEG}' and v.status <> 'sold'
   and (v.doc_fee_cents <> s.doc_fee_cents or v.otd_cents <> v.price_cents + (v.price_cents::bigint * 600 + 5000) / 10000 + coalesce(v.tags_cents, 0) + s.doc_fee_cents or v.tags_cents is distinct from coalesce(v.tags_own_cents, case when v.street_legal and v.body not in ('trailer', 'remolque', 'bote', 'golf', 'cuatrimoto') then s.tags_cents end) or (v.est_payment_cents is not null and v.est_down_cents <> s.itin_down_cents))`) === '0';
 
-const CARGOS = `update dealer_settings s set doc_fee_cents = x.f, derived_on = null from (values ('autos-el-cibao', 39900), ('keystone-trucks', 29900), ('compre-aqui-hzl', 19900), ('valle-motors', 47700), ('power-sports-hazleton', 19900), ('lake-harmony-botes-campers', 39900), ('comercial-keystone', 39900), ('clasicos-lujo-valle', 47700)) as x(b, f) where s.business_id = x.b`;
+const CARGOS = `update dealer_settings s set doc_fee_cents = x.f, derived_on = null from (values ('autos-el-cibao', 39900), ('keystone-trucks', 29900), ('compre-aqui-hzl', 19900), ('valle-motors', 40900), ('power-sports-hazleton', 19900), ('lake-harmony-botes-campers', 39900), ('comercial-keystone', 39900), ('clasicos-lujo-valle', 40900)) as x(b, f) where s.business_id = x.b`;
 (async () => {
   // 9b-3 · Las licencias de prueba de adm4ig (si se cayó antes de retirarlas) no tapan las «sin verificar» de este negocio.
   sql(`update licenses set status = 'withdrawn', updated_at = now() where number like 'PRUEBA-4IG-%' and status <> 'withdrawn'`);
