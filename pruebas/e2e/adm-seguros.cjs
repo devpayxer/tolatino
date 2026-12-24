@@ -44,7 +44,7 @@ const ADM = '5705550199', LECTURA = '5705550693', MOT = 'Prueba DO-2 [adm-seguro
     let r = await accion(p, A.seguroAgregar, ['PA', CIA, MOT]);
     const KEY = sql(`select key from insurers where state = 'PA' and name->>'es' = '${CIA}'`);
     ok(r?.ok === true && !!KEY && aud() === 1, 'entra en la lista del estado y queda en la auditoría con su motivo');
-    ok((await abre(p, 'Agregar compañía')).includes(CIA), 'y sale en la pantalla');
+    t = await abre(p, 'Agregar compañía'); ok(t.includes(CIA) && t.includes('agregó una compañía de seguros') && !/catalogo\.seguro\./.test(t), 'y sale en la pantalla, con el historial en palabras');
     r = await accion(p, A.seguroAgregar, ['PA', CIA.toUpperCase(), MOT]); ok(r?.ok === false, `la misma, con otras mayúsculas, se rechaza (${r?.mensaje})`);
     r = await accion(p, A.seguroAgregar, ['PA', 'Medicaid', MOT]); ok(r?.ok === false, 'una pública no entra como compañía privada');
     r = await accion(p, A.seguroAgregar, ['ZZ', CIA, MOT]); ok(r?.ok === false, 'un estado que no existe se rechaza');
