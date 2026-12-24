@@ -21,7 +21,8 @@ import { cuerpoComunidad, tituloComunidad, retenerAcc } from "./ColasComunidad";
 import { cuerpoEventos, tituloEventos } from "./ColasEventos";
 import { cuerpoDrive, tituloDrive } from "./ColasDrive";
 import { cuerpoAlcohol, tituloAlcohol } from "./ColasAlcohol";
-import { CuentasFusion, resumenFusionB } from "./ColasFusion";
+import type { FusionConDinero } from "@/lib/datos/fusion-dinero";
+import { CuentasFusion, FusionesConDinero, resumenFusionB } from "./ColasFusion";
 import { dlvResolver } from "./acciones-repartidores";
 import { asignarCaso, colaVisibilidad, equipoDeCola, feriadoEquipo, quitarFeriadoEquipo, tomarLote } from "./acciones-colas";
 import type { AjustesColas } from "@/lib/admin-colas";
@@ -120,9 +121,10 @@ export function useToast() {
 }
 
 
-export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, conteo, vencidos, total, visibles, caso, puedeAprobar, apelarDias = 0, slas = {}, puedeRepartir = false, ajustes = null, esAdmin = false, cfgTxt = {}, ayudaH, papeles = null }: {
+export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, conteo, vencidos, total, visibles, caso, puedeAprobar, apelarDias = 0, slas = {}, puedeRepartir = false, ajustes = null, esAdmin = false, cfgTxt = {}, ayudaH, papeles = null, fusiones = [] }: {
   casos: CasoLista[]; hay?: number; pag?: number; porPagina?: number; conteo: Record<string, number>; vencidos: number; total: number; visibles: Cola[]; caso: Caso | null; puedeAprobar: boolean; apelarDias?: number; slas?: Partial<Record<Cola, number>>;
   puedeRepartir?: boolean; ajustes?: AjustesColas | null; esAdmin?: boolean; cfgTxt?: Record<string, number>;
+  fusiones?: FusionConDinero[]; // 24 dic · las cuentas ya fusionadas que dejaron dinero o un reclamo atrás
   papeles?: number | null; // 9w-9b · los documentos de repartidores por revisar (null = el rol no los ve)
   ayudaH: number; // 9n-5 · las horas del negocio para responder una ayuda (Configuración · ayuda_negocio_h)
 }) {
@@ -756,6 +758,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       {lote ? <PanelBloques bloques={[lote]} /> : null}
       {desk && !sel ? <A.AdminNote tone="ink" icon="info">{E2("Atajos: J siguiente · K anterior · A aprobar · R rechazar.", "Shortcuts: J next · K previous · A approve · R reject.")}</A.AdminNote> : null}
       {regla ? <A.AdminNote tone="ink" icon={regla.icon}>{`${E2("Plazo de esta cola", "Deadline for this queue")}: ${(cola && slas[cola]) ?? regla.sla} h${regla.regla ? ` · ${textoCola(regla.regla[en ? 1 : 0], cfgTxt).replace("{horas}", horasTxt(ayudaH, !en))}` : ""}`}</A.AdminNote> : null}
+      {fusiones.length ? <FusionesConDinero L={fusiones} en={en} abrir={(h) => router.push(h)} /> : null}
       {casos.length ? <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{tarjetas}</div>
         : <PanelBloques bloques={[{ type: "empty", icon: "check", t: E2("Nada por aquí", "Nothing here"), s: E2("Esta cola está al día con los filtros que elegiste.", "This queue is up to date with the filters you chose.") }]} />}
       {/* 9n-3 · De a 50 casos por página (antes se cortaba en 200 sin avisar): el contador y las pestañas cuentan TODOS. */}

@@ -2,9 +2,11 @@
 /* 23 dic (ADM-18) · Colas › Cambios sensibles › Fusionar cuentas: las dos cuentas (cuál se va y cuál queda, con teléfono, ciudad, alta y su ficha) y qué se mueve y qué se
    queda. Todo lo cuenta el servidor (lib/admin-colas.ts › caso, con resumenFusion de lib/datos/fusionar.ts); aquí solo se pinta. */
 import * as UI from "@tolatino/ui";
+import { PanelBloques } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { ComponentType } from "react";
 import type { Caso } from "@/lib/admin-colas";
+import type { FusionConDinero } from "@/lib/datos/fusion-dinero";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fechaEn } from "@/lib/zona";
 
@@ -26,10 +28,24 @@ export function resumenFusionB(r: NonNullable<Fusion["resumen"]>, en: boolean): 
   const E2 = (a: string, b: string) => dosIdiomas(!en, a, b);
   const kv = (L: { t: { es: string; en: string }; n: number }[]) => L.map((x) => ({ k: (en ? x.t.en : x.t.es).toUpperCase(), v: String(x.n) }));
   return [
-    ...(r.frena ? [{ type: "note", tone: "danger", icon: "warning", t: en ? r.frena.en : r.frena.es } satisfies Bloque] : []),
+    ...(r.frena.length ? [{ type: "group", k: E2("FALTA RESOLVER ANTES DE FUSIONAR", "TO RESOLVE BEFORE MERGING") } satisfies Bloque] : []),
+    ...r.frena.map((x) => ({ type: "note", tone: "danger", icon: "warning", t: en ? x.en : x.es }) satisfies Bloque),
     { type: "group", k: E2("SE MUEVE A LA CUENTA QUE QUEDA", "MOVES TO THE ACCOUNT THAT STAYS") },
     r.mueve.length ? { type: "kv", cols: 2, items: kv(r.mueve) } : { type: "note", tone: "info", t: E2("Nada: esta cuenta no tiene nada que mover.", "Nothing: this account has nothing to move.") },
     { type: "group", k: E2("SE QUEDA EN LA CUENTA QUE SE VA", "STAYS IN THE ACCOUNT THAT GOES AWAY") },
     r.queda.length ? { type: "kv", cols: 2, items: kv(r.queda) } : { type: "note", tone: "info", t: E2("Nada que la persona vaya a echar de menos.", "Nothing the person will miss.") },
   ];
+}
+
+/* 24 dic · Las cuentas que ya se fusionaron y dejaron dinero o un reclamo atrás: cuál, a cuál pasó, cuándo y qué falta. Toca una y se abre su ficha. */
+export function FusionesConDinero({ L, en, abrir }: { L: FusionConDinero[]; en: boolean; abrir: (href: string) => void }) {
+  const E2 = (a: string, b: string) => dosIdiomas(!en, a, b), sin = E2("(sin nombre)", "(no name)");
+  return <div data-screen-label="Fusiones con dinero atrás" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <PanelBloques bloques={[{ type: "group", k: E2(`YA FUSIONADAS CON ALGO POR RESOLVER · ${L.length}`, `ALREADY MERGED WITH SOMETHING TO RESOLVE · ${L.length}`) }]} />
+    <AdminList rows={L.map((x) => ({
+      initials: (x.nombre ?? "?").slice(0, 1), title: `${x.nombre ?? sin} → ${x.queda ?? sin}`,
+      sub: `${fechaEn(x.at, !en, x.tz, { day: "numeric", month: "short", year: "numeric" })} · ${x.faltan.map((f) => (en ? f.en : f.es).split(":")[0]!).join(" · ")}`,
+      chevron: true, onClick: () => abrir(`/admin/usuarios/${x.id}`),
+    }))} />
+  </div>;
 }

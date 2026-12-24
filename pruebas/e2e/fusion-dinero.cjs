@@ -1,0 +1,91 @@
+// 24 dic · Fusionar dos cuentas no deja dinero atrás: con saldo de repartidor, un pago en camino, un ajuste, un premio, un Mandao de cada semana, una retención, una devolución o un reclamo
+// sin resolver, la hoja de Colas dice QUÉ falta (cada cosa por separado) y el servidor no fusiona; lo que nace mientras se aplica, tampoco se cuela; con todo en cero, se fusiona. Una cuenta ya
+// fusionada con algo atrás sale en Colas (Todas y Cambios sensibles) y deja de salir al resolverlo; quien solo ve otra ciudad no la ve.
+// Precondiciones propias: cuentas nuevas (teléfonos 555 libres), Beto del equipo (equipo()). Las filas de dinero se ponen a mano (sin disparadores) y se quitan al final. Nada depende de otra prueba.
+const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const { chromium } = require('playwright'); const { execSync, spawn } = require('child_process');
+const { entrarComo, telLibre, equipo } = require('../lib/negocio-nuevo.cjs');
+const B = ENT.B, OUT = ENT.OUT, ADM = '5705550199', BETO = '5705550188';
+const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -v ON_ERROR_STOP=1 -U tolatino -d tolatino -At`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
+const sinDisp = (q) => sql(`begin; set local session_replication_role = 'replica'; ${q}; commit;`);
+let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
+const uid = (t) => sql(`select id from users where phone = '+1${t}'`);
+const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
+const espera = async (f, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 300)); } return false; };
+const contiene = (p, x) => espera(async () => (await texto(p)).toLowerCase().includes(x.toLowerCase()));
+const t = (p, x) => p.getByText(x, { exact: true }).last();
+const RUN = Date.now().toString(36), TAG = `[fusd ${RUN}]`, NOM = `Vieja${RUN.slice(-5)}`, NUM = 9_000_000_000 + (Date.now() % 900_000_000);
+const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage: true });
+
+(async () => {
+  equipo(BETO);
+  const ADMID = uid(ADM), V = telLibre(), Q = telLibre();
+  sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${V}', now(), '${NOM}', 'Atrás', 'hzl', true), ('+1${Q}', now(), 'Rosa', 'Nueva', 'hzl', true)`);
+  const U = uid(V), H = uid(Q), OP = sql(`select id from operations order by id limit 1`), NEG = sql(`select id from businesses where status <> 'merged' order by id limit 1`), LEG = sql(`select coalesce((select id from delivery_legs order by id limit 1), 1)`);
+  // [lo que dice la hoja, cómo se pone, cómo se quita]
+  const cobro = (id, st, quien) => `insert into leg_charges (id, leg_id, kind, city_id, payer_user, driver_user, amount_cents, driver_cents, platform_cents, transfer_group, idem_key, status, quote_id, pi, captured_at) overriding system value
+    values (${id}, ${LEG}, 'leg', 'hzl', ${quien === 'paga' ? `'${U}', '${ADMID}'` : `'${ADMID}', '${U}'`}, 900, 700, 200, 'leg-${LEG}', 'fusd-${RUN}-${id}', '${st}', 1, 'pi_fusd_${RUN}_${id}', now())`;
+  const C = [
+    ['Saldo de repartidor sin pagar', `insert into driver_balances (user_id, city_id, balance_cents) values ('${U}', 'hzl', 2500)`, `delete from driver_balances where user_id = '${U}'`],
+    ['Saldo de repartidor sin pagar', cobro(NUM, 'captured', 'reparte'), `delete from leg_charges where id = ${NUM}`],
+    ['Un pago de repartidor en camino', `insert into driver_payouts (user_id, city_id, kind, amount_cents, stripe_account_id, idempotency_key, status) values ('${U}', 'hzl', 'instant', 1000, 'acct_fusd', 'fusd-${RUN}', 'in_transit')`, `delete from driver_payouts where user_id = '${U}'`],
+    ['Un ajuste de su saldo', `insert into driver_adjust_requests (user_id, city_id, amount_cents, note, idempotency_key, requested_by) values ('${U}', 'hzl', 500, 'Prueba', 'fusd-${RUN}', '${ADMID}')`, `delete from driver_adjust_requests where user_id = '${U}'`],
+    ['Un premio por recomendar un negocio', `insert into business_referrals (promoter_user_id, code, business_id, city_id, status, reward_cents) values ('${U}', 'FUSD', 'fusd-${RUN}', 'hzl', 'calificado', 2000)`, `delete from business_referrals where promoter_user_id = '${U}'`],
+    ['Un Mandao de cada semana sin terminar', `insert into mandao_recurrences (city_id, user_id, source_operation_id, weekday, window_start, window_end, status) values ('hzl', '${U}', ${OP}, 1, '10:00', '11:00', 'paused')`, `delete from mandao_recurrences where user_id = '${U}'`],
+    ['Dinero retenido en su tarjeta', `insert into payments (operation_id, user_id, business_id, amount_cents, status, seq) values (${OP}, '${U}', '${NEG}', 1500, 'held', 499)`, `delete from payments where user_id = '${U}'`],
+    ['Una devolución sin terminar', `${cobro(NUM + 1, 'captured', 'paga')}; insert into leg_charge_refunds (charge_id, city_id, amount_cents, reason, idem_key, status) values (${NUM + 1}, 'hzl', 100, 'Prueba', 'fusd-${RUN}', 'pending')`, `delete from leg_charge_refunds where charge_id = ${NUM + 1}; delete from leg_charges where id = ${NUM + 1}`],
+    ['Un reclamo abierto', `insert into delivery_incidents (driver_user, city_id, kind, note) values ('${U}', 'hzl', 'otro', '{"es":"Prueba","en":"Test"}')`, `delete from delivery_incidents where driver_user = '${U}'`],
+  ];
+  const limpiar = () => { for (const [, , q] of C) try { sinDisp(q); } catch (e) { console.log('  (limpiar)', String(e.stderr ?? e).slice(0, 160)); } };
+  const b = await chromium.launch();
+  try {
+    const tel = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), pt = await tel.newPage(); await entrarComo(pt, BETO);
+    const esc = await b.newContext({ viewport: { width: 1360, height: 900 } }), pe = await esc.newPage(); await entrarComo(pe, BETO);
+    sql(`insert into sensitive_changes (type, target_kind, target_id, city_id, payload, requested_by, reason) values ('mergeUser', 'user', '${U}', 'hzl', jsonb_build_object('into', '${H}'), '${ADMID}', 'Prueba ${TAG}')`);
+    await pt.goto(B + '/admin/colas?cola=cambio'); await pt.locator(`text=/Fusionar cuentas · ${NOM}/`).first().click(); await pt.waitForURL(/caso=/); const URLC = pt.url();
+
+    console.log('1 · La hoja dice qué falta, cada cosa por separado');
+    for (const [frase, pone, quita] of C) {
+      sinDisp(pone); await pt.goto(URLC); await contiene(pt, 'Se mueve a la cuenta que queda');
+      const x = await texto(pt), otras = [...new Set(C.map((y) => y[0]))].filter((y) => y !== frase && x.includes(y));
+      ok(x.includes(frase) && /FALTA RESOLVER ANTES DE FUSIONAR/i.test(x) && !otras.length, `«${frase}», y nada más${otras.length ? ` (también: ${otras})` : ''}`);
+      sinDisp(quita);
+    }
+
+    console.log('2 · Con algo pendiente, el servidor no fusiona');
+    for (const [, pone] of C) sinDisp(pone);
+    const aplicar = async (p) => { await p.goto(URLC); await t(p, 'Aplicar cambio').click(); await p.locator('textarea').last().fill(`Prueba ${TAG}`); await t(p, 'Aplicar').click(); };
+    await pt.goto(URLC); await contiene(pt, 'Un reclamo abierto'); await shot(pt, 'falta-390'); await pe.goto(URLC); await contiene(pe, 'Un reclamo abierto'); await shot(pe, 'falta-1360');
+    await aplicar(pe); ok(await contiene(pe, 'Antes de fusionar falta resolver esto en la cuenta que se va'), 'lo dice al aplicar');
+    ok(sql(`select status from users where id = '${U}'`) === 'active' && sql(`select count(*) from account_merges where from_user_id = '${U}'`) === '0', 'la cuenta sigue activa y no hay fusión');
+    limpiar();
+
+    console.log('3 · Lo que nace mientras se aplica no se cuela');
+    // La otra sesión toma la cuenta como la toma una llave foránea (for key share), escribe el saldo y tarda en confirmar.
+    const otra = spawn('docker', ['exec', '-i', ENT.DB, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-At'], { stdio: ['pipe', 'pipe', 'ignore'] });
+    const lista = new Promise((r) => otra.stdout.on('data', (d) => { if (String(d).includes('PUESTO')) r(); })), fin = new Promise((r) => otra.on('close', r));
+    otra.stdin.end(`begin; set local session_replication_role = 'replica'; select 1 from users where id = '${U}' for key share; ${C[0][1]}; select 'PUESTO'; select pg_sleep(8); commit;\n`);
+    await lista; await aplicar(pe); await fin;
+    ok(await contiene(pe, 'Saldo de repartidor sin pagar') && sql(`select status from users where id = '${U}'`) === 'active', 'espera a la otra escritura, ve el saldo y no fusiona');
+    limpiar();
+
+    console.log('4 · Con todo en cero, se fusiona');
+    await pe.goto(URLC); await contiene(pe, 'Se mueve a la cuenta que queda'); ok(!/FALTA RESOLVER/i.test(await texto(pe)), 'la hoja ya no pide nada');
+    await aplicar(pe); ok(await espera(async () => sql(`select status from users where id = '${U}'`) === 'merged'), 'la cuenta queda fusionada');
+
+    console.log('5 · Las ya fusionadas con algo atrás, en Colas');
+    await pe.goto(B + '/admin/colas?cola=cambio'); await contiene(pe, 'Colas'); ok(!(await texto(pe)).includes(`${NOM} Atrás → Rosa Nueva`), 'sin nada atrás, no sale');
+    sinDisp(C[0][1]); sinDisp(C[8][1]);
+    for (const [p, nom] of [[pt, '390'], [pe, '1360']]) { await p.goto(B + '/admin/colas?cola=cambio'); ok(await contiene(p, `${NOM} Atrás → Rosa Nueva`) && /Saldo de repartidor sin pagar · Un reclamo abierto/.test(await texto(p)), `sale con lo que falta (${nom})`); await shot(p, `atras-${nom}`); }
+    await pe.goto(B + '/admin/colas'); ok(await contiene(pe, `${NOM} Atrás → Rosa Nueva`), 'y también en «Todas»');
+    await pe.getByText(`${NOM} Atrás → Rosa Nueva`).first().click(); ok(await espera(async () => pe.url().includes(`/admin/usuarios/${U}`)), 'tocarla abre su ficha');
+    sql(`update users set home_city_id = 'scr' where id = '${U}' and exists (select 1 from cities where id = 'scr')`);
+    const M = uid(BETO), antes = sql(`select cities::text from staff_members where user_id = '${M}'`);
+    if (sql(`select home_city_id from users where id = '${U}'`) === 'scr') {
+      sql(`update staff_members set cities = '{hzl}' where user_id = '${M}'`);
+      try { await pe.goto(B + '/admin/colas?cola=cambio'); await contiene(pe, 'Colas'); ok(!(await texto(pe)).includes(`${NOM} Atrás`), 'quien solo ve otra ciudad no la ve'); } finally { sql(`update staff_members set cities = '${antes}' where user_id = '${M}'`); }
+    } else throw new Error('no hay otra ciudad con la que probar el rol');
+    limpiar(); await pe.goto(B + '/admin/colas?cola=cambio'); await contiene(pe, 'Colas'); ok(!(await texto(pe)).includes(`${NOM} Atrás`), 'al resolverlo deja de salir');
+    console.log(`\n${n} comprobaciones en verde`);
+  } finally { limpiar(); await b.close(); }
+})().catch((e) => { console.error(e); process.exit(1); });

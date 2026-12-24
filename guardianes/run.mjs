@@ -20046,7 +20046,7 @@ const guardianes = {
       const ts = createRequire(import.meta.url)("typescript");
       const js = ts.transpileModule(readFileSync(F, "utf8").replace(/^import "server-only";\n/m, ""), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
       const mod = { exports: {} };
-      new Function("module", "exports", "require", js)(mod, mod.exports, (m) => { if (m === "./mapa") return { ident: (x) => `"${x}"`, mapa: async () => [] }; if (m === "../acceso-db") return { ponerAcceso: async () => {} }; throw new Error(`importa ${m}`); });
+      new Function("module", "exports", "require", js)(mod, mod.exports, (m) => { if (m === "./mapa") return { ident: (x) => `"${x}"`, mapa: async () => [] }; if (m === "../acceso-db") return { ponerAcceso: async () => {} }; if (m === "./fusion-dinero") return { dineroAtras: async () => [] }; throw new Error(`importa ${m}`); });
       CL = mod.exports.CON_LA_OTRA;
     } catch (e) { return falla(G, F, 0, `no pude leer CON_LA_OTRA: ${String(e.message).slice(0, 100)}`); }
     if (!CL || typeof CL !== "object") return falla(G, F, 0, "falta CON_LA_OTRA (lo que pasa con cada fila que apunta a la cuenta que queda)");
@@ -20297,7 +20297,7 @@ const guardianes = {
       const ts = createRequire(import.meta.url)("typescript");
       const js = ts.transpileModule(readFileSync(F, "utf8").replace(/^import "server-only";\n/m, ""), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
       const mod = { exports: {} };
-      new Function("module", "exports", "require", js)(mod, mod.exports, (m) => { if (m === "./mapa") return { ident: (x) => `"${x}"`, mapa: async () => [] }; if (m === "../acceso-db") return { ponerAcceso: async () => {} }; throw new Error(`importa ${m}`); });
+      new Function("module", "exports", "require", js)(mod, mod.exports, (m) => { if (m === "./mapa") return { ident: (x) => `"${x}"`, mapa: async () => [] }; if (m === "../acceso-db") return { ponerAcceso: async () => {} }; if (m === "./fusion-dinero") return { dineroAtras: async () => [] }; throw new Error(`importa ${m}`); });
       CL56 = mod.exports.CON_LA_OTRA;
     } catch (e2) { falla(G, F, 0, `no pude leer CON_LA_OTRA: ${String(e2.message).slice(0, 100)}`); }
     for (const [k, n, col] of [["follows.follower_user_id", "target_id", "follower_user_id"], ["com_hidden_for.user_id", "target_id", "user_id"], ["reviews.user_id", "review_helpful", "user_id"],
