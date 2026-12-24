@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs --alreves (no se edita a mano). Duraciones del carril «al revés» (s): pruebas/correr.mjs --grupo alreves --parte i/n reparte por tiempo con ellas; guardián dirigidaEnPartes.",
- "fuente": "24 dic: las 16 nuevas del paquete 5, medidas en la máquina de integración, dos a la vez; alrevesSaludVolver, alrevesSaludOculta, alrevesSaludMensajesPlazo, alrevesSaludParada y alrevesAvisoNeutro, medidas en el carril Doctores",
+ "fuente": "24 dic: las 16 nuevas del paquete 5, medidas en la máquina de integración, dos a la vez; alrevesSaludVolver, alrevesSaludOculta, alrevesSaludMensajesPlazo, alrevesSaludParada, alrevesAvisoNeutro y alrevesSaludEspera, medidas en el carril Doctores",
  "seg": {
   "alreves19caben": 2,
   "alreves5a": 7,
@@ -369,6 +369,7 @@
   "alrevesRls": 431,
   "alrevesRolesBase": 91,
   "alrevesS11": 10,
+  "alrevesSaludEspera": 272,
   "alrevesSaludMensajesPlazo": 270,
   "alrevesSaludOculta": 240,
   "alrevesSaludParada": 259,
