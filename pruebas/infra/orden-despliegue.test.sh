@@ -105,7 +105,7 @@ ok "… la configuración de nginx que pasó «nginx -t» queda como la buena, y
 ok "… servidor recién nacido: mantenimiento 755, diag y tramos 644, secretos 600 (el umask 077 no se queda puesto)" "$(cat "$T/repo.permisos")" "755 644 644 600 "
 ok "… espera a que Docker dé la base por «healthy» antes del «up» de la app" "$(s=$(linea "$SANA"); [ -n "$s" ] && [ "$s" -lt "$u" ] && [ "$s" -gt "$x" ] && echo antes)" antes
 ok "un build que falla: sale con 1" "$(correr build)" 1
-ok "… y la línea de tramos dice dónde falló" "$(grep -c 'tramos (fallo en imagen' "$T/repo.salida")" 1
+ok "… y la línea de tramos dice dónde falló" "$(grep -c 'tramos (fallo en imagen, commit' "$T/repo.salida")" 1
 ok "… un solo intento de build" "$(cuenta "$BUILD")" 1
 ok "… sin migrar y sin tocar la app" "$(cuenta 'tl_m_nombre='):$(cuenta "$UP")" "0:0"
 ok "una migración que falla: el despliegue falla" "$(r=$(correr migracion); [ "$r" != 0 ] && echo falla || echo "salió $r")" falla
