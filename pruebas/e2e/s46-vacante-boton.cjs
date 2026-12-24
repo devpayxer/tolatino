@@ -15,6 +15,15 @@ const espera = async (f, v) => { for (let i = 0; i < 60; i++) { if (f() === v) r
 const SEG = 'Seguridad o posible estafa', OTRA = 'Otra cosa: fotos, datos, repetido';
 let N = null;
 const limpiar = () => { if (N) sql(`update job_postings set status = 'removed' where business_id = '${N}'; update businesses set status = 'hidden' where id = '${N}' and status = 'active'`); };
+/* El botón de la fila de esa vacante. AdminList no marca sus filas (role=listitem), así que se sube desde el título hasta la primera caja con acciones
+   y se exige que tenga UN solo botón de vacante: si tuviera dos, sería la lista entera y el botón podría ser el de otra. */
+const suBoton = async (a, titulo, boton) => {
+  const caja = a.getByText(titulo, { exact: true }).last().locator('xpath=ancestor::div[.//*[text()="Ocultar la vacante" or text()="Mostrar la vacante"]][1]');
+  await caja.waitFor({ timeout: 15000 });
+  const n = await caja.getByText(/^(Ocultar|Mostrar) la vacante$/).count();
+  if (n !== 1) throw new Error(`«${titulo}»: ${n} botones en su caja, tenía que haber uno`);
+  return caja.getByText(boton, { exact: true });
+};
 (async () => {
   const b = await chromium.launch(); const err = []; const P = [];
   const pag = async (o, t) => { const p = await (await b.newContext(o)).newPage(); P.push(p); p.on('pageerror', (e) => err.push(t + ' ' + e.message)); return p; };
@@ -32,7 +41,7 @@ const limpiar = () => { if (N) sql(`update job_postings set status = 'removed' w
     await entrar(a, '5705550199'); await entrar(d, n.tel); await entrar(m, '5705550122');
     const oculta = async (t, causa) => {
       await a.goto(B + `/admin/negocios/${N}?tab=cont`); await a.getByText(/^VACANTES · /).first().waitFor();
-      await a.locator('div', { has: a.getByText(t, { exact: true }) }).filter({ has: a.getByText('Ocultar la vacante', { exact: true }) }).last().getByText('Ocultar la vacante', { exact: true }).click();
+      await (await suBoton(a, t, 'Ocultar la vacante')).click();
       await clic(a.getByText(causa, { exact: true })); await clic(a.getByText('Vacante falsa o engañosa')); await clic(a.getByText('Confirmar', { exact: true }));
     };
     const panel = async (v) => { await d.goto(B + `/panel/${N}/vendes/jobs`); await d.waitForLoadState('networkidle'); await clic(d.getByText(v === v1 ? 'Barbero s46 uno' : 'Barbero s46 dos')); await d.waitForTimeout(1500); return (await d.locator('body').innerText()) + (await d.content()); };
@@ -57,7 +66,7 @@ const limpiar = () => { if (N) sql(`update job_postings set status = 'removed' w
 
     console.log('3 · Volver a mostrarla');
     await a.goto(B + `/admin/negocios/${N}?tab=cont`); await a.getByText(/^VACANTES · /).first().waitFor();
-    await a.locator('div', { has: a.getByText('Barbero s46 dos', { exact: true }) }).filter({ has: a.getByText('Mostrar la vacante', { exact: true }) }).last().getByText('Mostrar la vacante', { exact: true }).click();
+    await (await suBoton(a, 'Barbero s46 dos', 'Mostrar la vacante')).click();
     await clic(a.getByText('No rompe las reglas')); await clic(a.getByText('Confirmar', { exact: true }));
     ok(await espera(() => sql(`select hidden_at is null from job_postings where id = ${v2}`), 't'), 'se ve otra vez');
     ok(de(s2) === 'withdrawn true' && avisos(s2) === '1', 'lo cerrado sigue cerrado y no avisa otra vez');

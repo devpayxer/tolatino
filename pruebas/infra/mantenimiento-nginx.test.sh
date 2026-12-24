@@ -24,7 +24,7 @@ printf 'geo $realip_remote_addr $tolatino_desde_cf {\n    default 1;\n}\n' > "$T
 # El sitio de verdad, con su puerto, la app y la carpeta de la página cambiados a los de la prueba.
 sed -e "s/listen 80 default_server;/listen 127.0.0.1:$PN;/" -e '/listen \[::\]:80 default_server;/d' -e "s#127.0.0.1:3000#127.0.0.1:$PA#g" \
     -e "s#include /etc/nginx/tolatino-ssl.conf;#include $T/ssl.conf;#" -e "s#include /etc/nginx/tolatino-cloudflare.conf;#include $T/cloudflare.conf;#" \
-    -e "s#root /var/www/mantenimiento;#root $T/mant;#" -e "s#/var/log/nginx/#$T/#" infra/pruebas/nginx-pruebas.conf > "$T/sitio.conf"
+    -e "s#root /var/www/mantenimiento;#root $T/mant;#" infra/pruebas/nginx-pruebas.conf > "$T/sitio.conf"
 MIME=/etc/nginx/mime.types; [ -f "$MIME" ] || MIME=""
 cat > "$T/nginx.conf" <<EOF
 pid $T/nginx.pid;
