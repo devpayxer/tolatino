@@ -8734,9 +8734,13 @@ const guardianes = {
     const libs = codigo.filter((x) => /^apps\/web\/lib\/.*\.ts$/.test(x) && x !== B && x !== "apps/web/lib/config.ts");
     // Las funciones de nivel superior de un archivo (nombre, cuerpo, exportada).
     const funciones = (t) => [...t.matchAll(/\n(export )?(?:async )?function (\w+)\(/g)].map((m, i, L) => ({ n: m[2], exp: !!m[1], b: t.slice(m.index, L[i + 1]?.index ?? t.length) }));
-    const corre = (t, quien) => { // ¿alguna función de este archivo que use `quien` la corre el barrido (directa o desde una exportada del mismo archivo)?
+    // 24 dic · Dos archivos exportaban `barrerRetenciones`: quitar la tarea de uno no se notaba porque quedaba la del otro. Un nombre repetido solo cuenta si el
+    // barrido lo llama desde SU archivo: import("./datos/retener")).barrerRetenciones( (alreves9d lo cazó).
+    const deQuien = new Map(); for (const x of libs) for (const f of funciones(sinComent(x))) if (f.exp) deQuien.set(f.n, (deQuien.get(f.n) ?? 0) + 1);
+    const llama = (x, n) => bar.includes(`.${n}(`) && ((deQuien.get(n) ?? 0) < 2 || bar.includes(`import("./${x.slice("apps/web/lib/".length, -3)}")).${n}(`));
+    const corre = (x, t, quien) => { // ¿alguna función de este archivo que use `quien` la corre el barrido (directa o desde una exportada del mismo archivo)?
       const F = funciones(t), usa = F.filter((f) => quien(f.b));
-      return usa.some((f) => bar.includes(`.${f.n}(`) || F.some((e) => e.exp && e.n !== f.n && new RegExp(`\\b${f.n}\\(`).test(e.b) && bar.includes(`.${e.n}(`)));
+      return usa.some((f) => llama(x, f.n) || F.some((e) => e.exp && e.n !== f.n && new RegExp(`\\b${f.n}\\(`).test(e.b) && llama(x, e.n)));
     };
     const fnSql = new Map(); // nombre de función SQL → su último cuerpo
     for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql"))) for (const m of readFileSync(`packages/db/migrations/${x}`, "utf8").matchAll(/create or replace function (\w+)\(/g)) fnSql.set(m[1], ultimaFn(m[1]));
@@ -8745,9 +8749,9 @@ const guardianes = {
       for (const x of libs) {
         const t = sinComent(x);
         if (!t.includes(k) && ![...fnSql].some(([n, b]) => b.includes(`cfg_int('${k}')`) && t.includes(`${n}(`))) continue;
-        if (corre(t, (b) => new RegExp(`["'\`]${k}["'\`]`).test(b))) ok = true;
+        if (corre(x, t, (b) => new RegExp(`["'\`]${k}["'\`]`).test(b))) ok = true;
         // En la base: una función SQL que lee la clave (o que llama a otra que la lee), llamada desde una función del archivo que corre el barrido.
-        for (const [n, b] of fnSql) if (b.includes(`cfg_int('${k}')`) && corre(t, (cuerpo) => new RegExp(`select ${n}\\(`).test(cuerpo))) ok = true;
+        for (const [n, b] of fnSql) if (b.includes(`cfg_int('${k}')`) && corre(x, t, (cuerpo) => new RegExp(`select ${n}\\(`).test(cuerpo))) ok = true;
         if (ok) break;
       }
       if (!ok) falla(G, B, 0, `«${k}» promete borrar o vaciar, pero ninguna función que el barrido central corre la lee`);
@@ -27940,9 +27944,7 @@ const guardianes = {
     const gl = sinComent(GL);
     if (!gl.includes(':focus-visible:not([data-foco="caja"]) {') || (gl.match(/:focus-visible:not\(/g) ?? []).length !== 1)
       falla(G, GL, 0, 'el anillo de foco tiene una sola excepción, [data-foco="caja"] (el texto de una caja de búsqueda); cualquier otro control lo conserva');
-    const CAJAS = new Map([[BU, /\$\{foco \? "border-ink bg-white" : "border-transparent bg-paper"\}/], [DE, /border-\[1\.5px\] border-action bg-white[^"]*shadow-\[0_0_0_4px_rgba\(75,55,245,\.12\)\]/],
-      // C-6 · la caja de «Busca en el menú»: el mismo borde tinta y fondo blanco de Buscar, con focus-within (el campo está dentro de la caja).
-      ["apps/web/app/(app)/n/[id]/BuscaMenu.tsx", /border-\[1\.5px\] border-transparent bg-paper[^"]*focus-within:border-ink focus-within:bg-white/]]);
+    const CAJAS = new Map([[BU, /\$\{foco \? "border-ink bg-white" : "border-transparent bg-paper"\}/], [DE, /border-\[1\.5px\] border-action bg-white[^"]*shadow-\[0_0_0_4px_rgba\(75,55,245,\.12\)\]/]]);
     for (const f of archivos) {
       if (!/^(apps|packages)\/.*\.(tsx|jsx|js|ts)$/.test(f) || !existsSync(f)) continue;
       const s = readFileSync(f, "utf8");
