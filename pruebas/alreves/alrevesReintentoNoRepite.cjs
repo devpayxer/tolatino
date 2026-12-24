@@ -61,7 +61,7 @@ const casos = [
   [L + 'envios.ts', 'if (await llaveHecha(c, userId, clave))', 'if (false)', 'vuelve a ejecutar'],
   [L + 'evento-privado.ts', 'if (await llaveHecha(c, userId, clave))', 'if (false)', 'vuelve a ejecutar'],
   [L + 'rentas.ts', 'toque: clave } }, c); })', 'toque: clave } }); })', 'no mira la llave en la transacción'],
-  [L + 'llave-pantalla.ts', '{ avisado = true; return no(YA_EQUIPO(hecho as Hecho)); }', '{ avisado = true; }', 'la hoja dice «listo»'],
+  [L + 'llave-pantalla.ts', '{ avisado = true; return no(YA_EQUIPO(hecho as Hecho, tz.current)); }', '{ avisado = true; }', 'la hoja dice «listo»'],
   [L + 'evt.ts', 'await unoPorUno(c, "evento", a.userId);', '', 'un evento nuevo igual nace'],
 ];
 let bien = 0;

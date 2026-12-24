@@ -1,4 +1,5 @@
 import "server-only";
+import { diaComision } from "./comision-aviso";
 import { auditar, type Staff } from "./admin";
 import { tx } from "./db";
 
@@ -23,7 +24,7 @@ export async function anularComision(s: Staff, id: string, motivo: string): Prom
   try {
     return await tx(async (c) => {
       const f = (await c.query<{ kind: string; bp: number; desde: string; anulada: boolean; rige: boolean; ya: boolean }>(
-        `select kind, rate_bp as bp, to_char(effective_from at time zone 'America/New_York', 'YYYY-MM-DD') as desde, voided_at is not null as anulada, effective_from <= clock_timestamp() as rige,
+        `select kind, rate_bp as bp, ${diaComision("effective_from", "YYYY-MM-DD")} as desde, voided_at is not null as anulada, effective_from <= clock_timestamp() as rige,
                 effective_from <= clock_timestamp() + interval '1 minute' as ya
            from fee_rules where id = $1::bigint for update`, [id])).rows[0];
       if (!f) return no("Ese cambio no existe.", "That change doesn't exist.");

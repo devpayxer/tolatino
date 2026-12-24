@@ -5,6 +5,6 @@ import { ZONA_CASA } from "./zona";
 
 export const SOLO_HORA: Intl.DateTimeFormatOptions = { day: undefined, month: undefined };
 export function horaAdmin(iso: string | Date, en: boolean, x: Intl.DateTimeFormatOptions = {}): string {
-  const f = new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: ZONA_CASA, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, ...x });
+  const f = new Intl.DateTimeFormat(en ? "en-US" : "es-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, ...x, timeZone: x.timeZone ?? ZONA_CASA });
   return f.formatToParts(new Date(iso)).map((p) => (p.type === "dayPeriod" ? (/^p/i.test(p.value) ? "PM" : "AM") : p.value.replace(/\./g, "").replace(/\s/g, " "))).join("");
 }

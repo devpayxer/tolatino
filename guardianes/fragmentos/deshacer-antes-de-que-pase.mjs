@@ -51,7 +51,7 @@ export function deshacerAntesDeQuePase({ existsSync, falla, sinComent, archivos 
   // (4)
   const v = fn(sinComent(AV), "avisarComisionesAnuladas"), p = fn(sinComent(PL), "comisionAnular");
   if (!v.includes("where r.voided_at > now() - interval") || !v.includes("exists (select 1 from notif_once n where n.key = $1::text || b.id)")) falla(G, AV, 0, "el aviso de anulada va solo a quien recibió el de la tasa");
-  if (/r\.effective_from/.test(v) || !v.includes("to_char(r.voided_from at time zone")) falla(G, AV, 0, "el aviso de anulada dice la fecha original (voided_from): la otra ya es infinity");
+  if (/r\.effective_from/.test(v) || !v.includes('diaComision("r.voided_from", "DD/MM/YYYY")')) falla(G, AV, 0, "el aviso de anulada dice la fecha original (voided_from): la otra ya es infinity");
   if (!v.includes('"biz_comision_anulada"') || !v.includes("unaVez: `${k}${b.id}`") || !v.includes("not exists (select 1 from notif_once n where n.key = $2::text || b.id)")) falla(G, AV, 0, "el aviso de anulada sale una sola vez por negocio");
   if (!p.includes("after(() => avisarComisionesAnuladas(String(id))") || !sinComent(`${L}barrido.ts`).includes('(await import("./comision-aviso")).avisarComisionesAnuladas()')) falla(G, PL, 0, "al anular se avisa en el acto y lo que falte lo termina el barrido");
   if (!u(sinComent(AV)).includes("where r.effective_from > now() and r.voided_at is null")) falla(G, AV, 0, "una comisión anulada no se sigue anunciando");

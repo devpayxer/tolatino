@@ -10,7 +10,7 @@ export type Conversion = { vieron: number; pidieron: number; conv: number | null
 export async function conversionFicha(negocio: string, dias = 30): Promise<Conversion> {
   const r = (await db().query<{ vieron: number; pidieron: number }>(
     `with v as (select e.user_id, e.device, e.at from app_events e where e.name = 'ver_ficha' and e.ref = $1 and e.at > now() - make_interval(days => $2::int)
-              and e.day >= (now() at time zone 'America/New_York')::date - $2::int),
+              and e.day >= (now() - make_interval(days => $2::int + 2))::date) -- e.day solo elige la partición, con dos días de margen: decide e.at,
           d as (select distinct on (device) device, user_id from v where device is not null and user_id is not null order by device, at desc),
           p as (select coalesce(v.user_id, d.user_id) as uid, case when coalesce(v.user_id, d.user_id) is null then v.device end as dev, min(v.at) as desde
                   from v left join d on d.device = v.device where coalesce(v.user_id, v.device) is not null group by 1, 2)

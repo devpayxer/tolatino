@@ -3,17 +3,18 @@
    se enseña lo que ya se hizo y la persona decide si hace otro. */
 import { pedirLlave, verLlave } from "@/app/(app)/llave/acciones";
 import { conRed } from "./con-red";
+import { fechaEn } from "./zona";
 import type { ClaseLlave, Como, Hecho } from "./llave-servidor";
 
 type Bi = { es: string; en: string };
 export const YA_HECHO: Bi = { es: "Ya lo pediste. Mira lo que hiciste o toca «Hacer otro».", en: "You already placed it. See what you did or tap “Make another”." };
-const YA_EQUIPO = (h: Hecho): Bi => {
-  const f = (l: string) => new Date(h.cuando).toLocaleString(l, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  return { es: `Lo último que mandaste aquí sí quedó hecho (${f("es-US")}). Revísalo; si quieres hacer otro, toca otra vez.`, en: `The last one you sent here did go through (${f("en-US")}). Check it; to make another, tap again.` };
+const YA_EQUIPO = (h: Hecho, tz: string | null): Bi => {
+  const f = (es: boolean) => fechaEn(h.cuando, es, tz, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return { es: `Lo último que mandaste aquí sí quedó hecho (${f(true)}). Revísalo; si quieres hacer otro, toca otra vez.`, en: `The last one you sent here did go through (${f(false)}). Check it; to make another, tap again.` };
 };
 export type Llave = ReturnType<typeof llaveDe>;
 export function llaveDe(clase: ClaseLlave, sobre: string, alHecho: (h: Hecho) => void = () => undefined) {
-  const clave = { current: "" };
+  const clave = { current: "" }, tz = { current: null as string | null };
   let hecho: Hecho | null = null, ultima = "", avisado = false, cola: Promise<unknown> = Promise.resolve();
   // Una petición detrás de otra: quien llega con una en vuelo espera su resultado.
   const pedir = (como: () => Como | undefined): Promise<Bi | null> => {
@@ -22,7 +23,7 @@ export function llaveDe(clase: ClaseLlave, sobre: string, alHecho: (h: Hecho) =>
       if (x === undefined) return null;
       const r = await conRed(() => pedirLlave(clase, sobre, x), { repetible: true });
       if (!r.ok) return r.msg;
-      clave.current = r.clave ?? ""; hecho = r.hecho;
+      clave.current = r.clave ?? ""; hecho = r.hecho; tz.current = r.tz;
       if (!hecho) return null;
       alHecho(hecho);
       return YA_HECHO;
@@ -32,7 +33,7 @@ export function llaveDe(clase: ClaseLlave, sobre: string, alHecho: (h: Hecho) =>
   };
   const mostrar = () => { if (hecho) alHecho(hecho); return YA_HECHO; };
   const l = {
-    clave,
+    clave, tz,
     /** Antes de mandar (y al abrir): null si hay llave; si no, por qué no se manda. */
     lista: async (): Promise<Bi | null> => (await cola, hecho ? mostrar() : pedir(() => (clave.current || hecho ? undefined : null))),
     /** Un «no» definitivo, o cambió lo que se manda: el servidor da otra (o enseña lo que esta ya hizo). */
@@ -54,10 +55,10 @@ export function llaveDe(clase: ClaseLlave, sobre: string, alHecho: (h: Hecho) =>
     mandar: async <T extends { ok: boolean }, F>(fn: (clave: string) => Promise<T>, no: (m: Bi) => F, otraTrasNo = false): Promise<T | F> => {
       const falta = avisado ? await l.hacerOtro() : await l.lista(), h = hecho as Hecho | null;
       avisado = !!falta && !!h;
-      if (falta) return no(h ? YA_EQUIPO(h) : falta);
+      if (falta) return no(h ? YA_EQUIPO(h, tz.current) : falta);
       const r = await fn(clave.current);
       // Un «no» conserva la llave (el mismo toque sigue lo que quedó a medias); un «hecho» que ya se había enseñado no se dice como nuevo.
-      if (r.ok) { if (!(await l.contesto(r)) && hecho) { avisado = true; return no(YA_EQUIPO(hecho as Hecho)); } }
+      if (r.ok) { if (!(await l.contesto(r)) && hecho) { avisado = true; return no(YA_EQUIPO(hecho as Hecho, tz.current)); } }
       else if (otraTrasNo && !(r as { verificar?: unknown }).verificar) await l.otra();
       return r;
     },

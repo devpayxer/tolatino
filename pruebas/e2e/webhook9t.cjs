@@ -90,7 +90,7 @@ const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela':
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': {}, './devolucion-consulta': {} });
 Object.assign(alertas, cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar }, './devolucion-consulta': {}, './consulta-pasarela': {}, './revision-pasarela': {},
   './patrocinio': {}, './evt-liquidacion': {}, './cobro-fuera': {}, './suscripcion': {}, './renovar-retencion': {}, './cobros': cobros }));
-const DI = cargar('apps/web/lib/disputas.ts', { './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './fecha-local': cargar('apps/web/lib/fecha-local.ts') }), './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos });
+const DI = cargar('apps/web/lib/disputas.ts', { './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos });
 // cobros con un gancho ANTES de devolucionFallidaEnStripe (la real): para hacerla fallar o detenerla a mitad. Solo para las devoluciones de esta prueba.
 let gancho = null;
 const llamadas = new Map();

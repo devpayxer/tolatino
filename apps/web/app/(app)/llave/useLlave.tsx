@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { llaveDe, type Llave } from "@/lib/llave-pantalla";
 import type { ClaseLlave, Hecho } from "@/lib/llave-servidor";
+import { fechaEn } from "@/lib/zona";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button } = UI as unknown as Record<"Button", ComponentType<any>>;
@@ -31,7 +32,7 @@ export function useLlave(clase: ClaseLlave, sobre: string, es: boolean, activa: 
     alSeguir?.(!!ver);
     if (ver) router.push(ver);
   };
-  const cuando = hecho ? new Date(hecho.cuando).toLocaleString(es ? "es-US" : "en-US", { weekday: "long", hour: "numeric", minute: "2-digit" }) : "";
+  const cuando = hecho ? fechaEn(hecho.cuando, es, l.tz.current, { weekday: "long", hour: "numeric", minute: "2-digit" }) : "";
   const hoja = hecho ? (
     <Hoja titulo={E2("Ya lo pediste", "You already placed it")} label="Ya lo pediste" onClose={() => setHecho(null)} es={es}>
       <p className="mt-3 text-pretty text-[13.5px] font-medium leading-[1.5] text-ink/70">

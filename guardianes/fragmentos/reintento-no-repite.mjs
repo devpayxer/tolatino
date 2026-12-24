@@ -102,7 +102,7 @@ ORDEN.push(
   [`${L}envios.ts`, ["llaveCambiada(c, userId,", "if (await llaveHecha(c, userId, clave))", "pasarela.retener("], "aceptarPrecio", YA_HECHA],
   [`${L}evento-privado.ts`, ["llaveCambiada(c, userId,", "if (await llaveHecha(c, userId, clave))", "pasarela.retener("], "aceptarEvp", YA_HECHA],
   [`${L}rentas.ts`, ["const a = await tx(async (c) => {", "'cobro-fuera:renta:'", 'llaveCambiada(c, userId, String(clave), "renta_dia", numero)', "return CF.anotarCobro(", "}, c); })"], "rentaCliente", "«un día más» no mira la llave en la transacción que anota el cobro"],
-  [`${L}llave-pantalla.ts`, ["if (r.ok) { if (!(await l.contesto(r)) && hecho) { avisado = true; return no(YA_EQUIPO(hecho as Hecho)); } }"], null, "la hoja dice «listo» por algo que ya se había enseñado"],
+  [`${L}llave-pantalla.ts`, ["if (r.ok) { if (!(await l.contesto(r)) && hecho) { avisado = true; return no(YA_EQUIPO(hecho as Hecho, tz.current)); } }"], null, "la hoja dice «listo» por algo que ya se había enseñado"],
 );
 
 export function reintentoNoRepite({ existsSync, falla, sinComent, codigo }) {
@@ -127,7 +127,7 @@ export function reintentoNoRepite({ existsSync, falla, sinComent, codigo }) {
   pide("&& !(await conElBanco(c, persona, como.no)))", "darLlave: con el banco verificando un cobro de esa llave, no se cambia");
   pide("where user_id = $1::uuid and status in ('pendiente', 'verificada') and position(lower($2::text) in lower(base_idem)) > 0", "darLlave: con el banco verificando un cobro de esa llave, no se cambia");
   pide('qAcceso({ sistema: "purga-llaves" }', "la llave se lee y se escribe declarando a su persona; la purga, como sistema");
-  pide("if (await enPie(c, persona, h)) return { ok: true, clave: null, hecho:", "darLlave: con lo último hecho y sin ver no da llave, enseña lo que se hizo");
+  pide("if (await enPie(c, persona, h)) return { ok: true, tz, clave: null, hecho:", "darLlave: con lo último hecho y sin ver no da llave, enseña lo que se hizo");
   pide("and kind = $2 and subject = $3 for update`, [...D, como.no])", "darLlave: antes de cambiar la llave espera a quien la tenga en uso");
   for (const [k, miran, cierran] of MOTORES) {
     const f = `${L}${k}.ts`, t = lee(f) ?? "";

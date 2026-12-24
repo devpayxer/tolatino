@@ -31,6 +31,8 @@ const TANDA = 200;
 
 type Cambio = { fuente: "fee" | "margen"; id: string; kinds: string[]; ciudad: string | null; antes: number; despues: number; desde: string; desdeEn: string };
 
+/* El día en que cambia una comisión es de To'Latino, el mismo para todos los negocios: el aviso, su anulación y la auditoría dicen la misma fecha. */
+export const diaComision = (col: "effective_from" | "r.effective_from" | "r.voided_from", formato: string) => `to_char(${col} at time zone 'America/New_York', '${formato}')`;
 /* Los cambios de comisión programados (todavía no rigen) y sin anular, de los últimos 31 días. */
 async function programados(soloId?: { fuente: "fee" | "margen"; id: string }): Promise<Cambio[]> {
   const out: Cambio[] = [];
@@ -38,7 +40,7 @@ async function programados(soloId?: { fuente: "fee" | "margen"; id: string }): P
     const F = (await db().query<{ id: string; kind: string; bp: number; antes: number; desde: string; desde_en: string }>(
       `select r.id::text, r.kind, r.rate_bp as bp,
               coalesce((select p.rate_bp from fee_rules p where p.kind = r.kind and p.effective_from < r.effective_from and p.voided_at is null and p.id <> r.id order by p.effective_from desc, p.id desc limit 1), 0) as antes,
-              to_char(r.effective_from at time zone 'America/New_York', 'DD/MM/YYYY') as desde, to_char(r.effective_from at time zone 'America/New_York', 'MM/DD/YYYY') as desde_en
+              ${diaComision("r.effective_from", "DD/MM/YYYY")} as desde, ${diaComision("r.effective_from", "MM/DD/YYYY")} as desde_en
          from fee_rules r where r.effective_from > now() and r.voided_at is null and r.created_at > now() - interval '31 days' and ($1::bigint is null or r.id = $1::bigint)
         order by r.id limit 50`, [soloId?.fuente === "fee" ? soloId.id : null])).rows;
     for (const r of F) if (r.bp !== r.antes && OPS[r.kind]) out.push({ fuente: "fee", id: r.id, kinds: [r.kind], ciudad: null, antes: r.antes, despues: r.bp, desde: r.desde, desdeEn: r.desde_en });
@@ -106,7 +108,7 @@ export async function avisarComisionesAnuladas(soloId?: string): Promise<number>
   const { avisarNegocio } = await import("./avisos");
   let n = 0;
   const L = (await db().query<{ id: string; kind: string; sigue: number; desde: string; desde_en: string }>(
-    `select r.id::text, r.kind, to_char(r.voided_from at time zone 'America/New_York', 'DD/MM/YYYY') as desde, to_char(r.voided_from at time zone 'America/New_York', 'MM/DD/YYYY') as desde_en,
+    `select r.id::text, r.kind, ${diaComision("r.voided_from", "DD/MM/YYYY")} as desde, ${diaComision("r.voided_from", "MM/DD/YYYY")} as desde_en,
             coalesce((select p.rate_bp from fee_rules p where p.kind = r.kind and p.effective_from <= now() and p.voided_at is null order by p.effective_from desc, p.id desc limit 1), 0) as sigue
        from fee_rules r where r.voided_at > now() - interval '31 days' and ($1::bigint is null or r.id = $1::bigint) order by r.id limit 50`, [soloId ?? null])).rows;
   for (const x of L) {

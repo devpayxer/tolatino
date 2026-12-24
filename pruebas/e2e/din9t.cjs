@@ -285,7 +285,7 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
 
   console.log('4 · Disputas');
   const PD = completarPasarela({ ...P, disputaAceptar: async () => true, disputaResponder: async () => true, subirEvidencia: async () => ({ ok: true, id: `file_fake_${crypto.randomBytes(3).toString('hex')}` }) }, D);
-  const DI = cargar('apps/web/lib/disputas.ts', { './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './fecha-local': cargar('apps/web/lib/fecha-local.ts') }), './db': D, './pagos/pasarela': { pasarela: PD }, './avisos': avisos, './pdf-simple': cargar('apps/web/lib/pdf-simple.ts'), './medios': { mediosListos: () => false } });
+  const DI = cargar('apps/web/lib/disputas.ts', { './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': D, './pagos/pasarela': { pasarela: PD }, './avisos': avisos, './pdf-simple': cargar('apps/web/lib/pdf-simple.ts'), './medios': { mediosListos: () => false } });
   async function disputa() {
     const c = await cobro(X);
     return { ...c, d: (await q1(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status) values ($1, $2::bigint, $3::bigint, $4, 'hzl', 5000, 'general', 'needs_response') returning id::text`, [`dp_fake_${c.num}`, c.p, c.op, X.b])).id };

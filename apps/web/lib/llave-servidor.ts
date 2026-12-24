@@ -23,7 +23,8 @@ const VER = {
 } as const;
 export type ClaseLlave = keyof typeof VER;
 export type Hecho = { numero: string | null; cuando: string; ver: string | null };
-export type Dada = { ok: true; clave: string; hecho: null } | { ok: true; clave: null; hecho: Hecho } | { ok: false; msg: Bi };
+/* tz: la zona de quien pide, para decirle a qué hora lo hizo. */
+export type Dada = { ok: true; tz: string; clave: string; hecho: null } | { ok: true; tz: string; clave: null; hecho: Hecho } | { ok: false; msg: Bi };
 /* no: la llave que se deja (la respuesta fue un «no», o cambió lo que se manda) · otro: la persona ya vio lo que hizo y quiere hacer otro. */
 export type Como = { no?: string; otro?: true } | null;
 
@@ -48,6 +49,7 @@ export async function darLlave(persona: string, clase: string, sobre: string, co
   const k = clase as ClaseLlave, D = [persona, k, sobre];
   return tx(async (c): Promise<Dada> => {
     await ponerAcceso(c, { usuario: persona });
+    const tz = (await c.query<{ tz: string }>(`select zona_persona($1::uuid) as tz`, [persona])).rows[0]!.tz;
     if (como?.no) {
       // Espera a quien la tenga en uso: si la operación entró, abajo se enseña; si no, esta llave ya no sirve en ningún motor.
       const v = (await c.query<{ st: string }>(`select status as st from action_keys where id = $4::uuid and user_id = $1::uuid and kind = $2 and subject = $3 for update`, [...D, como.no])).rows[0];
@@ -59,16 +61,16 @@ export async function darLlave(persona: string, clase: string, sobre: string, co
         order by closed_at desc limit 20`, [...D, VER_DIAS])).rows;
     for (const h of H) {
       const ver = VER[k];
-      if (await enPie(c, persona, h)) return { ok: true, clave: null, hecho: { numero: h.numero, cuando: new Date(h.cuando).toISOString(), ver: ver && h.numero ? ver + encodeURIComponent(h.numero) : null } };
+      if (await enPie(c, persona, h)) return { ok: true, tz, clave: null, hecho: { numero: h.numero, cuando: new Date(h.cuando).toISOString(), ver: ver && h.numero ? ver + encodeURIComponent(h.numero) : null } };
       await c.query(`update action_keys set seen_at = now() where id = $1::uuid and seen_at is null`, [h.id]);
     }
     const abierta = async () => (await c.query<{ id: string }>(`select id::text from action_keys where user_id = $1::uuid and kind = $2 and subject = $3 and status = 'open'`, D)).rows[0]?.id;
     const ya = await abierta();
-    if (ya) return { ok: true, clave: ya, hecho: null };
+    if (ya) return { ok: true, tz, clave: ya, hecho: null };
     if ((await c.query(`select 1 from action_keys where user_id = $1::uuid and opened_at > now() - interval '1 day' limit $2`, [persona, TOPE_DIA])).rowCount === TOPE_DIA)
       return { ok: false, msg: { es: "Demasiados intentos hoy. Vuelve a intentarlo mañana.", en: "Too many attempts today. Try again tomorrow." } };
     const nueva = (await c.query<{ id: string }>(`insert into action_keys (user_id, kind, subject) values ($1::uuid, $2, $3) on conflict (user_id, kind, subject) where status = 'open' do nothing returning id::text`, D)).rows[0]?.id ?? (await abierta());
-    return nueva ? { ok: true, clave: nueva, hecho: null } : { ok: false, msg: LLAVE_CAMBIO };
+    return nueva ? { ok: true, tz, clave: nueva, hecho: null } : { ok: false, msg: LLAVE_CAMBIO };
   });
 }
 

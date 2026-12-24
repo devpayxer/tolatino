@@ -31,7 +31,7 @@ casos.push([L + 'comision-anular.ts', ", voided_from = effective_from, effective
   [L + 'comision-anular.ts', 'if (f.ya) return POR_REGIR();', '', 'fuera de orden «if (f.ya) return'],
   [M, "or new.effective_from is distinct from 'infinity'::timestamptz ", '', 'solo se anula una vez y antes de regir'],
   [M, "if old.effective_from <= clock_timestamp() + interval '1 minute' then", 'if false then', 'solo se anula una vez y antes de regir'],
-  [L + 'comision-aviso.ts', "to_char(r.voided_from at time zone 'America/New_York', 'DD/MM/YYYY')", "to_char(r.effective_from at time zone 'America/New_York', 'DD/MM/YYYY')", 'dice la fecha original']);
+  [L + 'comision-aviso.ts', 'diaComision("r.voided_from", "DD/MM/YYYY")', 'diaComision("r.effective_from", "DD/MM/YYYY")', 'dice la fecha original']);
 let bien = 0;
 for (const [f, a, b, msg] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'), n = orig.split(a).length - 1;
