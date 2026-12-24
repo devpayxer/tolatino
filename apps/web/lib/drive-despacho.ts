@@ -1,8 +1,9 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { qAcceso } from "./acceso-db";
 import { db, tx } from "./db";
-import { anotarAceptada, cerrarDrive, ejecutarRecobrosDrive, reintentarRecobrosDrive } from "./drive-dinero";
-import { dentroDelTope as cubreElTope, type Cierre } from "./drive-dinero-calculo";
+import { anotarAceptada, cerrarDrive, ejecutarRecobrosDrive, reintentarRecobrosDrive, anotarAbsorbidoAyuda } from "./drive-dinero";
+import { CULPA_DE, type Culpa, dentroDelTope as cubreElTope, type Cierre } from "./drive-dinero-calculo";
 import {
   aceptarDrive, altaTiendaDrive, cancelarDrive, cotizarDrive, cotizacionVigente, cuentaDrive, ESPERA_MS, INTENTOS, leerEntregaDrive, modoDrive, type DireccionDrive, type EntregaDrive, type EstadoDrive,
   type FalloDrive, type PedidoDrive,
@@ -595,16 +596,24 @@ async function avisarCamino(numero: string, merc: boolean) {
    lo termina aquí. Sin esto el pedido quedaba «en camino», cerrarDrive decía «sin cobro» 7 días y la retención se soltaba sin cobrar. */
 const aSoporteTrasRecoger = (entrega: string) => db().query(
   `update drive_deliveries set support_at = coalesce(support_at, now()), support_reason = coalesce(support_reason, 'cancelada_tras_recoger') where id = $1::bigint`, [entrega]);
+async function terminarDecidida(entrega: string, negocio: string, kind: string, cierre: Culpa): Promise<void> {
+  if (kind === "market_order") await (await import("./mercado")).repararMercado(negocio).catch(() => undefined);
+  const a = (await db().query<{ quien: string | null; motivo: string | null }>(
+    `select actor_id as quien, reason as motivo from audit_entries where action = 'drive.decidir' and target_kind = 'drive_delivery' and target_id = $1 order by at desc limit 1`, [entrega])).rows[0];
+  await cerrarDrive({ entrega, cierre, cobroDoorDash: 0, actorId: a?.quien ?? null, motivo: a?.motivo ?? `DoorDash: ${cierre}` }).catch(() => undefined);
+}
 async function cerrarSiFalta(entrega: string): Promise<void> {
-  const d = (await db().query<{ status: string; cancelled_by: string | null; aceptada: boolean; recogida: boolean; soporte: boolean; cerrada: boolean; op: string; kind: string }>(
+  const d = (await db().query<{ status: string; cancelled_by: string | null; aceptada: boolean; recogida: boolean; soporte: boolean; cerrada: boolean; op: string; kind: string; detalle: string | null; negocio: string }>(
     `select d.status, d.cancelled_by, d.accepted_at is not null as aceptada, d.picked_up_at is not null as recogida, d.support_at is not null as soporte, exists (select 1 from drive_closures k where k.delivery_id = d.id) as cerrada,
-            d.operation_id::text as op, o.kind
+            d.operation_id::text as op, o.kind, o.status_detail as detalle, d.business_id as negocio
        from drive_deliveries d join operations o on o.id = d.operation_id where d.id = $1::bigint`, [entrega])).rows[0];
   if (d && d.kind === "market_order" && (d.status === "delivered" || d.status === "returned")) {
     const M = await import("./mercado");
     if (d.status === "returned") await M.devueltoPorDoorDash(d.op).catch(() => undefined);
     else if (await M.entregadoPorDoorDash(d.op).catch(() => false)) await (await import("./avisos")).avisarEntregado(d.op).catch(() => undefined);
   }
+  // 23 dic (doordash-culpas, regla 6) · Lo que el equipo ya decidió se termina con ESA decisión, también en soporte: el cobro del mercado y el cierre (o su devolución, si no se pidió).
+  if (d && d.aceptada && CULPA_DE[d.detalle ?? ""]) { await terminarDecidida(entrega, d.negocio, d.kind, CULPA_DE[d.detalle!]!); return; }
   if (!d || d.cerrada || !d.aceptada || d.soporte) return;
   // Cancelada DESPUÉS de recoger: nunca se cierra sola. Si el proceso cayó antes de pasarla a soporte (efectos), pasa aquí.
   if (d.status === "cancelled" && d.recogida) { await aSoporteTrasRecoger(entrega); return; }
@@ -721,7 +730,16 @@ export async function barridoDrive(): Promise<number> {
   const C = (await db().query<{ id: string }>(
     `select d.id::text from drive_deliveries d where d.status in ('delivered', 'returned', 'cancelled') and d.accepted_at is not null and d.support_at is null
         and not exists (select 1 from drive_closures k where k.delivery_id = d.id) and d.updated_at > now() - interval '7 days' order by d.id limit 50`)).rows;
-  for (const x of C) { await cerrarSiFalta(x.id).catch(() => undefined); n++; }
+  // 3b · Lo decidido por el equipo que quedó a medias: sin cierre, o con el cierre y su devolución sin pedir (una que Stripe dio por fallida cuenta como pedida: esa la ve el equipo de
+  //      dinero). Y lo que Ayuda devolvió por culpa de DoorDash sin su nota en el libro.
+  const M = (await qAcceso<{ id: string }>({ sistema: "drive" },
+    `select d.id::text from drive_deliveries d join operations o on o.id = d.operation_id left join drive_closures k on k.delivery_id = d.id
+      where d.status in ('returned', 'cancelled') and d.picked_up_at is not null and o.done_at > now() - interval '30 days' and o.status = 'done' and o.status_detail in ('dd_perdido', 'dd_cliente')
+        and o.updated_at < now() - interval '1 minute' and d.id = (select max(x.id) from drive_deliveries x where x.operation_id = d.operation_id)
+        and (k.delivery_id is null or k.customer_refund_cents > coalesce((select sum(r.amount_cents) from payments p join refunds r on r.payment_id = p.id
+                where p.operation_id = d.operation_id and split_part(r.idem_key, '~fallida-', 1) = 'drive-dev-' || d.id || '-p' || p.id), 0)) order by d.id limit 50`)).rows;
+  for (const x of [...C, ...M]) { await cerrarSiFalta(x.id).catch(() => undefined); n++; }
+  n += await anotarAbsorbidoAyuda().catch(() => 0);
   // 4 · Los que tocan DoorDash: «always» listos y «fallback» sin oferta sola pasada la espera de la ciudad; sin repartidor, sin Drive vivo, sin «nadie».
   //     Revisión 5 (F) · Ni uno cuya entrega canceló el NEGOCIO (cancelled_by = 'business'): el negocio no quiso DoorDash; el pedido queda en su panel.
   const D = (await db().query<{ id: string; modo: string }>(
