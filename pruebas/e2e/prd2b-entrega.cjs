@@ -142,7 +142,7 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     const me = (await REP.misEntregas(G.u))[0];
     ok(me?.calle === CALLE && me.pidePrueba && me.entrega.drop === 'mano' && me.llega && (await activos(G)) === 1 && !JSON.stringify(me).includes(SECRETO) && (await REP.misEntregas(P.u)).length === 0, 'quien lo lleva ve la dirección, en la mano y con prueba; nunca lo personalizado', me);
     // COM-11 · Si es para hoy, solo la franja; si el cliente aceptó otra hora de mañana, también el día.
-    const enc0 = me.encargo, hoyY = (await q1(`select (now() at time zone '${TZ}')::date::text as h, ((scheduled_at + make_interval(mins => extra_min)) at time zone '${TZ}')::date::text as d from operations where number = $1`, [a.numero]));
+    const enc0 = me.encargo, hoyY = (await q1(`select (now() at time zone '${TZ}')::date::text as h, (scheduled_at at time zone '${TZ}')::date::text as d from operations where number = $1`, [a.numero]));
     ok(enc0 && (hoyY.h === hoyY.d ? enc0.dia === null && mo[0].encargo?.dia === null : !!enc0.dia), 'la oferta y el pedido llevan su franja, y el día solo si no es hoy', [enc0, mo[0].encargo, hoyY]);
     await q(`insert into operation_delays (operation_id, business_id, city_id, new_at, proposed_at, proposed_by, accepted_at, times) select id, business_id, city_id, now() + interval '1 day', now(), $2::uuid, now(), 1 from operations where number = $1`, [a.numero, DU]);
     const meD = (await REP.misEntregas(G.u))[0]; ok(!!meD.encargo.dia?.es && !!meD.encargo.dia?.en, 'pasó a mañana: el repartidor ve el día en su pedido', meD.encargo);

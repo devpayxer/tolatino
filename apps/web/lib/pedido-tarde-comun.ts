@@ -118,7 +118,7 @@ export const FRANJA_NUEVA_SQL = `(select td.new_at - interval '${FRANJA_MIN} min
 /* Lo que el repartidor tiene que saber de un encargo: a qué hora empieza su franja y, si no es hoy, qué día («HH:MM» o «AAAA-MM-DD HH:MM»; null: no es un encargo). Un encargo que
    pasó a mañana dice su día en la oferta, en el pedido y en el aviso: sin él, quien lo lleva saldría hoy (COM-11). */
 export const FRANJA_REP_SQL = `(select case when tx.t::date <> (now() at time zone tx.z)::date then to_char(tx.t, 'YYYY-MM-DD HH24:MI') else to_char(tx.t, 'HH24:MI') end
-  from (select coalesce(${FRANJA_NUEVA_SQL}, o.scheduled_at + make_interval(mins => o.extra_min)) at time zone tz.timezone as t, tz.timezone as z from cities tz where tz.id = o.city_id) tx
+  from (select coalesce(${FRANJA_NUEVA_SQL}, o.scheduled_at) at time zone tz.timezone as t, tz.timezone as z from cities tz where tz.id = o.city_id) tx
   where exists (select 1 from operation_encargos te where te.operation_id = o.id))`;
 export type FranjaRep = { hora: string; dia: Bi | null };
 export const franjaRep = (x: string | null | undefined): FranjaRep | null => { if (!x) return null; const [a = "", b] = x.split(" "); return b ? { hora: b, dia: diaTexto(a) } : { hora: a, dia: null }; };
