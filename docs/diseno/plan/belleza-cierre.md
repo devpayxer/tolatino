@@ -4,7 +4,12 @@ Encargo de la coordinación, 24 dic. Hallazgos: `revision-belleza.md` (BEL-1 a 6
 Vale para toda categoría con citas, no solo Belleza. Lo de dinero va aparte, como «Seguridad · S-104 y S-105». Lo que no está aquí queda en LAUNCH con su número.
 
 ## Con quién se comparó (BU)
-Lo de CIT-3 (Fresha y Booksy). Queda por comprobar en el encargo de cada pieza cómo pasan una cita a otra persona y cómo piden la dirección a domicilio; sin eso la pieza no se da por hecha.
+Páginas públicas de ayuda, 24 dic.
+- **Quien se va del equipo.** Fresha: antes de archivar a alguien hay que cancelar o pasar sus citas futuras, y el sistema lo pide; quitarle los turnos corta lo nuevo. Se toma igual: lo nuevo se corta al momento y no sale del equipo hasta decidir.
+  Fresha solo mueve sola la cita de «cualquiera del equipo»; la que pidió a esa persona, no. Se toma: nunca se cambia sola.
+- **«No llegó».** Fresha: se deshace desde la cita, y el negocio elige si devuelve o se queda el depósito. Booksy: el depósito se cobra al reservar y el negocio decide si aplica o perdona el cargo. Se toma deshacer.
+  En ninguna de las dos páginas se encontró que la persona pueda contestar; aquí sí («Sí fui», 24 h), y mientras tanto el depósito no se da por ganado.
+- **A domicilio:** está en la pieza C.
 
 ## Pieza A · «¿Hay algo vivo?», en un solo sitio
 Cambia CIT-3 (precisión de la coordinación, 24 dic): **lo nuevo se corta al momento y lo que ya existe obliga a decidir.**
