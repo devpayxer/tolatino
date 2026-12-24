@@ -40,7 +40,7 @@ const propone = (num, side, p) => sql(`insert into change_proposals (operation_i
     const eli = X.miembro(n, 'Eli', { wk: Array.from({ length: 7 }, () => ({ on: true, a: 540, b: 780 })) }), suya = X.cita(n, cli, '', { d: 6, h: 15 }, { con: eli });
     y = await esta(n, suya); ok(!!y, 'quien tiene su propio horario (9 a 1) se mide con el suyo, no con el del negocio'); sql(`update operations set status = 'cancelled' where number = '${suya}'`);
     sql(`update businesses set closed_on = (now() at time zone '${TZ}')::date where id = '${n}'`); ok((await fuera(n)).length === 0, '«Cerrar por hoy» no toca los demás días'); sql(`update businesses set closed_on = null where id = '${n}'`);
-    sql(`update businesses set temp_closed_until = now() + interval '3 days 12 hours' where id = '${n}'`); ok((await fuera(n)).length === 3, 'el cierre temporal de To’Latino también las deja fuera'); sql(`update businesses set temp_closed_until = null where id = '${n}'`);
+    sql(`update businesses set temp_closed_until = ((now() at time zone '${TZ}')::date + 3 + time '12:00') at time zone '${TZ}' where id = '${n}'`); ok((await fuera(n)).length === 3, 'el cierre temporal de To’Latino también las deja fuera'); sql(`update businesses set temp_closed_until = null where id = '${n}'`);
 
     console.log('Guardar mirando');
     const poner = () => F.guardarMirando(n, (c) => c.query(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges) values ($1, 'own', $2::date, $2::date, true, '[]'::jsonb)`, [n, D(3)]));

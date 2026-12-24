@@ -138,6 +138,8 @@ export const RESERVADA_SQL = `(h.reason in ('ver', 'mudar', 'inseguro', 'cuidado
    respuesta, si nadie la siguió). La de un reporte de seguridad, nunca. Las demás ayudas, como siempre. Con alias h = help_requests. La usan la ruta de la foto y el detalle del panel. */
 export const FOTO_AYUDA_NEGOCIO = `not ${RESERVADA_SQL} and (not exists (select 1 from operation_encargos ec join operations oc on oc.id = ec.operation_id where ec.operation_id = h.operation_id and oc.kind = 'order')
   or coalesce(h.resolved_at, case when h.status = 'answered' then h.reply_at end, now()) > now() - interval '30 days')`;
+/* La foto del lugar de una urgencia que se cayó: se ve mientras sale en su lista (lib/urgencia-reclamo.ts); con un caso abierto de esa visita, por el caso. */
+const FOTO_LUGAR = `(t.fell_why = 'not_there' and t.fell_at > now() - interval '7 days')`;
 const LADOS = `
   m as (select x.id, x.owner_kind, x.uploaded_by, x.var_widths, case when x.owner_id ~ '^[0-9]{1,18}$' then x.owner_id::bigint end as nid
           from media x where x.id = $1::uuid and x.private and x.status = 'visible' and x.purged_at is null and x.url = '/api/medios/privada/' || $1::text),
@@ -148,7 +150,7 @@ const LADOS = `
     union all select o.user_id, o.business_id, o.id from m join estimate_lines e on m.owner_kind = 'estimate_line' and e.id = m.nid join operations o on o.id = e.operation_id
     union all select h.user_id, case when ${FOTO_AYUDA_NEGOCIO} then h.business_id end, h.operation_id from m join help_requests h on m.owner_kind = 'help' and h.id = m.nid
     union all select r.user_id, r.business_id, r.operation_id from m join rentals r on m.owner_kind = 'user' and (r.damage_photo = m.id or r.said_photo = m.id)
-    union all select null::uuid, t.business_id, t.fell_op from m join request_targets t on m.owner_kind = 'user' and t.reply_photo = m.id
+    union all select null::uuid, case when ${FOTO_LUGAR} then t.business_id end, t.fell_op from m join request_targets t on m.owner_kind = 'user' and t.reply_photo = m.id
     union all select r.user_id, null::text, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid
     union all select null::uuid, t.business_id, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid join request_targets t on t.request_id = r.id
       where ${DESTINO_VIVO})`;
@@ -180,7 +182,7 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
     ? { ok: true, por: "equipo", ...base, caso: { cola: "cot", ciudad: S.ciudad, kind: "service_request", ref: S.ref, salud: false }, staff: e.id }
     : { ok: false };
   // 24 dic · La foto del lugar con la que un negocio contesta «no había nadie» (request_targets.reply_photo): la ve el equipo de Colas de esa ciudad.
-  const P = (await q.query<{ ref: string; ciudad: string }>(`select r.id::text as ref, r.city_id as ciudad from request_targets t join service_requests r on r.id = t.request_id where t.reply_photo = $1::uuid`, [id])).rows[0];
+  const P = (await q.query<{ ref: string; ciudad: string }>(`select r.id::text as ref, r.city_id as ciudad from request_targets t join service_requests r on r.id = t.request_id where t.reply_photo = $1::uuid and ${FOTO_LUGAR} and not (t.business_id = any(sus_negocios($2::uuid)))`, [id, e.id])).rows[0];
   if (P) return !e.ciudades.length || e.ciudades.includes(P.ciudad)
     ? { ok: true, por: "equipo", ...base, caso: { cola: "cot", ciudad: P.ciudad, kind: "service_request", ref: P.ref, salud: false }, staff: e.id }
     : { ok: false };

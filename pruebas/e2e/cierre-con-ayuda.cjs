@@ -100,6 +100,8 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
         ok(A.length === 1 && p === 'released' && A[0].endsWith(es ? ' No se cobró nada: la retención de $50 se suelta de tu tarjeta.' : ' Nothing was charged: the $50 hold comes off your card.'), `${tpl}: «${A[0]}»`);
       }
       x = await visita(n, cli, rubro, { persona: true }); await db.query(`update operations set status_detail = null, pay_status = 'held' where id = $1::bigint`, [x.id]); await db.query(`update payments set status = 'held', captured_at = null where operation_id = $1::bigint`, [x.id]); await db.query(`update sim_intents set status = 'requires_capture', captured_cents = 0 where id = 'pi_sim_ca_deposit_' || $1`, [x.id]);
+      // KC · Se cierra sola después de las dos preguntas y pasado el plazo que se les dijo.
+      await db.query(`update operations set details = details || jsonb_build_object('sm', jsonb_build_object('p1', now() - interval '2 days', 'p2', now() - interval '1 day', 'hasta', now() - interval '1 minute', 'v', 1)) where id = $1::bigint`, [x.id]);
       await sola(x); const Z = (await avisos(x, 'cita_sinmarcar'))[0]; ok(/Se soltó la retención de \$50 de tu tarjeta/.test(Z), `nadie la marcó: dice lo que se soltó («${Z}»)`);
       x = await visita(n, eng, rubro); await ayuda(n, eng, x, 'answered', { dec: 'alt', oferta: 8000, hace: 60 }); await sola(x); const E = (await avisos(x, 'cita_cierra_ayuda'))[0];
       ok(/closes on its own\. They offered \$80 off/.test(E) && /charges \$150 to your card/.test(E) && !/ se | tu /.test(E), `en inglés («${E}»)`);

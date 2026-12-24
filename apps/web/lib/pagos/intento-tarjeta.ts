@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "../db";
+import { qAcceso } from "../acceso-db";
 import type { Consulta, Retencion } from "./pasarela";
 
 /* ADM-50 (24 dic, 1143) · La llave de cada intento de pagar con tarjeta con la persona en la app. Stripe contesta lo mismo a la misma llave durante 24 h: un «no» del banco se repetía
@@ -29,14 +30,19 @@ const CERRADO = new Set(["no", "soltado"]);
 const HORAS_LLAVE = 23; // Stripe recuerda la llave un día: pasado eso no se manda otra vez sin preguntar antes
 type Abierto = { id: string; pm: string; st: string; hace: number };
 
-/* ¿Qué pasó con un intento que nadie contestó? Rechazado o nunca llegó → «no»; retenido → se suelta. Falso: todavía no se sabe. */
+const conCompra = async (L: string[]): Promise<string | null> => (await qAcceso<{ pi: string }>({ sistema: "cobros" },
+  `select stripe_payment_intent as pi from payments where stripe_payment_intent = any($1::text[]) union all select pi from sponsorship_payments where pi = any($1::text[]) limit 1`, [L])).rows[0]?.pi ?? null;
+
+/* ¿Qué pasó con un intento que nadie contestó? Rechazado o nunca llegó → «no»; retenido → se suelta, salvo el que ya respalda una compra. Falso: todavía no se sabe. */
 async function resolver(o: Abierto, persona: string, m: Mirar): Promise<boolean> {
   if (o.st === "enviado" && o.hace < EN_VUELO_S) return false;
   const q = await m.buscar(`card_attempts:${o.id}`, o.pm);
   if (!q.ok) return false;
   const L = "varios" in q ? q.varios : q.hallado ? [q.hallado] : [];
   if (!L.length && !m.simulada(o.pm) && o.hace < BUSQUEDA_S) return false;
-  const vivos = L.filter((h) => h.estado !== "fallido");
+  const vivos = L.filter((h) => h.estado !== "fallido"), compra = vivos.length ? await conCompra(vivos.map((h) => h.id)) : null;
+  // Ya respalda una compra (se guardó la compra y no la respuesta del intento): se anota como lo que es y no se toca.
+  if (compra) return !!(await db().query(`update card_attempts set status = 'retenido', payment_intent = $2 where id = $1::bigint and status not in ('no', 'soltado')`, [o.id, compra])).rowCount;
   for (const h of vivos) if (!(await m.soltar(h.id, { monto: h.centavos, persona }))) return false;
   await cerrar(o.id, vivos.length ? "soltado" : "no", L[0]?.id ?? null);
   return true;
@@ -55,8 +61,6 @@ export async function empezarIntento(x: Pago, llave: string, m: Mirar): Promise<
   for (const o of abiertos) if (!(await resolver(o, x.usuario!.id, m))) return espera;
   // La que ya respalda una compra no se toca: con `pago`, el grupo junta varias preguntas de la misma cita (dos «Algo más») y la primera ya tiene su cobro.
   // (4) Con otra tarjeta: lo que la anterior dejó retenido o verificándose se cancela antes. Quien llama tiene tomada la llave del envío: si hubiera compra, ya habría contestado con ella.
-  // El libro (payments) tiene RLS: sin declarar quién pide no se vería la compra y se soltaría su retención.
-  const { qAcceso } = await import("../acceso-db");
   const otras = (await qAcceso<{ id: string; pi: string | null; monto: number }>({ sistema: "cobros" },
     `select id::text, payment_intent as pi, amount_cents as monto from card_attempts where grp = $1 and user_id = $3::uuid and status in ('retenido', 'accion') and base_idem <> $2
         and not exists (select 1 from payments p where p.stripe_payment_intent = card_attempts.payment_intent) and not exists (select 1 from sponsorship_payments s where s.pi = card_attempts.payment_intent) order by card_attempts.id`, [grp, x.idem, x.usuario!.id])).rows;

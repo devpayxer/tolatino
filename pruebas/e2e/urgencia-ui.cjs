@@ -113,6 +113,8 @@ const TEL = { width: 390, height: 844 }, PC = { width: 1360, height: 900 };
           ok(!falta.length && !t.includes(H.secreto.toLowerCase()) && !t.includes(H.calle.toLowerCase()), `19-admin (${disp}, ${l})${falta.length ? ` · falta: ${falta.join(' | ')}` : ' · sin dirección ni cómo entrar'}`); }
       }
       sql(`update users set lang = 'es' where id = '${AU}'`);
+      const visto = await pide(ad); sql(`update request_targets set fell_at = fell_at - interval '8 days' where reply_photo::text = '${foto.split('/').pop()}'`); const luego = await pide(ad);
+      sql(`update request_targets set fell_at = fell_at + interval '8 days' where reply_photo::text = '${foto.split('/').pop()}'`); ok(visto === 200 && luego === 404, `la foto del lugar tiene el plazo de su lista (${visto}, ${luego})`);
       const corto = await llamar(ad, '/admin/colas/urgencias', 'admin/acciones-urgencias-adm.ts', 'urgenciaQuitarPausa', [H.a, 'no']);
       const q = await llamar(ad, '/admin/colas/urgencias', 'admin/acciones-urgencias-adm.ts', 'urgenciaQuitarPausa', [H.a, 'El camión se dañó: hay factura']);
       ok(corto.ok === false && q.ok === true && sql(`select count(*) from audit_entries where action = 'urgencias.quitar_pausa' and target_id = '${H.a}' and actor_id = '${AU}' and reason like 'El camión%'`) === '1', 'la quita con un motivo, que queda en el registro');
