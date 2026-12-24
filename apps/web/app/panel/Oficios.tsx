@@ -26,6 +26,7 @@ import { siVendePro } from "./pro-cta";
 
 import { cajaDinero, centavosDe, leerDinero, leerDolares, malEscrito, noSiMal, tecleo, textoDeCentavos, usd as money, type CambioPrecio } from "@/lib/dinero-comun";
 import { DEP_DESDE_MAX, depositoCita, montoDe } from "@/lib/monto";
+import { CON_DEPOSITO } from "@/lib/total-servicio";
 import { dosIdiomas, enGuardado } from "@/lib/dos-idiomas";
 import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA } from "@/lib/esp-etiquetas-comun";
 import { noche24 } from "./Urgencias";
@@ -444,7 +445,7 @@ export function citasOficioBloques(c: Ctx): Sec {
     // 23 dic (DS) · El depósito no paga la ida: si no se aprueba nada, vuelve completo.
     out.push({ type: "note", tone: "info", icon: "info", t: X.rubro === "auto" ? E2("Lo que sobre del depósito vuelve al cliente al cerrar. Si no aprueba nada, vuelve completo: para cobrar la revisión, ponle precio al diagnóstico.", "What is left of the deposit goes back to the client at closing. If they approve nothing, all of it goes back: to charge for the check, set a price on the diagnosis.")
       : E2("Lo que sobre del depósito vuelve al cliente al cerrar. Si no aprueba nada, vuelve completo: para cobrar la ida, pon un cargo de visita.", "What is left of the deposit goes back to the client at closing. If they approve nothing, all of it goes back: to charge for the trip, set a visit fee.") });
-    const KS = formas(c, X.rubro).filter(([k]) => (X.rubro === "auto" ? ["fijo", "diag", "lav", "goma", "insp"] : ["visita", "fijo", "hora", "area", "pres"]).includes(k));
+    const KS = formas(c, X.rubro).filter(([k]) => CON_DEPOSITO[X.rubro].includes(k));
     out.push({ type: "chips", k: E2("SOLO EN · VACÍO = EN TODOS", "ONLY ON · EMPTY = ALL"), items: KS.map(([k, l]) => ({ l, v: d.kinds.includes(k) ? "selected" : "filter", onClick: () => F.set({ kinds: d.kinds.includes(k) ? d.kinds.filter((x) => x !== k) : [...d.kinds, k] }) })) },
       { type: "rows", items: [{ icon: "dollar", t: E2("Más depósito en trabajos grandes", "Bigger deposit on big jobs"), s: d.big ? E2("Desde el precio que pongas, el depósito es otro.", "From the price you set, the deposit is different.") : E2("Apagado.", "Off."), tgOn: d.big, onTg: () => F.set({ big: !d.big }) }] });
     if (d.big) out.push(cajaDinero(E2, { k: E2("TRABAJO GRANDE · DESDE", "BIG JOB · FROM"), val: d.bigOver, cero: false, enteros: true, ph: "1000", onChange: (v) => F.set({ bigOver: v }) }), porQue("bigOver"),

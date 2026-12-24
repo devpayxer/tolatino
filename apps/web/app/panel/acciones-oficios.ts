@@ -11,7 +11,7 @@ import { espAplicar, especialidadesVivas, herramientaAplicar, limpiarOficio, rec
 import { perfilesDe, perfilesEncendidosDe, sinAbogado } from "@/lib/catalogo-sub";
 import { ETIQUETAS_EDITABLES } from "@/lib/esp-etiquetas-comun";
 import { puedeGratis } from "@/lib/oficios-texto";
-import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
+import { CON_DEPOSITO, GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
 import type { OpcionSvc } from "@/lib/servicios";
 import { PRES_NO_CAMBIA, SIN_OPCIONES, cambiosDeOpciones, llevaOpciones, opcionesDeOficio, presCobra } from "@/lib/opciones-svc";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -263,8 +263,8 @@ export async function citasOficioGuardar(negocio: string, p: CitasOficioIn, conf
     const pide = pideConfirmar([{ campo: "dep", nombre: { es: "Depósito", en: "Deposit" }, antes: dep ? era?.dep : null, ahora: dep }, { campo: "big", nombre: { es: "Depósito del trabajo grande", en: "Big job deposit" }, antes: big ? era?.big : null, ahora: big ?? 0 },
       { campo: "over", nombre: { es: "Desde qué precio es grande", en: "Price that makes it big" }, antes: big && bigOver ? era?.over : null, ahora: bigOver ?? 0 }, { campo: "min", nombre: { es: "Precio mínimo para pedir depósito", en: "Minimum price to ask for a deposit" }, antes: min ? era?.min : null, ahora: min ?? 0 }], confirmado);
     if (pide) return pide;
-    const K = cat === "NEG-AUTO" ? ["fijo", "diag", "lav", "goma", "insp"] : ["visita", "fijo", "hora", "area", "pres"];
-    const kinds = (Array.isArray(p?.kinds) ? p.kinds : []).map(String).filter((k) => K.includes(k));
+    const kinds = [...new Set((Array.isArray(p?.kinds) ? p.kinds : []).map(String))], K = CON_DEPOSITO[cat === "NEG-AUTO" ? "auto" : "hogar"];
+    if (!kinds.every((k) => K.includes(k))) return no("Elige de la lista en qué servicios pides depósito.", "Pick from the list which services ask for a deposit.");
     await c.query(`insert into booking_policies (business_id, auto_approve, response_min, deposit_cents, cancel_free_h, staff_pick, deposit_kinds, deposit_big_over_cents, deposit_big_cents, deposit_min_price_cents, updated_by, updated_at, expires_h)
                    values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), coalesce($12::int, 2))
                    on conflict (business_id) do update set auto_approve = $2, response_min = $3, deposit_cents = $4, cancel_free_h = $5, staff_pick = $6, deposit_kinds = $7, deposit_big_over_cents = $8,
