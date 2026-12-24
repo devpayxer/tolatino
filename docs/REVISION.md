@@ -42,6 +42,9 @@ Decidir un caso de Soporte avisa también al negocio, en sus dos idiomas, una so
 
 ## 23 dic · Niños y Deporte, pieza 1 (sin servir todavía)
 Una sola regla (puerta-insc) para la ficha, la página de inscribirse y el servidor; lo pedido a tiempo se contesta aunque la fecha límite haya pasado; la edad o el grado se comparan con el cupo; el cuidado en casa sale siempre por zona. Migración 1200; guardianes puertaInsc y cuidadoEnCasa; ayuda cupos-y-licencia y membresias-y-liga.
+## 23 dic · Herramienta de subir y dibujos de Noche
+- Herramienta de subir: mira lo servido en la dirección de salud del sandbox; antes esperaba sin reconocerlo nunca. Dirigida 51463727330 en verde, con una inestable: seg9w12j3.
+- Noche: sus seis familias ya tienen dibujo, de los que trae el paquete (la prueba cat-familias-icono lo cazó al juntar).
 
 ## 23 dic · TIE-0, piezas 1 y 2 (carril Tiendas; apagada; sin servir todavía)
 Lo agotado no se aparta ni se encarga; lo que solo se compra en la tienda se ve con su precio; días de cambio y fotos a la vista. El equipo devuelve por monto un apartado; no un plan de pagos ni un cobro con disputa del banco sin ganar. Un encargo devuelto entero deja de decirse pagado. Pendiente: «otra talla» no mira «Agotado», Guardados muestra lo agotado como disponible y la pantalla de apartar no avisa hasta enviar.
