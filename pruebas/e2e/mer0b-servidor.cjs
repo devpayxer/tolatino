@@ -179,6 +179,19 @@ const BLOQUES = [
     const t = await tarjeta(L); ok(t.paga === 0 && t.viva === 2200, 'el barrido no cobra ni suelta nada'); const c = await cancelaNeg(L); ok(c.ok && (await tarjeta(L)).viva === 0, 'el mercado lo cancela: se suelta todo', c);
     await TARDE.barrerMercadoSinCerrar(); const nota = await q1(`select n.action from money_alerts a join money_alert_notes n on n.alert_id = a.id where a.subject_id = $1 order by n.id desc limit 1`, [`abierto:${L.op}`]); ok(nota?.action === 'resuelta_sola', 'y la alerta se cierra sola', nota);
   }],
+  ['8 · Cambia de repartidor', async () => {
+    const m = await pedido(), rep = async (n) => { const u = await persona(n); return { u, id: (await q1(`insert into delivery_drivers (business_id, user_id, display_name, kind, status) values ($1, $2::uuid, $3, 'fixed', 'active') returning id::text`, [B, u, `${n} Mer0b`])).id }; };
+    const A = await rep('Ana'), Z = await rep('Zoe'), pon = (k, u, min) => q(`insert into operation_events (operation_id, kind, actor, actor_id, at) values ($1::bigint, $2, $3, $4, now() - make_interval(mins => $5::int))`, [m.op, k, 'member', u, min]);
+    const lleva = (r) => q(`update operations set mode = 'delivery', status_detail = 'listo', stage = 'ready', driver_id = $2::bigint where id = $1::bigint`, [m.op, r.id]);
+    const dice = (r, t) => q(`insert into delivery_messages (operation_id, city_id, driver_id, kind, body, sender) values ($1::bigint, 'hzl', $2::bigint, 'texto', $3, 'driver')`, [m.op, r.id, t]);
+    const mira = async () => [(await MER.vistaMercado(m.num, { userId: U })).reparto, (await MER.vistaMercado(m.num, { negocio: B })).reparto];
+    await lleva(A); await pon('driver_assigned', DUENA, 30); await pon('driver_started', A.u, 25); await pon('driver_arrived', A.u, 20); await dice(A, 'Ya casi llego');
+    let [c, p] = await mira(); ok(c.empezo && c.llego && p.empezo && p.llego && c.mensajes[0]?.de === 'Ana', 'la primera va por el pedido, llegó y firma su mensaje', [c, p]);
+    await lleva(Z); await pon('driver_assigned', DUENA, 10); [c, p] = await mira();
+    ok(c.rep.nombre === 'Zoe' && !c.empezo && !c.llego && !p.empezo && !p.llego, 'pasa a otra: lo que tocó la de antes no cuenta como suyo', [c, p]);
+    await dice(Z, 'Voy yo'); await pon('driver_started', Z.u, 5); [c, p] = await mira();
+    ok(c.empezo && !c.llego && c.mensajes.map((x) => x.de).join() === 'Ana,Zoe', 'y cada mensaje conserva la firma de quien lo escribió', c.mensajes);
+  }],
   ['7 · EBT solo en comida', async () => {
     const cl = async (k) => { await q(`update items set tax_class = $2, ebt = true where id = $1`, [ARROZ, k]); return (await q1(`select ebt from items where id = $1`, [ARROZ])).ebt; };
     ok(!(await cl('general')) && !(await cl('comida_preparada')) && (await cl('comida_casa')) && (await cl('bebida_azucarada')), 'la marca se quita sola en lo que no es comida para la casa ni bebida'); await q(`update items set tax_class = null, ebt = false where id = $1`, [ARROZ]);
@@ -195,10 +208,10 @@ async function limpiar() {
     for (const x of O) await c.query(`delete from sim_intents where id like 'pi_sim_merc-mas-' || $1 || '-%'`, [x]);
     await c.query(`delete from disputes where business_id = $1`, [B]); await c.query(`delete from payment_actions where business_id = $1`, [B]); await c.query(`delete from refunds where payment_id in ${pid}`, [O]);
     await c.query(`delete from media where uploaded_by = any($1::uuid[])`, [personas]);
-    for (const t of ['drive_deliveries', 'operation_drive_splits', 'change_proposals', 'payments', 'order_business_cancellations', 'delivery_codes', 'operation_events', 'operation_lines']) await c.query(`delete from ${t} where operation_id = any($1::bigint[])`, [O]);
+    for (const t of ['delivery_messages', 'drive_deliveries', 'operation_drive_splits', 'change_proposals', 'payments', 'order_business_cancellations', 'delivery_codes', 'operation_events', 'operation_lines']) await c.query(`delete from ${t} where operation_id = any($1::bigint[])`, [O]);
     await c.query(`delete from operations where id = any($1::bigint[])`, [O]);
     await c.query(`delete from notif_once where key like any($1::text[])`, [O.flatMap((x) => [`merc_abierto:${x}`, `biz_merc_abierto:${x}`, `merc_devuelto:${x}`, `biz_merc_devuelto:${x}`])]); await c.query(`delete from user_addresses where user_id = any($1::uuid[])`, [personas]);
-    for (const t of ['business_drive_rules', 'items', 'stripe_accounts', 'business_stats_cache', 'delivery_settings', 'retail_settings', 'business_hours']) await c.query(`delete from ${t} where business_id = $1`, [B]);
+    for (const t of ['delivery_drivers', 'business_drive_rules', 'items', 'stripe_accounts', 'business_stats_cache', 'delivery_settings', 'retail_settings', 'business_hours']) await c.query(`delete from ${t} where business_id = $1`, [B]);
     await c.query(`delete from staff_members where user_id = any($1::uuid[])`, [personas]);
     await c.query('commit');
   } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }

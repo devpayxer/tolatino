@@ -20,6 +20,7 @@ import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso
 import { bancoPide } from "./pagos/verificacion";
 import { base, dirEntrega, topeFree, type Base } from "./pedir";
 import { sinEnvioMerc } from "./lugar-pedido";
+import { empezoSql, llegoSql } from "./reparto-comun";
 import { EN, LIMITE_SQL, PEDIDO_MIN, plazoPedidoAhora, type PlazoPedido } from "./plazo-negocio";
 import { topePersona } from "./tope-persona";
 import { reglaCargos } from "./margenes";
@@ -850,7 +851,8 @@ export type MercadoVista = {
   noEntrega?: import("./encargo-no-entregado").VistaNoEntrega | null; tarde?: boolean; cancelado?: { m: string; t: string | null; noEntrega: boolean } | null;
 };
 export type RepartoMerc = {
-  rep: { id: string; nombre: string } | null; empezo: boolean; llego: boolean; prueba: string[]; foto: string | null; mensajes: { t: Bi; at: string }[];
+  rep: { id: string; nombre: string } | null; empezo: boolean; llego: boolean; prueba: string[]; foto: string | null; mensajes: { t: Bi; at: string; de: string | null }[]; // de: quien lo escribió (nombre de pila), aunque ya lo lleve otro
+ 
   codigo: string | null; recogida: string | null; recogido: boolean; pideRec: boolean; oferta: { seg: number; a: string | null; rechazos: number } | null;
   conRepartidores: boolean;
 };
@@ -897,8 +899,8 @@ async function repartoDe(opId: string, numero: string, negocio: string, status: 
   const k = (await db().query<{ rid: string | null; rnombre: string | null; empezo: boolean; llego: boolean; prueba: string[] | null; foto: string | null; cliente: string | null; recogida: string | null;
     recogido: boolean; pide_rec: boolean; con: boolean }>(
     `select o.driver_id::text as rid, d.display_name as rnombre,
-            exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'driver_started') as empezo,
-            exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'driver_arrived') as llego,
+            ${empezoSql("o")} as empezo, -- de quien lo lleva ahora: lo que tocó el de antes no cuenta
+            ${llegoSql("o", "d.user_id")} as llego,
             (select array_agg(p.kind order by p.kind) from delivery_proofs p where p.operation_id = o.id) as prueba,
             (select p.media_id::text from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto,
             dc.cliente, dc.recogida, dc.recogido_at is not null as recogido, coalesce(s.pickup_code, false) as pide_rec,

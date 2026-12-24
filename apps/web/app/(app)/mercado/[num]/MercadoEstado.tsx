@@ -109,7 +109,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
       </div>}
       {R.mensajes.length > 0 && <div className="mt-3 flex flex-col gap-1.5">
         <div className={K}>{E2("TU REPARTIDOR TE ESCRIBIÓ", "YOUR DRIVER WROTE")}</div>
-        {R.mensajes.map((m, i) => <div key={i} className="text-[12.5px] font-semibold leading-[1.45]">{rep ? `${rep}: ` : ""}{nm(m.t)}</div>)}
+        {R.mensajes.map((m, i) => <div key={i} className="text-[12.5px] font-semibold leading-[1.45]">{m.de ? `${m.de}: ` : ""}{nm(m.t)}</div>)}
       </div>}
       {R.foto && <div className="mt-3 flex"><Button variant="secondary" size="md" icon="image" onClick={() => window.open(`/api/entrega/foto/${R.foto}`, "_blank", "noopener")}>{E2("Ver la foto de la entrega", "See the delivery photo")}</Button></div>}
     </div>);

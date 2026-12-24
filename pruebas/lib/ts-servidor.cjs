@@ -71,6 +71,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)drive-dinero$/.test(m)) return DOBLE_DRIVE;
     // 12 dic (9dd-4) · Las clases de lo que DoorDash no lleva (lib/drive-clases.ts) no tienen importaciones: se carga la real, sin stub (son las de la base).
     if (/(^|\/)drive-clases$/.test(m)) return cargar('apps/web/lib/drive-clases.ts');
+    // 24 dic (MER-0b) · «Llegué» y «Va por el pedido» de quien lo lleva ahora (lib/reparto-comun.ts) no tienen importaciones: se carga la real, sin stub.
+    if (/(^|\/)reparto-comun$/.test(m)) return cargar('apps/web/lib/reparto-comun.ts');
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
     // 23 dic · La foto nueva que sostiene un cobro (lib/foto-nueva.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
     if (/(^|\/)foto-nueva$/.test(m)) return cargar('apps/web/lib/foto-nueva.ts');

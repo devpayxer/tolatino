@@ -14,6 +14,8 @@ const casos = [
   [M, 'libras: L.reduce(', 'libros: L.reduce(', 'el peso del carrito'],
   [PM, 'reglaEntrega: OD?.clave ?? null, avisosDrive: !!OD && avisosDD,', 'reglaEntrega: OD?.clave ?? null, avisosDrive: true,', 'la pantalla manda la regla y los avisos'],
   [PM, 'OD && !avisosDD ?', 'OD && false ?', 'no deja enviar sin aceptar'],
+  [M, '${llegoSql("o", "d.user_id")} as llego', "exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'driver_arrived') as llego", 'son de quien lo lleva ahora'],
+  ['apps/web/app/(app)/mercado/[num]/MercadoEstado.tsx', '{m.de ? `${m.de}: ` : ""}', '{rep ? `${rep}: ` : ""}', 'lo firma quien lo escribió'],
   ['packages/db/migrations/0711_drive_peso_mercado.sql', "when coalesce(p_lb, 0) > cfg_int('drive_peso_max_lb') then jsonb_build_object('motivo', 'peso', 'clase', null, 'es', null, 'en', null, 'max', cfg_int('drive_peso_max_lb')) end", "when coalesce(p_lb, 0) > 500 then jsonb_build_object('motivo', 'peso') end", 'sale de Configuración'],
   ['apps/web/app/panel/acciones-pedidos.ts', 'select 1 from stripe_accounts where business_id = $1 and charges_enabled`, [a.negocio.id])).rowCount) return', 'select 1 from stripe_accounts where business_id = $1`, [a.negocio.id])).rowCount) return', 'pide la cuenta de cobro activa'],
   ['packages/db/migrations/0712_ebt_solo_comida.sql', "not in ('comida_casa', 'bebida_azucarada') then new.ebt := false; end if;", "not in ('comida_casa', 'bebida_azucarada', 'general') then new.ebt := false; end if;", 'la marca EBT se quita sola'],
