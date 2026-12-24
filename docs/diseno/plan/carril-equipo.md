@@ -113,11 +113,13 @@ La ven igual teléfono y computadora. El Super Admin ve la parte en Equipo como 
 - **Al salir de Doctores se apaga sola**, y queda en la auditoría.
 - **No se ofrece todavía** (`PACIENTE_LISTO` en `lib/equipo-partes.ts`): se enciende en el mismo cambio en que la ficha de la cita la lea con `leePaciente` y apunte cada lectura. Un guardián exige las dos cosas juntas.
   La lectura, la pantalla y el registro son de Doctores, y con ellas entra su línea en la ayuda.
-- **Comparación.** Fresha y Square separan ver las citas de ver los datos del cliente; aquí se separa además lo que el paciente escribió.
+- **Comparación (ayuda pública, 24 dic).** [Fresha](https://www.fresha.com/help-center/knowledge-base/team/100687-create-permission-roles) da por separado el calendario (el suyo o el de todos) y los datos del cliente (completos o solo el nombre); aquí se separa además lo que el paciente escribió.
+  De sus notas no dice si un permiso las tapa.
 
 ### 14 y 17 · Quién entra al panel y a cuál negocio (24 dic)
 - **El panel abre el último negocio usado** (`business_members.panel_visto_at`, 1251), también desde otro aparato. Solo elige entre los que `equipo_hoy` abre; la primera vez, el propio antes que donde es del equipo.
 - **Se apunta al abrir una pantalla**, como mucho una vez por minuto en el mismo negocio y sin esperar una fila ocupada. La vista de solo lectura del Super Admin no lo mueve.
 - **«Cuentas con acceso al panel»** (Super Admin › Negocio › Equipo) lista al dueño y a cada persona con partes: cuáles y cuándo entró. Quitar y devolver el acceso siguen abajo, en Staff.
 - **Los avisos de aforo y de ajuste de un evento** van a Eventos de ese negocio, y «Quitar acceso», a Equipo. Antes llevaban a otro negocio o a una pantalla que no existe.
-- **Comparación.** Square y Fresha vuelven al último local usado y dejan cambiar desde arriba; de Square se toma ver la última entrada de cada persona.
+- **Comparación (ayuda pública, 24 dic).** [Square](https://squareup.com/help/us/en/article/8713-switch-between-square-accounts-in-square-dashboard) y [Fresha](https://www.fresha.com/help-center/knowledge-base/workspace-settings/101696-switch-between-workspaces) cambian de negocio desde arriba con una sola cuenta: se toma igual.
+  Ninguna dice que recuerde el último negocio usado, ni se encontró cómo enseña la última entrada: esas dos partes son nuestras.
