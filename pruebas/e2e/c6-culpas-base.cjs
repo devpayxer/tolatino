@@ -38,14 +38,14 @@ const avisos = { avisar: async (u, t) => { avisados.push(t); return true; }, avi
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
 const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
-const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './admin': { auditar } });
+const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: P }, './admin': { auditar } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
 const TOP = cargar('apps/web/lib/topes.ts', { './db': D, './cifrado': { huella: (s) => crypto.createHash('sha256').update(String(s)).digest('hex') } });
 const DP = cargar('apps/web/lib/drive-proveedor.ts', { './db': D, './topes': TOP, './entorno': { ENTORNO: 'pruebas' } });
 const RC = cargar('apps/web/lib/reparto-comun.ts');
 const liquidados = [], MERC = { entregadoPorDoorDash: async () => false, devueltoPorDoorDash: async () => false, repararMercado: async (b) => { liquidados.push(b); }, vistaMercado: async () => null };
 const depsDD = { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
-  './cobros': cobros, './mercado': MERC, './correo/recibos': { reciboPedido: async () => undefined } };
+  './cobros': cobros, './drive-firmas': { firmasDelBarrido: async () => 0 }, './mercado': MERC, './correo/recibos': { reciboPedido: async () => undefined } };
 const DD = cargar('apps/web/lib/drive-despacho.ts', depsDD);
 const ST = cargar('apps/web/lib/drive-staff.ts', { './admin': { auditar }, './db': D, './drive-despacho': DD, './drive-dinero': DR, './mercado': MERC });
 
@@ -105,9 +105,9 @@ async function recogido(o = {}) {
   else if (o.hasta !== 'recogido') { SIM.avanzarDd(e.ext, 'cancelled', { motivo: 'dasher_cancelled' }); await DD.sincronizarDrive(e.id, 'api'); }
   return { ...p, e: e.id };
 }
+const abrir = async () => { SIM = await SIMPROV.iniciar({ doordash: PUERTO }); SIM.aceptar('doordash', KID, { secreto: SEC, developer: DEV }); };
 async function main() {
-  SIM = await SIMPROV.iniciar({ doordash: PUERTO });
-  SIM.aceptar('doordash', KID, { secreto: SEC, developer: DEV });
+  await abrir();
   const f0 = await q1(`select enabled, scope, cities from feature_flags where key = 'reparto.drive'`);
   try {
     await q(`update feature_flags set enabled = true, scope = 'city', cities = array(select distinct unnest(coalesce(cities, '{}') || array[$1]::text[])) where key = 'reparto.drive'`, [CIU]);
@@ -219,4 +219,6 @@ async function main() {
   console.log(fallas ? `✗ c6-culpas-base: ${fallas} de ${checks} fallaron` : `✓ c6-culpas-base: ${checks} comprobaciones`);
   process.exit(fallas ? 1 : 0);
 }
-main().catch((e) => { console.error('✗ c6-culpas-base:', e); process.exit(1); });
+// c6-culpas-ui usa estos mismos pedidos: los pide con require y no corre lo de aquí.
+if (require.main === module) main().catch((e) => { console.error('✗ c6-culpas-base:', e); process.exit(1); });
+else module.exports = { q, q1, CIU, negocio, regla, recogido, abrir, telNuevo, devuelto, estado, cierre, fin: async () => { await SIM?.cerrar?.(); await db.end().catch(() => undefined); } };
