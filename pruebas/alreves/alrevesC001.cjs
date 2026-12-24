@@ -4,10 +4,13 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
-const L = 'apps/web/lib/video-negocio.ts', A = 'apps/web/app/api/negocio/video/route.ts';
+const L = 'apps/web/lib/video-negocio.ts', A = 'apps/web/app/api/negocio/video/route.ts', M = 'packages/db/migrations/1128_video_en_su_sitio.sql';
 const casos = [
   ['videoSoloAprobado', L, "where v.business_id = any($1::text[]) and v.status = 'aprobado'", "where v.business_id = any($1::text[]) and v.status in ('aprobado', 'revision')"],
-  ['videoSoloAprobado', L, "join business_stats_cache s on s.business_id = v.business_id and s.plan = 'pro'", "join business_stats_cache s on s.business_id = v.business_id"],
+  ['videoSoloAprobado', L, ' and video_se_ve(v.id)`', '`'],
+  // S-47 · La condición vive en la base (video_se_ve, 1128): sin Pro, sin negocio activo.
+  ['videoSoloAprobado', M, "s.business_id = v.business_id and s.plan = 'pro')", "s.business_id = v.business_id)"],
+  ['videoSoloAprobado', M, "b.id = v.business_id and b.status = 'active')", "b.id = v.business_id)"],
   ['videoSoloAprobado', A, '  if (plan !== "pro") return err(403, "El video de presentación no está en tu plan.", "The intro video is not in your plan.");\n', ''],
   // 9t · El video procesado va del disco (p.mp4.ruta); guardar la entrada (el original) tiene que fallar.
   ['videoSoloAprobado', A, 'await guardarArchivo(cv, p.mp4.ruta, "video/mp4", p.mp4.sha256);', 'await guardarArchivo(cv, join(dir, "entrada"), "video/mp4");'],

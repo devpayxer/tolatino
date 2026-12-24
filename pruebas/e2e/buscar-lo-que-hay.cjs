@@ -38,8 +38,8 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
       const larga = 'supercalifragilisticoespialidosoextraordinario';
       for (const q of [larga, `ebt ${larga}`]) {
         await ir(q, q === larga ? 'larga' : null);
-        const w = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); w[1] = op.viewport.width;
-        const fuera = await p.evaluate((x) => [...document.querySelectorAll('main span, main button, span, button')].filter((e) => !e.children.length && e.textContent.includes(x.t.slice(0, 20)) && e.getClientRects().length && [...e.getClientRects()].some((r) => r.left < 0 || r.right > x.w + 0.5)).length, { t: larga, w: op.viewport.width });
+        const w = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); w[1] = p.viewportSize().width; // el ancho de verdad: en los carriles de otro dispositivo no es 390
+        const fuera = await p.evaluate((x) => [...document.querySelectorAll('main span, main button, span, button')].filter((e) => !e.children.length && e.textContent.includes(x.t.slice(0, 20)) && e.getClientRects().length && [...e.getClientRects()].some((r) => r.left < 0 || r.right > x.w + 0.5)).length, { t: larga, w: p.viewportSize().width });
         ok(w[0] <= w[1] && !fuera, `${T} · «${q.slice(0, 14)}…»: cabe (${w[0]} de ${w[1]}, ${fuera} fuera)`);
       }
       await c.close();

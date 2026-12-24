@@ -8,6 +8,7 @@ import { leerFotos, motorCarta } from "./compa/carta-lectura";
 import { cfgSql } from "./config";
 import { db } from "./db";
 import { borrarObjeto, guardarObjeto, leerObjeto, mediosListos } from "./medios";
+import { revisarEscritos } from "./escrito-a-mano";
 import { menuPanel } from "./menu";
 import { editorDe } from "./modulos-editor";
 import { catalogoOn } from "./onb/alta-catalogo";
@@ -234,6 +235,7 @@ export async function aplicarCarta(n: { id: string; city_id: string; category_id
     const pide = await catalogoOn(c, n.category_id);
     if (pide && clase === null) return no("Elige qué es, para el impuesto. Sin eso no se puede vender.", "Choose what it is, for tax. Without it, it cannot be sold.");
     const nombres = new Set((await c.query<{ n: string }>(`select name->>'es' as n from item_sections where business_id = $1 and module = 'menu' and removed_at is null`, [n.id])).rows.map((x) => mismoNombre(x.n)));
+    const nuevos: string[] = [];
     for (const s of v.secciones) {
       const base = s.nombre.length >= 2 ? s.nombre : "De tu carta";
       let nom = base;
@@ -247,10 +249,11 @@ export async function aplicarCarta(n: { id: string; city_id: string; category_id
         for (const g of x.grupos) grupos.push((await c.query<{ id: string }>(`insert into option_groups (business_id, name, required, max_pick, options) values ($1, $2::jsonb, $3, $4, $5::jsonb) returning id::text`,
           [n.id, JSON.stringify({ es: g.es, en: g.en }), g.req, g.max, JSON.stringify(g.o)])).rows[0]!.id);
         // Sin vender. Lo que lleva o es no se dice aquí: queda «no dicho» hasta que el dueño lo marque en el plato.
-        await c.query(`insert into items (business_id, section_id, name, descr, price_cents, sell, group_ids, module, tax_class, sort) values ($1, $2::bigint, $3::jsonb, $4::jsonb, $5, false, $6::bigint[], 'menu', $7, $8)`,
-          [n.id, sec, JSON.stringify({ es: x.nombre, en: "" }), JSON.stringify({ es: x.desc, en: "" }), x.cents, grupos, pide ? clase : null, i + 1]);
+        nuevos.push((await c.query<{ id: string }>(`insert into items (business_id, section_id, name, descr, price_cents, sell, group_ids, module, tax_class, sort) values ($1, $2::bigint, $3::jsonb, $4::jsonb, $5, false, $6::bigint[], 'menu', $7, $8) returning id::text`,
+          [n.id, sec, JSON.stringify({ es: x.nombre, en: "" }), JSON.stringify({ es: x.desc, en: "" }), x.cents, grupos, pide ? clase : null, i + 1])).rows[0]!.id);
       }
     }
+    await revisarEscritos(c, n.id, nuevos); // 1146 · lo leído de la foto, contra el catálogo, como lo escrito a mano
     await c.query(`update menu_readings set status = 'aplicada', draft = null, items_added = $3, closed_by = $4::uuid where id = $1::uuid and business_id = $2`, [id, n.id, v.platos, persona]);
     await auditar(c, persona, n, "menu.carta.agregar", { platos: v.platos, categorias: v.secciones.length, ocultos: true });
     return { ok: true as const, platos: v.platos };

@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { db } from "./db";
 
 /* 4if · «Posible estafa» (fase4-iglesias-inmuebles-autos.md §3 «Estafas de renta» y §4if). «Me cobraron por ver la propiedad», «Pidieron más
    para mudarme de lo publicado» y, en Iglesias, «Me pidieron dinero por la ayuda» no esperan al negocio: van directo a To'Latino con prioridad
@@ -15,6 +16,18 @@ const MARCA_RETIRO = "Retirado por To'Latino";
 /* S-46 · ¿Esta pausa es por posible estafa (en revisión o ya sancionada)? Las demás pausas dejan que lo ya pedido siga su camino (lib/modulo-pausa.ts). */
 export const pausaPorEstafa = (motivo: string | null | undefined): boolean => !!motivo && (motivo.startsWith(MARCA_PAUSA) || motivo.startsWith(MARCA_RETIRO));
 export const esEstafa = (reason: string, rubro: string) => reason === "ver" || reason === "mudar" || (rubro === "fe" && reason === "cobro");
+
+/* Lo que no lee el negocio: un reporte de seguridad (una posible estafa, «Me sentí inseguro», «Manejo inseguro», «No cuidaron bien a mi niño»). Ni el motivo, ni las palabras, ni las fotos, ni quién lo
+   pidió: lo lleva el equipo, y la persona lo sigue en su Ayuda. */
+export const esReservada = (reason: string, rubro: string) => esEstafa(reason, rubro) || reason === "inseguro" || reason === "cuidado";
+/* ¿To'Latino está revisando lo que se ofreció en esta visita o fecha? Vale igual para TODAS las de ese anuncio (en Iglesias, las del lugar): si saliera en una sola, diría de quién viene. */
+export async function enRevisionDelEquipo(negocio: string, numero: string): Promise<boolean> {
+  if (!/^[DI]-\d{1,10}$/.test(numero)) return false;
+  return !!(await db().query(
+    `select 1 from operations o join businesses b on b.id = o.business_id join help_requests h on h.business_id = o.business_id and h.status <> 'resolved' join operations x on x.id = h.operation_id
+      where o.number = $1 and o.business_id = $2 and ((b.category_id = 'NEG-FE' and o.kind in ('visit', 'enrollment') and h.reason = 'cobro')
+        or (o.kind = 'visit' and x.kind = 'visit' and h.reason in ('ver', 'mudar') and x.details->>'item_id' = o.details->>'item_id')) limit 1`, [numero, negocio])).rowCount;
+}
 
 type H = { id: string; number: string; business_id: string; city_id: string; user_id: string };
 /* Pausa lo que la ayuda señala. Devuelve el nombre de lo pausado (para el aviso) o null si no hay qué pausar. */

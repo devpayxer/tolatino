@@ -19,7 +19,7 @@ import { traducirBorradas } from "@/lib/textos-cuenta";
 import type { DatosPanel } from "@/lib/panel";
 import { aBase, fmtHora, type DiaPanel } from "@/lib/panel-reglas";
 import { QUIEN_BELLEZA } from "@/lib/quien-belleza";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import { estado } from "@/lib/tarjeta";
 import { sinRed, refrescar } from "@/lib/nativo/senal";
 import { vivosBloques } from "./Cocina";
@@ -42,7 +42,7 @@ import { evpAjustes, evpDetalle, hoyEvp, type EvpData } from "./EventoPrivado";
 import { hoyViajes, salidaDetalle, viajeDetalle, type ViajesP } from "./ViajesPanel";
 import { entregaBloques, entregaMercado } from "./Entrega";
 import { enviosSeccion, envioDetalle, repartidorDetalle, sinRepartidorPantalla, type EnvPanel } from "./Envios";
-import { cobrosBloques } from "./Cobros";
+import { cobrosBloques, pausaTraspaso } from "./Cobros";
 import { planBloques, type PlanPanel } from "./Plan";
 import { MetodoPago } from "../(app)/pago/MetodoPago";
 import { useVerificacion } from "../(app)/pago/Verificacion";
@@ -140,6 +140,9 @@ export function fechaCorta(iso: string, tz: string, es: boolean) {
 export type Form<T> = { key: string; d: T; dirty: boolean; set: (p: Partial<T>) => void };
 export type Sec = { blocks: (Bloque | null)[]; ed: Editor | null; tail?: (Bloque | null)[] };
 export type Editor = { F: Form<any>; l: string; valid: boolean; always?: boolean; apply: (d: any) => Promise<Res>; toast?: string | ((r: any) => string | undefined); onDone?: () => void };
+/* CTA-2 · El traspaso del negocio: el pedido en curso (solo su dueño lo recibe) y los envíos al banco que esperan a que el nuevo dueño confirme la cuenta de
+   cobro (`suya`: la puede confirmar quien mira; `otra`: además hay otra pausa). */
+export type TraspPanel = { t: { estado: "offered" | "accepted"; quien: string | null } | null; pausa: { suya: boolean; banco: string | null; otra: boolean } | null };
 export type Ctx = {
   pst?: PstPanel; // P-3 · Panel › Puestos del mercado de agricultores
   tel: EsteTelefono;
@@ -157,10 +160,10 @@ export type Ctx = {
   ahora: number; // 9b-1 · el «ahora» de los tiempos relativos (lib/ahora.tsx)
   env?: EnvPanel | null; // 9w-con · Panel › Envíos (solo con reparto.envios encendido en la ciudad)
   alc?: AlcPanel | null; // 9al-7 · el alcohol del negocio (Entrega, artículo, pedido para recoger y Cobros)
-  act?: ActividadPanel | null; ped?: PedPanel; enc?: EncPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; nav: (href: string) => void; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null;
+  act?: ActividadPanel | null; ped?: PedPanel; enc?: EncPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; nav: (href: string) => void; trasp?: TraspPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null;
 };
 
-function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { pst?: PstPanel; enVivo?: boolean; enc?: EncPanel; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
+function PanelBase({ trasp = null, pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { trasp?: TraspPanel | null; pst?: PstPanel; enVivo?: boolean; enc?: EncPanel; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const es = lang === "es", E2 = useCallback((a: string, b: string) => dosIdiomas(es, a, b), [es]);
   const router = useRouter(), path = usePathname(), sp = useSearchParams();
@@ -236,7 +239,7 @@ function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, co
   const tel = useEsteTelefono(es, toast);
   // Lo que enseña la hoja de Pro es lo que se manda (planSeguir lo compara): con Pro al día o fallido, lo de su próximo cobro; si no, el precio del ciclo que elige.
   const hojaCents = !plan ? 0 : plan.plan.st === "pro" ? plan.plan.cobro : plan.plan.precios[(ui.planHoja as { ciclo?: "month" | "year" } | null)?.ciclo ?? "month"], hojaPro = usd(hojaCents);
-  const ctx: Ctx = { pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro, ver: VP.pide, menu, ped, enc, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel };
+  const ctx: Ctx = { pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro, ver: VP.pide, menu, ped, enc, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel, trasp };
 
   // Secciones → bloques. El editor activo (si hay) pone «Guardar» (acts en escritorio, barra fija en el teléfono).
   const S = useMemo(() => secciones(ctx), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -244,7 +247,7 @@ function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, co
   // 9m · Mensajes abiertos: lo nuevo llega EN VIVO (RefrescoVivo, abajo: el aviso del SSE propio → la página se pone al día); ya no se pregunta cada
   // 5 segundos (guardián mensajesEnVivo). Lo escrito en el campo no se pierde (el formulario vive en el estado de la pantalla).
   const ed = (D?.ed ?? (desk || !ruta.det ? S.ed : null)) ?? null;
-  const commit = (e: Editor | null) => { if (!e) return; const k = e.F.key; run(() => e.apply(e.F.d), e.toast ?? E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), () => { setForms((z) => { const n = { ...z }; delete n[k]; return n; }); e.onDone?.(); }); };
+  const commit = (e: Editor | null) => { if (!e) return; const k = e.F.key; run(() => e.apply(e.F.d), (r) => (r?.aviso ? E2(r.aviso.es, r.aviso.en) : typeof e.toast === "function" ? e.toast(r) : e.toast ?? E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now")), () => { setForms((z) => { const n = { ...z }; delete n[k]; return n; }); e.onDone?.(); }); };
   const discard = (e: Editor | null) => { if (!e) return; const k = e.F.key; setForms((z) => { const n = { ...z }; delete n[k]; return n; }); if (!desk && ruta.det) closeDet(); };
   const edActs = (e: Editor | null): Bloque | null => e && desk ? { type: "acts", pt: "6px", items: ([{ l: e.l, v: "primary", icon: "check", off: soloVer || !(e.F.dirty || e.always) || !e.valid || pending, onClick: () => commit(e) }] as Accion[]).concat(e.F.dirty ? [{ l: E2("Descartar", "Discard"), v: "secondary", icon: null, off: false, onClick: () => discard(e) }] : []) } : null;
   const mainBlocks: (Bloque | null)[] = !desk && ruta.det && D ? [...D.blocks, edActs(D.ed), ...(D.tail ?? [])] : [...S.blocks, edActs(S.ed), ...(S.tail ?? [])];
@@ -489,7 +492,7 @@ function seccionesDe(c: Ctx): Sec {
     // C-002 · Patrocinio: tercera pestaña de Cobros y plan (también se entra desde Tu página).
     const E2 = c.E2, d = c.d, tabs: Bloque = { type: "tabs", items: [{ l: E2("Tu plan", "Your plan"), on: c.ruta.sub === "plan", onClick: () => c.go("pay", "plan") }, ...(d.cobro.aplica || d.cobro.tiene ? [{ l: E2("Cobros con tarjeta", "Card payouts"), on: !c.ruta.sub, onClick: () => c.go("pay") }] : []), { l: E2("Patrocinio", "Sponsorship"), on: c.ruta.sub === "patrocinio", onClick: () => c.go("pay", "patrocinio") }] };
     if (c.ruta.sub === "patrocinio") { const pb = patBloques(c, c.pat); return { blocks: [pb[0]!, tabs, ...pb.slice(1)], ed: null }; }
-    if (c.ruta.sub === "plan") return { blocks: [{ type: "head", eye: E2("COBROS Y PLAN", "PAYOUTS AND PLAN"), t: E2("Tu plan", "Your plan"), s: siVendePro(c, E2("Pro: todo tu negocio en To’Latino. Free: una sola página. Nada se borra al cambiar.", "Pro: your whole business on To’Latino. Free: a single page. Nothing is deleted when you switch."), E2("Lo que tienes hoy y tus recibos.", "What you have today and your receipts.")) }, tabs, ...planBloques(c, c.plan), { type: "rows", items: [patFila(c, c.patRes ?? null)] }], ed: null };
+    if (c.ruta.sub === "plan") return { blocks: [{ type: "head", eye: E2("COBROS Y PLAN", "PAYOUTS AND PLAN"), t: E2("Tu plan", "Your plan"), s: siVendePro(c, E2("Pro: todo tu negocio en To’Latino. Free: una sola página. Nada se borra al cambiar.", "Pro: your whole business on To’Latino. Free: a single page. Nothing is deleted when you switch."), E2("Lo que tienes hoy y tus recibos.", "What you have today and your receipts.")) }, tabs, ...pausaTraspaso(c, true), ...planBloques(c, c.plan), { type: "rows", items: [patFila(c, c.patRes ?? null)] }], ed: null };
     const cb = cobrosBloques(c, c.cob);
     return { blocks: [cb[0]!, tabs, ...cb.slice(1)], ed: null };
   }
@@ -699,7 +702,7 @@ function fotos(c: Ctx): (Bloque | null)[] {
   const { d, E2 } = c, out: (Bloque | null)[] = [], g: { id: string; url: string }[] = c.ui.orden ?? d.fotos, sel: number = c.ui.gSel ?? -1;
   const subir = (multi: boolean, como: "gallery" | "cover" | "logo") => c.pickFiles(multi, async (files) => {
     const ids: string[] = [];
-    for (const f of files.slice(0, 12)) {
+    for (const f of juntas("business", files.slice(0, 12))) {
       const r = await subirFoto(f);
       if (!r.ok || !r.id) { c.toast(r.mensaje ? (c.es ? r.mensaje.es : r.mensaje.en) : E2("Una foto no se pudo abrir.", "A photo could not be opened.")); continue; }
       ids.push(r.id);
@@ -748,8 +751,12 @@ function fotos(c: Ctx): (Bloque | null)[] {
    sube a /api/negocio/video (el servidor lo recorta, lo deja en 720p y saca la portada) y queda en revisión; el aprobado de antes sigue. */
 function videoBloques(c: Ctx): (Bloque | null)[] {
   const { d, E2 } = c, v = d.video, cols2 = c.desk && c.w >= 1100 && !c.detCol ? "repeat(2,minmax(0,1fr))" : undefined;
-  if (!d.pro && !c.compraPro) return [];
+  if (!d.pro && !c.compraPro && !v.aprobado) return [];
+  const mmss = (s: number) => `0:${String(Math.min(59, Math.round(s))).padStart(2, "0")}`;
   if (!d.pro) return [{ type: "rows", k: E2("VIDEO DE PRESENTACIÓN · PRO", "INTRO VIDEO · PRO"), cols: cols2, items: [
+    // S-47 · Sin Pro no se ve en su página, pero sigue siendo suyo: lo ve aquí, por su dirección privada.
+    v.aprobado ? { img: `url("${v.aprobado.poster}")`, imgW: "56px", t: `${E2("Tu video", "Your video")} · ${mmss(v.aprobado.segundos)}`, s: siVendePro(c, E2("Guardado. Vuelve con Pro.", "Saved. Comes back with Pro."), E2("Guardado: hoy no sale en tu página.", "Saved: it does not show on your page today.")),
+      acts: [{ l: E2("Ver", "Watch"), icon: "image", onClick: () => { window.open(v.aprobado!.src, "_blank", "noopener"); } }, ...(c.compraPro ? [{ l: "Pro", icon: "lock" as const, onClick: ctaPro(c, "Pro").onCta! }] : [])] } :
     { icon: "image", t: E2("Tu video", "Your video"), s: siVendePro(c, E2("Un video corto que se mueve en tu tarjeta y arriba de tu página. Es de Pro.", "A short video that plays on your card and at the top of your page. It is Pro.")),
       acts: [{ l: "Pro", icon: "lock", onClick: ctaPro(c, "Pro").onCta! }] }] }];
   const pct: number | null = c.ui.vSub ?? null;
@@ -769,7 +776,6 @@ function videoBloques(c: Ctx): (Bloque | null)[] {
       x.send(fd);
     }) as Promise<{ ok: true } | { ok: false; mensaje: { es: string; en: string } }>, E2("Video subido. Lo revisamos en menos de 24 h.", "Video uploaded. We review it in under 24 h."), () => c.setUi({ vSub: null }));
   }, "video/*");
-  const mmss = (s: number) => `0:${String(Math.min(59, Math.round(s))).padStart(2, "0")}`;
   const quitar = { l: E2("Quitar", "Remove"), icon: "trash", off: c.pending || pct != null, onClick: () => c.run(() => videoQuitar(d.id), E2("Quitamos tu video. Tu página vuelve a la foto de portada.", "Video removed. Your page goes back to the cover photo.")) };
   const cambiar = { l: E2("Cambiar video", "Change video"), icon: "image", off: c.pending || pct != null, onClick: subir };
   const fila = pct != null
@@ -778,8 +784,10 @@ function videoBloques(c: Ctx): (Bloque | null)[] {
       ? { img: `url("${v.revision.poster}")`, imgW: "56px", t: `${E2("Tu video", "Your video")} · ${mmss(v.revision.segundos)}`, s: E2("En revisión · menos de 24 h. Mientras, sale tu foto de portada.", "In review · under 24 h. Meanwhile your cover photo shows.") + (v.aprobado ? E2(" (o el video que ya tenías)", " (or the video you already had)") : ""), acts: [cambiar, quitar] }
       : v.aprobado
         ? { img: `url("${v.aprobado.poster}")`, imgW: "56px", t: `${E2("Tu video", "Your video")} · ${mmss(v.aprobado.segundos)}`, s: E2("Aprobado · se mueve en tu tarjeta y arriba de tu página.", "Approved · plays on your card and at the top of your page."), acts: [cambiar, quitar] }
+        : v.oculto
+          ? { icon: "ban", t: E2("Lo ocultó To'Latino", "Hidden by To'Latino"), s: E2(`Motivo: ${v.oculto.motivo.es.replace(/\.$/, "")}. Puedes subir otro.`, `Reason: ${v.oculto.motivo.en.replace(/\.$/, "")}. You can upload another one.`), acts: [{ ...cambiar, l: E2("Subir otro", "Upload another") }] }
         : v.rechazado
-          ? { icon: "image", t: E2("No aprobado", "Not approved"), s: `${E2("No aprobado", "Not approved")}${v.rechazado.motivo ? ` · ${v.rechazado.motivo}` : ""}`, acts: [{ ...cambiar, l: E2("Subir otro", "Upload another") }] }
+          ? { icon: "image", t: E2("No aprobado", "Not approved"), s: `${E2("No aprobado", "Not approved")}${v.rechazado.motivo.es ? ` · ${E2(v.rechazado.motivo.es, v.rechazado.motivo.en)}` : ""}`, acts: [{ ...cambiar, l: E2("Subir otro", "Upload another") }] }
           : { icon: "image", t: E2("Sin video", "No video"), s: E2("Tu tarjeta y tu página muestran tu foto de portada.", "Your card and page show your cover photo."), acts: [{ l: E2("Subir video", "Upload video"), icon: "image", off: c.pending, onClick: subir }] };
   return [
     { type: "rows", k: E2("VIDEO DE PRESENTACIÓN · PRO", "INTRO VIDEO · PRO"), cols: cols2, items: [fila] },
@@ -924,6 +932,10 @@ function avisosAdmin(c: Ctx, donde: "pag" | "hoy"): Bloque[] {
   else if (a.status === "closed") out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino cerró tu negocio en la app${motivo}.`, `To’Latino closed your business on the app${motivo}.`) });
   if (a.tempUntil) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino cerró tu página por unos días${a.tempReason ? `: ${a.tempReason}` : ""}. Los clientes la ven como «cerrado temporalmente».`, `To’Latino closed your page for a few days${a.tempReason ? `: ${a.tempReason}` : ""}. Clients see it as “temporarily closed”.`) });
   if (a.reclamo) { const hasta = fechaCorta(new Date(new Date(a.reclamo).getTime() + 7 * 86_400_000).toISOString(), d.hoy.tz, c.es); out.push({ type: "note", tone: "warn", icon: "shield", t: E2(`Alguien pidió recuperar ${d.name} con un documento. Si no lo reconoces, escríbenos antes del ${hasta}. Hasta entonces nada cambia.`, `Someone asked to recover ${d.name} with a document. If you don’t recognize it, write to us before ${hasta}. Until then nothing changes.`), cta: E2("Escribir a Soporte", "Write to Support"), onCta: () => window.location.assign(`/soporte?negocio=${encodeURIComponent(d.id)}&nuevo=1&tema=cuenta`) }); }
+  // CTA-2 · El traspaso que pidió su dueño: dónde va y a dónde verlo o cancelarlo.
+  if (c.trasp?.t) { const t = c.trasp.t; out.push({ type: "note", tone: "info", icon: "users", t: t.estado === "accepted"
+    ? E2(`Traspaso en curso: ${t.quien ?? "la otra persona"} lo aceptó y el equipo de To’Latino lo revisa.`, `Handover in progress: ${t.quien ?? "the other person"} accepted it and the To’Latino team is reviewing it.`)
+    : E2("Traspaso en curso: falta que lo acepte la otra persona.", "Handover in progress: the other person still has to accept it."), cta: E2("Ver", "See"), onCta: () => c.nav(`/cuenta/ajustes/negocio/${d.id}/pasar`) }); }
   if (donde === "pag" && a.nombre) out.push({ type: "note", tone: "warn", icon: "edit", t: E2(`To’Latino corrigió tu nombre en la página: «${d.name}».`, `To’Latino corrected your name on the page: “${d.name}”.`) });
   if (donde === "pag" && d.ver.sello === "revoked") out.push({ type: "note", tone: "danger", icon: "shield", t: E2("To’Latino te quitó el sello Verificado. Puedes pedirlo otra vez cuando lo arregles.", "To’Latino removed your Verified badge. You can request it again once it is fixed."), cta: E2("Ver", "See"), onCta: () => c.go("pag", "ver") });
   return out;
@@ -1007,7 +1019,8 @@ function masBloques(c: Ctx): Bloque[] {
       onTg: () => c.run(() => avisoNegocio(d.id, k, !on), on ? E2("Apagado. Lo sigues viendo en tu panel.", "Off. You still see it in your dashboard.") : E2("Encendido.", "On.")) }; }) }] : []),
     { type: "rows", k: E2("TAMBIÉN", "ALSO"), items: [{ icon: "search", t: E2("Ver mi página como cliente", "View my page as a client"), onClick: () => window.open(`/n/${d.id}`, "_blank", "noopener") },
       // 9d · Exportar los datos del negocio (solo el dueño): lo que el panel ya muestra, en un ZIP que se baja una vez en 24 horas.
-      ...(d.kind === "owner" && !d.soloVer ? [{ icon: "folder", t: E2("Exportar los datos del negocio", "Export business data"), s: E2("Lo que tu panel muestra, en un archivo. Lo bajas aquí durante 24 horas.", "What your dashboard shows, in one file. Download it here for 24 hours."), onClick: () => c.nav(`/panel/${d.id}/exportar`) }] : []),
+      ...(d.kind === "owner" && !d.soloVer ? [{ icon: "folder", t: E2("Exportar los datos del negocio", "Export business data"), s: E2("Lo que tu panel muestra, en un archivo. Lo bajas aquí durante 24 horas.", "What your dashboard shows, in one file. Download it here for 24 hours."), onClick: () => c.nav(`/panel/${d.id}/exportar`) },
+        { icon: "users", t: E2("Pasar el negocio a otra persona", "Hand the business to someone else"), s: E2("La otra persona lo acepta y To’Latino lo aprueba.", "The other person accepts it and To’Latino approves it."), onClick: () => c.nav(`/cuenta/ajustes/negocio/${d.id}/pasar`) }] : []),
       // 8i · Mi cuenta en las cuatro apps (Apple 5.1.1(v), Google Play): idioma, teléfono, privacidad y Borrar mi cuenta (guardián borrarCuentaEnCadaApp).
       { icon: "shield", t: E2("Mi cuenta y ajustes", "My account and settings"), s: E2("Tu teléfono, idioma, privacidad y borrar tu cuenta.", "Your phone, language, privacy and deleting your account."), onClick: () => c.nav("/cuenta/ajustes") },
       { icon: "help", t: E2("Ayuda", "Help"), s: E2("Cómo funciona cada parte de tu panel, en español y en inglés.", "How each part of your dashboard works, in Spanish and English."), onClick: () => window.location.assign("/ayuda?t=panel") },

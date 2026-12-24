@@ -1,0 +1,89 @@
+// Prueba al revés del guardián codigoUnaSolaVez (Seguridad · S-94, 24 dic): los códigos que salen a un teléfono se emiten y se gastan por una sola función.
+// Se inyecta el defecto, el guardián debe fallar con SU mensaje ([codigoUnaSolaVez]); se restaura.
+const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'codigoUnaSolaVez', L = 'apps/web/lib/codigos.ts', C = 'apps/web/lib/cuenta.ts';
+const casos = [
+  [G, L, "    await candado(c, \"tel\", x.tel);\n", ""],
+  [G, L, "    if (tope || !x.aparato) return tope;\n", ""],
+  [G, L, "and purpose = $2 and aparato = $3 and used_at is null`, [x.tel", "and purpose = $2 and ($3 = $3) and used_at is null`, [x.tel"],
+  [G, L, "order by o.conocido desc, o.created_at desc", "order by o.created_at desc"],
+  [G, L, "MAX_VIVOS - 1]", "MAX_VIVOS + 99]"],
+  [G, L, "x.canal, ap, conocido, CODIGO_MIN]", "x.canal, null, conocido, CODIGO_MIN]"],
+  [G, L, "where phone = $1 and purpose = $2 and used_at is null`, [tel, fin]", "where phone = $1 and purpose = $2 and used_at is null and id = 0`, [tel, fin]"],
+  [G, L, "  await candado(c, \"tel\", tel);\n", ""],
+  [G, L, "purpose = $2 and aparato = $3 and used_at is null and expires_at", "($2 = $2) and aparato = $3 and used_at is null and expires_at"],
+  [G, L, "and aparato = $3 and used_at is null and expires_at", "and ($3 = $3) and used_at is null and expires_at"],
+  [G, L, " limit 1 for update`", " limit 1`"],
+  [G, L, "f.attempts >= MAX_INTENTOS_CODIGO || ", ""],
+  [G, L, "n.tel >= MAX_INTENTOS_TELEFONO_HORA || ", ""],
+  [G, L, "n.aparato >= MAX_INTENTOS_APARATO_HORA || ", ""],
+  [G, "apps/web/app/admin/acciones-usuarios.ts", "salio_solo = false where user_id = $1 and (signed_out_at is null or salio_solo)", "salio_solo = false where user_id = $1 and signed_out_at is null"],
+  [G, "apps/web/lib/apelaciones.ts", "salio_solo = false where", "last_seen_at = last_seen_at where"],
+  // Lo que fallan otros no puede dejar fuera al aparato que ya entró a la cuenta.
+  [G, L, "(!conocido && (n.tel >= MAX_INTENTOS_TELEFONO_HORA || ", "n.tel >= MAX_INTENTOS_TELEFONO_HORA || (!conocido && ("],
+  [G, L, "where phone = $1 and not conocido and hora)", "where phone = $1 and hora)"],
+  [G, L, "attempts = attempts + 1, conocido = $2 where", "attempts = attempts + 1, conocido = conocido or $2 where"],
+  [G, L, "n.red >= MAX_INTENTOS_RED_HORA || ", ""],
+  [G, L, "set attempts = attempts + 1", "set attempts = attempts"],
+  [G, L, "  await anularCodigos(c, tel, fin); // el usado", "  // el usado"],
+  [G, L, "MAX_INTENTOS_CODIGO = 5", "MAX_INTENTOS_CODIGO = 500"],
+  [G, L, "MAX_INTENTOS_APARATO_HORA = 15", "MAX_INTENTOS_APARATO_HORA = 999"],
+  [G, L, "MAX_INTENTOS_RED_HORA = 30", "MAX_INTENTOS_RED_HORA = 999"],
+  [G, L, "MAX_INTENTOS_TELEFONO_HORA = 50", "MAX_INTENTOS_TELEFONO_HORA = 9999"],
+  [G, L, "MAX_INTENTOS_TELEFONO_HORA = 50", "MAX_INTENTOS_TELEFONO_HORA = 40"],
+  [G, L, "MAX_VIVOS = 3", "MAX_VIVOS = 30"],
+  [G, L, "normal: { tel: 5,", "normal: { tel: 500,"],
+  [G, L, "conocido: { tel: 5,", "conocido: { tel: 500,"],
+  [G, L, "juntos: 10,", "juntos: 999,"],
+  [G, L, " || (x?.juntos ?? 0) >= TOPES.conocido.juntos", ""],
+  [G, L, '    if (x.ip) await candado(c, "red", x.ip);\n', ""],
+  [G, L, '  await candado(c, "aparato", q.aparato);\n', ""],
+  [G, L, "[f.ip, q.ip].map(redDe)", "[q.ip].map(redDe)"],
+  [G, L, "MAX_VIVOS - 2]", "MAX_VIVOS]"],
+  [G, L, " and s.expires_at > now() and", " and"],
+  [G, C, 'codigoVivo(c, tel, "login", dev)', 'codigoVivo(c, tel, "login", String(h.get("x-aparato")))'],
+  [G, C, "topeDePedir(db(), tel, proposito, { aparato, ip })", 'topeDePedir(db(), tel, proposito, { aparato: "x", ip })'],
+  [G, L, " || n.dia >= MAX_FALLOS_DIA", ""],
+  [G, L, "  x = { ...x, ip: redDe(x.ip) };\n", ""],
+  [G, L, "  q = { ...q, ip: redDe(q.ip) };\n", ""],
+  [G, L, ".slice(0, 4)", ""],
+  [G, L, "MAX_FALLOS_DIA = 100", "MAX_FALLOS_DIA = 9999"],
+  [G, L, "MAX_ENVIOS_RED_TELEFONO = 3", "MAX_ENVIOS_RED_TELEFONO = 5"],
+  [G, L, " || (x?.mia ?? 0) >= MAX_ENVIOS_RED_TELEFONO", ""],
+  [G, L, "if ((x?.fallos ?? 0) >= MAX_FALLOS_DIA) return", "if (false) return"],
+  [G, L, "q.alLlegar?.(); ", ""],
+  [G, L, " and not r.salio_solo)", " and false)"],
+  [G, L, " and (s.signed_out_at is null or s.salio_solo)", ""],
+  [G, L, "f.conocido && (await esConocido(c, tel, fin, q.aparato))", "f.conocido"],
+  [G, C, '"equipo_intentos"', '"equipo_otra"'],
+  [G, 'apps/web/lib/perfil.ts', "salio_solo = coalesce(s.device = a.este, false)", "salio_solo = true"],
+  [G, L, "REENVIO_SEG = 30", "REENVIO_SEG = 1"],
+  [G, L, '  if (fin === "claim_call") return false;\n', ""],
+  [G, L, "where u.phone = $1 and s.device", "where ($1 = $1) and s.device"],
+  [G, L, "and b.lifted_at is null) limit 1", "and false) limit 1"],
+  [G, L, " and not conocido and created_at > now() - interval '1 day'", " and created_at > now() - interval '1 day'"],
+  [G, C, "{ aparato: await dispositivo(false), ip: await ipCliente(),", '{ aparato: "x", ip: null,'],
+  [G, C, 'sameSite: "lax", httpOnly: true, secure: await cookieSegura() });\n  return n;', 'sameSite: "lax", secure: await cookieSegura() });\n  return n;'],
+  [G, 'apps/web/lib/banco-cobro.ts', 'export async function gastarCodigoBanco(', 'export const otraForma = async (t: string) => (await import("./codigos")).huellaCodigo(t, "1");\nexport async function gastarCodigoBanco('],
+  [G, C, '  return consumirCodigo(c, tel, "claim_call", codigo);', '  await c.query("update otp_codes set used_at = now() where phone = $1", [tel]);\n  return "ok";'],
+  [G, 'apps/web/lib/perfil.ts', '    const v = await consumirCodigo(c, tel, "phone_change", String(codigo ?? ""));\n    if (v !== "ok") return v;', '    const v = await consumirCodigo(c, tel, "phone_change", String(codigo ?? ""));\n    if (v !== "ok") throw new Error(v);'],
+];
+let bien = 0, total = 0;
+const correr = (g) => {
+  try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }
+  catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${g}]`)) ?? ''; return [!!l, l]; }
+};
+const informe = (g, que, [falla, out]) => { total++; console.log(`  ${falla ? '✓' : '✗'} ${g} al revés (${que})${out ? ' → ' + out.trim().slice(0, 170) : ''}`); if (falla) bien++; };
+for (const [g, f, a, b] of casos) {
+  const ruta = path.join(R, f);
+  if (!fs.existsSync(ruta)) { total++; console.log(`  ✗ ${g}: no existe ${f}`); continue; }
+  const orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { total++; console.log(`  ✗ ${g}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let r; try { r = correr(g); } finally { fs.writeFileSync(ruta, orig); }
+  informe(g, `${f.split('/').pop()}: ${a.trim().slice(0, 50)}`, r);
+}
+let limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
+console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+if (bien !== total || !limpio) process.exit(1);
