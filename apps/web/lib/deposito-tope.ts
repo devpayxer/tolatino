@@ -73,6 +73,9 @@ export async function anotarTope(c: Q, opId: string, t: Pick<TopeAprobar, "permi
 
 export async function devolverExceso(opId: string): Promise<void> {
   const x = await txAcceso({ sistema: "deposito-tope" }, async (c) => {
+    // El orden de todos: el candado de la cita, los cobros y la cita. Al revés, dos devoluciones a la vez se bloqueaban entre sí.
+    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || o.business_id)) from operations o where o.id = $1::bigint`, [opId]);
+    await c.query(`select 1 from payments where operation_id = $1::bigint order by id for update`, [opId]);
     if (!(await c.query(`select 1 from operations o where o.id = $1::bigint and o.status = 'confirmed' for update`, [opId])).rowCount) return null;
     // Otra consulta, ya con la cita tomada: ve lo que anotó quien la tenía.
     const o = (await c.query<{ sobra: number; n: number }>(`select ${TIENE} - o.deposit_max_cents as sobra,
