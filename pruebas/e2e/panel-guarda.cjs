@@ -1,0 +1,102 @@
+// 24 dic · «La prueba abre pero nunca guarda» (CIT-1): recorre las pantallas del panel que guardan y comprueba que guardan de verdad.
+// En cada pantalla, por cada interruptor, opción y campo: lo cambia (el campo, vacío y con otro valor), toca «Guardar», recarga y compara. Después lo deja como estaba.
+// Es ROJO:
+//   1 · la app dice «Guardado» y al recargar no está lo que se cambió
+//   2 · «Guardar» se deja tocar y el servidor lo rechaza por algo que la persona no tocó (CIT-1), salvo los avisos de NO_ES_FALLO
+//   3 · vaciar un campo borra otro campo que la persona no tocó
+// No es rojo: el botón apagado, un renglón vacío que se quita, y las opciones que solo filtran la lista.
+// Precondiciones: base sembrada y app servida (pruebas/servir). Cambia y repone datos de los negocios de ejemplo: conviene correrla en una base propia.
+// Uso: node pruebas/e2e/panel-guarda.cjs [negocio …] · RUTAS=<regex> para una sola pantalla · tarda unos 4 minutos por negocio (no está en pruebas/reparto.json).
+const ENT = require('../lib/entorno.cjs');
+const { chromium } = require('playwright');
+const { sql, entrarComo, medios } = require('../lib/negocio-nuevo.cjs');
+const B = ENT.B;
+// Uno por categoría, y los que tienen otra forma de trabajar (grúa, a domicilio).
+const NEGOCIOS = { 'hermanos-diaz-multiservicios': '5705550377', 'plomeria-rodriguez': '5705550222', 'taller-hermanos-pena': '5705550211', 'gruas-el-primo': '5705550234', 'ramon-mecanico-a-domicilio': '5705550377', 'barberia-el-primo': '5705550166', 'sabor-dominicano': '5705550133' };
+// Rechazos que la persona entiende porque hablan de lo que acaba de tocar.
+const NO_ES_FALLO = /^(Ponle (tu )?precio|Pon (el|la) |Un servicio gratis no lleva)/;
+const CONTROLES = '[role=switch],input:not([type=file]):not([type=search]),textarea,select,[aria-pressed],[role=button][style*="999px"][style*="min-height"]';
+
+const rutas = (z) => {
+  const cat = sql(`select category_id from businesses where id = '${z}'`), food = cat === 'NEG-FOOD';
+  const filas = (q) => sql(q).split('\n').filter(Boolean);
+  const items = filas(`select id from (select distinct on (module, coalesce(svc_kind, '')) id from items where business_id = '${z}' and removed_at is null order by module, coalesce(svc_kind, ''), id) x order by id limit 9`);
+  const uno = food ? '/vendes/menu?det=item:' : `/vendes/servicios?det=${cat === 'NEG-BELL' ? 'svc' : 'of'}:`;
+  return ['/pagina/about', '/pagina/hor', '/pagina/dir', '/pagina/conf', ...(food ? ['/vendes/pedidos', '/vendes/reservaciones', '/vendes/encargos', '/entrega'] : ['/vendes/servicios', '/vendes/citas', '/vendes/sillas', '/vendes/herramienta']), '/compa',
+    ...items.map((x) => uno + x), ...filas(`select id from business_members where business_id = '${z}' and status = 'active' limit 1`).map((x) => `/pagina/equipo?det=stf:${x}`)];
+};
+// En el navegador: { clave: valor } de cada control a la vista; con `busca`, el control de esa clave.
+const leer = ([sel, busca]) => {
+  const o = {}, n = {};
+  for (const e of document.querySelectorAll(sel)) {
+    if (!e.getClientRects().length) continue;
+    const t = (e.getAttribute('aria-label') || e.innerText || e.placeholder || '?').trim().replace(/\s+/g, ' ').slice(0, 60);
+    const sw = e.getAttribute('role') === 'switch', ch = !sw && e.matches('[aria-pressed],[role=button]');
+    if (!sw && !ch && (e.disabled || /buscar|search/i.test(t))) continue;
+    let k = (sw ? 'SW ' : ch ? 'CH ' : 'IN ') + t; n[k] = (n[k] || 0) + 1; if (n[k] > 1) k += `#${n[k]}`;
+    if (busca === k) return e;
+    o[k] = sw ? e.getAttribute('aria-checked') : ch ? e.getAttribute('aria-pressed') || 'false' : e.value;
+  }
+  return busca ? null : o;
+};
+const foto = (p) => p.evaluate(leer, [CONTROLES, null]);
+const control = async (p, k) => (await p.evaluateHandle(leer, [CONTROLES, k])).asElement();
+const igual = (a, b) => (a ?? '').trim() === (b ?? '').trim();
+const dif = (a, b) => Object.keys({ ...a, ...b }).filter((k) => a[k] !== b[k]);
+const aviso = (p) => p.evaluate(() => [...document.querySelectorAll('[role=status],[role=alert],[aria-live]')].map((e) => e.innerText.trim()).filter(Boolean).join(' | ').slice(0, 200));
+async function guardar(p) {
+  const b = p.getByRole('button', { name: /^Guardar/ }).locator('visible=true');
+  if (!(await b.count())) return 'solo'; // se guarda al tocar, o no es algo que se guarde
+  if (await b.last().isDisabled() || (await b.last().getAttribute('aria-disabled')) === 'true') return 'apagado';
+  await b.last().click(); await p.waitForTimeout(1300); return 'tocado';
+}
+
+async function pantalla(p, z, u, fallos) {
+  const url = `${B}/panel/${z}${u}`, ir = async () => { await p.goto(url); await p.waitForTimeout(650); };
+  await ir(); if (p.url() !== url) return null; // no es una pantalla de este negocio
+  let base = await foto(p), probados = 0;
+  const poner = async (k, v) => { const h = await control(p, k); if (!h) return false; if (k.startsWith('IN ')) await h.fill(v); else await h.click(); await p.waitForTimeout(400); return true; };
+  for (const k of Object.keys(base)) {
+    const campo = k.startsWith('IN '), de = base[k];
+    if (de === undefined || (k.startsWith('CH ') && de === 'true')) continue;
+    for (const v of !campo ? [null] : !de ? [] : ['', /^\d+(\.\d+)?$/.test(de) ? String(Math.floor(Number(de)) + 5) : `${de} x`]) {
+      const que = `${z}${u} · ${k.slice(3)}${campo ? (v ? ' (otro valor)' : ' (vacío)') : ''}`;
+      await ir(); if (!(await poner(k, v))) break;
+      const antes = await foto(p), g = await guardar(p), av = await aviso(p);
+      if (g === 'apagado') continue;
+      if (g === 'solo') await p.waitForTimeout(900);
+      await ir(); const re = await foto(p), cambio = dif(base, re), dijo = /Guardado|Listo/i.test(av);
+      probados++;
+      const quedo = !(k in re) || !(k in antes) || igual(re[k], antes[k]) || (campo && v && !igual(re[k], de));
+      if (dijo && !quedo && !(campo && v === '' && re[k] !== de)) fallos.push(`${que}: dice «${av}» y al recargar sigue «${re[k]}»`);
+      if (g === 'tocado' && !dijo && !cambio.length && !NO_ES_FALLO.test(av)) fallos.push(`${que}: no se puede guardar: «${av || 'sin aviso'}»`);
+      if (campo && v === '') for (const x of cambio) if (x !== k && x.startsWith('IN ') && base[x] && re[x] === '' && x.replace(/#\d+$/, '') !== k.replace(/#\d+$/, '')) fallos.push(`${que}: también borra «${x.slice(3)}» (${base[x]})`);
+      if (cambio.length) { // como estaba: el campo, su valor; la opción, la que estaba puesta; el interruptor, otro toque
+        const otra = k.startsWith('CH ') && Object.keys(base).find((x) => x.startsWith('CH ') && base[x] === 'true' && re[x] === 'false');
+        await poner(otra || k, de); await guardar(p); await p.waitForTimeout(600); await ir(); base = await foto(p);
+      }
+    }
+  }
+  return probados;
+}
+
+(async () => {
+  const pedidos = process.argv.slice(2), rx = process.env.RUTAS ? new RegExp(process.env.RUTAS) : null, fallos = []; let total = 0;
+  const b = await chromium.launch();
+  for (const z of pedidos.length ? pedidos : Object.keys(NEGOCIOS)) {
+    if (!NEGOCIOS[z]) throw new Error(`no conozco al dueño de ${z}: ponlo en NEGOCIOS`);
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); c.setDefaultTimeout(12000); await medios(c);
+    const p = await c.newPage(); await entrarComo(p, NEGOCIOS[z]);
+    for (const u of rutas(z)) {
+      if (rx && !rx.test(u)) continue;
+      const n0 = fallos.length, n = await pantalla(p, z, u, fallos); if (n === null) continue;
+      total += n; console.log(`  ${fallos.length > n0 ? '✗' : '✓'} ${z}${u}: ${n} cambios`);
+      for (const f of fallos.slice(n0)) console.log(`      ${f}`);
+    }
+    await c.close();
+  }
+  await b.close();
+  if (!total) { console.error('✗ no se probó ningún cambio: revisa la base y la app'); process.exit(1); }
+  if (fallos.length) { console.error(`✗ ${fallos.length} fallos en ${total} cambios`); process.exit(1); }
+  console.log(`✓ ${total} cambios guardados de verdad`);
+})().catch((e) => { console.error('✗', e.message); process.exit(1); });
