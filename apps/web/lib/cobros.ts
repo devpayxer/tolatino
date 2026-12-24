@@ -1569,14 +1569,18 @@ export async function misTarjetas(userId: string, modo: ModoPago = pasarela.modo
    Entra lo que se CERRÓ hoy, en la hora de su ciudad: el pedido entregado o recogido y la cita o visita terminada, con su total final (lo cobrado en la app si fue más, por un extra).
    Sale, como en Cobros (lib/cobros.ts › cobrosPanel): lo devuelto, menos lo que To'Latino puso de su bolsillo (refunds.keep_transfer), y la parte de los cargos de To'Latino al cliente
    que no se devolvió. La comisión no se resta: es un gasto del negocio y Cobros la enseña aparte. Nunca baja de $0.
-   24 dic (Belleza) · Lo que se cerró sin darse (no llegó, no lo contrató: SIN_VENTA) no es una venta: cuenta solo lo que se cobró en la app y el negocio se queda. Y la cita
+   24 dic (Belleza) · Lo que se cerró sin darse (no llegó, no lo contrató, el trámite se cerró antes de terminar: SIN_VENTA) no es una venta: cuenta solo lo que se cobró en la app y el negocio se queda. Y la cita
    de una silla rentada no es venta del local: la cobra quien la renta (lib/citas-negocio.ts, la misma regla). */
-const SIN_VENTA = "(o.status_detail in ('noshow', 'nollegaron', 'noid') or o.status_detail = 'nohire' and o.details->>'rubro' is distinct from 'pro')"; // Profesionales: «no contrató» llega después de la consulta, y la consulta sí se dio
+/* El alcohol que volvió a la tienda en un pedido que no se pagó en la app: no se cobró, y se quita con su impuesto, redondeado como al cobrarlo (cuentaDeLaVuelta, lib/alcohol-entrega.ts).
+   En la app no hace falta: ya vuelve como devolución. */
+const ALCOHOL_NO_COBRADO = `(select coalesce(sum(l.line_total_cents) + case when o.kind = 'market_order' then sum(round(l.line_total_cents * tasa_de_linea(l) / 100)) else round(sum(l.line_total_cents * tasa_de_linea(l) / 100)) end, 0)::int
+              from operation_lines l where l.operation_id = o.id and l.returned_at is not null)`;
+const SIN_VENTA = "(o.status_detail in ('noshow', 'nollegaron', 'noid', 'sinterminar') or o.status_detail = 'nohire' and o.details->>'rubro' is distinct from 'pro')"; // Profesionales: «no contrató» llega después de la consulta, y la consulta sí se dio
 /* Lo devuelto de un pago que sí bajó la comisión: lo que To'Latino devolvió de su bolsillo (keep_transfer) no la toca. Una regla para Cobros y Transacciones. */
 export const DEV_NEGOCIO = (p: string) => `(${p}.refunded_cents - least(${p}.refunded_cents, coalesce((select sum(kt.amount_cents) from refunds kt where kt.payment_id = ${p}.id and kt.keep_transfer and kt.status = 'done'), 0)))`;
 export const VENDIDO_SQL = `
   select coalesce(sum(greatest(0, x.total - x.dev - case when x.pagado > 0 then round(x.cargos::numeric * greatest(0, x.pagado - x.dev) / x.pagado) else x.cargos end)), 0)::int as cents, count(*)::int as n
-    from (select case when ${SIN_VENTA} then p.pagado else greatest(o.total_cents, p.pagado) end as total, o.service_fee_cents + o.small_order_fee_cents as cargos, p.pagado, p.dev
+    from (select case when ${SIN_VENTA} then p.pagado when o.status_detail = 'devuelto' and p.pagado = 0 then greatest(0, o.total_cents - ${ALCOHOL_NO_COBRADO}) else greatest(o.total_cents, p.pagado) end as total, o.service_fee_cents + o.small_order_fee_cents as cargos, p.pagado, p.dev
             from operations o join cities c on c.id = o.city_id
             cross join lateral (select coalesce(sum(y.amount_cents), 0)::int as pagado,
                                        coalesce(sum(y.refunded_cents - least(y.refunded_cents, coalesce((select sum(k.amount_cents) from refunds k where k.payment_id = y.id and k.keep_transfer and k.status = 'done'), 0))), 0)::int as dev
