@@ -3,6 +3,7 @@ import "server-only";
 import { esNoEntrega, NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
 import type { PoolClient } from "pg";
 import { cobrarOperacion, pagoDe, repararPagos, soltarRetencion, type PagoVista } from "./cobros";
+import { alergiaEspera, CONTESTA, errorAlergia, responderPeticion } from "./alergia-pedido";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { qAcceso } from "./acceso-db";
 import { textoParteFuera } from "./partes-vivas";
@@ -49,11 +50,14 @@ export async function vencer(f: { negocio?: string; userId?: string; numero?: st
   const hay = await db().query(`select 1 from operations where kind = 'order' and status = 'pending' and respond_by <= now() and ${W} limit 1`, v);
   if (!hay.rowCount) return;
   const vencidos = await tx(async (c) => {
-    const ids = (await c.query<{ id: string; enc: boolean }>(
-      `update operations set status = 'expired', updated_at = now() where kind = 'order' and status = 'pending' and respond_by <= now() and ${W} returning id::text, exists (select 1 from operation_encargos e where e.operation_id = operations.id) as enc`, v)).rows;
-    for (const { id, enc } of ids) {
+    // C-6 · Si el negocio propuso un cambio y el cliente no lo aprobó a tiempo, no es que nadie contestara: se cancela solo, y no cuenta contra el negocio.
+    const ids = (await c.query<{ id: string; enc: boolean; aj: boolean }>(
+      `update operations set status = case when alergia_espera(id) = 'cliente' then 'cancelled' else 'expired' end, cancelled_at = case when alergia_espera(id) = 'cliente' then now() end,
+              cancelled_by = case when alergia_espera(id) = 'cliente' then 'system' end, cancel_reason = case when alergia_espera(id) = 'cliente' then 'cambio_sin_aprobar' end, updated_at = now()
+        where kind = 'order' and status = 'pending' and respond_by <= now() and ${W} returning id::text, status = 'cancelled' as aj, exists (select 1 from operation_encargos e where e.operation_id = operations.id) as enc`, v)).rows;
+    for (const { id, enc, aj } of ids) {
       await devolver(c, id);
-      await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'expired', 'system', $2::jsonb)`, [id, JSON.stringify(enc ? SIN_CONTESTAR : { es: "Nadie contestó en 10 minutos", en: "No reply in 10 minutes" })]);
+      await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, $3, 'system', $2::jsonb)`, [id, JSON.stringify(aj ? { es: "El cliente no aprobó el cambio a tiempo", en: "The client did not approve the change in time" } : enc ? SIN_CONTESTAR : { es: "Nadie contestó en 10 minutos", en: "No reply in 10 minutes" }), aj ? "cancelled" : "expired"]);
     }
     return ids;
   });
@@ -71,11 +75,11 @@ export const enCurso = (s: Est) => s === "ok" || s === "ready" || s === "out";
 /* P-2 · Un encargo con fecha: el día y la hora para los que es (reloj del negocio), hasta cuándo se contesta y si su preparación todavía no empieza (futuro:
    no va «En cocina» ni cuenta entre los del día). null = un pedido de siempre. */
 export type EncargoFila = { entrega: boolean; /* P-2b · lo lleva el negocio: `hora` es su franja */ fecha: string; dia: Bi; hora: string; responde: Bi | null; futuro: boolean };
-export type Fila = { encargo: EncargoFila | null; numero: string; who: string; modo: string; count: number; amt: number; st: Est; s: Bi; programado: string | null; responde: string | null; trae?: { platos: Bi; nota: boolean } /* 24 dic · antes de aceptar: qué pidió y si dejó una nota (la nota se lee en el detalle) */; viaDrive?: boolean /* 9dd-6 · lo lleva (o llevó) DoorDash: la etiqueta de la lista */ };
+export type Fila = { encargo: EncargoFila | null; numero: string; who: string; modo: string; count: number; amt: number; st: Est; s: Bi; programado: string | null; responde: string | null; trae?: { platos: Bi; nota: boolean; alergia: "negocio" | "cliente" | null /* C-6 · hay una petición de alergia y a quién espera (nunca cuál) */ } /* 24 dic · antes de aceptar: qué pidió y si dejó una nota (la nota se lee en el detalle) */; viaDrive?: boolean /* 9dd-6 · lo lleva (o llevó) DoorDash: la etiqueta de la lista */ };
 type FilaDb = { no_entrega?: boolean;
   number: string; first_name: string | null; last_name: string | null; mode: string | null; n: number; total_cents: number; status: string; stage: string | null;
   sent: string; mins: number; listo: string | null; programado: string | null; responde: string | null; hecho: string | null; dias_hecho: number | null; cancelado: string | null; cancelled_by: string | null; drive?: boolean;
-  enc: { f: string; r: string | null } | null; trae: { platos: { q: number; n: Bi }[]; mas: number; nota: boolean } | null;
+  enc: { f: string; r: string | null } | null; trae: { platos: { q: number; n: Bi }[]; mas: number; nota: boolean; alergia: "negocio" | "cliente" | null } | null;
 };
 const estado = (x: { status: string; stage: string | null }): Est =>
   x.status === "pending" ? "pend" : x.status === "confirmed" ? (x.stage === "ready" ? "ready" : x.stage === "on_the_way" ? "out" : "ok") : x.status === "done" ? "done"
@@ -118,13 +122,13 @@ const COLS = `o.number, u.first_name, u.last_name, o.mode, (select coalesce(sum(
   (flag_en_ciudad('reparto.drive', o.city_id) and exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and dd.status not in ('quote_rejected', 'cancelled'))) as drive,
   (select jsonb_build_object('f', e.fecha::text, 'r', to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI')) from operation_encargos e where e.operation_id = o.id) as enc,
   case when o.status = 'pending' then (select jsonb_build_object('platos', coalesce(jsonb_agg(jsonb_build_object('q', l.qty, 'n', l.name) order by l.id) filter (where l.k <= 3), '[]'::jsonb), 'mas', greatest(0, count(*) - 3),
-     'nota', coalesce(btrim(o.customer_note), '') <> '' or coalesce(bool_or(btrim(l.instructions) <> ''), false)) from (select x.*, row_number() over (order by x.id) as k from operation_lines x where x.operation_id = o.id) l) end as trae`;
+     'nota', coalesce(btrim(o.customer_note), '') <> '' or coalesce(bool_or(btrim(l.instructions) <> ''), false), 'alergia', alergia_espera(o.id)) from (select x.*, row_number() over (order by x.id) as k from operation_lines x where x.operation_id = o.id) l) end as trae`;
 const platosDe = (t: NonNullable<FilaDb["trae"]>, k: "es" | "en") => `${t.platos.map((p) => `${p.q > 1 ? `${p.q} × ` : ""}${p.n?.[k] || p.n?.es || ""}`).join(", ")}${t.mas ? (k === "es" ? ` y ${t.mas} más` : ` and ${t.mas} more`) : ""}`;
 const fila = (x: FilaDb): Fila => {
   const st = estado(x);
   return { encargo: encargoDe(x, st), numero: x.number, who: quien(x.first_name, x.last_name), modo: x.mode === "delivery" ? "Delivery" : "Pickup", count: x.n, amt: x.total_cents, st, s: sub(x, st),
     programado: x.programado ? hora(hm2m(x.programado)) : null, responde: st === "pend" && !x.enc && x.responde ? hora(hm2m(x.responde)) : null, viaDrive: !!x.drive,
-    ...(st === "pend" && x.trae ? { trae: { platos: { es: platosDe(x.trae, "es"), en: platosDe(x.trae, "en") }, nota: x.trae.nota } } : {}) };
+    ...(st === "pend" && x.trae ? { trae: { platos: { es: platosDe(x.trae, "es"), en: platosDe(x.trae, "en") }, nota: x.trae.nota, alergia: x.trae.alergia } } : {}) };
 };
 
 /* Panel › Hoy: el tablero de pedidos. Pestañas por estado con su número (UNA consulta agrupada), buscador (nombre o número), filtros (Delivery /
@@ -365,7 +369,9 @@ const DESDE: Record<Paso, { status: string[]; stage?: (string | null)[]; mode?: 
 };
 /* cobro (P-2): al aceptar un encargo, si ya se cobró, quedó pendiente o se paga en efectivo. devolucion: lo que pasó con el dinero al cancelar uno. */
 export type ResPaso = { ok: true; soltada?: import("./devolucion-cancelar").SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo"; devolucion?: import("./devolucion-cancelar").DevCancelar } | { ok: false; msg: Bi };
-export async function cambiarPaso(negocio: string, numero: string, paso: Paso, actorId: string, alGuardar?: AlGuardar): Promise<ResPaso> {
+/* C-6 · peticion: quien toca «Aceptar» lo hace desde la petición de alergia, que tiene delante. cliente: quien pidió aprueba el cambio que le propuso el negocio (solo vale para aceptar
+   y solo si hay un cambio esperándolo). */
+export async function cambiarPaso(negocio: string, numero: string, paso: Paso, actorId: string, alGuardar?: AlGuardar, x: { peticion?: boolean; cliente?: boolean } = {}): Promise<ResPaso> {
   if (!/^\d{1,12}$/.test(numero) || !DESDE[paso]) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
   await vencer({ negocio, numero });
   // P-2 · Un encargo con el cobro pendiente se cobra antes de entregarlo; si no se deja, no se entrega (abajo, con el candado).
@@ -397,6 +403,17 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
       const m = await (await import("./alcohol-entrega")).motivoEntrega(c, o.id);
       if (m) return { ok: false, msg: m };
     }
+    // C-6 · La petición de alergia se contesta con el pedido, en esta transacción: entran los dos pasos o ninguno. Sin contestarla, «Aceptar» no acepta (la base lo repite).
+    if (paso === "aceptar" || paso === "rechazar") {
+      const espera = await alergiaEspera(c, o.id);
+      if (x.cliente && (paso !== "aceptar" || espera !== "cliente")) return { ok: false, msg: { es: "Este pedido ya cambió. Actualiza la pantalla.", en: "This order already changed. Refresh the screen." } };
+      if (paso === "aceptar" && espera === "cliente" && !x.cliente) return { ok: false, msg: { es: "Propusiste un cambio: espera a que el cliente lo apruebe.", en: "You suggested a change: wait for the client to approve it." } };
+      if (paso === "aceptar" && espera === "negocio" && !x.peticion) return { ok: false, msg: CONTESTA };
+      if (espera === "negocio" || x.cliente) {
+        const p = await responderPeticion(c, { opId: o.id, respuesta: paso === "aceptar" ? "aceptada" : "rechazada", por: x.cliente ? { usuario: actorId } : { negocio, persona: actorId } });
+        if (!p.ok) return p;
+      }
+    }
     const set = {
       aceptar: `status = 'confirmed', stage = '${o.enc ? "accepted" : "preparing"}', answered_at = now(), confirmed_at = now()`,
       rechazar: `status = 'declined', answered_at = now()`,
@@ -414,12 +431,14 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     await c.query(`update operations set ${set}, updated_at = now() where id = $1`, [o.id]);
     if (paso === "rechazar") await devolver(c, o.id);
     const kind = { aceptar: "accepted", rechazar: "declined", listo: "ready", encamino: "on_the_way", entregado: o.mode === "delivery" ? "delivered" : "picked_up" }[paso];
-    await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, $2, 'member', $3)`, [o.id, kind, actorId]);
+    await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, $2, $4, $3)`, [o.id, kind, actorId, x.cliente ? "user" : "member"]);
     return { ok: true, op: o.id, enc: !!o.enc } as const;
   }).catch((e: unknown) => {
     // Decisión DE · Al aceptar, la base exige a las dos partes (operations_partes); no se cobró nada: la retención se suelta al vencer su plazo.
     const msg = textoParteFuera(e, "negocio");
     if (msg) return { ok: false as const, msg };
+    const al = errorAlergia(e);
+    if (al) return { ok: false as const, msg: al };
     throw e;
   }).then(async (r) => {
     // P-2 · Aceptar un encargo: cobra, avisa con su fecha y, si la tarjeta dice que no, el encargo no queda aceptado.
@@ -482,6 +501,17 @@ export async function cancelarDelCliente(userId: string, numero: string, motivo:
     if (sol) return { ok: true as const, soltada: sol };
     return r.ok ? { ok: true as const } : r;
   });
+}
+
+/* C-6 · El cliente aprueba el cambio que le propuso el negocio por su petición de alergia: el pedido se acepta por el mismo camino que «Aceptar» (cobro, encargo y aviso al negocio). */
+export async function aprobarCambioCliente(userId: string, numero: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  if (!/^\d{1,12}$/.test(numero)) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
+  const o = (await db().query<{ negocio: string }>(`select business_id as negocio from operations where user_id = $1::uuid and number = $2 and kind = 'order'`, [userId, numero])).rows[0];
+  if (!o) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
+  const r = await cambiarPaso(o.negocio, numero, "aceptar", userId, undefined, { cliente: true });
+  if (!r.ok) return r;
+  await (await import("./avisos")).avisarNegocio(o.negocio, "biz_cambio_ok", { num: numero }, { href: `/panel/${o.negocio}/hoy?det=ped:${numero}`, ref: ["order", numero] }).catch((e) => console.error(`[alergia] ${numero}: el aviso al negocio no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  return { ok: true };
 }
 
 /* Para «Volver a pedir» y «Cancelar y editar»: las líneas como carrito (plato, opciones por grupo e índice).

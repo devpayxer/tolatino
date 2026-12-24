@@ -1,6 +1,6 @@
 "use server";
 import { mismoOrigen, yo } from "@/lib/cuenta";
-import { cancelarDelCliente, lineasComoCarrito, personalizarOtraVez } from "@/lib/pedidos";
+import { aprobarCambioCliente, cancelarDelCliente, lineasComoCarrito, personalizarOtraVez } from "@/lib/pedidos";
 import { avisarAyuda, pedirAyuda, pedirRevisionAyuda, type AyudaIn } from "@/lib/ayuda";
 
 /* El cliente sobre su pedido (APP-NEG-PEDIDO): cancelar gratis mientras el negocio no lo acepta, y traer las líneas para
@@ -13,6 +13,14 @@ export async function cancelarPedido(numero: string, motivo: string): Promise<Re
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para cancelar.", en: "Sign in to cancel." } };
   return cancelarDelCliente(u.id, String(numero ?? ""), String(motivo ?? ""));
+}
+
+/* C-6 · El negocio propuso un cambio por la petición de alergia: quien pidió lo aprueba y el pedido queda aceptado (y ahí se cobra). No aprobarlo es cancelar, sin cobro. */
+export async function aprobarCambio(numero: string): Promise<ResCli> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
+  const u = await yo();
+  if (!u) return { ok: false, msg: { es: "Entra otra vez.", en: "Sign in again." } };
+  return aprobarCambioCliente(u.id, String(numero ?? ""));
 }
 
 export async function lineasDelPedido(numero: string) {

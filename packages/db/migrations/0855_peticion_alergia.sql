@@ -27,11 +27,12 @@ create table if not exists operation_allergies (
   alergenos    text[] constraint operation_allergies_alergenos check (alergenos_ok(alergenos)),
   nota         text constraint operation_allergies_nota check (char_length(nota) between 1 and 200),
   respuesta    text not null default 'pendiente' check (respuesta in ('pendiente', 'aceptada', 'ajuste', 'rechazada')),
+  ajuste       text constraint operation_allergies_ajuste check (char_length(ajuste) between 1 and 200), -- lo que propone el negocio; también puede nombrar la alergia: se borra con lo demás
   answered_by  uuid references users (id),                      -- quien dio la última respuesta (del negocio; un ajuste lo cierra quien pidió)
   answered_at  timestamptz,
   created_at   timestamptz not null default now(),
   purged_at    timestamptz,
-  constraint operation_allergies_contenido check ((purged_at is null) = (num_nonnulls(alergenos, nota) > 0)),
+  constraint operation_allergies_contenido check ((purged_at is null) = (num_nonnulls(alergenos, nota) > 0) and (purged_at is null or ajuste is null)),
   constraint operation_allergies_contestada check ((respuesta = 'pendiente') = (answered_at is null) and (answered_at is null) = (answered_by is null))
 );
 create index if not exists operation_allergies_persona_idx on operation_allergies (user_id);
@@ -49,14 +50,15 @@ declare o record;
 begin
   if tg_op = 'UPDATE' then
     -- Vaciar (retención o cuenta borrada): solo quita el contenido, nunca lo cambia.
-    if new.alergenos is null and new.nota is null and new.purged_at is not null
-       and (to_jsonb(new) - 'alergenos' - 'nota' - 'purged_at') = (to_jsonb(old) - 'alergenos' - 'nota' - 'purged_at')
+    if new.alergenos is null and new.nota is null and new.ajuste is null and new.purged_at is not null
+       and (to_jsonb(new) - 'alergenos' - 'nota' - 'ajuste' - 'purged_at') = (to_jsonb(old) - 'alergenos' - 'nota' - 'ajuste' - 'purged_at')
        and (coalesce(current_setting('tl.purga', true), '') = 'si' or coalesce(current_setting('tl.retencion', true), '') = 'alergias') then
       return new;
     end if;
     -- Dos cuentas de la misma persona que se unen.
     if (to_jsonb(new) - 'user_id') = (to_jsonb(old) - 'user_id') and fusion_en_curso(old.user_id, new.user_id) then return new; end if;
-    if (to_jsonb(new) - 'respuesta' - 'answered_by' - 'answered_at') <> (to_jsonb(old) - 'respuesta' - 'answered_by' - 'answered_at') then
+    if (to_jsonb(new) - 'respuesta' - 'ajuste' - 'answered_by' - 'answered_at') <> (to_jsonb(old) - 'respuesta' - 'ajuste' - 'answered_by' - 'answered_at')
+       or new.ajuste is distinct from old.ajuste and not (old.respuesta = 'pendiente' and new.respuesta = 'ajuste') then
       raise exception 'alergia: la petición no se edita' using hint = 'alergia_fija';
     end if;
   end if;
@@ -68,10 +70,11 @@ begin
     if not coalesce((select s.alergias from menu_settings s where s.business_id = o.business_id), true) then raise exception 'alergia: el negocio no atiende peticiones' using hint = 'alergia_no_atiende'; end if;
     if not alergenos_ok(new.alergenos) or num_nonnulls(new.alergenos, new.nota) = 0 or char_length(new.nota) not between 1 and 200 then raise exception 'alergia: la petición no tiene su forma' using hint = 'alergia_forma'; end if;
     new.user_id := o.user_id; new.city_id := o.city_id; new.created_at := now();
-    new.respuesta := 'pendiente'; new.answered_by := null; new.answered_at := null; new.purged_at := null;
+    new.respuesta := 'pendiente'; new.ajuste := null; new.answered_by := null; new.answered_at := null; new.purged_at := null;
     return new;
   end if;
   if o.status not in ('pending', 'change_proposed') or not o.a_tiempo then raise exception 'alergia: el pedido ya no espera respuesta' using hint = 'alergia_tarde'; end if;
+  if new.respuesta = 'ajuste' and coalesce(char_length(new.ajuste) not between 1 and 200, true) then raise exception 'alergia: el ajuste se dice por escrito' using hint = 'alergia_forma'; end if;
   if old.respuesta = 'pendiente' and new.respuesta in ('aceptada', 'ajuste', 'rechazada') then
     if o.business_id is distinct from (select acceso_negocio()) or not coalesce(atiende_pedidos(o.business_id, new.answered_by), false) then raise exception 'alergia: contesta quien atiende pedidos en ese negocio' using hint = 'alergia_permiso'; end if;
   elsif old.respuesta = 'ajuste' and new.respuesta in ('aceptada', 'rechazada') then
@@ -107,6 +110,32 @@ create or replace function alergia_pide_persona(p_op bigint) returns boolean lan
 revoke execute on function alergia_pide_persona(bigint) from public;
 grant execute on function alergia_pide_persona(bigint) to tolatino_app;
 
+-- A quién espera la petición de un pedido: 'negocio', 'cliente' (hay un ajuste por aprobar) o null (no hay, o ya se contestó). Tampoco dice la alergia: la usa la lista de Hoy.
+create or replace function alergia_espera(p_op bigint) returns text language sql stable security definer set search_path = public, pg_temp as $$
+  select case a.respuesta when 'pendiente' then 'negocio' when 'ajuste' then 'cliente' end from operation_allergies a where a.operation_id = p_op $$;
+revoke execute on function alergia_espera(bigint) from public;
+grant execute on function alergia_espera(bigint) to tolatino_app;
+
+-- La última barrera: un pedido con la petición sin aceptar no pasa a confirmado por ningún camino (ni «aceptar solo», ni uno nuevo que no la conozca).
+create or replace function operations_alergia_confirma() returns trigger language plpgsql as $$
+begin
+  if alergia_pide_persona(new.id) then raise exception 'alergia: el pedido tiene una petición sin aceptar' using hint = 'alergia_sin_contestar'; end if;
+  return new;
+end $$;
+drop trigger if exists operations_alergia_confirma on operations;
+create trigger operations_alergia_confirma before update of status on operations for each row
+  when (new.kind = 'order' and new.status = 'confirmed' and old.status is distinct from 'confirmed') execute function operations_alergia_confirma();
+
+-- El aviso al cliente cuando el negocio propone un cambio: no dice de qué (se lee en el pedido, con su sesión).
+insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, title, body)
+  select 'ord_cambio', t.grp, t.pref, t.sms, t.sms_mode, t.push, t.push_private, t.app, t.biz_pref, '{"es":"{negocio} te propone un cambio","en":"{negocio} suggests a change"}',
+    '{"es":"Mira el cambio en tu pedido #{num} y decide antes de las {hora}. Todavía no se te cobra.","en":"See the change on your order #{num} and decide before {hora}. You are not charged yet."}' from notif_templates t where t.key = 'ord_ok'
+on conflict (key) do nothing;
+insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, title, body) values
+  ('biz_cambio_ok', 'biz', null, true, 'sin_push', true, false, 'negocio', null, '{"es":"Aprobaron tu cambio","en":"Your change was approved"}',
+    '{"es":"El cliente aprobó el cambio del pedido #{num}: ya está aceptado. Prepáralo.","en":"The client approved the change on order #{num}: it is accepted. Prepare it."}')
+on conflict (key) do nothing;
+
 -- ── Retención ──
 insert into config_keys (key, min, max, def, unit, section, label, help, sort) values
   ('retener_alergia_dias', 7, 90, 30, '{"es":"días","en":"days"}', 'retencion', '{"es":"Petición de alergia de un pedido","en":"Allergy request on an order"}',
@@ -124,7 +153,7 @@ begin
                          else coalesce(o.done_at, o.cancelled_at, o.answered_at, o.respond_by, o.sent_at, a.created_at) < now() - make_interval(days => cfg_int('retener_alergia_dias')) end
                 and not exists (select 1 from support_cases c where c.operation_id = a.operation_id and c.status in ('new', 'in_progress', 'waiting', 'reopened'))
               order by a.created_at limit lim for update of a skip locked),
-  u as (update operation_allergies a set alergenos = null, nota = null, purged_at = now() from v where a.operation_id = v.operation_id returning 1)
+  u as (update operation_allergies a set alergenos = null, nota = null, ajuste = null, purged_at = now() from v where a.operation_id = v.operation_id returning 1)
   select count(*) into n from u;
   perform set_config('tl.retencion', '', true);
   return n;

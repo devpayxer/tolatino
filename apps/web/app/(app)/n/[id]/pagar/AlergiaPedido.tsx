@@ -9,9 +9,9 @@ import { alergiaValida, NOTA_ALERGIA_MAX, type PeticionLeida, type RespuestaAler
 import { NOMBRES, NUEVE } from "@/lib/dieta";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
-type N = "Icon" | "Chip";
+type N = "Icon" | "Chip" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { Icon, Chip } = UI as unknown as Record<N, ComponentType<any>>;
+const { Icon, Chip, Button } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 
@@ -61,7 +61,8 @@ const estado = (E2: (a: string, b: string) => string): Record<RespuestaAlergia, 
   ajuste: E2("El negocio te propone un cambio. Míralo y decide antes de que se cobre.", "The business suggests a change. Review it and decide before you are charged."),
   rechazada: E2("El negocio no puede atender tu petición. No se te cobra.", "The business can’t meet your request. You are not charged."),
 });
-export function AlergiaEnviada({ es, p }: { es: boolean; p: PeticionLeida & { respuesta: RespuestaAlergia; borrada: boolean } }) {
+/* decide: solo con el cambio propuesto y el pedido todavía esperando. «No, cancelar» lleva a la pantalla de cancelar de siempre. */
+export function AlergiaEnviada({ es, p, vivo, decide }: { es: boolean; p: PeticionLeida & { ajuste: string | null; respuesta: RespuestaAlergia; borrada: boolean }; vivo: boolean; decide?: { hasta: string | null; ocupado: boolean; error: string | null; aprobar: () => void; cancelar: () => void } }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), id = useId();
   return (
     <section data-alergia-enviada={p.respuesta} aria-labelledby={id} className={caja}>
@@ -70,7 +71,19 @@ export function AlergiaEnviada({ es, p }: { es: boolean; p: PeticionLeida & { re
         {p.alergenos.length > 0 && <p className="m-0 mt-2.5 text-pretty text-[14px] font-bold leading-[1.4]">{p.alergenos.map((k) => (es ? NOMBRES[k].n.es : NOMBRES[k].n.en)).join(" · ")}</p>}
         {p.nota && <p className="m-0 mt-1 text-pretty break-words text-[13px] font-medium leading-[1.5] text-ink/75">{p.nota}</p>}
       </>}
-      <p className="m-0 mt-2 text-pretty text-[12.5px] font-semibold leading-[1.5]">{estado(E2)[p.respuesta]}</p>
+      {(vivo || p.respuesta === "aceptada" || p.respuesta === "rechazada") && <p className="m-0 mt-2 text-pretty text-[12.5px] font-semibold leading-[1.5]">{estado(E2)[p.respuesta]}</p>}
+      {p.ajuste && <div data-alergia-cambio className="mt-2.5 rounded-[14px] bg-paper px-3.5 py-3">
+        <div className={K}>{E2("LO QUE PROPONE EL NEGOCIO", "WHAT THE BUSINESS SUGGESTS")}</div>
+        <p className="m-0 mt-1.5 text-pretty break-words text-[14px] font-bold leading-[1.45]">{p.ajuste}</p>
+      </div>}
+      {decide && p.respuesta === "ajuste" && <>
+        <p className="m-0 mt-2.5 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/75">{decide.hasta ? E2(`Decide antes de las ${decide.hasta}. Si no, el pedido se cancela solo y no se te cobra.`, `Decide before ${decide.hasta}. Otherwise the order is cancelled on its own and you are not charged.`) : E2("Si lo apruebas, el pedido queda aceptado.", "If you approve it, the order is accepted.")}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="primary" size="md" disabled={decide.ocupado} onClick={decide.aprobar}>{E2("Aprobar el cambio", "Approve the change")}</Button>
+          <Button variant="secondary" size="md" disabled={decide.ocupado} onClick={decide.cancelar}>{E2("No, cancelar", "No, cancel")}</Button>
+        </div>
+        {decide.error && <div role="alert" className="mt-2 text-[12.5px] font-semibold leading-[1.45] text-danger">{decide.error}</div>}
+      </>}
     </section>
   );
 }

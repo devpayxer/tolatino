@@ -23,6 +23,7 @@ import { filaHerramientaRetail } from "./Retail";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { contradice, marSinDecir, type Dietary } from "@/lib/dieta";
 import { dietaBloques } from "./Dieta";
+import { alergiaAjuste } from "./AlergiaPanel";
 import { comboDet } from "./ComboEditor";
 import { CartaFoto } from "./CartaFoto";
 import { CLASES_RESTRINGIDAS, CLASE_NOMBRE } from "@/lib/drive-clases";
@@ -287,6 +288,7 @@ function hrsV(c: Ctx, M: MenuPanel): (Bloque | null)[] {
     { type: "group", k: E2("CUÁNDO SE PIDE", "WHEN PEOPLE CAN ORDER") },
     { type: "rows", items: [{ icon: "clock", t: E2("Tu horario", "Your hours"), s: x && x.on ? E2(`Hoy ${fmtH(x.a)}–${fmtH(x.b)}${x.two ? ` · ${fmtH(x.a2)}–${fmtH(x.b2)}` : ""}`, `Today ${fmtH(x.a)}–${fmtH(x.b)}${x.two ? ` · ${fmtH(x.a2)}–${fmtH(x.b2)}` : ""}`) : E2("Hoy cerrado", "Closed today"), onClick: () => c.go("pag", "hor") }] },
     ch(E2("ÚLTIMO PEDIDO EN LÍNEA", "LAST ONLINE ORDER"), "last", [[0, E2("Hasta que cierras", "Until closing")], [15, E2("15 min antes", "15 min before")], [30, E2("30 min antes", "30 min before")], [45, E2("45 min antes", "45 min before")]], cl != null ? E2(`HOY HASTA ${fmtH(cl - cf.last / 60)}`, `TODAY UNTIL ${fmtH(cl - cf.last / 60)}`) : "")];
+  if (cf.alergias !== null) out.push({ type: "group", k: E2("ALERGIAS", "ALLERGIES") }, ...alergiaAjuste(c, cf.alergias, (v) => c.run(() => menuAjustes(c.d.id, { alergias: v }), v ? E2("Las atiendes: te llegan con el pedido.", "You take them: they arrive with the order.") : E2("No las atiendes: al pagar se le dice al cliente.", "You don’t take them: the client is told at checkout."))));
   const cs = M.sections.filter((s) => s.avail === "own"), is = M.items.filter((i) => i.avail === "own");
   if (cs.length || is.length) out.push({ type: "group", k: E2("CON HORARIO PROPIO", "WITH THEIR OWN HOURS") }, { type: "rows", items: [
     ...cs.map((s): Fila => { const n = M.items.filter((i) => i.sec === s.id).length; return { key: `s${s.id}`, icon: "grid", t: s.name.es, s: `${avL(c, "own", false, s.av)} · ${n === 1 ? E2("1 plato", "1 item") : E2(`${n} platos`, `${n} items`)}`, onClick: () => c.det(`mcat:${s.id}`) }; }),

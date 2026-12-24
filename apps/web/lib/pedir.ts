@@ -26,6 +26,7 @@ import { alcoholOkSql, datoPublico, decidirAlcohol, edadAlPedir, EN_LA_MANO, err
 import type { MotivoAlcohol } from "./alcohol-comun";
 import { errorEncargo, fechasPosibles, guardarEncargo, negocioEncargo, puedeCancelar, reglasCarrito, reservarEncargo, type DiaEncargo, type EntregaPlan, type ModoEncargo, type LineaEncargo, type Personalizado, type PlanEncargo } from "./encargos";
 import { diaTexto, FRANJA_MIN, franjaTexto, momentoTexto, type ReglaItem } from "./encargos-comun";
+import { errorAlergia, guardarPeticion, leerPeticion, noAtiendeAlergias } from "./alergia-pedido";
 import { notaLinea } from "./nota-linea";
 
 /* El menú que ve el cliente (pestaña Menú de la ficha, Resumen · menú y checkout) y las reglas del pedido de Comida
@@ -388,6 +389,7 @@ export async function dirEntrega(c: Q, userId: string, negocio: string, zona: nu
 export type LineaIn = { item: string; ch: Record<string, number[]>; k?: Record<string, string[]>; q: number; nota?: string;
   campos?: Record<string, string> };                        // P-2 · lo personalizado de un producto por encargo, por nombre de campo (el texto, o el id de la foto que subió con destino privado)
 export type PedidoIn = {
+  alergia?: { alergenos: string[]; nota: string };         // C-6 · la petición de alergia (lib/alergia-pedido.ts): un dato de salud, solo viaja aquí y nunca se copia a la nota del pedido
   encargo?: { fecha: string; hora: string };                // P-2 · el carrito lleva algo por encargo: el día (AAAA-MM-DD) y la hora (HH:MM) del negocio. Con esto «cuando» no se mira
   negocio: string; lineas: LineaIn[]; cuando: string; nota?: string; clave: string;
   modo?: "pickup" | "delivery"; direccion?: string; propina?: { k: string; monto?: number }; entrega?: DropPref & { guardar?: boolean };
@@ -422,6 +424,10 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
   const nCli = notaLinea(p.nota); // la misma regla que la nota de cada plato: sin teléfonos, correos ni enlaces
   if (!nCli.ok) return nCli;
   const notaCliente = nCli.nota ?? "";
+  // C-6 · Antes de tocar la tarjeta: lo que pidió se entiende y el negocio lo atiende. Nunca se envía un pedido callando su alergia.
+  const pa = leerPeticion(p.alergia);
+  if (!pa.ok) return pa;
+  if (pa.peticion) { const m = await noAtiendeAlergias(p.negocio); if (m) return no(m.es, m.en); }
   await vencer({ negocio: p.negocio });
   const conTarjeta = p.pago?.tipo === "tarjeta";
   const pm = conTarjeta && typeof p.pago?.pm === "string" && /^pm_[A-Za-z0-9_]{3,80}$/.test(p.pago.pm) ? p.pago.pm : null;
@@ -631,7 +637,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       drop: p.entrega.drop === "puerta" ? "puerta" : "mano", at: Array.isArray(p.entrega.at) ? p.entrega.at.filter((x) => ["timbre", "noTimbre", "llamar", "texto"].includes(x)).slice(0, 4) : [],
       note: String(p.entrega.note ?? "").trim().slice(0, 200) } : E && modo === "delivery" ? { drop: "mano", at: [], note: "" } : null;
     const listoMin = programado != null ? programado - (modo === "delivery" && D ? D.travel : 0) : est.now + est.readyMin + extra;
-    const auto = !E && b.auto_accept && b.open && !b.pause_until && programado == null;
+    const auto = !pa.peticion && !E && b.auto_accept && b.open && !b.pause_until && programado == null;
     const op = await c.query<{ id: string }>(
       `insert into operations (alcohol, alcohol_license_id, alcohol_rule_id, alcohol_ml,
                                number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, customer_note, subtotal_cents, tax_cents, total_cents,
@@ -659,6 +665,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
         E?.listo ?? null, E?.respondBy ?? null], // P-2 · un encargo se contesta en 24 horas o menos, antes de que empiece su preparación
     );
     const opId = op.rows[0]!.id;
+    if (pa.peticion) { const g = await guardarPeticion(c, { opId, userId, negocio: b.id, peticion: pa.peticion }); if (!g.ok) { await c.query("rollback"); if (retenido) await soltarSuelta(retenido.pi, retenido); return g; } }
     // 9n-21 · El uso del cupón (una vez por persona: el índice único lo cierra aunque lleguen dos a la vez; vuelve solo si el pedido no sigue).
     if (cup) await c.query(`insert into follower_coupon_uses (post_id, business_id, city_id, user_id, operation_id, code, off_cents) values ($1::bigint, $2, $3, $4, $5::bigint, $6, $7)`,
       [cup.post, b.id, b.city, userId, opId, cup.code, desc]);
@@ -701,6 +708,8 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     const X = errorEncargo(e);
     if (X) return no(X.es, X.en, { encargo: { fecha: (e as { hint?: string }).hint === "encargo_lleno" } });
     // 9al-5 · Lo que la base vuelve a exigir al confirmar (alc_venta, alc_edad, alc_licencia…) es un «no» con su texto ES/EN, no un error 500.
+    const G = errorAlergia(e);
+    if (G) return no(G.es, G.en);
     const A = errorAlcohol(e);
     if (A) return no(A.es, A.en, { alcohol: { motivo: A.motivo, items: [] } });
     const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó

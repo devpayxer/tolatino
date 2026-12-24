@@ -44,7 +44,9 @@ export function alergiaPrivada({ existsSync, falla, sinComent }) {
 
   // (d) · Nada se copia.
   const re = de("responderPeticion");
-  if (!/JSON\.stringify\(\{ pedido: `#\$\{o\.number\}` \}\)\]\);/.test(re) || (l.match(/insert into (?!operation_allergies|menu_settings|audit_entries)/g) ?? []).length || (l.match(/audit_entries/g) ?? []).length !== 1) no(L, "la auditoría dice que hubo respuesta (el número del pedido), nunca la alergia, y no se copia a otra tabla");
+  if (!/JSON\.stringify\(\{ pedido: `#\$\{o\.number\}` \}\)\]\);/.test(re) || (l.match(/insert into (?!operation_allergies|menu_settings|audit_entries|operation_events)/g) ?? []).length || (l.match(/audit_entries/g) ?? []).length !== 1) no(L, "la auditoría dice que hubo respuesta (el número del pedido), nunca la alergia, y no se copia a otra tabla");
+  // «Proponer un cambio» deja en la historia del pedido una frase fija: nunca lo que se propuso.
+  if ((l.match(/operation_events/g) ?? []).length !== 1 || !/'change_proposed', 'member', \$2, \$3::jsonb\)`, \[o\.id, persona, JSON\.stringify\(\{ es: "El negocio propuso un cambio", en: "The business suggested a change" \}\)\]\);/.test(de("proponerAjuste"))) no(L, "la historia del pedido dice que se propuso un cambio, nunca cuál");
   if (/console\.|avisar|anotarError/.test(l)) no(L, "la petición no va a registros ni avisos");
   for (const f of [P, N, C]) if (/localStorage|sessionStorage|console\.|document\.cookie|searchParams/.test(sinComent(f))) no(f, "lo que se escribe de una alergia no se guarda en el teléfono, la dirección ni un registro");
 
@@ -53,6 +55,14 @@ export function alergiaPrivada({ existsSync, falla, sinComent }) {
   if (!/a\.some\(\(k\) => !NUEVE\.includes\(k\)\)\)\) return mal;/.test(sinComent(C)) || !/notaLinea\(t, NOTA_ALERGIA_MAX\)/.test(sinComent(C))) no(C, "un alérgeno desconocido se rechaza (no se ignora) y la nota pasa por la regla común");
   const p = sinComent(P);
   if (!/contesta tu petición antes de cobrarte/.test(p) || !/Ninguna cocina puede garantizar cero contacto/.test(p) || !/no atiende peticiones de alergia/.test(p)) no(P, "la pantalla dice que se contesta antes de cobrar, que nadie garantiza cero contacto y cuándo el negocio no las atiende");
+
+  // (e2) · El enganche con el pedido: pedir, aceptar y vencer.
+  const PI = `${W}/lib/pedir.ts`, PD = `${W}/lib/pedidos.ts`, AP = `${W}/app/panel/acciones-pedidos.ts`, pi = sinComent(PI), pe = sinComent(PD), ap = sinComent(AP);
+  if (!/const pa = leerPeticion\(p\.alergia\);\s*if \(!pa\.ok\) return pa;/.test(pi) || !/const auto = !pa\.peticion && /.test(pi) || !/if \(pa\.peticion\) \{ const g = await guardarPeticion\(c, [^\n]*if \(!g\.ok\) \{ await c\.query\("rollback"\)/.test(pi)) no(PI, "un pedido con petición de alergia no nace aceptado, y si no se puede guardar no se envía callándola");
+  if ((pi.match(/\bp\.alergia\b/g) ?? []).length !== 1) no(PI, "la petición solo pasa por leerPeticion: no se copia a la nota ni a los datos del pedido");
+  if (!/if \(paso === "aceptar" && espera === "negocio" && !x\.peticion\) return \{ ok: false, msg: CONTESTA \};/.test(pe) || !/if \(paso === "aceptar" && espera === "cliente" && !x\.cliente\) return/.test(pe)) no(PD, "«Aceptar» sin contestar la petición, o con un cambio sin aprobar, no acepta");
+  if (!/if \(x\.cliente && \(paso !== "aceptar" \|\| espera !== "cliente"\)\) return/.test(pe) || (pe.match(/\{ cliente: true \}/g) ?? []).length !== 1) no(PD, "quien pidió solo acepta un cambio que el negocio le propuso, nunca su propio pedido");
+  if (!/\{ peticion: conPeticion === true \}\)/.test(ap) || /cliente: true/.test(ap)) no(AP, "el panel acepta con la petición delante y nunca en nombre del cliente");
 
   // (f) · La base.
   const m = readFileSync(M, "utf8").replace(/--.*$/gm, "");
@@ -65,7 +75,10 @@ export function alergiaPrivada({ existsSync, falla, sinComent }) {
   if (!/alergia_pide_persona\(p_op bigint\) returns boolean language sql stable security definer/.test(m)) no(M, "alergia_pide_persona corre como su dueño: con la RLS diría «no hay petición»");
   if (!/cfg_int\('retener_alergia_dias'\)/.test(m) || !/await una\("alergias", \(\) => retenerAlergias\(\)\)/.test(sinComent(RT)) || !/select alergias_retener\(/.test(sinComent(RT))) no(RT, "la retención de la petición corre con el barrido");
   if (!/alergias boolean not null default true/.test(m)) no(M, "sin tocar el ajuste, el negocio las atiende: una persona lee cada alergia");
+  if (!/create trigger operations_alergia_confirma before update of status on operations[\s\S]{0,160}new\.status = 'confirmed'/.test(m) || !/if alergia_pide_persona\(new\.id\) then raise exception/.test(m)) no(M, "la base no confirma un pedido con la petición sin aceptar, venga de donde venga");
+  if (!/alergia_espera\(p_op bigint\) returns text language sql stable security definer/.test(m)) no(M, "alergia_espera corre como su dueño y dice a quién espera, nunca cuál alergia");
+  if (!/set alergenos = null, nota = null, ajuste = null, purged_at = now\(\)/.test(m)) no(M, "el cambio propuesto se borra con la petición");
   const J = JSON.parse(readFileSync(MAPA, "utf8")), r = J.tablas?.operation_allergies?.reglas?.[0];
-  if (r?.col !== "user_id" || r?.accion !== "vaciar" || r?.exporta !== "peticiones_de_alergia" || r?.fusion !== "mover" || r?.set?.alergenos !== "null" || r?.set?.nota !== "null" || J.archivo?.operation_allergies?.no?.answered_by !== "otra") no(MAPA, "la petición se exporta (sin quién contestó), se vacía al borrar la cuenta y sigue a la persona al fusionar");
+  if (r?.col !== "user_id" || r?.accion !== "vaciar" || r?.exporta !== "peticiones_de_alergia" || r?.fusion !== "mover" || r?.set?.alergenos !== "null" || r?.set?.nota !== "null" || r?.set?.ajuste !== "null" || J.archivo?.operation_allergies?.no?.answered_by !== "otra") no(MAPA, "la petición se exporta (sin quién contestó), se vacía al borrar la cuenta y sigue a la persona al fusionar");
   if (JSON.parse(readFileSync(RLS, "utf8")).activas?.operation_allergies?.politica !== "alergia") no(RLS, "operation_allergies es una tabla delicada activa con su política «alergia»");
 }

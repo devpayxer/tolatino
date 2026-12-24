@@ -3,6 +3,7 @@ import { yo } from "@/lib/cuenta";
 import { MomentoAvisos } from "@/app/_cascara/HojaPermiso";
 import { idioma } from "@/lib/idioma";
 import { ayudaDePedido } from "@/lib/ayuda";
+import { peticionDePedido } from "@/lib/alergia-pedido";
 import { pedidoDe } from "@/lib/pedir";
 import { pedidoConUnidades } from "@/lib/unidades-menu";
 import { clienteVeRuta } from "@/lib/ruta";
@@ -23,7 +24,7 @@ export const generateMetadata = titulo("Tu pedido · To'Latino", "Your order · 
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {
   const [{ num }, lang, u] = await Promise.all([params, idioma(), yo()]);
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/pedido/${num}`)}`);
-  const [p0, a, alc] = await Promise.all([pedidoDe(u.id, num, lang), ayudaDePedido(u.id, num), alcoholDelPedido(u.id, num).catch(() => null)]);
+  const [p0, a, alc, al] = await Promise.all([pedidoDe(u.id, num, lang), ayudaDePedido(u.id, num), alcoholDelPedido(u.id, num).catch(() => null), peticionDePedido(num, { usuario: u.id })]);
   if (!p0) notFound();
   const p = await pedidoConUnidades(p0, u.id, lang === "es");
   // 8e · El mapa en vivo del repartidor: solo el cliente de ESTE pedido, desde «Recogí» (el SSE lo vuelve a revisar en cada cambio).
@@ -36,5 +37,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   const drive = p.delivery ? await driveDelPedido(u.id, num).catch(() => null) : null;
   const cierre = p.status === "cancelled" ? await cierreDelCliente(u.id, num) : null; // A-1 · qué pasó y qué fue del dinero
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Pedido franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego } : null} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Pedido franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego } : null} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} /><MomentoAvisos es={lang === "es"} /></>;
 }

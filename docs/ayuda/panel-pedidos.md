@@ -49,6 +49,10 @@ Cada paso queda en el historial del pedido y en la auditoría.
 **¿Me avisan cuando llega un pedido?** Hoy lo ves en Hoy (la página del pedido del cliente se actualiza sola). Los avisos
 por SMS y en el teléfono llegan con las notificaciones.
 
+**¿Qué hago con una petición de alergia?** Cuando un pedido la trae, la fila de Hoy lo dice en rojo y no se acepta desde ahí: ábrelo. Arriba ves la alergia y tres botones. **Aceptar petición y pedido** acepta los dos: hazlo solo si tu cocina puede. **Proponer un cambio** manda tu texto al cliente, que tiene al menos 10 minutos para aprobarlo; el precio no cambia y tú no aceptas en su lugar. **Rechazar** rechaza el pedido. Mientras no se acepte no se cobra nada, y «aceptar al instante» no acepta un pedido con petición.
+
+**¿Quién de mi equipo la ve?** Quien tiene el permiso de atender pedidos. Al repartidor no le llega. Su detalle se borra 30 días después de cerrar el pedido.
+
 **¿Puedo proponer un cambio si falta un plato?** No en un pedido de comida: rechaza el pedido o llama al cliente.
 
 **¿Cuánto cobra To’Latino?** En los pedidos que pagan en tu local, nada.
@@ -100,6 +104,10 @@ Every step goes into the order's history and the audit trail.
 ### FAQ
 **Do you notify me when an order comes in?** Today you see it in Today (the customer's order page updates on its own). SMS and phone
 notifications come with the notifications.
+
+**What do I do with an allergy request?** When an order has one, its row in Today says so in red and cannot be accepted there: open it. At the top you see the allergy and three buttons. **Accept request and order** accepts both: do it only if your kitchen can. **Suggest a change** sends your text to the client, who has at least 10 minutes to approve it; the price does not change and you cannot accept for them. **Decline** declines the order. Nothing is charged until it is accepted, and “accept instantly” does not accept an order with a request.
+
+**Who on my team sees it?** Whoever has permission to handle orders. The driver does not get it. Its details are deleted 30 days after the order closes.
 
 **Can I propose a change if a dish is missing?** Not on a food order: reject the order or call the customer.
 

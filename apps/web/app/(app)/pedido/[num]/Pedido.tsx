@@ -14,7 +14,9 @@ import { AyudaEstado } from "./AyudaEstado";
 import { AvisoAyuda } from "../AvisoAyuda";
 import type { CierreCliente } from "@/lib/cierre-cliente";
 import { guardarCarrito } from "../../n/[id]/MenuCliente";
-import { encargoOtraVez, lineasDelPedido } from "./acciones";
+import type { Peticion } from "@/lib/alergia-pedido";
+import { AlergiaEnviada } from "../../n/[id]/pagar/AlergiaPedido";
+import { aprobarCambio, encargoOtraVez, lineasDelPedido } from "./acciones";
 import { pedirAbrir } from "../../n/[id]/encargo";
 import { MapaVivo } from "@/app/_ruta/MapaVivo";
 import { LlamarRepartidor } from "@/app/_llamada/LlamarRepartidor";
@@ -33,10 +35,13 @@ const ETAPAS = ["sent", "accepted", "preparing", "ready", "picked_up"];
 // Delivery (prototipo ordVals · dl): enviado → preparando → en camino → entregado.
 const ETAPAS_D = ["sent", "preparing", "on_the_way", "delivered"];
 
-export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null }: { franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
+export function Pedido({ alergia = null, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null }: { alergia?: Peticion | null; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const pendiente = (p.status === "pending" && !p.sinRespuesta) || p.status === "confirmed"; // en curso: se actualiza sola
+  // C-6 · El cambio que propuso el negocio por la petición de alergia: aprobarlo acepta (y cobra) el pedido; no aprobarlo es cancelar.
+  const cambio = alergia?.respuesta === "ajuste" && p.status === "pending" && !p.sinRespuesta, [apr, setApr] = useState(false), [errA, setErrA] = useState<string | null>(null);
+  const aprobar = async () => { setApr(true); setErrA(null); const r = await aprobarCambio(p.numero).catch(() => null); if (!r?.ok) setErrA(r ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión y prueba de nuevo.", "Could not do it. Check your connection and try again.")); refrescar(router); setApr(false); };
   const [verCargos, setVerCargos] = useState(false); // BO · la explicación del cargo de servicio (ⓘ)
   useEffect(() => { window.scrollTo(0, 0); }, []);
   useEffect(() => {
@@ -115,9 +120,11 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
   // 9dd-7 · «DoorDash no pudo entregarlo»: lo que pasa, sin culpar a nadie antes de revisarlo (plan §4.8). El pedido sigue abierto hasta que el equipo lo cierre.
   const noEntregado = alcoholSinEntregar(alc); // 9al-8 · el alcohol no se entregó (vuelve o volvió a la tienda): nunca «Entregado»
   // A-1 · Cerrado sin que la persona lo cancelara: qué pasó y qué fue de su dinero, con los textos del servidor. Nunca «cancelaste».
+  const V0c = cambio ? { ...V0, eyebrow: E2("TE TOCA DECIDIR", "YOUR TURN"), title: E2("El negocio propone un cambio", "The business suggests a change"), sub: E2("Míralo abajo y decide. Todavía no se te cobra.", "See it below and decide. You are not charged yet."), hero: "bg-signal/[.16]", ic: "clock", fg: "var(--tl-ink)" }
+    : alergia?.respuesta === "ajuste" && p.status === "cancelled" && p.canceladoPor === "system" ? { ...V0, sub: `${E2("No aprobaste el cambio a tiempo. ", "You did not approve the change in time. ")}${sinCobro}` } : V0;
   const cx = cierre, C = (b: { es: string; en: string }) => (es ? b.es : b.en);
   const V0x = cx ? { ...V0, eyebrow: cx.noEntregado ? E2("NO SE ENTREGÓ", "NOT DELIVERED") : E2("CANCELADO", "CANCELLED"), title: cx.noEntregado ? E2("Tu pedido no se entregó", "Your order was not delivered") : E2("Pedido cancelado", "Order cancelled"),
-    sub: `${cx.noEntregado ? "" : cx.por === "equipo" ? E2("El equipo de To’Latino canceló tu pedido: ", "The To’Latino team cancelled your order: ") : E2(`${p.negocio.nombre} canceló tu pedido: `, `${p.negocio.nombre} cancelled your order: `)}${C(cx.motivo)}. ${C(cx.dinero)}` } : V0;
+    sub: `${cx.noEntregado ? "" : cx.por === "equipo" ? E2("El equipo de To’Latino canceló tu pedido: ", "The To’Latino team cancelled your order: ") : E2(`${p.negocio.nombre} canceló tu pedido: `, `${p.negocio.nombre} cancelled your order: `)}${C(cx.motivo)}. ${C(cx.dinero)}` } : V0c;
   const nadie = (cx?.noEntregado ?? p.noEntregado) === "enc_nadie", sinLlegar = !E && !cerrado && !!ayuda?.soloNoLlego && !ayuda.a;
   const V1 = E?.noSalio && !cerrado ? { ...V0, eyebrow: E2("PASÓ LA FRANJA", "THE WINDOW PASSED"), title: E2("Todavía no ha salido", "It has not left yet"), hero: "bg-signal/[.16]", ic: "clock", fg: "var(--tl-ink)",
     sub: E2(`Era para el ${E.para}. Escribe o llama a ${p.negocio.nombre}. Si no llega, dilo en la ayuda con «No me llegó».`, `It was due ${E.para}. Message or call ${p.negocio.nombre}. If it does not arrive, say so in help with “It never arrived”.`) } : V0x;
@@ -300,6 +307,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
           {!cerrado && !falloDD && !noEntregado && <div className="hidden lg:grid"><OrderTracker steps={steps} horizontal /></div>}
           {/* 8e · El repartidor en el mapa, desde «Recogí» hasta que entrega (el servidor decide si se ve). */}
           {ruta && dl && !cerrado && !fin ? <MapaVivo pedido={p.numero} es={es} repartidor={p.repartidor?.nombre ?? null} /> : null}
+          {alergia && <AlergiaEnviada es={es} p={alergia} vivo={pendiente} {...(cambio ? { decide: { hasta: p.respondeHasta, ocupado: apr, error: errA, aprobar: () => void aprobar(), cancelar: () => router.push(`/pedido/${p.numero}/cancelar`) } } : {})} />}
           {donde}
           {personal}
           <div className="lg:hidden">{lineas}</div>

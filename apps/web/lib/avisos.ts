@@ -241,11 +241,11 @@ export async function avisoParte(numero: string, tpl: string, f: () => Promise<b
 }
 
 /* Atajos por evento: leen lo necesario del pedido, la mesa, la solicitud o la ayuda. */
-export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "ord_ready" | "ord_way") {
-  if (await (await import("./encargos-ciclo")).avisarPasoEncargo(numero, tpl)) return; // P-2 · un encargo lleva su propio aviso, con la fecha
+export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "ord_ready" | "ord_way" | "ord_cambio") {
+  if (tpl !== "ord_cambio" && await (await import("./encargos-ciclo")).avisarPasoEncargo(numero, tpl)) return; // P-2 · un encargo lleva su propio aviso, con la fecha
   const o = (await db().query<{ uid: string; negocio: string; hora: string }>(
-    `select o.user_id::text as uid, b.name as negocio, to_char(coalesce(o.ready_at, now()) at time zone c.timezone, 'FMHH12:MI AM') as hora
-       from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.number = $1 and o.kind = 'order'`, [numero]).catch(() => ({ rows: [] }))).rows[0];
+    `select o.user_id::text as uid, b.name as negocio, to_char(coalesce(case when $2 then o.respond_by else o.ready_at end, now()) at time zone c.timezone, 'FMHH12:MI AM') as hora
+       from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.number = $1 and o.kind = 'order'`, [numero, tpl === "ord_cambio"]).catch(() => ({ rows: [] }))).rows[0];
   if (!o) return;
   // 9v (sexta tanda) · {dinero} de ord_no (0223): lo que de verdad pasó con la retención de la tarjeta, leído del cobro DESPUÉS de soltarlo (pedidos ›
   // cambiarPaso › soltarRetencion): la que la pasarela no soltó todavía se dice así (el equipo ya tiene la alerta hold_stuck), nunca «No se te cobró nada» a secas.

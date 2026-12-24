@@ -45,6 +45,8 @@ Cada cambio queda en la auditoría.
 
 **¿Y si el alérgeno viene en una opción?** Ábrela en **Opciones** y dilo ahí, en «Alergias y dieta de esta opción». Cuando el cliente la elige, su hoja le avisa.
 
+**¿Puedo no atender peticiones de alergia?** Sí. Cuando veas **Peticiones de alergia** en Horarios, elige **No las atiendo**: al pagar, el cliente lee que no las atiendes y que te llame. Si no tocas nada, las atiendes.
+
 **¿Por qué no me deja guardar?** Porque algo se contradice, por ejemplo un plato vegano que lleva lácteos. El aviso dice qué corregir.
 
 **¿Puedo vender un combo?** Los combos y la lectura del menú por foto se encienden por etapas: si no ves la fila **Combo** en Más ajustes del plato, todavía no está. Cuando esté (plan Pro), abres un plato, tocas **Volverlo un combo** y armas sus partes: qué platos se eligen, cuántos y cuánto suma cada uno. Cada parte usa su propio inventario.
@@ -100,6 +102,8 @@ shows the one in force at that moment.
 **What do I put in “Allergies and diet”?** For each allergen you say whether the item contains it or is free of it. What you leave untouched shows on your page as “the business hasn't said”: we never mark it as free of it for you. Mark “free of” only if you are sure, including what is cooked next to it.
 
 **What if the allergen comes in an option?** Open it in **Options** and say it there, under “Allergies and diet of this option”. When the customer picks it, their sheet warns them.
+
+**Can I choose not to take allergy requests?** Yes. When you see **Allergy requests** in Hours, choose **I don’t take them**: at checkout the client reads that you don’t take them and to call you. If you change nothing, you take them.
 
 **Why can't I save?** Because something contradicts itself, for example a vegan item that contains dairy. The notice says what to fix.
 

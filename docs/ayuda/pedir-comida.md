@@ -88,6 +88,10 @@ delivery de hoy o lo tiene en pausa. Recoger sigue disponible.
 
 **¿Quién dice lo que lleva un plato?** El negocio, no To'Latino: no es una garantía médica. Si tienes una alergia, pregúntale antes de pedir (Mensaje o Llamar) y escríbelo en las instrucciones del plato.
 
+**¿Puedo avisar de una alergia al pedir?** Cuando veas **Alergias** al pagar, marca de qué o escríbelo, sin nombres ni edades. El negocio la contesta antes de que se te cobre: la acepta, propone un cambio o rechaza el pedido. Si propone un cambio, lo ves en tu pedido con la hora límite: **Aprobar el cambio** acepta el pedido, y si no lo apruebas se cancela y no se te cobra. Hay negocios que no atienden peticiones de alergia; en ese caso el pago te lo dice. Ninguna cocina puede garantizar cero contacto.
+
+**¿Quién ve mi alergia?** Quien atiende pedidos en ese negocio y, si abres un caso de ese pedido, el equipo de Soporte. El repartidor y DoorDash no la ven. Su detalle se borra 30 días después de cerrar el pedido.
+
 **¿Puedo buscar dentro del menú?** Sí, si el menú tiene seis platos o más. Escribe el plato, un ingrediente o la categoría. Debajo salen los filtros de dieta que algún plato de ese menú cumple; solo muestran lo que el negocio declaró.
 
 **¿Por qué falta un plato en mi pedido guardado?** Porque el menú cambió: el negocio quitó el plato o una de las opciones que elegiste. Te lo decimos arriba del menú. Si lo quieres, agrégalo otra vez.
@@ -179,6 +183,10 @@ Pickup is still available.
 **How do I know if a dish has something I can't eat?** Open the dish. You will see up to three lists: what it **contains**, what the business says it is **free of**, and what **the business hasn't said**. Not said does not mean it is free of it. If you pick an option that does contain it, the dish sheet warns you.
 
 **Who says what a dish contains?** The business, not To'Latino: it is not a medical guarantee. If you have an allergy, ask before ordering (Message or Call) and write it in the dish instructions.
+
+**Can I tell them about an allergy when I order?** When you see **Allergies** at checkout, pick what it is or write it, without names or ages. The business answers before you are charged: it accepts, suggests a change or declines the order. If it suggests a change, you see it in your order with the deadline: **Approve the change** accepts the order, and if you do not approve it the order is cancelled and you are not charged. Some businesses do not take allergy requests; checkout tells you so. No kitchen can guarantee zero contact.
+
+**Who sees my allergy?** Whoever handles orders at that business and, if you open a case about that order, the Support team. The driver and DoorDash do not see it. Its details are deleted 30 days after the order closes.
 
 **Can I search inside the menu?** Yes, if the menu has six dishes or more. Type the dish, an ingredient or the category. Below it are the diet filters that some dish on that menu meets; they only show what the business declared.
 

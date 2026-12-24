@@ -34,13 +34,13 @@ async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown
 }
 
 /* Aceptar · Rechazar · Listo para recoger · Entregado. */
-export async function pedidoPaso(id: string, numero: string, paso: Paso): Promise<Res & { soltada?: SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo" }> {
+export async function pedidoPaso(id: string, numero: string, paso: Paso, conPeticion = false): Promise<Res & { soltada?: SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo" }> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
   // 9al-7 · Un pedido con alcohol para recoger no se entrega sin una revisión de identificación en regla: lo decide la base (operations_alcohol_mostrador,
   // 0444, hint sin_revision; y operations_alcohol_entregado, 0443, hint alcohol_entrega, que además la pide reciente).
-  const r = await cambiarPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, (c) => auditar(c, a, ACCION[paso], { pedido: `#${numero}` }, { pedido: `#${numero}`, paso: PASO_L[paso] }))
+  const r = await cambiarPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, (c) => auditar(c, a, ACCION[paso], { pedido: `#${numero}` }, { pedido: `#${numero}`, paso: PASO_L[paso] }), { peticion: conPeticion === true })
     .catch((e: unknown) => { if (["sin_revision", "alcohol_entrega"].includes((e as { hint?: string })?.hint ?? "")) return null; throw e; });
   if (r === null) return no("Antes de entregarlo, revisa la identificación de quien recoge.", "Before handing it over, check the pickup person’s ID.");
   if (!r.ok) return { ok: false, mensaje: r.msg };
@@ -52,6 +52,16 @@ export async function pedidoPaso(id: string, numero: string, paso: Paso): Promis
   if (r.cobro) return { ok: true, cobro: r.cobro };
   const r2 = (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) satisfies Res & { soltada?: SoltadaVista };
   return r2;
+}
+
+/* C-6 · «Proponer un cambio» a un pedido con petición de alergia: el cliente lo ve en su pedido y lo aprueba o lo cancela sin que se le cobre. La auditoría no lleva el texto. */
+export async function pedidoAjuste(id: string, numero: string, texto: string): Promise<Res> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const num = String(numero ?? ""), r = await (await import("@/lib/alergia-pedido")).proponerAjuste(a.negocio.id, num, a.yo.id, String(texto ?? ""), (c) => auditar(c, a, "pedido.cambio_propuesto", { pedido: `#${num}` }, { pedido: `#${num}` }));
+  if (!r.ok) return { ok: false, mensaje: r.msg };
+  await avisarPedido(num, "ord_cambio");
+  return { ok: true };
 }
 
 /* BX (12 dic) · «Cancelar pedido» de un pedido YA ACEPTADO (aceptado, en cocina o listo), con motivo de la lista cerrada: devolución completa al cliente,
