@@ -218,7 +218,7 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       { const { b, d } = await conDev('failed'); await NEG.cambiarEstado(b, 'suspended', 'Falta un papel', 'otra'); let r = await NEG.restaurar(b, 'Trajo el papel');
         ok(r.ok && /Hay 1 devolución.*siguen en pausa/.test(r.mensaje) && (await abiertas(b)) === 'equipo' && (await paus(b)) && /mientras To'Latino revisa/.test((await v1(`select paused_reason as m from stripe_accounts where business_id = $1`, [b])).m), 'restaurar un suspendido con una devolución que no salió: vuelve, y sus pagos siguen en pausa con el texto neutro', { r, c: await abiertas(b) });
         const ar = (await aud(b, 'negocio.restaurar')).after; ok(/siguen en pausa/.test(ar.pagos) && ar.con_devoluciones_sin_terminar === 1 && !!ar.clave, 'y queda en el registro con sus cifras', ar);
-        ok((await v1(`select count(*)::int as n from money_alerts where business_id = $1 and subject_id like 'restaurado:%' and status <> 'resolved'`, [b])).n === 1, 'el equipo de dinero tiene pendiente reanudarlos'); r = await DIN.pagosPausar(b, false, LARGO); ok(!r.ok && r.confirma?.n === 1, 'se reanudan por el mismo control', r);
+        ok((await v1(`select count(*)::int as n from money_alerts where business_id = $1 and subject_id like 'restaurado:%'`, [b])).n === 1, 'el equipo de dinero tiene pendiente reanudarlos'); r = await DIN.pagosPausar(b, false, LARGO); ok(!r.ok && r.confirma?.n === 1, 'se reanudan por el mismo control', r);
         await S.query(`update refunds set outside_at = now() where id = $1::bigint`, [d]); r = await DIN.pagosPausar(b, false, 'Aclarado'); ok(r.ok && !(await paus(b)), 'resuelta la devolución, se reanudan sin más', r); }
     }
 

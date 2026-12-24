@@ -118,8 +118,9 @@ const reset = () => {
   const FT = sql(`select m.id from media m join help_requests h on m.owner_kind = 'help' and m.owner_id = h.id::text where h.number = '${HN1}' limit 1`);
   const est = async (p) => [(await p.request.get(`${B}/api/ayuda/foto/${FT}`)).status(), (await p.request.get(`${B}/api/medios/privada/${FT}`)).status()]; const eY = await est(yes), eC = await est(y);
   ok(eY.every((s) => s === 404) && eC.includes(200), `la foto la abre quien la mandó, no la agencia (${eY} · ${eC})`);
-  const V9 = sql(`insert into operations (number, kind, business_id, user_id, city_id, status, scheduled_at, sent_at, done_at, details) select 'D-' || (900000000 + floor(random() * 90000000))::int, 'visit', o.business_id, ${U2}, o.city_id, 'done', now() - interval '3 days', now() - interval '4 days', now() - interval '3 days', o.details from operations o where o.number = '${V1}' returning number`).split('\n')[0];
+  const V9 = sql(`insert into operations (number, kind, business_id, user_id, city_id, status, scheduled_at, sent_at, done_at, pay_mode, client_key, details) select 'D-' || (900000000 + floor(random() * 90000000))::int, 'visit', o.business_id, ${U2}, o.city_id, 'done', now() - interval '3 days', now() - interval '4 days', now() - interval '3 days', o.pay_mode, gen_random_uuid(), o.details from operations o where o.number = '${V1}' returning number`).split('\n')[0];
   await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${V9}`); ok(await ve(yes.getByText(/To’Latino revisa esta visita\. En la app no se cobró nada/)), 'otra visita de la misma propiedad dice lo mismo');
+  await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${V1}`); await yes.getByText(/To’Latino revisa esta visita/).first().waitFor(); await yes.screenshot({ path: OUT + 'h4if-panel-visita-d.png' });
   await yes.setViewportSize({ width: 390, height: 844 }); await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${V1}`); await yes.getByText(/To’Latino revisa esta visita/).first().waitFor(); await yes.screenshot({ path: OUT + 'h4if-panel-visita-m.png' }); await yes.setViewportSize({ width: 1440, height: 900 });
   await yes.screenshot({ path: OUT + 'h4if-panel-visita-d.png', fullPage: true });
 
