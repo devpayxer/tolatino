@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { cerradoElDia, diasEspeciales } from "./dias-especiales";
 import { hoyEn } from "./fecha-local";
 import type { PoolClient } from "pg";
@@ -109,6 +110,8 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select o.number from operations o where o.user_id = $1 and o.client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "plan", `${f.negocio}:${f.svc}`); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [f.negocio]);
     if ((await c.query(`select 1 from plan_subscriptions where user_id = $1 and item_id = $2::bigint and status <> 'cancelled'`, [userId, f.svc])).rowCount) return no("Ya tienes este plan.", "You already have this plan.");
     const tv = await tarjetaParaCobrar(userId, f.pm);
@@ -145,6 +148,7 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
        values ($1::bigint, $2, $3, $4, $5::bigint, $6::uuid, $7, $8, $9, $10, $11::smallint[], $12, $13::date, $13::date, $13::date, nullif($14, ''), nullif($15, ''), $16)`,
       [op, f.negocio, userId, x.city, f.svc, casa.id, x.cents, dia.dow, nth, dia.m, o.meses, chargeDay, f.fecha, nota, acceso, f.pm]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2, $3::jsonb)`, [op, userId, JSON.stringify({ es: "Empezó el plan", en: "Started the plan" })]);
+    await cerrarLlave(c, userId, f.clave, "plan", `${f.negocio}:${f.svc}`, { numero }); // Seguridad · S-65
     await crearVisita(c, numero, f.fecha, entorno);
     aviso = { negocio: f.negocio, nombre: x.bname, plan: x.name, dia: f.fecha, cliente: x.cl };
     return { ok: true, numero, ...(v.bajo ? { bajo: x.cents } : {}) };
@@ -166,7 +170,7 @@ async function crearVisita(c: PoolClient, numero: string, fecha: string, entorno
   if (!p) return null;
   // La que el cliente marcó «No llegó», o la que canceló el negocio, tampoco se vuelve a crear ese día: ya tiene la suya de repuesto (reponerVisita).
   // Y una de repuesto que la persona movió al día de la que toca no se la come: la que toca se crea igual.
-  if ((await c.query(`select 1 from operations where kind = 'appointment' and details->>'plan' = $1 and (scheduled_at at time zone $3)::date = $2::date and (status <> 'cancelled' or cancel_reason in ('no_llego', 'negocio'))
+  if ((await c.query(`select 1 from operations where kind = 'appointment' and details->>'plan' = $1 and (scheduled_at at time zone $3)::date = $2::date and (status <> 'cancelled' or cancel_reason in ('no_llego', 'negocio', 'lic_vencida'))
       and ($4 or not (details ? 'repone'))`, [numero, fecha, p.tz, !!repone])).rowCount) return null;
   const mem = (await c.query<{ id: string }>(`select id::text from business_members where business_id = $1 and kind = 'owner' and status = 'active' limit 1`, [p.biz])).rows[0]?.id ?? null;
   const pl = p.plan as { svc: Bi; svcId: string; casa: { dir: string; tenure: string } };
@@ -370,7 +374,7 @@ export const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::d
            and not (s.id = any(array(select q.ref_id::bigint from offsession_charges q join payment_actions pa on pa.base_idem = q.idem_key || '-cobro'
                                       where q.kind = 'plan' and q.status = 'pending' and q.ref_id ~ '^[0-9]{1,18}$' and pa.status = 'pendiente' and pa.expires_at > now()))))
        or (s.status = 'active' and s.next_visit_on is not null and s.updated_at > now() - interval '1 day'
-           and not exists (select 1 from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and not (v.details ? 'repone') and (v.status <> 'cancelled' or v.cancel_reason in ('no_llego', 'negocio'))
+           and not exists (select 1 from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and not (v.details ? 'repone') and (v.status <> 'cancelled' or v.cancel_reason in ('no_llego', 'negocio', 'lic_vencida'))
                              and (v.scheduled_at at time zone ci.timezone)::date = s.next_visit_on)))
    order by least(case when s.status = 'paused' then s.paused_until end, s.next_charge_on, s.next_visit_on) nulls last, s.id
    limit 50`;
@@ -1153,7 +1157,7 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
     const V = (await db().query<{ fecha: string; cita: string; m: number; repone: boolean; viva: boolean }>(
       `select (scheduled_at at time zone $2)::date::text as fecha, number as cita, (extract(hour from scheduled_at at time zone $2) * 60 + extract(minute from scheduled_at at time zone $2))::int as m, details ? 'repone' as repone, status = 'confirmed' and scheduled_at > now() as viva
          from operations where kind = 'appointment' and details->>'plan' = $1 and (scheduled_at at time zone $2)::date >= (now() at time zone $2)::date
-          and (status in ('confirmed', 'done') or status = 'cancelled' and cancel_reason in ('negocio', 'no_llego')) order by scheduled_at limit 24`, [numero, p.tz])).rows;
+          and (status in ('confirmed', 'done') or status = 'cancelled' and cancel_reason in ('negocio', 'no_llego', 'lic_vencida')) order by scheduled_at limit 24`, [numero, p.tz])).rows;
     for (const v of V) if (v.viva) proximas.push({ fecha: v.fecha, cita: v.cita, m: v.m, repone: v.repone });
     let f = p.st === "paused" ? null : p.next;
     if (!f && p.st === "paused") f = siguienteVisita(addD(hoyEn(), 0), p.dow, p.nth, p.meses);

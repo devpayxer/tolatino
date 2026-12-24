@@ -32,7 +32,7 @@ Todo se guarda solo: si sales, vuelves a /publica (también desde otro teléfono
 
 ## Seguridad y privacidad
 - Las fotos se limpian en el servidor: se quitan los datos ocultos de la cámara (incluida la ubicación GPS).
-- Quien trabaja desde casa: en la página solo sale la calle; en el mapa, una zona aproximada.
+- Quien trabaja desde casa: en su página no sale su calle; en el mapa, una zona aproximada.
 - Tu punto base (Hogar y Auto a domicilio): no guardamos la calle en tu negocio, solo el punto. Nadie lo ve exacto, tampoco el cliente con cita
   confirmada: en tu página sale la zona.
 - Nunca pedimos estatus migratorio ni seguro social.

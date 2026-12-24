@@ -5,7 +5,7 @@ equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **Lista:** todas las cuentas de tus ciudades (Mi ciudad de la persona; una cuenta sin ciudad solo la ve quien
-  trabaja todas). Buscar por nombre, teléfono, correo o id; QUIÉN (dueños de negocio, solo clientes), ESTADO (activo,
+  trabaja todas). Buscar por nombre, teléfono (el número completo, 10 dígitos; la lista enseña solo los últimos 2), correo o id; QUIÉN (dueños de negocio, solo clientes), ESTADO (activo,
   advertido, silenciado, suspendido, baneado, borrado), «Más filtros» (nuevos 30 d, activos 7 d, sin entrar 30 d+,
   varios dispositivos, sin correo) y ORDENAR (última vez, más nuevos). 14 por página.
 - **360°** con estas pestañas: Resumen, Actividad, Dinero (solo quien ve Transacciones), Seguridad, Confianza, Privacidad, Alcohol, Comunidad, Soporte (con permiso de Soporte) y El Compa (con permiso de El Compa):
@@ -19,7 +19,7 @@ equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
     a la persona por texto y en la app, y queda en la auditoría. En Verificación salen los cambios de llaves.
     Cada dispositivo dice desde dónde entró: «Web» o la app, su versión y el sistema (por ejemplo «To'Latino Puerta 1.0.0 (12) · iOS 17.5»). Es solo informativo: la app nunca cambia lo que la persona puede hacer.
   - **Confianza:** su estado, cada sanción (vigente, terminó o levantada, con su motivo y quién) y las fotos que reportó.
-  - **Privacidad:** exportar sus datos (un ZIP con JSON y CSV, el mismo que la persona pide en Mi cuenta, para un pedido de privacidad). Ver
+  - **Privacidad:** exportar sus datos (un ZIP con JSON y CSV, el mismo que la persona pide en Mi cuenta; le llega a ella). Ver
     Super Admin: Privacidad y datos.
   - **Comunidad:** rango, publicaciones y comentarios, votos recibidos, mejores respuestas; seguidores, siguiendo, a quién
     bloqueó y silenció (listas de 50, con «MISMO DISPOSITIVO» en rojo); cuántas conversaciones privadas tiene (aquí solo el número, nunca su contenido; en Colas el equipo lee una conversación con su reporte abierto, o un mensaje oculto con su apelación abierta; el archivo de «Exportar sus datos» sí trae los mensajes que la persona escribió); su declaración de 18 años o más (sí/no y
@@ -55,8 +55,8 @@ equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 | Restablecer verificación | usr · editar | Se cierran sus sesiones, **se quitan sus llaves de acceso** y al entrar le pedimos el código otra vez (la llave no lo salta). |
 | Cambiar ciudad | usr · editar | Se salta la regla de 30 días. Si la ciudad no ha abierto, queda en su lista de espera. |
 | Quitar foto de perfil | usr · editar | Sale la foto; queda el motivo. |
-| Borrar datos | usr · editar | Entra a Cambios sensibles. **Otra persona** lo aplica: la cuenta no puede entrar y tiene 30 días de gracia; un Admin la puede restaurar. |
-| Exportar sus datos | usr · exportar | Descarga el archivo (el enlace sirve una vez, 10 minutos, solo para quien lo armó). Queda en la auditoría y en «Sus archivos». |
+| Borrar datos | usr · editar | Entra a Cambios sensibles. **Otra persona** lo aplica: la cuenta no puede entrar y tiene 30 días de gracia; un Admin la puede restaurar. Si lo pediste por error, **Retirar mi pedido**, aquí mismo o en su caso de Colas, antes de que lo decidan. |
+| Exportar sus datos | usr · exportar | Pide el archivo para la persona, con su caso de Soporte abierto (TK-…) y un motivo; le llega a ella y el equipo no lo baja. Uno cada 7 días, sin gastar el de la persona. Queda en la auditoría. |
 
 Nadie del equipo hace nada aquí sobre su propia persona: su cuenta, una cuenta que To'Latino juntó con la suya (también en cadena) o la cuenta en
 que terminó la suya. En esas no sale ninguna acción y arriba dice «Es tu cuenta, o una que se juntó con la tuya: desde aquí no cambias nada de ella.
@@ -121,7 +121,7 @@ Solo lectura ve las cifras. Si el texto ya se borró por la retención, la fila 
 
 ### What it does
 - **List:** all the accounts of your cities (the person's My city; an account without a city is seen only by whoever works all the cities).
-  Search by name, phone, email or id; WHO (business owners, customers only), STATUS (active, warned, muted, suspended, banned, deleted),
+  Search by name, phone (the full 10-digit number; the list only shows the last 2), email or id; WHO (business owners, customers only), STATUS (active, warned, muted, suspended, banned, deleted),
   «More filters» (new 30 d, active 7 d, not signed in 30 d+, several devices, no email) and SORT (last seen, newest). 14 per page.
 - **360°** with these tabs: Overview, Activity, Money (only for those who see Transactions), Security, Trust, Privacy, Alcohol, Community, Support (with the Support permission) and El Compa (with the El Compa permission):
   - **Overview:** phone and whether it is verified, email, city, role, since when, last seen, devices (in red if it shares a device with
@@ -134,7 +134,7 @@ Solo lectura ve las cifras. Si el texto ya se borró por la retención, la fila 
     Each device says where it signed in from: «Web» or the app, its version and the system (for example «To'Latino Puerta 1.0.0 (12) · iOS 17.5»).
     It is informational only: the app never changes what the person can do.
   - **Trust:** their status, each sanction (in force, ended or lifted, with its reason and who) and the photos they reported.
-  - **Privacy:** export their data (a ZIP with JSON and CSV, the same one the person requests in My account, for a privacy request). See
+  - **Privacy:** export their data (a ZIP with JSON and CSV, the same one the person requests in My account; it goes to them). See
     Super Admin: Privacy and data.
   - **Community:** rank, posts and comments, votes received, best answers; followers, following, whom they blocked and muted (lists of 50, with
     «SAME DEVICE» in red); how many private conversations they have (only the count here, never their content; in Queues the team reads a conversation while its report is open, or a hidden message while its appeal is open; the «Export their data» file does include the messages the person wrote); their declaration of being 18 or older (yes/no and when; never a date of birth) and their welcome. A **possible network**
@@ -169,8 +169,8 @@ Solo lectura ve las cifras. Si el texto ya se borró por la retención, la fila 
 | Reset verification | usr · edit | Their sessions are closed, **their passkeys are removed** and when they sign in we ask for the code again (the passkey does not skip it). |
 | Change city | usr · edit | It skips the 30-day rule. If the city has not opened, they stay on its waitlist. |
 | Remove profile photo | usr · edit | The photo is removed; the reason stays. |
-| Delete data | usr · edit | It enters Sensitive changes. **Another person** applies it: the account cannot sign in and has a 30-day grace period; an Admin can restore it. |
-| Export their data | usr · export | Downloads the file (the link works once, for 10 minutes, only for whoever built it). It is logged in the audit and in "Their files". |
+| Delete data | usr · edit | It enters Sensitive changes. **Another person** applies it: the account cannot sign in and has a 30-day grace period; an Admin can restore it. If you requested it by mistake, **Withdraw my request**, right here or on its case in Queues, before it's decided. |
+| Export their data | usr · export | Requests the file for the person, with their open Support case (TK-…) and a reason; it goes to them and the team does not download it. One every 7 days, without using up the person's own. It is logged in the audit. |
 
 No team member does anything here to their own person: their account, an account To'Latino merged into theirs (also in a chain) or the account
 theirs ended up in. Those show no actions, and at the top it says «It’s your account, or one merged with yours: you can’t change anything on it from

@@ -2,6 +2,7 @@
 //   (1) solo lib/cita-licencia.ts la escribe o la borra (leerla sí se puede: la regla de cancelar vive en lib/citas-salidas.ts);
 //   (2) se pone solo a una cita del hogar, confirmada, futura, sin empezar y con licencia_para = 'vencida'; se quita solo con 'vale' (una renovación en revisión no quita nada);
 //   (3) este archivo no cancela, no cobra y no devuelve;
+//   (5) lo que promete el aviso se cumple: alCancelar da 'lic_vencida' antes que «en camino» y «tarde», no se pierde nada, y citaCliente la guarda y repone la visita de un plan;
 //   (4) 'vencida' sale de una licencia que existió y venció, y 'vale' de permiso_vigente.
 // Al revés: pruebas/alreves/alrevesLicenciaVence.cjs. Prueba: pruebas/e2e/hogar-licencia-vence.cjs.
 const G = "licenciaVenceAvisa";
@@ -19,5 +20,8 @@ export function licenciaVenceAvisa({ readFileSync, readdirSync, existsSync, fall
   if (/set status\b|cancelar\w*\(|devolver\w*\(|capturar\w*\(|payments\b|_cents\b/.test(s)) falla(G, L, 0, "el barrido de licencias cancela o mueve dinero: solo marca y avisa");
   if (!s.includes("n.key = c.tpl || ':' || c.id || ':' || c.marca || ':' || c.user_id)")) falla(G, L, 0, "la llave de «ya se avisó» no es la que guarda avisar(): los avisos se vuelven a intentar cada minuto y las últimas citas se quedan sin el suyo");
   if (!m.includes("case when permiso_vigente(p_business, n.clase) then 'vale'") || !m.includes("(l.status = 'expired' or (l.status = 'valid' and l.expires_on < fecha_en_ciudad(l.city_id, now())) or (l.verified_at is not null and (l.status in ('revoked', 'not_found', 'withdrawn') or (l.status = 'review' and l.updated_at < now() - interval '3 days'))))) then 'vencida'")) falla(G, M, 0, "licencia_para da por vencida o por buena una licencia que no lo está");
+  const cs = u(sinComent("apps/web/lib/citas-salidas.ts")), cf = u(sinComent("apps/web/lib/citas-flujo.ts"));
+  if (!cs.includes('? "no_llego" : conf && (!d || road) && o.det.lic_vencida ? "lic_vencida" : road ? "camino"') || !cs.includes('const pierde = (razon === "tarde" || razon === "camino") && ')) falla(G, "apps/web/lib/citas-salidas.ts", 0, "con la licencia vencida, cancelar cuesta: el aviso promete que no y que vuelve todo");
+  if (!cf.includes('lic = S.razon === "lic_vencida"') || !cf.includes('nadie ? "no_llego" : lic ? "lic_vencida" : conf ?') || !cf.includes('if (!nadie && !lic && typeof o.det?.plan === "string"') || !cf.includes('reponerVisita(c, o.id, lic ? "licencia" : "nollego")')) falla(G, "apps/web/lib/citas-flujo.ts", 0, "la cita cancelada por la licencia vencida no lo guarda, o no repone la visita de un plan");
   for (const f of readdirSync(DM).filter((x) => /^\d{4}_.*\.sql$/.test(x) && x > "0850")) if (/function licencia_para\(/.test(u(readFileSync(`${DM}/${f}`, "utf8")))) falla(G, `${DM}/${f}`, 0, "otra migración cambia licencia_para: revisa este guardián con ella");
 }

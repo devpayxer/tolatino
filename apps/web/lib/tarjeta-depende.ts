@@ -22,7 +22,7 @@ const b = (es: string, en: string): Bi => ({ es, en });
 const ESPERA_BANCO = b("Hay un cobro en curso o esperando a tu banco: se podrá quitar cuando termine.", "A charge is in progress or waiting for your bank: you can remove the card once it finishes.");
 const bi = (x: Bi | null, si: string): Bi => ({ es: x?.es || si, en: x?.en || x?.es || si });
 /* ¿Entra a Cobros de ese negocio? Con acceso, lo gestiona en su panel; sin él, aquí mismo lo suelta. */
-const ENTRA = (neg: string, uid: string) => `exists (select 1 from business_members z where z.business_id = ${neg} and z.user_id = ${uid}::uuid and z.status = 'active' and z.panel_off_at is null and (z.kind = 'owner' or z.panel_access && '{all,pay}'::text[]))`;
+const ENTRA = (neg: string, uid: string) => `equipo_hoy_puede(${neg}, ${uid}::uuid, '{pay}'::text[])`;
 const PIDE_BANCO = (op: string) => `exists (select 1 from payment_actions pa where pa.operation_id = ${op} and pa.status = 'pendiente' and pa.expires_at > now())`;
 const EN_CAMINO = (kind: string, id: string) => `exists (select 1 from offsession_charges q where q.kind = '${kind}' and q.ref_id = ${id}::text and q.status = 'pending')`;
 

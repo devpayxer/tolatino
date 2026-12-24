@@ -14,7 +14,7 @@ import type { EvpVista } from "@/lib/evento-privado";
 import { MetodoPago, marcaL, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../pago/MetodoPago";
 import { useVerificacion } from "../../pago/Verificacion";
 import { aceptarEvpAccion, cambioEvpAccion, evpClienteAccion } from "./acciones";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../llave/useLlave"; // Seguridad · S-65
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cobradoVisto, pideAlCancelar, quedaVisto } from "@/lib/devolucion-cancelar";
@@ -35,7 +35,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
   const [cx, setCx] = useState(false), [cambio, setCambio] = useState(false), [rechazo, setRechazo] = useState(false);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null), [hoja, setHoja] = useState(false);
   const [cNota, setCNota] = useState(""), [cP, setCP] = useState<number | null>(null), [cFecha, setCFecha] = useState(""), [cH, setCH] = useState<number | null>(null);
-  const clave = useRef(uuid());
+  const llave = useLlave("evento_privado_ok", x.numero, es, x.status === "change_proposed"), clave = llave.clave; // Seguridad · S-65
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   const listo = (t: string) => { setFlash(t); setTimeout(() => setFlash(null), 3200); refrescar(router); };
   const fallo = (r: { msg: { es: string; en: string } }) => setError(es ? r.msg.es : r.msg.en);
@@ -49,13 +49,15 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
   const aceptar = async (q: Q) => {
     if (!tarjeta) { setHoja(true); return; }
     if (ocupado) return; setOcupado(true); setError(null); setRechazo(false);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await aceptarEvpAccion(x.numero, q.v, tarjeta.pm, clave.current).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    await llave.contesto(r);
     setOcupado(false);
     if (r.ok) { listo(E2("Listo: tu evento quedó confirmado", "Done: your event is confirmed")); return; }
     // 9n-4 · 3-D Secure: la hoja del banco y, al confirmar, la misma aceptación con la misma clave.
     if (V.pide(r, () => { void aceptar(q); })) return;
     if ("tarjeta" in r && r.tarjeta) setRechazo(true);
-    fallo(r); clave.current = uuid();
+    fallo(r); void llave.otra();
   };
 
   const cuando = (ymd: string, m: number, dur: number) => `${cap(diaEvp(ymd, es))} · ${horaL(m)} – ${horaL(m + dur)}`;
@@ -70,6 +72,8 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
   // retenido se cobra primero (cancelarEvp › cobrarOperacion). Nunca «te devolvemos» antes de actuar: lo que pasó lo dice la nota de «CANCELADO» después.
   const cobrado = cobradoVisto(x.pago), queda = quedaVisto(x.pago), retenido = x.pago.st === "held" && x.pago.monto > 0;
   const pideCx = nm(pideAlCancelar(x.pago, dinero), es), sinCargo = E2("No se cobra nada.", "Nothing is charged.");
+  // S-62 · Lo que esta hoja dice que se pierde: viaja con el toque y el servidor lo compara. Las mismas condiciones que la frase de abajo.
+  const cargoCx = st !== "confirmed" || enTiempo ? 0 : cobrado && queda > 0 ? queda : retenido ? x.pago.monto : 0;
   const cxS = st !== "confirmed" ? E2(`No se cobró nada. ${B} recibe el aviso.`, `Nothing was charged. ${B} gets the notice.`)
     : enTiempo ? `${E2(`Faltan más de ${x.cancelH} h: es gratis.`, `More than ${x.cancelH} h left: it is free.`)} ${pideCx || sinCargo}`
     : cobrado && queda > 0 ? (queda === x.pago.monto ? E2(`Faltan menos de ${x.cancelH} h: el depósito de ${dinero(queda)} se queda con ${B}.`, `Less than ${x.cancelH} h left: the ${dinero(queda)} deposit stays with ${B}.`)
@@ -142,7 +146,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
   // Acciones
   type A = { l: string; v: string; on: () => void; ic: string; off?: boolean };
   let acts: A[] = [];
-  if (st === "pending") acts = [{ l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }, { l: E2("Cancelar solicitud", "Cancel request"), v: "secondary", on: () => setCx(true), ic: "close" }];
+  if (st === "pending") acts = [{ l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }, { l: E2("Cancelar solicitud", "Cancel request"), v: "secondary", on: () => { setError(null); setCx(true); }, ic: "close" }];
   if (st === "change_proposed" && q) acts = [
     { l: `${det === "alt" ? `${E2("Aceptar el ", "Accept ")}${diaEvp(q.ymd, es, true)}` : E2("Aceptar", "Accept")}${E2(" y pagar ", " and pay ")}${dinero(q.dep)}`, v: "primary", on: () => void aceptar(q), ic: "check", off: ocupado },
     ...(det !== "counter" && x.asks.length < x.cambiosMax ? [{ l: E2("Pedir un cambio", "Ask for a change"), v: "secondary", on: () => setCambio(true), ic: "chat" }] : [{ l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }]),
@@ -150,7 +154,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
     { l: E2("No, gracias", "No, thanks"), v: "secondary", on: () => void correr(() => evpClienteAccion(x.numero, "nogracias"), E2("Listo: no se cobró nada", "Done: nothing was charged")), ic: "close", off: ocupado }];
   if (st === "confirmed") acts = [{ l: E2("Agregar al calendario", "Add to calendar"), v: "secondary", on: ics, ic: "calendar" }, ...(llegar ? [{ l: E2("Cómo llegar", "Directions"), v: "secondary", on: llegar, ic: "pin" }] : []),
     { l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }, ...(!det && x.asks.length < x.cambiosMax && !x.pasada ? [{ l: E2("Pedir un cambio", "Ask for a change"), v: "secondary", on: () => setCambio(true), ic: "edit" }] : []),
-    ...(cancelaPrivado(x) ? [{ l: E2("Cancelar el evento", "Cancel the event"), v: "secondary", on: () => setCx(true), ic: "close" }] : [])];
+    ...(cancelaPrivado(x) ? [{ l: E2("Cancelar el evento", "Cancel the event"), v: "secondary", on: () => { setError(null); setCx(true); }, ic: "close" }] : [])];
   if (st === "declined" || st === "expired") acts = [{ l: E2("Probar otra fecha", "Try another date"), v: "primary", on: otraVez, ic: "calendar" }, { l: E2("Reservar mesas aparte", "Book separate tables"), v: "secondary", on: () => router.push(`/n/${x.negocio.id}?tab=rsv`), ic: "restaurant" }];
   if (st === "cancelled") acts = [{ l: E2("Pedir otro evento", "Request another event"), v: "secondary", on: otraVez, ic: "party" }];
   if (st === "done") acts = [...(!x.resena ? [{ l: E2("Calificar", "Rate"), v: "primary", on: () => router.push(`/n/${x.negocio.id}/resena?pedido=${x.numero}`), ic: "star" }] : []),
@@ -232,13 +236,14 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
             {resumen.map(([ic, t]) => <div key={ic} className="flex items-center gap-2.5 text-[13.5px] font-semibold leading-[1.4]"><Icon name={ic} size={15} color="rgba(11,14,18,.6)" /><span className="min-w-0 flex-1">{t}</span></div>)}</div>
         </div>
       </div>
-      {cx && (
+      {cx && ["pending", "change_proposed", "confirmed"].includes(st) && (
         <div data-screen-label="Evento privado · cancelar" className="fixed inset-0 z-[96]">
           <div onClick={() => setCx(false)} className="absolute inset-0 bg-ink/50" />
           <div role="dialog" aria-modal="true" aria-label={E2("Cancelar", "Cancel")} className="absolute inset-x-0 bottom-0 flex flex-col gap-3.5 rounded-t-[26px] bg-white px-[22px] pb-7 pt-[22px] lg:inset-auto lg:left-1/2 lg:top-24 lg:w-[480px] lg:-translate-x-1/2 lg:rounded-[22px]">
             <span className="font-display text-[20px] font-extrabold leading-[1.2] tracking-[-0.03em]">{st === "confirmed" ? E2("¿Cancelar el evento?", "Cancel the event?") : E2("¿Cancelar la solicitud?", "Cancel the request?")}</span>
             <span className="text-pretty text-[13.5px] font-medium leading-[1.55] text-ink/[.68]">{cxS}</span>
-            <div className="flex"><Button block disabled={ocupado} onClick={() => void correr(() => evpClienteAccion(x.numero, "cancelar"), E2("Listo: cancelado", "Done: canceled"), () => setCx(false))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
+            {error && <div role="alert" className="text-[12.5px] font-semibold text-danger">{error}</div>}
+            <div className="flex"><Button block disabled={ocupado} onClick={() => void correr(() => evpClienteAccion(x.numero, "cancelar", undefined, cargoCx), E2("Listo: cancelado", "Done: canceled"), () => setCx(false)).then((r) => { if (r && !r.ok) refrescar(router); })}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
             <div className="flex"><Button block variant="secondary" onClick={() => setCx(false)}>{E2("No", "No")}</Button></div>
           </div>
         </div>)}
@@ -266,6 +271,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
           </div>
         </div>)}
       {V.hoja}
+      {llave.hoja}
       {hoja && pago && q && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Depósito de ", "Deposit of ")}${dinero(q.dep)}. ${E2("Se cobra al aceptar.", "Charged when you accept.")}`}

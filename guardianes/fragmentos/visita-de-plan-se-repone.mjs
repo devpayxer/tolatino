@@ -18,9 +18,9 @@ export function visitaDePlanSeRepone({ existsSync, falla, sinComent }) {
   // (2)
   if (!/v\.por === "nadie" \|\| !!\(await c\.query\(/.test(re) || !re.includes("o.details->>'repuestaPor' = 'nadie'") || !re.includes("date_trunc('month', ${DIA_PLAN(\"o\", \"$3\")}::timestamp) = date_trunc('month', $4::date::timestamp)") || !re.includes("[plan, opId, s.tz, v.de ?? v.ymd]") || !re.includes(`'{"cuenta": true}'`)) falla(G, P, 0, "«No había nadie» no cuenta una reposición por mes del plan");
   // (3)
-  if (!t[F].includes('P.reponerVisita(c, o.id, "nadie")') || !t[F].includes('reponerVisita(c, o.id, "nollego")') || !t[N].includes('reponerVisita(c, o.id, "negocio")')) falla(G, F, 0, "un cierre de la visita de un plan no la repone");
+  if (!t[F].includes('P.reponerVisita(c, o.id, "nadie")') || !t[F].includes('const rep = (nadie || lic) && typeof o.det?.plan === "string" ? await (await import("./planes")).reponerVisita(c, o.id, lic ? "licencia" : "nollego")') || !t[N].includes('reponerVisita(c, o.id, "negocio")')) falla(G, F, 0, "un cierre de la visita de un plan no la repone");
   // (13) KG · la visita de un plan ya pagada no se cancela: el servidor dice que no y la pantalla ofrece escribir o pedir ayuda.
-  if (!/if \(!nadie && typeof o\.det\?\.plan === "string" && \(await \(await import\("\.\/planes"\)\)\.visitaYaPagada\(c, numero\)\)\) return no\(/.test(t[F])) falla(G, F, 0, "«Cancelar» quita una visita del plan que ya se pagó");
+  if (!/if \(!nadie && !lic && typeof o\.det\?\.plan === "string" && \(await \(await import\("\.\/planes"\)\)\.visitaYaPagada\(c, numero\)\)\) return no\(/.test(t[F])) falla(G, F, 0, "«Cancelar» quita una visita del plan que ya se pagó");
   if (!t[E].includes('hoja === "cx" && pagada ?')) falla(G, E, 0, "la cita no dice que la visita del plan ya se pagó");
   if (!t[P].includes('...(que === "cancelar" ? await pagadasPorVenir(c, numero) : [])')) falla(G, P, 0, "cancelar el plan quita una visita ya pagada");
   // (4)

@@ -31,8 +31,8 @@ const quienSop = (q: Quien): Acceso => (q.negocio && NEG.test(q.negocio) ? { neg
 
 /* Lo que ve: el caso es suyo, o es del negocio del contexto y la persona es su dueña. Sin negocio: solo los suyos sin negocio. */
 const VISIBLE = (u: string, n: string) => `((${n}::text is null and c.business_id is null and c.user_id = ${u})
-  or (${n}::text is not null and c.business_id = ${n} and (c.user_id = ${u} or exists (select 1 from business_members bm where bm.business_id = c.business_id and bm.user_id = ${u}
-      and bm.status = 'active' and (bm.kind = 'owner' or 'all' = any(bm.panel_access))))))`;
+  or (${n}::text is not null and c.business_id = ${n} and (c.user_id = ${u} or exists (select 1 from equipo_hoy e where e.business_id = c.business_id and e.user_id = ${u}
+      and 'all' = any(e.partes)))))`;
 
 /* El hilo de la persona: nunca las notas internas (ni las líneas internas del sistema). */
 export const HILO_VECINO_SQL = `select m.id::text, m.sender, case when m.hidden_at is null then m.body end as body, m.hidden_at is not null as oculto,
@@ -202,8 +202,8 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
       let ciudad = (await c.query<{ city: string }>(`select coalesce(home_city_id, 'hzl') as city from users where id = $1`, [q.userId])).rows[0]?.city ?? "hzl";
       if (n) {
         const m = (await c.query<{ owner: boolean; pay: boolean; city: string }>(
-          `select bm.kind = 'owner' or 'all' = any(bm.panel_access) as owner, bm.kind = 'owner' or bm.panel_access && array['all', 'pay']::text[] as pay, b.city_id as city
-             from business_members bm join businesses b on b.id = bm.business_id where bm.business_id = $1 and bm.user_id = $2 and bm.status = 'active' and b.status <> 'merged' limit 1`, [n, q.userId])).rows[0];
+          `select 'all' = any(e.partes) as owner, e.partes && array['all', 'pay']::text[] as pay, b.city_id as city
+             from equipo_hoy e join businesses b on b.id = e.business_id where e.business_id = $1 and e.user_id = $2 order by 'all' = any(e.partes) desc limit 1`, [n, q.userId])).rows[0];
         if (!m) return no("Ese negocio no existe.", "That business does not exist.");
         if (tema === "pago" && !m.pay) return no("Lo de cobros lo ve quien tiene Cobros en el panel.", "Payouts are for whoever has Payouts in the dashboard.");
         ciudad = m.city;

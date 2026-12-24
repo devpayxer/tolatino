@@ -23,7 +23,7 @@ import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "..
 import { useVerificacion } from "../../../pago/Verificacion";
 import { AvisoAlcohol, EdadAlcohol, RechazoAlcohol } from "../../../pago/EdadAlcohol";
 import { estadoFecha, fechaParaEnviar, TEXTO_MENOR, TEXTO_MOTIVO, textoAlcohol, type Bi as BiA } from "@/lib/alcohol-pantallas";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { guardarIntento, leerIntento, olvidarIntento } from "@/lib/intento-guardado";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -113,7 +113,8 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
   // idempotency_error y lo retenido queda hasta caducar. Guardián claveNuevaConOtroMonto.
   const intento = useRef<{ clave: string; total: number | null }>({ clave: "", total: null });
   const sinRespuesta = useRef<string[]>([]); // las claves enviadas que nadie contestó (sin señal): el servidor mira si alguna ya es un pedido
-  if (!intento.current.clave) intento.current.clave = uuid();
+  const contestado = useRef(false); // Seguridad · S-65 · el último envío tuvo un «no»: va la llave que diga el servidor
+  const llave = useLlave("comida", biz, es, true, (ver) => { olvidarIntento("comida", biz); intento.current = { clave: "", total: null }; sinRespuesta.current.length = 0; if (ver) guardarCarrito(biz, []); });
   // 9dd-7 · ¿Este pedido iría por la regla de DoorDash Drive? Lo dice el servidor (apagado de fábrica: null y la pantalla queda como siempre). Solo con delivery
   // y tarjeta; el cargo de entrega que se muestra es el que el servidor cobraría, venga quien venga a llevarlo.
   const kDrive = `${modo}|${conTarjeta}|${dir?.id ?? ""}|${m.negocio.id}|${modo === "delivery" ? calc(m, cart ?? []).sub : 0}|${(cart ?? []).map((l) => l.id).join(",")}|${vueltaDD}`;
@@ -185,7 +186,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
   const contesta = fe?.ok && cancela ? (() => { const a = pared(Date.now() + Math.min(24, fe.responderH) * 3600e3, tz); return a < cancela ? a : cancela; })() : null;
   const faltaFecha = hayEnc && !paraT;
   const sinTarjetaE = hayEnc && dl && !conTarjeta ? E2("La entrega de un encargo se paga con tarjeta. Este negocio no la tiene ahora: elige recoger.", "Special order delivery is paid by card. This business is not taking cards now: choose pickup.") : "";
-  const bloqueo = dirNoE || sinTarjetaE || ENT.blk || soloP || (sinMapa ? E2("No encontramos tu dirección en el mapa. Revisa la calle y el número, o pide pickup.", "We couldn't find your address on the map. Check the street and number, or order pickup.") : "");
+  const bloqueo = dirNoE || sinTarjetaE || ENT.blk || soloP || (sinMapa ? E2("No encontramos tu dirección en el mapa. Revisa la calle y el número, o pide para recoger.", "We couldn't find your address on the map. Check the street and number, or order pickup.") : "");
   const cta = sinDir ? E2("Agrega tu dirección", "Add your address") : dirNoE ? E2("No llega a tu dirección", "Does not reach your address") : ENT.blk ? ENT.blkS : soloP ? E2("Solo para recoger", "Pickup only") : faltaFecha ? E2("Elige el día y la hora", "Pick the day and time") : hayEnc ? `${E2("Enviar encargo · ", "Send special order · ")}${money(total)}` : `${E2("Enviar pedido · ", "Place order · ")}${money(total)}`;
   const auto = !hayEnc && !!m.estado.auto && cuando === "asap"; // programado: lo acepta el negocio
   const hold = hayEnc ? (conTarjeta ? E2(`Retenemos ${money(total)} en tu tarjeta${dl ? ", con el envío y la propina" : ""}. Se cobra ${dl ? "todo " : ""}cuando ${m.negocio.nombre} acepta tu encargo; si no contesta ${contesta ? `antes del ${cuandoT(contesta)}` : "a tiempo"}, se libera completo.`, `We hold ${money(total)} on your card${dl ? ", delivery fee and tip included" : ""}. ${dl ? "It is all charged" : "It is charged"} when ${m.negocio.nombre} accepts your special order; if they don’t answer ${contesta ? `before ${cuandoT(contesta)}` : "in time"}, it is fully released.`)
@@ -243,10 +244,14 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
     if (conTarjeta && !tarjeta) { setHoja(true); return; }
     setEnviando(true); setError(null); setAlcErr(null); setErrEdad(null); setArreglar(null); setErrF(null);
     // Seguridad · S-65
+    const sinLlave = await llave.lista(); if (sinLlave) { setError({ msg: llave.dice(sinLlave), menu: false }); window.scrollTo({ top: 0, behavior: "smooth" }); setEnviando(false); return; }
     const contenido = lines.map((l) => [l.id, l.ch, l.k, l.q, l.nt, l.c ?? null]), previo = intento.current.total === null ? leerIntento("comida", biz, contenido) : null;
     if (previo) { intento.current = { clave: previo.clave, total: previo.total }; sinRespuesta.current = previo.sin; }
     let anterior: string | undefined;
-    if (intento.current.total !== null && intento.current.total !== total) { anterior = intento.current.clave; intento.current = { clave: uuid(), total }; }
+    if (contestado.current && !previo && intento.current.clave !== llave.clave.current) { anterior = intento.current.clave; intento.current.clave = llave.clave.current; }
+    contestado.current = false;
+    if (!intento.current.clave) intento.current.clave = llave.clave.current;
+    if (intento.current.total !== null && intento.current.total !== total) { anterior = intento.current.clave; const sinOtra = await llave.otra(); if (sinOtra) { setError({ msg: llave.dice(sinOtra), menu: false }); window.scrollTo({ top: 0, behavior: "smooth" }); setEnviando(false); return; } intento.current = { clave: llave.clave.current, total }; }
     else intento.current.total = total;
     const clave = intento.current.clave;
     const anteriores = sinRespuesta.current.filter((x) => x !== clave).slice(-5);
@@ -261,6 +266,8 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
         ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}),
       });
       sinRespuesta.current = []; if (r.ok || !r.verificar) olvidarIntento("comida", biz);
+      if (!(await llave.contesto(r, r.ok ? `/pedido/${r.numero}` : null))) { setEnviando(false); return; }
+      contestado.current = !r.ok && !r.verificar;
       if (r.ok) { vibrar("hecho"); guardarCarrito(biz, []); router.push(`/pedido/${r.numero}`); return; }
       if (r.entrar || r.perfil) { router.push(`/entrar?volver=${aqui}`); return; }
       if (V.pide(r, () => { void enviar(); })) { setEnviando(false); return; }
@@ -441,7 +448,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
                     <div className="mt-[3px] text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/[.72]">{E2(`DoorDash no lleva esto y ${m.negocio.nombre} solo entrega con DoorDash.`, `DoorDash does not carry this and ${m.negocio.nombre} only delivers with DoorDash.`)}</div>
                   </div>
                 </div>
-                {est.modes.includes("pickup") && <div className="mt-3 flex"><Button variant="secondary" size="md" onClick={() => cambiaModo("pickup")}>{E2("Cambiar a pickup", "Switch to pickup")}</Button></div>}
+                {est.modes.includes("pickup") && <div className="mt-3 flex"><Button variant="secondary" size="md" onClick={() => cambiaModo("pickup")}>{E2("Cambiar a recoger", "Switch to pickup")}</Button></div>}
               </div>
             )}
             {(ENT.hasFree && dl && !OD && !soloP && !(hayEnc && dirNoE)) && <EnvioGratis e={ENT} />}
@@ -450,8 +457,8 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
                 ? <Modos modes={(["delivery", "pickup"] as const).map((k) => ({ k, l: k === "delivery" ? E2("Entrega", "Delivery") : E2("Recoger", "Pickup"), icon: k === "delivery" ? "truck" : "bag", on: k === modo, onClick: () => { cambiaModo(k); setHoraE(null); setErrF(null); } }))} />
                 : dl ? <div data-solo-entrega className="flex items-start gap-[9px] rounded-[14px] bg-ink/5 px-3.5 py-3 text-[12.5px] font-semibold leading-[1.45] text-ink/75"><span className="grid flex-none pt-px"><Icon name="truck" size={15} /></span>{E2("Este encargo es solo con entrega.", "This special order is delivery only.")}</div>
                   : <><SoloRecoger es={es} />{est.encargos.entrega && fe?.ok && fe.entrega?.porque && <div data-sin-entrega className="mt-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{es ? fe.entrega.porque.es : fe.entrega.porque.en}</div>}</>)
-                : est.modes.length > 0 && <Modos modes={est.modes.map((k) => ({ k, l: k === "delivery" ? "Delivery" : "Pickup", icon: k === "delivery" ? "truck" : "bag", on: k === modo, onClick: () => cambiaModo(k) }))} />}
-              <div className={`mt-3.5 ${K}`}>{dl ? E2("ENTREGA", "DELIVER TO") : "PICKUP"}</div>
+                : est.modes.length > 0 && <Modos modes={est.modes.map((k) => ({ k, l: k === "delivery" ? "Delivery" : E2("Recoger", "Pickup"), icon: k === "delivery" ? "truck" : "bag", on: k === modo, onClick: () => cambiaModo(k) }))} />}
+              <div className={`mt-3.5 ${K}`}>{dl ? E2("ENTREGA", "DELIVER TO") : E2("RECOGER", "PICKUP")}</div>
               {dl ? (
                 <div className="mt-[11px] flex items-center gap-[11px]">
                   <span className="grid size-9 flex-none place-items-center rounded-[11px] bg-action/10"><Icon name="home" size={17} color="var(--tl-action)" /></span>
@@ -542,13 +549,13 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
                 {tip === "otro" && (
                   <div className="mt-2.5" data-propina-otra><CampoDinero {...cajaDinero(E2, { k: E2("MONTO DE LA PROPINA", "TIP AMOUNT"), val: tipAmt, onChange: setTipAmt, ph: "5", cero: true, ...LIM_NUM.propina })} /></div>
                 )}
-                <div className="mt-2.5 text-[11.5px] font-medium text-ink/60">{OD ? E2("100 % para quien te lo lleva. La eliges ahora: después de la entrega no se puede dar propina.", "100% goes to whoever delivers it. You choose it now: a tip cannot be added after delivery.") : E2("La propina va completa al repartidor.", "The full tip goes to the driver.")}</div>
+                <div className="mt-2.5 text-[11.5px] font-medium text-ink/60">{OD ? E2("100 % para quien te lo lleva. La eliges ahora: después de la entrega no se puede dar propina.", "100% goes to whoever delivers it. You choose it now: a tip cannot be added after delivery.") : E2("La propina es para quien te lo entrega; con el equipo del negocio, la recibe el negocio y se la paga.", "The tip is for your driver; with the business’s own team, the business receives it and pays it to them.")}</div>
               </div>
             )}
             {OD && (
               <div className={caja} data-avisos-drive>
                 <div className={K}>{E2("ENTREGA POR DOORDASH", "DOORDASH DELIVERY")}</div>
-                <p className="m-0 mt-2 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/70">{E2("Si lo lleva DoorDash, recibe tu nombre, teléfono y dirección solo para entregarlo.", "If DoorDash delivers it, it receives your name, phone and address only to deliver it.")}</p>
+                <p className="m-0 mt-2 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/70">{E2("Si lo lleva DoorDash, recibe tu nombre, teléfono, dirección e indicaciones de entrega para llevarlo.", "If DoorDash delivers it, it receives your name, phone, address and delivery instructions to deliver it.")}</p>
                 <button type="button" role="checkbox" aria-checked={avisosDD} onClick={() => { setAvisosDD(!avisosDD); setError(null); }} className="mt-3 flex w-full items-start gap-2.5 border-t border-ink/[.07] pt-3 text-left">
                   <span className={`mt-px grid size-5 flex-none place-items-center rounded-md ${avisosDD ? "bg-ink" : "border-[1.5px] border-ink/20 bg-white"}`}>{avisosDD && <Icon name="check" size={12} color="var(--tl-white)" strokeWidth={2.8} />}</span>
                   <span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/75">{E2("Acepto recibir por mensaje de texto los avisos de DoorDash y de quien lleve mi pedido sobre esta entrega.", "I agree to receive text messages from DoorDash and whoever delivers my order about this delivery.")}</span>
@@ -623,6 +630,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
         </div>
       )}
       {V.hoja}
+      {llave.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu pedido de ", "For your order of ")}${money(total)}. ${auto ? E2("Se cobra al enviar.", "Charged when you order.") : E2("Se retiene al enviar.", "Held when you order.")}`}

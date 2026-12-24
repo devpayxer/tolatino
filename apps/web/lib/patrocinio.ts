@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
 import { valores } from "./config";
 import { db, tx } from "./db";
@@ -38,7 +39,7 @@ export type Dur = "week" | "month" | "until_event";
 export type ResPat = { ok: true; id?: string; estado?: "activo" | "reservado"; msg?: Bi; devuelto?: number; devolucion?: "en_camino" | "fallida"; aDevolver?: number } | { ok: false; msg: Bi; sinPuestos?: boolean; verificar?: Verificar };
 const no = (es: string, en: string): ResPat => ({ ok: false, msg: { es, en } });
 import { usd as __usd_money } from "./dinero-comun";
-import { qAcceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { puedeEmpezarNuevo, textoParte } from "./partes-vivas";
 export const money = __usd_money;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -663,6 +664,11 @@ export async function comprarPatrocinio(negocio: string, quien: string, x: Compr
   try {
     const r = await tx(async (c): Promise<ResPat & { aviso?: { hasta: string } }> => {
       await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`pat:${n.city_id}:${n.category_id}`]);
+      // Seguridad · S-65
+      const hecha = (await c.query<{ id: string }>(`select ref_id::text as id from sponsorship_payments where idem_key = $1`, [idem])).rows[0];
+      if (hecha) return { ok: true, id: hecha.id };
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: quien }); // Seguridad · S-65 · la llave tiene RLS
+      { const cb = await llaveCambiada(c, quien, x.clave, "patrocinio", negocio); if (cb) return no(cb.es, cb.en); }
       const cruza = (await c.query(`select 1 from sponsorships where business_id = $1 and category_id = $2 and city_id = $3 and status in ('reservado', 'activo') and starts_at < $5::timestamptz and ends_at > $4::timestamptz`,
         [negocio, n.category_id, n.city_id, f.a, f.b])).rowCount;
       if (cruza) return no("Ya tienes un patrocinio en esas fechas.", "You already have a sponsorship on those dates.");
@@ -687,6 +693,7 @@ export async function comprarPatrocinio(negocio: string, quien: string, x: Compr
       const cobrado = await capturarCobro(p, centavos);
       await anotarPago(c, { ...cobro, centavos: cobrado, ref: id, pi: p.pi, marca: p.marca, l4: p.l4 });
       otroMonto = { id, cobrado };
+      await cerrarLlave(c, quien, x.clave, "patrocinio", negocio, {}); // Seguridad · S-65
       await c.query(`update sponsorship_waits set status = 'compro' where kind = 'negocio' and business_id = $1 and status = 'espera'`, [negocio]);
       await auditarNegocio(c, quien, negocio, n.city_id, renovarDe ? "patrocinio.renovar" : "patrocinio.comprar",
         { patrocinio: id, duracion: x.dur, desde: f.a, hasta: f.b, monto: money(centavos), renovar_solo: !!x.renovar, estado: empiezaHoy ? "activo" : "reservado" });
@@ -1098,7 +1105,7 @@ async function vencerUno(id: string): Promise<Vencido | null> {
 }
 
 /* ── Super Admin › Crecimiento › Patrocinios ── */
-export type PatAdm = { id: string; kind: "negocio" | "evento"; negocio: string; nombre: string; evento: string | null; donde: string; ciudad: string; estado: string; desde: string; hasta: string;
+export type PatAdm = { id: string; kind: "negocio" | "evento"; negocio: string; nombre: string; evento: string | null; donde: string; ciudad: string; tz: string; estado: string; desde: string; hasta: string;
   precio: number; pagado: number; renovar: boolean; finKind: string | null; finMotivo: string | null; vistas: number; entraron: number; pedidos: number;
   /* 0175 · Lo devuelto (del libro), lo que se devolvería si se termina ahora (lo calcula la base) y si está en pausa (solo eventos). */
   devuelto: number; aDevolver: number; pausado: boolean;
@@ -1116,7 +1123,7 @@ export async function patrociniosAdmin(ciudades: string[], ciudad: string | null
   const est = estado === "vivos" ? `and s.status in ('activo', 'reservado')` : estado === "terminados" ? `and s.status in ('terminado', 'cancelado')` : "";
   // Cursor por id (sin offset): lo nuevo primero. Una consulta para la página y su suma de lo pagado (sin N+1).
   const r = await db().query<PatAdm>(
-    `select s.id::text, 'negocio' as kind, s.business_id as negocio, b.name as nombre, null as evento, (c.name->>$3) || ' · ' || ci.name as donde, s.city_id as ciudad, s.status as estado,
+    `select s.id::text, 'negocio' as kind, s.business_id as negocio, b.name as nombre, null as evento, (c.name->>$3) || ' · ' || ci.name as donde, s.city_id as ciudad, ci.timezone as tz, s.status as estado,
             to_char(s.starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde, to_char(s.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta,
             s.price_cents as precio, coalesce(pg.n, 0)::int as pagado, coalesce(pg.dev, 0)::int as devuelto, s.auto_renew as renovar,
             s.end_kind as "finKind", s.end_reason as "finMotivo", coalesce(st.views, 0)::int as vistas, coalesce(st.entries, 0)::int as entraron, coalesce(st.orders, 0)::int as pedidos,

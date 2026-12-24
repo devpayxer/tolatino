@@ -53,20 +53,18 @@ const casos = [
   [G, X, 'where business_id = $1 order by sort, id`', 'where business_id = $1`'],
   // expeq9t vuelve a comparar sin el orden.
   [G, 'pruebas/e2e/expeq9t.cjs', 'sha(zp[k]) === sha(z[k])', 'filasDe(k, zp[k]) === filasDe(k, z[k])'],
-  // 26 nov · «Exportar sus datos» del equipo: la acción vuelve a armar el ZIP en memoria y a devolverlo en base64.
-  [G, AU, 'ap = { enlace: await apartarParaEquipo(c, u.id, s.id), s, u, m };', 'ap = { enlace: (await (await import("@/lib/datos/exportar")).armarZip([], false, c)).zip.toString("base64"), s, u, m };'],
-  // La acción ya no deja la auditoría al quedar listo.
-  [G, AU, 'auditar(c, { actor: a.s.id, action: "usuario.exportar"', 'Promise.resolve({ actor: a.s.id, action: "usuario.exportar"'],
-  // La pantalla vuelve al base64 → Blob.
-  [G, UI, '    if (r.enlace) bajarPorPost(', '    void new Blob([]);\n    if (r.enlace) bajarPorPost('],
-  // 28 nov · bajarSinCarrera. Usuarios 360° vuelve a refrescar a la vez que baja (el defecto de CI 45933165937).
-  [GB, UI, '    if (r.enlace) bajarPorPost(`/api/admin/usuarios/archivo/${encodeURIComponent(r.enlace)}`, () => refrescar(router));\n    else refrescar(router);', '    if (r.enlace) bajarPorPost(`/api/admin/usuarios/archivo/${encodeURIComponent(r.enlace)}`);\n    refrescar(router);'],
-  // … o baja desde la acción, antes de que hecho refresque.
-  [GB, UI, 'hacer: (m) => exportarDatos(u.id, m) })', 'hacer: async (m) => { const r = await exportarDatos(u.id, m); if (r.ok && r.enlace) bajarPorPost(`/api/admin/usuarios/archivo/${r.enlace}`); return r; } })'],
-  // La acción vuelve a revalidar (su respuesta trae la pantalla nueva, que la descarga corta a medias).
-  [GB, AU, '{ borrada: true, sinRevalidar: true });', '{ borrada: true });'],
-  [GB, AU, '  return { ...r, enlace: a.enlace };', '  listo(id);\n  return { ...r, enlace: a.enlace };'],
-  [GB, AU, '  if (!opc.sinRevalidar) listo(id);', '  listo(id);'],
+  // 23 dic (S-73) · «Exportar sus datos» por Soporte: sin mirar lo que dijo el caso; sin la auditoría; devolviendo un enlace; armándolo para el equipo.
+  [G, AU, 'if (!r.ok) return E2(r.es, r.en);', 'void r;'],
+  [G, AU, 'await auditar(c, { actor: s.id, action: "usuario.exportar"', 'void ({ actor: s.id, action: "usuario.exportar"'],
+  [G, AU, 'export async function exportarDatos(id: string, motivo: string, caso: string): Promise<ResAdm> {', 'export async function exportarDatos(id: string, motivo: string, caso: string): Promise<ResAdm & { enlace?: string }> {'],
+  [G, 'apps/web/lib/datos/pedido-equipo.ts', 'const no = ', 'export { armarParaEquipo } from "./exportar";\nconst no = '],
+  // El pedido vale con el caso de otra persona, o con uno cerrado, o queda a nombre del equipo.
+  [G, 'apps/web/lib/datos/pedido-equipo.ts', 'and user_id = $2::uuid and topic', 'and $2::uuid is not null and topic'],
+  [G, 'apps/web/lib/datos/pedido-equipo.ts', " and status in ('new', 'in_progress', 'waiting', 'reopened') for share", ' for share'],
+  [G, 'apps/web/lib/datos/pedido-equipo.ts', 'insert into data_exports (user_id, is_test) values', 'insert into data_exports (user_id, requested_by) values'],
+  // La pantalla vuelve al base64 → Blob, o vuelve a bajarlo.
+  [G, UI, '    refrescar(router);\n  };', '    refrescar(router); void new Blob([]);\n  };'],
+  [GB, UI, 'hacer: (m, _e, v) => exportarDatos(u.id, m, v) })', 'hacer: async (m, _e, v) => { const r = await exportarDatos(u.id, m, v); if (r.ok) bajarPorPost(`/api/admin/usuarios/archivo/${v}`); return r; } })'],
   // El ayudante refresca a tiempo fijo, o en cuanto una sonda pasa (aunque sea de antes de que la navegación arranque).
   [GB, HB, 'if (despues) cuandoPuedaCargar(despues);', 'if (despues) window.setTimeout(despues, 2500);'],
   [GB, HB, 'if (ok && (fallo || t >= ARRANQUE_MS)) { fn(); return; }', 'if (ok) { fn(); return; }'],
@@ -78,19 +76,17 @@ const casos = [
   // Un formulario a mano, fuera del ayudante.
   [GB, CO, '  bajarPorPost(`/api/datos/archivo/${encodeURIComponent(id)}`, despues);', '  const f = document.createElement("form"); f.method = "post"; f.action = `/api/datos/archivo/${id}`; document.body.appendChild(f); f.submit(); void despues;'],
   [GB, APK, 'const bajar = () => bajarPorPost(`/beta/apk/${ficha}/bajar`);', 'const bajar = () => { const f = document.createElement("form"); f.method = "post"; f.action = `/beta/apk/${ficha}/bajar`; document.body.appendChild(f); f.submit(); };'],
-  // La ruta del equipo baja sin revisar usr:exportar.
-  [G, RE, ' || !s.puede("usr", "exportar")) return new NextResponse(null, { status: 404', ') return new NextResponse(null, { status: 404'],
-  // Su GET gasta el enlace.
-  [G, RE, '  void id;\n  return irA("/admin/usuarios"', '  await bajarExportacionEquipo(id, (await staff())!, null);\n  return irA("/admin/usuarios"'],
-  // Su POST pone content-length (Next lo quita).
-  [G, RE, '"cache-control": "no-store, private", "x-robots-tag": "noindex" },', '"cache-control": "no-store, private", "x-robots-tag": "noindex", "content-length": "0" },'],
-  // bajarExportacionEquipo: sin la ciudad de quien baja; sin «quien lo armó» en el update; sin revisar el permiso.
-  [G, X, ' and (cardinality($3::text[]) = 0 or u.home_city_id = any($3::text[]))', ''],
-  [G, X, 'where id = $1::uuid and requested_by = $2::uuid and status', 'where id = $1::uuid and status'],
-  [G, X, 'if (!/^[0-9a-f-]{36}$/.test(id) || !s.puede("usr", "exportar")) return { ok: false, status: 404 };', 'if (!/^[0-9a-f-]{36}$/.test(id)) return { ok: false, status: 404 };'],
+  // S-73 · La dirección vieja del equipo: entrega algo; lee quién la pide; vuelve la bajada del equipo.
+  [G, RE, 'export async function POST() { return fuera(); }', 'export async function POST() { return new NextResponse("zip", { status: 200 }); }'],
+  [G, RE, 'import { staff } from "@/lib/admin";', 'import { staff } from "@/lib/admin";\nimport { db } from "@/lib/db";'],
+  [G, X, '/* ── Usuarios 360° › Privacidad: sus archivos', 'export async function bajarExportacionEquipo() { return null; }\n/* ── Usuarios 360° › Privacidad: sus archivos'],
+  // El límite: el pedido del equipo gasta el plazo de la persona (al pedir y en su pantalla), o el equipo no tiene el suyo.
+  [G, X, 'requested_by is null and not ${DEL_EQUIPO("e")}`', 'requested_by is null`'],
+  [G, X, ' and not ${DEL_EQUIPO("p")}', ''],
+  [G, 'apps/web/lib/datos/pedido-equipo.ts', 'if (otro && otro.getTime() > Date.now()) return no(', 'if (false as boolean) return no('],
   // armarParaEquipo: el ZIP entero en memoria; el temporal queda; un día en vez de minutos.
-  [G, X, 'await armarADisco(await datosDeCuenta(userId), false, ruta)', '{ ...(await armarZip(await datosDeCuenta(userId), false)), sha256: "", bytes: 0 }'],
-  [G, X, '  } finally {\n    if (ruta) await rm(ruta, { force: true }).catch(() => undefined);\n  }\n}\n/* Bajarlo', '  } finally {\n    void ruta;\n  }\n}\n/* Bajarlo'],
+  [G, X, 'await armarADisco(paraElEquipo(await datosDeCuenta(userId)), false, ruta)', '{ ...(await armarZip(await datosDeCuenta(userId), false)), sha256: "", bytes: 0 }'],
+  [G, X, '  } finally {\n    if (ruta) await rm(ruta, { force: true }).catch(() => undefined);\n  }\n}\n/* ── Usuarios 360°', '  } finally {\n    void ruta;\n  }\n}\n/* ── Usuarios 360°'],
   [G, X, 'export const EQUIPO_VENCE_MIN = 10;', 'export const EQUIPO_VENCE_MIN = 1440;'],
   // Lo de la persona ve o cuenta las filas del equipo.
   [G, X, "and requested_by is null order by requested_at desc", "order by requested_at desc"],

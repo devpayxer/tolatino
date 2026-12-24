@@ -3288,6 +3288,15 @@
    "sha256": "3a199abe9e94b9920d5db980fa0731add6ccd2508036d4896a04d8b7d7104e89"
   },
   {
+   "id": "WEB-GENERAL.proFirst",
+   "screen": "WEB-GENERAL",
+   "es": "Los Pro salen primero.",
+   "en": "Pro businesses show first.",
+   "max_len": 40,
+   "locked": false,
+   "sha256": "8e6615db95432473f96bd640ded70e43da2909acc9a589f116db8e372b6fc137"
+  },
+  {
    "id": "WEB-GENERAL.publish",
    "screen": "WEB-GENERAL",
    "es": "Publicar mi negocio",

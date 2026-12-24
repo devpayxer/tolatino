@@ -8,6 +8,7 @@ import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { idiomaAdmin } from "./acciones-textos";
+import { horaAdmin, horaLugar } from "@/lib/hora-admin";
 
 export type L = "es" | "en";
 /* El E2 de una pantalla de esta sección (pasa por dosIdiomas): const { E2 } = par(l). */
@@ -28,6 +29,8 @@ export function selectorIdioma(l: L, router: AppRouterInstance): Bloque {
     { l: "English", v: l === "en" ? "selected" : "filter", onClick: async () => { await conRed(() => idiomaAdmin("en")); refrescar(router); } }] };
 }
 
-export const cuandoL = (l: L) => (iso: string | null) => (iso ? new Intl.DateTimeFormat(l === "es" ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "") : "—");
+export const cuandoL = (l: L) => (iso: string | null) => (iso ? horaAdmin(iso, l !== "es", { year: "numeric" }) : "—");
+/* Lo de un lugar: en la hora de su ciudad. */
+export const cuandoLugar = (l: L) => (iso: string | null, tz: string) => (iso ? horaLugar(iso, l !== "es", tz, { year: "numeric" }) : "—");
 
 export { PanelBloques };

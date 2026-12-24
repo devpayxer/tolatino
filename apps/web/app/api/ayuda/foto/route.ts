@@ -7,6 +7,7 @@ import { guardarObjeto, mediosListos } from "@/lib/medios";
 import { abrirImagenSubida } from "@/lib/formato-imagen";
 import { conFotoSubida } from "@/lib/subida";
 import { conTopeDeFotos, fotosEnLaHora, TOPE_FOTOS_HORA } from "@/lib/tope-fotos";
+import { conHuella } from "@/lib/retencion-subida";
 
 /* Foto de una ayuda de Salud o Pro (factura, recibo, total por escrito). PRIVADA (§3 de fase4-salud-pro): se guarda bajo
    «privado/a/» (nginx nunca la sirve) y solo la ven quien la subió, el negocio de esa cita y el equipo de To'Latino, por
@@ -40,15 +41,18 @@ export async function POST(req: NextRequest) {
     } catch {
       return err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
     }
-    const id = randomUUID(), clave = `privado/a/${id}.jpg`;
-    const anotada = await conTopeDeFotos(me.id, "ayuda", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private) values ($1, 'user', $2, $3, $4, 'visible', true)`, [id, me.id, clave, me.id]));
-    if (!anotada) return MUCHAS();
-    try { await guardarObjeto(clave, img, "image/jpeg"); } catch (e) {
-      await db().query(`update media set status = 'removed', removed_reason = 'subida_fallida', purged_at = now() where id = $1::uuid and status = 'visible'`, [id]).catch(() => undefined);
-      throw e;
-    }
-    // F3b · Sus variantes (las miniaturas piden ?w=), al lado de la maestra y con el mismo permiso; un fallo no tumba la subida.
-    await guardarVariantesEn(clave, img);
-    return NextResponse.json({ ok: true, id, url: `/api/ayuda/foto/${id}` });
+    // S-47 · Su huella queda en la fila; un contenido retenido se rechaza aquí.
+    return conHuella({ datos: img, userId: me.id }, async (sha) => {
+      const id = randomUUID(), clave = `privado/a/${id}.jpg`;
+      const anotada = await conTopeDeFotos(me.id, "ayuda", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, sha256) values ($1, 'user', $2, $3, $4, 'visible', true, $5)`, [id, me.id, clave, me.id, sha]));
+      if (!anotada) return MUCHAS();
+      try { await guardarObjeto(clave, img, "image/jpeg"); } catch (e) {
+        await db().query(`update media set status = 'removed', removed_reason = 'subida_fallida', purged_at = now() where id = $1::uuid and status = 'visible'`, [id]).catch(() => undefined);
+        throw e;
+      }
+      // F3b · Sus variantes (las miniaturas piden ?w=), al lado de la maestra y con el mismo permiso; un fallo no tumba la subida.
+      await guardarVariantesEn(clave, img);
+      return NextResponse.json({ ok: true, id, url: `/api/ayuda/foto/${id}` });
+    });
   });
 }

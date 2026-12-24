@@ -10,7 +10,7 @@ import type { OpcionesPlan } from "@/lib/planes";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { HojaCasa, casaMeta, compatCasa, useOficio } from "../Oficios";
 import { empezarElPlan } from "./acciones";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type N = "Icon" | "Button" | "Chip";
@@ -33,7 +33,7 @@ export function Plan({ op, svcId, o, es, yo, pago }: { op: OficiosPublico; svcId
   const [dow, setDow] = useState(o.dias[0]?.dow ?? null), [fi, setFi] = useState(0), [nota, setNota] = useState(""), [acceso, setAcceso] = useState("");
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null);
   const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
-  const clave = useRef(uuid());
+  const llave = useLlave("plan", `${op.negocio.id}:${s.id}`, es, yo), clave = llave.clave; // Seguridad · S-65
   const [precio, setPrecio] = useState(o.precio); // S-48 · el que se enseña es el que se manda; si cambió, el de hoy
   const dia = o.dias.find((d) => d.dow === dow) ?? null, fecha = dia?.fechas[fi] ?? null;
   const fL = (f: string) => { const d = new Date(`${f}T12:00:00Z`); return es ? `${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
@@ -45,8 +45,10 @@ export function Plan({ op, svcId, o, es, yo, pago }: { op: OficiosPublico; svcId
     if (!yo) return entrar();
     if (miss.length || ocupado || !fecha || !tarjeta) return;
     setOcupado(true); setError(null);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await conRed(() => empezarElPlan({ negocio: op.negocio.id, svc: s.id, fecha, nota, acceso, pm: tarjeta.pm, clave: clave.current, visto: { total: precio } }));
     setOcupado(false);
+    if (!(await llave.contesto(r, r.ok ? `/plan/${r.numero}` : null))) return;
     if (r.ok) router.push(`/plan/${r.numero}${r.bajo ? "?bajo=1" : ""}`); else { setError(es ? r.msg.es : r.msg.en); if ("vigente" in r && r.vigente) setPrecio(r.vigente.total); if ("tarjeta" in r && r.tarjeta) setDeclinada(tarjeta.pm); }
   };
   const mesesL = o.meses ? o.meses.map((m) => MO(es)[m - 1]).join(E2(" y ", " and ")) : null;
@@ -124,6 +126,7 @@ export function Plan({ op, svcId, o, es, yo, pago }: { op: OficiosPublico; svcId
       </div>
       <div data-screen-label="Plan · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px] lg:hidden">{barra}</div>
       <HojaCasa v={v} />
+      {llave.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk} guardarSiempre nota={E2("Se cobra cada mes el día de tu visita. Cancelas cuando quieras.", "Charged each month on your visit day. Cancel any time.")}
           onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />

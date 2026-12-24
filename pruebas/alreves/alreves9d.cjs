@@ -24,13 +24,14 @@ const casos = [
   ['purgaCompleta', E2E, "['dm_threads: el último texto, vacío',", "['dm_threads',"],
   // exportaSoloLoSuyo: las columnas de otra persona en el archivo, el teléfono del cliente en el del negocio, bajar el de otra persona, salen las huellas
   ['exportaSoloLoSuyo', X, '.filter((x) => x !== f.columna)', '.filter(() => false)'],
-  ['exportaSoloLoSuyo', X, 'o.customer_note as nota_del_cliente, ${cliente} as cliente', 'o.customer_note as nota_del_cliente, u.phone as telefono, ${cliente} as cliente'],
+  ['exportaSoloLoSuyo', X, 'o.customer_note end as nota_del_cliente, ${cliente} as cliente', 'o.customer_note end as nota_del_cliente, u.phone as telefono, ${cliente} as cliente'],
   ['exportaSoloLoSuyo', X, 'from data_exports where id = $1::uuid and user_id = $2::uuid`, [id, userId])', 'from data_exports where id = $1::uuid and $2::uuid is not null`, [id, userId])'],
   ['exportaSoloLoSuyo', MP, '(^|_)(hash|enc|token|', '(^|_)(enc|token|'],
   // enlaceUnUsoSinGet: el GET sirve el archivo, el update sin «listo y vigente», el POST sin mismo sitio, la base deja bajarlo otra vez
   ['enlaceUnUsoSinGet', RT, '  void id;\n', '  void id; await bajarExportacion(id, "", null);\n'],
   ['enlaceUnUsoSinGet', X, " and status = 'listo' and expires_at > now()`, [id, userId, ipHash]);", '`, [id, userId, ipHash]);'],
   ['enlaceUnUsoSinGet', RT, '  if (!(await mismoOrigen())) return new NextResponse(null, { status: 403 });\n', ''],
+  ['enlaceUnUsoSinGet', 'apps/web/app/entrar/suspendida/archivo/[id]/route.ts', 'export async function GET() { return', 'export async function GET() { await bajarExportacion("", "", null); return'],
   ['enlaceUnUsoSinGet', M, "raise exception 'el archivo se baja una sola vez'", "raise notice 'el archivo se baja una sola vez'"],
   // retencionQueCorre (ampliado): el barrido sin las retenciones, una retención que no lee su clave, una clave sin su prueba con el reloj movido
   ['retencionQueCorre', BA, '        ["retenciones", async () => (await import("./datos/retener")).barrerRetenciones()],\n', ''],

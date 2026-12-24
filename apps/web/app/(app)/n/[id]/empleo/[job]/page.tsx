@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { vacanteDetalle } from "@/lib/jobs";
 import { Vacante } from "./Vacante";
 import { zonaDeNegocio } from "@/lib/zona-servidor";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Vacante · To'Latino" };
+export const generateMetadata = titulo("Vacante · To'Latino", "Opening · To'Latino");
 
 /* APP-NEG-JOB (prototipo jobDetVals): la vacante con pago real por hora, lo que piden y ofrecen, tu solicitud y parecidas. */
 export default async function Page({ params }: { params: Promise<{ id: string; job: string }> }) {

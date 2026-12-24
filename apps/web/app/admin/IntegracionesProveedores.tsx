@@ -16,6 +16,7 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { huellaCorta } from "./Integraciones";
 import { PESTANAS_SISTEMA } from "./sistema/Pestanas";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button } = UI as unknown as Record<"Button", ComponentType<any>>;
@@ -26,7 +27,7 @@ const PROV = (E2: EF): Record<string, string> => ({ stripe: E2("Stripe · cobros
   whatsapp: E2("WhatsApp (Meta) · El Compa y avisos", "WhatsApp (Meta) · El Compa and notices"), ses: E2("Amazon SES · correo", "Amazon SES · email"), anthropic: E2("Anthropic · El Compa", "Anthropic · El Compa"),
   cloudflare: E2("Cloudflare · soltar del borde las fotos borradas", "Cloudflare · release deleted photos from the edge"),
   doordash: E2("DoorDash Drive · entregas de respaldo", "DoorDash Drive · backup deliveries") });
-const cuandoE = (E2: EF) => (iso: string) => new Intl.DateTimeFormat((E2("", "x") === "x" ? "en-US" : "es-US"), { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+const cuandoE = (E2: EF) => (iso: string) => horaAdmin(iso, E2("", "x") === "x", { year: "numeric" });
 /* Lo que dice cada resultado de «Probar» (el servidor solo manda el código). */
 export function textoPrueba(E2: EF, r: string): string {
   const m: Record<string, string> = {

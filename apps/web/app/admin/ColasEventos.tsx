@@ -3,6 +3,7 @@
    lo que hace falta para decidir un evento nuevo o un cambio que importa (lo publicado y lo que cambia), y las decisiones Aprobar ·
    Pedir cambios · No aprobar (con los motivos de evtNo; el negocio recibe el motivo; no aprobar se puede apelar), Ocultar del módulo /
    Volver a mostrar con motivo. Lo usan Colas (la cola «evt») y la ficha del evento (/admin/eventos/[id]). El servidor decide. */
+import { elegirCausa } from "@/lib/causa-oculto";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { Caso } from "@/lib/admin-colas";
 import type { EvtAdm } from "@/lib/evt-revision";
@@ -10,6 +11,7 @@ import { EVT_NO, diaCorto, dinero, hora, type BorradorEvt, repL } from "@/lib/ev
 import { evtCasoCancela, evtDecidir, evtOcultar, evtOrganizador, liqRetener, liqSoltar } from "./acciones-eventos";
 import type { Confirmar } from "./Colas";
 import type { ResAdm } from "./acciones-colas";
+import { horaAdmin } from "@/lib/hora-admin";
 
 /* 9f-4 · E2(español, English) según el idioma de la persona del equipo (quien llama lo pasa con useE2()); sin él, español. */
 type EF = (es: string, en: string) => string;
@@ -17,7 +19,7 @@ const ES: EF = (es) => es;
 const esEn = (E2: EF) => E2("", "x") === "x";
 type Acc = { l: string; v?: string; icon?: string; off?: boolean; onClick: () => void };
 type Ctx = { setConf: (c: Confirmar) => void; abrir: (h: string) => void; negocio: (id: string) => void; puede: { aprobar: boolean; retirar: boolean }; E2?: EF };
-const fecha = (d: string, en = false) => new Date(d).toLocaleString(en ? "en-US" : "es-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+const fecha = (d: string, en = false) => horaAdmin(d, en);
 const ENTRADA = (E2: EF): Record<string, string> => ({ free: E2("Entrada libre · sin lista", "Free entry · no list"), rsvp: E2("Gratis con RSVP", "Free with RSVP"), tickets: E2("Boletos", "Tickets") });
 const CAMPO = (E2: EF): Record<string, string> => ({
   dia: E2("Día", "Day"), h0: E2("Empieza", "Starts"), h1: E2("Termina", "Ends"), puertas: E2("Puertas", "Doors"), donde: E2("Dónde", "Where"),
@@ -88,7 +90,7 @@ export function accionesEvt(e: EvtAdm, x: Ctx): Acc[] {
     { l: E2("No aprobar", "Don't approve"), v: "danger", icon: "close", onClick: () => x.setConf({ titulo: e.pendiente ? E2("¿Por qué no se aprueba el cambio?", "Why isn't the change approved?") : E2("¿Por qué no se aprueba?", "Why isn't it approved?"), sub: e.pendiente ? E2("Sigue en vivo la versión publicada. El negocio recibe el motivo.", "The published version stays live. The business gets the reason.") : E2("No se publica. El negocio recibe el motivo y puede apelar; la apelación la decide otra persona.", "It isn't published. The business gets the reason and can appeal; another person decides the appeal."), peligro: true, elegir: razones, plantillas: plantNo, cta: E2("No aprobar", "Don't approve"), nota: "persona", hacer: (m, k) => evtDecidir(e.id, "rechazar", k, propio(m, k)) }) });
   if (x.puede.retirar && e.st !== "draft") A.push(e.hidden
     ? { l: E2("Volver a mostrar", "Show again"), icon: "check", onClick: () => x.setConf({ titulo: E2("¿Por qué vuelve?", "Why is it back?"), plantillas: [E2("No rompe las reglas", "Doesn't break the rules"), E2("El organizador lo corrigió", "The organizer fixed it"), E2("Apelación aceptada", "Appeal accepted")], cta: E2("Mostrar", "Show"), nota: "interna", hacer: (m) => evtOcultar(e.id, false, m) }) }
-    : { l: E2("Ocultar del módulo", "Hide from the module"), v: "danger", icon: "ban", onClick: () => x.setConf({ titulo: E2(`Ocultar «${e.t.es}»`, `Hide “${e.t.en || e.t.es}”`), sub: E2("Sale de Eventos y de su página. El organizador recibe el motivo y puede apelar; su panel dice «OCULTO POR TO’LATINO».", "It leaves Events and its page. The organizer gets the reason and can appeal; their dashboard says “HIDDEN BY TO’LATINO”."), peligro: true, plantillas: plantNo.concat([E2("Reportes de vecinos", "Neighbor reports"), E2("Evento falso o engañoso", "Fake or misleading event")]), cta: E2("Ocultar", "Hide"), nota: "persona", hacer: (m) => evtOcultar(e.id, true, m) }) });
+    : { l: E2("Ocultar del módulo", "Hide from the module"), v: "danger", icon: "ban", onClick: () => x.setConf({ titulo: E2(`Ocultar «${e.t.es}»`, `Hide “${e.t.en || e.t.es}”`), sub: E2("Sale de Eventos y de su página. El organizador recibe el motivo y puede apelar; su panel dice «OCULTO POR TO’LATINO».", "It leaves Events and its page. The organizer gets the reason and can appeal; their dashboard says “HIDDEN BY TO’LATINO”."), peligro: true, plantillas: plantNo.concat([E2("Reportes de vecinos", "Neighbor reports"), E2("Evento falso o engañoso", "Fake or misleading event")]), cta: E2("Ocultar", "Hide"), elegir: elegirCausa(E2), nota: "persona", hacer: (m, k) => evtOcultar(e.id, true, m, k) }) });
   return A;
 }
 

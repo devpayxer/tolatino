@@ -37,6 +37,7 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | Le pones precio a un servicio **Gratis** | Manda el precio y la marca se apaga. |
 | Le pones precio mientras un cliente lo está reservando gratis | No entra con el precio nuevo sin que lo vea: le sale «El precio de este servicio cambió. Revísalo antes de reservar.» y la pantalla ya enseña el precio. |
 | Una mesa **Gratis** en un local que cobra cover | La reserva dice que la mesa es gratis y el cover, aparte. |
+| Al publicar dijiste «Rentan su silla» | Por ahora quedas como «Empleados» y Servicios te lo dice: todavía no se puede invitar a cada persona con su cuenta. Con «Entendido», o al elegir otra forma, el aviso se va. |
 | Silla rentada sin precio en un servicio | Esa silla no lo ofrece; el cliente no la ve para ese servicio. |
 | Un servicio que agregaste de los sugeridos, sin precio | No sale en tu página ni se reserva hasta que le pones precio. Tampoco vale $0 en el precio de una persona ni una opción que lo deje en $0. En los servicios que creas tú, ninguna opción puede bajar el precio de $0. Un extra de los sugeridos, igual. |
 | Tatuajes y perforaciones (cuando To'Latino enciende la lista de Belleza) | El cliente confirma que tiene 18 años o más antes de reservar, también si la perforación va como extra. No se aceptan citas para niños. En la cita ves «Edad: confirmó 18 años o más»; pide identificación al llegar. |
@@ -104,6 +105,7 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | Tattoos and piercings (once To'Latino turns on the Beauty list) | The client confirms they are 18 or older before booking, also when the piercing is an extra. Bookings for children are not accepted. The booking shows «Age: confirmed 18 or older»; ask for ID on arrival. |
 | The service has questions (for example, allergies) | The client answers them when booking and you see them in the booking's detail. |
 | The service has a «from» price | The client sees «From $80» when booking and on their booking, and you see it in the detail. If you ask for a deposit, only the deposit is charged in the app; the rest is paid at your place. Tell them the final price before you start; when you tap **Done · charge** you enter it and mark how they paid. |
+| When publishing you said they rent their chairs | For now you are set up as «Employees» and Services tells you so: you can't yet invite each person with their own account. Tap «Got it», or choose another way to work, and the notice goes away. |
 | You switch from «chair rental» to «employees» | The per-chair prices are saved but not used; everyone charges the business's price. |
 | You hide a service | It stops showing on your page; it is not deleted and you show it again whenever you want. |
 | You cannot make a confirmed appointment | In the booking's detail: **hand it over** to someone else, **propose another time** or **cancel** it. If you cancel, everything the client paid in the app is refunded, even at the last minute, and you write the reason: the client reads it. |

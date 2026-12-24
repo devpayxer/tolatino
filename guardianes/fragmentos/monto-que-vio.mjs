@@ -29,15 +29,24 @@ const PIEZA = new Set([
   "mandao-cliente.ts:calificarMandao", "suscripcion.ts:cobrarPeriodo", "suscripcion.ts:terminarCobro", "suscripcion.ts:procesar", "suscripcion.ts:seguirConPro",
 ]);
 const SIN_PASAR = 17;
+// S-62 · Las que cancelan y pueden quedarse con algo de la persona: comparan con cargoVisto y se paran ANTES de escribir o soltar nada. Cada motor entra aquí al engancharse, y no sale.
+const CANCELA = new Set([
+  "evento-privado.ts:cancelarEvp",
+]);
 
 export function montoQueVio({ falla, sinComent, archivos }) {
   const G = NOMBRE, vistas = new Set(); let sin = 0;
   for (const f of archivos.filter((x) => /^apps\/web\/lib\/.*\.ts$/.test(x) && !x.startsWith(L + "pagos/"))) {
     const s = sinComent(f);
-    if (!PIDE.test(s)) continue;
+    if (!PIDE.test(s) && ![...CANCELA].some((x) => x.startsWith(f.slice(L.length) + ":"))) continue;
     const F = [...s.matchAll(/(?:^|\n)(?:export )?(?:(?:async )?function (\w+)|const (\w+) = (?:async )?(?:\([^\n]*=>|function\b))/g)];
     F.forEach((m, i) => {
       const fn = m[1] ?? m[2], t = s.slice(m.index, F[i + 1]?.index ?? s.length), nombre = `${f.slice(L.length)}:${fn}`, q = t.slice(m[1] ? m[0].length : 0).search(PIDE);
+      if (CANCELA.has(nombre)) {
+        vistas.add(nombre);
+        const w = t.search(/\bupdate \w+(?: \w+)? set\b|\binsert into\b|\bdelete from\b|\bsoltar\w*\(/), a = w < 0 ? t : t.slice(0, w), k = a.match(/const (\w+)(?:: \w+)? = cargoVisto\((?!\d)([\w.?]+), (?!\2\))/)?.[1];
+        if (!k || !new RegExp(`if \\(!${k}\\.vale\\) (?:return\\b|\\{[^\\n]*\\breturn\\b)`).test(a)) falla(G, f, 0, `${fn}: cancela sin comparar antes lo que la persona vio que costaba (cargoVisto, y parar si no vale)`);
+      }
       if (q < 0) return;
       vistas.add(nombre);
       const antes = t.slice(0, (m[1] ? m[0].length : 0) + q), v = antes.match(/const (\w+) = montoVisto\(/)?.[1];
@@ -48,9 +57,10 @@ export function montoQueVio({ falla, sinComent, archivos }) {
   }
   if (sin > SIN_PASAR) falla(G, YO, 0, `hay ${sin} funciones que piden, cobran o fijan un monto sin pasar por montoVisto y el tope es ${SIN_PASAR}: la tuya compara lo que la persona vio, y se para si no vale, ANTES de retener o guardar`);
   if (sin < SIN_PASAR) falla(G, YO, 0, `ya son ${sin}: pon SIN_PASAR en ${sin} (solo baja)`);
-  for (const x of [...Object.keys(OTRA), ...PIEZA]) if (!vistas.has(x)) falla(G, L + x.split(":")[0], 0, `${x}: está en la lista del guardián y no la encuentro: cambió de nombre o se fue`);
+  for (const x of [...Object.keys(OTRA), ...PIEZA, ...CANCELA]) if (!vistas.has(x)) falla(G, L + x.split(":")[0], 0, `${x}: está en la lista del guardián y no la encuentro: cambió de nombre o se fue`);
   if (vistas.size < 30) falla(G, L + "cobros.ts", 0, `solo encontré ${vistas.size} funciones que retienen o fijan un monto: el guardián no está mirando donde debe`);
   if (!/if \(total !== p\.totalVistoCents\) return recotizar\(\)/.test(sinComent(L + "mandao-cliente.ts"))) falla(G, L + "mandao-cliente.ts", 0, "pedirMandao: dejó de comparar lo que la persona vio antes de retener");
+  if (!/if \(d\.e === "cobrada"\) \{\s+const otra = await moverDinero\(numero, \{ usuario: userId \}\)/.test(sinComent(L + "evento-privado.ts"))) falla(G, L + "evento-privado.ts", 0, "cancelarEvp: a tiempo y ya cobrado, la devolución se pide en ese momento");
   const c = sinComent(M);
   if (!/if \(!Number\.isSafeInteger\(antes\) \|\| \(antes as number\) < hoy\) para = true;/.test(c)) falla(G, M, 0, "sin el monto visto, o con uno menor que el vigente, no se cobra");
   if (/^\s*import\b/m.test(c)) falla(G, M, 0, "la cuenta común no importa nada: también la usan las pantallas");

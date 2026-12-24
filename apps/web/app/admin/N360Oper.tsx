@@ -10,13 +10,14 @@ import type { Oper360 } from "@/lib/admin-negocio-oper";
 import { useE2 } from "./idioma-admin";
 import { pagoLocalAdmin } from "@/lib/pago-local";
 import { CX_ROJO_PCT, cxEnRojo } from "@/lib/cancelaciones-umbral";
+import { fechaConSigla } from "@/lib/zona";
 
 type EF = (es: string, en: string) => string;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"HBars" | "AdminNote", ComponentType<any>>;
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
-const dia = (iso: string, en = false) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short" }).format(new Date(iso)).replace(/\./g, "");
+const dia = (iso: string, en: boolean, tz: string) => fechaConSigla(iso, !en, tz, { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
 const DOW = (E2: EF) => [E2("D", "S"), E2("L", "M"), E2("M", "T"), E2("M", "W"), E2("J", "T"), E2("V", "F"), "S"];
 const KIND = (E2: EF): Record<string, [string, string]> => ({
   order: [E2("Pedido", "Order"), "bag"], market_order: [E2("Pedido del mercado", "Market order"), "bag"],
@@ -51,7 +52,8 @@ export function N360Oper({ o, id, grupo, desk }: { o: Oper360; id: string; grupo
       { k: E2("VISTAS · 30 D", "VIEWS · 30 D"), v: String(o.k30.vistas) },
       { k: E2("CONTACTOS", "CONTACTS"), v: String(o.k30.contactos), s: E2("toques en su ficha", "taps on their page") },
       { k: E2("PEDIDOS O CITAS", "ORDERS OR BOOKINGS"), v: String(o.k30.ops) },
-      { k: E2("CONVERSIÓN", "CONVERSION"), v: o.k30.conv == null ? "—" : `${o.k30.conv} %` },
+      { k: E2("CONVERSIÓN", "CONVERSION"), v: o.k30.conv == null ? "—" : `${o.k30.conv} %`,
+        s: o.k30.conv == null ? E2("Sin datos suficientes", "Not enough data") : E2(`${o.k30.pidieron} de ${o.k30.vieron} personas pidieron después de verla`, `${o.k30.pidieron} of ${o.k30.vieron} people ordered after viewing it`) },
     ] },
     { type: "chart", k: E2("VISTAS · 7 DÍAS", "VIEWS · 7 DAYS"), v: String(o.dias.reduce((a, d) => a + d.n, 0)),
       bars: o.dias.map((d, i) => ({ h: `${Math.max(4, Math.round((d.n / max7) * 84))}px`, on: i === o.dias.length - 1, l: dow[new Date(`${d.d}T12:00:00Z`).getUTCDay()] })) },
@@ -69,18 +71,21 @@ export function N360Oper({ o, id, grupo, desk }: { o: Oper360; id: string; grupo
     ] },
     o.cx.filas.length
       ? { type: "rows", k: E2("ÚLTIMAS, CON SU MOTIVO", "LATEST, WITH THEIR REASON"), items: o.cx.filas.map((x) => ({ key: `cx${x.num}`, icon: "close", t: `${kind[x.k]?.[0] ?? x.k} ${x.num} · ${en ? x.m.en : x.m.es}`,
-          s: [x.etapa ? ETAPA[x.etapa] ?? x.etapa : "", x.drive ? "DoorDash" : "", x.rep ? E2("con repartidor propio", "with own driver") : "", x.quien, dia(x.at, en)].filter(Boolean).join(" · "), chev: true,
+          s: [x.etapa ? ETAPA[x.etapa] ?? x.etapa : "", x.drive ? "DoorDash" : "", x.rep ? E2("con repartidor propio", "with own driver") : "", x.quien, dia(x.at, en, o.tz)].filter(Boolean).join(" · "), chev: true,
           onClick: () => router.push(`/admin/transacciones?q=${encodeURIComponent(x.num)}`) })) }
       : { type: "note", tone: "info", icon: "check", t: o.cx.citas ? E2("No ha cancelado nada de lo que aceptó.", "It has not cancelled anything it accepted.") : E2("No ha cancelado pedidos aceptados.", "It has not cancelled accepted orders.") },
   ] : [];
+  if (o.plazoCita != null) B.push({ type: "note", tone: "info", icon: "clock", t: o.plazoCita >= 24
+    ? E2(`Plazo para contestar una cita: ${o.plazoCita} h de reloj, y al menos ${o.plazoMin} h con el local abierto. El negocio lo cambia en su panel, en Citas (de 1 a 48 h).`, `Time to reply to a booking: ${o.plazoCita} clock hours, and at least ${o.plazoMin} h while open. The business changes it in its panel, under Bookings (1 to 48 h).`)
+    : E2(`Plazo para contestar una cita: ${o.plazoCita} h con el local abierto. El negocio lo cambia en su panel, en Citas (de 1 a 48 h).`, `Time to reply to a booking: ${o.plazoCita} h while open. The business changes it in its panel, under Bookings (1 to 48 h).`) });
   const top = o.toques[0]?.n ?? 1;
-  const free: Bloque[] = o.free ? [{ type: "note", tone: "info", icon: "info", t: E2(`Free: le ${o.free.quedan === 1 ? "queda" : "quedan"} ${o.free.quedan} de ${o.free.cap} pedidos o citas en línea este mes; después, Llamar.`, `Free: ${o.free.quedan} of ${o.free.cap} online orders or bookings left this month; then, Call.`),
+  const free: Bloque[] = o.free ? [{ type: "note", tone: "info", icon: "info", t: E2(`Free: le ${o.free.quedan === 1 ? "queda" : "quedan"} ${o.free.quedan} de ${o.free.cap} ${o.free.soloPedidos ? "pedidos" : "pedidos o citas"} en línea este mes; después, Llamar.`, `Free: ${o.free.quedan} of ${o.free.cap} online ${o.free.soloPedidos ? "orders" : "orders or bookings"} left this month; then, Call.`),
     cta: E2("Ir a Planes", "Go to Plans"), onCta: () => router.push("/admin/planes?tab=subs") }] : [];
   const lista: Bloque[] = [
     { type: "group", k: E2("OPERACIONES · 90 DÍAS", "PURCHASES · 90 DAYS"), link: o.cuenta.all ? E2("Ver en Transacciones", "See in Transactions") : undefined, onLink: () => router.push(`/admin/transacciones?q=${encodeURIComponent(id)}`) },
     ...(o.cuenta.all ? [{ type: "chips", items: CHIPS(E2).filter(([k]) => k === "all" || o.cuenta[k]).map(([k, l]) => ({ l: `${l} · ${o.cuenta[k] ?? 0}`, v: grupo === k ? "selected" : "filter", onClick: () => ir(k) })) } as Bloque] : []),
     o.filas.length
-      ? { type: "rows", items: o.filas.map((x) => ({ key: x.num, icon: kind[x.k]?.[1] ?? "bag", t: `${kind[x.k]?.[0] ?? x.k} ${x.num}${x.total ? ` · ${money(x.total)}` : ""}`, s: `${x.quien} · ${dia(x.at, en)}${x.noLlego ? E2(" · el negocio no llegó", " · the business did not come") : ""}${x.como ? ` · ${pagoLocalAdmin(!en, x.como)}` : ""}`,
+      ? { type: "rows", items: o.filas.map((x) => ({ key: x.num, icon: kind[x.k]?.[1] ?? "bag", t: `${kind[x.k]?.[0] ?? x.k} ${x.num}${x.total ? ` · ${money(x.total)}` : ""}`, s: `${x.quien} · ${dia(x.at, en, o.tz)}${x.noLlego ? E2(" · el negocio no llegó", " · the business did not come") : ""}${x.como ? ` · ${pagoLocalAdmin(!en, x.como)}` : ""}`,
           tag: st[x.st]?.[0], tone: st[x.st]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/transacciones?q=${encodeURIComponent(x.num)}`) })) }
       : { type: "note", tone: "info", icon: "bag", t: E2("Sin operaciones en 90 días.", "No purchases in 90 days.") },
   ];

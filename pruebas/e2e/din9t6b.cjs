@@ -68,7 +68,7 @@ function armar(X, tag, o = {}) {
 // La etiqueta de una opción como la arma la hoja (monto · cuándo salió en la zona de la ciudad · id). Se compara sin espacios ni puntos: el formato de la
 // hora (p. m. / PM, con espacio fino o no) depende de la versión de ICU del navegador.
 const zonaHzl = () => sql(`select timezone from cities where id = 'hzl'`);
-const cuando = (iso, en = false) => new Intl.DateTimeFormat(en ? 'en-US' : 'es-US', { timeZone: zonaHzl(), day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)).replace(/\./g, '');
+const cuando = (iso, en = false) => new Intl.DateTimeFormat(en ? 'en-US' : 'es-US', { timeZone: zonaHzl(), day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)).replace(/\./g, '').replace(/\s?([ap])\s?m$/i, (_, x) => ` ${x.toUpperCase()}M`); // el Super Admin escribe «4:53 PM» (hora-admin)
 const sinEsp = (x) => x.replace(/[\s.]/g, '');
 const etiq = (monto, iso, id, en = false) => `${monto} · ${cuando(iso, en)} · ${id}`;
 // La opción en la hoja: el texto que termina con su id (con su monto y su fecha delante).

@@ -1,10 +1,11 @@
 # Copyright (DMCA)
 
-_Clave: dmca. Jurisdicción: us. Idioma: en. Fecha del texto: 14 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Clave: dmca. Jurisdicción: us. Idioma: en. Fecha del texto: 23 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
 
 What to do if something posted on To'Latino uses your work (a photo, a text, a logo) without your permission, and what to do if something of yours was removed by mistake.
 
 ## What changed
+- Corrected (23 Dec): how to send the notice through Support and how the person who posted it finds out.
 - First version: how to ask for something to be removed and how to respond if yours was removed.
 
 ## If someone uses your work without permission
@@ -17,11 +18,12 @@ Send us a notice with:
 6. Your signature (your typed name is fine).
 
 **Where to send it:** [pending: To'Latino's designated agent registered with the US Copyright Office, with their address and email.] Until it
-is registered, write to us in [Support](/soporte) with «Copyright» in the subject.
+is registered, sign in with your phone, write to us in [Support](/soporte) under «A business or a review» and start your message with
+«Copyright».
 
 ## What we do
-We review the notice. If it is complete, we hide what was reported and notify the person who posted it, with the reason and what they can do.
-Nothing is deleted: it stays hidden.
+We review the notice. If it is complete, we hide what was reported and record the reason. The person who posted it sees it in a notice or in their
+business dashboard, and can respond. Nothing is deleted: it stays hidden.
 
 ## If something of yours was removed by mistake
 You can send a counter-notice with:

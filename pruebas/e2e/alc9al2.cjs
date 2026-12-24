@@ -61,7 +61,7 @@ const formas = (x) => [iso(x), us(x), `${x.y}/${p2(x.m)}/${p2(x.d)}`, `${x.y}${p
     const ED = cargar('apps/web/lib/alcohol-edad.ts', { './acceso-db': AC });
     const Dx = { db: () => C, tx: (f) => f(C) };
     const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': Dx, '../../../../packages/db/mapa-de-datos.json': require(path.join(ENT.RAIZ, 'packages/db/mapa-de-datos.json')) });
-    const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../db': Dx, '../acceso-db': AC, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts') });
+    const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': Dx, '../acceso-db': AC, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts') });
     const ID = cargar('apps/web/lib/alcohol-id.ts', { './acceso-db': AC, './alcohol-edad': ED });
 
     const usuario = async (n) => (await v1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), $2, 'Prueba', 'hzl', true) returning id::text`,

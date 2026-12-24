@@ -159,11 +159,13 @@ const persona = async (nom) => {
       ok(cortadas > 0 && await filas() === '1·1·1' && /\/pagar/.test(p.url()), 'el pedido nació y la pantalla no lo supo', { cortadas, f: await filas(), url: p.url() });
       await p.unroute('**/*', corta);
       ok(await p.evaluate((f) => !!sessionStorage.getItem(`tl_intento_comida_${f}`), FOOD), 'el intento quedó guardado junto al carrito');
-      await p.reload(); await listo(); await enviar();
+      await p.reload(); await listo();
+      // La llave del servidor: lo ya hecho se enseña al abrir, sin tocar «Enviar».
+      await clic(p.getByRole('button', { name: 'Ver lo que pediste' }));
       await p.waitForURL(/\/pedido\/\d+/, { timeout: 20000 });
       const num = p.url().match(/\/pedido\/(\d+)/)[1];
-      ok(await filas() === '1·1·1' && (await q1(`select number from operations where user_id = $1`, [u])).number === num, 'tras recargar, el segundo toque abre el mismo pedido: un pedido y una retención', { f: await filas(), num });
-      ok(await p.evaluate((f) => !sessionStorage.getItem(`tl_intento_comida_${f}`), FOOD), 'con la respuesta, el intento guardado se borra');
+      ok(await filas() === '1·1·1' && (await q1(`select number from operations where user_id = $1`, [u])).number === num, 'tras recargar, «Ya lo pediste» lleva al mismo pedido: un pedido y una retención', { f: await filas(), num });
+      ok(await p.evaluate((f) => !sessionStorage.getItem(`tl_intento_comida_${f}`), FOOD), 'al ir a verlo, el intento guardado se borra');
     }
   } catch (e) { fallas++; console.log('  ✗ ' + (e.stack || e.message).split('\n').slice(0, 5).join(' · ')); }
   finally {

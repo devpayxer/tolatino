@@ -118,6 +118,13 @@ async function publicar(br) {
     console.log('3 · Cancelar con el negocio en camino');
     const k1 = cita(h, 'hogar', 1500, { win: true, dep: 2000, paso: 'road' }); await c.goto(B + `/cita/${k1}`); ok(/razon\\?":\\?"camino\\?",\\?"vuelve\\?":0,\\?"queda\\?":2000/.test(await c.content()), 'la pantalla lo sabe antes de tocar');
     bien(await yo(k1, 'cancelar'), 'cancelar en camino'); ok(est(k1) === 'cancelled|road|tarde' && op(k1, `details->>'perdio'`) === 'true' && pago(k1) === 'captured|0' && devs(k1) === '0|0', 'cuenta como tarde aunque falte un día: el depósito se queda');
+    // H-3 · Venció la licencia del negocio para ese servicio (la marca de lib/cita-licencia.ts): cancelar no cuesta, aunque sea tarde o vayan en camino, y vuelve todo.
+    { const lv = { lic_vencida: '2026-12-24T00:00:00Z' }, l1 = cita(h, 'hogar', 60, { win: true, dep: 2000, det: lv }), l2 = cita(h, 'hogar', 60, { win: true, dep: 2000, det: lv, paso: 'road' }), l3 = cita(h, 'hogar', 60, { win: true, dep: 2000, det: lv, pago: 'held' }), l4 = cita(h, 'hogar', 60, { win: true, dep: 2000, det: lv, paso: 'in' }), l5 = cita(h, 'hogar', 60, { win: true, dep: 2000 });
+      const rs1 = await Promise.all([yo(l1, 'cancelar'), yo(l1, 'cancelar')]); ok(rs1.filter((x) => x?.ok).length === 1 && est(l1) === 'cancelled||lic_vencida' && op(l1, `details->>'perdio'`) === 'false' && pago(l1) === 'refunded|2000' && devs(l1) === '1|2000', 'licencia vencida: cancelar tarde devuelve los $20, y dos toques a la vez los devuelven una vez');
+      bien(await yo(l2, 'cancelar'), 'licencia vencida, en camino'); ok(est(l2) === 'cancelled|road|lic_vencida' && pago(l2) === 'refunded|2000', 'también si ya iban en camino');
+      bien(await yo(l3, 'cancelar'), 'licencia vencida, retenido'); ok(pago(l3) === 'released|0' && devs(l3) === '0|0', 'lo retenido se suelta');
+      const rl = await yo(l4, 'cancelar'); ok(rl?.ok === false && est(l4) === 'confirmed|in|', 'con el trabajo empezado no se cancela por aquí');
+      bien(await yo(l5, 'cancelar'), 'control'); ok(est(l5) === 'cancelled||tarde' && pago(l5) === 'captured|0', 'control: sin la marca, cancelar tarde deja el depósito'); }
     for (const paso of ['in', 'work', 'ready']) { const x = cita(h, 'hogar', -30, { win: true, paso }); r = await yo(x, 'cancelar'); if (r?.ok !== false || est(x) !== `confirmed|${paso}|`) throw new Error('ASSERT ' + paso); }
     ok(true, 'llegó, trabajando o listo: ya no se cancela');
 

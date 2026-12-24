@@ -7,7 +7,9 @@ import { COBRO_SQL, type Cobro } from "./como-se-pago";
 import { misPlatosGuardados } from "./platos-guardados";
 import { vencer } from "./pedidos";
 import { vencerMesas } from "./reservas";
+import { EN_PAUSA } from "./visitas-inm";
 import { NOVEDAD_CONTROL_OK } from "./visible-publico";
+import { ESTADO_SOL } from "./solicitante";
 
 /* Mi cuenta (diseño «To'Latino Mi cuenta»: homeV, ordersV, citasV): lo de la persona, del servidor. Fechas al navegador en
    ISO con Z y la zona de la ciudad para mostrarlas. Listas con cursor (sent_at, id). Solo lo de quien pregunta. */
@@ -240,7 +242,7 @@ export type MisResenas = Awaited<ReturnType<typeof misResenas>>;
 /* ── Empleos: tus solicitudes ── */
 export async function misSolicitudes(userId: string) {
   return (await db().query<{ num: string; job: string; biz: string; bname: string; foto: string | null; title: Bi; st: string; ivOk: boolean; iv: string | null; at: string; tz: string }>(
-    `select a.number as num, a.job_id::text as job, a.business_id as biz, b.name as bname, ${FOTO} as foto, j.title, a.status as st, a.interview_confirmed as "ivOk",
+    `select a.number as num, a.job_id::text as job, a.business_id as biz, b.name as bname, ${FOTO} as foto, j.title, ${ESTADO_SOL} as st, a.interview_confirmed as "ivOk",
             ${ISO("a.interview_at")} as iv, ${ISO("a.created_at")} as at, c.timezone as tz
        from job_applications a join job_postings j on j.id = a.job_id join businesses b on b.id = a.business_id join cities c on c.id = a.city_id
       where a.user_id = $1 order by a.id desc limit 100`, [userId])).rows;
@@ -255,7 +257,7 @@ export async function misPlanesRentas(userId: string): Promise<MiOtro[]> {
     `select o.kind, o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto,
             coalesce((select r.status from rentals r where r.operation_id = o.id), (select s.status from plan_subscriptions s where s.operation_id = o.id),
                      case when o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req') then 'insc_' || o.status_detail when o.kind = 'enrollment' then 'insc_' || o.status
-                          when o.kind = 'visit' and o.status_detail = 'noshow' then 'vis_noshow' when o.kind = 'visit' then 'vis_' || o.status end, o.status) as st,
+                          when o.kind = 'visit' and o.status_detail = 'noshow' then 'vis_noshow' when o.kind = 'visit' and ${EN_PAUSA} then 'vis_pausa' when o.kind = 'visit' then 'vis_' || o.status end, o.status) as st,
             case o.kind when 'rental' then exists (select 1 from rentals r where r.operation_id = o.id and r.status in ('held', 'out'))
                         when 'plan' then exists (select 1 from plan_subscriptions s where s.operation_id = o.id and s.status <> 'cancelled')
                         else o.status in ('pending', 'change_proposed', 'confirmed') end as abierto,

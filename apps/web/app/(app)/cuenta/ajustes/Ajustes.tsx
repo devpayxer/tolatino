@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { idiomaCuenta, letraGrande } from "../acciones-perfil";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
-import { olvidarSinConexion } from "@/lib/boletos-sin-conexion";
+import { useSalir } from "../useSalir";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export function Ajustes({ es, yo, ciudad, negocio, letra = false }: { es: boolean; yo: Yo; ciudad: string | null; negocio: { id: string; name: string } | null; letra?: boolean }) {
@@ -24,7 +24,7 @@ export function Ajustes({ es, yo, ciudad, negocio, letra = false }: { es: boolea
     if (r?.ok) { ui.toast(on ? E2("Letra más grande activada.", "Larger text on.") : E2("Letra normal.", "Normal text.")); refrescar(router); }
     else { setGrande(!on); ui.toast(E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); }
   };
-  const salir = async () => { await olvidarSinConexion(); await fetch("/api/cuenta/salir", { method: "POST" }); router.replace("/entrar"); };
+  const salir = useSalir(es, ui);
   const B: Bloque[] = [
     { type: "sec", t: E2("Idioma y pantalla", "Language and display"), fs: "14px", mt: "0" },
     { type: "rows", rows: [{ ic: "globe", t: E2("Idioma", "Language"), s: es ? "ESPAÑOL" : "ENGLISH", acts: [["Español", es ? "primary" : "secondary", () => void lang("es")], ["English", es ? "secondary" : "primary", () => void lang("en")]] },

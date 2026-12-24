@@ -53,7 +53,7 @@ const UUID = () => require('crypto').randomUUID();
     './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null, direccionCita: LAR.direccionCita, millasCasa: LAR.millasCasa },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
-  const ADM = cargar('apps/web/lib/admin-cotizaciones.ts', { './acceso-db': { qAcceso: (_a, t, p) => q(t, p) } });
+  const ADM = cargar('apps/web/lib/admin-cotizaciones.ts', { './acceso-db': { hayAcceso: async () => true, ponerAcceso: async () => undefined, qAcceso: (_a, t, p) => q(t, p) } });
   const pon = (k, v) => q(`insert into platform_config (key, value) values ($1, to_jsonb($2::int)) on conflict (key) do update set value = excluded.value`, [k, v]);
   const quita = (k) => q(`delete from platform_config where key = $1`, [k]);
   try {

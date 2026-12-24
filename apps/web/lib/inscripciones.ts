@@ -1,7 +1,11 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { cfgSql, valores } from "./config";
+import { puertaInsc } from "./puerta-insc";
+import { alConfirmar, type Cierre } from "./puerta-insc-comun";
+import { edadNoCabe } from "./ninos-edad";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -9,8 +13,10 @@ import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sin
 import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
-import { etiquetaGrupo, fechaCorta, horaInsc, KINDS_INSC, rubroInsc, sumarDiasI, usdI, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
+import { etiquetaGrupo, fechaCorta, horaInsc, KINDS_INSC, rubroInsc, sumarDiasI, TUTOR, usdI, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
 import { esCuidado, kindNinosDe, type KindNinos } from "./ninos-comun";
+import { negocioNoRecibeNinos, noRecibeNinos } from "./ninos";
+import { soloLectura } from "./vista-equipo";
 import { guardarNino, guardarNotaFe, limpiarNino } from "./ninos-privado";
 import { kindFeDe } from "./fe-comun";
 import { FRANJAS, taparNumeros } from "./visitas-inm-comun";
@@ -34,7 +40,7 @@ import { tarjetaParaCobrar } from "./tarjeta-viva";
 type Q = Pool | PoolClient;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, ID = /^\d{1,18}$/;
 export const NUM_I = /^I-\d{1,10}$/;
-/* Un servicio de Iglesias que es consejería, capellanía, oración o recuperación: se trata como neutro aunque la iglesia sea de misa o culto. */
+/* Un servicio de Iglesias que es consejería, capellanía, oración o recuperación se pide en la app aunque no lleve fecha (pideFe). Lo reservado no depende de esto: lo es toda solicitud de Iglesias. */
 const NEUTRO_FE = /consejer|counsel|capell|chaplain|oraci[oó]n|prayer|recuperaci|recovery|duelo|grief/i;
 const VIVAS = ["pending", "change_proposed", "confirmed"];
 const no = (es: string, en: string, extra?: Record<string, true>) => ({ ok: false as const, msg: { es, en } as Bi, ...extra });
@@ -45,23 +51,23 @@ const limpio = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\
 
 /* ── El negocio y el servicio ── */
 type Ctx = { id: string; name: string; city: string; tz: string; plan: string; mods: string[]; off: Record<string, unknown>; cuenta: string | null; hoy: string; cat: string; subs: string[]; tipo: string | null;
-  ov: string | null; ovFe: string | null; reply: number; feReply: number; contrato: number; salir: number; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null };
-async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroInsc; neutro: boolean; kn: KindNinos | null }) | null> {
+  ov: string | null; ovFe: string | null; reply: number; feReply: number; contrato: number; salir: number; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; delicado: boolean };
+async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroInsc; neutro: boolean; consejo: boolean; kn: KindNinos | null }) | null> {
   const x = (await c.query<Ctx>(
     `select b.id, b.name, b.city_id as city, ci.timezone as tz, coalesce(st.plan, 'free') as plan, b.modules_on as mods, coalesce(b.modules_off, '{}'::jsonb) as off, b.category_id as cat,
             case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra) as cuenta,
             (now() at time zone ci.timezone)::date::text as hoy,
             ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs, s.kind_override as ov, (select f.kind_override from fe_settings f where f.business_id = b.id) as "ovFe",
-            coalesce(s.reply_h, ${cfgSql("insc_responder_h")}) as reply, ${cfgSql("fe_responder_h")} as "feReply", coalesce(s.contract_m, 0) as contrato, coalesce(s.cancel_fee_cents, 0) as salir
+            coalesce(s.reply_h, ${cfgSql("insc_responder_h")}) as reply, ${cfgSql("fe_responder_h")} as "feReply", coalesce(s.contract_m, 0) as contrato, coalesce(s.cancel_fee_cents, 0) as salir, negocio_delicado(b.id) as delicado
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id left join insc_settings s on s.business_id = b.id
       where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   const rubro = x ? rubroInsc(x.cat) : null;
   if (!x || !rubro) return null;
   const kn = rubro === "ninos" ? kindNinosDe(x.tipo, x.ov) : null;
-  // 4ie · Iglesias: consejería, capellanía, oración y recuperación son NEUTRAS (avisos sin el lugar ni el servicio; nota cifrada).
+  // Seguridad · S-36 · TODA solicitud de Iglesias es NEUTRA (avisos sin el lugar ni el servicio; nota cifrada). consejo: el lugar de consejería u oración, donde todo se pide.
   const kf = rubro === "fe" ? kindFeDe(x.tipo, x.ovFe) : null;
-  return { ...x, rubro, kn, neutro: kn === "terapia" || kn === "familia" || kf === "consejo" || kf === "oracion", reply: rubro === "fe" ? x.feReply : x.reply };
+  return { ...x, rubro, kn, neutro: kn === "terapia" || kn === "familia" || rubro === "fe" || x.delicado, consejo: kf === "consejo" || kf === "oracion", reply: rubro === "fe" ? x.feReply : x.reply };
 }
 type Svc = { id: string; k: KindInsc; name: Bi; cents: number; gratis: boolean; mat: number; plan: number; g1: boolean; lvl: boolean; team: boolean; sem: number | null; horas: number | null;
   cert: Bi | null; certBy: Bi | null; oficial: boolean; no: Bi[]; inc: Bi[]; foto: string | null; fe: string | null; dur: boolean };
@@ -123,7 +129,7 @@ async function topeFe(c: Q, negocio: string): Promise<boolean> {
 
 /* 4ie · En Iglesias se pide en la app solo lo que pide fecha (donativo o «con cita»), el catecismo (curso) y lo de consejería u oración;
    la misa, el culto y la ayuda gratis no se reservan (§6 #4: llegas a la hora). */
-const pideFe = (s: Svc, neutro: boolean) => s.k === "curso" || s.fe === "don" || s.dur || neutro;
+const pideFe = (s: Svc, consejo: boolean) => s.k === "curso" || s.fe === "don" || s.dur || consejo || NEUTRO_FE.test(`${s.name.es} ${s.name.en}`);
 
 /* ── Lo que necesita la pantalla de inscribirse ── */
 export type BookingInsc = {
@@ -132,8 +138,10 @@ export type BookingInsc = {
   g1: "si" | "usada" | null; para: Para[]; espera: { id: string; pos: number; estado: string; vence: string | null } | null; mias: number; free: boolean; tarjeta: boolean; hoy: string;
   // 4ie · Iglesias: «Pedir fecha» (sin grupos con fecha: la fecha deseada y la franja), neutro (consejería) y el tope de Free (10 al mes).
   fecha: boolean; fechas: string[]; tope: boolean;
+  noRecibe: Bi | null; // Seguridad · S-36 · Niños: por qué no recibe solicitudes por la app
   // 9n-5 · Los plazos de Sistema › Configuración que la pantalla dice (la oferta de la lista, la baja de una membresía, el borrado de los datos del niño).
   plazos: PlazosInsc;
+  cerrado: Cierre | null; // no se pide por la app (puerta-insc): la página vuelve a la ficha, que dice por qué
 };
 export type PlazosInsc = { oferta: number; baja: number; purga: number };
 export async function plazosInsc(): Promise<PlazosInsc> {
@@ -145,7 +153,7 @@ export async function bookingInsc(negocio: string, svcId: string, userId: string
   const x = await contexto(db(), negocio);
   const s = x ? await servicio(db(), negocio, svcId) : null;
   if (!x || !s) return null;
-  if (x.rubro === "fe" && !pideFe(s, x.neutro || NEUTRO_FE.test(`${s.name.es} ${s.name.en}`))) return null;
+  if (x.rubro === "fe" && !pideFe(s, x.consejo)) return null;
   const G = await grupos(db(), x, s, userId);
   const cuidado = x.kn ? esCuidado(x.kn) : false;
   const B = cuidado && (s.k === "semana" || s.k === "mes") ? await bandas(db(), negocio, userId) : [];
@@ -165,13 +173,13 @@ export async function bookingInsc(negocio: string, svcId: string, userId: string
     sinGrupos: !tieneGrupos, mat, matLocal: s.k === "curso" && s.mat > 0 && !mat ? s.mat : 0,
     plan: s.k === "curso" ? s.plan : 0, contrato: x.rubro === "dep" && s.k === "mes" ? x.contrato : 0, salir: x.rubro === "dep" && s.k === "mes" ? x.salir : 0,
     g1, para: x.rubro === "ninos" ? ["hijo"] : ["yo", "hijo", "otro"], espera, mias, free: x.plan !== "pro", tarjeta, hoy: x.hoy,
-    neutro: x.neutro || (x.rubro === "fe" && NEUTRO_FE.test(`${s.name.es} ${s.name.en}`)), necesitaGrupo: !fecha && !B.length && (tieneGrupos || s.k === "curso" || s.k === "clase" || s.k === "hora"),
-    fecha, fechas: fecha ? fechasFe(x.hoy) : [], tope, plazos: await plazosInsc(),
+    neutro: x.neutro, noRecibe: x.kn ? await noRecibeNinos(db(), x.id, x.kn) : null, necesitaGrupo: !fecha && !B.length && (tieneGrupos || s.k === "curso" || s.k === "clase" || s.k === "hora"),
+    fecha, fechas: fecha ? fechasFe(x.hoy) : [], tope, plazos: await plazosInsc(), cerrado: await puertaInsc(x.id, s, db()),
   };
 }
 
 /* ── Inscribirme ── */
-export type InscIn = { vistoGratis?: boolean; svc: string; grupo?: string | null; banda?: string | null; para: Para; tutor?: boolean; nino?: unknown; nivel?: string | null; equipo?: string | null; nota?: string;
+export type InscIn = { vistoGratis?: boolean; svc: string; grupo?: string | null; banda?: string | null; para: Para; tutor?: boolean; tutorV?: string; nino?: unknown; nivel?: string | null; equipo?: string | null; nota?: string;
   plan?: boolean; sms?: boolean; pm?: string | null; clave: string; fecha?: string | null; franja?: string | null };
 type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; grupo?: true; espera?: true; verificar?: import("./pagos/pasarela").Verificar };
 const inicioTs = (ymd: string, min: number | null, tz: string) => ({ sql: `(($1::date + make_interval(mins => $2::int)) at time zone $3)`, args: [ymd, min ?? 480, tz] });
@@ -184,6 +192,7 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
   // Los datos del niño se revisan ANTES de tocar el dinero (y otra vez al guardarlos, cifrados).
   if (para === "hijo") {
     if (f.tutor !== true) return no("Confirma que eres su mamá, papá o tutor legal.", "Confirm you are the parent or legal guardian.");
+    if ((f.tutorV ?? "1") !== TUTOR.v) return no("El texto que confirma el tutor cambió. Recarga la página y léelo.", "The text the guardian confirms has changed. Reload the page and read it."); // la pantalla de antes no manda versión: mostraba la 1
     const n = limpiarNino(f.nino);
     if (!n.ok) return no(n.es, n.en);
   }
@@ -194,17 +203,22 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "inscripcion", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     // El candado del negocio: el cupo (grupo, banda u oferta) se cuenta y se toma dentro de él.
     await c.query(`select pg_advisory_xact_lock(hashtext('insc:' || $1))`, [negocio]);
     const x = await contexto(c, negocio);
     const s = x ? await servicio(c, negocio, String(f.svc)) : null;
-    if (!x || !s || (x.rubro === "fe" && !pideFe(s, x.neutro || NEUTRO_FE.test(`${s.name.es} ${s.name.en}`)))) { await c.query("rollback"); return no("Eso no se pide en línea.", "That is not requested online."); }
+    if (!x || !s || (x.rubro === "fe" && !pideFe(s, x.consejo))) { await c.query("rollback"); return no("Eso no se pide en línea.", "That is not requested online."); }
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (x.off.svc) { await c.query("rollback"); return no(`${x.name} no recibe inscripciones en línea por ahora: llama al lugar.`, `${x.name} is not taking online enrollments right now: call the place.`); }
+    const cerrado = x.kn ? await noRecibeNinos(c, x.id, x.kn) : null; // Seguridad · S-36
+    if (cerrado) { await c.query("rollback"); return no(cerrado.es, cerrado.en); }
     // Iglesias con Free recibe solicitudes, hasta 10 al mes (§6 #6); Educación, Niños y Deporte siguen con Pro.
     if (x.plan !== "pro" && x.rubro !== "fe") { await c.query("rollback"); return no(`Aquí no te inscribes por la app: llama o escribe a ${x.name}.`, `You do not enroll in the app here: call or message ${x.name}.`); }
     if (x.plan !== "pro" && await topeFe(c, x.id)) { await c.query("rollback"); return no(`${x.name} ya recibió las solicitudes de este mes en la app: llama a la oficina.`, `${x.name} already got this month's in-app requests: call the office.`); }
+    const cierre = await puertaInsc(negocio, s, c); if (cierre) { await c.query("rollback"); return no(cierre.msg.es, cierre.msg.en); }
     if (x.rubro === "ninos" && para !== "hijo") { await c.query("rollback"); return no("Los programas de niños se piden para tu hijo o hija.", "Kids programs are requested for your child."); }
     const nivel = s.lvl ? (NIVELES.includes(f.nivel as Nivel) ? (f.nivel as Nivel) : null) : null;
     if (s.lvl && !nivel) { await c.query("rollback"); return no("Elige el nivel.", "Pick the level."); }
@@ -231,12 +245,12 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
       {
         b = BB.find((y) => y.id === String(f.banda ?? "")) ?? null;
         if (!b) { await c.query("rollback"); return no("Elige la edad.", "Pick the age.", { grupo: true }); }
-        // La edad del niño tiene que caber en la banda (la licencia del lugar es por edades).
-        const ed = para === "hijo" ? limpiarNino(f.nino) : null;
-        if (ed?.ok && ed.v.edad != null && !(ed.v.edad >= b.min && ed.v.edad <= b.max)) { await c.query("rollback"); return no(`Ese cupo es para ${b.label.es}: elige la edad de tu niño.`, `That opening is for ${b.label.en}: pick your child's age.`, { grupo: true }); }
         if (b.libres < 1 && !b.mia) { await c.query("rollback"); return no("No quedan cupos para esa edad. Anótate en la lista de espera.", "No openings left for that age. Join the waitlist.", { grupo: true, espera: true }); }
       }
     }
+    // La edad o el grado del niño tiene que caber en el cupo (la licencia del lugar es por edades) o en lo que el programa atiende.
+    const ed = x.rubro === "ninos" && para === "hijo" ? limpiarNino(f.nino) : null, noCabe = ed?.ok ? await edadNoCabe(c, negocio, ed.v, b) : null;
+    if (noCabe) { await c.query("rollback"); return no(noCabe.es, noCabe.en, { grupo: true }); }
     // Una inscripción viva por persona, servicio y grupo («para mí»); para hijos u otras personas, hasta 4 en el mismo grupo.
     const vivas = (await c.query<{ n: number; yo: number }>(
       `select count(*)::int as n, count(*) filter (where details->>'for' = 'yo')::int as yo from operations where user_id = $1 and kind = 'enrollment' and status = any($2::text[])
@@ -274,18 +288,18 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
     }
     // Lo que importa se COPIA al enviar.
-    const neutro = x.neutro || (x.rubro === "fe" && NEUTRO_FE.test(`${s.name.es} ${s.name.en}`));
+    const neutro = x.neutro;
     const fLabel = modoFecha && franja ? { es: `${fechaCorta(String(f.fecha), true)} · ${franja[1]}`, en: `${fechaCorta(String(f.fecha), false)} · ${franja[2]}` } : null;
     const det = { ...(s.gratis ? { gratis: true } : {}), rubro: x.rubro, k: s.k, item_id: s.id, svc: s.name, group_id: g?.id ?? null, band_id: b?.id ?? null, group: fLabel ?? (g ? g.label : b ? b.label : null), starts_on: modoFecha ? String(f.fecha) : g?.inicio ?? null, ends_on: g?.fin ?? null,
       fecha: modoFecha || undefined, franja: franja ? franja[0] : undefined,
-      start_min: franja ? franja[3] : g?.min ?? null, dows: g?.dows ?? [], for: para, guardian_ok: para === "hijo", level: nivel, team_name: equipo || null, price_cents: s.cents, mat_cents: s.k === "curso" ? s.mat : 0,
+      start_min: franja ? franja[3] : g?.min ?? null, dows: g?.dows ?? [], for: para, guardian_ok: para === "hijo", ...(para === "hijo" ? { guardian_v: TUTOR.v, guardian_at: new Date().toISOString() } : {}), level: nivel, team_name: equipo || null, price_cents: s.cents, mat_cents: s.k === "curso" ? s.mat : 0,
       mat_app: mat, plan_n: planN, cert: s.cert, cert_by: s.certBy, oficial: s.oficial, no: s.no, contract_m: x.rubro === "dep" && s.k === "mes" ? x.contrato : 0,
       cancel_fee_cents: x.rubro === "dep" && s.k === "mes" ? x.salir : 0, g1, sms: f.sms !== false, neutro, cuidado };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, customer_note, details, party_size, subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, client_key, is_test, free_quota_month)
        values ($1, 'enrollment', $2, $3, $4, 'pending', $5::timestamptz, nullif($6, ''), $7::jsonb, 1, $8, $8, $9, $10, $11::timestamptz, $12, $13,
                case when $14 then (select to_char(now() at time zone ci.timezone, 'YYYY-MM') from cities ci where ci.id = $2) end) returning id::text`,
-      [numero, x.city, x.id, userId, resp.ini, para === "hijo" || (x.rubro === "fe" && neutro) ? "" : nota, JSON.stringify(det), x.rubro === "fe" ? 0 : s.cents, mat, mat > 0 ? "app" : s.cents > 0 && x.rubro !== "fe" ? "local" : "none", resp.rb, f.clave, entorno !== "produccion", x.plan !== "pro"])).rows[0]!.id;
+      [numero, x.city, x.id, userId, resp.ini, para === "yo" && x.rubro !== "fe" ? nota : "", JSON.stringify(det), x.rubro === "fe" ? 0 : s.cents, mat, mat > 0 ? "app" : s.cents > 0 && x.rubro !== "fe" ? "local" : "none", resp.rb, f.clave, entorno !== "produccion", x.plan !== "pro"])).rows[0]!.id;
     // El cupo, dentro del candado (la base no deja pasarse).
     if (g) {
       const u = await c.query(`update class_groups set seats_booked = seats_booked + 1, updated_at = now() where id = $1::bigint and seats_total - seats_outside - seats_booked >= 1`, [g.id]);
@@ -298,11 +312,18 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     // Si venía de una oferta de la lista de espera, la oferta queda usada.
     if (g?.mia || b?.mia) await c.query(`update waitlist_entries set status = 'accepted', operation_id = $2::bigint, updated_at = now() where user_id = $1 and status = 'offered' and ${g ? "group_id = $3::bigint" : "band_id = $3::bigint"}`, [userId, op, g?.id ?? b?.id]);
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, 1, $4, $4, 0, '[]'::jsonb)`, [op, s.id, JSON.stringify(s.name), s.cents]);
-    // Consejería, capellanía, oración: la nota va cifrada (op_private 'fe') y se borra a los 30 días; nunca en operations.
+    // Iglesias, y «Para otra persona» en cualquiera: la nota va cifrada (op_private) y se borra a su plazo; nunca en operations.
     // E5 (BM) · op_private tiene RLS: la escribe la persona que inscribe (su operación), declarada.
-    if ((x.rubro === "fe" && neutro && nota && para !== "hijo") || para === "hijo") await ponerAcceso(c, { usuario: userId });
-    if (x.rubro === "fe" && neutro && nota && para !== "hijo") await guardarNotaFe(c, op, nota);
+    if (x.rubro === "fe" && neutro && nota && para !== "hijo") {
+      await ponerAcceso(c, { usuario: userId });
+      await guardarNotaFe(c, op, nota);
+    }
+    if (x.rubro !== "fe" && para === "otro" && nota) {
+      await ponerAcceso(c, { usuario: userId });
+      await guardarNotaFe(c, op, nota, "otro");
+    }
     if (para === "hijo") {
+      await ponerAcceso(c, { usuario: userId });
       const r = await guardarNino(c, op, f.nino);
       if (!r.ok) { await c.query("rollback"); if (retenido) await soltarSuelta(retenido.pi, retenido); retenido = null; return no(r.es, r.en); }
     }
@@ -314,6 +335,7 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     if (ret?.ok) await registrarRetencion(c, { opId: op, userId, negocio: x.id, city: x.city, total: mat, comision: fee, r: ret, pm: f.pm ?? undefined, kind: "deposit" });
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'insc_sent', 'user', $2)`, [op, userId]);
     if (g1) await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'insc_g1', 'user', $2)`, [op, userId]);
+    await cerrarLlave(c, userId, f.clave, "inscripcion", negocio, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     return { ok: true, numero };
@@ -350,26 +372,30 @@ export function cuandoInsc(det: Record<string, unknown>, es: boolean) {
   const lbl = dows.length || min != null ? etiquetaGrupo(dows, min, es) : "";
   return `${lbl ? ` · ${lbl}` : ""}${ini ? (es ? ` · empieza el ${fechaCorta(ini, true)}` : ` · starts ${fechaCorta(ini, false)}`) : ""}`;
 }
-/* 4ie · Iglesias: las mismas plantillas con el habla de la iglesia (insc_fe_*) y, en consejería, capellanía, oración y recuperación,
-   NEUTRAS (insc_fen_*: sin el lugar, el servicio ni el motivo; guardián avisoFeNeutro). */
-const FE_TPL = ["insc_ok", "insc_alt", "insc_no", "insc_exp", "insc_cx", "insc_biz_cx", "insc_grupo_cx", "insc_empieza", "insc_done", "insc_alt_fin"];
+/* 4ie · Iglesias: las mismas plantillas, NEUTRAS (insc_fen_*: sin el lugar, el servicio ni el motivo; guardián avisoFeNeutro). Seguridad · S-36 · En toda solicitud de
+   Iglesias, también en las que se pidieron antes; insc_fe_* queda para leer los avisos que ya salieron. */
+const FE_TPL = ["insc_ok", "insc_alt", "insc_no", "insc_exp", "insc_cx", "insc_biz_cx", "insc_grupo_cx", "insc_empieza", "insc_done", "insc_alt_fin", "insc_cancelada", "insc_oferta"];
 export const tplFe = (tpl: string, neutro: boolean) => (FE_TPL.includes(tpl) ? `${neutro ? "insc_fen_" : "insc_fe_"}${tpl.slice(5)}` : tpl);
 async function avisarCliente(numero: string, tpl0: string, extra: Record<string, string | Bi> = {}) {
   const o = await leerInscComo({ sistema: "avisos-insc" }, "o.number = $1", [numero]);
   if (!o) return;
-  const tpl = o.det.rubro === "fe" ? tplFe(tpl0, !!o.det.neutro) : tpl0;
+  const tpl = o.det.rubro === "fe" ? tplFe(tpl0, true) : tpl0;
   const { avisar } = await import("./avisos");
   // 25 nov (LAUNCH e) · Cada valor en los dos idiomas: avisos › avisar pone el de quien lo recibe (antes «empieza el 5 oct» también en un aviso en inglés).
   await avisar(o.uid, tpl, { negocio: o.negocio, cuando: { es: cuandoInsc(o.det, true), en: cuandoInsc(o.det, false) }, mat: "", dev: "", grupo: "", cert: "", ...extra }, { href: `/insc/${numero}`, ref: ["enrollment", numero], sinSms: o.det.sms === false });
 }
 /* 25 nov (LAUNCH «el dinero dice lo que pasó» e) · Cada valor del aviso al negocio en los dos idiomas: avisos › avisar pone el del dueño que lo recibe
    (antes el servicio, las personas y el día salían en español también en un aviso en inglés). Guardián avisoNegUnIdioma. */
-const svcAvisoBi = (o: Op): Bi => { const s = o.det.svc as Bi | undefined; return o.det.neutro || !s?.es ? { es: "una inscripción", en: "an enrollment" } : { es: s.es, en: s.en || s.es }; };
+const svcAvisoBi = (o: Op): Bi => { const s = o.det.svc as Bi | undefined; return reservada(o) || !s?.es ? { es: "una inscripción", en: "an enrollment" } : { es: s.es, en: s.en || s.es }; };
+/* Seguridad · S-36 · El aviso al negocio de una solicitud delicada (la de Iglesias, siempre) sale en su forma neutra: biz_inscn_*, con el número y sin la persona, el servicio ni el grupo. */
+const reservada = (o: Op) => !!o.det.neutro || o.det.rubro === "fe";
+export const tplNeg = (tpl: string, neutro: boolean) => (neutro ? tpl.replace(/^biz_insc/, "biz_inscn") : tpl);
 async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi> = {}) {
   const o = await leerInscComo({ sistema: "avisos-insc" }, "o.number = $1", [numero]);
   if (!o) return;
   const { avisarNegocio } = await import("./avisos");
-  await avisarNegocio(o.biz, tpl, { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, servicio: svcAvisoBi(o), grupo: "", mat: "", vence: "", ...extra }, { href: `/panel/${o.biz}/hoy?det=insc:${numero}`, ref: ["enrollment", numero] });
+  const r = reservada(o);
+  await avisarNegocio(o.biz, tplNeg(tpl, r), { ...(r ? { num: numero } : { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, servicio: svcAvisoBi(o) }), grupo: "", mat: "", vence: "", ...extra }, { href: `/panel/${o.biz}/hoy?det=insc:${numero}`, ref: ["enrollment", numero] });
 }
 export async function avisarInscNueva(numero: string) {
   const o = await leerInscComo({ sistema: "avisos-insc" }, "o.number = $1", [numero]);
@@ -421,6 +447,9 @@ export async function responderInsc(negocio: string, numero: string, paso: PasoI
       };
       return { ok: true };
     }
+    const cerrado = await negocioNoRecibeNinos(c, negocio); // Seguridad · S-36 · confirmar o proponer otro grupo es recibir a alguien nuevo
+    if (cerrado) return no(cerrado.es, cerrado.en);
+    const cierre = alConfirmar(await puertaInsc(negocio, { id: String(o.det.item_id), k: o.det.k as KindInsc }, c)); if (cierre) return no(cierre.neg.es, cierre.neg.en); // antes de la primera escritura
     if (paso === "otro" && o.det.fecha) {
       // 4ie · Iglesias «Pedir fecha»: la oficina propone otra fecha y franja («AAAA-MM-DD|franja»).
       const [fe, fr] = String(alt ?? "").split("|"), franja = FRANJAS.find((z) => z[0] === fr);
@@ -454,7 +483,7 @@ export async function responderInsc(negocio: string, numero: string, paso: PasoI
       await c.query(`update operations set status = 'change_proposed', answered_at = now(), respond_by = $2::timestamptz, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
         [o.id, rb, JSON.stringify({ group_id: null, alt_group_id: g.id })]);
       await ev(c, o.id, "insc_alt", "member", actorId, { es: `Propusiste ${g.label.es}`, en: `You proposed ${g.label.en}` });
-      despues = async () => { await avisarCliente(numero, "insc_alt", { grupo: { es: `${g.label.es} · empieza el ${fechaCorta(g.inicio, true)}`, en: `${g.label.en || g.label.es} · starts ${fechaCorta(g.inicio, false)}` }, mat: o.mat ? { es: ` Tu matrícula sigue retenida.`, en: ` Your fee is still on hold.` } : "" }); };
+      despues = async () => { await avisarCliente(numero, "insc_alt", { grupo: o.det.rubro === "fe" ? { es: `empieza el ${fechaCorta(g.inicio, true)}`, en: `starts ${fechaCorta(g.inicio, false)}` } : { es: `${g.label.es} · empieza el ${fechaCorta(g.inicio, true)}`, en: `${g.label.en || g.label.es} · starts ${fechaCorta(g.inicio, false)}` }, mat: o.mat ? { es: ` Tu matrícula sigue retenida.`, en: ` Your fee is still on hold.` } : "" }); };
       return { ok: true };
     }
     if (o.mat > 0 && o.pay !== "held") return no("La matrícula de esta inscripción ya no está retenida. Usa «No hay cupo»: la persona puede pedirla otra vez.", "This enrollment's fee is no longer held. Use “No openings”: the person can request again.");
@@ -529,6 +558,9 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc):
       despues = async () => { soltada = vistaSoltada(await soltarRetencion(o.id, { es: "No le sirvió el otro grupo (el cliente)", en: "The other group did not work (the client)" })); await avisarNeg(numero, "biz_insc_alt_no"); };
       return { ok: true };
     }
+    const cerrado = await negocioNoRecibeNinos(c, o.biz); // Seguridad · S-36
+    if (cerrado) return no(cerrado.es, cerrado.en);
+    const cierre = alConfirmar(await puertaInsc(o.biz, { id: String(o.det.item_id), k: o.det.k as KindInsc }, c)); if (cierre) return no(cierre.msg.es, cierre.msg.en);
     if (o.mat > 0 && o.pay !== "held") return no("Tu matrícula ya no está retenida. Elige «No me sirve» y pide la inscripción otra vez.", "Your fee is no longer held. Choose “Doesn’t work” and request again.");
     const v = p.v;
     await c.query(`update operations set status = 'confirmed', confirmed_at = now(), respond_by = null, scheduled_at = (($2::date + make_interval(mins => $3::int)) at time zone $4), details = details || $5::jsonb, updated_at = now() where id = $1::bigint`,
@@ -681,6 +713,9 @@ export async function anotarmeEspera(userId: string, negocio: string, svcId: str
     await lockN(c, negocio);
     const x = await contexto(c, negocio), s = x ? await servicio(c, negocio, svcId) : null;
     if (!x || !s || x.plan !== "pro") return no("Aquí no hay lista de espera en la app: llama al lugar.", "There is no waitlist in the app here: call the place.");
+    const sinLicencia = x.kn ? await noRecibeNinos(c, x.id, x.kn) : null; // Seguridad · S-36
+    if (sinLicencia) return no(sinLicencia.es, sinLicencia.en);
+    const cierre = await puertaInsc(negocio, s, c); if (cierre) return no(cierre.msg.es, cierre.msg.en);
     if (grupo && !(await c.query(`select 1 from class_groups where id = $1::bigint and item_id = $2::bigint and status in ('open', 'started')`, [grupo, s.id])).rowCount) return no("Ese grupo ya no está.", "That group is gone.");
     if (banda && !(await c.query(`select 1 from care_openings where id = $1::bigint and business_id = $2 and removed_at is null`, [banda, negocio])).rowCount) return no("Esa edad ya no está.", "That age group is gone.");
     const ok = await c.query(`insert into waitlist_entries (business_id, city_id, item_id, group_id, band_id, user_id) values ($1, $2, $3::bigint, $4::bigint, $5::bigint, $6) on conflict do nothing`, [negocio, x.city, s.id, grupo, banda, userId]);
@@ -696,12 +731,16 @@ export async function salirEspera(userId: string, id: string): Promise<ResI> {
 /* Ofrecer el cupo libre a la persona de la lista: lo aparta insc_oferta_h horas. Lo hace el lugar, o el barrido con la siguiente cuando una oferta vence. */
 export async function ofrecerCupo(negocio: string, entrada: string, actorId: string | null): Promise<ResI> {
   if (!ID.test(entrada)) return no("Esa persona ya no está en la lista.", "That person is no longer on the list.");
-  let aviso: { uid: string; negocio: string; vence: Bi; href: string } | null = null;
+  let aviso: { uid: string; negocio: string; fe: boolean; vence: Bi; href: string } | null = null;
   const r = await tx(async (c): Promise<ResI> => {
     await lockN(c, negocio);
     const w = (await c.query<{ id: string; uid: string; item: string; grupo: string | null; banda: string | null; status: string }>(
       `select id::text, user_id::text as uid, item_id::text as item, group_id::text as grupo, band_id::text as banda, status from waitlist_entries where id = $1::bigint and business_id = $2 for update`, [entrada, negocio])).rows[0];
     if (!w || w.status !== "waiting") return no("Esa persona ya no está esperando.", "That person is no longer waiting.");
+    const x = await contexto(c, negocio), sinLicencia = x?.kn ? await noRecibeNinos(c, x.id, x.kn) : null; // Seguridad · S-36
+    if (sinLicencia) return no(sinLicencia.es, sinLicencia.en);
+    const s = await servicio(c, negocio, w.item);
+    const cierre = s && await puertaInsc(negocio, s, c); if (cierre) return no(cierre.neg.es, cierre.neg.en);
     const libres = w.grupo
       ? (await c.query<{ n: number }>(`select greatest(0, seats_total - seats_outside - seats_booked - (select count(*)::int from waitlist_entries z where z.group_id = g.id and z.status = 'offered' and z.offered_until > now()))::int as n from class_groups g where g.id = $1::bigint and g.status in ('open', 'started')`, [w.grupo])).rows[0]?.n ?? 0
       : w.banda ? (await c.query<{ n: number }>(`select greatest(0, openings - (select count(*)::int from waitlist_entries z where z.band_id = o.id and z.status = 'offered' and z.offered_until > now()))::int as n from care_openings o where o.id = $1::bigint and o.removed_at is null`, [w.banda])).rows[0]?.n ?? 0
@@ -710,10 +749,10 @@ export async function ofrecerCupo(negocio: string, entrada: string, actorId: str
     const v = (await c.query<{ until: string; until_en: string; neg: string; tz: string }>(
       `update waitlist_entries w set status = 'offered', offered_until = now() + make_interval(hours => ${cfgSql("insc_oferta_h")}), offered_by = $2, updated_at = now() from businesses b join cities ci on ci.id = b.city_id
         where w.id = $1::bigint and b.id = w.business_id returning to_char(w.offered_until at time zone ci.timezone, 'FMHH12:MI AM') || ' del ' || to_char(w.offered_until at time zone ci.timezone, 'FMDD/FMMM') as until, to_char(w.offered_until at time zone ci.timezone, 'FMHH12:MI AM') || ' on ' || to_char(w.offered_until at time zone ci.timezone, 'FMMM/FMDD') as until_en, b.name as neg, ci.timezone as tz`, [w.id, actorId])).rows[0]!;
-    aviso = { uid: w.uid, negocio: v.neg, vence: { es: v.until, en: v.until_en }, href: `/n/${negocio}/inscribirme?svc=${w.item}${w.grupo ? `&grupo=${w.grupo}` : ""}${w.banda ? `&banda=${w.banda}` : ""}` };
+    aviso = { uid: w.uid, negocio: v.neg, fe: x?.rubro === "fe", vence: { es: v.until, en: v.until_en }, href: `/n/${negocio}/inscribirme?svc=${w.item}${w.grupo ? `&grupo=${w.grupo}` : ""}${w.banda ? `&banda=${w.banda}` : ""}` };
     return { ok: true };
   });
-  if (r.ok && aviso) { const a = aviso as { uid: string; negocio: string; vence: Bi; href: string }; await (await import("./avisos")).avisar(a.uid, "insc_oferta", { negocio: a.negocio, vence: a.vence }, { href: a.href, ref: ["waitlist", entrada] }); }
+  if (r.ok && aviso) { const a = aviso as { uid: string; negocio: string; fe: boolean; vence: Bi; href: string }; await (await import("./avisos")).avisar(a.uid, a.fe ? tplFe("insc_oferta", true) : "insc_oferta", { ...(a.fe ? {} : { negocio: a.negocio }), vence: a.vence }, { href: a.href, ref: ["waitlist", entrada] }); }
   return r;
 }
 
@@ -875,7 +914,7 @@ export async function inscPanel(negocio: string): Promise<InscPanel> {
 }
 /* El detalle en el panel: los datos del niño SOLO aquí, para el negocio de esa inscripción, y cada vista queda en la auditoría. */
 export type InscDetalle = InscVista & { cliente: string; nota: string | null; ninoPanel: { nombre: string; edad: number | null; grado: string | null; escuela: string | null; nota: string | null } | null;
-  historial: { at: string; kind: string; note: Bi | null }[]; otros: { id: string; label: Bi; inicio: string; libres: number }[]; fechas: string[]; notaPrivada: boolean };
+  historial: { at: string; kind: string; note: Bi | null }[]; otros: { id: string; label: Bi; inicio: string; libres: number }[]; fechas: string[]; notaPrivada: boolean; tutor: string | null };
 export async function inscDetalle(negocio: string, numero: string, actorId: string): Promise<InscDetalle | null> {
   if (!NUM_I.test(numero)) return null;
   await vencerInsc({ negocio, numero });
@@ -887,11 +926,12 @@ export async function inscDetalle(negocio: string, numero: string, actorId: stri
     ninoPanel = await (await import("./ninos-privado")).leerNino(o.id, { negocio });
     if (ninoPanel) await db().query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'insc.ver_nino', 'operation', $2, $3, null, null)`, [actorId, o.num, o.city]);
   }
-  let nota = (await db().query<{ n: string | null }>(`select customer_note as n from operations where id = $1::bigint`, [o.id])).rows[0]?.n ?? null, notaPrivada = false;
-  // 4ie · La nota de consejería o capellanía: cifrada; solo aquí, para ese negocio, y cada vista queda en la auditoría.
-  if (o.det.rubro === "fe" && o.det.neutro && !nota) {
+  // Seguridad · S-36 · Ninguna nota de la persona se abre en la vista del equipo.
+  let nota = soloLectura() ? null : (await db().query<{ n: string | null }>(`select customer_note as n from operations where id = $1::bigint`, [o.id])).rows[0]?.n ?? null, notaPrivada = false;
+  // La nota de Iglesias y la de «Para otra persona»: cifrada; solo aquí, para ese negocio, y cada vista queda en la auditoría.
+  if ((o.det.rubro === "fe" || o.det.for === "otro") && !nota) {
     nota = await (await import("./ninos-privado")).leerNotaFe(o.id, negocio);
-    if (nota) { notaPrivada = true; await db().query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'insc.ver_nota_fe', 'operation', $2, $3, null, null)`, [actorId, o.num, o.city]); }
+    if (nota) { notaPrivada = true; await db().query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $4, 'operation', $2, $3, null, null)`, [actorId, o.num, o.city, o.det.rubro === "fe" ? "insc.ver_nota_fe" : "insc.ver_nota"]); }
   }
   const historial = (await db().query<{ at: string; kind: string; note: Bi | null }>(`select at::text, kind, note from operation_events where operation_id = $1::bigint order by operation_events.at, id`, [o.id])).rows;
   let otros: InscDetalle["otros"] = [];
@@ -899,6 +939,6 @@ export async function inscDetalle(negocio: string, numero: string, actorId: stri
     const x = (await contexto(db(), negocio))!, s = await servicio(db(), negocio, String(o.det.item_id), o.id);
     otros = s ? (await grupos(db(), x, s, null)).filter((g) => g.id !== String(o.det.group_id) && g.libres > 0 && !g.empezo).map((g) => ({ id: g.id, label: g.label, inicio: g.inicio, libres: g.libres })) : [];
   }
-  return { ...v, cliente: o.cliente ?? "Cliente", nota, ninoPanel, historial, otros, fechas: o.status === "pending" && o.det.fecha ? fechasFe(o.hoy).slice(0, 21) : [], notaPrivada };
+  return { ...v, cliente: o.cliente ?? "Cliente", nota, ninoPanel, historial, otros, fechas: o.status === "pending" && o.det.fecha ? fechasFe(o.hoy).slice(0, 21) : [], notaPrivada, tutor: o.det.guardian_at ? String(o.det.guardian_at) : null };
 }
 export const etiquetaInsc = (inicio: string | null, min: number | null, es: boolean) => (inicio ? `${fechaCorta(inicio, es)}${min != null ? ` · ${horaInsc(min)}` : ""}` : "");

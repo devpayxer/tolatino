@@ -19,7 +19,7 @@ const ST_V = (c: Ctx): Record<string, [string, string]> => ({
 });
 const ST_A = (c: Ctx, ivOk = false): Record<string, [string, string]> => ({
   sent: [c.E2("NUEVA", "NEW"), "action"], seen: [c.E2("VISTA", "SEEN"), "neutral"], contact: [c.E2("LE VAS A LLAMAR", "YOU WILL CALL"), "signal"],
-  interview: [ivOk ? c.E2("ENTREVISTA CONFIRMADA", "INTERVIEW CONFIRMED") : c.E2("ENTREVISTA", "INTERVIEW"), "signal"], not_selected: [c.E2("NO SELECCIONADO", "NOT SELECTED"), "neutral"], withdrawn: [c.E2("LA RETIRÓ", "WITHDRAWN"), "neutral"],
+  interview: [ivOk ? c.E2("ENTREVISTA CONFIRMADA", "INTERVIEW CONFIRMED") : c.E2("ENTREVISTA", "INTERVIEW"), "signal"], not_selected: [c.E2("NO SELECCIONADO", "NOT SELECTED"), "neutral"], withdrawn: [c.E2("LA RETIRÓ", "WITHDRAWN"), "neutral"], cut: [c.E2("CERRADA", "CLOSED"), "neutral"],
 });
 const SIEMPRE = (c: Ctx): Bloque => ({ type: "note", tone: "ink", icon: "shield", t: c.E2("Siempre igual: el pago por hora se ve completo, la gente aplica sin CV y nunca se pide estatus migratorio, SSN ni pago para aplicar.", "Always the same: hourly pay is shown in full, people apply without a resume, and immigration status, SSN or a fee to apply are never asked.") });
 const fechaL = (c: Ctx, iso: string, tz?: string) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { ...(tz ? { timeZone: tz } : {}), weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
@@ -124,14 +124,17 @@ function solicitud(c: Ctx): Sec {
   const out: (Bloque | null)[] = [], fn = a.name.split(" ")[0] ?? a.name, tg = ST_A(c, a.ivOk)[a.st]!, DL = DCORTO(es), EX = EXP_L(es);
   const LG: Record<string, string> = { es: E2("Español", "Spanish"), en: E2("Inglés", "English") };
   out.push({ type: "head", eye: `${E2("SOLICITUD · ", "APPLICATION · ")}${tg[0]}`, t: a.name, s: `${bi(j.title, es)} · ${fechaL(c, a.at, j.tz)}`, onBack: () => c.det(`vac:${j.id}`) });
-  out.push({ type: "kv", items: [{ k: E2("TELÉFONO", "PHONE"), v: a.phone }, { k: E2("EXPERIENCIA EN ESTO", "EXPERIENCE"), v: EX[a.exp] ?? "—" },
+  out.push({ type: "kv", items: [...(a.phone ? [{ k: E2("TELÉFONO", "PHONE"), v: a.phone }] : []), { k: E2("EXPERIENCIA EN ESTO", "EXPERIENCE"), v: EX[a.exp] ?? "—" },
     { k: E2("PUEDE TRABAJAR", "CAN WORK"), v: a.days.length ? [...a.days].sort((x, y) => x - y).map((x) => DL[x]).join(" · ") : "—" }, { k: E2("IDIOMAS", "LANGUAGES"), v: a.langs.map((k) => LG[k]).join(" · ") || "—" },
     ...(a.note ? [{ k: E2("SU NOTA", "THEIR NOTE"), v: a.note }] : [])] });
   const fit = a.days.filter((x) => j.days.includes(x)).length;
   if (j.days.length && fit < j.days.length) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Puede ${fit} de los ${j.days.length} días que pides.`, `Can work ${fit} of the ${j.days.length} days you need.`) });
   if (a.st === "interview" && a.iv) out.push({ type: "note", tone: a.ivOk ? "ok" : "info", icon: "calendar", t: `${E2("Entrevista: ", "Interview: ")}${fechaL(c, a.iv, j.tz)}${a.ivOk ? E2(`. ${fn} la confirmó.`, `. ${fn} confirmed it.`) : E2(`. Falta que ${fn} la confirme en su solicitud.`, `. Waiting for ${fn} to confirm in their application.`)}` });
   if (a.st === "withdrawn") out.push({ type: "note", tone: "info", t: E2(`${fn} retiró su solicitud.`, `${fn} withdrew the application.`) });
-  const pick = ui.jbIv === a.id, no = ui.jbNo === a.id, tel = a.phone.replace(/\D/g, "");
+  if (a.st === "cut") out.push({ type: "note", tone: "info", icon: "shield", t: E2("To’Latino cerró esta solicitud.", "To’Latino closed this application.") });
+  // S-42 · Lo que ya no llega lo decide el servidor (lib/solicitante.ts): sin teléfono no hay fila ni «Llamar», y vencida no se contesta.
+  if (!a.phone) out.push({ type: "note", tone: "info", icon: "shield", t: E2("Por privacidad, su teléfono y su nota ya no salen aquí.", "For privacy, their phone and note no longer show here.") });
+  const pick = !a.vencida && ui.jbIv === a.id, no = !a.vencida && ui.jbNo === a.id, tel = a.phone ? a.phone.replace(/\D/g, "") : "";
   if (pick) {
     const D = j.ivDias, sd = D.find((x) => x.d === ui.jbIvD) ?? D[0], sh = sd && sd.horas.includes(ui.jbIvH) ? (ui.jbIvH as number) : sd?.horas[0];
     if (!D.length) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("No abres en los próximos 10 días según tu horario. Revisa tu horario o llámale.", "You are not open in the next 10 days per your hours. Check your hours or call them."), cta: E2("Ir a Horario", "Go to Hours"), onCta: () => c.go("pag", "hor") });
@@ -144,7 +147,7 @@ function solicitud(c: Ctx): Sec {
   } else if (no) {
     out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${fn} verá con respeto que eligieron a otra persona, y vacantes parecidas.`, `${fn} will kindly see you chose someone else, and similar jobs.`) },
       { type: "acts", items: [{ l: E2("Sí, no seleccionado", "Yes, not selected"), v: "danger", icon: "close", onClick: () => c.run(() => vacResponder(d.id, a.id, "not_selected"), E2(`Listo. ${fn} lo ve en su solicitud.`, `Done. ${fn} sees it in their application.`), () => c.setUi({ jbNo: null })) }, { l: "No", v: "secondary", onClick: () => c.setUi({ jbNo: null }) }] });
-  } else if (a.st !== "withdrawn") {
+  } else if (a.st !== "withdrawn" && !a.vencida) {
     out.push({ type: "acts", items: [
       ...(tel ? [{ l: E2("Llamar", "Call"), icon: "phone", v: "secondary", onClick: () => { location.href = `tel:+1${tel.slice(-10)}`; } }] : []),
       ...(a.st !== "contact" ? [{ l: E2("Le voy a llamar", "I will call"), icon: "chat", v: "secondary", onClick: () => c.run(() => vacResponder(d.id, a.id, "contact"), E2(`${fn} ve en su solicitud que lo vas a llamar.`, `${fn} sees in their application that you will call.`)) }] : []),
@@ -152,7 +155,7 @@ function solicitud(c: Ctx): Sec {
       ...(a.st !== "not_selected" ? [{ l: E2("No seleccionado", "Not selected"), icon: "close", v: "secondary", onClick: () => c.setUi({ jbNo: a.id, jbIv: null }) }] : []),
     ] });
   }
-  out.push({ type: "note", tone: "info", icon: "shield", t: E2("Cada respuesta la ve en su solicitud. No le pidas papeles, SSN ni pago: To’Latino no lo permite.", "They see each reply in their application. Do not ask for papers, SSN or payment: To’Latino does not allow it.") });
+  if (!a.vencida) out.push({ type: "note", tone: "info", icon: "shield", t: E2("Cada respuesta la ve en su solicitud. No le pidas papeles, SSN ni pago: To’Latino no lo permite.", "They see each reply in their application. Do not ask for papers, SSN or payment: To’Latino does not allow it.") });
   return { blocks: out, ed: null };
 }
 

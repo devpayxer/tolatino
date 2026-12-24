@@ -13,9 +13,10 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { PESTANAS_SISTEMA } from "./sistema/Pestanas";
 import { subApps } from "./SistemaAppsBeta";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 const PLAT = { ios: "iPhone", android: "Android" } as const;
-const cuandoL = (en: boolean) => (iso: string) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+const cuandoL = (en: boolean) => (iso: string) => horaAdmin(iso, en);
 
 export function SistemaApps({ apps, sesiones, web, admin }: { apps: FilaApp[]; sesiones: SesionesApp; web: number; admin: boolean }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), cuando = cuandoL(E2("", "x") === "x");

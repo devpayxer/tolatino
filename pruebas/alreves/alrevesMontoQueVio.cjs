@@ -31,6 +31,7 @@ const casos = [
   [L + 'apartados-encargo.ts', 'if (f.visto !== cta.total) return no(', 'if (false) return no(', 'encargar: dejó de comparar'],
   [L + 'mandao-cliente.ts', 'if (total !== p.totalVistoCents) return recotizar();', '', 'pedirMandao: dejó de comparar'],
   [L + 'mandao-cliente.ts', 'if (cargo !== cargoVistoCents) return cambio(cargo);', '', 'cancelarMandao: dejó de comparar'],
+  [L + 'evento-privado.ts', 'if (d.e === "cobrada") {\n      const otra', 'if (false) {\n      const otra', 'se pide en ese momento'],
   [L + 'renovar-retencion.ts', 'function renovarRetencion(', 'function otraRenovacion(', 'cambió de nombre o se fue'],
 ];
 const correr = (dice) => {
@@ -44,6 +45,24 @@ for (const [f, a, b, dice] of casos) {
   fs.writeFileSync(ruta, orig.replace(a, () => b));
   let r; try { r = correr(dice); } finally { fs.writeFileSync(ruta, orig); }
   informe(`${f.split('/').pop()}: ${a.trim().slice(0, 50)}`, r);
+}
+// S-62 · Lo que cuesta cancelar.
+{ const { cargoVisto: k } = require('../lib/ts-servidor.cjs').cargar('apps/web/lib/monto-visto.ts');
+  ok(k(0, 0).vale && k(2000, 2000).vale && k(2000, 1500).vale && k(2000, 1500).bajo, 'cancelar: lo mismo o menos que lo visto vale');
+  ok(!k(0, 2000).vale && !k(1999, 2000).vale && k(0, 2000).cargo === 2000 && k(0, 2000).msg.es.includes('$20.00') && k(0, 2000).msg.en.includes('$20.00'), 'cancelar: era gratis y ya no: para y dice cuánto');
+  ok([undefined, null, '0', NaN, -1, 0.5].every((x) => !k(x, 0).vale), 'cancelar: sin lo visto, para');
+  let f = false; try { k(0, NaN); } catch { f = true; } ok(f, 'cancelar: un cargo que no es un monto falla');
+  const orig = fs.readFileSync(path.join(R, F), 'utf8');
+  const zz = L + 'zz-prueba-cancela.ts', ruta = path.join(R, zz), CMP = '  const k = cargoVisto(visto, 100);\n  if (!k.vale) return { ok: false, msg: k.msg };\n', UPD = '  await c.query(`update operations set status = $1`);\n';
+  const fn = (b) => `import { cargoVisto } from "./monto-visto";\nexport async function cancelarNuevo(visto: unknown) {\n${b}}\n`;
+  if (fs.existsSync(ruta)) throw new Error(`${zz} ya existe`);
+  try {
+    fs.writeFileSync(path.join(R, F), orig.replace('const CANCELA = new Set([', 'const CANCELA = new Set([ "zz-prueba-cancela.ts:cancelarNuevo",'));
+    for (const [que, b] of [['cancela sin comparar', UPD], ['compara después de escribir', UPD + CMP], ['compara después de soltar', '  await soltarAsientos(c);\n' + CMP + UPD], ['compara y sigue', '  const k = cargoVisto(visto, 100);\n' + UPD],
+      ['compara con un número fijo', CMP.replace('visto, 100', '0, 0') + UPD], ['se compara consigo mismo', CMP.replace('visto, 100', 'cargo, cargo') + UPD]]) { fs.writeFileSync(ruta, fn(b)); informe(que, correr('cancela sin comparar antes')); }
+    fs.writeFileSync(ruta, fn(CMP + UPD)); let l = true; try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); } catch (e) { l = String(e.stderr).slice(0, 300); } ok(l === true, 'una cancelación que compara y se para pasa', l);
+    fs.writeFileSync(ruta, fn(UPD).replace('cancelarNuevo', 'otra')); informe('CANCELA: se fue', correr('cambió de nombre o se fue'));
+  } finally { fs.writeFileSync(path.join(R, F), orig); fs.rmSync(ruta, { force: true }); }
 }
 // El número es exacto: uno de más (nadie esconde uno nuevo) y uno de menos.
 { const n = Number(/const SIN_PASAR = (\d+);/.exec(fs.readFileSync(path.join(R, F), 'utf8'))[1]), orig = fs.readFileSync(path.join(R, F), 'utf8');

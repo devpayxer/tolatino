@@ -1,4 +1,6 @@
 import "server-only";
+import { hayAcceso, ponerAcceso } from "./acceso-db";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { createHash, randomBytes } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { Staff } from "./admin";
@@ -176,6 +178,8 @@ export async function crearEnvio(quien: { userId: string; negocio?: string | nul
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [quien.userId, a.clave]); // Seguridad · S-65
     const ya = (await c.query<{ id: string; number: string }>(`select id::text, number from operations where user_id = $1 and client_key = $2::uuid and kind in ('shipment', 'mandao')`, [quien.userId, a.clave])).rows[0];
     if (ya) return { ok: true as const, ya: true as const, numero: ya.number, id: ya.id, tramos: (await c.query<{ id: string }>(`select id::text from delivery_legs where operation_id = $1::bigint order by seq`, [ya.id])).rows.map((x) => x.id) };
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: quien.userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, quien.userId, a.clave, "mandao", "nuevo"); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
     let ciudad: string;
     if (servicio === "envio") {
       const b = (await c.query<{ city: string; geo: boolean }>(`select city_id as city, geo is not null as geo from businesses where id = $1`, [quien.negocio])).rows[0];
@@ -239,6 +243,7 @@ export async function crearEnvio(quien: { userId: string; negocio?: string | nul
       for (const [i, t] of tramos.entries()) await c.query(`select (tramo_atar_cotizacion($1::bigint, $2::bigint)).id`, [t, o.cotizaciones[i]]);
     }
     if (o.despues) await o.despues(c, { id: op.id, tramos });
+    await cerrarLlave(c, quien.userId, a.clave, "mandao", "nuevo", { numero }); // Seguridad · S-65
     return { ok: true as const, numero, id: op.id, tramos };
   }), quien.negocio ? "negocio" : "cliente");
   return r;

@@ -105,7 +105,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 2 · eventoPrivado ──
     {
-      const EP = cargar('apps/web/lib/evento-privado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': base }), './db': base, './citas': {}, './cobros': {}, './devolucion-cancelar': {}, './config': { cfgSql: cfg, valores: async () => ({}) },
+      const EP = cargar('apps/web/lib/evento-privado.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': base }), './db': base, './citas': {}, './cobros': {}, './devolucion-cancelar': {}, './config': { cfgSql: cfg, valores: async () => ({}) },
         './evento-privado-comun': { NUM_EP: /^EP-\d{1,10}$/ }, './pagos/pasarela': {}, './pagos/verificacion': {}, './avisos': AVISOS, './mensajes': {} });
       const molde = await q1(`select id from operations where kind = 'private_event' order by id limit 1`);
       if (!molde) throw new Error('la base no tiene un evento privado (falta la semilla de pruebas)');
@@ -160,7 +160,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
       const borradas = [];
       let rotaKey = null;
       const MED = { mediosListos: () => true, borrarObjeto: async (k) => { if (k === rotaKey) throw new Error('almacenamiento 503 (prueba)'); borradas.push(k); } };
-      const DX = cargar('apps/web/lib/datos/exportar.ts', { '../db': base, '../csv': {}, '../pases/zip': {}, './mapa': {}, '../medios': MED, '../avisos': AVISOS, '../barrido-uno': UNO, '../cuenta': {}, '../llaves/llaves': {} });
+      const DX = cargar('apps/web/lib/datos/exportar.ts', { '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': base, '../csv': {}, '../pases/zip': {}, './mapa': {}, '../medios': MED, '../avisos': AVISOS, '../barrido-uno': UNO, '../cuenta': {}, '../llaves/llaves': {} });
       const arch = async () => { const u = await usuario('Datos'), k = `privado/exportes/${randomUUID()}.zip`;
         // Sin el disparador (al insertar, la base la deja «pendiente» y sin archivo): uno que falló con su archivo en el almacén, de hace mucho.
         return { k, id: (await replica(() => q1(`insert into data_exports (user_id, status, media_key, requested_at, error) values ($1::uuid, 'fallo', $2, now() - interval '400 days', 'prueba') returning id::text`, [u, k]))).id }; };
@@ -235,7 +235,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     {
       let rotaUrl = null;
       const borradas = [];
-      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
+      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
         './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './dinero-comun': {}, './medios': { mediosListos: () => true }, './avisos': AVISOS, './noche-vigilar': {},
         // La llave del almacén la saca la función de verdad (P-2b): aquí se repite, y todas son «privado/a/…», que es su propia llave.
         './fotos-privadas': { DE_URL_PRIVADA: /^\/api\/medios\/privada\/([0-9a-f-]{36})$/, llaveDeUrl: (u) => (/^privado\/[a-z]\/[0-9a-f-]{36}\.jpg$/.test(u) ? u : null),
@@ -318,7 +318,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     {
       const turnos = [];
       let rotoH = null;
-      const RA = cargar('apps/web/lib/compa/respuesta-auto.ts', { '../db': base, '../config': {}, './interruptores': {}, './contexto-negocio': {}, './tope': {}, '../barrido-uno': UNO,
+      const RA = cargar('apps/web/lib/compa/respuesta-auto.ts', { '../delicado': { compaSinMensajes: async () => false }, '../db': base, '../config': {}, './interruptores': {}, './contexto-negocio': {}, './tope': {}, '../barrido-uno': UNO,
         './conversacion': { turnoAuto: async (h) => { if (h === rotoH) throw new Error('modelo caído (prueba)'); turnos.push(h); return { que: 'auto' }; } } });
       const N = await negocio(`c-${RUN2}`);
       const hilo = async () => (await q1(`insert into chat_threads (user_id, business_id, compa_pending_until) values ($1::uuid, $2, '2000-01-01') returning id::text`, [await usuario('Hilo'), N])).id;
@@ -636,7 +636,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 34 · ayudaDevuelto: dos «Me lo devolvieron» sin respuesta pasado el plazo; el aviso de cierre de la primera lanza → la segunda recibe el suyo ──
     {
-      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
+      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
         './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './dinero-comun': {}, './medios': MED, './avisos': AVISOS, './noche-vigilar': {}, './fotos-privadas': {} });
       const ayuda = async (o) => (await replica(async () => q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status, outside_refund, outside_pending_at)
           values ('H-' || (800000 + floor(random() * 99999))::int, $1::bigint, $2, $3, $4::uuid, 'otro', 'answered', 'pending', '2000-01-01') returning number as n`, [o.id, o.biz, o.city, o.uid]))).n;

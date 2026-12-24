@@ -108,7 +108,7 @@ export async function recalcularFiltrosTrans(c: Q, negocio: string) {
   const h = await herramientaTrans(negocio, c);
   const S = (await c.query<{ k: string; to: string; name: string }>(
     `select svc_kind as k, coalesce(svc_attrs->'to'->>'es', '') as "to", name->>'es' as name from items where business_id = $1 and module = 'svc' and removed_at is null and sell and status = 'live'`, [negocio])).rows;
-  const lic = (await c.query(`select 1 from licenses where business_id = $1 and kind = 'fmcsa_mc' and status = 'valid' limit 1`, [negocio])).rowCount! > 0;
+  const lic = (await c.query(`select 1 from licenses l where l.business_id = $1 and l.kind = 'fmcsa_mc' and l.status = 'valid' and licencia_vale(l.id) limit 1`, [negocio])).rowCount! > 0;
   const F = new Set<string>();
   if (S.some((x) => ["asiento", "priv", "cotiza"].includes(x.k))) F.add("viaje");
   if (S.some((x) => x.k === "caja")) F.add("envio");

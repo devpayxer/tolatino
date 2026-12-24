@@ -26,7 +26,7 @@ const casos = [
   ['repartoAdminPantallas', 'una lectura usa operations.created_at', L, 'export const POR_PAGINA_ENVIOS = 25;', 'export const POR_PAGINA_ENVIOS = 25;\nconst _x = "select o.created_at from operations o";', true],
   ['repartoAdminPantallas', 'una lectura une por leg_charges.operation_id', L, 'export const POR_PAGINA_ENVIOS = 25;', 'export const POR_PAGINA_ENVIOS = 25;\nconst _y = "select 1 from leg_charges c join operations o on o.id = c.operation_id";', true],
   ['repartoAdminPantallas', 'la pantalla llama una acción de dinero fuera de la confirmación', V, 'const money = (c: number) => usd(c);', 'const money = (c: number) => usd(c);\nconst _fuera = () => repDevolver("1", "1", "x", "k", 0);', true],
-  ['repartoAdminPantallas', 'devolver manda un motivo fijo y no el que escribió la persona', V, 'hacer: (m, _x, v) => repDevolver(c.id, v, m, llave, resto)', 'hacer: (m, _x, v) => repDevolver(c.id, v, "sin motivo", llave, resto)', true],
+  ['repartoAdminPantallas', 'devolver manda un motivo fijo y no el que escribió la persona', V, 'hacer: (m, _x, v) => suya.mandar((llave) => conRedAdm(() => repDevolver(c.id, v, m, llave, resto)', 'hacer: (m, _x, v) => suya.mandar((llave) => conRedAdm(() => repDevolver(c.id, v, "sin motivo", llave, resto)', true],
   ['repartoAdminPantallas', 'soltar se presenta como castigo', V, 'es una línea del tramo con su motivo: no es una sanción.', 'es una línea del tramo con su motivo: es un castigo.', true],
   ['repartoAdminPantallas', 'la página del envío sin su permiso', PG, 'requerir("tx", "ver")', 'requerir("tx", "aprobar")', true],
   // 5 dic (revisión de 9w-9b, Opus) · Lo que la revisión cazó: permiso de ver para lo que mueve o decide, nota opcional, «Quitar» sin repartidor, el dinero de
@@ -44,11 +44,11 @@ const casos = [
   ['repartoAdminPantallas', 'la lectura trae la huella del teléfono', L, 'd.display_name as repartidor, d.id::text as "repartidorId"', 'd.display_name as repartidor, u.phone_hash as h, d.id::text as "repartidorId"', true],
   ['repartoAdminPantallas', 'la lectura trae el punto del repartidor', L, 'd.display_name as repartidor, d.id::text as "repartidorId"', 'd.display_name as repartidor, d.last_geom as g, d.id::text as "repartidorId"', true],
   ['repartoAdminPantallas', 'el código del banco crudo en pantalla', V, 'falloPago(E2, p.codigo)', 'p.codigo ? p.codigo.replace(/_/g, " ") : null', true],
-  ['repartoAdminPantallas', 'la ciudad por su id en pantalla', V, 's: [ciudadDe(ciu, f.ciudad), cuandoDlv(f.creado, en)', 's: [f.ciudad, cuandoDlv(f.creado, en)', true],
+  ['repartoAdminPantallas', 'la ciudad por su id en pantalla', V, 's: [ciudadDe(ciu, f.ciudad), cuandoLugar(f.creado, en, f.tz)', 's: [f.ciudad, cuandoLugar(f.creado, en, f.tz)', true],
   ['repartoAdminPantallas', '«1 cuentas»', V, '${n1(c.connect.cuentas, "cuenta", "cuentas")}', '${c.connect.cuentas} cuentas', true],
   ['repartoAdminPantallas', 'control: un comentario nombra el código con «_» cambiado', V, 'const n1 = (n: number', '// antes: p.codigo.replace(/_/g, " ") y f.ciudad a secas\nconst n1 = (n: number', false],
   ['repartoAdminPantallas', 'control: un comentario nombra phone y operations.created_at', L, 'export const POR_PAGINA_ENVIOS = 25;', 'export const POR_PAGINA_ENVIOS = 25;\n// nunca phone ni o.created_at ni c.operation_id', false],
-  ['repartoAdminPantallas', 'control: una acción de la pantalla con su motivo', V, 'hacer: (m, _x, v) => repDevolver(c.id, v, m, llave, resto)', 'hacer: (m, _x, v) => repDevolver(c.id, v, m.trim(), llave, resto)', false],
+  ['repartoAdminPantallas', 'control: una acción de la pantalla con su motivo', V, 'hacer: (m, _x, v) => suya.mandar((llave) => conRedAdm(() => repDevolver(c.id, v, m, llave, resto)', 'hacer: (m, _x, v) => suya.mandar((llave) => conRedAdm(() => repDevolver(c.id, v, m.trim(), llave, resto)', false],
   // 5 dic (9w-12h3) · prohibidosYLinksDelEquipo: la lista de prohibidos y el revocar del equipo, con motivo, auditoría, candado y sin tope fijo en el código.
   ['prohibidosYLinksDelEquipo', 'la lista nueva sin pedir motivo', LPH, 'if (m.length < 3 || m.length > 200) return no("Escribe por qué cambia la lista', 'if (m.length < 0) return no("Escribe por qué cambia la lista', true],
   ['prohibidosYLinksDelEquipo', 'la lista nueva sin «Planes › aprobar»', LPH, 'if (!s.puede("plan", "aprobar")) return no("No tienes permiso para cambiar esta lista."', 'if (!s.puede("plan", "ver")) return no("No tienes permiso para cambiar esta lista."', true],

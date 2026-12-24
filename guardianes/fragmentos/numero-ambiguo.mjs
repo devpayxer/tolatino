@@ -32,8 +32,9 @@ const LO_QUE_NO_ES_UN_NUMERO = [
   ["app/panel/Panel.tsx", "set({ desde: v", 2, FECHA], ["app/panel/Panel.tsx", "set({ hasta: v", 2, FECHA], ["app/panel/Panel.tsx", "set({ a: v", 1, FECHA], ["app/panel/Panel.tsx", "set({ b: v", 1, FECHA],
   ["app/panel/Panel.tsx", "F.set({ fundado: v", 1, "año de fundación"], ["app/panel/Servicios.tsx", "setF({ hrs: v", 1, HORAS], ["app/panel/[id]/exportar/Exportar.tsx", "setCode(v", 1, COD],
   ["app/panel/envios-bloques.ts", "S({ zip: v", 1, ZIP], ["app/panel/envios-bloques.ts", "a.tel", 1, TEL],
-  ["lib/admin-alcohol-comun.ts", "=> { const d = v", 1, FECHA], ["lib/admin-buscar.ts", "const dig = q", 1, TEL], ["lib/admin-dm.ts", 'String(mensaje ?? "0")', 1, ID], ["lib/admin-negocios.ts", "const dig = f.q", 1, TEL],
-  ["lib/admin-usuarios.ts", "const dig = f.q", 1, TEL], ["lib/ciudades/apertura.ts", 'String(t ?? "")', 1, TEL],
+  ["lib/admin-alcohol-comun.ts", "=> { const d = v", 1, FECHA], ["lib/admin-buscar.ts", "const dig = q", 1, TEL], ["lib/admin-dm.ts", 'String(mensaje ?? "0")', 1, ID], ["lib/admin-negocios.ts", "const dig = f.q", 1, TEL], ["lib/admin-negocios.ts", "{ tel: f.q", 1, TEL], ["lib/admin-usuarios.ts", "{ tel: f.q", 1, TEL],
+  ["lib/admin-busqueda-rastro.ts", 'String(b.tel ?? "")', 1, TEL],
+  ["lib/ciudades/apertura.ts", 'String(t ?? "")', 1, TEL],
 ];
 // (2) toda la app. Lo que no es de la app servida o no lee lo que escribe una persona, fuera.
 const APP = /^apps\/web\/(?:app|lib)\/.*\.tsx?$/, FUERA = /^apps\/web\/(?:app\/diseno-|lib\/qr\/|lib\/dinero-comun\.ts$)/;

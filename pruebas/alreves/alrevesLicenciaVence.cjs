@@ -18,6 +18,10 @@ const casos = [
   [M, "case when permiso_vigente(p_business, n.clase) then 'vale'", "case when true then 'vale'"], // vale sin mirar
   [M, "(l.status = 'valid' and l.expires_on < fecha_en_ciudad(l.city_id, now()))", "l.status = 'valid'"], // una vigente cuenta como vencida
   ['apps/web/lib/citas-panel.ts', 'import "server-only";', 'import "server-only";\nconst _x = "update operations set details = details - \'lic_vencida\'";'], // el panel la borra
+  ['apps/web/lib/citas-salidas.ts', '&& o.det.lic_vencida ?', '&& false ?'], // cancelar cuesta
+  ['apps/web/lib/citas-salidas.ts', 'const pierde = (razon === "tarde"', 'const pierde = (razon === "lic_vencida" || razon === "tarde"'], // se queda el depósito
+  ['apps/web/lib/citas-flujo.ts', 'lic ? "lic_vencida" : conf ?', 'conf ?'], // queda como tarde
+  ['apps/web/lib/citas-flujo.ts', 'lic ? "licencia" : "nollego"', '"nollego"'], // no se sabe por qué se repuso
   ['apps/web/lib/citas-panel.ts', 'import "server-only";', 'import "server-only";\nconst _x = { lic_vencida: 1 };'], // el panel la escribe
   ['apps/web/lib/citas-panel.ts', 'import "server-only";', 'import "server-only";\nconst _x = "select details->>\'lic_vencida\' from operations";', false], // control: leerla sí
 ];
