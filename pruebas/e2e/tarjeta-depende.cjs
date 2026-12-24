@@ -3,8 +3,8 @@
 // se quita; lo que espera, espera, y al terminar se quita.
 //   0 carreras (dos conexiones de verdad): quitar y contratar a la vez · cambiar A por B y B por A en dos pestañas
 //   1 Pro · 2 plan del Hogar · 3 renta · 4 patrocinio (negocio y evento) · 5 Mandao de cada semana y Mandao en curso · 6 retención y cobro en curso
-//   7 una tarjeta que ya no está: el aviso, una vez a cada parte · 8 S-48 · 9 S-46
-// Precondiciones: solo la base sembrada (pruebas/servir/base.sh) y DATABASE_URL; sin servidor web ni build. Del 1 al 9, UNA transacción que se deshace. Las carreras (0) sí
+//   7 una tarjeta que ya no está: el aviso, una vez a cada parte · 8 S-48 · 9 S-46 · 10 soltarla en Stripe, con su reintento
+// Precondiciones: solo la base sembrada (pruebas/servir/base.sh) y DATABASE_URL; sin servidor web ni build. Del 1 al 10, UNA transacción que se deshace. Las carreras (0) sí
 // confirman (dos conexiones no se ven de otro modo): sus personas son de prueba, su negocio queda cerrado y sus planes cancelados; corre dos veces seguidas.
 // Uso: node pruebas/e2e/tarjeta-depende.cjs
 //   En rojo con el código de antes: TARJETA_REF=<commit> node pruebas/e2e/tarjeta-depende.cjs (apps/web de ese commit; las carreras no corren).
@@ -44,7 +44,9 @@ function armar(D, q) {
   const servicio = async (b, cents = 14900) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Limpieza del mes","en":"Monthly cleaning"}', $2, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b, cents])).id;
   const intento = async (f) => { try { return await f(); } catch (e) { return { ok: false, lanzo: String(e && e.message) }; } };
   const de = (u, f) => async (...a) => { sesion.id = u; return intento(() => ACC[f](...a)); };
-  return { v1, avisados, L, persona, tarjeta, viva, negocio, casa, servicio, intento, de };
+  // Un archivo de lib con otros dobles encima (la pasarela y Stripe, en 10).
+  const con = (f, extra) => cargarApp(`apps/web/lib/${f}.ts`, { ...STUBS, ...extra }, REF);
+  return { v1, avisados, con, PAS, L, persona, tarjeta, viva, negocio, casa, servicio, intento, de };
 }
 
 async function carreras() {
@@ -55,16 +57,17 @@ async function carreras() {
   const X = armar(D, q); let b = null;
   try {
     const u = await X.persona('Carla'), dueno = await X.persona('Dora'); await X.casa(u); b = await X.negocio('NEG-HOGAR', '{svc}', dueno);
-    const svc = await X.servicio(b), PL = X.L('planes'), TD = X.L('tarjeta-depende'), fecha = (await PL.opcionesPlan(b, svc)).dias[0].fechas[0];
-    const contrata = (pm) => X.intento(() => PL.empezarPlan(u, { negocio: b, svc, fecha, pm, clave: id(), visto: { total: 14900 } }, E));
+    const PL = X.L('planes'), TD = X.L('tarjeta-depende');
+    // Un servicio por plan: de cada uno se tiene un solo plan vivo.
+    const contrata = async (pm, svc) => { svc ??= await X.servicio(b); const fecha = (await PL.opcionesPlan(b, svc)).dias[0].fechas[0]; return X.intento(() => PL.empezarPlan(u, { negocio: b, svc, fecha, pm, clave: id(), visto: { total: 14900 } }, E)); };
     const huerfanos = async () => (await X.v1(`select count(*)::int as n from plan_subscriptions s join payment_methods m on m.stripe_pm_id = s.payment_method where s.user_id = $1 and s.status <> 'cancelled' and m.status <> 'active'`, [u])).n;
     const R = [];
-    for (let i = 0; i < 8; i++) { const A = await X.tarjeta(u); const [c, r] = await Promise.all(i % 2 ? [contrata(A), X.intento(() => TD.quitarLaTarjeta(u, A))] : [contrata(A), new Promise((s) => setTimeout(s, i * 6)).then(() => X.intento(() => TD.quitarLaTarjeta(u, A)))]); R.push([c.ok, r.ok, c.lanzo ?? r.lanzo ?? null]); }
+    for (let i = 0; i < 8; i++) { const A = await X.tarjeta(u), s = await X.servicio(b); const [c, r] = await Promise.all(i % 2 ? [contrata(A, s), X.intento(() => TD.quitarLaTarjeta(u, A))] : [contrata(A, s), new Promise((s) => setTimeout(s, i * 12)).then(() => X.intento(() => TD.quitarLaTarjeta(u, A)))]); R.push([c.ok, r.ok, c.lanzo ?? r.lanzo ?? null]); }
     ok(R.every(([c, r, l]) => c !== r && !l), 'quitar y contratar a la vez: gana una sola de las dos, nunca ambas', R);
     ok((await huerfanos()) === 0, 'y ningún plan queda con una tarjeta quitada');
     const S = [];
-    for (let i = 0; i < 5; i++) {
-      const A = await X.tarjeta(u), B = await X.tarjeta(u), pa = await contrata(A), pb = await contrata(B);
+    for (let i = 0; i < 10; i++) { // la mitad, con un plan en cada una; la otra mitad, sin nada que dependa de ellas
+      const A = await X.tarjeta(u), B = await X.tarjeta(u), pa = i % 2 ? { ok: true } : await contrata(A), pb = i % 2 ? { ok: true } : await contrata(B);
       const [x, y] = await Promise.all([X.intento(() => TD.usarEstaEnSuLugar(u, A, B)), X.intento(() => TD.usarEstaEnSuLugar(u, B, A))]);
       S.push({ p: pa.ok && pb.ok, x: x.ok, y: y.ok, l: x.lanzo ?? y.lanzo ?? null, viva: [await X.viva(A), await X.viva(B)] });
     }
@@ -98,7 +101,7 @@ async function carreras() {
     const yo = await X.persona('Clara'), DU = await X.persona('Dora'); await X.casa(yo);
     const quitar = X.de(yo, 'quitarTarjeta'), usar = X.de(yo, 'usarOtraTarjeta'), soltar = X.de(yo, 'soltarTarjeta'), depende = X.de(yo, 'dependeDeTarjeta');
     const op = async (kind, biz, st, extra = {}) => (await pon(`insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, pay_mode, client_key, is_test) values ($1, $2, 'hzl', $3, $4, $5, $6::jsonb, 5000, 5000, 'app', gen_random_uuid(), true) returning id::text, number`,
-      [`D-${RUN.slice(0, 4)}${++n}`, kind, biz, yo, st, JSON.stringify(extra)])).rows[0];
+      [`${kind === 'rental' ? 'T' : 'D'}-${String(Date.now()).slice(-6)}${++n}`, kind, biz, yo, st, JSON.stringify(extra)])).rows[0];
     /* Una fila de la lista. poner(A) deja la cosa viva; lee() dice su tarjeta; termina() acaba lo que espera. */
     const caso = async (que, tipo, { poner, lee, termina }) => {
       const A = await tarjeta(yo), B = await tarjeta(yo), r0 = await intento(async () => ({ ok: true, x: await poner(A) }));
@@ -130,7 +133,7 @@ async function carreras() {
 
     console.log('2 · El plan del Hogar');
     const PL = X.L('planes'), hog = await negocio('NEG-HOGAR', '{svc}', DU), svc = await servicio(hog), fecha = (await PL.opcionesPlan(hog, svc)).dias[0].fechas[0];
-    const contrata = (pm, o = {}) => intento(() => PL.empezarPlan(yo, { negocio: hog, svc, fecha, pm, clave: id(), visto: { total: 14900 }, ...o }, E));
+    const contrata = async (pm, o = {}) => { const s = o.svc ?? await servicio(hog); return intento(() => PL.empezarPlan(yo, { negocio: hog, svc: s, fecha, pm, clave: id(), visto: { total: 14900 }, ...o }, E)); };
     const plan = (num) => v1(`select s.id::text, s.operation_id::text as op, s.status as st, s.pause_reason as razon, s.charges_ok::int as ok, s.price_cents as cents, s.payment_method as pm from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [num]);
     const nuevo = async (pm, o) => { const r = await contrata(pm, o); if (!r.ok) throw new Error(r.msg?.es ?? r.lanzo); return r.numero; }, leeP = async (num) => (await plan(num)).pm;
     {
@@ -177,10 +180,14 @@ async function carreras() {
         await pon(`insert into shipments (operation_id, city_id, service, requested_by, type, what, category, size, when_mode, window_start, window_end, payer, address_by, prohibited_list_id, prohibited_accepted_at)
           values ($1::bigint, 'hzl', 'mandao', $2, 'fetch', 'Unas llaves', 'llaves', 'bag', 'later', now() - interval '1 day', now() - interval '23 hours', 'requester', 'requester', (select max(id) from shipment_prohibited_lists), now())`, [o.id, yo]);
         await pon(`insert into mandao_orders (operation_id, city_id, user_id, pm, seen_cents) values ($1::bigint, 'hzl', $2, $3, 1000)`, [o.id, yo, pm]); return o.id; };
-      const semana = async (pm) => (await pon(`insert into mandao_recurrences (city_id, user_id, source_operation_id, weekday, window_start, window_end, next_on) values ('hzl', $1, $2::bigint, 3, '10:00', '11:00', current_date + 7) returning id::text`, [yo, await mandao(pm, 'completed')])).rows[0].id;
+      const semana = async (pm) => (await pon(`insert into mandao_recurrences (city_id, user_id, source_operation_id, weekday, window_start, window_end, next_on) values ('hzl', $1, $2::bigint, 3, '10:00', '11:00', current_date + 7) returning id::text`, [yo, await mandao(pm, 'done')])).rows[0].id;
       await caso('Mandao de cada semana', 'semana', { poner: semana, lee: async (x) => (await v1(`select coalesce(to_jsonb(r)->>'pm', m.pm) as pm from mandao_recurrences r join mandao_orders m on m.operation_id = r.source_operation_id where r.id = $1::bigint`, [x])).pm });
       if (!REF.ref) { const A = await tarjeta(yo), x = await semana(A), s = await soltar(A, 'semana', x), z = await v1(`select status as st from mandao_recurrences where id = $1::bigint`, [x]); ok(s.ok && z.st === 'ended' && (await quitar(A)).ok, 'Mandao de cada semana: terminar la repetición también la suelta', { s, z }); }
-      await caso('Mandao en curso', 'mandao', { poner: (pm) => mandao(pm, 'confirmed'), termina: (x) => pon(`update operations set status = 'completed' where id = $1::bigint`, [x]) });
+      await caso('Mandao en curso', 'mandao', { poner: (pm) => mandao(pm, 'confirmed'), termina: (x) => pon(`update operations set status = 'done' where id = $1::bigint`, [x]) });
+      await caso('Mandao cancelado con un tramo por cobrar', 'mandao', { poner: async (pm) => { const x = await mandao(pm, 'cancelled');
+        const l = (await pon(`insert into delivery_legs (operation_id, seq, city_id, pickup_kind, pickup_party_id, dropoff_kind, dropoff_party_id, status, cancelled_at) values ($1::bigint, 1, 'hzl', 'party', 1, 'party', 2, 'cancelled', now()) returning id::text`, [x])).rows[0].id;
+        await pon(`insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, amount_cents, driver_cents, platform_cents, transfer_group, status, idem_key, simulated) values ($1::bigint, 'tip', 'hzl', $2::bigint, $3, 300, 300, 0, 'leg-' || $1, 'pending', $4, true)`, [l, x, yo, `depende-${id()}`]); return x; },
+      termina: (x) => pon(`update leg_charges set status = 'released', released_at = now() where operation_id = $1::bigint`, [x]) });
     }
 
     console.log('6 · Dinero retenido y un cobro en curso');
@@ -215,8 +222,8 @@ async function carreras() {
       const cuantos = async () => (await v1(`select count(*)::int as n from plan_subscriptions where user_id = $1`, [yo])).n, A = await tarjeta(yo), a0 = await cuantos();
       const sube = await contrata(A, { visto: { total: 12000 } }); ok(!sube.ok && (await cuantos()) === a0 && sube.vigente?.total === 14900 && !!sube.msg?.en, 'con otro precio en la pantalla, no contrata y vuelve el de hoy', sube);
       const falta = await contrata(A, { visto: undefined }); ok(!falta.ok && (await cuantos()) === a0, 'sin el precio que enseñó la pantalla, no contrata', falta);
-      const clave = id(), baja = await contrata(A, { visto: { total: 20000 }, clave }); ok(baja.ok && baja.bajo === 14900 && (await plan(baja.numero)).cents === 14900, 'si bajó, se contrata al menor y se dice', baja);
-      const otra = await contrata(A, { visto: { total: 20000 }, clave }); ok(otra.ok && otra.numero === baja.numero && (await cuantos()) === a0 + 1, 'el mismo envío otra vez contesta el mismo plan', otra);
+      const clave = id(), mismo = await servicio(hog), baja = await contrata(A, { svc: mismo, visto: { total: 20000 }, clave }); ok(baja.ok && baja.bajo === 14900 && (await plan(baja.numero)).cents === 14900, 'si bajó, se contrata al menor y se dice', baja);
+      const otra = await contrata(A, { svc: mismo, visto: { total: 20000 }, clave }); ok(otra.ok && otra.numero === baja.numero && (await cuantos()) === a0 + 1, 'el mismo envío otra vez contesta el mismo plan', otra);
     }
 
     console.log('9 · S-46');
@@ -240,6 +247,25 @@ async function carreras() {
       await neg('suspended', 'seguridad'); p = await toca(y.num); ok(p.razon === 'servicio' && (await cobros(y.num)) === 0, 'y si después se suspende, sigue igual y sin cobro', p);
       await neg('active', null); await PL.barrerPlanes({ numero: y.num }); p = await plan(y.num); ok(p.st === 'active' && (await cobros(y.num)) === 0, 'cuando el negocio vuelve, el plan sigue', p);
       await neg('hidden', 'otra'); p = await toca(y.num); ok(p.st === 'active' && p.ok === 1, 'con otra causa en el negocio, el plan sigue como siempre', p);
+    }
+
+    if (!REF.ref) {
+      console.log('10 · Soltarla en Stripe');
+      const { ErrorStripe } = X.L('pagos/stripe'), pedidas = []; let contesta = 'red';
+      const stripe = async (m, ruta) => { pedidas.push(`${m} ${ruta}`); if (contesta === 'red') throw new Error('sin respuesta'); if (contesta === 'ya') throw new ErrorStripe('invalid_request_error', 'resource_missing', null, 'No such payment_method', 404); return {}; };
+      const P = Object.create(X.PAS.pasarela, { modoDe: { value: () => 'stripe' }, modo: { value: () => 'stripe' } });
+      const TD = X.con('tarjeta-depende', { 'apps/web/lib/pagos/stripe.ts': { ErrorStripe, stripe }, 'apps/web/lib/pagos/pasarela.ts': { ...X.PAS, pasarela: P } });
+      const real = async () => { const pm = `pm_dep${randomBytes(8).toString('hex')}`; await q(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated, status) values ($1, $2, 'visa', '4242', '12/30', false, false, 'active')`, [yo, pm]); return pm; };
+      const fila = (pm) => v1(`select status as st, detach_due_at is not null as falta, detach_due_at > now() as luego, detach_tries::int as n from payment_methods where stripe_pm_id = $1`, [pm]);
+      const veces = (pm) => pedidas.filter((x) => x === `POST /v1/payment_methods/${pm}/detach`).length, vence = (pm) => q(`update payment_methods set detach_due_at = now() - interval '1 minute' where stripe_pm_id = $1`, [pm]);
+      const A = await real(), r = await TD.quitarLaTarjeta(yo, A); let f = await fila(A);
+      ok(r.ok && f.st === 'removed' && f.falta && f.luego && f.n === 1 && veces(A) === 1, 'si Stripe no contesta, la persona ya no la tiene y queda anotado para después', { r, f });
+      await TD.barrerDesligues(); ok(veces(A) === 1, 'el barrido espera su turno');
+      await vence(A); await TD.barrerDesligues(); f = await fila(A); ok(veces(A) === 2 && f.falta && f.luego && f.n === 2, 'en su turno lo pide otra vez; si tampoco contesta, otro turno más tarde', f);
+      contesta = 'si'; await vence(A); await TD.barrerDesligues(); await TD.barrerDesligues(); f = await fila(A); ok(veces(A) === 3 && !f.falta && f.st === 'removed', 'cuando Stripe la suelta, no se pide más', f);
+      contesta = 'ya'; const B = await real(); await TD.quitarLaTarjeta(yo, B); ok(!(await fila(B)).falta, 'si Stripe dice que ya no la tiene, está hecho');
+      contesta = 'red'; const G = await real(); await TD.quitarLaTarjeta(yo, G); await q(`update payment_methods set status = 'active', detach_due_at = null, detach_tries = 0 where stripe_pm_id = $1`, [G]);
+      contesta = 'si'; await TD.barrerDesligues(); ok(veces(G) === 1 && (await fila(G)).st === 'active', 'si la volvió a guardar mientras tanto, no se le quita');
     }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally { await cola; await C.query('rollback').catch(() => undefined); await C.end(); }

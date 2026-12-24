@@ -86,6 +86,7 @@ export async function queDependeDe(c: PoolClient, uid: string, pm: string): Prom
 }
 
 export type QuitarR = { ok: true } | { ok: false; msg: Bi; depende?: Dep[] };
+const OTRA_YA_NO = b("La tarjeta que elegiste ya no está guardada: elige otra.", "The card you chose is no longer saved: choose another.");
 const NO_EXISTE = b("Esa tarjeta no existe.", "That card does not exist.");
 const DEPENDE = b("Esta tarjeta paga algo que sigue en pie. Elige otra en su lugar.", "This card pays for something still active. Choose another one instead.");
 const SOLO_ESPERA = b("Todavía hay algo en curso con esta tarjeta. Se podrá quitar cuando termine.", "Something is still in progress with this card. You can remove it once it finishes.");
@@ -94,13 +95,15 @@ const SOLO_ESPERA = b("Todavía hay algo en curso con esta tarjeta. Se podrá qu
 export async function verLoQueDepende(uid: string, pm: string): Promise<Dep[]> {
   return PM.test(pm) ? txAcceso({ usuario: uid }, (c) => queDependeDe(c, uid, pm)) : [];
 }
-export async function quitarLaTarjeta(uid: string, pm: string): Promise<QuitarR> {
+/* `queda`: la tarjeta elegida en su lugar. Tiene que seguir guardada en esta misma transacción: dos pestañas que cambian A por B y B por A nunca quitan las dos. */
+export async function quitarLaTarjeta(uid: string, pm: string, queda: string | null = null): Promise<QuitarR> {
   if (!PM.test(pm)) return { ok: false, msg: NO_EXISTE };
   const r = await tx(async (c): Promise<QuitarR> => {
     await ponerAcceso(c, { usuario: uid });
     // Las de la persona, siempre en el mismo orden: dos pestañas que quitan A y B a la vez no se bloquean entre sí al mover la predeterminada.
-    const t = (await c.query<{ id: string; pm: string; sim: boolean }>(`select m.id::text, m.stripe_pm_id as pm, m.simulated as sim from payment_methods m where m.user_id = $1::uuid and m.status = 'active' order by m.id for update`, [uid])).rows.find((x) => x.pm === pm);
+    const T = (await c.query<{ id: string; pm: string; sim: boolean }>(`select m.id::text, m.stripe_pm_id as pm, m.simulated as sim from payment_methods m where m.user_id = $1::uuid and m.status = 'active' order by m.id for update`, [uid])).rows, t = T.find((x) => x.pm === pm);
     if (!t) return { ok: false, msg: NO_EXISTE };
+    if (queda && !T.some((x) => x.pm === queda)) return { ok: false, msg: OTRA_YA_NO };
     const depende = await queDependeDe(c, uid, pm);
     if (depende.length) return { ok: false, msg: depende.every((d) => d.modo === "espera") ? SOLO_ESPERA : DEPENDE, depende };
     await c.query(`update payment_methods set status = 'removed', is_default = false, detach_due_at = case when $2::boolean then now() + interval '2 minutes' end, detach_tries = 0 where id = $1::bigint`, [t.id, !t.sim && pasarela.modoDe(pm) === "stripe"]);
@@ -151,7 +154,7 @@ export async function usarEstaEnSuLugar(uid: string, de: string, a: string): Pro
     const r = await cambiarUna(uid, d, de, a);
     if (!r.ok) fallo ??= r.msg;
   }
-  const r = await quitarLaTarjeta(uid, de);
+  const r = await quitarLaTarjeta(uid, de, a);
   return r.ok || !r.depende ? r : { ...r, msg: fallo ?? (r.depende.every((d) => d.modo === "espera") && deps.some((d) => d.modo === "cambia")
     ? b("Listo: lo demás ya va con la otra tarjeta. Esta se podrá quitar cuando termine lo que sigue en curso.", "Done: everything else now uses the other card. You can remove this one once what is in progress finishes.") : r.msg) };
 }

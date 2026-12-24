@@ -1754,7 +1754,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       const tp = PL.terminarCobroPlan, tr = RE.terminarCobroRenta;
       PL.terminarCobroPlan = (a, ...r) => { if (ids.has(a.idem)) mias.add(a.idem); return tp(a, ...r); };
       RE.terminarCobroRenta = (a, ...r) => { if (ids.has(a.id)) mias.add(a.id); return tr(a, ...r); };
-      const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
+      const TOCA = PL.TOCA_PLAN;
       const toca = async () => { const L = new Set((await db.query(TOCA, [[], 'simulador'])).rows.map((x) => x.id)); return planes.filter((x) => L.has(x.id)).length; };
       try {
         const t0 = await toca();
@@ -2480,7 +2480,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       ok(!r1.ok && /espera a que el negocio conecte su cuenta de cobro/.test(r1.msg.es) && r2.ok && (await sub(L.id)).st === 'paused', '«Reanudar» no lo saca (lo dice) y cambiar la tarjeta tampoco: no es su tarjeta');
       // El negocio conecta su cuenta: el barrido central lo toma (TOCA_PLAN) y el plan sigue solo, como «Reanudar»; la alerta se cierra sola.
       await db.query(`update stripe_accounts set charges_enabled = true where business_id = $1`, [SC.b]);
-      const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
+      const TOCA = PL.TOCA_PLAN;
       const toca = new Set((await db.query(TOCA, [[], 'simulador'])).rows.map((x) => x.id));
       ok(toca.has(L.id) && toca.has(L2.id), 'con la cuenta conectada, el barrido central los toma');
       await PL.barrerPlanes({ negocio: SC.b });
@@ -2591,7 +2591,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       const w = await q1(`select status as st, notice_owed is not null as debe from plan_subscriptions where id = $1::bigint`, [L2.id]);
       ok(w.st === 'paused' && w.debe && avisosA('plan_espera_negocio', 'u', L2.num).length === 0 && avisosA('biz_plan_sin_cuenta', 'b', L2.num).length === 1,
         'la espera decidida y el aviso al cliente sin quedar: quedan debidos en el plan (notice_owed); el del negocio sí salió');
-      const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
+      const TOCA = PL.TOCA_PLAN;
       // 0253 · El intento que no quedó espera su turno: el barrido central no lo toma antes, ni abrir el plan lo manda.
       const tomaL2 = async () => new Set((await db.query(TOCA, [[], 'simulador'])).rows.map((x) => x.id)).has(L2.id);
       const antes = await tomaL2();
@@ -2612,7 +2612,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       const L = await plan(S);
       await PL.barrerPlanes({ numero: L.num });
       await db.query(`update stripe_accounts set charges_enabled = true, stripe_account_id = $2 where business_id = $1`, [S.b, `acct_live9q_${S.b}`]);
-      const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
+      const TOCA = PL.TOCA_PLAN;
       const toma = async (modo) => new Set((await db.query(TOCA, [[], modo])).rows.map((x) => x.id)).has(L.id);
       const [sim, real, apagado] = [await toma('simulador'), await toma('stripe'), await toma('apagado')];
       await PL.barrerPlanes({ numero: L.num });
@@ -2636,7 +2636,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     const pasa = (id, min) => crudo((k) => k.query(`update offsession_charges set closed_at = closed_at - make_interval(mins => $2::int), fail_step_at = fail_step_at - make_interval(mins => $2::int),
                                                            fail_notice_next_at = fail_notice_next_at - make_interval(mins => $2::int) where id = $1::bigint`, [id, min]));
     const cerca = (s, min) => s !== null && s !== undefined && Math.abs(s - min * 60) <= 15;
-    const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
+    const TOCA = PL.TOCA_PLAN;
     const toma = async (id) => new Set((await db.query(TOCA, [[], 'simulador'])).rows.map((x) => x.id)).has(id);
     {
       // (1) El aviso del «no» del plan no queda nunca: cada intento contado y espaciado (1, 5, 15, 30 y después cada 30 min); fuera de su turno nadie lo

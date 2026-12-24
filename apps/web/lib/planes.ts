@@ -290,7 +290,7 @@ export const diaLargo = (ymd: string): Bi => { const d = new Date(`${ymd}T12:00:
    29 nov (LAUNCH 9q «0249: lo que queda» (1), 0253) · Solo en su turno (notice_next_at: lo pone avisosPlan cuando un intento no queda, cada vez más
    espaciado, cobro-fuera › AVISO_FALLO_ESPERA_MIN): antes un aviso que no quedaba metía el plan en cada vuelta, cada minuto, durante 24 h.
    Decisión DE · Los planes parados por su negocio: se pregunta una vez por negocio (parados, vuelven), no por plan, con plan_subs_parado_negocio_idx. */
-const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as tope from cities),
+export const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as tope from cities),
        parados as materialized (select distinct business_id from plan_subscriptions where status = 'paused' and pause_reason = 'negocio'),
        vuelven as materialized (select business_id from parados where not negocio_se_fue(business_id)),
        serv as materialized (select w.id from items i join plan_subscriptions w on w.item_id = i.id where i.status = 'hidden' and ${ARTICULO_PARADO("i")} and w.status in ('active', 'paused')
