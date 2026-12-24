@@ -1036,3 +1036,51 @@ Dónde: /n/dental-sonrisa, teléfono ES y computadora EN («TODAY · Not seen»)
 Dónde: /n/{consultorio}/consulta, teléfono, ES, con un seguro ya guardado. Se ve: el botón abre una hoja con el mismo seguro y otro «Agregar otro seguro»; solo el segundo abre el formulario. Debería abrirlo directo.
 
 **Comprobación:** Sin comprobar por otro modelo; repetido dos veces.
+
+## Cierre de Comida (24 dic, copia local de `f0e929c0c`, teléfono ES y computadora EN)
+
+**Frena abrir (2, los dos con arreglo en marcha):** COM-19 (precio con coma ×100; lo lleva Super Admin en toda la app) y COM-20 (pedido que nadie contesta, sin aviso; arreglado en `claude/carril-comida2`, sin integrar).
+
+**Se nota (4):** COM-17, COM-18 (conectado en `claude/carril-comida2`, sin integrar), COM-21 y COM-22.
+
+**Menor (3):** COM-16, COM-23 y COM-24.
+
+Es lo nuevo sobre `f0e929c0c`. COM-1 a COM-15 están más arriba; COM-11 a COM-15 siguen sin repetirse, porque sus arreglos no están en esta copia.
+
+**Pasa:** entrega con tarjeta, propina y repartidor del equipo; panel en inglés en computadora; doble toque (un solo pedido); devolver en partes, con tope; cancelar antes de aceptar, rechazar y vencer; tarjeta rechazada (el aviso se ve); precio que cambia con la pantalla abierta (avisa y vuelve a preguntar); último plato entre dos personas (entra uno); cerrar por hoy con un cliente pagando; cupón de seguidores (quien no sigue, código que no existe, impuesto sobre lo rebajado, mínimo, uno por persona, agotado y vuelta del uso al cancelar); encargo en inglés (crear, elegir día y hora, aceptar y cobrar, cancelar con devolución); reseña (20 letras, teléfono frenado, una por pedido, respuesta del negocio); el Super Admin encuentra el pedido por su número.
+
+**No se probó:** alcohol y respaldo de DoorDash (apagados de fábrica en todas las ciudades), las respuestas de El Compa con el modelo real (aquí es simulado; en el código no da la calle de quien cocina en casa) y la respuesta a una reseña con «Quiero arreglarlo» encendido.
+
+**Visto una vez, no se cuenta:** el aviso del panel sigue pidiendo «Actualiza la pantalla» cuando la página ya se actualizó.
+
+**Para decidir (no se cuenta):** «Rechazar» un pedido actúa al primer toque, sin confirmar ni pedir motivo, y no se puede deshacer.
+
+### COM-20 · Si el negocio no contesta un pedido, al cliente no se le dice · frena abrir
+
+Pasos: 1) enviar un pedido del día; 2) dejar pasar los 10 minutos. Se ve: con «Pagas en el local» no llega ningún aviso; con tarjeta solo «Liberamos $15.96 retenidos de #1102», sin decir que nadie contestó. La persona puede ir a recoger comida que no existe. Debería verse: «{negocio} no contestó tu pedido» y qué pasó con su dinero. Código: `apps/web/lib/pedidos.ts:62-64` avisa solo en los encargos. Mercados sí avisa. En `claude/carril-comida2` ya se avisa siempre (`ord_exp`); falta repetirlo en pantalla.
+
+**Comprobación:** Repetido (una vez en el local, dos con tarjeta). Confirmado por otro modelo en el código.
+
+### COM-21 · Al cancelar un pedido, la cuenta no suma · se nota
+
+Dónde: /pedido/{número}/cancelar, teléfono ES y computadora EN. Se ve: Subtotal $11, Impuestos $0.66 y «Se libera $14.65». Con cupón: $19, $0.96 y $18.24. Faltan el cargo de servicio, el de pedido pequeño, el envío, la propina y el cupón. El dinero devuelto es correcto; falla la explicación. Código: `apps/web/app/(app)/pedido/[num]/cancelar/Cancelar.tsx:83-94`: esas líneas solo salen en un encargo, y el cupón en ninguno.
+
+**Comprobación:** Repetido tres veces. Confirmado por otro modelo; envío, propina y cupón en encargos, solo en el código.
+
+### COM-22 · Cuando el negocio responde una reseña, quien la escribió no se entera · se nota
+
+Dónde: Panel › Tu página › Reseñas › «Publicar respuesta»; vale para todas las categorías. Se ve: la respuesta sale en la página, pero no hay aviso. La hoja ofrece «Quiero arreglarlo» y cuenta con que la persona la vea y pueda cambiar su reseña. Código: `apps/web/lib/resenas.ts:769-802` y `app/panel/acciones-resenas.ts:25-42`. `docs/archivo/LAUNCH-cerradas.md:264` lo da por hecho.
+
+**Comprobación:** Repetido dos veces contra la base. Confirmado por otro modelo; con «Quiero arreglarlo», solo en el código.
+
+### COM-23 · La pantalla de cancelar abre bajada y tapa la pregunta · menor
+
+Dónde: /pedido/{número}/cancelar, teléfono, ES, llegando desde el pedido. Se ve: «¿Cancelar el pedido?» queda debajo de la barra de arriba. En computadora no pasa. `Pedido.tsx:42` sube la página al abrir; `Cancelar.tsx` no.
+
+**Comprobación:** Repetido dos veces. El otro modelo confirma que falta subir la página; la causa exacta de los 61 px no se midió.
+
+### COM-24 · Una tarjeta que el banco rechaza queda guardada y puede quedar elegida · menor
+
+Dónde: pagar un pedido con una tarjeta nueva que se rechaza (0002). Se ve: sigue guardada y elegida para el siguiente intento. Código: `apps/web/app/(app)/pago/MetodoPago.tsx:155-156` la guarda antes de cobrar.
+
+**Comprobación:** Visto una vez. En parte según el otro modelo: solo queda predeterminada si es la primera, y se corrige cuando otra paga. Con el Stripe real quizá falle ya al guardar.
