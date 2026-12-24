@@ -353,6 +353,8 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
     const ocS = n.servicios.filter((i) => i.hidden).length;
     cuerpo = (
       <>
+        {n.sinEspecialidad ? <A.AdminNote tone="warn" icon="law">{E2(`Servicios publicados sin especialidad: ${n.sinEspecialidad.n}${n.sinEspecialidad.fuera ? ` · ya no salen: ${n.sinEspecialidad.fuera}` : ""}${n.sinEspecialidad.vence ? `. Primer plazo: ${n.sinEspecialidad.vence} (${n.sinEspecialidad.dias} días, en Configuración)` : ""}. La escoge el negocio en su panel.`,
+          `Published services with no specialty: ${n.sinEspecialidad.n}${n.sinEspecialidad.fuera ? ` · no longer showing: ${n.sinEspecialidad.fuera}` : ""}${n.sinEspecialidad.vence ? `. First deadline: ${n.sinEspecialidad.vence} (${n.sinEspecialidad.dias} days, in Settings)` : ""}. The business picks it in their dashboard.`)}</A.AdminNote> : null}
         <A.AdminList label={E2("MÓDULOS", "MODULES")} rows={MODB.map(([k, t, sub]) => { const off = n.modsOff[k] as { reason?: string } | undefined; return {
           icon: k === "svc" ? "scissors" : k === "cot" ? "image" : "calendar", title: t, sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : sub, tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",
           actions: P.retirar ? [off ? { label: E2("Reanudar", "Resume"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué se reanuda ${t}?`, `Why is ${t} resuming?`), nota: "interna", hacer: (m) => moduloPausar(n.id, k, false, m) }) }
