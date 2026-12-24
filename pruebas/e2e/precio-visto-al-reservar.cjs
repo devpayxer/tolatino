@@ -61,7 +61,7 @@ const uno = (q) => sql(q).split('\n')[0], id = () => crypto.randomUUID();
     sql(`update staff_services set price_cents = 4000 where member_id = '${luis}' and item_id = ${fade}`);
     await barra.getByRole('button', { name: 'Confirmar cita' }).click();
     ok(await hasta(async () => /ahora es \$45 \(viste \$30\)/.test(await texto(p))) && citas() === c1, 'el negocio lo subió mientras tanto: no se crea y dice los dos precios');
-    ok(await hasta(async () => (await barra.innerText()).includes('$45')), 'y la pantalla ya enseña $45'); ok(await hasta(() => p.locator('[role=alert]:visible').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight - 100; })), 'y el mensaje queda a la vista, no fuera de la pantalla'); await p.screenshot({ path: `${OUT}/precio-visto-es.png` });
+    ok(await hasta(async () => (await barra.innerText()).includes('$45')), 'y la pantalla ya enseña $45'); ok(await hasta(() => p.locator('[role=alert]:not(#__next-route-announcer__):visible').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight - 100; })), 'y el mensaje queda a la vista, no fuera de la pantalla'); await p.screenshot({ path: `${OUT}/precio-visto-es.png` });
     await barra.getByRole('button', { name: 'Confirmar cita' }).click(); await p.waitForURL(/\/cita\/C-/);
     ok(sql(`select total_cents from operations where user_id = '${U}' order by id desc limit 1`) === '4500' && citas() === c1 + 1, 'al enviarla otra vez, se crea una sola, por $45'); ok(!errs.length, 'sin errores en la pantalla ' + errs.join(' · '));
   } finally { await br.close(); }
