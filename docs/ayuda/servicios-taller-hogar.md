@@ -1,7 +1,7 @@
 # Servicios de un taller o del hogar · Auto and home services
 
 _Pantallas: Panel › Lo que vendes › **Servicios**, **Taller y estimados** (Auto) o **Visitas, planes y renta** (Hogar) y **Citas**; Super Admin ›
-Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
+Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Servicios:** cada servicio dice **cómo se cobra**, y eso es lo que el cliente ve:
@@ -16,6 +16,8 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
     encender **Gratis**. Tu página dice «Gratis», se reserva sin depósito y, en Hogar, entras en el filtro «Presupuesto gratis». Dejar el precio en $0 no basta: sin precio y sin esa marca, el servicio no sale.
   - Además: cuánto dura (en minutos u horas, o en días), cómo lo deja el cliente (Auto: espera, lo deja, a domicilio,
     solo sin cita), qué incluye y qué no, extras que se suman al reservar, foto, sección y si sale en la página.
+  - Auto: **dónde se hace** depende de la especialidad del servicio. En las que siempre van a domicilio (por ejemplo, mecánico a domicilio) sale solo
+    **Vas donde está el carro**, ya puesto. En las que son de taller no sale esa opción. En las demás eliges tú.
   - «Así lo ve el cliente» muestra el precio y el detalle tal como saldrán en la ficha.
 - **Tu herramienta:** la tarifa de mano de obra por hora (de $40 a $250), y:
   - Auto: la garantía del trabajo (3, 12 o 24 meses con sus millas) y hasta qué hora lo entregan el mismo día.
@@ -34,6 +36,11 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 |---|---|
 | «Se cotiza» sin rango, o el «hasta» menor que el «desde» | No deja guardar: «Pon el rango: desde y hasta.» |
 | Lavado sin el precio de algún tamaño | No deja guardar. |
+| Auto: un servicio guardado antes con un lugar que su especialidad no admite | El editor dice cómo está guardado y cómo queda. Al tocar **Guardar** queda con lo que se ve. Mientras no lo guardes, sigue como estaba. |
+| Presupuesto en tu casa con solo el «desde» o solo el «hasta», o el «hasta» menor | No deja guardar: pon los dos o deja los dos vacíos. |
+| Un extra sin nombre | No deja guardar: ponle nombre o quítalo. |
+| Cambias un servicio con extras a grúa o plan | El editor avisa: esas formas de cobrar no llevan extras y al guardar se quitan. |
+| Auto: un servicio de precio según la medida deja de cobrarse por goma | El editor avisa: al guardar, el precio deja de depender de la medida. |
 | Dejas apagado **Más depósito en trabajos grandes** o vacío el «solo si el trabajo cuesta desde» | Se guarda igual: el depósito es el mismo para todos los trabajos. |
 | El depósito pasa de $500, o el de un trabajo grande de $1,000 | No deja guardar y dice hasta cuánto. El que tenías sigue. |
 | Un precio que pasa del tope (por ejemplo, $20,000 en precio fijo) | No deja guardar: «El precio llega hasta $20,000.» Si es un extra, dice cuál: «El extra «Cerámica» llega hasta $2,000.» Para trabajos más caros, usa el presupuesto con su rango. |
@@ -73,6 +80,8 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
     **Free**. Your page says “Free”, it is booked with no deposit and, in Home, you show in the “Free estimate” filter. Leaving the price at $0 isn’t enough: with no price and without that mark, the service doesn’t show.
   - Also: how long it takes (in minutes or hours, or in days), how the customer leaves it (Auto: waits, drops off, at home, walk-in only), what is
     included and what isn't, extras that are added when booking, photo, section and whether it shows on the page.
+  - Auto: **where it is done** depends on the service’s specialty. In the ones that always go to the customer (for example, mobile mechanic) only
+    **You go to the car** shows, already set. In shop-only ones that option does not show. In the rest, you choose.
   - «How the customer sees it» shows the price and the detail the way they will appear on the page.
 - **Your tool:** the hourly labor rate ($40 to $250), and:
   - Auto: the work's warranty (3, 12 or 24 months with their miles) and until what time they hand it over the same day.
@@ -90,6 +99,11 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 |---|---|
 | «Quoted» with no range, or the «to» lower than the «from» | It doesn't let you save: «Set the range: from and to.» |
 | Wash without the price for one of the sizes | It doesn't let you save. |
+| Auto: a service saved earlier with a place its specialty does not allow | The editor says how it is saved and what it becomes. When you tap **Save** it keeps what you see. Until then it stays as it was. |
+| An estimate at the home with only the “from” or only the “to”, or the “to” lower | It doesn’t let you save: fill in both or leave both empty. |
+| An add-on with no name | It doesn’t let you save: name it or remove it. |
+| You change a service with add-ons to towing or plan | The editor warns you: those ways of charging have no add-ons and they are removed on save. |
+| Auto: a price-by-size service stops being charged per tire | The editor warns you: on save, the price no longer depends on the tire size. |
 | You leave **Bigger deposit on big jobs** off or “only if the job costs from” empty | It saves all the same: the deposit is the same for every job. |
 | The deposit goes over $500, or the big job deposit over $1,000 | It doesn't let you save and says the limit. The one you had stays. |
 | A price over the limit (for example, $20,000 on a fixed price) | It doesn't let you save: “The price goes up to $20,000.” If it is an extra, it says which one: “The extra “Ceramic” goes up to $2,000.” For bigger jobs, use the estimate with its range. |
