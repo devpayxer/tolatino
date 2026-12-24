@@ -95,7 +95,7 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 
     console.log('7 · Edad mínima');
     const BOT = meter('43', 'toxina_botulinica', 30000), prendida = sql(`select catalog_on from categories where id = 'NEG-SALUD'`);
-    ok(sql(`select age_min from service_templates t join items i on i.template_id = t.id where i.id = ${BOT}`) === '18', 'un servicio de medicina estética es para mayores de 18');
+    ok(sql(`select t.age_min from service_templates t join items i on i.template_id = t.id where i.id = ${BOT}`) === '18', 'un servicio de medicina estética es para mayores de 18');
     sql(`update categories set catalog_on = true where id = 'NEG-SALUD'`); ENC = prendida;
     pon(`uninsured = true`);
     r = await pedir(BOT, { seg: 'none', para: 'hijo', mayor: true }); ok(r?.ok === false && /mayores de 18/.test(r.msg.es), 'no se pide para un hijo, aunque la pantalla diga que sí tiene la edad');
