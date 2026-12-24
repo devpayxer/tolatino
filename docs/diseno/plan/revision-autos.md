@@ -16,7 +16,7 @@ Dónde: panel › cita con el carro en el taller › Armar el estimado, teléfon
 ### AUT-2 · El depósito de las citas se come el punto: «25.00» se guarda como $250 y «5.00» como $500 · frena abrir (amplía COM-19)
 Dónde: panel › Lo que vendes › Citas › DEPÓSITO, Auto y Hogar. Pasos: teclear «25.00» y Guardar. Se ve: «Guardado» y un depósito de $250. Pasa la regla «de 5 en 5», así que nada avisa. Debería verse: $25. Código: `app/panel/Oficios.tsx:342`, y el trabajo grande en `:350-352`. Con un servicio con precio, el depósito no pasa de ese precio; en «desde», cotización o a $0 va entero (`lib/total-servicio.ts:69-78`).
 
-**Comprobación:** el guardado lo vio en pantalla el carril Revisión. Qué se le retiene al cliente: leído en el código, sin ver.
+**Comprobación:** el guardado lo vio en pantalla el carril Revisión, solo con «trabajo grande» encendido. En `main` 7a0d1b811, que arregla CIT-1, el campo sigue igual (`Oficios.tsx:343`) y ya se guarda siempre (la regla nueva, ejecutada aparte, acepta los $250). Qué se le retiene al cliente: leído en el código, sin ver.
 
 ### AUT-3 · Con la cita abierta, el estimado llega con lo necesario sin marcar y el botón principal lo rechaza todo; con una versión 2, aprobar falla · frena abrir
 Dónde: `/cita/<número>` del cliente. Pasos (a): 1) abrir la cita antes de que llegue el estimado; 2) el taller lo manda y la pantalla se refresca sola. Se ve: «Necesario ahora» sin marcar y el botón «No hacer arreglos»; un toque lo rechaza todo y el taller ya no puede mandar otro. Recién abierta sale marcada y dice «Aprobar». Pasos (b): 1) tener abierta la versión 1; 2) llega la 2; 3) marcar y aprobar. Se ve: «El estimado cambió. Revísalo otra vez», siempre, hasta recargar. Código: `app/(app)/cita/[num]/EstimadoCliente.tsx:29` y `Estado.tsx:344`. Parecido a CAT-20, en otra pantalla.
@@ -55,7 +55,7 @@ Dónde: Publica tu negocio › Venta de Autos › Tu inventario. Se guardan en `
 
 **Comprobación:** código y base. Falta en pantalla.
 
-### AUT-10 · Un depósito por encima del tope dice «Guardado» y queda en $0 · se nota
+### AUT-10 · Un depósito por encima del tope dice «Guardado» y queda en $0 · se nota · ARREGLADO en `main` 7a0d1b811 (visto en el código)
 Pasos: Lo que vendes › Citas › DEPÓSITO 600 › Guardar. Se ve: queda en $0; el de trabajo grande de $1,500 desaparece. Debería: rechazarlo con «Hasta $500». Código: `app/panel/acciones-oficios.ts:208-209`.
 
 **Comprobación:** código y la misma cuenta repetida aparte. Falta en pantalla.
