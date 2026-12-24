@@ -31,7 +31,7 @@ Audiencia: equipo. Tema: equipo._
 - **Fusionar cuentas** (una persona con dos cuentas, por ejemplo porque cambió de número): con **«Fusionar con otra cuenta»** escribes el teléfono
   de la cuenta que se queda y el motivo; el pedido entra a **Colas › Cambios sensibles** y lo aplica **otra persona del equipo** (quien lo pidió ve
   «Lo pediste tú»; la base tampoco deja que una sola persona lo pida y lo apruebe). Al aplicarlo, sus pedidos, cobros, direcciones, guardados,
-  reseñas, publicaciones y comentarios de la Comunidad y su lugar en la lista de acceso anticipado pasan a la otra cuenta; lo que no se mueve (puntos, monedas, boletos, mensajes, sesiones) queda en la fusionada con su
+  reseñas, publicaciones y comentarios de la Comunidad y su lugar en la lista de acceso anticipado, y el puesto de mercado que lleva hoy, pasan a la otra cuenta; lo que no se mueve (puntos, monedas, boletos, mensajes, sesiones) queda en la fusionada con su
   porqué; la fusionada ya no entra y su teléfono queda libre. Queda anotado quién lo pidió y quién lo aprobó.
   Lo que la cuenta que se va tenía **con la cuenta que queda** no pasa: se queda en la fusionada, tal cual (no se borra ni cambia de estado),
   porque pasarlo dejaría algo que la app no permite. Es: seguirla (o seguir a alguien con quien la que queda tiene un bloqueo, lo haya puesto
@@ -241,7 +241,7 @@ Audiencia: equipo. Tema: equipo._
 - **Merge accounts** (one person with two accounts, for example after changing numbers): with **"Merge with another account"** you enter the phone of
   the account that stays and the reason; the request goes to **Queues › Sensitive changes** and **another team member** applies it (the requester
   sees "You requested it"; the database does not let one person request and approve it either). When applied, their orders, payments, addresses,
-  saved items, reviews, Community posts and comments and their early access spot move to the other account; what does not move (points, coins, tickets, messages, sessions) stays on the merged one
+  saved items, reviews, Community posts and comments, their early access spot and the market stall they run today move to the other account; what does not move (points, coins, tickets, messages, sessions) stays on the merged one
   with its reason; the merged account can no longer sign in and its phone is freed. Who requested and who approved are recorded.
   What the account that goes away had **with the account that stays** does not move: it stays on the merged account as it is (it is not deleted
   and does not change state), because moving it would leave something the app does not allow. That is: following it (or following someone the

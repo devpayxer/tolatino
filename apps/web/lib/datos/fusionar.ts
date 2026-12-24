@@ -33,7 +33,9 @@ import { ponerAcceso } from "../acceso-db";
    lo mismo al cambiar el autor y al seguir (com_autor_antes y follows_antes con toda la persona).
    30 nov (0264) · Una persona, una vez: nada la cuenta dos veces. Al cerrar la cuenta, la base (users_fusionada_una_vez → persona_una_vez) termina los
    seguimientos dobles o entre sus cuentas (un estado: follows.ended_at), deja contando un solo voto suyo a lo de un tercero y un solo «útil», devuelve la
-   primera recomendación que abrió un voto de la misma persona, y recalcula las cifras de cada cuenta suya. La app lee follows con «ended_at is null». */
+   primera recomendación que abrió un voto de la misma persona, y recalcula las cifras de cada cuenta suya. La app lee follows con «ended_at is null».
+   24 dic (0713) · El puesto de mercado que lleva la cuenta que se va pasa a la que queda, con su lista y sus apartados (cuelgan del puesto). Solo el que lleva hoy:
+   uno que el mercado le quitó ya no la nombra, y no vuelve. No da nada del equipo ni del panel del mercado. */
 export type ResFusion = { ok: true; tablas: Record<string, number>; quedan: Record<string, number>; bloqueos: number; votos: number; puntos: number; utiles: number; coi: number;
   votosVuelta: number; puntosVuelta: number; utilesVuelta: number } | { ok: false; msg: string };
 
@@ -117,6 +119,12 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "service_requests.user_id": { columnas: { vehicle_id: SUYO, home_id: SUYO, accepted_business_id: NEGOCIO_PASA, operation_id: SUYO, category_id: NADIE, subcategory_id: NADIE } },
   "waitlist_entries.user_id": { columnas: { business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, group_id: NEGOCIO_PASA, band_id: NEGOCIO_PASA, operation_id: SUYO, offered_by: EQUIPO } },
   "puesto_apartados.user_id": { columnas: { business_id: NEGOCIO_PASA, puesto_id: { pasa: "apartar no cobra nada: si el puesto lo lleva la cuenta que queda, ve lo apartado por los dos lados y lo cancela" } } },
+  // 24 dic (0713) · Una persona puede llevar varios puestos, también en el mismo mercado: pasan todos, sin juntarlos.
+  "mercado_puestos.vendedor_id": {
+    columnas: { business_id: { pasa: "llevar un puesto en su propio mercado se puede (aceptar la invitación no mira de quién es); el puesto no da nada del panel" },
+      pagina_id: { pasa: "la página que enlazó era suya; si la tenía, ya la transfirió antes de fusionar" }, foto_media: NADIE, hidden_by: EQUIPO },
+    encima: { puesto_apartados: { pasa: "lo que la cuenta que queda ya había apartado en ese puesto sigue: no cobra nada, y lo ve y lo cancela por los dos lados. Apartar de nuevo en él, no (puesto_propio)" } },
+  },
   "help_requests.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, reply_by: EQUIPO, resolved_by: EQUIPO, replacement_op_id: SUYO, warranty_op_id: SUYO } },
   "job_applications.user_id": { columnas: { job_id: NEGOCIO_PASA, business_id: NEGOCIO_PASA } },
   "reviews.user_id": {
