@@ -126,7 +126,7 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
     if (r.ok) { guardarCarrito(o.negocio.id, []); router.push(`/apartado/${r.numero}`); } else if (!V.pide(r, () => { void enviar(); })) {
       setError(es ? r.msg.es : r.msg.en); setVez((v) => v + 1);
       // S-48 · Cambió lo que cuesta (o la regla del plan): se lee de nuevo, se enseña y se confirma otra vez; en plan, el acuerdo nuevo se lee y se acepta otra vez.
-      if ("cambio" in r && r.cambio) { clave.current = uuid(); if (conPlan) { setAcepto(false); setPaso(1); } releer(() => refrescar(router)); verAviso(); }
+      if ("cambio" in r && r.cambio) { if (conPlan) { setAcepto(false); setPaso(1); } releer(() => refrescar(router)); verAviso(); }
       // P-2 · Qué corregir: otro día (se piden otra vez) o una línea (se vuelve a agregar desde la tienda).
       const x = "encargo" in r ? (r.encargo as { fecha?: true; item?: string } | undefined) : undefined;
       if (x?.fecha) { setHoraE(null); setPaso(1); }

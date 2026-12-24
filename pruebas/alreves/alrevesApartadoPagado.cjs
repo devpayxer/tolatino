@@ -18,6 +18,7 @@ const casos = [
   [G, A, 'export const RETENCION_MAX_DIAS = 6;', 'export const RETENCION_MAX_DIAS = 9;'],
   [G, A, 'if (conPago && !retencionCabe(cuando!.seg)) return no(', 'if (false) return no('],
   [G, A, 'if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };', ''],
+  [G, A, '    if (!vio.vale) { await ponerAcceso(c, { usuario: userId }); await (await import("./cobros")).soltarVerificacionVieja(c, userId, f.clave); }', ''],
   [G, A, '{ total: cta.total, ...(cuo', '{ total: Number(f.visto), ...(cuo'],
   // El cobro: antes de entregar o ya en la caja; más de lo retenido; lo incierto como un «no»; sin alerta.
   [G, A, "\n          and not (coalesce(o.details->>'como', '') = 'pagado' and (o.pay_mode is distinct from 'app' or o.status <> 'done' or o.stage <> 'picked_up'))`", '`'],

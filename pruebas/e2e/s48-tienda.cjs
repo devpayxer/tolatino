@@ -170,7 +170,7 @@ const revisa = (r) => !r.ok && /^Revisa el precio antes de confirmar/.test(r.msg
     const banco = async (que, p, antes, despues, toca, sube, num) => {
       const lista = (pi) => db.query(`update sim_intents set status = 'requires_capture' where id = $1`, [pi]);
       const r1 = await toca('antes'); if (r1.ok || !r1.verificar) return ok(false, `${que}: la tarjeta pide verificar`, r1);
-      await lista(r1.verificar.pi); await sube(); const r2 = await toca('antes'); ok(cambio(r2), `${que}: al volver del banco el monto subió: se para`, r2);
+      await lista(r1.verificar.pi); await sube(); const r2 = await toca('antes'); ok(cambio(r2) && (await q1(`select status as s from sim_intents where id = $1`, [r1.verificar.pi])).s === 'canceled', `${que}: al volver del banco el monto subió: se para y lo verificado se suelta ahí mismo`, r2);
       const r3 = await toca('despues'); ok(!r3.ok && !!r3.verificar && r3.verificar.pi !== r1.verificar.pi && r3.verificar.monto === despues, `${que}: con lo nuevo, el banco verifica lo nuevo`, [r1, r3]);
       if (r3.verificar) await lista(r3.verificar.pi); const r4 = r3.verificar ? await toca('despues') : r3;
       const x = r4.ok ? await q1(`select p.amount_cents as a, p.held_cents as h, s.amount_cents as real from payments p join operations o on o.id = p.operation_id join sim_intents s on s.id = p.stripe_payment_intent where o.number = $1 order by p.id desc limit 1`, [num ?? r4.numero]) : null;
@@ -184,11 +184,31 @@ const revisa = (r) => !r.ok && /^Revisa el precio antes de confirmar/.test(r.msg
       await db.query(`insert into item_encargo (item_id, business_id, city_id, enabled, lead_days) values ($1::bigint, $2, 'hzl', true, 2)`, [RAMO, T]);
       await P.sesion(duena); const aj = await P.accion('app/panel/acciones-encargos').encargoGuardarAjustes(T, { cupoDia: 50, diasMax: 30, efectivo: false }); if (!aj.ok) throw new Error('encargos: ' + JSON.stringify(aj));
       const F = await cargarApp('apps/web/lib/apartados-encargo.ts', { 'apps/web/lib/db.ts': P.D }).fechasEncargoTienda(T, [{ item: RAMO, q: 1 }]); if (!F.ok) throw new Error(F.msg.es);
-      const toca = async (v) => { const r = await pedir(p, { lineas: [{ item: RAMO, qty: 1, campos: {} }], dia: '', hora: 0, encargo: { fecha: F.dias[1].fecha, hora: F.dias[1].horas[0] }, pago: { pm: buena }, visto: v === 'antes' ? 3000 : 3900, clave }); return !r.ok && /Cambió el total/.test(r.msg.es) ? { ...r, msg: { es: 'El precio cambió: ahora ', en: 'The price changed: now ' } } : r; };
-      await banco('encargo', p, 3000, 3900, toca, () => precio(RAMO, 3900)); }
+      const toca = async (v) => { const r = await pedir(p, { lineas: [{ item: RAMO, qty: 1, campos: {} }], dia: '', hora: 0, encargo: { fecha: F.dias[1].fecha, hora: F.dias[1].horas[0] }, pago: { pm: buena }, visto: v === 'antes' ? 3000 : 3900, clave }); return r; };
+      await banco('encargo', p, 3000, 3900, toca, () => precio(RAMO, 3900));
+      p.pm = buena; const q = await cliente('Urbano'); await precio(RAMO, 2500); await P.sesion(q.id); const rb = await mandarApartado({ negocio: T, lineas: [{ item: RAMO, qty: 1, campos: {} }], dia: '', hora: 0, encargo: { fecha: F.dias[1].fecha, hora: F.dias[1].horas[0] }, pago: { pm: q.pm }, visto: 3000, clave: uid() });
+      ok(rb.ok && (await op(rb.numero)).tot === 2500 && (await APT.apartadoVista(q.id, rb.numero)).bajo === true, 'encargo: bajó, se retiene lo menor y lo dice', rb); }
     { const p = await con3ds('Vera'), pm = p.pm; const n = await (async () => { const b = await q1(`select stripe_pm_id as pm from payment_methods where user_id = $1 and last4 = '4242'`, [p.id]); return nuevoPlan({ id: p.id, pm: b.pm }); })();
       const monto = (c) => db.query(`do $$ begin set local session_replication_role = replica; update layaway_payments set amount_cents = ${c} where seq = 1 and plan_id = (select lp.id from layaway_plans lp join operations o on o.id = lp.operation_id where o.number = '${n}'); end $$`);
       await banco('cuota', p, 6400, 7000, (v) => pagar({ id: p.id, pm }, n, { seq: 1, monto: v === 'antes' ? 6400 : 7000 }), () => monto(7000), n); }
+
+    // ── 3d · Lo que encontró la revisión ──
+    console.log('3d · Cada pago del plan, la cuota ya pagada en la tienda y el plan cancelado a media cuota');
+    { const p = await cliente('Wanda'); await precio(VESTIDO, 31999); r = await pedir(p, plan(p, V320)); await precio(VESTIDO, 32000);
+      ok(!r.ok && /el pago 4 es \$64\.02/.test(r.msg.es) && nada(await queda(p)), 'el total bajó un centavo y el último pago queda mayor que el que vio: se para y lo enseña', r); }
+    { const p = await con3ds('Ximena'), pm = p.pm, b = await q1(`select stripe_pm_id as pm from payment_methods where user_id = $1 and last4 = '4242'`, [p.id]), n = await nuevoPlan({ id: p.id, pm: b.pm });
+      const a = await pagar({ id: p.id, pm }, n, { seq: 1, monto: 6400 }); await db.query(`update sim_intents set status = 'requires_capture' where id = $1`, [a.verificar.pi]); await P.sesion(duena); await apartadoAccionPanel(T, n, { que: 'pagoTienda' });
+      r = await pagar({ id: p.id, pm }, n, { seq: 1, monto: 6400 }); ok(!r.ok && /ya está pagado/.test(r.msg.es) && (await q1(`select status as s from sim_intents where id = $1`, [a.verificar.pi])).s === 'canceled', 'el banco la verificó y se pagó en la tienda: lo dice y suelta lo retenido', r); }
+    { const p = await cliente('Yola'), n = await nuevoPlan(p), LY = cargarApp('apps/web/lib/layaway.ts', { 'apps/web/lib/db.ts': P.D }), CO = cargarApp('apps/web/lib/cobros.ts', { 'apps/web/lib/db.ts': P.D }), o = await op(n), lp = await q1(`select id::text from layaway_plans where operation_id = $1::bigint`, [o.id]);
+      // La cuota ya retenida y todavía sin capturar (entre los dos pasos de pagarCuota), y en ese momento cancela.
+      const h = await P.D.tx((c) => CO.retenerPedido({ negocio: T, cuenta: `acct_sim_${T}`, clave: `lay-${lp.id}-1`, total: 6400, subtotal: 6400, pm: p.pm, userId: p.id, numero: n, tipo: 'apt' }, c));
+      const pid = (await q1(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, held_at, simulated, payment_method) select id, $2, $3, city_id, 'balance', 1, 'card', $4, 6400, 6400, 0, 'held', now(), true, $5 from operations where id = $1::bigint returning id::text`, [o.id, p.id, T, h.pi, p.pm])).id;
+      await P.sesion(p.id); const cx = await apartadoAccion(n, 'cancelar', 640), l = await LY.liquidarCuota(pid, { usuario: p.id }), z = await plano(n), q = await q1(`select amount_cents - refunded_cents as n from payments where id = $1::bigint`, [pid]);
+      ok(cx.ok && l.cancelado === true && !l.listo && z.st === 'cancelled' && z.volvio === 6400 + 6400 - 640 && q.n === 0, 'el plan se canceló mientras se cobraba la cuota: vuelve en el acto, menos su cargo una sola vez', [cx, l, z, q]);
+      ok((await q1(`select count(*)::int as n from notifications where user_id = $1 and tpl = 'lay_pagado'`, [p.id])).n === 0, 'y no se le avisa que pagó'); }
+    { const p = await cliente('Zoe'), n = await sinConfirmar(p), LY = cargarApp('apps/web/lib/layaway.ts', { 'apps/web/lib/db.ts': P.D }), o = await op(n); await db.query(`update operations set status = 'confirmed', confirmed_at = now() where id = $1::bigint`, [o.id]);
+      const v = await LY.planDe(o.id, { usuario: p.id }), a = await LY.cancelarPlan({ numero: n, userId: p.id, visto: 0 }, 'user', p.id), b = await LY.cancelarPlan({ numero: n, userId: p.id, visto: v.cargoAlCobrar }, 'user', p.id);
+      ok(v.cargoAlCobrar === 640 && !a.ok && /cuesta \$6\.40/.test(a.msg.es) && !b.ok && /se está cobrando/.test(b.msg.es), 'confirmado y con el abono cobrándose: la pantalla y el servidor dicen el mismo costo', [v.cargoAlCobrar, a, b]); }
 
     // ── 4 · Rentar ──
     console.log('4 · Apartar una renta');
@@ -248,8 +268,23 @@ const revisa = (r) => !r.ok && /^Revisa el precio antes de confirmar/.test(r.msg
         await g.screenshot({ path: `${CAP}/apartar-plan-${tam}.png` }); await acepta(); await precio(VESTIDO, 32000); await toca(g, /^Aceptar y apartar$/); await g.waitForURL(/\/apartado\/A-\d+/);
         ok(await dichoBajo(g), `${tam} · en plan: bajó, entra y lo dice`); await g.screenshot({ path: `${CAP}/bajo-${tam}.png` }); await g.context().close();
 
+        // El banco verificó y el precio subió: el mismo aviso, la misma clave, y nunca dos retenciones vivas
+        for (const enPlan of [false, true]) {
+          const item = enPlan ? VESTIDO : CAMISA, antes = enPlan ? 32000 : 2000, despues = enPlan ? 40000 : 2600, vivas = async () => (await db.query(`select a.pi, i.status as s from payment_actions a join sim_intents i on i.id = a.pi where a.user_id = $1 order by a.created_at`, [p.id])).rows;
+          await precio(item, antes); p = await con3ds('Quica'); await db.query(`update payment_methods set is_default = (last4 = '3184') where user_id = $1`, [p.id]); g = await abrir(p); await carrito(g, item);
+          const banco3 = async () => { await toca(g, 'Confirmar con mi banco'); };
+          const manda = enPlan ? /^Aceptar y apartar$/ : /^(Pagar|Enviar|Apartar)/;
+          if (chico) await toca(g, /^Continuar$/);
+          if (enPlan) await acepta(); else { await (await visible(g.getByRole('radio', { name: /^Ahora, con tarjeta/ }))).click(); await (await visible(g.locator('[data-screen-label^="APP-NEG-TIENDA-APARTADO"]').getByText(/^\d{1,2}(:\d\d)? (AM|PM)$/))).click(); if (chico) await toca(g, /^Continuar$/); }
+          await toca(g, manda); if (!(await visible(g.locator('[data-pantalla="PAGO-3DS"]'), 15))) throw new Error('no salió la hoja del banco'); await precio(item, despues); await banco3();
+          ok(await avisoCambio(g, ...(enPlan ? ['$400.00', 'cada pago es $80.00'] : ['$26.00'])), `${tam} · ${enPlan ? 'abono' : 'pagado en línea'} con el banco: subió mientras confirmaba, se para y lo dice`);
+          ok((await vivas()).every((z) => z.s === 'canceled'), `${tam} · ${enPlan ? 'abono' : 'pagado en línea'} con el banco: lo de antes ya está suelto`, await vivas());
+          await g.screenshot({ path: `${CAP}/banco-${enPlan ? 'plan' : 'linea'}-${tam}.png` }); if (enPlan) await acepta(); await toca(g, manda); await banco3(); await g.waitForURL(/\/apartado\/A-\d+/, { timeout: 20000 });
+          const V2 = await vivas(); ok(V2.length === 2 && V2.filter((z) => z.s === 'requires_capture').length === 1 && (await op(g.url().split('/apartado/')[1])).tot === despues, `${tam} · ${enPlan ? 'abono' : 'pagado en línea'} con el banco: una sola retención viva, la nueva`, V2); await g.context().close();
+        }
+
         // Pagar una cuota: dos pestañas, y una pantalla con un monto que ya no es
-        p = await cliente('Olivia'); const N = await nuevoPlan(p); g = await abrir(p); await g.goto(`${B}/apartado/${N}`); const g2 = await g.context().newPage(); await g2.goto(`${B}/apartado/${N}`);
+        await precio(VESTIDO, 32000); p = await cliente('Olivia'); const N = await nuevoPlan(p); g = await abrir(p); await g.goto(`${B}/apartado/${N}`); const g2 = await g.context().newPage(); await g2.goto(`${B}/apartado/${N}`);
         await visible(g2.getByRole('button', { name: /^Pagar \$64$/ })); await toca(g, /^Pagar \$64$/); ok(!!(await visible(g.getByText(/Listo: pagaste \$64/))), `${tam} · cuota: se paga`);
         await toca(g2, /^Pagar \$64$/); ok(!!(await visible(g2.getByText(/ya está pagado/))) && await cobrado(N) === 6400, `${tam} · cuota: la otra pestaña dice que ya está pagada y no cobra otra`); await g2.screenshot({ path: `${CAP}/cuota-ya-pagada-${tam}.png` });
         await db.query(`do $$ begin set local session_replication_role = replica; update layaway_payments set amount_cents = 7000 where seq = 2 and plan_id = (select lp.id from layaway_plans lp join operations o on o.id = lp.operation_id where o.number = '${N}'); end $$`);

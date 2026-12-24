@@ -283,12 +283,15 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
     const cta = cuentaDe(L.map((l) => { const it = I.find((x) => x.id === l.item)!; return { p: it.p, qty: l.qty, tax: enLinea ? tasa.get(it.id)! : 0 }; }), f.envio ? o.envio : null), imp = cta.imp;
     // Seguridad · S-48 · Lo que vio la persona (el total y, en plan, el abono, cada pago y la regla), antes de retener o guardar. Vale para todas las formas: en la
     // caja no se cobra nada, pero el precio queda fijado aquí.
-    const cuo = conPlan ? lay.cuotas(tot, regla!) : null, vp = f.plan?.visto;
-    const vio = montoVisto({ total: f.visto, deposito: vp?.abono, cuota: vp?.cuota }, { total: cta.total, ...(cuo ? { deposito: cuo.abono, cuota: cuo.pagos[0]! } : {}) });
+    // En plan se mira cada pago (los que vio salen de ese total y esa regla): con una bajada de centavos el último puede quedar mayor que el que vio.
+    const cuo = conPlan ? lay.cuotas(tot, regla!) : null, vp = f.plan?.visto, suyos = cuo && Number.isSafeInteger(f.visto) ? lay.cuotas(f.visto!, regla!).pagos : null;
+    const mayor = suyos && cuo!.pagos[0]! <= suyos[0]! ? cuo!.pagos.findIndex((m, i) => i > 0 && m > suyos[i]!) : -1, esa = mayor > 0 ? mayor : 0;
+    const vio = montoVisto({ total: f.visto, deposito: vp?.abono, cuota: esa ? suyos![esa] : vp?.cuota }, { total: cta.total, ...(cuo ? { deposito: cuo.abono, cuota: cuo.pagos[esa]! } : {}) }, esa ? { cuota: { es: `el pago ${esa + 1} es`, en: `payment ${esa + 1} is` } } : {});
+    if (!vio.vale) { await ponerAcceso(c, { usuario: userId }); await (await import("./cobros")).soltarVerificacionVieja(c, userId, f.clave); } // lo que el banco verificó por el monto de antes se suelta ya, no con el barrido
     if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };
-    if (regla && (["pct", "n", "cada", "cargo"] as const).some((k) => vp?.regla?.[k] !== regla[k])) return { cambio: true, ...no(
+    if (regla && (["pct", "n", "cada", "cargo"] as const).some((k) => vp?.regla?.[k] !== regla[k])) { await ponerAcceso(c, { usuario: userId }); await (await import("./cobros")).soltarVerificacionVieja(c, userId, f.clave); return { cambio: true, ...no(
       `Cambiaron las condiciones del plan: ahora el abono es del ${regla.pct} % y el resto va en ${regla.n} pagos, uno cada ${regla.cada} días; si cancelas, se quedan ${regla.cargo} % de lo abonado. Lee el acuerdo y acéptalo otra vez. No se cobró nada ahora.`,
-      `The plan terms changed: the down payment is now ${regla.pct}% and the rest goes in ${regla.n} payments, one every ${regla.cada} days; if you cancel, ${regla.cargo}% of what you paid is kept. Read the agreement and accept it again. Nothing was charged just now.`) };
+      `The plan terms changed: the down payment is now ${regla.pct}% and the rest goes in ${regla.n} payments, one every ${regla.cada} days; if you cancel, ${regla.cargo}% of what you paid is kept. Read the agreement and accept it again. Nothing was charged just now.`) }; }
     // Cuándo pasa (la hora de la ciudad) y hasta cuándo se guarda.
     const cuando = ship ? null : (await c.query<{ t: string; seg: number }>(`select z.t::text as t, extract(epoch from z.t + make_interval(hours => $4::int) - now())::float as seg from (select (($1::date + make_interval(mins => $2::int)) at time zone $3) as t) z`, [f.dia, f.hora, b.tz, holdH])).rows[0]!;
     if (conPago && !retencionCabe(cuando!.seg)) return no("Para pagarlo ahora, elige un día más cercano.", "To pay now, pick a closer day.");
