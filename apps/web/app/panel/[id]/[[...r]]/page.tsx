@@ -35,7 +35,7 @@ import { horarioVac, solicitudesNuevas, vacantePanel, vacantesPanel, verSolicitu
 import { db, tx } from "@/lib/db";
 import { qAcceso } from "@/lib/acceso-db";
 import { actualizarCuenta, cobrosPanel } from "@/lib/cobros";
-import { repartidoresDe } from "@/lib/repartidor";
+import { corteDe, repartidoresDe, type RepPanel } from "@/lib/repartidor";
 import { cobrosIndependientes, enviosEncendido, enviosPanel, extrasDelEnvio } from "@/lib/envios-buscar";
 import { busquedaVivo, sinRepartidorDe } from "@/lib/envios-panel";
 import { terminosDeRepartidor } from "@/lib/repartidor-terminos";
@@ -254,7 +254,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 9n · El mercado también: Entrega (sus repartidores) y el detalle de un envío del mercado (ofrecer, asignar).
   // PERM · El detalle de un repartidor (?det=rep:) es de Entrega: sin la parte «dlv» no se abre en ninguna sección (ni se leen sus términos).
   if (ruta.det?.startsWith("rep:") && !puedeParte(acc.partes, "dlv")) ruta.det = null;
-  const repsBase = (food && (ruta.sec === "dlv" || ruta.det?.startsWith("ped:") || ruta.det?.startsWith("rep:"))) || (d.cat === "NEG-MERC" && (ruta.sec === "dlv" || ruta.det?.startsWith("merc:") || ruta.det?.startsWith("rep:"))) ? await repartidoresDe(d.id) : undefined;
+  const corteHoy = (food && (ruta.sec === "dlv" || ruta.det?.startsWith("ped:") || ruta.det?.startsWith("rep:"))) || (d.cat === "NEG-MERC" && (ruta.sec === "dlv" || ruta.det?.startsWith("merc:") || ruta.det?.startsWith("rep:"))) ? await corteDe(d.id) : undefined;
+  // REP-1 · La lista del equipo sale del corte; quien ya no está pero cobró hoy solo sale en el efectivo (y solo para «Entrega»).
+  const repsBase: RepPanel[] | undefined = corteHoy?.flatMap((x) => (x.estado === "removed" ? [] : [{ ...x, estado: x.estado }]));
+  const corte = puedeParte(acc.partes, "dlv") ? corteHoy : undefined;
   // W2 · El detalle de un repartidor: sus términos (los más nuevos primero; el servidor solo da los de ESTE negocio).
   const repTerm = ruta.det?.startsWith("rep:") && repsBase ? await terminosDeRepartidor(d.id, ruta.det.slice(4)) : null;
   // PERM · Sin «Entrega» (quien despacha desde el detalle de un pedido con «Hoy y pedidos») los repartidores llegan solo con lo que el despacho usa
@@ -499,5 +502,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const alcSec = (await import("@/lib/admin-alcohol-comun")).vendeAlcohol(d.cat) && ((ruta.sec === "dlv" && puedeParte(acc.partes, "dlv")) || ((ruta.det?.startsWith("item:") || menu?.sug?.alc.length) && puedeParte(acc.partes, "cat"))
     || ((ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:")) && puedeParte(acc.partes, "ord")) || (ruta.sec === "pay" && !ruta.sub && cobraPanel));
   const alc = alcSec ? await (await import("@/lib/panel-alcohol")).alcoholPanel(d.id, { cobros: ruta.sec === "pay", pedido: ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:") ? { numero: ruta.det.slice(ruta.det.indexOf(":") + 1), usuario: acc.yo.id } : null, entrega: ruta.sec === "dlv" }) : null;
-  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel pst={pst} act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ped} enc={enc} rsv={rsv} res={res} nov={nov} cup={cup} jobs={jobs} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={citas} ofi={ofi} ret={ret} mped={mped} fies={fies} via={via} noc={noc} ins={ins} vis={vis} evt={evt} evp={evp} arts={arts} env={env} enVivo={await panelEnVivo().catch(() => true)} /></>;
+  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel pst={pst} act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} corte={corte} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ped} enc={enc} rsv={rsv} res={res} nov={nov} cup={cup} jobs={jobs} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={citas} ofi={ofi} ret={ret} mped={mped} fies={fies} via={via} noc={noc} ins={ins} vis={vis} evt={evt} evp={evp} arts={arts} env={env} enVivo={await panelEnVivo().catch(() => true)} /></>;
 }

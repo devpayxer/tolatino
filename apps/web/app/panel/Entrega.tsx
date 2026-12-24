@@ -13,6 +13,7 @@ import { driveEjemplo, driveGuardar } from "./acciones-drive";
 import type { ValoresDrive } from "@/lib/drive-dinero";
 import type { Ctx, Editor } from "./Panel";
 import { alcoholEntrega } from "./AlcoholPanel";
+import { cobrosPorDecidir } from "./CobroTardePanel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cajaDinero, leerDinero, textoDeCentavos } from "@/lib/dinero-comun";
 
@@ -129,7 +130,7 @@ function repartidoresBloques(c: Ctx, a: AjustesPed, mercado: boolean): Bloque[] 
         : `${(VH[x.vehiculo ?? ""] ?? ["", ""])[es ? 0 : 1]}${x.enLinea ? E2(" · en línea", " · online") : E2(" · fuera de línea", " · offline")} · ${x.hoy.entregas} ${E2("hoy", "today")}${x.hoy.activos ? ` · ${x.hoy.activos} ${E2("en curso", "active")}` : ""}`,
       tag: x.estado === "invited" ? E2("INVITADO", "INVITED") : x.enLinea ? E2("EN LÍNEA", "ONLINE") : null, tone: x.enLinea ? "signal" : "neutral", chev: true, onClick: () => c.det(`rep:${x.id}`),
       acts: [{ l: x.estado === "invited" ? E2("Cancelar", "Cancel") : E2("Quitar", "Remove"), v: "secondary", off: c.pending,
-        onClick: () => { if (window.confirm(E2(`¿Quitar a ${x.nombre}?`, `Remove ${x.nombre}?`))) c.run(() => repQuitar(d.id, x.id, ""), E2("Quitado. Lo que tenía asignado queda sin repartidor.", "Removed. Their assigned orders are unassigned.")); } }] })) });
+        onClick: () => { if (window.confirm(E2(`¿Quitar a ${x.nombre}?`, `Remove ${x.nombre}?`) + (x.hoy.activos ? E2(" Lleva pedidos: si alguno es en efectivo y no tiene señal, puede que ya lo haya cobrado. Llámale antes.", " They have orders: if one is paid in cash and they have no signal, they may already have collected it. Call them first.") : ""))) c.run(() => repQuitar(d.id, x.id, ""), E2("Quitado. Lo que tenía asignado queda sin repartidor.", "Removed. Their assigned orders are unassigned.")); } }] })) });
     if (cod) out.push({ type: "note", tone: "ok", icon: "check", t: E2(`Dale este código: ${cod}. Que abra tolatino.com/repartidor, entre con su teléfono y escriba el código. Vence en 7 días.`, `Give them this code: ${cod}. They open tolatino.com/repartidor, sign in with their phone and type the code. It expires in 7 days.`), cta: E2("Listo", "Done"), onCta: () => c.setUi({ repCod: undefined }) });
     if (inv) {
       out.push({ type: "field", k: E2("NOMBRE", "NAME"), val: inv.n, onChange: (v: string) => c.setUi({ repInv: { ...inv, n: v.slice(0, 40) } }) });
@@ -149,9 +150,10 @@ function repartidoresBloques(c: Ctx, a: AjustesPed, mercado: boolean): Bloque[] 
           : E2("Cuando aceptas un delivery, se ofrece solo a los que están en línea; el primero que acepta se lo lleva. Los programados, antes de su hora. Si nadie lo toma, te avisamos.", "When you accept a delivery, it is offered to the drivers who are online; the first to accept takes it. Scheduled ones, before their time. If nobody takes it, we tell you."),
         tgOn: a.autoOffer, onTg: () => c.run(() => repAuto(d.id, !a.autoOffer), a.autoOffer ? E2("Listo: ya no se ofrece solo.", "Done: no longer offered automatically.") : E2("Listo: los deliveries se ofrecen solos.", "Done: deliveries are offered automatically.")), chev: false },
     ] });
-    const cuadre = R.filter((x) => x.hoy.efectivo > 0 || x.hoy.falta > 0);
-
-    if (cuadre.length) out.push({ type: "rows", k: E2("EFECTIVO DE HOY · LO ENTREGAN AL CERRAR", "TODAY'S CASH · THEY HAND IT IN AT CLOSING"), items: cuadre.map((x) => ({ key: `c${x.id}`, icon: "dollar", t: x.nombre, s: [`${x.hoy.entregas} ${x.hoy.entregas === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")}`, E2(`sus propinas, ${mn(x.hoy.propinas)}, ya las tiene`, `already has their tips, ${mn(x.hoy.propinas)}`)].join(" · "),
+    out.push(...cobrosPorDecidir(c));
+    // El corte del servidor (corteDe): incluye a quien ya no está en el equipo y cobró hoy.
+    const cuadre = (c.corte ?? []).filter((x) => x.hoy.efectivo > 0 || x.hoy.falta > 0 || x.hoy.propinas > 0);
+    if (cuadre.length) out.push({ type: "rows", k: E2("EFECTIVO DE HOY · LO ENTREGAN AL CERRAR", "TODAY'S CASH · THEY HAND IT IN AT CLOSING"), items: cuadre.map((x) => ({ key: `c${x.id}`, icon: "dollar", t: x.estado === "removed" ? E2(`${x.nombre} · ya no está en el equipo`, `${x.nombre} · no longer on the team`) : x.nombre, s: [`${x.hoy.entregas} ${x.hoy.entregas === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")}`, E2(`sus propinas, ${mn(x.hoy.propinas)}, ya las tiene`, `already has their tips, ${mn(x.hoy.propinas)}`)].join(" · "),
       r: mn(x.hoy.efectivo), tag: x.hoy.falta ? E2(`FALTARON ${mn(x.hoy.falta)}`, `${mn(x.hoy.falta)} SHORT`) : null, tone: "warn", chev: false, compact: true })) });
   }
   return out;
