@@ -21,6 +21,7 @@ const COMPA = "El Compa del panel solo prepara la acción; la que cancela es la 
 const PORQUE = {
   "acciones-alcohol#alcVolvio": "el alcohol que vuelve a la tienda: la ley y la política fijan qué se devuelve; el empleado solo dice que volvió y no elige el monto",
   "acciones-citas#citaResponder": "el sobrante del depósito y la rebaja ya acordada vuelven solos al cerrar; quien cierra no elige el monto",
+  "acciones-cierre#cierreAtender": "«La atiendo igual» solo confirma, con la función de su motor: si la tarjeta falló o la persona lo canceló entre medias, vuelve por regla; quien toca no elige devolver ni el monto",
   "acciones-compa#compaPanelPreguntar": COMPA, "acciones-compa#compaPanelPersona": COMPA, "acciones-compa#compaPanelIr": COMPA,
   "acciones-drive#driveCancelar": "más estricta: solo el dueño o quien tiene todo el panel (se comprueba abajo)",
   "acciones-fiesta#fiestaResponder": RETENIDO, "acciones-insc#inscResponder": RETENIDO, "acciones-noche#nocheResponder": RETENIDO, "acciones-viajes#viajeResponder": RETENIDO,

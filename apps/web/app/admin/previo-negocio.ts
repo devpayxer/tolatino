@@ -2,14 +2,34 @@ import { usd } from "@/lib/dinero-comun";
 import type { ResAdm } from "./acciones-colas";
 import { pagosPausar, pausaTraspasoQuitar } from "./acciones-dinero";
 import { evtPagosCongelados } from "./acciones-eventos";
-import { previoFrenar } from "./acciones-negocios";
+import { previoFrenar, vivasDeCambio } from "./acciones-negocios";
 import type { Confirmar } from "./Colas";
+
+/* Belleza pieza A · Antes de confirmar un cambio que puede dejar reservas sin resolver: cuántas hay (vivasDeCambio). `VISTO` guarda, por negocio, el número que se enseñó: viaja con la acción. Tras un «no»
+   se vuelve a contar (`trasNo`): si era porque ya son otras, el número nuevo es el que se confirma la próxima vez. Con «Seguridad» no se cuenta aquí: se cancelan solas. */
+type QueVivas = Parameters<typeof vivasDeCambio>[1];
+export const VISTO: Record<string, number | null> = {};
+const DE: Record<string, [QueVivas, string | null]> = {};
+const contar = async (id: string) => (VISTO[id] = (await vivasDeCambio(id, ...DE[id]!))?.n ?? null);
+export const previoVivas = (id: string, E2: EF, que: QueVivas, cual: string | null = null) => async (): Promise<string | null> => {
+  DE[id] = [que, cual];
+  const k = await contar(id);
+  if (k === null) return null;
+  if (!k) return E2("No tiene reservas por delante que dependan de esto.", "No upcoming bookings depend on this.");
+  const h = k === 1 ? E2("Hay 1 reserva por delante.", "There is 1 upcoming booking.") : E2(`Hay ${k} reservas por delante.`, `There are ${k} upcoming bookings.`);
+  return `${h} ${que === "suspender" || que === "cerrar" ? E2("Elige qué pasa con ellas.", "Choose what happens to them.") : E2("No se cancelan solas: el negocio recibe el aviso y decide en Hoy.", "They are not cancelled on their own: the business is told and decides in Today.")}`;
+};
+export const trasNo = (id: string) => async <R extends { ok: boolean }>(r: R): Promise<R> => { if (!r.ok && DE[id]) await contar(id); return r; };
+/* Al suspender o cerrar, con reservas por delante, además se elige qué pasa con ellas. */
+export const susReservas = (id: string, E2: EF) => (causa: string | null) => (causa && causa !== "seguridad" && (VISTO[id] ?? 0) > 0
+  ? { label: E2("SUS RESERVAS", "THEIR BOOKINGS"), items: [{ k: "cancelar", l: E2("Cancelar con devolución", "Cancel with refund") }, { k: "igual", l: E2("Que se atiendan", "Let them go ahead") }] } : null);
+export type QueReservas = "cancelar" | "igual" | null;
 
 /* S-46 (decisión IY) · Lo que el equipo lee antes de confirmar «Seguridad o posible estafa» sobre un negocio, o sobre una persona de su equipo: a cuántas personas se les cancela, cuánto se devuelve y qué queda para
    mirar a mano. Con «Otra cosa», nada: no devuelve nada solo. Lo usan Negocio 360° y Colas › Negocios nuevos. */
 type EF = (es: string, en: string) => string;
-export const previoNegocio = (id: string, E2: EF, miembro: string | null = null) => async (causa: string | null): Promise<string | null> => {
-  if (causa !== "seguridad") return null;
+export const previoNegocio = (id: string, E2: EF, miembro: string | null = null, estado: "ocultar" | "suspender" | "cerrar" = "ocultar") => async (causa: string | null): Promise<string | null> => {
+  if (causa !== "seguridad") return previoVivas(id, E2, miembro ? "persona" : estado, miembro)();
   const p = await previoFrenar(id, miembro);
   if (p === "permiso") return E2("Frenar por seguridad lo hace quien puede ocultar negocios (un Admin). Pásale este caso.", "Someone who can hide businesses (an Admin) does the safety stop. Hand them this case.");
   if (!p) throw new Error("previo");

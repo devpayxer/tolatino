@@ -10765,7 +10765,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(recibe-citas|aceptar-solo|reparto-comun|pedido-tarde-comun|pedido-cancelar-comun|barrido-uno|retencion-papel|archivo-publico|foto-se-ve|cuenta-activa|intento-tarjeta|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|fecha-real|numero-escrito|llave-servidor|nota-linea|plazo-negocio|citas-tope|tope-persona|solicitudes-comun|zona-llega|opciones-svc|cita-recibo|tarjeta-viva|cuenta-cobro-dueno|codigos-textos|retencion-legal|cobro-queda|devolucion-sola|cobro\/[a-z]+)$/; // llave-servidor (S-65): su doble «no es de aquí» en ts-servidor.cjs · codigos-textos (24 dic, S-94): lo carga ts-servidor.cjs, solo textos · tarjeta-viva (TAR-1): su doble «sigue guardada» en ts-servidor.cjs · retencion-legal (S-47): la carga ts-servidor.cjs · cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(recibe-citas|dinero-silla|operacion-delicada|aceptar-solo|reparto-comun|pedido-tarde-comun|pedido-cancelar-comun|barrido-uno|retencion-papel|archivo-publico|foto-se-ve|cuenta-activa|intento-tarjeta|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|fecha-real|numero-escrito|llave-servidor|nota-linea|plazo-negocio|citas-tope|tope-persona|solicitudes-comun|zona-llega|opciones-svc|cita-recibo|tarjeta-viva|cuenta-cobro-dueno|codigos-textos|retencion-legal|cobro-queda|devolucion-sola|cobro\/[a-z]+)$/; // llave-servidor (S-65): su doble «no es de aquí» en ts-servidor.cjs · codigos-textos (24 dic, S-94): lo carga ts-servidor.cjs, solo textos · tarjeta-viva (TAR-1): su doble «sigue guardada» en ts-servidor.cjs · retencion-legal (S-47): la carga ts-servidor.cjs · cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -13818,9 +13818,9 @@ const guardianes = {
     ]) if (!re.test(dp)) falla(G, PN, lineaDe(pn, i0), `datosPanel: ${msg}`);
     const ip = pn.indexOf("export async function primeraSeccion(");
     const ps = ip < 0 ? "" : pn.slice(ip, pn.indexOf("\n}\n", ip));
-    if (!/if \(puedeParte\(p, "page"\)\) return "";[\s\S]*b\.modules_on && \$2::text\[\] as vende[\s\S]*\[acc\.negocio\.id, VENDE\]\)\)\.rows\[0\];\s*if \(puedeParte\(p, "ord"\) && b\?\.vende\) return "\/hoy";\s*if \(puedeParte\(p, "msg"\)\) return "\/mensajes";\s*if \(puedeParte\(p, "cat"\)\) return "\/vendes";[\s\S]*return "\/mas";$/.test(ps.trim()))
+    if (!/if \(puedeParte\(p, "page"\)\) return "";[\s\S]*b\.modules_on && \$2::text\[\] or \$\{LE_QUEDA_VIVO\("b"\)\} as vende[\s\S]*\[acc\.negocio\.id, VENDE\]\)\)\.rows\[0\];\s*if \(puedeParte\(p, "ord"\) && b\?\.vende\) return "\/hoy";\s*if \(puedeParte\(p, "msg"\)\) return "\/mensajes";\s*if \(puedeParte\(p, "cat"\)\) return "\/vendes";[\s\S]*return "\/mas";$/.test(ps.trim()))
       falla(G, PN, ip < 0 ? 0 : lineaDe(pn, ip), "primeraSeccion: Tu página, Hoy (solo si el negocio vende, como la barra: VENDE), Mensajes, Lo que vendes, … y Más al final (lo que todo miembro abre)");
-    if (!/const sells = b\.mods\.some\(\(m\) => VENDE\.includes\(m\)\);/.test(dp)) falla(G, PN, lineaDe(pn, i0), "d.sells sale de VENDE (la misma lista que usa primeraSeccion)");
+    if (!/const sells = b\.mods\.some\(\(m\) => VENDE\.includes\(m\)\) \|\| b\.vivo\.length > 0;/.test(dp)) falla(G, PN, lineaDe(pn, i0), "d.sells sale de VENDE (la misma lista que usa primeraSeccion)");
     // ── La página ──
     if (!/if \(!acc\) \{[\s\S]{0,700}\(r\.length === 0 \|\| \(r\.length === 1 && r\[0\] === "hoy"\)\)[\s\S]{0,300}const miembro = await accesoPanel\(id\);[\s\S]{0,200}primeraSeccion\(miembro\)[\s\S]{0,200}redirect\(/.test(pg))
       falla(G, PG, 0, "el aterrizaje: /panel/{negocio} y Hoy sin esa parte van a primeraSeccion (no a «Sin acceso»); solo esas dos rutas");
@@ -21343,6 +21343,7 @@ const guardianes = {
       ["apps/web/app/admin/acciones-retirar.ts", ["retirarCambio"], "ADM-20 · quien pidió un cambio sensible retira SU pedido (cuenta_que_queda de quien lo pidió): no aplica, decide ni cambia nada del negocio (guardián deshacerAntesDeQuePase)"],
       [A + "acciones-derechos.ts", ["altaDerechos"], "anota en la cola un aviso de derechos de autor que llegó por carta o correo: no oculta ni decide nada (lo decide decidirDmca, que pregunta de quién es)"],
       [AEV, ["evtPrevioOcultar"], "solo lee cuántas personas y cuánto dinero se devolvería al ocultar un evento: no cambia nada"],
+      [AN, ["vivasDeCambio"], "solo cuenta cuántas reservas vivas dejaría sin resolver un cambio, sin nombres: no cambia nada (el cambio pasa por hacer)"],
       [AN, ["previoFrenar"], "solo lee cuántas personas y cuánto dinero se devolvería al frenar un negocio: no cambia nada"],
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
       [ACG, ["etiquetaGuardar"], "el rótulo ES/EN de una etiqueta de Auto de toda la plataforma (esp_etiquetas, 0516): no recibe ni cambia un negocio"],
@@ -23637,7 +23638,7 @@ const guardianes = {
     if (!/for update of m/.test(t)) falla(G, F, 0, "la fila se bloquea al aceptar (for update of m): dos teléfonos no aceptan el mismo código");
     if (!/equipo\.codigo_malo/.test(t) || (t.match(/intentosMalos\(userId\)\) >= TOPE_MALOS/g) ?? []).length < 2) falla(G, F, 0, "los intentos malos suman y tienen tope por hora");
     if (/rol: rol \|\| "equipo", codigo: code/.test(a) || !/href: `\/e\/\$\{code\}`/.test(a)) falla(G, A, 0, "el SMS lleva el enlace /e/{código}, no el código suelto");
-    if (!/avisarPersonaEquipo\(m\.id, "equipo_quitado"\)/.test(a) || !/aceptar \? "equipo_unirse_ok" : "equipo_unirse_no"/.test(a)) falla(G, A, 0, "quitar a alguien y responderle a quien pidió unirse avisan a esa persona");
+    if (!/await terminarSalidas\(a\.negocio\.id\)/.test(a) || !existsSync("apps/web/lib/equipo-salida.ts") || !/avisarPersonaEquipo\(m\.id, "equipo_quitado"\)/.test(sinComent("apps/web/lib/equipo-salida.ts")) || !/aceptar \? "equipo_unirse_ok" : "equipo_unirse_no"/.test(a)) falla(G, A, 0, "quitar a alguien y responderle a quien pidió unirse avisan a esa persona");
     if (!/biz_equipo_acepto/.test(t)) falla(G, F, 0, "aceptar la invitación le avisa al negocio (biz_equipo_acepto)");
     if (!/redirect\(`\/entrar\?volver=/.test(p)) falla(G, P, 0, "/e/{código} pide entrar con la cuenta antes de mirar el código");
     for (const k of ["equipo_quitado", "equipo_unirse_ok", "equipo_unirse_no", "biz_equipo_acepto", "biz_equipo_pide"]) if (!m.includes(`'${k}'`)) falla(G, M, 0, `falta la plantilla ${k}`);
@@ -29872,7 +29873,7 @@ const guardianes = {
         if (!/split_part\(idem_key, '~fallida-', 1\) = \$2/.test(dac) || !/f\?\.st === "pending"\) return \{ e: "en_camino"/.test(dac)) falla(G, CO, 0, "devolverAlCancelar no lee de la base lo que quedó con su llave (en camino · fallida)");
         if (!/if \(!f\) \{[\s\S]*alertar\("refund_stuck"/.test(dac)) falla(G, CO, 0, "devolverAlCancelar no alerta al equipo cuando la devolución ni siquiera se pudo anotar");
       }
-      if (!/o\.barrido \|\| o\.nadieMira \|\| r\.por === "policy" \? "stuck" : null/.test(co)) falla(G, CO, 0, "ejecutarDevolucionPago ya no alerta (stuck) cuando nadie mira la pantalla (nadieMira)");
+      if (!/r, codigo, o\.barrido \|\| o\.nadieMira \|\| r\.por === "policy" \? "stuck" : null/.test(co)) falla(G, CO, 0, "ejecutarDevolucionPago ya no alerta (stuck) cuando nadie mira la pantalla (nadieMira)");
       if (!/return ejecutarDevolucionPago\(a\.id, \{ nadieMira: x\.nadieMira \}\)/.test(co)) falla(G, CO, 0, "devolverPago no pasa nadieMira a la pasarela: el «no» de una cancelación del negocio no alertaría"); }
     { const DC = "apps/web/lib/devolucion-cancelar.ts", dc = existsSync(DC) ? sinComent(DC) : "";
       if (!dc) falla(G, DC, 0, "falta lib/devolucion-cancelar.ts (los textos de lo que pasó al cancelar el negocio)");
@@ -32370,7 +32371,7 @@ const guardianes = {
       ["apps/web/lib/repartidor.ts|pasoRepartidor", [9, `${INTENTO} (recogida_intentos); los demás: ${OTRA_RAMA} (S-10: la prueba que piden las señales de ubicación, como la que pide el negocio: sin prueba no se escribió nada de la entrega)`]],
       ["apps/web/lib/resenas.ts|guardarResena", [2, `${OTRA_RAMA}; el insert de la reseña es on conflict do nothing (${SIN_FILAS})`]],
       ["apps/web/lib/resenas.ts|quitarResena", [1, SIN_FILAS]],
-      ["apps/web/lib/reservas.ts|rsvCliente", [7, `${OTRA_RAMA}, también el monto del cargo al cancelar (antes de escribir nada en su rama); «Sí fuimos» y «No estoy de acuerdo» (C-11a): ${SIN_FILAS}`]],
+      ["apps/web/lib/reservas.ts|rsvCliente", [8, `${OTRA_RAMA}, también el que mira si el restaurante cerró después de proponer (24 dic, antes de escribir nada), también el monto del cargo al cancelar (antes de escribir nada en su rama); «Sí fuimos» y «No estoy de acuerdo» (C-11a): ${SIN_FILAS}`]],
       ["apps/web/lib/reservas.ts|rsvEnviar", [2, `${OTRA_RAMA}; el update de la reservación pendiente: ${SIN_FILAS}`]],
       ["apps/web/lib/soporte-equipo.ts|estadoMacro", [1, SIN_FILAS]],
       ["apps/web/lib/soporte-equipo.ts|ocultarMensaje", [1, SIN_FILAS]],

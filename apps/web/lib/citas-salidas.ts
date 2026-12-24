@@ -17,8 +17,11 @@ export { LIMITE_SQL }; // vive con el plazo (lib/plazo-negocio.ts)
 import { PROMETIDA_SQL } from "./urgencia-ronda";
 import type { Pregunta } from "./silencio-texto";
 import { PEDIR_AYUDA_SQL } from "./ayuda-etapa";
-export { pedirAyuda, type PedirAyuda } from "./ayuda-etapa"; // la Ayuda con la cita abierta: citaVista la lee junto con lo demás de este archivo
+import { FALTO_CON, SIFUI_HASTA } from "./ayuda-etapa";
+export { pedirAyuda, type Falto, type PedirAyuda } from "./ayuda-etapa"; // la Ayuda con la cita abierta: citaVista la lee junto con lo demás de este archivo
 export { PEDIR_AYUDA_SQL };
+/* S-104 · Lo que se ve después de «No llegó», en Tu cita y en el panel. Con alias o = operations y c = cities. */
+export const FALTO_SQL = FALTO_CON(LIMITE_SQL(SIFUI_HASTA, "c.timezone"));
 
 /* 22 dic (Citas · salidas; reglas 7, 11, 13 y 14 de docs/diseno/plan/citas-dinero-salidas.md) · Las salidas de una cita confirmada que no son «se dio»:
    - moverHora: la ÚNICA que cambia el día y la hora de una cita. Con la hora se mueve su franja y se olvidan los recordatorios, el «voy tarde» y el aviso de espera de la hora de
@@ -66,9 +69,16 @@ export const LLEGADA_SQL = `case when o.details ? 'emer' then ceil(extract(epoch
 export const LLEGUE_ANTES_MIN = 60;
 const ESPERA_MIN = 15;
 
-/* La cita va a donde está el cliente: Hogar siempre, y Auto cuando se pidió a domicilio (details.dom). La de taller de Auto no. */
+/* La cita va a donde está el cliente: Hogar siempre, y Auto cuando se pidió a domicilio (details.dom). La de taller de Auto no. Estas llegan en una franja de 2 h y marcan «Voy en camino». */
 export const aDom = (det: Record<string, unknown> | null | undefined) => det?.rubro === "hogar" || (det?.rubro === "auto" && det?.dom === true);
+/* BEL-4 · Las de aDom y además Belleza a domicilio (details.dom, sin rubro), que va a su hora exacta: ni franja ni «Voy en camino». Es lo que se pregunta para «No llegó» y para no dar la dirección del local. */
+export const bellDom = (det: Record<string, unknown> | null | undefined) => det?.dom === true && !det?.rubro;
+export const vaAlCliente = (det: Record<string, unknown> | null | undefined) => aDom(det) || bellDom(det);
+/* BEL-4 · Los avisos de una cita de Belleza a domicilio lo dicen junto a la hora o al servicio; nunca llevan la dirección. */
+export const horaDom = (hora: string, dom: boolean): string | Bi => (dom ? { es: `${hora}, a domicilio`, en: `${hora}, at your place` } : hora);
+export const svcDom = (s: Bi, dom: boolean): Bi => (dom ? { es: `${s.es} a domicilio`, en: `${s.en || s.es} at the client's place` } : s);
 export const DOM_SQL = `(o.details->>'rubro' = 'hogar' or (o.details->>'rubro' = 'auto' and o.details->>'dom' = 'true'))`;
+const VA_SQL = `(coalesce(o.details->>'rubro', '') = 'hogar' or coalesce(o.details->>'dom', '') = 'true')`; // la misma cuenta que vaAlCliente, para el aviso de que nadie llegó
 
 /* ── La llegada ── */
 /* La hora prometida de una urgencia (operations.arrive_by), en minutos desde la hora de la cita (que es cuando se aceptó); 0 en las demás. Un solo sitio. */
@@ -112,6 +122,7 @@ export const negocioCancela = (o: { status: string; detail: string | null; det: 
 const WIN_CON = `case when details ? 'win' then details || jsonb_build_object('win', $3::int + 120) else details end`;
 export type Mover = {
   id: string; ymd: string; m: number; tz: string;
+  con?: string | null;     // BEL-3 · y pasa a esta persona, la que se revisó junto con la hora (quien llama la miró: sigue, recibe, hace el servicio y está libre)
   confirma?: boolean;      // con la hora nueva la cita queda confirmada (el cliente aceptó la que propuso el negocio)
   tarde?: boolean;            // la hora se propuso pasada la franja y el cliente la aceptó: vale también «en camino», y la cita vuelve a estar sin empezar
   por: { evento: string; actor: "user" | "member" | "system" | "compa"; id: string | null; nota?: Bi };
@@ -120,24 +131,42 @@ export type Mover = {
    ya venció no revive, y la que ya casi llega a ese tope no se mueve (quien llama lo dice antes: plazo-negocio › noCabeMover). El tiempo de respuesta
    (answer_from) no empieza otra vez si ya corría y el local está abierto: pasa a la apertura solo si ahora está cerrado, o si todavía no empezaba. */
 export async function moverHora(c: Q, x: Mover): Promise<boolean> {
+  if (!(await conQuienSePropuso(c, x))) return false;
   const at = `(($2::date + make_interval(mins => $3::int)) at time zone $4)`;
   const r = await c.query<{ id: string }>(
     `with z as materialized (select z.vence, z.abre, z.horas from operations q cross join lateral plazo_cita(q.business_id, ${at}, q.sent_at) z where q.id = $1::bigint and q.status = 'pending')
-     update operations set scheduled_at = ${at}, late_notice_at = null, details = (${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera' - 'sm', status_detail = case when $6::boolean then null else status_detail end, updated_at = now(),
+     update operations set scheduled_at = ${at}, late_notice_at = null, details = (${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera' - 'plazoAntes' - 'sm', status_detail = case when $6::boolean then null else status_detail end, updated_at = now(),
             respond_by = case when status = 'pending' then (select vence from z) else respond_by end, answer_h = case when status = 'pending' then (select horas from z) else answer_h end,
             answer_from = case when status = 'pending' and ((select abre from z) > now() or answer_from > now()) then (select abre from z) else answer_from end,
-            confirmed_at = case when $5::boolean then now() else confirmed_at end, status = case when $5::boolean then 'confirmed' else status end
+            confirmed_at = case when $5::boolean then now() else confirmed_at end, status = case when $5::boolean then 'confirmed' else status end, member_id = coalesce($7::uuid, member_id)
       where id = $1::bigint and (status <> 'pending' or (coalesce(respond_by > now(), true) and ${CABE_MOVER})) and kind = 'appointment' and status in ('pending', 'change_proposed', 'confirmed') and coalesce(status_detail, '') = any(case when $6::boolean then array['', 'road'] else array[''] end) returning id::text`,
-    [x.id, x.ymd, x.m, x.tz, x.confirma === true, x.tarde === true]);
+    [x.id, x.ymd, x.m, x.tz, x.confirma === true, x.tarde === true, x.con ?? null]);
   if (!r.rows[0]) return false;
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [x.id, x.por.evento, x.por.actor, x.por.id, x.por.nota ? JSON.stringify(x.por.nota) : null]);
   return true;
 }
 
-/* false: la cita ya cambió, ya empezó o ya era de esa persona. La hora, la franja y los recordatorios siguen igual. */
-export async function cambiarPersona(c: Q, x: { id: string; a: string; por: Mover["por"] }): Promise<boolean> {
-  const r = await c.query(`update operations set member_id = $2::uuid, updated_at = now()
-      where id = $1::bigint and kind = 'appointment' and status = 'confirmed' and coalesce(status_detail, '') = '' and member_id is distinct from $2::uuid`, [x.id, x.a]);
+/* 24 dic (Belleza, pieza A) · La hora que propuso el negocio puede ser con otra persona (change_proposals.proposed.member). Al aceptarla, la cita pasa a esa persona, si sigue en el equipo, recibe
+   citas y esa hora la tiene libre; si no, no se mueve nada. Con la misma persona, o cuando la hora no viene de una propuesta del negocio, no hace nada. */
+async function conQuienSePropuso(c: Q, x: Mover): Promise<boolean> {
+  const p = (await c.query<{ a: string | null; puede: boolean }>(
+    `select q.a::text, coalesce(exists (select 1 from business_members m where m.id = q.a and m.business_id = o.business_id and m.status = 'active' and m.takes_bookings and m.leaving is null)
+            and not exists (select 1 from operations z where z.member_id = q.a and z.id <> o.id and z.kind = 'appointment' and z.status in ('pending', 'confirmed') and coalesce(z.status_detail, '') not in ('done', 'noshow')
+                              and z.scheduled_at < q.en + make_interval(mins => coalesce(o.duration_min, 30) + o.buffer_min) and z.scheduled_at + make_interval(mins => coalesce(z.duration_min, 30) + z.buffer_min) > q.en), false) as puede
+       from operations o
+       cross join lateral (select p.side, p.proposed, p.status, p.answered_at from change_proposals p where p.operation_id = o.id and p.kind = 'time' order by p.id desc limit 1) p
+       cross join lateral (select nullif(p.proposed->>'member', '')::uuid as a, (($2::date + make_interval(mins => $3::int)) at time zone $4) as en) q
+      where o.id = $1::bigint and p.side = 'business' and (p.status = 'open' or (p.status = 'accepted' and p.answered_at = now()))
+        and (p.proposed->>'ymd')::date = $2::date and (p.proposed->>'m')::int = $3::int and q.a is distinct from o.member_id`, [x.id, x.ymd, x.m, x.tz])).rows[0];
+  if (!p?.a) return true;
+  return p.puede && cambiarPersona(c, { id: x.id, a: p.a, por: { evento: "reassigned", actor: "system", id: null, nota: { es: "Cambió quien atiende, con la hora aceptada", en: "Who attends changed, with the accepted time" } }, conHora: true });
+}
+
+/* false: la cita ya cambió, ya empezó o ya era de esa persona. La hora, la franja y los recordatorios siguen igual. El cliente no la eligió: puede cancelar gratis hasta que empiece (details.pasada,
+   alCancelar), salvo que venga con una hora que él mismo aceptó o que se le propone (`conHora`). */
+export async function cambiarPersona(c: Q, x: { id: string; a: string; por: Mover["por"]; conHora?: boolean }): Promise<boolean> {
+  const r = await c.query(`update operations set member_id = $2::uuid, details = case when $3::boolean then details - 'pasada' else details || '{"pasada": true}' end, updated_at = now()
+      where id = $1::bigint and kind = 'appointment' and status in ('pending', 'change_proposed', 'confirmed') and coalesce(status_detail, '') = '' and member_id is distinct from $2::uuid`, [x.id, x.a, x.conHora === true]);
   if (!r.rowCount) return false;
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [x.id, x.por.evento, x.por.actor, x.por.id, x.por.nota ? JSON.stringify(x.por.nota) : null]);
   return true;
@@ -166,9 +195,9 @@ export const YA_HAY_PROPUESTA: Record<"business" | "customer", Bi> = {
 export const yaDijeron = (det: Record<string, unknown> | null | undefined): "si" | "no" | null => { const s = det?.sm as { si?: string; no?: string } | undefined; return s?.no ? "no" : s?.si ? "si" : null; };
 export type Salida = {
   puede: boolean;
-  // solicitud: nadie la confirmó · a_tiempo · tarde: dentro del plazo del negocio · confirmo_tarde: también dentro, pero el negocio la confirmó cuando ya corría · camino: el negocio ya va para allá · no_llego: pasó la franja y nadie llegó.
+  // solicitud: nadie la confirmó · a_tiempo · tarde: dentro del plazo del negocio · confirmo_tarde: también dentro, pero el negocio la confirmó cuando ya corría · pasada: también dentro, pero el negocio la pasó a otra persona del equipo · camino: el negocio ya va para allá · no_llego: pasó la franja y nadie llegó.
   // lic_vencida (H-3): venció la licencia de ese servicio (la marca lib/cita-licencia.ts) y la visita no ha empezado: cancelar no cuesta y vuelve todo, aunque sea tarde o vayan en camino; así se lo dice el aviso.
-  razon: "solicitud" | "a_tiempo" | "confirmo_tarde" | "tarde" | "camino" | "no_llego" | "lic_vencida";
+  razon: "solicitud" | "a_tiempo" | "confirmo_tarde" | "pasada" | "tarde" | "camino" | "no_llego" | "lic_vencida";
   vuelve: number;   // de lo cobrado, lo que se devuelve
   queda: number;    // de lo cobrado, lo que se queda el negocio
   retenido: number; // lo retenido sin cobrar, que se suelta
@@ -176,7 +205,7 @@ export type Salida = {
 type ParaSalir = { status: string; detail: string | null; det: Record<string, unknown>; mins_to: number; cxh: number; conf_tarde: boolean; fin: number; nl_min: number; ido: boolean; dep: number; pay: string | null; amount: number | null; refunded: number | null };
 export function alCancelar(o: ParaSalir): Salida {
   const conf = o.status === "confirmed", d = o.detail ?? "", road = conf && d === "road";
-  const razon = !conf ? "solicitud" : o.ido ? "a_tiempo" /* Decisión DE · si el negocio ya no da servicio, todo vuelve */ : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : conf && (!d || road) && o.det.lic_vencida ? "lic_vencida" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : o.conf_tarde && o.mins_to > 0 ? "confirmo_tarde" : "tarde"; // pasada la hora ya no: no presentarse sigue costando lo mismo
+  const razon = !conf ? "solicitud" : o.ido ? "a_tiempo" /* Decisión DE · si el negocio ya no da servicio, todo vuelve */ : bellDom(o.det) && !d && o.fin >= o.nl_min ? "no_llego" : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : conf && (!d || road) && o.det.lic_vencida ? "lic_vencida" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : o.conf_tarde && o.mins_to > 0 ? "confirmo_tarde" : o.det?.pasada === true && o.mins_to > 0 ? "pasada" : "tarde"; // pasada la hora ya no: no presentarse sigue costando lo mismo
   const cobrado = o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
   const pierde = (razon === "tarde" || razon === "camino") && o.dep > 0 && cobrado > 0;
   // Profesionales: pasada la hora ya no se cancela; la oficina marca qué pasó, y si no atendió, está la Ayuda.
@@ -185,7 +214,7 @@ export function alCancelar(o: ParaSalir): Salida {
 }
 /* «No llegó» del cliente, para la pantalla: null si no aplica (no es a domicilio, no está confirmada, ya llegaron, o el negocio ya no da servicio: ahí cancelar devuelve todo). */
 export const noLlegoVista = (o: ParaSalir & { nl_h: string }): { puede: boolean; desde: string } | null =>
-  (!o.ido && aDom(o.det) && o.status === "confirmed" && ["", "road"].includes(o.detail ?? "") && !yaDijeron(o.det) ? { puede: o.fin >= o.nl_min, desde: o.nl_h } : null);
+  (!o.ido && vaAlCliente(o.det) && o.status === "confirmed" && ["", "road"].includes(o.detail ?? "") && !yaDijeron(o.det) ? { puede: o.fin >= o.nl_min, desde: o.nl_h } : null);
 
 /* ── Lo que se debe ── */
 /* Dentro de la transacción que cancela, con la cita bloqueada: si la razón devuelve el depósito, queda escrito (devolucion-sola › seDebe) con la llave de su única devolución. Lo que se perdió
@@ -229,7 +258,7 @@ const ESPERA_RESPUESTA = `exists (select 1 from change_proposals cp where cp.ope
 async function avisarEspera(a: Avisos, numero: string | null) {
   const L = (await db().query<{ number: string }>(
     `update operations o set details = o.details || jsonb_build_object('espera', now()), updated_at = now() from cities c
-      where c.id = o.city_id and o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') = '' and not (o.details ? 'espera') and ${DOM_SQL} and ($1::text is null or o.number = $1)
+      where c.id = o.city_id and o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') = '' and not (o.details ? 'espera') and ${VA_SQL} and ($1::text is null or o.number = $1)
         and not (coalesce(o.details->>'plan', '') <> '' and negocio_se_fue(o.business_id)) and o.scheduled_at > now() - interval '3 days' and o.scheduled_at < now() and ${FIN_SQL} <= now() - make_interval(mins => ${ESPERA_MIN}) and ${FIN_SQL} > now() - interval '24 hours' and not ${ESPERA_RESPUESTA}
       returning o.number`, [numero])).rows;
   for (const x of L) await a.negocio(x.number, "biz_cita_espera");

@@ -18,6 +18,8 @@ resultado del banco); Negocio 360° › Dinero; Panel › **Cobros** (aviso y et
 | Caso | Qué pasa |
 |---|---|
 | Llega una disputa | Caso en la cola (prioridad alta), aviso al dueño, el cobro sale «en disputa». |
+| El cobro es de una cita | El aviso dice «la cita #…» y la abre. En lo delicado (salud, iglesias, asuntos legales y parecidos) no lleva número ni monto. |
+| La cita es de una silla rentada | El aviso y el resultado le llegan a quien renta la silla, que es quien tiene ese dinero. Al dueño del local no. |
 | Respondida | «El banco revisa». Ya no se puede volver a responder. |
 | El banco da la razón al negocio | DISPUTA GANADA; el dinero se queda. Aviso al dueño. |
 | El banco da la razón al cliente / se acepta | DISPUTA PERDIDA o ACEPTADA; el dinero vuelve al cliente. |
@@ -69,6 +71,8 @@ already paid it is deducted once from the next payout (or reversed after 14 days
 | Case | What happens |
 |---|---|
 | A dispute arrives | Case in the queue (high priority), notice to the owner, the charge shows «in dispute». |
+| The charge is for a booking | The notice says “booking #…” and opens it. For sensitive matters (health, churches, legal and similar) it carries no number or amount. |
+| The booking belongs to a rented chair | The notice and the result go to whoever rents the chair, who has that money. The shop owner does not get them. |
 | Responded | «Bank reviewing». It can no longer be responded to again. |
 | The bank sides with the business | DISPUTE WON; the money stays. Notice to the owner. |
 | The bank sides with the customer / it is accepted | DISPUTE LOST or ACCEPTED; the money goes back to the customer. |

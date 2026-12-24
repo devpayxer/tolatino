@@ -7,7 +7,7 @@ import { readdirSync } from "node:fs";
 export const NOMBRE = "ningunaSalidaSoloAvisa";
 const L = "apps/web/lib/", P = `${L}encendido-pendiente.ts`, D = `${L}devolucion-sola.ts`, F = `${L}citas-flujo.ts`, A = "apps/web/app/admin/acciones-catalogo.ts";
 // Cuántas quedaban el 24 dic. Bajar: aquí y en la lista. Subir: no.
-const TOPE = { mercado: 7, apartados: 6, layaway: 1, encargos: 1, "encargo-no-entregado": 1, "noche-reservas": 4, "fiestas-reservas": 5, inscripciones: 3, viajes: 3 };
+const TOPE = { mercado: 6, apartados: 6, layaway: 1, encargos: 1, "encargo-no-entregado": 1, "noche-reservas": 4, "fiestas-reservas": 5, inscripciones: 3, viajes: 3 };
 export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   const mal = (f, m) => falla(NOMBRE, f, 0, m), pide = (f, t, x, m) => { if (!t.includes(x)) mal(f, m); };
   const lista = new Map([...sinComent(P).matchAll(/\{ archivo: "([\w-]+)", dueno: "[^"]+", categorias: \[("NEG-[A-Z]+"(?:, "NEG-[A-Z]+")*)\], salidas: (\d+) \}/g)].map((m) => [m[1], Number(m[3])]));

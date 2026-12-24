@@ -303,9 +303,14 @@ export async function reponerVisita(c: PoolClient, opId: string, motivo: MotivoR
   let n: string | null = null, dia: string | null = null;
   if (s?.st === "active") {
     const E = await diasEspeciales(c, s.biz, s.hoy, 90);
+    // Los días de la semana que abre (sin horario puesto, todos).
+    const semana = (await c.query<{ d: number; on: boolean }>(`select weekday as d, open as on from business_hours where business_id = $1 and module = ''`, [s.biz])).rows;
+    const abre = (f: string) => !semana.length || semana.some((w) => w.on && w.d === new Date(`${f}T12:00:00Z`).getUTCDay());
+    let f0 = addD(v.ymd, 7);
+    for (let j = 0; j < 6 && !abre(f0); j++) f0 = addD(f0, 1);
     // El primer día que sirve, de semana en semana: ya por venir, abierto y sin otra visita del plan (ni la que toca, aunque todavía no esté puesta).
-    for (let k = 0, f = addD(v.ymd, 7); k < 8 && !n; k++, f = addD(f, 7)) {
-      if (f <= s.hoy || f === s.next || cerradoElDia(E, f)) continue;
+    for (let k = 0, f = f0; k < 8 && !n; k++, f = addD(f, 7)) {
+      if (f <= s.hoy || f === s.next || !abre(f) || cerradoElDia(E, f)) continue;
       // Decisión DE · Si el negocio o la persona ya no reciben nada nuevo, la base no deja crear otra: cancelar nunca se frena por eso.
       await c.query("savepoint reponer_visita");
       try { n = await crearVisita(c, plan, f, ENTORNO, { numero: v.numero, por, de: v.de ?? v.ymd }); dia = f; await c.query("release savepoint reponer_visita"); }
@@ -986,7 +991,7 @@ async function visitaDelCobro(c: PoolClient, pid: string): Promise<DelCobro | nu
     `with s as (select s.id, s.operation_id as op, s.next_charge_on as cobro, s.business_id as biz, s.city_id as city, s.user_id as uid, o.number as num, ci.timezone as tz
                   from payments x join plan_subscriptions s on s.operation_id = x.operation_id join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id where x.id = $1::bigint and x.kind = 'plan')
      select p.id::text as pid, s.id::text as sub, s.num as plan, s.uid::text as uid, cobro_queda(p.id) as monto, p.desde::text as desde, s.biz, s.city, coalesce(v.hecha, false) as hecha, coalesce(v.en_curso, false) as en_curso, coalesce(v.duda, false) as duda, v.vivas,
-            cobro_en_disputa(p.id) as disputa,
+            cobro_en_disputa(p.id) as disputa, -- S-98 · lo que el banco ya devolvió no se cuenta (cobro_queda)
             not exists (select 1 from ${COBROS_DEL_PLAN} z where (z.seq, z.id) > (p.seq, p.id)) as ultimo
        from s join lateral ${COBROS_DEL_PLAN} p on p.id = $1::bigint
        left join lateral (select min(z.desde) as dia from ${COBROS_DEL_PLAN} z where z.desde > p.desde) sig on true
@@ -1000,8 +1005,9 @@ async function visitaDelCobro(c: PoolClient, pid: string): Promise<DelCobro | nu
 /* La llave de lo que vuelve por ese cobro: una sola, la pida quien la pida. */
 const llaveVisita = (x: { sub: string; pid: string }) => `plan-cx-${x.sub}-${x.pid}`;
 /* Decisión DE · Al cancelar con el negocio ido: el último cobro aplicado del plan si pagó una visita que no se dio (la próxima cae antes del próximo cobro). También la pagada que sigue en pie después de saltar o pausar el mes siguiente (HOG-6): ahí la próxima ya no cae antes del próximo cobro. Con el negocio
-   vivo, null: cancelar es como siempre. revisar: hay una visita cuya hora ya pasó y nadie cerró: no se sabe si se dio y lo decide el equipo. Con una disputa abierta no sale sola: la ve el equipo (S-98). */
-async function visitaSinDar(c: PoolClient, subId: string, previo = false): Promise<{ pid: string; monto: number; biz: string; city: string; revisar: boolean; disputa: boolean; desde: string } | null> {
+   vivo, null: cancelar es como siempre. revisar: hay una visita cuya hora ya pasó y nadie cerró: no se sabe si se dio y lo decide el equipo. Con una disputa abierta no sale sola: la ve el equipo
+   (S-98); lo que el banco ya devolvió no se cuenta. */
+async function visitaSinDar(c: PoolClient, subId: string, previo = false): Promise<{ pid: string; monto: number; biz: string; city: string; revisar: boolean; desde: string; disputa: boolean } | null> {
   const p = (await c.query<{ pid: string }>(
     `with s as (select s.id, s.operation_id as op, ci.timezone as tz from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id
                  where s.id = $1::bigint and s.charges_ok > 0 and (s.next_visit_on < s.next_charge_on or exists (select 1 from operations w where w.kind = 'appointment' and w.details->>'plan' = o.number and w.status = 'confirmed' and (w.details ? 'repone' or (w.scheduled_at at time zone ci.timezone)::date < s.next_charge_on)))

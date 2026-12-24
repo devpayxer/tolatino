@@ -95,7 +95,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
   const [todos, setTodos] = useState(false), tope = f.pro ? 4 : f.cat === "NEG-DEALER" ? TOPE_CARROS_FREE : f.cat === "NEG-INMUEBLE" ? TOPE_PROP_FREE : todos ? Infinity : f.itemsFree;
   const verTodos = (v: { total: number }) => (f.pro ? () => setTab("svc") : v.total > tope && !FREE_CORTA(f.cat) ? () => setTodos(true) : undefined);
   // Servicios y citas (Belleza): pestaña en Pro, lista en el Resumen, columna en escritorio, la hoja y la barra.
-  const sv = useSvc(svc, es, silla?.miembro ?? null, tope);
+  const sv = useSvc(svc, es, silla?.miembro ?? null, f.mensajes, tope);
   // Servicios de Auto y Hogar (Fase 4 · 4b): la misma pestaña, la hoja con Tu vehículo o Tu casa.
   const ov = useOficio(ofi ?? null, es, sesion, tienda && (tienda.L.length || tienda.V.length) ? () => setTab("shop") : undefined, !!tienda?.V.some((x) => x.size), tope);
   // Doctores (Fase 4 · 4i): la misma pestaña con «Tu seguro» y el precio según el seguro de la persona.

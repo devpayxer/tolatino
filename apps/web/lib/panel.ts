@@ -1,5 +1,6 @@
 import "server-only";
 import { faltaParaRecibir } from "./recibe-citas";
+import { DOMICILIO_LISTO } from "./lugar-auto";
 import { moduloPrecio, sugerirPrecio } from "./precio-nivel";
 import { vendeAlcohol } from "./admin-alcohol-comun";
 import { estadoDeKind } from "./estados";
@@ -19,6 +20,7 @@ import { estado } from "./tarjeta";
 import { licenciasPanel, licenciasEquipo } from "./licencias";
 import { tieneVideoAprobado, videoPanel } from "@/lib/video-negocio";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
+import { CITA_POR_DELANTE, LE_QUEDA_VIVO, TIPOS_VIVOS } from "./lo-vivo";
 
 /* Panel del negocio: quién entra. El servidor decide en cada lectura y cada cambio: la persona tiene que ser miembro
    activo del negocio (dueño, o equipo con acceso a esa parte del panel). Nunca se confía en lo que diga la pantalla. */
@@ -53,7 +55,7 @@ export async function primeraSeccion(acc: Acceso): Promise<string> {
   const p = acc.partes;
   if (puedeParte(p, "page")) return "";
   const b = (await db().query<{ vende: boolean; evt: boolean; dlv: boolean }>(
-    `select b.modules_on && $2::text[] as vende, coalesce(c.allowed_modules ? 'eventos', false) as evt,
+    `select b.modules_on && $2::text[] or ${LE_QUEDA_VIVO("b")} as vende, coalesce(c.allowed_modules ? 'eventos', false) as evt,
             (b.category_id in ('NEG-FOOD', 'NEG-MERC') and 'pedidos' = any(b.modules_on)) as dlv
        from (select z.id, z.category_id, z.modules_on || case when exists (select 1 from reservation_settings q join business_stats_cache st on st.business_id = q.business_id and st.plan = 'pro' where q.business_id = z.id and q.queue_on) then '{rsv}'::text[] else '{}' end as modules_on from businesses z) b /* C-11a: la fila de hoy también se lleva en Hoy */ left join categories c on c.id = b.category_id where b.id = $1`, [acc.negocio.id, VENDE])).rows[0];
   if (puedeParte(p, "ord") && b?.vende) return "/hoy";
@@ -103,6 +105,7 @@ export type Persona = {
   id: string; kind: "owner" | "staff" | "renter"; st: "ok" | "inv" | "req" | "gone"; name: string; role: Bi | null; photo: string | null; langs: string[];
   sp: Bi[]; bio: Bi | null; wk: ([number, number] | null)[] | null; same: boolean; show: boolean; since: number | null; phone: string;
   invitedAt: string | null; expires: string | null; sends: number; msg: Bi | null; hidden: string | null; me: boolean;
+  sale?: number | null; // Belleza pieza A · quitada y saliendo: las citas que le faltan (lib/equipo-salida.ts); null: no está saliendo
 };
 
 /* Todo lo que el panel necesita del negocio, calculado en el servidor (fuerza, prueba, estado, cifras). Consultas
@@ -119,7 +122,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   if (!acc.soloVer) await (await import("./suscripcion")).procesar(id).catch(() => undefined);
   const b = (await db().query<{
     id: string; name: string; cat: string; city: string; ciudad: string; ciudad_on: boolean; status: string; plan: string; verified: boolean; review_count: number;
-    attrs: Record<string, any>; items: number; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; from_home: boolean; mods: string[]; evt_aplica: boolean; pausa_cot: string | null; pausa_staff: string | null;
+    attrs: Record<string, any>; vivo: string[]; items: number; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; dom_falta: boolean; from_home: boolean; mods: string[]; evt_aplica: boolean; pausa_cot: string | null; pausa_staff: string | null;
     email_ok: boolean; owner: string | null; tz: string; dow: number; hm: string; hoy: string; hora: number; open: boolean; closed_today: boolean; created: string;
     status_reason: string | null; causa: string | null; temp_until: string | null; temp_reason: string | null; admin_edits: Record<string, unknown>; phone: string | null; owner_phone: string | null;
     email: string | null; sello: string | null; sello_note: string | null; reclamo_aviso: string | null; sub_until: string | null; sub_days: number | null; sub_used: boolean;
@@ -130,7 +133,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
             -- C-018 · El promedio de lo que vende (módulo principal, solo lo visible) para sugerir su nivel de precio (lib/precio-nivel.ts); solo con «Tu página» ($2).
             case when $2::boolean then (select round(avg(i.price_cents))::int from items i where i.business_id = b.id and i.module = (case when b.category_id = 'NEG-FOOD' then 'menu' when b.category_id in ('NEG-TIENDA', 'NEG-MERC') then 'shop' else 'svc' end)
                 and i.removed_at is null and i.sell and i.status = 'live' and i.price_cents > 0) end as precio_prom,
-            b.operation as op, b.works_from_home as from_home, b.modules_on as mods,
+            b.operation as op, (b.category_id = 'NEG-BELL' and b.operation in ('casa', 'ambos') and not ${DOMICILIO_LISTO("b")}) as dom_falta, b.works_from_home as from_home, b.modules_on as mods, ${TIPOS_VIVOS("b")} as vivo,
             b.modules_off->'cot'->>'reason' as pausa_cot, b.modules_off->'staff'->>'reason' as pausa_staff,
             coalesce((select cc.allowed_modules ? 'eventos' from categories cc where cc.id = b.category_id), false) as evt_aplica,
             coalesce(u.email_verified, false) as email_ok, u.first_name as owner, c.timezone as tz,
@@ -166,9 +169,10 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     !pag ? nada : db().query<{
       id: string; user_id: string | null; kind: Persona["kind"]; status: string; display_name: string; role: Bi | null; photo_url: string | null; languages: string[];
       specialties: Bi[]; bio: Bi | null; weekly_schedule: ([number, number] | null)[] | null; same_as_business_hours: boolean; show_on_page: boolean;
-      since_year: number | null; phone: string | null; invited_at: string | null; invite_expires_at: string | null; invite_sends: number; join_message: Bi | null; hidden_reason: string | null; hidden_cause: string | null; hidden: boolean;
+      since_year: number | null; phone: string | null; invited_at: string | null; invite_expires_at: string | null; invite_sends: number; join_message: Bi | null; hidden_reason: string | null; hidden_cause: string | null; hidden: boolean; sale: number | null;
     }>(`select id, user_id, kind, status, display_name, role, photo_url, languages, specialties, bio, weekly_schedule, same_as_business_hours, show_on_page,
-               since_year, phone, invited_at, invite_expires_at, invite_sends, join_message, hidden_reason, hidden_cause, hidden_by_admin is not null as hidden
+               since_year, phone, invited_at, invite_expires_at, invite_sends, join_message, hidden_reason, hidden_cause, hidden_by_admin is not null as hidden,
+               case when leaving is not null and status = 'active' then (select count(*)::int from operations o where o.member_id = business_members.id and o.kind = 'appointment' and ${CITA_POR_DELANTE}) end as sale
           from business_members where business_id = $1 and (status <> 'removed' or hidden_by_admin is not null)
          order by (kind = 'owner') desc, sort, invited_at nulls first, id`, [id]),
     !pag && !ord ? nada : db().query<{ v7: number; vhoy: number; vprueba: number; c7: number; cprueba: number }>(
@@ -194,12 +198,12 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
 
   const pro = b.plan === "pro", c = cfg(b.cat), itemsW = (c.items ?? ["servicios", "services"]) as [string, string];
   const items = b.items; // E-1, CA-2a · SERVICIOS_CONTADOS (lib/visible-publico.ts): una categoría con catalog_on y filas cuenta las visibles con precio; lo demás, el JSON
-  const sells = b.mods.some((m) => VENDE.includes(m));
+  const sells = b.mods.some((m) => VENDE.includes(m)) || b.vivo.length > 0; // regla 6: con algo vivo, Hoy y Clientes siguen aunque el módulo esté apagado
   const equipo: Persona[] = miembros.rows.map((m) => ({
     id: m.id, kind: m.kind, st: m.status === "active" ? "ok" : m.status === "invited" ? "inv" : m.status === "requested" ? "req" : "gone",
     name: m.display_name, role: m.role, photo: m.photo_url, langs: m.languages, sp: m.specialties ?? [], bio: m.bio, wk: m.weekly_schedule, same: m.same_as_business_hours,
     show: m.show_on_page, since: m.since_year, phone: telefonoBonito(m.phone), invitedAt: m.invited_at, expires: m.invite_expires_at, sends: m.invite_sends,
-    msg: m.join_message, hidden: m.hidden ? motivoParaNegocio("persona", m.hidden_reason ?? "", m.hidden_cause, lang) : null, me: m.user_id === acc.yo.id,
+    msg: m.join_message, hidden: m.hidden ? motivoParaNegocio("persona", m.hidden_reason ?? "", m.hidden_cause, lang) : null, me: m.user_id === acc.yo.id, sale: m.sale,
   }));
   const okEquipo = equipo.filter((p) => p.st === "ok" && p.kind !== "owner");
   // PERM · «Se duerme» (Cobros y plan) solo necesita cuántos del equipo hay, no quiénes: sin «Tu página», el número y nada más.
@@ -265,12 +269,12 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // 9n-23 · Vista del equipo (solo lectura): el aviso arriba, «Guardar» apagado y la dirección leída aquí (la pantalla de Dirección y mapa la pide
     // con una acción que exige ser miembro del negocio).
     soloVer: !!acc.soloVer, dirEquipo: acc.soloVer ? await (await import("./direccion-negocio")).direccionNegocio(id) : null,
-    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells: sells || (pro && !!fila.rows[0]?.fila), mods: b.mods, evtAplica: b.evt_aplica, compaCaso,   // Seguridad · S-36 · El Compa no contesta sus Mensajes: el panel no lo ofrece
+    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells: sells || (pro && !!fila.rows[0]?.fila), vivo: b.vivo, mods: b.mods, evtAplica: b.evt_aplica, compaCaso,   // Seguridad · S-36 · El Compa no contesta sus Mensajes: el panel no lo ofrece
     // IV (POR-7) · Si puede cobrar algo en la app, qué cobra, si su cuenta ya cobra y si quien mira maneja Cobros. De aquí salen la pestaña «Cobros con tarjeta»,
     // «Lo que falta» de Hoy y «esperando tu cuenta de cobro» donde se pone un depósito. Solo un sí o no: ni la cuenta ni el banco viajan.
     cobro: await cobroDelPanel(id, b.cat, b.mods, pro, pay && !acc.soloVer),
     // 9n · Cotizaciones y Staff en pausa de To’Latino (el motivo que ve el dueño; null = no están en pausa; el motivo siempre se escribe).
-    pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, itemsW, items,
+    pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, domFalta: b.dom_falta, itemsW, items, // domFalta (BEL-4): Belleza a domicilio sin su radio o su punto: no recibe reservas a domicilio en línea
     st: { open: st.open, text: st.text, closedToday: b.closed_today },
     // Lo que hizo To'Latino (triángulo): el dueño siempre ve qué pasó y por qué.
     adm: { status: b.status, reason: motivoParaNegocio("pagina", b.status_reason, b.causa, lang), tempUntil: b.temp_until, tempReason: b.temp_reason, nombre: !!b.admin_edits?.name, about: !!b.admin_edits?.about, fotos: quitadas.map((x) => x.note ?? ""), reclamo: acc.kind === "owner" && b.reclamo_aviso ? b.reclamo_aviso : null },

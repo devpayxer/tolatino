@@ -6,15 +6,15 @@ const R = ENT.RAIZ, G = 'moverHoraUnaPuerta', L = 'apps/web/lib/', S = L + 'cita
 const MANO = 'cambia la hora de una cita a mano', SOLA = 'los caminos que cambian la hora usan moverHora';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [F, 'const libre = await sigueLibre(c, o, p.ymd, p.m);', "const libre = await sigueLibre(c, o, p.ymd, p.m); await c.query(`update operations set status = 'confirmed', scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4 where id = $1::bigint`, [o.id, p.ymd, p.m, o.tz]);", MANO], // la línea del fallo real
+  [F, 'const libre = await sigueLibre(c, o, p.ymd, p.m, con);', "const libre = await sigueLibre(c, o, p.ymd, p.m, con); await c.query(`update operations set status = 'confirmed', scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4 where id = $1::bigint`, [o.id, p.ymd, p.m, o.tz]);", MANO], // la línea del fallo real
   [L + 'reservas.ts', 'update operations set scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4, party_size = $5, details = details || $6::', "update operations set scheduled_at = (case when kind = 'appointment' then null end), party_size = $5, details = details || $6::", MANO],
-  [S, "(${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera' - 'sm'", "details - 'rec24' - 'rec2' - 'late' - 'espera' - 'sm'", 'con la hora se mueve la franja'],
-  [S, "(${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera' - 'sm'", '(${WIN_CON})', 'con la hora se mueve la franja'],
+  [S, "(${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera' - 'plazoAntes' - 'sm'", "details - 'rec24' - 'rec2' - 'late' - 'espera' - 'plazoAntes' - 'sm'", 'con la hora se mueve la franja'],
+  [S, "(${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera' - 'plazoAntes' - 'sm'", '(${WIN_CON})', 'con la hora se mueve la franja'],
   [S, "and status in ('pending', 'change_proposed', 'confirmed') and coalesce(status_detail, '') = any(case when $6::boolean then array['', 'road'] else array[''] end) returning", 'returning', 'solo mueve una cita viva'],
   [S, "array['', 'road'] else array['']", "array['', 'road'] else array['', 'road']", 'solo mueve una cita viva'],
   [F, 'confirma: true, tarde, por:', 'confirma: true, tarde: true, por:', 'solo con el sí del cliente'],
-  [F, 'tz: o.tz, por: { evento: "change_accepted"', 'tz: o.tz, tarde: true, por: { evento: "change_accepted"', 'solo con el sí del cliente'],
-  [S, " - 'espera' - 'sm'", " - 'espera'", 'lo que se le preguntó'],
+  [F, 'tz: o.tz, con, por: { evento: "change_accepted"', 'tz: o.tz, con, tarde: true, por: { evento: "change_accepted"', 'solo con el sí del cliente'],
+  [S, " - 'espera' - 'plazoAntes' - 'sm'", " - 'espera' - 'plazoAntes'", 'lo que se le preguntó'],
   [S, 'set scheduled_at = ${at}, late_notice_at = null, details', 'set scheduled_at = ${at}, late_notice_at = null, total_cents = 0, details', 'nunca toca el dinero'],
   [C, 'const movida = await moverHora(c,', 'const movida = await otraCosa(c,', SOLA],
   [V, 'if (!(await moverHora(c,', 'if (!(await otraCosa(c,', SOLA],

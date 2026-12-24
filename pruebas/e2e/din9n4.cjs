@@ -467,7 +467,7 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       const T = telLibre(); sql(`insert into users (phone, first_name, last_name, home_city_id, lang, is_test) values ('+1${T}', 'Pía', 'Nueve', 'hzl', 'es', true)`);
       const H = 'plomeria-rodriguez', CP = 'C-' + sql(`select nextval('operations_appt_seq')`);
       sql(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
-           select '${CP}', 'appointment', 'hzl', '${H}', ${U(T)}, (select id from business_members where business_id = '${H}' and kind = 'owner'), 'confirmed', date_trunc('hour', now()) + interval '20 hours', 120, 0,
+           select '${CP}', 'appointment', 'hzl', '${H}', ${U(T)}, (select id from business_members where business_id = '${H}' and kind = 'owner'), 'confirmed', greatest(date_trunc('hour', now()) + interval '20 hours', date_trunc('day', now() at time zone 'America/New_York' + interval '1 day') at time zone 'America/New_York'), 120, 0,
                   jsonb_build_object('rubro', 'hogar', 'k', 'plan', 'plan', 'P-9n4', 'sms', true, 'svc', jsonb_build_object('es', 'Mantenimiento', 'en', 'Maintenance')), 0, 0, 0, 'app', now() - interval '1 hour', now() - interval '1 hour', gen_random_uuid(), true`);
       devolver.push(() => sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number = '${CP}' and status = 'confirmed'`));
       ok(await hasta(() => sql(`select count(*) from notifications where tpl = 'plan_visita' and ref_id = '${CP}'`), '1') === '1', 'la visita de $0 del plan: «Mañana es tu visita» (24 h antes)');

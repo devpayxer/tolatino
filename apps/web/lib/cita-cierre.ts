@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { CAPTURA_TERMINAL, cobrarOperacion } from "./cobros";
+import { cfgSql } from "./config";
 import { txAuditada, type AlGuardar } from "./db";
 import { usd } from "./dinero-comun";
 import { esComoPago, type ComoPago } from "./pago-local";
@@ -31,9 +32,31 @@ export async function cerrarCita(c: PoolClient, opId: string, final: number | nu
      update operations o set status = 'done', status_detail = 'done', done_at = now(), updated_at = now(),
             (total_cents, tax_cents) = (case when x.oficio then t.total when x.puso then $2::int else o.total_cents end, case when x.oficio then t.tax else o.tax_cents end),
             details = case when (x.oficio or x.puso) and o.details->>'desde' = 'true' then jsonb_set(o.details, '{desde}', 'false'::jsonb) else o.details end
-                      || case when x.dev > 0 then jsonb_build_object('depDev', x.dev) else '{}'::jsonb end
+                      || case when x.dev > 0 then jsonb_build_object('depDev', x.dev) else '{}'::jsonb end || case when x.puso then '{"fin": true}'::jsonb else '{}'::jsonb end
        from x cross join lateral cita_total_final(x.id) t where o.id = x.id and o.kind = 'appointment' and o.status = 'confirmed'`, [opId, final]);
   return r.rowCount === 1;
+}
+
+/* 24 dic (cierre de Belleza) · El precio final que puso el negocio (details.fin) se corrige durante cita_final_corrige_h después de cerrar. Con alias o = operations. */
+export const CORRIGE_HASTA = `(o.done_at + make_interval(hours => ${cfgSql("cita_final_corrige_h")}))`;
+export const CORRIGE_SQL = `coalesce(o.kind = 'appointment' and o.status = 'done' and o.status_detail = 'done' and o.details->>'fin' = 'true' and ${CORRIGE_HASTA} > now(), false)`;
+/* Con la cita bloqueada. No mueve dinero: lo que pasó por la app no cambia y nunca baja del depósito. Con una ayuda abierta o una rebaja acordada solo puede bajar: subirlo sería contestarle cobrándole más.
+   `visto` es el precio que veía quien corrige: si otra persona ya lo cambió, no se pisa. */
+export async function corregirFinal(c: PoolClient, opId: string, final: unknown, visto: unknown): Promise<{ ok: true; antes: number; ahora: number } | { ok: false; msg: Bi }> {
+  const x = (await c.query<{ total: number; dep: number; ayuda: boolean; puede: boolean }>(
+    `select o.total_cents as total, coalesce((select sum(p.amount_cents)::int from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0) as dep,
+            exists (select 1 from help_requests h where h.operation_id = o.id) as ayuda, ${CORRIGE_SQL} as puede from operations o where o.id = $1::bigint for update of o`, [opId])).rows[0];
+  const mal = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
+  if (!x?.puede) return mal("Ya no se puede corregir el precio de esta cita.", "The price of this booking can no longer be corrected.");
+  if (visto !== x.total) return mal(`El precio de esta cita ya cambió: ahora dice ${usd(x.total)}. Míralo antes de corregirlo.`, `The price of this booking already changed: it now says ${usd(x.total)}. Check it before correcting.`);
+  if (final == null) return mal("Escribe el precio final.", "Write the final price.");
+  const m = finalMalo(final, x.dep);
+  if (m) return { ok: false, msg: m };
+  const ahora = final as number;
+  if (ahora === x.total) return mal("Es el mismo precio.", "It is the same price.");
+  if (ahora > x.total && x.ayuda) return mal("El cliente pidió ayuda con esta cita: el precio ya no puede subir. Sí puedes bajarlo.", "The client asked for help with this booking: the price can no longer go up. You can lower it.");
+  await c.query(`update operations set total_cents = $2::int, updated_at = now() where id = $1::bigint`, [opId, ahora]);
+  return { ok: true, antes: x.total, ahora };
 }
 
 /* 22 dic (salidas) · El depósito que sigue retenido porque su cobro falló al confirmar. Al cerrar, la cuenta solo descuenta lo cobrado: si se cierra antes de que el barrido lo cobre, el
