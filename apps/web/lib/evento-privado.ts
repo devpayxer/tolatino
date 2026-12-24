@@ -1,5 +1,6 @@
 import { notaLinea } from "./nota-linea";
-import { VE_LA_CASA } from "./lugar-pedido";
+import { VE_LA_CASA, VE_LA_NOTA_FECHA } from "./lugar-pedido";
+import { soloLectura } from "./vista-equipo";
 import "server-only";
 import { type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
@@ -780,10 +781,12 @@ export async function evpPanel(negocio: string, numero: string): Promise<EvpPane
     valores("evp_propuesta_h", "evp_cancelar_h"),
   ]);
   const d = o.det as Record<string, unknown>, acuerdo = acuerdoDe(Q);
+  // La nota y lo que escribió al pedir un cambio: solo mientras el restaurante lo necesita (lib/lugar-pedido.ts); en la vista del equipo, nunca.
+  const lee = !soloLectura() && !!(await qAcceso({ negocio }, `select 1 from operations o where o.id = $1::bigint and o.kind = 'private_event' and ${VE_LA_NOTA_FECHA("o")}`, [o.id])).rowCount;
   return {
     numero, st: o.status, detail: o.detail, who: o.cliente ?? "Cliente",
-    pedido: { occ: String(d.occ ?? ""), personas: o.p, area: String(d.area ?? "salon"), ymd: o.ymd, m: o.m, horas: Number(d.horas ?? Math.round(o.dur / 60)), menu: menuDe(d), bud: String(d.bud ?? ""), ext: extrasDe(d), nota: o.nota },
-    ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, resp: null, pasada: o.past, quotes: Q, acuerdo, asks: A.rows,
+    pedido: { occ: String(d.occ ?? ""), personas: o.p, area: String(d.area ?? "salon"), ymd: o.ymd, m: o.m, horas: Number(d.horas ?? Math.round(o.dur / 60)), menu: menuDe(d), bud: String(d.bud ?? ""), ext: extrasDe(d), nota: lee ? o.nota : null },
+    ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, resp: null, pasada: o.past, quotes: Q, acuerdo, asks: lee ? A.rows : A.rows.map((z) => ({ ...z, nota: "" })),
     pago: { st: o.pst, monto: o.amount ?? 0, devuelto: o.refunded ?? 0, comision: P.rows[0]?.fee ?? 0 }, taxBp: T.rows[0]?.bp ?? 0, aj, hilo: H.rows[0]?.id ?? null, eventos: E.rows,
     motivoNo: (d.motivoNo as string | undefined) ?? null, motivoNeg: (d.motivoNeg as string | undefined) ?? null, perdio: !!d.perdio, cancelH: acuerdo?.cancelH ?? cfg.evp_cancelar_h, hLeft: o.h_left,
     cfg: { propuestaH: cfg.evp_propuesta_h, cancelarH: cfg.evp_cancelar_h },

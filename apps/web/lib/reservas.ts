@@ -1,5 +1,6 @@
 import { notaLinea } from "./nota-linea";
-import { VE_LA_CASA_MESA } from "./lugar-pedido";
+import { VE_LA_CASA_MESA, VE_LA_NOTA_FECHA } from "./lugar-pedido";
+import { qAcceso } from "./acceso-db";
 import "server-only";
 import { soloLectura } from "./vista-equipo";
 import { diasEspeciales, diasEspecialesVarios, horasDelDia, type DiasEsp } from "./dias-especiales";
@@ -409,21 +410,18 @@ export async function vencerMesas(f: { negocio?: string; userId?: string; numero
   // una solicitud sin respuesta solo vencía (y avisaba) cuando alguien abría una página del restaurante o del cliente.
   const W = w.length ? w.join(" and ") : "true", WO = w.length ? w.map((z) => `o.${z}`).join(" and ") : "true";
   const cond = `((status = 'pending' and respond_by <= now()) or (status = 'change_proposed' and exists (select 1 from change_proposals p where p.operation_id = operations.id and p.side = 'business' and p.status = 'open' and p.created_at < now() - interval '15 minutes')))`;
-  // Un cambio pedido por el cliente que el restaurante no contestó a tiempo: se cierra y la reservación sigue como está.
-  const chg = (await db().query<{ id: string; num: string }>(
+  // Un cambio de una confirmada que nadie contestó a tiempo: se cierra y la mesa sigue como está. El del cliente se le dice a él; la otra hora que propuso el restaurante (C-11a), al
+  // restaurante. Una vez: solo la pasada que lo cierra lo ve.
+  const chg = (await db().query<{ id: string; num: string; side: string }>(
     `update change_proposals p set status = 'expired', answered_at = now() from operations o
-      where p.operation_id = o.id and p.side = 'customer' and p.status = 'open' and p.respond_by <= now() and o.kind = 'table' and ${WO}
-      returning o.id::text, o.number as num`, v)).rows;
+      where p.operation_id = o.id and p.status = 'open' and p.respond_by <= now() and o.kind = 'table'
+        and (p.side = 'customer' or (p.side = 'business' and o.status = 'confirmed' and o.status_detail is null)) and ${WO}
+      returning o.id::text, o.number as num, p.side`, v)).rows;
   for (const z of chg) {
+    if (z.side === "business") { await avisarRespuestaMesa(z.num, "biz_rsv_prop_fin").catch((e) => console.error(`[mesas] ${z.num}: el aviso de que nadie contestó no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`)); continue; }
     await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'change_expired', 'system', $2::jsonb)`, [z.id, JSON.stringify({ es: "El cambio no se contestó a tiempo", en: "The change got no reply in time" })]);
     await (await import("./avisos")).avisarMesa(z.num, "rsv_chg_no");
   }
-  // C-11a · La otra hora que propuso el restaurante y nadie contestó: se cierra, la mesa sigue a su hora y el restaurante se entera (una vez: solo la pasada que la cierra).
-  const props = (await db().query<{ num: string }>(
-    `update change_proposals p set status = 'expired', answered_at = now() from operations o
-      where p.operation_id = o.id and p.side = 'business' and p.status = 'open' and p.respond_by <= now() and o.kind = 'table' and o.status = 'confirmed' and o.status_detail is null and ${WO}
-      returning o.number as num`, v)).rows;
-  for (const z of props) await avisarRespuestaMesa(z.num, "biz_rsv_prop_fin").catch((e) => console.error(`[mesas] ${z.num}: el aviso de que nadie contestó no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   const hay = await db().query(`select 1 from operations where kind = 'table' and ${W} and ${cond} limit 1`, v);
   if (!hay.rowCount) return;
   // Solo la pasada que cierra la solicitud la ve (la siguiente ya la encuentra «expirada»): de ahí que el aviso salga una sola vez. `antes` dice cuál de los dos casos fue.
@@ -664,6 +662,8 @@ export async function rsvPaso(negocio: string, numero: string, paso: PasoMesa, a
 /* ── C-11a · Otra hora para una mesa YA confirmada: la propone el restaurante y la mesa sigue en pie hasta que el cliente contesta ── */
 /* Las horas con mesa de ese mismo día para ese grupo (la misma regla con que se reserva), sin la suya. */
 export async function horasParaCambiar(negocio: string, v: Pick<RsvVista, "numero" | "dia" | "h" | "p">): Promise<number[]> {
+  const x = await contexto(db(), negocio, { loAceptado: true });
+  if (!x || v.dia < 0 || v.dia >= x.s.maxD) return []; // fuera de los días que hoy se reservan: rsvHoras daría las horas de otro día
   const g = await rsvHoras(negocio, v.dia, v.p, "", v.numero);
   return g.grupos.flatMap((z) => z.sl).filter((s) => s.free && s.h !== v.h).map((s) => s.h);
 }
@@ -703,11 +703,16 @@ export async function rsvContestar(userId: string, numero: string, acepta: boole
     await c.query(`select pg_advisory_xact_lock(hashtext('mesa:' || $1))`, [b]);
     const o = (await c.query<{ id: string; status: string; detail: string | null }>(`select id::text, status, status_detail as detail from operations where number = $1 and user_id = $2 and kind = 'table' for update`, [numero, userId])).rows[0];
     const p = o && o.status === "confirmed" && !o.detail ? (await c.query<{ id: string; proposed: Cambio }>(
-      `select p.id::text, p.proposed from change_proposals p where p.operation_id = $1 and ${PROP_VIVA("p")} and p.proposed->>'at' = $2 for update`, [o.id, visto])).rows[0] : undefined;
+      `select p.id::text, p.proposed from change_proposals p where p.operation_id = $1 and p.side = 'business' and p.status = 'open' and p.respond_by > clock_timestamp() and p.proposed->>'at' = $2 for update`, [o.id, visto])).rows[0] : undefined;
     if (!o || !p) return no("Esa propuesta ya no está: tu mesa sigue a su hora.", "That proposal is no longer there: your table stands at its time.");
     if (acepta) {
       const x = await contexto(c, b, { loAceptado: true }); if (!x) return { ok: false, msg: textoParte("negocio", "cliente") }; // Decisión DE
-      // La mesa propuesta está guardada desde que se propuso (ocupacion la cuenta): aceptarla nunca choca con otra persona.
+      // La mesa propuesta está guardada desde que se propuso (ocupacion la cuenta) y el plazo se mira con el reloj de AHORA, ya con el candado: nadie la tomó. Se mira otra vez por si
+      // el restaurante cerró ese día o ese turno después de proponer.
+      const d = dia(x, Math.round((Date.parse(p.proposed.ymd) - Date.parse(x.hoy)) / 864e5));
+      if (!areaLibre(x, d, hm2m(p.proposed.at), p.proposed.party, p.proposed.area, await ocupacion(c, x, p.proposed.ymd, { op: o.id }), await bloqueos(c, x, p.proposed.ymd, p.proposed.ymd))) {
+        return no("El restaurante cerró esa hora después de proponerla. Tu mesa sigue a la suya.", "The restaurant closed that time after suggesting it. Your table stands at its own.");
+      }
       await aplicarCambio(c, o.id, p.proposed, x.tz);
     }
     await c.query(`update change_proposals set status = $2, answered_at = now() where id = $1`, [p.id, acepta ? "accepted" : "declined"]);
@@ -767,10 +772,11 @@ export async function mesasPanel(negocio: string, lang: Lang, f?: { estado?: Fil
   if (f?.antes && /^R-\d{1,10}$/.test(f.antes)) { v.push(f.antes); w.push(`o.id < (select id from operations where number = $${v.length})`); }
   if (!f) w.push(`(o.status in ('pending', 'change_proposed') or (o.status = 'confirmed' and o.scheduled_at > now() - interval '4 hours'))`);
   else w.push(FILTRO_MESA[f.estado && FILTRO_MESA[f.estado] ? f.estado : "all"]);
-  const r = await db().query<{ number: string; first_name: string | null; last_name: string | null; party: number; ymd: string; hm: string; status: string; detail: string | null; area: string; hoy: string; late: number | null; sent_mins: number; occ: string | null; needs: string[]; nota: string | null; chg: boolean }>(
+  const NOTA = soloLectura() ? "false" : VE_LA_NOTA_FECHA("o"); // la nota y lo que contestó son para el restaurante y solo mientras las necesita (lib/lugar-pedido.ts); en la vista del equipo, nunca
+  const r = await qAcceso<{ number: string; first_name: string | null; last_name: string | null; party: number; ymd: string; hm: string; status: string; detail: string | null; area: string; hoy: string; late: number | null; sent_mins: number; occ: string | null; needs: string[]; nota: string | null; chg: boolean }>({ negocio },
     `select o.number, u.first_name, u.last_name, o.party_size as party, (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm,
             o.status, o.status_detail as detail, coalesce(o.details->>'area', 'salon') as area, (now() at time zone c.timezone)::date::text as hoy, (o.details->>'late')::int as late,
-            floor(extract(epoch from now() - o.sent_at) / 60)::int as sent_mins, o.details->>'occ' as occ, coalesce(o.details->'needs', '[]'::jsonb) as needs, o.customer_note as nota,
+            floor(extract(epoch from now() - o.sent_at) / 60)::int as sent_mins, case when ${NOTA} then o.details->>'occ' end as occ, case when ${NOTA} then coalesce(o.details->'needs', '[]'::jsonb) else '[]'::jsonb end as needs, case when ${NOTA} then o.customer_note end as nota,
             exists (select 1 from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open') as chg
        from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id where o.kind = 'table' and ${w.join(" and ")}
       order by ${f ? "o.id desc" : "o.scheduled_at"} limit ${f ? 31 : 200}`, v);
@@ -780,7 +786,7 @@ export async function mesasPanel(negocio: string, lang: Lang, f?: { estado?: Fil
     const per: Bi = { es: `${x.party} ${x.party === 1 ? "persona" : "personas"}`, en: `${x.party} ${x.party === 1 ? "guest" : "guests"}` };
     const ar = AREAS[x.area] ?? AREAS.salon!;
     return { numero: x.number, who: [x.first_name, x.last_name ? `${x.last_name[0]}.` : ""].filter(Boolean).join(" ") || "—", p: x.party, ymd: x.ymd, h, dia, area: x.area, st, tarde: x.late,
-      hace: x.sent_mins, occ: x.occ, needs: x.needs, nota: soloLectura() ? null : x.nota, chg: x.chg, // la nota es para el restaurante: en la vista del equipo no sale
+      hace: x.sent_mins, occ: x.occ, needs: x.needs, nota: x.nota, chg: x.chg,
       s: { es: `${cuando.es} · ${hora(h)} · ${per.es} · ${ar.es}${x.late ? ` · llega ${x.late} min tarde` : ""}`, en: `${cuando.en} · ${hora(h)} · ${per.en} · ${ar.en}${x.late ? ` · ${x.late} min late` : ""}` } };
   });
   // Cuentas por filtro (con la misma búsqueda), para los chips de Clientes.
@@ -798,6 +804,8 @@ export async function mesasPanel(negocio: string, lang: Lang, f?: { estado?: Fil
 export async function mesaDetalle(negocio: string, numero: string) {
   const v = await rsvDe(null, numero, negocio);
   if (!v) return null;
+  // Lo que escribió y contestó (nota, ocasión, qué necesitan, a nombre de quién): solo mientras el restaurante lo necesita; en la vista del equipo, nunca.
+  const lee = !soloLectura() && !!(await qAcceso({ negocio }, `select 1 from operations o where o.business_id = $1 and o.number = $2 and o.kind = 'table' and ${VE_LA_NOTA_FECHA("o")}`, [negocio, numero])).rowCount;
   const ev = await db().query<{ kind: string; at: string; quien: string | null; note: Bi | null }>(
     `select /* pantalla */ e.kind, to_char(e.at at time zone c.timezone, 'HH24:MI') as at, e.note,
             case when e.actor in ('member', 'business') then (select coalesce(nullif(u.first_name, ''), 'Alguien') from users u where u.id = uuid_o_nulo(e.actor_id)) end as quien
@@ -830,7 +838,7 @@ export async function mesaDetalle(negocio: string, numero: string) {
     `select count(*) filter (where status = 'done' and status_detail = 'noshow')::int as nos, count(*) filter (where status = 'done' and coalesce(status_detail, '') <> 'noshow')::int as vino
        from operations where business_id = $1 and kind = 'table' and user_id = (select user_id from operations where number = $2 and kind = 'table') and number <> $2 and sent_at > now() - interval '365 days'`, [negocio, numero])).rows[0];
   const horas = v.st === "ok" && !v.prop && v.chg?.st !== "pend" && v.minutosFaltan >= MIN_PARA_PROPONER ? await horasParaCambiar(negocio, v) : [];
-  return { ...v, horas, nota: soloLectura() ? null : v.nota, historial: { nos: h?.nos ?? 0, vino: h?.vino ?? 0 }, tl: ev.rows.map((e) => ({ t: (T[e.kind] ?? (() => e.note ?? { es: e.kind, en: e.kind }))(e.quien, e.note), at: hora(hm2m(e.at)) })) };
+  return { ...v, ...(lee ? {} : { nota: null, occ: null, needs: [], otro: null }), horas, historial: { nos: h?.nos ?? 0, vino: h?.vino ?? 0 }, tl: ev.rows.map((e) => ({ t: (T[e.kind] ?? (() => e.note ?? { es: e.kind, en: e.kind }))(e.quien, e.note), at: hora(hm2m(e.at)) })) };
 }
 
 /* Cuántas solicitudes esperan respuesta del negocio (pestañas de Clientes). */

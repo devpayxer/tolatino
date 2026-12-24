@@ -274,17 +274,17 @@ export async function nuevosNegocio(negocio: string, threadId: string, desde: st
 
 /* C-11a · El negocio le escribe primero a su cliente, solo por algo que ese cliente tiene con él: una mesa o un pedido en curso, o cerrado hace 7 días o menos. Lo que quedó sin marcar
    se cuenta desde su hora: una mesa vieja que nadie cerró no deja escribir para siempre. Con la conversación bloqueada, no. */
-const ESCRIBIBLE_SQL = `where o.business_id = $1 and o.number = $2 and o.kind in ('table', 'order') and u.status in ('active', 'muted')
-        and (case when o.status in ('pending', 'change_proposed', 'confirmed') then greatest(o.scheduled_at, o.sent_at) else coalesce(o.done_at, o.cancelled_at, o.updated_at) end) > now() - interval '7 days'
-        and not exists (select 1 from chat_threads t where t.user_id = o.user_id and t.business_id = o.business_id and t.blocked_at is not null)`;
-export async function puedeEscribirle(negocio: string, numero: string): Promise<boolean> {
-  return !!(await qAcceso({ negocio }, `select 1 from operations o join users u on u.id = o.user_id ${ESCRIBIBLE_SQL} limit 1`, [negocio, String(numero ?? "").slice(0, 20)])).rowCount;
+const HACE_POCO = `(case when o.status in ('pending', 'change_proposed', 'confirmed') then greatest(o.scheduled_at, o.sent_at) else coalesce(o.done_at, o.cancelled_at, o.updated_at) end) > now() - interval '7 days'`;
+async function aQuienEscribe(negocio: string, numero: string): Promise<{ uid: string; city: string } | null> {
+  return (await qAcceso<{ uid: string; city: string }>({ negocio },
+    `select o.user_id::text as uid, o.city_id as city from operations o join users u on u.id = o.user_id
+      where o.business_id = $1 and o.number = $2 and o.kind in ('table', 'order') and u.status in ('active', 'muted') and ${HACE_POCO}
+        and not exists (select 1 from chat_threads t where t.user_id = o.user_id and t.business_id = o.business_id and t.blocked_at is not null) order by o.id desc limit 1`, [negocio, String(numero ?? "").slice(0, 20)])).rows[0] ?? null;
 }
+export const puedeEscribirle = async (negocio: string, numero: string): Promise<boolean> => !!(await aQuienEscribe(negocio, numero));
 /* Abre la conversación (o la que ya tenían, sin tocarle nada). El cliente no ve nada hasta el primer mensaje. Nadie más se puede buscar ni escribir desde aquí. */
 export async function abrirHiloDe(negocio: string, numero: string): Promise<ResM> {
-  const num = String(numero ?? "").slice(0, 20);
-  const o = (await qAcceso<{ uid: string; city: string }>({ negocio },
-    `select o.user_id::text as uid, o.city_id as city from operations o join users u on u.id = o.user_id ${ESCRIBIBLE_SQL} order by o.id desc limit 1`, [negocio, num])).rows[0];
+  const num = String(numero ?? "").slice(0, 20), o = await aQuienEscribe(negocio, num);
   if (!o) return no("No se le puede escribir por esto: ya pasaron 7 días o tienes la conversación bloqueada.", "You can't message them about this: 7 days have passed or you blocked the conversation.");
   const x = await contextoDe(o.uid, negocio, num);
   const t = (await qAcceso<{ id: string }>({ negocio },
@@ -305,9 +305,11 @@ export async function enviarNegocio(negocio: string, nombreNegocio: string, user
   const app = L.t ? (await qAcceso<{ lang: string | null }>({ negocio }, `select lang from users where id = $1`, [userId])).rows[0]?.lang : null;
   const lang = L.t ? idiomaTexto(await detectarIdioma(L.t), app) : null;
   const r = await txAcceso({ negocio }, async (c) => {
-    const t = (await c.query<{ id: string; user: string; unread: number; city: string | null; bloq: boolean }>(`select id::text, user_id::text as user, user_unread as unread, city_id as city, blocked_at is not null as bloq from chat_threads where id = $1 and business_id = $2 for update`, [Number(threadId) || 0, negocio])).rows[0];
+    const t = (await c.query<{ id: string; user: string; unread: number; city: string | null; bloq: boolean; vacia: boolean }>(`select id::text, user_id::text as user, user_unread as unread, city_id as city, blocked_at is not null as bloq, last_text is null as vacia from chat_threads where id = $1 and business_id = $2 for update`, [Number(threadId) || 0, negocio])).rows[0];
     if (!t) return null;
     if (t.bloq) return "bloq" as const; // no podría contestar
+    // El primer mensaje sale con la misma regla que abrir: una conversación vacía guardada no sirve para escribirle meses después.
+    if (t.vacia && !(await c.query(`select 1 from operations o where o.business_id = $1 and o.user_id = $2::uuid and o.kind in ('table', 'order') and ${HACE_POCO} limit 1`, [negocio, t.user])).rowCount) return "tarde" as const;
     const x = opNum ? await contextoDe(t.user, negocio, opNum) : null;
     const fo = f ? await tomarFoto(c, f, userId) : null;
     if (f && !fo) return "foto" as const;
@@ -320,6 +322,7 @@ export async function enviarNegocio(negocio: string, nombreNegocio: string, user
     return { ...t, revision: fo?.status === "review" };
   });
   if (r === "foto") return FOTO_NO;
+  if (r === "tarde") return no("Ya pasaron 7 días de su mesa o su pedido: no puedes empezar tú la conversación.", "7 days have passed since their table or order: you can't start the conversation.");
   if (r === "bloq") return no("Bloqueaste a esta persona: desbloquéala para escribirle.", "You blocked this person: unblock them to message them.");
   if (!r) return no("No encontramos esa conversación.", "We could not find that conversation.");
   if (r.unread === 0) {

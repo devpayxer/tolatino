@@ -36,11 +36,12 @@ export function mesaSinCallejon({ existsSync, falla, sinComent }) {
   if (!/rsvCliente\(u\.id, /.test(sinComent(AC)) || !/que === "sifuimos"\) await avisarSiFuimos\(/.test(sinComent(AC))) no(AC, "la persona es la de la sesión, y el restaurante se entera de «Sí fuimos»");
 
   // (c) · Escribir primero.
-  const m = sinComent(M), h = de(m, "abrirHiloDe"), cond = /const ESCRIBIBLE_SQL = `([\s\S]*?)`;/.exec(m)?.[1] ?? "";
-  if (!/^where o\.business_id = \$1 and o\.number = \$2 and o\.kind in \('table', 'order'\) and u\.status in \('active', 'muted'\)/.test(cond)) no(M, "el negocio le escribe solo a quien tiene una mesa o un pedido con él");
-  if (!/then greatest\(o\.scheduled_at, o\.sent_at\) else coalesce\(o\.done_at, o\.cancelled_at, o\.updated_at\) end\) > now\(\) - interval '7 days'/.test(cond)) no(M, "a los 7 días ya no se le escribe, tampoco por una mesa que nadie marcó");
-  if (!/not exists \(select 1 from chat_threads t where t\.user_id = o\.user_id and t\.business_id = o\.business_id and t\.blocked_at is not null\)/.test(cond) || !/if \(t\.bloq\) return "bloq" as const;/.test(de(m, "enviarNegocio"))) no(M, "a quien bloqueó no le escribe: no podría contestar");
-  if (!/\$\{ESCRIBIBLE_SQL\}/.test(h) || !/\$\{ESCRIBIBLE_SQL\}/.test(de(m, "puedeEscribirle")) || (h.match(/qAcceso<[^(]*>\(\{ negocio \}/g) ?? []).length !== 2) no(M, "la conversación se abre con esa regla y con el acceso de ese negocio");
+  const m = sinComent(M), h = de(m, "abrirHiloDe"), q = de(m, "aQuienEscribe"), env = de(m, "enviarNegocio");
+  if (!/where o\.business_id = \$1 and o\.number = \$2 and o\.kind in \('table', 'order'\) and u\.status in \('active', 'muted'\) and \$\{HACE_POCO\}/.test(q) || !/qAcceso<[^(]*>\(\{ negocio \}/.test(q)) no(M, "el negocio le escribe solo a quien tiene una mesa o un pedido con él");
+  if (!/const HACE_POCO = `\(case when o\.status in \('pending', 'change_proposed', 'confirmed'\) then greatest\(o\.scheduled_at, o\.sent_at\) else coalesce\(o\.done_at, o\.cancelled_at, o\.updated_at\) end\) > now\(\) - interval '7 days'`/.test(m)
+    || !/if \(t\.vacia && !\(await c\.query\(`select 1 from operations o where o\.business_id = \$1 and o\.user_id = \$2::uuid and o\.kind in \('table', 'order'\) and \$\{HACE_POCO\}/.test(env)) no(M, "a los 7 días ya no le escribe primero, tampoco por una mesa que nadie marcó ni con una conversación vacía guardada");
+  if (!/not exists \(select 1 from chat_threads t where t\.user_id = o\.user_id and t\.business_id = o\.business_id and t\.blocked_at is not null\)/.test(q) || !/if \(t\.bloq\) return "bloq" as const;/.test(env)) no(M, "a quien bloqueó no le escribe: no podría contestar");
+  if (!/o = await aQuienEscribe\(negocio, num\);\s*if \(!o\) return no\(/.test(h) || !/!!\(await aQuienEscribe\(negocio, numero\)\)/.test(m) || !/await qAcceso<\{ id: string \}>\(\{ negocio \}/.test(h)) no(M, "la conversación se abre con esa regla y con el acceso de ese negocio");
   if (/do update set (?!last_at = chat_threads\.last_at returning)/.test(h.replace(/\s+/g, " "))) no(M, "abrir no le cambia nada a la conversación que ya tenían: el cliente la vería distinta sin un mensaje");
   if (!/const a = await entrar\(id\);\s*if \(!a\) return SIN_ACCESO;\s*const r = await abrirHiloDe\(a\.negocio\.id, /.test(de(sinComent(AM), "mensajeAbrir")) || !/accesoPanel\(id, "msg"\)/.test(sinComent(AM))) no(AM, "escribir pide el permiso «Mensajes» de ese negocio");
 
@@ -49,6 +50,6 @@ export function mesaSinCallejon({ existsSync, falla, sinComent }) {
   if (!/where o\.business_id = \$1 and o\.number = \$2 and o\.kind = 'table' for update of o/.test(pr) || !/if \(o\.status !== "confirmed" \|\| o\.detail\) return no\(/.test(pr) || !/if \(o\.abierta\) return no\(/.test(pr)) no(R, "propone otra hora solo el restaurante de esa mesa, confirmada y sin otro cambio esperando");
   if (!/areaLibre\(x, d, h, o\.party, /.test(pr) || !/\$\{PROP_VIVA\("p"\)\} and p\.proposed->>'ymd' = \$2::date::text/.test(sinComent(R))) no(R, "la hora propuesta tiene mesa y queda guardada mientras contestan");
   if (/update operations/.test(pr)) no(R, "proponer no cambia la mesa: sigue en pie hasta que el cliente contesta");
-  if (!/where number = \$1 and user_id = \$2 and kind = 'table' for update/.test(co) || !/\$\{PROP_VIVA\("p"\)\} and p\.proposed->>'at' = \$2 for update/.test(co) || !/rsvContestar\(u\.id, /.test(sinComent(AC))) no(R, "contesta solo quien reservó, sobre la hora que vio y a tiempo");
+  if (!/where number = \$1 and user_id = \$2 and kind = 'table' for update/.test(co) || !/p\.side = 'business' and p\.status = 'open' and p\.respond_by > clock_timestamp\(\) and p\.proposed->>'at' = \$2 for update/.test(co) || !/if \(!areaLibre\(x, d, hm2m\(p\.proposed\.at\)/.test(co) || !/rsvContestar\(u\.id, /.test(sinComent(AC))) no(R, "contesta solo quien reservó, sobre la hora que vio y a tiempo");
   if (!/entrar\(id, "ord"\)/.test(de(sinComent(AP), "mesaProponer")) || !/avisarMesa\(String\(numero\), "rsv_prop"\)/.test(de(sinComent(AP), "mesaProponer"))) no(AP, "propone quien atiende pedidos, y el cliente se entera");
 }
