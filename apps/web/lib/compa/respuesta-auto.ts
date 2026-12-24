@@ -33,6 +33,9 @@ export async function compaCrisis(negocio: string, texto: string): Promise<boole
   return (await import("./conversacion")).crisisEnHilo(negocio, texto);
 }
 
+/* El caso de los mensajes del negocio, para lo que el panel ofrece (la misma cuenta que frena de verdad). */
+export const casoDelNegocio = (negocio: string) => frenoMensajes(negocio);
+
 /* 24 dic · ¿El chat del cliente con este negocio lleva la línea fija del 911 y el 988? Donde El Compa no contesta solo (Doctores, abogados,
    reservados y Profesionales). Solo mira qué negocio es, nunca lo escrito. */
 export async function lineaEmergencia(negocio: string): Promise<boolean> {
