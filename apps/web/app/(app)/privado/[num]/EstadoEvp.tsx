@@ -268,7 +268,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
           </div>
         </div>)}
       {V.hoja}
-      {x.status === "change_proposed" && llave.hoja}{/* ya confirmado, la pantalla lo dice */}
+      {llave.hoja}
       {hoja && pago && q && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Depósito de ", "Deposit of ")}${dinero(q.dep)}. ${E2("Se cobra al aceptar.", "Charged when you accept.")}`}

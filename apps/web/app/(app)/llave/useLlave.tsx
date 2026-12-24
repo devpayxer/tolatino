@@ -33,7 +33,7 @@ export function useLlave(clase: ClaseLlave, sobre: string, es: boolean, activa: 
     if (ver) router.push(ver);
   };
   const cuando = hecho ? horaAdmin(hecho.cuando, !es, { weekday: "long", day: undefined, month: undefined, timeZone: l.tz.current ?? undefined }) : "";
-  const hoja = hecho ? (
+  const hoja = hecho && activa ? ( // sin nada que mandar (ya confirmado, ya aceptado), la pantalla misma lo dice
     <Hoja titulo={E2("Ya lo pediste", "You already placed it")} label="Ya lo pediste" onClose={() => setHecho(null)} es={es}>
       <p className="mt-3 text-pretty text-[13.5px] font-medium leading-[1.5] text-ink/70">
         {hecho.numero ? E2(`Tu último envío sí quedó hecho: ${hecho.numero}, ${cuando}. No tienes que mandarlo otra vez.`, `Your last one did go through: ${hecho.numero}, ${cuando}. You don’t need to send it again.`)
