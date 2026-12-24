@@ -42,7 +42,7 @@ const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_
 
     const centavos = (t) => Math.round(Number(t.replace(/[^\d.]/g, '')) * 100) * (/[−-]/.test(t) ? -1 : 1);
     const cuenta = async (p) => { const c = p.locator('[data-cancelar-total]').locator('xpath=../..'); const L1 = await c.locator('.font-mono.flex-none').allInnerTexts(); return { suma: L1.reduce((x, y) => x + centavos(y), 0), total: centavos(await c.locator('[data-cancelar-total]').innerText()), lineas: L1 }; };
-    let n = await pide();
+    let n = await pide(); const fila = (p) => p.locator('[role=listitem]', { hasText: `#${n}` }).locator('visible=true').first();
     // Con envío, propina y cupón, como un delivery: la retención es por ese total.
     await q(`update delivery_settings set delivery = true where business_id = $1`, [B]).catch(() => undefined);
     const T = (await q1(`select total_cents as t from operations where number = $1`, [n])).t + 499 + 300 - 200;
@@ -60,6 +60,9 @@ const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_
       await p.goto(`${P}?det=ped:${n}`); await p.waitForTimeout(800); await boton(p, lang === 'es' ? 'Rechazar' : 'Decline').click(); const si = boton(p, lang === 'es' ? 'Rechazar pedido' : 'Decline order'); await si.waitFor();
       ok(await si.isDisabled() && await vis(p, lang === 'es' ? /su banco puede tardar unos días/ : /their bank may take a few days/).isVisible(), `rechazar (${nom}): pide el motivo y dice cuándo se ve el dinero`); await foto(p, `2-rechazar-${nom}`, si);
     }
+    // Desde Hoy, en el teléfono: el pedido se abre con la pregunta a la vista, no arriba del todo.
+    await nt.goto(P); await fila(nt).getByRole('button', { name: 'Rechazar', exact: true }).click(); await vis(nt, /POR QUÉ NO PUEDES/).waitFor(); await nt.waitForTimeout(1500);
+    const y = (await vis(nt, /POR QUÉ NO PUEDES/).boundingBox()).y; ok(y >= 60 && y < 420, 'rechazar desde Hoy (tel): la pregunta queda a la vista', y); await foto(nt, '2b-rechazar-desde-hoy-tel');
     await boton(nt, 'Cierre imprevisto').click(); await boton(nt, 'Rechazar pedido').click(); await hasta(n, (z) => z.status === 'declined', 'no se rechazó');
     await ct.goto(`${U}/pedido/${n}`); await vis(ct, /Cierre imprevisto|cierre imprevisto/).waitFor(); await foto(ct, '3-rechazado-tel'); ok(true, 'el cliente lee el motivo');
 

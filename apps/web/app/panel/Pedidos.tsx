@@ -47,6 +47,7 @@ import { alergiaBloques, type AlergiaVista } from "./AlergiaPanel";
 import { avisoTarde, noEntregaBloques } from "./NoEntrega";
 import { dineroAlNegocio, notaAlSoltar, textoPanelCancelar, type DevCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, OTRO_MAX, OTRO_MIN, motivoCxNegTexto, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
+import { verBloque } from "./ver-bloque";
 const PAGO_L = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { held: E2("retenido", "held"), captured: E2("cobrado", "charged"), released: E2("liberado", "released"), refunded: E2("devuelto", "refunded"), partially_refunded: E2("devuelto en parte", "partly refunded"), failed: E2("falló", "failed") }; };
 const TG = (E2: Ctx["E2"]): Record<string, [string, string] | undefined> => ({
   ok: [E2("ACEPTADO", "ACCEPTED"), "signal"], ready: [E2("LISTO PARA RECOGER", "READY"), "signal"], out: [E2("EN CAMINO", "ON THE WAY"), "action"], done: [E2("LISTO", "DONE"), "neutral"],
@@ -70,7 +71,7 @@ function paso(c: Ctx, x: FilaPed, p: "aceptar" | "rechazar" | "listo" | "encamin
 function rechazarBloques(c: Ctx, x: FilaPed & { pago?: { estado: string } | null }): Bloque[] {
   const { E2, es } = c, k = `noPed:${x.numero}`, km = `noPedM:${x.numero}`, tarjeta = x.pago?.estado === "held", h = (c.ui[km] ?? { m: null, t: "" }) as { m: MotivoCxNeg | null; t: string };
   const cerrar = () => c.setUi({ [k]: null, [km]: null }), tOk = h.m !== "otro" || (h.t.trim().length >= OTRO_MIN && h.t.trim().length <= OTRO_MAX);
-  return [{ type: "chips", k: E2("¿POR QUÉ NO PUEDES? · LO VE EL CLIENTE", "WHY CAN’T YOU? · THE CLIENT SEES IT"), items: MOTIVOS_CX_NEG.filter((m) => x.modo === "Delivery" || (m !== "sin_reparto" && m !== "fuera_zona"))
+  return [{ type: "chips", ancla: k, k: E2("¿POR QUÉ NO PUEDES? · LO VE EL CLIENTE", "WHY CAN’T YOU? · THE CLIENT SEES IT"), items: MOTIVOS_CX_NEG.filter((m) => x.modo === "Delivery" || (m !== "sin_reparto" && m !== "fuera_zona"))
       .map((m) => ({ l: es ? MOTIVO_CX_NEG_L[m].es : MOTIVO_CX_NEG_L[m].en, v: h.m === m ? "selected" : "filter", onClick: () => c.setUi({ [km]: { ...h, m } }) })) },
     ...(h.m === "otro" ? [{ type: "field", k: E2("CUÉNTALE EL MOTIVO", "TELL THEM THE REASON"), val: h.t, max: OTRO_MAX, count: `${h.t.length}/${OTRO_MAX}`, ph: E2("Ej.: se fue la luz en la cocina", "E.g. the kitchen lost power"), onChange: (v: string) => c.setUi({ [km]: { ...h, t: v.slice(0, OTRO_MAX) } }) } as Bloque] : []),
     { type: "note", tone: "danger", icon: "warning", t: `${E2("Al rechazar, el cliente lee el motivo y no se puede deshacer.", "When you decline, the client reads the reason and it cannot be undone.")}${tarjeta ? E2(` Se sueltan los ${money(x.amt)} retenidos en su tarjeta: no se le cobra, y su banco puede tardar unos días en mostrarlo.`, ` The ${money(x.amt)} held on their card is released: they are not charged, and their bank may take a few days to show it.`) : ""}` },
@@ -89,7 +90,7 @@ export function reqRow(c: Ctx, x: FilaPed, conActs = true): Fila {
     // C-6 · Con petición de alergia se contesta en el detalle, con la alergia delante.
     acts: conActs && x.st === "pend" && !x.encargo && !x.trae?.alergia ? [{ l: E2("Aceptar", "Accept"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "aceptar") },
       // 24 dic · «Rechazar» no va a un toque pegado a «Aceptar»: abre el pedido y ahí se confirma.
-      { l: E2("Rechazar", "Decline"), v: "secondary", icon: null, off: c.pending, onClick: () => { c.setUi({ [`noPed:${x.numero}`]: true }); c.det(`ped:${x.numero}`); } }] : undefined,
+      { l: E2("Rechazar", "Decline"), v: "secondary", icon: null, off: c.pending, onClick: () => { c.setUi({ [`noPed:${x.numero}`]: true }); c.det(`ped:${x.numero}`); verBloque(`noPed:${x.numero}`); } }] : undefined,
     bd: x.st === "pend" ? "1.5px solid var(--tl-ink)" : undefined,
   };
 }
@@ -272,7 +273,7 @@ export function pedidoDetalle(c: Ctx): Sec {
   if (c.ped?.alergia) {
     const kA = `alPed:${x.numero}`, n = nombreVisible(x.who, es).split(" ")[0];
     if (c.ui[`noPed:${x.numero}`] && x.st === "pend" && !enc) out.push(...alergiaBloques(c, c.ped.alergia, false, { aceptar: () => undefined, ajustar: () => undefined, rechazar: () => undefined, texto: null, escribir: () => undefined }), ...rechazarBloques(c, x));
-    else out.push(...alergiaBloques(c, c.ped.alergia, x.st === "pend", { aceptar: () => paso(c, x, "aceptar", true), rechazar: () => c.setUi({ [`noPed:${x.numero}`]: true }),
+    else out.push(...alergiaBloques(c, c.ped.alergia, x.st === "pend", { aceptar: () => paso(c, x, "aceptar", true), rechazar: () => { c.setUi({ [`noPed:${x.numero}`]: true }); verBloque(`noPed:${x.numero}`); },
       texto: (c.ui[kA] as string | null | undefined) ?? null, escribir: (t) => c.setUi({ [kA]: t }),
       ajustar: () => c.run(() => pedidoAjuste(c.d.id, x.numero, String(c.ui[kA] ?? "")), E2(`${n} ya lo ve en su pedido. Te avisamos cuando decida.`, `${n} now sees it in their order. We will tell you when they decide.`), () => c.setUi({ [kA]: null })) }));
   }
@@ -344,7 +345,7 @@ export function pedidoDetalle(c: Ctx): Sec {
       + (enc.responde ? E2(` Responde antes del ${enc.responde.es}; si no, se libera solo.`, ` Reply before ${enc.responde.en}; otherwise it is released on its own.`) : "") });
     if (c.ui[`noPed:${x.numero}`]) out.push(...rechazarBloques(c, x));
     else if (!x.trae?.alergia) out.push({ type: "acts", pt: "4px", items: [{ l: x.pago ? E2(`Aceptar y cobrar ${money(x.amt)}`, `Accept and charge ${money(x.amt)}`) : E2("Aceptar encargo", "Accept order"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "aceptar") },
-      { l: E2("Rechazar", "Decline"), v: "secondary", icon: null, off: c.pending, onClick: () => c.setUi({ [`noPed:${x.numero}`]: true }) }] });
+      { l: E2("Rechazar", "Decline"), v: "secondary", icon: null, off: c.pending, onClick: () => { c.setUi({ [`noPed:${x.numero}`]: true }); verBloque(`noPed:${x.numero}`); } }] });
   }
   out.push(...minutosBloques(c, x.numero, x.masMin)); // C-4a · aceptado y no listo
   // 9a · Un pedido sin hora de respuesta (respond_by vacío: viejo o de la semilla) decía «antes de las null»: la frase del plazo solo sale con la hora.
