@@ -148,11 +148,13 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
 
     console.log('G · Saltar y cancelar');
     { for (const que of ['saltar', 'cancelar']) for (const e of ['paid', 'open', null]) { const g = await negocio(), p = await plan(g, { ...PAGA }), v = await visita(p, V); if (e) await fila(p, MV, e); const r = await PL.planCliente(yo, p.num, que), S = await st(v);
-        ok(r.ok && S === (e === 'paid' ? 'confirmed' : 'plan'), `${que}, ${e ? `fila «${e}»` : 'sin fila'}: ${e === 'paid' ? 'la pagada no se quita' : 'se quita'}`, { r, S }); }
+        const F = (await q(`select state as s from plan_months where plan_id = $1 order by month`, [p.id])).rows.map((x) => x.s).join(), D = (await v1(`select count(*)::int as n from refunds x join payments y on y.id = x.payment_id where y.operation_id = $1`, [p.op])).n;
+        const DS = (await q(`select x.status as s from refunds x join payments y on y.id = x.payment_id where y.operation_id = $1`, [p.op])).rows.map((x) => x.s).join(); // sin cobro de verdad en Stripe la devolución falla: a revisión, nunca perdida
+        ok(r.ok && S === 'plan' && (e !== 'paid' || (que === 'saltar' ? /^moved,(skipped,)*paid/.test(F) && D === 0 : F.startsWith({ done: 'refunded', failed: 'review' }[DS] ?? '?') && !/paid/.test(F) && D === 1)), `${que}, ${e ? `fila «${e}»` : 'sin fila'}: se quita${e !== 'paid' ? '' : que === 'saltar' ? ' y su pago pasa a otro mes' : ' y vuelve entera, una vez'}`, { r, S, F, D, DS }); }
       { const g = await negocio(), p = await plan(g), v = await visita(p, V); await pago(p, mas(3, MV)); const r = await PL.planCliente(yo, p.num, 'cancelar'); ok(r.ok && (await st(v)) === 'confirmed', 'cancelar sin filas con el mes cobrado: no se quita, como siempre'); }
       { const g = await negocio(), p = await plan(g, { charges_ok: 2, next_charge_on: mas(60) }), v = await visita(p, V), w = await visita(p, mas(45)); await fila(p, MV, 'paid'); await fila(p, mes(mas(45)), 'paid'); await estado(g, 'suspended'); const r = await PL.planCliente(yo, p.num, 'cancelar');
         const A = (await q(`select subject_id as s from money_alerts where kind = 'plan_visit_lost' and business_id = $1`, [g.b])).rows.map((a) => a.s), D1 = (await v1(`select count(*)::int as n from refunds x join payments y on y.id = x.payment_id where y.operation_id = $1`, [p.op])).n;
-        ok(r.ok && D1 === 1 && A.join() === `visita:${v.id}` && (await st(w)) === 'plan', 'negocio ido con dos visitas pagadas: el último cobro vuelve y la otra le llega al equipo', { r, A, D1 }); } }
+        ok(r.ok && D1 === 2 && !A.length && (await st(w)) === 'plan' && (await st(v)) === 'plan', 'negocio ido con dos visitas pagadas: vuelven las dos, una devolución por pago', { r, A, D1 }); } }
 
     console.log('H · La repuesta que vuelve cuando su mes está pagado');
     { for (const e of ['paid', 'open']) { const g = await negocio(), p = await plan(g, { ...DEBE, next_charge_on: mas(40) }), o = await visita(p, mas(-2), { st: 'done', det: { repuestaPor: 'negocio', repuestaQuitada: 'C-1', repuestaVuelve: true } }); await fila(p, mes(mas(-2)), e); await PL.barrerPlanes({ numero: p.num });

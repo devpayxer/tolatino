@@ -95,7 +95,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     console.log('3 · «Pausar un mes»');
     { const f = await plan({ next_visit_on: mas(9), next_charge_on: mas(12) }, FIJOS), a = await f.sub(), r = await PL.planCliente(yo, f.num, 'pausar'), z = await f.sub();
       ok(!r.ok && /meses fijos/.test(r.msg?.es ?? '') && /fixed months/.test(r.msg?.en ?? '') && JSON.stringify(a) === JSON.stringify(z), 'con meses fijos el servidor no la acepta y nada cambia', { r, a, z });
-      ok((await PL.planCliente(yo, f.num, 'saltar')).ok, 'saltar la próxima sí se puede');
+      { const y = await PL.planCliente(yo, f.num, 'saltar'), w = await f.sub(); ok(!y.ok && /no se salta la visita/.test(y.msg?.es ?? '') && JSON.stringify(a) === JSON.stringify(w), 'ni saltar la visita: se cambia de día', { y, w }); }
       // De cada mes: la próxima visita queda un par de días después del cobro de su mes: vuelve con el cobro, no con la visita.
       const x = await plan({ next_visit_on: mas(9), next_charge_on: mas(2), charge_day: Math.min(28, Number(mas(2).slice(8))) }), p = await PL.planCliente(yo, x.num, 'pausar'); let s = await x.sub();
       ok(p.ok && s.st === 'paused' && s.hasta > hoy && s.hasta <= s.visita && s.hasta <= s.cobro, 'en un plan de cada mes sí: vuelve con su visita o su cobro, lo que llegue antes', s);

@@ -2,6 +2,7 @@
 // restaura y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/plan-meses-base.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const B = 'apps/web/lib/plan-botones.ts', CF = 'apps/web/lib/citas-flujo.ts', S5 = 'packages/db/migrations/1274_plan_meses_botones.sql', ES = 'apps/web/app/(app)/cita/[num]/Estado.tsx', PE = 'apps/web/app/(app)/plan/[num]/PlanEstado.tsx';
 const R = ENT.RAIZ, G = 'planUnMesUnPago', S = 'packages/db/migrations/1270_plan_meses.sql', S2 = 'packages/db/migrations/1271_plan_meses_partes.sql', P = 'apps/web/lib/planes.ts', PV = 'apps/web/lib/partes-vivas.ts', T = 'apps/web/lib/plan-meses.ts', I = 'scripts/datos/plan-meses-en-seco.mjs', S3 = 'packages/db/migrations/1272_plan_meses_revisar.sql', CO = 'apps/web/lib/cobros.ts', DI = 'apps/web/lib/disputas.ts', SE = 'apps/web/lib/stripe-eventos.ts', S4 = 'packages/db/migrations/1273_plan_meses_cobro.sql';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
@@ -82,6 +83,33 @@ const casos = [
   [P, 'if (v.curso || (await', 'if ((await', 'quita la que ya va en camino'],
   [P, '...(p.mes ? { mes: p.mes } : {}), ', '', 'nace sin su mes'],
   [P, '    await visitaDelMes(c, s!.id, n);', '', 'nace sin su mes'],
+  // Pieza 5 (1274): los botones.
+  [B, '  const r = await pasarPago(c, p.id, v.mes);\n  if (r.ok) {', '  const r = { ok: true as const, a: v.mes };\n  if (r.ok) {', 'se quita sin que su pago pase'],
+  [B, 'else { trabados.push(d); await c.query("rollback to savepoint devolver_mes"); }', 'else trabados.push(d);', 'se quita sin que su pago pase'],
+  [B, 'if (!dev) { await c.query("rollback to savepoint devolver_visita"); return REVISA; }', '', 'se quita sin que su pago pase'],
+  [B, 'v.estado !== "paid" && v.estado !== "review") await quitar(', 'v.estado !== "paid") await quitar(', 'cancelar el plan devuelve'],
+  [B, 'if (!q.dada && !q.vencida) D.push(', 'D.push(', 'cancelar el plan devuelve'],
+  [B, 'v = (await vivas(c, p)).find((x) => !x.detail && x.futura);\n  if (p.st', 'v = (await vivas(c, p))[0];\n  if (p.st', '(S-110)'],
+  [B, "in ('dada', 'sin_marcar', 'perdida') or", "in ('sin_marcar', 'perdida') or", '(S-110)'],
+  [B, 'if (visto !== (si ? "repone" : "cuenta"))', 'if (false)', 'no dice antes si se repone'],
+  [B, 'if (v.tarde || !v.futura) return no(`Faltan menos de ${v.cxh} h: ya no se puede pasar al mes que viene.`, `Less than ${v.cxh} h to go: it can no longer move to next month.`);\n    if (v.estado', 'if (v.estado', 'no dice antes si se repone'],
+  [B, 'if (v.tarde) return no("Ya es tarde', 'if (false) return no("Ya es tarde', 'con su cobro en camino'],
+  [CF, ' if (delPlan) return delPlan; }', ' }', 'con su cobro en camino'],
+  [P, 'const dev = f?.estado === "paid" ? await devolverMes(', 'const dev = f?.estado === "moved" ? await devolverMes(', 'se queda con el dinero'],
+  [P, 'await AVISOS.negocio(numero, "biz_plan_no_repone", { sigue });', '', 'se queda con el dinero'],
+  [P, 'if (s.fallos >= 3) {', 'if (s.fallos >= 9) {', 'por las cuentas de antes'],
+  [T, 'if (f.estado === "paid" && f.mes < mesDe(next) &&', 'if (f.estado === "open" && f.mes < mesDe(next) &&', 'queda atrás sin visita'],
+  [S5, "when p_st = 'cancelled' and p_det ? 'cuenta' then 'dada'", "when p_st = 'cancelled' and p_det ? 'cuenta' then 'fuera'", 'al cancelarla tarde no se cobra'],
+  [S5, "m.state = 'paid' and plan_pago_en_duda(m.payment_id) is null", "m.state = 'paid'", 'queda atrás sin visita'],
+  [T, "m.month = $2::date and m.state = 'paid' and s.id", "m.month = $2::date and s.id", 'nadie más cambia el estado'],
+  [P, 'if (que === "saltar" && s.meses?.length) {', 'if (false) {', 'se puede saltar una visita'],
+  [B, 'if (p.fijos) return { ok: false, msg: FIJA_NO_SALTA };', '', 'se puede saltar una visita'],
+  [PE, '...(p.meses?.length ? (fija ? [', '...(false ? (fija ? [', 'se puede saltar una visita'],
+  [B, 'typeof v.det.dia0 === "string" ? v.det.dia0 : v.dia', 'v.dia', 'más de 60 días'],
+  [B, 'if (ymd > A.hasta) return no(', 'if (false) return no(', 'más de 60 días'],
+  [S5, "if not new.details ? 'dia0' then", 'if true then', 'más de 60 días'],
+  [ES, 'const dev = devPlan ? devPlan : ', 'const dev = ', 'sin mirar'],
+  [PE, 'B?.pagada && B.cita && !B.tarde ? setPagado(que)', 'false ? setPagado(que)', 'sin mirar'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

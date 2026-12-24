@@ -45,7 +45,7 @@ const PL = {};
 const K = cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas });
 const CF = cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './avisos': avisos, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas, './planes': PL, './rentas': {}, './patrocinio': {},
   './patrocinio-evento': {}, './consulta-pasarela': K });
-Object.assign(PL, cargar('apps/web/lib/planes.ts', { './plan-meses': cargar('apps/web/lib/plan-meses.ts', { './planes': PL }), './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
+Object.assign(PL, cargar('apps/web/lib/planes.ts', { './plan-meses': cargar('apps/web/lib/plan-meses.ts', { './planes': PL }), './plan-botones': { reponerCalladas: async () => [], botonesDelPlan: async () => null }, './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
   './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './avisos': avisos, './dinero-alertas': alertas }));
 
 const { esFijo } = require('../lib/telefonos-fijos.cjs');

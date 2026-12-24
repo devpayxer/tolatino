@@ -575,7 +575,8 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       if (!S.puede || (que === "nollego" && (o.status !== "confirmed" || !aDom(o.det)))) return ya;
       if (que === "nollego" && !nadie) return no(`Todavía no. Podrás marcarlo desde las ${o.nl_h} si nadie llega.`, `Not yet. You can mark it from ${o.nl_h} if nobody comes.`);
       // KG · La visita de un plan que ya se pagó no se cancela aquí: se perdería lo pagado. «No llegó» y la licencia vencida sí, porque se repone.
-      if (!nadie && !lic && typeof o.det?.plan === "string" && (await (await import("./planes")).visitaYaPagada(c, numero))) return no("Ya la pagaste: no la canceles. Escríbele al negocio o pide ayuda para cambiarla.", "You already paid for it: do not cancel it. Message the business or ask for help to change it.");
+      // KG + JP · Con registro por mes: a tiempo y sin pagar, sigue aquí; pagada o tarde se decide en la visita, sabiendo qué pasa (plan-botones › visitaPlanCliente).
+      if (!nadie && !lic && typeof o.det?.plan === "string") { const delPlan = await (await import("./plan-botones")).antesDeCancelar(c, o.id, numero); if (delPlan) return delPlan; }
       const conf = o.status === "confirmed", aTiempo = S.razon !== "tarde" && S.razon !== "camino", pierde = S.queda > 0;
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
         [o.id, nadie ? "no_llego" : lic ? "lic_vencida" : conf ? (aTiempo ? "a_tiempo" : "tarde") : "solicitud", JSON.stringify({ perdio: pierde })]);
@@ -583,6 +584,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       if (nadie) await (await import("./citas-no-atendida")).cerrarNoAtendida(c, o.id, "La cita quedó cancelada porque el negocio no llegó: se devuelve lo pagado.");
       // La visita de un plan que se perdió así se repone (lib/planes.ts): el plan ya la pagó.
       const rep = (nadie || lic) && typeof o.det?.plan === "string" ? await (await import("./planes")).reponerVisita(c, o.id, lic ? "licencia" : "nollego") : null;
+      if (!rep && typeof o.det?.plan === "string") await (await import("./plan-botones")).trasCerrar(c, o.id); // KG + JP · su mes se cierra aquí mismo
       await ev(c, o.id, "cancelled", por, userId, nadie ? { es: "Canceló: el negocio no llegó", en: "Cancelled: the business did not come" } : lic ? { es: "Canceló sin costo: venció la licencia del negocio", en: "Cancelled at no cost: the business license expired" } : pierde && S.razon === "camino" ? { es: "Canceló con el negocio en camino: el depósito se queda", en: "Cancelled with the business on the way: deposit kept" } : pierde ? { es: `Canceló con menos de ${o.cxh} h: el depósito se queda`, en: `Cancelled less than ${o.cxh} h before: deposit kept` } : S.razon === "confirmo_tarde" ? { es: `Canceló sin costo: se confirmó cuando ya faltaban menos de ${o.cxh} h`, en: `Cancelled at no cost: it was confirmed less than ${o.cxh} h before` } : undefined);
       // 9v (sexta tanda) · Lo que de verdad pasó con el depósito (devolverAlCancelar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida,
       // que alerta hold_stuck · nada), nunca tirar lo que contestó la pasarela. Al negocio, {dinero} de biz_cita_cx (0223) con lo que pasó, y lo que se queda

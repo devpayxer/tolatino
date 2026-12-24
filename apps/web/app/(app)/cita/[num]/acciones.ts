@@ -1,5 +1,6 @@
 "use server";
 import { mismoOrigen, yo } from "@/lib/cuenta";
+import { cambiarFija, diasFija, visitaPlanCliente, type DiasFija, type QueVisita } from "@/lib/plan-botones";
 import { citaCliente, type QueCliente } from "@/lib/citas-flujo";
 import { decidirEstimado, decidirExtra } from "@/lib/estimados";
 import { ipCliente } from "@/lib/cuenta";
@@ -19,6 +20,28 @@ export async function citaAccion(numero: string, que: QueCliente, extra?: number
   if (!r.ok && r.cargo != null) return { ok: false, msg: r.msg, cargo: r.cargo }; // cancelar ya no cuesta lo que se dijo: la hoja lo enseña y se decide otra vez
   // 9v (sexta tanda) · soltada (26 nov: antes retenida): la retención que la pasarela no soltó todavía o que Stripe ya había cobrado (cobros › soltarRetencion); la pantalla lo dice.
   return r.ok ? (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) : { ok: false, msg: r.msg };
+}
+
+/* KG + JP · Una visita de su plan: usarla el mes que viene, cancelarla tarde sabiendo qué pasa, ir a cambiar el día, o que vuelva lo pagado si el plan ya está cancelado. */
+const QUE_PLAN = new Set(["mes", "tarde", "cambiar", "devolver"]);
+export async function visitaPlanAccion(numero: string, que: QueVisita, visto?: "repone" | "cuenta"): Promise<{ ok: true; dicho: Bi | null } | { ok: false; msg: Bi }> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
+  const u = await yo();
+  if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
+  if (!QUE_PLAN.has(que)) return { ok: false, msg: { es: "Esa acción no existe.", en: "That action does not exist." } };
+  return visitaPlanCliente(u.id, String(numero ?? ""), que, visto === "repone" || visto === "cuenta" ? visto : undefined);
+}
+
+/* Meses fijos · Los días que puede tener la visita, y cambiarla (plan-botones › cambiarFija). */
+export async function diasFijaAccion(numero: string): Promise<DiasFija> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
+  const u = await yo();
+  return u ? diasFija(u.id, String(numero ?? "")) : { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
+}
+export async function cambiarFijaAccion(numero: string, ymd: string, m: number): Promise<{ ok: true; dicho: Bi } | { ok: false; msg: Bi }> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
+  const u = await yo();
+  return u ? cambiarFija(u.id, String(numero ?? ""), String(ymd ?? ""), Number(m)) : { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
 }
 
 /* Estimado línea por línea (4d): aprueba las líneas que quiere (se retiene solo eso) y responde «algo más». */

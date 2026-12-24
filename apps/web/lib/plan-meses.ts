@@ -110,12 +110,20 @@ export async function mesARevision(c: PoolClient, planId: string, mes: string, m
   await recalcular(c, planId);
   return true;
 }
-type VisitaMes = { id: string; mes: string; clase: string; dia: string; contada: string | null; st: string; razon: string | null; repuesta: boolean };
+/* Un mes pagado cuya visita venció sin que nadie dijera si se dio, y que ya no se puede reponer: a revisión, con su caso. */
+export async function mesPagadoARevision(c: PoolClient, planId: string, mes: string): Promise<void> {
+  const f = (await c.query<{ id: string; op: string; negocio: string; ciudad: string }>(`update plan_months m set state = 'review', motivo = 'visita_sin_marcar' from plan_subscriptions s where m.plan_id = $1::bigint and m.month = $2::date and m.state = 'paid' and s.id = m.plan_id
+      returning m.id::text, s.operation_id::text as op, s.business_id as negocio, m.city_id as ciudad`, [planId, mes])).rows[0];
+  if (!f) return;
+  await evento(c, f.op, `Mes ${mes.slice(0, 7)} del plan: lo revisa To'Latino`, `Plan month ${mes.slice(0, 7)}: To'Latino reviews it`);
+  await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('plan', 'plan_month', $1, $2, $3, 'alta') on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing`, [f.id, f.negocio, f.ciudad]);
+}
+type VisitaMes = { id: string; mes: string; clase: string; dia: string; contada: string | null; st: string; razon: string | null; repuesta: boolean; vuelve: boolean };
 /* Las que quitó el sistema al parar el plan: ese mes no se saltó. Las demás que se quitan (la persona, o el negocio sin poder reponer) cierran su mes. */
 const DEL_SISTEMA = ["plan_pausa", "plan_sin_cuenta"];
 async function visitasPorMes(c: PoolClient, p: Plan): Promise<VisitaMes[]> {
   return (await c.query<VisitaMes>(
-    `select v.id::text, plan_mes_de_visita(v.details, v.scheduled_at, $2)::text as mes, x.clase, x.dia::text as dia, case when v.details ? 'cuenta' then x.dia::text end as contada, v.status as st, v.cancel_reason as razon, v.details ? 'repuestaPor' as repuesta
+    `select v.id::text, plan_mes_de_visita(v.details, v.scheduled_at, $2)::text as mes, x.clase, x.dia::text as dia, case when v.details ? 'cuenta' then x.dia::text end as contada, v.status as st, v.cancel_reason as razon, v.details ? 'repuestaPor' as repuesta, coalesce(v.details->>'repuestaVuelve', '') = 'true' as vuelve
        from operations v cross join lateral (select (v.scheduled_at at time zone $2)::date as dia, plan_visita_clase(v.status, v.status_detail, v.details, (v.scheduled_at at time zone $2)::date, $3::date) as clase) x
       where v.kind = 'appointment' and v.details->>'plan' = $1 order by v.id`, [p.numero, p.tz, p.hoy])).rows;
 }
@@ -126,6 +134,7 @@ async function visitasPorMes(c: PoolClient, p: Plan): Promise<VisitaMes[]> {
    · El plan activo: su próxima visita nunca queda en el pasado ni en un mes cerrado; se abren los meses que tocan y la visita que falta nace con su fila.
    · poner(fecha): crea la visita de ese día; false si la base todavía no la deja nacer. */
 export async function alDia(c: PoolClient, planId: string, poner: (fecha: string) => Promise<boolean>): Promise<boolean> {
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });
   const p = await tomarPlan(c, planId);
   if (!p || p.fijos || !(await conMeses(c, planId))) return false;
   const activo = p.st === "active", mesDe = (f: string) => `${f.slice(0, 7)}-01`;
@@ -144,6 +153,9 @@ export async function alDia(c: PoolClient, planId: string, poner: (fecha: string
       else if ((ult && !DEL_SISTEMA.includes(ult.razon ?? "")) || p.st === "cancelled" || (next && f.mes < mesDe(next))) await cerrarFila(c, f.id, "skipped", "sin_visita");
     }
   }
+  // Pagado y ya atrás, sin ninguna visita en pie, dada ni por marcar (el plan estuvo parado, o se quitó sin pasar por los botones) y sin una de repuesto que esté por volver: lo pagado sigue adelante, nunca se queda sin visita.
+  if (activo && next) for (const f of await filasDelPlan(c, planId))
+    if (f.estado === "paid" && f.mes < mesDe(next) && !V.some((v) => v.mes === f.mes && (v.vuelve || v.clase !== "fuera" || (v.st === "expired" && !v.repuesta)))) await pasarPago(c, planId, f.mes);
   if (activo && next) {
     const cerrado = new Set((await filasDelPlan(c, planId)).filter((f) => ["skipped", "moved", "refunded"].includes(f.estado)).map((f) => f.mes));
     while (cerrado.has(mesDe(next))) next = siguienteVisita(next, p.dow, p.nth, null);

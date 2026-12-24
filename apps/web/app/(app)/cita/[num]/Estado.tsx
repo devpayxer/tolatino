@@ -8,7 +8,9 @@ import { notaAlSoltar } from "@/lib/devolucion-cancelar";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { citaAccion } from "./acciones";
+import { citaAccion, visitaPlanAccion } from "./acciones";
+import type { VisitaPlan } from "@/lib/plan-botones";
+import { DiaFija } from "./DiaFija";
 import { cabezaSalida, CasoPro, totalConExtras } from "./CasoPro";
 import { BorrarNino } from "../../BorrarNino";
 import type { CitaVista } from "@/lib/citas";
@@ -36,7 +38,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 
 const diaCorto = (es: boolean, ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-export function Estado({ c, yo, es, cambio, pago = null, franja = null, seguridad = null, pagada = false }: { pagada?: boolean; franja?: ReactNode; seguridad?: ReactNode; c: CitaVista; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
+export function Estado({ c, yo, es, cambio, pago = null, franja = null, seguridad = null, pagada = false, vp = null }: { pagada?: boolean; vp?: VisitaPlan | null; franja?: ReactNode; seguridad?: ReactNode; c: CitaVista; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -76,7 +78,16 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
   const camino = c.devolucion.camino, fallida = c.devolucion.fallida, queda = Math.max(0, c.cobro - c.devuelto);
   const pendT = [camino ? E2(`La devolución de ${dinero(camino)} va en camino a tu tarjeta.`, `The ${dinero(camino)} refund is on its way to your card.`) : "",
     fallida ? E2(`La devolución de ${dinero(fallida)} no salió: escríbenos en Soporte y lo resolvemos.`, `The ${dinero(fallida)} refund did not go through: write to us in Support and we will sort it out.`) : ""].filter(Boolean).join(" ");
-  const dev = !c.dep || !c.pago ? E2("No se cobró nada.", "Nothing was charged.")
+  // HGR-6 · La visita de un plan: lo que pasó con el dinero sale de lo cobrado de su mes, nunca «No se cobró nada» sin mirar.
+  const repL = c.repuestaDia ? diaCorto(es, c.repuestaDia) : "", devPlan = !vp || c.dep ? null
+    : c.repuesta ? (vp.pagada ? E2(`Tu plan ya la pagó; se repone el ${repL}.`, `Your plan already paid for it; it is made up on ${repL}.`) : E2(`Se repone el ${repL}. Todavía no se ha cobrado.`, `It is made up on ${repL}. It has not been charged yet.`))
+    : c.planCuenta ? (vp.pagada ? E2(`Cuenta como hecha. Ya pagaste ${dinero(vp.monto)}.`, `It counts as done. You already paid ${dinero(vp.monto)}.`) : E2(`Cuenta como hecha: ese mes (${dinero(vp.monto)}) se cobra.`, `It counts as done: that month (${dinero(vp.monto)}) is charged.`))
+    : vp.estado === "moved" ? (vp.pasoA ? E2(`Lo que pagaste (${dinero(vp.monto)}) pasó a tu visita del ${diaCorto(es, vp.pasoA)}.`, `What you paid (${dinero(vp.monto)}) moved to your visit on ${diaCorto(es, vp.pasoA)}.`) : E2(`Lo que pagaste (${dinero(vp.monto)}) pasó a otra visita de tu plan.`, `What you paid (${dinero(vp.monto)}) moved to another plan visit.`))
+    : vp.estado === "refunded" ? E2(`Te devolvimos ${dinero(vp.monto)} a tu tarjeta.`, `We refunded ${dinero(vp.monto)} to your card.`)
+    : vp.estado === "review" ? E2("To'Latino está revisando ese mes.", "To'Latino is reviewing that month.")
+    : vp.pagada ? (vp.conFilas ? E2(`Lo que pagaste (${dinero(vp.monto)}) no se pierde: míralo en tu plan.`, `What you paid (${dinero(vp.monto)}) is not lost: see it in your plan.`) : E2("Tu plan ya pagó ese mes.", "Your plan already paid for that month."))
+    : null;
+  const dev = devPlan ? devPlan : !c.dep || !c.pago ? E2("No se cobró nada.", "Nothing was charged.")
     : c.pago === "held" ? E2(`No se cobró nada, pero la retención de ${dinero(c.cobro)} todavía no se soltó de tu tarjeta: la seguimos soltando sola.`, `Nothing was charged, but the ${dinero(c.cobro)} hold has not come off your card yet: we keep releasing it automatically.`)
       : c.pago === "released" ? E2(`No se cobró nada: se soltó la retención de ${dinero(c.cobro)} de tu tarjeta.`, `Nothing was charged: the ${dinero(c.cobro)} hold came off your card.`)
         : c.pago === "failed" ? E2(`El cobro del depósito de ${dinero(c.cobro)} no se hizo: no se te cobró nada.`, `The ${dinero(c.cobro)} deposit charge did not go through: you were not charged.`)
@@ -291,7 +302,10 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
     : done ? [["calendar", E2("Volver a reservar", "Book again"), () => router.push(otra)], ["help", c.rubro === "hogar" ? E2("Ayuda con la visita", "Visit help") : prof ? E2("Ayuda con el trámite", "Case help") : E2("Ayuda con la cita", "Appointment help"), () => router.push(`/cita/${c.numero}/ayuda`)]]
       : pend ? [["edit", E2("Cambiar", "Change"), () => router.push(paginaCambiar(c.negocio.id, c.numero, c.rubro))], ["close", E2("Cancelar solicitud", "Cancel request"), () => setHoja("cx")]] : [];
   // 22 dic · Una visita de un plan, un traslado, una flota o una urgencia no cambian de hora desde aquí: sin botón y con el porqué (lib/cambio-cita.ts).
-  const fijaTxt = c.noCambia && (pend || (ok && !enCurso)) ? noCambiaTxt(c.noCambia, c.negocio.nombre) : null, sigueHora = (i: string) => i !== "edit" || !c.noCambia;
+  const fijaTxt = c.noCambia && !(vp?.fijos && vp.puede) && (pend || (ok && !enCurso)) ? noCambiaTxt(c.noCambia, c.negocio.nombre) : null, sigueHora = (i: string) => i !== "edit" || !c.noCambia;
+  // Meses fijos: su visita no se salta ni se cancela; se cambia de día en su hoja, con su tope.
+  const vpFija = !!vp?.fijos && vp.puede && !c.alt && !c.chg;
+  if (vpFija) acts.push(["calendar", E2("Cambiar el día", "Change the day"), () => { setCxCambio(null); setHoja("cx"); }]);
   if (fijaTxt && c.noCambia === "plan" && c.plan) acts.push(["calendar", E2("Ver tu plan", "See your plan"), () => router.push(`/plan/${c.plan}`)]);
   // Doctores: cambiar = cancelar gratis y pedir otra (el consultorio revisa el seguro de nuevo); por video, sin «Cómo llegar».
   // Profesionales, pasada la hora: ya no se avisa que va tarde (la oficina marca qué pasó).
@@ -306,7 +320,17 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
       <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2("Cambiar de seguro o buscar otro consultorio cancela esta solicitud (es gratis). Si no eliges, la hora se libera sola.", "Changing insurance or finding another clinic cancels this request (free). If you do not choose, the time frees up on its own.")}</div>
     </div>
   ) : null;
-  const cxT = pagada ? E2("Ya la pagaste", "You already paid for it") : pend ? E2("¿Cancelar la solicitud?", "Cancel the request?") : E2("¿Cancelar tu cita?", "Cancel your booking?");
+  // KG + JP · Lo que se puede hacer con la visita de un plan, dicho antes de confirmar y con los montos de su mes.
+  const vpTarde = !!vp?.conFilas && vp.puede && (vp.tarde === "tarde" || vp.tarde === "camino"), vpDos = pagada && !!vp?.puede && !vp.fijos && !vpTarde && vp.estado !== "review";
+  const enPlan = async (que: "mes" | "tarde" | "cambiar" | "devolver") => {
+    if (ocupado) return; setOcupado(true); setCxCambio(null);
+    const r = await visitaPlanAccion(c.numero, que, que === "tarde" ? (vp?.repone ? "repone" : "cuenta") : undefined).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (!r.ok) { setCxCambio(es ? r.msg.es : r.msg.en); return; }
+    if (que === "cambiar") { router.push(paginaCambiar(c.negocio.id, c.numero, c.rubro)); return; }
+    setHoja(null); aviso(r.dicho ? (es ? r.dicho.es : r.dicho.en) : E2("Listo", "Done")); refrescar(router);
+  };
+  const cxT = vpFija ? E2("Cambiar el día", "Change the day") : vpTarde ? E2("Ya es tarde para cancelarla", "It is late to cancel it") : vpDos ? E2("Ya pagaste este mes", "You already paid for this month") : pagada ? E2("Ya la pagaste", "You already paid for it") : pend ? E2("¿Cancelar la solicitud?", "Cancel the request?") : E2("¿Cancelar tu cita?", "Cancel your booking?");
   // 23 dic (salidas) · Lo que pasa si cancela AHORA lo dice el servidor (cancelar.razon y lo que se queda); aquí solo se cuenta, antes de confirmar.
   const C = c.cancelar, aTiempo = C.razon === "a_tiempo";
   const nlT = `${E2("La visita se cancela sin costo para ti. ", "The visit is cancelled at no cost to you. ")}${pideCx || E2("No se ha cobrado nada en la app.", "Nothing was charged in the app.")}${c.plan ? E2(" Tu plan te repone esta visita.", " Your plan makes up this visit.") : ""}`;
@@ -422,14 +446,32 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
         {ok && !c.ayuda && c.pedirAyuda.puede && !(prof && c.paso) && <div className="grid"><Button variant="secondary" size="md" icon="help" onClick={() => router.push(`/cita/${c.numero}/ayuda`)}>{ayudaT}</Button></div>}
         {ok && !c.ayuda && !c.pedirAyuda.puede && c.pedirAyuda.desde && <div className="text-pretty px-1 text-center text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2(`Si no te atienden, podrás decirlo desde las ${c.pedirAyuda.desde}.`, `If you are not seen, you can say so from ${c.pedirAyuda.desde}.`)}</div>}
         {(done || dead) && c.purga != null && <BorrarNino numero={c.numero} dias={c.purga} es={es} />}
-        {puedeCx && <div className="py-1 text-center"><button type="button" onClick={() => { setCxCambio(null); setHoja("cx"); }} className="text-[12.5px] font-bold text-danger">{E2("Cancelar cita", "Cancel booking")}</button></div>}
+        {puedeCx && !vpFija && <div className="py-1 text-center"><button type="button" onClick={() => { setCxCambio(null); setHoja("cx"); }} className="text-[12.5px] font-bold text-danger">{E2("Cancelar cita", "Cancel booking")}</button></div>}
       </div>
       {hoja && (
         <div className="fixed inset-0 z-[60]">
           <div onClick={() => setHoja(null)} className="absolute inset-0 bg-ink/50" />
           <div role="dialog" aria-modal="true" aria-label={sheetT} data-screen-label={hoja === "cx" ? "Cita · cancelar" : hoja === "nl" ? "Cita · no llegó" : "Cita · voy tarde"}
             className="absolute inset-x-0 bottom-0 rounded-t-[26px] bg-white px-5 pb-7 pt-6 lg:inset-auto lg:left-1/2 lg:top-1/2 lg:w-[440px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
-            {hoja === "cx" && pagada ? (
+            {hoja === "cx" && vpFija ? (
+              <DiaFija cita={c.numero} es={es} cerrar={() => setHoja(null)} listo={(t) => { setHoja(null); aviso(t); refrescar(router); }} />
+            ) : hoja === "cx" && (vpTarde || vpDos) ? (
+              <div data-pieza={vpTarde ? "plan-tarde" : "plan-dos-caminos"}>
+                <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{cxT}</div>
+                {cxCambio && <div role="alert" className="mt-3 text-pretty rounded-2xl bg-danger/10 px-3.5 py-3 text-[12.5px] font-bold leading-[1.5] text-danger">{cxCambio}</div>}
+                <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{vpTarde
+                  ? `${vp!.tarde === "camino" ? E2(`${c.negocio.nombre} ya va en camino. `, `${c.negocio.nombre} is already on the way. `) : E2(`Faltan menos de ${vp!.cxh} h. `, `Less than ${vp!.cxh} h to go. `)}${vp!.repone ? E2("Si la cancelas ahora, tu plan la repone: pasa una sola vez al mes. La siguiente cuenta como hecha. ", "If you cancel now, your plan makes it up: that happens only once a month. The next one counts as done. ") : E2("Si la cancelas ahora, cuenta como hecha y no se repone. ", "If you cancel now, it counts as done and is not made up. ")}${vp!.pagada ? E2(`Ya pagaste ${dinero(vp!.monto)} de este mes.`, `You already paid ${dinero(vp!.monto)} for this month.`) : vp!.repone ? E2(`Los ${dinero(vp!.monto)} de este mes se cobran el día de la nueva.`, `This month's ${dinero(vp!.monto)} is charged on the day of the new one.`) : E2(`Los ${dinero(vp!.monto)} de este mes se cobran una vez, el día de la visita.`, `This month's ${dinero(vp!.monto)} is charged once, on the day of the visit.`)}`
+                  : vp!.cancelado ? E2(`Pagaste ${dinero(vp!.monto)} por esta visita y tu plan ya está cancelado. Puedes cambiarla de día o pedir que te lo devolvamos.`, `You paid ${dinero(vp!.monto)} for this visit and your plan is already cancelled. You can change its day or have it refunded.`)
+                      : E2(`Son ${dinero(vp!.monto)} y no se pierden. Cámbiala de día, o úsala el mes que viene: ese mes no se cobra.`, `It is ${dinero(vp!.monto)} and it is not lost. Change its day, or use it next month: that month is not charged.`)}</p>
+                <div className="mt-5 flex flex-col gap-2">
+                  {!vpTarde && <div className="grid"><Button icon="calendar" disabled={ocupado} onClick={() => void enPlan("cambiar")}>{E2("Cambiar de día", "Change the day")}</Button></div>}
+                  {!vpTarde && !vp!.cancelado && <div className="grid"><Button variant="secondary" icon="clock" disabled={ocupado} onClick={() => void enPlan("mes")}>{E2("Usarla el mes que viene", "Use it next month")}</Button></div>}
+                  {!vpTarde && vp!.cancelado && <div className="grid"><Button variant="secondary" icon="card" disabled={ocupado} onClick={() => void enPlan("devolver")}>{E2(`Cancelarla y que vuelvan ${dinero(vp!.monto)}`, `Cancel it and get ${dinero(vp!.monto)} back`)}</Button></div>}
+                  {vpTarde && <div className="grid"><Button variant="danger" disabled={ocupado} onClick={() => void enPlan("tarde")}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>}
+                  <div className="grid"><Button variant="secondary" onClick={() => setHoja(null)}>{E2("No, mantenerla", "No, keep it")}</Button></div>
+                </div>
+              </div>
+            ) : hoja === "cx" && pagada ? (
               <div data-pieza="ya-pagada">
                 <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{cxT}</div>
                 <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{E2(`Esta visita ya está pagada con tu plan. Si ese día no puedes, escríbele a ${c.negocio.nombre} o pide ayuda para cambiarla: así no la pierdes.`, `Your plan already paid for this visit. If you cannot make it that day, message ${c.negocio.nombre} or ask for help to change it, so you do not lose it.`)}</p>
