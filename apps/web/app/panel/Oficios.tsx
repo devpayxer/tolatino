@@ -11,6 +11,7 @@ import { subirFoto } from "@/lib/subir-foto";
 import type { Attrs, Bi, OfiPanel, Oficio, Rubro, SugOficio } from "@/lib/oficios";
 import { cuandoL, detalleL, puedeGratis, seDescuenta, unidadL, unidadNota, type Medida } from "@/lib/oficios-texto";
 import { ESP, MARCAS_TALLER, TIPOS_VEH, TIPOS_VEH_IDS } from "@/lib/catalogo-auto-comun";
+import { conRed } from "@/lib/con-red";
 import { citasOficioGuardar, especialidadGuardar, especialidadDeclarar, especialidadTocar, herramientaGuardar, oficioGuardar, type CitasOficioIn, type OficioForm } from "./acciones-oficios";
 import { editorOpciones } from "./opciones-editor";
 import { LIM_OPCION, OPC, OPC_OFICIO, ejemploOpcion, llevaOpciones, opcionSinPrecio, porUnidadL, precioLista, precioOpcionL, type GrupoForm, type GrupoOpc } from "@/lib/opciones-svc";
@@ -313,7 +314,7 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   // Las opciones viajan solo si se tocaron (o si el servicio es nuevo): editar lo demás no las cambia.
   const quitaP = opcionSinPrecio(d.k) && base.opts.some((g) => g.o.some((o) => o.p.s === "+" || o.p.s === "-")); // pasó a presupuesto: sus opciones quedan sin precio
   const optsIn = (x: FOf) => (!conOpc ? (auto ? {} : { opts: [] }) : !isNew && !quitaP && JSON.stringify(x.opts) === JSON.stringify(base.opts) ? {} : { opts: x.opts.map((g) => ({ ...g, o: g.o.map((o) => ({ ...o, p: sinP ? "0" : textoOpc(o.p) })) })) });
-  const apply = (x: FOf) => CF.con((confirma) => oficioGuardar(c.d.id, s0 ? s0.id : "new", { name: x.name, en: x.en, desc: x.desc, descEn: x.descEn, sec: x.sec, newSec: x.newSec, k: x.k, cents, dur: pv.dur, a: attrs(), foto: x.foto, visible: x.visible, subcategory_id: x.sub || null, template_id: x.tpl || null, gratis, ...optsIn(x), confirma } satisfies OficioForm));
+  const apply = (x: FOf) => CF.con((confirma) => conRed(() => oficioGuardar(c.d.id, s0 ? s0.id : "new", { name: x.name, en: x.en, desc: x.desc, descEn: x.descEn, sec: x.sec, newSec: x.newSec, k: x.k, cents, dur: pv.dur, a: attrs(), foto: x.foto, visible: x.visible, subcategory_id: x.sub || null, template_id: x.tpl || null, gratis, ...optsIn(x), confirma } satisfies OficioForm)));
   return { blocks: out, tail: tail.length ? [{ type: "acts", items: tail }] : [], ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew, apply, onDone: back, toast: sinPrecio ? E2("Guardado. Sale en tu página cuando le pongas precio.", "Saved. It shows on your page once you set a price.") : hechoT } };
 }
 

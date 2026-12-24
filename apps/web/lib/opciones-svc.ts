@@ -19,7 +19,7 @@ export const OPC_OFICIO = { ...OPC, letras: 40, pMin: -2000, pMax: 10_000 } as c
 export const LIM_OPCION: LimitesNumero = { min: OPC_OFICIO.pMin, max: OPC_OFICIO.pMax, signo: true, cero: true };
 
 const limpio = (v: unknown) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim() : "");
-const ent = (v: unknown, min: number, max: number, def: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def; };
+const ent = (v: unknown, min: number, max: number, def: number) => { if (v === null || v === undefined || v === "") return def; const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def; };
 
 /* Belleza y las demás de servicioGuardar: hasta 3 grupos de 2 a 5 opciones; cada una cambia el precio (−$200 a +$500) y el tiempo (−120 a +240 min). */
 export const opcionesDeBelleza = (v: unknown): GrupoOpc[] => (Array.isArray(v) ? (v as Partial<GrupoForm<number>>[]) : []).slice(0, OPC.grupos).map((g) => ({
