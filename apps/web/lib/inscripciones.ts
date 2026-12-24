@@ -375,10 +375,10 @@ async function leerInscComo(a: Acceso, where: string, args: unknown[]): Promise<
 const lockN = (c: PoolClient, negocio: string) => c.query(`select pg_advisory_xact_lock(hashtext('insc:' || $1))`, [negocio]);
 /* Seguridad · S-46 · Lo que el equipo tiene oculto (el servicio o el lugar) no se confirma ni se acepta. Se toma ANTES que la inscripción y en el orden de todos: negocio, artículo,
    reserva; si lo están ocultando ahora mismo, se espera y se mira ya cambiado. */
-async function ocultoPorElEquipo(c: PoolClient, negocio: string, numero: string): Promise<boolean> {
+async function ocultoPorElEquipo(c: PoolClient, negocio: string, numero: string): Promise<"negocio" | "servicio" | null> {
   const b = (await c.query<{ st: string }>(`select status as st from businesses where id = $1 for share`, [negocio])).rows[0];
   const i = (await c.query<{ st: string }>(`select i.status as st from items i where i.business_id = $1 and i.id = (select entero_o_nulo(o.details->>'item_id') from operations o where o.business_id = $1 and o.number = $2) for share of i`, [negocio, numero])).rows[0];
-  return !b || ["hidden", "suspended", "closed"].includes(b.st) || i?.st === "hidden";
+  return !b || ["hidden", "suspended", "closed"].includes(b.st) ? "negocio" : i?.st === "hidden" ? "servicio" : null;
 }
 /* Cuándo empieza, para los avisos y la pantalla: « · Lun y Mié 7 PM · empieza el 5 oct». */
 export function cuandoInsc(det: Record<string, unknown>, es: boolean) {
@@ -448,7 +448,7 @@ export async function responderInsc(negocio: string, numero: string, paso: PasoI
   const r = await tx(async (c): Promise<ResI> => {
     await lockN(c, negocio);
     await ponerAcceso(c, { negocio });
-    const oculto = paso !== "nohay" && await ocultoPorElEquipo(c, negocio, numero);
+    const oculto = paso !== "nohay" ? await ocultoPorElEquipo(c, negocio, numero) : null;
     const o = await leerInsc(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o) return no("Esa inscripción no existe.", "That enrollment does not exist.");
     // 9v (quinta tanda) · «se liberó» solo si ya no está retenida; si la pasarela no la soltó todavía, se dice así.
@@ -464,7 +464,7 @@ export async function responderInsc(negocio: string, numero: string, paso: PasoI
       };
       return { ok: true };
     }
-    if (oculto) return no("To'Latino está revisando este servicio: por ahora no se puede confirmar ni proponer otro grupo. No se cobró nada. Si no vuelve a tiempo, la solicitud vence sola.", "To'Latino is reviewing this service: for now it cannot be confirmed and you cannot propose another group. Nothing was charged. If it is not back in time, the request expires on its own."); // S-46
+    if (oculto) return oculto === "negocio" ? { ok: false, msg: textoParte("negocio", "negocio") } : no("To'Latino está revisando este servicio: por ahora no se puede confirmar ni proponer otro grupo. No se cobró nada. Si no vuelve a tiempo, la solicitud vence sola.", "To'Latino is reviewing this service: for now it cannot be confirmed and you cannot propose another group. Nothing was charged. If it is not back in time, the request expires on its own."); // S-46
     const cerrado = await negocioNoRecibeNinos(c, negocio); // Seguridad · S-36 · confirmar o proponer otro grupo es recibir a alguien nuevo
     if (cerrado) return no(cerrado.es, cerrado.en);
     if (paso === "otro" && o.det.fecha) {
@@ -524,7 +524,7 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc, 
   const r = await tx(async (c): Promise<ResI> => {
     await lockN(c, o0.biz);
     await ponerAcceso(c, { usuario: userId });
-    const oculto = que !== "cancelar" && que !== "nogracias" && await ocultoPorElEquipo(c, o0.biz, numero);
+    const oculto = que !== "cancelar" && que !== "nogracias" ? await ocultoPorElEquipo(c, o0.biz, numero) : null;
     const o = await leerInsc(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o) return no("Esa inscripción no existe.", "That enrollment does not exist.");
     const ya = no("Esta inscripción ya cambió. Actualiza la pantalla.", "This enrollment already changed. Refresh the screen.");
@@ -583,7 +583,7 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc, 
       despues = async () => { soltada = vistaSoltada(await soltarRetencion(o.id, { es: "No le sirvió el otro grupo (el cliente)", en: "The other group did not work (the client)" })); await avisarNeg(numero, "biz_insc_alt_no"); };
       return { ok: true };
     }
-    if (oculto) return no("To'Latino está revisando este servicio: por ahora no se puede aceptar. No se cobró nada. Puedes esperar o cancelar gratis.", "To'Latino is reviewing this service: for now it cannot be accepted. Nothing was charged. You can wait or cancel for free."); // S-46
+    if (oculto) return oculto === "negocio" ? { ok: false, msg: textoParte("negocio", "cliente") } : no("To'Latino está revisando este servicio: por ahora no se puede aceptar. No se cobró nada. Puedes esperar o cancelar gratis.", "To'Latino is reviewing this service: for now it cannot be accepted. Nothing was charged. You can wait or cancel for free."); // S-46
     const cerrado = await negocioNoRecibeNinos(c, o.biz); // Seguridad · S-36
     if (cerrado) return no(cerrado.es, cerrado.en);
     if (o.mat > 0 && o.pay !== "held") return no("Tu matrícula ya no está retenida. Elige «No me sirve» y pide la inscripción otra vez.", "Your fee is no longer held. Choose “Doesn’t work” and request again.");
