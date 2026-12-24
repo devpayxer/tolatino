@@ -762,3 +762,29 @@ Dónde: /insc/I-4104 (ingles-para-todos, «Inglés nivel 1» $80/mes), computado
 Dónde: /vis/D-8101 (teléfono, ES) y /vis/D-8102 (computadora, EN: «The exact address arrives once the visit is confirmed»). Pasos: pedir una visita a una propiedad, que se cancele porque el anuncio ya no está, y abrirla. Se ve: «CANCELADA · Ya no está disponible» y, más abajo, la promesa de la dirección. Se espera: sin esa línea cuando la visita ya no va.
 
 **Comprobación:** Visto en pantalla en las dos visitas.
+
+## Plazo de una cita, topes y vencimiento (24 dic, copia local de `8374bb4de`, teléfono ES y computadora EN)
+
+Pasa: el plazo con el local cerrado, justo antes de abrir, con feriado y con 48 h; los topes con varias pestañas y dos negocios a la vez; cancelar y volver a pedir; el depósito se suelta una sola vez. El fin de semana y el cambio de hora se comprobaron con la función de la base y fechas fijas, no en pantalla. Sin probar: el cupo de un negocio Free, las citas por delante, 15 en total, Doctores y Profesionales.
+
+### CIT-1 · Hogar y Auto no pueden guardar nada en «Lo que vendes › Citas» con «Más depósito en trabajos grandes» apagado · frena abrir
+
+Dónde: `/panel/{negocio}/vendes/citas`. Pasos: cambiar cualquier opción (el plazo, por ejemplo) y tocar «Guardar». Se ve: «Di desde qué precio es un trabajo grande» y no se guarda nada. Se espera: que guarde. Causa: `Oficios.tsx:359` manda `big: null`, y en `acciones-oficios.ts:208` `cent(null)` da 0; la línea 212 lo rechaza.
+
+**Comprobación:** Visto en tres negocios. Otro modelo intentó refutarlo: cierto.
+
+### CIT-2 · Una solicitud vence sin respuesta y el negocio no recibe ningún aviso · se nota
+
+Dónde: `citas-flujo.ts:228-237`. Pasa también cuando vence la otra hora que propuso el negocio. Se espera: aviso a las dos partes, como en mesas y evento privado.
+
+**Comprobación:** Visto en cinco citas de Hogar y barbería. Otro modelo intentó refutarlo: cierto.
+
+### CIT-3 · El negocio cierra un día con solicitudes pendientes y la app no se lo advierte · se nota
+
+Dónde: `/panel/{negocio}/pagina/hor`. Se ve: «Listo: ese día sale cerrado». Se espera: que diga cuántas tiene ese día. La ayuda ya acepta que lo pedido no se cancele solo (`panel-horario.md:33`). Además, si el plazo se alarga por ese cambio, el cliente solo lo ve al abrir su cita.
+
+**Comprobación:** Visto con dos feriados. Otro modelo lo confirmó en el código.
+
+### CIT-4 · Al vencer, el cliente recibe «Liberamos $50 retenidos» y también «Te devolvemos $50 del depósito», aunque nunca se cobró · menor
+
+**Comprobación:** Visto en cinco citas.
