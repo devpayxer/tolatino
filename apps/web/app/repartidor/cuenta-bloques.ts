@@ -26,7 +26,7 @@ export const textoTerminos = (E2: Tr, t: Terminos) => `${t.turno ? `${E2("Turno"
 const MOV = (E2: Tr): Record<string, string> => ({
   delivery_pay: E2("Entrega", "Delivery"), tip: E2("Propina", "Tip"), return_pay: E2("Vuelta de un envío", "Return trip"), cancel_pay: E2("Cancelación con el pedido en camino", "Cancellation with the order on the way"),
   adjustment: E2("Ajuste de To'Latino", "To'Latino adjustment"), clawback: E2("Reclamo", "Claim"), payout: E2("Pago a tu banco", "Payout to your bank"),
-  cashout_fee: E2("Cargo de cobrar ahora", "Cash out now fee"), payout_failed: E2("Pago devuelto a tu saldo", "Payout returned to your balance") });
+  cashout_fee: E2("Cargo de cobrar ahora", "Cash out now fee"), cashout_fee_back: E2("Cargo de cobrar ahora, devuelto", "Cash out now fee, returned"), payout_failed: E2("Pago devuelto a tu saldo", "Payout returned to your balance") });
 export const filaMov = (E2: Tr, es: boolean, m: Movimiento): Fila => ({ key: m.id, icon: m.monto > 0 ? "dollar" : "wallet", t: MOV(E2)[m.clase] ?? m.clase, s: fecha(m.at, es), r: sgn(m.monto), chev: false });
 
 const filaViaje = (E2: Tr, es: boolean, v: ViajeG): Fila => {

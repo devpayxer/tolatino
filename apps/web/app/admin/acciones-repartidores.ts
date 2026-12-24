@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { staff } from "@/lib/admin";
 import { pagosAlSaldo, pausarPagos } from "@/lib/repartidor-dinero";
+import { seguirRevision } from "@/lib/repartidor-freno";
 import { abrirIncidencia, levantarSancion, resolverIncidencia, sancionar } from "@/lib/repartidor-admin";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
@@ -59,6 +60,16 @@ export async function dlvPagosAlSaldo(uid: string, motivo: string): Promise<ResA
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no mueve el saldo de un repartidor.", "Your role does not change a driver’s balance."));
   const r = await pagosAlSaldo(s, String(uid ?? ""), String(motivo ?? ""));
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  return { ok: true };
+}
+/* S-114 (1350) · Pasados los 7 días de la revisión de sus pagos: seguir revisando, con el motivo escrito. */
+export async function dlvSeguirRevision(uid: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no decide pagos.", "Your role does not decide payouts."));
+  const r = await seguirRevision(s, String(uid ?? ""), String(motivo ?? ""));
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
   listo();
   return { ok: true };

@@ -21365,7 +21365,7 @@ const guardianes = {
         "enlaces, campañas, búsquedas, promotores (su persona: equipoNoActuaSobreSuPersona) y la fecha de la portada: no son de un negocio"],
       [A + "acciones-conciliacion.ts", ["conciliarOtraVez", "alertaPreguntar"], "conciliar otra vez un día entero o preguntar a la pasarela (la misma consulta del barrido, sin elegir nada); la nota de una diferencia pasa por notaDiferencia"],
       [A + "acciones-tarifas.ts", ["tarifaGuardar", "tarifaAnular", "tarifaMalTiempo", "tarifaSimular", "prohGuardar", "pagaGuardar"], "la tarifa de una ciudad y su simulador, la lista de lo que no se manda de toda la plataforma y quién paga el viaje en una ciudad: no son de un negocio ni de una persona (el dinero: adminDineroConMotivo)"],
-      [A + "acciones-repartidores.ts", ["dlvAbrir", "dlvSancionar", "dlvLevantar", "dlvPausarPagos", "dlvPagosAlSaldo"], "lo de una persona repartidora (su persona: equipoNoActuaSobreSuPersona; pausarPagos y pagosAlSaldo lo preguntan con esSuPersona); abrir una incidencia no decide nada"],
+      [A + "acciones-repartidores.ts", ["dlvAbrir", "dlvSancionar", "dlvLevantar", "dlvPausarPagos", "dlvPagosAlSaldo", "dlvSeguirRevision"], "lo de una persona repartidora (su persona: equipoNoActuaSobreSuPersona; pausarPagos, pagosAlSaldo y seguirRevision lo preguntan con esSuPersona); abrir una incidencia no decide nada"],
       [A + "acciones-reparto.ts", ["papelEnlace", "papelRevisar", "antDecidir", "antRetirar"], "los papeles y los antecedentes de una persona repartidora (su persona: equipoNoActuaSobreSuPersona; revisarDocumento, decidirAntecedentes y retirarAntecedentes lo preguntan con esSuPersona antes de escribir); ver el archivo es un enlace de 5 minutos atado a la sesión"],
       [A + "acciones-reparto.ts", ["repRevertirVarios"], "el pago de una persona repartidora: no es de un negocio (su persona: revertirVarios lo pregunta con esSuPersona antes de preguntar a Stripe)"],
       [ACO, ["colaVisibilidad", "feriadoEquipo", "quitarFeriadoEquipo"], "quién ve cada cola y los feriados del equipo: no son de un caso"],
@@ -35168,8 +35168,8 @@ const guardianes = {
     if (!/new\.fee_cents := driver_cobro_cargo\(r, new\.amount_cents\);/.test(pa) || !/when p_monto <= r\.cashout_threshold_cents then r\.cashout_fixed_cents\s+else ceil\(p_monto::numeric \* r\.cashout_bp \/ 10000\)::integer end/.test(cc) || !/if hoy >= r\.cashout_per_day then raise exception/.test(pa) || !/new\.fee_cents := 0;/.test(pa))
       falla(G, MIG, 0, "driver_payouts_antes: el cargo y las veces del día los pone la base (el semanal, sin cargo)");
     const re = ultimaFn("driver_retenido");
-    if (!/d\.leg_charge_id = l\.charge_id and d\.status in \('needs_response', 'under_review'\)/.test(re) || !/p\.status = 'failed' and p\.transfer_id is not null and p\.reversal_id is null/.test(re))
-      falla(G, MIG, 0, "driver_retenido: lo de un tramo con disputa abierta y lo de un pago fallido sin revertir no se cobran");
+    if (/\bdisputes\b/.test(re) || !/p\.status = 'failed' and p\.transfer_id is not null and p\.reversal_id is null/.test(re))
+      falla(G, MIG, 0, "driver_retenido: lo de un pago fallido sin revertir no se cobra; una disputa del cliente con su banco no retiene nada (S-114: To'Latino absorbe)");
     const ca = cuerpoFn(sinComent(RD), "cobrarAhora");
     if (!/insert into driver_payouts \(user_id, city_id, kind, amount_cents, stripe_account_id, idempotency_key, requested_by\) values \(\$1::uuid, null, 'instant', \$2, null, \$3, \$1::uuid\)\s+on conflict \(idempotency_key\) do nothing/.test(ca)
       || !/const llave = `instant:\$\{yo\}:\$\{token\}`;/.test(ca) || !/\[yo, centavos, llave\]\)\)\.rows\[0\]/.test(ca) || !/where idempotency_key = \$1 and user_id = \$2::uuid`, \[llave, yo\]/.test(ca) || /fee_cents\s*[,)]\s*values/.test(ca))

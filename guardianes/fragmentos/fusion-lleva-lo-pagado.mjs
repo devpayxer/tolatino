@@ -57,7 +57,7 @@ const SE_QUEDA = {
       "ticket_scans.user_id", "door_staff.user_id", "door_sessions.user_id", "door_sessions.member_user_id", "door_packages.user_id", "door_syncs.user_id"] },
   repartidor: { t: { es: "Repartir pide papeles y una cuenta de cobro a nombre de esa cuenta: no se pasan solos.", en: "Delivering requires papers and a payout account under that account: they do not move on their own." },
     cols: ["delivery_drivers.user_id", "driver_profiles.user_id", "delivery_quotes.driver_user", "delivery_offer_targets.user_id", "driver_stripe_accounts.user_id", "leg_charges.driver_user", "driver_payouts.user_id", "driver_payouts.requested_by",
-      "driver_ledger.user_id", "driver_balances.user_id", "driver_adjust_requests.user_id", "driver_documents.user_id", "driver_background_consents.user_id", "driver_background_checks.user_id", "driver_alcohol_certs.user_id",
+      "driver_ledger.user_id", "driver_pay_holds.user_id", "driver_balances.user_id", "driver_adjust_requests.user_id", "driver_documents.user_id", "driver_background_consents.user_id", "driver_background_checks.user_id", "driver_alcohol_certs.user_id",
       "driver_alcohol_certs.created_by", "driver_alcohol_certs.ended_by", "delivery_positions.rider_user_id", "delivery_tracks.rider_user_id", "delivery_incidents.driver_user", "driver_sanctions.user_id", "delivery_location_signals.rider_user_id"] },
   equipo: { t: { es: "Es del equipo de To'Latino: una cuenta del equipo no se fusiona.", en: "It belongs to the To'Latino team: a team account is not merged." }, cols: ["staff_members.user_id", "staff_duty.user_id", "review_accounts.user_id", "beta_testers.user_id"] },
 };

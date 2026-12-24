@@ -1,7 +1,7 @@
 // Seguridad · S-114 (24 dic) · Los pagos a un repartidor, con los archivos REALES (lib/repartidor-dinero.ts, repartidor-freno.ts, repartidor-admin.ts) y el simulador:
-//   · cada pago se vuelve a mirar antes de mandarse, también el que espera un reintento: en pausa, en revisión o con lo suyo en disputa espera, tal cual, y el equipo lo ve una vez;
-//   · un baneo o una suspensión por seguridad o fraude abre una revisión de 7 días; una leve no toca nada; su saldo no cambia y la persona lo lee;
-//   · reanudar lo decide el equipo y lo que esperaba sale una sola vez; un pedido devuelto o una disputa perdida no le quitan nada.
+//   · cada pago se vuelve a mirar antes de mandarse, también el que espera un reintento: en pausa o en revisión espera, tal cual, y el equipo lo ve una vez; el cargo de un «Cobrar ahora» que hicimos esperar vuelve solo;
+//   · un baneo o una suspensión por seguridad o fraude (o el baneo de la cuenta por lo mismo) abre una revisión de 7 días; una leve no toca nada; pasada su fecha el equipo paga o sigue con su motivo; su saldo no cambia y la persona lo lee;
+//   · reanudar lo decide el equipo y lo que esperaba sale una sola vez; una disputa del cliente con su banco no espera nada ni le quita nada: si la marcó como fraude, el equipo lo sabe.
 // Todo en una transacción que se deshace; la carrera, en dos conexiones con sus propias filas.
 // Uso: node pruebas/e2e/s114-pago-repartidor.cjs   (sin servidor)
 const ENT = require('../lib/entorno.cjs'), path = require('path');
@@ -59,13 +59,17 @@ const ok = (c, m, x) => { checks++; if (!c) fallas++; console.log(`  ${c ? '✓'
       ok(p.st === 'created' && p.tr && veces(i2) === 'tr', 'pausado mientras se transfería: no sale de su cuenta al banco', { p, m: veces(i2) });
       await RD.pausarPagos(S, c.u, false, 'Datos confirmados'); await RD.ejecutarPago(i2); ok((await pago(i2)).st === 'in_transit' && veces(i2) === 'tr,po', 'al reanudar sigue desde ahí, sin transferir otra vez', veces(i2)); }
 
-    console.log('3 · Un cobro en disputa');
-    { const { u, cobro } = await con('Dora'), id = await crear(u), m = (await pago(id)).m;
-      const pone = (st) => q(`update disputes set status = $2 where leg_charge_id = $1::bigint`, [cobro, st]);
-      await q(`set local session_replication_role = replica`); await q(`insert into disputes (stripe_dispute_id, city_id, leg_charge_id, amount_cents, status, reason) values ($1, 'hzl', $2::bigint, $3, 'needs_response', 'fraudulent')`, [`dp_s114_${cobro}`, cobro, m]);
-      await RD.ejecutarPago(id); ok((await pago(id)).st === 'created' && veces(id) === '' && !!(await alerta(u)), 'con lo suyo en disputa espera y el equipo lo ve', await pago(id));
-      await pone('lost'); await q(`set local session_replication_role = origin`); await RD.ejecutarPago(id);
-      ok((await pago(id)).st === 'in_transit' && (await pago(id)).m === m, 'perdida la disputa, cobra completo: To’Latino absorbe'); }
+    console.log('3 · Un cobro en disputa: no espera nada; si es por fraude, el equipo lo sabe');
+    const disputa = async (cobro, m, motivo) => { await q(`set local session_replication_role = replica`); const d = (await v1(`insert into disputes (stripe_dispute_id, city_id, leg_charge_id, amount_cents, status, reason) values ($1, 'hzl', $2::bigint, $3, 'needs_response', $4) returning id::text`, [`dp_s114_${cobro}`, cobro, m, motivo])).id; await q(`set local session_replication_role = origin`); return d; };
+    const deFraude = (d) => v1(`select (select count(*)::int from money_alert_notes n where n.alert_id = a.id) as notas, detail->>'es' as es from money_alerts a where a.kind = 'driver_hold' and a.subject_id = $1`, [`disputa-fraude:${d}`]), F0 = cargar('apps/web/lib/repartidor-freno.ts', { './su-persona': { esSuPersona: async (_c, a, b) => a === b }, './zona': cargar('apps/web/lib/zona.ts'), './db': B, './admin': { auditar }, './avisos': avis, './dinero-alertas': alertas });
+    const vuelta = { cada: async (L, _n, f) => { for (const x of L) await f(x); } };
+    { const { u, cobro } = await con('Dora'), m0 = await saldo(u), d = await disputa(cobro, m0, 'fraudulent');
+      ok(Number((await v1(`select driver_disponible($1::uuid)::text as d`, [u])).d) === m0, 'lo de un viaje en disputa se puede cobrar entero');
+      const id = await crear(u); await RD.ejecutarPago(id); const p = await pago(id); ok(p.st === 'in_transit' && p.m === m0 && !(await alerta(u)), 'y su pago del lunes sale completo', p);
+      await F0.avisarDisputasDeFraude(vuelta); await F0.avisarDisputasDeFraude(vuelta); const a = await deFraude(d); ok(a && a.notas === 0 && /no reconoce/.test(a.es), 'el equipo lo sabe, una vez', a);
+      const an = (await v1(`select id::text from money_alerts where subject_id = $1`, [`disputa-fraude:${d}`])).id; ok((await alertas.notaAlerta(S, an, 'resuelta', 'Revisado: cliente equivocado')).ok, 'y la puede marcar resuelta');
+      await F0.terminarRevisiones(vuelta); ok((await v1(`select count(*)::int as n from driver_pay_holds where user_id = $1::uuid`, [u])).n === 0, 'sin abrir ninguna revisión');
+      const k = await con('Dino'), d2 = await disputa(k.cobro, 500, 'product_not_received'); await F0.avisarDisputasDeFraude(vuelta); ok(!(await deFraude(d2)), 'una por otra cosa sigue solo en su cola'); }
 
     console.log('4 · Una suspensión leve no toca sus pagos');
     { const { u } = await con('Eli'), id = await crear(u); const r = await AD.sancionar(S, u, 'suspension', 7, 'Llegó tarde varias veces', null);
@@ -83,12 +87,17 @@ const ok = (c, m, x) => { checks++; if (!c) fallas++; console.log(`  ${c ? '✓'
       await RD.ejecutarPago(id); ok((await pago(id)).st === 'created' && veces(id) === '', 'el pago ya creado espera');
       ok((await crear(u)) === null, 'y no nace otro el lunes'); const ca = await RD.cobrarAhora(u, 500, `s114token${nombre}`); ok(!ca.ok && /Revisamos tus pagos/.test(ca.msg.es), '«Cobrar ahora» lo explica', ca);
       ok((await v1(`select razon from driver_cobro_ahora($1::uuid)`, [u])).razon === 'revision', 'y la pantalla de cobro también');
-      const F = cargar('apps/web/lib/repartidor-freno.ts', { './zona': cargar('apps/web/lib/zona.ts'), './db': B, './admin': { auditar }, './avisos': avis, './dinero-alertas': alertas });
+      const F = cargar('apps/web/lib/repartidor-freno.ts', { './su-persona': { esSuPersona: async (_c, a, b) => a === b }, './zona': cargar('apps/web/lib/zona.ts'), './db': B, './admin': { auditar }, './avisos': avis, './dinero-alertas': alertas });
       await q(`set local session_replication_role = replica`); await q(`update driver_pay_holds set review_by = now() - interval '1 hour' where user_id = $1::uuid`, [u]); await q(`set local session_replication_role = origin`);
       await F.avisarRevision(u); await F.avisarRevision(u); ok(!!(await alerta(u, 'repartidor-vencida')) && (await rev(u)).n === 1, 'pasados los 7 días el equipo recibe otra alerta; nada sale solo');
       const nv = async () => Number((await v1(`select count(*)::int as n from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.subject_id = $1`, [`repartidor-vencida:${u}`])).n), n0 = await nv();
       await q(`set local session_replication_role = replica`); await q(`update money_alerts set at = now() - interval '25 hours' where subject_id = $1`, [`repartidor-vencida:${u}`]); await q(`set local session_replication_role = origin`);
       await F.avisarRevision(u); await F.avisarRevision(u); ok(n0 === 0 && (await nv()) === 1, 'y se le recuerda una vez al día mientras nadie decida', [n0, await nv()]);
+      { const L = await alertas.alertasDinero(S, true); ok(L.filas[0].urgente && L.filas.some((x) => x.sujeto === `repartidor-vencida:${u}`), 'va primero en la lista del equipo, como urgente', L.filas.slice(0, 2).map((x) => [x.sujeto, x.urgente])); }
+      ok(!(await F.seguirRevision(S, u, ' ')).ok && !(await F.seguirRevision({ ...S, puede: () => false }, u, 'Falta Stripe')).ok && !(await F.seguirRevision({ ...S, id: u }, u, 'Falta Stripe')).ok && !(await F.seguirRevision({ ...S, cities: ['zzz'] }, u, 'Falta Stripe')).ok, 'seguir pide su motivo, el permiso, su ciudad y que no sea su propia cuenta');
+      const sg = await F.seguirRevision(S, u, 'Falta la respuesta de Stripe'); await F.avisarRevision(u); ok(sg.ok && (await rev(u)).n === 1 && (await alerta(u, 'repartidor-vencida')).ult === 'resuelta_sola' && (await pago(id)).st === 'created', 'con su motivo sigue en revisión y hoy no se repite', sg);
+      await q(`set local session_replication_role = replica`); await q(`update driver_pay_hold_keeps set at = now() - interval '25 hours'`); await q(`set local session_replication_role = origin`);
+      await F.avisarRevision(u); ok((await alerta(u, 'repartidor-vencida')).ult === 'reabierta_sola', 'y mañana se vuelve a preguntar');
       const s2 = { ...S, id: E2 ?? E1 }; ok(!(await RD.pausarPagos({ ...s2, puede: () => false }, u, false, 'Revisado todo')).ok && (await rev(u)).n === 1, 'sin el permiso de pagos no se decide');
       const x = await RD.pausarPagos(s2, u, false, 'Revisado: todo lo trabajado le toca'); await RD.ejecutarPago(id);
       ok(x.ok && (await rev(u)).n === 0 && (await pago(id)).st === 'in_transit' && veces(id) === 'tr,po' && dichos(u, 'drv_pago_revisado') === 1, 'decidido: lo que esperaba sale una vez y la persona lo sabe', { x, m: veces(id) });
@@ -109,6 +118,24 @@ const ok = (c, m, x) => { checks++; if (!c) fallas++; console.log(`  ${c ? '✓'
     { const u = await M.repartidor(v1, RD, 'Nico'); await q(`set local session_replication_role = replica`); await q(`delete from driver_stripe_accounts where user_id = $1::uuid`, [u]); await q(`insert into delivery_drivers (kind, user_id, city_id, status, display_name) values ('independent', $1::uuid, 'hzl', 'active', 'Nico Prueba')`, [u]); await q(`set local session_replication_role = origin`);
       const r = await AD.sancionar(S, u, 'baneo', 0, 'Reporte de fraude confirmado', null); ok(r.ok && (await rev(u)).n === 0 && dichos(u, 'drv_pago_revision') === 0 && !(await alerta(u)), 'quien no cobra por To’Latino no tiene nada que revisar', r); }
 
+    console.log('5c · «Cobrar ahora» que hicimos esperar: su cargo vuelve solo, una vez');
+    { const cobra = async (u, n) => { mudo = true; const x = await RD.cobrarAhora(u, 500, `s114cargo${n}`); mudo = false; return x; }, asientos = async (u) => (await v1(`select count(*)::int as n, coalesce(sum(amount_cents), 0)::int as m from driver_ledger where user_id = $1::uuid and kind = 'cashout_fee_back'`, [u]));
+      const { u } = await con('Olga'), s0 = await saldo(u), x = await cobra(u, 'olga'); ok(x.ok && x.cargo > 0 && (await saldo(u)) === s0 - 500 - x.cargo && (await asientos(u)).n === 0, 'sin freno, su cargo se queda', x);
+      await RD.pausarPagos(S, u, true, 'Datos por confirmar'); await RD.ejecutarPago(x.pago); await RD.ejecutarPago(x.pago); const a = await asientos(u);
+      ok(a.n === 1 && a.m === x.cargo && (await saldo(u)) === s0 - 500, 'en espera por nosotros: el cargo vuelve a su saldo, una vez', { a, s: await saldo(u) });
+      await RD.pausarPagos(S, u, false, 'Datos confirmados'); await RD.ejecutarPago(x.pago); ok((await pago(x.pago)).st === 'in_transit' && (await saldo(u)) === s0 - 500, 'y al reanudar sale, sin cargo');
+      const k = await con('Pepe'), k0 = await saldo(k.u), y = await cobra(k.u, 'pepe'); await RD.pausarPagos(S, k.u, true, 'Datos por confirmar'); await RD.ejecutarPago(y.pago);
+      await q(`update driver_payouts set status = 'failed', failure_code = 'account_closed' where id = $1::bigint`, [y.pago]); ok((await saldo(k.u)) === k0, 'si después falla, vuelve solo su monto: el cargo no se devuelve dos veces', [await saldo(k.u), k0]);
+      const w = await con('Quique'), i = await crear(w.u); await RD.pausarPagos(S, w.u, true, 'Datos por confirmar'); await RD.ejecutarPago(i); ok((await asientos(w.u)).n === 0, 'el del lunes no tiene cargo que devolver');
+      ok((await v1(`select count(*)::int as n from driver_libro_cuadra() where user_id = any($1::uuid[])`, [[u, k.u, w.u]])).n === 0, 'y el libro cuadra'); }
+
+    console.log('5d · El baneo de la cuenta');
+    { const banea = (u, clase) => q(`insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff, ban_class) values ('user', $1, 'hzl', 'ban', 'S-114', $2::uuid, $3)`, [u, E1, clase]);
+      for (const [n, clase, abre] of [['Rosa', 'fraude', 1], ['Saul', 'seguridad', 1], ['Tere', 'otra', 0], ['Uli', null, 0]]) { const { u } = await con(n), i = await crear(u); await banea(u, clase); const h = await rev(u); await RD.ejecutarPago(i);
+        ok(h.n === abre && (await pago(i)).st === (abre ? 'created' : 'in_transit') && (!abre || h.siete), abre ? `por ${clase}: abre la revisión de sus pagos` : `${clase ?? 'sin clase'}: sus pagos siguen`, h);
+        if (n === 'Rosa') { await F0.terminarRevisiones(vuelta); ok(dichos(u, 'drv_pago_revision') === 1 && !!(await alerta(u)), 'la persona y el equipo lo saben'); await RD.pausarPagos(S, u, false, 'Revisado: le toca'); await RD.ejecutarPago(i); ok((await rev(u)).n === 0 && (await pago(i)).st === 'in_transit', 'y al decidirla, cobra'); } }
+      const z = (await v1(`select u.id::text as u from users u where not exists (select 1 from driver_stripe_accounts a where a.user_id = u.id) and not exists (select 1 from staff_members s where s.user_id = u.id) and not exists (select 1 from driver_balances b where b.user_id = u.id) limit 1`)).u; await banea(z, 'fraude'); ok((await rev(z)).n === 0, 'quien no reparte no tiene nada que revisar'); }
+
     console.log('6 · Levantar la sanción');
     { const { u } = await con('Hugo'); await AD.sancionar(S, u, 'suspension_grave', 30, 'Reporte de fraude por aclarar', null); const id = (await v1(`select id::text from driver_sanctions where user_id = $1::uuid`, [u])).id;
       const r = await AD.levantarSancion({ ...S, puede: (a) => a !== 'tx' }, id, 'Fue un error'); ok(r.ok && (await rev(u)).n === 1, 'quien no decide pagos la levanta, y la revisión sigue en la cola', r);
@@ -119,7 +146,8 @@ const ok = (c, m, x) => { checks++; if (!c) fallas++; console.log(`  ${c ? '✓'
     { const { u } = await con('Juan'); const no = async (t, p, re) => { try { await q(t, p); return false; } catch (e) { return re.test(e.message); } };
       await q(`insert into driver_sanctions (user_id, city_id, kind, reason, by_user) values ($1::uuid, 'hzl', 'baneo', 'A mano', $2::uuid)`, [u, E1]); ok((await rev(u)).n === 1, 'un baneo escrito a mano también abre la revisión');
       ok(await no(`insert into driver_payouts (user_id, city_id, kind, week, amount_cents, stripe_account_id, idempotency_key) values ($1::uuid, null, 'weekly', '2031-W50', 0, null, 'x')`, [u], /en revisión/), 'no nace un pago');
-      ok(await no(`update driver_pay_holds set review_by = now() + interval '90 days' where user_id = $1::uuid`, [u], /solo se cierra/) && await no(`delete from driver_pay_holds where user_id = $1::uuid`, [u], /nada se borra/), 'la revisión no se alarga ni se borra'); }
+      ok(await no(`update driver_pay_holds set review_by = now() + interval '90 days' where user_id = $1::uuid`, [u], /solo se cierra/) && await no(`delete from driver_pay_holds where user_id = $1::uuid`, [u], /nada se borra/), 'la revisión no se alarga ni se borra');
+      ok(await no(`insert into driver_pay_hold_keeps (hold_id, by_user, note) select id, $2::uuid, 'antes de tiempo' from driver_pay_holds where user_id = $1::uuid`, [u, E1], /ya pasó su fecha/), '«seguir» no existe antes de su fecha'); }
   } catch (e) { fallas++; console.log(`  ✗ excepción: ${e.stack}`); }
   await cola.catch(() => {}); await C.query('rollback').catch(() => {});
 

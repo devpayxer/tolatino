@@ -11,7 +11,7 @@ import { pideVerificar } from "./pagos/verificacion";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 import { hayAcceso, ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
-import { terminarRevisiones, cerrarRevision, mirarPago, pagoEnEspera, pagosSiguen } from "./repartidor-freno";
+import { avisarDisputasDeFraude, terminarRevisiones, cerrarRevision, mirarPago, pagoEnEspera, pagosSiguen } from "./repartidor-freno";
 
 /* 9w-2 · El dinero del repartidor independiente (decisiones AZ y BA, 3 dic; plan repartidor-envios-mandao.md §2.5 y §3; migración 0269). Sin pantallas:
    las del repartidor (Ganancias, «Cobrar ahora») son 9w-8 y las del Super Admin (Pagos a repartidores) 9w-9; este archivo es lo que ellas llaman.
@@ -1039,12 +1039,12 @@ export async function ejecutarPago(id: string): Promise<void> {
   // manda nada y queda «creado» como estaba (nunca entra al camino de la llave vieja ni a resolverPago).
   if (!p.vieja && !p.tr && (await saldoDelOtroLado(id, p.u, p.acct))) return frenarPorModo(id, p);
   // S-114 · Uno frenado cuya llave ya pasó también espera: sin preguntarle a Stripe ni avisar cada día de que «no sale».
-  if (p.vieja) { const f = await mirarPago(id, p.u, async () => null); if (f.freno) return pagoEnEspera(p, f.freno); }
-  // S-114 · Con candado y en cada intento: en pausa, en revisión o con lo suyo en disputa no se manda. Queda creado, como estaba, y el equipo lo ve.
+  if (p.vieja) { const f = await mirarPago(id, p.u, async () => null); if (f.freno) return pagoEnEspera(id, p, f.freno); }
+  // S-114 · Con candado y en cada intento: en pausa o en revisión no se manda. Queda creado, como estaba, y el equipo lo ve.
   const mira = p.vieja ? null : await mirarPago(id, p.u, (c) => c.query(
     `update driver_payouts set sent_at = coalesce(sent_at, now()), gateway_ref = coalesce(gateway_ref, 'driver_payouts:' || id)
       where id = $1::bigint and status = 'created' and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int))`, [id, HORAS_LLAVE_STRIPE]));
-  if (mira?.freno) return pagoEnEspera(p, mira.freno);
+  if (mira?.freno) return pagoEnEspera(id, p, mira.freno);
   const marca = mira ? mira.r : { rowCount: 0 };
   if (!marca.rowCount) {
     await A.alertarOReabrir("transfer_stuck", `driver_payouts:${id}`, { monto: p.monto, ciudad: p.ciudad, detalle: {
@@ -1085,7 +1085,7 @@ export async function ejecutarPago(id: string): Promise<void> {
   }
   // Y otra vez antes de que salga de su cuenta al banco: lo que se frenó mientras se transfería espera ahí.
   const antes = await mirarPago(id, p.u, async () => null);
-  if (antes.freno) return pagoEnEspera(p, antes.freno);
+  if (antes.freno) return pagoEnEspera(id, p, antes.freno);
   const po = await pasarela.pagarCuentaRepartidor({ cuenta: p.acct, centavos: p.monto, instante: p.kind === "instant", idem: llaveDe(`drvpo-${id}`, p.kn), meta });
   if (!po.ok) return falla(po.codigo);
   await adoptarPayout(id, p, { id: po.id, estado: po.estado, llega: po.llega });
@@ -1529,6 +1529,7 @@ export async function barrerPagos(): Promise<void> {
   const creados = (await db().query<{ id: string }>(`select p.id::text from driver_payouts p where p.status = 'created' order by exists (select 1 from driver_pay_holds h where h.user_id = p.user_id and h.released_at is null), p.created_at, p.id limit 500`)).rows;
   await B.cada(creados, (x) => `pago ${x.id}`, (x) => ejecutarPago(x.id));
   await terminarRevisiones(B);
+  await B.uno("disputas de fraude", () => avisarDisputasDeFraude(B));
   // Los fallidos de los últimos dos días a los que todavía les falta su aviso a la persona (la marca de avisos › unaVez) o su alerta al equipo (el aviso y la
   // alerta son una vez; la reversión pendiente se manda), y las reversiones que quedaron en camino.
   // 11 dic (REP) · Solo lo que FALTA: antes tomaba los 500 más viejos de la ventana, ya avisados o no; con más de 500 fallidos en dos días (un lote del lunes
