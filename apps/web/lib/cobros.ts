@@ -1190,7 +1190,7 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
   }
   // 9t7 · Que se manda (sent_at) y con qué dato buscable (gateway_ref), ANTES de la llamada y en una sentencia; el dato, solo la primera vez (un reintento de
   // una que salió sin él va sin él: la misma llave con otros parámetros, Stripe la rechaza).
-  const m = (await db().query<{ gref: string | null; skn: number | null }>(`update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now(), sent_key_n = case when sent_at is null then $2::int else sent_key_n end where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref, sent_key_n as skn`, [r.id, r.kn])).rows[0];
+  const m = (await db().query<{ gref: string | null; skn: number | null }>(`update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()), sent_key_n = case when sent_at is null then $2::int else sent_key_n end where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref, sent_key_n as skn`, [r.id, r.kn])).rows[0];
   if (!m) return { ok: false, msg: STRIPE_NO };
   if (m.skn === null && r.gast > 0) return aRevision(r); // S-124 · la app de antes la mandó entre leerla y tomarla
   // Un cobro de la plataforma (boletos) no tiene transferencia ni comisión de destino que revertir; 9dd-2 · la de Drive con keep_transfer no la toca.

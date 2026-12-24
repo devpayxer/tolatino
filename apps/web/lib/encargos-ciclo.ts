@@ -4,6 +4,7 @@ import { CAPTURA_TERMINAL, cobrarOperacion } from "./cobros";
 import { db, tx } from "./db";
 import { dineroAlCancelar, dineroAlNegocio, type DevCancelar } from "./devolucion-cancelar";
 import { usd } from "./dinero-comun";
+import { voyADecirlo } from "./devolucion-sola";
 import { cajasVuelven, cancelarEncargo, devolverEncargo, encargoDicho } from "./encargos";
 import { deber, decirNegocio, tomarCobros } from "./salida-tienda";
 import { NO_ENTREGA_L, type NoEntrega } from "./encargo-no-entregado-comun";
@@ -64,6 +65,7 @@ export async function avisarEncargoVencido(opId: string): Promise<void> {
   const d = await porId(opId);
   if (!d) return;
   const dev = await devolverEncargo(opId, null);
+  if (!(await voyADecirlo(`ccx-${opId}`))) return; // con una tanda larga, el barrido de las deudas pudo decirlo ya
   await alCliente(d, "enc_exp", { dinero: dineroAlCancelar(dev) });
   await decirNegocio({ biz: d.biz, kind: d.mayoreo ? "market_order" : d.apartado ? "hold" : "order", num: d.numero }, `ccx-${opId}`, dev.e === "nada" ? [] : [dev]);
   await encargoDicho(opId);

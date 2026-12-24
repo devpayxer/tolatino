@@ -4,6 +4,8 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'salidaTiendaDevuelve', L = 'apps/web/lib/', A = L + 'apartados.ts', LA = L + 'layaway.ts', E = L + 'encargos.ts', C = L + 'encargos-ciclo.ts', AE = L + 'apartados-encargo.ts', NE = L + 'encargo-no-entregado.ts', S = L + 'salida-tienda.ts';
 let bien = 0, total = 0;
 const casos = [
+  [A, '    if (!(await voyADecirlo(idem))) return;', '', 'barrerApartados'],
+  [C, '  if (!(await voyADecirlo(`ccx-${opId}`))) return;', '', 'avisarEncargoVencido'],
   [A, 'await deber(c, { opId: x.op, idem, motivo: { es: "Canceló', 'void ({ opId: x.op, idem, motivo: { es: "Canceló', 'apartadoCliente'],
   [A, 'await deber(c, { opId: x.op, idem, motivo: { es: "No lo tiene', 'void ({ opId: x.op, idem, motivo: { es: "No lo tiene', 'apartadoNegocio'],
   [A, 'await deber(c, { opId: x.op, idem, motivo: { es: "El apartado venció', 'void ({ opId: x.op, idem, motivo: { es: "El apartado venció', 'barrerApartados'],

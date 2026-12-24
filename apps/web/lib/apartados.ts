@@ -19,7 +19,7 @@ import { AGOTADO_SQL } from "./menu";
 import { soloLectura } from "./vista-equipo";
 import { COBRO_SQL, type Cobro } from "./como-se-pago";
 import { cargoVisto, montoVisto } from "./monto-visto";
-import { avisarSuDinero, dicho, dineroCliente, dineroNegocio, llaveSalida, saldar } from "./devolucion-sola";
+import { avisarSuDinero, dicho, dineroCliente, dineroNegocio, llaveSalida, saldar, voyADecirlo } from "./devolucion-sola";
 import { conEspacio, deber, tomarCobros } from "./salida-tienda";
 
 /* Apartar productos (Fase 4 · bloque 4f-3). Diseño: TLApartar.hold → el apartado de Tiendas (neg-tienda-flow.js:
@@ -979,6 +979,7 @@ export async function barrerApartados(f: { negocio?: string; userId?: string; nu
     if (!ok) return;
     // Lo que de verdad pasó con el dinero (S-82: lo ya cobrado vuelve solo); nunca «Se liberó» sin mirar. La plantilla solo lleva {que} (0695).
     const L = await saldar(idem), din = L.length ? dineroCliente(L) : { es: "No se cobró nada.", en: "Nothing was charged." };
+    if (!(await voyADecirlo(idem))) return; // con una tanda larga, el barrido de las deudas pudo decirlo ya
     const que0: Bi = det === "no_envio" ? { es: `${x.bname} no envió tu pedido a tiempo.`, en: `${x.bname} did not ship your order in time.` } : det === "no_paso" ? { es: `Pasaron las ${x.hh} horas y tu apartado en ${x.bname} volvió al estante.`, en: `${x.hh} hours passed and your hold at ${x.bname} went back on the shelf.` }
       : det === "sin_respuesta" ? { es: `${x.bname} no respondió a tiempo a tu apartado.`, en: `${x.bname} did not reply to your hold in time.` } : { es: `Tu apartado en ${x.bname} se cerró sin decidir qué hacer con lo que faltaba.`, en: `Your hold at ${x.bname} closed without a decision on the missing item.` };
     const que: Bi = { es: `${que0.es} ${din.es}`, en: `${que0.en} ${din.en}` };

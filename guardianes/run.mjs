@@ -10771,7 +10771,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(recibe-citas|dinero-silla|operacion-delicada|aceptar-solo|reparto-comun|pedido-tarde-comun|pedido-cancelar-comun|barrido-uno|retencion-papel|archivo-publico|foto-se-ve|cuenta-activa|intento-tarjeta|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|reparto-comun|foto-nueva|pesar|monto-visto|unidad-venta|fecha-real|numero-escrito|llave-servidor|nota-linea|plazo-negocio|citas-tope|tope-persona|solicitudes-comun|zona-llega|opciones-svc|cita-recibo|tarjeta-viva|cuenta-cobro-dueno|codigos-textos|retencion-legal|cobro-queda|devolucion-sola|cobro\/[a-z]+)$/; // llave-servidor (S-65): su doble «no es de aquí» en ts-servidor.cjs · codigos-textos (24 dic, S-94): lo carga ts-servidor.cjs, solo textos · tarjeta-viva (TAR-1): su doble «sigue guardada» en ts-servidor.cjs · retencion-legal (S-47): la carga ts-servidor.cjs · cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(recibe-citas|salida-tienda|dinero-silla|operacion-delicada|aceptar-solo|reparto-comun|pedido-tarde-comun|pedido-cancelar-comun|barrido-uno|retencion-papel|archivo-publico|foto-se-ve|cuenta-activa|intento-tarjeta|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|reparto-comun|foto-nueva|pesar|monto-visto|unidad-venta|fecha-real|numero-escrito|llave-servidor|nota-linea|plazo-negocio|citas-tope|tope-persona|solicitudes-comun|zona-llega|opciones-svc|cita-recibo|tarjeta-viva|cuenta-cobro-dueno|codigos-textos|retencion-legal|cobro-queda|devolucion-sola|cobro\/[a-z]+)$/; // llave-servidor (S-65): su doble «no es de aquí» en ts-servidor.cjs · codigos-textos (24 dic, S-94): lo carga ts-servidor.cjs, solo textos · tarjeta-viva (TAR-1): su doble «sigue guardada» en ts-servidor.cjs · retencion-legal (S-47): la carga ts-servidor.cjs · cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -26143,7 +26143,7 @@ const guardianes = {
     for (const [f, fn] of [[SU, "resolverCobroPro"], [CF, "resolverCobroFuera"]]) if (!/const rev = await K\.revisada\(/.test(cuerpoFn(sinComent(f), fn))) falla(G, f, 0, `${fn}: con la decisión del equipo no vuelve a preguntar; cierra con ella`);
     // (4) Lo que sobra: anotado antes, su llave, sin respuesta no es rechazo, pasada la llave se pregunta.
     // 9t7 · Y nunca una resuelta a mano (manual_at).
-    const marca = "set gateway_ref = case when sent_at is null then 'gateway_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref";
+    const marca = "set gateway_ref = case when sent_at is null then 'gateway_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref";
     const sr = /if \(SIN_RESPUESTA\.has\(codigo\)\) \{[\s\S]*?\n  \}/.exec(ej)?.[0] ?? "";
     if (!antes(ej, marca, "pasarela.devolver(") || !/if \(g\.enviada && g\.vieja\) return \(await resolverDevolucionSobra\(id, \{ origen: "barrido" \}\)\)\.st;/.test(ej) || !sr || /'failed'|fallar/.test(sr) || !/return "pending";/.test(sr) || !/tl_intencion: m\.gref/.test(ej))
       falla(G, RV, 0, "ejecutarDevolucionSobra: anotada que se manda (con su dato buscable) antes de la pasarela; sin respuesta sigue en camino; pasada la llave se pregunta, nunca se manda otra vez con ella");
@@ -26213,8 +26213,8 @@ const guardianes = {
         if (!t) { falla(G, f, ln, `pasarela.${m[1]} en ${fnN || "?"} sin su intención anotada antes (sent_at y el dato buscable): devuelve por una de las que ya preguntan a la pasarela`); continue; }
         // 9w-12n1 · Lo que sobra de un pago con varias transferencias no se «resuelve a mano» (no tiene manual_at): su marca solo se pone dentro de su llave.
         const b = cuerpoFn(s, fnN), marca = t === "driver_payout_extra_reversals"
-          ? "set gateway_ref = case when sent_at is null then 'driver_payout_extra_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int)) returning gateway_ref as gref"
-          : `set gateway_ref = case when sent_at is null then '${t}:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now()${f === CB && t === "refunds" ? ", sent_key_n = case when sent_at is null then $2::int else sent_key_n end" : ""} where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`;
+          ? "set gateway_ref = case when sent_at is null then 'driver_payout_extra_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint and status = 'pending' and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int)) returning gateway_ref as gref"
+          : `set gateway_ref = case when sent_at is null then '${t}:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now())${f === CB && t === "refunds" ? ", sent_key_n = case when sent_at is null then $2::int else sent_key_n end" : ""} where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`;
         if (!antes(b, marca, `pasarela.${m[1]}(`)) falla(G, f, ln, `${fnN}: anota que se manda y su dato buscable (${t}) en UNA sentencia antes de la pasarela, solo la primera vez y nunca si se resolvió a mano`);
         if (!/tl_intencion: m\.gref/.test(b)) falla(G, f, ln, `${fnN}: manda el dato buscable a la pasarela (metadata tl_intencion)`);
       }
@@ -27711,7 +27711,8 @@ const guardianes = {
   /* 22 nov (0209) · manoTrasEnvioReciente (LAUNCH «Dinero por clase: lo que queda después de 9t8» (b)): «Resolver a mano» mientras el barrido la manda.
      antesDeAMano le pregunta a Stripe, pero algo recién mandado puede no verse todavía: la BASE no deja marcar a mano una intención en camino en los
      MINUTOS_ENVIO_MANO siguientes a su ÚLTIMO envío (dinero_envio_reciente, en las cuatro que se resuelven a mano). Por clase: toda sentencia de lib/ que
-     anota que se manda una de esas cuatro (sent_at = coalesce(sent_at, now())) anota también el último envío (last_sent_at = now()); los minutos son los
+     anota que se manda una de esas cuatro (sent_at = coalesce(sent_at, now())) anota también el último envío (last_sent_at = greatest(last_sent_at, now()): dos envíos a la vez
+     no lo llevan hacia atrás, 24 dic, prd2-motor); los minutos son los
      mismos en la base, en lib/dinero-alertas y en la pantalla (alertasDinero no ofrece el botón en ese rato). Al revés: alreves9tdin0209; con la base:
      pruebas/e2e/din9t10.cjs (la carrera con el orden controlado). */
   manoTrasEnvioReciente() {
@@ -27724,12 +27725,19 @@ const guardianes = {
     const mig = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`packages/db/migrations/${y}`, "utf8").replace(/--.*$/gm, "")).join("\n");
     const T = ["refunds", "event_settlement_reversals", "gateway_refunds", "sponsorship_refunds"];
     for (const t of T) if (!new RegExp(`create trigger ${t}_envio_reciente before insert or update on ${t} for each row execute function dinero_envio_reciente\\(\\);`).test(mig)) falla(G, "packages/db/migrations", 0, `${t}: sin el trigger dinero_envio_reciente (se podría marcar a mano justo después de mandarla)`);
+    let envios = 0;
     for (const f of codigo) {
       if (!/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f)) continue;
       const s0 = sinComent(f);
       for (const x of s0.matchAll(/update (refunds|event_settlement_reversals|gateway_refunds|sponsorship_refunds|leg_charge_refunds|driver_payout_reversals) set [^`]*?sent_at = coalesce\(sent_at, now\(\)\)[^`]*`/g))
-        if (!/last_sent_at = now\(\)/.test(x[0])) falla(G, f, s0.slice(0, x.index).split("\n").length, `${x[1]}: anota que se manda pero no el último envío (last_sent_at = now()): «Resolver a mano» podría ganarle a Stripe`);
+        if (!/last_sent_at = /.test(x[0])) falla(G, f, s0.slice(0, x.index).split("\n").length, `${x[1]}: anota que se manda pero no el último envío (last_sent_at = greatest(last_sent_at, now())): «Resolver a mano» podría ganarle a Stripe`);
+      // 24 dic · El que esperaba la fila trae un now() de antes del que ya se anotó: a secas, la base lo rechaza (hacia adelante) y el error le llega a la persona. Con la fila
+      // recién leída, greatest deja la más nueva (y con null, now()). Los reportes programados no son dinero: no tienen esa regla. Con la base: pruebas/e2e/envio-a-la-vez.cjs.
+      for (const x of s0.matchAll(/update (?!scheduled_reports\b)(\w+) set [^`]*?\blast_sent_at = (?!greatest\(last_sent_at, now\(\)\))[^`]*`/g))
+        falla(G, f, s0.slice(0, x.index).split("\n").length, `${x[1]}: el último envío se anota sin greatest(last_sent_at, now()): dos envíos a la vez lo llevan hacia atrás y la base lo rechaza`);
+      envios += (s0.match(/last_sent_at = greatest\(last_sent_at, now\(\)\)/g) ?? []).length;
     }
+    if (envios !== 8) falla(G, "apps/web/lib", 0, `${envios} envíos anotan el último con greatest (son 8): si hay uno nuevo, súmalo aquí`);
     const ad = cuerpoFn(sinComent(DA), "alertasDinero");
     const pant = [...ad.matchAll(/z\.last_sent_at > now\(\) - interval '(\d+) minutes'/g)].map((x) => Number(x[1]));
     // 9w-12 · Seis: también la devolución de un tramo y la reversión de un pago fallido de un repartidor (con su regla de la base: driver_dinero_a_mano, los
@@ -30017,7 +30025,7 @@ const guardianes = {
             falla(G, f, i + 1, "se tira lo que dijo la pasarela al soltar la retención («liberada» · «nada» · «retenida»): guárdalo y míralo (const s = await soltarRetencion(…)) antes de decir «se liberó»");
         });
       }
-      if (llamadas < 20) falla(G, "apps/web/lib/cobros.ts", 0, `esperaba al menos 20 llamadas que sueltan una retención (soltarRetencion) en apps/web; hallé ${llamadas} (¿cambió la forma? actualiza este guardián)`);
+      if (llamadas < 19) falla(G, "apps/web/lib/cobros.ts", 0, `esperaba al menos 19 llamadas que sueltan una retención (soltarRetencion) en apps/web; hallé ${llamadas} (¿cambió la forma? actualiza este guardián)`);
       const SUELTAN = ["apps/web/lib/noche-reservas.ts", "apps/web/lib/fiestas-reservas.ts", "apps/web/lib/inscripciones.ts", "apps/web/lib/viajes.ts", "apps/web/lib/citas-flujo.ts", "apps/web/lib/apartados.ts", "apps/web/lib/mercado.ts", "apps/web/lib/pedidos.ts", "apps/web/lib/layaway.ts"];
       for (const f of SUELTAN) {
         if (!existsSync(f)) { falla(G, f, 0, "falta el archivo (suelta retenciones)"); continue; }
@@ -30031,7 +30039,7 @@ const guardianes = {
       for (const k of ["biz_noche_cx", "biz_fiesta_cx", "biz_insc_cx", "biz_noche_alt_no", "biz_fiesta_alt_no", "viaje_no", "viaje_exp", "merc_no", "merc_exp", "apt_no", "biz_cita_cx", "ord_no"])
         if (!new RegExp(`update notif_templates set body = '\\{"es":"[^']*\\{dinero\\}[^']*","en":"[^']*\\{dinero\\}[^']*"\\}'::jsonb[^\\n]*\\n\\s*where key = '${k}'\\n`).test(mig)) falla(G, "packages/db/migrations", 0, `la plantilla «${k}» no usa {dinero} (lo que pasó con la retención o la devolución) en español e inglés: seguiría diciendo lo decidido`);
       const MANDA = { "apps/web/lib/noche-reservas.ts": [["biz_noche_cx", "dineroAlNegocio(d"], ["biz_noche_alt_no", "soltadaO(s, "]], "apps/web/lib/fiestas-reservas.ts": [["biz_fiesta_cx", "dineroAlNegocio(d"], ["biz_fiesta_alt_no", "soltadaO(s, "]],
-        "apps/web/lib/inscripciones.ts": [["biz_insc_cx", "dineroAlNegocio(d"]], "apps/web/lib/viajes.ts": [["viaje_no", "dineroSoltado(s)"], ["viaje_exp", "dineroSoltado(s)"]], "apps/web/lib/mercado.ts": [["merc_no", "dineroCliente(L)"], ["merc_exp", "dineroMerc(s)"]],
+        "apps/web/lib/inscripciones.ts": [["biz_insc_cx", "dineroAlNegocio(d"]], "apps/web/lib/viajes.ts": [["viaje_no", "dineroSoltado(s)"], ["viaje_exp", "dineroSoltado(s)"]], "apps/web/lib/mercado.ts": [["merc_no", "dineroCliente(L)"], ["merc_exp", "dineroSinNada(L)"]],
         "apps/web/lib/apartados.ts": [["apt_no", "dineroCliente(L)"]], "apps/web/lib/citas-flujo.ts": [["biz_cita_cx", "dineroNegocio(L"]] };
       let mandados = 0;
       for (const [f, K] of Object.entries(MANDA)) {

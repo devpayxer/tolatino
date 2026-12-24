@@ -27,6 +27,15 @@ export async function deber(c: PoolClient, x: Deuda & { dicha?: boolean }): Prom
    abierta, reabierta o cerrada sola no saca nada. llave: la expresión SQL de la llave de esa devolución. */
 export const RESUELTA_SQL = (llave: string) => `exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'cancelacion:' || ${llave}
   and (select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1) in ('resuelta', 'resuelta_a_mano'))`;
+/* Lo mismo con los sujetos que quien llama diga (Mercados: su devolución, la retención que Stripe ya había cobrado). antes: solo si lo resolvió antes de ese momento. */
+export const SUJETO_RESUELTO_SQL = (sujetos: string, antes?: string) => `exists (select 1 from money_alerts a where a.kind in ('refund_stuck', 'hold_stuck') and a.subject_id in (${sujetos})${antes ? ` and (select max(n.at) from money_alert_notes n where n.alert_id = a.id) < ${antes}` : ""}
+  and (select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1) in ('resuelta', 'resuelta_a_mano'))`;
+/* Un cobro del mercado, en las alertas (alias o y p). */
+export const SUJETOS_MERCADO = `'cancelacion:mcx-' || o.id || '-p' || p.id, 'cobrada:' || p.id, 'suelta:' || p.stripe_payment_intent`;
+/* Cuándo se cerró un pedido del mercado (alias o): cancelado, su hora; rechazado o vencido, la de su evento o, si se cortó antes de anotarlo, la de su deuda. */
+const CIERRE_MERCADO_SQL = `coalesce(o.cancelled_at, (select min(e.at) from operation_events e where e.operation_id = o.id and e.kind in ('declined', 'expired')), (select min(d.created_at) from refund_dues d where d.operation_id = o.id))`;
+/* 24 dic · El equipo lo resolvió con el pedido VIVO y después se cerró (alias o y p): no vuelve solo (podría pagarse dos veces), y nunca en silencio (devolucion-sola › anotar abre una alerta nueva). */
+export const REVISADO_ANTES_SQL = SUJETO_RESUELTO_SQL(SUJETOS_MERCADO, CIERRE_MERCADO_SQL);
 export const yaLaResolvio = async (c: PoolClient, idem: string): Promise<boolean> =>
   !!(await c.query(`select 1 where not exists (select 1 from refund_dues where idem_key = $1::text) and ${RESUELTA_SQL("$1::text")}`, [idem])).rowCount;
 /* Al negocio, lo que pasó con el dinero cuando nada más se lo dice (venció sola). La misma llave que usa el barrido: una sola vez. */
