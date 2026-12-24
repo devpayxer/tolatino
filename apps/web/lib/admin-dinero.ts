@@ -17,7 +17,7 @@ export async function datosDinero(s: Staff, negocio: string) {
               coalesce(sum(amount_cents) filter (where status = 'held'), 0)::int as retenido,
               coalesce(sum(refunded_cents), 0)::int as devuelto,
               coalesce(sum(fee_cents::bigint * (amount_cents - refunded_cents) / amount_cents) filter (where status in ('captured', 'partially_refunded')), 0)::int as comision,
-              count(*)::int as n
+              count(*) filter (where status in ('captured', 'partially_refunded', 'refunded'))::int as n
          from payments where business_id = $1 and created_at > now() - interval '90 days'`, [negocio]),
     qAcceso<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean; acct: string }>({ equipo: s.id },
       `select a.status as estado, a.bank_last4 as banco, a.requirements as pide, a.payouts_paused as pausado, a.paused_reason as motivo,
@@ -59,9 +59,12 @@ export async function datosDinero(s: Staff, negocio: string) {
   });
   // 9dd-8 · Lo de DoorDash de este negocio (costo, cubierto, recobrado, pendiente y la pausa); null = sin Drive en su ciudad ni pedidos con Drive: la pestaña queda como era.
   const drive = await (await import("./drive-admin")).driveDeNegocio(s, negocio);
+  const tz = (await db().query<{ tz: string }>(`select zona_negocio($1) as tz`, [negocio])).rows[0]!.tz;
   return {
+    tz,
     modo: c ? pasarela.modoDe(c.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta
     drive,
+    mayorista: await (await import("./mayoristas-admin")).mayoristaDe(negocio), // P-3 · null: no es mayorista
     congelado: (await qAcceso<{ todo: boolean; gente: string[] }>({ equipo: s.id }, `select exists (select 1 from payout_holds h where h.business_id = $1 and h.cause = 'seguridad' and h.released_at is null) or exists (select 1 from event_organizers o where o.business_id = $1 and o.pay_frozen_at is not null) as todo,
       array(select coalesce(m.display_name, '—') from business_members m where m.business_id = $1 and m.pay_frozen_at is not null order by m.id) as gente`, [negocio])).rows[0]!, // S-46 · por seguridad: el negocio, sus eventos o alguien de su equipo
     kpi: k.rows[0]!,

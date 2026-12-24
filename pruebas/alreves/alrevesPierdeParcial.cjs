@@ -7,7 +7,7 @@ const casos = [
   // noche y fiesta vuelven a mirar solo «captured»; la inscripción también
   ['pierdeConDevolucionParcial', 'apps/web/lib/noche-reservas.ts', '(o.pay === "captured" || o.pay === "partially_refunded")', 'o.pay === "captured"'],
   ['pierdeConDevolucionParcial', 'apps/web/lib/fiestas-reservas.ts', '(o.pay === "captured" || o.pay === "partially_refunded")', 'o.pay === "captured"'],
-  ['pierdeConDevolucionParcial', 'apps/web/lib/inscripciones.ts', '(o.pay === "captured" || o.pay === "partially_refunded")', 'o.pay === "captured"'],
+  ['pierdeConDevolucionParcial', 'apps/web/lib/inscripciones-comun.ts', '(o.pago === "captured" || o.pago === "partially_refunded")', 'o.pago === "captured"'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

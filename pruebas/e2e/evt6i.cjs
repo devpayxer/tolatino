@@ -49,6 +49,8 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
   for (const u of Object.keys(PREFS)) sql(`update users set notif_prefs = coalesce(notif_prefs, '{}'::jsonb) || '{"quiet": false}'::jsonb where id = '${u}'`);
   sql(`update private_event_settings set is_on = true, min_party = 9, capacity = 40, lead_days = 3, deposit_pct = 25, areas = array['salon','terraza'], whole_cents = 25000 where business_id = '${SAB}'`);
   sql(`update private_event_settings set is_on = true where business_id = '${FOG}'`);
+  // Sin cuenta de cobro, un restaurante no recibe eventos privados (cuentaActiva): El Fogón necesita la suya para esta prueba.
+  sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, bank_last4, simulated) values ('${FOG}', 'acct_sim_${FOG}', 'enabled', true, true, '[]'::jsonb, '7788', true) on conflict (business_id) do nothing`);
   // 9b-1 · Una tarjeta por persona y últimos 4 (antes una nueva en cada corrida: Marisol llegó a 11 y la lista de la app muestra 10).
   const tarjeta = (u, l4) => { sql(`update payment_methods set is_default = false where user_id = '${u}'`); sql(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, status, simulated) values ('${u}', 'pm_sim_visa_${l4}_${crypto.createHash('md5').update(u + l4).digest('hex').slice(0, 8)}', 'visa', '${l4}', '12/30', true, 'active', true) on conflict (stripe_pm_id) do update set is_default = true, status = 'active'`); };
   const tz = 'America/New_York', hoy = sql(`select (now() at time zone '${tz}')::date::text`), dia = (k) => sql(`select ('${hoy}'::date + ${k})::text`);
@@ -199,9 +201,14 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     };
     const E2 = await confirmada(m, C1, U1, '');
     const dep2 = Number(pago(E2).split('|')[1]);
+    // S-62 · La hoja se abre a 73 h («es gratis») y el plazo vence con ella abierta: el toque no cancela, dice el costo y la misma hoja enseña la regla nueva.
+    sql(`update operations set scheduled_at = now() + interval '73 hours' where number = '${E2}'`);
+    await m.goto(B + `/privado/${E2}`); await clic(btn(m, 'Cancelar el evento')); await contiene(m, 'es gratis');
     sql(`update operations set scheduled_at = now() + interval '71 hours' where number = '${E2}'`);
-    await m.goto(B + `/privado/${E2}`); await clic(btn(m, 'Cancelar el evento'));
+    await clic(btn(m, 'Sí, cancelar'));
+    ok(await contiene(m, 'Todavía no se canceló nada') && op(E2).startsWith('confirmed') && pago(E2) === `captured|${dep2}|0`, `la hoja decía «gratis» y ya cuesta: no se cancela y dice cuánto (${op(E2)}, ${pago(E2)})`);
     ok(await contiene(m, 'Faltan menos de 72 h: el depósito de'), 'cancelar a 71 h: «Faltan menos de 72 h: el depósito … se queda con …»');
+    await m.waitForTimeout(400); await m.screenshot({ path: OUT + 's62-hoja-m.png' }); await m.setViewportSize({ width: 1360, height: 900 }); await m.screenshot({ path: OUT + 's62-hoja-d.png' }); await m.setViewportSize({ width: 390, height: 844 });
     await clic(btn(m, 'Sí, cancelar')); await contiene(m, 'CANCELADO');
     ok(await esperaV(() => pago(E2), `captured|${dep2}|0`) === `captured|${dep2}|0` && sql(`select (details->>'perdio') || '|' || cancel_reason from operations where number = '${E2}'`) === 'true|tarde', 'a 71 h: sin devolución, el depósito se queda con el restaurante');
     ok(await contiene(m, 'El depósito se quedó con Sabor Dominicano'), 'cliente: «El depósito se quedó con …»');

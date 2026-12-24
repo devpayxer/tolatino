@@ -45,21 +45,21 @@ export const puedeAbrir = (partes: string[], parte: string | null) => !parte || 
 export async function contextoPanel(userId: string, negocio: string, lang: Lang): Promise<ContextoPanel | null> {
   if (typeof negocio !== "string" || !NEG.test(negocio) || negocio.length > 80) return null;
   const m = (await db().query<{ id: string; name: string; city: string; cat: string; categoria: string | null; kind: ContextoPanel["kind"]; access: string[]; mods: string[];
-    evt: boolean; plan: string; trial_days: number | null; abierto: boolean | null }>(
-    `select b.id, b.name, b.city_id as city, b.category_id as cat, coalesce(c.name->>$3, c.name->>'es') as categoria, m.kind, m.panel_access as access, b.modules_on as mods,
+    evt: boolean; plan: string; trial_days: number | null; abierto: boolean | null; puestos: boolean }>(
+    `select b.id, b.name, b.city_id as city, b.category_id as cat, es_mercado_agricultores(b.id) and flag_en_ciudad('mercados.puestos', b.city_id) as puestos, coalesce(c.name->>$3, c.name->>'es') as categoria, m.kind, m.partes as access, b.modules_on as mods,
             coalesce(c.allowed_modules ? 'eventos', false) as evt, coalesce(s.plan, 'free') as plan,
             (select greatest(0, ceil(extract(epoch from x.trial_ends_at - now()) / 86400))::int from subscriptions x where x.business_id = b.id and x.status = 'trial') as trial_days,
             negocio_abierto(b.id, (now() at time zone ci.timezone)::timestamp) as abierto
-       from business_members m join businesses b on b.id = m.business_id join cities ci on ci.id = b.city_id
+       from equipo_hoy m join businesses b on b.id = m.business_id join cities ci on ci.id = b.city_id
        left join categories c on c.id = b.category_id left join business_stats_cache s on s.business_id = b.id
-      where m.business_id = $2 and m.user_id = $1 and m.status = 'active' and b.status <> 'merged'
+      where m.business_id = $2 and m.user_id = $1
       order by (m.kind = 'owner') desc limit 1`, [userId, negocio, lang])).rows[0];
   if (!m) return null;
   const es = lang === "es";
-  const partes = m.kind === "owner" ? ["all"] : m.access ?? [];
+  const partes = m.access;
   const sells = m.mods.some((x) => VENDE.includes(x));
-  const aplica = (s: SeccionPanel) => s.needs === "always" || (s.needs === "sells" && sells) || (s.needs === "events" && m.evt)
-    || (s.needs === "delivery" && m.cat === "NEG-FOOD" && m.mods.includes("pedidos")) || (s.needs === "licenses" && CON_LICENCIAS.includes(m.cat));
+  const aplica = (s: SeccionPanel) => s.ruta.endsWith("puestos") ? m.puestos : s.needs === "always" || (s.needs === "sells" && sells) || (s.needs === "events" && m.evt)
+    || (s.needs === "delivery" && m.cat === "NEG-FOOD" && m.mods.includes("pedidos")) || (s.needs === "home" && m.cat === "NEG-HOGAR") || (s.needs === "licenses" && CON_LICENCIAS.includes(m.cat));
   const guia = (await guiaPanel()).filter(aplica);
   const secciones = new Map<string, SeccionPanel>(), prohibidas = new Map<string, SeccionPanel>();
   for (const s of guia) (puedeAbrir(partes, s.parte) ? secciones : prohibidas).set(s.code, s);
@@ -72,7 +72,7 @@ export async function contextoPanel(userId: string, negocio: string, lang: Lang)
     ve("ord") ? db().query<{ t: Limite }>(
       `select ${LIMITE_SQL("o.respond_by", "coalesce(c.timezone, 'America/New_York')")} as t from operations o left join cities c on c.id = o.city_id
         where o.business_id = $1 and o.kind = 'appointment' and o.status = 'pending' and o.respond_by > now() order by o.respond_by limit 1`, [m.id]) : null,
-    ve("ord") ? db().query<{ n: number }>(`select count(*)::int as n from operations o where business_id = $1 and kind <> 'tickets' and status in ('pending', 'change_proposed') and not exists (select 1 from operation_encargos e where e.operation_id = o.id)`, [m.id]) : null,
+    ve("ord") ? db().query<{ n: number }>(`select count(*)::int as n from operations o where business_id = $1 and kind <> 'tickets' and status in ('pending', 'change_proposed') and not exists (select 1 from operation_encargos e where e.operation_id = o.id and not e.mayoreo)`, [m.id]) : null,
     ve("ord") && m.cat === "NEG-FOOD" ? db().query<{ pend: number; prox: number }>(
       `select count(*) filter (where o.status = 'pending' and o.respond_by > now())::int as pend, count(*) filter (where o.status = 'confirmed')::int as prox
          from operation_encargos e join operations o on o.id = e.operation_id where e.business_id = $1 and o.kind = 'order' and o.status in ('pending', 'confirmed')`, [m.id]) : null,

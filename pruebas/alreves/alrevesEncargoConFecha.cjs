@@ -134,7 +134,7 @@ const casos = [
   [G, PS, 'if (o.enc && o.mode === "delivery" && (paso === "encamino" || paso === "entregado")) {', 'if (false) {'],
   // La dirección antes de aceptar: en el pedido y en la agenda.
   [G, PS, 'o.details?.to?.street && !recorta ?', 'o.details?.to?.street ?'],
-  [G, PS, '&& !recorta ? o.phone', '? o.phone'],
+  [G, PS, 'case when ${VT} then u.phone end as phone', 'u.phone'],
   [G, TP, "o.details->'to'->>'zip' as zip", "o.details->'to'->>'street' as zip"],
   // La base: sin día, sin «Listo», sin cobro, sin prueba, en efectivo, en la puerta, la cuenta borrada.
   [G, MS, "::date < e.fecha then 'dia'", "::date < e.fecha - 30 then 'dia'"],
@@ -167,7 +167,7 @@ const casos = [
   // dice, el barrido que devuelve el resto y sin permiso.
   [G, NC, 'queda - x.envio - x.propina', 'queda - x.envio'],
   [G, NC, 'm === "enc_no_llevado" ? queda', 'm === "enc_no_llevado" ? x.cobrado'],
-  [G, NE, 'devuelto: p.ref + pend', 'devuelto: p.ref'],
+  [G, NE, 'y.devuelto += q.devuelto;', 'y.devuelto += p.ref;'],
   [G, NE, 'const p = await cuentaDe(c, o0.id, true);', 'const p = await cuentaDe(c, o0.id, false);'],
   [G, NE, 'from operations o where o.id = $1::bigint for update of o`', 'from operations o where o.id = $1::bigint`'],
   [G, NE, 'if (m === "enc_nadie" && !o.empezo) return no(', 'if (false) return no('],

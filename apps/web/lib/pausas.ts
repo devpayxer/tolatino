@@ -1,11 +1,13 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { RAZON, SOLO_AVISO, retenidoPor } from "./derechos-retencion";
 
 /* S-46 · Dos pausas a la vez sobre lo mismo (las inscripciones de un lugar, o un artículo). Una revisión de «Posible estafa» (lib/ayuda-estafa.ts) manda sobre cualquier
    otra pausa y la guarda debajo: la del equipo, la de una cola o la de la ciudad. Al levantar una, la otra sigue. Mientras la revisión está abierta solo la levanta su
    caso en Colas; lo que el equipo pause en ese tiempo queda anotado debajo.
    Debajo quiere decir: en un módulo, modules_off.<módulo>.antes; en un artículo, items.hidden_prev (1000). Quien llama ya tiene la fila del negocio tomada. */
 const REV = "Pausa por revisión de To'Latino%";
+type PausaArt = { reason?: string; by?: string; cause?: string; antes?: PausaArt | null };
 type Pausa = { reason: string; at?: string; by?: string; ciudad?: boolean; antes?: Pausa };
 
 /* ¿Hay una revisión abierta sobre esto? */
@@ -51,14 +53,23 @@ export async function revisarArticulo(c: PoolClient, negocio: string, item: stri
   await (await import("./visitas-inm")).retirarAnuncio(c, negocio, item, "equipo");
   return { visto: x.st === "live" };
 }
-/* Quita la de arriba. Devuelve el motivo de la que queda, o null si vuelve a verse. */
+/* Quita la de arriba. Devuelve el motivo de la que queda, o null si vuelve a verse. 24 dic · El aviso de derechos de autor se mira ahora, no como estaba al pausar: si ya se
+   levantó, no cuenta; si sigue o llegó mientras tanto, queda siempre al fondo, y con eso vuelve solo cuando se suelte (lib/derechos-vuelta.ts). */
 export async function levantarArticulo(c: PoolClient, negocio: string, item: string): Promise<string | null> {
+  const x = (await c.query<{ p: PausaArt | null }>(`select hidden_prev as p from items where id = $1::bigint and business_id = $2 and status = 'hidden' for update`, [item, negocio])).rows[0];
+  if (!x) return null;
+  const capas: Omit<PausaArt, "antes">[] = [];
+  for (let p = x.p; p; p = p.antes ?? null) if (!new RegExp(SOLO_AVISO).test(p.reason ?? "")) capas.push({ reason: p.reason, by: p.by, cause: p.cause });
+  const aviso = await retenidoPor(c, "item", item);
+  if (aviso) capas.push({ reason: RAZON(aviso) });
+  const prev = capas.reduceRight<PausaArt | null>((antes, k) => ({ ...k, ...(antes ? { antes } : {}) }), null);
+  await c.query(`update items set hidden_prev = $3::jsonb where id = $1::bigint and business_id = $2`, [item, negocio, prev ? JSON.stringify(prev) : null]);
   return (await c.query<{ queda: string | null }>(
     `update items set status = case when hidden_prev is null then 'live' else 'hidden' end, hidden_reason = hidden_prev->>'reason', hidden_by = (hidden_prev->>'by')::uuid, hidden_cause = hidden_prev->>'cause',
             hidden_prev = hidden_prev->'antes', updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' returning case when status = 'hidden' then coalesce(hidden_reason, '—') end as queda`, [item, negocio])).rows[0]?.queda ?? null;
 }
 export async function articuloDebajo(c: PoolClient, negocio: string, item: string, motivo: string, por: string, causa: string | null, sumar = false): Promise<"no" | "ya" | "anotada"> {
-  const x = (await c.query<{ rev: boolean; antes: boolean }>(`select status = 'hidden' and coalesce(hidden_reason, '') like $3 as rev, hidden_prev is not null as antes from items where id = $1::bigint and business_id = $2 for update`, [item, negocio, REV])).rows[0];
+  const x = (await c.query<{ rev: boolean; antes: boolean }>(`select status = 'hidden' and coalesce(hidden_reason, '') like $3 as rev, hidden_prev is not null and coalesce(hidden_prev->>'reason', '') !~ $4 as antes from items where id = $1::bigint and business_id = $2 for update`, [item, negocio, REV, SOLO_AVISO])).rows[0];
   if (!x?.rev) return "no";
   if (!(await enRevision(c, "item", item))) { await levantarArticulo(c, negocio, item); return "no"; }
   if (x.antes && !sumar) return "ya";

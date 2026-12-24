@@ -8,6 +8,7 @@ import { bancoPide } from "./pagos/verificacion";
 import { soloLectura } from "./vista-equipo";
 import { tarifaDe } from "./tarifa";
 import { seDescuenta } from "./oficios-texto";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* Estimado / precio completo línea por línea y «algo más» (Fase 4 · bloque 4d). Diseño: neg-auto-flow.js y
    neg-hogar-flow.js (citaVals › est, xtra, ready, done; totals). Plan: docs/diseno/plan/fase4-hogar-auto.md §3 y §4d.
@@ -146,6 +147,8 @@ async function retenerFalta(c: PoolClient, o: Op, kind: "estimate" | "extra", se
   const t = await tarjetaDe(o.biz);
   if (!t.on || !t.cuenta) return { ok: true, pi: null };
   if (!pm || !/^pm_[A-Za-z0-9_]{3,200}$/.test(pm)) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
+  const tv = await tarjetaParaCobrar(o.uid, pm);
+  if (!tv.ok) return no(tv.mensaje.es, tv.mensaje.en);
   // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
   if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: o.uid });
   const own = (await c.query<{ v: boolean }>(`select tarjeta_viva($1::uuid, $2) as v`, [o.uid, pm])).rows[0]?.v;
@@ -389,7 +392,7 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
 /* ── Lo final: una línea aprobada puede bajar (nunca subir) antes de entregar ── */
 export async function ajustarFinal(negocio: string, numero: string, actorId: string, finales: unknown, alGuardar?: AlGuardar): Promise<Res> {
   if (!NUM.test(numero) || !finales || typeof finales !== "object") return no("Esa cita no existe.", "That booking does not exist.");
-  const F = Object.entries(finales as Record<string, unknown>).filter(([k]) => /^\d{1,18}$/.test(k)).map(([k, v]) => [k, Math.round(Number(v))] as const);
+  const F = Object.entries(finales as Record<string, unknown>).filter(([k]) => /^\d{1,18}$/.test(k)).map(([k, v]) => [k, v === null || v === "" ? NaN : Math.round(Number(v))] as const); // un monto vacío no es $0: se rechaza
   if (!F.length || F.some(([, v]) => !(v >= 0))) return no("Revisa los montos.", "Check the amounts.");
   return txAuditada(alGuardar, async (c): Promise<Res> => {
     const o = await abrirEstimado(c, negocio, numero, null);

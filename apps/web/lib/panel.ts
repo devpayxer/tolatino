@@ -7,11 +7,13 @@ import { permisosDe, SIN_PERMISOS } from "./permisos-negocio";
 import { quienValido } from "./quien-belleza";
 import { valor, valores } from "./config";
 import { db } from "./db";
+import { cobroDelPanel } from "./cobro-panel";
 import { yo, type Yo } from "./cuenta";
 import type { Lang } from "./idioma";
 import { TLOnbNeg } from "./onb/datos";
 import { aPanel, fuerza, prueba, seDuerme, type DiaPanel } from "./panel-reglas";
 import { topeFreeDe } from "./pedir";
+import { citasSinTope } from "./plan";
 import { estado } from "./tarjeta";
 import { licenciasPanel, licenciasEquipo } from "./licencias";
 import { videoPanel } from "@/lib/video-negocio";
@@ -25,15 +27,15 @@ export async function accesoPanel(negocioId: string, parte?: string): Promise<Ac
   if (typeof negocioId !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(negocioId) || negocioId.length > 80) return null;
   const me = await yo();
   if (!me) return null;
-  const r = (await db().query<{ id: string; name: string; city_id: string; category_id: string; status: string; kind: Acceso["kind"]; panel_access: string[] }>(
-    `select b.id, b.name, b.city_id, b.category_id, b.status, m.kind, m.panel_access
-       from business_members m join businesses b on b.id = m.business_id
-      where m.business_id = $1 and m.user_id = $2 and m.status = 'active' and m.panel_off_at is null and b.status <> 'merged'
+  const r = (await db().query<{ id: string; name: string; city_id: string; category_id: string; status: string; kind: Acceso["kind"]; partes: string[] }>(
+    `select b.id, b.name, b.city_id, b.category_id, b.status, m.kind, m.partes
+       from equipo_hoy m join businesses b on b.id = m.business_id
+      where m.business_id = $1 and m.user_id = $2
       order by (m.kind = 'owner') desc limit 1`, [negocioId, me.id])).rows[0]; // 9n-13 · sin acceso si To'Latino se lo quitó (panel_off_at)
   if (!r) return null;
-  const partes = r.kind === "owner" ? ["all"] : r.panel_access ?? [];
+  const partes = r.partes;
   if (parte && !partes.includes("all") && !partes.includes(parte)) return null;
-  const { kind, panel_access: _p, ...negocio } = r;
+  const { kind, partes: _p, ...negocio } = r;
   void _p;
   return { yo: me, negocio, kind, partes };
 }
@@ -85,8 +87,8 @@ export async function misNegocios(userId: string) {
             (select x.url from media x where x.owner_kind = 'business' and x.owner_id = b.id and x.status = 'visible' order by x.sort limit 1) as foto,
             (select to_char(x.trial_ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from subscriptions x where x.business_id = b.id and x.status = 'trial') as until,
             (select round(extract(epoch from x.trial_ends_at - x.trial_started_at) / 86400)::int from subscriptions x where x.business_id = b.id and x.status = 'trial') as days
-       from business_members m join businesses b on b.id = m.business_id left join business_stats_cache s on s.business_id = b.id
-      where m.user_id = $1 and m.status = 'active' and m.panel_off_at is null and b.status <> 'merged'
+       from equipo_hoy m join businesses b on b.id = m.business_id left join business_stats_cache s on s.business_id = b.id
+      where m.user_id = $1
       order by (m.kind = 'owner') desc, b.created_at`, [userId])).rows;
 }
 
@@ -155,6 +157,8 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   const tr = prueba(b.sub_until, b.sub_days);
   const desde = tr ? tr.start : new Date(0).toISOString();
   const nada = Promise.resolve({ rows: [] as never[] });
+  // Qué frena a El Compa en sus Mensajes (solo se pregunta; si falla, el panel no lo ofrece).
+  const caso = import("./compa/respuesta-auto").then((m) => m.casoDelNegocio(id)).catch(() => "reservado" as const);
   const [fotos, horas, miembros, cifras, faqs, amen, negocios, lic, licCat, permisos] = await Promise.all([
     db().query<{ id: string; url: string }>(`select id, url from media where owner_kind = 'business' and owner_id = $1 and status = 'visible' order by sort, created_at`, [id]),
     db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [id]),
@@ -179,7 +183,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     pag ? licenciasPanel(id) : Promise.resolve([]),
     !pag ? nada : db().query<{ key: string; title: Bi }>(`select k.key, k.title from license_kinds k join license_kind_categories kc on kc.kind = k.key where kc.category_id = $1 and not k.alcohol order by k.sort`, [b.cat]),
     pag || cat ? permisosDe(id) : Promise.resolve(SIN_PERMISOS), // CA-7a · los permisos que piden sus servicios y cuáles no salen por eso (lib/permisos-negocio.ts); con «Lo que vendes» solo viajan los que no salen
-  ]);
+  ]), compaCaso = await caso;
   // CA-7a · «Tus licencias» es de toda categoría que tenga alguna que pedir: las de su catálogo (las de un estado, solo en ese estado), las que piden sus servicios, las de su
   // equipo (Salud y Profesionales) y la de licor (Comida y Mercados: se gestiona en Entrega › Alcohol).
   const licCatalogo = b.cat === "NEG-SALUD" ? [] : licCat.rows.filter((k) => { const e = estadoDeKind(k.key); return !e || e === permisos.st; });
@@ -259,7 +263,10 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // 9n-23 · Vista del equipo (solo lectura): el aviso arriba, «Guardar» apagado y la dirección leída aquí (la pantalla de Dirección y mapa la pide
     // con una acción que exige ser miembro del negocio).
     soloVer: !!acc.soloVer, dirEquipo: acc.soloVer ? await (await import("./direccion-negocio")).direccionNegocio(id) : null,
-    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica,
+    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica, compaCaso,   // Seguridad · S-36 · El Compa no contesta sus Mensajes: el panel no lo ofrece
+    // IV (POR-7) · Si puede cobrar algo en la app, qué cobra, si su cuenta ya cobra y si quien mira maneja Cobros. De aquí salen la pestaña «Cobros con tarjeta»,
+    // «Lo que falta» de Hoy y «esperando tu cuenta de cobro» donde se pone un depósito. Solo un sí o no: ni la cuenta ni el banco viajan.
+    cobro: await cobroDelPanel(id, b.cat, b.mods, pro, pay && !acc.soloVer),
     // 9n · Cotizaciones y Staff en pausa de To’Latino (el motivo que ve el dueño; null = no están en pausa; el motivo siempre se escribe).
     pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, itemsW, items,
     st: { open: st.open, text: st.text, closedToday: b.closed_today },
@@ -277,12 +284,13 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     precio: pag ? b.precio : null, precioSug: pag ? sugerirPrecio(b.precio_prom, moduloPrecio(b.cat)) : null, fundado: pag ? b.fundado : null,
     // C-019 · «Para quién atiendes» (solo Belleza): category_attrs.who; null = este negocio no lo tiene (no se muestra el control).
     quien: pag && b.cat === "NEG-BELL" ? (quienValido(b.attrs?.who) ?? []) : null, precioAdm: !!b.admin_edits?.price_level, quienAdm: !!b.admin_edits?.quien, amenAll: amen.rows.map((a) => ({ key: a.key, l: a.label[lang] })),
-    owner: b.owner, equipo, equipoFree: lim.free_equipo, tope: tope.cap, usadosMes: tope.usados,
+    owner: b.owner, equipo, equipoFree: lim.free_equipo, tope: tope.cap, usadosMes: tope.usados, citasSinTope: citasSinTope(b.cat), sinTope: citasSinTope(b.cat) && !b.mods.includes("pedidos"),
     hoy: { fecha: b.hoy, tz: b.tz, dow: b.dow, hm: b.hm, saludo: ahoraHora < 12 ? (es ? "Buenos días" : "Good morning") : ahoraHora < 19 ? (es ? "Buenas tardes" : "Good afternoon") : es ? "Buenas noches" : "Good evening" },
     // Tus licencias (Trámites y profesionales): las del negocio con su estado y las del catálogo que puede agregar.
     lic: !pag || !(licCat.rows.length || permisos.permisos.length || lic.some((x) => !esAlcohol(x.kind)) || licAlc) ? null : { filas: lic.filter((x) => !esAlcohol(x.kind)), catalogo: licCatalogo.map((k) => ({ key: k.key, l: k.title[lang] })), cant: Array.isArray(b.attrs?.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null,
       st: permisos.st, permisos: permisos.permisos, personas: b.cat === "NEG-SALUD" || b.cat === "NEG-PRO" && licEq.length ? licEq : null, alcohol: licAlc },
-    sinPermiso: permisos.sinPermiso, pidePermiso: permisos.pide, // CA-7a · sus artículos que hoy no salen por falta de permiso y los sugeridos que lo piden (id de la plantilla → qué permiso)
+    conf: pag && b.cat === "NEG-HOGAR" ? await (await import("./confianza")).confianzaPanel(id) : null, // Hogar H-3 · Tu página › Confianza y garantía
+    sinPermiso: permisos.sinPermiso, enRevision: permisos.revision, pidePermiso: permisos.pide, // CA-7a · sus artículos que hoy no salen por falta de permiso y los sugeridos que lo piden (id de la plantilla → qué permiso)
     // Licencias de cada persona del equipo (Doctores y Profesionales, 4h-3): solo quien la tiene verificada atiende citas.
     licEq: pag && (b.cat === "NEG-SALUD" || b.cat === "NEG-PRO") ? { filas: licEq, catalogo: licCat.rows.map((k) => ({ key: k.key, l: k.title[lang] })) } : null,
     negocios: acc.soloVer ? [{ id: b.id, name: b.name, plan: b.plan, foto: fotos.rows[0]?.url ?? null, trial: tr }] : negocios.map((n) => ({ id: n.id, name: n.name, plan: n.plan, foto: n.foto, trial: prueba(n.until, n.days) })),

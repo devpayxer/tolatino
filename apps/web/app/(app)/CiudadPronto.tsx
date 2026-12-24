@@ -2,6 +2,7 @@
 /* APP-CIUDAD-PRONTO (diseño «To'Latino Ciudad», modo pronto): la ciudad que estás viendo todavía no abre. Qué tan lista
    está (negocios listos de la meta), cuántos vecinos esperan, «Avísame cuando llegue», Publica tu negocio, Recomienda un
    negocio y, mientras, la ciudad abierta más cercana. Cifras reales del servidor. */
+import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
@@ -35,12 +36,13 @@ export function CiudadPronto({ p, lang, miCiudad }: { p: Pronto; lang: "es" | "e
   const mw = two ? Math.min(560, (Math.min(dw, 1180) - 64 - 40) / 2) : desk ? Math.min(dw - 64, 760) : Math.min(dw - 40, 560), mh = two ? 420 : desk ? 300 : 220;
   const V = vista([p.lat, p.lng], 5, 70);
   const unirse = async () => {
-    const r = await esperarCiudad(p.id);
+    const r = await conRed(() => esperarCiudad(p.id));
+    if (esFallo(r)) { avisar(E2(r.msg.es, r.msg.en)); return; }
     if (!r.ok) { if (r.entrar) router.push(`/entrar?volver=${encodeURIComponent(ruta)}`); return; }
     setOn(r.on); setEspera(r.n);
     avisar(r.on ? E2(`Listo. Te escribimos solo cuando ${nm} abra.`, `Done. We will only text you when ${nm} opens.`) : E2("Te quitamos de la lista.", "Removed from the list."));
   };
-  const verAbierta = async () => { if (!p.abierta) return; const r = await elegirUbicacion({ c: p.abierta.id, z: "centro", r: p.abierta.radio }); if (r.ok) refrescar(router); };
+  const verAbierta = async () => { const a = p.abierta; if (!a) return; const r = await conRed(() => elegirUbicacion({ c: a.id, z: "centro", r: a.radio })); if (r.ok) refrescar(router); else if (esFallo(r)) avisar(E2(r.msg.es, r.msg.en)); };
 
   const soon = {
     maxWidth: desk ? "1180px" : "none", padding: desk ? "36px 32px 56px" : "20px 20px 40px", columns: two ? "minmax(0,1fr) minmax(0,1fr)" : "minmax(0,1fr)", gap: two ? "36px" : "20px", mapHeight: mh,

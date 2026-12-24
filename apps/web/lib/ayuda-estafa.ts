@@ -60,7 +60,7 @@ export async function pausarPorAyuda(c: PoolClient, h: H, actor: { kind: "user" 
 }
 
 /* Reanuda SOLO la pausa de esta ayuda (no la de otra revisión abierta ni un ocultado del equipo por otra razón). Siempre queda en la auditoría. null: no había nada en pausa. */
-export async function reanudarPausa(c: PoolClient, helpId: string, staffId: string, motivo: string): Promise<{ nombre: string; volvio: boolean } | null> {
+export async function reanudarPausa(c: PoolClient, helpId: string, staffId: string, motivo: string): Promise<{ nombre: string; volvio: boolean; queda: string | null } | null> {
   const h = (await c.query<{ number: string; business_id: string; city_id: string; kind: string | null; ref: string | null; cat: string; nombre: string | null }>(
     `select h.number, h.business_id, h.city_id, h.paused_kind as kind, h.paused_ref as ref, b.category_id as cat,
             case when h.paused_kind = 'item' then (select i.name->>'es' from items i where i.id = entero_o_nulo(h.paused_ref)) else 'Pedir fecha e inscripciones' end as nombre
@@ -71,7 +71,7 @@ export async function reanudarPausa(c: PoolClient, helpId: string, staffId: stri
   const queda = await quitarRevision(c, helpId, { ...h, kind: h.kind, ref: h.ref });
   await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, 'ayuda.estafa.reanudar', 'business', $2, $3, $4::jsonb, $5::jsonb, $6)`,
     [staffId, h.business_id, h.city_id, JSON.stringify({ [h.kind === "svc" ? "pedir_fecha" : "anuncio"]: h.nombre, estado: "en pausa" }), JSON.stringify({ estado: queda ? `sigue fuera: ${queda}`.slice(0, 200) : "visible", solicitud: h.number }), motivo]);
-  return { nombre: h.nombre ?? "—", volvio: !queda }; // si queda otra pausa, no se dice que volvió
+  return { nombre: h.nombre ?? "—", volvio: !queda, queda }; // si queda otra pausa, no se dice que volvió
 }
 /* Devuelve por qué sigue fuera, o null si volvió. */
 async function quitarRevision(c: PoolClient, helpId: string, h: { business_id: string; kind: string; ref: string; cat: string }): Promise<string | null> {

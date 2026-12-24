@@ -48,6 +48,10 @@ _Pantallas: **Super Admin › Sistema** con sus pestañas **Flags** (`/admin/sis
 - **Fotos de Salud («vidrio roto»):** la foto de una ayuda con un consultorio solo se le muestra al equipo después de escribir **por qué** la necesita.
   El motivo queda en la auditoría y la foto se abre solo a esa persona durante 10 minutos.
 
+- **Quién vio datos de un menor** (pestaña Equipo): cada vez que un negocio abre los datos de un niño en una inscripción o cita, o que nuestro equipo los abre en un caso
+  de Cuidado con su motivo, queda quién, qué operación o caso y cuándo. Nunca dice nada del niño. Las del mismo día y la misma persona van juntas, con cuántas veces; no se puede editar ni borrar.
+- **¿Sigue viniendo?** Cada cuánto se pregunta (90 días) y cuánto se espera la respuesta (30) se cambian en Configuración › Educación, Niños y Deporte.
+
 ## Cómo se usa
 - **Acotar un interruptor:** Flags → tócalo → **Por ciudad** (elige ciudades) o **Por porcentaje** (las ciudades y el porcentaje, de 1 a 99) → **Guardar**
   → motivo. Para volver: **Todas las ciudades**. Los de todo o nada se encienden o apagan con su interruptor, con motivo.
@@ -127,6 +131,10 @@ producción (9t). Simbolizar los cierres nativos con los dSYM queda para cuando 
   replacement is logged with the old and new fingerprint.
 - **Health photos («break glass»):** the photo of a help request with a clinic is shown to the team only after writing **why** it is needed. The reason goes
   to the audit log and the photo opens only for that person for 10 minutes.
+
+- **Who saw a minor’s data** (Team tab): every time a business opens a child's data in an enrollment or appointment, or our team opens it in a Child care case with a
+  reason, it records who, which operation or case and when. It never says anything about the child. The ones from the same day and person go together, with how many times; it cannot be edited or deleted.
+- **Still coming?** How often we ask (90 days) and how long we wait for the answer (30) are changed in Configuration › Education, Kids and Sports.
 
 ### How to use it
 - **Limit a flag:** Flags → tap it → **By city** (pick cities) or **By percentage** (cities and the percentage, 1 to 99) → **Save** → reason. To go back:

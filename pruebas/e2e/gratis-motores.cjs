@@ -83,7 +83,7 @@ await q(`update business_members set chair_deposit_cents = null where business_i
       fiestas: (s, x = {}) => intenta(D.map((z) => z + 20), [600, 720, 840, 1080], (i, m) => FI.pedirFecha(yo, 'salon-imperial', { svc: s, day: mas(i), m, e: 'quince', g: 40, clave: id(), ...x }, E, null)),
       transporte: (s, x = {}) => intenta(D.slice(0, 5), HORAS, (i, m) => VJ.reservarViaje(yo, 'van-express-nyc', { svc: s, day: mas(i), m, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, clave: id(), ...x }, E)),
       noche: (s, x = {}) => intenta(D.slice(0, 6), [540, 570, 600, 630] /* minutos desde el mediodía */, (i, m) => NO.reservarNoche(yo, 'la-terraza-night', { svc: s, noche: mas(i), llega: m, pax: 2, clave: id(), ...x }, E)),
-      educacion: async (s, x = {}) => IN.inscribirme(yo, 'ingles-para-todos', { svc: s, grupo: (await v1(`select id::text from class_groups where item_id = $1::bigint and status = 'open' limit 1`, [s]))?.id, para: 'yo', clave: id(), ...x }, E, null),
+      educacion: async (s, x = {}) => IN.inscribirme(yo, 'ingles-para-todos', { svc: s, visto: await require('../lib/visto-insc.cjs')(v1, s), grupo: (await v1(`select id::text from class_groups where item_id = $1::bigint and status = 'open' limit 1`, [s]))?.id, para: 'yo', clave: id(), ...x }, E, null),
     };
 
     console.log('\n1 · Una reserva «Gratis» por motor, en un negocio que retiene');

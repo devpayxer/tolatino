@@ -42,7 +42,7 @@ export async function recomendados(): Promise<number> {
       where r.status = 'joined' and b.status = 'active' and not r.is_mine and r.created_at > now() - interval '1 year'
         and not exists (select 1 from notif_once n where n.key = 'rec_publico:' || r.id::text) order by r.id limit 200`)).rows;
   let n = 0;
-  for (const r of L) if (await una(`rec_publico:${r.id}`)) { await avisar(r.uid, "rec_publico", { negocio: r.negocio }, { href: `/n/${r.bid}`, ref: ["recommendation", r.id] }); n++; }
+  for (const r of L) if (await una(`rec_publico:${r.id}`)) { await avisar(r.uid, "rec_publico", { negocio: r.negocio }, { deNegocio: r.bid, href: `/n/${r.bid}`, ref: ["recommendation", r.id] }); n++; }
   return n;
 }
 
@@ -60,7 +60,7 @@ export async function busquedas(): Promise<number> {
   for (const a of L) {
     const r = await db().query(`update search_alerts set notified_at = now() where id = $1::bigint and notified_at is null`, [a.id]);
     if (!r.rowCount) continue;
-    await avisar(a.uid, "busqueda_hay", { que: a.q.slice(0, 40), ciudad: a.ciudad, negocio: a.negocio }, { href: `/n/${a.bid}`, ref: ["search_alert", a.id] });
+    await avisar(a.uid, "busqueda_hay", { que: a.q.slice(0, 40), ciudad: a.ciudad, negocio: a.negocio }, { deNegocio: a.bid, href: `/n/${a.bid}`, ref: ["search_alert", a.id] });
     n++;
   }
   return n;

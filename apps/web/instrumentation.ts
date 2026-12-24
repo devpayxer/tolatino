@@ -6,6 +6,8 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") {
     try { (await import("./lib/entorno")).exigirEntorno(); } catch (e) { console.error(String((e as Error)?.message ?? e)); process.exit(1); }
   }
+  // Seguridad · S-75 · Lo que el proceso anota en su salida, con el motivo y sin los valores (lib/errores/salida.ts), desde antes de la primera consulta.
+  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") (await import("./lib/errores/salida")).ponerSalida();
   // Seguridad · S-03 · En producción, sin la llave que firma quién pide (DB_ACCESO_LLAVE; lib/acceso-db.ts) la app no arranca.
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") {
     try {
@@ -32,6 +34,7 @@ export async function register() {
    vivo» avisa a los Admins. Nada de aquí puede tumbar la respuesta: si guardar falla, se ignora. Solo en el proceso de Node: la condición con
    NEXT_RUNTIME es la que Next resuelve al compilar, así el borde (middleware) no arrastra la base. */
 export async function onRequestError(err: unknown, request: { path: string }) {
+  if ((err as { digest?: unknown } | null)?.digest === "TL_SESION_TERMINO") return; // ADM-11 · una sesión que venció no es un fallo del servidor (lib/sesion-termino.ts)
   if (process.env.NEXT_RUNTIME === "nodejs") {
     try {
       const { recibirErrorServidor } = await import("./lib/errores/ingesta");

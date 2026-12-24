@@ -51,6 +51,11 @@ export async function retenerCodigos(): Promise<number> {
     `delete from otp_codes where ctid in (select ctid from otp_codes where created_at < now() - make_interval(days => cfg_int('retener_codigos_dias')) limit 5000)`)).rowCount ?? 0;
 }
 
+/* Quién del equipo abrió qué (staff_reads, 1222): pasados retener_lecturas_meses sale (lecturas_retener en la base; lo reciente la base no lo deja borrar). */
+export async function retenerLecturas(): Promise<number> {
+  return (await db().query<{ n: number }>(`select lecturas_retener(5000) as n`)).rows[0]?.n ?? 0;
+}
+
 /* La pasada del barrido: cada retención aparte (si una falla, las demás siguen; el barrido anota el error). */
 export async function barrerRetenciones() {
   const out: Record<string, number | string> = {};
@@ -60,6 +65,7 @@ export async function barrerRetenciones() {
   await una("sesiones", () => retenerSesiones());
   await una("busquedas", () => retenerBusquedas());
   await una("codigos", () => retenerCodigos());
+  await una("lecturas", () => retenerLecturas());
   if (Object.values(out).some((v) => typeof v === "string")) throw new Error(`retenciones: ${JSON.stringify(out)}`);
   return out;
 }

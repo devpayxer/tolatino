@@ -8,7 +8,7 @@ RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf -- "$T"' EXIT
 mkdir -p "$T/src/pagos" "$T/node_modules/server-only"
-cp "$RAIZ/apps/web/lib/pagos/stripe.ts" "$RAIZ/apps/web/lib/pagos/pasarela.ts" "$T/src/pagos/"
+cp "$RAIZ/apps/web/lib/pagos/stripe.ts" "$RAIZ/apps/web/lib/pagos/pasarela.ts" "$RAIZ/apps/web/lib/pagos/intento-tarjeta.ts" "$T/src/pagos/"
 # 23 nov · LA regla de las direcciones de simulador, real: STRIPE_API_BASE solo vale con TOLATINO_ENTORNO=pruebas y local (stripe-mock en 127.0.0.1).
 cp "$RAIZ/apps/web/lib/origen-pruebas.ts" "$T/src/"
 echo 'module.exports = {};' > "$T/node_modules/server-only/index.js"
@@ -33,6 +33,7 @@ export const tx = async <T,>(f: (c: { query: typeof q }) => Promise<T>) => f({ q
 export const __clientes = clientes;
 TS
 printf 'export const ENTORNO = "pruebas" as string;\n' > "$T/src/entorno.ts"
+cp "$RAIZ/apps/web/lib/encendido-pendiente.ts" "$T/src/"
 # 23 nov · El lector de las llaves de los proveedores (lib/llaves-proveedores.ts) en el contrato: SOLO el entorno (el llavero vive en la base, que el
 # contrato no tiene). Es el camino de respaldo del lector real: la variable del entorno manda.
 printf 'export const llaveYa = (n: string): string | null => (process.env[n] ?? "").trim() || null;\nexport const llave = async (n: string): Promise<string | null> => llaveYa(n);\n' > "$T/src/llaves-proveedores.ts"

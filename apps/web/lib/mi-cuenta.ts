@@ -9,6 +9,7 @@ import { vencer } from "./pedidos";
 import { vencerMesas } from "./reservas";
 import { EN_PAUSA } from "./visitas-inm";
 import { NOVEDAD_CONTROL_OK } from "./visible-publico";
+import { ESTADO_SOL } from "./solicitante";
 
 /* Mi cuenta (diseño «To'Latino Mi cuenta»: homeV, ordersV, citasV): lo de la persona, del servidor. Fechas al navegador en
    ISO con Z y la zona de la ciudad para mostrarlas. Listas con cursor (sent_at, id). Solo lo de quien pregunta. */
@@ -31,7 +32,7 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
   const [L, n] = await Promise.all([
     // A-2 · D1 · Cómo se paga sale de los cobros (payments tiene RLS: quién pide, declarado), en la misma consulta de la página.
     txAcceso({ usuario: userId }, (t) => t.query<MiPedido>(
-      `select o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto, coalesce(o.mode, 'pickup') as mode, ${EST_PED} as st, o.total_cents as total,
+      `select o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto, coalesce(o.mode, 'pickup') as mode, ${EST_PED} as st, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total,
               ${ISO("o.sent_at")} as at, c.timezone as tz, to_char(o.sent_at at time zone c.timezone, 'YYYY-MM') as mes,
               coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>$4, linea_nombre(l.item_id, l.name, l.operation_id)->>'es') order by l.id) from operation_lines l where l.operation_id = o.id), '{}') as items,
               (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id) as "nItems",
@@ -241,7 +242,7 @@ export type MisResenas = Awaited<ReturnType<typeof misResenas>>;
 /* ── Empleos: tus solicitudes ── */
 export async function misSolicitudes(userId: string) {
   return (await db().query<{ num: string; job: string; biz: string; bname: string; foto: string | null; title: Bi; st: string; ivOk: boolean; iv: string | null; at: string; tz: string }>(
-    `select a.number as num, a.job_id::text as job, a.business_id as biz, b.name as bname, ${FOTO} as foto, j.title, a.status as st, a.interview_confirmed as "ivOk",
+    `select a.number as num, a.job_id::text as job, a.business_id as biz, b.name as bname, ${FOTO} as foto, j.title, ${ESTADO_SOL} as st, a.interview_confirmed as "ivOk",
             ${ISO("a.interview_at")} as iv, ${ISO("a.created_at")} as at, c.timezone as tz
        from job_applications a join job_postings j on j.id = a.job_id join businesses b on b.id = a.business_id join cities c on c.id = a.city_id
       where a.user_id = $1 order by a.id desc limit 100`, [userId])).rows;

@@ -70,7 +70,8 @@ adelante).
 
 ## Reseñas de doctores y profesionales
 - **Verificada** si la cita (Doctores) o la consulta (Profesionales) se hizo por To'Latino y terminó.
-- **El dato de la cita** sale de To'Latino y no se edita. Doctores: el servicio, si **aceptaron tu seguro** (Aceptado / No
+- **El dato de la cita** sale de To'Latino, no se edita y **lo ves solo tú** al escribir: junto a tu nombre no se publican el servicio, el seguro,
+  lo que pagaste ni el total. Doctores: el servicio, si **aceptaron tu seguro** (Aceptado / No
   lo aceptaron / Sin seguro), lo que pagaste y con quién. **Nunca** se guarda ni se publica el nombre de tu plan, el número
   de tu tarjeta ni el motivo de la consulta. Profesionales: el **total por escrito** que aceptaste («· lo que dijo») o «No
   contrataste». Nunca se publica de qué trata tu caso.
@@ -151,7 +152,8 @@ and can't be edited.
 
 ### Doctor and professional reviews
 - **Verified** if the appointment (Doctors) or the consultation (Professionals) was made through To'Latino and finished.
-- **The appointment detail** comes from To'Latino and can't be edited. Doctors: the service, whether they **accepted your insurance** (Accepted /
+- **The appointment detail** comes from To'Latino, can't be edited and **only you see it** while writing: the service, your insurance, what you
+  paid and the total are not posted next to your name. Doctors: the service, whether they **accepted your insurance** (Accepted /
   They didn't accept it / No insurance), what you paid and with whom. The name of your plan, your card number and the reason for the visit are
   **never** stored or posted. Professionals: the **written total** you accepted («· what they said») or «You didn't hire». What your case is about
   is never posted.

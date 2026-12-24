@@ -22,4 +22,7 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('insc_fe_paso', 'tx', 'cit', true, 'sin_push', true, false, 'cliente', false, null, '{"es":"Tu fecha pasó y se canceló","en":"Your date passed and was cancelled"}', '{"es":"Tu fecha en {negocio} pasó mientras la confirmábamos y se canceló. Ya puedes pedir otra. Gracias por esperar.","en":"Your date at {negocio} passed while we were confirming it and was cancelled. You can ask for another one now. Thanks for waiting."}'),
   ('insc_fen_paso', 'tx', 'cit', true, 'sin_push', true, false, 'cliente', false, null, '{"es":"Tu cita se canceló","en":"Your appointment was cancelled"}', '{"es":"Tu cita pasó mientras la confirmábamos y se canceló. Ya puedes pedir otra. Gracias por esperar.","en":"Your appointment passed while we were confirming it and was cancelled. You can ask for another one now. Thanks for waiting."}')
 on conflict (key) do nothing;
+-- Seguridad · S-36 (0816): ningún aviso de una iglesia nombra el lugar. Los insc_fe_* nuevos llevan el texto de su par insc_fen_*.
+update notif_templates f set title = n.title, body = n.body from notif_templates n
+ where starts_with(f.key, 'insc_fe_') and n.key = replace(f.key, 'insc_fe_', 'insc_fen_') and (f.title, f.body) is distinct from (n.title, n.body);
 commit;

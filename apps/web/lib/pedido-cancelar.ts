@@ -1,6 +1,6 @@
 import "server-only";
 import { db, tx } from "./db";
-import { anotarDevolucionPago, devolverAlCancelar, devDeLaLlave, ejecutarDevolucionPago } from "./cobros";
+import { anotarDevolucionPago, deberResto, devolverAlCancelar, devDeLaLlave, ejecutarDevolucionPago } from "./cobros";
 import { contar, sinDevoluciones, dineroAlCancelar, dineroAlCancelarVarios, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
 import { leerMotivoCxEq, leerMotivoCxNeg, motivoCxNegTexto } from "./pedido-cancelar-comun";
 import { auditar, type Staff } from "./admin";
@@ -66,7 +66,7 @@ async function leerPedidoCx(q: Quien, numero: string): Promise<Op | null> {
             o.pay_mode = 'app' as "pagoApp", exists (select 1 from operation_encargos e where e.operation_id = o.id) as encargo,
             case when $3::boolean then o.status = 'cancelled' and o.details ? 'cxEq' else exists (select 1 from order_business_cancellations x where x.operation_id = o.id) end as cx
        from operations o join businesses b on b.id = o.business_id
-      where o.number = $2 and o.kind in ('order', 'market_order') and ($3::boolean or o.business_id = $1) and (cardinality($4::text[]) = 0 or o.city_id = any($4::text[]))`,
+      where o.number = $2 and o.kind in ('order', 'market_order') and not o.mayoreo and ($3::boolean or o.business_id = $1) and (cardinality($4::text[]) = 0 or o.city_id = any($4::text[]))`,
     [q.k === "negocio" ? q.negocio : null, numero, q.k === "equipo", q.k === "equipo" ? q.ciudades : []])).rows[0] ?? null;
 }
 const DRIVE_VIVO: Bi = { es: "Cancela primero DoorDash: todavía tiene este pedido.", en: "Cancel DoorDash first: it still has this order." };
@@ -190,6 +190,11 @@ export async function cancelarAceptadoNegocio(x: { negocio: string; numero: stri
 /* A-1 · El equipo de To'Latino cancela un pedido aceptado (Comida o Mercados). Su puerta: el permiso de dinero (tx:aprobar), la ciudad de su rol, nunca un
    pedido suyo ni de su negocio, y el motivo. interno: el que escribió en DoorDash › «Cancelar» (queda en la auditoría; el cliente lee «Otro motivo»). */
 export async function cancelarAceptadoEquipo(s: Staff, x: { numero: string; motivo: unknown; texto?: unknown; interno?: string }): Promise<ResCxNeg> {
+  // P-3 · Uno al por mayor, por su motor (lib/mayoreo-equipo.ts, con esta misma puerta).
+  if ((await db().query(`select 1 from operations where number = $1 and mayoreo`, [String(x.numero ?? "")])).rowCount) {
+    const MQ = await import("./mayoreo-equipo");
+    return MQ.cancelarMayoreoEquipo(s, { numero: String(x.numero), motivo: x.motivo, texto: x.texto });
+  }
   const p = await puedeEquipo(s, String(x.numero ?? ""));
   if (!p.ok) return p;
   const interno = String(x.interno ?? "").trim(), mo = interno.length >= 3 ? { ok: true as const, m: "otro", t: null } : leerMotivoCxEq(x.motivo, x.texto);
@@ -274,11 +279,13 @@ async function cancelar(q: Quien, numero: string, mo: { m: string; t: string | n
         for (const d of await porDevolverCancelado(c, o.id)) await anota(d); // la que no entre (otra en camino): dineroDelCancelado y el barrido, con la misma llave
       } else await devolverInventario(c, o.id);
       // A1 · Cobro capturado (sin cierre de DoorDash que devuelva): la devolución COMPLETA queda anotada en esta misma transacción, con su llave fija.
-      const pg = o.merc ? undefined : (await c.query<{ pid: string; falta: number }>(
-        `select p.id::text as pid, p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as falta
+      const pg = o.merc ? undefined : (await c.query<{ pid: string; falta: number; espera: boolean }>(
+        `select p.id::text as pid, cobro_queda(p.id) as falta, cobro_en_duda(p.id) is not null or exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending' and r.manual_at is null) as espera
            from payments p where p.operation_id = $1::bigint and p.kind = 'full' and p.status in ('captured', 'partially_refunded')
             and not exists (select 1 from drive_closures k where k.operation_id = p.operation_id and k.order_cancelled) order by p.id desc limit 1`, [o.id])).rows[0];
-      if (pg && pg.falta > 0) {
+      // S-95 · Con otra devolución de ese cobro en camino, lo que falta queda escrito aquí mismo y vuelve solo cuando esa termine.
+      if (pg?.espera) await deberResto(c, { opId: o.id, pago: pg.pid, idem: `pcx-${o.id}`, motivo: m, por: POR[q.k], actorId: q.id });
+      else if (pg && pg.falta > 0) {
         const an = await anota({ paymentId: pg.pid, centavos: pg.falta, idem: `pcx-${o.id}` });
         if (!an.ok) sinAnotar = { pid: pg.pid, falta: pg.falta, msg: an.msg };
       }

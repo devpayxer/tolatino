@@ -51,10 +51,10 @@ const LLAVE_SQL: Record<string, string> = {
   pro: `(case when coalesce(s.plan, 'free') = 'pro' then '0' else '1' end) || lpad((999999 - least(999998, coalesce(s.review_count, -1) + 1))::text, 6, '0')`,
   top: `lpad((99999999 - least(99999998, floor(coalesce(s.rating_avg, 0) * 1000)::bigint + coalesce(s.review_count, 0)))::text, 8, '0')`,
   new: `lpad((9999999999 - extract(epoch from b.created_at)::bigint)::text, 10, '0')`,
-  rep: `lpad((99999 - least(99999, (select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue = 'medios')))::text, 5, '0')`,
+  rep: `lpad((99999 - least(99999, (select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue in ('medios', 'repNeg'))))::text, 5, '0')`,
   weak: `lpad(coalesce(s.profile_strength, 0)::text, 3, '0')`,
 };
-const REPORTES_SQL = `(select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue = 'medios')`;
+const REPORTES_SQL = `(select count(*) from queue_items q where q.business_id = b.id and q.status = 'open' and q.queue in ('medios', 'repNeg'))`;
 
 /* Los filtros (ciudades de la persona, búsqueda, categoría, plan, estado y «más») como condiciones SQL; `wCat` es lo mismo sin la categoría (para contar las pestañas). */
 function armarFiltros(s: Staff, f: FiltrosNeg) {
@@ -82,7 +82,7 @@ function armarFiltros(s: Staff, f: FiltrosNeg) {
   if (f.mas.includes("inact")) w.push("not exists (select 1 from operations o where o.business_id = b.id and o.kind in ('order', 'market_order', 'hold', 'appointment', 'party', 'private_event', 'table', 'night', 'trip', 'enrollment', 'visit', 'tickets', 'rental', 'plan') and o.sent_at > now() - interval '30 days') and coalesce(b.updated_at, b.created_at) < now() - interval '30 days'");
   if (f.mas.includes("stripe")) w.push("exists (select 1 from negocio_cuenta_cobro(b.id) z where z.cobra)");
   if (f.mas.includes("nostripe")) w.push("coalesce(s.plan, 'free') = 'pro' and not exists (select 1 from negocio_cuenta_cobro(b.id) z where z.cobra)");
-  if (f.mas.includes("lic")) w.push("exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid')");
+  if (f.mas.includes("lic")) w.push("exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and licencia_vale(l.id))");
   const whereCat = wCat.join(" and ");
   if (f.cat) add("b.category_id = $1", f.cat);
   return { w, p, wCat, pCat, whereCat };
@@ -116,6 +116,7 @@ export async function listaNegocios(s: Staff, f: FiltrosNeg) {
       `select count(*)::int as n, count(*) filter (where s.plan = 'pro')::int as pro, count(*) filter (where s.verified)::int as ver
          from businesses b left join business_stats_cache s on s.business_id = b.id where b.status <> 'merged' and (cardinality($1::text[]) = 0 or b.city_id = any($1::text[]))`, [s.cities]),
   ]);
+  if (f.q && total.rows[0]?.n === 0) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, { tel: f.q.replace(/\D/g, ""), texto: f.q }, "negocios.lista", { alEscribir: true }); // S-45
   const hayMas = filas.rows.length > POR_PAGINA, pagina = filas.rows.slice(0, POR_PAGINA);
   return { filas: pagina, siguiente: hayMas ? aCursor(pagina[pagina.length - 1]!.sk) : null, total: total.rows[0]?.n ?? 0, porCat: Object.fromEntries(cats.rows.map((x) => [x.cat, x.n])), cab: cab.rows[0] ?? { n: 0, pro: 0, ver: 0 } };
 }
@@ -132,7 +133,7 @@ export async function negociosCsv(s: Staff, f: FiltrosNeg): Promise<{ csv: strin
             coalesce(s.review_count, 0) as reviews, coalesce(s.profile_strength, 0) as perfil, ${ESTADO_SQL} as estado,
             (select count(*)::int from operations o where o.business_id = b.id and o.kind in ('order', 'market_order', 'hold', 'appointment', 'party', 'private_event', 'table', 'night', 'trip', 'enrollment', 'visit', 'tickets', 'rental', 'plan') and o.sent_at > now() - interval '30 days' and not o.is_test) as pedidos30,
             exists (select 1 from negocio_cuenta_cobro(b.id) z where z.cobra) as stripe,
-            exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid') as licencia, to_char(b.created_at, 'YYYY-MM-DD') as creado
+            exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and licencia_vale(l.id)) as licencia, to_char(b.created_at, 'YYYY-MM-DD') as creado
        from businesses b join categories c on c.id = b.category_id join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id
       where ${w.join(" and ")} order by b.city_id, b.name, b.id limit ${CSV_MAX}`, p);
   const cab = ["id", "negocio", "ciudad", "categoria", "plan", "verificado", "calificacion", "resenas", "perfil_pct", "estado", "pedidos_30d", "cobros_stripe", "licencia_verificada", "creado"];
@@ -289,13 +290,16 @@ export async function negocio360(s: Staff, id: string) {
       // La semana anunciada (quién toca), en solo lectura.
       const semana = h.noches.flatMap((n) => { const p = S.get(n.fecha); return p ? [{ fecha: n.fecha, abre: n.abre, artista: p.artista, nota: p.nota, fijo: p.fijo, evento: !!p.href }] : []; });
       return { semana, resumen: resumenNoche(h, true), kind: h.kind, forzado: h.forzado, hist: H.map((p) => ({ t: postTexto(p.field, p.value, true), at: p.at, quien: p.quien })) }; })() : null,
-    herramientaFiesta: b.cat_id === "NEG-FIESTA" ? await (async () => { const h = await herramientaFiesta(id); return h ? { resumen: resumenFiesta(h, true) } : null; })() : null,
+    confianzaHogar: b.cat_id === "NEG-HOGAR" ? await (await import("./confianza")).confianzaPanel(id) : null, // H-3 · lo que declara y su garantía
+    herramientaFiesta: b.cat_id === "NEG-FIESTA" ? await (async () => { const h = await herramientaFiesta(id); return h ? { resumen: resumenFiesta(h, true, !(await (await import("./cuenta-activa")).cuentaActiva(id))) } : null; })() : null,
     herramientaSP: b.cat_id === "NEG-SALUD" || b.cat_id === "NEG-PRO" ? await (async () => { const h = await herramientaSP(id, b.cat_id === "NEG-SALUD" ? "salud" : "pro"); return h ? { resumen: resumenSP(h, true, { ok: lic.filter((l) => l.status === "valid").length, rev: lic.filter((l) => l.status === "review").length }), gov: h.rubro === "pro" ? h.gov : [], acepta: h.rubro === "salud" && h.ins.length ? aceptaTexto(h, true) : null } : null; })() : null,
     rsvMes: mods.rows[0]?.rmes ?? 0, rsvPend: mods.rows[0]?.rpend ?? 0, rsvOn: !!mods.rows[0]?.rsv,
     // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Su propio negocio (su persona es la dueña o es de su equipo con algo del panel): sin
     // ningún permiso y el candado arriba (hacer() lo exige en cada acción). Guardián equipoNoActuaSobreSuNegocio.
     puede: suyo ? { editar: false, retirar: false, cerrar: false, destacar: false } : { editar: s.puede("neg", "editar"), retirar: s.puede("neg", "retirar"), cerrar: s.puede("neg", "retirar") && s.role === "admin", destacar: s.puede("mkt", "editar") },
     suyo,
+    // IV (POR-6) · ¿rige ya lo que pide de depósito? Sin cuenta de cobro activa espera, y el 360° lo dice.
+    cobraActiva: await (await import("./cuenta-activa")).cuentaActiva(id),
     // A6 · Especialidades (subcategorías): la lista ordenada, las que se pueden elegir y qué trae cada una (perfil y servicios del negocio ligados).
     esp: await opcionesEspecialidades(b.id, b.cat_id),
     // Contenido · reseñas (las 8 más recientes, visibles u ocultas; el caso abierto si alguien la reportó).

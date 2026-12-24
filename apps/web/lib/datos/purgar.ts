@@ -83,6 +83,7 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
       where u.delete_at is not null and u.delete_at <= now() and u.purged_at is null and u.status <> 'merged'
         and not exists (select 1 from purge_runs p where p.user_id = u.id and (p.ok or p.finished_at > now() - interval '1 hour'))
         and not (exists (select 1 from purge_runs p where p.user_id = u.id and p.finished_at > now() - interval '1 day') and cuenta_con_vivo(u.id))
+        and not derechos_retiene_cuenta(u.id) -- 24 dic (1227) · algo suyo lo guarda un aviso de derechos de autor con el caso abierto: espera a que se cierre
         and not exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active')
         and not (u.id = any($2::uuid[]))
       order by u.delete_at, u.id limit $1`, [max, vistos])).rows, (x) => `cuenta ${x.id}`, async (x) => {
@@ -116,6 +117,7 @@ export async function fotosDe(c: Q, cuenta: string, donde: string | null): Promi
     `select x.id::text, x.url, x.w, x.var_widths, x.rev_llave from media x
       where x.purged_at is null and x.url not in ('borrada', 'privado/borrada') and x.url !~ '^https?://'
         and not (x.owner_kind = 'line' and exists (select 1 from operation_line_encargo_fotos_vivas(x.id)))
+        and not retencion_espera(x.id) -- S-47 · espera a su copia aparte (el disparador de media dice lo mismo de su fila)
         and ((x.uploaded_by = $1::uuid and (${donde ?? "true"}))
           or (x.owner_kind = 'com_post' and x.owner_id = any (array(select p.id::text from com_posts p where p.author_user_id = $1::uuid)))
           or (x.owner_kind = 'user' and x.owner_id = $1::text))
@@ -410,6 +412,8 @@ export async function purgarCuenta(cuenta: string): Promise<ResPurga> {
     const v = (await c.query(`select 1 from users where id = $1::uuid and delete_at <= now() and status <> 'merged'
                                 and not exists (select 1 from purge_runs p where p.user_id = $1::uuid and p.ok) for update`, [cuenta])).rowCount;
     if (!v) return { cuenta, ok: false, filas: 0, tablas: 0, pendientes: 0, negocios: 0, fotos: 0, cola: [] };
+    // 24 dic · Un aviso de derechos de autor pudo llegar entre elegirla y aquí: lo que guarda un caso abierto no se borra; el barrido la toma cuando se cierre.
+    if ((await c.query<{ r: boolean }>(`select derechos_retiene_cuenta($1::uuid) as r`, [cuenta])).rows[0]?.r) return { cuenta, ok: false, filas: 0, tablas: 0, pendientes: 0, negocios: 0, fotos: 0, cola: [] };
     await c.query(`select set_config('tl.purga', 'si', true)`);
     const lote = (await c.query<{ n: number }>(`select cfg_int('purga_lote') as n`)).rows[0]!.n;
     // Sus fusionadas sin purga completa, con candado, primero (fusionar ya no fusiona en una cuenta que se está borrando: ninguna llega a mitad).
@@ -439,6 +443,7 @@ export async function purgarCuenta(cuenta: string): Promise<ResPurga> {
    fotos que anotó (media_deletions: salen del almacén después del commit). */
 async function purgarUna(c: PoolClient, M: FilaMapa[], lote: number, cuenta: string, u: { phone: string | null; city: string | null; delete_at: string | null; is_test: boolean },
   inicio: Date, otras = 0): Promise<ResPurga & { cola: string[] }> {
+  await (await import("../retencion-legal")).datosAntesDePurgar(c, cuenta); // S-47 · lo retenido guarda sus datos antes de vaciar la cuenta
   // 29 nov (0246) · Sus fotos, leídas aquí (bajo el candado de la purga y antes de vaciar sus filas): salen del almacén después del commit.
   const fotosL = await fotosDe(c, cuenta, M.find((f) => f.tabla === "media" && f.rol === "persona")?.donde_sql ?? null);
   if (fotosL.length && !(await import("../medios")).mediosListos()) throw new Error("purga: el almacenamiento de fotos no está configurado (las fotos tienen que salir del almacén)");

@@ -51,13 +51,13 @@ const atrasar = async (s, v = []) => { const c = await db.connect(); try { await
 // ts-servidor no declara y, con RLS en los cobros, la app no los vería.
 const AC = cargar('apps/web/lib/acceso-db.ts', { './db': DA });
 class ErrorStripe extends Error {}
-const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': DA, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': DA, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
 const avisados = [];
 const avisos = { avisar: async (_u, t, v) => { avisados.push({ t, v }); return true; }, avisarMuchos: async () => undefined, avisarNegocio: async (_b, t, v) => { avisados.push({ t, v }); return true; },
   avisarPedido: async () => undefined, avisarEntregado: async () => undefined };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
 const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: P }, './admin': { auditar: async () => undefined } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
@@ -80,7 +80,7 @@ AE = cargar('apps/web/lib/alcohol-entrega.ts', { './alcohol-id': ID, './db': DA,
   './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC }), './dinero-alertas': alertas });
 const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './config': config, './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': { empezar: async () => null }, './ruta-servidor': {},
   './drive-despacho': { driveVivo: async () => false } });
-const PE = cargar('apps/web/lib/pedidos.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': DA }), './encargos-comun': {}, './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './encargos-ciclo': { cobrarAntesDeEntregar: async () => undefined }, './cobros': cobros, './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './pedir': { hora: () => '' }, './avisos': avisos,
+const PE = cargar('apps/web/lib/pedidos.ts', { './ve-telefono': cargar('apps/web/lib/ve-telefono.ts', { './config': config }), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': DA }), './encargos-comun': {}, './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './encargos-ciclo': { cobrarAntesDeEntregar: async () => undefined }, './cobros': cobros, './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './pedir': { hora: () => '' }, './avisos': avisos,
   './correo/recibos': { reciboPedido: async () => undefined }, './drive-panel': {}, './repartidor-ofertas': OF, './resena-pedir': {}, './alcohol-entrega': aeNom });
 
 const PM = 'pm_sim_visa_4242';

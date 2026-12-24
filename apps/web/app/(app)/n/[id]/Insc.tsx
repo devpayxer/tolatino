@@ -10,7 +10,7 @@ import { useState, type ComponentType, type MouseEvent } from "react";
 import { contratoTexto, LINEA_DEP, usdD } from "@/lib/deporte-comun";
 import { fechaCorta, horaInsc, LINEA_EDU, planTexto, usdI, type Bi } from "@/lib/inscripciones-comun";
 import type { CursoPub, InscPublica } from "@/lib/inscripciones-publico";
-import { edadTexto, LINEA_NINOS } from "@/lib/ninos-comun";
+import { edadTexto, licTexto, LINEA_NINOS } from "@/lib/ninos-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
@@ -31,7 +31,8 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
   // priceFor / metaOf (L60–65, L94–99).
   const precio = (s: CursoPub) => s.gratis ? E2("Gratis", "Free") : !s.cents ? E2("Gratis si calificas", "Free if you qualify")
     : s.k === "curso" ? usdI(s.cents) : `${usdI(s.cents)}/${s.k === "mes" ? E2("mes", "mo") : s.k === "semana" ? E2("semana", "wk") : s.k === "clase" ? E2("clase", "class") : E2("hora", "hr")}`;
-  const proximo = (s: CursoPub) => s.grupos.find((g) => g.libres > 0) ?? null;
+  // Lo que no se pide por la app (puerta-insc-comun: sin licencia vigente, solo contacto o fecha límite pasada) no enseña cupos ni próximo grupo.
+  const proximo = (s: CursoPub) => (s.cerrado || ip.porque ? null : s.grupos.find((g) => g.libres > 0) ?? null);
   const meta = (s: CursoPub) => {
     const g = proximo(s), L: string[] = [];
     if (s.k === "curso") {
@@ -41,11 +42,12 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
     }
     if (s.g1) L.push(E2("PRIMERA CLASE GRATIS", "FIRST CLASS FREE"));
     if (s.porCancha) L.push(E2("POR LA CANCHA", "PER FIELD"));
-    if (s.grupos.length) L.push(g ? E2(`EMPIEZA ${fechaCorta(g.inicio, true).toUpperCase()}`, `STARTS ${fechaCorta(g.inicio, false).toUpperCase()}`) : E2("LLENO · LISTA DE ESPERA", "FULL · WAITLIST"));
+    if (s.cerrado?.cual === "fecha") L.push(E2("INSCRIPCIÓN CERRADA", "SIGNUPS CLOSED"));
+    else if (s.grupos.length && !s.cerrado && !ip.porque) L.push(g ? E2(`EMPIEZA ${fechaCorta(g.inicio, true).toUpperCase()}`, `STARTS ${fechaCorta(g.inicio, false).toUpperCase()}`) : E2("LLENO · LISTA DE ESPERA", "FULL · WAITLIST"));
     return L.join(" · ");
   };
   const btn = R === "ninos" ? (ni?.cuidado ? E2("Pedir cupo", "Request a spot") : E2("Inscribir", "Enroll")) : R === "dep" ? (dp?.liga ? E2("Inscribirme", "Sign up") : E2("Ver", "See")) : E2("Inscribirme", "Enroll");
-  const item = (s: CursoPub) => ({ id: s.id, name: nm(s.name), desc: nm(s.desc), foto: s.foto, price: precio(s), meta: meta(s) });
+  const item = (s: CursoPub) => ({ id: s.id, btn: s.cerrado || ip.porque ? E2("Ver", "See") : btn, name: nm(s.name), desc: nm(s.desc), foto: s.foto, price: precio(s), meta: meta(s) });
   const secs = [...ip.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: ip.cursos.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: ip.cursos.filter((s) => !ip.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   // La pestaña por tipo (kind L89; ninos tabL L104; deporte tabL L151).
@@ -64,7 +66,7 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
     if (sig) top2 = { k: E2("PRÓXIMO GRUPO", "NEXT GROUP"), v: `${nm(sig.x.name)} · ${fechaCorta(sig.g!.inicio, es)}`, s: `${nm(sig.g!.label)} · ${E2(`quedan ${sig.g!.libres} cupos`, `${sig.g!.libres} seats left`)}` };
   } else if (R === "ninos" && ni) {
     if (ni.cuidado) {
-      top = { k: E2("¿TIENE LICENCIA?", "IS IT LICENSED?"), v: ni.lic.estado === "valid" ? E2("Sí: licencia del estado de PA (DHS)", "Yes: PA state license (DHS)") : ni.lic.estado === "review" ? E2("Licencia en trámite", "License in process") : ni.lic.estado === "expired" ? E2("Licencia vencida", "License expired") : E2("No tiene licencia del estado", "No state license"),
+      top = { k: E2("¿TIENE LICENCIA?", "IS IT LICENSED?"), v: ni.lic.estado === "valid" ? E2("Sí: licencia del estado de PA (DHS)", "Yes: PA state license (DHS)") : licTexto(ni.lic, es),
         s: ni.lic.estado === "valid" ? E2("Verificada por To’Latino con el registro público.", "Verified by To’Latino against the public registry.") : linea };
       top2 = { k: E2("¿HAY CUPO?", "ANY OPENINGS?"), v: !ni.recibe ? E2("Llama para pedir cupo", "Call to ask for a spot") : ni.libres ? E2(`Quedan ${ni.libres} cupos`, `${ni.libres} openings left`) : E2("Lista de espera", "Waitlist"),
         s: `${edadTexto(ni.edad, es)}${ni.ccis ? E2(" · acepta CCIS (subsidio)", " · takes CCIS (subsidy)") : ""}` };
@@ -78,18 +80,18 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
     if (dp.liga) {
       top = { k: E2("¿QUÉ INCLUYE LA CUOTA?", "WHAT DOES THE FEE INCLUDE?"), v: E2("Toda la temporada · sin cargos por partido", "The whole season · no per-game charges"), s: t ? `${usdD(t.cents)} ${t.team ? E2("por equipo", "per team") : E2("por jugador", "per player")}${t.mat ? E2(` · depósito ${usdD(t.mat)}`, ` · ${usdD(t.mat)} deposit`) : ""}` : linea };
       const g = t ? proximo(t) : null;
-      top2 = { k: E2("INSCRIPCIÓN", "SIGNUPS"), v: !g ? E2("Liga llena · lista de espera", "League full · waitlist") : dp.hasta && dp.hasta >= ip.hoy ? E2(`Hasta el ${fechaCorta(dp.hasta, true)}`, `Until ${fechaCorta(dp.hasta, false)}`) : E2(`Quedan ${g.libres}`, `${g.libres} left`),
+      top2 = { k: E2("INSCRIPCIÓN", "SIGNUPS"), v: t?.cerrado ? E2("Inscripción cerrada", "Signups closed") : !g ? E2("Liga llena · lista de espera", "League full · waitlist") : dp.hasta && dp.hasta >= ip.hoy ? E2(`Hasta el ${fechaCorta(dp.hasta, true)}`, `Until ${fechaCorta(dp.hasta, false)}`) : E2(`Quedan ${g.libres}`, `${g.libres} left`),
         s: dp.sueltos ? E2("Aceptan jugadores sueltos", "Free agents welcome") : "" };
     } else if (dp.memb) {
       const m = ip.cursos.find((x) => x.k === "mes");
       top = { k: E2("¿HAY CONTRATO?", "IS THERE A CONTRACT?"), v: contratoTexto({ contrato: dp.contrato, salir: dp.salir }, es), s: E2("Lo que cuesta cancelar se dice antes de firmar.", "The cancellation cost is said before you sign.") };
-      if (m) top2 = { k: E2("CUOTA", "FEE"), v: `${usdD(m.cents)} ${E2("al mes", "a month")}`, s: dp.inscripcion ? E2(`Inscripción ${usdD(dp.inscripcion)} · una vez`, `Signup ${usdD(dp.inscripcion)} · once`) : E2("Sin cuota de inscripción", "No signup fee") };
+      if (m) top2 = { k: E2("CUOTA", "FEE"), v: `${usdD(m.cents)} ${E2("al mes", "a month")}`, s: dp.inscripcion ? E2(`Inscripción ${usdD(dp.inscripcion)} · una vez`, `Signup ${usdD(dp.inscripcion)} · once`) : dp.inscripcion === 0 ? E2("Sin cuota de inscripción", "No signup fee") : "" }; // null = no lo ha dicho
     }
   }
   // Notas (máx. 4): la línea fija, cómo se paga y lo de cada tipo.
   const notes: [string, string][] = [["dollar", linea]];
   if (R === "edu" && ip.cursos.some((x) => x.k === "curso" && x.mat)) notes.push(["calendar", E2("La matrícula aparta tu cupo y se descuenta del total. Si el grupo no abre, se devuelve completa.", "The registration fee holds your seat and comes off the total. If the group does not open, it is refunded in full.")]);
-  if (R === "ninos") notes.push(["users", E2("La inscripción es una solicitud: te confirman el cupo antes de empezar.", "Enrollment is a request: they confirm your spot before you start.")], ["shield", E2("Solo recogen a los niños las personas autorizadas, con identificación.", "Only authorized people pick up children, with ID.")]);
+  if (R === "ninos" && ni?.recibe !== false) notes.push(["users", E2("La inscripción es una solicitud: te confirman el cupo antes de empezar.", "Enrollment is a request: they confirm your spot before you start.")], ["shield", E2("Solo recogen a los niños las personas autorizadas, con identificación.", "Only authorized people pick up children, with ID.")]);
   if (R === "dep" && dp?.memb) notes.push(["check", dp.contrato ? E2("Hay contrato: lo que cuesta cancelar antes se dice aquí y por escrito antes de firmar.", "There is a contract: the early cancellation cost is said here and in writing before you sign.") : E2("Sin contrato: cancelas cuando quieras, sin penalidad.", "No contract: cancel any time, no penalty.")]);
   if (R === "dep" && dp?.liga) notes.push(["shield", E2("Si la liga no abre, el depósito se devuelve completo.", "If the league does not open, the deposit is refunded in full.")]);
   if (ip.how.linea) notes.push(["wifi", E2("Clases en línea: el enlace llega solo a los inscritos.", "Online classes: only enrolled students get the link.")]);
@@ -109,7 +111,7 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
   const td: { k: string; v: string }[] = R === "edu" ? [{ k: E2("CÓMO", "HOW"), v: ip.how.linea ? E2("Presencial o en línea", "In person or online") : E2("Presencial", "In person") },
       { k: E2("HORARIO", "SCHEDULE"), v: horarioReal() },
       { k: E2("PLAN", "PLAN"), v: ip.cursos.some((x) => x.plan) ? E2("Plan de pagos", "Payment plan") : E2("Pago completo", "Pay in full") }]
-    : R === "ninos" ? [{ k: E2("EDADES", "AGES"), v: edadTexto(ni?.edad ?? null, es) }, ni?.cuidado ? { k: E2("LICENCIA", "LICENSE"), v: ni.lic.estado === "valid" ? E2("Del estado", "State") : E2("No", "No") } : { k: E2("ESPAÑOL", "SPANISH"), v: ip.how.esp ? E2("Sí", "Yes") : "—" },
+    : R === "ninos" ? [{ k: E2("EDADES", "AGES"), v: edadTexto(ni?.edad ?? null, es) }, ni?.cuidado ? { k: E2("LICENCIA", "LICENSE"), v: ni.lic.estado === "valid" ? E2("Del estado", "State") : ni.lic.estado === "review" ? E2("Por verificar", "To be verified") : ni.lic.estado === "expired" ? E2("Vencida", "Expired") : ni.lic.tramite ? E2("En trámite", "In process") : E2("No", "No") } : { k: E2("ESPAÑOL", "SPANISH"), v: ip.how.esp ? E2("Sí", "Yes") : "—" },
       ni?.cuidado ? { k: E2("SUBSIDIO", "SUBSIDY"), v: ni.ccis ? "CCIS" : "No" } : { k: E2("PRIMERA CLASE", "FIRST CLASS"), v: ip.cursos.some((x) => x.g1) ? E2("Gratis", "Free") : "—" }]
     : dp?.liga ? [{ k: E2("CUOTA", "FEE"), v: (() => { const t = ip.cursos.find((x) => x.k === "curso"); return t ? usdD(t.cents) : "—"; })() }, { k: E2("INSCRIPCIÓN HASTA", "SIGNUPS UNTIL"), v: dp.hasta ? fechaCorta(dp.hasta, es) : "—" }, { k: E2("SUELTOS", "FREE AGENTS"), v: dp.sueltos ? E2("Sí", "Yes") : "No" }]
     : [{ k: E2("CUOTA", "FEE"), v: (() => { const m = ip.cursos.find((x) => x.k === "mes"); return m ? usdD(m.cents) : "—"; })() }, { k: E2("CONTRATO", "CONTRACT"), v: dp?.contrato ? E2(`${dp.contrato} meses`, `${dp.contrato} mo`) : E2("No", "No") }, { k: E2("PRIMERA CLASE", "FIRST CLASS"), v: ip.cursos.some((x) => x.g1) ? E2("Gratis", "Free") : "—" }];
@@ -161,7 +163,7 @@ function Fila({ v, it, tarjeta, desc }: { v: In; it: In["primeros"][number]; tar
       ) : (
         <div className="flex min-w-0 flex-1 items-center gap-[13px]">{cuerpo}</div>
       )}
-      {can && <Button variant="soft" size="md" onClick={(e: MouseEvent) => v.abrir(it.id, e)}>{v.btn}</Button>}
+      {can && <Button variant="soft" size="md" onClick={(e: MouseEvent) => v.abrir(it.id, e)}>{it.btn}</Button>}
     </div>
   );
 }
@@ -200,11 +202,11 @@ export function InHoja({ v }: { v: In }) {
       `To hold the spot ${usdI(s.mat)} is held (${R === "dep" ? "deposit" : R === "ninos" ? "signup fee" : "registration"}); it is charged when they confirm and comes off the total. If they do not confirm or it does not open, it is released in full. ${R === "edu" ? planTexto(s.cents, s.mat, s.plan, false) + ", at the school." : "The rest is paid at the place."}`)
     : s.k === "curso" ? E2("Se paga en el lugar el primer día.", "Paid at the place on day one.")
     : s.g1 ? E2("La primera clase es gratis, sin tarjeta y sin compromiso: pagas solo si te quedas.", "The first class is free, no card and no commitment: you pay only if you stay.")
-    : s.k === "semana" ? E2("Pagas la semana en el lugar.", "You pay the week at the place.") : s.k === "mes" ? E2("Pagas el mes en el lugar. To’Latino no cobra la mensualidad.", "You pay the month at the place. To’Latino does not charge the monthly fee.") : E2("Se paga en el lugar.", "Paid at the place.");
-  const router = useRouter();
+    : s.k === "semana" ? E2("Pagas la semana en el lugar.", "You pay the week at the place.") : s.k === "mes" ? ip.dep?.inscripcion ? E2(`Pagas el mes en el lugar, más ${usdI(ip.dep.inscripcion)} de inscripción una sola vez. To’Latino no cobra la mensualidad.`, `You pay the month at the place, plus a one-time ${usdI(ip.dep.inscripcion)} signup fee. To’Latino does not charge the monthly fee.`) : E2("Pagas el mes en el lugar. To’Latino no cobra la mensualidad.", "You pay the month at the place. To’Latino does not charge the monthly fee.") : E2("Se paga en el lugar.", "Paid at the place.");
+  const router = useRouter(), enApp = ip.booking && !s.cerrado;
   // 4ee: con un negocio Pro (booking) la hoja lleva a inscribirse; si no, a llamar o escribir.
-  const go = () => { v.cerrar(); if (ip.booking) router.push(`/n/${ip.negocio.id}/inscribirme?svc=${s.id}`); else v.cta.go(); };
-  const ctaL = ip.booking ? (s.grupos.length && !s.grupos.some((g) => g.libres > 0) ? E2("Lista de espera", "Waitlist") : v.btn === "Ver" || v.btn === "See" ? E2("Inscribirme", "Sign up") : v.btn) : v.cta.l;
+  const go = () => { v.cerrar(); if (enApp) router.push(`/n/${ip.negocio.id}/inscribirme?svc=${s.id}`); else v.cta.go(); };
+  const ctaL = enApp ? (s.grupos.length && !s.grupos.some((g) => g.libres > 0) ? E2("Lista de espera", "Waitlist") : v.btn === "Ver" || v.btn === "See" ? E2("Inscribirme", "Sign up") : v.btn) : v.cta.l;
   return (
     <div data-screen-label="Servicio · inscripción" className="fixed inset-0 z-[60]">
       <div onClick={v.cerrar} className="absolute inset-0 bg-ink/50" />
@@ -235,7 +237,7 @@ export function InHoja({ v }: { v: In }) {
                 <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("VA APARTE", "EXTRA")}</div>
                 {s.no.map((z) => <div key={z.es} className="mt-2 text-pretty text-[13px] font-semibold leading-[1.45]">{nm(z)}</div>)}
               </div>)}
-            {s.grupos.length > 0 && (
+            {s.grupos.length > 0 && !s.cerrado && !ip.porque && (
               <div data-screen-label="Servicio · grupos" className="rounded-2xl border border-ink/[.08] px-4 py-1">
                 {s.grupos.map((g, i) => (
                   <div key={g.id} className={`flex items-center justify-between gap-3 py-3 ${i ? "border-t border-ink/[.06]" : ""}`}>
@@ -243,13 +245,14 @@ export function InHoja({ v }: { v: In }) {
                     <div className="flex-none font-mono text-[10px] font-bold tracking-[0.08em]" style={{ color: g.libres ? "var(--tl-open-text)" : "rgba(11,14,18,.6)" }}>{g.libres ? E2(`${g.libres} CUPOS`, `${g.libres} SEATS`) : E2("LLENO", "FULL")}</div>
                   </div>))}
               </div>)}
+            {s.cerrado && !ip.porque && <div data-screen-label="Servicio · no se pide por la app"><Nota ic="phone" t={nm(s.cerrado.msg)} /></div>}
             <Nota ic="dollar" t={pago} />
-            {!ip.booking && <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Para inscribirte, llama o escribe al lugar: te dicen si hay cupo y te lo apartan.", "To enroll, call or message the place: they tell you if there is room and hold it for you.")}</div>}
+            {!ip.booking && (!s.cerrado || ip.porque) && <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{ip.porque ? nm(ip.porque) : E2("Para inscribirte, llama o escribe al lugar: te dicen si hay cupo y te lo apartan.", "To enroll, call or message the place: they tell you if there is room and hold it for you.")}</div>}
           </div>
         </div>
         <div className="flex flex-none items-center gap-3.5 border-t border-ink/[.08] bg-white px-4 pb-[22px] pt-3 lg:pb-4">
           <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{E2("PRECIO", "PRICE")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.03em]">{it.price}</div></div>
-          <div className="flex min-w-0 flex-1"><Button block icon={ip.booking ? "calendar" : v.cta.icon} onClick={go}>{ctaL}</Button></div>
+          <div className="flex min-w-0 flex-1"><Button block icon={enApp ? "calendar" : v.cta.icon} onClick={go}>{ctaL}</Button></div>
         </div>
       </div>
     </div>

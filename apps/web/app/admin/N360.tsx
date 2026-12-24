@@ -19,17 +19,21 @@ import { fmtHora } from "@/lib/panel-reglas";
 import { KIND_ETIQ } from "@/lib/catalogo-sub-comun";
 import { KINDS_LOCAL, nocheCorta } from "@/lib/noche-comun";
 import { PuntoAdmin } from "./PuntoAdmin";
-import { cambiarEstado, especialidadVerificar, precioCorregir, quienCorregir, tipoForzado, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
+import { LIC_SIN_VENC, NOTA_USDOT, tocaComprobar } from "@/lib/licencias-comun";
+import { cambiarEstado, especialidadVerificar, precioCorregir, quienCorregir, tipoForzado, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, selloQuitar, selloRevisar, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
+import { conRedAdm } from "@/lib/con-red";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { N360Dinero } from "./N360Dinero";
 import { EspecialidadesNegocio } from "./EspecialidadesNegocio";
 import type { AutoFicha360 } from "@/lib/admin-negocio-auto";
 import { N360Oper } from "./N360Oper";
+import { N360Puestos } from "./N360Puestos";
+import type { PuestoAdmin } from "@/lib/puestos";
 import { N360Alcohol, type PuedeAlc } from "./N360Alcohol";
 import type { AlcNegocio } from "@/lib/admin-alcohol";
 import { QUIEN_BELLEZA, quienValido } from "@/lib/quien-belleza";
-import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
+import { fechaDeIso, VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import type { Oper360 } from "@/lib/admin-negocio-oper";
 import { compaAutoNegocio } from "./acciones-compa";
 import { destacadoFijar } from "./acciones-crecimiento";
@@ -37,6 +41,7 @@ import { accionesOrg, estadoEvt } from "./ColasEventos";
 import { diaCorto, hora, type Bi } from "@/lib/evt-comun";
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
+import { N360Confianza } from "./N360Confianza";
 
 import { tec } from "@/lib/tec";
 import { fotoFondo } from "@tolatino/ui";
@@ -60,6 +65,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "negocio.video.rechazar": E2("no aprobó el video de presentación de", "did not approve the intro video of"),
   "negocio.equipo.quitar_acceso": E2("le quitó el acceso al panel a alguien de", "removed dashboard access for someone at"),
   "negocio.equipo.devolver_acceso": E2("devolvió el acceso al panel a alguien de", "restored dashboard access for someone at"),
+  "negocio.declaracion_quitar": E2("retiró una declaración de", "removed a declaration of"), "negocio.declaracion_devolver": E2("permitió otra vez una declaración a", "allowed a declaration again for"),
   "negocio.fusion.pedir": E2("pidió fusionar un duplicado con", "requested merging a duplicate into"),
   "negocio.duplicado.no": E2("marcó que no es duplicado", "marked as not a duplicate"),
   "negocio.categoria.pedir": E2("pidió cambiar la categoría de", "requested a category change for"),
@@ -83,12 +89,14 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "negocio.suspender": E2("suspendió", "suspended"), "negocio.cerrar": E2("cerró", "closed"), "negocio.restaurar": E2("restauró", "restored"),
   "negocio.cierre_temporal": E2("cerró temporalmente", "temporarily closed"), "negocio.reabrir": E2("reabrió", "reopened"),
   "negocio.dueno.cambiar": E2("cambió el dueño de", "changed the owner of"),
+  "negocio.mayorista.confirmar": E2("confirmó como mayorista a", "confirmed as a wholesaler"), "negocio.mayorista.quitar": E2("quitó la confirmación de mayorista de", "removed the wholesaler confirmation from"),
   "negocio.pagos.pausar": E2("pausó los pagos al banco de", "paused payouts for"),
   "plan.cortesia": E2("dio Pro de cortesía a", "gave Courtesy Pro to"), "plan.quitar_cortesia": E2("quitó la cortesía a", "removed the courtesy from"),
   "plan.extender_prueba": E2("extendió la prueba de", "extended the trial of"),
   "plan.reintentar_cobro": E2("reintentó el cobro de Pro de", "retried the Pro charge for"),
   "plan.anular": E2("anuló la suscripción de", "cancelled the subscription of"),
   "negocio.pagos.reanudar": E2("reanudó los pagos al banco de", "resumed payouts for"), "negocio.sello.dar": E2("dio el sello a", "gave the badge to"),
+  "negocio.sello.revisar": E2("abrió la revisión del sello de", "opened the badge review for"),
   "negocio.sello.quitar": E2("quitó el sello a", "removed the badge from"),
   "negocio.sello.aprobar": E2("aprobó el sello de", "approved the badge for"),
   "negocio.sello.pedir_dato": E2("pidió un dato a", "asked for information from"),
@@ -101,6 +109,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "evt.organizador.quitar_verificado": E2("quitó el verificado de eventos a", "removed event verification from"),
   "evt.organizador.bloquear": E2("bloqueó la publicación de eventos de", "blocked event publishing for"),
   "evt.organizador.desbloquear": E2("permitió publicar eventos otra vez a", "allowed event publishing again for"),
+  "puesto.ocultar": E2("ocultó un puesto de", "hid a stall at"), "puesto.mostrar": E2("volvió a mostrar un puesto de", "showed again a stall at"), "puesto.producto.ocultar": E2("ocultó un producto de un puesto de", "hid a stall item at"), "puesto.producto.mostrar": E2("volvió a mostrar un producto de un puesto de", "showed again a stall item at"),
   "negocio.nota": E2("agregó una nota a", "added a note to"), "negocio.revisado": E2("revisó", "reviewed"),
   "licencia.verificar": E2("verificó la licencia de", "verified the license of"),
   "licencia.vencida": E2("marcó vencida la licencia de", "marked as expired the license of"),
@@ -132,8 +141,8 @@ const COT_CATS = ["NEG-AUTO", "NEG-HOGAR", "NEG-TRANS", "NEG-FIESTA"];
 const VENDE = ["NEG-FOOD", ...VENDE_SVC, ...VENDE_RET];
 /* KINDS_LOCAL (Noche) en los dos idiomas (el texto en español es el mismo de lib/noche-comun.ts). */
 const KL = (E2: EF): Record<string, string> => ({ club: E2("Discoteca", "Nightclub"), salsa: E2("Salsa y bachata", "Salsa and bachata"), urbano: E2("Urbano", "Urban"), banda: E2("Banda y cantina", "Banda and cantina"), bar: E2("Bar", "Bar"), sport: E2("Bar deportivo", "Sports bar"), karaoke: E2("Karaoke", "Karaoke"), billar: E2("Billar", "Pool hall"), cerve: E2("Cervecería", "Brewery"), lounge: E2("Lounge", "Lounge"), show: E2("Espectáculos", "Shows"), dj: E2("DJ (por fecha)", "DJ (by date)"), promo: E2("Promotor (por fecha)", "Promoter (by date)"), salon: E2("Salón (por fecha)", "Venue (by date)") });
-export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
-  alc?: AlcNegocio | null; alcPuede?: PuedeAlc; auto?: AutoFicha360 | null;
+export function N360({ puestos = null, auto = null, n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
+  puestos?: PuestoAdmin[] | null; alc?: AlcNegocio | null; alcPuede?: PuedeAlc; auto?: AutoFicha360 | null;
   cambios?: { id: string; type: string; caso: string | null }[]; cats?: { id: string; l: string }[]; dups?: ParDup[] | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
@@ -179,20 +188,29 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
   for (const c of cambios) notasEstado.push(<A.AdminNote key={`cs-${c.id}`} tone="warn" icon="lock" cta={c.caso ? E2("Ver en Colas", "See in Queues") : undefined} onCta={() => router.push(`/admin/colas?caso=${c.caso}`)}>
     {E2(`${CAMBIO_N[c.type] ?? "Un cambio sensible"} espera en Cambios sensibles (#${c.id}): lo aplica otra persona del equipo.`, `${CAMBIO_N[c.type] ?? "A sensitive change"} is waiting in Sensitive changes (#${c.id}): someone else on the team applies it.`)}</A.AdminNote>);
   const pendiente = (t: string) => cambios.some((c) => c.type === t);
-  const LIC_ST: Record<string, [string, string, string]> = { valid: [E2("Verificada", "Verified"), E2("VERIFICADA", "VERIFIED"), "signal"], review: [E2("Pide revisión", "Needs review"), E2("EN REVISIÓN", "IN REVIEW"), "action"], expired: [E2("Vencida según el registro", "Expired per the registry"), E2("VENCIDA", "EXPIRED"), "danger"], not_found: [E2("No se pudo verificar", "Couldn’t verify"), "NO", "danger"], revoked: [E2("No se pudo verificar", "Couldn’t verify"), "NO", "danger"] };
+  const LIC_ST: Record<string, [string, string, string]> = { valid: [E2("Verificada", "Verified"), E2("VERIFICADA", "VERIFIED"), "signal"], review: [E2("Pide revisión", "Needs review"), E2("EN REVISIÓN", "IN REVIEW"), "action"], expired: [E2("Vencida según el registro", "Expired per the registry"), E2("VENCIDA", "EXPIRED"), "danger"], not_found: [E2("No se pudo verificar", "Couldn’t verify"), "NO", "danger"], revoked: [E2("No se pudo verificar", "Couldn’t verify"), "NO", "danger"], sin_fecha: [E2("Falta la fecha: no cuenta", "Date missing: it doesn’t count"), E2("FALTA LA FECHA", "DATE MISSING"), "danger"] };
   // Lo que se decide de una licencia desde la ficha. La que da una autoridad local (0690) no se verifica aquí: la fila lleva a su caso en Colas › Licencias (la guía, la dirección y la fecha).
   type Lic = (typeof n.licencias)[number];
-  const accLic = (l: Lic) => !P.editar ? undefined : l.status === "valid" ? [
+  // 1235 · «Verificar» pide hasta cuándo vale (sale con la que dijo el negocio, para compararla). 
+  const notaUsdot = (l: Lic) => (l.kind === "usdot" ? ` ${E2(NOTA_USDOT.equipo.es, NOTA_USDOT.equipo.en)}` : "");
+  // 1236 · Con `otra`, el documento no trae vencimiento: sale puesta la fecha de volver a comprobarla (12 meses como mucho).
+  const verificar = (l: Lic, otra = false) => ({ label: otra ? E2(LIC_SIN_VENC.es, LIC_SIN_VENC.en) : l.status === "review" || l.status === "not_found" || l.status === "expired" || l.status === "revoked" ? E2("Verificar", "Verify") : E2("Poner la fecha", "Enter the date"), variant: "secondary", onClick: () => setConf({ titulo: otra ? E2(`¿Cuándo se vuelve a comprobar? ${l.title.es}`, `When does it get checked again? ${bi(l.title)}`) : E2(`Verificar la licencia: ${l.title.es}`, `Verify the license: ${bi(l.title)}`), sub: `${otra ? E2("Confirma el número en el registro oficial. Solo si el documento no trae vencimiento: se vuelve a comprobar a los 12 meses como mucho.", "Confirm the number in the official registry. Only if the document has no expiration date: it gets checked again within 12 months.") : l.noVence ? E2("Confirma que el número existe en el registro oficial del estado.", "Confirm the number exists in the official state registry.") : E2("Confirma que el número existe en el registro oficial del estado y copia de ahí hasta cuándo vale.", "Confirm the number exists in the official state registry and copy its expiration date from there.")}${notaUsdot(l)}`, plantillas: [E2("Coincide con el registro oficial", "Matches the official registry")], ...(l.noVence && !otra ? {} : { valor: { k: otra ? E2("SE VUELVE A COMPROBAR", "GETS CHECKED AGAIN") : E2("VENCE", "EXPIRES"), ini: fechaDeIso((otra ? l.tope : l.dicha) ?? null), max: 10, fecha: true } }), nota: "interna", hacer: (m, _e, v) => licencia(n.id, l.id, "valid", m, l.visto, v, otra) }) });
+  const accLic = (l: Lic) => !P.editar ? undefined : l.status === "valid" || l.status === "sin_fecha" ? [
+    ...(l.falta && !l.alcohol && !l.local ? [verificar(l)] : l.falta && l.caso ? [{ label: E2("Ver en Colas", "See in Queues"), variant: "secondary", onClick: () => router.push(`/admin/colas?cola=lic&caso=${l.caso}`) }] : []),
+    ...(l.falta && !l.alcohol && !l.local ? [verificar(l, true)] : []),
     { label: E2("Vencida", "Expired"), variant: "secondary", onClick: () => setConf({ titulo: E2(`Marcar vencida: ${l.title.es}`, `Mark expired: ${bi(l.title)}`), sub: l.local ? E2("Quien la dio dice que venció. Su página lo dice y lo que la pide deja de salir.", "The issuer says it expired. Their page says so and what needs it stops showing.") : E2("El registro oficial dice que venció. Su página lo dice y, si es la licencia de una guardería, deja de recibir solicitudes por la app.", "The official registry says it expired. Their page says so and, if it’s a daycare license, it stops taking requests through the app."), peligro: true, plantillas: [l.local ? E2("Quien la dio dice que venció", "The issuer says it expired") : E2("El registro oficial dice que venció", "The official registry says it expired")], nota: "interna", hacer: (m) => licencia(n.id, l.id, "expired", m, l.visto) }) },
     { label: E2("Retirar", "Revoke"), variant: "danger", onClick: () => setConf({ titulo: E2(`Retirar la licencia: ${l.title.es}`, `Revoke the license: ${bi(l.title)}`), sub: l.local ? E2("Deja de contar: lo que la pide ya no sale. El motivo queda en la auditoría.", "It stops counting: what needs it no longer shows. The reason stays in the audit log.") : E2("Deja de salir «con licencia» en su página y en Buscar. El motivo queda en la auditoría.", "It stops showing “licensed” on their page and in Search. The reason stays in the audit log."), peligro: true, plantillas: [l.local ? E2("Quien la dio no la encontró", "The issuer couldn’t find it") : E2("No aparece en el registro oficial", "Not in the official registry"), E2("El número no coincide con el negocio", "The number doesn’t match the business")], nota: "interna", hacer: (m) => licencia(n.id, l.id, "revoked", m, l.visto) }) },
   ] : [
-    ...(!l.local ? [{ label: E2("Verificar", "Verify"), variant: "secondary", onClick: () => setConf({ titulo: E2(`Verificar la licencia: ${l.title.es}`, `Verify the license: ${bi(l.title)}`), sub: E2("Confirma que el número existe en el registro oficial del estado.", "Confirm the number exists in the official state registry."), plantillas: [E2("Coincide con el registro oficial", "Matches the official registry")], nota: "interna", hacer: (m) => licencia(n.id, l.id, "valid", m, l.visto) }) }]
+    ...(!l.local ? [verificar(l)]
       : l.caso ? [{ label: E2("Ver en Colas", "See in Queues"), variant: "secondary", onClick: () => router.push(`/admin/colas?cola=lic&caso=${l.caso}`) }] : []),
+    ...(!l.alcohol && !l.local ? [verificar(l, true)] : []),
     ...(l.status === "review" ? [{ label: E2("No se pudo", "Couldn’t verify"), variant: "secondary", onClick: () => setConf({ titulo: E2(`No se pudo verificar: ${l.title.es}`, `Couldn’t verify: ${bi(l.title)}`), peligro: true, nota: "interna", hacer: (m) => licencia(n.id, l.id, "not_found", m, l.visto) }) }] : []),
   ];
+  const diaLic = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(E2("es-US", "en-US"), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const licEst = (l: Lic): [string, string, string] => tocaComprobar(l) ? [E2("Toca volver a comprobarla: no cuenta", "Due for a new check: it doesn’t count"), E2("TOCA COMPROBARLA", "CHECK DUE"), "danger"] : LIC_ST[l.status] ?? LIC_ST.review!;
   const filaLic = (l: Lic) => {
-    const [sub, tag, tone] = LIC_ST[l.status] ?? LIC_ST.review!;
-    return { icon: "law", title: `${bi(l.title)}${l.who ? ` · ${l.who}` : ""}`, sub: `${sub}${l.number ? ` · ${l.label} ${l.number}` : E2(" · sin número", " · no number")}${l.quien ? E2(` · la dio ${l.quien}`, ` · issued by ${l.quien}`) : ""}`, tag, tone, actions: accLic(l) };
+    const toca = tocaComprobar(l), [sub, tag, tone] = licEst(l);
+    return { icon: "law", title: `${bi(l.title)}${l.who ? ` · ${l.who}` : ""}`, sub: `${sub}${l.number ? ` · ${l.label} ${l.number}` : E2(" · sin número", " · no number")}${l.quien ? E2(` · la dio ${l.quien}`, ` · issued by ${l.quien}`) : ""}${l.status === "valid" && l.falta && l.plazo ? E2(` · sin fecha: cuenta hasta el ${diaLic(l.plazo)}`, ` · no date: counts until ${diaLic(l.plazo)}`) : ""}${l.recomprobar && l.vence && l.status === "valid" ? E2(` · se vuelve a comprobar el ${diaLic(l.vence)}`, ` · gets checked again on ${diaLic(l.vence)}`) : toca && l.vence ? E2(` · tocaba el ${diaLic(l.vence)}`, ` · was due on ${diaLic(l.vence)}`) : ""}${l.dicha ? E2(` · el negocio dice que vence el ${diaLic(l.dicha)}`, ` · the business says it expires ${diaLic(l.dicha)}`) : ""}`, tag, tone, actions: accLic(l) };
   };
   const licLocal = n.licencias.filter((l) => l.local);
   const licPeor = n.licencias.find((l) => l.status === "review") ?? n.licencias.find((l) => l.status !== "valid") ?? n.licencias[0];
@@ -218,10 +236,10 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
         <A.AdminList label={E2(`FOTOS DEL NEGOCIO · ${vis.length}${quit.length ? ` · ${quit.length} QUITADAS` : ""}`, `BUSINESS PHOTOS · ${vis.length}${quit.length ? ` · ${quit.length} REMOVED` : ""}`)} rows={n.fotos.map((f, i) => ({
           image: f.url, imageSize: 52, title: f.status === "visible" ? (i === 0 ? E2("Portada", "Cover") : E2(`Foto ${i + 1}`, `Photo ${i + 1}`)) : E2("Foto", "Photo"), sub: f.status === "visible" ? E2("La sube el negocio", "Uploaded by the business") : E2(`Quitada: ${f.removed_note ?? ""}`, `Removed: ${f.removed_note ?? ""}`),
           tag: f.status !== "visible" ? E2("QUITADA", "REMOVED") : undefined, tone: "danger",
-          actions: P.retirar ? (f.status === "visible" ? (vis.length > 1 ? [{ label: E2("Quitar", "Remove"), variant: "danger", onClick: () => setConf({ titulo: E2("¿Por qué se quita esta foto?", "Why is this photo being removed?"), plantillas: FOTO(E2), peligro: true, nota: "persona", hacer: (m) => foto(n.id, f.id, true, m) }) }] : [])
+          actions: P.retirar ? (f.status === "visible" ? [{ label: E2("Quitar", "Remove"), variant: "danger", onClick: () => setConf({ titulo: E2("¿Por qué se quita esta foto?", "Why is this photo being removed?"), plantillas: FOTO(E2), peligro: true, nota: "persona", hacer: (m) => foto(n.id, f.id, true, m) }) }]
             : [{ label: E2("Restaurar", "Restore"), variant: "secondary", onClick: () => setConf({ titulo: E2("¿Por qué vuelve esta foto?", "Why is this photo coming back?"), plantillas: [E2("No rompe las reglas del barrio", "It doesn’t break the neighborhood rules"), E2("El reporte no trae evidencia", "The report has no evidence")], nota: "interna", hacer: (m) => foto(n.id, f.id, false, m) }) }]) : undefined,
         }))} />
-        {vis.length === 1 ? <A.AdminNote tone="info" icon="image">{E2("Es la única foto visible: para quitarla, pide al dueño que suba otra.", "It’s the only visible photo: to remove it, ask the owner to upload another.")}</A.AdminNote> : null}
+        {vis.length === 1 ? <A.AdminNote tone="info" icon="image">{E2("Es la única foto visible: si la quitas, la página queda sin fotos y el dueño recibe el aviso.", "It’s the only visible photo: if you remove it, the page has no photos and the owner is notified.")}</A.AdminNote> : null}
         {auto ? <A.AdminList label={E2("AUTO · ATENCIÓN Y ZONA", "AUTO · HOURS AND AREA")} rows={[
           { icon: "clock", title: E2("Atiende las 24 horas", "Open 24 hours"), sub: auto.h24 ? E2("Sí: recibe emergencias a cualquier hora", "Yes: takes emergencies at any hour") : E2("No: solo en su horario", "No: only in its hours"), tag: auto.h24 ? E2("24 H", "24 H") : undefined },
           { icon: "pin", title: E2("Zona que cubre", "Area it covers"), sub: auto.zona != null ? E2(`Hasta ${auto.zona} millas`, `Up to ${auto.zona} miles`) : E2("Sin zona puesta", "No area set") },
@@ -255,7 +273,7 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
       </>);
   } else if (tab === "vende" && n.cat_id === "NEG-FOOD") {
     const MOD: ["menu" | "pedidos" | "delivery" | "rsv", string, string][] = [["menu", E2("Menú", "Menu"), E2("La pestaña Menú de su página", "The Menu tab on their page")], ["pedidos", E2("Pedidos en línea", "Online orders"), E2(`Que se pueda pedir desde su menú · ${n.pedidosMes} este mes${n.plan === "pro" ? "" : ` (${n.pedidosFree} de ${n.pedidosCap} con Free)`}`, `Ordering from their menu · ${n.pedidosMes} this month${n.plan === "pro" ? "" : ` (${n.pedidosFree} of ${n.pedidosCap} on Free)`}`)],
-      ["delivery", "Delivery", E2("Que le lleven el pedido a la casa (la página ofrece solo pickup si se pausa)", "Orders delivered to the customer’s home (the page offers pickup only if paused)")],
+      ["delivery", "Delivery", E2("Que le lleven el pedido a la casa (si se pausa, la página solo ofrece recoger)", "Orders delivered to the customer’s home (the page offers pickup only if paused)")],
       ["rsv", E2("Reservaciones", "Reservations"), n.plan !== "pro" ? E2("Es de Pro: este negocio no la ofrece", "Pro only: this business doesn’t offer it") : E2(`${n.rsvOn ? "La pestaña Reservaciones de su página" : "Apagada por el dueño"} · ${n.rsvMes} este mes${n.rsvPend ? ` · ${n.rsvPend} esperan respuesta` : ""}`, `${n.rsvOn ? "The Reservations tab on their page" : "Turned off by the owner"} · ${n.rsvMes} this month${n.rsvPend ? ` · ${n.rsvPend} awaiting reply` : ""}`)]];
     const PL = [E2("Platos que no corresponden a su categoría", "Dishes that don’t fit their category"), E2("Precios o fotos engañosos", "Misleading prices or photos"), E2("Lo pidió el dueño", "The owner asked for it"), E2("Reportes de clientes", "Customer reports")];
     const ocultos = n.menu.filter((i) => i.hidden).length;
@@ -264,7 +282,7 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
         <A.AdminList label={E2("MÓDULOS", "MODULES")} rows={MOD.map(([k, t, sub]) => { const off = n.modsOff[k] as { reason?: string } | undefined; return {
           icon: k === "menu" ? "restaurant" : k === "rsv" ? "calendar" : k === "delivery" ? "truck" : "bag", title: t, sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : sub, tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",
           actions: P.retirar ? [off ? { label: E2("Reanudar", "Resume"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué se reanuda ${t}?`, `Why is ${t} resuming?`), nota: "interna", hacer: (m) => moduloPausar(n.id, k, false, m) }) }
-            : { label: E2("Pausar", "Pause"), variant: "danger", onClick: () => setConf({ titulo: E2(`Pausar ${t}`, `Pause ${t}`), sub: k === "menu" ? E2("La pestaña Menú deja de salir en su página. El dueño ve el motivo en su panel.", "The Menu tab stops showing on their page. The owner sees the reason in their dashboard.") : k === "delivery" ? E2("Su página ofrece solo pickup; los pedidos en curso siguen. El dueño ve el motivo en su panel.", "Their page offers pickup only; orders in progress continue. The owner sees the reason in their dashboard.") : k === "rsv" ? E2("La pestaña Reservaciones deja de salir en su página; las reservaciones hechas siguen. El dueño ve el motivo en su panel.", "The Reservations tab stops showing on their page; existing reservations continue. The owner sees the reason in their dashboard.") : E2("Su menú se ve, pero no se puede pedir. El dueño ve el motivo en su panel.", "Their menu shows, but no one can order. The owner sees the reason in their dashboard."), peligro: true, plantillas: PL, nota: "persona", hacer: (m) => moduloPausar(n.id, k, true, m) }) }] : undefined }; })} />
+            : { label: E2("Pausar", "Pause"), variant: "danger", onClick: () => setConf({ titulo: E2(`Pausar ${t}`, `Pause ${t}`), sub: k === "menu" ? E2("La pestaña Menú deja de salir en su página. El dueño ve el motivo en su panel.", "The Menu tab stops showing on their page. The owner sees the reason in their dashboard.") : k === "delivery" ? E2("Su página solo ofrece recoger; los pedidos en curso siguen. El dueño ve el motivo en su panel.", "Their page offers pickup only; orders in progress continue. The owner sees the reason in their dashboard.") : k === "rsv" ? E2("La pestaña Reservaciones deja de salir en su página; las reservaciones hechas siguen. El dueño ve el motivo en su panel.", "The Reservations tab stops showing on their page; existing reservations continue. The owner sees the reason in their dashboard.") : E2("Su menú se ve, pero no se puede pedir. El dueño ve el motivo en su panel.", "Their menu shows, but no one can order. The owner sees the reason in their dashboard."), peligro: true, plantillas: PL, nota: "persona", hacer: (m) => moduloPausar(n.id, k, true, m) }) }] : undefined }; })} />
         {n.menu.length ? <A.AdminList label={E2(`MENÚ · ${n.menu.length} PLATOS${ocultos ? ` · ${ocultos} OCULTOS` : ""}`, `MENU · ${n.menu.length} DISHES${ocultos ? ` · ${ocultos} HIDDEN` : ""}`)} rows={n.menu.map((i) => ({
           icon: "restaurant", title: i.name, sub: `${i.sec ?? E2("Sin categoría", "No category")} · $${(i.cents / 100).toFixed(2)}${i.hidden ? E2(` · Oculto: ${i.reason ?? ""}`, ` · Hidden: ${i.reason ?? ""}`) : ""}`, tag: i.hidden ? E2("OCULTO", "HIDDEN") : undefined, tone: "danger",
           actions: P.retirar ? [i.hidden ? { label: E2("Volver a mostrar", "Show again"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué vuelve «${i.name}»?`, `Why is “${i.name}” coming back?`), nota: "interna", hacer: (m) => platoOcultar(n.id, i.id, false, m) }) }
@@ -275,7 +293,7 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
       </>);
   } else if (tab === "vende" && VENDE_RET.includes(n.cat_id)) {
     // Mercados y Tiendas (4n): pausar Productos o Pedidos y ocultar un producto con motivo (el dueño lo ve en su panel).
-    const merc = n.cat_id === "NEG-MERC", MODR: ["menu" | "pedidos", string, string][] = [["menu", E2("Productos", "Products"), E2("La pestaña Productos de su página", "The Products tab on their page")], ["pedidos", merc ? E2("Pedidos del mercado", "Market orders") : E2("Apartados", "Holds"), merc ? E2("Que se pueda pedir pickup o envío", "Ordering for pickup or shipping") : E2("Que se pueda apartar", "Placing holds")]];
+    const merc = n.cat_id === "NEG-MERC", MODR: ["menu" | "pedidos", string, string][] = [["menu", E2("Productos", "Products"), E2("La pestaña Productos de su página", "The Products tab on their page")], ["pedidos", merc ? E2("Pedidos del mercado", "Market orders") : E2("Apartados", "Holds"), merc ? E2("Que se pueda pedir para recoger o con envío", "Ordering for pickup or shipping") : E2("Que se pueda apartar", "Placing holds")]];
     const PLR = [E2("Producto que no corresponde a su categoría", "Product that doesn’t fit their category"), E2("Precios o fotos engañosos", "Misleading prices or photos"), E2("Venta que la ley no permite en la app", "A sale the law doesn’t allow in the app"), E2("Lo pidió el dueño", "The owner asked for it"), E2("Reportes de clientes", "Customer reports")];
     const SK: Record<string, string> = { peso: E2("Por libra", "By the pound"), unid: E2("Por unidad", "Per unit"), plato: E2("Listo para llevar", "Ready to go"), talla: E2("Con tallas", "With sizes"), plan: E2("Con plan", "With plan"), serv: E2("En la tienda", "In store") };
     const ocultos = n.productos.filter((i) => i.hidden).length;
@@ -290,6 +308,7 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
           actions: P.retirar ? [i.hidden ? { label: E2("Volver a mostrar", "Show again"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué vuelve «${i.name}»?`, `Why is “${i.name}” coming back?`), nota: "interna", hacer: (m) => platoOcultar(n.id, i.id, false, m) }) }
             : { label: E2("Ocultar", "Hide"), variant: "secondary", onClick: () => setConf({ titulo: E2(`Ocultar «${i.name}»`, `Hide “${i.name}”`), sub: E2("Deja de salir en su página. El dueño ve el motivo en su panel.", "It stops showing on their page. The owner sees the reason in their dashboard."), peligro: true, plantillas: PLR, elegir: elegirCausa(E2), nota: "persona", hacer: (m, k) => platoOcultar(n.id, i.id, true, m, k) }) }] : undefined,
         }))} /> : <A.AdminNote tone="info" icon="bag">{E2("Todavía no tiene productos.", "No products yet.")}</A.AdminNote>}
+        {puestos ? <N360Puestos negocio={n.id} puestos={puestos} puede={!!P.retirar} confirmar={setConf} /> : null}
       </>);
   } else if (tab === "vende" && VENDE_SVC.includes(n.cat_id)) {
     // Servicios y citas (Fase 3 · 3a; Auto y Hogar 4a): pausar Servicios o Citas y ocultar un servicio, siempre con motivo.
@@ -373,7 +392,7 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
       <>
         {dueño ? <A.AdminList label={E2("CUENTAS CON ACCESO AL PANEL", "ACCOUNTS WITH DASHBOARD ACCESS")} rows={[{ icon: "shield", title: n.owner ?? dueño.name, sub: E2(`Dueño · ${n.owner_phone || "—"}`, `Owner · ${n.owner_phone || "—"}`), tag: E2("DUEÑO", "OWNER"), tone: "ink", chevron: !!n.owner_id, onClick: n.owner_id ? () => router.push(`/admin/usuarios/${n.owner_id}`) : undefined }]} />
           : <A.AdminNote tone="warn" icon="lock">{E2("Nadie tiene acceso: el negocio no está reclamado.", "No one has access: the business isn’t claimed.")}</A.AdminNote>}
-        {n.comoTrabaja ? (() => { const t = n.comoTrabaja, silla = t.model === "chair", dep = (c: number) => (c ? E2(`depósito $${c / 100}`, `$${c / 100} deposit`) : E2("sin depósito", "no deposit"));
+        {n.comoTrabaja ? (() => { const t = n.comoTrabaja, silla = t.model === "chair", dep = (c: number, ok = n.cobraActiva) => (c ? `${E2(`depósito $${c / 100}`, `$${c / 100} deposit`)}${ok ? "" : E2(" (en espera de la cuenta de cobro)", " (waiting for the payout account)")}` : E2("sin depósito", "no deposit"));
           return <A.AdminList label={E2("CÓMO TRABAJA · SOLO LECTURA", "HOW THEY WORK · READ ONLY")} rows={[
             { icon: "users", title: silla ? E2("Rentan silla", "Rent chairs") : t.model === "comm" ? E2("A comisión", "On commission") : E2("Empleados", "Employees"),
               sub: silla ? E2("Cada persona tiene su precio, su depósito y su confirmación", "Each person has their own price, deposit and approval") : E2("Un precio y una regla de citas para todos", "One price and one booking rule for everyone") },
@@ -469,6 +488,11 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
       ...((): Bloque[] => {
         const a = cpa.auto;
         if (!a) return [{ type: "note", tone: "info", icon: "info", t: E2("Este negocio no tiene respuestas automáticas.", "This business has no automatic replies.") }];
+        // Doctores, abogados, reservados y Profesionales: apagadas siempre y para todos; no hay botón que las encienda.
+        if (a.caso) return [{ type: "note", tone: "info", icon: "shield", t: a.caso === "abogados" ? E2("APAGADAS EN ABOGADOS E INMIGRACIÓN · El Compa no lee ni contesta los mensajes de los clientes, y nadie lo puede encender aquí.", "OFF IN LEGAL & IMMIGRATION · El Compa does not read or reply to clients’ messages, and nobody can turn it on here.")
+          : a.caso === "profesionales" ? E2("APAGADAS EN PROFESIONALES · El Compa no contesta solo y nadie lo puede encender aquí. El negocio Pro puede pedirle un borrador, que revisa y manda una persona.", "OFF IN PROFESSIONALS · El Compa does not reply on its own and nobody can turn it on here. A Pro business can ask it for a draft, which a person reviews and sends.")
+          : a.caso === "reservado" ? E2("APAGADAS EN UN NEGOCIO CON MENSAJES CONFIDENCIALES · El Compa no lee ni contesta los mensajes de los clientes, y nadie lo puede encender aquí.", "OFF IN A BUSINESS WITH CONFIDENTIAL MESSAGES · El Compa does not read or reply to clients’ messages, and nobody can turn it on here.")
+          : E2("APAGADAS EN DOCTORES Y MEDICINA · El Compa no lee ni contesta los mensajes de los pacientes, y nadie lo puede encender aquí.", "OFF IN DOCTORS & MEDICINE · El Compa does not read or reply to patients’ messages, and nobody can turn it on here.") }];
         const est = a.pausa ? E2(`APAGADAS POR TO'LATINO · ${a.pausa.motivo}`, `TURNED OFF BY TO'LATINO · ${a.pausa.motivo}`) : !a.pro ? E2("SIN PRO · no contestan", "NO PRO · not answering") : a.enabled ? E2("ENCENDIDAS POR EL NEGOCIO · fuera de su horario", "TURNED ON BY THE BUSINESS · outside their hours") : E2("APAGADAS POR EL NEGOCIO", "TURNED OFF BY THE BUSINESS");
         return [
           { type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [
@@ -492,20 +516,21 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
         {casosAbiertos.length ? <A.AdminList label={E2(`REPORTES Y CASOS ABIERTOS · ${casosAbiertos.length}`, `OPEN REPORTS AND CASES · ${casosAbiertos.length}`)} rows={casosAbiertos.map((c) => ({ icon: "bell", title: COL[c.queue] ?? c.queue, sub: `${hace(c.opened_at, ahora, en)}`, tag: E2("ABIERTO", "OPEN"), tone: "action", chevron: true, onClick: () => router.push(`/admin/colas?caso=${c.id}`) }))} />
           : <PanelBloques bloques={[{ type: "group", k: E2("REPORTES ABIERTOS · 0", "OPEN REPORTS · 0"), first: true }]} />}
         {!casosAbiertos.length ? <A.AdminNote tone="ok">{E2("Ninguno.", "None.")}</A.AdminNote> : null}
-        <PanelBloques bloques={[{ type: "group", k: E2("SELLO Y LICENCIA", "BADGE AND LICENSE") }, { type: "kv", cols: 2, items: [{ k: E2("SELLO", "BADGE"), v: selloL, fg: n.verified ? "var(--tl-open-text)" : undefined }, { k: E2("LICENCIA", "LICENSE"), v: licPeor ? (LIC_ST[licPeor.status] ?? LIC_ST.review!)[0] : E2("No la necesita", "Not required"), fg: licPeor ? (licPeor.status === "valid" ? "var(--tl-open-text)" : "var(--tl-danger)") : undefined }] }, { type: "group", k: E2("ESTADO Y SANCIONES", "STATUS AND SANCTIONS") }]} />
+        <PanelBloques bloques={[{ type: "group", k: E2("SELLO Y LICENCIA", "BADGE AND LICENSE") }, { type: "kv", cols: 2, items: [{ k: E2("SELLO", "BADGE"), v: selloL, fg: n.verified ? "var(--tl-open-text)" : undefined }, { k: E2("LICENCIA", "LICENSE"), v: licPeor ? licEst(licPeor)[0] : E2("No la necesita", "Not required"), fg: licPeor ? (licPeor.status === "valid" ? "var(--tl-open-text)" : "var(--tl-danger)") : undefined }] }, { type: "group", k: E2("ESTADO Y SANCIONES", "STATUS AND SANCTIONS") }]} />
         {dups ? <>
           <PanelBloques bloques={[{ type: "group", k: E2(`POSIBLES DUPLICADOS · ${dups.filter((d) => d.st === "open").length}`, `POSSIBLE DUPLICATES · ${dups.filter((d) => d.st === "open").length}`) }]} />
           {dups.length ? <A.AdminList rows={filasDup(dups, { desde: n.id, puede: P.editar, setConf, ir: (h) => router.push(h), E2 })} /> : <A.AdminNote tone="ok">{E2("Ninguno.", "None.")}</A.AdminNote>}
         </> : null}
-        {historial((a) => /ocultar|suspender|cerrar|restaurar|sello|cierre|reabrir|fusion|duplicado|categoria|dueno|transferir/.test(a))}
+        {n.confianzaHogar ? <N360Confianza x={n.confianzaHogar} id={n.id} nombre={n.name} setConf={setConf} puede={P.editar} /> : null}
+        {historial((a) => /ocultar|suspender|cerrar|restaurar|sello|cierre|reabrir|fusion|duplicado|categoria|dueno|transferir|declaracion/.test(a))}
       </>);
   } else {
     const selloL = n.verified ? E2("Verificado", "Verified") : n.sello?.status === "review" ? E2("En revisión", "In review") : n.sello?.status === "info" ? E2("Te falta un dato", "Missing information") : n.sello?.status === "no" ? E2("No aprobado", "Not approved") : n.sello?.status === "revoked" ? E2("Quitado por To’Latino", "Removed by To’Latino") : E2("Sin sello", "No badge");
     const viejo = ahora - new Date(n.updated).getTime() > 30 * 86_400_000;
     const acts: { l: string; v?: string; icon?: string; onClick: () => void }[] = [];
     if (P.editar && n.status === "active") {
-      if (n.plan === "pro" && !n.verified) acts.push({ l: E2("Dar sello", "Give badge"), icon: "verified", onClick: () => setConf({ titulo: E2("Dar el sello Verificado", "Give the Verified badge"), sub: E2("¿Cómo lo verificaste?", "How did you verify it?"), nota: "interna", hacer: (m) => sello(n.id, true, m) }) });
-      if (n.verified) acts.push({ l: E2("Quitar sello", "Remove badge"), icon: "shield", onClick: () => setConf({ titulo: E2("¿Por qué se quita el sello?", "Why is the badge being removed?"), plantillas: SELLO_NO(E2), peligro: true, nota: "interna", hacer: (m) => sello(n.id, false, m) }) });
+      if (n.plan === "pro" && !n.verified) acts.push({ l: E2("Revisar el sello", "Review the badge"), icon: "verified", onClick: async () => { const r = await conRedAdm(() => selloRevisar(n.id), E2("", "x") === "x"); if (r.ok && r.caso) router.push(`/admin/colas?cola=sello&caso=${r.caso}`); else setToast(r.mensaje ?? E2("No se pudo. Intenta de nuevo.", "It didn’t work. Try again.")); } });
+      if (n.verified) acts.push({ l: E2("Quitar sello", "Remove badge"), icon: "shield", onClick: () => setConf({ titulo: E2("¿Por qué se quita el sello?", "Why is the badge being removed?"), plantillas: SELLO_NO(E2), peligro: true, nota: "interna", hacer: (m) => selloQuitar(n.id, m) }) });
       if (!(n.temp_until && new Date(n.temp_until).getTime() > Date.now())) acts.push({ l: E2("Cierre temporal", "Temporary closure"), icon: "clock", onClick: () => setConf({ titulo: E2(`Cerrar ${n.name} por unos días`, `Close ${n.name} for a few days`), sub: E2("La ficha dice «Cerrado temporalmente» y no recibe pedidos ni citas. Vuelve sola al vencer. El dueño ve el motivo en su panel.", "The page says “Temporarily closed” and takes no orders or bookings. It reopens on its own when it ends. The owner sees the reason in their dashboard."), elegir: { label: E2("POR CUÁNTO", "FOR HOW LONG"), items: [["1", E2("1 día", "1 day")], ["3", E2("3 días", "3 days")], ["7", E2("7 días", "7 days")], ["14", E2("14 días", "14 days")]].map(([k, l]) => ({ k: k!, l: l! })) }, plantillas: BIZ(E2), nota: "persona", hacer: (m, e) => cierreTemporal(n.id, Number(e), m) }) });
     }
     // 9n-7 · «Mensaje al dueño»: la misma pieza que «Enviar mensaje» de Usuarios 360° (app o SMS, sin enlaces, motivo interno); le llega con el enlace a su panel.

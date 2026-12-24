@@ -36,7 +36,7 @@ const P = {
   async retener(x) { this.retenidas.push(x); return { ok: true, pi: `pi_fake_prd1_${RUN}_${this.retenidas.length}`, estado: 'retenido', marca: 'visa', ultimos4: '4242', huella: null }; },
   cliente: async () => null, buscarCobro: async () => ({ ok: false }),
 };
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': {}, './devolucion-consulta': {} });
 const DE = cargar('apps/web/lib/dias-especiales.ts'), MV = cargar('apps/web/lib/menu-ventas.ts'), VP = cargar('apps/web/lib/visible-publico.ts');
 const MENU = cargar('apps/web/lib/menu.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './db': D, './menu-ventas': MV });
@@ -48,7 +48,7 @@ const MER = cargar('apps/web/lib/mercado.ts', { './encargo-no-entregado-comun': 
   './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null, pideVerificar: () => null }, './pedir': PEDIR, './avisos': avisos, './dinero-alertas': alertas, './margenes': MARG });
 const VIVO = cargar('apps/web/lib/merc-publico.ts', { './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './db': D, './menu': MENU, './retail': { herramientaRetail: async () => ({ pk: true, env: false }) }, './menu-ventas': MV, './visible-publico': VP,
   './platos-guardados': { platosGuardadosDe: async () => [] }, './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': {} }) });
-const ATX = cargar('apps/web/lib/admin-tx.ts', { './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './db': D, './oficios-texto': {} });
+const ATX = cargar('apps/web/lib/admin-tx.ts', { './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './total-sql': cargar('apps/web/lib/total-sql.ts'), './db': D, './oficios-texto': {} });
 const NOTA = cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') });
 const telNuevo = () => require('../lib/telefono-libre.cjs').telNuevo(q1);
 const persona = async (nombre) => (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Prd1') returning id::text`, [await telNuevo(), nombre])).id;

@@ -33,6 +33,7 @@ eventos._
 | Cancelas antes de confirmar | No se cobró nada; el restaurante recibe el aviso. |
 | Cancelas un evento confirmado con **72 h o más** de anticipación (el plazo que dice tu propuesta) | Es gratis: pedimos la **devolución del depósito** a tu tarjeta (o que se suelte la retención, si no se había cobrado); el banco tarda 3–5 días hábiles. Antes de confirmar, la hoja te dice qué vamos a pedir con tu tarjeta; lo que pasó lo ves después en la pantalla y en Avisos. |
 | Cancelas con **menos de 72 h** | El depósito **se queda con el restaurante** (lo dice tu propuesta antes de aceptar). |
+| El plazo vence mientras tienes abierta la hoja de cancelar | No se cancela con una regla que no viste: la hoja te enseña lo que cuesta ahora y decides otra vez. Si al final cuesta menos, se cancela con lo menor. |
 | **El restaurante cancela** | Te devolvemos **todo el depósito**, siempre, y te dice el motivo. |
 | «No puedo» | NO PUDO con el motivo. No se cobró nada. «Probar otra fecha», «Reservar mesas aparte» u otros restaurantes. |
 | Pasó el evento | Queda terminado; el depósito ya se descontó en el local. Puedes calificar o pedir ayuda (7 días). |
@@ -77,6 +78,7 @@ eventos._
 | You cancel before confirming | Nothing was charged; the restaurant gets the notice. |
 | You cancel a confirmed event with **72 hours or more** of notice (the deadline your proposal states) | It is free: we request a **refund of the deposit** to your card (or that the hold comes off, if it was not charged); the bank takes 3–5 business days. Before you confirm, the sheet tells you what we will request with your card; what happened shows afterwards on the screen and in Notifications. |
 | You cancel with **less than 72 hours** | The deposit **stays with the restaurant** (your proposal says so before you accept). |
+| The deadline passes while the cancel sheet is open | It is not canceled under a rule you did not see: the sheet shows what it costs now and you decide again. If it ends up costing less, it is canceled with the lower amount. |
 | **The restaurant cancels** | We refund **the whole deposit**, always, and it tells you the reason. |
 | «I can't» | COULD NOT with the reason. Nothing was charged. «Try another date», «Book separate tables» or other restaurants. |
 | The event has passed | It is marked finished; the deposit was already deducted at the venue. You can rate it or ask for help (7 days). |

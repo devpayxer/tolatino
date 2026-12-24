@@ -1,8 +1,8 @@
 # Panel del negocio: cupones por monedas · Business dashboard: coupons for coins
 
 _Pantallas: **Panel › Tu página › Cupones por monedas** (`/panel/{negocio}/pagina/cup`; editor «Crear» / «Editar»). Teléfono y escritorio. Plan
-**Pro** (en Free se ve el candado «Ver Pro» y, si quedan códigos ya canjeados, el campo para validarlos). Crear, editar, pausar y terminar: quien tiene acceso a «Tu página»; validar un código: «Tu página» o
-«Hoy y pedidos». Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+**Pro** (en Free se ve el candado «Ver Pro» y, si quedan códigos ya canjeados, el campo para validarlos). Crear, editar, pausar y terminar: quien tiene acceso a «Tu página»; validar un código: «Tu página», o
+«Hoy y pedidos» desde Hoy mientras haya un cupón En la Comunidad o códigos por validar. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Escanear cupón** (arriba): la cámara lee el QR que el vecino tiene junto a su código; lo valida igual que escribirlo.

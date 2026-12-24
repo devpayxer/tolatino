@@ -10,7 +10,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) con delivery y tu pedido (`/
   - **Una app externa** que el negocio use (Uber Eats u otra): sigues el pedido con el enlace de esa app.
 - **La propina se elige antes de pagar.** En un pedido que lleva DoorDash va completa al repartidor y después de la entrega ya no se puede cambiar ni agregar.
 - **Si el precio cambia mientras pides** (un plato, el envío o la propina), no se envía ni se retiene nada: sale «**El precio cambió: ahora son $X**», ves el total nuevo y decides con otro toque.
-- **Si algo de tu pedido no lo lleva DoorDash** (por ejemplo, alcohol) y el negocio solo entrega con DoorDash, el pago dice «**solo para recoger**» y te deja **Cambiar a pickup**. Si el negocio tiene repartidores propios, el pedido sale con el envío del negocio y no ves ningún aviso.
+- **Si algo de tu pedido no lo lleva DoorDash** (por ejemplo, alcohol) y el negocio solo entrega con DoorDash, el pago dice «**solo para recoger**» y te deja **Cambiar a recoger**. Si el negocio tiene repartidores propios, el pedido sale con el envío del negocio y no ves ningún aviso.
 - **Si el negocio cancela** un pedido que ya había aceptado, ves «*El negocio* canceló tu pedido: *el motivo*» y te devolvemos **todo** lo que pagaste (lo cobrado vuelve a tu tarjeta; lo retenido se suelta). Te llega el aviso en tu idioma.
 
 ## Cómo se usa
@@ -24,7 +24,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) con delivery y tu pedido (`/
 |---|---|
 | Pagas con tarjeta y todo sale normal | Se retiene al enviar y se cobra cuando el negocio acepta. |
 | El precio cambió mientras pedías | No se envía ni se retiene nada; ves el total nuevo. Si tu banco ya había apartado el monto viejo, se suelta solo. |
-| Algo del pedido no lo lleva DoorDash y el negocio solo entrega con DoorDash | «Solo para recoger»: cambias a pickup o quitas el producto. |
+| Algo del pedido no lo lleva DoorDash y el negocio solo entrega con DoorDash | «Solo para recoger»: cambias a recoger o quitas el producto. |
 | Lo lleva el equipo del negocio | Ves el mapa cuando el repartidor sale. |
 | Lo lleva DoorDash | Ves «Lo lleva DoorDash», la hora y **Seguir en el mapa**; no hay chat ni teléfono del repartidor. |
 | DoorDash cancela antes de recoger | No es un fallo para ti: se pide otro repartidor o lo resuelve el negocio. |
@@ -55,7 +55,7 @@ qué pasó con tu dinero.
 
 ## Preguntas frecuentes
 - **¿Pago más si lo lleva DoorDash?** No. El envío que ves antes de pagar es el que se cobra, venga quien venga.
-- **¿Por qué me dice «solo para recoger»?** Algo de tu pedido no lo lleva DoorDash y ese negocio no tiene repartidores propios. Cambia a pickup o quita el producto.
+- **¿Por qué me dice «solo para recoger»?** Algo de tu pedido no lo lleva DoorDash y ese negocio no tiene repartidores propios. Cambia a recoger o quita el producto.
 - **¿Por qué no puedo dar propina después?** DoorDash no deja cambiarla después de recoger. Se elige antes de pagar y va entera al repartidor.
 - **¿Qué pasa con mi dinero si el negocio cancela?** Recibes todo de vuelta. Si tarda, tu pedido lo dice («va en camino» o «el equipo de To'Latino la revisa»).
 - **Dice que nadie lo recibió y yo estaba en casa. ¿Qué hago?** Abre tu pedido y toca **Pedir ayuda**: tienes 7 días desde que se cerró. El negocio contesta y, si no, lo revisa To'Latino con lo que quedó anotado.

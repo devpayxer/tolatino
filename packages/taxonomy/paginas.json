@@ -965,7 +965,7 @@
      {
       "key": "pickup",
       "label": {
-       "es": "Pickup",
+       "es": "Recoger",
        "en": "Pickup"
       }
      },
@@ -1083,7 +1083,7 @@
     "key": "pickup",
     "icon": "bag",
     "label": {
-     "es": "Pickup",
+     "es": "Recoger",
      "en": "Pickup"
     }
    },
@@ -5191,15 +5191,15 @@
      {
       "key": "lic",
       "label": {
-       "es": "Con licencia",
-       "en": "Licensed"
+       "es": "Licencia o registro verificado",
+       "en": "Verified license or registration"
       }
      },
      {
       "key": "seguro",
       "label": {
-       "es": "Con seguro",
-       "en": "Insured"
+       "es": "Seguro declarado",
+       "en": "Declared insurance"
       }
      },
      {
@@ -10022,7 +10022,7 @@
      {
       "key": "w:pickup",
       "label": {
-       "es": "Pickup",
+       "es": "Recoger",
        "en": "Pickup"
       },
       "match": {
@@ -10589,7 +10589,7 @@
      {
       "key": "pickup",
       "label": {
-       "es": "Pickup",
+       "es": "Recoger",
        "en": "Pickup"
       }
      },
@@ -10785,7 +10785,7 @@
     "key": "pickup",
     "icon": "bag",
     "label": {
-     "es": "Pickup",
+     "es": "Recoger",
      "en": "Pickup"
     }
    }

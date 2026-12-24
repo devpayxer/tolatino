@@ -88,7 +88,7 @@ const ADM = '5705550199';
   // 22 nov · (2) «internas»: columnas que no salen aunque la fila sea de la persona (tickets.door_name: el texto de búsqueda de la puerta, con el nombre
   // que escribió el negocio; media.rev_llave: la ruta interna de la copia de revisión). La misma fuente: «internas» del mapa de datos.
   const COL_INTERNAS = Object.keys(MAPA.internas ?? {}).filter((k) => !k.startsWith('$'));
-  ok(COL_INTERNAS.includes('tickets.door_name') && COL_INTERNAS.includes('media.rev_llave') && COL_INTERNAS.every((k) => todas.has(k) && exp.includes(k.split('.')[0])), `cada columna de «internas» existe en la base y su tabla sale en el archivo: ${COL_INTERNAS.join(', ')}`);
+  ok(COL_INTERNAS.includes('tickets.door_name') && COL_INTERNAS.includes('media.rev_llave') && COL_INTERNAS.every((k) => todas.has(k) && tablas.includes(k.split('.')[0])), `cada columna de «internas» existe en la base y su tabla sale en el archivo: ${COL_INTERNAS.join(', ')}`);
   // Mensajes de Soporte: el archivo trae los de la columna de la persona (user_id). Las respuestas y las notas internas del equipo (internal, y el
   // «escalado» con su motivo y quién) nacen sin user_id y la base no deja cambiarlo. 0211 · Ya no se comprueba a mano en todas las filas: lo impone
   // la base (check support_messages_equipo_sin_persona, validado sobre lo que ya había): un mensaje del equipo, una nota interna o uno del sistema
@@ -190,6 +190,9 @@ const ADM = '5705550199';
     // 5 dic (9w-11s) · El pago de un Mandao de la persona con sus dos ids internos de Stripe (pm, customer): mandaos_pagados.json trae su fila y «internas»
     // tiene dónde buscar (con los triggers apagados, la llave al envío no se mira: la operación es la marca de tiempo, como el tramo de arriba).
     R(`insert into mandao_orders (operation_id, city_id, user_id, pm, customer, tip_cents, seen_cents) values (${LEG}, 'hzl', '${UA}', 'pm_sim_n9u2_${RUN}', 'cus_n9u2${RUN}', 0, 100)`);
+    // 22 dic (P-3) · Un apartado suyo en un puesto del mercado de agricultores (cancelado), con sus dos columnas internas (clave, aviso_pendiente): apartados_en_el_mercado.json.
+    R(`insert into puesto_apartados (puesto_id, business_id, city_id, user_id, clave, nombre, puesto_nombre, fecha, abre_at, cierra_at, corte_at, responde_antes, total_cents, estado, por, motivo, aviso_pendiente, cerrado_at)
+      select p.id, p.business_id, p.city_id, '${UA}', gen_random_uuid(), 'Nota', p.nombre, current_date + 2, now() + interval '2 days', now() + interval '53 hours', now() + interval '36 hours', now() + interval '1 day', 500, 'cancelado', 'mercado', 'clima', 'pst_cx', now() from mercado_puestos p order by p.id limit 1`);
     // Las de código fijo (la base solo acepta su lista): la nota única no cabe; se comprueba que la COLUMNA no salga.
     R(`insert into business_members (business_id, kind, display_name, user_id, status, removed_reason, removed_at) values ('agua-hielo-cristal', '${kind}', 'Nota Interna', '${UA}', 'removed', 'declined', now())`);
     R(`insert into business_referrals (promoter_user_id, code, business_id, city_id, status, reason) values ('${UA}', '${COD}', '${NEG.id}', 'hzl', 'rechazado', 'auto_referido')`);
@@ -247,7 +250,7 @@ const ADM = '5705550199';
       ok(filas.every((x) => !(c in x)), `la columna ${k} no sale (${f}.json, ${filas.length} filas)`);
       ok(!(z[`${f}.csv`]?.toString('utf8').split('\r\n')[0] ?? '').split(',').includes(c), `ni en la cabecera de ${f}.csv`);
     }
-    for (const k of COL_INTERNAS) {
+    for (const k of COL_INTERNAS.filter((x) => !x.startsWith('items.'))) { // las de items salen en el archivo del negocio: se miran en el catálogo, abajo
       const [t, col] = k.split('.'), f = archivo(t), filas = J(f);
       ok(filas.length > 0, `${f}.json trae sus filas (${filas.length}): hay dónde buscar ${k}`);
       ok(filas.every((x) => !(col in x)), `«internas» · ${k} no sale (${f}.json, ${filas.length} filas)`);
@@ -281,6 +284,10 @@ const ADM = '5705550199';
     ok(!todo2.includes(T['items.hidden_reason (visible)']), 'catálogo: el de un plato que ya no está oculto no sale (la pantalla no lo pinta)');
     ok(!/__sale__/.test(todo2) && !/__sale__/.test(todo), 'ninguna bandera interna en los archivos');
     const cat = JSON.parse(z2['catalogo.json']?.toString('utf8') ?? '[]');
+    for (const c of COL_INTERNAS.filter((x) => x.startsWith('items.')).map((x) => x.split('.')[1])) {
+      ok(sql(`select count(*) from items where business_id = '${NEG.id}' and ${c} is not null`) !== '0', `catálogo: hay un plato con ${c} (hay dónde buscar)`);
+      ok(cat.length >= 2 && cat.every((x) => !(c in x)) && !(z2['catalogo.csv']?.toString('utf8').split('\r\n')[0] ?? '').split(',').includes(c), `«internas» · items.${c} no sale en el catálogo del negocio`);
+    }
     ok(cat.length >= 2 && cat.every((x) => !('hidden_by' in x)), `catálogo: sin quién del equipo ocultó el plato (hidden_by no sale; ${cat.length} filas)`);
 
     // ── 3 · Lo que viaja al navegador ──

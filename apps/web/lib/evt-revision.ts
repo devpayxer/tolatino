@@ -1,5 +1,6 @@
 import "server-only";
 import { FALTA_CAUSA, type CausaOculto } from "./causa-oculto";
+import { calla, noVuelve, soloPorAviso } from "./derechos-retencion";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { RUTA_AVISO } from "./apelaciones";
@@ -32,6 +33,7 @@ const panel = (negocio: string, id: string) => `/panel/${negocio}/eventos?det=ev
 
 /* Avisos de lo que To'Latino oculta o bloquea: siempre con el motivo y la ruta para apelar (guardián ocultarAvisaYApela). */
 export async function avisarEvtOculto(negocio: string, id: string, evento: string, motivo: string) {
+  if (await calla("event", id, motivo)) return; // 24 dic · ya sale el del aviso de derechos de autor
   await avisarNegocio(negocio, "evt_oculto", { evento, motivo: motivo.slice(0, 160) }, { href: RUTA_AVISO("event", id), ref: ["event", id] }).catch(() => undefined);
 }
 /* S-46 · Oculto por seguridad: una frase fija (nunca lo que escribió el equipo) y la misma apelación, y además qué pasa con los boletos y con sus pagos. */
@@ -103,7 +105,11 @@ export async function ocultarEvento(s: Staff, id: string, ocultar: boolean, moti
     if (await esSuNegocio(c, s.id, e.business_id)) return { err: E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     // Uno ya oculto por otra cosa puede pasar a seguridad; al revés no: se vuelve a mostrar.
     const antes = (await c.query<{ k: string | null }>(`select hidden_cause as k from events where id = $1::bigint`, [id])).rows[0]?.k ?? null;
-    if (ocultar ? !!e.hidden_at && (!seguridad || antes === "seguridad") : !e.hidden_at) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
+    // Lo que solo oculta un aviso de derechos de autor sí se puede ocultar a mano (derechos-retencion.ts); y no vuelve a verse mientras el aviso lo retenga.
+    const igual = ocultar === !!e.hidden_at && !(seguridad && antes !== "seguridad");
+    if (igual && !(ocultar && (await soloPorAviso(c, "event", id)))) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
+    const dr = ocultar ? null : await noVuelve(c, "event", id, E2);
+    if (dr) return { err: dr };
     if (ocultar) await c.query(`update events set hidden_at = now(), hidden_by = $2, hidden_reason = $3, hidden_cause = $4 where id = $1::bigint`, [id, s.id, m, causa]);
     else await c.query(`update events set hidden_at = null, hidden_by = null, hidden_reason = null where id = $1::bigint`, [id]);
     await auditar(c as PoolClient, { actor: s.id, action: ocultar ? "evt.ocultar" : "evt.mostrar", targetKind: "event", targetId: id, city: e.city_id,
@@ -208,7 +214,7 @@ export async function listaEventosAdmin(s: Staff, f: FiltrosEvt) {
 }
 export type EvtAdm = {
   id: string; slug: string; st: EstadoEvt; t: Bi; desc: Bi; fmt: FormatoKey; fmtL: Bi; dark: boolean; org: { id: string; name: string; verificado: boolean; bloqueado: string | null; eventos: number; rechazados: number };
-  ciudad: string; d: BorradorEvt; pendiente: BorradorEvt | null; cambios: string[]; hidden: string | null; nota: string | null; caso: string | null; enviado: string | null; esperaH: number | null; sla: number;
+  ciudad: string; tz: string; d: BorradorEvt; pendiente: BorradorEvt | null; cambios: string[]; hidden: string | null; nota: string | null; caso: string | null; enviado: string | null; esperaH: number | null; sla: number;
   log: { decision: string; by: string; quien: string | null; at: string; nota: string | null }[]; version: number; origen: string; generos: Bi[];
   causa: CausaOculto | null; congelado: string | null; // S-46 · con qué motivo está oculto, y desde cuándo están congelados los pagos de eventos de su organizador
   kind: "single" | "series" | "span";
@@ -231,14 +237,14 @@ export async function eventoAdmin(s: Staff, id: string): Promise<EvtAdm | null> 
       `select l.decision, l.by_kind as by, nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien, l.at, l.note as nota
          from event_review_log l left join users u on u.id = l.by_user where l.event_id = $1::bigint order by l.at desc, l.id desc limit 20`, [id]),
     db().query<{ id: string; h: number }>(`select id::text, extract(epoch from now() - opened_at) / 3600 as h from queue_items where queue = 'evt' and subject_kind = 'event' and subject_id = $1 and status = 'open'`, [id]),
-    db().query<{ ciudad: string; label: Bi; dark: boolean; sla: number; causa: CausaOculto | null; congelado: string | null }>(`select c.name as ciudad, f.label, f.dark, ${cfgSql("evt_revision_h")} as sla,
+    db().query<{ ciudad: string; tz: string; label: Bi; dark: boolean; sla: number; causa: CausaOculto | null; congelado: string | null }>(`select c.name as ciudad, c.timezone as tz, f.label, f.dark, ${cfgSql("evt_revision_h")} as sla,
          (select z.hidden_cause from events z where z.id = $3::bigint) as causa, (select o.pay_frozen_at::text from event_organizers o where o.business_id = $4) as congelado from cities c, event_formats f where c.id = $1 and f.key = $2`, [e.city_id, e.format, id, e.business_id]),
   ]);
   const vivo = aBorrador(e, { lu: x[0].rows, fotos: x[1].rows }), pend = e.pending ? { ...vivo, ...e.pending } as BorradorEvt : null;
   const G = (await db().query<{ label: Bi }>(`select label from event_genres where key = any($1::text[]) order by sort`, [e.genres])).rows;
   return {
     id: e.id, slug: e.slug, st: e.status, t: e.title, desc: e.description, fmt: e.format, fmtL: extra.rows[0]!.label, dark: extra.rows[0]!.dark,
-    org: { id: e.business_id, ...org.rows[0]! }, ciudad: extra.rows[0]!.ciudad, d: vivo, pendiente: e.pending_status === "review" ? pend : null, cambios: pend ? cambiosQueImportan(vivo, pend) : [],
+    org: { id: e.business_id, ...org.rows[0]! }, ciudad: extra.rows[0]!.ciudad, tz: extra.rows[0]!.tz, d: vivo, pendiente: e.pending_status === "review" ? pend : null, cambios: pend ? cambiosQueImportan(vivo, pend) : [],
     hidden: e.hidden_reason, nota: e.review_note ?? e.pending_note, caso: caso.rows[0]?.id ?? null, enviado: e.pending_at ?? e.submitted_at, esperaH: caso.rows[0] ? Math.floor(caso.rows[0].h) : null,
     sla: extra.rows[0]!.sla, log: log.rows, version: e.version, origen: e.origin, generos: G.map((g) => g.label), kind: e.kind, causa: extra.rows[0]!.causa, congelado: extra.rows[0]!.congelado,
   };
