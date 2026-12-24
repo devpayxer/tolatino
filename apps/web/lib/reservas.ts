@@ -445,11 +445,18 @@ async function avisarMesaVencida(numero: string, porAlt: boolean) {
 /* ── El estado de una reservación (APP-NEG-RESERVA-ESTADO): solo quien la hizo ── */
 export type RsvVista = {
   numero: string; negocio: { id: string; nombre: string; telefono: string | null; direccion: string | null; alConfirmar: boolean; lat: number | null; lng: number | null };
-  st: "pend" | "alt" | "ok" | "in" | "done" | "nos" | "no" | "exp" | "cx"; cxPorAlt: boolean; ymd: string; dia: number; h: number; p: number; area: string; dur: number;
+  st: "pend" | "alt" | "ok" | "in" | "done" | "nos" | "no" | "exp" | "cx"; cxPorAlt: boolean; cxNeg: Bi | null; siFuimos: "puede" | "dicho" | null; corrige: boolean; ymd: string; dia: number; h: number; p: number; area: string; dur: number;
   hold: number; cxH: number; reply: number; enviado: string; respondido: string | null; occ: string | null; needs: string[]; nota: string | null; otro: string | null; sms: boolean;
   alt: { h: number; area: string; hasta: string } | null; tarde: number | null;
   chg: { st: "pend" | "no"; ymd: string; dia: number; h: number; p: number; area: string; hasta: string | null } | null; chgOk: boolean; minutosFaltan: number; quien: string; responde: string | null;
 };
+/* C-11a · Por qué cancela el restaurante una mesa confirmada: lista cerrada (nunca texto libre a un SMS). La frase completa la lee el cliente en el aviso y en su reservación. */
+export const MOTIVOS_CX_MESA = { cierre: { es: "Ese día no van a abrir.", en: "They will not be open that day." }, error: { es: "La mesa no estaba libre: fue un error suyo.", en: "The table was not free: it was their mistake." },
+  evento: { es: "Tienen un evento privado a esa hora.", en: "They have a private event at that time." }, otro: { es: "No pueden recibirte a esa hora.", en: "They cannot seat you at that time." } } as const;
+export type MotivoCxMesa = keyof typeof MOTIVOS_CX_MESA;
+const motivoCx = (m: unknown): MotivoCxMesa => (typeof m === "string" && Object.hasOwn(MOTIVOS_CX_MESA, m) ? (m as MotivoCxMesa) : "otro");
+/* Días para decir «Sí fuimos» y para que el restaurante corrija un «No llegaron». */
+export const DIAS_SI_FUIMOS = 7;
 const estadoMesa = (s: string, d: string | null): RsvVista["st"] =>
   s === "pending" ? "pend" : s === "change_proposed" ? "alt" : s === "confirmed" ? (d === "seated" ? "in" : "ok") : s === "done" ? (d === "noshow" ? "nos" : "done") : s === "declined" ? "no" : s === "expired" ? "exp" : "cx";
 export async function rsvDe(userId: string | null, numero: string, negocio?: string): Promise<RsvVista | null> {
@@ -458,13 +465,14 @@ export async function rsvDe(userId: string | null, numero: string, negocio?: str
   const r = await db().query<{
     id: string; number: string; business_id: string; name: string; phone: string | null; address: string | null; alConfirmar: boolean; lat: number | null; lng: number | null; status: string; detail: string | null;
     ymd: string; hm: string; party: number; dur: number; details: Record<string, unknown>; customer_note: string | null; sent: string; answered: string | null; tz: string; hoy: string;
-    late: number | null; faltan: number; first_name: string | null; last_name: string | null; s: Record<string, number> | null; resp: string | null;
+    late: number | null; faltan: number; first_name: string | null; last_name: string | null; s: Record<string, number> | null; resp: string | null; cxq: string | null; cxm: string | null; atiempo: boolean;
   }>(
     `select o.id::text, o.number, o.business_id, b.name, b.phone, case when b.works_from_home and not ${VE_LA_CASA_MESA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", st_y((case when ${VE_LA_CASA_MESA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA_MESA("o")} then b.geo else b.geo_publico end)::geometry) as lng, o.status, o.status_detail as detail,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm, o.party_size as party, coalesce(o.duration_min, 90) as dur,
             o.details, o.customer_note, to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as sent, to_char(o.answered_at at time zone c.timezone, 'HH24:MI') as answered, c.timezone as tz,
             (now() at time zone c.timezone)::date::text as hoy, (o.details->>'late')::int as late, floor(extract(epoch from o.scheduled_at - now()) / 60)::int as faltan,
-            u.first_name, u.last_name, to_jsonb(rs) as s, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as resp
+            u.first_name, u.last_name, to_jsonb(rs) as s, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as resp,
+            o.cancelled_by as cxq, o.cancel_reason as cxm, coalesce(o.done_at > now() - interval '${DIAS_SI_FUIMOS} days', false) as atiempo
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
        left join reservation_settings rs on rs.business_id = o.business_id
       where o.number = $1 and o.kind = 'table' and ($2::uuid is null or o.user_id = $2::uuid) and ($3::text is null or o.business_id = $3)`, [numero, userId, negocio ?? null]);
@@ -481,10 +489,12 @@ export async function rsvDe(userId: string | null, numero: string, negocio?: str
   const chg: RsvVista["chg"] = ch && vivaC && (ch.status === "open" || ((ch.status === "declined" || ch.status === "expired") && !ch.visto))
     ? { st: ch.status === "open" ? "pend" : "no", ymd: ch.proposed.ymd, dia: Math.round((Date.parse(ch.proposed.ymd) - Date.parse(ch.hoy)) / 864e5), h: hm2m(ch.proposed.at), p: ch.proposed.party, area: ch.proposed.area, hasta: ch.hasta ? hora(hm2m(ch.hasta)) : null }
     : null;
-  const d = o.details as { area?: string; occ?: string; needs?: string[]; otherName?: string; sms?: boolean; cxWhy?: string };
+  const d = o.details as { area?: string; occ?: string; needs?: string[]; otherName?: string; sms?: boolean; cxWhy?: string; siFuimos?: string };
+  const nos = o.status === "done" && o.detail === "noshow";
   return {
     numero: o.number, negocio: { id: o.business_id, nombre: o.name, telefono: o.phone, direccion: o.address, alConfirmar: o.alConfirmar, lat: o.lat, lng: o.lng },
-    st: estadoMesa(o.status, o.detail), cxPorAlt: d.cxWhy === "alt", ymd: o.ymd, dia: Math.round((Date.parse(o.ymd) - Date.parse(o.hoy)) / 864e5), h: hm2m(o.hm), p: o.party, area: d.area ?? "salon", dur: o.dur,
+    st: estadoMesa(o.status, o.detail), cxPorAlt: d.cxWhy === "alt", cxNeg: o.status === "cancelled" && o.cxq === "business" ? MOTIVOS_CX_MESA[motivoCx(o.cxm)] : null,
+    siFuimos: !nos ? null : d.siFuimos ? "dicho" : o.atiempo ? "puede" : null, corrige: nos && o.atiempo, ymd: o.ymd, dia: Math.round((Date.parse(o.ymd) - Date.parse(o.hoy)) / 864e5), h: hm2m(o.hm), p: o.party, area: d.area ?? "salon", dur: o.dur,
     hold: o.s?.hold_min ?? 15, cxH: o.s?.cancel_free_h ?? 2, reply: o.s?.reply_min ?? 10, enviado: hora(hm2m(o.sent)), respondido: o.answered ? hora(hm2m(o.answered)) : null,
     occ: d.occ ?? null, needs: d.needs ?? [], nota: o.customer_note, otro: d.otherName ?? null, sms: d.sms !== false,
     alt: p ? { h: hm2m(p.proposed.at), area: p.proposed.area, hasta: hora(hm2m(p.hasta)) } : null, tarde: o.late,
@@ -496,7 +506,7 @@ export async function rsvDe(userId: string | null, numero: string, negocio?: str
 /* ── El cliente: cancelar, aceptar la hora propuesta, avisar que llega tarde ── */
 const CX = new Set(["planes", "otro", "hora", "grupo"]);
 /* 7d · `por`: «compa» = la cancelación la preparó El Compa y la persona la confirmó; el evento queda con actor 'compa'. Nada más cambia. */
-export async function rsvCliente(userId: string, numero: string, que: "cancelar" | "aceptar" | "nogracias" | "tarde" | "chgvisto", extra?: string | number, por: "user" | "compa" = "user"): Promise<ResR> {
+export async function rsvCliente(userId: string, numero: string, que: "cancelar" | "aceptar" | "nogracias" | "tarde" | "chgvisto" | "sifuimos", extra?: string | number, por: "user" | "compa" = "user"): Promise<ResR> {
   if (!/^R-\d{1,10}$/.test(numero)) return no("Esa reservación no existe.", "That reservation does not exist.");
   await vencerMesas({ numero });
   const r: Promise<ResR> = tx(async (c) => {
@@ -507,6 +517,15 @@ export async function rsvCliente(userId: string, numero: string, que: "cancelar"
     if (!o) return no("Esa reservación no existe.", "That reservation does not exist.");
     if (que === "chgvisto") {
       await c.query(`update change_proposals set seen_at = now() where operation_id = $1 and side = 'customer' and status in ('declined', 'expired') and seen_at is null`, [o.id]);
+      return { ok: true };
+    }
+    // C-11a · «Sí fuimos»: el cliente no acepta el «No llegaron». Se anota una vez y el restaurante recibe su aviso (lo corrige él con «Sí vinieron»).
+    if (que === "sifuimos") {
+      const u = await c.query(
+        `update operations set details = details || jsonb_build_object('siFuimos', now()), updated_at = now()
+          where id = $1 and kind = 'table' and status = 'done' and status_detail = 'noshow' and done_at > now() - interval '${DIAS_SI_FUIMOS} days' and details->>'siFuimos' is null`, [o.id]);
+      if (!u.rowCount) return no("Eso ya se dijo, o ya pasó el tiempo para decirlo.", "That was already said, or the time to say it has passed.");
+      await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'noshow_disputed', 'user', $2)`, [o.id, userId]);
       return { ok: true };
     }
     if (que === "cancelar") {
@@ -549,8 +568,8 @@ export async function rsvCliente(userId: string, numero: string, que: "cancelar"
 }
 
 /* ── El restaurante (panel): confirmar, proponer otra hora, no hay mesa, llegaron, no llegaron, se fueron ── */
-export type PasoMesa = "confirmar" | "otra" | "nohay" | "llegaron" | "nollegaron" | "sefueron";
-export async function rsvPaso(negocio: string, numero: string, paso: PasoMesa, actorId: string, alGuardar?: AlGuardar): Promise<ResR> {
+export type PasoMesa = "confirmar" | "otra" | "nohay" | "llegaron" | "nollegaron" | "sefueron" | "cancelar" | "sivinieron";
+export async function rsvPaso(negocio: string, numero: string, paso: PasoMesa, actorId: string, alGuardar?: AlGuardar, motivo?: string): Promise<ResR> {
   if (!/^R-\d{1,10}$/.test(numero)) return no("Esa reservación no existe.", "That reservation does not exist.");
   await vencerMesas({ negocio, numero });
   return txAuditada(alGuardar, async (c) => {
@@ -585,7 +604,25 @@ export async function rsvPaso(negocio: string, numero: string, paso: PasoMesa, a
       await ev("change_proposed", { es: `Propusiste las ${hora(alt.h)}`, en: `You proposed ${hora(alt.h)}` });
       return { ok: true };
     }
+    // C-11a · «Sí vinieron»: corrige un «No llegaron» (por un toque de más o porque el cliente lo dijo). Queda como terminada y ya no cuenta en su historial.
+    if (paso === "sivinieron") {
+      const u = await c.query(`update operations set status_detail = null, updated_at = now() where id = $1 and kind = 'table' and status = 'done' and status_detail = 'noshow' and done_at > now() - interval '${DIAS_SI_FUIMOS} days'`, [o.id]);
+      if (!u.rowCount) return ya;
+      await ev("noshow_fixed");
+      return { ok: true };
+    }
     if (o.status !== "confirmed") return ya;
+    // C-11a · El restaurante cancela una mesa confirmada: con motivo de la lista, antes de que se acabe el tiempo que la guarda (después es «No llegaron») y nunca con la gente sentada.
+    if (paso === "cancelar") {
+      if (!motivo || !Object.hasOwn(MOTIVOS_CX_MESA, motivo)) return no("Elige por qué la cancelas: el cliente lo lee.", "Choose why you are cancelling: the client reads it.");
+      if (o.detail) return ya;
+      if (o.yaPaso) return no("La hora de esta mesa ya pasó.", "The time for this table has passed.");
+      await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'business', cancel_reason = $2, updated_at = now() where id = $1`, [o.id, motivo]);
+      await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1 and status = 'open'`, [o.id]);
+      const m = MOTIVOS_CX_MESA[motivo as MotivoCxMesa];
+      await ev("cancelled", { es: `La canceló el restaurante: ${m.es}`, en: `Cancelled by the restaurant: ${m.en}` });
+      return { ok: true };
+    }
     // Con el reloj del servidor: «Llegaron», desde el día de la reservación; «No llegaron», cuando se acaba lo que se guarda la mesa. Guardián puertaASuHora.
     if (paso === "llegaron" && !o.esDia) return no("Eso se marca el día de la reservación.", "That is marked on the day of the reservation.");
     if (paso === "nollegaron" && !o.detail && !o.yaPaso) { const h = hora(hm2m(o.hm) + o.hold), f = fechaCorta(o.ymd); return no(`Su mesa se guarda hasta las ${h} (${f.es}).`, `Their table is held until ${h} (${f.en}).`); }
@@ -699,6 +736,8 @@ export async function mesaDetalle(negocio: string, numero: string) {
     late: (_q, n) => n ?? { es: "Llega tarde", en: "Running late" },
     seated: () => ({ es: "Llegaron · en su mesa", en: "Arrived · seated" }),
     noshow: () => ({ es: "No llegaron · queda en su historial", en: "No-show · noted on their history" }),
+    noshow_disputed: () => ({ es: "El cliente dice que sí vino", en: "The client says they did come" }),
+    noshow_fixed: (q) => ({ es: `Corregido: sí vinieron${q ? ` · ${q}` : ""}`, en: `Corrected: they did come${q ? ` · ${q}` : ""}` }),
     left: () => ({ es: "Se fueron · mesa libre", en: "Left · table free" }),
     expired: () => ({ es: "Nadie contestó a tiempo", en: "No reply in time" }),
     cancelled: (_q, n) => n ?? { es: "La canceló el cliente", en: "Cancelled by the client" },

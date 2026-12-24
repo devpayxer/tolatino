@@ -16,7 +16,7 @@ import type { DriveVista } from "@/lib/drive-panel";
 import { ayudaReponer, ayudaResponder, encargoNoEntregado, pedidoCancelar, pedidoNoEntregado, pedidoDevolver, pedidoAjuste, pedidoPaso, pedidoPedirResena, pedidoSeguimiento, pedidosAjustes, pedidosModulo } from "./acciones-pedidos";
 import { nombreUnidad } from "@/lib/unidad-venta";
 import type { Ctx, Editor } from "./Panel";
-import { clientesTabs, hoyMesas } from "./Reservas";
+import { clientesTabs, escribirle, hoyMesas } from "./Reservas";
 import { hoyCitas } from "./Citas";
 import { uuid } from "@/lib/uuid";
 import { avisoAceptado, avisoSinPersonal, filaEncargos, fotosPersonal, textosPersonal } from "./Encargos";
@@ -296,6 +296,9 @@ export function pedidoDetalle(c: Ctx): Sec {
   ] });
   if (x.tl.length) out.push({ type: "timeline", k: E2("HISTORIAL", "HISTORY"), items: x.tl.map((t, i) => ({ t: es ? t.t.es : t.t.en, s: t.at, now: i === x.tl.length - 1 }))
     .concat(x.st === "pend" ? [{ t: E2("Tu respuesta", "Your reply"), s: E2("AHORA", "NOW"), future: true } as never] : []) });
+  // C-11a · «Escribirle» al cliente, también en el que se recoge (antes solo se podía contestar). Lo cerrado hace más de 7 días, no.
+  const msgPed = escribirle(c, x.numero);
+  if (msgPed) out.push({ type: "acts", items: [msgPed] });
   // 9n-2 · «Pedir reseña» (L248): en un pedido entregado, el negocio le pregunta al cliente «¿Cómo estuvo?». Una vez por pedido.
   if (x.resena) {
     const z = x.resena, n1 = nombreVisible(x.who, es).split(" ")[0];

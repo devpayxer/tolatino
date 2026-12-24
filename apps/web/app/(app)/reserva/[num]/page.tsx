@@ -21,7 +21,7 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/reserva/${num}`)}`);
   const r = await rsvDe(u.id, num);
   if (!r) notFound();
-  const lost = (r.st === "no" || r.st === "exp") && r.dia >= 0;
+  const lost = (r.st === "no" || r.st === "exp" || !!r.cxNeg) && r.dia >= 0; // C-11a: si la canceló el restaurante, también salen otras mesas
   let otras: number[] = [], espera: EsperaVista = { st: "no" }, otros: OtroConMesa[] = [];
   if (lost) {
     const loc = await ubicacion(u);

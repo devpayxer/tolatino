@@ -271,6 +271,21 @@ export async function nuevosNegocio(negocio: string, threadId: string, desde: st
   return L;
 }
 
+/* C-11a · El negocio le escribe primero a su cliente, solo por algo que ese cliente tiene con él: una mesa o un pedido vivo, o cerrado hace 7 días o menos. Abre la conversación
+   (o la que ya tenían) con ese contexto; el cliente no ve nada hasta el primer mensaje. Nadie más se puede buscar ni escribir desde aquí. */
+export async function abrirHiloDe(negocio: string, numero: string): Promise<ResM> {
+  const o = (await db().query<{ uid: string; city: string }>(
+    `select o.user_id::text as uid, o.city_id as city from operations o join users u on u.id = o.user_id
+      where o.business_id = $1 and o.number = $2 and o.kind in ('table', 'order') and u.status in ('active', 'muted')
+        and (o.status in ('pending', 'change_proposed', 'confirmed') or coalesce(o.done_at, o.cancelled_at, o.updated_at) > now() - interval '7 days') order by o.id desc limit 1`, [negocio, String(numero ?? "").slice(0, 20)])).rows[0];
+  if (!o) return no("Ya no se le puede escribir por esto.", "You can no longer message them about this.");
+  const x = await contextoDe(o.uid, negocio, String(numero).slice(0, 20));
+  const t = (await qAcceso<{ id: string }>({ negocio },
+    `insert into chat_threads (user_id, business_id, city_id, operation_id, context) values ($1, $2, $3, $4, $5::jsonb)
+     on conflict (user_id, business_id) do update set operation_id = excluded.operation_id, context = excluded.context returning id::text`, [o.uid, negocio, o.city, x?.op ?? null, x ? JSON.stringify(x.ctx) : null])).rows[0];
+  return t ? { ok: true, id: t.id } : no("No se pudo abrir la conversación.", "Could not open the conversation.");
+}
+
 /* El negocio contesta (quien tenga Mensajes en el panel). */
 export async function enviarNegocio(negocio: string, nombreNegocio: string, userId: string, threadId: string, texto: unknown, foto?: unknown): Promise<ResM> {
   if (conTelefono(tapar(String(texto ?? "")).texto)) return no("Sin teléfonos en el texto: usa «Compartir mi teléfono».", "No phone numbers in the text: use “Share my phone”.");

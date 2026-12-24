@@ -5,7 +5,7 @@
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { db } from "@/lib/db";
-import { asignarHilo, autoRespuesta, bloquearHilo, compartirTelefono, enviarNegocio, nuevosNegocio, reportarChat, type Msj, type ResM } from "@/lib/mensajes";
+import { abrirHiloDe, asignarHilo, autoRespuesta, bloquearHilo, compartirTelefono, enviarNegocio, nuevosNegocio, reportarChat, type Msj, type ResM } from "@/lib/mensajes";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 
@@ -29,6 +29,13 @@ export async function mensajeResponder(id: string, hilo: string, texto: string, 
   if (!a) return SIN_ACCESO;
   const r = await enviarNegocio(a.negocio.id, a.negocio.name, a.yo.id, String(hilo ?? ""), texto, foto ?? null);
   return r.ok ? { ok: true, revision: !!r.revision } as Res : res(r);
+}
+/* C-11a · «Escribirle» desde una mesa o un pedido: abre su conversación (el servidor decide por el número, nunca por la persona). */
+export async function mensajeAbrir(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  const r = await abrirHiloDe(a.negocio.id, String(numero ?? ""));
+  return r.ok ? { ok: true, hilo: r.id } as Res : res(r);
 }
 export async function mensajesNuevosNeg(id: string, hilo: string, desde: string): Promise<Msj[]> {
   const a = await entrar(id);
