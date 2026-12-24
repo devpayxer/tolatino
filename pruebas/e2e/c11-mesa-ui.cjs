@@ -24,6 +24,7 @@ const mesa = (i, cuando) => { const num = `R-${base + i}`;
   const b = await chromium.launch(), err = [];
   const mira = (p, t) => { p.on('pageerror', (e) => err.push(`${t} ${e.message}`)); };
   const m = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); mira(m, 'cliente'); await entrar(m, CLI);
+  const mpc = await (await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })).newPage(); mira(mpc, 'cliente-pc'); await entrar(mpc, CLI);
   const d = await (await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })).newPage(); mira(d, 'panel'); await entrar(d, DUE);
   const t = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); mira(t, 'panel-tel'); await entrar(t, DUE);
   try {
@@ -47,12 +48,12 @@ const mesa = (i, cuando) => { const num = `R-${base + i}`;
     // 2 · «No llegaron» → «Sí fuimos» → «Sí vinieron»
     await d.goto(B + P + `/hoy?det=rsv:${Y}`); await detalle(d).getByText('No llegaron', { exact: true }).click(); await d.getByText('ya lo sabe.').waitFor();
     ok(de(Y, 'status_detail') === 'noshow' && aviso(Y, 'rsv_noshow') === 1, '«No llegaron»: el cliente recibe su aviso');
-    await m.goto(B + '/reserva/' + Y); await m.getByText('Si sí fuiste, díselo aquí.').first().waitFor(); await shot(m, 'c11-no-llegaste-tel.png');
+    await m.goto(B + '/reserva/' + Y); await m.getByText('Si sí fuiste, díselo aquí.').first().waitFor(); await shot(m, 'c11-no-llegaste-tel.png'); await mpc.goto(B + '/reserva/' + Y); await mpc.getByText('Si sí fuiste, díselo aquí.').first().waitFor(); await shot(mpc, 'c11-no-llegaste-pc.png');
     await m.getByRole('button', { name: 'Sí fuimos' }).first().click(); await m.getByText('que sí fuiste.').first().waitFor();
     await m.getByText('Ya le dijimos que sí fuiste', { exact: false }).first().waitFor();
     ok((await m.getByRole('button', { name: 'Sí fuimos' }).count()) === 0, '«Sí fuimos» se dice una vez');
     ok(Number(sql(`select count(*) from notifications where ref_id = '${Y}' and tpl = 'biz_rsv_si_fuimos'`)) >= 1, 'el restaurante recibe su aviso');
-    await d.goto(B + P + `/hoy?det=rsv:${Y}`); await detalle(d).getByText('dice que sí vino.', { exact: false }).waitFor(); await shot(d, 'c11-si-fuimos-panel-pc.png');
+    await d.goto(B + P + `/hoy?det=rsv:${Y}`); await detalle(d).getByText('dice que sí vino.', { exact: false }).waitFor(); await shot(d, 'c11-si-fuimos-panel-pc.png'); await t.goto(B + P + `/hoy?det=rsv:${Y}`); const av = detalleOPagina(t).getByText('dice que sí vino.', { exact: false }).first(); await av.waitFor(); await av.scrollIntoViewIfNeeded(); await shot(t, 'c11-si-fuimos-panel-tel.png');
     await detalle(d).getByText('Sí vinieron', { exact: true }).click(); await d.getByText('ya no sale como que no llegó.').waitFor();
     ok(de(Y, `status || '|' || coalesce(status_detail, '-')`) === 'done|-' && aviso(Y, 'rsv_noshow_fix') === 1, '«Sí vinieron» lo corrige y se le avisa');
     await m.goto(B + '/reserva/' + Y); await m.getByText('Gracias por venir').first().waitFor(); ok(true, 'el cliente ya no lee que no llegó');

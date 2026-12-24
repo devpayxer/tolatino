@@ -18,6 +18,7 @@ const viva = (c) => sql(`select ${c} from walkin_queue where business_id = '${BI
   const b = await chromium.launch(), err = [], mira = (p, t) => { p.on('pageerror', (e) => err.push(`${t} ${e.message}`)); };
   const m = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); mira(m, 'cliente'); await entrar(m, CLI);
   const mpc = await (await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })).newPage(); mira(mpc, 'cliente-pc');
+  const cpc = await (await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })).newPage(); mira(cpc, 'cliente-pc-cuenta'); await entrar(cpc, CLI);
   const d = await (await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })).newPage(); mira(d, 'panel'); await entrar(d, DUE);
   const t = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); mira(t, 'panel-tel'); await entrar(t, DUE);
   try {
@@ -40,7 +41,7 @@ const viva = (c) => sql(`select ${c} from walkin_queue where business_id = '${BI
     await mpc.goto(B + '/n/' + BIZ); const tpc = mpc.locator('[data-screen-label="Ficha · fila de hoy"]:visible').first(); await tpc.scrollIntoViewIfNeeded(); await shot(mpc, 'fila-ficha-pc.png');
     await tar.click(); await m.waitForURL(/\/fila$/); await m.getByRole('button', { name: '4', exact: true }).click(); await shot(m, 'fila-anotarme-tel.png'); ok(await cabe(m), 'la fila no se desborda en el teléfono');
     await m.getByRole('button', { name: 'Anotarme · 4 personas' }).click(); await m.getByText('TU LUGAR').waitFor();
-    ok(viva(`status || '|' || party_size`) === 'waiting|4' && await m.getByText('1 grupo delante · unos 20 min').first().isVisible(), 'anotado, con su lugar y su espera'); ok(await m.evaluate(() => scrollY) === 0, 'y se ve desde arriba'); await shot(m, 'fila-mi-lugar-tel.png');
+    ok(viva(`status || '|' || party_size`) === 'waiting|4' && await m.getByText('1 grupo delante · unos 20 min').first().isVisible(), 'anotado, con su lugar y su espera'); ok(await m.evaluate(() => scrollY) === 0, 'y se ve desde arriba'); await shot(m, 'fila-mi-lugar-tel.png'); await cpc.goto(B + `/n/${BIZ}/fila`); await cpc.getByText('TU LUGAR').waitFor(); await shot(cpc, 'fila-mi-lugar-pc.png');
 
     // 4 · El local
     await d.goto(B + P + '/hoy'); await d.getByText(/^1\. Zulmira · 2 personas$/).first().waitFor(); const fil = d.getByText(/^2\. .+ · 4 personas$/).first(); await fil.waitFor(); await fil.scrollIntoViewIfNeeded();
@@ -48,7 +49,7 @@ const viva = (c) => sql(`select ${c} from walkin_queue where business_id = '${BI
     await t.goto(B + P + '/hoy'); await t.getByText(/^2\. .+ · 4 personas$/).first().scrollIntoViewIfNeeded(); await shot(t, 'fila-panel-tel.png'); ok(await cabe(t), 'Hoy no se desborda en el teléfono');
     await d.getByRole('button', { name: 'Mesa lista' }).nth(1).click(); await d.getByText('ya sabe que su mesa está lista.', { exact: false }).waitFor();
     ok(viva('status') === 'called' && Number(sql(`select count(*) from notifications where tpl = 'fila_lista' and ref_id = '${viva('id')}'`)) === 1, '«Mesa lista»: un aviso al cliente');
-    await m.reload(); await m.getByText('Tu mesa está lista').first().waitFor(); await shot(m, 'fila-lista-tel.png');
+    await m.reload(); await m.getByText('Tu mesa está lista').first().waitFor(); await shot(m, 'fila-lista-tel.png'); await cpc.reload(); await cpc.getByText('Tu mesa está lista').first().waitFor(); await shot(cpc, 'fila-lista-pc.png');
     await m.getByRole('button', { name: 'Voy', exact: true }).click(); await m.getByText('Te esperan', { exact: true }).waitFor(); ok(viva('status') === 'coming', '«Voy»');
     await d.reload(); await d.getByText('VA PARA ALLÁ').first().waitFor(); await d.getByRole('button', { name: 'Se sentaron' }).nth(1).click(); await d.getByText('en su mesa.', { exact: false }).first().waitFor(); ok(viva('status') === 'seated', '«Se sentaron»: sale de la lista');
 
