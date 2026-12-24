@@ -15,6 +15,7 @@ import { devolverQuitada, textoVuelta } from "@/lib/fotos-revision-copia";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { hoyEn } from "@/lib/fecha-local";
 import type { ResAdm } from "./acciones-colas";
+import type { Retenida } from "@/lib/retencion-decidir";
 import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { LIC_CAMBIO, motivoLic, VISTO_LIC_SQL } from "@/lib/licencias-comun";
@@ -400,7 +401,7 @@ export async function novedadOcultar(id: string, post: string, ocultar: boolean,
 export async function videoOcultar(id: string, video: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (!/^\d{1,18}$/.test(String(video))) return no(E2("Ese video no existe.", "That video does not exist."));
-  let nombre: string | null = null, codigo = "otro";
+  let nombre: string | null = null, codigo = "otro", retenido = false;
   const res = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
     const v = (await c.query<{ status: string; uid: string }>(`select status, uploaded_by::text as uid from business_videos where id = $1::bigint and business_id = $2 for update`, [video, b.id])).rows[0];
     if (!v) return E2("Ese video no existe.", "That video does not exist.");
@@ -408,6 +409,9 @@ export async function videoOcultar(id: string, video: string, ocultar: boolean, 
     if (v.status !== (ocultar ? "aprobado" : "oculto")) return ocultar ? E2("Ese video ya no está aprobado.", "That video is no longer approved.") : E2("Ese video ya no está oculto.", "That video is no longer hidden.");
     if (ocultar) await c.query(`update business_videos set status = 'oculto', oculto_por = $2, oculto_at = now(), oculto_motivo = $3, motivo_codigo = $4 where id = $1::bigint`, [video, s.id, m.slice(0, 300), (codigo = codigoVideo(m))]);
     else {
+      // Su contenido está retenido (se supo después): no vuelve, y queda retenido él también.
+      retenido = !!(await c.query<{ r: boolean }>(`select video_retenido(id, array_remove(array[sha_origen, sha_mp4, sha_portada], null)) as r from business_videos where id = $1::bigint`, [video])).rows[0]?.r;
+      if (retenido) return E2("Ese video no se puede restaurar: quedó rechazado.", "That video can’t be restored: it was rejected.");
       if ((await c.query(`select 1 from business_videos where business_id = $1 and status = 'aprobado' limit 1`, [b.id])).rowCount) return E2("Ya tiene otro video aprobado. Oculta ese primero.", "It already has another approved video. Hide that one first.");
       await c.query(`update business_videos set status = 'aprobado', oculto_por = null, oculto_at = null, oculto_motivo = null, motivo_codigo = null, conciliar_desde = now() where id = $1::bigint`, [video]);
     }
@@ -415,9 +419,36 @@ export async function videoOcultar(id: string, video: string, ocultar: boolean, 
     nombre = b.name;
     return null;
   }, ocultar ? E2("Video oculto. El dueño ve el motivo en su panel.", "Video hidden. The owner sees the reason in their dashboard.") : E2("Restaurado. Vuelve a su página si el negocio está activo y es Pro.", "Restored. It’s back on their page if the business is active and Pro."));
+  if (retenido) { const L = await import("@/lib/retencion-decidir"); await L.despuesDeRetener(await L.retenerPorContenido(String(video))); listo(id); }
   if (!res.ok) return res;
   await (await import("@/lib/video-archivo")).conciliarYa(String(video));
   await (await import("@/lib/avisos")).avisarNegocio(id, ocultar ? "biz_video_oculto" : "biz_video_vuelve", ocultar ? { negocio: nombre ?? "", motivo: sinPunto(motivoParaDueno(codigo, motivo)) } : { negocio: nombre ?? "" }, { href: `/panel/${id}/pagina/fotos`, ref: ["business", id] }).catch(() => undefined);
+  return res;
+}
+
+/* Seguridad · S-47 · Retener por protección de menores un video que está en su página, oculto o en revisión (neg:retirar): lo mismo que desde Colas. La auditoría no
+   dice qué video ni por qué (queda en el caso del Admin). */
+export async function videoRetener(id: string, video: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (!/^\d{1,18}$/.test(String(video))) return no(E2("Ese video no existe.", "That video does not exist."));
+  const L = await import("@/lib/retencion-decidir");
+  let R: Retenida[] = [];
+  const res = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
+    const v = (await c.query<{ status: string; uid: string }>(`select status, uploaded_by::text as uid from business_videos where id = $1::bigint and business_id = $2`, [video, b.id])).rows[0];
+    if (!v) return E2("Ese video no existe.", "That video does not exist.");
+    if (await esSuPersona(c, s.id, v.uid)) return E2("Es tu video: lo decide otra persona del equipo.", "It’s your video: someone else on the team decides.");
+    if (!["aprobado", "oculto", "revision"].includes(v.status)) return E2("Ese video ya no está.", "That video is gone.");
+    await ponerAcceso(c, { equipo: s.id });
+    R = await L.retenerVideo(c, s.id, { video: String(video) });
+    if (!R.length) return E2("Ese video ya no está.", "That video is gone.");
+    await c.query(`select retencion_anotar_nota($1::uuid, $2::uuid, $3)`, [R[0]!.id, s.id, m]);
+    await auditar(c, { actor: s.id, action: "fotos.caso.abrir", targetKind: "media", targetId: null, city: b.city_id, after: null });
+    return null;
+  }, E2("Quitado y conservado aparte. Lo decide un Admin.", "Removed and kept separately. An Admin decides.")).catch((e): ResAdm => {
+    if (/almacenamiento|ECONN|timeout/i.test(String((e as Error)?.message ?? e))) return no(E2("El almacén no respondió. No cambió nada: prueba otra vez en un momento.", "The store did not respond. Nothing changed: try again in a moment."));
+    throw e;
+  });
+  if (res.ok) await L.despuesDeRetener(R);
   return res;
 }
 

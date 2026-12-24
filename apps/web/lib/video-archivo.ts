@@ -216,9 +216,12 @@ async function revisarAlmacen(hasta: number, ahora: number): Promise<number> {
     const urlDe = (k: string) => { const m = DE_CLAVE.exec(k); return m ? `/medios/v/${m[1]}.mp4` : null; };
     const filas = new Map((await db().query<{ url: string; id: string; se: boolean }>(`select v.url, min(v.id)::text as id, bool_or(video_se_ve(v.id)) as se from business_videos v where v.url = any ($1::text[]) group by v.url`,
       [[...new Set(viejos.map((x) => urlDe(x.clave)).filter(Boolean))]])).rows.map((x) => [x.url, x]));
+    // Lo que se conserva por protección de menores tiene su fila en media (lib/retencion-video.ts): está explicado.
+    const suyos = new Set((await db().query<{ url: string }>(`select url from media where owner_kind = 'video' and url = any ($1::text[])`, [[...new Set(viejos.flatMap((x) => [x.clave, urlDe(x.clave)]).filter(Boolean))]])).rows.map((x) => x.url));
     const sin: { k: string; b: number }[] = [], con: string[] = [];
     for (const x of viejos) {
       const f = filas.get(urlDe(x.clave) ?? "");
+      if (!f && (suyos.has(x.clave) || suyos.has(urlDe(x.clave) ?? ""))) { con.push(x.clave); continue; }
       if (!f) { sin.push({ k: x.clave, b: x.bytes }); continue; }
       con.push(x.clave);
       if (p.prefijo === "v/" && !f.se) {

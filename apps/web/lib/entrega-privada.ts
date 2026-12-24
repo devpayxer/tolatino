@@ -1,4 +1,6 @@
 import "server-only";
+import { open } from "node:fs/promises";
+import { Readable } from "node:stream";
 import { abrirObjeto, coincide, infoObjeto } from "./medios";
 
 /* 9t · Medios en flujo · Entregar un objeto PRIVADO del almacén (la foto de un mensaje, de una entrega, de una ayuda, de un destino privado, la que
@@ -75,4 +77,17 @@ export async function entregarPorPartes(req: Request, o: { clave: string; tipo: 
   const h: Record<string, string> = { ...base, "content-type": o.tipo };
   if (r === "todo") return new Response(a.cuerpo, { status: 200, headers: h });
   return new Response(a.cuerpo, { status: 206, headers: { ...h, "content-range": `bytes ${r.desde}-${r.hasta}/${i.bytes}` } });
+}
+/* Seguridad · S-47 · Un video conservado aparte: `abrir` lo deja descifrado y comprobado en la carpeta que se le da (null = no es el mismo: como si no estuviera).
+   Sale por partes y entero (sin Range: la pantalla lo baja completo). El archivo se borra del disco antes de contestar: queda solo abierto mientras sale. */
+export async function entregarAbiertoEnDisco(o: { tipo: string; abrir: (dir: string) => Promise<string | null> }, cabeceras: Record<string, string>, siFalta: () => Response, alEntregar: () => Promise<unknown>): Promise<Response> {
+  if (cabeceras["cache-control"] !== CACHE_PRIVADA) throw new Error("entregarAbiertoEnDisco: la caché de un objeto privado es «private, no-store»");
+  const { borrarCarpetaSubida, carpetaSubida } = await import("./video-negocio"), dir = await carpetaSubida();
+  try {
+    const ruta = await o.abrir(dir);
+    if (!ruta) return siFalta();
+    await alEntregar();
+    const fh = await open(ruta, "r");
+    return new Response(Readable.toWeb(fh.createReadStream({ highWaterMark: 256 << 10 })) as ReadableStream<Uint8Array>, { status: 200, headers: { "x-content-type-options": "nosniff", ...cabeceras, "content-type": o.tipo } });
+  } finally { await borrarCarpetaSubida(dir); }
 }

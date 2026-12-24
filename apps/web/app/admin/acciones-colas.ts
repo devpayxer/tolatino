@@ -9,6 +9,7 @@ import { casoSoloAdmin, colasVisibles } from "@/lib/admin-colas";
 import type { Cola } from "@/lib/colas";
 import { db, tx } from "@/lib/db";
 import { ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
+import type { Retenida } from "@/lib/retencion-decidir";
 import { fechaIso } from "@/lib/admin-alcohol-comun";
 import { avisar, avisarNegocio } from "@/lib/avisos";
 import { diaReal, LIC_CAMBIO, LIC_MOTIVO, LIC_SIN_FECHA, motivoLic, VISTO_LIC_SQL } from "@/lib/licencias-comun";
@@ -405,21 +406,23 @@ export async function retenerPorMenores(id: string, motivo: string): Promise<Res
     if (typeof q === "string") return q;
     const media = q.queue === "medios" && q.subject_kind === "media" ? uuidONulo(q.subject_id)
       : q.queue === "apel" && q.subject_kind === "appeal" ? uuidONulo((await c.query<{ m: string }>(`select target_id as m from appeals where id = $1::bigint and target_kind = 'media' and status = 'open'`, [q.subject_id])).rows[0]?.m ?? null) : null;
-    if (!media) return E2("Ese caso no es de una foto.", "That case is not about a photo.");
+    // Un video de presentación en revisión sigue el mismo camino (lib/retencion-video.ts).
+    const video = q.queue === "medios" && q.subject_kind === "business_video" ? q.subject_id : null;
+    if (!media && !video) return E2("Ese caso no es de una foto ni de un video.", "That case is not about a photo or a video.");
     const k = await partesDelCaso(c, s.id, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
     await ponerAcceso(c, { equipo: s.id });
-    const R = await L.retenerFoto(c, s.id, media);
-    if (!R.length) return E2("Esa foto ya no está.", "That photo is gone.");
-    await c.query(`select retencion_anotar_nota($1::uuid, $2::uuid, $3)`, [media, s.id, m]);
-    await cerrar(c, q, s, "quitar", E2("Quitada: no cumple las reglas de To'Latino.", "Removed: it breaks To'Latino’s rules."));
+    const R: Retenida[] = media ? await L.retenerFoto(c, s.id, media) : await L.retenerVideo(c, s.id, { video: video! });
+    if (!R.length) return media ? E2("Esa foto ya no está.", "That photo is gone.") : E2("Ese video ya no está.", "That video is gone.");
+    await c.query(`select retencion_anotar_nota($1::uuid, $2::uuid, $3)`, [media ?? R[0]!.id, s.id, m]);
+    await cerrar(c, q, s, "quitar", video ? E2("El video no cumple las reglas de To'Latino.", "The video breaks To'Latino’s rules.") : E2("Quitada: no cumple las reglas de To'Latino.", "Removed: it breaks To'Latino’s rules."));
     await auditar(c, { actor: s.id, action: "fotos.caso.abrir", targetKind: "media", targetId: null, city: q.city_id, after: null });
     return R;
   }).catch(ALMACEN(E2));
   if (typeof r === "string") return no(r);
   await L.despuesDeRetener(r);
   listo();
-  return { ok: true, mensaje: E2("Quitada y conservada aparte. La decide un Admin.", "Removed and kept separately. An Admin decides.") };
+  return { ok: true, mensaje: r[0]?.video ? E2("Quitado y conservado aparte. Lo decide un Admin.", "Removed and kept separately. An Admin decides.") : E2("Quitada y conservada aparte. La decide un Admin.", "Removed and kept separately. An Admin decides.") };
 }
 /* S-47 · El caso, solo para un Admin (la base lo vuelve a exigir): confirmar, o levantar con motivo diciendo si la foto está bien o rompe otra regla. */
 export async function decidirRetencion(id: string, accion: "confirmar" | "levantar", motivo: string, destino: string | null = null): Promise<ResAdm> {
@@ -437,6 +440,8 @@ export async function decidirRetencion(id: string, accion: "confirmar" | "levant
     if (q.queue !== "medios" || q.subject_kind !== "retencion_legal") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     const k = await partesDelCaso(c, s.id, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
+    await ponerAcceso(c, { equipo: s.id });
+    if (await esSuNegocio(c, s.id, ...(await L.negociosDelCaso(c, q.subject_id)))) return MIO(E2);
     const x = accion === "confirmar" ? await L.confirmarRetencion(c, s.id, q.subject_id) : await L.levantarRetencion(c, s.id, q.subject_id, m, destino as "bien" | "regla");
     if (!x) return E2("Este caso ya se decidió.", "This case has already been decided.");
     await cerrar(c, q, s, accion === "confirmar" ? "confirmada" : "levantada", m);
@@ -485,6 +490,13 @@ export async function decidirVideo(id: string, accion: "aprobar" | "rechazar", m
     negocio = v.business_id;
     video = q.subject_id;
     return "ok";
+  }).catch(async (e) => {
+    // S-47 · Ese contenido está retenido (la base no lo aprueba): queda rechazado y se contesta así.
+    const suyo = (await db().query<{ v: string }>(`select subject_id as v from queue_items where id = $1::bigint and subject_kind = 'business_video'`, [id])).rows[0]?.v;
+    const L = await import("@/lib/retencion-decidir"), R = suyo ? await L.videoQuedoRetenido(e, suyo) : false;
+    if (!R) throw e;
+    await L.despuesDeRetener(R);
+    return E2("Ese video no se puede aprobar: quedó rechazado.", "That video can’t be approved: it was rejected.");
   });
   if (r !== "ok") return no(r);
   const puesto = video ? await (await import("@/lib/video-archivo")).conciliarYa(video) : null;

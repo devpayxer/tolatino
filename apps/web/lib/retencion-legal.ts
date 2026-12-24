@@ -2,9 +2,10 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { cifrarAparte, descifrarAparte } from "./cifrado";
+import { join } from "node:path";
+import { cifrarAparte, cifrarAparteArchivo, descifrarAparte, descifrarAparteArchivo } from "./cifrado";
 import { db } from "./db";
-import { borrarCopiaAparte, copiaAparte, guardarCopiaAparte, leerObjeto, mediosListos } from "./medios";
+import { bajarAArchivo, borrarCopiaAparte, copiaAparte, guardarCopiaAparte, guardarCopiaAparteArchivo, leerObjeto, mediosListos } from "./medios";
 
 /* Seguridad · S-47 · Lo retenido por protección de menores se conserva aparte (1123, retencion_legal). La fila entra sola con el veredicto «rechazar ·
    menores» (disparador de photo_reviews); aquí se hace lo que la base no puede: su copia aparte (privado/legal/<id de la retención>.jpg) y los datos de la
@@ -40,6 +41,29 @@ export function abrirCopia(b: Buffer, id: string, sha: string | null): Buffer | 
   return d && sha && huella(d) === sha ? d : null;
 }
 
+/* Lo mismo con un video, por partes y en la carpeta `dir`: devuelve el archivo abierto y comprobado, o null. */
+export async function abrirCopiaEnDisco(id: string, sha: string | null, dir: string): Promise<string | null> {
+  const cifrada = join(dir, "aparte"), claro = join(dir, "claro");
+  return sha && (await bajarAArchivo(copiaAparte(id), cifrada)) && (await descifrarAparteArchivo(cifrada, id, claro)) === sha ? claro : null;
+}
+const enCarpeta = async <T>(f: (dir: string) => Promise<T>): Promise<T> => {
+  const { borrarCarpetaSubida, carpetaSubida } = await import("./video-negocio"), dir = await carpetaSubida();
+  try { return await f(dir); } finally { await borrarCarpetaSubida(dir); }
+};
+/* La copia aparte de un video, desde `archivo` o desde su sitio en el almacén, sin tenerlo nunca entero en memoria. Devuelve su huella; null: no está. */
+const LLAVE_VIDEO = /^(?:\/medios\/)?((?:privado\/)?v\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\.[0-9a-f]{16})?\.(?:mp4|jpg))$/;
+async function copiarVideoAparte(id: string, url: string, archivo?: string): Promise<string | null> {
+  const k = LLAVE_VIDEO.exec(url)?.[1];
+  return enCarpeta(async (dir) => {
+    let claro = archivo ?? null;
+    for (const l of claro || !k ? [] : k.startsWith("privado/") ? [k] : [`privado/${k}`, k]) if (await bajarAArchivo(l, join(dir, "original"))) { claro = join(dir, "original"); break; }
+    if (!claro) return null;
+    const sha = await cifrarAparteArchivo(claro, join(dir, "aparte"), id);
+    await guardarCopiaAparteArchivo(id, join(dir, "aparte"));
+    return sha;
+  });
+}
+
 /* Los datos de la cuenta, cifrados. «sin datos» si la cuenta ya se borró. */
 async function datosDe(c: Q, quien: string | null, id: string): Promise<Buffer> {
   const cifrar = (x: unknown) => cifrarAparte(Buffer.from(JSON.stringify(x)), `datos:${id}`);
@@ -53,16 +77,18 @@ async function datosDe(c: Q, quien: string | null, id: string): Promise<Buffer> 
 
 /* Completa la retención de una foto, si la tiene: su copia y los datos de la cuenta. En la transacción de quien la retuvo (o la del barrido). `datos`: los
    bytes, si quien llama ya los tiene. Con `exigir`, sin copia lanza (el equipo la quita de lo público después: sin copia no cambia nada). */
-export async function conservar(c: PoolClient, mediaId: string, o: { datos?: Buffer; exigir?: boolean } = {}): Promise<"hecha" | "pendiente" | "nada"> {
+export async function conservar(c: PoolClient, mediaId: string, o: { datos?: Buffer; archivo?: string; exigir?: boolean } = {}): Promise<"hecha" | "pendiente" | "nada"> {
   if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "retencion" });
   const r = (await c.query<{ id: string | null; copiada: boolean; con_datos: boolean; quien: string | null }>(
     `select id::text, copiada, con_datos, quien::text from retencion_por_hacer($1::uuid)`, [mediaId])).rows[0];
   if (!r?.id) return "nada";
   if (!r.con_datos) await c.query(`select retencion_anotar_datos($1::uuid, $2::bytea)`, [r.id, await datosDe(c, r.quien, r.id)]);
   if (r.copiada) return "hecha";
-  let datos = o.datos ?? null, falta = false;
+  let datos = o.datos ?? null, falta = false, deVideo: string | null = null;
   try {
-    if (!datos) {
+    const v = (await c.query<{ url: string }>(`select url from media where id = $1::uuid and owner_kind = 'video'`, [mediaId])).rows[0];
+    if (v) { deVideo = await copiarVideoAparte(r.id, v.url, o.archivo); falta = !deVideo; }
+    else if (!datos) {
       const m = (await c.query<{ url: string; rev: string | null }>(`select url, rev_llave as rev from media where id = $1::uuid`, [mediaId])).rows[0];
       const { llaveDeUrl } = await import("./fotos-privadas");
       const llaves = m ? [m.rev, llaveDeUrl(m.url)].filter((x): x is string => !!x) : [];
@@ -80,7 +106,7 @@ export async function conservar(c: PoolClient, mediaId: string, o: { datos?: Buf
     return "pendiente";
   }
   if (falta && o.exigir) throw new Error("almacenamiento 404: la foto no está");
-  await c.query(`select retencion_anotar_copia($1::uuid, $2::text)`, [r.id, datos ? huella(datos) : null]);
+  await c.query(`select retencion_anotar_copia($1::uuid, $2::text)`, [r.id, deVideo ?? (datos ? huella(datos) : null)]);
   return "hecha";
 }
 
@@ -108,11 +134,14 @@ export async function barrerRetenciones(): Promise<{ copiadas: number; publicas:
   for (const x of V) await B.uno(`publica ${++n}`, async () => { if (await (await import("./retencion-decidir")).sacarDeLoPublico(x.m)) out.publicas++; });
   const L = (await qAcceso<{ id: string }>(S, `select id::text from retencion_legal where estado = 'levantada' and copia_fuera_at is null order by levantada_at limit ${TANDA}`)).rows;
   for (const x of L) await B.uno(`levantada ${++n}`, async () => { await sacarCopiaLevantada(x.id); out.levantadas++; });
-  const C = (await qAcceso<{ id: string; sha: string | null }>(S, `select id::text, copia_sha256 as sha from retencion_legal
+  // Un video que se ve o espera y cuyo contenido está retenido (se supo su huella después): queda retenido también.
+  const W = (await qAcceso<{ id: string }>(S, `select id::text from videos_vivos_retenidos(${TANDA})`)).rows;
+  for (const x of W) await B.uno(`igual ${++n}`, async () => { const D = await import("./retencion-decidir"); await D.despuesDeRetener(await D.retenerPorContenido(x.id)); });
+  const C = (await qAcceso<{ id: string; sha: string | null; video: boolean }>(S, `select id::text, copia_sha256 as sha, owner_kind = 'video' as video from retencion_legal
       where estado <> 'levantada' and copiada_at is not null and (vista_at is null or vista_at < now() - interval '1 day' or falta_at is not null and vista_at < now() - interval '10 minutes')
       order by vista_at nulls first limit ${TANDA}`)).rows;
   for (const x of C) await B.uno(`vista ${++n}`, async () => {
-    const igual = abrirCopia(await leerObjeto(copiaAparte(x.id)).catch((e) => { if (/^almacenamiento 404\b/.test(String((e as Error)?.message ?? e))) return Buffer.alloc(0); throw e; }), x.id, x.sha) !== null;
+    const igual = x.video ? await enCarpeta(async (dir) => (await abrirCopiaEnDisco(x.id, x.sha, dir)) !== null) : abrirCopia(await leerObjeto(copiaAparte(x.id)).catch((e) => { if (/^almacenamiento 404\b/.test(String((e as Error)?.message ?? e))) return Buffer.alloc(0); throw e; }), x.id, x.sha) !== null;
     await txAcceso(S, (c) => c.query(`select retencion_anotar_vista($1::uuid, $2::boolean)`, [x.id, igual]));
     out.vistas++;
   });

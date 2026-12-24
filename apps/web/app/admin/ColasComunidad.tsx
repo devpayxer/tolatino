@@ -16,7 +16,7 @@ type EF = (es: string, en: string) => string;
 const ES: EF = (es) => es;
 const esEn = (E2: EF) => E2("", "x") === "x";
 type Acc = { l: string; v?: string; icon?: string; off?: boolean; onClick: () => void };
-type Ctx = { setConf: (c: Confirmar) => void; run: (f: () => Promise<ResAdm>, after?: (r: ResAdm) => void) => void; fuera: () => void; abrir: (h: string) => void; usuario: (id: string) => void; apelarDias: number; ahora: number; E2?: EF };
+type Ctx = { setConf: (c: Confirmar) => void; run: (f: () => Promise<ResAdm>, after?: (r: ResAdm) => void) => void; fuera: () => void; abrir: (h: string) => void; mirar: (id: string, tipo: "mp4" | "jpg") => Promise<ResAdm>; usuario: (id: string) => void; apelarDias: number; ahora: number; E2?: EF };
 const fecha = (d: string, en = false) => new Date(d).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", timeZone: "America/New_York" });
 const hace = (d: string, ahora: number, E2: EF = ES) => { const h = (ahora - new Date(d).getTime()) / 3_600_000; return h < 1 ? E2("hace un momento", "just now") : h < 24 ? E2(`hace ${Math.floor(h)} h`, `${Math.floor(h)} h ago`) : E2(`hace ${Math.floor(h / 24)} d`, `${Math.floor(h / 24)} d ago`); };
 export const PLANT_COM = (E2: EF): Record<"ocultar" | "queda" | "usr" | "levantar" | "mantener" | "foto", string[]> => ({
@@ -42,11 +42,14 @@ const sanciones = (admin: boolean, ninguna: boolean, E2: EF = ES) => { const en 
   ...(["adv", "mute7", "nopub", "susp14", ...(admin ? ["ban"] : [])] as Sancion[]).map((k) => ({ k, l: en ? `${SANCIONES[k].en} · ${SANCIONES[k].com.en}` : `${SANCIONES[k].es} · ${SANCIONES[k].com.es}` }))]; };
 
 /* Seguridad · S-47 · «Retener por protección de menores», para quien ya decide ese caso; confirma con motivo. */
-export const retenerAcc = (id: string, x: { setConf: (c: Confirmar) => void; E2?: EF }): Acc => {
+const retenerConf = (video: boolean, E2: EF, mandar: (m: string) => Promise<ResAdm>): Confirmar => ({ titulo: E2("Retener por protección de menores", "Hold for child protection"),
+  sub: video ? E2("El video se quita de todas partes, se conserva aparte y pasa a un Admin. Tú ya no lo verás. El dueño recibe el aviso de cualquier video que no cumple las reglas.", "The video is removed everywhere, kept separately and handed to an Admin. You will no longer see it. The owner gets the same notice as for any video that breaks the rules.")
+    : E2("La foto se quita de todas partes, se conserva aparte y pasa a un Admin. Tú ya no la verás. Quien la subió recibe el aviso de cualquier foto rechazada.", "The photo is removed everywhere, kept separately and handed to an Admin. You will no longer see it. The uploader gets the same notice as for any rejected photo."),
+  peligro: true, cta: E2("Retener", "Hold"), plantillas: [E2("Protección de menores", "Child protection")], nota: "interna", hacer: (m) => mandar(m) });
+export const retenerVideoConf = (mandar: (m: string) => Promise<ResAdm>, E2: EF = ES): Confirmar => retenerConf(true, E2, mandar);
+export const retenerAcc = (id: string, x: { setConf: (c: Confirmar) => void; E2?: EF; video?: boolean }): Acc => {
   const E2 = x.E2 ?? ES;
-  return { l: E2("Retener por protección de menores", "Hold for child protection"), v: "danger", icon: "shield", onClick: () => x.setConf({ titulo: E2("Retener por protección de menores", "Hold for child protection"),
-    sub: E2("La foto se quita de todas partes, se conserva aparte y pasa a un Admin. Tú ya no la verás. Quien la subió recibe el aviso de cualquier foto rechazada.", "The photo is removed everywhere, kept separately and handed to an Admin. You will no longer see it. The uploader gets the same notice as for any rejected photo."),
-    peligro: true, cta: E2("Retener", "Hold"), plantillas: [E2("Protección de menores", "Child protection")], nota: "interna", hacer: (m) => retenerPorMenores(id, m) }) };
+  return { l: E2("Retener por protección de menores", "Hold for child protection"), v: "danger", icon: "shield", onClick: () => x.setConf(retenerConf(!!x.video, E2, (m) => retenerPorMenores(id, m))) };
 };
 
 export function tituloComunidad(k: Caso, E2: EF = ES): string | null {
@@ -126,23 +129,28 @@ export function cuerpoComunidad(k: Caso, x: Ctx): { bloques: Bloque[]; acts: Acc
   if (k.queue === "medios" && "legal" in k) {
     const l = k.legal;
     if (!l) return { bloques: [{ type: "empty", icon: "lock", t: E2("Ese caso no está", "That case is not here"), s: E2("Solo lo ve un Admin.", "Only an Admin can see it.") }], acts: [] };
+    const vid = l.tipo !== "foto";
     B.push({ type: "kv", cols: 2, items: [
       { k: E2("ESTADO", "STATUS"), v: l.estado === "sin_confirmar" ? E2("Sin confirmar", "Unconfirmed") : l.estado === "confirmada" ? E2("Confirmada", "Confirmed") : E2("Levantada", "Lifted") },
-      { k: E2("LA RETUVO", "HELD BY"), v: l.origen === "modelo" ? E2("El modelo", "The model") : E2("Una persona del equipo", "A team member") },
-      { k: E2("DESDE", "SINCE"), v: `${fecha(l.puesta, en)} · ${hace(l.puesta, x.ahora, E2)}` }, { k: E2("CUENTAS QUE LA SUBIERON", "ACCOUNTS THAT UPLOADED IT"), v: String(l.cuentas) },
+      { k: vid ? E2("LO RETUVO", "HELD BY") : E2("LA RETUVO", "HELD BY"), v: l.origen === "modelo" ? E2("El modelo", "The model") : E2("Una persona del equipo", "A team member") },
+      { k: E2("DESDE", "SINCE"), v: `${fecha(l.puesta, en)} · ${hace(l.puesta, x.ahora, E2)}` }, { k: vid ? E2("CUENTAS QUE LO SUBIERON", "ACCOUNTS THAT UPLOADED IT") : E2("CUENTAS QUE LA SUBIERON", "ACCOUNTS THAT UPLOADED IT"), v: String(l.cuentas) },
       { k: E2("COPIA APARTE", "SEPARATE COPY"), v: l.sinArchivo ? E2("Sin archivo", "No file") : l.copiada ? E2("Guardada", "Saved") : E2("Pendiente", "Pending"), fg: l.copiada ? undefined : "var(--tl-danger)" },
       { k: E2("DATOS DE LA CUENTA", "ACCOUNT DATA"), v: l.datos ? E2("Guardados, cifrados", "Saved, encrypted") : l.estado === "levantada" ? E2("Borrados", "Deleted") : E2("Pendientes", "Pending") }] });
-    if (l.subio) { const subio = l.subio; B.push({ type: "rows", items: [{ icon: "users", t: l.quien ?? E2("Cuenta borrada", "Deleted account"), s: E2("Quien la subió · ver su 360°", "Uploader · see their 360°"), chev: true, onClick: () => x.usuario(subio) }] }); }
-    if (l.nota) B.push({ type: "kv", cols: 1, items: [{ k: E2("POR QUÉ LA RETUVO", "WHY IT WAS HELD"), v: l.nota }] });
+    if (l.subio) { const subio = l.subio; B.push({ type: "rows", items: [{ icon: "users", t: l.quien ?? E2("Cuenta borrada", "Deleted account"), s: vid ? E2("Quien lo subió · ver su 360°", "Uploader · see their 360°") : E2("Quien la subió · ver su 360°", "Uploader · see their 360°"), chev: true, onClick: () => x.usuario(subio) }] }); }
+    if (l.nota) B.push({ type: "kv", cols: 1, items: [{ k: vid ? E2("POR QUÉ LO RETUVO", "WHY IT WAS HELD") : E2("POR QUÉ LA RETUVO", "WHY IT WAS HELD"), v: l.nota }] });
     for (const a of l.apelaciones) B.push({ type: "kv", cols: 1, items: [{ k: `${E2("APELACIÓN", "APPEAL")} ${a.numero}`, v: a.texto }] });
-    B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Nadie más la ve. Ábrela solo si hace falta para decidir: cada vez queda en la auditoría.", "No one else can see it. Open it only if you need to in order to decide: every view is logged.") });
+    B.push({ type: "note", tone: "warn", icon: "lock", t: vid ? E2("Nadie más lo ve. Ábrelo solo si hace falta para decidir: cada vez queda en la auditoría.", "No one else can see it. Open it only if you need to in order to decide: every view is logged.") : E2("Nadie más la ve. Ábrela solo si hace falta para decidir: cada vez queda en la auditoría.", "No one else can see it. Open it only if you need to in order to decide: every view is logged.") });
     if (l.estado === "levantada" || k.status !== "open" || k.suyoP) return { bloques: B, acts: [] };
+    // Un video se baja entero y se mira en este caso; lo guardado al lado (otra copia suya), igual y con su propio renglón.
+    const mirar = (id: string, tipo: "mp4" | "jpg", l1: string): Acc => ({ l: l1, icon: "lock", onClick: () => x.run(() => x.mirar(id, tipo)) });
     return { bloques: B, acts: [
-      ...(l.copiada ? [{ l: E2("Abrir la foto", "Open the photo"), icon: "lock", onClick: () => x.setConf({ titulo: E2("¿Abrir la foto retenida?", "Open the held photo?"), sub: E2("Queda en la auditoría con tu nombre.", "It is logged with your name."), cta: E2("Abrir", "Open"), plantillas: [E2("Para decidir el caso", "To decide the case")], nota: "interna",
-        hacer: async () => { x.abrir(`/api/medios/legal/${l.id}`); return { ok: true as const }; } }) }] : []),
+      ...(l.tipo !== "foto" ? [...(l.copiada ? [mirar(l.id, l.tipo, l.tipo === "mp4" ? E2("Abrir el video", "Open the video") : E2("Abrir su portada", "Open its cover"))] : []),
+        ...l.otras.flatMap((o, i) => (o.tipo === "foto" ? [] : [mirar(o.id, o.tipo, o.tipo === "mp4" ? E2(`Abrir otra copia · ${i + 1}`, `Open another copy · ${i + 1}`) : E2(`Abrir otra portada · ${i + 1}`, `Open another cover · ${i + 1}`))]))]
+        : l.copiada ? [{ l: E2("Abrir la foto", "Open the photo"), icon: "lock", onClick: () => x.setConf({ titulo: E2("¿Abrir la foto retenida?", "Open the held photo?"), sub: E2("Queda en la auditoría con tu nombre.", "It is logged with your name."), cta: E2("Abrir", "Open"), plantillas: [E2("Para decidir el caso", "To decide the case")], nota: "interna",
+        hacer: async () => { x.abrir(`/api/medios/legal/${l.id}`); return { ok: true as const }; } }) } as Acc] : []),
       { l: E2("Confirmar", "Confirm"), v: "danger", icon: "shield", onClick: () => x.setConf({ titulo: E2("Confirmar la retención", "Confirm the hold"), sub: E2("Se conserva aparte, sin plazo, y no vuelve a publicarse. No se puede deshacer desde aquí.", "It is kept separately with no end date and is never published again. It can’t be undone from here."), peligro: true, cta: E2("Confirmar", "Confirm"), plantillas: [E2("Protección de menores", "Child protection")], nota: "interna", hacer: (m) => decidirRetencion(k.id, "confirmar", m) }) },
-      { l: E2("Levantar", "Lift"), icon: "check", onClick: () => x.setConf({ titulo: E2("¿Por qué se levanta?", "Why is it lifted?"), sub: E2("Solo si fue un error. Se borran su copia y los datos guardados.", "Only if it was a mistake. Its copy and the saved data are deleted."), cta: E2("Levantar", "Lift"), plantillas: [E2("Fue un error del modelo", "The model made a mistake"), E2("Se retuvo por error", "It was held by mistake")],
-        elegir: { label: E2("LA FOTO", "THE PHOTO"), items: [{ k: "bien", l: E2("Está bien: puede publicarse", "It’s fine: it can be published") }, { k: "regla", l: E2("Rompe otra regla: sigue quitada", "It breaks another rule: it stays removed") }] }, nota: "interna", hacer: (m, e) => decidirRetencion(k.id, "levantar", m, e ?? null) }) },
+      { l: E2("Levantar", "Lift"), icon: "check", onClick: () => x.setConf({ titulo: E2("¿Por qué se levanta?", "Why is it lifted?"), sub: vid ? E2("Solo si fue un error. Se borran su copia aparte y los datos guardados. Si está bien, vuelve a la cola de revisión: no se publica solo.", "Only if it was a mistake. Its separate copy and the saved data are deleted. If it’s fine, it goes back to the review queue: it isn’t published on its own.") : E2("Solo si fue un error. Se borran su copia y los datos guardados.", "Only if it was a mistake. Its copy and the saved data are deleted."), cta: E2("Levantar", "Lift"), plantillas: [E2("Fue un error del modelo", "The model made a mistake"), E2("Se retuvo por error", "It was held by mistake")],
+        elegir: vid ? { label: E2("EL VIDEO", "THE VIDEO"), items: [{ k: "bien", l: E2("Está bien: vuelve a revisión", "It’s fine: back to review") }, { k: "regla", l: E2("Rompe otra regla: sigue quitado", "It breaks another rule: it stays removed") }] } : { label: E2("LA FOTO", "THE PHOTO"), items: [{ k: "bien", l: E2("Está bien: puede publicarse", "It’s fine: it can be published") }, { k: "regla", l: E2("Rompe otra regla: sigue quitada", "It breaks another rule: it stays removed") }] }, nota: "interna", hacer: (m, e) => decidirRetencion(k.id, "levantar", m, e ?? null) }) },
     ] };
   }
   // 9t · La foto de un mensaje (privada): la ves porque este caso está abierto (queda en la auditoría). La otra parte no la ve hasta decidir.

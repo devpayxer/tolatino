@@ -5,9 +5,10 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'retenidoSeConserva', L = 'apps/web/lib', API = 'apps/web/app/api';
 const M = 'packages/db/migrations/1123_retencion_legal.sql', RL = `${L}/retencion-legal.ts`, RD = `${L}/retencion-decidir.ts`, FR = `${L}/fotos-revision.ts`, FC = `${L}/fotos-revision-copia.ts`, MED = `${L}/medios.ts`, AP = `${L}/apelaciones.ts`, LEG = `${API}/medios/legal/[id]/route.ts`,
   ACC = 'apps/web/app/admin/acciones-colas.ts', RESP = 'infra/comun/respaldos/respaldar.sh';
+const MV = 'packages/db/migrations/1129_video_retenido.sql', RV = `${L}/retencion-video.ts`, SUB = `${API}/negocio/video/route.ts`, AN = 'apps/web/app/admin/acciones-negocios.ts';
 const casos = [
   [G, M, "when (new.decision = 'rechazar' and new.motivo = 'menores')", "when (new.decision = 'rechazar' and new.motivo = 'otro')", 'la retención no entra sola'],
-  [G, M, "if tg_op = 'DELETE' then raise exception", "if false then raise exception", 'la tabla se puede borrar'],
+  [G, MV, "if tg_op = 'DELETE' then raise exception", "if false then raise exception", 'la tabla se puede borrar'],
   [G, M, "perform retencion_exigir_admin(p_staff, 'retencion_levantar');", '', 'levanta cualquiera del equipo'],
   [G, M, "levantada_motivo = p_motivo, datos_cifrados = null", 'levantada_motivo = p_motivo', 'levantar deja los datos'],
   [G, M, 'create trigger media_retenida_no_vuelve_u before update on media', 'create trigger media_zz before update of w on media', 'media sin su respaldo'],
@@ -107,6 +108,31 @@ const casos = [
   ...[`${API}/negocio/video/route.ts`, `${L}/repartidor-papeles.ts`, `${L}/alcohol-ramp.ts`].map((x) => [G, x, 'rechazoPorHuella({', 'otra({', `${x.split('/').slice(-2)[0]} sin su huella`]),
   ...['acciones-colas', 'acciones-confianza', 'acciones-negocios'].map((x) => [G, `apps/web/app/admin/${x}.ts`, '.quedoRetenida(', '.otra(', `${x}: un error en vez de un rechazo`]),
   [G, `${L}/moderacion.ts`, '.quedoRetenida(', '.otra(', 'moderacion: un error en vez de un rechazo'],
+  // Los videos (1129).
+  [G, MV, "when (new.status in ('revision', 'aprobado', 'oculto')) execute", 'when (false) execute', 'un video nuevo con ese contenido entra'],
+  [G, MV, 'or (new.publico_at is not null and old.publico_at is null)', '', 'se puede publicar'],
+  [G, MV, 'if video_retenido(new.id, h) then raise exception', 'if false then raise exception', 'la base lo deja volver'],
+  [G, MV, "r.huellas @> array[p_sha]", 'false', 'vale una sola huella'],
+  [G, MV, 'where x is not null order by x loop', 'where x is not null loop', 'los candados sin orden'],
+  [G, MV, "status = 'removed' and private and uploaded_by is null", 'private', 'su fila lleva a quien lo subió'],
+  [G, RV, "await candadosVideo(c, H);\n  for", 'for', 'retener sin los candados'],
+  [G, RV, 'for (const a of lado) await retenerArchivo(c, a, { ...comun, exigir: true });', '', 'lo guardado al lado no se conserva'],
+  [G, RV, 'exigir: hay }', 'exigir: false }', 'retener sin exigir la copia'],
+  [G, RV, ' or v.sha_portada = any ($1::text[])', '', 'la portada no cuenta'],
+  [G, RV, 'await conservar(c, id, { archivo: o.archivo, exigir: o.exigir });', '', 'sin su copia aparte'],
+  [G, RV, "motivo_codigo = 'reglas'", "motivo_codigo = 'menores'", 'el video dice el motivo'],
+  [G, RV, "set status = 'revision', reject_reason = null", "set status = 'aprobado', reject_reason = null", 'al levantarlo se publica'],
+  [G, RL, 'await cifrarAparteArchivo(claro, join(dir, "aparte"), id)', 'id', 'la copia del video sin cifrar'],
+  [G, RL, '=== sha ? claro : null', '? claro : null', 'se abre sin mirar su huella'],
+  [G, MED, 'if (esCopiaAparte(clave)) throw new Error("almacenamiento: lo conservado aparte no se escribe por aquí");', '', 'guardarArchivo escribe encima'],
+  [G, RD, 'if (!(await sacarVideoRetenido(x.id))) return false;', '', 'se anota fuera sin salir'],
+  [G, LEG, 'if (await esSuNegocio(db(), s.id, ...r.negocios)) return no();', '', 'abre el de su negocio'],
+  [G, `${L}/entrega-privada.ts`, 'if (!ruta) return siFalta();\n    await alEntregar();', 'if (!ruta) return siFalta();', 'verlo no queda en la auditoría'],
+  [G, SUB, 'if (antes) return await noEntra(antes);', '', 'la subida no mira sus huellas'],
+  [G, SUB, 'await candadosVideo(c, huellas);', '', 'la subida no espera a quien retiene'],
+  [G, ACC, 'await L.videoQuedoRetenido(e, suyo)', 'false', 'aprobarlo da un error'],
+  [G, ACC, 'if (await esSuNegocio(c, s.id, ...(await L.negociosDelCaso(c, q.subject_id)))) return MIO(E2);', '', 'decide el de su negocio'],
+  [G, AN, 'action: "fotos.caso.abrir", targetKind: "media", targetId: null, city: b.city_id, after: null', 'action: "fotos.caso.abrir", targetKind: "media", targetId: video, city: b.city_id, after: null', 'la auditoría dice qué video'],
   ['rlsTablasDelicadas', M, "or (select acceso_es_admin()))\n  with check", "or (select acceso_ve_todo()))\n  with check", 'la lee todo el equipo'],
 ];
 let bien = 0, total = 0;
@@ -118,7 +144,7 @@ const correr = (g, f) => {
   return [!!l, l ?? nuevas[0] ?? ''];
 };
 // Los que la regla dice en otro archivo que el cambiado (el que manda la regla).
-const EN = { [RD]: [LEG], 'guardianes/run.mjs': [`${API}/negocio/video/route.ts`], 'infra/comun/respaldos/abrir-conservado.mjs': [`${L}/cifrado.ts`], [RESP]: ['infra/comun/respaldos/restaurar-prueba.sh'] };
+const EN = { [MV]: [M], [RD]: [LEG], 'guardianes/run.mjs': [`${API}/negocio/video/route.ts`], 'infra/comun/respaldos/abrir-conservado.mjs': [`${L}/cifrado.ts`], [RESP]: ['infra/comun/respaldos/restaurar-prueba.sh'] };
 const NOMBRA = (x, f) => [f, ...(EN[f] ?? [])].some((y) => x.includes(y));
 for (const g of new Set(casos.map((x) => x[0]))) ANTES.set(g, new Set(lineas(g)));
 for (const [g, f, a, b, que] of casos) {

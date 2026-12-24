@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, createHmac } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { open, stat } from "node:fs/promises";
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { pipeline } from "node:stream/promises";
@@ -50,6 +50,13 @@ export const copiaAparte = (id: string) => {
 };
 export async function guardarCopiaAparte(id: string, cuerpo: Buffer) { await pedir("PUT", copiaAparte(id), cuerpo, "image/jpeg"); }
 export async function borrarCopiaAparte(id: string) { await pedir("DELETE", copiaAparte(id)); }
+/* Lo mismo desde un archivo del disco (ya cifrado), por partes: la copia aparte de un video. */
+export async function guardarCopiaAparteArchivo(id: string, ruta: string) {
+  const s = await shaArchivo(ruta), { u, headers } = firmar("PUT", copiaAparte(id), s, "image/jpeg"), r = await enviarArchivo(u, { metodo: "PUT", ruta, bytes: (await stat(ruta)).size, headers, ms: 300_000 });
+  const st = r.statusCode ?? 0, texto = await textoConTope(r, 4096);
+  if (st < 200 || st >= 300) throw new Error(`almacenamiento ${st}: ${texto.slice(0, 200)}`);
+}
+async function shaArchivo(ruta: string): Promise<string> { const x = createHash("sha256"); for await (const c of createReadStream(ruta, { highWaterMark: 1 << 20 })) x.update(c as Buffer); return x.digest("hex"); }
 /* HEAD de un objeto: ¿sigue ahí? (Fotos a la medida: después de guardar las variantes se confirma que la maestra no se borró mientras tanto
    —la purga de una cuenta—; si se borró, las variantes recién guardadas también salen). 404 → false; otro error, se lanza. */
 export async function existeObjeto(clave: string): Promise<boolean> {
@@ -187,12 +194,24 @@ export async function shaObjeto(clave: string): Promise<string | null> {
   return x.digest("hex");
 }
 
+/* Un objeto a un archivo del disco, por partes, con su sha256 calculado al pasar; null si no está. Si llegó cortado, se lanza. */
+export async function bajarAArchivo(clave: string, ruta: string): Promise<{ bytes: number; sha256: string } | null> {
+  const a = await abrirObjeto(clave);
+  if (!a || a.estado !== 200) return null;
+  const x = createHash("sha256"), lector = a.cuerpo.getReader(), fh = await open(ruta, "w", 0o600);
+  let n = 0;
+  try { for (;;) { const { done, value } = await lector.read(); if (done) break; x.update(value); await fh.writeFile(value); n += value.byteLength; } }
+  catch (e) { void lector.cancel().catch(() => undefined); throw e; } finally { await fh.close(); }
+  if (a.largo !== null && n !== a.largo) throw new Error("almacenamiento: el objeto llegó cortado");
+  return { bytes: n, sha256: x.digest("hex") };
+}
+
 /* 9t · Medios en flujo · PUT de un ARCHIVO del disco sin cargarlo en memoria (el video procesado: hasta decenas de MB). El sha256 que firma la
    petición sale de una pasada por partes (o del que ya se calculó al escribirlo); el cuerpo va por partes con su content-length. */
 export async function guardarArchivo(clave: string, ruta: string, tipo: string, sha256?: string) {
+  if (esCopiaAparte(clave)) throw new Error("almacenamiento: lo conservado aparte no se escribe por aquí");
   const bytes = (await stat(ruta)).size;
-  let hp = sha256;
-  if (!hp) { const x = createHash("sha256"); for await (const c of createReadStream(ruta, { highWaterMark: 1 << 20 })) x.update(c as Buffer); hp = x.digest("hex"); }
+  const hp = sha256 || (await shaArchivo(ruta));
   const { u, headers } = firmar("PUT", clave, hp, tipo);
   const r = await enviarArchivo(u, { metodo: "PUT", ruta, bytes, headers, ms: 300_000 });
   const st = r.statusCode ?? 0, texto = await textoConTope(r, 4096);

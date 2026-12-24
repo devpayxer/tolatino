@@ -134,8 +134,11 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
   const actsRef = useRef<{ l: string; v?: string; off?: boolean; onClick: () => void }[]>([]);
   const [pend, start] = useTransition();
   // 7g · El copiloto en una ayuda escalada (cola «sop»): el borrador va al mensaje de «Resolver con un mensaje»; nada se envía solo.
+  // S-47 · Lo que un Admin abrió de un caso retenido: se baja entero y se mira aquí; al salir del caso se suelta.
+  const [abierto, setAbierto] = useState<{ caso: string; src: string; tipo: "mp4" | "jpg" } | null>(null);
+  useEffect(() => () => { if (abierto) URL.revokeObjectURL(abierto.src); }, [abierto]);
   const [cop, setCop] = useState<(Extract<BorradorCopiloto, { ok: true }> & { caso: string }) | null>(null), [copBusy, setCopBusy] = useState(false);
-  useEffect(() => { setConf(null); setChecks({}); setCop(null); setCopBusy(false); }, [caso?.id]);
+  useEffect(() => { setConf(null); setChecks({}); setCop(null); setCopBusy(false); setAbierto(null); }, [caso?.id]);
   const sugerir = (id: string) => { setCopBusy(true); copilotoSugerir({ cola: id }).then((r) => {
     setCopBusy(false);
     if (!r.ok) { setToast(r.msg); if (r.apagado) refrescar(router); return; }
@@ -356,7 +359,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     if (k.queue === "medios" && "video" in k && n) {
       // C-001 · Video de presentación: se mira entero (con controles) antes de decidir.
       extra = k.video ? (
-        <div style={{ position: "relative", height: 300, borderRadius: 18, overflow: "hidden", background: "var(--tl-ink)" }}>
+        <div style={{ position: "relative", height: 300, flexShrink: 0, borderRadius: 18, overflow: "hidden", background: "var(--tl-ink)" }}>
           <video src={k.video.src} poster={k.video.poster} controls playsInline preload="metadata" data-video-caso style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
           <span style={{ position: "absolute", left: 10, top: 10, padding: "4px 8px", borderRadius: 7, background: "rgba(11,14,18,.75)", color: "var(--tl-white)", font: "800 9.5px 'JetBrains Mono',monospace", letterSpacing: ".1em" }}>{`VIDEO · ${Math.round(k.video.segundos)} S`}</span>
         </div>) : null;
@@ -365,6 +368,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       acts = k.video?.status === "revision" ? [
         { l: E2("Aprobar video", "Approve video"), v: "action", icon: "check", onClick: () => run(() => decidirVideo(k.id, "aprobar", ""), () => ir({ caso: null })) },
         { l: E2("No aprobar", "Do not approve"), v: "danger", icon: "close", onClick: () => setConf({ titulo: E2("¿Por qué no se aprueba?", "Why is it not approved?"), plantillas: P.video, peligro: true, nota: "persona", hacer: (m) => decidirVideo(k.id, "rechazar", m) }) },
+        retenerAcc(k.id, { setConf, E2, video: true }),
       ] : [];
     }
     if (k.queue === "medios" && "foto" in k && n) {
@@ -712,8 +716,18 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
         sub: E2("Queda en la auditoría. Para sancionar, abre el 360° del repartidor.", "It stays in the audit log. To sanction, open the driver's 360°."), nota: "interna", hacer: (m) => dlvResolver(i.id, m) }) }] : [];
     }
     // 5d · Casos de la Comunidad (rep de publicaciones y comentarios, repUsr, apel y fotos de la Comunidad): ./ColasComunidad.tsx.
-    const com = cuerpoComunidad(k, { setConf, run, fuera: () => ir({ caso: null }), abrir: (h) => window.open(h, "_blank", "noopener"), usuario: (id) => router.push(`/admin/usuarios/${id}`), apelarDias, ahora, E2 });
+    const com = cuerpoComunidad(k, { setConf, run, fuera: () => ir({ caso: null }), abrir: (h) => window.open(h, "_blank", "noopener"), mirar: async (id, tipo) => {
+      const r = await fetch(`/api/medios/legal/${id}`, { cache: "no-store" }).catch(() => null), b = r?.ok ? await r.blob().catch(() => null) : null;
+      if (!b) return { ok: false, mensaje: E2("No se pudo abrir. Prueba otra vez en un momento.", "It couldn’t be opened. Try again in a moment.") };
+      setAbierto({ caso: k.id, src: URL.createObjectURL(b), tipo });
+      return { ok: true, mensaje: E2("Abierto. Quedó en la auditoría.", "Opened. It's in the audit log.") };
+    }, usuario: (id) => router.push(`/admin/usuarios/${id}`), apelarDias, ahora, E2 });
     if (com) { cuerpoB.push(...com.bloques); acts = com.acts; extra = null; }
+    if ("legal" in k && k.legal && abierto?.caso === k.id) extra = (
+      <div style={{ position: "relative", height: 300, flexShrink: 0, borderRadius: 18, overflow: "hidden", background: "var(--tl-ink)" }}>
+        {abierto.tipo === "mp4" ? <video src={abierto.src} controls playsInline preload="metadata" data-video-retenido style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+          : <div data-imagen-retenida style={{ width: "100%", height: "100%", backgroundImage: fotoFondo(abierto.src), backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" }} />}
+      </div>);
     // 6a · Eventos a revisar (k.queue === "evt"): ./ColasEventos.tsx.
     const evt = cuerpoEventos(k, { setConf, abrir: (h) => (h.startsWith("/admin/") ? router.push(h) : window.open(h, "_blank", "noopener")), negocio: (id) => router.push(`/admin/negocios/${id}`), E2 });
     if (evt) { cuerpoB.push(...evt.bloques); acts = evt.acts; extra = null; }

@@ -21,6 +21,7 @@ export function codigoVideo(motivo: string): CodigoVideo {
 /* Lo que lee el dueño (su panel y su aviso). */
 export function motivoParaDueno(codigo: string | null, motivo: string | null): Bi {
   if (codigo && GRAVES.includes(codigo)) return MOTIVO_TEXTO.reglas;
+  if (motivo === MOTIVO_TEXTO.reglas.es) return MOTIVO_TEXTO.reglas;
   const m = (motivo ?? "").trim(), p = MOTIVOS_VIDEO.find((x) => x.es === m || x.en === m);
   return p ? { es: p.es, en: p.en } : { es: m, en: m };
 }

@@ -4,9 +4,11 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'loOcultoNoQuedaAbierto', L = 'apps/web/lib';
 const M = 'packages/db/migrations/1127_archivo_en_uso.sql', A = `${L}/archivo-publico.ts`, H = `${L}/almacen-huerfanas.ts`, RU = 'apps/web/app/api/medios/fuera/[clave]/route.ts', NP = 'infra/pruebas/nginx-pruebas.conf', NQ = 'infra/produccion/nginx-produccion.conf';
+// La última definición de archivo_se_ve.
+const MV = 'packages/db/migrations/1129_video_retenido.sql';
 const casos = [
-  [G, M, "when 'category', 'dm',", "when 'dm',", 'un tipo de dueño sin su regla'],
-  [G, M, "select i.status = 'live' and i.removed_at is null and", 'select', 'un artículo escondido cuenta como visible'],
+  [G, MV, "when 'category', 'dm',", "when 'dm',", 'un tipo de dueño sin su regla'],
+  [G, MV, "select i.status = 'live' and i.removed_at is null and", 'select', 'un artículo escondido cuenta como visible'],
   [G, M, "b.status in ('active', 'temp_closed', 'draft')", "b.status in ('active', 'temp_closed', 'draft', 'suspended')", 'un negocio suspendido cuenta como visible'],
   [G, M, "if m.rev_llave is not null then return 'no_tocar'; end if;", '', 'mira lo que es de la revisión'],
   [G, M, "if retencion_viva(m.id) or retencion_espera(m.id) then return 'no_tocar'; end if;", '', 'mira lo retenido'],
@@ -59,7 +61,7 @@ for (const [g, f, a, b, que] of casos) {
   const orig = fs.readFileSync(ruta, 'utf8');
   if (!orig.includes(a)) { console.log(`  ✗ no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
   fs.writeFileSync(ruta, orig.replace(a, () => b));
-  let l; try { l = lineas().filter((x) => !ANTES.has(x) && x.includes(f)); } finally { fs.writeFileSync(ruta, orig); }
+  let l; try { l = lineas().filter((x) => !ANTES.has(x) && x.includes(f === MV ? M : f)); } finally { fs.writeFileSync(ruta, orig); }
   if (l.length) bien++;
   console.log(`  ${l.length ? '✓' : '✗'} ${g} al revés (${f.split('/').pop()}: ${que})${l[0] ? ' → ' + l[0].trim().slice(0, 150) : ''}`);
 }

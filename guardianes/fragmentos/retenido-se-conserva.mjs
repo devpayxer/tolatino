@@ -8,8 +8,10 @@
 //   - Quien la subió lee el mismo texto que en cualquier foto rechazada; su apelación se recibe como las demás y espera el caso del Admin.
 //   - Toda subida de una foto pasa por su huella; quien publica o aprueba contesta un rechazo, nunca un error.
 //   - Retener lee los bytes antes de esperar a la purga de la cuenta. La copia y los datos van cifrados con su propia llave y versión.
+//   - Un video de presentación, igual (lib/retencion-video.ts, 1129): se retienen todas las filas con cualquiera de sus huellas y lo guardado al lado, con su copia
+//     antes de confirmar y siempre por partes; la base no lo deja volver; al levantarlo vuelve a revisión; resubirlo contesta lo de un archivo cualquiera.
 //   - El respaldo la guarda tal cual (ya cifrada), sin caducidad, comparada por tamaño y huella; cada día se abre una.
-// Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesRetenido.cjs. Prueba: retenido-se-conserva.
+// Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesRetenido.cjs. Pruebas: retenido-se-conserva y video-retenido.
 const G = "retenidoSeConserva";
 export const NOMBRE = G;
 
@@ -42,7 +44,7 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
     const crudo = readFileSync(f, "utf8");
     if (!/CopiaAparte|copiaAparte|privado\/legal/.test(crudo)) continue;
     const t = sinComent(f);
-    if (/\b(?:guardarCopiaAparte|borrarCopiaAparte)\b/.test(t) && f !== med && f !== RL) no(f, "la copia aparte la escribe y la saca solo lib/retencion-legal.ts");
+    if (/\b(?:guardarCopiaAparte\w*|borrarCopiaAparte)\b/.test(t) && f !== med && f !== RL) no(f, "la copia aparte la escribe y la saca solo lib/retencion-legal.ts");
     if (/\bcopiaAparte\(/.test(t) && ![med, RD, RL, RUTA].includes(f)) no(f, "la llave de la copia aparte la usan solo su ruta, su barrido y quien decide el caso");
     if (/privado\/legal/.test(t) && f !== med) no(f, "el prefijo de lo conservado aparte vive solo en lib/medios.ts");
   }
@@ -149,7 +151,7 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
     if (!/insert into media|abrirImagenSubida\(|poster_url, seconds/.test(crudo)) continue;
     const x = sinComent(f), nuevas = [...x.matchAll(/insert into media \(([^)]*)\)\s*values/g)].map((k) => k[1]);
     if (nuevas.some((k) => !/\bsha256\b/.test(k))) no(f, "una foto nueva se anota con su huella (sha256)");
-    if (/export function abrirImagenSubida|export async function abrirImagenSubida/.test(x) || f === FR) continue;
+    if (/export function abrirImagenSubida|export async function abrirImagenSubida/.test(x) || f === FR || f === `${L}/retencion-video.ts` /* la fila de algo ya retenido */) continue;
     if ((nuevas.length || /abrirImagenSubida\(|insert into business_videos/.test(x)) && !/\bconHuella\(|\brechazoPorHuella\(/.test(x)) no(f, "toda foto que llega pasa por su huella (lib/retencion-subida.ts)");
   }
   // La huella es la del archivo ya reescrito: con otro tamaño o calidad, la misma foto tendría otra y no se reconocería.
@@ -172,4 +174,35 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
   const cr = fn(RS, "rechazoPorHuella");
   if (!antes(cr, "await rechazoGrave(sha)", "await guardarNoPublicada(") || !fn(RS, "conHuella").includes("esFotoRetenida(e) ? await no()") || !fn(RS, "conHuella").includes("(await rechazoPorHuella(x)) ? x.noSePudo() : null")) no(RS, "un contenido retenido se rechaza y queda retenido, también si se retuvo entre medias");
   for (const [f, k] of [[ACC, 1], [`${W}/app/admin/acciones-confianza.ts`, 2], [`${W}/app/admin/acciones-negocios.ts`, 1], [`${L}/moderacion.ts`, 1]]) if ((sinComent(f).match(/\.quedoRetenida\(/g) ?? []).length !== k) no(f, "quien publica o aprueba contesta un rechazo si ese contenido está retenido");
+
+  // (9) Los videos de presentación (1129).
+  const MV = "packages/db/migrations/1129_video_retenido.sql", RV = `${L}/retencion-video.ts`, SV = `${W}/app/api/negocio/video/route.ts`, AN = `${W}/app/admin/acciones-negocios.ts`;
+  for (const f of [MV, RV, SV, AN, "pruebas/e2e/video-retenido.cjs"]) if (!existsSync(f)) return no(f, "falta una pieza de la regla de los videos retenidos");
+  const orden = (t, ...p) => { let i = -1; for (const x of p) { const j = t.indexOf(x, i + 1); if (j < 0) return false; i = j; } return true; };
+  const sv = readFileSync(MV, "utf8").replace(/--.*$/gm, "");
+  if (!/create trigger business_video_retenido_i before insert on business_videos for each row when \(new\.status in \('revision', 'aprobado', 'oculto'\)\)/.test(sv)
+    || !/create trigger business_video_retenido_u before update on business_videos for each row\s+when \(\(new\.status in \('revision', 'aprobado', 'oculto'\) and old\.status is distinct from new\.status\) or \(new\.publico_at is not null and old\.publico_at is null\)\)/.test(sv)
+    || !/if video_retenido\(new\.id, h\) then raise exception [^\n]*hint = 'foto_retenida'/.test(ultimaFn("business_video_retenido"))) no(MV, "un video retenido no vuelve a verse, ni a revisión, ni se publica (disparador de business_videos)");
+  if (!/retencion_de_sha\(s\)/.test(ultimaFn("video_retenido")) || !/r\.huellas @> array\[p_sha\]/.test(ultimaFn("retencion_de_sha"))) no(MV, "lo retenido se reconoce por cualquiera de sus huellas");
+  if (!/order by x loop perform retencion_candado\(null, s\)/.test(ultimaFn("retencion_candados"))) no(MV, "retencion_candados: siempre en el mismo orden");
+  if (!/owner_kind <> 'video' or \(status = 'removed' and private and uploaded_by is null\)/.test(sv)) no(MV, "la fila de media de un video: quitada, privada y sin nadie en uploaded_by");
+  if (!/old\.huellas is not null and \(new\.huellas, new\.video_antes\)/.test(ultimaFn("retencion_legal_guardia"))) no(MV, "las huellas y el estado que tenía se escriben una vez");
+  const rt = fn(RV, "retenerVideo"), ra = fn(RV, "retenerArchivo");
+  if (!orden(rt, "await candadosVideo(c, H)", "`purga:${u}`", '`${IGUALES} for update of v`', "await deAlLado(", "exigir: hay })", "for (const a of lado) await retenerArchivo(", "exigir: true }", "set status = 'rechazado'")) no(RV, "retenerVideo: candados, purga de cada cuenta, filas por id, y la copia de cada archivo antes de tocar el video");
+  if (!/v\.sha_mp4 = any \(\$1::text\[\]\) or v\.sha_origen = any \(\$1::text\[\]\) or v\.sha_portada = any \(\$1::text\[\]\)/.test(sinComent(RV)) || !rt.includes("(IGUALES, [H, elegido])")) no(RV, "retenerVideo: todas las filas con cualquiera de las tres huellas");
+  if (!orden(ra, 'motivo: "menores"', "retencion_anotar_video(", "await conservar(c, id, { archivo: o.archivo, exigir: o.exigir })")) no(RV, "retenerArchivo: su veredicto, sus huellas y su copia, en la misma transacción");
+  if (!/reject_reason = \$3, motivo_codigo = 'reglas'/.test(rt) || !rt.includes("staff, MOTIVO_TEXTO.reglas.es]") || !fn(RV, "avisarVideoRetenido").includes("motivo: MOTIVO_TEXTO.reglas }")) no(RV, "el dueño lee lo de cualquier video que no cumple las reglas");
+  const lz = fn(RV, "levantarVideo");
+  if (!/set status = 'revision'/.test(lz) || /set status = 'aprobado'/.test(lz) || !lz.includes("!v.libre) return;") || !/insert into queue_items/.test(lz)) no(RV, "al levantarlo vuelve a la cola de revisión, nunca a su página");
+  if (/leerObjeto\(|readFile\(|arrayBuffer\(/.test(sinComent(RV)) || !orden(fn(RL, "copiarVideoAparte"), "await cifrarAparteArchivo(", "await guardarCopiaAparteArchivo(") || !fn(RL, "abrirCopiaEnDisco").includes("=== sha ? claro : null") || !ba.includes("x.video ? await enCarpeta(")) no(RL, "un video se conserva, se abre y se comprueba por partes, y vale solo si es el de su huella");
+  if (!antes(fn(med, "guardarArchivo"), "if (esCopiaAparte(clave)) throw", "enviarArchivo(u,")) no(med, "guardarArchivo no escribe sobre lo conservado aparte");
+  if (!antes(fn(RD, "sacarDeLoPublico"), "if (!(await sacarVideoRetenido(x.id))) return false;", "retencion_anotar_fuera(") || !/throw new Error\("una dirección pública que esto no sabe sacar"\)/.test(fn(RD, "sacarDeLoPublico"))) no(RD, "no se anota «fuera» lo que no salió");
+  if (!antes(ru, 'if (r.tipo !== "foto") return entregarAbiertoEnDisco(', "return entregarPrivado(") || !ru.includes("abrir: (dir) => abrirCopiaEnDisco(id, r.sha, dir) }, cab, no, ver)") || !antes(ru, "if (await esSuNegocio(db(), s.id, ...r.negocios)) return no();", "return entregarAbiertoEnDisco(")) no(RUTA, "un video: solo si no es de su negocio, abierto y comprobado antes de contestar");
+  if (!orden(fn(`${L}/entrega-privada.ts`, "entregarAbiertoEnDisco"), "if (!ruta) return siFalta();", "await alEntregar();", "new Response(", "finally { await borrarCarpetaSubida(dir); }")) no(`${L}/entrega-privada.ts`, "entregarAbiertoEnDisco: comprobado, auditado y sin dejar nada en el disco");
+  const su = sinComent(SV);
+  if (!orden(su, "const antes = await videoNoSeAcepta(huellas);", "if (antes) return await noEntra(antes);", "const fila = await tx(", "await candadosVideo(c, huellas);", "await videoNoSeAcepta(huellas, c);", "insert into business_videos", 'if ("no" in fila) return await noEntra(fila.no, id);') || !/await retenerResubido\([^\n]*\);\s*return noEsVideo\(\);/.test(su)) no(SV, "la subida mira sus huellas antes y, con su candado, otra vez en su transacción; contesta lo de un archivo que no es un video");
+  if (!fn(ACC, "abrir").includes("await esSuNegocio(c, s.id, ...k.negocios)") || !fn(ACC, "decidirRetencion").includes("await esSuNegocio(c, s.id, ...(await L.negociosDelCaso(c, q.subject_id)))")) no(ACC, "nadie retiene ni decide el video de su negocio");
+  if (!fn(ACC, "decidirVideo").includes("await L.videoQuedoRetenido(e, suyo)")) no(ACC, "decidirVideo: si está retenido contesta un rechazo");
+  const vr = fn(AN, "videoRetener");
+  if (!orden(vr, 'await hacer(id, "retirar", motivo,', "await esSuPersona(", "await L.retenerVideo(", 'action: "fotos.caso.abrir", targetKind: "media", targetId: null, city: b.city_id, after: null }') || !fn(AN, "videoOcultar").includes("if (retenido) return")) no(AN, "retener desde su 360°: motivo obligatorio y una auditoría que no dice qué video ni por qué; lo retenido no se restaura");
 }

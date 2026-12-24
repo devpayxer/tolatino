@@ -81,7 +81,7 @@ const staffDe = (id, permisos, cities = [], role = 'x') => ({ id, role, roleName
     const salud = () => { try { return JSON.parse(execSync(`curl -s -m 3 127.0.0.1:${ENT.P.video}/salud`).toString()).ok === true; } catch { return false; } };
     if (!salud()) { svc = spawn('python3', ['-I', ENT.RAIZ + '/services/video/app.py'], { env: { ...process.env, PUERTO: String(ENT.P.video) }, stdio: 'ignore' }); for (let i = 0; i < 40 && !salud(); i++) await new Promise((r) => setTimeout(r, 500)); }
     const B1 = await negocio(), F = path.join(ENT.S, `vid-${suf}.mp4`);
-    execSync(`ffmpeg -loglevel error -y -f lavfi -i testsrc=size=320x240:rate=15 -t 4 -pix_fmt yuv420p -c:v libx264 ${F}`);
+    execSync(`ffmpeg -loglevel error -y -f lavfi -i testsrc=size=320x240:rate=15 -vf noise=alls=20:all_seed=${crypto.randomInt(1e9)} -t 4 -pix_fmt yuv420p -c:v libx264 ${F}`);
     const entrada = fs.readFileSync(F); fs.unlinkSync(F);
     SESION.yo = await q1(`select * from users where id = $1`, [duena]);
     const fd = new FormData(); fd.append('video', new Blob([entrada], { type: 'video/mp4' }), 'x.mp4');

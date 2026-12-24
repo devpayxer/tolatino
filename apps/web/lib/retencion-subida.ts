@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
+import type { PoolClient } from "pg";
 import { db, tx } from "./db";
 import { GRAVES, mensajeSubida, type MotivoRechazo } from "./fotos-decision";
 import { deDonde, ultimaDecision, type DeDonde } from "./foto-propia";
@@ -22,15 +23,15 @@ async function rechazoGrave(sha: string): Promise<MotivoRechazo | null> {
    procesar y para la persona no hay nada más. `aLaVista`: solo la subida que sí rechaza fotos con su aviso (api/medios). El equipo tiene siempre su registro y
    su caso; de una misma cuenta y un mismo contenido, hasta TOPE_CALLADAS por hora (la respuesta no cambia). */
 const TOPE_CALLADAS = 30;
+export async function demasiadasCalladas(sha: string, quien: string, c: Pick<PoolClient, "query"> = db()): Promise<boolean> {
+  return ((await c.query<{ n: number }>(`select count(*)::int as n from photo_reviews where sha256 = $1 and uploader_id = $2::uuid and decision = 'rechazar' and created_at > now() - interval '1 hour'`, [sha, quien])).rows[0]?.n ?? 0) >= TOPE_CALLADAS;
+}
 export async function rechazoPorHuella(x: { datos: Buffer; userId: string; ancho?: number; alto?: number; de?: DeDonde; sinC2?: boolean; aLaVista?: boolean }): Promise<{ id: string; mensaje: { es: string; en: string } } | null> {
   const sha = huellaDe(x.datos);
   const motivo = await rechazoGrave(sha);
   if (!motivo) return null;
   const d = { estado: "rechazada", capa: "memoria", motivo, puntaje: null } as const;
-  if (!x.aLaVista) {
-    const n = (await db().query<{ n: number }>(`select count(*)::int as n from photo_reviews where sha256 = $1 and uploader_id = $2::uuid and decision = 'rechazar' and created_at > now() - interval '1 hour'`, [sha, x.userId])).rows[0]?.n ?? 0;
-    if (n >= TOPE_CALLADAS) return { id: randomUUID(), mensaje: mensajeSubida(d) };
-  }
+  if (!x.aLaVista && (await demasiadasCalladas(sha, x.userId))) return { id: randomUUID(), mensaje: mensajeSubida(d) };
   const id = randomUUID();
   await guardarNoPublicada({ r: { id, d, c2: null, modeloC1: null }, datos: x.datos, ancho: x.ancho ?? 1, alto: x.alto ?? 1, sha, userId: x.userId, sinC2: x.sinC2 ?? true, de: x.de ?? deDonde({}), callada: !x.aLaVista });
   return { id, mensaje: mensajeSubida(d) };

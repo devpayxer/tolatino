@@ -160,6 +160,8 @@ export async function confianza(userId: string, R: ReglasFotos): Promise<boolean
        and not exists (select 1 from photo_reviews r where r.uploader_id = $1 and r.decision in ('rechazar', 'ocultar') and r.created_at > now() - make_interval(days => $3)
                         -- S-47 · Lo que un Admin levantó no le quita la confianza.
                         and not (r.motivo is not distinct from 'menores' and retencion_levantada(r.media_id))
+                        -- S-47 · Ni lo de un video (nunca contó para las fotos).
+                        and not exists (select 1 from media m where m.id = r.media_id and m.owner_kind = 'video')
                         -- S-47 · Ni una callada (guardarNoPublicada).
                         and not exists (select 1 from media m where m.id = r.media_id and m.owner_kind = 'user' and m.uploaded_by is null)) as v`,
     [userId, R.c4.fotos, R.c4.dias])).rows[0]?.v;
