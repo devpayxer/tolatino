@@ -7,6 +7,12 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 24 dic · Dinero de citas + cierre de Belleza, lo que hizo cada carril (en el sandbox; reversible salvo que se diga)
+- **Servicios · Cierre de Belleza (FM).** Lo revisó otro modelo en una ronda, con 6 hallazgos: tres arreglados (la hora aceptada con otra persona, quién ve la dirección, lo vendido hoy), deshacer «No había nadie» lo puso Autos, y dos quedan en LAUNCH.
+- **Servicios y Productos · Seguridad · S-98 y S-82**, juntas.
+- **Autos · Dinero de las citas de Auto y Hogar (S-100).** El botón, la retención y el cobro final son el mismo número; lo que se paga en el local se queda en el local y el panel lo puede anotar durante la cita. Lo revisó otro modelo en dos miradas.
+- **Integración.** El paquete entero lo revisó otro modelo en dos miradas (permisos y datos; dinero y carreras); lo que encontró quedó arreglado antes de lanzar.
+
 ## 24 dic · Hogar H-2: repaso de presupuestos, opciones y «Desde» (sin servir todavía)
 Plan: `docs/diseno/plan/hogar-2.md`. **Comparado:** Thumbtack (si un profesional dice que no, sigues pidiendo a otros) y Fresha (la lista y la página dicen el mismo «desde», con la opción más barata).
 **Qué mirar:** (1) pides y el negocio contesta «no lo hacemos»: la pantalla dice «Nadie lo hace» y puedes pedirlo a otro en el momento; (2) un servicio con opciones: la tarjeta de la categoría (Auto y Belleza), la página del negocio y la lista dicen el mismo «Desde»; (3) panel › Servicios › uno de «Presupuesto»: sus opciones ya no llevan precio, describen el trabajo; (4) panel de una mudanza › Tus licencias: la nota dice que cuenta desde que la declara.
