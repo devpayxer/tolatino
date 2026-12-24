@@ -23,7 +23,8 @@ export async function revisarEscritos(c: PoolClient, negocio: string, ids: reado
   const F = (await c.query<Fila>(
     `select i.id::text, i.name->>'es' as nombre, n.frase, i.status, i.hidden_reason as motivo, b.city_id as city, r.grado, r.template_id::text as tpl, r.control, v.id::text as abierta,
             case when r.template_id is not null then control_camino(i.business_id, r.template_id) end as camino,
-            (select o.estado from item_text_reviews o where o.business_id = i.business_id and o.frase = n.frase and o.template_id = r.template_id and o.estado in ('ok', 'no') order by o.id desc limit 1) as antes,
+            (select o.estado from item_text_reviews o where o.business_id = i.business_id and o.template_id = r.template_id
+                and ((o.estado = 'ok' and o.frase = n.frase) or (o.estado = 'no' and split_part(o.frase, ' / ', 1) = n.es)) order by o.closed_at desc, o.id desc limit 1) as antes,
             coalesce(v.frase = n.frase and v.template_id = r.template_id and v.control = r.control, false) as igual, v.grado as vgrado
        from items i join businesses b on b.id = i.business_id
        cross join lateral (select frase_limpia(i.name->>'es') as es, frase_limpia(i.name->>'en') as en, frase_limpia(i.name->>'es') || ' / ' || frase_limpia(i.name->>'en') as frase) n
@@ -54,12 +55,12 @@ export async function revisarEscritos(c: PoolClient, negocio: string, ids: reado
 /* Cierra lo que esa fila tenga abierto: su revisión y su caso. Sin `porque`, el caso lo cierra quien llama (la decisión desde Colas). */
 export async function cerrarRevision(c: PoolClient, itemId: string, estado: "ok" | "no" | "cambiada", porque?: string): Promise<void> {
   await c.query(`update item_text_reviews set estado = $2, closed_at = now() where item_id = $1::bigint and estado = 'abierta'`, [itemId, estado]);
-  // El equipo lo muestra después de haber dicho que no: vale lo último.
-  if (estado === "ok") await c.query(`update item_text_reviews set estado = 'ok', closed_at = now() where estado = 'no' and id = (select max(z.id) from item_text_reviews z where z.item_id = $1::bigint)`, [itemId]);
+  // El equipo cambió de idea (lo muestra después de un «no», o lo oculta después de aprobarlo): vale lo último.
+  if (estado !== "cambiada") await c.query(`update item_text_reviews set estado = $2, closed_at = clock_timestamp() where estado in ('ok', 'no') and estado <> $2 and id = (select max(z.id) from item_text_reviews z where z.item_id = $1::bigint)`, [itemId, estado]);
   if (porque) await c.query(`update queue_items set status = 'decided', decision = $2, reason = $3, decided_at = now() where queue = 'mano' and subject_kind = 'listing' and subject_id = $1 and status = 'open'`, [itemId, estado, porque]);
 }
 
-/* Al verificar (o perder) una licencia: lo que estaba esperando se vuelve a mirar con ella. */
+/* Al verificar una licencia: lo que estaba esperando se vuelve a mirar con ella. */
 export async function revisarAbiertos(c: PoolClient, negocio: string): Promise<Revisado> {
   const L = (await c.query<{ id: string }>(`select item_id::text as id from item_text_reviews where business_id = $1 and estado = 'abierta' order by item_id`, [negocio])).rows;
   return revisarEscritos(c, negocio, L.map((x) => x.id));

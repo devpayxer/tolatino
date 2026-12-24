@@ -66,10 +66,13 @@ create or replace function control_para(p_business text, p_template bigint) retu
               else 'normal' end
     from service_templates t where t.id = p_template $$;
 
--- ¿Qué puede hacer el dueño para soltarlo? 'licor' (su licencia de licor), 'subir' (una licencia que esta app le acepta) o 'nada' (la mira el equipo).
+-- ¿Qué puede hacer el dueño para soltarlo? 'licor' (su licencia de licor), 'subir' (una licencia que «Tus licencias» le acepta a él: permisos-negocio.ts › licenciaAdmitida) o 'nada' (la mira el equipo).
 create or replace function control_camino(p_business text, p_template bigint) returns text language sql stable set search_path = public, pg_temp as $$
   select case when t.control = 'abogado' then 'nada'
-              when t.control = 'permiso' then coalesce((select case when bool_or(k.alcohol) then 'licor' else 'subir' end from license_rules r join license_kinds k on k.key = r.kind
+              when t.control = 'permiso' then coalesce((select case when bool_or(k.alcohol) then 'licor'
+                                                                     when bool_or(exists (select 1 from license_kind_categories x where x.kind = r.kind and x.category_id = b.category_id))
+                                                                       or (t.subcategory_id = any(b.subcategory_ids) and (select g.catalog_on from categories g where g.id = b.category_id)) then 'subir'
+                                                                     else 'nada' end from license_rules r join license_kinds k on k.key = r.kind
                                                          where r.license_class = t.license_need and r.status = 'on' and r.scope in ('US', c.state) having count(*) > 0), 'nada')
               when exists (select 1 from license_kind_categories x join license_kinds k on k.key = x.kind where x.category_id = b.category_id and not k.alcohol and k.key not like 'seguro%' and k.key <> 'irs_501c3') then 'subir'
               else 'nada' end
