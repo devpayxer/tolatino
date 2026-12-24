@@ -5,9 +5,9 @@ import type { PoolClient } from "pg";
 import { cobrarOperacion } from "./cobros";
 import { cfgSql, valor } from "./config";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { encargoEnSuDiaSql, KIND_REPARTO, empezoSql, llegoSql, NUM_REPARTO, propinaSinEntregar, repartoSql, efectivoFaltaSql, efectivoNegocioSql, propinaRealSql, efectivoMal, repartirEfectivo, COBRO_ABIERTO, cobroPorAclarar, cuentaAparteSql } from "./reparto-comun";
+import { encargoEnSuDiaSql, KIND_REPARTO, empezoSql, llegoSql, NUM_REPARTO, propinaSinEntregar, repartoSql, efectivoFaltaSql, efectivoNegocioSql, propinaRealSql, efectivoMal, repartirEfectivo, COBRO_ABIERTO, cobroPorAclarar, cuentaAparteSql, yaSalioSql } from "./reparto-comun";
 import type { ResultadoId } from "./alcohol-id";
-import { abrirPase, avisoDeCambio, cerrarPasesDe, yaSalioSql, type AvisoPase } from "./repartidor-pase";
+import { abrirPase, avisoDeCambio, cerrarPasesDe, type AvisoPase } from "./repartidor-pase";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 
 /* 9n · ¿Tiene una suspensión vigente o un baneo (Super Admin › Repartidores)? Lo decide la base (repartidor_sancionado). */

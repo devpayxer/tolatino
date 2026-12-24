@@ -37,7 +37,7 @@ export function paseBloques(c: Ctx, numero: string, actual: { id: string; nombre
       `${v.para} is taking it at: ${v.donde ?? "the store"}. Waiting for them to confirm in their app (${v.min} min). Until then ${v.de ? `${v.de} has it` : "it does not change hands"}.`),
       cta: E2("Cancelar el cambio", "Cancel the handover"), onCta: () => c.run(() => repPasarCancelar(c.d.id, numero), E2("Cambio cancelado. Ya lo saben.", "Handover cancelled. They know."), () => pon(null)) }];
   }
-  if (f?.n !== numero) return [{ type: "acts", items: [{ l: E2("Pasar a otro repartidor", "Hand to another driver"), v: "secondary", icon: "swap", off: c.pending, onClick: () => c.setUi({ paseF: { n: numero, a: null, r: null, d: "" } satisfies PaseForma }) }] }];
+  if (f?.n !== numero) return [{ type: "acts", items: [{ l: E2("Pasar a otro repartidor", "Hand to another driver"), v: "secondary", icon: "truck", off: c.pending, onClick: () => c.setUi({ paseF: { n: numero, a: null, r: null, d: "" } satisfies PaseForma }) }] }];
   const R = (c.reps ?? []).filter((r) => r.estado === "active" && r.id !== actual.id).sort((p, q) => Number(q.enLinea) - Number(p.enLinea)), cerrar = () => c.setUi({ paseF: null });
   if (!R.length) return [{ type: "note", tone: "info", icon: "truck", t: E2("No tienes otro repartidor activo a quien pasárselo.", "You have no other active driver to hand it to."), cta: E2("Volver", "Back"), onCta: cerrar }];
   const a = R.find((r) => r.id === f.a), listo = !!a && !!f.r && f.d.trim().length >= 3;

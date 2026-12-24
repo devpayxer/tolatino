@@ -114,8 +114,6 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Con
   const M = await mapa(c), refs = await columnasDePersona(c);
   const qf = `select f.id::text from fusionadas_en($1::uuid) f order by f.nivel, f.id`;
   const fusionadas = (c ? await c.query<{ id: string }>(qf, [cuenta]) : await db().query<{ id: string }>(qf, [cuenta])).rows.map((x) => x.id);
-  // Con la conexión de quien llama (que ya declaró quién pide), también lo que se lee aquí: pedir otra desde dentro de su transacción se queda esperando cuando no hay libres.
-  const leer = (q: string, v: unknown[]) => (c ? c.query(q, v) : qAcceso({ sistema: "exportar" }, q, v));
   const out: Consulta[] = [];
   for (const [i, k] of [cuenta, ...fusionadas].entries()) {
     const pre = i ? `${FUSIONADA}${i}/` : "", siHay = i > 0;
@@ -129,10 +127,12 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Con
     // Sus sanciones (el equipo las pone con target = su cuenta): qué, por qué y hasta cuándo; nunca quién del equipo ni sus notas.
     out.push({ nombre: pre + "sanciones", sql: `select kind as tipo, reason as motivo, starts_at as desde, ends_at as hasta, lifted_at as levantada from sanctions where target_kind = 'user' and target_id = $1::text order by starts_at, id`, args: [k], fuera: new Set(), siHay });
     // P-3 · Lo suyo que cuelga de un pedido o de un apartado (su tabla no tiene columna de persona): los datos de su negocio en cada pedido al por mayor y lo que apartó en el mercado.
-    // Se leen aquí con el acceso declarado y van al archivo ya leídos.
-    const comp = (await leer(`select o.number as pedido, k.nombre, k.giro, k.telefono, k.calle, k.ciudad, k.estado, k.zip, k.orden_compra from operation_comprador k join operations o on o.id = k.operation_id where o.user_id = $1::uuid order by o.id`, [k])).rows;
+    // Se leen aquí con el acceso declarado y van al archivo ya leídos. Con la conexión de quien llama («Ver como» del equipo) no van: la base no deja que el equipo las lea
+    // (políticas comprador y puesto_linea), y pedir otra conexión desde dentro de su transacción se queda esperando cuando no hay libres.
+    if (c) continue;
+    const comp = (await qAcceso({ sistema: "exportar" }, `select o.number as pedido, k.nombre, k.giro, k.telefono, k.calle, k.ciudad, k.estado, k.zip, k.orden_compra from operation_comprador k join operations o on o.id = k.operation_id where o.user_id = $1::uuid order by o.id`, [k])).rows;
     out.push({ nombre: pre + "datos_de_tu_negocio_en_tus_pedidos", sql: `select x.pedido, x.nombre, x.giro, x.telefono, x.calle, x.ciudad, x.estado, x.zip, x.orden_compra from rows from (jsonb_to_recordset($1::jsonb) as (pedido text, nombre text, giro text, telefono text, calle text, ciudad text, estado text, zip text, orden_compra text)) with ordinality as x(pedido, nombre, giro, telefono, calle, ciudad, estado, zip, orden_compra, orden) order by x.orden`, args: [JSON.stringify(comp)], fuera: new Set(), siHay });
-    const apar = (await leer(`select a.numero as apartado, l.nombre as producto, l.detalle, l.por, l.price_cents, l.qty as cantidad, l.falta as ya_no_habia from puesto_apartado_lineas l join puesto_apartados a on a.id = l.apartado_id where a.user_id = $1::uuid order by a.id, l.id`, [k])).rows;
+    const apar = (await qAcceso({ sistema: "exportar" }, `select a.numero as apartado, l.nombre as producto, l.detalle, l.por, l.price_cents, l.qty as cantidad, l.falta as ya_no_habia from puesto_apartado_lineas l join puesto_apartados a on a.id = l.apartado_id where a.user_id = $1::uuid order by a.id, l.id`, [k])).rows;
     out.push({ nombre: pre + "lo_que_apartaste_en_el_mercado", sql: `select x.apartado, x.producto, x.detalle, x.por, x.price_cents, x.cantidad, x.ya_no_habia from rows from (jsonb_to_recordset($1::jsonb) as (apartado text, producto jsonb, detalle jsonb, por text, price_cents int, cantidad int, ya_no_habia boolean)) with ordinality as x(apartado, producto, detalle, por, price_cents, cantidad, ya_no_habia, orden) order by x.orden`, args: [JSON.stringify(apar)], fuera: new Set(), siHay });
   }
   return out;

@@ -11,6 +11,7 @@ const LEE = '\nexport const _x = "select nota from operation_allergies";\n', TRA
 const casos = [
   // (a) y (b) Dónde se nombra.
   ['apps/web/lib/pedidos.ts', AL_FINAL, LEE, 'solo se lee y escribe en lib/alergia-pedido.ts'],
+  ['apps/web/lib/datos/fusionar.ts', AL_FINAL, LEE, 'solo se lee y escribe en lib/alergia-pedido.ts'], // su línea de la lista vale; una consulta, no
   ['apps/web/lib/datos/exportar.ts', AL_FINAL, LEE, 'solo se lee y escribe en lib/alergia-pedido.ts'],
   ['apps/web/lib/barrido.ts', AL_FINAL, '\nexport const _x = "select alergias_retener(1)";\n', 'la llama solo la retención'],
   ...['repartidor', 'avisos', 'drive-despacho', 'compa/contexto-negocio'].map((f) => [`apps/web/lib/${f}.ts`, AL_FINAL, TRAE, 'no llega al repartidor']),

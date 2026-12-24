@@ -29,7 +29,7 @@ const casos = [
   [AA, 'if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no decide', 'if (false) return no(E2("Tu rol no decide', 'el permiso de dinero'],
   [AA, 'if (!s || !s.puede("dlv", "editar")) return null;', 'if (!s) return null;', 'ver y decidir piden'],
   ['apps/web/lib/repartidor-pase.ts', 'if (await cobroPorAclarar(c, p.op)) return { ok: false, msg: COBRO_ABIERTO };', '', 'no se abre ni se confirma'],
-  ['apps/web/lib/repartidor-pase.ts', 'if (await cobroPorAclarar(c, op)) return { ok: false, msg: COBRO_ESPERA } as const;', '', 'no se abre ni se confirma'],
+  ['apps/web/lib/repartidor-pase.ts', 'if (tengo && (await cobroPorAclarar(c, op))) return { ok: false, msg: COBRO_ESPERA } as const;', '', 'no se abre ni se confirma'],
   [C, "h.status = 'open' and op_cobro_por_aclarar($1::bigint)", "h.status = 'open' and false", 'se cierra el cambio de repartidor'],
   [C, 'if (!l?.mio) return', 'if (!l) return', 'solo el repartidor de ese cobro'],
   [C, 'l.driver_user = any (sus_cuentas(cuenta_que_queda($1::uuid))::uuid[]) and (l.status', '$1::uuid is not null and (l.status', 've solo sus cobros'],

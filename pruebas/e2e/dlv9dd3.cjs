@@ -79,7 +79,7 @@ const DPr = { ...DP,
   cotizarDrive: async (p) => { const c = carrera; if (c?.cotizando) { carrera = null; await c.cotizando(p.idEntrega); } return DP.cotizarDrive(p); },
   aceptarDrive: async (id, o) => { const c = carrera; if (!c?.antes) return DP.aceptarDrive(id, o); carrera = null; await c.antes(id); const r = await DP.aceptarDrive(id, o); if (c.despues) await c.despues(id); return r; } };
 const DDr = cargar('apps/web/lib/drive-despacho.ts', { ...depsDD, './drive-proveedor': DPr });
-const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './config': { valor: async () => 30 }, './db': D, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': {}, './ruta-servidor': {},
+const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './repartidor-pase': require('../lib/pase-real.cjs')(D), './config': { valor: async () => 30 }, './db': D, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': {}, './ruta-servidor': {},
   './drive-despacho': DD });
 const AUTO = cargar('apps/web/lib/repartidor-auto.ts', { './config': { valor: async (k) => (k === 'rep_auto_intentos' ? 2 : 30) }, './db': D, './reparto-comun': RC, './repartidor-ofertas': OF, './avisos': avisos,
   './drive-despacho': DD });

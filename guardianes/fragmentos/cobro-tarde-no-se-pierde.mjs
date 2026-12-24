@@ -62,7 +62,7 @@ export function cobroTardeNoSePierde({ existsSync, falla, sinComent, archivos })
   if (!/if \(equipo \? !q\.equipo\.puede\("tx", "aprobar"\) : !q\.cobros\) return \{ puede: \[\]/.test(pd)) no(C, "decidir es de quien puede mover dinero: «Cobros» en el panel, el permiso de dinero en el equipo");
   // Con «Pasar un pedido» (1282): por aclarar, ni se pide ni se confirma un cambio; y el que estuviera abierto cuando llega el cobro se cierra.
   const PS = `${W}/lib/repartidor-pase.ts`, ps = sinComent(PS);
-  if (!antes(de(ps, "abrirPase"), "if (await cobroPorAclarar(c, p.op)) return { ok: false, msg: COBRO_ABIERTO };", "insert into delivery_handoffs") || !antes(de(ps, "responderPase"), "if (await cobroPorAclarar(c, op)) return { ok: false, msg: COBRO_ESPERA }", "update operations set driver_id")) no(PS, "con un cobro por aclarar no se abre ni se confirma un cambio de repartidor");
+  if (!antes(de(ps, "abrirPase"), "if (await cobroPorAclarar(c, p.op)) return { ok: false, msg: COBRO_ABIERTO };", "insert into delivery_handoffs") || !antes(de(ps, "responderPase"), "if (tengo && (await cobroPorAclarar(c, op))) return { ok: false, msg: COBRO_ESPERA }", "update operations set driver_id")) no(PS, "con un cobro por aclarar no se abre ni se confirma un cambio de repartidor");
   if (!/update delivery_handoffs h set status = 'cancelled' where h\.operation_id = \$1::bigint and h\.status = 'open' and op_cobro_por_aclarar\(\$1::bigint\)/.test(g)) no(C, "al guardar el cobro se cierra el cambio de repartidor que estuviera abierto");
   // De qué negocio y de qué ciudades: en la consulta, con lo que dice la sesión.
   const ls = de(c, "listarCobros"), nd = de(c, "noDeAcuerdo"), mc = de(c, "misCobrosTarde");

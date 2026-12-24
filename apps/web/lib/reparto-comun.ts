@@ -76,3 +76,5 @@ export const cobroPorAclarar = async (c: Pick<import("pg").PoolClient, "query">,
 export const cuentaAparteSql = (l = "l", o = "o") => `(${l}.outcome = 'cobro' and not ${l}.in_order
   and not (${o}.cash_collected_cents is not null and exists (select 1 from delivery_drivers dm where dm.id = ${o}.driver_id and cuenta_que_queda(dm.user_id) = cuenta_que_queda(${l}.driver_user)))
   and not exists (select 1 from delivery_late_steps lz where lz.operation_id = ${l}.operation_id and lz.id > ${l}.id and lz.outcome = 'cobro' and not lz.in_order and cuenta_que_queda(lz.driver_user) = cuenta_que_queda(${l}.driver_user)))`;
+/* El pedido ya salió: lo marcó «Recogí» su repartidor, o el negocio confirmó que se lo dio. Sigue siendo así aunque después se le quite el repartidor: alguien lo tiene en la mano. */
+export const yaSalioSql = (a: string) => `(coalesce(${a}.stage, '') = 'on_the_way' or exists (select 1 from delivery_codes dc where dc.operation_id = ${a}.id and dc.recogido_at is not null))`;

@@ -53,8 +53,11 @@ export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   if (/telefono/.test(/export type FacturaMayoreo = [^\n]*/.exec(my)?.[0] ?? "telefono") || /telefono:/.test(cuerpoFactura(my)) || /c\.telefono/.test(sinComent("apps/web/lib/mayoreo-factura.ts"))) falla(G, MY, 0, "la factura no lleva el teléfono del comprador");
   if (!my.includes('b.works_from_home and not ${VE_LA_CASA("o")} then null')) falla(G, MY, 0, "la casa de quien trabaja desde casa sale solo con VE_LA_CASA");
   // (7) Quién lee la calle o el apartamento de un pedido: lista cerrada (quien lo hizo, quien lo lleva y el panel con su regla).
-  const LEE = new Set(["app/(app)/pedido/[num]/Pedido.tsx", "app/panel/Pedidos.tsx", "lib/apartados.ts", "lib/drive-despacho.ts", "lib/mayoreo.ts", "lib/pedidos.ts", "lib/pedir.ts", "lib/repartidor-ofertas.ts", "lib/repartidor.ts"].map((x) => `apps/web/${x}`));
+  const LEE = new Set(["app/(app)/pedido/[num]/Pedido.tsx", "app/panel/Pedidos.tsx", "lib/apartados.ts", "lib/drive-despacho.ts", "lib/mayoreo.ts", "lib/pedidos.ts", "lib/pedir.ts", "lib/repartidor-ofertas.ts", "lib/repartidor.ts", "lib/repartidor-pase.ts"].map((x) => `apps/web/${x}`));
   for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(x) && !LEE.has(x))) if (/'to'\s*->>?\s*'(street|apt)'|\bto(!|\?)?\.(street|apt)\b/.test(sinComent(f))) falla(G, f, 0, "lee la calle del cliente de un pedido: por lib/lugar-pedido.ts, y a la lista cerrada con su motivo");
+  // (7c) Pasar un pedido que ya salió (repartidor2-6): antes de confirmarlo, la calle sin número y nada más.
+  const PS = "apps/web/lib/repartidor-pase.ts", ps = sinComent(PS);
+  if (ps.split("calle_sin_numero(o.details->'to'->>'street') as calle").length !== 2 || ps.split("'street'").length !== 2 || /o\.details as|'apt'/.test(ps)) falla(G, PS, 0, "a quien le pasan un pedido ve la calle sin número hasta que lo confirma");
   // (7b) Lo ofrecido y sin aceptar: la calle sin número (la completa, al aceptar), como en los envíos.
   const RO = "apps/web/lib/repartidor-ofertas.ts", ro = sinComent(RO);
   if (ro.split("calle_sin_numero(o.details->'to'->>'street') as calle").length !== 3 || ro.split("'street'").length !== 3 || /o\.details as det/.test(ro)) falla(G, RO, 0, "la oferta de un pedido enseña la calle sin número hasta que alguien la acepta");

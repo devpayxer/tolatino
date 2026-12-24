@@ -9937,6 +9937,12 @@ const guardianes = {
       if (/(insert into|update|delete from) delivery_(positions|tracks)\b/.test(t)) falla(G, f, 0, "solo lib/ruta.ts escribe la ruta del repartidor");
       // 9n (L1267): «Aceptar» una oferta con cuenta regresiva es el paso que inicia la ruta (lib/repartidor-ofertas.ts aceptarOferta, solo «empezar»).
       if (/\bempezarRuta\(|\bempezar\(c, /.test(t) && f !== "apps/web/lib/repartidor.ts") {
+        // repartidor2-6 (24 dic) · «Ya lo tengo»: quien recibe un pedido que ya salió lo lleva desde ahí. Solo en responderPase, con el paso en el que va el pedido.
+        if (f === "apps/web/lib/repartidor-pase.ts") {
+          const RUTA_PASE = 'empezarRuta(c, op, userId, o.stage === "on_the_way" ? "recogi" : "empezar")', rp = cuerpoFn(t, "responderPase");
+          if (/\bempezarRuta\(|\bempezar\(c, /.test(t.replace(rp, "")) || !rp.includes(RUTA_PASE) || /\bempezarRuta\(|\bempezar\(c, /.test(rp.split(RUTA_PASE).join(""))) falla(G, f, 0, "la ruta de un pedido que cambia de manos se abre solo al confirmarlo (responderPase), con el paso en el que va");
+          continue;
+        }
         const ofe = f === "apps/web/lib/repartidor-ofertas.ts", ac = ofe ? cuerpoFn(t, "aceptarOferta") : "", fuera = ofe ? t.replace(ac, "") : t;
         if (!ofe || /\bempezarRuta\(|\bempezar\(c, /.test(fuera) || [...ac.matchAll(/empezarRuta\(c, f\.op, userId, "(\w+)"\)/g)].map((x) => x[1]).join(",") !== "empezar")
           falla(G, f, 0, "la ruta solo la abre el paso del repartidor (lib/repartidor.ts) o «Aceptar» la oferta (aceptarOferta, «empezar»)");
@@ -22271,7 +22277,8 @@ const guardianes = {
     else {
       if (!/order by \$\{await ordenDe\(f\.tabla, c\)\}/.test(dc)) falla(G, X, 0, "datosDeCuenta: la consulta de cada tabla del mapa lleva «order by» por su llave (ordenDe): sin él el archivo sale en el orden del plan de Postgres");
       // 24 dic · Con la conexión de quien llama, nada pide otra desde dentro de su transacción (sin conexiones libres se quedaba esperando para siempre).
-      if (/await (?:qAcceso|db\(\)\.query)\(/.test(dc.replace(/\(c \? await c\.query[^;]*;/g, "")) || !/const leer = \(q: string, v: unknown\[\]\) => \(c \? c\.query\(q, v\) : qAcceso\(/.test(dc)) falla(G, X, 0, "datosDeCuenta: con la conexión de quien llama, no pide otra");
+      const iCon = dc.indexOf("if (c) continue;"), pide = dc.replace(/\(c \? await c\.query[^;]*;/g, (m) => " ".repeat(m.length)).search(/await (?:qAcceso|txAcceso|db\(\)\.query)\(/);
+      if (iCon < 0 || (pide >= 0 && pide < iCon)) falla(G, X, 0, "datosDeCuenta: con la conexión de quien llama, no pide otra");
       for (const q of dc.match(/sql: `[^`]*`/g) ?? []) if (!/\border by\b/.test(q)) falla(G, X, 0, "datosDeCuenta: una parte sin «order by» (el archivo no sale siempre igual): " + q.slice(0, 60));
       for (const q of dn.split(/\bL\("/).slice(1)) if (!/^negocio"/.test(q) && !/\border by\b/.test(q)) falla(G, X, 0, "datosDeNegocio: la parte «" + q.slice(0, q.indexOf('"')) + "» sin «order by» (el archivo no sale siempre igual)");
     }
@@ -31066,6 +31073,11 @@ const guardianes = {
     const SITIOS = [
       ["apps/web/app/api/repartidor/foto/route.ts", "select o.id::text from operations o join delivery_drivers d on d.id = o.driver_id", "la foto de la prueba la sube quien lleva ESE pedido (d.id = o.driver_id), sea fijo o independiente; el negocio sale del pedido, no del repartidor"],
       ["apps/web/lib/pedido-cancelar.ts", "(select d.user_id::text from delivery_drivers d where d.id = o.driver_id)", "BX · el repartidor que ESTE pedido tiene asignado (o.driver_id) recibe el aviso de que se canceló: vale igual para un fijo o un independiente"],
+      ["apps/web/lib/repartidor.ts", "(select a.user_id::text from delivery_drivers a where a.id = o.driver_id) as antes", "repartidor2-6 · a quien llevaba ESE pedido (a.id = o.driver_id) se le avisa que ya no es suyo, fijo o independiente; el negocio sale del pedido"],
+      ["apps/web/lib/repartidor-pase.ts", "select user_id::text as uid from delivery_drivers where id = $1::bigint", "repartidor2-6 · a quien lleva ESE pedido (operations.driver_id) se le dice a quién dárselo, fijo o independiente; quien lo recibe sí se acota a su negocio (noPuede)"],
+      ["apps/web/lib/repartidor-pase.ts", "(select d.user_id::text from delivery_drivers d where d.id = h.from_driver) as de", "repartidor2-6 · quien lo llevaba (from_driver, del pedido), fijo o independiente: solo para avisarle"],
+      ["apps/web/lib/repartidor-ofertas.ts", "from delivery_drivers d where d.id = delivery_messages.driver_id) as de", "repartidor2-6 · el primer nombre de quien escribió ESE mensaje (driver_id del mensaje), fijo o independiente"],
+      ["apps/web/lib/chat-cliente.ts", "from delivery_messages m left join delivery_drivers d on d.id = m.driver_id", "repartidor2-6 · el primer nombre de quien escribió ESE mensaje (driver_id del mensaje), fijo o independiente"],
       ["apps/web/lib/encargo-no-entregado.ts", "(select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as drv", "A-1 · el repartidor que ESTE pedido tiene asignado (o.driver_id) recibe el aviso de que se cerró, fijo o independiente"],
       ["apps/web/lib/nadie-abre.ts", "with r as (select o.id, o.city_id, d.user_id as uid, d.display_name as rep", "A-1 · las tres pruebas de «nadie abre» son de quien lleva ESE pedido (d.id = o.driver_id), fijo o independiente; el negocio no se lee del repartidor"],
       ["apps/web/lib/nadie-abre.ts", "select o.id::text, o.business_id as negocio, d.display_name as rep, o.stage, o.alcohol from operations o join delivery_drivers d", "A-1 · avisa «nadie abre» quien lleva ESE pedido (d.id = o.driver_id), fijo o independiente; el negocio sale del pedido"],

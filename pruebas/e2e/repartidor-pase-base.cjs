@@ -1,6 +1,7 @@
 // repartidor2-6 (24 dic, 1282) · Pasar un pedido que ya salió a otro repartidor, por el camino real de cada acción (panel y app del repartidor) y su efecto en la base:
 // antes de recogerlo se cambia y lo saben los tres; después solo cambia de manos cuando la persona nueva confirma. Permisos, carreras, alcohol, vencimiento y quién firmó cada mensaje.
 // Precondiciones propias (corre dos veces seguidas). Uso: node pruebas/e2e/repartidor-pase-base.cjs (DATABASE_URL).
+// Cada comprobación sale con su ✓ (arnés de pruebas/lib/sq2-comun.cjs).
 const crypto = require('crypto');
 const { arnes } = require('../lib/sq2-comun.cjs');
 

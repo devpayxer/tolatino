@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { notaLinea } from "./nota-linea";
-import { COBRO_ABIERTO, COBRO_ESPERA, cobroPorAclarar, KIND_REPARTO, NUM_REPARTO } from "./reparto-comun";
+import { COBRO_ABIERTO, COBRO_ESPERA, cobroPorAclarar, KIND_REPARTO, NUM_REPARTO, yaSalioSql } from "./reparto-comun";
 import { DONDE_MAX, RAZONES_PASE, type PasePanel, type PaseRep } from "./repartidor-pase-comun";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 
@@ -16,9 +16,6 @@ const ID = /^\d{1,18}$/;
 const PASE_MIN = 30; // lo que espera una petición sin respuesta
 export type AvisoPase = { a: "persona" | "negocio"; id: string; tpl: string; vars: Record<string, string | Bi>; numero: string };
 const candado = (c: PoolClient, uid: string) => c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [uid]);
-
-/* El pedido ya salió: lo marcó «Recogí» su repartidor, o el negocio confirmó que se lo dio. Sigue siendo así aunque después se le quite el repartidor: alguien lo tiene en la mano. */
-export const yaSalioSql = (a: string) => `(coalesce(${a}.stage, '') = 'on_the_way' or exists (select 1 from delivery_codes dc where dc.operation_id = ${a}.id and dc.recogido_at is not null))`;
 
 /* Por qué ESA persona no puede llevar este pedido ahora (null = puede). La misma vara al pedirlo y al confirmarlo. */
 async function noPuede(c: PoolClient, negocio: string, driverId: string, alcohol: boolean): Promise<{ msg: Bi } | { uid: string; nombre: string }> {
@@ -39,12 +36,14 @@ export async function abrirPase(c: PoolClient, p: { op: string; numero: string; 
   if (await cobroPorAclarar(c, p.op)) return { ok: false, msg: COBRO_ABIERTO }; // 0829 · alguien dice que ya cobró este pedido: primero se decide
   const q = await noPuede(c, p.negocio, p.para, p.alcohol);
   if ("msg" in q) return { ok: false, msg: q.msg };
+  // Con el pedido tomado por quien llama, nadie más abre otra a la vez: se mira antes de escribir.
+  if ((await c.query(`select 1 from delivery_handoffs where operation_id = $1::bigint and status = 'open' and expires_at > now()`, [p.op])).rowCount)
+    return no("Ya le pediste a alguien que lo reciba. Espera su respuesta o cancela el cambio.", "You already asked someone to take it. Wait for their answer or cancel the handover.");
   await c.query(`update delivery_handoffs set status = 'expired' where operation_id = $1::bigint and status = 'open' and expires_at <= now()`, [p.op]);
-  const n = await c.query(
+  await c.query(
     `insert into delivery_handoffs (operation_id, city_id, business_id, from_driver, to_driver, reason, meet, requested_by, expires_at)
-     values ($1::bigint, $2, $3, $4::bigint, $5::bigint, $6, $7, $8::uuid, now() + make_interval(mins => $9::int)) on conflict (operation_id) where status = 'open' do nothing returning id`,
+     values ($1::bigint, $2, $3, $4::bigint, $5::bigint, $6, $7, $8::uuid, now() + make_interval(mins => $9::int))`,
     [p.op, p.ciudad, p.negocio, p.de, p.para, p.razon, p.donde, p.actorId, PASE_MIN]);
-  if (!n.rowCount) return no("Ya le pediste a alguien que lo reciba. Espera su respuesta o cancela el cambio.", "You already asked someone to take it. Wait for their answer or cancel the handover.");
   // El lugar no va en el aviso (se queda guardado): se lee en la app mientras la petición está abierta.
   const avisos: AvisoPase[] = [{ a: "persona", id: q.uid, tpl: "drv_pasar", vars: { negocio: p.nombreNegocio, num: p.numero }, numero: p.numero }];
   if (p.de) {
@@ -88,7 +87,7 @@ export async function responderPase(userId: string, id: string, tengo: boolean):
   if (!ID.test(id)) return no("Ese cambio ya no está pendiente.", "That handover is no longer pending.");
   return tx(async (c) => {
     await candado(c, userId);
-    const op = (await c.query<{ op: string }>(`select h.operation_id::text as op from delivery_handoffs h join delivery_drivers d on d.id = h.to_driver where h.id = $1::bigint and d.user_id = $2::uuid`, [id, userId])).rows[0]?.op;
+    const op = (await c.query<{ op: string }>(`select h.operation_id::text as op from delivery_handoffs h join delivery_drivers d on d.id = h.to_driver where h.id = $1::bigint and d.user_id = $2::uuid and d.business_id = h.business_id`, [id, userId])).rows[0]?.op;
     if (!op) return no("Ese cambio no es para ti.", "That handover is not for you.");
     const o = (await c.query<{ numero: string; negocio: string; nombre: string; cliente: string; alcohol: boolean; stage: string | null }>(
       `select o.number as numero, o.business_id as negocio, b.name as nombre, o.user_id::text as cliente, o.alcohol, o.stage from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint for update of o`, [op])).rows[0]!;
@@ -96,13 +95,13 @@ export async function responderPase(userId: string, id: string, tengo: boolean):
       `select h.to_driver::text as para, (select d.user_id::text from delivery_drivers d where d.id = h.from_driver) as de, h.status = 'open' and h.expires_at > now() as vivo, h.status = 'accepted' and o.driver_id = h.to_driver as mio from delivery_handoffs h join operations o on o.id = h.operation_id where h.id = $1::bigint for update of h`, [id])).rows[0]!;
     if (h.mio && tengo) return { ok: true, numero: o.numero, ruta: await empezarRuta(c, op, userId, o.stage === "on_the_way" ? "recogi" : "empezar"), avisos: [] } as const; // el mismo toque dos veces
     if (!h.vivo) return no("Ese cambio ya no está pendiente. Habla con el negocio.", "That handover is no longer pending. Talk to the business.");
-    if (!tengo) {
+    if (tengo && (await cobroPorAclarar(c, op))) return { ok: false, msg: COBRO_ESPERA } as const; // 0829 · un cobro por aclarar: primero se decide (la base lo repite)
+    const q = tengo ? await noPuede(c, o.negocio, h.para, o.alcohol) : null;
+    if (q && "msg" in q) return no("Ahora no puedes llevar este pedido: termina tu viaje o revisa tus papeles.", "You cannot take this order right now: finish your trip or check your documents.");
+    if (!q) {
       await c.query(`update delivery_handoffs set status = 'declined' where id = $1::bigint`, [id]);
       return { ok: true, numero: o.numero, ruta: null, avisos: await cerrados(c, id) } as const;
     }
-    if (await cobroPorAclarar(c, op)) return { ok: false, msg: COBRO_ESPERA } as const; // la base lo repite
-    const q = await noPuede(c, o.negocio, h.para, o.alcohol);
-    if ("msg" in q) return no("Ahora no puedes llevar este pedido: termina tu viaje o revisa tus papeles.", "You cannot take this order right now: finish your trip or check your documents.");
     // La petición primero: al cambiar de repartidor, la base cierra las que sigan abiertas.
     await c.query(`update delivery_handoffs set status = 'accepted', told = true where id = $1::bigint`, [id]);
     await c.query(`update operations set driver_id = $2::bigint, updated_at = now() where id = $1::bigint`, [op, h.para]);
@@ -118,7 +117,7 @@ export async function responderPase(userId: string, id: string, tengo: boolean):
 async function cerrados(c: PoolClient, id: string): Promise<AvisoPase[]> {
   const h = (await c.query<{ st: string; numero: string; biz: string; negocio: string; uid: string | null; nombre: string; de: string | null }>(
     `update delivery_handoffs h set told = true from operations o, businesses b, delivery_drivers d
-      where h.id = $1::bigint and not h.told and h.status in ('cancelled', 'declined', 'expired') and o.id = h.operation_id and b.id = h.business_id and d.id = h.to_driver
+      where h.id = $1::bigint and not h.told and h.status in ('cancelled', 'declined', 'expired') and o.id = h.operation_id and b.id = h.business_id and d.id = h.to_driver and d.business_id = h.business_id
       returning h.status as st, o.number as numero, h.business_id as biz, b.name as negocio, d.user_id::text as uid, d.display_name as nombre,
                 (select f.user_id::text from delivery_drivers f where f.id = h.from_driver and o.driver_id = f.id and o.status = 'confirmed') as de`, [id])).rows[0];
   if (!h) return [];
@@ -149,13 +148,14 @@ export const cerrarPasesDe = (c: Pick<PoolClient, "query">, driverId: string) =>
 export async function vencerPases(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("pasesRepartidor");
   const L = (await db().query<{ id: string; op: string }>(
-    `select id::text, operation_id::text as op from delivery_handoffs where (status = 'open' and expires_at <= now()) or (status <> 'open' and not told) order by id limit 200`)).rows;
+    `select id::text, operation_id::text as op from delivery_handoffs where (status = 'open' and expires_at <= now()) or (status <> 'open' and not told) order by delivery_handoffs.id limit 200`)).rows;
   await B.cada(L, (x) => x.id, async (x) => {
-    await avisarPase(await tx(async (c) => {
+    const avisos = await tx(async (c) => {
       await c.query(`select 1 from operations where id = $1::bigint for update`, [x.op]);
       await c.query(`update delivery_handoffs set status = 'expired' where id = $1::bigint and status = 'open' and expires_at <= now()`, [x.id]);
       return cerrados(c, x.id);
-    }));
+    });
+    await avisarPase(avisos);
   });
   B.fin();
   return L.length;
@@ -166,7 +166,7 @@ export async function paseDelPanel(negocio: string, numero: string): Promise<Pas
   if (!NUM_REPARTO.test(numero)) return null;
   return (await db().query<PasePanel>(
     `select p.display_name as para, f.display_name as de, h.meet as donde, greatest(0, ceil(extract(epoch from h.expires_at - now()) / 60))::int as min
-       from delivery_handoffs h join operations o on o.id = h.operation_id join delivery_drivers p on p.id = h.to_driver left join delivery_drivers f on f.id = h.from_driver
+       from delivery_handoffs h join operations o on o.id = h.operation_id join delivery_drivers p on p.id = h.to_driver and p.business_id = h.business_id left join delivery_drivers f on f.id = h.from_driver
       where h.business_id = $1 and o.number = $2 and h.status = 'open' and h.expires_at > now()`, [negocio, numero])).rows[0] ?? null;
 }
 export async function misPases(userId: string): Promise<PaseRep[]> {
@@ -175,7 +175,7 @@ export async function misPases(userId: string): Promise<PaseRep[]> {
     `select h.id::text, o.number as numero, b.name as nombre, b.phone as tel, split_part(case when d.id = h.to_driver then f.display_name else p.display_name end, ' ', 1) as otro, h.meet as donde,
             calle_sin_numero(o.details->'to'->>'street') as calle, case when o.pay_mode = 'entrega' then o.total_cents end as efectivo, o.alcohol, d.id = h.to_driver as entra
        from delivery_drivers d join delivery_handoffs h on (h.to_driver = d.id or h.from_driver = d.id) join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
-            join delivery_drivers p on p.id = h.to_driver left join delivery_drivers f on f.id = h.from_driver
+            join delivery_drivers p on p.id = h.to_driver and p.business_id = h.business_id left join delivery_drivers f on f.id = h.from_driver
       where d.user_id = $1::uuid and d.status = 'active' and h.status = 'open' and h.expires_at > now() order by h.id limit 10`, [userId])).rows
     .map((x) => ({ id: x.id, numero: x.numero, negocio: { nombre: x.nombre, tel: x.tel }, otro: x.otro, donde: x.donde, calle: x.calle || null, efectivo: x.efectivo, alcohol: x.alcohol, entra: x.entra }));
 }

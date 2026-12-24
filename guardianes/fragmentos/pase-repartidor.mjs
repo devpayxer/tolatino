@@ -18,14 +18,14 @@ export function paseDeRepartidor({ existsSync, falla, sinComent }) {
   // (a)
   const asg = de(rp, "asignarRepartidor"), ESC = "update operations set driver_id = $2::bigint";
   if (!antes(asg, "if (driverId !== null && o.salio && o.drv) return no(", ESC) || !antes(asg, 'if (driverId !== null && o.salio) {', ESC) || !asg.includes('${yaSalioSql("o")} as salio')) no(RP, "lo que ya salió no se asigna a otra persona de un toque");
-  if (!/coalesce\(\$\{a\}\.stage, ''\) = 'on_the_way' or exists \(select 1 from delivery_codes dc where dc\.operation_id = \$\{a\}\.id and dc\.recogido_at is not null\)/.test(l)) no(L, "recogido: lo marcó el repartidor o lo confirmó el negocio");
+  if (!/coalesce\(\$\{a\}\.stage, ''\) = 'on_the_way' or exists \(select 1 from delivery_codes dc where dc\.operation_id = \$\{a\}\.id and dc\.recogido_at is not null\)/.test(sinComent(`${W}/lib/reparto-comun.ts`))) no(`${W}/lib/reparto-comun.ts`, "recogido: lo marcó el repartidor o lo confirmó el negocio");
   if (!de(of, "ofrecer").includes('if (o.salio) return no(') || !de(of, "aceptarOferta").includes('(o.salio && !o.driver)')) no(OF, "lo que ya salió no se ofrece ni se toma por una oferta");
   if (!sinComent(AU).includes("coalesce(o.stage, '') <> 'delivered' and not ${yaSalioSql(\"o\")}")) no(AU, "la asignación sola no ofrece lo que ya salió");
   // (b)
   const rs = de(l, "responderPase"), np = de(l, "noPuede");
-  if (!rs.includes("where h.id = $1::bigint and d.user_id = $2::uuid`, [id, userId])")) no(L, "lo confirma solo la persona a quien se le pidió");
+  if (!rs.includes("where h.id = $1::bigint and d.user_id = $2::uuid and d.business_id = h.business_id`, [id, userId])")) no(L, "lo confirma solo la persona a quien se le pidió");
   if (!antes(rs, "if (!h.vivo) return no(", ESC) || !rs.includes("h.status = 'open' and h.expires_at > now() as vivo") || !/where h\.id = \$1::bigint for update/.test(rs)) no(L, "solo una petición viva cambia el pedido de manos");
-  if (!antes(rs, "const q = await noPuede(c, o.negocio, h.para, o.alcohol);", ESC) || !antes(rs, 'if ("msg" in q) return no(', ESC) || !de(l, "abrirPase").includes("await noPuede(c, p.negocio, p.para, p.alcohol)")) no(L, "la misma vara al pedirlo y al confirmarlo");
+  if (!antes(rs, "const q = tengo ? await noPuede(c, o.negocio, h.para, o.alcohol) : null;", ESC) || !antes(rs, 'if (q && "msg" in q) return no(', ESC) || !de(l, "abrirPase").includes("await noPuede(c, p.negocio, p.para, p.alcohol)")) no(L, "la misma vara al pedirlo y al confirmarlo");
   for (const x of ["business_id = $2 and status = 'active'", "if (d.sancion) return no(", "repartidor_puede_alcohol($1::uuid, $2)", "repartidor_ocupado($1::uuid)"]) if (!np.includes(x)) no(L, `quién puede recibirlo: ${x.slice(0, 40)}`);
   if (!antes(rs, "await candado(c, userId);", "for update of o") || !antes(de(l, "pedirPase"), "await candado(c, uid);", "for update of o")) no(L, "el candado de la persona antes que el del pedido");
   if ((l.match(/set driver_id/g) ?? []).length !== 1) no(L, "el pedido cambia de repartidor en un solo lugar");
@@ -45,5 +45,5 @@ export function paseDeRepartidor({ existsSync, falla, sinComent }) {
   if (!/\["pasesRepartidor", async \(\) => \(await import\("\.\/repartidor-pase"\)\)\.vencerPases\(\)\]/.test(sinComent(BA))) no(BA, "las que nadie contesta las vence el barrido");
   // (e)
   if (!de(l, "misPases").includes("calle_sin_numero(o.details->'to'->>'street') as calle") || /details->'to'(?!->>'street'\) as calle)/.test(de(l, "misPases"))) no(L, "antes de confirmar se ve la calle sin número");
-  if (!de(of, "mensajesDelPedido").includes("on d.id = m.driver_id") || !sinComent(CH).includes("on d.id = m.driver_id")) no(OF, "cada mensaje lo firma quien lo escribió");
+  if (!de(of, "mensajesDelPedido").includes("d.id = delivery_messages.driver_id") || !sinComent(CH).includes("on d.id = m.driver_id")) no(OF, "cada mensaje lo firma quien lo escribió");
 }

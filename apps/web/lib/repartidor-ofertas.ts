@@ -1,11 +1,11 @@
 import "server-only";
-import { avisoDeCambio, yaSalioSql, type AvisoPase } from "./repartidor-pase";
+import { avisoDeCambio, type AvisoPase } from "./repartidor-pase";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { valor } from "./config";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { COBRO_ABIERTO, COBRO_ESPERA, cobroPorAclarar, detPanel, encargoEnSuDiaSql, KIND_REPARTO, listoParaRepartoSql, NUM_REPARTO } from "./reparto-comun";
+import { COBRO_ABIERTO, COBRO_ESPERA, cobroPorAclarar, detPanel, encargoEnSuDiaSql, KIND_REPARTO, listoParaRepartoSql, NUM_REPARTO, yaSalioSql } from "./reparto-comun";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 import { puntoValido } from "./ruta-servidor";
 import { esSuNegocio, esSuPersona } from "./su-persona";
@@ -226,8 +226,9 @@ export async function escribirCliente(userId: string, numero: string, kind: stri
 export async function mensajesDelPedido(opId: string, quien: Acceso): Promise<{ t: Bi; at: string; de: string | null }[]> {
   // Seguridad · S-02 · delivery_messages tiene RLS: quien llama declara al cliente del pedido o a su negocio.
   const r = await qAcceso<{ kind: string; body: string | null; at: string; de: string | null }>(quien,
-    `select m.kind, m.body, to_char(m.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, nullif(split_part(d.display_name, ' ', 1), '') as de
-       from delivery_messages m left join delivery_drivers d on d.id = m.driver_id where m.operation_id = $1::bigint and m.sender = 'driver' order by m.at`, [opId]);
+    `select kind, body, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
+            (select nullif(split_part(d.display_name, ' ', 1), '') from delivery_drivers d where d.id = delivery_messages.driver_id) as de
+       from delivery_messages where operation_id = $1::bigint and sender = 'driver' order by at`, [opId]);
   return r.rows.map((x) => ({ t: x.kind === "texto" ? { es: x.body ?? "", en: x.body ?? "" } : FRASES[x.kind as keyof typeof FRASES] ?? { es: "", en: "" }, at: x.at, de: x.de }));
 }
 
