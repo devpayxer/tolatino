@@ -8,7 +8,7 @@ export const NOMBRE = "salidaTiendaDevuelve";
 const L = "apps/web/lib/", A = `${L}apartados.ts`, LA = `${L}layaway.ts`, E = `${L}encargos.ts`, C = `${L}encargos-ciclo.ts`, AE = `${L}apartados-encargo.ts`, NE = `${L}encargo-no-entregado.ts`, S = `${L}salida-tienda.ts`;
 const TOMA = "await tomarCobros(c, x.op);", DEBE = "await deber(c, {";
 const SALIDAS = [
-  [A, "apartadoCliente", [TOMA, "planTomado(c, x.op)", "set status = 'cancelled'", DEBE, "await saldar(idem)", "await avisarSuDinero(idem, L)", '"biz_apartado"', "conDinero(", "await dicho(idem)"]],
+  [A, "apartadoCliente", [TOMA, "planTomado(c, x.op)", "set status = 'cancelled'", "await deber(c, { opId: x.op, idem, motivo: { es: \"Canceló el apartado", "await saldar(idem)", "await avisarSuDinero(idem, L)", '"biz_apartado"', "conDinero(", "await dicho(idem)"]],
   [A, "apartadoNegocio", ['if (a?.que === "no") {', TOMA, "set status = 'declined'", DEBE, "await saldar(idem)", '"apt_no"', "dineroCliente(L)", "await dicho(idem)", "dinero: dineroNegocio(L)"]],
   [A, "barrerApartados", [TOMA, "planTomado(c, x.op)", "set status = 'expired'", DEBE, "await saldar(idem)", "dineroCliente(L)", '"apt_vence"', "conDinero(queN, L)", "await dicho(idem)"]],
   [A, "pasarACaja", ["await tomarCobros(c, op);", "set status = 'confirmed'", "await deberCaja(c, op, u.num);", "await saldar(`caja-", "dineroCliente(L)", '"apt_caja"']],
