@@ -7,11 +7,11 @@
    puestos (lib/patrocinio-evento.ts); aquí solo se elige y se muestra. Dentro de las apps de las tiendas solo se ve el estado, como Pro.
    0175 · 3-D Secure al pagar: la hoja del banco (c.ver) y lo mismo otra vez con la misma clave. EN PAUSA: el evento no se ve (oculto, en revisión o
    con Eventos apagado) y el patrocinio espera; al volver, se alarga lo que duró la pausa. «Cancelar reserva» y un evento cancelado devuelven. */
+import { conRed } from "@/lib/con-red";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { ConsultaE, DurE, FilaPatE, PatEvtPanel } from "@/lib/patrocinio-evento";
 import { TarjetaPatEvt } from "../(app)/eventos/PatrocinadosEventos";
 import { pevAceptarPrecio, pevAvisame, pevComprar, pevPuestos, pevPuestosRenovar, pevRenovarSolo, pevTerminar } from "./acciones-patrocinio-evento";
-import { conRed } from "@/lib/con-red";
 import { Hasta, Puestos, dia, diaDe, rango, renovBanco, renovNoTxt, renovSube, subioBloques } from "./Patrocinio";
 import type { Ctx } from "./Panel";
 import type { Res } from "./acciones";

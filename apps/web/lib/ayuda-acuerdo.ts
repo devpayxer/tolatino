@@ -40,10 +40,10 @@ export async function acordarRebaja(c: PoolClient, x: { opId: string; ayuda: str
 export async function aplicarRebaja(c: PoolClient, opId: string): Promise<void> {
   const h = (await c.query<{ rebaja: number; due: number }>(
     `update help_requests h set agreed_state = 'applied', updated_at = now(),
-            agreed_due_cents = least(h.agreed_cents, greatest(0, cita_deposito(o.id) - o.total_cents
-              + coalesce((select sum(p.amount_cents - p.refunded_cents) from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status in ('captured', 'partially_refunded')), 0)
-              - coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and p.kind in ('deposit', 'estimate', 'extra') and r.status = 'pending'), 0)))::integer
+            agreed_due_cents = least(h.agreed_cents, greatest(0, coalesce((select sum(cobro_queda(p.id)) from payments p
+              where p.operation_id = o.id and p.kind in ('deposit', 'estimate', 'extra') and p.status in ('captured', 'partially_refunded')), 0) - o.total_cents))::integer
        from operations o where o.id = $1::bigint and h.operation_id = o.id and h.agreed_state = 'agreed' and o.status = 'done' and o.status_detail = 'done'
+        and not exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('deposit', 'estimate', 'extra') and cobro_en_duda(p.id) is not null) -- S-95: la aplica barrerRebajas en cuanto se sepa
       returning h.agreed_cents as rebaja, h.agreed_due_cents as due`, [opId])).rows[0];
   if (!h) return;
   await ev(c, opId, "rebate_applied", "system", null, h.due > 0 ? { es: `Se aplicó la rebaja de ${money(h.rebaja)}: se devuelven ${money(h.due)} de lo ya pagado`, en: `The ${money(h.rebaja)} reduction was applied: ${money(h.due)} of what was paid is refunded` }
@@ -98,7 +98,7 @@ const FALTA = `h.agreed_state = 'applied' and h.agreed_due_cents > 0
 export async function devolverRebaja(opId: string): Promise<void> {
   const h = (await txAcceso({ sistema: "ayuda-rebaja" }, (c) => c.query<{ id: string; due: number; libre: number; ya: number }>(
     `select h.id::text, h.agreed_due_cents as due,
-            coalesce((select sum(p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)) from payments p
+            coalesce((select sum(cobro_queda(p.id)) from payments p
                        where p.operation_id = h.operation_id and p.kind = any($2::text[]) and p.status in ('captured', 'partially_refunded')), 0)::int as libre,
             coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = h.operation_id and r.idem_key = 'ayr-' || h.id::text || '-p' || p.id::text), 0)::int as ya
        from help_requests h where h.operation_id = $1::bigint and ${FALTA}`, [opId, COBRADOS]))).rows[0];

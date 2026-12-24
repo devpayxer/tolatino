@@ -31,7 +31,7 @@ echo "$n $a" >> "$TL_TRAZA"
 F=${TL_FALLA:-}
 case "$n $*" in
   "docker "*"exec -T db pg_isready"*) [ "$F" = base ] && exit 1; exit 0 ;;
-  "docker "*" build web"*) [ "$F" = build ] && exit 1; exit 0 ;;
+  "docker "*" build web"*) [ "$F" = build ] && exit 1; [ "$F" = corte ] && kill -TERM "$PPID"; exit 0 ;;
   "docker "*"exec -T db psql"*)
     if [ "$F" = migracion ] && [[ "$ent" == *"insert into schema_migrations"* ]]; then echo "ERROR: de mentira" >&2; exit 3; fi
     if [ "$F" = ocupada ] && [[ "$ent" == *"insert into schema_migrations"* ]]; then echo "ERROR:  canceling statement due to lock timeout" >&2; exit 3; fi
@@ -51,26 +51,38 @@ case "$n $*" in
   "systemctl restart nginx"*) [ "$F" = nginx-parado ] && exit 1; exit 0 ;;
   "curl "*) if [ "$F" = viejo ]; then echo '{"ok":true,"commit":"0000000"}'; else echo "{\"ok\":true,\"commit\":\"$TOLATINO_COMMIT\"}"; fi ;;
   "systemctl is-active"*) exit 3 ;;
+  # 24 dic · La memoria: los ayudantes encendidos (TL_AYUDANTES), el disco para el archivo de intercambio y sus órdenes.
+  "docker ps -q --filter label=com.docker.compose.service="*) s="$*"; s=${s##*service=}; case " ${TL_AYUDANTES:-} " in *" $s "*) echo "id-$s" ;; esac ;;
+  "docker info"*) [ "$F" = demonio ] && exit 1; exit 0 ;;
+  "docker start "*) [ "$F" = arranque ] && exit 1; exit 0 ;;
+  "fallocate "*) [ "$F" = fallocate ] && exit 1; : > "$3" ;;
+  "df -Pm"*) printf 'Filesystem 1M Used Available Cap Mounted\nx 80000 1 %s 1%% /\n' "${TL_DISCO:-50000}" ;;
   "df "*) printf 'Uso%%\n 40%%\n' ;;
 esac
 exit 0
 EOF
 chmod +x "$T/stubs/_anota"
-for p in docker systemctl systemd-run nginx curl journalctl apt-get df sleep; do ln -s _anota "$T/stubs/$p"; done
+for p in docker systemctl systemd-run nginx curl journalctl apt-get df sleep fallocate mkswap swapon; do ln -s _anota "$T/stubs/$p"; done
 correr() { # correr FALLA [HUELLA_PREVIA] → salida; la traza en $T/traza; lo que quedó en la máquina de mentira en $T/repo.*
   : > "$T/traza"; rm -f "$T/traza.up"
-  TL_FALLA="$1" TL_TRAZA="$T/traza" TL_RAIZ="$T/repo" PATH="$T/stubs:$PATH" AISLAR_VISIBLES="$T" aislado '
+  # Sin decir otra cosa, una máquina con memoria de sobra y con intercambio: nada que parar ni que crear.
+  printf 'MemTotal: 8000000 kB\nMemAvailable: %s kB\n' "${TL_MEMORIA:-7500000}" > "$T/meminfo"
+  { echo "Filename Type Size Used Priority"; [ "${TL_INTERCAMBIO:-si}" = no ] || echo "/x file 1 0 -2"; } > "$T/swaps"
+  TOLATINO_MEMINFO="$T/meminfo" TOLATINO_SWAPS="$T/swaps" TL_FALLA="$1" TL_TRAZA="$T/traza" TL_RAIZ="$T/repo" PATH="$T/stubs:$PATH" AISLAR_VISIBLES="$T" aislado '
     mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled /var/lib/tolatino
     S=/etc/nginx/sites-available/tolatino-pruebas
     echo "server { listen 80; } # anterior" > "$S"
     [ -n "${TL_BUENA:-}" ] && echo "server { listen 80; } # buena" > "$S.buena"
     [ -n "$1" ] && echo "$1 sha256:$(printf "%064d" 7)" > /var/lib/tolatino/imagen-huella
     [ "$TL_FALLA" = mapa ] && mkdir -p /var/lib/tolatino/mapa && : > /var/lib/tolatino/mapa/pennsylvania.mbtiles
+    [ -n "${TL_PARADOS:-}" ] && echo "$TL_PARADOS" > /var/lib/tolatino/ayudantes-parados
     [ "$TL_FALLA" = instalar ] && mount -o remount,ro /usr/local/bin
     bash "$0/infra/pruebas/deploy.sh" > "$0.salida" 2>&1; echo "salida $?" >> "$0.salida"
     c() { [ -f "$2" ] || { echo sin-buena; return; }; grep -c "$1" "$2"; true; }
     echo "$(c "# buena" "$S"):$(c "# buena" "$S.buena"):$(c mantenimiento "$S.buena")" > "$0.nginx"
     grep -c . /var/www/estado/avisos.txt > "$0.avisos" 2>/dev/null || echo 0 > "$0.avisos"
+    cat /var/lib/tolatino/ayudantes-parados > "$0.parados" 2>/dev/null || echo ninguno > "$0.parados"
+    stat -c %a /var/lib/tolatino/intercambio > "$0.intercambio" 2>/dev/null || echo no-hay > "$0.intercambio"
     cat /var/www/estado/sync.txt > "$0.sync" 2>/dev/null
     stat -c %a /var/www/mantenimiento /var/www/estado/diag.txt /var/www/estado/tramos.txt /etc/tolatino/pruebas.env 2>&1 | tr "\n" " " > "$0.permisos"' "$T/repo" "${2:-}"
   tail -1 "$T/repo.salida" | grep -o '[0-9]*$'
@@ -123,6 +135,24 @@ ok "la misma huella y la misma imagen: no se construye (y sí se cambia: /api/sa
 ok "otra huella: se construye" "$(correr '' "otra$H"):$(cuenta "$BUILD")" "0:1"
 ok "la misma huella con OTRA imagen (otro Id: borrada y hecha a mano, o de otra receta): se construye" "$(TL_IMAGEN=8 correr '' "$H"):$(cuenta "$BUILD")" "0:1"
 ok "la misma huella SIN imagen (borrada): se construye" "$(TL_IMAGEN=ninguna correr '' "$H"):$(cuenta "$BUILD")" "0:1"
+echo "la memoria para construir (24 dic):"
+TRES="moderacion-img video traductor"; PARA='^docker stop -t 30 id-moderacion-img id-traductor id-video$'; ENCIENDE='^docker start id-(moderacion-img|video|traductor)$'
+ok "poca memoria: los tres ayudantes se paran antes de construir y vuelven justo después, antes de migrar" \
+  "$(TL_MEMORIA=5000000 TL_AYUDANTES="$TRES" correr ''):$(p=$(linea "$PARA"); b=$(linea "$BUILD"); v=$(linea "$ENCIENDE"); m=$(linea "$MIG"); [ -n "$p" ] && [ -n "$v" ] && [ "$p" -lt "$b" ] && [ "$b" -lt "$v" ] && [ "$v" -lt "$m" ] && echo en-orden):$(cuenta "$ENCIENDE"):$(cat "$T/repo.parados")" "0:en-orden:3:ninguno"
+ok "… y si el build falla, también vuelven" "$(TL_MEMORIA=5000000 TL_AYUDANTES="$TRES" correr build):$(cuenta "$PARA"):$(cuenta "$ENCIENDE"):$(cat "$T/repo.parados")" "1:1:3:ninguno"
+ok "… y si lo cortan a mitad del build (el tope de tolatino-sync), también, y el registro no dice «ok»" "$(TL_MEMORIA=5000000 TL_AYUDANTES="$TRES" correr corte):$(cuenta "$ENCIENDE"):$(cat "$T/repo.parados"):$(grep -c 'tramos (fallo en imagen' "$T/repo.salida"):$(cuenta "$UP")" "143:3:ninguno:1:0"
+ok "… solo se encienden los que estaban encendidos" "$(TL_MEMORIA=5000000 TL_AYUDANTES=video correr ''):$(cuenta '^docker stop -t 30 id-video$'):$(cuenta "$ENCIENDE")" "0:1:1"
+ok "… si no vuelven a encender, el despliegue sigue y la lista queda para el siguiente" "$(TL_MEMORIA=5000000 TL_AYUDANTES="$TRES" correr arranque):$(cat "$T/repo.parados")" "0:id-moderacion-img id-traductor id-video"
+ok "… y el siguiente enciende lo que dejó parado uno cortado a mitad, aunque no construya" "$(TL_PARADOS="id-video id-traductor" correr '' "$H"):$(cuenta "$BUILD"):$(cuenta "$ENCIENDE"):$(cat "$T/repo.parados")" "0:0:2:ninguno"
+ok "… uno que sigue sin encender no se pierde de la lista al parar los demás" "$(TL_PARADOS=id-video TL_MEMORIA=5000000 TL_AYUDANTES=traductor correr arranque):$(cat "$T/repo.parados")" "0:id-traductor id-video"
+ok "… si Docker no contesta, la lista se queda (no se dan por encendidos)" "$(TL_PARADOS=id-video correr demonio "$H" > /dev/null; cat "$T/repo.parados")" "id-video"
+ok "memoria de sobra: no se para nada" "$(TL_AYUDANTES="$TRES" correr ''):$(cuenta '^docker stop')" "0:0"
+ok "no se sabe cuánta memoria hay: se trata como poca" "$(TL_MEMORIA=x TL_AYUDANTES="$TRES" correr ''):$(cuenta "$PARA")" "0:1"
+ok "sin intercambio: se crea uno de 4 GB (600) y se enciende antes de construir" \
+  "$(TL_INTERCAMBIO=no correr ''):$(cuenta '^fallocate -l 4G /var/lib/tolatino/intercambio.nuevo$'):$(a=$(linea '^swapon /var/lib/tolatino/intercambio$'); b=$(linea "$BUILD"); [ -n "$a" ] && [ "$a" -lt "$b" ] && echo antes):$(cat "$T/repo.intercambio")" "0:1:antes:600"
+ok "… con intercambio ya encendido, no se toca" "$(correr ''):$(cuenta '^(fallocate|mkswap|swapon) ')" "0:0"
+ok "… con poco disco no se crea, y se construye igual" "$(TL_INTERCAMBIO=no TL_DISCO=9000 correr ''):$(cuenta '^(fallocate|swapon) '):$(cuenta "$BUILD")" "0:0:1"
+ok "… si no se puede crear, no queda a medias y se construye igual" "$(TL_INTERCAMBIO=no correr fallocate):$(cat "$T/repo.intercambio"):$(cuenta '^swapon '):$(cuenta "$BUILD")" "0:no-hay:0:1"
 echo "tolatino-sync:"
 ok "no se pudo instalar (disco de solo lectura): /estado/ lo dice así, no «no es bash válido»" "$(correr instalar >/dev/null; grep -c 'no se pudo instalar' "$T/repo.sync"):$(grep -c 'NO es bash válido' "$T/repo.sync")" "1:0"
 echo "$bien/$total casos"

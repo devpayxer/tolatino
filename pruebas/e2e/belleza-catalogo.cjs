@@ -32,7 +32,10 @@ const NEGOCIO = (id, dueno, subs, nombre) => `
 async function enLaBase() {
   const C = new Client({ connectionString: ENT.DBURL }); await C.connect();
   let k = 0;
-  const conSp = async (f) => { const s = `bc_${++k}`; await C.query(`savepoint ${s}`); try { const r = await f(); await C.query(`release savepoint ${s}`); return r; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } };
+  // Una conexión sola: lo que el código lanza a la vez (barrerPro, el barrido de Profesionales) se pone en fila, o los puntos de guardado se pisan.
+  const dentro = new (require('async_hooks').AsyncLocalStorage)(); let cola = Promise.resolve();
+  const conSp = (f) => { if (dentro.getStore()) return punto(f); const r = cola.then(() => dentro.run(true, () => punto(f))); cola = r.catch(() => {}); return r; };
+  const punto = async (f) => { const s = `bc_${++k}`; await C.query(`savepoint ${s}`); try { const r = await f(); await C.query(`release savepoint ${s}`); return r; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } };
   const q = (t, p) => conSp(() => C.query(t, p)), v1 = async (t, p) => (await q(t, p)).rows[0], cod = async (t, p) => { try { await q(t, p); return 'pasó'; } catch (e) { return e.constraint || e.code; } };
   // enviarCita abre su propia transacción: aquí es un punto de guardado de la que se deshace al final.
   const conectar = async () => { const s = `cx_${++k}`; return { release() {}, query: (t, p) => (/^begin$/i.test(t) ? C.query(`savepoint ${s}`) : /^commit$/i.test(t) ? C.query(`release savepoint ${s}`) : /^rollback$/i.test(t) ? C.query(`rollback to savepoint ${s}`) : C.query(t, p)) }; };
@@ -94,6 +97,12 @@ async function enLaBase() {
     const guarda = (i, o = {}) => AS.servicioGuardar(NEG, i, { name: 'Fade', en: 'Fade', desc: '', descEn: '', sec, newSec: '', price: 25, desde: false, dur: 40, buf: 0, foto: null, visible: true, extra: false, hacen: {}, opts: [], ...o });
     r = await guarda(it('fade').id, { price: 0 }); ok(!r.ok, `el panel no guarda a $0 (${r.mensaje?.es ?? r.msg?.es})`);
     r = await guarda(it('fade').id, { hacen: { [yo]: 0 } }); ok(!r.ok, `ni con el precio de una persona a $0 (${r.mensaje?.es ?? r.msg?.es})`);
+    // 24 dic · Un precio sobre el tope se rechaza y dice el tope; no se guarda recortado.
+    const comoEsta = async () => JSON.stringify([await v1(`select price_cents, name, svc_kind, (select jsonb_agg(to_jsonb(s) order by s.member_id) from staff_services s where s.item_id = items.id) as g from items where id = $1`, [it('fade').id]), await v1(`select svc_model, svc_rent_cents from businesses where id = $1`, [NEG])]), tal = await comoEsta();
+    for (const [o, re, que] of [[{ price: 10000.01 }, /\$10,000/, 'el precio'], [{ price: -1 }, /\$10,000/, 'un precio negativo'], [{ hacen: { [yo]: 25000 } }, /\$10,000/, 'el de una persona'], [{ opts: [{ t: 'Largo', tEn: 'Length', o: [{ n: 'XL', nEn: 'XL', p: 501, m: 0 }] }] }, /\$500/, 'el de una opción']]) {
+      r = await guarda(it('fade').id, o); ok(!r.ok && re.test(r.mensaje?.es ?? ''), `${que} fuera del tope se rechaza (${r.mensaje?.es})`); }
+    r = await AS.modeloGuardar(NEG, 'chair', 5000.5, null, ''); ok(!r.ok && /\$5,000/.test(r.mensaje?.es ?? ''), `y la renta de la silla (${r.mensaje?.es})`); ok(await comoEsta() === tal, 'y nada de eso cambió lo guardado');
+    r = await guarda(it('fade').id, { price: 10000 }); ok(r.ok && (await v1(`select price_cents as c from items where id = $1`, [it('fade').id])).c === 1000000, 'el tope exacto sí entra');
     const forma = async (i) => (await v1(`select svc_kind as k, price_from as d, is_extra as x, price_cents as c, template_id is not null as t from items where id = $1`, [i]));
     r = await guarda(it('fade').id); let f = await forma(it('fade').id); ok(r.ok && f.k === 'fijo' && f.c === 2500 && f.t, 'con su precio queda «fijo» y sigue ligado a su sugerido');
     r = await guarda(it('tinte_de_raiz').id, { name: 'Tinte de raíz', price: 60, desde: true, dur: 90 }); f = await forma(it('tinte_de_raiz').id); ok(r.ok && f.k === 'desde' && f.d, '«Desde · varía» queda «desde»');
@@ -138,7 +147,7 @@ async function enLaBase() {
     });
     r = await cita(tt, { neg: TAT, resp: ['En el brazo'] }); ok(!r.ok && /18 años/.test(r.msg.es) && ret.length === m0, `sin confirmar la edad no se reserva ni se toca la tarjeta (${r.msg?.es})`);
     r = await cita(tt, { neg: TAT, mayor: 'true', resp: ['En el brazo'] }); ok(!r.ok && ret.length === m0, 'un «mayor» que no es verdadero no vale');
-    r = await cita(tt, { neg: TAT, mayor: true, para: 'kid', nombre: 'Leo', edad: '8–12', resp: ['Brazo'] }); ok(!r.ok && /mayores de 18/.test(r.msg.es) && ret.length === m0, `la cita de un niño se rechaza (${r.msg?.es})`);
+    r = await cita(tt, { neg: TAT, mayor: true, para: 'kid', nombre: 'Leo', edad: '8–12', tutor: true, tutorV: '1', resp: ['Brazo'] }); ok(!r.ok && /mayores de 18/.test(r.msg.es) && ret.length === m0, `la cita de un niño se rechaza (${r.msg?.es})`);
     r = await cita(tt, { neg: TAT, mayor: true, resp: ['Llámame al 570-555-0100'] }); ok(!r.ok && ret.length === m0, `un teléfono en la respuesta se rechaza (${r.msg?.es})`);
     await conSp(async () => {
       await C.query(`update subcategory_profiles set ask = ask || '{"fotos":"req"}' where subcategory_id = 'NEG-BELL-32'`);
@@ -155,11 +164,11 @@ async function enLaBase() {
 
     // El negocio ve lo que contestó (función real del panel).
     const CP = cargarApp('apps/web/lib/citas-panel.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) }, 'apps/web/lib/pagos/pasarela.ts': PAS });
-    const dp = await CP.citaPanel(TAT, r.numero); ok(dp?.of?.mayor === 18 && dp.of.respuestas.length === 1 && dp.of.respuestas[0].a === 'En el brazo' && dp.desde === true, 'el negocio ve en la cita la respuesta y la edad confirmada');
+    const dp = await CP.citaPanel(TAT, r.numero, dueno); ok(dp?.of?.mayor === 18 && dp.of.respuestas.length === 1 && dp.of.respuestas[0].a === 'En el brazo' && dp.desde === true, 'el negocio ve en la cita la respuesta y la edad confirmada');
     // La edad cuenta también por un extra: una perforación añadida a un corte de niño (ronda de revisión).
     await q(`update businesses set subcategory_ids = '{NEG-BELL-01,NEG-BELL-34}' where id = $1`, [NEG]);
     const nuevo = async (sub, key, x, c) => (await v1(`insert into items (business_id, module, name, price_cents, duration_min, sell, status, svc_kind, is_extra, subcategory_id, template_id) select $1, 'svc', name, $4, 30, true, 'live', svc_kind, $5, subcategory_id, id from service_templates where subcategory_id = $2 and key = $3 returning id::text`, [NEG, sub, key, c, x])).id;
-    const CN = await nuevo('NEG-BELL-01', 'corte_de_nino', false, 1500), PE = await nuevo('NEG-BELL-34', 'perforacion_adicional_en_la_misma_cita', true, 3000), nino = { para: 'kid', nombre: 'Leo', edad: '8–12' }; hora = 540;
+    const CN = await nuevo('NEG-BELL-01', 'corte_de_nino', false, 1500), PE = await nuevo('NEG-BELL-34', 'perforacion_adicional_en_la_misma_cita', true, 3000), nino = { para: 'kid', nombre: 'Leo', edad: '8–12', tutor: true, tutorV: '1' }; hora = 540;
     const m1 = ret.length; r = await cita(CN, { i: 3, ...nino, adds: [PE] }); ok(!r.ok && /mayores de 18/.test(r.msg.es) && ret.length === m1, 'una perforación como extra de un corte de niño se rechaza');
     r = await cita(CN, { i: 3, ...nino }); ok(r.ok, 'el corte de niño solo se reserva igual');
     const suelto = (n) => v1(`insert into items (business_id, module, name, price_cents, duration_min, sell, status) values ($1, 'svc', jsonb_build_object('es', $2::text, 'en', $2::text), 9000, 30, true, 'live') returning id::text`, [NEG, n]).then((x) => x.id);

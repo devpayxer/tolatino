@@ -45,6 +45,8 @@ const OTROS = new Set([
   "apps/web/app/admin/acciones.ts",
   "apps/web/app/admin/acciones-colas.ts",
   "apps/web/app/(app)/publica/acciones.ts",
+  "apps/web/lib/retencion-legal.ts", // S-36 · copia cifrada para la conservación legal; ningún negocio la lee
+  "apps/web/lib/fiestas-dia.ts", // FI-1a · «Llamar al cliente» el día de la fiesta: solo mientras dura (puedeEl().llamar, comprobado abajo) y queda en el historial
 ]);
 export function telefonoSoloMientrasDura({ falla, sinComent, archivos }) {
   const G = NOMBRE, r = sinComent(R);
@@ -64,15 +66,22 @@ export function telefonoSoloMientrasDura({ falla, sinComent, archivos }) {
   pide(`${L}pedidos.ts`, pe, 'const VT = soloVer ? "false" : VE_TELEFONO("o");', "el pedido da el teléfono del cliente sin la regla");
   pide(`${L}pedidos.ts`, pe, "case when ${VT} then u.phone end as phone", "el pedido da el teléfono del cliente sin la regla");
   if (solo(pe, /\bu\.phone\b/g) !== 1) falla(G, `${L}pedidos.ts`, 0, "el pedido lee el teléfono del cliente más de una vez");
-  pide(`${L}jobs.ts`, jo, 'case when ${soloLectura() ? "false" : VE_TELEFONO_CANDIDATO("a", "j")} then a.phone end as phone', "la solicitud de empleo da el teléfono del candidato sin la regla");
-  if (solo(jo, /\ba\.phone\b(?!\s*(?:&&|\)))/g) !== 2) falla(G, `${L}jobs.ts`, 0, "otra consulta lee el teléfono del candidato (una es la del panel con la regla; la otra, la de quien aplicó)");
+  // La lectura del panel está en lib/solicitante.ts (S-42), con esta regla dentro; la vista del equipo se queda sin él ahí mismo (paraNegocio).
+  const SO = `${L}solicitante.ts`, so = sinComent(SO);
+  pide(SO, so, 'case when ${VE_TELEFONO_CANDIDATO("a", "j")} then a.phone end as phone', "la solicitud de empleo da el teléfono del candidato sin la regla");
+  pide(SO, so, "equipo = soloLectura();\n  if (!equipo && !r.vencida) return r;", "la vista del equipo no recibe el teléfono del candidato");
+  if (solo(so, /\ba\.phone\b/g) !== 1) falla(G, SO, 0, "la solicitud lee el teléfono del candidato más de una vez");
+  pide(`${L}jobs.ts`, jo, "${SOLICITANTE_SQL}, a.experience as exp", "el panel lee la solicitud sin SOLICITANTE_SQL");
+  if (solo(jo, /\ba\.phone\b(?!\s*(?:&&|\)))/g) !== 1) falla(G, `${L}jobs.ts`, 0, "otra consulta lee el teléfono del candidato (aquí solo la de quien aplicó)");
   pide(`${L}jobs.ts`, jo, "where a.number = $1 and a.user_id = $2", "la solicitud propia es solo de quien aplicó");
   pide(`${L}jobs.ts`, jo, "`status = 'filled', filled_at = now()`", "cubrir la vacante apunta desde cuándo");
   pide(`${L}jobs.ts`, jo, 'if (paso !== "not_selected" && a.vac !== "live" && a.vac !== "paused" && !(a.vac === "filled" && (a.status === "contact" || a.status === "interview")))', "con la vacante cerrada no se retoma a quien no se había contestado");
+  const FD = `${L}fiestas-dia.ts`, fd = sinComent(FD);
+  if (solo(fd, /\bselect [^`]*\bphone\b/g) !== 1 || !/if \(!puedeEl\(x\)\.llamar\) return CAMBIO;\s+const tel = \(await c\.query<\{ t: string \| null \}>\(`select phone as t/.test(fd)) falla(G, FD, 0, "el teléfono del cliente de una fiesta se da una sola vez, después de mirar si todavía se le puede llamar");
   // Dos de la lista también sirven al negocio: sus lecturas de hoy (el dueño a su equipo; la mesa a quien la aparta) y ninguna más.
   for (const f of [`${L}panel.ts`, `${L}reservas.ts`]) if (solo(sinComent(f), /\bu\.phone\b/g) !== 1) falla(G, f, 0, "otra lectura del teléfono de una cuenta en un archivo que sirve al negocio");
   for (const f of archivos.filter((x) => /^apps\/web\/(?:lib|app)\/.*\.tsx?$/.test(x))) {
-    if (OTROS.has(f) || [R, `${L}citas-panel.ts`, `${L}pedidos.ts`, `${L}jobs.ts`].includes(f)) continue;
+    if (OTROS.has(f) || [R, `${L}citas-panel.ts`, `${L}pedidos.ts`, `${L}jobs.ts`, SO].includes(f)) continue;
     const t = sinComent(f);
     if (/`[^`]*(?<![.\w])phone\b[^`]*\bfrom (?:users|job_applications) (?:where|order)\b[^`]*`/.test(t)) falla(G, f, 0, "lee el teléfono de una persona (consulta sin alias)");
     // `alias`.phone dentro de una consulta que junta users o job_applications con ese alias (sin contar el «where» de quien busca su cuenta).

@@ -116,6 +116,18 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
       let h = null; for (let i = 1; i < 14 && !h; i++) { const H = await accion(p, HORAS, [T, q, i, null]); const s = H && H.sl && H.sl.find((y) => y.free); if (s) h = { i, m: s.m }; }
       const r7 = h && await accion(p, PEDIR, [T, { ...q, i: h.i, m: h.m, clave: crypto.randomUUID(), sms: false, lugar: { dir: fuera } }]);
       ok(r7 && r7.ok === false && /fuera de la zona/.test(r7.msg.es) && sql(`select count(*) from operations where user_id = '${A.u}'`) === '0', `el envío sigue rechazando fuera de la zona (${r7 && r7.msg && r7.msg.es})`);
+      // Seguridad · S-36 · El tope por persona (30 cada 10 min) y por conexión (120), en la visita y en el pre-estimado juntos; no dice nada de la zona.
+      const TOPE = /Probaste muchos lugares/, rt = []; for (let i = 0; i < 31 && !TOPE.test(rt.at(-1)?.msg?.es ?? ''); i++) rt.push(await accion(p, i % 2 ? ZP : Z, [T, { dir: fuera }]));
+      const ru = rt.at(-1);
+      ok(rt.length > 15 && ru && ru.ok === false && ru.fuera === false && TOPE.test(ru.msg.es), `al llegar al tope por persona contesta que espere, sin decir la zona (${rt.length} más; ${ru && ru.msg && ru.msg.es})`);
+      const ctx2 = await br.newContext(); const p2 = await ctx2.newPage(); await entrar(p2, O.tel);
+      await p2.goto(B + `/n/${T}/visita?s=${item}&o=${optsDe(item)}`, { waitUntil: 'domcontentloaded', timeout: 180000 });
+      ok((await accion(p2, Z, [T, { dir: ajena }]))?.ok === true, 'otra persona sigue pudiendo comprobar su dirección');
+      const antes = sql(`select coalesce(max(n), 0) from rate_counters where scope = 'zona_ip' and window_start > now() - interval '10 minutes'`);
+      sql(`update rate_counters set n = 120 where scope = 'zona_ip' and window_start > now() - interval '10 minutes'`);
+      try { const rc = await accion(p2, Z, [T, { dir: ajena }]); ok(rc && rc.ok === false && TOPE.test(rc.msg.es), `y el tope por conexión vale para cualquiera (${rc && rc.msg && rc.msg.es})`); }
+      finally { sql(`update rate_counters set n = ${Number(antes) || 0} where scope = 'zona_ip' and window_start > now() - interval '10 minutes'`); }
+      await ctx2.close();
       await ctx.close();
     }
 
@@ -127,8 +139,9 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
       const p = await ctx.newPage(); const errores = [];
       p.on('pageerror', (e) => errores.push('pageerror: ' + e.message));
       p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|tiles?\.|favicon|stripe/i.test(m.text())) errores.push(m.text()); });
-      await p.route(/\/api\/direcciones\?(?!.*inversa)/, (r) => {
-        const q = decodeURIComponent(r.request().url()).toLowerCase(), x = q.includes('lejos') ? lejos : cerca;
+      await p.route('**/api/direcciones', (r) => {
+        const b = r.request().postDataJSON() ?? {}; if ('inversa' in b) return r.fallback();
+        const q = String(b.q ?? '').toLowerCase(), x = q.includes('lejos') ? lejos : cerca;
         r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, ms: 1, items: [{ linea: x.calle, sub: 'Hazleton, PA 18201', calle: x.calle, numero: x.num, zip: '18201', lugar: 'Hazleton', estado: 'PA', lat: x.lat, lng: x.lng, calidad: 'punto' }] }) });
       });
       const foto = async (nombre) => {

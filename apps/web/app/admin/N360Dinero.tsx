@@ -8,7 +8,8 @@ import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 import type { Dinero } from "@/lib/admin-dinero";
 import { pagosPausar } from "./acciones-dinero";
-import { planAnular, planCortesia, planExtender, planQuitarCortesia, planReintentar } from "./acciones-planes";
+import { planAnular, planCortesia, planExtender, mayoristaConfirmar, planQuitarCortesia, planReintentar } from "./acciones-planes";
+import { soltarCongelados } from "./previo-negocio";
 import type { Confirmar } from "./Colas";
 import { driveBloques } from "./DriveAdmin";
 import { useE2 } from "./idioma-admin";
@@ -54,7 +55,11 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
   if (c?.pausado) B.push({ type: "note", tone: "danger", icon: "lock", t: E2(`Pagos en pausa desde el ${fecha(c.desde)}${c.quien ? ` por ${c.quien}` : ""}: ${c.motivo ?? "sin motivo"}. Se sigue cobrando; nada sale al banco hasta reanudar. El dueño lo ve en Cobros.`, `Payouts paused since ${fecha(c.desde)}${c.quien ? ` by ${c.quien}` : ""}: ${c.motivo ?? "no reason"}. Charging continues; nothing goes to the bank until resumed. The owner sees it in Payments.`) });
   if (c && c.pide.length) B.push({ type: "note", tone: "warn", icon: "info", t: E2(`Stripe todavía pide ${c.pide.length} ${c.pide.length === 1 ? "dato" : "datos"} al dueño. Mientras falten, los pagos al banco pueden detenerse.`, `Stripe still needs ${c.pide.length} ${c.pide.length === 1 ? "item" : "items"} from the owner. Until then, payouts may stop.`) });
   if (d.modo !== "stripe" || c?.sim) B.push({ type: "note", tone: "info", icon: "info", t: E2("Sandbox: los cobros van contra el simulador y no se mueve dinero real. Los pagos al banco se calculan de lo cobrado.", "Sandbox: charges go to the simulator and no real money moves. Payouts are calculated from what was charged.") });
+  const cg = d.congelado, gente = cg.gente.join(", ");
+  if (cg.todo) B.push({ type: "note", tone: "danger", icon: "lock", t: E2("Los pagos de este negocio y de sus eventos están congelados por seguridad. No salen hasta que el equipo los suelte.", "This business’s and its events’ payouts are frozen for safety. They don’t go out until the team releases them.") });
+  if (gente) B.push({ type: "note", tone: "danger", icon: "lock", t: E2(`Congelados por seguridad, de su equipo: ${gente}.`, `Frozen for safety, on its team: ${gente}.`) });
   const L: Bloque[] = [];
+  if (P.pausar && (cg.todo || gente)) L.push({ type: "acts", items: soltarCongelados(E2, id, nombre, cg.todo, gente, setConf) });
   if (c && P.pausar && (c.estado === "enabled" || c.pausado)) L.push({ type: "acts", items: [c.pausado
     ? { l: E2("Reanudar pagos", "Resume payouts"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Reanudar los pagos de ${nombre}`, `Resume payouts for ${nombre}`), cta: E2("Reanudar", "Resume"), sub: E2("Lo pendiente sale el próximo martes. El dueño recibe el aviso.", "What’s pending goes out next Tuesday. The owner gets the notice."), plantillas: [E2("Se resolvió la disputa.", "The dispute was resolved."), E2("Se confirmó que no hubo fraude.", "Confirmed there was no fraud.")], nota: "interna", hacer: (m) => pagosPausar(id, false, m) }) }
     : { l: E2("Pausar pagos", "Pause payouts"), v: "danger", icon: "lock", onClick: () => setConf({ titulo: E2(`Pausar los pagos de ${nombre}`, `Pause payouts for ${nombre}`), cta: E2("Pausar", "Pause"), peligro: true, sub: E2("El dinero sigue cobrándose pero no sale al banco hasta que lo reanudes. Úsalo con disputas o sospecha de fraude. El dueño recibe el aviso.", "Money is still charged but doesn’t go to the bank until you resume. Use it with disputes or suspected fraud. The owner gets the notice."), plantillas: POR(E2), nota: "persona", hacer: (m) => pagosPausar(id, true, m) }) }] });
@@ -66,7 +71,7 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
 
   const plan: Bloque[] = [{ type: "group", k: E2("PLAN Y FACTURAS", "PLAN AND INVOICES"), link: E2("Ver en Planes", "See in Plans"), onLink: () => router.push("/admin/planes?tab=subs") }];
   plan.push({ type: "kv", cols: desk ? 2 : 1, items: [
-    { k: "PLAN", v: !s ? "Free" : s.estado === "courtesy" ? E2(`Pro de cortesía · hasta el ${fechaNeg(s.fin, d.tz)}`, `Courtesy Pro · until ${fechaNeg(s.fin, d.tz)}`) : s.estado === "ended" ? "Free" : `Pro · ${money(s.precio * (s.ciclo === "year" ? 10 : 1))}${s.ciclo === "year" ? E2(" al año", " a year") : E2(" al mes", " a month")}` },
+    { k: "PLAN", v: !s ? "Free" : s.estado === "courtesy" ? E2(`Pro de cortesía · hasta el ${fechaNeg(s.fin, d.tz)}`, `Courtesy Pro · until ${fechaNeg(s.fin, d.tz)}`) : s.estado === "ended" ? "Free" : s.precio == null ? "Pro" : `Pro · ${money(s.precio)}${s.ciclo === "year" ? E2(" al año", " a year") : E2(" al mes", " a month")}` },
     { k: E2("ESTADO", "STATUS"), v: !s ? E2("Sin plan", "No plan") : s.estado === "past_due" ? E2(`Cobro fallido · intento ${s.intentos} de 3`, `Charge failed · attempt ${s.intentos} of 3`) : s.estado === "trial" ? E2(`En prueba · termina el ${fechaNeg(s.fin, d.tz)}`, `On trial · ends ${fechaNeg(s.fin, d.tz)}`) : SB[s.estado] ?? s.estado, fg: s?.estado === "past_due" ? "var(--tl-pro-ink)" : undefined },
     ...(s && ["active", "past_due"].includes(s.estado) ? [{ k: s.estado === "past_due" ? E2("PRÓXIMO INTENTO", "NEXT ATTEMPT") : E2("PRÓXIMO COBRO", "NEXT CHARGE"), v: fechaNeg(s.fin, d.tz) }] : []),
     ...(s ? [{ k: E2("CLIENTE DESDE", "CUSTOMER SINCE"), v: fechaNeg(s.desde, d.tz) }] : []),
@@ -84,10 +89,25 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
     sub: s.estado === "past_due" ? E2("Pasa a Free hoy (este período no se pagó). Nada se borra.", "Moves to Free today (this period wasn’t paid). Nothing is deleted.") : s.estado === "trial" ? E2("El último día de la prueba pasa a Free. Nada se borra.", "On the last day of the trial it moves to Free. Nothing is deleted.") : E2("Sigue en Pro hasta el final del período y luego baja a Free. No se devuelve lo cobrado.", "Stays Pro until the end of the period, then goes to Free. What was charged isn’t refunded."), nota: "interna", hacer: (m) => planAnular(id, m) }) });
   if (pa.length) plan.push({ type: "acts", items: pa });
 
+  // P-3 · Mayorista confirmado: las dos comisiones y la historia salen de la base (lib/mayoristas-admin.ts).
+  const may: Bloque[] = [], W = d.mayorista, pc = (bp: number) => `${bp / 100} %`;
+  if (W) {
+    const si = W.estado === "confirmado";
+    may.push({ type: "group", k: E2("MAYOREO", "WHOLESALE"), link: E2("Los que esperan", "Awaiting confirmation"), onLink: () => router.push("/admin/planes/mayoristas") },
+      { type: "kv", cols: desk ? 3 : 1, items: [
+        { k: E2("MAYORISTA", "WHOLESALER"), v: si ? E2("Mayorista confirmado", "Confirmed wholesaler") : W.estado === "quitada" ? E2("Confirmación quitada", "Confirmation removed") : E2("Pendiente de confirmar", "Awaiting confirmation"), fg: si ? "var(--tl-open-text)" : "var(--tl-pro-ink)" },
+        { k: E2("COMISIÓN AL POR MAYOR", "WHOLESALE FEE"), v: si ? pc(W.bp) : E2(`${pc(W.bp)} · la de sus pedidos de mercado`, `${pc(W.bp)} · same as its market orders`) },
+        { k: E2("VENDE POR CAJA", "SELLS BY THE CASE"), v: W.vende ? E2("Sí", "Yes") : E2("Todavía no", "Not yet") }] });
+    if (W.historia.length) may.push({ type: "rows", items: W.historia.map((h) => ({ key: h.id, icon: h.confirmado ? "check" : "close", t: h.confirmado ? E2("Confirmado", "Confirmed") : E2("Confirmación quitada", "Confirmation removed"), s: `${fecha(h.at)} · ${h.quien ?? E2("Automático", "Automatic")} · ${h.motivo}`, compact: true, chev: false })) });
+    if (P.planA) may.push({ type: "acts", items: [si
+      ? { l: E2("Quitar la confirmación", "Remove confirmation"), v: "danger", icon: "close", onClick: () => setConf({ titulo: E2(`Quitar la confirmación de ${nombre}`, `Remove the confirmation for ${nombre}`), cta: E2("Quitar", "Remove"), peligro: true, sub: E2(`Sus pedidos al por mayor nuevos pagan ${pc(W.bpSin)} en vez de ${pc(W.bpConfirmado)}. Sigue vendiendo por caja y lo ya pedido no cambia. El dueño recibe el aviso con el motivo.`, `Its new wholesale orders pay ${pc(W.bpSin)} instead of ${pc(W.bpConfirmado)}. It keeps selling by the case and past orders don’t change. The owner gets the notice with the reason.`), plantillas: [E2("No pudimos comprobar que vende al por mayor.", "We couldn’t verify that it sells wholesale."), E2("Vende sobre todo al detalle.", "It mostly sells retail.")], nota: "persona", hacer: (m) => mayoristaConfirmar(id, false, m) }) }
+      : { l: E2("Confirmar mayorista", "Confirm wholesaler"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Confirmar que ${nombre} es mayorista`, `Confirm ${nombre} is a wholesaler`), cta: E2("Confirmar", "Confirm"), sub: E2(`Sus pedidos al por mayor nuevos pagan ${pc(W.bpConfirmado)} en vez de ${pc(W.bpSin)}. Los demás pedidos y lo ya pedido no cambian. El dueño recibe el aviso.`, `Its new wholesale orders pay ${pc(W.bpConfirmado)} instead of ${pc(W.bpSin)}. Its other orders and past orders don’t change. The owner gets the notice.`), plantillas: [E2("Vimos su licencia o registro de mayorista.", "We saw its wholesale license or registration."), E2("Comprobamos su local y sus precios por caja.", "We verified its location and case prices.")], nota: "interna", hacer: (m) => mayoristaConfirmar(id, true, m) }) }] });
+  }
+
   const cobros: Bloque[] = [{ type: "group", k: E2("COBROS CON TARJETA", "CARD CHARGES"), link: d.cobros.length ? E2("Ver en Transacciones", "See in Transactions") : undefined, onLink: () => router.push(`/admin/transacciones?q=${encodeURIComponent(id)}`) }];
   return (
     <>
-      <PanelBloques bloques={[...B, pagos, ...L, ...plan, ...(d.drive ? driveBloques(E2, d.drive, id, nombre, setConf, EN, desk) : []), ...cobros]} />
+      <PanelBloques bloques={[...B, pagos, ...L, ...may, ...plan, ...(d.drive ? driveBloques(E2, d.drive, id, nombre, setConf, EN, desk) : []), ...cobros]} />
       {d.cobros.length ? <A.AdminList rows={d.cobros.map((x) => ({ icon: "card", title: `${x.num} · ${money(x.monto)}`, sub: `${x.quien} · ${diaNeg(x.at, d.tz)}${x.tarjeta ? ` · ${x.tarjeta}` : ""} · ${E2("comisión", "fee")} ${money(x.comision)}${x.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(x.devuelto)}` : ""}`,
         tag: x.disputa ? DS[x.disputa] ?? E2("DISPUTA", "DISPUTE") : PG[x.estado]?.[0] ?? x.estado, tone: x.disputa ? (x.disputa === "won" ? "signal" : "danger") : PG[x.estado]?.[1] ?? "neutral" }))} />
         : <A.AdminNote tone="info" icon="card">{E2("Sin cobros con tarjeta todavía.", "No card charges yet.")}</A.AdminNote>}

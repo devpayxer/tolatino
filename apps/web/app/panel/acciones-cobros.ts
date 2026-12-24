@@ -5,6 +5,8 @@ import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
 import { ponerAcceso, qAcceso } from "@/lib/acceso-db";
 import { actualizarCuenta } from "@/lib/cobros";
+import { TARJETA_EN_COBROS } from "@/lib/cobros-modulos";
+import { cuentaActiva } from "@/lib/cuenta-activa";
 import { pasarela } from "@/lib/pagos/pasarela";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
@@ -71,14 +73,30 @@ export async function cobrosStripe(id: string): Promise<Res & { url?: string }> 
   } catch { return no("Stripe no respondió. Prueba de nuevo en un momento.", "Stripe did not respond. Try again in a moment."); }
 }
 
+/* «Tarjeta en la app» de un mercado o una tienda (Comida la enciende en Pedidos, con su efectivo). Encender pide la cuenta activa; apagar, no. */
+export async function cobrosTarjeta(id: string, on: boolean): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  if (!TARJETA_EN_COBROS.includes(a.negocio.category_id)) return no("La tarjeta se enciende en Pedidos.", "Cards are turned on in Orders.");
+  const va = on === true;
+  return tx(async (c) => {
+    if (va && !(await cuentaActiva(a.negocio.id, c))) return no("Para cobrar con tarjeta, conecta primero tu cuenta de cobro.", "To take cards, connect your payout account first.");
+    const antes = (await c.query<{ on: boolean }>(`select pay_card as on from delivery_settings where business_id = $1 for update`, [a.negocio.id])).rows[0]?.on ?? false;
+    if (antes === va) return { ok: true };
+    await c.query(`insert into delivery_settings (business_id, pay_card) values ($1, $2) on conflict (business_id) do update set pay_card = $2, updated_at = now()`, [a.negocio.id, va]);
+    await auditar(c, a, "cobros.tarjeta", { tarjeta: va ? "Sí" : "No" });
+    return { ok: true };
+  });
+}
+
 /* Plan Pro (Cobros y plan): seguir con Pro (o volver), pasar a Free y deshacer. Solo el dueño; paga con su tarjeta guardada. */
-export async function planSeguir(id: string, pm: string, ciclo: "month" | "year"): Promise<Res & { cobrado?: boolean }> {
+export async function planSeguir(id: string, pm: string, ciclo: "month" | "year", visto: number): Promise<Res & { cobrado?: boolean }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   // 8i · Pro no se compra dentro de las apps de las tiendas (lo decide el servidor; guardián sinCompraDigitalEnApp).
   if (!(await (await import("@/lib/tiendas/reglas")).compraDigitalAqui())) return no("Esto no está disponible en la app.", "This is not available in the app.");
   const { seguirConPro } = await import("@/lib/suscripcion");
-  const r = await seguirConPro(a.negocio.id, a.yo.id, String(pm ?? ""), ciclo === "year" ? "year" : "month",
+  const r = await seguirConPro(a.negocio.id, a.yo.id, String(pm ?? ""), ciclo === "year" ? "year" : "month", { total: visto },
     (c, cobrado) => auditar(c, a, "plan.seguir_pro", { ciclo: ciclo === "year" ? "anual" : "mensual", cobrado }));
   // 9n-4 · Si el banco pide confirmar, la pantalla abre la hoja (verificar) y no se cobra otra vez al confirmar.
   if (!r.ok) return { ok: false, mensaje: r.msg, ...("verificar" in r && r.verificar ? { verificar: r.verificar } : {}) };

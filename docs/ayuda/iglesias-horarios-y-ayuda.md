@@ -22,7 +22,7 @@ inscribirse**. Lo que sí se pide por la app es una **fecha** (bautizo, bendici�
    **Ayuda con la iglesia**.
 
 ## Qué pasa en cada caso
-- **Responden en 48 horas.** Si no, la solicitud queda sin respuesta y te avisamos; pide otra fecha cuando quieras. Si te proponen otra fecha y no contestas a tiempo, la solicitud se cancela sola y te avisamos («Venció la otra fecha»; en consejería y oración, con un aviso que no dice el lugar ni el servicio); pide otra cuando quieras.
+- **Responden en 48 horas.** Si no, la solicitud queda sin respuesta y te avisamos; pide otra fecha cuando quieras. Si te proponen otra fecha y no contestas a tiempo, la solicitud se cancela sola y te avisamos («Venció la otra fecha»); pide otra cuando quieras.
 - **«Pregúntales»:** la página solo contesta lo que el lugar contestó (si hay que ser miembro, si piden papeles, si visitan el hospital…). Lo que no
   ha contestado dice «No lo dice en su página. Pregúntales».
 - **La ayuda de hoy:** sale del horario del lugar: «Hoy de 9 AM a 12 PM», «Hoy ya cerró», «Hoy no abre» con la próxima fecha, o «Pregunta el horario»
@@ -33,11 +33,13 @@ inscribirse**. Lo que sí se pide por la app es una **fecha** (bautizo, bendici�
 - **Se acabó por hoy:** la despensa lo marca y la tarjeta lo dice solo ese día; a la medianoche se vuelve a prender sola.
 - **Sin papeles:** si la despensa marca «Sin papeles ni seguro social», no te piden ID. Si piden una, la página lo dice; si no lo ha contestado,
   dice «Pregúntales».
-- **Consejería, capellanía, oración y recuperación:** los avisos a tu teléfono no dicen el lugar ni el servicio («Tienes una cita
-  confirmada»); tu nota va cifrada y se borra a los 30 días.
+- **Toda solicitud a una iglesia es reservada:** los avisos a tu teléfono no dicen el lugar, el servicio ni el motivo («Tienes una cita
+  confirmada»); tu nota va cifrada y se borra 30 días después de la fecha que pediste, o de confirmarse si es una ayuda por mes o semana. A la oficina le llega un aviso solo con el número.
 - **Te pidieron dinero por la ayuda:** en Ayuda elige «Me pidieron dinero por la ayuda» (con foto si la tienes). Va **directo a To'Latino**
   con prioridad y «Pedir fecha» de ese lugar queda en pausa mientras se revisa. Lo que pagaste fuera de la app te lo devuelve el lugar y tú
   confirmas «Me lo devolvieron».
+- **«Espera antes de ir»:** tu fecha es hoy o mañana y todavía la estamos confirmando con el lugar. No vayas hasta que te avisemos: te decimos «Tu fecha
+  sigue en pie» o que se canceló. Si pasó mientras esperabas, se cancela y puedes pedir otra. Si se cancela, no es culpa tuya y puedes pedir fecha en otro lugar.
 - **Ayuda migratoria:** solo un representante acreditado del DOJ puede orientarte en un trámite. Si el lugar no tiene ese sello verificado,
   la página dice «Pregunta si tienen un representante acreditado del DOJ». «No es consejo legal.»
 - **Consejería:** «No es terapia médica. Si piensas hacerte daño, llama o escribe al 988.»
@@ -80,7 +82,7 @@ no sign-up**. What you do ask for through the app is a **date** (baptism, house 
    for **Church help**.
 
 ### What happens in each case
-- **They reply within 48 hours.** If not, the request is left unanswered and we tell you; ask for another date whenever you want. If they propose another date and you do not answer in time, the request is cancelled on its own and we tell you («The other date expired»; for counseling and prayer, with a notice that does not name the place or the service); ask for another whenever you want.
+- **They reply within 48 hours.** If not, the request is left unanswered and we tell you; ask for another date whenever you want. If they propose another date and you do not answer in time, the request is cancelled on its own and we tell you («The other date expired»); ask for another whenever you want.
 - **"Ask them":** the page only answers what the place answered (whether you must be a member, whether they ask for papers, whether they visit
   hospitals…). Anything it has not answered says "Their page does not say. Ask them."
 - **Today's help:** it comes from the place's hours: "Today 9 AM to 12 PM", "Closed for today", "Not open today" with the next date, or "Ask for the
@@ -91,11 +93,13 @@ no sign-up**. What you do ask for through the app is a **date** (baptism, house 
 - **Out for today:** the food pantry marks it and the card says so only that day; at midnight it turns back on by itself.
 - **No papers:** if the food pantry marks "No papers or SSN," they do not ask for ID. If they ask for one, the page says so; if they have
   not answered, it says "Ask them."
-- **Counseling, chaplaincy, prayer and recovery:** the notices to your phone do not name the place or the service ("You have a confirmed
-  appointment"); your note is encrypted and is deleted after 30 days.
+- **Every request to a church is private:** the notices to your phone do not name the place, the service or the reason ("You have a confirmed
+  appointment"); your note is encrypted and is deleted 30 days after the date you asked for, or after it is confirmed if it is monthly or weekly help. The office gets a notice with only the number.
 - **They asked you for money for the help:** in Help choose "They asked me for money for the help" (with a photo if you have one). It goes
   **straight to To'Latino** with priority and "Ask for a date" for that place stays paused while it is reviewed. What you paid outside the app
   is returned to you by the place, and you confirm "They refunded me."
+- **"Wait before you go":** your date is today or tomorrow and we are still confirming it with the place. Do not go until we tell you: we say "Your date is
+  still on" or that it was cancelled. If it passed while you waited, it is cancelled and you can ask for another. If it is cancelled, it is not your fault and you can ask for a date somewhere else.
 - **Immigration help:** only a DOJ-accredited representative can guide you on a procedure. If the place does not have that verified seal, the
   page says "Ask whether they have a DOJ-accredited representative." "This is not legal advice."
 - **Counseling:** "This is not medical therapy. If you are thinking of harming yourself, call or text 988."

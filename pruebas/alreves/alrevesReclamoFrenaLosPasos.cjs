@@ -11,6 +11,10 @@ const casos = [
   [F, X.replace('paso)', '"eta")'), '', 'citaEta sigue adelante'],
   ['apps/web/lib/estimados.ts', X.replace('paso)', '"estimado")'), '', 'mandarEstimado sigue adelante'],
   ['apps/web/lib/estimados.ts', X.replace('paso)', '"extra")'), '', 'pedirExtra sigue adelante'],
+  ['apps/web/lib/citas-negocio.ts', X.replace('paso)', '"cambio")'), '', 'el negocio propone otra hora'],
+  [F, X.replace('paso)', '"cliente")'), '', 'el cliente acepta la otra hora'],
+  ['apps/web/lib/visitas-cambio.ts', 'const freno = await frenoPorReclamo(c, o.id, "cliente"); if (freno) return await mal({ ok: false, msg: freno });', '', 'el cliente cambia la hora'],
+  ['apps/web/lib/citas.ts', 'const freno = cam ? await frenoPorReclamo(c, cam.id, "cliente") : null;', 'const freno = null;', 'el cliente cambia la cita al reservar'],
   [E, "status in ('open', 'escalated')`, [opId]", "status = 'open'`, [opId]", 'está en revisión'],
   [A, 'if (noAtendio && dec === "no") await (await import("./citas-no-atendida")).avisarSiAtendio(numero); else ', '', 'con su plazo'],
 ];

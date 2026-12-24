@@ -47,8 +47,8 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
 - **El TOTAL de la cita** sale de la misma cuenta: lo final y, si bajó, también lo aprobado. Si todavía no hay precio, dice «Por definir».
 - Mientras el cliente no responde puedes **mandar una versión nueva** (las fotos se conservan). Cuando ya respondió, lo
   nuevo va como **Encontré algo más**.
-- **Lo final:** antes de entregar puedes bajar el precio de una línea aprobada; nunca subirlo. Si un monto no está bien, no se
-  guarda ninguno: corrígelo y guarda otra vez. Al bajar el total, el cliente recibe un aviso; si lo vuelves
+- **Lo final:** antes de entregar puedes bajar el precio de una línea aprobada; nunca subirlo. Si borras un monto o lo escribes mal
+  («89..5»), no se guarda ninguno: te dice qué corregir. Para no cobrar una línea, pon 0. Al bajar el total, el cliente recibe un aviso; si lo vuelves
   a subir, hasta lo aprobado, recibe otro.
 - **Al cerrar:** si hay dinero retenido, el botón dice cuánto se cobra a la tarjeta. Si te pagan en persona, marca **cómo te
   pagó**: efectivo, tarjeta en el local, otra forma o todavía no me pagó. To'Latino no cobra nada con eso.
@@ -140,8 +140,8 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   set».
 - While the customer hasn't replied you can **send a new version** (photos are kept). Once they have replied, what is new goes as **Found
   something else**.
-- **The final amount:** before handing over you can lower the price of an approved line; never raise it. If one amount is not right,
-  none are saved: fix it and save again. When the total goes down, the customer gets a notice; if you
+- **The final amount:** before handing over you can lower the price of an approved line; never raise it. If you clear an amount or mistype it
+  (“89..5”), none are saved: it tells you what to fix. To not charge for a line, enter 0. When the total goes down, the customer gets a notice; if you
   raise it again, up to what was approved, they get another one.
 - **When closing:** if money is held, the button says how much is charged to the card. If they pay you in person, mark **how they paid**: cash,
   card in person, another way or not paid yet. To'Latino does not charge anything with that.

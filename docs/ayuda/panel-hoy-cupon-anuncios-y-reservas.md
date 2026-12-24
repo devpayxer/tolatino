@@ -3,7 +3,7 @@
 _Pantallas: Panel › Hoy (`/panel/{negocio}/hoy`), la reservación (`?det=rsv:{número}`), Panel › Eventos (`/panel/{negocio}/eventos`) y To'Latino Negocios sin un negocio (`/panel`), teléfono y escritorio. Versión: 14 nov 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
-- **Validar un código desde Hoy:** si tienes cupones por monedas en la Comunidad, en Hoy sale «Validar un código» (con «Escanear cupón»). Lo puede usar quien solo tiene
+- **Validar un código desde Hoy:** si tienes cupones por monedas en la Comunidad, o códigos ya canjeados por validar (también en Free), en Hoy sale «Validar un código» (con «Escanear cupón»). Lo puede usar quien solo tiene
   acceso a «Hoy y pedidos», por ejemplo quien atiende el mostrador. Cada código se usa una sola vez.
 - **Anuncios de To'Latino para negocios:** un aviso vivo para los negocios de tu ciudad sale arriba en Hoy, en tu idioma. Los vecinos no lo ven.
 - **Historial de no-show:** en una reservación de mesa, «En el último año no llegó N veces a tu negocio». Cuenta solo lo de **tu** negocio; lo de otros negocios no se ve.
@@ -25,7 +25,7 @@ _Pantallas: Panel › Hoy (`/panel/{negocio}/hoy`), la reservación (`?det=rsv:{
 | Un código que no es de tu negocio | «No encontramos ese código en tus cupones.» |
 | Un código ya usado | Dice cuándo se usó: cada código se usa una sola vez. |
 | Un código vencido | Venció sin usarse: las monedas volvieron al vecino. |
-| No tienes cupones en la Comunidad | En Hoy no sale el campo; sigue en Tu página › Cupones por monedas. |
+| No tienes cupones en la Comunidad ni códigos por validar | En Hoy no sale el campo; sigue en Tu página › Cupones por monedas. |
 | El cliente no tiene historial contigo | No sale la nota. |
 | Cierras de madrugada y es tarde | Se puede programar hasta una hora antes de cerrar. |
 | Entras a la app sin negocio | «Todavía no tienes un negocio en To'Latino» y tus opciones. |
@@ -40,7 +40,7 @@ _Pantallas: Panel › Hoy (`/panel/{negocio}/hoy`), la reservación (`?det=rsv:{
 ## English
 
 ### What it does
-- **Validate a code from Today:** if you have coupons for coins in the Community, Today shows «Validate a code» (with «Scan coupon»). Someone with access only to
+- **Validate a code from Today:** if you have coupons for coins in the Community, or redeemed codes still to validate (also on Free), Today shows «Validate a code» (with «Scan coupon»). Someone with access only to
   «Today and orders», for example whoever works the counter, can use it. Each code works once.
 - **To'Latino notices for businesses:** a live notice for the businesses in your city shows at the top of Today, in your language. Neighbors do not see it.
 - **No-show history:** on a table reservation, «In the last year they did not show up N times at your business». It counts only **your** business; other businesses are not shown.
@@ -62,7 +62,7 @@ _Pantallas: Panel › Hoy (`/panel/{negocio}/hoy`), la reservación (`?det=rsv:{
 | A code that is not for your business | «We couldn't find that code in your coupons.» |
 | A code already used | It says when it was used: each code works once. |
 | An expired code | It expired unused: the coins went back to the neighbor. |
-| You have no coupons in the Community | Today does not show the field; it stays in Your page › Coupons for coins. |
+| You have no coupons in the Community and no codes to validate | Today does not show the field; it stays in Your page › Coupons for coins. |
 | The client has no history with you | The note does not show. |
 | You close after midnight and it is late | You can schedule until one hour before closing. |
 | You open the app with no business | «You do not have a business on To'Latino yet» and your options. |

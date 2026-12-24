@@ -158,7 +158,7 @@ export async function avisarHoyGuardados(): Promise<number> {
       `select f.follower_user_id::text as id from follows f join users u on u.id = f.follower_user_id
         where f.target_kind = 'business' and f.target_id = $1 and f.ended_at is null and coalesce((u.notif_prefs->>'hoy')::boolean, true)
           and cuenta_estado(u.status, u.status_until) in ('active', 'muted')`, [x.negocio])).rows.map((y) => y.id);
-    await avisarMuchos(ids, "hoy_guardado", { es: { negocio: x.nombre, titulo: x.titulo }, en: { negocio: x.nombre, titulo: x.titulo } }, { href: `/n/${x.negocio}?tab=nov`, ref: ["business_post", x.id] });
+    await avisarMuchos(ids, "hoy_guardado", { es: { negocio: x.nombre, titulo: x.titulo }, en: { negocio: x.nombre, titulo: x.titulo } }, { deNegocio: x.negocio, href: `/n/${x.negocio}?tab=nov`, ref: ["business_post", x.id] });
   }
   return L.length;
 }

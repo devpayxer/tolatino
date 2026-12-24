@@ -96,6 +96,29 @@ const DIR = '742 Calle Prueba';
     ok(await conTx((c) => V.retirarAnuncio(c, B, c5, 'equipo')) === 1 && (await est(T)).st === 'cancelled', 'ocultar del todo cancela la que esperaba');
     await V.avisarRetiradas(B); await V.avisarPausas(B);
     ok(a(n0, 'vis_sigue').length === 0, 'y nadie recibe «sigue en pie»');
+    // Con horario de 9 AM a 6 PM: la pausaron ayer a las 5:30 PM y vencía hoy a las 9:30 AM. Le quedaban 60 minutos con el local abierto, y eso es lo que tiene al volver, a la hora que sea.
+    const c6 = await casa('Casa S-40 F'), F = await visita(c6, 'pending'), ZH = "(select coalesce(c.timezone, 'America/New_York') from businesses b join cities c on c.id = b.city_id where b.id = $1)", DIA = `(now() at time zone ${ZH})::date`;
+    await db.query(`delete from business_hours where business_id = $1 and module = ''`, [B]);
+    await db.query(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["09:00","18:00"]]'::jsonb from generate_series(0, 6) d`, [B]);
+    await db.query(`update operations set respond_by = (${DIA} + time '09:30') at time zone ${ZH}, scheduled_at = now() + interval '5 days' where id = $2::bigint`, [B, F.op]);
+    await conTx((c) => equipo(c6, 'hidden')(c)); await db.query(`insert into operation_events (operation_id, kind, actor, at) values ($2::bigint, 'vis_pausa', 'system', (${DIA} - 1 + time '17:30') at time zone ${ZH})`, [B, F.op]);
+    await conTx(async (c) => { await equipo(c6, 'live')(c); return V.seguirVisitas(c, B, c6); });
+    const q6 = await q1(`select (select abiertos_min from plazo_negocio($1, now(), 1, o.respond_by, null, true)) as quedan, (o.respond_by at time zone ${ZH})::time between '09:00' and '18:00' as dentro from operations o where o.id = $2::bigint`, [B, F.op]);
+    ok(q6.dentro && q6.quedan >= 59 && q6.quedan <= 61, `al negocio le quedan los mismos minutos con el local abierto que al pausar (${q6.quedan})`);
+
+    // 24 dic · Un aviso de derechos de autor llega con el anuncio en pausa y después no procede: vuelve a verse y la que esperaba sigue, con el tiempo de la pausa devuelto.
+    const DV = A.modulo('apps/web/lib/derechos-vuelta.ts', { './visitas-inm': V, './inmuebles': { horasVisita: async () => undefined, recalcularFiltrosInm: async () => undefined }, './autos': { recalcularFiltrosAutos: async () => undefined }, './derechos-retencion': A.modulo('apps/web/lib/derechos-retencion.ts') });
+    const c7 = await casa('Casa S-40 G'), V7 = await visita(c7, 'change_proposed', { vence: 3 });
+    const av = await q1(`insert into dmca_notices (city_id, source, lang, work) values ('hzl', 'formulario', 'es', 'Prueba S-40') returning id::text, number as n`);
+    await conTx(async (c) => { await equipo(c7, 'hidden')(c); return V.pausarVisitas(c, B, c7); });
+    await db.query(`insert into dmca_items (notice_id, city_id, kind, target_id, path, owner_side, business_id, held) values ($1::bigint, 'hzl', 'item', $2, '/n/s40', 'negocio', $3, true)`, [av.id, c7, B]);
+    await db.query(`update items set hidden_reason = 'Aviso de derechos de autor ' || $2 where id = $1::bigint`, [c7, av.n]);
+    const r7 = (await q1(`select respond_by as r from operations where id = $1::bigint`, [V7.op])).r;
+    await db.query(`update dmca_notices set status = 'rejected', reason = 'Prueba', decided_at = now(), decided_by = (select user_id from staff_members order by 1 limit 1), closed_at = now() where id = $1::bigint`, [av.id]);
+    await new Promise((s) => setTimeout(s, 1200));
+    await conTx((c) => DV.soltarNoAceptado(c, av.id));
+    ok((await q1(`select status as s from items where id = $1::bigint`, [c7])).s === 'live' && new Date((await q1(`select respond_by as r from operations where id = $1::bigint`, [V7.op])).r) - new Date(r7) >= 1000, 'al soltarlo el aviso de derechos, el anuncio vuelve y la visita recupera el tiempo de la pausa');
+    ok(await n1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'vis_sigue'`, [V7.op]) === 1, 'y queda anotado que sigue, para avisar a los dos');
 
     console.log('«Posible estafa»: cancela las demás y deja la de la ayuda');
     const c3 = await casa('Casa S-40 C'), R = await visita(c3, 'confirmed', { horas: 0.1 }), S = await visita(c3, 'confirmed');

@@ -65,7 +65,7 @@ taller sigue con **Recibí el carro** y **Lo entregué**, sin cambios.
 | Quedas en pausa y no estás de acuerdo | En Hoy, **Pedir revisión**. El equipo la mira y puede quitar la pausa; te avisamos. |
 | El cliente dice que no llegó nadie y tú marcaste **Llegué** | En Hoy, sube tu foto del lugar y, si quieres, una línea. La ve el equipo de To'Latino, no el cliente. |
 | Las urgencias de noche | Al encender 24/7 se te dice antes que suenan a cualquier hora, con notificación y mensaje de texto. Lo apagas en un toque. Si ya lo tenías encendido, de noche te llega la notificación; el mensaje, solo cuando toques **Aceptar mensajes de noche**. |
-| Tu plan no es Pro o el 24/7 está apagado | «Para tomar urgencias necesitas el plan Pro con 24/7 encendido.» |
+| Tu plan no es Pro o el 24/7 está apagado | «Para tomar urgencias, tu plan tiene que incluirlas y el 24/7 estar encendido.» |
 | El cliente reserva un servicio a domicilio fuera de tu zona | No lo puede enviar: «Queda fuera de la zona de *tu negocio*». |
 
 **Los plazos y topes** (cuántos minutos hay para aceptar, cuánto se espera después de la hora prometida, cuántas puedes dejar en un día, cuántas urgencias pide una persona por día y a cuántos negocios llega cada una) los fija
@@ -140,7 +140,7 @@ The shop appointment keeps **Car received** and **Handed back**, unchanged.
 | You are paused and you disagree | In Today, **Ask for a review**. The team looks and can lift the pause; we tell you. |
 | The customer says nobody arrived and you marked **I arrived** | In Today, upload your photo of the place and, if you like, one line. The To'Latino team sees it, not the customer. |
 | Emergencies at night | Before you turn on 24/7 you are told they ring at any hour, by notification and text message. You turn it off in one tap. If you already had it on, at night you get the notification; the text only after you tap **Accept night texts**. |
-| Your plan is not Pro or 24/7 is off | «To take emergencies you need the Pro plan with 24/7 on.» |
+| Your plan is not Pro or 24/7 is off | «To take emergencies, your plan has to include them and 24/7 has to be on.» |
 | A customer books an at-location service outside your area | They cannot send it: «It is outside *your business's* service area». |
 
 **The time limits and caps** (how many minutes to accept, how long we wait after the promised time, how many you can drop in a day, how many emergencies one person can request per day and how many businesses get each one) are

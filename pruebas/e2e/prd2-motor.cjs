@@ -27,7 +27,7 @@ const P = completarPasarela({
   async liberar(pi) { this.liberadas.push(pi); return this.yaCobrada.has(pi) ? { ok: false, codigo: 'ya_cobrado', cobrado: this.yaCobrada.get(pi) } : { ok: true }; },
   async devolver(pi, n, llave) { if (this.decir) return this.decir; const ya = this.devueltas.find((x) => x.llave === llave); if (!ya) this.devueltas.push({ pi, n, llave }); return { ok: true, id: `re_prd2_${llave}` }; },
 });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': {}, './devolucion-consulta': {} });
 const NOTA = cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') });
 const COMUN = cargar('apps/web/lib/encargos-comun.ts', { './nota-linea': NOTA });
@@ -86,7 +86,7 @@ const no = async (p, hint) => { try { await p; return false; } catch (e) { retur
     ok(flag.enabled, 'productos.encargos está encendido en pruebas');
 
     console.log('7 y 9 · Plazos, cambio de hora y medianoche');
-    const pl = (t, fecha, hora, lead, tz = 'America/Denver') => E.plazos(enEl(t), { tz, fecha, hora, lead, responderH: 24 });
+    const pl = (t, fecha, hora, lead, tz = 'America/Denver') => E.plazos(enEl(t), { negocio: B, tz, fecha, hora, lead, responderH: 24 });
     let p = await pl('2027-03-01 12:00Z', '2027-03-15', '10:00', 2);
     ok(p.para === '2027-03-15T16:00:00.000Z' && p.prepFrom === '2027-03-13T17:00:00.000Z' && p.cancelUntil === p.prepFrom, `Denver, pasando al horario de verano: la preparación empieza a las 10 AM de allá (${p.prepFrom})`);
     ok(p.respondBy === '2027-03-02T12:00:00.000Z', 'contesta en 24 h');

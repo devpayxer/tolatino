@@ -42,7 +42,7 @@ import { enteroONulo } from "./llave-sql";
 import { venceDeAviso } from "./plazo-negocio";
 export type Op = {
   id: string; number: string; status: string; detail: string | null; biz: string; uid: string; mid: string | null; ymd: string; hm: string; dur: number; buf: number; tz: string;
-  dep: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; cxh: number; conf_tarde: boolean; exp: number; tol: number; mins_to: number; pasan: number; fin: number; nl_min: number; nl_h: string; det: Record<string, unknown>;
+  dep: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; cxh: number; conf_tarde: boolean; exp: number; tol: number; mins_to: number; pasan: number; fin: number; nl_min: number; nl_h: string; ido: boolean; det: Record<string, unknown>;
   aprobado: boolean; lleg_tope: number; cam_min: number; nadie_min: number; llego_tras: number; ayuda_viva: boolean; prometio: number | null; // citas-salidas › LLEGADA_SQL
 };
 const SEL_CITA = `select o.id::text, o.number, o.status, o.status_detail as detail, o.business_id as biz, o.user_id::text as uid, o.member_id::text as mid,
@@ -261,14 +261,29 @@ export async function vencerCitas(f: { negocio?: string; userId?: string; numero
   if (Date.now() - ultimoBarrido > 60_000) { ultimoBarrido = Date.now(); await recordatorios().catch(() => undefined); await borrarNotas().catch(() => undefined); await borrarEntradas().catch(() => undefined); await import("./total-escrito").then((t) => t.vencerTotales()).catch(() => undefined); await import("./ayuda-cita").then((a) => a.purgarFotosAyuda()).catch(() => undefined); }
 }
 
-/* §3: la nota cifrada de una cita (op_private) se borra a los sp_notas_purga_dias (Configuración) de que la cita termina (terminada, cancelada, vencida o
-   no confirmada). Lo hace el barrido de citas; el guardián privacidadSalud vigila que nadie más la toque. */
+/* Seguridad · S-36 · Lo privado de una cita de Doctores o Profesionales sale junto, en una sola sentencia: la nota, el motivo o la situación, el nombre del
+   paciente y su edad (op_private) y, de los detalles, «para quién» y el seguro (queda solo si lo aceptaron). A los sp_notas_purga_dias (Configuración) de
+   terminada, cancelada, vencida o no confirmada; la que no llega a cerrarse, a esos días después de los ESPERA_TOTAL_DIAS que se espera el total, contados
+   desde la fecha de la cita. Lo de las inscripciones (niño, iglesia, otra persona) y la casa tiene su plazo y su barrido; del destinatario de un envío, solo la nota, al terminar.
+   Por tandas, con su índice (0806), sin esperar por una cita que otro tiene tomada. Guardianes purgaPorRazon y loPrivadoDeLaCita. */
+const ESPERA_TOTAL_DIAS = 30;
+const DIAS_PRIVADO = cfgSql("sp_notas_purga_dias");
 async function borrarNotas() {
   await qAcceso({ sistema: "barrido-citas" },
-    `update op_private p set note_enc = null, purge_at = now() from operations o
-      where o.id = p.operation_id and p.note_enc is not null and o.status in ('done', 'cancelled', 'expired', 'declined')
-        and p.reason not in ('nino', 'fe', 'casa') -- 9n-5 · esas tienen su plazo (ninos_purga_dias, vis_purga_dias) y su barrido; aquí, solo lo de Salud, Pro y el destinatario
-        and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${cfgSql("sp_notas_purga_dias")})`);
+    `with z as (
+       select p.operation_id from op_private p join operations o on o.id = p.operation_id
+        where (p.note_enc is not null or p.patient_enc is not null or p.patient_age is not null or p.purge_at is null or coalesce(p.reason, 'destinatario') <> 'destinatario')
+          and coalesce(p.reason, '') not in ('nino', 'fe', 'casa', 'otro')
+          and ((o.status in ('done', 'cancelled', 'expired', 'declined') and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${DIAS_PRIVADO}))
+            or (o.kind = 'appointment' and o.status in ('pending', 'change_proposed', 'confirmed')
+                and coalesce(o.scheduled_at, o.sent_at) < now() - make_interval(days => ${ESPERA_TOTAL_DIAS} + ${DIAS_PRIVADO})))
+        order by p.operation_id limit 500 for update of p, o skip locked),
+     d as (
+       update operations o set details = (o.details - 'para' - 'seguro') || case when jsonb_typeof(o.details->'seguro') = 'object' and coalesce(o.details->'seguro'->>'kind', '') <> 'none'
+                then jsonb_build_object('seguro', jsonb_build_object('acepta', coalesce((o.details->'seguro'->>'acepta')::boolean, false))) else '{}'::jsonb end
+         from z where o.id = z.operation_id and o.details->>'rubro' in ('salud', 'pro') and (o.details ? 'para' or o.details ? 'seguro'))
+     update op_private p set note_enc = null, near_enc = null, close_code = null, patient_enc = null, patient_age = null, interp = false, reason = case when p.reason = 'destinatario' then p.reason end, purge_at = now()
+       from z where p.operation_id = z.operation_id`);
 }
 
 /* Cómo entrar a la casa (la llave, el código): la copia de la cita (details.accesoNota) se borra a los mismos días de que termina, y con ella la de la urgencia
@@ -440,7 +455,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     }
     // Un solo cierre: Auto y Hogar terminan con «entregado» o «recibí», nunca con los pasos de Belleza (el total y la liquidación van ahí).
     if (rubro === "auto" || rubro === "hogar") return no("Esta cita se cierra cuando la entregas, no así.", "This booking closes when you hand it over, not this way.");
-    if (paso === "llego") { if (o.detail) return ya;
+    if (paso === "llego") { if (o.detail || o.det?.rubro === "pro") return ya; // Profesionales marca «Pasó la consulta» (total-escrito › pasoPro)
       // Seguridad · S-70 · Antes de su momento no: atenderla quita la cancelación. Para adelantarla está «Proponer otra hora»: la persona la acepta y la cita se mueve.
       const h = await yaEsHora(c, { op: o.id, paso: "llego", que: "hecho" });
       if (!h.vale) return { ok: false, msg: { es: `${h.msg.es} Para empezar antes, propónle otra hora.`, en: `${h.msg.en} To start earlier, propose another time.` } };
@@ -451,15 +466,19 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       // Contestado su «No me atendieron» y mientras puede pedir la revisión, tampoco «No llegó»: le quitaría el depósito. Abierto o en revisión ya lo paró frenoPorReclamo.
       if ((await c.query(`select 1 from help_requests where operation_id = $1::bigint and reason = 'noatendio' and status <> 'resolved'`, [o.id])).rowCount) return no("El cliente dijo que llegó y ya le contestaste. Si no pide que To'Latino lo revise, la cita se cierra sola.", "The client said they came and you already replied. If they don't ask To'Latino to review it, the booking closes on its own.");
       // La tolerancia que se le dijo al cliente (citaVista › tol) y, si avisó que va tarde, los minutos que avisó.
-      const espera = o.tol + Math.max(0, Math.min(60, Number(o.det?.late) || 0)), desde = horaL((hm2m(o.hm) + espera) % 1440);
+      const pro = o.det?.rubro === "pro", dicho = o.tol + Math.max(0, Math.min(60, Number(o.det?.late) || 0)), espera = pro ? Math.max(dicho, await valor("pro_nollego_min")) : dicho, desde = horaL((hm2m(o.hm) + espera) % 1440);
       if (o.pasan < espera) return no(`Espera hasta las ${desde}: es el tiempo que se le dijo al cliente.`, `Wait until ${desde}: that is the time the customer was told.`);
       const falta = await depositoPendiente(c, o.id); if (falta) return { ok: false, msg: falta }; // lo retenido se cobra antes (cobrarAntesDeCerrar): al cliente nunca se le dice «nada» y se le cobra después
       await c.query(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
+      if (pro) { // no gasta la cuota del plan gratis (vuelve si dice «Sí estuve»), y el cliente lo sabe en el momento
+        await c.query(`update operations set details = details || jsonb_strip_nulls(jsonb_build_object('qmes', free_quota_month)), free_quota_month = null where id = $1::bigint`, [o.id]);
+        despues = async () => { await avisarCliente(numero, "pro_nollego"); };
+      }
       await cerrarCambio(c, o.id);
       // POR-8 (23 dic) · Al cliente se le dice que marcaron que no llegó, qué pasó con su depósito y cómo reclamar.
       const queda = seQueda(o);
       await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No llegó · el depósito de ${money(queda)} se queda`, en: `No-show · ${money(queda)} deposit kept` } : undefined);
-      despues = async () => { await avisarCliente(numero, "cita_noshow", { dinero: queda ? QUEDA_BI(queda)
+      if (!pro) despues = async () => { await avisarCliente(numero, "cita_noshow", { dinero: queda ? QUEDA_BI(queda)
         : { es: " Si no fue así, escríbele al negocio.", en: " If that is not right, message the business." } }, { unaVez: `cita_noshow:${o.id}` }); };
       return { ok: true };
     }
@@ -562,7 +581,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
        «cancelar» da lo mismo. Quien cancela con el negocio en camino cancela tarde. La cuenta es la de la pantalla: citas-salidas › alCancelar. */
     if (que === "cancelar" || que === "nollego") {
       if (!S.puede || (que === "nollego" && (o.status !== "confirmed" || !aDom(o.det)))) return ya;
-      if (que === "nollego" && !nadie) return no(`Todavía no. Podrás marcarlo desde las ${o.nl_h} si nadie llega.`, `Not yet. You can mark it from ${o.nl_h} if nobody comes.`);
+      if (que === "nollego" && !nadie && !o.ido) return no(`Todavía no. Podrás marcarlo desde las ${o.nl_h} si nadie llega.`, `Not yet. You can mark it from ${o.nl_h} if nobody comes.`);
       const conf = o.status === "confirmed", aTiempo = S.razon !== "tarde" && S.razon !== "camino", pierde = S.queda > 0;
       const razon: Razon = nadie ? "no_llego" : conf ? (aTiempo ? "a_tiempo" : "tarde") : "solicitud";
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
@@ -611,6 +630,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
         despues = async () => { const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]); await avisarSuDinero(llaveSalida(numero), L); await avisarNeg(numero, "biz_cita_alt_fin", { dinero: L.length ? dineroNegocio(L) : "" }); await dicho(llaveSalida(numero)); await horaLibre(numero); };
         return { ok: true };
       }
+      const freno = await frenoPorReclamo(c, o.id, "cliente"); if (freno) return { ok: false, msg: freno }; // S-85
       if (!p.viva) return no("Pasó el tiempo para aceptar esa hora.", "The time to accept that slot has passed.");
       const libre = await sigueLibre(c, o, p.ymd, p.m);
       if (libre) return { ok: false, msg: libre };

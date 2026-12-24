@@ -38,7 +38,33 @@ export async function evtOcultar(id: string, ocultar: boolean, motivo: string, c
   const r = await ocultarEvento(s, String(id), !!ocultar, motivoOk(motivo), k);
   if (r.err) return no(r.err);
   listo();
+  if (k === "seguridad") return { ok: true, mensaje: E2("Oculto por seguridad. Lo que no había empezado se canceló con su devolución completa, y los pagos de eventos del organizador quedan congelados: el caso está en Colas.", "Hidden for safety. What had not started was cancelled with a full refund, and the organizer’s event payouts are frozen: the case is in Queues.") };
   return { ok: true, mensaje: ocultar ? E2("Oculto del módulo. El organizador recibe el motivo y puede apelar.", "Hidden from the module. The organizer gets the reason and can appeal.") : E2("Visible otra vez.", "Visible again.") };
+}
+
+/* S-46 · Lo que pasaría al ocultarlo por seguridad, antes de confirmar: a cuántas personas se les devuelve y cuánto. */
+export async function evtPrevioOcultar(id: string): Promise<{ personas: number; centavos: number; empezadas: number } | null> {
+  const s = await requerir("evt", "retirar");
+  return (await import("@/lib/frenar")).previoEvento(s, String(id));
+}
+/* S-46 · Los pagos de eventos congelados de un organizador (Colas › Pagos de eventos retenidos): soltarlos o dejarlos así, con motivo (tx:aprobar). */
+export async function evtPagosCongelados(negocio: string, soltar: boolean, motivo: string, que: "negocio" | "equipo" = "negocio", igual: string | null = null): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await requerir("tx", "aprobar");
+  const F = await import("@/lib/frenar");
+  const r: Awaited<ReturnType<typeof F.soltarPagosEvt>> = soltar ? await F.soltarPagosEvt(s, String(negocio), motivoOk(motivo), que === "equipo" ? "equipo" : "negocio", typeof igual === "string" ? igual : null) : await F.mantenerPagosEvt(s, String(negocio), motivoOk(motivo));
+  if (r.err) return r.confirma ? { ok: false, mensaje: r.err, confirma: r.confirma } : no(r.err);
+  revalidatePath("/admin/eventos/liquidaciones"); revalidatePath("/admin/colas");
+  return { ok: true, mensaje: soltar ? E2("Sueltos: cada pago sale en su día.", "Released: each payout goes out on its day.") : E2("Siguen congelados. Se sueltan desde la ficha 360° del negocio › Dinero.", "Still frozen. Release them from the business 360° › Money.") };
+}
+/* S-46 · Un pago en revisión de ese caso que se queda como está, con motivo (tx:aprobar). Devolverlo se hace en Transacciones. */
+export async function pagoRevisionDejar(negocio: string, numero: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await requerir("tx", "aprobar");
+  const r = await (await import("@/lib/pago-en-revision")).dejarPago(s, String(negocio), String(numero), motivoOk(motivo));
+  if (r.err) return no(E2(r.err.es, r.err.en));
+  revalidatePath("/admin/colas");
+  return { ok: true, mensaje: E2("Se queda como está. La persona ya recibió la respuesta.", "It stays as it is. The customer has the answer.") };
 }
 
 export async function evtOrganizador(negocio: string, paso: "verificar" | "quitar_verificado" | "bloquear" | "desbloquear", motivo: string): Promise<ResAdm> {

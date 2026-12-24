@@ -34,7 +34,7 @@ const pone = (num, q) => sql(`update operations set ${q} where number = '${num}'
     const pedida = async (k, g, i, m, x) => { const r = await pide(k, g, i, m, x); bien(r, `pedir en ${k}`); return r.numero; };
     await Dora.p.goto(B + `/panel/${N.auto.id}/hoy`);
     const PASO = idDe('citaResponder', 'acciones-citas'), QUE = idDe('citaAccion', 'cita/[num]/acciones'), VIS = idDe('pedirCambio', 'visita/acciones'), PLAZO = idDe('plazoDeCita', 'acciones-cita');
-    const paso = (n, num, p) => accion(Dora.p, PASO, [n.id, num, p, null, null]), yo = (num, que, g) => accion(g.p, QUE, [num, que, null, 999999]); // S-62 · acepta lo que cueste cancelar: lo que se compara es de cita-costo-visto
+    const paso = (n, num, p) => accion(Dora.p, PASO, [n.id, num, p, null, null]), yo = (num, que, g, visto = 0) => accion(g.p, QUE, [num, que, ...(que === 'cancelar' ? [null, visto] : [])]); // al cancelar se manda el costo que la persona vio (S-62)
     let r;
 
     console.log('1 · Pedir con el local cerrado, en las cinco categorías');
@@ -94,11 +94,11 @@ const pone = (num, q) => sql(`update operations set ${q} where number = '${num}'
     const tarde = pend('hogar', 300, { dep: 2000, pago: 'held' }); pone(tarde, `sent_at = now() - interval '30 hours'`); bien(await paso(HOG, tarde, 'confirmar'), 'confirmar'); ok(pago(tarde) === 'captured|0', 'confirmada a 5 horas de la cita: el depósito se cobra');
     await Leo.p.goto(B + `/cita/${tarde}`); ok(/te? ?confirmó cuando ya faltaban menos de 24 h: es gratis/.test((await Leo.p.locator('body').innerText()).replace(/\s+/g, ' ')) || await (async () => { await Leo.p.getByRole('button', { name: /^Cancelar/ }).first().click(); await Leo.p.getByText(/confirmó cuando ya faltaban menos de 24 h: es gratis/).first().waitFor({ timeout: 8000 }); return true; })(), 'al ir a cancelar, dice que es gratis y por qué');
     bien(await yo(tarde, 'cancelar', Leo), 'cancelar'); ok(est(tarde) === 'cancelled||a_tiempo' && salio(tarde) === '1|2000', 'la pidió antes de que empezara el plazo: vuelve todo');
-    const sabia = pend('hogar', 420, { dep: 2000, pago: 'held' }); pone(sabia, `sent_at = now() - interval '1 hour'`); bien(await paso(HOG, sabia, 'confirmar'), 'confirmar'); bien(await yo(sabia, 'cancelar', Leo), 'cancelar'); ok(est(sabia) === 'cancelled||tarde' && salio(sabia) === '0|0', 'la pidió ya dentro del plazo: el depósito se queda');
-    const movio = pend('hogar', 540, { dep: 2000, pago: 'held' }); pone(movio, `sent_at = now() - interval '30 hours'`); sql(`insert into operation_events (operation_id, kind, actor, actor_id) values (${deOp(movio)}, 'changed', 'user', '${Leo.id}')`); bien(await paso(HOG, movio, 'confirmar'), 'confirmar'); bien(await yo(movio, 'cancelar', Leo), 'cancelar');
+    const sabia = pend('hogar', 420, { dep: 2000, pago: 'held' }); pone(sabia, `sent_at = now() - interval '1 hour'`); bien(await paso(HOG, sabia, 'confirmar'), 'confirmar'); bien(await yo(sabia, 'cancelar', Leo, 2000), 'cancelar'); ok(est(sabia) === 'cancelled||tarde' && salio(sabia) === '0|0', 'la pidió ya dentro del plazo: el depósito se queda');
+    const movio = pend('hogar', 540, { dep: 2000, pago: 'held' }); pone(movio, `sent_at = now() - interval '30 hours'`); sql(`insert into operation_events (operation_id, kind, actor, actor_id) values (${deOp(movio)}, 'changed', 'user', '${Leo.id}')`); bien(await paso(HOG, movio, 'confirmar'), 'confirmar'); bien(await yo(movio, 'cancelar', Leo, 2000), 'cancelar');
     ok(est(movio) === 'cancelled||tarde' && salio(movio) === '0|0', 'la movió él a una hora ya dentro del plazo: se queda');
     const pasada = cita(N.bell.id, Leo, '', -5, { dep: 2000, dur: 60 }); sql(`insert into booking_policies (business_id, cancel_free_h) values ('${N.bell.id}', 24) on conflict (business_id) do update set cancel_free_h = 24`); pone(pasada, `sent_at = now() - interval '30 hours', confirmed_at = now() - interval '3 hours'`);
-    r = await yo(pasada, 'cancelar', Leo); ok(salio(pasada) === '0|0', `pasada la hora, no presentarse no sale gratis (${r?.ok ? est(pasada) : msg(r)})`);
+    r = await yo(pasada, 'cancelar', Leo, 2000); ok(salio(pasada) === '0|0', `pasada la hora, no presentarse no sale gratis (${r?.ok ? est(pasada) : msg(r)})`);
 
     console.log('5 · El negocio cierra o cambia su horario');
     abre(N.auto, [0, 1, 2, 3, 4, 5, 6], ['00:00', '23:59']);

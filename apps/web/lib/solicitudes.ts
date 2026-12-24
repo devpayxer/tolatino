@@ -1348,7 +1348,7 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
       if (x.dejo) return no("Ya la habías tomado y no fuiste. Esta urgencia no te vuelve a salir.", "You already took it and did not go. This emergency will not come to you again.");
       if (x.st === "cancelled") return no("El cliente ya no la necesita.", "The customer no longer needs it.");
       if (x.acc) return no("Ya la tomó otro negocio.", "Another business already took it.");
-      if (!x.puede) return no("Para tomar urgencias necesitas el plan Pro con 24/7 encendido.", "To take emergencies you need the Pro plan with 24/7 on.");
+      if (!x.puede) return no("Para tomar urgencias, tu plan tiene que incluirlas y el 24/7 estar encendido.", "To take emergencies, your plan has to include them and 24/7 has to be on.");
       if (x.abierta && !x.vivo) return no("Esta urgencia ya no está disponible para tu negocio.", "This emergency is no longer available to your business.");
       const m = await valor("sol_em_min");
       return no(`Pasaron los ${m} minutos: la emergencia se cerró.`, `The ${m} minutes passed: the emergency closed.`);

@@ -1,5 +1,6 @@
 import "server-only";
 import { contexto } from "./citas";
+import { sinCobro } from "./encendido-pendiente";
 import { textoParte, textoParteFuera } from "./partes-vivas";
 import { descifrar } from "./cifrado";
 import { soloLectura } from "./vista-equipo";
@@ -103,7 +104,7 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
     if (o.status !== "pending" || o.detail !== "precio" || !t || t.st !== "sent") { await c.query("rollback"); return no("Este precio ya cambió. Actualiza la pantalla.", "This price already changed. Refresh the screen."); }
     if (!t.vivo) { await c.query("rollback"); return no("Este precio ya venció. Pide otro.", "This price expired. Ask for another."); }
     if (t.v !== Math.round(Number(version))) { await c.query("rollback"); return no("El negocio mandó un precio nuevo. Míralo antes de aceptar.", "The business sent a new price. Check it before accepting."); }
-    const x = await contexto(c, o.biz, ["NEG-TRANS"]);
+    const x = sinCobro("viajes", await contexto(c, o.biz, ["NEG-TRANS"]));
     if (!x) { await c.query("rollback"); return { ok: false, msg: textoParte("negocio", "cliente") }; } // Decisión DE
     let fee = 0;
     if (x.cuenta) {
@@ -113,7 +114,7 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
       const tv = await tarjetaParaCobrar(userId, p);
       if (!tv.ok) { await c.query("rollback"); return no(`${tv.mensaje.es} No se cobró nada.`, `${tv.mensaje.en} Nothing was charged.`); }
       const cliente = await pasarela.cliente(userId, p).catch(() => null);
-      const ret = await pasarela.retener({ centavos: t.cents, comision: fee, destino: x.cuenta, pm: p, cliente, idem: `precio-${numero}-v${t.v}-${clave}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
+      const ret = await pasarela.retener({ centavos: t.cents, comision: fee, destino: x.cuenta, pm: p, cliente, idem: `precio-${numero}-v${t.v}-${clave}-${p.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se cobró nada.`, `${ret.mensaje.en} Nothing was charged.`, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Mudanza ${numero} (se retuvo el precio aceptado y no se guardó)`, en: `Move ${numero} (accepted price held and not saved)` }, monto: t.cents, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }

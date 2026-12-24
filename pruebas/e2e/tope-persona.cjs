@@ -25,12 +25,12 @@ const pone = (num, q) => sql(`update operations set ${q} where number = '${num}'
     const pide = (k, g, i, h, x = {}) => accion(g.p, VIA[k][0], [N[k].id, { svc: S[k], ...VIA[k][1], i, m: h * 60, nota: '', sms: true, clave: randomUUID(), ...x }]);
     const pedida = async (k, g, i, h, x) => { const r = await pide(k, g, i, h, x); bien(r, `pedir en ${k}`); return r.numero; };
     const niega = (r, es, en, m) => ok(r?.ok === false && es.test(r.msg?.es ?? '') && en.test(r.msg?.en ?? ''), `${m} («${msg(r)}» · «${r?.msg?.en}»)`);
-    const QUE = idDe('citaAccion', 'cita/[num]/acciones'), que = (g, num, q, x) => accion(g.p, QUE, [num, q, x ?? null, 999999]); // S-62
+    const QUE = idDe('citaAccion', 'cita/[num]/acciones'), que = (g, num, q, x) => accion(g.p, QUE, [num, q, ...(q === 'cancelar' ? [null, 0] : x == null ? [] : [x])]); // al cancelar se manda el costo que la persona vio (S-62): aquí, nada
     const cuantas = (g, w = 'true') => Number(sql(`select count(*) from operations where user_id = '${g.id}' and ${w}`)), viejas = (g) => sql(`update operations set sent_at = sent_at - interval '25 hours' where user_id = '${g.id}'`);
     let r;
 
     console.log('1 · Esperando respuesta');
-    const deAna = []; for (const h of [9, 10, 11, 12]) deAna.push(await pedida('bell', Ana, 3, h, { para: h === 9 ? 'me' : 'kid', nombre: h === 9 ? '' : `Nena ${h}`, edad: h === 9 ? null : '4–7' }));
+    const deAna = []; for (const h of [9, 10, 11, 12]) deAna.push(await pedida('bell', Ana, 3, h, { para: h === 9 ? 'me' : 'kid', nombre: h === 9 ? '' : 'Nena', edad: h === 9 ? null : '4–7', ...(h === 9 ? {} : { tutor: true, tutorV: '1' }) }));
     ok(cuantas(Ana, "status = 'pending'") === 4, 'una madre con cuatro citas en el mismo negocio: pasan las cuatro');
     niega(await pide('bell', Ana, 3, 14), /^Puedes tener hasta 4 citas esperando respuesta de Negocio tbell CN a la vez\. .*llama al negocio\.$/, /^You can have up to 4 bookings waiting for a reply from Negocio tbell CN at once\. .*call the business\.$/, 'la quinta no');
     bien(await pide('bell', Eva, 3, 14), 'la siguiente persona'); ok(true, 'la siguiente persona sí puede pedir esa hora');
@@ -58,7 +58,9 @@ const pone = (num, q) => sql(`update operations set ${q} where number = '${num}'
     viejas(Leo); bien(await pide('dos', Leo, 7, 11), 'al día siguiente'); ok(true, 'pasadas las 24 horas, puede otra vez');
 
     console.log('5 · El cupo del mes de un negocio Free');
-    for (let k = 0; k < 5; k++) { const c = await pedida('pro', Noe, 7, 9); bien(await que(Noe, c, 'cancelar'), 'cancelar'); }
+    // S-43 (0862): lo que se cancela sin que el negocio lo aceptara no gasta su mes; lo aceptado sí, aunque después se cancele.
+    { const c = await pedida('pro', Noe, 7, 9); bien(await que(Noe, c, 'cancelar'), 'cancelar'); ok(sql(`select free_quota_month is null from operations where number = '${c}'`) === 't', 'cancelada sin aceptar: no gasta el mes del negocio'); }
+    for (let k = 0; k < 5; k++) { const c = await pedida('pro', Noe, 7, 9); pone(c, `status = 'confirmed', confirmed_at = now()`); bien(await que(Noe, c, 'cancelar'), 'cancelar'); }
     niega(await pide('pro', Noe, 7, 9), /^Ya usaste tus solicitudes en línea de este mes con Negocio tpro CN\. .*llama al negocio\.$/, /^You have used your online requests with Negocio tpro CN for this month\. .*call the business\.$/, 'la mitad del cupo, y no más'); bien(await pide('pro', Eva, 7, 9), 'la siguiente persona'); ok(true, 'y a la siguiente persona le queda');
 
     console.log('6 · Dos envíos a la vez');

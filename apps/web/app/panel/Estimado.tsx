@@ -10,7 +10,7 @@ import { subirFoto } from "@/lib/subir-foto";
 import { estimadoMandar, extraPedir, finalAjustar, plantillasEstimado } from "./acciones-estimado";
 import type { Ctx } from "./Panel";
 
-import { usd as money } from "@/lib/dinero-comun";
+import { leerDinero, tecleo, usd as money } from "@/lib/dinero-comun";
 type Draft = { k: string; urg: "now" | "soon" | "later"; t: string; why: string; pn: string; pc: string; h: number; foto: string | null; fotoU: string | null; tEn?: string; whyEn?: string; pnEn?: string };
 const nueva = (): Draft => ({ k: Math.random().toString(36).slice(2, 10), urg: "now", t: "", why: "", pn: "", pc: "", h: 0, foto: null, fotoU: null });
 const intacta = (d: Draft) => !d.t.trim() && !d.why.trim() && !d.pn.trim() && !d.pc && !d.h;
@@ -117,15 +117,20 @@ export function loFinal(c: Ctx, x: CitaPanel): Bloque[] {
   if (!ap.length) return [];
   if (!c.ui.finOpen) return [{ type: "acts", items: [{ l: E2("Lo final (si algo salió más barato)", "Final amount (if something came in cheaper)"), v: "secondary", icon: "edit", onClick: () => c.setUi({ finOpen: true, fin: Object.fromEntries(ap.map((l) => [l.id, String((l.final ?? l.tot) / 100)])) }) }] }];
   const F = (c.ui.fin as Record<string, string>) ?? {};
-  const malo = ap.find((l) => cents(F[l.id] ?? "") > l.tot);
+  // Lo escrito se lee con el lector común: un campo borrado o mal escrito («89..5») no es $0. Se dice qué falta (y el servidor rechaza lo que llega vacío).
+  const lee = (l: (typeof ap)[number]) => leerDinero(F[l.id] ?? String(l.tot / 100));
+  const malo = ap.find((l) => { const r = lee(l); return r.ok && r.v > l.tot; }), vacia = ap.find((l) => F[l.id] !== undefined && !F[l.id]!.trim());
+  const confuso = ap.map((l) => ({ l, r: lee(l) })).find((z) => !z.r.ok && z.l !== vacia && !!F[z.l.id]?.trim());
   // La visita (o el diagnóstico) es lo mínimo: si lo final baja de ahí, el total no baja más (lib/cuenta-cita.ts).
-  const est = x.est?.estimado, minimo = est?.minimo && ap.some((l) => !l.extra) && ap.reduce((n, l) => n + cents(F[l.id] ?? String(l.tot / 100)), 0) < est.credit ? est.credit : 0;
+  const est = x.est?.estimado, minimo = est?.minimo && ap.some((l) => !l.extra) && ap.reduce((n, l) => { const r = lee(l); return n + (r.ok ? r.v : l.tot); }, 0) < est.credit ? est.credit : 0;
   return [
     { type: "group", k: E2("LO FINAL · PUEDE BAJAR, NUNCA SUBIR", "FINAL · CAN GO DOWN, NEVER UP") },
-    ...ap.map((l): Bloque => ({ type: "field", k: `${(es ? l.t.es : l.t.en).toUpperCase()} · ${E2("APROBADO", "APPROVED")} ${money(l.tot)}`, val: F[l.id] ?? "", pre: "$", im: "decimal", onChange: (v) => c.setUi({ fin: { ...F, [l.id]: v.replace(/[^\d.]/g, "").slice(0, 8) } }) })),
+    ...ap.map((l): Bloque => ({ type: "field", k: `${(es ? l.t.es : l.t.en).toUpperCase()} · ${E2("APROBADO", "APPROVED")} ${money(l.tot)}`, val: F[l.id] ?? "", pre: "$", im: "decimal", onChange: (v) => c.setUi({ fin: { ...F, [l.id]: tecleo(v).slice(0, 12) } }) })),
+    ...(vacia ? [{ type: "note", tone: "warn", t: E2(`Escribe lo final de «${es ? vacia.t.es : vacia.t.en}». Si no la cobras, pon 0.`, `Type the final amount for “${vacia.t.en}”. If you are not charging for it, enter 0.`) } as Bloque] : []),
+    ...(confuso && !confuso.r.ok ? [{ type: "note", tone: "warn", t: `«${es ? confuso.l.t.es : confuso.l.t.en}»: ${es ? confuso.r.msg.es : confuso.r.msg.en}` } as Bloque] : []),
     ...(malo ? [{ type: "note", tone: "warn", t: E2(`«${es ? malo.t.es : malo.t.en}» no puede pasar ${money(malo.tot)}.`, `“${malo.t.en}” cannot go over ${money(malo.tot)}.`) } as Bloque] : []),
-    ...(minimo && !malo ? [{ type: "note", tone: "info", t: x.rubro === "hogar" ? E2(`Lo mínimo que paga es la visita: ${money(minimo)}.`, `The minimum they pay is the visit: ${money(minimo)}.`) : E2(`Lo mínimo que paga es el diagnóstico: ${money(minimo)}.`, `The minimum they pay is the diagnosis: ${money(minimo)}.`) } as Bloque] : []),
-    { type: "acts", items: [{ l: E2("Guardar lo final", "Save final"), v: "primary", icon: "check", off: !!malo || c.pending, onClick: () => c.run(() => finalAjustar(c.d.id, x.numero, Object.fromEntries(ap.map((l) => [l.id, cents(F[l.id] ?? String(l.tot / 100))]))), E2("Lo final quedó guardado.", "Final saved."), () => c.setUi({ finOpen: false })) },
+    ...(minimo && !malo && !vacia && !confuso ? [{ type: "note", tone: "info", t: x.rubro === "hogar" ? E2(`Lo mínimo que paga es la visita: ${money(minimo)}.`, `The minimum they pay is the visit: ${money(minimo)}.`) : E2(`Lo mínimo que paga es el diagnóstico: ${money(minimo)}.`, `The minimum they pay is the diagnosis: ${money(minimo)}.`) } as Bloque] : []),
+    { type: "acts", items: [{ l: E2("Guardar lo final", "Save final"), v: "primary", icon: "check", off: !!malo || !!vacia || !!confuso || c.pending, onClick: () => c.run(() => finalAjustar(c.d.id, x.numero, Object.fromEntries(ap.map((l) => { const r = lee(l); return [l.id, r.ok ? r.v : null]; }))), E2("Lo final quedó guardado.", "Final saved."), () => c.setUi({ finOpen: false })) },
       { l: E2("Cancelar", "Cancel"), v: "secondary", icon: null, onClick: () => c.setUi({ finOpen: false }) }] },
   ];
 }

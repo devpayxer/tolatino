@@ -2,7 +2,7 @@
 /* Jobs en el panel (Panel v2 · Lo que vendes › Jobs, prototipo jobBlocks / jobDet): las vacantes con su pago real por
    hora, las solicitudes de cada una (le vas a llamar, entrevista en un día que abres, no seleccionado), y el editor.
    Siempre igual: el pago se ve completo, se aplica sin CV y nunca se pide estatus, SSN ni pago para aplicar. */
-import { ctaPro } from "./pro-cta";
+import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { AppPanel, VacPanel, VacPanelDet } from "@/lib/jobs";
 import { bi, DCORTO, diasL, EXP_L, haceL, horaL, horarioL, idiomasL, pagoLargo, PROHIBIDO, tipoL } from "@/lib/jobs-txt";
@@ -19,7 +19,7 @@ const ST_V = (c: Ctx): Record<string, [string, string]> => ({
 });
 const ST_A = (c: Ctx, ivOk = false): Record<string, [string, string]> => ({
   sent: [c.E2("NUEVA", "NEW"), "action"], seen: [c.E2("VISTA", "SEEN"), "neutral"], contact: [c.E2("LE VAS A LLAMAR", "YOU WILL CALL"), "signal"],
-  interview: [ivOk ? c.E2("ENTREVISTA CONFIRMADA", "INTERVIEW CONFIRMED") : c.E2("ENTREVISTA", "INTERVIEW"), "signal"], not_selected: [c.E2("NO SELECCIONADO", "NOT SELECTED"), "neutral"], withdrawn: [c.E2("LA RETIRÓ", "WITHDRAWN"), "neutral"],
+  interview: [ivOk ? c.E2("ENTREVISTA CONFIRMADA", "INTERVIEW CONFIRMED") : c.E2("ENTREVISTA", "INTERVIEW"), "signal"], not_selected: [c.E2("NO SELECCIONADO", "NOT SELECTED"), "neutral"], withdrawn: [c.E2("LA RETIRÓ", "WITHDRAWN"), "neutral"], cut: [c.E2("CERRADA", "CLOSED"), "neutral"],
 });
 const SIEMPRE = (c: Ctx): Bloque => ({ type: "note", tone: "ink", icon: "shield", t: c.E2("Siempre igual: el pago por hora se ve completo, la gente aplica sin CV y nunca se pide estatus migratorio, SSN ni pago para aplicar.", "Always the same: hourly pay is shown in full, people apply without a resume, and immigration status, SSN or a fee to apply are never asked.") });
 const fechaL = (c: Ctx, iso: string, tz?: string) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { ...(tz ? { timeZone: tz } : {}), weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
@@ -30,7 +30,7 @@ export function jobsBloques(c: Ctx): Sec {
   const { E2, es, d } = c, J = c.jobs?.lista, out: (Bloque | null)[] = [];
   out.push({ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: "Jobs", onBack: () => c.go("mod"), act: d.pro ? { l: E2("Publicar", "Post"), icon: "plus", onClick: () => c.det("vac:new") } : undefined });
   if (!d.pro) {
-    out.push({ type: "lock", t: E2("Publica vacantes con pago real por hora", "Post jobs with real hourly pay"), s: E2("La gente aplica sin CV desde tu página y tú respondes aquí.", "People apply without a resume from your page and you reply here."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
+    out.push(candadoPro(c, E2("Publica vacantes con pago real por hora", "Post jobs with real hourly pay"), E2("La gente aplica sin CV desde tu página y tú respondes aquí.", "People apply without a resume from your page and you reply here.")));
     return { blocks: out, ed: null };
   }
   if (!J) return { blocks: out, ed: null };
@@ -124,14 +124,17 @@ function solicitud(c: Ctx): Sec {
   const out: (Bloque | null)[] = [], fn = a.name.split(" ")[0] ?? a.name, tg = ST_A(c, a.ivOk)[a.st]!, DL = DCORTO(es), EX = EXP_L(es);
   const LG: Record<string, string> = { es: E2("Español", "Spanish"), en: E2("Inglés", "English") };
   out.push({ type: "head", eye: `${E2("SOLICITUD · ", "APPLICATION · ")}${tg[0]}`, t: a.name, s: `${bi(j.title, es)} · ${fechaL(c, a.at, j.tz)}`, onBack: () => c.det(`vac:${j.id}`) });
-  out.push({ type: "kv", items: [{ k: E2("TELÉFONO", "PHONE"), v: a.phone ?? E2("Ya no se ve", "No longer shown") }, { k: E2("EXPERIENCIA EN ESTO", "EXPERIENCE"), v: EX[a.exp] ?? "—" },
+  out.push({ type: "kv", items: [...(a.phone ? [{ k: E2("TELÉFONO", "PHONE"), v: a.phone ?? E2("Ya no se ve", "No longer shown") }] : []), { k: E2("EXPERIENCIA EN ESTO", "EXPERIENCE"), v: EX[a.exp] ?? "—" },
     { k: E2("PUEDE TRABAJAR", "CAN WORK"), v: a.days.length ? [...a.days].sort((x, y) => x - y).map((x) => DL[x]).join(" · ") : "—" }, { k: E2("IDIOMAS", "LANGUAGES"), v: a.langs.map((k) => LG[k]).join(" · ") || "—" },
     ...(a.note ? [{ k: E2("SU NOTA", "THEIR NOTE"), v: a.note }] : [])] });
   const fit = a.days.filter((x) => j.days.includes(x)).length;
   if (j.days.length && fit < j.days.length) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Puede ${fit} de los ${j.days.length} días que pides.`, `Can work ${fit} of the ${j.days.length} days you need.`) });
   if (a.st === "interview" && a.iv) out.push({ type: "note", tone: a.ivOk ? "ok" : "info", icon: "calendar", t: `${E2("Entrevista: ", "Interview: ")}${fechaL(c, a.iv, j.tz)}${a.ivOk ? E2(`. ${fn} la confirmó.`, `. ${fn} confirmed it.`) : E2(`. Falta que ${fn} la confirme en su solicitud.`, `. Waiting for ${fn} to confirm in their application.`)}` });
   if (a.st === "withdrawn") out.push({ type: "note", tone: "info", t: E2(`${fn} retiró su solicitud.`, `${fn} withdrew the application.`) });
-  const pick = ui.jbIv === a.id, no = ui.jbNo === a.id, tel = (a.phone ?? "").replace(/\D/g, "");
+  if (a.st === "cut") out.push({ type: "note", tone: "info", icon: "shield", t: E2("To’Latino cerró esta solicitud.", "To’Latino closed this application.") });
+  // S-42 · Lo que ya no llega lo decide el servidor (lib/solicitante.ts): sin teléfono no hay fila ni «Llamar», y vencida no se contesta.
+  if (!a.phone) out.push({ type: "note", tone: "info", icon: "shield", t: E2("Por privacidad, su teléfono y su nota ya no salen aquí.", "For privacy, their phone and note no longer show here.") });
+  const pick = !a.vencida && ui.jbIv === a.id, no = !a.vencida && ui.jbNo === a.id, tel = (a.phone ?? "").replace(/\D/g, "");
   if (pick) {
     const D = j.ivDias, sd = D.find((x) => x.d === ui.jbIvD) ?? D[0], sh = sd && sd.horas.includes(ui.jbIvH) ? (ui.jbIvH as number) : sd?.horas[0];
     if (!D.length) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("No abres en los próximos 10 días según tu horario. Revisa tu horario o llámale.", "You are not open in the next 10 days per your hours. Check your hours or call them."), cta: E2("Ir a Horario", "Go to Hours"), onCta: () => c.go("pag", "hor") });
@@ -144,9 +147,9 @@ function solicitud(c: Ctx): Sec {
   } else if (no) {
     out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${fn} verá con respeto que eligieron a otra persona, y vacantes parecidas.`, `${fn} will kindly see you chose someone else, and similar jobs.`) },
       { type: "acts", items: [{ l: E2("Sí, no seleccionado", "Yes, not selected"), v: "danger", icon: "close", onClick: () => c.run(() => vacResponder(d.id, a.id, "not_selected"), E2(`Listo. ${fn} lo ve en su solicitud.`, `Done. ${fn} sees it in their application.`), () => c.setUi({ jbNo: null })) }, { l: "No", v: "secondary", onClick: () => c.setUi({ jbNo: null }) }] });
-  } else if (a.st !== "withdrawn" && j.st === "filled" && a.st !== "contact" && a.st !== "interview") {
+  } else if (a.st !== "withdrawn" && !a.vencida && j.st === "filled" && a.st !== "contact" && a.st !== "interview") {
     out.push({ type: "note", tone: "info", icon: "check", t: E2("La vacante está cubierta. Publícala otra vez para contactar a más personas.", "This job is filled. Publish it again to contact more people.") });
-  } else if (a.st !== "withdrawn") {
+  } else if (a.st !== "withdrawn" && !a.vencida) {
     out.push({ type: "acts", items: [
       ...(tel ? [{ l: E2("Llamar", "Call"), icon: "phone", v: "secondary", onClick: () => { location.href = `tel:+1${tel.slice(-10)}`; } }] : []),
       ...(a.st !== "contact" ? [{ l: E2("Le voy a llamar", "I will call"), icon: "chat", v: "secondary", onClick: () => c.run(() => vacResponder(d.id, a.id, "contact"), E2(`${fn} ve en su solicitud que lo vas a llamar.`, `${fn} sees in their application that you will call.`)) }] : []),
@@ -154,7 +157,7 @@ function solicitud(c: Ctx): Sec {
       ...(a.st !== "not_selected" ? [{ l: E2("No seleccionado", "Not selected"), icon: "close", v: "secondary", onClick: () => c.setUi({ jbNo: a.id, jbIv: null }) }] : []),
     ] });
   }
-  out.push({ type: "note", tone: "info", icon: "shield", t: E2("Cada respuesta la ve en su solicitud. No le pidas papeles, SSN ni pago: To’Latino no lo permite.", "They see each reply in their application. Do not ask for papers, SSN or payment: To’Latino does not allow it.") });
+  if (!a.vencida) out.push({ type: "note", tone: "info", icon: "shield", t: E2("Cada respuesta la ve en su solicitud. No le pidas papeles, SSN ni pago: To’Latino no lo permite.", "They see each reply in their application. Do not ask for papers, SSN or payment: To’Latino does not allow it.") });
   return { blocks: out, ed: null };
 }
 
@@ -167,7 +170,7 @@ const BN = (es: unknown): [string, string, string][] => { const E2 = (a: string,
 function editor(c: Ctx, v: string): Sec {
   const { E2, es, d } = c, edita = v.startsWith("edit:"), j0 = edita || v.startsWith("dup:") ? c.jobs?.det ?? null : null;
   if ((edita || v.startsWith("dup:")) && !j0) return noEsta(c);
-  if (!d.pro) return { blocks: [{ type: "head", t: "Jobs", onBack: c.closeDet }, { type: "lock", t: E2("Jobs es de Pro", "Jobs is Pro"), s: E2("Con Pro publicas vacantes en tu página.", "With Pro you post openings on your page."), ...ctaPro(c, E2("Ver Pro", "See Pro")) }], ed: null };
+  if (!d.pro) return { blocks: [{ type: "head", t: "Jobs", onBack: c.closeDet }, candadoPro(c, E2("Jobs es de Pro", "Jobs is Pro"), E2("Con Pro publicas vacantes en tu página.", "With Pro you post openings on your page."))], ed: null };
   const H = c.jobs?.hor ?? { abre: [0, 1, 2, 3, 4], a: 540, z: 1020 };
   const b0: FV = j0 ? {
     t0: j0.title.es, t1: j0.title.en && j0.title.en !== j0.title.es ? j0.title.en : "", kind: j0.kind, lo: String(j0.payFrom / 100), hi: j0.payTo && j0.payTo !== j0.payFrom ? String(j0.payTo / 100) : "", tips: j0.tips,
@@ -233,7 +236,7 @@ function editor(c: Ctx, v: string): Sec {
   else if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para publicar falta: ", "To post, add: ")}${miss.join(" · ")}.` });
   return { blocks: out, ed: {
     F, l: !edita || j0?.st === "draft" ? (x.pub ? E2("Publicar", "Post") : E2("Guardar borrador", "Save draft")) : E2("Guardar", "Save"), valid: !miss.length && !hit, always: !edita,
-    apply: (y: FV) => vacGuardarP(d.id, { id: edita ? j0!.id : null, t0: y.t0, t1: y.t1, kind: y.kind, lo: Number(y.lo), hi: y.hi ? Number(y.hi) : null, tips: y.tips, days: y.dd, start: y.h0, end: y.h1, openings: y.left,
+    apply: (y: FV) => vacGuardarP(d.id, { id: edita ? j0!.id : null, de: edita ? null : j0?.id ?? null, t0: y.t0, t1: y.t1, kind: y.kind, lo: Number(y.lo), hi: y.hi ? Number(y.hi) : null, tips: y.tips, days: y.dd, start: y.h0, end: y.h1, openings: y.left,
       les: y.les, len: y.len, d0: y.d0, d1: y.d1, req: y.req, ben: y.ben, pub: borrador ? y.pub : true }),
     toast: borrador && !x.pub ? E2("Guardada como borrador.", "Saved as a draft.") : edita && j0?.st !== "draft" ? E2("Guardado · ya se ve en la pestaña Jobs de tu página", "Saved · it shows in the Jobs tab of your page") : E2("Publicada en la pestaña Jobs de tu página.", "Posted in the Jobs tab of your page."),
     onDone: edita && j0 ? () => c.det(`vac:${j0.id}`) : () => c.go("mod", "jobs"),

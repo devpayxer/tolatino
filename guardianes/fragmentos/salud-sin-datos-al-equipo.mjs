@@ -26,11 +26,11 @@ export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinCome
   if (!/x\.rub === "salud" && soloLectura\(\) \? \{ \.\.\.x, reason: "otro" as const \} : x/.test(cuerpoFn(ay, "ayudasCitasNegocio"))) falla(G, AY, 0, "Hoy no dice el motivo de la Ayuda de Doctores en la vista del equipo");
   // (3)
   const tx = sinComent(TX);
-  if (!/case when o\.details->>'rubro' = 'salud' then null else o\.details->'svc'->>'es' end as svc/.test(tx)) falla(G, TX, 0, "Transacciones no dice el servicio de una cita de Doctores");
+  if (!/case when o\.details->>'rubro' = 'salud' or \$\{OPERACION_DELICADA\("o"\)\} then null else o\.details->'svc'->>'es' end as svc/.test(tx)) falla(G, TX, 0, "Transacciones no dice el servicio de una cita de Doctores");
   if (/details->'seguro'/.test(tx)) falla(G, TX, 0, "Transacciones no dice nada del seguro de la persona");
-  if (!/case when o\.details->>'rubro' = 'salud' then null else coalesce\(o\.details->'svc'->>'es'/.test(sinComent(CO))) falla(G, CO, 0, "la ficha del caso no dice el servicio de una cita de Doctores");
+  if (!/case when o\.details->>'rubro' = 'salud' or \$\{OPERACION_DELICADA\("o"\)\} then null else coalesce\(o\.details->'svc'->>'es'/.test(sinComent(CO))) falla(G, CO, 0, "la ficha del caso no dice el servicio de una cita de Doctores");
   // el importe también lo dice: en Doctores solo hay total cuando va sin seguro
-  const SIN = /case when o\.details->>'rubro' = 'salud' then (?:0|null)(?: when o\.kind = 'appointment' and o\.status = 'confirmed' and coalesce\(o\.details->>'rubro', ''\) in \('auto', 'hogar'\) then \(select t\.total from cita_total_final\(o\.id\) t\))? else o\.total_cents end as total/g, BU = "apps/web/lib/admin-buscar.ts";
+  const SIN = /case when o\.details->>'rubro' = 'salud' then (?:0|null)(?: when o\.kind = 'enrollment' then coalesce\(o\.deposit_cents, 0\))?(?: when o\.kind = 'appointment' and o\.status = 'confirmed' and coalesce\(o\.details->>'rubro', ''\) in \('auto', 'hogar'\) then \(select t\.total from cita_total_final\(o\.id\) t\))?(?: when o\.mayoreo then mayoreo_debe\(o\.id\))? else (?:o\.total_cents|case when o\.mayoreo then mayoreo_debe\(o\.id\) else o\.total_cents end) end as total/g, BU = "apps/web/lib/admin-buscar.ts";
   if ((tx.match(SIN) ?? []).length !== 2) falla(G, TX, 0, "Transacciones y su archivo no llevan el importe de una cita de Doctores");
   if ((sinComent(CO).match(SIN) ?? []).length !== 1 || !/coalesce\(o\.details->>'rubro', ''\) <> 'salud' then \(select t\.total from cita_total_final/.test(sinComent(CO))) falla(G, CO, 0, "la ficha del caso no lleva el importe de una cita de Doctores");
   if (!existsSync(BU) || (sinComent(BU).match(SIN) ?? []).length !== 1) falla(G, BU, 0, "el buscador del equipo no lleva el importe de una cita de Doctores");
@@ -47,5 +47,7 @@ export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinCome
     for (const s of t.split(";")) if (/notif_templates/.test(s) && /'(?:biz_)?sal_/.test(s) && [...s.matchAll(/'(\{"es":[^']*\})'/g)].some((m) => /seguro|insurance|uninsured|insured/i.test(m[1]))) falla(G, `${MIG}/${f}`, 0, "un aviso de Doctores no nombra el seguro: se lee en la pantalla bloqueada");
   }
   // (6)
-  if (!/`SUMMARY:\$\{sal \? E2\("Cita", "Appointment"\)/.test(sinComent(ES))) falla(G, ES, 0, "el archivo de calendario de una cita de Doctores dice solo «Cita»");
+  const es = sinComent(ES), cal = es.match(/\.\.\.\(reservada \? \[([^\]]*)\]/)?.[1] ?? "";
+  if (!/const reservada = !!sal \|\| !!prof;/.test(es) || !/^`SUMMARY:\$\{prof \? c\.negocio\.nombre : E2\("Cita", "Booking"\)\}`, /.test(cal) || /c\.svc|LOCATION|direccion|withL|nota/.test(cal))
+    falla(G, ES, 0, "el archivo de calendario de una cita de Doctores dice solo «Cita», la hora y el enlace: ni el servicio, ni el lugar, ni con quién");
 }

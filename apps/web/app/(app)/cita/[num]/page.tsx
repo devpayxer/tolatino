@@ -11,6 +11,8 @@ import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaCita } from "@/lib/puede-cancelar";
 import { titulo } from "@/lib/titulo";
 import { urgenciaVista } from "@/lib/urgencia-otra";
+import { seguridadDe } from "@/lib/seguridad-cita";
+import { NoMeSientoSeguro } from "./NoMeSientoSeguro";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu cita · To'Latino", "Your appointment · To'Latino");
@@ -26,6 +28,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const modo = await modoDeOperacion(num); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = c.est?.dinero.tarjeta && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
   const urg = c.rubro ? await urgenciaVista(u.id, num) : null; // null si no nació de una urgencia
+  // H-3 · «No me siento seguro»: solo las visitas de Hogar, y solo mientras dura (lo decide el servidor).
+  const seg = c.rubro === "hogar" ? await seguridadDe(u.id, num) : null;
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Estado franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaCita(c)} es={lang === "es"} />} c={c} yo={[u.first_name, u.last_name].filter(Boolean).join(" ")} es={lang === "es"} cambio={sp.cambio === "1"} pago={pago} urg={urg} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Estado seguridad={seg ? <NoMeSientoSeguro numero={num} s={seg} es={lang === "es"} /> : null} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaCita(c)} es={lang === "es"} />} c={c} yo={[u.first_name, u.last_name].filter(Boolean).join(" ")} es={lang === "es"} cambio={sp.cambio === "1"} pago={pago} urg={urg} /><MomentoAvisos es={lang === "es"} /></>;
 }
