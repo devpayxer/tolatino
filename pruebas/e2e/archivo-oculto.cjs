@@ -184,7 +184,6 @@ const cuenta = async (nombre, o = {}) => (await q1(`insert into users (phone, ph
     let v9 = await lee(); ok(v9.item === g9.url && v9.logo === l9.url && v9.neg === n9.url && v9.cara === l9.url && v9.cuenta === a9.url && v9.ev === e9.url && v9.per === l9.url, 'lo que se ve trae su foto');
     // Un pedido, un apartado y una renta de la semilla, puestos en este artículo y este negocio (y devueltos).
     const PE = app('apps/web/lib/pedir.ts'), AT = app('apps/web/lib/apartados.ts'), RE = app('apps/web/lib/rentas.ts'), VE = app('apps/web/lib/vecinos.ts');
-    const linea = async (kind) => q1(`select l.id::text, l.item_id::text as item, o.number as num, o.user_id::text as uid, o.business_id as biz, i.photos, i.status from operation_lines l join operations o on o.id = l.operation_id join items i on i.id = l.item_id where o.kind = $1 and i.status = 'live' and i.removed_at is null and l.status = 'ok' order by l.id desc limit 1`, [kind]);
     const conFoto = async (x, leer, que, panel) => {
       if (!x) { ok(false, `${que}: no hay uno en la semilla`); return; }
       await q(`update items set photos = $2 where id = $1::bigint`, [x.item, [g9.url]]);
@@ -194,18 +193,19 @@ const cuenta = async (nombre, o = {}) => (await q1(`insert into users (phone, ph
         if (panel) ok(JSON.stringify(await panel(x)).includes(g9.url), `${que}: el panel del negocio la sigue trayendo`);
       } finally { await q(`update items set photos = $2, status = $3 where id = $1::bigint`, [x.item, x.photos, x.status]); }
     };
-    const pedido = await linea('order'); await conFoto(pedido, (x) => PE.pedidoDe(x.uid, x.num, 'es'), 'el pedido');
-    // Un apartado y una renta de esta prueba, de la misma persona, con el artículo de este negocio.
+    // Un pedido, un apartado y una renta de esta prueba, de la misma persona, con el artículo de este negocio: el último de la base puede ser de otra prueba y no abrirse.
     const nueva = async (kind) => {
-      const num = `${kind === 'hold' ? 'A' : 'T'}-${crypto.randomInt(6e8, 7e8)}`, id = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, details, total_cents, pay_mode, sent_at, confirmed_at, scheduled_at, client_key, is_test)
+      const num = `${{ order: '', hold: 'A-', rental: 'T-' }[kind]}${crypto.randomInt(6e8, 7e8)}`, id = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, details, total_cents, pay_mode, sent_at, confirmed_at, scheduled_at, client_key, is_test)
         values ($1, $2, 'hzl', $3, $4, 'confirmed', '{}', 1000, 'local', now(), now(), now() + interval '1 day', $5, true) returning id::text`, [num, kind, B9, u9, crypto.randomUUID()])).id;
       return { id, num, uid: u9, biz: B9, item: I9, photos: [g9.url], status: 'live' };
     };
+    const pd = await nueva('order'); await q(`update operations set mode = 'pickup' where id = $1::bigint`, [pd.id]); await q(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents) values ($1::bigint, $2::bigint, '{"es":"Neutro","en":"Neutral"}', 1, 1000, 1000)`, [pd.id, I9]);
+    await conFoto(pd, (x) => PE.pedidoDe(x.uid, x.num, 'es'), 'el pedido');
     const ap = await nueva('hold'); await q(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents) values ($1::bigint, $2::bigint, '{"es":"Neutro","en":"Neutral"}', 1, 1000, 1000)`, [ap.id, I9]);
     await conFoto(ap, (x) => AT.apartadoVista(x.uid, x.num), 'el apartado', (x) => AT.apartadoPanel(x.biz, x.num));
     const re = await nueva('rental'); await q(`insert into rentals (operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, status, payment_method, out_at) values ($1::bigint, $2, $3, 'hzl', $4::bigint, '{"es":"Neutro","en":"Neutral"}', 1000, 0, 1, 1000, current_date, current_date + 1, now() + interval '1 day', 'out', 'pm_neutro123', now())`, [re.id, B9, u9, I9]);
     await conFoto(re, (x) => RE.rentaVista(x.uid, x.num), 'la renta', (x) => RE.rentaPanel(x.biz, x.num)); ok(!/fotoPanel/.test(JSON.stringify([await RE.rentaVista(u9, re.num), await AT.apartadoVista(u9, ap.num)])), 'y al cliente no le llega la del panel');
-    await q(`update rentals set status = 'back', back_at = now() where operation_id = $1::bigint`, [re.id]); await q(`update operations set status = 'done', done_at = now() where id = any ($1::bigint[])`, [[ap.id, re.id]]);
+    await q(`update rentals set status = 'back', back_at = now() where operation_id = $1::bigint`, [re.id]); await q(`update operations set status = 'done', done_at = now() where id = any ($1::bigint[])`, [[pd.id, ap.id, re.id]]);
     // Los perfiles: el vecino, lo mismo con su cuenta expulsada.
     await q(`insert into community_profiles (user_id, adult, welcome_at) values ($1, true, now()) on conflict (user_id) do update set adult = true, welcome_at = now()`, [u9]);
     const perfil = async () => JSON.stringify(await VE.perfilVecino(otra, u9));

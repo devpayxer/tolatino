@@ -94,7 +94,7 @@ const metaDe = async (q, p, r) => { const j = JSON.parse(await get(`/api/buscar?
     const D = cargar('apps/web/lib/db.ts'), P = cargar('apps/web/lib/punto.ts');
     const vacio = new Proxy({}, { get: (_, k) => (k === '__esModule' ? true : () => '') });
     // Los módulos que leen la base o arman lo que se mide van reales (con estos mismos stubs); el resto, vacío.
-    const reales = { './db': D, './punto': P }, REALES = ['./acceso-db', './dinero-comun', './pedido-cancelar-comun', './config', './partes-vivas', './dias-especiales', './encargo-no-entregado-comun', './encargos-comun', './lugar-pedido', './ve-telefono', './pedido-tarde-comun', './alergia-pedido', './aceptar-solo', './foto-se-ve', './plazo-negocio', './tope-persona', './cuenta-activa', './reparto-comun'];
+    const reales = { './db': D, './punto': P }, REALES = ['./acceso-db', './dinero-comun', './pedido-cancelar-comun', './config', './partes-vivas', './dias-especiales', './encargo-no-entregado-comun', './encargos-comun', './lugar-pedido', './ve-telefono', './pedido-tarde-comun', './alergia-pedido', './aceptar-solo', './foto-se-ve', './plazo-negocio', './tope-persona', './cuenta-activa', './visible-publico', './menu', './reparto-comun', './alcohol-venta', './tarjeta-viva'];
     const stubs = new Proxy({}, { has: () => true, get: (_, m) => m.startsWith('node:') ? require(m) : reales[m] ?? (REALES.includes(m) ? (reales[m] = cargar(`apps/web/lib/${m.slice(2)}.ts`, stubs)) : vacio) });
     const PED = cargar('apps/web/lib/pedir.ts', stubs), DN = cargar('apps/web/lib/direccion-negocio.ts', { './db': D });
     const yo = sql(`select id from users where phone like '+1570555%' and purged_at is null order by created_at, id limit 1`);
