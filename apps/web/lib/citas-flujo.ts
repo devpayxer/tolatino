@@ -36,6 +36,7 @@ const CON_CITA = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
 import { usd as money } from "./dinero-comun";
 import { cargoVisto } from "./monto-visto";
 import { yaEsHora } from "./ya-es-hora";
+import { abrirEspera, deshacerNoLlego, dineroEspera } from "./cita-no-llego";
 import { frenoPorReclamo } from "./ayuda-etapa";
 import { sinMedida } from "./oficios-texto";
 import { colaAviso } from "./silencio-texto";
@@ -343,7 +344,9 @@ async function recordatorios() {
 /* ── El negocio responde ── */
 export type PasoCita = "sehizo" | "nosehizo" | "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | "terminada" | "noseguro"
   // Auto y Hogar (Fase 4 · 4c): recibido · en camino · llegué · empezar · listo · entregado · no había nadie.
-  | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie";
+  | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie"
+  // BEL-10 · «Me equivoqué»: deshace «No llegó» o «No había nadie» en los primeros minutos (lib/cita-no-llego.ts).
+  | "deshacer";
 /* 21 dic (Auto D-3, cambio 5) · `millas`: el millaje de entrada que el taller anota al recibir el carro (opcional). Sale por registrarMillaje (lib/vehiculos.ts, la
    única puerta): resuelve el vehículo por la cita de ESTE negocio y no dice nada de él; una cita sin vehículo lo guarda solo en la cita (details.mi_in). */
 /* Lo que el negocio se queda del depósito: lo que de verdad se cobró, menos lo devuelto. */
@@ -401,6 +404,12 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       await c.query(`update operations set status = 'change_proposed', answered_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
       await ev(c, o.id, "change_proposed", "member", actorId, { es: `Propusiste ${ymd.slice(8)}/${Number(ymd.slice(5, 7))} a las ${horaL(alt.m)}`, en: `You proposed ${Number(ymd.slice(5, 7))}/${ymd.slice(8)} at ${horaL(alt.m)}` });
       despues = async () => { const h = limiteAviso(hasta); await avisarCliente(numero, "cita_alt", { dev: { es: ` Tienes hasta las ${h.es}.`, en: ` You have until ${h.en}.` } }); }; // la cola {dev} (0594)
+      return { ok: true };
+    }
+    if (paso === "deshacer") {
+      const d = await deshacerNoLlego(c, o.id); if (!d.ok) return d;
+      await ev(c, o.id, "noshow_undone", "member", actorId, { es: "Corrigió que no llegó: la cita sigue", en: "Corrected the no-show: the booking stands" });
+      despues = async () => { await avisarCliente(numero, "cita_noshow_fix"); };
       return { ok: true };
     }
     if (o.status !== "confirmed") return ya;
@@ -522,9 +531,11 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       await cerrarCambio(c, o.id);
       // POR-8 (23 dic) · Al cliente se le dice que marcaron que no llegó, qué pasó con su depósito y cómo reclamar.
       const queda = seQueda(o);
-      await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No llegó · el depósito de ${money(queda)} se queda`, en: `No-show · ${money(queda)} deposit kept` } : undefined);
-      if (!pro) despues = async () => { await avisarCliente(numero, "cita_noshow", { dinero: queda ? QUEDA_BI(queda)
-        : { es: " Si no fue así, escríbele al negocio.", en: " If that is not right, message the business." } }, { unaVez: `cita_noshow:${o.id}` }); };
+      await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No llegó · el depósito de ${money(queda)} queda detenido mientras puede contestar`, en: `No-show · ${money(queda)} deposit on hold while they can reply` } : undefined);
+      if (!pro) { // S-104 · puede contestar «Sí fui»; hasta entonces el depósito no es de nadie
+        const hasta = await abrirEspera(c, o.id, o.detail);
+        despues = async () => { await avisarCliente(numero, "cita_noshow", { dinero: dineroEspera(hasta, queda) }); }; // un aviso por cada vez que se marca: el paso solo pasa una vez
+      }
       return { ok: true };
     }
     if (o.detail !== "live") return ya;

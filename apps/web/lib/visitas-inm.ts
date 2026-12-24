@@ -598,7 +598,8 @@ export async function marcarVisita(negocio: string, numero: string, que: "paso" 
        select 'plantones', 'business', b.id, b.id, b.city_id, 'normal' from businesses b
         where b.id = $1 and (select count(*) from operations o where o.business_id = b.id and o.kind = 'visit' and o.status_detail = 'noshow' and o.done_at > now() - interval '30 days') >= 3
        on conflict do nothing`, [negocio]);
-    else despues = async () => { await avisarCliente(o, "vis_resena"); };
+    // POR-10 · A la persona, que marcaron que no fue y dónde decir que sí.
+    despues = async () => { await avisarCliente(o, que === "no_vino" ? "vis_noshow" : "vis_resena"); };
     return { ok: true };
   });
   if (r.ok && despues) await (despues as () => Promise<void>)();

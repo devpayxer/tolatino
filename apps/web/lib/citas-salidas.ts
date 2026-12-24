@@ -17,7 +17,7 @@ export { LIMITE_SQL }; // vive con el plazo (lib/plazo-negocio.ts)
 import { PROMETIDA_SQL } from "./urgencia-ronda";
 import type { Pregunta } from "./silencio-texto";
 import { PEDIR_AYUDA_SQL } from "./ayuda-etapa";
-export { pedirAyuda, type PedirAyuda } from "./ayuda-etapa"; // la Ayuda con la cita abierta: citaVista la lee junto con lo demás de este archivo
+export { FALTO_SQL, pedirAyuda, SIFUI_HASTA, type Falto, type PedirAyuda } from "./ayuda-etapa"; // la Ayuda con la cita abierta: citaVista la lee junto con lo demás de este archivo
 export { PEDIR_AYUDA_SQL };
 
 /* 22 dic (Citas · salidas; reglas 7, 11, 13 y 14 de docs/diseno/plan/citas-dinero-salidas.md) · Las salidas de una cita confirmada que no son «se dio»:

@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { cfgSql } from "./config";
+import type { Limite } from "./plazo-txt";
 
 /* 22 dic (Citas · salidas, S4 de docs/diseno/plan/citas-dinero-salidas.md) · En qué momento está la cita de una ayuda. De esto depende si el dinero se devuelve o se acuerda:
    - 'media': Auto y Hogar, en camino, en la casa o el taller, con el estimado o trabajando. Nada se devuelve por la Ayuda (el cobro final lo volvería a tomar): se acuerda una
@@ -26,6 +27,20 @@ export const PEDIR_AYUDA_SQL = `case when ${CITA_A_MEDIAS} then 'media' when ${P
        case when ${CITA_SIN_EMPEZAR} and not ${VA_A_DOMICILIO} and ${SIN_DECIR} then to_char((o.scheduled_at + make_interval(mins => ${cfgSql("cita_noatendio_min")})) at time zone c.timezone, 'FMHH12:MI AM') end as ay_desde`;
 export type PedirAyuda = { puede: boolean; momento: "media" | "noatendio" | null; desde: string | null };
 export const pedirAyuda = (r: { ay_momento: PedirAyuda["momento"]; ay_desde: string | null; ayuda: unknown }): PedirAyuda => ({ puede: !!r.ay_momento && !r.ayuda, momento: r.ay_momento, desde: r.ay_desde });
+
+/* 24 dic (S-104) · Después de «No llegó» (lib/cita-no-llego.ts): si la persona puede decir «Sí fui», si el depósito está detenido y si el negocio puede deshacerlo. Con alias o = operations. */
+const FALTO = `(o.kind = 'appointment' and o.status = 'done' and o.status_detail = 'noshow' and o.details ? 'nl')`;
+const RECLAMO = (st: string) => `exists (select 1 from help_requests hs where hs.operation_id = o.id and hs.reason = 'sifui'${st})`;
+export const SIFUI_HASTA = `(o.details #>> '{nl,hasta}')::timestamptz`;
+/* La persona todavía puede decir «Sí fui». */
+export const PUEDE_SIFUI = `coalesce(${FALTO} and ${SIFUI_HASTA} > now() and not ${RECLAMO("")}, false)`;
+/* El depósito no es todavía de nadie: corre la espera, o su reclamo no se ha resuelto. */
+export const DETENIDO_SQL = `coalesce(${FALTO} and ((${SIFUI_HASTA} > now() and not ${RECLAMO("")}) or ${RECLAMO(" and hs.status in ('open', 'escalated')")}), false)`;
+/* El negocio todavía puede deshacerlo. */
+export const DESHACE_SQL = `coalesce(${FALTO} and o.done_at > now() - make_interval(mins => ${cfgSql("cita_nollego_deshacer_min")}) and not ${RECLAMO("")}, false)`;
+export type Falto = { hasta: Limite; puede: boolean; detenido: boolean; deshace: boolean };
+/* Lo mismo para la persona y para el panel. `limite` = LIMITE_SQL(SIFUI_HASTA, zona), de quien lo usa. */
+export const FALTO_SQL = (limite: string) => `case when ${FALTO} then jsonb_build_object('hasta', ${limite}, 'puede', ${PUEDE_SIFUI}, 'detenido', ${DETENIDO_SQL}, 'deshace', ${DESHACE_SQL}) end`;
 
 /* 24 dic (S-85) · Con su «No me atendieron» sin contestar, el negocio no mueve la cita: ni la empieza, ni la cierra, ni le cambia la hora. Primero contesta; si calla, se cumple lo que se le
    dijo al cliente. Una sola pregunta para todos los pasos y categorías, con la cita ya bloqueada (el reclamo bloquea la misma fila al entrar). En revisión del equipo también frena: con la cita empezada ya no podría cancelarla y devolver (cancelarNoAtendida pide que no haya empezado).
