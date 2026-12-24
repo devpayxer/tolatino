@@ -14,6 +14,7 @@ import { enviarReclamo, pedirCodigo } from "./acciones";
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { fechaEn } from "@/lib/zona";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, IconButton, BusinessRow, Chip, Button, Tag, OrderTracker } = UI as unknown as Record<"Icon" | "IconButton" | "BusinessRow" | "Chip" | "Button" | "Tag" | "OrderTracker", ComponentType<any>>;
 const MONO = "'JetBrains Mono',monospace";
@@ -23,8 +24,8 @@ const DOCS = <T,>(E2: (a: string, b: string) => T): [string, T][] => [["licencia
 const DOC_L: Record<string, [string, string]> = { licencia: ["Licencia del negocio", "Business license"], servicio: ["Factura de luz o agua", "Utility bill"], ein: ["Carta del IRS con el EIN", "IRS letter with the EIN"], otro: ["Otro documento", "Other document"] };
 const ROL_L: Record<string, [string, string]> = { dueno: ["Dueño", "Owner"], socio: ["Socio", "Partner"], encargado: ["Encargado", "Manager"] };
 
-export function Recuperar({ r, cands, ciudad, lang, conSesion, origen, id }: {
-  r: R | null; cands: { id: string; name: string; address: string | null; cover: string | null }[]; ciudad: string; lang: "es" | "en"; conSesion: boolean; origen: string; id: string;
+export function Recuperar({ tz, r, cands, ciudad, lang, conSesion, origen, id }: {
+  tz: string; r: R | null; cands: { id: string; name: string; address: string | null; cover: string | null }[]; ciudad: string; lang: "es" | "en"; conSesion: boolean; origen: string; id: string;
 }) {
   const es = lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const desk = useAnchoComun() >= 1024; // 9c · sin salto al cargar
@@ -136,7 +137,7 @@ export function Recuperar({ r, cands, ciudad, lang, conSesion, origen, id }: {
   } else if (rc) {
     const st = rc.status, porCodigo = rc.method === "call_code";
     const steps = [
-      { label: E2("Lo pediste", "You asked"), time: new Date(rc.created_at).toLocaleTimeString(es ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit" }), state: "done" },
+      { label: E2("Lo pediste", "You asked"), time: fechaEn(rc.created_at, es, tz, { hour: "numeric", minute: "2-digit" }), state: "done" },
       { label: porCodigo ? E2("Código correcto", "Code correct") : E2("Documento recibido", "Document received"), time: porCodigo ? E2("POR MENSAJE", "BY TEXT") : E2(...(DOC_L[rc.doc_kind ?? "otro"] ?? DOC_L.otro!)).toUpperCase(), state: "done" },
       { label: E2("Lo revisa To'Latino", "To'Latino reviews it"), time: st === "pending" ? E2(`EN ${horas} H`, `WITHIN ${horas} H`) : "", state: st === "pending" ? "current" : "done" },
       { label: st === "rejected" ? E2("No aprobado", "Not approved") : E2("Ya es tuyo", "It is yours"), time: "", state: st === "pending" ? "next" : "current" },

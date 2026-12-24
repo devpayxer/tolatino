@@ -15,7 +15,8 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 import { usd as money } from "@/lib/dinero-comun";
 
-export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sanciones, borrar, com, soporte, repartir = false }: {
+export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sanciones, borrar, com, soporte, repartir = false, puesto = null }: {
+  puesto?: { n: number; pendientes: number } | null;
   es: boolean; yo: Yo; r: Resumen; dirs: number; ciudad: string | null; nick: string | null; nombre: string; negocio: { id: string; name: string } | null;
   sanciones: { kind: string; reason: string; hasta: string | null }[]; borrar: string | null; com: { rango: number; nombre: { es: string; en: string }; monedas: number } | null;
   soporte: { abiertos: number; horario: string; compa?: boolean }; repartir?: boolean;
@@ -45,7 +46,7 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
       : x.eta && x.st !== "ready" ? E2(`Listo aprox. ${x.dia === 0 ? "" : `${diaRel(x.dia, x.eta, x.tz, es)} `}${horaDe(x.eta, x.tz, es)}`, `Ready about ${x.dia === 0 ? "" : `${diaRel(x.dia, x.eta, x.tz, es)} `}${horaDe(x.eta, x.tz, es)}`) : E2("Trabajando en tu carro.", "Working on your car."),
       tag: tg, onClick: () => ir(`/cita/${x.num}`) } as Fila; }) });
   // Tu semana.
-  B.push({ type: "sec", t: E2("Tu semana", "Your week"), s: E2("PEDIDOS, RESERVAS, EVENTOS Y ENTREVISTAS EN ORDEN", "ORDERS, BOOKINGS, EVENTS AND INTERVIEWS IN ORDER"), a: r.agenda.some((x) => x.kind === "mesa") ? E2("Ver reservas", "See bookings") : undefined, onA: () => ir("/cuenta/citas") });
+  B.push({ type: "sec", t: E2("Tu semana", "Your week"), s: E2("PEDIDOS, RESERVAS, EVENTOS Y ENTREVISTAS EN ORDEN", "ORDERS, BOOKINGS, EVENTS AND INTERVIEWS IN ORDER"), a: r.agenda.some((x) => x.kind === "mesa" || x.kind === "cita") ? E2("Ver reservas", "See bookings") : undefined, onA: () => ir("/cuenta/citas") });
   B.push(r.agenda.length ? { type: "agenda", items: r.agenda.slice(0, 6).map((x) => {
     if (x.kind === "ped") { const tg = tagPed(x.st as never, "pickup", es);
       // P-2 · Un encargo futuro sale con su día y su hora, nunca «ahora».
@@ -59,15 +60,16 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
       meta: E2("CONFIRMADO · DEPÓSITO PAGADO", "CONFIRMED · DEPOSIT PAID"), tag: E2("CONFIRMADO", "CONFIRMED"), tone: "signal", dot: "var(--tl-open)", onClick: () => ir(x.href) };
     if (x.kind === "iv") return { day: diaRel(x.dia, x.at, x.tz, es), today: x.dia === 0, time: horaDe(x.at, x.tz, es), title: `${x.t}${E2(" · entrevista", " · interview")}`, meta: x.st === "ok" ? E2("CONFIRMADA", "CONFIRMED") : E2("CONFÍRMALA EN TU SOLICITUD", "CONFIRM IT IN YOUR APPLICATION"), tag: E2("ENTREVISTA", "INTERVIEW"), tone: "signal", dot: x.st === "ok" ? "var(--tl-open)" : "var(--tl-pro)", onClick: () => ir(x.href) };
     const tg = tagMesa(x.st as never, es);
-    return { day: diaRel(x.dia, x.at, x.tz, es), today: x.dia === 0, time: horaDe(x.at, x.tz, es), title: `${x.t}${E2(` · mesa para ${x.extra}`, ` · table for ${x.extra}`)}`, meta: x.st === "pend" ? E2("SOLICITUD ENVIADA · ESPERANDO RESPUESTA", "REQUEST SENT · WAITING FOR A REPLY") : x.st === "alt" ? E2("TE PROPONEN OTRA HORA", "THEY PROPOSE ANOTHER TIME") : "",
+    return { day: diaRel(x.dia, x.at, x.tz, es), today: x.dia === 0, time: horaDe(x.at, x.tz, es), title: x.kind === "cita" ? (!es && x.ten) || x.t : `${x.t}${E2(` · mesa para ${x.extra}`, ` · table for ${x.extra}`)}`, meta: x.kind === "cita" && x.extra === 1 ? E2("NO ACEPTAN TU SEGURO · DECIDE", "INSURANCE NOT ACCEPTED · DECIDE") : x.st === "pend" ? E2("SOLICITUD ENVIADA · ESPERANDO RESPUESTA", "REQUEST SENT · WAITING FOR A REPLY") : x.st === "alt" ? E2("TE PROPONEN OTRA HORA", "THEY PROPOSE ANOTHER TIME") : "",
       tag: tg[0], tone: tg[1], dot: x.st === "pend" || x.st === "alt" ? "var(--tl-pro)" : "var(--tl-open)", onClick: () => ir(x.href) };
   }) } : { type: "empty", ic: "calendar", t: E2("Tu semana está libre", "Your week is free"), s: E2("Cuando pidas, reserves o compres boletos, lo ves aquí en orden.", "When you order, book or buy tickets, it shows here in order."), cta: E2("Explorar negocios", "Explore businesses"), onCta: () => ir("/negocios") });
   // Pendiente de ti.
   const pend: Fila[] = r.pend.map((p) => p.kind === "msg" ? { ic: "chat", ibg: "rgba(75,55,245,.1)", t: E2(`${p.t} te escribió`, `${p.t} wrote to you`), x: p.extra ? `“${p.extra}”` : undefined, tag: [E2("NUEVO", "NEW"), "action"] as [string, string], chev: true, on: () => ir(p.href) }
-    : p.kind === "alt" ? { ic: "clock", ibg: "rgba(75,55,245,.1)", t: E2(`${p.t} te propone otra hora`, `${p.t} proposes another time`), s: E2("RESERVACIÓN · ÁBRELA PARA DECIDIR", "BOOKING · OPEN IT TO DECIDE"), chev: true, on: () => ir(p.href) }
+    : p.kind === "alt" && p.extra === "seg" ? { ic: "insurance", ibg: "rgba(75,55,245,.1)", t: E2(`${p.t} no acepta tu seguro`, `${p.t} does not take your insurance`), s: E2("CITA · ÁBRELA PARA DECIDIR", "APPOINTMENT · OPEN IT TO DECIDE"), chev: true, on: () => ir(p.href) }
+    : p.kind === "alt" ? { ic: "clock", ibg: "rgba(75,55,245,.1)", t: E2(`${p.t} te propone otra hora`, `${p.t} proposes another time`), s: p.href.startsWith("/cita/") ? E2("CITA · ÁBRELA PARA DECIDIR", "APPOINTMENT · OPEN IT TO DECIDE") : E2("RESERVACIÓN · ÁBRELA PARA DECIDIR", "BOOKING · OPEN IT TO DECIDE"), chev: true, on: () => ir(p.href) }
     : p.kind === "iv" ? { ic: "calendar", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: E2(`${p.t} te invita a una entrevista`, `${p.t} invites you to an interview`), s: `${p.extra ?? ""} · ${diaRel(99, p.at, p.tz, es)} · ${horaDe(p.at, p.tz, es)}`.toUpperCase(), x: E2("Confírmala o llama si necesitas otra hora.", "Confirm it or call if you need another time."), chev: true, on: () => ir(p.href) }
-    : p.kind === "esp" ? { ic: "clock", ibg: "rgba(255,176,32,.16)", ifg: "var(--tl-pro-ink)", t: E2(`${p.t} todavía no responde`, `${p.t} has not replied yet`), s: `${diaRel(99, p.at, p.tz, es)} · ${horaDe(p.at, p.tz, es)} · ${E2(`MESA PARA ${p.extra}`, `TABLE FOR ${p.extra}`)}`.toUpperCase(), x: E2("Solicitud enviada · esperando respuesta", "Request sent · waiting for a reply"), chev: true, on: () => ir(p.href) }
-    : { ic: "star", ibg: "rgba(255,176,32,.16)", ifg: "var(--tl-pro-ink)", t: E2(`¿Cómo te fue en ${p.t}?`, `How was ${p.t}?`), s: (p.extra === "table" ? E2("TU RESERVACIÓN", "YOUR BOOKING") : E2("TU PEDIDO", "YOUR ORDER")), acts: [[E2("Escribir reseña", "Write review"), "primary", () => ir(p.href)]] });
+    : p.kind === "esp" ? { ic: "clock", ibg: "rgba(255,176,32,.16)", ifg: "var(--tl-pro-ink)", t: E2(`${p.t} todavía no responde`, `${p.t} has not replied yet`), s: `${diaRel(99, p.at, p.tz, es)} · ${horaDe(p.at, p.tz, es)} · ${p.extra ? E2(`MESA PARA ${p.extra}`, `TABLE FOR ${p.extra}`) : E2("CITA", "APPOINTMENT")}`.toUpperCase(), x: E2("Solicitud enviada · esperando respuesta", "Request sent · waiting for a reply"), chev: true, on: () => ir(p.href) }
+    : { ic: "star", ibg: "rgba(255,176,32,.16)", ifg: "var(--tl-pro-ink)", t: E2(`¿Cómo te fue en ${p.t}?`, `How was ${p.t}?`), s: (p.extra === "table" ? E2("TU RESERVACIÓN", "YOUR BOOKING") : p.extra === "appointment" ? E2("TU CITA", "YOUR APPOINTMENT") : E2("TU PEDIDO", "YOUR ORDER")), acts: [[E2("Escribir reseña", "Write review"), "primary", () => ir(p.href)]] });
   if (pend.length) B.push({ type: "sec", t: E2("Pendiente de ti", "Waiting on you"), s: `${pend.length}${pend.length === 1 ? E2(" COSA", " THING") : E2(" COSAS", " THINGS")}` }, { type: "rows", rows: pend });
   // Accesos (teléfono).
   B.push({ type: "tel", b: [{ type: "tiles", cols: "repeat(3,minmax(0,1fr))", tiles: [
@@ -75,16 +77,19 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
     { l: E2("Boletos", "Tickets"), ic: "ticket", on: () => ir("/cuenta/boletos") }, { l: E2("Guardados", "Saved"), ic: "heart", on: () => ir("/cuenta/guardados") },
     { l: E2("Reseñas", "Reviews"), ic: "star", on: () => ir("/cuenta/resenas") }, { l: E2("Empleos", "Jobs"), ic: "brief", n: c.solicitudes, on: () => ir("/cuenta/empleos") },
     { l: E2("Direcciones", "Addresses"), ic: "home", on: () => ir("/cuenta/direcciones") },
+    { l: E2("Mis cotizaciones", "My quotes"), ic: "dollar", n: c.cotizadas, on: () => ir("/cuenta/cotizaciones") },
   ] }] });
   // 9w-10 · «Reparte con To'Latino»: la entrada al alta del repartidor independiente (solo con el interruptor de su ciudad encendido). Teléfono: con las demás filas de abajo; computadora: aparte.
   const filaRepartir = { ic: "bag", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: E2("Reparte con To'Latino", "Deliver with To'Latino"), s: E2("TÚ DECIDES CUÁNDO · LA PROPINA ES 100 % TUYA", "YOU CHOOSE WHEN · TIPS ARE 100% YOURS"), chev: true, on: () => ir("/repartidor") };
   const m = r.mes;
   B.push({ type: "stats", k: E2("TU APOYO AL BARRIO · ESTE MES", "YOUR LOCAL SUPPORT · THIS MONTH"),
-    t: m.gasto ? E2(`Dejaste ${money(m.gasto)} en ${m.negocios} ${m.negocios === 1 ? "negocio latino" : "negocios latinos"}.`, `You spent ${money(m.gasto)} at ${m.negocios} Latino ${m.negocios === 1 ? "business" : "businesses"}.`) : E2("Este mes todavía no pides ni reservas.", "No orders or bookings yet this month."),
+    t: m.gasto ? E2(`Dejaste ${money(m.gasto)} en ${m.negocios} ${m.negocios === 1 ? "negocio latino" : "negocios latinos"}.`, `You spent ${money(m.gasto)} at ${m.negocios} Latino ${m.negocios === 1 ? "business" : "businesses"}.`) : m.reservas ? E2(`Este mes llevas ${m.reservas} ${m.reservas === 1 ? "reserva" : "reservas"} en tu barrio.`, `${m.reservas} ${m.reservas === 1 ? "booking" : "bookings"} in your neighborhood this month.`) : E2("Este mes todavía no pides ni reservas.", "No orders or bookings yet this month."),
     cells: [{ v: String(m.pedidos), l: E2("PEDIDOS", "ORDERS") }, { v: String(m.reservas), l: E2("RESERVAS", "BOOKINGS") }, { v: String(m.resenas), l: E2("RESEÑAS", "REVIEWS") }] });
   B.push({ type: "tel", b: [{ type: "sec", t: E2("Tu cuenta", "Your account") }, { type: "rows", rows: [
     { ic: "users", t: E2("Perfil", "Profile"), s: E2("NOMBRE, FOTO, CORREO", "NAME, PHOTO, EMAIL"), chev: true, on: () => ir("/cuenta/perfil") },
-    { ic: "home", t: E2("Direcciones", "Addresses"), s: `${dirs}${E2(" GUARDADAS", " SAVED")}`, chev: true, on: () => ir("/cuenta/direcciones") },
+    { ic: "pin", t: E2("Direcciones", "Addresses"), s: `${dirs}${E2(" GUARDADAS", " SAVED")}`, chev: true, on: () => ir("/cuenta/direcciones") },
+    { ic: "home", t: E2("Mi casa", "My home"), s: E2("EQUIPOS, GARANTÍAS Y LO QUE TOCA", "EQUIPMENT, WARRANTIES AND WHAT IS DUE"), chev: true, on: () => ir("/cuenta/casas") },
+    { ic: "car", t: E2("Mis vehículos", "My vehicles"), s: E2("TUS CARROS, SU HISTORIAL Y SUS RECORDATORIOS", "YOUR CARS, THEIR HISTORY AND REMINDERS"), chev: true, on: () => ir("/cuenta/vehiculos") },
     { ic: "insurance", t: E2("Mis seguros", "My insurance"), s: E2("PARA SABER SI LO ACEPTAN Y CUÁNTO PAGAS", "TO KNOW IF IT IS TAKEN AND WHAT YOU PAY"), chev: true, on: () => ir("/cuenta/seguros") },
     { ic: "bell", t: E2("Avisos", "Notifications"), s: E2("QUÉ TE LLEGA Y CUÁNDO", "WHAT YOU GET AND WHEN"), chev: true, on: () => ir("/cuenta/avisos") },
     { ic: "shield", t: E2("Ajustes", "Settings"), s: E2("IDIOMA · MI CIUDAD · PRIVACIDAD", "LANGUAGE · MY CITY · PRIVACY"), chev: true, on: () => ir("/cuenta/ajustes") },
@@ -96,6 +101,7 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
     negocio ? { ic: "store", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: negocio.name, s: E2("TU NEGOCIO · ABRIR MI PANEL", "YOUR BUSINESS · OPEN MY DASHBOARD"), chev: true, on: () => ir(`/panel/${negocio.id}/hoy`) }
       : { ic: "store", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: E2("Publica tu negocio", "List your business"), s: E2("PRO 30 DÍAS GRATIS · SIN TARJETA", "PRO FREE FOR 30 DAYS · NO CARD"), chev: true, on: () => ir("/publica") },
     ...(repartir ? [filaRepartir] : []),
+    ...(puesto ? [{ ic: "store", t: puesto.n ? E2("Mi puesto", "My stall") : E2("Tengo un código de puesto", "I have a stall code"), s: puesto.pendientes ? E2(`${puesto.pendientes} APARTADOS POR CONTESTAR`, `${puesto.pendientes} RESERVATIONS TO ANSWER`) : E2("MERCADO DE AGRICULTORES", "FARMERS MARKET"), chev: true, on: () => ir("/puesto") }] : []),
     { ic: "close", ibg: "rgba(11,14,18,.05)", ifg: "rgba(11,14,18,.6)", t: E2("Cerrar sesión", "Sign out"), on: () => ui.setHoja({ title: E2("¿Cerrar sesión?", "Sign out?"), sub: E2("Para volver a entrar te pedimos tu teléfono.", "To sign back in we ask for your phone."), yes: E2("Cerrar sesión", "Sign out"), onYes: salir }) },
   ] }] });
   if (repartir) B.push({ type: "desk", b: [{ type: "rows", rows: [filaRepartir] }] });

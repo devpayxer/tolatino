@@ -8,7 +8,7 @@ El dueño (o quien tenga acceso a «Lo que vendes») arma su carta:
 - **Platos:** buscar, filtrar (todos, agotados, solo catálogo, para completar), interruptor de disponible en cada plato
   («Agotado hoy · vuelve mañana» o «Hasta que lo active»), ordenar dentro de la categoría y **Seleccionar** varios para
   agotar hoy, activar, mover de categoría, cambiar el precio (+5 %, +10 %, +$0.50, +$1, −$1; redondea a $0.25), dónde se
-  pide (delivery y pickup, solo pickup, solo catálogo) o quitar.
+  pide (delivery y recoger, solo recoger, solo catálogo) o quitar.
 - **Categorías:** en el orden del menú, mostrar u ocultar (sus platos no se borran), horario propio (p. ej. Almuerzo
   11 AM–4 PM), quitar (sus platos pasan a otra).
 - **Opciones:** grupos reutilizables (Elige la carne, Tamaño, Agrégale): obligatorio u opcional, hasta cuántas, cuánto

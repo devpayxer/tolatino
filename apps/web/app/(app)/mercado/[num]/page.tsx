@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -8,20 +7,30 @@ import { clienteVeRuta } from "@/lib/ruta";
 import { llamadaDisponiblePedido } from "@/lib/llamada";
 import { hiloDelCliente } from "@/lib/chat-cliente";
 import { MercadoEstado } from "./MercadoEstado";
+import { vistaMayoreo } from "@/lib/mayoreo";
+import { MayoreoEstado } from "./MayoreoEstado";
+import { db } from "@/lib/db";
 import { alcoholDelPedido } from "@/lib/alcohol-pedido";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaMercado } from "@/lib/puede-cancelar";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cierreDelCliente } from "@/lib/cierre-cliente";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Tu pedido del mercado · To'Latino" };
+export const generateMetadata = titulo("Tu pedido del mercado · To'Latino", "Your market order · To'Latino");
 
 /* APP-NEG-MERC-ESTADO: el pedido del mercado de la persona (solo el suyo). */
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {
   const [{ num }, lang, u] = await Promise.all([params, idioma(), yo()]);
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/mercado/${num}`)}`);
+  // P-3 · Un pedido al por mayor tiene su propia pantalla: se pregunta primero.
+  const may = await vistaMayoreo(num, { userId: u.id });
+  if (may) {
+    const tz = (await db().query<{ tz: string }>(`select c.timezone as tz from businesses b join cities c on c.id = b.city_id where b.id = $1`, [may.negocio.id])).rows[0]!.tz;
+    return <MayoreoEstado v={may} es={lang === "es"} tz={tz} />;
+  }
   const v = await vistaMercado(num, { userId: u.id });
   if (!v) notFound();
   // 9n-4 · La hoja del banco (3-D Secure) del OK por más necesita el modo de la pasarela y la llave pública.

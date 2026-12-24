@@ -4,6 +4,7 @@ import { leerEnlace } from "@/lib/compa/enlace";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { EnlaceCompa } from "./EnlaceCompa";
+import { zonaDePersona } from "@/lib/zona-servidor";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "El Compa · To'Latino", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -18,5 +19,5 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const [u, lang] = await Promise.all([yo(), idioma()]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/compa/e/${t}`)}`);
   const e = t ? await leerEnlace(u.id, t) : ({ k: "no" } as const);
-  return <EnlaceCompa es={lang === "es"} token={t} nombre={u.first_name} e={e} />;
+  return <EnlaceCompa es={lang === "es"} tz={await zonaDePersona(u.id)} token={t} nombre={u.first_name} e={e} />;
 }

@@ -84,7 +84,7 @@ export type OpSop = { num: string; t: Bi; s: string; desde?: boolean; tema: Tema
 const opLabel = (k: string, num: string, biz: string): Bi => ({ es: `${KIND_L[k]?.es ?? "Operación"} ${num.startsWith("#") || /^\d/.test(num) ? "#" : ""}${num} · ${biz}`, en: `${KIND_L[k]?.en ?? "Operation"} ${/^\d/.test(num) ? "#" : ""}${num} · ${biz}` });
 async function operaciones(userId: string): Promise<OpSop[]> {
   const L = (await qAcceso<{ num: string; k: string; biz: string; total: number; desde: boolean; pagado: boolean; at: string }>({ usuario: userId }, 
-    `select o.number as num, o.kind as k, b.name as biz, o.total_cents as total, coalesce(o.details->>'desde', '') = 'true' and not exists (select 1 from estimates e where e.operation_id = o.id) as desde,
+    `select o.number as num, o.kind as k, b.name as biz, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total, coalesce(o.details->>'desde', '') = 'true' and not exists (select 1 from estimates e where e.operation_id = o.id) as desde,
             exists (select 1 from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded', 'refunded', 'held')) as pagado,
             ${ISO("coalesce(o.scheduled_at, o.sent_at)")} as at
        from operations o join businesses b on b.id = o.business_id

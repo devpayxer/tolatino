@@ -19,6 +19,7 @@ import { vendesOficios } from "./Oficios";
 import { filaActividad } from "./Actividad";
 import type { Ctx, Sec } from "./Panel";
 import { filaHerramientaRetail } from "./Retail";
+import { filaPuestos } from "./Puestos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { CLASES_RESTRINGIDAS, CLASE_NOMBRE } from "@/lib/drive-clases";
 
@@ -81,7 +82,7 @@ export function vendesBloques(c: Ctx): (Bloque | null)[] {
       { icon: "bag", t: E2("Productos", "Products"), s: tiene ? E2(`${nAll} productos · ${nOn} se piden o apartan${nAgo ? ` · ${nAgo} agotados` : ""}`, `${nAll} products · ${nOn} ordered or held${nAgo ? ` · ${nAgo} sold out` : ""}`) : E2("Activado · no sale hasta que agregues algo", "On · hidden until you add something"),
         ...(M?.off.menu ? { m: E2("PAUSADO POR TO’LATINO · NO SALE EN TU PÁGINA", "PAUSED BY TO’LATINO · NOT ON YOUR PAGE"), mFg: "var(--tl-danger)" } : {}),
         tag: tiene && !M?.off.menu ? E2("EN TU PÁGINA", "LIVE") : null, tone: "signal", chev: true, onClick: () => c.go("mod", "productos") },
-      filaHerramientaRetail(c)!, jobs, ...evt] },
+      filaHerramientaRetail(c)!, ...[filaPuestos(c)].filter((x) => !!x), jobs, ...evt] },
   ];
   if (!permitido) return [
     { type: "head", t: E2("Lo que vendes", "What you sell"), s: E2("Cada módulo sale en tu página solo cuando tiene algo.", "Each module shows on your page only when it has something.") },
