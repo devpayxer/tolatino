@@ -93,6 +93,7 @@ const casos = [
   [MC, 'if (!va || !NO_LA_BASE(e)) throw e;', 'if (!va) throw e;', 'un corte de la base se reintenta'],
   [MC, "and a.subject_id = 'cancelacion:mcx-' || o.id || '-p' || p.id)", "and a.subject_id = 'x')", 'sale del barrido'],
   [NE, "               and not exists (select 1 from refund_dues d where d.operation_id = o.id)\n", '', 'la termina (y alerta) barrerDeudas'],
+  [NE, "               and not exists (select 1 from refund_dues d where d.operation_id = o.id)\n", "               and not exists (select 1 from refund_dues d where d.operation_id = o.id)\n               and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck')\n", 'una alerta no saca nada del barrido'],
   [NE, " and o.pay_status in ('held', 'captured', 'partially_refunded')", '', 'de lo viejo, solo'],
   [NE, 'idem: llaveSegun(o0.id, o0.kind, o0.enc)', 'idem: llaveSegun(o0.id, o0.kind)', 'una sola llave'],
   [MC, 'case when $2::boolean and note is not null then note else', 'case when note is not null then note else', 'las notas de la historia'],

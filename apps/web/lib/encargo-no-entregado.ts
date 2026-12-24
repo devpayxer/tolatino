@@ -304,7 +304,6 @@ export async function barrerNoEntregados(): Promise<void> {
        (select o.id, o.cancelled_at from operations o
          where o.status = 'cancelled' and o.cancel_reason = 'enc_no_llevado' and o.pay_status in ('held', 'captured', 'partially_refunded') and o.cancelled_at between now() - interval '60 days' and now() - interval '2 minutes' and o.kind in ('order', 'hold') and not ${ES_ENCARGO} and exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded') and p.amount_cents > p.refunded_cents
                and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = case when o.kind = 'hold' then 'anx-' else 'pcx-' end || o.id))
-               and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'cancelacion:' || case when o.kind = 'hold' then 'anx-' else 'pcx-' end || o.id)
                and not exists (select 1 from refund_dues d where d.operation_id = o.id)
                and cobro_queda(p.id) > 0) order by o.cancelled_at, o.id limit 50)) x
       order by x.cancelled_at, x.id limit 50`)).rows;
