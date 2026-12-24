@@ -38,7 +38,7 @@ const casos = [
   [PV, V, 'if (!vivo) return no(', 'if (vivo === null) return no(', 'aceptar la otra hora de algo oculto', 'viajeCliente: el servicio oculto'],
   [PV, E, 'if (!vivo) return no(', 'if (vivo === null) return no(', 'mandar precio de algo oculto', 'mandarPrecio: el servicio oculto'],
   [PV, E, 'if (!vivo) { await c.query("rollback");', 'if (vivo === null) { await c.query("rollback");', 'cobrar el precio de algo oculto', 'aceptarPrecio: el servicio oculto'],
-  [PV, V, 'if (!(await tomarAsientos(c, o.id, p.run, seats))) return no(', 'await soltarAsientos(c, o.id); if (!(await tomarAsientos(c, o.id, p.run, seats))) return no(', 'suelta el asiento antes de saber si cabe', 'solo suelta después'],
+  [PV, V, 'if (!(await tomarAsientos(c, o.id, p.run, seats))) return no(', 'await soltarAsientos(c, o.id); if (!(await tomarAsientos(c, o.id, p.run, seats))) return no(', 'suelta el asiento antes de saber si cabe', 'antes de soltar el que tenía'],
   [PV, VP, '.rows[0]?.s === "live";', '.rows[0]?.s === "live" || true;', 'todo está a la vista', 'articuloALaVista'],
   [PV, L + 'viajes-cambios.ts', "set status = 'accepted', answered_at = now()", "set status = 'confirmed', answered_at = now()", 'otro sitio confirma un viaje', 'otro sitio que confirma'],
   [DV, P, '${cfgSql("sp_notas_purga_dias")}', '3650', 'un plazo escrito en el código', 'el plazo sale de Configuración'],

@@ -43,7 +43,8 @@ const esperaV = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f();
   ok(await esperaV(() => sql(`select status from trip_runs where id = ${run}`), 'cancelled') === 'cancelled', '«No sale»: la salida queda cancelada');
   // 9b-3 · Se vuelve a prender LA MISMA salida: la que quedó apagada (antes «el primer interruptor», que al apagar la única salida de hoy pasaba a
   // ser el de otra; barajada, a la hora de la corrida, apagaba otra salida en vez de prender esta).
-  await clic(h.getByRole('switch', { checked: false }).first());
+  // 24 dic · Con su ruta en el nombre: si la pantalla todavía no enseña la salida apagada, el único apagado es «Rampa», y tocaba ese.
+  await clic(h.getByRole('switch', { checked: false, name: /→/ }));
   ok(await esperaV(() => sql(`select status from trip_runs where id = ${run}`), 'scheduled') === 'scheduled', 'y vuelve a salir');
   // Maletas y maleta extra
   await clic(h.getByRole('button', { name: '3', exact: true }));
@@ -87,7 +88,8 @@ const esperaV = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f();
   await A.goto(B + `/admin/negocios/${F}?tab=vende`);
   ok(await espera(A.getByText('Salidas y asientos')) && await espera(A.getByText(/tipo van/)), 'Super Admin 360: «Salidas y asientos» en solo lectura con el tipo');
   await A.goto(B + `/admin/negocios/envios-quisqueya-cargo?tab=vende`);
-  ok(await espera(A.getByText('Salidas de la caja')) && await espera(A.getByText(/Sale el sábado · llega en 3 a 4 semanas/)), 'caja: «Salidas de la caja» · sale el sábado · llega en 3 a 4 semanas');
+  // TR-2 · Hace cajas y mensajería: el título nombra las dos cosas; el resumen sigue diciendo cuándo sale la caja.
+  ok(await espera(A.getByText('Salidas y servicio', { exact: true })) && await espera(A.getByText(/Sale el sábado · llega en 3 a 4 semanas/)), 'caja y mensajería: «Salidas y servicio» · sale el sábado · llega en 3 a 4 semanas');
   await A.screenshot({ path: OUT + 't3-admin-caja-d.png', fullPage: true });
   sql(`update trip_runs set seats_outside = 0 where id = ${run}`);
   sql(`update trans_settings set ramp = false, available_today_on = null, bags_included = 2, extra_bag_cents = 1000 where business_id = '${F}'`);

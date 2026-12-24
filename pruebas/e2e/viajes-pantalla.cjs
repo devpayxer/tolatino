@@ -48,6 +48,27 @@ const contiene = (p, t) => espera(async () => (await texto(p)).toLowerCase().inc
       await p.goto(B + `/panel/${VAN}/vendes/herramienta`); ok(await contiene(p, E('TE FALTA ESTO', 'WHAT IS LEFT')) && await contiene(p, E('Marca a qué hora sales', 'Mark your departure times')), `${n}: el panel dice lo que falta`);
       ok(await contiene(p, E('TUS PERMISOS', 'YOUR PERMITS')), `${n}: y los permisos verificados`); await cabe(p, `panel ${n}`); await foto(p, `viaje-${n}-5-te-falta`); await p.context().close();
     }
+    // Lo que encontró la revisión en pantalla (23 dic): quién cobra, el equipaje y el nombre del precio, el borrador de la caja y «Otra hora».
+    const CJ = 'envios-quisqueya-cargo', caja = sql(`select id from items where business_id = '${CJ}' and svc_kind = 'caja' and sell and removed_at is null and viaje_permiso(id) = 'ok' order by id limit 1`);
+    require('../lib/negocio-nuevo.cjs').direccion('5705550122');
+    for (const [d, o] of [['tel', TEL], ['esc', ESC]]) for (const lang of ['es', 'en']) {
+      const E = (a, b) => (lang === 'es' ? a : b), n = `${d}-${lang}`, p = await nueva(o, lang);
+      await p.goto(B + '/n/taxi-latino-hzl'); ok(await contiene(p, E('Le pagas directo al negocio', 'You pay the business directly')) && !/Se retiene en tu tarjeta|Con tarjeta al confirmar|Held on your card|By card on confirmation/.test(await texto(p)), `${n}: sin cobro en la app, la ficha no promete una retención`);
+      await cabe(p, `taxi ${n}`); await foto(p, `viaje-${n}-6-paga-al-negocio`, p.getByText(E('PAGO', 'PAYMENT'), { exact: true }).filter({ visible: true }));
+      await p.goto(B + `/n/${CJ}`); ok(await contiene(p, E('El precio del envío es cerrado', 'The shipping price is fixed')) && !/maletas incluidas|bags included/.test(await texto(p)), `${n}: un negocio de cajas habla de envíos y no de maletas`);
+      await entrar(p, '5705550122'); if (lang === 'en') await p.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
+      await p.goto(B + `/n/${CJ}/viaje?s=${caja}`); const quien = p.locator('input[maxlength="80"]').filter({ visible: true }).first(); await quien.fill('Rosa Peralta');
+      await p.getByRole('button', { name: E('otra dirección', 'another address') }).filter({ visible: true }).first().click(); await p.waitForURL(/cuenta\/direcciones\?volver=/);
+      await p.getByRole(d === 'tel' ? 'button' : 'link', { name: E('Volver', 'Back'), exact: true }).filter({ visible: true }).first().click(); await p.waitForURL(new RegExp(`/n/${CJ}/viaje\\?s=${caja}`));
+      ok(await espera(async () => (await quien.inputValue().catch(() => '')) === 'Rosa Peralta'), `${n}: ir a guardar una dirección y volver no borra lo escrito`); ok(await p.evaluate(() => !Object.keys(sessionStorage).some((k) => k.startsWith('viaje-borrador'))), `${n}: y el destinatario no queda guardado en el teléfono`); await foto(p, `viaje-${n}-7-borrador`); await p.context().close();
+    }
+    const num = `V-8${String(Date.now()).slice(-7)}`, op = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, details, subtotal_cents, total_cents, pay_mode, respond_by, client_key, is_test)
+      select '${num}', 'trip', b.city_id, b.id, (select id from users where phone = '+15705550122'), 'pending', ((((now() at time zone 'America/New_York')::date + 2) + time '10:00') at time zone 'America/New_York'), 60, jsonb_build_object('k', 'caja', 'boxes', 1, 'svcId', '${caja}', 'svc', '{"es":"Caja","en":"Box"}'::jsonb), 9000, 9000, 'local', now() + interval '1 day', gen_random_uuid(), true from businesses b where b.id = '${CJ}' returning id`).split('\n')[0];
+    try { for (const [d, o] of [['tel', TEL], ['esc', ESC]]) {
+      const p = await nueva(o, 'en'); await entrar(p, sql(`select right(u.phone, 10) from business_members m join users u on u.id = m.user_id where m.business_id = '${CJ}' and m.role->>'en' = 'Owner' limit 1`)); await p.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
+      await p.goto(B + `/panel/${CJ}/hoy?det=viaje:${num}`); await p.getByRole('button', { name: 'Another time' }).filter({ visible: true }).first().click(); ok(await contiene(p, 'WHAT TIME CAN YOU DO'), `${d}: «Otra hora» de una caja enseña las horas`);
+      const h = sql(`select extract(month from d)::int || '/' || extract(day from d)::int from (select (now() at time zone 'America/New_York')::date + 2 as d) x`); ok((await texto(p)).includes(h), `${d}: en inglés la fecha es mes/día (${h})`); await foto(p, `viaje-${d}-en-8-otra-hora`, p.getByText('WHAT TIME CAN YOU DO').filter({ visible: true })); await p.context().close();
+    } } finally { sql(`delete from operations where id = ${op}`); }
     ok(!err.length, `sin errores en las pantallas (${err.slice(0, 2).join(' | ')})`); console.log('VIAJES-PANTALLA en verde');
   } finally { await br.close().catch(() => {}); for (const x of JSON.parse(antes)) sql(`update items set svc_attrs = jsonb_set(svc_attrs, '{sal}', '${JSON.stringify(x.sal)}') where id = ${x.id}`); }
 })().catch((e) => { console.error(e); process.exit(1); });
