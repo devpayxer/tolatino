@@ -39,7 +39,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
       await q(`insert into business_stats_cache (business_id) values ($1) on conflict do nothing`, [id]); return id; };
     const persona = (b) => q1(`insert into business_members (business_id, kind, display_name, status) values ($1, 'staff', 'Ana Prueba', 'active') returning id::text`, [b]);
     // Una licencia. `vence`: días desde hoy en la ciudad del negocio, o nulo (sin fecha; `plazo`: los días que le quedan sin ella, 1235).
-    const lic = (b, kind, { st = 'valid', vence = 30, plazo = null, member = null, estado = null } = {}) => q1(`insert into licenses (business_id, kind, title, number, status, checked_at, verified_at, city_id, expires_on, state, member_id, sin_fecha_hasta)
+    const lic = (b, kind, { st = 'valid', vence = st === 'valid' ? 30 : null, plazo = null, member = null, estado = null } = {}) => q1(`insert into licenses (business_id, kind, title, number, status, checked_at, verified_at, city_id, expires_on, state, member_id, sin_fecha_hasta)
       select b.id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', $3, now(), now(), b.city_id, case when $4::int is null then null else fecha_en_ciudad(b.city_id, now()) + $4::int end, $5, $6::uuid, fecha_en_ciudad(b.city_id, now()) + $7::int from businesses b where b.id = $1 returning id::text`, [b, kind, st, vence, estado, member, plazo]);
     const vale = (id, cuando = 'now()') => q1(`select licencia_vale($1::bigint, ${cuando})`, [id]), clase = (b, c, st = null) => q1(`select permiso_vigente($1, $2, now(), $3)`, [b, c, st]), suya = (b, c, m) => q1(`select permiso_de_persona($1, $2, $3::uuid)`, [b, c, m]);
 
@@ -182,7 +182,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
         'apps/web/lib/panel.ts': { accesoPanel: async () => ({ negocio: { id: b, city_id: 'hzl', category_id: 'NEG-PRO' }, yo: { id: dueno }, partes: ['all'], kind: 'owner' }) } });
       for (const [dir, espera] of [['NJ', 'NJ'], [null, null]]) { b = await negocio('NEG-PRO', ['NEG-PRO-05']); await ponerEstado(b, dir); const i = await item(b, 'NEG-PRO-05', tFam), r = await AP.licenciaAgregar(b, TIPO[dir ?? 'PA'], null, 'B-1');
         const l = (await q(`select id::text, state, status from licenses where business_id = $1`, [b])).rows[0]; ok(r.ok && l.state === espera && l.status === 'review' && !(await sale(i)), `mandada desde el panel: estado ${espera ?? 'de su ciudad'}, en revisión y sin vender`);
-        await q(`update licenses set status = 'valid', checked_at = now() + interval '1 second' where id = $1`, [l.id]); ok(await sale(i) && !(await en(i, dir ? 'PA' : 'NJ')), 'verificada: vende en su estado y no en el otro'); }
+        await q(`update licenses set status = 'valid', expires_on = fecha_en_ciudad(city_id, now()) + 30, checked_at = now() + interval '1 second' where id = $1`, [l.id]); ok(await sale(i) && !(await en(i, dir ? 'PA' : 'NJ')), 'verificada: vende en su estado y no en el otro'); }
     });
   } finally { await cli.query('rollback'); await cli.end(); }
   console.log(malos ? `✗ ${malos} comprobaciones mal` : 'OK licencia-vigente'); process.exit(malos ? 1 : 0);

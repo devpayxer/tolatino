@@ -65,6 +65,11 @@ export async function licenciaPagina(id: string, lang: Lang) {
    sin ninguna que valga pero con «lo que no hace», la tarjeta «LO QUE NO HACE» sin enlace. */
 export function tarjetaLey(todas: LicFila[], cant: string | null, lang: Lang) {
   const lic = todas.filter((x) => x.vale);
+  return dibujaLey(lic, cant, lang);
+}
+/* La misma tarjeta con lo que declaró el negocio y el equipo no ha revisado: quien la pinta dice «Por verificar» (lib/ficha.ts leyDe). */
+export const tarjetaPorVerificar = (lic: LicFila[], cant: string | null, lang: Lang) => dibujaLey(lic.filter((x) => x.status === "review"), cant, lang);
+function dibujaLey(lic: LicFila[], cant: string | null, lang: Lang) {
   const L = (x: Bi | null) => (x ? x[lang] || x.es : "");
   if (lic.length) return { titulo: L(lic[0]!.title), texto: lic.map((x) => L(x.can)).join(" "), cant, enlace: true };
   return cant ? { titulo: cant, texto: "", cant: null, enlace: false } : null;

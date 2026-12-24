@@ -5,8 +5,8 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'licenciaValeUnaSola', LIB = 'apps/web/lib', M = 'packages/db/migrations/1234_licencia_vale.sql', M5 = 'packages/db/migrations/1235_licencia_con_fecha.sql', M7 = 'packages/db/migrations/1239_licencia_una_sola_verdad.sql'; // licencia_vale vive ahora en la 1235
 // [guardián, archivo, texto, defecto, mensaje que tiene que salir, varias]
 const casos = [
-  [G, `${LIB}/viajes.ts`, " and licencia_vale(id)", "", 'sin mirar si valen'],
-  [G, `${LIB}/ninos.ts`, "licencia_vale(id)", "true", 'sin mirar si valen', true],
+  [G, `${LIB}/viajes.ts`, " and licencia_vale(l.id)", "", 'sin mirar si valen'],
+  [G, `${LIB}/ninos.ts`, "licencia_vale(l.id)", "true", 'sin mirar si valen', true],
   [G, `${LIB}/admin-analitica.ts`, "not licencia_vale(l.id)", "l.next_review < now()::date", 'usa next_review para decidir', true],
   [G, M7, "       and (k.alcohol is not true or al.license_id is not null)\n", "", 'el sello saldría donde no se puede vender'],
   [G, M7, "       and (k.local_issuer is not true or k.alcohol or l.expires_on is not null)", "       and true", 'el sello saldría donde no se puede vender'],
@@ -14,6 +14,8 @@ const casos = [
   [G, M7, "al.verified_at is not null and ", "", 'ya no pide verificada y con su fecha'],
   [G, M, " and l.status = 'valid' and licencia_vale(l.id)", " and l.status = 'valid'", 'no salen de licencia_vale', true],
   [G, `${LIB}/licencias.ts`, 'todas.filter((x) => x.vale)', 'todas', 'cuenta licencias que no valen'],
+  [G, `${LIB}/ficha.ts`, 'val = lic.filter((l) => l.vale)', 'val = lic.filter((l) => l.status === "valid")', 'sin decir «Por verificar»'],
+  [G, `${LIB}/ficha.ts`, 'texto: rev ?', 'texto: false ?', 'sin decir «Por verificar»'],
   [G, `${LIB}/licencias.ts`, 'licencia_vale(l.id) as vale`', "(l.status = 'valid') as vale`", 'cuenta licencias que no valen'],
   [G, M5, "select licencia_vale(p_licencia, p_at) and exists (", "select exists (", 'licencia_con_fecha ya no empieza'],
   [G, `${LIB}/transporte.ts`, "and licencia_con_fecha(l.id, ${momento})", "", 'sin mirar si valen'],
