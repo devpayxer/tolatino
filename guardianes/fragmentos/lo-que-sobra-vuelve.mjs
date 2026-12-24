@@ -10,7 +10,7 @@ const G = "loQueSobraVuelve";
 export const NOMBRE = G;
 const D = "apps/web/lib/deposito-sobra.ts", E = "apps/web/lib/estimados.ts", S = "apps/web/lib/citas-salidas.ts", A = "apps/web/lib/ayuda-acuerdo.ts", B = "apps/web/lib/barrido.ts", M = "packages/db/migrations/0587_deposito_que_sobra.sql";
 
-export function loQueSobraVuelve({ existsSync, falla, sinComent, archivos, readFileSync }) {
+export function loQueSobraVuelve({ existsSync, falla, ultimaFn, sinComent, archivos, readFileSync }) {
   for (const f of [D, E, S, A, B, M]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de lo que sobra del depósito");
   const t = Object.fromEntries([D, E, S, B, A].map((f) => [f, sinComent(f)]));
   const fn = (f, n) => { const i = t[f].search(new RegExp(`(?:export )?async function ${n}\\(`)); return i < 0 ? "" : t[f].slice(i, t[f].indexOf("\n}", i)); };
@@ -46,7 +46,7 @@ export function loQueSobraVuelve({ existsSync, falla, sinComent, archivos, readF
   if (!orden(fn(S, "cerrarLista"), "pg_advisory_xact_lock(hashtext('cita:' || $1))", "${LISTA} for update of o", "status <> 'resolved' for update", "and ${LISTA}`", "depositoPendiente(c, x.id)", "cerrarCita(c, x.id)", "planLiquidar(c, x.id", "cobrarLiquidacion(x.id)")) falla(G, S, 0, "cerrarLista cierra como los demás cierres: con el candado, el total final y la liquidación");
   // (6) Seguridad · S-112 · nada se cierra ni se cobra solo en medio de un reclamo que el negocio conoce; y en las categorías con citas no hay motivos reservados: ese freno los delataría.
   const de = (n) => (t[S].match(new RegExp(`const ${n} = \`([^;]*?)\`;`)) ?? [])[1] ?? "", AC = "apps/web/lib/ayuda-cita.ts", ac = sinComent(AC), res = sinComent("apps/web/lib/ayuda-estafa.ts");
-  if (!/d\.payment_id in \(select pd\.id from payments pd where pd\.operation_id = o\.id\)\) and d\.status in \('needs_response', 'under_review'\)/.test(de("DISPUTA_ABIERTA")) || !de("LISTA").endsWith("and not ${DISPUTA_ABIERTA}") || !de("SIN_MARCAR").includes("and not ${DISPUTA_ABIERTA} and not exists") || !de("DECIDE_EQUIPO").includes("or ${DISPUTA_ABIERTA})")) falla(G, S, 0, "con una disputa abierta la cita no se cierra ni se cobra sola");
+  if (!/^cita_en_disputa\(o\.id\)$/.test(de("DISPUTA_ABIERTA")) || !/d\.operation_id = p_op and d\.status in \('needs_response', 'under_review'\)\) or exists \(select 1 from payments p where p\.operation_id = p_op and cobro_en_disputa\(p\.id\)\)/.test(ultimaFn("cita_en_disputa").replace(/\s+/g, " ")) || !de("LISTA").endsWith("and not ${DISPUTA_ABIERTA}") || !de("SIN_MARCAR").includes("and not ${DISPUTA_ABIERTA} and not exists") || !de("DECIDE_EQUIPO").includes("or ${DISPUTA_ABIERTA})")) falla(G, S, 0, "con una disputa abierta la cita no se cierra ni se cobra sola");
   if (!de("RECLAMO_ABIERTO").includes("(h.reason = 'noatendio' or o.status_detail = 'live')") || !de("SIN_MARCAR").includes("and not ${RECLAMO_ABIERTO}")) falla(G, S, 0, "una cita «En atención» con cualquier Ayuda sin contestar no se cierra sola");
   const reservados = [...(res.match(/export const esReservada = [^;]*;/)?.[0] ?? "").matchAll(/=== "(\w+)"/g), ...(res.match(/export const esEstafa = [^;]*;/)?.[0] ?? "").matchAll(/reason === "(ver|mudar)"/g)].map((m) => m[1]);
   if (reservados.length < 4) falla(G, "apps/web/lib/ayuda-estafa.ts", 0, "no encuentro los motivos reservados");

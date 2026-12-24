@@ -271,7 +271,7 @@ async function avisarEspera(a: Avisos, numero: string | null) {
    El carro en el taller y la visita empezada no se cierran. Tampoco la que tiene su «No me atendieron» sin resolver (lo cierra lib/citas-no-atendida.ts), ni la que tiene una devolución en
    camino. Con el «No me atendieron» ya contestado o resuelto se cierra sin devolver: ahí nadie calló, y lo que se decidió no se deshace. */
 /* Seguridad · S-112 · El banco está decidiendo sobre un cobro de esta cita: nada se cierra ni se cobra solo hasta que conteste. */
-const DISPUTA_ABIERTA = `exists (select 1 from disputes d where (d.operation_id = o.id or d.payment_id in (select pd.id from payments pd where pd.operation_id = o.id)) and d.status in ('needs_response', 'under_review'))`;
+const DISPUTA_ABIERTA = `cita_en_disputa(o.id)`;
 /* En una cita «En atención» frena cualquier Ayuda sin contestar, no solo «No me atendieron»: cerrarla sola cobraría lo que se está reclamando. */
 const RECLAMO_ABIERTO = `exists (select 1 from help_requests h where h.operation_id = o.id and (h.reason = 'noatendio' or o.status_detail = 'live')
           and (h.status in ('open', 'escalated') or (h.status = 'answered' and h.reply_at > now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}))))`;
