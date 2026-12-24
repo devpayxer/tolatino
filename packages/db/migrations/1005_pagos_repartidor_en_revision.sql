@@ -8,10 +8,7 @@ set local lock_timeout = '5s';
 set local statement_timeout = '1min';
 
 alter table driver_sanctions add column if not exists grave boolean not null default false;
-CREATE OR REPLACE FUNCTION public.driver_sanctions_antes()
- RETURNS trigger
- LANGUAGE plpgsql
-AS $function$
+create or replace function driver_sanctions_antes() returns trigger language plpgsql as $$
 begin
   if tg_op = 'DELETE' then raise exception 'driver_sanctions no se borra'; end if;
   if old.lifted_at is not null then raise exception 'una sanción levantada no cambia'; end if;
@@ -21,7 +18,7 @@ begin
   if new.lifted_at is null or new.lifted_by is null then raise exception 'levantar pide quién y cuándo'; end if;
   if new.lifted_by = old.by_user and old.kind = 'baneo' then raise exception 'otra persona levanta un baneo'; end if;
   return new;
-end $function$;
+end $$;
 
 create table if not exists driver_pay_holds (
   id           bigint generated always as identity primary key,
@@ -96,12 +93,7 @@ revoke execute on function driver_pago_freno(uuid) from public;
 grant execute on function driver_pago_freno(uuid) to tolatino_app;
 
 -- La pantalla dice lo mismo que la base (0274, con la revisión).
-CREATE OR REPLACE FUNCTION public.driver_cobro_ahora(u uuid)
- RETURNS TABLE(razon text, monto integer, cargo integer, disponible bigint, minimo integer)
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
+create or replace function driver_cobro_ahora(u uuid) returns table(razon text, monto integer, cargo integer, disponible bigint, minimo integer) language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare a driver_stripe_accounts; r delivery_rates; tz text; hoy integer; disp bigint; m bigint; m2 bigint;
 begin
   perform acceso_exigir_lectura(u, 'driver_cobro_ahora');
@@ -128,17 +120,13 @@ begin
   if m < r.cashout_min_cents then razon := 'minimo'; return next; return; end if;
   monto := m::integer; cargo := driver_cobro_cargo(r, monto);
   return next;
-end $function$;
+end $$;
 
 alter function driver_cobro_ahora(uuid) security definer set search_path = public, pg_temp;
 revoke execute on function driver_cobro_ahora(uuid) from public;
 grant execute on function driver_cobro_ahora(uuid) to tolatino_app;
 
-CREATE OR REPLACE FUNCTION public.dinero_alerta_retiene(k text, sujeto text)
- RETURNS boolean
- LANGUAGE sql
- STABLE
-AS $function$
+create or replace function dinero_alerta_retiene(k text, sujeto text) returns boolean language sql stable as $$
   select case
     when k in ('transfer_reversal_stuck', 'gateway_review') and sujeto ~ '^driver_payout_reversals:[0-9]{1,18}$'
       then exists (select 1 from driver_payout_reversals z where z.id = split_part(sujeto, ':', 2)::bigint and z.manual_at is null and z.status in ('pending', 'failed'))
@@ -147,7 +135,7 @@ AS $function$
       then exists (select 1 from driver_pay_holds h where h.user_id = split_part(sujeto, ':', 2)::uuid and h.released_at is null)
         or exists (select 1 from driver_payouts p where p.user_id = split_part(sujeto, ':', 2)::uuid and p.status = 'created')
     else false end
-$function$;
+$$;
 
 do $$
 declare
