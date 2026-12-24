@@ -39,6 +39,8 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
 | Auto: un servicio guardado antes con un lugar que su especialidad no admite | El editor dice cómo está guardado y cómo queda. Al tocar **Guardar** queda con lo que se ve. Mientras no lo guardes, sigue como estaba. |
 | Presupuesto en tu casa con solo el «desde» o solo el «hasta», o el «hasta» menor | No deja guardar: pon los dos o deja los dos vacíos. |
 | Un extra sin nombre | No deja guardar: ponle nombre o quítalo. |
+| Auto: el servicio va donde está el carro | **Solo sin cita** no se ofrece (es para quien llega a tu taller). Si lo tenía, el editor lo dice y al guardar se reserva con Booking. |
+| Cambias el texto de una línea de «Incluye» o «No incluye», o el nombre de un extra, que tenía traducción al inglés | El inglés anterior se quita y en inglés sale en español. Las líneas que no tocas conservan el suyo. |
 | Cambias un servicio con extras a grúa o plan | El editor avisa: esas formas de cobrar no llevan extras y al guardar se quitan. |
 | Auto: un servicio de precio según la medida deja de cobrarse por goma | El editor avisa: al guardar, el precio deja de depender de la medida. |
 | Dejas apagado **Más depósito en trabajos grandes** o vacío el «solo si el trabajo cuesta desde» | Se guarda igual: el depósito es el mismo para todos los trabajos. |
@@ -102,6 +104,8 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
 | Auto: a service saved earlier with a place its specialty does not allow | The editor says how it is saved and what it becomes. When you tap **Save** it keeps what you see. Until then it stays as it was. |
 | An estimate at the home with only the “from” or only the “to”, or the “to” lower | It doesn’t let you save: fill in both or leave both empty. |
 | An add-on with no name | It doesn’t let you save: name it or remove it. |
+| Auto: the service is done where the car is | **Walk-in only** is not offered (it is for people who come to your shop). If it had it, the editor says so and once saved it is booked with Booking. |
+| You change the text of an “Includes” or “Not included” line, or the name of an add-on, that had an English translation | The old English is removed and English shows the Spanish text. Lines you don’t touch keep theirs. |
 | You change a service with add-ons to towing or plan | The editor warns you: those ways of charging have no add-ons and they are removed on save. |
 | Auto: a price-by-size service stops being charged per tire | The editor warns you: on save, the price no longer depends on the tire size. |
 | You leave **Bigger deposit on big jobs** off or “only if the job costs from” empty | It saves all the same: the deposit is the same for every job. |

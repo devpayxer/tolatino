@@ -18,7 +18,7 @@ import type { Ctx, Sec } from "./Panel";
 
 import { usd as money } from "@/lib/dinero-comun";
 import { depositoCita } from "@/lib/monto";
-import { dosIdiomas } from "@/lib/dos-idiomas";
+import { dosIdiomas, enGuardado } from "@/lib/dos-idiomas";
 import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA } from "@/lib/esp-etiquetas-comun";
 const dol = (c: number | null | undefined) => (c ? String(c / 100) : "");
 const cts = (v: string) => Math.round((parseFloat(String(v).replace(/[^0-9.]/g, "")) || 0) * 100);
@@ -178,6 +178,8 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   const pf = d.sub ? perf(d.sub) : undefined;
   // GUA-1 · Dónde se hace: solo lo que el servidor va a guardar (la regla de su especialidad). `queda` es lo que se ve, lo que se manda y lo que se guarda.
   const ubic = !auto || !d.sub ? undefined : s0 && s0.sub === d.sub ? s0.ubic : pf?.ask.ubic, queda = dondeQueda(ubic, d.w);
+  // «Solo sin cita» es «el cliente llega y espera turno»: donde el que va es el negocio no existe (el servidor tampoco lo guarda).
+  const sinCita = d.walk && d.k !== "grua" && queda !== "dom", dejaSinCita = auto && d.k !== "grua" && queda === "dom" && !!s0?.a.walk;
   const guardado = auto && s0 && s0.k !== "grua" ? s0.a.w ?? "espera" : null, seMueve = d.k !== "grua" && !!guardado && guardado !== "call" && !dondePermitido(ubic).includes(guardado);
   const KS = formas(c, X.rubro).filter(([k]) => k === d.k || (pf ? pf.kinds.includes(k) : !auto || (k === "lav" ? lavB : k === "grua" ? gruaB : !lavB || k === "fijo")));
   out.push({ type: "group", k: E2("CÓMO LO COBRAS", "HOW YOU CHARGE") }, { type: "rows", items: KS.map(([k, l, s2]) => { const pick = () => setF({ k, ...(k === "grua" ? { w: "call", walk: false } : d.w === "call" ? { w: "espera" } : {}) }); return { t: l, s: s2, compact: true, chev: false, onClick: pick, sel: { on: d.k === k, onClick: pick } }; }) });
@@ -227,7 +229,8 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
       out.push({ type: "chips", k: E2("EL CLIENTE", "THE CLIENT"), items: hay.map((k) => ({ l: WS[k], v: queda === k ? "selected" : "filter", onClick: () => setF({ w: k }) })) },
         ...(porQue ? [{ type: "note", tone: "info", icon: "info", t: porQue } as Bloque] : []),
         ...(seMueve ? [{ type: "note", tone: "warn", icon: "info", t: E2(`Hoy está guardado como «${WS[guardado as Donde]}». Al guardar queda «${WS[queda]}».`, `It is saved today as “${WS[guardado as Donde]}”. When you save it becomes “${WS[queda]}”.`) } as Bloque] : []),
-        { type: "rows", items: [{ icon: "clock", t: E2("Solo sin cita", "Walk-in only"), s: d.walk ? E2("No sale el Booking: el cliente llega y espera turno.", "No Booking: the client comes in and waits.") : E2("Apagado: se reserva con Booking.", "Off: it is booked with Booking."), tgOn: d.walk, onTg: () => setF({ walk: !d.walk }) }] });
+        queda === "dom" ? (dejaSinCita ? { type: "note", tone: "warn", icon: "info", t: E2("Estaba en «Solo sin cita». Como vas donde está el carro, al guardar se reserva con Booking.", "It was set to “Walk-in only”. Since you go to the car, once saved it is booked with Booking.") } : null)
+          : { type: "rows", items: [{ icon: "clock", t: E2("Solo sin cita", "Walk-in only"), s: d.walk ? E2("No sale el Booking: el cliente llega y espera turno.", "No Booking: the client comes in and waits.") : E2("Apagado: se reserva con Booking.", "Off: it is booked with Booking."), tgOn: d.walk, onTg: () => setF({ walk: !d.walk }) }] });
     }
   }
   const lst = (key: "inc" | "no", k: string, ph: string, max: number) => {
@@ -251,18 +254,20 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   if (d.desc.trim()) out.push(fld(E2("QUÉ SE HACE EN INGLÉS", "WHAT IS DONE IN ENGLISH"), d.descEn, (v) => setF({ descEn: v }), 140, "", true));
   out.push({ type: "group", k: E2("EN TU PÁGINA", "ON YOUR PAGE") }, { type: "rows", items: [{ icon: "search", t: E2("Se ve en tu página", "Shows on your page"), s: d.visible ? E2("Sale en Servicios y se puede reservar.", "Shows in Services and can be booked.") : E2("Apagado: no sale ni se reserva. Queda guardado.", "Off: not shown or booked. It stays saved."), tgOn: d.visible, onTg: () => setF({ visible: !d.visible }) }] });
   // Lo que se manda al servidor (que vuelve a validar todo) y la vista previa con los mismos datos.
+  // El inglés de estas líneas no se enseña aquí: vale mientras el español sea el mismo. Si cambió, va vacío (sale en español) y no con la traducción de otra cosa.
+  const lineas = (L: string[][], antes?: Bi[]): Bi[] => L.map((z) => (z[0] ?? "").trim()).filter(Boolean).map((t) => ({ es: t, en: enGuardado(t, antes) }));
   const attrs = (): Attrs => ({
-    ...(d.dias && d.k !== "grua" ? { days: d.days } : {}), ...(auto ? { w: d.k === "grua" ? "call" : queda, ...(d.walk && d.k !== "grua" ? { walk: true } : {}), ...(["fijo", "desde", "goma"].includes(d.k) && d.per ? { per: d.per as Attrs["per"] } : {}), ...(a0.pm && ["fijo", "desde", "goma"].includes(d.k) && porGoma ? { pm: true } : {}) } : {}),
+    ...(d.dias && d.k !== "grua" ? { days: d.days } : {}), ...(auto ? { w: d.k === "grua" ? "call" : queda, ...(sinCita ? { walk: true } : {}), ...(["fijo", "desde", "goma"].includes(d.k) && d.per ? { per: d.per as Attrs["per"] } : {}), ...(a0.pm && ["fijo", "desde", "goma"].includes(d.k) && porGoma ? { pm: true } : {}) } : {}),
     ...(seDescuenta(d.k) && cts(d.price) && !gratis ? { cred: true } : {}), ...(d.free && d.k === "visita" && !gratis ? { free: true } : {}), ...(d.k === "diag" && !gratis && !cts(d.price) ? { alt: cts(d.alt) } : {}), ...(d.k === "hora" ? { mh: d.mh } : {}), ...(d.k === "area" ? { u: d.u as Attrs["u"], ...(cts(d.min) ? { min: cts(d.min) } : {}) } : {}),
     ...(d.k === "emer" && cts(d.sur) ? { sur: cts(d.sur) } : {}), ...(d.k === "plan" ? { fr: d.fr as Attrs["fr"] } : {}), ...((d.k === "cotiza" || d.k === "pres") && cts(d.rng[0]) && cts(d.rng[1]) ? { rng: [cts(d.rng[0]), cts(d.rng[1])] as [number, number] } : {}),
     ...(d.k === "lav" ? { sz: d.sz.map(cts) as [number, number, number] } : {}), ...(symDe(a0.sym, d.k === "grua" && auto ? d.urg : []) ? { sym: symDe(a0.sym, d.k === "grua" && auto ? d.urg : [])! } : {}),
-    inc: d.inc.filter((z) => (z[0] ?? "").trim()).map((z): Bi => ({ es: z[0]!.trim(), en: (z[1] ?? "").trim() })), no: d.no.filter((z) => (z[0] ?? "").trim()).map((z): Bi => ({ es: z[0]!.trim(), en: (z[1] ?? "").trim() })),
-    x: d.x.filter((z) => z.n.trim()).map((z) => ({ n: { es: z.n.trim(), en: z.en.trim() }, p: cts(z.p), m: z.m })),
+    inc: lineas(d.inc, a0.inc), no: lineas(d.no, a0.no),
+    x: d.x.filter((z) => z.n.trim()).map((z) => ({ n: lineas([[z.n]], a0.x?.map((b) => b.n))[0]!, p: cts(z.p), m: z.m })),
   });
   const cents = d.k === "cotiza" ? cts(d.rng[0]) : d.k === "lav" ? cts(d.sz[0]) : gratis ? 0 : cts(d.price), pv = { k: d.k, cents, dur: d.dias || d.k === "grua" ? null : d.dur, a: attrs() };
   const sinPrecio = gratis ? false : conG && d.sub && d.k !== "diag" ? !cts(d.price) : !!d.tpl && !s0 && (d.k === "cotiza" ? !cts(d.rng[0]) : d.k === "lav" ? !cts(d.sz[0]) : d.k === "diag" ? false : !cts(d.price));
   out.push({ type: "rows", k: E2("ASÍ LO VE EL CLIENTE", "HOW THE CLIENT SEES IT"), items: [{ ...(d.foto ? { img: `url("${d.foto}")` } : { imgIni: (d.name || "?").slice(0, 1).toUpperCase() }), imgW: "44px", t: (es ? d.name : d.en || d.name) || E2("Nombre del servicio", "Service name"), s: detalleL(X.rubro, pv, es), r: sinPrecio ? E2("Pon tu precio", "Set your price") : precioL(pv, es),
-    m: d.k === "grua" ? E2("BOTÓN «LLAMAR»", "“CALL” BUTTON") : d.walk ? E2("SIN BOOKING · LLEGA Y ESPERA", "NO BOOKING · WALK IN") : "BOOKING", chev: false }] });
+    m: d.k === "grua" ? E2("BOTÓN «LLAMAR»", "“CALL” BUTTON") : sinCita ? E2("SIN BOOKING · LLEGA Y ESPERA", "NO BOOKING · WALK IN") : "BOOKING", chev: false }] });
   const miss = [d.name.trim().length < 2 ? E2("el nombre", "the name") : null, !d.sec && !d.newSec.trim() ? E2("la sección", "the section") : null,
     d.k === "cotiza" ? (!(cts(d.rng[0]) > 0 && cts(d.rng[1]) >= cts(d.rng[0])) ? E2("el rango", "the range") : null) : d.k === "lav" ? (!d.sz.every((v) => cts(v) > 0) ? E2("el precio de cada tamaño", "the price for each size") : null)
       : d.k === "diag" ? (!gratis && !(cts(d.price) > 0 || cts(d.alt) > 0) ? E2("el precio si no hace el arreglo contigo", "the price if they do not repair with you") : null)
@@ -270,11 +275,11 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
     // GUA-1 · Lo que se perdería al guardar se pide antes: un rango a medias o al revés, y un extra sin nombre.
     d.k === "pres" && (cts(d.rng[0]) || cts(d.rng[1])) && !(cts(d.rng[0]) > 0 && cts(d.rng[1]) >= cts(d.rng[0])) ? E2("el rango completo (o deja los dos vacíos)", "the full range (or leave both empty)") : null,
     d.k !== "grua" && d.k !== "plan" && d.x.some((z) => !z.n.trim()) ? E2("el nombre de cada extra (o quítalo)", "a name for every add-on (or remove it)") : null].filter(Boolean);
-  if (miss.length && (F.dirty || isNew || seMueve)) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
+  if (miss.length && (F.dirty || isNew || seMueve || dejaSinCita)) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
   const tail = s0 ? [ui.ofDel === s0.id ? { l: E2(`Sí, quitar «${s0.name.es}»`, `Yes, remove “${s0.name.es}”`), v: "danger", icon: "trash", onClick: () => c.run(() => servicioQuitar(c.d.id, s0.id), E2("Quitado. Las citas ya hechas lo conservan.", "Removed. Bookings already made keep it."), () => { c.setUi({ ofDel: null }); back(); }) }
     : { l: E2("Quitar servicio", "Remove service"), v: "secondary", icon: "trash", onClick: () => c.setUi({ ofDel: s0.id }) }, ...(ui.ofDel === s0.id ? [{ l: "No", v: "secondary", onClick: () => c.setUi({ ofDel: null }) }] : [])] : [];
   const apply = (x: FOf) => oficioGuardar(c.d.id, s0 ? s0.id : "new", { name: x.name, en: x.en, desc: x.desc, descEn: x.descEn, sec: x.sec, newSec: x.newSec, k: x.k, cents, dur: pv.dur, a: attrs(), foto: x.foto, visible: x.visible, subcategory_id: x.sub || null, template_id: x.tpl || null, gratis } satisfies OficioForm);
-  return { blocks: out, tail: tail.length ? [{ type: "acts", items: tail }] : [], ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew || seMueve, apply, onDone: back, toast: s0?.fuera && d.fr === (a0.fr ?? "mes") ? E2("Guardado.", "Saved.") : E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now.") } };
+  return { blocks: out, tail: tail.length ? [{ type: "acts", items: tail }] : [], ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew || seMueve || dejaSinCita, apply, onDone: back, toast: s0?.fuera && d.fr === (a0.fr ?? "mes") ? E2("Guardado.", "Saved.") : E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now.") } };
 }
 
 /* ── Tu herramienta (blocksB): cada toque se guarda ── */

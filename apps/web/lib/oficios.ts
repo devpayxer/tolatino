@@ -130,11 +130,11 @@ export const FR_PLAN = ["mes", "temp", "semana", "quincena", "nevada"] as const;
 export type OficioIn = { k: string; cents: number; dur: number | null; a: Attrs };
 /* Auto C1 · Dónde se hace un servicio de Auto lo manda el perfil de su subcategoría (ask.ubic): «req» = siempre a domicilio (el servidor guarda
    w = 'dom' sin opción), «no» = nunca a domicilio, «opt» o sin perfil = lo elige el negocio. La grúa (w = 'call') no cambia. Se aplica al crear el
-   servicio o al cambiar dónde se hace: lo ya guardado no se rompe. */
+   servicio o al cambiar dónde se hace: lo ya guardado no se rompe. «Solo sin cita» (el cliente llega y espera turno) no va con «a domicilio». */
 export function wPorPerfil(ubic: Ubic, a: Attrs): { ok: true } | { ok: false; es: string; en: string } {
   if (a.w === "call") return { ok: true };
   const p = dondePermitido(ubic); // la misma regla que ofrece el panel (lib/oficios-texto.ts)
-  if (p.length === 1) { a.w = p[0]; return { ok: true }; }
+  if (p.length === 1) { a.w = p[0]; if (a.w === "dom") delete a.walk; return { ok: true }; }
   if (a.w && !p.includes(a.w)) return { ok: false, es: "Esta especialidad no se hace a domicilio.", en: "This specialty is not done at the customer's location." };
   return { ok: true };
 }
@@ -166,7 +166,7 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
   }
   if (rubro === "auto") {
     if (k === "grua") { a.w = "call"; dur = null; }
-    else { const w = String(s.w ?? "espera"); a.w = (["espera", "deja", "ambos", "dom"].includes(w) ? w : "espera") as Attrs["w"]; if (s.walk) a.walk = true; }
+    else { const w = String(s.w ?? "espera"); a.w = (["espera", "deja", "ambos", "dom"].includes(w) ? w : "espera") as Attrs["w"]; if (s.walk && a.w !== "dom") a.walk = true; }
     if (k === "cotiza") {
       tope(5_000_000, "El rango", "The range", ...rg);
       const lo = ent(Array.isArray(s.rng) ? s.rng[0] : null, 0, 5_000_000), hi = ent(Array.isArray(s.rng) ? s.rng[1] : null, 0, 5_000_000);
