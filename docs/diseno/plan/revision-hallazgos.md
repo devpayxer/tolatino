@@ -1099,3 +1099,9 @@ El detalle de cada categoría está en su informe. Aquí solo va si pasa su cier
 **Belleza, revisada sobre `595a70022`** (`claude/carril-servicios`), no sobre `f0e929c0c`. No se probó: la cola de licencias de Belleza, encender la categoría desde el Super Admin, el alta de una silla rentada desde cero, el tope de 10 citas de Free en pantalla, el archivo del calendario, aparatos reales y cambiar de idioma a mitad de una reserva.
 
 **Clases que salen de Belleza y alcanzan a otras categorías con citas:** BEL-1 (el recordatorio dice «mañana» para una cita de hoy), BEL-6 (cerrar un día no avisa a quien ya tiene cita), BEL-7 (el alta con la categoría apagada pierde sus servicios), y BEL-8, 9, 15, 17, 26 y 34.
+
+## Repetido sobre `main` 7a0d1b811 (24 dic, copia local limpia)
+
+**CIT-1, arreglado:** «Citas» guarda en un taller y en un negocio del hogar con «Más depósito en trabajos grandes» apagado; en el taller, también encendido y al apagarlo otra vez.
+
+**AUT-2, sigue y ahora pasa siempre · frena abrir:** «25.00» en DEPÓSITO se guarda como $250 y dice «Guardado» (visto en los dos negocios). Llevado hasta el cobro: una visita de $0 retuvo $250 y los cobró al confirmar. «5.00» queda en $500 y «12,50» en $125. Código: `apps/web/app/panel/Oficios.tsx:343` y `:351-353`. Lo lleva Super Admin con COM-19.
