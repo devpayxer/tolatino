@@ -26,6 +26,7 @@ const OTROS = new Set([
   "apps/web/lib/ciudades/aviso.ts",
   "apps/web/lib/crecimiento/promotores.ts",
   "apps/web/lib/cuenta.ts",
+  "apps/web/lib/codigos.ts", // Seguridad · S-94 · a quién se le emite y se le comprueba su propio código: ningún negocio lo lee
   "apps/web/lib/drive-despacho.ts",
   "apps/web/lib/equipo/dos-pasos.ts",
   "apps/web/lib/panel.ts",

@@ -12,6 +12,7 @@ import { enEspera, esperaCobro } from "./cobro-espera";
 
 type FA = { n: string; nEn: string; d: string; dEn: string; p: string; dep: string; u: number; fotos: string[]; mpd: string; mi: string };
 import { usd as money } from "@/lib/dinero-comun";
+import { etiquetaOculto, notaMano } from "@/lib/escrito-comun";
 const num = (v: string, n: number) => v.replace(/[^0-9]/g, "").slice(0, n);
 
 /* Las filas de «Lo que rentas» (Hogar y Transporte): cada una abre su editor; «Agregar» abre uno nuevo. */
@@ -20,7 +21,7 @@ export function filasRenta(c: Ctx): Bloque[] {
   if (!c.d.mods.includes("renta")) return [];
   const items: Fila[] = L.map((r) => ({ key: r.id, icon: r.veh ? "car" : "wrench", t: es ? r.n.es : r.n.en || r.n.es,
     s: E2(`${money(r.p)} por día · depósito ${money(r.dep)}${enEspera(c, r.dep)} · ${r.libres + r.vivas} ${r.libres + r.vivas === 1 ? "unidad" : "unidades"}`, `${money(r.p)} a day · deposit ${money(r.dep)}${enEspera(c, r.dep)} · ${r.libres + r.vivas} ${r.libres + r.vivas === 1 ? "unit" : "units"}`),
-    tag: !r.on ? E2("APAGADO", "OFF") : r.vivas ? `${r.vivas} ${E2("FUERA", "OUT")}` : null, tone: !r.on ? "neutral" : "signal", chev: true, onClick: () => c.det(`art:${r.id}`) }));
+    tag: r.adm != null ? E2(...etiquetaOculto(r.adm)) : !r.on ? E2("APAGADO", "OFF") : r.vivas ? `${r.vivas} ${E2("FUERA", "OUT")}` : null, tone: !r.on ? "neutral" : "signal", chev: true, onClick: () => c.det(`art:${r.id}`) }));
   return [{ type: "rows", k: E2(`LO QUE RENTAS · ${L.length}`, `WHAT YOU RENT · ${L.length}`), items: [...items,
     { key: "new", icon: "plus", t: E2("Agregar algo para rentar", "Add something to rent"), s: E2("Nombre, precio por día, depósito, unidades y foto.", "Name, daily price, deposit, units and photo."), chev: true, onClick: () => c.det("art:new") }] }];
 }
@@ -42,6 +43,9 @@ export function articuloRentaEditor(c: Ctx, id: string): Sec {
   const out: (Bloque | null)[] = [{ type: "head", eye: isNew ? E2("LO QUE RENTAS · NUEVO", "WHAT YOU RENT · NEW") : `${E2("LO QUE RENTAS", "WHAT YOU RENT")} · ${x0!.on ? E2("EN TU PÁGINA", "ON YOUR PAGE") : E2("APAGADO", "OFF")}`,
     t: isNew ? E2("Agregar algo para rentar", "Add something to rent") : es ? x0!.n.es : x0!.n.en || x0!.n.es,
     s: E2("Sale en tu Tienda con su precio por día y su depósito. Se aparta 48 horas sin cobrar; se cobra al recogerla.", "Shows in your Shop with its daily price and deposit. Held 48 hours with no charge; charged at pickup."), onBack: c.closeDet }];
+  const mano = notaMano(x0?.adm); // 1146
+  if (mano) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(mano.es, mano.en) });
+  else if (x0?.adm != null) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino ocultó este artículo: no sale en tu Tienda. Motivo: ${x0.adm}`, `To’Latino hid this item: it is not in your Shop. Reason: ${x0.adm}`) });
   if (x0) out.push({ type: "rows", items: [{ icon: "store", t: E2("Sale en tu Tienda", "Shows in your Shop"), s: x0.on ? E2("La gente la puede apartar.", "People can hold it.") : E2("Apagado: no se puede apartar. Lo ya apartado o rentado sigue.", "Off: it can’t be held. Existing holds and rentals continue."),
     tgOn: x0.on, onTg: () => c.run(() => articuloRentaVisible(c.d.id, x0.id, !x0.on), x0.on ? E2("Apagado: no sale en tu Tienda. Lo ya apartado sigue.", "Off: not in your Shop. Existing holds continue.") : E2("Ya sale en tu Tienda.", "Now shows in your Shop.")) }] });
   out.push({ type: "photos", k: E2("FOTOS · LA PRIMERA SALE EN TU TIENDA", "PHOTOS · THE FIRST ONE SHOWS IN YOUR SHOP"), count: `${d.fotos.length}/4`, cols: 4,

@@ -19,7 +19,8 @@ const usuario = async (tel, n) => (await q1(`insert into users (phone, phone_ver
 const abiertas = [];
 /* Entra con su código, como cualquiera, y se queda con la galleta de su sesión. */
 async function entrar(tel) {
-  const pide = (u, b) => fetch(B + u, { method: 'POST', headers: { 'content-type': 'application/json', origin: B, host: new URL(B).host }, body: JSON.stringify(b) });
+  const dev = `tl_dev=${crypto.randomUUID()}`; // el código solo vale en el aparato que lo pidió (S-94)
+  const pide = (u, b) => fetch(B + u, { method: 'POST', headers: { 'content-type': 'application/json', cookie: dev, origin: B, host: new URL(B).host }, body: JSON.stringify(b) });
   await db.query('delete from otp_codes');
   const a = await (await pide('/api/cuenta/codigo', { telefono: tel })).json();
   const r = await pide('/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba });

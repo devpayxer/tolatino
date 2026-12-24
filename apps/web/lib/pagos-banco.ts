@@ -17,8 +17,8 @@ export async function pagarAlBanco(): Promise<number> {
     `select to_char((now() at time zone 'America/New_York')::date, 'YYYY-MM-DD') as hoy, extract(dow from now() at time zone 'America/New_York')::int as dow, cfg_int('pagos_banco_dia') as dia`)).rows[0]!;
   if (h.dow !== h.dia) return 0;
   const C = (await qAcceso<{ acct: string; biz: string; city: string | null }>({ sistema: "pagos-banco" },
-    `select a.stripe_account_id as acct, a.business_id as biz, b.city_id as city from stripe_accounts a join businesses b on b.id = a.business_id
-      where a.simulated and a.payouts_enabled and not a.payouts_paused order by a.business_id limit 20000`)).rows;
+    `select a.stripe_account_id as acct, a.business_id as biz, b.city_id as city from (select stripe_account_id, business_id, simulated, payouts_enabled, payouts_paused from stripe_accounts union all select stripe_account_id, business_id, simulated, payouts_enabled, payouts_paused from stripe_accounts_past where restored_at is null) a join businesses b on b.id = a.business_id
+      where a.simulated and a.payouts_enabled and not a.payouts_paused order by a.business_id, a.stripe_account_id limit 20000`)).rows;
   if (!C.length) return 0;
   const por = new Map(C.map((x) => [x.acct, x]));
   let n = 0;
@@ -51,7 +51,7 @@ export async function registrarPayout(cuenta: string, o: Record<string, unknown>
   return !!(await (c ?? db()).query(
     `insert into payouts (stripe_payout_id, stripe_account_id, business_id, city_id, amount_cents, status, arrival_date, failure_code)
      select $1::text, $2::text, a.business_id, coalesce(b.city_id, r.city_id), $3::int, $4::text, $5::date, $6::text from (select 1) x
-       left join stripe_accounts a on a.stripe_account_id = $2::text left join businesses b on b.id = a.business_id
+       left join (select stripe_account_id, business_id from stripe_accounts union all select stripe_account_id, business_id from stripe_accounts_past where restored_at is null) a on a.stripe_account_id = $2::text left join businesses b on b.id = a.business_id
        left join driver_stripe_accounts r on r.stripe_account_id = $2::text   -- 9w-2 · el payout de un repartidor independiente (su ciudad)
      -- 9w-12 (0278) · Fallido o cancelado no vuelven; pagado solo pasa a fallido (payout.failed días después de payout.paid: el banco lo devolvió tarde). El
      -- pago de un repartidor sigue por su trigger (vuelve a su saldo y su transferencia se revierte). Guardián pagadoLuegoFallido.
@@ -74,9 +74,10 @@ async function avisarPagoEnPausa(c: PoolClient, po: string, cuenta: string, mont
 
 /* Panel › Cobros: los últimos pagos al banco del negocio (lo que de verdad salió, del libro). */
 export async function pagosAlBancoDe(negocio: string): Promise<{ id: string; monto: number; estado: string; llega: string | null; at: string }[]> {
-  return (await db().query<{ id: string; monto: number; estado: string; llega: string | null; at: string }>(
+  // 24 dic (1144) · Solo los de la cuenta de hoy: los del dueño anterior son suyos.
+  return (await qAcceso<{ id: string; monto: number; estado: string; llega: string | null; at: string }>({ negocio },
     `select stripe_payout_id as id, amount_cents as monto, status as estado, to_char(arrival_date, 'YYYY-MM-DD') as llega, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
-       from payouts where business_id = $1::text order by created_at desc, id desc limit 8`, [negocio])).rows;
+       from payouts where business_id = $1::text and stripe_account_id = (select a.stripe_account_id from stripe_accounts a where a.business_id = $1::text) order by created_at desc, id desc limit 8`, [negocio])).rows;
 }
 export const ESTADO_PAYOUT: Record<string, Bi> = { pending: { es: "Programado", en: "Scheduled" }, in_transit: { es: "En camino", en: "In transit" }, paid: { es: "Llegó al banco", en: "Arrived" }, failed: { es: "Falló", en: "Failed" }, canceled: { es: "Cancelado", en: "Canceled" } };
 
@@ -140,6 +141,19 @@ export async function sincronizarPausas(): Promise<number> {
       order by payouts_sync_at, member_id limit 50`, [vistos])).rows, (x) => x.m, async (x) => {
     if (await aplicarEnSilla(x)) n++;
   });
+  // 24 dic (1144) · Las cuentas de dueños anteriores: su pausa también se le pide a Stripe hasta que conteste.
+  await U.porTandas(B, 50, async (vistos) => (await qAcceso<{ id: string }>({ sistema: "pagos-banco" },
+    `select id::text from stripe_accounts_past where payouts_sync_at is not null and payouts_sync_at < now() - interval '1 minute' and restored_at is null and not (id = any($1::bigint[]))
+      order by payouts_sync_at, stripe_accounts_past.id limit 50`, [vistos])).rows, (x) => x.id, async (x) => { if (await aplicarPausaAnterior(x.id)) n++; });
   B.fin();
   return n;
+}
+/* La pausa de la cuenta de un dueño anterior, en Stripe (como aplicarPausaEnStripe: la marca se limpia solo si la decisión no cambió). */
+export async function aplicarPausaAnterior(id: string): Promise<boolean> {
+  const a = (await qAcceso<{ acct: string; paused: boolean; marca: string | null }>({ sistema: "pagos-banco" },
+    `select stripe_account_id as acct, payouts_paused as paused, payouts_sync_at::text as marca from stripe_accounts_past where id = $1::bigint and restored_at is null`, [id])).rows[0];
+  if (!a || !a.marca) return true;
+  if (!(await pasarela.cuentaPagos(a.acct, a.paused).catch(() => false))) return false;
+  await qAcceso({ sistema: "pagos-banco" }, `update stripe_accounts_past set payouts_sync_at = null where id = $1::bigint and payouts_sync_at = $2::timestamptz and payouts_paused = $3`, [id, a.marca, a.paused]);
+  return true;
 }

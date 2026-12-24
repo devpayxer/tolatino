@@ -17,7 +17,7 @@ export function modoCorreo(): ModoCorreo {
 }
 export const BASE_URL = () => (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
 
-type Tpl = "verify" | "receipt_order" | "receipt_table" | "receipt_pro" | "receipt_tickets" | "report" | "founder_daily" | "campaign" | "support_reply" | "support_ack" | "weekly" | "city_open" | "dmca"; // 9h · campaign: Crecimiento › Campañas por correo · 9l · Soporte por correo y el resumen semanal del barrio · 9i · city_open: el aviso «tu ciudad abrió»
+type Tpl = "verify" | "receipt_order" | "receipt_table" | "receipt_pro" | "receipt_tickets" | "report" | "founder_daily" | "campaign" | "support_reply" | "support_ack" | "bank_change" | "weekly" | "city_open" | "dmca"; // 9h · campaign: Crecimiento › Campañas por correo · 9l · Soporte por correo y el resumen semanal del barrio · 9i · city_open: el aviso «tu ciudad abrió»
 export const CORREO_PRIVADO = "privado@tolatino.invalid";
 export async function encolar(x: { userId: string | null; city?: string | null; to: string; tpl: Tpl; subject: string; html: string; text: string; ref?: [string, string]; idem?: string; privado?: boolean }): Promise<{ id: string; status: string } | null> {
   // 24 dic (1229) · Privado: a quién, el asunto y el texto van cifrados (private_enc) y las columnas de siempre, genéricas; al enviarse se vacía.
