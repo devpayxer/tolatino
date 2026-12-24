@@ -56,12 +56,38 @@ export async function dlvCobros(o: { decididos?: boolean; numero?: string; antes
   if (!s || !s.puede("dlv", "editar")) return null;
   return (await import("@/lib/cobro-tardio")).listarCobros({ equipo: s }, { decididos: o?.decididos === true, numero: typeof o?.numero === "string" ? o.numero : null, antes: typeof o?.antes === "string" ? o.antes : null });
 }
-export async function dlvCobroDecidir(cobro: string, decision: "cobro" | "no_cobro" | "sin_efecto", motivo: string, monto: number | null): Promise<ResAdm> {
+export async function dlvCobroDecidir(cobro: string, decision: "cobro" | "no_cobro" | "sin_efecto", motivo: string, monto: number | null): Promise<ResAdm & { devolver?: number }> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("dlv", "editar")) return no(E2("Tu rol solo puede ver Repartidores.", "Your role can only view Couriers."));
   if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money."));
   const r = await (await import("@/lib/cobro-tardio")).resolverCobro({ equipo: s }, String(cobro ?? ""), decision, { motivo: String(motivo ?? ""), monto: typeof monto === "number" ? monto : null });
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  return { ok: true, ...(r.devolver ? { devolver: r.devolver } : {}) };
+}
+/* REP-1 · Lo que falta devolverle al cliente y el efectivo que el repartidor entrega al negocio, marcados por el equipo (dlv:editar y tx:aprobar). */
+export async function dlvCobrosDevolver(o: { numero?: string; antes?: string } = {}): Promise<{ filas: Array<import("@/lib/cobro-tardio").CobroTardio>; mas: string | null } | null> {
+  const s = await staff();
+  if (!s || !s.puede("dlv", "editar")) return null;
+  return (await import("@/lib/cobro-tardio")).listarPorDevolver({ equipo: s }, { numero: typeof o?.numero === "string" ? o.numero : null, antes: typeof o?.antes === "string" ? o.antes : null });
+}
+export async function dlvCobroDevuelto(cobro: string, monto: number): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("dlv", "editar")) return no(E2("Tu rol solo puede ver Repartidores.", "Your role can only view Couriers."));
+  if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money."));
+  const r = await (await import("@/lib/cobro-tardio")).marcarDevuelto({ equipo: s }, String(cobro ?? ""), Number(monto));
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  return { ok: true };
+}
+export async function dlvCobroRecibido(cobro: string, monto: number): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("dlv", "editar")) return no(E2("Tu rol solo puede ver Repartidores.", "Your role can only view Couriers."));
+  if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money."));
+  const r = await (await import("@/lib/cobro-tardio")).marcarRecibido({ equipo: s }, String(cobro ?? ""), Number(monto));
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
   listo();
   return { ok: true };

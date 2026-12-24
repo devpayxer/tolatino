@@ -44,7 +44,7 @@ import { useVerificacion } from "../(app)/pago/Verificacion";
 import { planSeguir } from "./acciones-cobros";
 import { patBloques, patFila, type PatData } from "./Patrocinio";
 import type { CobrosPanel } from "@/lib/cobros";
-import type { RepPanel } from "@/lib/repartidor";
+import type { RepCorte, RepPanel } from "@/lib/repartidor";
 import { hoyResenas, resenaDetalle, resenasBloques, type ResPanel } from "./ResenasPanel";
 import { hoyMensajes, mensajeDetalle, mensajesBloques, type MsjPanel } from "./MensajesPanel";
 import { compaBloques, type AutoPanel, type CpaPanel } from "./CompaPanel";
@@ -81,6 +81,7 @@ import type { MenuPanel } from "@/lib/menu";
 import { evtBloques, evtDetalle, type EvtData } from "./EventosPanel";
 import { PuertaCamaraPanel, PuertaVivo, puertaDetalle } from "./EventosPuerta";
 import { PasePanel } from "./PasePanel";
+import { CobroTardePanel } from "./CobroTardePanel";
 import { RutaVivoPanel } from "./RutaPanel";
 import { EscanearCupon } from "./EscanearCupon";
 import { EnVivo } from "./EnVivo";
@@ -151,10 +152,10 @@ export type Ctx = {
   ahora: number; // 9b-1 · el «ahora» de los tiempos relativos (lib/ahora.tsx)
   env?: EnvPanel | null; // 9w-con · Panel › Envíos (solo con reparto.envios encendido en la ciudad)
   alc?: AlcPanel | null; // 9al-7 · el alcohol del negocio (Entrega, artículo, pedido para recoger y Cobros)
-  act?: ActividadPanel | null; ped?: PedPanel; enc?: EncPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; nav: (href: string) => void; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null;
+  act?: ActividadPanel | null; ped?: PedPanel; enc?: EncPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; corte?: RepCorte[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; nav: (href: string) => void; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null;
 };
 
-function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { pst?: PstPanel; enVivo?: boolean; enc?: EncPanel; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
+function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { pst?: PstPanel; enVivo?: boolean; enc?: EncPanel; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; corte?: RepCorte[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const es = lang === "es", E2 = useCallback((a: string, b: string) => dosIdiomas(es, a, b), [es]);
   const router = useRouter(), path = usePathname(), sp = useSearchParams();
@@ -226,7 +227,7 @@ function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, co
   const avisoRef = useCallback((el: HTMLDivElement | null) => { if (!el || typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(() => setAvisoH(el.offsetHeight)); ro.observe(el); }, []);
   // 8c · «Avisos del panel en este teléfono» (Más › Tus apps).
   const tel = useEsteTelefono(es, toast);
-  const ctx: Ctx = { pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro, ver: VP.pide, menu, ped, enc, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel };
+  const ctx: Ctx = { pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro, ver: VP.pide, menu, ped, enc, rsv, res, nov, cup, jobs, cob, reps, corte, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel };
 
   // Secciones → bloques. El editor activo (si hay) pone «Guardar» (acts en escritorio, barra fija en el teléfono).
   const S = useMemo(() => secciones(ctx), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -419,6 +420,8 @@ function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, co
       {/* repartidor2-6 · «Pasar a otro repartidor»: la petición abierta del envío que ya salió. */}
       {!soloVer && ruta.det?.startsWith("merc:") && /^M-\d{1,10}$/.test(ruta.det.slice(5)) && mped?.det?.reparto?.rep && mped.det.detalle === "camino" ? <PasePanel negocio={d.id} numero={ruta.det.slice(5)} setUi={setUi} /> : null}
       {/* 9m · Mensajes en vivo: la lista y la conversación abierta se ponen al día cuando llega un mensaje (SSE propio, sin preguntar cada N s). */}
+      {/* REP-1 · Hoy, Entrega y el detalle de un pedido miran si hay cobros en efectivo por decidir. */}
+      {!soloVer && (ruta.sec === "hoy" || ruta.sec === "dlv" || ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:")) ? <CobroTardePanel negocio={d.id} numero={ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:") ? ruta.det.slice(ruta.det.indexOf(":") + 1) : null} v={Number(ui.cobrosV ?? 0)} setUi={setUi} /> : null}
       {!soloVer && (ruta.sec === "msg" || ruta.det?.startsWith("msg:")) ? <RefrescoVivo negocio={d.id} k="chat" /> : null}
       {ui.cupScan ? <EscanearCupon negocio={d.id} es={es} onCerrar={() => setUi({ cupScan: false })} onValidado={() => refrescar(router)} /> : null}
       {ui.puertaCam && evt?.puerta && evt.puerta.miSesion === ui.puertaCam ? <PuertaCamaraPanel sesion={ui.puertaCam as string} es={es} reentrada={!!evt.puerta.reglas.reentrada} libre={(evt.det?.pending ? evt.det.vivo : evt.det?.d)?.entrada === "free"} onCerrar={() => setUi({ puertaCam: null })} /> : null}

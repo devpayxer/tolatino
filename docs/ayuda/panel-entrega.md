@@ -111,6 +111,21 @@ cliente. Con una app externa, el mercado marca «Va en camino» y «Entregado» 
 - **Envíos** (llevar o recoger algo de un cliente aunque no sea un pedido de la app) es otra sección del panel: mira `panel-envios.md`. Los llevan tus
   repartidores fijos y, si tu ciudad lo tiene abierto, los repartidores independientes de To'Latino.
 
+## Un cobro en efectivo que subió tarde
+Un repartidor sin señal marca que cobró y, cuando llega, el pedido ya es de otra persona, está cerrado o se canceló. Te llega un aviso y el pedido espera: no se asigna ni se cobra hasta que alguien decida. Sale en **Hoy**, en **Entrega** y en el pedido.
+
+| Salida | Qué hace |
+|---|---|
+| **Ya cobró** | Cierra el pedido (si sigue en curso) y pone el efectivo a cuenta de quien cobró. Si ya había efectivo suyo anotado, lo corrige: no se suma. |
+| **No cobró** | Con motivo, que el repartidor ve. El pedido sigue su camino. |
+| **Sin efecto** | Con motivo. No cambia el pedido. |
+
+- Lo decide el dueño o quien tiene **Cobros**; el propio repartidor, nunca. Con alcohol sin identificación revisada, o si el repartidor no está de acuerdo, decide el equipo de To'Latino.
+- **Por devolver**: si el cliente pagó dos veces o el pedido no se entregó, devuélvele en persona y toca **Ya le devolví**.
+- **En el efectivo**: lo decidido cuenta el día en que se decide. Cuando tu repartidor te lo entregue, toca **Ya me lo entregó**.
+- **Antes de quitarle un pedido en efectivo** a alguien que no contesta, llámale: puede que ya lo haya cobrado.
+- Si nadie decide: te recordamos a las 2 horas y a las 24 horas lo ve el equipo de To'Latino.
+
 ## English
 
 ### What it does
@@ -218,3 +233,18 @@ external app, the market marks "On the way" and "Delivered" as before.
   delivery is worth what was agreed when they delivered it. It is not a payment made. See `repartidor-ganancias-y-pagos.md`.
 - **Deliveries** (taking or picking up something from a customer even if it is not an app order) is another section of the panel: see `panel-envios.md`.
   Your fixed drivers carry them and, if your city has it open, so do To'Latino's independent drivers.
+
+### A cash payment that came in late
+A driver with no signal marks that they collected and, when it arrives, the order already belongs to someone else, is closed or was cancelled. You get a notice and the order waits: it is not assigned or charged until someone decides. It shows in **Today**, **Delivery** and on the order.
+
+| Choice | What it does |
+|---|---|
+| **Collected** | Closes the order (if still open) and puts the cash on whoever collected. If their cash was already recorded, it corrects it: nothing is added. |
+| **Did not collect** | With a reason the driver sees. The order carries on. |
+| **Set aside** | With a reason. The order does not change. |
+
+- The owner or someone with **Payouts** decides; never the driver themselves. With alcohol and no ID check, or if the driver disagrees, the To'Latino team decides.
+- **To give back**: if the customer paid twice or the order was not delivered, give it back in person and tap **I gave back**.
+- **In the cash count**: a decision counts on the day it is made. When your driver hands it in, tap **I received it**.
+- **Before taking a cash order away** from someone who is not answering, call them: they may already have collected.
+- If nobody decides: we remind you after 2 hours and after 24 hours the To'Latino team sees it.

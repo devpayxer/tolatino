@@ -23,12 +23,14 @@ import type { PruebasNadie } from "@/lib/nadie-abre";
 import { bloquesMiRamp, type MiRampVista } from "./alcohol-bloques";
 import { bloquesCobrar, bloquesCobros, bloquesCuenta, bloquesDocumentos, bloquesGanancias, bloquesMovimientos, bloquesTrabajo, bloquesViajes, textoTerminos } from "./cuenta-bloques";
 import { bloquesPase } from "./pase-bloques";
+import { bloquesMisCobros, bloquesParados, type FormaNo } from "./cobro-bloques";
+import type { MiCobroTarde } from "@/lib/cobro-tardio";
 import type { PaseRep } from "@/lib/repartidor-pase-comun";
 import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista, type PasoViaje } from "./turno-bloques";
-import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaseResponder, repPaso, repRevisarId, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse, repNadieAbre, repPruebasNadie, repAltaVehiculo, repAntecedentesAutorizo, repDocumentoVer, repAntecedentesEnlace } from "./acciones";
+import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaseResponder, repPaso, repRevisarId, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repCobrosTarde, repCobroDesacuerdo, repTerminos, repTramoSoltar, repTramoNegarse, repNadieAbre, repPruebasNadie, repAltaVehiculo, repAntecedentesAutorizo, repDocumentoVer, repAntecedentesEnlace } from "./acciones";
 import { bloquesAlta, bloquesAntecedentes, bloquesAutorizo, bloquesAviso, bloquesBancoAlta, bloquesDocDetalle, bloquesDocsLista, bloquesImpuestos, bloquesSubir, bloquesUnirme, bloquesVehiculo, type SubirForm, type TipoDocA, type VehiculoForm } from "./alta-bloques";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
-import { fijarDueno, guardarTurno, conEspera, leerCola, ponerPaso, quitarPaso, reemplazarPaso, toca, type Cola } from "./sin-conexion/local";
+import { fijarDueno, guardarTurno, conEspera, leerCola, ponerPaso, quitarParado, quitarPaso, reemplazarPaso, toca, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed, refrescar } from "@/lib/nativo/senal";
 import { useAvisos, usePermiso } from "@/app/_cascara/HojaPermiso";
 import { compartirRuta, dejarDeCompartir, estadoRuta, type EstadoRuta, type TokenRuta } from "@/lib/nativo/ruta";
@@ -44,7 +46,7 @@ import { uuid } from "@/lib/uuid";
 const { BottomNav } = UI as unknown as Record<"BottomNav", ComponentType<any>>;
 type Tab = "inicio" | "pedidos" | "ganancias" | "perfil";
 type Gan = { dia: string; entregas: number; propinas: number; efectivo: number };
-import { cajaDinero, centavosDe, leerDinero, usd as money } from "@/lib/dinero-comun";
+import { cajaDinero, centavosDe, leerDinero, textoDeCentavos, usd as money } from "@/lib/dinero-comun";
 import { bloquesRevisionId, entradaDeRevision, REV_VACIA, type RevForm } from "./alcohol-bloques";
 const hora = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
 const hoyNY = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
@@ -178,6 +180,23 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
     navigator.geolocation.getCurrentPosition((x) => { void conectado.then(() => repPunto(x.coords.latitude, x.coords.longitude)).catch(() => undefined).finally(() => { clearTimeout(t); listo(); }); },
       () => { clearTimeout(t); listo(); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 });
   });
+  // REP-1 · Sus cobros que subieron tarde (qué se decidió), y el pedido que dejó de estar en su lista: se dice, no se salta a Inicio sin explicar.
+  const [cobros, setCobros] = useState<MiCobroTarde[]>([]), [formaNo, setFormaNo] = useState<FormaNo>(null);
+  const traerCobros = useCallback(async () => { if (sinRed()) return; const x = await repCobrosTarde().catch(() => null); if (x) setCobros(x); }, []);
+  const antesActivas = useRef(new Map<string, EntregaRep>()), [idos, setIdos] = useState<EntregaRep[]>([]), [yaCobre, setYaCobre] = useState<{ n: string; v: string } | null>(null);
+  useEffect(() => {
+    const van = new Set(entregas.map((x) => x.numero)), faltan = [...antesActivas.current.values()].filter((x) => !van.has(x.numero));
+    antesActivas.current = new Map(entregas.filter((x) => x.status === "confirmed").map((x) => [x.numero, x]));
+    setIdos((o) => [...o.filter((x) => !van.has(x.numero) && !faltan.some((f) => f.numero === x.numero)), ...faltan]);
+    if (faltan.length) void traerCobros();
+  }, [entregas, traerCobros]);
+  // Con un pedido en la mano la pantalla se entera sola de que se lo quitaron o lo cancelaron.
+  const conPedido = !!p || entregas.some((x) => x.status === "confirmed");
+  useEffect(() => {
+    void traerCobros();
+    const i = setInterval(() => { if (document.visibilityState !== "visible" || sinRed()) return; void traerCobros(); if (conPedido) refrescar(router); }, 15000);
+    return () => clearInterval(i);
+  }, [conPedido, traerCobros, router]);
   // Sin señal: lo pendiente se envía al volver la señal (y cada 15 s mientras quede algo).
   const enviando = useRef(0), dicho = useRef(new Set<string>());
   const enviarCola = useCallback(async (yaMismo = false) => {
@@ -209,7 +228,8 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
         const r = await repPaso(x.numero, x.paso as PasoRep, x.efectivo, undefined, new Date(x.at).toISOString());
         if (!r.ok) {
           const m = `${numVisible(x.numero)}: ${es ? r.msg.es : r.msg.en}`, k = `${x.numero}:${x.paso}:${x.at}:${r.msg.es}`;
-          if (!dicho.current.has(k)) { dicho.current.add(k); setErr(r.sinSesion ? (es ? r.msg.es : r.msg.en) : m); }
+          if (r.guardado) { setToast(es ? "Lo guardamos: lo aclara el negocio." : "We saved it: the business will sort it out."); void traerCobros(); }
+          else if (!dicho.current.has(k)) { dicho.current.add(k); setErr(r.sinSesion ? (es ? r.msg.es : r.msg.en) : m); }
           if (!r.guardado && !(r.fin && x.efectivo === undefined)) { resto.push(r.fin ? { ...x, alto: r.msg } : x); continue; }
         }
         await quitarPaso(x);
@@ -223,7 +243,7 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
     for (const x of resto) if (sigue.has(k(x))) await ponerPaso(x.no || x.alto ? x : conEspera(x));
     setCola(await leerCola());
     if (resto.length < c.length) refrescar(router);
-  }, [router, iniciar, es]);
+  }, [router, iniciar, es, traerCobros]);
   // 8a · En la app: lo pendiente y las entregas del turno quedan en el teléfono para abrir sin señal (/repartidor/sin-conexion).
   useEffect(() => { void guardarTurno(entregas, es); }, [entregas, es]);
   const alAbrir = useRef(true);
@@ -277,7 +297,8 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
         const r = await repPaso(numero, ps, efectivo, prueba, new Date().toISOString());
         // Hecho o guardado: si el mismo paso esperaba en el teléfono, ya no hace falta.
         if (r.ok || r.guardado) { for (const x of await leerCola()) if (x.numero === numero && x.paso === ps) await quitarPaso(x); setCola(await leerCola()); }
-        if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); if (r.guardado) { setCobro(false); refrescar(router); } return; }
+        if (!r.ok && r.guardado) { setCobro(false); setYaCobre(null); setToast(E2("Lo guardamos: lo aclara el negocio.", "We saved it: the business will sort it out.")); void traerCobros(); refrescar(router); return; }
+        if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
         if (r.ruta) iniciar(r.ruta); // el paso que inicia la entrega: el teléfono empieza a compartir
         if (ps === "entregado") { vibrar("hecho"); if (rutas.length <= 1) void dejarDeCompartir(); }
         setToast(ok); setCobro(false); refrescar(router);
@@ -446,13 +467,29 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
       () => { setSubiendo(false); setErr(E2("No se pudo subir la foto. Revisa tu señal.", "Could not upload the photo. Check your signal.")); });
   };
   const activas = entregas.filter((x) => x.status === "confirmed"), hechas = entregas.filter((x) => x.status === "done");
-  const colaEsperan = cola.filter((x) => !x.no), colaRechazados = cola.filter((x) => x.no);
+  const colaEsperan = cola.filter((x) => !x.no && !x.alto), colaRechazados = cola.filter((x) => x.no);
   if (colaEsperan.length) B.push({ type: "note", tone: "warn", icon: "wifi", t: E2(`Sin señal: ${colaEsperan.length} ${colaEsperan.length === 1 ? "paso espera" : "pasos esperan"} enviarse. Se envían solos al volver la señal.`, `No signal: ${colaEsperan.length} ${colaEsperan.length === 1 ? "step is" : "steps are"} waiting. They send on their own when signal returns.`) });
+  // REP-1 · Lo parado y lo que subió tarde, arriba: es dinero suyo o del negocio.
+  B.push(...bloquesParados({ E2, es, cola, quitar: (n, at) => { void quitarParado(n, at).then(setCola); } }));
+  const enviarNo = (f: { id: string; nota: string }) => run(async () => { const r = await repCobroDesacuerdo(f.id, f.nota); if (r.ok) { setFormaNo(null); await traerCobros(); } return r; }, E2("Enviado al equipo.", "Sent to the team."));
+  if (p ? true : t === "inicio" || t === "pedidos") B.push(...bloquesMisCobros({ E2, filas: p ? cobros.filter((x) => x.numero === p) : cobros, forma: formaNo, set: setFormaNo, pend, enviar: enviarNo }));
+  // Pedido que dejó de estar en su lista (quitado, cancelado o cerrado): qué pasó y, si era en efectivo y ya lo había cobrado, decirlo.
+  const fuera = (n: string, x: EntregaRep | null) => {
+    const porAclarar = cobros.some((k) => k.numero === n && k.estado === "abierto"), enCola = cola.some((k) => k.numero === n && k.paso === "entregado" && !k.alto);
+    B.push({ type: "note", tone: "warn", icon: "warning", t: E2(`El pedido ${numVisible(n)} ya no es tuyo: el negocio te lo quitó, se canceló o lo cerraron. Si lo tienes contigo, habla con el negocio antes de entregarlo o cobrarlo.`, `Order ${numVisible(n)} is no longer yours: the business took it off your list, it was cancelled or it was closed. If you have it with you, talk to the business before delivering or charging it.`) });
+    if (!x || x.efectivo == null || porAclarar || enCola) return;
+    if (yaCobre?.n !== n) { B.push({ type: "acts", items: [{ l: E2("Ya lo había cobrado", "I had already collected it"), v: "secondary", icon: "dollar", onClick: () => setYaCobre({ n, v: textoDeCentavos(x.efectivo!) }) }] }); return; }
+    const tope = topeEfectivo(x.efectivo), cents = centavosDe(yaCobre.v), l = leerDinero(yaCobre.v, tope), vale = Number.isSafeInteger(cents) && l.ok;
+    B.push(cajaDinero(E2, { k: E2("¿CUÁNTO TE QUEDASTE EN TOTAL, YA DADO EL CAMBIO?", "HOW MUCH DID YOU KEEP IN TOTAL, AFTER GIVING CHANGE?"), val: yaCobre.v, onChange: (v: string) => setYaCobre({ n, v }), cero: true, ...tope }));
+    B.push({ type: "acts", items: [{ l: vale ? E2(`Cobré ${money(cents)} · Entregado`, `Collected ${money(cents)} · Delivered`) : E2("Escribe cuánto te dieron", "Type how much you got"), v: "primary", icon: "check", off: pend || !vale, onClick: () => paso(n, "entregado", E2("Entregado. Gracias.", "Delivered. Thanks."), cents) },
+      { l: E2("Volver", "Back"), v: "secondary", onClick: () => setYaCobre(null) }] });
+  };
+  if (!p && (t === "inicio" || t === "pedidos")) for (const x of idos) fuera(x.numero, x);
   // 9w-12j4 · Un «Llegué» guardado sin señal que se envió ya lejos del lugar: no se perdió; se dice por qué (lo que dijo la base) y se abre su viaje para reintentarlo allí.
   for (const x of colaRechazados.filter((y) => !(viaje && viaje.id === y.numero))) { B.push({ type: "note", tone: "warn", icon: "warning", t: x.no ? (es ? x.no.es : x.no.en) : "" }); B.push({ type: "acts", items: [{ l: E2("Ver el viaje y reintentar", "See the trip and retry"), v: "secondary", icon: "pin", off: pend, onClick: () => reintentarCola(x.numero) }] }); }
   const TAG: Record<string, [string, string]> = { accepted: [E2("POR RECOGER", "TO PICK UP"), "neutral"], preparing: [E2("EN COCINA", "COOKING"), "neutral"], ready: [E2("LISTO PARA RECOGER", "READY"), "action"], on_the_way: [E2("EN CAMINO", "ON THE WAY"), "action"], delivered: [E2("ENTREGADO", "DELIVERED"), "signal"] };
   const fila = (x: EntregaRep): Fila => ({ key: x.numero, icon: x.status === "done" ? "check" : "truck", t: `${numVisible(x.numero)} · ${x.calle ?? E2("Sin dirección", "No address")}`,
-    s: `${x.encargo ? `${E2("Encargo", "Special order")} · ${franjaTexto(x.encargo.hora)} · ` : ""}${x.negocio.nombre} · ${x.cliente}${x.efectivo != null ? ` · ${E2("cobrar", "collect")} ${money(x.efectivo)}` : x.pagado ? E2(" · pagado", " · paid") : ""}`,
+    s: `${x.encargo ? `${E2("Encargo", "Special order")} · ${franjaTexto(x.encargo.hora)} · ` : ""}${x.negocio.nombre} · ${x.cliente}${x.cobroPorAclarar ? ` · ${E2("no cobres", "do not collect")}` : x.efectivo != null ? ` · ${E2("cobrar", "collect")} ${money(x.efectivo)}` : x.pagado ? E2(" · pagado", " · paid") : ""}`,
     tag: (TAG[x.status === "done" ? "delivered" : x.stage] ?? TAG.accepted!)[0], tone: (TAG[x.status === "done" ? "delivered" : x.stage] ?? TAG.accepted!)[1], chev: true, onClick: () => ir(`?p=${x.numero}`),
     bd: x.status === "confirmed" ? "1.5px solid var(--tl-ink)" : undefined });
 
@@ -549,6 +586,10 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
       B.push({ type: "chips", k: E2("¿VA TARDE?", "RUNNING LATE?"), help: E2("A CADA PASAJERO LE LLEGA LA HORA NUEVA", "EVERY PASSENGER GETS THE NEW TIME"), items: [10, 15, 20, 30, 45, 60].map((m) => ({ l: `${m} min`, v: "filter", onClick: () => run(() => choferPasoAccion(x.run, "tarde", m), E2("Avisamos la hora nueva.", "We sent the new time.")) })) });
     }
     if (x.st === "departed") B.push({ type: "acts", items: [{ l: E2("Llegó", "Arrived"), v: "primary", icon: "check", off: pend, onClick: () => run(() => choferPasoAccion(x.run, "llego"), E2("Listo: viaje terminado.", "Done: trip finished."), () => ir("")) }] });
+  } else if (p && !det && conApp) {
+    B.push({ type: "head", eye: E2("PEDIDO", "ORDER"), t: `${E2("Pedido", "Order")} ${numVisible(p)}`, onBack: () => ir("") });
+    if (err) B.push({ type: "note", tone: "danger", icon: "warning", t: err });
+    fuera(p, idos.find((x) => x.numero === p) ?? null);
   } else if (viaje && !det && t === "inicio") {
     // 9w-7 · R-001 2a–2f: el viaje en curso, un paso a la vez.
     B.push(...bloquesViaje({ E2, v: viaje, err, pend, enCola: cola.some((c) => c.numero === viaje.id), rechazado: colaNo ? (es ? colaNo.es : colaNo.en) : null, reintentar: reintentarViaje, check, setCheck, fotoId: fotoV, subiendo: subV, tomarFoto: () => fotoRef.current?.click(),
@@ -570,8 +611,19 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
     const x = det, cash = x.efectivo != null, vivo = x.status === "confirmed";
     B.push({ type: "head", eye: `${x.negocio.nombre.toUpperCase()} · ${x.mercado ? E2("PEDIDO DEL MERCADO", "MARKET ORDER") : x.encargo ? E2("ENCARGO", "SPECIAL ORDER") : E2("PEDIDO", "ORDER")} ${numVisible(x.numero)}`, t: x.calle ?? E2("Entrega", "Delivery"), s: [x.apto, x.zip, x.mi != null ? `${x.mi} mi` : null].filter(Boolean).join(" · "), onBack: () => ir(t === "inicio" ? "" : `?t=${t}`) });
     B.push({ type: "kv", items: [{ k: E2("CLIENTE", "CUSTOMER"), v: x.cliente }, { k: E2("LLEGA", "ARRIVES"), v: x.encargo ? franjaTexto(x.encargo.hora) : x.llega ?? x.listo ?? "—" },
-      { k: E2("COBRO", "PAYMENT"), v: cash ? (x.status !== "done" ? E2(`Cobrar ${money(x.efectivo!)} en efectivo`, `Collect ${money(x.efectivo!)} cash`) : E2(`Cobrados ${money(x.cobrado ?? x.efectivo!)} en efectivo`, `${money(x.cobrado ?? x.efectivo!)} cash collected`)) : x.pagado ? E2("Pagado con tarjeta", "Paid by card") : E2("Pagado", "Paid") },
+      { k: E2("COBRO", "PAYMENT"), v: x.cobroPorAclarar ? E2("No cobres: se está aclarando", "Do not collect: being sorted out") : cash ? (x.status !== "done" ? E2(`Cobrar ${money(x.efectivo!)} en efectivo`, `Collect ${money(x.efectivo!)} cash`) : E2(`Cobrados ${money(x.cobrado ?? x.efectivo!)} en efectivo`, `${money(x.cobrado ?? x.efectivo!)} cash collected`)) : x.pagado ? E2("Pagado con tarjeta", "Paid by card") : E2("Pagado", "Paid") },
       { k: E2("PROPINA", "TIP"), v: cash && x.cobrado != null ? money(repartirEfectivo(x.cobrado, x.efectivo!, x.propina).propina) : x.propina ? cash && vivo ? E2(`${money(x.propina)} · te la quedas`, `${money(x.propina)} · you keep it`) : money(x.propina) : "—" }] });
+    // REP-1 · Otra persona ya marcó que cobró este pedido: no se le vuelve a pedir al cliente mientras el negocio lo aclara.
+    if (x.cobroPorAclarar && vivo) {
+      B.push({ type: "note", tone: "danger", icon: "warning", t: E2("No cobres: otra persona ya marcó el cobro y el negocio lo está aclarando. Si hay que entregarlo, habla con el negocio.", "Do not collect: someone else already marked it as paid and the business is sorting it out. If it has to be delivered, talk to the business.") });
+      if (yaCobre?.n !== x.numero) B.push({ type: "acts", items: [{ l: E2("Ya me pagaron a mí", "They already paid me"), v: "secondary", icon: "dollar", onClick: () => setYaCobre({ n: x.numero, v: "" }) }] });
+      else {
+        const lim = { min: 0, max: 1000 }, cents = centavosDe(yaCobre.v), l = leerDinero(yaCobre.v, lim), vale = Number.isSafeInteger(cents) && l.ok;
+        B.push(cajaDinero(E2, { k: E2("¿CUÁNTO TE QUEDASTE EN TOTAL, YA DADO EL CAMBIO?", "HOW MUCH DID YOU KEEP IN TOTAL, AFTER GIVING CHANGE?"), val: yaCobre.v, onChange: (v: string) => setYaCobre({ n: x.numero, v }), cero: true, ...lim }));
+        B.push({ type: "acts", items: [{ l: vale ? E2(`Cobré ${money(cents)}`, `I collected ${money(cents)}`) : E2("Escribe cuánto te dieron", "Type how much you got"), v: "primary", icon: "check", off: pend || !vale, onClick: () => paso(x.numero, "entregado", E2("Entregado. Gracias.", "Delivered. Thanks."), cents) },
+          { l: E2("Volver", "Back"), v: "secondary", onClick: () => setYaCobre(null) }] });
+      }
+    }
     if (x.encargo && vivo) B.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Encargo: se entrega entre ${franjaTexto(x.encargo.hora).replace("–", " y ")}, en la mano.`, `Special order: deliver between ${franjaTexto(x.encargo.hora).replace("–", " and ")}, handed over in person.`) });
     // 9n · El envío del mercado: ya está pesado y pagado con tarjeta (no se cobra nada al entregar) y siempre lleva prueba.
     if (x.mercado && vivo) B.push({ type: "note", tone: "info", icon: "bag", t: E2("Pedido del mercado: ya está pesado y pagado con tarjeta, no cobras nada. Al entregar, toma la foto o escribe el código que te dice el cliente: es obligatorio.", "Market order: it is already weighed and paid by card, you collect nothing. On delivery, take the photo or type the code the customer tells you: it is required.") });
@@ -639,7 +691,10 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
         help: E2("Lo ve el cliente en su pedido. Pídeselo al darle el pedido.", "The customer sees it in their order. Ask for it when you hand it over.") });
       if (x.codigoAgotado && !fotoId) B.push({ type: "note", tone: "warn", icon: "image", t: E2("El código ya no sirve para este pedido: toma la foto de la entrega.", "The code no longer works for this order: take the delivery photo.") });
     }
-    if (vivo && en && (x.llegue || cobro) && !sinEntrega && nad !== x.numero) {
+    // REP-1 · «Entregado» ya guardado en el teléfono: no se vuelve a pedir el cobro.
+    const guardado = cola.some((k) => k.numero === x.numero && k.paso === "entregado" && !k.alto);
+    if (vivo && guardado) B.push({ type: "note", tone: "warn", icon: "clock", t: E2("«Entregado» está guardado en este teléfono y se envía solo. No lo cobres otra vez.", "“Delivered” is saved on this phone and sends on its own. Do not collect again.") });
+    if (vivo && en && (x.llegue || cobro) && !sinEntrega && nad !== x.numero && !guardado && !x.cobroPorAclarar) {
       if (cash && !cobro) B.push({ type: "acts", items: [{ l: E2(`Cobrar ${money(x.efectivo!)}`, `Collect ${money(x.efectivo!)}`), v: "primary", icon: "dollar", off: pend, onClick: () => setCobro(true) }] });
       else if (cash && cobro) {
         // JW · Lo que es del negocio y lo que es suyo, con LA cuenta (repartirEfectivo), la misma del servidor. «Me dieron otra cantidad»: menos sale primero de la propina.

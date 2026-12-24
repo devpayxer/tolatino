@@ -688,7 +688,8 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
         ...(i.numero ? [{ icon: "bag", t: E2(`Pedido #${i.numero}`, `Order #${i.numero}`), s: i.prueba ? `${E2("Prueba", "Proof")}: ${i.prueba.split(",").map((p) => PR[p] ?? p).join(" · ")}` : E2("Sin prueba de entrega todavía", "No proof of delivery yet"), chev: false,
           acts: i.foto ? [{ l: E2("Ver foto", "View photo"), v: "secondary", icon: "image", onClick: () => window.open(`/api/entrega/foto/${i.foto}`, "_blank", "noopener") }] : undefined }] : []),
       ] });
-      acts = "puedeResolver" in k && k.puedeResolver ? [{ l: E2("Resolver", "Resolve"), icon: "check", onClick: () => setConf({ titulo: E2("¿Cómo se resolvió?", "How was it resolved?"), cta: E2("Resolver", "Resolve"),
+      acts = i.cobro ? [{ l: E2("Decidir el cobro", "Decide the payment"), icon: "dollar", onClick: () => router.push(`/admin/repartidores?tab=cobros${i.numero ? `&num=${encodeURIComponent(i.numero)}` : ""}`) }]
+        : "puedeResolver" in k && k.puedeResolver ? [{ l: E2("Resolver", "Resolve"), icon: "check", onClick: () => setConf({ titulo: E2("¿Cómo se resolvió?", "How was it resolved?"), cta: E2("Resolver", "Resolve"),
         plantillas: [E2("Hablamos con el repartidor y el negocio", "We talked to the driver and the business"), E2("La prueba de la entrega está bien", "The proof of delivery is fine"), E2("Fue un accidente: nadie salió herido", "It was an accident: no one was hurt"), E2("Se sancionó en Repartidores", "Sanctioned in Drivers")],
         sub: E2("Queda en la auditoría. Para sancionar, abre el 360° del repartidor.", "It stays in the audit log. To sanction, open the driver's 360°."), nota: "interna", hacer: (m) => dlvResolver(i.id, m) }) }] : [];
     }
