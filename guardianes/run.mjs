@@ -21179,6 +21179,7 @@ const guardianes = {
     };
     const SIN_NEGOCIO = [
       [AEV, ["evtPrevioOcultar"], "solo lee cuántas personas y cuánto dinero se devolvería al ocultar un evento: no cambia nada"],
+      [AN, ["previoFrenar"], "solo lee cuántas personas y cuánto dinero se devolvería al frenar un negocio: no cambia nada"],
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
       [ACG, ["etiquetaGuardar"], "el rótulo ES/EN de una etiqueta de Auto de toda la plataforma (esp_etiquetas, 0516): no recibe ni cambia un negocio"],
       ["apps/web/app/admin/acciones-permisos.ts", ["reglaAgregar", "reglaEstado", "subControl"], "CA-7a: las reglas de permisos de un estado entero y el control de una subcategoría entera (de toda la plataforma): no reciben ni cambian un negocio"],

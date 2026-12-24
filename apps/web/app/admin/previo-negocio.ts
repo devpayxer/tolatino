@@ -1,9 +1,9 @@
+import { usd } from "@/lib/dinero-comun";
 import { previoFrenar } from "./acciones-negocios";
 
 /* S-46 (decisión IY) · Lo que el equipo lee antes de confirmar «Seguridad o posible estafa» sobre un negocio, o sobre una persona de su equipo: a cuántas personas se les cancela, cuánto se devuelve y qué queda para
    mirar a mano. Con «Otra cosa», nada: no devuelve nada solo. Lo usan Negocio 360° y Colas › Negocios nuevos. */
 type EF = (es: string, en: string) => string;
-const usd = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const previoNegocio = (id: string, E2: EF, miembro: string | null = null) => async (causa: string | null): Promise<string | null> => {
   if (causa !== "seguridad") return null;
   const p = await previoFrenar(id, miembro);

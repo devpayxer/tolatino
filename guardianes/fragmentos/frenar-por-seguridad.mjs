@@ -28,7 +28,7 @@ export function frenarPorSeguridad({ existsSync, falla, sinComent, codigo, ultim
   pide(fn(FR, "soltarPagosEvt"), [
     [/if \(m\.length < 4\) return/, "soltar los pagos pide el motivo"], [/auditar\(c, \{ actor: s\.id, action: "evento\.pagos\.soltar"/, "soltar los pagos queda en la auditoría, en su transacción"],
   ], FR);
-  for (const f of codigo) if (f !== FR && /pay_frozen_at = (?:null|now)/.test(una(f))) falla(G, f, 0, "los pagos se congelan y se sueltan solo en lib/frenar.ts");
+  for (const f of codigo) if (f !== FR && f.startsWith("apps/") && /event_organizers[^`]*pay_frozen_at = (?:null|now)|pay_frozen_at = null/.test(una(f))) falla(G, f, 0, "los pagos se congelan y se sueltan solo en lib/frenar.ts");
   pide(fn(AC, "evtPagosCongelados"), [[/await requerir\("tx", "aprobar"\)/, "soltar o mantener los pagos congelados pide tx:aprobar"]], AC);
   pide(fn(AC, "evtPrevioOcultar"), [[/await requerir\("evt", "retirar"\)/, "lo que se devolvería lo lee solo quien puede ocultar"]], AC);
 

@@ -15,7 +15,7 @@ const casos = [
   [G, M, '< s.next_charge_on) then', '< s.next_charge_on + 30) then'],
   [G, M, "('operaciones.partes_vivas', false,", "('operaciones.partes_vivas', true,"],
   [G, M, 'p_negocio is null or exists', 'exists'],
-  [G, M, "b.status in ('suspended', 'closed', 'merged')", "b.status in ('closed', 'merged')"],
+  [G, 'packages/db/migrations/0998_negocio_frenado_por_seguridad.sql', "b.status in ('suspended', 'closed', 'merged')", "b.status in ('closed', 'merged')"],
   [G, M, "or u.status in ('deleted_pending', 'deleted')", ''],
   [G, M, 'negocio_recibe(p_negocio text) returns boolean language sql stable security definer', 'negocio_recibe(p_negocio text) returns boolean language sql stable'],
   [G, M, 'puerta_sigue(bigint), operations_partes() from public', 'puerta_sigue(bigint) from public'],
@@ -79,7 +79,7 @@ const casos = [
   [G, L + 'rsvp.ts', 'await puedeEmpezarNuevo({ negocio: neg, persona: userId }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   [G, L + 'reparto-envios.ts', '}), quien.negocio ? "negocio" : "cliente");', '}));'],
   // Cancelar el plan del Hogar: con el negocio vivo, una visita ya hecha, otra llave, después de las citas; el aviso de las cuotas con lo que tocaba.
-  [G, L + 'planes.ts', 's.next_visit_on < s.next_charge_on and negocio_se_fue(s.business_id))', 's.next_visit_on < s.next_charge_on)'],
+  [G, L + 'planes.ts', 's.next_visit_on < s.next_charge_on and ($2::boolean or negocio_se_fue(s.business_id)))', 's.next_visit_on < s.next_charge_on)'],
   [G, L + 'planes.ts', 'return r && (r.que === "sin_dar" || r.que === "duda") ?', 'return r ?'],
   [G, L + 'planes.ts', 'const idem = llaveVisita({ sub: s.id, pid: sd.pid });', 'const idem = `visita-${Date.now()}`;'],
   [G, L + 'planes.ts', 'const sd = await visitaSinDar(c, s.id);', 'const sd = null as Awaited<ReturnType<typeof visitaSinDar>>;'],
@@ -111,7 +111,7 @@ const casos = [
   [G, L + 'barrido.ts', '["partesCierre"', '["partesCierreNo"'],
   [G, 'packages/db/migrations/0701_lo_que_nadie_acepto.sql', 'no está dando servicio por ahora', 'está suspendido'],
   // Los pagos al banco: las sillas fuera, sin causa única, suspender no pausa, la app escribe la columna, Stripe no se entera.
-  [G, M70, 'update member_payout_accounts', 'update member_payout_accounts_no'],
+  [G, 'packages/db/migrations/0998_negocio_frenado_por_seguridad.sql', 'payouts_sync_at = now(), updated_at = now()\n    from (select m.id', 'updated_at = now()\n    from (select m.id'],
   [G, M70, 'create unique index if not exists payout_holds_abierta_uq', 'create index if not exists payout_holds_abierta_uq'],
   [G, M70, 'create trigger businesses_pausa_pagos after update of status on businesses', 'create trigger businesses_pausa_pagos after update of name on businesses'],
   [G, L + 'pagos-banco.ts', 'pasarela.cuentaPagos(x.acct, x.paused)', 'pasarela.cuentaPagos(x.acct, false)'],

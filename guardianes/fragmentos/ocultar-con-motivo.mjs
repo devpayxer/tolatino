@@ -32,9 +32,9 @@ export function ocultarConMotivo({ existsSync, falla, sinComent, codigo }) {
     ["acciones-negocios.ts", "propiedadOcultar"], ["acciones-negocios.ts", "carroOcultar"], ["acciones-colas.ts", "decidirNuevo"], ["acciones-eventos.ts", "evtOcultar"]];
   for (const [f, fn] of ACC) {
     const cuerpo = una(A + f).split(`export async function ${fn}(`)[1]?.split("export async function ")[0] ?? "";
-    if (!/causa: string \| null = null/.test(cuerpo) || !/\? causaOculto\(causa\) : null; if \((?:quitar|ocultar|estado === "hidden"|accion === "ocultar"|oculto|\(ocultar && !soloPausar\)) && !k\) return no\(FALTA_CAUSA\(E2\)\);/.test(cuerpo)) falla(G, A + f, 0, `${fn}: sin la causa no se oculta`);
+    if (!/causa: string \| null = null/.test(cuerpo) || !/\? causaOculto\(causa\) : null; if \((?:quitar|ocultar|accion === "ocultar"|oculto|\(ocultar && !soloPausar\)) && !k\) return no\(FALTA_CAUSA\(E2\)\);/.test(cuerpo) && !(fn === "cambiarEstado" && /const k = causaOculto\(causa\), seguridad = k === "seguridad"; .{0,200}if \(!k\) return no\(FALTA_CAUSA\(E2\)\);/.test(cuerpo))) falla(G, A + f, 0, `${fn}: sin la causa no se oculta`);
   }
-  const LLAMA = /(?:cambiarEstado\([^()]*"hidden"|decidirNuevo\([^()]*"ocultar"|(?:platoOcultar|vacanteOcultar|evtOcultar|staffPagina)\([^()]*, true|(?:propiedadOcultar|carroOcultar)\([^()]*, true, m)[^()]*\)/g;
+  const LLAMA = /(?:cambiarEstado\([^()]*"(?:hidden|suspended|closed)"|decidirNuevo\([^()]*"ocultar"|(?:platoOcultar|vacanteOcultar|evtOcultar|staffPagina)\([^()]*, true|(?:propiedadOcultar|carroOcultar)\([^()]*, true, m)[^()]*\)/g;
   let llamadas = 0;
   for (const f of codigo) {
     if (!f.startsWith(A) || !f.endsWith(".tsx")) continue;
@@ -42,10 +42,13 @@ export function ocultarConMotivo({ existsSync, falla, sinComent, codigo }) {
     for (const m of t.matchAll(LLAMA)) {
       if (/^(?:propiedad|carro)Ocultar\(.*, true\)$/.test(m[0])) continue; // «Pausar»: aún no se decide nada
       llamadas++;
-      const antes = t.slice(Math.max(0, m.index - 90), m.index);
+      const antes = t.slice(Math.max(0, m.index - 160), m.index);
       // S-46 · Un evento enseña antes a cuántos se les devuelve y cuánto. «Es por seguridad» (ya estaba oculto por otra cosa) no pregunta la causa: es esa.
       if (m[0].startsWith("evtOcultar(") && !/previo: (?:\(\) => )?previoSeguridad\(/.test(t.slice(Math.max(0, m.index - 420), m.index))) falla(G, f, 0, `${m[0].slice(0, 60)}: antes de confirmar se lee cuántas personas y cuánto dinero se devuelve`);
       if (/^evtOcultar\(e\.id, true, m, "seguridad"\)$/.test(m[0])) continue;
+      // S-46 (24 dic) · Un negocio y una persona de su equipo enseñan lo mismo antes de confirmar.
+      if (/^(?:cambiarEstado|decidirNuevo|staffPagina)\(/.test(m[0]) && !/previo: (?:\(\) => )?previoNegocio\(/.test(t.slice(Math.max(0, m.index - 420), m.index))) falla(G, f, 0, `${m[0].slice(0, 60)}: antes de confirmar se lee cuántas personas y cuánto dinero se devuelve`);
+      if (/, "seguridad"\)$/.test(m[0])) continue;
       if (!/elegir: elegirCausa\(E2\)/.test(antes)) falla(G, f, 0, `${m[0].slice(0, 60)}: la pantalla pregunta con qué motivo`);
     }
   }

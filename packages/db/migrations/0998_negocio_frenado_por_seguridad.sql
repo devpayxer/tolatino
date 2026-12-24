@@ -49,6 +49,8 @@ begin
   return null;
 end $$;
 revoke execute on function business_members_congela() from public;
+revoke execute on function payout_holds_aplicar() from public;
+revoke execute on function cuenta_nace_con_pausa() from public;
 drop trigger if exists business_members_congela on business_members;
 create trigger business_members_congela after update of pay_frozen_at on business_members for each row when (old.pay_frozen_at is distinct from new.pay_frozen_at) execute function business_members_congela();
 
@@ -82,6 +84,8 @@ create or replace function pagos_congelados(p_negocio text) returns boolean lang
   select exists (select 1 from payout_holds h where h.business_id = p_negocio and h.cause = 'seguridad' and h.released_at is null)
       or exists (select 1 from event_organizers o where o.business_id = p_negocio and o.pay_frozen_at is not null)
       or exists (select 1 from business_members m where m.business_id = p_negocio and m.pay_frozen_at is not null) $$;
+revoke execute on function negocio_se_fue(text) from public;
+grant execute on function negocio_se_fue(text) to tolatino_app;
 revoke execute on function pagos_congelados(text) from public;
 grant execute on function pagos_congelados(text) to tolatino_app;
 
