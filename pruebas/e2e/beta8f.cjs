@@ -147,7 +147,7 @@ const PUENTE = (o) => `if (window === window.top) {
     try {
       // La llave de ese tope lleva el secreto del servidor: se lee de la base. En una repetida puede no estar (el mapa ya estaba abierto): se abre uno cualquiera y aparece.
       const leerLlave = () => sql(`select key_hash from rate_counters where scope = 'errores_mapas' order by window_start desc limit 1`);
-      if (!leerLlave()) { await errorDirecto(w, { tipo: 'js', nombre: 'TypeError', mensaje: 'Prueba 8f llave', stack: `TypeError: x\n    at f (/_next/static/chunks/${otro.js}:1:${otro.col})`, ruta: '/' }); await espera(() => !!leerLlave()); }
+      if (!leerLlave()) { await errorDirecto(w, { tipo: 'js', nombre: 'TypeError', mensaje: 'Prueba 8f llave', stack: `TypeError: x\n    at f (/_next/static/chunks/${otro.js}:1:${otro.col})`, ruta: '/' }); ok(await espera(() => !!leerLlave()), 'el tope de mapas ya tiene su cuenta'); }
       const llave = leerLlave();
       await freno.query('begin');
       const tomadas = (await freno.query(`insert into rate_counters (scope, key_hash, window_start, n) select 'errores_mapas', $1, to_timestamp(floor(extract(epoch from now()) / 60) * 60) + k * interval '1 minute', 0 from generate_series(0, 1) k
@@ -275,8 +275,8 @@ const PUENTE = (o) => `if (window === window.top) {
 
     console.log('9 · Reportar en la app agitando (build de prueba): la captura de ESA pantalla');
     await ap.goto(B + '/cuenta/boletos'); // 24 dic · La app enciende «agitar» y DESPUÉS registra la escucha (lib/nativo/reporte.ts): agitar entre las dos cosas se perdía (el TimeoutError de la corrida).
-    const lista = () => ap.evaluate(() => window.__agitar === true && (window.__cbs['TLReporte:agitado'] || []).length > 0); await espera(lista);
-    ok(await lista(), 'en el sandbox la app enciende «agitar» (beta_agitar = 1)');
+    const lista = () => ap.evaluate(() => window.__agitar === true && (window.__cbs['TLReporte:agitado'] || []).length > 0);
+    ok(await espera(lista), 'en el sandbox la app enciende «agitar» (beta_agitar = 1)');
     await ap.evaluate((c) => window.__agitarAhora(c), CAPTURA);
     await ap.waitForURL(/\/soporte\/reportar\?captura=agitar/); await ap.getByText('ESTA PANTALLA').waitFor();
     await ap.getByLabel('CUÉNTANOS QUÉ PASÓ').fill('Agité el teléfono porque Mis boletos no carga el QR.');
