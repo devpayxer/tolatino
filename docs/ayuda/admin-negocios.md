@@ -149,6 +149,7 @@ cuenta por Soporte sin pedirle capturas.
 - **Lo privado no sale:** lo que el dueño ve cifrado (la nota y el motivo de una cita de salud o de un trámite, los datos de un niño inscrito, la nota de
   consejería de una iglesia, la dirección de la casa en una prueba de manejo, el destinatario de un envío) no se muestra aquí, igual que en el resto del
   Super Admin. De los teléfonos de los clientes, solo los últimos 2 números.
+- **Negocio reservado:** se abre su página y lo que vende. Hoy, Clientes, Mensajes, Eventos y Cobros dicen «Esta parte es reservada»: lo que haga falta se abre desde el caso, con motivo.
 - **Auditoría:** cada sección que abres queda en la auditoría con la sección y la hora (la misma sección, una vez cada 10 minutos), y el historial del
   360° dice «abrió en solo lectura el panel de…».
 
@@ -374,6 +375,7 @@ what the owner reports through Support without asking for screenshots.
 - **Private details stay private:** what the owner sees encrypted (the note and reason of a health or legal appointment, an enrolled child's details, a
   church counseling note, the home address for a test drive, a package recipient) is not shown here, just like in the rest of the Super Admin. For client
   phones, only the last 2 digits show.
+- **Private business:** its page and what it sells open. Today, Customers, Messages, Events and Charges say “This part is private”: open what you need from the case, with a reason.
 - **Audit trail:** every section you open is logged with the section and time (the same section, once every 10 minutes), and the 360° history says
   "opened read-only the dashboard of…".
 

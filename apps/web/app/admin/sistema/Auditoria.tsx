@@ -2,7 +2,7 @@ import { fechaCasa } from "@/lib/zona";
 import { AdminNote, AuditLog } from "@tolatino/ui";
 import { staff } from "@/lib/admin";
 import { qAcceso } from "@/lib/acceso-db";
-import { AUDITORIA_DELICADA, rotuloReservado, taparAuditoria } from "@/lib/delicado-equipo";
+import { AUDITORIA_DELICADA, comoAuditoria, taparAuditoria } from "@/lib/delicado-equipo";
 import { idioma } from "@/lib/idioma";
 import { cambioLegible, sinLoEscrito } from "@/lib/auditoria-texto";
 
@@ -18,7 +18,7 @@ export async function Auditoria({ limite = 50, titulo }: { limite?: number; titu
   const lang = await idioma();
   const E2: EF = (es, en) => (lang === "en" ? en : es);
   // Seguridad · S-99 · Solo lo de sus ciudades, y el renglón de algo reservado sin su número, sus cambios ni lo escrito.
-  const s = await staff(), rot = await rotuloReservado();
+  const s = await staff(), como = await comoAuditoria(s);
   const r = await qAcceso<{ reservado: boolean; id: string; at: Date; action: string; target_kind: string; target_id: string | null; before: unknown; after: unknown; reason: string | null; actor_kind: string; quien: string | null; ini: string | null }>({ equipo: s?.id ?? "" },
     `select ${AUDITORIA_DELICADA("a")} as reservado, a.id, a.at, a.action, a.target_kind, a.target_id, a.before, a.after, a.reason, a.actor_kind,
             nullif(trim(coalesce(u.first_name,'') || ' ' || coalesce(u.last_name,'')), '') as quien,
@@ -36,7 +36,7 @@ export async function Auditoria({ limite = 50, titulo }: { limite?: number; titu
       ) : (
         <div className="rounded-card border border-line bg-white">
           <AuditLog
-            rows={r.rows.map((x0) => taparAuditoria(sinLoEscrito(x0.actor_kind, x0), rot)).map((x) => ({
+            rows={r.rows.map((x0) => taparAuditoria(sinLoEscrito(x0.actor_kind, x0), como)).map((x) => ({
               key: x.id,
               who: x.quien ?? E2("Sistema", "System"),
               initials: x.ini ?? "S",

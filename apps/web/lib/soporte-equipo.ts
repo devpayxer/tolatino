@@ -27,7 +27,7 @@ const limpio = (t: unknown, max: number) => String(t ?? "").replace(/[\u0000-\u0
 import { usd as __usd_money, centavosDeTexto, MONTO_MAL } from "./dinero-comun";
 import { esSuNegocio, esSuPersona, susNegocios } from "./su-persona";
 import { idioma } from "./idioma";
-import { ABIERTO, rotuloReservado, SOPORTE_DELICADO } from "./delicado-equipo";
+import { ABIERTO, alDia, rotuloReservado, SOPORTE_DELICADO } from "./delicado-equipo";
 import { exigirAbierto } from "./sistema/vidrio";
 export const money = __usd_money;
 const CIUDAD = (p: string) => `(cardinality(${p}::text[]) = 0 or c.city_id = any(${p}::text[]))`;
@@ -215,10 +215,11 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
 /* Los casos de una persona o de un negocio (Usuarios 360° y Negocios 360° › Soporte). */
 export async function casosDe(s: Staff, x: { userId?: string; negocio?: string }) {
   if (!puedeVer(s)) return [];
-  return (await qAcceso<{ num: string; tema: Tema; status: string; priority: string; at: string; reservado: boolean }>({ equipo: s.id }, 
+  return (await qAcceso<{ num: string; tema: Tema | null; status: string; priority: string; at: string; reservado: boolean }>({ equipo: s.id }, 
     `select ($2::uuid is null and ${SOPORTE_DELICADO("c")}) as reservado, case when $2::uuid is null and ${SOPORTE_DELICADO("c")} then '' else c.number end as num, c.topic as tema, c.status, c.priority, ${ISO("c.created_at")} as at
        from support_cases c where ${CIUDAD("$1")} and not caso_reservado(c.id, $4::uuid) and ($2::uuid is null or c.user_id = $2::uuid) and ($3::text is null or c.business_id = $3) and ($2::uuid is not null or $3::text is not null)
-      order by c.id desc limit 30`, [s.cities, x.userId ?? null, x.negocio ?? null, s.id])).rows;
+      order by c.id desc limit 30`, [s.cities, x.userId ?? null, x.negocio ?? null, s.id])).rows
+    .map((c) => (c.reservado ? { ...c, tema: null, at: alDia(c.at) } : c)); // S-99 · en la ficha de un negocio reservado: ni el tema ni la hora
 }
 
 /* ── Acciones (todas: permiso → caso de su ciudad → cambio → auditoría, en una transacción) ── */

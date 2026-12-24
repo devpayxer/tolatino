@@ -120,7 +120,7 @@ Solo lectura ve las cifras. Si el texto ya se borró por la retención, la fila 
 **¿Las cifras cuentan las cuentas de prueba?** En el 360° de esa persona, sí (son sus cifras). Los números de la plataforma (Analítica) las dejan fuera.
 
 ## Lo reservado en la ficha
-En Dinero y Actividad, lo reservado dice «Reservado»: el número, la fecha y el estado. No entra en los totales, y una nota lo dice. Toca la fila y escribe el motivo para verlo 10 minutos.
+En Dinero y Actividad, lo reservado dice «Reservado» en vez del negocio: la referencia del cobro, el día, el monto y el estado. Suma en su propia línea, «Reservado», aparte de los totales. Si tu rol atiende esa parte, toca la fila y escribe el motivo para verlo 10 minutos.
 
 ## English
 
@@ -244,4 +244,4 @@ logged); Read-only sees the numbers. If the text was already deleted by retentio
 **Do the numbers count test accounts?** In that person's 360°, yes (they are their numbers). The platform's numbers (Analytics) leave them out.
 
 ### Private items on the page
-In Money and Activity, private items say “Private”: number, date and status. They are not in the totals, and a note says so. Tap the row and write the reason to see it for 10 minutes.
+In Money and Activity, private items say “Private” instead of the business: the charge reference, the day, the amount and the status. They add up on their own “Private” line, apart from the totals. If your role handles that part, tap the row and write the reason to see it for 10 minutes.

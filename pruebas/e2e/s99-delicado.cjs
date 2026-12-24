@@ -9,10 +9,11 @@ let n = 0, malos = 0; const ok = (c, m) => { n++; console.log(`  ${c ? '✓' : '
 const uno = (q) => sql(q).split('\n')[0], S = Date.now().toString(36).slice(-6), J = (o) => `'${JSON.stringify(o)}'::jsonb`;
 const IDI = { idioma: async () => 'es' }, app = (rel) => cargarApp(rel, { 'apps/web/lib/idioma.ts': IDI });
 const persona = (nom, tel = telLibre()) => uno(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${tel}', now(), '${nom}', 'Zz${S}', 'hzl', true) returning id`);
-const T1 = telLibre(), T2 = telLibre(), E = persona('Equipo', T1), E2 = persona('Otra', T2), D = persona('Dueña');
+const T1 = telLibre(), T2 = telLibre(), E = persona('Equipo', T1), E2 = persona('Otra', T2), MIRA = persona('Mira'), D = persona('Dueña');
 for (const x of [E, E2]) sql(`insert into staff_members (user_id, role, cities, status, added_by) values ('${x}', 'admin', '{}', 'active', '${x}')`);
+sql(`insert into staff_members (user_id, role, cities, status, added_by) values ('${MIRA}', 'lectura', '{}', 'active', '${E}')`);
 sql(`insert into staff_mfa_pruebas (phone, note) values ('+1${T1}', 's99-delicado'), ('+1${T2}', 's99-delicado') on conflict do nothing`);
-const staff = (id) => ({ id, role: 'admin', first_name: 'Equipo', cities: [], ciudadesRol: [], puede: () => true }), eq = staff(E), otra = staff(E2);
+const staff = (id) => ({ id, role: 'admin', first_name: 'Equipo', cities: [], ciudadesRol: [], colas: ['sop', 'ticket', 'disputa', 'chat', 'medios', 'renta', 'entrega', 'firmar'], puede: () => true }), eq = staff(E), otra = staff(E2);
 const MOTIVO = 'La persona pidió que revisemos su caso.';
 /* [clave, categoría de la que se copia, tipo de operación, rubro, reservado] */
 const CASOS = [['salud', "category_id = 'NEG-SALUD'", 'appointment', 'salud', true], ['legal', "category_id = 'NEG-PRO' and negocio_delicado(id)", 'appointment', 'pro', true],
@@ -40,42 +41,76 @@ function armar([k, donde, kind, rubro, del], i) {
   sql(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason) values ('staff', '${E}', 'transacciones.devolver', 'operation', '${num}', 'hzl', ${J({ monto: TXT })}, '${TXT}')`);
   return { k, del, id, nombre, TXT, SVC, U, num, op, pago, hid, tk, kid, dis, hilo, qAy, qDi, qCh, ay: `AY-${k}${S}` };
 }
+const COMO = { rot: 'Reservado', motivo: 'Motivo reservado', ve: false };
 const F = (q, tab = 'all') => ({ tab, q, st: [], pag: 1, sub: null });
+const sqlFalla = async (q) => { try { sql(q); return null; } catch (e) { return String(e.message); } };
+const canje = (v, i) => { const c = uno(`insert into coupons (business_id, city_id, kind, title, cost_coins, monthly_stock, valid_days, status) values ('${v.id}', 'hzl', 'coins', ${J({ es: `Cupón ${v.k}${S}`, en: `Coupon ${v.k}${S}` })}, 80, 10, 30, 'live') returning id`);
+  sql(`insert into coin_entries (user_id, city_id, delta, reason_key, ref_kind, ref_id) values ('${v.U}', 'hzl', 500, 'welcome', 'x', 's99${S}${i}')`);
+  const m = uno(`insert into coin_entries (user_id, city_id, delta, reason_key, ref_kind, ref_id) values ('${v.U}', 'hzl', -80, 'canje', 'x', 'c99${S}${i}') returning id`), code = Array.from({ length: 5 }, () => '23456789ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(Math.random() * 31)]).join('');
+  sql(`insert into coupon_redemptions (coupon_id, business_id, city_id, user_id, code, cost_coins, coin_entry_id, expires_at) values (${c}, '${v.id}', 'hzl', '${v.U}', 'TL-CQ-${code}', 80, ${m}, now() + interval '20 days')`); };
+const vivo = async (DR, dd) => { for (const estado of ['todas']) { let despues = null; for (let i = 0; i < 20; i++) { const r = await DR.operacionVivoDrive(eq, { ciudad: null, estado, despues }).catch(() => null); const x = r?.filas.find((y) => y.id === dd); if (x) return x; despues = r?.mas ?? null; if (!despues) break; } } return null; };
+/* Lo SERVIDO: el panel de un negocio reservado, visto por el equipo. Las secciones con personas dicen «Reservado» y no llevan ni un dato; la página se abre. */
+async function panelEquipo(V) {
+  let galleta = ''; const pide = async (u, b) => { const r = await fetch(ENT.B + u, { redirect: 'manual', headers: { cookie: galleta, ...(b ? { 'content-type': 'application/json', origin: ENT.B } : {}) }, ...(b ? { method: 'POST', body: JSON.stringify(b) } : {}) }); const g = r.headers.getSetCookie().map((x) => x.split(';')[0]); if (g.length) galleta = [galleta, ...g].filter(Boolean).join('; '); return r; };
+  const a = await (await pide('/api/cuenta/codigo', { telefono: T1 })).json(); await pide('/api/cuenta/verificar', { telefono: T1, codigo: a.codigoPrueba });
+  for (const v of V.filter((x) => x.del && x.k !== 'dealer')) {
+    for (const s of ['hoy', 'clientes', 'mensajes', 'eventos', 'cobros', 'hoy?det=cita:' + v.num, 'vendes?det=ped:' + v.num]) { const t = await (await pide(`/panel/${v.id}/${s}${s.includes('?') ? '&' : '?'}equipo=1`)).text(); ok(t.includes('Esta parte es reservada') && ![v.num, v.TXT, v.SVC, `Persona${v.k}`].some((y) => t.includes(y)), `${v.k}: el panel del equipo, ${s.split('=')[0]}`); }
+    const m = await (await pide(`/panel/${v.id}/pagina?equipo=1`)).text(); ok(!m.includes('Esta parte es reservada') && m.includes(v.nombre) && !m.includes(`Persona${v.k}`), `${v.k}: su página sí se abre, sin personas`);
+  }
+  const x = V.find((y) => !y.del), h = await (await pide(`/panel/${x.id}/hoy?equipo=1`)).text(); ok(!h.includes('Esta parte es reservada') && h.includes(x.num), 'normal: el panel del equipo, como siempre');
+}
 const Cola = async (C, eqx, cola) => { const v = []; for (let pag = 1; pag <= 20; pag++) { const r = await C.listaCasos(eqx, { cola, pag }); v.push(...r.casos); if (pag * r.porPagina >= r.hay) break; } return v; };
 
 (async () => {
   const V = CASOS.map(armar);
   const TX = app('apps/web/lib/admin-tx.ts'), DI = app('apps/web/lib/admin-dinero.ts'), US = app('apps/web/lib/admin-usuarios.ts'), SO = app('apps/web/lib/soporte-equipo.ts'), C = app('apps/web/lib/admin-colas.ts');
   const VI = app('apps/web/lib/sistema/vidrio.ts'), BU = app('apps/web/lib/admin-buscar.ts'), DP = app('apps/web/lib/admin-disputas.ts'), CC = app('apps/web/lib/compa/contexto-copiloto.ts'), DE = app('apps/web/lib/delicado-equipo.ts');
+  const CO = app('apps/web/lib/compa/admin-compa.ts'), DR = app('apps/web/lib/drive-admin.ts'), VC = app('apps/web/lib/admin-vecinos.ts'), PU = app('apps/web/lib/puerta-flujo.ts');
   const dice = (x, ...t) => { const s = JSON.stringify(x ?? null); return t.some((y) => s.includes(String(y))); };
   for (const v of V) {
     const R = v.del, q = (a, m) => ok(a, `${v.k}: ${m}`);
     console.log(`· ${v.k}`);
     // Transacciones por la persona (o el número) y por el negocio
     let f = (await TX.listaTx(eq, F(v.num))).filas[0];
-    q(R ? f.reservado === 'persona' && f.bname === 'Reservado' && f.num === v.num && f.quien.includes(S) && !dice(f, v.nombre, v.id, v.SVC, 8517) : !f.reservado && f.bname === v.nombre && f.total === 8517, R ? 'Transacciones por número: la persona y «Reservado»' : 'Transacciones, como siempre');
+    q(R ? f.reservado === 'persona' && f.bname === 'Reservado' && f.quien.includes(S) && f.ref === v.pago && f.total === 8517 && f.at.endsWith('T12:00:00Z') && !dice(f, v.num, v.nombre, v.id, v.SVC) : !f.reservado && f.bname === v.nombre && f.total === 8517, R ? 'Transacciones por número: la persona, su cobro y su monto; sin el negocio ni el número' : 'Transacciones, como siempre');
     f = (await TX.listaTx(eq, F(v.nombre))).filas[0];
-    q(R ? f.reservado === 'negocio' && f.ref === v.pago && f.bname === v.nombre && !dice(f, v.num, v.U, `Persona${v.k}`) : f.quien.includes(S) && f.num === v.num, R ? 'Transacciones por negocio: la referencia del cobro, sin la persona ni el número' : 'por negocio, como siempre');
-    let csv = (await TX.filasExportTx(eq, F(v.num)))[0]; q(R ? csv.includes('Reservado') && !dice(csv, v.nombre, 85.17) : dice(csv, v.nombre), 'el archivo, igual que la lista');
+    q(R ? f.reservado === 'negocio' && f.ref === v.pago && f.total === 8517 && f.bname === v.nombre && !dice(f, v.num, v.U, `Persona${v.k}`) : f.quien.includes(S) && f.num === v.num, R ? 'Transacciones por negocio: la referencia del cobro, sin la persona ni el número' : 'por negocio, como siempre');
+    let csv = (await TX.filasExportTx(eq, F(v.num)))[0]; q(R ? csv.includes('Reservado') && csv[0] === `Cobro ${v.pago}` && dice(csv, '85.17') && !dice(csv, v.nombre, v.num) : dice(csv, v.nombre), 'el archivo, igual que la lista');
     const bu = (await BU.buscarTodo(eq, v.num)).operaciones.find((x) => dice(x, v.num)); q(!!bu && (R ? !dice(bu, v.nombre, '85.17') : dice(bu, v.nombre)), 'el buscador del equipo');
     // Los dos 360
     const dn = (await DI.datosDinero(eq, v.id)), cb = dn.cobros[0]; q(dn.kpi.cobrado === 8517 && cb.monto === 8517 && (R ? cb.reservado && cb.ref === v.pago && !dice(cb, v.num, 'Persona') : cb.num === v.num), 'Negocio 360 › Dinero cuadra igual');
-    const du = await US.dinero360(v.U, E); q(R ? du.cobrado === 0 && du.aparte === 1 && du.cobros[0].reservado && !dice(du.cobros, v.nombre, v.id, 8517) : du.cobrado === 8517 && du.cobros[0].negocio === v.nombre, 'Usuario 360 › Dinero');
+    const du = await US.dinero360(v.U, E); q(R ? du.cobrado === 0 && du.aparte.n === 1 && du.aparte.cobrado === 8517 && du.cobros[0].reservado && du.cobros[0].id === v.pago && du.cobros[0].cents === 8517 && !dice(du.cobros, v.nombre, v.id, v.num) : du.cobrado === 8517 && du.cobros[0].negocio === v.nombre, 'Usuario 360 › Dinero');
     // Soporte
     const ls = (await SO.listaSoporte(eq, { tab: 'open', q: v.tk })).filas[0]; q(!!ls && ls.negocio === (R ? 'Reservado' : v.nombre) && !dice(ls, v.TXT), 'Soporte, la lista');
     q((await SO.listaSoporte(eq, { tab: 'open', q: v.nombre })).filas.length === (R ? 0 : 1), R ? 'Soporte: lo reservado no se encuentra por el negocio' : 'Soporte: se encuentra por el negocio');
     let ca = await SO.casoEquipo(eq, v.tk); q(ca.persona.id === v.U && (R ? ca.reservado && !dice(ca, v.TXT, v.nombre, v.num, 8517) : dice(ca, v.TXT) && dice(ca, v.nombre)), 'Soporte, la ficha');
-    const c3 = (await SO.casosDe(eq, { negocio: v.id }))[0]; q(R ? c3.reservado && c3.num === '' : c3.num === v.tk, 'Negocio 360 › Soporte');
+    const c3 = (await SO.casosDe(eq, { negocio: v.id }))[0]; q(R ? c3.reservado && c3.num === '' && c3.tema === null && c3.at.endsWith('T12:00:00Z') : c3.num === v.tk, 'Negocio 360 › Soporte');
     // Colas
     for (const [cola, id] of [['sop', v.qAy], ['disputa', v.qDi], ['chat', v.qCh]]) {
       const x = (await Cola(C, eq, cola)).find((y) => y.id === id); q(!!x && (R ? dice(x, 'Reservado') && !dice(x, v.nombre, v.num, v.TXT) : dice(x, v.nombre)), `Colas › ${cola}, la lista`);
-      const k = await C.caso(eq, id); q(!!k && (R ? !!k.reservado && k.negocio === null && k.business_id === null && !dice(k, v.TXT, v.nombre, v.id, v.SVC, 8517) : !k.reservado && k.negocio?.id === v.id), `Colas › ${cola}, la ficha`);
+      const k = await C.caso(eq, id); q(!!k && (R ? !!k.reservado && k.negocio === null && k.business_id === null && !dice(k, v.TXT, v.nombre, v.id, v.SVC, v.num, v.ay, 8517, '"salud":true', '"wants"') : !k.reservado && k.negocio?.id === v.id), `Colas › ${cola}, la ficha`);
     }
     const fd = (await DP.datosDisputas(eq, 'abiertas', null)).filas.find((x) => x.id === v.dis); q(!!fd && (R ? fd.num === null : fd.num === v.num), 'Disputas');
     // Decidir y contestar
     const ex = await C.exigirCola(eq, v.qAy); q(R ? !!ex && ex.abrir.clase === 'help_request' : ex === null, R ? 'decidir pide abrir el caso' : 'decidir, como siempre');
     const no = await SO.notaInterna(eq, v.tk, 'Nota de la prueba'); q(no.ok === !R, R ? 'contestar pide abrir el caso' : 'contestar, como siempre');
-    q(DE.taparAuditoria({ before: null, after: { monto: v.TXT }, reason: v.TXT, target_id: v.num, reservado: uno(`select ${DE.AUDITORIA_DELICADA('a')} from audit_entries a where a.reason = '${v.TXT}' limit 1`) === 't' }, 'Reservado').reason === (R ? 'Reservado' : v.TXT), 'la auditoría');
+    q(DE.taparAuditoria({ action: 'transacciones.devolver', target_kind: 'operation', before: null, after: { monto: v.TXT }, reason: v.TXT, target_id: v.num, reservado: uno(`select ${DE.AUDITORIA_DELICADA('a')} from audit_entries a where a.reason = '${v.TXT}' limit 1`) === 't' }, COMO).reason === (R ? 'Reservado' : v.TXT), 'la auditoría');
+    // Un cobro y una conversación en la auditoría: solo si el negocio o el servicio es reservado
+    for (const [tk, tid] of [['payment', v.pago], ['chat_thread', v.hilo]]) q(uno(`select coalesce(${DE.AUDITORIA_DELICADA('a')}, false) from (select '${tk}'::text as target_kind, '${tid}'::text as target_id, ''::text as action, null::text as business_id) a`) === (R ? 't' : 'f'), `la auditoría de ${tk}`);
+    // El Compa: lo que no supo
+    const cp = `CP-${uno(`select nextval('compa_conversation_seq')`)}`, cv = uno(`insert into compa_conversations (number, use, channel, surface, user_id, city_id, lang, operation_id, business_id) values ('${cp}', 'neighbor', 'app', 'support_page', '${v.U}', 'hzl', 'es', ${v.op}, '${v.id}') returning id`);
+    const antes = (await CO.resumenCompa(eq)).noSupoReservadas; sql(`insert into compa_unknowns (conversation_id, city_id, audience, query_tapada) values (${cv}, 'hzl', 'vecino', '${v.TXT}')`);
+    const rc = await CO.resumenCompa(eq); q(R ? !dice(rc, v.TXT, cp) && rc.noSupoReservadas === antes + 1 : dice(rc, v.TXT) && rc.noSupoReservadas === antes, 'El Compa: las preguntas sin respuesta');
+    // DoorDash: sin número, sin seguimiento y con la hora al día
+    const dd = uno(`insert into drive_deliveries (city_id, business_id, operation_id, attempt, external_delivery_id, status) values ('hzl', '${v.id}', ${v.op}, 1, 'tl-hzl-${v.num.toLowerCase()}-1', 'delivered') returning id`);
+    const dv = (await DR.driveDeNegocio(eq, v.id)).filas[0]; q(R ? dv.reservado && dv.ref === dd && !dice(dv, v.num) : dv.numero === v.num, 'Negocio 360 › DoorDash');
+    const vv = await vivo(DR, dd); q(!!vv && (R ? vv.reservado && vv.seguir === null && vv.creada.endsWith('T12:00:00Z') && !dice(vv, v.num) : vv.numero === v.num), 'Transacciones › DoorDash');
+    q((await VI.operacionCerrada(E, v.num)) === R, 'llamadas y recorrido piden la operación abierta');
+    // Reparto: la ficha con personas va sin el negocio
+    q((await DE.envioConPersonas({ negocio: v.nombre }, uno(`select ${DE.OPERACION_DELICADA('o')} from operations o where id = ${v.op}`) === 't')).negocio === (R ? 'Reservado' : v.nombre), 'la ficha de un envío');
+    // Quien solo mira no abre nada (y la base tampoco lo deja)
+    const L0 = { ...staff(MIRA), role: 'lectura', puede: (_s, a) => a === 'ver' };
+    for (const [cl, id] of [['support_case', v.tk], ['help_request', v.hid], ['dispute', v.dis], ['chat_thread', v.hilo], ['compa_conversation', cp], ['operation', DE.llaveOperacion(v.op)]]) q(!(await VI.abrirCaso(L0, cl, id, MOTIVO)).ok, `solo lectura no abre ${cl}`);
     if (!R) { q(!(await VI.abrirCaso(eq, 'support_case', v.tk, MOTIVO)).ok, 'un caso normal no se abre con motivo: se ve'); continue; }
     // Con motivo
     q(!(await VI.abrirCaso(eq, 'support_case', v.tk, 'corto')).ok, 'sin un motivo de verdad no se abre');
@@ -92,6 +127,8 @@ const Cola = async (C, eqx, cola) => { const v = []; for (let pag = 1; pag <= 20
     q(!!(await TX.listaTx(otra, F(v.num))).filas[0].reservado, 'a otra persona del equipo, tapada');
     csv = (await TX.filasExportTx(eq, F(v.num)))[0]; q(!dice(csv, v.nombre), 'el archivo sigue tapado');
     q(!(await VI.abrirCaso(eq, 'operation', v.op, MOTIVO)).ok, 'sin la llave sellada no se abre una operación');
+    q(!(await VI.operacionCerrada(E, v.num)), 'y sus llamadas y su recorrido se leen');
+    q((await VI.abrirCaso(eq, 'compa_conversation', cp, MOTIVO)).ok, 'la conversación de El Compa, abierta');
     q(uno(`select count(*) from audit_entries where action = 'caso.abrir' and actor_id = '${E}' and target_id in ('${v.kid}', '${v.dis}', '${v.hilo}', '${v.op}') and reason = '${MOTIVO}'`) === '4', 'cada apertura quedó en la auditoría');
     sql(`update break_glass set expires_at = now() - interval '1 second' where staff_id = '${E}' and target_id = '${v.kid}'`); ca = await SO.casoEquipo(eq, v.tk); q(ca.reservado, 'a los 10 minutos se cierra solo');
   }
@@ -102,18 +139,34 @@ const Cola = async (C, eqx, cola) => { const v = []; for (let pag = 1; pag <= 20
   const tt = uno(`insert into ticket_types (event_id, city_id, name, price_cents, capacity) values (${EV}, 'hzl', ${J({ es: 'General', en: 'General' })}, 1500, 20) returning id`);
   const cod = sql(`insert into tickets (event_date_id, event_id, city_id, ticket_type_id, operation_id, holder_user_id, admits, kind, price_cents, fee_cents) values (${FE}, ${EV}, 'hzl', ${tt}, ${opB}, '${ig.U}', 1, 'paid', 1500, 175) returning code`).split('\n')[0];
   const BO = app('apps/web/lib/boletos-admin.ts'), EA = app('apps/web/lib/evt-admin.ts');
-  const act = await EA.actividadEventos(ig.U); ok(act.boletos.length === 1 && !dice(act.boletos, `Retiro ${S}`, 1500) && act.boletos[0].evento.es === 'Reservado', 'Usuario 360 › Actividad: «Reservado»');
-  ok(!dice((await BO.buscarBoletosAdmin(eq, cod)).filas, `Retiro ${S}`) && (await BO.buscarBoletosAdmin(eq, cod)).filas.length === 1, 'Buscar boleto por código: «Reservado»');
+  // Quién abrió qué: siempre con su clase y su referencia; el motivo, solo con el permiso más alto
+  for (const v of V.filter((x) => x.del)) {
+    const A = JSON.parse(uno(`select json_agg(json_build_object('action', action, 'target_kind', target_kind, 'target_id', target_id, 'before', before, 'after', after, 'reason', reason, 'reservado', true)) from audit_entries where action = 'caso.abrir' and actor_id = '${E}' and target_id in ('${v.kid}', '${v.op}')`));
+    const a = A.map((x) => DE.taparAuditoria(x, COMO)), b = A.map((x) => DE.taparAuditoria(x, { ...COMO, ve: true }));
+    ok(a.length === 2 && a.some((x) => x.target_id === v.tk) && a.some((x) => x.target_id === `Cobro ${v.pago}`) && a.every((x) => x.reason === 'Motivo reservado') && b.every((x) => x.reason === MOTIVO) && !dice(b, v.nombre, v.num), `${v.k}: la apertura en la auditoría`);
+  }
+  ok(!!(await sqlFalla(`insert into break_glass (staff_id, target_kind, target_id, reason, expires_at) values ('${MIRA}', 'dispute', '${V[0].dis}', '${MOTIVO}', now() + interval '5 minutes')`)), 'la base no deja abrir a quien solo mira');
+  // Fila 30: en una pestaña que dice el rubro no se encuentra a una persona
+  ok((await TX.listaTx(eq, F('Personasalud', 'sal'))).filas.length === 0 && (await TX.listaTx(eq, F(V[0].nombre, 'sal'))).filas.length === 1, 'la pestaña de Salud no busca personas');
+  // Fila 31: los cupones de la ficha de una persona
+  [V[0], V[4]].forEach(canje);
+  for (const v of [V[0], V[4]]) { const x = (await VC.comunidad360(E, v.U)); ok(v.del ? dice(x, 'Reservado') && !dice(x, v.nombre, `Cupón ${v.k}${S}`) : dice(x, v.nombre), `${v.k}: los cupones de su ficha`); }
+  const act = await EA.actividadEventos(ig.U); ok(act.boletos.length === 1 && !dice(act.boletos, `Retiro ${S}`, 1500) && act.boletos[0].evento.es === 'Reservado' && act.boletos[0].dia === '' && !act.boletos[0].num, 'Usuario 360 › Actividad: «Reservado»');
+  ok(!dice((await BO.buscarBoletosAdmin(eq, cod)).filas, `Retiro ${S}`) && (await BO.buscarBoletosAdmin(eq, cod)).filas.length === 1 && (await BO.buscarBoletosAdmin(eq, cod)).filas[0].dia === '', 'Buscar boleto por código: «Reservado», sin el día');
+  ok((await BO.buscarBoletosAdmin(eq, `Retiro ${S}`)).filas.every((x) => !dice(x, 'Personaiglesia')), 'Buscar boleto por el evento: sin la persona');
   ok((await BO.boletoAdmin(eq, cod)).reservado && !dice(await BO.boletoAdmin(eq, cod), `Retiro ${S}`, 1500), 'la ficha del boleto, cerrada');
   ok(!!(await BO.accionBoletoAdmin(eq, cod, 'anular', MOTIVO)).err, 'actuar sobre el boleto pide abrirlo');
   ok((await VI.abrirCaso(eq, 'ticket', cod, MOTIVO)).ok && dice(await BO.boletoAdmin(eq, cod), `Retiro ${S}`), 'con motivo, completa');
   const ve = await BO.ventasEventoAdmin(EV, E); ok(ve.ordenes.length === 1 && ve.ordenes[0].total === 1675 && !dice(ve.ordenes, cod, 'Persona', 'B-88'), 'las ventas del evento: monto, sin la persona');
+  // Fila 28: el archivo de la puerta
+  for (const tipo of ['asistencia', 'historial']) { const x = await PU.exportarAdmin(eq, FE, tipo, MOTIVO); ok(x.ok !== false && !dice(x, 'Personaiglesia', cod.slice(-4)), `el archivo de la puerta (${tipo}): sin nombres ni códigos`); }
+  await panelEquipo(V);
   for (const [queue, k] of [['renta', 'rental'], ['entrega', 'incident'], ['firmar', 'drive'], ['medios', 'media']]) ok((await C.reservaDeCaso(eq, { queue, subject_kind: k, subject_id: '0' })) === null, `${queue}: un caso que no existe no es reservado`);
   const s2 = { ...eq, cities: ['zzz'], ciudadesRol: ['zzz'] }; ok(!(await VI.abrirCaso(s2, 'support_case', V[0].tk, MOTIVO)).ok, 'de otra ciudad no se abre');
   ok(!(await VI.abrirCaso({ ...eq, puede: () => false, role: 'solo' }, 'operation', DE.llaveOperacion(V[0].op), MOTIVO)).ok, 'sin el permiso de su pantalla no se abre');
 })().catch((e) => { console.error(e); malos++; }).finally(() => {
   const L = hechos.map((x) => `'${x}'`).join(',');
   try { sql(`update queue_items set status = 'decided', decision = 'cerrada', decided_at = now() where status = 'open' and business_id in (${L}); update help_requests set status = 'resolved' where business_id in (${L}) and status <> 'resolved'; update support_cases set status = 'resolved', resolved_by = 'staff', resolved_at = now() where business_id in (${L}) and status <> 'resolved';
-    update disputes set status = 'won', closed_at = now() where business_id in (${L}); update staff_members set status = 'removed' where user_id in ('${E}', '${E2}')`); sql(`update businesses set status = 'hidden' where id in (${L})`); } catch (e) { console.log('limpieza:', String(e.message).slice(0, 300)); }
+    update disputes set status = 'won', closed_at = now() where business_id in (${L}); update staff_members set status = 'removed' where user_id in ('${E}', '${E2}', '${MIRA}')`); sql(`update businesses set status = 'hidden' where id in (${L})`); } catch (e) { console.log('limpieza:', String(e.message).slice(0, 300)); }
   console.log(`${n - malos}/${n}`); if (malos) process.exit(1); console.log('OK s99-delicado'); process.exit(0);
 });

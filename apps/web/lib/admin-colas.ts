@@ -581,8 +581,8 @@ export async function caso(s: Staff, id: string) {
     // 23 dic · Boletos: lo que se puede devolver y quién lo paga, mirado en el servidor (lib/boletos-devolucion-equipo); al decidir se vuelve a mirar.
     const opB = h?.k === "tickets" && q.status === "open" && base.puedeDecidir && s.puede("tx", "aprobar") ? (await db().query<{ op: string }>(`select operation_id::text as op from help_requests where id = $1::bigint`, [q.subject_id])).rows[0]?.op : null;
     const devBoletos = opB ? await (await import("./boletos-devolucion-equipo")).previoEquipo(s.id, opB) : null;
-    // S-99 · La ficha cerrada: lo que la consulta ya tapó, y tampoco el servicio, el rubro ni el dinero de la operación.
-    if (base.reservado) return { ...base, negocio: null, ayuda: h ? { ...h, svc: null, rub: null, total: null, pago: 0, retCamino: 0, tope: null, encargo: false, ampliada: null } : null, devBoletos: null, puedeDinero: s.puede("tx", "aprobar"), pausa: null, personasEstafa: 0, copiloto: false, suya: await esSuPersona(db(), s.id, h?.uid, h?.cliente) };
+    // S-99 · La ficha cerrada: solo de quién es. Ni el número, ni qué clase de operación es, ni si es de Salud, ni lo que pide.
+    if (base.reservado) return { ...base, negocio: null, deQuien: h?.quien ?? null, suya: await esSuPersona(db(), s.id, h?.uid, h?.cliente) };
     return { ...base, negocio, ayuda: h ?? null, devBoletos, puedeDinero: s.puede("tx", "aprobar"), pausa, personasEstafa, copiloto, suya: await esSuPersona(db(), s.id, h?.uid, h?.cliente) };
   }
   if (q.queue === "renta") {

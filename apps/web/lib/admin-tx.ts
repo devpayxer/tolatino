@@ -1,5 +1,5 @@
 import "server-only";
-import { ABIERTO, llaveOperacion, OPERACION_DELICADA, rotuloReservado } from "./delicado-equipo";
+import { ABIERTO, alDia, llaveOperacion, OPERACION_DELICADA, puedeAbrirCaso, rotuloReservado } from "./delicado-equipo";
 import { TOTAL_VIGENTE_SQL } from "./total-sql";
 import { RECIBOS_SQL, type FilaRecibo, type ReciboCita } from "./cita-recibo";
 import { NO_ENTREGA_SQL, type NoEntrega } from "./encargo-no-entregado-comun";
@@ -99,11 +99,13 @@ export function motivoCierreCita(razon: string | null, motivoNeg: string | null,
 }
 const DICE_RUBRO = (f: FiltrosTx) => f.tab === "sal" || f.tab === "pro" || f.tab === "auto";
 /* Seguridad · S-99 · Cómo sale una fila reservada (lib/delicado-equipo.ts), decidido aquí y nunca en la pantalla:
-   · «persona»: la persona, el número y el estado; el negocio, el rubro y el dinero dicen «Reservado».
-   · «negocio»: si la pestaña o lo buscado ya dice el negocio o su rubro, la persona y el número no salen: el negocio, el día y la referencia del cobro.
+   · «persona»: la persona; el negocio dice «Reservado».
+   · «negocio»: si la pestaña o lo buscado ya dice el negocio o su rubro, la persona no sale.
+   · en las dos: el estado, el día, la referencia del cobro y su dinero igual que siempre (lista y archivo cuadran con los totales); nunca el número ni de qué fue.
    · con el caso abierto por quien mira: la fila de siempre.
    VACIA obliga a que todo campo nuevo de la fila diga aquí qué vale cuando está tapada: lo que no se nombra no compila. */
-type Vista = { reservado?: "persona" | "negocio"; llave?: string; ref?: string | null };
+/* bruto: el monto de una fila reservada, el de siempre; en Doctores, lo cobrado en la app (el importe de la cita no sale: saludSinDatosAlEquipo). */
+type Vista = { bruto?: number; reservado?: "persona" | "negocio"; llave?: string; ref?: string | null };
 type FilaPintada = Omit<FilaTx, "cierre"> & { cierre: CierreTx | null; suya: boolean; suyoNeg: boolean };
 const VACIA: Omit<FilaPintada, "num" | "k" | "uid" | "quien" | "at" | "tz" | "st" | "bname" | "biz"> = {
   total: 0, p: null, mode: null, alc: false, alcId: null, detalle: null, noEnt: null, pago: null, devuelto: 0, devTot: 0, comision: 0, servicio: 0, tarjeta: null, pid: null, disputa: null, rep: null,
@@ -111,10 +113,9 @@ const VACIA: Omit<FilaPintada, "num" | "k" | "uid" | "quien" | "at" | "tz" | "st
   tallas: null, fi: null, vi: null, no: null, ins: null, vis: null, ep: null, apt: null, lay: null, enPersona: null, cxPuede: false, noLlego: false, para: null, cierre: null, sobra: 0, volvio: 0,
   estV: 0, estAp: 0, estCob: 0, estFallo: 0, cant: null, cob: 0, reten: 0, recibo: null, suya: false, suyoNeg: false,
 };
-function filaReservada(x: FilaPintada, porNegocio: boolean, rot: string, id: string): FilaPintada & Vista {
-  const llave = llaveOperacion(id);
-  return porNegocio ? { ...VACIA, reservado: "negocio", llave, ref: x.pid, num: "", k: x.k, uid: "", quien: "", at: `${x.at.slice(0, 10)}T12:00:00Z`, tz: x.tz, st: x.st, bname: x.bname, biz: x.biz }
-    : { ...VACIA, reservado: "persona", llave, num: x.num, k: x.k, uid: x.uid, quien: x.quien, at: x.at, tz: x.tz, st: x.st, bname: rot, biz: "" };
+function filaReservada(x: FilaPintada, porNegocio: boolean, rot: string, id: string | null, bruto: number): FilaPintada & Vista {
+  const comun = { ...VACIA, llave: id ? llaveOperacion(id) : undefined, ref: x.pid, num: "", k: "" as string as FilaPintada["k"], at: alDia(x.at), tz: x.tz, st: x.st, total: bruto, pago: x.pago, devuelto: x.devuelto, devTot: x.devTot, comision: x.comision, servicio: x.servicio, cob: x.cob, reten: x.reten };
+  return porNegocio ? { ...comun, reservado: "negocio", uid: "", quien: "", bname: x.bname, biz: x.biz } : { ...comun, reservado: "persona", uid: x.uid, quien: x.quien, bname: rot, biz: "" };
 }
 /* ¿Lo buscado encuentra al negocio? Entonces la fila es de ese negocio (la misma comparación que la consulta: sin mayúsculas, el texto entero). */
 const porNegocioTx = (f: FiltrosTx, x: { bname: string; biz: string }) => DICE_RUBRO(f) || (!!f.q && [x.bname, x.biz].some((t) => t.toLowerCase().includes(f.q.toLowerCase())));
@@ -143,9 +144,9 @@ const DESDE = `from operations o join businesses b on b.id = o.business_id and o
 export async function listaTx(s: Staff, f: FiltrosTx) {
   const { w, v } = donde(s, f), YO = "$" + (v.length + 1);
   const [L, n, k] = await Promise.all([
-    qAcceso<Omit<FilaTx, "cierre"> & { opId: string; tapada: boolean; cierre: { por: string; razon: string | null; motivo: string | null; quien: string | null; cuando: string; cobros: CierreTx["cobros"] } | null }>({ equipo: s.id },
+    qAcceso<Omit<FilaTx, "cierre"> & { opId: string; tapada: boolean; bruto: number; cierre: { por: string; razon: string | null; motivo: string | null; quien: string | null; cuando: string; cobros: CierreTx["cobros"] } | null }>({ equipo: s.id },
       // nosemgrep: tolatino-sql-con-texto-interpolado — donde() solo pone condiciones fijas con $n (la pestaña por mapa fijo); la página es un número
-      `select o.id::text as "opId", ${OPERACION_DELICADA("o")} and not ${ABIERTO("operation", YO, "o.id::text")} as "tapada", o.number as num, o.kind as k, o.business_id as biz, b.name as bname, u.id::text as uid, ${nombreOTel("u")} as quien,
+      `select o.id::text as "opId", case when o.details->>'rubro' = 'salud' or b.category_id = 'NEG-SALUD' then (select coalesce(sum(pb.amount_cents), 0)::int from payments pb where pb.operation_id = o.id and pb.status in ('held', 'captured', 'partially_refunded', 'refunded')) when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as bruto, ${OPERACION_DELICADA("o")} and not ${ABIERTO("operation", YO, "o.id::text")} as "tapada", o.number as num, o.kind as k, o.business_id as biz, b.name as bname, u.id::text as uid, ${nombreOTel("u")} as quien,
               to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, zona_ciudad(o.city_id) as tz, case when o.details->>'rubro' = 'salud' or b.category_id = 'NEG-SALUD' then 0 else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, o.party_size as p, o.mode, o.alcohol as alc, case when o.alcohol then (select c.result from alcohol_id_checks c where c.operation_id = o.id order by c.id desc limit 1) end as "alcId", ${EST_TX} as st, o.cancelled_by as detalle, case when o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL} then o.cancel_reason end as "noEnt",
               py.status as pago, coalesce(py.refunded_cents, 0) as devuelto, (select coalesce(sum(p4.refunded_cents), 0)::int from payments p4 where p4.operation_id = o.id) as "devTot", coalesce(py.fee_cents, 0) - coalesce(py.service_cents, 0) as comision, case when o.mayoreo then (select x.cargos from mayoreo_cuenta(o.id) x) else coalesce((select sum(p4.service_cents)::int from payments p4 where o.kind = 'market_order' and p4.operation_id = o.id and p4.kind in ('full', 'extra') and p4.status in ('captured', 'partially_refunded', 'refunded')), o.service_fee_cents + o.small_order_fee_cents) end as servicio, case when py.card_last4 is null then null else upper(py.card_brand) || ' ·· ' || py.card_last4 end as tarjeta,
               py.id::text as pid, (select d.status from disputes d where d.payment_id = py.id order by d.id desc limit 1) as disputa,
@@ -237,10 +238,10 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
   // 23 dic (H-1b) · Lo que pagó en total quien ya cerró su cita de Auto o de Hogar: la misma cuenta que ve en su cita (lib/cita-recibo.ts). Una lectura por página.
   const citas = L.rows.filter((x) => x.k === "appointment").map((x) => x.num);
   const recibos = new Map(citas.length ? (await qAcceso<FilaRecibo>({ equipo: s.id }, RECIBOS_SQL, [citas])).rows.map((x) => [x.num, x.r]) : []);
-  const rot = await rotuloReservado();
+  const rot = await rotuloReservado(), abre = puedeAbrirCaso(s, "operation");
   return { filas: L.rows.map((x): FilaPintada & Vista => {
-    const { opId, tapada, ...y } = x, fila: FilaPintada = { ...y, cierre: cierreCita(x), recibo: recibos.get(x.num) ?? null, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) };
-    return tapada ? filaReservada(fila, porNegocioTx(f, x), rot, opId) : fila;
+    const { opId, tapada, bruto, ...y } = x, fila: FilaPintada = { ...y, cierre: cierreCita(x), recibo: recibos.get(x.num) ?? null, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) };
+    return tapada ? filaReservada(fila, porNegocioTx(f, x), rot, abre ? opId : null, bruto) : fila;
   }), total: n.rows[0]!.n, kpi: k.rows[0]! };
 }
 export type ListaTx = Awaited<ReturnType<typeof listaTx>>;
@@ -263,13 +264,13 @@ export async function lineasMercTx(s: Staff, nums: string[]): Promise<Record<str
 /* Lo filtrado para exportar (hasta 5,000 filas); el CSV se arma en la acción, con las celdas neutralizadas. */
 export async function filasExportTx(s: Staff, f: FiltrosTx) {
   const { w, v } = donde(s, f);
-  const r = await qAcceso<{ num: string; at: string; k: string; biz: string; bname: string; quien: string; total: number | null; st: string; del: boolean; ref: string | null }>({ equipo: s.id },
+  const r = await qAcceso<{ num: string; at: string; k: string; biz: string; bname: string; quien: string; total: number | null; bruto: number; st: string; del: boolean; ref: string | null }>({ equipo: s.id },
     // nosemgrep: tolatino-sql-con-texto-interpolado — donde() solo pone condiciones fijas con $n (la pestaña por mapa fijo); la página es un número
-    `select o.number as num, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, o.kind as k, o.business_id as biz, b.name as bname, ${OPERACION_DELICADA("o")} as del, (select max(p9.id)::text from payments p9 where p9.operation_id = o.id and p9.kind in ('full', 'deposit')) as ref,
+    `select o.number as num, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, o.kind as k, o.business_id as biz, b.name as bname, ${OPERACION_DELICADA("o")} as del, case when o.details->>'rubro' = 'salud' or b.category_id = 'NEG-SALUD' then (select coalesce(sum(pb.amount_cents), 0)::int from payments pb where pb.operation_id = o.id and pb.status in ('held', 'captured', 'partially_refunded', 'refunded')) when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as bruto, (select max(p9.id)::text from payments p9 where p9.operation_id = o.id and p9.kind in ('full', 'deposit')) as ref,
             ${nombreOTel("u")} as quien, case when o.details->>'rubro' = 'salud' or b.category_id = 'NEG-SALUD' then null else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, ${EST_TX} as st
        ${DESDE} where ${w} order by o.id desc limit 5000`, v);
   const ST: Record<string, string> = { pend: "Pendiente", curso: "En curso", done: "Terminado", cx: "Cancelado", no: "No se dio" };
-  // S-99 · Un archivo no se abre con motivo: lo reservado sale siempre tapado, como en la lista.
-  const rot = await rotuloReservado(), fila = (x: (typeof r.rows)[number]) => (!x.del ? x : porNegocioTx(f, x) ? { ...x, num: x.ref ? `Cobro ${x.ref}` : "", at: x.at.slice(0, 10), quien: rot, total: null } : { ...x, bname: rot, total: null });
+  // S-99 · Un archivo no se abre con motivo: lo reservado sale siempre tapado, como en la lista, con su monto y la referencia de su cobro.
+  const rot = await rotuloReservado(), fila = (x: (typeof r.rows)[number]) => (!x.del ? x : { ...x, num: x.ref ? `Cobro ${x.ref}` : "", at: x.at.slice(0, 10), k: rot, total: x.bruto, ...(porNegocioTx(f, x) ? { quien: rot } : { bname: rot }) });
   return r.rows.map(fila).map((x) => [x.num, x.at, ({ order: "Pedido", market_order: "Pedido del mercado", appointment: "Cita", table: "Reservación", plan: "Plan", rental: "Renta", hold: "Apartado", party: "Fiesta", trip: "Viaje", visit: "Visita", enrollment: "Inscripción", night: "Noche", tickets: "Boletos", private_event: "Evento privado" } as Record<string, string>)[x.k] ?? x.k, x.bname, x.quien, x.total == null ? "" : (x.total / 100).toFixed(2), ST[x.st] ?? x.st]);
 }

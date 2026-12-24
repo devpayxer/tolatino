@@ -3,7 +3,7 @@ import { DEF_APPS } from "./app-nativa-comun";
 import type { Staff } from "./admin";
 import { anotarLectura, lecturasDe } from "./lecturas-equipo";
 import { db } from "./db";
-import { ABIERTO, CASO_DELICADO, llaveOperacion, rotuloReservado } from "./delicado-equipo";
+import { ABIERTO, alDia, CASO_DELICADO, llaveOperacion, rotuloReservado } from "./delicado-equipo";
 import { telefonoBonito } from "./panel";
 import { uuidONulo } from "./llave-sql";
 import { qAcceso } from "./acceso-db";
@@ -194,15 +194,16 @@ export type Usuario360 = NonNullable<Awaited<ReturnType<typeof usuario360>>>;
    devuelto; sus tarjetas guardadas (marca y últimos 4: el número completo lo guarda Stripe) y sus últimos cobros con el negocio y el estado.
    El Wallet del prototipo no existe en el código (plan fase 6 §6 #8: solo tarjeta): no se muestra. Después de usuario360() (permiso y ciudad). */
 export async function dinero360(uid: string, staffId: string) {
-  // Seguridad · S-99 · Un cobro reservado sale con el negocio y el monto en «Reservado» y fuera de los totales (que lo dicen), salvo con el caso abierto por quien mira.
+  // Seguridad · S-99 · Un cobro reservado sale con su referencia, su día y su monto, sin el negocio ni el número; y suma en su propia línea, «Reservado», aparte de los totales.
   const DEL = CASO_DELICADO("p.operation_id", "p.business_id");
   const [k, tarjetas, cobros, rot] = await Promise.all([
-    qAcceso<{ cobrado: number; retenido: number; devuelto: number; n: number; aparte: number }>({ equipo: staffId }, 
+    qAcceso<{ cobrado: number; retenido: number; devuelto: number; n: number; aparte: { n: number; cobrado: number; retenido: number; devuelto: number } }>({ equipo: staffId }, 
       // 23 dic (admin-avisos-9) · «Cobrado» es BRUTO, igual que en el 360 del negocio (lib/admin-dinero): lo devuelto va aparte.
       `select coalesce(sum(p.amount_cents) filter (where p.status in ('captured', 'partially_refunded', 'refunded') and p.created_at > now() - interval '90 days'), 0)::int as cobrado,
               coalesce(sum(p.amount_cents) filter (where p.status = 'held'), 0)::int as retenido,
               coalesce(sum(p.refunded_cents) filter (where p.created_at > now() - interval '90 days'), 0)::int as devuelto,
-              (select count(*)::int from payments x where x.user_id = $1) as n, (select count(*)::int from payments p where p.user_id = $1 and ${DEL}) as aparte
+              (select count(*)::int from payments x where x.user_id = $1) as n, (select jsonb_build_object('n', count(*), 'cobrado', coalesce(sum(p.amount_cents) filter (where p.status in ('captured', 'partially_refunded', 'refunded') and p.created_at > now() - interval '90 days'), 0),
+                 'retenido', coalesce(sum(p.amount_cents) filter (where p.status = 'held'), 0), 'devuelto', coalesce(sum(p.refunded_cents) filter (where p.created_at > now() - interval '90 days'), 0)) from payments p where p.user_id = $1 and ${DEL}) as aparte
          from payments p where p.user_id = $1 and not ${DEL}`, [uid]),
     qAcceso<{ brand: string; last4: string; exp: string; def: boolean; sim: boolean }>({ equipo: staffId }, 
       `select brand, last4, exp, is_default as def, simulated as sim from payment_methods where user_id = $1 and status = 'active' order by is_default desc, created_at desc limit 10`, [uid]),
@@ -212,8 +213,8 @@ export async function dinero360(uid: string, staffId: string) {
         where p.user_id = $1 order by p.created_at desc limit 20`, [uid, staffId]),
     rotuloReservado(),
   ]);
-  return { ...(k.rows[0] ?? { cobrado: 0, retenido: 0, devuelto: 0, n: 0, aparte: 0 }), tarjetas: tarjetas.rows,
-    cobros: cobros.rows.map(({ opId, tapado, ...x }, i) => (tapado ? { ...x, id: `r${i}`, negocio: rot, biz: "", cents: 0, devuelto: 0, kind: "", last4: null, reservado: true as const, llave: opId ? llaveOperacion(opId) : null } : { ...x, reservado: false as const, llave: null })) };
+  return { ...(k.rows[0] ?? { cobrado: 0, retenido: 0, devuelto: 0, n: 0, aparte: { n: 0, cobrado: 0, retenido: 0, devuelto: 0 } }), tarjetas: tarjetas.rows,
+    cobros: cobros.rows.map(({ opId, tapado, ...x }) => (tapado ? { ...x, num: null, negocio: rot, biz: "", at: alDia(new Date(x.at).toISOString()), kind: "", last4: null, reservado: true as const, llave: opId ? llaveOperacion(opId) : null } : { ...x, reservado: false as const, llave: null })) };
 }
 export type Dinero360 = Awaited<ReturnType<typeof dinero360>>;
 export type Cifras360 = Awaited<ReturnType<typeof cifras360>>;

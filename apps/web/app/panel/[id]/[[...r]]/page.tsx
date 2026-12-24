@@ -71,6 +71,10 @@ const DET_PARTE: Record<string, string> = {
   msg: "msg", rep: "dlv", env: "dlv", envsr: "dlv", evt: "evt", door: "evt",
 };
 
+/* S-99 · Las partes que abre el equipo en un negocio reservado, y las pantallas de «Lo que vendes» que traen personas. */
+const PARTES_RESERVADO = ["page", "cat"] as const;
+const SUB_CON_PERSONAS = new Set(["pedidos", "reservaciones", "jobs", "inscripciones", "visitas", "encargos", "puestos"]);
+
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string; r?: string[] }>; searchParams: Promise<{ puesto?: string; det?: string; f?: string; q?: string; b?: string; antes?: string; t?: string; vuelta?: string; equipo?: string; h?: string; m?: string; l?: string; p?: string }> }) {
   const [{ id, r = [] }, sp0, lang, u] = await Promise.all([params, searchParams, idioma(), yo()]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/panel/${id}${r.length ? `/${r.join("/")}` : ""}`)}`);
@@ -120,6 +124,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </main>
     );
   }
+  // Seguridad · S-99 · Un negocio reservado en la vista del equipo abre solo su página y lo que vende: nada que diga una persona. Se decide aquí, por las partes, antes de leer
+  // nada: sin «ord», «msg», «evt», «dlv» ni «pay» no se consulta ninguna cita, pedido, inscripción, visita, mensaje, evento ni cobro.
+  let tapado = false;
+  if (equipo?.negocio.reservado) {
+    equipo.partes = [...PARTES_RESERVADO];
+    const d0 = ruta.det?.split(":")[0] ?? "", dp = DET_PARTE[d0];
+    tapado = !(["pag", "mas", "cpa"].includes(ruta.sec) || (ruta.sec === "mod" && !SUB_CON_PERSONAS.has(ruta.sub ?? ""))) || (!!dp && !puedeParte(equipo.partes, dp)) || d0 === "vap" || d0 === "vac";
+  }
   // PERM · Hoy y Clientes son de quien VENDE (la barra no los enseña si el negocio no vende): un miembro con «Hoy y pedidos» de un negocio que no
   // vende y escribe /hoy o /clientes a mano va a su primera sección (primeraSeccion mira lo mismo), no a una pantalla vacía.
   if (dueno && (ruta.sec === "hoy" || ruta.sec === "cli") && !puedeParte(acc.partes, "page")) { const s = await primeraSeccion(dueno); if (s !== "/hoy") redirect(`/panel/${dueno.negocio.id}${s}`); }
@@ -135,6 +147,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                                     and actor_id = $2 and after->>'seccion' = $3 and coalesce(after->>'detalle', '') = $4 limit 1`, [neg.id, equipo.yo.id, sec, det])).rowCount;
       if (!ya) await auditar(c, { actor: equipo.yo.id, action: "negocio.ver_panel", targetKind: "business", targetId: neg.id, city: neg.city_id, after: { seccion: sec, detalle: det || null, estado: neg.status }, reason: "Panel del dueño (solo lectura)" });
     });
+  }
+  if (tapado) {
+    const es = lang === "es";
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col justify-center gap-2 px-5">
+        <span className="font-mono text-[10px] font-extrabold tracking-[0.12em] text-text-muted">{es ? "RESERVADO" : "PRIVATE"}</span>
+        <h1 className="font-display text-[24px] font-extrabold tracking-[-0.04em]">{es ? "Esta parte es reservada" : "This part is private"}</h1>
+        <p className="text-[13.5px] text-text-2">{es ? "Lo que las personas piden en este negocio no sale en esta vista. Si hace falta para un caso, se abre desde el caso, con motivo." : "What people request at this business does not show in this view. If a case needs it, open it from the case, with a reason."}</p>
+        <a href={`/admin/negocios/${acc.negocio.id}`} className="text-[13.5px] font-bold underline">{es ? "Volver al negocio" : "Back to the business"}</a>
+      </main>
+    );
   }
   const d = await datosPanel(acc, lang);
   if (!d) notFound();

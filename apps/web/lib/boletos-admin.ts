@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { verificarFirma } from "./boletos-qr";
 import { db, tx } from "./db";
-import { ABIERTO, NEGOCIO_DELICADO, OPERACION_DELICADA, RESERVADO } from "./delicado-equipo";
+import { ABIERTO, alDia, NEGOCIO_DELICADO, OPERACION_DELICADA, RESERVADO } from "./delicado-equipo";
 import { exigirAbierto } from "./sistema/vidrio";
 import { pasesPronto } from "./pases/pronto";
 import type { Bi } from "./evt-comun";
@@ -18,7 +18,7 @@ const ID = /^\d{1,18}$/, COD = /^TL-[A-HJ-NP-Z2-9]{3}-[2-9]{4}$/, NUM = /^B-\d{1
 export type FilaBoletoAdm = { tz: string; code: string; estado: string; evento: Bi; dia: string; tipo: Bi | null; mesa: Bi | null; quien: string; tel4: string | null; num: string; precio: number; ciudad: string; reservado: boolean };
 /* Seguridad · S-99 · Un boleto se busca por la persona: el de un evento reservado sale sin decir cuál es hasta abrirlo con motivo (`q`: el parámetro con quien mira). */
 const DEL_BOL = `(${OPERACION_DELICADA("o")} or ${NEGOCIO_DELICADO("e.business_id")})`;
-const sinEvento = <T extends FilaBoletoAdm>(b: T): T => (b.reservado ? { ...b, evento: RESERVADO as Bi, tipo: null, mesa: null, precio: 0 } : b);
+const sinEvento = <T extends FilaBoletoAdm>(b: T): T => (b.reservado ? { ...b, evento: RESERVADO as Bi, dia: "", tipo: null, mesa: null, precio: 0, num: "" } : b);
 const SEL = (q: string, mas = "") => `select c.timezone as tz, ${DEL_BOL} and not ${ABIERTO("ticket", q, "t.id::text")} as reservado, ${mas} t.code, t.status as estado, e.title as evento, d.local_date::text as dia, tt.name as tipo, et.zone as mesa,
                     coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), case when t.kind = 'comp' then 'Cortesía · ' || t.comp_name end, 'Vecino') as quien, right(u.phone, 4) as tel4, o.number as num, t.price_cents as precio, c.name as ciudad
                from tickets t join operations o on o.id = t.operation_id join event_dates d on d.id = t.event_date_id join events e on e.id = t.event_id join cities c on c.id = t.city_id
@@ -149,7 +149,7 @@ export async function ventasEventoAdmin(eventoId: string, staffId: string) {
          from operations o join users u on u.id = o.user_id where o.kind = 'tickets' and o.pay_mode = 'app' and (o.details->>'event_id')::bigint = $1::bigint and o.status = 'confirmed' order by o.id desc limit 20`, [eventoId]),
   ]);
   // S-99 · En la ficha de un evento reservado, sus ventas se cuadran por la referencia del cobro y el monto: ni la persona, ni el número, ni el boleto, ni la hora.
-  return { kpi: k.rows[0]!, ordenes: o.rows.map(({ del, ref, ...x }) => (del ? { ...x, num: "", quien: "", code: "", at: `${x.at.slice(0, 10)}T12:00:00Z`, ref, reservado: true } : { ...x, ref: null, reservado: false })) };
+  return { kpi: k.rows[0]!, ordenes: o.rows.map(({ del, ref, ...x }) => (del ? { ...x, num: "", quien: "", code: "", at: alDia(x.at), ref, reservado: true } : { ...x, ref: null, reservado: false })) };
 }
 /* KPI de la cabecera: BOLETOS EMITIDOS · BRUTO BOLETOS (en las ciudades del equipo). */
 export async function kpiBoletosAdmin(s: Staff) {

@@ -178,11 +178,11 @@ export type ResumenCompa = {
   total: number; solo: number; conCaso: number; persona: number; dueno: number; acciones: number; abiertas: number; sinIa: number;
   porMotivo: Record<string, number>; porUso: Record<string, number>; porCanal: Record<string, number>;
   copiloto: CifrasCopiloto; marcadas: number; marcadas7: number; horario: { dias: number; desde: number; hasta: number };
-  noSupo: NoSupo[]; noSupoAbiertos: number; noSupoTotal: number; leer: boolean; articulos: { slug: string; titulo: string }[];
+  noSupo: NoSupo[]; noSupoReservadas: number; noSupoAbiertos: number; noSupoTotal: number; leer: boolean; articulos: { slug: string; titulo: string }[];
 };
 export async function resumenCompa(s: Staff, f: { estado?: string | null } = {}): Promise<ResumenCompa> {
   const leer = s.puede("compa", "editar"), est = f.estado === "noted" || f.estado === "fixed" ? f.estado : "open";
-  const [K, P, MK, NS, NN, AR, h] = await Promise.all([
+  const [K, P, MK, NS, NN, AR, h, RV] = await Promise.all([ // S-99 · RV: las preguntas de conversaciones reservadas no salen; solo cuántas son
     db().query<{ uso: string; canal: string; res: string; motivo: string | null; n: number; sin_ia: number; caso: number }>(
       `select use as uso, case when channel = 'web' then 'app' else channel end as canal, outcome as res, handoff_reason as motivo, count(*)::int as n,
               count(*) filter (where not ai)::int as sin_ia, count(support_case_id)::int as caso
@@ -199,12 +199,14 @@ export async function resumenCompa(s: Staff, f: { estado?: string | null } = {})
               case when $2 then q.note end as nota, c.number as num, ci.name as ciudad, ${ISO("q.at")} as at, ${QUIEN("u")} as quien
          from compa_unknowns q join compa_conversations c on c.id = q.conversation_id join cities ci on ci.id = q.city_id
          left join users u on u.id = q.decided_by
-        where q.status = $3 and q.purged_at is null and ${SUS("q.city_id", "$1")} order by q.at desc, q.id desc limit 12`, [s.cities, leer, est]),
+        where q.status = $3 and q.purged_at is null and ${SUS("q.city_id", "$1")} and not ${CASO_DELICADO("c.operation_id", "c.business_id")} order by q.at desc, q.id desc limit 12`, [s.cities, leer, est]),
     db().query<{ abiertos: number; total: number }>(
       `select count(*) filter (where status = 'open')::int as abiertos, count(*)::int as total from compa_unknowns where purged_at is null and ${SUS("city_id", "$1")}`, [s.cities]),
     // Los artículos vivos de vecinos y negocios (la ayuda indexada solo se lee por ayuda-indice.ts).
     titulosVisibles(["vecino", "negocio"]),
     (await import("../soporte")).horario(),
+    db().query<{ n: number }>(`select count(*)::int as n from compa_unknowns q join compa_conversations c on c.id = q.conversation_id
+        where q.status = $2 and q.purged_at is null and ${SUS("q.city_id", "$1")} and ${CASO_DELICADO("c.operation_id", "c.business_id")}`, [s.cities, est]),
   ]);
   const porMotivo: Record<string, number> = {}, porUso: Record<string, number> = {}, porCanal: Record<string, number> = {};
   let total = 0, solo = 0, conCaso = 0, persona = 0, dueno = 0, acciones = 0, abiertas = 0, sinIa = 0;
@@ -217,7 +219,7 @@ export async function resumenCompa(s: Staff, f: { estado?: string | null } = {})
     if (x.res === "to_owner") { dueno += x.n; porMotivo.owner = (porMotivo.owner ?? 0) + x.n; }
   }
   return { total, solo, conCaso, persona, dueno, acciones, abiertas, sinIa, porMotivo, porUso, porCanal, copiloto: P.rows[0]!, marcadas: MK.rows[0]?.n ?? 0, marcadas7: MK.rows[0]?.n7 ?? 0,
-    horario: h, noSupo: NS.rows.map((x) => ({ ...x, titulo: x.slug ? AR[x.slug]?.es ?? x.slug : null })), noSupoAbiertos: NN.rows[0]?.abiertos ?? 0, noSupoTotal: NN.rows[0]?.total ?? 0, leer,
+    horario: h, noSupo: NS.rows.map((x) => ({ ...x, titulo: x.slug ? AR[x.slug]?.es ?? x.slug : null })), noSupoReservadas: RV.rows[0]?.n ?? 0, noSupoAbiertos: NN.rows[0]?.abiertos ?? 0, noSupoTotal: NN.rows[0]?.total ?? 0, leer,
     articulos: leer ? Object.entries(AR).map(([slug, t]) => ({ slug, titulo: t.es })).sort((a, b) => a.titulo.localeCompare(b.titulo, "es")) : [] };
 }
 

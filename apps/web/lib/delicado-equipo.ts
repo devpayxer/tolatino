@@ -1,5 +1,6 @@
 import "server-only";
 export { llaveOperacion, operacionDeLlave } from "./cifrado";
+import type { Staff } from "./admin";
 import { idioma } from "./idioma";
 import { OPERACION_DELICADA } from "./operacion-delicada";
 
@@ -18,18 +19,40 @@ export const CASO_DELICADO = (op: string, b: string) => `coalesce((select ${OPER
 /* Un caso de Soporte: su operación, la de la ayuda a la que está ligado o su negocio. `k`: el alias de support_cases. */
 export const SOPORTE_DELICADO = (k: string) => CASO_DELICADO(`coalesce(${k}.operation_id, (select hdl.operation_id from help_requests hdl where hdl.id = ${k}.help_request_id))`, `${k}.business_id`);
 /* Ni operación, ni ayuda, ni negocio: lo escrito no sale en ninguna lista (se clasifica por tema, prioridad y antigüedad). */
-export const SOPORTE_SUELTO = (k: string) => `(${k}.operation_id is null and ${k}.help_request_id is null and ${k}.business_id is null)`;
 
 export type ClaseCaso = "help_request" | "support_case" | "dispute" | "chat_thread" | "compa_conversation" | "operation" | "ticket";
 /* ¿Esta persona del equipo tiene abierto ese caso? `quien`: el parámetro con su id ($n); `id`: la columna con el id del caso, en texto. */
 export const ABIERTO = (clase: ClaseCaso, quien: string, id: string) => `exists (select 1 from break_glass bgd where bgd.staff_id = ${quien}::uuid and bgd.target_kind = '${clase}' and bgd.target_id = ${id} and bgd.expires_at > now())`;
+
+/* Abrir un caso pide poder ACTUAR en él, no solo verlo: quien solo mira (el rol «Solo lectura») no abre nada. Lo comprueban abrirCaso() y la base (1262). */
+type Quien = { puede: Staff["puede"]; colas?: string[] };
+export function puedeAbrirCaso(s: Quien, clase: ClaseCaso): boolean {
+  const actua = (sec: string) => s.puede(sec, "editar") || s.puede(sec, "aprobar"), cola = (...k: string[]) => s.puede("colas", "ver") && actua("colas") && k.some((x) => (s.colas ?? []).includes(x));
+  switch (clase) {
+    case "help_request": return actua("colas") || actua("sop");
+    case "support_case": return (s.puede("sop", "ver") && (actua("sop") || s.puede("tx", "aprobar"))) || cola("ticket");
+    case "dispute": return cola("disputa");
+    case "chat_thread": return cola("chat", "medios");
+    case "compa_conversation": return s.puede("compa", "editar");
+    case "operation": return (s.puede("tx", "ver") && actua("tx")) || cola("renta", "entrega", "firmar");
+    case "ticket": return s.puede("evt", "ver") && actua("evt");
+    default: return false;
+  }
+}
 
 /* El rótulo en el idioma de quien mira (fuera de una petición, en español). */
 export const RESERVADO = { es: "Reservado", en: "Private" } as const;
 export async function rotuloReservado(): Promise<string> { try { return RESERVADO[await idioma()]; } catch { return RESERVADO.es; } }
 
 /* La fila sin lo reservado: a cada campo nombrado, lo que lo reemplaza. Lo que no se nombra se queda. */
+/* La fecha de lo reservado va al día: la hora sola ya dice cuál es. */
+export const alDia = (at: string) => `${at.slice(0, 10)}T12:00:00Z`;
 export function taparFila<T extends object>(x: T, con: Partial<T>): T & { reservado: true } { return { ...x, ...con, reservado: true }; }
+
+/* Un envío reservado (lib/admin-reparto-9w.ts, lib/repartidor-admin.ts): en la lista queda el negocio y se va el número; donde salen personas, se va el negocio. */
+export const envioEnLista = <T extends { numero: string; reservado?: boolean }>(x: T): T => (x.reservado ? { ...x, numero: "" } : x);
+export const incidenciaEnLista = <T extends { numero: string | null; nota: { es: string; en: string }; foto: string | null; reservado?: boolean }>(x: T): T => (x.reservado ? { ...x, numero: null, nota: { ...RESERVADO }, foto: null } : x);
+export const envioConPersonas = async <T extends { negocio: string | null }>(x: T, reservado: boolean): Promise<T> => (reservado ? { ...x, negocio: await rotuloReservado() } : x);
 
 /* Las plantillas cuyo nombre ya dice el rubro: en la lista de Envíos salen como «Reservado». */
 const CLAVE_RESERVADA = /^(biz_)?(sal_|del_|fe_|insc_fe)/;
@@ -40,15 +63,26 @@ export const claveReservada = (tpl: string) => CLAVE_RESERVADA.test(tpl);
 export const AUDITORIA_DELICADA = (a: string) => `coalesce(case ${a}.target_kind
   when 'operation' then (select bool_or(${OPERACION_DELICADA("oa")}) from operations oa where oa.id = entero_o_nulo(${a}.target_id) or oa.number = ${a}.target_id)
   when 'order' then (select bool_or(${OPERACION_DELICADA("oa")}) from operations oa where oa.id = entero_o_nulo(${a}.target_id) or oa.number = ${a}.target_id)
-  when 'payment' then true
+  when 'payment' then cobro_reservado(entero_o_nulo(${a}.target_id))
   when 'ticket' then (select ${NEGOCIO_DELICADO("ea.business_id")} from tickets ta join events ea on ea.id = ta.event_id where ta.code = ${a}.target_id or ta.id = entero_o_nulo(${a}.target_id) limit 1)
   when 'help_request' then (select bool_or(${CASO_DELICADO("ha.operation_id", "ha.business_id")}) from help_requests ha where ha.id = entero_o_nulo(${a}.target_id) or ha.number = ${a}.target_id)
   when 'support_case' then (select bool_or(${SOPORTE_DELICADO("ka")}) from support_cases ka where ka.number = ${a}.target_id or ka.id = entero_o_nulo(${a}.target_id))
   when 'dispute' then (select ${CASO_DELICADO("da.operation_id", "da.business_id")} from disputes da where da.id = entero_o_nulo(${a}.target_id))
-  when 'chat_thread' then true
+  when 'chat_thread' then hilo_reservado(entero_o_nulo(${a}.target_id))
   when 'compa_conversation' then (select bool_or(${CASO_DELICADO("ca.operation_id", "ca.business_id")}) from compa_conversations ca where ca.number = ${a}.target_id or ca.id = entero_o_nulo(${a}.target_id))
   when 'case' then (select ${NEGOCIO_DELICADO("qa.business_id")} and qa.queue in ('sop', 'cuidado', 'salir', 'estafa', 'renta', 'disputa', 'chat', 'ticket', 'entrega', 'firmar') from queue_items qa where qa.id = entero_o_nulo(${a}.target_id))
   when 'business' then (coalesce(${a}.after, '{}'::jsonb) ?| array['cita', 'numero', 'pedido', 'operacion', 'inscripcion'] and ${NEGOCIO_DELICADO(`${a}.target_id`)}) end, false)`;
-export function taparAuditoria<T extends { before: unknown; after: unknown; reason: string | null }>(x: T & { reservado?: boolean }, rot: string): T {
-  return x.reservado ? { ...x, before: null, after: null, reason: rot, ...("target_id" in x ? { target_id: rot } : {}) } : x;
+/* Quién abrió un caso reservado, cuándo, de qué clase y con qué referencia se ve siempre; el motivo que escribió, solo con el permiso más alto de la auditoría (sys:aprobar). */
+const APERTURA = new Set(["caso.abrir", "ayuda.foto.vidrio"]);
+export type ComoAuditoria = { rot: string; motivo: string; ve: boolean };
+export async function comoAuditoria(s: { puede: Staff["puede"] } | null): Promise<ComoAuditoria> {
+  const rot = await rotuloReservado();
+  return { rot, motivo: rot === RESERVADO.en ? "Private reason" : "Motivo reservado", ve: !!s?.puede("sys", "aprobar") };
+}
+export function taparAuditoria<T extends { action: string; target_kind: string; target_id: string | null; before: unknown; after: unknown; reason: string | null }>(x: T & { reservado?: boolean }, como: ComoAuditoria): T {
+  if (APERTURA.has(x.action)) {
+    const d = (x.after ?? {}) as { minutos?: unknown; ref?: unknown };
+    return { ...x, before: null, after: d.minutos == null ? null : { minutos: d.minutos }, target_id: typeof d.ref === "string" ? d.ref : ["operation", "ticket"].includes(x.target_kind) ? como.rot : x.target_id, reason: como.ve ? x.reason : como.motivo };
+  }
+  return x.reservado ? { ...x, before: null, after: null, reason: como.rot, target_id: como.rot } : x;
 }

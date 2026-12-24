@@ -8,6 +8,7 @@ import { csv } from "@/lib/csv";
 import { devolverOperacion } from "@/lib/cobros";
 import { db, tx } from "@/lib/db";
 import { ABIERTO, OPERACION_DELICADA } from "@/lib/delicado-equipo";
+import { OPERACION_CERRADA, operacionCerrada } from "@/lib/sistema/vidrio";
 import type { ResAdm } from "./acciones-colas";
 import { rutaAdmin, type RutaAdmin } from "@/lib/ruta";
 import { llamadasDePedido } from "@/lib/llamada-pedidos-admin";
@@ -125,6 +126,7 @@ export async function verLlamadasTx(numero: string): Promise<ResAdm & { llamadas
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "ver")) return { ok: false, mensaje: E2("Tu rol no ve transacciones.", "Your role does not view transactions.") };
+  if (await operacionCerrada(s.id, String(numero ?? ""))) return { ok: false, mensaje: E2(OPERACION_CERRADA.es, OPERACION_CERRADA.en) }; // S-99
   const r = await llamadasDePedido(s, String(numero ?? ""));
   return r ? { ok: true, llamadas: r } : { ok: false, mensaje: E2("Ese pedido no existe o no es de tus ciudades.", "That order doesn't exist or isn't in your cities.") };
 }

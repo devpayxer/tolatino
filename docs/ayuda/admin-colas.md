@@ -76,7 +76,7 @@ tiene, y puedes tomarlo o asignarlo. Una disputa reservada se cuadra por la refe
 2. Escribe por qué lo necesitas (10 letras o más). Queda en la auditoría con tu nombre.
 3. Lo ves completo durante **10 minutos**, solo tú. Para responder, devolver o decidir tiene que estar abierto.
 4. Si se cierra mientras escribes, la misma hoja te pide el motivo otra vez y lo que escribiste se queda. También puedes tocar **Renovar 10 minutos**.
-**Preguntas:** ¿El Compa sugiere respuestas en un caso reservado? No, ni con el caso abierto. ¿El motivo le llega a la persona? No.
+**Preguntas:** ¿Quién puede abrirlo? Quien puede atender esa cola; quien solo mira, no. ¿Quién lee el motivo? En la auditoría se ve quién lo abrió, cuándo, qué clase de caso y su referencia; el motivo escrito, solo el Super Admin. ¿El Compa sugiere respuestas en un caso reservado? No, ni con el caso abierto. ¿El motivo le llega a la persona? No.
 
 ## English
 
@@ -152,4 +152,4 @@ has it, and you can take or assign it. A private dispute is matched by its charg
 2. Write why you need it (10 letters or more). It stays in the audit log with your name.
 3. You see it in full for **10 minutes**, only you. To reply, refund or decide, it has to be open.
 4. If it closes while you write, the same sheet asks for the reason again and what you wrote stays. You can also tap **Renew 10 minutes**.
-**Questions:** Does El Compa suggest replies on a private case? No, not even when it is open. Does the person get the reason? No.
+**Questions:** Who can open it? Whoever can handle that queue; view-only roles can’t. Who reads the reason? The audit log shows who opened it, when, the kind of case and its reference; the written reason, only the Super Admin. Does El Compa suggest replies on a private case? No, not even when it is open. Does the person get the reason? No.

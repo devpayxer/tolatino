@@ -1,7 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
-import { ABIERTO, llaveOperacion, OPERACION_DELICADA, rotuloReservado } from "./delicado-equipo";
+import { ABIERTO, alDia, llaveOperacion, OPERACION_DELICADA, puedeAbrirCaso, rotuloReservado } from "./delicado-equipo";
 import { qAcceso } from "./acceso-db";
 import { pasarela } from "./pagos/pasarela";
 import { esSuNegocio } from "./su-persona";
@@ -73,7 +73,7 @@ export async function datosDinero(s: Staff, negocio: string) {
     sub: sub.rows[0] ?? null,
     facturas: fac.rows,
     // Seguridad · S-99 · Un cobro reservado se cuadra por su referencia y su monto: ni la persona, ni el número, ni la tarjeta, ni la hora (lib/delicado-equipo.ts).
-    cobros: L.rows.map(({ tapado, ...x }) => (tapado ? { ...x, op: llaveOperacion(x.op), num: "", quien: rot, tarjeta: null, at: `${x.at.slice(0, 10)}T12:00:00Z`, reservado: true } : { ...x, reservado: false })),
+    cobros: L.rows.map(({ tapado, ...x }) => (tapado ? { ...x, op: puedeAbrirCaso(s, "operation") ? llaveOperacion(x.op) : "", num: "", quien: rot, tarjeta: null, at: alDia(x.at), reservado: true } : { ...x, reservado: false })),
     // 30 nov (0260) · Su propio negocio: ni pausar los pagos ni tocar su plan (pagosPausar y las de Planes lo exigen). Guardián equipoNoActuaSobreSuNegocio.
     puede: suyo ? { pausar: false, planE: false, planA: false } : { pausar: s.puede("tx", "aprobar"), planE: s.puede("plan", "editar"), planA: s.puede("plan", "aprobar") },
   };

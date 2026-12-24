@@ -247,7 +247,7 @@ export async function actividadEventos(userId: string) {
       `select coalesce(sum(l.amount_cents), 0)::int as devuelto, count(distinct l.operation_id)::int as ordenes from ticket_refund_lines l join operations o on o.id = l.operation_id where o.user_id = $1::uuid and l.refund_id is not null`, [userId]),
   ]);
   // Seguridad · S-99 · Un evento reservado, en la ficha de una persona: ni cuál es, ni su tipo, ni lo que pagó. Un boleto se abre con motivo en Buscar boleto.
-  return { kpi: K.rows[0]!, boletos: T.rows.map(({ del, ...x }) => (del ? { ...x, evento: RESERVADO as Bi, eid: "", tipo: null, precio: 0, entro: null } : x)), rsvp: V.rows.map(({ del, ...x }) => (del ? { ...x, evento: RESERVADO as Bi, eid: "" } : x)), devuelto: X.rows[0]! };
+  return { kpi: K.rows[0]!, boletos: T.rows.map(({ del, ...x }) => (del ? { ...x, evento: RESERVADO as Bi, eid: "", dia: "", tipo: null, precio: 0, num: null, entro: null } : x)), rsvp: V.rows.map(({ del, ...x }) => (del ? { ...x, evento: RESERVADO as Bi, eid: "", dia: "" } : x)), devuelto: X.rows[0]! };
 }
 export type Actividad360 = NonNullable<Awaited<ReturnType<typeof actividadEventos>>>;
 

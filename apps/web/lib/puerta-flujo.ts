@@ -438,7 +438,7 @@ async function armarCsv(c: PoolClient, tipo: TipoExport, eventoId: string, fecha
   const x = await armarCsvTodo(c, tipo, eventoId, fecha);
   if (tapar) {
     const con: Record<string, unknown> = { nombre: await rotuloReservado(), motivo_manual: "", motivo: "", antes: "", despues: "" };
-    x.filas = x.filas.map((f) => f.map((v, i) => { const k = x.cab[i]!; return Object.hasOwn(con, k) ? con[k] : k === "como" && String(v).startsWith("a mano") ? "a mano" : v; }));
+    x.filas = x.filas.map((f) => f.map((v, i) => { const k = x.cab[i]!; return k.startsWith("codigo") ? "" : Object.hasOwn(con, k) ? con[k] : k === "como" && String(v).startsWith("a mano") ? "a mano" : v; }));
   }
   return { cab: x.cab, filas: x.filas.slice(0, TOPE), tope: x.filas.length > TOPE };
 }

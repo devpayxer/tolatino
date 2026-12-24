@@ -44,7 +44,7 @@ export function BoletoAdmin({ b, puede, escaneos = [], pases = [] }: { b: Boleto
   const ct = (at: string) => cuando(at, b.tz, en);
   const st = ST(E2), lg = LOG(E2), ev = EV(E2), xst = XST(E2), plog = PLOG(E2), ppor = PPOR(E2);
   const [tag, tone] = st[b.estado] ?? [b.estado, "neutral"];
-  const head: Bloque = { type: "head", eye: `${tag} · ${b.ciudad.toUpperCase()}`, t: b.code, s: `${tx(b.evento)} · ${diaCorto(b.dia, !en)} · ${b.quien}`, onBack: () => router.push("/admin/eventos?tab=bol"), h1: desk ? 26 : 22 };
+  const head: Bloque = { type: "head", eye: `${tag} · ${b.ciudad.toUpperCase()}`, t: b.code, s: [tx(b.evento), b.dia ? diaCorto(b.dia, !en) : null, b.quien].filter(Boolean).join(" · "), onBack: () => router.push("/admin/eventos?tab=bol"), h1: desk ? 26 : 22 };
   if (conf) return <><ConfirmarMotivo objeto={b.code} c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} /><Toast t={toast} desk={desk} /></>;
   // Seguridad · S-99 · El boleto de un evento reservado: de quién es y si vale; lo demás viene vacío del servidor hasta abrirlo con motivo.
   if (b.reservado) return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={[head, { type: "note", tone: "warn", icon: "lock", t: NOTA_RESERVADO(E2) }, { type: "acts", items: [{ l: ABRIR_CON_MOTIVO(E2), v: "secondary", icon: "lock", onClick: () => setConf(hojaAbrir(E2, "ticket", b.code)) }] }]} /><Toast t={toast} desk={desk} /></div>;
