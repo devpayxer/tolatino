@@ -3,9 +3,9 @@
 import { usd } from "./dinero-comun";
 import { antesDe, type Limite } from "./plazo-txt";
 type Bi = { es: string; en: string };
-/* abierta: todavía se puede contestar. si: el cliente ya dijo que sí se hizo. equipo: ya lo revisa el equipo. decide: si nadie contesta, no se devuelve sola: lo revisa el equipo.
+/* abierta: todavía se puede contestar. si: el cliente ya dijo que sí se hizo. no: el negocio dijo que no se hizo. equipo: ya lo revisa el equipo. decide: si nadie contesta, no se devuelve sola: lo revisa el equipo.
    nadie: el negocio que fue a la casa todavía puede marcar «No había nadie» (su hora es la de siempre: citas-flujo). */
-export type Pregunta = { abierta: boolean; si: boolean; equipo: boolean; decide: boolean; nadie: boolean; hasta: Limite; vuelve: boolean };
+export type Pregunta = { abierta: boolean; si: boolean; no: boolean; equipo: boolean; decide: boolean; nadie: boolean; hasta: Limite; vuelve: boolean };
 export function siNadieContesta(x: Pick<Pregunta, "si" | "decide" | "hasta" | "vuelve"> & { pago: string | null; queda: number }, quien: "cliente" | "negocio"): Bi {
   const h = { es: antesDe(x.hasta, true), en: antesDe(x.hasta, false) }, m = usd(x.queda), cli = quien === "cliente";
   const calla = x.si ? { es: cli ? "Si el negocio no contesta" : "Si no contestas", en: cli ? "If the business does not answer" : "If you do not answer" } : { es: "Si nadie contesta", en: "If nobody answers" };

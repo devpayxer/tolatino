@@ -1,5 +1,5 @@
 import "server-only";
-import { DECIDE_EQUIPO, LIMITE_SQL, PREGUNTA_SQL, preguntaVista, type FilaPregunta } from "./citas-salidas";
+import { REVISA_EQUIPO, LIMITE_SQL, PREGUNTA_SQL, preguntaVista, type FilaPregunta } from "./citas-salidas";
 import type { Pregunta } from "./silencio-texto";
 import type { Limite } from "./plazo-txt";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
@@ -110,7 +110,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number } | null; chg_hasta: Limite | null;
     eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null } & FilaPregunta>({ negocio },
     `select o.id::text, ${COLS}, o.customer_note as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
-            case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz, ${PREGUNTA_SQL}, ${DECIDE_EQUIPO} as sm_dec,
+            case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz, ${PREGUNTA_SQL}, ${REVISA_EQUIPO} as sm_dec,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
             to_char(o.respond_by at time zone c.timezone, 'FMHH12:MI AM') as responde,

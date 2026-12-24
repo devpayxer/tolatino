@@ -26,7 +26,7 @@ import { COMO_PAGO, comoPagoL, type ComoPago } from "@/lib/pago-local";
 
 export type CitasData = { apartados?: ApartadoFila[]; aptDet?: ApartadoPanelVista | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; resp?: { filas: SolRespondida[]; sigue: string | null }; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; salidas?: SalidasNegocio | null; ayuda?: AyudaCitaPanel | null; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
-type Paso = "sehizo" | "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | "terminada" | "noseguro" | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie";
+type Paso = "sehizo" | "nosehizo" | "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | "terminada" | "noseguro" | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 import { usd as money } from "@/lib/dinero-comun";
 const MDAY = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("Dom", "Sun"), E2("Lun", "Mon"), E2("Mar", "Tue"), E2("Mié", "Wed"), E2("Jue", "Thu"), E2("Vie", "Fri"), E2("Sáb", "Sat")]; };
@@ -47,6 +47,7 @@ function paso(c: Ctx, x: { numero: string; who: string; segH?: number }, p: Paso
   const { E2 } = c, n = x.who.split(" ")[0];
   const t = {
     sehizo: E2("Anotado · sí se hizo.", "Noted · it happened."),
+    nosehizo: E2("Anotado · lo revisa el equipo de To'Latino.", "Noted · the To'Latino team reviews it."),
     confirmar: E2(`${n} ya ve su cita confirmada.`, `${n} now sees the booking confirmed.`), otra: E2(`${n} ya ve la hora que le propones.`, `${n} now sees the time you suggest.`),
     nopuedo: E2(`${n} ya sabe que no se pudo.`, `${n} now knows you can’t.`), llego: E2("Anotado · en atención.", "Noted · in progress."),
     nollego: E2("Anotado · no llegó.", "Noted · no-show."), terminada: E2("Anotado · terminada.", "Noted · done."),
@@ -252,13 +253,14 @@ export function citaDetalle(c: Ctx): Sec {
   }
   // KC (24 dic) · Ya pasó y nadie la marcó: la pregunta, con lo que pasa y cuándo si nadie contesta. Se contesta aquí mismo; abajo quedan los pasos de siempre.
   const Q = x.pregunta, abre = !!Q?.abierta && (x.st === "ok" || x.st === "road"), S1 = (l: string, p: Paso, v: string) => ({ l, v, icon: v === "primary" ? "check" : null, off: c.pending, onClick: () => paso(c, who, p) });
-  if (Q?.equipo) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Nadie ha dicho cómo terminó: la revisa el equipo de To'Latino. Mientras tanto, el dinero no se mueve. Si ya terminó, márcala.", "Nobody has said how it ended: the To'Latino team is reviewing it. Meanwhile, the money does not move. If it is finished, mark it.") });
+  if (Q?.equipo) out.push({ type: "note", tone: "warn", icon: "clock", t: Q.no ? E2(`Dijiste que no se hizo${Q.si ? ` y ${n} dice que sí` : ""}: la revisa el equipo de To'Latino. Mientras tanto, el dinero no se mueve. Si sí se hizo, márcala.`, `You said it did not happen${Q.si ? ` and ${n} says it did` : ""}: the To'Latino team is reviewing it. Meanwhile, the money does not move. If it did happen, mark it.`) : E2("Nadie ha dicho cómo terminó: la revisa el equipo de To'Latino. Mientras tanto, el dinero no se mueve. Si ya terminó, márcala.", "Nobody has said how it ended: the To'Latino team is reviewing it. Meanwhile, the money does not move. If it is finished, mark it.") });
   if (Q && abre) {
     const s = siNadieContesta({ ...Q, pago: x.pago, queda: Math.max(0, x.dep - x.devuelto) }, "negocio"), dom = x.rubro === "hogar" || !!x.of?.dom;
     if (!Q.equipo) out.push({ type: "note", tone: "warn", icon: "clock", t: `${Q.si ? E2(`${n} dice que sí se hizo.`, `${n} says it happened.`) : E2("¿Se hizo la cita? Ya pasó y nadie la marcó.", "Did the booking happen? It has passed and nobody marked it.")} ${es ? s.es : s.en}` });
-    if (x.rubro || x.prof) out.push({ type: "acts", pt: "4px", items: [S1(E2("Sí, se hizo", "Yes, it happened"), "sehizo", "primary"), ...(!x.rubro ? [S1(E2("No llegó", "No-show"), "nollego", "secondary")] : dom && Q.nadie ? [S1(E2("No había nadie", "Nobody home"), "nadie", "secondary")] : [])] });
-    // Fuera de su hora «No había nadie» ya no se marca, y el taller todavía no tiene su «No llegó»: cuando lo tenga, su botón va en esta fila.
-    if (x.rubro && !(dom && Q.nadie) && !Q.equipo) out.push({ type: "note", tone: "info", t: dom ? E2("Si fuiste y no había nadie, escríbele a Soporte antes de esa hora.", "If you went and nobody was home, contact Support before then.") : E2("Si no trajo el carro, escríbele a Soporte antes de esa hora.", "If they did not bring the car, contact Support before then.") });
+    // «No», con el paso de siempre. Si no le queda ninguno (el cliente dijo que sí, pasó la hora de «No había nadie», o el taller, que todavía no tiene su «No llegó»), «No se hizo»: lo revisa el equipo.
+    const alEquipo = Q.si || (!!x.rubro && !(dom && Q.nadie)), niega = Q.equipo && alEquipo ? null : alEquipo ? S1(E2("No se hizo", "It did not happen"), "nosehizo", "secondary") : !x.rubro ? S1(E2("No llegó", "No-show"), "nollego", "secondary") : S1(E2("No había nadie", "Nobody home"), "nadie", "secondary");
+    out.push({ type: "acts", pt: "4px", items: [S1(E2("Sí, se hizo", "Yes, it happened"), "sehizo", "primary"), ...(niega ? [niega] : [])] });
+    if (niega && alEquipo) out.push({ type: "note", tone: "info", t: x.dep ? E2("Si dices que no se hizo, el depósito no vuelve solo: lo revisa el equipo de To'Latino.", "If you say it did not happen, the deposit does not go back on its own: the To'Latino team reviews it.") : E2("Si dices que no se hizo, lo revisa el equipo de To'Latino.", "If you say it did not happen, the To'Latino team reviews it.") });
   }
   if (x.tl.length) out.push({ type: "timeline", k: E2("HISTORIAL", "HISTORY"), items: x.tl.map((t, i) => ({ t: (es ? t.t.es : t.t.en).replace(/(· )1 (línea|line)s\b/, "$11 $2"), s: t.at, now: i === x.tl.length - 1 && x.st !== "pend" }))
     .concat(x.st === "pend" ? [{ t: E2("Tu respuesta", "Your reply"), s: E2("AHORA", "NOW"), now: false, future: true } as never] : []) });
@@ -355,10 +357,10 @@ export function citaDetalle(c: Ctx): Sec {
     out.push(...salidasCita(c, x), ...ayudaCita(c, x.numero, n ?? x.who));
     return { blocks: out, ed: null };
   }
-  if (x.st === "ok" && x.dia <= 0) out.push({ type: "acts", items: [
-    abre ? S1(E2("Sí, se hizo", "Yes, it happened"), "sehizo", "primary") : { l: E2("Llegó · en atención", "Arrived · in progress"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "llego") },
+  if (x.st === "ok" && x.dia <= 0 && !abre) out.push({ type: "acts", items: [
+    { l: E2("Llegó · en atención", "Arrived · in progress"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "llego") },
     { l: E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, who, "nollego") }] });
-  if (x.st === "ok" && x.dia <= 0 && x.dep) out.push({ type: "note", tone: "info", t: E2(`Si no llega, el depósito de ${money(x.dep)} se queda contigo.`, `If they don't show, the ${money(x.dep)} deposit stays with you.`) });
+  if (x.st === "ok" && x.dia <= 0 && x.dep && !(abre && Q?.si)) out.push({ type: "note", tone: "info", t: E2(`Si no llega, el depósito de ${money(x.dep)} se queda contigo.`, `If they don't show, the ${money(x.dep)} deposit stays with you.`) });
   let puesto: { falta: number; dep: number } | null = null; // el precio final ya escrito: el aviso de abajo dice lo mismo que la pregunta
   if (x.st === "in") {
     // 22 dic (D4 y D5) · Reservó con «desde»: al cerrar pones el precio final. Lo que falta del depósito te lo paga a ti; aquí dices cómo.

@@ -99,6 +99,8 @@ export const YA_HAY_PROPUESTA: Record<"business" | "customer", Bi> = {
 };
 
 /* ── Si el cliente cancela ahora ── */
+/* KC (24 dic) · Ya pasó, y el cliente dijo que sí se hizo o el negocio que no: cancelarla ya no es una salida. El primero tiene su Ayuda cuando quede hecha; la segunda la decide el equipo. */
+export const yaDijeron = (det: Record<string, unknown> | null | undefined): "si" | "no" | null => { const s = det?.sm as { si?: string; no?: string } | undefined; return s?.no ? "no" : s?.si ? "si" : null; };
 export type Salida = {
   puede: boolean;
   // solicitud: nadie la confirmó · a_tiempo · tarde: dentro del plazo del negocio · camino: el negocio ya va para allá · no_llego: pasó la franja y nadie llegó.
@@ -113,11 +115,11 @@ export function alCancelar(o: ParaSalir): Salida {
   const razon = !conf ? "solicitud" : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : "tarde";
   const cobrado = o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
   const pierde = (razon === "tarde" || razon === "camino") && o.dep > 0 && cobrado > 0;
-  return { puede: ["pending", "change_proposed", "confirmed"].includes(o.status) && (!d || d === "seg" || road), razon, vuelve: pierde ? 0 : cobrado, queda: pierde ? cobrado : 0, retenido: o.pay === "held" ? o.amount ?? o.dep : 0 };
+  return { puede: ["pending", "change_proposed", "confirmed"].includes(o.status) && (!d || d === "seg" || road) && !yaDijeron(o.det), razon, vuelve: pierde ? 0 : cobrado, queda: pierde ? cobrado : 0, retenido: o.pay === "held" ? o.amount ?? o.dep : 0 };
 }
 /* «No llegó» del cliente, para la pantalla: null si no aplica (no es a domicilio, no está confirmada o ya llegaron). */
 export const noLlegoVista = (o: ParaSalir & { nl_h: string }): { puede: boolean; desde: string } | null =>
-  (aDom(o.det) && o.status === "confirmed" && ["", "road"].includes(o.detail ?? "") ? { puede: o.fin >= o.nl_min, desde: o.nl_h } : null);
+  (aDom(o.det) && o.status === "confirmed" && ["", "road"].includes(o.detail ?? "") && !yaDijeron(o.det) ? { puede: o.fin >= o.nl_min, desde: o.nl_h } : null);
 
 /* Todo lo pagado vuelve. Lo retenido se suelta; si al soltarlo resulta que ya estaba cobrado, se devuelve, con la misma llave (una sola devolución). */
 type Deposito = { id: string; pay: string | null; pid: string | null; amount: number | null; refunded: number | null };
@@ -168,49 +170,65 @@ async function avisarEspera(a: Avisos, numero: string | null) {
      cliente, una vez (visita_sinmarcar_vuelve). El cliente dijo que sí y el negocio calla → hecha, con lo ya acordado. Trabajo aprobado, una Ayuda o una disputa abiertas → decide el equipo.
    - «En atención» (Belleza, Doctores) → se cierra con el total que tiene, sin decir cómo pagó, como siempre.
    El carro en el taller y la visita empezada no se cierran. Tampoco la que tiene su «No me atendieron» sin resolver (lo cierra lib/citas-no-atendida.ts), ni la que tiene una devolución en
-   camino. Con el «No me atendieron» ya contestado y sin revisión pedida se cierra como se les dijo entonces, sin devolver: ahí nadie calló. */
+   camino. Con el «No me atendieron» ya contestado o resuelto se cierra sin devolver: ahí nadie calló, y lo que se decidió no se deshace. */
 const RECLAMO_ABIERTO = `exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio'
           and (h.status in ('open', 'escalated') or (h.status = 'answered' and h.reply_at > now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}))))`;
-const RECLAMO_CONTESTADO = `exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio' and h.status = 'answered')`;
-/* Con esto nunca se devuelve sola. La rebaja ya acordada en la Ayuda sigue su camino (ayuda-acuerdo › rebajaAlEquipo). */
+const RECLAMO_CONTESTADO = `exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio' and h.status in ('answered', 'resolved'))`;
+/* Con esto nunca se devuelve sola. Una Ayuda cuenta en cualquier estado, también contestada o cerrada: de esa visita ya se habló, y nadie deshace solo lo que se dijo o se decidió ahí. La rebaja ya
+   acordada sigue su camino (ayuda-acuerdo › rebajaAlEquipo) y «No me atendieron», el suyo (RECLAMO_*). */
 export const DECIDE_EQUIPO = `(exists (select 1 from estimate_lines l where l.operation_id = o.id and l.decision = 'ok')
           or exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status in ('held', 'captured', 'partially_refunded'))
-          or exists (select 1 from help_requests h where h.operation_id = o.id and h.status in ('open', 'escalated') and h.agreed_state is distinct from 'agreed')
+          or exists (select 1 from help_requests h where h.operation_id = o.id and h.reason <> 'noatendio' and h.agreed_state is distinct from 'agreed')
           or exists (select 1 from disputes d where d.operation_id = o.id and d.status in ('needs_response', 'under_review')))`;
-/* El equipo ya dio por resuelta su alerta: la cita se cierra sin mover dinero. */
+/* Lo que se DICE en la pregunta: si nadie contesta, la revisa el equipo. Es lo de arriba, lo que ya tiene el equipo, y la rebaja acordada si el cliente no dijo que sí (si lo dijo, se cierra con ella). */
+export const REVISA_EQUIPO = `(${DECIDE_EQUIPO} or o.details #>> '{sm,eq}' is not null
+          or (o.details #>> '{sm,si}' is null and exists (select 1 from help_requests h where h.operation_id = o.id and h.agreed_state = 'agreed')))`;
+/* El equipo la tiene: desde cuándo (eq) y en qué paso estaba (ep). Si después alguien la movió de paso, ya contestó: deja de tenerla. El carro que está en el taller nunca entra. */
+export const EQ_NUEVO = `jsonb_build_object('eq', now(), 'ep', coalesce(o.status_detail, ''))`;
+export const LA_TIENE_EL_EQUIPO = `(o.details #>> '{sm,eq}' is not null and case when coalesce(o.status_detail, '') in ('', 'road') then coalesce(o.details #>> '{sm,ep}', '') in ('', 'road')
+          else ${DOM_SQL} and o.status_detail in ('in', 'est', 'work', 'xtra') and o.status_detail = o.details #>> '{sm,ep}' end)`;
+/* El equipo ya dio por resuelta su alerta (después de tenerla): la cita se cierra sin mover dinero. */
 const EQUIPO_RESOLVIO = `exists (select 1 from money_alerts m where m.kind = 'visit_stuck' and m.subject_id = 'cita:' || o.id
-          and (select n.action from money_alert_notes n where n.alert_id = m.id order by n.at desc, n.id desc limit 1) in ('resuelta', 'resuelta_a_mano'))`;
+          and (select n.action in ('resuelta', 'resuelta_a_mano') and n.at >= (o.details #>> '{sm,eq}')::timestamptz from money_alert_notes n where n.alert_id = m.id order by n.at desc, n.id desc limit 1))`;
 /* Se pregunta (y se puede contestar) desde estos minutos después de terminar su hora. */
 export const PREGUNTA_MIN = 30;
 /* Lo que se le dice a una cita al preguntar, y se cumple: hasta cuándo (nunca antes del mediodía siguiente, para que el segundo aviso salga de día) y si el depósito vuelve. */
 const SM_HASTA = `greatest(${FIN_SQL} + make_interval(hours => ${cfgSql("cita_sinmarcar_h")}), ((now() at time zone c.timezone)::date + 1 + time '12:00') at time zone c.timezone)`;
 export const SM_NUEVO = `jsonb_build_object('hasta', ${SM_HASTA}, 'v', ${cfgSql("visita_sinmarcar_vuelve")})`;
-/* La pregunta, para Tu cita y para el panel (con o = operations y c = cities, dentro del select de la cita). Va con «${DECIDE_EQUIPO} as sm_dec», que lee cobros: en una consulta que declara quién pide. */
+/* La pregunta, para Tu cita y para el panel (con o = operations y c = cities, dentro del select de la cita). Va con «${REVISA_EQUIPO} as sm_dec», que lee cobros: en una consulta que declara quién pide. */
 export const PREGUNTA_SQL = `(o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and ${FIN_SQL} <= now() - interval '${PREGUNTA_MIN} minutes' and not ${RECLAMO_ABIERTO} and not ${RECLAMO_CONTESTADO}) as sm_ab,
-       ${LIMITE_SQL(`coalesce((o.details #>> '{sm,hasta}')::timestamptz, ${SM_HASTA})`, "c.timezone")} as sm_hasta, coalesce((o.details #>> '{sm,v}')::int, ${cfgSql("visita_sinmarcar_vuelve")}) as sm_v, o.details #>> '{sm,si}' is not null as sm_si,
-       (o.status = 'confirmed' and o.details #>> '{sm,eq}' is not null and coalesce(o.status_detail, '') in ('', 'road', 'in', 'est', 'work', 'xtra')) as sm_eq, ${FIN_SQL} > now() - make_interval(mins => ${cfgSql("cita_nollego_min")}) as sm_na,
+       ${LIMITE_SQL(`coalesce((o.details #>> '{sm,hasta}')::timestamptz, ${SM_HASTA})`, "c.timezone")} as sm_hasta, coalesce((o.details #>> '{sm,v}')::int, ${cfgSql("visita_sinmarcar_vuelve")}) as sm_v, o.details #>> '{sm,si}' is not null as sm_si, o.details #>> '{sm,no}' is not null as sm_no,
+       (o.status = 'confirmed' and ${LA_TIENE_EL_EQUIPO}) as sm_eq, (o.status = 'expired' and o.status_detail = 'sinmarcar' and (o.details #>> '{sm,eq}' is not null or ${RECLAMO_CONTESTADO})) as sm_hab, ${FIN_SQL} > now() - make_interval(mins => ${cfgSql("cita_nollego_min")}) as sm_na,
        (o.status = 'expired' and exists (select 1 from refund_dues rd where rd.operation_id = o.id)) as sm_dev`;
-export type FilaPregunta = { sm_ab: boolean; sm_hasta: Limite; sm_v: number; sm_si: boolean; sm_eq: boolean; sm_dec: boolean; sm_na: boolean; sm_dev: boolean };
-export const preguntaVista = (r: FilaPregunta): Pregunta | null => (r.sm_ab || r.sm_eq ? { abierta: r.sm_ab, si: r.sm_si, equipo: r.sm_eq, decide: r.sm_dec, nadie: r.sm_na, hasta: r.sm_hasta, vuelve: r.sm_v === 1 } : null);
+export type FilaPregunta = { sm_ab: boolean; sm_hasta: Limite; sm_v: number; sm_si: boolean; sm_no: boolean; sm_hab: boolean; sm_eq: boolean; sm_dec: boolean; sm_na: boolean; sm_dev: boolean };
+export const preguntaVista = (r: FilaPregunta): Pregunta | null => (r.sm_ab || r.sm_eq ? { abierta: r.sm_ab, si: r.sm_si, no: r.sm_no, equipo: r.sm_eq, decide: r.sm_dec, nadie: r.sm_na, hasta: r.sm_hasta, vuelve: r.sm_v === 1 } : null);
 /* El cliente dice que sí se hizo. Quien llama ya tiene el candado y revisó la cita. null: ya lo había dicho. Devuelve lo que se le dice al negocio. */
 export async function clienteDiceQueSi(c: Q, opId: string): Promise<Pick<Pregunta, "si" | "decide" | "hasta" | "vuelve"> | null> {
   const r = (await c.query<{ hasta: Limite; v: number; decide: boolean }>(
     `update operations o set details = jsonb_set(o.details, '{sm}', ${SM_NUEVO} || coalesce(o.details->'sm', '{}'::jsonb) || jsonb_build_object('si', now())), updated_at = now() from cities c
-      where c.id = o.city_id and o.id = $1::bigint and o.details #>> '{sm,si}' is null returning ${LIMITE_SQL("(o.details #>> '{sm,hasta}')::timestamptz", "c.timezone")} as hasta, (o.details #>> '{sm,v}')::int as v, ${DECIDE_EQUIPO} as decide`, [opId])).rows[0];
+      where c.id = o.city_id and o.id = $1::bigint and o.details #>> '{sm,si}' is null returning ${LIMITE_SQL("(o.details #>> '{sm,hasta}')::timestamptz", "c.timezone")} as hasta, (o.details #>> '{sm,v}')::int as v, ${REVISA_EQUIPO} as decide`, [opId])).rows[0];
   return r ? { si: true, decide: r.decide, hasta: r.hasta, vuelve: r.v === 1 } : null;
+}
+/* El negocio dice que no se hizo y no le queda otro paso que marcar (el taller, a domicilio pasada su hora, o el cliente ya dijo que sí): la tiene el equipo desde ese momento, y no se devuelve ni
+   se cierra sola. Quien llama ya tiene el candado y revisó la cita. false: ya lo había dicho. */
+export async function negocioDiceQueNo(c: Q, opId: string): Promise<boolean> {
+  return !!(await c.query(
+    `update operations o set details = jsonb_set(o.details, '{sm}', ${SM_NUEVO} || coalesce(o.details->'sm', '{}'::jsonb) || case when ${LA_TIENE_EL_EQUIPO} then '{}'::jsonb else ${EQ_NUEVO} end || jsonb_build_object('no', now())), updated_at = now()
+       from cities c where c.id = o.city_id and o.id = $1::bigint and o.details #>> '{sm,no}' is null`, [opId])).rowCount;
 }
 
 const VENCIO_SIN_MARCAR = `(o.scheduled_at < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}) and ${FIN_SQL} < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}))`;
 const SIN_MARCAR = `o.kind = 'appointment' and o.status = 'confirmed' and o.scheduled_at < now()
         and ((o.status_detail = 'live' and coalesce(o.details->>'rubro', '') in ('', 'salud') and ${VENCIO_SIN_MARCAR} and not exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status = 'held'))
-          or (coalesce(o.status_detail, '') in ('', 'road') and (o.details #>> '{sm,eq}' is null or ${EQUIPO_RESOLVIO})
+          or (${LA_TIENE_EL_EQUIPO} and ${EQUIPO_RESOLVIO})
+          or (coalesce(o.status_detail, '') in ('', 'road') and o.details #>> '{sm,eq}' is null
             and ((o.details #>> '{sm,p2}' is not null and (o.details #>> '{sm,hasta}')::timestamptz <= now()) or (${RECLAMO_CONTESTADO} and ${VENCIO_SIN_MARCAR}))))
         and not ${RECLAMO_ABIERTO} and not exists (select 1 from payments p join refunds r on r.payment_id = p.id where p.operation_id = o.id and r.status = 'pending')`;
 async function cerrarSinMarcar(a: Avisos, numero: string | null) {
   const vistas: string[] = [];
   for (let k = 0; k < 20; k++) {
     const L = (await txAcceso({ sistema: "barrido-citas" }, (c) => c.query<{ id: string; number: string; biz: string; cobra: boolean }>(
-      `select o.id::text, o.number, o.business_id as biz, coalesce(o.status_detail = 'live', false) or o.details #>> '{sm,si}' is not null as cobra from operations o join cities c on c.id = o.city_id
+      `select o.id::text, o.number, o.business_id as biz, coalesce(o.status_detail = 'live', false) or (o.details #>> '{sm,si}' is not null and o.details #>> '{sm,eq}' is null and not ${RECLAMO_CONTESTADO} and not ${DECIDE_EQUIPO}) as cobra from operations o join cities c on c.id = o.city_id
         where ${SIN_MARCAR} and ($1::text is null or o.number = $1) and ($1::text is not null or o.scheduled_at > now() - interval '60 days') and not (o.id = any($2::bigint[]))
         order by o.scheduled_at limit 50`, [numero, vistas]))).rows;
     for (const x of L) {
@@ -224,7 +242,7 @@ async function cerrarSinMarcar(a: Avisos, numero: string | null) {
 const sinRepetir = (s: string) => { const r = s.replace(/^(No se cobró nada|Nothing was charged): /, ""); return r.charAt(0).toUpperCase() + r.slice(1); };
 async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string; cobra: boolean }) {
   if (x.cobra) await cobrarAntesDeCerrar(x.id); // la que va a quedar hecha: su depósito se cuenta antes de cerrar
-  let rebaja = false; // había una rebaja acordada en la Ayuda: la revisa el equipo
+  let rebaja = false, hablada = false; // había una rebaja acordada en la Ayuda: la revisa el equipo · se cierra después de hablarse en la Ayuda o con el equipo
   const que = await tx(async (c): Promise<"cerrada" | "hecha" | "equipo" | "vencida" | null> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.biz]);
     await ponerAcceso(c, { sistema: "barrido-citas" });
@@ -242,24 +260,26 @@ async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string
     }
     // Trabajo aprobado, una Ayuda o una disputa abiertas: no se devuelve ni se cierra sola. Sigue confirmada, y cualquiera de los dos la puede marcar todavía.
     if (o.decide && !o.visto) {
-      await c.query(`update operations set details = jsonb_set(details, '{sm}', coalesce(details->'sm', '{}'::jsonb) || jsonb_build_object('eq', now())), updated_at = now() where id = $1::bigint`, [x.id]);
+      await c.query(`update operations o set details = jsonb_set(o.details, '{sm}', coalesce(o.details->'sm', '{}'::jsonb) || ${EQ_NUEVO}), updated_at = now() where o.id = $1::bigint`, [x.id]);
       await ev("team_review", "Nadie dijo cómo terminó: la revisa el equipo de To'Latino", "Nobody said how it ended: the To'Latino team reviews it");
       return "equipo";
     }
-    rebaja = await rebajaAlEquipo(c, x.id); // antes de cerrarla: al vencer, la base da por cancelado lo acordado
-    const callan = !rebaja && !o.visto && !o.dijo; // nadie dijo nada, o solo el cliente, y nada que revisar
-    if (callan && o.si) {
+    if (o.si && !o.visto && !o.dijo) { // solo contestó el cliente: hecha, con lo ya acordado (también la rebaja de la Ayuda, que se aplica al liquidar)
       if ((await depositoPendiente(c, x.id)) || !(await cerrarCita(c, x.id))) return null;
       await ev("done", "El cliente dijo que sí se hizo y el negocio no contestó: quedó hecha", "The customer said it happened and the business did not answer: it is done");
       await planLiquidar(c, x.id, "system", null);
       await (await import("./recordatorios-veh")).alEntregar(c, x.id); // Auto: los recordatorios del carro, en la misma transacción
       return "hecha";
     }
+    rebaja = await rebajaAlEquipo(c, x.id); // antes de cerrarla: al vencer, la base da por cancelado lo acordado
+    const callan = !rebaja && !o.visto && !o.dijo; // nadie dijo nada, y nada que revisar
+    hablada = o.visto || o.dijo;
     await c.query(`update operations set status = 'expired', status_detail = 'sinmarcar', updated_at = now() where id = $1::bigint`, [x.id]);
     await c.query(`update change_proposals set status = 'expired', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [x.id]);
-    await ev("expired", "Nadie dijo cómo terminó: se cerró sin cobrar nada nuevo", "Nobody said how it ended: closed with nothing new charged");
-    // Lo que se les dijo al preguntar: el depósito vuelve. El que sigue retenido se suelta siempre: esa cita ya no se va a cobrar.
-    if ((callan && o.v === 1 && o.hay) || o.held) await seDebe(c, { opId: x.id, idem: llaveSalida(x.number), motivo: { es: "Nadie dijo si la cita se hizo", en: "Nobody said if the booking happened" }, por: "policy", actorId: null });
+    if (hablada) await ev("expired", "Se cerró después de lo que se habló, sin cobrar nada nuevo", "Closed after what was discussed, with nothing new charged");
+    else await ev("expired", "Nadie dijo cómo terminó: se cerró sin cobrar nada nuevo", "Nobody said how it ended: closed with nothing new charged");
+    // Lo que se les dijo al preguntar: el depósito vuelve. El que sigue retenido se suelta siempre: esa cita ya no se va a cobrar (lo retenido de un estimado lo suelta estimados › repararEstimados).
+    if ((callan && o.v === 1 && o.hay) || o.held) await seDebe(c, { opId: x.id, idem: llaveSalida(x.number), motivo: { es: "Nadie dijo si la cita se hizo", en: "Nobody said if the booking happened" }, por: "policy", actorId: null, kinds: ["deposit"] });
     // La visita de un plan mensual no lleva depósito: no hay nada que devolver. Aquí, en esta transacción, se conecta su reposición cuando se junte Hogar 2 (planes › reponerVisita).
     return "vencida";
   });
@@ -271,8 +291,8 @@ async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string
   }
   if (que !== "vencida") return; // al equipo la pasa cita-silencio › pasarAlEquipo, en esta misma vuelta
   const L = await saldar(llaveSalida(x.number)), t = L.length ? dineroCliente(L) : null;
-  await a.cliente(x.number, "cita_sinmarcar", { dev: rebaja ? { es: " La rebaja que acordaron en la Ayuda la revisa el equipo de To'Latino.", en: " The To'Latino team is reviewing the reduction you agreed in Help." } : t ? { es: ` ${sinRepetir(t.es)}`, en: ` ${sinRepetir(t.en)}` } : "" });
-  await a.negocio(x.number, "biz_cita_sinmarcar", { dinero: L.length ? dineroNegocio(L) : "" });
+  await a.cliente(x.number, hablada ? "cita_hablada" : "cita_sinmarcar", { dev: rebaja ? { es: " La rebaja que acordaron en la Ayuda la revisa el equipo de To'Latino.", en: " The To'Latino team is reviewing the reduction you agreed in Help." } : t ? { es: ` ${sinRepetir(t.es)}`, en: ` ${sinRepetir(t.en)}` } : "" });
+  await a.negocio(x.number, hablada ? "biz_cita_hablada" : "biz_cita_sinmarcar", { dinero: L.length ? dineroNegocio(L) : "" });
   await dicho(llaveSalida(x.number));
 }
 

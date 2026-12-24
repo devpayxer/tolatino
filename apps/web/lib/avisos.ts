@@ -221,14 +221,17 @@ export async function plantillaFalta(tpl: string): Promise<boolean> {
 /* 25 nov (revisión de efe56b9) · unaVez: la llave de un aviso que se REINTENTA (cobros › barrerCobradasTarde vuelve a pedir el del negocio si alguno no
    quedó): va a cada dueño con avisar(…, { unaVez }), que anota la marca <unaVez>:<dueño> con la fila; el reintento solo le llega a los que faltan.
    Guardián liberarMira. */
-export async function avisarNegocio(negocio: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; unaVez?: string } = {}): Promise<boolean> {
+/* 24 dic (KC) · tambien: otra persona del equipo a la que le toca (la silla rentada, cuyo depósito es suyo). Le llega aunque el dueño haya apagado el grupo, y una sola vez si además es dueña. */
+export async function avisarNegocio(negocio: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; unaVez?: string } & { tambien?: string } = {}): Promise<boolean> {
+  const { tambien } = o;
   // 9n · Panel › Más › Lo que te avisamos: el negocio apaga un grupo (pedidos, citas, reseñas…); lo que no tiene grupo (dinero, sanciones) siempre llega.
   const apagado = (await db().query(`select 1 from notif_templates t join business_notif_prefs p on p.pref = t.biz_pref and p.business_id = $1 where t.key = $2 and p.off`, [negocio, tpl]).catch(() => ({ rowCount: 0 }))).rowCount;
-  if (apagado) return true;
+  if (apagado) return tambien ? (await avisar(tambien, tpl, v, o)) !== false : true;
   const q = await db().query<{ id: string }>(`select user_id::text as id from business_members where business_id = $1 and status = 'active' and kind = 'owner'`, [negocio]).catch(() => null);
   if (!q) return false;
   const L = q.rows;
   let todos = true;
+  if (tambien && !L.some((u) => u.id === tambien)) L.push({ id: tambien });
   for (const u of L) if ((await avisar(u.id, tpl, v, o)) === false) todos = false;
   return todos;
 }

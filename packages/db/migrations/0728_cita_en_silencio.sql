@@ -1,7 +1,8 @@
 -- 0728 · Decisión KC (24 dic) · Una cita confirmada que nadie marcó: se pregunta a los dos si se hizo y, si a las horas de cita_sinmarcar_h callan los dos, el depósito vuelve solo al cliente.
 --   · visita_sinmarcar_vuelve: el dato que lo decide (1 = vuelve; 0 = queda como está). Lo que se le dijo a cada cita al preguntar es lo que se cumple (operations.details.sm).
---   · Los avisos: la pregunta, el segundo aviso del día siguiente, «el cliente dice que sí», cómo quedó y «lo revisa el equipo». Los de Doctores son neutros (sin consultorio ni paciente).
---   · cita_sinmarcar y biz_cita_sinmarcar dicen «nadie dijo», y el del negocio lleva {dinero}. Solo si su texto es el de fábrica: lo que el equipo cambió no se pisa.
+--   · Los avisos: la pregunta, el segundo aviso del día siguiente, «el cliente dice que sí», cómo quedó, «se cerró después de lo que se habló» y «lo revisa el equipo». Los de Doctores son neutros (sin
+--     consultorio ni paciente), y dicen también qué pasa con el depósito.
+--   · cita_sinmarcar y biz_cita_sinmarcar (y sus versiones de Doctores) dicen «nadie dijo» y qué pasó con el dinero. Solo si su texto es el de fábrica: lo que el equipo cambió no se pisa.
 --   · money_alerts admite visit_stuck: con trabajo aprobado o empezado, una Ayuda o una disputa, decide el equipo. Se amplía desde la definición que tenga la base, sin reescribir la lista.
 -- El motor: apps/web/lib/citas-salidas.ts (cerrarSinMarcar) y apps/web/lib/cita-silencio.ts (las preguntas y el equipo).
 --
@@ -36,29 +37,45 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('biz_cita_equipo', 'biz', null, false, 'sin_push', true, false, 'negocio', false, 'citas', '{"es":"To''Latino revisa una cita","en":"To''Latino is reviewing a booking"}',
     '{"es":"Nadie ha dicho cómo terminó la cita de {cliente} del {dia}. La revisa el equipo de To''Latino. Si ya terminó, márcala.","en":"Nobody has said how the {dia} booking with {cliente} ended. The To''Latino team is reviewing it. If it is finished, mark it."}'),
   ('sal_cita_sehizo', 'tx', null, false, 'sin_push', true, true, 'cliente', false, null, '{"es":"¿Se hizo tu cita?","en":"Did your visit happen?"}',
-    '{"es":"Tu cita del {dia} ya pasó. Ábrela y dinos si se hizo.","en":"Your {dia} visit has passed. Open it and tell us if it happened."}'),
+    '{"es":"Tu cita del {dia} ya pasó. Ábrela y dinos si se hizo.{dev}","en":"Your {dia} visit has passed. Open it and tell us if it happened.{dev}"}'),
   ('sal_cita_sehizo2', 'tx', null, false, 'sin_push', true, true, 'cliente', false, null, '{"es":"Falta saber si se hizo tu cita","en":"We still need to know if your visit happened"}',
-    '{"es":"Todavía no sabemos si se hizo tu cita del {dia}. Si nadie contesta, se cierra sola.","en":"We still do not know if your {dia} visit happened. If nobody answers, it closes on its own."}'),
+    '{"es":"Todavía no sabemos si se hizo tu cita del {dia}.{dev}","en":"We still do not know if your {dia} visit happened.{dev}"}'),
   ('biz_sal_sehizo', 'biz', null, false, 'sin_push', true, true, 'negocio', false, 'citas', '{"es":"¿Se hizo la cita?","en":"Did the visit happen?"}',
-    '{"es":"Una cita del {dia} a las {hora} ya pasó y nadie la marcó. Dinos si se hizo; si nadie contesta, se cierra sola.","en":"A {dia} visit at {hora} has passed and nobody marked it. Tell us if it happened; if nobody answers, it closes on its own."}'),
+    '{"es":"Una cita del {dia} a las {hora} ya pasó y nadie la marcó. Dinos si se hizo.{dinero}","en":"A {dia} visit at {hora} has passed and nobody marked it. Tell us if it happened.{dinero}"}'),
   ('biz_sal_sehizo2', 'biz', null, false, 'sin_push', true, true, 'negocio', false, 'citas', '{"es":"Falta marcar una cita","en":"A visit still needs to be marked"}',
-    '{"es":"Todavía no dices si se hizo una cita del {dia}. Si nadie contesta, se cierra sola.","en":"You have not said if a {dia} visit happened. If nobody answers, it closes on its own."}'),
+    '{"es":"Todavía no dices si se hizo una cita del {dia}.{dinero}","en":"You have not said if a {dia} visit happened.{dinero}"}'),
   ('biz_sal_cliente_si', 'biz', null, false, 'sin_push', true, true, 'negocio', false, 'citas', '{"es":"Dicen que la cita sí se hizo","en":"They say the visit happened"}',
-    '{"es":"El paciente dice que su cita del {dia} sí se hizo. Márcala; si no contestas, queda hecha.","en":"The patient says the {dia} visit happened. Mark it; if you do not answer, it is done."}'),
+    '{"es":"El paciente dice que su cita del {dia} sí se hizo.{dinero}","en":"The patient says the {dia} visit happened.{dinero}"}'),
   ('sal_cita_dijo_si', 'tx', null, false, 'sin_push', true, true, 'cliente', false, null, '{"es":"Tu cita quedó hecha","en":"Your visit is done"}',
-    '{"es":"Dijiste que tu cita del {dia} sí se hizo: quedó hecha. No se cobró nada.","en":"You said your {dia} visit happened: it is done. Nothing was charged."}'),
+    '{"es":"Dijiste que tu cita del {dia} sí se hizo: quedó hecha. No se cobró nada nuevo.","en":"You said your {dia} visit happened: it is done. Nothing new was charged."}'),
   ('biz_sal_dijo_si', 'biz', null, false, 'sin_push', true, true, 'negocio', false, 'citas', '{"es":"Una cita quedó hecha","en":"A visit is done"}',
     '{"es":"El paciente dijo que su cita del {dia} sí se hizo y no contestaste: quedó hecha.","en":"The patient said the {dia} visit happened and you did not answer: it is done."}'),
   ('sal_cita_equipo', 'tx', null, false, 'sin_push', true, true, 'cliente', false, null, '{"es":"To''Latino revisa tu cita","en":"To''Latino is reviewing your visit"}',
     '{"es":"Nadie ha dicho cómo terminó tu cita del {dia}. La revisa el equipo de To''Latino.","en":"Nobody has said how your {dia} visit ended. The To''Latino team is reviewing it."}'),
   ('biz_sal_equipo', 'biz', null, false, 'sin_push', true, true, 'negocio', false, 'citas', '{"es":"To''Latino revisa una cita","en":"To''Latino is reviewing a visit"}',
-    '{"es":"Nadie ha dicho cómo terminó una cita del {dia}. La revisa el equipo de To''Latino. Si ya terminó, márcala.","en":"Nobody has said how a {dia} visit ended. The To''Latino team is reviewing it. If it is finished, mark it."}')
+    '{"es":"Nadie ha dicho cómo terminó una cita del {dia}. La revisa el equipo de To''Latino. Si ya terminó, márcala.","en":"Nobody has said how a {dia} visit ended. The To''Latino team is reviewing it. If it is finished, mark it."}'),
+  ('cita_equipo_no', 'tx', null, false, 'sin_push', true, false, 'cliente', false, null, '{"es":"To''Latino revisa tu cita","en":"To''Latino is reviewing your booking"}',
+    '{"es":"{negocio} dice que tu cita del {dia} no se hizo. La revisa el equipo de To''Latino: mientras tanto, el dinero no se mueve. Si sí se hizo, ábrela y dilo.","en":"{negocio} says your {dia} booking did not happen. The To''Latino team is reviewing it: meanwhile, the money does not move. If it did happen, open it and say so."}'),
+  ('sal_cita_equipo_no', 'tx', null, false, 'sin_push', true, true, 'cliente', false, null, '{"es":"To''Latino revisa tu cita","en":"To''Latino is reviewing your visit"}',
+    '{"es":"Nos dijeron que tu cita del {dia} no se hizo. La revisa el equipo de To''Latino: mientras tanto, el dinero no se mueve. Si sí se hizo, ábrela y dilo.","en":"We were told your {dia} visit did not happen. The To''Latino team is reviewing it: meanwhile, the money does not move. If it did happen, open it and say so."}'),
+  ('cita_hablada', 'tx', null, false, 'sin_push', true, false, 'cliente', false, null, '{"es":"Tu cita se cerró","en":"Your booking closed"}',
+    '{"es":"Tu cita con {negocio} del {dia} se cerró después de lo que se habló. No se cobró nada nuevo.{dev} Ábrela si algo no salió bien.","en":"Your {dia} booking with {negocio} closed after what was discussed. Nothing new was charged.{dev} Open it if something went wrong."}'),
+  ('biz_cita_hablada', 'biz', null, false, 'sin_push', true, false, 'negocio', false, 'citas', '{"es":"Una cita se cerró","en":"A booking closed"}',
+    '{"es":"La cita de {cliente} del {dia} se cerró después de lo que se habló. No se cobró nada nuevo.{dinero}","en":"The {dia} booking with {cliente} closed after what was discussed. Nothing new was charged.{dinero}"}'),
+  ('sal_cita_hablada', 'tx', null, false, 'sin_push', true, true, 'cliente', false, null, '{"es":"Tu cita se cerró","en":"Your visit closed"}',
+    '{"es":"Tu cita del {dia} se cerró después de lo que se habló. No se cobró nada nuevo.{dev}","en":"Your {dia} visit closed after what was discussed. Nothing new was charged.{dev}"}'),
+  ('biz_sal_hablada', 'biz', null, false, 'sin_push', true, true, 'negocio', false, 'citas', '{"es":"Una cita se cerró","en":"A visit closed"}',
+    '{"es":"Una cita del {dia} se cerró después de lo que se habló. No se cobró nada nuevo.{dinero}","en":"A {dia} visit closed after what was discussed. Nothing new was charged.{dinero}"}')
 on conflict (key) do nothing;
 
 update notif_templates set body = '{"es":"Nadie dijo cómo terminó tu cita con {negocio} del {dia}. No se cobró nada nuevo.{dev} Ábrela si algo no salió bien.","en":"Nobody said how your {dia} booking with {negocio} ended. Nothing new was charged.{dev} Open it if something went wrong."}'
  where key = 'cita_sinmarcar' and body = '{"es":"{negocio} no marcó cómo terminó tu cita del {dia}. No se cobró nada nuevo.{dev} Ábrela si algo no salió bien.","en":"{negocio} did not mark how your {dia} booking ended. Nothing new was charged.{dev} Open it if something went wrong."}'::jsonb;
 update notif_templates set body = '{"es":"La cita de {cliente} del {dia} se cerró sola: nadie dijo cómo terminó. No se cobró nada nuevo.{dinero}","en":"The {dia} booking with {cliente} closed on its own: nobody said how it ended. Nothing new was charged.{dinero}"}'
  where key = 'biz_cita_sinmarcar' and body = '{"es":"La cita de {cliente} del {dia} se cerró sola: nadie marcó cómo terminó. No se cobró nada nuevo.","en":"The {dia} booking with {cliente} closed on its own: nobody marked how it ended. Nothing new was charged."}'::jsonb;
+update notif_templates set body = '{"es":"Nadie dijo cómo terminó tu cita del {dia} y se cerró sola. No se cobró nada nuevo.{dev}","en":"Nobody said how your {dia} visit ended and it closed on its own. Nothing new was charged.{dev}"}'
+ where key = 'sal_cita_sinmarcar' and body = '{"es":"Tu cita del {dia} se cerró sola. No se cobró nada.","en":"Your {dia} booking closed on its own. Nothing was charged."}'::jsonb;
+update notif_templates set body = '{"es":"Una cita del {dia} se cerró sola: nadie dijo cómo terminó. No se cobró nada nuevo.{dinero}","en":"A {dia} visit closed on its own: nobody said how it ended. Nothing new was charged.{dinero}"}'
+ where key = 'biz_sal_sinmarcar' and body = '{"es":"Una cita del {dia} se cerró sola: nadie marcó cómo terminó.","en":"A {dia} booking closed on its own: nobody marked how it ended."}'::jsonb;
 
 do $$
 declare
