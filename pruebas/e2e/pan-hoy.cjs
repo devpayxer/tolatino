@@ -80,7 +80,7 @@ const EXT = (i) => i % 3 !== 0 && i % 5 === 0;
     // 4 · «Ver más»: 47 en cocina en páginas de 20 por cursor: sin repetir ni saltar y en el orden de urgencia
     await ir(d, `?h=cocina&q=${tag}`);
     let todos = await filas(d); ok(todos.length === 20, 'primera página: 20 pedidos');
-    for (let k = 0; k < 2; k++) { await d.getByText('Ver más', { exact: true }).click(); await d.waitForURL(/antes=/); await d.waitForLoadState('networkidle'); await d.waitForTimeout(400); todos = todos.concat(await filas(d)); }
+    for (let k = 0; k < 2; k++) { const u = d.url(); await d.getByText('Ver más', { exact: true }).click(); await d.waitForURL((x) => x.href !== u && /antes=/.test(x.href)); await d.waitForLoadState('networkidle'); await d.waitForTimeout(400); todos = todos.concat(await filas(d)); }
     ok(todos.length === 47 && new Set(todos).size === 47, `tres páginas = 47 pedidos, sin repetir (${todos.length}/${new Set(todos).size})`);
     const esperado = DB(`select string_agg(number, ',' order by respond_by nulls last, coalesce(scheduled_at, ready_at) nulls last, id) from operations where business_id='${BIZ}' and number like '7${ID}%' and status='confirmed' and stage='accepted'`).split(',');
     ok(JSON.stringify(todos) === JSON.stringify(esperado), 'el orden es por urgencia (hora límite, luego hora prometida) y no salta ninguno');
@@ -93,7 +93,7 @@ const EXT = (i) => i % 3 !== 0 && i % 5 === 0;
     const ult = esperado[19], iUlt = +ult.slice(-2);
     DB(`update operations set respond_by = now() + interval '5 hours' where number = '${ult}'`);
     let resto = [];
-    for (let k = 0; k < 2; k++) { await d.getByText('Ver más', { exact: true }).click(); await d.waitForURL(/antes=/); await d.waitForLoadState('networkidle'); await d.waitForTimeout(400); resto = resto.concat(await filas(d)); }
+    for (let k = 0; k < 2; k++) { const u = d.url(); await d.getByText('Ver más', { exact: true }).click(); await d.waitForURL((x) => x.href !== u && /antes=/.test(x.href)); await d.waitForLoadState('networkidle'); await d.waitForTimeout(400); resto = resto.concat(await filas(d)); }
     ok(esperado.slice(20).every((x) => resto.includes(x)), `cursor por valores: tras mover el último de la página 1, las páginas 2 y 3 traen los ${esperado.length - 20} que venían detrás (${resto.length} filas)`);
     DB(`update operations set respond_by = now() + interval '${iUlt} minutes' where number = '${ult}'`);
 
