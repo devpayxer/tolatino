@@ -31,7 +31,7 @@ function pasosDe(s, n) {
   const NOMBRA = new RegExp(`\\bcreate (?:or replace )?${P} (?:(?!\\b(?:returns|language|as|return|begin)\\b)[^;$])*|\\b(?:drop|alter) ${P} [^;]*`, "gi");
   return { pasos, raro: [...resto.matchAll(NOMBRA)].map((m) => m[0]).find((x) => new RegExp(`\\b${n}\\b`, "i").test(x)) };
 }
-// archivo → [cuántas veces mira status 'valid' sin la cuenta, por qué]. Vacía desde el 24 dic: las tres que quedaban (Doctores y Profesionales) ya preguntan a la cuenta.
+// archivo → [cuántas veces mira status 'valid' sin la cuenta, por qué]. Está vacía: toda lectura pregunta a la cuenta.
 export const SIN_CUENTA = {};
 // Los que miran el sello a propósito, sin decidir con él si vale.
 export const PROPIOS = {
