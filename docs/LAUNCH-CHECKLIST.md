@@ -2473,7 +2473,7 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 
 ## Revisión en pantalla: lo que no frena y nadie ha empezado (24 dic)
 
-Por orden del fundador del 24 de diciembre: se termina lo abierto y esto espera. Cada línea lleva el número del hallazgo; los pasos y el código están en el informe de su categoría. Lo que ya tiene arreglo o dueño trabajando no está aquí: se sigue en la tabla de `docs/diseno/plan/revision-hallazgos.md`. Falta Eventos, que todavía no ha contestado qué tiene empezado; los de Belleza que quedan para después los manda Niños y Deporte en su entrega.
+Por orden del fundador del 24 de diciembre: se termina lo abierto y esto espera. Cada línea lleva el número del hallazgo; los pasos y el código están en el informe de su categoría. Lo que ya tiene arreglo o dueño trabajando no está aquí: se sigue en la tabla de `docs/diseno/plan/revision-hallazgos.md`. Los de Belleza que quedan para después los manda Niños y Deporte en su entrega.
 
 ### Autos, taller y venta
 
@@ -2577,6 +2577,35 @@ Informe: `docs/diseno/plan/revision-hallazgos.md` (claude/carril-revision).
 
 - [ ] **→ 9b** · COM-25 · Al pagar se ofrece «Efectivo» aunque el negocio lo tenga apagado, y al enviar se rechaza · se nota.
 - [ ] **→ 9b** · COM-26 · La hora que el negocio propone en un pedido tarde puede llegarle al cliente cinco minutos más tarde · se nota.
+
+### Eventos
+
+Informe: `docs/diseno/plan/revision-hallazgos.md` (claude/carril-revision).
+
+- [ ] **→ 9b** · EVT-1 · La orden abre su carrusel «Muéstralo en la puerta» con un boleto ya TRANSFERIDO (tarjeta sin QR); el que sí entra queda fuera de pantalla · se nota.
+- [ ] **→ 9b** · EVT-2 · El recibo dice «DEVUELTO» aunque solo se devolvió una parte ($11.82 de $87) · menor.
+- [ ] **→ 9b** · EVT-3 · Con los boletos de $15 AGOTADOS, la ficha sigue diciendo «Desde $15 · cargos incluidos» (solo queda la mesa de $40) · menor.
+- [ ] **→ 9b** · EVT-4 · Apartado vencido: al tocar Pagar el botón se apaga y el porqué sale arriba, fuera de la pantalla · se nota.
+- [ ] **→ 9b** · EVT-5 · El panel se contradice: «VENDIDO 3 de 4» arriba y «Entrada general · $15 · 4 vendidos · AGOTADO» abajo (la 4.ª es una cortesía, que no se vende) · menor.
+- [ ] **→ 9b** · EVT-6 · En inglés, el aviso de cambio de fecha dice las fechas en español («New date: mié 30 dic · 10 PM (was mar 29 dic · 10 PM)») · se nota.
+- [ ] **→ 9b** · EVT-7 · Orden con TODOS los boletos devueltos sigue diciendo «¡Listo, vas!», «Muéstralo en la puerta 0/1», paso «Muestra tu QR» y «Tus boletos valen igual» · se nota.
+- [ ] **→ 9b** · EVT-9 · Panel tras cancelar el evento: «BRUTO $8.18 · EXTRAS $20 · DESCUENTOS −$3 · COMISIÓN −$8.18 · TE LLEGA $0»: extras y descuentos ya devueltos siguen sumando y el desglose no cuadra · menor.
+- [ ] **→ 9b** · EVT-10 · Plurales rotos en avisos de dinero: «1 boleto de la orden B-9403 se cancelaron», «1 órdenes devueltas», «1 pidieron devolución», «0 se quedan» · menor.
+- [ ] **→ 9b** · EVT-13 · Puerta › Incidencias: el «código del boleto» que no coincide (o solo los 4 dígitos, lo único que ve el portero) se descarta en silencio y dice «Listo» · menor.
+- [ ] **→ 9b** · EVT-14 · Las incidencias y el saludo del portero dicen «Vecino» aunque el organizador lo invitó como «Lucho Prueba» · menor.
+- [ ] **→ 9b** · EVT-15 · Sesión vencida con la hoja «Agregar tarjeta» abierta: «Sign in to save your card.» sin botón ni salto para entrar · menor.
+- [ ] **→ 9b** · EVT-16 · El recibo en inglés trae el encabezado «MOVIMIENTOS» en español · se nota.
+- [ ] **→ 9b** · EVT-17 · La ayuda de pago de una orden de boletos usa textos de citas: «Volver a la cita» y «revisamos la ficha, lo que viste al pedir y tus fotos» · se nota.
+- [ ] **→ 9b** · EVT-18 · Super Admin › Ayuda de boletos › «Resolver y devolver»: las plantillas son de citas («te dan otra cita», «el servicio fue el publicado») y en español para un cliente en inglés · menor.
+- [ ] **→ 9b** · EVT-19 · «Cancel my tickets» en inglés muestra los nombres de los boletos en español («Entrada general») si el idioma se cambió con el botón EN de arriba · menor.
+- [ ] **→ 9b** · EVT-20 · La lista de espera deja anotarse con un grupo mayor que todo el cupo (3 en una fecha de 2 boletos): queda «#1» y nunca le llega · menor.
+- [ ] **→ 9b** · EVT-21 · Panel: justo después de cancelar UNA fecha de la serie, la ficha muestra la siguiente fecha con los datos de la cancelada: «vie 25 dic · 0 de 2 vendidos · SIN VENTA · $0» (en realidad 2 de 2 vendidos) · se nota.
+- [ ] **→ 9b** · EVT-22 · Orden de un evento cancelado, en inglés: el motivo sale en español («El artista no puede venir. We refunded $10…») · se nota.
+- [ ] **→ 9b** · EVT-23 · «My tickets & RSVPs · 1 ticket · 1 RSVP» lleva a una pantalla que no muestra ningún RSVP · se nota.
+- [ ] **→ 9b** · EVT-24 · Mi cuenta › Boletos sigue diciendo «2 tickets» de una orden con uno ya devuelto · menor.
+- [ ] **→ 9b** · EVT-25 · «Atrás» desde pagar con los últimos boletos: la app le dice a la misma persona AGOTADO y le ofrece la lista de espera (su propio apartado) · se nota.
+- [ ] **→ 9b** · EVT-26 · El cupo de un evento en el panel solo sube y baja de 10 en 10 y no se puede escribir: no hay forma de poner 25 ni 15 lugares · menor.
+- [ ] **→ 9b** · EVT-30 · Código agotado al pulsar Continuar: la pantalla sigue diciendo «CÓDIGO APLICADO · −$10» y «TOTAL $10» junto a «ya se usó todas las veces» · menor.
 
 ### Comunidad y Mi cuenta
 
