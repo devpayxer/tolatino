@@ -100,12 +100,12 @@ const partes = async (mid) => (await q1(`select array_to_string(array(select unn
     // JT · «Profesional» espera donde el cliente es reservado; el resto de puestos sí
     for (const [cat, subs] of [['NEG-SALUD', '{}'], ['NEG-NINOS', '{}'], ['NEG-PRO', '{NEG-PRO-01}'], ['NEG-PRO', '{NEG-PRO-07}'], ['NEG-PRO', '{NEG-PRO-61}'], ['NEG-PRO', '{}']]) {
       await q1(`update businesses set category_id = $2, subcategory_ids = $3::text[] where id = $1 returning id`, [N, cat, subs]); await da('duena', estela, []);
-      r = await da('duena', estela, ['ord']); ok(!r.ok && /Todavía no/.test(r.mensaje.es) && (await partes(estela)) === '', `${cat} ${subs}: Profesional todavía no se da`, r);
+      r = await da('duena', estela, ['ord']); ok(!r.ok && /dale «Mis citas»/.test(r.mensaje.es) && (await partes(estela)) === '', `${cat} ${subs}: «Hoy y pedidos» sola no se da`, r);
       r = await da('duena', estela, ['ord', 'dlv', 'evt']); ok(!r.ok && (await partes(estela)) === '', 'ni sumándole Entrega o Eventos', r);
       r = await da('duena', estela, ['ord', 'msg']); ok(r.ok, `${cat}: Recepción sí`, r);
     }
     const nIv = (await q1(`select count(*)::int as n from business_members where business_id = $1`, [N])).n; const doc = await invita('duena', await nueva('doctora'), ['ord']);
-    ok(!doc.x.ok && /Todavía no/.test(doc.x.mensaje.es) && (await q1(`select count(*)::int as n from business_members where business_id = $1`, [N])).n === nIv, 'ni al invitar', doc.x);
+    ok(!doc.x.ok && /dale «Mis citas»/.test(doc.x.mensaje.es) && (await q1(`select count(*)::int as n from business_members where business_id = $1`, [N])).n === nIv, 'ni al invitar', doc.x);
     await q1(`update businesses set category_id = 'NEG-PRO', subcategory_ids = '{NEG-PRO-19}' where id = $1 returning id`, [N]); r = await da('duena', estela, ['ord']); ok(r.ok, 'un contador sí lo puede dar', r);
     // Invitada en Belleza, acepta cuando el negocio ya es de Doctores: entra al equipo, sin partes
     await q1(`update businesses set category_id = 'NEG-BELL', subcategory_ids = '{}' where id = $1 returning id`, [N]); r = await da('duena', estela, ['ord']); ok(r.ok, 'en Belleza sí se da', r);

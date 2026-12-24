@@ -27,7 +27,7 @@ export function misCitasSoloLoMio({ falla, sinComent, ultimaFn, readFileSync }) 
   pide(A, a, /await mismoOrigen\(\)\) && typeof id === "string" \? await accesoPanel\(id, "own"\) : null/, "marcar una cita suya pide la parte «Mis citas»");
   pide(A, a, /insert into audit_entries/, "lo que marca no queda en la auditoría");
   pide(L, l, /if \(!PASOS_SUYOS\.has\(paso\)\) return \{ ok: false/, "un paso que no le toca llega hasta la cita");
-  pide(L, l, /if \(r\.ok && paso === "nadie"\) await avisarNadie\(/, "«No había nadie» se queda el depósito sin que el dueño sepa quién lo marcó");
+  pide(L, l, /if \(paso === "nadie"\) await c\.query\(`insert into cita_avisos_cola \(operation_id, nadie\).*?if \(x\.nadie\) ok = await avisarNadie\(/, "«No había nadie» se queda el depósito sin que el dueño sepa quién lo marcó");
   pide(PE, pe, /return sinRepetir\(\[\.\.\.new Set\(x as Parte\[\]\)\]\.sort\(\)\)/, "«Mis citas» junto a «Hoy y pedidos» salta la espera de los clientes reservados");
   pide(PE, pe, /=> x\.every\(\(k\) => cubre\(yo, k\)\)/, "quien lleva «Hoy y pedidos» y Equipo no puede dar «Mis citas»");
   pide(EP, ep, /sinRepetir = [^;]*partes\.includes\("ord"\) \? partes\.filter\(\(k\) => k !== "own"\)/, "«Mis citas» junto a «Hoy y pedidos» salta la espera de los clientes reservados");
@@ -37,6 +37,9 @@ export function misCitasSoloLoMio({ falla, sinComent, ultimaFn, readFileSync }) 
   pide(M, t, /insert into cita_avisos_cola \(operation_id\) values \(new\.id\) on conflict \(operation_id\) do update set v = cita_avisos_cola\.v \+ 1/, "un cambio que entra mientras se avisa se pierde");
   pide(M, mig, /create trigger operations_mis_citas after update of status, member_id, scheduled_at on operations/, "mover una cita no avisa a quien la atiende");
   pide(M, mig, /create trigger operations_mis_citas_nace after insert on operations/, "una cita que nace confirmada no avisa a quien la atiende");
+  pide(L, l, /set intentos = intentos \+ 1 where/, "reintentar cambia la llave del aviso y repite los que sí salieron");
+  pide(L, l, /d\.uid !== toca && !\(x\.estado === "confirmed" && d\.uid === x\.sigue\)/, "a quien la sigue atendiendo se le dice que la cita salió de su agenda");
+  pide(M, t, /if exists \(select 1 from cita_avisos_cola q where q\.operation_id = new\.id\) or/, "un cambio que entra mientras se avisa se pierde");
   pide(L, l, /unaVez: `mia:\$\{x\.op\}:\$\{x\.llave\}:\$\{tpl\}`/, "un aviso de «Mis citas» se repite si el barrido se corta a mitad");
   pide(L, l, /delete from cita_avisos_cola where operation_id = \$1::bigint and v = \$2/, "un cambio que entra mientras se avisa se pierde");
   pide(L, l, /servicio: clienteReservado\(x\.cat, x\.subs\) \|\| !x\.svc\.es \? \{ es: "Cita", en: "Booking" \}/, "el aviso de un doctor o un abogado dice para qué es la cita");

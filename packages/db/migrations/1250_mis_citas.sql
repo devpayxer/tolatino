@@ -10,10 +10,11 @@ create table if not exists cita_avisos_cola (
   operation_id bigint primary key references operations (id) on delete cascade,
   v            integer not null default 1,
   intentos     integer not null default 0,
-  desde        timestamptz not null default now()
+  desde        timestamptz not null default now(),
+  nadie        boolean not null default false
 );
-create index if not exists cita_avisos_cola_desde_idx on cita_avisos_cola (desde);
-comment on table cita_avisos_cola is 'Citas que cambiaron y cuyo aviso a quien las atiende falta (E-6). La vacía el barrido.';
+create index if not exists cita_avisos_cola_desde_idx on cita_avisos_cola (intentos, desde);
+comment on table cita_avisos_cola is 'Citas que cambiaron y cuyo aviso a quien las atiende falta (E-6). La vacía el barrido. nadie = quien la atiende marcó «No había nadie» y falta avisar al dueño.';
 
 create table if not exists cita_avisada (
   operation_id bigint not null references operations (id) on delete cascade,
@@ -34,7 +35,8 @@ begin
       select old.id, e.user_id, e.member_id, old.scheduled_at from equipo_hoy e where e.member_id = old.member_id and 'own' = any(e.partes)
     on conflict do nothing;
   end if;
-  if exists (select 1 from cita_avisada a where a.operation_id = new.id) or exists (select 1 from equipo_hoy e where e.member_id = new.member_id and 'own' = any(e.partes)) then
+  -- Si ya hay uno pendiente, este cambio cuenta: puede estar saliendo ahora mismo.
+  if exists (select 1 from cita_avisos_cola q where q.operation_id = new.id) or exists (select 1 from cita_avisada a where a.operation_id = new.id) or exists (select 1 from equipo_hoy e where e.member_id = new.member_id and 'own' = any(e.partes)) then
     insert into cita_avisos_cola (operation_id) values (new.id) on conflict (operation_id) do update set v = cita_avisos_cola.v + 1;
   end if;
   return null;

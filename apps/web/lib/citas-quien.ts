@@ -69,33 +69,38 @@ export async function miCita(negocio: string, persona: string, numero: string): 
 /* Marcar un paso de una cita suya. La regla (¿es suya?, ¿ese paso le toca?) la mira citaPaso dentro de su transacción; aquí solo se corta antes lo que nunca le toca. */
 export async function citaMiaPaso(negocio: string, persona: string, numero: string, paso: PasoCita, alGuardar: (c: PoolClient) => Promise<void>): Promise<ResC> {
   if (!PASOS_SUYOS.has(paso)) return { ok: false, msg: { es: "Eso lo marca quien lleva «Hoy y pedidos».", en: "Whoever has “Today and orders” marks that." } };
-  const r = await citaPaso(negocio, numero, paso, persona, alGuardar);
-  if (r.ok && paso === "nadie") await avisarNadie(negocio, persona, numero);
+  // «No había nadie» se queda el depósito: el aviso al dueño se apunta dentro de la misma transacción, y si no sale ahora lo manda el barrido.
+  const r = await citaPaso(negocio, numero, paso, persona, async (c) => {
+    if (paso === "nadie") await c.query(`insert into cita_avisos_cola (operation_id, nadie) select o.id, true from operations o where o.business_id = $1 and o.number = $2 on conflict (operation_id) do update set nadie = true, v = cita_avisos_cola.v + 1`, [negocio, numero]);
+    await alGuardar(c);
+  });
+  if (r.ok && paso === "nadie") await avisarNadie(negocio, numero).catch(() => false);
   return r;
 }
 /* «No había nadie» se queda el depósito: quien lleva Hoy y el dueño se enteran de quién lo marcó. */
-async function avisarNadie(negocio: string, persona: string, numero: string) {
+async function avisarNadie(negocio: string, numero: string): Promise<boolean> {
   const x = (await db().query<{ nombre: string; dia: Bi; hm: string }>(
-    `select m.display_name as nombre, ${cuando("o.scheduled_at")} from operations o join cities c on c.id = o.city_id join business_members m on m.id = o.member_id join equipo_hoy e on e.member_id = m.id where o.business_id = $1 and o.number = $2 and o.kind = 'appointment' and e.user_id = $3::uuid`, [negocio, numero, persona])).rows[0];
-  if (x) await (await import("./avisos")).avisarNegocio(negocio, "biz_cita_nadie", { nombre: x.nombre, dia: x.dia, hora: x.hm }, { href: `/panel/${negocio}/hoy?det=cita:${numero}`, ref: ["appointment", numero], unaVez: `cita_nadie:${numero}` });
+    `select m.display_name as nombre, ${cuando("o.scheduled_at")} from operations o join cities c on c.id = o.city_id join business_members m on m.id = o.member_id where o.business_id = $1 and o.number = $2 and o.kind = 'appointment'`, [negocio, numero])).rows[0];
+  return !x || (await import("./avisos")).avisarNegocio(negocio, "biz_cita_nadie", { nombre: x.nombre, dia: x.dia, hora: x.hm }, { href: `/panel/${negocio}/hoy?det=cita:${numero}`, ref: ["appointment", numero], unaVez: `cita_nadie:${numero}` });
 }
 const cuando = (h: string) => `jsonb_build_object('es', to_char(${h} at time zone c.timezone, 'FMDD/FMMM'), 'en', to_char(${h} at time zone c.timezone, 'FMMM/FMDD')) as dia, to_char(${h} at time zone c.timezone, 'FMHH12:MI AM') as hm`;
 
 /* ── Avisos a quien atiende (barrido) ── compara cómo está la cita con lo último que se le dijo a cada persona (1250). */
-type Cola = { op: string; v: number; llave: string; numero: string; negocio: string; estado: string; futura: boolean; hora: string; dia: Bi; hm: string; svc: Bi; cat: string; subs: string[] | null; para: string | null; mid: string | null };
+type Cola = { op: string; v: number; llave: string; numero: string; negocio: string; estado: string; futura: boolean; hora: string; dia: Bi; hm: string; svc: Bi; cat: string; subs: string[] | null; para: string | null; mid: string | null; sigue: string | null; nadie: boolean };
 type Dicho = { uid: string; mid: string; hora: string; dia: Bi; hm: string };
 export async function avisarMisCitas(): Promise<number> {
   const L = (await db().query<Cola>(
     `select q.operation_id::text as op, q.v, extract(epoch from q.desde)::text || ':' || q.v as llave, o.number as numero, o.business_id as negocio, o.status as estado, o.scheduled_at > now() as futura, o.scheduled_at::text as hora,
-            ${cuando("o.scheduled_at")}, coalesce(o.details->'svc', '{"es":"","en":""}'::jsonb) as svc, b.category_id as cat, b.subcategory_ids as subs, e.user_id::text as para, e.member_id::text as mid
+            ${cuando("o.scheduled_at")}, coalesce(o.details->'svc', '{"es":"","en":""}'::jsonb) as svc, b.category_id as cat, b.subcategory_ids as subs, e.user_id::text as para, e.member_id::text as mid,
+            (select m.user_id::text from business_members m where m.id = o.member_id) as sigue, q.nadie
        from cita_avisos_cola q join operations o on o.id = q.operation_id join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
-       left join equipo_hoy e on e.member_id = o.member_id and e.kind <> 'renter' and 'own' = any(e.partes) order by q.desde limit 200`)).rows;
+       left join equipo_hoy e on e.member_id = o.member_id and e.kind <> 'renter' and 'own' = any(e.partes) order by q.intentos, q.desde limit 200`)).rows;
   let n = 0;
   for (const x of L) try { n += await avisarUna(x); } catch (e) { console.error(`[mis citas] ${x.numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); await tropezo(x.op); }
   return n;
 }
-/* Lo que no sale se vuelve a intentar unas veces; una cita que siempre falla no tapa a las demás. */
-const tropezo = async (op: string) => { await db().query(`update cita_avisos_cola set intentos = intentos + 1, desde = now() where operation_id = $1::bigint`, [op]); await db().query(`delete from cita_avisos_cola where operation_id = $1::bigint and intentos >= 5`, [op]); };
+/* Lo que no sale se vuelve a intentar unas veces; una cita que siempre falla va al final y no tapa a las demás. `desde` no cambia: es parte de la llave, y así lo que ya salió no se repite. */
+const tropezo = async (op: string) => { await db().query(`update cita_avisos_cola set intentos = intentos + 1 where operation_id = $1::bigint`, [op]); await db().query(`delete from cita_avisos_cola where operation_id = $1::bigint and intentos >= 5`, [op]); };
 async function avisarUna(x: Cola): Promise<number> {
   const { avisar } = await import("./avisos"), D = (await db().query<Dicho>(`select a.user_id::text as uid, a.member_id::text as mid, a.hora::text as hora, ${cuando("a.hora")}
     from cita_avisada a join operations o on o.id = a.operation_id join cities c on c.id = o.city_id where a.operation_id = $1::bigint`, [x.op])).rows;
@@ -110,7 +115,9 @@ async function avisarUna(x: Cola): Promise<number> {
   };
   const suya = `/panel/${x.negocio}/citas?det=mia:${x.numero}`, ya = D.find((d) => d.uid === toca);
   let ok = true, n = 0;
-  if (!callar) for (const d of D) if (d.uid !== toca) { ok = (await manda(d.uid, d.mid, "mi_cita_fuera", d.dia, d.hm, `/panel/${x.negocio}/citas`)) && ok; n++; }
+  if (x.nadie) ok = await avisarNadie(x.negocio, x.numero);
+  // A quien la sigue atendiendo pero ya abre todo (pasó a dueño o a «Hoy y pedidos») no se le dice que salió de su agenda.
+  if (!callar) for (const d of D) if (d.uid !== toca && !(x.estado === "confirmed" && d.uid === x.sigue)) { ok = (await manda(d.uid, d.mid, "mi_cita_fuera", d.dia, d.hm, `/panel/${x.negocio}/citas`)) && ok; n++; }
   if (toca && x.mid && ya?.hora !== x.hora) { ok = (await manda(toca, x.mid, ya ? "mi_cita_hora" : "mi_cita_nueva", x.dia, x.hm, suya)) && ok; n++; }
   if (!ok) { await tropezo(x.op); return 0; }
   await tx(async (c) => {

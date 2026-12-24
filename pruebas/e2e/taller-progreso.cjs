@@ -66,6 +66,7 @@ const parte = (m) => console.log(`\n${m}`);
     const ana = (await v1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), 'Ana', 'Prueba', 'hzl', true) returning id::text as id`, [t0])).id;
     const t1 = await tel.telNuevo((x, p) => v1(x, p));
     const beto = (await v1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), 'Beto', 'Prueba', 'hzl', true) returning id::text as id`, [t1])).id;
+    const actor = async (n) => (await v1(`select user_id::text as id from business_members where business_id = $1 and kind = 'owner' and status = 'active' and user_id is not null limit 1`, [n])).id, dueno = await actor(NEG); // quien toca es una persona (users.id)
     const miembro = (await v1(`select id::text as id from business_members where business_id = $1 order by business_members.id limit 1`, [NEG])).id;
     const item = (await v1(`select id from items where business_id = $1 and module = 'svc' and removed_at is null order by id limit 1`, [NEG])).id;
     const carro = await VH.agregar(ana, { year: 2019, make: 'honda', model: 'Accord', size: 's', mileage: 50000 });
@@ -80,7 +81,7 @@ const parte = (m) => console.log(`\n${m}`);
       return { num, id: (await v1(`select id::text as id from operations where number = $1`, [num])).id };
     };
     const ev = (op, kind, note, actor = 'member', at = null) => q(`insert into operation_events (operation_id, kind, actor, actor_id, note, at) values ($1::bigint, $2, $3, $4, $5::jsonb, coalesce($6::timestamptz, now()))`, [op, kind, actor, actor === 'member' ? miembro : null, note ? JSON.stringify(note) : null, at]);
-    const paso = (num, p, mi) => FL.citaPaso(NEG, num, p, miembro, undefined, mi);
+    const paso = (num, p, mi) => FL.citaPaso(NEG, num, p, dueno, undefined, mi);
     const d = async (num) => v1(`select status_detail as d, status as s, details->>'mi_in' as mi_in, (extract(epoch from ready_at))::bigint::text as eta from operations where number = $1`, [num]);
     const mil = async (id) => (await v1(`select mileage as mi from user_vehicles where id = $1::uuid`, [id])).mi;
 
@@ -123,7 +124,7 @@ const parte = (m) => console.log(`\n${m}`);
     ok(r4.ok && (await d(R4.num)).mi_in === null && (await v1(`select count(*)::int as n from vehicle_odometer where operation_id = $1::bigint`, [R4.id])).n === 0, 'sin millaje (es opcional): recibe y no anota nada');
     const R5 = await cita(beto, { vehiculo: otro.id });
     const antesAjeno = await mil(otro.id);
-    await FL.citaPaso('llantera-el-cibao', R5.num, 'recibido', miembro, undefined, 99999);
+    await FL.citaPaso('llantera-el-cibao', R5.num, 'recibido', dueno, undefined, 99999);
     ok((await mil(otro.id)) === antesAjeno && (await d(R5.num)).d === null, 'otro negocio con ese número: ni recibe ni anota millaje');
 
     parte('3. Regla 8 · cita_trabajando y cita_entregada, una vez por cita');

@@ -94,3 +94,16 @@ La ven igual teléfono y computadora. El Super Admin ve la parte en Equipo como 
 **Archivos.** Migración 1250 (cola, lo ya dicho, 3 plantillas de la persona y 1 del negocio, `own` en `biz_parte`); `lib/citas-quien.ts`, `lib/equipo-partes.ts`, `lib/equipo-permisos.ts`, `lib/panel.ts`, `lib/citas-flujo.ts` (solo `citaPaso`), `lib/barrido.ts`;
 `app/panel/MisCitas.tsx`, `acciones-mias.ts`, la ruta y la barra. Guardián `misCitasSoloLoMio` y su «al revés»; `pruebas/e2e/mis-citas.cjs`; ayuda ES/EN.
 **No entra:** la foto privada (la regla es de Auto), «Mi silla» (Servicios), el motivo del paciente (pieza siguiente). **Costo:** medio día, ~3 % de la semana.
+
+### E-6 · Lo que quedó decidido al revisar (24 dic, antes de subir)
+- **«Hoy y pedidos» contiene «Mis citas».** Nunca se guardan juntas, y quien lleva Hoy y Equipo puede dar Mis citas (`cubre`, `sinRepetir`).
+- **Cerrar una cita se mira antes de cobrar.** Quien solo tiene las suyas no cierra, y así no se cobra nada antes de decirle que no.
+- **«Ya llegó», desde una hora antes.** «Recibí el carro», aceptar, mover, cancelar, el estimado y el cierre siguen con quien lleva Hoy y pedidos.
+- **Qué sale en la ficha:** solo la lista escrita en `lib/citas-quien.ts`. Ni precios, ni placa o VIN, ni respuestas libres, ni fotos. En Doctores, abogados y Niños, tampoco la nota ni lo que pidió.
+- **Teléfono, dirección y entrada, solo con la cita abierta.** Las terminadas quedan 7 días sin eso.
+- **Los avisos salen de la base** (disparador y cola de la 1250). Llevan día, hora y servicio, nunca al cliente. «No había nadie» se apunta en la misma transacción y el dueño se entera aunque el envío falle.
+- **Quien ya era Profesional sigue con Hoy y pedidos** hasta que el dueño lo cambie; la migración no da «Mis citas» a nadie.
+- **La silla rentada no entra.** La agrega Servicios en su pieza, en `citas-quien-regla.ts`.
+- **La pantalla se lee sola cada 15 s** y al volver a ella; no usa el canal en vivo de Hoy.
+- **Durante el despliegue**, la app anterior no sabe guardar a alguien con «Mis citas»: lo rechaza y no cambia nada. Dura lo que tarda en cambiar la app.
+
