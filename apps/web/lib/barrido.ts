@@ -38,14 +38,16 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
       const T: Tarea[] = [
         ["citas", () => citas.vencerCitas({})], ["citasSalidas", async () => (await import("./citas-salidas")).barrerSalidas(citas.AVISOS)], ["mesas", () => mesas.vencerMesas({})], ["pedidos", () => pedidos.vencer({})], ["mercado", () => mercado.vencerMercado({})], ["mayoreo", async () => (await import("./mayoreo")).vencerMayoreo()], ["puestos", async () => (await import("./puestos")).barrerPuestos()],
         ["apartados", () => apartados.barrerApartados({})], ["layaway", () => layaway.barrerPlanes({})], ["planes", () => planes.barrerPlanes({})], ["rentas", () => rentas.barrerRentas({})],
-        ["fiestas", () => fiestas.barrerFiestas({})], ["viajes", () => viajes.barrerViajes({})], ["solicitudes", () => solicitudes.vencerSolicitudes({})], ["emergencias", () => solicitudes.vencerEmergencias({})],
+        ["fiestas", () => fiestas.barrerFiestas({})], ["viajes", () => viajes.barrerViajes({})], ["solicitudes", () => solicitudes.vencerSolicitudes({})], ["emergencias", () => solicitudes.vencerEmergencias({})], ["urgencias", async () => (await import("./urgencia-otra")).barrerUrgencias()],
         ["totales", () => totales.vencerTotales()], ["ayudas", () => ayuda.escalarVencidas()],
         // 24 dic · Derechos de autor: avisa cuando se puede volver a mostrar y antes del último día; ese día, sin demanda avisada, vuelve a mostrarse; y cierra lo que nadie contestó.
         ["derechos", async () => (await import("./derechos")).barrerDerechos()],
         // 23 dic (H-1b, regla 8) · Al abrir: un aviso al negocio con lo que le pidieron mientras no contaba (lib/citas-aviso-abrir.ts).
         ["citasAlAbrir", async () => (await import("./citas-aviso-abrir")).avisarAlAbrir()],
+        ["citasPlazo", async () => (await import("./cierre-citas")).avisarPlazos()], // CIT-3 · el plazo que se alargó porque el negocio cambió su horario
+        ["citasDecisiones", async () => (await import("./cierre-citas")).barrerDecisiones()], // Belleza, pieza A · lo decidido que se cortó a la mitad, y la baja de quien ya no tiene citas
         // 22 dic (Citas · salidas) · «No me atendieron» sin respuesta del negocio a tiempo: la cita se cancela y vuelve lo pagado. Y la rebaja acordada a media cita que no se terminó de aplicar.
-        ["citasNoAtendidas", async () => (await import("./citas-no-atendida")).barrerNoAtendidas()], ["ayudaRebajas", async () => (await import("./ayuda-acuerdo")).barrerRebajas()],
+        ["citasNoAtendidas", async () => (await import("./citas-no-atendida")).barrerNoAtendidas()], ["citasSiFui", async () => (await import("./cita-no-llego")).barrerSiFui()], ["ayudaRebajas", async () => (await import("./ayuda-acuerdo")).barrerRebajas()],
         ["cuentasDeCobro", async () => (await import("./cobro-queda-alertas")).revisarCuentas()], // Seguridad · S-95
         ["depositoSobra", async () => (await import("./deposito-sobra")).barrerSobras()],
         ["depositoTope", async () => (await import("./deposito-tope")).barrerTopes()], // Hogar (0835) · el depósito que pasó del tope del estado al aprobar

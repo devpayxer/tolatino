@@ -20,6 +20,7 @@ import type { AutoAlta } from "@/lib/onb/alta-auto-comun";
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { enviarJson } from "@/lib/enviar-json";
+import { REVISION_DONDE } from "@/lib/moderacion-comun";
 type N = "Icon" | "Button" | "Tag" | "OnbTopBar" | "OnbPhases" | "OnbProgress" | "OnbActionBar" | "BusinessPreview";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Tag, OnbTopBar, OnbPhases, OnbProgress, OnbActionBar, BusinessPreview } = UI as unknown as Record<N, ComponentType<any>>;
@@ -131,7 +132,7 @@ export function Publica({ v }: { v: VistaPublica }) {
     const last = elegido?.started && SEQ.includes(elegido.last as never) ? (elegido.last as Paso) : "B1";
     go(last);
   }, [go, router, setUi]);
-  const falloEnvio = (r: { mensaje?: { es: string; en: string }; sinRed?: boolean }) => r.mensaje ? r.mensaje[v.lang] : r.sinRed ? E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.") : E2("Algo falló.", "Something failed.");
+  const falloEnvio = (r: { mensaje?: { es: string; en: string }; sinRed?: boolean }) => "revision" in r ? REVISION_DONDE[v.lang] : r.mensaje ? r.mensaje[v.lang] : r.sinRed ? E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.") : E2("Algo falló.", "Something failed.");
   const pedirCodigo = async (reenvio = false) => {
     setUi({ busy: true, err: null });
     const r = await enviar("/api/cuenta/codigo", { telefono: dig(ui.ph) });

@@ -60,7 +60,7 @@ export function PreguntasAuto({ d, up, es, auto }: { d: Borrador; up: Up; es: bo
           <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{ZONAS.map((z) => <Chip key={z} variant={t.zone === z ? "selected" : "filter"} onClick={() => setTool({ zone: z })}>{z} mi</Chip>)}</div>
         </div>) : null}
       <div>
-        {P.has("h24") ? si("h24", t.h24 === true, (v) => setTool({ h24: v }), E2("Recibes urgencias de día y de noche.", "You take emergencies day and night.")) : null}
+        {P.has("h24") ? si("h24", t.h24 === true, (v) => setTool({ h24: v }), E2("Recibes urgencias de día y de noche. Te suenan a cualquier hora, también por mensaje de texto, y las apagas en un toque.", "You take emergencies day and night. They ring at any hour, by text too, and you turn them off in one tap.")) : null}
         {PREG_ESP.filter((k) => k !== "marcas" && k !== "tipos_veh" && P.has(k)).map((k) => si(k, e[k] === true, (v) => setEsp(k, v)))}
       </div>
     </div>

@@ -7,7 +7,7 @@ import { readdirSync } from "node:fs";
 export const NOMBRE = "ningunaSalidaSoloAvisa";
 const L = "apps/web/lib/", P = `${L}encendido-pendiente.ts`, D = `${L}devolucion-sola.ts`, F = `${L}citas-flujo.ts`, A = "apps/web/app/admin/acciones-catalogo.ts";
 // Cuántas quedaban el 24 dic. Bajar: aquí y en la lista. Subir: no.
-const TOPE = { mercado: 7, apartados: 6, layaway: 1, encargos: 1, "encargo-no-entregado": 1, "noche-reservas": 4, "fiestas-reservas": 5, inscripciones: 3, viajes: 3, "citas-salidas": 1 };
+const TOPE = { mercado: 6, apartados: 6, layaway: 1, encargos: 1, "encargo-no-entregado": 1, "noche-reservas": 4, "fiestas-reservas": 5, inscripciones: 3, viajes: 3 };
 export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   const mal = (f, m) => falla(NOMBRE, f, 0, m), pide = (f, t, x, m) => { if (!t.includes(x)) mal(f, m); };
   const lista = new Map([...sinComent(P).matchAll(/\{ archivo: "([\w-]+)", dueno: "[^"]+", categorias: \[("NEG-[A-Z]+"(?:, "NEG-[A-Z]+")*)\], salidas: (\d+) \}/g)].map((m) => [m[1], Number(m[3])]));
@@ -33,6 +33,21 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   if (!entre("for (const { id, num, enc, aj } of ids) {", "if (!enc) await seDebe(c, { opId: id", "return ids;")) mal(`${L}pedidos.ts`, "el pedido que venció no escribe su deuda en la misma transacción");
   if (!entre('if (paso === "rechazar") await devolver(c, o.id);', 'if (paso === "rechazar" && !o.enc) await seDebe(c, { opId: o.id', "return { ok: true, op: o.id, enc: !!o.enc }")) mal(`${L}pedidos.ts`, "el pedido que rechazó el negocio no escribe su deuda en la misma transacción");
   if (!entre("cancelled_by = 'user', cancel_reason = $2", "await seDebe(c, { opId: o.id", "return { ok: true, op: o.id }")) mal(`${L}pedidos.ts`, "el pedido que canceló el cliente no escribe su deuda en la misma transacción");
+  {
+  // KC (24 dic) · La cita que nadie marcó: vence y escribe que su depósito se debe en la misma transacción (de una sola manera), y después se salda y queda dicho. La que decide el equipo, nunca sola.
+  const S = `${L}citas-salidas.ts`, sm = sinComent(S), y = sm.indexOf("async function sinMarcar("), z = sm.slice(y, sm.indexOf("\n}\n", y)), v = z.indexOf("status = 'expired', status_detail = 'sinmarcar'"), q = z.indexOf("await seDebe(c, { opId: x.id, idem: llaveSalida(x.number)", v), w = z.indexOf('return "vencida";', q);
+  if (y < 0 || v < 0 || q < 0 || w < 0 || z.indexOf("await saldar(llaveSalida(x.number))", w) < 0 || z.indexOf("await dicho(llaveSalida(x.number))", w) < 0) mal(S, "la cita que nadie marcó no escribe su deuda dentro de la transacción, o no la salda y la da por dicha después");
+  if (!z.includes("if (o.decide && !o.visto) {") || z.indexOf("if (o.decide && !o.visto) {") > v || !z.includes("const callan = !rebaja && !o.visto && !o.dijo;") || !z.includes("if ((callan && o.v === 1 && o.hay) || o.held) await seDebe(")) mal(S, "con trabajo aprobado, una Ayuda o una disputa, o con lo que dice Configuración en 0, la cita sin marcar se devolvería sola");
+  // KC (revisión) · Lo que ya se habló cuenta: una Ayuda en cualquier estado y un «No me atendieron» resuelto; y el «sí» del cliente no lo pisa «No llegó». «No se hizo» deja la cita en manos del equipo.
+  const J = sinComent(`${L}citas-flujo.ts`), dec = sm.slice(sm.indexOf("export const DECIDE_EQUIPO"), sm.indexOf("export const REVISA_EQUIPO"));
+  if (!/const RECLAMO_CONTESTADO = [^;]*h\.reason = 'noatendio' and h\.status in \('answered', 'resolved'\)/.test(sm) || !dec.includes("h.reason <> 'noatendio' and h.agreed_state is distinct from 'agreed')") || /h\.status/.test(dec)) mal(S, "una Ayuda ya contestada o resuelta contaría como silencio: el depósito volvería contra lo que se habló o decidió");
+  if (!J.includes('if ((paso === "nollego" || paso === "nadie") && ["", "road"].includes(o.detail ?? "") && yaDijeron(o.det) === "si") return no(') || !J.includes("if (!(await negocioDiceQueNo(c, o.id))) return { ok: true };")) mal(`${L}citas-flujo.ts`, "con el sí del cliente, «No llegó» se quedaría el depósito, o «No se hizo» no lo pasaría al equipo");
+  }
+  // MER-0b · El rechazo del mercado: la deuda en la transacción (tras el update a declined), y después del commit saldar, su aviso y dicho, en ese orden.
+  const M = `${L}mercado.ts`, me = sinComent(M), r0 = me.indexOf('{ es: "El mercado no puede hoy"'), r1 = me.indexOf("return { ok: true };", r0), re = r0 < 0 || r1 < 0 ? "" : me.slice(r0, r1);
+  const van = (...P) => { let k = -1; return P.every((x) => (k = re.indexOf(x, k + 1)) >= 0); };
+  if (!van("await seDebe(c, { opId: o.id, idem: llaveSalida(numero)", "despues = async")) mal(M, "«El mercado no puede» no escribe su deuda dentro de la transacción");
+  if (!van("despues = async", "await saldar(llaveSalida(numero))", 'avisar(numero, "merc_no"', "await dicho(llaveSalida(numero))")) mal(M, "«El mercado no puede» no dice y anota lo que pasó con el dinero");
   const d = sinComent(D);
   pide(D, d, "idem: `${d.idem}-p${p.id}`", "cada cobro lleva su propia llave");
   pide(D, d, "qAcceso<Pago>({ sistema: \"cobros\" }", "los cobros se leen declarando quién (sin eso salen cero filas y parecería que no se debe nada)");

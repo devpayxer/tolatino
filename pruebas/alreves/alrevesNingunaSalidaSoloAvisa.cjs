@@ -1,7 +1,7 @@
 // Prueba al revés del guardián ningunaSalidaSoloAvisa (S-82, 24 dic): se inyecta el defecto, el guardián debe fallar con SU mensaje; se restaura.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'ningunaSalidaSoloAvisa', L = 'apps/web/lib/', P = L + 'encendido-pendiente.ts', D = L + 'devolucion-sola.ts', F = L + 'citas-flujo.ts';
+const R = ENT.RAIZ, G = 'ningunaSalidaSoloAvisa', L = 'apps/web/lib/', P = L + 'encendido-pendiente.ts', D = L + 'devolucion-sola.ts', F = L + 'citas-flujo.ts', S = L + 'citas-salidas.ts';
 let bien = 0, total = 0;
 const casos = [
   [F, 'const L = await saldar(llaveSalida(numero)); await avisarCliente(numero, "cita_no"', 'const s = await soltarRetencion(o.id, {} as never), L = await saldar(llaveSalida(numero)); await avisarCliente(numero, "cita_no"', 'por su cuenta'],
@@ -12,10 +12,22 @@ const casos = [
   ['apps/web/app/admin/acciones-catalogo.ts', 'if (faltan.length) return E2(', 'if (false) return E2(', 'se podría encender'],
   [F, "returning o.id, o.number), d as (${SE_DEBE_SQL(\"$4\")}) select", 'returning o.id, o.number) select', 'en la misma sentencia'],
   [F, 'if (!ok) await seDebe(c, {', 'if (!ok) void ({', 'el rechazo del negocio'],
+  [S, 'o.held) await seDebe(c, {', 'o.held) void ({', 'no escribe su deuda dentro de la transacción'],
+  [S, '  await dicho(llaveSalida(x.number));\n', '', 'la da por dicha'],
+  [S, 'if (o.decide && !o.visto) {', 'if (false) {', 'se devolvería sola'],
+  [S, "h.status in ('answered', 'resolved'))`;", "h.status = 'answered')`;", 'contaría como silencio'],
+  [S, "h.reason <> 'noatendio' and h.agreed_state", "h.reason <> 'noatendio' and h.status in ('open', 'escalated') and h.agreed_state", 'contaría como silencio'],
+  [F, 'yaDijeron(o.det) === "si") return no(', 'false) return no(', 'se quedaría el depósito'],
+  [F, 'if (!(await negocioDiceQueNo(c, o.id))) return { ok: true };', '', 'no lo pasaría al equipo'],
+  [S, 'if ((callan && o.v === 1 && o.hay) || o.held)', 'if ((callan && o.hay) || o.held)', 'se devolvería sola'],
+  [S, '  const L = await saldar(llaveSalida(x.number)), t =', '  await soltarRetencion(x.id, {} as never);\n  const L = await saldar(llaveSalida(x.number)), t =', 'por su cuenta'],
   [L + 'pedidos.ts', 'if (!enc) await seDebe(c, {', 'if (!enc) void ({', 'el pedido que venció'],
   [L + 'pedidos.ts', 'if (paso === "rechazar" && !o.enc) await seDebe(c, {', 'if (paso === "rechazar" && !o.enc) void ({', 'que rechazó el negocio'],
   [L + 'pedidos.ts', 'await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "El cliente canceló', 'void ({ opId: o.id, idem: llaveSalida(numero), motivo: { es: "El cliente canceló', 'que canceló el cliente'],
   [L + 'pedidos.ts', 'const k = llaveSalida(numero), L = await saldar(k)', 'await soltarRetencion(r.op, {} as never); const k = llaveSalida(numero), L = await saldar(k)', 'por su cuenta'],
+  [L + 'mercado.ts', 'await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "El mercado no puede', 'void ({ opId: o.id, idem: llaveSalida(numero), motivo: { es: "El mercado no puede', '«El mercado no puede» no escribe su deuda'],
+  [L + 'mercado.ts', 'const L = await saldar(llaveSalida(numero)), n = dineroNegocio(L)', 'const L = [await soltarRetencion(o.id, SWEEP)] as DevCancelar[], n = dineroNegocio(L)', 'suelta la retención por su cuenta'],
+  [L + 'mercado.ts', 'await dicho(llaveSalida(numero));\n        };', 'void 0;\n        };', '«El mercado no puede» no dice y anota'],
   [D, 'idem: `${d.idem}-p${p.id}`', 'idem: d.idem', 'su propia llave'],
   [D, 'limit 1`, [p.id, d.op])).rowCount) throw new Disputada();', 'limit 1`, [p.id, d.op])).rowCount) return;', 'con el candado del cobro'],
   [D, 'p.disp || p.espera || p.mia || p.duda) continue', 'p.disp || p.mia || p.duda) continue', 'no se pide otra'],

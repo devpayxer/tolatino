@@ -58,9 +58,19 @@ To'Latino. Versión: 23 dic 2026. Audiencia: equipo. Tema: equipo._
 | Feriado del equipo | El plazo de los casos de Soporte que se abren no cuenta ese día. |
 | Hay más de 200 casos abiertos | Las cuentas son las de verdad y la lista pasa de 50 en 50 (1–50 · total). «Míos», «Sin asignar» y «Vencidos» filtran en la base. |
 | Ayuda con pedidos y citas: dos personas resuelven con monto el mismo caso a la vez | Sale **una sola devolución** (es la del caso, no la del toque): la otra persona ve «Este caso ya se decidió». El caso suma lo que de verdad volvió a la tarjeta. |
+| Ayuda con monto: el banco tiene una disputa de ese cobro, o ya lo devolvió | El caso lo dice arriba y no ofrece «Resolver y devolver» (perdida por una parte, ofrece solo el resto). Contéstale con un mensaje: lo que le toque vuelve solo si la disputa se gana. |
 | Ayuda con monto: Stripe no contesta | La devolución queda en camino y el caso sigue abierto: resuélvelo cuando termine (con ese monto o sin monto). Otro monto no se acepta: «En este caso ya hay una devolución de $X…»; si hace falta más, Transacciones. |
 | Ayuda con monto: el monto con signo menos, más de dos decimales o con letras («-5», «5.001», «abc») | «Escribe el monto en dólares: mayor que cero y con dos decimales como máximo (por ejemplo 5 o 5.25).»: no se devuelve nada y el caso sigue abierto. Sin monto (o con «0»), se resuelve sin devolver. La respuesta va hasta 500 letras: más se rechaza («Máximo 500 letras.»), no se recorta. |
 | Ayuda con monto en un pedido con viaje de DoorDash cancelado que ya cobró algo | Es **una sola devolución**, como cualquier otra: la paga To'Latino entera y el caso la lee igual (en camino, hecha o fallida, con el mismo toque para reintentar). La parte del negocio se le revierte aparte cuando la devolución quedó hecha; si Stripe no deja, el equipo de dinero recibe la alerta «reverso de transferencia» (drive-parte) y el cliente no se entera. |
+
+## Revisión de número (solo Admin)
+Una cuenta baneada por fraude o seguridad que se borra deja solo la **huella** de su teléfono. Si alguien prueba ese número con su código, no entra y puede
+**Pedir que lo revisen**: el caso sale en **Apelaciones** como «Revisión de número RN-…», y solo lo ve un Admin.
+- **Dejar entrar**: la huella se borra y ese número ya puede abrir una cuenta. Úsalo si el número cambió de dueño.
+- **Mantener**: sigue sin poder usarse; puede volver a pedirlo a los 30 días.
+- Las dos piden motivo y quedan en la auditoría. Al decidir, lo que escribió la persona se borra. No hay número que ver: nadie lo guarda. La persona ve la
+  respuesta al volver a entrar.
+- No la decide quien puso el baneo. Nadie puede ver una lista de huellas ni bajarla. Si levantas el baneo, su huella se borra y el caso se cierra.
 
 ## Preguntas frecuentes
 **¿El Admin puede quitarse una cola?** No: el Admin ve todas.
@@ -93,6 +103,7 @@ To'Latino. Versión: 23 dic 2026. Audiencia: equipo. Tema: equipo._
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| Help with an amount: the bank has a dispute on that charge, or already returned it | The case says so at the top and does not offer «Resolve and refund» (if the bank returned only part, it offers just the rest). Reply with a message: anything due goes back on its own if the dispute is won. |
 | You resolve a help request about an order, a booking or a visit | The customer is told and **so is the business** (bell and phone): what was decided, the amount if there was one and the link to that order or booking. The business does not get the customer's name or the reply you wrote. Only once per case. If the decision was «the booking was not attended», the business gets only that notice. |
 | **Cancelled parties:** a provider cancelled, or did not show up to, 2 confirmed parties in 90 days, or cancelled one with fewer than 14 days left | The case lists each party, when it was cancelled, the reason and whether the deposit went back. You pause “Request date” (with a reason the owner reads; resume it from Business 360°) or close the case with no changes. If the date is close, help that family first. The numbers are changed in Settings › Businesses. |
 | A church’s “Possible scam” (someone was asked for money for the help) | “Request a date and enrollments” is paused: nothing new comes in and nobody gets “It is tomorrow”. Nobody else learns about the report; only people whose date is today or tomorrow are told to wait. **No action** or **Resume**: it comes back, and whoever was waiting is told it is still on, or that their date passed and was cancelled. **Sanction**: before you confirm you read how many people get cancelled; each one is told, without saying why. It can’t be undone. |
@@ -129,6 +140,15 @@ To'Latino. Versión: 23 dic 2026. Audiencia: equipo. Tema: equipo._
 | Help with an amount: Stripe does not answer | The refund stays on its way and the case stays open: resolve it when it finishes (with that amount or no amount). A different amount is not accepted: «This case already has a $X refund…»; if more is needed, use Transactions. |
 | Help with an amount: the amount has a minus sign, more than two decimals or letters («-5», «5.001», «abc») | «Write the amount in dollars: more than zero and at most two decimals (for example 5 or 5.25).»: nothing is refunded and the case stays open. With no amount (or «0»), it is resolved without a refund. The reply goes up to 500 characters: longer is rejected («Maximum 500 letters.»), not cut. |
 | Help with an amount on an order whose DoorDash trip was cancelled after charging something | It is **one single refund**, like any other: To'Latino pays all of it and the case reads it the same way (on its way, done or failed, with the same tap to retry). The business's share is reversed separately once the refund is done; if Stripe refuses, the money team gets the "transfer reversal" alert (drive-parte) and the customer is not affected. |
+
+### Number review (Admin only)
+An account banned for fraud or safety that gets deleted leaves only its phone **fingerprint**. If someone proves that number with their code, they can't get in
+and can **Ask for a review**: the case shows in **Appeals** as "Number review RN-…", and only an Admin sees it.
+- **Let them in**: the fingerprint is deleted and that number can open an account. Use it if the number changed owners.
+- **Uphold**: it still can't be used; they can ask again after 30 days.
+- Both need a reason and stay in the audit log. Once decided, what the person wrote is deleted. There is no number to see: no one keeps it. The person sees the
+  answer when they sign in again.
+- Whoever issued the ban does not decide it. No one can see or download a list of fingerprints. If you lift the ban, its fingerprint is deleted and the case closes.
 
 ### FAQ
 **Can the Admin remove a queue from themselves?** No: the Admin sees all of them.

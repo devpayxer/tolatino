@@ -1,5 +1,6 @@
 import "server-only";
 import { DE_SU_APARATO_SQL } from "./voto-aparato";
+import { SUBS_A_LA_VISTA, DOC_A_LA_VISTA } from "./visible-publico";
 import type { PoolClient } from "pg";
 import { CARA_NEG, FOTO_CUENTA } from "./foto-se-ve";
 import { db, tx } from "./db";
@@ -91,7 +92,7 @@ export const JOINS = `
   left join city_official_accounts oa on p.author_kind = 'official' and oa.city_id = p.city_id
   left join businesses b on b.id = p.business_id
   left join business_stats_cache bs on bs.business_id = b.id
-  left join subcategorias_vivas sc on sc.id = b.subcategory_ids[1]`;
+  left join subcategorias_vivas sc on sc.id = ${SUBS_A_LA_VISTA("b")}[1]`;
 export type Fila = {
   id: string; kind: Pub["kind"]; topic: string | null; body: string; lang: Pub["lang"]; author_kind: string; autor: string | null; city_id: string; status: Pub["estado"]; hidden_reason: string | null;
   at: string; editada: boolean; editar_hasta: string; editable: boolean; fijada: boolean; salud: boolean; resuelta: boolean; cerrados: boolean;
@@ -247,12 +248,12 @@ export async function negociosParaRecomendar(ciudad: string, q: string) {
   const palabras = q.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[a-z0-9]+/g)?.slice(0, 5) ?? [];
   if (!palabras.length) return [];
   const r = await db().query<{ id: string; name: string; sub: Bi | null; subs: Bi[]; foto: string | null; ver: boolean }>(
-    `select b.id, b.name, sc.name as sub, coalesce((select array_agg(s.name order by s.sort) from subcategorias_vivas s where s.id = any(b.subcategory_ids)), '{}') as subs,
+    `select b.id, b.name, sc.name as sub, coalesce((select array_agg(s.name order by s.sort) from subcategorias_vivas s where s.id = any(${SUBS_A_LA_VISTA("b")})), '{}') as subs,
             coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as foto,
             coalesce(bs.verified, false) as ver
-       from businesses b left join business_stats_cache bs on bs.business_id = b.id left join subcategorias_vivas sc on sc.id = b.subcategory_ids[1]
-      where b.city_id = $1 and b.status = 'active' and b.search_doc @@ to_tsquery('simple', $2)
-      order by ts_rank(b.search_doc, to_tsquery('simple', $2)) desc, b.name limit 8`, [ciudad, palabras.map((p) => `${p}:*`).join(" & ")]);
+       from businesses b left join business_stats_cache bs on bs.business_id = b.id left join subcategorias_vivas sc on sc.id = ${SUBS_A_LA_VISTA("b")}[1]
+      where b.city_id = $1 and b.status = 'active' and b.search_doc @@ to_tsquery('simple', $2) and ${DOC_A_LA_VISTA("b")} @@ to_tsquery('simple', $2)
+      order by ts_rank(${DOC_A_LA_VISTA("b")}, to_tsquery('simple', $2)) desc, b.name limit 8`, [ciudad, palabras.map((p) => `${p}:*`).join(" & ")]);
   return r.rows.map((x) => ({ id: x.id, nombre: x.name, meta: x.sub ?? { es: "", en: "" }, subs: x.subs.slice(0, 4), foto: x.foto, verificado: x.ver }));
 }
 export type NegocioRec = Awaited<ReturnType<typeof negociosParaRecomendar>>[number];

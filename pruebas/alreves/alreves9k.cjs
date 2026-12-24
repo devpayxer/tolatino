@@ -28,7 +28,7 @@ const casos = [
   // … el Inicio deja de decir «el dinero no cuadra»
   ['conciliacionDiaria', HO, 'EL DINERO NO CUADRA', 'DIFERENCIAS'],
   // tresDSecure: la pasarela deja de reusar la verificación (cobraría otra vez), o el simulador da por retenido un «requires_action»
-  ['tresDSecure', PA, '    const v = await this.verificacionPrevia(x.idem, !!x.usuario);\n    if (v && "r" in v) return v.r;\n    const I = await empezarIntento(x, v?.idem ?? x.idem, mirarIntento);', '    const I = await empezarIntento(x, x.idem, mirarIntento);'],
+  ['tresDSecure', PA, '    const v = await this.verificacionPrevia(x.idem, !!x.usuario, x.centavos);\n    if (v && "r" in v) return v.r;\n    const I = await empezarIntento(x, v?.idem ?? x.idem, mirarIntento);', '    const I = await empezarIntento(x, x.idem, mirarIntento);'],
   ['tresDSecure', PA, '      if (ya && ya.status !== "requires_action") return ya.status === "failed" ? { ok: false, codigo: "card_declined", mensaje: traducir("card_declined"), definitivo: true } : { ok: true, pi: ya.id, estado: "retenido"', '      if (ya) return ya.status === "failed" ? { ok: false, codigo: "card_declined", mensaje: traducir("card_declined"), definitivo: true } : { ok: true, pi: ya.id, estado: "retenido"'],
   // … el pedido vuelve a soltar el cobro y pedir otra tarjeta, o la pantalla deja de abrir la hoja
   ['tresDSecure', PE, 'const v = (await import("./pagos/verificacion")).pideVerificar(ret);', 'const v = null as null | { verificar: never };'],

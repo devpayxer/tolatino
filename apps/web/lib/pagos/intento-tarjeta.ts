@@ -15,13 +15,14 @@ const BUSQUEDA_S = 120; // la búsqueda de Stripe tarda hasta ~1 min en ver lo n
 export const ESPERA_BANCO = { es: "Tu banco no contestó el intento anterior. Estamos viendo qué pasó: espera un par de minutos y vuelve a pagar. No se te cobra dos veces.",
   en: "Your bank did not answer the previous attempt. We are checking what happened: wait a couple of minutes and pay again. You will not be charged twice." };
 
-type Pago = { idem: string; pm: string; centavos: number; destino?: string; usuario?: { id: string }; fuera?: boolean; meta: Record<string, string> };
+type Pago = { idem: string; pago?: string; pm: string; centavos: number; destino?: string; usuario?: { id: string }; fuera?: boolean; meta: Record<string, string> };
 type Mirar = { intento(pi: string): Promise<{ estado: string } | null>; buscar(ref: string, pm: string): Promise<Consulta>; soltar(pi: string, x: { monto: number; persona: string }): Promise<boolean>; simulada(pm: string): boolean };
 export type Intento = { id: string | null; idem: string; meta: Record<string, string> };
 type Fila = { id: string; n: number; st: string; pi: string | null; meta: Record<string, string>; uid: string; monto: number; destino: string | null };
 
 /* El pago sin su tarjeta: los intentos con distintas tarjetas del mismo pago comparten grupo. Sin la tarjeta en la llave, este registro no aplica. */
-const grupoDe = (idem: string, pm: string) => { const cola = pm.slice(-24); return /^pm_[A-Za-z0-9_]{3,200}$/.test(pm) && idem.length <= 240 && idem.includes(cola) ? idem.replace(cola, "*") : null; };
+// S-100 · Con `pago` (la llave lleva además el monto o la línea) el grupo es ese principio: lo que quedó sin respuesta por otro monto u otra pregunta también se averigua antes.
+const grupoDe = (idem: string, pm: string, pago?: string) => { const cola = pm.slice(-24); return /^pm_[A-Za-z0-9_]{3,200}$/.test(pm) && idem.length <= 240 && idem.includes(cola) ? (pago && pago.length >= 8 && idem.startsWith(pago) ? `${pago}*` : idem.replace(cola, "*")) : null; };
 const NADA_SALIO = new Set(["modo", "apagado"]); // la pasarela no mandó nada (tarjeta de otro lado, pago apagado)
 const CERRADO = new Set(["no", "soltado"]);
 
@@ -43,7 +44,7 @@ async function resolver(o: Abierto, persona: string, m: Mirar): Promise<boolean>
 
 /* Antes de ir a la pasarela. `llave` es la base, o la que sigue a una verificación que no terminó (-v<n>). */
 export async function empezarIntento(x: Pago, llave: string, m: Mirar): Promise<{ ok: true; i: Intento } | { ok: false; codigo: string; mensaje: { es: string; en: string } }> {
-  const grp = x.usuario && !x.fuera && !x.meta.tl_intencion ? grupoDe(x.idem, x.pm) : null;
+  const grp = x.usuario && !x.fuera && !x.meta.tl_intencion ? grupoDe(x.idem, x.pm, x.pago) : null;
   if (!grp) return { ok: true, i: { id: null, idem: llave, meta: x.meta } };
   const espera = { ok: false as const, codigo: "sin_respuesta", mensaje: ESPERA_BANCO };
   // (4) Los intentos de este mismo pago que nadie contestó: con otra tarjeta, de otro monto o con la llave gastada, o de hace casi un día.

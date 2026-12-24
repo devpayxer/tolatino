@@ -13,6 +13,7 @@ const URGE = "urgencia: va a quien marca 24 horas y no puede esperar a mañana",
 const POR_RELOJ = {
   // No cambian: urgencias, lo que contesta el cliente y lo que no espera respuesta.
   "solicitudes.ts › pedirEm": [2, URGE],
+  "solicitudes.ts › plazoEm": [1, URGE],                        // la que sale otra vez (24 dic: antes contaba en solicitudCliente)
   "citas-salidas.ts › abrirPropuesta": [1, CLIENTE],            // otra hora que propone el negocio
   "citas-flujo.ts › citaPaso": [1, CLIENTE],                    // qué hacer si no aceptan su seguro
   "apartados.ts › apartadoNegocio": [3, CLIENTE],               // otra talla u otro cambio de su apartado
@@ -22,7 +23,7 @@ const POR_RELOJ = {
   "inscripciones.ts › responderInsc": [4, CLIENTE],
   "noche-reservas.ts › responderMesa": [2, CLIENTE],
   "viajes.ts › responderViaje": [2, CLIENTE],
-  "visitas-inm.ts › responderVisita": [2, CLIENTE],
+  "visitas-inm.ts › abrirOtraHora": [2, CLIENTE],                // otra hora que propone el negocio: en la solicitud (responderVisita) y en la confirmada (proponerVisita)
   "visitas-inm.ts › seguirVisitas": [1, CLIENTE],               // tras una pausa del equipo, la otra hora que propuso el negocio; lo que contesta el negocio va por plazo_negocio
   "mayoreo.ts › proponerMenos": [1, CLIENTE],                  // hay menos cajas: el cliente dice si las quiere
   "mercado.ts › noHay": [1, CLIENTE],                           // el sustituto de un producto
@@ -41,7 +42,7 @@ const POR_RELOJ = {
   "solicitudes.ts › pedirPqHogar": [1, SEGUNDA],
   "solicitudes.ts › pedirPqAuto": [1, SEGUNDA],
   "solicitudes.ts › pedirPzTx": [1, SEGUNDA],
-  "solicitudes.ts › solicitudCliente": [2, `${SEGUNDA} (una: enviarla otra vez; la otra es una urgencia y se queda)`],
+  "solicitudes.ts › solicitudCliente": [1, `${SEGUNDA} (enviarla otra vez)`],
   "mercado.ts › crearPedidoMercado": [1, PRODUCTOS],
 };
 // Reciben el plazo ya calculado: en la misma función se ve de dónde sale.

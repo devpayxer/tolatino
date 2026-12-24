@@ -45,6 +45,7 @@ Audiencia: vecino. Tema: pedidos._
 | El banco rechaza una tarjeta que acabas de guardar | Sigue en tu lista, pero no queda elegida para la próxima vez hasta que pague algo. La puedes quitar en Mi cuenta. |
 | Cambias de tarjeta después de un rechazo | Es un intento nuevo con la otra tarjeta, sin salir de la pantalla. |
 | Vuelves a probar con la misma tarjeta (ya tiene fondos, o la activaste) | También es un intento nuevo: se le vuelve a preguntar a tu banco. |
+| Confirmaste con tu banco y, antes de terminar, cambiaste de tarjeta o cambió el monto | Lo que confirmaste primero se suelta y tu banco puede pedirte confirmar el nuevo. Solo queda retenido el monto que ves. |
 | Tu banco no contestó y pagas con otra tarjeta | Primero se averigua qué pasó con la primera: si quedó retenida, se libera antes de usar la otra. Si todavía no se sabe, la pantalla lo dice y te pide esperar un par de minutos. No se te cobra dos veces. |
 | Quitaste la tarjeta en otra pantalla y la de pago seguía abierta | «Esa tarjeta ya no está guardada: elige otra.» No se cobra ni se retiene nada, y lo que tenías apartado sigue igual. |
 | Un plan, una renta o algo que se repite tiene una tarjeta que ya quitaste | No se cobra: sigue el mismo camino que una tarjeta rechazada y te pedimos poner otra. |
@@ -125,7 +126,10 @@ avisamos al negocio. Un patrocinio también se suelta con **Apagar la renovació
 | The bank declines a card you just saved | It stays on your list, but it is not selected next time until it pays for something. You can remove it in My account. |
 | You switch cards after a decline | It is a new attempt with the other card, without leaving the screen. |
 | You try the same card again (it has funds now, or you activated it) | It is also a new attempt: your bank is asked again. |
+| You confirmed with your bank and, before finishing, switched cards or the amount changed | What you confirmed first is released and your bank may ask you to confirm the new one. Only the amount you see stays on hold. |
 | Your bank did not answer and you pay with another card | We first find out what happened with the first one: if it was held, it is released before using the other. If it is not known yet, the screen says so and asks you to wait a couple of minutes. You are not charged twice. |
+| You removed the card on another screen while the payment screen was open | “That card is no longer saved: choose another.” Nothing is charged or held, and what you had on hold stays the same. |
+| A plan, a rental or something that repeats has a card you removed | It isn’t charged: it goes the same way as a declined card and we ask you to add another. |
 | You change cards after a decline | It is a new attempt with the other card. |
 | The business has no payout account or turned it off | «Card» doesn't show: only in-store payment. |
 | Stripe asks the business for one more piece of information | Payouts says «Stripe needs one more piece of information» with «Complete in Stripe». |

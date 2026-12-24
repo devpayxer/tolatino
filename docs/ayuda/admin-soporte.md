@@ -115,6 +115,11 @@ el Repartidor; el caso queda resuelto con tu respuesta y en la auditoría. Si el
 devuelve a su tarjeta hasta lo cobrado (con el permiso de dinero). Una reposición por solicitud. Una ayuda tuya (la pidió tu cuenta o una
 que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resuelve otra persona del equipo.
 
+**La visita de un plan del hogar que no se dio** (la persona pidió que vuelvan) tiene **Resolver y poner otra visita**: queda puesta una semana
+después de la que no se dio, sin costo, y la persona recibe la fecha y puede cambiar la hora. Una sola por visita. Si el plan está en pausa o
+cancelado, o el negocio no recibe nada nuevo, te lo dice y no pone nada: resuélvelo con un mensaje; si toca devolver el mes, hazlo desde
+Transacciones con el número del plan. Queda en la auditoría.
+
 ## English
 
 ### What it does
@@ -223,3 +228,8 @@ a new **$0** order with those dishes (or the whole order if it never arrived), a
 Repartidor; the case is resolved with your reply and recorded in the audit log. If the customer paid in the app, **Resolve and refund** refunds
 their card up to what was charged (with the money permission). One replacement per request. A help request of yours (from your account or one
 To'Latino merged into yours, or the order is yours) shows no buttons: another team member resolves it.
+
+**A home plan visit that did not happen** (the person asked them to come back) has **Resolve and set another visit**: it is set for one week after the
+one that did not happen, at no cost, and the person gets the date and can change the time. Only one per visit. If the plan is paused or cancelled, or
+the business is not taking anything new, it tells you and sets nothing: resolve it with a message; if the month should be refunded, do it from
+Transactions with the plan number. It stays in the audit log.

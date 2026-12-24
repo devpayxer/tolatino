@@ -6,7 +6,7 @@ const L = 'apps/web/lib/', A = 'apps/web/app/', P = L + 'perfil.ts', EQ = A + 'p
 // [archivo, texto, defecto, lo que dice el guardián]
 const casos = [
   [P, '  try { const r = await pedirCodigo(tel, "phone_change");', '  await db().query(`select 1 from users where phone = $1`, [tel]);\n  try { const r = await pedirCodigo(tel, "phone_change");', 'codigoTelNuevo solo pide el código'],
-  [P, '    if (v !== "ok") return v;\n    const x = await c.query(`update users set phone', '    const x = await c.query(`update users set phone', 'solo después del código correcto'],
+  [P, '    if (v !== "ok") return v;\n    await c.query("savepoint cambio");\n    const x = await c.query(`update users set phone', '    const x = await c.query(`update users set phone', 'solo después del código correcto'],
   [P, 'if (email && !(await dentroDelTope("correo_cambiar", u.id, CORREO_TOPE, CORREO_VENTANA_S)))', 'if (!email)', 'antes de mirar ese correo'],
   [P, 'CORREO_VENTANA_S = 600', 'CORREO_VENTANA_S = 3600', 'ventana de 60 a 600 s'],
   [P, 'if ((e as { code?: string }).code === "23505") return correoUsado(); throw e;', 'throw e;', 'el mismo mensaje'],

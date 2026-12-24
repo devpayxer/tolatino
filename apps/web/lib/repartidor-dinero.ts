@@ -1,5 +1,6 @@
 import "server-only";
 import { cerrarLlave, llaveCambiada, llaveDentro, otroMonto } from "./llave-servidor"; // Seguridad · S-65
+import { DEL_BANCO, EN_DISPUTA } from "./cobro-queda";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
@@ -425,9 +426,10 @@ export async function intencionDevolucionTramo(c: PoolClient, s: Staff | Devuelv
   // la base rechaza (más de lo cobrado) y «Cancelar y devolver» contestaba «Lo cobrado cambió» en vez de cancelar sin nada que devolver. Ya con el candado,
   // la consulta de abajo empieza con foto nueva y ve lo que la otra confirmó.
   await c.query(`select 1 from leg_charges where id = $1::bigint for update`, [cobro]);
-  const t = (await c.query<{ ciudad: string; pide: string | null; usuario: string | null; cobra: string | null; negocio: string | null; estado: string; resto: number; servicio: string | null; paso: string | null; clase: string; tramo: string | null }>(
+  const t = (await c.query<{ disputa: boolean; banco: number; ciudad: string; pide: string | null; usuario: string | null; cobra: string | null; negocio: string | null; estado: string; resto: number; servicio: string | null; paso: string | null; clase: string; tramo: string | null }>(
     `select c.city_id as ciudad, sh.requested_by::text as pide, dr.user_id::text as usuario, c.driver_user::text as cobra, sh.business_id as negocio, c.status as estado,
             c.amount_cents - coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status not in ('failed', 'rejected')), 0)::int as resto,
+            tramo_en_disputa(c.id) as disputa, tramo_al_banco(c.id) as banco,
             sh.service as servicio, l.status as paso, c.kind as clase, c.leg_id::text as tramo
        from leg_charges c left join delivery_legs l on l.id = c.leg_id left join shipments sh on sh.operation_id = l.operation_id
        left join delivery_drivers dr on dr.id = l.driver_id and (dr.business_id is not null or dr.kind = 'independent')
@@ -450,7 +452,10 @@ export async function intencionDevolucionTramo(c: PoolClient, s: Staff | Devuelv
   const lla = llaveDentro(idem), de = lla?.clase === "devolucion_tramo" ? cobro : null; // al cancelar el envío, su número lo mira cancelarEnvioEquipo
   if (!(await hayAcceso(c))) await ponerAcceso(c, { equipo: s.id }); // Seguridad · S-65 · la llave tiene RLS
   if (lla) { const cb = await llaveCambiada(c, s.id, lla.clave, lla.clase, de); if (cb) return { ok: false, msg: cb }; }
-  // Seguridad · S-65
+  // S-98 · Con el cobro tomado: con una disputa abierta no sale nada; lo que ya devolvió el banco no vuelve a salir (la base lo exige: leg_charge_refunds_disputa).
+  if (t?.disputa) return { ok: false, msg: EN_DISPUTA };
+  if (t) t.resto = Math.max(0, t.resto - t.banco);
+  // Seguridad · S-65 · se compara con lo que enseña la lista: lo que queda después del banco
   if (visto !== undefined && visto !== Number(t.resto)) return { ok: false, msg: (await import("./cobros")).yaDevuelto(visto - Number(t.resto)) };
   const monto = centavos === "resto" ? Number(t.resto) : centavos;
   if (centavos === "resto" && (monto < 1 || !["captured", "partially_refunded"].includes(t.estado))) return null;
@@ -499,7 +504,7 @@ export async function devolverTramo(s: Staff, cobro: string, centavos: number, m
     });
   } catch (e) {
     const t = String((e as Error)?.message);
-    return { ok: false, msg: /más de lo cobrado/.test(t) ? { es: "No se puede devolver más de lo cobrado.", en: "You cannot refund more than was charged." }
+    return { ok: false, msg: /devolucion_en_disputa/.test(t) ? EN_DISPUTA : /devolucion_del_banco/.test(t) ? DEL_BANCO : /más de lo cobrado/.test(t) ? { es: "No se puede devolver más de lo cobrado.", en: "You cannot refund more than was charged." }
       : /no está cobrado/.test(t) ? { es: "Ese cobro ya no tiene nada que devolver.", en: "That charge has nothing left to refund." } : enPalabras(e) };
   }
   if ("ok" in d) return d;
@@ -537,6 +542,9 @@ export async function ejecutarDevolucionTramo(id: string): Promise<"done" | "pen
     // 9w-12 · La consulta por su dato (tl_intencion), una vez cada CADA_MIN.
     return (await resolverDevolucionTramo(r.id, { origen: "barrido" })).st;
   }
+  // S-98 · Si el banco abrió una disputa (o ya devolvió el cobro) antes de mandarla, no se manda: queda fallida y el equipo de dinero lo sabe.
+  if ((await db().query(`select 1 from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.id = $1::bigint and r.sent_at is null and (tramo_en_disputa(c.id)
+      or (tramo_al_banco(c.id) > 0 and (select sum(x.amount_cents) from leg_charge_refunds x where x.charge_id = c.id and x.status not in ('failed', 'rejected')) > c.amount_cents - tramo_al_banco(c.id)))`, [r.id])).rowCount) return fallarDevolucionTramo(r, "charge_disputed", true);
   const m = (await db().query<{ gref: string | null }>(`update leg_charge_refunds set gateway_ref = case when sent_at is null then 'leg_charge_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
   if (!m) return ((await leerDv(r.id))?.st ?? "failed");
   const { llaveDe } = await import("./cobros");
@@ -553,10 +561,11 @@ export async function ejecutarDevolucionTramo(id: string): Promise<"done" | "pen
   return fallarDevolucionTramo(r, codigo);
 }
 /* Stripe dijo que no (al mandarla, o la consulta la halló fallida): fallida, con su alerta (una vez). */
-async function fallarDevolucionTramo(r: Dv, codigo: string): Promise<"done" | "pending" | "failed" | "awaiting" | "rejected"> {
-  const f = await db().query(`update leg_charge_refunds set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending' and manual_at is null`, [r.id, codigo]);
+async function fallarDevolucionTramo(r: Dv, codigo: string, sinMandar = false): Promise<"done" | "pending" | "failed" | "awaiting" | "rejected"> {
+  const f = await db().query(`update leg_charge_refunds set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending' and manual_at is null and (not $3::boolean or sent_at is null)`, [r.id, codigo, sinMandar]); // lo que otro ya mandó no se da por fallido
   if (f.rowCount) await (await import("./dinero-alertas")).alertar("refund_failed", `leg_charge_refunds:${r.id}`, { monto: r.amt, ciudad: r.city, detalle: {
-    es: `Stripe no aceptó la devolución ${r.id} de un envío (tramo ${r.tramo}): ${codigo}. Revísala en Stripe y con quien pagó.`, en: `Stripe did not accept delivery refund ${r.id} (leg ${r.tramo}): ${codigo}. Check it in Stripe and with the payer.` } }).catch(() => undefined);
+    es: codigo === "charge_disputed" ? `La devolución ${r.id} de un envío (tramo ${r.tramo}) no se mandó: el banco tiene, o ya resolvió, una disputa de ese cobro. Cuando la cierre, mira si todavía falta algo.` : `Stripe no aceptó la devolución ${r.id} de un envío (tramo ${r.tramo}): ${codigo}. Revísala en Stripe y con quien pagó.`,
+    en: codigo === "charge_disputed" ? `Delivery refund ${r.id} (leg ${r.tramo}) was not sent: the bank has, or already closed, a dispute on that charge. Once it closes, check whether anything is still due.` : `Stripe did not accept delivery refund ${r.id} (leg ${r.tramo}): ${codigo}. Check it in Stripe and with the payer.` } }).catch(() => undefined);
   return f.rowCount ? "failed" : ((await leerDv(r.id))?.st ?? "pending");
 }
 

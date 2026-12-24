@@ -25,6 +25,7 @@ import { controlAlta } from "@/lib/onb/sugerencias";
 import { CHIP_ESP, zonaAuto, type Sigue } from "@/lib/onb/alta-auto-comun";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 import { fechaEn } from "@/lib/zona";
+import { idioma } from "@/lib/idioma";
 
 /* Publica tu negocio v2: el borrador vive en el servidor (onboarding_drafts) para seguir desde otro teléfono. La
    pantalla lo guarda solo, con pausas; el servidor valida tamaño y forma. Las fotos nunca van aquí (son media). */
@@ -170,8 +171,8 @@ async function publicadoDe(userId: string): Promise<RespPublicar> {
        from onboarding_drafts o join businesses b on b.id = o.business_id left join business_stats_cache s on s.business_id = b.id
       where o.user_id = $1 and o.completed_at is not null`, [userId])).rows[0];
   if (!r) return { ok: false, mensaje: { es: "No se pudo publicar.", en: "Couldn’t publish." } };
-  // La fecha como la escribe publicar() (en español, sin to_char: saldría en inglés).
-  const hasta = r.hasta ? fechaEn(r.hasta, true, r.tz, { day: "numeric", month: "short" }).replace(".", "") : "";
+  // La fecha como la escribe publicar() (en el idioma de quien publica).
+  const hasta = r.hasta ? fechaEn(r.hasta, (await idioma()) === "es", r.tz, { day: "numeric", month: "short" }).replace(".", "") : "";
   return { ok: true, negocio: { id: r.id, nombre: r.name, minutos: r.minutos ?? 0, hasta, items: r.items, fotos: r.fotos, sigue: await sigueDe(r.id) } };
 }
 export async function publicar(dIn: Borrador): Promise<RespPublicar> {
@@ -230,7 +231,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   if (escrito && !promoOk) return no("Ese código no existe o ya venció. Corrígelo o bórralo para publicar.", "That code does not exist or has expired. Fix it or clear it to publish.", "F1", "promo");
   const dias = promoOk ? promo!.dias : 30;
   const fin = new Date(Date.now() + dias * 864e5);
-  const hasta = fechaEn(fin, true, loc.c.tz, { day: "numeric", month: "short" }).replace(".", "");
+  const hasta = fechaEn(fin, (await idioma()) === "es", loc.c.tz, { day: "numeric", month: "short" }).replace(".", "");
   const tel = (await db().query<{ phone: string }>(`select phone from users where id = $1`, [me.id])).rows[0]?.phone ?? null;
   const operacion = op === "casa" ? "casa" : op === "ambos" ? "ambos" : op === "rento" ? "rento" : "local";
   // E-1 (cambio 5) y 23 dic · Ninguna categoría escribe ya lo que vende en category_attrs.items (no salía en la página ni se podía editar): son filas reales de items (lib/onb/alta-auto.ts, alta-catalogo.ts y alta-lista.ts).

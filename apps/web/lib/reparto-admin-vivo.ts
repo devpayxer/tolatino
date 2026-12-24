@@ -80,7 +80,7 @@ async function porDevolver(ids: string[]): Promise<number> {
   if (!ids.length) return 0;
   return Number((await db().query<{ n: number }>(
     `select count(*)::int as n from leg_charges c where c.leg_id = any($1::bigint[]) and c.status in ('captured', 'partially_refunded')
-        and c.amount_cents > coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status not in ('failed', 'rejected')), 0)`, [ids])).rows[0]?.n ?? 0);
+        and tramo_queda(c.id) > 0`, [ids])).rows[0]?.n ?? 0);
 }
 
 export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: string, devolver: string | null = null): Promise<{ ok: true; cancelados: number; capturados: number; quedan: number; devuelto: Devuelto | null } | { ok: false; msg: Bi }> {
@@ -177,7 +177,7 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
   const k = (await db().query<{ n: number; otros: number }>(
     `select count(*) filter (where c.leg_id = any($1::bigint[]))::int as n, count(*) filter (where not (c.leg_id = any($1::bigint[])))::int as otros
        from leg_charges c where c.leg_id in (select l.id from delivery_legs l where l.operation_id = $2::bigint) and c.status in ('captured', 'partially_refunded')
-        and c.amount_cents > coalesce((select sum(x.amount_cents) from leg_charge_refunds x where x.charge_id = c.id and x.status not in ('failed', 'rejected')), 0)`, [r.ids, e.op])).rows[0];
+        and tramo_queda(c.id) > 0`, [r.ids, e.op])).rows[0];
   const capturados = k?.n ?? 0, yaCobrado = capturados + (k?.otros ?? 0) > 0;
   // Un Mandao: quien lo pidió lo sabe, con el mismo aviso de siempre («mandao_cancelado»). Un Envío de negocio: el negocio lo ve en su panel y, desde 9w-12j4, se le avisa (biz_env_cancelado_equipo).
   if (!e.negocio) {

@@ -14,7 +14,10 @@ _Pantallas: Panel › Tu página › Equipo (`/panel/{negocio}/pagina/equipo`) y
 - **Reenviar o cancelar:** en «Invitaciones sin aceptar», abre la persona: «Reenviar SMS» o «Cancelar invitación». Un reenvío trae un enlace nuevo.
 - **Aceptar (quien recibe):** abre el enlace del SMS › revisa a qué negocio y como qué entras › sube tu foto, escribe tus palabras y elige tus
   idiomas › «Aceptar y entrar al equipo».
-- **Quitar a alguien:** Equipo › la persona › «Quitar del equipo». Su licencia se retira con ella. Nada se borra: queda en el historial.
+- **Quitar a alguien:** Equipo › la persona › «Quitar del equipo». Deja de recibir citas y pierde su acceso al panel en ese momento. Si no tenía citas por delante, sale ya.
+  Si tenía, se abre la lista y en Equipo dice «Saliendo: faltan 3 citas»: sale del equipo cuando no le quede ninguna sin decidir (o ya hayan pasado). Su licencia se retira con ella. Nada se borra.
+- **Sus citas (y las de quien deja de recibir citas, sale de la página o ya no hace un servicio):** en cada una puedes **pasarla a otra persona** libre a esa hora, **proponer otra hora**, **cancelar y avisar** y,
+  si la persona sigue contigo, **atenderla igual**. Para varias a la vez: «Proponer otra hora a todas» y «Cancelar todas y avisar».
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -53,7 +56,10 @@ _Pantallas: Panel › Tu página › Equipo (`/panel/{negocio}/pagina/equipo`) y
 - **Resend or cancel:** under «Invites not accepted», open the person: «Resend SMS» or «Cancel invite». A resend brings a new link.
 - **Accept (the person invited):** open the link in the SMS › check which business and as what you join › add your photo, write your words and pick
   your languages › «Accept and join the team».
-- **Remove someone:** Team › the person › «Remove from team». Their license goes with them. Nothing is deleted: it stays in the history.
+- **Remove someone:** Team › the person › «Remove from team». They stop taking bookings and lose dashboard access right away. With no upcoming bookings, they leave at once.
+  Otherwise the list opens and Team says «Leaving: 3 bookings to go»: they leave the team when none is left to sort out (or they have passed). Their license goes with them. Nothing is deleted.
+- **Their bookings (and those of anyone who stops taking bookings, leaves the page or no longer does a service):** for each one you can **hand it to someone else** who is free then, **propose another time**,
+  **cancel and notify** and, if the person is still with you, **take it anyway**. For several at once: «Propose a new time to all» and «Cancel all and notify».
 
 ### What happens in each case
 | Case | What happens |

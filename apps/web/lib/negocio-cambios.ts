@@ -3,6 +3,9 @@ import { marcarDerivados } from "./tipo-cambio";
 import type { PoolClient } from "pg";
 import { asegurarTarifa } from "./tarifa";
 import { accesoPuesto, ponerAcceso, volverAcceso } from "./acceso-db";
+import { cuentaDe } from "./cierre-citas";
+import { cuantas } from "./cierre-txt";
+import { candados, mirandoEn, type Fuera } from "./fuera-de-horario";
 
 /* 9n-8 · Cambios sensibles de un NEGOCIO (sensitive_changes mergeBiz · changeCategory · transferOwner, 0019): los pide una persona del
    equipo desde el 360° o desde «Posibles duplicados» y los aplica OTRA en Colas › Cambios sensibles (acciones-colas.ts decidirCambio). Aquí
@@ -11,8 +14,9 @@ import { accesoPuesto, ponerAcceso, volverAcceso } from "./acceso-db";
    lo demás se queda con su negocio (las operaciones y el dinero no se mueven: su liquidación es de la cuenta de cobro de ESE negocio). */
 type Bi = { es: string; en: string };
 export type Aviso = { uid: string; tpl: string; vars: Record<string, string | Bi>; href: string; ref: [string, string] };
-export type Aplicado = { ok: true; avisos: Aviso[]; antes: Record<string, unknown>; despues: Record<string, unknown> } | { ok: false; msg: string; en?: string };
+export type Aplicado = { ok: true; dentro?: number; avisos: Aviso[]; antes: Record<string, unknown>; despues: Record<string, unknown> } | { ok: false; msg: string; en?: string };
 
+const enPalabras = (L: Fuera[]) => { const n = cuantas(cuentaDe(L)); return { cuantas: n.es, cuantas_en: n.en }; };
 const VIVO = ["active", "temp_closed", "hidden", "suspended"];
 const nombreDe = async (c: PoolClient, uid: string | null) => (uid ? (await c.query<{ n: string }>(
   `select coalesce(nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), ''), 'Dueño') as n from users where id = $1`, [uid])).rows[0]?.n ?? "Dueño" : null);
@@ -179,18 +183,21 @@ export async function aplicarFusion(c: PoolClient, x: { queda: string; dup: stri
 /* Cambiar de categoría: cambian sus módulos en la ficha, sus filtros y «lo que importa» en reseñas. Las subcategorías se vacían (el dueño elige
    las de la nueva) y de los filtros quedan solo los que existen en la categoría nueva (o en todas). */
 export async function aplicarCategoria(c: PoolClient, x: { id: string; a: string }): Promise<Aplicado> {
+  await candados(c, x.id); // antes que el negocio, como la puerta
   const b = (await c.query<{ name: string; status: string; owner: string | null; cat: string }>(`select name, status, owner_user_id::text as owner, category_id as cat from businesses where id = $1 for update`, [x.id])).rows[0];
   if (!b || !VIVO.includes(b.status)) return { ok: false, msg: "El negocio ya no está activo." };
   if (b.cat === x.a) return { ok: false, msg: "Ya está en esa categoría." };
   const cat = (await c.query<{ es: string; en: string; antes: string }>(`select n.name->>'es' as es, n.name->>'en' as en, (select o.name->>'es' from categories o where o.id = $2) as antes from categories n where n.id = $1`, [x.a, b.cat])).rows[0];
   if (!cat) return { ok: false, msg: "Esa categoría no existe." };
-  await c.query(`update businesses set category_id = $2, subcategory_ids = '{}',
+  // Belleza, pieza A · Lo vivo de su categoría de antes sigue: queda por decidir en su Hoy y el dueño recibe el aviso con cuántas son.
+  const g = await mirandoEn(c, x.id, () => c.query(`update businesses set category_id = $2, subcategory_ids = '{}',
                    filter_values = array(select v from unnest(filter_values) v where v in (select f.key from filter_options f where f.active and (f.category_id = $2 or f.category_id is null))),
-                   updated_at = now() where id = $1`, [x.id, x.a]);
+                   updated_at = now() where id = $1`, [x.id, x.a]));
   await asegurarTarifa(c, x.id); // si pasa a Auto u Hogar: su tarifa por hora, la de fábrica (si ya la tuvo, la suya)
   await marcarDerivados(c, x.id); // si ya tuvo la herramienta de esa categoría, el barrido rehace su tarjeta y sus filtros
   const avisos: Aviso[] = b.owner ? [{ uid: b.owner, tpl: "biz_categoria_cambio", vars: { negocio: b.name, categoria: cat.es, categoria_en: cat.en }, href: `/panel/${x.id}`, ref: ["business", x.id] }] : [];
-  return { ok: true, avisos, antes: { categoria: cat.antes }, despues: { categoria: cat.es, subcategorias: "las elige el dueño" } };
+  if (b.owner && g.dentro.length) avisos.push({ uid: b.owner, tpl: "biz_por_decidir", vars: enPalabras(g.dentro), href: `/panel/${x.id}/hoy`, ref: ["business", x.id] });
+  return { ok: true, dentro: g.dentro.length, avisos, antes: { categoria: cat.antes }, despues: { categoria: cat.es, subcategorias: "las elige el dueño" } };
 }
 
 /* Transferir el dueño: el nuevo entra al panel como dueño (todo el acceso) y el anterior sale; los dos reciben su aviso. La cuenta de cobro

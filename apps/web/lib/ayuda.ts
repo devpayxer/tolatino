@@ -50,6 +50,7 @@ export const MOTIVOS_NO_RECOGIDO: readonly string[] = ["nolisto", "pago", "otro"
 export async function escalarVencidas() {
   // 22 dic (S4) · Desde que se pidió o se amplió. «No me atendieron» con la cita sin empezar no escala: al vencer se cancela y se devuelve (lib/citas-no-atendida.ts).
   const vencida = `status = 'open' and ${AYUDA_VENCIDA("")}
+        and reason <> 'sifui' -- S-104 · al vencer, vale lo que dijo la persona (lib/cita-no-llego › barrerSiFui)
         and not (reason = 'noatendio' and exists (select 1 from operations o where o.id = help_requests.operation_id and ${CITA_SIN_EMPEZAR}))`;
   const hay = await db().query(`select 1 from help_requests where ${vencida} limit 1`);
   if (!hay.rowCount) return;
@@ -246,6 +247,6 @@ export async function avisarAyuda(numeroPedido: string, tpl: "help_reply" | "hel
     `select ${AYUDA_HORAS("h.")} as ph, h.user_id::text as uid, h.number as hnum, b.name as negocio, b.id as biz, u.first_name as cliente from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id join users u on u.id = h.user_id where o.number = $1`, [numeroPedido])).rows[0];
   if (!h) return;
   // 9n-5 · {horas}/{hours}: el plazo que tiene de verdad (respond_by), para la plantilla que lo diga con el valor.
-  if (tpl === "biz_help") await avisarNegocio(h.biz, "biz_help", { cliente: h.cliente ?? "", num: numeroPedido, horas: { es: horasTxt(h.ph, true), en: horasTxt(h.ph, false) }, hours: horasTxt(h.ph, false) }, { href: `/panel/${h.biz}/hoy?det=ped:${numeroPedido}`, ref: ["help", h.hnum] });
+  if (tpl === "biz_help") await avisarNegocio(h.biz, "biz_help", { cliente: h.cliente ?? { es: "Un cliente", en: "A customer" }, num: numeroPedido, horas: { es: horasTxt(h.ph, true), en: horasTxt(h.ph, false) }, hours: horasTxt(h.ph, false) }, { href: `/panel/${h.biz}/hoy?det=ped:${numeroPedido}`, ref: ["help", h.hnum] });
   else await avisar(h.uid, tpl, { negocio: h.negocio, num: h.hnum }, { href: `/pedido/${numeroPedido}`, ref: ["help", h.hnum] });
 }

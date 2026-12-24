@@ -4,7 +4,7 @@
 import { ENTORNO } from "./entorno";
 export type Pendiente = { archivo: string; dueno: string; categorias: readonly string[]; salidas: number };
 export const PENDIENTE: readonly Pendiente[] = [
-  { archivo: "mercado", dueno: "Productos", categorias: ["NEG-MERC"], salidas: 7 },
+  { archivo: "mercado", dueno: "Productos", categorias: ["NEG-MERC"], salidas: 6 },
   { archivo: "apartados", dueno: "Productos", categorias: ["NEG-TIENDA"], salidas: 6 },
   { archivo: "layaway", dueno: "Productos", categorias: ["NEG-TIENDA"], salidas: 1 },
   { archivo: "encargos", dueno: "Productos", categorias: ["NEG-TIENDA"], salidas: 1 },
@@ -13,7 +13,6 @@ export const PENDIENTE: readonly Pendiente[] = [
   { archivo: "fiestas-reservas", dueno: "Fiestas", categorias: ["NEG-FIESTA"], salidas: 5 },
   { archivo: "inscripciones", dueno: "Inscripciones", categorias: ["NEG-NINOS", "NEG-DEPORTE", "NEG-EDU"], salidas: 3 },
   { archivo: "viajes", dueno: "Viajes", categorias: ["NEG-TRANS"], salidas: 3 },
-  { archivo: "citas-salidas", dueno: "Auto", categorias: ["NEG-BELL", "NEG-PRO"], salidas: 1 },
 ];
 export const pendientesDe = (categoria: string): Pendiente[] => PENDIENTE.filter((x) => x.categorias.includes(categoria));
 

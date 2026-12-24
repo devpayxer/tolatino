@@ -12,7 +12,7 @@ import { auditar, staff, type Accion, type Staff } from "@/lib/admin";
 import { dispositivo } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { hayAcceso, ponerAcceso } from "@/lib/acceso-db";
-import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
+import { leerSancion, SANCIONES } from "@/lib/sanciones";
 import { aplicarSancion, avisarLevantada, avisarSancion, cerrarApelacionesDe, levantarSanciones, ponerCuentaAlDia, textoSiNoAplica } from "@/lib/apelaciones";
 import type { ResAdm } from "./acciones-colas";
 import { esSuPersona } from "@/lib/su-persona";
@@ -79,18 +79,19 @@ export async function notaUsuario(id: string, texto: string): Promise<ResAdm> {
 }
 
 /* Sancionar (usr:retirar; banear solo un Admin). El efecto lo aplica el servidor. */
-export async function sancionar(id: string, kind: Sancion, motivo: string): Promise<ResAdm> {
+export async function sancionar(id: string, sancion: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (!ORDEN_SANCIONES.includes(kind)) return no(E2("Elige la sanción.", "Pick the sanction."));
-  const k = SANCIONES[kind];
+  const x = leerSancion(sancion);
+  if (!x) return no(E2("Elige la sanción.", "Pick the sanction."));
+  const { kind, clase } = x, k = SANCIONES[kind];
   if (k.admin) { const s = await staff(); if (s?.role !== "admin") return no(E2("Solo un Admin banea una cuenta.", "Only an Admin bans an account.")); }
   let hecha: { sid: string; m: string } | null = null;
   const r = await hacer(id, ["retirar"], motivo, async (c, s, u, m, E2) => {
     if (u.staff) return E2("Es del equipo de To’Latino: quítale el rol en Sistema › Equipo antes.", "It belongs to the To’Latino team: remove the role in System › Team first.");
     if (u.estado === "banned") return E2("La cuenta ya está baneada.", "The account is already banned.");
     // 5d · Una sola forma de sancionar (lib/apelaciones.ts aplicarSancion: sanción, estado de la cuenta, sesiones) y el aviso con «Apelar».
-    hecha = { sid: await aplicarSancion(c, { userId: u.id, ciudad: u.city_id, kind, motivo: m, staffId: s.id, E2 }), m };
-    await auditar(c, { actor: s.id, action: "usuario.sancionar", targetKind: "user", targetId: u.id, city: u.city_id, before: { estado: EST[u.estado] ?? u.estado }, after: { sancion: k.es }, reason: m });
+    hecha = { sid: await aplicarSancion(c, { userId: u.id, ciudad: u.city_id, kind, clase, motivo: m, staffId: s.id, E2 }), m };
+    await auditar(c, { actor: s.id, action: "usuario.sancionar", targetKind: "user", targetId: u.id, city: u.city_id, before: { estado: EST[u.estado] ?? u.estado }, after: { sancion: k.es, ...(clase ? { clase } : {}) }, reason: m });
     return null;
   }, kind === "susp14" || kind === "ban" ? E2("Sanción aplicada. Sus sesiones se cerraron; ve el motivo al intentar entrar.", "Sanction applied. Their sessions were closed; they see the reason when they try to sign in.") : E2("Sanción aplicada. La ve con su motivo en su cuenta y puede apelar.", "Sanction applied. They see it with its reason in their account and can appeal."));
   const h = hecha as { sid: string; m: string } | null;
@@ -104,13 +105,17 @@ export async function levantar(id: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   let hecho: Parameters<typeof avisarLevantada>[0] | null = null;
   const r = await hacer(id, ["retirar"], motivo, async (c, s, u, m) => {
+    // KR · En una cuenta ya borrada solo se levanta su baneo vigente (borra la huella de su teléfono); la cuenta sigue borrada.
+    const fuera = BORRADA.includes(u.status);
+    if (fuera && (u.status !== "deleted" || !(await c.query(`select 1 from sanctions where target_kind = 'user' and target_id = $1::text and kind = 'ban' and lifted_at is null`, [u.id])).rowCount)) return E2("Esta cuenta está borrada.", "This account is deleted.");
+    if (fuera && s.role !== "admin") return E2("Lo levanta un Admin.", "An Admin lifts it.");
     const L = await levantarSanciones(c, { userId: u.id, staffId: s.id, motivo: m });
     if (!L.length && u.estado === "active") return E2("No tiene sanciones vigentes.", "They have no current sanctions.");
     const apeladas = await cerrarApelacionesDe(c, "sanction", L.map((x) => x.id), s.id, m);
-    hecho = { userId: u.id, sanciones: L, estado: u.estado, apeladas, motivo: m };
+    if (!fuera) hecho = { userId: u.id, sanciones: L, estado: u.estado, apeladas, motivo: m };
     await auditar(c, { actor: s.id, action: "usuario.levantar", targetKind: "user", targetId: u.id, city: u.city_id, before: { estado: EST[u.estado] ?? u.estado }, after: { estado: "sin sanción" }, reason: m });
     return null;
-  }, E2("Sanción levantada. La persona recibe el aviso con el motivo.", "Sanction lifted. The person gets the notice with the reason."));
+  }, E2("Sanción levantada. Si su cuenta sigue abierta, recibe el aviso con el motivo.", "Sanction lifted. If their account is still open, they get the notice with the reason."), { borrada: true });
   if (r.ok && hecho) await avisarLevantada(hecho);
   return r;
 }

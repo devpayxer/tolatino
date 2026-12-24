@@ -19,6 +19,17 @@ export const SANCIONES: Record<Sancion, { es: string; en: string; dias: number; 
     puede: { publicar: false, comentar: false, mensajes: false, votar: false, reportar: false } },
 };
 export const ORDEN_SANCIONES: Sancion[] = ["adv", "mute7", "nopub", "susp14", "ban"];
+/* KR · Por qué es el baneo. Solo «fraude» y «seguridad» dejan la huella del teléfono si la cuenta se borra (1344). Lo elige siempre quien banea; «ban» a secas no se acepta. */
+export type ClaseBaneo = "fraude" | "seguridad" | "otra";
+const CLASES: Record<ClaseBaneo, Bi> = { fraude: { es: "Banear por fraude", en: "Ban for fraud" }, seguridad: { es: "Banear por seguridad", en: "Ban for safety" }, otra: { es: "Banear por otra cosa", en: "Ban for another reason" } };
+export const opcionesSancion = (L: Sancion[], texto: (k: Sancion) => { t: string; s: string }, en: boolean) => L.flatMap((k) => { const x = texto(k);
+  return k === "ban" ? (Object.keys(CLASES) as ClaseBaneo[]).map((c) => ({ k: `ban:${c}`, l: `${en ? CLASES[c].en : CLASES[c].es} · ${x.s}` })) : [{ k: k as string, l: `${x.t} · ${x.s}` }]; });
+export function leerSancion(x: unknown): { kind: Sancion; clase: ClaseBaneo | null } | null {
+  const [k, c, ...mas] = String(x ?? "").split(":"), kind = ORDEN_SANCIONES.find((y) => y === k);
+  if (!kind || mas.length) return null;
+  if (kind !== "ban") return c === undefined ? { kind, clase: null } : null;
+  return c && Object.hasOwn(CLASES, c) ? { kind, clase: c as ClaseBaneo } : null;
+}
 /* Motivos rápidos del diseño (TPL.usr). */
 export const PLANTILLAS_USR = (E2: (es: string, en: string) => string) => [E2("Reincidente", "Repeat offender"), E2("Primera vez", "First time"), E2("Cuentas vinculadas al mismo dispositivo", "Accounts linked to the same device"), E2("El contexto justifica la acción", "The context justifies the action")];
 export const sub = (k: Sancion) => (SANCIONES[k].dias ? `${SANCIONES[k].dias} días · se levanta sola` : k === "ban" ? "Permanente · lo confirma un Admin" : "Hasta que una persona la levante");

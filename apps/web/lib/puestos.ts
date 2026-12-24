@@ -659,7 +659,7 @@ export async function quitarPuesto(negocio: string, actor: string, id: string): 
 }
 async function avisarQuitado(p: Puesto, vendedor: string): Promise<void> {
   const b = (await db().query<{ n: string }>(`select name as n from businesses where id = $1`, [p.negocio])).rows[0];
-  await avisar(vendedor, "pst_quitado", { puesto: p.nombre, negocio: b?.n ?? "" }, { ref: ["puesto", p.id] });
+  await avisar(vendedor, "pst_quitado", { puesto: p.nombre, negocio: b?.n || { es: "El mercado", en: "The market" } }, { ref: ["puesto", p.id] });
 }
 /* Quitar al vendedor: en esta misma transacción deja de ser suyo, y la base ya no le muestra nada. El puesto lo lleva el mercado. */
 export async function quitarVendedor(negocio: string, actor: string, id: string): Promise<ResP> {

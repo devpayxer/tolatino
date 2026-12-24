@@ -129,7 +129,7 @@ async function avisarAlDueno(id: string): Promise<void> {
     `select t.from_user::text as de, t.to_phone_last4 as l4, t.business_id as negocio, b.name as nombre, hoy_en_ciudad(t.city_id)::text as dia from negocio_traspasos t join businesses b on b.id = t.business_id
       where t.id = $1::bigint and t.owner_notified_at is null and t.status in ('offered', 'accepted')`, [id])).rows[0];
   if (!t) return;
-  const v = await (await import("./avisos")).avisar(t.de, "traspaso_pedido", { negocio: t.nombre, l4: t.l4 ?? "" }, { href: "/cuenta/ajustes", ref: ["business", t.negocio], unaVez: `traspaso_pedido:${id}:${t.dia}` });
+  const v = await (await import("./avisos")).avisar(t.de, "traspaso_pedido", { negocio: t.nombre, l4: t.l4 ?? "····" }, { href: "/cuenta/ajustes", ref: ["business", t.negocio], unaVez: `traspaso_pedido:${id}:${t.dia}` });
   if (v === true) await qAcceso(SISTEMA, `update negocio_traspasos t set owner_notified_at = now() where t.id = $1::bigint and t.owner_notified_at is null
     and exists (select 1 from notifications n where n.user_id = t.from_user and n.tpl = 'traspaso_pedido' and n.ref_id = t.business_id and n.created_at >= t.created_at
                    and (n.sms_status in ('pruebas', 'pendiente', 'enviado', 'respaldo') or n.push_status in ('pruebas', 'pendiente', 'enviado')))`, [id]);

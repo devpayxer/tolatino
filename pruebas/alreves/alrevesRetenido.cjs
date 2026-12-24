@@ -203,7 +203,7 @@ const correr = (g, f) => {
   return [!!l, l ?? nuevas[0] ?? ''];
 };
 // Los que la regla dice en otro archivo que el cambiado (el que manda la regla).
-const EN = { [MV]: [M], [require('../lib/ultima-fn.cjs').archivoUltimaFn('caso_partes')]: [MV], [VNEG]: [RV], [RD]: [LEG], 'guardianes/run.mjs': [`${API}/negocio/video/route.ts`], 'infra/comun/respaldos/abrir-conservado.mjs': [`${L}/cifrado.ts`], [RESP]: ['infra/comun/respaldos/restaurar-prueba.sh'] };
+const EN = { [MV]: [M], [require('../lib/ultima-fn.cjs').archivoUltimaFn('caso_partes')]: [MV, MP], [VNEG]: [RV], [RD]: [LEG], 'guardianes/run.mjs': [`${API}/negocio/video/route.ts`], 'infra/comun/respaldos/abrir-conservado.mjs': [`${L}/cifrado.ts`], [RESP]: ['infra/comun/respaldos/restaurar-prueba.sh'] };
 const NOMBRA = (x, f) => [f, ...(EN[f] ?? [])].some((y) => x.includes(y));
 for (const g of new Set(casos.map((x) => x[0]))) ANTES.set(g, new Set(lineas(g)));
 for (const [g, f, a, b, que] of casos) {
