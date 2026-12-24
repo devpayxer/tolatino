@@ -62,7 +62,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
   const cuandoL = hSel != null ? `${cap(diaL)} · ${horaL(hSel)}` : E2("Elige día y hora", "Choose day and time");
   const ok0 = segOk && !!para, ok1 = hSel != null, listo = ok0 && ok1;
   const okPaso = paso === 0 ? ok0 : paso === 1 ? ok1 : listo;
-  const falta = !segRef ? E2("Agrega tu seguro o elige «No tengo seguro»", "Add your insurance or choose “No insurance”") : cp && !cp.puede ? E2("Elige un seguro que acepten u otro consultorio", "Choose an insurance they take or another clinic") : !segOk ? E2("Elige cómo quieres seguir", "Choose how to continue") : !para ? E2("Elige para quién es", "Choose who it is for") : hSel == null ? E2("Elige día y hora", "Choose day and time") : "";
+  const falta = !segRef ? E2("Agrega tu seguro o elige «No tengo seguro»", "Add your insurance or choose “No insurance”") : cp && !cp.puede ? E2("Elige un seguro que acepten u otro lugar", "Choose an insurance they take or another place") : !segOk ? E2("Elige cómo quieres seguir", "Choose how to continue") : !para ? E2("Elige para quién es", "Choose who it is for") : hSel == null ? E2("Elige día y hora", "Choose day and time") : "";
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const volver = () => router.push(`/n/${sa.negocio.id}?tab=svc`);
   const enviar = async () => {
@@ -143,7 +143,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
     </div>
   );
   const filas: [string, string][] = [...(conSeg ? [[E2("SEGURO", "INSURANCE"), segRef ? nombreSeguro(segRef, sa.cat, es) : "—"], [E2("PACIENTE", "PATIENT"), PARA.find((z) => z[0] === para)?.[es ? 1 : 2] ?? "—"]] as [string, string][] : [[E2("PARA", "FOR"), E2("Tu mascota", "Your pet")] as [string, string]]), [E2("CUÁNDO", "WHEN"), cuandoL],
-    [E2("CON", "WITH"), prof?.nombre ?? E2("El primero libre", "First available")], [E2("IDIOMA", "LANGUAGE"), hablaEs ? E2("Español", "Spanish") : `${E2("Inglés", "English")}${interp ? E2(" · pides intérprete", " · you ask for an interpreter") : ""}`],
+    [E2("CON", "WITH"), prof?.nombre ?? E2("El primero libre", "First available")], [E2("IDIOMA", "LANGUAGE"), hablaEs ? E2("Español", "Spanish") : !prof && sa.h.langs.includes("es") ? E2("Hay quien habla español", "Someone speaks Spanish") : `${E2("Inglés", "English")}${interp ? E2(" · pides intérprete", " · you ask for an interpreter") : ""}`],
     [E2("DÓNDE", "WHERE"), tele ? E2("Por video · acuerdas el enlace por Mensajes", "By video · you agree on the link in Messages") : sa.negocio.direccion ?? (sa.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : sa.negocio.nombre)]];
   const resumen = (
     <div className={`overflow-hidden ${caja}`}>

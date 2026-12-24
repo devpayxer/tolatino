@@ -59,6 +59,7 @@ export async function seguroAgregar(st: string, nombre: string, motivo: string):
   return hacer(st, motivo, async (c, s, E2, m) => {
     const n = limpio(nombre, 60);
     if (n.length < 2) return E2("Escribe el nombre de la compañía.", "Write the company name.");
+    if ((await c.query(`select 1 from insurers where state = $1 and (lower(name->>'es') = lower($2) or lower(name->>'en') = lower($2))`, [st, n])).rowCount) return E2("Esa compañía ya está en la lista de ese estado.", "That company is already on that state’s list.");
     const otra = (await c.query<{ key: string; name: object }>(`select key, name from insurers where state <> $1 and kind = 'priv' and lower(name->>'es') = lower($2) order by state limit 1`, [st, n])).rows[0];
     const key = otra?.key ?? claveDe(n);
     if (!claveOk(key) || ["medicaid", "medicare", "chip", "none"].includes(key)) return E2("Ese nombre no sirve para una compañía privada.", "That name does not work for a private company.");

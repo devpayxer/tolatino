@@ -42,7 +42,7 @@ export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: s
   const cuenta: Seg[] = sp.segs.map((x: Seguro) => ({ id: x.id, kind: x.kind, insurer: x.insurer, plan: x.plan, st: x.st, last4: x.last4, para: x.para, cuenta: true }));
   const segs = [...cuenta, ...(tmp ? [tmp] : [])];
   const seg = segs.find((x) => x.id === sel) ?? (tmp && !cuenta.length ? tmp : null) ?? cuenta.find((x) => sp.segs.find((y) => y.id === x.id)?.principal) ?? segs[0] ?? null;
-  const cp = compat(sp.clinica, seg, sp.cat, es);
+  const cp = compat(preguntaSeguro(sp.tipo) ? sp.clinica : { ...sp.clinica, sin: true }, seg, sp.cat, es); // en el veterinario no hay seguro que mirar
   const tg = (k: string) => sp.tags.includes(k);
   const medico = sp.tipo === "consulta", conSeg = preguntaSeguro(sp.tipo), sitio = sitioSalud(sp.tipo, es), Sitio = mayus(sitio); // DO-2 · cómo se le dice al lugar
   const soloSinCita = sp.servicios.every((s) => s.k === "walk");
@@ -155,8 +155,9 @@ export function SaHoja({ v }: { v: Sa }) {
     v.router.push(`/n/${sp.negocio.id}/consulta?${q.toString()}`);
   };
   const pagoT = P.declarado ? E2(`${v.Sitio} dice que normalmente no tiene costo con tu seguro. Confírmalo antes de ir.`, `${v.Sitio} says it usually has no cost with your insurance. Confirm with them before you go.`)
+    : P.copago && s.k === "pack" ? E2("Apartas la primera sesión. Pregunta cuánto cubre tu seguro del paquete; se paga en el local, nada en la app.", "You book the first session. Ask how much of the package your insurance covers; it is paid in person, nothing in the app.")
     : P.copago ? E2(`Pregunta tu copago ${alSitio(sp.tipo)} o a tu seguro. Pagas ese día; nada se cobra antes.`, `Ask ${v.sitio} or your insurer about your copay. You pay at the visit; nothing is charged before.`)
-    : !sp.clinica.sin && v.cp && !v.cp.puede ? E2("Este consultorio solo atiende con un seguro que acepte.", "This clinic only sees patients with an insurance it takes.")
+    : !sp.clinica.sin && v.cp && !v.cp.puede ? E2("Aquí solo atienden con un seguro que acepten.", "They only see patients with an insurance they take.")
       : s.k === "pack" ? E2("Apartas la primera sesión. El paquete se paga en el local; nada se cobra en la app.", "You book the first session. The package is paid in person; nothing is charged in the app.")
       : s.k === "cotiza" || s.k === "desde" ? E2(`${v.Sitio} te dice el total antes de hacer nada. Nada se cobra en la app.`, `${v.Sitio} gives you the total before doing anything. Nothing is charged in the app.`)
       : E2("Pagas en la consulta. Nada se cobra antes.", "You pay at the visit. Nothing is charged before.");
@@ -240,7 +241,7 @@ export function SaSeguro({ v }: { v: Sa }) {
       <div onClick={cerrar} className="absolute inset-0 bg-ink/50" />
       <div role="dialog" aria-modal="true" aria-label={E2("Tu seguro", "Your insurance")} className="absolute inset-x-0 bottom-0 top-[60px] flex flex-col overflow-hidden rounded-t-[26px] bg-white lg:inset-auto lg:left-1/2 lg:top-1/2 lg:max-h-[86vh] lg:w-[560px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
         <div className="flex items-start gap-3 border-b border-ink/[.07] px-5 pb-3.5 pt-5">
-          <div className="min-w-0 flex-1"><div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{E2("Tu seguro", "Your insurance")}</div><div className="mt-1 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Te decimos en cada consultorio si lo aceptan. Tu copago lo sabe tu seguro.", "We tell you at every clinic whether they take it. Your insurer knows your copay.")}</div></div>
+          <div className="min-w-0 flex-1"><div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{E2("Tu seguro", "Your insurance")}</div><div className="mt-1 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("En cada lugar te decimos si lo aceptan. Tu copago lo sabe tu seguro.", "We tell you at every place whether they take it. Your insurer knows your copay.")}</div></div>
           <button type="button" aria-label={E2("Cerrar", "Close")} onClick={cerrar} className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         </div>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
@@ -258,10 +259,10 @@ export function SaSeguro({ v }: { v: Sa }) {
           </>) : (<>
             {v.segs.length > 0 && <button type="button" onClick={() => setModo("list")} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[12.5px] font-bold text-action"><Icon name="chevronLeft" size={14} />{E2("Tus seguros", "Your insurance")}</button>}
             <div><div className={K}>{E2("TU SEGURO", "YOUR INSURANCE")}</div><div className="mt-2 flex flex-wrap gap-2">{TIPOS.filter(([k]) => k === "none" || (k === "priv" ? privs.length > 0 : pubs.some((p) => p.key === k))).map(([k, a, b]) => <Chip key={k} variant={f.kind === k ? "selected" : "filter"} onClick={() => setF({ ...f, kind: f.kind === k ? "" : k, plan: "" })}>{es ? a : b}</Chip>)}</div>
-              {f.kind === "none" && <div className="mt-2 rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{E2("Cada consultorio dice su precio sin seguro. Algunos cobran según tus ingresos o no piden papeles.", "Each clinic shows its uninsured price. Some charge by income or ask for no papers.")}</div>}</div>
+              {f.kind === "none" && <div className="mt-2 rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{E2("Cada lugar dice su precio sin seguro. Algunos cobran según tus ingresos o no piden papeles.", "Each place shows its uninsured price. Some charge by income or ask for no papers.")}</div>}</div>
             {f.kind && f.kind !== "none" && planes.length > 0 && <div><div className={K}>{f.kind === "priv" ? E2("COMPAÑÍA", "COMPANY") : E2("PLAN", "PLAN")}</div><div className="mt-2 flex flex-wrap gap-2">{planes.map((p) => <Chip key={p.key} variant={f.plan === p.key ? "selected" : "filter"} onClick={() => setF({ ...f, plan: f.plan === p.key ? "" : p.key })}>{p.l}</Chip>)}</div></div>}
             {f.kind && f.kind !== "none" && <div><div className={K}>{E2("NÚMERO DE MIEMBRO · OPCIONAL", "MEMBER ID · OPTIONAL")}</div><input aria-label={E2("Número de miembro", "Member ID")} value={f.num} onChange={(e) => setF({ ...f, num: e.target.value.replace(/[^0-9A-Za-z]/g, "").slice(0, 20) })} placeholder={E2("Está en tu tarjeta", "It is on your card")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
-              <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{E2("Guardamos solo los últimos 4. Los ve el consultorio que confirma tu cita.", "We keep only the last 4. The clinic that confirms your visit sees them.")}</div></div>}
+              <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{E2("Guardamos solo los últimos 4. Los ve quien confirma tu cita.", "We keep only the last 4. Whoever confirms your visit sees them.")}</div></div>}
             <div><div className={K}>{E2("¿PARA QUIÉN ES?", "WHO IS IT FOR?")}</div><div className="mt-2 flex flex-wrap gap-2">{PARA.map(([k, a, b]) => <Chip key={k} variant={f.para === k ? "selected" : "filter"} onClick={() => setF({ ...f, para: k })}>{es ? a : b}</Chip>)}</div></div>
             {!sp.sesion && <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Sin cuenta, lo usamos solo en esta visita. Entra para guardarlo.", "Without an account, we use it only on this visit. Sign in to save it.")}</div>}
           </>)}

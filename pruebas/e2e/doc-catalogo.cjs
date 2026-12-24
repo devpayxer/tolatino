@@ -37,22 +37,30 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
     const cc = await br.newContext(TEL); await medios(cc); const c = await cc.newPage(); c.on('pageerror', (e) => err.push(e.message));
     const tel = telLibre(); await entrar(c, tel); CLI = sql(`select id from users where phone = '+1${tel}'`) || sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${tel}', now(), 'Ana', 'Prueba', 'hzl', true) returning id`).split('\n')[0];
     sql(`update users set first_name = coalesce(nullif(first_name, ''), 'Ana'), last_name = coalesce(nullif(last_name, ''), 'Prueba'), home_city_id = 'hzl' where id = '${CLI}'`);
-    for (const q of ['examen para el trabajo', 'limpieza dental', 'vacuna de la rabia']) { await c.goto(`${B}/buscar?q=${encodeURIComponent(q)}`); await c.waitForLoadState('networkidle').catch(() => {}); ok(/Centro Médico Quisqueya/i.test(await texto(c)), `«${q}» encuentra al consultorio que lo hace`); }
+    // «profilaxis» es un sinónimo del catálogo: no está en el nombre del servicio. «cambio de aceite» es el control: no lo trae.
+    const buscar = async (q) => { await c.goto(`${B}/buscar?q=${encodeURIComponent(q)}`); await c.waitForLoadState('networkidle').catch(() => {}); };
+    await buscar('cambio de aceite'); ok(!/Centro Médico Quisqueya/i.test(await texto(c)), '«cambio de aceite» no trae al consultorio');
+    for (const q of ['examen para el trabajo', 'limpieza dental', 'profilaxis', 'vacuna de la rabia']) { await buscar(q); ok(/Centro Médico Quisqueya/i.test(await texto(c)), `«${q}» encuentra al consultorio que lo hace`); }
 
     console.log('3 · Gratis con tu seguro, solo con el que marcó');
     const seg = (kind, ins, last, pri) => sql(`insert into user_insurances (user_id, kind, insurer, member_last4, for_whom, is_default, state) values ('${CLI}', '${kind}', '${ins}', '${last}', 'yo', ${pri}, 'PA') returning id`).split('\n')[0];
     const MED = seg('medicaid', 'medicaid', '1111', true), HIG = seg('priv', 'highmark', '2222', false);
     pon(`insurers = '{medicaid,highmark}', uninsured = true, new_patients = true`);
     sql(`update items set svc_kind = 'free', svc_attrs = coalesce(svc_attrs, '{}') || '{"seg":["medicaid"]}' where id = ${TRAB}`);
-    const hoja = async (n) => { await c.goto(`${B}/n/${S}?tab=svc`); await c.getByText('Examen físico para el trabajo').first().waitFor({ timeout: 20000 }); await c.getByText('Examen físico para el trabajo').first().click(); await c.waitForTimeout(700); if (n) await c.screenshot({ path: OUT + n }); return texto(c); };
+    const hoja = async (n, nombre = 'Examen físico para el trabajo') => { await c.goto(`${B}/n/${S}?tab=svc`); const f = c.getByText(nombre).first(); await f.waitFor({ timeout: 20000 }); await f.click(); const D = c.getByRole('dialog', { name: nombre }).first(); await D.waitFor({ timeout: 20000 }); if (n) { await c.waitForTimeout(500); await c.screenshot({ path: OUT + n }); } return (await D.innerText()).replace(/\s+/g, ' '); };
     let t = await hoja('do2-gratis-con-tu-seguro-m.png'); ok(/no cuesta con: [^.]*Medicaid/.test(t) && /Sin costo/.test(t), 'con Medicaid: sin costo, y dice con cuáles');
     sql(`update user_insurances set is_default = (id = '${HIG}') where user_id = '${CLI}'`);
     t = await hoja(); ok(/Pregunta tu copago/.test(t) && !/normalmente no tiene costo/.test(t), 'con Highmark, que no marcó: «Pregunta tu copago»');
+
+    pon(`insurers = '{highmark}'`); t = await hoja(); ok(!/no cuesta con/.test(t) && !/GRATIS CON ALGUNOS/.test(await texto(c)), 'si el consultorio deja de aceptar el seguro que marcó, no queda una frase a medias');
+    pon(`insurers = '{medicaid,highmark}'`); sql(`update items set svc_kind = 'pack', price_cents = 28000, svc_attrs = '{"ses":6}' where id = ${LIMP}`);
+    t = await hoja(null, 'Limpieza dental'); ok(/SIN SEGURO \$280 · 6 SESIONES/.test(t) && /Apartas la primera sesión/.test(t), 'un paquete con seguro sigue diciendo que es un paquete, no el precio de una visita');
 
     console.log('4 · Veterinario');
     subs('60'); pon(`uninsured = false`);
     await c.goto(`${B}/n/${S}`); await c.getByText('Cómo funciona').first().waitFor({ timeout: 20000 }); t = await texto(c);
     ok(!/TU SEGURO|SEGUROS|SIN SEGURO|911|El médico/.test(t) && /la veterinaria la confirma/i.test(t), 'su ficha no habla de seguros, de médicos ni del 911'); await c.screenshot({ path: OUT + 'do2-vet-ficha-m.png', fullPage: true });
+    t = await hoja(null, 'Vacuna de la rabia'); ok(!/solo atienden con un seguro|TU SEGURO/.test(t) && /\$35/.test(t), 'ni la hoja del servicio, aunque la persona tenga un seguro guardado');
     await c.goto(`${B}/n/${S}/consulta?s=${RAB}`); await c.getByText('NOTA PARA LA VETERINARIA').first().waitFor({ timeout: 20000 }); t = await texto(c);
     ok(!/TU SEGURO|PARA QUIÉN ES|PARA QUÉ ES/.test(t), 'la reserva no pide seguro, para quién ni motivo'); await c.screenshot({ path: OUT + 'do2-vet-reserva-m.png', fullPage: true });
     const PEDIR = idDe('pedirConsulta', 'consulta/acciones'), HORAS = idDe('horasDeConsulta', 'consulta/acciones');

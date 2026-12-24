@@ -35,7 +35,7 @@ export function compat(c: Clinica, x: SeguroRef | null, cat: CatSeguro[], es: bo
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), esc = c.escala ? E2(" · o según tus ingresos", " · or income-based") : "";
   if (x.kind === "none") return c.sin
     ? { ok: true, sinSeguro: true, puede: true, t: (c.cash ? E2(`Sin seguro: consulta ${usd(c.cash)}`, `No insurance: visit ${usd(c.cash)}`) : E2("Sin seguro: pregunta el precio", "No insurance: ask the price")) + esc }
-    : { ok: false, sinSeguro: true, puede: false, t: E2("Este consultorio no atiende sin seguro", "This clinic does not see uninsured patients") };
+    : { ok: false, sinSeguro: true, puede: false, t: E2("Aquí no atienden sin seguro", "They do not see uninsured patients here") };
   const n = nombreSeguro(x, cat, es, c.st);
   if (aceptan(c, x)) return { ok: true, sinSeguro: false, puede: true, t: `${E2("Aceptan tu ", "They take your ")}${n}${E2(" · pregunta tu copago", " · ask about your copay")}` };
   return { ok: false, sinSeguro: false, puede: c.sin, t: `${E2("No aceptan ", "They do not take ")}${n}${c.sin ? `${c.cash ? E2(` · sin seguro ${usd(c.cash)}`, ` · uninsured ${usd(c.cash)}`) : ""}${esc}` : E2(" y no atienden sin seguro", " and do not see uninsured patients")}` };
@@ -54,10 +54,10 @@ export function precioSinSeguro(it: SvcSalud, es: boolean): { l: string; s: stri
   if (it.mascota) { const N = precioSinSeguro({ ...it, mascota: false }, es); return { l: N.l, s: N.s.replace(/^(?:SIN SEGURO|UNINSURED)(?: · )?/, "") }; } // DO-2 · en el veterinario no hay seguro de salud
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), cents = sinSeguroDe(it), D = cents ? `${E2("Desde ", "From ")}${usd(cents)}` : "";
   if (it.gratis === true) return { l: E2("Gratis", "Free"), s: "" };
-  if (it.k === "cotiza") return D ? { l: D, s: E2("SE COTIZA EN LA CONSULTA", "QUOTED AT THE VISIT") } : { l: E2("Se cotiza", "Quoted"), s: E2("EN LA CONSULTA", "AT THE VISIT") };
+  if (it.k === "cotiza") return D ? { l: D, s: E2("SE COTIZA EN LA CITA", "QUOTED AT THE VISIT") } : { l: E2("Se cotiza", "Quoted"), s: E2("EN LA CITA", "AT THE VISIT") };
   if (!cents) return { l: E2("Pregunta el precio", "Ask the price"), s: E2("SIN SEGURO", "UNINSURED") };
   if (it.esc) return { l: D, s: E2("SEGÚN TUS INGRESOS", "INCOME-BASED") };
-  if (it.k === "desde") return { l: D, s: E2("SIN SEGURO · EL TOTAL SE DICE EN LA CONSULTA", "UNINSURED · THE TOTAL IS GIVEN AT THE VISIT") };
+  if (it.k === "desde") return { l: D, s: E2("SIN SEGURO · EL TOTAL SE DICE EN LA CITA", "UNINSURED · THE TOTAL IS GIVEN AT THE VISIT") };
   if (it.k === "pack") return { l: usd(cents), s: it.ses ? E2(`SIN SEGURO · ${it.ses} SESIONES`, `UNINSURED · ${it.ses} SESSIONS`) : E2("SIN SEGURO · EL PAQUETE", "UNINSURED · THE PACKAGE") };
   return { l: usd(cents), s: E2("SIN SEGURO", "UNINSURED") };
 }
@@ -69,9 +69,9 @@ export function precioSalud(it: SvcSalud, c: Clinica, x: SeguroRef | null, es: b
   if (it.mascota) return precioSinSeguro(it, es);
   const cents = sinSeguroDe(it), N = precioSinSeguro(it, es), vago = esDesde(it);
   if (x && aceptan(c, x)) {
-    if (sinCostoCon(it, c, x)) return { l: E2("Sin costo", "No cost"), s: E2("NORMALMENTE, CON TU SEGURO · LO CONFIRMA EL CONSULTORIO", "USUALLY, WITH YOUR INSURANCE · THE CLINIC CONFIRMS"), declarado: true };
+    if (sinCostoCon(it, c, x)) return { l: E2("Sin costo", "No cost"), s: E2("NORMALMENTE, CON TU SEGURO · CONFÍRMALO ANTES DE IR", "USUALLY, WITH YOUR INSURANCE · CONFIRM BEFORE YOU GO"), declarado: true };
     if (it.k === "proc" && cents) return { l: usd(cents), s: E2("PREGUNTA SI TU SEGURO LO CUBRE", "ASK IF YOUR INSURANCE COVERS IT") };
-    return { l: E2("Pregunta tu copago", "Ask your copay"), s: cents && c.sin ? E2(`SIN SEGURO ${vago ? "DESDE " : ""}${usd(cents)}`, `UNINSURED ${vago ? "FROM " : ""}${usd(cents)}`) : "", copago: true };
+    return { l: E2("Pregunta tu copago", "Ask your copay"), s: cents && c.sin ? `${E2(`SIN SEGURO ${vago ? "DESDE " : ""}${usd(cents)}`, `UNINSURED ${vago ? "FROM " : ""}${usd(cents)}`)}${it.k !== "pack" ? "" : it.ses ? E2(` · ${it.ses} SESIONES`, ` · ${it.ses} SESSIONS`) : E2(" · EL PAQUETE", " · THE PACKAGE")}` : "", copago: true };
   }
   if (!c.sin) return { l: E2("Con seguro", "With insurance"), s: E2("NO ATIENDEN SIN SEGURO", "NO UNINSURED VISITS") };
   return !cents && !x && it.k !== "cotiza" ? { l: N.l, s: "" } : N;
@@ -80,7 +80,7 @@ export function precioSalud(it: SvcSalud, c: Clinica, x: SeguroRef | null, es: b
 /* Qué llevar (dentro de la app; nunca en un aviso): por video, nada; sin seguro, sin tarjeta; donde no piden papeles, sin identificación. */
 export function queLlevar(o: { tele: boolean; seguro: boolean; sinid: boolean }, es: boolean): string {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (o.tele) return E2("Escríbele al consultorio en Mensajes para acordar el enlace del video.", "Message the office to agree on the video link.");
+  if (o.tele) return E2("Escríbeles en Mensajes para acordar el enlace del video.", "Message them to agree on the video link.");
   const con = o.seguro && !o.sinid ? E2(" con tu tarjeta del seguro y una identificación", " with your insurance card and an ID") : o.seguro ? E2(" con tu tarjeta del seguro", " with your insurance card") : !o.sinid ? E2(" con una identificación", " with an ID") : "";
   return E2(`Llega 15 minutos antes${con}.`, `Arrive 15 minutes early${con}.`);
 }

@@ -22,6 +22,7 @@ Cada servicio dice **cómo lo cobras**, y la ficha lo muestra tal cual:
 | Porcentaje de más de 50 o menos de 1 | No se guarda: «El porcentaje va de 1 a 50.» |
 | Un % con tarifa del gobierno | No se permite. |
 | Gratis con tu seguro | Marca al menos un seguro de los que aceptas. Con ese, tu página dice «Sin costo · normalmente, con tu seguro»; con otro, «Pregunta tu copago». El precio sin seguro lo pones tú; si no, dice «Pregunta el precio». |
+| Un servicio sugerido sin precio | No sale en tu página hasta que le pones el tuyo o lo marcas gratis (donde se puede). |
 | Dejas de aceptar un seguro que tenías marcado | Ese servicio deja de decir que no cuesta con él. |
 | Honorario fijo sin honorario | «Ponle el honorario.» |
 | Horas estimadas mal escritas | «Las horas estimadas van así: 8–15.» |
@@ -50,6 +51,7 @@ Each service says **how you charge for it**, and the page shows it as is:
 | A percentage over 50 or under 1 | It is not saved: "The percentage goes from 1 to 50." |
 | A % with a government fee | Not allowed. |
 | Free with your insurance | Check at least one of the insurances you take. With that one, your page says "No cost · usually, with your insurance"; with another, "Ask your copay". You set the uninsured price; if you don't, it says "Ask the price". |
+| A suggested service with no price | It does not show on your page until you set yours or mark it free (where allowed). |
 | You stop taking an insurance you had checked | That service no longer says it costs nothing with it. |
 | Flat fee with no fee | "Enter the fee." |
 | Estimated hours written wrong | "Estimated hours go like this: 8–15." |

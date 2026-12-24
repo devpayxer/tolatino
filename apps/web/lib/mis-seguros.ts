@@ -22,7 +22,7 @@ export async function opcionesSeguro(userId: string, estado?: string | null): Pr
 
 export async function misSeguros(userId: string): Promise<Seguro[]> {
   return (await qAcceso<Seguro>({ usuario: userId },
-    `select u.id::text, u.kind, u.insurer, u.plan, u.state as st, u.member_last4 as last4, u.for_whom as para, u.is_default as principal,
+    `select u.id::text, u.kind, u.insurer, u.plan, case when u.insurer is not null then coalesce(u.state, 'PA') end as st, u.member_last4 as last4, u.for_whom as para, u.is_default as principal,
             case when u.kind = 'none' then '{"es":"Sin seguro","en":"No insurance"}'::jsonb
                  when u.kind = 'priv' then coalesce(i.name, jsonb_build_object('es', u.insurer, 'en', u.insurer))
                  else jsonb_build_object('es', (i.name->>'es') || coalesce(' · ' || (select p->'name'->>'es' from jsonb_array_elements(i.plans) p where p->>'key' = u.plan), ''),

@@ -18,7 +18,7 @@ _Pantallas: la página de un negocio de Doctores › Servicios y Resumen. Versi�
 | Caso | Qué pasa |
 |---|---|
 | Un seguro que aceptan | «Pregunta tu copago», con el precio sin seguro de referencia. |
-| Un servicio que el consultorio marcó «gratis con tu seguro» | «Sin costo · NORMALMENTE, CON TU SEGURO · LO CONFIRMA EL CONSULTORIO». |
+| Un servicio que el consultorio marcó «gratis con tu seguro» | «Sin costo · NORMALMENTE, CON TU SEGURO · CONFÍRMALO ANTES DE IR». |
 | El consultorio no puso su precio | «Pregunta el precio». La app nunca pone uno. |
 | Seguro que no aceptan | «No aceptan …· sin seguro $85». Eliges pagar ese precio, otro seguro u otro consultorio. |
 | No aceptan tu seguro y no atienden sin seguro | Lo dice, y ahí no se puede pedir la cita. |
@@ -45,7 +45,7 @@ _Pantallas: la página de un negocio de Doctores › Servicios y Resumen. Versi�
 | Case | What happens |
 |---|---|
 | Insurance they accept | «Ask your copay», with the price without insurance for reference. |
-| A service the clinic marked «free with your insurance» | «No cost · USUALLY, WITH YOUR INSURANCE · THE CLINIC CONFIRMS». |
+| A service the clinic marked «free with your insurance» | «No cost · USUALLY, WITH YOUR INSURANCE · CONFIRM BEFORE YOU GO». |
 | The clinic did not set its price | «Ask the price». The app never makes one up. |
 | Insurance that they do not accept | «They do not take …· uninsured $85». You choose to pay that price, another insurance or another clinic. |
 | They do not take your insurance and do not see uninsured patients | It says so, and you cannot book there. |

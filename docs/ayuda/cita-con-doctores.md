@@ -32,7 +32,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | La hora se ocupó mientras elegías | Te pide otra hora. |
 | El consultorio solo atiende a sus pacientes | Solo puedes pedir si ya tuviste una cita ahí. |
 | Cambiar la hora | Cancela gratis y pide otra: el consultorio revisa tu seguro de nuevo. |
-| El consultorio no acepta tu seguro | Tu hora sigue guardada **2 horas**. Eliges: **Seguir sin seguro · $85** (queda confirmada), **Cambiar de seguro** o **Buscar otro consultorio** (cancelan gratis). Si no eliges, la hora se libera sola. |
+| El consultorio no acepta tu seguro | Tu hora sigue guardada **2 horas**. Eliges: **Seguir sin seguro · $85** (queda confirmada), **Cambiar de seguro** o **Buscar otro lugar** (cancelan gratis). Si no eliges, la hora se libera sola. |
 | Confirmada | La app te dice qué llevar: tu tarjeta del seguro si vas con seguro, y una identificación si el consultorio la pide. El recordatorio no lo dice (se lee en la pantalla bloqueada). Por video: escríbele al consultorio en Mensajes para acordar el enlace; la app todavía no lo manda sola. |
 
 ## Para el consultorio (Panel › Hoy › la cita)
@@ -74,7 +74,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | The time was taken while you were choosing | It asks you for another time. |
 | The clinic only sees its own patients | You can only request if you already had an appointment there. |
 | Changing the time | Cancel for free and request another: the clinic checks your insurance again. |
-| The clinic does not accept your insurance | Your time stays held for **2 hours**. You choose: **Continue without insurance · $85** (it is confirmed), **Change insurance** or **Find another clinic** (they cancel for free). If you do not choose, the time is released automatically. |
+| The clinic does not accept your insurance | Your time stays held for **2 hours**. You choose: **Continue without insurance · $85** (it is confirmed), **Change insurance** or **Find another place** (they cancel for free). If you do not choose, the time is released automatically. |
 | Confirmed | The app tells you what to bring: your insurance card if you use insurance, and an ID if the clinic asks for one. The reminder does not say it (it shows on the lock screen). By video: message the office to agree on the link; the app does not send it by itself yet. |
 
 ### For the clinic (Dashboard › Today › the appointment)

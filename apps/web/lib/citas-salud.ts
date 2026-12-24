@@ -1,5 +1,5 @@
 import "server-only";
-import { preguntaMotivo, preguntaSeguro, tipoSalud } from "./salud-tipo";
+import { alSitio, preguntaMotivo, preguntaSeguro, sitioSalud, tipoSalud } from "./salud-tipo";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { textoParteFuera } from "./partes-vivas";
 import { cifrar } from "./cifrado";
@@ -96,24 +96,24 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     if (conSeguro === (para === "mascota")) { if (conSeguro) { await c.query("rollback"); return no("Elige para quién es.", "Choose who it is for."); } para = "mascota"; }
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
-    if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma citas en línea por ahora: llama al consultorio.`, `${x.name} is not taking online visits right now: call the clinic.`); }
+    if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma citas en línea por ahora: llama ${alSitio(tipo)}.`, `${x.name} is not taking online visits right now: call ${sitioSalud(tipo, false)}.`); }
     const H = await herramientaSP(negocio, "salud", c);
-    if (!H || H.rubro !== "salud") { await c.query("rollback"); return no("Ese consultorio no está disponible.", "That clinic is not available."); }
+    if (!H || H.rubro !== "salud") { await c.query("rollback"); return no("Ese lugar no está disponible.", "That place is not available."); }
     if (!H.nuevos) {
       const antes = (await c.query(`select 1 from operations where user_id = $1 and business_id = $2 and kind = 'appointment' and status = 'done' limit 1`, [userId, negocio])).rowCount;
-      if (!antes) { await c.query("rollback"); return no("Por ahora este consultorio solo atiende a sus pacientes.", "For now this clinic only sees its own patients."); }
+      if (!antes) { await c.query("rollback"); return no("Por ahora solo atienden a quien ya fue antes.", "For now they only see people who have been there before."); }
     }
     // Tu seguro: uno guardado en tu cuenta o «No tengo seguro». El servidor decide si lo aceptan.
     let seg: (SeguroRef & { last4: string | null }) | null = null;
     if (!conSeguro || f.seg === "none") seg = { kind: "none", insurer: null, plan: null, last4: null };
-    else if (UUID.test(String(f.seg))) seg = (await c.query<SeguroRef & { last4: string | null }>(`select kind, insurer, plan, state as st, member_last4 as last4 from user_insurances where id = $1::uuid and user_id = $2 and removed_at is null`, [f.seg, userId])).rows[0] ?? null;
+    else if (UUID.test(String(f.seg))) seg = (await c.query<SeguroRef & { last4: string | null }>(`select kind, insurer, plan, case when insurer is not null then coalesce(state, 'PA') end as st, member_last4 as last4 from user_insurances where id = $1::uuid and user_id = $2 and removed_at is null`, [f.seg, userId])).rows[0] ?? null;
     if (!seg) { await c.query("rollback"); return no("Agrega tu seguro o elige «No tengo seguro».", "Add your insurance or choose “No insurance”."); }
     const cat = (await c.query<CatSeguro>(`select key, kind, name, plans from insurers where state = $1`, [H.st])).rows;
     const cl: Clinica = { st: H.st, ins: H.ins, sin: H.sin || !conSeguro, cash: H.cash, escala: H.escala };
     const it = { k: s.k, cents: s.cents, esc: s.esc, ses: s.ses, seg: s.seg, gratis: s.gratis, mascota: !conSeguro }, acc = aceptan(cl, seg);
-    if (!acc && !cl.sin) { await c.query("rollback"); return seg.kind === "none" ? no(`${x.name} no atiende sin seguro.`, `${x.name} does not see uninsured patients.`, { seguro: true }) : no(`${x.name} no acepta tu seguro y no atiende sin seguro. Elige otro seguro u otro consultorio.`, `${x.name} does not take your insurance and does not see uninsured patients. Choose another insurance or another clinic.`, { seguro: true }); }
+    if (!acc && !cl.sin) { await c.query("rollback"); return seg.kind === "none" ? no(`${x.name} no atiende sin seguro.`, `${x.name} does not see uninsured patients.`, { seguro: true }) : no(`${x.name} no acepta tu seguro y no atiende sin seguro. Elige otro seguro u otro lugar.`, `${x.name} does not take your insurance and does not see uninsured patients. Choose another insurance or another place.`, { seguro: true }); }
     const pagoSin = !acc && seg.kind !== "none" && !s.gratis; // lo gratis no tiene precio que elegir
-    if (pagoSin && f.pagoSin !== true) { await c.query("rollback"); return no(`${x.name} no acepta tu seguro. Elige pagar el precio sin seguro u otro consultorio.`, `${x.name} does not take your insurance. Choose to pay the uninsured price or another clinic.`, { seguro: true }); }
+    if (pagoSin && f.pagoSin !== true) { await c.query("rollback"); return no(`${x.name} no acepta tu seguro. Elige pagar el precio sin seguro u otro lugar.`, `${x.name} does not take your insurance. Choose to pay the uninsured price or another place.`, { seguro: true }); }
     const P0 = precioSalud(it, cl, seg, true), P1 = precioSalud(it, cl, seg, false);
     const frase = (es: boolean) => { const N = precioSinSeguro(it, es); return `${N.l}${N.s ? ` · ${N.s}` : ""}`; }; // la que queda si sigue sin seguro
     const dur = Math.max(15, s.dur);

@@ -1,6 +1,7 @@
 -- Doctores · DO-2 (S9, IF): las licencias que son del NEGOCIO, no de una persona. Una farmacia, un laboratorio o una agencia no tenían dónde poner la suya: en Salud solo se
 -- podían cargar las de cada profesional.
---   · license_kinds.holder: de quién es la licencia: «persona», «negocio» o «ambos» (las demás categorías, como hasta hoy). La de farmacia vale para los dos.
+--   · license_kinds.holder: de quién es la licencia: «persona», «negocio» o «ambos» (las demás categorías, como hasta hoy). La de farmacia y la de dietista valen para los
+--     dos: el permiso de los servicios de nutrición lo cumple la del negocio, y quien atiende lleva además la suya.
 --   · Siete clases de Pennsylvania y sus reglas (license_rules, 0532): lo que pide permiso en el catálogo de Doctores sale solo con la suya verificada en PA; en un estado sin
 --     regla no sale nada, hasta que el equipo la ponga en Super Admin › Permisos por estado.
 -- Fuentes (23 dic 2026): Departamento de Salud de PA (cuidado en casa, salud en casa, laboratorios), Departamento de Envejecimiento (centros de día), registro de EMS y la búsqueda
@@ -9,7 +10,7 @@
 begin;
 set local lock_timeout = '5s';
 alter table license_kinds add column if not exists holder text not null default 'ambos' check (holder in ('persona', 'negocio', 'ambos'));
-update license_kinds set holder = 'persona' where category_id = 'NEG-SALUD' and key <> 'rph' and holder = 'ambos';
+update license_kinds set holder = 'persona' where category_id = 'NEG-SALUD' and key not in ('rph', 'ldn') and holder = 'ambos';
 insert into license_kinds (key, category_id, title, can, cannot, issuer, registry_site, registry_url, number_label, sort, holder) values
   ('pa_doh_cuidado_casa', 'NEG-SALUD', '{"es": "Agencia de cuidado en casa", "en": "Home care agency"}', '{"es": "Ayuda no médica en la casa del paciente.", "en": "Non-medical help in the patient''s home."}', null, '{"es": "Departamento de Salud de PA", "en": "PA Department of Health"}', 'pa.gov/health', 'https://www.pa.gov/agencies/health/facilities/out-patient-healthcare-facilities/home-care', 'Lic. #', 40, 'negocio'),
   ('pa_doh_salud_casa', 'NEG-SALUD', '{"es": "Agencia de salud en casa", "en": "Home health agency"}', '{"es": "Enfermería y terapia en la casa del paciente.", "en": "Nursing and therapy in the patient''s home."}', null, '{"es": "Departamento de Salud de PA", "en": "PA Department of Health"}', 'pa.gov/health', 'https://www.pa.gov/agencies/health/facilities/out-patient-healthcare-facilities/home-health', 'Lic. #', 41, 'negocio'),

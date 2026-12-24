@@ -4345,11 +4345,11 @@
    "servicios": [
     {
      "key": "consulta_inicial_sin_costo",
-     "es": "Consulta inicial sin costo",
-     "en": "Free initial consultation",
+     "es": "Consulta inicial de ortodoncia",
+     "en": "Initial orthodontic consultation",
      "desc": {
-      "es": "Primera revisión con el ortodoncista para ver tu caso y explicarte las opciones, sin costo para ti.",
-      "en": "First visit with the orthodontist to review your case and explain your options at no cost to you."
+      "es": "Primera revisión con el ortodoncista para ver tu caso y explicarte las opciones.",
+      "en": "First visit with the orthodontist to review your case and explain your options."
      },
      "kind": "cons",
      "dur": 30,
@@ -6023,11 +6023,11 @@
     },
     {
      "key": "ajuste_de_lentes_sin_costo",
-     "es": "Ajuste de lentes sin costo",
-     "en": "Free glasses adjustment",
+     "es": "Ajuste de lentes",
+     "en": "Glasses adjustment",
      "desc": {
-      "es": "Ajuste de la montura a tu cara para que no resbale ni apriete, sin costo para ti.",
-      "en": "Frame adjustment to your face so it does not slip or pinch, at no cost to you."
+      "es": "Ajuste de la montura a tu cara para que no resbale ni apriete.",
+      "en": "Frame adjustment to your face so it does not slip or pinch."
      },
      "kind": "walk",
      "dur": null,
@@ -6206,11 +6206,11 @@
    "servicios": [
     {
      "key": "prueba_de_audicion_sin_costo",
-     "es": "Prueba de audición sin costo",
-     "en": "Free hearing test",
+     "es": "Prueba de audición",
+     "en": "Hearing test",
      "desc": {
-      "es": "Prueba para ver cómo oyes, con la explicación de los resultados en la misma visita, sin costo para ti.",
-      "en": "Test to see how you hear, with the results explained at the same visit, at no cost to you."
+      "es": "Prueba para ver cómo oyes, con la explicación de los resultados en la misma visita.",
+      "en": "Test to see how you hear, with the results explained at the same visit."
      },
      "kind": "cons",
      "dur": 45,
@@ -15481,8 +15481,8 @@
    "servicios": [
     {
      "key": "evaluacion_del_hogar_sin_costo",
-     "es": "Evaluación del hogar sin costo",
-     "en": "Free home assessment",
+     "es": "Evaluación del hogar",
+     "en": "Home assessment",
      "desc": {
       "es": "Visita a tu casa para conocer lo que necesitas y explicarte cómo es el cuidado.",
       "en": "Visit to your home to learn what you need and explain how the care works."
@@ -16091,8 +16091,8 @@
    "servicios": [
     {
      "key": "evaluacion_del_hogar_sin_costo",
-     "es": "Evaluación del hogar sin costo",
-     "en": "Free home assessment",
+     "es": "Evaluación del hogar",
+     "en": "Home assessment",
      "desc": {
       "es": "Visita a tu casa para conocer lo que necesitas y explicarte cómo es el cuidado.",
       "en": "Visit to your home to learn what you need and explain how the care works."

@@ -62,10 +62,10 @@ export async function saludGuardar(negocio: string, p: SaludIn): Promise<Res> {
     await c.query(
       `insert into health_settings (business_id, insurers, uninsured, cash_cents, langs, tele, new_patients, walk_wait_min, walk_wait_at, sliding, no_id, interp, updated_by, updated_at)
        values ($1, $2, $3, $4, $5, $6, $7, $8, case when $9 then now() end, $10, $11, $12, $13, now())
-       on conflict (business_id) do update set insurers = excluded.insurers, uninsured = excluded.uninsured, cash_cents = excluded.cash_cents, langs = excluded.langs, tele = excluded.tele,
+       on conflict (business_id) do update set insurers = excluded.insurers || array(select k from unnest(health_settings.insurers) k where k <> all (excluded.insurers) and exists (select 1 from insurers i where i.state = $14 and i.key = k and i.hidden)), uninsured = excluded.uninsured, cash_cents = excluded.cash_cents, langs = excluded.langs, tele = excluded.tele,
          new_patients = excluded.new_patients, walk_wait_min = excluded.walk_wait_min, walk_wait_at = case when $9 then now() else health_settings.walk_wait_at end,
          sliding = excluded.sliding, no_id = excluded.no_id, interp = excluded.interp, updated_by = excluded.updated_by, updated_at = now()`,
-      [a.negocio.id, h.ins, h.sin, h.cash, h.langs, h.tele, h.nuevos, h.wait, espera, h.escala, h.sinid, h.interp, a.yo.id]);
+      [a.negocio.id, h.ins, h.sin, h.cash, h.langs, h.tele, h.nuevos, h.wait, espera, h.escala, h.sinid, h.interp, a.yo.id, h.st]); // un seguro que el equipo ocultó no se pierde al guardar: vuelve si se muestra otra vez
     // La página y la tarjeta de Buscar leen lo mismo: seguros, precio sin seguro y espera (derivados, no se editan aparte).
     const pubs = ["medicaid", "medicare", "chip"].filter((k) => h.ins.includes(k)), NM: Record<string, string> = { medicaid: "Medicaid", medicare: "Medicare", chip: "CHIP" };
     const lst = (L: string[], y: string) => (L.length > 1 ? `${L.slice(0, -1).join(", ")}${y}${L[L.length - 1]}` : L[0] ?? "");
