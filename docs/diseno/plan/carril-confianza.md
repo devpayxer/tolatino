@@ -149,5 +149,18 @@ Thumbtack (la licencia se comprueba en el registro del estado y el sello sale co
 - **Ciudad y estado:** la fecha se compara en la ciudad de la licencia. `permiso_vigente` conserva sus condiciones de estado y regla; solo cambia la de la fecha, y su guardián se endurece a la vez.
 - **Semillas:** las que ponen fecha ponen también `checked_at` (la base lo exige).
 
+## 9 · El aviso fijo del 911 y el 988 por WhatsApp y SMS (1230)
+Decisión que llevó la coordinadora (24 dic), reversible. **Con quién se compara.** WhatsApp Business (mensaje de bienvenida: al primer escrito, y otra vez tras 14 días sin escribir) y Zocdoc (el
+aviso «si es una emergencia, llama al 911» va siempre, igual para todos). Se toma: una vez por racha y el mismo texto para todos. No se toma: el nombre del negocio, que puede decir la especialidad.
+
+| Regla | Prueba |
+|---|---|
+| Doctores, abogados e inmigración y Profesionales: el primer escrito a cada negocio lo recibe, por los dos canales; los demás, no | sí |
+| no se lee lo que dice: ni para mandarlo ni para el idioma (el de la cuenta; sin cuenta, los dos) | sí |
+| otra vez tras `compa_aviso_fijo_dias` (30) sin escribir; si escribe seguido, no | sí |
+| nunca tras STOP, al negocio o a To'Latino, por ninguno de los dos canales | sí |
+| dos a la vez: uno; lo que no salió lo recibe el siguiente escrito | sí |
+| el texto se edita en Notificaciones › Plantillas, con motivo y auditoría, y nunca sin los dos números | sí |
+
 ## Costo
 Unos dos días y ~8 % de los tokens de la semana, con 3 a 5 ayudantes.

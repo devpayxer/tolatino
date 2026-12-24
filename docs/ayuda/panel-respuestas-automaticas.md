@@ -65,6 +65,7 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia:
 | Tu negocio es de otro servicio de Profesionales (impuestos, seguros, notaría…) | El Compa no contesta solo, ni en el chat ni por WhatsApp o SMS, y no se puede encender. Con Pro sí puedes tocar **Sugerir respuesta con El Compa**: lees el borrador y lo mandas tú. |
 | Las tenías encendidas y tu negocio es de uno de esos tres casos | Dejan de contestar solas. No tienes que hacer nada; tus clientes reciben tu respuesta fija, si la tienes. |
 | Un cliente abre el chat con un negocio de esos tres casos | Arriba ve siempre «Emergencia: 911. Crisis emocional: 988.». Sale igual para todos: nadie lee el mensaje para mostrarla. |
+| Una persona te escribe por primera vez a tu número conectado de WhatsApp o SMS, y eres de esos tres casos | Recibe un aviso automático de To'Latino: que contestas en tu horario, el 911 y el 988. Es igual para todos y nadie lee su mensaje para mandarlo. Se repite si pasa 30 días sin escribirte. Si respondió STOP, no le llega. No tienes que encender nada. |
 | Eres del equipo sin la parte Mensajes | No ves ni cambias las respuestas automáticas ni Sugerir respuesta. |
 
 ## Preguntas frecuentes
@@ -140,6 +141,7 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia:
 | Your business offers another Professionals service (taxes, insurance, notary…) | El Compa does not reply on its own, in the chat or on WhatsApp or SMS, and it cannot be turned on. With Pro you can still tap **Suggest a reply with El Compa**: you read the draft and send it yourself. |
 | You had them on and your business is one of those three cases | They stop replying on their own. You do not have to do anything; your customers get your fixed reply, if you have it. |
 | A customer opens the chat with a business in one of those three cases | At the top they always see «Emergency: 911. Emotional crisis: 988.». It shows the same for everyone: nobody reads the message to show it. |
+| Someone writes for the first time to your connected WhatsApp or SMS number, and you are one of those three cases | They get an automatic notice from To'Latino: that you reply during your hours, 911 and 988. It is the same for everyone and nobody reads their message to send it. It repeats if they go 30 days without writing to you. If they replied STOP, they do not get it. You do not have to turn anything on. |
 | You are on the team without the Messages part | You do not see or change the auto-replies or Suggest a reply. |
 
 ### FAQ

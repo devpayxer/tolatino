@@ -743,6 +743,7 @@
   {"id":"ADM-ACCIONES-NOTIF.e2-e21dd45acedf","es":"Es el mismo texto.","en":"It's the same text.","max_len":40,"locked":false,"n":1,"donde":["app/admin/acciones-notif.ts"]},
   {"id":"ADM-ACCIONES-NOTIF.e2-e3bad061a28b","es":"El texto es muy corto.","en":"The text is too short.","max_len":40,"locked":false,"n":1,"donde":["app/admin/acciones-notif.ts"]},
   {"id":"ADM-ACCIONES-NOTIF.e2-ef6ddd5276b3","es":"Ese cambio no existe.","en":"That change does not exist.","max_len":50,"locked":false,"n":1,"donde":["app/admin/acciones-notif.ts"]},
+  {"id":"ADM-ACCIONES-NOTIF.e2-f03bfcf961bf","es":"Este texto tiene que llevar el 911 y el 988.","en":"This text must include 911 and 988.","max_len":44,"locked":true,"n":1,"donde":["app/admin/acciones-notif.ts"]},
   {"id":"ADM-ACCIONES-NOTIF.e2-fcc5fddce2c8","es":"Guardado. Los avisos nuevos salen así.","en":"Saved. New notices go out like this.","max_len":60,"locked":false,"n":1,"donde":["app/admin/acciones-notif.ts"]},
   {"id":"ADM-ACCIONES-PEDIDOS-EQUIPO.e2-62e53a47ebeb","es":"Tu rol no cancela pedidos aceptados.","en":"Your role does not cancel accepted orders.","max_len":70,"locked":false,"n":1,"donde":["app/admin/acciones-pedidos-equipo.ts"]},
   {"id":"ADM-ACCIONES-PERMISOS.e2-0d127234e176","es":"Regla agregada. Vale desde ahora.","en":"Rule added. It applies from now on.","max_len":60,"locked":false,"n":1,"donde":["app/admin/acciones-permisos.ts"]},

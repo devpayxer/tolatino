@@ -80,8 +80,9 @@ export function plano(t: string, canal: Canal): string {
 }
 
 /* Soy una IA (§4): en WhatsApp y SMS, lo que escribe El Compa se presenta entero la primera vez de una conversación (nada suyo a ese teléfono en
-   24 h) y después empieza por «El Compa, IA:». Nunca lo de una persona del equipo («soporte») ni las confirmaciones de STOP y START. */
-const DE_PERSONA_O_BAJA = ["baja", "alta", "soporte"];
+   24 h) y después empieza por «El Compa, IA:». Nunca lo de una persona del equipo («soporte»), las confirmaciones de STOP y START ni el aviso fijo
+   del 911 y el 988 («aviso»): ninguno lo escribe El Compa. */
+const DE_PERSONA_O_BAJA = ["baja", "alta", "soporte", "aviso"];
 const YA_SE_PRESENTA = /\bSoy El Compa\b|\bI'm El Compa\b|El Compa, (el asistente de IA|the AI assistant)/;
 export const MARCA_IA = {
   presentacion: { es: "Soy El Compa, el asistente de IA de To'Latino.", en: "I'm El Compa, To'Latino's AI assistant." },
@@ -121,12 +122,12 @@ export async function contarRechazo(proveedor: string, motivo: "firma" | "hora" 
 }
 
 /* 2 · La salida: TODO lo que El Compa manda por un canal pasa por aquí. Decide si sale y lo anota (aunque no salga). */
-type Salir = { inboundId: string | null; n: Numero; tel: string; hash: string; userId?: string | null; convId?: number | null; ciudad: string; kind: "respuesta" | "enlace" | "fija" | "baja" | "alta" | "ayuda" | "limite" | "auto" | "soporte";
+type Salir = { inboundId: string | null; n: Numero; tel: string; hash: string; userId?: string | null; convId?: number | null; ciudad: string; kind: "respuesta" | "enlace" | "fija" | "baja" | "alta" | "ayuda" | "limite" | "auto" | "soporte" | "aviso";
   texto: string; guardar?: string; respuestaDe?: Date | null; lang?: Lang };
 export async function enviar(o: Salir): Promise<string> {
   const canal = o.n.channel, negocio = o.n.business_id;
   const primera = !DE_PERSONA_O_BAJA.includes(o.kind) && !(await db().query(
-    `select 1 from compa_outbound where to_hash = $1 and channel = $2 and number_id = $3::bigint and kind not in ('baja', 'alta', 'soporte') and status in ('pendiente', 'simulado', 'enviado', 'entregado')
+    `select 1 from compa_outbound where to_hash = $1 and channel = $2 and number_id = $3::bigint and kind not in ('baja', 'alta', 'soporte', 'aviso') and status in ('pendiente', 'simulado', 'enviado', 'entregado')
         and created_at > now() - interval '24 hours' limit 1`, [o.hash, canal, o.n.id])).rowCount;
   // La marca se pone antes de tapar y de recortar.
   const lang = o.lang ?? idiomaDe(o.texto, "es"), marca = (s: string) => conMarcaIA(s, o.kind, primera, lang);
@@ -224,7 +225,12 @@ async function turnoCanal(e: Fila): Promise<{ result: string; userId?: string | 
   // 9l · El tope GLOBAL de remitentes por minuto (una inundación de números falsos, L1120): pasado el tope, a ese número no se le contesta en ese minuto
   // (ni pasa por El Compa) y el equipo recibe una alerta (una cada 10 minutos). STOP ya se respetó arriba.
   if (await sobreElTope(e.id, e.from_hash)) return { result: "tope_global" };
-  if (k === "help") { await enviar({ ...base, kind: "ayuda", texto: LINEAS_CANAL.ayuda(`${BASE()}/ayuda/el-compa-por-whatsapp-y-sms`)[lang0] }); return { result: "ayuda" }; }
+  if (k === "help") { await enviar({ ...base, kind: "ayuda", texto: LINEAS_CANAL.ayuda(`${BASE()}/ayuda/el-compa-por-whatsapp-y-sms`)[lang0] });
+    if (negocio && (await frenoMensajes(negocio))) await avisoFijo(e, n, tel);    // quien escribe «ayuda» de primero también recibe el 911 y el 988
+    return { result: "ayuda" }; }
+
+  // ── Donde El Compa no contesta solo (Doctores, abogados, Profesionales): un aviso fijo y nada más. Va ANTES de mirar el texto: aquí no se lee ──
+  if (negocio && (await frenoMensajes(negocio))) return { result: await avisoFijo(e, n, tel) };
 
   // ── Crisis (lib/compa/crisis.ts): pasa por encima de los límites y del apagado de El Compa (no de STOP ni de un canal apagado); cada vez ──
   const crisis = esCrisisCompa(texto);
@@ -286,6 +292,28 @@ async function turnoVecino(e: Fila, n: Numero, tel: string, texto: string, lang0
   // Lo que se guarda en la salida no lleva el token del enlace (vive solo en el mensaje).
   await enviar({ ...b2, convId, kind: enlace ? "enlace" : "respuesta", texto: t, guardar: enlace ? t.replace(enlace, `${BASE()}/compa/e/[enlace]`) : t });
   return { result: enlace ? "enlace" : r.persona ? "persona" : "respuesta", userId: u.id, conv: convId };
+}
+
+/* 24 dic · El aviso fijo del 911 y el 988 (1230; guardián avisoFijoCanales). Al primer escrito de una persona a un negocio donde El Compa no contesta solo,
+   y otra vez si pasó compa_aviso_fijo_dias sin escribirle. No depende de lo que escribió: ni para mandarlo, ni para elegir el idioma (el de su cuenta, si
+   ese teléfono es de una; si no, los dos). No nombra al negocio: su nombre puede decir la especialidad. Si uno no salió (canal apagado, de noche y tarde),
+   lo manda el siguiente escrito. Con dos a la vez lo manda el primero; si ese
+   se quedó atascado, a los 10 minutos ya no se le espera. */
+export async function avisoFijo(e: Pick<Fila, "id" | "from_hash" | "received_at">, n: Numero, tel: string): Promise<"fija" | "auto_nada"> {
+  const r = (await db().query<{ toca: boolean; t: Bi; lang: Lang | null }>(
+    `with v as (select id, received_at, estado, kind, lag(received_at) over (order by id) as antes from compa_inbound where from_hash = $1 and business_id = $2 and id <= $3::bigint),
+          ini as (select max(id) as id, max(received_at) as at from v where antes is null or antes < received_at - make_interval(days => $4::int))
+     select b.status = 'active'
+            and not exists (select 1 from compa_canal_consent s where s.phone_hash = $1 and s.action = 'stop' and (s.business_id is null or s.business_id = $2)
+                  and not exists (select 1 from compa_canal_consent a where a.phone_hash = $1 and a.action = 'start' and a.channel = s.channel and a.business_id is not distinct from s.business_id and a.id > s.id))
+            and not exists (select 1 from compa_outbound o where o.to_hash = $1 and o.business_id = $2 and o.kind = 'aviso' and o.status in ('pendiente', 'simulado', 'enviado', 'entregado') and o.created_at >= ini.at)
+            and not exists (select 1 from v where v.id >= ini.id and v.id < $3::bigint and v.kind in ('text', 'media', 'other') and v.estado in ('recibido', 'procesando') and v.received_at > now() - interval '10 minutes') as toca,
+            (select body from notif_templates where key = 'canal_aviso_fijo') as t,
+            (select case when count(*) = 1 then min(u.lang) end from users u where u.phone = $5 and u.phone_verified_at is not null and cuenta_estado(u.status, u.status_until) in ('active', 'muted')) as lang
+       from businesses b, ini where b.id = $2`, [e.from_hash, n.business_id, e.id, await valor("compa_aviso_fijo_dias"), tel])).rows[0];
+  if (!r?.toca || !r.t) return "auto_nada";
+  await enviar({ inboundId: e.id, n, tel, hash: e.from_hash, ciudad: n.city_id, kind: "aviso", texto: r.lang ? r.t[r.lang === "en" ? "en" : "es"] : `${r.t.es} ${r.t.en}`, respuestaDe: e.received_at, lang: r.lang ?? "es" });
+  return "fija";
 }
 
 /* El número de un negocio: sus respuestas automáticas (7f) por ese canal, a quien sea, sin datos de ninguna cuenta. */

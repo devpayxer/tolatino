@@ -28,6 +28,8 @@ export async function plantillaEditar(key: string, lang: "es" | "en", texto: str
     if (t === p.body[lang]) return { ok: false as const, mensaje: E2("Es el mismo texto.", "It's the same text.") };
     // 9l · El código para entrar: el texto se edita, pero sin {codigo} el SMS no serviría.
     if (String(key) === "cuenta_codigo" && !t.includes("{codigo}")) return { ok: false as const, mensaje: E2("El texto del código para entrar tiene que llevar {codigo}.", "The sign-in code text must include {codigo}.") };
+    // 24 dic · El aviso fijo por WhatsApp y SMS: el texto se edita, pero nunca sin los dos números (también lo exige la base, 1230).
+    if (String(key) === "canal_aviso_fijo" && !(/\b911\b/.test(t) && /\b988\b/.test(t))) return { ok: false as const, mensaje: E2("Este texto tiene que llevar el 911 y el 988.", "This text must include 911 and 988.") };
     const col = p.plazo ? "body_plazo" : "body";
     await c.query(`update notif_templates set ${col} = jsonb_set(${col}, array[$2], to_jsonb($3::text)), edited_by = $4, updated_at = now() where key = $1`, [String(key), lang, t, s.id]);
     await auditar(c, { actor: s.id, action: "notificaciones.plantilla", targetKind: "notif_template", targetId: String(key), before: { [lang]: p.body[lang] }, after: { [lang]: t }, reason: m });

@@ -26,7 +26,7 @@ const casos = [
   [G, K, '  if (hoy > lim && !crisis) {', '  if (hoy > lim) {', 'después de STOP y antes del límite'],
   [G, K, 'if (!(await canalEncendido(canal)) || (!crisis && ', 'if ((!crisis && ', 'un canal apagado sigue apagado'],
   [G, K, 'corta: { es: "El Compa, IA:"', 'corta: { es: ""', 'sale sin «El Compa, IA:»'],
-  [G, K, 'const DE_PERSONA_O_BAJA = ["baja", "alta", "soporte"];', 'const DE_PERSONA_O_BAJA = ["baja", "alta"];', 'persona o STOP/START'],
+  [G, K, 'const DE_PERSONA_O_BAJA = ["baja", "alta", "soporte", "aviso"];', 'const DE_PERSONA_O_BAJA = ["baja", "alta"];', 'persona o STOP/START'],
   [G, K, 'YA_SE_PRESENTA.test(texto)) return texto;', 'false) return texto;', 'repite la marca'],
   [G, K, 'o = { ...o, texto: marca(o.texto), ...(o.guardar === undefined ? {} : { guardar: marca(o.guardar) }) };', '', 'antes de recortar'],
   [G, P, '"ASISTENTE AUTOMÁTICO", "AUTOMATIC ASSISTANT"', '"SIN IA", "NO AI"', 'asistente automático'],
