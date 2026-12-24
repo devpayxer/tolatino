@@ -143,10 +143,17 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
   if (iE < 0 || iU < iE || !pc.includes("if (!m) return no(") || !pc.includes('action: "catalogo.sub.plantilla_control"') || !pc.includes("reason: m }")) falla(G, AS, 0, "cambiar el control de un sugerido pide cat:encender, motivo y auditoría");
   // (4) Las reglas por estado y el control de una subcategoría entera: un solo archivo las escribe, y por una sola puerta (cat:encender, motivo, auditoría); el licor nunca entra aquí.
   const PERM = "apps/web/app/admin/acciones-permisos.ts", ap4 = existsSync(PERM) ? u(sinComent(PERM)) : "", puerta = ap4.slice(ap4.indexOf("async function hacer("), ap4.indexOf("export async function reglaAgregar("));
-  const iP4 = puerta.indexOf('if (!s || !s.puede("cat", "editar") || !s.puede("cat", "encender")) return no('), iM4 = puerta.indexOf("if (!m) return no("), iT4 = puerta.indexOf("await tx((c) => fn(c, s, E2, m))");
+  const iP4 = puerta.indexOf('if (!s || !s.puede("cat", "editar") || !s.puede("cat", "encender")) return no('), iM4 = puerta.indexOf("if (!m) return no("), iT4 = puerta.indexOf("await tx((c) => fn(c, s, E2, m, n))");
   if (iP4 < 0 || iM4 < iP4 || iT4 < iM4 || [...ap4.matchAll(/export async function \w+\([^)]*\)[^{]*\{ return hacer\(motivo, /g)].length !== [...ap4.matchAll(/export async function /g)].length || [...ap4.matchAll(/await auditar\(c, /g)].length < 3 || (ap4.match(/reason: m \}/g) ?? []).length < 3)
     falla(G, PERM, 0, "las reglas por estado y el control de una subcategoría se cambian con cat:encender, motivo y auditoría, por la misma puerta");
   if (!ap4.includes('x !== "licor" && Object.hasOwn(PERMISO_ETIQ, x)') || !ap4.includes("if (!k || k.alcohol) return") || !ap4.includes("if (e && e !== scope) return")) falla(G, PERM, 0, "una regla nueva es de una licencia que existe, que no es de licor y de ese estado");
+  // GN · Encender juntos los sugeridos de un permiso: solo los de ESE permiso y ESA categoría (nunca los de abogado), los que la pantalla enseñaba, con su categoría encendida, una regla viva y sin saltarse edad ni forma de cobrar.
+  const ge = ap4.slice(ap4.indexOf("export async function grupoEstado("), ap4.indexOf("export async function subControl("));
+  for (const [x, que] of [["where subcategory_id = any($1::text[]) and control = 'permiso' and license_need = $2 and status = $3 order by id for update", "solo los de ese permiso"], ["if (encender && k.on !== true) return", "con su categoría encendida"],
+    ["if (encender && !(await c.query(`select 1 from license_rules where license_class = $1 and status = 'on' limit 1 for share`, [clase])).rowCount) return", "con una regla viva"], ["if (T.length !== vistos) return", "los que la pantalla enseñaba"],
+    ["return !x.edad && !!p && (x.mod === \"svc\" ? p.kinds.includes(x.k) : modulos.includes(x.mod));", "sin saltarse edad ni forma de cobrar"], ["where id = any($1::bigint[])`, [van, ", "escribe solo los que pasaron"]])
+    if (ge.split(x).length !== 2) falla(G, PERM, 0, `encender juntos los sugeridos de un permiso: ${que}`);
+  if ((ap4.match(/update service_templates\b/g) ?? []).length !== 1) falla(G, PERM, 0, "encender juntos los sugeridos de un permiso: escribe solo los que pasaron");
   // Quién enseña o cambia el control en crudo (también apagado): la ficha del Catálogo, Permisos por estado y su acción. Los demás, por la vista.
   const CRUDO = ["apps/web/lib/admin-catalogo.ts", "apps/web/lib/admin-permisos.ts", PERM];
   const todos = []; (function rec(d) { for (const e of readdirSync(d, { withFileTypes: true })) { const f = `${d}/${e.name}`; if (e.isDirectory()) rec(f); else if (/\.tsx?$/.test(f)) todos.push(f); } })("apps/web/app");
