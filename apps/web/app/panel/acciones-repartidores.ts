@@ -4,7 +4,7 @@ import type { PoolClient } from "pg";
 import { tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { asignarRepartidor, invitarRepartidor, quitarRepartidor } from "@/lib/repartidor";
-import { usd } from "@/lib/dinero-comun";
+import { leerDinero, usd, type CambioPrecio } from "@/lib/dinero-comun";
 import type { PasePanel } from "@/lib/repartidor-pase-comun";
 import type { Res } from "./acciones";
 
@@ -127,15 +127,16 @@ export async function repPasarVer(id: string, numero: string): Promise<PasePanel
 /* W2 (LAUNCH «Proponer términos al repartidor fijo desde el panel») · El negocio propone el turno, el pago por entrega ($0 a $100) y cada cuánto a UNO de sus
    repartidores (invitado o activo); el servidor (lib/repartidor-terminos.ts › proponerTerminos) mira que sea de SU negocio y que los números valgan. Lo acordado
    no se edita: proponer es una fila nueva que reemplaza la propuesta sin respuesta. El pago llega en dólares (texto) y aquí se pasa a centavos exacto. */
-export async function repProponer(id: string, rid: string, turno: string, pago: string, periodo: string): Promise<Res> {
+export async function repProponer(id: string, rid: string, turno: string, pago: string, periodo: string, confirmado: CambioPrecio[] | null = null): Promise<Res & { confirma?: CambioPrecio[] }> {
   const a = await entrar(id, "dlv");
   if (!a) return SIN_ACCESO;
-  const m = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(String(pago ?? "").trim());
-  if (!m) return no("El pago por entrega va de $0 a $100.", "Pay per delivery goes from $0 to $100.");
-  const cents = Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0") || 0);
+  if (!String(pago ?? "").trim()) return no("El pago por entrega va de $0 a $100.", "Pay per delivery goes from $0 to $100.");
+  const n = leerDinero(pago);
+  if (!n.ok) return no(n.msg.es, n.msg.en);
+  const cents = n.v;
   const { proponerTerminos } = await import("@/lib/repartidor-terminos");
-  const r = await proponerTerminos(a.negocio.id, a.yo.id, String(rid ?? ""), { turno: String(turno ?? ""), pagoCents: cents, periodo: periodo as "weekly" });
-  if (!r.ok) return { ok: false, mensaje: r.msg };
+  const r = await proponerTerminos(a.negocio.id, a.yo.id, String(rid ?? ""), { turno: String(turno ?? ""), pagoCents: cents, periodo: periodo as "weekly", confirmado: confirmado ?? null });
+  if (!r.ok) return { ok: false, mensaje: r.msg, confirma: r.confirma };
   await tx((c) => auditar(c, a, "repartidor.proponer_terminos", { repartidor: String(rid), pago: usd(cents), periodo }));
   return { ok: true };
 }

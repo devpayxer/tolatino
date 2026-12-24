@@ -33,7 +33,7 @@ _Pantallas: Super Admin › **Contenido › Auto-moderación** (`/admin/contenid
 1. **Contenido › Auto-moderación** (el bloque «Fotos públicas · revisión automática (4 capas)»):
    - Cada capa tiene su **interruptor** y **Cambiar valores** (umbrales de duda y rechazo, tiempo límite, reintentos, reportes, edad de
      las cuentas que reportan, fotos y días de la confianza, límite de cuentas nuevas). Cada cambio pide motivo y queda en la auditoría.
-   - **El tope al mes** de la capa 2 se cambia en **capa 2 › Cambiar valores**, en **centavos** (1000 = $10). En $0 la capa 2 no se llama.
+   - **El tope al mes** de la capa 2 se cambia en **capa 2 › Cambiar valores**, en **dólares** (10 o 10.50). En $0 la capa 2 no se llama.
    - Arriba de las cifras ves el **gasto del mes** contra el tope y las **llamadas**. Al tope, las dudosas quedan retenidas con «Pedir
      revisión» y se ven en Colas › Apelaciones.
    - Más abajo: las cifras de **hoy** y de **los últimos 7 días** por capa (publicadas · retenidas · rechazadas · ocultas) y **cinco
@@ -106,7 +106,7 @@ _Pantallas: Super Admin › **Contenido › Auto-moderación** (`/admin/contenid
 1. **Content › Auto-moderation** (the “Public photos · automatic review (4 layers)” block):
    - Each layer has its **switch** and **Change values** (doubt and reject thresholds, time limit, retries, reports, age of reporting
      accounts, photos and days of trust, new account limit). Every change asks for a reason and goes into the audit log.
-   - **The monthly cap** of layer 2 is changed in **layer 2 › Change values**, in **cents** (1000 = $10). At $0 layer 2 is not called.
+   - **The monthly cap** of layer 2 is changed in **layer 2 › Change values**, in **dollars** (10 or 10.50). At $0 layer 2 is not called.
    - Above the numbers you see **this month's spend** against the cap and the **calls**. At the cap, doubtful photos are held with “Ask
      for a review” and show up in Queues › Appeals.
    - Further down: the numbers for **today** and **the last 7 days** by layer (published · held · rejected · hidden) and **five photos

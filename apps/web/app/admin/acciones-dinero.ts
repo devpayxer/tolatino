@@ -61,7 +61,7 @@ export async function pagosPausar(negocio: string, pausar: boolean, motivo: stri
         before: { pagos: pausar && !a.otra ? "activos" : "en pausa" }, after: { pagos: pausar || a.otra ? "en pausa" : "activos", ...(F && q ? F.loQueFaltaba(q.debe) : {}) }, reason: m });
       return { hecho: true };
     });
-    if (r.err) return { ok: false, mensaje: r.err, confirma: r.confirma };
+    if (r.err) return { ok: false, mensaje: r.err, segunda: r.segunda };
     hecho = r.hecho;
     if (!hecho) return { ok: true, mensaje: E2("Ya estaba así.", "It was already like that.") };
   }
@@ -100,7 +100,7 @@ export async function pausaTraspasoQuitar(negocio: string, motivo: string, igual
     await auditar(c, { actor: s.id, action: "negocio.pagos.reanudar", targetKind: "business", targetId: id, city: b.city, before: { pagos: "en pausa", causa: "cambio de dueño" }, after: { pagos: q.length ? "en pausa" : "activos", ...F.loQueFaltaba(p.debe) }, reason: m });
     return { otras: q };
   });
-  if (r.err) return { ok: false, mensaje: r.err, confirma: r.confirma };
+  if (r.err) return { ok: false, mensaje: r.err, segunda: r.segunda };
   const otras = r.otras;
   if (!otras) return { ok: true, mensaje: E2("Esa pausa ya no estaba.", "That pause was already gone.") };
   const igual = await (await import("@/lib/pagos-banco")).aplicarPausaEnStripe(id);

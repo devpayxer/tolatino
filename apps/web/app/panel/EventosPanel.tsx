@@ -32,6 +32,7 @@ import { uuid } from "@/lib/uuid";
 import { especialesValidos, MAX_ESPECIALES } from "@/lib/eventos-especiales";
 import type { PatEvtPanel } from "@/lib/patrocinio-evento";
 import { patEvtBloques } from "./PatrocinioEvento";
+import { leerDinero, leerEntero, malEscrito, noSiMal, numeroDe, tecleo, type Leido, cajaCantidad, cajaDinero, LIM_NUM, textoDeCentavos, type LimitesNumero } from "@/lib/dinero-comun";
 
 export type EvtData = {
   lista: FilaPanelEvt[]; masPasados?: boolean; formatos: FormatoEvt[]; generos: { key: string; label: Bi }[]; org: { verificado: boolean; bloqueado: string | null };
@@ -54,8 +55,6 @@ export type EvtData = {
 type FormEvt = BorradorEvt & { enviar: boolean };
 const MES_L: Bi[] = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"].map((es, i) => ({ es, en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][i]! }));
 const usd = (c: number) => String(Math.round(c) / 100).replace(/\.0+$/, "");
-const centavos = (v: string) => { const n = Number(String(v).replace(/[^\d.]/g, "")); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
-const N = (v: string, max: number) => Math.max(0, Math.min(max, Number(String(v).replace(/\D/g, "")) || 0));
 const RUTA_APELAR = (id: string) => `/cuenta/moderacion?k=event&id=${id}`;
 
 const fmtDe = (c: Ctx, k: FormatoKey | string) => c.evt!.formatos.find((f) => f.key === k) ?? c.evt!.formatos.find((f) => f.ofrece !== false) ?? c.evt!.formatos[0]!;
@@ -219,6 +218,7 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
     { k: E2(`COMISIÓN TO'LATINO ${feeL} POR BOLETO`, `TO'LATINO FEE ${feeL} PER TICKET`), v: `−${dinero(k.comision)}` },
     { k: E2(`TE LLEGA · A TU BANCO CON EL PAGO DEL ${diaSemana(X.cfg.bancoDia, true).toUpperCase()} DE LA SEMANA SIGUIENTE AL EVENTO`, `YOU GET · TO YOUR BANK WITH THE ${diaSemana(X.cfg.bancoDia, false).toUpperCase()} PAYOUT OF THE WEEK AFTER THE EVENT`), v: dinero(k.neto), fg: "var(--tl-open-text)" }] });
   // Códigos de descuento.
+  const leeUsos = (t: unknown) => leerEntero(t, { min: 1, max: 10000 }), leeDesc = (t: unknown) => (Fc.d.kind === "pct" ? leerEntero(t, { min: 1, max: 100 }) : leerDinero(t, LIM_NUM.boletoVenta));
   const Fc = c.form<{ code: string; kind: "pct" | "amount"; value: string; usos: string }>(`det:evcod:${e.id}`, { code: "", kind: "pct", value: "10", usos: "20" });
   out.push({ type: "group", k: E2("CÓDIGOS DE DESCUENTO", "DISCOUNT CODES") });
   out.push({ type: "note", tone: "info", icon: "info", t: E2("El descuento sale de lo tuyo: baja el precio del boleto, no la comisión de To'Latino.", "The discount comes out of your share: it lowers the ticket price, not To'Latino's fee.") });
@@ -226,9 +226,10 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
     chev: false, tgOn: x.on, onTg: () => c.run(() => evtCodigoCambiar(c.d.id, x.id, !x.on), x.on ? E2("Código apagado.", "Code off.") : E2("Código encendido.", "Code on.")) })) });
   out.push({ type: "field", k: E2("CÓDIGO", "CODE"), val: Fc.d.code, onChange: (v) => Fc.set({ code: v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16) }), ph: E2("Ej. AMIGOS10", "e.g. FRIENDS10") });
   out.push({ type: "chips", items: [{ l: E2("Porcentaje", "Percent"), v: Fc.d.kind === "pct" ? "selected" : "filter", onClick: () => Fc.set({ kind: "pct", value: "10" }) }, { l: E2("Monto fijo", "Fixed amount"), v: Fc.d.kind === "amount" ? "selected" : "filter", onClick: () => Fc.set({ kind: "amount", value: "5" }) }] });
-  out.push({ type: "field", k: Fc.d.kind === "pct" ? E2("DESCUENTO · %", "DISCOUNT · %") : E2("DESCUENTO · $", "DISCOUNT · $"), val: Fc.d.value, onChange: (v) => Fc.set({ value: v.replace(/[^\d.]/g, "").slice(0, 6) }) });
-  out.push({ type: "field", k: E2("USOS", "USES"), val: Fc.d.usos, onChange: (v) => Fc.set({ usos: v.replace(/\D/g, "").slice(0, 5) }) });
-  out.push({ type: "acts", items: [{ l: E2("Crear código", "Create code"), icon: "plus", v: "primary", onClick: () => c.run(() => evtCodigoCrear(c.d.id, e.id, { code: Fc.d.code, kind: Fc.d.kind, value: Fc.d.kind === "pct" ? N(Fc.d.value, 100) : centavos(Fc.d.value), usos: N(Fc.d.usos, 10000) }), E2("Código creado.", "Code created."), () => Fc.set({ code: "" })) }] } as Bloque);
+  out.push(Fc.d.kind === "pct" ? cajaCantidad(E2, { k: E2("DESCUENTO · %", "DISCOUNT · %"), val: Fc.d.value, decimales: 0, min: 1, max: 100, suf: "%", onChange: (value) => Fc.set({ value }) })
+    : cajaDinero(E2, { k: E2("DESCUENTO · $", "DISCOUNT · $"), val: Fc.d.value, cero: false, ...LIM_NUM.boletoVenta, onChange: (value) => Fc.set({ value }) }));
+  out.push(cajaCantidad(E2, { k: E2("USOS", "USES"), val: Fc.d.usos, decimales: 0, min: 1, max: 10000, onChange: (usos) => Fc.set({ usos }) }));
+  out.push({ type: "acts", items: [{ l: E2("Crear código", "Create code"), icon: "plus", v: "primary", onClick: () => c.run(() => noSiMal([Fc.d.value, leeDesc], [Fc.d.usos, leeUsos]) ?? evtCodigoCrear(c.d.id, e.id, { code: Fc.d.code, kind: Fc.d.kind, value: numeroDe(Fc.d.value, leeDesc, 0), usos: numeroDe(Fc.d.usos, leeUsos, 0) }), E2("Código creado.", "Code created."), () => Fc.set({ code: "" })) }] } as Bloque);
   // Compradores (nombre + inicial; nunca teléfono ni correo).
   // 6d · «Devolver» (total o por boleto, 100 %; pide la parte de Cobros): se cargan los boletos de la orden y se confirma lo que vuelve.
   const puedeDev = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("pay");
@@ -351,6 +352,14 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
   const delA = (k: "boletos" | "mesas" | "extras" | "lu" | "antes", i: number) => set({ [k]: (d[k] as unknown[]).filter((_, j) => j !== i) } as Partial<FormEvt>);
   const txt = (k: string, val: string, onChange: (v: string) => void, max: number, o: { ph?: string; area?: boolean; rows?: number; help?: string; pre?: string; suf?: string; im?: string } = {}): Bloque =>
     ({ type: "field", k, val, onChange: (v) => onChange(v.slice(0, max)), max, count: o.pre || o.suf || o.im ? undefined : `${val.length}/${max}`, ph: o.ph, area: o.area, rows: o.rows, help: o.help, pre: o.pre, suf: o.suf, im: o.im });
+  // El evento guarda centavos y enteros, no lo escrito: mientras se teclea, el texto queda aparte tal cual. Mal escrito = NaN: la caja dice por qué y no se guarda.
+  const escritos = (c.ui.evTx ?? {}) as Record<string, { t: string; n: number }>;
+  const numC = (id: string, k: string, n: number, poner: (n: number) => void, o: { dinero: boolean; lim: LimitesNumero; cero: boolean; help?: string }): Bloque => {
+    const lee = (t: unknown) => (o.dinero ? leerDinero : leerEntero)(t, { ...o.lim, cero: o.cero });
+    const key = `${Fm.key}:${id}`, e = escritos[key], val = e && Object.is(e.n, n) ? e.t : o.dinero ? textoDeCentavos(n) : Number.isFinite(n) ? String(n) : "";
+    const b = { k, val, help: o.help, ...o.lim, cero: o.cero, onChange: (t: string) => { const x = numeroDe(t, lee); c.setUi({ evTx: { ...escritos, [key]: { t, n: x } } }); poner(x); } };
+    return o.dinero ? cajaDinero(E2, b) : cajaCantidad(E2, { ...b, decimales: 0 });
+  };
   const hstp = (t: string, v: number, setV: (x: number) => void, min: number, max: number): Bloque =>
     ({ type: "step", t, v: `${hora(v)}${v >= 1440 ? E2(" · día siguiente", " · next day") : ""}`, onM: () => setV(Math.max(min, v - 30)), onP: () => setV(Math.min(max, v + 30)) });
   const tog = (icon: string, t: string, s: string, on: boolean, f: () => void): Bloque => ({ type: "rows", items: [{ icon, t, s, tgOn: on, onTg: f }] });
@@ -434,8 +443,8 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
       { type: "group", k: `${bi(F.f.tk1, es).toUpperCase()} ${i + 1}`, link: d.boletos.length > 1 ? E2("Quitar", "Remove") : undefined, onLink: () => delA("boletos", i) },
       txt(E2("NOMBRE", "NAME"), t.n.es, (v) => upA("boletos", i, { n: { ...t.n, es: v } }), LIM.boletoN, { ph: `${E2("Ej. ", "e.g. ")}${bi(F.f.tk0, es)}` }),
       txt(E2("QUÉ INCLUYE · OPCIONAL", "WHAT IT INCLUDES · OPTIONAL"), t.s.es, (v) => upA("boletos", i, { s: { ...t.s, es: v } }), LIM.boletoS, { ph: F.dark ? E2("Ej. Antes de las 11 PM", "e.g. Before 11 PM") : E2("Ej. Incluye almuerzo", "e.g. Lunch included") }),
-      txt(E2("PRECIO · CARGOS INCLUIDOS", "PRICE · FEES INCLUDED"), usd(t.p), (v) => upA("boletos", i, { p: Math.min(50000, centavos(v)) }), 7, { pre: "$", im: "decimal", help: E2("Lo que paga el cliente: el precio que ve es el que paga. Hasta $500 por boleto.", "What the client pays: the price they see is what they pay. Up to $500 per ticket.") }),
-      txt(E2("CUÁNTOS", "HOW MANY"), String(t.cap), (v) => upA("boletos", i, { cap: N(v, 5000) }), 4, { im: "numeric" }),
+      numC(`${t.id}:p`, E2("PRECIO · CARGOS INCLUIDOS", "PRICE · FEES INCLUDED"), t.p, (p) => upA("boletos", i, { p }), { dinero: true, lim: LIM_NUM.boleto, cero: true, help: E2("Lo que paga el cliente: el precio que ve es el que paga. Hasta $500 por boleto.", "What the client pays: the price they see is what they pay. Up to $500 per ticket.") }),
+      numC(`${t.id}:cap`, E2("CUÁNTOS", "HOW MANY"), t.cap, (cap) => upA("boletos", i, { cap }), { dinero: false, lim: LIM_NUM.boletos, cero: true }),
       valePara(c, Fm, i, (X.ventas?.tipos.find((z) => e0 && z.n === t.n.es)?.vendidos ?? 0) > 0)));
     { const pp = d.maxP, cus = pp > 0 && ![2, 4, 6].includes(pp);
       out.push({ type: "chips", k: E2("MÁXIMO POR PERSONA", "MAX PER PERSON"), help: pp ? E2(`NADIE COMPRA MÁS DE ${pp} EN UNA ORDEN`, `NO ONE BUYS MORE THAN ${pp} IN ONE ORDER`) : E2("CADA UNO COMPRA LOS QUE QUIERA", "EACH PERSON BUYS AS MANY AS THEY WANT"),
@@ -453,8 +462,8 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
         { type: "group", k: `${E2("MESA ", "TABLE ")}${i + 1}`, link: E2("Quitar", "Remove"), onLink: () => delA("mesas", i) },
         txt(E2("ZONA", "AREA"), m.z.es, (v) => upA("mesas", i, { z: { ...m.z, es: v } }), LIM.mesaZ, { ph: E2("Ej. Mesa VIP · Balcón", "e.g. VIP table · Balcony") }),
         { type: "step", t: E2("Personas", "People"), s: E2("Incluye sus entradas.", "Includes their entry."), v: String(m.seats), onM: () => upA("mesas", i, { seats: Math.max(2, m.seats - 1) }), onP: () => upA("mesas", i, { seats: Math.min(20, m.seats + 1) }) },
-        txt(E2("CONSUMO MÍNIMO", "MINIMUM SPEND"), usd(m.min), (v) => { const x = Math.min(300000, centavos(v)); upA("mesas", i, { min: x, dep: Math.min(m.dep, x) }); }, 7, { pre: "$", im: "decimal" }),
-        txt(E2("DEPÓSITO AL RESERVAR", "DEPOSIT TO BOOK"), usd(m.dep), (v) => upA("mesas", i, { dep: Math.min(centavos(v), m.min, 300000) }), 7, { pre: "$", im: "decimal", help: E2("Se descuenta del consumo esa noche.", "Deducted from the spend that night.") }),
+        numC(`${m.id ?? i}:min`, E2("CONSUMO MÍNIMO", "MINIMUM SPEND"), m.min, (x) => upA("mesas", i, { min: x }), { dinero: true, lim: LIM_NUM.mesaMin, cero: false }),
+        numC(`${m.id ?? i}:dep`, E2("DEPÓSITO AL RESERVAR", "DEPOSIT TO BOOK"), m.dep, (dep) => upA("mesas", i, { dep }), { dinero: true, lim: { ...LIM_NUM.mesaDep, max: m.min >= LIM_NUM.mesaDep.min * 100 ? m.min / 100 : LIM_NUM.mesaDep.max }, cero: false, help: E2("Se descuenta del consumo esa noche.", "Deducted from the spend that night.") }),
         { type: "step", t: E2("Cuántas", "How many"), v: String(m.cap), onM: () => upA("mesas", i, { cap: Math.max(1, m.cap - 1) }), onP: () => upA("mesas", i, { cap: Math.min(60, m.cap + 1) }) }));
     }
     if (F.f.adds) {
@@ -464,7 +473,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
         { type: "group", k: `EXTRA ${i + 1}`, link: E2("Quitar", "Remove"), onLink: () => delA("extras", i) },
         txt(E2("NOMBRE", "NAME"), a.n.es, (v) => upA("extras", i, { n: { ...a.n, es: v } }), LIM.extraN, { ph: F.f.mesas ? E2("Ej. Detalle de cumpleaños", "e.g. Birthday setup") : d.fmt === "clase" ? E2("Ej. Materiales", "e.g. Materials") : E2("Ej. Delantal", "e.g. Apron") }),
         { type: "chips", k: E2("QUÉ ES", "WHAT IT IS"), items: EXTRA_KINDS.map((k) => ({ l: bi(EXTRA_KIND_L[k], es), v: a.kind === k ? "selected" : "filter", onClick: () => upA("extras", i, { kind: k }) })) },
-        txt(E2("PRECIO", "PRICE"), usd(a.p), (v) => upA("extras", i, { p: Math.min(100000, centavos(v)) }), 7, { pre: "$", im: "decimal" }));
+        numC(`${a.id ?? i}:p`, E2("PRECIO", "PRICE"), a.p, (p) => upA("extras", i, { p }), { dinero: true, lim: LIM_NUM.extraEvt, cero: false }));
         if (esAlcohol(a)) out.push({ type: "note", tone: "danger", icon: "ban", t: E2("Este extra no se puede guardar: To’Latino no vende alcohol, botellas ni hookah.", "This extra cannot be saved: To’Latino does not sell alcohol, bottles or hookah.") });
         if (F.f.mesas) out.push(tog("drink", E2("Solo con mesa", "Table only"), E2("Se pide junto a una mesa.", "Ordered together with a table."), a.mesa, () => upA("extras", i, { mesa: !a.mesa }))); });
     }
@@ -514,11 +523,13 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
     d.enviar, () => set({ enviar: !d.enviar })));
   const enviar = puedeEnviar && d.enviar, falta = faltaEvt(d, F, { enviar: enviar || vivo }), alcohol = d.extras.some(esAlcohol);
   if (falta.length && (Fm.dirty || !e0)) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${falta.map((m) => m.es).join(" · ")}.`, `To save, add: ${falta.map((m) => m.en).join(" · ")}.`) });
+  const numMal = [...d.boletos.flatMap((t) => [t.p, t.cap]), ...d.mesas.flatMap((m) => [m.min, m.dep, m.dep > m.min ? NaN : 0]), ...d.extras.map((a) => a.p)].some((n) => !Number.isFinite(n));
+  if (numMal) out.push({ type: "note", tone: "warn", t: E2("Hay un número sin escribir o mal escrito: corrígelo para guardar.", "There is a number missing or written wrong: fix it to save.") });
   let nuevoId: string | null = null;
   const ed: Editor = {
-    F: Fm as Form<any>, always: !e0, valid: !falta.length && !alcohol && espBien && !(enviar && X.org.bloqueado),
+    F: Fm as Form<any>, always: !e0, valid: !falta.length && !numMal && !alcohol && espBien && !(enviar && X.org.bloqueado),
     l: e0 && !puedeEnviar ? E2("Guardar", "Save") : enviar ? (X.org.verificado ? E2("Publicar evento", "Publish event") : E2("Enviar a revisión", "Send for review")) : E2("Guardar borrador", "Save draft"),
-    apply: (x: FormEvt) => { const { enviar: en, ...dd } = x; return evtGuardar(biz.id, e0 ? e0.id : null, { ...dd, esp: dd.esp.filter((y) => y.t.es.trim() || y.t.en.trim()) }, puedeEnviar && en); },
+    apply: (x: FormEvt, ok) => { const { enviar: en, ...dd } = x; return evtGuardar(biz.id, e0 ? e0.id : null, { ...dd, esp: dd.esp.filter((y) => y.t.es.trim() || y.t.en.trim()) }, puedeEnviar && en, ok); },
     toast: (r: { id?: string; envio?: string }) => { nuevoId = r.id ?? null; return ENVIO[r.envio ?? "guardado"] ? E2(...ENVIO[r.envio ?? "guardado"]!(X.cfg.revisionH)) : undefined; },
     onDone: () => { if (nuevoId) c.det(`evt:${nuevoId}`); },
   };
