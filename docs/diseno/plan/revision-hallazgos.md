@@ -1102,7 +1102,7 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 
 | Fallo | Qué es | Dueño | Commit | Subida | Visto arreglado |
 |---|---|---|---|---|---|
-| COM-19 | Un precio con coma se guarda por cien | Super Admin | — | Paquete 6 | No |
+| COM-19 | Un precio con coma se guarda por cien | Super Admin | 129e7e7ca | Paquete 6 | No |
 | COM-20 | Pedido sin contestar: al cliente no se le avisa | Comida 2 | a3c8d753e | Paquete 6 | No |
 | BEL-1 | El recordatorio dice «mañana» para una cita de hoy | Servicios | — | — | No |
 | BEL-2 | La cita sale con otra persona | Servicios | — | — | No |
@@ -1110,11 +1110,11 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | BEL-4 | A domicilio, la cita no pide la dirección | Servicios | — | — | No |
 | BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | — | — | No |
 | BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | — | — | No |
-| BEL-7 | El alta con la categoría apagada pierde los servicios | Por confirmar: Servicios o Alta | — | — | No |
+| BEL-7 | El alta con la categoría apagada pierde los servicios | Por confirmar: Niños y Deporte | — | — | No |
 | HGR-3 | La visita sin cargo aceptada no se puede reservar | Auto y Hogar; en planes, Hogar 2 | — | — | No |
 | HGR-1, 2, 34, 35, 36, 37 y 41 | Dinero, en privado | Repartidos por la coordinación | — | — | No |
-| AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | — | — | No |
-| AUT-2 | Depósito «25.00» guardado como $250 | Super Admin | — | — | No |
+| AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | 129e7e7ca | — | No |
+| AUT-2 | Depósito «25.00» guardado como $250 | Super Admin | 129e7e7ca | — | No |
 | AUT-3 | El botón principal rechaza todo el estimado | Auto y Hogar | — | — | No |
 | AUT-33 | «No se ha cobrado nada» con el depósito cobrado | Auto y Hogar | — | — | No |
 | AUT-34 | Tras «No había nadie», textos de una visita hecha | Auto y Hogar | — | — | No |
@@ -1159,3 +1159,17 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 **Cancelar cuesta lo que se vio (S-62), arreglado en citas y en evento privado:** con la hoja abierta en «es gratis», venció el plazo; al tocar «Sí, cancelar» no se canceló nada, la hoja enseñó el costo nuevo y volvió a preguntar. Aceptado, el depósito se queda y lo dicen la pantalla y los avisos (C-4836, $50; EP-4104, $214.12). El evento privado a tiempo, en inglés y computadora, devuelve los $214.12 y lo dice.
 
 **Precio del salón al pasar de sillas a empleados, arreglado:** su prueba de pantalla, 42 comprobaciones en ES y EN, pasa en esta copia.
+
+### FIE-1 · Si vence el plazo con la hoja abierta, cancelar una fiesta se queda sin salida hasta recargar · se nota
+
+Dónde: `/fiesta/F-…` › Cancelar la fecha, teléfono ES y computadora EN. Pasos: 1) la hoja dice «es gratis»; 2) vence el plazo; 3) «Sí, cancelar». Se ve: no cancela, y eso está bien, pero la hoja se cierra, el error sale arriba, fuera de la vista en el teléfono, y al abrirla otra vez sigue diciendo «es gratis». Debería enseñar el costo nuevo y volver a preguntar, como en citas. Código: `apps/web/app/(app)/fiesta/[num]/FiestaEstado.tsx:30`.
+
+**Comprobación:** visto en F-5103 y F-5106, dos veces en cada una; confirmado en el código.
+
+### FIE-2 · Un negocio de fiestas sin Cobros dice «No pide» depósito y, al lado, que se retiene · se nota
+
+Dónde: ficha de `dj-el-cibaeno`, teléfono ES y computadora EN. Código: textos fijos en `apps/web/app/(app)/n/[id]/Fiesta.tsx:247`, `:249`, `:250` y `:254`.
+
+**Comprobación:** visto dos veces; confirmado en el código. Misma clase que AUT-43.
+
+De Fiestas FI-1a pasa lo demás que se miró: la política antes de la tarjeta, cancelar a tiempo, arrepentirse, cancelar tarde y conservar la política de lo ya pedido (F-5101 a F-5106). No se probaron el día de la fiesta ni lo que hace el equipo.
