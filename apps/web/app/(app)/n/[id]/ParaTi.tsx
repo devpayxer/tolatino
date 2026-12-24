@@ -26,7 +26,7 @@ export function ParaTi({ item, estado, trade, es }: { item: string; estado: stri
       : c.baja === false ? E2("En este estado tu carro a cambio no baja el impuesto.", "In this state your trade-in does not lower the tax.") : E2("No sabemos si en este estado tu carro a cambio baja el impuesto: aquí no lo baja.", "We do not know if your trade-in lowers the tax in this state: here it does not.")),
     c.cambio > 0 && E2("El valor de tu carro es el que pusiste; el dealer lo confirma por escrito al verlo.", "Your car’s value is the one you entered; the dealer confirms it in writing after seeing it."),
     c.placas == null && E2("Placas y título van aparte.", "Tags and title are separate."),
-    !c.casa && E2("Tu condado o tu ciudad pueden sumar impuesto.", "Your county or city may add tax."),
+    c.tasaBp > 0 && (c.casa ? E2("Es el impuesto de donde está el dealer: si vives en otro condado o ciudad, puede ser otro.", "This is the tax where the dealer is: if you live in another county or city, it may differ.") : E2("Tu condado o tu ciudad pueden sumar impuesto.", "Your county or city may add tax.")),
     !c.casa && c.fuente && c.fecha && E2(`Impuesto del estado: ${c.fuente}, ${dia(c.fecha)}.`, `State tax: ${c.fuente}, ${dia(c.fecha)}.`),
     E2("Es un estimado: el precio del anuncio no cambia.", "This is an estimate: the listing’s price does not change."),
   ].filter(Boolean).join(" ");

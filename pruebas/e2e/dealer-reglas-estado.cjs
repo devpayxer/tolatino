@@ -41,6 +41,8 @@ const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
     igual([d1.ok, d1.puerta ?? null, d2.ok], [true, null, true], 'se guardan, y sin total'); igual(await est(d1.id), ['hidden', true, 0], 'en borrador');
     noOk(await A.autosEstado(B, d1.id, 'lot'), 'no se puede poner en el lote'); let cb = ''; try { await db.query(`update vehicle_listings set status = 'lot' where item_id = $1::bigint`, [d1.id]); } catch (e) { cb = e.code; } igual(cb, '23514', 'la base tampoco deja');
     ok((await A.autosGuardar(B, d1.id, carro(2014, { price: 1000000 }))).ok, 'se corrige y sigue en borrador'); igual(await est(d1.id), ['hidden', true, 0], 'igual que antes');
+    ok((await A.autosEstado(B, d1.id, 'hidden')).ok, 'el dealer lo oculta a mano'); igual(await est(d1.id), ['hidden', false, 0], 'y deja de esperar');
+    noOk(await A.autosEstado(B, d1.id, 'lot'), 'pide que salga: todavía no'); igual(await est(d1.id), ['hidden', true, 0], 'pero vuelve a esperar');
     ok((await A.autosEstado(B, d2.id, 'sold')).ok, 'uno se vende antes');
     await R.avisarReglasDealer(); const av0 = await q1(`select body as b, href as h from notifications where user_id = $1::uuid and ref_kind = 'dealer_regla_revisar' and ref_id = $2`, [jefe, `${ST}:tax:${CIU}`]); ok(/Dealer Sin Regla/.test(av0?.b ?? ''), 'el equipo se entera de que falta');
     await db.query(`insert into tax_rules (city_id, category_id, parts_bp, labor_bp) select $1, 'NEG-DEALER', 400, 0 where not exists (select 1 from tax_rules where city_id = $1 and category_id = 'NEG-DEALER')`, [CIU]);

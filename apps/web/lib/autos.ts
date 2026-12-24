@@ -343,15 +343,19 @@ export async function cambiarEstadoCarro(c: PoolClient, negocio: string, itemId:
   if (!["lot", "pending", "sold", "hidden"].includes(st)) return err("Elige el estado.", "Pick the status.");
   await candadoCuentas(c, negocio);
   await cerrarAnuncio(c, negocio, itemId); // S-40 · el artículo primero: quien pide una prueba ahora mismo espera
-  const x = (await c.query<{ status: EstadoCarro; vin: string | null }>(
-    `select v.status, v.vin from vehicle_listings v join items i on i.id = v.item_id where v.item_id = $1::bigint and v.business_id = $2 and i.removed_at is null for update of v`, [itemId, negocio])).rows[0];
+  const x = (await c.query<{ status: EstadoCarro; vin: string | null; espera: boolean }>(
+    `select v.status, v.vin, v.waits_tax as espera from vehicle_listings v join items i on i.id = v.item_id where v.item_id = $1::bigint and v.business_id = $2 and i.removed_at is null for update of v`, [itemId, negocio])).rows[0];
   if (!x) return err("Ese vehículo ya no está.", "That vehicle is gone.");
-  if (x.status === st) return { ok: true };
+  if (x.status === st && !x.espera) return { ok: true };
   if (visibleCarro(st) && !visibleCarro(x.status)) { const t = await topeFree(c, negocio, itemId); if (t) return t; }
   if (x.status === "sold" && x.vin && (await c.query(`select 1 from vehicle_listings where business_id = $1 and vin = $2 and status <> 'sold' and item_id <> $3::bigint`, [negocio, x.vin, itemId])).rowCount)
     return err("Ese VIN ya está en tu inventario.", "That VIN is already in your inventory.");
   await asegurarFila(c, negocio, null);
-  if (visibleCarro(st) && (await herramientaAutos(negocio, c))?.taxBp == null) return err("Falta el impuesto de tu ciudad: To’Latino lo revisa y este carro sale solo.", "Your city’s tax is missing: To’Latino will check it and this car will show by itself.");
+  if (visibleCarro(st) && (await herramientaAutos(negocio, c))?.taxBp == null) {
+    // Pedir que salga, sin impuesto todavía, es pedir que espere: sale solo cuando llegue. Ocultarlo a mano lo saca de la espera (abajo).
+    await c.query(`update vehicle_listings set waits_tax = true, updated_at = now() where item_id = $1::bigint and status = 'hidden'`, [itemId]);
+    return err("Falta el impuesto de tu ciudad: To’Latino lo revisa y este carro sale solo.", "Your city’s tax is missing: To’Latino will check it and this car will show by itself.");
+  }
   await c.query(`update vehicle_listings set status = $2, waits_tax = false, status_at = now(), updated_at = now() where item_id = $1::bigint`, [itemId, st]);
   // 4ie · Vendido u oculto: las pruebas de manejo vivas de ese carro se cancelan sin culpa en esta misma transacción (el aviso sale después).
   if (st === "sold" || st === "hidden") await retirarAnuncio(c, negocio, itemId, st === "sold" ? "sold" : "hidden");

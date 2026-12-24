@@ -23,7 +23,7 @@ const casos = [
   [A, ':${x.reglas ?? "-"}`', '`'],
   [A, 'puerta.otd, espera ? { off: true } : plan, year)', 'puerta.otd, plan, year)'],
   [A, "set status = 'hidden', waits_tax = true", 'set waits_tax = false'],
-  [A, 'if (visibleCarro(st) && (await herramientaAutos(negocio, c))?.taxBp == null) return', 'if (false) return'],
+  [A, 'if (visibleCarro(st) && (await herramientaAutos(negocio, c))?.taxBp == null) {', 'if (false) {'],
   ['packages/db/migrations/1052_carro_en_borrador_sin_impuesto.sql', "check (not waits_tax or status = 'hidden')", 'check (true)'],
   ['apps/web/lib/autos-para-ti-comun.ts', 'casa ? propia : !r ? null :', 'casa || !r ? propia :'],
   ['apps/web/lib/autos-para-ti-comun.ts', ' || cambio > c.precio) return null', ') return null'],
