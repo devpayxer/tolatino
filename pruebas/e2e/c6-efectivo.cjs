@@ -69,7 +69,7 @@ const toca = (p, n) => p.getByRole('button', { name: n }).first().click();
     await j.goto(B + '/repartidor?t=ganancias'); await j.getByText(/propinas \$9\.50/).first().waitFor(); ok(true, 'Ganancias cuenta la misma propina');
     for (const [cual, ctx] of [['esc', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }], ['tel', { ...devices['iPhone 13'] }]]) {
       const d = await (await br.newContext(ctx)).newPage(); d.on('pageerror', (e) => err.push(e.message));
-      await entrar(d, '5705550133'); await d.goto(B + `/panel/${BIZ}/entrega`);
+      await F.q('delete from otp_codes where phone = $1', ['+15705550133']); await entrar(d, '5705550133'); await d.goto(B + `/panel/${BIZ}/entrega`);
       const t = d.getByText(/EFECTIVO DE HOY/).first(); await t.waitFor(); await t.scrollIntoViewIfNeeded(); const txt = await d.locator('body').innerText();
       ok(/Pedro Efectivo/.test(txt) && /sus propinas, \$9\.50, ya las tiene/.test(txt) && /\$78/.test(txt) && /FALTARON \$2/.test(txt), `el corte del negocio (${cual}): $78, propinas aparte y lo que faltó`);
       await d.screenshot({ path: OUT + `efectivo-5-corte-${cual}.png` });

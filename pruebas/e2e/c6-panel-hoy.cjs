@@ -18,7 +18,7 @@ const vis = (p, t) => p.getByText(t).locator('visible=true').first();
       const c = await br.newContext(movil ? devices['iPhone 13'] : { viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 });
       await c.addCookies([{ name: 'tl_lang', value: lang, url: U }]);
       const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message));
-      if (tel) { await p.goto(`${U}/entrar`); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); }
+      if (tel) { await p.goto(`${U}/entrar`); await F.q('delete from otp_codes where phone = $1', [`+1${tel}`]); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); }
       return p;
     };
     const t = await abre('5705550133', true), P = `${U}/panel/${BIZ}`;
