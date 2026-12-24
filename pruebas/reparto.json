@@ -355,6 +355,7 @@
    "tie0-devolver",
    "un-solo-numero",
    "vid001",
+   "visita-cambiar-hora",
    "visita-negocio-salidas"
   ],
   [
@@ -1683,6 +1684,7 @@
   "vid001": 14,
   "video-oculto": 60,
   "video-retenido": 60,
+  "visita-cambiar-hora": 60,
   "visita-cambiar": 60,
   "visita-minimo": 60,
   "visita-negocio-salidas": 60,

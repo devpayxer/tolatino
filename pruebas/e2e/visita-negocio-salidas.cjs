@@ -8,7 +8,7 @@ let n = 0;
 const ok = (x, m) => { n++; if (!x) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
 const TZ = `'America/New_York'`;
 (async () => {
-  const app = (f) => cargarApp(`apps/web/lib/${f}.ts`), V = app('visitas-inm'), { db, tx } = app('db');
+  const app = (f) => cargarApp(`apps/web/lib/${f}.ts`), V = app('visitas-inm'), { vistoDe } = app('visitas-inm-comun'), { db, tx } = app('db');
   const q = async (t, a = []) => (await db().query(t, a)).rows, q1 = async (t, a) => (await q(t, a))[0];
   const persona = async (nom) => (await q1(`insert into users (phone, first_name, phone_verified_at) values ($1, $2, now()) returning id::text`, ['+1' + telLibre(), nom])).id;
   const negocio = async (base) => {
@@ -40,7 +40,8 @@ const TZ = `'America/New_York'`;
   const lleno = async (g) => (await q1(`select seats_booked as n from class_groups where id = $1::bigint`, [g])).n;
   const bien = async (p, m) => { const r = await p; if (!r?.ok) throw new Error(`ASSERT ${m}: ${JSON.stringify(r)}`); await cuadra(m); return r; };
   const malo = async (p, re, m) => { const r = await p; ok(r?.ok === false && re.test(r.msg.es) && r.msg.en, `${m} («${r?.msg?.es}»)`); await cuadra(m); };
-  const pide = async (it, hora, b = I.id, extra = {}) => { const u = await persona('Rosa'), r = await V.pedirVisita(u, b, { item: it, hora, clave: randomUUID(), ...extra }, 'pruebas'); if (!r.ok) throw new Error('ASSERT pedir: ' + JSON.stringify(r)); return { u, num: r.numero, b }; };
+  const loQueVe = async (it, b = I.id) => { const x = (await V.bookingVisita(b, it, null)).item; return { item: it, que: x.que, visto: vistoDe(x.copia) }; }; // AUT-49 · se manda lo que la pantalla enseñaba
+  const pide = async (it, hora, b = I.id, extra = {}) => { const u = await persona('Rosa'), r = await V.pedirVisita(u, b, { ...(await loQueVe(it, b)), hora, clave: randomUUID(), ...extra }, 'pruebas'); if (!r.ok) throw new Error('ASSERT pedir: ' + JSON.stringify(r)); return { u, num: r.numero, b }; };
   const conf = async (it, hora, b = I.id, extra = {}) => { const v = await pide(it, hora, b, extra); await bien(V.responderVisita(b, v.num, 'confirmar', I.dueno), 'confirmar'); return v; };
   const est = async (v) => q1(`select o.id::text, o.status as st, o.cancel_reason as cxr, o.details->>'dia' as dia, (o.details->>'min')::int as min, o.details->>'group_id' as g, o.details->>'alt_group_id' as alt, o.scheduled_at::text as at, o.respond_by from operations o where number = $1`, [v.num]);
   const avisos = async (v, tpl) => (await q(`select n.body from notifications n where n.ref_id = $1 and n.tpl = $2`, [v.num, tpl])).map((x) => JSON.stringify(x.body));
@@ -64,7 +65,7 @@ const TZ = `'America/New_York'`;
   const vc = await V.visVista(v.u, v.num), vn = await V.visDetalle(I.id, v.num, I.dueno);
   ok(vc.estado === 'confirmed' && vc.alt?.min === 660 && vc.altHasta?.h && vc.min === 600 && vc.direccion, 'la persona ve la propuesta, su hora y la dirección'); ok(vn.alt?.min === 660 && vn.altHasta && vn.otraNo, 'el panel, igual');
   ok((await V.visPanel(I.id)).proximas.find((x) => x.numero === v.num)?.alt?.min === 660, 'y en la lista del panel');
-  await V.pedirVisita(await persona('Ana'), I.id, { item: c1, hora: B, clave: randomUUID() }, 'pruebas').then((r) => ok(!r.ok && r.hora, 'nadie más puede pedir la hora propuesta'));
+  await V.pedirVisita(await persona('Ana'), I.id, { ...(await loQueVe(c1)), hora: B, clave: randomUUID() }, 'pruebas').then((r) => ok(!r.ok && r.hora, 'nadie más puede pedir la hora propuesta'));
 
   console.log('2 · Aceptar, no aceptar, retirar');
   await malo(dice(v, true, await persona('Ajena')), /no existe/, 'otra persona no la contesta');
@@ -96,12 +97,12 @@ const TZ = `'America/New_York'`;
   v = await pide(c2, E1); ok((await V.horasVisNegocio(I.id, v.num)).map((h) => h.id).join() === E2, 'en una solicitud también hay horas que ofrecer');
   await bien(prop(v, E2), 'proponer en pendiente'); e = await est(v); ok(e.st === 'change_proposed' && await lleno(E1) === 0 && await lleno(E2) === 1 && (await avisos(v, 'vis_alt')).length === 1, 'hace lo de siempre: suelta la pedida y toma la propuesta');
   await malo(ret(v), /ya cambió/, 'ahí no se retira'); await malo(V.responderVisita(OTRO.id, v.num, 'nopuede', OTRO.dueno), /no existe/, 'otro negocio no la cierra'); await malo(V.responderVisita(I.id, v.num, 'confirmar', I.dueno), /ya cambió/, 'ni se confirma');
-  await bien(V.responderVisita(I.id, v.num, 'nopuede', I.dueno), 'no se puede'); ok((await est(v)).st === 'declined' && await lleno(E2) === 0 && await lleno(E1) === 0 && (await avisos(v, 'vis_no')).length === 1, '«No se puede» con la propuesta sin contestar: la cierra y suelta su cupo');
+  await bien(V.responderVisita(I.id, v.num, 'nopuede', I.dueno, undefined, 'dia'), 'no se puede'); ok((await est(v)).st === 'declined' && await lleno(E2) === 0 && await lleno(E1) === 0 && (await avisos(v, 'vis_no')).length === 1, '«No se puede» con la propuesta sin contestar: la cierra y suelta su cupo');
   await malo(dice(v, true), /ya cambió/, 'ya no se acepta');
   v = await pide(c2, E1); await bien(prop(v, E2), 'otra hora'); await bien(dice(v, true), 'aceptar'); ok((await est(v)).g === E2 && await lleno(E1) === 0 && await lleno(E2) === 1, 'aceptar en una solicitud');
-  await malo(V.responderVisita(I.id, v.num, 'nopuede', I.dueno), /ya cambió/, 'a una confirmada no se le dice «No se puede»');
+  await malo(V.responderVisita(I.id, v.num, 'nopuede', I.dueno, undefined, 'dia'), /ya cambió/, 'a una confirmada no se le dice «No se puede»');
   await bien(prop(v, E1), 'proponer'); await bien(V.cancelarVisita({ userId: v.u }, v.num), 'cancelar'); ok(await lleno(E1) === 0 && await lleno(E2) === 0, 'la persona cancela con una propuesta abierta: suelta los dos');
-  v = await conf(c2, E1); await bien(prop(v, E2), 'proponer'); await bien(V.cancelarVisita({ negocio: I.id, actorId: I.dueno }, v.num, 'Se dañó la puerta'), 'cancela el negocio'); ok(await lleno(E1) === 0 && await lleno(E2) === 0, 'y si cancela el negocio, también');
+  v = await conf(c2, E1); await bien(prop(v, E2), 'proponer'); await bien(V.cancelarVisita({ negocio: I.id, actorId: I.dueno }, v.num, 'dia'), 'cancela el negocio'); ok(await lleno(E1) === 0 && await lleno(E2) === 0, 'y si cancela el negocio, también');
   v = await pide(c2, E1); await bien(prop(v, E2), 'otra hora'); await bien(dice(v, false), 'no'); ok((await est(v)).cxr === 'alt_no' && await lleno(E2) === 0, 'no aceptar en una solicitud la cancela');
 
   console.log('5 · Anuncio en pausa, ayuda abierta y día cerrado');
@@ -127,11 +128,11 @@ const TZ = `'America/New_York'`;
   await carrera('aceptar y retirar: gana uno', 6, abierta, (x) => [() => dice(x, true), () => ret(x)], async (x, r) => { uno(r, 'aceptar y retirar'); if ((await est(x)).g !== (r[0].ok ? K2 : K1)) throw new Error('ASSERT hora'); await fin(x); return r[0].ok ? 'aceptó' : 'retiró'; });
   await carrera('aceptar dos veces: vale una', 4, abierta, (x) => [() => dice(x, true), () => dice(x, true)], async (x, r) => { uno(r, 'aceptar dos'); await fin(x); return 'una'; });
   await carrera('retirar dos veces: vale una', 4, abierta, (x) => [() => ret(x), () => ret(x)], async (x, r) => { uno(r, 'retirar dos'); await fin(x); return 'una'; });
-  await carrera('cancelar y aceptar: siempre queda cancelada', 6, abierta, (x, i) => [() => new Promise((z) => setTimeout(z, i * 12)).then(() => V.cancelarVisita({ negocio: I.id, actorId: I.dueno }, x.num, 'No se puede ese día')), () => dice(x, true)], async (x, r) => { if (!r[0].ok || (await est(x)).st !== 'cancelled' || await lleno(K1) + await lleno(K2)) throw new Error('ASSERT cancelar y aceptar ' + JSON.stringify(r)); return r[1].ok ? 'aceptó antes' : 'canceló antes'; });
+  await carrera('cancelar y aceptar: siempre queda cancelada', 6, abierta, (x, i) => [() => new Promise((z) => setTimeout(z, i * 12)).then(() => V.cancelarVisita({ negocio: I.id, actorId: I.dueno }, x.num, 'dia')), () => dice(x, true)], async (x, r) => { if (!r[0].ok || (await est(x)).st !== 'cancelled' || await lleno(K1) + await lleno(K2)) throw new Error('ASSERT cancelar y aceptar ' + JSON.stringify(r)); return r[1].ok ? 'aceptó antes' : 'canceló antes'; });
   await carrera('proponer dos veces: una sola abierta', 4, () => conf(c5, K1), (x) => [() => prop(x, K2), () => prop(x, K2)], async (x, r) => { uno(r, 'proponer dos'); await fin(x); return 'una'; });
-  await carrera('«No se puede» y aceptar en una solicitud: gana uno', 6, async () => { const x = await pide(c5, K1); await bien(prop(x, K2), 'otra'); return x; }, (x) => [() => V.responderVisita(I.id, x.num, 'nopuede', I.dueno), () => dice(x, true)], async (x, r) => { uno(r, 'no se puede y aceptar'); if (r[1].ok) await fin(x); else if (await lleno(K2)) throw new Error('ASSERT cupo'); return r[1].ok ? 'aceptó' : 'no se puede'; });
-  await carrera('la misma hora, propuesta a uno y pedida por otro: una sola', 4, async () => ({ x: await conf(c5, K1), u: await persona('Leo') }), ({ x, u }) => [() => prop(x, K2), () => V.pedirVisita(u, I.id, { item: c5, hora: K2, clave: randomUUID() }, 'pruebas')], async ({ x }, r) => {
-    uno(r, 'la misma hora'); if (r[1].ok) await bien(V.responderVisita(I.id, r[1].numero, 'nopuede', I.dueno), 'suelta'); await fin(x); return r[0].ok ? 'propuesta' : 'pedida'; });
+  await carrera('«No se puede» y aceptar en una solicitud: gana uno', 6, async () => { const x = await pide(c5, K1); await bien(prop(x, K2), 'otra'); return x; }, (x) => [() => V.responderVisita(I.id, x.num, 'nopuede', I.dueno, undefined, 'dia'), () => dice(x, true)], async (x, r) => { uno(r, 'no se puede y aceptar'); if (r[1].ok) await fin(x); else if (await lleno(K2)) throw new Error('ASSERT cupo'); return r[1].ok ? 'aceptó' : 'no se puede'; });
+  await carrera('la misma hora, propuesta a uno y pedida por otro: una sola', 4, async () => ({ x: await conf(c5, K1), u: await persona('Leo'), ve: await loQueVe(c5) }), ({ x, u, ve }) => [() => prop(x, K2), () => V.pedirVisita(u, I.id, { ...ve, hora: K2, clave: randomUUID() }, 'pruebas')], async ({ x }, r) => {
+    uno(r, 'la misma hora'); if (r[1].ok) await bien(V.responderVisita(I.id, r[1].numero, 'nopuede', I.dueno, undefined, 'dia'), 'suelta'); await fin(x); return r[0].ok ? 'propuesta' : 'pedida'; });
   await libre();
   // Dos visitas que se cruzan (cada una propone la hora de la otra), y el anuncio que se va al mismo tiempo.
   for (let i = 0; i < 4; i++) {

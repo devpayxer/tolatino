@@ -16,7 +16,7 @@ qué incluye (luz, agua, internet, amueblado) y si aceptan mascotas. **Ver una p
    postal) y el pie «Igualdad de oportunidad en la vivienda». En venta: el precio y la **cuota estimada** al mes con el enganche que dice
    (estimada, no es una oferta de préstamo).
 3. **Pedir visita:** día y hora libre → revisas y envías. Hoy pagas $0.
-4. **Tu visita:** PENDIENTE → CONFIRMADA → PASÓ, con Mensaje y Cancelar (gratis).
+4. **Tu visita:** PENDIENTE → CONFIRMADA → PASÓ, con Mensaje, Cambiar la hora y Cancelar (gratis).
 5. **Préstamos:** en la página del prestamista, «Pedir precalificación» = el día y la hora en que te llaman. Nadie puede garantizar la
    aprobación.
 
@@ -60,7 +60,7 @@ visit through the app.
    code) and the footer «Equal Housing Opportunity». For sale: the price and the **estimated monthly payment** with the down payment it states
    (estimated, not a loan offer).
 3. **Request a tour:** a free day and time → you review and send. Today you pay $0.
-4. **Your visit:** PENDING → CONFIRMED → HAPPENED, with Message and Cancel (free).
+4. **Your visit:** PENDING → CONFIRMED → HAPPENED, with Message, Change the time and Cancel (free).
 5. **Loans:** on the lender's page, «Get pre-qualified» = the day and time they call you. Nobody can guarantee approval.
 
 ### What happens in each case

@@ -20,6 +20,10 @@ const casos = [
   [D, 'l: x ? bi(QUE[noCircula(x) ? "lote" : "prueba"].pedir, es)', 'l: x ? E2("Prueba de manejo", "Test drive")'],
   [Z, ': it.gratis ? E2("Gratis", "Free") : E2("Pregunta el precio", "Ask for the price")', ': E2("Gratis", "Free")'],
   [P, '...(x.tel ? [{ l: E2("Llamar", "Call")', '...(false ? [{ l: E2("Llamar", "Call")'],
+  [V, 'if (!mismaHora || visto.estado !== o.status) return', 'if (!mismaHora) return'], // AUT-53 · una confirmada se suelta sin habérselo dicho
+  [V, 'if (!(await pasarCupo(c, g, grupoVivo(o)))) return tomada;', 'await soltar(c, grupoVivo(o)); if (!(await pasarCupo(c, g, []))) return tomada;'], // suelta la de antes sin tener la nueva
+  [V, 'if (visto != null && visto !== slotDe(', 'if (false && visto !== slotDe('], // el negocio confirma una hora que no vio
+  [P, '"confirmar", undefined, undefined, visto(x))', '"confirmar")'],
 ];
 let bien = 0, total = 0;
 for (const [f, a, b] of casos) {
