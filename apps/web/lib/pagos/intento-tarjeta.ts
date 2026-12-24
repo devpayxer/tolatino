@@ -53,9 +53,11 @@ export async function empezarIntento(x: Pago, llave: string, m: Mirar): Promise<
       where grp = $1 and user_id = $3::uuid and status in ('enviado', 'sin_respuesta', 'revisar') and (status = 'revisar' or base_idem <> $2 or amount_cents <> $4 or destination is distinct from $5 or created_at < now() - make_interval(hours => ${HORAS_LLAVE})) order by card_attempts.id`,
     [grp, x.idem, x.usuario!.id, x.centavos, x.destino ?? null])).rows;
   for (const o of abiertos) if (!(await resolver(o, x.usuario!.id, m))) return espera;
+  // La que ya respalda una compra no se toca: con `pago`, el grupo junta varias preguntas de la misma cita (dos «Algo más») y la primera ya tiene su cobro.
   // (4) Con otra tarjeta: lo que la anterior dejó retenido o verificándose se cancela antes. Quien llama tiene tomada la llave del envío: si hubiera compra, ya habría contestado con ella.
   const otras = (await db().query<{ id: string; pi: string | null; monto: number }>(
-    `select id::text, payment_intent as pi, amount_cents as monto from card_attempts where grp = $1 and user_id = $3::uuid and status in ('retenido', 'accion') and base_idem <> $2 order by card_attempts.id`, [grp, x.idem, x.usuario!.id])).rows;
+    `select id::text, payment_intent as pi, amount_cents as monto from card_attempts where grp = $1 and user_id = $3::uuid and status in ('retenido', 'accion') and base_idem <> $2
+        and not exists (select 1 from payments p where p.stripe_payment_intent = card_attempts.payment_intent) and not exists (select 1 from sponsorship_payments s where s.pi = card_attempts.payment_intent) order by card_attempts.id`, [grp, x.idem, x.usuario!.id])).rows;
   for (const o of otras) {
     const st = o.pi ? (await m.intento(o.pi))?.estado : null;
     if (!st || (st !== "canceled" && st !== "failed" && !(await m.soltar(o.pi!, { monto: o.monto, persona: x.usuario!.id })))) return espera;

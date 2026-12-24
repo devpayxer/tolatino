@@ -24,6 +24,7 @@ const casos = [
   [G, I, 'if (!st) return espera;', ''],
   [G, P, 'return (await C.soltarVerificacion(pi, k)).e', 'return (await C.soltarSuelta(pi, k)).e'],
   [G, I, "status in ('retenido', 'accion') and base_idem <> $2", "status in ('retenido') and base_idem <> $2"],
+  [G, I, "not exists (select 1 from payments p where p.stripe_payment_intent = card_attempts.payment_intent)", "true"], // el segundo «Algo más» quería soltar lo que ya respalda el primero
   [G, I, 'if (!st || (st !== "canceled" && st !== "failed" && !(await m.soltar(', 'if (st && (st !== "canceled" && st !== "failed" && !(await m.soltar('],
   [G, L + 'llave-servidor.ts', "status not in ('no', 'soltado') and position", "status in ('enviado') and position"],
   [G, L + 'llave-servidor.ts', '&& !(await conElBanco(c, persona, como.no))', ''],

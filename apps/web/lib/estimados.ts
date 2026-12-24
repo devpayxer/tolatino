@@ -83,6 +83,7 @@ function regla(o: Op): { base: number; credit: number } {
 /* ── Lo que se muestra (cliente, panel, admin) ── */
 export type LineaEst = { id: string; urg: "now" | "soon" | "later"; t: Bi; why: Bi; parts: { n: Bi; cents: number }[]; partsC: number; hrs: number; rate: number; lab: number; tax: number; tot: number; final: number | null; foto: string | null; fotoId: string | null; extra: boolean; dec: "ok" | "no" | null };
 export type Estimado = { v: number; st: "sent" | "answered" | "superseded"; rate: number; partsBp: number; base: number; credit: number; minimo: boolean; at: string; by: string | null; lineas: LineaEst[]; versiones: number };
+const MARCA: Record<string, string> = { visa: "Visa", mastercard: "Mastercard", mc: "Mastercard", amex: "Amex", discover: "Discover", disc: "Discover" };
 export type PagoCita = { kind: string; seq: number; st: string; retenido: number; cobrado: number; tarjeta: string | null };
 export type DineroCita = {
   tarjeta: boolean;          // el negocio cobra con tarjeta en la app (si no, todo se paga en el local)
@@ -168,7 +169,7 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: 
   const volvio = v?.volvio ?? 0, vuelve = v ? Math.max(volvio, (o.sobra ?? 0) + v.due - v.perdido) : !espera /* AUT-33 · con el estimado sin contestar no se sabe si sobra */ && oficio && ["pending", "change_proposed", "confirmed"].includes(o.status) ? Math.max(0, dep + cobrado - neto) : 0;
   const recibo = cerrada ? (await c.query<FilaRecibo>(RECIBOS_SQL, [[o.numero]])).rows[0]?.r ?? null : null;
   return { mas, dinero: { recibo, tarjeta, mostrador, mostradorComo: o.mostComo, mostradorSobra: Math.max(0, mostrador - Math.max(0, neto - dep - cobrado)), base: r.base, credito, aprobado, apTotal, apCredito, final: neto, rebaja, vuelve, volvio, dep, objetivo, retenido, cobrado, liberado, local, cierre,
-    pagos: P.map((p) => ({ kind: p.kind, seq: p.seq, st: p.st, retenido: p.held ?? p.amount, cobrado: ["captured", "partially_refunded", "refunded"].includes(p.st) ? p.amount : 0, tarjeta: p.l4 ? `${p.brand ?? ""} ·· ${p.l4}` : null })) } };
+    pagos: P.map((p) => ({ kind: p.kind, seq: p.seq, st: p.st, retenido: p.held ?? p.amount, cobrado: ["captured", "partially_refunded", "refunded"].includes(p.st) ? p.amount : 0, tarjeta: p.l4 ? `${MARCA[p.brand ?? ""] ?? p.brand ?? ""} ·· ${p.l4}` : null })) } };
 }
 
 /* ── Retener lo que falta (dentro del candado). Devuelve el pago creado o un error de tarjeta. ── */

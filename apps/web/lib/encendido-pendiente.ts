@@ -5,10 +5,6 @@ import { ENTORNO } from "./entorno";
 export type Pendiente = { archivo: string; dueno: string; categorias: readonly string[]; salidas: number };
 export const PENDIENTE: readonly Pendiente[] = [
   { archivo: "mercado", dueno: "Productos", categorias: ["NEG-MERC"], salidas: 6 },
-  { archivo: "apartados", dueno: "Productos", categorias: ["NEG-TIENDA"], salidas: 6 },
-  { archivo: "layaway", dueno: "Productos", categorias: ["NEG-TIENDA"], salidas: 1 },
-  { archivo: "encargos", dueno: "Productos", categorias: ["NEG-TIENDA"], salidas: 1 },
-  { archivo: "encargo-no-entregado", dueno: "Productos", categorias: ["NEG-TIENDA"], salidas: 1 },
   { archivo: "noche-reservas", dueno: "Noche", categorias: ["NEG-NOCHE"], salidas: 4 },
   { archivo: "fiestas-reservas", dueno: "Fiestas", categorias: ["NEG-FIESTA"], salidas: 5 },
   { archivo: "inscripciones", dueno: "Inscripciones", categorias: ["NEG-NINOS", "NEG-DEPORTE", "NEG-EDU"], salidas: 3 },

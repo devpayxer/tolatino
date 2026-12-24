@@ -88,10 +88,11 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
   const lb = fn(lay, "barrerPlanes");
   if (!/idas as materialized \(select business_id from tiendas where negocio_se_fue\(business_id\)\),\s+p as \(select id from cerca where business_id in \(select business_id from idas\)/.test(lb)
     || !/siguen as materialized \(select business_id from tiendas where not negocio_se_fue\(business_id\)\)\s+select [^`]*? from cerca where business_id in \(select business_id from siguen\)/.test(lb)) no(lay, "si la tienda se fue, nadie se atrasa; si solo está oculta o cerrada por un tiempo, el calendario sigue");
-  if (!/d\.status in \('needs_response', 'under_review', 'lost', 'accepted'\)\) as disputa/.test(fn(lay, "reembolsarPlan")) || !antes(fn(lay, "reembolsarPlan"), "if (x.disputa) continue;", "cob.devolverPago(")) no(lay, "una devolución que sale sola no toca un cobro en disputa");
+  // S-82 · Lo devuelve lib/devolucion-sola.ts, que mira la disputa con el candado del cobro (guardián ningunaSalidaSoloAvisa); el plan no manda nada por su cuenta.
+  if (/\b(?:devolverPago|anotarDevolucionPago|devolverAlCancelar|devolverOperacion)\(/.test(sinComent(lay)) || !fn(lay, "cancelarPlan").includes("await saldar(llavePlan(x.numero))")) no(lay, "una devolución que sale sola no toca un cobro en disputa");
 
   if ((lb.match(/negocio_se_fue\(/g) ?? []).length !== 2 || (lb.match(/tiendas as materialized \(select distinct business_id from cerca\)/g) ?? []).length !== 2) no(lay, "barrerPlanes: primero los pagos cerca y después la pregunta, una vez por tienda");
-  if (/Te devuelven \$\{money\(dev\.objetivo\)\}|devuelto: dev\.objetivo/.test(fn(lay, "cancelarPlan"))) no(lay, "cancelarPlan: el aviso dice lo que de verdad se devolvió, no lo que tocaba");
+  if (!/dev = suma\("hecha"\),/.test(fn(lay, "cancelarPlan")) || !/`Te devuelven \$\{money\(dev\)\}/.test(fn(lay, "cancelarPlan")) || !/devuelto: dev,/.test(fn(lay, "cancelarPlan"))) no(lay, "cancelarPlan: el aviso dice lo que de verdad se devolvió, no lo que tocaba");
 
   // (5) Los textos.
   const tx = sinComent(PV), bloque = (n) => { const i = tx.indexOf(`const ${n}`); return i < 0 ? "" : tx.slice(i, tx.indexOf("\n};", i)); };

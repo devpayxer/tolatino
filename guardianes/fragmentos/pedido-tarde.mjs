@@ -83,7 +83,7 @@ export function pedidoTarde({ existsSync, falla, sinComent }) {
   if (!(pos("tomarCobro(c, numero)") > 0 && pos("tomarCobro(c, numero)") < pos("for update of o") && pos("for update of o") < pos("if (!toca) return") && pos("if (!toca) return") < pos("update operations set status"))) no(MT, "el cobro tomado, después el pedido, y el reloj releído antes de escribir");
   if (!/if \(z\.disputa\) return/.test(mc) || !/que === "no_recogido" && z\.ayuda\) return/.test(mc)) no(MT, "el mayoreo no se cierra con una disputa, ni «no lo recogieron» con ayuda abierta");
   if (!/await cajasVuelven\(c, o\.id\);/.test(mc)) no(MT, "las cajas vuelven al inventario en la misma escritura");
-  if (!/centavos: pg\.falta,[^}]*idem: `ccx-\$\{o\.id\}`/.test(mc) || !/await devolverEncargo\(o\.id, actor\)/.test(mc)) no(MT, "vuelve todo lo cobrado, una vez, con la llave de los encargos");
+  if (!/await deber\(c, \{ opId: o\.id, idem: `ccx-\$\{o\.id\}`, motivo: nota, por: "policy", actorId: actor \}\);/.test(mc) || !/await devolverEncargo\(o\.id, actor\)/.test(mc)) no(MT, "vuelve todo lo cobrado, una vez, con la llave de los encargos");
   if (!/if \(x\.may && !k\.startsWith\("mas"\)\) \{[\s\S]*?"biz_sin_recoger"[\s\S]*?=== false\) return;[\s\S]*?"ord_sin_recoger"/.test(de(t, "recordar"))) no(T, "antes de cerrar uno de mayoreo y devolverlo todo, se avisa al mayorista; sin ese aviso no se cierra");
   if (!/'no_recogido' and not o\.mayoreo and/.test(sinComent(CB))) no(CB, "lo de mayoreo que nadie recogió se devolvió: no cuenta como vendido");
 

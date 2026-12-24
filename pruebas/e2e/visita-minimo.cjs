@@ -149,7 +149,7 @@ const usd = (c) => '$' + (c / 100).toFixed(2).replace(/\.00$/, '');
     const c = await nav(cli), h = await nav(H.u);
     const x = await cita(H, cli, 'hogar', { lineas: [[1000, 0.5]] }); // $10 + media hora × $90 = $55
     let t = await ver(c, x, 'SE RETIENE AL APROBAR');
-    ok(/Todavía no se ha retenido nada\. Al aprobar se retiene en tu tarjeta el total de arriba\./.test(t) && !/al negocio, en persona/.test(t), 'con tarjeta no dice que se paga en persona');
+    ok(/Todavía no se ha retenido nada\. Al aprobar se retiene en tu tarjeta solo lo que falte\./.test(t) && !/al negocio, en persona/.test(t), 'con tarjeta no dice que se paga en persona');
     ok(/Lo mínimo es la visita de \$89\. Si lo que apruebas cuesta menos, pagas \$89 con el arreglo incluido; si cuesta más, la visita se descuenta entera\./.test(t), 'lo dice antes de aprobar');
     ok(/Trabajos aprobados \$55 Visita \$89 La visita se descuenta −\$55 SE RETIENE AL APROBAR \$89/.test(t) && /Aprobar 1 trabajo · \$89/.test(t) && /0\.5 h × \$90 = \$45/.test(t), 'las líneas suman lo que se retiene, y el botón dice lo mismo');
     await visto(c.locator('[data-screen-label="Cita · mínimo la visita"]')).evaluate((e) => e.scrollIntoView({ block: 'center' })); await c.screenshot({ path: OUT + 'visita-minimo-antes.png' });
