@@ -60,8 +60,15 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     await q1(`update operations set status_detail = null where number = $1 returning id`, [t1]);
     // 8 · Cancelar
     r = await E.equipoQuitar(N, m.solo, { que: 'cancelar' }); ok(r.ok && r.hecho.canceladas >= 3 && (await de(t1)).st === 'cancelled' && (await leLlego(t1, 'cita_biz_cx')) === 1, 'cancelarlas: se cancelan y se avisa', r);
+    // 8b · Con dinero de por medio: se ve, y sin Cobros no se cancela (payments está protegida por fila: antes se leía sin decir quién pide y siempre salía «sin dinero»)
+    await pon('ana', ['ord']); await q1(`update business_members set panel_access = '{team,ord}' where id = $1::uuid returning id`, [m.jefa]);
+    const d1 = await cita(m.ana);
+    await q1(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, held_at, captured_at, simulated) select id, user_id, business_id, city_id, 'deposit', 'card', 'pi_sim_' || md5(random()::text), 1000, 1000, 0, 'captured', now(), now(), true from operations where number = $1 returning id`, [d1]);
+    await como('duena'); r = await E.equipoTiene(N, m.ana); ok(r?.conDinero === 1 && r.silla === 0, 'se ve que una tiene dinero de por medio', r);
+    await como('jefa'); r = await E.equipoQuitar(N, m.ana, { que: 'cancelar' }); ok(!r.ok && /Cobros/.test(r.mensaje.es) && (await de(d1)).st === 'confirmed' && (await act('ana')) === 'active', 'sin Cobros no se cancela una cita con depósito', r);
+    r = await E.equipoQuitar(N, m.ana, { que: 'pasar', a: m.estela }); ok(r.ok && (await de(d1)).mid === m.estela, 'pasarla sí: el depósito sigue en la cita', r);
     // 9 · Salirse
-    const s1 = await cita(m.estela);
+    await como('duena'); await E.equipoSoltar(N, m.estela, { que: 'soltar' }); const s1 = await cita(m.estela);
     const hilo = await P.accion('lib/mensajes').enviarCliente(u.c1, N, 'Hola'); await q1(`update chat_threads set assigned_user_id = $2::uuid where id = $1::bigint returning id`, [hilo.id, u.estela]);
     await como('duena'); r = await E.equipoSalir(N); ok(!r.ok, 'quien es dueño no puede salirse', r);
     await como('estela'); r = await E.equipoSalir(N); ok(r.ok && (await act('estela')) === 'removed' && (await de(s1)).mid === null, 'Estela sale por su cuenta y su cita queda por asignar', r);

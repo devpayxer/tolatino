@@ -1,5 +1,4 @@
 import "server-only";
-import type { PoolClient } from "pg";
 import { qAcceso, ponerAcceso } from "./acceso-db";
 import { db, tx } from "./db";
 import type { DevCuenta } from "./devolucion-cancelar";
@@ -19,12 +18,12 @@ export type Hecho = { pasadas: number; sueltas: number; canceladas: number };
 
 type Viva = { id: string; numero: string; status: string; empezada: boolean; dinero: boolean; silla: boolean };
 /* Sus citas vivas. `dinero`: hay algo retenido o cobrado sin devolver; `silla`: ese dinero está en la cuenta de la silla que renta. */
-async function vivas(c: Pick<PoolClient, "query">, mid: string): Promise<Viva[]> {
-  return (await c.query<Viva>(
+async function vivas(negocio: string, mid: string): Promise<Viva[]> { // `payments` está protegida por fila: sin decir qué negocio pide, el dinero no se ve
+  return (await qAcceso<Viva>({ negocio },
     `select v.id::text, v.number as numero, v.status, v.detalle not in ('', 'seg') as empezada, coalesce(p.hay, false) as dinero, coalesce(p.hay, false) and m.kind = 'renter' and b.svc_model = 'chair' as silla
-       from citas_vivas_de($1::uuid) v join business_members m on m.id = $1::uuid join businesses b on b.id = m.business_id
+       from citas_vivas_de($1::uuid) v join business_members m on m.id = $1::uuid and m.business_id = $2 join businesses b on b.id = m.business_id
        left join lateral (select true as hay from payments x where x.operation_id = v.id and x.kind <> 'plan' and x.status in ('held', 'captured', 'partially_refunded') limit 1) p on true
-      order by v.scheduled_at, v.id`, [mid])).rows;
+      order by v.scheduled_at, v.id`, [mid, negocio])).rows;
 }
 
 /* Lo que ve quien va a quitarla. Solo cuentas: el nombre de los clientes no viaja (quien maneja el equipo puede no llevar Hoy). */
@@ -34,7 +33,7 @@ export async function queTiene(negocio: string, miembro: string): Promise<QueTie
   const m = (await db().query<{ uid: string | null }>(`select user_id::text as uid from business_members where id = $1::uuid and business_id = $2 and status = 'active'`, [mid, negocio])).rows[0];
   if (!m) return null;
   const [L, c, h, r, g] = await Promise.all([
-    vivas(db(), mid),
+    vivas(negocio, mid),
     db().query<{ n: number; prox: string | null }>(`select count(distinct v.user_id)::int as n, min(v.scheduled_at) filter (where v.scheduled_at > now())::text as prox from citas_vivas_de($1::uuid) v`, [mid]),
     qAcceso<{ n: number }>({ negocio }, `select count(*)::int as n from chat_threads where business_id = $1 and assigned_user_id = $2::uuid`, [negocio, m.uid]),
     db().query(`select 1 from delivery_drivers where business_id = $1 and user_id = $2::uuid and status = 'active' limit 1`, [negocio, m.uid]),
@@ -53,7 +52,7 @@ const fallo = (d: DevCuenta) => d.fallidas + d.retenidas > 0;
 /* Hace lo elegido con cada cita viva, ANTES de que la persona salga. Una cita, una transacción (con su candado). Si algo que tenía que devolverse no salió, se detiene: la persona no se
    quita todavía y se dice cuál. Lo cobrado en la cuenta de una silla rentada se cancela con devolución siempre: nadie más puede atender lo que esa silla ya cobró. */
 export async function resolverLoSuyo(x: { negocio: string; miembro: string; que: Salida; a?: string | null; actor: string; ord: boolean; pay: boolean }): Promise<{ ok: true; hecho: Hecho } | { ok: false; msg: Bi }> {
-  const hecho: Hecho = { pasadas: 0, sueltas: 0, canceladas: 0 }, L = await vivas(db(), x.miembro);
+  const hecho: Hecho = { pasadas: 0, sueltas: 0, canceladas: 0 }, L = await vivas(x.negocio, x.miembro);
   if (!L.length) return { ok: true, hecho };
   if (!x.ord) return no("Tiene citas por venir, y tú no llevas Hoy y pedidos. Pídeselo a quien es dueño.", "They have upcoming bookings, and you do not have Today and orders. Ask the owner.");
   const cancela = L.filter((v) => x.que === "cancelar" || v.silla);

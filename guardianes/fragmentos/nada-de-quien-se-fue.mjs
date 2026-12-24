@@ -19,8 +19,8 @@ export function nadaDeQuienSeFue({ existsSync, falla, sinComent, archivos, readF
   const migs = archivos.filter((f) => f.startsWith(MIG) && f.endsWith(".sql") && existsSync(f)).sort();
   const sql = (f) => u(readFileSync(f, "utf8").replace(/--[^\n]*/g, ""));
   const ultima = (re) => { let r = ["", ""]; for (const f of migs) { const t = sql(f), m = [...t.matchAll(re)].pop(); if (m) r = [f, t.slice(m.index, t.indexOf("$$;", m.index) + 3)]; } return r; };
-  const [fs, so] = ultima(/create or replace function equipo_soltar\(/g), [fv, vi] = ultima(/create or replace function citas_vivas_de\(/g), [fq, qu] = ultima(/create or replace function cita_con_quien_esta\(/g);
-  if (!so || !vi || !qu) return falla(G, `${MIG}1245_quitar_sin_dejar_citas.sql`, 0, "faltan equipo_soltar, citas_vivas_de o cita_con_quien_esta");
+  const [fs, so] = ultima(/create or replace function equipo_suelta_lo_suyo\(/g), [fv, vi] = ultima(/create or replace function citas_vivas_de\(/g), [fq, qu] = ultima(/create or replace function cita_con_quien_esta\(/g);
+  if (!so || !vi || !qu) return falla(G, `${MIG}1245_quitar_sin_dejar_citas.sql`, 0, "faltan equipo_suelta_lo_suyo, citas_vivas_de o cita_con_quien_esta");
   pide(vi, fv, [["o.status in ('pending', 'change_proposed', 'confirmed') and coalesce(o.status_detail, '') not in ('done', 'noshow')", "viva = pendiente, con cambio propuesto o confirmada sin terminar"]]);
   pide(so, fs, [["set member_id = null", "la cita queda por asignar"], ["update change_proposals set status = 'declined'", "se cierran sus propuestas de hora"], ["insert into cita_relevos", "queda anotado (de ahí salen el aviso y la devolución)"],
     ["p.status in ('held', 'captured', 'partially_refunded')", "lo cobrado por la silla queda por devolver"], ["update chat_threads set assigned_user_id = null", "sus conversaciones se sueltan"]]);
