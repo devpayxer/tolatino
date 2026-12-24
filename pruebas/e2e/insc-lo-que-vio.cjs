@@ -1,5 +1,5 @@
 // 23 dic · Seguridad · S-48 y S-62 · Inscripciones: se cobra y se cancela lo que la persona vio al tocar. Si el precio, la matrícula o lo que cuesta cancelar cambió mientras
-// miraba, el servidor no hace nada, dice cómo queda ahora y vuelve a preguntar. Primero el motor (dos veces cada caso) y después la hoja de cancelar en el navegador.
+// miraba, el servidor no hace nada, dice cómo queda ahora y vuelve a preguntar. Primero el motor (dos veces cada caso) y después, en el navegador, la hoja de cancelar y la pantalla de inscribirse.
 // Precondiciones propias (su escuela, su curso y sus personas): corre dos veces seguidas. Uso: node pruebas/e2e/insc-lo-que-vio.cjs (la app y la base arriba). Escribe «✓ …» o «✗ …».
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -97,6 +97,29 @@ const CAP = path.join(ENT.S, 'cap'); fs.mkdirSync(CAP, { recursive: true });
       await p.screenshot({ path: path.join(CAP, `s62-${que}.png`) });
       await si.click(); await p.getByText(es ? /se quedó con/ : /kept the \$50/).filter({ visible: true }).first().waitFor();
       igual((await est(o)).slice(0, 2), ['cancelled', 'true'], `${que}: al confirmar otra vez, se cancela con ese costo`);
+      await c.close();
+    }
+
+    console.log('4 · La pantalla de inscribirse, con una tarjeta que el banco pide confirmar');
+    for (const [lang, w, que] of [['es', 390, 'teléfono'], ['en', 1280, 'computadora']]) {
+      const es = lang === 'es', T = (a, z) => (es ? a : z), u = await H.persona('Pantalla'), it = await item('curso'), gr = await grupo(it, await dia(14));
+      const sube = (n) => db.query(`update items set deposit_cents = $2 where id = $1::bigint`, [it, n]); await sube(5000);
+      await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated) values ($1, $2, 'visa', '3184', '12/30', true, true)`, [u, `pm_sim_visa_3184_${crypto.randomBytes(4).toString('hex')}`]);
+      const c = await b.newContext({ viewport: { width: w, height: w < 600 ? 844 : 900 } });
+      await c.addCookies([{ name: 'tl_s', value: await P.sesion(u), url: ENT.B }, { name: 'tl_lang', value: lang, url: ENT.B }]);
+      const p = await c.newPage(); p.setDefaultTimeout(15000);
+      await p.goto(`${ENT.B}/n/${E}/inscribirme?svc=${it}&grupo=${gr}`, { waitUntil: 'networkidle' });
+      const barra = p.locator('[data-screen-label="Inscripción · barra"]');
+      if (w < 600) for (let k = 0; k < 2; k++) { await barra.getByRole('button', { name: 'Continuar' }).click(); await p.waitForTimeout(300); }
+      const envia = w < 600 ? barra.getByRole('button') : p.getByRole('button', { name: 'Send request' }).filter({ visible: true }).first();
+      const banco = p.getByRole('dialog').getByRole('button', { name: T('Confirmar con mi banco', 'Confirm with my bank') });
+      const suyas = async () => (await db.query(`select a.base_idem as base, a.status as st, s.status as sim, s.amount_cents as c from payment_actions a join sim_intents s on s.id = a.pi where a.user_id = $1 order by s.amount_cents`, [u])).rows;
+      await envia.click(); await banco.waitFor(); await sube(9000); // la escuela sube la matrícula con la hoja del banco abierta
+      await banco.click(); await p.getByText(/\$90\.00/).filter({ visible: true }).first().waitFor();
+      ok(!/\/insc\//.test(p.url()) && !(await q1(`select 1 as x from operations where user_id = $1`, [u])), `${que}: el banco confirmó $50, la matrícula subió: se dice y no se inscribe`);
+      await p.waitForTimeout(1200); await envia.click(); await banco.waitFor(); await banco.click(); await p.waitForURL(/\/insc\//);
+      const v = await suyas(), vivas = v.filter((x) => x.sim === 'requires_capture');
+      igual([v.length, new Set(v.map((x) => x.base.replace(/\d+$/, ''))).size, vivas.length, vivas[0]?.c], [2, 1, 1, 9000], `${que}: la pantalla no cambió la clave y queda UNA retención, la de $90 (${JSON.stringify(v)})`);
       await c.close();
     }
   } catch (x) { H.cae(x); }
