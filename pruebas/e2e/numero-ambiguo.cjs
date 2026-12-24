@@ -76,7 +76,7 @@ const auditorias = (k) => sql(`select count(*) from audit_entries where action =
     await (await vis(m.getByRole('button', { name: 'Sí, guardar', exact: true }))).click(); ok(await espera(() => precio() === '12750'), '«Sí, guardar» lo guarda');
 
     console.log('3 · Una tienda: el precio con centavos');
-    const h = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); await entrarComo(h, '5705550199');
+    const h = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); await entrarComo(h, '5705550299'); // la dueña: el equipo solo mira
     for (const [escrito, nombre] of [['15,50', `Falda coma ${TAG}`], ['15.50', `Falda punto ${TAG}`]]) {
       await h.goto(B + `/panel/${TIENDA}/vendes/productos`); await (await vis(h.getByRole('button', { name: 'Agregar producto' }))).click();
       const D = h.locator('aside[data-screen-label="Panel v2 · detalle"]'); await D.getByLabel('NOMBRE', { exact: true }).fill(nombre); await D.locator('input[inputmode="decimal"]').first().fill(escrito); await (await vis(D.getByText('Ropa', { exact: true }))).click();
