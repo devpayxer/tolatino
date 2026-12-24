@@ -533,3 +533,15 @@ Reglas de Google: no pudimos abrir sus páginas. Según un buscador, en Estados 
 **Hoy:** Las apps no venden Pro ni patrocinios: comprar y renovar un patrocinio está bloqueado también en el servidor. La app de Negocios muestra el estado del plan, los recibos y las cifras del patrocinio. La app principal menciona la prueba gratis a quien publica su negocio.
 
 **Según la respuesta:** Hasta entonces, en iPhone no hay precio, botón de compra ni enlace de pago del Pro, y en Android tampoco. Si hace falta, quitamos también las menciones. Conviene tener la respuesta antes de mandar la app de Negocios a Apple.
+
+### 51. Avisar dentro de la app de que sube el precio del Pro
+
+Va con la pregunta 50. Cuando suba el precio del plan Pro, el negocio que ya lo paga recibe un aviso con los dos montos, el de hoy y el nuevo. Ese aviso se ve también dentro de la app de Negocios, donde el Pro no se vende.
+
+**Pregunta:** En Estados Unidos, con las reglas de Apple y de Google: (a) ¿Puede el aviso mostrar los montos dentro de la app, si solo lo ve quien ya paga y no lleva botón ni enlace de compra? ¿O ahí debe decir solo «Cambia tu plan, míralo en la web»? (b) ¿Vale lo mismo para la notificación del teléfono? (c) ¿Pueden el correo y el mensaje de texto llevar los montos y el enlace? (d) Aparte de las tiendas, ¿con cuántos días hay que avisar, por qué medio, y qué debe decir? ¿Cumple el aviso de la app si no dice los montos?
+
+En las [reglas de Apple](https://developer.apple.com/app-store/review/guidelines/) del 16 de octubre de 2026 no vimos nada sobre avisar de un cambio de precio de algo comprado en la web. La 3.1.3 sí deja escribir a los usuarios, fuera de la app, sobre otras formas de compra. Las páginas de Google no las pudimos abrir.
+
+**Hoy:** El aviso no está en la versión de pruebas que revisamos. Lo descrito es lo que se quiere hacer.
+
+**Según la respuesta:** Dejamos los montos en la app, o la app dice solo que lo mire en la web y los montos van por fuera.

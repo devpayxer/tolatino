@@ -533,3 +533,15 @@ Google's rules: we could not open its pages. According to a search engine, linki
 **Today:** The apps sell neither Pro nor sponsorships: buying and renewing a sponsorship is also blocked on the server. The business app shows the plan status, receipts and sponsorship figures. The main app mentions the free trial to anyone listing a business.
 
 **Depending on the answer:** Until then, the iPhone app shows no price, purchase button or payment link for Pro, and neither does Android. If needed, we also remove the mentions. It is best to have the answer before sending the business app to Apple.
+
+### 51. Telling users inside the app that the Pro price is going up
+
+This goes with question 50. When the Pro plan price goes up, a business already paying for it gets a notice with both amounts, today's and the new one. That notice also appears inside the business app, where Pro is not sold.
+
+**Question:** In the United States, under Apple's and Google's rules: (a) May the notice show the amounts inside the app, if only those already paying see it and it has no purchase button or link? Or must it say only "Your plan is changing, see it on the website"? (b) Does the same apply to the phone's push notification? (c) May the email and the text message include the amounts and the link? (d) Apart from the stores, how many days in advance must we give notice, by what means, and what must it say? Does the in-app notice comply if it does not state the amounts?
+
+In [Apple's rules](https://developer.apple.com/app-store/review/guidelines/) of October 16, 2026 we saw nothing about giving notice of a price change for something bought on the website. Rule 3.1.3 does allow writing to users, outside the app, about other ways to buy. We could not open Google's pages.
+
+**Today:** The notice is not in the test version we reviewed. What is described is what we want to do.
+
+**Depending on the answer:** We keep the amounts in the app, or the app only says to look on the website and the amounts are sent outside it.

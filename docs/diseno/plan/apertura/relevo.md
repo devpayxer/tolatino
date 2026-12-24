@@ -6,7 +6,7 @@ Rama: `claude/carril-apertura`. El carril está parado: espera a la coordinadora
 - **Trámites y paquetes para el abogado y el contador:** `README.md` y `para-mandar/`. Las cuatro entregas en Word ya están generadas.
 - **Accesibilidad:** en el código de esta rama, para el Paquete 6. Capturas en `../capturas-accesibilidad/`.
 - **«Letra más grande»:** el ajuste ya dice que cambia la app y no el panel. Llevarlo al panel y al Super Admin está en `docs/DESPUES-DE-ABRIR.md`.
-- **Preguntas 49 y 50 al abogado** (el carro que nadie recoge del taller; el Pro y los anuncios en las apps): solo en las fuentes `abogado-es.md` y
+- **Preguntas 49 a 51 al abogado** (el carro que nadie recoge del taller; el Pro y los anuncios en las apps; el aviso de que sube el precio del Pro): solo en las fuentes `abogado-es.md` y
   `abogado-en.md`. No van en la segunda entrega, que tiene las preguntas 20 a 48.
 - **DoorDash en Privacidad y Perfil:** Servicios dice que lo hizo en `31a975ab7` (paquete 5b).
 
