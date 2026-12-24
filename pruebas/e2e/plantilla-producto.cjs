@@ -109,9 +109,7 @@ const js = JSON.stringify, MOT = { es: 'Un motivo de prueba.', en: 'A test reaso
     const { PERMISO_ETIQ } = cargarApp('apps/web/lib/catalogo-sub-comun.ts', {}), CE = cargarApp('apps/web/lib/catalogo-errores.ts', {});
     const NUEVOS = ['licencia_alimentos_casa', 'licencia_alimentos_movil', 'licencia_venta_ambulante', 'licencia_licor_eventos', 'licencia_cerveza_barril', 'licencia_comerciante_segunda_mano'];
     ok(NUEVOS.every((k) => PERMISO_ETIQ[k]?.es && PERMISO_ETIQ[k]?.en && PERMISO_ETIQ[k].es !== PERMISO_ETIQ[k].en), 'las 6 clases tienen su nombre en ES y EN: el Super Admin les puede poner regla');
-    // 0690 (23 dic): los tres de Comida tienen su regla de respaldo (US) y ninguna de un estado; los otros tres siguen sin regla.
-    const RG = (await q(`select license_class || ' ' || scope as r from license_rules where license_class = any($1) order by 1`, [NUEVOS])).rows.map((x) => x.r).join();
-    ok(RG === 'licencia_alimentos_casa US,licencia_alimentos_movil US,licencia_venta_ambulante US', `solo los tres de Comida tienen regla, la de respaldo (${RG})`);
+    ok((await v1(`select count(*)::int as n from license_rules where license_class = any($1)`, [NUEVOS])).n === 0, 'nacen sin regla en ningún estado');
     const on = (key) => cod(`update service_templates set status = 'on' where key = $1`, [key]);
     ok((await on('bicicleta_usada')) === 'service_templates_control_apagado', 'sin regla, la bicicleta usada no se enciende');
     const kind = (await v1(`select key from license_kinds where not alcohol order by key limit 1`)).key;

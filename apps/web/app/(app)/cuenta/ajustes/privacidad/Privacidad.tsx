@@ -49,7 +49,7 @@ export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null
   const quitar = (id: string, nombre: string) => ui.setHoja({ title: E2(`¿Quitar la llave de ${nombre}?`, `Remove the passkey on ${nombre}?`), peligro: true,
     sub: E2("Ese dispositivo ya no entra con Face ID ni con la huella. Siempre puedes entrar con el código por texto.", "That device will no longer sign in with Face ID or fingerprint. You can always sign in with the text code."),
     yes: E2("Quitar", "Remove"), onYes: async () => { const r = await llaveQuitar(id).catch(() => null); ui.setHoja(null); ui.toast(r?.ok ? E2("Quitamos esa llave.", "That passkey was removed.") : r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); refrescar(router); } });
-  const visto = (iso: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: yo.tz, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+  const visto = (iso: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
   const cerrar = async (id: string) => { const r = await sesionCerrar(id).catch(() => null); if (r?.ok) { ui.toast(E2("Cerramos esa sesión.", "That session was signed out.")); refrescar(router); } else ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); };
   const B: (Bloque | null)[] = [
     { type: "sec", t: E2("Quién te ve", "Who sees you"), fs: "14px", mt: "0" },

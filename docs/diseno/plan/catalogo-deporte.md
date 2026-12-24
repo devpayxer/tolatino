@@ -1,6 +1,6 @@
-# Catálogo de Vida Activa y Deporte por subcategoría — aprobada (22 dic 2026)
+# Catálogo de Vida Activa y Deporte por subcategoría — propuesta para aprobar (21 dic 2026)
 
-> **Aprobada por el fundador (22 dic: «Apruebo las 9», a la pregunta «¿Apruebas las 9 listas que faltan, dejando apagado lo que necesita abogado?»).** La condición es parte de la aprobación: lo que necesita abogado queda apagado y aparte; desde el mismo día, separado en tres grupos (permiso, abogado, normal): `carga/tres-grupos.md`. Las decisiones del final siguen abiertas y rige lo más conservador. Nada de esto está cargado todavía en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-DEPORTE`: el perfil de cada una de sus 43 subcategorías y **411 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas de Comida, Mercados, Tiendas, Venta de Autos, Bienes Raíces y Belleza; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
+> **Propuesta, pendiente del OK del fundador.** Nada de esto está cargado en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-DEPORTE`: el perfil de cada una de sus 43 subcategorías y **411 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas de Comida, Mercados, Tiendas, Venta de Autos, Bienes Raíces y Belleza; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
 
 ## Qué se aprueba aquí
 
@@ -230,7 +230,7 @@ _Botón Pedir cita porque la asesoría se agenda con hora; llamar como segundo. 
 | 8 | Charla de nutrición para tu equipo | Team nutrition talk | Charla de alimentación para entrenar, para tu equipo, club o liga, con fecha y lugar a convenir. | Se cotiza (fiesta, evento privado, torneo a la medida) | ¿Cuántas personas hay en tu equipo o club? |
 
 Dudas para el fundador:
-- ¿Se añade dietista_con_licencia para que el negocio declare si es dietista-nutricionista con licencia de PA (LDN), sin que la app lo verifique?
+- ¿Se añade dietista_licencia_pa para que el negocio declare si es dietista-nutricionista con licencia de PA (LDN), sin que la app lo verifique?
 
 ### NEG-DEPORTE-41 · Entrenadores y árbitros / Coaches & referees
 
@@ -1239,7 +1239,7 @@ Dudas para el fundador:
 - ¿Dejamos el programa después de la escuela? En PA suele pedir certificación de cuidado infantil del estado.
 - ¿Sumamos un torneo de dominó por parejas? Es muy pedido por dominicanos y boricuas, pero no sé si lo organizan estos centros.
 
-## Decisiones abiertas (la lista ya aplica lo más conservador)
+## Decisiones que pido
 
 1. ¿La marca contrato va en toda membresía mensual (como dejé para que el mismo nombre se marque igual) o solo en las de 3 meses o más?
 2. ¿Agente libre o Jugador suelto como nombre único para quien juega sin equipo? El onboarding hoy dice Jugador suelto.

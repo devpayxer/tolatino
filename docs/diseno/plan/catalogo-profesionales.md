@@ -1,6 +1,6 @@
-# Catálogo de Servicios Profesionales por subcategoría — aprobada (22 dic 2026)
+# Catálogo de Servicios Profesionales por subcategoría — propuesta para aprobar (21 dic 2026)
 
-> **Aprobada por el fundador (22 dic: «Apruebo las 9», a la pregunta «¿Apruebas las 9 listas que faltan, dejando apagado lo que necesita abogado?»).** La condición es parte de la aprobación: lo que necesita abogado queda apagado y aparte; desde el mismo día, separado en tres grupos (permiso, abogado, normal): `carga/tres-grupos.md`. Las decisiones del final siguen abiertas y rige lo más conservador. Nada de esto está cargado todavía en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-PRO`: el perfil de cada una de sus 60 subcategorías y **509 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas de Comida, Mercados, Tiendas, Venta de Autos, Bienes Raíces y Belleza; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
+> **Propuesta, pendiente del OK del fundador.** Nada de esto está cargado en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-PRO`: el perfil de cada una de sus 60 subcategorías y **509 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas de Comida, Mercados, Tiendas, Venta de Autos, Bienes Raíces y Belleza; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
 
 ## Qué se aprueba aquí
 
@@ -774,7 +774,7 @@ _Cotizar, porque el precio de una póliza no existe hasta comparar compañías; 
 | 2 | Comparar cotizaciones de seguro | Compare insurance quotes | Cita para ver varias cotizaciones de seguro de auto lado a lado, con cobertura, deducible y condiciones de cada una. | Consulta (cons; ya en KINDS_SP.pro; precio del negocio o cero = Gratis; con marca credito se descuenta si lo contratas) · 30 | ¿Traes la cotización o la póliza que ya tienes? · _Solo con licencia verificada (clave en datos_negocio); sin ella no se publica, También por video o teléfono (svc_attrs.rem)_ |
 | 3 | Cobertura completa para carro financiado | Full coverage for a financed car | Explicación de la cobertura que el prestamista suele pedir en un carro financiado y cómo se arma la póliza. | Consulta (cons; ya en KINDS_SP.pro; precio del negocio o cero = Gratis; con marca credito se descuenta si lo contratas) · 30 | ¿Qué prestamista financia el carro? · _Solo con licencia verificada (clave en datos_negocio); sin ella no se publica_ |
 | 4 | Seguro para tu primer carro | Insurance for your first car | Orientación para armar la primera póliza de seguro de auto: qué cubre cada parte y cuál es la cobertura mínima en PA. | Consulta (cons; ya en KINDS_SP.pro; precio del negocio o cero = Gratis; con marca credito se descuenta si lo contratas) · 30 | ¿Ya elegiste el carro que vas a comprar? · _Solo con licencia verificada (clave en datos_negocio); sin ella no se publica_ |
-| 5 | Seguro para manejar con apps de viajes | Rideshare driver insurance | Cotización de la cobertura que se suma a tu póliza de auto cuando manejas con una aplicación de viajes. | Se cotiza (cotiza; ya en código; total por escrito) | ¿Con qué aplicación manejas? · _Solo con licencia verificada (clave en datos_negocio); sin ella no se publica_ |
+| 5 | Seguro para conductores de Uber y Lyft | Insurance for Uber and Lyft drivers | Cotización de la cobertura que se suma a tu póliza de auto cuando manejas con una aplicación de viajes. | Se cotiza (cotiza; ya en código; total por escrito) | ¿Con qué aplicación manejas? · _Solo con licencia verificada (clave en datos_negocio); sin ella no se publica_ |
 | 6 | GAP | GAP coverage | Cobertura de la diferencia entre lo que se debe del préstamo y el valor del carro en una pérdida total; no es obligatoria para comprar. | Se cotiza (cotiza; ya en código; total por escrito) | ¿El carro se financia con el dealer o con otro prestamista? · _Solo con licencia verificada (clave en datos_negocio); sin ella no se publica_ |
 | | **Trámites y revisión** | **Paperwork and review** | | | |
 | 7 | Certificado SR-22 | SR-22 certificate | Trámite del certificado SR-22 que la aseguradora presenta cuando otro estado te lo pide tras una suspensión. | Se cotiza (cotiza; ya en código; total por escrito) | ¿Ya tienes una póliza de seguro vigente? · _Solo con licencia verificada (clave en datos_negocio); sin ella no se publica_ · también: SR22 |
@@ -1599,7 +1599,7 @@ _Pedir cita: se aparta la fecha de la ceremonia; el precio depende de la ceremon
 Dudas para el fundador:
 - En Pensilvania algunos condados no aceptan la ordenación por internet: ¿se exige oficiante_ordenado verificado para publicar las bodas?
 
-## Decisiones abiertas (la lista ya aplica lo más conservador)
+## Decisiones que pido
 
 1. Notaría (15): ¿la subcategoría se llama Notary public o Notarización de documentos? En Pensilvania, quien no es abogado no puede anunciarse como notario público.
 2. Inmigración: ¿se agregan DACA y TPS en 01, y una lista aparte con representación para quien tiene acreditado del DOJ en 02?

@@ -46,7 +46,7 @@ const casos = [
   ['letraGrandeDelServidor', ACC, 'export async function letraGrande(on: boolean): Promise<ResP> {\n  const u = await quien();\n  if (!u) return NO;', 'export async function letraGrande(on: boolean): Promise<ResP> {\n  const u = await yo();\n  if (!u) return NO;'],
   ['letraGrandeDelServidor', ACC, 'update users set big_text = $2 where id = $1`, [u.id, on === true]', 'update users set big_text = $2 where id = $1`, [u.id, !!on || true]'],
   // apartadosEnMiCuenta
-  ['apartadosEnMiCuenta', AP, '  await barrerApartados({ userId });\n  return (await txAcceso({ usuario: userId }, (t) => t.query<Omit<ApartadoCuenta, "encargo"> & { enc: { f: string; p: string; r: string | null; futuro: boolean } | null }>(', '  return (await txAcceso({ usuario: userId }, (t) => t.query<Omit<ApartadoCuenta, "encargo"> & { enc: { f: string; p: string; r: string | null; futuro: boolean } | null }>('],
+  ['apartadosEnMiCuenta', AP, '  await barrerApartados({ userId });\n  return (await db().query<Omit<ApartadoCuenta, "encargo"> & { enc: { f: string; p: string; r: string | null; futuro: boolean } | null }>(', '  return (await db().query<Omit<ApartadoCuenta, "encargo"> & { enc: { f: string; p: string; r: string | null; futuro: boolean } | null }>('],
   ['apartadosEnMiCuenta', AP, "where o.user_id = $1 and o.kind = 'hold' and o.status in ('pending', 'change_proposed', 'confirmed')", "where o.kind = 'hold' and o.status in ('pending', 'change_proposed', 'confirmed', 'done')"],
   ['apartadosEnMiCuenta', AP, 'case when b.works_from_home then null else b.address end as dir', 'b.address as dir'],
   ['apartadosEnMiCuenta', PED, 'apartadosActivos(u.id, lang)', 'Promise.resolve([])'],

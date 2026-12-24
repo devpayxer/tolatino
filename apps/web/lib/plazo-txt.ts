@@ -27,13 +27,10 @@ const desdeEl = (x: Limite, es: boolean) => es ? (x.dias <= 0 ? `a partir de ${l
   : x.dias <= 0 ? `from ${x.h}` : x.dias === 1 ? `from tomorrow at ${x.h}` : `from ${diaMes(x.ymd, false)} at ${x.h}`;
 /* El mismo día de la apertura no se repite: «a partir de mañana a las 8:00 AM, antes de las 10:00 AM». */
 const antesTras = (h: Limite, abre: Limite, es: boolean) => antesDe(h.ymd === abre.ymd ? { ...h, dias: 0 } : h, es);
-/* cambio: se pide otra hora para una cita ya confirmada. Lo que vence es el cambio: la cita (y su depósito) sigue. */
-export function plazoFrase(p: PlazoVista, quien: string, es: boolean, cambio = false): string {
-  const fin = cambio ? (es ? "tu cita sigue a la hora de ahora" : "your booking stays at its current time") : es ? "la solicitud vence y no se cobra nada" : "the request expires and nothing is charged";
-  if (p.poco && cambio) return es ? `Puede que ${quien} no alcance a confirmar el cambio. Si no contesta, ${fin}.` : `${quien} may not be able to confirm the change. If there is no reply, ${fin}.`;
-  if (p.poco) return es ? `Puede que ${quien} no alcance a confirmarte antes de tu cita. Si no contesta, ${fin}.` : `${quien} may not be able to confirm before your appointment. If there is no reply, ${fin}.`;
+export function plazoFrase(p: PlazoVista, quien: string, es: boolean): string {
+  if (p.poco) return es ? `Puede que ${quien} no alcance a confirmarte antes de tu cita. Si no contesta, la solicitud vence y no se cobra nada.` : `${quien} may not be able to confirm before your appointment. If there is no reply, the request expires and nothing is charged.`;
   if (p.abierto) return es ? `${quien} te contesta ${antesDe(p.hasta, true)}.` : `${quien} replies ${antesDe(p.hasta, false)}.`;
   if (p.abre) return es ? `${quien} te contesta ${desdeEl(p.abre, true)}, ${antesTras(p.hasta, p.abre, true)}.` : `${quien} replies ${desdeEl(p.abre, false)}, ${antesTras(p.hasta, p.abre, false)}.`;
-  return es ? `${quien} no abre en los próximos días. Si no contesta ${antesDe(p.hasta, true)}, ${fin}.` : `${quien} does not open in the next few days. If there is no reply ${antesDe(p.hasta, false)}, ${fin}.`;
+  return es ? `${quien} no abre en los próximos días. Si no contesta ${antesDe(p.hasta, true)}, la solicitud vence y no se cobra nada.` : `${quien} does not open in the next few days. If there is no reply ${antesDe(p.hasta, false)}, the request expires and nothing is charged.`;
 }
 export const sueleContestar = (min: number, es: boolean) => { const t = min >= 60 ? `${Math.round(min / 60)} h` : `${min} min`; return es ? `Suele contestar en ${t}.` : `Usually replies in ${t}.`; };

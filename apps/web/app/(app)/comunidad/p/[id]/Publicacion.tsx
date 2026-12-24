@@ -31,7 +31,7 @@ export function Publicacion({ es, yo, ciudad, d, h, orden, nueva, editada, crisi
   const [borrada, setBorrada] = useState(false);
   useEffect(() => { setPub(d?.pub ?? null); }, [d]);
   useEffect(() => { if (editada) ui.setAviso({ t: E2("Cambios guardados.", "Changes saved.") }); }, [editada]); // eslint-disable-line react-hooks/exhaustive-deps
-  const acc = useAccionesPub(es, yo.tz, ui, (_id, f) => setPub((p) => (p ? f(p) : p)), () => setBorrada(true), (p) => { setBorrada(false); setPub(p); }, () => router.push("/comunidad"), () => router.push("/comunidad"));
+  const acc = useAccionesPub(es, ui, (_id, f) => setPub((p) => (p ? f(p) : p)), () => setBorrada(true), (p) => { setBorrada(false); setPub(p); }, () => router.push("/comunidad"), () => router.push("/comunidad"));
   const R = reglas(yo.ciudad);
   if (!d || !pub || !h || borrada) {
     return (

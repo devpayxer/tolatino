@@ -48,9 +48,6 @@ const cerca = (a, b, tol = 1.5) => Math.abs(a - b) <= tol;
     sql(`insert into media (owner_kind, owner_id, url, status, sort) values ('business', '${NEG.cinco}', '/medios/n/${uuid()}.jpg', 'removed', 9), ('business', '${NEG.cinco}', '/medios/n/${uuid()}.jpg', 'review', 10)`);
     sql(`insert into media (owner_kind, owner_id, url, status, sort, private) values ('business', '${NEG.cinco}', 'privado/rev/${uuid()}.jpg', 'visible', 11, true)`);
     sql(`insert into media (owner_kind, owner_id, url, status, sort, purged_at) values ('business', '${NEG.cinco}', '/medios/n/${uuid()}.jpg', 'visible', 12, now())`);
-    // A-2 · S8 · «Ordenar» solo sale donde se puede pedir: la de cinco fotos tiene su menú con un plato.
-    sql(`insert into item_sections (business_id, module, name) values ('${NEG.cinco}', 'menu', '{"es":"Platos","en":"Plates"}')`);
-    sql(`insert into items (business_id, module, section_id, name, price_cents, stock_mode, sell, status, tax_pct) select '${NEG.cinco}', 'menu', id, '{"es":"Mangú","en":"Mangu"}', 900, 'none', true, 'live', 6 from item_sections where business_id = '${NEG.cinco}' and module = 'menu'`);
     crear('tres', `${T} Tres`, { fotos: 3, attrs: sinOferta });
     crear('dos', `${T} Dos`, { fotos: 2, attrs: sinOferta });
     crear('uno', `${T} Uno`, { fotos: 1, attrs: sinOferta, resenas: 2 });

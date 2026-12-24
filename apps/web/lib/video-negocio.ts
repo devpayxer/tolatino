@@ -74,11 +74,11 @@ export async function procesarVideo(entrada: { ruta: string; bytes: number }, ma
 
 
 /* 9t · Medios en flujo · Cuántos videos se reciben y procesan A LA VEZ. El servicio de video (1 CPU, 1 GB) corre un ffmpeg por video y cada
-   subida ocupa disco (hasta 95 MB de entrada y la salida) y una conexión larga: sin cupo, unas cuantas subidas juntas lo ahogan a él y a la
+   subida ocupa disco (hasta 120 MB de entrada y la salida) y una conexión larga: sin cupo, unas cuantas subidas juntas lo ahogan a él y a la
    máquina. Dos topes: por proceso (VIDEO_A_LA_VEZ_PROCESO, en memoria: protege a ESTE proceso aunque la base no responda) y entre todos los
    procesos (VIDEO_A_LA_VEZ, lib/topes.ts tomarCupo: compartido en rate_counters; el turno vence solo si el proceso se cae). El turno se toma
    ANTES de leer el cuerpo: quien llega con el cupo lleno lo sabe al instante (503 + Retry-After, «prueba en un momento»), no después de subir
-   95 MB. Devuelve con qué soltarlo (una vez, en el finally de quien llama) o null si no hay lugar. */
+   120 MB. Devuelve con qué soltarlo (una vez, en el finally de quien llama) o null si no hay lugar. */
 export const VIDEO_A_LA_VEZ = 3, VIDEO_A_LA_VEZ_PROCESO = 2, VIDEO_TURNO_S = 90;
 let enEsteProceso = 0;
 export async function turnoVideo(): Promise<(() => Promise<void>) | null> {

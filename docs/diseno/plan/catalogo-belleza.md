@@ -1,6 +1,6 @@
-# Catálogo de Belleza y Salud por subcategoría — aprobada (22 dic 2026)
+# Catálogo de Belleza y Salud por subcategoría — propuesta para aprobar (21 dic 2026)
 
-> **Aprobada por el fundador (22 dic: «Apruebo las 9», a la pregunta «¿Apruebas las 9 listas que faltan, dejando apagado lo que necesita abogado?»).** La condición es parte de la aprobación: lo que necesita abogado queda apagado y aparte; desde el mismo día, separado en tres grupos (permiso, abogado, normal): `carga/tres-grupos.md`. Las decisiones del final siguen abiertas y rige lo más conservador. Nada de esto está cargado todavía en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-BELL`: el perfil de cada una de sus 40 subcategorías y **481 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas aprobadas de Comida, Mercados y Tiendas; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
+> **Propuesta, pendiente del OK del fundador.** Nada de esto está cargado en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-BELL`: el perfil de cada una de sus 40 subcategorías y **481 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas aprobadas de Comida, Mercados y Tiendas; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
 
 ## Qué se aprueba aquí
 
@@ -1283,7 +1283,7 @@ Dudas para el fundador:
 - En PA ¿hace falta una licencia especial para dar servicios de belleza a domicilio? Dejé licencia_cosmetologia como dato.
 - ¿El masaje a domicilio queda aquí o solo en su propia subcategoría de masajes?
 
-## Decisiones abiertas (la lista ya aplica lo más conservador)
+## Decisiones que pido
 
 1. ¿Se pueden perforar las orejas a bebés y niños con el tutor presente (es muy pedido en la comunidad), o la subcategoría 34 queda solo para mayores de 18?
 2. Láser (22 y 33), blanqueamiento dental (31), maquillaje permanente y microblading (19 y 35): ¿solo se muestran a negocios que declaren licencia o supervisión médica, o a cualquiera con la marca licencia?

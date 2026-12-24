@@ -1985,11 +1985,11 @@
   {
    "id": "NEG-CATEGORIA.NEG-TIENDA.linea",
    "screen": "NEG-CATEGORIA",
-   "es": "Pagas en la caja. La tienda suma el impuesto si el artículo lo lleva.",
-   "en": "Pay at the register. The store adds tax if the item is taxable.",
-   "max_len": 69,
+   "es": "El precio que ves es el que pagas en la caja.",
+   "en": "The price you see is what you pay at the register.",
+   "max_len": 50,
    "locked": true,
-   "sha256": "bd72e589bf6d0529a5a7a098f8d1630c5b53e3c6f9c9d4876c7d91719e9fd6c6"
+   "sha256": "f93eaad562da4b38649b19ae2d50a5f7adb49352944b51882e4a2f55e46535bb"
   },
   {
    "id": "NEG-CATEGORIA.NEG-TRANS.linea",

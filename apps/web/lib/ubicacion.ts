@@ -11,7 +11,7 @@ import type { Punto } from "./punto";
 
 export type Zona = { id: string; es: string; en: string; calleEs: string; calleEn: string; lat: number; lng: number };
 export type Ciudad = {
-  id: string; name: string; state: string; tz: string; status: "on" | "beta" | "soon" | "off"; lat: number; lng: number;
+  id: string; name: string; state: string; status: "on" | "beta" | "soon" | "off"; lat: number; lng: number;
   radios: number[]; radio: number; zips: string[]; meta: number; towns: { n: string; lat: number; lng: number }[]; zonas: Zona[];
 };
 export type Ubicacion = Punto & { c: Ciudad; ctr: string; gps: boolean; porDefecto: boolean; dir: "casa" | "trabajo" | "otra" | null };
@@ -24,7 +24,7 @@ export type DirPunto = { id: string; label: "casa" | "trabajo" | "otra"; lat: nu
 const CIUDADES = cacheConAviso({ ttlMs: 60_000, cargar: async (): Promise<Ciudad[]> => {
   const [c, z] = await Promise.all([
     db().query<Omit<Ciudad, "zonas">>(
-      `select id, name, state, timezone as tz, status, st_y(center::geometry) as lat, st_x(center::geometry) as lng,
+      `select id, name, state, status, st_y(center::geometry) as lat, st_x(center::geometry) as lng,
               radius_options as radios, default_radius as radio, zips,
               coalesce((open_rule->>'goal')::int, 50) as meta, towns
          from cities where status <> 'off' order by sort`),

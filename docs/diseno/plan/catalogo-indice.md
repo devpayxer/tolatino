@@ -7,20 +7,20 @@
 | Comida y Bebidas | `catalogo-comida.md` | 60 | 6 | 811 | aprobada (21 dic) |
 | Mercados y Bodegas | `catalogo-mercados.md` | 30 | 5 | 397 | aprobada (21 dic) |
 | Tiendas | `catalogo-tiendas.md` | 52 | 8 | 685 | aprobada (21 dic) |
-| Venta de Autos | `catalogo-venta-autos.md` | 39 | 8 | 309 | aprobada (22 dic, lo que necesita abogado apagado) |
-| Bienes Raíces | `catalogo-bienes-raices.md` | 45 | 8 | 315 | aprobada (22 dic, lo que necesita abogado apagado) |
-| Belleza y Salud | `catalogo-belleza.md` | 40 | 9 | 481 | aprobada (22 dic, lo que necesita abogado apagado) |
-| Doctores y Medicina | `catalogo-doctores.md` | 60 | 10 | 582 | aprobada (22 dic, lo que necesita abogado apagado) |
-| Servicios Profesionales | `catalogo-profesionales.md` | 60 | 10 | 509 | aprobada (22 dic, lo que necesita abogado apagado) |
-| Cursos y Educación | `catalogo-cursos.md` | 48 | 10 | 413 | aprobada (22 dic, lo que necesita abogado apagado) |
-| Niños | `catalogo-ninos.md` | 35 | 8 | 299 | aprobada (22 dic, lo que necesita abogado apagado) |
-| Vida Activa y Deporte | `catalogo-deporte.md` | 43 | 9 | 411 | aprobada (22 dic, lo que necesita abogado apagado) |
+| Venta de Autos | `catalogo-venta-autos.md` | 39 | 8 | 309 | pendiente |
+| Bienes Raíces | `catalogo-bienes-raices.md` | 45 | 8 | 315 | pendiente |
+| Belleza y Salud | `catalogo-belleza.md` | 40 | 9 | 481 | pendiente |
+| Doctores y Medicina | `catalogo-doctores.md` | 60 | 10 | 582 | pendiente |
+| Servicios Profesionales | `catalogo-profesionales.md` | 60 | 10 | 509 | pendiente |
+| Cursos y Educación | `catalogo-cursos.md` | 48 | 10 | 413 | pendiente |
+| Niños | `catalogo-ninos.md` | 35 | 8 | 299 | pendiente |
+| Vida Activa y Deporte | `catalogo-deporte.md` | 43 | 9 | 411 | pendiente |
 | Servicios del Hogar | `catalogo-hogar.md` | 58 | 10 | 586 | aprobada (22 dic) |
 | Fiestas y Celebraciones | `catalogo-fiestas.md` | 56 | 10 | 540 | aprobada (22 dic) |
-| Transporte | `catalogo-transporte.md` | 30 | 9 | 228 | aprobada (22 dic) |
+| Transporte | `catalogo-transporte.md` | 30 | 9 | 252 | aprobada (22 dic) |
 | Vida Nocturna | `catalogo-noche.md` | 25 | 6 | 207 | aprobada (22 dic) |
-| Iglesias y Religión | `catalogo-iglesias.md` | 43 | 9 | 360 | aprobada (22 dic, lo que necesita abogado apagado) |
-| **Total** | | **724** | | **7133** | |
+| Iglesias y Religión | `catalogo-iglesias.md` | 43 | 9 | 360 | pendiente |
+| **Total** | | **724** | | **7157** | |
 
 ## Cómo se aprueba
 

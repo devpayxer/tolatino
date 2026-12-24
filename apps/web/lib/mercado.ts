@@ -15,7 +15,7 @@ import { notaLinea } from "./nota-linea";
 import { pasarela } from "./pagos/pasarela";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { bancoPide } from "./pagos/verificacion";
-import { base, dirEntrega, topeFree, type Base } from "./pedir";
+import { base, dirEntrega, topeFree } from "./pedir";
 import { reglaCargos } from "./margenes";
 import { precioVistoVale, reglaVistaVale, type PrecioVisto } from "./margenes-calculo";
 import { cargosDe, type ReglaCargos } from "./margenes-calculo";
@@ -64,17 +64,7 @@ const hl = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; retu
 /* ── Franjas: pickup cada 30 min desde +45 min; envío en franjas de 1 h desde +1.5 h; hoy y mañana; con cupo. ── */
 export type Franja = { v: string; l: string; lleno: boolean };
 export type DiaMerc = { k: "hoy" | "man"; f: string; pk: Franja[]; dl: Franja[] };
-/* 23 dic (A-2) · Lo que el mercado puso en su panel vale al pedir, como en Comida (lib/pedir.ts): con «Pausar pedidos» o «Cerrar por hoy» no entra ningún
-   pedido (ni para mañana: nadie contestaría), y «Mucho trabajo» corre la primera hora que se ofrece. El «último pedido» (hasta 45 min antes de cerrar) ya se
-   cumple solo: la última hora de recoger se pide al menos 75 min antes del cierre. Prueba: pruebas/e2e/merc-pausa.cjs. */
-export type ParoMerc = { t: Bi; s: Bi };
-export function paroMercado(b: Pick<Base, "name" | "pause_until" | "tz" | "cerrado">): ParoMerc | null {
-  if (b.cerrado) return { t: { es: "Cerrado hoy", en: "Closed today" }, s: { es: `Los pedidos se abren cuando ${b.name} abra.`, en: `Ordering opens when ${b.name} opens.` } };
-  if (!b.pause_until) return null;
-  const h = new Date(b.pause_until).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: b.tz });
-  return { t: { es: "Pedidos en línea en pausa", en: "Online orders paused" }, s: { es: `${b.name} vuelve a tomar pedidos a las ${h}.`, en: `${b.name} takes orders again at ${h}.` } };
-}
-async function franjas(c: Q, negocio: string, cap: number, extra = 0): Promise<DiaMerc[]> {
+async function franjas(c: Q, negocio: string, cap: number): Promise<DiaMerc[]> {
   const n = (await c.query<{ hoy: string; man: string; m: number; dow: number }>(
     `select (now() at time zone ci.timezone)::date::text as hoy, ((now() at time zone ci.timezone)::date + 1)::text as man,
             extract(hour from now() at time zone ci.timezone)::int * 60 + extract(minute from now() at time zone ci.timezone)::int as m,
@@ -92,8 +82,8 @@ async function franjas(c: Q, negocio: string, cap: number, extra = 0): Promise<D
     const pk: Franja[] = [], dl: Franja[] = [];
     for (const [a, z] of rangosDia(H, de, f)) {
       const ini = toM(a), fin = z === "00:00" || z === "24:00" ? 1440 : toM(z);
-      for (let m = Math.max(ini + 30, k === "hoy" ? Math.ceil((n.m + 45 + extra) / 30) * 30 : 0); m + 30 <= fin && pk.length < 24; m += 30) pk.push({ v: hm(m), l: hl(m), lleno: lleno(f, hm(m), "pickup") });
-      for (let m = Math.max(ini + 60, k === "hoy" ? Math.ceil((n.m + 90 + extra) / 30) * 30 : 0); m + 60 <= fin && dl.length < 12; m += 60) dl.push({ v: hm(m), l: `${hl(m)}–${hl(m + 60)}`, lleno: lleno(f, hm(m), "delivery") });
+      for (let m = Math.max(ini + 30, k === "hoy" ? Math.ceil((n.m + 45) / 30) * 30 : 0); m + 30 <= fin && pk.length < 24; m += 30) pk.push({ v: hm(m), l: hl(m), lleno: lleno(f, hm(m), "pickup") });
+      for (let m = Math.max(ini + 60, k === "hoy" ? Math.ceil((n.m + 90) / 30) * 30 : 0); m + 60 <= fin && dl.length < 12; m += 60) dl.push({ v: hm(m), l: `${hl(m)}–${hl(m + 60)}`, lleno: lleno(f, hm(m), "delivery") });
     }
     return { k, f, pk, dl };
   });
@@ -105,7 +95,6 @@ export type OpcionesMerc = {
   pk: boolean; env: boolean; fee: number; free: number; min: number; zona: number; sub: "call" | "similar" | "no"; ebt: boolean; tarjeta: boolean;
   cargos: ReglaCargos; // BO · la regla del cargo de servicio y del pedido pequeño de la ciudad (solo con tarjeta; la pantalla solo la muestra)
   // 9al-5 · edad: 21 = de 21+ (la pantalla pinta «21+»); puede: lo que es alcohol (esAlcoholSql) solo si la base lo deja vender (alcoholOkSql, 0442).
-  paro: ParoMerc | null; // en pausa o cerrado hoy: la pantalla lo dice y no deja enviar
   dias: DiaMerc[]; prods: { id: string; name: Bi; cents: number; k: string; tax: number | null /* null = sin tasa: se ve y no se pide */; foto: string | null; opc: { t: Bi; o: Bi[] } | null; puede: boolean; edad: number;
     grp: GrupoMerc[]; nota: boolean }[]; // P-1 · todos sus grupos (opc = el de la pantalla de antes) y si ofrece «Nota para el mostrador»
   dir: { id: string; label: string; street: string; mi: number | null; dentro: boolean } | null;
@@ -127,8 +116,7 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
     negocio: { id: b.id, nombre: b.name, dir: b.casa ? "" : b.address ?? "", alConfirmar: b.casa && !!b.address, foto: null, tel: b.phone ?? null },
     pk: b.pickup, env: b.delivery, fee: b.fee_cents, free: b.free_over_cents, min: b.min_order_cents, zona: b.zone_mi, sub: r?.sub_default ?? "call", ebt: !!r?.ebt, tarjeta: T.on,
     cargos: await reglaCargos(c, b.city).then(({ comisionBp: _c, ...x }) => x),
-    paro: paroMercado(b),
-    dias: await franjas(c, negocio, r?.slot_cap ?? 6, b.busy_min),
+    dias: await franjas(c, negocio, r?.slot_cap ?? 6),
     prods: P.map(({ g, ...x }) => { const grp = gruposMerc(g); return { ...x, puede: x.puede && x.tax !== null && !sinOpciones(grp), opc: opcVieja(grp), grp, nota: x.k === "peso" || grp.length > 0 }; }),
     dir: d ? { id: d.id, label: d.label, street: d.street, mi: d.mi, dentro: d.dentro } : null,
   };
@@ -191,12 +179,10 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     const b = await base(c, p.negocio);
     if (!b || b.cat !== "NEG-MERC" || !(b.mods ?? []).includes("pedidos") || (b.off ?? {}).menu || (b.off ?? {}).pedidos) { await c.query("rollback"); return no("Este mercado no toma pedidos en To’Latino.", "This market does not take To’Latino orders."); }
     if (modo === "pickup" ? !b.pickup : !b.delivery) { await c.query("rollback"); return modo === "pickup" ? no("Este mercado no tiene pickup ahora.", "This market has no pickup now.") : no("Este mercado no hace envíos ahora. Elige pickup.", "This market is not delivering now. Choose pickup."); }
-    const paro = paroMercado(b);
-    if (paro) { await c.query("rollback"); return no(`${paro.t.es}. ${paro.s.es}`, `${paro.t.en}. ${paro.s.en}`); }
     // Techo Free: los pedidos del mes que cuentan (Pro, sin techo).
     if (b.plan !== "pro") { const t = await topeFree(c, b.id, b.mes); if (t.usados >= t.cap) { await c.query("rollback"); return no("Este mercado no toma más pedidos en línea este mes. Ve directo.", "This market takes no more online orders this month. Walk in."); } }
     const rs = (await c.query<{ slot_cap: number }>(`select slot_cap from retail_settings where business_id = $1`, [b.id])).rows[0];
-    const D = await franjas(c, b.id, rs?.slot_cap ?? 6, b.busy_min), d = D.find((x) => x.k === dia)!, fr = (modo === "pickup" ? d.pk : d.dl).find((x) => x.v === hora);
+    const D = await franjas(c, b.id, rs?.slot_cap ?? 6), d = D.find((x) => x.k === dia)!, fr = (modo === "pickup" ? d.pk : d.dl).find((x) => x.v === hora);
     if (!fr) { await c.query("rollback"); return no("Esa hora ya no está. Elige otra.", "That time is no longer available. Pick another."); }
     if (fr.lleno) { await c.query("rollback"); return no("Esa franja ya está llena. Elige otra hora.", "That slot is full. Pick another time."); }
     // Productos: precio, impuesto y si se puede pedir los decide el servidor (lo que vino del teléfono solo dice cuál y cuánto).

@@ -23,7 +23,7 @@ export type Pide = "req" | "opt" | "no";
    «flota» (30: cuántos, de qué clases y cada cuánto). Sin la llave, la cotización de siempre. */
 export const ASK_PQ = ["flota", "traslado"] as const;
 export type Ask = { veh?: Pide; vin?: Pide; fotos?: Pide; ubic?: Pide; sintomas?: boolean; seguro?: boolean; pq?: (typeof ASK_PQ)[number] };
-export type Perfil = { sub: string; familia: Familia; cta: Cta; kinds: string[]; ask: Ask; biz: string[]; equipo: Bi | null; edad?: number };
+export type Perfil = { sub: string; familia: Familia; cta: Cta; kinds: string[]; ask: Ask; biz: string[]; equipo: Bi | null };
 /* mod: 'svc' servicio (k = su forma de cobrar), 'menu' plato o 'shop' producto (k vacío; unit y sk = shop_kind como en items). */
 export type Plantilla = {
   id: string; sub: string; key: string; sort: number; name: Bi; desc: Bi; k: string; dur: number | null; a: AttrsPlantilla; preguntas: Bi[]; coordina: boolean; on: boolean;
@@ -39,8 +39,8 @@ type Q = Pick<PoolClient, "query">;
 export async function perfilesDe(subIds: readonly string[], c: Q = db()): Promise<Map<string, Perfil>> {
   const ids = subs(subIds), out = new Map<string, Perfil>();
   if (!ids.length) return out;
-  const r = await c.query<{ sub: string; familia: Familia; cta: Cta; kinds: string[]; ask: Ask; biz: string[]; equipo: Bi | null; edad: number }>(
-    `select subcategory_id as sub, family as familia, cta, kinds, ask, biz_fields as biz, staff_label as equipo, min_age as edad
+  const r = await c.query<{ sub: string; familia: Familia; cta: Cta; kinds: string[]; ask: Ask; biz: string[]; equipo: Bi | null }>(
+    `select subcategory_id as sub, family as familia, cta, kinds, ask, biz_fields as biz, staff_label as equipo
        from subcategory_profiles where subcategory_id = any($1::text[])`, [ids]);
   for (const p of r.rows) out.set(p.sub, p);
   return out;

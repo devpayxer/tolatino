@@ -47,13 +47,13 @@ const STOCK = { 'Blusa de encaje': { S: 3, M: 2, L: 4, XL: 1, '2X': 0 }, 'Vestid
   // ── 1. Ficha: pestaña Productos, la nota con las horas de la tienda, la hoja con Talla ──
   await tienda();
   ok(!!(await vis(m.getByRole('tab', { name: 'Productos' }).or(m.getByRole('button', { name: 'Productos' })))), 'Tiendas: la pestaña se llama Productos');
-  ok(!!(await vis(m.getByText(/Pagas en la caja\. La tienda suma el impuesto si el artículo lo lleva\. Apartar no cobra nada: te lo guardan 72 horas/))), 'nota: las 72 horas de Tu herramienta');
+  ok(!!(await vis(m.getByText(/te lo guardan 72 horas y pagas en la caja lo mismo que ves aquí/))), 'nota: las 72 horas de Tu herramienta');
   await m.screenshot({ path: OUT + 'q1-productos-m.png', fullPage: true });
   let hoja = await abrir('Blusa de encaje');
   ok(!!(await vis(hoja.getByText('ELIGE LA TALLA'))) && await (await vis(hoja.getByRole('button', { name: 'Apartar', exact: true }))).isDisabled(), 'hoja: sin talla no se aparta («ELIGE LA TALLA»)');
   ok(await hoja.getByRole('radio', { name: /^2X( |$)/ }).first().getAttribute('aria-disabled') === 'true' && !!(await vis(hoja.getByText('Agotada'))), 'talla 2X agotada: no se elige');
   ok(!!(await vis(hoja.getByText('quedan 1'))), 'XL: «quedan 1»');
-  ok(!!(await vis(hoja.getByText(/Te lo guardan 72 horas\. Precio: \$\d+\. Pagas en la caja\./))), 'hoja: «Te lo guardan 72 horas»');
+  ok(!!(await vis(hoja.getByText(/Te lo guardan 72 horas y pagas \$\d+ en la caja/))), 'hoja: «Te lo guardan 72 horas»');
   await clic(hoja.getByRole('radio', { name: /^M( |$)/ })); await m.screenshot({ path: OUT + 'q2-hoja-talla-m.png' });
   ok((await hoja.getByRole('radio', { name: /^3( |$)/ }).count()) === 0, 'M tiene 2: ¿cuántos? llega a 2');
   await clic(hoja.getByText('2', { exact: true })); await clic(hoja.getByRole('button', { name: 'Apartar', exact: true })); await hoja.waitFor({ state: 'detached' });

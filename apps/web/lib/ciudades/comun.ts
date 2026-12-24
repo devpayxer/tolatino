@@ -30,13 +30,11 @@ export const CLAVES: [string, Bi][] = [
 ];
 export const nombreCategoria = (k: string): Bi => CLAVES.find(([x]) => x === k)?.[1] ?? { es: k, en: k };
 
-/* Las zonas horarias que se pueden elegir para una ciudad: los 50 estados. Arizona va aparte porque no cambia de hora. */
-export const ZONAS_HORARIAS = ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu"] as const;
+/* Las zonas horarias que se pueden elegir para una ciudad de EE. UU. continental. */
+export const ZONAS_HORARIAS = ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles"] as const;
 export const NOMBRE_ZONA: Record<string, Bi> = {
   "America/New_York": { es: "Este (Nueva York)", en: "Eastern (New York)" }, "America/Chicago": { es: "Centro (Chicago)", en: "Central (Chicago)" },
   "America/Denver": { es: "Montaña (Denver)", en: "Mountain (Denver)" }, "America/Los_Angeles": { es: "Pacífico (Los Ángeles)", en: "Pacific (Los Angeles)" },
-  "America/Phoenix": { es: "Arizona (sin cambio de hora)", en: "Arizona (no daylight saving)" }, "America/Anchorage": { es: "Alaska (Anchorage)", en: "Alaska (Anchorage)" },
-  "Pacific/Honolulu": { es: "Hawái (Honolulu)", en: "Hawaii (Honolulu)" },
 };
 
 /* El aviso de apertura sale solo de 9 AM a 9 PM de la ciudad (nunca en las horas de silencio, ni en sus orillas). */

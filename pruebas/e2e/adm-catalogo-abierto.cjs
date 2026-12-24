@@ -44,8 +44,8 @@ async function erroresDeLaBase() {
     const acciones = (db, lang) => cargar('apps/web/app/admin/acciones-catalogo.ts', {
       'next/cache': { revalidatePath() {} }, '@/lib/db': db, '@/lib/idioma': { idioma: async () => lang }, '@/lib/config': { cambiarConfig: async () => ({ ok: true }) },
       '@/lib/admin': { staff: staffTodo, auditar: async (c, e) => { auditados.push(e); } }, '@/lib/cuenta': { mismoOrigen: async () => true },
-      '@/lib/admin-catalogo': { FORZADOS: 'select null::text as business_id, null::text as kind_override where false', LIMITES_PLAN: {}, MODULOS_POR_CIUDAD: [], SIN_REGLA: 'select null::text as clase, 0 as subs, 0 as sugeridos, 0 as apagados where $1::text is null' },
-      '@/lib/catalogo-sub-comun': { PERMISO_ETIQ: {} }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => 0 }, '@/lib/oficios': { rubroDe: () => null }, '@/lib/catalogo-errores': ERR,
+      '@/lib/admin-catalogo': { FORZADOS: 'select null::text as business_id, null::text as kind_override where false', LIMITES_PLAN: {}, MODULOS_POR_CIUDAD: [] },
+      '@/lib/salud-pro': { recalcularFiltrosSP: async () => 0 }, '@/lib/oficios': { rubroDe: () => null }, '@/lib/catalogo-errores': ERR,
       // Aquí no se cambia ningún tipo de negocio (eso lo prueba cat-tipos-lectores con la función real).
       '@/lib/tipo-cambio': { cambioDeTipo: async (_c, _sub, _de, aplicar) => ({ r: await aplicar(), cambian: 0, con: 0 }) },
     });

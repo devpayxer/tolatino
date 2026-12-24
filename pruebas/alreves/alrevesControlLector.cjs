@@ -4,7 +4,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'controlEnTodoLector', L = 'apps/web/lib/', DM = 'packages/db/migrations/';
 const VP = L + 'visible-publico.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AM = 'apps/web/app/panel/acciones-menu.ts', AP = 'apps/web/app/admin/acciones-permisos.ts', AS = 'apps/web/app/admin/acciones-catalogo-sub.ts';
-const M2 = DM + '0690_permisos_de_comida.sql', M3 = DM + '0533_control_por_subcategoria.sql', M4 = DM + '0534_nadie_se_quita_el_control.sql', M7 = DM + '0537_licencias_que_se_ven.sql', M8 = DM + '0592_planes_con_su_frecuencia.sql', M0 = DM + '0570_control_de_subcategoria.sql', NUEVA = DM + '9999_alreves_control.sql';
+const M2 = DM + '0532_licencias_por_estado.sql', M3 = DM + '0533_control_por_subcategoria.sql', M4 = DM + '0534_nadie_se_quita_el_control.sql', M7 = DM + '0537_licencias_que_se_ven.sql', M0 = DM + '0570_control_de_subcategoria.sql', NUEVA = DM + '9999_alreves_control.sql';
 const C = ' and ${CONTROL_OK("i")}', SIN = 'sin el control', LIC = 'permiso_vigente ya no exige';
 // [archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
 const casos = [
@@ -15,21 +15,20 @@ const casos = [
   [L + 'encargos.ts', '(i.sell and ${CONTROL_OK("i")} and', '(i.sell and', 'un encargo por el carrito de algo que pide permiso', SIN],
   [L + 'apartados-encargo.ts', ' and ${CONTROL_OK("items")}', '', 'un encargo de la tienda de algo que pide permiso', SIN],
   [L + 'compa/contexto-negocio.ts', C, '', 'El Compa habla de lo que no sale', SIN],
-  [VP, 'and ${CONTROL_OK(i)} and ${i}.removed_at is null and ${PLAN_OFRECIDO(i)}', 'and ${i}.removed_at is null and ${PLAN_OFRECIDO(i)}', 'SERVICIO_VIVO sin control', 'SERVICIO_VIVO deja salir'],
+  [VP, "and ${CONTROL_OK(i)} and ${i}.removed_at is null and ${i}.sell and ${i}.status = 'live'", "and ${i}.removed_at is null and ${i}.sell and ${i}.status = 'live'", 'SERVICIO_VIVO sin control', 'SERVICIO_VIVO deja salir'],
   [VP, "and ${CONTROL_OK(i)} and ${i}.removed_at is null and ${i}.sell and ${i}.status <> 'hidden'", "and ${i}.removed_at is null and ${i}.sell and ${i}.status <> 'hidden'", 'SERVICIO_BELLEZA sin control: una cita se reservaría sin permiso', 'SERVICIO_BELLEZA deja salir'],
   [VP, "PLATO_VIVO = (i: string) => `${i}.module = 'menu' and (((${i}.template_id is null or", "PLATO_VIVO = (i: string) => `${i}.module = 'menu' and (((${i}.template_id is not null or", 'un plato con otra copia de la regla', 'PLATO_VIVO deja salir'],
   [VP, "=>\n  `(((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[]))", "=>\n  `(((${i}.template_id is null or ${i}.template_id not in (select ct.id from service_templates ct where ct.control = 'permiso'))", 'lo de abogado no llega a la regla', 'CONTROL_OK ya no manda'],
   [L + 'categoria.ts', ' and ${NOVEDAD_CONTROL_OK(p)}', '', 'la oferta de un artículo con control', 'saldría la oferta'],
   [M2, "l.member_id is null and l.status = 'valid'", "l.status = 'valid'", 'vale la licencia de un empleado', LIC],
   [M2, 'and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, p_at))', '', 'una licencia vencida', LIC],
-  [M2, "and ((r.scope = 'US' and not k.local_issuer) or coalesce(l.state, lc.state) = s.state)", '', 'la licencia de otro estado', LIC],
-  [M2, "(r.scope = 'US' and not k.local_issuer)", "r.scope = 'US'", 'la de una autoridad local vale en todo el país', LIC],
+  [M2, "and (r.scope = 'US' or coalesce(l.state, lc.state) = s.state)", '', 'la licencia de otro estado', LIC],
   [M2, 'unnest(array[c.state, coalesce(p_state, c.state)])', 'unnest(array[c.state])', 'el estado del cliente no cuenta', LIC],
   [M3, "i.created_at, coalesce(p_state, '--'))", 'i.created_at, coalesce(p_state, c.state))', 'sin saber el estado de la dirección, pasa', 'articulo_en_estado ya no exige'],
   [L + 'visitas.ts', 'if (destino && !(await atiendeEnDestino(c, s.id, destino)))', 'if (destino && !destino)', 'la visita a otro estado sin permiso', 'sin mirar el permiso en su estado'],
   [L + 'solicitudes.ts', ' and ($8::text is null or articulo_en_estado(i.id, ${ESTADO_TEXTO("$8")}))', '', 'el traslado desde otro estado sin permiso', 'sin mirar el permiso en su estado'],
-  [M8, 'or articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at))\n                              and not (i.price', 'or true)\n                              and not (i.price', 'la fuerza del perfil cuenta lo que no sale', 'perfil_fuerza cuenta'],
-  [M8, 'not (select negocio_en_permiso(b.id))', 'not negocio_en_permiso(i.business_id)', 'la fuerza del perfil lo pregunta por artículo', 'perfil_fuerza cuenta'],
+  [M7, 'or articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at))\n                              and not (i.price', 'or true)\n                              and not (i.price', 'la fuerza del perfil cuenta lo que no sale', 'perfil_fuerza cuenta'],
+  [M7, 'not (select negocio_en_permiso(b.id))', 'not negocio_en_permiso(i.business_id)', 'la fuerza del perfil lo pregunta por artículo', 'perfil_fuerza cuenta'],
   [VP, "=>\n  `(((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[])) and case when ${i}.subcategory_id is not null then ${i}.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or ${i}.business_id <> all ((select negocios_en_permiso())::text[])", "=>\n  `(((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[])) and case when ${i}.subcategory_id is not null then ${i}.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or not negocio_en_permiso(${i}.business_id)", 'el negocio se pregunta en cada artículo', 'leídas una vez por consulta'],
   [M7, 'b.subcategory_ids && s and b.subcategory_ids <@ s', 'b.subcategory_ids <@ s', 'un negocio sin subcategorías entra en la lista', 'negocios_en_permiso ya no es'],
   [M0, "if a.ctl <> 'normal' and a.ctl <> b.ctl then", "if false then", 'fusionar en una sin permiso', 'puede quitar el permiso de lo que mueve'],

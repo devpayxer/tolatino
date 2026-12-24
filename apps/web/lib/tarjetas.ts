@@ -2,28 +2,26 @@ import "server-only";
 import { guardados, horarios, nombresSub, type Resultado } from "./categoria";
 import type { Lang } from "./idioma";
 import { historiasDeNegocios } from "./hoy";
-import { recibenPedidos } from "./pide-en-app";
 import { videosVivos } from "./video-negocio";
 import { botonPrincipal, chipsTarjeta, dondeTarjeta, estado, metaTarjeta, resenas, type Tarjeta } from "./tarjeta";
 
-/* Arma las tarjetas de una lista: horario de la semana, nombres de subcategorías, guardados y quién recibe pedidos en consultas fijas
+/* Arma las tarjetas de una lista: horario de la semana, nombres de subcategorías y guardados en 3 consultas fijas
    (nunca una por negocio). */
 export async function armarTarjetas(ciudad: string, items: Resultado[], lang: Lang, userId: string | null): Promise<Tarjeta[]> {
   const ids = items.map((x) => x.id);
   if (!ids.length) return [];
   const pros = items.filter((x) => x.pro).map((x) => x.id);
-  const [hor, nom, fav, vids, hist, piden] = await Promise.all([
+  const [hor, nom, fav, vids, hist] = await Promise.all([
     horarios(ciudad, ids),
     nombresSub([...new Set(items.flatMap((x) => x.subs.slice(0, 2)))], lang),
     guardados(userId, ids),
     videosVivos(pros), // C-001 · el video aprobado de los Pro
     historiasDeNegocios(pros), // C-001 · el anillo (Hoy en el barrio del negocio)
-    recibenPedidos(items.filter((x) => x.cat === "NEG-FOOD" || x.cat === "NEG-MERC").map((x) => x.id)), // A-2 · S8 · «Ordenar» solo donde se puede
   ]);
   return items.map((b) => {
     const tj = (b.attrs.tarjeta ?? {}) as { offer?: { es?: string; en?: string }; status?: { es: string; en: string } };
     const st = estado(hor.porId.get(b.id) ?? [], hor.ahora, b.open, lang, tj.status ?? null, hor.cerrados.has(b.id), hor.temporales.has(b.id));
-    const btn = botonPrincipal(b.cat, b.pro, b.tags, lang, piden.has(b.id));
+    const btn = botonPrincipal(b.cat, b.pro, b.tags, lang);
     const rv = resenas(b.rating, b.reviews, lang);
     return {
       id: b.id, plan: b.pro ? "pro" : "free", name: b.name, verified: b.verified,

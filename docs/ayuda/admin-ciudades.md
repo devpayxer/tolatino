@@ -27,7 +27,7 @@ APROBAR»**. Ver: Ciudades · ver. Barrios y radio: Ciudades · editar. Asistent
   como está. Quien lo pidió puede retirarlo.
 - **Barrios**: el centro (desde donde se mide) y los barrios, con sus calles de referencia y su punto. Se agregan, se corrigen o se **retiran** (nada se
   borra; quien medía desde un barrio retirado pasa al centro). El centro se corrige, no se retira. El selector de ciudad lo muestra al momento.
-- **Ajustes**: radio por defecto para quien llega nuevo; zona horaria (cambia las horas de la ciudad: silencio, avisos, «hoy»; están las siete de los 50 estados: Este, Centro, Montaña, Arizona, Pacífico, Alaska y Hawái) e impuesto (vale para lo
+- **Ajustes**: radio por defecto para quien llega nuevo; zona horaria (cambia las horas de la ciudad: silencio, avisos, «hoy») e impuesto (vale para lo
   que se cobre desde ahora), estos dos de un Admin.
 - **Historial**: cada cambio de estado con quién, por dónde (con el asistente, cierre aprobado, el equipo) y el motivo. Todo queda además en la auditoría.
 
@@ -86,7 +86,7 @@ APROBAR»**. Ver: Ciudades · ver. Barrios y radio: Ciudades · editar. Asistent
 - **Neighborhoods**: downtown (where distance is measured from) and the neighborhoods, with their reference streets and point. They are added, edited or
   **retired** (nothing is deleted; whoever measured from a retired neighborhood moves to downtown). Downtown is edited, not retired. The city selector
   shows it right away.
-- **Settings**: default radius for newcomers; time zone (changes the city's hours: quiet hours, notices, "today"; the seven zones of the 50 states are there: Eastern, Central, Mountain, Arizona, Pacific, Alaska and Hawaii) and tax (applies to what is charged from
+- **Settings**: default radius for newcomers; time zone (changes the city's hours: quiet hours, notices, "today") and tax (applies to what is charged from
   now on), these two by an Admin.
 - **History**: each status change with who, how (with the wizard, approved close, the team) and the reason. Everything also goes in the audit log.
 

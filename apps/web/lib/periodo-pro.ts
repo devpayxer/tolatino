@@ -37,7 +37,7 @@ export const diaQueToca = (y: number, m: number, diaAncla: number): number => Ma
 
 /* El instante de una hora de pared en una zona. Una hora que no existe (la que se salta en marzo) cae en la de después del salto; una que existe dos
    veces (la que se repite en noviembre), en la primera. */
-export function deParedAInstante(p: Partes, zona: string): number {
+function deParedAInstante(p: Partes, zona: string): number {
   const w = Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi, p.s, p.ms);
   const desfase = (t: number) => { const q = partesEn(t, zona); return Date.UTC(q.y, q.m - 1, q.d, q.h, q.mi, q.s, q.ms) - t; };
   const antes = desfase(w - 86_400_000), despues = desfase(w + 86_400_000);

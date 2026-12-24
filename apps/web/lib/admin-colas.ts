@@ -18,7 +18,6 @@ import { TEMAS, type Tema } from "./soporte-comun";
 import { enteroONulo, uuidONulo } from "./llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "./su-persona";
 import { ALC_CASO } from "./admin-alcohol-comun";
-import { VISTO_LIC_SQL } from "./licencias-comun";
 
 /* ADM-COLAS: lo que espera una decisión. El servidor decide qué ve cada persona: las colas de su rol (lib/colas.ts),
    la matriz (colas:ver) y sus ciudades (staff_members.cities; vacío = todas). La más vieja contra su plazo va primero. */
@@ -302,15 +301,8 @@ export async function caso(s: Staff, id: string) {
     return { ...base, negocio, reclamo: cl ? { ...cl, quien_tel: telefonoBonito(cl.quien_tel), suya: await esSuPersona(db(), s.id, cl.quien_id, cl.dueno_id) } : null };
   }
   if (q.queue === "lic") {
-    const l = (await db().query<{ id: string; visto: string; status: string; title: string; can: string; number: string | null; label: string; checked: string | null; url: string; site: string; next: string | null; vence: string | null; estado: string; permiso: string[]; kind: string; local: boolean; dio: string | null; pideFecha: boolean; chef: boolean; guia: { clase: string; ciudad: string | null; quien: { es: string; en: string }; url: string; confirmada: boolean }[] }>(
-      `select l.id::text, l.status, l.kind, ${VISTO_LIC_SQL("l")} as visto, k.local_issuer as local, l.issued_by as dio, l.expires_on::text as vence,
-              (k.local_issuer and coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), true)) as "pideFecha",
-              -- el chef que cocina en casa del cliente (Chef privado): su control sigue; si su permiso aplica está por confirmar (docs/diseno/plan/permisos-de-comida.md), y se le dice al equipo
-              (l.kind = 'comida_preparada' and exists (select 1 from businesses cb where cb.id = l.business_id and 'NEG-FOOD-04' = any(cb.subcategory_ids))) as chef,
-              -- 0690 · quién da ese permiso en el estado que la dio y en la ciudad del negocio; el equipo ve también lo que está por confirmar
-              coalesce((select jsonb_agg(jsonb_build_object('clase', g.license_class, 'ciudad', gc.name, 'quien', g.issuer, 'url', g.url, 'confirmada', g.confirmed) order by g.license_class, g.city_id nulls last)
-                 from license_guides g left join cities gc on gc.id = g.city_id where g.state = coalesce(l.state, ci.state) and (g.city_id is null or g.city_id = l.city_id)
-                  and g.license_class in (select r.license_class from license_rules r where r.kind = l.kind)), '[]'::jsonb) as guia, coalesce(l.state, ci.state) as estado,
+    const l = (await db().query<{ id: string; status: string; title: string; can: string; number: string | null; label: string; checked: string | null; url: string; site: string; next: string | null; vence: string | null; estado: string; permiso: string[]; kind: string }>(
+      `select l.id::text, l.status, l.kind, l.expires_on::text as vence, coalesce(l.state, ci.state) as estado,
               array(select distinct r.license_class from license_rules r where r.kind = l.kind order by 1) as permiso, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as title, k.can->>'es' as can, l.number, k.number_label as label,
               l.checked_at as checked, k.registry_url as url, k.registry_site as site, l.next_review::text as next
          from licenses l join license_kinds k on k.key = l.kind join cities ci on ci.id = l.city_id where l.id = $1::bigint`, [q.subject_id])).rows[0];

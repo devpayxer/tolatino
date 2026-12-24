@@ -53,9 +53,6 @@ const casos = [
   [Y, "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && format('-{0}', github.run_id)", "github.event_name == 'workflow_dispatch' && format('-{0}', github.run_id)", 'la corrida programada y las de a mano van en su propio grupo'],
   // La lista de documentos se importa, no se copia.
   [S, 'import { DOCUMENTOS, veredicto } from "./alcance.mjs";', `import { veredicto } from "./alcance.mjs";\nconst DOCUMENTOS = Object.freeze(${JSON.stringify(DOCS.slice(0, 2))});`, 'importa DOCUMENTOS de scripts/ci/alcance.mjs'],
-  // 23 dic · Lo servido sale de /api/salud: con la salud mal, o con otro commit, la subida no se da por servida.
-  [S, 'sirve: s?.ok === true && !!servido', 'sirve: !!servido', 'el sandbox tiene el commit pero la salud está mal'],
-  [S, '&& head.startsWith(servido), migraciones', '&& true, migraciones', 'el sandbox sirve otro commit'],
   [S, 'const DOC = new Set(DOCUMENTOS);', `const DOC = new Set([...DOCUMENTOS, "docs/LAUNCH-CHECKLIST.md", ${JSON.stringify(ULT)}]);`, `copia DOCUMENTOS («${ULT}» escrito a mano)`],
   // Nunca forzado, nunca a otra rama, nunca fuera de planDeEmpuje.
   [S, 'args: ["push", "--atomic", "origin", "HEAD:main", "HEAD:pruebas"]', 'args: ["push", "--atomic", "--force", "origin", "HEAD:main", "HEAD:pruebas"]', 'nunca fuerza ni borra ramas'],

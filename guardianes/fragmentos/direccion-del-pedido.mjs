@@ -5,7 +5,6 @@
 // (3) El detalle del pedido del panel lee details y el teléfono solo por ahí, y la vista de solo lectura del equipo nunca los trae.
 // (4) Las pantallas del cliente que enseñan la casa de quien trabaja desde casa (pedido, mercado, apartado, renta, mesa, evento, recibo, cita, fiesta, noche, viaje e inscripción) preguntan VE_LA_CASA.
 // (5) La nota general del pedido pasa por la misma regla que la de cada plato (notaLinea).
-// (6) VE_LA_NOTA y VE_LA_NOTA_FECHA (la nota de la persona, para el negocio) son exactamente su regla: quien use otra, cambia esto y su prueba (pruebas/e2e/nota-para-negocio.cjs).
 // Al revés: pruebas/alreves/alrevesDireccionPedido.cjs. De punta a punta: pruebas/e2e/direccion-pedido.cjs.
 export const NOMBRE = "direccionDelPedido";
 
@@ -19,14 +18,6 @@ export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   if (!l.includes("export const VE_LA_CASA = (o: string) => `coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}), false)`;")) falla(G, L, 0, "VE_LA_CASA: aceptado y un día más; un nulo es «no»");
   if (!l.includes("`case when ${ve} then ${o}.details else (${o}.details - 'to' - 'drop') || case when ${o}.details ? 'to' then jsonb_build_object('to', jsonb_build_object('zip', ${o}.details->'to'->'zip', 'mi', ${o}.details->'to'->'mi')) else '{}'::jsonb end end`"))
     falla(G, L, 0, "DETALLES_PARA_NEGOCIO: sin permiso, solo el código postal y las millas");
-  // (6)
-  for (const [t, m] of [
-    ["${o}.status in ('pending', 'change_proposed') or (${enMarcha}) or (${UN_DIA_MAS(o)}) or (${SIN_PAGAR(o)}), false) or ${CASO_ABIERTO(o)}`;", "sin contestar, en marcha, un día más, sin pagar o con un caso abierto; un nulo es «no»"],
-    ["`${o}.status = 'done' and ${o}.local_paid = 'unpaid' and ${o}.done_at > now() - interval '30 days'`", "lo que el negocio anotó sin pagar, hasta 30 días"],
-    ["hr.reply_at > now() - interval '24 hours'))) or exists (select 1 from disputes dp where dp.operation_id = ${o}.id and dp.status in ('needs_response', 'under_review'))`", "una ayuda abierta (un día más tras contestarla) o una disputa sin cerrar"],
-    ["export const VE_LA_NOTA = (o: string) => `(${NOTA(o, `${o}.status = 'confirmed'`)})`;", "en marcha es confirmado"],
-    ["export const VE_LA_NOTA_FECHA = (o: string) => `(${NOTA(o, `${o}.status = 'confirmed' and ${o}.scheduled_at > now() - interval '48 hours'`)})`;", "lo que nadie cierra, hasta dos días después de su hora"],
-  ]) if (!l.includes(t)) falla(G, L, 0, `VE_LA_NOTA: ${m}`);
   // (3)
   const p = sinComent(P), i = p.indexOf("export async function pedidoNegocio("), cuerpo = i < 0 ? "" : p.slice(i, p.indexOf("\nexport ", i + 10));
   if (!/const VE = soloVer \? "false" : VE_AL_CLIENTE\("o"\);/.test(cuerpo)) falla(G, P, 0, "pedidoNegocio pregunta VE_AL_CLIENTE, y la vista del equipo nunca ve la dirección");

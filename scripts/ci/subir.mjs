@@ -1586,17 +1586,16 @@ export function planDeEmpuje({ clases: cl, rama, remotaRama, head, propia = true
   return pasos;
 }
 
-/** e. Lo que contesta /api/salud del sandbox (pública, fuera de Access): el commit que sirve, si la salud está bien y sus migraciones. 23 dic: antes se leía del
-    registro de estado-sandbox.yml, que desde S-12 ya no imprime el commit, y la espera no terminaba nunca. Sin JSON, sin ok o con otro commit → no sirve. */
-export function estadoDelSandbox(texto, head) {
-  let s = null;
-  try { s = JSON.parse(String(texto ?? "")); } catch { /* sin JSON no hay nada que leer */ }
-  const servido = /^[0-9a-f]{7,40}$/.test(s?.commit ?? "") ? s.commit : "";
-  return { servido, ok: s?.ok === true, sirve: s?.ok === true && !!servido && SHA40.test(head ?? "") && head.startsWith(servido), migraciones: s?.base?.migraciones ?? null };
+/** e. Lo que dice el trabajo de estado-sandbox.yml: el commit que sirve /api/salud, la línea de tramos y las rutas. */
+export function estadoDelSandbox(registro, head) {
+  const ls = String(registro ?? "").replace(/^\uFEFF/, "").split(/\r?\n/).map((l) => l.replace(/^\uFEFF?\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z /, ""));
+  let servido = "";
+  for (const l of ls) { const m = /"commit":"([0-9a-f]{7,40})"/.exec(l); if (m) servido = m[1]; }
+  const tramos = [...ls].reverse().find((l) => /tramos \(/.test(l) && !/\[36;1m/.test(l)) ?? "";
+  const rutas = ls.filter((l) => /^\/\S* (\d{3} [\d.]+s|sin respuesta)$/.test(l));
+  const sirve = !!servido && SHA40.test(head ?? "") && head.startsWith(servido);
+  return { servido, sirve, tramos: tramos.trim(), rutas };
 }
-export const SALUD_SANDBOX = "https://pruebas.tolatino.com/api/salud";
-/** curl y no fetch: respeta el proxy del entorno. Lo que falle (red, 5xx sin cuerpo) es «todavía no», nunca una excepción. */
-const saludDelSandbox = () => spawnSync("curl", ["-s", "-m", "20", "-H", "cache-control: no-cache", SALUD_SANDBOX], { encoding: "utf8" }).stdout ?? "";
 
 /* ── Lo de verdad (git, gh) ──────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 const git = (...a) => execFileSync("git", a, { cwd: RAIZ, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 256 * 1024 * 1024 });
@@ -3007,18 +3006,25 @@ async function cmdSubir({ ensayo, sinViaRapida = false }) {
   const fin = Date.now() + 12 * 60_000;
   let ult = null;
   while (Date.now() < fin) {
-    ult = estadoDelSandbox(saludDelSandbox(), head);
+    const r0 = await correrYBuscar({ repo, wf: "estado-sandbox.yml", rama: "main", args: ["workflow", "run", "estado-sandbox.yml", "--repo", repo, "--ref", "main"], coincide: () => true });
+    const r = await esperarCorrida(repo, r0.id, 10);
+    const mirar = trabajosDe(repo, r.id).find((j) => j.name === "mirar");
+    ult = estadoDelSandbox(mirar ? registroDe(repo, mirar.id) : "", head);
     if (ult.sirve) break;
-    console.log(`  el sandbox sirve ${ult.servido || "(nada)"}${ult.servido && !ult.ok ? " con la salud mal" : ""} todavía · otra mirada en ${SONDEO_MS / 1000} s`);
+    // 24 nov · Antes 90 s entre miradas: el aviso llegaba hasta 2,5 min después de que el sandbox ya lo servía. Cada mirada ya tarda ~35 s (arranca una
+    // corrida de estado-sandbox), así que con el sondeo de 25 s se mira más o menos cada minuto.
+    console.log(`  el sandbox sirve ${ult.servido || "(nada)"} todavía · otra mirada en ${SONDEO_MS / 1000} s`);
     await esperar(SONDEO_MS);
   }
+  if (ult?.tramos) console.log(`  ${ult.tramos}`);
+  for (const l of ult?.rutas ?? []) console.log(`  ${l}`);
   if (!ult?.sirve) {
     console.log(`FALTA: en 12 min el sandbox no sirve ${head.slice(0, 12)} (sirve ${ult?.servido || "(nada)"}); no se deshace nada`);
     if (rapida) avisoDespues({ repo, head, pruebas: p.d.pruebas, codigo: deCodigo });
     console.log(ordenVigilar(head));
     return 1;
   }
-  console.log(`CORRIÓ: el sandbox sirve ${head.slice(0, 12)} (salud bien, ${ult.migraciones ?? "?"} migraciones)`);
+  console.log(`CORRIÓ: el sandbox sirve ${head.slice(0, 12)}`);
   if (rapida) avisoDespues({ repo, head, pruebas: p.d.pruebas, codigo: deCodigo });
   // 24 nov (main estuvo 4 h en rojo sin que nadie lo viera) · La orden exacta para vigilar la corrida de main de lo que se subió. No se espera aquí.
   console.log(ordenVigilar(head));
@@ -4653,12 +4659,9 @@ async function casos() {
     ok(/\(20 archivos\)/.test(largo) && largo.includes("f14.ts") && !largo.includes("f15.ts") && /… y 5 más/.test(largo), "árbol sucio: con muchos, lista 15 y dice cuántos más"); }
   // El sandbox.
   const H = "c0daa9c" + "1".repeat(33);
-  const sal = (o) => estadoDelSandbox(JSON.stringify({ ok: true, commit: "c0daa9c1", base: { ok: true, migraciones: 494 }, ...o }), H), es = sal({});
-  ok(es.sirve && es.servido === "c0daa9c1" && es.migraciones === 494, "el sandbox sirve el commit: lo dice /api/salud, con sus migraciones");
-  ok(!sal({ ok: false }).sirve && sal({ ok: false }).servido === "c0daa9c1", "el sandbox tiene el commit pero la salud está mal → no");
-  ok(!sal({ commit: "ee136051" }).sirve && !sal({ commit: "desconocido" }).sirve && !sal({ commit: "" }).sirve && !sal({ commit: "c0d" }).sirve, "el sandbox sirve otro commit, ninguno o uno demasiado corto → no");
-  ok(["", null, "<html>502</html>", "null", "[]"].every((x) => !estadoDelSandbox(x, H).sirve) && !estadoDelSandbox('{"ok":true,"commit":"c0daa9c1"}', "").sirve, "el sandbox no contesta, contesta otra cosa o no hay cabeza → no");
-  ok(new URL(SALUD_SANDBOX).pathname === "/api/salud", "la salud del sandbox se lee de su ruta pública");
+  const es = estadoDelSandbox(`2026-11-22T14:00:00.1Z / 200 0.123s\n2026-11-22T14:00:00.2Z /api/salud 200 0.05s\n2026-11-22T14:00:01Z 2026-11-22T13:58:00+00:00 tramos (ok, commit c0daa9c): base 3 s · total 292 s\n2026-11-22T14:00:02Z {"ok":true,"commit":"c0daa9c"}`, H);
+  ok(es.sirve && es.rutas.length === 2 && /tramos \(ok/.test(es.tramos), "el sandbox sirve el commit (salud, tramos y rutas)");
+  ok(!estadoDelSandbox('{"ok":true,"commit":"ee13605"}', H).sirve && !estadoDelSandbox("", H).sirve, "el sandbox sirve otro commit, o no contesta → no");
   // 24 nov · Los pasos locales a la vez: tipos, guardianes y textos arrancan juntos (ninguno espera a otro); las líneas salen en el orden de la lista;
   // los guardianes no repiten textos cuando textos va en su propio paso (y sí cuando van solos, como en una entrega de solo documentos).
   {
