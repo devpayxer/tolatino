@@ -89,6 +89,8 @@ function cargar(rel, stubs = {}) {
     // 10 dic (E5) · Quién pide en la base (lib/acceso-db.ts): su doble (pruebas/lib/acceso-doble.cjs), con la base de mentira que la prueba pasó como './db' o
     // '../db'. Exige la forma de quién pide como el servidor; lo que RLS deja ver lo prueba pruebas/alreves/alrevesRls.cjs contra la base.
     if (/(^|\/)acceso-db$/.test(m)) return require('./acceso-doble.cjs')(stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? null);
+    // 24 dic (1144) · La cuenta de cobro por dueño (lib/cuenta-cobro-dueno.ts): la real, con la base que la prueba pasó.
+    if (/(^|\/)cuenta-cobro-dueno$/.test(m)) return cargar('apps/web/lib/cuenta-cobro-dueno.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? { db: () => { throw new Error('cuenta-cobro-dueno sin ./db'); } } });
     // 22 dic (CA-3) · Cómo se elige el tipo de un negocio (lib/tipo-negocio-comun.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)tipo-negocio-comun$/.test(m)) return cargar('apps/web/lib/tipo-negocio-comun.ts');
     // 22 dic (contrato de formas de cobro) · lib/cobro/<categoría>.ts son datos puros (solo un tipo): se cargan los reales, sin stub. Un doble dejaría a la prueba

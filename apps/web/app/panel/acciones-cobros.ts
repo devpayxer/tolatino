@@ -7,6 +7,7 @@ import { ponerAcceso, qAcceso } from "@/lib/acceso-db";
 import { actualizarCuenta } from "@/lib/cobros";
 import { TARJETA_EN_COBROS } from "@/lib/cobros-modulos";
 import { cuentaActiva } from "@/lib/cuenta-activa";
+import { claveDeCuenta, mismoDueno } from "@/lib/cuenta-cobro-dueno";
 import { pasarela } from "@/lib/pagos/pasarela";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
@@ -35,13 +36,22 @@ export async function cobrosConectar(id: string): Promise<Res & { url?: string }
   try {
     let acct = (await qAcceso<{ a: string }>({ negocio: a.negocio.id }, `select stripe_account_id as a from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0]?.a ?? null;
     if (!acct) {
-      acct = await pasarela.cuentaCrear(a.negocio.id, a.negocio.name);
+      // 24 dic · Después de un cambio de dueño, la cuenta es otra (lib/cuenta-cobro-dueno.ts): con la clave de la primera, Stripe devolvería la del dueño anterior.
+      const k = await claveDeCuenta(a.negocio.id);
+      // La primera cuenta después de un cambio de dueño la conecta el dueño nuevo: quien maneja Cobros desde antes no pone la suya.
+      if (k.anterior && k.dueno !== a.yo.id) return no("El negocio cambió de dueño: la cuenta nueva la conecta el dueño.", "The business changed owners: the new account is connected by the owner.");
+      acct = await pasarela.cuentaCrear(k.clave, a.negocio.name, { meta: { business_id: a.negocio.id }, idem: k.idem });
       const cuenta = acct;
-      await tx(async (c) => {
+      const puso = await tx(async (c) => {
         await ponerAcceso(c, { negocio: a.negocio.id });
+        // El negocio cambió de dueño mientras Stripe contestaba: esta cuenta no es de quien manda ahora.
+        if (!(await mismoDueno(c, a.negocio.id, k.dueno))) return false;
         await c.query(`insert into stripe_accounts (business_id, stripe_account_id, simulated) values ($1, $2, $3) on conflict (business_id) do nothing`, [a.negocio.id, cuenta, cuenta.startsWith("acct_sim_")]);
         await auditar(c, a, "cobros.conectar", { cuenta: "creada" });
+        return true;
       });
+      if (!puso) return SIN_ACCESO;
+      acct = (await qAcceso<{ a: string }>({ negocio: a.negocio.id }, `select stripe_account_id as a from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0]?.a ?? acct;
     }
     const base = pasarela.modoDe(acct) === "stripe" ? await origen() : ""; // 9 dic · el de SU cuenta: la simulada vuelve dentro del sandbox (relativa)
     const url = await pasarela.cuentaEnlace(acct, `${base}/panel/${a.negocio.id}/cobros?vuelta=1`, `${base}/panel/${a.negocio.id}/cobros?otra=1`);

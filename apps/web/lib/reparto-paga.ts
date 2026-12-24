@@ -167,7 +167,7 @@ export async function viajesDeLaSemana(negocio: string): Promise<ViajesSemana> {
           w as (select date_trunc('week', now() at time zone c.tz) as ini from c)
      select count(*) filter (where l.kind = 'cover')::int as n, coalesce(sum(l.amount_cents) filter (where l.kind = 'cover'), 0)::int as cubierto,
             coalesce(sum(l.amount_cents) filter (where l.kind = 'return'), 0)::int as devuelto
-       from business_trip_ledger l, c, w where l.business_id = $1 and l.created_at at time zone c.tz >= w.ini`, [negocio])).rows[0];
+       from business_trip_ledger l, c, w where l.business_id = $1 and l.created_at >= coalesce(negocio_cambio_de_dueno($1), '-infinity') and l.created_at at time zone c.tz >= w.ini`, [negocio])).rows[0];
   const x = r ?? { n: 0, cubierto: 0, devuelto: 0 };
   return { n: x.n, cubierto: x.cubierto, devuelto: x.devuelto, neto: x.cubierto - x.devuelto };
 }

@@ -1,4 +1,5 @@
 import { VE_LA_CASA } from "./lugar-pedido";
+import { cuentaDeOperacion } from "./cuenta-cobro-dueno";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
@@ -46,6 +47,11 @@ const MES_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const diaCorto = (f: string): Bi => { const d = s2d(f); return { es: `${d.getUTCDate()} ${MES[d.getUTCMonth()]}`, en: `${MES_EN[d.getUTCMonth()]} ${d.getUTCDate()}` }; };
 const mins = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 
+/* 24 dic (1144) · Los días de más de una renta van a la cuenta que ya la cobró (también tras un cambio de dueño); si esa ya no cobra, nadie: se arregla en el local. */
+async function cuentaDeRenta(op: string, negocio: string): Promise<string | null> {
+  const s = await cuentaDeOperacion(db(), op);
+  return s ? (s.cobra ? s.cuenta : null) : cuentaDe(db(), negocio);
+}
 async function cuentaDe(c: PoolClient | ReturnType<typeof db>, negocio: string): Promise<string | null> {
   const a = (await c.query<{ acct: string }>(`select cuenta as acct from negocio_cuenta_cobro($1) where cobra`, [negocio])).rows[0]?.acct ?? null;
   return pasarela.cuentaUsable(a); // 9 dic (modo por cuenta) · la simulada fuera de producción aunque haya clave; la real, con la clave
@@ -589,9 +595,9 @@ function cierreRecoger(x: Fila, a: Intencion, hold: Retenido, ap: { v: boolean }
     ap.v = !!u.rowCount;
     await pagoRenta(c, a, h.pi, h.marca, h.l4);
     if (!ap.v) { await ev(c, x.op, "payment_captured", "system", null, { es: `Renta de ${money(a.monto)} cobrada cuando ya no estaba apartada: lo revisa To'Latino`, en: `Rent of ${money(a.monto)} charged when it was no longer on hold: To'Latino reviews it` }); return; }
-    if (hold) await c.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method)
-                   values ($1::bigint, $2, $3, $4, 'security', $5, 'card', $6, $7, $7, 0, 'held', $8, $9, now(), $10, $11) on conflict (stripe_payment_intent) do nothing`,
-      [x.op, x.uid, x.biz, x.city, await seqDe(c, x.op, "security"), hold.pi, d.dep, hold.marca, hold.ultimos4, hold.pi.startsWith("pi_sim_"), a.pm]);
+    if (hold) await c.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method, cuenta_cobro)
+                   values ($1::bigint, $2, $3, $4, 'security', $5, 'card', $6, $7, $7, 0, 'held', $8, $9, now(), $10, $11, $12) on conflict (stripe_payment_intent) do nothing`,
+      [x.op, x.uid, x.biz, x.city, await seqDe(c, x.op, "security"), hold.pi, d.dep, hold.marca, hold.ultimos4, hold.pi.startsWith("pi_sim_"), a.pm, a.destino]); // 24 dic (1144) · la cuenta a la que salió esta intención
     // 28 nov (LAUNCH 9q (B), revisión) · El depósito de esta intención queda en el libro de la renta (lo suelta o lo cobra su cierre, liquidarDeposito): se
     // anota «booked» en ESTA transacción, y ni el flujo ni el barrido lo vuelven a tomar para soltarlo (cobro-fuera › soltarDepositoDe, depositoSinSoltar).
     if (hold) await c.query(`update offsession_charges set hold_end = 'booked' where id = $1::bigint and hold_pi = $2::text and hold_end is null`, [a.id, hold.pi]);
@@ -1001,7 +1007,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     const ya = await toque();
     if (ya) return terminarCobroRenta((await CF.intencion(ya.id))!);
     if (x.st !== "out") return no("Solo mientras la tienes.", "Only while you have it.");
-    const destino = await cuentaDe(db(), x.biz);
+    const destino = await cuentaDeRenta(x.op, x.biz);
     if (!destino) return no("Llama al negocio para quedártela un día más.", "Call the business to keep it one more day.");
     const fee = Math.min(await comision(db(), "renta", x.p), x.p);
     // 9t4 · La intención antes de la pasarela (lib/cobro-fuera.ts): el día que se agrega (dia-N) se cobra una sola vez, y el mismo toque otra vez (o con
@@ -1106,7 +1112,7 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
     // Sin depósito y tarde: los días tarde se cobran con la tarjeta. 9t4 · La intención entra en la MISMA transacción que la devolución (lib/cobro-fuera.ts):
     // si el proceso muere después, el barrido la termina con su llave; antes la llave era fija y sin tope de 23 h, y un «sin respuesta» quedaba como
     // «sin cobrar, se arregla en el local» aunque Stripe hubiera cobrado.
-    const destinoT = !x.dep && tarde > 0 ? await cuentaDe(db(), negocio) : null, montoT = tarde * x.p, feeT = destinoT ? Math.min(await comision(db(), "renta", montoT), montoT) : 0;
+    const destinoT = !x.dep && tarde > 0 ? await cuentaDeRenta(x.op, negocio) : null, montoT = tarde * x.p, feeT = destinoT ? Math.min(await comision(db(), "renta", montoT), montoT) : 0;
     let tardeA: import("./cobro-fuera").Intencion | null = null;
     const ok = await tx(async (c) => {
       const u = await c.query(`update rentals set status = 'back', back_at = now(), late_days = $2, late_cents = $3, damage_cents = $4, damage_photo = $5::uuid, damage_note = $6, damage_status = $7, damage_asked_at = case when $7::text is null then null else now() end, odometer_in = coalesce($8::int, odometer_in), updated_at = now()
@@ -1252,13 +1258,13 @@ function renovQue(m: import("./renovar-retencion").Motivo, s: Suelta, held: numb
    renovar (Stripe no la tiene, o se soltó la que salió de más). Mientras va en camino no se le avisa nada a nadie. */
 export async function renovacionDeposito(pago: string): Promise<import("./renovar-retencion").Renovar | null> {
   if (!ID.test(String(pago))) return null;
-  const p = (await qAcceso<{ id: string; op: string; pi: string; held: number; pm: string | null; uid: string; biz: string; city: string; numero: string; n: Bi; cliente: string | null; rid: string }>({ sistema: "rentas" }, 
-    `select p.id::text, p.operation_id::text as op, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as held, r.payment_method as pm, r.user_id::text as uid, r.business_id as biz, r.id::text as rid,
+  const p = (await qAcceso<{ id: string; op: string; pi: string; held: number; pm: string | null; uid: string; biz: string; city: string; numero: string; n: Bi; cliente: string | null; rid: string; cta: string | null }>({ sistema: "rentas" }, 
+    `select p.id::text, p.cuenta_cobro as cta, p.operation_id::text as op, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as held, r.payment_method as pm, r.user_id::text as uid, r.business_id as biz, r.id::text as rid,
             r.city_id as city, o.number as numero, r.item_name as n, nullif(u.first_name, '') as cliente
        from payments p join rentals r on r.operation_id = p.operation_id join operations o on o.id = r.operation_id join users u on u.id = r.user_id
       where p.id = $1::bigint and p.kind = 'security'`, [pago])).rows[0];
   if (!p) return null;
-  const destino = await cuentaDe(db(), p.biz);
+  const destino = p.cta ?? (await cuentaDe(db(), p.biz)); // 24 dic (1144) · la cuenta que recibió el depósito: un cambio de dueño no lo mueve ni lo suelta
   const href = { href: `/panel/${p.biz}/hoy?det=renta:${p.numero}`, ref: ["renta", p.numero] as [string, string] };
   return {
     // 29 nov (LAUNCH 9q «La renovación del depósito de una renta no toma el candado de los cobros») · renta: la renovación se anota con la renta tomada y el

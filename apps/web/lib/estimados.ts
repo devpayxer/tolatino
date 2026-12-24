@@ -1,4 +1,5 @@
 import "server-only";
+import { cuentaDeOperacion } from "./cuenta-cobro-dueno";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
@@ -140,7 +141,8 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number }, L: Lin
 /* ── Retener lo que falta (dentro del candado). Devuelve el pago creado o un error de tarjeta. ── */
 async function retenerFalta(c: PoolClient, o: Op, kind: "estimate" | "extra", seq: number, pm: string | null, falta: number): Promise<Res<{ pi: string | null }>> {
   if (falta <= 0) return { ok: true, pi: null };
-  const t = await tarjetaDe(o.biz);
+  // 24 dic (1144) · Lo que falta va a la cuenta que ya cobró en esta cita (un cambio de dueño a mitad no la parte en dos); sin cobros todavía, a la de hoy.
+  const suya = await cuentaDeOperacion(c, o.id), t = suya ? { on: suya.cobra, cuenta: suya.cuenta } : await tarjetaDe(o.biz);
   if (!t.on || !t.cuenta) return { ok: true, pi: null };
   if (!pm || !/^pm_[A-Za-z0-9_]{3,200}$/.test(pm)) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
   // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
@@ -498,14 +500,14 @@ export async function renovarRetenciones(negocio: string): Promise<void> {
    renovar (hold_no_renovada: Stripe no la tiene, o se soltó la que salió de más). Mientras va en camino no se le avisa nada a nadie. */
 export async function renovacionRetencion(pago: string): Promise<import("./renovar-retencion").Renovar | null> {
   if (!/^\d{1,18}$/.test(String(pago))) return null;
-  const p = (await qAcceso<{ id: string; op: string; kind: "estimate" | "extra"; pi: string; held: number; pm: string | null; num: string; uid: string; city: string; biz: string }>({ sistema: "estimados" }, 
-    `select p.id::text, p.operation_id::text as op, p.kind, p.stripe_payment_intent as pi, p.held_cents as held, p.payment_method as pm, o.number as num, o.user_id::text as uid, o.city_id as city, p.business_id as biz
+  const p = (await qAcceso<{ id: string; op: string; kind: "estimate" | "extra"; pi: string; held: number; pm: string | null; num: string; uid: string; city: string; biz: string; cta: string | null }>({ sistema: "estimados" }, 
+    `select p.id::text, p.cuenta_cobro as cta, p.operation_id::text as op, p.kind, p.stripe_payment_intent as pi, p.held_cents as held, p.payment_method as pm, o.number as num, o.user_id::text as uid, o.city_id as city, p.business_id as biz
        from payments p join operations o on o.id = p.operation_id where p.id = $1::bigint and p.kind in ('estimate', 'extra')`, [pago])).rows[0];
   if (!p) return null;
   const t = await tarjetaDe(p.biz);
   const fee = Math.min(await comision(db(), "cita", p.held), p.held);
   return {
-    kind: "estimado", pago: p.id, pi: p.pi, op: p.op, negocio: p.biz, ciudad: p.city, uid: p.uid, monto: p.held, fee, destino: t.on ? t.cuenta : null, pm: p.pm, idem: `renov-${p.id}`,
+    kind: "estimado", pago: p.id, pi: p.pi, op: p.op, negocio: p.biz, ciudad: p.city, uid: p.uid, monto: p.held, fee, destino: p.cta ?? (t.on ? t.cuenta : null), pm: p.pm, idem: `renov-${p.id}`,
     meta: { appointment: p.num, business_id: p.biz, kind: p.kind },
     nueva: async (c, r) => {
       if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "estimados" }); // Seguridad · S-02 (0471)

@@ -210,6 +210,13 @@ async function soltarOtroMonto(base: string, centavos: number, persona: string):
   if (!a || a.monto === centavos || (a.status !== "pendiente" && a.status !== "verificada")) return true;
   return soltarIntento(a.pi, { monto: a.monto, persona }, true);
 }
+/* 24 dic (1144) · Una verificación del banco que nació para la cuenta de un dueño anterior no paga al de hoy: se suelta y es otro intento. */
+async function soltarOtraCuenta(base: string, destino: string, persona: string): Promise<boolean> {
+  const a = await accionPrevia(base);
+  if (!a || (a.status !== "pendiente" && a.status !== "verificada")) return true;
+  const d = (await db().query<{ d: string | null }>(`select destination as d from card_attempts where payment_intent = $1 order by card_attempts.id desc limit 1`, [a.pi])).rows[0]?.d;
+  return !d || d === destino || soltarIntento(a.pi, { monto: a.monto, persona }, true);
+}
 const mirarIntento = {
   intento: (pi: string) => pasarela.intento(pi), soltar: (pi: string, x: { monto: number; persona: string }) => soltarIntento(pi, x), simulada: (pm: string) => modoPm(pm) === "simulador",
   buscar: (ref: string, pm: string) => pasarela.buscarCobro(ref, { retencion: true, via: pm }),
@@ -241,6 +248,7 @@ export const pasarela = {
     // 9k · 3-D Secure: si este mismo cobro ya pidió verificar, se sigue donde quedó (pendiente → la hoja otra vez; verificada → retenido, sin cobrar
     // otra vez); si venció o falló, es un intento nuevo con otra llave.
     if (x.usuario && !x.fuera && !(await soltarOtroMonto(x.idem, x.centavos, x.usuario.id))) return { ok: false, codigo: "sin_respuesta", mensaje: ESPERA_BANCO };
+    if (x.usuario && !x.fuera && !(await soltarOtraCuenta(x.idem, x.destino, x.usuario.id))) return { ok: false, codigo: "sin_respuesta", mensaje: ESPERA_BANCO };
     const v = await this.verificacionPrevia(x.idem, !!x.usuario);
     if (v && "r" in v) return v.r;
     const I = await empezarIntento(x, v?.idem ?? x.idem, mirarIntento);
@@ -661,7 +669,7 @@ export const pasarela = {
 
   /* ── Cuentas de cobro (Connect Express) ── */
   /* `clave` = el negocio (su cuenta) o «m-<miembro>» (la cuenta propia de una silla rentada, 3d). */
-  async cuentaCrear(clave: string, nombre: string, o: { mcc?: string; meta?: Record<string, string> } = {}): Promise<string> {
+  async cuentaCrear(clave: string, nombre: string, o: { mcc?: string; meta?: Record<string, string>; idem?: string } = {}): Promise<string> {
     if (modoPago() === "simulador") return `acct_sim_${clave}`;
     const a = await stripe<{ id: string }>("POST", "/v1/accounts", {
       type: "express", country: "US", capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
@@ -670,7 +678,7 @@ export const pasarela = {
       // E1 (LAUNCH 966) · Y si su saldo queda negativo (una devolución o una disputa se llevó más de lo que tenía), Stripe lo recupera de su banco
       // (debit_negative_balances): con cobros con destino, lo que no se recupere lo pone To'Latino. Lo mismo en cuentaPagos (CALENDARIO).
       settings: { payouts: CALENDARIO(false) },
-    }, { idem: `acct-${clave}` });
+    }, { idem: `acct-${o.idem ?? clave}` });
     return a.id;
   },
   /* 9 dic (modo por cuenta) · Las de una cuenta que ya existe van al modo de SU id (una simulada en producción no tiene a dónde ir: se rechaza). */

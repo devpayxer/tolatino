@@ -174,6 +174,11 @@ const ADM = '5705550199';
     // y la comprobación de «internas» tiene dónde buscar (un pago revertido lleva los tres ids de Stripe y sus fechas).
     R(`insert into driver_payouts (user_id, city_id, kind, amount_cents, stripe_account_id, transfer_id, payout_id, reversal_id, status, idempotency_key, simulated, transferred_at, failed_at, reversed_at)
       values ('${UA}', 'hzl', 'instant', 500, 'acct_sim_n9u2-${RUN}', 'tr_sim_n9u2-${RUN}', 'po_sim_n9u2-${RUN}', 'trr_sim_n9u2-${RUN}', 'reversed', 'n9u2-pago-${RUN}', true, now(), now(), now())`);
+    // 24 dic (1145) · Un pago de la persona con la cuenta de cobro del negocio que lo recibió: pagos trae su fila y «internas» tiene dónde buscar.
+    const OPN = R(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, total_cents, subtotal_cents, details)
+      values ('C-N${RUN}', 'appointment', (select city_id from businesses where id = '${OTRO}'), '${OTRO}', '${UA}', 'app', gen_random_uuid(), 'confirmed', 500, 500, '{}'::jsonb) returning id`);
+    R(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, status, held_at, simulated, cuenta_cobro)
+      values (${OPN}, '${UA}', '${OTRO}', (select city_id from businesses where id = '${OTRO}'), 'estimate', 'card', 'pi_sim_n9u2_${RUN}', 500, 500, 'held', now(), true, 'acct_sim_n9u2_${RUN}') returning id`);
     // Un papel de la persona (9w-5) con su llave interna (object_key): documentos_de_repartidor.json trae su fila y «internas» tiene dónde buscar.
     // «replaced» y no «pending»: solo puede haber un pendiente por persona y tipo, y la prueba corre más de una vez sobre la misma cuenta.
     R(`insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on, status, replaced_at)

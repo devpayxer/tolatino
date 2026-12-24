@@ -28,6 +28,7 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 | Confirmas tarde y otro intento ya cobró | El enlace viejo ya no sirve: nunca se cobra dos veces. |
 | Tu banco rechaza la confirmación | No se cobra; el siguiente intento sale solo y te avisamos. |
 | Otra persona abre tu enlace | No existe para ella: solo quien paga lo confirma. |
+| El negocio cambia de dueño | Cada dueño tiene su propia cuenta. La del anterior deja de recibir cobros nuevos; lo que se cobró en su tiempo, sus devoluciones y sus eventos ya terminados siguen con ella. El dueño nuevo conecta la suya en Cobros: hasta entonces el negocio sigue a la vista y no cobra con tarjeta. |
 | Un pago al banco falla (cuenta cerrada) | To'Latino recibe la alerta y te escribe; el dinero no se pierde. |
 | To'Latino pausa tus pagos al banco | Sigues vendiendo todo con tarjeta (pedidos, citas, boletos, inscripciones, noches, planes, rentas); tus clientes no notan nada. Lo cobrado se queda en tu cuenta de Stripe y te llega el primer martes después de reanudar. |
 | Sandbox | La tarjeta 4000 0027 6000 3184 siempre pide confirmar; el «banco» de pruebas contesta en la hoja. |
@@ -35,6 +36,9 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 ## Preguntas frecuentes
 **¿Por qué mis clientes no ven el depósito que puse?** Porque falta conectar tu cuenta de cobro. Tócala en Cobros › «Conectar con Stripe».
 **¿Por qué no se cobran mis inscripciones, mesas, viajes, boletos o eventos privados?** Esos cobros en la app van con Pro. Con Free, tu ajuste se guarda y espera.
+**Vendí mi negocio. ¿Pierdo lo que cobré?** No. Te sigue llegando a tu banco. Entra a Stripe con tu correo para verlo: el panel del negocio ya no es tuyo.
+**Compré un negocio. ¿Puedo usar la cuenta del dueño anterior?** No. La cuenta va con los datos y el banco de una persona: conecta la tuya en Cobros. Un depósito que ya estaba
+puesto espera y rige solo cuando tu cuenta esté lista.
 **¿Por qué el martes?** Es el día fijo de pago de To'Latino para todos los negocios.
 **¿Dónde veo cuándo llega?** En Cobros, «te llega el martes».
 
@@ -65,6 +69,7 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 | You confirm late and another attempt already charged | The old link no longer works: you are never charged twice. |
 | Your bank rejects the confirmation | Nothing is charged; the next attempt goes out on its own and we notify you. |
 | Someone else opens your link | It does not exist for them: only whoever pays confirms it. |
+| The business changes owners | Each owner has their own account. The previous owner's stops receiving new charges; what was charged in their time, its refunds and their finished events stay with it. The new owner connects theirs in Payouts: until then the business stays visible and does not take cards. |
 | A bank payout fails (closed account) | To'Latino gets the alert and writes to you; the money is not lost. |
 | To'Latino pauses your bank payouts | You keep selling everything by card (orders, appointments, tickets, enrollments, nights, plans, rentals); your customers notice nothing. What you charge stays in your Stripe account and reaches you the first Tuesday after they resume. |
 | Sandbox | The card 4000 0027 6000 3184 always asks for confirmation; the test «bank» answers in the sheet. |
@@ -72,5 +77,8 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 ### FAQ
 **Why don't my customers see the deposit I set?** Your payout account is not connected yet. Go to Payouts › «Connect with Stripe».
 **Why aren't my enrollments, tables, trips, tickets or private events being charged?** Charging for those in the app comes with Pro. On Free, your setting is saved and waits.
+**I sold my business. Do I lose what I charged?** No. It keeps reaching your bank. Sign in to Stripe with your email to see it: the business panel is no longer yours.
+**I bought a business. Can I use the previous owner's account?** No. The account carries one person's details and bank: connect yours in Payouts. A deposit that was already
+set waits and applies on its own once your account is ready.
 **Why Tuesday?** It is To'Latino's fixed payout day for all businesses.
 **Where do I see when it arrives?** In Charges, «it reaches you on Tuesday».

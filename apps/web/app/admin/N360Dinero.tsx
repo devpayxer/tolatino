@@ -7,7 +7,7 @@ import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 import type { Dinero } from "@/lib/admin-dinero";
-import { pagosPausar } from "./acciones-dinero";
+import { pagosPausar, pagosPausarAnterior } from "./acciones-dinero";
 import { planAnular, planCortesia, planExtender, planQuitarCortesia, planReintentar } from "./acciones-planes";
 import type { Confirmar } from "./Colas";
 import { driveBloques } from "./DriveAdmin";
@@ -53,6 +53,12 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
   if (c && P.pausar && (c.estado === "enabled" || c.pausado)) L.push({ type: "acts", items: [c.pausado
     ? { l: E2("Reanudar pagos", "Resume payouts"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Reanudar los pagos de ${nombre}`, `Resume payouts for ${nombre}`), cta: E2("Reanudar", "Resume"), sub: E2("Lo pendiente sale el próximo martes. El dueño recibe el aviso.", "What’s pending goes out next Tuesday. The owner gets the notice."), plantillas: [E2("Se resolvió la disputa.", "The dispute was resolved."), E2("Se confirmó que no hubo fraude.", "Confirmed there was no fraud.")], nota: "interna", hacer: (m) => pagosPausar(id, false, m) }) }
     : { l: E2("Pausar pagos", "Pause payouts"), v: "danger", icon: "lock", onClick: () => setConf({ titulo: E2(`Pausar los pagos de ${nombre}`, `Pause payouts for ${nombre}`), cta: E2("Pausar", "Pause"), peligro: true, sub: E2("El dinero sigue cobrándose pero no sale al banco hasta que lo reanudes. Úsalo con disputas o sospecha de fraude. El dueño recibe el aviso.", "Money is still charged but doesn’t go to the bank until you resume. Use it with disputes or suspected fraud. The owner gets the notice."), plantillas: POR(E2), nota: "persona", hacer: (m) => pagosPausar(id, true, m) }) }] });
+  // 24 dic (1144) · Las cuentas de dueños anteriores: lo que cobraron en su tiempo sigue siendo suyo y sale a su banco; el equipo puede pausarlo.
+  if (d.anteriores.length) L.push({ type: "group", k: E2("CUENTAS ANTERIORES", "PREVIOUS ACCOUNTS") }, { type: "rows", items: d.anteriores.map((a) => ({ key: a.id, icon: "card", chev: P.pausar,
+    t: `${a.dueno}${a.banco ? ` · ·· ${a.banco}` : ""}`, s: E2(`Del ${fecha(a.desde)} al ${fecha(a.hasta)}. Lo que cobró entonces le sigue llegando.`, `From ${fecha(a.desde)} to ${fecha(a.hasta)}. What it charged then still goes to it.`),
+    tag: a.pausada ? E2("EN PAUSA", "PAUSED") : a.recibe ? E2("RECIBE LO SUYO", "GETS ITS OWN") : E2("SIN PAGOS", "NO PAYOUTS"), tone: a.pausada ? "danger" : "neutral",
+    ...(P.pausar ? { onClick: () => setConf({ titulo: a.pausada ? E2(`Reanudar los pagos de ${a.dueno}`, `Resume payouts for ${a.dueno}`) : E2(`Pausar los pagos de ${a.dueno}`, `Pause payouts for ${a.dueno}`), cta: a.pausada ? E2("Reanudar", "Resume") : E2("Pausar", "Pause"), peligro: !a.pausada,
+      sub: E2("Es la cuenta de un dueño anterior. La del dueño de hoy no cambia.", "This is a previous owner’s account. The current owner’s does not change."), nota: "interna", hacer: (m: string) => pagosPausarAnterior(a.id, !a.pausada, m) }) } : {}) })) });
 
   const pagos: Bloque = d.pagos.length
     ? { type: "rows", items: d.pagos.map((p) => ({ key: p.martes, icon: "dollar", t: E2(`${money(p.monto)} al banco`, `${money(p.monto)} to the bank`), s: `${dia(p.martes)} · ${p.n} ${E2(p.n === 1 ? "cobro" : "cobros", p.n === 1 ? "charge" : "charges")}${c?.banco ? ` · ·· ${c.banco}` : ""}`,
