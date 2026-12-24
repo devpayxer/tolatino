@@ -57,3 +57,8 @@ Al juntar con Confianza (`claude/carril-confianza`): **Seguridad · S-58** en `l
 - La batería completa, los 9 dispositivos y una base recién sembrada: aquí corrieron las pruebas de lo tocado, todos los guardianes y los «al revés» de Transporte y de permisos.
 - Todo junto con `main`: esta rama no lo ha juntado.
 - **Dos guardianes en rojo, solo por el reparto** (`dirigidaEnPartes`, 11 suites; `repartoAsignado`, 9 pruebas): `pruebas/reparto*.json` los regenera Integración.
+
+## Al cerrar la sesión (24 dic)
+- Transporte sigue guardada: TR-3 a TR-11 sin empezar. La rama no está unida al 5b; al unirla chocan 33 archivos (dinero y citas incluidos): se hace con sus pruebas, no a la ligera.
+- La migración 0881 la usa el parche de Autos (`docs/diseno/plan/entregas/autos-1.patch`). La siguiente libre de este carril es la 0882.
+- El Paquete 6 trae la 0617 (Seguridad · S-98), que toca la devolución de un tramo: leer `4a5f0c752` antes de seguir con el dinero de los viajes.

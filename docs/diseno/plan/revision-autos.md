@@ -351,4 +351,4 @@ El ayudante que iba a refutar ese bloque quedó parado y no entregó nada. AUT-7
 ## Arreglos hechos (24 dic)
 Primer bloque de este carril: AUT-8, 12, 14, 24, 25, 31, 32, 44, 65 y 70, y AUT-46 y 47 en el formulario del vehículo. Va como parche sobre la punta del 5b (`89d4cae1b`), porque esta rama
 trae Transporte sin integrar: `git am -3 docs/diseno/plan/entregas/autos-1.patch`. Trae la migración 0881.
-Pendiente de «errores a la vista» de Auto: AUT-7, AUT-29 y el millaje de «Millaje» y de «Anotar» (AUT-46).
+Sin empezar, para LAUNCH: AUT-7, AUT-29, AUT-89 y el resto de AUT-46 (los campos de «Millaje» y de «Anotar» todavía leen «85,000.5» como 850,005).
