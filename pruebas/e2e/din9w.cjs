@@ -87,9 +87,9 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     ok(sql(`select count(*) from notifications where tpl = 'pay_released' and ref_id = '${P1.num}'`) === '1', '«Liberamos …» (pay_released), una vez');
     const m1 = await (await telefono(b)).newPage(); m1.on('pageerror', (e) => err.push(e.message));
     await entrarComo(m1, P1.tel); await m1.goto(B + `/pedido/${P1.num}`);
-    await m1.getByText('no pudo aceptarlo.', { exact: false }).first().waitFor();
+    await m1.getByText('no pudo aceptarlo: Cierre imprevisto.', { exact: false }).first().waitFor();
     const t1 = await texto(m1);
-    ok(/no pudo aceptarlo\. No se cobró nada\./.test(t1) && !/todavía no se soltó|Se cobraron/.test(t1), 'la pantalla del cliente: «no pudo aceptarlo. No se cobró nada.»');
+    ok(/no pudo aceptarlo: Cierre imprevisto\. No se cobró nada\./.test(t1) && !/todavía no se soltó|Se cobraron/.test(t1), 'la pantalla del cliente: «no pudo aceptarlo: Cierre imprevisto. No se cobró nada.»');
     await m1.screenshot({ path: OUT + 'd9w-pedido-rechazado-m.png' });
     await m1.context().close();
 

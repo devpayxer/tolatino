@@ -25,7 +25,7 @@ const viva = (c) => sql(`select ${c} from walkin_queue where business_id = '${BI
     await m.goto(B + '/n/' + BIZ); await m.getByText('Reservar mesa').first().waitFor(); ok((await m.getByText('Fila de hoy').count()) === 0, 'apagada: no sale en la página');
     await t.goto(B + P + '/vendes/reservaciones'); const fila = t.getByText('Fila para quien quiere mesa ahora', { exact: true }); await fila.scrollIntoViewIfNeeded();
     await t.getByRole('switch', { name: /Fila para quien quiere mesa ahora/ }).click(); await t.getByText('Fila encendida: ya sale en tu página', { exact: false }).waitFor();
-    await t.getByText('MINUTOS POR GRUPO', { exact: false }).waitFor(); await t.getByRole('button', { name: '20 min', exact: true }).last().click(); await t.getByText('la espera ya sale así', { exact: false }).waitFor();
+    await t.getByText('MINUTOS POR GRUPO', { exact: false }).waitFor(); await t.getByRole('button', { name: '20 min', exact: true }).first().click(); await t.getByText('la espera ya sale así', { exact: false }).waitFor();
     ok(sql(`select queue_on || '|' || queue_group_min from reservation_settings where business_id = '${BIZ}'`) === 'true|20', 'encendida, con 20 minutos por grupo');
     await fila.scrollIntoViewIfNeeded(); await shot(t, 'fila-ajustes-tel.png'); ok(await cabe(t), 'los ajustes no se desbordan en el teléfono');
 
