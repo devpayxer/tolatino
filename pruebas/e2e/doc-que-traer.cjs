@@ -27,13 +27,13 @@ const NUEVAS = [];
     console.log('A · El consultorio lo marca');
     await m.goto(B + `/n/${S}?tab=svc`); await clic(m.getByText(NOM, { exact: true })); await visE(m.getByRole('button', { name: 'Elegir hora' })); ok(await caja.count() === 0, 'sin nada marcado no hay recuadro');
     await con.goto(B + `/panel/${S}/vendes/servicios?det=svc:${SVC}`); await visE(det.getByText('QUÉ TRAER · OPCIONAL'));
-    await clic(det.getByRole('button', { name: 'La orden del doctor' })); await clic(det.getByRole('button', { name: /^Venir en ayunas/ })); await foto(con, 'panel-d'); await clic(det.getByRole('button', { name: 'Guardar', exact: true }));
-    for (let i = 0; i < 40 && !/ayuno/.test(trae()); i++) await con.waitForTimeout(250); ok(trae() === '["orden", "ayuno"]', 'se guarda lo marcado');
+    await clic(det.getByRole('button', { name: 'La orden del doctor' })); await clic(det.getByRole('button', { name: /^Venir en ayunas/ })); await clic(det.getByRole('button', { name: 'Sin joyas ni ropa con metal' })); await foto(con, 'panel-d'); await clic(det.getByRole('button', { name: 'Guardar', exact: true }));
+    for (let i = 0; i < 40 && !/ayuno/.test(trae()); i++) await con.waitForTimeout(250); ok(trae() === '["orden", "ayuno", "metal"]', 'se guarda lo marcado');
 
     console.log('B · Se lee en el servicio, antes de enviar y en la cita');
-    const tiene = async () => { const t = await (await visE(caja)).innerText(); return /QUÉ TRAER/.test(t) && /La orden del doctor/.test(t) && /Venir en ayunas: pregunta desde qué hora/.test(t); };
+    const tiene = async () => { const t = await (await visE(caja)).innerText(); return /QUÉ TRAER\s+La orden del doctor\s+CÓMO PREPARARTE\s+Venir en ayunas: pregunta desde qué hora\s+Sin joyas ni ropa con metal\s*$/.test(t); };
     // Lo que no es de la lista (escrito a mano en la base) tampoco se enseña.
-    sql(`update items set svc_attrs = jsonb_set(svc_attrs, '{trae}', '["orden", "ayuno", "otra cosa"]') where id = ${SVC}`);
+    sql(`update items set svc_attrs = jsonb_set(svc_attrs, '{trae}', '["orden", "ayuno", "metal", "otra cosa"]') where id = ${SVC}`);
     await m.goto(B + `/n/${S}?tab=svc`); await clic(m.getByText(NOM, { exact: true })); ok(await tiene(), 'en el servicio'); ok(!/otra cosa/.test(await caja.first().innerText()), 'lo que no es de la lista no sale'); await foto(m, 'servicio-m');
     await clic(m.getByRole('button', { name: 'Elegir hora' })); await m.waitForURL(/\/consulta\?/);
     await clic(m.getByText('No tengo seguro', { exact: true })); await clic(m.getByText('Para mí', { exact: true })); await clic(m.getByRole('button', { name: 'Continuar' }));
@@ -41,12 +41,12 @@ const NUEVAS = [];
     ok(await tiene(), 'antes de enviar'); await foto(m, 'enviar-m');
     await clic(m.getByRole('button', { name: /^(Enviar solicitud|Confirmar cita)$/ })); await m.waitForURL(/\/cita\/C-\d+/); const N = m.url().match(/C-\d+/)[0]; NUEVAS.push(N);
     ok(await tiene(), 'dentro de la cita'); await foto(m, 'cita-m');
-    const e = await abre(TEL, D); await e.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await e.goto(B + `/cita/${N}`); await visE(e.getByText('The doctor’s order')); await visE(e.getByText('WHAT TO BRING')); ok(true, 'en inglés y en computadora'); await foto(e, 'cita-d');
+    const e = await abre(TEL, D); await e.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await e.goto(B + `/cita/${N}`); await visE(e.getByText('The doctor’s order')); await visE(e.getByText('WHAT TO BRING')); await visE(e.getByText('HOW TO GET READY')); await visE(e.getByText('No jewelry or clothes with metal')); ok(true, 'en inglés y en computadora'); await foto(e, 'cita-d');
 
     console.log('C · Nunca en un aviso ni guardado en la cita');
     const av = sql(`select count(*) || '|' || coalesce(string_agg(n::text, ' '), '') from notifications n where ref_kind = 'appointment' and ref_id = '${N}'`);
-    ok(Number(av.split('|')[0]) > 0 && !/ayunas|fasting|orden del doctor|doctor.s order/i.test(av), `los ${av.split('|')[0]} avisos de esa cita no lo dicen`);
-    ok(!/ayun|"trae"/.test(sql(`select details::text from operations where number = '${N}'`)), 'la cita no lo guarda');
+    ok(Number(av.split('|')[0]) > 0 && !/ayunas|fasting|joyas|jewelry|orden del doctor|doctor.s order/i.test(av), `los ${av.split('|')[0]} avisos de esa cita no lo dicen`);
+    ok(!/ayun|metal|"trae"/.test(sql(`select details::text from operations where number = '${N}'`)), 'la cita no lo guarda');
 
     console.log('D · Cancelada, ya no sale');
     sql(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now() where number = '${N}'`); await m.goto(B + `/cita/${N}`); await visE(m.getByRole('button', { name: 'Buscar otra hora' })); ok(await caja.count() === 0, 'una cita cancelada no dice qué traer');
