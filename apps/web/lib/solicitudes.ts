@@ -706,7 +706,7 @@ const RECIBE_HOGAR = (sub: string) => `b.category_id = 'NEG-HOGAR' and b.status 
               where t2.business_id = b.id and t2.notified_at > now() - interval '1 day' and r2.rubro = 'hogar' and r2.mode in ${SOL.hogar.modos}) < ${cfgSql(SOL.hogar.maxNeg)}`;
 /* Por qué ese negocio no puede tomar el trabajo en esa casa (alias a: g, su punto, y tenure); nulo = puede. */
 const MOTIVO_CASA = `case ${ZONA("b", "a.g")} when 'fuera' then 'fuera' when 'sin_punto_negocio' then 'fuera' when 'sin_punto_destino' then 'sin_punto'
-                 else case when a.tenure = 'inq' and coalesce(b.filter_values, '{}') && array['dueno', 'land'] and not ('inq' = any (coalesce(b.filter_values, '{}'))) then 'duenos' end end`;
+                 else case when a.tenure = 'inq' and b.filter_values && array['dueno','land'] and not (b.filter_values && array['inq']) then 'duenos' end end`;
 /* 1.º cada negocio (en orden, para que dos envíos no se crucen), 2.º la persona. Después, el artículo y las filas. */
 async function candadosHogar(c: Q, userId: string, negocios: string[]) {
   for (const b of [...new Set(negocios)].sort()) await c.query(`select pg_advisory_xact_lock(hashtext('sol:' || $1::text))`, [b]);
