@@ -517,11 +517,11 @@ export async function pausarVisitas(c: PoolClient, negocio: string, itemId: stri
 export async function seguirVisitas(c: PoolClient, negocio: string, itemId: string): Promise<number> {
   // El tiempo en pausa no le cuenta a nadie. Lo que contesta el negocio: los minutos con el local abierto que le quedaban al pausar, contados desde ahora (plazo_negocio, 0596; el minuto de más es el redondeo).
   // Lo que contesta la persona (otra hora): se corre lo que duró la pausa. Nunca pasa de una hora antes de la visita ni acorta lo que ya había.
-  const VUELVE = `o.kind = 'visit' and o.business_id = $1 and o.details->>'item_id' = $2 and o.respond_by is not null and ${ULT_PAUSA} = 'vis_pausa'`;
+  const VUELVE = `o.business_id = $1 and o.details->>'item_id' = $2 and o.respond_by is not null and ${ULT_PAUSA} = 'vis_pausa'`;
   const PAUSA = `(select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'vis_pausa')`;
   await c.query(`update operations o set respond_by = greatest(o.respond_by, (select z.vence from plazo_negocio(o.business_id, ${PAUSA}, 1, o.respond_by, null, true) q,
-        lateral plazo_negocio(o.business_id, now(), q.abiertos_min + 1, o.scheduled_at - interval '1 hour', null, true) z)), updated_at = now() where ${VUELVE} and o.status = 'pending'`, [negocio, itemId]);
-  await c.query(`update operations o set respond_by = greatest(o.respond_by, least(o.respond_by + (now() - ${PAUSA}), o.scheduled_at - interval '1 hour')), updated_at = now() where ${VUELVE} and o.status = 'change_proposed'`, [negocio, itemId]);
+        lateral plazo_negocio(o.business_id, now(), q.abiertos_min + 1, o.scheduled_at - interval '1 hour', null, true) z)), updated_at = now() where o.kind = 'visit' and ${VUELVE} and o.status = 'pending'`, [negocio, itemId]);
+  await c.query(`update operations o set respond_by = greatest(o.respond_by, least(o.respond_by + (now() - ${PAUSA}), o.scheduled_at - interval '1 hour')), updated_at = now() where o.kind = 'visit' and ${VUELVE} and o.status = 'change_proposed'`, [negocio, itemId]);
   return (await c.query(`insert into operation_events (operation_id, kind, actor) select o.id, 'vis_sigue', 'system' from operations o
       where o.kind = 'visit' and o.business_id = $1 and o.details->>'item_id' = $2 and o.status = any($3::text[]) and not ${EN_PAUSA} and ${ULT_PAUSA} = 'vis_pausa'`, [negocio, itemId, VIVAS])).rowCount ?? 0;
 }
