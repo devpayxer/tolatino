@@ -6,13 +6,14 @@
 //       y una solicitud con puros «no lo hacemos» no cuenta como abierta: ABIERTA_PQ exige un precio que valga o alguien que todavía pueda contestar;
 //   (5) lo que contesta la persona va en su columna (customer_answers), nunca dentro de form; y el contenido de Hogar no corre fuera del sandbox ni pone precio a una plantilla.
 //   (6) las respuestas de una urgencia se validan en el servidor contra sus preguntas, van en customer_answers y el negocio las ve solo mientras puede tomarla o la tiene, nunca el equipo.
-// Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesHogarPorOficio.cjs. Lo que pasa de verdad: pruebas/e2e/hogar-hasta-3.cjs.
+//   (7) la visita es un solo número: lo que enseñó la lista se guarda con la solicitud, el negocio no contesta una más cara, y las horas, la reserva y la cita cobran ese número.
+// Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesHogarPorOficio.cjs. Lo que pasa de verdad: pruebas/e2e/hogar-hasta-3.cjs y hogar-visita-vista.cjs.
 const G = "solicitudHogarPorOficio";
 export const NOMBRE = G;
-const S = "apps/web/lib/solicitudes.ts", SC = "apps/web/lib/solicitudes-comun.ts", M = "packages/db/migrations/0758_mudanza_sin_clasificar_y_renovada.sql", CO = "infra/pruebas/contenido.sql";
+const S = "apps/web/lib/solicitudes.ts", SC = "apps/web/lib/solicitudes-comun.ts", M = "packages/db/migrations/0758_mudanza_sin_clasificar_y_renovada.sql", CO = "infra/pruebas/contenido.sql", V = "apps/web/lib/visitas.ts";
 
 export function solicitudHogarPorOficio({ existsSync, falla, sinComent, archivos, readFileSync }) {
-  for (const f of [S, SC, M, CO]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+  for (const f of [S, SC, M, CO, V]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
   const una = (t) => t.replace(/\s+/g, " "), s = una(sinComent(S)), sc = una(sinComent(SC)), si = (c, f, m) => { if (!c) falla(G, f, 0, m); };
   const fn = (x) => { const i = s.indexOf(`async function ${x}(`), j = s.indexOf("async function ", i + 20); return i < 0 ? "" : s.slice(i, j < 0 ? undefined : j); };
   // (1)
@@ -39,6 +40,12 @@ export function solicitudHogarPorOficio({ existsSync, falla, sinComent, archivos
   const pe = fn("pedirEm");
   si(pe.includes('respuestasDe(f.resp, (await pideEm(f.ek)).preguntas)') && pe.includes("respond_by, customer_answers) values") && !/const form = \{[^;]*\b(?:resp|respuestas)\b\s*:/.test(pe), S, "las respuestas de una urgencia pasan por sus preguntas y van en customer_answers, nunca dentro de form");
   si(fn("emergenciasPanel").includes("case when not $3::boolean and t.status in ('sent', 'taken') then r.customer_answers end as resp,"), S, "las respuestas de una urgencia: solo quien puede tomarla o la tiene, nunca la vista del equipo");
+  // (7)
+  const v = una(sinComent(V)), re = fn("responderSolicitud"), env = v.slice(v.indexOf("async function enviarVisita("));
+  si(/shown_visit_cents\) values \(\$1::bigint, \$2, \$3::bigint, \$4, \$5::int\)`, \[id, x!\.id, x!\.item, k\+\+, x!\.visita\]/.test(p) && p.includes('typeof v === "number" && x!.visita > v'), S, "pedirPqHogar guarda la visita que enseñó la lista y no manda si subió con la lista abierta");
+  si(re.includes("const vis = visitaContestada(visita, t.vista); if (que !== \"no\" && !vis.ok) return") && re.includes("nota, visita: vis.visita,") && sc.includes("{ ok: (visita ?? vista) <= vista, visita: visita ?? vista }"), S, "la visita que contesta el negocio no pasa de la que vio la persona, y esa queda escrita");
+  si(/const VISITA_COT = `case when r\.mode = 'pq' and r\.rubro = 'hogar' and t\.item_id = \$4::bigint then coalesce\(case when t\.reply->>'visita' [^`]* t\.shown_visit_cents,/.test(s) && (s.match(/\$\{VISITA_COT\} as visita/g) ?? []).length === 3, S, "VISITA_COT: lo contestado, luego lo enseñado; la misma cuenta al ver y al reservar");
+  si(env.includes("s = conVisitaCot(P.s, visitaCot);") && env.includes("if (pre && pre.visita !== visitaCot) {") && v.includes("P.s = conVisitaCot(P.s, visita);"), V, "las horas y la reserva cobran la visita del presupuesto, no el precio que el servicio tenga hoy");
   const h = readFileSync(CO, "utf8").match(/do \$oficio\$[\s\S]*?end \$oficio\$;/)?.[0] ?? "";
   si(/begin\s+if to_regprocedure\('public\.legal_entorno\(\)'\) is null or legal_entorno\(\) <> 'pruebas' then\s+raise exception/.test(h) && !/(?:update|into)\s+service_templates/i.test(h) && (h.match(/z\.is_demo/g) ?? []).length >= 3, CO, "el contenido de Hogar: primero el candado del sandbox, solo negocios de ejemplo y ninguna plantilla tocada");
 }

@@ -55,7 +55,7 @@ const UUID = () => require('crypto').randomUUID();
     './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
   });
   const V = cargar('apps/web/lib/visitas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
-    './solicitudes': { ligarCita: async () => undefined, usarPre: async (_c, _u, num) => ({ num, lo: 10000, hi: 20000, fotos: [], lugar: null, tr: false }) }, './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP,
+    './solicitudes': { ligarCita: async () => undefined, visitaDeCot: async () => null, usarPre: async (_c, _u, num) => ({ num, lo: 10000, hi: 20000, fotos: [], visita: null, lugar: null, tr: false }) }, './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP,
     './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': comunSub }),
     './lugar-auto': LUGAR, './oficios-texto': OT,
   });

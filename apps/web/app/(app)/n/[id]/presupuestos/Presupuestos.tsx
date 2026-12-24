@@ -15,6 +15,7 @@ import { pedirPresupuestos } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { refrescar } from "@/lib/nativo/senal";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { usd as dinero } from "@/lib/dinero-comun";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "Chip";
@@ -22,7 +23,6 @@ type N = "Icon" | "Button" | "Chip";
 const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
-const dinero = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 const AREAS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["cocina", E2("Cocina", "Kitchen")], ["bano", E2("Baño", "Bathroom")], ["sotano", E2("Sótano", "Basement")], ["techo", E2("Techo", "Roof")], ["afuera", E2("Afuera", "Outside")], ["toda", E2("Toda la casa", "Whole house")]]; };
 
 export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apagado }: { op: OficiosPublico; svcId: string; cands: CandPq[]; es: boolean; yo: boolean; plazoH: number; maxN: number; pide: AskServicio | null; apagado: boolean }) {
@@ -53,9 +53,9 @@ export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apa
     if (!yo) return entrar();
     if (miss.length || ocupado || apagado) return;
     setOcupado(true); setError(null);
-    const r = await pedirPresupuestos({ negocio: op.negocio.id, svc: s.id, negocios: sel, areas, nota, medidas, fotos: conFotos ? fotos.map((f) => f.id) : [], clave: clave.current, resp: rps, seguro }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const r = await pedirPresupuestos({ negocio: op.negocio.id, svc: s.id, negocios: sel, areas, nota, medidas, fotos: conFotos ? fotos.map((f) => f.id) : [], clave: clave.current, resp: rps, seguro, vistas: Object.fromEntries(cands.filter((c) => sel.includes(c.id)).map((c) => [c.id, c.visita])) }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if (r.ok) router.push(`/pre/${r.numero}`); else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) router.push(`/pre/${r.numero}`); else { setError(es ? r.msg.es : r.msg.en); refrescar(router); } // la lista, con lo que hay ahora
   };
   const n = sel.length;
   const como = [n === 1 || tope === 1 ? E2("Mandas tu solicitud a 1 negocio.", "You send your request to 1 business.") : E2(`Mandas la misma solicitud a ${n || `hasta ${tope}`} negocios.`, `You send the same request to ${n || `up to ${tope}`} businesses.`),

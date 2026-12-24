@@ -14,16 +14,17 @@ Eliges uno y reservas su visita. **No se cobra nada al pedir ni al comparar.**
   trabajos que piden al menos una foto y otros donde es opcional: la pantalla lo dice.
 - **Si solo hay uno.** La pantalla lo dice: tu solicitud va a ese negocio y no hay otros para comparar.
 - **Son rangos.** El presupuesto por línea sale en la visita y apruebas cada parte.
+- **La visita no sube.** Lo que la lista dice que cobra cada uno por la visita queda con tu solicitud: el negocio puede bajarlo al contestar, nunca subirlo, y es lo que pagas al reservar.
 
 ## Cómo se usa
 1. En la ficha, en el servicio, toca **Pedir a hasta 3**.
 2. Elige o agrega tu casa, marca dónde es y cuéntales qué quieres hacer.
 3. Contesta lo que pregunta el servicio y agrega las fotos.
 4. Marca los negocios y toca **Pedir 2 presupuestos** (el número es el de negocios que marcaste).
-5. Te avisamos con cada respuesta. El aviso abre `/pre/{número}`.
+5. Te avisamos con cada respuesta. El aviso abre tu solicitud.
 6. Compara y toca el negocio que elijas para reservar su visita. Los otros se cierran solos y se les avisa.
 
-Para volver a una solicitud: **Mi cuenta › Mis cotizaciones**, el aviso o el enlace `/pre/{número}`.
+Para volver a una solicitud: **Mi cuenta › Mis cotizaciones** o el aviso.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -62,16 +63,17 @@ one and book its visit. **Nothing is charged when you ask or when you compare.**
   Some jobs need at least one photo and in others it is optional: the screen says so.
 - **If there is only one.** The screen says so: your request goes to that business and there are no others to compare.
 - **These are ranges.** The line-by-line estimate comes at the visit and you approve each part.
+- **The visit does not go up.** What the list says each one charges for the visit stays with your request: the business can lower it when replying, never raise it, and it is what you pay when you book.
 
 ### How to use it
 1. On the business page, on the service, tap **Ask up to 3**.
 2. Pick or add your home, mark where it is and tell them what you want done.
 3. Answer what the service asks and add the photos.
 4. Check the businesses and tap **Ask 2 for estimates** (the number is how many you checked).
-5. We notify you with each reply. The alert opens `/pre/{number}`.
+5. We notify you with each reply. The alert opens your request.
 6. Compare and tap the business you pick to book its visit. The others close on their own and are told.
 
-To get back to a request: **My account › My quotes**, the alert or the link `/pre/{number}`.
+To get back to a request: **My account › My quotes** or the alert.
 
 ### What happens in each case
 | Case | What happens |

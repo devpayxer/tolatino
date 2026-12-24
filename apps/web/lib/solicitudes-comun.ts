@@ -128,3 +128,11 @@ export const clasesFlota = (f: Flota | null): string[] => (f ? [...new Set(f.tip
 export const TR_DIAS = 90;
 export const TR_CALLE = /\b\d{1,6}\s+(?:[NSEW]\.?\s+)?[A-Za-zÁÉÍÓÚÑáéíóúñ0-9.'-]+(?:\s+[A-Za-zÁÉÍÓÚÑáéíóúñ.'-]+){0,3}\s+(?:st|street|ave|avenue|av|rd|road|blvd|dr|drive|ln|lane|way|ct|court|pl|place|pike|hwy|highway|calle|avenida)\b\.?/i;
 export const TR_AVISO_NOTA = { es: "No escribas direcciones aquí: ya van aparte y el transportista las ve al confirmar.", en: "Do not type addresses here: they go separately and the carrier sees them once confirmed." } as const;
+
+/* H-2 · La visita de un presupuesto de Hogar. Un solo número: el que vio la persona al pedirlo (request_targets.shown_visit_cents) o uno menor que contestó el negocio.
+   Reservar con ese presupuesto cobra ese número, no el precio que el servicio tenga ahora; sus opciones describen el trabajo y no lo cambian. */
+export const conVisitaCot = <S extends { cents: number; opts?: readonly { o: readonly { p: number }[] }[] | null }>(s: S, visita: number | null | undefined): S =>
+  visita == null ? s : { ...s, cents: visita, opts: (s.opts ?? null) && s.opts!.map((g) => ({ ...g, o: g.o.map((o) => ({ ...o, p: 0 })) })) };
+/* Lo que puede contestar el negocio: vacío = la misma que se enseñó; más cara, no. Sin ese dato (lo pedido antes), como siempre. */
+export const visitaContestada = (visita: number | null, vista: number | null): { ok: boolean; visita: number | null } =>
+  vista == null ? { ok: true, visita } : { ok: (visita ?? vista) <= vista, visita: visita ?? vista };

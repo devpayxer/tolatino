@@ -2,7 +2,7 @@
 // Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/hogar-hasta-3.cjs. Los topes y los candados: alrevesC2b3.cjs (pqTopesYUnaAbierta).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'solicitudHogarPorOficio', S = 'apps/web/lib/solicitudes.ts', SC = 'apps/web/lib/solicitudes-comun.ts', M = 'packages/db/migrations/0758_mudanza_sin_clasificar_y_renovada.sql', CO = 'infra/pruebas/contenido.sql';
+const R = ENT.RAIZ, G = 'solicitudHogarPorOficio', S = 'apps/web/lib/solicitudes.ts', SC = 'apps/web/lib/solicitudes-comun.ts', M = 'packages/db/migrations/0758_mudanza_sin_clasificar_y_renovada.sql', CO = 'infra/pruebas/contenido.sql', V = 'apps/web/lib/visitas.ts';
 // [archivo, texto (una vez), cambio, mensaje que tiene que salir (null = control)]
 const casos = [
   [SC, 'una: "especialidad", modos: "(\'pq\', \'pre\')"', 'una: "especialidad", modos: "(\'pq\')"', 'la fila de Hogar en el registro'],
@@ -24,6 +24,11 @@ const casos = [
   [CO, "el contenido de Hogar no corre aqui';\n  end if;\n", "el contenido de Hogar no corre aqui';\n  end if;\n  update service_templates set attrs = '{\"p\": 1}' where subcategory_id = 'NEG-HOGAR-47';\n", 'ninguna plantilla tocada'],
   [S, 'respuestasDe(f.resp, (await pideEm(f.ek)).preguntas)', 'respuestasDe(f.resp, [])', 'pasan por sus preguntas'],
   [S, "case when not $3::boolean and t.status in ('sent', 'taken') then r.customer_answers end as resp,", 'r.customer_answers as resp,', 'nunca la vista del equipo'],
+  [S, "x!.item, k++, x!.visita]);", "x!.item, k++, null]);", 'guarda la visita que enseñó la lista'],
+  [S, 'if (que !== "no" && !vis.ok) return', 'if (que === "see" && !vis.ok) return', 'no pasa de la que vio la persona'],
+  [SC, '{ ok: (visita ?? vista) <= vista,', '{ ok: (visita ?? vista) <= vista * 2,', 'no pasa de la que vio la persona'],
+  [S, "  t.shown_visit_cents, (select ip.price_cents", "  (select ip.price_cents", 'VISITA_COT'],
+  [V, 's = conVisitaCot(P.s, visitaCot);', 's = P.s;', 'cobran la visita del presupuesto'],
   [S, 'export async function candidatosPq(', '// quién recibe en Hogar\nexport async function candidatosPq(', null],
 ];
 let bien = 0;

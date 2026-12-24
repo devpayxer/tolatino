@@ -3866,7 +3866,7 @@ const guardianes = {
     // H-2 · Quién atiende hoy se dice una vez (ATIENDE_HOY) y vale igual para «Llama directo» y para el despacho, en los dos rubros.
     if (!/const SIN_CIERRE = "not negocio_se_fue\(b\.id\) and not coalesce\(b\.temp_closed_until > now\(\), false\)";/.test(sol) || !/const ATIENDE_HOY = `\$\{SIN_CIERRE\} and b\.closed_on is distinct from \(now\(\) at time zone ci\.timezone\)::date`;/.test(sol)
         || (ld.match(/and \$\{ATIENDE_HOY\}/g) ?? []).length !== 1 || (ce.match(/and \$\{ATIENDE_HOY\}/g) ?? []).length !== 2) falla(G, S, 0, "llamarDesde y candEm: no sale quien dejó de dar servicio, el que el equipo cerró un tiempo ni el que cerró hoy");
-    if (!/select b\.id, b\.name as nombre, b\.logo_url as foto, b\.phone as telefono, round\(\(ST_Distance\(p\.g, b\.geo_publico\) \/ 1609\.344\)::numeric\)::int as millas\s+from p, businesses b/.test(ld)) falla(G, S, 0, "llamarDesde entrega solo id, nombre, foto, teléfono y millas enteras");
+    if (!/select b\.id, b\.name as nombre, \$\{FOTO_NEG\} as foto, b\.phone as telefono, round\(\(ST_Distance\(p\.g, b\.geo_publico\) \/ 1609\.344\)::numeric\)::int as millas\s+from p, businesses b/.test(ld)) falla(G, S, 0, "llamarDesde entrega solo id, nombre, foto, teléfono y millas enteras");
     if (!lm || /avisar|request_targets|\binsert\b|\bupdate\b/i.test(ld + lm) || /avisar|\binsert\b|\bupdate\b/i.test(lq)) falla(G, S, 0, "«Llama directo» no le manda nada al negocio (ni solicitud ni aviso): llama la persona");
     if (!/where r\.user_id = \$1 and r\.number = \$2 and r\.mode = 'em' and r\.status = 'nobody'/.test(lq)) falla(G, S, 0, "paraLlamarDe: la lista de una urgencia es solo de la persona que la pidió, y cuando nadie aceptó");
     // (5) Los pasos de la cita según a dónde va.

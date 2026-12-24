@@ -588,14 +588,14 @@ export type CitaVista = {
   est: EstadoEstimado | null; garantia: string | null;
   enPersona: import("./pago-local").EnPersona | null; // 22 dic (D5) · ya cerrada: lo que se le paga al negocio en persona y cómo dijo que le pagaron (null = no aplica)
   cant: import("./oficios-texto").CantMedida; // Cierre de Auto (CT) · cuántas unidades (por goma, sensor o eje); sin unidad o de antes, 1
-  pre: { num: string; lo: number; hi: number } | null; // 4e: el pre-estimado o presupuesto con que reservó
+  pre: { num: string; lo: number; hi: number; visita?: number } | null; // 4e: el pre-estimado o presupuesto con que reservó (visita · H-2: lo que cuesta la visita de ese presupuesto)
   cotizado: { lo: number; hi: number } | null; // 23 dic · lo que le cotizaron, con sus extras: es lo que se dice mientras el negocio no manda el estimado ni la cierra (una visita para verlo cuesta lo suyo)
   // Doctores (4j): el seguro copiado a la cita, si lo aceptan, el precio en la consulta, para quién y si es por video.
   pro: ({ modo: string; precio: Bi; legal: boolean } & import("./total-escrito").VistaPro) | null; // Profesionales (4l): la consulta y el total por escrito
   salud: { seguro: Bi; acepta: boolean; ninguno: boolean; precio: Bi; para: "yo" | "hijo" | "otro" | null; tele: boolean; seg: boolean; segHasta: string | null; segH: number; sinSeg: number; sinid: boolean; sin: boolean; esc: boolean } | null;
 };
-const cotizadoDe = (d: { pre?: { lo: number; hi: number } | null; k?: string; adds?: { cents: number }[] }) => {
-  if (!d.pre || seDescuenta(String(d.k))) return null;
+const cotizadoDe = (d: { pre?: { lo: number; hi: number; visita?: number } | null; k?: string; adds?: { cents: number }[] }) => {
+  if (!d.pre || d.pre.visita != null || seDescuenta(String(d.k))) return null; // H-2 · con un presupuesto de Hogar se reserva la visita: su precio es el de la visita
   const x = (d.adds ?? []).reduce((n, a) => n + (Number(a.cents) || 0), 0);
   return { lo: d.pre.lo + x, hi: d.pre.hi + x };
 };
