@@ -44,7 +44,8 @@ const espera = (ms) => new Promise((s) => setTimeout(s, ms));
     console.log('2 · Una sola cuenta para los dos caminos');
     const c1 = cita(N.bell.id, Ana, '', { d: 4, h: 10 }); bien(await prop(N.bell, c1, 5, 600), 'proponer'); ok(cerca(faltan(c1), 1440) && est(c1) === 'confirmed||', `confirmada: también 24 horas (${faltan(c1)} minutos)`);
     const c2 = cita(N.bell.id, Ana, '', 300); bien(await prop(N.bell, c2, 5, 720), 'proponer'); ok(cerca(faltan(c2), 300) && enLaCita(c2), `la cita es en 5 horas: vence a la hora de la cita (${faltan(c2)} minutos)`);
-    // La hora libre más cercana a tres horas desde ahora (de noche puede tocar la primera del día siguiente).
+    // La hora libre más cercana a tres horas desde ahora (de noche puede tocar la primera del día siguiente: c2 se quita, que a esa hora chocaría con la medianoche).
+    sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number = '${c2}'`);
     const c3 = cita(N.bell.id, Ana, '', { d: 6, h: 10 }), [dd, mm] = sql(`select (t::date - (now() at time zone '${TZ}')::date) || '|' || (ceil((extract(hour from t) * 60 + extract(minute from t)) / 30) * 30)::int from (select (now() at time zone '${TZ}') + interval '3 hours' as t) x`).split('|').map(Number);
     const [d3, m3] = mm > 1350 ? [dd + 1, 0] : [dd, mm]; bien(await prop(N.bell, c3, d3, m3), 'proponer'); ok(enLaPropuesta(c3) && faltan(c3) < 330, `propone una hora de dentro de tres: vence a esa hora (${faltan(c3)} minutos)`);
     // La solicitud nueva: la hora pedida ya no cuenta (el negocio no puede), la propuesta sí.

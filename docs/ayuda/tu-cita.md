@@ -6,7 +6,7 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 ## Qué hace
 - **El negocio (o la silla) responde:** **Confirmar** (si hubo depósito, se cobra), **Otra hora** (el sistema propone la
   siguiente hora libre de esa persona; el negocio no la elige a mano) o **No puedo** (el depósito se libera).
-- **Vence sola:** si el negocio no contesta a tiempo, la solicitud vence y el depósito vuelve. El plazo cuenta con el local abierto y la cita dice hasta cuándo, con su día (ver «Pedir una cita»).
+- **Vence sola:** si el negocio no contesta a tiempo, la solicitud vence y no se cobra nada: se suelta la retención del depósito. Lo mismo si no puede tomarla o si vence la otra hora que te propuso; el aviso dice cuánto se soltó de tu tarjeta. El plazo cuenta con el local abierto y la cita dice hasta cuándo, con su día (ver «Pedir una cita»).
 - **El cliente:** acepta la otra hora (queda confirmada) o «No, gracias»; **Cambiar** (si está pendiente, cambia la misma
   solicitud; si está confirmada, el negocio acepta el cambio, o al instante si confirma solo; el depósito pasa a la nueva
   hora y no se cobra otra vez); **Cancelar**; **Voy tarde** (5, 10 o 15 min, desde 2 h antes); **Al calendario** y
@@ -40,7 +40,7 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 | Es una visita de tu plan mensual | Dice «Esta visita va incluida en tu plan». El cobro del mes está en tu plan. Un extra que apruebes se suma aparte. |
 | Nadie marca cómo terminó | Tu cita queda «sin marcar». No se cobra nada nuevo. Si algo no salió bien, pide ayuda desde la cita. Si ya habían acordado una rebaja en la Ayuda, la revisa el equipo de To'Latino. |
 | Auto y Hogar: apruebas menos que el depósito, o no apruebas nada | El total es lo que aprobaste. Lo que sobra del depósito vuelve solo a tu tarjeta al cerrar la cita (3 a 5 días hábiles). Ejemplo: $50 de depósito y $30 aprobados, vuelven $20. |
-| Una visita a tu casa (o a tu carro) está «Lista» y nadie la cierra | A las 48 horas se cierra sola, como si hubieras tocado **Todo bien**: se cobra solo lo que aprobaste y vuelve lo que sobró. Los dos reciben un aviso. Si pediste ayuda, no se cierra hasta resolverla. |
+| Una visita a tu casa (o a tu carro) está «Lista» y nadie la cierra | A las 48 horas se cierra sola, como si hubieras tocado **Todo bien**: se cobra solo lo que aprobaste y vuelve lo que sobró. Los dos reciben un aviso. Si pediste ayuda y sigue abierta o en revisión, no se cierra. Si el negocio ya te contestó, primero te avisamos cuándo se va a cerrar y qué se cobra; se cierra 48 horas después de ese aviso si no dices nada más. Si pasaron más de 60 días, no se cierra ni se cobra sola. |
 | Tu carro está listo en el taller | No se cierra sola: se cierra cuando lo recoges. |
 | Cambias la hora | Pasa a la nueva; si el negocio no acepta el cambio, sigues con tu cita actual. |
 | Cambias la hora cuando ya sería tarde para cancelar | Lo acepta el negocio, aunque confirme al instante. Mientras contesta, tu cita sigue a su hora. |
@@ -80,7 +80,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 ### What it does
 - **The business (or the chair) responds:** **Confirm** (if there was a deposit, it is charged), **Another time** (the system proposes that
   person's next free time; the business does not pick it by hand) or **I can't** (the deposit is released).
-- **It expires on its own:** if the business does not answer in time, the request expires and the deposit comes back. The time counts while the business is open and your appointment says until when, with its day (see “Booking”).
+- **It expires on its own:** if the business does not answer in time, the request expires and nothing is charged: the hold for the deposit comes off. The same happens if it cannot take it or if the other time it proposed expires; the notice says how much came off your card. The time counts while the business is open and your appointment says until when, with its day (see “Booking”).
 - **The customer:** accepts the other time (it is confirmed) or «No, thanks»; **Change** (if it is pending, the same request is changed; if it
   is confirmed, the business accepts the change, or instantly if it confirms on its own; the deposit moves to the new time and is not charged
   again); **Cancel**; **Running late** (5, 10 or 15 min, from 2 hours before); **Add to calendar** and **Directions**; when it is over, **rate**
@@ -114,7 +114,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | It is a visit from your monthly plan | It says «This visit is included in your plan». The monthly charge is in your plan. An extra you approve is added on its own. |
 | Nobody marks how it ended | Your booking is left «unmarked». Nothing new is charged. If something went wrong, ask for help from the booking. |
 | Auto and Home: you approve less than the deposit, or nothing | The total is what you approved. What is left of the deposit goes back to your card on its own when the booking closes (3 to 5 business days). Example: $50 deposit and $30 approved, $20 goes back. |
-| A visit to your home (or your car) is «Ready» and nobody closes it | After 48 hours it closes on its own, as if you had tapped **All good**: only what you approved is charged and what was left goes back. Both get a notification. If you asked for help, it does not close until that is solved. |
+| A visit to your home (or your car) is «Ready» and nobody closes it | After 48 hours it closes on its own, as if you had tapped **All good**: only what you approved is charged and what was left goes back. Both get a notification. If you asked for help and it is still open or under review, it does not close. If the business already replied, we first tell you when it will close and what is charged; it closes 48 hours after that notice if you say nothing else. After more than 60 days it does not close or charge on its own. |
 | Your car is ready at the shop | It does not close on its own: it closes when you pick it up. |
 | You change the time | It moves to the new one; if the business does not accept the change, you keep your current appointment. |
 | You change the time of an Auto or Home booking | The same: you pick only the day and the time (or the 2-hour arrival window, if they come to you). The price, the deposit, the vehicle or home and what you already told them stay as they are. |

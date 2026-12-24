@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { devolverOperacion } from "./cobros";
+import { CAPTURA_TERMINAL, devolverOperacion } from "./cobros";
 import { COLA_AYUDA_SQL } from "./colas";
 import { tx } from "./db";
 import { usd as money } from "./dinero-comun";
@@ -49,6 +49,34 @@ export async function aplicarRebaja(c: PoolClient, opId: string): Promise<void> 
   await ev(c, opId, "rebate_applied", "system", null, h.due > 0 ? { es: `Se aplicó la rebaja de ${money(h.rebaja)}: se devuelven ${money(h.due)} de lo ya pagado`, en: `The ${money(h.rebaja)} reduction was applied: ${money(h.due)} of what was paid is refunded` }
     : { es: `Se aplicó la rebaja de ${money(h.rebaja)}`, en: `The ${money(h.rebaja)} reduction was applied` });
 }
+
+/* 23 dic (D-3) · El negocio propuso una rebaja con la cita abierta, la cita se cerró sola y el cliente la acepta después: vale lo mismo que si la hubiera aceptado antes. Primero vuelve a su
+   tarjeta lo que se pueda de lo ya cobrado (ayuda-cita, con su llave); lo que falte, que se paga en persona, se descuenta de lo que debe. Si el negocio ya anotó que le pagaron, el
+   total no cambia y se lo devuelve en persona. Una vez: solo quien pasa la solicitud a resuelta. null = ya no estaba por aceptar. */
+export async function aceptarTarde(x: { opId: string; ayuda: string; llave: string; negocio: string; propuesta: number; userId: string }): Promise<{ salio: number; persona: number; pagado: boolean } | null> {
+  return tx(async (c) => {
+    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.negocio]);
+    await ponerAcceso(c, { usuario: x.userId });
+    const o = (await c.query<{ debe: number; pagado: boolean }>(`select cita_en_persona(id) as debe, coalesce(local_paid, 'unpaid') <> 'unpaid' as pagado from operations where id = $1::bigint and status = 'done' and status_detail = 'done' for update`, [x.opId])).rows[0];
+    if (!o) return null;
+    const salio = Number((await c.query<{ n: number }>(`select coalesce(sum(r.amount_cents), 0)::int as n from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.idem_key = $2 || '-p' || p.id::text`, [x.opId, x.llave])).rows[0]?.n ?? 0);
+    const persona = Math.min(Math.max(0, x.propuesta - salio), o.debe);
+    const h = await c.query(`update help_requests set status = 'resolved', closed_by = 'user', resolved_at = now(), updated_at = now() where id = $1::bigint and operation_id = $2::bigint and status = 'answered' and decision = 'alt' and agreed_state is null`, [x.ayuda, x.opId]);
+    if (!h.rowCount) return null;
+    if (persona > 0 && !o.pagado) {
+      await c.query(`update help_requests set agreed_cents = $2, agreed_state = 'applied', agreed_at = now(), agreed_due_cents = 0 where id = $1::bigint`, [x.ayuda, persona]);
+      await (await import("./cita-cierre")).totalTrasRebaja(c, x.opId);
+    }
+    const p: Bi[] = [];
+    if (salio > 0) p.push({ es: `${money(salio)} a su tarjeta`, en: `${money(salio)} to their card` });
+    if (persona > 0) p.push(o.pagado ? { es: `${money(persona)} que le devuelve el negocio en persona`, en: `${money(persona)} the business gives back in person` } : { es: `${money(persona)} menos por pagar en persona`, en: `${money(persona)} less to pay in person` });
+    await ev(c, x.opId, "rebate_applied", "user", x.userId, { es: `Aceptó la rebaja de ${money(x.propuesta)} con la cita ya cerrada${p.length ? `: ${p.map((z) => z.es).join(" y ")}` : ""}`, en: `Accepted the ${money(x.propuesta)} reduction after closing${p.length ? `: ${p.map((z) => z.en).join(" and ")}` : ""}` });
+    return { salio, persona, pagado: o.pagado };
+  });
+}
+/* Lo aprobado que se está cobrando ahora mismo: hasta que termine no se sabe cuánto puede volver a la tarjeta. Un cobro que ya no se deja hacer nunca no espera. */
+export const cobroEnMarcha = async (opId: string, userId: string): Promise<boolean> => !!(await qAcceso({ usuario: userId },
+  `select 1 from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'held' and capture_target_cents > 0 and not (coalesce(failure_code, '') = any($2::text[])) limit 1`, [opId, [...CAPTURA_TERMINAL]])).rowCount;
 
 /* La cita que nadie marcó en 48 h y vence con una rebaja acordada: no se cobra ni se devuelve nada sola (regla 8 del plan), pero lo que el negocio aceptó no se pierde. El caso pasa al
    equipo de To'Latino, que ya puede devolver sobre lo pagado. Antes de cerrarla, en su transacción. Da si había algo acordado. */

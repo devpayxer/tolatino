@@ -150,10 +150,10 @@ export const cantidadPregunta = (u: Unidad, es: unknown): string => u === "hora"
 export const cantidadInicial = (u: Unidad | null): number => (u === "goma" || u === "sensor" ? 4 : 1);
 
 /* El «desde $N» de un taller (la ficha y la tarjeta de la categoría, lib/categoria.ts EXTRAS): fuera lo que se cotiza, lo que va por hora, los
-   planes, la grúa y la emergencia; el lavado cuenta con su precio del tamaño chico (a.sz[0]). null = ese servicio no cuenta. */
+   planes, la grúa y la emergencia; el lavado cuenta con su precio del tamaño chico (a.sz[0]) y lo que va por medida, con su cobro mínimo. null = ese servicio no cuenta. */
 export const SIN_DESDE = ["cotiza", "hora", "plan", "grua", "emer"];
 export function desdeDe(s: Pick<S, "k" | "cents" | "a">): number | null {
   if (SIN_DESDE.includes(s.k)) return null;
   const c = s.k === "lav" && Array.isArray(s.a?.sz) ? Number(s.a.sz[0] ?? 0) : s.cents;
-  return c > 0 ? c : null;
+  return c > 0 ? Math.max(c, cobroMinimo(s)) : null; // por medida, nadie paga menos que el mínimo
 }

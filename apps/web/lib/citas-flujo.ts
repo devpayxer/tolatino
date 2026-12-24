@@ -100,9 +100,8 @@ async function avisarNeg(numero: string, tpl: string, extra: Record<string, stri
 }
 /* Los avisos de una cita, para lib/citas-salidas.ts. */
 export const AVISOS = { cliente: (n: string, tpl: string, x?: Record<string, string | Bi>, o?: { unaVez?: string }) => avisarCliente(n, tpl, x, o), negocio: avisarNeg };
-const devL = (dep: number) => (dep ? ` Te devolvemos ${money(dep)} del depósito.` : "");
-/* 9v (quinta tanda) · {dev} con lo que de verdad pasó con la retención (soltarRetencion): la que la pasarela no soltó todavía se dice así, nunca «Te devolvemos». */
-const devS = (s: Soltada, dep: number) => (dep ? soltadaO(s, devL(dep)) : "");
+/* 9v (quinta tanda) · {dev} con lo que de verdad pasó con la retención (soltarRetencion): se soltó, o la pasarela no la soltó todavía o ya la cobró; nunca «Te devolvemos» de lo que no se cobró. Si otro la movió antes («nada»), no se afirma. */
+const devS = (s: Soltada, dep: number) => (dep && s.e !== "nada" ? soltadaO(s, { es: ` No se cobró nada: se soltó la retención de ${money(dep)} de tu tarjeta.`, en: ` Nothing was charged: the ${money(dep)} hold came off your card.` }) : "");
 
 /* 25 nov (restos de la clase) · Lo que el panel le dice al negocio que llega tarde a responder una solicitud que ya venció: lo que está en la base con el
    depósito (vencerCitas ya intentó soltar la retención: soltarRetencion), nunca «se devolvió el depósito» sin mirar. Guardián devueltoSoloSiSalio (13). */
