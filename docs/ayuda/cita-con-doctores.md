@@ -53,9 +53,9 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | Cuántos días puedes esperar | Hasta 5 a la vez. Los ves y los quitas en **Mi cuenta › Avisos › Tus alertas**. Al pasar el día, o al pedir tu cita ese día, tu lugar se borra. |
 | Entraste y la hora ya no está | Otra persona la pidió antes. Puedes volver a tocar el día: quedas al final de la fila. |
 | El consultorio solo atiende a sus pacientes | Si ya te atendieron ahí por una cita de la app, la pides como siempre. Si no, la página te dice que llames. Una cita a la que no llegaste no cuenta. |
-| No llegaste a tu cita | El consultorio puede marcar «No llegó» cuando pasa tu hora y el tiempo de espera; si avisaste que ibas tarde, también esos minutos. No se cobra nada en la app. Tu cita dice «No llegaste a tu cita»; si sí fuiste, llama al consultorio. |
+| No llegaste a tu cita | El consultorio puede marcar «No llegó» cuando pasa tu hora y el tiempo de espera; si avisaste que ibas tarde, también esos minutos. No se cobra nada en la app. Tu cita dice «No llegaste a tu cita»; si sí fuiste, dilo en tu cita con **Sí fui** o llama al consultorio. |
 | No llegaste a 3 citas del mismo consultorio en 6 meses | Si ese consultorio lo eligió, la próxima se pide por teléfono. Solo ahí: los demás consultorios no lo saben. |
-| Cuánto se guarda un «No llegó» | 6 meses. Después se borra la marca y la cita queda sin decir cómo terminó. |
+| Cuánto se guarda un «No llegó» | 6 meses. Después se borran la marca y los avisos que lo decían, y la cita queda sin decir cómo terminó. |
 | El consultorio quiere que vuelvas | Al terminar, el consultorio puede marcar cuándo volver (de 2 semanas a 1 año). Lo ves en esa cita, en **Tu próxima cita**. La app deja pedir hasta 14 días adelante: cuando ya se pueda te mandamos **un** aviso, que no dice de qué es, y tocas **Pedir la cita**. Si ya tienes otra cita ahí, o ya volviste, no te avisamos. **No me avises** lo quita, y el consultorio no lo puede volver a poner en esa cita. |
 | Cambiar la hora | En tu cita toca **Cambiar hora**. Eliges otro día u hora con la misma persona; tu seguro, el precio y lo que escribiste siguen igual y no se cobra nada. Si todavía no te han confirmado, o el consultorio confirma al instante y no es tarde para cambiar, cambia en el momento. Si no, el consultorio responde y mientras tanto tu hora de antes sigue siendo tuya. |
 | El consultorio no puede con la hora nueva, o no contesta | Tu cita sigue a su hora de antes y te avisamos. |
@@ -72,7 +72,9 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
   intérprete y la **nota privada**. Al cerrarse la cita dejas de ver el seguro y para quién era; el motivo y la nota se borran a los 30 días.
 - **Confirmar · Otra hora · No puedo** y, si no aceptan ese seguro, **No aceptamos su seguro**: el paciente decide en 2 horas.
 - Si el paciente pide mover su cita, sale en **Hoy** con **PIDE CAMBIO**: **Aceptar el cambio** o **No se puede**. Si no contestas a tiempo, la cita sigue a su hora.
-- El día de la cita: **Llegó · en atención**, **Terminada** o **No llegó** (cuando pasa la hora y el tiempo de espera). «No llegó» se borra a los 6 meses.
+- El día de la cita: **Llegó · en atención**, **Terminada** o **No llegó** (cuando pasa la hora y el tiempo de espera). «No llegó» se borra a los 6 meses, y también los avisos que lo decían.
+- **Por qué una cita pasada no enseña el precio.** Cuando la cita termina, se cancela o vence, el panel ya no dice cuánto era, ni con seguro ni sin él: el precio dejaría ver si la persona tenía seguro. Mientras la cita sigue viva lo ves
+  como siempre. En lo que descargas de tu negocio, las citas de Doctores tampoco traen monto. Lo que cobraste en la consulta está en tu caja, no en la app.
 - Si un día está lleno, en **Hoy** ves **Lista de espera**: cuántas personas esperan ese día, nunca quiénes. Si se cancela una cita o abres más horario, les avisamos solas por orden; no tienes que hacer nada.
 - Al terminar: en **Cuándo volver** eliges de 2 semanas a 1 año (hasta 30 días después de la cita). La persona lo ve y le avisamos una vez cuando ya pueda pedirla. Es solo un recordatorio: no aparta una hora.
 - Si alguien falta mucho: en **Lo que vendes › Seguros e idiomas** enciende **Que llame si faltó 3 veces**. Viene apagado.
@@ -135,9 +137,9 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | How many days you can wait for | Up to 5 at once. You see and remove them in **My account › Notifications › Your alerts**. Once the day passes, or when you request your visit for that day, your spot is deleted. |
 | You came in and the time is gone | Someone else requested it first. You can tap the day again: you go to the end of the line. |
 | The clinic only sees its own patients | If they already saw you there through a booking in the app, you request as usual. If not, the page tells you to call. A visit you missed does not count. |
-| You missed your visit | The clinic can mark “No-show” once your time and the waiting time have passed; if you said you were running late, those minutes too. Nothing is charged in the app. Your booking says “You missed your visit”; if you did go, call the clinic. |
+| You missed your visit | The clinic can mark “No-show” once your time and the waiting time have passed; if you said you were running late, those minutes too. Nothing is charged in the app. Your booking says “You missed your visit”; if you did go, say so in your booking or call the clinic. |
 | You missed 3 visits at the same clinic in 6 months | If that clinic chose it, you request the next one by phone. Only there: other clinics do not know. |
-| How long a “No-show” is kept | 6 months. Then the mark is erased and the booking no longer says how it ended. |
+| How long a “No-show” is kept | 6 months. Then the mark and the notifications about it are erased, and the booking no longer says how it ended. |
 | The clinic wants you to come back | When the visit ends, the clinic can set when to come back (from 2 weeks to 1 year). You see it in that visit, under **Your next visit**. The app lets you request up to 14 days ahead: when it opens we send you **one** notification, which does not say what it is about, and you tap **Request the visit**. If you already have another visit there, or already went back, we do not notify you. **Do not remind me** removes it, and the clinic cannot set it again on that visit. |
 | Changing the time | In your appointment tap **Change time**. You pick another day or time with the same person; your insurance, the price and what you wrote stay the same and nothing is charged. If it is not confirmed yet, or the clinic confirms instantly and it is not too late to change, it moves right away. Otherwise the clinic replies and meanwhile your previous time is still yours. |
 | The clinic cannot do the new time, or does not reply | Your appointment keeps its previous time and we let you know. |
@@ -156,7 +158,9 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 - **Confirm · Another time · I can't** and, if you do not accept that insurance, **We don't accept their insurance**: the patient decides within
   2 hours.
 - If the patient asks to move the appointment, it shows in **Today** as **CHANGE ASKED**: **Accept the change** or **Can't**. If you do not reply in time, the appointment keeps its time.
-- On the day of the appointment: **Arrived · being seen**, **Finished** or **No-show** (once the time and the waiting time have passed). A “No-show” is erased after 6 months.
+- On the day of the appointment: **Arrived · being seen**, **Finished** or **No-show** (once the time and the waiting time have passed). A “No-show” is erased after 6 months, along with the notifications that said so.
+- **Why a past appointment does not show the price.** Once it ends, is cancelled or expires, the dashboard no longer says how much it was, with or without insurance: the price would reveal whether the person had insurance. While the
+  appointment is active you see it as usual. In the file you download for your business, medical appointments carry no amounts either. What you charged at the visit is in your own register, not in the app.
 - If a day is full, **Today** shows **Waitlist**: how many people are waiting for that day, never who they are. If a visit is cancelled or you add hours, we notify them in order automatically; you do not have to do anything.
 - When it ends: under **When to come back** you pick from 2 weeks to 1 year (up to 30 days after the visit). The person sees it and we notify them once when they can request it. It is only a reminder: it does not hold a time.
 - If someone misses a lot: in **What you sell › Insurance and languages** turn on **Ask for a call after 3 no-shows**. It starts off.

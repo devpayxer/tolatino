@@ -18,7 +18,7 @@ export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinCome
   if (!/Object\.assign\(r, paraEquipo\(r\)\);/.test(cuerpoFn(cp, "citaPanel"))) falla(G, CP, 0, "citaPanel pasa por paraEquipo");
   if (!/if \(soloLectura\(\) && r\.salud\) Object\.assign\(r, \{ det: \{ rubro: "salud" \}, nota: null, total: 0, fotos: \[\] \}\);/.test(cuerpoFn(cp, "citaPanel"))) falla(G, CP, 0, "el detalle de una cita de Doctores lleva al equipo solo su rubro");
   if (!/sal: d\.rubro === "salud" && !soloLectura\(\) \?/.test(cp)) falla(G, CP, 0, "la ficha de salud (motivo, nota, intérprete) no se arma en la vista del equipo");
-  if (!/soloLectura\(\) && r\.salud \? null : e\.note/.test(cp)) falla(G, CP, 0, "el historial de una cita de Doctores sale sin sus frases en la vista del equipo");
+  if (!/\(\(soloLectura\(\) \|\| \(!r\.viva && e\.kind === "accepted"\)\) && r\.salud \? null : e\.note\)/.test(cp)) falla(G, CP, 0, "el historial de una cita de Doctores sale sin sus frases en la vista del equipo");
   if (!/r\.salud && e\.kind === "declined" && r\.st !== "no"/.test(cp)) falla(G, CP, 0, "el «no» del seguro no queda en el historial que ve el equipo");
   // (2)
   const ay = sinComent(AY);

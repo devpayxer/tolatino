@@ -10,7 +10,7 @@ de caso, A-number, documentos ni estatus migratorio.
 | Dato | Se guarda | Quién lo ve |
 |---|---|---|
 | Tu seguro en una cita | Tipo, plan y solo los **4 últimos** números; 30 días después de terminar la cita queda solo si lo aceptaron | Tú; el consultorio de esa cita mientras está viva |
-| Para quién es la cita | Para ti, tu hijo o hija, u otra persona; se borra 30 días después de terminar la cita | Tú; el consultorio de esa cita, en el detalle de la cita (también después de que pasa) |
+| Para quién es la cita | Para ti, tu hijo o hija, u otra persona; se borra 30 días después de terminar la cita | Tú; el consultorio de esa cita mientras está viva |
 | Motivo de la cita o situación de tu trámite | Solo la opción que tocaste; se borra 30 días después de terminar la cita, junto con la nota | Quien atiende citas en ese negocio |
 | Tu nota | **Cifrada**; se borra 30 días después de terminar la cita | Quien atiende citas en ese negocio |
 | «No llegó» | La marca que pone el consultorio; se borra a los 6 meses | Tú, ese consultorio y el equipo de To'Latino. Ningún otro consultorio la ve |
@@ -55,7 +55,7 @@ A-numbers, documents or immigration status.
 | Data | What is stored | Who sees it |
 |---|---|---|
 | Your insurance on an appointment | Type, plan and only the **last 4** digits; 30 days after the appointment ends, only whether it was accepted remains | You; the office of that appointment while it is active |
-| Who the appointment is for | You, your child or someone else; deleted 30 days after the appointment ends | You; the office of that appointment, in the appointment detail (also after it is over) |
+| Who the appointment is for | You, your child or someone else; deleted 30 days after the appointment ends | You; the office of that appointment while it is active |
 | Reason for the appointment or situation of your case | Only the option you tapped; deleted 30 days after the appointment ends, together with the note | Whoever handles appointments at that business |
 | Your note | **Encrypted**; deleted 30 days after the appointment ends | Whoever handles appointments at that business |
 | “No-show” | The mark the clinic sets; erased after 6 months | You, that clinic and the To'Latino team. No other clinic sees it |

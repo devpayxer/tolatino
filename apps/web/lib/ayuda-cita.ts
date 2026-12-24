@@ -716,6 +716,8 @@ const fotoAyudaEnUso = async (id: string, url: string): Promise<boolean> => (awa
 // Mientras el banco tiene abierta una disputa de ese pedido, su foto se queda (decisión DE, 6): sale en la vuelta siguiente a que se cierre.
 const AYUDA_DE_ENCARGO = `exists (select 1 from operation_encargos ec join operations oc on oc.id = ec.operation_id where ec.operation_id = h.operation_id and oc.kind = 'order')
           and not exists (select 1 from disputes d where d.operation_id = h.operation_id and d.status in ('needs_response', 'under_review'))`;
+// S-120 · Y la de cualquier otra categoría, igual: con la disputa del banco abierta sobre esa operación, sus fotos esperan.
+const SIN_DISPUTA = `not exists (select 1 from disputes dp where dp.operation_id = h.operation_id and dp.status in ('needs_response', 'under_review'))`;
 export async function purgarFotosAyuda(): Promise<number> {
   const { mediosListos } = await import("./medios");
   const F = await import("./fotos-privadas"), { borrarConVariantes } = F;
@@ -723,12 +725,12 @@ export async function purgarFotosAyuda(): Promise<number> {
   // 27 nov (9t9, los barridos que no son de dinero) · La ayuda cerrada hace más tiempo primero, por tandas de 50 sin repetir en la corrida lo ya visto, y
   // cada foto por su cuenta (lib/barrido-uno.ts): una que el almacén no deja borrar ya no se salta en silencio (antes try/catch → continue, y con 50 así
   // ninguna otra salía): las de detrás siguen y la tarea sale fallida diciendo cuál (se reintenta en la siguiente vuelta, como antes).
-  const U = await import("./barrido-uno"), B = new U.Fallos("fotosAyudaPurga");
+  const U = await import("./barrido-uno"), B = new U.Fallos("fotosAyudaPurga"), { conFotoLibre } = await import("./foto-libre");
   let n = 0;
   await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string; url: string; w: number | null; var_widths: number[] | null; hnum: string; city: string }>(
     `select m.id::text, m.url, m.w, m.var_widths, h.number as hnum, h.city_id as city from media m join help_requests h on m.owner_kind = 'help' and m.owner_id ~ '^[0-9]{1,18}$' and h.id = m.owner_id::bigint
       where m.private and m.status = 'visible' and m.purged_at is null and (m.url like 'privado/a/%' or (m.url = '/api/medios/privada/' || m.id::text and ${AYUDA_DE_ENCARGO}))
-        and h.status = 'resolved' and h.resolved_at < now() - make_interval(days => ${cfgSql("sp_fotos_ayuda_dias")}) and not (m.id = any($1::uuid[]))
+        and h.status = 'resolved' and h.resolved_at < now() - make_interval(days => ${cfgSql("sp_fotos_ayuda_dias")}) and ${SIN_DISPUTA} and not foto_se_queda(m.id) and not (m.id = any($1::uuid[]))
       order by h.resolved_at, m.id limit 50`, [vistos])).rows, (m) => m.id, async (m) => {
     // P-2b · La foto de un encargo lleva su ruta con permiso: su llave es la del almacén (llaveDeUrl), con el ancho real si la fila no lo sabe (como datos/purgar).
     // Si otra cosa la usa (una renta, lo personalizado de un encargo u otra fila viva), no se toca.
@@ -737,6 +739,7 @@ export async function purgarFotosAyuda(): Promise<number> {
     m.w ??= F.DE_URL_PRIVADA.test(m.url) ? await (await import("./fotos-variantes")).anchoDeMaestra(llave) : null;
     m.url = llave;
     // F3b · Con la maestra salen sus variantes (privado/a/<id>.w<ancho>.webp).
+    if (!(await conFotoLibre(m.id, async () => {
     await borrarConVariantes(m.url, m.w, m.var_widths);
     await tx(async (c) => {
       const u = await c.query(`update media set status = 'removed', removed_reason = 'Borrada a los ' || ${cfgSql("sp_fotos_ayuda_dias")} || ' días (ayuda cerrada)', url = 'privado/borrada', purged_at = now()
@@ -744,6 +747,7 @@ export async function purgarFotosAyuda(): Promise<number> {
       if (u.rowCount) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('system', null, 'ayuda.fotos.purga', 'media', $1, $2, $3::jsonb, null, $4)`,
         [m.id, m.city, JSON.stringify({ ayuda: m.hnum }), "Foto privada de una ayuda cerrada: pasó el plazo de Configuración (sp_fotos_ayuda_dias)"]);
     });
+    }))) return;
     n++;
   });
   B.fin();

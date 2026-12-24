@@ -10,7 +10,7 @@ const casos = [
   [M2, 'delete from aid_turns where user_id = new.id;', '', 'borrar la cuenta deja los turnos'],
   [M2, "or (new.status in ('deleted_pending', 'deleted') and old.status is distinct from new.status)", '', 'si lo pide el equipo, los turnos se quedan'],
   [M2, 'case when count(*) >= 5 then count(*)::integer end', 'count(*)::integer', 'se guarda cuántos cuando son 1 a 4'],
-  [M3, "old.tpl in ('turno_hora', 'turno_cambio') and ", '', 'se puede borrar cualquier entrega'],
+  ['packages/db/migrations/1358_aviso_no_llego_se_va.sql', "old.tpl in ('turno_hora', 'turno_cambio') and ", '', 'se puede borrar cualquier entrega'],
   ['apps/web/lib/barrido.ts', '(await import("./turnos")).barrerTurnos()', '0', 'el barrido no lo corre'],
   [X, 'turnos_de_ayuda|ayuda_puedes_volver', 'nada', 'queda anotado cuántos turnos traía su archivo'],
   ['docs/legal/us/privacidad.es.md', 'se borran a los 35 días', 'se guardan un tiempo', 'privacidad no dice las copias'],

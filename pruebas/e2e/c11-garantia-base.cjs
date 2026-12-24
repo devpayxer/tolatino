@@ -61,6 +61,12 @@ let bandera = null, propios = [];
     ok([r1, r2, r3, r4, r5, r6].every((x) => !x.ok && x.garantia), 'sin leerla, con otro monto, con otro plazo para cancelar, sin tarjeta, con la de otra persona o con una inventada: no se reserva');
     ok((await n1(`select count(*)::int as n from operations where business_id = $1 and user_id = $2 and party_size = 7`, [B, u])) === 0, 'y no quedó ninguna reservación a medias');
     const s1 = await e(h1, { pm: pm.ok, visto: 7000, cxH: 2 }), g1 = await g(s1.numero);
+    // S-119 · El mismo envío dos veces a la vez: una sola mesa, una sola garantía y el mismo número para los dos.
+    for (let v = 0; v < 3; v++) {
+      const hd = await hold(7, 5 + v), dos = await Promise.all([1, 2].map(() => e(hd, { pm: pm.ok, visto: 7000, cxH: 2 })));
+      const cu = await q1(`select count(*)::int as n, count(g.operation_id)::int as gar from operations o left join reservation_guarantees g on g.operation_id = o.id where o.user_id = $1 and o.number = any($2)`, [u, dos.map((z) => z.numero ?? '')]);
+      ok(dos.every((z) => z.ok) && dos[0].numero === dos[1].numero && cu.n === 1 && cu.gar === 1 && dos.filter((z) => z.repetida).length === 1, `S-119 · la mesa enviada dos veces a la vez (${v + 1}) es una (${JSON.stringify(dos)} · ${JSON.stringify(cu)})`);
+    }
     ok(s1.ok && g1.status === 'active' && g1.amount_cents === 7000 && g1.terms.es === v1.garantia.t.es, 'aceptada: queda activa, con el monto y el texto que leyó');
     ok((await pagos(s1.numero)).length === 0 && (await intentos(s1.numero)) === 0 && !real.pasarela.salidas.length, 'hoy no se cobra ni se retiene nada');
     const vC = await R.rsvDe(u, s1.numero), vN = await R.mesaDetalle(B, s1.numero);

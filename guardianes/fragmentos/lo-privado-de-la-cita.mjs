@@ -2,6 +2,7 @@
 //   (1) borrarNotas (lib/citas-flujo.ts) vacía JUNTOS la nota, el motivo o la situación, el nombre del paciente y su edad, y de los detalles «para quién» y el seguro
 //       (queda solo si lo aceptaron); alcanza las filas sin motivo y las citas que no llegan a cerrarse; por tandas, con el índice 0806;
 //   (2) el seguro, los 4 últimos y «para quién» llegan al panel solo con la cita viva y nunca en la vista del equipo, y la pantalla no deja filas vacías;
+//   (4) S-121: pasada la cita, el panel recibe lo mismo con seguro que sin él;
 //   (3) junto al nombre de quien escribe una reseña no salen lo que pagó, el total, el seguro ni los servicios que recomienda: toda tarjeta pasa por publicable.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesPrivadoCita.cjs. Prueba: pruebas/e2e/privado-cita.cjs.
 const G = "loPrivadoDeLaCita";
@@ -37,6 +38,14 @@ export function loPrivadoDeLaCita({ readFileSync, existsSync, falla, sinComent, 
   const pc = una(sinComent(PC));
   pide(pc, PC, '...(s.para !== "mascota" && (s.ninguno || s.seguro) ? [{ k: E2("SEGURO", "INSURANCE")', "sin seguro que enseñar, la fila SEGURO no sale");
   pide(pc, PC, '...(s.para ? [{ k: E2("PARA", "FOR")', "sin «para quién», la fila PARA no sale");
+  // (4) S-121 · Pasada la cita, nada distinto con seguro que sin él: ni el texto del precio, ni el total, ni los pasos que lo cuentan.
+  pide(cp, CP, 'S.precioDeSesion(viva || z.gratis ? { es: corto(z.precio?.es ?? ""), en: corto(z.precio?.en ?? "") } : { es: "", en: "" } , ses,', "pasada la cita, el texto del precio delata si usó un seguro");
+  pide(cp, CP, "if (r.salud && !r.viva) r.total = 0;", "pasada la cita, el total delata si usó un seguro");
+  pide(cp, CP, '!((soloLectura() || !r.viva) && r.salud && e.kind === "declined" && r.st !== "no")', "pasada la cita, la línea de tiempo cuenta que no aceptaron su seguro");
+  pide(cp, CP, '((soloLectura() || (!r.viva && e.kind === "accepted")) && r.salud ? null : e.note)', "pasada la cita, la línea de tiempo cuenta que siguió sin seguro");
+  const EX = "apps/web/lib/datos/exportar.ts", ex = sinComent(EX);
+  if (!ex.includes("const DE_DOCTORES = `(coalesce(o.details->>'rubro', '') = 'salud' or exists (select 1 from businesses sb where sb.id = o.business_id and sb.category_id = 'NEG-SALUD'))`;")) falla(G, EX, 0, "el archivo del negocio no sabe cuál cita es de Doctores");
+  if (ex.split("case when ${DE_DOCTORES} then null").length !== 5 || !ex.includes("case when not ${DE_DOCTORES} then o.discount_cents end")) falla(G, EX, 0, "el archivo del negocio trae el importe de una cita de Doctores");
   // Quién puede nombrar el seguro de una cita (details.seguro.last4): quien la crea y el panel.
   for (const f of codigo) if (/^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f) && f !== CP && /details->'seguro'->>?'(?:last4|insurer|plan|nombre)'|seguro,(?:last4|insurer|plan|nombre)\}/.test(sinComent(f))) falla(G, f, 0, "lee de quién es el seguro de una cita: de una cita solo se lee si lo aceptaron");
 

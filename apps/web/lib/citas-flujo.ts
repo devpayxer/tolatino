@@ -304,6 +304,7 @@ async function olvidarNoLlego() {
   await db().query(`update operations set status = 'expired', status_detail = 'sinmarcar', done_at = null, details = details - 'nl'
     where id in (select o.id from operations o where o.kind = 'appointment' and o.details->>'rubro' = 'salud' and o.status = 'done' and o.status_detail = 'noshow'
                     and o.done_at < now() - make_interval(months => ${cfgSql("sp_nollego_meses")}) order by o.done_at limit 500 for update skip locked)`);
+  await qAcceso({ sistema: "barrido-citas" }, `select salud_avisos_nollego_fuera()`); // S-121 · el aviso que la contaba se va con ella (1358)
 }
 
 /* Cómo entrar a la casa (la llave, el código): la copia de la cita (details.accesoNota) se borra a los mismos días de que termina, y con ella la de la urgencia

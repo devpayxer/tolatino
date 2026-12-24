@@ -11,7 +11,7 @@ const casos = [
   [CP, '  Object.assign(r, paraEquipo(r));\n', '', 'citaPanel pasa'],
   [CP, 'det: { rubro: "salud" }, nota: null', 'nota: null', 'solo su rubro'],
   [CP, 'sal: d.rubro === "salud" && !soloLectura() ?', 'sal: d.rubro === "salud" ?', 'intérprete'],
-  [CP, '(soloLectura() && r.salud ? null : e.note) ??', 'e.note ??', 'sin sus frases'],
+  [CP, '((soloLectura() || (!r.viva && e.kind === "accepted")) && r.salud ? null : e.note) ??', 'e.note ??', 'sin sus frases'],
   [AY, '(r.cat === "NEG-SALUD" && soloLectura())', 'false', 'no se abre en la vista del equipo'],
   [AY, '{ ...x, reason: "otro" as const }', 'x', 'no dice el motivo'],
   ['apps/web/lib/admin-tx.ts', "case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA(\"o\")} then null else o.details->'svc'->>'es' end as svc", "o.details->'svc'->>'es' as svc", 'Transacciones no dice el servicio'],

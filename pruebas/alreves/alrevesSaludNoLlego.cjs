@@ -2,7 +2,7 @@
 // y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/doc-no-llego.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'saludNoLlego', FA = 'apps/web/lib/salud-faltas.ts', CI = 'apps/web/lib/citas-salud.ts', PU = 'apps/web/lib/salud-publico.ts', ES = 'apps/web/app/(app)/cita/[num]/Estado.tsx', FL = 'apps/web/lib/citas-flujo.ts', M = 'packages/db/migrations/1080_doctores_no_llego.sql';
+const R = ENT.RAIZ, G = 'saludNoLlego', FA = 'apps/web/lib/salud-faltas.ts', CI = 'apps/web/lib/citas-salud.ts', PU = 'apps/web/lib/salud-publico.ts', ES = 'apps/web/app/(app)/cita/[num]/Estado.tsx', AC = 'apps/web/app/panel/acciones-citas.ts', FL = 'apps/web/lib/citas-flujo.ts', M = 'packages/db/migrations/1080_doctores_no_llego.sql';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [FA, "and o.business_id = $2 and o.kind = 'appointment'", "and o.kind = 'appointment'", 'nunca en toda la app'],
@@ -14,7 +14,7 @@ const casos = [
   [AC, 'paso === "deshacer") return auditar', 'paso === "otra") return auditar', 'escrito en la auditoría'],
   ['apps/web/lib/cita-no-llego.ts', " and o.details->>'rubro' is distinct from 'salud'", '', '«Sí fui» en Doctores'],
   [FA, 'select h.call_after_noshow from', 'select true from', 'encendió «Que llame»'],
-  [FA, "bool_or(o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow')", "bool_or(o.status = 'done')", 'no hace paciente'],
+  [FA, "bool_or(o.status = 'done' and (coalesce(o.status_detail, '') <> 'noshow' or ${ACEPTADO_SQL}))", "bool_or(o.status = 'done')", 'no hace paciente'],
   [CI, 'if (hist.debeLlamar) {', 'if (false) {', 'dentro de su transacción'],
   [CI, 'await historiaSalud(c, userId, negocio)', 'await historiaSalud(db(), userId, negocio)', 'dentro de su transacción'],
   [CI, 'if (!H.nuevos && !hist.paciente) {', 'if (false) {', 'dentro de su transacción'],
@@ -26,8 +26,13 @@ const casos = [
   [M, "('sp_nollego_meses', 1, 6, 6,", "('sp_nollego_meses', 1, 24, 6,", '6 meses como mucho'],
   ['apps/web/app/panel/acciones-citas.ts', '(paso === "nollego" || paso === "terminada")) return', '(paso === "terminada")) return', 'la auditoría, que no se borra'],
   [FL, 'if (rubro === "salud") await ev(c, o.id, "done"', 'if (rubro === "") await ev(c, o.id, "done"', 'la línea de tiempo, que no se borra'],
-  [FL, "status_detail = 'sinmarcar', done_at = null\n", "status_detail = 'sinmarcar', updated_at = now()\n", 'no vuelve a parecer reciente'],
+  [FL, "status_detail = 'sinmarcar', done_at = null, details = details - 'nl'\n", "status_detail = 'sinmarcar', updated_at = now(), details = details - 'nl'\n", 'no vuelve a parecer reciente'],
   [FL, "o.kind = 'appointment' and o.details->>'rubro' = 'salud' and o.status = 'done' and o.status_detail = 'noshow'", "o.kind = 'appointment' and o.status = 'done' and o.status_detail = 'noshow'", 'solo en Doctores'],
+  // S-121 · El aviso se va con la marca.
+  [FL, 'await qAcceso({ sistema: "barrido-citas" }, `select salud_avisos_nollego_fuera()`);', '', 'su aviso se queda'],
+  ['packages/db/migrations/1358_aviso_no_llego_se_va.sql', '  delete from push_outbox where notification_id = any (v);\n', '', 'sale entero, con su push'],
+  [FL, '{ dinero: dineroEspera(hasta, queda) });', '{ dinero: dineroEspera(hasta, queda) }, { unaVez: `cita_noshow:${o.id}` });', 'un registro que no se borra'],
+  ['apps/web/lib/sms/index.ts', '/^(biz_)?sal_(cita_noshow|sifui)/.test(x.tpl ?? "") ? "sal_cita_pasada" : x.tpl ?? null', 'x.tpl ?? null', 'un registro que no se borra'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

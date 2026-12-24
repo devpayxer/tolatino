@@ -82,6 +82,16 @@ const LIMPIA = 'false|-|false|-';
   let x = await ve(viva); ok(x.sal.last4 === '4471' && x.sal.seguro.es === 'Medicaid · UPMC' && x.sal.para === 'hijo' && x.sal.motivo === 'primera', 'viva: el consultorio ve el seguro, los 4 últimos, para quién y el motivo');
   for (const st of ['done', 'cancelled', 'declined', 'expired']) { x = await ve(op({ status: st, fin: 1, cita: 1 })); ok(nada(x), `${st}: ni el seguro ni «para quién»`); }
   ok(x.sal.motivo === 'primera', 'cerrada, el motivo sigue hasta su plazo');
+  // S-121 · Dos citas pasadas iguales, una con seguro y otra sin él: el panel recibe exactamente lo mismo.
+  const SINS = { kind: 'none', insurer: null, plan: null, last4: null, acepta: false, nombre: { es: 'Sin seguro', en: 'No insurance' } };
+  for (const st of ['done', 'cancelled']) {
+    const con = op({ status: st, fin: 1, cita: 1 }), sin = op({ status: st, fin: 1, cita: 1, seg: SINS }), sigue = op({ status: st, fin: 1, cita: 1, seg: { ...SEG, acepta: false } });
+    sql(`update operations set details = details || '{"precio":{"es":"Sin costo · CON TU SEGURO","en":"No cost"}}' where id = ${con}`);
+    sql(`update operations set total_cents = 8500, details = details || '{"precio":{"es":"$85 · SIN SEGURO","en":"$85 · UNINSURED"}}' where id in (${sin}, ${sigue})`);
+    sql(`insert into operation_events (operation_id, kind, actor, note) values (${sigue}, 'declined', 'member', '{"es":"No aceptan su seguro: elige el paciente","en":"Insurance not accepted"}'), (${sigue}, 'accepted', 'user', '{"es":"Sigue con el precio sin seguro","en":"Continues uninsured"}'), (${con}, 'accepted', 'member', null), (${sin}, 'accepted', 'member', null)`);
+    const lee = async (id) => { const { numero, dia, ymd, m, hace, falta, tl, ...z } = await ve(id); return JSON.stringify({ z, tl: tl.map((e) => e.t) }); }, [a, b, c] = [await lee(con), await lee(sin), await lee(sigue)];
+    ok(a === b && b === c && !/seguro["\s:]*[A-Z¡]|costo|\$85|8500|UNINSURED/.test(a), `${st}: con seguro, sin seguro y la que siguió sin él se leen igual${a === b && b === c ? '' : ` → ${a}\n${b}\n${c}`}`);
+  }
   equipo = true; x = await ve(viva); equipo = false; ok(x.sal === null && x.para === 'me' && !/UPMC|4471|hijo|SEGÚN|PER YOUR|primera/.test(JSON.stringify(x)), 'la vista del equipo no lo recibe nunca, tampoco con la cita viva');
 
   console.log('4 · Al borrar la cuenta');
@@ -116,5 +126,11 @@ const LIMPIA = 'false|-|false|-';
   sql(`update reviews set status = 'removed', hidden_at = now(), hidden_reason = 'autor' where id in (${[...rs.map(([, r]) => r.id), rh.id].join(',')})`);
   for (const b of [S, P, H]) sql(`select reviews_stats('${b}')`);
   sql(`update operations set status = 'cancelled', cancelled_at = now() where user_id = '${U}' and status = 'confirmed'`);
+  // S-121 · El archivo que baja el negocio: ningún importe de una cita de Doctores; lo demás, igual.
+  const D = app('apps/web/lib/datos/exportar.ts'), { db } = require('../lib/alt-fin.cjs');
+  const trae = async (b, n) => { const q = D.datosDeNegocio(b).find((z) => z.nombre === n); return (await db.query(q.sql, q.args)).rows; };
+  const DIN = ['subtotal_cents', 'tax_cents', 'discount_cents', 'total_cents'], os = await trae(S, 'operaciones'), oh = await trae(H, 'operaciones');
+  ok(os.length > 1 && os.every((z) => DIN.every((k) => z[k] === null)) && (await trae(S, 'clientes')).every((z) => z.total_cents === null), `S-121 · el archivo del consultorio, sin importes por cita ni por paciente (${os.length})`);
+  ok(oh.some((z) => z.total_cents > 0) && (await trae(H, 'clientes')).some((z) => z.total_cents > 0), 'y el de un taller los trae');
   console.log(malos ? `✗ ${malos} comprobaciones mal` : 'OK privado-cita'); process.exit(malos ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

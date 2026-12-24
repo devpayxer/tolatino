@@ -101,9 +101,11 @@ const pasos = (n) => sql(`select string_agg(e.kind, ',' order by e.id) from oper
 
     const barrido = async (n) => { for (let i = 0; i < 45 && op(n, 'status') !== 'expired'; i++) { await m.goto(B + `/cita/${fue}`); await m.waitForTimeout(2000); } }; // el de la app: una vez por minuto
     console.log('E · A los 6 meses se borra');
-    const vieja = cita({ hace: '6 months 2 days' }), casi = cita({ hace: '5 months 20 days' }), hecha = cita({ detail: null, hace: '8 months' });
+    const vieja = cita({ hace: '6 months 2 days' }), avisoDe = (n, hace) => sql(`insert into notifications (user_id, tpl, title, body, href, ref_kind, ref_id, created_at) values ('${PAC}', 'sal_cita_noshow', 'x', 'x', '/cita/${n}', 'appointment', '${n}', now() - interval '${hace}')`), hayAviso = (n) => sql(`select count(*) from notifications where tpl = 'sal_cita_noshow' and ref_id = '${n}'`), casi = cita({ hace: '5 months 20 days' }), hecha = cita({ detail: null, hace: '8 months' });
+    avisoDe(vieja, '6 months 2 days'); avisoDe(casi, '5 months 20 days');
     sql(`update operations set details = details || jsonb_build_object('nl', jsonb_build_object('hasta', now() - interval '6 months')) where number = '${vieja}'`);
-    await barrido(vieja); ok(op(vieja, `details ? 'nl'`) === 'f', 'su espera se borra con ella'); ok(op(vieja, `status || '|' || status_detail || '|' || (done_at is null) || '|' || (updated_at < now() - interval '1 minute')`) === 'expired|sinmarcar|true|true', 'la marca ya no está; la cita sigue');
+    await barrido(vieja); for (let i = 0; i < 45 && hayAviso(vieja) !== '0'; i++) { await m.goto(B + `/cita/${fue}`); await m.waitForTimeout(2000); } ok(op(vieja, `details ? 'nl'`) === 'f', 'su espera se borra con ella'); ok(hayAviso(vieja) === '0' && hayAviso(casi) === '1', 'S-121 · su aviso se va con la marca; el que no cumplió su plazo sigue'); sql(`delete from notifications where tpl = 'sal_cita_noshow' and ref_id = '${casi}'`);
+    ok(op(vieja, `status || '|' || status_detail || '|' || (done_at is null) || '|' || (updated_at < now() - interval '1 minute')`) === 'expired|sinmarcar|true|true', 'la marca ya no está; la cita sigue');
     ok(op(casi, 'status_detail') === 'noshow' && op(hecha, 'status') === 'done', 'lo que no llegó a su plazo, y lo demás, igual');
     await m.goto(B + `/cita/${vieja}`); await visE(m.getByText('Tu cita ya pasó')); ok(!/no marcó|No llegaste|sin marcar/i.test(await m.locator('body').innerText()), 'y la persona lee que ya pasó, nada más'); await foto(m, 'vieja-m');
 

@@ -520,8 +520,23 @@ export type Retenida = ContextoSuelta & { pi: string };
 /* Las vueltas de un barrido que la sigue soltando antes de su alerta; y los minutos de gracia de uno que la deja de intentar cuando abre la alerta. */
 export const SUELTA_INTENTOS = 3;
 export const SUELTA_ESPERA_MIN = 30;
+/* S-119 · La petición que se deshizo pudo ser el segundo envío de lo mismo: la pasarela le contesta con la retención del primero, que ya es de una operación guardada.
+   Esa no se suelta. Solo pregunta quien deshace una petición (sin fila de pago y sin barrido detrás). Si no se pudo preguntar, no se suelta: queda retenida y con su alerta. */
+async function yaEsDeUnaOperacion(pi: string): Promise<boolean> {
+  return !!(await qAcceso({ sistema: "cobros" }, `select 1 from payments where stripe_payment_intent = $1 and operation_id is not null and status in ('held', 'captured', 'partially_refunded') limit 1`, [pi])).rowCount;
+}
 export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelta> {
-  const r = await pasarela.liberar(pi).catch((e): Liberacion => { console.error(`[suelta] ${pi}: la pasarela tiró al soltar: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return { ok: false, codigo: "error" }; });
+  let sinSaber = false;
+  if (x.luego === undefined && !x.pago) {
+    try { if (await yaEsDeUnaOperacion(pi)) return { e: "retenida", alertada: false }; }
+    catch (e) { sinSaber = true; console.error(`[suelta] ${pi}: no se pudo mirar si ya es de una operación: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
+  }
+  const soltar = async (): Promise<Liberacion> => {
+    if (sinSaber) return { ok: false, codigo: "sin_comprobar" };
+    const r = await pasarela.liberar(pi).catch((e): Liberacion => { console.error(`[suelta] ${pi}: la pasarela tiró al soltar: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return { ok: false, codigo: "error" }; });
+    return r;
+  };
+  const r = await soltar();
   const sujeto = `suelta:${pi}`, luego = x.luego ?? "nadie";
   if (r.ok) {
     if (luego === "sigue") await (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", sujeto, { es: "Se soltó en un reintento del barrido.", en: "It was released on a sweep retry." })
@@ -572,6 +587,7 @@ export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelt
       : q?.neg ? { es: ` con ${q.neg}`, en: ` with ${q.neg}` } : { es: "", en: "" };
     const sigue: Msg = luego === "sigue" ? { es: "El barrido la sigue soltando y esta alerta se cierra sola si lo logra. Si no, búscala en Stripe y suéltala (cancela el intento).", en: "The sweep keeps releasing it and this alert closes by itself if it succeeds. If not, find it in Stripe and release it (cancel the intent)." }
       : luego === "deja" ? { es: "El barrido ya no la vuelve a intentar: búscala en Stripe; si sigue retenida, suéltala (cancela el intento); si aparece cobrada, devuélvela desde Stripe.", en: "The sweep no longer retries it: find it in Stripe; if it is still held, release it (cancel the intent); if it shows as charged, refund it from Stripe." }
+      : sinSaber ? { es: "No se pudo mirar si ya es de una operación: búscala primero en el libro. Si es de una, déjala; si no, suéltala en Stripe (cancela el intento).", en: "We could not check whether it already belongs to an operation: look it up in the ledger first. If it does, leave it; if not, release it in Stripe (cancel the intent)." }
       : { es: "Nadie más la va a soltar: búscala en Stripe; si sigue retenida, suéltala (cancela el intento); si aparece cobrada, devuélvela desde Stripe.", en: "Nobody else will release it: find it in Stripe; if it is still held, release it (cancel the intent); if it shows as charged, refund it from Stripe." };
     // Sin el monto a mano (0), la retención por su intento, sin cifra (nunca «$0»).
     const ret: Msg = x.monto > 0 ? { es: `la retención ${pi} de ${money(x.monto)}${de.es}`, en: `the ${money(x.monto)} hold ${pi}${de.en}` } : { es: `la retención ${pi}${de.es}`, en: `the hold ${pi}${de.en}` };

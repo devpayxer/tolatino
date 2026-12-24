@@ -54,6 +54,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     if (l === 'rollback') return c.query(`rollback to savepoint s${sp--}`);
     return c.query(sql, p).then((r) => { if (despues) despues(t, p ?? [], r); return r; });
   }, release: () => undefined };
+  const LIBRE = { conFotoLibre: async (_id, f) => { await f(); return true; }, fotoSeQueda: async () => false }; // S-120 · nadie retiene estas fotos; el de verdad, en retenido-no-se-borra
   const base = { db: () => ({ ...cliente, connect: async () => cliente }), tx: async (fn) => { await cliente.query('begin'); try { const r = await fn(cliente); await cliente.query('commit'); return r; } catch (e) { await cliente.query('rollback'); throw e; } } };
   const UNO = cargar('apps/web/lib/barrido-uno.ts');
   const cfg = (k) => `cfg_int('${k}')`;
@@ -235,7 +236,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     {
       let rotaUrl = null;
       const borradas = [];
-      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './garantia-reclamo': REALES.garantia(base), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': { lenguaDe: async () => 'es' }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
+      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './foto-libre': LIBRE, './garantia-reclamo': REALES.garantia(base), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': { lenguaDe: async () => 'es' }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
         './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './dinero-comun': {}, './medios': { mediosListos: () => true }, './avisos': AVISOS, './noche-vigilar': {},
         // La llave del almacén la saca la función de verdad (P-2b): aquí se repite, y todas son «privado/a/…», que es su propia llave.
         './fotos-privadas': { DE_URL_PRIVADA: /^\/api\/medios\/privada\/([0-9a-f-]{36})$/, llaveDeUrl: (u) => (/^privado\/[a-z]\/[0-9a-f-]{36}\.jpg$/.test(u) ? u : null),
@@ -350,7 +351,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     {
       let rotaUrl = null;
       const borradas = [];
-      const CP = cargar('apps/web/lib/compa/purga.ts', { '../db': base, '../barrido-uno': UNO, '../medios': MED,
+      const CP = cargar('apps/web/lib/compa/purga.ts', { '../foto-libre': LIBRE, '../db': base, '../barrido-uno': UNO, '../medios': MED,
         '../fotos-privadas': { borrarConVariantes: async (u) => { if (u === rotaUrl) throw new Error('almacenamiento 503 (prueba)'); borradas.push(u); } } });
       const u = await usuario('Borrada');
       const caso = (await replica(async () => q1(`insert into support_cases (number, user_id, city_id, topic, status, sla_due_at, origin, purged_at)
@@ -567,14 +568,14 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     {
       let rotaUrl = null;
       const BCV = { borrarConVariantes: async (u) => { if (u === rotaUrl) throw new Error('almacenamiento 503 (prueba)'); } };
-      const RB = cargar('apps/web/lib/repartidor-barrido.ts', { './config': { cfgSql: cfg }, './db': base, './fotos-privadas': BCV, './medios': MED });
+      const RB = cargar('apps/web/lib/repartidor-barrido.ts', { './foto-libre': LIBRE, './config': { cfgSql: cfg }, './db': base, './fotos-privadas': BCV, './medios': MED });
       const [o] = await opsLibres(1);
       const E1 = await foto({ kind: 'delivery', owner: o.id, url: 'privado/e/ID.jpg', by: subio2 }), E2 = await foto({ kind: 'delivery', owner: o.id, url: 'privado/e/ID.jpg', by: subio2 });
       sinVeneno(); rotaUrl = `privado/e/${E1}.jpg`;
       const msg = await corre(() => RB.purgarFotosEntrega());
       ok((await mediaDe(E2)).purgada && !(await mediaDe(E1)).purgada, 'fotosEntrega: el almacén no deja borrar la primera foto y la segunda sale');
       ok(resumen(msg, 'fotosEntrega', E1), `fotosEntrega: la tarea sale fallida diciendo cuál (antes try/catch → continue, en silencio; «${msg.slice(0, 140)}»)`);
-      const MP = cargar('apps/web/lib/mensajes-purga.ts', { './db': base, './fotos-privadas': BCV, './medios': MED });
+      const MP = cargar('apps/web/lib/mensajes-purga.ts', { './foto-libre': LIBRE, './db': base, './fotos-privadas': BCV, './medios': MED });
       const M1 = await foto({ kind: 'chat', owner: 'pendiente', url: 'privado/m/ID.jpg', by: subio2 }), M2 = await foto({ kind: 'chat', owner: 'pendiente', url: 'privado/m/ID.jpg', by: subio2 });
       sinVeneno(); rotaUrl = `privado/m/${M1}.jpg`;
       const msg2 = await corre(() => MP.purgarFotosSinEnviar());
@@ -584,7 +585,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 30 · colasTomado: dos casos tomados que vencieron se sueltan con sus dos renglones de auditoría en una sola escritura ──
     {
-      const RB = cargar('apps/web/lib/repartidor-barrido.ts', { './config': { cfgSql: cfg }, './db': base, './fotos-privadas': {}, './medios': MED });
+      const RB = cargar('apps/web/lib/repartidor-barrido.ts', { './foto-libre': LIBRE, './config': { cfgSql: cfg }, './db': base, './fotos-privadas': {}, './medios': MED });
       const quien = await usuario('Colas');
       const item = async () => (await q1(`insert into queue_items (queue, subject_kind, subject_id, status, assigned_to, assigned_at, city_id) values ('sop', 'help_request', $1, 'open', $2::uuid, '2000-01-01', 'hzl') returning id::text`,
         [`b9t9b-${randomUUID()}`, quien])).id;
@@ -640,7 +641,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 34 · ayudaDevuelto: dos «Me lo devolvieron» sin respuesta pasado el plazo; el aviso de cierre de la primera lanza → la segunda recibe el suyo ──
     {
-      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './garantia-reclamo': REALES.garantia(base), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': { lenguaDe: async () => 'es' }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
+      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './foto-libre': LIBRE, './garantia-reclamo': REALES.garantia(base), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': { lenguaDe: async () => 'es' }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
         './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './dinero-comun': {}, './medios': MED, './avisos': AVISOS, './noche-vigilar': {}, './fotos-privadas': {} });
       const ayuda = async (o) => (await replica(async () => q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status, outside_refund, outside_pending_at)
           values ('H-' || (800000 + floor(random() * 99999))::int, $1::bigint, $2, $3, $4::uuid, 'otro', 'answered', 'pending', '2000-01-01') returning number as n`, [o.id, o.biz, o.city, o.uid]))).n;
