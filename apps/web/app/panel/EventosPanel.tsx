@@ -206,8 +206,8 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
   else if (V.aviso) out.push({ type: "note", tone: "ink", icon: "ticket", t: V.aviso });
   const k = V.kpi;
   out.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [
-    { k: E2("VENDIDO", "SOLD"), v: String(k.vendidos), s: E2(`de ${k.capacidad}`, `of ${k.capacidad}`) },
-    { k: E2("MESAS", "TABLES"), v: String(k.mesas), s: E2(`de ${k.mesasCap}`, `of ${k.mesasCap}`) },
+    { k: E2("VENDIDO", "SOLD"), v: String(k.vendidos), s: k.capacidad ? E2(`de ${k.capacidad}`, `of ${k.capacidad}`) : undefined },
+    { k: E2("MESAS", "TABLES"), v: String(k.mesas), s: k.mesasCap ? E2(`de ${k.mesasCap}`, `of ${k.mesasCap}`) : undefined },
     { k: E2("ÓRDENES", "ORDERS"), v: String(k.ordenes), s: dinero(k.bruto) }] });
   if (k.antes) out.push({ type: "note", tone: "info", icon: "wallet", t: E2(`${k.antes === 1 ? "1 orden es" : `${k.antes} órdenes son`} del dueño anterior: esos boletos valen igual en tu puerta, pero su dinero es de esa persona y no está en estas cuentas.`, `${k.antes === 1 ? "1 order belongs" : `${k.antes} orders belong`} to the previous owner: those tickets are just as valid at your door, but the money is theirs and isn’t in these totals.`) });
   if (V.tipos.length) out.push({ type: "rows", k: E2("BOLETOS", "TICKETS"), items: V.tipos.map((x, i) => ({ key: `t${i}`, icon: "ticket", t: x.n, s: `${dinero(x.p)} · ${E2(`${x.vendidos} ${x.vendidos === 1 ? "vendido" : "vendidos"}`, `${x.vendidos} sold`)}`,

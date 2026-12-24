@@ -60,3 +60,37 @@ cambiarse la suya, tocar al dueño, por la función del servidor: no. 9. Dos a l
 que pide respuesta. 18. Una devolución que falla: la persona sigue y se dice.
 
 Revisión: este plan, por otro modelo antes de construir (23 dic: 13 hallazgos, todos recogidos arriba); el código, una ronda de dos miradas (permisos y datos; dinero y carreras).
+
+## E-6 · «Mis citas»: cada quien ve y mueve solo lo suyo (24 dic)
+**Comparado con:** Fresha (nivel «Basic»: la persona ve su propia agenda, sin precios ni la de los demás; el teléfono del cliente se da aparte) y Square Appointments (permiso «ver solo su calendario», y el de «ver los
+datos del cliente» separado). Se toma: parte propia en el puesto, su agenda por día y los datos del cliente recortados. Nosotros además: la dirección solo con la cita confirmada, y se apaga sola a los 7 días.
+
+**La parte `own` («Mis citas»).** Va en `business_members.panel_access`, como las demás. «Profesional» pasa a ser `["own"]` donde el negocio da citas (Belleza, Auto, Hogar, Doctores, Profesionales). Quien hoy tiene `ord` lo
+conserva: nadie cambia lo que puede hacer sin que el dueño lo diga. Con `ord` o `all`, `own` sobra y no se guarda. «Sin panel» no ve citas. Donde el cliente es reservado, `own` sí se puede dar (solo ve lo suyo); `ord` como
+único puesto sigue esperando igual que hoy.
+
+**La regla, una sola: `lib/citas-quien.ts`.** `quienCita(c, negocio, persona, { mid })` → `"todo"` (`ord` o `all`, por `equipo_hoy_puede`), `"mia"` (tiene `own` hoy y `mid` es una fila activa de ese negocio con su mismo `user_id`),
+`"renta"` (igual, silla rentada, solo con el interruptor `citas.mi_silla`, apagado) o `null`. `citaPaso` la pregunta DENTRO de la transacción, con el candado del negocio y la cita leída con `for update`; `actorId` vacío es el sistema.
+
+| Regla | Prueba |
+|---|---|
+| 1. Ve solo las citas suyas de ese negocio; el número de otra da «no existe», no «no puedes» | por la pantalla y por la acción |
+| 2. Ve: día, hora, duración, servicio, nombre corto, nota, vehículo y lo que pidió. Nunca precio, depósito, pago, ayuda ni historial de dinero | la respuesta del servidor no trae esas llaves |
+| 3. Dirección, entrada y teléfono: solo confirmada y viva (hasta que se cierra) | antes, durante y después |
+| 4. Terminadas: 7 días, sin dirección, teléfono, nota ni fotos. Pendientes, propuestas, rechazadas y canceladas: no salen | por estado |
+| 5. En Doctores y Profesionales: ni motivo, ni nota, ni situación, ni seguro (el permiso para leerlos es la pieza siguiente) | la respuesta no los trae |
+| 6. Marca: `llego` (Belleza, Doctores, Profesionales), `camino`, `llegue`, `empezar`, `listo`, `nadie` (Auto y Hogar, con las reglas de siempre). Nada más | cada paso no permitido, por la acción |
+| 7. «No había nadie» se queda el depósito: avisa a quien lleva «Hoy y pedidos» y al dueño, con quién lo marcó | aviso y auditoría |
+| 8. Perder el puesto, salir del equipo o que le pasen la cita a otra persona mientras toca: ese paso no entra | carrera con dos conexiones |
+| 9. Todo paso queda en la auditoría con su persona | fila de `audit_entries` |
+| 10. Avisos, una vez cada uno: cita nueva confirmada, cambió la hora, ya no es tuya. Solo día, hora y servicio; en Doctores y Profesionales, sin servicio. Nunca a quien tiene `ord` (ya recibe los del negocio) | cada caso, y dos barridos seguidos |
+
+**Avisos.** Un disparador en `operations` (al cambiar estado, persona u hora de una cita) deja la cita en una cola si la persona de antes o la de ahora tiene `own`. El barrido de cada minuto compara con lo último que se le dijo a esa
+persona y avisa la diferencia. Así ningún camino que mueve citas tiene que acordarse. Si alguien pierde `own`, no se le avisa nada más.
+
+**Pantalla.** Sección «Mis citas» del panel (`/panel/{negocio}/citas`), en la barra solo con `own` y sin `ord`; el que solo tiene `own` aterriza ahí. Por día: hoy, mañana, después, y «Terminadas». Detalle con sus botones.
+La ven igual teléfono y computadora. El Super Admin ve la parte en Equipo como las demás.
+
+**Archivos.** Migración 1250 (cola, lo ya dicho, 3 plantillas de la persona y 1 del negocio, `own` en `biz_parte`); `lib/citas-quien.ts`, `lib/equipo-partes.ts`, `lib/equipo-permisos.ts`, `lib/panel.ts`, `lib/citas-flujo.ts` (solo `citaPaso`), `lib/barrido.ts`;
+`app/panel/MisCitas.tsx`, `acciones-mias.ts`, la ruta y la barra. Guardián `misCitasSoloLoMio` y su «al revés»; `pruebas/e2e/mis-citas.cjs`; ayuda ES/EN.
+**No entra:** la foto privada (la regla es de Auto), «Mi silla» (Servicios), el motivo del paciente (pieza siguiente). **Costo:** medio día, ~3 % de la semana.
