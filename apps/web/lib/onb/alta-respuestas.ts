@@ -42,7 +42,7 @@ async function autoTaller({ c, id, yo, r }: Ctx) {
 }
 async function comida({ c, id, r }: Ctx) {
   const how = lista(r.how);
-  await c.query(`insert into delivery_settings (business_id, pickup, delivery) values ($1, $2, $3) on conflict (business_id) do nothing`, [id, how.includes("llevar"), how.includes("delivery")]);
+  await c.query(`insert into delivery_settings (business_id, pickup, delivery, pay_cash_delivery) values ($1, $2, $3, $4) on conflict (business_id) do nothing`, [id, how.includes("llevar"), how.includes("delivery"), r.efe === true]);
   if (r.fee != null) await c.query(`update delivery_settings set fee_cents = $2 where business_id = $1`, [id, cents(r.fee)]);
 }
 async function hogar({ c, id, yo, r }: Ctx) {
@@ -56,7 +56,7 @@ async function noche({ c, id, yo, r }: Ctx) {
 }
 async function mercado({ c, id, yo, r }: Ctx) {
   const how = lista(r.how);
-  await c.query(`insert into delivery_settings (business_id, pickup, delivery) values ($1, $2, $3) on conflict (business_id) do nothing`, [id, how.includes("pickup"), how.includes("envio")]);
+  await c.query(`insert into delivery_settings (business_id, pickup, delivery, pay_cash_delivery) values ($1, $2, $3, $4) on conflict (business_id) do nothing`, [id, how.includes("pickup"), how.includes("envio"), r.efe === true]);
   if (r.fee != null) await c.query(`update delivery_settings set fee_cents = $2 where business_id = $1`, [id, cents(r.fee)]);
   if (r.min != null) await c.query(`update delivery_settings set min_order_cents = $2 where business_id = $1`, [id, cents(r.min)]);
   await c.query(`insert into retail_settings (business_id, ebt, cash, weighs_front, updated_by) values ($1, $2, false, $3, $4) on conflict (business_id) do nothing`, [id, r.ebt === true, r.lb === true, yo]);

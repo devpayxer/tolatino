@@ -22,6 +22,7 @@ export const DESTINOS: Record<string, Record<string, Destino>> = {
     how: d("delivery_settings.pickup", R + "comida", "Hoy: cómo te compran", "Entrega y pickup", "Filtros Pickup, Delivery y Catering"),
     rsv: d("businesses.modules_on", F, "Reservar mesa", "Reservaciones", "Filtro Reservas"),
     fee: d("delivery_settings.fee_cents", R + "comida", "Hoy: costo del delivery", "Entrega y pickup"),
+    efe: d("delivery_settings.pay_cash_delivery", R + "comida", "Al ordenar: efectivo al entregar", "Entrega y pickup"),
   },
   "NEG-HOGAR": {
     zone: d("businesses.service_radius_mi", P, "Zona que cubre", HERR, "Distancia"),
@@ -38,6 +39,7 @@ export const DESTINOS: Record<string, Record<string, Destino>> = {
   "NEG-MERC": {
     how: d("delivery_settings.pickup", R + "mercado", "Hoy: pickup y entrega", HERR, "Filtros Pickup y Envío"),
     fee: d("delivery_settings.fee_cents", R + "mercado", "Hoy: envío", HERR),
+    efe: d("delivery_settings.pay_cash_delivery", R + "mercado", "Al ordenar: efectivo al entregar", "Entrega y pickup"),
     min: d("delivery_settings.min_order_cents", R + "mercado", "Al ordenar: pedido mínimo", HERR),
     ebt: d("retail_settings.ebt", R + "mercado", "Hoy: pago", HERR, "Filtro EBT"),
     lb: d("retail_settings.weighs_front", R + "mercado", "¿Lo pesan delante de ti?", HERR, "Tarjeta del negocio"),
