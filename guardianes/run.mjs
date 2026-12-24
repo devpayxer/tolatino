@@ -13708,12 +13708,12 @@ const guardianes = {
     ]) if (!re.test(dp)) falla(G, PN, lineaDe(pn, i0), `datosPanel: ${msg}`);
     const ip = pn.indexOf("export async function primeraSeccion(");
     const ps = ip < 0 ? "" : pn.slice(ip, pn.indexOf("\n}\n", ip));
-    if (!/if \(puedeParte\(p, "page"\)\) return "";[\s\S]*b\.modules_on && \$2::text\[\] as vende[\s\S]*\[acc\.negocio\.id, VENDE\]\)\)\.rows\[0\];\s*if \(puedeParte\(p, "ord"\) && b\?\.vende\) return "\/hoy";\s*if \(puedeParte\(p, "msg"\)\) return "\/mensajes";\s*if \(puedeParte\(p, "cat"\)\) return "\/vendes";[\s\S]*return "\/mas";$/.test(ps.trim()))
-      falla(G, PN, ip < 0 ? 0 : lineaDe(pn, ip), "primeraSeccion: Tu página, Hoy (solo si el negocio vende, como la barra: VENDE), Mensajes, Lo que vendes, … y Más al final (lo que todo miembro abre)");
+    if (!/if \(puedeParte\(p, "page"\)\) return "";[\s\S]*b\.modules_on && \$2::text\[\] as vende[\s\S]*\[acc\.negocio\.id, VENDE\]\)\)\.rows\[0\];\s*if \(puedeParte\(p, "ord"\) && b\?\.vende\) return "\/hoy";\s*if \(puedeParte\(p, "own"\)\) return "\/citas";\s*if \(puedeParte\(p, "msg"\)\) return "\/mensajes";\s*if \(puedeParte\(p, "cat"\)\) return "\/vendes";[\s\S]*return "\/mas";$/.test(ps.trim()))
+      falla(G, PN, ip < 0 ? 0 : lineaDe(pn, ip), "primeraSeccion: Tu página, Hoy (solo si el negocio vende, como la barra: VENDE), Mis citas, Mensajes, Lo que vendes, … y Más al final (lo que todo miembro abre)");
     if (!/const sells = b\.mods\.some\(\(m\) => VENDE\.includes\(m\)\);/.test(dp)) falla(G, PN, lineaDe(pn, i0), "d.sells sale de VENDE (la misma lista que usa primeraSeccion)");
     // ── La página ──
-    if (!/if \(!acc\) \{[\s\S]{0,700}\(r\.length === 0 \|\| \(r\.length === 1 && r\[0\] === "hoy"\)\)[\s\S]{0,300}const miembro = await accesoPanel\(id\);[\s\S]{0,200}primeraSeccion\(miembro\)[\s\S]{0,200}redirect\(/.test(pg))
-      falla(G, PG, 0, "el aterrizaje: /panel/{negocio} y Hoy sin esa parte van a primeraSeccion (no a «Sin acceso»); solo esas dos rutas");
+    if (!/if \(!acc\) \{[\s\S]{0,700}\(r\.length === 0 \|\| \(r\.length === 1 && \(r\[0\] === "hoy" \|\| r\[0\] === "citas"\)\)\)[\s\S]{0,300}const miembro = await accesoPanel\(id\);[\s\S]{0,200}primeraSeccion\(miembro\)[\s\S]{0,200}redirect\(/.test(pg))
+      falla(G, PG, 0, "el aterrizaje: /panel/{negocio} y Hoy sin esa parte van a primeraSeccion (no a «Sin acceso»); solo esas dos rutas y Mis citas");
     if ((pg.match(/accesoPanel\(id\)/g) ?? []).length !== 1) falla(G, PG, 0, "accesoPanel(id) sin parte solo para el aterrizaje (cada sección pide la suya)");
     for (const [re, msg] of [
       [/if \(ruta\.det\?\.startsWith\("rep:"\) && !puedeParte\(acc\.partes, "dlv"\)\) ruta\.det = null;\s*const repsBase/, "?det=rep: (un repartidor) solo con Entrega"],
@@ -13753,8 +13753,8 @@ const guardianes = {
     const b0 = px.indexOf("function PanelBase("), b1 = px.indexOf("export function Panel(", b0);
     if (b0 < 0 || b1 < 0) { falla(G, PX, 0, "no encuentro PanelBase"); return; }
     const pb = px.slice(b0, b1), base = lineaDe(px, b0) - 1;
-    if (!/const tiene = \(p: string\) => d\.kind === "owner" \|\| d\.partes\.includes\("all"\) \|\| d\.partes\.includes\(p\);\s*const pagina = tiene\("page"\), hoyP = d\.sells && tiene\("ord"\);/.test(pb))
-      falla(G, PX, base, "la barra: pagina = tiene(\"page\") y hoyP = d.sells && tiene(\"ord\")");
+    if (!/const tiene = \(p: string\) => d\.kind === "owner" \|\| d\.partes\.includes\("all"\) \|\| d\.partes\.includes\(p\);\s*const pagina = tiene\("page"\), hoyP = d\.sells && tiene\("ord"\), mias = d\.partes\.includes\("own"\);/.test(pb))
+      falla(G, PX, base, "la barra: pagina = tiene(\"page\"), hoyP = d.sells && tiene(\"ord\") y mias = d.partes.includes(\"own\")");
     const k0 = pb.indexOf("const kpis = !pagina ? [] : ["), k1 = k0 < 0 ? -1 : pb.indexOf("];", k0);
     if (k0 < 0) falla(G, PX, base, "las cifras de arriba del menú (VISTAS · 7 D, CONTACTOS, FUERZA) solo con «Tu página»: const kpis = !pagina ? [] : […]");
     for (const m of pb.matchAll(/\bd\.(kpis|fuerza)\./g)) if (k0 < 0 || m.index < k0 || m.index > k1) falla(G, PX, base + lineaDe(pb, m.index), `d.${m[1]} fuera de las cifras con su condición (const kpis = !pagina ? [] : […])`);

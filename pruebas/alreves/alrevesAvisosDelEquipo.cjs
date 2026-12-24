@@ -26,7 +26,7 @@ const casos = [
   [SM, 'suyo = !(await ajeno(id));', 'suyo = !(await ajeno(id).catch(() => false));', 'nunca sale por las dudas'],
   [SM, 'not aviso_vive(n.member_id, n.tpl) limit 1', 'false limit 1', 'ajeno mira aviso_vive'],
   [AC, 'from equipo_hoy e where e.business_id = $1 and e.user_id = $2::uuid order by', 'from equipo_hoy e where e.business_id = $1 order by', 'solo la fila de quien actúa'],
-  [AC, 'if (parte && !puedeParte(a.partes, parte)) return no(', 'if (false) return no(', 'solo un grupo de una parte que tiene'],
+  [AC, 'if (parte && !abreGrupo(a.partes, pref as keyof typeof GRUPOS_AVISO)) return no(', 'if (false) return no(', 'solo un grupo de una parte que tiene'],
   [PN, 'where p.member_id = (select e.member_id from equipo_hoy e where e.business_id = $1 and e.user_id = $2::uuid', 'where p.member_id = (select e.member_id from equipo_hoy e where e.business_id = $1', 'lo que apagó quien mira'],
 ];
 let bien = 0;

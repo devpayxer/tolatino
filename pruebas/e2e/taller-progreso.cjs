@@ -53,7 +53,7 @@ const parte = (m) => console.log(`\n${m}`);
     './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': ACC, './config': CFG, './lugar-auto': LUGAR, './pagos/pasarela': PAS, './pagos/verificacion': VER, './cobros': COB, './oficios-texto': OT });
   const PL = cargar('apps/web/lib/pago-local.ts');
   const CIE = cargar('apps/web/lib/cita-cierre.ts', { './cobros': { ...COB, CAPTURA_TERMINAL: new Set() }, './db': B, './acceso-db': ACC, './pago-local': PL }); // 22 dic · el cierre real, con su total final
-  const FL = cargar('apps/web/lib/citas-flujo.ts', { './cita-por-asignar': cargar('apps/web/lib/cita-por-asignar.ts'), './oficios-texto': OT, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }),
+  const FL = cargar('apps/web/lib/citas-flujo.ts', { './citas-quien-regla': cargar('apps/web/lib/citas-quien-regla.ts'), './cita-por-asignar': cargar('apps/web/lib/cita-por-asignar.ts'), './oficios-texto': OT, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }),
     './pago-local': PL, './cita-cierre': CIE, './citas-salidas': require('../lib/dobles-salidas.cjs')({ './db': B, './acceso-db': ACC, './cobros': COB, './cita-cierre': CIE }),
     './config': CFG, './db': B, './acceso-db': ACC, './cobros': COB, './devolucion-cancelar': DEV, './estimados': { cobrarLiquidacion: (op) => EST.cobrarLiquidacion(op), conEstimado: () => false, planLiquidar: async () => undefined },
     './citas': CIT, './avisos': AV, './vehiculos': VH, './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),

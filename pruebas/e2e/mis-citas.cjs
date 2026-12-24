@@ -78,7 +78,7 @@ const crudo = async (f) => { const k = await db.connect(); try { return await f(
       await db.query(`update business_members set panel_access = '{}' where id = $1::uuid`, [ana]); await k.query('commit'); r = await va; });
     ok(!r.ok && (await est(c2)).d === null && (await Q.miCita(S, u.ana, c2)) === null, 'y si le quitan el puesto mientras toca, tampoco', r);
     await crudo((k) => k.query(`update business_members set panel_access = '{own}' where id = $1::uuid`, [ana]));
-    await crudo((k) => k.query(`update business_members set panel_off_at = now() where id = $1::uuid`, [ana])); ok((await Q.miCita(S, u.ana, c2)) === null && !(await marca('ana', S, c2, 'llego')).ok, 'suspendida por To’Latino: nada'); await crudo((k) => k.query(`update business_members set panel_off_at = null where id = $1::uuid`, [ana]));
+    await crudo((k) => k.query(`update business_members set panel_off_at = now(), panel_off_by = $2::uuid, panel_off_reason = 'Prueba' where id = $1::uuid`, [ana, u.duena])); ok((await Q.miCita(S, u.ana, c2)) === null && !(await marca('ana', S, c2, 'llego')).ok, 'suspendida por To’Latino: nada'); await crudo((k) => k.query(`update business_members set panel_off_at = null, panel_off_by = null, panel_off_reason = null where id = $1::uuid`, [ana]));
     const renta = await P.equipoCon(S, u.otra, ['own'], 'Julia renta'); await crudo((k) => k.query(`update business_members set kind = 'renter' where id = $1::uuid`, [renta])); const cr = await cita(S, renta, 33);
     ok((await Q.miCita(S, u.otra, cr)) === null && !(await marca('otra', S, cr, 'llego')).ok, 'quien renta un espacio todavía no entra por aquí');
 
@@ -105,7 +105,7 @@ const crudo = async (f) => { const k = await db.connect(); try { return await f(
     ok(!(await q1(`select 1 as x from operation_events e join operations o on o.id = e.operation_id where o.number = $1 limit 1`, [a6])), 'avisar no toca la cita');
 
     // La pantalla
-    await cambia(`update operations set number = number where number = $1`, [c2]);
+    const c3 = await cita(S, ana, 45);
     br = await chromium.launch(); const errores = [];
     for (const [k, vp] of [['telefono', { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true }], ['escritorio', { viewport: { width: 1440, height: 900 } }]]) {
       const cx = await br.newContext({ ...vp, deviceScaleFactor: CAP ? 2 : 1 }); await cx.addCookies([{ name: 'tl_s', value: await P.sesion(u.ana), url: B }]);
@@ -117,7 +117,7 @@ const crudo = async (f) => { const k = await db.connect(); try { return await f(
       for (const x of [`hoy`, `clientes`]) { await p.goto(`${B}/panel/${S}/${x}`); ok(!(await p.locator('body').innerText()).includes('Luis Paz') && !/\/(clientes)$/.test(p.url()) === (x === 'hoy') , `/${x} no le enseña las de los demás (${k})`, p.url()); }
       await p.goto(`${B}/panel/${S}/hoy?det=cita:${deLuis}`); await p.waitForTimeout(800); const tb = await p.locator('body').innerText(); ok(!tb.includes(deLuis) && !/\$77/.test(tb), `un enlace viejo al detalle del negocio no abre nada (${k})`);
       await p.goto(`${B}/panel/${S}/citas?det=mia:${deLuis}`); ok(await vis(p.getByText('Esta cita ya no está en tu agenda')), `ni la de Luis escrita a mano (${k})`);
-      if (k === 'telefono') { await p.goto(`${B}/panel/${S}/citas?det=mia:${c2}`); await p.getByRole('button', { name: 'Ya llegó' }).filter({ visible: true }).first().click(); let v = false; for (let i = 0; i < 40 && !v; i++) { await p.waitForTimeout(250); v = (await est(c2)).d === 'live'; } ok(v, 'tocar «Ya llegó» en la pantalla la marca'); }
+      if (k === 'telefono') { await p.goto(`${B}/panel/${S}/citas?det=mia:${c3}`); await p.getByRole('button', { name: 'Ya llegó' }).filter({ visible: true }).first().click(); let v = false; for (let i = 0; i < 40 && !v; i++) { await p.waitForTimeout(250); v = (await est(c3)).d === 'live'; } ok(v, 'tocar «Ya llegó» en la pantalla la marca'); }
       const cd = await br.newContext({ ...vp, deviceScaleFactor: CAP ? 2 : 1 }); await cd.addCookies([{ name: 'tl_s', value: await P.sesion(u.duena), url: B }]); const pd = await cd.newPage(); await pd.goto(`${B}/panel/${S}/pagina/equipo?det=per:${ana}`);
       ok(await vis(pd.getByText('Ve solo las citas que atiende', { exact: false })), `la dueña lee lo que esa persona verá (${k})`); if (CAP) { await pd.waitForTimeout(500); await pd.screenshot({ path: path.join(CAP, `mis-citas-puesto-${k}.png`), fullPage: true }); }
       await pd.goto(`${B}/panel/${S}/citas`); ok(await pd.waitForURL(/\/hoy$/, { timeout: 15000 }).then(() => true, () => false), `quien las ve todas va a Hoy (${k})`);

@@ -7,7 +7,7 @@ const casos = [
   [P, 'export type Parte = "ord"', 'export type Parte = "all" | "ord"', 'no trae «all»'],
   [P, 'partes: ["ord", "msg", "cat", "page", "dlv", "evt"]', 'partes: ["ord", "msg", "cat", "page", "dlv", "evt", "pay"]', 'ningún puesto trae «pay»'],
   [R, '!x.every(esParte)) return null;', 'false) return null;', 'una desconocida se rechaza'],
-  [R, 'yo.includes("all") || x.every((k) => yo.includes(k));', 'yo.length > 0;', 'solo da lo que él tiene (cabe)'],
+  [R, 'x.every((k) => cubre(yo, k));', 'yo.length > 0;', 'solo da lo que él tiene (cabe)'],
   [R, 'select partes from equipo_hoy where', 'select panel_access as partes from business_members where', 'sale de equipo_hoy'],
   [R, 'p.includes("team")) ? p', 'p.includes("page")) ? p', 'solo maneja el equipo'],
   [R, '  if (m.kind === "owner") return no(', '  if (m.kind === "x") return no(', 'al dueño nadie le cambia el acceso'],

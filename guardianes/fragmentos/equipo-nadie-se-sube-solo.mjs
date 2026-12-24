@@ -29,7 +29,7 @@ export function equipoNadieSeSubeSolo({ existsSync, falla, sinComent }) {
   const fn = (t, ini) => { const k = t.indexOf(ini); if (k < 0) return ""; const z = t.indexOf(" async function ", k + ini.length); return t.slice(k, z < 0 ? undefined : z); };
   const tocar = fn(r, "export async function puedeTocar("), invitar = fn(r, "export async function puedeInvitar("), mias = fn(r, "async function mias("), poner = fn(r, "export async function ponerPartes("), acep = fn(r, "export async function partesAlAceptar(");
   pide(r, R, [["if (!Array.isArray(x) || x.length > 20 || !x.every(esParte)) return null;", "las partes que llegan se miran contra la lista; una desconocida se rechaza"],
-    ['const cabe = (yo: readonly string[], x: readonly string[]) => yo.includes("all") || x.every((k) => yo.includes(k));', "solo da lo que él tiene (cabe)"]]);
+    ['const cabe = (yo: readonly string[], x: readonly string[]) => x.every((k) => cubre(yo, k));', "solo da lo que él tiene (cabe)"]]);
   pide(mias, R, [["for update", "la fila de quien actúa se bloquea"], ["select partes from equipo_hoy where business_id = $1 and user_id = $2::uuid", "lo que tiene quien actúa sale de equipo_hoy, en la transacción"],
     ['return p && (p.includes("all") || p.includes("team")) ? p : null;', "solo maneja el equipo quien tiene «team» o todo"]]);
   pide(tocar, R, [["await candadoEquipo(c, a.negocio.id);", "dos cambios a la vez van uno detrás del otro"], ["if (!m || !estado.includes(m.status)) return no(", "la persona sigue en el momento que se espera (activa, invitada, pide unirse)"], ["if (!yo) return no(", "quien ya no maneja el equipo no toca a nadie"],

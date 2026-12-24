@@ -7,6 +7,7 @@ import type { PasoCita } from "@/lib/citas-flujo";
 import { miCitaMarcar } from "./acciones-mias";
 import { diaL, hora } from "./Citas";
 import type { Ctx, Sec } from "./Panel";
+import { telBonito } from "@/lib/tel-bonito";
 
 export type MiasData = { vivas: MiFila[]; hechas: MiFila[]; det?: MiCita | null };
 const estado = (c: Ctx, st: MiFila["st"]): [string, string] | null => {
@@ -39,7 +40,7 @@ export function miCitaDetalle(c: Ctx, numero: string): Sec {
   const marca = (p: PasoCita) => () => { if (p === "nadie" && !seguro) return c.setUi({ nadie: x.numero }); c.setUi({ nadie: null }); c.run(() => miCitaMarcar(c.d.id, x.numero, p), B[p]!.ok); };
   return { ed: null, blocks: [
     { type: "head", onBack: c.closeDet, eye: `${E2("CITA", "BOOKING")} ${x.numero}${t ? ` · ${t[0]}` : ""}`, t: x.who, s: `${diaL(c, x.ymd, x.dia)} · ${hora(x.m)} · ${x.dur} min` },
-    { type: "kv", items: [...it(E2("SERVICIO", "SERVICE"), es ? x.svc.es : x.svc.en || x.svc.es), ...it(E2("PIDIÓ", "THEY ASKED FOR"), x.pide.map((z) => (es ? z.es : z.en)).join(" · ")), ...it(E2("VEHÍCULO", "VEHICLE"), x.veh), ...it(E2("DÓNDE", "WHERE"), x.dir), ...it(E2("CÓMO ENTRAR", "ACCESS"), x.entrada), ...it(E2("TELÉFONO", "PHONE"), x.tel)] },
+    { type: "kv", items: [...it(E2("SERVICIO", "SERVICE"), es ? x.svc.es : x.svc.en || x.svc.es), ...it(E2("PIDIÓ", "THEY ASKED FOR"), x.pide.map((z) => (es ? z.es : z.en)).join(" · ")), ...it(E2("VEHÍCULO", "VEHICLE"), x.veh), ...it(E2("DÓNDE", "WHERE"), x.dir), ...it(E2("CÓMO ENTRAR", "ACCESS"), x.entrada), ...it(E2("TELÉFONO", "PHONE"), x.tel && telBonito(x.tel))] },
     ...(x.nota ? [{ type: "note", tone: "warn", icon: "edit", t: `${E2("Nota del cliente: ", "Client note: ")}${x.nota}` } as Bloque] : []),
     ...(x.reservado && x.viva ? [{ type: "note", tone: "info", icon: "lock", t: E2("Lo que el cliente escribió es privado. Si lo necesitas para atenderlo, pídeselo al negocio.", "What the client wrote is private. If you need it to see them, ask the business.") } as Bloque] : []),
     ...(seguro ? [{ type: "note", tone: "warn", icon: "warning", t: E2("¿Fuiste y no había nadie? La cita se cierra y el negocio se entera de que lo marcaste tú. Toca otra vez para confirmar.", "You went and nobody was home? The booking closes and the business sees that you marked it. Tap again to confirm.") } as Bloque] : []),

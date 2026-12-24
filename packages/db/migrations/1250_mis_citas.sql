@@ -4,6 +4,7 @@
 -- compatible: dos tablas nuevas, un disparador que no toca la cita y cuatro plantillas. La regla de biz_parte solo admite un valor más. Nadie recibe la parte «own» aquí.
 begin;
 set local lock_timeout = '5s';
+set local statement_timeout = '1min';
 
 create table if not exists cita_avisos_cola (
   operation_id bigint primary key references operations (id) on delete cascade,
@@ -50,11 +51,21 @@ create trigger operations_mis_citas after update of status, member_id, scheduled
 alter table notif_templates drop constraint if exists notif_templates_biz_parte_check;
 alter table notif_templates add constraint notif_templates_biz_parte_check check (biz_parte is null or biz_parte in ('page', 'ord', 'own', 'msg', 'cat', 'evt', 'dlv', 'pay', 'team'));
 insert into notif_templates (key, grp, sms, sms_mode, push, push_private, app, biz_pref, biz_parte, title, body) values
-  ('mi_cita_nueva', 'tx', false, 'nunca', true, false, 'negocios', 'citas', 'own', '{"es": "Tienes una cita", "en": "You have a booking"}', '{"es": "{dia} a las {hora}: {servicio}.", "en": "{dia} at {hora}: {servicio}."}'),
-  ('mi_cita_hora', 'tx', false, 'nunca', true, false, 'negocios', 'citas', 'own', '{"es": "Cambió la hora de una cita", "en": "A booking changed time"}', '{"es": "Ahora es el {dia} a las {hora}: {servicio}.", "en": "It is now {dia} at {hora}: {servicio}."}'),
-  ('mi_cita_fuera', 'tx', false, 'nunca', true, false, 'negocios', 'citas', 'own', '{"es": "Una cita salió de tu agenda", "en": "A booking left your schedule"}', '{"es": "La del {dia} a las {hora}. No tienes que hacer nada.", "en": "The one on {dia} at {hora}. You do not need to do anything."}'),
-  ('biz_cita_nadie', 'tx', false, 'nunca', true, false, 'negocios', 'citas', 'ord', '{"es": "{nombre} marcó «No había nadie»", "en": "{nombre} marked “Nobody home”"}', '{"es": "Era la cita del {dia} a las {hora}. Ábrela para ver cómo quedó.", "en": "It was the booking on {dia} at {hora}. Open it to see how it ended."}')
+  ('mi_cita_nueva', 'biz', false, 'nunca', true, false, 'negocio', 'citas', 'own', '{"es": "Tienes una cita", "en": "You have a booking"}', '{"es": "{dia} a las {hora}: {servicio}.", "en": "{dia} at {hora}: {servicio}."}'),
+  ('mi_cita_hora', 'biz', false, 'nunca', true, false, 'negocio', 'citas', 'own', '{"es": "Cambió la hora de una cita", "en": "A booking changed time"}', '{"es": "Ahora es el {dia} a las {hora}: {servicio}.", "en": "It is now {dia} at {hora}: {servicio}."}'),
+  ('mi_cita_fuera', 'biz', false, 'nunca', true, false, 'negocio', 'citas', 'own', '{"es": "Una cita salió de tu agenda", "en": "A booking left your schedule"}', '{"es": "La del {dia} a las {hora}. No tienes que hacer nada.", "en": "The one on {dia} at {hora}. You do not need to do anything."}'),
+  ('biz_cita_nadie', 'biz', false, 'nunca', true, false, 'negocio', 'citas', 'ord', '{"es": "{nombre} marcó «No había nadie»", "en": "{nombre} marked “Nobody home”"}', '{"es": "Era la cita del {dia} a las {hora}. Ábrela para ver cómo quedó.", "en": "It was the booking on {dia} at {hora}. Open it to see how it ended."}')
 on conflict (key) do nothing;
+
+-- La guía de El Compa del panel conoce la sección.
+alter table compa_panel_guide drop constraint if exists compa_panel_guide_parte_check;
+alter table compa_panel_guide add constraint compa_panel_guide_parte_check check (parte in ('page', 'ord', 'own', 'msg', 'cat', 'evt', 'dlv', 'pay', 'team'));
+insert into compa_panel_guide (code, ruta, parte, needs, title, what, help_slugs, words, sort) values
+  ('citas', 'citas', 'own', 'always', '{"es":"Mis citas","en":"My bookings"}',
+    '{"es":"Las citas que atiendes tú: hora, servicio y cliente, y marcar lo que va pasando. Sin precios; aceptar, mover o cancelar es de quien lleva Hoy y pedidos.","en":"The bookings you take: time, service and client, and marking what happens. No prices; accepting, moving or canceling belongs to whoever has Today and orders."}',
+    '{panel-equipo-mis-citas}', '{mis citas,mi agenda,ya llego,voy en camino,no habia nadie,my bookings,my schedule,nobody home}', 25)
+on conflict (code) do update set ruta = excluded.ruta, parte = excluded.parte, needs = excluded.needs, title = excluded.title, what = excluded.what,
+  help_slugs = excluded.help_slugs, words = excluded.words, sort = excluded.sort;
 
 select tolatino_privilegios();
 commit;

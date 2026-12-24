@@ -11,7 +11,7 @@ import { quienCita, PASOS_SUYOS } from "./citas-quien-regla";
 type Bi = { es: string; en: string };
 const NUM = /^C-\d{1,10}$/, UUID = /^[0-9a-f-]{36}$/;
 /* Las terminadas se ven estos días, ya sin nada del cliente más que su nombre corto. */
-const DIAS_TERMINADA = 7, TOPE = 200;
+const DIAS_TERMINADA = 7;
 
 export type MiFila = { numero: string; who: string; svc: Bi; ymd: string; dia: number; m: number; dur: number; st: "ok" | "road" | "in" | "work" | "est" | "ready" | "done" | "nos" };
 export type MiCita = MiFila & {
@@ -25,13 +25,13 @@ const COLS = `o.number as numero, trim(coalesce(u.first_name, '') || ' ' || coal
        when o.status_detail in ('est', 'xtra') then 'est' else 'ok' end as st`;
 /* La misma regla que quienCita, para una lista: su fila del equipo de hoy, con «own» y sin renta. $1 negocio · $2 persona. */
 const MIAS = `from operations o join equipo_hoy e on e.member_id = o.member_id and e.business_id = o.business_id and e.user_id = $2::uuid and e.kind <> 'renter' and 'own' = any(e.partes)
-  join cities c on c.id = o.city_id join users u on u.id = o.user_id
+  join cities c on c.id = o.city_id join users u on u.id = o.user_id join businesses b on b.id = o.business_id
   where o.business_id = $1 and o.kind = 'appointment' and (o.status = 'confirmed' or (o.status = 'done' and o.done_at > now() - interval '${DIAS_TERMINADA} days'))`;
 
 export async function misCitas(negocio: string, persona: string): Promise<{ vivas: MiFila[]; hechas: MiFila[] }> {
   if (!UUID.test(persona)) return { vivas: [], hechas: [] };
   const [v, h] = await Promise.all([
-    db().query<MiFila>(`select ${COLS} ${MIAS} and o.status = 'confirmed' order by o.scheduled_at, o.id limit ${TOPE}`, [negocio, persona]),
+    db().query<MiFila>(`select ${COLS} ${MIAS} and o.status = 'confirmed' order by o.scheduled_at, o.id limit 200`, [negocio, persona]),
     db().query<MiFila>(`select ${COLS} ${MIAS} and o.status = 'done' order by o.done_at desc, o.id desc limit 50`, [negocio, persona]),
   ]);
   return { vivas: v.rows, hechas: h.rows };
@@ -53,7 +53,7 @@ export async function miCita(negocio: string, persona: string, numero: string): 
             case when o.status = 'confirmed' then u.phone end as tel, case when o.status = 'confirmed' then o.customer_note end as nota,
             case when o.status = 'confirmed' then (select jsonb_agg(x.n) from (select z->'o' as n from jsonb_array_elements(case when jsonb_typeof(o.details->'opts') = 'array' then o.details->'opts' else '[]' end) z
                union all select z->'name' from jsonb_array_elements(case when jsonb_typeof(o.details->'adds') = 'array' then o.details->'adds' else '[]' end) z) x where jsonb_typeof(x.n) = 'object') end as pide
-       ${MIAS.replace("join users u on u.id = o.user_id", "join users u on u.id = o.user_id join businesses b on b.id = o.business_id")} and o.number = $3`, [negocio, persona, numero])).rows[0];
+       ${MIAS} and o.number = $3`, [negocio, persona, numero])).rows[0];
   if (!r) return null;
   // En Doctores, abogados y Niños: ni nota ni lo que pidió. Leer el motivo es otro permiso, que se da aparte.
   const reservado = clienteReservado(r.cat, r.subs), casa = r.viva && r.dom ? await direccionCita(db(), { negocio, opId: r.id }) : null, carro = r.viva && r.dom && r.rubro === "auto" ? await lugarCita(db(), { negocio, opId: r.id }) : null;
@@ -75,11 +75,11 @@ export async function citaMiaPaso(negocio: string, persona: string, numero: stri
 }
 /* «No había nadie» se queda el depósito: quien lleva Hoy y el dueño se enteran de quién lo marcó. */
 async function avisarNadie(negocio: string, persona: string, numero: string) {
-  const x = (await db().query<{ nombre: string; dia: Bi; hora: string }>(
-    `select m.display_name as nombre, ${CUANDO} from operations o join cities c on c.id = o.city_id join business_members m on m.id = o.member_id where o.business_id = $1 and o.number = $2 and o.kind = 'appointment' and m.user_id = $3::uuid`, [negocio, numero, persona])).rows[0];
-  if (x) await (await import("./avisos")).avisarNegocio(negocio, "biz_cita_nadie", { nombre: x.nombre, dia: x.dia, hora: x.hora }, { href: `/panel/${negocio}/hoy?det=cita:${numero}`, ref: ["appointment", numero], unaVez: `cita_nadie:${numero}` });
+  const x = (await db().query<{ nombre: string; dia: Bi; hm: string }>(
+    `select m.display_name as nombre, ${cuando("o.scheduled_at")} from operations o join cities c on c.id = o.city_id join business_members m on m.id = o.member_id join equipo_hoy e on e.member_id = m.id where o.business_id = $1 and o.number = $2 and o.kind = 'appointment' and e.user_id = $3::uuid`, [negocio, numero, persona])).rows[0];
+  if (x) await (await import("./avisos")).avisarNegocio(negocio, "biz_cita_nadie", { nombre: x.nombre, dia: x.dia, hora: x.hm }, { href: `/panel/${negocio}/hoy?det=cita:${numero}`, ref: ["appointment", numero], unaVez: `cita_nadie:${numero}` });
 }
-const CUANDO = `jsonb_build_object('es', to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM'), 'en', to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD')) as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora`;
+const cuando = (h: string) => `jsonb_build_object('es', to_char(${h} at time zone c.timezone, 'FMDD/FMMM'), 'en', to_char(${h} at time zone c.timezone, 'FMMM/FMDD')) as dia, to_char(${h} at time zone c.timezone, 'FMHH12:MI AM') as hm`;
 
 /* ── Avisos a quien atiende (barrido) ── compara cómo está la cita con lo último que se le dijo a cada persona (1250). */
 type Cola = { op: string; v: number; llave: string; numero: string; negocio: string; estado: string; futura: boolean; hora: string; dia: Bi; hm: string; svc: Bi; cat: string; subs: string[] | null; para: string | null; mid: string | null };
@@ -87,7 +87,7 @@ type Dicho = { uid: string; mid: string; hora: string; dia: Bi; hm: string };
 export async function avisarMisCitas(): Promise<number> {
   const L = (await db().query<Cola>(
     `select q.operation_id::text as op, q.v, extract(epoch from q.desde)::text || ':' || q.v as llave, o.number as numero, o.business_id as negocio, o.status as estado, o.scheduled_at > now() as futura, o.scheduled_at::text as hora,
-            ${CUANDO.replace(" as hora", " as hm")}, coalesce(o.details->'svc', '{"es":"","en":""}'::jsonb) as svc, b.category_id as cat, b.subcategory_ids as subs, e.user_id::text as para, e.member_id::text as mid
+            ${cuando("o.scheduled_at")}, coalesce(o.details->'svc', '{"es":"","en":""}'::jsonb) as svc, b.category_id as cat, b.subcategory_ids as subs, e.user_id::text as para, e.member_id::text as mid
        from cita_avisos_cola q join operations o on o.id = q.operation_id join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
        left join equipo_hoy e on e.member_id = o.member_id and e.kind <> 'renter' and 'own' = any(e.partes) order by q.desde limit 200`)).rows;
   let n = 0;
@@ -97,7 +97,7 @@ export async function avisarMisCitas(): Promise<number> {
 /* Lo que no sale se vuelve a intentar unas veces; una cita que siempre falla no tapa a las demás. */
 const tropezo = async (op: string) => { await db().query(`update cita_avisos_cola set intentos = intentos + 1, desde = now() where operation_id = $1::bigint`, [op]); await db().query(`delete from cita_avisos_cola where operation_id = $1::bigint and intentos >= 5`, [op]); };
 async function avisarUna(x: Cola): Promise<number> {
-  const { avisar } = await import("./avisos"), D = (await db().query<Dicho>(`select a.user_id::text as uid, a.member_id::text as mid, a.hora::text as hora, ${CUANDO.replaceAll("o.scheduled_at", "a.hora").replace(" as hora", " as hm")}
+  const { avisar } = await import("./avisos"), D = (await db().query<Dicho>(`select a.user_id::text as uid, a.member_id::text as mid, a.hora::text as hora, ${cuando("a.hora")}
     from cita_avisada a join operations o on o.id = a.operation_id join cities c on c.id = o.city_id where a.operation_id = $1::bigint`, [x.op])).rows;
   // Mientras se propone otra hora la cita sigue siendo suya: se espera a cómo queda. Terminada o ya pasada: no hay nada que decir.
   const espera = x.estado === "pending" || x.estado === "change_proposed", toca = x.estado === "confirmed" && x.futura ? x.para : null, callar = espera || x.estado === "done" || !x.futura;

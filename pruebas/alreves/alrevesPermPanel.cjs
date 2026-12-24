@@ -61,14 +61,14 @@ const casos = [
   [PN, 'if (puedeParte(p, "ord") && b?.vende) return "/hoy";', 'if (puedeParte(p, "ord")) return "/hoy";', 'primeraSeccion: Tu página, Hoy (solo si el negocio vende'],
   // La página: aterrizaje y ?det= de otra parte
   [PG, 'const s = miembro ? await primeraSeccion(miembro) : null;', 'const s = miembro ? "" : null;', 'el aterrizaje: /panel/{negocio} y Hoy sin esa parte van a primeraSeccion'],
-  [PG, 'if (sp.equipo !== "1" && (r.length === 0 || (r.length === 1 && r[0] === "hoy"))) {', 'if (sp.equipo !== "1") {', 'el aterrizaje: /panel/{negocio} y Hoy sin esa parte van a primeraSeccion'],
+  [PG, 'if (sp.equipo !== "1" && (r.length === 0 || (r.length === 1 && (r[0] === "hoy" || r[0] === "citas")))) {', 'if (sp.equipo !== "1") {', 'el aterrizaje: /panel/{negocio} y Hoy sin esa parte van a primeraSeccion'],
   [PG, '  if (ruta.det?.startsWith("rep:") && !puedeParte(acc.partes, "dlv")) ruta.det = null;\n', '', '?det=rep: (un repartidor) solo con Entrega'],
   [PG, '  if (ruta.det?.startsWith("art:") && !catOk) ruta.det = null;\n', '', '?det=art: (lo que se renta) solo con Lo que vendes'],
   [PG, '  if (/^(stf|per):/.test(ruta.det ?? "") && !puedeParte(acc.partes, "team")) ruta.det = null;\n', '', '?det=stf: y ?det=per: (una persona del equipo) solo con Equipo'],
   // La página: cada detalle con su parte, y lo que viene de otra parte, recortado
   [PG, '|door:\\d{1,18}@', '|zzz:\\d{1,18}|door:\\d{1,18}@', 'el detalle «zzz» (DET) no tiene su parte en DET_PARTE'],
   [PG, 'if (dueno && (ruta.sec === "hoy" || ruta.sec === "cli") && !puedeParte(acc.partes, "page")) {', 'if (dueno && ruta.sec === "cli" && !puedeParte(acc.partes, "page")) {', 'Hoy y Clientes de un negocio que no vende'],
-  [PG, 'msg: "msg", rep: "dlv",', 'msg: "msg",', 'el detalle «rep» (DET) no tiene su parte en DET_PARTE'],
+  [PG, 'mia: "own", rep: "dlv",', 'mia: "own",', 'el detalle «rep» (DET) no tiene su parte en DET_PARTE'],
   [PG, 'ped: "ord", rsv: "ord",', 'ped: "ord", rsv: "ordenes",', 'DET_PARTE: «rsv» pide «ordenes»'],
   [PG, '  if (ruta.det) { const p = DET_PARTE[', '  if (ruta.det && false) { const p = DET_PARTE[', 'DET_PARTE se aplica antes de leer nada'],
   [PG, 'tel: "", vehiculo: null, estado: r.estado, enLinea: r.enLinea, codigo: null,', 'tel: r.tel, vehiculo: null, estado: r.estado, enLinea: r.enLinea, codigo: null,', 'sin Entrega, los repartidores del despacho van sin teléfono'],
@@ -79,7 +79,7 @@ const casos = [
   ['apps/web/app/panel/acciones.ts', 'const a = await entrar(id, "page"); // PERM · las licencias', 'const a = await entrar(id, "cat"); // PERM · las licencias', 'licenciaAgregar: las licencias son de «Tu página»'],
   // Panel.tsx: las cifras y la barra
   [PX, 'const kpis = !pagina ? [] : [', 'const kpis = [', 'las cifras de arriba del menú (VISTAS · 7 D, CONTACTOS, FUERZA) solo con «Tu página»'],
-  [PX, 'const pagina = tiene("page"), hoyP = d.sells && tiene("ord");', 'const pagina = true, hoyP = d.sells;', 'la barra: pagina = tiene("page")'],
+  [PX, 'const pagina = tiene("page"), hoyP = d.sells && tiene("ord"), mias', 'const pagina = true, hoyP = d.sells, mias', 'la barra: pagina = tiene("page")'],
   [PX, '{hoyP ? navIt(sec === "hoy", "home"', '{navIt(sec === "hoy", "home"', 'un enlace de la barra a «hoy» sin su condición'],
   [PX, '{hoyP ? navIt(sec === "cli", "users"', '{navIt(sec === "cli", "users"', 'un enlace de la barra a «cli» sin su condición'],
   [PX, '{pagina ? <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>\n                  {navIt(sec === "pag"', '{true ? <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>\n                  {navIt(sec === "pag"', 'un enlace de la barra a «pag» sin su condición'],

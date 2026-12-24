@@ -50,6 +50,6 @@ export function avisosDelEquipo({ existsSync, falla, sinComent, archivos, readFi
   // (5)
   const ac = fn(u(sinComent(AC)), "export async function avisoNegocio(");
   pide(ac, AC, [["insert into member_notif_prefs (member_id, pref, off) select e.member_id, $3, $4 from equipo_hoy e where e.business_id = $1 and e.user_id = $2::uuid", "avisoNegocio: escribe solo la fila de quien actúa"],
-    ["if (parte && !puedeParte(a.partes, parte)) return no(", "avisoNegocio: solo un grupo de una parte que tiene"]]);
+    ["if (parte && !abreGrupo(a.partes, pref as keyof typeof GRUPOS_AVISO)) return no(", "avisoNegocio: solo un grupo de una parte que tiene"]]);
   pide(u(sinComent(PN)), PN, [["from member_notif_prefs p where p.member_id = (select e.member_id from equipo_hoy e where e.business_id = $1 and e.user_id = $2::uuid", "el panel muestra lo que apagó quien mira"]]);
 }
