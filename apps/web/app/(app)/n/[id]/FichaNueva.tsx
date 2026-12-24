@@ -27,6 +27,7 @@ import { MiniMapa } from "@/app/_dir/MiniMapa";
 import { Hoja } from "../../eventos/Despues";
 import { useAncho } from "@/app/_ancho/Ancho";
 import { guardarNegocio } from "../../acciones";
+import { dejarGuardar, useGuardarAlVolver } from "@/lib/guardar-al-volver";
 import { contarToque } from "@/lib/contar-toque";
 import { horasDeCita } from "./acciones-cita";
 import { aprL, citaUrl, dinero, diaS, durL, horaL, precio, SvcHoja, useSvc, type Svc } from "./Servicios";
@@ -267,8 +268,9 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
     const r = await guardarNegocio(f.id);
     if (r.ok) { setGuardado(!!r.on); avisar(r.on ? E2("Guardado en tus negocios", "Saved to your places") : E2("Quitado de guardados", "Removed from saved")); return; }
     setGuardado(antes);
-    if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
+    if ("entrar" in r && r.entrar) dejarGuardar("negocio", f.id), router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
   };
+  useGuardarAlVolver("negocio", f.id, async (id) => { const r = await guardarNegocio(id, true).catch(() => null); if (r?.ok) { setGuardado(!!r.on); if (r.on) avisar(E2("Guardado en tus negocios", "Saved to your places")); } });
   const verFotos = () => router.push(`/n/${f.id}/fotos`);
 
   // ── Encabezado (una sola vez el estado) ──

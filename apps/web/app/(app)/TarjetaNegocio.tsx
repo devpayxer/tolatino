@@ -10,6 +10,7 @@ import { useState } from "react";
 import type { Accion, Tarjeta } from "@/lib/tarjeta";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { guardarNegocio } from "./acciones";
+import { dejarGuardar, useGuardarAlVolver } from "@/lib/guardar-al-volver";
 import { contarToque } from "@/lib/contar-toque";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { VideoTarjeta, VisorHoy } from "./VideoNegocio";
@@ -37,8 +38,9 @@ export function TarjetaNegocio({ b, origen, textos, es = true, urgente = false }
     const r = await guardarNegocio(b.id);
     if (r.ok) return setGuardado(!!r.on);
     setGuardado(antes);
-    if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
+    if ("entrar" in r && r.entrar) dejarGuardar("negocio", b.id), router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   };
+  useGuardarAlVolver("negocio", b.id, async (id) => { const r = await guardarNegocio(id, true).catch(() => null); if (r?.ok) setGuardado(!!r.on); });
   const llamar = b.phone ? hacer("llamar") : undefined;
   const llamarNombre = `${E2("Llamar a", "Call")} ${b.name}`;
   if (b.plan === "free")

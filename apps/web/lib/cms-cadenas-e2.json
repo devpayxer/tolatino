@@ -11467,7 +11467,7 @@
   {"id":"APP-FICHA-NUEVA.e2-9ab14e4cfb36","es":"Antes de ir","en":"Before you go","max_len":40,"locked":false,"n":3,"donde":["app/(app)/eventos/[slug]/FichaEvento.tsx","app/(app)/n/[id]/FichaNueva.tsx"]},
   {"id":"APP-FICHA-NUEVA.e2-9f1bddb1c215","es":"Hasta ","en":"Up to ","max_len":40,"locked":false,"n":2,"donde":["app/(app)/n/[id]/FichaNueva.tsx","app/(app)/n/[id]/Servicios.tsx"]},
   {"id":"APP-FICHA-NUEVA.e2-b224230b5229","es":"DUEÑO","en":"OWNER","max_len":40,"locked":false,"n":5,"donde":["app/(app)/n/[id]/FichaNueva.tsx","app/admin/N360.tsx","app/admin/Usuarios.tsx"]},
-  {"id":"APP-FICHA-NUEVA.e2-b5abd82e076e","es":"Guardado en tus negocios","en":"Saved to your places","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/FichaNueva.tsx"]},
+  {"id":"APP-FICHA-NUEVA.e2-b5abd82e076e","es":"Guardado en tus negocios","en":"Saved to your places","max_len":40,"locked":false,"n":2,"donde":["app/(app)/n/[id]/FichaNueva.tsx"]},
   {"id":"APP-FICHA-NUEVA.e2-b5e1c9d76f01","es":"No quedan horas este día. Elige otro.","en":"No times left this day. Pick another.","max_len":60,"locked":false,"n":1,"donde":["app/(app)/n/[id]/FichaNueva.tsx"]},
   {"id":"APP-FICHA-NUEVA.e2-b886e8573c36","es":"Dueño","en":"Owner","max_len":40,"locked":false,"n":4,"donde":["app/(app)/n/[id]/FichaNueva.tsx","app/admin/U360.tsx","app/panel/Equipo.tsx"]},
   {"id":"APP-FICHA-NUEVA.e2-b8be62ea735c","es":"Ver tu reseña","en":"See your review","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/FichaNueva.tsx"]},

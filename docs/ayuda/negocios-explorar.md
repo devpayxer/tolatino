@@ -27,7 +27,7 @@ negocios a 5 millas o menos del centro de la ciudad (o del radio que elijas).
 4. **Ordenar**: Relevancia, Más cerca, Mejor calificados o Más reseñas.
 5. En cada tarjeta: tócala para ver el negocio; el botón hace lo de esa categoría (Ordenar, Booking, Inscribirme,
    Cómo llegar…); el teléfono de al lado llama. Para guardarlo en **Guardados**, toca el corazón sobre la foto (si no has entrado, te lleva a
-   Entra y vuelves). **+N FOTOS** abre todas las fotos del negocio. El video aprobado, si tiene, se mueve sin sonido en la foto grande.
+   Entra y, al volver, ya queda guardado). **+N FOTOS** abre todas las fotos del negocio. El video aprobado, si tiene, se mueve sin sonido en la foto grande.
 6. Al final de la lista: **Anterior / Siguiente** (10 negocios por página).
 
 ## Qué pasa en cada caso
@@ -35,7 +35,7 @@ negocios a 5 millas o menos del centro de la ciudad (o del radio que elijas).
 |---|---|---|
 | Ningún negocio con esos filtros | «Ningún negocio con esos filtros» y botones Avísame, Recomienda un negocio, Limpiar | Tocar **Limpiar** o quitar un filtro. |
 | La categoría aún no tiene de eso en la ciudad | «Aún no hay … en Hazleton» | **Avísame cuando haya**: le avisamos cuando llegue uno. |
-| Toca el corazón o «Avísame» sin haber entrado | Le lleva a **Entra** y luego vuelve a la misma lista | Entrar con su teléfono. |
+| Toca el corazón o «Avísame» sin haber entrado | Le lleva a **Entra** y luego vuelve a la misma lista; lo del corazón ya queda guardado | Entrar con su teléfono. |
 | El negocio tiene menos de 5 reseñas | «3 reseñas» o «Nuevo · en To'Latino» en vez de estrellas | Normal: las estrellas salen desde 5 reseñas. |
 | «Cerrado · abre vie 8 AM» | El negocio está cerrado ahora; dice cuándo abre | Volver a esa hora o llamar. |
 | «Cómo llegar» | Abre el mapa del teléfono con la ruta | — |
@@ -78,7 +78,7 @@ for today, tonight's cover…); if it posted something in the last 24 h, tapping
 3. Use the quick filters (e.g. **Open now**, **Delivery**) or tap **Filters** to see all of them and the sort order.
 4. **Sort**: Relevance, Closest, Top rated or Most reviews.
 5. On each card: tap it to see the business; the button does what that category does (Order, Booking, Sign up, Directions…); the phone next to it calls. To save it to **Saved**,
-   tap the heart on the photo (if you have not signed in, it takes you to Sign in and you come back). **+N PHOTOS** opens all the business's photos. The approved video, if it has one,
+   tap the heart on the photo (if you have not signed in, it takes you to Sign in and, when you come back, it is already saved). **+N PHOTOS** opens all the business's photos. The approved video, if it has one,
    plays muted in the large photo.
 6. At the end of the list: **Previous / Next** (10 businesses per page).
 
@@ -87,7 +87,7 @@ for today, tonight's cover…); if it posted something in the last 24 h, tapping
 |---|---|---|
 | No business with those filters | «No businesses with those filters» and the buttons Notify me, Recommend a business, Clear | Tap **Clear** or remove a filter. |
 | The category does not have that yet in the city | «There are no … in Hazleton yet» | **Notify me when there is one**: we tell you when one arrives. |
-| They tap the heart or «Notify me» without having signed in | It takes them to **Sign in** and then returns to the same list | Sign in with their phone. |
+| They tap the heart or «Notify me» without having signed in | It takes them to **Sign in** and then returns to the same list; what they tapped with the heart is already saved | Sign in with their phone. |
 | The business has fewer than 5 reviews | «3 reviews» or «New · on To'Latino» instead of stars | Normal: stars show from 5 reviews. |
 | «Closed · opens Fri 8 AM» | The business is closed now; it says when it opens | Come back at that time or call. |
 | «Directions» | Opens the phone's map with the route | — |
