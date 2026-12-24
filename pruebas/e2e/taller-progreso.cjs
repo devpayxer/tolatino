@@ -36,7 +36,7 @@ const parte = (m) => console.log(`\n${m}`);
     if (o.unaVez) { const r = await q(`insert into notif_once (key) values ($1) on conflict do nothing returning key`, [`${o.unaVez}:${uid}`.slice(0, 200)]); if (!r.rowCount) return true; }
     salidos.push({ uid, tpl, v, o }); return true; } };
   const sale = (tpl, num) => salidos.filter((x) => x.tpl === tpl && (!num || x.o.ref?.[1] === num || x.v.num === num)).length;
-  const COB = { comision: async () => 0, cobrarOperacion: async () => undefined, registrarRetencion: async () => undefined, soltarSuelta: async () => undefined, soltarRetencion: async () => ({}), devolverAlCancelar: async () => ({}), devolucionesDe: async () => ({ camino: 0, fallida: 0 }) };
+  const COB = { CAPTURA_TERMINAL: new Set(['canceled']), alertarNoSeCobra: async () => undefined, comision: async () => 0, cobrarOperacion: async () => undefined, registrarRetencion: async () => undefined, soltarSuelta: async () => undefined, soltarRetencion: async () => ({}), devolverAlCancelar: async () => ({}), devolucionesDe: async () => ({ camino: 0, fallida: 0 }) };
   const DEV = { dineroAlNegocio: () => '', soltadaO: (_s, x) => x, vistaSoltada: () => null };
   // La captura del cobro con tarjeta (revisión de D, dinero): PAGO.ok decide si la pasarela captura o la rechaza.
   const PAGO = { ok: true, n: 0 };

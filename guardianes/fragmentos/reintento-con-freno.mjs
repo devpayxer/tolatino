@@ -4,16 +4,18 @@
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesReintentoConFreno.cjs. Lo que pasa de verdad: pruebas/e2e/reintento-con-freno.cjs.
 const G = "reintentoConFreno";
 export const NOMBRE = G;
-const L = "apps/web/lib/", CO = L + "cobros.ts";
+const L = "apps/web/lib/", CO = L + "cobros.ts", CF = L + "cobro-freno.ts";
 // [archivo, quien cobra, el barrido que lo reintenta]
 const COBRAN = [["cobros", "cobrarOperacion", "repararPagos"], ["apartados", "cobrarApartado", "repararApartados"], ["estimados", "cobrarLiquidacion", "repararEstimados"], ["mercado", "liquidarMercado", "repararMercado"], ["layaway", "liquidarCuota", "repararPlanes"], ["rentas", "liquidarDeposito", "barrerRentas"]];
 // Siempre negado: «not (… y ya no se cobra)».
-const FRENO = /and not \((?:(?!\n {6}order by)[\s\S]){0,330}?and (?:exists \(select 1 from payments p2 where p2\.operation_id = o\.id and p2\.status = 'held' and )?\$\{(?:\(await import\("\.\/cobros"\)\)\.)?YA_NO_SE_COBRA(?:\.replaceAll\("p\.", "p2\."\))?\}\)|not \(o\.status in \('confirmed', 'done'\) (?:and o\.pay_mode is distinct from 'local' )?and coalesce\(p\.failure_code, ''\) = any\(\$2::text\[\]\)\s*and exists \(select 1 from money_alerts a where a\.kind = 'hold_stuck' and a\.subject_id = 'cobrar:' \|\| p\.id::text\)/;
+const FRENO = /and not \((?:(?!\n {6}order by)[\s\S]){0,330}?and (?:exists \(select 1 from payments p where p\.operation_id = o\.id and p\.status = 'held' and )?\$\{YA_NO_SE_COBRA\}\)|not \(o\.status in \('confirmed', 'done'\) (?:and o\.pay_mode is distinct from 'local' )?and coalesce\(p\.failure_code, ''\) = any\(\$2::text\[\]\)\s*and exists \(select 1 from money_alerts a where a\.kind = 'hold_stuck' and a\.subject_id = 'cobrar:' \|\| p\.id::text\)/;
 
 export function reintentoConFreno({ existsSync, falla, sinComent, archivos }) {
   const fn = (t, n) => { const i = t.search(new RegExp(`(?:export )?async function ${n}\\(`)); return i < 0 ? "" : t.slice(i, t.indexOf("\n}", i)); };
-  if (!/export const YA_NO_SE_COBRA = `\(coalesce\(p\.failure_code, ''\) = any\('\{\$\{\[\.\.\.CAPTURA_TERMINAL\]\.join\(","\)\}\}'::text\[\]\) and exists \(select 1 from money_alerts a where a\.kind = 'hold_stuck' and a\.subject_id = 'cobrar:' \|\| p\.id::text\)\)`;/.test(sinComent(CO)))
-    falla(G, CO, 0, "YA_NO_SE_COBRA: solo lo que la pasarela ya no deja cobrar y con su alerta anotada");
+  const codigos = (x) => [...(x ?? "").matchAll(/["'](\w+)["']/g)].map((m) => m[1]).sort().join(), ter = codigos(/export const CAPTURA_TERMINAL = new Set\(\[([^\]]*)\]\)/.exec(sinComent(CO))?.[1]);
+  const fr = /export const YA_NO_SE_COBRA = `\(coalesce\(p\.failure_code, ''\) in \(([^)]*)\) and exists \(select 1 from money_alerts a where a\.kind = 'hold_stuck' and a\.subject_id = 'cobrar:' \|\| p\.id::text\)\)`;/.exec(existsSync(CF) ? sinComent(CF) : "");
+  if (!fr) falla(G, CF, 0, "YA_NO_SE_COBRA: solo lo que la pasarela ya no deja cobrar y con su alerta anotada");
+  else if (!ter || codigos(fr[1]) !== ter) falla(G, CF, 0, "los códigos del freno no son los de CAPTURA_TERMINAL");
   // (1)
   const vistos = new Map(COBRAN.map(([a]) => [`${L}${a}.ts`, 0]));
   for (const f of archivos.filter((x) => /^(apps\/web|packages|services)\/.*\.(tsx?|mjs|js)$/.test(x) && existsSync(x))) {

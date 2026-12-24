@@ -25,6 +25,7 @@ const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg
 const NUM = /^A-\d{1,10}$/;
 export { VERSION_PLAN, DIAS_PARA_CANCELAR, cuotas, terminos, type ReglaPlan } from "./layaway-comun";
 import { DIAS_PARA_CANCELAR, cuotas, terminos, VERSION_PLAN, type ReglaPlan } from "./layaway-comun";
+import { YA_NO_SE_COBRA } from "./cobro-freno";
 
 /* La regla del plan de la tienda (Tu herramienta) — solo si la tienda tiene plan y cobra con tarjeta ahora. */
 export async function reglaPlan(negocio: string): Promise<ReglaPlan | null> {
@@ -395,7 +396,7 @@ export async function repararPlanes(negocio: string) {
   const L = (await qAcceso<{ op: string; num: string; pid: string; kind: string; ost: string; lst: string; debe: boolean }>({ negocio },
     `select o.id::text as op, o.number as num, p.id::text as pid, p.kind, o.status as ost, lp.status as lst, exists (select 1 from refund_dues d where d.operation_id = o.id and d.status <> 'done') as debe from payments p join operations o on o.id = p.operation_id join layaway_plans lp on lp.operation_id = o.id
       where p.business_id = $1 and p.status = 'held' and p.kind in ('deposit', 'balance') and o.kind = 'hold'
-        and not (((p.kind = 'balance' and lp.status in ('active', 'late')) or (p.kind = 'deposit' and o.status = 'confirmed')) and ${(await import("./cobros")).YA_NO_SE_COBRA})
+        and not (((p.kind = 'balance' and lp.status in ('active', 'late')) or (p.kind = 'deposit' and o.status = 'confirmed')) and ${YA_NO_SE_COBRA})
       order by p.held_at nulls first, p.id limit 20`, [negocio])).rows;
   // 9t9 · Lo más viejo primero (antes sin orden) y cada uno por su cuenta (lib/barrido-uno.ts).
   const B = new (await import("./barrido-uno")).Fallos(`layaway.reparar ${negocio}`);

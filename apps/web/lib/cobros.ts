@@ -211,9 +211,6 @@ export async function cobrarOperacion(opId: string): Promise<{ ok: true } | { ok
 }
 /* 25 nov · Lo que Stripe contesta a una captura cuando el intento ya no se deja cobrar (nunca más: cancelado, sin tarjeta, la autorización venció). */
 export const CAPTURA_TERMINAL = new Set(["canceled", "requires_payment_method", "charge_expired_for_capture", "no_existe"]);
-/* Seguridad · S-130 · El freno de todo reintento de cobro (con p = payments): la pasarela ya no la deja cobrar y el equipo ya tiene su alerta cobrar:<cobro>. No se reintenta ni ocupa el sitio de las
-   demás del negocio. Sin la alerta anotada se vuelve a intentar, para que nunca quede retenida en silencio. Lo llevan estimados, mercado, layaway y rentas; pagos y apartados, el mismo escrito. */
-export const YA_NO_SE_COBRA = `(coalesce(p.failure_code, '') = any('{${[...CAPTURA_TERMINAL].join(",")}}'::text[]) and exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'cobrar:' || p.id::text))`;
 /* 25 nov (revisión de 483a3af) · Solo si la operación sigue aceptada (confirmed o done): la captura tarde de una cancelación pasa por aquí con la operación
    ya cancelada, y su retención se suelta acto seguido (decir «resuélvelo» de eso confundía). Si la alerta no se anota, queda en el registro (nunca se traga)
    y repararPagos (y repararApartados, P-1) lo sigue reintentando: lo excluye solo con la alerta cobrar:<cobro> anotada. Guardián liberarMira. */
