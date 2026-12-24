@@ -75,7 +75,7 @@ export async function seguirRevisiones(): Promise<void> {
   await B.cada(V, (x) => x.numero, async (x) => {
     await (await import("./dinero-alertas")).alertar("refund_stuck", `seg-plazo:${x.id}`, { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle: {
       es: `Pasaron ${PLAZO_H} horas y nadie decidió el pago de ${x.numero} (${usd(x.monto)}) de ${x.negocio}, frenado por seguridad. Devuélvelo en Transacciones o déjalo como está desde su caso en Colas.`,
-      en: `${PLAZO_H} hours passed and nobody decided the payment for ${x.numero} (${usd(x.monto)}) at ${x.negocio}, stopped for safety. Refund it in Transactions or leave it as is from its case in Queues.` } });
+      en: `${PLAZO_H} hours passed and nobody decided the payment for ${x.numero.replace(/^cobro /, "payment ")} (${usd(x.monto)}) at ${x.negocio}, stopped for safety. Refund it in Transactions or leave it as is from its case in Queues.` } });
     await qAcceso({ sistema: "frenar" }, `update payment_reviews set alerted_at = now() where id = $1::bigint`, [x.id]);
   });
   B.fin();

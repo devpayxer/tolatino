@@ -327,7 +327,7 @@ export async function terminarFrenoAnuncio(item: string): Promise<number> {
       where o.business_id = $1 and o.kind not in ('tickets', 'plan', 'enrollment') and o.status in ('confirmed', 'change_proposed') and not coalesce((${SIN_RECIBIR}), false) and ${DEL_ARTICULO('$2::bigint')} and ${DE_ANUNCIO}
         and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'seg-anuncio-op:' || o.id) group by o.id, b.name having sum(p.amount_cents - p.refunded_cents) > 0 order by o.id limit 200`, [i.biz, item])).rows, (x) => x.numero,
     (x) => import("./dinero-alertas").then((A) => A.alertar("refund_stuck", `seg-anuncio-op:${x.id}`, { monto: x.monto, negocio: i.biz, ciudad: x.city, detalle: {
-      es: `«${i.es}» de ${x.negocio} se ocultó por seguridad y ${x.numero} ya había empezado. Decide si se devuelve, en Transacciones.`, en: `“${i.en}” at ${x.negocio} was hidden for safety and ${x.numero} had already started. Decide whether to refund it, in Transactions.` } })));
+      es: `«${i.es}» de ${x.negocio} se ocultó por seguridad y ${x.numero} ya había empezado. Decide si se devuelve, en Transacciones.`, en: `“${i.en}” at ${x.negocio} was hidden for safety and ${x.numero.replace(/^cobro /, "payment ")} had already started. Decide whether to refund it, in Transactions.` } })));
   const { avisar } = await import("./avisos");
   await U.porTandas(B, 200, async (vistos) => (await db().query<{ uid: string; numero: string }>(
     `select distinct on (o.user_id) o.user_id::text as uid, o.number as numero from operations o where o.business_id = $1 and o.kind = 'visit' and entero_o_nulo(o.details->>'item_id') = $2::bigint and o.sent_at > now() - interval '180 days'
