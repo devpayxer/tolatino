@@ -141,5 +141,5 @@ const ID = crypto.randomBytes(3).toString('hex'), PIERNA = 'Pierna de cerdo', AR
       select business_id, city_id, 'off', customer_mode, customer_fee_cents, over_cents, reduced_fee_cents, business_cap_cents, limits_rule_id, created_by from business_drive_rules where business_id = '${MERC}' order by business_drive_rules.id desc limit 1`); // queda apagada
     volverHorario(); await b.close();
   }
-  if (!process.exitCode) console.log(`OK mer0b-ui · ${n} ✓`);
+  if (!process.exitCode) console.log(`OK mer0-envio-ui · ${n} ✓`);
 })();

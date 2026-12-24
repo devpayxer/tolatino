@@ -5,7 +5,7 @@
 //   (4) La tarjeta en la app de un mercado pide la cuenta de cobro activa, y su envío sin tarjeta o sin punto no se ofrece ni se acepta.
 //   (6) Al cambiar de repartidor, «va por el pedido» y «llegó» son de quien lo lleva ahora, y cada mensaje lo firma quien lo escribió.
 //   (5) La marca EBT va atada a la clase de impuesto.
-// Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesMercadoSinSorpresas.cjs. Lo que pasa de verdad: pruebas/e2e/mer0b-servidor.cjs.
+// Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesMercadoSinSorpresas.cjs. Lo que pasa de verdad: pruebas/e2e/mer0-envio-servidor.cjs.
 const G = "mercadoSinSorpresas";
 export const NOMBRE = G;
 const L = "apps/web/lib/", M = `${L}mercado.ts`, PM = "apps/web/app/(app)/n/[id]/mercado/PedidoMercado.tsx", ME = "apps/web/app/(app)/mercado/[num]/MercadoEstado.tsx", AC = "apps/web/app/panel/acciones-pedidos.ts", MG = "packages/db/migrations";
