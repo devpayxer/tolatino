@@ -52,7 +52,7 @@ const tiene988 = (t) => /988/.test(t ?? '') && /911/.test(t ?? '');
   }
   const V = gente.vecina.id, DU = gente.duena.id, N = `crisis-${RUN}`, nombre = `Barberia ${RUN}`;
   dueno(`insert into businesses (id, city_id, category_id, name, address, geo, status, origin)
-      select '${N}', 'hzl', category_id, '${nombre}', address, geo, 'active', origin from businesses where city_id = 'hzl' and status = 'active' and address is not null limit 1;
+      select '${N}', 'hzl', 'NEG-BELL', '${nombre}', address, geo, 'active', origin from businesses where city_id = 'hzl' and status = 'active' and address is not null limit 1;
     insert into business_stats_cache (business_id, plan) values ('${N}', 'pro') on conflict (business_id) do update set plan = 'pro';
     insert into business_members (business_id, user_id, kind, display_name, status) values ('${N}', '${DU}', 'owner', 'Duena', 'active');
     insert into compa_business_settings (business_id, city_id, enabled, channels) values ('${N}', 'hzl', true, '{app,sms}') on conflict (business_id) do update set enabled = true, channels = '{app,sms}';`);

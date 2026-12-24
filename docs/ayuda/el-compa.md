@@ -50,6 +50,7 @@ abajo) y escritorio (panel a la derecha). Versión: 10 nov 2026. Audiencia: veci
 - **¿Qué puede hacer por mí?** Solo cancelar una solicitud que todavía es gratis, después de que tú confirmas, y abrirte la pantalla correcta.
 - **¿Y si huele a gas o hay un cable caído?** No le escribas: aléjate y llama al 911. Si se lo cuentas (gas, humo, chispas de un enchufe, la alarma de monóxido), te lo dice de inmediato, sin buscar nada más.
 - **¿Y si me siento muy mal o pienso en hacerme daño?** Llama o escribe al **988** ahora (en español también). Si hay peligro, al **911**. El Compa es una máquina: te lo dice y puedes pedir «Con una persona», pero no esperes a que te contesten.
+- **¿El Compa lee lo que le escribo a mi médico o a mi abogado?** No. En los mensajes con Doctores, abogados y ayuda de inmigración no lee ni contesta. Con otros profesionales (impuestos, seguros, notaría…) no contesta solo; puede proponerle al negocio un borrador, que manda una persona.
 - **¿Contesta en inglés?** Sí. Por WhatsApp o SMS se guía por el idioma en que le escribes. En la app, las respuestas fijas salen en el idioma de tu
   app: cámbialo en Mi cuenta si las quieres en el otro idioma.
 - **¿Me da consejo legal, médico o de inmigración?** No, y nunca te pide tu estatus, tu tarjeta ni tus contraseñas.
@@ -104,6 +105,7 @@ abajo) y escritorio (panel a la derecha). Versión: 10 nov 2026. Audiencia: veci
 - **What can it do for me?** Only cancel a request that is still free, after you confirm, and open the right screen for you.
 - **What if I smell gas or see a downed cable?** Don't write: get away and call 911. If you do tell it (gas, smoke, sparks from an outlet, the carbon monoxide alarm), it says so right away, without looking anything else up.
 - **What if I feel very bad or think of hurting myself?** Call or text **988** now (Spanish available). If there is danger, **911**. El Compa is a machine: it tells you this and you can ask to «Talk to a person», but do not wait for an answer.
+- **Does El Compa read what I write to my doctor or my lawyer?** No. In messages with Doctors, lawyers and immigration help it does not read or reply. With other professionals (taxes, insurance, notary…) it does not reply on its own; it can suggest a draft to the business, which a person sends.
 - **Does it answer in English?** Yes. By WhatsApp or SMS it goes by the language you write in. In the app, the fixed replies come in your app's
   language: change it in My account if you want them in the other language.
 - **Does it give me legal, medical or immigration advice?** No, and it never asks for your status, your card or your passwords.

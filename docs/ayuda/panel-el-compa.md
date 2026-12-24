@@ -16,7 +16,8 @@ Teléfono y escritorio. Versión: 11 nov 2026. Audiencia: negocio. Tema: panel._
   (hora de tu ciudad).
 - Cada respuesta dice **EL COMPA · IA** y de dónde salió: **SEGÚN EL CENTRO DE AYUDA** (con el artículo, que puedes abrir) o **SEGÚN TU PANEL**.
 - Debajo, **Respuestas automáticas** (Pro, para el dueño o quien lleva Mensajes): El Compa contesta a tus clientes cuando tu negocio está cerrado,
-  con lo que dice tu página. Todo en la ayuda «Panel: respuestas automáticas de El Compa».
+  con lo que dice tu página. En Doctores, abogados e inmigración, El Compa no lee ni contesta esos mensajes; en el resto de Profesionales no contesta
+  solo, pero con Pro te propone un borrador que mandas tú. Todo en la ayuda «Panel: respuestas automáticas de El Compa».
 
 ## Cómo se usa
 1. Abre **El Compa**: en el escritorio, en el menú de la izquierda (**Tu negocio**); en el teléfono, en **Más**.
@@ -62,7 +63,8 @@ Teléfono y escritorio. Versión: 11 nov 2026. Audiencia: negocio. Tema: panel._
 - Every answer says **EL COMPA · AI** and where it came from: **PER THE HELP CENTER** (with the article, which you can open) or **PER YOUR
   DASHBOARD**.
 - Below, **Auto-replies** (Pro, for the owner or whoever handles Messages): El Compa replies to your customers when your business is closed,
-  with what your page says. All of it in the help «Dashboard: El Compa auto-replies».
+  with what your page says. In Doctors, legal and immigration services, El Compa does not read or reply to those messages; in the rest of
+  Professionals it does not reply on its own, but with Pro it suggests a draft that you send. All of it in the help «Dashboard: El Compa auto-replies».
 
 ### How to use it
 1. Open **El Compa**: on desktop, in the left menu (**Your business**); on the phone, in **More**.
