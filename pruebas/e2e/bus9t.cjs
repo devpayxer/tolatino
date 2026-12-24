@@ -201,7 +201,7 @@ const nombres = (r) => (r.filas || []).filter((x) => x.kind === 'item').map((x) 
     const v = await c5.newPage(); mirar(v, 'letra');
     await entrarComo(v, V1, { nombre: 'Letra', apellido: 'Grande' });
     await v.goto(B + '/cuenta/ajustes'); await v.waitForLoadState('networkidle').catch(() => {});
-    ok((await texto(v)).includes('Idioma y pantalla') && (await texto(v)).includes('MÁS FÁCIL DE LEER'), 'Ajustes: «Idioma y pantalla» con «Letra más grande»');
+    ok((await texto(v)).includes('Idioma y pantalla') && (await texto(v)).includes('SOLO EN LA APP, NO EN TU PANEL'), 'Ajustes: «Idioma y pantalla» con «Letra más grande»');
     ok(!(await v.locator('[data-letra="grande"]').count()), 'empieza con la letra normal');
     await v.locator('[role="switch"][aria-label="Letra más grande"]').click();
     ok(await espera(async () => (await texto(v)).includes('Letra más grande activada.')), 'el aviso «Letra más grande activada.»');
@@ -238,7 +238,7 @@ const nombres = (r) => (r.filas || []).filter((x) => x.kind === 'item').map((x) 
     await w.goto(B + '/buscar?q=mofongo'); await shot(w, '390-letra-buscar');
     await c5.addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
     await v.goto(B + '/cuenta/ajustes'); await v.waitForLoadState('networkidle').catch(() => {});
-    ok((await texto(v)).includes('Language and display') && (await texto(v)).includes('EASIER TO READ'), 'EN: «Language and display» · «Larger text»');
+    ok((await texto(v)).includes('Language and display') && (await texto(v)).includes('ONLY IN THE APP, NOT IN YOUR PANEL'), 'EN: «Language and display» · «Larger text»');
     await v.locator('[role="switch"][aria-label="Larger text"]').click();
     ok(await espera(async () => (await texto(v)).includes('Normal text.')), 'EN: apagarla dice «Normal text.»');
     ok(await espera(async () => !(await v.locator('[data-letra="grande"]').count())), 'apagada, la app vuelve a la letra normal');

@@ -26,7 +26,7 @@ Lo que cuidamos:
     abierta, **Escape** la cierra y el foco vuelve al botón que la abrió.
 - **Con el lector de pantalla del teléfono:** activa VoiceOver (Ajustes › Accesibilidad) o TalkBack, y desliza con un dedo para recorrer la
   pantalla. Cada botón dice qué hace y, cuando aplica, si está elegido.
-- **Letra más grande:** actívala en **Mi cuenta › Ajustes › Letra más grande**. En el navegador también puedes ampliar la página. Las apps
+- **Letra más grande:** actívala en **Mi cuenta › Ajustes › Letra más grande**. Agranda la app, no el panel del negocio. En el navegador también puedes ampliar la página. Las apps
   todavía no siguen el tamaño de letra de tu teléfono.
 - **Si algo no te funciona**, escríbenos desde **Mi cuenta › Soporte** y dinos qué intentabas hacer y con qué herramienta. Lo tratamos como
   un error y te contestamos.
@@ -70,7 +70,7 @@ What we take care of:
   closes it and focus returns to the button that opened it.
 - **With the phone's screen reader:** turn on VoiceOver (Settings › Accessibility) or TalkBack and swipe with one finger to move around. Each
   button says what it does and, when it applies, whether it is selected.
-- **Larger text:** turn it on in **My account › Settings › Larger text**. In the browser you can also zoom the page. The apps do not yet follow
+- **Larger text:** turn it on in **My account › Settings › Larger text**. It enlarges the app, not the business panel. In the browser you can also zoom the page. The apps do not yet follow
   your phone's text size.
 - **If something does not work for you**, write to us from **My account › Support** and tell us what you were trying to do and with which
   tool. We treat it as a bug and reply.
