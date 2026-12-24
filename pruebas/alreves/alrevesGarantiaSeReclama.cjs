@@ -23,7 +23,8 @@ const casos = [
   [GP, 'if (h.ya) return { num: h.ya, dia: h.dia, nueva: false };', ''], // dos vivas
   [GP, 'const det = { warr: h.num,', 'const det = { plan: v.plan, warr: h.num,'], // cuenta como del plan
   [GP, "0, 0, 'none',", "0, 0, 'app',"], // como si se pagara
-  [GP, 'where l.number = $1 and l.kind = \'plan\' for update of s`', 'where l.number = $1 and l.kind = \'plan\'`'], // sin el candado del plan
+  [GP, 'where l.number = $1 and l.kind = \'plan\' for update of s`', 'where l.number = $1 and l.kind = \'plan\'`'], // sin el candado del plan (el equipo)
+  [GP, 's.home_id::text as home from plan_subscriptions s join operations l on l.id = s.operation_id where l.number = $1 and l.kind = \'plan\' for update of s`', 's.home_id::text as home from plan_subscriptions s join operations l on l.id = s.operation_id where l.number = $1 and l.kind = \'plan\'`'], // y al ponerla
   [A, 'h.wants === "reponer" && h.dada) vuelve', 'h.dada) vuelve'], // nace aunque pidiera otra cosa
   [GP, '...copiaDeLugar(d, s) };', '...copiaDeLugar(d, s), ...d };'], // copia también lo del plan
   ['apps/web/lib/planes.ts', 'landlord: d.landlord ?? null };\n}', 'landlord: d.landlord ?? null, plan: (d as { plan?: string }).plan };\n}'], // por dentro de la copia

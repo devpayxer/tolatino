@@ -32,6 +32,8 @@ export function garantiaSeReclama({ readFileSync, existsSync, falla, sinComent }
   const pl = t(`${L}planes.ts`), cop = /export function copiaDeLugar\(.*?\) \{ const llave = d\.acceso === "llave"; return \{ (.*?) \}; \} /.exec(pl)?.[1] ?? "";
   if (!/^casa: .*, acceso: .*, accesoNota: .*, landlord: /.test(cop) || /\b(plan|mes|repone|reponePor|reponeDe|fija)\b|\.\.\.|\[/.test(cop)) falla(G, `${L}planes.ts`, 0, "la copia del lugar trae algo más que la casa, cómo entrar y si es rentada");
   if (!det.includes("warr: h.num, garantiaDe: v.num") || /\b(plan|mes|repone|reponePor|reponeDe|fija)\b\s*:|\.\.\./.test(sinCopia) || !po.includes("$9::jsonb, 0, 0, 'none',") || /update (operations|plan_|payments|refunds)|insert into (plan_|payments|refunds)/.test(po)) falla(G, GP, 0, "la visita sin cargo cuenta como una del plan, cobra algo o mueve el plan");
+  const cand = g.slice(g.indexOf("export async function candadosDeGarantia("), g.indexOf("export async function ponerGarantiaDePlan(")), ya = ["pg_advisory_xact_lock(hashtext('cita:'", "from operations where id = $1::bigint for update`", "l.kind = 'plan' for update of s`"].map((x) => cand.indexOf(x));
+  if (ya.some((x, k) => x < 0 || (k && x < ya[k - 1]))) falla(G, GP, 0, "el equipo no toma las citas, la visita y el plan antes que la solicitud");
   const orden = ["pg_advisory_xact_lock(hashtext('cita:'", "for update of o`", "for update of s`", "for update of h`"].map((x) => po.indexOf(x));
   if (orden.some((x, k) => x < 0 || (k && x < orden[k - 1]))) falla(G, GP, 0, "los candados no van en su orden (citas, visita, plan, solicitud)");
 }
