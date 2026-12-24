@@ -146,6 +146,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
   // 9dd-7 · Con la regla de DoorDash (la dice el servidor para ESTE pedido), el cargo de entrega es el suyo, el mismo venga quien venga a llevarlo.
   const OR = dl && conTarjeta && driveR && driveR.k === kDrive ? driveR.o : null;
   const OD = OR && "clave" in OR ? OR : null;
+  if (errDD && !OD) setErrDD(false); // sin su recuadro (efectivo, recoger, otra cotización) el error se olvida: al volver no sale solo
   // 9dd-4 · DoorDash no lleva lo que trae este pedido y el negocio no tiene equipo: solo pickup, con el motivo que da el servidor (pedir.ts lo vuelve a exigir).
   const soloP = OR && "soloPickup" in OR ? (es ? OR.soloPickup.es : OR.soloPickup.en) : "";
   const buscaDrive = !hayEnc && dl && conTarjeta && !!dir && !!cart?.length && (!driveR || driveR.k !== kDrive); // todavía no se sabe: no se envía con un cargo que puede cambiar
@@ -283,7 +284,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
     }
     setEnviando(false);
   };
-  const cambiaModo = (k: Modo) => { setModoG(k); guardarModo(biz, k); setError(null); setErrDD(false); };
+  const cambiaModo = (k: Modo) => { setModoG(k); guardarModo(biz, k); setError(null); };
 
   /* P-2 · El día y la hora: solo los que el servidor da. Un día sin cupo sale apagado y dicho. */
   const DOW = es ? ["DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"] : ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];

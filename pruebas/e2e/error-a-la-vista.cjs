@@ -2,7 +2,7 @@
 // a mano: reservar cita (Belleza), recomendar un negocio (formulario largo con columna pegada), tu reserva de mesa (la hoja de cancelar), mis seguros (Mi cuenta), pagar el pedido (Comida) y tu visita
 // (el estado de algo ya pedido). En cada una: 1) el error sale entero dentro de la ventana y nada lo tapa (cabecera, barra fija, hoja); 2) si ya se ve, tocar otra vez no mueve la pantalla;
 // 3) un segundo error distinto también se ve. Además: Booking en computadora lo dice ENCIMA del botón; con «reducir movimiento» llega sin animación; y un error que llega solo no quita de la
-// vista el campo donde se está escribiendo. En el panel (390 y 1440), «Citas» de un servicio del hogar: el porqué del monto sale justo debajo del campo que falla, sin que la barra de «Guardar» lo tape; y en
+// vista el campo donde se está escribiendo. En el panel (390 y 1440), «Citas» de un servicio del hogar: el porqué del monto sale al parar de teclear o al salir del campo, justo debajo del que falla, sin que la barra de «Guardar» lo tape; y en
 // un editor con varias faltas (servicio nuevo), en el teléfono el porqué va en esa barra.
 // Y los dos casos graves de pagar, con quien ya bajó hasta el botón o lo mira desde arriba: el rechazo del SERVIDOR por la edad (junto a la casilla de la
 // edad; con el alcohol de la cuenta en pausa, arriba con lo que se puede hacer) y la casilla de los avisos de DoorDash sin marcar (junto a la casilla).
@@ -38,8 +38,12 @@ const seVe = async (p, re, que, foto) => {
   await quieta(p); const m = await mide(p, re); if (foto) await p.screenshot({ path: ENT.OUT + `error-vista-${foto}.png` });
   ok(dentro(m), `${que}: el error está entero a la vista y nada lo tapa (${JSON.stringify(m)})`);
 };
-/* Con el error ya a la vista, el mismo toque da el mismo error y la pantalla sigue donde estaba. */
-const noSeMueve = async (p, bt, re, que) => { await boton(p, bt).scrollIntoViewIfNeeded(); const a = await p.evaluate(() => scrollY); await toca(p, bt); await seVe(p, re, `${que}, otra vez`); const b = await p.evaluate(() => scrollY); ok(Math.abs(a - b) <= 1, `${que}: con el error ya a la vista, la pantalla no se mueve (${a} → ${b})`); };
+/* Con el error ya a la vista, el mismo toque da el mismo error y la pantalla sigue donde estaba.
+   El sitio se lee en el momento del toque: si el botón queda fuera de la ventana (columna pegada más alta que ella), quien lo toca baja antes hasta él. */
+const noSeMueve = async (p, bt, re, que) => {
+  await boton(p, bt).scrollIntoViewIfNeeded(); await p.evaluate(() => addEventListener('pointerdown', () => { window.__toque = scrollY; }, { capture: true, once: true }));
+  await toca(p, bt); await seVe(p, re, `${que}, otra vez`); const [a, b] = await p.evaluate(() => [window.__toque, scrollY]); ok(Math.abs(a - b) <= 1, `${que}: con el error ya a la vista, la pantalla no se mueve (${a} → ${b})`);
+};
 const sinRed = async (p, f) => { await p.context().setOffline(true); try { await f(); } finally { await p.context().setOffline(false); } };
 
 (async () => {
@@ -63,6 +67,8 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
       await noSeMueve(p, enviar, tope, `cita ${k}`);
       await sinRed(p, async () => { await toca(p, enviar); await seVe(p, RED, `cita ${k}, segundo error`); });
     }
+    await P.pc.setViewportSize({ width: 1440, height: 900 }); await P.pc.goto(B + `/n/${bell.id}/cita?s=${svc}&con=any&i=7&h=840`); await boton(P.pc, enviar).waitFor(); await P.pc.waitForLoadState('networkidle');
+    await toca(P.pc, enviar); await seVe(P.pc, tope, 'cita a 1440 × 900'); await noSeMueve(P.pc, enviar, tope, 'cita a 1440 × 900'); await P.pc.setViewportSize(VENT.pc.viewport);
 
     console.log('2 · Recomendar un negocio');
     const lugar = `Pupusería Errvista ${RUN}`, manda = /^Enviar recomendación$/;
@@ -154,12 +160,19 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
         ok(a.y >= c.y + c.height && a.y - (c.y + c.height) < 160 && c.y >= 0, `${que} ${k}: justo debajo de su campo, que sigue a la vista (${Math.round(c.y + c.height)} → ${Math.round(a.y)})`);
         ok(await guardar().isDisabled(), `${que} ${k}: «Guardar» apagado`);
       };
+      // Escribir un monto que vale no avisa a media cifra («1», «10», «100»); al salir del campo con uno que no vale, sale enseguida.
+      await p.evaluate(() => { window.__avisos = []; new MutationObserver(() => { for (const e of document.querySelectorAll('[data-bajo-campo]')) window.__avisos.push(e.innerText); }).observe(document.body, { childList: true, subtree: true }); });
+      const avisos = () => p.evaluate(() => window.__avisos.splice(0)), y0 = await campo(rotulo.dep).evaluate((e) => { e.focus(); e.select(); return e.getBoundingClientRect().top; });
+      await p.keyboard.type('100', { delay: 250 }); await p.waitForTimeout(1300);
+      ok(!(await avisos()).length && await campo(rotulo.dep).inputValue() === '100' && await campo(rotulo.dep).evaluate((e) => e.getBoundingClientRect().top) === y0, `depósito ${k}: escribir 100 no avisa a media cifra ni mueve la pantalla`);
+      await campo(rotulo.dep).fill('7'); ok(await guardar().isDisabled() && !(await avisos()).length, `depósito ${k}: con «7» recién escrito, «Guardar» ya está apagado y el aviso espera`);
+      await p.keyboard.press('Tab'); await p.waitForTimeout(250); ok((await avisos()).some((t) => /de 5 en 5/.test(t)), `depósito ${k}: al salir del campo, el porqué sale enseguida`);
       await escribe(rotulo.dep, '7'); await debajo(rotulo.dep, /El depósito va de 5 en 5/, 'depósito que no sirve', 'citas-deposito');
       await campo(rotulo.dep).fill('20');
       const gr = p.getByRole('switch', { name: /Más depósito en trabajos grandes/ }).filter({ visible: true }).first();
       await gr.evaluate((e) => { e.scrollIntoView({ block: 'end', behavior: 'instant' }); window.scrollBy({ top: 120, behavior: 'instant' }); }); // el interruptor, abajo del todo: lo que aparece nace fuera de la pantalla
-      await gr.click(); await debajo(rotulo.desde, /El trabajo grande necesita desde qué precio/, 'trabajo grande sin sus montos', 'citas-grande');
-      await escribe(rotulo.desde, '1000'); await debajo(rotulo.grande, /El trabajo grande necesita desde qué precio/, 'falta su depósito');
+      await gr.click(); await debajo(rotulo.desde, /Falta desde qué precio es un trabajo grande/, 'trabajo grande sin sus montos', 'citas-grande');
+      await escribe(rotulo.desde, '1000'); await debajo(rotulo.grande, /Falta el depósito del trabajo grande/, 'falta su depósito');
       await escribe(rotulo.grande, '150'); await escribe(rotulo.min, '7'); await debajo(rotulo.min, /«Solo si el trabajo cuesta desde» va de 5 en 5/, 'mínimo que no sirve', 'citas-minimo');
 
       // Varias faltas a la vez (un servicio nuevo): en el teléfono el porqué va en la barra de «Guardar»; en computadora, justo encima del botón.
@@ -179,6 +192,11 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
     await porque(P.tel, P.tel.getByText('Falta: la marca · el modelo · el año · el tipo'), gv, 'vehículo sin llenar');
     await P.tel.getByRole('dialog').getByRole('button', { name: 'Toyota', exact: true }).click(); await P.tel.getByRole('dialog').getByRole('button', { name: 'Corolla', exact: true }).click();
     await porque(P.tel, P.tel.getByText('Falta: el año', { exact: true }), gv, 'vehículo sin año');
+    // Un VIN que no vale: su error va bajo el campo y se quita al corregirlo, sin volver a guardar.
+    const dv = P.tel.getByRole('dialog'), vin = dv.locator('#veh-vin'), malVin = dv.locator('#veh-vin-e');
+    await dv.getByRole('button', { name: '2018', exact: true }).click(); await vin.fill('ABC123'); await toca(P.tel, /^Guardar vehículo$/); await malVin.waitFor({ timeout: 20000 });
+    ok(await vin.getAttribute('aria-invalid') === 'true', 'vehículo: el VIN que no vale lo dice bajo su campo');
+    await vin.fill('ABC1234'); ok(await malVin.count() === 0 && await vin.getAttribute('aria-invalid') === 'false', 'y al corregirlo, el error se quita solo');
     const sobre = await (await br.newContext(VENT.tel)).newPage(); sobre.on('pageerror', (e) => errores.push(`panel sobre ${e.message}`)); await X.entrar(sobre, Dora.tel);
     await sobre.goto(B + `/panel/${casaDep.id}/pagina/about`); await sobre.waitForLoadState('networkidle');
     const anio = sobre.getByLabel('AÑO EN QUE ABRISTE · OPCIONAL', { exact: true }).filter({ visible: true }).first(); await anio.waitFor({ timeout: 20000 }); await anio.fill('19');
@@ -191,8 +209,8 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
     otros.push(N.B);
     sql(`insert into business_hours (business_id, module, weekday, open, ranges) select '${N.B}', '', d, true, '[["00:00","00:00"]]'::jsonb from generate_series(0, 6) d on conflict do nothing`);
     sql(`update business_hours set open = true, ranges = '[["00:00","00:00"]]'::jsonb where business_id = '${N.B}'`);
-    sql(`insert into delivery_settings (business_id, pickup, delivery, pay_card, pay_cash_pickup, who, fee_cents) values ('${N.B}', true, true, true, true, 'team', 300)
-      on conflict (business_id) do update set pickup = true, delivery = true, pay_card = true, auto_accept = false, who = 'team', fee_cents = 300, free_over_cents = 0, min_order_cents = 0`);
+    sql(`insert into delivery_settings (business_id, pickup, delivery, pay_card, pay_cash_pickup, pay_cash_delivery, who, fee_cents) values ('${N.B}', true, true, true, true, true, 'team', 300)
+      on conflict (business_id) do update set pickup = true, delivery = true, pay_card = true, pay_cash_delivery = true, auto_accept = false, who = 'team', fee_cents = 300, free_over_cents = 0, min_order_cents = 0`);
     sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ('${N.B}', 'acct_sim_${N.B}', 'enabled', true, true, true)
       on conflict (business_id) do update set status = 'enabled', charges_enabled = true, payouts_enabled = true, simulated = true, payouts_paused = false`);
     sql(`insert into platform_config (key, value, note, updated_by) values ('entorno', '"pruebas"'::jsonb, 'Sandbox (error-a-la-vista)', 'semilla') on conflict (key) do update set value = excluded.value`);
@@ -257,6 +275,10 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
       const antes = sql(`select count(*) from operations where user_id = '${Dani.id}'`);
       await arriba(p); await toca(p, enviarP); await seVe(p, falta, `pagar sin la casilla ${k}`, `pagar-drive-${k}`);
       ok(await p.locator('[data-avisos-drive] [role="alert"]').filter({ visible: true, hasText: falta }).count() === 1 && sql(`select count(*) from operations where user_id = '${Dani.id}'`) === antes, `DoorDash ${k}: el porqué va junto a su casilla y no nace el pedido`);
+      // A efectivo y de vuelta a tarjeta: el recuadro vuelve limpio, sin un error que nadie provocó.
+      const caja = p.locator('[data-avisos-drive]').filter({ visible: true }), pago = (x) => p.locator(`[data-pago="${x}"]`).filter({ visible: true }).first().click();
+      await pago('cash'); await caja.waitFor({ state: 'detached', timeout: 20000 }); await pago('card'); await caja.first().waitFor({ timeout: 20000 }); await quieta(p);
+      ok(await caja.locator('[role="alert"]').count() === 0, `DoorDash ${k}: al cambiar de forma de pago y volver, el error no sale solo`);
       await p.context().close();
     }
 

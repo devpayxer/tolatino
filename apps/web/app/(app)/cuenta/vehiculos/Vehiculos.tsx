@@ -11,7 +11,7 @@ import type { ComponentType } from "react";
 import type { Vehiculo } from "@/lib/vehiculos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
-import { FormVehiculo, HojaVeh, SZ, campoDelError, datosDe, faltaVeh, formDe, formListo, formVacio, vehName, type FormVeh } from "../../n/[id]/Oficios";
+import { FormVehiculo, HojaVeh, SZ, campoDelError, datosDe, faltaVeh, formDe, formListo, formVacio, vehName, type ErrVeh, type FormVeh } from "../../n/[id]/Oficios";
 import { vehElegir, vehGuardar, vehMillaje, vehQuitar } from "./acciones";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -26,7 +26,7 @@ export function Vehiculos({ es, yo, vehs, retiros }: { es: boolean; yo: Yo; vehs
   const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition();
   const [hoja, setHoja] = useState<null | { k: "veh"; id: string | null } | { k: "mi"; v: Vehiculo }>(null);
   const [f, setF] = useState<FormVeh>(formVacio()), [mi, setMi] = useState("");
-  const [err, setErr] = useState(""), [errC, setErrC] = useState<{ placa?: string; vin?: string }>({});
+  const [err, setErr] = useState(""), [errC, setErrC] = useState<ErrVeh>({});
   const abrirVeh = (v: Vehiculo | null) => { setF(v ? formDe(v) : formVacio()); setErr(""); setErrC({}); setHoja({ k: "veh", id: v?.id ?? null }); };
   const abrirMi = (v: Vehiculo) => { setMi(""); setErr(""); setHoja({ k: "mi", v }); };
   const cerrar = () => setHoja(null);
@@ -69,7 +69,7 @@ export function Vehiculos({ es, yo, vehs, retiros }: { es: boolean; yo: Yo; vehs
       sub={E2("Los talleres lo usan para el precio, el estimado y la garantía.", "Shops use it for the price, the estimate and the warranty.")} cerrar={cerrar} cerrarL={E2("Cerrar", "Close")}
       pie={<>{!formListo(f) && <div data-te-falta="" className="mb-2 text-center text-[12px] font-bold text-pro-ink">{faltaVeh(es, f)}</div>}<div className="flex"><Button block disabled={!formListo(f) || ocupado} onClick={guardar}>{ocupado ? E2("Guardando…", "Saving…") : E2("Guardar vehículo", "Save vehicle")}</Button></div></>}>
       {err && <div role="alert" ref={verAviso} className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
-      <FormVehiculo es={es} f={f} setF={setF} vin errC={errC} />
+      <FormVehiculo es={es} f={f} setF={setF} vin errC={errC} setErrC={setErrC} />
     </HojaVeh>}
     {hoja?.k === "mi" && <HojaVeh etiqueta="Mis vehículos · millaje" titulo={E2("Millaje de hoy", "Today's mileage")} sub={vehName(hoja.v, es)} cerrar={cerrar} cerrarL={E2("Cerrar", "Close")}
       pie={<div className="flex"><Button block disabled={!mi || ocupado} onClick={guardarMi}>{ocupado ? E2("Guardando…", "Saving…") : E2("Guardar millaje", "Save mileage")}</Button></div>}>

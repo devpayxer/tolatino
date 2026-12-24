@@ -19,7 +19,7 @@ import type { Ctx, Sec } from "./Panel";
 import { enEspera, esperaCobro } from "./cobro-espera";
 
 import { usd as money } from "@/lib/dinero-comun";
-import { depositoCita } from "@/lib/monto";
+import { DEP_DESDE_MAX, depositoCita, montoDe } from "@/lib/monto";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA } from "@/lib/esp-etiquetas-comun";
 const dol = (c: number | null | undefined) => (c ? String(c / 100) : "");
@@ -344,8 +344,8 @@ export function citasOficioBloques(c: Ctx): Sec {
   // La misma regla que el servidor (lib/monto.ts): encendido sin su monto es 0, y se dice qué falta; apagado es null.
   const montos = (x: FCo) => ({ dep: cts(x.dep), big: x.big ? cts(x.bigAmt) : null, bigOver: x.big ? cts(x.bigOver) : null, min: cts(x.min) || null }), D = depositoCita(montos(d)), falta = cts(d.dep) > 0 && d.big && !(cts(d.bigAmt) > 0 && cts(d.bigOver) > 0);
   // 24 dic · El porqué va justo debajo del campo que falla (al final de la pantalla, en el teléfono «Guardar» salía apagado y no se veía por qué) y se trae a la vista.
-  const malo = "mal" in D ? D.campo : falta ? (cts(d.bigOver) > 0 ? "big" : "bigOver") : null;
-  const porQue = (k: typeof malo) => (malo === k ? avisoCampo("mal" in D ? E2(D.mal.es, D.mal.en) : E2("El trabajo grande necesita desde qué precio y su depósito, de 5 en 5 dólares.", "A big job needs its starting price and its deposit, in steps of $5.")) : null);
+  const malo = "mal" in D ? D.campo : falta ? (montoDe(cts(d.bigOver), DEP_DESDE_MAX, 500) ? "big" : "bigOver") : null;
+  const porQue = (k: NonNullable<typeof malo>) => (malo === k ? avisoCampo(k, "mal" in D ? E2(D.mal.es, D.mal.en) : k === "big" ? E2("Falta el depósito del trabajo grande, de 5 en 5 dólares.", "Add the big job deposit, in steps of $5.") : E2("Falta desde qué precio es un trabajo grande, de 5 en 5 dólares.", "Add the price a big job starts at, in steps of $5.")) : null);
   out.push({ type: "group", k: E2("DEPÓSITO AL PEDIR LA CITA", "DEPOSIT WHEN BOOKING") },
     { type: "field", k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, pre: "$", im: "numeric", ph: "0", help: E2("De 5 en 5. Se retiene al enviar y se cobra cuando confirmas; se descuenta del total. Si no confirmas, se libera. En 0, sin depósito.", "In steps of 5. Held when sent and charged when you confirm; taken off the total. Released if you don’t confirm. At 0, no deposit."), onChange: (v) => F.set({ dep: v.replace(/\D/g, "").slice(0, 3) }) }, porQue("dep"));
   if (cts(d.dep)) {
