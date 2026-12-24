@@ -28,7 +28,6 @@ import { aplicarRebaja, devolverRebaja } from "./ayuda-acuerdo";
 import { devolverSobra, PERDIDO } from "./deposito-sobra";
 import { RECIBOS_SQL, type FilaRecibo, type ReciboCita } from "./cita-recibo";
 import { puedeCobrarNuevo, textoParte } from "./partes-vivas";
-import { montoDe } from "./monto";
 const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "system", actorId: string | null, note?: Bi) =>
   c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [op, kind, actor, actorId, note ? JSON.stringify(note) : null]);
 
@@ -390,8 +389,8 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
 /* ── Lo final: una línea aprobada puede bajar (nunca subir) antes de entregar ── */
 export async function ajustarFinal(negocio: string, numero: string, actorId: string, finales: unknown, alGuardar?: AlGuardar): Promise<Res> {
   if (!NUM.test(numero) || !finales || typeof finales !== "object") return no("Esa cita no existe.", "That booking does not exist.");
-  const F = Object.entries(finales as Record<string, unknown>).filter(([k]) => /^\d{1,18}$/.test(k)).map(([k, v]) => [k, montoDe(v, 1_000_000_000)] as const); // vacío (null) o que no vale (false): se rechaza
-  if (!F.length || !F.every((x): x is readonly [string, number] => typeof x[1] === "number")) return no("Revisa los montos.", "Check the amounts.");
+  const F = Object.entries(finales as Record<string, unknown>).filter(([k]) => /^\d{1,18}$/.test(k)).map(([k, v]) => [k, v === null || v === "" ? NaN : Math.round(Number(v))] as const); // un monto vacío no es $0: se rechaza
+  if (!F.length || F.some(([, v]) => !(v >= 0))) return no("Revisa los montos.", "Check the amounts.");
   return txAuditada(alGuardar, async (c): Promise<Res> => {
     const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");

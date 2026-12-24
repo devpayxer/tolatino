@@ -10,8 +10,8 @@ const casos = [
   [P + 'Oficios.tsx', 'valid: !("mal" in D) && !falta', 'valid: true', 'la pantalla de Citas usa la misma regla'],
   [L + 'monto.ts', 'if (v === null || v === undefined || v === "") return null;', '', 'vacío es null'],
   [L + 'monto.ts', 'n % paso === 0 ? n : false;', 'n % paso === 0 ? n : null;', 'vacío es null'],
-  [L + 'oficios.ts', 'if (pasa) return { ok: false,', 'if (false) return { ok: false,', 'un precio que pasa del tope se rechaza'],
-  [L + 'estimados.ts', '[k, montoDe(v, 1_000_000_000)]', '[k, Number(v)]', 'un monto vacío se pide y se rechaza'],
+  [L + 'oficios.ts', 'if (alto) return { ok: false,', 'if (false) return { ok: false,', 'un precio que pasa del tope se rechaza'],
+  [L + 'estimados.ts', '[k, v === null || v === "" ? NaN : Math.round(Number(v))]', '[k, Math.round(Number(v))]', 'un monto vacío se pide y se rechaza'],
   [P + 'Estimado.tsx', 'off: !!malo || !!vacia ||', 'off: !!malo ||', 'un monto vacío se pide y se rechaza'],
   [L + 'noche.ts', 'const dinero = (v: unknown, hi: number) => { const n = Math.round(Number(v));', 'const dinero = (v: unknown, hi: number) => { const n = v == null ? NaN : Math.round(Number(v));', 'ya no tiene 1 lector(es)'],
 ];

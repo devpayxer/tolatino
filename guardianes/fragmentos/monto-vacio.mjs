@@ -43,8 +43,8 @@ export function montoVacioNoEsCero({ existsSync, falla, sinComent, archivos }) {
   const fn = a.slice(a.indexOf("export async function citasOficioGuardar("));
   if (!/const D = depositoCita\(p\); if \("mal" in D\) return no\(D\.mal\.es, D\.mal\.en\); const \{ dep, big, bigOver, min \} = D\.v;/.test(fn) || !/resp, dep, cxh, p\?\.pick !== false, kinds, bigOver, big, min,/.test(fn)) falla(G, ACC, 0, "citasOficioGuardar guarda lo que da depositoCita, y rechaza lo que no vale");
   if (!/D = depositoCita\(montos\(d\)\)/.test(p) || !/valid: !\("mal" in D\) && !falta/.test(p)) falla(G, PANT, 0, "la pantalla de Citas usa la misma regla que el servidor (depositoCita)");
-  if (!/montoDe\(v, 1_000_000_000\)\]/.test(u(EST)) || !/!F\.every\(\(x\)[^=]*=> typeof x\[1\] === "number"\)\) return no\(/.test(u(EST)) || !/off: !!malo \|\| !!vacia \|\|/.test(u(FIN))) falla(G, EST, 0, "«Lo final»: un monto vacío se pide y se rechaza, no se guarda en $0");
+  if (!/\[k, v === null \|\| v === "" \? NaN : Math\.round\(Number\(v\)\)\] as const\)/.test(u(EST)) || !/F\.some\(\(\[, v\]\) => !\(v >= 0\)\)\) return no\(/.test(u(EST)) || !/off: !!malo \|\| !!vacia \|\|/.test(u(FIN))) falla(G, EST, 0, "«Lo final»: un monto vacío se pide y se rechaza, no se guarda en $0");
   // (3)
   if (!/if \(v === null \|\| v === undefined \|\| v === ""\) return null;/.test(m) || !/n >= 0 && n <= max && n % paso === 0 \? n : false;/.test(m)) falla(G, MONTO, 0, "montoDe: vacío es null y lo que no vale es false, nunca 0");
-  if (!/if \(pasa\) return \{ ok: false,/.test(o)) falla(G, OFI, 0, "un precio que pasa del tope se rechaza (limpiarOficio), no se guarda recortado");
+  if (!/if \(alto\) return \{ ok: false,/.test(o)) falla(G, OFI, 0, "un precio que pasa del tope se rechaza (limpiarOficio), no se guarda recortado");
 }
