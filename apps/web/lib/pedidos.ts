@@ -65,7 +65,7 @@ export async function vencer(f: { negocio?: string; userId?: string; numero?: st
   // equipo (soltarRetencion); el aviso pay_released solo sale cuando de verdad se soltó (liberarOperacion) y el barrido la vuelve a soltar.
   for (const { id } of vencidos) if ((await soltarRetencion(id, { es: "El pedido venció sin que lo aceptaran", en: "The order expired without being accepted" })).e === "retenida") continue;
   // P-2 · Quien encargó esperó hasta un día: se le dice que venció y lo que pasó con su tarjeta.
-  for (const { id, enc } of vencidos) if (enc) await (await import("./encargos-ciclo")).avisarEncargoVencido(id);
+  for (const { id, enc, aj } of vencidos) if (enc && !aj) await (await import("./encargos-ciclo")).avisarEncargoVencido(id);
 }
 
 /* ── Lo que ve el panel ── */
@@ -504,14 +504,12 @@ export async function cancelarDelCliente(userId: string, numero: string, motivo:
 }
 
 /* C-6 · El cliente aprueba el cambio que le propuso el negocio por su petición de alergia: el pedido se acepta por el mismo camino que «Aceptar» (cobro, encargo y aviso al negocio). */
-export async function aprobarCambioCliente(userId: string, numero: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+export async function aprobarCambioCliente(userId: string, numero: string): Promise<{ ok: true; negocio: string } | { ok: false; msg: Bi }> {
   if (!/^\d{1,12}$/.test(numero)) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
   const o = (await db().query<{ negocio: string }>(`select business_id as negocio from operations where user_id = $1::uuid and number = $2 and kind = 'order'`, [userId, numero])).rows[0];
   if (!o) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
   const r = await cambiarPaso(o.negocio, numero, "aceptar", userId, undefined, { cliente: true });
-  if (!r.ok) return r;
-  await (await import("./avisos")).avisarNegocio(o.negocio, "biz_cambio_ok", { num: numero }, { href: `/panel/${o.negocio}/hoy?det=ped:${numero}`, ref: ["order", numero] }).catch((e) => console.error(`[alergia] ${numero}: el aviso al negocio no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
-  return { ok: true };
+  return r.ok ? { ok: true, negocio: o.negocio } : r;
 }
 
 /* Para «Volver a pedir» y «Cancelar y editar»: las líneas como carrito (plato, opciones por grupo e índice).

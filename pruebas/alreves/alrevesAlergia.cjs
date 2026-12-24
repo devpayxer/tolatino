@@ -45,7 +45,7 @@ const casos = [
   [MAPA, '"exporta": "peticiones_de_alergia", ', '', 'se exporta'],
   [RLS, '"politica": "alergia"', '"politica": "operacion"', 'su política «alergia»'],
   // (e2) El enganche con el pedido y el cambio propuesto.
-  ['apps/web/lib/pedir.ts', 'const auto = !pa.peticion && ', 'const auto = ', 'no nace aceptado'],
+  ['apps/web/lib/pedir.ts', ' && !pa.peticion;', ';', 'no nace aceptado'],
   ['apps/web/lib/pedir.ts', 'if (!pa.ok) return pa;', '', 'no nace aceptado'],
   ['apps/web/lib/pedidos.ts', 'espera === "negocio" && !x.peticion', 'espera === "negocio" && false', 'no acepta'],
   ['apps/web/lib/pedidos.ts', 'espera === "cliente" && !x.cliente', 'espera === "cliente" && false', 'no acepta'],

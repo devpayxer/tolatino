@@ -15,7 +15,7 @@ import { AvisoAyuda } from "../AvisoAyuda";
 import type { CierreCliente } from "@/lib/cierre-cliente";
 import { guardarCarrito } from "../../n/[id]/MenuCliente";
 import type { Peticion } from "@/lib/alergia-pedido";
-import { AlergiaEnviada } from "../../n/[id]/pagar/AlergiaPedido";
+import { AlergiaEnviada, AlergiaNoLlego } from "../../n/[id]/pagar/AlergiaPedido";
 import { aprobarCambio, encargoOtraVez, lineasDelPedido } from "./acciones";
 import { pedirAbrir } from "../../n/[id]/encargo";
 import { MapaVivo } from "@/app/_ruta/MapaVivo";
@@ -35,7 +35,7 @@ const ETAPAS = ["sent", "accepted", "preparing", "ready", "picked_up"];
 // Delivery (prototipo ordVals · dl): enviado → preparando → en camino → entregado.
 const ETAPAS_D = ["sent", "preparing", "on_the_way", "delivered"];
 
-export function Pedido({ alergia = null, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null }: { alergia?: Peticion | null; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
+export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null }: { alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const pendiente = (p.status === "pending" && !p.sinRespuesta) || p.status === "confirmed"; // en curso: se actualiza sola
@@ -307,6 +307,7 @@ export function Pedido({ alergia = null, p, es, ayuda, ruta = false, llamarRep =
           {!cerrado && !falloDD && !noEntregado && <div className="hidden lg:grid"><OrderTracker steps={steps} horizontal /></div>}
           {/* 8e · El repartidor en el mapa, desde «Recogí» hasta que entrega (el servidor decide si se ve). */}
           {ruta && dl && !cerrado && !fin ? <MapaVivo pedido={p.numero} es={es} repartidor={p.repartidor?.nombre ?? null} /> : null}
+          {sinAlergia && pendiente && <AlergiaNoLlego es={es} negocio={p.negocio.nombre} pendiente={p.status === "pending"} />}
           {alergia && <AlergiaEnviada es={es} p={alergia} vivo={pendiente} {...(cambio ? { decide: { hasta: p.respondeHasta, ocupado: apr, error: errA, aprobar: () => void aprobar(), cancelar: () => router.push(`/pedido/${p.numero}/cancelar`) } } : {})} />}
           {donde}
           {personal}

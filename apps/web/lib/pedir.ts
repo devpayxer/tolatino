@@ -262,6 +262,7 @@ function armar(b: Base, F: Awaited<ReturnType<typeof filas>>, est: PEstado, es: 
   });
   const items: Record<string, PItem> = {};
   for (const i of F.i) {
+    if (i.sin_cobro) i.sell = false; // C-6 · el freno: lo que el cobro todavía no sabe cobrar no se vende
     const sec = secsAll.find((s) => s.id === i.sec);
     if (!sec) continue;
     const own = i.avail === "own" ? ventana(i.av, b.dow, ref, es) : i.avail === "siempre" ? null : i.sec_avail === "own" ? ventana(i.sec_av, b.dow, ref, es) : null;
@@ -270,7 +271,7 @@ function armar(b: Base, F: Awaited<ReturnType<typeof filas>>, est: PEstado, es: 
     items[i.id] = {
       id: i.id, sec: i.sec, name: tx(i.name, es), desc: tx(i.desc, es), cents: i.cents, tax: i.tax, alc: i.es_alc, img: i.photos[0] ?? null, tags: i.tags, grp,
       ago: i.agotado || (i.stk !== "none" && i.quedan <= 0) || reqAgotado, left: i.stk !== "none" ? Math.max(0, i.quedan) : null, maxQ: i.maxQ, extra: i.extra,
-      nosell: !i.sell || i.tienda || !i.alc_ok || i.tax === null || i.sin_cobro, sinCobro: i.sin_cobro, edad: i.edad, hrsOff: !!own?.off, hrsL: i.avail === "own" ? own?.l ?? null : null, hasta: own?.hasta ?? null, encargo: null, pick: i.ch.includes("pick"), dlv: i.ch.includes("dlv"),
+      nosell: !i.sell || i.tienda || !i.alc_ok || i.tax === null, sinCobro: i.sin_cobro, edad: i.edad, hrsOff: !!own?.off, hrsL: i.avail === "own" ? own?.l ?? null : null, hasta: own?.hasta ?? null, encargo: null, pick: i.ch.includes("pick"), dlv: i.ch.includes("dlv"),
       was: i.base > i.cents ? i.base : null,
     };
     sec.items.push(i.id);
@@ -410,7 +411,7 @@ export type PedidoIn = {
   edad?: string;                                            // 9al-5 · la fecha de nacimiento, SOLO «AAAA-MM-DD», cuando la respuesta pidió la edad (edad: true). No se guarda (F3)
 };
 /* 9al-5 · alcohol: por qué no se puede vender el alcohol de este pedido y cuáles artículos son (la pantalla los quita o pide la edad: edad = true). */
-export type PedidoOut = { ok: true; numero: string } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; avisosDrive?: true; verificar?: import("./pagos/pasarela").Verificar; precio?: PrecioVisto;
+export type PedidoOut = { ok: true; numero: string; sinAlergia?: true } | { ok: false; msg: Bi; entrar?: true; perfil?: true; menu?: true; tarjeta?: true; cupon?: true; cargos?: true; avisosDrive?: true; verificar?: import("./pagos/pasarela").Verificar; precio?: PrecioVisto;
   edad?: true; alcohol?: { motivo: MotivoAlcohol; items: string[]; dato?: unknown };
   encargo?: { fecha?: boolean; item?: string; campo?: string } };   // P-2 · qué corregir de un encargo: la fecha, o el campo de un producto
 
@@ -643,7 +644,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       drop: p.entrega.drop === "puerta" ? "puerta" : "mano", at: Array.isArray(p.entrega.at) ? p.entrega.at.filter((x) => ["timbre", "noTimbre", "llamar", "texto"].includes(x)).slice(0, 4) : [],
       note: String(p.entrega.note ?? "").trim().slice(0, 200) } : E && modo === "delivery" ? { drop: "mano", at: [], note: "" } : null;
     const listoMin = programado != null ? programado - (modo === "delivery" && D ? D.travel : 0) : est.now + est.readyMin + extra;
-    const auto = !pa.peticion && !E && b.auto_accept && b.open && !b.pause_until && programado == null;
+    const auto = !E && b.auto_accept && b.open && !b.pause_until && programado == null && !pa.peticion;
     const op = await c.query<{ id: string }>(
       `insert into operations (alcohol, alcohol_license_id, alcohol_rule_id, alcohol_ml,
                                number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, customer_note, subtotal_cents, tax_cents, total_cents,

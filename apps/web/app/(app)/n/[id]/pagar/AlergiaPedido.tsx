@@ -62,6 +62,16 @@ const estado = (E2: (a: string, b: string) => string): Record<RespuestaAlergia, 
   rechazada: E2("El negocio no puede atender tu petición. No se te cobra.", "The business can’t meet your request. You are not charged."),
 });
 /* decide: solo con el cambio propuesto y el pedido todavía esperando. «No, cancelar» lleva a la pantalla de cancelar de siempre. */
+/* El pedido ya había entrado en un envío anterior, sin la alergia que se marcó después. */
+export function AlergiaNoLlego({ es, negocio, pendiente }: { es: boolean; negocio: string; pendiente: boolean }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  return (
+    <section role="alert" data-alergia-no-llego className={caja}>
+      <p className="m-0 text-pretty text-[14px] font-bold leading-[1.45] text-danger">{E2("Este pedido ya había entrado antes y no lleva tu petición de alergia como la escribiste al final.", "This order had already gone through and does not carry your allergy request as you last wrote it.")}</p>
+      <p className="m-0 mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/75">{pendiente ? E2(`Cancélalo sin costo y haz otro con tu petición, o llama a ${negocio} antes de que lo preparen.`, `Cancel it at no cost and place a new one with your request, or call ${negocio} before they prepare it.`) : E2(`Llama a ${negocio} ahora y diles tu alergia antes de comer.`, `Call ${negocio} now and tell them about your allergy before you eat.`)}</p>
+    </section>
+  );
+}
 export function AlergiaEnviada({ es, p, vivo, decide }: { es: boolean; p: PeticionLeida & { ajuste: string | null; respuesta: RespuestaAlergia; borrada: boolean }; vivo: boolean; decide?: { hasta: string | null; ocupado: boolean; error: string | null; aprobar: () => void; cancelar: () => void } }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), id = useId();
   return (

@@ -8,7 +8,7 @@ const casos = [
   [M, 'new.free_quota_month := null;', 'null;', 'no cuentan para el techo Free'],
   [P, "and kind <> 'table' and free_quota_month = $2) as usados`", "and kind <> 'table' and to_char(sent_at, 'YYYY-MM') = $2) as usados`", 'sin free_quota_month'],
   [CI, "and kind <> 'table' and free_quota_month = $2) as usados`", "and kind <> 'table' and to_char(sent_at, 'YYYY-MM') = $2) as usados`", 'sin free_quota_month'],
-  [PE, "`update operations set status = 'expired', updated_at = now()", "`update operations set status = 'expired', free_quota_month = '2026-12', updated_at = now()", 'vuelve a poner el mes'],
+  [PE, "`update operations set status = case when alergia_espera(id)", "`update operations set free_quota_month = '2026-12', status = case when alergia_espera(id)", 'vuelve a poner el mes'],
 ];
 let bien = 0;
 for (const [f, a, b, dice] of casos) {

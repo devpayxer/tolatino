@@ -98,6 +98,15 @@ export async function peticionDePedido(numero: string, l: LectorAlergia): Promis
   const o = (await db().query<{ id: string }>(`select id::text from operations where number = $1 and kind = 'order'`, [numero])).rows[0];
   return o ? peticionDe(o.id, l) : null;
 }
+/* Un envío que se quedó sin respuesta sí pudo ser un pedido, y el reintento recibe ESE (un-pedido-por-envio). Si entre los dos la persona marcó o cambió su alergia, el pedido que existe no la
+   lleva: se le dice (Pagar › sinAlergia), nunca se deja creer que avisó. true = lo que mandó ahora es lo que lleva el pedido. */
+export async function llevaLaPeticion(numero: string, userId: string, enviada: unknown): Promise<boolean> {
+  const v = leerPeticion(enviada);
+  if (!v.ok) return false;
+  if (!v.peticion) return true;
+  const p = await peticionDePedido(numero, { usuario: userId });
+  return !!p && p.nota === v.peticion.nota && p.alergenos.length === v.peticion.alergenos.length && v.peticion.alergenos.every((k) => p.alergenos.includes(k));
+}
 /* A quién espera la petición de un pedido (sin decir cuál es): 'negocio', 'cliente' o null. Con esto «Aceptar» y «Rechazar» (pedidos › cambiarPaso) saben qué contestar. */
 export async function alergiaEspera(c: Q, opId: string): Promise<"negocio" | "cliente" | null> {
   return (await c.query<{ x: "negocio" | "cliente" | null }>(`select alergia_espera($1::bigint) as x`, [opId])).rows[0]?.x ?? null;

@@ -1,4 +1,5 @@
 "use server";
+import { avisarNegocio } from "@/lib/avisos";
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { aprobarCambioCliente, cancelarDelCliente, lineasComoCarrito, personalizarOtraVez } from "@/lib/pedidos";
 import { avisarAyuda, pedirAyuda, pedirRevisionAyuda, type AyudaIn } from "@/lib/ayuda";
@@ -20,7 +21,10 @@ export async function aprobarCambio(numero: string): Promise<ResCli> {
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra otra vez.", en: "Sign in again." } };
-  return aprobarCambioCliente(u.id, String(numero ?? ""));
+  const num = String(numero ?? ""), r = await aprobarCambioCliente(u.id, num);
+  if (!r.ok) return r;
+  await avisarNegocio(r.negocio, "biz_cambio_ok", { num }, { href: `/panel/${r.negocio}/hoy?det=ped:${num}`, ref: ["order", num] }).catch((e) => console.error(`[alergia] ${num}: el aviso al negocio no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  return { ok: true };
 }
 
 export async function lineasDelPedido(numero: string) {

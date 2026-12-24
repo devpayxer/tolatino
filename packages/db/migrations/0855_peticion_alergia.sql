@@ -27,7 +27,7 @@ create table if not exists operation_allergies (
   alergenos    text[] constraint operation_allergies_alergenos check (alergenos_ok(alergenos)),
   nota         text constraint operation_allergies_nota check (char_length(nota) between 1 and 200),
   respuesta    text not null default 'pendiente' check (respuesta in ('pendiente', 'aceptada', 'ajuste', 'rechazada')),
-  ajuste       text constraint operation_allergies_ajuste check (char_length(ajuste) between 1 and 200), -- lo que propone el negocio; también puede nombrar la alergia: se borra con lo demás
+  ajuste       text constraint operation_allergies_ajuste check (char_length(ajuste) between 1 and 200), -- lo que propone el negocio; también puede decir de qué es: se borra con lo demás
   answered_by  uuid references users (id),                      -- quien dio la última respuesta (del negocio; un ajuste lo cierra quien pidió)
   answered_at  timestamptz,
   created_at   timestamptz not null default now(),
@@ -74,7 +74,7 @@ begin
     return new;
   end if;
   if o.status not in ('pending', 'change_proposed') or not o.a_tiempo then raise exception 'alergia: el pedido ya no espera respuesta' using hint = 'alergia_tarde'; end if;
-  if new.respuesta = 'ajuste' and coalesce(char_length(new.ajuste) not between 1 and 200, true) then raise exception 'alergia: el ajuste se dice por escrito' using hint = 'alergia_forma'; end if;
+  if new.respuesta = 'ajuste' and coalesce(char_length(new.ajuste) not between 1 and 200, true) then raise exception 'petición: el ajuste se dice por escrito' using hint = 'alergia_forma'; end if;
   if old.respuesta = 'pendiente' and new.respuesta in ('aceptada', 'ajuste', 'rechazada') then
     if o.business_id is distinct from (select acceso_negocio()) or not coalesce(atiende_pedidos(o.business_id, new.answered_by), false) then raise exception 'alergia: contesta quien atiende pedidos en ese negocio' using hint = 'alergia_permiso'; end if;
   elsif old.respuesta = 'ajuste' and new.respuesta in ('aceptada', 'rechazada') then
@@ -119,7 +119,7 @@ grant execute on function alergia_espera(bigint) to tolatino_app;
 -- La última barrera: un pedido con la petición sin aceptar no pasa a confirmado por ningún camino (ni «aceptar solo», ni uno nuevo que no la conozca).
 create or replace function operations_alergia_confirma() returns trigger language plpgsql as $$
 begin
-  if alergia_pide_persona(new.id) then raise exception 'alergia: el pedido tiene una petición sin aceptar' using hint = 'alergia_sin_contestar'; end if;
+  if alergia_pide_persona(new.id) then raise exception 'petición: el pedido tiene una sin aceptar' using hint = 'alergia_sin_contestar'; end if;
   return new;
 end $$;
 drop trigger if exists operations_alergia_confirma on operations;
@@ -127,9 +127,9 @@ create trigger operations_alergia_confirma before update of status on operations
   when (new.kind = 'order' and new.status = 'confirmed' and old.status is distinct from 'confirmed') execute function operations_alergia_confirma();
 
 -- El aviso al cliente cuando el negocio propone un cambio: no dice de qué (se lee en el pedido, con su sesión).
-insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, title, body)
-  select 'ord_cambio', t.grp, t.pref, t.sms, t.sms_mode, t.push, t.push_private, t.app, t.biz_pref, '{"es":"{negocio} te propone un cambio","en":"{negocio} suggests a change"}',
-    '{"es":"Mira el cambio en tu pedido #{num} y decide antes de las {hora}. Todavía no se te cobra.","en":"See the change on your order #{num} and decide before {hora}. You are not charged yet."}' from notif_templates t where t.key = 'ord_ok'
+insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, title, body) values
+  ('ord_cambio', 'tx', 'ord', true, 'sin_push', true, false, 'cliente', null, '{"es":"{negocio} te propone un cambio","en":"{negocio} suggests a change"}',
+    '{"es":"Mira el cambio en tu pedido #{num} y decide: tienes hasta {hora}. Todavía no se te cobra.","en":"See the change on your order #{num} and decide: you have until {hora}. You are not charged yet."}')
 on conflict (key) do nothing;
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, title, body) values
   ('biz_cambio_ok', 'biz', null, true, 'sin_push', true, false, 'negocio', null, '{"es":"Aprobaron tu cambio","en":"Your change was approved"}',

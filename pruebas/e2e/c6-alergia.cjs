@@ -34,7 +34,7 @@ const vis = (p, t) => p.getByText(t).locator('visible=true').first(), boton = (p
     const foto = async (p, n, loc) => { if (loc) await loc.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${CAP}${n}.png` }); };
     const ultimo = () => F.q1(`select o.id::text, o.number as num, o.status, a.respuesta, a.ajuste, a.alergenos from operations o left join operation_allergies a on a.operation_id = o.id where o.business_id = $1 order by o.id desc limit 1`, [B]);
     const hasta = async (f, m) => { let x; for (let k = 0; k < 60; k++) { x = await ultimo(); if (x && f(x)) return x; await new Promise((r) => setTimeout(r, 200)); } throw new Error(`${m} · ${JSON.stringify(x)}`); };
-    const alPago = async (p) => { await p.goto(`${U}/n/${B}?tab=menu`); await vis(p, /Pollo en salsa|Chicken in sauce/).waitFor(); await p.getByRole('button', { name: /^(Agregar|Add).*(Pollo|Chicken)/ }).locator('visible=true').first().click();
+    const alPago = async (p) => { await p.goto(`${U}/n/${B}?tab=menu`); await p.evaluate((b) => localStorage.setItem('tl-modo-v1', JSON.stringify({ [b]: 'pickup' })), B); await vis(p, /Pollo en salsa|Chicken in sauce/).waitFor(); await p.getByRole('button', { name: /^(Agregar|Add).*(Pollo|Chicken)/ }).locator('visible=true').first().click();
       await p.goto(`${U}/n/${B}/pagar`); await p.locator('[data-alergia]').waitFor(); };
 
     // 1 · Al pagar

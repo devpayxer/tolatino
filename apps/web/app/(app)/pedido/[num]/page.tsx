@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu pedido · To'Latino", "Your order · To'Latino");
 
 /* APP-NEG-PEDIDO (prototipo ordVals): el pedido que hizo la persona. Solo lo ve quien lo hizo. */
-export default async function Page({ params }: { params: Promise<{ num: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ num: string }>; searchParams?: Promise<{ alergia?: string }> }) {
   const [{ num }, lang, u] = await Promise.all([params, idioma(), yo()]);
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/pedido/${num}`)}`);
   const [p0, a, alc, al] = await Promise.all([pedidoDe(u.id, num, lang), ayudaDePedido(u.id, num), alcoholDelPedido(u.id, num).catch(() => null), peticionDePedido(num, { usuario: u.id })]);
@@ -37,5 +37,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   const drive = p.delivery ? await driveDelPedido(u.id, num).catch(() => null) : null;
   const cierre = p.status === "cancelled" ? await cierreDelCliente(u.id, num) : null; // A-1 · qué pasó y qué fue del dinero
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Pedido franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego } : null} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Pedido franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego } : null} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;
 }
