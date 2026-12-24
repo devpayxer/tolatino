@@ -39,7 +39,7 @@ export function solicitudHogarPorOficio({ existsSync, falla, sinComent, archivos
   // (6)
   const pe = fn("pedirEm");
   si(pe.includes('respuestasDe(f.resp, (await pideEm(f.ek)).preguntas)') && pe.includes("respond_by, customer_answers) values") && !/const form = \{[^;]*\b(?:resp|respuestas)\b\s*:/.test(pe), S, "las respuestas de una urgencia pasan por sus preguntas y van en customer_answers, nunca dentro de form");
-  si(fn("emergenciasPanel").includes("case when not $3::boolean and t.status in ('sent', 'taken') then r.customer_answers end as resp,"), S, "las respuestas de una urgencia: solo quien puede tomarla o la tiene, nunca la vista del equipo");
+  si(fn("emergenciasPanel").includes("case when not $3::boolean and v.vivo then r.customer_answers end as resp,"), S, "las respuestas de una urgencia: solo quien puede tomarla o la tiene, nunca la vista del equipo");
   // (7)
   const v = una(sinComent(V)), re = fn("responderSolicitud"), env = v.slice(v.indexOf("async function enviarVisita("));
   si(/shown_visit_cents\) values \(\$1::bigint, \$2, \$3::bigint, \$4, \$5::int\)`, \[id, x!\.id, x!\.item, k\+\+, x!\.visita\]/.test(p) && p.includes('typeof v === "number" && x!.visita > v'), S, "pedirPqHogar guarda la visita que enseñó la lista y no manda si subió con la lista abierta");
