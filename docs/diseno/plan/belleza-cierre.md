@@ -51,6 +51,7 @@ A LAUNCH: pausa de un módulo por ciudad y cuenta del dueño suspendida o borrad
 ## Pieza D · Avisos y ayuda
 1. BEL-1: el recordatorio dice «hoy» o «mañana» según el día de la ciudad de la cita, también la visita de un plan.
 2. BEL-9: «No llegó» deja pedir ayuda con o sin depósito, con los plazos de siempre.
+   POR-10, en **todas** las citas: «No llegó» avisa a la persona (en salud, sin decir de qué era la cita); la cita dice «No llegaste», nunca «Cita terminada» ni «Pagaste en la consulta», y no pide reseña.
 3. BEL-10: «No llegó» y «No había nadie» piden confirmar y se deshacen durante 15 minutos.
 4. El precio final se corrige durante 24 h después de «Terminada», con aviso a la clienta y rastro; nunca sube lo ya cobrado por la app.
 5. «Buscar otra» cierra la solicitud vieja y suelta lo retenido antes de ir a buscar.
