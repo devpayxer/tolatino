@@ -479,6 +479,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       if (!dom || !["", "road", "in", "est", "work", "xtra", "ready"].includes(d)) return ya;
       const espera = llegadaPuede(o, "nadie"); if (espera) return { ok: false, msg: espera };
       const falta = await depositoPendiente(c, o.id); if (falta) return { ok: false, msg: falta };
+      const puesto = await (await import("./cita-cierre")).mostradorPuesto(c, o.id); if (puesto) return puesto;
       await c.query(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
       await cerrarCambio(c, o.id);
       const queda = seQueda(o);

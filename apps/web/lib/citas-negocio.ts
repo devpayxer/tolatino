@@ -228,6 +228,7 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
     if (!o) return NO_ES;
     if (!negocioCancela(o)) return o.status === "confirmed" && aDom(o.det) && o.aprobado ? APROBADA : YA;
     if (conDinero(o) && pagar !== true) return SIN_COBROS;
+    const puesto = await (await import("./cita-cierre")).mostradorPuesto(c, o.id); if (puesto) return puesto;
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ perdio: false, motivoNeg: mot })]);
     await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
     deuda = await deberDevolucion(c, { opId: o.id, razon: "negocio", actorId }); // lo que se debe, en la misma transacción

@@ -68,14 +68,21 @@ export async function marcarPagoLocal(c: PoolClient, opId: string, como: ComoPag
   if (!esComoPago(como)) return no("Elige cómo te pagó.", "Choose how they paid.");
   // Primero se mira (con la cita bloqueada) y después se escribe: un «no» nunca deja nada a medias en la transacción de quien llama.
   const u = await c.query<{ falta: number }>(
-    `select cita_en_persona(o.id) as falta from operations o
+    `select cita_por_pagar(o.id) as falta from operations o
       where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'done' and o.status_detail = 'done' and coalesce(o.details->>'rubro', '') in ('', 'auto', 'hogar')
         and (o.local_paid is null or (o.local_paid = 'unpaid' and $2 <> 'unpaid')) and cita_en_persona(o.id) > 0 for update of o`, [opId, como]);
-  if (!u.rows[0]) return no("Esta cita no tiene nada por anotar, o ya se anotó cómo pagó.", "There is nothing to note on this booking, or it was already noted.");
+  if (!u.rows[0] || u.rows[0].falta <= 0) return no("Esta cita no tiene nada por anotar, o ya se anotó cómo pagó.", "There is nothing to note on this booking, or it was already noted.");
   await c.query(`update operations set local_paid = $2, local_paid_at = now(), updated_at = now() where id = $1::bigint`, [opId, como]);
   const n = NOTA[como], m = usd(u.rows[0].falta);
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'local_paid', 'member', $2, $3::jsonb)`, [opId, actorId, JSON.stringify({ es: `${n.es} · ${m}`, en: `${n.en} · ${m}` })]);
   return { ok: true };
+}
+
+/* 24 dic (S-108) · Lo que el negocio anotó que ya le pagaron en persona antes de cerrar (counter_cents). Al cerrar se queda ahí: local_paid sigue diciendo solo lo del resto, y lo que falta sale de
+   cita_por_pagar (si después la tarjeta no deja cobrar, vuelve a faltar). Con algo anotado, el negocio no cancela ni marca «No había nadie»: lo quita antes, o termina la cita. */
+export async function mostradorPuesto(c: Pick<PoolClient, "query">, opId: string): Promise<{ ok: false; msg: Bi } | null> {
+  const n = (await c.query<{ n: number }>(`select counter_cents as n from operations where id = $1::bigint`, [opId])).rows[0]?.n ?? 0;
+  return n > 0 ? { ok: false, msg: { es: `Anotaste que ya te pagó ${usd(n)} en persona. Si no se hizo el trabajo, devuélveselo y quítalo de la cita; si se hizo, termina la cita.`, en: `You noted that they already paid you ${usd(n)} in person. If the work was not done, give it back and remove it from the booking; if it was, finish the booking.` } } : null;
 }
 
 /* Desde el panel, con la cita ya cerrada (la cerró el cliente, o quedó en «todavía no me pagó»). */

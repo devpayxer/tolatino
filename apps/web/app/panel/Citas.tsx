@@ -26,7 +26,7 @@ import type { ApartadoFila, ApartadoPanelVista } from "@/lib/apartados";
 import { dirTexto, solicitudFila } from "./Solicitudes";
 import { urgenciaCancelar } from "./Urgencias";
 import type { PausaUrg } from "@/lib/urgencia-reclamo";
-import { abrirEstimado, estimadoArmar, estimadoVista, loFinal } from "./Estimado";
+import { abrirEstimado, estimadoArmar, estimadoVista, loFinal, pagoMostrador } from "./Estimado";
 import { uuid } from "@/lib/uuid";
 import { antesDe, diasTxt, hastaEl, horasTxt } from "@/lib/plazo-txt";
 import { fechaEn } from "@/lib/zona";
@@ -79,8 +79,10 @@ function preguntaPago(c: Ctx, numero: string, falta: number, solo: readonly Como
 }
 function pagoCerrada(c: Ctx, x: CitaPanel, n: string): Bloque[] {
   const { E2, es } = c, p = x.enPersona;
-  if (!p || p.falta <= 0) return [];
-  const out: Bloque[] = [];
+  const ya = x.est?.dinero, out: Bloque[] = [];
+  // Lo que anotó antes de cerrar (S-108): queda dicho aunque no falte nada.
+  if (ya?.mostrador && ya.mostradorComo && (!p?.como || p.como === "unpaid")) out.push({ type: "kv", items: [{ k: E2("COBRADO EN PERSONA", "COLLECTED IN PERSON"), v: money(ya.mostrador) }, { k: E2("CÓMO TE PAGÓ", "HOW THEY PAID"), v: comoPagoL(es)[ya.mostradorComo] }] });
+  if (!p || p.falta <= 0) return out;
   if (p.como) out.push({ type: "kv", items: [{ k: p.como === "unpaid" ? E2("POR COBRAR EN PERSONA", "TO COLLECT IN PERSON") : E2("COBRADO EN PERSONA", "COLLECTED IN PERSON"), v: money(p.falta) }, { k: E2("CÓMO TE PAGÓ", "HOW THEY PAID"), v: `${comoPagoL(es)[p.como]}${p.cuando ? ` · ${es ? p.cuando : p.cuandoEn}` : ""}` }] });
   if (p.como && p.como !== "unpaid") return out;
   const F = formPago(c, x.numero), k = F.d.como;
@@ -412,6 +414,7 @@ export function citaDetalle(c: Ctx): Sec {
         out.push(...loFinal(c, x));
       }
     }
+    if (!armando && !xt) out.push(...pagoMostrador(c, x));
     if (x.st === "done") out.push(...pagoCerrada(c, x, n ?? x.who));
     if (!x.est?.estimado && !x.est?.extras.length && ["ok", "road", "in", "work", "ready"].includes(x.st)) out.push({ type: "note", tone: "info", t: auto && !dom
       ? E2(`Nada se hace ni se cobra sin su OK. Cobras el resto en el taller${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.`, `Nothing is done or charged without their OK. Collect the rest at the shop${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.`)

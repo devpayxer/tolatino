@@ -412,10 +412,11 @@ export async function citaAyudaCliente(userId: string, numero: string, accion: A
     if (tarde) {
       const t = await aceptarTarde({ opId: h.op, ayuda: h.id, llave, negocio: h.business_id, propuesta: h.offer!, userId });
       if (!t) return cambio();
-      if (t.persona > 0) await avisarPersona(h.business_id, numero, t);
+      if (t.persona + t.vuelve > 0) await avisarPersona(h.business_id, numero, t);
       const L: Bi[] = [];
       if (t.salio > 0) L.push({ es: `Te devolvemos ${money(t.salio)} a tu tarjeta.`, en: `Refunding ${money(t.salio)} to your card.` });
-      if (t.persona > 0) L.push(t.pagado ? { es: `El negocio te devuelve ${money(t.persona)} en persona, como le pagaste.`, en: `The business gives you back ${money(t.persona)} in person, the way you paid.` } : { es: `En persona pagas ${money(t.persona)} menos; si ya le pagaste, el negocio te los devuelve.`, en: `You pay ${money(t.persona)} less in person; if you already paid, the business gives it back.` });
+      if (t.vuelve > 0) L.push({ es: `El negocio te devuelve ${money(t.vuelve)} en persona, como le pagaste.`, en: `The business gives you back ${money(t.vuelve)} in person, the way you paid.` });
+      if (t.persona > 0) L.push({ es: `En persona pagas ${money(t.persona)} menos; si ya le pagaste, el negocio te los devuelve.`, en: `You pay ${money(t.persona)} less in person; if you already paid, the business gives it back.` });
       return { ok: true, mensaje: L.length ? { es: L.map((z) => z.es).join(" "), en: L.map((z) => z.en).join(" ") } : undefined };
     }
     // 9t2 · Lo devuelto lo suma el cierre de la devolución (lib/cobros: cerrarDelCaso, llave «ayc-<solicitud>-p<cobro>»), una vez, también si la
@@ -436,12 +437,13 @@ export async function citaAyudaCliente(userId: string, numero: string, accion: A
 }
 
 /* D-3 · Al negocio: aceptaron su propuesta con la cita ya cerrada y una parte se arregla en persona. */
-async function avisarPersona(negocio: string, numero: string, t: { salio: number; persona: number; pagado: boolean }) {
+async function avisarPersona(negocio: string, numero: string, t: { salio: number; persona: number; vuelve: number }) {
   const h = (await db().query<{ num: string; cliente: string | null }>(`select h.number as num, u.first_name as cliente from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id where o.number = $1`, [numero])).rows[0];
   if (!h) return;
   const { avisarNegocio } = await import("./avisos");
   await avisarNegocio(negocio, "biz_ayuda_persona", { cliente: h.cliente || { es: "El cliente", en: "The customer" }, num: h.num, tarjeta: t.salio > 0 ? { es: ` A su tarjeta volvieron ${money(t.salio)}.`, en: ` ${money(t.salio)} went back to their card.` } : "",
-    persona: t.pagado ? { es: ` Ya te había pagado en persona: devuélvele ${money(t.persona)}.`, en: ` They had already paid you in person: give back ${money(t.persona)}.` } : { es: ` En persona te paga ${money(t.persona)} menos; si ya te pagó, devuélveselos.`, en: ` They pay you ${money(t.persona)} less in person; if they already paid, give it back.` } }, { href: detPanel(negocio, numero), ref: ["help", h.num] });
+    persona: { es: `${t.vuelve ? ` Ya te había pagado en persona: devuélvele ${money(t.vuelve)}.` : ""}${t.persona ? ` En persona te paga ${money(t.persona)} menos; si ya te pagó, devuélveselos.` : ""}`,
+      en: `${t.vuelve ? ` They had already paid you in person: give back ${money(t.vuelve)}.` : ""}${t.persona ? ` They pay you ${money(t.persona)} less in person; if they already paid, give it back.` : ""}` } }, { href: detPanel(negocio, numero), ref: ["help", h.num] });
 }
 
 /* ── El negocio ── */

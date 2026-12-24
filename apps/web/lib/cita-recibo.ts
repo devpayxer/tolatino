@@ -11,6 +11,7 @@ export type ReciboCita = {
   pagado: number; porPagar: number; enCamino: number;
   noCobrado: number;  // de lo que falta, lo que se intentó cobrar a su tarjeta y ya no se puede (la retención venció o el banco la soltó)
   deposito: number; tarjeta: number; persona: number; // de dónde salió: lo cobrado del depósito, lo cobrado del estimado y los extras, y lo de en persona
+  mostrador?: "cash" | "card" | "other" | null; // 24 dic · cómo le pagaron lo que anotó antes de cerrar
   volvio: number; porVolver: number;                  // lo que ya volvió a su tarjeta y lo que falta por volver
   plan: boolean;      // la visita va incluida en su plan mensual
 };
@@ -22,8 +23,8 @@ const PROPIA = `(r.idem_key like 'dsb-' || o.id::text || '-p%' or exists (select
    lib/deposito-sobra.ts (PERDIDO): la prueba comprueba que es el mismo texto. */
 export const RECIBOS_SQL = `select o.number as num, (
   select json_build_object('pagado', greatest(0, y.dep + y.tar - y.vol - y.falta) + y.per, 'porPagar', y.loc - y.per + y.viva_no, 'enCamino', y.cam, 'noCobrado', least(y.solto_no, y.loc - y.per) + y.viva_no,
-           'deposito', y.dep, 'tarjeta', y.tar, 'persona', y.per, 'volvio', y.vol, 'porVolver', y.falta, 'plan', o.details ? 'plan')
-    from (select x.*, case when o.local_paid in ('cash', 'card', 'other') then x.loc else 0 end as per from (
+           'deposito', y.dep, 'tarjeta', y.tar, 'persona', y.per, 'mostrador', o.counter_how, 'volvio', y.vol, 'porVolver', y.falta, 'plan', o.details ? 'plan')
+    from (select x.*, case when o.local_paid in ('cash', 'card', 'other') then x.loc else least(x.loc, o.counter_cents) end as per from (
       select coalesce(sum(p.amount_cents) filter (where p.kind = 'deposit' and ${COB}), 0)::int as dep, coalesce(sum(p.amount_cents) filter (where p.kind <> 'deposit' and ${COB}), 0)::int as tar,
              (coalesce(sum(p.refunded_cents) filter (where ${COB}), 0) + coalesce((select sum(d.amount_cents) from disputes d join payments p on p.id = d.payment_id where p.operation_id = o.id and p.kind in ('deposit', 'estimate', 'extra') and d.status in ('lost', 'accepted')), 0)::int)::int as vol,
              coalesce(sum(p.capture_target_cents) filter (where p.kind <> 'deposit' and p.status = 'held' and not coalesce(${MUERTA}, false)), 0)::int as cam,

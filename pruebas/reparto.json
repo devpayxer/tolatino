@@ -334,6 +334,7 @@
    "solicitante-reservado",
    "sqlsq2-repartidor",
    "tie0-devolver",
+   "un-solo-numero",
    "vid001"
   ],
   [
@@ -595,6 +596,7 @@
    "insc-lo-que-vio",
    "lic",
    "mis-cotizaciones",
+   "monto-autorizado",
    "negocio-se-fue",
    "ninos-puerta",
    "permisos-gestion",
@@ -1424,6 +1426,7 @@
   "mi-casa": 60,
   "mis-cotizaciones": 60,
   "modelo-precios": 60,
+  "monto-autorizado": 60,
   "negocio-se-fue-ui": 60,
   "negocio-se-fue": 60,
   "ninos-datos": 60,
@@ -1569,6 +1572,7 @@
   "traslado-ui": 120,
   "traslado": 60,
   "traspaso-regla": 60,
+  "un-solo-numero": 60,
   "una-retencion-por-pago": 60,
   "urgencia-carreras": 60,
   "urgencia-llego": 60,

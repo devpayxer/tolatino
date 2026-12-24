@@ -7,7 +7,8 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { CitaPanel } from "@/lib/citas-panel";
 import type { LineaEst, Plantilla } from "@/lib/estimados";
 import { fotoDe, subirFoto } from "@/lib/subir-foto";
-import { estimadoMandar, extraPedir, finalAjustar, plantillasEstimado } from "./acciones-estimado";
+import { estimadoMandar, extraPedir, finalAjustar, mostradorAnotar, plantillasEstimado } from "./acciones-estimado";
+import { comoPagoL, type ComoPago } from "@/lib/pago-local";
 import type { Ctx } from "./Panel";
 
 import { cajaDinero, centavosDe, leerDinero, malEscrito, tecleo, usd as money } from "@/lib/dinero-comun";
@@ -31,11 +32,13 @@ export function estimadoVista(c: Ctx, x: CitaPanel): Bloque[] {
   if (e.extras.length) out.push({ type: "rows", k: E2("ALGO MÁS", "SOMETHING ELSE"), items: e.extras.map(fila) });
   const d = e.dinero;
   const rc = d.recibo, aprobo = !!(e.estimado || e.extras.length); // 23 dic (H-1b) · cerrada: lo que pagó en total, hecho en el servidor (lib/cita-recibo.ts)
-  if (aprobo || d.vuelve || (rc && rc.pagado > 0)) out.push({ type: "kv", items: [
+  if (aprobo || d.vuelve || (d.mostrador && !rc) || (rc && rc.pagado > 0)) out.push({ type: "kv", items: [
     ...(aprobo || !rc ? [{ k: E2("APROBADO", "APPROVED"), v: money(d.aprobado) }] : []),
     ...(d.base ? [{ k: x.rubro === "hogar" ? E2("VISITA O SERVICIO", "VISIT OR SERVICE") : E2("SERVICIO O DIAGNÓSTICO", "SERVICE OR DIAGNOSIS"), v: d.credito ? d.credito < (e.estimado?.credit ?? 0) ? `${money(d.base)} · ${E2(`se descuentan ${money(d.credito)}`, `${money(d.credito)} credited`)}` : `${money(d.base)} · ${E2("se descuenta", "credited")}` : money(d.base) }] : []),
     ...(d.rebaja ? [{ k: E2("REBAJA ACORDADA", "AGREED DISCOUNT"), v: `−${money(d.rebaja)}` }] : []),
     ...(d.dep || d.volvio ? [{ k: E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), v: `−${money(d.dep + d.volvio)}` }] : []),
+    ...(d.mostrador && !rc ? [{ k: E2("YA TE PAGÓ EN PERSONA", "ALREADY PAID IN PERSON"), v: `${money(d.mostrador)}${d.mostradorComo ? ` · ${comoPagoL(es)[d.mostradorComo]}` : ""}` }] : []),
+    ...(d.mostradorSobra ? [{ k: E2("DEVUÉLVESELO EN PERSONA", "GIVE BACK IN PERSON"), v: money(d.mostradorSobra) }] : []),
     ...(d.volvio ? [{ k: E2("VOLVIÓ A SU TARJETA", "WENT BACK TO THEIR CARD"), v: money(d.volvio) }] : []),
     ...(d.vuelve > d.volvio ? [{ k: x.st === "done" ? E2("VUELVE A SU TARJETA", "GOES BACK TO THEIR CARD") : E2("VUELVE A SU TARJETA AL CERRAR", "GOES BACK TO THEIR CARD AT CLOSING"), v: money(d.vuelve - d.volvio) }] : []),
     ...(d.retenido && !rc ? [{ k: E2("RETENIDO EN SU TARJETA", "HELD ON THEIR CARD"), v: money(d.retenido) }] : []),
@@ -45,6 +48,23 @@ export function estimadoVista(c: Ctx, x: CitaPanel): Bloque[] {
     ...(rc ? [{ k: E2("PAGÓ EN TOTAL", "PAID IN TOTAL"), v: money(rc.pagado) }] : []),
     ...(x.st === "done" ? [] : [{ k: E2("POR COBRAR EN PERSONA", "TO COLLECT IN PERSON"), v: money(d.cierre.local) }]), // con lo final; ya cerrada lo dice pagoCerrada (Citas.tsx), con cómo le pagaron
   ] });
+  return out;
+}
+
+/* 24 dic (S-108) · Anotar, en cualquier momento de la cita, que ya le pagó en persona: la app no lo vuelve a cobrar. Al cerrar, lo que falte se pregunta como siempre (Citas.tsx). */
+export function pagoMostrador(c: Ctx, x: CitaPanel): Bloque[] {
+  const { E2, es } = c, d = x.est?.dinero, n = x.who.split(" ")[0] ?? x.who;
+  if (d?.mostrador && ["cx", "sm", "exp", "nos"].includes(x.st)) return [{ type: "note", tone: "warn", t: E2(`Anotaste que ${n} ya te pagó ${money(d.mostrador)} en persona. Si no se hizo el trabajo, devuélveselo en persona.`, `You noted that ${n} already paid you ${money(d.mostrador)} in person. If the work was not done, give it back in person.`) }];
+  if (!d || x.of?.emer || !["in", "est", "work", "xtra", "ready"].includes(x.st)) return [];
+  const F = c.form<{ on: boolean; como: ComoPago | "" }>(`most:${x.numero}`, { on: false, como: "" }), L = comoPagoL(es), out: Bloque[] = [], falta = d.cierre.local;
+  if (falta > 0 && x.st !== "ready") {
+    if (!F.d.on) out.push({ type: "acts", items: [{ l: E2("Ya me pagó en persona", "Already paid me in person"), v: "secondary", icon: "dollar", off: c.pending, onClick: () => F.set({ on: true }) }] });
+    else out.push({ type: "chips", k: E2("¿CÓMO TE PAGÓ?", "HOW DID THEY PAY?"), help: money(falta), items: (["cash", "card", "other"] as const).map((k) => ({ l: L[k], v: F.d.como === k ? "selected" : "filter", onClick: () => F.set({ como: k }) })) },
+      { type: "acts", items: [{ l: E2(`Anotar que me pagó ${money(falta)}`, `Note that they paid ${money(falta)}`), v: "primary", icon: "check", off: !F.d.como || c.pending, onClick: () => { const k = F.d.como; if (k) c.run(() => mostradorAnotar(c.d.id, x.numero, k, falta), E2(`Anotado. ${n} lo ve en su cita.`, `Noted. ${n} sees it on their booking.`), () => F.set({ on: false, como: "" })); } },
+        { l: E2("Cancelar", "Cancel"), v: "secondary", icon: null, onClick: () => F.set({ on: false, como: "" }) }] },
+      { type: "note", tone: "info", t: E2(`Es lo que ${n} paga en persona, no lo de su tarjeta. La app no lo cobra otra vez.`, `This is what ${n} pays in person, not what is on their card. The app does not charge it again.`) });
+  }
+  if (d.mostrador) out.push({ type: "acts", items: [{ l: E2(`Quitar los ${money(d.mostrador)} en persona`, `Remove the ${money(d.mostrador)} in person`), v: "secondary", icon: null, off: c.pending, onClick: () => c.run(() => mostradorAnotar(c.d.id, x.numero, null, d.mostrador), E2("Quitado. Vuelve a quedar por cobrar.", "Removed. It is owed again.")) }] });
   return out;
 }
 

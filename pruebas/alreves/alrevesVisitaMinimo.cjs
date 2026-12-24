@@ -18,7 +18,7 @@ const casos = [
   [M, 'visit_min boolean not null default false', 'visit_min boolean not null default true', 'la marca nace en la regla de antes'],
   [E, 'answered_at = now(), visit_min = $2 where', 'answered_at = now() where', 'en el momento de aprobar'],
   [E, 'if (vioMinimo !== minimo && ', 'if (false && ', 'no se guarda nada'],
-  [P, 'estimadoDecidir(c.numero, sel, pm, est.minimo)', 'estimadoDecidir(c.numero, sel, pm)', 'se dice antes de aprobar'],
+  [P, 'estimadoDecidir(c.numero, sel, pm, est.minimo, ', 'estimadoDecidir(c.numero, sel, pm, undefined, ', 'se dice antes de aprobar'],
   // 24 dic · «Gratis si lo arreglan» y la analítica
   [E, 'visit_min = $2 where id = $1::bigint`, [e.id, minimo]', 'visit_min = $2 where id = $1::bigint`, [e.id, true]', 'en el momento de aprobar'], // el fallo real: se cobraba la visita que la ficha daba gratis
   [E, 'const minimo = !siNoCita(o);', 'const minimo = false;', 'no se guarda nada'], // nadie pagaría lo mínimo

@@ -23,6 +23,9 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   - Ejemplo: visita de $99, gratis con el arreglo, y arreglo de $31.80: pagas **$31.80**.
 - **Algo más:** si mientras trabajan encuentran otra cosa, **paran** y te preguntan con foto y precio. Si dices que no, no
   se hace ni se cobra. Si dices que sí, se retiene lo que de verdad sube tu total: si la visita ya cubre una parte, la pregunta lo dice.
+- **El botón dice lo que se retiene.** Lo que ibas a pagar en persona sigue en persona: si reservaste un servicio de $45 y apruebas
+  algo más de $106, se retienen $106 y los $45 se le pagan al negocio. Al final se cobra ese mismo número, o menos si baja.
+- **Si el estimado o el precio cambia mientras lo miras,** no se responde ni se retiene nada: ves lo nuevo y decides otra vez.
 - **Lo final nunca sube:** si una pieza sale más barata, el negocio baja el precio de esa línea («Bajó a $50 (aprobaste $106)») y se
   libera la diferencia. Lo mínimo sigue siendo la visita: con una visita de $89, ese total queda en $89. Si tu total baja, te avisamos
   con el de antes y el de ahora. Si después vuelve a subir, también; nunca pasa de lo que aprobaste.
@@ -52,6 +55,9 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   a subir, hasta lo aprobado, recibe otro.
 - **Al cerrar:** si hay dinero retenido, el botón dice cuánto se cobra a la tarjeta. Si te pagan en persona, marca **cómo te
   pagó**: efectivo, tarjeta en el local, otra forma o todavía no me pagó. To'Latino no cobra nada con eso.
+- **Ya me pagó en persona:** si te paga en el mostrador antes de terminar, anótalo en la cita con el monto y cómo pagó. La app no lo cobra
+  otra vez y el cliente lo ve. Si te equivocaste, quítalo antes de cerrar.
+- **Tope por pieza:** cada pieza o material va hasta $20,000; si cuesta más, repártelo en dos.
 - Un servicio con estimado **no se puede empezar** sin el OK del cliente.
 
 ## Qué pasa en cada caso
@@ -69,6 +75,7 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
 | Un estimado viejo quedó sin tarifa por hora | «Algo más» no acepta horas ahí: el negocio pone la mano de obra con su precio. |
 | El banco rechaza la tarjeta al aprobar | No se aprueba nada; el cliente elige otra tarjeta y vuelve a aprobar. |
 | El negocio no cobra con tarjeta en la app | No se retiene nada; el total se le paga al negocio, en persona. El panel dice cuánto cobrar. |
+| El negocio anotó que ya le pagaron y luego el total baja | Tu cita dice cuánto te devuelve el negocio, en persona. |
 | Cierras sin marcar cómo te pagó, o cierra el cliente | La cita terminada te lo vuelve a preguntar. Hasta entonces, el recibo del cliente dice que todavía no lo anotaste. |
 | Marcaste «Todavía no me pagó» | Puedes cambiarlo una vez, cuando te pague. Lo demás se guarda una vez y no se cambia. |
 | La pieza salió más barata | El negocio baja lo final; se cobra menos y se libera la diferencia. |
@@ -114,6 +121,9 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   - Example: $99 visit, free with the repair, and a $31.80 repair: you pay **$31.80**.
 - **Something else:** if they find something else while working, they **stop** and ask you with a photo and a price. If you say no, it is not
   done or charged. If you say yes, only what really raises your total is held: if the visit already covers part of it, the question says so.
+- **The button says what is held.** What you were going to pay in person stays in person: if you booked a $45 service and approve
+  something else for $106, $106 is held and the $45 is paid to the business. At the end that same number is charged, or less if it goes down.
+- **If the estimate or the price changes while you look at it,** nothing is answered or held: you see the new one and decide again.
 - **The final amount never goes up:** if a part turns out cheaper, the business lowers that line's price («Lowered to $50 (you approved
   $106)») and the difference is released. The visit is still the minimum: with an $89 visit, that total stays at $89. If your total goes down, we let
   you know with the total before and now. If it goes back up later, we do too; it never goes over what you approved.
@@ -145,6 +155,9 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   raise it again, up to what was approved, they get another one.
 - **When closing:** if money is held, the button says how much is charged to the card. If they pay you in person, mark **how they paid**: cash,
   card in person, another way or not paid yet. To'Latino does not charge anything with that.
+- **Already paid me in person:** if they pay at the counter before you finish, note it on the booking with the amount and how they paid. The
+  app does not charge it again and the customer sees it. If you made a mistake, remove it before closing.
+- **Limit per part:** each part or material goes up to $20,000; if it costs more, split it in two.
 - A service with an estimate **cannot be started** without the customer's OK.
 
 ### What happens in each case
@@ -162,6 +175,7 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
 | An old estimate was left with no hourly rate | «Something else» doesn't take hours there: the business enters the labor with its price. |
 | The bank declines the card when approving | Nothing is approved; the customer chooses another card and approves again. |
 | The business doesn't charge by card in the app | Nothing is held; the total is paid to the business, in person. The dashboard says how much to charge. |
+| The business noted it was already paid and then the total goes down | Your booking says how much the business gives you back, in person. |
 | You close without marking how they paid, or the customer closes | The finished booking asks you again. Until then, the customer's receipt says you have not noted it. |
 | You marked «Not paid yet» | You can change it once, when they pay. Everything else is saved once and does not change. |
 | The part turned out cheaper | The business lowers the final amount; less is charged and the difference is released. |
