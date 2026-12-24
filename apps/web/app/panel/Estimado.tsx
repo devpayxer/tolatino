@@ -118,11 +118,14 @@ export function loFinal(c: Ctx, x: CitaPanel): Bloque[] {
   if (!c.ui.finOpen) return [{ type: "acts", items: [{ l: E2("Lo final (si algo salió más barato)", "Final amount (if something came in cheaper)"), v: "secondary", icon: "edit", onClick: () => c.setUi({ finOpen: true, fin: Object.fromEntries(ap.map((l) => [l.id, String((l.final ?? l.tot) / 100)])) }) }] }];
   const F = (c.ui.fin as Record<string, string>) ?? {};
   const malo = ap.find((l) => cents(F[l.id] ?? "") > l.tot);
+  // Un campo borrado no es $0: se pide el monto (y el servidor rechaza lo que llega vacío).
+  const vacia = ap.find((l) => F[l.id] !== undefined && !/\d/.test(F[l.id]!));
   return [
     { type: "group", k: E2("LO FINAL · PUEDE BAJAR, NUNCA SUBIR", "FINAL · CAN GO DOWN, NEVER UP") },
     ...ap.map((l): Bloque => ({ type: "field", k: `${(es ? l.t.es : l.t.en).toUpperCase()} · ${E2("APROBADO", "APPROVED")} ${money(l.tot)}`, val: F[l.id] ?? "", pre: "$", im: "decimal", onChange: (v) => c.setUi({ fin: { ...F, [l.id]: v.replace(/[^\d.]/g, "").slice(0, 8) } }) })),
+    ...(vacia ? [{ type: "note", tone: "warn", t: E2(`Escribe lo final de «${es ? vacia.t.es : vacia.t.en}». Si no la cobras, pon 0.`, `Type the final amount for “${vacia.t.en}”. If you are not charging for it, enter 0.`) } as Bloque] : []),
     ...(malo ? [{ type: "note", tone: "warn", t: E2(`«${es ? malo.t.es : malo.t.en}» no puede pasar ${money(malo.tot)}.`, `“${malo.t.en}” cannot go over ${money(malo.tot)}.`) } as Bloque] : []),
-    { type: "acts", items: [{ l: E2("Guardar lo final", "Save final"), v: "primary", icon: "check", off: !!malo || c.pending, onClick: () => c.run(() => finalAjustar(c.d.id, x.numero, Object.fromEntries(ap.map((l) => [l.id, cents(F[l.id] ?? String(l.tot / 100))]))), E2("Lo final quedó guardado.", "Final saved."), () => c.setUi({ finOpen: false })) },
+    { type: "acts", items: [{ l: E2("Guardar lo final", "Save final"), v: "primary", icon: "check", off: !!malo || !!vacia || c.pending, onClick: () => c.run(() => finalAjustar(c.d.id, x.numero, Object.fromEntries(ap.map((l) => [l.id, cents(F[l.id] ?? String(l.tot / 100))]))), E2("Lo final quedó guardado.", "Final saved."), () => c.setUi({ finOpen: false })) },
       { l: E2("Cancelar", "Cancel"), v: "secondary", icon: null, onClick: () => c.setUi({ finOpen: false }) }] },
   ];
 }

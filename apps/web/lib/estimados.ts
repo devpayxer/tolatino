@@ -392,7 +392,7 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
 /* ── Lo final: una línea aprobada puede bajar (nunca subir) antes de entregar ── */
 export async function ajustarFinal(negocio: string, numero: string, actorId: string, finales: unknown, alGuardar?: AlGuardar): Promise<Res> {
   if (!NUM.test(numero) || !finales || typeof finales !== "object") return no("Esa cita no existe.", "That booking does not exist.");
-  const F = Object.entries(finales as Record<string, unknown>).filter(([k]) => /^\d{1,18}$/.test(k)).map(([k, v]) => [k, Math.round(Number(v))] as const);
+  const F = Object.entries(finales as Record<string, unknown>).filter(([k]) => /^\d{1,18}$/.test(k)).map(([k, v]) => [k, v === null || v === "" ? NaN : Math.round(Number(v))] as const); // un monto vacío no es $0: se rechaza
   if (!F.length || F.some(([, v]) => !(v >= 0))) return no("Revisa los montos.", "Check the amounts.");
   return txAuditada(alGuardar, async (c): Promise<Res> => {
     const o = await abrirEstimado(c, negocio, numero, null);
