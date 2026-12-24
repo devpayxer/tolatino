@@ -657,7 +657,9 @@ export async function terminarCobroPlan(a: import("./cobro-fuera").Intencion): P
   // S-46 · Y el que nunca se mandó tampoco sale si el plan ya espera a su servicio.
   const sale = espera && (a.enviada || !(await db().query(`select 1 where ${PLAN_SIN_SERVICIO("$1::bigint")}`, [a.ref])).rowCount);
   // 23 dic (dinero) · Ni el de un mes que ya pasó entero sin su visita: se suelta y sinAtrasos mueve el cobro en la siguiente vuelta.
-  const fin = mesSiguiente(d.next, d.day), paso = !a.enviada && fin <= await hoyDe(db(), p.city) && !(await visitasDe(db(), p.num, (await db().query<{ tz: string }>(`select timezone as tz from cities where id = $1`, [p.city])).rows[0]!.tz, d.next, fin)).dada;
+  // Solo si el cobro todavía sale: el de un plan cancelado se cierra sin mirar el mes.
+  const mesPasado = async () => { const fin = mesSiguiente(d.next, d.day); return fin <= await hoyDe(db(), p.city) && !(await visitasDe(db(), p.num, (await db().query<{ tz: string }>(`select timezone as tz from cities where id = $1`, [p.city])).rows[0]!.tz, d.next, fin)).dada; };
+  const paso = sale && !a.enviada && await mesPasado();
   let aplicado = false, perd: Perdonada[] = [];
   const cierre = async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "planes" }); // Seguridad · S-02 (0471)
@@ -695,7 +697,7 @@ export async function terminarCobroPlan(a: import("./cobro-fuera").Intencion): P
     // El plan se canceló, se pausó o su período se movió mientras el cobro iba en camino: si nunca se mandó, se suelta; si se mandó y Stripe cobró, el pago
     // queda en el libro y el equipo de dinero decide si se devuelve (offsession_unapplied). Nunca se aplica a otro período.
     if (!sale || paso) {
-      return CF.noAplica(a, paso && sale ? "mes_pasado" : "plan_cambio", { es: `el plan ${p.num} ya no esperaba ese cobro (${p.st}, próximo cobro ${p.next ?? "ninguno"}).`, en: `plan ${p.num} no longer expected that charge (${p.st}, next charge ${p.next ?? "none"}).` },
+      return CF.noAplica(a, paso ? "mes_pasado" : "plan_cambio", { es: `el plan ${p.num} ya no esperaba ese cobro (${p.st}, próximo cobro ${p.next ?? "ninguno"}).`, en: `plan ${p.num} no longer expected that charge (${p.st}, next charge ${p.next ?? "none"}).` },
         (c, h) => pagoDelPlan(c, a, h.pi, null, null, false));
     }
     r = await CF.terminarCobro(a, cierre, { verif: { usuario: { id: a.payer, negocio: a.negocio, ciudad: a.ciudad }, op: a.op!, base: `${a.idem}-cobro`, kind: "plan", que: "plan", minutos: CF.VERIFICAR_FUERA_MIN } });
