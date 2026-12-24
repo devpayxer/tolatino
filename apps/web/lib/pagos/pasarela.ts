@@ -260,7 +260,7 @@ export const pasarela = {
       if (x.fuera && m[2] === SIM_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       const r = simRechazo(m[2]!), pide = m[2] === SIM_3DS;
       // 9al-3 · Con el vendedor como Stripe (on_behalf_of; null sin alcohol).
-      if (!ya) await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $8, $7::jsonb)`,
+      if (!ya) await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $8, $7::jsonb) on conflict (id) do nothing`,
         [id, x.centavos, x.comision, x.destino, r ? "failed" : pide ? "requires_action" : "requires_capture", x.pm, JSON.stringify(x.meta), obo]);
       if (x.fuera && m[2] === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       if (r) return { ok: false, codigo: r, mensaje: traducir(r), definitivo: true };
@@ -479,7 +479,7 @@ export const pasarela = {
       if (m[2] === SIM_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       // 9k · Fuera de sesión con 3-D Secure: el banco pide al dueño confirmar (la renovación lo avisa con un enlace a la hoja).
       const r = simRechazo(m[2]!), pide = m[2] === SIM_3DS;
-      await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, metadata) values ($1, $2, 0, 'tolatino', $3, $4, $5, 'automatic', $6::jsonb)`,
+      await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, metadata) values ($1, $2, 0, 'tolatino', $3, $4, $5, 'automatic', $6::jsonb) on conflict (id) do nothing`,
         [id, x.centavos, r ? "failed" : pide ? "requires_action" : "succeeded", r || pide ? 0 : x.centavos, x.pm, JSON.stringify(x.meta)]);
       if (m[2] === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       return r ? { ok: false, codigo: r, mensaje: traducir(r) } : pide ? pideBanco(id, secretoSim(id)) : { ok: true, id };
@@ -532,7 +532,7 @@ export const pasarela = {
       if (ya) return ya.status === "succeeded" ? { ok: true, id, marca: m[1]!, ultimos4: m[2]! } : ya.status === "requires_action" ? pideBanco(id, secretoSim(id)) : { ok: false, codigo: "card_declined", mensaje: traducir("card_declined") };
       if (m[2] === SIM_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       const r = simRechazo(m[2]!), pide = !r && m[2] === SIM_3DS;
-      await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $7, 'automatic', $9, $8::jsonb)`,
+      await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $7, 'automatic', $9, $8::jsonb) on conflict (id) do nothing`,
         [id, x.centavos, x.comision, x.destino, r ? "failed" : pide ? "requires_action" : "succeeded", r || pide ? 0 : x.centavos, x.pm, JSON.stringify(x.meta), obo]);
       if (m[2] === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       if (pide) return pideBanco(id, secretoSim(id));
