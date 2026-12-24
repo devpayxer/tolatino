@@ -141,7 +141,7 @@ async function erroresDeLaBase() {
     await ad.getByRole('textbox').first().fill(`${FAM} / Test CA4 ${N}`); await confirmar(ad, MOT, 'Agregar');
     ok(await espera(() => sql(`select status from catalog_families where category_id = '${CAT}' and key = '${KEY}'`) === 'on'), `familia nueva con la clave sacada del nombre (${KEY})`);
     await ad.goto(B + `/admin/catalogo?c=${CAT}`); await contiene(ad, FAM);
-    await ad.getByRole('button', { name: 'Renombrar', exact: true }).last().click();
+    await ad.getByRole('button', { name: 'Renombrar', exact: true }).first().click();
     await ad.getByRole('textbox').first().fill(`${FAM} bis / Test CA4 ${N} bis`); await confirmar(ad, MOT, 'Guardar');
     ok(await espera(() => sql(`select name->>'es' from catalog_families where category_id = '${CAT}' and key = '${KEY}'`) === `${FAM} bis`), 'renombrada; la clave no cambia');
     ok(auditado('catalogo.familia.agregar', CAT) === 1 && auditado('catalogo.familia.nombre', CAT) === 1, 'agregar y renombrar quedaron en la auditoría con motivo, antes y después');

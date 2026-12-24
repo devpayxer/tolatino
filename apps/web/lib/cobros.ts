@@ -1260,6 +1260,8 @@ export async function devolucionFallidaEnStripe(stripeRefundId: string, motivo: 
                  -- 0209 · Una devolución de otra vez de unos boletos lleva la llave de la de los boletos (la cancelación del evento se reconoce por ella).
                  split_part(coalesce((select x.idem_key from refunds x where x.id = r.lines_of), r.idem_key), '~fallida-', 1) as idem, p.business_id as biz, p.city_id as city`, [stripeRefundId, `stripe:${why}`])).rows[0];
     if (!r) return null;
+    // S-82 · La deuda que esta devolución había cerrado vuelve a faltar: el equipo tiene su alerta (refund_failed) y se cierra cuando el dinero vuelva de verdad.
+    await c.query(`update refund_dues set status = 'stuck', done_at = null, next_at = now() + interval '1 hour' where status = 'done' and $1 = idem_key || '-p' || $2`, [r.idem, r.pid]);
     const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem) ?? AYUDA_2.exec(r.idem), sq = /^sop-q(\d{1,18})$/.exec(r.idem);
     if (ay) await c.query(`update help_requests set refunded_cents = greatest(0, refunded_cents - $2), updated_at = now() where id = $1::bigint`, [ay[1], r.amt]);
     // E2 (0380, LAUNCH 9t «la devolución de la cola de Soporte (sop-q) que Stripe da por fallida resta lo que quizá nunca se sumó») · La de la cola la suma

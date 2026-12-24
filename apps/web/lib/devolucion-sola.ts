@@ -72,7 +72,7 @@ function contar(P: Pago[], F: Map<string, number>): DevCancelar[] {
     if (p.mia_ok) return [{ e: "hecha", monto: p.mia_amt }];
     if (p.mia === "pending") return [{ e: "en_camino", monto: p.mia_amt }];
     const f = F.get(p.id) ?? 0;
-    if (f > 0) return [{ e: rechazada(p) ? "fallida" : p.disp ? "cobrada" : "en_camino", monto: f }];
+    if (f > 0) return [{ e: rechazada(p) ? "fallida" : p.disp ? "disputada" : "en_camino", monto: f }];
     return p.st === "refunded" ? [{ e: "hecha", monto: p.ref }] : [];
   });
 }
@@ -83,7 +83,7 @@ export async function saldar(idem: string): Promise<DevCancelar[]> {
   const d = (await db().query<Fila>(`${FILA} where d.idem_key = $1`, [idem])).rows[0];
   if (!d) return [];
   const mia = !!(await db().query(`update refund_dues set next_at = now() + interval '10 minutes', tries = tries + 1 where id = $1::bigint and status <> 'done' and next_at <= now()`, [d.id])).rowCount;
-  if (mia && d.st === "open") await mover(d);
+  if (mia && d.st === "open") await mover(d).catch((e) => console.error(`[se debe] ${d.num}: ${String((e as Error)?.message ?? e).slice(0, 200)}`)); // si algo falla, se anota igual: así las vueltas cuentan
   const P = await leerPagos(d), F = faltan(P, d.keep);
   if (mia) await anotar(d, P, F);
   return contar(P, F);
@@ -111,8 +111,10 @@ async function anotar(d: Fila, P: Pago[], F: Map<string, number>): Promise<void>
   const st = !deben.length && !viva ? "done" : deben.some((p) => !rechazada(p)) || viva ? "open" : "stuck";
   await db().query(`update refund_dues set status = $2, done_at = case when $2 = 'done' then now() end, next_at = now() + make_interval(mins => $3::int) where id = $1::bigint`,
     [d.id, st, disp ? 360 : st === "stuck" || viva ? 60 : 10]);
+  if (st === "done" && d.tries >= VUELTAS - 1) await (await import("./dinero-alertas")).cerrarAlertaSola("refund_stuck", `deuda:${d.id}`, { es: "El dinero ya volvió a quien pagó", en: "The money is back with the payer" }).catch(() => false);
   if (st !== "open" || disp || d.tries + 1 < VUELTAS) return;
   const monto = deben.reduce((s, p) => s + (F.get(p.id) ?? 0), 0) || P.filter((p) => p.st === "held").reduce((s, p) => s + p.ret, 0);
+  if (monto <= 0) return; // solo falta que Stripe conteste una devolución ya mandada: esa tiene su propia alerta
   await (await import("./dinero-alertas")).alertar("refund_stuck", `deuda:${d.id}`, { monto, negocio: d.biz, ciudad: d.city, detalle: {
     es: `${d.num} · ${d.reason.es}: después de ${VUELTAS} intentos siguen sin volver ${usd(monto)} a quien pagó. Se sigue intentando solo: mira en Stripe qué lo frena antes de devolver nada a mano.`,
     en: `${d.num} · ${d.reason.en}: after ${VUELTAS} tries ${usd(monto)} still has not gone back to the payer. It keeps retrying by itself: check in Stripe what is holding it before refunding anything by hand.` } })
@@ -123,11 +125,11 @@ async function anotar(d: Fila, P: Pago[], F: Map<string, number>): Promise<void>
 export const dineroCliente = (L: DevCancelar[]): Bi => (L.length > 1 ? dineroAlCancelarVarios(L) : dineroAlCancelar(L[0] ?? { e: "nada", monto: 0 }));
 export const dineroNegocio = (L: DevCancelar[]): Bi => (L.length > 1 ? dineroAlCancelarVarios(L, "negocio") : dineroAlNegocio(L[0] ?? { e: "nada", monto: 0 }));
 /* A quien pagó, lo que pasó con su dinero, cuando tu operación no le manda otro aviso (por ejemplo, fue su propio toque). */
-export async function avisarSuDinero(idem: string, L: DevCancelar[]): Promise<void> {
+export async function avisarSuDinero(idem: string, L: DevCancelar[]): Promise<boolean> {
   const d = L.length ? (await db().query<Fila>(`${FILA} where d.idem_key = $1`, [idem])).rows[0] : null;
-  if (!d) return;
+  if (!d) return true;
   const R = refDe(d.kind, d.num);
-  await (await import("./avisos")).avisar(d.uid, "dev_sola", { num: R.num, dinero: dineroCliente(L) }, { href: R.href, ref: R.ref, unaVez: `dev_sola:${idem}` });
+  return (await (await import("./avisos")).avisar(d.uid, "dev_sola", { num: R.num, dinero: dineroCliente(L) }, { href: R.href, ref: R.ref, unaVez: `dev_sola:${idem}` })) !== false;
 }
 /* Las dos partes ya saben qué pasó: el barrido no lo repite. */
 export async function dicho(idem: string): Promise<boolean> { return !!(await db().query(`update refund_dues set told_at = now() where idem_key = $1 and told_at is null`, [idem])).rowCount; }
@@ -136,19 +138,20 @@ export async function dicho(idem: string): Promise<boolean> { return !!(await db
 export async function barrerDeudas(numero: string | null = null): Promise<void> {
   const L = (await db().query<{ idem: string }>(
     `select d.idem_key as idem from refund_dues d join operations o on o.id = d.operation_id
-      where ((d.status <> 'done' and d.next_at <= now()) or d.told_at is null) and d.created_at < now() - interval '2 minutes' and ($1::text is null or o.number = $1)
+      where ((d.status <> 'done' and d.next_at <= now()) or (d.told_at is null and d.created_at > now() - interval '2 days')) and d.created_at < now() - interval '2 minutes' and ($1::text is null or o.number = $1)
       order by d.told_at is null desc, d.next_at limit 50`, [numero])).rows;
   const B = new (await import("./barrido-uno")).Fallos("deudas");
   await B.cada(L, (x) => x.idem, async (x) => { const R = await saldar(x.idem); await decir(x.idem, R); });
   B.fin();
 }
+/* Cada aviso lleva su llave (unaVez): se manda primero y se anota después, solo si quedaron los dos; si no, la próxima vuelta manda el que falta. */
 async function decir(idem: string, L: DevCancelar[]): Promise<void> {
-  if (!(await dicho(idem))) return; // quien la reclama es quien avisa: uno solo
-  const d = (await db().query<Fila>(`${FILA} where d.idem_key = $1`, [idem])).rows[0]!;
-  if (!L.length) return; // sin cobros no hay dinero del que hablar
-  try {
-    const A = await import("./avisos"), R = refDe(d.kind, d.num);
-    await avisarSuDinero(idem, L);
-    if (d.biz) await A.avisarNegocio(d.biz, "biz_dev_sola", { num: R.num, dinero: dineroNegocio(L) }, { href: `/panel/${d.biz}/hoy`, ref: R.ref, unaVez: `biz_dev_sola:${idem}` });
-  } catch (e) { await db().query(`update refund_dues set told_at = null where idem_key = $1`, [idem]); throw e; }
+  const d = (await db().query<Fila>(`${FILA} where d.idem_key = $1 and d.told_at is null`, [idem])).rows[0];
+  if (!d) return;
+  if (L.length) { // sin cobros no hay dinero del que hablar
+    const R = refDe(d.kind, d.num), uno = await avisarSuDinero(idem, L);
+    const otro = !d.biz || await (await import("./avisos")).avisarNegocio(d.biz, "biz_dev_sola", { num: R.num, dinero: dineroNegocio(L) }, { href: `/panel/${d.biz}/hoy`, ref: R.ref, unaVez: `biz_dev_sola:${idem}` });
+    if (!uno || !otro) return;
+  }
+  await dicho(idem);
 }

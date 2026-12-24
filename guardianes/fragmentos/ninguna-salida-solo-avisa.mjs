@@ -35,6 +35,7 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   pide(D, d, "p.amt - p.ref - p.pend - p.fuera - p.perd", "lo que falta descuenta lo ya devuelto, lo que va en camino, lo resuelto por fuera y lo que devolvió el banco");
   pide(D, d, 'const st = !deben.length && !viva ? "done"', "se cierra solo cuando no falta nada ni hay nada en camino");
   pide(D, d, "p.st === \"held\" || p.espera), disp", "lo retenido o en camino deja la deuda abierta");
+  for (const x of ["disputas", "conciliacion"]) pide(`${L}${x}.ts`, sinComent(`${L}${x}.ts`), 'warning_closed: "won"', "una consulta que el banco cerró sin contracargo no es dinero devuelto");
   pide(`${L}barrido.ts`, sinComent(`${L}barrido.ts`), 'import("./devolucion-sola")).barrerDeudas()', "nadie termina lo que se quedó a medias");
   pide(`${L}cobros.ts`, sinComent(`${L}cobros.ts`), 'if (c.debe && !c.tarde) return { e: "cobrada", monto: c.amt };', "con la deuda abierta se le pediría al equipo devolver a mano lo que vuelve solo");
 }

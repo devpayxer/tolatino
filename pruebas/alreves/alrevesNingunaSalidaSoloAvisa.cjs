@@ -17,6 +17,7 @@ const casos = [
   [D, 'p.disp || p.espera || p.mia) continue', 'p.disp || p.mia) continue', 'no se pide otra'],
   [D, ' - p.fuera - p.perd', ' - p.fuera', 'lo que devolvió el banco'],
   [D, '!deben.length && !viva ? "done"', '!deben.length ? "done"', 'no falta nada'],
+  [L + 'disputas.ts', 'warning_closed: "won"', 'warning_closed: "lost"', 'sin contracargo'],
   [L + 'barrido.ts', '.barrerDeudas()', '.dicho("")', 'a medias'],
   [L + 'cobros.ts', 'if (c.debe && !c.tarde) return', 'if (false) return', 'devolver a mano'],
 ];
