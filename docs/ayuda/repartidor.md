@@ -121,7 +121,7 @@ Nada de lo que marques sin señal se pierde. Si cuando sube el pedido ya no es t
 | Te quitan o cancelan un pedido | La pantalla lo dice y deja de pedirte pasos. Si ya lo habías cobrado, toca **Ya lo había cobrado** y escribe cuánto. |
 | Dicen que no cobraste | Ves el motivo. Toca **No estoy de acuerdo** (una vez): lo revisa el equipo de To'Latino. |
 | Un cobro que no se pudo enviar | Sale en rojo y no se envía solo. Apúntalo, habla con el negocio y, si quieres, **Quitar del teléfono**. |
-| Sale «No cobres» | Otra persona ya marcó el cobro de ese pedido. No le cobres otra vez al cliente. Si ya te pagó, toca **Ya me pagaron a mí**. |
+| Sale «No cobres» | Otra persona ya marcó el cobro de ese pedido. No le cobres otra vez al cliente. Si ya te pagó, toca **Ya me pagaron a mí** y escribe cuánto: te dice lo que se debía cobrar y no deja pasar de ahí. |
 
 ## English
 
@@ -243,4 +243,4 @@ Nothing you mark offline is lost. If by the time it is sent the order is no long
 | An order is taken from you or cancelled | The screen says so and stops asking for steps. If you had already collected, tap **I had already collected it** and type how much. |
 | They say you did not collect | You see the reason. Tap **I disagree** (once): the To'Latino team reviews it. |
 | A payment that could not be sent | It shows in red and does not send on its own. Write it down, talk to the business and, if you want, **Remove from this phone**. |
-| It says "Do not collect" | Someone else already marked that order as paid. Do not charge the customer again. If they already paid you, tap **They already paid me**. |
+| It says "Do not collect" | Someone else already marked that order as paid. Do not charge the customer again. If they already paid you, tap **They already paid me** and type how much: it shows what was due and does not go past it. |

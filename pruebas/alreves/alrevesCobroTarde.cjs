@@ -74,6 +74,8 @@ const casos = [
   [AA, 'if (!s || !s.puede("dlv", "editar")) return no(E2("Tu rol solo puede ver Repartidores.", "Your role can only view Couriers."));\n  if (!s.puede("tx"', 'if (!s) return no("");\n  if (!s.puede("tx"', 'ver y decidir piden'],
   [L + 'repartidor-admin.ts', 'export async function levantarSancion(', 'export const suelta = (c: PoolClient) => c.query(`update delivery_late_steps set warned_at = now()`);\nexport async function levantarSancion(', 'solo en lib/cobro-tardio.ts'],
   [C, 'await cerrarEntrega(c, { id: f.op }, monto, ef,', 'await cerrarOtro(c, { id: f.op }, monto, ef,', 'con la misma función'],
+  [C, 'monto: SIN_MONTO }', 'monto: usd(monto) }', 'solo a quien tiene «Cobros»'],
+  [L + 'avisos.ts', 'q.rows.filter((u) => u.cobros === cobros)', 'q.rows', 'solo a quien tiene «Cobros»'],
   [L + 'barrido.ts', 'barrerCobrosTarde()', 'nada()', 'corre en el barrido'],
   [C, 'set alert_at = now() where id', "set alert_at = now(), status = 'resolved' where id", 'nunca decide un cobro'],
 ];

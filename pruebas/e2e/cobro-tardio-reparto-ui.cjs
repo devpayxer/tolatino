@@ -8,7 +8,7 @@ if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/ba
 const URL_ = ENT.B, OUT = ENT.S + '/cap/', N = `cobrep-${crypto.randomBytes(4).toString('hex')}`, D = cargarApp('apps/web/lib/db.ts'), db = D.db();
 const q = async (s, v = []) => (await db.query(s, v)).rows, q1 = async (s, v = []) => (await q(s, v))[0];
 const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null }, 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => null } };
-const R = cargarApp('apps/web/lib/repartidor.ts', S);
+const R = cargarApp('apps/web/lib/repartidor.ts', S), CT = cargarApp('apps/web/lib/cobro-tardio.ts', S);
 let n = 0; const ok = (c, m, d) => { if (!c) throw new Error(`✗ ${m} ${d === undefined ? '' : JSON.stringify(d).slice(0, 400)}`); n++; console.log('  ✓', m); };
 const persona = async (nombre) => { const tel = await telNuevo(q1); return { tel: tel.replace(/^\+1/, ''), id: (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ($1, now(), $2, 'Prueba', 'hzl', 'es', true) returning id::text`, [tel, nombre])).id }; };
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -83,6 +83,10 @@ const ve = (p, t, ms = 25000) => p.getByText(t).first().waitFor({ timeout: ms })
     ok(await ve(B.p, /No cobres/, 40000), 'el segundo teléfono se entera solo: no cobres');
     ok(await B.p.getByRole('button', { name: /^Cobrar \$/ }).count() === 0, 'y no se le pide cobrar');
     await cap(B.p, 'repartidor-no-cobres-390');
+    await B.p.getByRole('button', { name: 'Ya me pagaron a mí' }).click(); ok(await ve(B.p, /SE DEBÍA COBRAR \$23\.00/i), '«Ya me pagaron a mí»: dice lo que se debía cobrar');
+    const caja = B.p.locator('input:visible').last(); await caja.fill('30'); ok(await B.p.getByRole('button', { name: /^Escribe hasta \$23\.00/ }).isDisabled() && await B.p.getByRole('button', { name: /^Cobré/ }).count() === 0, 'y no pasa de ahí');
+    await cap(B.p, 'repartidor-ya-me-pagaron-tope-390'); await caja.fill('23'); ok(await B.p.getByRole('button', { name: /^Cobré \$23\.00/ }).isEnabled(), 'con el total, sí');
+    await B.p.setViewportSize({ width: 1280, height: 900 }); await cap(B.p, 'repartidor-ya-me-pagaron-1280'); await B.p.setViewportSize({ width: 390, height: 844 });
     await W.p.goto(panel(y), { waitUntil: 'networkidle' });
     await W.p.getByRole('button', { name: 'No cobró', exact: true }).click();
     await W.p.locator('textarea').last().fill('La clienta dice que no pagó');
@@ -100,6 +104,13 @@ const ve = (p, t, ms = 25000) => p.getByText(t).first().waitFor({ timeout: ms })
       if (w === 390) { await E.p.getByRole('button', { name: 'Ya cobró', exact: true }).click(); await E.p.getByRole('button', { name: /^Confirmar: ya cobró/ }).click(); ok(await hasta(async () => (await cobro(y)).outcome === 'cobro'), 'el equipo decide'); }
       await E.cx.close();
     }
+    // 4 · El cliente pagó dos veces: queda por devolver, a la vista, hasta que el negocio lo marca.
+    const z = await pedido('on_the_way'); await q(`update operations set driver_id = $2::bigint where number = $1`, [z, db_]);
+    { const r1 = await R.pasoRepartidor(BETO.id, z, 'entregado', 2300, {}); if (!r1.ok) throw new Error('cobra el segundo: ' + JSON.stringify(r1)); await R.pasoRepartidor(ANA.id, z, 'entregado', 2300, {});
+      const f = (await CT.listarCobros({ negocio: N, userId: DUE.id, cobros: true }, { numero: z })).filas[0]; const r2 = await CT.resolverCobro({ negocio: N, userId: DUE.id, cobros: true }, f.id, 'cobro', { motivo: '', monto: 2300 }); ok(r2.ok && r2.devolver === 2300, 'pagado dos veces: hay que devolver $23.00', r2); }
+    for (const [V, w] of [[O, 390], [W, 1280]]) { await V.p.goto(panel(z), { waitUntil: 'networkidle' }); ok(await ve(V.p, /Falta devolverle \$23\.00/), `panel ${w}: lo que falta devolver`); await cap(V.p, `panel-por-devolver-${w}`); }
+    await O.p.getByRole('button', { name: /^Ya le devolví \$23\.00/ }).click(); ok(await ve(O.p, /Devuelto al cliente: \$23\.00/), 'marcado: queda dicho'); await cap(O.p, 'panel-devuelto-390');
+    await O.p.goto(`${URL_}/panel/${N}/dlv`, { waitUntil: 'networkidle' }); await ve(O.p, /COBROS QUE SUBIERON TARDE/i); await cap(O.p, 'panel-entrega-corte-390');
     ok(!errores.length, 'sin errores en las páginas', errores);
     console.log(`✓ cobro-tardio-reparto-ui: ${n}/${n}`);
   } finally { await b?.close(); await q(`update delivery_drivers set status = 'removed', online = false where business_id = $1`, [N]).catch(() => undefined); await db.end().catch(() => undefined); }

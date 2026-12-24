@@ -99,6 +99,9 @@ export function cobroTardeNoSePierde({ existsSync, falla, sinComent, archivos })
 
   // (d)
   if (!/await cerrarEntrega\(c, o, dado, ef,/.test(paso) || !/await cerrarEntrega\(c, \{ id: f\.op \}, monto, ef,/.test(rs) || !/repartirEfectivo\(monto, f\.total, f\.tip\)/.test(rs)) no(C, "el paso y la decisión cierran con la misma función y la misma cuenta");
+  const av = sinComent(`${W}/lib/avisos.ts`);
+  if (!/\{ \.\.\.v, monto: usd\(monto\) \}, o, true\)/.test(c) || !/\{ \.\.\.v, monto: SIN_MONTO \}, o, false\)/.test(c) || !/SIN_MONTO = \{ es: "efectivo", en: "cash" \}/.test(c) || /avisarNegocio\([^\n]*AVISO\./.test(c)
+    || !/equipo_hoy_puede\(business_id, user_id, array\['pay'\]\) as cobros/.test(av) || !/q\.rows\.filter\(\(u\) => u\.cobros === cobros\)/.test(av)) no(C, "el aviso lleva el monto solo a quien tiene «Cobros»");
   if (/set status = 'done'/.test(c)) no(C, "otro cierre de la entrega: es el de cerrarEntrega");
   const ba = de(c, "barrerCobrosTarde");
   if (!/barrerCobrosTarde\(\)/.test(sinComent(B)) || !/interval '2 hours'/.test(ba) || !/interval '24 hours'/.test(ba) || !/interval '72 hours'/.test(ba)) no(B, "el plazo de 2, 24 y 72 horas corre en el barrido");
