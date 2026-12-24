@@ -234,6 +234,7 @@ export async function negocio360(s: Staff, id: string) {
     menu: menu.rows.filter((x) => x.module === 'menu'), servicios: menu.rows.filter((x) => x.module === 'svc' && x.k !== 'renta' && x.k !== 'venta' && x.k !== 'auto'), productos: menu.rows.filter((x) => x.module === 'shop'), modsOff: mods.rows[0]?.off ?? {}, pedidosMes: mods.rows[0]?.mes ?? 0, pedidosFree: mods.rows[0]?.free ?? 0, pedidosCap: mods.rows[0]?.cap ?? 10,
     // CA-3 · El tipo de negocio (las 9 categorías con tipos): el que vale, el de sus subcategorías, el forzado y los tipos encendidos de su categoría.
     tipoNegocio: await (await import("./tipo-negocio")).tipoDelNegocio(id),
+    sinEspecialidad: await (await import("./especialidad-servicio")).especialidadAdmin(id), // S-91
     // Tu herramienta (Auto y Hogar, 4a): solo lectura en el Super Admin.
     // B-0 · Belleza: cómo trabaja su equipo y su regla de citas (lo de cada silla va en equipo), en solo lectura.
     comoTrabaja: b.cat_id === "NEG-BELL" ? (await db().query<{ model: string; auto: boolean; resp: number; dep: number; cxh: number; tol: number }>(

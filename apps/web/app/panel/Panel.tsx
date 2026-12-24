@@ -28,6 +28,7 @@ import { licencias, notaSinPermiso, resumenLicencias } from "./Licencias";
 import { confianza, resumenConfianza } from "./Confianza";
 import { equipoBloques, equipoDetalle } from "./Equipo";
 import { faltaCuenta, subCobros } from "./cobro-espera";
+import { especialidadDetalle, faltaEspecialidades } from "./Especialidad";
 import { menuBloques, menuDetalle, vendesBloques } from "./Menu";
 import { agendaBloques, confBloques, filaEncargos, productoEncargo, type EncPanel } from "./Encargos";
 import { hoyAyudas, clientesBloques, hoyPedidos, pedidoDetalle, pedidosModBloques, type PedPanel } from "./Pedidos";
@@ -217,14 +218,15 @@ function PanelBase({ trasp = null, pst, enc, act, cpa, cpaAuto, d, lang, ruta, m
         // lo escrito no se pierde (vive en el cliente) y lo que cambió en el servidor se ve.
         // 9n-23 · En la vista del equipo todo cambio lo rechaza el servidor (las acciones piden ser del negocio): se dice así, con su mensaje.
         if (!r.ok) { toast(soloVer ? `${dosIdiomas(lang === "es", "Solo lectura: no se guardó nada", "Read only: nothing was saved")} · ${r.mensaje[lang]}` : r.mensaje[lang]); refrescar(router); return; }
-        const t = typeof ok === "function" ? ok(r) : ok;
+        const t = r.escoger && r.aviso ? r.aviso[lang] : typeof ok === "function" ? ok(r) : ok;
         if (t) toast(t);
         after?.(r);
+        if (r.escoger) { setUi({ espPub: r.escoger }); det(`esp:${r.escoger}`); } // S-91 · quedó guardado sin salir: se escoge su especialidad ahora
         refrescar(router);
         bien = true;
       } finally { fin(bien); }
     });
-  }), [lang, router, toast, soloVer]);
+  }), [lang, router, toast, soloVer, det, setUi]);
   const form = useCallback(<T,>(key: string, b: T): Form<T> => {
     const cur = (forms[key] as T | undefined) ?? b;
     return { key, d: cur, dirty: forms[key] !== undefined && JSON.stringify(cur) !== JSON.stringify(b), set: (p) => setForms((z) => ({ ...z, [key]: { ...((z[key] as T | undefined) ?? b), ...p } })) };
@@ -247,7 +249,7 @@ function PanelBase({ trasp = null, pst, enc, act, cpa, cpaAuto, d, lang, ruta, m
   // 9m · Mensajes abiertos: lo nuevo llega EN VIVO (RefrescoVivo, abajo: el aviso del SSE propio → la página se pone al día); ya no se pregunta cada
   // 5 segundos (guardián mensajesEnVivo). Lo escrito en el campo no se pierde (el formulario vive en el estado de la pantalla).
   const ed = (D?.ed ?? (desk || !ruta.det ? S.ed : null)) ?? null;
-  const commit = (e: Editor | null) => { if (!e) return; const k = e.F.key; run(() => e.apply(e.F.d), (r) => (r?.aviso ? E2(r.aviso.es, r.aviso.en) : typeof e.toast === "function" ? e.toast(r) : e.toast ?? E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now")), () => { setForms((z) => { const n = { ...z }; delete n[k]; return n; }); e.onDone?.(); }); };
+  const commit = (e: Editor | null) => { if (!e) return; const k = e.F.key; run(() => e.apply(e.F.d), (r) => (r?.aviso ? E2(r.aviso.es, r.aviso.en) : typeof e.toast === "function" ? e.toast(r) : e.toast ?? E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now")), (r) => { setForms((z) => { const n = { ...z }; delete n[k]; return n; }); if (!r?.escoger) e.onDone?.(); /* S-91 · lo que sigue es la hoja de su especialidad, no la lista */ }); };
   const discard = (e: Editor | null) => { if (!e) return; const k = e.F.key; setForms((z) => { const n = { ...z }; delete n[k]; return n; }); if (!desk && ruta.det) closeDet(); };
   const edActs = (e: Editor | null): Bloque | null => e && desk ? { type: "acts", pt: "6px", items: ([{ l: e.l, v: "primary", icon: "check", off: soloVer || !(e.F.dirty || e.always) || !e.valid || pending, onClick: () => commit(e) }] as Accion[]).concat(e.F.dirty ? [{ l: E2("Descartar", "Discard"), v: "secondary", icon: null, off: false, onClick: () => discard(e) }] : []) } : null;
   const mainBlocks: (Bloque | null)[] = !desk && ruta.det && D ? [...D.blocks, edActs(D.ed), ...(D.tail ?? [])] : [...S.blocks, edActs(S.ed), ...(S.tail ?? [])];
@@ -562,6 +564,7 @@ function detalle(c: Ctx): Sec | null {
   if (id.startsWith("salida:")) return salidaDetalle(c, id.slice(7));
   if (id.startsWith("rev:")) return resenaDetalle(c);
   if (id.startsWith("msg:")) return mensajeDetalle(c);
+  if (id.startsWith("esp:")) return especialidadDetalle(c, id.slice(4));
   if (id.startsWith("svc:")) return servicioDetalle(c, id.slice(4));
   if (id.startsWith("of:") && c.ofi) return oficioDetalle(c, id.slice(3));
   if (id === "svm") return modeloDetalle(c);
@@ -633,7 +636,7 @@ function pagina(c: Ctx): (Bloque | null)[] {
     ],
   });
   out.push(...avisosPrueba(c, "pag"));
-  if (!d.sells) out.push(...faltaCuenta(c)); // sin «Hoy» en su barra, aquí es donde lo ve
+  if (!d.sells) out.push(...faltaEspecialidades(c, faltaCuenta(c))); // sin «Hoy» en su barra, aquí es donde lo ve
   // C-002 · Patrocinio desde Inicio (Tu página), para quien maneja los cobros.
   if (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("pay")) out.push({ type: "rows", items: [patFila(c, c.patRes ?? null)] });
   if (f.tasks.length) {
@@ -663,7 +666,7 @@ function hoy(c: Ctx): (Bloque | null)[] {
   // 9h · Acceso anticipado (§3.1): la ciudad todavía no abre; el negocio arma su página y sabe cuándo se verá.
   if (!d.ciudadAbierta) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Tu página se ve el día que abra ${d.ciudad}. Mientras, ármala: lo que vendes, tu horario y tus fotos.`, `Your page shows the day ${d.ciudad} opens. Meanwhile, build it: what you sell, your hours and your photos.`) });
   out.push(...avisosPrueba(c, "hoy"));
-  out.push(...faltaCuenta(c));
+  out.push(...faltaEspecialidades(c, faltaCuenta(c)));
   // Pedidos (Comida): cifras, los que esperan respuesta y la agenda de hoy (Panel v2 · DASH-HOY).
   // Noche (4na): la fila de esta noche se cambia desde Hoy (la puerta), sin entrar a Lo que vendes.
   if (c.svc?.noche && !c.svc.noche.porFecha) out.push(filaAhoraBloque(c, c.svc.noche, true));

@@ -25,6 +25,7 @@ import { depositoCita } from "@/lib/monto";
 import { PLANTILLA_MENSUAL } from "@/lib/visible-publico";
 import { plazoCitaH } from "@/lib/plazos-cita";
 import { revisarEscritos } from "@/lib/escrito-a-mano";
+import { ESCOGER, faltaEscoger } from "@/lib/especialidad-servicio";
 
 async function hacer(id: string, fn: (c: PoolClient, a: Acceso, cat: string) => Promise<Res | null>): Promise<Res & { id?: string }> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
@@ -50,7 +51,7 @@ export type OficioForm = { name: string; en: string; desc: string; descEn: strin
   /* CZ (0531, 0536) · El dueño lo marcó «Gratis» (las formas de GRATIS_K). Sin el campo, al editar se conserva. */
   gratis?: boolean };
 export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm): Promise<Res & { id?: string }> {
-  let nuevoId: string | undefined, aviso: { es: string; en: string } | undefined;
+  let escoger: string | undefined, nuevoId: string | undefined, aviso: { es: string; en: string } | undefined;
   const r = await hacer(negocio, async (c, a, cat) => {
     const name = txt(p?.name, 50), en = txt(p?.en, 50), desc = txt(p?.desc, 140), descEn = txt(p?.descEn, 140);
     if (name.length < 2) return no("Escribe el nombre del servicio.", "Type the service name.");
@@ -148,10 +149,12 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       if (!u.rowCount) return no("Ese servicio ya no está.", "That service is gone.");
     }
     aviso = (await revisarEscritos(c, a.negocio.id, [itemId === "new" ? nuevoId : itemId])).aviso; // 1146 · lo escrito a mano, contra el catálogo
+    const idG = itemId === "new" ? nuevoId : itemId;
+    if (p?.visible !== false && (await faltaEscoger(c, idG))) { escoger = idG; aviso ??= ESCOGER; } // S-91 · la base lo guardó sin salir (1263)
     await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, cobra: x.k, precio: usd(x.cents), ...(gratis ? { gratis: true } : {}), dura: x.a.days ? `${x.a.days[0]}–${x.a.days[1]} días` : x.dur ? `${x.dur} min` : "—", ...(sub ? { especialidad: sub } : {}) });
     return null;
   });
-  return { ...r, id: nuevoId, ...(r.ok && aviso ? { aviso } : {}) };
+  return { ...r, id: nuevoId, ...(r.ok && aviso ? { aviso } : {}), ...(r.ok && escoger ? { escoger } : {}) };
 }
 
 /* ── Tu herramienta (dash2-cat.js blocksB): cada toque se guarda (como el diseño). ── */

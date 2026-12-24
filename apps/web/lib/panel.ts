@@ -4,6 +4,7 @@ import { vendeAlcohol } from "./admin-alcohol-comun";
 import { estadoDeKind } from "./estados";
 import { motivoParaNegocio } from "./motivo-seguridad";
 import { permisosDe, SIN_PERMISOS } from "./permisos-negocio";
+import { especialidadPanel, SIN_PEDIR } from "./especialidad-servicio";
 import { quienValido } from "./quien-belleza";
 import { valor, valores } from "./config";
 import { db } from "./db";
@@ -293,6 +294,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     lic: !pag || !(licCat.rows.length || permisos.permisos.length || lic.some((x) => !esAlcohol(x.kind)) || licAlc) ? null : { filas: lic.filter((x) => !esAlcohol(x.kind)), catalogo: licCatalogo.map((k) => ({ key: k.key, l: k.title[lang] })), cant: Array.isArray(b.attrs?.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null,
       st: permisos.st, permisos: permisos.permisos, personas: b.cat === "NEG-SALUD" || b.cat === "NEG-PRO" && licEq.length ? licEq : null, alcohol: licAlc },
     conf: pag && b.cat === "NEG-HOGAR" ? await (await import("./confianza")).confianzaPanel(id) : null, // Hogar H-3 · Tu página › Confianza y garantía
+    especialidad: cat ? await especialidadPanel(id) : SIN_PEDIR, // S-91 · sus servicios que todavía no dicen de qué especialidad son
     sinPermiso: permisos.sinPermiso, enRevision: permisos.revision, pidePermiso: permisos.pide, // CA-7a · sus artículos que hoy no salen por falta de permiso y los sugeridos que lo piden (id de la plantilla → qué permiso)
     // Licencias de cada persona del equipo (Doctores y Profesionales, 4h-3): solo quien la tiene verificada atiende citas.
     licEq: pag && (b.cat === "NEG-SALUD" || b.cat === "NEG-PRO") ? { filas: licEq, catalogo: licCat.rows.map((k) => ({ key: k.key, l: k.title[lang] })) } : null,

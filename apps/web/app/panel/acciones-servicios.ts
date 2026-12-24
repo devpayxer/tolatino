@@ -24,6 +24,7 @@ import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/
 import { PLAN_OFRECIDO } from "@/lib/visible-publico";
 import { plazoCitaH } from "@/lib/plazos-cita";
 import { revisarEscritos } from "@/lib/escrito-a-mano";
+import { ESCOGER, escogerEspecialidad, faltaEscoger } from "@/lib/especialidad-servicio";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
@@ -63,7 +64,7 @@ export type ServicioIn = {
   model?: string; opts: { t: string; tEn: string; o: { n: string; nEn: string; p: number; m: number }[] }[];
 };
 export async function servicioGuardar(negocio: string, itemId: string, p: ServicioIn): Promise<Res & { id?: string }> {
-  let nuevoId: string | undefined, aviso: { es: string; en: string } | undefined;
+  let nuevoId: string | undefined, aviso: { es: string; en: string } | undefined, escoger: string | undefined;
   const r = await hacer(negocio, async (c, a) => {
     const name = txt(p?.name, 50), en = txt(p?.en, 50), desc = txt(p?.desc, 120), descEn = txt(p?.descEn, 120), extra = !!p?.extra;
     if (name.length < 2) return no("Escribe el nombre del servicio.", "Type the service name.");
@@ -173,10 +174,11 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     for (const [k, v] of suyos2) await c.query(`insert into staff_services (member_id, item_id, price_cents) values ($1, $2, $3) on conflict (member_id, item_id) do update set price_cents = case when $4::boolean then excluded.price_cents else staff_services.price_cents end`,
       [k, id, !sillas2 || v == null ? null : ent(Number(v) * 100, 0, PRECIO_MAX, 0), gratis || (sillas2 && v != null)]);
     aviso = (await revisarEscritos(c, a.negocio.id, [id])).aviso; // 1146 · lo escrito a mano, contra el catálogo
+    if (p?.visible !== false && (await faltaEscoger(c, id))) { escoger = id; aviso ??= ESCOGER; } // S-91 · la base lo guardó sin salir (1263)
     await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, precio: usd(cents2), ...(gratis ? { gratis: true } : {}), dura: `${dur} min` });
     return null;
   });
-  return { ...r, id: nuevoId, ...(r.ok && aviso ? { aviso } : {}) };
+  return { ...r, id: nuevoId, ...(r.ok && aviso ? { aviso } : {}), ...(r.ok && escoger ? { escoger } : {}) };
 }
 export async function servicioVisible(negocio: string, itemId: string, visible: boolean): Promise<Res> {
   return hacer(negocio, async (c, a) => {
@@ -195,9 +197,22 @@ export async function servicioVisible(negocio: string, itemId: string, visible: 
       if (x && !tienePrecio(x.cat, x.k, x.cents, x.dur, x.a, x.gratis)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
     }
     await c.query(`update items set sell = $3, updated_at = now() where id = $2 and business_id = $1 and module = 'svc' and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [a.negocio.id, itemId, !!visible]);
+    if (visible && (await faltaEscoger(c, itemId))) return { ok: true, aviso: ESCOGER, escoger: itemId }; // S-91 · la base no lo publica sin su especialidad (1263)
     await auditar(c, a, visible ? "servicio.mostrar" : "servicio.ocultar", null, { servicio: itemId });
     return null;
   });
+}
+/* Seguridad · S-91 · De qué especialidad es (una de las suyas). `publicar`: venía de guardarlo o de «mostrar»; se muestra por el mismo camino de siempre, con sus reglas. */
+export async function servicioEspecialidad(negocio: string, itemId: string, sub: string, publicar = false): Promise<Res> {
+  const r = await hacer(negocio, async (c, a) => {
+    const mal = await escogerEspecialidad(c, a.negocio.id, String(itemId), String(sub));
+    if (mal) return no(mal.es, mal.en);
+    await auditar(c, a, "servicio.especialidad", null, { servicio: itemId, especialidad: sub });
+    return null;
+  });
+  if (!r.ok || publicar !== true) return r;
+  const v = await servicioVisible(negocio, itemId, true);
+  return v.ok ? v : { ok: true, aviso: v.mensaje }; // la especialidad quedó; lo que falta (su precio…) se dice
 }
 export async function servicioQuitar(negocio: string, itemId: string): Promise<Res> {
   return hacer(negocio, async (c, a) => {

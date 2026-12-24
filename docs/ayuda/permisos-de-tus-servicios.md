@@ -34,6 +34,10 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 | Tu permiso lo da una **oficina local** y no tiene fecha | No cuenta hasta que el equipo confirme hasta cuándo vale. |
 | Escribiste tú un servicio de **Profesionales**, sin especialidad | Si alguna de las especialidades de tu negocio pide permiso, ese servicio también lo pide. |
 | Un servicio dice **Especialidad en revisión** | Todavía no se ofrece aquí y ninguna licencia lo cambia. No sale en tu página. |
+| Un servicio dice **Sin especialidad** | Una de tus especialidades pide permiso, así que cada servicio dice de cuál es. Toca **Escoger especialidad** y elige una de las de tu negocio. Uno nuevo, o que vuelves a mostrar, queda guardado y sale al escogerla. |
+| Ya estaba publicado y no tiene especialidad | Sigue saliendo hasta la fecha que dice (30 días). Después deja de salir hasta que la escojas. Lo ya reservado sigue. |
+| Tu negocio deja una especialidad | Los servicios que eran de esa quedan **sin especialidad**, con el mismo plazo. Quitarla y volver a ponerla no da más días. |
+| Dejaste una especialidad que **pide permiso** y no lo tienes vigente | Ese servicio no sale y no se pasa a otra. Si es otro servicio, créalo de nuevo; si es el mismo, renueva el permiso y podrás escogerle otra. |
 | Ofreces servicios de **abogado** o de **inmigración** | Basta la licencia verificada del negocio o la de una persona activa de tu equipo. Si esa persona sale del equipo, deja de contar. |
 
 **Avisos:** te avisamos 30, 7 y 1 día antes de que venza, y el día que vence. Si le falta la fecha, te avisamos al empezar el plazo, 7 días antes de que termine y al pasar. Con 60 días o menos ya puedes tocar **Ya la renové**: tus servicios no dejan de salir mientras la revisamos.
@@ -43,6 +47,7 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 **Lo que escribes tú** («Agregar otro», o un servicio, plato, producto o artículo de renta nuevo) sale como siempre. Solo espera si dice tal cual algo que pide licencia, permiso o revisión legal: te lo decimos al guardar, y con tu licencia verificada sale solo. Si solo se parece, sale y una persona del equipo lo mira.
 
 ## Preguntas frecuentes
+**¿Cómo escojo la especialidad de un servicio?** En Lo que vendes › Servicios, toca **Escoger especialidad**, o entra por **Lo que falta** en Hoy. Con una sola especialidad se pone sola, y lo que agregas de los sugeridos ya la trae. Después no se cambia: si es otro servicio, créalo aparte.
 **¿Por qué algo que escribí dice «En revisión»?** Porque su nombre coincide con algo que pide licencia, permiso o revisión legal. Una persona lo mira en 48 horas; ábrelo para ver cómo seguir.
 **¿Tengo que subir una foto o el papel?** No. Con el número, el equipo la busca en el registro oficial.
 **¿La fecha que escribo cuenta enseguida?** No. Es lo que dices tú; cuenta cuando el equipo la comprueba. Si no la escribes, el equipo igual la busca.
@@ -84,6 +89,10 @@ Only the license To’Latino finds in the official registry counts. What needs a
 | A **local office** issues your permit and it has no date | It doesn’t count until the team confirms how long it is good for. |
 | You wrote a **Professionals** service yourself, with no specialty | If any of your business’s specialties needs a permit, that service needs it too. |
 | A service says **Specialty under review** | It isn’t offered here yet and no license changes that. It doesn’t show on your page. |
+| A service says **No specialty** | One of your specialties needs a permit, so each service says which one it belongs to. Tap **Pick specialty** and choose one of your business’s. A new one, or one you show again, stays saved and shows once you pick it. |
+| It was already published and has no specialty | It keeps showing until the date it says (30 days). After that it stops showing until you pick one. Existing bookings stay. |
+| Your business drops a specialty | The services that belonged to it are left with **no specialty**, with the same deadline. Removing it and adding it back doesn’t give more days. |
+| You dropped a specialty that **needs a permit** you don’t have current | That service doesn’t show and can’t be moved to another one. If it is a different service, create it again; if it is the same one, renew the permit and you can pick another. |
 | You offer **lawyer** or **immigration** services | The business’s verified license is enough, or that of one active person on your team. If that person leaves the team, it stops counting. |
 
 **Notices:** we let you know 30, 7 and 1 day before it expires, and the day it expires. If its date is missing, we let you know when the period starts, 7 days before it ends and when it ends. With 60 days or less you can already tap **I renewed it**: your services keep showing while we check it.
@@ -93,6 +102,7 @@ Only the license To’Latino finds in the official registry counts. What needs a
 **What you type yourself** (“Add another”, or a new service, dish, product or rental item) shows as always. It only waits if it says exactly something that needs a license, a permit or a legal review: we tell you when you save, and once your license is verified it shows on its own. If it is only similar, it shows and someone on the team takes a look.
 
 ### FAQ
+**How do I pick a service’s specialty?** In What you sell › Services, tap **Pick specialty**, or go through **What’s left** in Today. With only one specialty it is set for you, and suggestions already have theirs. It can’t be changed later: if it is a different service, create it separately.
 **Why does something I typed say “Under review”?** Because its name matches something that needs a license, a permit or a legal review. A person looks at it within 48 hours; open it to see what’s next.
 **Do I have to upload a photo or the paper?** No. With the number, the team looks it up in the official registry.
 **Does the date I type count right away?** No. It is what you say; it counts once the team checks it. If you don’t enter it, the team still looks it up.

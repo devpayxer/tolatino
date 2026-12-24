@@ -47,10 +47,11 @@ export const familias = (s: readonly SubAlta[]) => new Set(s.map((x) => x.famili
 
 /* «Lo que sigue» de un taller recién publicado, por familia (cambio 10): lo calcula el servidor (lib/onb/alta-auto.ts loQueSigue) y la pantalla
    solo lo pinta. Cada paso dice si ya está y a qué parte del panel lleva. */
-export type Sigue = { que?: [string, string]; k: "revision" | "permiso" | "precio" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida" | "cobro"; ok: boolean; n?: number; href: string };
+export type Sigue = { que?: [string, string]; k: "revision" | "permiso" | "especialidad" | "precio" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida" | "cobro"; ok: boolean; n?: number; href: string };
 export const SIGUE_T: Record<Sigue["k"], { t: [string, string]; s: [string, string] }> = {
   revision: { t: ["Algo tuyo está en revisión", "Something of yours is under review"], s: ["Lo que escribiste pide una licencia, un permiso o una revisión legal: no sale todavía. Ábrelo para ver cómo seguir.", "What you typed needs a license, a permit or a legal review: it is not showing yet. Open it to see what’s next."] },
   permiso: { t: ["Manda tu permiso a verificar", "Send your permit for verification"], s: ["Hasta que esté verificado, lo que lo pide no sale en tu página ni se vende.", "Until it is verified, what needs it does not show on your page or get sold."] },
+  especialidad: { t: ["Escoge la especialidad de lo que escribiste", "Pick the specialty of what you typed"], s: ["Una de tus especialidades pide permiso: cada servicio dice de cuál es antes de salir en tu página.", "One of your specialties needs a permit: each service says which one it belongs to before it shows on your page."] },
   precio: { t: ["Pon el precio a tus servicios", "Set the price of your services"], s: ["Sin precio no salen en tu página ni se reservan.", "Without a price they do not show on your page or get booked."] },
   h24: { t: ["Atiende las 24 horas", "Be open 24 hours"], s: ["Las urgencias llegan a quien atiende las 24 horas.", "Emergencies go to shops open 24 hours."] },
   pro: { t: ["Sigue con Pro", "Stay on Pro"], s: ["Las urgencias llegan a los talleres Pro.", "Emergencies go to Pro shops."] },
