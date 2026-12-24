@@ -1096,6 +1096,38 @@ El detalle de cada categoría está en su informe. Aquí solo va si pasa su cier
 | Autos | No | AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88 (43 y 60, arregladas sin servir) | 39 | 35 | `revision-autos.md`, `claude/carril-transporte` d14a3c373 |
 | Hogar | No | HGR-3 y siete que van en privado | 26 | 17 | `revision-hogar.md`, `claude/carril-iglesias-noche` 950b19de6 |
 
+### Lo que frena, uno por uno
+
+Una categoría no pasa hasta que todos los suyos digan «Sí» en la última columna. «Sí» quiere decir que esta revisión lo repitió en pantalla sobre la versión arreglada.
+
+| Fallo | Qué es | Dueño | Commit | Subida | Visto arreglado |
+|---|---|---|---|---|---|
+| COM-19 | Un precio con coma se guarda por cien | Super Admin | — | Paquete 6 | No |
+| COM-20 | Pedido sin contestar: al cliente no se le avisa | Comida 2 | a3c8d753e | Paquete 5b | No |
+| BEL-1 | El recordatorio dice «mañana» para una cita de hoy | Servicios | — | — | No |
+| BEL-2 | La cita sale con otra persona | Servicios | — | — | No |
+| BEL-3 | Al cambiar la hora se pierden la persona y la nota | Servicios | — | — | No |
+| BEL-4 | A domicilio, la cita no pide la dirección | Servicios | — | — | No |
+| BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | — | — | No |
+| BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | — | — | No |
+| BEL-7 | El alta con la categoría apagada pierde los servicios | Por confirmar: Servicios o Alta | — | — | No |
+| HGR-3 | La visita sin cargo aceptada no se puede reservar | Auto y Hogar; en planes, Hogar 2 | — | — | No |
+| HGR-1, 2, 34, 35, 36, 37 y 41 | Dinero, en privado | Repartidos por la coordinación | — | — | No |
+| AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | — | — | No |
+| AUT-2 | Depósito «25.00» guardado como $250 | Super Admin | — | — | No |
+| AUT-3 | El botón principal rechaza todo el estimado | Por confirmar | — | — | No |
+| AUT-33 | «No se ha cobrado nada» con el depósito cobrado | Por confirmar | — | — | No |
+| AUT-34 | Tras «No había nadie», textos de una visita hecha | Por confirmar | — | — | No |
+| AUT-42 | Los $95 del diagnóstico no se cobran nunca | Por confirmar | — | — | No |
+| AUT-43 | Promete retener un depósito sin Cobros activados | Auto y Hogar | a036d0923 | Paquete 5b | No |
+| AUT-48 | El concesionario debe llamar y no tiene el teléfono | Transporte | — | — | No |
+| AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Transporte | — | — | No |
+| AUT-50 | Un GAP de $495 dice «Gratis» | Transporte | — | — | No |
+| AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | — | No |
+| AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | — | — | No |
+| AUT-62 | Taller a domicilio sin punto en el mapa | Transporte | — | — | No |
+| AUT-88 | El equipo no puede devolver una cita cobrada sin depósito | Iglesias y Noche | — | — | No |
+
 **Belleza, revisada sobre `595a70022`** (`claude/carril-servicios`), no sobre `f0e929c0c`. No se probó: la cola de licencias de Belleza, encender la categoría desde el Super Admin, el alta de una silla rentada desde cero, el tope de 10 citas de Free en pantalla, el archivo del calendario, aparatos reales y cambiar de idioma a mitad de una reserva.
 
 **Hogar, revisada sobre `main` f0e929c0c**; los planes, la garantía y Mi casa, sobre `claude/carril-hogar2` e0a5e9493. HOG-6 y HOG-7 siguen igual. HOG-5 cambió: la visita pagada ya no se deja cancelar, pero tampoco pasar al mes siguiente. No se probó: licencias de punta a punta, Hogar encendida, trabajo por etapas, renta de herramienta, varios casos de planes, los filtros, el Super Admin en inglés, ni Stripe, SMS y correo reales. HGR-20 y HGR-33 solo se leyeron en el código.
