@@ -98,7 +98,7 @@ const partes = async (mid) => (await q1(`select array_to_string(array(select unn
     ok(dos.every((x) => x.ok) && ['msg,ord', 'cat'].includes(fin) && cad[0].partes.join() === fin && cad[0].antes.join() === cad[1].partes.join(), 'dos cambios a la vez van uno detrás del otro, sin pisarse', { dos, fin, cad });
 
     // JT · «Profesional» espera donde el cliente es reservado; el resto de puestos sí
-    for (const [cat, subs] of [['NEG-SALUD', '{}'], ['NEG-NINOS', '{}'], ['NEG-PRO', '{NEG-PRO-01}'], ['NEG-PRO', '{NEG-PRO-07}'], ['NEG-PRO', '{}']]) {
+    for (const [cat, subs] of [['NEG-SALUD', '{}'], ['NEG-NINOS', '{}'], ['NEG-PRO', '{NEG-PRO-01}'], ['NEG-PRO', '{NEG-PRO-07}'], ['NEG-PRO', '{NEG-PRO-61}'], ['NEG-PRO', '{}']]) {
       await q1(`update businesses set category_id = $2, subcategory_ids = $3::text[] where id = $1 returning id`, [N, cat, subs]); await da('duena', estela, []);
       r = await da('duena', estela, ['ord']); ok(!r.ok && /Todavía no/.test(r.mensaje.es) && (await partes(estela)) === '', `${cat} ${subs}: Profesional todavía no se da`, r);
       r = await da('duena', estela, ['ord', 'dlv', 'evt']); ok(!r.ok && (await partes(estela)) === '', 'ni sumándole Entrega o Eventos', r);
@@ -110,6 +110,7 @@ const partes = async (mid) => (await q1(`select array_to_string(array(select unn
     // Invitada en Belleza, acepta cuando el negocio ya es de Doctores: entra al equipo, sin partes
     await q1(`update businesses set category_id = 'NEG-BELL', subcategory_ids = '{}' where id = $1 returning id`, [N]); r = await da('duena', estela, ['ord']); ok(r.ok, 'en Belleza sí se da', r);
     i = await invita('duena', await nueva('cambia'), ['ord']); await q1(`update businesses set category_id = 'NEG-SALUD' where id = $1 returning id`, [N]);
+    await P.sesion(u.duena); r = await E.equipoReenviar(N, i.m.id); let en0 = await E.equipoEnlace(N, i.m.id); ok(!r.ok && !en0.ok && !en0.ruta, 'ni se reenvía ni se copia su enlace', [r, en0]);
     r = await EI.aceptarEquipo(u.cambia, i.tel, i.m.code, {}); ok(r.ok && (await partes(i.m.id)) === '', 'la invitación de antes no trae Profesional a un consultorio', r);
     await q1(`update businesses set category_id = 'NEG-BELL' where id = $1 returning id`, [N]);
 

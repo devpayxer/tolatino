@@ -4,7 +4,7 @@ import type { PoolClient } from "pg";
 import { mismoOrigen, normalizarTelefono } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
-import { dichas } from "@/lib/equipo-partes";
+import { dichas, type Parte } from "@/lib/equipo-partes";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { candadoEquipo, partesPedidas, ponerPartes, profesionalEspera, puedeInvitar, puedeTocar, yaEsDelEquipo, type Veredicto } from "@/lib/equipo-permisos";
 import { esSalida, queTiene, resolverLoSuyo, sinDevolver, soltarLoSuyo, type Hecho, type QueTiene, type Salida } from "@/lib/equipo-salida";
@@ -92,6 +92,11 @@ export async function equipoInvitar(id: string, x: { kind: string; name: string;
   return { ok: true, sms: await enviarInvitacion(a, tel, code, role) };
 }
 
+/* Lo que promete una invitación de antes: si ese puesto espera en este negocio, ni se reenvía ni se copia su enlace; se cambia antes lo que puede hacer. */
+async function sinEspera(c: PoolClient, a: Acceso, partes: readonly string[]) {
+  const espera = await profesionalEspera(c, a.negocio.id, partes as Parte[]);
+  if (espera) throw new NoToca(espera);
+}
 export async function equipoReenviar(id: string, mid: string): Promise<ResEq> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
@@ -101,6 +106,7 @@ export async function equipoReenviar(id: string, mid: string): Promise<ResEq> {
   const code = randomBytes(6).toString("base64url");
   const r = await cambio(async (c) => {
     const hoy = exige(await puedeTocar(c, a, m.id, undefined, ["invited"]));
+    await sinEspera(c, a, hoy.partes);
     if (hoy.envios >= 5) throw new NoToca(MUCHOS_SMS);
     await c.query(`update business_members set invite_code = $2, invited_by = $3, invited_at = now(), invite_expires_at = now() + interval '7 days', invite_sends = invite_sends + 1, updated_at = now() where id = $1 and status = 'invited'`, [m.id, code, a.yo.id]);
     await auditar(c, a, "panel.equipo_reenviar", m.id, null);
@@ -117,7 +123,8 @@ export async function equipoEnlace(id: string, mid: string): Promise<ResEq & { r
   const m = await persona(a, mid);
   let ruta: string | null = null;
   const r = await cambio(async (c) => {
-    exige(await puedeTocar(c, a, m?.id ?? "", undefined, ["invited"]));
+    const hoy = exige(await puedeTocar(c, a, m?.id ?? "", undefined, ["invited"]));
+    await sinEspera(c, a, hoy.partes);
     ruta = (await c.query<{ r: string }>(`select '/e/' || invite_code as r from business_members where id = $1 and status = 'invited' and invite_expires_at > now()`, [m!.id])).rows[0]?.r ?? null;
     if (!ruta) throw new NoToca({ es: "Esa invitación ya venció. Reenvíala.", en: "That invite expired. Resend it." });
     await auditar(c, a, "panel.equipo_enlace", m!.id, null);

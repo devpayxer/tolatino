@@ -68,5 +68,6 @@ export function equipoNadieSeSubeSolo({ existsSync, falla, sinComent }) {
   // (7) JT · «Profesional» espera en Doctores, abogados y Niños, al dar partes y al invitar
   if (!u(sinComent("apps/web/lib/equipo-permisos.ts")).includes("const espera = partes ? await profesionalEspera(c, a.negocio.id, partes) : null; return espera ? { ok: false, mensaje: espera } : { ok: true, m };")) falla(G, "apps/web/lib/equipo-permisos.ts", 0, "«Profesional» espera donde el cliente es reservado, al dar partes");
   if (!u(sinComent("apps/web/lib/equipo-permisos.ts")).includes("if (quedan.length && (await profesionalEspera(c, m.negocio, quedan as Parte[]))) { await ponerPartes(c, miembro, [], false); return []; }")) falla(G, "apps/web/lib/equipo-permisos.ts", 0, "«Profesional» espera donde el cliente es reservado, al aceptar");
+  for (const f of ["equipoReenviar", "equipoEnlace"]) if (!accion(f).includes("await sinEspera(c, a, hoy.partes);")) falla(G, A, 0, `«Profesional» espera donde el cliente es reservado, en ${f}`);
   if (!accion("equipoInvitar").includes("const espera = await profesionalEspera(c, a.negocio.id, partes); if (espera) throw new NoToca(espera);")) falla(G, A, 0, "«Profesional» espera donde el cliente es reservado, al invitar");
 }
