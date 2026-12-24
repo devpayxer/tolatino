@@ -57,7 +57,7 @@ const CONFIRMO_TARDE = `(o.status = 'confirmed' and coalesce(o.confirmed_at > ${
 /* Lo que alCancelar necesita del reloj, para el select de una cita: minutos desde que terminó, cuántos se esperan, a qué hora se puede marcar «No llegó» y si la confirmaron tarde (con «bp» =
    booking_policies). */
 export const SALIDA_SQL = `${CONFIRMO_TARDE} as conf_tarde, floor(extract(epoch from now() - ${FIN_SQL}) / 60)::int as fin, case when o.arrive_by is null then ${cfgSql("cita_nollego_min")} else ${cfgSql("em_nollego_min")} end as nl_min,
-       to_char((${FIN_SQL} + make_interval(mins => case when o.arrive_by is null then ${cfgSql("cita_nollego_min")} else ${cfgSql("em_nollego_min")} end)) at time zone c.timezone, 'FMHH12:MI AM') as nl_h, negocio_se_fue(o.business_id) as ido`;
+       to_char((${FIN_SQL} + make_interval(mins => case when o.arrive_by is null then ${cfgSql("cita_nollego_min")} else ${cfgSql("em_nollego_min")} end)) at time zone c.timezone, 'FMHH12:MI AM') as nl_h, (negocio_se_fue(o.business_id) or ${POR_ASIGNAR}) as ido`;
 /* El cliente ya aprobó algo: trabajan o terminaron (el precio fijo se aceptó al reservar), o dijo que sí a una línea del estimado. Un solo sitio: de esto depende que el negocio pueda cancelar
    en la casa y que valga «No había nadie». */
 export const APROBADO_SQL = `(coalesce(o.status_detail, '') in ('work', 'xtra', 'ready') or exists (select 1 from estimate_lines l where l.operation_id = o.id and l.decision = 'ok'))`;
@@ -209,7 +209,7 @@ export type Salida = {
 type ParaSalir = { status: string; detail: string | null; det: Record<string, unknown>; mins_to: number; cxh: number; conf_tarde: boolean; fin: number; nl_min: number; ido: boolean; dep: number; pay: string | null; amount: number | null; refunded: number | null };
 export function alCancelar(o: ParaSalir): Salida {
   const conf = o.status === "confirmed", d = o.detail ?? "", road = conf && d === "road";
-  const razon = !conf ? "solicitud" : o.ido ? "a_tiempo" /* Decisión DE · si el negocio ya no da servicio, todo vuelve */ : bellDom(o.det) && !d && o.fin >= o.nl_min ? "no_llego" : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : conf && (!d || road) && o.det.lic_vencida ? "lic_vencida" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : o.conf_tarde && o.mins_to > 0 ? "confirmo_tarde" : o.det?.pasada === true && o.mins_to > 0 ? "pasada" : "tarde"; // pasada la hora ya no: no presentarse sigue costando lo mismo
+  const razon = !conf ? "solicitud" : o.ido ? "a_tiempo" /* Decisión DE · si el negocio ya no da servicio, o quien la llevaba se fue y sigue por asignar (E-4), todo vuelve */ : bellDom(o.det) && !d && o.fin >= o.nl_min ? "no_llego" : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : conf && (!d || road) && o.det.lic_vencida ? "lic_vencida" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : o.conf_tarde && o.mins_to > 0 ? "confirmo_tarde" : o.det?.pasada === true && o.mins_to > 0 ? "pasada" : "tarde"; // pasada la hora ya no: no presentarse sigue costando lo mismo
   const cobrado = o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
   const pierde = (razon === "tarde" || razon === "camino") && o.dep > 0 && cobrado > 0;
   // Profesionales: pasada la hora ya no se cancela; la oficina marca qué pasó, y si no atendió, está la Ayuda.

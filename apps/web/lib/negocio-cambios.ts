@@ -102,7 +102,8 @@ export async function ponerDueno(c: PoolClient, bid: string, uid: string, razon:
     `select coalesce(nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), ''), 'Dueño') as nombre, phone from users where id = $1`, [uid])).rows[0]!;
   await c.query(`update business_members set status = 'removed', removed_reason = $3, removed_at = now(), panel_access = '{}', updated_at = now()
                   where business_id = $1 and kind = 'owner' and status = 'active' and user_id is distinct from $2`, [bid, uid, razon]);
-  const ya = (await c.query(`update business_members set kind = 'owner', panel_access = '{all}', panel_off_at = null, panel_off_by = null, panel_off_reason = null, updated_at = now() where business_id = $1 and user_id = $2 and status = 'active'`, [bid, uid])).rowCount;
+  const ya = (await c.query(`update business_members set kind = 'owner', panel_access = '{all}', leaving = null, panel_off_at = null, panel_off_by = null, panel_off_reason = null, updated_at = now() where business_id = $1 and user_id = $2 and status = 'active'`, [bid, uid])).rowCount;
+  // `leaving` fuera: si estaba saliendo del equipo y ahora es quien es dueño, ya no sale (sin esto quedaba sin panel, y la baja se la llevaba al decidir su última cita).
   // La fila que esperaba a su mismo teléfono se vuelve la suya; las demás invitaciones sin aceptar (equipo y puerta) vencen.
   const suya = ya || !u.phone ? 0 : (await c.query(
     `update business_members set user_id = $2, kind = 'owner', panel_access = '{all}', status = 'active', invite_code = null, invite_expires_at = null, accepted_at = now(), panel_off_at = null, panel_off_by = null, panel_off_reason = null, updated_at = now()

@@ -111,20 +111,21 @@ export async function soltarLoSuyo(negocio: string, miembro: string, actor: stri
 export async function empezarSalida(c: PoolClient, miembro: string, yo: string): Promise<void> {
   await c.query(`update business_members set takes_bookings = false, panel_access = '{}', leaving = jsonb_build_object('at', now(), 'by', $2::text), updated_at = now() where id = $1::uuid and status = 'active'`, [miembro, yo]);
 }
-/* Le queda una cita viva: por delante, empezada o sin marcar. La que espera respuesta a otra hora también: al aceptarla se vuelve a mirar a la persona. Y una devolución suya que todavía no sale (E-4).
+/* Le queda una cita viva: por delante, empezada o sin marcar. La que espera respuesta a otra hora también: al aceptarla se vuelve a mirar a la persona. Y una devolución suya que todavía no sale (E-4): la anotada al quitarla o la que se debe por una cita suya ya cancelada (refund_dues).
    La cuenta la base (citas_vivas_de, 1245), y es la misma que el panel enseña en «Saliendo»: si saliera con una sin marcar, esa quedaría por asignar y se le devolvería al cliente un trabajo hecho. */
 const LE_QUEDA = `(exists (select 1 from citas_vivas_de(m.id))
-  or exists (select 1 from cita_relevos z where z.de_member = m.id and z.devolver and z.devuelta_at is null))`;
+  or exists (select 1 from cita_relevos z where z.de_member = m.id and z.devolver and z.devuelta_at is null)
+  or exists (select 1 from refund_dues d join operations o on o.id = d.operation_id where o.member_id = m.id and d.status <> 'done'))`;
 export async function terminarSalidas(negocio: string): Promise<number> {
   await cerrarDevueltas();
-  const L = (await db().query<{ id: string }>(`select m.id::text from business_members m where m.business_id = $1 and m.leaving is not null and m.status = 'active' and not ${LE_QUEDA}`, [negocio])).rows;
+  const L = (await db().query<{ id: string }>(`select m.id::text from business_members m where m.business_id = $1 and m.kind <> 'owner' and m.leaving is not null and m.status = 'active' and not ${LE_QUEDA}`, [negocio])).rows;
   let n = 0;
   for (const m of L) {
     const ok = await tx(async (c) => {
       await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
       await ponerAcceso(c, { negocio });
       await c.query(`select 1 from businesses where id = $1 for no key update`, [negocio]);
-      const r = await c.query(`update business_members m set status = 'removed', removed_reason = 'owner', removed_at = now(), show_on_page = false, leaving = null, updated_at = now() where m.id = $1::uuid and m.leaving is not null and m.status = 'active' and not ${LE_QUEDA}`, [m.id]);
+      const r = await c.query(`update business_members m set status = 'removed', removed_reason = 'owner', removed_at = now(), show_on_page = false, leaving = null, updated_at = now() where m.id = $1::uuid and m.kind <> 'owner' and m.leaving is not null and m.status = 'active' and not ${LE_QUEDA}`, [m.id]);
       if (!r.rowCount) return false;
       // Su licencia se va con la persona (nada se borra: queda retirada) y los filtros dejan de contarla.
       await c.query(`update licenses set status = 'withdrawn', updated_at = now() where member_id = $1 and status <> 'withdrawn'`, [m.id]);

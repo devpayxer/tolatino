@@ -39,6 +39,13 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     const TS = P.accion('lib/equipo-salida').terminarSalidas; await q1(`update operations set status = 'cancelled' where number = $1 returning id`, [l1]); await TS(N);
     ok((await luz()).st === 'active', 'con un trabajo empezado todavía no sale: no quedaría nadie a quien preguntarle');
     await q1(`update operations set status_detail = 'done', status = 'completed' where number = $1 returning id`, [l2]); await TS(N); z = await luz(); ok(z.st === 'removed' && !z.sale, 'cerrada la última, sale del equipo', z);
+    // 1c · Si quien está saliendo pasa a ser dueño, ya no sale, y la baja a medias no se la lleva
+    const V2 = (await P.negocio('NEG-BELL', u.duena, 'Salón Cambia')).id, e2 = await P.equipoCon(V2, u.estela, ['ord'], 'Estela');
+    const e2c = `C-${crypto.randomInt(1e8, 1e9)}`; await q1(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, pay_mode, details, scheduled_at, duration_min, client_key) values ($1, 'appointment', 'hzl', $2, $3, $4::uuid, 'confirmed', 'app', '{"svc":{"es":"Corte","en":"Cut"}}'::jsonb, now() + interval '3 days', 30, gen_random_uuid()) returning id`, [e2c, V2, u.c1, e2]);
+    r = await E.equipoQuitar(V2, e2); ok(r.ok && r.saliendo, 'Estela queda saliendo del otro negocio', r);
+    { const c = await db.connect(); try { await c.query('begin'); await c.query(`select 1 from businesses where id = $1 for update`, [V2]); await P.accion('lib/negocio-cambios').ponerDueno(c, V2, u.estela, 'transfer', null); await c.query('commit'); } catch (x) { await c.query('rollback'); throw x; } finally { c.release(); } }
+    await q1(`update operations set status = 'cancelled' where number = $1 returning id`, [e2c]); await TS(V2);
+    z = await q1(`select m.status as st, m.leaving is not null as sale, exists (select 1 from equipo_hoy e where e.member_id = m.id and e.kind = 'owner') as hoy from business_members m where id = $1::uuid`, [e2]); ok(z.st === 'active' && !z.sale && z.hoy, 'ya es la dueña: tiene su panel y no la saca la baja a medias', z);
     // 2 · Pasarlas
     r = await E.equipoQuitar(N, m.meche, { que: 'pasar', a: m.ana }); ok(r.ok && r.hecho.pasadas === 3 && (await act('meche')) === 'removed', 'pasárselas a Ana y quitar a Meche', r);
     let x = [await de(a1), await de(a2), await de(a3)]; ok(x.every((z) => z.mid === m.ana), 'las tres son de Ana', x);
@@ -122,6 +129,17 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     r = await E.equipoQuitar(N, m.ana); ok(r.ok && r.saliendo && (await act('ana')) === 'active', 'sin elegir queda saliendo: pierde el acceso y espera a que la devolución salga', r);
     await q1(`update payments set status = 'refunded', refunded_cents = amount_cents where operation_id = (select id from operations where number = $1) returning id`, [f1]);
     await TS(N); ok((await act('ana')) === 'removed', 'al volver el dinero, sí');
+    // 10c2 · Quien cancela tarde una cita por asignar no pierde el depósito: quien la llevaba se fue
+    await pon('luz', ['ord']); const k1 = await cita(m.luz), k2 = await cita(m.luz); await pago(k1); await pago(k2); await hace2(k1, -1); await hace2(k2, -1);
+    await como('duena'); await q1(`update operations set member_id = null where number = $1 returning id`, [k1]); await q1(`insert into cita_relevos (operation_id, business_id, city_id, de_member, causa) select id, business_id, city_id, $2::uuid, 'soltada' from operations where number = $1 returning id`, [k1, m.luz]);
+    const cx = P.accion('lib/citas-flujo').citaCliente, vuelto = async (n) => (await q1(`select p.refunded_cents as d from payments p join operations o on o.id = p.operation_id where o.number = $1`, [n])).d;
+    r = await cx(u.c1, k1, 'cancelar', undefined, 'user', 0); ok(r.ok && (await vuelto(k1)) === 1000, 'por asignar y a una hora: cancelar devuelve todo', r);
+    r = await cx(u.c1, k2, 'cancelar', undefined, 'user', 1000); ok(r.ok && (await vuelto(k2)) === 0, 'con quien la atiende, a una hora, sigue la regla de siempre', r);
+    // 10c3 · Una cita suya ya cancelada cuya devolución se debe: queda saliendo hasta que el dinero salga
+    const k3 = await cita(m.luz); await pago(k3, false); r = await E.equipoQuitar(N, m.luz); ok(r.ok && r.saliendo, 'Luz queda saliendo', r);
+    r = await P.accion('lib/citas-negocio').cancelarCitaNegocio(N, k3, 'No podemos', u.duena, true); await TS(N); ok((await de(k3)).st === 'cancelled' && (await act('luz')) === 'active', 'cancelada su última cita con la devolución rechazada, todavía no sale', r);
+    await q1(`update refund_dues set status = 'done', done_at = now() where operation_id = (select id from operations where number = $1) returning id`, [k3]); await q1(`update payments set status = 'refunded', refunded_cents = amount_cents where operation_id = (select id from operations where number = $1) returning id`, [k3]);
+    await TS(N); ok((await act('luz')) === 'removed', 'cuando el dinero sale, sale ella también');
     // 10d · El archivo de sus datos no trae los avisos del negocio que ya no puede ver
     await q1(`insert into notifications (user_id, tpl, title, body, ref_kind, ref_id, member_id) select $1::uuid, 'biz_cita', '{"es":"x","en":"x"}', '{"es":"Rosa pidió","en":"Rosa"}', 'business', $2, $3::uuid returning id`, [u.ana, N, m.ana]).catch((e) => ok(false, 'sembrar el aviso', String(e.message)));
     const Q = (await P.accion('lib/datos/exportar').datosDeCuenta(u.ana)).find((z) => z.tabla === 'notifications'), fila = await db.query(Q.sql, Q.args); ok(!fila.rows.some((z) => z.member_id === m.ana), 'su archivo de datos no trae avisos de un negocio donde ya no está');
