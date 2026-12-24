@@ -23,7 +23,7 @@ Audiencia: vecino. Tema: negocios._
 | El negocio no tiene la tarjeta | No ha dicho nada de su garantía ni de su seguro. Pregúntale antes de reservar. |
 | El negocio cambia su garantía después de que reservaste | Tu cita se queda con la que tenía el día que la pediste. |
 | Vence la licencia del negocio y ya tenías cita | Te avisamos. Tu cita sigue en pie. Si prefieres cancelarla antes de que empiece el trabajo, no te cuesta nada y tu depósito vuelve completo. Si el negocio renueva y To'Latino lo confirma, te avisamos y tu cita sigue igual. |
-| Tocas **Avisar a To'Latino** | Se abre un caso con prioridad y ves su número. Una persona del equipo lo revisa. |
+| Tocas **Avisar a To'Latino** | Se abre un caso con prioridad y ves su número. Suena en el teléfono de una persona del equipo, también de noche. |
 | Tocas dos veces | Es el mismo caso, no se abre otro. |
 | No ves el botón | Sale cuando el profesional va en camino o cerca de la hora de la cita, y hasta 24 horas después. |
 
@@ -41,6 +41,6 @@ business has not said anything: ask before you book. Your booking keeps the warr
 expires after you booked, we tell you: your booking still stands, and you can cancel before the work starts at no cost, with your full deposit back. If they renew it and
 To'Latino confirms it, we tell you and nothing changes.
 **I don't feel safe:** from the time the professional is on the way, or close to the appointment time, and until 24 hours after, your booking shows this button. First you see
-**Call 911**; below it, **Tell To'Latino**, which opens a priority case with one tap and nothing to write. Tapping twice does not open a second case. We do not tell the other
+**Call 911**; below it, **Tell To'Latino**, which opens a priority case with one tap and nothing to write, and rings a team member's phone, at night too. Tapping twice does not open a second case. We do not tell the other
 person and it does not show in their dashboard. To'Latino does not send the police: if there is danger, leave if you can and call 911. The person who comes to your home has the
 same button. After 24 hours, write to us in **My account › Help**.

@@ -518,7 +518,8 @@ insert into data_map (tabla, columna, rol, accion, set_sql, pendiente_sql, donde
   ('business_declarations', 'declared_by', 'persona', 'guardar', null, null, null, '{"es":"Es del negocio (su historial y sus cifras), sin tus datos.","en":"It belongs to the business (its history and numbers), without your data."}'::jsonb, null, 'no', null, false, 5140, null),
   ('business_declarations', 'removed_by', 'equipo', 'guardar', null, null, null, '{"es":"Lo hizo una persona del equipo de To''Latino.","en":"Done by a person on the To''Latino team."}'::jsonb, null, 'no', null, false, 5150, null),
   ('work_warranties', 'updated_by', 'persona', 'guardar', null, null, null, '{"es":"Es del negocio (su historial y sus cifras), sin tus datos.","en":"It belongs to the business (its history and numbers), without your data."}'::jsonb, null, 'no', null, false, 5160, null),
-  ('safety_reports', 'user_id', 'persona', 'guardar', null, null, null, '{"es":"Seguridad: sanciones, bloqueos y abuso.","en":"Safety: sanctions, blocks and abuse."}'::jsonb, null, 'no', null, false, 5170, null)
+  ('staff_duty', 'user_id', 'persona', 'guardar', null, null, null, '{"es":"Seguridad: sanciones, bloqueos y abuso.","en":"Safety: sanctions, blocks and abuse."}'::jsonb, null, 'no', null, false, 5170, null),
+  ('safety_reports', 'user_id', 'persona', 'guardar', null, null, null, '{"es":"Seguridad: sanciones, bloqueos y abuso.","en":"Safety: sanctions, blocks and abuse."}'::jsonb, null, 'no', null, false, 5180, null)
 on conflict (tabla, columna) do update set rol = excluded.rol, accion = excluded.accion, set_sql = excluded.set_sql, pendiente_sql = excluded.pendiente_sql, donde_sql = excluded.donde_sql,
   porque = excluded.porque, exporta = excluded.exporta, fusion = excluded.fusion, fn = excluded.fn, derivados = excluded.derivados, orden = excluded.orden,
   por_sql = excluded.por_sql;
@@ -1040,6 +1041,7 @@ delete from data_map d where not exists (select 1 from (values
   ('business_declarations', 'declared_by'),
   ('business_declarations', 'removed_by'),
   ('work_warranties', 'updated_by'),
+  ('staff_duty', 'user_id'),
   ('safety_reports', 'user_id')
 ) v (tabla, columna) where v.tabla = d.tabla and v.columna = d.columna);
 commit;

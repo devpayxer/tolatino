@@ -44,5 +44,7 @@ export async function reportarSeguridad(yo: string, numero: string): Promise<{ o
   await txAcceso({ usuario: yo }, (c) => c.query(
     `insert into safety_reports (operation_id, user_id, city_id, side, support_case_id) select $1::bigint, $2::uuid, $3, $4, s.id from support_cases s where s.number = $5 and s.user_id = $2::uuid on conflict (operation_id, user_id) do nothing`,
     [o.id, yo, o.ciudad, o.lado, r.numero]));
+  // Suena ya en el teléfono de guardia. Si falla, el caso está abierto y el barrido llama en menos de un minuto: a quien pide ayuda nunca le sale un error por esto.
+  await import("./guardia").then((g) => g.llamarGuardia(r.numero!)).catch((e) => console.error(`[guardia] ${r.numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   return { ok: true, caso: r.numero };
 }

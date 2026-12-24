@@ -430,6 +430,7 @@
     "delivery_location_signals": { "reglas": [ { "col": "rider_user_id", "accion": "guardar", "porque": "auditoria", "fusion": "no" } ] },
     "business_declarations": { "equipo": ["removed_by"], "reglas": [ { "col": "declared_by", "accion": "guardar", "porque": "negocio", "fusion": "no" } ] },
     "work_warranties": { "reglas": [ { "col": "updated_by", "accion": "guardar", "porque": "negocio", "fusion": "no" } ] },
+    "staff_duty": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "safety_reports": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] }
   },
   "internas": {
