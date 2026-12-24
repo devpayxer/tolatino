@@ -22,6 +22,11 @@ de caso, A-number, documentos ni estatus migratorio.
   Detalles en la app.» Nunca dicen el consultorio, el servicio ni el motivo. Dentro de la app (con tu cuenta) ves todo.
 - **Profesionales:** el aviso puede decir el nombre de la oficina, nunca el trámite.
 
+## Si alguien más usa tu teléfono
+- En **Mi cuenta › Ajustes › Privacidad** enciende **Ocultar lo de Doctores en Mi cuenta**. La portada de Mi cuenta deja de enseñar tus citas, pedidos, eventos y mensajes con consultorios. Una entrevista de trabajo con uno sí sale.
+- Nada se borra: todo sigue en **Reservas**, **Pedidos**, **Boletos** y **Mensajes**. Quien abra esas pantallas sí los ve.
+- Si algo espera tu respuesta, la portada lo dice sin decir de quién.
+
 ## Qué nunca pasa
 - Tu nota y tu motivo no salen en búsquedas, analítica, exportaciones ni en El Compa. Tu seguro tampoco sale en búsquedas, en El Compa ni en el archivo que exporta un negocio. Sí viene en tu archivo de «Descargar mis datos» y en el que arma el equipo de To'Latino cuando atiende un pedido de tus datos.
 - Nadie del equipo de To'Latino ve tu nota o tus fotos sin abrir un caso de Ayuda, y eso queda registrado.
@@ -48,6 +53,11 @@ A-numbers, documents or immigration status.
 - **Doctors:** text messages, push and emails are neutral: «Your Thursday 3:40 PM appointment is confirmed. Details in the app.» They never name the
   office, the service or the reason. Inside the app (with your account) you see everything.
 - **Professionals:** the notice may state the office's name, never the case.
+
+### If someone else uses your phone
+- In **My account › Settings › Privacy** turn on **Hide Doctors items in My account**. The front page of My account stops showing your visits, orders, events and messages with health offices. A job interview with one still shows.
+- Nothing is deleted: everything stays in **Bookings**, **Orders**, **Tickets** and **Messages**. Anyone who opens those screens does see them.
+- If something needs your reply, the front page says so without saying who it is from.
 
 ### What never happens
 - Your note and your reason don't appear in searches, analytics, exports or in El Compa. Your insurance doesn't appear in searches, in El Compa or in the file a business exports either. It does come in your «Download my data» file and in the one the To'Latino team prepares when it handles a request for your data.

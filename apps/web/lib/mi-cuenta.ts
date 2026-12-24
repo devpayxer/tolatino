@@ -85,6 +85,9 @@ export type MisReservas = Awaited<ReturnType<typeof misReservas>>;
 /* 6j · «Tu semana» también con tus boletos (por fecha, cuántos tienes), tus RSVP y tu evento privado confirmado. `ten` = el nombre del evento
    en inglés (el de lo demás es el del negocio). */
 export type Agenda = { kind: "ped" | "mesa" | "cita" | "iv" | "bol" | "rsvp" | "evp"; at: string; tz: string; dia: number; t: string; ten: string | null; biz: string; st: string; href: string; extra: number };
+/* 24 dic (Doctores · DO-3) · «Ocultar lo de Doctores en Mi cuenta» (Privacidad; users.health_hidden): la portada no enseña sus citas, pedidos, eventos ni mensajes con consultorios (una entrevista de trabajo sí: no es salud). Lo decide la base: el nombre ni sale de aquí. Lo que espera
+   una respuesta sale sin nombre («salc», «salm») y lleva a Reservas o a Mensajes. */
+const OCULTO = `(b.category_id = 'NEG-SALUD' and (select health_hidden from users where id = $1))`;
 export async function resumen(userId: string) {
   await Promise.all([vencer({ userId }), vencerMesas({ userId }), vencerCitas({ userId })]);
   const q = db();
@@ -94,19 +97,19 @@ export async function resumen(userId: string) {
     q.query<Agenda>(
       `(select 'ped' as kind, case when e.fecha is null then ${ISO("o.sent_at")} else ${ISO("o.scheduled_at")} end as at, c.timezone as tz, coalesce(e.fecha - (now() at time zone c.timezone)::date, 0)::int as dia, b.name as t, null::text as ten, o.business_id as biz, ${EST_PED} as st, case o.kind when 'market_order' then '/mercado/' when 'hold' then '/apartado/' else '/pedido/' end || o.number as href, 0 as extra
           from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id left join operation_encargos e on e.operation_id = o.id
-         where o.user_id = $1 and (o.kind in ('order', 'market_order') or o.kind = 'hold' and e.fecha is not null) and o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up')
+         where o.user_id = $1 and not ${OCULTO} and (o.kind in ('order', 'market_order') or o.kind = 'hold' and e.fecha is not null) and o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up')
            and (e.fecha is null or e.fecha < (now() at time zone c.timezone)::date + 8) order by o.id desc limit 3)
        union all
        (select 'mesa', ${ISO("o.scheduled_at")}, c.timezone, ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int, b.name, null, o.business_id, ${EST_MESA},
                '/reserva/' || o.number, o.party_size
           from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
-         where o.user_id = $1 and o.kind = 'table' and ${UP_MESA} and o.scheduled_at < now() + interval '8 days' order by o.scheduled_at limit 6)
+         where o.user_id = $1 and not ${OCULTO} and o.kind = 'table' and ${UP_MESA} and o.scheduled_at < now() + interval '8 days' order by o.scheduled_at limit 6)
        union all
        (select 'cita', ${ISO("o.scheduled_at")}, c.timezone, ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int,
                concat_ws(' · ', b.name, o.details->'svc'->>'es'), concat_ws(' · ', b.name, coalesce(nullif(o.details->'svc'->>'en', ''), o.details->'svc'->>'es')), o.business_id, ${EST_MESA},
                '/cita/' || o.number, (o.status = 'pending' and coalesce(o.status_detail, '') = 'seg')::int
           from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
-         where o.user_id = $1 and o.kind = 'appointment' and ${UP_MESA} and o.scheduled_at < now() + interval '8 days' order by o.scheduled_at limit 6)
+         where o.user_id = $1 and not ${OCULTO} and o.kind = 'appointment' and ${UP_MESA} and o.scheduled_at < now() + interval '8 days' order by o.scheduled_at limit 6)
        union all
        (select 'iv', ${ISO("a.interview_at")}, c.timezone, ((a.interview_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int, b.name, null, a.business_id,
                case when a.interview_confirmed then 'ok' else 'pend' end, '/solicitud/' || a.number, 0
@@ -114,22 +117,26 @@ export async function resumen(userId: string) {
          where a.user_id = $1 and a.status = 'interview' and a.interview_at > now() and a.interview_at < now() + interval '8 days' order by a.interview_at limit 3)
        union all
        (select 'bol', ${ISO("d.starts_at")}, c.timezone, (d.local_date - (now() at time zone c.timezone)::date)::int, e.title->>'es', nullif(e.title->>'en', ''), e.business_id, 'ok', '/cuenta/boletos', count(*)::int
-          from tickets t join event_dates d on d.id = t.event_date_id join events e on e.id = t.event_id join cities c on c.id = d.city_id
-         where t.holder_user_id = $1 and t.status = 'valid' and d.status = 'scheduled' and d.ends_at > now() and d.starts_at < now() + interval '8 days'
+          from tickets t join event_dates d on d.id = t.event_date_id join events e on e.id = t.event_id join businesses b on b.id = e.business_id join cities c on c.id = d.city_id
+         where t.holder_user_id = $1 and not ${OCULTO} and t.status = 'valid' and d.status = 'scheduled' and d.ends_at > now() and d.starts_at < now() + interval '8 days'
          group by d.id, d.starts_at, c.timezone, d.local_date, e.title, e.business_id order by d.starts_at limit 4)
        union all
        (select 'rsvp', ${ISO("d.starts_at")}, c.timezone, (d.local_date - (now() at time zone c.timezone)::date)::int, e.title->>'es', nullif(e.title->>'en', ''), e.business_id, 'ok', '/eventos/' || e.slug || '?fecha=' || d.id, r.party::int
-          from rsvps r join event_dates d on d.id = r.event_date_id join events e on e.id = r.event_id join cities c on c.id = d.city_id
-         where r.user_id = $1 and r.status = 'going' and d.status = 'scheduled' and d.ends_at > now() and d.starts_at < now() + interval '8 days' order by d.starts_at limit 3)
+          from rsvps r join event_dates d on d.id = r.event_date_id join events e on e.id = r.event_id join businesses b on b.id = e.business_id join cities c on c.id = d.city_id
+         where r.user_id = $1 and not ${OCULTO} and r.status = 'going' and d.status = 'scheduled' and d.ends_at > now() and d.starts_at < now() + interval '8 days' order by d.starts_at limit 3)
        union all
        (select 'evp', ${ISO("o.scheduled_at")}, c.timezone, ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int, b.name, null, o.business_id, 'ok', '/privado/' || o.number, o.party_size
           from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
-         where o.user_id = $1 and o.kind = 'private_event' and o.status = 'confirmed' and o.scheduled_at > now() and o.scheduled_at < now() + interval '8 days' order by o.scheduled_at limit 2)`, [userId]),
+         where o.user_id = $1 and not ${OCULTO} and o.kind = 'private_event' and o.status = 'confirmed' and o.scheduled_at > now() and o.scheduled_at < now() + interval '8 days' order by o.scheduled_at limit 2)`, [userId]),
     // Pendiente de ti: respuestas que esperan a la persona y reseñas por escribir (lo terminado en 14 días, sin reseña).
     // Seguridad · S-02 · chat_threads tiene RLS: la persona, lo suyo.
-    qAcceso<{ kind: "alt" | "iv" | "esp" | "rev" | "msg"; t: string; biz: string; href: string; at: string; tz: string; extra: string | null }>({ usuario: userId },
+    qAcceso<{ kind: "alt" | "iv" | "esp" | "rev" | "msg" | "salc" | "salm"; t: string; biz: string; href: string; at: string; tz: string; extra: string | null }>({ usuario: userId },
       `(select 'alt' as kind, b.name as t, o.business_id as biz, case o.kind when 'appointment' then '/cita/' else '/reserva/' end || o.number as href, ${ISO("o.scheduled_at")} as at, c.timezone as tz, case when o.status = 'pending' then 'seg' end as extra
-          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and o.kind in ('table', 'appointment') and (o.status = 'change_proposed' or o.kind = 'appointment' and o.status = 'pending' and o.status_detail = 'seg') order by o.scheduled_at limit 3)
+          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and not ${OCULTO} and o.kind in ('table', 'appointment') and (o.status = 'change_proposed' or o.kind = 'appointment' and o.status = 'pending' and o.status_detail = 'seg') order by o.scheduled_at limit 3)
+       union all
+       (select 'salc', '', '', '/cuenta/citas', '', '', null from operations o join businesses b on b.id = o.business_id where o.user_id = $1 and ${OCULTO} and o.kind = 'appointment' and (o.status = 'change_proposed' or o.status = 'pending' and o.status_detail = 'seg') limit 1)
+       union all
+       (select 'salm', '', '', '/cuenta/mensajes', '', '', null from chat_threads t join businesses b on b.id = t.business_id where t.user_id = $1 and ${OCULTO} and t.user_unread > 0 limit 1)
        union all
        (select 'iv', b.name, a.business_id, '/solicitud/' || a.number, ${ISO("a.interview_at")}, c.timezone, j.title->>'es'
           from job_applications a join businesses b on b.id = a.business_id join cities c on c.id = a.city_id join job_postings j on j.id = a.job_id
@@ -137,14 +144,14 @@ export async function resumen(userId: string) {
        union all
        (select 'msg', b.name, t.business_id, '/cuenta/mensajes/' || t.business_id, ${ISO("t.last_at")}, c.timezone,
               case when t.last_from <> 'system' then t.last_text when (select lang from users where id = $1) = 'en' then split_part(t.last_text, ' · ', 2) else split_part(t.last_text, ' · ', 1) end
-          from chat_threads t join businesses b on b.id = t.business_id join cities c on c.id = b.city_id where t.user_id = $1 and t.user_unread > 0 order by t.last_at desc limit 3)
+          from chat_threads t join businesses b on b.id = t.business_id join cities c on c.id = b.city_id where t.user_id = $1 and not ${OCULTO} and t.user_unread > 0 order by t.last_at desc limit 3)
        union all
        (select 'esp', b.name, o.business_id, case o.kind when 'appointment' then '/cita/' else '/reserva/' end || o.number, ${ISO("o.scheduled_at")}, c.timezone, case when o.kind = 'table' then o.party_size::text end
-          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and o.kind in ('table', 'appointment') and o.status = 'pending' and coalesce(o.status_detail, '') <> 'seg' order by o.scheduled_at limit 3)
+          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and not ${OCULTO} and o.kind in ('table', 'appointment') and o.status = 'pending' and coalesce(o.status_detail, '') <> 'seg' order by o.scheduled_at limit 3)
        union all
        (select distinct on (o.business_id) 'rev', b.name, o.business_id, case o.kind when 'appointment' then '/cita/' || o.number else '/n/' || o.business_id || '/resena' end, ${ISO("coalesce(o.done_at, o.updated_at)")}, c.timezone, o.kind
           from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
-         where o.user_id = $1 and o.kind in ('order', 'table', 'appointment') and o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow' and coalesce(o.done_at, o.updated_at) > now() - interval '14 days'
+         where o.user_id = $1 and not ${OCULTO} and o.kind in ('order', 'table', 'appointment') and o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow' and coalesce(o.done_at, o.updated_at) > now() - interval '14 days'
            and not exists (select 1 from reviews r where r.business_id = o.business_id and r.user_id = $1 and r.status <> 'removed')
          order by o.business_id, o.id desc limit 3)`, [userId]),
     // Tu apoyo al barrio · este mes (mes de la ciudad de la persona).
@@ -157,7 +164,7 @@ export async function resumen(userId: string) {
               (select count(*)::int from reviews r where r.user_id = $1 and r.status <> 'removed' and r.created_at >= (select d from m)) as resenas
          from operations o join cities c on c.id = o.city_id where o.user_id = $1 and o.kind in ('order', 'table', 'appointment') and (o.sent_at at time zone c.timezone) >= (select d from m)`, [userId]),
     // Tarjeta de vecino y accesos.
-    q.query<{ resenas: number; guardados: number; sigues: number; curso: number; proximas: number; solicitudes: number; cotizadas: number; foto: string | null; email: string | null }>(
+    q.query<{ resenas: number; guardados: number; sigues: number; curso: number; proximas: number; solicitudes: number; cotizadas: number; ocultas: boolean; foto: string | null; email: string | null }>(
       `select (select count(*)::int from reviews where user_id = $1 and status <> 'removed') as resenas,
               (select count(*)::int from favorites where user_id = $1) + (select count(*)::int from job_saves where user_id = $1) + (select count(*)::int from post_saves where user_id = $1) + (select count(*)::int from item_saves where user_id = $1 and removed_at is null) as guardados,
               (select count(*)::int from follows where follower_user_id = $1 and ended_at is null) as sigues,
@@ -168,6 +175,10 @@ export async function resumen(userId: string) {
               (select count(*)::int from service_requests r where r.user_id = $1 and r.mode in ('pre', 'em', 'pq', 'pz', 'tr')
                   and (r.status = 'answered' and (coalesce(r.valid_until > now(), false) or (r.respond_by > now() and exists (select 1 from request_targets x where x.request_id = r.id and x.status = 'sent')))
                     or r.status = 'sent' and r.respond_by > now() and exists (select 1 from request_targets x where x.request_id = r.id and (x.answered_at is not null or x.status = 'used')))) as cotizadas,
+              (exists (select 1 from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and ${OCULTO} and (o.kind in ('table', 'appointment', 'private_event') and ${UP_MESA} and o.scheduled_at < now() + interval '8 days'
+                    or o.kind in ('order', 'market_order', 'hold') and o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up')))
+                or exists (select 1 from tickets t join event_dates d on d.id = t.event_date_id join events e on e.id = t.event_id join businesses b on b.id = e.business_id where t.holder_user_id = $1 and ${OCULTO} and t.status = 'valid' and d.status = 'scheduled' and d.ends_at > now() and d.starts_at < now() + interval '8 days')
+                or exists (select 1 from rsvps r join event_dates d on d.id = r.event_date_id join events e on e.id = r.event_id join businesses b on b.id = e.business_id where r.user_id = $1 and ${OCULTO} and r.status = 'going' and d.status = 'scheduled' and d.ends_at > now() and d.starts_at < now() + interval '8 days')) as ocultas,
               (select photo_url from users where id = $1) as foto, (select email::text from users where id = $1) as email`, [userId]),
     // 21 dic (Auto D-3, cambio 23) · «Tu carro en el taller»: las citas de Auto que están en el taller (y la hora «Listo aprox.» si el taller la puso).
     q.query<{ num: string; biz: string; t: string; st: string; eta: string | null; tz: string; dia: number }>(

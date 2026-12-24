@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs --alreves (no se edita a mano). Duraciones del carril «al revés» (s): pruebas/correr.mjs --grupo alreves --parte i/n reparte por tiempo con ellas; guardián dirigidaEnPartes.",
- "fuente": "corrida 51449449836; alrevesSaludVolver, medida en el carril Doctores",
+ "fuente": "corrida 51449449836; alrevesSaludVolver y alrevesSaludOculta, medidas en el carril Doctores",
  "seg": {
   "alreves19caben": 2,
   "alreves5a": 7,
@@ -355,6 +355,7 @@
   "alrevesRls": 431,
   "alrevesRolesBase": 91,
   "alrevesS11": 10,
+  "alrevesSaludOculta": 240,
   "alrevesSaludVolver": 252,
   "alrevesSegundaEtapa": 23,
   "alrevesSeguro": 6,

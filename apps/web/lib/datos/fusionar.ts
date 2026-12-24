@@ -313,6 +313,8 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // → persona_una_vez, con toda la persona en cadena): el seguimiento entre sus cuentas, el de un tercero a dos cuentas suyas y el de dos cuentas suyas a lo
   // mismo (follows.ended_at, un estado), el voto doble a lo de un tercero (cuenta el de la que queda; los puntos del otro se devuelven), el «útil» doble, y la
   // primera recomendación que abrió un voto de la persona; y recalcula las cifras de la Comunidad de cada cuenta de la persona.
+  // 24 dic (Doctores · DO-3) · Si una de las dos ocultaba lo de Doctores, la que queda también: sus citas llegan con ella.
+  await c.query(`update users set health_hidden = true where id = $2::uuid and not health_hidden and exists (select 1 from users x where x.id = $1::uuid and x.health_hidden)`, [o.desde, o.hacia]);
   await c.query(`update users set status = 'merged', merged_into = $2::uuid, phone = null, status_reason = 'Fusionada con otra cuenta' where id = $1::uuid`, [o.desde, o.hacia]);
   // 29 nov (0244) · Ya fusionada: el «útil» de la que se va a reseñas de la que queda deja de contar (reviews_utiles no cuenta las marcas de las
   // fusionadas en la autora, igual que marcarUtil). 29 nov (0246) · Y al revés: el «útil» de la que queda a reseñas de la que se va que se quedaron en la

@@ -65,14 +65,16 @@ const estado = (s) => ({
   ev: sql(`select note::text from operation_events where operation_id = ${s.CI} and kind = 'change_asked'`),
   ask: sql(`select note || '|' || party_size || '|' || kind from private_event_asks where operation_id = ${s.CI}`),
   msg: sql(`select string_agg(sender || ':' || kind || ':' || coalesce(body, 'null'), ' / ' order by id) from delivery_messages where operation_id = ${s.PI}`),
-  old: sql(`select old_body from com_edits where target_kind = 'post' and target_id = ${s.PO}`),
-  oldc: sql(`select old_body from com_edits where target_kind = 'comment' and target_id = ${s.CO}`),
+  old: sql(`select old_body from com_edits where target_kind = 'post' and target_id = ${s.PO} order by id`),
+  oldc: sql(`select old_body from com_edits where target_kind = 'comment' and target_id = ${s.CO} order by id`),
   quo: sql(`select note::text from operation_events where operation_id = ${s.CI} and kind = 'quote_sent'`),
   cnt: sql(`select note::text from operation_events where operation_id = ${s.CI} and kind = 'counter'`),
   rec: sql(`select coalesce(note, 'null') from recommendations where by_user_id = (select user_id from operations where id = ${s.CI}) order by id desc limit 1`),
   ops: sql(`select string_agg(status || ':' || total_cents, ',' order by id) from operations where id in (${s.CI}, ${s.PI})`),
 });
 
+// Qué cambió entre dos miradas (para decirlo si falla).
+const distinto = (x, y) => Object.keys(x).filter((k) => x[k] !== y[k]).map((k) => `${k}: ${y[k]} → ${x[k]}`).join(' | ');
 // Avisos del aparato de una cuenta: uno vivo, uno revocado y uno webpush con sus llaves (cifrados: bytes al azar).
 function tokens(U) {
   const nuevo = (app, plat, prov, llaves) => uno(`insert into push_tokens (user_id, app, platform, provider, token_enc, token_hash, webpush_keys_enc) values ('${U}', '${app}', '${plat}', '${prov}', gen_random_bytes(40), encode(gen_random_bytes(32), 'hex'), ${llaves ? 'gen_random_bytes(40)' : 'null'}) returning id`);
@@ -174,10 +176,12 @@ const intento = (q, { app = true, marca = false } = {}) => {
     ok(tokensDe(TKB) === tkb0 && tkb0 === 'fcm:false:-:false:true / apns:true:salir:false:true / webpush:false:-:false:false', 'push_tokens: los de la cuenta ajena, intactos');
     ok(sql(`select count(*) || '|' || count(instructions) from operation_lines where operation_id = ${PL}`) === '5|0', 'con el lote en 2: el pedido de 5 líneas, entero sin instrucciones (más de una vuelta)');
     ok(a.rec === 'null', 'recommendations: sin la nota');
-    ok(a.ops === 'confirmed:15000,confirmed:954', `la cita y el pedido: estados y montos iguales (${a.ops})`);
+    // 24 dic · Con el reloj 45 días atrás, el barrido de cada minuto de la app puede cerrar la cita antes que la purga («sin marcar», del sistema): no es la purga. Solo ese cierre, con su marca y su evento.
+    const sinMarcar = sql(`select count(*) from operations o where o.id = ${A.CI} and o.status = 'expired' and o.status_detail = 'sinmarcar' and exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'expired' and e.actor = 'system' and e.note->>'es' like 'Nadie marcó cómo terminó%')`) === '1';
+    ok(a.ops === `${sinMarcar ? 'expired' : 'confirmed'}:15000,confirmed:954`, `la cita y el pedido: estados y montos iguales (${a.ops})`);
     ok(sql(`select count(*) from datos_purga_pendiente('${UA}', null)`) === '0' && sql(`select count(*) from datos_purga_pendiente_hijas('${UA}')`) === '0', 'datos_purga_pendiente y datos_purga_pendiente_hijas: nada pendiente');
     for (const x of Object.values(A.T)) ok(!JSON.stringify(estado(A)).includes(x), `ningún texto suyo queda: «${x}»`);
-    ok(JSON.stringify(estado(Bs)) === JSON.stringify(b0), 'la cuenta ajena, con lo mismo, queda intacta');
+    ok(JSON.stringify(estado(Bs)) === JSON.stringify(b0), `la cuenta ajena, con lo mismo, queda intacta (${distinto(estado(Bs), b0)})`);
 
     // ── 3 · El panel del negocio abre la cita y el pedido sin error ──
     console.log('3 · El panel del negocio abre la cita y el pedido');
@@ -207,7 +211,7 @@ const intento = (q, { app = true, marca = false } = {}) => {
     sql(`update purga_repaso set version = repeat('0', 32), desde = null, hecho_at = null where regla = any (array['${REGLAS.join("','")}'])`);
     for (let i = 0; i < 8 && hechas() !== String(REGLAS.length); i++) barrido();
     ok(sql(`select string_agg(xmin::text, ',' order by operation_id) from op_private where operation_id = ${Cs.CI}`) + sql(`select string_agg(xmin::text, ',' order by id) from delivery_messages where operation_id = ${Cs.PI}`) === x0, 'una segunda pasada del repaso no toca las filas (sin nada pendiente)');
-    ok(JSON.stringify(estado(Bs)) === JSON.stringify(b0), 'la cuenta ajena sigue intacta después del repaso');
+    ok(JSON.stringify(estado(Bs)) === JSON.stringify(b0), `la cuenta ajena sigue intacta después del repaso (${distinto(estado(Bs), b0)})`);
     ok(err.length === 0, 'sin errores en las páginas: ' + err.join(' | '));
     console.log(`OK (${n})`);
   } finally {
