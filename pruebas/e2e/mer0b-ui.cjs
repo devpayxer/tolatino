@@ -3,7 +3,7 @@
 //  2 · Al pedir: el cargo de DoorDash de este carrito y sus avisos; sin aceptarlos no se envía; lo cobrado de envío es lo que vio. Con muchas libras, «solo para recoger».
 //  3 · Sin nada por peso el pedido dice «Preparado», nunca «pesado» (cliente y panel).
 //  4 · El «OK por más»: hasta cuándo contestar y qué pasó al vencer.
-//  6 · Un Gratis que llegó a su tope del mes: la ficha lo dice y sus productos se siguen viendo. 7 · Super Admin: pedidos sin cerrar (cuál de los dos es) y, en su 360°, la tarjeta y la balanza.
+//  6 · Un Gratis que llegó a su tope del mes: la ficha lo dice, no ofrece envío ni su precio, sus productos se siguen viendo y sus cajas al por mayor no dejan armar un pedido. 7 · Super Admin: pedidos sin cerrar (cuál de los dos es) y, en su 360°, la tarjeta y la balanza.
 //  5 · Un mercado sin cuenta que cobre no ofrece envío ni tarjeta, y su dueño ve por qué. Una en inglés.
 // Precondiciones propias (clienta con teléfono 555 libre); los ajustes del mercado y `reparto.drive` se devuelven al terminar. Capturas: en ENT.OUT o en la carpeta MER0B_CAP.
 const ENT = require('../lib/entorno.cjs');
@@ -43,6 +43,8 @@ const ID = crypto.randomBytes(3).toString('hex'), PIERNA = 'Pierna de cerdo', AR
   const ancho = async (p, que) => ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${que}: sin desborde`);
   const carrito = async (p, l) => { await p.goto(B + `/n/${MERC}`); await p.evaluate(([bz, l]) => localStorage.setItem('tl-mercado', JSON.stringify({ biz: bz, lines: l })), [MERC, l]); await p.goto(B + `/n/${MERC}/mercado`); await verV(p.getByText(/^1 · (Tu pedido|Your order)$/)); };
   const plan0 = sql(`select plan from business_stats_cache where business_id = '${MERC}'`), quitaLleno = () => sql(`update business_stats_cache set plan = '${plan0}' where business_id = '${MERC}'; delete from operations where business_id = '${MERC}' and number like 'M-4%' and user_id = (select id from users where phone = '+1${CLI}')`);
+  const fm0 = sql(`select enabled || '|' || scope || '|' || cities::text from feature_flags where key = 'mercados.mayoreo'`).split('|'), may0 = sql(`select enabled from mayoreo_settings where business_id = '${MERC}'`), im0 = sql(`select enabled from item_mayoreo where item_id = ${IH}`);
+  const quitaMay = () => sql(`update mayoreo_settings set enabled = ${may0 === 't'} where business_id = '${MERC}'; update item_mayoreo set enabled = ${im0 === 't'} where item_id = ${IH}; update feature_flags set enabled = ${fm0[0] === 'true'}, scope = '${fm0[1]}', cities = '${fm0[2]}' where key = 'mercados.mayoreo'`);
   try {
     const c = await mk(TEL, 'cliente'), h = await mk(DESK, 'panel'); await entrar(c, CLI); await entrar(h, DUENO);
     const cd = await mk(DESK, 'cliente-1360', c), hm = await mk(TEL, 'panel-390', h), P = `/panel/${MERC}`;
@@ -113,14 +115,24 @@ const ID = crypto.randomBytes(3).toString('hex'), PIERNA = 'Pierna de cerdo', AR
       select 'M-4' || lpad((${Date.now() % 1e8}::bigint * 100 + g)::text, 11, '0'), 'market_order', 'hzl', '${MERC}', (select id from users where phone = '+1${CLI}'), 'done', 'pickup', now(), 100, 100, 'local', gen_random_uuid(), true, now(), to_char(now() at time zone 'America/New_York', 'YYYY-MM') from generate_series(1, cfg_int('free_ops_cap')) g`);
     for (const [p, d] of [[c, '390'], [cd, '1360']]) { await p.goto(B + `/n/${MERC}`); await p.evaluate(() => localStorage.removeItem('tl-mercado')); await p.goto(B + `/n/${MERC}`); const l = await verV(p.locator('[data-merc-lleno]')); await foto(p, `ficha-lleno-${d}`);
       ok(/no toma más pedidos en línea este mes/.test(await l.innerText()) && !(await vis(p.getByRole('button', { name: 'Ordenar', exact: true }))), `${d}: la ficha dice que no toma más pedidos este mes, y no hay «Ordenar»`);
+      tx = await texto(p); ok(!/env[ií]o hoy|\$4\.99/i.test(tx), `${d}: ni la tarjeta de Hoy ni la columna ofrecen envío o su precio`);
+      if (d === '1360') ok(/ENVÍO No/i.test(tx), '1360: la columna dice que no hay envío');
       await p.goto(B + `/n/${MERC}?tab=svc`); await verV(p.getByText(PIERNA, { exact: true })); await verV(p.locator('[data-merc-lleno]')); ok(!(await vis(p.getByRole('button', { name: 'Agregar', exact: true }))), `${d}: sus productos se siguen viendo, sin «Agregar»`); await foto(p, `ficha-lleno-productos-${d}`); }
     await ancho(c, 'ficha llena');
+    // El mismo mercado con un producto por caja: el catálogo al por mayor se ve, dice lo mismo que la ficha y no deja armar el pedido.
+    sql(`update feature_flags set enabled = true, scope = 'all', cities = '{}' where key = 'mercados.mayoreo'; insert into mayoreo_settings (business_id, city_id, enabled) values ('${MERC}', 'hzl', true) on conflict (business_id) do update set enabled = true;
+         insert into item_mayoreo (item_id, business_id, city_id, enabled, empaque, trae, unidad, min_cajas, escalones) values (${IH}, '${MERC}', 'hzl', true, 'caja', 24, '{"es":"latas","en":"cans"}', 1, '[]') on conflict (item_id) do update set enabled = true`);
+    for (const [p, d] of [[c, '390'], [cd, '1360']]) { await p.evaluate(([bz, i]) => localStorage.setItem('tl-mayoreo', JSON.stringify({ biz: bz, lines: [{ item: i, q: 2 }] })), [MERC, IH]); await p.goto(B + `/n/${MERC}?tab=svc`);
+      const caja = await verV(p.locator(`[data-caja="${IH}"]`)); await verV(p.locator('[data-merc-lleno]')); await foto(p, `mayoreo-lleno-${d}`);
+      ok(!(await vis(p.getByRole('button', { name: /^Ordenar/ }))) && !(await caja.getByRole('button', { name: /Agregar|Más|Sumar|^\+$/ }).count()), `${d}: el mayorista lleno enseña sus cajas y no deja armar un pedido`);
+      await p.goto(B + `/n/${MERC}/mercado?may=1`); await verV(p.locator('[data-merc-lleno]')); ok(!/\/mercado/.test(new URL(p.url()).pathname), `${d}: ni entrando directo a pedir: vuelve a la ficha, que lo dice`); }
+    quitaMay();
     await c.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await c.goto(B + `/n/${MERC}`); ok(/takes no more online orders this month/.test(await (await verV(c.locator('[data-merc-lleno]'))).innerText()), 'y en inglés'); quitaLleno();
  await c.goto(B + `/mercado/${N[1]}`); await dormir(500); await foto(c, 'en-ok-vencido-390'); await carrito(c, [{ item: IA, q: 3, o: null }]); await clic(c.getByRole('radio', { name: /Delivery/ })); await verV(c.locator('[data-avisos-drive]')); await foto(c, 'en-pedir-doordash-390');
     ok(/DOORDASH DELIVERY/.test(await texto(c)), 'en inglés, igual');
     ok(!err.length, 'sin errores en el navegador', err);
   } catch (e) { console.error('✗', e.message); process.exitCode = 1; } finally {
-    const d = JSON.parse(ds0), L = N.map((x) => `'${x}'`).join(',') || `''`; quitaLleno(); // las alertas no se borran (solo inserción): se cierran solas al cerrar sus pedidos
+    const d = JSON.parse(ds0), L = N.map((x) => `'${x}'`).join(',') || `''`; quitaLleno(); quitaMay(); // las alertas no se borran (solo inserción): se cierran solas al cerrar sus pedidos
     sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number in (${L}) and status = 'pending'; update operations set status = 'done', status_detail = 'done', stage = 'picked_up', done_at = now() where number in (${L}) and status = 'confirmed';
          update delivery_settings set pay_card = ${d.pay_card}, pay_cash_delivery = ${d.pay_cash_delivery}, pay_cash_pickup = ${d.pay_cash_pickup}, delivery = ${d.delivery}, who = '${d.who}', zone_mi = ${d.zone_mi} where business_id = '${MERC}'; update retail_settings set slot_cap = ${cap0 || 'null'} where business_id = '${MERC}';
          update stripe_accounts set charges_enabled = ${sa0 === 't'} where business_id = '${MERC}'; update feature_flags set enabled = ${f0[0] === 'true'}, scope = '${f0[1]}', cities = '${f0[2]}' where key = 'reparto.drive';`);

@@ -11086,7 +11086,7 @@
   {"id":"APP-FICHA-DEALER.e2-7583558bbc00","es":"Retiro","en":"Recall","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Dealer.tsx"]},
   {"id":"APP-FICHA-DEALER.e2-845b0b29bd84","es":"Antes de firmar; nada se agrega después.","en":"Before you sign; nothing is added later.","max_len":60,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Dealer.tsx"]},
   {"id":"APP-FICHA-DEALER.e2-84a81da70fbc","es":"Se pide llamando o escribiendo al lugar.","en":"Request it by calling or messaging the place.","max_len":70,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Dealer.tsx"]},
-  {"id":"APP-FICHA-DEALER.e2-9374dc50add0","es":"En la tienda","en":"In store","max_len":40,"locked":false,"n":2,"donde":["app/(app)/n/[id]/Dealer.tsx","app/admin/N360.tsx"]},
+  {"id":"APP-FICHA-DEALER.e2-9374dc50add0","es":"En la tienda","en":"In store","max_len":40,"locked":false,"n":3,"donde":["app/(app)/n/[id]/Dealer.tsx","app/(app)/n/[id]/Mercado.tsx","app/admin/N360.tsx"]},
   {"id":"APP-FICHA-DEALER.e2-94d8a0444047","es":"LO QUE DEBES SABER","en":"GOOD TO KNOW","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Dealer.tsx"]},
   {"id":"APP-FICHA-DEALER.e2-9e433c1c92d7","es":"HISTORIAL","en":"HISTORY","max_len":40,"locked":false,"n":13,"donde":["app/(app)/n/[id]/Dealer.tsx","app/admin/ColasAlcohol.tsx","app/admin/DriveAdmin.tsx","app/admin/ElCompaAdmin.tsx","app/admin/SoporteAdmin.tsx","app/admin/TextosAyuda.tsx","app/admin/TextosPaginas.tsx","app/panel/AlcoholPanel.tsx","app/panel/Citas.tsx","app/panel/Pedidos.tsx","app/panel/Reservas.tsx","app/panel/envios-bloques.ts"]},
   {"id":"APP-FICHA-DEALER.e2-9f136cf302b5","es":"TRANSMISIÓN","en":"TRANSMISSION","max_len":40,"locked":false,"n":2,"donde":["app/(app)/n/[id]/Dealer.tsx","app/panel/Autos.tsx"]},

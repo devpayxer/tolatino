@@ -74,8 +74,9 @@ export function useMerc(mp: MercPublico | null, es: boolean, sesion = false) {
   if (ord) notes.push(["phone", E2("Si algo no hay, te preguntan antes de cambiarlo. Sin tu OK no se sustituye.", "If something is out, they ask before swapping. Nothing is swapped without your OK.")]);
   if (h.ebt) notes.push(["card", ord ? E2("Acepta EBT / SNAP en la tienda. Los pedidos de la app no se pagan con EBT.", "Takes EBT / SNAP in store. App orders are not paid with EBT.") : E2("Acepta EBT / SNAP en la tienda.", "Takes EBT / SNAP in store.")]);
   if (mp.edad21) notes.push(["shield", mp.prods.some((p) => p.alcohol) ? E2("El alcohol es 21+: confirmas tu edad al pagar, se paga con tarjeta y se entrega en la mano a quien muestre su identificación. El tabaco y el vape son 21+ en la tienda.", "Alcohol is 21+: you confirm your age when you pay, it is paid by card and handed to whoever shows ID. Tobacco and vape are 21+ in store.") : E2("21+ con ID; no hay envío de alcohol ni tabaco.", "21+ with ID; no delivery of alcohol or tobacco.")]);
-  const riel: { k: string; v: string }[] = may ? [{ k: E2("RECOGER", "PICKUP"), v: may.cat.recoger ? E2("Elige día y hora", "Pick day and time") : "No" }, { k: E2("ENVÍO", "DELIVERY"), v: may.cat.entrega.on ? (may.cat.entrega.fee ? money(may.cat.entrega.fee) : E2("Gratis", "Free")) : "No" },
-    { k: E2("MÍNIMO", "MINIMUM"), v: may.cat.minimo ? money(may.cat.minimo) : E2("Sin mínimo", "None") }] : [{ k: E2("RECOGER", "PICKUP"), v: h.pk ? E2("En 30–45 min", "In 30–45 min") : "No" }, { k: E2("ENVÍO", "DELIVERY"), v: h.env ? `${h.fee ? money(h.fee) : E2("Gratis", "Free")}${h.min ? E2(` · mín. ${money(h.min)}`, ` · min ${money(h.min)}`) : ""}` : "No" },
+  // Con el mes lleno (Gratis) no se ofrece envío ni su precio: se compra en la tienda.
+  const riel: { k: string; v: string }[] = may && !mp.lleno ? [{ k: E2("RECOGER", "PICKUP"), v: may.cat.recoger ? E2("Elige día y hora", "Pick day and time") : "No" }, { k: E2("ENVÍO", "DELIVERY"), v: may.cat.entrega.on ? (may.cat.entrega.fee ? money(may.cat.entrega.fee) : E2("Gratis", "Free")) : "No" },
+    { k: E2("MÍNIMO", "MINIMUM"), v: may.cat.minimo ? money(may.cat.minimo) : E2("Sin mínimo", "None") }] : [{ k: E2("RECOGER", "PICKUP"), v: mp.lleno ? E2("En la tienda", "In store") : h.pk ? E2("En 30–45 min", "In 30–45 min") : "No" }, { k: E2("ENVÍO", "DELIVERY"), v: h.env && !mp.lleno ? `${h.fee ? money(h.fee) : E2("Gratis", "Free")}${h.min ? E2(` · mín. ${money(h.min)}`, ` · min ${money(h.min)}`) : ""}` : "No" },
     { k: E2("PAGO", "PAYMENT"), v: [h.ebt ? (ord ? E2("EBT en la tienda", "EBT in store") : "EBT") : "", mp.tarjeta ? E2("tarjeta", "card") : "", h.cash ? E2("efectivo", "cash") : ""].filter(Boolean).join(" · ") || E2("En el mercado", "At the market") }];
   const agregar = (p: ProdMerc, x: Omit<LineaMerc, "item">) => {
     const otro = !!cart && cart.biz !== mp.negocio.id && cart.lines.length > 0;
@@ -176,6 +177,7 @@ export function MeMenu({ v, desk }: { v: Me; desk: boolean }) {
   const secs = v.secs.filter((x) => sec === "all" || x.title === sec);
   return (
     <div data-screen-label={desk ? "Ficha · productos · desktop" : "Ficha · productos"} data-menu="c" className={desk ? "flex flex-col gap-5 pt-2" : "flex flex-col gap-4 pt-[18px]"}>
+      {v.mp.lleno ? <div className={desk ? "" : "px-5"}><MeLleno v={v} /></div> : null}
       {v.may && <MayCatalogo v={v.may} desk={desk} />}
       <div className={desk ? "" : "px-5"}><MeTuPedido v={v} /></div>
       {v.secs.length > 1 ? (
