@@ -69,6 +69,11 @@ const { sql, ok, bien, malo, accion, idDe, cita, op, est, pago, salio, aviso, av
     malo(await pide(m), /Ya pasó el tiempo|sigue abierta|cuando la cita/, 'y ya no hay «Sí fui»'); bien(await paso(Z, m, 'nollego'), 'otra vez'); ok(avisos(m, 'cita_noshow') === 2, 'si vuelve a marcarla, se le avisa otra vez');
     sql(`update operations set done_at = now() - interval '16 minutes' where number = '${m}'`); malo(await paso(Z, m, 'deshacer'), /durante 15 minutos/, 'pasados 15 minutos, no');
     const n = await falta(Z, { dep: 1500 }); bien(await pide(n), 'sí fui'); malo(await paso(Z, n, 'deshacer'), /ya dijo que sí fue/, 'si ella ya contestó, se le contesta'); ok(est(n) === 'done|noshow|', 'y no cambia nada');
+
+    console.log('8 · Un negocio delicado: el aviso no dice de qué era la cita');
+    const T = X.negocio('NEG-NINOS', 'fterapia', Dora), CANC = idDe('citaAccion', 'cita/[num]'); sql(`update businesses set subcategory_ids = '{NEG-NINOS-27}' where id = '${T.id}'`);
+    const q = cita(T.id, Ana, '', { d: 3, h: 11 }), z = cita(Z.id, Ana, '', { d: 3, h: 11 }); for (const x of [q, z]) { const r = await accion(c, CANC, [x, 'cancelar', null, 0]); bien(r, 'cancelar'); }
+    ok(/canceló una cita del/.test(aviso(q, 'biz_cita_cx')) && !/Servicio CN/.test(aviso(q, 'biz_cita_cx')) && /canceló Servicio CN del/.test(aviso(z, 'biz_cita_cx')), 'terapias: «canceló una cita»; en Belleza, el servicio');
     console.log('cita-si-fui ✓');
   } finally { volver.forEach((f) => f()); X.limpiar(); await br.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

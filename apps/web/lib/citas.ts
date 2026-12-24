@@ -21,6 +21,7 @@ import { EN, LIMITE_SQL, noCabeMover, PLAZO_CAMBIO, PLAZO_CITA, plazoDeSolicitud
 import { topeSolicitudes } from "./citas-tope";
 import { alCancelar, horaDom, CIERRE_SQL, FALTO_SQL, moverHora, noLlegoVista, PEDIR_AYUDA_SQL, PREGUNTA_SQL, preguntaVista, REVISA_EQUIPO, type FilaPregunta, pedirAyuda, propuestaAbierta, SALIDA_SQL, type Falto, svcDom, vaAlCliente, YA_HAY_PROPUESTA, type Cierre, type PedirAyuda, type Salida } from "./citas-salidas";
 import { frenoPorReclamo } from "./ayuda-etapa";
+import { OPERACION_DELICADA, SIN_SERVICIO } from "./operacion-delicada";
 import type { Pregunta } from "./silencio-texto";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
@@ -614,8 +615,8 @@ export async function alertaDe(userId: string, negocio: string, con: string, i: 
 
 /* Avisos al enviar: al negocio (solicitud o cita confirmada) y al cliente si quedó confirmada. */
 export async function avisarCitaNueva(numero: string, cliente: string) {
-  const o = (await db().query<{ biz: string; uid: string; negocio: string; st: string; svc: string; svc_en: string; dia: string; dia_en: string; hora: string; con: string | null; cualquiera: boolean; resp: number; dep: number; dom: boolean }>(
-    `select o.business_id as biz, o.user_id::text as uid, b.name as negocio, o.status as st, coalesce(o.details #>> '{svc,es}', '') as svc,
+  const o = (await db().query<{ biz: string; uid: string; negocio: string; st: string; svc: string; svc_en: string; dia: string; dia_en: string; hora: string; con: string | null; cualquiera: boolean; resp: number; dep: number; dom: boolean; neutro: boolean }>(
+    `select ${OPERACION_DELICADA("o")} as neutro, o.business_id as biz, o.user_id::text as uid, b.name as negocio, o.status as st, coalesce(o.details #>> '{svc,es}', '') as svc,
             coalesce(nullif(o.details #>> '{svc,en}', ''), o.details #>> '{svc,es}', '') as svc_en,
             to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora, m.display_name as con,
             coalesce((o.details->>'cualquiera')::boolean, false) as cualquiera, coalesce(case when b.svc_model = 'chair' then m.chair_response_min end, p.response_min, 30) as resp, o.deposit_cents as dep, coalesce(o.details->>'dom' = 'true' and not (o.details ? 'rubro'), false) as dom
@@ -628,7 +629,7 @@ export async function avisarCitaNueva(numero: string, cliente: string) {
   const dia = { es: o.dia, en: o.dia_en };
   const href = `/panel/${o.biz}/hoy?det=cita:${numero}`;
   const { venceDeAviso } = await import("./plazo-negocio");
-  await avisarNegocio(o.biz, o.st === "confirmed" ? "biz_cita_ok" : "biz_cita", { cliente, servicio: svcDom({ es: o.svc, en: o.svc_en }, o.dom), dia, hora: o.hora, con, min: o.resp, ...(o.st === "confirmed" ? {} : await venceDeAviso(numero)) }, { href, ref: ["appointment", numero] });
+  await avisarNegocio(o.biz, o.st === "confirmed" ? "biz_cita_ok" : "biz_cita", { cliente, servicio: o.neutro ? SIN_SERVICIO : svcDom({ es: o.svc, en: o.svc_en }, o.dom), dia, hora: o.hora, con, min: o.resp, ...(o.st === "confirmed" ? {} : await venceDeAviso(numero)) }, { href, ref: ["appointment", numero] });
   if (o.st === "confirmed") await avisar(o.uid, o.dep > 0 ? "cita_ok_dep" : "cita_ok", { negocio: o.negocio, dia, hora: horaDom(o.hora, o.dom), dep: usd(o.dep) }, { href: `/cita/${numero}`, ref: ["appointment", numero] });
 }
 

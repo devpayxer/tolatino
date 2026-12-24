@@ -9,7 +9,7 @@ export function noLlegoSeContesta({ falla, sinComent }) {
   const tramo = (t, a, b) => { const i = t.indexOf(a); if (i < 0) return ""; const j = t.indexOf(b, i + a.length); return t.slice(i, j < 0 ? undefined : j); };
   const nl = tramo(s[F], 'if (paso === "nollego") {', 'if (o.detail !== "live") return ya;');
   if (!/if \(!pro\) \{\s*const hasta = await abrirEspera\(c, o\.id, o\.detail\);/.test(nl)) no(F, "«No llegó» no abre el tiempo para contestar «Sí fui»");
-  if (!nl.includes('avisarCliente(numero, "cita_noshow", { dinero: dineroEspera(hasta, queda) })') || nl.includes("QUEDA_BI")) no(F, "el aviso de «No llegó» da el depósito por perdido antes de que pueda contestar");
+  if (!nl.includes('avisarCliente(numero, bellDom(o.det) ? "cita_nadie" : "cita_noshow", { dinero: dineroEspera(hasta, queda) })') || nl.includes("QUEDA_BI")) no(F, "el aviso de «No llegó» da el depósito por perdido antes de que pueda contestar");
   if (!/export const DETENIDO_SQL = .*SIFUI_HASTA\} > now\(\) and not \$\{RECLAMO\(""\)\}\) or \$\{RECLAMO\(" and hs\.status in \('open', 'escalated'\)"\)/.test(s[E])) no(E, "el depósito deja de estar detenido con el reclamo sin resolver");
   if (!/export const PUEDE_SIFUI = .*SIFUI_HASTA\} > now\(\) and not \$\{RECLAMO\(""\)\}/.test(s[E])) no(E, "«Sí fui» vale fuera de su tiempo o más de una vez");
   if (!/export const DESHACE_SQL = .*cita_nollego_deshacer_min.* and not \$\{RECLAMO\(""\)\}/.test(s[E]) || !tramo(s[N], "export async function deshacerNoLlego", "\n}\n").includes("and ${DESHACE_SQL}`")) no(N, "se deshace «No llegó» cuando la persona ya contestó o pasó el tiempo");

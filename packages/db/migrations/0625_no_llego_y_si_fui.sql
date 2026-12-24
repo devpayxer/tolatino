@@ -27,7 +27,7 @@ on conflict (key) do nothing;
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, title, body) values
   ('cita_noshow_fix', 'tx', null, true, 'sin_push', true, false, 'cliente', null, '{"es":"Fue un error: tu cita sigue","en":"It was a mistake: your booking stands"}',
-    '{"es":"{negocio} corrigió que no llegaste a tu cita del {dia} a las {hora}. Tu cita sigue en pie.","en":"{negocio} corrected the no-show on your {dia} booking at {hora}. Your booking still stands."}'),
+    '{"es":"{negocio} se equivocó al marcar tu cita del {dia} a las {hora}. Tu cita sigue en pie.","en":"{negocio} marked your {dia} booking at {hora} by mistake. Your booking still stands."}'),
   ('sal_cita_noshow_fix', 'tx', null, true, 'sin_push', true, true, 'cliente', null, '{"es":"Fue un error: tu cita sigue","en":"It was a mistake: your appointment stands"}',
     '{"es":"Corrigieron que no llegaste a tu cita del {dia} a las {hora}. Tu cita sigue en pie.","en":"The no-show on your {dia} appointment at {hora} was corrected. Your appointment still stands."}'),
   ('cita_sifui_ok', 'tx', null, true, 'sin_push', true, false, 'cliente', null, '{"es":"Vale lo que dijiste: sí fuiste","en":"Your word stands: you came"}',
