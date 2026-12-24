@@ -849,7 +849,7 @@ async function noAprobado(numero: string, userId: string): Promise<ResM> {
   const d = dineroMerc(s) as Bi;
   return no(`Este pedido se canceló.${d.es}`, `This order was cancelled.${d.en}`);
 }
-/* 9n-4 · Retener lo que falta (el OK por más) en la tarjeta del primer cobro. Idempotente por pedido, monto y tarjeta (la misma llave al volver de la hoja). */
+/* 9n-4 · Retener lo que falta (el OK por más) en la tarjeta del primer cobro. Idempotente por pedido y tarjeta (la misma llave al volver de la hoja); si cambió el monto, la pasarela suelta lo de antes. */
 async function retenerMas(userId: string, opId: string, numero: string, mas: number): Promise<ResM> {
   const c = await db().connect();
   let retenido: Retenida | null = null;
@@ -876,7 +876,7 @@ async function retenerMas(userId: string, opId: string, numero: string, mas: num
     // 9al-3/9al-5 (plan alcohol §5.2) · El extra por peso HEREDA el vendedor del primer cobro del pedido (con alcohol, a nombre del negocio; sin alcohol, null
     // y lo de siempre, byte a byte). La pasarela lo exige igual al destino y registrarRetencion anota lo que contestó; la base lo comprueba (0441).
     const aNombreDe = await vendedorDeOperacion(c, opId);
-    const ret = await pasarela.retener({ centavos: mas, comision: fee, destino: T.cuenta, pm: p.pm, cliente, idem: `merc-mas-${opId}-${mas}-${p.pm.slice(-24)}`, usuario: { id: userId, negocio: p.biz, ciudad: p.city }, meta: { order: numero, business_id: p.biz, kind: "extra" },
+    const ret = await pasarela.retener({ centavos: mas, comision: fee, destino: T.cuenta, pm: p.pm, cliente, idem: `merc-mas-${opId}-${p.pm.slice(-24)}`, usuario: { id: userId, negocio: p.biz, ciudad: p.city }, meta: { order: numero, business_id: p.biz, kind: "extra" },
       ...(aNombreDe ? { aNombreDe } : {}) });
     if (!ret.ok) { await c.query("rollback"); return { ...no(`${ret.mensaje.es} No se cobró nada: pídele al mercado que corte menos.`, `${ret.mensaje.en} Nothing was charged: ask the market to cut less.`), tarjeta: true }; }
     retenido = { pi: ret.pi, que: { es: `Pedido del mercado ${numero} (se retuvo lo de más con su OK y no se guardó)`, en: `Market order ${numero} (the extra was held with their OK and not saved)` }, monto: mas, persona: userId, negocio: p.biz, ciudad: p.city };

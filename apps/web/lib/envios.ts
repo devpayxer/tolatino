@@ -119,7 +119,7 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
       const tv = await tarjetaParaCobrar(userId, p);
       if (!tv.ok) { await c.query("rollback"); return no(`${tv.mensaje.es} No se cobró nada.`, `${tv.mensaje.en} Nothing was charged.`); }
       const cliente = await pasarela.cliente(userId, p).catch(() => null);
-      const ret = await pasarela.retener({ centavos: t.cents, comision: fee, destino: x.cuenta, pm: p, cliente, idem: `precio-${numero}-v${t.v}-${clave}-${p.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
+      const ret = await pasarela.retener({ centavos: t.cents, comision: fee, destino: x.cuenta, pm: p, cliente, idem: `precio-${numero}-${clave}-${p.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se cobró nada.`, `${ret.mensaje.en} Nothing was charged.`, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Mudanza ${numero} (se retuvo el precio aceptado y no se guardó)`, en: `Move ${numero} (accepted price held and not saved)` }, monto: t.cents, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }

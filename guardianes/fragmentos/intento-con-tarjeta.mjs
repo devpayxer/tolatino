@@ -51,6 +51,9 @@ export function intentoConTarjeta({ falla, sinComent, codigo, readFileSync }) {
       vistos++;
       const con = /idem: `[^`]*\$\{(?:\w+\.)?(?:pm|pmOk|p)\.slice\(-24\)\}[^`]*`/.test(y);
       if (!con) falla(G, f, 0, "una retención con la persona en la app sin la tarjeta en su llave (…-${pm.slice(-24)})");
+      // 24 dic · Los intentos del mismo pago se reconocen por su llave: con el monto o la versión del precio dentro, al cambiar el precio nadie suelta lo que el banco verificaba de antes.
+      for (const [, v] of (/idem: `([^`]*)`/.exec(y)?.[1] ?? "").matchAll(/\$\{([^}]*)\}/g))
+        if (/(?:^|\.)(?:v|version|cents|centavos|monto|mas|total|dep|falta)$/.test(v) || (/^q\.id$|^seq$/.test(v))) falla(G, f, 0, `la llave de una retención lleva el monto o la versión de lo que se paga (${v}): al cambiar, la anterior queda viva`);
     }
   }
   if (vistos < 13) falla(G, L, 0, `solo se vieron ${vistos} retenciones con la persona en la app: la búsqueda del guardián se quedó corta`);

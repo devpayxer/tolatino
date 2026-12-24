@@ -295,7 +295,7 @@ const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from 
       const esperado = ex ? Math.min(await cobros.comisionDeRegla(db, 'merc', ex.held, om.regla), ex.held) : -1;
       const vieja = ex ? await cobros.comision(db, 'merc', ex.held) : -1;
       ok(ra.ok && ex && ex.held > 0 && px?.centavos === ex.held, `el peso real (3 lb) pasa lo retenido (${money(hold)}): con su OK se retienen ${ex ? money(ex.held) : '?'} más en la misma tarjeta (${ra.ok ? 'ok' : ra.msg?.es})`);
-      ok(px && px.comision === esperado && px.idem === `merc-mas-${om.id}-${ex.held}-${PM4.slice(-24)}`, `lo de más lleva la comisión de la regla que el pedido congeló (${om.regla ?? 'la de fábrica'}): ${px?.comision}¢ = comisionDeRegla ${esperado}¢ (la de fee_rules: ${vieja}¢)`);
+      ok(px && px.comision === esperado && px.idem === `merc-mas-${om.id}-${PM4.slice(-24)}`, `lo de más lleva la comisión de la regla que el pedido congeló (${om.regla ?? 'la de fábrica'}): ${px?.comision}¢ = comisionDeRegla ${esperado}¢ (la de fee_rules: ${vieja}¢)`);
       ok(await pista(() => db.query(`update operations set total_cents = total_cents + 1 where id = $1::bigint`, [om.id])) === 'pedido_total', 'UPDATE total_cents de un pedido del mercado → la base lo rechaza (pedido_total)');
     }
 
