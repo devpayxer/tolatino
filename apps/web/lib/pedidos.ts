@@ -22,10 +22,10 @@ type Bi = { es: string; en: string };
 const hm2m = (hm: string) => { const [h = 0, m = 0] = hm.split(":").map(Number); return h * 60 + m; };
 
 /* Devuelve al inventario lo que el pedido había descontado: stock siempre; la cuenta del día solo si es el mismo día. */
-export async function devolver(c: PoolClient, opId: string) {
+export async function devolver(c: PoolClient, opId: string, soloAlcohol = false) {
   // P-2 · Un encargo no descontó el inventario de hoy: tampoco lo devuelve.
   if ((await c.query(`select 1 from operation_encargos where operation_id = $1::bigint`, [opId])).rowCount) return;
-  const ls = (await c.query<{ item_id: string; qty: number }>(`select item_id::text, sum(qty)::int as qty from operation_lines where operation_id = $1 and item_id is not null group by item_id`, [opId])).rows;
+  const ls = (await c.query<{ item_id: string; qty: number }>(`select item_id::text, sum(qty)::int as qty from operation_lines l where operation_id = $1 and item_id is not null and (not $2::boolean or returned_at is not null and l.alcohol_class is not null) group by item_id`, [opId, soloAlcohol])).rows;
   for (const l of ls) {
     await c.query(
       `update items i set stock_left = least(9999, i.stock_left + $2), updated_at = now()

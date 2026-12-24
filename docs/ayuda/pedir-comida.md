@@ -44,7 +44,7 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 | Pedidos en línea en pausa (el negocio) | Se ve el menú, sin +, con la hora en que vuelve. |
 | Después del último pedido en línea (N min antes de cerrar) | «Ya no toma pedidos en línea hoy»: se ve el menú; para pedir, llamar. |
 | El negocio ofrece delivery o recoger pero no toma pedidos en la app (pedidos apagados, sin forma de cobro o sin pedidos Free este mes) | La tarjeta de Hoy dice «Delivery o recoger: pide llamando. Pagas en el local.» (solo lo que de verdad ofrece), sin costo de envío, y la barra ofrece Llamar en lugar de Pedir. |
-| Un plato tiene horario (p. ej. almuerzo hasta las 4) | Fuera de su horario sale atenuado. Programado: se puede hasta 30 min antes de que termine. |
+| Un plato tiene horario (p. ej. almuerzo hasta las 4) | Fuera de su horario sale atenuado, pero se abre: dice cuándo se sirve («Se sirve de 11 AM a 3 PM») y el botón de agregar queda apagado. Programado: se puede hasta 30 min antes de que termine. |
 | Agotado, solo en el local, o la opción obligatoria agotada | Atenuado, sin +. |
 | Cuenta del día o stock | No deja pedir más de lo que queda ni más del máximo por pedido. Al enviar, se descuenta; en 0 se agota solo hasta las 6 AM. |
 | Algo cambió entre el carrito y el pago (se agotó, cambió una opción, el precio) | El servidor no envía el pedido y dice qué pasó; el precio que vale es el del menú de ese momento. |
@@ -140,7 +140,7 @@ no la pantalla: si algo cambió mientras pagabas, te lo dice y el pedido no sale
 | Closed today | You see the menu; orders open when the business opens. |
 | Online orders paused (by the business) | You see the menu, without +, with the time it comes back. |
 | After the last online order (N min before closing) | «No more online orders today»: you see the menu; to order, call. |
-| A dish has a schedule (e.g. lunch until 4) | Outside its schedule it shows dimmed. Scheduled: you can until 30 min before it ends. |
+| A dish has a schedule (e.g. lunch until 4) | Outside its schedule it shows dimmed, but it opens: it says when it is served («Served from 11 AM to 3 PM») and the add button is off. Scheduled: you can until 30 min before it ends. |
 | Sold out, in-store only, or the required option sold out | Dimmed, without +. |
 | Daily count or stock | It does not let you order more than what is left or more than the maximum per order. When sent, it is deducted; at 0 it sells out on its own until 6 AM. |
 | Something changed between the cart and the payment (it sold out, an option changed, the price) | The server does not send the order and says what happened; the price that counts is the one on the menu at that moment. |
