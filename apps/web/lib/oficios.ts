@@ -138,9 +138,9 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
   const k = String(p?.k ?? "");
   if (!KINDS[rubro].includes(k)) return { ok: false, es: "Elige cómo lo cobras.", en: "Pick how you charge." };
   const s = (p?.a ?? {}) as Record<string, unknown>, a: Attrs = {};
-  // Un precio que pasa del tope se dice; no se guarda recortado. `alto` es el tope del monto que se pasó, y solo cuentan los montos que esa forma de cobrar guarda.
-  const sobre = (max: number, ...v: unknown[]) => (v.some((z) => Number(z) > max) ? max : 0), rg = Array.isArray(s.rng) ? s.rng.slice(0, 2) : [];
-  let alto = sobre(2_000_000, p?.cents);
+  // Un precio que pasa del tope se dice, con su nombre; no se guarda recortado. Cada forma de cobrar mira solo los montos que guarda: en «Se cotiza» y en lavado el precio sale del rango y de los tamaños.
+  const pasados: { es: string; en: string }[] = [], rg = Array.isArray(s.rng) ? s.rng.slice(0, 2) : [];
+  const tope = (max: number, es: string, en: string, ...v: unknown[]) => { if (v.some((z) => Number(z) > max)) pasados.push({ es: `${es} llega hasta ${usd(max)}.`, en: `${en} goes up to ${usd(max)}.` }); };
   let cents = ent(p?.cents, 0, 2_000_000) ?? 0;
   const days = Array.isArray(s.days) ? [ent(s.days[0], 1, 30), ent(s.days[1], 1, 30)] : null;
   let dur: number | null = days && days[0] && days[1] ? null : ent(p?.dur, 5, 600);
@@ -155,27 +155,27 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
     const sym = [...new Set(s.sym.map(String).filter((z) => /^[a-z]:[a-z0-9]{2,12}$/.test(z) && (!z.startsWith("u:") || (uOk && Object.hasOwn(EMER_AUTO, z)))))].slice(0, 8);
     if (sym.length) a.sym = sym;
   }
-  if (k !== "grua" && Array.isArray(s.x)) {
+  if (k !== "grua" && k !== "plan" && Array.isArray(s.x)) {
     const x = s.x.slice(0, 6).map((z) => { const o = (z ?? {}) as Record<string, unknown>, n = bi(o.n, 50); return n ? { n, p: ent(o.p, 0, 200000) ?? 0, m: ent(o.m, 0, 240) ?? 0 } : null; }).filter((z): z is Extra => !!z);
     if (x.length) a.x = x;
-    alto ||= sobre(200_000, ...s.x.slice(0, 6).map((z) => (z as { p?: unknown } | null)?.p));
+    for (const z of s.x.slice(0, 6)) { const o = (z ?? {}) as Record<string, unknown>, n = bi(o.n, 50); if (n) tope(200_000, `El extra «${n.es}»`, `The extra “${n.en || n.es}”`, o.p); }
   }
   if (rubro === "auto") {
     if (k === "grua") { a.w = "call"; dur = null; }
     else { const w = String(s.w ?? "espera"); a.w = (["espera", "deja", "ambos", "dom"].includes(w) ? w : "espera") as Attrs["w"]; if (s.walk) a.walk = true; }
     if (k === "cotiza") {
-      alto = sobre(5_000_000, ...rg);
+      tope(5_000_000, "El rango", "The range", ...rg);
       const lo = ent(Array.isArray(s.rng) ? s.rng[0] : null, 0, 5_000_000), hi = ent(Array.isArray(s.rng) ? s.rng[1] : null, 0, 5_000_000);
       if (!lo || !hi || hi < lo) return { ok: false, es: "Pon el rango: desde y hasta.", en: "Set the range: from and to." };
       a.rng = [lo, hi]; cents = lo;
     } else if (k === "lav") {
-      alto = sobre(200_000, ...(Array.isArray(s.sz) ? s.sz : []));
+      tope(200_000, "El precio de cada tamaño", "The price for each size", ...(Array.isArray(s.sz) ? s.sz : []));
       const z = Array.isArray(s.sz) ? s.sz.map((v) => ent(v, 0, 200000) ?? 0) : [];
       if (z.length !== 3 || !z.every((v) => v > 0)) return { ok: false, es: "Pon el precio de cada tamaño.", en: "Set the price for each size." };
       a.sz = [z[0]!, z[1]!, z[2]!]; cents = z[0]!;
     } else if (k === "diag") {
       if (cents > 0) a.cred = true; // regla fija (seDescuenta): lo guardado dice lo mismo que se cobra
-      else { alto ||= sobre(100_000, s.alt); const alt = ent(s.alt, 0, 100000) ?? 0; if (!alt) return { ok: false, es: "Pon el precio si no hace el arreglo contigo.", en: "Set the price if they do not repair with you." }; a.alt = alt; }
+      else { tope(100_000, "El precio si no hace el arreglo contigo", "The price if they do not repair with you", s.alt); const alt = ent(s.alt, 0, 100000) ?? 0; if (!alt) return { ok: false, es: "Pon el precio si no hace el arreglo contigo.", en: "Set the price if they do not repair with you." }; a.alt = alt; }
     } else if (k === "desde" && !cents) return { ok: false, es: "Ponle precio.", en: "Set a price." };
     if (["fijo", "desde", "goma"].includes(k) && ["eje", "goma", "sensor"].includes(String(s.per))) a.per = String(s.per) as Attrs["per"];
     // C-2b · «precio según la medida»: solo en un servicio por llanta (unidad goma); lo demás no lo lleva.
@@ -186,20 +186,21 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
     if (k === "area") {
       if (!cents) return { ok: false, es: "Pon el precio por unidad.", en: "Set the price per unit." };
       a.u = (["pie2", "cuarto", "salida"].includes(String(s.u)) ? String(s.u) : "pie2") as Attrs["u"];
-      alto ||= sobre(2_000_000, s.min);
+      tope(2_000_000, "El mínimo", "The minimum", s.min);
       const min = ent(s.min, 0, 2_000_000); if (min) a.min = min;
     }
     if (k === "pres") {
-      alto ||= sobre(10_000_000, ...rg);
+      tope(10_000_000, "El rango", "The range", ...rg);
       const lo = ent(Array.isArray(s.rng) ? s.rng[0] : null, 0, 10_000_000), hi = ent(Array.isArray(s.rng) ? s.rng[1] : null, 0, 10_000_000);
       if (lo && hi && hi >= lo) a.rng = [lo, hi];
       if (s.cred) a.cred = true;
     }
-    if (k === "emer") { if (!cents) return { ok: false, es: "Ponle precio a la salida.", en: "Set the call-out price." }; alto ||= sobre(100_000, s.sur); const sur = ent(s.sur, 0, 100000); if (sur) a.sur = sur; }
+    if (k === "emer") { if (!cents) return { ok: false, es: "Ponle precio a la salida.", en: "Set the call-out price." }; tope(100_000, "El recargo", "The surcharge", s.sur); const sur = ent(s.sur, 0, 100000); if (sur) a.sur = sur; }
     if (k === "plan") { if (!cents) return { ok: false, es: "Ponle precio al plan.", en: "Set the plan price." }; a.fr = FR_PLAN.find((x) => x === s.fr) ?? "mes"; dur = dur ?? 60; }
     if (k === "fijo" && !cents) return { ok: false, es: "Ponle precio.", en: "Set a price." };
   }
-  if (alto) return { ok: false, es: `Ese precio llega hasta ${usd(alto)}.`, en: `That price goes up to ${usd(alto)}.` };
+  if (rubro === "hogar" || (!a.rng && !a.sz)) tope(2_000_000, "El precio", "The price", p?.cents);
+  if (pasados[0]) return { ok: false, ...pasados[0] };
   if (k !== "grua" && !a.days && !dur) return { ok: false, es: "Pon cuánto dura.", en: "Set how long it takes." };
   return { ok: true, v: { k, cents, dur, a } };
 }

@@ -56,6 +56,10 @@ const pol = (n) => sql(`select deposit_cents || '|' || coalesce(deposit_big_cent
     ok(L('hogar', 'fijo', 2_500_000).ok === false && /\$20,000/.test(L('hogar', 'fijo', 2_500_000).es) && L('hogar', 'fijo', 2_000_000).v?.cents === 2_000_000, 'un precio de $25,000 se rechaza (antes se guardaba $20,000); $20,000 sí');
     ok(L('auto', 'lav', 0, { sz: [2000, 2500, 250000] }).ok === false && L('hogar', 'pres', 0, { rng: [100000, 20_000_000] }).ok === false && L('hogar', 'fijo', 9000, { rng: [100000, 20_000_000] }).ok === true, 'los rangos y tamaños igual, y lo que esa forma de cobrar no usa no estorba');
 
+    const X25 = { x: [{ n: { es: 'Cerámica completa', en: '' }, p: 250000, m: 30 }] }, conX = (k, cents, a) => L('auto', k, cents, { ...a, ...X25 });
+    for (const [k, r] of Object.entries({ lav: conX('lav', 2000, { sz: [2000, 2500, 3000] }), cotiza: conX('cotiza', 10000, { rng: [10000, 20000] }), fijo: conX('fijo', 9000) })) ok(r.ok === false && /El extra «Cerámica completa» llega hasta \$2,000/.test(r.es), `${k}: un extra de $2,500 se rechaza y dice cuál es (${r.es})`);
+    ok(L('auto', 'cotiza', 4_000_000, { rng: [4_000_000, 5_000_000] }).ok === true, 'un rango de $40,000 a $50,000 sigue valiendo'); const pl = L('hogar', 'plan', 5000, X25); ok(pl.ok === true && pl.v.a.x === undefined, 'en un plan, que no enseña extras, uno que quedó escrito no estorba ni se guarda');
+
     console.log('la limpieza');
     const M = fs.readFileSync(MIGRA, 'utf8'), z = N.auto; sql(`update booking_policies set deposit_cents = 2000, deposit_big_cents = 0, deposit_big_over_cents = 0, deposit_min_price_cents = 0 where business_id = '${z.id}'`);
     sql(M); sql(M); ok(pol(z) === '2000|nulo|nulo|nulo' && pol(n) === '2000|15000|100000|5000', 'los 0 quedan vacíos, dos veces da lo mismo, y lo que sí se puso sigue');

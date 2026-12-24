@@ -10,9 +10,13 @@ const casos = [
   [P + 'Oficios.tsx', 'valid: !("mal" in D) && !falta', 'valid: true', 'la pantalla de Citas usa la misma regla'],
   [L + 'monto.ts', 'if (v === null || v === undefined || v === "") return null;', '', 'vacío es null'],
   [L + 'monto.ts', 'n % paso === 0 ? n : false;', 'n % paso === 0 ? n : null;', 'vacío es null'],
-  [L + 'oficios.ts', 'if (alto) return { ok: false,', 'if (false) return { ok: false,', 'un precio que pasa del tope se rechaza'],
+  [P + 'acciones-oficios.ts', 'const D = depositoCita(p);', 'function cent(v: unknown) { return Math.round(Number(v)); } const D = depositoCita(p);', 'un número opcional se lee con montoDe'],
+  [P + 'acciones-oficios.ts', 'const D = depositoCita(p);', 'const cent = (v?: unknown) => {\n  return Math.round(Number(v));\n}; const D = depositoCita(p);', 'un número opcional se lee con montoDe'],
+  [P + 'acciones-oficios.ts', 'const D = depositoCita(p);', 'const x = Math.round(Number(p?.big)); const D = depositoCita(p);', 'un número opcional se lee con montoDe'],
+  [L + 'oficios.ts', 'if (pasados[0]) return { ok: false,', 'if (false) return { ok: false,', 'un precio que pasa del tope se rechaza'],
+  [L + 'oficios.ts', 'if (n) tope(200_000,', 'if (n) void (200_000,', 'un precio que pasa del tope se rechaza'],
   [L + 'estimados.ts', '[k, v === null || v === "" ? NaN : Math.round(Number(v))]', '[k, Math.round(Number(v))]', 'un monto vacío se pide y se rechaza'],
-  [P + 'Estimado.tsx', 'off: !!malo || !!vacia ||', 'off: !!malo ||', 'un monto vacío se pide y se rechaza'],
+  [P + 'Estimado.tsx', 'off: !!malo || !!vacia || !!confuso ||', 'off: !!malo || !!vacia ||', 'un monto vacío se pide y se rechaza'],
   [L + 'noche.ts', 'const dinero = (v: unknown, hi: number) => { const n = Math.round(Number(v));', 'const dinero = (v: unknown, hi: number) => { const n = v == null ? NaN : Math.round(Number(v));', 'ya no tiene 1 lector(es)'],
 ];
 let bien = 0;
