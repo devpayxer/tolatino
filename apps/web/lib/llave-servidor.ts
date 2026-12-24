@@ -40,9 +40,11 @@ async function enPie(c: Q, persona: string, x: { id: string; ref: string | null 
 }
 /* «Un día más» puede esperar al banco fuera de la transacción: mientras espera, su llave no se cambia. */
 const enCamino = async (c: Q, clave: string) => !!(await c.query(`select 1 from offsession_charges where kind = 'renta' and detail->>'toque' = $1 and status = 'pending'`, [clave])).rowCount;
-/* El banco está verificando (o ya verificó) un cobro con esta llave: la confirmación vuelve con la misma, así que no se cambia. */
+/* El banco está verificando (o ya verificó) un cobro con esta llave: la confirmación vuelve con la misma, así que no se cambia. Tampoco con un intento con tarjeta que no terminó en un «no»
+   (ADM-50): con otra llave sería otro pago, nadie preguntaría por el anterior y podrían quedar dos retenciones. */
 const conElBanco = async (c: Q, persona: string, clave: string) => !!(await c.query(
-  `select 1 from payment_actions where user_id = $1::uuid and status in ('pendiente', 'verificada') and position(lower($2::text) in lower(base_idem)) > 0`, [persona, clave])).rowCount;
+  `select 1 from payment_actions where user_id = $1::uuid and status in ('pendiente', 'verificada') and position(lower($2::text) in lower(base_idem)) > 0
+   union all select 1 from card_attempts where user_id = $1::uuid and status not in ('no', 'soltado') and position(lower($2::text) in lower(base_idem)) > 0 limit 1`, [persona, clave])).rowCount;
 
 export async function darLlave(persona: string, clase: string, sobre: string, como: Como = null): Promise<Dada> {
   if (!Object.hasOwn(VER, clase) || !SOBRE.test(String(sobre)) || (como?.no !== undefined && !UUID.test(String(como.no)))) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };

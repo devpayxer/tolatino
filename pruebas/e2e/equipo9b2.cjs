@@ -288,7 +288,8 @@ const SOP_LISTA = 'Los casos tuyos o de un negocio tuyo (tu cuenta o una que se 
       const ACT = cargarApp('apps/web/app/admin/acciones-contenido.ts', STUBS), ATX = cargarApp('apps/web/app/admin/acciones-tx.ts', STUBS), AS = cargarApp('apps/web/app/admin/acciones.ts', {
         ...STUBS, 'next/navigation': { redirect: () => undefined }, 'next/headers': { cookies: async () => ({ get: () => undefined, set: () => undefined, delete: () => undefined }) } });
       SESION.staff = equipo(H); SESION.lang = 'es';
-      const cuantas = async () => (await q1(`select (select count(*)::int from audit_entries where actor_id = $1::text) as a, (select count(*)::int from admin_notes where by_staff = $1::uuid) as n,
+      const cuantas = async () => (await q1(`select (select count(*)::int from audit_entries where actor_id = $1::text and action <> 'mensajes.leer') as a, -- abrir un caso para leerlo sí deja su rastro
+         (select count(*)::int from admin_notes where by_staff = $1::uuid) as n,
         (select count(*)::int from sensitive_changes where requested_by = $1::uuid) as c, (select count(*)::int from featured where by_staff_id = $1::uuid or retired_by = $1::uuid) as f,
         (select count(*)::int from businesses where id = any($2::text[]) and (status <> 'hidden' or temp_closed_until is not null)) as b, (select payouts_paused::int from stripe_accounts where business_id = $3) as pp,
         (select status from sponsorships where id = $4::bigint) as pat, (select status from event_settlements where id = $5::bigint) as liq, (select count(*)::int from gateway_reviews where staff_id = $1::uuid) as gr,
