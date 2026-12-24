@@ -253,6 +253,8 @@ export function pedidoDetalle(c: Ctx): Sec {
         s: [ENT.drop.at.map((k) => (c.es ? AT[k]?.[0] : AT[k]?.[1])).filter(Boolean).join(" · "), ENT.drop.note ? `“${ENT.drop.note}”` : ""].filter(Boolean).join(" · ") || undefined, chev: false, compact: true } as Fila] : []),
     ] });
   }
+  // S-74 · La calle deja de verse a las 24 horas y el teléfono a las 48 (lib/ve-telefono.ts): entre una y otra se puede llamar.
+  else if (x.telCliente) out.push({ type: "acts", items: [{ l: E2("Llamar al cliente", "Call the customer"), v: "secondary", icon: "phone", onClick: () => { location.href = `tel:${x.telCliente}`; } }] });
   // 8e · Entrega › Despacho: el repartidor en el mapa mientras dura la entrega (lo trae el SSE; RutaPanel.tsx).
   if (x.drive) out.push(...driveDetalle(c, x, x.drive));
   if (ENT && !ENT.ext && !x.drive?.vivo) out.push(rutaBloque(c.ui.ruta as RutaUi | undefined, x.numero, es, x.repartidor?.nombre ?? null));

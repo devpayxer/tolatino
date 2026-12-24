@@ -91,7 +91,7 @@ export type ClaveConfig =
   | "campana_por_semana" | "campana_sms_por_mes" | "campana_aprobar_desde" | "campana_lote" | "destacados_por_ciudad" | "destacados_dias"
   | "fundadores_vecinos" | "fundadores_negocios" | "promotor_operaciones" | "promotor_recompensa_cents" | "promotor_dias_prueba"
   // C-002 · Patrocinados de la página de categoría: puestos, precios y cuánto adelante se reserva (0173; Configuración › Crecimiento)
-  | "patrocinio_puestos" | "patrocinio_semana_cents" | "patrocinio_mes_cents" | "patrocinio_dias_adelante"
+  | "patrocinio_puestos" | "patrocinio_semana_cents" | "patrocinio_mes_cents" | "patrocinio_dias_adelante" | "patrocinio_aviso_subida_dias"
   // C-003 · Patrocinados de la página de Eventos: puestos por ciudad y precios (0174; Configuración › Crecimiento)
   | "patrocinio_evt_puestos" | "patrocinio_evt_semana_cents" | "patrocinio_evt_mes_cents"
   // 9t · Destacados de Eventos: fijados a la vez por ciudad (0183; Configuración › Crecimiento)
@@ -124,6 +124,9 @@ export type ClaveConfig =
   | "act_mediana_n" | "act_mediana_resp" // E-3 · «Tu actividad por servicio»: negocios y respuestas mínimos de la mediana de la ciudad (0515)
   | "ana_auto_min" // E-2 · Analítica de Auto por subcategoría: el mínimo de casos por cifra (0512; Configuración › Hogar y Auto)
   // 22 dic · las salidas de una cita confirmada (0583, lib/citas-salidas.ts)
+  // S-70 (0607) · cuánto antes de la hora se puede marcar, por categoría (lib/ya-es-hora.ts)
+  | "antes_min_auto" | "antes_min_bell" | "antes_min_dealer" | "antes_min_deporte" | "antes_min_edu" | "antes_min_fe" | "antes_min_fiesta" | "antes_min_food" | "antes_min_hogar" | "antes_min_inmueble" | "antes_min_merc" | "antes_min_ninos" | "antes_min_noche" | "antes_min_pro" | "antes_min_salud" | "antes_min_tienda" | "antes_min_trans"
+  | "tel_negocio_h" | "tel_empleo_dias" // S-74 (0608) · hasta cuándo ve el negocio el teléfono de una persona (lib/ve-telefono.ts)
   | "cita_nollego_min" | "cita_sinmarcar_h" | "cita_camino_min"
   | "plazo_min_abierto_h" // 23 dic · en los plazos de 24 y 48 h, las horas que el negocio tiene siempre con el local abierto (0596)
   // 23 dic · cuántas solicitudes puede tener una persona (0720; las lee la base: tope_persona)

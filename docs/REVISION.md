@@ -17,7 +17,7 @@ Plan: `docs/diseno/plan/belleza-completa.md`. No toca citas, dinero ni planes. Q
 1. **Buscar «me quiero tapar las canas»:** salen salones que hacen tinte (antes, un techador). También «rayitos», «crespo», «alaciado».
 2. **Super Admin › un negocio de Belleza › Equipo:** «Cómo trabaja» dice si rentan silla, a comisión o empleados, su regla de citas y la de cada silla.
 3. **Super Admin › Catálogo › Tatuajes:** la edad mínima (18) a la vista.
-4. **Alta de un negocio de Belleza «A comisión»:** se guarda como lo dijo. «Rentan su silla» nace como empleados: falta invitar a cada persona con su cuenta (B-1).
+4. **Alta de un negocio de Belleza «A comisión»:** se guarda como lo dijo. «Rentan su silla» nace como empleados y su panel (Servicios) le dice por qué: falta invitar a cada persona con su cuenta (B-1).
 5. **Panel:** los textos valen para cualquier oficio, y dicen que la renta y el porcentaje se pagan por fuera. En el sandbox, 28 negocios de ejemplo tendrán servicios.
 6. **Panel › Servicios, uno que dice «PON EL PRECIO»:** al escribir el precio y guardar, queda a la vista solo (antes seguía «Oculto» sin decirlo; vale también para Profesionales y las demás).
 

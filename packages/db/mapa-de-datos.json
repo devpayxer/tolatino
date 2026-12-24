@@ -253,6 +253,7 @@
     "business_posts": { "equipo": ["created_by", "hidden_by", "hoy_off_by"] },
     "change_proposals": { "equipo": ["created_by"] },
     "coin_rules": { "equipo": ["updated_by"] },
+    "early_requests": { "equipo": ["created_by"] },
     "compa_business_settings": { "equipo": ["updated_by"] },
     "compa_channel_numbers": { "equipo": ["added_by", "retired_by"] },
     "compa_drafts": { "equipo": ["staff_id"] },

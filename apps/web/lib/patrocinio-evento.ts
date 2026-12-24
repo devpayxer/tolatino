@@ -1,9 +1,10 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { valores } from "./config";
+import { montoVisto } from "./monto-visto";
 import { db, tx } from "./db";
 import { pasarela } from "./pagos/pasarela";
-import { CLAVE, DEVOLUCION, RENOV_ADMIN_SQL, RENOV_BANCO_COMPRA, RENOV_BANCO_SQL, RENOV_CAMINO_COMPRA, RENOV_PANEL_SQL, anotarPago, capturarCobro, cerrarRenovEnEspera, cobrar, devolucionEstado, devolverPatrocinio, devolverPendientes, devolverYDecir, errorDePuestos, esperaRenovacion, EVT_NO_APLICA, fechasPeriodo, money, noCabe, renovRechazada, YA_TIENE, renovEnCaminoSql, renovEnEsperaDice, renovSueltasEnEspera, soltarRetenido, tarjetaDe, terminarRenovacionSuelta, type Bi, type Cobro, type PatAdm, type Recibo, type RenovPanel, type ResPat } from "./patrocinio";
+import { BAJO, CLAVE, DEVOLUCION, RENOV_ADMIN_SQL, RENOV_BANCO_COMPRA, RENOV_BANCO_SQL, RENOV_CAMINO_COMPRA, RENOV_PANEL_SQL, RENOV_SUBIO, SOLO_QUIEN_PAGA, TOPE_RENOV, anotarPago, capturarCobro, cerrarRenovEnEspera, cobrar, devolucionEstado, devolverPatrocinio, devolverPendientes, devolverYDecir, errorDePuestos, esperaRenovacion, EVT_NO_APLICA, fechasPeriodo, money, noCabe, renovRechazada, YA_TIENE, renovEnCaminoSql, renovEnEsperaDice, renovSueltasEnEspera, soltarRetenido, tarjetaDe, terminarRenovacionSuelta, type Bi, type Cobro, type PatAdm, type Recibo, type RenovOk, type RenovPanel, type ResPat } from "./patrocinio";
 import type { TarjetaEvt } from "./evt-publico";
 import { esSuNegocio } from "./su-persona";
 import { llave } from "./llaves-proveedores";
@@ -127,7 +128,7 @@ export async function consultarRenovacionEvento(negocio: string, evento: string,
 /* El último día en que puede empezar: hasta patrocinio_dias_adelante y nunca después del evento («hasta el evento»: antes del día del evento). */
 const maxInicio = (e: EvtPat, P: PrecioEvt, dur: DurE) => { const m = sumar(e.hoy, P.diasAdelante), tope = dur === "until_event" ? sumar(e.dia!, -1) : e.dia!; return m < tope ? m : tope; };
 
-export type CompraEvtIn = { dur: DurE; desde: "hoy" | string; pm: string; renovar: boolean; clave: string; renovarDe?: string | null };
+export type CompraEvtIn = { dur: DurE; desde: "hoy" | string; pm: string; renovar: boolean; clave: string; renovarDe?: string | null; /* S-48 · lo que enseñó la pantalla (Montos): solo se compara */ visto?: unknown };
 /* Comprar (o reservar desde el día que se libera un puesto, o «Renovar otra semana»). `quien` = la persona del panel con Cobros y Eventos. */
 export async function comprarPatrocinioEvento(negocio: string, evento: string, quien: string, x: CompraEvtIn): Promise<ResPat> {
   if (x.dur !== "week" && x.dur !== "month" && x.dur !== "until_event") return no("Elige 1 semana, 1 mes o hasta el evento.", "Choose 1 week, 1 month or until the event.");
@@ -161,6 +162,9 @@ export async function comprarPatrocinioEvento(negocio: string, evento: string, q
   // Ya se hizo con esta clave (doble toque, o la red se cortó después de cobrar): lo mismo otra vez.
   const ya = (await db().query<{ id: string }>(`select ref_id::text as id from sponsorship_payments where idem_key = $1`, [idem])).rows[0];
   if (ya) return { ok: true, id: ya.id };
+  // Seguridad · S-48 · Lo que enseñó la pantalla contra el precio de ahora: si subió no se cobra nada y se dice; si bajó, se cobra el menor.
+  const v = montoVisto(x.visto, { total: centavos });
+  if (!v.vale) return { ok: false, msg: v.msg };
   const empiezaHoy = desde === "hoy" || (!!renovarDe && Date.parse(f.a) <= Date.now());
   const renovar = x.dur !== "until_event" && !!x.renovar;
   let retenido: string | null = null, otroMonto: { id: string; cobrado: number } | null = null;
@@ -189,7 +193,7 @@ export async function comprarPatrocinioEvento(negocio: string, evento: string, q
       await c.query(`update sponsorship_waits set status = 'compro' where kind = 'evento' and business_id = $1 and status = 'espera'`, [negocio]);
       await auditarEvento(c, quien, evento, e.ciudad, renovarDe ? "patrocinio_evento.renovar" : "patrocinio_evento.comprar",
         { patrocinio: id, negocio, duracion: x.dur, desde: f.a, hasta: f.b, monto: money(centavos), semanas: f.semanas, renovar_solo: renovar, estado: empiezaHoy ? "activo" : "reservado" });
-      return { ok: true, id, estado: empiezaHoy ? "activo" : "reservado", aviso: { hasta: f.b } };
+      return { ok: true, id, estado: empiezaHoy ? "activo" : "reservado", ...(v.bajo ? { msg: BAJO(centavos) } : {}), aviso: { hasta: f.b } };
     });
     if (r.ok && r.estado === "activo" && r.aviso) await avisoEvt(evento, "biz_patevt_activo", { hasta: r.aviso.hasta, monto: money(centavos) }).catch(() => undefined);
     // 25 nov (revisión de 621f214) · Stripe capturó otro monto que el pedido: el equipo de dinero lo sabe (fuera de la transacción, ya guardada).
@@ -235,6 +239,22 @@ export async function renovarSoloEvento(negocio: string, evento: string, quien: 
   return { ok: true };
 }
 
+/* Seguridad · S-48 (0605) · «Aceptar el precio nuevo» (lib/patrocinio.ts › aceptarPrecioRenov): solo quien lo paga y con el precio que está viendo. */
+export async function aceptarPrecioRenovEvento(negocio: string, evento: string, quien: string, id: string, visto: unknown): Promise<ResPat> {
+  if (!ID.test(String(id)) || !ID.test(String(evento))) return no("Ese patrocinio no existe.", "That sponsorship does not exist.");
+  return tx(async (c): Promise<ResPat> => {
+    const s = (await c.query<{ city_id: string; duration: DurE; payer: string }>(`select city_id, duration, payer_user_id::text as payer from event_sponsorships
+      where id = $1::bigint and event_id = $2::bigint and business_id = $3 and status in ('activo', 'reservado') and auto_renew and card_pm is not null and duration <> 'until_event' for update`, [id, evento, negocio])).rows[0];
+    if (!s) return no("Ese patrocinio ya terminó.", "That sponsorship already ended.");
+    if (s.payer !== quien) return SOLO_QUIEN_PAGA;
+    const P = await preciosEvento(), cents = s.duration === "week" ? P.week : P.month, v = montoVisto(visto, { total: cents });
+    if (!v.vale) return { ok: false, msg: v.msg };
+    await c.query(`update event_sponsorships set renew_ok_cents = $2 where id = $1::bigint`, [id, cents]);
+    await auditarEvento(c, quien, evento, s.city_id, "patrocinio_evento.precio_aceptado", { patrocinio: id, monto: money(cents) });
+    return { ok: true, id };
+  });
+}
+
 /* «Terminar antes» (el organizador): deja de salir ya; lo pagado no se devuelve (lo dice la pantalla antes de confirmar). «Cancelar reserva» (no
    empezó): se devuelve todo (lo decide la base, 'todo'). */
 export async function terminarPorDuenoEvento(negocio: string, evento: string, quien: string, id: string): Promise<ResPat> {
@@ -258,7 +278,7 @@ export async function terminarPorDuenoEvento(negocio: string, evento: string, qu
 export type FilaPatE = { id: string; estado: "reservado" | "activo" | "terminado" | "cancelado"; dur: DurE; desde: string; hasta: string; precio: number; renovar: boolean; tarjeta: string | null;
   fin: string | null; finKind: string | null; finMotivo: string | null; vistas: number; entraron: number; boletos: number; dias: number; dia: number;
   /* 0175 · En pausa (el evento no se ve), los días de pausa (cerrados y la abierta) y lo devuelto. */
-  pausado: boolean; pausaDias: number; devuelto: number } & RenovPanel;
+  pausado: boolean; pausaDias: number; devuelto: number } & RenovPanel & RenovOk;
 export type PatEvtPanel = {
   evento: { id: string; slug: string; titulo: Bi; ciudad: string; ciudadN: string; tz: string; dia: string | null; vivo: boolean; entry: string };
   precios: PrecioEvt; libres: { week: ConsultaE; month: ConsultaE; until_event: ConsultaE }; hoy: string; previa: TarjetaEvt | null;
@@ -266,7 +286,7 @@ export type PatEvtPanel = {
   espera: boolean; tarjetas: { pm: string; marca: string; ultimos4: string; vence: string; def: boolean }[]; modo: "stripe" | "simulador" | "apagado"; pk: string | null;
 };
 const FILA = `s.id::text, s.status as estado, s.duration as dur, to_char(s.starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde,
-  to_char(s.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta, s.price_cents as precio, s.auto_renew as renovar,
+  to_char(s.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta, s.price_cents as precio, s.auto_renew as renovar, s.renew_ok_cents as "renovOk", s.payer_user_id = $3::uuid as paga,
   (select upper(t.marca) || ' ·· ' || t.l4 from tarjeta_resumen(s.card_pm) t) as tarjeta,
   to_char(s.ended_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as fin, s.end_kind as "finKind", s.end_reason as "finMotivo",
   coalesce(st.views, 0)::int as vistas, coalesce(st.entries, 0)::int as entraron, coalesce(st.orders, 0)::int as boletos,
@@ -308,14 +328,16 @@ export async function patEvtVivo(negocio: string, evento: string): Promise<boole
 }
 
 /* ── Avisos al organizador ── */
-export async function avisoEvt(evento: string, tpl: string, v: { hasta?: string; monto?: string; tarjeta?: string; motivo?: string | Bi; n?: string; total?: string }) {
+export async function avisoEvt(evento: string, tpl: string, v: { hasta?: string; monto?: string; tarjeta?: string; motivo?: string | Bi; n?: string; total?: string }, solo?: { uid: string; unaVez: string }): Promise<boolean> {
   const x = (await db().query<{ negocio: string; titulo: Bi; ciudad: string; tz: string }>(
     `select e.business_id as negocio, e.title as titulo, ci.name as ciudad, ci.timezone as tz from events e join cities ci on ci.id = e.city_id where e.id = $1::bigint`, [evento])).rows[0];
-  if (!x) return;
+  if (!x) return false;
   const fh = (l: string) => new Intl.DateTimeFormat(l, { timeZone: x.tz, day: "numeric", month: "short" }).format(new Date(v.hasta!)).replace(/\./g, "");
   const hasta: string | Bi = v.hasta ? { es: fh("es-US"), en: fh("en-US") } : "";
-  await (await import("./avisos")).avisarNegocio(x.negocio, tpl, { evento: x.titulo, ciudad: x.ciudad, hasta, monto: v.monto ?? "", tarjeta: v.tarjeta ?? "", motivo: v.motivo ?? "", n: v.n ?? "", total: v.total ?? "" },
-    { href: `/panel/${x.negocio}/eventos?det=evt:pat:${evento}` });
+  const A = await import("./avisos"), todo = { evento: x.titulo, ciudad: x.ciudad, hasta, monto: v.monto ?? "", tarjeta: v.tarjeta ?? "", motivo: v.motivo ?? "", n: v.n ?? "", total: v.total ?? "" }, href = `/panel/${x.negocio}/eventos?det=evt:pat:${evento}`;
+  if (solo) return !!(await A.avisar(solo.uid, tpl, todo, { href, ref: ["business", x.negocio], unaVez: solo.unaVez })); // a quien lo paga, no a los dueños
+  await A.avisarNegocio(x.negocio, tpl, todo, { href });
+  return true;
 }
 
 /* ── El barrido (cada minuto, lib/barrido.ts) ── */
@@ -384,6 +406,20 @@ export async function barrerPatrociniosEventos(): Promise<{ terminaron: number; 
     if (r.r === "renovado") renovados++; else vencieron++;
     if (!r.callar) await avisoEvt(r.evento, r.tpl, r.v).catch(() => undefined);
   }, { clave: (x) => x.id });
+  // Seguridad · S-48 (0605) · El precio subió y está por renovarse solo: se avisa antes, una vez por precio (lib/patrocinio.ts › barrerPatrocinios).
+  const SUB = (await db().query<{ id: string; evento: string; payer: string; hasta: string; precio: number; pago: number }>(
+    `select s.id::text, s.event_id::text as evento, s.payer_user_id::text as payer, to_char(s.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta, p.cents as precio, s.price_cents as pago
+       from event_sponsorships s cross join lateral (select cfg_int(case when s.duration = 'week' then 'patrocinio_evt_semana_cents' else 'patrocinio_evt_mes_cents' end) as cents) p
+      where s.status = 'activo' and s.paused_at is null and s.duration <> 'until_event' and s.auto_renew and s.card_pm is not null
+        and s.ends_at > now() and s.ends_at <= now() + make_interval(days => cfg_int('patrocinio_aviso_subida_dias'))
+        and p.cents > ${TOPE_RENOV} and s.renew_avisado_cents is distinct from p.cents and not exists (select 1 from event_sponsorships z where z.renewed_from = s.id)
+        and not negocio_se_fue(s.business_id) and persona_recibe(s.payer_user_id)
+        and exists (select 1 from event_dates d where d.event_id = s.event_id and d.listable and d.ends_at > s.ends_at)
+      order by s.ends_at, s.id limit 200`)).rows;
+  await B.cada(SUB, (x) => `precio ${x.id}`, async (x) => {
+    if (await avisoEvt(x.evento, "biz_patevt_subio", { hasta: x.hasta, monto: money(x.precio), total: money(x.pago) }, { uid: x.payer, unaVez: `patevt_subio:${x.id}:${x.precio}` }))
+      await db().query(`update event_sponsorships set renew_avisado_cents = $2 where id = $1::bigint and status = 'activo' and renew_avisado_cents is distinct from $2::int`, [x.id, x.precio]);
+  });
   // «Avísame si se libera un puesto»: hay uno libre esta semana en Eventos de su ciudad.
   const W = (await db().query<{ id: string; negocio: string; ciudad: string }>(
     `select w.id::text, w.business_id as negocio, w.city_id as ciudad from sponsorship_waits w where w.kind = 'evento' and w.status = 'espera'
@@ -441,8 +477,8 @@ export async function renovacionConsultadaEvt(id: string): Promise<void> {
 }
 async function vencerUnoEvt(id: string): Promise<VencidoE | null> {
   return tx(async (c) => {
-    const s = (await c.query<{ id: string; event_id: string; business_id: string; city_id: string; duration: DurE; auto_renew: boolean; card_pm: string | null; payer_user_id: string; fin: string; b_on: boolean }>(
-      `select s.id::text, s.event_id::text, s.business_id, s.city_id, s.duration, s.auto_renew, s.card_pm, s.payer_user_id, ((s.ends_at at time zone ci.timezone)::date)::text as fin,
+    const s = (await c.query<{ id: string; event_id: string; business_id: string; city_id: string; duration: DurE; auto_renew: boolean; card_pm: string | null; payer_user_id: string; tope: number; fin: string; b_on: boolean }>(
+      `select s.id::text, s.event_id::text, s.business_id, s.city_id, s.duration, s.auto_renew, s.card_pm, s.payer_user_id, ${TOPE_RENOV} as tope, ((s.ends_at at time zone ci.timezone)::date)::text as fin,
               not negocio_se_fue(s.business_id) and persona_recibe(s.payer_user_id) as b_on
          from event_sponsorships s join cities ci on ci.id = s.city_id where s.id = $1::bigint and s.status = 'activo' and s.ends_at <= now() for update of s`, [id])).rows[0];
     if (!s) return null;
@@ -454,6 +490,12 @@ async function vencerUnoEvt(id: string): Promise<VencidoE | null> {
     // puesto, la tarjeta ni el evento (Stripe pudo cobrarla); una anotada que nunca salió se suelta si ya no aplica (lib/patrocinio.ts › vencerUno).
     const CF = await import("./cobro-fuera");
     const camino = await CF.enCamino("patrocinio_evento", id), mandada = !!camino?.enviada;
+    const sinSuOk = async (cents: number) => {
+      const m = RENOV_SUBIO(cents);
+      if (camino) await CF.soltarSinMandar(camino.id, "price_went_up");
+      await terminar(m);
+      return { r: "termino" as const, evento: s.event_id, tpl: "biz_patevt_no_renovo", v: { motivo: m } };
+    };
     // 29 nov (revisión de Fable de 61f4aba (1)) · Su renovación ya se rechazó sin cobro y el proceso se cortó antes de terminarlo: termina con ESE motivo y su
     // aviso; nunca otra intención (lib/patrocinio.ts › renovRechazada).
     const rechazo = camino ? null : await renovRechazada(c, "evento", id);
@@ -485,6 +527,10 @@ async function vencerUnoEvt(id: string): Promise<VencidoE | null> {
       const centavos = s.duration === "week" ? P.week : P.month, idem = `pat-evento-renov-${id}`;
       // Una renovación ya anotada se cobra con SU monto (el de Configuración el día que se anotó), nunca con otro.
       const aCobrar = camino?.monto ?? centavos;
+      // Seguridad · S-48 · Fuera de sesión nunca se cobra más de lo que aceptó quien paga (lo que pagó, o el precio nuevo que aceptó en el panel). Si subió, termina en
+      // su fecha sin cobro. Una renovación ya mandada a Stripe se termina con su monto.
+      const v = montoVisto({ total: mandada ? aCobrar : s.tope }, { total: aCobrar });
+      if (!v.vale) return await sinSuOk(aCobrar);
       const cobro: Cobro = { kind: "evento", negocio: s.business_id, ciudad: s.city_id, payer: s.payer_user_id, pm: tarjeta.pm, centavos: aCobrar, idem, razon: "renovacion", meta: { business_id: s.business_id, event_id: s.event_id, duration: s.duration }, ref: id };
       // 0247 · Con su período (la renovación en camino guarda su puesto) y, si la renovación se apagó o el evento ya no sigue mientras esperaba al banco, sin
       // seguir esperando (forzar: su intento se cancela; si ya la habían confirmado, se renueva con ese cobro). lib/patrocinio.ts › vencerUno.

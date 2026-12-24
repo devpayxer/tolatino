@@ -1,3 +1,5 @@
+import { VE_TELEFONO_CANDIDATO } from "./ve-telefono";
+import { soloLectura } from "./vista-equipo";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import { telBonito } from "./tel-bonito";
@@ -147,8 +149,8 @@ export async function vacantesPanel(negocio: string) {
 }
 export type VacPanel = Awaited<ReturnType<typeof vacantesPanel>>;
 
-export type AppPanel = { id: string; number: string; name: string; phone: string; exp: Exp; days: number[]; langs: string[]; note: string | null; st: EstApp; iv: string | null; ivOk: boolean; at: string };
-const APP_SQL = `a.id::text, a.number, a.name, a.phone, a.experience as exp, a.days, a.languages as langs, a.note, a.status as st,
+export type AppPanel = { id: string; number: string; name: string; phone: string | null; exp: Exp; days: number[]; langs: string[]; note: string | null; st: EstApp; iv: string | null; ivOk: boolean; at: string };
+const APP_SQL = () => `a.id::text, a.number, a.name, case when ${soloLectura() ? "false" : VE_TELEFONO_CANDIDATO("a", "j")} then a.phone end as phone, a.experience as exp, a.days, a.languages as langs, a.note, a.status as st,
   to_char(a.interview_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as iv, a.interview_confirmed as "ivOk", to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at`;
 export async function vacantePanel(negocio: string, id: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
@@ -157,10 +159,10 @@ export async function vacantePanel(negocio: string, id: string) {
        from job_postings j join cities ci on ci.id = j.city_id where j.business_id = $1 and j.id = $2::bigint and j.status <> 'removed'`, [negocio, id])).rows[0];
   if (!j) return null;
   const [apps, ivDias] = await Promise.all([
-    db().query<AppPanel>(`select ${APP_SQL} from job_applications a where a.job_id = $1::bigint order by a.id desc limit 200`, [id]),
+    db().query<AppPanel>(`select ${APP_SQL()} from job_applications a join job_postings j on j.id = a.job_id where a.job_id = $1::bigint order by a.id desc limit 200`, [id]),
     diasEntrevista(db(), negocio, j.tz),
   ]);
-  return { ...j, solicitudes: apps.rows.map((a) => ({ ...a, phone: telBonito(a.phone) })), ivDias };
+  return { ...j, solicitudes: apps.rows.map((a) => ({ ...a, phone: a.phone && telBonito(a.phone) })), ivDias };
 }
 export type VacPanelDet = NonNullable<Awaited<ReturnType<typeof vacantePanel>>>;
 
@@ -232,8 +234,8 @@ export type PasoVac = "pausar" | "publicar" | "cubrir" | "quitar";
 export async function pasoVacante(negocio: string, id: string, paso: PasoVac, alGuardar?: AlGuardar): Promise<Res> {
   if (!/^\d{1,18}$/.test(id)) return no("Esa vacante no existe.", "That job does not exist.");
   const Q: Record<PasoVac, [string[], string]> = {
-    pausar: [["live"], `status = 'paused'`], publicar: [["draft", "paused", "filled"], `status = 'live', published_at = coalesce(published_at, now())`],
-    cubrir: [["live", "paused"], `status = 'filled'`], quitar: [["draft", "live", "paused", "filled"], `status = 'removed'`],
+    pausar: [["live"], `status = 'paused'`], publicar: [["draft", "paused", "filled"], `status = 'live', published_at = coalesce(published_at, now()), filled_at = null`],
+    cubrir: [["live", "paused"], `status = 'filled', filled_at = now()`], quitar: [["draft", "live", "paused", "filled"], `status = 'removed'`],
   };
   return txAuditada(alGuardar, async (c) => {
     const j = (await c.query<{ status: string; hidden: boolean }>(`select status, hidden_at is not null as hidden from job_postings where id = $1::bigint and business_id = $2 for update`, [id, negocio])).rows[0];
@@ -278,10 +280,13 @@ export async function horarioVac(negocio: string) {
 export async function responderSolicitud(negocio: string, appId: string, paso: "contact" | "interview" | "not_selected", iv?: { d: number; h: number } | null, alGuardar?: AlGuardar): Promise<Res> {
   if (!/^\d{1,18}$/.test(appId)) return no("Esa solicitud no existe.", "That application does not exist.");
   return txAuditada(alGuardar, async (c) => {
-    const a = (await c.query<{ status: EstApp; tz: string }>(
-      `select a.status, ci.timezone as tz from job_applications a join cities ci on ci.id = a.city_id where a.id = $1::bigint and a.business_id = $2 for update of a`, [appId, negocio])).rows[0];
+    const a = (await c.query<{ status: EstApp; tz: string; vac: string }>(
+      `select a.status, ci.timezone as tz, j.status as vac from job_applications a join cities ci on ci.id = a.city_id join job_postings j on j.id = a.job_id where a.id = $1::bigint and a.business_id = $2 for update of a`, [appId, negocio])).rows[0];
     if (!a) return no("Esa solicitud ya no está.", "That application is gone.");
     if (a.status === "withdrawn") return no("La persona retiró su solicitud.", "The person withdrew the application.");
+    // Seguridad · S-74 · Con la vacante cerrada no se retoma a quien no se había contestado (volvería a verse su teléfono).
+    if (paso !== "not_selected" && a.vac !== "live" && a.vac !== "paused" && !(a.vac === "filled" && (a.status === "contact" || a.status === "interview")))
+      return no("Esta vacante está cerrada. Publícala otra vez para contactar a más personas.", "This job is closed. Publish it again to contact more people.");
     if (paso === "interview") {
       if (!iv || !Number.isInteger(iv.d) || iv.d < 1 || iv.d > 10 || !Number.isInteger(iv.h) || iv.h < 6 || iv.h > 21) return no("Elige el día y la hora.", "Pick the day and time.");
       // Un día que el negocio abre (horario general) y a una hora dentro de su horario.

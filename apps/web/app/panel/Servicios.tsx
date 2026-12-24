@@ -9,6 +9,7 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { sillaInvitarCobro } from "./acciones-servicios";
 import { subirFoto } from "@/lib/subir-foto";
 import type { Persona, Servicio, SvcPanel } from "@/lib/servicios";
+import { cambiosDePrecio, firmaCambios } from "@/lib/modelo-precios";
 import { citasGuardar, citasModulo, modeloGuardar, servicioGuardar, servicioMover, servicioQuitar, servicioVisible, sillaGuardar, type ServicioIn } from "./acciones-servicios";
 import type { Ctx, Sec } from "./Panel";
 import { ponPrecioNota, ponPrecioTag, sugeridosCatBloques } from "./SugeridosCat";
@@ -83,6 +84,9 @@ export function serviciosBloques(c: Ctx): Sec {
   const nAdm = X.servicios.filter((s) => s.adm != null).length;
   if (nAdm) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`${nAdm === 1 ? "1 servicio lo ocultó" : `${nAdm} servicios los ocultó`} To’Latino: no ${nAdm === 1 ? "sale" : "salen"} en tu página.`, `${nAdm} service${nAdm === 1 ? " was" : "s were"} hidden by To’Latino.`) });
   if (X.rubro !== "noche") out.push({ type: "rows", k: E2("CÓMO TRABAJA TU NEGOCIO", "HOW YOUR BUSINESS WORKS"), items: [{ icon: "users", t: MODEL(c)[X.model][0], s: MODEL(c)[X.model][1], r: X.model === "chair" && X.rent ? E2(`${fp(X.rent)}/semana`, `${fp(X.rent)}/week`) : X.model === "comm" && X.comm != null ? `${X.comm} %` : undefined, chev: true, onClick: () => c.det("svm") }] });
+  if (X.dijoSilla) out.push({ type: "note", tone: "info", icon: "info", t: E2("Dijiste que rentan su silla. Por ahora quedaste como «Empleados»: tú pones los precios y los depósitos llegan a tu cuenta. Todavía no se puede invitar a cada persona con su propia cuenta. Si pagas por porcentaje, elige «A comisión» arriba.",
+    "You said they rent their chairs. For now you are set up as “Employees”: you set the prices and deposits go to your account. You can’t yet invite each person with their own account. If you pay a percentage, choose “On commission” above."),
+    cta: E2("Entendido", "Got it"), onCta: () => c.run(() => modeloGuardar(c.d.id, "emp", null, null), E2("Listo: sigues como «Empleados».", "Done: you stay as “Employees”.")) });
   const svc = X.servicios.filter((s) => !s.extra), ex = X.servicios.filter((s) => s.extra);
   out.push({ type: "tabs", items: [{ l: E2("Servicios", "Services"), n: String(svc.length), on: v === "svc", onClick: () => c.setUi({ svT: "svc" }) }, { l: E2("Extras", "Extras"), n: String(ex.length), on: v === "ext", onClick: () => c.setUi({ svT: "ext" }) },
     ...(W ? [{ l: W, n: String(X.gente.length), on: v === "ppl", onClick: () => c.setUi({ svT: "ppl" }) }] : [])] });
@@ -180,7 +184,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   if (rub === "fe") sp0.k = s0 ? FE_DE_ITEM(s0.k, s0.a?.fe) : "gratis";
   const base: FSvc = s0 ? { ...sp0, price: s0.k === "pct" ? String(s0.cents / 100) : String(s0.cents / 100), name: s0.name.es, en: s0.name.en, desc: s0.desc.es ?? "", descEn: s0.desc.en ?? "", sec: s0.sec ?? "", newSec: "", desde: s0.desde, dur: s0.dur, buf: s0.buf, foto: s0.foto, visible: !s0.oculto || (!s0.gratis && !!X.sug?.sinPrecio.includes(s0.id)), // sin precio nace oculto: al ponérselo sale (como en Auto y Hogar)
      
-      hacen: Object.fromEntries(X.gente.map((p) => { const h = s0.hacen.find((z) => z.id === p.id); return [p.id, h ? (h.cents == null ? "" : String(h.cents / 100)) : null]; })),
+      hacen: Object.fromEntries(X.gente.map((p) => { const h = s0.hacen.find((z) => z.id === p.id); return [p.id, h ? (h.cents == null ? (X.model === "chair" && s0.cents > 0 ? String(s0.cents / 100) : "") : String(h.cents / 100)) : null]; })),
       opts: s0.opts.map((g) => ({ t: g.t.es, tEn: g.t.en, o: g.o.map((o) => ({ n: o.n.es, nEn: o.n.en, p: o.p / 100, m: o.m })) })) }
     : { ...sp0, name: "", en: "", desc: "", descEn: "", sec: sec0, newSec: ex && !secEx ? "Extras" : "", price: ex ? "5" : "", desde: !ex, dur: ex ? 10 : 30, buf: 0, foto: null, visible: true, hacen: Object.fromEntries(X.gente.map((p) => [p.id, ""])), opts: [] };
   const F = c.form<FSvc>(`det:svc:${id}`, base), d = F.d, setF = F.set, out: (Bloque | null)[] = [];
@@ -400,7 +404,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   // Las formas que ya dicen «gratis» (lo gratis y el curso sin donativo de una iglesia, la visita al salón) se guardan marcadas: elegirlas es marcarlo.
   const formaG = !ex && ((rub === "fe" && (d.k === "gratis" || (d.k === "curso" && !(parseFloat(d.price) > 0)))) || (rub === "fiesta" && d.k === "visita")), libre = gratis || formaG;
   const apply = (x: FSvc) => servicioGuardar(c.d.id, isNew ? "new" : id, {
-    gratis: libre,
+    gratis: libre, model: X.model,
     name: x.name, en: x.en, desc: x.desc, descEn: x.descEn, sec: x.sec, newSec: x.newSec, price: libre ? 0 : chair && !ex ? minPositivo(Object.values(x.hacen).map((v) => parseFloat(v ?? "") || 0)) : parseFloat(x.price) || 0,
     desde: !libre && x.desde, dur: x.dur, buf: x.buf, foto: x.foto, visible: x.visible, extra: ex,
     hacen: Object.fromEntries(Object.entries(x.hacen).map(([k, v]) => [k, chair && !ex && !gratis ? (v ? parseFloat(v) : -1) : v == null ? -1 : null])) as ServicioIn["hacen"],
@@ -427,11 +431,15 @@ export function modeloDetalle(c: Ctx): Sec {
   const { E2 } = c, X = S(c), M = MODEL(c);
   const F = c.form<FMod>("det:svm", { model: X.model, rent: X.rent != null ? String(X.rent / 100) : "", comm: X.comm ?? 60 }), d = F.d;
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("SERVICIOS", "SERVICES"), t: E2("Cómo trabaja tu negocio", "How your business works"), s: E2("Cambia cómo se ponen los precios y quién maneja la agenda.", "Changes how prices are set and who runs the schedule."), onBack: () => c.closeDet() },
-    { type: "rows", items: (["chair", "comm", "emp"] as const).map((k) => ({ icon: k === "chair" ? "users" : k === "comm" ? "dollar" : "store", t: M[k][0], s: M[k][1], tag: d.model === k ? E2("ASÍ TRABAJAS", "CURRENT") : null, tone: "signal", chev: false, onClick: () => F.set({ model: k }) })) }];
+    { type: "rows", items: (["chair", "comm", "emp"] as const).map((k) => ({ icon: k === "chair" ? "users" : k === "comm" ? "dollar" : "store", t: M[k][0], s: M[k][1], tag: X.model === k ? E2("ASÍ TRABAJAS", "CURRENT") : d.model === k ? E2("ELEGIDO", "CHOSEN") : null, tone: X.model === k ? "signal" : "pro", chev: false, onClick: () => F.set({ model: k }) })) }];
   if (d.model === "chair") out.push({ type: "field", k: E2("RENTA DE LA SILLA · POR SEMANA · OPCIONAL", "CHAIR RENT · PER WEEK · OPTIONAL"), val: d.rent, pre: "$", im: "decimal", max: 6, onChange: (v) => F.set({ rent: v.replace(/[^0-9.]/g, "").slice(0, 6) }), help: E2("Solo para tus cuentas: el cliente no lo ve.", "Only for your records: clients don’t see it.") });
   if (d.model === "comm") out.push({ type: "step", t: E2("Le toca a cada quien", "Each person gets"), s: E2("De cada servicio.", "Of each service."), v: `${d.comm} %`, onM: () => F.set({ comm: Math.max(0, d.comm - 5) }), onP: () => F.set({ comm: Math.min(100, d.comm + 5) }) });
+  // Antes de cambiar se enseña qué precios cambian, uno por uno; el botón lo dice y el servidor lo comprueba (firmaCambios).
+  const cambian = cambiosDePrecio(X.preciosSilla ?? [], X.model, d.model).filter((x) => X.gente.some((p) => p.id === x.member)), cobra = (n: number) => (n ? fp(n) : E2("sin precio", "no price"));
   if (d.model !== X.model) out.push({ type: "note", tone: "warn", icon: "info", t: d.model === "chair" ? E2("Con sillas rentadas cada uno pone su precio en cada servicio y decide si confirma al instante y su depósito.", "With rented chairs each sets their price on each service and decides instant approval and deposit.") : E2("Todos cobran el precio del negocio; las reglas de citas son las del negocio.", "Everyone charges the business’s price; booking rules are the business’s.") });
-  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: true, apply: (x: FMod) => modeloGuardar(c.d.id, x.model, x.model === "chair" && x.rent ? parseFloat(x.rent) : null, x.model === "comm" ? x.comm : null), onDone: () => c.closeDet() } };
+  if (cambian.length) out.push({ type: "rows", k: E2(`PRECIOS QUE CAMBIAN · ${cambian.length}`, `PRICES THAT CHANGE · ${cambian.length}`), items: cambian.map((x) => { const s = X.servicios.find((z) => z.id === x.item)!, p = X.gente.find((z) => z.id === x.member)!; return { key: `${x.item}:${x.member}`, icon: "dollar", t: `${E2(s.name.es, s.name.en || s.name.es)} · ${first(p.nombre)}`, s: E2(`Hoy ${cobra(x.de)}`, `Today ${cobra(x.de)}`), r: cobra(x.a), chev: false }; }) },
+    { type: "note", tone: "info", icon: "info", t: d.model === "chair" ? E2("Vuelven los precios que tenía cada silla. Las citas ya pedidas conservan el precio que el cliente aceptó.", "Each chair’s earlier prices come back. Bookings already made keep the price the client accepted.") : E2("Los precios de cada silla se guardan por si vuelves a rentar. Las citas ya pedidas conservan el precio que el cliente aceptó.", "Each chair’s prices are kept in case you rent chairs again. Bookings already made keep the price the client accepted.") });
+  return { blocks: out, ed: { F, l: cambian.length ? E2("Cambiar y guardar", "Change and save") : E2("Guardar", "Save"), valid: true, apply: (x: FMod) => modeloGuardar(c.d.id, x.model, x.model === "chair" && x.rent ? parseFloat(x.rent) : null, x.model === "comm" ? x.comm : null, firmaCambios(cambian)), onDone: () => c.closeDet() } };
 }
 
 /* ── Citas: las reglas (Panel v2 · k === 'citas') ── */
@@ -466,6 +474,7 @@ export function citasBloques(c: Ctx): Sec {
 
 /* ── Sillas y agenda (dash2-cat): cada silla decide ── */
 export function sillasBloques(c: Ctx): Sec {
+  if (S(c).model !== "chair") return citasBloques(c); // con empleados o a comisión mandan las reglas del negocio: lo de cada silla no se ve
   const { E2 } = c, X = S(c), G = X.gente;
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("CITAS", "BOOKINGS"), t: E2("Sillas y agenda", "Chairs and schedule"), s: E2("Cada silla tiene su precio, su depósito y su forma de confirmar. Por ahora las ajustas tú aquí.", "Each chair has its own price, deposit and approval. For now, you set them here."), onBack: () => c.go("mod", "citas") },
     { type: "kpis", cols: c.desk ? "repeat(3,minmax(0,1fr))" : "repeat(3,minmax(0,1fr))", items: [{ k: E2("SILLAS", "CHAIRS"), v: String(G.length) }, { k: E2("AL INSTANTE", "INSTANT"), v: String(G.filter((p) => p.auto).length) }, { k: E2("CON DEPÓSITO", "WITH DEPOSIT"), v: String(G.filter((p) => (p.dep ?? 0) > 0).length) }] }];
