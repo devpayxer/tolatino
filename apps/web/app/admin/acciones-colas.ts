@@ -1190,6 +1190,54 @@ export async function decidirDisputa(id: string, accion: "responder" | "aceptar"
   return { ok: true, mensaje: accion === "responder" ? E2("Respondida. El banco decide; te avisamos el resultado y al negocio también.", "Answered. The bank decides; we will tell you the result, and the business too.") : E2("Aceptada: el dinero vuelve al cliente.", "Accepted: the money goes back to the customer.") };
 }
 
+/* 24 dic (KG + JP, pieza 6a; dinero) · Un mes de un plan en revisión: se dio, no se dio o pasa al mes que viene (lib/plan-cola.ts). Los permisos de «Disputas con el banco»: colas:aprobar y,
+   por tocar dinero, tx:aprobar. visto: lo que la pantalla dijo que iba a pasar; si ya es otra cosa, no se decide. El mes, su dinero, el caso y la auditoría van en la misma transacción.
+   Guardián planUnMesUnPago; equipoNoActuaSobreSuPersona y equipoNoActuaSobreSuNegocio (abrir). */
+const PLAN_MES: Record<string, [string, string]> = { dio: ["plan.mes_dio", "la visita se dio"], no_dio: ["plan.mes_no_dio", "la visita no se dio"], mes: ["plan.mes_pasa", "lo pagado pasa al mes que viene"] };
+export async function decidirPlanMes(id: string, que: "dio" | "no_dio" | "mes", texto: string, visto: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await quien();
+  if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money."));
+  const m = motivoOk(texto);
+  if (m.length < 4) return no(E2("Escribe el motivo.", "Write the reason."));
+  if (!Object.hasOwn(PLAN_MES, que) || typeof visto !== "string") return no(E2("Actualiza la pantalla.", "Refresh the screen."));
+  const PC = await import("@/lib/plan-cola"), cobros = await import("@/lib/cobros");
+  const vio = await tx(async (c) => { // sin candados todavía: de qué mes es y si es de su cola, de su ciudad y no suyo
+    const q = await abrir(c, s, id);
+    if (typeof q === "string") return q;
+    const k = await partesDelCaso(c, s.id, q.id);
+    if (await esSuPersona(c, s.id, ...k.cuentas)) return E2(PC.ES_SUYO.es, PC.ES_SUYO.en);
+    return q;
+  });
+  if (typeof vio === "string") return no(vio);
+  if (vio.queue !== "plan" || vio.subject_kind !== "plan_month") return no(E2("Ese caso no es de esta cola.", "That case is not in this queue."));
+  let d: Awaited<ReturnType<typeof PC.decidirMes>>;
+  try {
+    d = await tx(async (c) => {
+      await ponerAcceso(c, { equipo: s.id });
+      let q: Fila | null = null;
+      const r = await PC.decidirMes(c, { fila: vio.subject_id, que, visto, quien: s.id }, async () => {
+        const x = await abrir(c, s, id);
+        if (typeof x === "string") throw new PC.NoSeDecide({ es: x, en: x });
+        q = x;
+      }, (y) => cobros.anotarDevolucionPago(c, { ...y, por: "admin", actorId: s.id, nadieMira: true, sinVisita: true }), m);
+      if ("no" in r) return r;
+      await cerrar(c, q!, s, que, m);
+      await auditar(c, { actor: s.id, action: PLAN_MES[que]![0], targetKind: "plan", targetId: r.m.numero, city: vio.city_id, before: { mes: r.m.mes.slice(0, 7), estado: r.m.estado, motivo: r.m.motivo },
+        after: { decision: PLAN_MES[que]![1], dinero: `${r.efecto} ${dolares(r.cents)}`, ...(r.a ? { pasa_a: r.a.slice(0, 7) } : {}) }, reason: m });
+      return r;
+    });
+  } catch (e) {
+    if (e instanceof PC.NoSeDecide) return no(E2(e.msg.es, e.msg.en));
+    throw e;
+  }
+  if ("no" in d) return no(E2(d.no.es, d.no.en));
+  const r = await PC.trasDecidir(d);
+  listo();
+  return { ok: true, mensaje: E2(r.es, r.en) };
+}
+
 /* 4ne · Noche (Mesas no respetadas / Sin identificación): pausar mesas y lista del local o cerrar como revisado. */
 export async function decidirNoche(id: string, pausar: boolean, texto: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);

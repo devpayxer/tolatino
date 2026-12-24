@@ -23,6 +23,7 @@ import { ALC_CASO } from "./admin-alcohol-comun";
 import { MOTIVOS_NEG } from "./reportar-negocio-comun";
 import { PLAZO_SQL, SIN_FECHA_SQL, VISTO_LIC_SQL, RECOMPROBAR_TOPE_SQL } from "./licencias-comun";
 import { nombreOTel } from "./nombre-equipo";
+import { mesLargo, motivoMes } from "./plan-cola-comun";
 import { OPERACION_DELICADA } from "./operacion-delicada";
 
 /* ADM-COLAS: lo que espera una decisión. El servidor decide qué ve cada persona: las colas de su rol (lib/colas.ts),
@@ -46,7 +47,7 @@ export async function slasColas(): Promise<Record<Cola, number>> {
 
 export type CasoLista = {
   id: string; queue: Cola; title: string; sub: string; who: { name: string; image?: string; initials?: string } | null;
-  assignee: string | null; mine: boolean; esp: ReturnType<typeof espera>; priority: string; tk?: string;
+  assignee: string | null; mine: boolean; esp: ReturnType<typeof espera>; priority: string; tk?: string; plan?: { numero: string; mes: string; motivo: string; cents: number; negocio: string };
 };
 
 /* 9n-3 · Antes la lista traía 200 casos y todo lo demás (los conteos de las pestañas, los vencidos, los filtros «Míos / Sin asignar / Vencidos») se
@@ -80,7 +81,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     subject_kind: string; sctype: string | null; sname: string | null; rpreason: string | null; rpn: number; rpbiz: boolean; chreason: string | null; chn: number; chbiz: boolean; dpnum: string | null; sopk: string | null; sopr: string | null; dpamt: number | null; dpreason: string | null; dpdue: string | null;
     lst: string | null; lnext: string | null; vjn: number; vjf: string | null; vji: string | null;
     ctext: string | null; cn: number; creason: string | null; cflag: string | null; uname: string | null; tuname: string | null; apel: string | null; mkind: string | null; vseg: number | null; evt: string | null; sla_h: number;
-    tk: string | null; dinc: string | null; fsig: string | null; alck: string | null; nrm: string | null; nrn: number; nrp: string | null; nrs: boolean; dmn: string | null;
+    tk: string | null; dinc: string | null; fsig: string | null; alck: string | null; nrm: string | null; nrn: number; nrp: string | null; nrs: boolean; dmn: string | null; plmes: string | null;
   };
   const r = await qAcceso<FilaLista>({ equipo: s.id },
     `select q.id::text, q.queue, q.opened_at, q.priority, q.assigned_to, u.first_name as assignee, q.subject_kind, sc.type as sctype,
@@ -102,6 +103,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             (select o.kind from help_requests h join operations o on o.id = h.operation_id where q.queue in ('sop', 'cuidado', 'salir', 'estafa') and h.id = entero_o_nulo(q.subject_id)) as sopk,
             (select h.reason from help_requests h where not ${AYUDA_SALUD} and q.queue in ('sop', 'cuidado', 'salir', 'estafa') and h.id = entero_o_nulo(q.subject_id)) as sopr,
             (select d.amount_cents from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpamt,
+            (select o.number || '|' || to_char(m.month, 'YYYY-MM') || '|' || m.motivo || '|' || coalesce(p.amount_cents, ps.price_cents) from plan_months m join plan_subscriptions ps on ps.id = m.plan_id join operations o on o.id = ps.operation_id left join payments p on p.id = m.payment_id where q.queue = 'plan' and m.id = entero_o_nulo(q.subject_id)) as plmes,
             (select d.reason from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpreason,
             (select to_char(d.evidence_due_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpdue,
             (select l.status from licenses l where q.queue = 'lic' and l.id = entero_o_nulo(q.subject_id)) as lst,
@@ -153,7 +155,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     const b = x.bname ?? "";
     const tk = (x.tk ?? "|").split("|");
     const di = (x.dinc ?? "||").split("|"), DK: Record<string, string> = { accidente: "Accidente", codigo: "Código del cliente", reclamo: "Reclamo", otro: "Incidencia", ubicacion: "Ubicación que no cuadra" };
-    const fs = (x.fsig ?? "|").split("|");
+    const fs = (x.fsig ?? "|").split("|"), pm = x.plmes?.split("|"), pl = pm ? { numero: pm[0]!, mes: pm[1]!, motivo: pm[2]!, cents: Number(pm[3]) } : null; // KG + JP · el mes del plan
     const t = x.queue === "entrega" ? { title: `${DK[di[0] ?? ""] ?? "Incidencia"}${di[1] ? ` · #${di[1]}` : ""}${b ? ` · ${b}` : ""}`, sub: di.slice(2).join("|") || "Incidencia de entrega" }
       // 9al-7 · Alcohol: lo que marcó el sistema (0444 › alcohol_casos), el más nuevo y cuántos motivos lleva el caso.
       : x.queue === "alc" ? { title: `Alcohol · ${x.uname ?? "Vecino"}`, sub: `${ALC_CASO[(x.alck ?? "|").split("|")[0] ?? ""] ?? "Lo marcó el sistema"}${Number((x.alck ?? "|").split("|")[1]) > 1 ? ` · ${(x.alck ?? "|").split("|")[1]} motivos` : ""}` }
@@ -179,6 +181,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "sop" ? { title: `${AYUDA_DE[x.sopk ?? "order"] ?? "Ayuda con un pedido"} · ${b}`, sub: x.sopr === "inseguro" ? "Se sintió inseguro · va directo a To'Latino" : "El cliente espera una respuesta" }
       : x.queue === "mesa" ? { title: `Mesas no respetadas · ${b}`, sub: `${UMBRAL_NOCHE} o más en 30 noches · mira cada una` }
       : x.queue === "noid" ? { title: `Sin identificación · ${b}`, sub: `${UMBRAL_NOCHE} o más mesas con depósito en 30 noches` }
+      : x.queue === "plan" ? { title: pl ? `Plan ${pl.numero} · ${mesLargo(pl.mes, false)} · $${(pl.cents / 100).toFixed(2)}` : `Mes de un plan · ${b}`, sub: `${b} · ${motivoMes(pl?.motivo ?? "").es}` } /* dinero fijo: super admin */
       : x.queue === "renta" ? { title: `Daño de renta · ${b}`, sub: "El cliente no está de acuerdo · el depósito sigue retenido" }
       : x.queue === "disputa" ? { title: `Disputa · pedido #${x.dpnum ?? "—"} · $${((x.dpamt ?? 0) / 100).toFixed(2)}`, sub: `${b || "Negocio"} · ${MOTIVO[x.dpreason ?? "general"]?.es ?? "Otro motivo del banco"}${x.dpdue ? ` · responder antes del ${new Date(x.dpdue).toLocaleDateString("es-US", { timeZone: "America/New_York", day: "numeric", month: "short" })}` : ""}` } /* dinero fijo: super admin */
       : x.queue === "chat" && x.subject_kind === "dm_thread" ? { title: "Mensajes entre vecinos", sub: `${x.chreason ? MOTIVO_DM[x.chreason] ?? "Otro motivo" : "Reporte"}${x.chn > 1 ? ` · ${x.chn} reportes` : ""} · Comunidad` }
@@ -209,7 +212,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
         : x.subject_kind === "user" ? { name: x.uname ?? "Vecino", initials: (x.uname ?? "V").slice(0, 1) }
         // QA6 · Un caso de Soporte sin negocio mostraba una pastilla vacía: sale quien lo abrió (la persona).
         : x.queue === "ticket" && !b && x.tuname ? { name: x.tuname, initials: x.tuname.slice(0, 1) } : x.queue === "rec" ? { name: x.rname ?? "", initials: (x.rname ?? "?").slice(0, 1) } : x.subject_kind === "sensitive_change" ? { name: x.sname ?? "", initials: (x.sname ?? "?").slice(0, 1) } : { name: b, image: x.cover ?? undefined, initials: b.slice(0, 1) },
-      assignee: x.assignee, mine: x.assigned_to === s.id, esp: e, ...(x.queue === "ticket" && x.tk ? { tk: x.tk.split("|")[0] } : {}),
+      assignee: x.assignee, mine: x.assigned_to === s.id, esp: e, ...(x.queue === "ticket" && x.tk ? { tk: x.tk.split("|")[0] } : {}), ...(pl ? { plan: { ...pl, negocio: b } } : {}),
     };
   });
   return { casos, conteo, vencidos, total, hay: nHay, pag, porPagina: CASOS_POR_PAGINA };
@@ -538,6 +541,11 @@ export async function caso(s: Staff, id: string) {
          from rentals r join operations o on o.id = r.operation_id join users u on u.id = r.user_id left join media m on m.id = r.damage_photo where r.id = $1::bigint`, [q.subject_id])).rows[0];
     // 30 nov (0258 · cuarta revisión de Fable, I2) · «suya»: la renta es de su propia persona; sin «Descontar» ni «No descontar» y con el candado (decidirRenta lo exige).
     return { ...base, negocio, renta: r ?? null, puedeDinero: s.puede("tx", "aprobar"), suya: await esSuPersona(db(), s.id, r?.uid, r?.cliente_id) };
+  }
+  if (q.queue === "plan") {
+    // KG + JP, pieza 6a · El mes del plan en revisión: su visita, su pago y qué hace cada decisión (lib/plan-cola.ts). «suya»: el plan es de su propia persona; sin botones (decidirPlanMes lo exige).
+    const mes = await (await import("./plan-cola")).mesDeLaCola(s.id, q.subject_id);
+    return { ...base, negocio, planMes: mes, puedeDinero: s.puede("tx", "aprobar"), suya: await esSuPersona(db(), s.id, mes?.persona) };
   }
   if (q.queue === "disputa") {
     // La disputa, el cliente y la evidencia que ya tenemos del pedido (línea de tiempo).
