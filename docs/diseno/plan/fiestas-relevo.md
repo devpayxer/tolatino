@@ -24,6 +24,8 @@ Rama `claude/carril-fiestas`. En pausa por orden de la coordinadora: se vuelve s
 ## Revisado en pantalla por Revisión (24 dic, base recién sembrada)
 Bien: S-62 por los dos caminos, precio y depósito que suben con el formulario abierto, días del paquete, paquete que deja de estar publicado, CAT-2 y CAT-10. No probó: precio que baja, «Otra hora» con paquete no publicado, dos acciones a la vez, ni P4.
 
+Con la copia del 5b (`6e17a2421`, solo hasta P3) vio dos fallos que ya tienen arreglo: FIE-1 (la hoja seguía diciendo «es gratis»), en `b7e83b85` y `84566f1d`; FIE-2 (textos de depósito en un negocio que no lo pide), en `8bbad7222` de País, que en esta rama no está. Repetir los dos cuando estén juntos en `main`.
+
 ## Sin probar
 Las pruebas automáticas sobre base recién sembrada (`limpia.sh`), el CI, y la junta con otros carriles. El guardián `loQueCuelgaClasificado` no está en esta rama: `fiesta_dia` ya está clasificada en `mapa-de-datos.json`, pero aquí no se pudo correr.
 Tras construir la app solo se partió una línea de `fiestaCliente` en dos, sin cambio de lógica.
