@@ -749,3 +749,16 @@ Dónde: /insc/I-4104 (ingles-para-todos, «Inglés nivel 1» $80/mes), computado
 
 - **CAT-10 (Atrás pierde lo escrito):** pasa también en profesionales, belleza, salud, inmuebles y autos: en todos los formularios por pasos que se probaron en teléfono. En la hoja de reserva de la barbería, Atrás sale de la ficha entera.
 - **CAT-3 y CAT-13 (fechas día/mes en inglés):** también en el total por escrito: «VALID UNTIL 22/1/2027».
+
+## Repaso del Paquete 4 (24 dic, copia local de `646627e7d`, teléfono ES y computadora EN)
+
+- **Cerradas:** Seguridad · S-39, Seguridad · S-40 (menos «Posible estafa», que se repite con S-46), BUS-1, BUS-2, BUS-3 y POR-3.
+- **S-48:** pasa en pedidos de menú para recoger con pago en el local; las demás compras esperan sus ramas. **S-62:** sigue abierta, espera sus ramas.
+- **Mi casa:** pasan equipos, «Lo hice yo» y recordatorios. Sin probar: el historial de un trabajo pedido por la app con su garantía.
+- **Nueva:** Seguridad · S-93.
+
+### CAT-27 · Una visita CANCELADA sigue diciendo «La dirección exacta te llega cuando confirman la visita» · menor · Bienes raíces y Autos
+
+Dónde: /vis/D-8101 (teléfono, ES) y /vis/D-8102 (computadora, EN: «The exact address arrives once the visit is confirmed»). Pasos: pedir una visita a una propiedad, que se cancele porque el anuncio ya no está, y abrirla. Se ve: «CANCELADA · Ya no está disponible» y, más abajo, la promesa de la dirección. Se espera: sin esa línea cuando la visita ya no va.
+
+**Comprobación:** Visto en pantalla en las dos visitas.
