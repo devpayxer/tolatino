@@ -610,6 +610,7 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
     // de hoy es de su persona: su cuenta, sus fusionadas en cadena o la cuenta en que terminó): ni aplicarlo ni rechazarlo. Guardián equipoNoActuaSobreSuPersona.
     if (await esSuPersona(c, s.id, cl.user_id, b?.owner)) return E2("Este reclamo es tuyo, o el negocio es tuyo (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.", "This claim is yours, or the business is yours (your account or one merged with yours): another team member decides it.");
     if (!b || b.status !== "active") return E2("El negocio ya no está activo.", "The business is no longer active.");
+    if (aprobar && b.owner !== cl.user_id && await NC.cobraPorLaApp(c, q.business_id!)) return E2(NC.COBRA_POR_LA_APP.es, NC.COBRA_POR_LA_APP.en);
     if (aprobar && b.owner && b.owner !== cl.user_id) {
       if (s.role !== "admin") return E2("Este negocio ya tiene dueño: solo un Admin aprueba el cambio.", "This business already has an owner: only an Admin approves the change.");
       if (!cl.owner_notified_at || Date.now() - new Date(cl.owner_notified_at).getTime() < 7 * 86_400_000) return E2("El dueño actual tiene 7 días desde el aviso para responder. Todavía no se puede aplicar.", "The current owner has 7 days from the notice to respond. It can’t be applied yet.");

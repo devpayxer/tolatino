@@ -7,6 +7,7 @@
 //   - T11: aceptar no cambia el dueño; lo aplica un Admin que no es ninguna de las dos personas (payload.de, en decidirCambio y en caso_partes).
 //   - T12: al aplicar, bajo los candados, el traspaso sigue aceptado por esa persona y el dueño sigue siendo quien lo pidió.
 //   - T14: un solo sitio escribe el dueño (ponerDueno); la tarjeta del anterior deja de pagar y quien cobra vuelve a mirar que quien paga es el dueño o tiene el permiso de cobros.
+//   - T15b: un negocio que ya cobra por la app no cambia de dueño todavía, por ningún camino.
 //   - T18: ni en los 7 días de un cambio de teléfono, ni antes de 72 h desde que consta el aviso al dueño.
 //   - T19: rechazar y cambiar de dueño por otro camino cierran el traspaso, su cambio y su caso en la misma transacción.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesTraspaso.cjs.
@@ -110,6 +111,20 @@ export function traspasoConDosFirmas({ readFileSync, existsSync, falla, sinComen
   if (!/gente: suyo \? v\.gente : \[\]/.test(fn(TR, "verTraspaso")) || !/de: suyo \? de : corto/.test(fn(TR, "verTraspaso"))) no(TR, "R13 · antes de aceptar, cuántas personas y el dueño con su inicial, sin nombres");
   if (!/t\.from_user = \$2::uuid and t\.status = 'applied' and t\.ended_at > now\(\) - make_interval\(days => \$3::int\)/.test(ter)) no(TR, "R13 · lo terminado lo ve solo quien lo dio, y unos días");
   if (!/if \(!s\.puede\("neg", "ver"\)/.test(f36) || !/b\.city_id = any\(\$2::text\[\]\)/.test(f36) || /phone|last4/.test(f36)) no(TR, "R13 · la ficha 360 pide ver Negocios y la ciudad, y no lleva teléfonos");
+  // T15b · Un negocio que ya cobra por la app no cambia de dueño todavía (decisión KB): lo mira, con el negocio bloqueado y antes de tocar nada, cada camino que cambia el dueño.
+  const AN = "apps/web/app/admin/acciones-negocios.ts", ptr = fn(AN, "pedirTransferencia"), fus = fn(NC, "aplicarFusion");
+  if (!/select 1 from stripe_accounts where business_id = \$1`, \[negocio\]/.test(fn(NC, "cobraPorLaApp")) || !antes(fn(NC, "cobraPorLaApp"), 'ponerAcceso(c, { sistema: "traspaso" })', "from stripe_accounts") || !antes(fn(NC, "cobraPorLaApp"), "from stripe_accounts", "volverAcceso(c, antes)")) no(NC, "T15b · cobra por la app quien tiene cuenta de cobro, esté como esté, y la mira el sistema");
+  if (!/if \(await cobraPorLaApp\(c, b\.id\)\) return COBRA\(\);/.test(fre)) no(TR, "T15b · no se pide el traspaso de un negocio que ya cobra por la app");
+  if (!/if \(await cobraPorLaApp\(c, e\.m\.negocio\)\) return COBRA\(\);/.test(ace) || !antes(ace, "cobraPorLaApp(c, e.m.negocio)", "insert into sensitive_changes")) no(TR, "T15b · ni se acepta");
+  if (!/if \(await cobraPorLaApp\(c, x\.id\)\) return/.test(apl) || !antes(apl, "for update", "cobraPorLaApp(c, x.id)") || !antes(apl, "cobraPorLaApp(c, x.id)", "await ponerDueno(")) no(NC, "T15b · ni se aplica");
+  if (!/if \(!q\.owner && d\.owner && await cobraPorLaApp\(c, q\.id\)\) return/.test(fus) || !antes(fus, "cobraPorLaApp(c, q.id)", "update reviews")) no(NC, "T15b · una fusión que pasa el dueño lo mira antes de mover nada");
+  if (!/if \(aprobar && b\.owner !== cl\.user_id && await NC\.cobraPorLaApp\(c, q\.business_id!\)\) return/.test(rec) || !antes(rec, "NC.cobraPorLaApp(", "NC.ponerDueno(")) no(AC, "T15b · un reclamo aprobado tampoco cambia el dueño");
+  if (!/if \(await NC\.cobraPorLaApp\(c, b\.id\)\) return/.test(ptr) || !antes(ptr, "NC.cobraPorLaApp(", "await encolarCambio(")) no(AN, "T15b · el equipo no pide la transferencia de un negocio que ya cobra por la app");
+  const CB = "apps/web/app/panel/acciones-cobros.ts", con = fn(CB, "cobrosConectar");
+  if (!antes(con, "select 1 from businesses where id = $1 for update", 'PUEDE_PAGAR("$1::text", "$2::uuid")') || !/PUEDE_PAGAR\([^)]*\)\}`, \[a\.negocio\.id, a\.yo\.id\]\)\)\.rowCount\) return null;/.test(con) || !antes(con, "PUEDE_PAGAR(", "insert into stripe_accounts")) no(CB, "T15b · la cuenta de cobro nace con el negocio bloqueado y mirando otra vez quién maneja sus cobros");
+  for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== CB)) if (/insert into stripe_accounts/.test(sinComent(f))) no(f, "T15b · la cuenta de cobro de un negocio nace en un solo sitio (cobrosConectar)");
+  for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== NC && x !== AC)) if (/\bponerDueno\(/.test(sinComent(f))) no(f, "T15b · quien llama a ponerDueno mira antes si el negocio cobra por la app: camino nuevo sin regla");
+  if ((sinComent(NC).match(/\bponerDueno\(/g) ?? []).length !== 3 || (sinComent(AC).match(/\bponerDueno\(/g) ?? []).length !== 1) no(NC, "T15b · otro camino llama a ponerDueno: añade aquí su regla");
   // R12
   if (!/!\(await daActiva\(c, t\.de\)\)/.test(ace) || !antes(apl, "!(await daActiva(c, t.de))", "await ponerDueno(") || !/not in \('suspended', 'banned', 'deleted', 'merged'\)/.test(fn(NC, "daActiva"))) no(NC, "R12 · con la cuenta de quien lo da suspendida o baneada ni se acepta ni se aplica");
 }

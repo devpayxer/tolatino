@@ -743,6 +743,8 @@ export async function pedirTransferencia(id: string, telefono: string, motivo: s
     // cuenta en que terminó): la pide otra persona del equipo (decidirCambio lo vuelve a exigir al aplicarla). Guardián equipoNoActuaSobreSuPersona.
     if (await esSuPersona(c, s.id, u.id, dueno)) return E2("El negocio es tuyo o el nuevo dueño eres tú (tu cuenta o una que se juntó con la tuya): la transferencia la pide otra persona del equipo.", "The business is yours or you're the new owner (your account or one merged with yours): another team member requests the transfer.");
     if (dueno === u.id) return E2("Esa persona ya es la dueña.", "That person is already the owner.");
+    const NC = await import("@/lib/negocio-cambios");
+    if (await NC.cobraPorLaApp(c, b.id)) return E2(NC.COBRA_POR_LA_APP.es, NC.COBRA_POR_LA_APP.en);
     if (await yaPendiente(c, "transferOwner", b.id)) return E2("Ya hay una transferencia de este negocio en la cola.", "There is already a transfer of this business in the queue.");
     if (await yaPendiente(c, "mergeBiz", b.id)) return E2("Hay una fusión de este negocio en la cola: espera a que se decida.", "There is a merge of this business in the queue: wait until it is decided.");
     if (await traspasoVivo(c, s.id, b.id)) return E2("El dueño ya tiene un traspaso en curso: espera a que termine.", "The owner already has a handover in progress: wait until it ends.");
