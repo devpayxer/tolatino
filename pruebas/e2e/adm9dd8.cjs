@@ -136,7 +136,8 @@ async function parteA() {
 
     console.log('\n2 · La lectura de la ciudad: límites, historial, conexión, cocinas de casa y pausados');
     const CD = await ADM.ciudadesDrive(S);
-    ok(CD.length === 5 && CD.find((c) => c.id === CIU).drive === true && CD.find((c) => c.id === OTRA).drive === false, 'las cinco ciudades, con «DoorDash encendido» solo en Hazleton');
+    ok(T5.every((x) => CD.filter((c) => c.id === x).length === 1) && CD.find((c) => c.id === CIU).drive === true && CD.every((c) => c.id === CIU || c.drive === false), // otra prueba puede dejar su ciudad de prueba (merc-cargo)
+      'las cinco ciudades, con «DoorDash encendido» solo en Hazleton');
     ok((await ADM.ciudadesDrive(SOLO_HZL)).map((c) => c.id).join() === CIU, 'quien solo ve Hazleton, solo ve Hazleton');
     // Los pausados de la CIUDAD los comparten todas las pruebas de esta base (la tabla es solo de inserción): se mira solo lo de los negocios de ESTA prueba.
     const MIOS = new Set(), mios = (v) => v.pausados.filter((x) => MIOS.has(x.negocio));
