@@ -15,7 +15,7 @@ Tema: eventos._
 - **Solo lo recibe la cuenta con ese teléfono.** Si el enlace llega a otra persona, ve «Este boleto se mandó a otro teléfono» y no puede
   recibirlo. Quien lo manda tampoco.
 - **Cambiar un nombre** del boleto es gratis, hasta el mismo plazo. El nombre no va en el QR.
-- Plazos (los de hoy; To'Latino los puede cambiar): **transferir y cambiar el nombre hasta 2 h antes** del evento;
+- Plazos (los de hoy; To'Latino los puede cambiar): **transferir y cambiar el nombre hasta 2 h antes** del día del boleto (en varios días, el primer día de **ese** boleto);
   **hasta 10 transferencias al día** por persona.
 
 ## Qué pasa en cada caso
@@ -53,7 +53,7 @@ Se cambian en Super Admin › Configuración › Eventos: `bol_transferir_h` (pl
 - **Only the account with that phone can receive it.** If the link reaches someone else, they see «This ticket was sent to another phone» and
   cannot receive it. The sender cannot either.
 - **Changing a name** on the ticket is free, up to the same deadline. The name is not in the QR.
-- Deadlines (today's; To'Latino can change them): **transfer and change the name up to 2 hours before** the event; **up to
+- Deadlines (today's; To'Latino can change them): **transfer and change the name up to 2 hours before** the ticket's day (in an event of several days, the first day of **that** ticket); **up to
   10 transfers per day** per person.
 
 ### What happens in each case

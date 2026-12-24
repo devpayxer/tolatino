@@ -373,10 +373,10 @@ export async function caso(s: Staff, id: string) {
     return { ...base, negocio, reclamo: cl ? { ...cl, quien_tel: telefonoBonito(cl.quien_tel), suya: await esSuPersona(db(), s.id, cl.quien_id, cl.dueno_id) } : null };
   }
   if (q.queue === "lic") {
-    const l = (await db().query<{ id: string; visto: string; status: string; title: string; can: string; number: string | null; label: string; checked: string | null; url: string; site: string; next: string | null; vence: string | null; estado: string; permiso: string[]; kind: string; local: boolean; dio: string | null; pideFecha: boolean; dicha: string | null; plazo: string | null; noVence: boolean; recomprobar: boolean; tope: string; chef: boolean; guia: { clase: string; ciudad: string | null; quien: { es: string; en: string }; url: string; confirmada: boolean }[] }>(
+    const l = (await db().query<{ id: string; visto: string; status: string; title: string; can: string; number: string | null; label: string; checked: string | null; url: string; site: string; next: string | null; vence: string | null; estado: string; permiso: string[]; kind: string; local: boolean; dio: string | null; pideFecha: boolean; dicha: string | null; tramite: string | null; plazo: string | null; noVence: boolean; recomprobar: boolean; tope: string; chef: boolean; guia: { clase: string; ciudad: string | null; quien: { es: string; en: string }; url: string; confirmada: boolean }[] }>(
       `select l.id::text, case when ${SIN_FECHA_SQL("l", "k")} then 'sin_fecha' else l.status end as status, l.kind, ${VISTO_LIC_SQL("l")} as visto, k.local_issuer as local, l.issued_by as dio, l.expires_on::text as vence, l.recomprobar, ${RECOMPROBAR_TOPE_SQL("l")}::text as tope,
               ((k.local_issuer or not k.no_vence) and coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), true)) as "pideFecha",
-              l.fecha_dicha::text as dicha, ${PLAZO_SQL("l", "k")} as plazo, k.no_vence as "noVence",
+              l.fecha_dicha::text as dicha, l.renovacion_num as tramite, ${PLAZO_SQL("l", "k")} as plazo, k.no_vence as "noVence",
               -- el chef que cocina en casa del cliente (Chef privado): su control sigue; si su permiso aplica está por confirmar (docs/diseno/plan/permisos-de-comida.md), y se le dice al equipo
               (l.kind = 'comida_preparada' and exists (select 1 from businesses cb where cb.id = l.business_id and 'NEG-FOOD-04' = any(cb.subcategory_ids))) as chef,
               -- 0690 · quién da ese permiso en el estado que la dio y en la ciudad del negocio; el equipo ve también lo que está por confirmar
@@ -536,7 +536,10 @@ export async function caso(s: Staff, id: string) {
       ? await import("./compa/copiloto").then((m) => m.copilotoDisponible({ ciudad: q.city_id, negocio: q.business_id })).catch(() => false) : false;
     // 30 nov (0258 · segunda revisión de Fable, I1) · «suya»: la ayuda es de su propia persona (su cuenta, una fusionada o la cuenta en que terminó). Sin
     // botones y con el candado; decidirSop, reponerSop, decidirEstafa y pausaEstafa lo vuelven a exigir. Guardián equipoNoActuaSobreSuPersona.
-    return { ...base, negocio, ayuda: h ?? null, puedeDinero: s.puede("tx", "aprobar"), pausa, personasEstafa, copiloto, suya: await esSuPersona(db(), s.id, h?.uid, h?.cliente) };
+    // 23 dic · Boletos: lo que se puede devolver y quién lo paga, mirado en el servidor (lib/boletos-devolucion-equipo); al decidir se vuelve a mirar.
+    const opB = h?.k === "tickets" && q.status === "open" && base.puedeDecidir && s.puede("tx", "aprobar") ? (await db().query<{ op: string }>(`select operation_id::text as op from help_requests where id = $1::bigint`, [q.subject_id])).rows[0]?.op : null;
+    const devBoletos = opB ? await (await import("./boletos-devolucion-equipo")).previoEquipo(s.id, opB) : null;
+    return { ...base, negocio, ayuda: h ?? null, devBoletos, puedeDinero: s.puede("tx", "aprobar"), pausa, personasEstafa, copiloto, suya: await esSuPersona(db(), s.id, h?.uid, h?.cliente) };
   }
   if (q.queue === "renta") {
     // Daño de una renta (4f-2): la herramienta, la foto, el monto, la nota del negocio, el depósito y el cliente.

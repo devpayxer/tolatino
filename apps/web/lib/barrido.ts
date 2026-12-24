@@ -97,6 +97,7 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // Visitas y pruebas de manejo (4ie): sin respuesta a las 4 h hábiles (nunca después de la hora − 1 h), «Pasó» a las 24 h si nadie marca
         // (abre la reseña), recordatorio 2 h antes, avisos de «ya no está disponible», horas de prueba 14 días adelante y la purga a los 30 días.
         ["visitas", () => vis.barrerVisitas({})],
+        ["visitasLicencia", () => vis.avisarSinLicencia()], // S-58 · la prueba de manejo confirmada de un dealer cuya licencia dejó de valer
         // Licencias (4ig; todas las categorías desde 9n-7): la verificada cuya revisión vence en 14 días o ya venció vuelve a la cola «Licencias».
         ["licencias", () => lic.barrerLicencias()],
         // Licencia de licor (9al-1): avisos a 30/7/1 días, la vencida a la cola con prioridad alta y el derivado alcohol_ok (la venta se apaga sola por fecha).

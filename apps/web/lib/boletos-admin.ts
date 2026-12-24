@@ -115,14 +115,21 @@ export async function accionBoletoAdmin(s: Staff, code: string, paso: "reenviar"
 export async function ventasEventoAdmin(eventoId: string, staffId: string) {
   if (!ID.test(eventoId)) return null;
   const [k, o] = await Promise.all([
-    qAcceso<{ vendidos: number; bruto: number; comision: number; devuelto: number; ordenes: number; cortesias: number; transferidos: number; espera: number; cancelados: number }>({ equipo: staffId }, 
+    qAcceso<{ vendidos: number; bruto: number; comision: number; devuelto: number; cortesiadin: number; ordenes: number; cortesias: number; transferidos: number; espera: number; cancelados: number }>({ equipo: staffId }, 
       `select (select count(*)::int from tickets where event_id = $1::bigint and status in ('valid', 'used') and kind = 'paid') as vendidos,
               -- 6d · Cortesías vivas, transferencias recibidas, personas en lista de espera y boletos devueltos.
               (select count(*)::int from tickets where event_id = $1::bigint and status in ('valid', 'used') and kind = 'comp') as cortesias,
               (select count(*)::int from ticket_transfers x join tickets t on t.id = x.ticket_id where t.event_id = $1::bigint and x.kind = 'transfer' and x.status = 'claimed') as transferidos,
               (select count(*)::int from waitlist w where w.event_id = $1::bigint and w.status in ('waiting', 'offered')) as espera,
               (select count(*)::int from tickets where event_id = $1::bigint and status = 'refunded') as cancelados,
-              coalesce(sum(p.amount_cents), 0)::int as bruto, coalesce(sum(p.fee_cents), 0)::int as comision, coalesce(sum(p.refunded_cents), 0)::int as devuelto, count(o.id)::int as ordenes
+              -- 23 dic (EVT-8) · El dinero, del libro del organizador (evt_liq_calc por fecha: el que paga el martes y el de «Dinero por fecha»), nunca de otra suma: la
+              -- comisión baja con lo que se devolvió, entero o en parte. Lo que To'Latino pagó de cortesía no es del organizador y va aparte. Guardián boletosDineroJusto.
+              coalesce((select sum(q.gross) from event_dates d cross join lateral evt_liq_calc(d.id) q where d.event_id = $1::bigint), 0)::int as bruto,
+              coalesce((select sum(q.fee) from event_dates d cross join lateral evt_liq_calc(d.id) q where d.event_id = $1::bigint), 0)::int as comision,
+              coalesce((select sum(q.refunded) from event_dates d cross join lateral evt_liq_calc(d.id) q where d.event_id = $1::bigint), 0)::int as devuelto,
+              coalesce((select sum(r.amount_cents) from refunds r join payments y on y.id = r.payment_id join operations z on z.id = y.operation_id
+                         where exists (select 1 from operation_events v where v.operation_id = z.id and v.kind = 'team_refund' and v.note->>'modo' = 'cortesia' and v.note->>'devolucion' = coalesce(r.retry_of, r.id)::text) and r.status in ('pending', 'done') and z.kind = 'tickets' and (z.details->>'event_id')::bigint = $1::bigint), 0)::int as cortesiadin,
+              count(o.id)::int as ordenes
          from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded', 'refunded')
         where o.kind = 'tickets' and (o.details->>'event_id')::bigint = $1::bigint`, [eventoId]),
     db().query<{ num: string; quien: string; total: number; at: string; n: number; code: string; tz: string }>(

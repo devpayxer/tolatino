@@ -199,7 +199,7 @@ const CARGOS = `update dealer_settings s set doc_fee_cents = x.f, derived_on = n
 
   // Licencias.
   await p.goto(`${B}/panel/${NEG}/pagina/lic`);
-  ok(await ve(p.getByRole('button', { name: 'Dealer con licencia de PA', exact: true })) && await ve(p.getByRole('button', { name: 'Venta a plazos de vehículos (PA)', exact: true })), 'Tu página › Licencias: dealer de PA y venta a plazos (sin verificar)');
+  ok(await ve(p.getByRole('button', { name: 'Venta a plazos de vehículos (PA)', exact: true })) && await ve(p.getByText('Dealer con licencia de PA', { exact: true }).first()) && !(await p.getByRole('button', { name: 'Dealer con licencia de PA', exact: true }).count()), 'Tu página › Licencias: la de dealer ya está puesta (0075, S-58) y la venta a plazos se puede agregar');
 
   // Super Admin: 360 en solo lectura y ocultar con motivo.
   const ad = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); mira(ad);

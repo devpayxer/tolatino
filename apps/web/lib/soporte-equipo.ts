@@ -106,6 +106,7 @@ export async function kpisSoporte(s: Staff) {
 
 /* ── La ficha ── */
 export type MsjEquipo = { id: string; sender: "user" | "staff" | "system"; body: string | null; oculto: boolean; motivoOculto: string | null; foto: string | null; internal: boolean; sys_key: string | null; vars: Record<string, string> | null; at: string; quien: string | null; macro: string | null };
+type Bi2 = { es: string; en: string };
 export type CasoEquipo = {
   alergia: import("./alergia-pedido").Peticion | null; // C-6 · la petición de alergia del pedido ligado
   id: string; num: string; tema: Tema; status: string; priority: string; origin: string; escalado: string | null; at: string; due: string; equipo: boolean; vencido: boolean;
@@ -116,6 +117,7 @@ export type CasoEquipo = {
   op: { num: string; kind: string; status: string; total: number; biz: string } | null; ayuda: { num: string; status: string; opnum: string } | null;
   pago: { id: string; status: string; amount: number; devuelto: number; tarjeta: string | null } | null;
   tope: number | null; devueltoCaso: number; puedeDevolver: boolean; suya: boolean; suyoNeg: boolean;
+  devBoletos: { opciones: Array<import("./boletos-devolucion-equipo").OpcionDev>; aviso: Bi2 | null } | null;   // 23 dic · con una orden de boletos: qué puede devolver el equipo y quién lo paga
   suyoP: boolean; suyoN: boolean;   // 30 nov («Fusión 0260: lo que queda», (2)) · de su persona o de un negocio suyo (las partes de abrirAjeno): sin ninguna acción
   devoluciones: { monto: number; quien: string | null; rol: string | null; status: string; at: string }[];
   unidoA: string | null; unidos: string[]; enlazado: string | null; msjs: MsjEquipo[]; historial: { quien: string | null; action: string; before: unknown; after: unknown; reason: string | null; at: string }[];
@@ -127,7 +129,7 @@ export type Macro = { key: string; title: Bi; body: Bi; topic: Tema | null; on: 
 
 export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo | null> {
   if (!puedeVer(s) || !NUM_TK.test(numero)) return null;
-  const c = (await db().query<Omit<CasoEquipo, "persona" | "op" | "ayuda" | "pago" | "msjs" | "historial" | "macros" | "tope" | "devoluciones" | "unidos" | "puedeDevolver" | "horas" | "asignado" | "suyoP" | "suyoN"> & {
+  const c = (await db().query<Omit<CasoEquipo, "persona" | "op" | "ayuda" | "pago" | "msjs" | "historial" | "macros" | "tope" | "devoluciones" | "unidos" | "puedeDevolver" | "devBoletos" | "horas" | "asignado" | "suyoP" | "suyoN"> & {
     cuentas: string[]; negocios: string[];
     aid: string | null; anom: string | null; uid: string; unom: string; utel: string; uciudad: string | null; ulang: string; udesde: string; ucasos: number; uest: string;
     opnum: string | null; opk: string | null; opst: string | null; optot: number | null; opbiz: string | null; opbid: string | null; hnum: string | null; hst: string | null; hop: string | null; bid: string | null; bname: string | null }>(
@@ -179,6 +181,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
   const suyoNeg = await esSuNegocio(db(), s.id, c.bid, c.opbid);
   // 30 nov («Fusión 0260: lo que queda», (2)) · El caso entero: de su persona o de un negocio suyo, con las mismas partes que abrirAjeno (que lo exige en cada
   // acción): la pantalla no ofrece tomar, responder, resolver, pasar, ligar, unir, ocultar ni reabrir, y lo dice; si lo tenía asignado, «Soltar».
+  const opB = c.opk === "tickets" && puedeDevolverRol(s) ? (await db().query<{ op: string | null }>(`select operation_id::text as op from support_cases where id = $1`, [c.id])).rows[0]?.op ?? null : null;
   const [suyoP, suyoN] = await Promise.all([esSuPersona(db(), s.id, ...c.cuentas), esSuNegocio(db(), s.id, ...c.negocios)]);
   // C-6 · La petición de alergia del pedido ligado (dato de salud): solo con el permiso y la ciudad que comprueba peticionDe, y nunca en un caso suyo.
   const alergia = c.opnum && c.opk === "order" && !suyoP && !suyoN ? await (await import("./alergia-pedido")).peticionDePedido(c.opnum, { equipo: s.id, cities: s.cities }) : null;
@@ -192,6 +195,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
     pago: p ? { id: p.id, status: p.status, amount: p.amount, devuelto: p.devuelto, tarjeta: p.brand && p.l4 ? `${p.brand.toUpperCase()} ·· ${p.l4}` : null } : null,
     // 30 nov (0258 · segunda revisión de Fable) · «suya»: el caso es de su propia persona; la pantalla no ofrece «Resolver y devolver» (resolverYDevolver lo exige).
     tope: t, devueltoCaso, puedeDevolver: puedeDevolverRol(s) && t !== 0 && !suyoNeg, suya: await esSuPersona(db(), s.id, c.uid), suyoNeg, suyoP, suyoN, devoluciones: R.rows,
+    devBoletos: opB ? await (await import("./boletos-devolucion-equipo")).previoEquipo(s.id, opB) : null,
     unidoA: c.unidoA, unidos: U.rows.map((x) => x.num), enlazado: c.enlazado, msjs: M.rows, historial: H.rows, lecturas, macros: mac, horas: hs.rows[0]?.h ?? 8, registro,
   };
 }
@@ -373,7 +377,7 @@ export async function resolver(s: Staff, numero: string, texto: string, borrador
 /* 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I2) · Nadie del equipo se devuelve dinero a sí mismo: el caso de su propia persona
    (su cuenta, una fusionada o la cuenta en que terminó) lo devuelve otra persona del equipo (DECISIÓN TOMADA en REVISION), antes de anotar nada. `E2`: el
    texto en el idioma de quien usa el Super Admin (lo pone la acción). Guardián equipoNoActuaSobreSuPersona. */
-export async function resolverYDevolver(s: Staff, numero: string, monto: string, clave: string, texto: string, borrador?: string | null, E2: (a: string, b: string) => string = (a) => a): Promise<ResE> {
+export async function resolverYDevolver(s: Staff, numero: string, monto: string, clave: string, texto: string, borrador?: string | null, E2: (a: string, b: string) => string = (a) => a, eleccion?: { modo: string; huella: string } | null): Promise<ResE> {
   if (!puedeDevolverRol(s)) return no("Tu rol no devuelve dinero.");
   if (!UUID.test(String(clave ?? ""))) return no("Prueba de nuevo.");
   const crudo = limpio(texto, 2000);
@@ -384,6 +388,9 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
   if (cents === null) return no(E2(MONTO_MAL.es, MONTO_MAL.en));
   const idem = `tk-${clave}`;
   const cobros = await import("./cobros");
+  // 23 dic · Boletos: qué devolución es y lo que enseñó la hoja; el servidor lo vuelve a mirar con las órdenes bloqueadas (lib/boletos-devolucion-equipo).
+  const equipoB = await import("./boletos-devolucion-equipo"), elec = equipoB.eleccionOk(eleccion);
+  let bol: import("./boletos-devolucion-equipo").DevAnotada | null = null;
   let fila = (await db().query<{ id: string; status: string; amount: number; pid: string; fail: string | null; viejo: boolean; rf: string | null }>(
     `select r.id::text, r.status, r.amount_cents as amount, r.payment_id::text as pid, r.fail_reason as fail, r.created_at < now() - interval '30 seconds' as viejo,
             (select d.id::text from refunds d where d.idem_key = r.idem_key) as rf
@@ -393,7 +400,7 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
   if (fila && !fila.viejo) return no("La devolución ya está en camino. Actualiza en un momento.");
   const nueva = !fila;
   if (!fila || !fila.rf) {
-    if (!fila && !(cents > 0)) return no("Escribe el monto en dólares.");
+    if (!fila && !(cents > 0) && !elec) return no("Escribe el monto en dólares.");
     const previa = fila;
     const ins = await tx(async (c): Promise<string | { id: string; pid: string; amount: number; rf: string }> => {
       if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { equipo: s.id }); // Seguridad · S-02 (0470 y 0471)
@@ -411,13 +418,18 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
       if (cerrado(k)) return cerrado(k)!;
       let r = previa ? { id: previa.id, pid: previa.pid, amount: previa.amount } : null;
       if (!r) {
-        const p = (await c.query<{ id: string }>(
+        const deBoletos = !!k.operation_id && !!(await c.query(`select 1 from operations where id = $1::bigint and kind = 'tickets'`, [k.operation_id])).rowCount;
+        if (deBoletos && !elec) return E2("Elige qué devolución es: quién la paga y qué pasa con el boleto.", "Choose which refund this is: who pays it and what happens to the ticket.");
+        const plan = deBoletos ? await equipoB.planEquipo(c, k.operation_id!, elec!, cents) : null;
+        if (plan && !plan.ok) return E2(plan.msg.es, plan.msg.en);
+        if (!plan && !(cents > 0)) return "Escribe el monto en dólares.";
+        const p = plan ? { id: plan.plan.pago } : (await c.query<{ id: string }>(
           `select p.id::text from payments p where p.operation_id = $1::bigint and p.user_id = $2::uuid and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [k.operation_id, k.user_id])).rows[0];
         if (!k.operation_id || !p) return "Ahí no hay nada pagado con tarjeta en la app para devolver. Liga el caso a la operación primero.";
         try {
           await c.query("savepoint dev");
           const x = (await c.query<{ id: string; amount: number }>(
-            `insert into support_refunds (case_id, payment_id, idem_key, amount_cents, staff_id) values ($1, $2, $3, $4, $5) on conflict (idem_key) do nothing returning id::text, amount_cents as amount`, [k.id, p.id, idem, cents, s.id])).rows[0];
+            `insert into support_refunds (case_id, payment_id, idem_key, amount_cents, staff_id) values ($1, $2, $3, $4, $5) on conflict (idem_key) do nothing returning id::text, amount_cents as amount`, [k.id, p.id, idem, plan ? plan.monto : cents, s.id])).rows[0];
           if (!x) return "La devolución ya está en camino. Actualiza en un momento.";
           r = { id: x.id, pid: p.id, amount: x.amount };
         } catch (e) {
@@ -438,6 +450,16 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
       // que queda por devolver), de la devolución no queda nada (savepoint) y el INTENTO queda en el libro del caso como fallido con su motivo
       // (support_refunds es solo inserción: quién quiso devolver cuánto también se ve; sop7b).
       const fx = r;
+      if (elec && k.operation_id) {
+        const b = await equipoB.anotarEquipo(c, { opId: k.operation_id, eleccion: elec, centavos: fx.amount, actor: s.id, motivo: crudo.slice(0, 300), idem }, (y) => cobros.anotarDevolucionPago(c, { ...y, por: "admin" }));
+        if (!b.ok) {
+          await c.query(`update support_refunds set status = 'failed', fail_reason = left($2, 200), done_at = now() where id = $1::bigint and status = 'pending'`, [fx.id, b.msg.es]);
+          return E2(b.msg.es, b.msg.en);
+        }
+        await audit(c, s, k, "soporte.devolver", { estado: EST[k.status] }, { devolucion: money(b.d.monto), cobro: `pago ${b.d.pago}`, que: b.d.que.es, estado: "en camino" }, crudo.slice(0, 300));
+        bol = b.d;
+        return { ...fx, rf: b.d.rf };
+      }
       await c.query("savepoint anota");
       const a = await cobros.anotarDevolucionPago(c, { paymentId: fx.pid, centavos: fx.amount, por: "admin", actorId: s.id, motivo: crudo.slice(0, 300), idem },
         (c2, x) => audit(c2, s, k, "soporte.devolver", { estado: EST[k.status] }, { devolucion: money(x.centavos), cobro: `pago ${x.pago}`, estado: "en camino" }, crudo.slice(0, 300)));
@@ -453,7 +475,7 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
   }
   const f = fila;
   // El cierre de la devolución (en su transacción) pone la respuesta de esta persona del equipo, con su borrador, antes de «Te devolvimos».
-  const d = await cobros.ejecutarDevolucionPago(f.rf!, { alCerrar: async (c) => {
+  const alCerrar = async (c: PoolClient) => {
     // Seguridad · S-02 · la transacción del cierre (cobros) no declara quién pide: esta respuesta la escribe la persona del equipo (support_messages con RLS).
     if (!(await hayAcceso(c))) await ponerAcceso(c, { equipo: s.id });
     const k = await abrir(c, s, numero);
@@ -461,7 +483,9 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
     const t = tapar(crudo).texto, bd = await borradorDe(c, borrador, k.id, s.id);
     const m = (await c.query<{ id: string }>(`insert into support_messages (case_id, city_id, sender, staff_id, body, from_draft) values ($1, $2, 'staff', $3, $4, $5) returning id::text`, [k.id, k.city_id, s.id, t, !!bd])).rows[0]!;
     await usarBorrador(c, bd, t, m.id);
-  } });
+  };
+  const d = (await equipoB.esDeBoletos(f.rf!)) ? await equipoB.mandarBoletos(f.rf!, alCerrar) : await cobros.ejecutarDevolucionPago(f.rf!, { alCerrar: alCerrar });
+  if (bol) await equipoB.avisarAnulados(bol);
   if (!d.ok) {
     if (!d.enCamino) {
       // Un «no» de Stripe: la fila ya quedó fallida con la devolución (misma transacción); por si la cerró otro camino, aquí también (una vez).

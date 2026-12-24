@@ -10,7 +10,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { PantallaPago } from "@/lib/boletos";
-import { diaCorto, dinero, hora } from "@/lib/evt-comun";
+import { dinero } from "@/lib/evt-comun";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
@@ -54,7 +54,7 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
   };
   const cambiar = async () => { await evtSoltar(p.apartado).catch(() => null); router.push(`/eventos/${p.evento.slug}/boletos?fecha=${p.fecha}`); };
   const volverElegir = () => router.push(`/eventos/${p.evento.slug}/boletos?fecha=${p.fecha}`);
-  const cuando = `${diaCorto(p.evento.dia, es).toUpperCase()} · ${hora(p.evento.h0)}`;
+  const cuando = p.evento.cuando.toUpperCase();
 
   const guardado = fin ? (
     <div role="alert" ref={verAviso} data-estado="vencido" className="rounded-[16px] bg-danger/[.08] px-4 py-3.5">

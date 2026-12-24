@@ -67,17 +67,16 @@ async function aQuien(c: Q, o: Op): Promise<{ no: Bi | null; L: Persona[] }> {
   // El depósito está donde quedó el día que se pidió, aunque hoy trabajen de otra forma; sin ese dato (citas de antes), manda la silla de esa persona.
   if (sillas && pagada && de === "renter") return nadie("El depósito está en la cuenta de esa silla. Cancela la cita: se devuelve completo.", "The deposit is in that chair’s account. Cancel the booking: it is refunded in full.");
   if (pagada && (o.det?.cuenta ?? (de === "renter" ? "silla" : "negocio")) === "silla") return nadie("El depósito está en la cuenta de esa silla. Cancela la cita: se devuelve completo.", "The deposit is in that chair’s account. Cancel the booking: it is refunded in full.");
-  let L = (await gente(c, x)).filter((p) => p.recibe && p.id !== o.mid && !(sillas && pagada && p.kind === "renter"));
-  // Quién hace ese servicio: los marcados (en lo del catálogo, con su precio); sin nadie marcado, cualquiera que recibe citas.
   const svc = enteroONulo(o.det?.svcId);
+  let L = (await gente(c, x, svc)).filter((p) => p.recibe && p.id !== o.mid && !(sillas && pagada && p.kind === "renter"));
+  // Quién hace ese servicio: los marcados (en lo del catálogo, con su precio); sin nadie marcado, cualquiera que recibe citas.
   const hacen = svc ? (await c.query<{ id: string; si: boolean }>(
     `select s.member_id::text as id, not ($3::boolean and (i.subcategory_id is not null or i.template_id is not null) and s.price_cents is not distinct from 0 and not i.is_free) as si
        from staff_services s join items i on i.id = s.item_id where s.item_id = $1::bigint and i.business_id = $2`, [svc, o.biz, cadaSilla(x.model)])).rows : []; // el precio de una silla solo cuenta con sillas rentadas
   if (hacen.length) L = L.filter((p) => hacen.some((h) => h.id === p.id && h.si));
   if (!L.length) return nadie("No hay otra persona en tu equipo que haga este servicio y reciba citas.", "Nobody else on your team does this service and takes bookings.");
   if (o.det?.rubro === "salud" || o.det?.rubro === "pro") {
-    const lic = new Set((await c.query<{ id: string }>(`select distinct member_id::text as id from licenses where business_id = $1 and member_id is not null and status = 'valid' and licencia_vale(id, ($2::date + time '12:00') at time zone (select c.timezone from cities c where c.id = licenses.city_id))`, [o.biz, o.ymd])).rows.map((r) => r.id));
-    L = L.filter((p) => lic.has(p.id));
+    L = L.filter((p) => p.lic != null && i < p.lic); // S-58 · su licencia vale el día de la cita, para ese servicio
     if (!L.length) return nadie("Nadie más en tu equipo tiene su licencia verificada para esta cita.", "Nobody else on your team has a verified license for this booking.");
   }
   const occ = await ocupadas(c, x, o.id);
@@ -132,8 +131,9 @@ async function agenda(c: Q, o: Op): Promise<{ no: Bi } | { no: null; x: Ctx; lib
   if (K) return { no: NO_MUEVE[K] };
   const x = await contexto(c, o.biz, CATS, { loAceptado: true });
   if (!x) return { no: CERRADO };
-  const per = (await gente(c, x)).find((p) => p.id === o.mid && p.recibe);
+  const per = (await gente(c, x, enteroONulo(o.det?.svcId))).find((p) => p.id === o.mid && p.recibe);
   if (!per) return { no: bi("Quien tiene esta cita ya no recibe citas. Pásala a otra persona primero.", "Whoever has this booking no longer takes bookings. Hand it over first.") };
+  if (per.lic != null && per.lic <= 0) return { no: bi("Quien tiene esta cita no tiene su licencia al día: no puede tomar otra hora. Renuévala o pásala a otra persona.", "The license of whoever has this booking is not current: they cannot take another time. Renew it or hand the booking over.") };
   const occ = await ocupadas(c, x, o.id), i0 = diaDe(x, o.ymd), m0 = hm2m(o.hm);
   return { no: null, x, libres: (k) => { const h = huecos(x, [per], k, o.dur, o.buf, occ).filter((z) => k !== i0 || z.m !== m0); return aDom(o.det) ? franjas(h) : h; } };
 }

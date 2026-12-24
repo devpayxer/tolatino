@@ -368,6 +368,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       // H-1b · «No puedo» vale también mientras el cliente decide si le sirve la otra hora: se cierra la propuesta y sigue el mismo camino (la retención se suelta y la hora queda libre).
       const ok = paso === "confirmar", alt = !ok && o.status === "change_proposed";
       if (o.status !== "pending" && !alt) return o.status === "expired" ? { ok: false, msg: vencidaPanel(o) } : ya;
+      if (ok && !(await puedeAtenderla(c, o))) return no("Quien atendería esta cita no tiene su licencia al día para esa fecha: no se puede confirmar. Renuévala en Licencias o usa «No puedo».", "The license of whoever would take this booking is not current for that date: it cannot be confirmed. Renew it in Licenses or use “Can’t”.");
       if (alt) await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and side = 'business' and status = 'open'`, [o.id]);
       await c.query(`update operations set status = $2, answered_at = now(), confirmed_at = case when $2 = 'confirmed' then now() end, updated_at = now() where id = $1::bigint`, [o.id, ok ? "confirmed" : "declined"]);
       await ev(c, o.id, ok ? "accepted" : "declined", "member", actorId);
@@ -381,12 +382,13 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       if (o.status !== "pending") return ya;
       // La siguiente hora libre de esa persona después de la pedida (prototipo: el negocio no elige la hora).
       const x = await contexto(c, negocio, CON_CITA); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
-      const G = await gente(c, x), p = G.find((z) => z.id === o.mid);
+      const G = await gente(c, x, enteroONulo(o.det?.svcId)), p = G.find((z) => z.id === o.mid);
       if (!p) return no("Esa persona ya no recibe citas. Usa «No puedo».", "That person no longer takes bookings. Use “Can’t”.");
       const occ = await ocupadas(c, x, o.id), i0 = Math.round((Date.parse(o.ymd) - Date.parse(x.hoy)) / 864e5), m0 = hm2m(o.hm);
       let alt: { i: number; m: number } | null = null;
       const hogar = aDom(o.det);
       for (let i = Math.max(0, i0); i < DIAS && !alt; i++) { const h = huecos(x, [p], i, o.dur, o.buf, occ).find((z) => z.free && (i > i0 || z.m > m0) && (!hogar || z.m % 120 === 0)); if (h) alt = { i, m: h.m }; }
+      if (!alt && p.lic != null && p.lic < DIAS) return no("No hay otra hora libre mientras su licencia esté al día. Renuévala en Licencias o usa «No puedo».", "There is no other open time while their license is current. Renew it in Licenses or use “Can’t”.");
       if (!alt) return no("No hay otra hora libre en los próximos 14 días. Usa «No puedo».", "There is no other open time in the next 14 days. Use “Can’t”.");
       const ymd = fecha(x.hoy, alt.i);
       const hasta = await abrirPropuesta(c, { id: o.id, ymd, m: alt.m, member: o.mid, tz: o.tz, actorId });
@@ -528,8 +530,9 @@ export async function citaCambio(negocio: string, numero: string, que: "aceptar"
     if (o.detail) return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen."); // ya empezó: su hora no se mueve
     const freno = await frenoPorReclamo(c, o.id, "cambio"); if (freno) return { ok: false, msg: freno }; // S-85
     const x = await contexto(c, negocio, CON_CITA, { loAceptado: true }); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE · la cita ya está aceptada
-    const G = await gente(c, x), lic = o.det?.rubro === "salud" ? await (await import("./citas-salud")).licenciados(c, negocio) : null, per = G.find((z) => z.id === o.mid && (!lic?.size || lic.has(z.id))), i = Math.round((Date.parse(p.ymd) - Date.parse(x.hoy)) / 864e5);
+    const G = await gente(c, x, enteroONulo(o.det?.svcId)), per = G.find((z) => z.id === o.mid), i = Math.round((Date.parse(p.ymd) - Date.parse(x.hoy)) / 864e5);
     // La hora pedida sigue libre (sin contar esta misma cita ni su propuesta).
+    if (per?.lic != null && i >= per.lic) return no("Quien tiene esta cita no tiene su licencia al día para esa fecha. Renuévala en Licencias o usa «No se puede».", "The license of whoever has this booking is not current for that date. Renew it in Licenses or use “Can’t”.");
     const occ = (await ocupadas(c, x, o.id));
     if (!per) return no("Quien tiene esta cita ya no puede recibirla. Usa «No se puede» y escríbele al cliente.", "The person with this booking can no longer take it. Use “Can’t” and message the customer.");
     if (!huecos(x, [per], i, o.dur, o.buf, occ).some((h) => h.m === p.m && h.free)) return no("Esa hora ya no está libre. Usa «No se puede».", "That time is no longer open. Use “Can’t”.");
@@ -550,10 +553,18 @@ export const caminoTemprano = (min: number, m: number): Bi => {
 
 /* Dentro del candado: esa persona (la de la cita, o `member` si se le va a pasar) sigue en el equipo y nadie más la tiene a esa hora, con su margen y sin contar esta cita. null = sigue
    libre. El texto es para el cliente que acepta la hora que propuso el negocio; el panel dice lo suyo (lib/citas-negocio.ts). */
-export async function sigueLibre(c: Q, o: Pick<Op, "id" | "biz" | "mid" | "dur" | "buf" | "status">, ymd: string, m: number, member: string | null = o.mid): Promise<Bi | null> {
+const SIN_LIC_ESE_DIA: Bi = { es: "Quien te atendería no tiene su licencia al día para esa fecha. Toca «No, gracias» o llama al negocio.", en: "The license of the person who would see you is not current for that date. Tap “No, thanks” or call the business." };
+/* S-58 · Una solicitud todavía sin confirmar de Doctores o Profesionales: ¿quien la tiene puede atenderla ese día por su licencia? Lo ya confirmado no pasa por aquí (H-3: se atiende). */
+async function puedeAtenderla(c: Q, o: Pick<Op, "id" | "biz" | "mid" | "det">): Promise<boolean> {
+  if (!o.mid || (o.det?.rubro !== "salud" && o.det?.rubro !== "pro")) return true;
+  return (await c.query<{ ok: boolean }>(`select puede_atender($1, $2::bigint, $3::uuid, o.scheduled_at) as ok from operations o where o.id = $4::bigint`, [o.biz, enteroONulo(o.det?.svcId), o.mid, o.id])).rows[0]?.ok === true;
+}
+export async function sigueLibre(c: Q, o: Pick<Op, "id" | "biz" | "mid" | "dur" | "buf" | "status" | "det">, ymd: string, m: number, member: string | null = o.mid): Promise<Bi | null> {
   if (!member) return null;
   const x = await contexto(c, o.biz, CON_CITA, { loAceptado: o.status === "confirmed" }); // Decisión DE · lo aceptado se termina
-  if (!x || !(await gente(c, x)).some((z) => z.id === member)) return { es: "Quien te atendería ya no recibe citas. Toca «No, gracias» o llama al negocio.", en: "The person who would see you no longer takes bookings. Tap “No, thanks” or call the business." };
+  const p = x ? (await gente(c, x, enteroONulo(o.det?.svcId))).find((z) => z.id === member) : null;
+  if (!x || !p) return { es: "Quien te atendería ya no recibe citas. Toca «No, gracias» o llama al negocio.", en: "The person who would see you no longer takes bookings. Tap “No, thanks” or call the business." };
+  if (p.lic != null && Math.round((Date.parse(ymd) - Date.parse(x.hoy)) / 864e5) >= p.lic) return SIN_LIC_ESE_DIA; // S-58 · a un día en que su licencia ya no vale no se mueve ni se pasa
   const cruza = (await ocupadas(c, x, o.id)).some((z) => z.m === member && z.ymd === ymd && m < z.e && z.s < m + o.dur + o.buf);
   return cruza ? { es: "Esa hora ya no está libre. Toca «No, gracias» y elige otra.", en: "That time is no longer open. Tap “No, thanks” and choose another." } : null;
 }
@@ -584,6 +595,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       if (o.status !== "pending" || o.detail !== "seg" || o.det?.rubro !== "salud") return ya;
       // DO-1 · Solo donde atienden sin seguro (se mira aquí, con la cita bloqueada: la pantalla puede ser vieja).
       if (!(await c.query(`select 1 from health_settings where business_id = $1 and uninsured`, [o.biz])).rowCount) return no("Este consultorio no atiende sin seguro. Cambia de seguro o busca otro consultorio.", "This clinic does not see uninsured patients. Change insurance or find another clinic.");
+      if (!(await puedeAtenderla(c, o))) return no("Quien te atendería no tiene su licencia al día para esa fecha. Cancela o llama al consultorio.", "The license of the person who would see you is not current for that date. Cancel or call the clinic.");
       const sin = Math.max(0, Math.round(Number(o.det?.sinSeg ?? 0))), esc = o.det?.esc === true, L = sin ? money(sin) : "", gratis = o.det?.gratis === true; // DO-1 · sin precio dicho no es «Gratis»
       await c.query(`update operations set status = 'confirmed', status_detail = null, respond_by = null, confirmed_at = now(), total_cents = $2, subtotal_cents = $2,
                        details = jsonb_set(jsonb_set(details, '{seguro,acepta}', 'false'::jsonb), '{precio}', $3::jsonb), updated_at = now() where id = $1::bigint`,

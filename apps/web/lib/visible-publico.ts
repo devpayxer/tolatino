@@ -15,6 +15,14 @@ export const CONTROL_OK = (i: string) =>
 /* S-41 · La vivienda que se declara «para mayores de 62» sale cuando To'Latino confirma la declaración; la que no la declara, siempre. `pl` es el alias de
    property_listings. Lo leen la ficha, Buscar, la reserva de visitas y los filtros (guardián anuncioDeViviendaRevisado). */
 export const MAYORES_OK = (pl: string) => `${pl}.senior_status in ('none', 'ok')`;
+/* 24 dic (S-58) · El anuncio que pide licencia para publicarse (un carro, siempre; una propiedad, si su subcategoría la pide): sale y recibe solicitudes solo con la licencia al día, o con la
+   renovación enviada a tiempo y en revisión (hasta 10 días). Lo decide la base en cada consulta (anuncio_permitido, 1303): al vencer se oculta solo y al renovar vuelve solo. `a` es el alias
+   de vehicle_listings o property_listings. ANUNCIO_OK, para un negocio; ANUNCIO_OK_CIUDAD, para una lista: la base lo cuenta una vez por consulta (`ciudad` es el parámetro).
+   Guardián anuncioConSuLicencia. */
+export const ANUNCIO_OK = (a: string, tipo: "auto" | "inm") => `anuncio_permitido(${a}.business_id, '${tipo}')`;
+/* Para la lista de UN negocio (`negocio` es el parámetro): la base lo pregunta una vez, no por cada carro. */
+export const ANUNCIO_OK_NEGOCIO = (negocio: string, tipo: "auto" | "inm") => `(select anuncio_permitido(${negocio}, '${tipo}'))`;
+export const ANUNCIO_OK_CIUDAD = (a: string, tipo: "auto" | "inm", ciudad: string) => `${a}.business_id <> all ((select negocios_sin_anuncios('${tipo}', ${ciudad}))::text[])`;
 /* La novedad u oferta ligada a un artículo que su control no deja salir tampoco sale (la que no lleva artículo, sí). `p` es el alias de business_posts. */
 export const NOVEDAD_CONTROL_OK = (p: string) => `(${p}.item_id is null or novedad_permitida(${p}.item_id))`;
 
@@ -39,7 +47,7 @@ export const SECCION_MENU_VISIBLE = (s: string) => `${s}.module = 'menu' and ${s
 /* Servicios de Auto y Hogar, Doctores y Profesionales: se vende en línea, no lo ocultó To'Latino y no es un extra. E-1 (cambio 2), CA-2a: un servicio ligado
    a una subcategoría o plantilla y sin precio (lib/oficios.ts tienePrecio: $0, salvo el diagnóstico con su precio aparte) nunca sale, aunque algo lo hubiera
    dejado a la venta o la categoría se haya apagado. */
-export const SERVICIO_VIVO = (i: string) => `${i}.module = 'svc' and ${CON_PRECIO_CATALOGO(i)} and ${CONTROL_OK(i)} and ${i}.removed_at is null and ${PLAN_OFRECIDO(i)} and ${i}.sell and ${i}.status = 'live' and not ${i}.is_extra`;
+export const SERVICIO_VIVO = (i: string) => `${i}.module = 'svc' and ${i}.svc_kind is distinct from 'auto' and ${CON_PRECIO_CATALOGO(i)} and ${CONTROL_OK(i)} and ${i}.removed_at is null and ${PLAN_OFRECIDO(i)} and ${i}.sell and ${i}.status = 'live' and not ${i}.is_extra`;
 /* Hogar H-1b (P3) · «Un plan se contrata solo si es de una vez al mes»: el motor (lib/planes.ts) hace una visita y un cobro cada mes. Lo que no lo es (su fr, o el
    plan_cada de su plantilla, 0592) no se ofrece ni se contrata hasta H-5; lo ya contratado sigue. Lo que no es un plan pasa siempre. Lo leen opcionesPlan y
    empezarPlan, los sugeridos (PLANTILLA_MENSUAL) y el panel (Tu herramienta). */

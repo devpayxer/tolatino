@@ -574,8 +574,8 @@ export async function ayudasCitasNegocio(negocio: string) {
 /* Avisos de la ayuda con una cita (enlace a su solicitud o al detalle en el panel). */
 export async function avisarAyudaCita(numero: string, tpl: "help_reply" | "help_done" | "biz_help_cita" | "biz_help_rev" | "biz_help_devuelto") {
   const { avisar, avisarNegocio } = await import("./avisos");
-  const h = (await db().query<{ uid: string; hnum: string; negocio: string; biz: string; cliente: string | null; cat: string; ph: number }>(
-    `select h.user_id::text as uid, h.number as hnum, b.name as negocio, b.id as biz, u.first_name as cliente, b.category_id as cat, ${AYUDA_HORAS("h.")} as ph from help_requests h join operations o on o.id = h.operation_id
+  const h = (await db().query<{ uid: string; hnum: string; negocio: string; biz: string; cliente: string | null; cat: string; ph: number; delicado: boolean }>(
+    `select h.user_id::text as uid, h.number as hnum, b.name as negocio, b.id as biz, u.first_name as cliente, b.category_id as cat, ${AYUDA_HORAS("h.")} as ph, negocio_delicado(b.id) as delicado from help_requests h join operations o on o.id = h.operation_id
        join businesses b on b.id = h.business_id join users u on u.id = h.user_id where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event')`, [numero])).rows[0];
   if (!h) return;
   // 9n-5 · {horas}/{hours}: el plazo que tiene de verdad para responder (respond_by), para las plantillas que lo digan con el valor.
@@ -593,6 +593,8 @@ export async function avisarAyudaCita(numero: string, tpl: "help_reply" | "help_
     return;
   }
   if (tpl === "biz_help_cita" || tpl === "biz_help_rev") await avisarNegocio(h.biz, tpl, { cliente: h.cliente ?? "", num: tpl === "biz_help_cita" ? numero : h.hnum, ...pz }, { href: detPanel(h.biz, numero), ref: ["help", h.hnum] });
+  // S-78 · A la persona, un negocio delicado (negocio_delicado, 0805) tampoco se le nombra.
+  else if (h.delicado !== false) await avisar(h.uid, tpl === "help_reply" ? "sal_help_reply" : "sal_help_done", { num: h.hnum }, { href: hrefAyuda(numero), ref: ["help", h.hnum] });
   else await avisar(h.uid, tpl, { negocio: h.negocio, num: h.hnum }, { href: hrefAyuda(numero), ref: ["help", h.hnum] });
 }
 

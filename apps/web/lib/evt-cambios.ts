@@ -4,6 +4,7 @@ import { FOTO_EVENTO } from "./foto-se-ve";
 import type { PoolClient, QueryResultRow } from "pg";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { anotarDevolucionTotal, dineroDevolucion, ejecutarDevolucion, estadoDevolucion, mandarDevolucion, type EstadoDev } from "./boletos-despues";
+import { DEVUELTO_EN_DUDA } from "./boletos-ventana";
 import { cfgSql, valores } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import { costoSim } from "./pagos/pasarela";
@@ -297,6 +298,16 @@ async function fechasDe(q: Q, cx: { eid: string; fid: string | null }): Promise<
   return (await q.query<{ id: string }>(`select d.id::text from event_dates d where d.event_id = $1::bigint and d.status = 'cancelled'
                                            and not exists (select 1 from event_cancellations y where y.event_date_id = d.id)`, [cx.eid])).rows.map((x) => x.id);
 }
+/* 24 dic · Una orden que se quedó para otra vuelta porque Stripe no ha confirmado una devolución nuestra que ya iba en camino (boletos-ventana › DEVUELTO_EN_DUDA): lo normal es un
+   minuto. Si esa devolución lleva más de 10 min, el equipo de dinero lo ve en su alerta (una por devolución; se cierra sola cuando sale). */
+async function alertarEspera(op: string): Promise<void> {
+  const r = (await qAcceso<{ id: string; amt: number; biz: string | null; city: string | null; num: string }>({ sistema: "cancelar-evento" },
+    `select r.id::text, r.amount_cents as amt, p.business_id as biz, p.city_id as city, o.number as num from payments p join operations o on o.id = p.operation_id join refunds r on r.payment_id = p.id
+      where o.id = $1::bigint and ${DEVUELTO_EN_DUDA} and r.status = 'pending' and r.manual_at is null and r.sent_at < now() - interval '10 minutes' order by r.id limit 1`, [op])).rows[0];
+  if (r) await (await import("./dinero-alertas")).alertar("refund_stuck", r.id, { monto: r.amt, negocio: r.biz, ciudad: r.city, detalle: {
+    es: `Orden ${r.num}: su evento se canceló y lo que falta por devolver espera a esta devolución de ${dinero(r.amt)}, que Stripe no ha confirmado.`,
+    en: `Order ${r.num}: its event was cancelled and what is left to refund is waiting on this ${dinero(r.amt)} refund, which Stripe has not confirmed.` } });
+}
 /* Las devoluciones de una cancelación, orden por orden (cada una en su transacción: si algo se corta, lo hecho queda hecho y lo demás lo
    sigue el barrido). Una orden con el cobro a medias (retenido) espera a que se cobre o se anule. Termina cuando no queda ningún boleto
    pagado vivo ni cobro a medias en esas fechas. */
@@ -330,7 +341,7 @@ export async function procesarCancelacion(cxId: string, lim: { ordenes: number; 
                       where id = $1::bigint`, [cx.id, d.ya ? 0 : d.total, k.centavos, k.real ? 0 : k.centavos]);
       return d;
     }).catch((e) => { console.error("[evt-cambios] cancelación", cx.id, op, String((e as Error)?.message ?? e).slice(0, 200)); return null; });
-    if (!r) { saltar.push(op); continue; }
+    if (!r) { saltar.push(op); await alertarEspera(op).catch(() => undefined); continue; }
     n++;
     pasesPronto();
     if (r.rf) await ejecutarDevolucion(r.rf).catch(() => false);

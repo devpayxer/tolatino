@@ -86,7 +86,7 @@ const LEGITIMAS = [
   ["lo que vive en su propio módulo (propiedades y vehículos), para dejarlo fuera de Servicios, y los dos tratos de una propiedad", {
     "apps/web/app/panel/acciones-servicios.ts": ["sql:renta venta auto x3"], "apps/web/lib/autos-publico.ts": ["sql:renta venta auto"], "apps/web/lib/inmuebles-publico.ts": ["sql:renta venta auto"],
     "apps/web/lib/servicios.ts": ["sql:renta venta auto"], "apps/web/lib/visible-publico.ts": ["sql:renta venta auto"], "apps/web/lib/visitas-inm.ts": ["sql:renta venta auto"], "apps/web/lib/viajes-falta.ts": ["sql:renta venta auto"],
-    "apps/web/lib/inmuebles.ts": ["sql:renta venta"], "apps/web/app/panel/Inmuebles.tsx": ["arr:renta venta"], "apps/web/lib/inmuebles-comun.ts": ["#Deal", "uni:hora fecha"],
+    "apps/web/lib/inmuebles.ts": ["sql:renta venta"], "apps/web/lib/compa/contexto-negocio.ts": ["sql:renta venta"], "apps/web/app/panel/Inmuebles.tsx": ["arr:renta venta"], "apps/web/lib/inmuebles-comun.ts": ["#Deal", "uni:hora fecha"],
     "apps/web/lib/inventario-buscar.ts": ["uni:renta venta"] }],
   ["no son formas de cobro, solo comparten palabras: cada cuánto sale un reporte, cómo entrega la puerta, clases de cobro de la pasarela y las unidades de precio del alta", {
     "apps/web/lib/reportes.ts": ["#Cada=", "#CADA="], "apps/web/app/admin/Analitica.tsx": ["#CADA=", "arr:dia semana mes="], "apps/web/app/panel/PuertaPestanas.tsx": ["uni:persona mesa="],

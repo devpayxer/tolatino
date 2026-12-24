@@ -7,7 +7,7 @@ import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } fro
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { diaCorto, hora } from "@/lib/evt-comun";
-import { hora12, PUERTAS_SUGERIDAS } from "@/lib/puerta-comun";
+import { hora12, puertaClave, puertaNombre, PUERTAS_SUGERIDAS } from "@/lib/puerta-comun";
 import type { PuertaAsignada, SesionAbierta } from "@/lib/puerta";
 import { puertaAbrir, puertaAceptar, puertaSalirEquipo } from "./acciones";
 import { useAvisos } from "@/app/_cascara/HojaPermiso";
@@ -38,17 +38,17 @@ export function Inicio({ es, nombre, tel, puertas, abiertas, equipos, ventanaH }
   if (sel) {
     // Elegir el nombre de la puerta y abrir.
     B.push({ type: "head", eye: `${sel.negocio.toUpperCase()} · ${diaCorto(sel.dia, es).toUpperCase()}`, t: bi(sel.titulo), s: E2(`Empieza a las ${hora(sel.h0)} · puertas ${hora12(sel.puertas)}`, `Starts at ${hora(sel.h0)} · doors ${hora12(sel.puertas)}`), onBack: () => setSel(null) });
-    B.push({ type: "chips", k: E2("¿EN QUÉ PUERTA ESTÁS?", "WHICH DOOR ARE YOU AT?"), items: PUERTAS_SUGERIDAS.map((p) => ({ l: bi(p), v: pn === bi(p) ? "selected" : "filter", onClick: () => setPn(bi(p)) })) });
+    B.push({ type: "chips", k: E2("¿EN QUÉ PUERTA ESTÁS?", "WHICH DOOR ARE YOU AT?"), items: PUERTAS_SUGERIDAS.map((p) => ({ l: bi(p.l), v: puertaClave(pn) === p.id ? "selected" : "filter", onClick: () => setPn(bi(p.l)) })) });
     B.push({ type: "field", k: E2("O ESCRIBE EL NOMBRE · HASTA 30", "OR TYPE THE NAME · UP TO 30"), val: pn, max: 30, onChange: (v: string) => setPn(v.slice(0, 30)) });
     B.push({ type: "note", tone: "ink", icon: "shield", t: E2("Solo escaneas: en la puerta no se venden boletos. Ves el nombre y la inicial de cada persona, nunca su teléfono ni lo que pagó.", "You only scan: no tickets are sold at the door. You see each person’s first name and initial, never their phone or what they paid.") });
     B.push({ type: "acts", items: [{ l: pend ? E2("Abriendo…", "Opening…") : E2("Abrir la puerta", "Open the door"), v: "primary", icon: "key", off: pend || !pn.trim(),
-      onClick: () => run(() => puertaAbrir(sel.fecha, pn, sel.staff), (r) => router.push(`/puerta/s/${String(r.sesion)}`)) }] });
+      onClick: () => run(() => puertaAbrir(sel.fecha, puertaClave(pn), sel.staff), (r) => router.push(`/puerta/s/${String(r.sesion)}`)) }] });
   } else {
-    if (abiertas.length) B.push({ type: "rows", k: E2("SIGUES EN LA PUERTA", "STILL AT THE DOOR"), items: abiertas.map((s): Fila => ({ key: s.sesion, icon: "key", t: bi(s.titulo), s: `${s.negocio} · ${E2("Puerta", "Door")} ${s.puerta}`, tag: E2("ABIERTA", "OPEN"), tone: "signal", chev: true, onClick: () => router.push(`/puerta/s/${s.sesion}`) })) });
+    if (abiertas.length) B.push({ type: "rows", k: E2("SIGUES EN LA PUERTA", "STILL AT THE DOOR"), items: abiertas.map((s): Fila => ({ key: s.sesion, icon: "key", t: bi(s.titulo), s: `${s.negocio} · ${E2("Puerta", "Door")} ${puertaNombre(s.puerta, es)}`, tag: E2("ABIERTA", "OPEN"), tone: "signal", chev: true, onClick: () => router.push(`/puerta/s/${s.sesion}`) })) });
     const hoy = puertas.filter((p) => p.hoy || p.abrible), luego = puertas.filter((p) => !p.hoy && !p.abrible);
     const fila = (p: PuertaAsignada): Fila => ({ key: p.fecha, icon: "ticket", t: bi(p.titulo), s: `${p.negocio} · ${diaCorto(p.dia, es)} · ${hora(p.h0)} · ${E2("puertas", "doors")} ${hora12(p.puertas)}${p.miembro ? E2(" · como equipo del negocio", " · as business team") : ""}`,
       tag: p.abrible ? E2("ABRIR", "OPEN") : p.hoy ? E2("HOY · MÁS TARDE", "TODAY · LATER") : E2("PRÓXIMO", "UPCOMING"), tone: p.abrible ? "action" : "neutral", chev: p.abrible, dim: !p.abrible,
-      onClick: p.abrible ? () => { setSel(p); setPn(PUERTAS_SUGERIDAS[0] ? bi(PUERTAS_SUGERIDAS[0]) : ""); setErr(""); } : undefined });
+      onClick: p.abrible ? () => { setSel(p); setPn(PUERTAS_SUGERIDAS[0] ? bi(PUERTAS_SUGERIDAS[0].l) : ""); setErr(""); } : undefined });
     if (hoy.length) B.push({ type: "rows", k: E2("HOY", "TODAY"), items: hoy.map(fila) });
     if (hoy.length && !hoy.some((p) => p.abrible)) B.push({ type: "note", tone: "info", icon: "clock", t: E2(`El modo puerta se activa el día del evento, ${ventanaH} ${ventanaH === 1 ? "hora" : "horas"} antes de abrir las puertas.`, `Door mode turns on the day of the event, ${ventanaH} ${ventanaH === 1 ? "hour" : "hours"} before doors open.`) });
     if (luego.length) B.push({ type: "rows", k: E2("PRÓXIMOS · 7 DÍAS", "UPCOMING · 7 DAYS"), items: luego.map(fila) });
