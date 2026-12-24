@@ -174,6 +174,7 @@ export const refDe = (kind: string, num: string) => kind === "appointment"
   : kind === "tickets" ? { num, href: `/eventos/orden/${num}`, ref: ["tickets", num] as [string, string] }
   : kind === "private_event" ? { num, href: `/privado/${num}`, ref: ["private_event", num] as [string, string] }
   : kind === "rental" ? { num, href: `/renta/${num}`, ref: ["renta", num] as [string, string] }
+  : kind === "plan" ? { num, href: `/plan/${num}`, ref: ["plan", num] as [string, string] }
   : { num: `#${num}`, href: `/pedido/${num}`, ref: ["order", num] as [string, string] };
 
 /* Cobrar lo retenido de una operación (el negocio aceptó).
@@ -1288,7 +1289,7 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
     await c.query(`update operations o set pay_status = coalesce(case when o.kind = 'rental' then (select max(z.status) from payments z where z.operation_id = o.id and z.status in ('held', 'captured')) end, $2::text) where o.id = $1::bigint`, [l.op, l.st]);
     await mesDelCobro(c, u.pid);
     await evento(c, l.op, "refunded", { es: `Devolución de ${money(u.amt)}`, en: `Refund of ${money(u.amt)}` });
-    return { ...p, amt: u.amt, caso, otra: u.otra, op: l.op, conserva: u.conserva };
+    return { ...p, amt: u.amt, caso, otra: u.otra, op: l.op, conserva: u.conserva, idem: u.idem };
   });
   if (!h) {
     const st = (await db().query<{ st: string; mano: boolean }>(`select status as st, manual_at is not null as mano from refunds where id = $1::bigint`, [id])).rows[0];
@@ -1298,6 +1299,7 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
   const R = refDe(h.kind, h.num);
   if (!(await sinDecir(h.op))) await (await import("./avisos")).avisar(h.uid, "pay_refund", { monto: money(h.amt), num: R.num, tarjeta }, { href: R.href, ref: R.ref }).catch(() => undefined);
   if (h.caso) await (await import("./soporte")).avisarCaso(h.caso, "sop_resuelto").catch(() => undefined);
+  if (h.kind === "plan") await (await import("./ayuda-plan")).avisarDevueltoAlNegocio(h.idem, h.amt).catch(() => undefined); // S-111
   // 0209 · La devolución de otra vez de unos boletos quedó hecha: la alerta de la fallida de antes se cierra sola, ya (el barrido también la cierra).
   // 9dd-6 (cuarta revisión, 0432) · La devolución que pagó To'Latino quedó hecha: ahora (y no antes) se le revierte al negocio su parte, con su llave
   // (lib/drive-dinero.ts, el único que escribe y manda lo del recobro). Si esto no llega a correr, su barrido la manda; un «no» de Stripe alerta al
@@ -1654,13 +1656,13 @@ export async function devolverOperacion(x: { opId: string; centavos: number; kin
    'pending' con su llave (`<idem>-p<cobro>`) y su auditoría, todas juntas o ninguna. Devuelve las devoluciones que falta mandar a la pasarela
    (las nuevas y las de esta llave que siguen en camino); quien llama las manda después con ejecutarDevolucionPago. Las partes ya hechas con esta
    llave cuentan (repetir no devuelve dos veces). */
-export async function anotarDevolucionOperacion(c: PoolClient, x: { opId: string; centavos: number; kinds: string[]; por: "business" | "admin" | "policy"; actorId: string | null; motivo: string; idem: string },
+export async function anotarDevolucionOperacion(c: PoolClient, x: { opId: string; centavos: number; kinds: string[]; por: "business" | "admin" | "policy"; actorId: string | null; motivo: string; idem: string; mas?: string | null /* S-111 · el cobro del mes del plan que pagó esta visita (lib/ayuda-plan) */ },
   alGuardar?: AlGuardar<{ pago: string; centavos: number; parte: number }>): Promise<{ ok: true; ids: string[] } | { ok: false; msg: Msg }> {
   const P = (await c.query<{ id: string; resto: number; duda: Duda }>(
     `select p.id::text, case when p.status in ('captured', 'partially_refunded')
                              then case when $3::boolean then cobro_tope_equipo(p.id) else cobro_queda(p.id) end else 0 end as resto, cobro_en_duda(p.id) as duda
-       from payments p where p.operation_id = $1::bigint and p.kind = any($2::text[]) and p.status in ('captured', 'partially_refunded', 'refunded')
-      order by 2 desc, p.id desc limit 200`, [x.opId, x.kinds, x.por === "admin"])).rows;
+       from payments p where (p.operation_id = $1::bigint and p.kind = any($2::text[]) or p.id = $4::bigint) and p.status in ('captured', 'partially_refunded', 'refunded')
+      order by 2 desc, p.id desc limit 200`, [x.opId, x.kinds, x.por === "admin", x.mas ?? null])).rows;
   const llaves = P.map((p) => `${x.idem}-p${p.id}`);
   const hechas = (await c.query<{ id: string; k: string; n: number; pend: boolean }>(
     `select id::text, idem_key as k, amount_cents as n, status = 'pending' and manual_at is null as pend from refunds where idem_key = any($1::text[])`, [llaves])).rows;

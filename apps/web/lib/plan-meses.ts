@@ -247,7 +247,7 @@ export async function enRevision(c: PoolClient, cita: string): Promise<boolean> 
   return !!v && !!(await c.query(`select 1 from plan_months where plan_id = $1::bigint and month = $2::date and state = 'review'`, [v.plan, v.mes])).rowCount;
 }
 /* Las dudas que pone el pago (plan_pago_en_duda, 1270). Una fila en revisión por otra cosa (la conversión, el equipo) no la vuelve a «pagada» nadie de aquí. */
-const DUDAS_DEL_PAGO = ["disputa", "devolucion_en_camino", "devolucion_fallida"];
+export const DUDAS_DEL_PAGO = ["disputa", "devolucion_en_camino", "devolucion_fallida"];
 const DICE: Record<string, [string, string]> = {
   disputa: ["en revisión: su cobro tiene una disputa con el banco", "in review: its charge has a bank dispute"],
   devolucion_en_camino: ["en revisión: se está devolviendo su cobro y su visita sigue en pie", "in review: its charge is being refunded and its visit still stands"],

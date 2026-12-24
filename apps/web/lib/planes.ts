@@ -1271,6 +1271,25 @@ async function cobroDeVisita(c: PoolClient, id: string): Promise<{ pid: string; 
    select p.id::text as pid, s.biz from s join lateral (select k.dia, k.mes from ${VISITAS_DEL_PLAN} k where k.id = s.visita) d on true
      join lateral (select z.id from ${COBROS_DEL_PLAN} z where case when s.filas then z.desde = d.mes else z.desde <= d.dia end order by z.desde desc, z.id desc limit 1) p on true`, [id])).rows[0] ?? null;
 }
+const PLAN_DE_LA_VISITA = `with s as (select s.id, s.operation_id as op, o.number as num, ci.timezone as tz, v.id as visita
+  from operations v join operations o on o.number = v.details->>'plan' and o.kind = 'plan' join plan_subscriptions s on s.operation_id = o.id join cities ci on ci.id = s.city_id where v.id = $1::bigint)`;
+/* S-111 · El cobro que pagó una visita YA DADA de un plan sin registro por mes (o de meses fijos), solo si es seguro: cae dentro del mes de ese cobro y es la única visita de su período.
+   'ninguno': el plan no ha cobrado nunca. null: no se sabe. */
+export async function cobroCiertoDeVisita(c: PoolClient, id: string): Promise<string | "ninguno" | null> {
+  const p = await cobroDeVisita(c, id);
+  const r = (await c.query<{ alguno: boolean; desde: string | null; otro: string | null }>(
+    `${PLAN_DE_LA_VISITA} select exists (select 1 from ${COBROS_DEL_PLAN} z) as alguno, (select z.desde::text from ${COBROS_DEL_PLAN} z where z.id = $2::bigint) as desde,
+                 (select min(z.desde)::text from ${COBROS_DEL_PLAN} z where z.desde > (select y.desde from ${COBROS_DEL_PLAN} y where y.id = $2::bigint)) as otro from s`, [id, p?.pid ?? null])).rows[0];
+  if (!r) return null;
+  if (!r.alguno) return "ninguno";
+  if (!p || !r.desde) return null;
+  // El mes de ese cobro acaba el mismo día del mes siguiente (o su último día), o antes si hubo otro cobro.
+  const { finDePeriodo } = await import("./periodo-pro"), fin = new Date(finDePeriodo(Date.parse(`${r.desde}T12:00:00Z`), "month", "UTC", null)).toISOString().slice(0, 10), hasta = r.otro && r.otro < fin ? r.otro : fin;
+  const x = (await c.query<{ esta: boolean; n: number }>(
+    `${PLAN_DE_LA_VISITA} select coalesce(bool_or(k.id = s.visita), false) as esta, count(*) filter (where k.status in ('pending', 'confirmed', 'change_proposed', 'done') or k.contada)::int as n
+            from s cross join lateral ${VISITAS_DEL_PLAN} k where k.dia >= $2::date and k.dia < $3::date and not k.repuesta`, [id, r.desde, hasta])).rows[0];
+  return x?.esta && x.n === 1 ? p.pid : null;
+}
 /* Una visita: se avisa, se espera o se cierra. La llaman dos barridos a la vez sin problema: el candado y el estado releído dejan pasar a uno. */
 export async function visitaSinMarcar(id: string): Promise<"nada" | "espera" | "devuelta" | "equipo"> {
   const r = await tx(async (c): Promise<{ que: "nada" | "espera" } | { que: "devuelta"; dev: string } | { que: "equipo"; x: DelCobro; detalle: Bi; nueva: boolean }> => {

@@ -10,6 +10,7 @@ import { casoEquipo, money } from "../soporte-equipo";
 import type { Lang } from "./modelo";
 import { tapar, TAPADO } from "./tapar";
 import { usd } from "../dinero-comun";
+import { hayDelMes } from "../ayuda-plan-txt";
 
 /* 7g · Lo que El Compa sabe de un caso para el COPILOTO del equipo (fase7-compa.md §3 «Qué datos ve» · Copiloto; guardianes compaSoloSusDatos,
    compaSinDatosSensibles y copilotoSoloBorrador). Recibe a la persona del equipo de la SESIÓN (Staff, con sus permisos de la matriz y sus
@@ -159,7 +160,7 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
     operacion: { numero, tipo: tipo.es, negocio, ...(h.svc ? { servicio: paraModelo(h.svc, 80) } : {}), total: usd(h.total) },
     lo_que_cuenta_la_persona: cuerpo || null,
     respuesta_del_negocio: resp ? { decision: DECISION[h.decision ?? ""] ?? "respondió", texto: resp, ...(h.offer ? { propuso: usd(h.offer) } : {}) } : (h.escalated_by === "system" ? "vino directo a To'Latino" : "el negocio no respondió en 24 horas"),
-    devolvible_a_la_tarjeta: h.pago > 0 ? usd(h.pago) : "nada: no se pagó en la app",
+    devolvible_a_la_tarjeta: h.pago > 0 ? usd(h.pago) : h.mes ? hayDelMes(h.mes, "equipo").es : "nada: no se pagó en la app",
     fotos: h.fotos.length,
     tu_rol: { resolver_y_devolver: puedeDevolver },
     conversacion: [cuerpo ? `PERSONA: ${cuerpo}` : "", resp ? `NEGOCIO: ${resp}` : ""].filter(Boolean),
