@@ -50,7 +50,7 @@ const toca = (p, n) => p.getByRole('button', { name: n }).first().click();
     r = await entregar(n, /^Cobré \$21\.50 · Entregado$/); ok(r.dado === 2150 && /propina \$1\.50$/.test(r.nota), 'queda lo que dieron, no el total', r);
 
     n = await nuevo(); await abrir(n); await toca(j, 'Me dieron otra cantidad'); await caja.fill('18'); await j.getByText(/Le faltan \$2 al negocio/).first().waitFor();
-    await caja.scrollIntoViewIfNeeded(); await j.screenshot({ path: OUT + 'efectivo-3-falta-tel.png' });
+    await j.getByText('Le avisamos al cliente que llegaste.').first().waitFor({ state: 'hidden' }); await caja.scrollIntoViewIfNeeded(); await j.screenshot({ path: OUT + 'efectivo-3-falta-tel.png' });
     r = await entregar(n, /^Cobré \$18 · Entregado$/); ok(r.dado === 1800 && /al negocio \$18 \(faltaron \$2\) · propina \$0$/.test(r.nota), 'dieron $18: todo es del negocio y le faltan $2', r);
     { const falto = n, av = await F.q1(`select count(*)::int as n from notifications where tpl = 'biz_dlv_falta' and ref_id = $1 and body like '%$2%'`, [falto]).catch((e) => ({ e: e.message }));
       ok(av?.n > 0, 'al negocio le llega el aviso con el pedido y lo que faltó', av);
