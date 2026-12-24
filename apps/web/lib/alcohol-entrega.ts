@@ -113,12 +113,13 @@ function rampEnPalabras(e: unknown): Bi {
   return { es: "No pudimos guardar la constancia. Inténtalo otra vez.", en: "We could not save the certificate. Try again." };
 }
 /* El negocio sube la constancia RAMP de un repartidor de su equipo (el archivo ya está en privado/ramp/ por la subida privada). */
-export async function subirRamp(userId: string, driverId: string, llave: string, vence: string, alGuardar?: AlGuardar<{ id: string }>): Promise<ResE & { id?: string }> {
+export async function subirRamp(userId: string, driverId: string, llave: string, vence: string, alGuardar?: AlGuardar<{ id: string }>, antes?: (c: PoolClient) => Promise<void>): Promise<ResE & { id?: string }> {
   if (!UUID.test(userId) || !ID.test(driverId)) return no("Ese repartidor no existe.", "That driver does not exist.");
   if (!RAMP_LLAVE.test(llave)) return no("Sube la constancia otra vez (foto o PDF).", "Upload the certificate again (photo or PDF).");
   if (!DIA.test(vence) || Number.isNaN(Date.parse(`${vence}T12:00:00Z`))) return no("Escribe la fecha de vencimiento de la constancia.", "Enter the certificate's expiration date.");
   try {
     return await txAcceso({ usuario: userId }, async (c) => {
+      if (antes) await antes(c); // S-47 · su contenido, antes de su fila
       const r = (await c.query<{ r: { ok: boolean; id?: number; motivo?: string } }>(`select alcohol_ramp_subir($1::uuid, $2::bigint, $3, $4::date) as r`, [userId, driverId, llave, vence])).rows[0]?.r;
       if (!r?.ok) return r?.motivo === "vencida" ? no("Esa constancia ya venció. Sube la vigente.", "That certificate is expired. Upload the current one.") : no(rampEnPalabras(null).es, rampEnPalabras(null).en);
       if (alGuardar) await alGuardar(c, { id: String(r.id) });

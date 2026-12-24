@@ -412,7 +412,7 @@ export function PapelesPorRevisar({ filas, mas, rechazos, puedeRevisar, ciu = {}
     sub: E2(`${d.nombre}. Se le avisa. Tu nota queda en la auditoría.`, `${d.nombre}. They are notified. Your note stays in the audit log.`),
     plantillas: [E2("Se lee bien y está vigente", "Legible and current"), E2("Coincide con su cuenta", "Matches their account")], nota: "interna", hacer: (m) => papelRevisar(d.id, true, null, m) });
   const rechazar = (d: DocPorRevisar) => setConf({ titulo: E2(`Rechazar · ${D[d.tipo]}`, `Reject · ${D[d.tipo]}`), cta: E2("Rechazar", "Reject"), peligro: true,
-    sub: E2(`${d.nombre}. Elige el motivo: es lo que le decimos al repartidor. Tu nota queda en la auditoría.`, `${d.nombre}. Choose the reason: it is what we tell the driver. Your note stays in the audit log.`),
+    sub: E2(`${d.nombre}. Elige el motivo: es lo que le decimos al repartidor. Con «Protección de menores» él lee el motivo general y el caso pasa a un Admin. Tu nota queda en la auditoría.`, `${d.nombre}. Choose the reason: it is what we tell the driver. With “Child protection” they read the general reason and the case goes to an Admin. Your note stays in the audit log.`),
     elegir: { label: E2("MOTIVO PARA EL REPARTIDOR", "REASON FOR THE DRIVER"), items: rechazos.map((r) => ({ k: r.k, l: en ? r.en : r.es })) },
     plantillas: [E2("Revisado contra la foto", "Checked against the photo")], nota: "interna", hacer: (m, e) => papelRevisar(d.id, false, e, m) });
   const B: Bloque[] = [

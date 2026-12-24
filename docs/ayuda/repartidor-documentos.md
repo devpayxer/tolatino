@@ -37,7 +37,7 @@ necesitan: a ellos los invita su negocio.
 | Un documento está por vencer | A los **30, 7 y 1 día** te llega un aviso con la fecha. Sube el nuevo antes de que venza. |
 | Un documento venció | Te avisamos el mismo día. Tu estado pasa a **En pausa** y no recibes ofertas hasta que el nuevo esté aprobado. |
 | Subes un documento nuevo del mismo tipo | El anterior queda reemplazado cuando aprueban el nuevo. Mientras tanto sigue valiendo el anterior si no ha vencido. |
-| Te rechazan un documento | Ves el motivo en la fila. Sube otro y vuelve a revisarse. |
+| Te rechazan un documento | Ves el motivo en la fila. El archivo que no se aprobó ya no se abre desde tu cuenta. Sube otro y vuelve a revisarse. |
 | El documento ya venció al subirlo | No se acepta: «Ese documento ya venció. Sube el vigente.» |
 | La verificación de antecedentes necesita revisión | La revisa una persona del equipo de Confianza. Mientras tanto dice **En revisión**. |
 | El resultado de antecedentes te puede perjudicar | Antes de decidir te mandamos un aviso previo con el reporte y un plazo (de fábrica, 7 días hábiles) para disputarlo. Solo después se manda el aviso final y se decide. |
@@ -116,7 +116,7 @@ their business invites them.
 | A document is about to expire | At **30, 7 and 1 day** you get a notice with the date. Upload the new one before it expires. |
 | A document expired | We tell you the same day. Your status becomes **Paused** and you receive no offers until the new one is approved. |
 | You upload a new document of the same type | The old one is replaced when the new one is approved. Meanwhile the old one keeps counting if it has not expired. |
-| A document is rejected | You see the reason in the row. Upload another and it is reviewed again. |
+| A document is rejected | You see the reason in the row. The file that was not approved can no longer be opened from your account. Upload another and it is reviewed again. |
 | The document was already expired when uploaded | It is not accepted: "That document is already expired. Upload the current one." |
 | The background check needs review | A person on the Trust team reviews it. Meanwhile it says **In review**. |
 | The background result could count against you | Before deciding we send you a pre-adverse notice with the report and a period (by default 7 business days) to dispute it. Only then is the final notice sent and a decision made. |

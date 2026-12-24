@@ -189,3 +189,6 @@ export const ESQUEMA_FOTO = {
     motivo: { type: "string", enum: ["", ...MOTIVOS] },
   },
 } as const;
+
+/* S-47 · Lo que elige quien revisa un papel del repartidor o una constancia RAMP para retenerlo; quien lo subió lee un motivo de la lista de siempre. */
+export const RETENER_PAPEL = { k: "menores", es: "Protección de menores: lo decide un Admin", en: "Child protection: an Admin decides" };

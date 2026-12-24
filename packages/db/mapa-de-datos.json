@@ -228,6 +228,7 @@
     "mod_flags": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "photo_reviews": { "equipo": ["staff_id"], "reglas": [ { "col": "uploader_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "retencion_legal": { "equipo": ["puesta_por", "confirmada_por", "levantada_por"], "reglas": [ { "col": "quien_subio", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
+    "retencion_papeles": { "equipo": ["decidida_por"], "reglas": [ { "col": "quien_subio", "accion": "guardar", "porque": "seguridad", "fusion": "no" }, { "col": "de_quien", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "blocked_devices": { "equipo": ["by_staff", "lifted_by"], "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "app_events": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "analitica", "fusion": "no" } ] },
     "media": { "equipo": ["removed_by"], "fn": "fotos", "reglas": [ { "col": "uploaded_by", "accion": "vaciar", "exporta": "fotos", "fusion": "no",

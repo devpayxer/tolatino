@@ -20,7 +20,7 @@ export async function papelesDe(s: Staff, userId: string): Promise<PapelDe[]> {
   return (await qAcceso<PapelDe>({ equipo: s.id },
     `select distinct on (d.kind) d.id::text, d.kind as tipo, d.status as estado, d.expires_on::text as vence, (d.expires_on - hoy_en_ciudad(d.city_id))::int as dias, d.reject_code as rechazo,
             ${ISO("d.created_at")} as subido, ${ISO("d.reviewed_at")} as revisado, (d.purged_at is null) as "hayArchivo"
-       from driver_documents d where d.user_id = $1::uuid and d.status not in ('replaced', 'purged') and ($2::text[] is null or d.city_id = any($2::text[]))
+       from driver_documents d where d.user_id = $1::uuid and d.status not in ('replaced', 'purged') and not papel_apartado('documento', d.id) and ($2::text[] is null or d.city_id = any($2::text[]))
       order by d.kind, d.id desc`, [userId, ciudades(s)])).rows;
 }
 

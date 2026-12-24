@@ -446,7 +446,7 @@ export async function decidirRetencion(id: string, accion: "confirmar" | "levant
     if (!x) return E2("Este caso ya se decidió.", "This case has already been decided.");
     await cerrar(c, q, s, accion === "confirmar" ? "confirmada" : "levantada", m);
     await L.seguirApelaciones(c, x.medias, accion === "levantar");
-    await auditar(c, { actor: s.id, action: accion === "confirmar" ? "fotos.caso.confirmar" : "fotos.caso.levantar", targetKind: "retencion_legal", targetId: q.subject_id, city: q.city_id, after: accion === "confirmar" ? { caso: "confirmado" } : { caso: "levantado", foto: destino }, reason: m });
+    await auditar(c, { actor: s.id, action: accion === "confirmar" ? "fotos.caso.confirmar" : "fotos.caso.levantar", targetKind: "retencion_legal", targetId: q.subject_id, city: q.city_id, after: accion === "confirmar" ? { caso: "confirmado" } : "papel" in x ? { caso: "levantado", papel: "sigue su revisión" } : { caso: "levantado", foto: destino }, reason: m });
     return x;
   }).catch(ALMACEN(E2));
   if (typeof r === "string") return no(r);
@@ -454,6 +454,7 @@ export async function decidirRetencion(id: string, accion: "confirmar" | "levant
   const { avisarDecision } = await import("@/lib/apelaciones");
   for (const a of r.apelaciones) await avisarDecision(a, a.estado, a.motivo);
   listo();
+  if ("papel" in r) return { ok: true, mensaje: E2("Levantado. Sigue su revisión normal en la cola del equipo.", "Lifted. It goes on with its normal review in the team’s queue.") };
   return { ok: true, mensaje: accion === "confirmar" ? E2("Confirmada. Se conserva aparte, sin plazo.", "Confirmed. It is kept separately, with no end date.") : E2("Levantada. Se borraron su copia y los datos guardados.", "Lifted. Its copy and the saved data were deleted.") };
 }
 

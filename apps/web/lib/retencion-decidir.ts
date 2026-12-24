@@ -8,6 +8,7 @@ import { avisarVideoRetenido, levantarVideo, retenerPorContenido, retenerVideo, 
 import { anotarVeredicto, copiaDeRetenida, decidirFotoPorPersona, despuesDePersona, huella, quitarRetenida } from "./fotos-revision";
 import { llaveDeUrl } from "./fotos-privadas";
 import { copiaAparte, infoObjeto, leerObjeto } from "./medios";
+import { archivoDelCaso, avisarPapel, casoPapel, confirmarPapel, levantarPapel, soltarPapeles, type Clase } from "./retencion-papel";
 import { abrirCopia, candadoRetencion, conservar, sacarCopiaLevantada } from "./retencion-legal";
 
 /* Seguridad · S-47 · Lo que decide el equipo sobre lo retenido por protección de menores:
@@ -22,7 +23,7 @@ const NOTA = "No se publicó: no cumple las reglas de To'Latino.";
 const SE_MANTIENE = "Rompe las reglas del barrio";
 const GENERICO = { es: "no cumple las reglas de To'Latino", en: "it doesn't follow To'Latino's rules" };
 type FilaR = { id: string; url: string; status: string; razon: string | null; owner_kind: string; owner_id: string; subio: string | null };
-export type Retenida = Pick<FilaR, "id" | "owner_kind" | "subio"> & { seVeia: boolean; video?: VideoTocado };
+export type Retenida = Pick<FilaR, "id" | "owner_kind" | "subio"> & { seVeia: boolean; video?: VideoTocado; papel?: { clase: Clase; id: string } };
 
 const bytesDe = async (llaves: (string | null)[]): Promise<Buffer | null> => {
   for (const k of llaves) {
@@ -106,6 +107,7 @@ export async function sacarDeLoPublico(mediaId: string): Promise<boolean> {
 export async function despuesDeRetener(R: Retenida[]): Promise<void> {
   for (const x of R) {
     await sacarDeLoPublico(x.id).catch(() => console.error("[retencion] un archivo público queda para el barrido"));
+    if (x.papel) { await avisarPapel(x.papel).catch(() => undefined); continue; }
     if (x.video && x.seVeia) { await avisarVideoRetenido(x.video).catch(() => undefined); continue; }
     if (!x.seVeia || !x.subio) continue;
     if (x.owner_kind === "chat" || x.owner_kind === "dm") await avisar(x.subio, "mod_hide", { tipo: { es: "foto", en: "photo" }, motivo: GENERICO }).catch(() => undefined);
@@ -115,9 +117,9 @@ export async function despuesDeRetener(R: Retenida[]): Promise<void> {
 
 /* ── El caso del Admin ── */
 /* Qué hay en una copia aparte: una foto, o de un video, su MP4 o una imagen suya guardada al lado. */
-export type TipoCopia = "foto" | "mp4" | "jpg";
-const TIPO = (r: string) => `case when ${r}.owner_kind <> 'video' then 'foto' when ${r}.owner_id ~ '[.]jpg$' then 'jpg' else 'mp4' end`;
-export type CasoLegal = { id: string; estado: "sin_confirmar" | "confirmada" | "levantada"; origen: "modelo" | "equipo"; puesta: string; copiada: boolean; sinArchivo: boolean; datos: boolean; donde: string; tipo: TipoCopia; otras: { id: string; tipo: TipoCopia }[]; subio: string | null; quien: string | null; cuentas: number; filas: number; nota: string | null; apelaciones: { numero: string; texto: string }[] };
+export type TipoCopia = "foto" | "mp4" | "jpg" | "pdf";
+const TIPO = (r: string) => `case when ${r}.owner_kind = 'papel' and ${r}.owner_id ~ '[.]pdf$' then 'pdf' when ${r}.owner_kind <> 'video' then 'foto' when ${r}.owner_id ~ '[.]jpg$' then 'jpg' else 'mp4' end`;
+export type CasoLegal = { id: string; estado: "sin_confirmar" | "confirmada" | "levantada"; origen: "modelo" | "equipo"; puesta: string; copiada: boolean; sinArchivo: boolean; datos: boolean; donde: string; tipo: TipoCopia; papel?: Clase; otras: { id: string; tipo: TipoCopia }[]; subio: string | null; quien: string | null; cuentas: number; filas: number; nota: string | null; apelaciones: { numero: string; texto: string }[] };
 export async function casoLegal(staffId: string, id: string): Promise<CasoLegal | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
   return (await qAcceso<CasoLegal>({ equipo: staffId },
@@ -130,17 +132,22 @@ export async function casoLegal(staffId: string, id: string): Promise<CasoLegal 
             (select count(*)::int from retencion_legal o where o.id = r.id or (o.sha256 = r.sha256 and o.estado <> 'levantada')) as filas, r.puesta_nota as nota,
             coalesce((select json_agg(json_build_object('numero', a.number, 'texto', a.text) order by a.id) from appeals a where a.target_kind = 'media' and a.status = 'open'
               and a.target_id in (select o.media_id::text from retencion_legal o where o.id = r.id or (o.sha256 = r.sha256 and o.estado <> 'levantada'))), '[]'::json) as apelaciones
-       from retencion_legal r where r.id = $1::uuid`, [id])).rows[0] ?? null;
+       from retencion_legal r where r.id = $1::uuid`, [id])).rows[0] ?? casoPapel(staffId, id);
 }
-/* De un video: los negocios en que se subió ese contenido (quien es de uno no abre ni decide el caso). En la transacción de quien decide. */
+/* De un video o una constancia: los negocios en que se subió ese contenido (quien es de uno no abre ni decide el caso). En la transacción de quien decide. */
 export async function negociosDelCaso(c: PoolClient, id: string): Promise<string[]> {
-  return (await c.query<{ n: string[] }>(`select retencion_negocios($1::uuid) as n`, [id])).rows[0]?.n ?? [];
+  return (await c.query<{ n: string[] }>(`select retencion_negocios($1::uuid) || (select p.negocios from retencion_papel_partes($1::uuid) p) as n`, [id])).rows[0]?.n ?? [];
 }
 /* Para la ruta de su foto: la huella de su copia y todas las cuentas que subieron ese contenido (nadie abre lo de su persona). */
-export async function copiaDelCaso(staffId: string, id: string): Promise<{ sha: string; tipo: TipoCopia; cuentas: string[]; negocios: string[] } | null> {
+/* `clave`: un papel que espera a un Admin y todavía no tiene copia aparte: su archivo privado de siempre. */
+export async function copiaDelCaso(staffId: string, id: string): Promise<{ sha: string; tipo: TipoCopia; cuentas: string[]; negocios: string[]; clave?: string } | null> {
   return (await qAcceso<{ sha: string; tipo: TipoCopia; cuentas: string[]; negocios: string[] }>({ equipo: staffId },
-    `select r.copia_sha256 as sha, ${TIPO("r")} as tipo, retencion_negocios(r.id) as negocios, array(select distinct o.quien_subio::text from retencion_legal o where o.quien_subio is not null and (o.id = r.id or (o.sha256 = r.sha256 and o.estado <> 'levantada'))) as cuentas
-       from retencion_legal r where r.id = $1::uuid and r.estado <> 'levantada' and r.copiada_at is not null`, [id])).rows[0] ?? null;
+    `select r.copia_sha256 as sha, ${TIPO("r")} as tipo, retencion_negocios(r.id) || (select p.negocios from retencion_papel_partes(r.id) p) as negocios, (select p.cuentas::text[] from retencion_papel_partes(r.id) p) || array(select distinct o.quien_subio::text from retencion_legal o where o.quien_subio is not null and (o.id = r.id or (o.sha256 = r.sha256 and o.estado <> 'levantada'))) as cuentas
+       from retencion_legal r where r.id = $1::uuid and r.estado <> 'levantada' and r.copiada_at is not null`, [id])).rows[0] ?? papelDelCaso(staffId, id);
+}
+async function papelDelCaso(staffId: string, id: string) {
+  const p = await archivoDelCaso(staffId, id);
+  return p ? { ...p, sha: "", tipo: p.clave.endsWith(".pdf") ? "pdf" as const : "foto" as const } : null;
 }
 const mediaDe = async (c: PoolClient, id: string) => (await c.query<{ media: string; sha: string | null; video: boolean; huellas: string[] | null }>(`select media_id::text as media, sha256 as sha, owner_kind = 'video' as video, (select todas from retencion_grupo(array[sha256])) as huellas from retencion_legal where id = $1::uuid and estado <> 'levantada'`, [id])).rows[0];
 /* Las que siguen abiertas (las que esa persona no puede decidir) esperan a otro Admin en el mismo caso; las de lo levantado, su cola de siempre. */
@@ -155,7 +162,7 @@ export async function seguirApelaciones(c: PoolClient, M: string[], levantada: b
 export async function confirmarRetencion(c: PoolClient, staffId: string, id: string): Promise<{ retenidas: Retenida[]; medias: string[]; apelaciones: ApelacionCerrada[] } | null> {
   await ponerAcceso(c, { equipo: staffId });
   const r = await mediaDe(c, id);
-  if (!r) return null;
+  if (!r) return confirmarPapel(c, staffId, id);
   // Primero, toda fila viva de ese contenido; después se confirman todas juntas.
   const R: Retenida[] = r.video ? await retenerVideo(c, staffId, { retencion: id }) : await retenerFoto(c, staffId, r.media, id);
   const M = (await c.query<{ m: string }>(`select x::text as m from retencion_confirmar($1::uuid, $2::uuid) x`, [id, staffId])).rows.map((x) => x.m);
@@ -164,11 +171,11 @@ export async function confirmarRetencion(c: PoolClient, staffId: string, id: str
 
 /* Levantarla: se vacían los datos (la base), sale su copia (después de confirmar), y queda lo que dijo una persona de ese contenido: «bien» (puede volver)
    o «regla» (rompe otra: sigue rechazada). */
-export type Levantada = { retenciones: string[]; medias: string[]; publicadas: { media: string; quien: string | null }[]; apelaciones: ApelacionCerrada[] };
+export type Levantada = { papel?: true; retenciones: string[]; medias: string[]; publicadas: { media: string; quien: string | null }[]; apelaciones: ApelacionCerrada[] };
 export async function levantarRetencion(c: PoolClient, staffId: string, id: string, motivo: string, destino: "bien" | "regla"): Promise<Levantada | null> {
   await ponerAcceso(c, { equipo: staffId });
   const r = await mediaDe(c, id);
-  if (!r) return null;
+  if (!r) return levantarPapel(c, staffId, id);
   if (r.huellas) await c.query(`select retencion_candados($1::text[])`, [r.huellas]); else await candadoRetencion(c, r.media, r.sha);
   const L = (await c.query<{ retencion: string; media: string }>(`select retencion::text, media::text from retencion_levantar($1::uuid, $2::uuid, $3::text) l order by l.media`, [id, staffId, motivo.slice(0, 500)])).rows;
   const publicadas: Levantada["publicadas"] = [];
@@ -181,6 +188,7 @@ export async function levantarRetencion(c: PoolClient, staffId: string, id: stri
     await anotarVeredicto(c, { mediaId: x.media, sha: r.sha, uploader: f?.subio ?? f?.callada ?? null, capa: "persona", decision: destino === "bien" ? "publicar" : "rechazar", motivo: destino === "bien" ? null : "reglas", staffId });
   }
   const pub = new Set(publicadas.map((x) => x.media)), M = L.map((x) => x.media);
+  await soltarPapeles(c, staffId, M);
   // La que se publicó cierra su apelación; las demás siguen su curso normal (seguirApelaciones).
   const apelaciones = await cerrarPorElCaso(c, M.filter((x) => pub.has(x)), staffId, "lifted", "La foto está bien.");
   return { retenciones: L.map((x) => x.retencion), medias: M, publicadas, apelaciones };

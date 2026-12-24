@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { guardarVariantesEn } from "@/lib/fotos-privadas";
 import { guardarObjeto, mediosListos } from "@/lib/medios";
 import { abrirImagenSubida } from "@/lib/formato-imagen";
+import { canonica } from "@/lib/huella-foto";
 import { conFotoSubida } from "@/lib/subida";
 import { conHuella, soltar } from "@/lib/retencion-subida";
 import { CAMPOS_DE, COL_DE, deDonde, valoresDe } from "@/lib/foto-propia";
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
     const ab = await abrirImagenSubida(f.ruta);
     if (!ab.ok) return err(415, ab.mensaje.es, ab.mensaje.en);
     try {
-      img = await ab.img.rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+      img = await canonica(ab.img).toBuffer();
     } catch {
       return noEsFoto();
     }
