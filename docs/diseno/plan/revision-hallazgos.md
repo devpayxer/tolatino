@@ -808,3 +808,9 @@ Dónde: `/plan/{número}`. Se ve: arriba «7 AM–9 AM» y en la lista «10 AM�
 ### HOG-4 · El motivo «Sí estaba en casa» aparece después como «Otra cosa» · menor
 
 Dónde: `AyudaCita.tsx:124`. Lo ven así el cliente, el negocio y el equipo.
+
+### HOG-5 · El cliente cancela a tiempo una visita de su plan ya cobrada y la app dice «No se cobró nada» · frena abrir
+
+Dónde: «Cancelar cita» en `/cita/{número}` de una visita de plan. Con la visita normal del mes: al abrir el plan vuelve a crearse sola, confirmada, el mismo día y a la misma hora, sin aviso a nadie. Con la que repone a otra ya pagada: se pierde sin decirlo antes. Decidido el 24 dic (KG): quien cancela a tiempo no pierde lo pagado; escoge otro día o lo usa el mes siguiente. Causa de que vuelva: `planes.ts:169-170` solo lo impide si canceló el negocio o fue «No llegó».
+
+**Comprobación:** Visto dos veces con la que repone y una con la normal; otro modelo llegó a lo mismo leyendo el código. Se repite al arreglarse, con los dos casos.
