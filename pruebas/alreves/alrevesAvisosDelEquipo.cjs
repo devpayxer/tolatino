@@ -8,7 +8,7 @@ const casos = [
   [MI, "q.kind = 'owner' or (t.biz_parte is not null and q.partes && array['all', t.biz_parte]) as puede", 'true as puede', 'la dueña, o quien tiene la parte'],
   [MI, "(e.kind <> 'renter' and not (e.suyo and s.hay))", 'true', 'lo que lleva alguien, a esa persona y a la dueña'],
   [MI, 'p.member_id = e.member_id and p.pref = e.pref and p.off', 'p.pref = e.pref and p.off', 'lo que apagó ESA persona'],
-  [MI, 'select 1 from equipo_hoy e join notif_templates t on t.key = p_tpl', 'select 1 from (select id as member_id, kind, panel_access as partes from business_members) e join notif_templates t on t.key = p_tpl', 'aviso_vive: sigue en el equipo'],
+  ['packages/db/migrations/1252_aviso_delicado_con_su_parte.sql', 'select 1 from equipo_hoy e join notif_templates t on t.key = p_tpl', 'select 1 from (select id as member_id, kind, panel_access as partes from business_members) e join notif_templates t on t.key = p_tpl', 'aviso_vive: sigue en el equipo'],
   [MI, "'evt_aprobado', 'evt_revision'", "'evt_aprobado', 'evt_bloqueado', 'evt_revision'", 'solo la dueña (sin biz_parte)'],
   [AV, 'from avisos_equipo($1, $2, $3, $4, $5::uuid)', "from (select user_id, id as member_id, true as duena, true as asignada, false as fuera from business_members where business_id = $1 and kind = 'owner') x", 'avisarNegocio reparte con avisos_equipo'],
   [AV, 'equipo: { member: u.member, sms: u.sms, fuera: u.fuera }', 'equipo: { member: u.member, sms: true, fuera: false }', 'por cuál persona llegó'],
