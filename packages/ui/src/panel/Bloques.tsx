@@ -279,10 +279,10 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
           </div>
         ))}
       </div>);
-    case "head": return (
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 12, paddingTop: 2 }}>
+    case "head": return ( // 24 dic · En un teléfono angosto (320) el botón baja de renglón en vez de tapar el título.
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 12, paddingTop: 2 }}>
         {b.onBack ? <span role="button" aria-label="Atrás" onClick={b.onBack} tabIndex={0} onKeyDown={tecla(b.onBack)} style={{ width: 36, height: 36, borderRadius: 12, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", display: "grid", placeItems: "center", cursor: "pointer", flex: "none", marginTop: 2 }}><Icon name="chevronLeft" size={17} strokeWidth={2} /></span> : null}
-        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 5 }}>
+        <div style={{ flex: "1 1 100px", minWidth: 0, display: "flex", flexDirection: "column", gap: 5 }}>
           {b.eye ? <span style={{ ...K, color: "rgba(11,14,18,.6)" }}>{b.eye}</span> : null}
           <h1 style={{ margin: 0, font: `800 ${b.h1 ?? h1}px/1.12 Sora,sans-serif`, letterSpacing: "-.035em" }}>{b.t}</h1>
           {b.s ? <span style={{ font: "500 13.5px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{b.s}</span> : null}
