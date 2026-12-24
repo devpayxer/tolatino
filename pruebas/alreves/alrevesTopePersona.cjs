@@ -34,8 +34,9 @@ const casos = [
   // HGR-3 · la visita sin cargo de un plan
   [L + 'tope-persona.ts', '(await c.query(GARANTIA_SQL, [o.garantia, userId, negocio.id])).rowCount) return null;', 'negocio.id) return null;', 'no el parámetro'],
   [L + 'tope-persona.ts', '[o.garantia, userId, negocio.id]', '[o.garantia, o.garantia, negocio.id]', 'no el parámetro'],
-  [L + 'tope-persona.ts', "    and ((h.decision = 'ok' and h.status in ('answered', 'resolved')) or (h.status = 'resolved' and h.closed_by = 'admin'))\n", '', 'hay un sí guardado'],
+  [L + 'tope-persona.ts', "    and ((h.decision = 'ok' and h.status in ('answered', 'resolved')) or (h.status = 'resolved' and h.closed_by = 'admin' and (h.warranty_op_id is not null or h.resolved_at = now())))\n", '', 'hay un sí guardado'],
   [L + 'tope-persona.ts', "h.status = 'resolved' and h.closed_by = 'admin'", "h.status = 'resolved'", 'hay un sí guardado'],
+  [L + 'tope-persona.ts', " and (h.warranty_op_id is not null or h.resolved_at = now())", '', 'hay un sí guardado'], // cerrado con solo un mensaje
   [L + 'tope-persona.ts', 'h.user_id = $2::uuid and o.user_id = $2::uuid and', '$2::uuid is not null and', 'son de esa persona'],
   [L + 'tope-persona.ts', 'o.business_id = $3 and', '$3::text is not null and', 'es de ese negocio'],
   [L + 'tope-persona.ts', "h.wants = 'reponer'", 'true', 'pidió que volvieran'],
