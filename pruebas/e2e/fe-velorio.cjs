@@ -31,6 +31,8 @@ const quitar = (id, h) => sql(`select velorio_quitar('${id}', 'familia', ${h ? `
   const b = await chromium.launch(); const err = [];
   const adm = sql(`select id from users where phone like '%5705550199' limit 1`), due = sql(`select id from users where phone like '%5705550422' limit 1`);
   try {
+    // En una base recién sembrada la funeraria no tiene dueño: como fe-precios, se le pone el de la parroquia.
+    for (const n of [FUN]) sql(`insert into business_members (business_id, user_id, kind, display_name, role, status, show_on_page, panel_access, since_year, sort, same_as_business_hours) select '${n}', u.id, 'owner', 'Padre Luis Herrera', '{"es":"Prueba","en":"Test"}'::jsonb, 'active', false, '{all}', 2020, 9, true from users u where u.phone = '+15705550422' and not exists (select 1 from business_members m where m.business_id = '${n}' and m.user_id = u.id)`);
     sql(`update wake_removals set created_at = created_at - interval '2 hours' where created_at > now() - interval '1 hour'`); // el tope de «Quitar» es por hora: lo de una corrida anterior no cuenta en esta
     sql(`update business_stats_cache set verified = true where business_id = '${IGL}'; update licenses set status = 'withdrawn' where business_id = '${FUN}' and kind = 'pa_funeraria'`);
     const mira = (pg) => { pg.on('pageerror', (e) => err.push(e.message)); };
