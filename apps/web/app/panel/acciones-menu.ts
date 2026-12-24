@@ -14,7 +14,7 @@ import { AGOTADO_SQL, QUEDAN_SQL } from "@/lib/menu";
 import { catalogoOn } from "@/lib/onb/alta-catalogo";
 import { esClaseImpuesto } from "@/lib/clases-impuesto";
 import { comoTalla } from "@/lib/unidad-venta";
-import { centavosDe, leerDinero, primerMal } from "@/lib/numero-escrito";
+import { leerDinero, primerMal, LIM_NUM, numeroDe, parejas, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
@@ -88,7 +88,7 @@ function completar(p: PlatoIn, g: Guardado): PlatoIn {
 /* Cómo se dice la talla, en los dos idiomas. */
 const DICE_TALLA = new Set(["Talla", "Número", "Medida", "Tamaño"]);
 
-export async function platoGuardar(negocio: string, itemId: string, entra: PlatoIn): Promise<Res & { id?: string }> {
+export async function platoGuardar(negocio: string, itemId: string, entra: PlatoIn, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string }> {
   if (!(await entrar(negocio))) return SIN_ACCESO;
   const nuevo = itemId === "new";
   if (!nuevo && !ID.test(itemId)) return no("Ese plato no existe.", "That item doesn’t exist.");
@@ -98,10 +98,12 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     if (!nuevo && !prev) return no("Ese plato ya no está en tu menú.", "That item is no longer on your menu.");
     const p = prev ? completar(entra, prev) : entra;
     const name = txt(p?.name, 60), en = txt(p?.en, 60), desc = txt(p?.desc, 140), descEn = txt(p?.descEn, 140);
-    const cents = centavosDe(p?.price, 0), malP = primerMal([p?.price, leerDinero]);
+    const leido = leerDinero(p?.price, LIM_NUM.plato), malP = primerMal([p?.price, (t) => leerDinero(t, LIM_NUM.plato)]);
     if (name.length < 2) return no("Escribe el nombre del plato.", "Write the item name.");
     if (malP) return no(malP.es, malP.en);
-    if (!(cents > 0 && cents <= 1_000_000)) return no("Escribe el precio.", "Enter the price.");
+    if (!leido.ok) return no("Escribe el precio.", "Enter the price.");
+    const cents = leido.v, pide = pideConfirmar([{ campo: "precio", antes: prev?.cents, ahora: cents }], confirmado);
+    if (pide) return pide;
     if (!ID.test(String(p?.sec))) return no("Elige la categoría.", "Pick the category.");
     const ch = (Array.isArray(p?.ch) ? p.ch : []).filter((x) => x === "dlv" || x === "pick");
     const sell = !!p?.sell;
@@ -382,13 +384,13 @@ export async function categoriaQuitar(negocio: string, secId: string, pasarA: st
 }
 
 /* ── Grupo de opciones: crear o guardar (con los platos que lo usan), agotar una opción, duplicar, quitar ── */
-export async function grupoGuardar(negocio: string, grpId: string, p: { es: string; en: string; req: boolean; max: number; o: { es: string; en: string; p: string | number; on: boolean }[]; use: string[]; sug?: { item: string; g: number } | null }): Promise<Res & { id?: string }> {
+export async function grupoGuardar(negocio: string, grpId: string, p: { es: string; en: string; req: boolean; max: number; o: { es: string; en: string; p: string | number; on: boolean }[]; use: string[]; sug?: { item: string; g: number } | null }, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string }> {
   const nuevo = grpId === "new";
   if (!nuevo && !ID.test(grpId)) return no("Ese grupo no existe.", "That group doesn’t exist.");
   const es = txt(p?.es, 40), en = txt(p?.en, 40);
-  const opts = (Array.isArray(p?.o) ? p.o : []).map((o) => ({ es: txt(o?.es, 40), en: txt(o?.en, 40), cents: Math.min(100_000, centavosDe(o?.p, 0)), on: o?.on !== false })).filter((o) => o.es).slice(0, 30);
+  const opts = (Array.isArray(p?.o) ? p.o : []).map((o) => ({ es: txt(o?.es, 40), en: txt(o?.en, 40), cents: numeroDe(o?.p, (t) => leerDinero(t, LIM_NUM.opcion), 0), on: o?.on !== false })).filter((o) => o.es).slice(0, 30);
   if (es.length < 2) return no("Escribe el nombre del grupo.", "Write the group name.");
-  const malO = primerMal(...(Array.isArray(p?.o) ? p.o : []).filter((o) => txt(o?.es, 40)).map((o) => [o?.p, leerDinero] as const));
+  const malO = primerMal(...(Array.isArray(p?.o) ? p.o : []).filter((o) => txt(o?.es, 40)).map((o) => [o?.p, (t: unknown) => leerDinero(t, LIM_NUM.opcion)] as const));
   if (malO) return no(malO.es, malO.en);
   if (!opts.length) return no("Agrega al menos una opción con nombre.", "Add at least one named option.");
   const max = Math.max(1, Math.min(Math.round(Number(p?.max) || 1), opts.length));
@@ -402,6 +404,13 @@ export async function grupoGuardar(negocio: string, grpId: string, p: { es: stri
     if (sug && p.o.some((o) => txt(o?.es, 40) && !/\d/.test(String(o?.p ?? "")))) return no("Pon el precio de cada opción. Si no cuesta más, escribe 0.", "Set the price of each option. If it costs nothing extra, type 0.");
     if (sug && !(await c.query(`select 1 from items i join service_templates t on t.id = i.template_id and t.module <> 'svc' where i.id = $1::bigint and i.business_id = $2 and i.removed_at is null and t.opts->($3::int) is not null
       and not coalesce((t.opts->($3::int)->>'talla')::boolean, false)`, [sug.item, b, sug.g])).rowCount) return no("Esas opciones ya no están.", "Those options are gone.");
+    if (!nuevo) {
+      // Una opción ya guardada (por su nombre; si cambió el nombre, por su lugar entre las que quedan sueltas) que cambia diez veces o más se confirma.
+      const viejas = (await c.query<{ o: { es: string; cents: number }[] }>(`select options as o from option_groups where id = $2::bigint and business_id = $1 and removed_at is null for update`, [b, grpId])).rows[0]?.o ?? [];
+      const era = parejas(opts, viejas, (o) => o.es);
+      const pide = pideConfirmar(opts.map((o, i) => ({ campo: `opcion:${i}`, nombre: { es: o.es, en: o.en || o.es }, antes: era[i]?.cents, ahora: o.cents })), confirmado);
+      if (pide) return pide;
+    }
     let id = grpId;
     if (nuevo) id = (await c.query<{ id: string }>(`insert into option_groups (business_id, name, required, max_pick, options) values ($1, $2::jsonb, $3, $4, $5::jsonb) returning id::text`, [b, JSON.stringify({ es, en }), !!p?.req, max, JSON.stringify(opts)])).rows[0]!.id;
     else if (!(await c.query(`update option_groups set name = $3::jsonb, required = $4, max_pick = $5, options = $6::jsonb, updated_at = now() where id = $2::bigint and business_id = $1 and removed_at is null`,

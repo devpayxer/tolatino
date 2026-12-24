@@ -10,18 +10,19 @@ import type { Bhph, Pago, Puerta } from "@/lib/autos-comun";
 import { accesoPanel } from "@/lib/panel";
 import { avisarRetiradas } from "@/lib/visitas-inm";
 import type { Res } from "./acciones";
+import { type CambioPrecio } from "@/lib/dinero-comun";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const auditoria = `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, $2, 'business', $3, $4, $5::jsonb)`;
 
-export async function autosGuardar(negocio: string, itemId: string, p: CarroIn): Promise<Res & { id?: string; puerta?: Puerta }> {
+export async function autosGuardar(negocio: string, itemId: string, p: CarroIn, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string; puerta?: Puerta }> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "cat") : null;
   if (!a || typeof itemId !== "string") return SIN_ACCESO;
   return tx(async (c) => {
-    const r = await guardarCarro(c, a.negocio.id, itemId, p, a.yo.id);
-    if (!r.ok) return no(r.es, r.en);
+    const r = await guardarCarro(c, a.negocio.id, itemId, p, a.yo.id, confirmado);
+    if (!r.ok) return { ok: false, mensaje: { es: r.es, en: r.en }, confirma: r.confirma };
     await c.query(auditoria, [a.yo.id, itemId === "new" ? "autos.carro.crear" : "autos.carro.editar", a.negocio.id, a.negocio.city_id,
       JSON.stringify({ item: r.id, vin: String(p?.vin ?? "").slice(0, 17), precio: r.puerta?.price, en_la_puerta: r.puerta?.otd })]);
     await recalcularFiltrosAutos(c, a.negocio.id);

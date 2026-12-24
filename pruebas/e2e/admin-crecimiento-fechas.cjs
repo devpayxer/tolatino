@@ -75,7 +75,7 @@ const volver = (p) => p.getByRole('button', { name: 'Volver' }).last().click();
     ok(await sale(ad, /ABRE EL 1 DE MARZO DE 2027/) && await sale(ad, /OPENS ON MARCH 1, 2027/), 'ADM-33: la hoja enseña cómo quedará');
     await ad.screenshot({ path: OUT + 'acf-adm33-d.png', fullPage: true });
     await volver(ad);
-    ok(sql(`select value->>'visible' from platform_config where key = 'landing_fecha'`) === 'false', 'ADM-33: nada quedó publicado');
+    ok(sql(`select value->>'visible' from platform_config where key = 'landing_fecha'`) !== 'true', 'ADM-33: nada quedó publicado');
 
     // ADM-36 · Las comisiones con su nombre.
     await ad.goto(B + '/admin/planes?tab=fees');

@@ -16,7 +16,7 @@ import type { ModoPaga, VistaPaga } from "@/lib/reparto-paga";
 import { pagaGuardar, tarifaAnular, tarifaGuardar, tarifaMalTiempo, tarifaSimular, type PicoIn, type ZonaIn } from "./acciones-tarifas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
-import { centavosDe, leerDinero, malEscrito, numeroDe, tecleo } from "@/lib/numero-escrito";
+import { centavosDe, leerDinero, malEscrito, numeroDe, tecleo, cajaDinero, confirmaAlRepetir } from "@/lib/dinero-comun";
 
 type N = "QtyStepper" | "Tag" | "Button";
 const { QtyStepper, Tag, Button } = UI as unknown as Record<N, ComponentType<any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -154,7 +154,7 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
     : E2("Se aplica a los pedidos nuevos desde ahora. Los que ya van en camino se pagan como se ofrecieron.", "It applies to new orders from now on. Orders already on their way are paid as they were offered.");
   const guardar = (): Confirmar => ({ titulo: E2(`Guardar la tarifa de ${vista.ciudad.nombre}`, `Save ${vista.ciudad.nombre}'s rate`), cta: E2("Guardar", "Save"), sub: aviso,
     plantillas: [E2("Subió la gasolina", "Gas prices went up"), E2("Más repartidores en línea que pedidos", "More drivers online than orders"), E2("Pocos repartidores para la demanda", "Too few drivers for the demand")],
-    nota: "interna", hacer: async (m) => { const r = await tarifaGuardar(vista.ciudad.id, R, zona !== zonaGuardada ? zona : null, m, vista.ultima, programar && !vista.programada ? desdeTxt : null, vista.programada?.id ?? null, picosEd, zonasEd ? leerZonas(zonasEd) : null); return r; } });
+    nota: "interna", hacer: ((dos) => (m) => dos((ok) => conRedAdm(() => tarifaGuardar(vista.ciudad.id, R, zona !== zonaGuardada ? zona : null, m, vista.ultima, programar && !vista.programada ? desdeTxt : null, vista.programada?.id ?? null, picosEd, zonasEd ? leerZonas(zonasEd) : null, ok), E2("", "x") === "x")))(confirmaAlRepetir()) });
   const alternarMal = (): Confirmar => vista.malTiempo.prendido
     ? { titulo: E2("Apagar el mal tiempo", "Turn off bad weather"), cta: E2("Apagar", "Turn off"), sub: E2("Los viajes que se coticen desde ahora ya no llevan el extra.", "Trips quoted from now on no longer carry the extra."), plantillas: [E2("Ya paró la lluvia", "The rain stopped")], nota: "interna", hacer: (m) => tarifaMalTiempo(vista.ciudad.id, false, "0", m) }
     : { titulo: E2("Prender el mal tiempo", "Turn on bad weather"), cta: E2("Prender", "Turn on"), sub: E2("Suma el extra a los viajes que se coticen desde ahora, hasta la hora que digas (de 1 a 24 horas).", "Adds the extra to trips quoted from now on, until the time you say (1 to 24 hours)."),
@@ -171,7 +171,7 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
   const guardarPaga = (m: ModoPaga): Confirmar => ({ titulo: E2(`Quién paga el viaje en ${vista.ciudad.nombre}`, `Who pays for the trip in ${vista.ciudad.nombre}`), cta: E2("Guardar", "Save"),
     sub: E2("Aplica a los pedidos que se coticen desde ahora. Los pedidos ya hechos se quedan como estaban.", "It applies to orders quoted from now on. Orders already placed stay as they were."),
     plantillas: [E2("Acuerdo con los negocios de la ciudad", "Agreement with the city's businesses"), E2("Promoción de delivery gratis", "Free delivery promotion")], nota: "interna",
-    hacer: (mot) => pagaGuardar(vista.ciudad.id, m, topeTxt, mot, vigente?.id ?? null) });
+    hacer: ((dos) => (mot) => dos((ok) => conRedAdm(() => pagaGuardar(vista.ciudad.id, m, topeTxt, mot, vigente?.id ?? null, ok), E2("", "x") === "x")))(confirmaAlRepetir()) });
   if (pagaSel && !conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={[
@@ -179,8 +179,7 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
           s: E2("En los pedidos de comida y del mercado que lleva un repartidor independiente. Al repartidor se le paga lo mismo.", "On food and market orders carried by an independent driver. The driver is paid the same.") },
         { type: "chips", k: E2("QUIÉN PAGA", "WHO PAYS"), items: (["customer", "business", "split"] as ModoPaga[]).map((m) => ({ l: MP[m].t, v: pagaSel === m ? "selected" : "filter", onClick: () => setPagaSel(m) })) },
         { type: "note", tone: "info", icon: "info", t: MP[pagaSel].s }, pagaAunNo,
-        ...(pagaSel === "split" ? [{ type: "field" as const, k: E2("LO QUE CUBRE EL NEGOCIO POR VIAJE (DE $0 A $50)", "WHAT THE BUSINESS COVERS PER TRIP ($0 TO $50)"), val: topeTxt, onChange: (v: string) => setTopeTxt(tecleo(v)), im: "decimal", max: 12, pre: "$",
-          help: malEscrito(E2, topeTxt, (t) => leerDinero(t, { max: 50 })) ?? E2("Si el viaje cuesta menos, el negocio paga solo el viaje.", "If the trip costs less, the business pays only the trip.") }] : []),
+        ...(pagaSel === "split" ? [cajaDinero(E2, { k: E2("LO QUE CUBRE EL NEGOCIO POR VIAJE (DE $0 A $50)", "WHAT THE BUSINESS COVERS PER TRIP ($0 TO $50)"), val: topeTxt, cero: true, max: 50, help: E2("Si el viaje cuesta menos, el negocio paga solo el viaje.", "If the trip costs less, the business pays only the trip."), onChange: (v: string) => setTopeTxt(v) })] : []),
         { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "action", off: pagaSel === "split" && !(centavosDe(topeTxt) <= 5000), onClick: () => setConf(guardarPaga(pagaSel)) }] },
       ]} />
       <Toast t={toast} desk={desk} />
@@ -226,7 +225,7 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
           ...zonasEd.flatMap((z, i): Bloque[] => [
             { type: "group", k: E2(`ZONA ${i + 1}`, `ZONE ${i + 1}`), first: i === 0 },
             { type: "field", k: E2("NOMBRE", "NAME"), val: z.nombre, onChange: (v: string) => poner(i, { nombre: v.slice(0, 40) }), max: 40 },
-            { type: "field", k: E2("EXTRA EN DÓLARES (DE 0 A 20)", "EXTRA IN DOLLARS (0 TO 20)"), val: z.extra, help: malEscrito(E2, z.extra, leerDinero), onChange: (v: string) => poner(i, { extra: tecleo(v) }), im: "decimal", max: 12 },
+            cajaDinero(E2, { k: E2("EXTRA EN DÓLARES (DE 0 A 20)", "EXTRA IN DOLLARS (0 TO 20)"), val: z.extra, cero: true, onChange: (v: string) => poner(i, { extra: v }) }),
             { type: "field", k: E2("CONTORNO (UN PUNTO POR LÍNEA)", "OUTLINE (ONE POINT PER LINE)"), val: z.puntos, onChange: (v: string) => poner(i, { puntos: v.slice(0, 4000) }), area: true, rows: 5 },
             { type: "acts", items: [{ l: E2("Quitar esta zona", "Remove this zone"), v: "secondary", icon: "ban", onClick: () => setZonasEd((a) => (a ?? []).filter((_, j) => j !== i)) }] },
           ]),

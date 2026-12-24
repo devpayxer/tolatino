@@ -18,7 +18,7 @@ import { gamCerrarMes, gamCuponActivar, gamCuponAprobar, gamCuponCosto, gamCupon
 import { COSTO_MAX, COSTO_MIN, SIN_VALOR } from "@/lib/monedas-comun";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
-import { enteroDe, leerEntero, malEscrito, tecleo } from "@/lib/numero-escrito";
+import { enteroDe, leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
 type Tab = "rk" | "pts" | "coin" | "cup" | "tabla";
 const fecha = (d: string, en = false) => new Date(d).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric", timeZone: "America/New_York" });
@@ -49,15 +49,15 @@ export function Gamificacion({ d, tab, edita, admin }: { d: Gam; tab: Tab; edita
           { key: "en", icon: "shield", t: `${nombre.n} · ${nombre.en || nombre.es || "—"}`, s: "In English", m: `${nombre.n} · ${(nombre.en || nombre.es || "—").toUpperCase()}` }] },
       ]} />}
       {regla && <PanelBloques bloques={[
-        { type: "field", k: regla.mon ? E2("MONEDAS · 0–1,000", "COINS · 0–1,000") : E2("PUNTOS · 0–100", "POINTS · 0–100"), val: regla.v, im: "numeric", max: 9, help: malEscrito(E2, regla.v, leerEntero), onChange: (v: string) => setRegla((x) => (x ? { ...x, v: tecleo(v) } : x)) },
+        cajaCantidad(E2, { k: regla.mon ? E2("MONEDAS · 0–1,000", "COINS · 0–1,000") : E2("PUNTOS · 0–100", "POINTS · 0–100"), val: regla.v, decimales: 0, onChange: (v: string) => setRegla((x) => (x ? { ...x, v: v } : x)) }),
         { type: "rows", items: [{ key: "on", icon: "star", t: regla.on ? E2("Encendida", "On") : E2("Apagada", "Off"), s: E2("Apagada no da puntos desde ahora; lo ya ganado no cambia.", "Off gives no points from now on; what was already earned doesn’t change."), tgOn: regla.on, onTg: () => setRegla((x) => (x ? { ...x, on: !x.on } : x)) }] },
       ]} />}
       {cond && (() => {
         const nuevo = reqDeCond({ tipo: cond.tipo, n: enteroDe(cond.k, 0) || 0, dias: enteroDe(cond.d, 0) || 0 }), pts = enteroDe(cond.p, 0) || 0;
         return <PanelBloques bloques={[
-          { type: "field", k: E2("PUNTOS MÍNIMOS", "MINIMUM POINTS"), val: cond.p, im: "numeric", max: 9, help: malEscrito(E2, cond.p, leerEntero), onChange: (v: string) => setCond((x) => (x ? { ...x, p: tecleo(v) } : x)) },
-          { type: "field", k: `${E2("CUÁNTOS", "HOW MANY")} · ${(UNIDAD[cond.tipo] ? tx(UNIDAD[cond.tipo]!) : "").toUpperCase()}`, val: cond.k, im: "numeric", max: 9, help: malEscrito(E2, cond.k, leerEntero), onChange: (v: string) => setCond((x) => (x ? { ...x, k: tecleo(v) } : x)) },
-          ...(cond.tipo === "limpio_votos" ? [{ type: "field", k: `${E2("DÍAS SIN SANCIONES", "DAYS WITHOUT SANCTIONS")} · ${COND_DIAS[0]}–${COND_DIAS[1]}`, val: cond.d, im: "numeric", max: 9, help: malEscrito(E2, cond.d, leerEntero), onChange: (v: string) => setCond((x) => (x ? { ...x, d: tecleo(v) } : x)) } as Bloque] : []),
+          cajaCantidad(E2, { k: E2("PUNTOS MÍNIMOS", "MINIMUM POINTS"), val: cond.p, decimales: 0, onChange: (v: string) => setCond((x) => (x ? { ...x, p: v } : x)) }),
+          cajaCantidad(E2, { k: `${E2("CUÁNTOS", "HOW MANY")} · ${(UNIDAD[cond.tipo] ? tx(UNIDAD[cond.tipo]!) : "").toUpperCase()}`, val: cond.k, decimales: 0, onChange: (v: string) => setCond((x) => (x ? { ...x, k: v } : x)) }),
+          ...(cond.tipo === "limpio_votos" ? [cajaCantidad(E2, { k: `${E2("DÍAS SIN SANCIONES", "DAYS WITHOUT SANCTIONS")} · ${COND_DIAS[0]}–${COND_DIAS[1]}`, val: cond.d, decimales: 0, onChange: (v: string) => setCond((x) => (x ? { ...x, d: v } : x)) }) as Bloque] : []),
           { type: "group", k: E2("VISTA PREVIA · ASÍ LO VE EL VECINO", "PREVIEW · HOW NEIGHBORS SEE IT") },
           { type: "rows", items: [
             { key: "antes", icon: "shield", dim: true, t: `${E2("Antes", "Before")}: ${cond.req0}${cond.p0 != null ? ` · ${cond.p0.toLocaleString("en-US")} ${E2("puntos", "points")}` : ""}`, s: E2("Para subir", "To rank up") },

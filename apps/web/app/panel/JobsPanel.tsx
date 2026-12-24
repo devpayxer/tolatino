@@ -6,12 +6,11 @@ import { ctaPro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { AppPanel, VacPanel, VacPanelDet } from "@/lib/jobs";
 import { bi, DCORTO, diasL, EXP_L, haceL, horaL, horarioL, idiomasL, pagoLargo, PROHIBIDO, tipoL } from "@/lib/jobs-txt";
-import { usd } from "@/lib/dinero-comun";
+import { centavosDe, leerDinero, malEscrito, noSiMal, tecleo, usd, cajaDinero } from "@/lib/dinero-comun";
 import { vacGuardarP, vacModulo, vacPaso, vacResponder } from "./acciones-jobs";
 import { panelTraducir } from "./acciones-traducir";
 import type { Ctx, Sec } from "./Panel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { centavosDe, leerDinero, malEscrito, noSiMal, tecleo } from "@/lib/numero-escrito";
 
 export type JobsData = { lista?: VacPanel; det?: VacPanelDet | null; app?: string | null; hor?: { abre: number[]; a: number; z: number }; hoy?: { id: string; job: string; name: string; title: { es: string; en: string }; at: string }[] };
 const pl = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
@@ -180,8 +179,8 @@ function editor(c: Ctx, v: string): Sec {
     { type: "chips", k: E2("TIPO", "TYPE"), items: ["ft", "pt", "fds"].map((k) => ({ l: tipoL(k, es), v: x.kind === k ? "selected" : "filter", onClick: () => F.set({ kind: k }) })) },
     { type: "step", t: E2("Cuántas personas buscas", "How many people you need"), v: String(x.left), onM: () => F.set({ left: Math.max(1, x.left - 1) }), onP: () => F.set({ left: Math.min(20, x.left + 1) }) });
   out.push({ type: "group", k: E2("PAGO · SE VE COMPLETO", "PAY · SHOWN IN FULL") },
-    { type: "field", k: E2("POR HORA · DESDE", "PER HOUR · FROM"), val: x.lo, pre: "$", im: "decimal", max: 12, ph: "15", help: malEscrito(E2, x.lo, leerDinero), onChange: (t) => F.set({ lo: tecleo(t) }) },
-    { type: "field", k: E2("HASTA · OPCIONAL", "UP TO · OPTIONAL"), val: x.hi, pre: "$", im: "decimal", max: 12, ph: "17", help: malEscrito(E2, x.hi, leerDinero), onChange: (t) => F.set({ hi: tecleo(t) }) },
+    cajaDinero(E2, { k: E2("POR HORA · DESDE", "PER HOUR · FROM"), val: x.lo, cero: false, max: 1000, ph: "15", onChange: (t) => F.set({ lo: t }) }),
+    cajaDinero(E2, { k: E2("HASTA · OPCIONAL", "UP TO · OPTIONAL"), val: x.hi, cero: false, max: 1000, ph: "17", onChange: (t) => F.set({ hi: t }) }),
     { type: "rows", items: [{ icon: "dollar", t: E2("Lleva propinas", "Includes tips"), s: E2("Sale «+ propinas» junto al pago.", "Shows “+ tips” next to the pay."), tgOn: x.tips, onTg: () => F.set({ tips: !x.tips }) }] });
   out.push({ type: "group", k: E2("DÍAS Y HORARIO", "DAYS AND HOURS") },
     { type: "chips", k: E2("DÍAS", "DAYS"), items: DL.map((l, i) => ({ l, v: x.dd.includes(i) ? "selected" : "filter", onClick: () => F.set({ dd: x.dd.includes(i) ? x.dd.filter((y) => y !== i) : [...x.dd, i].sort((a, b) => a - b) }) })) },
@@ -232,8 +231,8 @@ function editor(c: Ctx, v: string): Sec {
   else if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para publicar falta: ", "To post, add: ")}${miss.join(" · ")}.` });
   return { blocks: out, ed: {
     F, l: !edita || j0?.st === "draft" ? (x.pub ? E2("Publicar", "Post") : E2("Guardar borrador", "Save draft")) : E2("Guardar", "Save"), valid: !miss.length && !hit, always: !edita,
-    apply: (y: FV) => noSiMal([y.lo, leerDinero], [y.hi, leerDinero]) ?? vacGuardarP(d.id, { id: edita ? j0!.id : null, t0: y.t0, t1: y.t1, kind: y.kind, lo: centavosDe(y.lo, 0) / 100, hi: y.hi.trim() ? centavosDe(y.hi) / 100 : null, tips: y.tips, days: y.dd, start: y.h0, end: y.h1, openings: y.left,
-      les: y.les, len: y.len, d0: y.d0, d1: y.d1, req: y.req, ben: y.ben, pub: borrador ? y.pub : true }),
+    apply: (y: FV, ok) => noSiMal([y.lo, leerDinero], [y.hi, leerDinero]) ?? vacGuardarP(d.id, { id: edita ? j0!.id : null, t0: y.t0, t1: y.t1, kind: y.kind, lo: centavosDe(y.lo, 0) / 100, hi: y.hi.trim() ? centavosDe(y.hi) / 100 : null, tips: y.tips, days: y.dd, start: y.h0, end: y.h1, openings: y.left,
+      les: y.les, len: y.len, d0: y.d0, d1: y.d1, req: y.req, ben: y.ben, pub: borrador ? y.pub : true }, ok),
     toast: borrador && !x.pub ? E2("Guardada como borrador.", "Saved as a draft.") : edita && j0?.st !== "draft" ? E2("Guardado · ya se ve en la pestaña Jobs de tu página", "Saved · it shows in the Jobs tab of your page") : E2("Publicada en la pestaña Jobs de tu página.", "Posted in the Jobs tab of your page."),
     onDone: edita && j0 ? () => c.det(`vac:${j0.id}`) : () => c.go("mod", "jobs"),
   } };

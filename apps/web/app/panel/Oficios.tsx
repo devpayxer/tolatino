@@ -15,10 +15,9 @@ import { filasRenta } from "./RentaArticulo";
 import { faltaPermiso, pidePermiso } from "./Licencias";
 import type { Ctx, Sec } from "./Panel";
 
-import { usd as money } from "@/lib/dinero-comun";
+import { centavosDe, leerDinero, leerDolares, malEscrito, noSiMal, tecleo, usd as money, cajaDinero, type CambioPrecio } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA } from "@/lib/esp-etiquetas-comun";
-import { centavosDe, leerDinero, leerDolares, malEscrito, noSiMal, tecleo } from "@/lib/numero-escrito";
 const dol = (c: number | null | undefined) => (c ? String(c / 100) : "");
 /* Vacío = 0; mal escrito = NaN (la caja dice por qué y no se guarda). */
 const cts = (v: string) => centavosDe(v, 0);
@@ -164,7 +163,7 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   if (gal.length && !d.foto) { out.push({ type: "acts", items: [{ l: ui.ofGal ? E2("Cerrar tu galería", "Close your gallery") : E2("Elegir de tu galería", "Pick from your gallery"), icon: "image", onClick: () => c.setUi({ ofGal: !ui.ofGal }) }] });
     if (ui.ofGal) out.push({ type: "photos", cols: 4, items: gal.slice(0, 12).map((ph) => ({ key: ph, bg: `url("${ph}")`, onClick: () => { setF({ foto: ph }); c.setUi({ ofGal: false }); } })) }); }
   const fld = (k: string, val: string, set: (v: string) => void, max: number, ph?: string, area?: boolean): Bloque => ({ type: "field", k, val, area, rows: 2, max, ph, count: `${val.length}/${max}`, onChange: (v) => set(v.slice(0, max)) });
-  const usd = (k: string, val: string, set: (v: string) => void, help?: string, ph?: string): Bloque => ({ type: "field", k, val, pre: "$", im: "decimal", help: malEscrito(E2, val, leerDinero) ?? help, ph: ph ?? "0", onChange: (v) => set(tecleo(v)) });
+  const usd = (k: string, val: string, set: (v: string) => void, help?: string, ph?: string): Bloque => cajaDinero(E2, { k, val, cero: true, help, ph: ph ?? "0", onChange: set });
   out.push({ type: "group", k: E2("NOMBRE Y DESCRIPCIÓN", "NAME AND DESCRIPTION") }, fld(E2("NOMBRE", "NAME"), d.name, (v) => setF({ name: v }), 50, auto ? E2("Ej. Cambio de aceite", "e.g. Oil change") : E2("Ej. Cambiar grifo", "e.g. Replace faucet")),
     fld(E2("QUÉ SE HACE · OPCIONAL", "WHAT IS DONE · OPTIONAL"), d.desc, (v) => setF({ desc: v }), 140, auto ? E2("Ej. Hasta 5 cuartos, filtro nuevo y revisión de 20 puntos", "e.g. Up to 5 quarts, new filter and 20-point check") : E2("Ej. Cocina o baño. Llevamos el grifo o pones el tuyo.", "e.g. Kitchen or bathroom. We bring one or use yours."), true));
   const nueva = !X.secciones.some((s) => s.id === d.sec);
@@ -258,7 +257,7 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   const tail = s0 ? [ui.ofDel === s0.id ? { l: E2(`Sí, quitar «${s0.name.es}»`, `Yes, remove “${s0.name.es}”`), v: "danger", icon: "trash", onClick: () => c.run(() => servicioQuitar(c.d.id, s0.id), E2("Quitado. Las citas ya hechas lo conservan.", "Removed. Bookings already made keep it."), () => { c.setUi({ ofDel: null }); back(); }) }
     : { l: E2("Quitar servicio", "Remove service"), v: "secondary", icon: "trash", onClick: () => c.setUi({ ofDel: s0.id }) }, ...(ui.ofDel === s0.id ? [{ l: "No", v: "secondary", onClick: () => c.setUi({ ofDel: null }) }] : [])] : [];
   const plata = (x: FOf) => [...(x.k === "cotiza" || x.k === "pres" ? x.rng : []), ...(x.k === "lav" ? x.sz : x.k === "cotiza" || gratis ? [] : [x.price]), ...(x.k === "diag" && !gratis && !cts(x.price) ? [x.alt] : []), ...(x.k === "area" ? [x.min] : []), ...(x.k === "emer" ? [x.sur] : []), ...x.x.filter((z) => z.n.trim()).map((z) => z.p)].map((t) => [t, leerDinero] as const);
-  const apply = (x: FOf) => noSiMal(...plata(x)) ?? oficioGuardar(c.d.id, s0 ? s0.id : "new", { name: x.name, en: x.en, desc: x.desc, descEn: x.descEn, sec: x.sec, newSec: x.newSec, k: x.k, cents, dur: pv.dur, a: attrs(), foto: x.foto, visible: x.visible, subcategory_id: x.sub || null, template_id: x.tpl || null, gratis } satisfies OficioForm);
+  const apply = (x: FOf, ok?: CambioPrecio[] | null) => noSiMal(...plata(x)) ?? oficioGuardar(c.d.id, s0 ? s0.id : "new", { name: x.name, en: x.en, desc: x.desc, descEn: x.descEn, sec: x.sec, newSec: x.newSec, k: x.k, cents, dur: pv.dur, a: attrs(), foto: x.foto, visible: x.visible, subcategory_id: x.sub || null, template_id: x.tpl || null, gratis } satisfies OficioForm, ok);
   return { blocks: out, tail: tail.length ? [{ type: "acts", items: tail }] : [], ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew, apply, onDone: back, toast: s0?.fuera && d.fr === (a0.fr ?? "mes") ? E2("Guardado.", "Saved.") : E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now.") } };
 }
 
@@ -339,7 +338,7 @@ export function citasOficioBloques(c: Ctx): Sec {
   if (!d.auto) out.push({ type: "chips", k: E2("TARDAS EN CONTESTAR", "YOU REPLY IN"), help: E2(`EL CLIENTE LO VE EN TU PÁGINA · SI NO CONTESTAS EN ${p.exp} HORAS, LA SOLICITUD VENCE Y SE DEVUELVE EL DEPÓSITO`, `CLIENTS SEE IT ON YOUR PAGE · IF YOU DON’T REPLY IN ${p.exp} HOURS, THE REQUEST EXPIRES AND THE DEPOSIT IS REFUNDED`),
     items: ([[15, "15 min"], [30, "30 min"], [60, "1 h"], [180, "3 h"]] as [number, string][]).map(([n, l]) => ({ l, v: d.resp === n ? "selected" : "filter", onClick: () => F.set({ resp: n }) })) });
   out.push({ type: "group", k: E2("DEPÓSITO AL PEDIR LA CITA", "DEPOSIT WHEN BOOKING") },
-    { type: "field", k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, pre: "$", im: "numeric", ph: "0", help: malEscrito(E2, d.dep, leerDolares) ?? E2("De 5 en 5. Se retiene al enviar y se cobra cuando confirmas; se descuenta del total. Si no confirmas, se libera. En 0, sin depósito.", "In steps of 5. Held when sent and charged when you confirm; taken off the total. Released if you don’t confirm. At 0, no deposit."), onChange: (v) => F.set({ dep: tecleo(v) }) });
+    cajaDinero(E2, { k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, cero: true, enteros: true, ph: "0", help: E2("De 5 en 5. Se retiene al enviar y se cobra cuando confirmas; se descuenta del total. Si no confirmas, se libera. En 0, sin depósito.", "In steps of 5. Held when sent and charged when you confirm; taken off the total. Released if you don’t confirm. At 0, no deposit."), onChange: (v) => F.set({ dep: v }) }));
   if (cts(d.dep)) {
     // 23 dic (DS) · El depósito no paga la ida: si no se aprueba nada, vuelve completo.
     out.push({ type: "note", tone: "info", icon: "info", t: X.rubro === "auto" ? E2("Lo que sobre del depósito vuelve al cliente al cerrar. Si no aprueba nada, vuelve completo: para cobrar la revisión, ponle precio al diagnóstico.", "What is left of the deposit goes back to the client at closing. If they approve nothing, all of it goes back: to charge for the check, set a price on the diagnosis.")
@@ -347,14 +346,14 @@ export function citasOficioBloques(c: Ctx): Sec {
     const KS = formas(c, X.rubro).filter(([k]) => (X.rubro === "auto" ? ["fijo", "diag", "lav", "goma", "insp"] : ["visita", "fijo", "hora", "area", "pres"]).includes(k));
     out.push({ type: "chips", k: E2("SOLO EN · VACÍO = EN TODOS", "ONLY ON · EMPTY = ALL"), items: KS.map(([k, l]) => ({ l, v: d.kinds.includes(k) ? "selected" : "filter", onClick: () => F.set({ kinds: d.kinds.includes(k) ? d.kinds.filter((x) => x !== k) : [...d.kinds, k] }) })) },
       { type: "rows", items: [{ icon: "dollar", t: E2("Más depósito en trabajos grandes", "Bigger deposit on big jobs"), s: d.big ? E2("Desde el precio que pongas, el depósito es otro.", "From the price you set, the deposit is different.") : E2("Apagado.", "Off."), tgOn: d.big, onTg: () => F.set({ big: !d.big }) }] });
-    if (d.big) out.push({ type: "field", k: E2("TRABAJO GRANDE · DESDE", "BIG JOB · FROM"), val: d.bigOver, pre: "$", im: "numeric", ph: "1000", help: malEscrito(E2, d.bigOver, leerDolares), onChange: (v) => F.set({ bigOver: tecleo(v) }) },
-      { type: "field", k: E2("DEPÓSITO DEL TRABAJO GRANDE", "BIG JOB DEPOSIT"), val: d.bigAmt, pre: "$", im: "numeric", ph: "150", help: malEscrito(E2, d.bigAmt, leerDolares), onChange: (v) => F.set({ bigAmt: tecleo(v) }) });
-    out.push({ type: "field", k: E2("SOLO SI EL TRABAJO CUESTA DESDE · OPCIONAL", "ONLY IF THE JOB COSTS FROM · OPTIONAL"), val: d.min, pre: "$", im: "numeric", ph: "0", help: malEscrito(E2, d.min, leerDolares), onChange: (v) => F.set({ min: tecleo(v) }) });
+    if (d.big) out.push(cajaDinero(E2, { k: E2("TRABAJO GRANDE · DESDE", "BIG JOB · FROM"), val: d.bigOver, cero: false, enteros: true, ph: "1000", onChange: (v) => F.set({ bigOver: v }) }),
+      cajaDinero(E2, { k: E2("DEPÓSITO DEL TRABAJO GRANDE", "BIG JOB DEPOSIT"), val: d.bigAmt, cero: false, enteros: true, ph: "150", onChange: (v) => F.set({ bigAmt: v }) }));
+    out.push(cajaDinero(E2, { k: E2("SOLO SI EL TRABAJO CUESTA DESDE · OPCIONAL", "ONLY IF THE JOB COSTS FROM · OPTIONAL"), val: d.min, cero: true, enteros: true, ph: "0", onChange: (v) => F.set({ min: v }) }));
   }
   out.push({ type: "chips", k: E2("CANCELAR GRATIS HASTA", "FREE CANCELLATION UP TO"), help: E2("SI CANCELAN MÁS TARDE O NO ESTÁN, EL DEPÓSITO SE QUEDA CONTIGO", "IF THEY CANCEL LATER OR ARE NOT THERE, YOU KEEP THE DEPOSIT"),
     items: ([[2, E2("2 h antes", "2 h before")], [4, E2("4 h antes", "4 h before")], [12, E2("12 h antes", "12 h before")], [24, E2("24 h antes", "24 h before")], [72, E2("3 días antes", "3 days before")]] as [number, string][]).map(([n, l]) => ({ l, v: d.cxh === n ? "selected" : "filter", onClick: () => F.set({ cxh: n }) })) });
   if (X.on && X.off.citas == null) out.push({ type: "acts", items: [{ l: E2("Apagar Citas", "Turn off Bookings"), v: "ghost", icon: "ban", onClick: () => c.run(() => citasModulo(c.d.id, false), E2("Citas apagado: tu página no recibe solicitudes en línea.", "Bookings off: your page takes no online requests.")) }] });
   const okDep = cts(d.dep) % 500 === 0 && (!d.big || (cts(d.bigOver) > 0 && cts(d.bigAmt) % 500 === 0 && cts(d.bigAmt) > 0)) && cts(d.min) % 500 === 0;
   if (!okDep) out.push({ type: "note", tone: "warn", t: E2("Los montos van de 5 en 5 dólares; el trabajo grande necesita desde qué precio y su depósito.", "Amounts go in steps of $5; a big job needs its starting price and its deposit.") });
-  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: okDep, apply: (x: FCo) => noSiMal([x.dep, leerDolares], [x.min, leerDolares], [x.big ? x.bigOver : "", leerDolares], [x.big ? x.bigAmt : "", leerDolares]) ?? citasOficioGuardar(c.d.id, { auto: x.auto, resp: x.resp, dep: cts(x.dep), cxh: x.cxh, pick: x.pick, kinds: x.kinds, bigOver: x.big ? cts(x.bigOver) : null, big: x.big ? cts(x.bigAmt) : null, min: cts(x.min) || null } satisfies CitasOficioIn), toast: E2("Guardado.", "Saved.") } };
+  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: okDep, apply: (x: FCo, ok) => noSiMal([x.dep, leerDolares], [x.min, leerDolares], [x.big ? x.bigOver : "", leerDolares], [x.big ? x.bigAmt : "", leerDolares]) ?? citasOficioGuardar(c.d.id, { auto: x.auto, resp: x.resp, dep: cts(x.dep), cxh: x.cxh, pick: x.pick, kinds: x.kinds, bigOver: x.big ? cts(x.bigOver) : null, big: x.big ? cts(x.bigAmt) : null, min: cts(x.min) || null } satisfies CitasOficioIn, ok), toast: E2("Guardado.", "Saved.") } };
 }

@@ -690,4 +690,11 @@ function CampoNumero({ leido, ...b }: CampoNumeroBase & { pre?: string; suf?: st
     </div>);
 }
 export function CampoDinero({ k, val, onChange, leido, ph, help, lock }: CampoDineroProps) { return <CampoNumero {...{ k, val, onChange, leido, ph, help, lock }} pre="$" im="decimal" />; }
+/* La misma caja de dinero, en una fila con − y + (los precios de «Publica tu negocio»): solo «$» y lo escrito; la frase de lo mal leído la pone la fila debajo. */
+export function CampoDineroFila({ k, val, onChange }: Pick<CampoDineroProps, "k" | "val" | "onChange">) {
+  return (<>
+    <span style={{ font: "800 14px Sora,sans-serif" }}>$</span>
+    <input value={val} onChange={(e) => onChange(e.target.value)} inputMode="decimal" aria-label={k} style={{ width: Math.max(22, val.length * 9.5) + "px", border: 0, outline: "none", background: "none", padding: 0, font: "800 14px Sora,sans-serif", letterSpacing: "-.02em", color: "var(--tl-ink)" }} />
+  </>);
+}
 export function CampoCantidad({ k, val, onChange, leido, ph, help, lock, suf, entero }: CampoCantidadProps) { return <CampoNumero {...{ k, val, onChange, leido, ph, help, lock, suf }} im={entero ? "numeric" : "decimal"} />; }

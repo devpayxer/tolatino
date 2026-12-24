@@ -13,8 +13,8 @@ import { alcCatalogoConfirmar, alcPropuestaCancelar, reglaProponer, zonaProponer
 import type { ResAdm } from "./acciones-colas";
 import type { Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
-import { enteroDe, leerEntero, malEscrito, tecleo } from "@/lib/numero-escrito";
 import { horaAdmin } from "@/lib/hora-admin";
+import { enteroDe, leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AdminNote" | "DenseTable", ComponentType<any>>;
@@ -89,7 +89,7 @@ function ReglaNueva({ r, tipo, onBack, setConf }: { r: ReglaAlcohol; tipo: strin
   const fila = (key: keyof typeof o, icon: string, t: string, s: string) => ({ key, icon, t, s, compact: true, tgOn: o[key], onTg: () => setO({ ...o, [key]: !o[key] }) });
   const B: Bloque[] = [
     { type: "head", onBack, eye: E2("CATÁLOGO · ALCOHOL · REGLAS", "CATALOG · ALCOHOL · RULES"), t: E2(`Nueva versión · ${tipo}`, `New version · ${tipo}`), s: E2("Parte de la versión vigente. Los pedidos ya pagados siguen con la regla con la que se vendieron. Otra persona del equipo la confirma.", "Starts from the current version. Orders already paid keep the rule they were sold under. Another team member confirms it.") },
-    ...CLASES_ALCOHOL.map((k): Bloque => ({ type: "field", k: E2(`${CLASE_ALCOHOL_NOMBRE[k].es.toUpperCase()} · MÁXIMO POR PEDIDO`, `${CLASE_ALCOHOL_NOMBRE[k].en.toUpperCase()} · MAX PER ORDER`), val: ml[k], onChange: (v: string) => setMl({ ...ml, [k]: tecleo(v) }), im: "numeric", suf: "ml", max: 9, help: malEscrito(E2, ml[k], leerEntero) ?? (enteroDe(ml[k]) >= 0 ? `${mlAOz(enteroDe(ml[k]))} oz` : undefined )})),
+    ...CLASES_ALCOHOL.map((k): Bloque => (cajaCantidad(E2, { k: E2(`${CLASE_ALCOHOL_NOMBRE[k].es.toUpperCase()} · MÁXIMO POR PEDIDO`, `${CLASE_ALCOHOL_NOMBRE[k].en.toUpperCase()} · MAX PER ORDER`), val: ml[k], decimales: 0, suf: "ml", help: (enteroDe(ml[k]) >= 0 ? `${mlAOz(enteroDe(ml[k]))} oz` : undefined ), onChange: (v: string) => setMl({ ...ml, [k]: v }) }))),
     { type: "chips", k: E2("QUÉ SE ENTREGA", "WHAT IS DELIVERED"), items: CLASES_ALCOHOL.map((k) => ({ l: E2(CLASE_ALCOHOL_NOMBRE[k].es, CLASE_ALCOHOL_NOMBRE[k].en), v: ent.includes(k) ? "selected" : "filter", onClick: () => setEnt(ent.includes(k) ? ent.filter((x) => x !== k) : [...ent, k]) })) },
     { type: "rows", k: E2("OPCIONES", "OPTIONS"), items: [
       fila("transportista", "truck", E2("Exige licencia de transportista", "Requires a transporter license"), E2("Para entregar", "To deliver")),

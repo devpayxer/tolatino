@@ -9,7 +9,7 @@ import { cancelarCitaNegocio, horasNegocio, pasarCita, proponerHora, retirarHora
 import type { DevCuenta } from "@/lib/devolucion-cancelar";
 import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
 import type { Res } from "./acciones";
-import { enteroDe, leerEntero, primerMal } from "@/lib/numero-escrito";
+import { enteroDe, leerEntero, primerMal } from "@/lib/dinero-comun";
 
 /* Citas desde el panel (Hoy, Clientes y el detalle): Confirmar / Otra hora / No puedo; Llegó / No llegó / Terminada;
    aceptar o no el cambio que pide el cliente. Pide «Hoy y pedidos» (ord). Todo queda en la auditoría. */

@@ -54,7 +54,8 @@ export function tarjetaDepende({ existsSync, falla, sinComent, readdirSync, read
   }
   // (2)
   const qu = cuerpo(t, "quitarLaTarjeta");
-  if (!orden(qu, "await tx(async (c)", "m.status = 'active' order by m.id for update", "await queDependeDe(c, uid, pm)", "if (depende.length) return { ok: false", "set status = 'removed'", "}); if (r.ok && pasarela.modoDe(pm) === \"stripe\") await desligar(pm)")) falla(G, T, 0, "quitarLaTarjeta: tomar las tarjetas, volver a hacer la lista, detenerse, marcar y solo después Stripe, en ese orden");
+  if (!orden(qu, "await tx(async (c)", "m.status = 'active' order by m.id for update", "if (queda && !T.some((x) => x.pm === queda)) return { ok: false", "await queDependeDe(c, uid, pm)", "if (depende.length) return { ok: false", "set status = 'removed'", "}); if (r.ok && pasarela.modoDe(pm) === \"stripe\") await desligar(pm)")) falla(G, T, 0, "quitarLaTarjeta: tomar las tarjetas, volver a hacer la lista, detenerse, marcar y solo después Stripe, en ese orden");
+  if (!t.includes("await quitarLaTarjeta(uid, de, a);")) falla(G, T, 0, "usar otra en su lugar: la elegida tiene que seguir guardada al quitar la primera");
   if (!qu.includes("detach_due_at = case when $2::boolean then now()")) falla(G, T, 0, "la que falta desligar en Stripe queda anotada al marcarla");
   if (!/if \(ok\) await c\.query\(`update payment_methods set detach_due_at = null/.test(cuerpo(t, "desligar")) || !sinComent(`${L}barrido.ts`).includes("barrerDesligues()")) falla(G, T, 0, "lo que Stripe no soltó lo retoma el barrido hasta que lo suelte");
   if (!/return quitarLaTarjeta\(u\.id, pm\);/.test(cuerpo(sinComent(A), "quitarTarjeta"))) falla(G, A, 0, "quitarTarjeta quita por lib/tarjeta-depende.ts");

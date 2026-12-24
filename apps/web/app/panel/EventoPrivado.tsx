@@ -15,7 +15,7 @@ import type { EvpPanelV, FilaEvp } from "@/lib/evento-privado";
 import { evpCancelarNeg, evpGuardar, evpNoPuedo, evpProponer } from "./acciones-evento-privado";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Sec } from "./Panel";
-import { centavosDe, leerDinero, malEscrito, noSiMal, tecleo } from "@/lib/numero-escrito";
+import { centavosDe, leerDinero, malEscrito, noSiMal, tecleo, cajaDinero } from "@/lib/dinero-comun";
 
 export type EvpData = { hoy?: FilaEvp[]; det?: EvpPanelV | null; aj?: AjustesEvp & { min: number; tarjeta: boolean } };
 /* Vacío = 0; mal escrito = NaN (la caja dice por qué y no se manda). */
@@ -71,7 +71,7 @@ export function evpAjustes(c: Ctx): Sec {
   out.push({ type: "group", k: E2("DÓNDE LOS SIENTAS", "WHERE YOU SEAT THEM") },
     { type: "chips", k: E2("ÁREAS", "AREAS"), items: ["salon", "terraza", "barra"].map((k) => ({ l: es ? AREAS_EVP[k]!.es : AREAS_EVP[k]!.en, v: v.areas.includes(k) ? "selected" : "filter", onClick: () => F.set({ areas: v.areas.includes(k) ? v.areas.filter((z) => z !== k) : [...v.areas, k] }) })) },
     { type: "rows", items: [{ icon: "home", t: E2("Todo el local", "The whole place"), s: v.whole ? E2("Cierras el local para el grupo, con su cargo.", "You close the place for the group, with its charge.") : E2("No se ofrece.", "Not offered."), tgOn: v.whole, onTg: () => F.set({ whole: !v.whole }), chev: false }] });
-  if (v.whole) out.push({ type: "field", k: E2("CARGO POR TODO EL LOCAL · DÓLARES", "WHOLE PLACE CHARGE · DOLLARS"), val: v.wholeUsd, pre: "$", im: "decimal", ph: "0", help: malEscrito(E2, v.wholeUsd, leerDinero) ?? E2("0 = sin cargo", "0 = no charge"), onChange: (x) => F.set({ wholeUsd: tecleo(x) }) });
+  if (v.whole) out.push(cajaDinero(E2, { k: E2("CARGO POR TODO EL LOCAL · DÓLARES", "WHOLE PLACE CHARGE · DOLLARS"), val: v.wholeUsd, cero: true, ph: "0", help: E2("0 = sin cargo", "0 = no charge"), onChange: (x) => F.set({ wholeUsd: x }) }));
   // Menús
   out.push({ type: "group", k: E2("MENÚS · PRECIO POR PERSONA", "MENUS · PRICE PER PERSON"), link: v.menus.length < 8 ? E2("Agregar", "Add") : undefined,
     onLink: () => { F.set({ menus: [...v.menus, { k: Math.random().toString(36).slice(2, 10), es: "", en: "", des: "", desEn: "", cents: null, usd: "" }] }); c.setUi({ evpMi: v.menus.length }); } });
@@ -82,7 +82,7 @@ export function evpAjustes(c: Ctx): Sec {
     out.push({ type: "field", k: E2("NOMBRE", "NAME"), val: z.es, max: 60, ph: E2("Ej.: Buffet criollo", "E.g.: Creole buffet"), onChange: (x) => set({ es: x.slice(0, 60) }) },
       { type: "field", k: E2("NOMBRE EN INGLÉS · OPCIONAL", "NAME IN ENGLISH · OPTIONAL"), val: z.en, max: 60, onChange: (x) => set({ en: x.slice(0, 60) }) },
       { type: "field", k: E2("QUÉ TRAE", "WHAT IT INCLUDES"), val: z.des ?? "", max: 120, area: true, rows: 2, onChange: (x) => set({ des: x.slice(0, 120) }) },
-      { type: "field", k: E2("PRECIO POR PERSONA · VACÍO = QUE ME PROPONGAN", "PRICE PER PERSON · EMPTY = LET THEM SUGGEST"), val: z.usd, pre: "$", im: "decimal", help: malEscrito(E2, z.usd, leerDinero), onChange: (x) => set({ usd: tecleo(x) }) });
+      cajaDinero(E2, { k: E2("PRECIO POR PERSONA · VACÍO = QUE ME PROPONGAN", "PRICE PER PERSON · EMPTY = LET THEM SUGGEST"), val: z.usd, cero: true, onChange: (x) => set({ usd: x }) }));
   }
   // Extras
   out.push({ type: "group", k: E2("EXTRAS", "EXTRAS"), link: v.extras.length < 10 ? E2("Agregar", "Add") : undefined,
@@ -93,7 +93,7 @@ export function evpAjustes(c: Ctx): Sec {
     const z = v.extras[xi]!, set = (p: Partial<FormA["extras"][number]>) => F.set({ extras: v.extras.map((y, j) => (j === xi ? { ...y, ...p } : y)) });
     out.push({ type: "field", k: E2("NOMBRE", "NAME"), val: z.es, max: 60, ph: E2("Ej.: Decoración", "E.g.: Decorations"), onChange: (x) => set({ es: x.slice(0, 60) }) },
       { type: "field", k: E2("NOMBRE EN INGLÉS · OPCIONAL", "NAME IN ENGLISH · OPTIONAL"), val: z.en, max: 60, onChange: (x) => set({ en: x.slice(0, 60) }) },
-      { type: "field", k: E2("PRECIO · VACÍO = LO COTIZAS · 0 = SIN CARGO", "PRICE · EMPTY = YOU QUOTE IT · 0 = NO CHARGE"), val: z.usd, pre: "$", im: "decimal", help: malEscrito(E2, z.usd, leerDinero), onChange: (x) => set({ usd: tecleo(x) }) });
+      cajaDinero(E2, { k: E2("PRECIO · VACÍO = LO COTIZAS · 0 = SIN CARGO", "PRICE · EMPTY = YOU QUOTE IT · 0 = NO CHARGE"), val: z.usd, cero: true, onChange: (x) => set({ usd: x }) }));
   }
   out.push({ type: "rows", k: E2("ASÍ LO VE EL CLIENTE", "HOW THE CLIENT SEES IT"), items: ([
     ["users", E2(`Grupos de ${v.minParty} a ${v.capacity} personas.`, `Groups of ${v.minParty} to ${v.capacity} guests.`)],
@@ -104,8 +104,8 @@ export function evpAjustes(c: Ctx): Sec {
   const malo = !v.areas.length ? E2("al menos un área", "at least one area") : !v.menus.length || v.menus.some((z) => z.es.trim().length < 2) ? E2("el nombre de cada menú", "each menu's name") : v.extras.some((z) => z.es.trim().length < 2) ? E2("el nombre de cada extra", "each extra's name") : "";
   if (malo && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${malo}.` });
   return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: !malo, toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now."), onDone: () => c.setUi({ evpMi: null, evpXi: null }),
-    apply: (x: FormA) => noSiMal([x.whole ? x.wholeUsd : "", leerDinero], ...x.menus.map((z) => [z.usd, leerDinero] as const), ...x.extras.map((z) => [z.usd, leerDinero] as const)) ?? evpGuardar(d.id, { on: x.on, minParty: x.minParty, capacity: x.capacity, leadDays: x.leadDays, depositPct: x.depositPct, areas: x.areas, wholeCents: x.whole ? cents(x.wholeUsd) : null, replyH: x.replyH,
-      menus: x.menus.map((z) => ({ k: z.k, es: z.es, en: z.en, des: z.des, desEn: z.desEn, cents: z.usd === "" ? null : cents(z.usd) })), extras: x.extras.map((z) => ({ k: z.k, es: z.es, en: z.en, cents: z.usd === "" ? null : cents(z.usd) })) }) } };
+    apply: (x: FormA, ok) => noSiMal([x.whole ? x.wholeUsd : "", leerDinero], ...x.menus.map((z) => [z.usd, leerDinero] as const), ...x.extras.map((z) => [z.usd, leerDinero] as const)) ?? evpGuardar(d.id, { on: x.on, minParty: x.minParty, capacity: x.capacity, leadDays: x.leadDays, depositPct: x.depositPct, areas: x.areas, wholeCents: x.whole ? cents(x.wholeUsd) : null, replyH: x.replyH,
+      menus: x.menus.map((z) => ({ k: z.k, es: z.es, en: z.en, des: z.des, desEn: z.desEn, cents: z.usd === "" ? null : cents(z.usd) })), extras: x.extras.map((z) => ({ k: z.k, es: z.es, en: z.en, cents: z.usd === "" ? null : cents(z.usd) })) }, ok) } };
 }
 
 /* ── El detalle (det evp:EP-…) ── */
@@ -204,7 +204,7 @@ export function evpDetalle(c: Ctx): Sec {
     out.push({ type: "chips", k: E2("DURA", "LASTS"), items: DURACIONES.map((n) => ({ l: `${n} h`, v: B.horas === n ? "selected" : "filter", onClick: () => set({ horas: n }) })) });
     B.lines.forEach((l, i) => {
       out.push({ type: "field", k: `${E2("LÍNEA", "LINE")} ${i + 1}${l.k === "menu" ? E2(" · MENÚ × PERSONAS", " · MENU × GUESTS") : ""}`, val: l.l, max: 80, onChange: (v) => setL(i, { l: v.slice(0, 80) }) });
-      out.push({ type: "field", k: `${l.k === "menu" ? E2("PRECIO POR PERSONA", "PRICE PER PERSON") : E2("PRECIO", "PRICE")} · ${E2("DÓLARES", "DOLLARS")}${l.q > 1 ? ` · × ${l.q}` : ""}`, val: l.usd, pre: "$", im: "decimal", ph: "0", help: malEscrito(E2, l.usd, leerDinero), onChange: (v) => setL(i, { usd: tecleo(v) }) });
+      out.push(cajaDinero(E2, { k: `${l.k === "menu" ? E2("PRECIO POR PERSONA", "PRICE PER PERSON") : E2("PRECIO", "PRICE")} · ${E2("DÓLARES", "DOLLARS")}${l.q > 1 ? ` · × ${l.q}` : ""}`, val: l.usd, cero: true, ph: "0", onChange: (v) => setL(i, { usd: v }) }));
       if (l.k !== "menu") out.push({ type: "acts", items: [{ l: E2("Quitar línea", "Remove line"), v: "ghost", icon: "trash", onClick: () => set({ lines: B.lines.filter((_, j) => j !== i) }) }] });
     });
     out.push({ type: "acts", items: [{ l: E2("Agregar línea", "Add line"), v: "secondary", icon: "plus", off: B.lines.length >= 20, onClick: () => set({ lines: [...B.lines, { k: "otro", l: "", q: 1, usd: "" }] }) }] });

@@ -11,12 +11,14 @@ import { quienLaDio, RENUEVA_DIAS } from "@/lib/licencias-comun";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { aBase, diaValido, type DiaPanel } from "@/lib/panel-reglas";
+import { type CambioPrecio } from "@/lib/dinero-comun";
 
 /* Lo que el dueño cambia desde el panel (Tu página · Hoy · Fotos · Horario · Quiénes somos). Cada acción: mismo
    sitio, miembro activo con acceso a esa parte (decide el servidor), datos revisados, y una línea en la auditoría
    (solo inserción). La pantalla solo muestra. */
 type Bi = { es: string; en: string };
-export type Res = { ok: true } | { ok: false; mensaje: Bi };
+/* confirma: un precio ya guardado cambia diez veces o más; la pantalla enseña el antes y el después, y se guarda solo con esa misma lista (lib/dinero-comun pideConfirmar). */
+export type Res = { ok: true } | { ok: false; mensaje: Bi; confirma?: CambioPrecio[] };
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

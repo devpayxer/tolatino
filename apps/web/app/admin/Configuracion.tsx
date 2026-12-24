@@ -15,6 +15,8 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { PESTANAS_SISTEMA } from "./sistema/Pestanas";
 import { useE2 } from "./idioma-admin";
 import { horaAdmin } from "@/lib/hora-admin";
+import { confirmaAlRepetir } from "@/lib/dinero-comun";
+import { conRedAdm } from "@/lib/con-red";
 
 type EF = (es: string, en: string) => string;
 
@@ -97,7 +99,7 @@ export function Configuracion({ filas, admin, autoOcultar, modelos = null, horar
       valor: f.key.endsWith("_cents") ? { k: E2("VALOR NUEVO (DÓLARES)", "NEW VALUE (DOLLARS)"), ini: (f.v / 100).toFixed(2), max: 14 }
         : { k: E2(`VALOR NUEVO (${bi(f.unidad).toUpperCase()})`, `NEW VALUE (${bi(f.unidad).toUpperCase()})`), ini: String(f.v), max: 14 },
       plantillas: [E2("Lo pidió el fundador", "The founder asked for it"), E2("Ajuste con datos reales", "Adjusted with real data"), E2("Volver al de fábrica", "Back to default")],
-      nota: "interna", hacer: (m, _e, v) => configCambiar(f.key, v, m),
+      nota: "interna", hacer: ((dos) => (m, _e, v) => dos((ok) => conRedAdm(() => configCambiar(f.key, v, m, ok), E2("", "x") === "x")))(confirmaAlRepetir()),
     });
   };
   const B: Bloque[] = [

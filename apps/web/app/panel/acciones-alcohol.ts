@@ -6,13 +6,12 @@ import { accesoPanel, type Acceso } from "@/lib/panel";
 import { enviarLicenciaAlcohol, renovarLicenciaAlcohol, licenciaAlcoholVigente } from "@/lib/alcohol-licencia";
 import { revisarId, type EntradaRevision } from "@/lib/alcohol-id";
 import { errorDeEntrega, rampDeNegocio, retirarRamp, volvioALaTienda } from "@/lib/alcohol-entrega";
-import { usd } from "@/lib/dinero-comun";
+import { enteroDe, leerDecimal, leerEntero, numeroDe, primerMal, usd } from "@/lib/dinero-comun";
 import { CLASES_ALCOHOL, CLASE_ALCOHOL_NOMBRE, CLAVE_LICENCIA_ALCOHOL, type ClaseAlcohol } from "@/lib/alcohol-comun";
 import { fechaIso, vendeAlcohol } from "@/lib/admin-alcohol-comun";
 import { agregarSugerido } from "@/lib/onb/alta-catalogo";
 import { editorDe } from "@/lib/modulos-editor";
 import type { Res } from "./acciones";
-import { enteroDe, leerDecimal, leerEntero, numeroDe, primerMal } from "@/lib/numero-escrito";
 
 /* 9al-7 (plan docs/diseno/plan/alcohol.md §7.1) · El alcohol desde el panel del negocio: enviar y renovar la licencia de licor (Tu página › Licencias, parte
    «page»), clasificar un artículo como alcohol (Lo que vendes, parte «cat») y revisar la identificación en el mostrador de un pedido para recoger (Hoy y

@@ -9,7 +9,7 @@ import { abrirIncidencia, levantarSancion, resolverIncidencia, sancionar } from 
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { enteroDe, leerEntero, primerMal } from "@/lib/numero-escrito";
+import { enteroDe, leerEntero, primerMal } from "@/lib/dinero-comun";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const listo = () => { revalidatePath("/admin/repartidores"); revalidatePath("/admin/colas"); };
