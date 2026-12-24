@@ -30,12 +30,13 @@ const cerrar = () => sql(`update support_cases set status = 'resolved', resolved
     await (await hidratado(p.locator('textarea').first())).fill(MIO); await tocar(p.getByText('Entrar y enviar', { exact: true })); await p.waitForURL('**/entrar**');
     await entrar(p, VEC); await p.goto(`${B}/soporte/discriminacion?negocio=${NEG}&item=${item}`);
     await p.waitForFunction((x) => document.querySelector('textarea')?.value === x, MIO); ok(true, 'lo escrito lo esperaba después de entrar');
+    const ultimo = sql('select coalesce(max(id), 0) from notifications'); // lo que otra prueba mandó antes no cuenta
     await tocar(p.getByText('Enviar', { exact: true })); await p.getByText('Recibimos tu reporte').first().waitFor();
     const r = sql(`select s.number || '|' || s.topic || '|' || s.priority || '|' || coalesce(s.business_id, 'nadie') || '|' || h.business_id || '|' || h.item_id from housing_reports h join support_cases s on s.id = h.case_id where s.id in (${MIS}) order by s.id desc limit 1`).split('|');
     ok(r[1] === 'seguridad' && r[2] === 'alta' && r[3] === 'nadie' && r[4] === NEG && r[5] === item, 'el caso es de la persona, de prioridad alta, con la propiedad anotada aparte');
     ok((await texto(p)).includes(r[0]), 'y ve su número'); await p.screenshot({ path: OUT + 'br2d-listo-tel.png' });
     ok(sql(`select vivienda_retenida('${NEG}', (select user_id from support_cases where number = '${r[0]}'))`) === 't', 'con el reporte abierto, lo de esa operación se retiene');
-    const suyos = sql(`select count(*) from notifications n join business_members m on m.user_id = n.user_id where m.business_id = '${NEG}' and n.created_at > now() - interval '1 minute'`);
+    const suyos = sql(`select count(*) from notifications n join business_members m on m.user_id = n.user_id where m.business_id = '${NEG}' and n.id > ${ultimo}`);
     ok(suyos === '0', 'a la gente del negocio no le llegó nada');
     ok(!errs.length, 'vecino: sin errores (' + errs.map((e) => e.slice(0, 140)).join(' · ') + ')'); await cx.close(); return r[0];
   };

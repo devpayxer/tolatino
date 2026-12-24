@@ -177,7 +177,9 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   await yes.goto(`${B}/panel/${INM}/vendes/herramienta`); await yes.getByText('REGLAS · NO SE APAGAN', { exact: true }).first().waitFor();
   // Br-1 (D11): el requisito es de cada propiedad; se cambia una por una y el filtro del negocio se va cuando ninguna lo tiene.
   const chips = yes.getByRole('button', { name: 'Sin seguro social', exact: true }), con = () => sql(`select count(*) from property_listings pl join items i on i.id = pl.item_id where pl.business_id = '${INM}' and i.removed_at is null and not pl.ssn_required and pl.status in ('available', 'pending')`);
-  const unaPorUna = async (hasta) => { await chips.first().waitFor(); const n = await chips.count(); for (let i = 0; i < n; i++) { const x0 = con(); if (!(await chips.nth(i).isVisible())) continue; await (await hidratado(chips.nth(i))).click(); if (!(await espera(() => con() !== x0))) return false; } return espera(() => (hasta ? Number(con()) > 0 : con() === '0')); };
+  const unaPorUna = async (hasta) => { await chips.first().waitFor(); const n = await chips.count(); for (let i = 0; i < n; i++) { if (!(await chips.nth(i).isVisible())) continue;
+    // La que ya estaba como se quiere (otra prueba dejó una que sí lo pide) vuelve con un segundo toque.
+    for (let v = 0; v < 2; v++) { const x0 = Number(con()); await (await hidratado(chips.nth(i))).click(); if (!(await espera(() => Number(con()) !== x0))) return false; if ((Number(con()) > x0) === hasta) break; } } return espera(() => (hasta ? Number(con()) > 0 : con() === '0')); };
   ok(await unaPorUna(false), 'cada propiedad en renta cambia con su propio toque');
   ok(await espera(() => !/sinssn/.test(fv(INM))), 'Bienes Raíces: apagar «Sin seguro social» quita el filtro');
   await pub.goto(`${B}/n/${INM}`); ok(await contiene(pub, 'Sí, o ITIN'), 'Bienes Raíces → ficha: «¿PIDEN SEGURO SOCIAL? Sí, o ITIN»');
