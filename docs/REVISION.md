@@ -24,6 +24,8 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Alta · VIII · Seguridad · S-72 · La cuenta de cobro es de cada dueño.** Mirar: Cobros > Cambiar banco (con código); Negocio 360° > Dinero > Cuentas anteriores. La historia de operaciones y clientes se queda con el negocio. No se sirve sin la parte de eventos (1247, carril Equipo). El freno de cambio de dueño con cuenta de cobro sigue puesto.
 - **Alta · IX · Escrito a mano.** Mirar: Colas > Escrito a mano; el editor de un artículo en revisión. Los platos leídos de una foto de la carta pasan por la misma revisión.
 - **Alta · din9paga** cuenta los ajustes de DoorDash de la semana.
+- **Comida 2 · C-11a.** Mirar: un pedido listo dice desde qué hora lo está y hasta cuándo se guarda; al mover la hora aceptada se mueve la de llegada; «Cerrar por hoy» y «Quitar» preguntan si hay gente en la fila.
+- **Fiestas · Seguridad · S-46, S-48, S-59 y S-62.** Mirar: un paquete se vende solo en los días que marca el negocio; al pedir y al cancelar rige lo que la persona vio. La calle, la nota y los motivos de una fiesta se borran a los 30 días de su fecha; con una ayuda, un caso o una disputa abierta, esperan.
 - **Unión de Alta y Arreglos.** 1332: la liquidación de una fecha mira de qué dueño era y si los pagos del organizador están congelados.
 
 ## 24 dic · Paquete 5b, lo que hizo cada carril (en el sandbox; decidido por Claude y reversible salvo que se diga)

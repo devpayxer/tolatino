@@ -8,8 +8,8 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { esGratis } from "@/lib/total-servicio";
-import { useRef, useState, type ComponentType } from "react";
-import { diaFiesta, EVT, GUESTS, LINEA_FIESTA, metaFiesta, precioFiesta, sumarDias } from "@/lib/fiestas-comun";
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import { diaFiesta, diasVenta, EVT, GUESTS, LINEA_FIESTA, metaFiesta, precioFiesta, seVendeEl, sumarDias } from "@/lib/fiestas-comun";
 import { POLITICA_L } from "@/lib/fiestas-politica";
 import type { BookingFiesta } from "@/lib/fiestas-reservas";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
@@ -39,7 +39,7 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
   const s = b.svc, vis = s.k === "visita", nm = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es), linea = nm(LINEA_FIESTA);
   // CZ (0536) · Lo marcado «Gratis» se dice «Gratis», nunca «$0».
   const dinero = (c: number) => ((s.gratis || vis) && !c ? E2("Gratis", "Free") : dineroB(c));
-  const libre = (d: string) => vis || !b.ocupadas.includes(d);
+  const libre = (d: string) => vis || (!b.ocupadas.includes(d) && seVendeEl(s, d));
   const dentro = (d: string) => d > b.hoy && d <= b.hasta;
   const dia0 = inicial.dia && dentro(inicial.dia) && libre(inicial.dia) ? inicial.dia : (() => { for (let i = 1; i < 120; i++) { const d = sumarDias(b.hoy, i); if (dentro(d) && libre(d)) return d; } return sumarDias(b.hoy, 1); })();
   const [paso, setPaso] = useState(0), [dia, setDia] = useState(dia0), [hSel, setH] = useState<number | null>(null);
@@ -72,12 +72,13 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
     .map((d) => ({ id: d, dow: DOW(es)[new Date(`${d}T12:00:00Z`).getUTCDay()], num: String(Number(d.slice(8))), off: !libre(d) }));
   const lejos = !dias.some((x) => x.id === dia) ? dia : "";
   const dondeL = !b.va ? (b.negocio.direccion ?? (b.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : b.negocio.nombre)) : donde ? (donde.k === "casa" ? b.dirs.find((d) => d.id === donde.id)?.t : b.salones.find((x) => x.id === donde.id)?.nombre) ?? "—" : "—";
+  const soloL = s.dias?.length ? E2(`Este paquete se vende solo ${diasVenta(s.dias, true, true)}. Elige otra fecha.`, `This package is only sold on ${diasVenta(s.dias, false, true)}. Pick another date.`) : "";
   const evL = EVT.find((z) => z[0] === ev);
   const ok0 = (vis || !!ev) && !capBad;
   const ok1 = libreHoy && hSel != null && !slots.find((z) => z.m === hSel)?.taken && (!b.va || !!donde);
   const listo = ok0 && ok1 && (!dep || !!tarjeta);
   const falta = !vis && !ev ? E2("Elige qué celebras", "Pick what you are celebrating") : capBad ? E2(`Caben hasta ${max} invitados`, `Fits up to ${max} guests`)
-    : !libreHoy ? E2("Esa fecha está ocupada. Elige otra.", "That date is booked. Pick another.") : hSel == null ? E2("Elige la hora de inicio", "Pick the start time")
+    : !libreHoy && !vis && !seVendeEl(s, dia) ? E2("Elige otra fecha", "Pick another date") : !libreHoy ? E2("Esa fecha está ocupada. Elige otra.", "That date is booked. Pick another.") : hSel == null ? E2("Elige la hora de inicio", "Pick the start time")
       : b.va && !donde ? E2("Elige dónde es la fiesta", "Pick where the party is") : dep && !tarjeta ? E2("Elige la tarjeta del depósito", "Choose the deposit card") : "";
   // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
   const soloTarjeta = !!yo && !!pago && !!(dep > 0) && !tarjeta && ok0 && ok1;
@@ -89,9 +90,9 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirFechaAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), day: dia, m: hSel, e: ev, g: vis ? null : g, qty: qtyR, horas: hR, donde: b.va ? donde : null, nota, sms, vistoCancel: cxD, pm: dep ? tarjeta?.pm ?? null : null, clave: clave.current })
+    const r = await pedirFechaAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), day: dia, m: hSel, e: ev, g: vis ? null : g, qty: qtyR, horas: hR, donde: b.va ? donde : null, nota, sms, visto: { total: tot, deposito: dep }, vistoCancel: cxD, pm: dep ? tarjeta?.pm ?? null : null, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
-    if (r.ok) { router.push(`/fiesta/${r.numero}`); return; }
+    if (r.ok) { router.replace(`/fiesta/${r.numero}${"bajo" in r && r.bajo ? "?bajo=1" : ""}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
@@ -99,9 +100,12 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
     if ("precio" in r && r.precio) refrescar(router);
     if ("regla" in r && r.regla) refrescar(router);
     if ("tarjeta" in r && r.tarjeta && tarjeta) setDeclinada(tarjeta.pm); // la clave es la misma: el servidor lleva la cuenta de los intentos (ADM-50)
-    if ("fecha" in r && r.fecha) { setH(null); setPaso(1); refrescar(router); }
+    if ("fecha" in r && r.fecha) { setH(null); if (paso === 2) { alVolver.current = true; history.back(); } else refrescar(router); }
   };
-  const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
+  const alVolver = useRef(false); // el refresco va después de volver: antes, la vuelta lo descarta
+  const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); history.pushState({ pasoFiesta: paso + 1 }, ""); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
+  // «Atrás» del teléfono vuelve un paso, con todo lo escrito; desde el primero, sale.
+  useEffect(() => { const f = (e: PopStateEvent) => { const n = Number((e.state as { pasoFiesta?: number } | null)?.pasoFiesta ?? 0); if (alVolver.current) { alVolver.current = false; refrescar(router); } setPaso(n === 1 || n === 2 ? n : 0); window.scrollTo({ top: 0 }); }; addEventListener("popstate", f); return () => removeEventListener("popstate", f); }, [router]);
   const TT = vis ? [E2("Tu visita", "Your tour"), E2("Día y hora", "Day and time"), E2("Revisa y envía", "Review and send")] : [E2("Tu fiesta", "Your party"), E2("Fecha y hora", "Date and time"), E2("Revisa y envía", "Review and send")];
 
   // ── Bloques ──
@@ -158,12 +162,12 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
         <span className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[12px] bg-ink"><Icon name="dateFree" size={18} color="var(--tl-white)" /></span>
         <span className="min-w-0 flex-1"><span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{E2("TU FECHA", "YOUR DATE")}</span>
           <span className="mt-0.5 block text-[14px] font-bold">{cap(diaFiesta(dia, es))}{vis ? "" : E2(` · ${g} invitados`, ` · ${g} guests`)}</span>
-          <span className="mt-1 flex items-center gap-[5px] text-[11.5px] font-bold" style={{ color: libreHoy ? "var(--tl-open-text)" : "var(--tl-danger)" }}><Icon name={libreHoy ? "check" : "warning"} size={13} color="currentColor" />{libreHoy ? `${E2("Libre el ", "Free on ")}${diaFiesta(dia, es)}` : `${E2("Ocupada el ", "Booked on ")}${diaFiesta(dia, es)}`}</span></span>
+          <span className="mt-1 flex items-center gap-[5px] text-[11.5px] font-bold" style={{ color: libreHoy ? "var(--tl-open-text)" : "var(--tl-danger)" }}><Icon name={libreHoy ? "check" : "warning"} size={13} color="currentColor" />{libreHoy ? `${E2("Libre el ", "Free on ")}${diaFiesta(dia, es)}` : !vis && !seVendeEl(s, dia) ? soloL : `${E2("Ocupada el ", "Booked on ")}${diaFiesta(dia, es)}`}</span></span>
       </div>
       {libreHoy ? (
         <div><div className={K}>{vis ? E2("HORA DE LA VISITA", "TOUR TIME") : E2("HORA DE INICIO", "START TIME")}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? horaL(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div>
           {!vis && <div className="mt-2.5 flex items-center justify-between font-mono text-[10px] font-semibold tracking-[0.08em] text-ink/60"><span>{E2("DURA", "LENGTH")}</span><span>{dur >= 60 ? E2(`${Math.round(dur / 60)} HORAS`, `${Math.round(dur / 60)} HOURS`) : `${dur} MIN`}</span></div>}</div>
-      ) : <div className="rounded-[15px] bg-paper px-[15px] py-3.5 text-[13.5px] font-bold leading-[1.4]">{E2("Esa fecha está ocupada. Elige otra.", "That date is booked. Pick another.")}</div>}
+      ) : !vis && !seVendeEl(s, dia) ? null : <div className="rounded-[15px] bg-paper px-[15px] py-3.5 text-[13.5px] font-bold leading-[1.4]">{E2("Esa fecha está ocupada. Elige otra.", "That date is booked. Pick another.")}</div>}
       {b.va && (
         <div className="border-t border-ink/[.07] pt-3.5">
           <div className={K}>{E2("¿DÓNDE ES LA FIESTA?", "WHERE IS THE PARTY?")}</div>
@@ -238,7 +242,7 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
   return (
     <div className="min-h-[100dvh] bg-paper">
       <div data-screen-label="APP-NEG-FIESTA-BOOKING · móvil" className="pb-[150px] lg:hidden">
-        <div className="sticky top-[57px] z-20 grid lg:top-0"><StepHeader title={TT[paso]} step={paso + 1} total={3} backLabel={E2("Volver", "Back")} onBack={paso > 0 ? () => { setPaso(paso - 1); window.scrollTo({ top: 0 }); } : volver} /></div>
+        <div className="sticky top-[57px] z-20 grid lg:top-0"><StepHeader title={TT[paso]} step={paso + 1} total={3} backLabel={E2("Volver", "Back")} onBack={paso > 0 ? () => history.back() : volver} /></div>
         <div className="flex flex-col gap-3 px-4 pt-4">
           {paso === 0 && <>{tarjetaSvc}{bloqueFiesta}</>}
           {paso === 1 && bloqueHora}
