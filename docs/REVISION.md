@@ -7,6 +7,9 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · Doctores: lo que ve el equipo (Seguridad · S-77, 1076; letra IF del carril)
+- Doctores: en la vista del equipo, Transacciones, el buscador, la ficha del caso y la auditoría, una cita de Doctores sale como «Cita», sin servicio, seguro ni importe; los avisos y el calendario tampoco los nombran. Guardián saludSinDatosAlEquipo. Las filas de auditoría y los avisos ya enviados antes no se reescriben.
+
 ## 23 dic · E-1 · Quién es del equipo (Seguridad · S-68)
 - E-1 (Seguridad · S-68): quién es del equipo hoy y con qué partes se dice en un solo sitio (1240), con su guardián. No cambia ninguna pantalla.
 
