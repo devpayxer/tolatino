@@ -17,6 +17,7 @@ const casos = [
   [CO, 'return anotarRentaDeMas(c, pi, pago ? "siempre" : "deposito");', 'return null;', 'en UNA transacción'],
   [CO, "const hecha = await devolverDepositoDeMas(pi, cobrado, x.pago ?? null)", "const hecha = await Promise.resolve(true)", 'no devuelve el depósito'],
   [CO, "${sola ? SE_DEVUELVE_SOLO.es : ", "${false ? SE_DEVUELVE_SOLO.es : ", 'devolver a mano lo que vuelve solo'],
+  [CO, 'Se le devuelve solo al cliente. No devuelvas nada a mano mientras tanto', 'Se le devuelve solo al cliente. Devuélveselo', 'devolver a mano lo que vuelve solo'],
   [CF, '${solo?.es ?? "Decide si se devuelve."}', 'Decide si se devuelve.', 'no dice que vuelve solo'],
   [CF, 'if (s.e === "cobrada" && s.falta) return;', '', 'se da por cerrada'],
   [RE, 'const sola = await anotarRentaDeMas(c, h.pi); ', 'const sola = null; ', 'cierreRecoger: el cobro'],

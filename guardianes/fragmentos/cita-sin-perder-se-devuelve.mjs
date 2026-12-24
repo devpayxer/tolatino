@@ -12,5 +12,5 @@ export function citaSinPerderSeDevuelve({ falla, sinComent }) {
   pide(S, f, "idem: `cx-${x.number}`", "la devolución usa la misma llave de la cancelación");
   pide(S, s, "await repararCanceladas(a, numero);", "el barrido de citas no repara las canceladas");
   pide(CO, co, "o.cancel_reason in ('a_tiempo', 'solicitud', 'tarde') and o.details->>'perdio' = 'false'", "la alerta no sabe que esa se devuelve sola");
-  pide(CO, co, "No devuelvas nada a mano mientras tanto", "la alerta le pediría al equipo devolver a mano lo que vuelve solo");
+  pide(CO, co, "(llave cx-${c.num}). No devuelvas nada a mano mientras tanto", "la alerta le pediría al equipo devolver a mano lo que vuelve solo");
 }

@@ -32,7 +32,7 @@ export function rentaDeMasSeDevuelve({ falla, sinComent }) {
   pide(CO, cuerpo(co, "rentaDeMasDicho"), "(await rentaDeMasDe(intencion))?.vuelve", "la alerta diría que vuelve solo lo que Stripe ya rechazó");
   // (10) El barrido no toca lo que una alerta le pidió al equipo que decida.
   pide(CO, cuerpo(co, "repararRentasDeMas"), 'and not ${DEL_EQUIPO("$3")}', "el barrido devolvería solo un cobro que una alerta le dejó al equipo: dos manos sobre el mismo dinero");
-  if ((ss.match(/\$\{sola \? SE_DEVUELVE_SOLO\.(es|en) : /g) ?? []).length !== 2 || !co.includes("No devuelvas nada a mano mientras tanto; si esa devolución falla, abre su propia alerta.")) falla(NOMBRE, CO, 0, "la alerta del depósito le pediría al equipo devolver a mano lo que vuelve solo");
+  if ((ss.match(/\$\{sola \? SE_DEVUELVE_SOLO\.(es|en) : /g) ?? []).length !== 2 || !co.includes("Se le devuelve solo al cliente. No devuelvas nada a mano mientras tanto; si esa devolución falla, abre su propia alerta.")) falla(NOMBRE, CO, 0, "la alerta del depósito le pediría al equipo devolver a mano lo que vuelve solo");
   pide(CF, cuerpo(cf, "alertaSinAplicar"), '${solo?.es ?? "Decide si se devuelve."}', "la alerta del cobro sin aplicar no dice que vuelve solo (o ya no le pide al equipo que decida lo demás)");
   pide(CF, cuerpo(cf, "finDeposito"), 'if (s.e === "cobrada" && s.falta) return;', "una devolución que no quedó anotada se da por cerrada: el barrido no la retoma");
   // En rentas.ts, ningún cobro que ya no aplica entra al libro sin preguntar si se devuelve, y siempre se termina después.

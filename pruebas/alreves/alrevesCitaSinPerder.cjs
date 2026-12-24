@@ -10,7 +10,7 @@ const casos = [
   [S, "r.status = 'pending' or split_part", "split_part", 'no se pide otra vez'],
   [S, 'idem: `cx-${x.number}`', 'idem: `rep-${x.number}`', 'la misma llave'],
   [S, 'await repararCanceladas(a, numero);', '', 'no repara las canceladas'],
-  [CO, 'No devuelvas nada a mano mientras tanto', 'Devuélveselo.', 'devolver a mano'],
+  [CO, '(llave cx-${c.num}). No devuelvas nada a mano mientras tanto', '(llave cx-${c.num}). Devuélveselo.', 'devolver a mano'],
 ];
 for (const [f, a, b, dice] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'); total++;
