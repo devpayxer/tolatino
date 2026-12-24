@@ -24,7 +24,7 @@ const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
   let hoy = '', equipo = [];
   try {
     await db.query(`insert into cities (id, name, state, status, timezone, center, tax_rate) select $1, 'Dealer Sin Regla', $2, 'off', timezone, center, tax_rate from cities where id = 'hzl' on conflict (id) do nothing`, [CIU, ST]);
-    await db.query(`insert into formas_por_lugar (forma, state, abierta, reason) select 'auto_financiamiento', $1, true, 'Prueba: aquí se mira la regla del dealer, no la forma' where not exists (select 1 from formas_por_lugar where forma = 'auto_financiamiento' and state = $1 and city_id is null)`, [ST]);
+    if ((await q1(`select to_regclass('formas_por_lugar') is not null as hay`)).hay) await db.query(`insert into formas_por_lugar (forma, state, abierta, reason) select 'auto_financiamiento', $1, true, 'Prueba: aquí se mira la regla del dealer, no la forma' where not exists (select 1 from formas_por_lugar where forma = 'auto_financiamiento' and state = $1 and city_id is null)`, [ST]);
     await limpia();
     hoy = (await R.reglasDealerAdmin()).hoy;
     const dueno = await H.persona('Dueno'), jefe = await H.persona('Admin'), mod = await H.persona('Mod'); equipo = [jefe, mod];
@@ -118,8 +118,8 @@ const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
     // Se va la ciudad de prueba; sus negocios, cerrados y de vuelta a una que se queda.
     for (const t of ['vehicle_listings', 'dealer_settings', 'class_groups']) await db.query(`update ${t} set city_id = 'hzl' where city_id = $1`, [CIU]).catch(() => undefined);
     await db.query(`update businesses set status = 'closed', city_id = 'hzl' where city_id = $1`, [CIU]).catch((e) => console.log('  (cerrar:', e.message, ')'));
-    // Solo la fila de la ciudad de prueba: la tabla es solo de inserción.
-    await P.D.tx(async (c) => { await c.query('set local session_replication_role = replica'); await c.query(`delete from tax_rules where city_id = $1`, [CIU]); }).catch((e) => console.log('  (impuesto:', e.message, ')'));
+    // Solo las filas de la ciudad de prueba (su impuesto y el historial de precios, 1168): son tablas solo de inserción.
+    await P.D.tx(async (c) => { await c.query('set local session_replication_role = replica'); await c.query(`delete from tax_rules where city_id = $1`, [CIU]); await c.query(`update item_price_log set city_id = 'hzl' where city_id = $1`, [CIU]); }).catch((e) => console.log('  (impuesto:', e.message, ')'));
     ok(await db.query(`delete from cities where id = $1`, [CIU]).then(() => true, (e) => (console.log('  (ciudad:', e.message, ')'), false)), 'la ciudad de prueba se va');
   }
   await H.fin();
