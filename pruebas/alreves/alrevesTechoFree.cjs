@@ -3,8 +3,8 @@ const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos 
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'techoFree', M = 'packages/db/migrations/0862_techo_free_solo_tomados.sql', P = 'apps/web/lib/pedir.ts', CI = 'apps/web/lib/citas.ts', PE = 'apps/web/lib/pedidos.ts';
 const casos = [
-  [M, "new.status in ('declined', 'expired')", "new.status in ('declined')", 'no cuentan para el techo Free'],
-  [M, " or (new.status = 'cancelled' and new.confirmed_at is null)", '', 'no cuentan para el techo Free'],
+  [M, "new.status = 'declined' or (new.status in ('expired', 'cancelled')", "new.status in ('declined', 'expired') or (new.status in ('cancelled')", 'no cuentan para el techo Free'],
+  [M, " or (new.status in ('expired', 'cancelled') and new.confirmed_at is null)", '', 'no cuentan para el techo Free'],
   [M, 'new.free_quota_month := null;', 'null;', 'no cuentan para el techo Free'],
   [P, "and kind <> 'table' and free_quota_month = $2) as usados`", "and kind <> 'table' and to_char(sent_at, 'YYYY-MM') = $2) as usados`", 'sin free_quota_month'],
   [CI, "and kind <> 'table' and free_quota_month = $2) as usados`", "and kind <> 'table' and to_char(sent_at, 'YYYY-MM') = $2) as usados`", 'sin free_quota_month'],

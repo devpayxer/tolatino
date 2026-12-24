@@ -46,8 +46,13 @@ export function culpaDecidida({ existsSync, falla, sinComent }) {
   const r2 = readFileSync(M2, "utf8").replace(/--.*$/gm, "");
   if (!/if drive_estado_orden\(new\.status\) >= 5 then new\.picked_up_at := now\(\);/.test(r2) || !/elsif new\.status = 'cancelled' then\s+select min\(e\.received_at\) into new\.picked_up_at from drive_events e/.test(r2) || !/'DASHER_PICKED_UP'/.test(r2)
     || !/create trigger drive_deliveries_recogida before update of status on drive_deliveries/.test(r2)) falla(G, M2, 0, "la base: recogido cuenta desde cualquier paso posterior y desde el aviso de DoorDash");
-  if (!/picked_up_at = coalesce\(picked_up_at, case when accepted_at is not null then \$9::timestamptz end\)/.test(fn(dd, "sincronizarDrive"))) falla(G, DD, 0, "sincronizarDrive: guarda la hora de recogida que dice DoorDash");
+  if (!/picked_up_at = coalesce\(picked_up_at, case when accepted_at is not null or \$2 = 'cancelled' then \$9::timestamptz end\)/.test(fn(dd, "sincronizarDrive"))) falla(G, DD, 0, "sincronizarDrive: guarda la hora de recogida que dice DoorDash");
   if (!enOrden(fn(dd, "efectos"), /if \(ahora === "cancelled"\) \{\s+if \(recogido\) \{/, /await aSoporteTrasRecoger\(entrega\);\s+return;/, /await mandarDrive\(/)) falla(G, DD, 0, "efectos: cancelada después de recoger va al equipo, nunca a otro viaje solo");
+  if (!/update drive_deliveries set picked_up_at = new\.received_at where id = new\.delivery_id and picked_up_at is null/.test(r2) || !/create trigger drive_events_recogida after insert on drive_events/.test(r2)) falla(G, M2, 0, "la base: el aviso de que recogió cuenta aunque llegue después de «cancelada»");
+  if (!/not drive_estado_final\(d\.status\) or d\.picked_up_at is not null\)\) then/.test(r2)) falla(G, M2, 0, "la base: otro repartidor no toma un pedido que DoorDash ya recogió");
+  for (const [f, n] of [["apps/web/lib/repartidor.ts", 1], ["apps/web/lib/repartidor-ofertas.ts", 1], ["apps/web/lib/mercado.ts", 1]])
+    if ((sinComent(f).match(/driveRecogido\(c, o\.id\)/g) ?? []).length < n) falla(G, f, 0, "lo que DoorDash ya recogió no se asigna, no se ofrece ni lo lleva el negocio");
+  if (!/dd\.operation_id = o\.id and \(not drive_estado_final\(dd\.status\) or dd\.picked_up_at is not null\)/.test(sinComent("apps/web/lib/repartidor-auto.ts"))) falla(G, "apps/web/lib/repartidor-auto.ts", 0, "la oferta sola no sale para lo que DoorDash ya recogió");
   // (e)
   const cr = fn(d, "creditoDoorDash");
   if (!/x\.ref\.trim\(\)\.toUpperCase\(\)/.test(cr) || !/if \(ya && \(ya\.entrega !== x\.entrega \|\| ya\.n !== n\)\) return no\(/.test(cr)) falla(G, D, 0, "creditoDoorDash: la referencia vale una vez en todo To'Latino, sin distinguir mayúsculas");

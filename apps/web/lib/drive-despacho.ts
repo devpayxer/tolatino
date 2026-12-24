@@ -473,7 +473,7 @@ const ANTES_DEL_DASHER = new Set(["requesting", "quote", "created"]);
 export async function sincronizarDrive(entrega: string, fuente: "webhook" | "api" | "sweep" = "api"): Promise<string | null> {
   const d0 = (await db().query<{ ext: string; status: string; op: string }>(`select external_delivery_id as ext, status, operation_id::text as op from drive_deliveries where id = $1::bigint`, [entrega])).rows[0];
   if (!d0) return null;
-  if (["delivered", "returned", "cancelled", "quote_rejected"].includes(d0.status)) { await cerrarSiFalta(entrega); return d0.status; }
+  if (["delivered", "returned", "cancelled", "quote_rejected"].includes(d0.status)) { await cerrarSiFalta(entrega); if (d0.status === "cancelled") await recogidaTardia(entrega); return d0.status; }
   const r = await leerEntregaDrive(d0.ext);
   if (!r.ok) {
     // Revisión 5 (capa 3) · Solo el 404 CON el código unknown_delivery_id dice que DoorDash no la tiene (un 404 de una pasarela o de una ruta, no). Una
@@ -513,7 +513,7 @@ export async function sincronizarDrive(entrega: string, fuente: "webhook" | "api
                             support_reference = coalesce($5, support_reference), pickup_eta = coalesce($6::timestamptz, pickup_eta), dropoff_eta = coalesce($7::timestamptz, dropoff_eta),
                             cancelled_by = case when $2 = 'cancelled' then coalesce(cancelled_by, 'doordash') else cancelled_by end,
                             cancel_reason = case when $2 = 'cancelled' then coalesce(cancel_reason, $8) else cancel_reason end,
-                            picked_up_at = coalesce(picked_up_at, case when accepted_at is not null then $9::timestamptz end), synced_at = now()
+                            picked_up_at = coalesce(picked_up_at, case when accepted_at is not null or $2 = 'cancelled' then $9::timestamptz end), synced_at = now()
                       where id = $1::bigint`, [entrega, avanza ? nuevo : null, e.dasher, e.seguimiento, e.referenciaSoporte, e.recogidaEstimada, e.entregaEstimada, e.motivoCancelacion, e.recogidaReal]);
     } catch (x) {
       if ((x as { hint?: string })?.hint !== "drive_estado") throw x;
@@ -597,6 +597,16 @@ async function avisarCamino(numero: string, merc: boolean) {
    lo termina aquí. Sin esto el pedido quedaba «en camino», cerrarDrive decía «sin cobro» 7 días y la retención se soltaba sin cobrar. */
 const aSoporteTrasRecoger = (entrega: string) => db().query(
   `update drive_deliveries set support_at = coalesce(support_at, now()), support_reason = coalesce(support_reason, 'cancelada_tras_recoger') where id = $1::bigint`, [entrega]);
+/* 24 dic · El aviso de que recogió llegó cuando la entrega ya estaba cancelada y cerrada, o con otro viaje en marcha: el equipo de dinero lo sabe, una vez. Lo que no estaba cerrado ya
+   pasó a soporte (cerrarSiFalta). */
+async function recogidaTardia(entrega: string): Promise<void> {
+  const d = (await db().query<{ num: string; total: number; biz: string; city: string }>(
+    `select o.number as num, coalesce(o.total_cents, 0)::int as total, d.business_id as biz, d.city_id as city from drive_deliveries d join operations o on o.id = d.operation_id
+      where d.id = $1::bigint and d.status = 'cancelled' and d.picked_up_at is not null
+        and (exists (select 1 from drive_closures k where k.delivery_id = d.id and k.closing not in ('customer_fault', 'lost')) or exists (select 1 from drive_deliveries x where x.operation_id = d.operation_id and x.id > d.id))`, [entrega])).rows[0];
+  if (d) await (await import("./dinero-alertas")).alertar("gateway_review", `drive-recogida-tardia:${entrega}`, { monto: d.total, negocio: d.biz, ciudad: d.city, detalle: {
+    es: `DoorDash avisó tarde que ya había recogido el pedido ${d.num}, después de cancelarlo. Puede haber dos viajes o un cierre equivocado: revísalo con DoorDash.`, en: `DoorDash reported late that it had already picked up order ${d.num}, after cancelling it. There may be two trips or a wrong closing: check it with DoorDash.` } }).catch(() => undefined);
+}
 async function terminarDecidida(entrega: string, negocio: string, kind: string, cierre: Culpa): Promise<void> {
   if (kind === "market_order") await (await import("./mercado")).repararMercado(negocio).catch(() => undefined);
   const a = (await db().query<{ quien: string | null; motivo: string | null }>(
@@ -704,6 +714,11 @@ export async function cancelarEntregaDrive(x: { opId: string; por: "business" | 
 }
 
 /* ── ¿Tiene el pedido un DoorDash vivo? (el equipo no lo toma; la oferta no sale) ── */
+/* 24 dic (doordash-culpas, regla 7) · Lo que el Dasher ya recogió no lo toma nadie más, aunque DoorDash lo haya cancelado: lo decide el equipo. La base lo repite (0861). */
+export async function driveRecogido(c: Q, opId: string): Promise<boolean> {
+  return !!(await c.query(`select 1 from drive_deliveries where operation_id = $1::bigint and picked_up_at is not null`, [opId])).rowCount;
+}
+export const YA_RECOGIDO: Bi = { es: "DoorDash ya recogió este pedido. El equipo de To’Latino está viendo qué pasó.", en: "DoorDash already picked up this order. The To’Latino team is looking into what happened." };
 export async function driveVivo(c: Q, opId: string): Promise<boolean> {
   return !!(await c.query(`select 1 from drive_deliveries where operation_id = $1::bigint and ${VIVO}`, [opId])).rowCount;
 }

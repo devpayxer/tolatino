@@ -137,6 +137,19 @@ async function main() {
     r0 = await caso('nada', async () => undefined);
     ok(!r0.d.rec && !r0.d.soporte && r0.n === 2, `cancelada antes de recoger: sí se pide otro (${r0.n} viajes)`);
 
+    { // El aviso llega DESPUÉS de leer «cancelada» y de pedir otro viaje: queda recogida, el equipo se entera y nadie más la toma.
+      const p = await pedido(B, u); await DD.mandarDrive(p.op, 'siempre'); const e = (await entrega(p.op))[0];
+      SIM.avanzarDd(e.ext, 'cancelled', { motivo: 'dasher_cancelled' }); await DD.sincronizarDrive(e.id, 'api');
+      await q(`insert into drive_events (city_id, delivery_id, external_delivery_id, event_name, idem_key, source) select city_id, id, external_delivery_id, 'DASHER_PICKED_UP', encode(sha256(convert_to('c6t' || id::text, 'UTF8')), 'hex'), 'webhook' from drive_deliveries where id = $1::bigint`, [e.id]);
+      await DD.sincronizarDrive(e.id, 'webhook');
+      const d = await q1(`select picked_up_at is not null as rec, exists (select 1 from money_alerts a where a.subject_id = 'drive-recogida-tardia:' || d.id) as alerta from drive_deliveries d where id = $1::bigint`, [e.id]);
+      ok(d.rec && d.alerta, `el aviso de recogida que llega tarde cuenta y avisa al equipo (${JSON.stringify(d)})`);
+      const R2 = await recogido(), op2 = (await q1(`select operation_id::text as op from drive_deliveries where id = $1::bigint`, [R2.e])).op;
+      const drv = (await q1(`insert into delivery_drivers (business_id, city_id, user_id, display_name, phone, status, kind) select $1, $2, $3::uuid, 'Propio', phone, 'active', 'fixed' from users where id = $3::uuid returning id::text`, [B.id, B.city, u])).id;
+      ok(await pista(() => q(`update operations set driver_id = $2::bigint where id = $1::bigint`, [op2, drv])) === 'drive_vivo' && await DD.driveRecogido(db, op2), 'recogido y cancelado: la base no deja que lo tome el repartidor del negocio');
+      await q(`update delivery_drivers set status = 'removed', removed_at = now() where id = $1::bigint`, [drv]);
+    }
+
     console.log('1 · Quién puede');
     const A = await recogido();
     ok(!(await cerrar({ ...S, puede: () => false }, A.e, 'perdido')).ok, 'sin el permiso de dinero, no');

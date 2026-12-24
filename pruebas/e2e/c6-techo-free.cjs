@@ -20,7 +20,8 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
       await F.q(`update operations set status = 'expired' where id = $1::bigint`, [a[1]]); ok(await cuenta() === 3, `${kind}: el que vence sin respuesta, también`);
       await F.q(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user' where id = $1::bigint`, [a[2]]); ok(await cuenta() === 2, `${kind}: el que la persona cancela antes de que lo acepten, también`);
       await F.q(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user' where id = $1::bigint`, [a[3]]); ok(await cuenta() === 2, `${kind}: el cancelado después de aceptarse sigue contando`);
-      await F.q(`update operations set status = 'done', done_at = now() where id = $1::bigint`, [a[4]]); ok(await cuenta() === 2, `${kind}: el terminado sigue contando`);
+      const v = await nueva('confirmed'); await F.q(`update operations set status = 'expired' where id = $1::bigint`, [v]); ok(await cuenta() === 3, `${kind}: el aceptado que venció sin que nadie lo marcara sigue contando`);
+      await F.q(`update operations set status = 'done', done_at = now() where id = $1::bigint`, [a[4]]); ok(await cuenta() === 3, `${kind}: el terminado sigue contando`);
     }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e?.stack ?? e); }
   finally { await F.fin(); }

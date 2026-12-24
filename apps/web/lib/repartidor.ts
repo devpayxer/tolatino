@@ -96,6 +96,7 @@ export async function asignarRepartidor(negocio: string, numero: string, driverI
     if (o.who === "external") return no("Este negocio entrega con una app externa.", "This business delivers with an external app.");
     // 9dd-3 · Un solo reparto: el pedido que va por DoorDash no se asigna al equipo (la base también lo impide: operations_un_solo_reparto).
     if (driverId !== null && (await (await import("./drive-despacho")).driveVivo(c, o.id))) return no("Este pedido ya lo lleva DoorDash.", "DoorDash is already delivering this order.");
+    if (driverId !== null) { const D = await import("./drive-despacho"); if (await D.driveRecogido(c, o.id)) return { ok: false, msg: D.YA_RECOGIDO } as const; }
     if (driverId !== null && o.kind === "market_order" && o.detail !== "listo") return no("El pedido del mercado se asigna cuando está listo: pesado y con el OK del cliente si hacía falta.", "A market order is assigned once it is ready: weighed and with the customer's OK if needed.");
     // P-2b · Un encargo se asigna en su día, «Listo» y cobrado (quitar al repartidor se puede siempre).
     const sale = driverId !== null && o.enc ? await (await import("./encargo-salida")).noSaleAun(c, o.id, o.futuro) : null;

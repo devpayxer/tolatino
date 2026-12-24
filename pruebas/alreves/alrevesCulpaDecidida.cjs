@@ -29,8 +29,12 @@ const casos = [
   [M, 'd.picked_up_at is null or ', '', 'lo decidido no cambia'],
   [M2, 'drive_estado_orden(new.status) >= 5', "new.status = 'picked_up'", 'cualquier paso posterior'],
   [M2, "elsif new.status = 'cancelled' then", 'elsif false then', 'cualquier paso posterior'],
-  [DD, 'picked_up_at = coalesce(picked_up_at, case when accepted_at is not null then $9::timestamptz end), ', '', 'la hora de recogida que dice DoorDash'],
+  [DD, "picked_up_at = coalesce(picked_up_at, case when accepted_at is not null or $2 = 'cancelled' then $9::timestamptz end), ", '', 'la hora de recogida que dice DoorDash'],
   [DD, '    if (recogido) {\n', '    if (false) {\n', 'nunca a otro viaje solo'],
+  [M2, 'after insert on drive_events', 'after update on drive_events', 'aunque llegue después de'],
+  [M2, ' or d.picked_up_at is not null)) then', ')) then', 'otro repartidor no toma'],
+  ['apps/web/lib/repartidor-ofertas.ts', 'D.driveRecogido(c, o.id)', 'D.driveVivo(c, o.id)', 'no se asigna, no se ofrece'],
+  ['apps/web/lib/repartidor-auto.ts', ' or dd.picked_up_at is not null)', ')', 'la oferta sola no sale'],
 ];
 let bien = 0;
 for (const [f, a, b, dice] of casos) {
