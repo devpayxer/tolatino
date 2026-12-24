@@ -217,10 +217,13 @@ const SEL_DEV = `id::text, status as st, manual_at is not null as mano, medio, p
 /* 23 dic (plan cta2) · La devolución que no necesita que nadie decida: lo que Stripe cobró a quien ya no manda en el negocio (sin review_id; la regla es esa). Una por cobro (la
    base lo impone: gateway_refunds_uno_por_objeto): null si ya estaba. Se manda después de guardar (ejecutarDevolucionSobra); lo que falte, el barrido. */
 export async function anotarDevolucionSinAplicar(c: PoolClient, x: { t: "subscription_charges" | "offsession_charges"; id: string; pi: string; monto: number; negocio: string | null; ciudad: string | null }): Promise<string | null> {
+  // Si Stripe dijo que no a una anterior (quedó fallida), la siguiente va con otra llave (-r<n>); de a una por cobro, y con otra en camino o hecha no entra ninguna.
+  await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`sin-aplicar:${x.pi}`]);
+  const n = Number((await c.query<{ n: number }>(`select count(*)::int as n from gateway_refunds where stripe_id = $1`, [x.pi])).rows[0]!.n);
   return (await c.query<{ id: string }>(
     `insert into gateway_refunds (review_id, subject_kind, subject_id, medio, plataforma, stripe_id, amount_cents, idem_key, business_id, city_id)
      values (null, $1, $2::bigint, 'refund', true, $3, $4, $5, (select id from businesses where id = $6::text), (select id from cities where id = $7::text))
-     on conflict (stripe_id) where status in ('pending', 'done') do nothing returning id::text`, [x.t, x.id, x.pi, x.monto, `sin-aplicar-${x.pi}`.slice(0, 190), x.negocio, x.ciudad])).rows[0]?.id ?? null;
+     on conflict (stripe_id) where status in ('pending', 'done') do nothing returning id::text`, [x.t, x.id, x.pi, x.monto, `sin-aplicar-${x.pi}`.slice(0, 190) + (n ? `-r${n}` : ""), x.negocio, x.ciudad])).rows[0]?.id ?? null;
 }
 /* A la pasarela con su llave (solo mientras Stripe la recuerda); el «sí» se cierra una vez; sin respuesta sigue en camino; un «no», fallida y alerta.
    9t7 · Una resuelta a mano (el dinero se devolvió fuera de Stripe) nunca se vuelve a mandar ni a preguntar. */

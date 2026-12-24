@@ -590,6 +590,15 @@ export async function devolverSinAplicar(a: Intencion, pi: string): Promise<void
     en: `${QUE[a.kind].en[0]!.toUpperCase()}${QUE[a.kind].en.slice(1)} was charged (${money(a.monto)}, ${pi}) to whoever paid before the owner changed: it was not applied and its refund goes out by itself. Check in Stripe that it went out.` } }).catch(() => undefined);
   if (dev) await RS.ejecutarDevolucionSobra(dev);
 }
+/* 23 dic (plan cta2) · La renovación que ya salió hacia Stripe y es de quien ya no puede pagar: no se vuelve a mandar; se pregunta (consulta-pasarela › preguntarDelAnterior) y, si
+   se cobró, se devuelve; si no, queda fallida; sin respuesta, false: sigue en camino hasta la siguiente vuelta. Nunca se aplica. */
+export async function cerrarDelAnterior(a: Intencion): Promise<"devuelta" | "sin_cobro" | false> {
+  const q = await (await import("./consulta-pasarela")).preguntarDelAnterior("offsession_charges", a);
+  if (q.e === "calla") { if (a.vieja) await alertaVieja(a); return false; }
+  if (q.e === "hecho") { await devolverSinAplicar(a, q.pi); return "devuelta"; }
+  await rechazarSinCobro(a.id, q.motivo);
+  return "sin_cobro";
+}
 /* 29 nov (LAUNCH 9q, revisión de 0243 (3)) · Con una verificación del banco viva no hay alerta: quien paga todavía puede confirmarla (no es «Stripe no
    contesta»); al vencer, su flujo la cierra y, si algo queda en camino, la consulta vuelve a mirarla y alerta entonces. */
 async function alertaVieja(a: Intencion) {

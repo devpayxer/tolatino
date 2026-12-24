@@ -38,7 +38,7 @@ export type ResPat = { ok: true; id?: string; estado?: "activo" | "reservado"; m
 const no = (es: string, en: string): ResPat => ({ ok: false, msg: { es, en } });
 import { usd as __usd_money } from "./dinero-comun";
 import { qAcceso } from "./acceso-db";
-import { puedeEmpezarNuevo, textoParte } from "./partes-vivas";
+import { puedeEmpezarNuevo, puedePagarNegocio, textoParte } from "./partes-vivas";
 export const money = __usd_money;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 export const CLAVE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -98,7 +98,8 @@ export async function tarjetaDe(userId: string, pm: string) {
    cada uno con su motivo (antes los dos decían «apagaste la renovación»). */
 export type Cobro = { kind: "negocio" | "evento"; negocio: string; ciudad: string; payer: string; pm: string; centavos: number; idem: string; razon: "compra" | "renovacion"; meta: Record<string, string>; enSesion?: boolean; ref?: string;
   periodo?: { desde: string; hasta: string }; forzar?: false | "apagada" | "no_sigue";
-  /* 23 dic · La tarjeta se soltó porque el negocio cambió de dueño (soltarTarjetaDelAnterior): lo que su banco confirme después nunca renueva; se devuelve. */
+  /* 23 dic · La tarjeta se soltó porque el negocio cambió de dueño (soltarTarjetaDelAnterior): lo que Stripe cobre o haya cobrado
+     nunca renueva; se devuelve. Y lo que ya salió no se vuelve a mandar. */
   sinDueno?: boolean };
 /* intencion/idem/centavos: fuera de sesión, la intención anotada (quien llama la cierra con marcarHecho en su transacción y anota el pago con ESA llave y
    ESE monto). enCamino: Stripe no contestó; nada cambia (ni se termina el patrocinio ni se avisa) y el barrido la termina con la misma llave.
@@ -112,6 +113,7 @@ export type Cobrado = { ok: true; pi: string; marca: string | null; l4: string |
 export const RENOV_VENCIDA: Bi = { es: "no se confirmó con tu banco a tiempo y no se cobró nada", en: "it was not confirmed with your bank in time and nothing was charged" };
 export const RENOV_BANCO_NO: Bi = { es: "tu banco no confirmó el cobro y no se cobró nada", en: "your bank did not confirm the charge and nothing was charged" };
 export const RENOV_OTRO_DUENO: Bi = { es: "el negocio cambió de dueño y lo que se cobró se devuelve a esa tarjeta", en: "the business changed owners and what was charged is refunded to that card" };
+export const RENOV_SIN_COBRO: Bi = { es: "quien lo pagaba ya no maneja los cobros del negocio y no se cobró nada", en: "whoever paid for it no longer handles the business’s billing and nothing was charged" };
 export const RENOV_APAGADA: Bi = { es: "apagaste la renovación antes de confirmarla con tu banco y no se cobró nada", en: "you turned off the renewal before confirming it with your bank and nothing was charged" };
 /* 29 nov (revisión de Fable de 61f4aba) · Cuando lo que se renovaba dejó de estar publicado mientras esperaba al banco (el patrocinio de un evento no se puede
    aplicar a un evento que no se ve: la base no lo deja). */
@@ -178,6 +180,8 @@ export async function cobrar(x: Cobro): Promise<Cobrado> {
   const CF = await import("./cobro-fuera");
   const a = await CF.anotarCobro({ kind: x.kind === "evento" ? "patrocinio_evento" : "patrocinio_negocio", ref: x.ref, para: "renovacion", negocio: x.negocio, ciudad: x.ciudad, payer: x.payer,
     monto: x.centavos, fee: 0, destino: null, pm: x.pm, idem: (k) => (k ? `${x.idem}-i${k}` : x.idem), detalle: { meta, ...(x.periodo ? { desde: x.periodo.desde, hasta: x.periodo.hasta } : {}) } });
+  // Con la tarjeta ya soltada, o si quien paga ya no puede pagar ese negocio (perdió el permiso o dejó el equipo): nada sale a su nombre ni se aplica.
+  const sinDueno = x.sinDueno || !(await puedePagarNegocio(a.negocio, a.payer));
   // 0247 · La verificación de ESTA intención (la del dueño, si el banco la pidió) antes de volver a la pasarela.
   const VC = await CF.verifCobro(a.idem);
   if (VC) {
@@ -185,7 +189,7 @@ export async function cobrar(x: Cobro): Promise<Cobrado> {
       cerrada: { es: "Cerrada sola: quien pagó el patrocinio confirmó la renovación con su banco en ese momento; el patrocinio se renovó con ese cobro.", en: "Closed by itself: whoever paid for the sponsorship confirmed the renewal with their bank at that moment; the sponsorship renewed with that charge." } }, !!x.forzar, true);
     if (q.e === "espera") return { ok: false, msg: RENOV_ESPERA, espera: { pi: VC.pi, vence: VC.vence, monto: a.monto } };
     if (q.e === "calla") return { ok: false, msg: CF.EN_CAMINO, enCamino: true };
-    if (q.e === "hecho" && x.sinDueno) {
+    if (q.e === "hecho" && sinDueno) {
       await CF.devolverSinAplicar(a, q.pi);
       return { ok: false, sinVerificar: true, msg: RENOV_OTRO_DUENO };
     }
@@ -198,6 +202,11 @@ export async function cobrar(x: Cobro): Promise<Cobrado> {
       return { ok: false, sinVerificar: true, msg: motivoRechazo(b?.err, x.kind) ?? RENOV_VENCIDA };
     }
     return { ok: true, pi: q.pi, marca: q.marca ?? t?.marca ?? null, l4: q.l4 ?? t?.l4 ?? null, retenido: false, intencion: a.id, idem: a.idem, centavos: a.monto };
+  }
+  if (sinDueno && a.st === "pending") {
+    if (!a.enviada && (await CF.rechazarSinCobro(a.id, "ya_no_paga"))) return { ok: false, sinVerificar: true, msg: RENOV_SIN_COBRO };
+    const q = await CF.cerrarDelAnterior(a);
+    return q ? { ok: false, sinVerificar: true, msg: q === "devuelta" ? RENOV_OTRO_DUENO : RENOV_SIN_COBRO } : { ok: false, msg: CF.EN_CAMINO, enCamino: true };
   }
   const r = await CF.terminarCobro(a, undefined, { verif: { usuario: { id: x.payer, negocio: x.negocio, ciudad: x.ciudad }, base: `${a.idem}-cobro`, kind: "patrocinio", que: "patrocinio", minutos: CF.VERIFICAR_FUERA_MIN } });
   if (!r.ok) {
@@ -278,6 +287,8 @@ export async function terminarRenovacionSuelta(a: import("./cobro-fuera").Intenc
     if (r.ok && !r.ya) await CF.alertaSinAplicar(a, detalle);
     return r.ok;
   }
+  // La que ya salió y es de quien ya no puede pagar: se pregunta y se devuelve sola; nunca otra vez a la pasarela.
+  if (a.enviada && !(await puedePagarNegocio(a.negocio, a.payer))) { await CF.cerrarDelAnterior(a); return false; }
   return CF.noAplica(a, "patrocinio_termino", detalle);
 }
 /* Capturar lo retenido de una compra en sesión, ya guardado el patrocinio (en la misma transacción): si no se puede, la transacción se deshace

@@ -202,7 +202,7 @@ async function liquidacion(biz, net, o = {}) {
   }
 
   console.log('2 · Cobro de Pro: la intención antes de la pasarela');
-  const pmDe = async (u, b) => { const pm = `pm_fake_${RUN}_${b}`; await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [u, pm]); return pm; };
+  const pmDe = async (u, b) => { await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [b, u]); const pm = `pm_fake_${RUN}_${b}`; await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [u, pm]); return pm; };
   const sub = (b) => q1(`select status, failed_attempts::int as n, to_char(current_period_end at time zone 'UTC', 'YYYY-MM-DD') as fin from subscriptions where business_id = $1`, [b]);
   const intenciones = (b) => db.query(`select status, idem_key as k, attempts::int as n from subscription_charges where business_id = $1 order by id`, [b]).then((r) => r.rows);
   const audPro = (b) => async (c) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id) values ('user', $1, 'plan.seguir_pro', 'business', $2)`, [X.u, b]);

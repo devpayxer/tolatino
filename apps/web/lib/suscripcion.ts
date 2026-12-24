@@ -15,7 +15,7 @@ import { finDePeriodo } from "./periodo-pro";
 const D = 86_400_000;
 import { usd as money } from "./dinero-comun";
 import { qAcceso } from "./acceso-db";
-import { puedeCobrarNuevo, textoParte } from "./partes-vivas";
+import { PUEDE_PAGAR, puedeCobrarNuevo, textoParte } from "./partes-vivas";
 export const PRECIO_CENTAVOS = Math.round(PRECIO_PRO * 100);
 const precio = (cycle: string) => (cycle === "year" ? PRECIO_CENTAVOS * 10 : PRECIO_CENTAVOS);
 type Bi = { es: string; en: string };
@@ -72,8 +72,8 @@ const nombre = async (negocio: string) => (await db().query<{ n: string }>(`sele
 /* Devuelve true si una verificación vieja resultó cobrada (el dueño confirmó en su banco y no volvió a la app): ese período queda pagado con ESE
    cobro y no se cobra otra vez. Se mira el estado en Stripe antes de soltar: nunca se supone. */
 /* 23 dic (plan cta2) · Cuenta como cobrado SOLO lo que de verdad quedó aplicado (su evento «charged»): un cobro que no se aplicó no da ni un día de Pro. El de quien ya no
-   puede pagar lo devuelve completarRenovacion; cualquier otro sin aplicar abre charge_unapplied y no se vuelve a elegir. dueno: solo las de otra persona, o las de cualquiera
-   si el plan quedó sin quien lo pague (después de cambiar el dueño). */
+   puede pagar lo devuelve completarRenovacion; cualquier otro sin aplicar abre charge_unapplied y no se vuelve a elegir. dueno (después de cambiar el dueño): solo las de quien
+   ya no puede pagar ese negocio; la del dueño nuevo o la de alguien del equipo con el permiso de cobros sigue siendo suya. */
 const aplicada = async (idem: string) => !!(await db().query(`select 1 from subscription_events where idem_key = $1 and kind = 'charged'`, [idem])).rowCount;
 async function soltarVerificaciones(negocio: string, dueno: string | null = null): Promise<boolean> {
   let cobrado = false;
@@ -85,7 +85,7 @@ async function soltarVerificaciones(negocio: string, dueno: string | null = null
         and (a.status = 'pendiente' or (a.status = 'verificada' and not exists (select 1 from subscription_events e where e.idem_key = a.idem)))
         and not exists (select 1 from money_alerts m where m.kind = 'hold_stuck' and m.subject_id = 'suelta:' || a.pi)
         and not exists (select 1 from money_alerts m where m.kind = 'charge_unapplied' and m.subject_id = a.idem)
-        and ($2::uuid is null or a.user_id <> $2::uuid or not exists (select 1 from subscriptions s where s.business_id = a.business_id and s.payer_user_id is not null))`, [negocio, dueno])).rows;
+        and ($2::uuid is null or (a.user_id <> $2::uuid and not ${PUEDE_PAGAR("a.business_id", "a.user_id")}))`, [negocio, dueno])).rows;
   const cobrada = async (x: (typeof L)[number]) => {
     await db().query(`update payment_actions set status = 'verificada' where pi = $1::text and status = 'pendiente'`, [x.pi]);
     await completarRenovacion(negocio, x.pi, false);
@@ -154,9 +154,8 @@ export async function barrerVerificacionesDelAnterior(negocio: string | null = n
   const U = await import("./barrido-uno"), B = new U.Fallos("verificacionesDelAnterior");
   await U.porTandas(B, 100, async (vistos) => (await db().query<{ b: string; d: string }>(
     `select a.business_id as b, coalesce(b.owner_user_id, '00000000-0000-0000-0000-000000000000')::text as d from payment_actions a join businesses b on b.id = a.business_id
-       left join subscriptions s on s.business_id = b.id
       where a.kind = 'renovacion' and (a.status = 'pendiente' or (a.status = 'verificada' and a.created_at > now() - interval '30 days' and not exists (select 1 from subscription_events e where e.idem_key = a.idem)))
-        and (s.payer_user_id is null or not ${PUEDE_PAGAR("a.business_id", "a.user_id")})
+        and not ${PUEDE_PAGAR("a.business_id", "a.user_id")}
         and not exists (select 1 from money_alerts m where (m.kind = 'hold_stuck' and m.subject_id = 'suelta:' || a.pi) or (m.kind = 'charge_unapplied' and m.subject_id = a.idem))
         and not (a.business_id = any($1::text[])) and ($2::text is null or a.business_id = $2::text)
       group by a.business_id, b.owner_user_id order by min(a.created_at), a.business_id limit 100`, [vistos, negocio])).rows, (x) => x.b, (x) => conCandado(x.b, () => soltarVerificaciones(x.b, x.d)));
@@ -187,9 +186,8 @@ type ResCobro = { ok: true } | { ok: false; msg: Bi; verificar?: true; hoja?: im
    o una nueva. Con el candado de los cobros del negocio en la transacción: dos a la vez no anotan dos. */
 /* Quien puede pagar Pro HOY: su dueño, o alguien activo de su equipo con el permiso de cobros (la misma regla del panel, lib/panel.ts › accesoPanel). Quien deja de serlo, no.
    Se mira con el negocio bloqueado (for share) dentro del candado de sus cobros: un cambio de dueño que se está guardando se espera. */
-const PUEDE_PAGAR = (neg: string, uid: string) => `(exists (select 1 from businesses pb where pb.id = ${neg} and pb.owner_user_id = ${uid})
-  or exists (select 1 from business_members pm where pm.business_id = ${neg} and pm.user_id = ${uid} and pm.status = 'active' and (pm.kind = 'owner' or (pm.panel_off_at is null and pm.panel_access && '{all,pay}'::text[]))))`;
 const PAGA_HOY = `select 1 where ${PUEDE_PAGAR("$1::text", "$2::uuid")}`;
+const DEL_ANTERIOR: Bi = { es: "El cobro anterior era de quien ya no maneja los cobros de este negocio: no cuenta para tu plan. Vuelve a intentarlo.", en: "The previous charge belonged to someone who no longer handles this business’s billing: it does not count for your plan. Try again." };
 const YA_NO_PAGA: Bi = { es: "Quien puso esa tarjeta ya no maneja los cobros de este negocio: no se cobró nada. Pon otra tarjeta.", en: "Whoever added that card no longer handles this business’s billing: nothing was charged. Add another card." };
 /* Quien abre o confirma la verificación de una renovación: todavía puede pagar ese negocio y el plan tiene quien lo pague (lib/pagos/verificacion.ts). */
 export async function puedeConfirmarPro(negocio: string, userId: string): Promise<boolean> {
@@ -234,6 +232,12 @@ async function terminarCobro(s: Fila, a: Intencion, enSesion = false): Promise<R
   if (a.st === "failed") return { ok: false, msg: YA_RECHAZADO };
   if (a.st === "ya_no_paga") return { ok: false, msg: YA_NO_PAGA }; // no se anotó nada
   if (a.st !== "pending") return { ok: false, msg: { es: "Tu banco pide confirmar que eres tú. Confírmalo para seguir.", en: "Your bank asks you to confirm it is you. Confirm it to continue." }, verificar: true };
+  // 23 dic (plan cta2) · Quien la paga ya no puede pagar este negocio: la que nunca salió queda fallida (nada se cobró; el «no» no cuenta para quien paga ahora); la que ya
+  // salió no se vuelve a mandar: se pregunta y se cierra con eso, sin aplicar nunca.
+  if (!(await db().query(PAGA_HOY, [s.business_id, a.payer])).rowCount) {
+    if ((await db().query(`update subscription_charges set status = 'failed', last_error = 'ya_no_paga' where id = $1::bigint and status = 'pending' and sent_at is null`, [a.id])).rowCount) return { ok: false, msg: YA_NO_PAGA, ...(a.payer !== s.payer_user_id ? { enCamino: true as const } : {}) };
+    return cerrarDelAnterior(s, a);
+  }
   // 9t5 · Pasadas HORAS_LLAVE nunca va a la pasarela con su llave: se cierra con lo que contestó la consulta (o sigue en camino con su alerta).
   if (a.vieja) return terminarViejo(s, a);
   // Un período que ya tiene su cobro hecho (otra intención, o la verificación del banco que se completó mientras esta esperaba) no va a Stripe:
@@ -244,9 +248,6 @@ async function terminarCobro(s: Fila, a: Intencion, enSesion = false): Promise<R
     await alertaCobroViejo(s.business_id, a, true);
     return { ok: false, msg: VIEJO, enCamino: true };
   }
-  // Una intención que nunca salió y cuyo pagador ya no puede pagar este negocio no sale: queda fallida (nada se cobró). La que ya salió se termina con su llave.
-  if (!(await db().query(PAGA_HOY, [s.business_id, a.payer])).rowCount
-    && (await db().query(`update subscription_charges set status = 'failed', last_error = 'ya_no_paga' where id = $1::bigint and status = 'pending' and sent_at is null`, [a.id])).rowCount) return { ok: false, msg: YA_NO_PAGA };
   // 9t5 · Se anota que se manda ANTES de la llamada (sent_at) con el dato buscable (gateway_ref), en una sentencia y solo la primera vez: un reintento de
   // una intención que salió sin él va sin él (la misma llave con otros parámetros, Stripe la rechaza) y esa nunca se da por «no llegó».
   const m = (await db().query<{ gref: string | null }>(`update subscription_charges set gateway_ref = case when sent_at is null then 'subscription_charges:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()) where id = $1::bigint and status = 'pending' returning gateway_ref as gref`, [a.id])).rows[0];
@@ -275,8 +276,21 @@ async function terminarCobro(s: Fila, a: Intencion, enSesion = false): Promise<R
     await db().query(`update subscription_charges set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending'`, [a.id, codigo]);
     return { ok: false, msg: r.mensaje };
   }
-  await registrarPeriodo(s, a, r.id);
+  if ((await registrarPeriodo(s, a, r.id)) === "ajeno") return { ok: false, msg: DEL_ANTERIOR, enCamino: true };
   return { ok: true };
+}
+/* 23 dic (plan cta2) · Un cobro que ya salió y es de quien ya no puede pagar: con lo que dijo Stripe, se devuelve (registrarPeriodo lo decide, con el negocio bloqueado) o queda
+   fallido; sin respuesta, en camino hasta la siguiente vuelta (y su alerta pasadas HORAS_LLAVE). Nunca cuenta como un «no» del plan de quien paga ahora. */
+async function cerrarDelAnterior(s: Fila, a: Intencion): Promise<ResCobro> {
+  const ciudad = (await db().query<{ c: string | null }>(`select city_id as c from businesses where id = $1`, [s.business_id])).rows[0]?.c ?? null;
+  const q = await (await import("./consulta-pasarela")).preguntarDelAnterior("subscription_charges", { ...a, negocio: s.business_id, ciudad });
+  if (q.e === "calla") {
+    if (a.vieja) await alertaCobroViejo(s.business_id, a);
+    return { ok: false, msg: a.vieja ? VIEJO : EN_CAMINO, enCamino: true };
+  }
+  if (q.e === "hecho") return (await registrarPeriodo(s, a, q.pi)) === "ajeno" ? { ok: false, msg: DEL_ANTERIOR, enCamino: true } : { ok: true };
+  await db().query(`update subscription_charges set status = 'failed', last_error = $2 where id = $1::bigint and status = 'pending'`, [a.id, q.motivo]);
+  return { ok: false, msg: DEL_ANTERIOR, enCamino: true };
 }
 const periodoYaCobrado = async (id: string) => !!(await db().query(`select 1 from subscription_charges z join subscription_charges y on y.business_id = z.business_id and y.period_start = z.period_start and y.status = 'done' and y.id <> z.id
                           where z.id = $1::bigint`, [id])).rowCount;
@@ -304,7 +318,7 @@ async function terminarViejo(s: Fila, a: Intencion): Promise<ResCobro> {
       return { ok: false, msg: VIEJO, enCamino: true };
     }
     await registrarPeriodo(s, a, v.stripe);
-    return { ok: true };
+    return (await aplicada(a.idem)) ? { ok: true } : { ok: false, msg: DEL_ANTERIOR, enCamino: true };
   }
   if (v?.resultado === "fallido" || v?.noLlego) {
     const motivo = v.resultado === "fallido" ? "consulta_fallido" : "nunca_llego";
@@ -341,10 +355,18 @@ async function finDelPeriodo(c: PoolClient, negocio: string, desde: number, cicl
    hasta la fecha y el evento, en UNA transacción; después el aviso y el recibo.
    21 nov (9t2) · Con el estado que se leyó en el `where` (y mirando rowCount): «Volver a Pro» va fuera del candado del plan, y una cortesía, «Anular»
    u otro cambio hecho en ese segundo no se pisa. Si cambió, el cobro (que ya salió) queda en el historial con el estado que encontró y el equipo de
-   dinero recibe la alerta para decidir si se devuelve; al dueño no se le dice «cobrado» ni se le manda recibo de un período que no se aplicó. */
-async function registrarPeriodo(s: Fila, a: Intencion, pi: string) {
+   dinero recibe la alerta para decidir si se devuelve; al dueño no se le dice «cobrado» ni se le manda recibo de un período que no se aplicó.
+   23 dic (plan cta2) · Con el negocio bloqueado (un cambio de dueño que se está guardando se espera), quien pagó todavía puede pagarlo; si no, «ajeno»: no se aplica, la intención
+   queda fallida y su devolución anotada, en esta transacción; después sale sola y el equipo de dinero lo sabe (charge_unapplied). */
+async function registrarPeriodo(s: Fila, a: Intencion, pi: string): Promise<"ajeno" | void> {
   let hasta = "";
   const h = await tx(async (c) => {
+    await c.query(`select 1 from businesses where id = $1 for share`, [s.business_id]);
+    if (!(await c.query(PAGA_HOY, [s.business_id, a.payer])).rowCount) {
+      const u = (await c.query<{ ciudad: string | null }>(`update subscription_charges set status = 'failed', stripe_pi = $2, last_error = 'devuelto' where id = $1::bigint and status = 'pending' returning city_id as ciudad`, [a.id, pi])).rows[0];
+      if (!u) return null;
+      return { ajeno: true as const, ciudad: u.ciudad as string | null, dev: await (await import("./revision-pasarela")).anotarDevolucionSinAplicar(c, { t: "subscription_charges", id: a.id, pi, monto: a.monto, negocio: s.business_id, ciudad: u.ciudad }) };
+    }
     if (!(await c.query(`update subscription_charges set status = 'done', stripe_pi = $2, last_error = null where id = $1::bigint and status = 'pending'`, [a.id, pi])).rowCount) return null;
     hasta = await finDelPeriodo(c, s.business_id, a.desde, a.cycle);
     // 9t5 · El cobro que encontró la consulta a la pasarela: la auditoría lo dice (origen «consulta a la pasarela»), en esta transacción.
@@ -364,6 +386,11 @@ async function registrarPeriodo(s: Fila, a: Intencion, pi: string) {
     return { aplicado: true, ahora: "active" };
   });
   if (!h) return;
+  if ("ajeno" in h) {
+    await sinAplicar(s.business_id, a.idem, a.monto, h.ciudad ?? null, pi, true);
+    if (h.dev) await (await import("./revision-pasarela")).ejecutarDevolucionSobra(h.dev);
+    return "ajeno";
+  }
   if (!h.aplicado) {
     const ciudad = (await db().query<{ c: string | null }>(`select city_id as c from businesses where id = $1`, [s.business_id])).rows[0]?.c ?? null;
     await (await import("./dinero-alertas")).alertar("charge_unapplied", a.idem, { monto: a.monto, negocio: s.business_id, ciudad, detalle: {

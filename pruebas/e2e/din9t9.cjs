@@ -85,6 +85,7 @@ const telPropio = () => { for (let i = 0; i < 300; i++) { const t = '570555' + S
   const pat = (horas, renueva, st = 'activo') => {
     const nb = `${BIZ}-s${kb++}`;
     sql(`insert into businesses (id, city_id, category_id, name, status) values ('${nb}', 'hzl', '${CAT}', 'Barrido 9t9 ${RUN} ${kb}', 'active')`);
+    sql(`insert into business_members (business_id, user_id, kind, status, display_name) values ('${nb}', '${U}', 'owner', 'active', 'Dueño')`);
     return primero(sql(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew${st === 'terminado' ? ', end_kind, ended_at' : ''})
     values ('${nb}', '${CAT}', 'hzl', now() - interval '7 days' - interval '${horas} hours', now() - interval '${horas} hours', 'week', '${st}', 2500, '${U}', '${PM}', ${renueva}${st === 'terminado' ? ", 'vencio', now()" : ''}) returning id`));
   };
