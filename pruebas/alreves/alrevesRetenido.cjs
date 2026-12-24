@@ -102,6 +102,7 @@ const casos = [
   [G, RESP, '--format psh --hash MD5', '--format p', 'el respaldo mira solo el nombre'],
   [G, RESP, '[ "$v" -gt 15 ]', 'false', 'el respaldo acepta algo sin cifrar'],
   [G, RESP, 'restaurar-prueba.sh" --conservado', 'restaurar-prueba.sh" --nada', 'nadie prueba a restaurarla'],
+  ...['mandao/foto', 'repartidor/foto'].map((x) => [G, `${API}/${x}/route.ts`, 'quality: 82', 'quality: 80', `${x} la reescribe con otra calidad`]),
   ...['ayuda/foto', 'mandao/foto', 'mensajes/foto', 'repartidor/foto', 'reclamo/documento'].flatMap((x) => [[G, `${API}/${x}/route.ts`, 'return conHuella(', 'return sinHuella(', `${x} sin su huella`], [G, `${API}/${x}/route.ts`, ', sha256, ${COL_DE}) values', ', ${COL_DE}) values', `${x} no la anota`], [G, `${API}/${x}/route.ts`, 'noSePudo: noEsFoto }', 'noSePudo: () => err(422, "", "") }', `${x} contesta otra cosa`]]),
   ...[`${API}/negocio/video/route.ts`, `${L}/repartidor-papeles.ts`, `${L}/alcohol-ramp.ts`].map((x) => [G, x, 'rechazoPorHuella({', 'otra({', `${x.split('/').slice(-2)[0]} sin su huella`]),
   ...['acciones-colas', 'acciones-confianza', 'acciones-negocios'].map((x) => [G, `apps/web/app/admin/${x}.ts`, '.quedoRetenida(', '.otra(', `${x}: un error en vez de un rechazo`]),

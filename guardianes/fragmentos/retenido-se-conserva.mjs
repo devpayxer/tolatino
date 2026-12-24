@@ -152,6 +152,9 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
     if (/export function abrirImagenSubida|export async function abrirImagenSubida/.test(x) || f === FR) continue;
     if ((nuevas.length || /abrirImagenSubida\(|insert into business_videos/.test(x)) && !/\bconHuella\(|\brechazoPorHuella\(/.test(x)) no(f, "toda foto que llega pasa por su huella (lib/retencion-subida.ts)");
   }
+  // La huella es la del archivo ya reescrito: con otro tamaño o calidad, la misma foto tendría otra y no se reconocería.
+  for (const r of ["medios", "ayuda/foto", "mandao/foto", "mensajes/foto", "repartidor/foto", "reclamo/documento"]) { const t = sinComent(`${W}/app/api/${r}/route.ts`);
+    if (!/width: 1600, height: 1600, fit: "inside", withoutEnlargement: true \}\)\s*\.jpeg\(\{ quality: 82, mozjpeg: true \}\)/.test(t) || (t.match(/quality: \d+/g) ?? []).length !== 1) no(`${W}/app/api/${r}/route.ts`, "la misma foto se reescribe igual en toda subida (1600, calidad 82): si no, su huella cambia"); }
   for (const r of ["ayuda/foto", "mandao/foto", "mensajes/foto", "repartidor/foto", "reclamo/documento"]) if (!/\} catch \{\s*return noEsFoto\(\);\s*\}/.test(sinComent(`${W}/app/api/${r}/route.ts`)) || !/return conHuella\(\{[^}]*noSePudo: noEsFoto \}/.test(sinComent(`${W}/app/api/${r}/route.ts`))) no(`${W}/app/api/${r}/route.ts`, "una sola respuesta para la foto que no se pudo subir");
   const ma = JSON.parse(readFileSync("packages/db/mapa-de-datos.json", "utf8")).archivo.media;
   for (const k of ["rev_capa", "rev_sin_c2"]) if (ma.sale.includes(k) || !ma.no[k]) no("packages/db/mapa-de-datos.json", `media.${k} no sale en Mis datos: cómo se revisó una foto es del equipo`);
