@@ -29,7 +29,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
   const FCM = { ...cargarApp(`${P}fcm.ts`, {}, O), tokenAcceso: async () => 'a', enviarFcm: async (_u, _p, _a, x) => { salio.push({ por: 'fcm', x }); return bien; } };
   const WEB = { ...cargarApp(`${P}webpush.ts`, {}, O), enviarWebPush: async (_d, carga, o) => { salio.push({ por: 'web', x: { carga, tema: o.tema } }); return bien; } };
   const app = (rel) => cargarApp(rel, { 'apps/web/lib/db.ts': DB, [`${P}llaves.ts`]: LL, [`${P}apns.ts`]: APNS, [`${P}fcm.ts`]: FCM, [`${P}webpush.ts`]: WEB,
-    'apps/web/lib/compa/ayuda-indice.ts': {}, 'next/headers': { cookies: async () => ({ get: () => undefined }), headers: async () => new Map(ipx ? [['x-real-ip', ipx]] : []) }, 'next/cache': { unstable_cache: (f) => f, revalidateTag() {}, revalidatePath() {} } }, O);
+    'apps/web/lib/compa/ayuda-indice.ts': {}, 'next/headers': { cookies: async () => ({ get: () => undefined, set() {} }), headers: async () => new Map(ipx ? [['x-real-ip', ipx]] : []) }, 'next/cache': { unstable_cache: (f) => f, revalidateTag() {}, revalidatePath() {} } }, O);
   const q1 = async (t, v) => Object.values((await cli.query(t, v)).rows[0] ?? {})[0];
   // El tope al día aguanta peticiones a la vez: ocho conexiones, ocho números distintos (fuera de la transacción; su fila se quita).
   { const clave = `s78-${process.pid}-${Date.now()}`, L = await Promise.all(Array.from({ length: 8 }, async () => { const x = new Client({ connectionString: ENT.DBURL }); await x.connect(); return x; }));
@@ -152,7 +152,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
     const KP = { ...cargarApp('apps/web/lib/compa/canales-proveedor.ts', {}, O), hayLlaves: () => true }; let propia = 0;
     const CF = app('apps/web/lib/config.ts'), CFG = { ...CF, valor: async (k) => (k === 'canal_stop_propia' ? propia : CF.valor(k)) };
     const K2 = cargarApp('apps/web/lib/compa/canales.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/compa/canales-proveedor.ts': KP, 'apps/web/lib/config.ts': CFG, 'apps/web/lib/compa/ayuda-indice.ts': {},
-      'apps/web/lib/compa/interruptores.ts': { ...app('apps/web/lib/compa/interruptores.ts'), canalEncendido: async () => true }, 'next/headers': { cookies: async () => ({ get: () => undefined }), headers: async () => new Map() }, 'next/cache': { unstable_cache: (f) => f, revalidateTag() {}, revalidatePath() {} } }, O);
+      'apps/web/lib/compa/interruptores.ts': { ...app('apps/web/lib/compa/interruptores.ts'), canalEncendido: async () => true }, 'next/headers': { cookies: async () => ({ get: () => undefined, set() {} }), headers: async () => new Map() }, 'next/cache': { unstable_cache: (f) => f, revalidateTag() {}, revalidatePath() {} } }, O);
     const confs = async (tel) => (await cli.query(`select o.status, x.status as sms, x.max_attempts as max from compa_outbound o left join sms_outbox x on x.id = o.sms_id where o.to_hash = $1 and o.kind = 'baja'`, [F.huella(tel)])).rows;
     ok((await q1(`select def::int from config_keys where key = 'canal_stop_propia'`)) === 0, 'de fábrica, la confirmación la manda Telnyx');
     { const a = t4(); ok((await K2.procesar(await llega(a, 'STOP', hace(2), nuestro))) === 'baja' && !(await confs(a)).length, 'con Telnyx, nosotros no mandamos ninguna'); }

@@ -26,7 +26,7 @@ const horaDe = (z) => Number(sql(`select extract(hour from now() at time zone '$
 const zona = (z) => sql(`update cities set timezone = '${z}' where id = 'hzl'`), hoy = () => sql(`select (now() at time zone (select timezone from cities where id = 'hzl'))::date`);
 /* Llena un día entero a todo el equipo del consultorio; con «hueco», deja 30 minutos libres desde ese minuto a UNA persona con licencia. */
 sql(`delete from licenses where status_reason = 'prueba-doc-espera'`); // la semilla no trae a nadie con licencia vigente aquí
-sql(`insert into licenses (business_id, kind, title, status, city_id, member_id, status_reason) select '${S}', 'pac', '{"es":"Prueba","en":"Test"}', 'valid', 'hzl', id, 'prueba-doc-espera' from business_members where business_id = '${S}' and kind = 'staff' and status = 'active' and takes_bookings and show_on_page
+sql(`insert into licenses (business_id, kind, title, status, city_id, member_id, expires_on, status_reason) select '${S}', 'pac', '{"es":"Prueba","en":"Test"}', 'valid', 'hzl', id, current_date + 365, 'prueba-doc-espera' from business_members where business_id = '${S}' and kind = 'staff' and status = 'active' and takes_bookings and show_on_page
   and not exists (select 1 from licenses l join business_members m on m.id = l.member_id where l.business_id = '${S}' and l.status = 'valid' and m.takes_bookings) order by id limit 1`);
 const QUIEN = sql(`select l.member_id from licenses l join business_members m on m.id = l.member_id and m.status = 'active' and m.takes_bookings where l.business_id = '${S}' and l.status = 'valid' order by 1 limit 1`);
 const llenar = (ymd, hueco = null) => {

@@ -58,8 +58,9 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
 
   console.log('2 · Las solicitudes');
   const grupo = async (n, h) => (await q1(`insert into class_groups (business_id, city_id, label, starts_on, ends_on, dows, start_min, dur_min, seats_total, purpose) values ($1, 'hzl', '{"es":"Prueba","en":"Test"}', $2::date, $2::date, '{}', $3, 30, 5, 'prueba') returning id::text`, [N, dia(n), h])).id;
-  const h1 = await grupo(3, 600), h2 = await grupo(3, 660), pide = (u, h = h1) => V.pedirVisita(u, N, { item: it, hora: h, licencia: true, clave: crypto.randomUUID() }, 'local');
+  const h1 = await grupo(3, 600), h2 = await grupo(3, 660), pide = (u, h = h1) => V.pedirVisita(u, N, { item: it, hora: h, que: 'prueba', visto: VC.vistoDe(copia), licencia: true, clave: crypto.randomUUID() }, 'local');
   const st = async (n) => (await q1(`select status s from operations where number = $1`, [n])).s, avisos = async (u, t) => (await q1(`select count(*)::int n from notifications where user_id = $1::uuid and tpl = $2`, [u, t])).n;
+  const VC = cargarApp('apps/web/lib/visitas-inm-comun.ts', STUBS), { copia } = (await V.bookingVisita(N, it, c1)).item; // lo que enseñó la pantalla
   const r1 = await pide(c1), r2 = await pide(c2), r3 = await pide(c3); ok(r1.ok && r2.ok && r3.ok, 'con la licencia al día entran', [r1, r2, r3]);
   let r = await V.responderVisita(N, r1.numero, 'confirmar', due); ok(r.ok, 'y se confirman', r);
   r = await V.responderVisita(N, r3.numero, 'otra', due, h2); ok(r.ok, 'o se propone otra hora', r);

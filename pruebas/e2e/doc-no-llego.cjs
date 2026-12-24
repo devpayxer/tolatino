@@ -42,7 +42,7 @@ const pasos = (n) => sql(`select string_agg(e.kind, ',' order by e.id) from oper
 
 (async () => {
   limpiar();
-  sql(`insert into licenses (business_id, kind, title, status, city_id, member_id, status_reason) select '${S}', 'pac', '{"es":"Prueba","en":"Test"}', 'valid', 'hzl', '${MED}', 'prueba-doc-no-llego' where not exists (select 1 from licenses where business_id = '${S}' and member_id = '${MED}' and status = 'valid')`);
+  sql(`insert into licenses (business_id, kind, title, status, city_id, member_id, expires_on, status_reason) select '${S}', 'pac', '{"es":"Prueba","en":"Test"}', 'valid', 'hzl', '${MED}', current_date + 365, 'prueba-doc-no-llego' where not exists (select 1 from licenses where business_id = '${S}' and member_id = '${MED}' and status = 'valid')`);
   require('../lib/negocio-nuevo.cjs').sinTopeDeCitas(TEL);
   sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = '${PAC}' and business_id = '${S}' and status in ('pending', 'change_proposed', 'confirmed')`);
   const antes = sql(`select count(*) from operations where user_id = '${PAC}' and business_id = '${S}' and kind = 'appointment' and status = 'done'`);
