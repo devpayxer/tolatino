@@ -13,6 +13,7 @@ import { borrarObjeto, guardarObjeto, leerObjeto, mediosListos, tamanoObjeto } f
 import { reglasMod } from "./moderacion";
 import { revisarImagen } from "./moderacion-img";
 import { candadoRetencion, conservar, contenidoRetenido, fotoRetenida } from "./retencion-legal";
+import { COL_DE, valoresDe, type DeDonde } from "./foto-propia";
 
 /* Revisión automática de las fotos públicas (decisión AJ, 20 nov; docs/diseno/plan/fotos-revision-automatica.md). El servidor decide solo, en
    cuatro capas, y al fundador solo le llegan las apelaciones. La decisión es PURA (lib/fotos-decision.ts decidir); aquí se juntan sus entradas
@@ -219,17 +220,18 @@ export function veredictosDe(r: Revision, base: { mediaId: string; sha: string; 
 }
 
 /* ── Una subida que NO se publica: la maestra solo en la llave privada, la fila retenida o rechazada, el veredicto y el aviso ── */
-export async function guardarNoPublicada(x: { r: Revision; datos: Buffer; ancho: number; alto: number; sha: string; userId: string; sinC2: boolean }): Promise<void> {
+/* `de`: de dónde es (lib/foto-propia.ts deDonde), la misma en toda foto que no se publica. */
+export async function guardarNoPublicada(x: { r: Revision; datos: Buffer; ancho: number; alto: number; sha: string; userId: string; sinC2: boolean; de: DeDonde }): Promise<void> {
   const { r } = x, llave = llaveRevision(r.id), rechazada = r.d.estado === "rechazada";
   await guardarObjeto(llave, x.datos, "image/jpeg");
   await tx(async (c) => {
     await c.query(
       `insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, bytes, sha256, rev_at, rev_capa, rev_motivo, rev_nota, rev_llave, rev_intentos, rev_siguiente,
-                          removed_reason, removed_note, removed_at, rev_sin_c2, private)
+                          removed_reason, removed_note, ${COL_DE}, removed_at, rev_sin_c2, private)
        values ($1, 'user', $2, $3, $4, $5, $13::uuid, $6, $7, $8, now(), $9, $10, $11, $12, 0, case when $6 = 'review' then now() + interval '2 minutes' end,
-               case when $6 = 'removed' then 'revision' end, case when $6 = 'removed' then $11 end, case when $6 = 'removed' then now() end, $14, $14)`,
+               case when $6 = 'removed' then 'revision' end, case when $6 = 'removed' then $11 end, $15, $16::uuid, $17, $18, case when $6 = 'removed' then now() end, $14, $14)`,
       // F3 · Una de destino «privado» nunca lleva una dirección pública, tampoco retenida: si se aprueba, vuelve a privado/o/ (aVisible).
-      [r.id, x.userId, x.sinC2 ? urlPrivada(r.id) : `/medios/n/${r.id}.jpg`, x.ancho, x.alto, rechazada ? "removed" : "review", x.datos.length, x.sha, r.d.capa, motivoVisible(r.d.motivo), notaDe(r.d), llave, x.userId, x.sinC2]);
+      [r.id, x.userId, x.sinC2 ? urlPrivada(r.id) : `/medios/n/${r.id}.jpg`, x.ancho, x.alto, rechazada ? "removed" : "review", x.datos.length, x.sha, r.d.capa, motivoVisible(r.d.motivo), notaDe(r.d), llave, x.userId, x.sinC2, ...valoresDe(x.de)]);
     for (const v of veredictosDe(r, { mediaId: r.id, sha: x.sha, uploader: x.userId })) await anotarVeredicto(c, v);
     // S-47 · Retenida por protección de menores: su copia aparte, antes de confirmar.
     if (rechazada && r.d.motivo === "menores") await conservar(c, r.id, { datos: x.datos });
@@ -539,9 +541,16 @@ export async function decidirFotoPorPersona(c: Q, mediaId: string, staffId: stri
   const f = await filaRev(c, mediaId, true);
   if (!f) return false;
   if (accion === "lifted") await aVisible(c, f, { capa: "persona", decision: "publicar", motivo: null, staffId });
-  else await aRechazada(c, f, { capa: "persona", decision: "rechazar", motivo: f.rev_motivo && f.rev_motivo in MOTIVO_TEXTO ? (f.rev_motivo as Motivo) : "reglas", staffId },
-    `Se mantiene: ${motivo}`);
+  else {
+    // S-47 · El motivo de verdad sale del libro (la fila guarda el que se ve).
+    const real = f.rev_motivo === "reglas" ? await motivoDelEquipo(c, f.id) : f.rev_motivo;
+    await aRechazada(c, f, { capa: "persona", decision: "rechazar", motivo: real && real in MOTIVO_TEXTO ? (real as Motivo) : "reglas", staffId }, `Se mantiene: ${motivo}`);
+  }
   return true;
+}
+/* S-47 · Por qué se rechazó, para el equipo: el último rechazo del libro (los de protección de menores se ven en su caso, no aquí). */
+export async function motivoDelEquipo(c: Q, mediaId: string): Promise<string | null> {
+  return (await c.query<{ motivo: string | null }>(`select motivo from photo_reviews where media_id = $1::uuid and decision = 'rechazar' and motivo is distinct from 'menores' order by id desc limit 1`, [mediaId])).rows[0]?.motivo ?? null;
 }
 /* Después de guardar la decisión de una persona: variantes y la copia privada fuera (si se publicó). Nunca lanza.
    30 nov · La copia sale por sacarCopiaRevision (bajo su candado, mirando otra vez la base): que la fila estuviera visible al leerla aquí no impide que

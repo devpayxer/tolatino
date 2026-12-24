@@ -49,16 +49,17 @@ const lisa = () => { const [r, g, b] = crypto.randomBytes(3); const w = 300 + cr
 const hay = async (k) => { try { return await MED.leerObjeto(k); } catch (e) { if (/404/.test(String(e.message))) return null; throw e; } };
 /* La copia aparte, abierta con la llave de la app; null si no está o no abre. */
 const abierta = async (id) => { const b = await hay(`privado/legal/${id}.jpg`); return b && CI.descifrarAparte(b, id); };
-const subir = async (r, uid, datos) => { SESION.yo = { id: uid }; const f = new FormData(); f.append('foto', new Blob([datos], { type: 'image/jpeg' }), 'a.jpg'); const x = await RUTA(r).POST(new NextRequest(`http://local/api/${r}`, { method: 'POST', body: f })); return { s: x.status, j: await x.json() }; };
+const subir = async (r, uid, datos, extra = {}) => { SESION.yo = { id: uid }; const f = new FormData(); for (const [k, v] of Object.entries(extra)) f.append(k, v); f.append('foto', new Blob([datos], { type: 'image/jpeg' }), 'a.jpg'); const x = await RUTA(r).POST(new NextRequest(`http://local/api/${r}`, { method: 'POST', body: f })); const t = await x.text(); return { s: x.status, j: JSON.parse(t), t: JSON.stringify([x.status, [...x.headers], t]) }; };
 const pausa = (ms) => new Promise((s) => setTimeout(s, ms));
 /* Toma un candado, arranca lo que lo espera y lo suelta: el orden de dos cosas a la vez, siempre el mismo. */
 const conCandado = async (llave, hacer) => { const c = await D.db().connect(); try { await c.query('begin'); await c.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [llave]); return await hacer(async () => { await c.query('commit'); }); } finally { await c.query('rollback').catch(() => {}); c.release(); } };
 const viva = (media) => q1(`select id::text, estado, origen, copiada_at is not null as copiada, copia_sha256, datos_cifrados is not null as datos, quien_subio::text as quien, sha256 from retencion_legal where media_id = $1 order by puesta_at desc limit 1`, [media]);
 const casosDe = async (s) => (await q(`select q.id::text, q.status from queue_items q join retencion_legal r on r.id::text = q.subject_id where q.subject_kind = 'retencion_legal' and r.sha256 = $1`, [s]));
 /* La subida que el modelo rechazó: el veredicto lo pone la prueba; lo demás es el código de la app. */
-const rechazada = async (uid, datos, motivo = 'menores') => {
+const SIN_LUGAR = { destino: null, envio: null, orden: null, total: null };
+const rechazada = async (uid, datos, motivo = 'menores', de = SIN_LUGAR) => {
   const id = crypto.randomUUID();
-  await FR.guardarNoPublicada({ r: { id, d: { estado: 'rechazada', capa: 'c2', motivo }, c2: null, modeloC1: null }, datos, ancho: 300, alto: 200, sha: sha(datos), userId: uid, sinC2: false });
+  await FR.guardarNoPublicada({ r: { id, d: { estado: 'rechazada', capa: 'c2', motivo }, c2: null, modeloC1: null }, datos, ancho: 300, alto: 200, sha: sha(datos), userId: uid, sinC2: false, de });
   return id;
 };
 const publicada = async (uid, datos, url = null) => {
@@ -150,9 +151,9 @@ const staffDe = (id, role) => ({ id, role, roleName: role, cities: [], ciudadesR
     console.log('2b · Mis datos y avisos: las dos iguales');
     const EX = app('apps/web/lib/datos/exportar.ts');
     const zip = await D.tx(async (c) => { await declarar(c, 'sistema:exportar'); const out = {}; const Q = await EX.datosDeCuenta(A, c); for (const x of await EX.vistaPrevia(Q, c, 200)) out[x.k] = x.filas; return out; });
-    const fN2 = zip.fotos.find((x) => x.id === g1), fR2 = zip.fotos.find((x) => x.id === m1), igual = (x) => JSON.stringify(Object.entries(x).map(([k, v]) => [k, ['id', 'url', 'w', 'h', 'bytes', 'sha256', 'created_at', 'removed_at', 'rev_at', 'rev_motivo'].includes(k) ? typeof v : v]));
+    const fN2 = zip.fotos.find((x) => x.id === g1), fR2 = zip.fotos.find((x) => x.id === m1), igual = (x) => JSON.stringify(Object.entries(x).map(([k, v]) => [k, ['id', 'url', 'w', 'h', 'bytes', 'sha256', 'created_at', 'removed_at', 'rev_at'].includes(k) ? typeof v : v]));
     ok(fN2 && fR2 && igual(fN2) === igual(fR2) && !('rev_llave' in fR2) && !/menor|retenid|retencion/i.test(JSON.stringify(zip)), 'Mis datos: las mismas columnas y valores, sin la llave ni una marca');
-    const avisoDeFoto = (id) => { const a = AVISOS.find((x) => x[1] === 'foto_rechazada' && x[3]?.ref?.[1] === id); return a && JSON.stringify(a).split(id).join('ID').replace(/"motivo":\{[^}]*\}/, '"motivo":0'); };
+    const avisoDeFoto = (id) => { const a = AVISOS.find((x) => x[1] === 'foto_rechazada' && x[3]?.ref?.[1] === id); return a && JSON.stringify(a).split(id).join('ID'); };
     ok(avisoDeFoto(g1) && avisoDeFoto(g1) === avisoDeFoto(m1) && !/medios\//.test(avisoDeFoto(m1)), 'el aviso: el mismo, sin imagen');
     ok((await delAlmacen(`/n/${m1}.jpg`)).s === 404, 'nada en lo público');
 
@@ -183,14 +184,28 @@ const staffDe = (id, role) => ({ id, role, roleName: role, cities: [], ciudadesR
     ok((await casosDe(sha(f1))).filter((x) => x.status === 'open').length === 1, 'en el mismo caso');
 
     console.log('5 · Apelar');
-    const avN = await AP.avisoDe(A, 'media', g1), avR = await AP.avisoDe(A, 'media', m1), forma = (x) => ({ ...x, id: 0, at: 0, vence: new Date(x.vence) - new Date(x.at), donde: { ...x.donde, subida: 0 }, fotoRev: { ...x.fotoRev, motivo: 0 } });
-    ok(avR?.puedeApelar === true && JSON.stringify(forma(avN)) === JSON.stringify(forma(avR)), 'su aviso es el de otra rechazada: mismo texto, mismo plazo, se puede apelar');
+    const avN = await AP.avisoDe(A, 'media', g1), avR = await AP.avisoDe(A, 'media', m1), forma = (x) => ({ ...x, id: 0, at: 0, vence: new Date(x.vence) - new Date(x.at), donde: { ...x.donde, subida: 0 } });
+    ok(avR?.puedeApelar === true && JSON.stringify(forma(avN)) === JSON.stringify(forma(avR)), 'su aviso es el de otra rechazada: mismo motivo, mismo plazo, se puede apelar');
     ok(avN.foto === null && avR.foto === null && avR.donde?.lugar.es === 'Subida desde tu cuenta' && avR.donde.de === 1, 'ninguna lleva su foto; las dos dicen dónde y cuándo');
     const lis = (await AP.misAvisos(A)).items.filter((x) => x.fotoRev?.estado === 'rechazada');
     ok(lis.length >= 2 && lis.every((x) => x.foto === null && x.donde), 'en la lista, tampoco');
     const juntas = []; for (let i = 1; i <= 3; i++) { const id = await rechazada(A, await lisa(), i === 2 ? 'menores' : 'desnudez'); await q(`update media set owner_kind = 'review', owner_id = '999999999', sort = $2 where id = $1`, [id, i]); juntas.push(id); }
     const dj = await Promise.all(juntas.map(async (id) => (await AP.avisoDe(A, 'media', id)).donde));
     ok(dj.every((d, i) => d.n === i + 1 && d.de === 3 && d.lugar.es === 'Tu reseña'), 'las que iban juntas: «Foto 1, 2 y 3 de 3»');
+    // Las que no llegaron a ponerse en ningún lado: lo que se guardó al subirlas (1126).
+    const de25 = { destino: 'com_post', envio: crypto.randomUUID(), orden: 2, total: 5 }, sN = await rechazada(A, await lisa(), 'violencia', de25), sR = await rechazada(A, await lisa(), 'menores', de25);
+    const [dN, dR] = await Promise.all([sN, sR].map(async (id) => { const { subida, ...x } = (await AP.avisoDe(A, 'media', id)).donde; return JSON.stringify(x); }));
+    ok(dN === dR && dN === JSON.stringify({ lugar: { es: 'Tu publicación de la Comunidad', en: 'Your Community post' }, n: 2, de: 5 }), 'rechazadas al subirlas: su lugar y «Foto 2 de 5», las dos igual');
+    const FP = app('apps/web/lib/foto-propia.ts'), raro = { foto_destino: 'constructor', foto_envio: "x'", foto_orden: '7', foto_total: '5' };
+    ok(JSON.stringify(FP.deDonde(raro)) === JSON.stringify(SIN_LUGAR) && FP.deDonde({ ...raro, foto_destino: 'review' }).destino === 'review', 'un lugar o un número que no vale se ignora');
+    const FD = app('apps/web/lib/fotos-decision.ts'), REGLAS = FD.MOTIVO_TEXTO.reglas;
+    const vD = await rechazada(A, await lisa(), 'documento'), mot = async (id) => (await AP.avisoDe(A, 'media', id)).fotoRev.motivo;
+    ok((await Promise.all([sN, sR, g1].map(mot))).every((x) => x.es === REGLAS.es && x.en === REGLAS.en) && /documento de identidad/.test((await mot(vD)).es), 'el motivo: los graves, el mismo; los demás, el suyo');
+    await q(`update media set rev_motivo = 'violencia', removed_note = 'No se publicó: muestra violencia gráfica.' where id = $1`, [sN]);
+    const viejas = await D.tx(async (c) => { await declarar(c, 'sistema:exportar'); return (await EX.vistaPrevia(await EX.datosDeCuenta(A, c), c, 200)).find((x) => x.k === 'fotos').filas; }), vj = viejas.find((x) => x.id === sN);
+    ok((await mot(sN)).es === REGLAS.es && vj?.rev_motivo === 'reglas' && !/violencia/.test(JSON.stringify(vj)), 'una fila de antes también, en la pantalla y en Mis datos');
+    const deEquipo = await AP.apelacionDeCaso(SOP, (await q1(`select id::text from appeals where target_id = $1`, [gA])).id);
+    ok(deEquipo.motivoReal?.es === FD.MOTIVO_TEXTO.desnudez.es && deEquipo.motivo.includes(REGLAS.es), 'el equipo lee los dos: el que recibió y el de la revisión');
     const TXT = 'Es una prueba con un color liso, nada más.';
     const ap = await AP.apelar(A, 'media', m1, TXT), apN = await AP.apelar(A, 'media', g1, TXT);
     ok(ap.ok === true && apN.ok === true && /^\S+$/.test(ap.numero), 'su apelación se recibe como la otra');
@@ -225,13 +240,29 @@ const staffDe = (id, role) => ({ id, role, roleName: role, cities: [], ciudadesR
 
     ok(!!(await fila(m7)).rev_motivo && (await AP.avisoDe(A, 'media', m7))?.puedeApelar === true, 'quien la subió la ve como cualquier rechazada');
 
+    // Una que ya se veía: para quien la subió y para los demás, como la que quita el equipo.
+    if (APP) {
+      const neg = (await q1(`select b.id from businesses b where b.city_id = 'hzl' and b.status = 'active' and (select count(*) from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible') >= 2 and not exists (select 1 from business_members x where x.business_id = b.id and x.user_id = $1) order by b.created_at, b.id limit 1`, [ADM])).id;
+      const vR7 = await publicada(A, await lisa()), vE7 = await publicada(A, await lisa()), pag = async () => String(await (await pideA(`/n/${neg}/fotos`)).text());
+      await q(`update media set owner_kind = 'business', owner_id = $2, sort = -1 where id = any($1::uuid[])`, [[vR7, vE7], neg]);
+      const p0 = await pag(); ok(p0.includes(vR7) && p0.includes(vE7), 'dos fotos de un negocio, a la vista');
+      const qv = (await q1(`insert into queue_items (queue, subject_kind, subject_id, city_id) values ('medios', 'media', $1, 'hzl') returning id::text`, [vR7])).id, NG = app('apps/web/app/admin/acciones-negocios.ts');
+      const aR = await AC.retenerPorMenores(qv, 'Una prueba con foto neutra'), aE = await NG.foto(neg, vE7, true, 'Una prueba con foto neutra'), p1 = await pag();
+      SESION.yo = { id: A }; SESION.staff = null; const wR = await REV(vR7), wE = await REV(vE7); SESION.yo = null; SESION.staff = staffDe(ADM, 'admin');
+      ok(aR.ok && aE.ok && !p1.includes(vR7) && !p1.includes(vE7) && wR.s === 404 && wR.t === wE.t && (await fila(vR7)).status === (await fila(vE7)).status, `la retenida y la que quita el equipo: fuera de la página y la misma respuesta${aE.ok ? '' : ': ' + aE.mensaje}`);
+    } else console.log('  (sin app: la que ya se veía, omitida)');
+
     console.log('7b · Las subidas privadas, por su huella');
     const S1 = await cuenta('Socorro'), S2 = await cuenta('Tomasa'), f7p = await lisa();
     const p1 = await subir('ayuda/foto', S1, f7p), p2 = await subir('reclamo/documento', S2, f7p), h = p1.j.id && (await q1(`select sha256 from media where id = $1`, [p1.j.id])).sha256;
     ok(p1.s === 200 && p2.s === 200 && /^[0-9a-f]{64}$/.test(h ?? ''), 'una foto normal entra y deja su huella');
     await D.tx(async (c) => { await declarar(c, `equipo:${ADM}`); return app('apps/web/lib/retencion-decidir.ts').retenerFoto(c, ADM, p1.j.id); });
     ok((await viva(p1.j.id))?.copiada && (await viva(p2.j.id))?.copiada && (await viva(p2.j.id)).quien === S2, 'retener una retiene también la de otra subida privada con esa huella');
-    for (const r of ['ayuda/foto', 'reclamo/documento']) { const x = await subir(r, S1, f7p); ok(x.s === 422 && x.j.ok === false && x.j.estado === 'rechazada' && !/menor|minor/i.test(JSON.stringify(x.j)) && (await viva(x.j.id))?.quien === S1, `${r}: otra vez, la respuesta de cualquier rechazada, y queda retenida`); }
+    const rota = f7p.subarray(0, Math.floor(f7p.length * 0.6)), ult = () => q1(`select id::text, foto_destino from media where uploaded_by = $1 and sha256 = $2 and status = 'removed' order by created_at desc limit 1`, [S1, h]);
+    for (const [r, d] of [['ayuda/foto', 'support'], ['reclamo/documento', 'claim'], ['mensajes/foto', 'chat']]) {
+      const x = await subir(r, S1, f7p, d === 'support' ? { foto_destino: d } : {}), y = await subir(r, S1, rota), m = await ult();
+      ok(x.s === 415 && x.t === y.t && (await viva(m?.id))?.quien === S1 && m.foto_destino === d, `${r}: otra vez, lo mismo que una foto que no se pudo procesar (${x.s} · ${y.s} ${x.t === y.t ? '' : x.t + y.t}), y queda retenida con su lugar`);
+    }
     const mp = crypto.randomUUID(); await q(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, sha256) values ($1, 'user', $2::text, $3, $2::uuid, 'review', true, $4)`, [mp, S2, `privado/a/${mp}.jpg`, h]);
     await MED.guardarObjeto(`privado/a/${mp}.jpg`, await MED.leerObjeto((await q1(`select rev_llave as k from media where uploaded_by = $1 and rev_llave is not null and sha256 = $2 limit 1`, [S1, h])).k), 'image/jpeg');
     let err = null; try { await q(`update media set status = 'visible' where id = $1`, [mp]); } catch (e) { err = e; }

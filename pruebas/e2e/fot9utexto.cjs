@@ -49,7 +49,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
   const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': base, './medios': medios });
   const F = cargar('apps/web/lib/fotos-privadas.ts', { './db': base, './medios': medios, './fotos-variantes': V });
   const COPIA = cargar('apps/web/lib/fotos-revision-copia.ts', { './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V });
-  const REV = cargar('apps/web/lib/fotos-revision.ts', { './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V, './avisos': { avisar: async () => undefined },
+  const REV = cargar('apps/web/lib/fotos-revision.ts', { './foto-propia': cargar('apps/web/lib/foto-propia.ts', { './db': base }), './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V, './avisos': { avisar: async () => undefined },
     './fotos-decision': DEC, './fotos-segunda-opinion': { segundaOpinion: async () => ({ ...segunda, modelo: 'simulador', costo: 0, tokens: { entrada: 0, salida: 0 }, ms: 1 }) },
     './moderacion': { reglasMod: async () => reglas }, './moderacion-img': { revisarImagen: async () => ({ estado: 'ok', desnudez: 0.05, ms: 1 }) },
     './fotos-revision-copia': COPIA });

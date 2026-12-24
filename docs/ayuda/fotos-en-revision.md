@@ -11,9 +11,9 @@ _Pantallas: toda pantalla donde subes una foto que se verá en público (foto de
   - **EN REVISIÓN.** La foto está bien guardada, pero todavía no se ve en ninguna parte (ni en la página, ni en listas, ni en el
     menú). **No es un error**: es un estado. Te avisamos en cuanto esté lista.
   - **NO SE PUBLICÓ.** Te decimos el motivo. Puedes pedir que la revise una persona.
-- **Los motivos por los que no se publica una foto** son solo estos: muestra desnudez o contenido sexual · muestra violencia gráfica ·
-  se leen un documento de identidad, una tarjeta o datos personales · es una captura de pantalla de otra aplicación o página web · muestra
-  a un menor en una situación indebida. Un cartel o un volante de un negocio o de un evento **no** es motivo de rechazo.
+- **Los motivos por los que no se publica una foto** son solo estos: no cumple las reglas de To'Latino (por ejemplo, desnudez,
+  contenido sexual o violencia gráfica) · se leen un documento de identidad, una tarjeta o datos personales · es una captura de pantalla de
+  otra aplicación o página web. Un cartel o un volante de un negocio o de un evento **no** es motivo de rechazo.
 - **Pedir revisión.** Desde la hoja que sale al subir (botón **Pedir revisión**) o desde **Mi cuenta › Avisos de moderación**: abre la
   foto, cuéntanos qué se ve y por qué está bien (20 a 500 letras) y toca **Pedir revisión**. **Una persona del equipo la mira** (otra
   persona, nunca quien la rechazó) y te respondemos en 72 h. Se pide **una vez por foto** y hasta **14 días** después del aviso.
@@ -79,8 +79,8 @@ _Pantallas: toda pantalla donde subes una foto que se verá en público (foto de
   - **UNDER REVIEW.** The photo is safely stored but it does not show anywhere yet (not on your page, not in lists, not in the menu).
     **It is not an error**: it is a status. We let you know as soon as it is ready.
   - **NOT PUBLISHED.** We tell you why. You can ask a person to review it.
-- **The only reasons a photo is not published** are: it shows nudity or sexual content · it shows graphic violence · an ID, a card or
-  personal data can be read · it is a screenshot of another app or website · it shows a minor in an improper situation. A poster or flyer
+- **The only reasons a photo is not published** are: it doesn't follow To'Latino's rules (for example, nudity, sexual content or
+  graphic violence) · an ID, a card or personal data can be read · it is a screenshot of another app or website. A poster or flyer
   for a business or an event is **not** a reason to reject.
 - **Ask for a review.** From the sheet that appears when you upload (**Ask for a review** button) or from **My account › Moderation
   notices**: open the photo, tell us what it shows and why it is fine (20 to 500 characters) and tap **Ask for a review**. **A person on

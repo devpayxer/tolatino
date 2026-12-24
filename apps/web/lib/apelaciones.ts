@@ -4,7 +4,7 @@ import type { PoolClient } from "pg";
 import { avisar } from "./avisos";
 import { db, tx } from "./db";
 import { dondeSubio, seVe, type DondeSubio } from "./foto-propia";
-import { MOTIVO_TEXTO, type MotivoRechazo } from "./fotos-decision";
+import { MOTIVO_TEXTO, motivoVisible, type MotivoRechazo } from "./fotos-decision";
 import { APELABLE, MAX_APELACION, MIN_APELACION, type Apelable } from "./moderacion-comun";
 import { SANCIONES, type Sancion } from "./sanciones";
 
@@ -142,7 +142,7 @@ async function armar(userId: string, F: Fila[]): Promise<AvisoMod[]> {
     const s = x.kind ? SANCIONES[x.kind] : null;
     // fm = «status:motivo:capa» de una foto de la revisión automática: rechazada (removed), oculta por reportes (review · c3) o retenida (review).
     const [fst, fmot, fcapa] = (x.fm ?? "").split(":");
-    const fotoRev: AvisoMod["fotoRev"] = fst ? { estado: fst === "removed" ? "rechazada" : fcapa === "c3" ? "oculta" : "retenida", motivo: fst === "removed" && fmot && fmot in MOTIVO_TEXTO ? MOTIVO_TEXTO[fmot as MotivoRechazo] : null } : null;
+    const fotoRev: AvisoMod["fotoRev"] = fst ? { estado: fst === "removed" ? "rechazada" : fcapa === "c3" ? "oculta" : "retenida", motivo: fst === "removed" && fmot && fmot in MOTIVO_TEXTO ? MOTIVO_TEXTO[motivoVisible(fmot as MotivoRechazo)] : null } : null;
     return {
       k: x.k, id: x.id, que: x.k === "sanction" && s ? { es: s.es, en: s.en } : fotoRev ? QUE_FOTO[fotoRev.estado] : { es: APELABLE[x.k].oculto.es, en: APELABLE[x.k].oculto.en }, motivo: x.motivo, at: new Date(x.at).toISOString(),
       texto: x.texto, foto: x.foto, auto: x.auto, href: x.href, efecto: s ? s.com : null, hasta: x.hasta ? new Date(x.hasta).toISOString() : null, vence,
@@ -219,6 +219,9 @@ export async function apelacionDeCaso(staff: string, appealId: string) {
   if (a.k === "media") contenido = (await db().query<{ texto: string; foto: string; href: string | null }>(
     `select '' as texto, case when retencion_viva(id) then null when rev_llave is not null then '/api/medios/revision/' || id::text else url end as foto, case when owner_kind = 'com_post' then '/comunidad/p/' || owner_id end as href
        from media where id = $1::uuid`, [a.tid])).rows[0] ?? contenido;
+  // S-47 · El motivo de la revisión, si no es el que recibió la persona: solo para el equipo.
+  const real = a.k === "media" ? await (await import("./fotos-revision")).motivoDelEquipo(db(), a.tid) : null;
+  const motivoReal = real && real in MOTIVO_TEXTO && motivoVisible(real) !== real ? MOTIVO_TEXTO[real as MotivoRechazo] : null;
   if (a.k === "dm_message" && a.estado === "open") contenido = { texto: (await (await import("./admin-dm")).dmApelado(staff, a.tid)) ?? "", foto: null, href: null };
   if (a.k === "sanction" && a.sancion) contenido = { texto: `${SANCIONES[a.sancion].es} · ${SANCIONES[a.sancion].com.es}`, foto: null, href: null };
   if (a.k === "event") contenido = (await db().query<{ texto: string; href: string; foto: string | null }>(
@@ -232,7 +235,7 @@ export async function apelacionDeCaso(staff: string, appealId: string) {
       `select kind, starts_at as at, reason, lifted_at is not null as lifted, target_id <> $1::text as fusionada from sanctions
         where target_kind = 'user' and target_id = any (sus_cuentas($1::uuid)) order by starts_at desc, id desc limit 10`, [a.uid]),
   ]);
-  return { ...a, contenido, historial: hist.rows };
+  return { ...a, motivoReal, contenido, historial: hist.rows };
 }
 
 /* Seguridad · S-47 · Las apelaciones que esperaban un caso del Admin, con lo que él decidió (lib/retencion-decidir.ts, en su transacción). No cierra la que

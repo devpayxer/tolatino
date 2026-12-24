@@ -9,7 +9,7 @@ import type { OficiosPublico } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
 import { LugarCarro, claveLugar, type ZonaLugar } from "../../../../_dir/LugarCarro";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
 import { pedirPreEstimado, zonaCarro } from "./acciones";
 import { uuid } from "@/lib/uuid";
@@ -64,7 +64,7 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 6) return;
     if (!yo) return entrar();
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("request", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const enviar = async () => {

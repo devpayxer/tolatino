@@ -33,8 +33,8 @@ const casos = [
   [P, SO, 'if (!r || r.private || r.rev_sin_c2 || (DUENOS_PRIVADOS', 'if (!r || r.private || (DUENOS_PRIVADOS'],
   [P, F, '  if (x.sinC2) return { id: x.id,', '  if (false) return { id: x.id,'],
   [P, F, "        and (not rev_sin_c2 or rev_motivo = 'sin_servicio')\n", ''],
-  [P, 'apps/web/app/(app)/n/[id]/cita/Booking.tsx', 'await subirFoto(file, "privado");', 'await subirFoto(file);'],
-  [P, 'apps/web/app/panel/Rentas.tsx', 'await subirFoto(fs[0]!, "privado");', 'await subirFoto(fs[0]!);'],
+  [P, 'apps/web/app/(app)/n/[id]/cita/Booking.tsx', 'await subirFoto(fotoDe("appointment", file), "privado");', 'await subirFoto(fotoDe("appointment", file));'],
+  [P, 'apps/web/app/panel/Rentas.tsx', 'await subirFoto(fotoDe("request", fs[0]!), "privado");', 'await subirFoto(fotoDe("request", fs[0]!));'],
   [P, 'apps/web/lib/subir-foto.ts', 'destino === "privado" ? { destino: "privado" } : {}', '{}'],
   [P, 'pruebas/e2e/rev9u.cjs', "'dudosa con destino privado → retenida y la segunda opinión no recibió nada'", "'dudosa con destino privado'"],
   // El atajo: una foto subida como «privado» que se adjunta a algo público; la decisión que no recibe el destino.

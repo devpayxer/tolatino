@@ -110,6 +110,7 @@ export function cuerpoComunidad(k: Caso, x: Ctx): { bloques: Bloque[]; acts: Acc
       { k: E2("ENVIADA", "SENT"), v: `${fecha(a.at, en)} · ${hace(a.at, x.ahora, E2)}` }, ...(a.hasta ? [{ k: E2("TERMINA", "ENDS"), v: fecha(a.hasta, en) }] : [])] });
     B.push({ type: "rows", items: [{ icon: "users", t: a.quien, s: E2("Quien apela · ver su 360°", "Appellant · see their 360°"), chev: true, onClick: () => x.usuario(a.uid) }] });
     if (a.motivo) B.push({ type: "note", tone: "info", icon: "shield", t: E2(`MOTIVO QUE RECIBIÓ · ${a.motivo}`, `REASON THEY RECEIVED · ${a.motivo}`) });
+    if (a.motivoReal) B.push({ type: "note", tone: "info", icon: "shield", t: E2(`MOTIVO DE LA REVISIÓN · SOLO EL EQUIPO · ${a.motivoReal.es}`, `REVIEW REASON · TEAM ONLY · ${a.motivoReal.en}`) });
     B.push({ type: "note", tone: "ink", icon: "quote", t: E2(`LO QUE ESCRIBIÓ · «${a.texto}»`, `WHAT THEY WROTE · “${a.texto}”`) });
     if (a.contenido.foto) B.push({ type: "photos", k: E2("LA FOTO", "THE PHOTO"), cols: 2, items: [{ bg: `url(${a.contenido.foto})`, key: "f", onClick: () => x.abrir(a.contenido.foto!) }] });
     if (a.contenido.texto) B.push({ type: "note", tone: "ink", icon: "quote", t: E2(`LO APELADO · «${a.contenido.texto}»`, `APPEALED CONTENT · “${a.contenido.texto}”`) });

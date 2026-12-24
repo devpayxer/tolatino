@@ -276,7 +276,8 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
       const nuevo10 = async (ancho) => { const bytes = await foto(ancho, 300, RUN + k10++), r = await subir(cA, bytes); return { bytes, r, id: r.json.id, sha: sql(`select sha256 from media where id = '${r.json.id}'`) }; };
       const anotar = (c, filas) => sql(`insert into photo_reviews (media_id, sha256, uploader_id, capa, decision, motivo, staff_id) values ${filas.map(([capa, decision, quien, motivo]) =>
         `('${c.id}', '${c.sha}', ${quien ? `'${quien}'` : 'null'}, '${capa}', '${decision}', ${motivo ? `'${motivo}'` : 'null'}, ${capa === 'persona' ? `'${EQ}'` : 'null'})`).join(', ')}`);
-      const de = async (quien, c) => { const r = await subir(quien, c.bytes), f = fila(r.json.id); return `${r.status}:${f.capa}${f.mot ? ':' + f.mot : ''}`; };
+      const de = async (quien, c) => { const r = await subir(quien, c.bytes), f = fila(r.json.id), mot = f.mot && sql(`select motivo from photo_reviews where media_id = '${r.json.id}' order by id desc limit 1`); // el motivo del libro: la fila guarda el que se ve (S-47)
+        ok(!/desnudez|violencia|menores/.test(f.mot ?? '') && (!f.mot || f.mot === mot || f.mot === 'reglas'), `la fila guarda el motivo que se ve (${f.mot ?? 'ninguno'})`); return `${r.status}:${f.capa}${mot ? ':' + mot : ''}`; };
       // (a) Lo último que decidió una PERSONA manda: aprobó para A y después otra persona lo rechazó (con su motivo) → rechazada para A y para cualquiera.
       const a10 = await nuevo10(401); ok(a10.r.status === 200, '10a · limpia, publicada por la capa 1');
       anotar(a10, [['persona', 'publicar', A, null], ['persona', 'rechazar', BB, 'documento']]);

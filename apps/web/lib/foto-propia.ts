@@ -27,16 +27,29 @@ const LUGAR: Record<string, (n: string | null) => Bi> = {
   appointment: () => ({ es: "Una cita", en: "An appointment" }),
   trip: () => ({ es: "Un viaje", en: "A trip" }),
   delivery: () => ({ es: "Una entrega", en: "A delivery" }),
+  profile: () => ({ es: "Tu foto de perfil", en: "Your profile photo" }),
 };
-/* La que todavía no estaba en ningún lugar (se decide al subirla, antes de ponerla): su cuenta. */
+/* De dónde es una foto desde que se sube (columnas de media, 1126): el lugar que se eligió, las que se eligieron juntas, cuál era y cuántas. Lo manda la
+   pantalla (lib/subir-foto.ts fotoDe/juntas) y es solo para decirle a quien la subió qué foto es: no da permiso a nada. Un valor que no es de la lista se ignora. */
+export type DeDonde = { destino: string | null; envio: string | null; orden: number | null; total: number | null };
+export const CAMPOS_DE = ["foto_destino", "foto_envio", "foto_orden", "foto_total"];
+export const COL_DE = "foto_destino, foto_envio, foto_orden, foto_total";
+export const valoresDe = (d: DeDonde) => [d.destino, d.envio, d.orden, d.total];
+export function deDonde(t: Record<string, string>, fijo: string | null = null): DeDonde {
+  const k = t.foto_destino ?? "", num = (x: string | undefined) => (x && /^[1-9]\d?$/.test(x) ? Number(x) : null);
+  const destino = Object.hasOwn(LUGAR, k) ? k : fijo, o = num(t.foto_orden), n = num(t.foto_total);
+  const envio = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(t.foto_envio ?? "") ? t.foto_envio! : null;
+  return envio && o && n && o <= n ? { destino, envio, orden: o, total: n } : { destino, envio: null, orden: null, total: null };
+}
+/* La que no dice de dónde es (las de antes): su cuenta. */
 const CUENTA: Bi = { es: "Subida desde tu cuenta", en: "Uploaded from your account" };
 
-/* Cuándo y dónde subió cada foto suya, y cuál era de las que puso juntas en esa publicación, reseña, evento o pedido (las que ella misma quitó no cuentan;
-   las fotos de un negocio no van «juntas»: 1 de 1). Solo las de quien pregunta. */
+/* Cuándo y dónde subió cada foto suya, y cuál era de las que puso juntas en esa publicación, reseña, evento o pedido (las que ella misma quitó no cuentan).
+   La que no llegó a ponerse en ningún lado, con lo que se guardó al subirla (deDonde). Solo las de quien pregunta. */
 export async function dondeSubio(userId: string, ids: string[]): Promise<Map<string, DondeSubio>> {
   if (!ids.length) return new Map();
-  const R = (await db().query<{ id: string; k: string; at: string; nombre: string | null; n: number; de: number }>(
-    `select m.id::text, m.owner_kind as k, m.created_at as at, b.name as nombre, coalesce(j.n, 1)::int as n, coalesce(j.de, 1)::int as de
+  const R = (await db().query<{ id: string; k: string; d: string | null; at: string; nombre: string | null; n: number; de: number }>(
+    `select m.id::text, m.owner_kind as k, m.foto_destino as d, m.created_at as at, b.name as nombre, coalesce(j.n, m.foto_orden, 1)::int as n, coalesce(j.de, m.foto_total, 1)::int as de
        from media m
        left join businesses b on b.id = case m.owner_kind when 'business' then m.owner_id when 'logo' then m.owner_id
               when 'review' then (select r.business_id from reviews r where r.id = entero_o_nulo(m.owner_id))
@@ -48,5 +61,5 @@ export async function dondeSubio(userId: string, ids: string[]): Promise<Map<str
                                    and (x.id = m.id or x.status in ('visible', 'review') or x.removed_reason in ('admin', 'revision'))) s
           where s.id = m.id) j on m.owner_kind in ('com_post', 'review', 'post', 'event', 'request', 'appointment', 'help', 'trip')
       where m.id = any ($2::uuid[]) and m.uploaded_by = $1::uuid`, [userId, ids])).rows;
-  return new Map(R.map((x) => [x.id, { subida: new Date(x.at).toISOString(), lugar: LUGAR[x.k]?.(x.nombre) ?? CUENTA, n: x.n, de: x.de }]));
+  return new Map(R.map((x) => [x.id, { subida: new Date(x.at).toISOString(), lugar: LUGAR[x.k]?.(x.nombre) ?? LUGAR[x.d ?? ""]?.(null) ?? CUENTA, n: x.n, de: x.de }]));
 }

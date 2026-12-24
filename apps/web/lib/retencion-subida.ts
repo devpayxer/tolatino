@@ -1,7 +1,8 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { tx } from "./db";
-import { HTTP_RECHAZADA, mensajeSubida } from "./fotos-decision";
+import { mensajeSubida } from "./fotos-decision";
+import { deDonde, type DeDonde } from "./foto-propia";
 import { borrarObjeto } from "./medios";
 import { anotarVeredicto, guardarNoPublicada } from "./fotos-revision";
 import { candadoRetencion, conservar, contenidoRetenido, esFotoRetenida } from "./retencion-legal";
@@ -13,16 +14,17 @@ export const huellaDe = (b: Buffer) => createHash("sha256").update(b).digest("he
 const RECHAZO = { estado: "rechazada", capa: "memoria", motivo: "menores", puntaje: null } as const;
 
 /* El rechazo de una foto con ese contenido, o null si no está retenido. */
-export async function rechazoPorHuella(x: { datos: Buffer; userId: string; ancho?: number; alto?: number }): Promise<{ id: string; mensaje: { es: string; en: string } } | null> {
+export async function rechazoPorHuella(x: { datos: Buffer; userId: string; ancho?: number; alto?: number; de?: DeDonde }): Promise<{ id: string; mensaje: { es: string; en: string } } | null> {
   const sha = huellaDe(x.datos);
   if (!(await contenidoRetenido(sha))) return null;
   const id = randomUUID();
-  await guardarNoPublicada({ r: { id, d: RECHAZO, c2: null, modeloC1: null }, datos: x.datos, ancho: x.ancho ?? 1, alto: x.alto ?? 1, sha, userId: x.userId, sinC2: true });
+  await guardarNoPublicada({ r: { id, d: RECHAZO, c2: null, modeloC1: null }, datos: x.datos, ancho: x.ancho ?? 1, alto: x.alto ?? 1, sha, userId: x.userId, sinC2: true, de: x.de ?? deDonde({}) });
   return { id, mensaje: mensajeSubida(RECHAZO) };
 }
-/* Lo que hace una ruta con su foto ya abierta: con su huella, si se puede guardar. Si ese contenido se retuvo entre medias (la base no la anota), el mismo rechazo. */
-export async function conHuella(x: { datos: Buffer; userId: string }, guardar: (sha: string) => Promise<Response>): Promise<Response> {
-  const no = async () => { const r = await rechazoPorHuella(x); return r && Response.json({ ok: false, estado: "rechazada", id: r.id, mensaje: r.mensaje }, { status: HTTP_RECHAZADA }); };
+/* Lo que hace una ruta con su foto ya abierta: con su huella, si se puede guardar. Si ese contenido se retuvo entre medias (la base no la anota), lo mismo.
+   `noSePudo` es la respuesta de esa ruta a una foto que no se pudo procesar: la única que da por contenido. */
+export async function conHuella(x: { datos: Buffer; userId: string; de: DeDonde; noSePudo: () => Response }, guardar: (sha: string) => Promise<Response>): Promise<Response> {
+  const no = async () => ((await rechazoPorHuella(x)) ? x.noSePudo() : null);
   const antes = await no();
   if (antes) return antes;
   try { return await guardar(huellaDe(x.datos)); } catch (e) {

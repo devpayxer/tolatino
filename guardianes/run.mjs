@@ -26835,7 +26835,7 @@ const guardianes = {
     if (!/and \(not rev_sin_c2 or rev_motivo = 'sin_servicio'\)/.test(cuerpoFn(f, "barrerRevision"))) falla(G, F, 0, "el barrido no vuelve a mandar una foto de destino «privado» (solo la mira si el modelo propio no pudo)");
     // El destino: la ruta lo lee (solo restringe) y lo guarda en la fila; el cliente lo manda desde cada pantalla privada.
     const RT = "apps/web/app/api/medios/route.ts", rt = existsSync(RT) ? sinComent(RT) : "";
-    if (!/const sinC2 = f\.textos\.destino === "privado";/.test(rt) || !/tope: MAX, textos: \["destino"\],/.test(rt) || !/revisarSubida\(\{ id: randomUUID\(\), datos: img\.data, sha, userId: me\.id, sinC2 \}/.test(rt) || !/userId: me\.id, sinC2 \}\);/.test(rt) || !/rev_sin_c2, bytes\) values/.test(rt))
+    if (!/const sinC2 = f\.textos\.destino === "privado";/.test(rt) || !/tope: MAX, textos: \["destino", \.\.\.CAMPOS_DE\],/.test(rt) || !/revisarSubida\(\{ id: randomUUID\(\), datos: img\.data, sha, userId: me\.id, sinC2 \}/.test(rt) || !/userId: me\.id, sinC2 \}\);/.test(rt) || !/rev_sin_c2, bytes\) values/.test(rt))
       falla(G, RT, 0, "la subida lee destino=privado (solo restringe), lo pasa a la revisión y lo guarda en la fila (rev_sin_c2)");
     const SF = "apps/web/lib/subir-foto.ts";
     if (!/export const subirFoto = \(file: File, destino: DestinoFoto = "publico"\): Promise<Subida> => mandar\("\/api\/medios", file, destino === "privado" \? \{ destino: "privado" \} : \{\}\);/.test(existsSync(SF) ? readFileSync(SF, "utf8") : ""))

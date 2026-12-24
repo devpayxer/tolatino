@@ -11,7 +11,7 @@ import type { CandPq } from "@/lib/solicitudes";
 import { LL_PREF, LL_PREF_ETIQ, LL_TOPE, PZ_FOTOS_MAX, PZ_LADOS, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PARTE_MAX, PZ_PIEZA, admiteLlanta, type LlPref } from "@/lib/solicitudes-comun";
 import { normalizarMedida } from "@/lib/oficios-texto";
 import { horasTxt } from "@/lib/plazo-txt";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { HojaVehiculo, PreguntasServicio, SZ, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
 import { negociosPorTamano, preguntarPieza } from "../presupuestos/acciones";
 import { uuid } from "@/lib/uuid";
@@ -50,7 +50,7 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= PZ_FOTOS_MAX) return;
     if (!yo) return entrar();
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("request", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const enviar = async () => {

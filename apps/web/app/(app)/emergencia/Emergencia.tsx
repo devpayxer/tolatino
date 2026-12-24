@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { Casa, OficiosPublico } from "@/lib/oficios-publico";
 import { HojaCasa, useOficio } from "../n/[id]/Oficios";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import type { ParaLlamar } from "@/lib/solicitudes";
 import { pedirEmergencia } from "./acciones";
 import { BarraLlamar, LlamaDirecto } from "./LlamaDirecto";
@@ -40,7 +40,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 3) return;
     if (!yo) return entrar();
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("request", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const enviar = async () => {

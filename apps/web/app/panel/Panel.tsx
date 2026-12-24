@@ -16,7 +16,7 @@ import type { DatosPanel } from "@/lib/panel";
 import { aBase, fmtHora, type DiaPanel } from "@/lib/panel-reglas";
 import { QUIEN_BELLEZA } from "@/lib/quien-belleza";
 import { PRECIO_PRO, dinero } from "@/lib/plan";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import { estado } from "@/lib/tarjeta";
 import { sinRed, refrescar } from "@/lib/nativo/senal";
 import { aboutGuardar, avisoNegocio, cerrarPorHoy, especialAgregar, especialQuitar, feriadoMarcar, fotoQuitar, fotosAgregar, fotosOrden, horarioGuardar, logoPoner, selloCancelar, selloPedir, videoQuitar, type Res } from "./acciones";
@@ -666,7 +666,7 @@ function fotos(c: Ctx): (Bloque | null)[] {
   const { d, E2 } = c, out: (Bloque | null)[] = [], g: { id: string; url: string }[] = c.ui.orden ?? d.fotos, sel: number = c.ui.gSel ?? -1;
   const subir = (multi: boolean, como: "gallery" | "cover" | "logo") => c.pickFiles(multi, async (files) => {
     const ids: string[] = [];
-    for (const f of files.slice(0, 12)) {
+    for (const f of juntas("business", files.slice(0, 12))) {
       const r = await subirFoto(f);
       if (!r.ok || !r.id) { c.toast(r.mensaje ? (c.es ? r.mensaje.es : r.mensaje.en) : E2("Una foto no se pudo abrir.", "A photo could not be opened.")); continue; }
       ids.push(r.id);

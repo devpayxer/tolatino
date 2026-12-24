@@ -68,7 +68,7 @@ export async function guardarRamp(userId: string, driverId: string, vence: strin
     try { foto = await ab.img.rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 85, mozjpeg: true }).toBuffer(); }
     catch { return no("Eso no parece una foto ni un PDF. Prueba con otro archivo.", "That does not look like a photo or a PDF. Try another file."); }
   }
-  if (foto && (await (await import("./retencion-subida")).rechazoPorHuella({ datos: foto, userId }))) return no("Esa foto no se puede usar. Prueba con otra.", "That photo can’t be used. Try another one.");
+  if (foto && (await (await import("./retencion-subida")).rechazoPorHuella({ datos: foto, userId }))) return no("Eso no parece una foto ni un PDF. Prueba con otro archivo.", "That does not look like a photo or a PDF. Try another file.");
   const id = randomUUID(), clave = `privado/ramp/${id}.${pdf ? "pdf" : "jpg"}`;
   if (foto) await guardarObjeto(clave, foto, "image/jpeg");
   else await guardarArchivo(clave, a.ruta, "application/pdf");

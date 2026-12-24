@@ -109,7 +109,7 @@ const libro = (id, capa, decision, motivo, puntaje, dias = 0) => sql(`insert int
     await p.goto(B + '/cuenta/moderacion'); await p.waitForLoadState('networkidle');
     t = await texto(p);
     ok(t.includes('Tus fotos sin publicar') && t.includes('EN REVISIÓN') && t.includes('NO SE PUBLICÓ') && t.includes('OCULTA POR REPORTES'), 'la lista: «Tus fotos sin publicar» con el estado de cada una (en revisión · no se publicó · oculta por reportes)');
-    ok(t.includes('MUESTRA DESNUDEZ O CONTENIDO SEXUAL') && t.includes('SE LEEN UN DOCUMENTO DE IDENTIDAD'), 'el motivo de cada rechazo, en español');
+    ok(t.includes('NO CUMPLE LAS REGLAS DE TO\'LATINO') && !/desnudez/i.test(t) && t.includes('SE LEEN UN DOCUMENTO DE IDENTIDAD'), 'el motivo de cada rechazo, en español');
     ok([M1, M3].every((id) => pedidas.some((u) => u.endsWith(`/api/medios/revision/${id}`))), 'la miniatura de las que siguen en revisión se pide al visor privado (nunca a una dirección pública)');
     const lista = await p.content();
     ok([M2, M4].every((id) => !pedidas.some((u) => u.includes(id)) && !lista.includes(`/api/medios/revision/${id}`)), 'ninguna rechazada enseña ni pide su miniatura (S-47)');
@@ -132,7 +132,7 @@ const libro = (id, capa, decision, motivo, puntaje, dias = 0) => sql(`insert int
     t = await texto(p);
     ok(t.includes('We hid your photo while we review it') && t.includes('HIDDEN BY REPORTS') && t.includes('ONLY YOU SEE IT') && t.includes('WHY IT IS FINE') && t.includes('Ask for a review'), 'en inglés: la foto oculta por reportes, su estado y «Ask for a review»');
     await p.goto(B + `/cuenta/moderacion?k=media&id=${M2}`); await p.waitForLoadState('networkidle');
-    ok((await texto(p)).includes('We did not publish your photo: it shows nudity or sexual content'), 'el motivo sale en inglés para quien lo lee en inglés');
+    ok((await texto(p)).includes('We did not publish your photo: it doesn\'t follow To\'Latino\'s rules'), 'el motivo sale en inglés para quien lo lee en inglés');
     await ctx.addCookies([{ name: 'tl_lang', value: 'es', url: B }]);
 
     // ── 3 · Panel › Fotos y portada ──
