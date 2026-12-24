@@ -260,7 +260,7 @@ export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknow
 
 export type Servicio = {
   id: string; sec: string | null; name: Bi; desc: Bi; cents: number; dur: number; buf: number; desde: boolean; opts: OpcionSvc[]; k: string | null; a: AttrsSP;
-  extra: boolean; /* 0536 · el negocio lo marcó «Gratis» */ gratis: boolean; /* su sugerido lleva siempre tarifa del gobierno (marca del catálogo) */ gx: boolean; /* H3: su sugerido se suele poder hacer a distancia (marca «remoto») */ remoto: boolean; foto: string | null; oculto: boolean; adm: string | null; sort: number; hacen: { id: string; cents: number | null }[];
+  extra: boolean; /* 0536 · el negocio lo marcó «Gratis» */ gratis: boolean; /* su sugerido lleva siempre tarifa del gobierno (marca del catálogo) */ gx: boolean; foto: string | null; oculto: boolean; adm: string | null; sort: number; hacen: { id: string; cents: number | null }[];
 };
 export type Persona = { id: string; nombre: string; kind: "owner" | "staff" | "renter"; silla: number | null; auto: boolean; resp: number | null; dep: number | null; recibe: boolean; mostrar: boolean; foto: string | null;
   cobro: "none" | "pending" | "restricted" | "enabled"; banco: string | null; invitado: boolean; usuario: boolean }; // cuenta de cobro propia (sillas rentadas, 3d)
@@ -295,7 +295,7 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
     db().query<{ id: string; name: Bi; sort: number }>(`select id::text, name, sort from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<Omit<Servicio, "hacen">>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, i.buffer_min as buf,
-              i.price_from as desde, i.svc_opts as opts, i.svc_kind as k, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_extra as extra, i.is_free as gratis, exists (select 1 from service_templates tg where tg.id = i.template_id and 'gobierno' = any(tg.marks)) as gx, exists (select 1 from service_templates tg where tg.id = i.template_id and 'remoto' = any(tg.marks)) as remoto, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort
+              i.price_from as desde, i.svc_opts as opts, i.svc_kind as k, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_extra as extra, i.is_free as gratis, exists (select 1 from service_templates tg where tg.id = i.template_id and 'gobierno' = any(tg.marks)) as gx, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.is_extra, i.sort, i.id`, [negocio]),
     db().query<{ item: string; member: string; cents: number | null }>(
       `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [negocio]),
