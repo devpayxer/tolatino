@@ -8,7 +8,7 @@ const casos = [
   [L, "where id = $1::bigint and user_id = $2::uuid and status = 'called'", "where id = $1::bigint and $2::uuid is not null and status = 'called'", 'su propio lugar'],
   [AC, 'contestarFila(u.id, ', 'contestarFila(String((id as unknown as { u: string }).u), ', 'la de la sesión'],
   [L, 'const f = !conGente ? [] : ', 'const f = ', 'no lee quién está'],
-  [PG, '.filaPanel(d.id, ord)', '.filaPanel(d.id, true)', 'no lee quién está'],
+  [PG, '.filaPanel(d.id, ord && !acc.soloVer)', '.filaPanel(d.id, true)', 'no lee quién está'],
   [L, 'where q.business_id = $1 and q.status in ${VIVA} order by', 'where $1::text is not null and q.status in ${VIVA} order by', 'solo en su negocio'],
   [L, 'q.user_id is not null as app', 'q.user_id is not null as app, u.phone', 'solo en su negocio'],
   [L, "where id = $1::bigint and business_id = $2 and status = 'waiting'", "where id = $1::bigint and $2::text is not null and status = 'waiting'", 'la fila de ESE negocio'],
@@ -19,6 +19,9 @@ const casos = [
   [L, "    await c.query(`select pg_advisory_xact_lock(hashtext('persona:' || $1))`, [userId]);\n", '', 'con el candado puesto'],
   [L, 'n.aqui >= FILA_DIA_LOCAL || ', '', 'un tope del día'],
   [L, '    if (!l.abierto) return no(', '    if (false) return no(', 'mientras el restaurante recibe'],
+  [L, '    if (!l.abierto) return no("Según', '    if (false) return no("Según', 'solo con el local abierto'],
+  [PG, '.filaPanel(d.id, ord && !acc.soloVer)', '.filaPanel(d.id, ord)', 'no lee quién está'],
+  [L, " or cuenta_estado(u.status, u.status_until) not in ('active', 'muted')", '', 'ya no está activo sale'],
   [L, '  if (/\\d{5,}/.test(', '  if (false && /\\d{5,}/.test(', 'un teléfono no entra'],
   [AD, "(select count(*)::int from walkin_queue q where q.business_id = b.id and q.status in ('waiting', 'called', 'coming')) as fviva", "(select string_agg(q.guest_name, ', ') from walkin_queue q where q.business_id = b.id) as fviva", 'no quiénes'],
 ];

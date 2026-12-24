@@ -19,6 +19,7 @@ Se toma todo eso. No se toma: plano del salón ni caja conectada (no los tenemos
 | 7 | El local ve nombre e inicial de quien está en su fila, solo mientras está viva. El nombre anotado en la puerta se borra a las 24 horas | otro negocio; al día siguiente |
 | 8 | Super Admin: apagarla a un negocio con su motivo, y ver cuántos se anotan, se sientan y se van | las tres puntas |
 
+To'Latino pausa la fila junto con Reservaciones (un solo interruptor). También sale de la fila quien lleva 12 horas en ella y la cuenta que ya no está activa.
 Archivos: una tabla nueva, `lib/fila-hoy.ts`, un bloque en Hoy y en Reservaciones, la tarjeta en la ficha, el barrido, la ayuda ES/EN. No toca dinero.
 Costo estimado: 3 días y 6 % de los tokens de la semana.
 

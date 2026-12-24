@@ -54,7 +54,7 @@ negocio. Tema: panel._
 | Tocas «Mesa lista» y no contesta en 10 minutos | Sale **NO CONTESTA**. Nada se quita solo: tú decides **Se sentaron** o **Quitar**. |
 | El cliente toca «Voy» | Sale **VA PARA ALLÁ** en su fila. |
 | Quitas a alguien de la fila | Si se anotó en la app, recibe un aviso. |
-| Anotas a alguien en la puerta | Solo su nombre, sin teléfono: a esa persona la llamas tú. El nombre se borra a las 24 horas. |
+| Anotas a alguien en la puerta | Solo mientras tu horario dice que estás abierto. Solo su nombre, sin teléfono: a esa persona la llamas tú. El nombre se borra a las 24 horas. |
 | Cierras y queda gente en la fila | La fila se cierra sola y se les avisa a los de la app. |
 | Apagas la fila con gente en ella | Nadie más se anota; los que están siguen en **Hoy** hasta que los sientes o los quites. |
 | Plan Free | La fila de Reservaciones sale con candado Pro. |
@@ -121,7 +121,7 @@ detalle. Si no puedes, todo queda como estaba.
 | You tap "Table ready" and they do not reply within 10 minutes | It shows **NO REPLY**. Nothing is removed by itself: you decide **Seated** or **Remove**. |
 | The customer taps "On my way" | Their row shows **ON THE WAY**. |
 | You remove someone from the list | If they joined in the app, they get a notice. |
-| You add someone at the door | Just their name, no phone number: you call that person yourself. The name is deleted after 24 hours. |
+| You add someone at the door | Only while your hours say you are open. Just their name, no phone number: you call that person yourself. The name is deleted after 24 hours. |
 | You close with people still on the list | The list closes by itself and those from the app are told. |
 | You turn the list off with people on it | Nobody else joins; those on it stay in **Today** until you seat or remove them. |
 | Free plan | The Reservations row shows with a Pro lock. |

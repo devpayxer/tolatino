@@ -84,8 +84,8 @@ export async function contestarFila(userId: string, id: string, que: "voy" | "sa
 
 /* ── El restaurante ── */
 export type EnFila = { id: string; quien: string; p: number; st: "waiting" | "called" | "coming"; mins: number; quedan: number | null; app: boolean };
-export type FilaPanel = { pro: boolean; off: boolean; on: boolean; pausa: boolean; abierto: boolean; min: number; max: number; filas: EnFila[] };
-/* `conGente`: solo quien lleva «Hoy y pedidos» lee quién está en la fila; quien solo toca los ajustes recibe los ajustes. */
+export type FilaPanel = { pro: boolean; off: boolean; on: boolean; pausa: boolean; abierto: boolean; min: number; max: number; filas: EnFila[]; hay: number };
+/* `conGente`: solo quien lleva «Hoy y pedidos» lee quién está en la fila; quien solo toca los ajustes, y el equipo de To'Latino, reciben cuántos hay (`hay`). */
 export async function filaPanel(negocio: string, conGente: boolean): Promise<FilaPanel | null> {
   const l = (await qAcceso<Local>({ negocio }, LOCAL, [negocio])).rows[0];
   if (!l) return null;
@@ -93,7 +93,8 @@ export async function filaPanel(negocio: string, conGente: boolean): Promise<Fil
     `select q.id::text, coalesce(q.guest_name, nullif(trim(concat(u.first_name, ' ', left(u.last_name, 1) || '.')), ''), '—') as quien, q.party_size::int as p, q.status as st,
             floor(extract(epoch from now() - q.joined_at) / 60)::int as mins, ceil(extract(epoch from q.call_until - now()) / 60)::int as quedan, q.user_id is not null as app
        from walkin_queue q left join users u on u.id = q.user_id where q.business_id = $1 and q.status in ${VIVA} order by q.joined_at, q.id limit ${FILA_TOPE_LOCAL}`, [negocio])).rows;
-  return { pro: l.pro, off: l.off, on: l.on, pausa: l.pausa, abierto: l.abierto, min: l.min, max: l.max, filas: f };
+  const hay = conGente ? f.length : (await qAcceso<{ n: number }>({ negocio }, `select count(*)::int as n from walkin_queue where business_id = $1 and status in ${VIVA}`, [negocio])).rows[0]!.n;
+  return { pro: l.pro, off: l.off, on: l.on, pausa: l.pausa, abierto: l.abierto, min: l.min, max: l.max, filas: f, hay };
 }
 
 type AlGuardar = (c: import("pg").PoolClient) => Promise<void>;
@@ -107,6 +108,7 @@ export async function anotarEnPuerta(negocio: string, nombre: string, personas: 
     await c.query(`select pg_advisory_xact_lock(hashtext('fila:' || $1))`, [negocio]);
     const l = (await c.query<Local>(LOCAL, [negocio])).rows[0];
     if (!l || !ofrece(l)) return no("Enciende primero la fila de hoy.", "Turn on today's list first.");
+    if (!l.abierto) return no("Según tu horario estás cerrado: la fila abre cuando abras.", "By your hours you are closed: the list opens when you open."); // el barrido la cerraría al minuto
     if ((await c.query<{ n: number }>(`select count(*)::int as n from walkin_queue where business_id = $1 and status in ${VIVA}`, [negocio])).rows[0]!.n >= FILA_TOPE_LOCAL) return no("La fila está llena.", "The list is full.");
     await c.query(`insert into walkin_queue (city_id, business_id, guest_name, party_size, added_by) values ($1, $2, $3, $4, $5::uuid)`, [l.city, negocio, n, personas, actorId]);
     await alGuardar?.(c);
@@ -141,7 +143,7 @@ export async function pasoFila(negocio: string, id: string, paso: PasoFila, alGu
   if (!ID.test(id)) return cambio;
   const r = await tx(async (c) => {
     type U = { uid: string | null };
-    const u = (paso === "lista" ? await c.query<U>(`update walkin_queue q set status = 'called', called_at = now(), call_until = now() + make_interval(mins => $3::int) where id = $1::bigint and business_id = $2 and status = 'waiting' returning q.user_id::text as uid`, [id, negocio, GUARDA_MIN])
+    const u = (paso === "lista" ? await c.query<U>(`update walkin_queue q set status = 'called', called_at = now(), call_until = now() + make_interval(mins => $3::int) where id = $1::bigint and business_id = $2 and status = 'waiting' and exists (select 1 from businesses b where b.id = $2 and b.status = 'active') returning q.user_id::text as uid`, [id, negocio, GUARDA_MIN])
       : paso === "sentar" ? await c.query<U>(`update walkin_queue q set status = 'seated', ended_at = now() where id = $1::bigint and business_id = $2 and status in ${VIVA} returning q.user_id::text as uid`, [id, negocio])
         : await c.query<U>(`update walkin_queue q set status = 'removed', ended_at = now() where id = $1::bigint and business_id = $2 and status in ${VIVA} returning q.user_id::text as uid`, [id, negocio])).rows[0];
     if (!u) return null;
@@ -157,19 +159,23 @@ async function avisarFila(uid: string, negocio: string, id: string, tpl: "fila_l
   await (await import("./avisos")).avisar(uid, tpl, { negocio: n, min: GUARDA_MIN }, { href: `/n/${negocio}/fila`, ref: ["fila", id], unaVez: `${tpl}:${id}` });
 }
 
-/* ── El barrido (cada minuto, lib/barrido.ts) ── El local cerró: los que esperaban salen de la fila y se les dice; a los que ya se llamó se les deja media hora (están llegando).
-   Y el nombre que se anotó en la puerta se borra a las 24 horas. */
+/* ── El barrido (cada minuto, lib/barrido.ts) ── El local cerró: los que esperaban salen de la fila; a los que ya se llamó se les deja media hora (están llegando). También termina la fila de
+   un local que ya no está activo, la de quien lleva FILA_HORAS (un local de 24 horas no cierra nunca) y el lugar de una cuenta suspendida o borrada: a esa no se le escribe. A los demás se les
+   dice, también a los ya llamados. Y el nombre que se anotó en la puerta se borra a las 24 horas. */
+const FILA_HORAS = 12;
 export async function barrerFila(): Promise<number> {
   await db().query(`update walkin_queue set guest_name = null where guest_name is not null and joined_at < now() - interval '24 hours'`);
-  const L = (await db().query<{ id: string; uid: string | null; b: string; esp: boolean }>(
+  const L = (await db().query<{ id: string; uid: string | null; b: string; avisa: boolean }>(
     `update walkin_queue q set status = 'closed', ended_at = now()
-       from (select w.id, w.status = 'waiting' as esp from walkin_queue w join cities c on c.id = w.city_id
-              where w.status in ${VIVA} and not negocio_abierto(w.business_id, now() at time zone c.timezone)
-                and (w.status = 'waiting' or not negocio_abierto(w.business_id, (now() - interval '30 minutes') at time zone c.timezone))
+       from (select w.id, coalesce(cuenta_estado(u.status, u.status_until) in ('active', 'muted'), false) as avisa
+               from walkin_queue w join cities c on c.id = w.city_id join businesses b on b.id = w.business_id left join users u on u.id = w.user_id
+              where w.status in ${VIVA} and (b.status <> 'active' or w.joined_at < now() - make_interval(hours => $1::int) or cuenta_estado(u.status, u.status_until) not in ('active', 'muted')
+                 or (not negocio_abierto(w.business_id, now() at time zone c.timezone)
+                     and (w.status = 'waiting' or not negocio_abierto(w.business_id, (now() - interval '30 minutes') at time zone c.timezone))))
               order by w.id limit 200 for update of w skip locked) x
-      where q.id = x.id and q.status in ${VIVA} returning q.id::text, q.user_id::text as uid, q.business_id as b, x.esp`)).rows;
+      where q.id = x.id and q.status in ${VIVA} returning q.id::text, q.user_id::text as uid, q.business_id as b, x.avisa`, [FILA_HORAS])).rows;
   const U = await import("./barrido-uno"), B = new U.Fallos("filaHoy");
-  await B.cada(L.filter((x) => x.uid && x.esp), (x) => x.id, async (x) => { await avisarFila(x.uid!, x.b, x.id, "fila_cerro"); });
+  await B.cada(L.filter((x) => x.uid && x.avisa), (x) => x.id, async (x) => { await avisarFila(x.uid!, x.b, x.id, "fila_cerro"); });
   B.fin();
   return L.length;
 }

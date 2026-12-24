@@ -57,8 +57,8 @@ create trigger walkin_queue_antes before update or delete on walkin_queue for ea
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, title, body) values
   ('fila_lista', 'crit', null, true, 'sin_push', true, false, 'cliente', null, '{"es":"Tu mesa está lista","en":"Your table is ready"}', '{"es":"Tu mesa en {negocio} está lista. Te la guardan {min} minutos: di si vas.","en":"Your table at {negocio} is ready. They hold it for {min} minutes: tell them if you are coming."}'),
-  ('fila_fuera', 'tx', 'cit', false, 'nunca', true, false, 'cliente', null, '{"es":"Saliste de la fila","en":"You are off the list"}', '{"es":"{negocio} te quitó de la fila de hoy. Si todavía quieres mesa, llama al restaurante o anótate otra vez.","en":"{negocio} took you off today''s list. If you still want a table, call the restaurant or join again."}'),
-  ('fila_cerro', 'tx', 'cit', false, 'nunca', true, false, 'cliente', null, '{"es":"La fila de hoy cerró","en":"Today''s list closed"}', '{"es":"{negocio} cerró por hoy y la fila terminó. Puedes reservar mesa para otro día.","en":"{negocio} closed for today and the list ended. You can book a table for another day."}')
+  ('fila_fuera', 'crit', null, false, 'nunca', true, false, 'cliente', null, '{"es":"Saliste de la fila","en":"You are off the list"}', '{"es":"{negocio} te quitó de la fila de hoy. Si todavía quieres mesa, llama al restaurante o anótate otra vez.","en":"{negocio} took you off today''s list. If you still want a table, call the restaurant or join again."}'),
+  ('fila_cerro', 'crit', null, false, 'nunca', true, false, 'cliente', null, '{"es":"La fila de hoy cerró","en":"Today''s list closed"}', '{"es":"{negocio} cerró por hoy y la fila terminó. Puedes reservar mesa para otro día.","en":"{negocio} closed for today and the list ended. You can book a table for another day."}')
 on conflict (key) do nothing;
 update notif_templates set sms_enlace = true where key = 'fila_lista' and not sms_enlace;
 select tolatino_privilegios();

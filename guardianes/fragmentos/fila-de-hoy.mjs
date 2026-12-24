@@ -22,7 +22,7 @@ export function filaDeHoy({ existsSync, falla, sinComent }) {
   if (!/anotarme\(u\.id, /.test(ac) || !/contestarFila\(u\.id, /.test(ac) || (ac.match(/await mismoOrigen\(\)/g) ?? []).length !== 2) no(AC, "la persona es la de la sesión");
 
   // (b)
-  if (!/const f = !conGente \? \[\] : /.test(pan) || !/filaPanel\(d\.id, ord\)/.test(sinComent(PG))) no(L, "quien solo lleva los ajustes no lee quién está en la fila");
+  if (!/const f = !conGente \? \[\] : /.test(pan) || !/filaPanel\(d\.id, ord && !acc\.soloVer\)/.test(sinComent(PG))) no(L, "quien solo lleva los ajustes no lee quién está en la fila");
   if (!/where q\.business_id = \$1 and/.test(pan) || /phone|email|q\.user_id::text|q\.user_id as/.test(pan) || !/left\(u\.last_name, 1\)/.test(pan)) no(L, "de cada persona sale el nombre y la inicial, solo en su negocio");
   if ((paso.match(/where id = \$1::bigint and business_id = \$2 and status/g) ?? []).length !== 3) no(L, "cada paso es sobre la fila de ESE negocio y su estado");
   for (const [f, parte] of [["filaPaso", "ord"], ["filaPuerta", "ord"], ["filaPausa", "ord"], ["filaAjustes", "cat"]]) if (!new RegExp(`const a = await entrar\\(id, "${parte}"\\);\\s*if \\(!a\\) return SIN_ACCESO;`).test(de(ap, f)) || !/auditar\(c, a, /.test(de(ap, f))) no(AP, `${f}: el permiso «${parte}» y la auditoría`);
@@ -39,7 +39,10 @@ export function filaDeHoy({ existsSync, falla, sinComent }) {
   if (!/create unique index[^;]*walkin_queue[^;]*\(user_id\)[^;]*where/.test(readFileSync(Q, "utf8"))) no(Q, "una fila viva por persona también en la base");
   if (!/insert into walkin_queue \(city_id, business_id, guest_name, party_size, added_by\) values/.test(pue) || !/if \(\/\\d\{5,\}\/\.test\(n\.replace\(/.test(pue)) no(L, "en la puerta se pide solo el nombre: un teléfono no entra");
 
+  if (!/if \(!l\.abierto\) return no\(/.test(pue)) no(L, "en la puerta también se anota solo con el local abierto");
+  if (!/cuenta_estado\(u\.status, u\.status_until\) not in \('active', 'muted'\)/.test(bar) || !/b\.status <> 'active'/.test(bar)) no(L, "una cuenta o un local que ya no está activo sale de la fila");
+
   // (e)
   const ad = sinComent(AD), x = [...ad.matchAll(/\(select ([^()]*(?:\([^()]*\))?[^()]*) from walkin_queue/g)];
-  if (x.length !== 2 || x.some((y) => !/^count\(\*\)/.test(y[1]))) no(AD, "el equipo ve cuántos hay en la fila, no quiénes");
+  if (x.length !== 4 || x.some((y) => !/^count\(\*\)/.test(y[1]))) no(AD, "el equipo ve cuántos hay en la fila, no quiénes");
 }

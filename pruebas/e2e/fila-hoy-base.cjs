@@ -68,10 +68,19 @@ const avisos = (tpl) => A.avisados.filter((z) => z[2] === tpl).length;
     console.log(' · tope del día y cierre');
     for (let k = 0; k < 3; k++) { ok((await F.anotarme(b, B, 2)).ok, `se vuelve a anotar (${k + 2} de 4)`); await F.contestarFila(b, (await F.filaPublica(B, b)).mia.id, 'salir'); }
     const q = await F.anotarme(b, B, 2); ok(!q.ok && /varias veces hoy/.test(q.msg.es), 'la quinta vez en el día no entra');
+    // Quien ya no está activo sale solo, y a esa cuenta no se le escribe; un local que ya no está activo no llama a nadie y su fila termina; en uno de 24 horas nadie se queda dos días.
+    const n9 = avisos('fila_cerro'), pon = async (u, h = 0) => (await q1(`insert into walkin_queue (city_id, business_id, user_id, party_size, joined_at) select city_id, id, $2::uuid, 2, now() - make_interval(hours => $3::int) from businesses where id = $1 returning id::text as id`, [B, u, h])).id;
+    const is = await pon(c); await db.query(`update users set status = 'suspended', status_reason = 'prueba' where id = $1::uuid`, [c]); await F.barrerFila();
+    ok(await st(is) === 'closed' && avisos('fila_cerro') === n9, 'cuenta suspendida: sale de la fila, sin aviso'); await db.query(`update users set status = 'active', status_reason = null where id = $1::uuid`, [c]);
+    const iv = await pon(c, 13); await F.barrerFila(); ok(await st(iv) === 'closed' && avisos('fila_cerro') === n9 + 1, 'más de 12 horas esperando: la fila termina');
+    const ix = await pon(c); await db.query(`update businesses set status = 'suspended' where id = $1`, [B]); ok(!(await F.pasoFila(B, ix, 'lista')).ok, 'local suspendido: no llama a nadie'); await F.barrerFila();
+    ok(await st(ix) === 'closed', 'y su fila termina'); await db.query(`update businesses set status = 'active' where id = $1`, [B]);
+    const il = await pon(c); await F.pasoFila(B, il, 'lista');
+    ok((await F.filaPanel(B, false)).hay === 1, 'sin ver a la gente se sabe cuántos hay');
     ok((await F.anotarme(a, B, 2)).ok, 'alguien espera cuando el local cierra'); const ie = (await F.filaPublica(B, a)).mia.id, nc = avisos('fila_cerro');
     await F.barrerFila(); ok(await st(ie) === 'waiting', 'abierto: el barrido no toca a nadie');
-    await horario(B, false); await F.barrerFila(); await F.barrerFila();
-    ok(await st(ie) === 'closed' && await st(ip) === 'closed' && avisos('fila_cerro') === nc + 1, 'cerró: la fila termina y se le dice una vez');
+    await horario(B, false); ok(!(await F.anotarEnPuerta(B, 'Tarde', 2, jefe)).ok, 'cerrado: tampoco se anota en la puerta'); await F.barrerFila(); await F.barrerFila();
+    ok(await st(ie) === 'closed' && await st(ip) === 'closed' && await st(il) === 'closed' && avisos('fila_cerro') === nc + 2, 'cerró: la fila termina y se le dice una vez a cada quien, también al que ya se había llamado');
     ok((await q1(`select guest_name as g from walkin_queue where id = $1::bigint`, [ip])).g === 'Doña Rosa', 'el nombre de la puerta sigue el mismo día');
     await db.query(`insert into walkin_queue (city_id, business_id, guest_name, party_size, joined_at, status, ended_at) select city_id, id, 'Ayer', 2, now() - interval '25 hours', 'seated', now() from businesses where id = $1`, [B]);
     await F.barrerFila(); ok(await n1(`select count(*)::int as n from walkin_queue where business_id = $1 and guest_name = 'Ayer'`, [B]) === 0, 'a las 24 horas el nombre se borra');

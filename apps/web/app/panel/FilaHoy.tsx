@@ -16,7 +16,7 @@ function fila(c: Ctx, x: EnFila, i: number): Fila {
   const { E2 } = c, tarde = x.st !== "waiting" && x.quedan != null && x.quedan <= 0;
   const quitar = { l: E2("Quitar", "Remove"), v: "ghost", icon: null, off: c.pending, onClick: () => dar(c, x, "quitar") };
   return {
-    icon: x.app ? "phone" : "door", t: `${i + 1}. ${x.quien} · ${P(E2, x.p)}`, chev: false, bd: x.st === "coming" ? "1.5px solid var(--tl-ink)" : undefined,
+    icon: x.app ? "phone" : "users", t: `${i + 1}. ${x.quien} · ${P(E2, x.p)}`, chev: false, bd: x.st === "coming" ? "1.5px solid var(--tl-ink)" : undefined,
     s: x.st === "waiting" ? E2(`Espera hace ${x.mins} min`, `Waiting for ${x.mins} min`) : x.st === "coming" ? E2("Dijo que va: espéralo en la entrada", "They are coming: expect them at the door")
       : tarde ? E2("Pasaron los 10 minutos y no ha contestado", "The 10 minutes passed with no reply") : x.app ? E2(`Le guardas la mesa ${x.quedan} min más`, `You hold the table for ${x.quedan} more min`) : E2("Lo llamaste a su mesa", "You called them to their table"),
     tag: x.st === "waiting" ? null : x.st === "coming" ? E2("VA PARA ALLÁ", "ON THE WAY") : tarde ? E2("NO CONTESTA", "NO REPLY") : E2("AVISADO", "TOLD"), tone: x.st === "coming" ? "signal" : tarde ? "danger" : "action",
@@ -27,13 +27,14 @@ function fila(c: Ctx, x: EnFila, i: number): Fila {
 /* Hoy: la lista viva. Sale con la fila encendida, o si queda alguien en ella. */
 export function filaHoyBloques(c: Ctx): (Bloque | null)[] {
   const { E2 } = c, F = c.rsv?.fila;
-  if (!F || !((F.on && F.pro && !F.off) || F.filas.length)) return [];
+  if (!F || !((F.on && F.pro && !F.off) || F.hay)) return [];
   const u = c.ui.filaN as { n: string; p: number } | null | undefined, puede = F.on && F.pro && !F.off;
-  const out: (Bloque | null)[] = [{ type: "group", k: `${E2("FILA DE HOY", "TODAY’S LIST")}${F.filas.length ? ` · ${F.filas.length}` : ""}` }];
+  const out: (Bloque | null)[] = [{ type: "group", k: `${E2("FILA DE HOY", "TODAY’S LIST")}${F.hay ? ` · ${F.hay}` : ""}` }];
+  if (F.hay && !F.filas.length) return [...out, { type: "note", tone: "info", icon: "users", t: E2("Quién está en la fila lo ve solo el negocio.", "Only the business sees who is on the list.") }];
   if (puede && F.pausa) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("En pausa: nadie se puede anotar desde la app. Tú sí puedes anotar en la puerta.", "Paused: nobody can join from the app. You can still add people at the door."), cta: E2("Reanudar", "Resume"), onCta: () => c.run(() => filaPausa(c.d.id, false), E2("La fila recibe gente otra vez.", "The list is taking names again.")) });
   out.push(F.filas.length ? { type: "rows", items: F.filas.map((x, i) => fila(c, x, i)) }
     : { type: "empty", icon: "users", t: E2("Nadie en la fila", "Nobody on the list"), s: F.abierto ? E2("Quien quiera mesa ahora se anota desde tu página. También puedes anotar a quien llega.", "People who want a table now join from your page. You can also add walk-ins.") : E2("La fila abre cuando abras.", "The list opens when you open.") });
-  if (!puede) return out;
+  if (!puede || !F.abierto) return out;
   if (u) out.push(
     { type: "field", k: E2("NOMBRE", "NAME"), val: u.n, max: 40, ph: E2("Ej. Rosa", "E.g. Rosa"), onChange: (v: string) => c.setUi({ filaN: { ...u, n: v.slice(0, 40) } }), help: E2("Solo el nombre, sin teléfono. Se borra a las 24 horas.", "Just the name, no phone number. It is deleted after 24 hours.") },
     { type: "step", t: E2("Cuántos son", "How many"), v: String(u.p), onM: () => c.setUi({ filaN: { ...u, p: Math.max(1, u.p - 1) } }), onP: () => c.setUi({ filaN: { ...u, p: Math.min(20, u.p + 1) } }) },

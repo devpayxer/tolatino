@@ -18633,6 +18633,7 @@
   {"id":"NEG-PANEL-FILA-HOY.e2-c68a5b412aaa","es":"La fila abre cuando abras.","en":"The list opens when you open.","max_len":50,"locked":false,"n":1,"donde":["app/panel/FilaHoy.tsx"]},
   {"id":"NEG-PANEL-FILA-HOY.e2-c9af0174f0b4","es":"Quien quiera mesa ahora se anota desde tu página. También puedes anotar a quien llega.","en":"People who want a table now join from your page. You can also add walk-ins.","max_len":130,"locked":false,"n":1,"donde":["app/panel/FilaHoy.tsx"]},
   {"id":"NEG-PANEL-FILA-HOY.e2-e11fcef86559","es":"VA PARA ALLÁ","en":"ON THE WAY","max_len":40,"locked":false,"n":1,"donde":["app/panel/FilaHoy.tsx"]},
+  {"id":"NEG-PANEL-FILA-HOY.e2-f146634eaed4","es":"Quién está en la fila lo ve solo el negocio.","en":"Only the business sees who is on the list.","max_len":70,"locked":false,"n":1,"donde":["app/panel/FilaHoy.tsx"]},
   {"id":"NEG-PANEL-FILA-HOY.e2-f2de69f400a4","es":"Guardado · la espera ya sale así.","en":"Saved · the wait shows like this now.","max_len":60,"locked":false,"n":1,"donde":["app/panel/FilaHoy.tsx"]},
   {"id":"NEG-PANEL-FILA-HOY.e2-f9b1c4b35413","es":"Fila para quien quiere mesa ahora","en":"List for people who want a table now","max_len":60,"locked":false,"n":1,"donde":["app/panel/FilaHoy.tsx"]},
   {"id":"NEG-PANEL-INMUEBLES.e2-0118b94b3752","es":"0 si no cobras. Si cobras (hasta $100), entra en «Para mudarte».","en":"0 if you don’t charge. If you do (up to $100), it goes into “To move in”.","max_len":110,"locked":false,"n":1,"donde":["app/panel/Inmuebles.tsx"]},
