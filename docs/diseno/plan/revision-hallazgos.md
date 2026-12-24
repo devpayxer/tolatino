@@ -1427,3 +1427,23 @@ Va para la subida 7; en el sandbox todavía no está.
 - **Con sus pruebas, enteras:** `mer0-dinero`, `mer0b-servidor`, `renta-devuelve` y `devolver-con-disputa`.
 
 **No mirado en pantalla:** la cola de Ayuda con dos cobros (se mira en el commit unido a citas y Belleza, donde ese trozo cambia), los días tarde de una renta, la cuota ya pagada de un apartado, los minutos de más y la foto de «no había nadie».
+
+## Ayuda con dos cobros, sobre `51fc6a69e` (24 dic, copia local limpia)
+
+Unión de Mercados y rentas con citas y Belleza; va para la subida 7. Colas › Ayuda, con operaciones armadas en la base: un cobro de $30 y otro de $8. Los pedidos de comida solo tienen un cobro en la app; el segundo se puso para probar.
+
+- **No sale dinero de más.** 138 carreras con cuatro o cinco envíos a la vez (Colas, Soporte y Transacciones) en pedido, mercado y cita, y 72 con dos personas en el mismo caso: ningún cobro pasó de lo cobrado, y lo anotado cuadró con la pasarela.
+- **La cifra que ofrece la ficha se acepta** en los tres; en mercado y citas, también con uno de los cobros en disputa. Si hay otra devolución en camino, pide esperar. En pantalla: mercado, $30 «de un cobro; otros $8, desde Transacciones» (teléfono ES y computadora EN); cita, $38 y se aceptaron $35 repartidos (computadora EN).
+
+### MER-60 · Mercado: al escribir de más, dice «hasta $8» cuando se pueden $30 · se nota (nuevo)
+
+Ficha: «Hasta $30.00». Se escribe $35 y contesta «Puedes devolver hasta $8». Con el de $8 en disputa contesta que no se devuelve nada, y sí salen los $30. No sale dinero equivocado. Repetido en teléfono ES y computadora EN. Código: `app/admin/acciones-colas.ts`, el `order by` que elige el cobro cae en el más nuevo si ninguno alcanza; debería caer en el que más tiene.
+
+### MER-61 · Dos personas del equipo deciden a la vez: dice «Stripe no pudo con el resto» y sí salió todo · menor (nuevo)
+
+«Se devolvieron $38.00 de $38.00; Stripe no pudo con el resto». En una cita de dos cobros les puede salir a las dos y el caso queda abierto; repetir el mismo monto lo cierra sin devolver otra vez. Código: `lib/cobros.ts`, `ejecutarDevolucionPago` contesta que Stripe la rechazó cuando otra persona la terminó entre medias.
+
+### MER-62 · Pedido de comida con algo ya devuelto por el caso: ofrece el resto y no lo acepta · menor (nuevo)
+
+Con $5 ya devueltos por ese caso, la ficha ofrece lo que queda y al mandarlo contesta que se resuelva con $5. Mercado y citas ya lo dicen antes; falta igualar el pedido (`lib/admin-colas.ts`, `ya`).
+

@@ -2656,4 +2656,6 @@ Los dio el dueño al entregar `d2041b088`; ninguno frena y esta revisión no los
 - [ ] **→ 9b** · Transacciones, panel, DoorDash y tramos: si la primera devolución sigue en camino y se manda otro monto con la misma hoja, dice «ya se devolvieron $X» antes de tiempo · menor.
 - [ ] **→ 9b** · DoorDash: dos envíos cruzados de la misma hoja con montos distintos pueden contestar «no se devolvió nada» aunque el primero sí va · menor.
 - [ ] **→ 9b** · Devoluciones: si se repite el mismo monto tras un rechazo y se pierde la respuesta buena, al reabrir la hoja no sale «lo último sí quedó hecho» · menor.
+- [ ] **→ 9b** · MER-61 · Colas › Ayuda: si dos del equipo deciden a la vez, dice «Stripe no pudo con el resto» aunque salió todo; en una cita de dos cobros el caso puede quedar abierto · menor.
+- [ ] **→ 9b** · MER-62 · Colas › Ayuda: en un pedido de comida con algo ya devuelto por el caso, ofrece el resto y no lo acepta · menor.
 - [ ] **→ 9b** · Seguridad · S-124.
