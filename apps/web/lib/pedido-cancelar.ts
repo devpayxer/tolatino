@@ -182,7 +182,8 @@ async function devolverComida(o: Op, q: Quien, motivo: string): Promise<DevCance
   if (o.encargo && y.st === "held") return (await import("./encargos")).devolverEncargo(o.id, idDe(q));
   return devolverAlCancelar({ id: o.id, pay: y.st, pid: y.pid, amount: y.amt, refunded: y.ref }, { actorId: idDe(q), motivo, idem: `pcx-${o.id}`, por: esTarde(q) ? "policy" : POR[q.k] });
 }
-async function avisar(o: Op, numero: string, q: Quien, m: Bi, L: DevCancelar[]) {
+async function avisar(o: Op, numero: string, q: Quien, m: Bi, L0: DevCancelar[]) {
+  const L = await (await import("./devuelto-total")).conLoYaDevuelto(o.id, L0).catch(() => L0); // el aviso dice el mismo total que su página
   const A = await import("./avisos");
   if (esTarde(q) || q.k === "equipo" || o.merc) {
     await (esTarde(q) ? avisarTarde(A, o, numero, q, m, L[0]!) : avisarA1(A, o, numero, q, m, L));

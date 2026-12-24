@@ -384,6 +384,6 @@ async function dineroCancelado(op: string, llave: "pcx" | "ccx" /* mayoreo: la d
   const L: Array<import("./devolucion-cancelar").DevCancelar> = !p || p.st === "failed" ? [] : p.st === "held" ? [{ e: "retenida", monto: p.held }] : p.st === "released" ? [{ e: "liberada", monto: p.held }]
     : [(await devDeLaLlave(p.id, `${llave}-${op}`)) ?? (p.falta > 0 ? { e: "en_camino", monto: p.falta } : { e: "hecha", monto: p.dev })];
   if (!L.length) return { cliente: { es: "No se te cobró nada.", en: "You were not charged." }, negocio: { es: "Pagaba en efectivo o en el local: no había dinero que devolver.", en: "They were paying cash or at the store: there was no money to refund." } };
-  const c = D.dineroAlCancelarVarios(L), n = D.dineroAlCancelarVarios(L, "negocio");
+  const c = D.dineroAlCancelarVarios(await (await import("./devuelto-total")).conLoYaDevuelto(op, L)), n = D.dineroAlCancelarVarios(L, "negocio");
   return { cliente: { es: c.es.trim(), en: c.en.trim() }, negocio: { es: n.es.trim(), en: n.en.trim() } };
 }
