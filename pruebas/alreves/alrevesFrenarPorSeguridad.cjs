@@ -43,7 +43,7 @@ const casos = [
   ['apps/web/lib/ayuda-estafa.ts', '  const queda = await quitarRevision(c, helpId, { ...h, kind: h.kind, ref: h.ref });', '  const queda = await quitarRevision(c, helpId, { ...h, kind: h.kind, ref: h.ref }); if (queda) return null;', 'levantar una revisión sin rastro'],
   [CO, 'if (frenado) await', 'if (false) await', 'desde Colas no se cancela'],
   [FN, 'select ${SIN_RECIBIR} and ${FRENADO} as ok', 'select ${SIN_RECIBIR} as ok', 'no se vuelve a mirar si el negocio sigue frenado'],
-  [FN, 'p.disputa || p.falta <= 0', 'p.falta <= 0', 'se devuelve lo que está en disputa'],
+  [FN, 'p.disputa || p.falta <= 0) continue;', 'p.falta <= 0) continue;', 'se devuelve lo que está en disputa'],
   [FN, 'idem: llave(p.id)', 'idem: `${Date.now()}`', 'una devolución repetida con otra llave'],
   [FN, 'if (await sinMasIntentos(p.id)) continue;', '', 'una que falla se pide cada minuto'],
   [FN, 'if (q === false && x.vueltas < VUELTAS_AVISO) throw new Error("el aviso no quedó");', '', 'se da por terminada sin avisar'],
