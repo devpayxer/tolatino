@@ -1093,7 +1093,7 @@ El detalle de cada categoría está en su informe. Aquí solo va si pasa su cier
 |---|---|---|---|---|---|
 | Comida | No | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida» |
 | Belleza | No | BEL-1 a BEL-7 | 21 | 15 | `revision-belleza.md`, `claude/carril-ninos-deporte` a335716bd |
-| Autos | No | AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61 y 62 (43 y 60, arregladas sin servir) | 39 | 35 | `revision-autos.md`, `claude/carril-transporte` 1d2f88b70 |
+| Autos | No | AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88 (43 y 60, arregladas sin servir) | 39 | 35 | `revision-autos.md`, `claude/carril-transporte` d14a3c373 |
 | Hogar | No | HGR-3 y siete que van en privado | 26 | 17 | `revision-hogar.md`, `claude/carril-iglesias-noche` 950b19de6 |
 
 **Belleza, revisada sobre `595a70022`** (`claude/carril-servicios`), no sobre `f0e929c0c`. No se probó: la cola de licencias de Belleza, encender la categoría desde el Super Admin, el alta de una silla rentada desde cero, el tope de 10 citas de Free en pantalla, el archivo del calendario, aparatos reales y cambiar de idioma a mitad de una reserva.
