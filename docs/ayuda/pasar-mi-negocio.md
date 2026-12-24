@@ -46,6 +46,7 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 - **¿Cómo sé si ese teléfono tiene cuenta?** No te lo decimos, por privacidad. Le llega el SMS igual y puede crear su cuenta desde el enlace.
 - **¿Puedo pasarlo a otra cuenta mía?** No. Tiene que ser otra persona.
 - **¿Se pierden las reseñas o los pedidos?** No. Todo se queda con el negocio.
+- **¿Qué ve el nuevo dueño de lo de antes?** Las ventas y los clientes, para atender garantías y reclamos. No ve lo que cobraste ni lo que llegó a tu banco.
 - **¿Puedo seguir trabajando ahí?** Sí. El nuevo dueño puede invitarte a su equipo.
 - **¿Puedo arrepentirme después de que se apruebe?** Ya no puedes cancelarlo. La otra persona tendría que pasártelo de vuelta.
 
@@ -93,5 +94,6 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 - **How do I know if that phone has an account?** We don't tell you, for privacy. They get the text either way and can create their account from the link.
 - **Can I hand it to another account of mine?** No. It has to be another person.
 - **Are reviews or orders lost?** No. Everything stays with the business.
+- **What does the new owner see from before?** Past sales and customers, to handle warranties and claims. They don't see what you were paid or what went to your bank.
 - **Can I keep working there?** Yes. The new owner can invite you to the team.
 - **Can I change my mind after it is approved?** You can no longer cancel it. The other person would have to hand it back to you.

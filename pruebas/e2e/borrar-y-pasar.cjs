@@ -95,7 +95,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     console.log('3 · Pasar el negocio');
     const da = await nueva(M, T.da), URL_P = `${B}/cuenta/ajustes/negocio/${NEG}/pasar`;
     const pide = async (p, tel, neg = NEG) => {
-      await p.goto(`${B}/cuenta/ajustes/negocio/${neg}/pasar`); await contiene(p, '¿A quién se lo pasas?');
+      await p.goto(`${B}/cuenta/ajustes/negocio/${neg}/pasar`); await contiene(p, '¿A quién se lo pasas?'); ok((await texto(p)).includes('Qué verá el nuevo dueño') && (await texto(p)).includes('No verá lo que cobraste'), 'quien lo pasa lee antes qué verá el nuevo dueño'); await foto(p, 'pasar-antes-390');
       await (await vis(p.getByPlaceholder('(570) 555-0100'))).fill(tel); sql('delete from otp_codes'); await clic(boton(p, 'Mandarme el código'));
       await p.getByText(/Sandbox: el código es \d{6}/).first().waitFor();
       const c = (await texto(p)).match(/el código es (\d{6})/)[1];
@@ -131,6 +131,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     await re.context().addCookies([{ name: 'tl_lang', value: 'es', url: B }]); await re.goto(`${B}/traspaso/${k}`);
     ok(await contiene(re, `quiere pasarte ${NOMBRE}`), 'y en español'); await foto(re, 'recibir-es-1360'); await sinDesborde(re, 'recibir');
     const antes = await texto(re);
+    ok(antes.includes('Ventas y clientes de antes') && antes.includes('lo que llegó a su banco, no'), 'quien recibe lee qué ve de antes y qué no');
     ok(/Entran al panel 1 persona/.test(antes) && /Escanean en la puerta 1 persona/.test(antes) && !antes.includes(PANEL) && !antes.includes(PUERTA), 'antes de aceptar: cuántos entran, sin sus nombres');
     const crudo = await (await re.request.get(`${B}/traspaso/${k}`)).text();
     ok(!crudo.includes(PANEL) && !crudo.includes(PUERTA), 'ni en lo que manda el servidor');

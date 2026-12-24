@@ -72,6 +72,7 @@ export function Pasar({ es, yo, tel, pruebas, equipo, e, error }: { es: boolean;
   };
   if (!enviado) {
     B.push({ type: "note", tone: "info", ic: "shield", t: E2("Cómo funciona", "How it works"), s: E2("La otra persona lo acepta con su teléfono y el equipo de To'Latino lo aprueba. Hasta entonces el negocio sigue siendo tuyo. Después sales de su panel y tu tarjeta deja de pagar.", "The other person accepts it with their phone and the To'Latino team approves it. Until then the business is still yours. After that you leave its dashboard and your card stops paying.") });
+    B.push({ type: "note", tone: "info", ic: "users", t: E2("Qué verá el nuevo dueño", "What the new owner will see"), s: E2("Las ventas y los clientes de antes, para atender garantías y reclamos. No verá lo que cobraste ni lo que llegó a tu banco.", "Past sales and customers, to handle warranties and claims. They won’t see what you were paid or what went to your bank.") });
     B.push({ type: "sec", t: E2("¿A quién se lo pasas?", "Who are you handing it to?"), fs: "14px" });
     if (equipo.length) B.push({ type: "rows", rows: [
       ...equipo.map((m) => ({ key: m.id, ph: null, ini: m.nombre.slice(0, 1).toUpperCase(), t: m.nombre, s: ((es ? m.rol?.es : m.rol?.en || m.rol?.es) || E2("De tu equipo", "On your team")).toUpperCase(), tag: quien === m.id ? [E2("ELEGIDA", "CHOSEN"), "signal"] as [string, string] : null, on: () => setQuien(m.id) })),
