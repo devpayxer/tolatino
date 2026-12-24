@@ -68,7 +68,8 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     const pedir = (ls, o = {}) => M.crearPedidoMayoreo(o.u ?? U, { negocio: o.b ?? B, clave: o.clave ?? crypto.randomUUID(), lineas: ls, modo: o.modo ?? 'pickup', fecha: o.fecha ?? DIA, hora: o.hora ?? HORAS[nH++ % HORAS.length], pago: o.local ? { tipo: 'local', forma: o.local } : { tipo: 'tarjeta', pm: 'pm_prd3_visa' },
       direccion: o.dir ?? null, regla: 'regla' in o ? o.regla : cat.cargos.regla, total: o.total ?? cuenta(ls, o).total, ordenCompra: o.oc, nota: o.nota }, 'pruebas');
     const cola = (n, visto) => ({ item: COLA, q: n, visto: visto ?? (n >= 10 ? 1600 : n >= 5 ? 1700 : 1800) });
-    // Contesta lo que quede esperando, para no llegar al tope de 3 por persona.
+    // Los topes por persona (0720) son los de todas las categorías y los prueba tope-persona: aquí se contesta lo que quede esperando y, al empezar cada sección, lo ya enviado pasa a ser de ayer.
+    const ayer = () => q(`update operations set sent_at = sent_at - interval '25 hours' where business_id = $1 and sent_at > now() - interval '24 hours'`, [B]);
     const cerrar = async (num) => { await M.pasoMayoreo(B, num, 'rechazar', DUENA); };
 
     console.log('1 y 2 · Precio, escalón y total salen de la base');
@@ -203,6 +204,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     ok((await M.cancelarMayoreoNegocio(B, A1, 'otro', DUENA)).ok && (await pago(a1.id)).dev === nuevo, 'un segundo toque no devuelve otra vez');
 
     console.log('DF · El cargo de servicio baja con las cajas, y nunca sube');
+    await ayer();
     const PANC = await item('Pan en caja prd3', { cents: 500 }); await caja(PANC); cat.productos.push((await M.catalogoMayoreo(B, U)).productos.find((p) => p.id === PANC));
     const TXA = cargarApp('apps/web/lib/admin-tx.ts', S), enTx = async (n) => (await TXA.listaTx({ id: DUENA, cities: [], ciudadesRol: [], puede: () => true }, { tab: 'may', st: [], q: n, pag: 1 })).filas[0];
     // Pide n1 colas y n2 panes; hay h1 y h2. El cargo es el menor entre el que vio y el de lo que queda; todo cuadra.
@@ -222,6 +224,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     await q(`update item_mayoreo set enabled = false where item_id = $1::bigint`, [PANC]);
 
     console.log('M3 · Cancelar lo aceptado');
+    await ayer();
     r = await pedir([cola(10)]); const A4 = r.numero, a4 = await op(A4);
     ok((await M.pasoMayoreo(B, A4, 'aceptar', DUENA)).cobro === 'cobrado' && (await pago(a4.id)).st === 'captured' && ultimo('may_ok', A4)?.dia?.es, 'aceptar cobra todo y avisa con el día');
     const q4 = await quedan(COLA); r = await M.cancelarMayoreo(U, A4);
@@ -240,6 +243,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     ok((await pago(a7.id)).st === 'captured', 'el barrido de los encargos lo cobra después');
 
     console.log('9 · Pagar en el local');
+    await ayer();
     r = await pedir([cola(10)], { local: 'efectivo' }); const L1 = r.numero, lo = await op(L1);
     ok(r.ok && !(await pago(lo.id)) && lo.total === cuenta([cola(10)], { local: true }).total && lo.est === lo.total, 'sin retención, sin cargo de servicio y sin comisión');
     await M.pasoMayoreo(B, L1, 'aceptar', DUENA); await M.pasoMayoreo(B, L1, 'listo', DUENA); r = await M.pasoMayoreo(B, L1, 'entregado', DUENA);
@@ -250,6 +254,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     ok(!(await pedir([cola(10)], { local: 'tarjeta' })).ok, 'una forma que el mayorista no recibe: no');
 
     console.log('18 y M6 · La entrega la hace el mayorista');
+    await ayer();
     r = await pedir([cola(10)], { modo: 'delivery', dir: NJ, envio: 1500 });
     ok(!r.ok && r.msg.es.includes('otro estado'), 'una dirección en otro estado: solo recoger');
     r = await pedir([cola(10)], { modo: 'delivery', dir: PA, envio: 1500 }); const E1 = r.numero, e1 = await op(E1);
@@ -274,6 +279,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     ok(todo.filter((x) => x.ok).length === 1 && pE.dev === pE.monto && P.devueltas.filter((x) => x.llave.startsWith(`mfal-${lE}`)).length === 1 && vT.total === 0 && vT.envio === 0 && (await debe(E1)) === 0 && (await enLista(E1)).total === 0 && (await M.facturaMayoreo(E1, { userId: U })).total === 0, `entregado y faltó todo: vuelve lo cobrado una sola vez, con el envío y los cargos (${(pE.dev / 100).toFixed(2)}), y no debe nada`);
 
     console.log('16 y 17 · Los datos de quien compra');
+    await ayer();
     await q(`update mayoreo_settings set solo_negocios = true where business_id = $1`, [B]);
     ok((await pedir([cola(10)])).comprador === true, '«Solo negocios»: sin los datos del suyo, el servidor no lo toma');
     const datos = { nombre: 'Bodega La Esquina', giro: 'bodega', telefono: '(570) 555-0142', calle: '10 Alter St', ciudad: 'Hazleton', estado: 'pa', zip: '18201' };
@@ -296,6 +302,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     await q(`update mayoreo_settings set solo_negocios = false where business_id = $1`, [B]);
 
     console.log('27 y M5 · Lo que no va al por mayor');
+    await ayer();
     const RON = await item('Ron prd3', { restringido: 'alcohol' }), TAB = await item('Tabaco prd3', { restringido: 'tabaco' }), PESO = await item('Carne prd3', { kind: 'peso' }), DEL_DIA = await item('Pan del día prd3', { stock: 'day' }), AJENO = await item('Ajeno prd3', { negocio: TIENDA });
     ok((await no(caja(RON), 'mayoreo_restringido')) && (await no(caja(TAB), 'mayoreo_restringido')) && (await no(caja(PESO), 'mayoreo_peso')) && (await no(caja(DEL_DIA), 'mayoreo_dia')) && (await no(caja(AJENO), 'mayoreo_negocio')), 'alcohol, tabaco, por peso, «cantidad por día» o un negocio que no es mayorista: la base no deja');
     const T = await item('Se vuelve tabaco prd3'); await caja(T); await q(`update items set restricted = 'tabaco' where id = $1::bigint`, [T]);
@@ -307,10 +314,11 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     await cerrar(Z);
 
     console.log('Cada clase con su tope, sus palabras y la purga');
-    const U3 = await persona('Tope'), tres = []; for (let i = 0; i < 3; i++) tres.push((await pedir([cola(10)], { u: U3 })).numero);
-    const cuarto = await pedir([cola(10)], { u: U3 }), normal = await MER.crearPedidoMercado(U3, { negocio: B, clave: crypto.randomUUID(), lineas: [{ item: SUELTO, q: 2 }], modo: 'pickup', sub: 'call', dia: 'man', hora: '10:00', pago: { tipo: 'local' }, regla: null }, 'pruebas');
-    ok(tres.every(Boolean) && !cuarto.ok && cuarto.msg.es.includes('3 pedidos') && normal.ok, 'tres al por mayor en espera no quitan el sitio de un pedido normal, y el cuarto al por mayor no entra');
-    await MER.cancelarMercado(U3, normal.numero); for (const n of tres) await cerrar(n);
+    await ayer();
+    const U3 = await persona('Tope'), cuatro = []; for (let i = 0; i < 4; i++) cuatro.push((await pedir([cola(10)], { u: U3 })).numero);
+    const quinto = await pedir([cola(10)], { u: U3 }), normal = await MER.crearPedidoMercado(U3, { negocio: B, clave: crypto.randomUUID(), lineas: [{ item: SUELTO, q: 2 }], modo: 'pickup', sub: 'call', dia: 'man', hora: '10:00', pago: { tipo: 'local' }, regla: null }, 'pruebas');
+    ok(cuatro.every(Boolean) && !quinto.ok && quinto.msg.es.includes('hasta 4 pedidos esperando respuesta') && normal.ok, 'cuatro al por mayor en espera no quitan el sitio de un pedido normal, y el quinto al por mayor no entra');
+    await MER.cancelarMercado(U3, normal.numero); for (const n of cuatro) await cerrar(n);
     const hints = [...new Set([...require('fs').readFileSync(require('path').join(ENT.RAIZ, 'packages/db/migrations/0557_mayoreo.sql'), 'utf8').matchAll(/hint = '((?:mayoreo|encargo)_[a-z_]+)'/g)].map((x) => x[1]))], sin = hints.filter((h) => { const t = M.errorMayoreo({ hint: h }); return !t?.es || !t?.en; });
     ok(hints.length > 15 && !sin.length && M.errorMayoreo({ hint: 'mayoreo_otro' }).en.includes('Check it') && M.errorMayoreo({ hint: 'otra_cosa' }) === null && M.errorMayoreo(new Error('x')) === null, `los ${hints.length} rechazos de la base tienen su texto en los dos idiomas; un error de verdad sigue siendo un error ${sin.join(', ')}`);
     ok((await q1(`select convalidated as c from pg_constraint where conname = 'fee_rules_mayoreo_sin_fijo'`)).c === false && (await no(q(`insert into fee_rules (kind, rate_bp, fixed_cents, effective_from, reason) values ('merc', 1000, 50, now() + interval '40 days', 'prueba prd3')`), 'fee_rules_mayoreo_sin_fijo')), 'el monto fijo no entra, y una fila de antes no detendría la migración');
@@ -321,6 +329,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     ok(p41.pendientes > 0 && n41 === datos.nombre && p42.ok && p42.pendientes === 0 && !n42, `con un pedido vivo la purga queda pendiente (${p41.pendientes}) y, al terminarlo, vacía la copia del comprador`);
 
     console.log('28 · Lo de antes sigue igual');
+    await ayer();
     const mk = (lineas) => MER.crearPedidoMercado(U, { negocio: B, clave: crypto.randomUUID(), lineas, modo: 'pickup', sub: 'call', dia: 'man', hora: '10:00', pago: { tipo: 'local' }, regla: null }, 'pruebas');
     r = await mk([{ item: SUELTO, q: 2 }]);
     ok(r.ok && !(await q1(`select mayoreo from operations where number = $1`, [r.numero])).mayoreo && (await MER.mercadoHoy(B)).some((x) => x.numero === r.numero) && !(await MER.mercadoHoy(B)).some((x) => x.numero === A7), 'el pedido del mercado de siempre se hace igual, y su lista no mezcla los de mayoreo');
@@ -328,6 +337,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     ok((await M.mayoreoPanel(B)).some((x) => x.numero === A7 && x.estado !== 'espera') && (await M.catalogoMayoreo(TIENDA, U)) === null, 'el panel del mayorista los tiene aparte; un negocio que no es mayorista no vende por caja');
 
     console.log('7 y 11 · Dos a la vez');
+    await ayer();
     await q(`update items set stock_left = 3 where id = $1::bigint`, [POCAS]);
     const ac = (u) => pedir([{ item: POCAS, q: 2, visto: 10000 }], { u });
     let par = await Promise.all([ac(U), ac(U2)]);
@@ -335,6 +345,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     await cerrar(par.find((x) => x.ok).numero);
     ok((await quedan(POCAS)) === 3, 'al rechazarlo vuelven');
     console.log('Porción C · El impuesto de cada caja es el de su clase, y sin tasa no se vende');
+    await ayer();
     const GENERAL = await item('Servilletas prd3', { cents: 1099 }), COMIDA = await item('Harina prd3', { cents: 1099 }), DUDA = await item('Dudoso prd3', { cents: 9000 });
     for (const z of [GENERAL, COMIDA, DUDA]) await caja(z);
     const CLS = (await q1(`select (select tax_class from tax_class_rules where state = 'PA' and rate_pct = 6 order by tax_class limit 1) as seis, (select tax_class from tax_class_rules where state = 'PA' and rate_pct = 0 order by tax_class limit 1) as cero`));
@@ -373,6 +384,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     { // con una persona nueva, sin pedidos en espera
     const U = await persona('Nueva'), PA = await casa(U, 'PA'), pedir = (l, o = {}) => pedirDe(l, { u: U, ...o });
     console.log('29 · Lo retenido de un pedido que ya no va se suelta solo');
+    await ayer();
     const EN = cargarApp('apps/web/lib/encargos.ts', S), sueltaBien = P.liberar, viejo = (id) => q(`update operations set updated_at = now() - interval '5 minutes' where id = $1::bigint`, [id]);
     const barre = async () => EN.barrerMayoreoSinSoltar?.();
     const q29 = await quedan(COLA), a29 = (await pedir([cola(10)])).numero, b29 = (await pedir([cola(6)])).numero, c29 = (await pedir([cola(6)])).numero, [oa, ob, oc] = [await op(a29), await op(b29), await op(c29)];
@@ -389,6 +401,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     await cerrar(c29); await q(`update items set stock_left = $2 where id = $1::bigint`, [COLA, q29]);
 
     console.log('30 · El equipo cancela uno aceptado');
+    await ayer();
     const CX = cargarApp('apps/web/lib/pedido-cancelar.ts', ADM), EQ = await persona('Equipo'), quien = (o = {}) => ({ id: EQ, role: 'admin', cities: [], ciudadesRol: o.ciudades ?? [], puede: () => o.puede !== false });
     const cancela = (n, m = 'negocio_no_puede', s = quien()) => CX.cancelarAceptadoEquipo(s, { numero: n, motivo: m });
     const q30 = await quedan(COLA), a30 = (await pedir([cola(10)])).numero, oa30 = await op(a30);
@@ -414,6 +427,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     const TXQ = require('fs').readFileSync(require('path').join(ENT.RAIZ, 'apps/web/lib/admin-tx.ts'), 'utf8').split('\n').find((l) => l.includes('o.mayoreo and o.status = \'confirmed\' or coalesce(')); ok(!!TXQ, 'Transacciones ofrece «Cancelar pedido» en uno al por mayor aceptado');
 
     console.log('31 · Lo que faltó y lo que ya se devolvió aparte');
+    await ayer();
     const CO31 = cargarApp('apps/web/lib/cobros.ts', S), a31 = (await pedir([cola(10)])).numero, oa31 = await op(a31); await M.pasoMayoreo(B, a31, 'aceptar', DUENA);
     const l31 = (await q1(`select id::text from operation_lines where operation_id = $1::bigint`, [oa31.id])).id, p31 = await q1(`select id::text, amount_cents as n from payments where operation_id = $1::bigint and kind = 'full'`, [oa31.id]);
     const dev31 = await CO31.devolverPago({ paymentId: p31.id, centavos: p31.n - 100, por: 'admin', actorId: EQ, motivo: 'Ayuda', idem: `prueba-${RUN}-31` });
@@ -422,6 +436,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     ok(f2.ok && f2.monto === 100 && pf.dev === pf.monto, 'si aun así lo marca, vuelve solo lo que queda cobrado', { f2, pf });
 
     console.log('32 · «Sí» y «no» a la vez en «Tengo menos»');
+    await ayer();
     let uno = 0;
     for (let i = 0; i < 4; i++) {
       const n = (await pedir([cola(10)])).numero, o = await op(n), l = (await q1(`select id::text from operation_lines where operation_id = $1::bigint`, [o.id])).id, t = await M.proponerMenos(B, n, [{ linea: l, q: 6 }], DUENA);
@@ -436,6 +451,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     ok(uno === 4, `vale la primera, y la otra oye que ya cambió (${uno}/4)`);
 
     console.log('33 · El teléfono de quien compra, y sus datos');
+    await ayer();
     await M.guardarComprador(U, datos);
     const a33 = (await pedir([cola(6)], { oc: 'PO-33' })).numero, oa33 = await op(a33), ve33 = async () => (await M.vistaMayoreo(a33, { negocio: B })).comprador, e33 = await ve33();
     await M.pasoMayoreo(B, a33, 'aceptar', DUENA); const v33 = await ve33(), f33 = await M.facturaMayoreo(a33, { negocio: B });
