@@ -45,6 +45,8 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   rub: string | null; segOk: boolean | null; proTot: number | null; proPaso: string | null;
   // 4p: pedido del mercado (estimado, retenido; lo cobrado y liberado salen de pago/devuelto/cob).
   mEst: number | null; mRet: number | null;
+  // MER-0a · El dinero del pedido del mercado, de todas sus retenciones: ret = cob + lib + sigue; dev, aparte (lo cobrado no baja). null si no pasó por la app o es al por mayor.
+  mDin: { ret: number; sigue: number; cob: number; lib: number; dev: number } | null;
   // 4q–4r: apartado de Tiendas: tallas, envío y plan (pagado / total / estado).
   tallas: string | null; lay: { st: string; total: number; pagado: number } | null;
   // P-1 · Apartado: pagado en línea para recoger (o que lo era y pasó a la caja) y su impuesto. Nunca el código.
@@ -122,6 +124,10 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.details->>'rubro' = 'pro' then (select t.total_cents from written_totals t where t.operation_id = o.id order by t.version desc limit 1) end as "proTot",
               case when o.details->>'rubro' = 'pro' then o.status_detail end as "proPaso",
               case when o.mayoreo then mayoreo_debe(o.id) when o.kind = 'market_order' then coalesce((o.details->>'est_cents')::int, o.total_cents) end as "mEst", case when o.kind = 'market_order' then py.held_cents end as "mRet",
+              case when o.kind = 'market_order' and not o.mayoreo then (select jsonb_build_object('ret', coalesce(sum(m.h), 0)::int, 'sigue', coalesce(sum(m.h) filter (where m.status = 'held'), 0)::int,
+                  'cob', coalesce(sum(m.a) filter (where m.co), 0)::int, 'lib', coalesce(sum(case when m.status = 'released' then m.h when m.co then m.h - m.a else 0 end), 0)::int, 'dev', coalesce(sum(m.refunded_cents), 0)::int)
+                from (select pm.status, pm.refunded_cents, pm.amount_cents as a, greatest(coalesce(pm.held_cents, pm.amount_cents), case when pm.status in ('captured', 'partially_refunded', 'refunded') then pm.amount_cents else 0 end) as h,
+                  pm.status in ('captured', 'partially_refunded', 'refunded') as co from payments pm where pm.operation_id = o.id and pm.kind in ('full', 'extra') and pm.status in ('held', 'released', 'captured', 'partially_refunded', 'refunded')) m having count(*) > 0) end as "mDin",
               case when o.kind = 'hold' then (select string_agg(distinct l.variant_label, ', ') from operation_lines l where l.operation_id = o.id and l.variant_label is not null) end as tallas,
               case when o.kind = 'party' then jsonb_build_object('dia', to_char(o.scheduled_at at time zone 'America/New_York', 'YYYY-MM-DD'), 'g', (o.details->>'g')::int, 'v', (select max(t.version) from written_totals t where t.operation_id = o.id and t.status = 'accepted'),
                 'perdio', ${QUEDO}, 'vis', coalesce((o.details->>'visit')::boolean, false)) end as fi,

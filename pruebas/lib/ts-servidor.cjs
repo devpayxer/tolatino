@@ -73,6 +73,11 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
     // 23 dic · La foto nueva que sostiene un cobro (lib/foto-nueva.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
     if (/(^|\/)foto-nueva$/.test(m)) return cargar('apps/web/lib/foto-nueva.ts');
+    // 24 dic (MER-0a) · Pesar una línea (lib/pesar.ts: solo la conexión que le pasan y la foto nueva), lo que la persona vio (lib/monto-visto.ts) y las unidades y
+    // alérgenos (lib/unidad-venta.ts), sin importaciones: se cargan las reales, sin stub.
+    if (/(^|\/)pesar$/.test(m)) return cargar('apps/web/lib/pesar.ts');
+    if (/(^|\/)monto-visto$/.test(m)) return cargar('apps/web/lib/monto-visto.ts');
+    if (/(^|\/)unidad-venta$/.test(m)) return cargar('apps/web/lib/unidad-venta.ts');
     // 22 dic · Quién ve la dirección en un pedido (lib/lugar-pedido.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)lugar-pedido$/.test(m)) return cargar('apps/web/lib/lugar-pedido.ts');
     // 22 dic · El filtro de las notas (lib/nota-linea.ts), con sus dos piezas sin importaciones: las reales, sin stub (un doble dejaría pasar un teléfono).

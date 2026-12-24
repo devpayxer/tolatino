@@ -33,7 +33,7 @@ export function hoyMercado(c: Ctx): Bloque[] {
   if (!L.length) return hoyMayoreo(c);
   const pend = L.filter((x) => x.st === "pending").length;
   const tag = (x: FilaMerc) => x.st === "pending" ? E2("ACEPTA EN 10 MIN", "ACCEPT IN 10 MIN") : x.st === "done" ? (x.detalle === "devuelto" ? E2("DEVUELTO A LA TIENDA", "RETURNED TO STORE") : E2("ENTREGADO", "DONE"))
-    : x.detalle === "preparando" ? E2("POR PESAR", "TO WEIGH") : x.detalle === "pesado" ? E2("ESPERA AL CLIENTE", "AWAITING CLIENT")
+    : x.corrige ? E2("FALTA MANDARLO", "SEND IT AGAIN") : x.detalle === "preparando" ? E2("POR PESAR", "TO WEIGH") : x.detalle === "pesado" ? E2("ESPERA AL CLIENTE", "AWAITING CLIENT")
     : x.detalle === "listo" ? (x.modo === "delivery" ? (x.rep ? E2("REPARTIDOR ASIGNADO", "DRIVER ASSIGNED") : E2("LISTO · POR SALIR", "READY · TO GO OUT")) : E2("LISTO", "READY"))
     : x.rep ? E2("EN CAMINO · REPARTIDOR", "ON THE WAY · DRIVER") : E2("EN CAMINO", "ON THE WAY");
   return [...hoyMayoreo(c), { type: "rows", k: `${E2("PEDIDOS DEL MERCADO", "MARKET ORDERS")}${pend ? ` · ${pend} ${E2("POR ACEPTAR", "TO ACCEPT")}` : ""}`, items: L.map((x): Fila => ({
@@ -113,7 +113,7 @@ export function mercadoDetalle(c: Ctx): Sec {
   const t = x.t, D = x.detalle, pesando = x.st === "confirmed" && (D === "preparando" || D === "pesado") && !x.aprobado;
   // Mientras falte algo por pesar, lo que hay es el estimado: no se llama «peso real» ni «total real», y no se manda al cliente.
   const faltan = x.st === "pending" || x.st === "confirmed" ? x.lineas.filter((l) => l.peso && l.st === "ok" && l.lbReal == null).length : 0;
-  const stL = x.st === "pending" ? E2("POR ACEPTAR", "TO ACCEPT") : x.st === "confirmed" ? ({ preparando: E2("POR PESAR", "TO WEIGH"), pesado: E2("ESPERA AL CLIENTE", "AWAITING CLIENT"), listo: E2("LISTO", "READY"), camino: E2("EN CAMINO", "ON THE WAY") } as Record<string, string>)[D ?? ""] ?? ""
+  const stL = x.st === "pending" ? E2("POR ACEPTAR", "TO ACCEPT") : x.st === "confirmed" ? ({ preparando: x.corrige ? E2("FALTA MANDARLO", "SEND IT AGAIN") : E2("POR PESAR", "TO WEIGH"), pesado: E2("ESPERA AL CLIENTE", "AWAITING CLIENT"), listo: E2("LISTO", "READY"), camino: E2("EN CAMINO", "ON THE WAY") } as Record<string, string>)[D ?? ""] ?? ""
     : x.st === "done" ? (D === "devuelto" ? E2("DEVUELTO A LA TIENDA", "RETURNED TO STORE") : E2("ENTREGADO", "DONE")) : x.st === "declined" ? E2("NO PUDISTE", "DECLINED") : x.st === "expired" ? E2("VENCIÓ", "EXPIRED") : E2("CANCELADO", "CANCELLED");
   const subL = ({ call: E2("Llámame", "Call me"), similar: E2("Uno parecido, con su OK", "A similar one, with their OK"), no: E2("No sustituir", "Do not substitute") } as Record<string, string>)[x.sub] ?? x.sub;
   const out: (Bloque | null)[] = [
@@ -122,6 +122,7 @@ export function mercadoDetalle(c: Ctx): Sec {
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
   ];
   out.push(avisoTarde(c, x.tarde));
+  if (x.corrige) out.push({ type: "note", tone: "warn", icon: "scale", t: E2("Cambiaste algo después de mandarlo: el cliente espera el nuevo total. Mándalo otra vez.", "You changed something after sending it: the client is waiting for the new total. Send it again.") });
   if (x.st === "pending") out.push({ type: "acts", items: [
     { l: E2("Aceptar", "Accept"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "aceptar"), E2("Aceptado. Ahora arma y pesa.", "Accepted. Now prepare and weigh.")) },
     { l: E2("No puedo", "I can’t"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "rechazar"), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: el cliente sabe y se liberó su retención.", "Done: the client knows and the hold was released."))) }] });

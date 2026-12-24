@@ -22,8 +22,8 @@ export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu pedido del mercado · To'Latino", "Your market order · To'Latino");
 
 /* APP-NEG-MERC-ESTADO: el pedido del mercado de la persona (solo el suyo). */
-export default async function Page({ params }: { params: Promise<{ num: string }> }) {
-  const [{ num }, lang, u] = await Promise.all([params, idioma(), yo()]);
+export default async function Page({ params, searchParams }: { params: Promise<{ num: string }>; searchParams?: Promise<{ bajo?: string }> }) {
+  const [{ num }, lang, u, sp] = await Promise.all([params, idioma(), yo(), searchParams]);
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/mercado/${num}`)}`);
   // P-3 · Un pedido al por mayor tiene su propia pantalla: se pregunta primero.
   const may = await vistaMayoreo(num, { userId: u.id });
@@ -44,5 +44,5 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   // A-1 · Cómo quedó si se cerró solo, y la ayuda mientras va en camino o no se entregó.
   const [cierre, a] = await Promise.all([v.st === "cancelled" ? cierreDelCliente(u.id, num) : null, v.modo === "delivery" ? ayudaDeCita(u.id, num) : null]);
   const ayuda = a ? { ya: !!a.a, puede: a.puede, sinLlegar: !!a.soloNoLlego, noEntregado: !!a.noEntregado } : null;
-  return <MercadoEstado franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaMercado(v)} es={lang === "es"} />} cierre={cierre} ayuda={ayuda} alc={alc} v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
+  return <MercadoEstado bajo={sp?.bajo === "1" && v.st === "pending"} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaMercado(v)} es={lang === "es"} />} cierre={cierre} ayuda={ayuda} alc={alc} v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
 }

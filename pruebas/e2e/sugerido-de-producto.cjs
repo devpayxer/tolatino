@@ -25,7 +25,7 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-09', M
   const q = async (s, v = []) => (await A.query(s, v)).rows, q1 = async (s, v = []) => (await q(s, v))[0];
   const P = panelAcciones(), S = { 'apps/web/lib/db.ts': P.D, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null }, 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => null, ipCliente: async () => null } };
   const L = (f) => cargarApp(`apps/web/lib/${f}.ts`, S);
-  const ALTA = L('onb/alta-catalogo'), PEDIR = L('pedir'), PED = L('pedidos'), MER = L('mercado'), APT = L('apartados'), AE = L('apartados-encargo'), UNI = L('unidades-menu'), MENU = L('menu'), MARG = L('margenes'), MC = L('margenes-calculo');
+  const ALTA = L('onb/alta-catalogo'), PEDIR = L('pedir'), PED = L('pedidos'), MER = require('../lib/merc-visto.cjs')(L('mercado')), APT = L('apartados'), AE = L('apartados-encargo'), UNI = L('unidades-menu'), MENU = L('menu'), MARG = L('margenes'), MC = L('margenes-calculo');
   const SUG = P.accion('app/panel/acciones-sugeridos'), ALC = P.accion('app/panel/acciones-alcohol');
   const antes = { on: await q(`select id, catalog_on from categories where id = any($1)`, [CATS]) };
   const hecho = { perf: [], edad: [], neg: [], lic: null };

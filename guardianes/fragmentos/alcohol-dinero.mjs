@@ -69,7 +69,7 @@ export const alcoholDinero = ({ readFileSync, falla, ultimaFn, readdirSync }) =>
   if (!/from negocio_cuenta_cobro\(\$1\) where cobra`/.test(cob)) falla(G, COB, 0, "vendedorDelNegocio: la cuenta del negocio que puede cobrar");
   if (!cob.includes(LLAVE)) falla(G, COB, 0, "llaveDeVendedor: cobros.ts usa LA MISMA forma de llave que la pasarela");
   const rr = cuerpo(cob, "export async function registrarRetencion(", "\n}") ?? "";
-  if (!rr.includes("service_cents, stripe_on_behalf_of, card_fingerprint)") || !rr.includes("$14, $15, $13)`") || !rr.includes("x.r.aNombreDe ?? null]);")) falla(G, COB, 0, "registrarRetencion: anota payments.stripe_on_behalf_of con lo que contestó la pasarela");
+  if (!rr.includes("service_cents, stripe_on_behalf_of, card_fingerprint)") || !rr.includes("$14, $15, $13)`") || !rr.includes("x.r.aNombreDe ?? null, x.seq ?? 1]);")) falla(G, COB, 0, "registrarRetencion: anota payments.stripe_on_behalf_of con lo que contestó la pasarela");
   // (3) La renovación hereda
   const ren = readFileSync(REN, "utf8");
   const rv = cuerpo(ren, "export async function renovarRetencion(", "\nexport async function resolverRenovacion(") ?? "";

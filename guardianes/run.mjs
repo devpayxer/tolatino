@@ -1208,7 +1208,7 @@ const guardianes = {
     if (A && !/Math\.min\(p\.tot, p\.held\)/.test(A)) falla("capturaMercado", "apps/web/lib/apartados.ts", 1, "cobrarApartado cobra lo que se envía y nunca más de lo retenido (Math.min(p.tot, p.held))");
     A.split("\n").forEach((l, i) => { if (/cobrarOperacion\(/.test(l)) falla("capturaMercado", "apps/web/lib/apartados.ts", i + 1, "un envío de la tienda no usa cobrarOperacion (captura todo): usa cobrarApartado"); });
     // 9n-4: con el OK por más hay dos retenciones: lo real, nunca más de lo retenido entre las dos, y de cada una nunca más de lo suyo.
-    if (!/Math\.min\(t\.real, p\.held\)/.test(m) && !(/let resto = Math\.max\(0, Math\.min\(t\.real, t\.ret\) - t\.cobrado\);/.test(m) && /const monto = Math\.min\(resto, p\.held\);/.test(m))) falla("capturaMercado", M, 1, "liquidarMercado cobra lo real y nunca más de lo retenido (Math.min(t.real, p.held))");
+    if (!(/const sobre = Math\.min\(t\.real, t\.retenido \+ t\.cobrado, tope \?\? t\.real\);\s*let resto = Math\.max\(0, sobre - t\.cobrado\);/.test(m) && /const monto = Math\.min\(resto, p\.held\);/.test(m))) falla("capturaMercado", M, 1, "liquidarMercado cobra lo real y nunca más de lo retenido ni de lo aprobado (sobre)");
     m.split("\n").forEach((l, i) => { if (/cobrarOperacion\(/.test(l)) falla("capturaMercado", M, i + 1, "un pedido del mercado no usa cobrarOperacion (captura todo): usa liquidarMercado"); });
     for (const x of m.matchAll(/export type (\w+In) = \{([^}]*)\}/g)) if (/\b(cents|price|precio|total|tax|impuesto|subtotal)\w*\??:/i.test(x[2])) falla("capturaMercado", M, 0, `«${x[1]}» trae un precio o total desde el teléfono; lo calcula el servidor`);
     const mig = readdirSync("packages/db/migrations").find((f) => f.startsWith("0065_"));
@@ -10644,7 +10644,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|nota-linea|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|pesar|monto-visto|unidad-venta|nota-linea|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -16056,10 +16056,10 @@ const guardianes = {
     const m = sinComent(M);
     if (!/if \(pide && paso !== "mas"\) return no\(/.test(m)) falla(G, M, 0, "el peso que pasa lo retenido no se manda sin pedir el OK por más");
     if (!/if \(t\.mas > 0\) return no\(/.test(cuerpoFn(m, "pasoMercado"))) falla(G, M, 0, "sin el OK por lo que pasa de lo retenido, el pedido no se marca listo");
-    const ap = cuerpoFn(m, "aprobarPeso"), rm = cuerpoFn(m, "retenerMas");
-    if (!/if \(o\.pay === "app" && t0\.mas > 0\) \{/.test(ap) || !/await retenerMas\(userId, o\.id, numero, t0\.mas\)/.test(ap)) falla(G, M, 0, "«Está bien, cobrar» con el peso por encima retiene lo que falta (lo calcula la base) antes de cobrar");
+    const ap = cuerpoFn(m, "aprobarPeso"), mi = cuerpoFn(m, "mirarYAprobar"), rm = cuerpoFn(m, "retenerMas");
+    if (!/if \(t\.mas > 0\) \{ suelta = await marcarSoltadas\(c, o\.id\); return \{ q: "falta", id: o\.id, mas: t\.mas \}; \}/.test(mi) || !/if \(m\.q === "falta"\) \{\s*const mas = m\.mas, r = await retenerMas\(userId, m\.id, numero, mas\);\s*if \(!r\.ok\) return r;\s*m = await mirarYAprobar\(userId, numero, visto, mas\);/.test(ap)) falla(G, M, 0, "«Está bien, cobrar» con el peso por encima retiene lo que falta (lo calcula la base) antes de cobrar");
     if (!/usuario: \{ id: userId,/.test(rm) || !/return bancoPide\(ret(?:, r0)?\);/.test(rm) || !/kind: "extra"/.test(rm) || !/p\.kind = 'full' and p\.user_id = \$2::uuid/.test(rm)) falla(G, M, 0, "el OK por más se retiene en la tarjeta del primer cobro, a nombre de quien paga (3-D Secure por la hoja), como cobro 'extra'");
-    if (!/p\.kind in \('full', 'extra'\)\) as ret/.test(cuerpoFn(m, "totales"))) falla(G, M, 0, "lo retenido es la suma de la primera retención y la del OK por más");
+    if (!/p\.kind in \('full', 'extra'\) and p\.status <> 'released'\) as ret/.test(cuerpoFn(m, "totales"))) falla(G, M, 0, "lo retenido es la suma de la primera retención y la del OK por más, sin las soltadas");
     if (!/not \(o\.details \? 'rec10'\) and \(o\.details->>'weighed_at'\)::timestamptz <= now\(\) - interval '10 minutes'/.test(m) || !/avisar\(x\.number, "merc_rec10"/.test(m)) falla(G, M, 0, "el recordatorio de los 10 min de «Está bien, cobrar» sale una vez por peso mandado");
     if (!existsSync(MIG) || !/add constraint payments_cobro_hasta_lo_retenido check \(held_cents is null or amount_cents <= held_cents\)/.test(readFileSync(MIG, "utf8"))) falla(G, MIG, 0, "la base no deja cobrar de un cobro más de lo retenido");
   },

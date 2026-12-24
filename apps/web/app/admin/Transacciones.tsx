@@ -49,7 +49,13 @@ const DISP = (E2: EF): Record<string, string> => ({
 });
 /* Pedido del mercado: estimado · retenido · cobrado (peso real) · liberado, o «en el mercado» si no pasó por la app. */
 const money2 = (c: number) => `$${(c / 100).toFixed(2)}`;
-const E_M = (x: { mEst: number | null; mRet: number | null; pago: string | null; cob: number; total: number }, en = false) => en ? (x.mRet == null ? `estimate ${money2(x.mEst ?? x.total)} · pays at the market`
+const E_M = (x: { mEst: number | null; mRet: number | null; mDin: { ret: number; sigue: number; cob: number; lib: number; dev: number } | null; pago: string | null; cob: number; total: number }, en = false) => {
+  const d = x.mDin; if (!d) return E_MAY(x, en);
+  const p = (es: string, i: string, c: number) => (c ? ` · ${en ? i : es} ${money2(c)}` : "");
+  return `${en ? "estimate" : "estimado"} ${money2(x.mEst ?? x.total)} · ${en ? "held" : "retenido"} ${money2(d.ret)}${p("cobrado", "charged", d.cob)}${p("liberado", "released", d.lib)}${p("sigue retenido", "still held", d.sigue)}${p("devuelto", "refunded", d.dev)}`;
+};
+/* Al por mayor, o sin tarjeta en la app: como siempre. */
+const E_MAY = (x: { mEst: number | null; mRet: number | null; pago: string | null; cob: number; total: number }, en = false) => en ? (x.mRet == null ? `estimate ${money2(x.mEst ?? x.total)} · pays at the market`
   : `estimate ${money2(x.mEst ?? 0)} · held ${money2(x.mRet)}${x.pago === "captured" || x.pago === "partially_refunded" || x.pago === "refunded" ? ` · charged ${money2(x.cob)} · released ${money2(x.mRet - x.cob)}` : x.pago === "released" ? " · all released" : " · not charged"}`) : x.mRet == null ? `estimado ${money2(x.mEst ?? x.total)} · paga en el mercado`
   : `estimado ${money2(x.mEst ?? 0)} · retenido ${money2(x.mRet)}${x.pago === "captured" || x.pago === "partially_refunded" || x.pago === "refunded" ? ` · cobrado ${money2(x.cob)} · liberado ${money2(x.mRet - x.cob)}` : x.pago === "released" ? " · liberado todo" : " · sin cobrar"}`;
 // Lo que el Super Admin puede devolver desde aquí (acciones-tx.ts › devolverTx decide lo mismo en el servidor).

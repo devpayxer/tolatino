@@ -278,11 +278,11 @@ const casos = [
   // … se marca listo sin el OK por lo que pasa
   ['okPorMas', ME, 'if (t.mas > 0) return no(', 'if (t.mas > 1e9) return no('],
   // … «Está bien, cobrar» cobra sin retener lo que falta
-  ['okPorMas', ME, 'const r = await retenerMas(userId, o.id, numero, t0.mas);', 'const r = { ok: true as const };'],
+  ['okPorMas', ME, 'r = await retenerMas(userId, m.id, numero, mas);', 'r = { ok: true as const };'],
   // … el OK por más suelta el cobro en vez de abrir la hoja
   ['okPorMas', ME, 'retenido = null; return bancoPide(ret, r0); }', 'retenido = null; return no("Prueba con otra tarjeta.", "Try another card."); }'],
   // … lo retenido ya no cuenta el OK por más
-  ['okPorMas', ME, "p.kind in ('full', 'extra')) as ret,", "p.kind = 'full') as ret,"],
+  ['okPorMas', ME, "p.kind in ('full', 'extra') and p.status <> 'released') as ret,", "p.kind in ('full', 'extra')) as ret,"],
   // … el recordatorio de los 10 min sale en cada barrido
   ['okPorMas', ME, "and not (o.details ? 'rec10') and (o.details->>'weighed_at')", "and (o.details->>'weighed_at')"],
   // … la base deja cobrar de un cobro más de lo retenido

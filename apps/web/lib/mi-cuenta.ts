@@ -4,6 +4,7 @@ import { vencerCitas } from "./citas-flujo";
 import { db } from "./db";
 import { sinBloqueos } from "./comunidad";
 import { COBRO_SQL, type Cobro } from "./como-se-pago";
+import { MERC_REAL_SQL } from "./merc-real";
 import { misPlatosGuardados } from "./platos-guardados";
 import { vencer } from "./pedidos";
 import { vencerMesas } from "./reservas";
@@ -19,7 +20,7 @@ const FOTO = `(select m.url from media m where m.owner_kind = 'business' and m.o
 /* ── Pedidos ── */
 export type FiltroPed = "todo" | "curso" | "hechos" | "cx";
 export type EstPed = "curso" | "camino" | "hecho" | "dev" | "cx" | "no" | "exp";
-export type MiPedido = { num: string; biz: string; bname: string; foto: string | null; mode: "pickup" | "delivery"; st: EstPed; total: number; at: string; tz: string; mes: string; items: string[]; nItems: number; rev: boolean; merc: boolean; para: string | null /* P-2 · la fecha de un encargo (AAAA-MM-DD) */; pm: string /* pay_mode */; cobro: Cobro; aceptado: boolean };
+export type MiPedido = { num: string; biz: string; bname: string; foto: string | null; mode: "pickup" | "delivery"; st: EstPed; total: number; at: string; tz: string; mes: string; items: string[]; nItems: number; rev: boolean; merc: boolean; para: string | null /* P-2 · la fecha de un encargo (AAAA-MM-DD) */; pm: string /* pay_mode */; cobro: Cobro; aceptado: boolean; may: boolean /* al por mayor */; real: number | null /* mercado: el total ya pesado */ };
 const EST_PED = `case when o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up') then (case when o.stage = 'on_the_way' then 'camino' else 'curso' end)
   when o.status = 'done' and o.status_detail = 'devuelto' then 'dev' when o.status = 'done' or o.stage in ('delivered', 'picked_up') then 'hecho' when o.status = 'declined' then 'no' when o.status = 'expired' then 'exp' else 'cx' end`;
 const F_PED: Record<FiltroPed, string> = {
@@ -37,7 +38,7 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
               (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id) as "nItems",
               exists (select 1 from reviews r where r.business_id = o.business_id and r.user_id = o.user_id and r.status <> 'removed') as rev, o.id::text as k, o.kind = 'market_order' as merc,
               (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as para,
-              o.pay_mode as pm, ${COBRO_SQL} as cobro, o.status = 'confirmed' as aceptado
+              o.pay_mode as pm, ${COBRO_SQL} as cobro, o.status = 'confirmed' as aceptado, o.mayoreo as may, ${MERC_REAL_SQL} as real
          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
         where o.user_id = $1 and o.kind in ('order', 'market_order') and ${F_PED[f]} and ($2::bigint is null or o.id < $2::bigint)
         order by o.id desc limit $3`, [userId, cur, 31, lang])),

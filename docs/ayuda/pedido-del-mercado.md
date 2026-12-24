@@ -28,6 +28,12 @@ Audiencia: vecino. Tema: pedidos._
 - **Está bien, cobrar:** se cobra **lo que pesó** (nunca más de lo retenido) y **se libera el resto** (3–5 días hábiles).
   Si a los **10 minutos** de mandarte el peso no lo has tocado, te llega **un recordatorio**; si sigues sin tocarlo, se cobra lo real
   cuando lo recoges o te llega (nunca más de lo retenido).
+- **Se cobra lo que viste:** al tocar **Está bien, cobrar** se compara el total de tu pantalla con el de ahora. Si **subió**, no se cobra: ves el nuevo y decides otra
+  vez. Si **bajó**, se cobra lo menor y te lo decimos.
+- **Si el mercado cambia algo después de mandarte el peso** (volvió a pesar, algo no hay o entró un cambio), tu pedido dice **El mercado está corrigiendo tu
+  pedido** y te llega un aviso: espera el **nuevo total**. El de antes ya no vale, y si se había retenido algo de más, se suelta. Cuando lo aprobaste ya no se puede volver a pesar.
+- **Si no quedó nada** de lo que pediste (rechazaste el último cambio o pasaron los 10 minutos), el pedido **se cierra solo**: no se cobra nada, tampoco el envío, y se
+  libera lo retenido.
 - **Si pesó más de lo retenido**, el mercado te **pide el OK por $X más**: ves cuánto pasa y el total real. **Está bien, cobrar** es tu
   OK: se retienen esos $X más **en la misma tarjeta** (si tu banco pide confirmar, se abre la hoja de tu banco) y se cobra lo real.
   **No, que corten**: el mercado pesa otra vez con menos y te manda el peso de nuevo; nunca se cobra más de lo retenido sin tu OK.
@@ -38,7 +44,7 @@ Cada producto trae destacado **lo que pidió** (opciones y nota) para preparar y
 **Aceptar** o **No puedo** (10 min) → por cada artículo por libra: **peso real + foto de la balanza** (obligatoria; el peso no
 puede pasar de 3 veces lo pedido) → **No hay**: quitarlo (no se cobra) o proponer otro producto (por unidad o **por libra**) →
 **Mandar al cliente**. Si el total real pasa lo retenido, sale **Pedir OK por $X más** (o corta menos): el pedido no se marca listo
-hasta que el cliente diga que está bien; si dice que no, corta menos y manda el peso otra vez. Si **no quedó nada** de lo que pidió, al mandarlo el pedido se cierra solo, sin cobro, y se le avisa → **Está listo / Va en camino** →
+hasta que el cliente diga que está bien; si dice que no, corta menos y manda el peso otra vez. Si **cambias el peso o quitas algo después de mandarlo**, el pedido dice **Falta mandarlo**: mándalo otra vez para que el cliente vea el nuevo total. Si **no quedó nada** de lo que pidió, el pedido se cierra solo, sin cobro, al mandarlo o cuando se rechaza o vence el último cambio, y se le avisa → **Está listo / Va en camino** →
 **Lo recogió / Entregado**.
 
 ## FAQ
@@ -46,6 +52,9 @@ hasta que el cliente diga que está bien; si dice que no, corta menos y manda el
 - **¿La nota cambia el precio?** No. Lo que cambia el precio son las opciones que dicen cuánto suman.
 - **¿Me pueden cobrar más de lo retenido?** Solo con tu OK: si pesa más, el mercado te lo pide («Pedir OK por $X más») y tú decides
   si está bien o que corten menos. Sin tu OK nunca.
+- **¿Por qué se retiene más de lo que cuesta?** Porque lo que va por libra casi nunca pesa justo lo pedido: se retiene un 10 % más de esa parte y se cobra solo lo que
+  pesó. Lo que sobra se libera.
+- **¿Y si el total cambia mientras lo miro?** No se cobra uno más alto que el que viste: la pantalla te enseña el nuevo y tú decides.
 - **¿Se cobra dos veces si me piden el OK por más?** No se te cobra de más: se retiene solo lo que falta. Al final se cobra lo real,
   repartido entre las dos retenciones, así que en tu estado de cuenta pueden salir dos cargos que suman lo real; lo que sobra
   se libera.
@@ -125,6 +134,12 @@ estado y el mapa; **«Entregado» es suyo** (con la prueba) y ahí se cobra lo r
 - **Looks good, charge:** **what it weighed** is charged (never more than what was held) and **the rest is released** (3–5 business days). If
   **10 minutes** after the weight is sent you haven't tapped it, you get **a reminder**; if you still haven't tapped it, the real amount is
   charged when you pick it up or it reaches you (never more than what was held).
+- **You are charged what you saw:** when you tap **Looks good, charge**, the total on your screen is compared with the current one. If it **went up**, nothing is charged:
+  you see the new one and decide again. If it **went down**, the lower amount is charged and we tell you.
+- **If the market changes something after sending you the weight** (it weighed again, something is out or a swap came in), your order says **The market is correcting your
+  order** and you get a notice: wait for the **new total**. The previous one no longer applies, and anything extra that was held is released. Once you approved it, it can't be weighed again.
+- **If nothing is left** of what you ordered (you declined the last swap or the 10 minutes passed), the order **closes on its own**: nothing is charged, not even delivery, and
+  the hold is released.
 - **If it weighed more than what was held**, the market **asks for your OK for $X more**: you see how much it goes over and the real total.
   **Looks good, charge** is your OK: that $X more is held **on the same card** (if your bank asks to confirm, your bank's sheet opens) and the
   real amount is charged. **No, cut less**: the market weighs again with less and sends you the weight again; nothing more than what was held is
@@ -136,13 +151,16 @@ Each product highlights **what they asked for** (options and note) to prepare an
 **Accept** or **Can't** (10 min) → for each by-the-pound item: **real weight + scale photo** (required; the weight can't go over 3 times what was
 asked) → **Out of stock**: remove it (not charged) or offer another product (by the unit or **by the pound**) → **Send to the client**. If the
 real total goes over what was held, **Ask OK for $X more** appears (or cut less): the order isn't marked ready until the customer says it's fine;
-if they say no, cut less and send the weight again. If **nothing is left** of what they ordered, sending it closes the order with no charge and lets them know → **It's ready / On the way** → **Picked up / Delivered**.
+if they say no, cut less and send the weight again. If you **change the weight or remove something after sending it**, the order says **Send it again**: send it again so the customer sees the new total. If **nothing is left** of what they ordered, the order closes on its own with no charge, when you send it or when the last swap is declined or expires, and they are told → **It's ready / On the way** → **Picked up / Delivered**.
 
 ### FAQ
 - **Can I order two cuts of the same product?** Yes: choose one, add it, then add again with the other. They show as two lines.
 - **Does the note change the price?** No. Only options that say how much they add change the price.
 - **Can they charge me more than what was held?** Only with your OK: if it weighs more, the market asks you («Ask OK for $X more») and you decide
   whether it's fine or they should cut less. Never without your OK.
+- **Why is more held than it costs?** Because by-the-pound items rarely weigh exactly what you asked: 10% more of that part is held and only what it weighed is charged. The rest is
+  released.
+- **What if the total changes while I'm looking at it?** You are never charged more than what you saw: the screen shows the new total and you decide.
 - **Am I charged twice if they ask for my OK for more?** You are not overcharged: only what is missing is held. At the end the real amount is
   charged, split between the two holds, so your statement may show two charges that add up to the real amount; what is left
   over is released.

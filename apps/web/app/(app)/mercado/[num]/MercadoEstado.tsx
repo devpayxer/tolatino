@@ -34,10 +34,10 @@ const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-4";
 
-export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = false, chatRep = null, alc = null, cierre = null, ayuda = null, franja = null }: { franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; alc?: AlcoholDelPedido | null; v: MercadoVista; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null }) {
+export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = false, chatRep = null, alc = null, cierre = null, ayuda = null, franja = null, bajo = false }: { bajo?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; alc?: AlcoholDelPedido | null; v: MercadoVista; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const router = useRouter();
-  const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [foto, setFoto] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(bajo ? (v.local ? E2(`El precio bajó: ahora son ${money(v.t.est)}.`, `The price went down: it is now ${money(v.t.est)}.`) : E2(`El precio bajó: se retuvieron ${money(v.t.ret)}.`, `The price went down: ${money(v.t.ret)} was held.`)) : null), [foto, setFoto] = useState<string | null>(null);
   // Lo que cambia por el mercado (acepta, pesa, propone) se ve sin recargar: se vuelve a leer cada 15 s mientras sigue vivo.
   useEffect(() => { if (!["pending", "confirmed"].includes(v.st)) return; const t = setInterval(() => refrescar(router), 15000); return () => clearInterval(t); }, [v.st, router]);
   const t = v.t, del = v.modo === "delivery", D = v.detalle, R = v.reparto, rep = R?.rep?.nombre ?? null;
@@ -45,10 +45,11 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
   // «Está bien, cobrar» (con el OK por más si lo piden). Si el banco pide confirmar, la hoja y otra vez lo mismo (la misma llave).
   const aprobar = async () => {
     if (ocupado) return; setOcupado(true); setError(null);
-    const r = await mercAprobar(v.numero).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not do it. Check your connection." } }));
+    const r = await mercAprobar(v.numero, { total: t.real, ...(v.okMas != null ? { deposito: v.okMas } : {}) }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not do it. Check your connection." } }));
     setOcupado(false);
     if (r.ok) { setFlash(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("Listo.", "Done.")); refrescar(router); return; }
     if (V.pide(r, () => { void aprobar(); })) return;
+    if ("cambio" in r && r.cambio) refrescar(router); // S-48 · cambió lo que veía: la pantalla trae el total de ahora y la persona decide otra vez
     setError(es ? r.msg.es : r.msg.en);
   };
   const cuando = new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(v.cuando)).replace(/\./g, "");
@@ -71,6 +72,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
       cierre.noEntregado ? E2("Tu pedido no se entregó", "Your order was not delivered") : cierre.por === "equipo" ? E2("El equipo de To’Latino canceló tu pedido", "The To’Latino team cancelled your order") : E2("El mercado canceló tu pedido", "The market cancelled your order"), `${nm(cierre.motivo)}. ${nm(cierre.dinero)}`]
     : noEnt ? ["warning", "var(--tl-danger)", alc.fase === "vuelta" ? E2("EN PROCESO", "IN PROGRESS") : E2("DEVUELTO", "RETURNED"), resumenAlcohol(alc, es)!.t, resumenAlcohol(alc, es)!.s]
     : v.st === "pending" ? ["clock", "var(--tl-action)", E2("PEDIDO ENVIADO", "ORDER SENT"), E2(`Esperando a ${v.negocio.nombre}`, `Waiting for ${v.negocio.nombre}`), v.local ? E2("Pagas en el mercado al recoger. Si no aceptan en 10 min, se cancela.", "You pay at the market at pickup. If they do not accept within 10 min, it is cancelled.") : E2(`Se retuvieron ${money(t.ret)}. Si no aceptan en 10 min, se libera.`, `${money(t.ret)} was held. If they do not accept within 10 min, it is released.`)]
+      : v.corrige ? ["scale", "var(--tl-pro-ink)", E2("CORRIGIENDO", "CORRECTING"), E2("El mercado está corrigiendo tu pedido", "The market is correcting your order"), v.local ? E2("Espera el nuevo total. El de antes ya no vale.", "Wait for the new total. The previous one no longer applies.") : E2("Espera el nuevo total. El de antes ya no vale y no se cobró nada.", "Wait for the new total. The previous one no longer applies and nothing was charged.")]
       : v.st === "confirmed" && D === "preparando" ? ["bag", "var(--tl-action)", E2("PREPARANDO", "PREPARING"), E2("Están armando tu pedido", "Your order is being prepared"), E2("Te mandan la foto de la balanza de lo que va por peso.", "They send the scale photo for by-weight items.")]
       : v.st === "confirmed" && D === "pesado" && !v.aprobado ? ["scale", "var(--tl-pro-ink)", E2("ASÍ LO PESARON", "HERE IS THE WEIGHT"), `${E2("Total real: ", "Real total: ")}${money(t.real)}`, v.local ? E2("Lo pagas en el mercado al recoger.", "You pay it at the market at pickup.") : E2("Revísalo. Se cobra cuando digas que está bien.", "Check it. It is charged when you say it is OK.")]
       : v.st === "confirmed" && D === "camino" ? ["truck", "var(--tl-open-text)", E2("EN CAMINO", "ON THE WAY"), rep ? (R?.llego ? E2(`${rep} llegó con tu pedido`, `${rep} is here with your order`) : E2(`${rep} te lo lleva`, `${rep} is bringing it`)) : E2("Tu pedido va en camino", "Your order is on the way"), v.win ? E2(`Llega antes de las ${v.win}.`, `Arrives before ${v.win}.`) : ""]
@@ -163,7 +165,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
     : nadie ? <AvisoAyuda href={`${hrefAyuda}?de=compa`} boton={E2("Pedir ayuda", "Ask for help")} texto={E2("¿No estás de acuerdo con que nadie lo recibió? Puedes pedir ayuda hasta 7 días después.", "Do you disagree that nobody received it? You can ask for help for up to 7 days.")} /> : null;
   const acts = (
     <div className="grid gap-2">
-      {v.st === "confirmed" && D !== "preparando" && !v.aprobado && !v.local && !v.props.length && v.okMas == null && t.mas === 0 && <Button block icon="check" disabled={ocupado} onClick={() => void aprobar()}>{`${E2("Está bien, cobrar ", "Looks good, charge ")}${money(Math.min(t.real, t.ret))}`}</Button>}
+      {v.st === "confirmed" && D !== "preparando" && !v.aprobado && !v.local && !v.props.length && v.okMas == null && t.mas === 0 && <Button block icon="check" disabled={ocupado} onClick={() => void aprobar()}>{`${E2("Está bien, cobrar ", "Looks good, charge ")}${money(t.real)}`}</Button>}
       {cancelaMercado(v) && <Button block variant="secondary" icon="close" disabled={ocupado} onClick={() => void hacer(() => mercCancelar(v.numero), E2("Cancelado. No se cobró nada.", "Cancelled. Nothing was charged."))}>{E2("Cancelar pedido", "Cancel order")}</Button>}
       {/* 9w-12p1 · Al repartidor con número oculto, solo mientras la entrega está activa (lo decide el servidor). */}
       {chatRep != null ? <ContactoRepartidor numero={v.numero} es={es} llamar={llamarRep} nombre={chatRep} /> : llamarRep && <LlamarRepartidor numero={v.numero} es={es} />}

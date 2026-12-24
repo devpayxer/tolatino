@@ -1,4 +1,5 @@
 import "server-only";
+import { ALERGENOS } from "./unidad-venta";
 import { db } from "./db";
 import { AGOTADO_SQL } from "./menu";
 import { herramientaRetail } from "./retail";
@@ -54,10 +55,10 @@ export async function mercPublico(negocio: string, userId: string | null = null)
               coalesce(i.shop_kind, 'unid') as k, i.ebt, i.age_min as edad, (${esAlcoholSql("i")} and ao.ok) as alcohol,
               i.in_store_only or not i.sell or not ao.ok or tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id)) is null as tienda, -- sin tasa se ve y no se pide (porción C)
               ${AGOTADO_SQL("i", "$2")} as ago,
-              case when i.template_id is not null or (select k.catalog_on from categories k where k.id = 'NEG-MERC') then i.tags else '{}'::text[] end as tags,
+              case when i.template_id is not null or (select k.catalog_on from categories k where k.id = 'NEG-MERC') then i.tags else array(select t from unnest(i.tags) with ordinality x(t, n) where t = any($4::text[]) order by n) end as tags, -- lo que puede contener (salud) sale siempre
               ${GRUPOS_MERC_SQL("i")} as g
          from items i ${VENTA_NEGOCIO_SQL("$1")} cross join lateral (select ${alcoholOkSql("i")} as ok offset 0) ao
-        where i.business_id = $1 and ${PRODUCTO_MERCADO_VIVO("i")} order by i.sort, i.id limit 200`, [negocio, b.tz, userId]),
+        where i.business_id = $1 and ${PRODUCTO_MERCADO_VIVO("i")} order by i.sort, i.id limit 200`, [negocio, b.tz, userId, [...ALERGENOS]]),
     db().query<{ id: string; pedidos: number; uds: number; cents: number }>(ventasSqlDe("market_order"), [negocio]),
     db().query<{ id: string }>(`select id::text from items where business_id = $1 and module = 'shop' and featured and removed_at is null and status = 'live' and ${CONTROL_OK("items")} order by items.sort, items.id`, [negocio]),
     platosGuardadosDe(userId, negocio), // 9t · lo que la persona guardó de este mercado (el corazón de la hoja; una consulta)

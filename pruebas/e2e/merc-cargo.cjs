@@ -21,7 +21,7 @@ const P = completarPasarela({
 }, D);
 const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': { avisar: async () => true, avisarMuchos: async () => undefined, avisarNegocio: async () => true }, 'apps/web/lib/pagos/pasarela.ts': { pasarela: P }, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false },
   'apps/web/lib/admin.ts': { auditar: async () => undefined }, 'apps/web/lib/soporte.ts': { avisarCaso: async () => undefined } };
-const MER = cargarApp('apps/web/lib/mercado.ts', S), C = cargarApp('apps/web/lib/cobros.ts', S), TX = cargarApp('apps/web/lib/admin-tx.ts', S), K = cargarApp('apps/web/lib/margenes-calculo.ts', S);
+const MER = require('../lib/merc-visto.cjs')(cargarApp('apps/web/lib/mercado.ts', S)), C = cargarApp('apps/web/lib/cobros.ts', S), TX = cargarApp('apps/web/lib/admin-tx.ts', S), K = cargarApp('apps/web/lib/margenes-calculo.ts', S);
 const usd = (n) => `$${(n / 100).toFixed(2)}`;
 
 (async () => {

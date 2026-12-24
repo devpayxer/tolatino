@@ -31,7 +31,7 @@ const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': avisos, 'apps/web
 // Las acciones REALES del Super Admin (confirmar y quitar), con quien firma puesto a mano.
 let FIRMA = null; const auditado = [];
 const ADM = { ...S, 'apps/web/lib/admin.ts': { auditar: async (c, x) => { auditado.push(x); }, staff: async () => FIRMA }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'next/cache': { revalidatePath: () => undefined }, 'next/server': { after: () => undefined } };
-const M = cargarApp('apps/web/lib/mayoreo.ts', S), C = cargarApp('apps/web/lib/mayoreo-comun.ts', S), CI = cargarApp('apps/web/lib/encargos-ciclo.ts', S), MER = cargarApp('apps/web/lib/mercado.ts', S);
+const M = cargarApp('apps/web/lib/mayoreo.ts', S), C = cargarApp('apps/web/lib/mayoreo-comun.ts', S), CI = cargarApp('apps/web/lib/encargos-ciclo.ts', S), MER = require('../lib/merc-visto.cjs')(cargarApp('apps/web/lib/mercado.ts', S));
 
 const persona = async (n) => (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Prd3') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1), n])).id;
 const PTO = 'POINT(-75.9746 40.9584)';

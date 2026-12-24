@@ -108,8 +108,8 @@ export function impuestoPorClase({ readFileSync, readdirSync, existsSync, falla,
   antes("pedir.ts", pe, "if (fila.tax === null) {", "impuestoDeGrupo(L.filter(", "crearPedido rechaza un plato sin tasa, con su mensaje, antes de la cuenta");
   if (!me.includes("puede: x.puede && x.tax !== null &&")) no(W + "mercado.ts", "la lista del mercado: lo que no tiene tasa no se puede pedir");
   antes("mercado.ts", me, 'if (it.tax === null) { await c.query("rollback"); const t = sinTasa(it.name); return no(t.es, t.en); }', "impuestoDeLinea(unit * q, it.tax)", "crearPedidoMercado rechaza un producto sin tasa antes de la cuenta");
-  antes("mercado.ts", me, "if (V !== undefined && !(precioVistoVale(", "await retenerPedido(", "crearPedidoMercado compara lo que se vio (envío, total y lo que se retiene) antes de retener");
-  if (!/\(V as VistoMerc\)\.retener === retener\)/.test(me)) no(W + "mercado.ts", "lo que se retiene también se compara con lo que se vio");
+  antes("mercado.ts", me, "const vio = montoVisto({ total: V.total, deposito: V.retener }, { total: est,", "await retenerPedido(", "crearPedidoMercado compara lo que se vio (total y lo que se retiene) antes de retener");
+  if (!/\.\.\.\(conTarjeta \? \{ deposito: retener \} : \{\}\) \}, \{ deposito: [^\n]*\n\s*if \(!vio\.vale\) \{ await c\.query\("rollback"\); return /.test(me)) no(W + "mercado.ts", "lo que se retiene también se compara con lo que se vio");
   antes("mercado.ts", me, "if (s.tax === null) return no(", "await marcar();", "noHay: el sustituto se revisa antes de marcar la línea");
   if ((me.match(/set status = 'out'/g) ?? []).length !== 1 || !/const marcar = \(\) => c\.query\(`update operation_lines set status = 'out'/.test(me)) no(W + "mercado.ts", "la línea se marca «no hay» solo con marcar(), cuando el cambio sigue");
   if (!/if \(sin\) return \{ ok: false, msg: sinTasa\(sin\.n\) \};/.test(ap) || !/if \(sin\) return \{ ok: false, msg: sinTasa\(sin\) \};/.test(ap) || !/if \(x === null\) throw new SinTasa\(\);/.test(ap)) no(W + "apartados.ts", "un artículo sin tasa no se aparta ni se cotiza (con su mensaje)");
