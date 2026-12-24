@@ -1116,17 +1116,17 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | HGR-1, 2, 34, 35, 36, 37 y 41 | Dinero, en privado | Repartidos por la coordinación | — | — | No |
 | AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | 129e7e7ca | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
 | AUT-2 | Depósito «25.00» guardado como $250 | Super Admin | 129e7e7ca | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
-| AUT-3 | El botón principal rechaza todo el estimado | Auto y Hogar | — | — | No |
-| AUT-33 | «No se ha cobrado nada» con el depósito cobrado | Auto y Hogar | — | — | No |
-| AUT-34 | Tras «No había nadie», textos de una visita hecha | Auto y Hogar | — | — | No |
-| AUT-42 | Los $95 del diagnóstico no se cobran nunca | Auto y Hogar | — | — | No |
+| AUT-3 | El botón principal rechaza todo el estimado | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
+| AUT-33 | «No se ha cobrado nada» con el depósito cobrado | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
+| AUT-34 | Tras «No había nadie», textos de una visita hecha | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
+| AUT-42 | Los $95 del diagnóstico no se cobran nunca | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
 | AUT-43 | Promete retener un depósito sin Cobros activados | Auto y Hogar | a036d0923 | Paquete 5b | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
 | AUT-48 | El concesionario debe llamar y no tiene el teléfono | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
 | AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
 | AUT-50 | Un GAP de $495 dice «Gratis» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
 | AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
 | AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | a5dd6df8b | Con Servicios | Sí, en copia local; falta servirse |
-| AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | — | — | No |
+| AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
 | HOG-5 | Cancelar a tiempo la visita ya cobrada de un plan | Hogar 2 | — | — | No: va en su segunda entrega |
 | HOG-6 | Saltar o pausar y cancelar el plan hacía perder la visita pagada | Hogar 2 | dff9c7878 | Con Hogar 2 | Sí, en copia local; falta servirse |
 | AUT-88 y HGR-42 | El equipo no puede devolver una cita cobrada sin depósito (cuenta en Autos y en Hogar) | Iglesias y Noche | d2041b088 | Con Integración | Sí, en copia local de d2041b088; falta servirse |
@@ -1372,3 +1372,18 @@ Incluye `35ad729fc`. Equipo en computadora y teléfono; clientes en teléfono ES
 Super Admin › Soporte › un caso con operación › «Resolver y devolver». Se escribe un monto mayor que lo que queda: «Puedes devolver hasta $1,464.80». Se corrige a $300 y contesta «Con este envío ya se devolvieron $2,000. No se devolvió nada más: actualiza la pantalla antes de hacer otra». No salió ningún dinero, y actualizar no lo arregla: esa persona del equipo ya no puede devolver desde ese caso, ni entrando en otro navegador. Debería decir el tope y aceptar el monto corregido.
 
 Repetido en dos citas (TK-90001 en teléfono, TK-90002 en computadora) y en un pedido (TK-90003). La cola de ayuda y Transacciones sí aceptan el monto corregido, así que hay otro camino. El intento queda como fallido y el barrido no lo paga. Código: `lib/soporte-equipo.ts`, la comparación de monto (`fila.amount !== cents`) va antes de mirar si la fila falló, y la llave sigue abierta tras el «no». Llegó en `3ed35a7fc`; no está en `main`.
+
+## Repetido sobre los arreglos de Auto y Hogar, `9440bf3a6` (24 dic, copia local limpia)
+
+Reservas hechas en la app; estimados, llegadas y cierres, desde el panel en teléfono ES. En dos citas y en la espera se adelantó la hora en la base.
+
+- **AUT-3, arreglado:** con la cita abierta, el estimado llega con lo necesario marcado y el botón dice «Aprobar». Las versiones 2 y 3 llegaron sin recargar, avisan del cambio y la 3 se aprobó (C-4839, computadora EN).
+- **AUT-33, arreglado:** con $20 de depósito dice «Your $20 deposit is already paid: it comes off what you approve». Al no querer el arreglo de un diagnóstico de $60, se retienen los $40 que faltan (C-4841).
+- **AUT-34, arreglado:** tras «No había nadie», la cita dice que nadie estaba y que el depósito se queda; ya no hay total por pagar ni reseña (C-4842).
+- **AUT-42, arreglado:** los $95 se dicen en la ficha, la reserva, el panel y el botón «Pagar solo el diagnóstico · $95», y se cobran al entregar (C-4840, teléfono ES).
+- **AUT-62, arreglado:** sin su punto en el mapa, la página dice «Todavía no atiende a domicilio» y ofrece «Llamar»; en Servicios, el dueño lee qué le falta y el botón lo lleva a ponerlo.
+- **Pasan enteras:** `tu-dinero-cita`, `domicilio-sin-punto`, `visita-minimo`, `estimado-baja` y `cierre-con-ayuda`.
+
+### AUT-90 · A domicilio, «No había nadie» se queda con el depósito al primer toque, sin preguntar ni poder deshacerlo · se nota (nuevo)
+
+Panel › la cita, después de «Llegué» y los 15 minutos de espera. Un toque cierra la cita, el depósito de $20 se queda con el negocio y al cliente le llega «No te encontraron». Después solo queda «Escribirle». Está justo debajo de «Terminé». Debería preguntar antes, como ya hacen «No llegó» y el otro «No había nadie» desde BEL-10. Visto una vez en pantalla (C-4842) y confirmado en el código: `app/panel/Citas.tsx:458` manda el paso directo en vez de abrir la pregunta. Por el código, en Hogar sale el mismo botón; no lo he visto en pantalla. El cliente puede pedir ayuda desde su cita.
