@@ -1,3 +1,4 @@
+import { fechaCasa } from "@/lib/zona";
 import { AdminNote, AuditLog } from "@tolatino/ui";
 import { db } from "@/lib/db";
 import { idioma } from "@/lib/idioma";
@@ -8,7 +9,7 @@ import { cambioLegible, sinLoEscrito } from "@/lib/auditoria-texto";
 type EF = (es: string, en: string) => string;
 const hace = (d: Date, E2: EF) => {
   const m = Math.round((Date.now() - d.getTime()) / 60000);
-  return m < 1 ? E2("Ahora", "Now") : m < 60 ? E2(`Hace ${m} min`, `${m} min ago`) : m < 1440 ? E2(`Hace ${Math.round(m / 60)} h`, `${Math.round(m / 60)} h ago`) : d.toLocaleDateString((E2("", "x") === "x" ? "en-US" : "es-US"), { day: "numeric", month: "short", timeZone: "America/New_York" });
+  return m < 1 ? E2("Ahora", "Now") : m < 60 ? E2(`Hace ${m} min`, `${m} min ago`) : m < 1440 ? E2(`Hace ${Math.round(m / 60)} h`, `${Math.round(m / 60)} h ago`) : fechaCasa(d, E2("", "x") !== "x", { day: "numeric", month: "short" });
 };
 
 export async function Auditoria({ limite = 50, titulo }: { limite?: number; titulo?: string }) {

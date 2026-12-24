@@ -2,6 +2,7 @@
 /* Menú del panel (Lo que vendes › Menú): platos, categorías, grupos de opciones, inventario y horarios. Cada acción:
    mismo sitio, miembro activo con acceso a «Lo que vendes» (parte cat), datos revisados en el servidor y una línea en la
    auditoría. Nada se borra (removed_at). Los pedidos ya hechos guardan su copia del plato: cambiar aquí no los toca. */
+import { contradiceTexto, leerDietary, marSinDecir, type Dietary } from "@/lib/dieta";
 import { mismoOrigen } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -13,7 +14,8 @@ import { editorDe } from "@/lib/modulos-editor";
 import { AGOTADO_SQL, QUEDAN_SQL } from "@/lib/menu";
 import { catalogoOn } from "@/lib/onb/alta-catalogo";
 import { esClaseImpuesto } from "@/lib/clases-impuesto";
-import { comoTalla } from "@/lib/unidad-venta";
+import { comoTalla, esPasoLb } from "@/lib/unidad-venta";
+import { guardarCombo, leerCombos } from "@/lib/combos";
 import { leerDinero, primerMal, LIM_NUM, numeroDe, parejas, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 
 type Bi = { es: string; en: string };
@@ -56,21 +58,22 @@ const hoyLocal = `(now() at time zone (select c.timezone from cities c join busi
 /* ── Plato: crear o guardar ── */
 export type PlatoIn = {
   name: string; en: string; desc: string; descEn: string; price: string; sec: string; tax: number; photos: string[]; sell: boolean; ch: string[];
-  ago: boolean; agoU: string; stk: string; left: number; par: number; maxQ: number; tags: string[]; extra: number; feat: boolean; avail: string; av: unknown; grp: string[];
+  ago: boolean; agoU: string; stk: string; left: number; par: number; maxQ: number; tags?: string[] /* la app de antes; la de ahora manda dietary */; dietary?: Dietary; extra: number; feat: boolean; avail: string; av: unknown; grp: string[];
   shop?: ShopIn | null;
   clase?: string | null; // CA-7a, porción C · la clase de impuesto del artículo (lib/clases-impuesto.ts); null = la de su sugerido, o ninguna
+  lbStep?: number; // C-6 (0854) · un plato por libra, de a cuánto se vende: 1, 0.5 o 0.25
   rest?: string | null; // 9dd-4 · lo que DoorDash no lleva (items.restricted): una clase de lib/drive-clases.ts o null. Un pedido con un artículo marcado nunca va por DoorDash.
 };
 
 /* Lo guardado de un plato o producto, con lo que su plantilla fija (t_*). «ago» y «left» son los de ahora mismo, como los enseña la pantalla. */
 type Guardado = { sec: string | null; name: Bi; descr: Partial<Bi>; cents: number; tax: number; photos: string[]; sell: boolean; ch: string[]; ago: boolean; agoU: string; stk: string; left: number; par: number; maxQ: number;
-  tags: string[]; extra: number; feat: boolean; avail: string; av: unknown; grp: string[]; restricted: string | null; unit: string; clase: string | null; alc: boolean; tpl: boolean;
+  tags: string[]; dietary: Dietary; extra: number; feat: boolean; avail: string; av: unknown; grp: string[]; restricted: string | null; unit: string; lbStep: number; clase: string | null; alc: boolean; tpl: boolean;
   k: string | null; ebt: boolean; edad: number; tienda: boolean; label: Bi | null; tallas: string[]; t_edad: number; t_tienda: boolean; t_restr: string | null };
 async function guardado(c: PoolClient, negocio: string, item: string, mod: string): Promise<Guardado | null> {
   const tz = `(select c.timezone from cities c join businesses b on b.city_id = c.id where b.id = $1)`;
   return (await c.query<Guardado>(
     `select i.section_id::text as sec, i.name, i.descr, i.price_cents as cents, i.tax_pct::float as tax, i.photos, i.sell, i.channels as ch, ${AGOTADO_SQL("i", tz)} as ago, i.sold_out_until as "agoU", i.stock_mode as stk,
-            ${QUEDAN_SQL("i", tz)} as left, i.stock_par as par, i.max_qty as "maxQ", i.tags, i.extra_min as extra, i.featured as feat, i.avail, i.av, array(select x::text from unnest(i.group_ids) x) as grp, i.restricted, i.unit,
+            ${QUEDAN_SQL("i", tz)} as left, i.stock_par as par, i.max_qty as "maxQ", i.tags, i.dietary, i.extra_min as extra, i.featured as feat, i.avail, i.av, array(select x::text from unnest(i.group_ids) x) as grp, i.restricted, i.unit, i.lb_step::float as "lbStep",
             i.tax_class as clase, i.alcohol_class is not null as alc, i.template_id is not null as tpl, i.shop_kind as k, i.ebt, i.age_min as edad, i.in_store_only as tienda, i.size_label as label,
             array(select v.label from item_variants v where v.item_id = i.id and v.removed_at is null order by v.sort, v.id) as tallas,
             coalesce((select t.age_min from service_templates t where t.id = i.template_id and t.module <> 'svc'), 0)::int as t_edad,
@@ -80,7 +83,7 @@ async function guardado(c: PoolClient, negocio: string, item: string, mod: strin
 /* Regla 3 de la porción C · Un campo que NO llega (undefined: una pestaña o una app de antes) se guarda como estaba: nunca se borra. */
 function completar(p: PlatoIn, g: Guardado): PlatoIn {
   const base: PlatoIn = { name: g.name.es, en: g.name.en ?? "", desc: g.descr?.es ?? "", descEn: g.descr?.en ?? "", price: String(g.cents / 100), sec: g.sec ?? "", tax: g.tax, photos: g.photos, sell: g.sell, ch: g.ch, ago: g.ago, agoU: g.agoU, stk: g.stk,
-    left: Math.max(0, g.left), par: g.par, maxQ: g.maxQ, tags: g.tags, extra: g.extra, feat: g.feat, avail: g.avail, av: g.av, grp: g.grp, clase: g.clase, rest: g.restricted };
+    left: Math.max(0, g.left), par: g.par, maxQ: g.maxQ, tags: g.tags, dietary: g.dietary, extra: g.extra, feat: g.feat, avail: g.avail, av: g.av, grp: g.grp, clase: g.clase, rest: g.restricted };
   const shop0: ShopIn = { k: g.k ?? "unid", ebt: g.ebt, edad: g.edad, tienda: g.tienda, label: g.label?.es ?? "Talla", tallas: g.tallas };
   const llega = <T extends object>(x: T | null | undefined) => Object.fromEntries(Object.entries(x ?? {}).filter(([, v]) => v !== undefined)) as Partial<T>;
   return { ...base, ...llega(p), shop: { ...shop0, ...llega(p?.shop) } };
@@ -107,13 +110,18 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     if (!ID.test(String(p?.sec))) return no("Elige la categoría.", "Pick the category.");
     const ch = (Array.isArray(p?.ch) ? p.ch : []).filter((x) => x === "dlv" || x === "pick");
     const sell = !!p?.sell;
-    if (sell && !ch.length) return no("Enciende delivery o pickup, o apaga «Se pide en línea».", "Turn on delivery or pickup, or turn off “Ordered online”.");
+    if (sell && !ch.length) return no("Enciende delivery o recoger, o apaga «Se pide en línea».", "Turn on delivery or pickup, or turn off “Ordered online”.");
     const avail = ["cat", "siempre", "own"].includes(p?.avail) ? p.avail : "cat", av = avail === "own" ? avOk(p?.av) : null;
     if (avail === "own" && !av) return no("Elige los días y las horas de su horario.", "Pick the days and hours.");
     const stk = ["none", "day", "qty"].includes(p?.stk) ? p.stk : "none";
     const left = Math.max(0, Math.min(stk === "qty" ? 999 : 300, Math.round(Number(p?.left) || 0))), par = Math.max(1, Math.min(300, Math.round(Number(p?.par) || 1)));
     const maxQ = Math.max(0, Math.min(99, Math.round(Number(p?.maxQ) || 0))), extra = Math.max(0, Math.min(60, Math.round((Number(p?.extra) || 0) / 5) * 5));
     const tags = [...new Set((Array.isArray(p?.tags) ? p.tags : []).filter((t) => TAGS.has(t)))];
+    // C-6 · Lo que lleva, en tres estados (0850): solo claves conocidas con «si» o «no»; lo que se contradice no se guarda, se dice qué choca.
+    const dieta = leerDietary(p?.dietary), choca = contradiceTexto(dieta);
+    if (choca) return no(choca.es, choca.en);
+    const mar = marSinDecir(dieta, itemId === "new" ? tags : (await c.query<{ t: string[] | null }>(`select i.tags as t from items i where i.id = $1::bigint and i.business_id = $2`, [ID.test(itemId) ? itemId : null, a.negocio.id])).rows[0]?.t ?? []);
+    if (mar) return no(mar.es, mar.en);
     // Solo null explícito quita la marca de lo que DoorDash no lleva; otra cosa que no sea una clase no se acepta. Sin llegar, la guardada (completar).
     if (p?.rest !== undefined && p.rest !== null && !esClaseRestringida(p.rest)) return no("Vuelve a elegir si DoorDash lo puede llevar.", "Choose again whether DoorDash can carry it.");
     // Regla 3 · El tabaco de un sugerido lo es siempre; un alcohol sin clasificar, mientras no diga otra cosa.
@@ -155,6 +163,12 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
       return no("Elige qué es, para el impuesto. Sin eso no se puede vender.", "Choose what it is, for tax. Without it, it cannot be sold.");
     // Regla 7 · Por qué se cobra: por libra lo que se pesa; lo demás conserva la suya (un plato por persona sigue por persona).
     const unit = sh ? (sh.k === "peso" ? "lb" : prev && prev.unit !== "lb" ? prev.unit : "u") : prev?.unit ?? "u";
+    // C-6 (0854) · De a cuánto se vende lo que va por libra: solo un plato del menú y con menu_completo encendido. Apagado, o si no llega (una pestaña de antes), se queda como estaba.
+    let lbStep = prev?.lbStep ?? 1;
+    if (!sh && unit === "lb" && entra?.lbStep !== undefined && (await c.query<{ on: boolean }>(`select enabled as on from feature_flags where key = 'menu_completo'`)).rows[0]?.on === true) {
+      if (!esPasoLb(entra.lbStep)) return no("Vuelve a elegir de a cuánto se vende.", "Choose again how much it is sold by.");
+      lbStep = entra.lbStep;
+    }
     const grp = [...new Set((Array.isArray(p?.grp) ? p.grp : []).filter((x) => ID.test(String(x))))];
     const okG = (await c.query<{ id: string }>(`select id::text from option_groups where business_id = $1 and removed_at is null and id = any($2::bigint[])`, [b, grp])).rows.map((x) => x.id);
     const grupos = grp.filter((x) => okG.includes(x));
@@ -169,25 +183,25 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     // Lo que no se pide en la app (21+, servicio, solo en la tienda) no se puede pedir en línea. Un plato con alcohol clasificado conserva lo suyo: lo decide el alcohol.
     const vende = tienda && !(prev?.alc && !sh) ? false : sell;
     const vals = [b, p.sec, JSON.stringify({ es: name, en }), JSON.stringify({ es: desc, en: descEn }), cents, tax, fot, vende, ch, !!p?.ago, agoU, stk, left, par, maxQ, tags, extra, !!p?.feat, avail, av ? JSON.stringify(av) : null, grupos,
-      mod, unit, sh?.k ?? null, ebt, edad, tienda, sh?.label ? JSON.stringify(sh.label) : null, rest, clase];
+      mod, unit, sh?.k ?? null, ebt, edad, tienda, sh?.label ? JSON.stringify(sh.label) : null, rest, clase, JSON.stringify(dieta), lbStep];
     let id = itemId;
     if (nuevo) {
       id = (await c.query<{ id: string }>(
         `insert into items (business_id, section_id, name, descr, price_cents, tax_pct, photos, sell, channels, sold_out, sold_out_until, stock_mode, stock_left, stock_par, max_qty, tags, extra_min, featured, avail, av, group_ids,
-                            module, unit, shop_kind, ebt, age_min, in_store_only, size_label, restricted, tax_class, sold_out_at, stock_day, sort)
-         values ($1, $2::bigint, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::jsonb, $21::bigint[], $22, $23, $24, $25, $26, $27, $28::jsonb, $29, $30, case when $10 then now() end, ${hoyLocal},
+                            module, unit, shop_kind, ebt, age_min, in_store_only, size_label, restricted, tax_class, dietary, lb_step, sold_out_at, stock_day, sort)
+         values ($1, $2::bigint, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::jsonb, $21::bigint[], $22, $23, $24, $25, $26, $27, $28::jsonb, $29, $30, $31::jsonb, $32, case when $10 then now() end, ${hoyLocal},
                  (select coalesce(max(sort), 0) + 1 from items where business_id = $1 and section_id = $2::bigint)) returning id::text`, vals)).rows[0]!.id;
     } else {
       await c.query(
         `update items set section_id = $2::bigint, name = $3::jsonb, descr = $4::jsonb, price_cents = $5, tax_pct = $6, photos = $7, sell = $8, channels = $9,
                 sold_out = $10, sold_out_until = $11, sold_out_at = case when $10 and not sold_out then now() when not $10 then null else sold_out_at end,
                 stock_mode = $12, stock_left = $13, stock_par = $14, stock_day = ${hoyLocal}, max_qty = $15, tags = $16, extra_min = $17, featured = $18, avail = $19, av = $20::jsonb,
-                group_ids = $21::bigint[], unit = $23, shop_kind = $24, tax_class = $30,
+                group_ids = $21::bigint[], unit = $23, shop_kind = $24, tax_class = $30, dietary = $31::jsonb, lb_step = $32,
                 -- 9al-7 · Un artículo con alcohol clasificado (Alcohol, acciones-alcohol.ts) sigue 21+, «alcohol» y sin EBT: solo «Quitar el alcohol» lo cambia.
                 ebt = case when alcohol_class is null then $25 else false end, age_min = case when alcohol_class is null then $26 else 21 end,
                 in_store_only = case when alcohol_class is null then $27 else in_store_only end, size_label = $28::jsonb,
                 restricted = case when alcohol_class is null then $29 else 'alcohol' end, updated_at = now()
-          where id = $31::bigint and business_id = $1 and module = $22`, [...vals, itemId]);
+          where id = $33::bigint and business_id = $1 and module = $22`, [...vals, itemId]);
     }
     // Tallas: las nuevas entran en 0 (se suben en Tu herramienta); las que se quitan quedan con removed_at. Escribirla con otras mayúsculas es la misma talla, con lo que le queda.
     if (sh) {
@@ -201,7 +215,7 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
       }
     }
     const de = (r: string | null, e: number, k: string | null, t: number) => ({ ...(prev?.restricted || rest ? { noDoorDash: r } : {}), ...((prev?.edad ?? 0) !== edad ? { edad: e } : {}), ...((prev?.clase ?? null) !== clase ? { impuesto: k } : {}), ...(prev && (prev.tax === 0) !== (tax === 0) ? { exento: t === 0 } : {}) });
-    await auditar(c, a, nuevo ? (mod === "shop" ? "producto.agregar" : "menu.plato.agregar") : (mod === "shop" ? "producto.editar" : "menu.plato.editar"), prev ? { plato: prev.name.es, precio: prev.cents, ...de(prev.restricted, prev.edad, prev.clase, prev.tax) } : null, { plato: name, precio: cents, ...de(rest, edad, clase, tax) });
+    await auditar(c, a, nuevo ? (mod === "shop" ? "producto.agregar" : "menu.plato.agregar") : (mod === "shop" ? "producto.editar" : "menu.plato.editar"), prev ? { plato: prev.name.es, precio: prev.cents, ...(prev.lbStep !== lbStep ? { deA: prev.lbStep } : {}), ...de(prev.restricted, prev.edad, prev.clase, prev.tax) } : null, { plato: name, precio: cents, ...((prev?.lbStep ?? 1) !== lbStep ? { deA: lbStep } : {}), ...de(rest, edad, clase, tax) });
     if (mod === "shop") await recalcularFiltrosRetail(c, b);
     return { ok: true, id } as Res & { id: string };
   });
@@ -265,18 +279,26 @@ export async function platoMover(negocio: string, itemId: string, dir: number): 
    (PLATO_VIVO, PRODUCTO_MERCADO_VIVO y el disparador de la 0522); sin ella salía a $0 en la página.
    CA-7a, P2 · Y su plantilla, su edad, «solo en la tienda» y su alcohol: copiar no le quita el control a nada.
    Porción C, regla 7 · Y todo lo demás: cómo se vende, su unidad, EBT, su clase de impuesto, sus marcas y sus tallas (en 0: la copia no tiene existencias contadas). */
+class NoSeCopia extends Error { constructor(readonly msg: Bi) { super(msg.es); } }
 export async function platoDuplicar(negocio: string, itemId: string): Promise<Res & { id?: string }> {
   if (!ID.test(itemId)) return no("Ese plato no existe.", "That item doesn’t exist.");
   return hacer(negocio, async (c, a) => {
+    // C-6 · Un combo se copia con sus partes; si hoy no se pueden copiar todas, no se copia: la copia sería un plato normal al precio del combo.
+    const k = (await leerCombos(c, a.negocio.id, itemId))[itemId];
+    if (k && (!k.on || !k.pro || k.mal || k.huecos.some((h) => !h.partes.length || h.partes.some((p) => p.mal)))) return no("Este combo no se puede duplicar ahora. Ábrelo y mira qué le falta.", "This combo can’t be duplicated right now. Open it to see what’s missing.");
     const r = (await c.query<{ id: string }>(
-      `insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv, restricted, sort, subcategory_id)
-       select business_id, module, section_id, jsonb_set(name, '{es}', to_jsonb(left(name->>'es' || ' (copia)', 60))), descr, price_cents, unit, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv, restricted, sort + 1, subcategory_id
+      `insert into items (business_id, module, section_id, name, descr, price_cents, unit, lb_step, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, dietary, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv, restricted, sort, subcategory_id)
+       select business_id, module, section_id, jsonb_set(name, '{es}', to_jsonb(left(name->>'es' || ' (copia)', 60))), descr, price_cents, unit, lb_step, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, dietary, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv, restricted, sort + 1, subcategory_id
          from items where id = $2::bigint and business_id = $1 and removed_at is null returning id::text`, [a.negocio.id, itemId])).rows[0];
     if (!r) return no("Ese plato ya no está en tu menú.", "That item is no longer on your menu.");
     await c.query(`insert into item_variants (item_id, business_id, label, sort, stock_left, updated_by) select $1::bigint, business_id, label, sort, 0, $3 from item_variants where item_id = $2::bigint and business_id = $4 and removed_at is null`, [r.id, itemId, a.yo.id, a.negocio.id]);
+    if (k) {
+      const g = await guardarCombo(c, a.negocio.id, r.id, k.huecos.map((h) => ({ id: null, es: h.name.es, en: h.name.en ?? "", req: h.req, min: h.min, max: h.max, p: h.partes.map((p) => ({ id: p.id, extra: (p.extra / 100).toFixed(2), max: p.max })) })));
+      if (!g.ok) throw new NoSeCopia(g.msg); // deshace la copia entera
+    }
     await auditar(c, a, "menu.plato.duplicar", null, { de: itemId, nuevo: r.id });
     return { ok: true, id: r.id } as Res & { id: string };
-  });
+  }).catch((e) => { if (e instanceof NoSeCopia) return no(e.msg.es, e.msg.en); throw e; });
 }
 
 /* ── Cambios en lote (Seleccionar): agotar hoy, activar, mover, precio, dónde se pide, quitar ── */
@@ -384,16 +406,17 @@ export async function categoriaQuitar(negocio: string, secId: string, pasarA: st
 }
 
 /* ── Grupo de opciones: crear o guardar (con los platos que lo usan), agotar una opción, duplicar, quitar ── */
-export async function grupoGuardar(negocio: string, grpId: string, p: { es: string; en: string; req: boolean; max: number; o: { es: string; en: string; p: string | number; on: boolean }[]; use: string[]; sug?: { item: string; g: number } | null }, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string }> {
+export async function grupoGuardar(negocio: string, grpId: string, p: { es: string; en: string; req: boolean; max: number; o: { es: string; en: string; p: string | number; on: boolean; dietary?: Dietary; max?: number; sub?: string | null }[]; use: string[]; sug?: { item: string; g: number } | null }, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string }> {
   const nuevo = grpId === "new";
   if (!nuevo && !ID.test(grpId)) return no("Ese grupo no existe.", "That group doesn’t exist.");
   const es = txt(p?.es, 40), en = txt(p?.en, 40);
-  const opts = (Array.isArray(p?.o) ? p.o : []).map((o) => ({ es: txt(o?.es, 40), en: txt(o?.en, 40), cents: numeroDe(o?.p, (t) => leerDinero(t, LIM_NUM.opcion), 0), on: o?.on !== false })).filter((o) => o.es).slice(0, 30);
+  const opts = (Array.isArray(p?.o) ? p.o : []).map((o) => ({ es: txt(o?.es, 40), en: txt(o?.en, 40), cents: numeroDe(o?.p, (t) => leerDinero(t, LIM_NUM.opcion), 0), on: o?.on !== false, dietary: o?.dietary === undefined ? undefined : leerDietary(o.dietary), max: o?.max, sub: o?.sub })).filter((o) => o.es).slice(0, 30);
+  // C-6 (reglas 2 y 4) · Lo que una opción lleva se comprueba igual que lo del plato.
+  for (const o of opts) { const x = o.dietary && contradiceTexto(o.dietary); if (x) return no(`«${o.es}»: ${x.es}`, `“${o.en || o.es}”: ${x.en}`); }
   if (es.length < 2) return no("Escribe el nombre del grupo.", "Write the group name.");
   const malO = primerMal(...(Array.isArray(p?.o) ? p.o : []).filter((o) => txt(o?.es, 40)).map((o) => [o?.p, (t: unknown) => leerDinero(t, LIM_NUM.opcion)] as const));
   if (malO) return no(malO.es, malO.en);
   if (!opts.length) return no("Agrega al menos una opción con nombre.", "Add at least one named option.");
-  const max = Math.max(1, Math.min(Math.round(Number(p?.max) || 1), opts.length));
   const use = [...new Set((Array.isArray(p?.use) ? p.use : []).filter((x) => ID.test(String(x))))];
   return hacer(negocio, async (c, a) => {
     const b = a.negocio.id;
@@ -411,10 +434,26 @@ export async function grupoGuardar(negocio: string, grpId: string, p: { es: stri
       const pide = pideConfirmar(opts.map((o, i) => ({ campo: `opcion:${i}`, nombre: { es: o.es, en: o.en || o.es }, antes: era[i]?.cents, ahora: o.cents })), confirmado);
       if (pide) return pide;
     }
+    // C-6 (0852) · Cuántas veces y qué grupo abre: solo con menu_completo encendido. Apagado, o si no llega (una pestaña de antes), la opción conserva lo que tenía; nunca se borra callado.
+    const completo = (await c.query<{ on: boolean }>(`select enabled as on from feature_flags where key = 'menu_completo'`)).rows[0]?.on === true;
+    type Op = { es: string; en: string; cents: number; on: boolean; dietary?: Dietary; max?: number; sub?: string };
+    const antes = nuevo ? [] : (await c.query<{ o: Op[] }>(`select options as o from option_groups where id = $2::bigint and business_id = $1 and removed_at is null for update`, [b, grpId])).rows[0]?.o ?? [];
+    // Lo anterior de cada opción: la del mismo nombre (dos iguales, en su orden); si se renombró y siguen siendo las mismas, la de su puesto. De esa, un «no lleva» no pasa a otro nombre.
+    const usada = new Set<number>(), deNombre = opts.map((o) => { const i = antes.findIndex((x, k) => !usada.has(k) && x.es === o.es); if (i >= 0) usada.add(i); return i; });
+    const lista: Op[] = opts.map((o, j) => {
+      const k = deNombre[j]!, w = antes.length === opts.length && !usada.has(j) ? antes[j] : undefined;
+      const v = k >= 0 ? antes[k] : w && { ...w, dietary: Object.fromEntries(Object.entries(w.dietary ?? {}).filter(([, x]) => x === "si")) as Dietary }, d = o.dietary ?? v?.dietary, sub = completo && o.sub !== undefined ? (o.sub && ID.test(String(o.sub)) ? String(o.sub) : undefined) : v?.sub;
+      const veces = completo && o.max !== undefined ? Math.max(1, Math.min(20, Math.round(Number(o.max) || 1))) : v?.max ?? 1;
+      return { es: o.es, en: o.en, cents: o.cents, on: o.on, ...(d && Object.keys(d).length ? { dietary: d } : {}), ...(sub ? { sub } : veces > 1 ? { max: veces } : {}) };
+    });
+    const max = Math.max(1, Math.min(20, Math.round(Number(p?.max) || 1), lista.reduce((n, o) => n + (o.max ?? 1), 0)));
+    if (completo && lista.some((o) => o.sub) && (lista.some((o) => o.sub === grpId) || (await c.query<{ n: number }>(`select count(distinct g.id)::int as n from option_groups g where g.business_id = $1 and g.removed_at is null and g.id = any($2::bigint[]) and not jsonb_path_exists(g.options, '$[*].sub')`,
+      [b, lista.flatMap((o) => (o.sub ? [o.sub] : []))])).rows[0]!.n !== new Set(lista.flatMap((o) => (o.sub ? [o.sub] : []))).size || (!nuevo && (await c.query(`select 1 from option_groups where business_id = $1 and removed_at is null and jsonb_path_exists(options, '$[*] ? (@.sub == $yo)', jsonb_build_object('yo', $2::text)) limit 1`, [b, grpId])).rowCount)))
+      return no("Ese grupo no se puede abrir desde una opción: es un solo paso. Elige otro.", "That group cannot open from an option: it is one step only. Pick another.");
     let id = grpId;
-    if (nuevo) id = (await c.query<{ id: string }>(`insert into option_groups (business_id, name, required, max_pick, options) values ($1, $2::jsonb, $3, $4, $5::jsonb) returning id::text`, [b, JSON.stringify({ es, en }), !!p?.req, max, JSON.stringify(opts)])).rows[0]!.id;
+    if (nuevo) id = (await c.query<{ id: string }>(`insert into option_groups (business_id, name, required, max_pick, options) values ($1, $2::jsonb, $3, $4, $5::jsonb) returning id::text`, [b, JSON.stringify({ es, en }), !!p?.req, max, JSON.stringify(lista)])).rows[0]!.id;
     else if (!(await c.query(`update option_groups set name = $3::jsonb, required = $4, max_pick = $5, options = $6::jsonb, updated_at = now() where id = $2::bigint and business_id = $1 and removed_at is null`,
-      [b, grpId, JSON.stringify({ es, en }), !!p?.req, max, JSON.stringify(opts)])).rowCount) return no("Ese grupo ya no existe.", "That group no longer exists.");
+      [b, grpId, JSON.stringify({ es, en }), !!p?.req, max, JSON.stringify(lista)])).rowCount) return no("Ese grupo ya no existe.", "That group no longer exists.");
     // Los platos que lo usan: se agrega al final de los que lo empiezan a usar; se quita de los que ya no.
     await c.query(`update items set group_ids = array_append(group_ids, $2::bigint), updated_at = now() where business_id = $1 and removed_at is null and id = any($3::bigint[]) and not ($2::bigint = any(group_ids))`, [b, id, use]);
     await c.query(`update items set group_ids = array_remove(group_ids, $2::bigint), updated_at = now() where business_id = $1 and removed_at is null and not (id = any($3::bigint[])) and $2::bigint = any(group_ids)`, [b, id, use]);
@@ -447,6 +486,9 @@ export async function grupoQuitar(negocio: string, grpId: string): Promise<Res> 
     const b = a.negocio.id;
     if (!(await c.query(`update option_groups set removed_at = now() where id = $2::bigint and business_id = $1 and removed_at is null`, [b, grpId])).rowCount) return no("Ese grupo ya no existe.", "That group no longer exists.");
     await c.query(`update items set group_ids = array_remove(group_ids, $2::bigint), updated_at = now() where business_id = $1 and $2::bigint = any(group_ids)`, [b, grpId]);
+    // C-6 (0852) · Las opciones que lo abrían dejan de abrirlo: con el paso roto no se podrían ni elegir ni volver a guardar.
+    await c.query(`update option_groups g set options = (select jsonb_agg(case when e.o->>'sub' = $2::text then e.o - 'sub' else e.o end order by e.n) from jsonb_array_elements(g.options) with ordinality e(o, n))
+      where g.business_id = $1 and g.removed_at is null and jsonb_path_exists(g.options, '$[*] ? (@.sub == $yo)', jsonb_build_object('yo', $2::text))`, [b, grpId]);
     await auditar(c, a, "menu.grupo.quitar", { grupo: grpId }, null);
     return null;
   });

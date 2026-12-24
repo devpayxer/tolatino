@@ -7,7 +7,7 @@ import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { Caso } from "@/lib/admin-colas";
 import { driveLiberar } from "./acciones-drive";
 import type { Confirmar } from "./Colas";
-import { horaAdmin } from "@/lib/hora-admin";
+import { horaAdmin, horaLugar } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 const ES: EF = (es) => es;
@@ -29,7 +29,7 @@ export function cuerpoDrive(k: Caso, x: Ctx): { bloques: Bloque[]; acts: Acc[] }
     : E2(`${f.quien} firmó para liberarla y nombró a ${f.para}. Solo ${f.para} puede completar la firma, con su sesión: a ti no te toca nada.`, `${f.quien} signed to release it and named ${f.para}. Only ${f.para} can complete the signature, with their session: nothing is needed from you.`);
   const bloques: Bloque[] = [
     { type: "note", tone: f.mia ? "danger" : "warn", icon: "edit", t: aviso },
-    { type: "kv", cols: 2, items: [{ k: E2("PEDIDO", "ORDER"), v: `#${f.numero}` }, { k: E2("EN SOPORTE DESDE", "IN SUPPORT SINCE"), v: f.soporteDesde ? cuando(f.soporteDesde, en) : "—" },
+    { type: "kv", cols: 2, items: [{ k: E2("PEDIDO", "ORDER"), v: `#${f.numero}` }, { k: E2("EN SOPORTE DESDE", "IN SUPPORT SINCE"), v: f.soporteDesde ? horaLugar(f.soporteDesde, en, f.tz) : "—" },
       { k: E2("FIRMÓ", "SIGNED"), v: `${f.quien} · ${cuando(f.desde, en)}` }, { k: E2("NOMBRÓ A", "NAMED"), v: f.para }, { k: E2("LA FIRMA VALE HASTA", "THE SIGNATURE IS VALID UNTIL"), v: cuando(f.vence, en) }] },
     ...(f.motivo ? [{ type: "rows", k: E2(`MOTIVO DE ${f.quien.toUpperCase()}`, `${f.quien.toUpperCase()}'S REASON`), items: [{ key: "m", icon: "chat", t: f.motivo, compact: true }] } as Bloque] : []),
   ];

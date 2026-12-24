@@ -151,9 +151,11 @@ export async function decidirFotoCom(id: string, accion: "mantener" | "quitar", 
   const m = accion === "mantener" ? "La foto está bien" : motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   // 30 nov (0260) · los mensajes de lo suyo, en su idioma
+  let foto: string | null = null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id, "medios");
     if (typeof q === "string") return q;
+    foto = uuidONulo(q.subject_id);
     const f = (await c.query<{ autor: string | null; status: string; owner: string }>(`select uploaded_by::text as autor, status, owner_kind as owner from media where id = $1::uuid for update`, [uuidONulo(q.subject_id)])).rows[0];
     if (!f || (f.owner !== "com_post" && f.owner !== "chat" && f.owner !== "dm")) return E2("Esa foto no es de la Comunidad ni de Mensajes.", "That photo is not from Community or Messages.");
     // 30 nov (0260 · la DECISIÓN TOMADA «Moderar lo tuyo») · Una foto que subió su persona la decide otra persona del equipo; y la de una conversación suya
@@ -172,6 +174,9 @@ export async function decidirFotoCom(id: string, accion: "mantener" | "quitar", 
     await auditar(c, { actor: s.id, action: chat ? (accion === "quitar" ? "mensajes.foto.quitar" : "mensajes.foto.aprobar") : accion === "quitar" ? "com.foto.quitar" : "com.foto.aprobar", targetKind: "media", targetId: q.subject_id, city: q.city_id, before: { foto: f.status === "review" ? "en revisión" : "visible" }, after: { foto: accion === "quitar" ? "quitada" : "visible" }, reason: m });
     // 9t · De Mensajes: el aviso con el motivo (mod_hide, como un mensaje oculto) a quien la mandó; la apelación es de la Comunidad (autor).
     return { autor: chat ? null : f.autor, deChat: chat ? f.autor : null, tid: q.subject_id, chat, owner: f.owner, aprobada: accion === "mantener" && f.status === "review" };
+  }).catch(async (e) => {
+    if (await (await import("@/lib/retencion-subida")).quedoRetenida(e, foto)) return E2("Esa foto no se puede publicar: quedó rechazada.", "That photo can’t be published: it was rejected.");
+    throw e;
   });
   if (typeof r === "string") return no(r);
   // 9t · Aprobada (estaba en revisión): la otra parte recibe el aviso de la foto, como si acabara de llegar (antes solo la veía al abrir la conversación).
@@ -191,11 +196,13 @@ export async function decidirApel(id: string, accion: "lifted" | "upheld", motiv
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo: la persona lo recibe.", "Write the reason: the person receives it."));
   // 30 nov (0258) · los mensajes de su propia persona, en su idioma
+  let foto: string | null = null;
   const r = await tx(async (c) => {
     // 23 dic (ADM-4) · Primero lo apelado (la cuenta, la publicación, el evento…), en el mismo orden que quien lo devuelve por otro camino: el que llega segundo espera y ve cómo quedó.
     await tomarLoApelado(c, id);
     const q = await abrir(c, s, id, "apel");
     if (typeof q === "string") return q;
+    foto = (await c.query<{ m: string | null }>(`select uuid_o_nulo(target_id)::text as m from appeals where id = $1::bigint and target_kind = 'media'`, [q.subject_id])).rows[0]?.m ?? null;
     // 30 nov (0260 · revisión de Fable, M2) · La apelación de algo de su negocio (el organizador bloqueado, su evento, su foto, la sanción a su negocio, lo
     // que recomienda) la decide otra persona del equipo (caso_partes). Lo de su persona lo exige decidirApelacion (0258). Guardián equipoNoActuaSobreSuNegocio.
     const k = await partesDelCaso(c, s.id, q.id);
@@ -206,7 +213,8 @@ export async function decidirApel(id: string, accion: "lifted" | "upheld", motiv
     await auditar(c, { actor: s.id, action: accion === "lifted" ? "apelacion.levantar" : "apelacion.mantener", targetKind: "appeal", targetId: d.a.numero, city: d.a.ciudad,
       before: { apelacion: "abierta", que: d.a.k }, after: { apelacion: accion === "lifted" ? "levantada" : "se mantiene", ref: { [d.a.k]: d.a.tid } }, reason: m });
     return d.a;
-  }).catch((e) => {
+  }).catch(async (e) => {
+    if (await (await import("@/lib/retencion-subida")).quedoRetenida(e, foto)) return E2("Esa foto no se puede publicar: quedó rechazada.", "That photo can’t be published: it was rejected.");
     // 30 nov (0258) · La base (appeals_antes) con toda la persona: cada regla con su mensaje (antes, «su propia apelación» salía como «Tú ocultaste…»).
     if (/propia apelación/.test(String(e?.message))) return E2("Es tu apelación (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "It’s your appeal (from your account or one merged with yours): another team member decides it.");
     if (/lo apelado ya volvió/.test(String(e?.message))) return textoYaVolvio(E2);

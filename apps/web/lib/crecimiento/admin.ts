@@ -20,7 +20,7 @@ export async function resumen(s: Staff, ciudad: string | null) {
             (select count(*)::int from promo_codes k where k.kind = 'promotor' and k.retired_at is null and ${scope("k.city_id")} and ($2::text is null or k.city_id = $2)) as promotores,
             (select count(*)::int from featured f where f.retired_at is null and f.to_at > now() and f.mode = 'fijar' and ${scope("f.city_id")} and ($2::text is null or f.city_id = $2)) as fijados,
             (select coalesce(sum(d.n), 0)::int from link_scan_days d join short_links l on l.code = d.code
-              where d.dia > (now() at time zone 'America/New_York')::date - 30 and ${scope("l.city_id")} and ($2::text is null or l.city_id = $2)) as escaneos`, [s.cities, ciudad])).rows[0]!;
+              where d.dia > hoy_en_ciudad(l.city_id) - 30 and ${scope("l.city_id")} and ($2::text is null or l.city_id = $2)) as escaneos`, [s.cities, ciudad])).rows[0]!;
   return r;
 }
 

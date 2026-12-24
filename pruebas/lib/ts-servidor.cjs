@@ -101,6 +101,17 @@ function cargar(rel, stubs = {}) {
     // con otra lista de formas que el servidor. Desde fuera («./cobro/auto», «@/lib/cobro/indice») y entre ellos («./auto» dentro de lib/cobro).
     { const x = /(?:^|\/)cobro\/([a-z]+)$/.exec(m) ?? (/^apps\/web\/lib\/cobro\//.test(rel) ? /^\.\/([a-z]+)$/.exec(m) : null);
       if (x) return cargar(`apps/web/lib/cobro/${x[1]}.ts`); }
+    // Seguridad · S-47 · Lo retenido se conserva aparte (lib/retencion-legal.ts): se carga la real, con la base y el almacén que la prueba pasó en stubs (o el
+    // almacén real). Un doble diría que nada está retenido.
+    if (/(^|\/)cifrado$/.test(m) && rel === 'apps/web/lib/retencion-legal.ts') return cargar('apps/web/lib/cifrado.ts');
+    if (/(^|\/)retencion-legal$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
+      return cargar('apps/web/lib/retencion-legal.ts', { './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts'), ...(de('fotos-privadas') ? { './fotos-privadas': de('fotos-privadas') } : {}), ...(de('acceso-db') ? { './acceso-db': de('acceso-db') } : {}) }); }
+    // Lo mismo con la puerta de las subidas (lib/retencion-subida.ts): la real, con la base y el almacén de la prueba. Lo que solo hace falta si la foto está retenida
+    // (fotos-revision) avisa si se llama sin pasarlo: nunca contesta en falso.
+    if (/(^|\/)retencion-subida$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
+      const falta = (f) => async () => { throw new Error(`retencion-subida usó fotos-revision › ${f}: pásalo en stubs`); };
+      return cargar('apps/web/lib/retencion-subida.ts', { ...stubs, './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts'),
+        './fotos-revision': de('fotos-revision') ?? { anotarVeredicto: falta('anotarVeredicto'), guardarNoPublicada: falta('guardarNoPublicada') }, './fotos-decision': de('fotos-decision') ?? cargar('apps/web/lib/fotos-decision.ts', stubs) }); }
     // 23 dic (Hogar H-1b) · El plazo del negocio y el tope de solicitudes de una cita (lib/plazo-negocio.ts, lib/citas-tope.ts y lib/tope-persona.ts): los reales, con la base que pasó la prueba. Son fragmentos de SQL y
     // dos lecturas; un doble dejaría a la prueba con otra cuenta que la del servidor.
     if (/(^|\/)(plazo-negocio|citas-tope|tope-persona)$/.test(m)) return cargar(`apps/web/lib/${m.split('/').pop()}.ts`, { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? {}, './config': stubs['./config'] ?? { cfgSql: (k) => `cfg_int('${k}')` } });

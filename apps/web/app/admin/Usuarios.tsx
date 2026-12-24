@@ -13,6 +13,7 @@ import { useAhora } from "@/lib/ahora";
 
 import { tec } from "@/lib/tec";
 import { useE2 } from "./idioma-admin";
+import { fechaCasa } from "@/lib/zona";
 
 type EF = (es: string, en: string) => string;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -26,8 +27,8 @@ export const EST_USR = (E2: EF): Record<string, string> => ({
 export const haceUsr = (iso: string | null, ahora: number, en = false) => {
   if (!iso) return en ? "never" : "nunca";
   const m = (ahora - new Date(iso).getTime()) / 60_000;
-  if (en) return m < 5 ? "now" : m < 60 ? `${Math.floor(m)} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : m < 43200 ? `${Math.floor(m / 1440)} d ago` : new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
-  return m < 5 ? "ahora" : m < 60 ? `hace ${Math.floor(m)} min` : m < 1440 ? `hace ${Math.floor(m / 60)} h` : m < 43200 ? `hace ${Math.floor(m / 1440)} d` : new Date(iso).toLocaleDateString("es-US", { day: "numeric", month: "short", year: "numeric" });
+  if (en) return m < 5 ? "now" : m < 60 ? `${Math.floor(m)} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : m < 43200 ? `${Math.floor(m / 1440)} d ago` : fechaCasa(iso, false, { day: "numeric", month: "short", year: "numeric" });
+  return m < 5 ? "ahora" : m < 60 ? `hace ${Math.floor(m)} min` : m < 1440 ? `hace ${Math.floor(m / 60)} h` : m < 43200 ? `hace ${Math.floor(m / 1440)} d` : fechaCasa(iso, true, { day: "numeric", month: "short", year: "numeric" });
 };
 
 export function Usuarios({ filas, total, cab, f, porPagina }: { filas: Fila[]; total: number; cab: { n: number; duenos: number; sanc: number }; f: FiltrosUsr; porPagina: number }) {

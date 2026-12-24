@@ -19,7 +19,7 @@ import { conRedAdm } from "@/lib/con-red";
 import { abrirLlave } from "@/lib/llave-pantalla"; // Seguridad · S-65
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
-import { KIND_INC, cuandoDlv as cuandoEs } from "./Repartidores";
+import { KIND_INC, cuandoDlv as cuandoEs, cuandoLugar } from "./Repartidores";
 import { useE2 } from "./idioma-admin";
 import { numVisible } from "@/lib/reparto-comun";
 
@@ -33,7 +33,7 @@ const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 const tel = (p: string) => p.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3");
 
 /* 9w-9b · Lo que dice la verificación de antecedentes (solo estado y fechas, de antecedentesDe) y los tramos de un reclamo. */
-type Ant = { id: string; estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null; disputa: string | null; disputaCerrada: string | null; revisado: string | null };
+type Ant = { id: string; estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null; disputa: string | null; disputaCerrada: string | null; tz: string; revisado: string | null };
 const ANT_E = (E2: EF): Record<string, string> => ({ pending: E2("PENDIENTE", "PENDING"), clear: E2("APROBADA", "CLEAR"), consider: E2("POR DECIDIR", "TO DECIDE"), adverse_pending: E2("DECISIÓN ADVERSA EN ESPERA", "ADVERSE DECISION WAITING"), adverse_final: E2("DECISIÓN ADVERSA", "ADVERSE DECISION"), expired: E2("VENCIDA", "EXPIRED"), cancelled: E2("CANCELADA", "CANCELED"), invited: E2("INVITADA", "INVITED") });
 
 const TERM_E = (E2: EF): Record<string, string> => ({ vigente: E2("VIGENTE", "CURRENT"), propuesta: E2("PROPUESTA", "PROPOSED"), rechazada: E2("RECHAZADA", "REJECTED"), terminada: E2("TERMINADA", "ENDED") });
@@ -121,7 +121,7 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
   if (ant) {
     const AE = ANT_E(E2);
     B.push({ type: "rows", k: E2("ANTECEDENTES", "BACKGROUND CHECK"), items: [{ key: "ant", icon: "shield", t: AE[ant.estado] ?? ant.estado.toUpperCase(),
-      s: [ant.previo ? E2(`aviso previo ${cuandoDlv(ant.previo)}`, `pre-adverse ${cuandoDlv(ant.previo)}`) : null, ant.espera ? E2(`espera hasta ${cuandoDlv(ant.espera)}`, `waiting until ${cuandoDlv(ant.espera)}`) : null, ant.final ? E2(`aviso final ${cuandoDlv(ant.final)}`, `final notice ${cuandoDlv(ant.final)}`) : null,
+      s: [ant.previo ? E2(`aviso previo ${cuandoDlv(ant.previo)}`, `pre-adverse ${cuandoDlv(ant.previo)}`) : null, ant.espera ? E2(`espera hasta ${cuandoLugar(ant.espera, en, ant.tz)}`, `waiting until ${cuandoLugar(ant.espera, en, ant.tz)}`) : null, ant.final ? E2(`aviso final ${cuandoDlv(ant.final)}`, `final notice ${cuandoDlv(ant.final)}`) : null,
         ant.disputa ? (ant.disputaCerrada ? E2("disputa cerrada", "dispute closed") : E2("disputa abierta", "dispute open")) : null, ant.revisado ? E2(`reporte revisado: ${ant.revisado === "clear" ? "sin nada que revisar" : "con algo que revisar"}`, `report reviewed: ${ant.revisado === "clear" ? "clear" : "something to review"}`) : null, ant.renovar ? E2(`se renueva ${fechaCorta(ant.renovar)}`, `renews ${fechaCorta(ant.renovar, true)}`) : null].filter(Boolean).join(" · ") || E2("Sin fechas todavía", "No dates yet"),
       tag: ant.estado === "consider" || ant.estado === "adverse_pending" ? E2("DECIDIR", "DECIDE") : null, tone: ant.estado === "clear" ? "signal" : ant.estado === "consider" ? "action" : "neutral", chev: true, onClick: () => router.push("/admin/confianza/antecedentes"),
       // 10 dic (W4) · «Retirar la verificación» (Confianza › retirar; no sobre su propia persona): solo mientras la verificación sigue viva o aprobada.
@@ -139,7 +139,7 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
         elegir: { label: E2("MOTIVO PARA EL REPARTIDOR", "REASON FOR THE DRIVER"), items: rechazos.map((x) => ({ k: x.k, l: en ? x.en : x.es })) }, plantillas: [E2("Revisado contra la foto", "Checked against the photo")], nota: "interna", hacer: (m, e) => papelRevisar(d.id, false, e, m) });
     if (r.indep?.estado === "paused" && r.indep.motivo && (r.indep.motivo.codigo === "papeles" || r.indep.motivo.codigo === "antecedentes")) B.push({ type: "note", tone: "warn", icon: "lock", t: en ? r.indep.motivo.texto.en : r.indep.motivo.texto.es });
     B.push({ type: "rows", k: E2("DOCUMENTOS", "DOCUMENTS"), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: papeles.length ? papeles.map((d): Fila => ({ key: d.id, icon: "image", t: D[d.tipo] ?? d.tipo,
-      s: [E2(`vence ${fechaCorta(d.vence, en)}`, `expires ${fechaCorta(d.vence, en)}`), d.estado === "approved" ? cuandoVence(E2, d.dias) : null, d.estado === "rejected" && d.rechazo ? (rechazos.find((x) => x.k === d.rechazo)?.[en ? "en" : "es"] ?? null) : null, E2(`subido ${cuandoDlv(d.subido)}`, `uploaded ${cuandoDlv(d.subido)}`)].filter(Boolean).join(" · "),
+      s: [E2(`vence ${fechaCorta(d.vence, en)}`, `expires ${fechaCorta(d.vence, en)}`), d.estado === "approved" ? cuandoVence(E2, d.dias) : null, d.estado === "rejected" && d.rechazo ? (rechazos.find((x) => x.k === d.rechazo)?.[en ? "en" : "es"] ?? null) : null, E2(`subido ${cuandoLugar(d.subido, en, d.tz)}`, `uploaded ${cuandoLugar(d.subido, en, d.tz)}`)].filter(Boolean).join(" · "),
       tag: RE[d.estado] ?? d.estado.toUpperCase(), tone: d.estado === "approved" ? (d.dias <= 30 ? "action" : "signal") : d.estado === "pending" ? "action" : "danger", chev: false,
       acts: puede.revisarPapeles ? [...(d.hayArchivo ? [{ l: E2("Ver", "See"), v: "secondary", icon: "image", onClick: () => { void ver(d.id); } }] : []), ...(d.estado === "pending" ? [{ l: E2("Aprobar", "Approve"), v: "secondary", icon: "check", onClick: () => decidir(d, true) }, { l: E2("Rechazar", "Reject"), v: "danger", icon: "close", onClick: () => decidir(d, false) }] : [])] : undefined }))
       : [{ icon: "check", t: E2("Sin documentos todavía", "No documents yet"), chev: false, compact: true }] });
@@ -151,7 +151,7 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
   if (terminos) {
     const TE = TERM_E(E2), PE = PERIODO(E2);
     B.push({ type: "rows", k: E2("TÉRMINOS CON SU NEGOCIO", "TERMS WITH THEIR BUSINESS"), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: terminos.length ? terminos.map((t): Fila => ({ key: `t${t.id}`, icon: "store", t: `${t.negocio} · ${money(t.pagoCents)} ${E2("por entrega", "per delivery")}`,
-      s: [t.turno, PE[t.periodo] ?? t.periodo, E2(`propuesta ${cuandoDlv(t.creado)}`, `proposed ${cuandoDlv(t.creado)}`), t.termino ? E2(`terminó ${cuandoDlv(t.termino)}${t.motivo ? `: ${t.motivo}` : ""}`, `ended ${cuandoDlv(t.termino)}${t.motivo ? `: ${t.motivo}` : ""}`) : null].filter(Boolean).join(" · "),
+      s: [t.turno, PE[t.periodo] ?? t.periodo, E2(`propuesta ${cuandoLugar(t.creado, en, t.tz)}`, `proposed ${cuandoLugar(t.creado, en, t.tz)}`), t.termino ? E2(`terminó ${cuandoLugar(t.termino, en, t.tz)}${t.motivo ? `: ${t.motivo}` : ""}`, `ended ${cuandoLugar(t.termino, en, t.tz)}${t.motivo ? `: ${t.motivo}` : ""}`) : null].filter(Boolean).join(" · "),
       tag: TE[t.estado] ?? t.estado, tone: t.estado === "vigente" ? "signal" : t.estado === "propuesta" ? "action" : "neutral", chev: true, onClick: () => router.push(`/admin/negocios/${t.negocioId}`) }))
       : [{ icon: "store", t: E2("Sin términos con un negocio", "No terms with a business"), chev: false, compact: true }] });
     // 9w-12i4 · Más de 20 términos: «Ver más» por cursor (el id del más viejo que ya se vio); «Volver al principio» si ya se pasó la primera página.
@@ -160,7 +160,7 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
     B.push({ type: "note", tone: "info", icon: "info", t: E2("Lo acordado entre el negocio y su repartidor fijo se paga fuera de la app: To’Latino no lo cobra ni lo paga. Aquí solo se ve.", "What the business agreed with its dedicated driver is paid outside the app: To’Latino neither charges nor pays it. Here you only see it.") });
   }
   B.push({ type: "rows", k: E2(`INCIDENCIAS · ${abiertas.length} ${abiertas.length === 1 ? "ABIERTA" : "ABIERTAS"}`, `INCIDENTS · ${abiertas.length} OPEN`), items: r.incid.length ? r.incid.map((i): Fila => ({ key: i.id, icon: i.kind === "accidente" ? "warning" : "truck",
-    t: `${KIND_INC(E2)[i.kind] ?? E2("INCIDENCIA", "INCIDENT")}${i.numero ? ` · ${numVisible(i.numero)}` : ""}${i.negocio ? ` · ${i.negocio}` : ""}`, s: [en ? i.nota.en || i.nota.es : i.nota.es, cuandoDlv(i.at), i.status === "resolved" ? E2(`Resuelta${i.quien ? ` por ${i.quien}` : ""}: ${i.resolucion ?? ""}`, `Resolved${i.quien ? ` by ${i.quien}` : ""}: ${i.resolucion ?? ""}`) : null].filter(Boolean).join(" · "),
+    t: `${KIND_INC(E2)[i.kind] ?? E2("INCIDENCIA", "INCIDENT")}${i.numero ? ` · ${numVisible(i.numero)}` : ""}${i.negocio ? ` · ${i.negocio}` : ""}`, s: [en ? i.nota.en || i.nota.es : i.nota.es, cuandoLugar(i.at, en, i.tz), i.status === "resolved" ? E2(`Resuelta${i.quien ? ` por ${i.quien}` : ""}: ${i.resolucion ?? ""}`, `Resolved${i.quien ? ` by ${i.quien}` : ""}: ${i.resolucion ?? ""}`) : null].filter(Boolean).join(" · "),
     tag: i.status === "open" ? E2("ABIERTA", "OPEN") : E2("RESUELTA", "RESOLVED"), tone: i.status === "open" ? "action" : "neutral", chev: false,
     acts: [...(i.foto ? [{ l: E2("Ver foto", "See photo"), v: "secondary", icon: "image", onClick: () => window.open(`/api/entrega/foto/${i.foto}`, "_blank", "noopener") }] : []),
       ...(i.status === "open" && puede.editar && !i.suya && !i.suyoNeg ? [{ l: E2("Resolver", "Resolve"), v: "secondary", icon: "check", onClick: () => setConf({ titulo: E2("¿Cómo se resolvió?", "How was it resolved?"), cta: E2("Resolver", "Resolve"), sub: E2("Queda en la auditoría.", "It stays in the audit log."),
@@ -175,10 +175,10 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
   // 9w-12l2 · La calificación de los Mandaos que llevó: el promedio y las últimas (estrellas, sin la nota escrita).
   B.push({ type: "rows", k: E2(`CALIFICACIÓN DE MANDAOS${r.calif.n ? ` · ${r.calif.promedio?.toFixed(1)} DE 5 · ${r.calif.n}` : ""}`, `ERRAND RATINGS${r.calif.n ? ` · ${r.calif.promedio?.toFixed(1)} OF 5 · ${r.calif.n}` : ""}`), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr",
     items: r.calif.ultimas.length ? r.calif.ultimas.map((c): Fila => ({ key: `cal${c.numero}`, icon: "star", t: `${numVisible(c.numero)} · ${E2(`${c.estrellas} de 5`, `${c.estrellas} of 5`)}`,
-      s: [cuandoDlv(c.en), c.conNota ? E2("con comentario", "with a comment") : null].filter(Boolean).join(" · "), tag: c.estrellas <= 2 ? E2("BAJA", "LOW") : null, tone: c.estrellas <= 2 ? "danger" : "neutral", chev: false }))
+      s: [cuandoLugar(c.en, en, c.tz), c.conNota ? E2("con comentario", "with a comment") : null].filter(Boolean).join(" · "), tag: c.estrellas <= 2 ? E2("BAJA", "LOW") : null, tone: c.estrellas <= 2 ? "danger" : "neutral", chev: false }))
       : [{ icon: "star", t: E2("Todavía sin calificaciones de Mandao", "No errand ratings yet"), chev: false, compact: true }] });
   B.push({ type: "rows", k: E2("ÚLTIMAS ENTREGAS", "LATEST DELIVERIES"), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: r.entregas.length ? r.entregas.map((e): Fila => ({ key: e.numero, icon: "bag", t: `${numVisible(e.numero)} · ${e.negocio}`,
-    s: [cuandoDlv(e.at), e.prueba ? E2("prueba: ", "proof: ") + e.prueba.split(",").map((p) => pr[p] ?? p).join(" · ") : e.estado === "Entregado" ? E2("sin prueba", "no proof") : null, e.efectivo ? E2(`efectivo ${money(e.efectivo)}`, `cash ${money(e.efectivo)}`) : null].filter(Boolean).join(" · "),
+    s: [cuandoLugar(e.at, en, e.tz), e.prueba ? E2("prueba: ", "proof: ") + e.prueba.split(",").map((p) => pr[p] ?? p).join(" · ") : e.estado === "Entregado" ? E2("sin prueba", "no proof") : null, e.efectivo ? E2(`efectivo ${money(e.efectivo)}`, `cash ${money(e.efectivo)}`) : null].filter(Boolean).join(" · "),
     tag: est[e.estado] ?? e.estado.toUpperCase(), tone: e.estado === "Entregado" ? "signal" : "neutral", chev: false,
     acts: e.foto ? [{ l: E2("Ver foto", "See photo"), v: "secondary", icon: "image", onClick: () => window.open(`/api/entrega/foto/${e.foto}`, "_blank", "noopener") }] : undefined }))
     : [{ icon: "truck", t: E2("Todavía no tiene entregas", "No deliveries yet"), chev: false, compact: true }] });

@@ -135,6 +135,8 @@ export type ClaveConfig =
   // 9n · Límites del plan Free/Pro por módulo (0179; Catálogo › Módulos y Free/Pro y Configuración › Negocios)
   | "free_items" | "free_fotos" | "pro_fotos" | "free_equipo"
   // P-2 · Encargos con fecha: piso y techo de anticipación, hasta cuántos días adelante y horas para contestar (0543; Configuración › Negocios)
+  // C-6 · leer la carta de una foto: gasto al día y veces por negocio (0856; Configuración › El Compa)
+  | "carta_tope_dia_cents" | "carta_negocio_dia"
   | "encargo_anticipacion_min" | "encargo_anticipacion_max" | "encargo_dias_max" | "encargo_responder_h"
   // 9t · «Avísame si se libera» de una mesa: cuántos minutos se guarda la mesa que se libera (0180; Configuración › Avisos)
   | "rsv_espera_min"

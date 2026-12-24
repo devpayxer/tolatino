@@ -2,6 +2,7 @@
 /* ADM-COLAS (Super Admin.dc.html secColas / qDetail): todo lo que espera una decisión de una persona. Lista de
    QueueCard (la más vieja contra su plazo primero), detalle al lado (≥ 1200) o a pantalla completa, confirmación con
    motivo (ReasonConfirm). El servidor decide qué ve y qué puede decidir cada quien. */
+import { elegirCausa } from "@/lib/causa-oculto";
 import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho } from "@/app/_ancho/Ancho";
@@ -16,7 +17,7 @@ import { estadoNombre } from "@/lib/estados";
 import { LIC_MOTIVO } from "@/lib/licencias-comun";
 import { COLAS, ORDEN_COLAS, textoCola, type Cola } from "@/lib/colas";
 import { motivoAyuda, quiereAyuda } from "@/lib/ayuda-motivos";
-import { cuerpoComunidad, tituloComunidad } from "./ColasComunidad";
+import { cuerpoComunidad, tituloComunidad, retenerAcc } from "./ColasComunidad";
 import { cuerpoEventos, tituloEventos } from "./ColasEventos";
 import { cuerpoDrive, tituloDrive } from "./ColasDrive";
 import { cuerpoAlcohol, tituloAlcohol } from "./ColasAlcohol";
@@ -255,7 +256,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       acts = [
         { l: E2("Ver como cliente", "View as customer"), icon: "search", onClick: () => window.open(`/n/${n.id}`, "_blank") },
         { l: E2("Todo bien", "All good"), v: "action", icon: "check", onClick: () => run(() => decidirNuevo(k.id, "ok", ""), () => ir({ caso: null })) },
-        { l: E2("Ocultar", "Hide"), v: "danger", icon: "ban", onClick: () => setConf({ titulo: E2("¿Por qué se oculta?", "Why is it hidden?"), plantillas: P.biz, peligro: true, nota: "persona", hacer: (m) => decidirNuevo(k.id, "ocultar", m) }) },
+        { l: E2("Ocultar", "Hide"), v: "danger", icon: "ban", onClick: () => setConf({ titulo: E2("¿Por qué se oculta?", "Why is it hidden?"), plantillas: P.biz, peligro: true, elegir: elegirCausa(E2), nota: "persona", hacer: (m, x) => decidirNuevo(k.id, "ocultar", m, x) }) },
       ];
     }
     if (k.queue === "cambio" && "reclamo" in k && k.reclamo && n) {
@@ -366,6 +367,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       if (unica) cuerpoB.push({ type: "note", tone: "info", icon: "image", t: E2("Es la única foto visible: para quitarla, pide al dueño que suba otra.", "It's the only visible photo: to remove it, ask the owner to upload another.") });
       acts = [
         { l: E2("Está bien", "It's fine"), v: "action", icon: "check", onClick: () => run(() => decidirMedios(k.id, "mantener", ""), () => ir({ caso: null })) },
+        retenerAcc(k.id, { setConf, E2 }),
         { l: E2("Quitar foto", "Remove photo"), v: "danger", icon: "trash", off: unica, onClick: () => setConf({ titulo: E2("¿Por qué se quita?", "Why is it removed?"), plantillas: P.foto, peligro: true, nota: "persona", hacer: (m) => decidirMedios(k.id, "quitar", m) }) },
       ];
     }
@@ -522,11 +524,12 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       if (v.tipo === "mayores" && v.propiedad) {
         const p = v.propiedad, EST: Record<string, string> = { available: E2("Disponible", "Available"), pending: E2("Apartada", "On hold"), rented: E2("Rentada", "Rented"), sold: E2("Vendida", "Sold"), hidden: E2("Oculta", "Hidden") };
         cuerpoB.push({ type: "kv", cols: 2, items: [{ k: E2("PROPIEDAD", "PROPERTY"), v: p.name }, { k: E2("TIPO", "TYPE"), v: E2("Vivienda para mayores de 62", "Housing for people 62+") }, { k: E2("RENTA AL MES", "MONTHLY RENT"), v: p.rent != null ? usd(p.rent) : "—" },
-          { k: E2("ESTADO", "STATUS"), v: p.oculta ? E2("Oculta", "Hidden") : EST[p.st] ?? p.st }, { k: E2("ZONA", "AREA"), v: p.zip ? E2(`Código postal ${p.zip}`, `ZIP code ${p.zip}`) : "—" }, { k: E2("DECLARACIÓN", "DECLARATION"), v: p.senior === "review" ? E2("Por revisar", "To review") : p.senior === "ok" ? E2("Confirmada", "Confirmed") : E2("No confirmada", "Not confirmed"), fg: "var(--tl-pro-ink)" }] });
+          { k: E2("ESTADO", "STATUS"), v: p.oculta ? E2("Oculta", "Hidden") : EST[p.st] ?? p.st }, { k: E2("ZONA", "AREA"), v: p.zip ? E2(`Código postal ${p.zip}`, `ZIP code ${p.zip}`) : "—" }, { k: E2("DECLARACIÓN", "DECLARATION"), v: p.senior === "review" ? E2("Por revisar", "To review") : p.senior === "ok" ? E2("Confirmada", "Confirmed") : E2("No confirmada", "Not confirmed"), fg: "var(--tl-pro-ink)" }, ...(p.addr ? [{ k: E2("DIRECCIÓN", "ADDRESS"), v: p.addr }] : [])] });
+        if (p.textos.length) cuerpoB.push({ type: "rows", k: E2("LO QUE DICE EL ANUNCIO", "WHAT THE LISTING SAYS"), items: p.textos.map((t) => ({ icon: "home", t })) });
         cuerpoB.push({ type: "note", tone: "info", t: E2("La ley de vivienda justa deja preferir a mayores de 62 solo si la vivienda cumple la excepción para mayores. Revisa la declaración con el dueño y el registro público; si no está en orden, no se confirma y la propiedad queda oculta con el motivo.", "Fair housing law allows preferring people 62+ only if the housing meets the senior exemption. Review the declaration with the owner and the public record; if it isn't in order, it isn't confirmed and the property stays hidden with the reason.") });
         if (k.puedeDecidir) acts = [
           { l: E2("Confirmar mayores", "Confirm senior"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Confirmar vivienda para mayores · «${p.name}»`, `Confirm senior housing · “${p.name}”`), sub: E2("Sale como vivienda para mayores de 62. El dueño recibe el aviso.", "It shows as housing for people 62+. The owner is notified."), cta: E2("Confirmar", "Confirm"),
-            plantillas: [E2("La declaración de vivienda para mayores está en orden.", "The senior housing declaration is in order."), E2("Es un edificio de vivienda para mayores registrado.", "It's a registered senior housing building.")], nota: "interna", hacer: (m) => decidirVivienda(k.id, "confirmar", m) }) },
+            plantillas: [E2("La declaración de vivienda para mayores está en orden.", "The senior housing declaration is in order."), E2("Es un edificio de vivienda para mayores registrado.", "It's a registered senior housing building.")], nota: "interna", hacer: (m) => decidirVivienda(k.id, "confirmar", m, p.rev) }) },
           { l: E2("No se confirma", "Not confirmed"), v: "danger", icon: "close", onClick: () => setConf({ titulo: E2(`No se confirma · «${p.name}»`, `Not confirmed · “${p.name}”`), sub: E2("La propiedad queda oculta con el motivo hasta que el dueño la corrija o la cambie de tipo. Recibe el aviso.", "The property stays hidden with the reason until the owner fixes it or changes its type. They're notified."), peligro: true,
             plantillas: [E2("No hay declaración de vivienda para mayores.", "There's no senior housing declaration."), E2("El edificio no cumple la excepción para mayores.", "The building doesn't meet the senior exemption.")], nota: "persona", hacer: (m) => decidirVivienda(k.id, "rechazar", m) }) },
         ];

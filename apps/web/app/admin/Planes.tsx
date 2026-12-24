@@ -2,6 +2,7 @@
 /* ADM-PLAN · Planes y suscripciones (Super Admin.dc.html secPlan): MRR, en prueba, cobro fallido y Free al techo; Planes
    (Free y Pro), Suscripciones (filtros por estado; extender prueba, cortesía, quitar cortesía, reintentar cobro) y
    Comisiones (vigentes y programadas con 30 días) e Ingresos (comisiones y Pro de 8 semanas, por categoría, CSV). */
+import { fechaCasa } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import type { AmbitoClase, ReglaImpuesto } from "@/lib/admin-impuestos";
 import { NOMBRE_CLASE } from "@/lib/impuesto-clases";
@@ -40,7 +41,7 @@ const A = UI as unknown as Record<"AdminList" | "BarChart" | "HBars", ComponentT
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 const EST = (E2: EF): Record<string, [string, string, string]> => ({ trial: [E2("EN PRUEBA", "ON TRIAL"), "action", E2("En prueba", "On trial")], active: ["PRO", "signal", "Pro"], canceling: [E2("PASA A FREE", "MOVING TO FREE"), "neutral", E2("Pasa a Free", "Moving to Free")], past_due: [E2("COBRO FALLIDO", "FAILED CHARGE"), "danger", E2("Cobro fallido", "Failed charge")], courtesy: [E2("CORTESÍA", "COURTESY"), "action", E2("Cortesía", "Courtesy")], ended: ["FREE", "neutral", "Free"] });
 const KIND = (E2: EF): Record<string, string> => ({ ped: E2("Pedidos de comida", "Food orders"), merc: E2("Pedidos del mercado", "Market orders"), cita: E2("Citas y solicitudes", "Appointments and requests"), bol: E2("Boletos", "Tickets"), apt: E2("Apartados y layaway", "Holds and layaway"), rsv: E2("Reservaciones de mesa", "Table reservations"), plan: E2("Planes del hogar", "Home plans"), renta: E2("Rentas", "Rentals"), fiesta: E2("Depósitos de fiestas", "Party deposits"), viaje: E2("Viajes, envíos y mudanzas", "Trips, shipping and moving"), evp: E2("Evento privado", "Private event"), insc: E2("Inscripciones", "Enrollments"), noche: E2("Mesas de noche", "Nightlife tables") });
-const fecha = (iso: string | null, en = false) => (iso ? new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short" }).format(new Date(iso)).replace(/\./g, "") : "—");
+const fecha = (iso: string | null, en = false) => (iso ? fechaCasa(iso, !en, { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "") : "—");
 
 /* ADM-35 · Los motivos con que nacen las comisiones y las tasas por clase (migraciones): una lista cerrada que en la base solo está en español. Lo que escribió
    el equipo sale tal cual. */

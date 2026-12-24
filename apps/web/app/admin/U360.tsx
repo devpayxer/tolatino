@@ -40,6 +40,7 @@ import type { CompaUsuario } from "@/lib/compa/admin-compa";
 import { useAhora } from "@/lib/ahora";
 
 import { tec } from "@/lib/tec";
+import { fechaCasa } from "@/lib/zona";
 
 type EF = (es: string, en: string) => string;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -78,7 +79,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "usuario.fusionar": E2("fusionó la cuenta de", "merged the account of")
 });
 const CAMBIO_K: Record<string, string> = { phone: "Teléfono", city: "Ciudad", email: "Correo", name: "Nombre" };
-const fechaL = (iso: string | null, en = false) => (iso ? new Date(iso).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric" }) : "—");
+const fechaL = (iso: string | null, en = false) => (iso ? fechaCasa(iso, !en, { day: "numeric", month: "short", year: "numeric" }) : "—");
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
 const OK = "var(--tl-open-text)", WARN = "var(--tl-pro-ink)", BAD = "var(--tl-danger)";
 
@@ -351,7 +352,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
         : { type: "note", tone: "info", icon: "card", t: E2("Todavía no ha guardado una tarjeta.", "Hasn’t saved a card yet.") } as Bloque,
       { type: "note", tone: "info", icon: "lock", t: E2("El número completo lo guarda Stripe; aquí solo se ven los últimos 4.", "Stripe keeps the full number; only the last 4 show here.") },
       din.cobros.length ? { type: "rows", k: `${E2("ÚLTIMOS COBROS", "LATEST CHARGES")} · ${din.n}`, items: din.cobros.map((c) => ({ key: c.id, icon: "dollar", t: `${c.negocio}${c.num ? ` · ${c.num}` : ""}`,
-        s: `${new Date(c.at).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric" })}${c.last4 ? ` · •••• ${c.last4}` : ""}${c.devuelto ? ` · ${E2("devuelto", "refunded")} ${usd(c.devuelto)}` : ""}`,
+        s: `${fechaCasa(c.at, !en, { day: "numeric", month: "short", year: "numeric" })}${c.last4 ? ` · •••• ${c.last4}` : ""}${c.devuelto ? ` · ${E2("devuelto", "refunded")} ${usd(c.devuelto)}` : ""}`,
         r: usd(c.cents), tag: PST[c.status]?.[0] ?? c.status, tone: PST[c.status]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/negocios/${c.biz}?tab=din`) })) } as Bloque
         : { type: "note", tone: "info", icon: "dollar", t: E2("Sin cobros con tarjeta.", "No card charges.") } as Bloque,
     ]} />;

@@ -5,11 +5,11 @@ import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useE2 } from "./idioma-admin";
 import { usd } from "@/lib/dinero-comun";
 import type { CierreTx } from "@/lib/admin-pedidos-cierre";
-import { horaAdmin } from "@/lib/hora-admin";
+import { horaLugar } from "@/lib/hora-admin";
 
 export function CierrePedido({ x, desk, onBack }: { x: CierreTx; desk: boolean; onBack: () => void }) {
   const { E2 } = useE2();
-  const cuando = (iso: string | null) => (iso ? horaAdmin(iso, E2("", "x") === "x", { weekday: "short" }) : "—");
+  const cuando = (iso: string | null) => (iso ? horaLugar(iso, E2("", "x") === "x", x.tz, { weekday: "short" }) : "—");
   const n = x.k === "order" ? `#${x.num}` : x.num, P = x.pruebas;
   const quien = x.por === "admin" ? E2("El equipo de To’Latino", "The To’Latino team") : x.por === "business" ? E2("El negocio", "The business") : x.por === "user" ? E2("El cliente", "The customer") : E2("El sistema", "The system");
   const ST: Record<string, string> = { held: E2("Retenido, sin soltar todavía", "Held, not released yet"), released: E2("Retención soltada", "Hold released"), captured: E2("Cobrado", "Charged"), partially_refunded: E2("Cobrado, devuelto en parte", "Charged, partly refunded"), refunded: E2("Devuelto", "Refunded"), failed: E2("Falló", "Failed") };

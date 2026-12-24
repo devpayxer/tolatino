@@ -17,7 +17,7 @@ import { anfCiudad, anfFuente, anfFuenteEstado, anfFuenteProbar, anfPausa, anfPr
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
-import { horaAdmin } from "@/lib/hora-admin";
+import { horaAdmin, horaLugar } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 
@@ -232,7 +232,7 @@ export function AnfitrionesAdmin({ d, edita, arriba }: { d: AnfAdm & { noticias:
     ...(d.registro.length ? [{ type: "rows" as const, items: d.registro.map((x) => ({ key: x.id, icon: x.outcome === "publicada" ? "check" : "ban",
       t: `${x.voz ?? "—"} · ${x.kind === "respuesta" ? E2("Respuesta", "Reply") : L(TIPO_ANF_L[x.kind as TipoAnf] ?? { es: x.kind, en: x.kind })} · ${x.ciudad}`,
       s: `${x.outcome === "publicada" ? E2("Publicada", "Posted") : `${E2("Descartada", "Discarded")}: ${motivo[x.reason ?? "error"] ?? x.reason}`}${x.detail ? ` (${x.detail})` : ""} · ${x.motor}${x.modelo ? ` · ${x.modelo}` : ""} · ${E2("costo", "cost")} ${dolares(x.costo)} · ${x.ref}`,
-      m: horaAdmin(x.at, en),
+      m: horaLugar(x.at, en, x.tz),
       ...(x.post ? { chev: true, onClick: () => router.push(`/admin/contenido/hilo/${x.post}`) } : {}) })) }]
       : [{ type: "empty" as const, icon: "users", t: E2("Todavía nada", "Nothing yet"), s: E2("Cuando una voz publique o descarte algo, sale aquí con su costo.", "When a voice posts or discards something, it shows here with its cost.") }]),
   ];

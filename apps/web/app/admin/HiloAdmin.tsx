@@ -16,7 +16,7 @@ import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, plantE, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
 import { fotoFondo } from "@tolatino/ui";
-import { horaAdmin } from "@/lib/hora-admin";
+import { horaLugar } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 
@@ -26,7 +26,7 @@ const TIPO = (E2: EF): Record<string, string> => ({
   pregunta: E2("PREGUNTA", "QUESTION"), recomendacion: E2("RECOMENDACIÓN", "RECOMMENDATION"), encuesta: E2("ENCUESTA", "POLL"),
   publicacion: E2("PUBLICACIÓN", "POST")
 });
-const fecha = (iso: string, en = false) => horaAdmin(iso, en).toUpperCase();
+const fecha = (iso: string, tz: string, en = false) => horaLugar(iso, en, tz).toUpperCase();
 const rk = (n: number, en = false) => (n >= 4 ? { label: (en ? rango(n).en : rango(n).es).toUpperCase(), tone: n >= 9 ? "ink" : "neutral" } : null);
 
 export function HiloAdmin({ h, marcado, puede }: { h: H; marcado: string | null; puede: boolean }) {
@@ -52,7 +52,7 @@ export function HiloAdmin({ h, marcado, puede }: { h: H; marcado: string | null;
     return (
       <div key={c.id} id={`c${c.id}`} {...(foco ? { "data-adm-focus": "1" } : {})} style={{ marginLeft: c.parent ? (desk ? 44 : 22) : 0, borderRadius: 20, outline: foco ? "2px solid var(--tl-action)" : "none", outlineOffset: 2, opacity: oc ? 0.75 : 1 }}>
         <D.CommentCard screenLabel="Contenido · hilo · comentario" bg={foco ? "rgba(75,55,245,.05)" : oc ? "rgba(192,57,43,.04)" : "var(--tl-white)"}
-          initials={c.who.slice(0, 1)} avatarColor="var(--tl-desk)" name={c.who} rank={c.anf ? { label: marcaAnfitrion(c.anf, !en)!.toUpperCase(), tone: "ink" } : rk(c.rango, en)} time={`${fecha(c.at, en)}${c.parent ? E2(" · RESPUESTA", " · REPLY") : ""}`}
+          initials={c.who.slice(0, 1)} avatarColor="var(--tl-desk)" name={c.who} rank={c.anf ? { label: marcaAnfitrion(c.anf, !en)!.toUpperCase(), tone: "ink" } : rk(c.rango, en)} time={`${fecha(c.at, p.tz, en)}${c.parent ? E2(" · RESPUESTA", " · REPLY") : ""}`}
           body={c.body} business={c.biz ? { name: c.biz } : undefined} actions={{ lang: en ? "EN" : "ES", vote: { score: `+${c.up} / −${c.dn}` } }}>
           <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             {foco ? <span style={{ font: "800 9.5px 'JetBrains Mono',monospace", letterSpacing: ".12em", color: "var(--tl-action)" }}>{E2("COMENTARIO DE ORIGEN", "SOURCE COMMENT")}</span> : null}
@@ -74,7 +74,7 @@ export function HiloAdmin({ h, marcado, puede }: { h: H; marcado: string | null;
       <div style={{ opacity: oculta ? 0.75 : 1 }}>
         <D.PostCard card screenLabel="Contenido · hilo · publicación" avatarColor={p.oficial ? "var(--tl-ink)" : "var(--tl-desk)"} initials={<span style={{ color: p.oficial ? "var(--tl-white)" : "var(--tl-ink)" }}>{p.who.slice(0, 1)}</span>}
           name={p.who} rank={p.anf ? { label: marcaAnfitrion(p.anf, !en)!, shield: null } : p.oficial ? { label: E2("Cuenta oficial", "Official account"), shield: null } : p.rango >= 4 ? { label: en ? rango(p.rango).en : rango(p.rango).es, shield: p.rango >= 9 ? "gold" : "gray" } : null}
-          time={fecha(p.at, en)} place={p.inv ? E2(`Invitado · de ${p.inv}`, `Guest · from ${p.inv}`) : p.ciudad} placeColor={p.inv ? "var(--tl-pro-ink)" : undefined}
+          time={fecha(p.at, p.tz, en)} place={p.inv ? E2(`Invitado · de ${p.inv}`, `Guest · from ${p.inv}`) : p.ciudad} placeColor={p.inv ? "var(--tl-pro-ink)" : undefined}
           tags={[{ label: TP[p.kind] ?? E2("PUBLICACIÓN", "POST"), tone: "neutral" }, ...(tema ? [{ label: tema.toUpperCase(), tone: "neutral" }] : [])]} body={p.body} vote={{ score: p.score, labels: en ? { up: "Upvote", down: "Downvote", comments: "Comments", save: "Save", share: "Share" } : undefined }}>
           {p.fotos.length ? <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: `repeat(${Math.min(2, p.fotos.length)},minmax(0,1fr))`, gap: 6, borderRadius: 14, overflow: "hidden" }}>
             {p.fotos.map((u, i) => <span key={i} style={{ height: 150, background: `${fotoFondo(u, 360)} center/cover`, backgroundColor: "var(--tl-photo-bg)" }} />)}</div> : null}

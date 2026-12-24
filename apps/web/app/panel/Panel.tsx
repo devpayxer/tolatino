@@ -525,7 +525,7 @@ function detalle(c: Ctx): Sec | null {
   if (id === "envsr") return sinRepartidorPantalla(c);
   if (id.startsWith("rep:")) return repartidorDetalle(c, id.slice(4));
   if (id.startsWith("stf:")) return equipoDetalle(c, id.slice(4));
-  if (/^(item|mcat|mgrp):/.test(id)) return menuDetalle(c, id);
+  if (id === "carta" || /^(item|combo|mcat|mgrp):/.test(id)) return menuDetalle(c, id);
   if (id.startsWith("ped:")) return pedidoDetalle(c);
   if (id.startsWith("enc:")) return productoEncargo(c, id.slice(4)); // P-2
   if (id.startsWith("rsv:")) return rsvDetalle(c);

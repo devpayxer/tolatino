@@ -19,7 +19,7 @@ import type { ResAdm } from "./acciones-colas";
 import { cotizacionCerrar } from "./acciones-cotizaciones";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
-import { horaAdmin } from "@/lib/hora-admin";
+import { horaLugar } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 const estadoDe = (E2: EF): Record<string, { t: string; tone?: string }> => ({
@@ -45,7 +45,7 @@ function resumen(d: CotAdminFila["destinos"][number], E2: EF): string {
   if (typeof r.nota === "string" && r.nota) partes.push(`«${r.nota}»`);
   return partes.join(" · ");
 }
-const cuando = (iso: string, en: boolean) => horaAdmin(iso, en);
+const cuando = (iso: string, en: boolean, tz: string) => horaLugar(iso, en, tz);
 
 /* E-2 (cambio 13) · Filtro por familia y subcategoría, la vista «Sin respuesta» (lo que más lleva esperando primero) y «nadie respondió» resaltado.
    Comparado con Thumbtack Pro y Yelp for Business (tiempo de respuesta a la vista) y Openbay (el operador ve primero lo que nadie respondió). */
@@ -82,7 +82,7 @@ export function CotizacionesAdmin({ filas, sigue, nombres, puedeCerrar, subs = [
     const B: Bloque[] = [
       { type: "head", eye: E2(`COLAS · ${tipo(f).toUpperCase()}`, `QUEUES · ${tipo(f).toUpperCase()}`), t: f.numero, s: `${svc(f)} · ${ciu(f.ciudad)}`, onBack: () => setSel(null), h1: desk ? 26 : 22 },
       { type: "kv", cols: 2, items: [
-        { k: E2("ESTADO", "STATUS"), v: f.nadie ? E2("NADIE RESPONDIÓ", "NOBODY REPLIED") : ESTADO[f.st]?.t ?? f.st }, { k: E2("PEDIDA", "SENT"), v: cuando(f.at, en) },
+        { k: E2("ESTADO", "STATUS"), v: f.nadie ? E2("NADIE RESPONDIÓ", "NOBODY REPLIED") : ESTADO[f.st]?.t ?? f.st }, { k: E2("PEDIDA", "SENT"), v: cuando(f.at, en, f.tz) },
         ...(subN(f) ? [{ k: E2("SUBCATEGORÍA", "SUBCATEGORY"), v: subN(f)! }] : []), ...(f.sinResp != null ? [{ k: E2("ESPERANDO", "WAITING"), v: espera(f.sinResp) }] : []),
         { k: E2("PERSONA", "PERSON"), v: f.quien }, { k: E2("VEHÍCULO", "VEHICLE"), v: f.veh ?? "—" },
         ...(f.pieza ? [{ k: E2("PIEZA", "PART"), v: f.pieza }] : []),
@@ -113,7 +113,7 @@ export function CotizacionesAdmin({ filas, sigue, nombres, puedeCerrar, subs = [
     ...(filtro.vista === "sin" ? [{ type: "note", tone: "info", icon: "warning", t: E2("Lo que sigue esperando, lo que más lleva esperando primero. «Nadie respondió» = venció su plazo sin una sola respuesta.", "What is still waiting, longest first. «Nobody replied» = its time ran out without a single reply.") } as Bloque] : []),
   ];
   B.push(filas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filas.map((x): Fila => ({ key: x.id, icon: x.mode === "pz" ? "store" : x.mode === "tr" ? "truck" : "quote", t: `${x.numero} · ${tipo(x)} · ${rubro(x)}`,
-    s: [svc(x), ...(subN(x) ? [subN(x)!] : []), ciu(x.ciudad), ...(x.sinResp != null ? [espera(x.sinResp)] : []), E2(`${x.destinos.length} ${x.destinos.length === 1 ? "negocio" : "negocios"} · respondieron ${resp(x)}`, `${x.destinos.length} ${x.destinos.length === 1 ? "business" : "businesses"} · ${resp(x)} replied`), cuando(x.at, en)].join(" · "),
+    s: [svc(x), ...(subN(x) ? [subN(x)!] : []), ciu(x.ciudad), ...(x.sinResp != null ? [espera(x.sinResp)] : []), E2(`${x.destinos.length} ${x.destinos.length === 1 ? "negocio" : "negocios"} · respondieron ${resp(x)}`, `${x.destinos.length} ${x.destinos.length === 1 ? "business" : "businesses"} · ${resp(x)} replied`), cuando(x.at, en, x.tz)].join(" · "),
     tag: x.suyo ? E2("TUYA", "YOURS") : x.nadie ? E2("NADIE RESPONDIÓ", "NOBODY REPLIED") : ESTADO[x.st]?.t ?? x.st, tone: x.suyo ? "neutral" : x.nadie ? "danger" : ESTADO[x.st]?.tone, onClick: () => setSel(x.id) })) }
     : { type: "empty", icon: "quote", t: E2("Nada por aquí", "Nothing here"), s: E2("Cuando alguien pida una cotización o pregunte por una pieza, aparece aquí.", "When someone asks for a quote or a part, it shows here.") });
   if (sigue) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => router.push(`${url({})}${url({}).includes("?") ? "&" : "?"}despues=${encodeURIComponent(sigue)}`) }] });

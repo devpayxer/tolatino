@@ -9,6 +9,7 @@
    con el comentario marcado, «Ocultar los N reportados» con progreso y fallos parciales (la cuenta oficial nunca en lote) y mover de
    ciudad. */
 import { direccionDe } from "@/app/_buscar/ir";
+import { elegirCausa } from "@/lib/causa-oculto";
 import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
@@ -59,12 +60,12 @@ export function Contenido({ d, f, porPagina, puede, puedeCom, editaCom, auto = n
   const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); if ("q" in p) u.delete("b"); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("c" in p)) u.delete("c"); const h = await direccionDe(path, u, "q", () => setToast(E2("Sin conexión: no se pudo buscar.", "No connection: could not search."))); if (h) router.push(h); };
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const accion = (x: FilaCont, ocultar: boolean): Promise<ResAdm> => {
-    const m = (motivo: string) => conRedAdm(() => x.k === "ccm" ? cmComOcultar(x.id, ocultar, motivo) : x.k === "pub" ? pubOcultar(x.id, ocultar, motivo) : x.k === "rev" ? resenaOcultar(x.biz, x.id, ocultar, motivo) : x.k === "nov" ? novedadOcultar(x.biz, x.id, ocultar, motivo) : x.k === "cm" ? comentarioOcultar(x.biz, x.id, ocultar, motivo) : vacanteOcultar(x.biz, x.id, ocultar, motivo), EN);
+    const m = (motivo: string, k: string | null) => conRedAdm(() => x.k === "ccm" ? cmComOcultar(x.id, ocultar, motivo) : x.k === "pub" ? pubOcultar(x.id, ocultar, motivo) : x.k === "rev" ? resenaOcultar(x.biz, x.id, ocultar, motivo) : x.k === "nov" ? novedadOcultar(x.biz, x.id, ocultar, motivo) : x.k === "cm" ? comentarioOcultar(x.biz, x.id, ocultar, motivo) : vacanteOcultar(x.biz, x.id, ocultar, motivo, k), EN);
     return new Promise((ok) => setConf({
       titulo: ocultar ? (x.k === "pub" ? E2(`Ocultar la publicación de ${x.who}`, `Hide ${x.who}’s post`) : x.k === "ccm" ? E2(`Ocultar el comentario de ${x.who}`, `Hide ${x.who}’s comment`) : E2(`Ocultar ${TIPO[x.k][0].toLowerCase()} de ${x.bname}`, `Hide ${TIPO[x.k][0].toLowerCase()} from ${x.bname}`)) : E2(`¿Por qué vuelve esta ${TIPO[x.k][0].toLowerCase()}?`, `Why is this ${TIPO[x.k][0].toLowerCase()} coming back?`),
       sub: ocultar ? (x.k === "pub" ? E2("Sale del muro y de la publicación para todos. El autor ve el motivo y puede apelar; queda en la auditoría.", "It leaves the wall and the post for everyone. The author sees the reason and can appeal; it stays in the audit log.") : x.k === "ccm" ? E2("Sale del hilo para todos. El autor recibe el aviso con el motivo y puede apelar; queda en la auditoría.", "It leaves the thread for everyone. The author gets the notice with the reason and can appeal; it stays in the audit log.") : x.k === "vac" ? E2("Sale de su página y nadie nuevo aplica. El dueño ve el motivo en su panel.", "It leaves their page and no one new applies. The owner sees the reason in their dashboard.") : x.k === "rev" ? E2("Sale de su página y de las estrellas. El autor ve el motivo.", "It leaves their page and the stars. The author sees the reason.") : E2("Sale de su página. Queda en la auditoría.", "It leaves their page. It stays in the audit log.")) : x.k === "pub" ? E2("Vuelve al muro y el autor recibe el aviso.", "It goes back to the wall and the author gets the notice.") : x.k === "ccm" ? E2("Vuelve al hilo y el autor recibe el aviso.", "It goes back to the thread and the author gets the notice.") : undefined,
       peligro: ocultar, plantillas: ocultar ? (x.k === "vac" ? [E2("Pide papeles, SSN o pago para aplicar", "Asks for papers, SSN or payment to apply"), E2("Pago por debajo del mínimo", "Pay below minimum"), E2("Vacante falsa o engañosa", "Fake or misleading job"), E2("Discriminatoria", "Discriminatory")] : PLANT(E2).hide) : PLANT(E2).keep,
-      nota: ocultar ? "persona" : "interna", hacer: async (motivo) => { const r = await m(motivo); ok(r); return r; },
+      elegir: ocultar && x.k === "vac" ? elegirCausa(E2) : undefined, nota: ocultar ? "persona" : "interna", hacer: async (motivo, k) => { const r = await m(motivo, k); ok(r); return r; },
     }));
   };
   const pubAccion = (x: FilaCont, que: "fijar" | "comentarios"): Promise<ResAdm> => new Promise((ok) => setConf({

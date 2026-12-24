@@ -85,7 +85,7 @@ export async function confianza(s: Staff) {
     // 9n · El plazo de cada cola sale de Configuración › Colas (SLA_SQL), no de una copia aquí.
     db().query<{ queue: string; n: number; tarde: number; sla: number }>(
       `select q.queue, count(*)::int as n, count(*) filter (where q.opened_at < now() - make_interval(secs => (${SLA_SQL}) * 3600))::int as tarde, max(${SLA_SQL})::float8 as sla
-         from queue_items q where q.status = 'open' and q.queue = any($1::text[]) and ${CIUDAD("q.city_id", 2)} group by q.queue`, [COLAS_CONF, c]),
+         from queue_items q where q.status = 'open' and q.subject_kind <> 'retencion_legal' and q.queue = any($1::text[]) and ${CIUDAD("q.city_id", 2)} group by q.queue`, [COLAS_CONF, c]),
     db().query<{ id: string; uid: string; quien: string; kind: Sancion; reason: string; at: string; hasta: string | null; ciudad: string | null; apelada: string | null }>(
       `select s.id::text, u.id::text as uid, ${N("u")} as quien, s.kind, s.reason, s.starts_at as at, s.ends_at as hasta, ci.name as ciudad,
               (select a.number || ' · ' || a.status from appeals a where a.sanction_id = s.id) as apelada
@@ -107,7 +107,7 @@ export async function confianza(s: Staff) {
     db().query<{ id: string; numero: string; k: string; estado: string; at: string; quien: string; caso: string | null; decidida: string | null }>(
       `select a.id::text, a.number as numero, a.target_kind as k, a.status as estado, a.created_at as at, ${N("u")} as quien, a.decided_at as decidida,
               (select q.id::text from queue_items q where q.queue = 'apel' and q.subject_id = a.id::text order by q.id desc limit 1) as caso
-         from appeals a join users u on u.id = a.user_id where ${CIUDAD("a.city_id", 1)} order by (a.status = 'open') desc, a.created_at desc limit 40`, [c]),
+         from appeals a join users u on u.id = a.user_id where ${CIUDAD("a.city_id", 1)} and not (a.target_kind = 'media' and retencion_de_foto(uuid_o_nulo(a.target_id))) order by (a.status = 'open') desc, a.created_at desc limit 40`, [c]),
   ]);
   const cola = Object.fromEntries(COLAS_CONF.map((k) => [k, Q.rows.find((x) => x.queue === k) ?? { queue: k, n: 0, tarde: 0, sla: 0 }]));
 

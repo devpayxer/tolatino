@@ -1,5 +1,6 @@
 "use client";
 /* Un correo del registro: qué tipo, a quién (tapado), cuándo y si salió. Lo que dice no se enseña (S-73). */
+import { fechaCasa } from "@/lib/zona";
 import { PanelBloques } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useE2 } from "../../../idioma-admin";

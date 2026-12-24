@@ -572,7 +572,7 @@ export async function patrociniosEventosAdmin(ciudades: string[], ciudad: string
   // Cursor por id (sin offset): lo nuevo primero. Una consulta para la página con lo pagado y las cifras (sin N+1).
   const r = await db().query<PatAdm>(
     `select s.id::text, 'evento' as kind, s.business_id as negocio, e.business_id as "negEvento", b.name as nombre, coalesce(nullif(e.title->>$3, ''), e.title->>'es') as evento,
-            ${lang === "en" ? "'Events · '" : "'Eventos · '"} || ci.name as donde, s.city_id as ciudad, s.status as estado,
+            ${lang === "en" ? "'Events · '" : "'Eventos · '"} || ci.name as donde, s.city_id as ciudad, ci.timezone as tz, s.status as estado,
             to_char(s.starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde, to_char(s.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta,
             s.price_cents as precio, coalesce(pg.n, 0)::int as pagado, coalesce(pg.dev, 0)::int as devuelto, s.auto_renew as renovar, s.end_kind as "finKind", s.end_reason as "finMotivo",
             coalesce(st.views, 0)::int as vistas, coalesce(st.entries, 0)::int as entraron, coalesce(st.orders, 0)::int as pedidos,

@@ -3,6 +3,7 @@
    repUsr · chat · medios · apel), cómo funciona, catálogo de sanciones con su efecto en la Comunidad, sancionados, apelaciones (segunda
    revisión), fraude (cuentas por dispositivo, reseñas en ráfaga, redes de votos y seguidores; dispositivos bloqueados) y privacidad
    (solo lectura). La pestaña «Reglas del sello» del prototipo vive en Colas › Sello. Solo bloques del sistema; el servidor decide. */
+import { fechaCasa } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
@@ -20,7 +21,7 @@ type EF = (es: string, en: string) => string;
 
 type Tab = "res" | "sanc" | "act" | "apel" | "fraud" | "priv";
 let EN = false;
-const fecha = (d: string) => new Date(d).toLocaleDateString(EN ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric", timeZone: "America/New_York" });
+const fecha = (d: string) => fechaCasa(d, !EN, { day: "numeric", month: "short", year: "numeric" });
 const EST = (E2: EF): Record<string, string> => ({ open: E2("EN REVISIÓN", "UNDER REVIEW"), upheld: E2("SE MANTIENE", "UPHELD"), lifted: E2("LEVANTADA", "LIFTED"), closed: E2("CERRADA · CUENTA BORRADA", "CLOSED · ACCOUNT DELETED") });
 
 export function Confianza({ d, tab }: { d: D; tab: Tab }) {

@@ -4,6 +4,7 @@
    publicó y por qué, si pide aceptar otra vez y cuántas aceptaciones tiene (solo cifras, nunca personas); las diferencias entre dos versiones por
    renglón; y las acciones con motivo (ConfirmarMotivo, patrón 2ao): Marcar revisada (despacho y fecha), Publicar (Términos y Privacidad: ¿pide
    aceptar otra vez?) y Retirar. En producción solo se publica lo revisado (aquí y en la base). Compuesto con piezas existentes (REVISION 9e). */
+import { ZONA_CASA } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
@@ -20,7 +21,7 @@ import { horaAdmin } from "@/lib/hora-admin";
 const A = UI as unknown as Record<"AdminList", ComponentType<any>>;
 const TONO: Record<string, string> = { borrador: "neutral", revisado: "action", publicado: "signal", retirado: "neutral" };
 const ACEPTABLES = new Set(["terminos", "privacidad"]);
-const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: ZONA_CASA }).format(new Date());
 
 type Det = { versiones: VersionAdm[]; log: LogLegal[] };
 export function TextosPaginas({ d, adm, pie, k, j, det, dif, editar, aprobar }: {

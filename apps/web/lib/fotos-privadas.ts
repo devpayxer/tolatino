@@ -155,9 +155,8 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
     `with ${LADOS}
      select m.uploaded_by::text as subio, m.var_widths as anchos,
             exists (select 1 from lado where lado.cliente = $2::uuid) as cliente,
-            exists (select 1 from business_members bm join businesses b on b.id = bm.business_id
-                     where bm.business_id in (select negocio from lado) and bm.user_id = $2::uuid and bm.status = 'active' and bm.panel_off_at is null
-                       and b.status <> 'merged' and (bm.kind = 'owner' or 'all' = any(bm.panel_access) or 'ord' = any(bm.panel_access))) as negocio
+            exists (select 1 from equipo_hoy e where e.business_id in (select negocio from lado) and e.user_id = $2::uuid
+                       and e.partes && array['all', 'ord']::text[]) as negocio
        from m`, [id, quien.userId])).rows[0];
   if (!r) return { ok: false };
   const base = { llave: llavePrivada(id), anchos: (r.anchos ?? []).map(Number).filter((a) => a > 0).sort((a, b) => a - b) };

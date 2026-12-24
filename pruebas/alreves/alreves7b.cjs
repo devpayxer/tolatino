@@ -43,7 +43,7 @@ const casos = [
   // soporteSoloSuyos
   ['soporteSoloSuyos', A, '  return escribirCaso({ userId: u.id, negocio: neg(negocio) },', '  return escribirCaso({ userId: String(negocio ?? u.id), negocio: neg(negocio) },'],
   ['soporteSoloSuyos', A, 'export async function casoResuelto(numero: string, negocio?: string | null): Promise<ResS> {\n  if (!(await mismoOrigen())) return SIN;', 'export async function casoResuelto(numero: string, negocio?: string | null): Promise<ResS> {'],
-  ['soporteSoloSuyos', L, "and bm.status = 'active' and (bm.kind = 'owner' or 'all' = any(bm.panel_access))))))`;", "and bm.status = 'active'))))`;"],
+  ['soporteSoloSuyos', L, "\n      and 'all' = any(e.partes)))))`;", '))))`;'],
   ['soporteSoloSuyos', L, "`select c.id::text, c.status, c.city_id, c.number from support_cases c where c.number = $1 and ${VISIBLE(\"$2\", \"$3\")} for update of c`", "`select c.id::text, c.status, c.city_id, c.number from support_cases c where c.number = $1 and $2::uuid is not null and $3::text is null for update of c`"],
   ['soporteSoloSuyos', L, "update media set owner_kind = 'support', owner_id = $1 where id = $2::uuid and uploaded_by = $3 and owner_kind = 'user' and status = 'visible' and private and url like 'privado/a/%'`, [k.id, foto, q.userId]", "update media set owner_kind = 'support', owner_id = $1 where id = $2::uuid and uploaded_by = $3 and owner_kind = 'user' and status = 'visible'`, [k.id, foto, q.userId]"],
   // F3 · Una privada de otra ruta (destino «privado» de /api/medios, privado/o/) no se ata a un caso de Soporte (su ruta y su purga son las de privado/a/).

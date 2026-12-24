@@ -8,7 +8,7 @@ import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { idiomaAdmin } from "./acciones-textos";
-import { horaAdmin } from "@/lib/hora-admin";
+import { horaAdmin, horaLugar } from "@/lib/hora-admin";
 
 export type L = "es" | "en";
 /* El E2 de una pantalla de esta sección (pasa por dosIdiomas): const { E2 } = par(l). */
@@ -30,5 +30,7 @@ export function selectorIdioma(l: L, router: AppRouterInstance): Bloque {
 }
 
 export const cuandoL = (l: L) => (iso: string | null) => (iso ? horaAdmin(iso, l !== "es", { year: "numeric" }) : "—");
+/* Lo de un lugar: en la hora de su ciudad. */
+export const cuandoLugar = (l: L) => (iso: string | null, tz: string) => (iso ? horaLugar(iso, l !== "es", tz, { year: "numeric" }) : "—");
 
 export { PanelBloques };

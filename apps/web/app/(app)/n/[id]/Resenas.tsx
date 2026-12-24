@@ -30,7 +30,7 @@ export function revWhen(d: number, es: boolean) {
   return es ? `HACE ${Math.floor(d / 30)} MESES` : `${Math.floor(d / 30)} MONTHS AGO`;
 }
 const SRC: Record<Tarjeta["src"], [string, string, string]> = {
-  dl: ["VERIFICADA · DELIVERY", "VERIFIED · DELIVERY", "signal"], pk: ["VERIFICADA · PICKUP", "VERIFIED · PICKUP", "signal"],
+  dl: ["VERIFICADA · DELIVERY", "VERIFIED · DELIVERY", "signal"], pk: ["VERIFICADA · PARA RECOGER", "VERIFIED · PICKUP", "signal"],
   rsv: ["VERIFICADA · RESERVÓ", "VERIFIED · BOOKED", "signal"], cita: ["VERIFICADA · CON CITA", "VERIFIED · BOOKED", "signal"], vis: ["VISITANTE", "VISITOR", "neutral"],
 };
 
@@ -208,7 +208,7 @@ function Cifras({ v, size }: { v: CtlResenas; size: number }) {
       <span className="font-display font-extrabold leading-none tracking-[-0.05em]" style={{ fontSize: size }}>{r.avg?.toFixed(1)}</span>
       <div>
         <div className="text-[14px] font-bold leading-none tracking-[1.5px]"><span className="text-[var(--tl-pro)]">{"★★★★★".slice(0, s)}</span><span className="text-ink/[.16]">{"★★★★★".slice(s)}</span></div>
-        <div className="mt-[7px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{r.n} {es ? "RESEÑAS" : "REVIEWS"}</div>
+        <div className="mt-[7px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{r.n} {r.n === 1 ? (es ? "RESEÑA" : "REVIEW") : es ? "RESEÑAS" : "REVIEWS"}</div>
       </div>
     </div>
   );
@@ -322,7 +322,7 @@ function Pocas({ v }: { v: CtlResenas }) {
     <div className="flex items-center gap-3.5 rounded-[18px] bg-paper px-4 py-3.5">
       <span className="flex-none font-display text-[34px] font-extrabold leading-none tracking-[-0.05em]">{r.n}</span>
       <div className="min-w-0">
-        <div className="text-[13.5px] font-bold leading-[1.3]">{r.n}{es ? " reseñas en To'Latino" : " reviews on To'Latino"}</div>
+        <div className="text-[13.5px] font-bold leading-[1.3]">{r.n}{r.n === 1 ? (es ? " reseña en To'Latino" : " review on To'Latino") : es ? " reseñas en To'Latino" : " reviews on To'Latino"}</div>
         <div className="mt-[3px] text-[12px] font-medium leading-[1.45] text-ink/60">{es ? "Con menos de 5 reseñas no mostramos promedio." : "With fewer than 5 reviews we show no average."}</div>
       </div>
     </div>
@@ -368,7 +368,7 @@ export function ResResumen({ v, desk, onAll }: { v: CtlResenas; desk: boolean; o
   const titulo = (
     <div className="flex items-baseline justify-between gap-3 lg:items-end lg:gap-5">
       <h2 className="font-display text-[18px] font-extrabold leading-[1.1] tracking-[-0.03em] lg:text-[24px] lg:tracking-[-0.035em]">{es ? "Lo que dicen los vecinos" : "What neighbors say"}</h2>
-      {onAll && r.n > 0 && <button type="button" onClick={onAll} className="inline-flex min-h-11 flex-none items-center text-[12.5px] font-bold text-action lg:text-[13.5px]">{es ? `Ver las ${r.n}` : `See all ${r.n}`}{desk ? " →" : ""}</button>}
+      {onAll && r.n > 0 && <button type="button" onClick={onAll} className="inline-flex min-h-11 flex-none items-center text-[12.5px] font-bold text-action lg:text-[13.5px]">{r.n === 1 ? (es ? "Ver la reseña" : "See the review") : es ? `Ver las ${r.n}` : `See all ${r.n}`}{desk ? " →" : ""}</button>}
     </div>
   );
   const ricas = rich && (
@@ -464,7 +464,7 @@ export function ResTab({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMe
       <div className="flex items-end gap-3">
         <span className="font-display text-[52px] font-extrabold leading-none tracking-[-0.05em]">{r.avg?.toFixed(1)}</span>
         <div className="pb-[5px]"><span className="whitespace-nowrap text-[14px] font-bold leading-none tracking-[1.5px]"><span className="text-[var(--tl-pro)]">{"★★★★★".slice(0, s)}</span><span className="text-ink/[.16]">{"★★★★★".slice(s)}</span></span>
-          <div className="mt-1.5 font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{r.n} {E2("RESEÑAS", "REVIEWS")}</div></div>
+          <div className="mt-1.5 font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{r.n} {r.n === 1 ? E2("RESEÑA", "REVIEW") : E2("RESEÑAS", "REVIEWS")}</div></div>
       </div>
       <div className="mt-3"><Verif v={v} /></div>
     </div>
@@ -473,7 +473,7 @@ export function ResTab({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMe
       <div className="flex-none">
         <div className="font-display text-[44px] font-extrabold leading-none tracking-[-0.05em]">{r.avg?.toFixed(1)}</div>
         <div className="mt-[7px]"><span className="whitespace-nowrap text-[13px] font-bold leading-none tracking-[1.5px]"><span className="text-[var(--tl-pro)]">{"★★★★★".slice(0, s)}</span><span className="text-ink/[.16]">{"★★★★★".slice(s)}</span></span></div>
-        <div className="mt-[7px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{r.n} {E2("RESEÑAS", "REVIEWS")}</div>
+        <div className="mt-[7px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{r.n} {r.n === 1 ? E2("RESEÑA", "REVIEW") : E2("RESEÑAS", "REVIEWS")}</div>
       </div>
       {barras}
     </div>

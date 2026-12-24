@@ -10,6 +10,7 @@ import { LIMITE_PIXELES } from "@/lib/formato-imagen";
 import { recibirArchivo } from "@/lib/subida";
 import { accesoPanel } from "@/lib/panel";
 import { borrarCarpetaSubida, carpetaSubida, procesarVideo, turnoVideo, videoListo } from "@/lib/video-negocio";
+import { rechazoPorHuella } from "@/lib/retencion-subida";
 
 /* C-001 · Subir el video de presentación (Panel › Tu página › Fotos · «Video de presentación · Pro»). Solo un miembro con acceso a «Tu
    página» de un negocio Pro, desde el mismo sitio. El servidor decide todo: el servicio propio (ffmpeg) lo recorta a video_max_s segundos,
@@ -57,6 +58,8 @@ export async function POST(req: NextRequest) {
     }
     // La portada pasa por sharp como cualquier foto (JPEG limpio, sin metadatos, 1280 px como mucho).
     const portada = await sharp(p.portada, { limitInputPixels: LIMITE_PIXELES }).rotate().resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+    // S-47 · La portada, como toda foto: por su huella.
+    if (await rechazoPorHuella({ datos: portada, userId: a.yo.id })) return err(422, "Ese video no se puede publicar. Prueba con otro.", "That video can’t be published. Try another one.");
     const id = randomUUID(), cv = `v/${id}.mp4`, cp = `v/${id}.jpg`;
     await guardarArchivo(cv, p.mp4.ruta, "video/mp4", p.mp4.sha256);
     await guardarObjeto(cp, portada, "image/jpeg");

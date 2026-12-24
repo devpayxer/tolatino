@@ -95,7 +95,27 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   await clic(m.getByText('Para mí', { exact: true }));
   const c4 = await enviar();
   ok(guardado(c4) === 'priv|highmark|9902', `${c4}: la cita guarda lo último elegido`);
+  ok(sql(`select kind || '|' || member_last4 from user_insurances where user_id = '${MU}' and is_default and removed_at is null`) === 'medicaid|4471', 'elegir o agregar uno para una cita no cambia el principal de la cuenta');
   await m.screenshot({ path: OUT + 'sal4j3-cita-m.png', fullPage: true });
+
+  // ── «No tengo seguro» guardado en la cuenta: sale una vez y, elegido en la hoja, es la opción fija ──
+  cancelar(); sql(`insert into user_insurances (user_id, kind, for_whom, is_default) values ('${MU}', 'none', 'yo', false)`);
+  await m.goto(B + `/n/${S}/consulta?s=${svc}`); await verV(m.getByText('TU SEGURO', { exact: true }));
+  ok((await radio(/No tengo seguro|Sin seguro/).count()) === 1, '«No tengo seguro» guardado: sale una sola vez');
+  await clic(m.getByRole('button', { name: 'Agregar otro seguro' }));
+  await clic(m.getByRole('dialog', { name: 'Tu seguro' }).getByRole('radio', { name: /Sin seguro/ })); await clic(m.getByRole('button', { name: 'Listo' }));
+  await elegido(/No tengo seguro/, 'elegido en la hoja, queda marcado');
+
+  // ── Cierra la hoja mientras guarda y elige otro: al terminar de guardar no se pisa ──
+  let suelta; const espera = new Promise((r) => { suelta = r; });
+  await m.route('**/consulta?**', async (r) => { if (r.request().method() === 'POST' && /geisinger/.test(r.request().postData() ?? '')) await espera; await r.continue(); });
+  await clic(m.getByRole('button', { name: 'Agregar otro seguro' }));
+  await clic(m.getByRole('dialog', { name: 'Tu seguro' }).getByRole('button', { name: 'Agregar otro seguro' }));
+  await clic(hoja.getByText('Seguro del trabajo o privado', { exact: true })); await clic(hoja.getByText('Geisinger Health Plan', { exact: true }));
+  await clic(m.getByRole('button', { name: 'Guardar seguro' })); await clic(hoja.getByRole('button', { name: 'Cerrar', exact: true }));
+  await clic(radio(/Highmark/)); suelta(); await verV(radio(/Geisinger/));
+  await elegido(/Highmark/, 'guardó con la hoja cerrada: lo elegido después no se pisa');
+  await m.unroute('**/consulta?**');
 
   // Queda como estaba: un solo seguro (Medicaid, principal) y sin citas abiertas.
   cancelar(); quitar(); poner('medicaid', 'medicaid', 'upmcfy', '4471', true);

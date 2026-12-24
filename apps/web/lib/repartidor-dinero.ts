@@ -436,9 +436,7 @@ export async function intencionDevolucionTramo(c: PoolClient, s: Staff | Devuelv
     // El negocio que pagó: su Envío, su tramo ya cancelado (en esta misma transacción), su persona activa con «Entrega» y el interruptor de su ciudad.
     if (!t || t.negocio !== s.devuelveNegocio || t.servicio !== "envio" || t.paso !== "cancelled" || !["leg", "tip"].includes(t.clase) || !t.tramo || !s.tramos.includes(t.tramo)) return no("Ese cobro ya no está.", "That charge is no longer there.");
     const puede = (await c.query<{ ok: boolean }>(
-      `select flag_en_ciudad('reparto.envios', $3) and exists (select 1 from business_members bm join businesses b on b.id = bm.business_id
-          where bm.business_id = $1 and bm.user_id = $2::uuid and bm.status = 'active' and bm.panel_off_at is null and b.status <> 'merged'
-            and (bm.kind = 'owner' or 'all' = any(coalesce(bm.panel_access, '{}')) or 'dlv' = any(coalesce(bm.panel_access, '{}')))) as ok`, [s.devuelveNegocio, s.id, t.ciudad])).rows[0]?.ok;
+      `select flag_en_ciudad('reparto.envios', $3) and equipo_hoy_puede($1, $2::uuid, array['dlv']) as ok`, [s.devuelveNegocio, s.id, t.ciudad])).rows[0]?.ok;
     if (!puede) return no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
   } else {
     if (!t || (s.cities.length && !s.cities.includes(t.ciudad))) return no("Ese cobro ya no está.", "That charge is no longer there.");

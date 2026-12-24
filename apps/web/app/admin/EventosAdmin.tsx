@@ -25,7 +25,7 @@ import { destacadoEvtFijar, destacadoRetirar } from "./acciones-crecimiento";
 import { sumarDias } from "@/lib/evt-comun";
 import type { CuposFecha, Sobreventa } from "@/lib/evt-admin";
 import { useE2 } from "./idioma-admin";
-import { horaAdmin } from "@/lib/hora-admin";
+import { horaAdmin, horaLugar } from "@/lib/hora-admin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"DenseTable" | "AdminList" | "Pager" | "Icon" | "AdminNote", ComponentType<any>>;
@@ -202,7 +202,7 @@ function cambiosAdm(e: EvtAdm, K: CambiosPanel | null, L: LiqPanel | null, puede
   if (K?.cancelacion) B.push({ type: "note", tone: "danger", icon: "ban", t: `${E2("CANCELADO", "CANCELED")} · ${K.cancelacion.motivo} · ${E2(`${K.cancelacion.ordenes} órdenes devueltas`, `${K.cancelacion.ordenes} orders refunded`)} (${usd(K.cancelacion.devuelto)})${K.cancelacion.st === "running" ? E2(" · siguen las que faltan (barrido)", " · the rest are still in progress (sweep)") : ""}${K.cancelacion.pendientes ? E2(` · ${K.cancelacion.pendientes} devoluciones pendientes en Stripe`, ` · ${K.cancelacion.pendientes} refunds pending in Stripe`) : ""}` });
   if (K?.congelado) B.push({ type: "note", tone: "danger", icon: "lock", t: `${E2("VENTA CONGELADA POR TO'LATINO", "SALES FROZEN BY TO'LATINO")} · ${K.congelado}` });
   if (K?.cambios.length) B.push({ type: "timeline", k: E2("CAMBIOS DEL EVENTO", "EVENT CHANGES"), items: K.cambios.map((x) => ({ t: CL[x.kind] ?? x.kind,
-    s: `${x.by === "admin" ? "To'Latino" : E2("El organizador", "The organizer")} · ${horaAdmin(x.at, en)}${x.antes ? ` · ${E2("antes", "before")} ${x.antes} → ${x.ahora}` : ""}${x.que ? ` · ${txt(x.que, en)}` : ""}${x.nota ? ` · ${x.nota}` : x.motivo ? ` · ${x.motivo}` : ""}` })) });
+    s: `${x.by === "admin" ? "To'Latino" : E2("El organizador", "The organizer")} · ${horaLugar(x.at, en, e.tz)}${x.antes ? ` · ${E2("antes", "before")} ${x.antes} → ${x.ahora}` : ""}${x.que ? ` · ${txt(x.que, en)}` : ""}${x.nota ? ` · ${x.nota}` : x.motivo ? ` · ${x.motivo}` : ""}` })) });
   if (L?.filas.length && puede.dinero) B.push({ type: "rows", k: E2(`DINERO POR FECHA · LIQUIDACIÓN DEL ${diaSemana(L.pagoDia, true).toUpperCase()}`, `MONEY BY DATE · PAYOUT ON ${diaSemana(L.pagoDia, false).toUpperCase()}`), items: L.filas.map((x) => ({ key: x.fecha, icon: x.st === "retenida" ? "lock" : "dollar", t: `${diaCorto(x.dia, !en)} · ${hora(x.h0)}${x.cancelada ? E2(" · cancelada", " · canceled") : ""}`,
     s: `${E2(`Se paga el ${diaCorto(x.payOn, true)}`, `Paid on ${diaCorto(x.payOn, false)}`)} · ${E2("bruto", "gross")} ${usd(x.bruto)} · ${E2("comisión", "fee")} ${usd(x.comision)} · ${E2("devuelto", "refunded")} ${usd(x.devuelto)}${x.disputa ? ` · ${E2("disputas", "disputes")} ${usd(x.disputa)}` : ""}${x.motivo ? ` · ${txt(x.motivo, en)}` : ""}`, r: usd(x.neto), tag: LQ[x.st]?.[0], tone: LQ[x.st]?.[1], compact: true, chev: false })) });
   const vivo = e.st === "live" || e.st === "paused";
