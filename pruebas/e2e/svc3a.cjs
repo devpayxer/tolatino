@@ -79,7 +79,7 @@ const restaurar = () => { try {
   await fc.getByText('Pausar', { exact: true }).click(); await clic(a.getByText('Lo pidió el dueño', { exact: true })); await clic(a.getByRole('button', { name: /Confirmar|Pausar/ }).last()); await a.waitForTimeout(1200);
   ok(sql(`select modules_off ? 'citas' from businesses where id = '${BIZ}'`) === 't', 'admin pausó Citas');
   const fs = a.locator('div', { has: a.getByText('Afeitado clásico', { exact: true }) }).filter({ has: a.getByText('Ocultar', { exact: true }) }).last();
-  await fs.getByText('Ocultar', { exact: true }).click(); await clic(a.getByText('Precios o fotos engañosos', { exact: true })); await clic(a.getByRole('button', { name: /Confirmar|Ocultar/ }).last()); await a.waitForTimeout(1200);
+  await fs.getByText('Ocultar', { exact: true }).click(); await clic(a.getByText('Otra cosa: fotos, datos, repetido', { exact: true })); await clic(a.getByText('Precios o fotos engañosos', { exact: true })); await clic(a.getByRole('button', { name: /Confirmar|Ocultar/ }).last()); await a.waitForTimeout(1200);
   ok(sql(`select status from items where id = ${SV('Afeitado clásico')}`) === 'hidden', 'admin ocultó un servicio');
   await p.goto(B + `/panel/${BIZ}/vendes/citas`); await p.getByText(/To’Latino pausó tus Citas/).first().waitFor(); ok(true, 'el dueño ve la pausa con el motivo');
   await p.goto(B + `/panel/${BIZ}/vendes/servicios`); await p.getByText('OCULTO POR TO’LATINO').first().waitFor(); ok(true, 'el dueño ve el servicio oculto por To’Latino');

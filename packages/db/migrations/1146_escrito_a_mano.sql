@@ -62,7 +62,7 @@ create or replace function control_para(p_business text, p_template bigint) retu
   select case when t.control = 'abogado' then 'abogado'
               when t.control = 'permiso' then case when permiso_vigente(p_business, t.license_need) then 'normal' else 'permiso' end
               when 'licencia' = any(t.marks) then case when exists (select 1 from licenses l join license_kinds k on k.key = l.kind where l.business_id = p_business and l.status = 'valid' and l.member_id is null and not k.alcohol and k.key not like 'seguro%' and k.key <> 'irs_501c3'
-                                                                       and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(l.city_id, now()))) then 'normal' else 'licencia' end
+                                                                       and licencia_vale(l.id)) then 'normal' else 'licencia' end
               else 'normal' end
     from service_templates t where t.id = p_template $$;
 

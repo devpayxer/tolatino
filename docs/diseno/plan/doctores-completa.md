@@ -1,7 +1,7 @@
 # Doctores y Medicina (Salud), completa — plan del 23 dic (carril Planes, decisión DQ)
 
-**No se construye hasta el OK del fundador.** Sale de leer el código de las tres puntas (main 204bd03). **Todo está leído en el código, no visto en pantalla:**
-el recorrido en la app se hace antes de DO-1 y lo que cambie se corrige aquí. Rutas desde `apps/web/`. Los puntos de datos y permisos van en el documento privado, en su propia subida (DO-0), exigida antes de encender.
+**No se construye hasta el OK del fundador.** Sale de leer el código de las tres puntas (main 204bd03). Lo marcado **[V]** se vio además en la app local el 23 dic, en teléfono,
+español y con el catálogo encendido; lo demás está leído, no visto. Faltan por recorrer el alta a domicilio, el Super Admin, la ayuda, los cierres, el inglés y la computadora: se hace antes de DO-1. Rutas desde `apps/web/`. Los puntos de datos y permisos van en el documento privado, en su propia subida (DO-0), exigida antes de encender.
 
 ## En corto
 
@@ -60,24 +60,27 @@ para datos de salud y prohíbe zonas alrededor de un consultorio ([RCW 19.373](h
 ### Precios que la app promete sin saber
 | # | Qué pasa | Dónde |
 |---|---|---|
-| D1 | «$0 con tu seguro, no pagas esta consulta», con Medicaid o CHIP, en **cualquier** servicio, también un blanqueamiento de $300 a precio fijo; la cita se guarda en $0 | `lib/salud-compat.ts:37`; `lib/citas-salud.ts:119` |
-| D2 | «Gratis · SIN SEGURO» para quien tiene un seguro que el consultorio no acepta, en un servicio que solo es gratis con seguro, si el consultorio no atiende sin seguro | `lib/salud-compat.ts:40-41` |
-| D3 | El precio sin seguro que el consultorio escribió al publicar se pierde y sale «$85», un número de fábrica | `lib/onb/datos.ts:248`; `lib/salud-pro.ts:27-29` |
-| D4 | «Cancelar es gratis hasta 24 horas antes», escrito a mano. En Salud no se cobra nunca y nadie lee la política del consultorio | `Consulta.tsx:169` |
-| D5 | Un servicio sin cita al que nadie puso precio sale «Gratis», contra CZ | `lib/salud-compat.ts:35` |
+| D1 [V] | «$0 con tu seguro, no pagas esta consulta», con Medicaid o CHIP, en **cualquier** servicio, también un blanqueamiento de $300 a precio fijo; la cita se guarda en $0 | `lib/salud-compat.ts:37`; `lib/citas-salud.ts:119` |
+| D2 [V] | «Gratis · SIN SEGURO» para quien tiene un seguro que el consultorio no acepta, en un servicio que solo es gratis con seguro, si el consultorio no atiende sin seguro | `lib/salud-compat.ts:40-41` |
+| D3 [V] | El precio sin seguro que el consultorio escribió al publicar se pierde y sale «$85», un número de fábrica | `lib/onb/datos.ts:248`; `lib/salud-pro.ts:27-29` |
+| D4 [V] | «Cancelar es gratis hasta 24 horas antes», escrito a mano. En Salud no se cobra nunca y nadie lee la política del consultorio | `Consulta.tsx:169` |
+| D5 [V] | Un servicio sin cita al que nadie puso precio sale «Gratis», contra CZ | `lib/salud-compat.ts:35` |
 
 ### Callejones y confusiones
 | # | Qué pasa | Dónde |
 |---|---|---|
-| S1 | El consultorio publica con servicios y precios, y **no se le puede pedir cita**: su lista se guarda donde nadie la lee. El panel dice a la vez «N servicios» y «Aún no tienes servicios» | `publica/acciones.ts:199-200`; `lib/salud-publico.ts:52`; `lib/visible-publico.ts:65-70`; `app/panel/Servicios.tsx:97` |
-| S2 | Los seguros que marcó al publicar tampoco llegan: su ficha dice que no acepta ninguno | `lib/salud-pro.ts:27-29` |
-| S3 | «No atendemos sin seguro» solo frena a quien dice «no tengo»; con un seguro que no aceptan, entra | `lib/citas-salud.ts:111`; `lib/citas-flujo.ts:509-520` |
-| S4 | Si el consultorio confirma solo, la cita queda confirmada sin que nadie revise el seguro, y ya no puede decir «no lo aceptamos» | `lib/citas-salud.ts:119`; `Consulta.tsx:170`; `lib/citas-flujo.ts:313` |
-| S5 | La cita de un hijo llega a nombre de la madre o el padre; el nombre del niño va, si acaso, en una nota opcional | `lib/citas-panel.ts:30`; `Consulta.tsx:97,106` |
+| S1 [V] | El consultorio publica con servicios y precios, y **no se le puede pedir cita**: su lista se guarda donde nadie la lee. El panel dice «Aún no tienes servicios» y la ficha solo deja contactar | `publica/acciones.ts:199-200`; `lib/salud-publico.ts:52`; `lib/visible-publico.ts:65-70`; `app/panel/Servicios.tsx:97` |
+| S2 [V] | Los seguros que marcó al publicar tampoco llegan: su ficha dice que no acepta ninguno | `lib/salud-pro.ts:27-29` |
+| S3 [V en parte] | «No atendemos sin seguro» solo frena a quien dice «no tengo»; con un seguro que no aceptan, entra | `lib/citas-salud.ts:111`; `lib/citas-flujo.ts:509-520` |
+| S4 [V] | Si el consultorio confirma solo, la cita queda confirmada sin que nadie revise el seguro, y ya no puede decir «no lo aceptamos» | `lib/citas-salud.ts:119`; `Consulta.tsx:170`; `lib/citas-flujo.ts:313` |
+| S5 [V] | La cita de un hijo llega a nombre de la madre o el padre; el nombre del niño va, si acaso, en una nota opcional | `lib/citas-panel.ts:30`; `Consulta.tsx:97,106` |
 | S6 | «Voy a domicilio» no pregunta la dirección; «DÓNDE» enseña la del consultorio | `Consulta.tsx:135`; `lib/citas-salud.ts:121-132` |
 | S7 | Video sin enlace (LAUNCH 2424, bloquea abrir), y un aviso de «empieza en 10 minutos» que nadie manda | `Consulta.tsx:135,169`; migración 0058:25 |
-| S8 | Para cambiar la hora hay que cancelar y pedir otra | `Estado.tsx:251` |
-| S9 | La farmacia no tiene dónde subir su licencia: en Salud solo existen las de personas | `lib/panel.ts:184` |
+| S8 [V] | Para cambiar la hora hay que cancelar y pedir otra | `Estado.tsx:251` |
+| S9 [V] | La farmacia no tiene dónde subir su licencia: en Salud solo existen las de personas | `lib/panel.ts:184` |
+| **S10 [V]** | **Con un seguro guardado no se puede elegir otro, ni «No tengo seguro».** Se toca y la marca vuelve sola al principal: una madre con Medicaid no puede pedir para un hijo que tiene CHIP | `consulta/Consulta.tsx:46`; `Salud.tsx:39-41` |
+| S11 [V] | El consultorio llegó a su tope de citas del mes y la ficha sigue ofreciendo la cita. La persona hace los tres pasos y solo al enviar lee «no recibe más citas en línea», sin botón de llamar ni otro consultorio | `free_ops_cap` |
+| S12 [V] | El alta trae Medicaid y Medicare ya marcados y no sugiere ningún servicio en medicina general, dental ni farmacia | alta de Salud |
 
 ### Promesas que nadie cumple
 «Intérprete gratis, por teléfono o en persona», y «es tu derecho», aunque el consultorio lo tenga apagado (`Consulta.tsx:117,129,162`) · «Llega 15 minutos antes con tu tarjeta del seguro», también para un video y a quien no tiene seguro (migración 0058:24) · la espera de
@@ -185,8 +188,8 @@ ofrece respuestas automáticas en Salud (DO-0).
 
 | | Mandato | Qué deja hecho | Horas | % tokens |
 |---|---|---|---|---|
-| **DO-1** | Precios y promesas | D1 a D5, S3, S4; intérprete y recordatorios; la licencia con su fecha: la vencida no recibe citas nuevas | 6 a 7 | 14 |
-| **DO-2** | Catálogo y alta | cargar las 10 familias y las siete formas que faltan (S-3); S1, S2 y S9; palabras según el tipo de negocio; qué cubre cada seguro; aseguradoras y licencias por estado, de persona y de negocio, **con su pantalla en el Super Admin**; buscar por necesidad | 11 a 13 | 27 |
+| **DO-1** | Precios y promesas | **S10 primero**; D1 a D5, S3, S4, S11; intérprete y recordatorios; la licencia con su fecha: la vencida no recibe citas nuevas | 6 a 7 | 14 |
+| **DO-2** | Catálogo y alta | cargar las 10 familias y las siete formas que faltan (S-3); S1, S2, S9 y S12; palabras según el tipo de negocio; qué cubre cada seguro; aseguradoras y licencias por estado, de persona y de negocio, **con su pantalla en el Super Admin**; buscar por necesidad | 11 a 13 | 27 |
 | **DO-3** | La cita completa | S5 y S8; nombre del paciente y «Mi familia»; el permiso «atender citas»; qué traer; cambiar la hora; cita de seguimiento; lista de espera; «no llegó»; ocultar en el inicio; el plazo de los mensajes, si se aprueba; la suspensión por seguridad (sección 4) | 7 a 9 | 18 |
 | **DO-4** | Sin cita y pruebas | apartar un lugar, fila de hoy, espera con su hora; laboratorio, imagen y vacunas: preparación, dentro de la app; examen DOT | 5 a 6 | 12 |
 | **DO-7** | Dental, terapias y estética | estimado por fases, se paga allá; sesiones: cuántas van; estética, solo lo que la división dejó en normal | 4 a 5 | 10 |

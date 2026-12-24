@@ -3,13 +3,14 @@
    prototipo): tu cita, fotos, qué pasó (motivo + nota + cuánto), qué quieres, cómo funciona y «Enviar solicitud»; luego el
    estado (pendiente, aceptó, te proponen un cambio, no pudo, en revisión de To'Latino, terminada), la respuesta del
    negocio, el camino (OrderTracker) y lo que mandaste. Compuesto con el sistema de diseño (Chip, Button, Icon, OrderTracker). */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { CitaAyudaVista, MotivoCita, QuiereCita } from "@/lib/ayuda-cita";
 import type { CitaVista } from "@/lib/citas";
-import { subirFoto, subirFotoPrivada } from "@/lib/subir-foto";
+import { fotoDe, subirFoto, subirFotoPrivada } from "@/lib/subir-foto";
 import { ayudaCitaPedir, ayudaCitaResponder } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -19,7 +20,8 @@ import { fotoFondo } from "@tolatino/ui";
 type N = "Icon" | "Button" | "Chip" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
-import { usd as dinero } from "@/lib/dinero-comun";
+import { CampoDinero } from "@tolatino/ui";
+import { usd as dinero, cajaDinero, LIM_NUM } from "@/lib/dinero-comun";
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-4";
@@ -108,7 +110,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
       ["desc", "Un descuento", "A discount", "Lo acuerdas con el negocio", "You agree on it with the business"], ["avis", "Solo quiero avisar", "I just want to let them know", "Sin pedir dinero", "No money asked"]]
     : rub === "trans" ? [["rev", "Que me devuelvan", "Refund me", "Lo cobrado de más o el viaje", "The overcharge or the trip"], ["corr", "Que lo repongan", "Replace it", "Lo perdido o dañado", "What was lost or damaged"],
       ["avis", "Solo quiero avisar", "I just want to let them know", "Sin pedir dinero", "No money asked"]]
-    : rub === "merc" ? [sinCobro ? ["rev", "Que no me cobren", "Do not charge me", "Lo retenido en tu tarjeta se suelta entero", "The hold on your card is fully released"] : ["rev", "Que me devuelvan", "Refund me", "Vuelve a tu tarjeta en 3–5 días hábiles", "Back to your card in 3–5 business days"], ["corr", "Que me lo repongan", "Replace it", "En tu próximo pickup o envío, sin costo", "On your next pickup or delivery, at no cost"], ["avis", "Solo quiero avisar", "I just want to let them know", `Lo lee ${c.negocio.nombre} y To’Latino`, `Read by ${c.negocio.nombre} and To’Latino`]]
+    : rub === "merc" ? [sinCobro ? ["rev", "Que no me cobren", "Do not charge me", "Lo retenido en tu tarjeta se suelta entero", "The hold on your card is fully released"] : ["rev", "Que me devuelvan", "Refund me", "Vuelve a tu tarjeta en 3–5 días hábiles", "Back to your card in 3–5 business days"], ["corr", "Que me lo repongan", "Replace it", "En tu próxima recogida o envío, sin costo", "On your next pickup or delivery, at no cost"], ["avis", "Solo quiero avisar", "I just want to let them know", `Lo lee ${c.negocio.nombre} y To’Latino`, `Read by ${c.negocio.nombre} and To’Latino`]]
     : rub === "tienda" ? [sinCobro ? ["rev", "Que no me cobren", "Do not charge me", "Lo retenido en tu tarjeta se suelta entero", "The hold on your card is fully released"] : ["rev", "Que me devuelvan", "Refund me", "Lo cobrado de más", "The overcharge"], ["corr", "Cambiarlo", "Exchange it", "Por otra talla o artículo", "For another size or item"], ["avis", "Solo quiero avisar", "I just want to let them know", `Lo lee ${c.negocio.nombre} y To’Latino`, `Read by ${c.negocio.nombre} and To’Latino`]]
     : rub === "salud" ? [["rev", "Que lo revisen y me devuelvan", "Review it and refund me", "Lo cobrado de más · te lo devuelve el consultorio", "The overcharge · the office refunds you"], ["seg", "Que corrijan el cobro a mi seguro", "Fix the charge to my insurance", "Te mandan la factura corregida", "They send you the corrected bill"], ["avis", "Solo quiero avisar", "I just want to let them know", `Lo lee ${c.negocio.nombre} y To’Latino`, `Read by ${c.negocio.nombre} and To’Latino`]]
     : rub === "pro" ? [["rev", "Que me devuelvan", "Refund me", "Lo cobrado de más · te lo devuelve la oficina", "The overcharge · the office refunds you"], ["fin", "Que terminen lo acordado", "Finish what was agreed", "Sin cobrarte más", "At no extra charge"], ["avis", "Solo quiero avisar", "I just want to let them know", `Lo lee ${c.negocio.nombre} y To’Latino`, `Read by ${c.negocio.nombre} and To’Latino`]]
@@ -164,7 +166,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
   const estafa = (r === "ver" || r === "mudar" || (rub === "fe" && r === "cobro")) ? <div role="note" data-screen-label="Ayuda · posible estafa" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.08] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[12.5px] font-bold leading-[1.5] text-danger">{rub === "fe" ? E2("Esta solicitud va directo a To’Latino, con prioridad. Mientras la revisamos, «Pedir fecha» de este lugar queda en pausa.", "This request goes straight to To’Latino, with priority. While we review it, this place's «Ask for a date» is paused.") : E2("Esta solicitud va directo a To’Latino, con prioridad. Mientras la revisamos, la propiedad no se ve en To’Latino. Nunca pagues un depósito antes de ver la propiedad y firmar el contrato.", "This request goes straight to To’Latino, with priority. While we review it, the property does not show on To’Latino. Never pay a deposit before seeing the property and signing the lease.")}</span></div> : null;
   const childline = r === "cuidado" ? <div role="note" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.08] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[12.5px] font-bold leading-[1.5] text-danger">{E2("Si un niño corre peligro, llama al 911. Si sospechas maltrato o abuso, llama a ChildLine de Pennsylvania: 1-800-932-0313. Esta solicitud va directo a To’Latino.", "If a child is in danger, call 911. If you suspect abuse or neglect, call Pennsylvania ChildLine: 1-800-932-0313. This request goes straight to To’Latino.")}</span></div> : null;
   const nota1 = !media && !noAt && !honest ? null : <div className="flex items-start gap-2.5 rounded-[14px] bg-signal/[.12] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="shield" size={16} color="var(--tl-open-text)" /></span><span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-open-text">{media ? E2("La cita sigue en marcha: el dinero no vuelve ahora. Lo que acuerden se rebaja del total al cerrar la cita.", "The booking is still going: no money comes back now. Whatever you agree comes off the total when it closes.") : noAt ? (v.a && !amp ? E2("Aquí ves lo que conteste el negocio.", "You will see the business's reply here.") : E2("Cuéntanos qué pasó. El negocio recibe tu solicitud al momento.", "Tell us what happened. The business gets your request right away.")) : honest}</span></div>;
-  const avisos = (error || flash) ? <>{error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}{flash && <div role="status" className="rounded-[14px] bg-signal/[.16] px-3.5 py-3 text-[12.5px] font-bold text-open-text">{flash}</div>}</> : null;
+  const avisos = (error || flash) ? <>{error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}{flash && <div role="status" className="rounded-[14px] bg-signal/[.16] px-3.5 py-3 text-[12.5px] font-bold text-open-text">{flash}</div>}</> : null;
   const marco = (sub: string, izq: ReactNode, der: ReactNode, barra?: ReactNode) => (
     <div className="min-h-dvh bg-paper pb-[130px] lg:px-[30px] lg:pb-[60px] lg:pt-[22px]">
       <div className="mx-auto lg:max-w-[1080px]">
@@ -200,7 +202,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
     // 9n-4 · 4if: se cerró sola porque nunca confirmaste ni dijiste que no (ayuda_devuelto_dias).
     const doneT = a.fuera === "confirmed" ? E2("Te lo devolvieron", "They refunded you") : a.fuera === "expired" ? E2("Se cerró sola: no nos dijiste si te lo devolvieron. Si no, escríbenos en Soporte.", "It closed on its own: you did not tell us if they refunded you. If not, write to us in Support.") : ac ? acT : a.closedBy === "user" ? (a.decision === "alt" && !sd ? `${E2("Devuelto ", "Refunded ")}${dinero(a.refunded || a.offer || 0)}` : okT) : a.resolution ?? "";
     const H: Record<string, [string, string, string, string, string, string]> = {
-      sent: ["clock", "bg-action/10", "var(--tl-action)", E2("PENDIENTE", "PENDING"), `${E2("Esperando a ", "Waiting for ")}${quien}`, E2(`Responde en ${a.plazoH} h. Si no, To’Latino la revisa en 48 h.`, `Replies within ${a.plazoH} h. Otherwise, To’Latino reviews it within 48 h.`)],
+      sent: ["clock", "bg-action/10", "var(--tl-action)", E2("PENDIENTE", "PENDING"), `${E2("Esperando a ", "Waiting for ")}${quien}`, E2(`Responde hasta el ${fecha(a.vence)}. Si no, To’Latino la revisa en 48 h.`, `Replies by ${fecha(a.vence)}. Otherwise, To’Latino reviews it within 48 h.`)],
       ok: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("ACEPTÓ", "ACCEPTED"), okT, okS],
       alt: ["dollar", "bg-pro/20", "var(--tl-pro-ink)", E2("TE PROPONEN UN CAMBIO", "THEY PROPOSE A CHANGE"), `${E2("Devolverte ", "Refund ")}${dinero(a.offer ?? 0)}`, E2("Tú decides. Si no te sirve, pide revisión a To’Latino.", "You decide. If it does not work for you, ask To’Latino to review.")],
       no: ["warning", "bg-danger/10", "var(--tl-danger)", E2("NO PUDO", "COULD NOT"), `${quien}${E2(" dice que cumplió lo acordado", " says they did what was agreed")}`, E2("Si no estás de acuerdo, To’Latino revisa la cita y tus fotos en 48 h.", "If you disagree, To’Latino reviews the booking and your photos within 48 h.")],
@@ -210,10 +212,14 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
       done: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("TERMINADA", "FINISHED"), doneT, E2("Gracias por avisarnos.", "Thanks for letting us know.")],
     };
     // 22 dic (S4) · Con la cita abierta los textos de siempre mentirían (hablan de devolver ahora): se cambian los que tocan.
-    if (noAt && a.reason === "noatendio") H.sent![5] = v.depPagado > 0 ? E2(`Tiene ${a.plazoH} h para contestar (hasta ${fecha(a.vence)}). Si no contesta, la cita se cancela y se te devuelve lo que pagaste.`, `They have ${a.plazoH} h to reply (until ${fecha(a.vence)}). If they do not, the booking is cancelled and what you paid is refunded.`)
-      : E2(`Tiene ${a.plazoH} h para contestar (hasta ${fecha(a.vence)}). Si no contesta, la cita se cancela.`, `They have ${a.plazoH} h to reply (until ${fecha(a.vence)}). If they do not, the booking is cancelled.`);
+    if (noAt && a.reason === "noatendio") H.sent![5] = v.depPagado > 0 ? E2(`Tiene ${a.plazoH} h para contestar (hasta el ${fecha(a.vence)}). Si no contesta, la cita se cancela y se te devuelve lo que pagaste.`, `They have ${a.plazoH} h to reply (until ${fecha(a.vence)}). If they do not, the booking is cancelled and what you paid is refunded.`)
+      : E2(`Tiene ${a.plazoH} h para contestar (hasta el ${fecha(a.vence)}). Si no contesta, la cita se cancela.`, `They have ${a.plazoH} h to reply (until ${fecha(a.vence)}). If they do not, the booking is cancelled.`);
+    if (noAt && a.reason === "noatendio") {
+      H.no![4] = `${quien}${E2(" dice que sí te atendió", " says they did see you")}`;
+      H.no![5] = E2(`Si no fue así, pide que To’Latino lo revise antes del ${fecha(a.cierra)}: después la cita se cierra.`, `If that is not right, ask To’Latino to review it before ${fecha(a.cierra)}: after that the booking closes.`);
+    }
     if (media) {
-      H.sent![5] = E2(`Responde en ${a.plazoH} h. Si no, To’Latino la revisa en 48 h. Lo que acuerden se aplica al cerrar la cita.`, `Replies within ${a.plazoH} h. Otherwise, To’Latino reviews it within 48 h. Whatever you agree applies when the booking closes.`);
+      H.sent![5] = E2(`Responde hasta el ${fecha(a.vence)}. Si no, To’Latino la revisa en 48 h. Lo que acuerden se aplica al cerrar la cita.`, `Replies by ${fecha(a.vence)}. Otherwise, To’Latino reviews it within 48 h. Whatever you agree applies when the booking closes.`);
       H.alt![4] = `${E2("Rebajarte ", "Take off ")}${dinero(a.offer ?? 0)}`;
       H.alt![5] = E2("Tú decides. Se aplica al cerrar la cita; hoy no vuelve dinero. Si no te sirve, pide revisión a To’Latino.", "You decide. It applies when the booking closes; no money back today. If it does not work for you, ask To’Latino to review.");
       H.no![5] = E2("Si no estás de acuerdo, To’Latino la revisa en 48 h.", "If you disagree, To’Latino reviews it within 48 h.");
@@ -299,7 +305,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
     setSubiendo(true); setError("");
     // Salud, Pro y Niños (4ef): la foto del recibo es privada (solo el lugar y To'Latino).
     // 4if · Iglesias, Bienes Raíces y Autos: el recibo o el contrato llevan nombres y direcciones: privada también.
-    const x = sd ? await subirFotoPrivada(file) : sp || rub === "ninos" ? await subirFotoPrivada(file) : await subirFoto(file, "privado");
+    const x = sd ? await subirFotoPrivada(file) : sp || rub === "ninos" ? await subirFotoPrivada(file) : await subirFoto(fotoDe("help", file), "privado");
     setSubiendo(false);
     if (x.ok && x.id && x.url) setFotos((L) => [...L, { id: x.id!, url: x.url! }]);
     else setError(x.mensaje ? (es ? x.mensaje.es : x.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
@@ -347,9 +353,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
         className="mt-3.5 box-border w-full resize-none rounded-[13px] border border-ink/[.12] bg-white px-3.5 py-3 text-[13.5px] font-medium leading-[1.5] text-ink outline-none" />
       <div className="mt-1 text-right font-mono text-[9.5px] font-semibold text-ink/60">{nota.length} / 500</div>
       {r === "ley" && <div className="mt-2 rounded-[13px] bg-paper px-3.5 py-3 text-pretty text-[12px] font-semibold leading-[1.5] text-ink/70">{E2("Si te ofrecieron un trámite de inmigración sin ser abogado ni representante acreditado, también puedes reportarlo a la Fiscalía de Pennsylvania.", "If someone offered you an immigration case without being a lawyer or accredited representative, you can also report it to the Pennsylvania Attorney General.")}</div>}
-      {conMonto && <div className="mt-2"><div className={K}>{media ? E2("¿CUÁNTO PIDES DE REBAJA? · OPCIONAL", "HOW MUCH OFF DO YOU ASK? · OPTIONAL") : sp ? E2("¿CUÁNTO TE COBRARON DE MÁS? · OPCIONAL", "HOW MUCH WERE YOU OVERCHARGED? · OPTIONAL") : E2("¿CUÁNTO? · OPCIONAL", "HOW MUCH? · OPTIONAL")}</div>
-        <input value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, "").slice(0, 7))} inputMode="decimal" aria-label={E2("Cuánto", "How much")} placeholder={E2("Ej.: 40", "E.g. 40")}
-          className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] bg-white px-3.5 font-mono text-[13.5px] font-bold tracking-[0.06em] text-ink outline-none" /></div>}
+      {conMonto && <div className="mt-2"><CampoDinero {...cajaDinero(E2, { k: media ? E2("¿CUÁNTO PIDES DE REBAJA? · OPCIONAL", "HOW MUCH OFF DO YOU ASK? · OPTIONAL") : sp ? E2("¿CUÁNTO TE COBRARON DE MÁS? · OPCIONAL", "HOW MUCH WERE YOU OVERCHARGED? · OPTIONAL") : E2("¿CUÁNTO? · OPCIONAL", "HOW MUCH? · OPTIONAL"), val: amt, onChange: setAmt, ph: "40", cero: false, max: LIM_NUM.ayuda.max })} /></div>}
     </div>);
   const quieres = (
     <div data-screen-label="Ayuda con la cita · qué quieres" className={caja}>
@@ -377,9 +381,12 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
       {marco(sub, <>{childline}{estafa}<div className="lg:hidden">{nota1}</div><div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">{tuCita}{fotosB}</div><div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">{quePaso}{!noAt && quieres}</div><div className="flex flex-col gap-3 lg:hidden">{como}{falta}</div></>,
         <div className="hidden flex-col gap-3.5 lg:flex">{nota1}{como}{falta}<div className="flex"><Button size="md" icon="image" block disabled={miss.length > 0 || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : cta}</Button></div>
           <div className="text-center font-mono text-[10px] font-bold tracking-[0.08em] text-open-text">{free}</div></div>,
-        <div data-screen-label="Ayuda con la cita · barra" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-ink/[.08] bg-paper/95 px-5 pb-[22px] pt-3 backdrop-blur-[14px] lg:hidden">
+        <div data-screen-label="Ayuda con la cita · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/95 px-5 pb-[22px] pt-3 backdrop-blur-[14px] lg:hidden">
+          {miss[0] && <div data-te-falta="" className="mb-2 text-center text-[12px] font-bold text-pro-ink">{miss[0]}</div>}
+          <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1 font-mono text-[9.5px] font-bold leading-[1.5] tracking-[0.1em] text-open-text">{free}</div>
           <Button icon="image" disabled={miss.length > 0 || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : cta}</Button>
+          </div>
         </div>)}
     </div>
   );

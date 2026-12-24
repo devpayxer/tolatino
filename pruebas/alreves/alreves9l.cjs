@@ -21,7 +21,7 @@ const casos = [
   ['smsConReintento', SIM, '  if (ENTORNO === "produccion") throw new Error("CANDADO: el simulador de SMS no existe en producción.");\n', ''],
   ['smsConReintento', A, '  const r = await enviarSms({ tel, texto, tpl, origen:', '  const r = await fetch("https://sms.ejemplo.invalid", { method: "POST" }).then(() => null) ?? await enviarSms({ tel, texto, tpl, origen:'],
   ['smsConReintento', K, '    const s = await enviarSms({ tel: o.tel, texto, origen: { kind: "compa", id }, ciudad: o.ciudad, de: o.n.address });', '    const s = await mandar("telnyx", o.n.address, o.tel, texto).then(() => null);'],
-  ['smsConReintento', CU, '  const sms = await (await import("./sms/codigo")).smsCodigo(tel, codigo, CODIGO_MIN, await langPantalla());\n  if (MODO_SMS === "pruebas") return { reenviarEn: REENVIO_SEG, codigoPrueba: codigo };\n  if (!sms', '  const sms = null as { estado: string } | null;\n  if (MODO_SMS === "pruebas") return { reenviarEn: REENVIO_SEG, codigoPrueba: codigo };\n  if (!sms'],
+  ['smsConReintento', CU, '  const sms = await (await import("./sms/codigo")).smsCodigo(tel, codigo, CODIGO_MIN, await langPantalla(), proposito === "biz_transfer" ? negocio : undefined);\n  if (MODO_SMS === "pruebas") return { reenviarEn: REENVIO_SEG, codigoPrueba: codigo };\n  if (!sms', '  const sms = null as { estado: string } | null;\n  if (MODO_SMS === "pruebas") return { reenviarEn: REENVIO_SEG, codigoPrueba: codigo };\n  if (!sms'],
   ['smsConReintento', CO, 'venceSeg: minutos * 60', 'venceSeg: null'],
   ['smsConReintento', M, "  body_enc         bytea,", "  body             text,"],
   ['smsConReintento', M, "    raise exception 'ese SMS ya se decidió (% → %)', old.status, new.status;", "    null;"],
@@ -46,10 +46,10 @@ const casos = [
   // promesaSms (sin excepciones): una promesa nueva sin su plantilla, la plantilla que la cumple sin SMS, o que nadie manda
   ['promesaSms', 'apps/web/lib/textos-cuenta.ts', 'export ', 'const PROMESA_9L = "Te avisamos por SMS cuando llegue."; void PROMESA_9L;\nexport '],
   ['promesaSms', M, "('equipo_invitado', 'tx', null, true, 'sin_push', false,", "('equipo_invitado', 'tx', null, false, 'nunca', false,"],
-  ['promesaSms', EQ, 'await avisarTelefono(tel, "equipo_invitado", ', 'await avisarTelefono(tel, "biz_job", '],
+  ['promesaSms', EQ, '() => avisarTelefono(tel, "equipo_invitado", ', '() => avisarTelefono(tel, "biz_job", '],
   ['promesaSms', 'apps/web/app/admin/acciones-colas.ts', 'accion === "quitar" ? "foto_rep_quitada" : "foto_rep_queda"', 'accion === "quitar" ? "foto_rep_quitada" : "foto_rep_quitada"'],
   // avisoConPlantilla (ampliado): un correo que la base no acepta, un SMS con plantilla inventada
-  ['avisoConPlantilla', CI, '| "weekly" | "city_open";', '| "weekly" | "city_open" | "promo_flash";'],
+  ['avisoConPlantilla', CI, '| "weekly" | "city_open" | "dmca";', '| "weekly" | "city_open" | "dmca" | "promo_flash";'],
   ['avisoConPlantilla', CO, 'tpl: "cuenta_codigo"', 'tpl: "cuenta_codigo_v2"'],
   // smsSoloRespaldo (ampliado): el aviso manda en línea el SMS de respaldo
   ['smsSoloRespaldo', A, 'if (st === "pendiente" || st === "pruebas") await salirSms("notifications", id,', 'if (st1 === "pendiente" || st1 === "pruebas") await salirSms("notifications", id,'],

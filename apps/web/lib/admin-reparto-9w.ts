@@ -21,7 +21,7 @@ const nombre = (a: string, b: string) => `coalesce(nullif(trim(coalesce(${a}, ''
 
 /* ════════════════════ Envíos y Mandao ════════════════════ */
 // COD (QA de Mandao) · `bloqueado`: un tramo en la entrega con el código bloqueado y sin verificar (nunca el código): la fila lo dice y el filtro «Código bloqueado» los junta.
-export type FilaEnvio = { numero: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; negocio: string | null; creado: string; estados: string[]; cursor: string; bloqueado?: boolean };
+export type FilaEnvio = { numero: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; tz: string; negocio: string | null; creado: string; estados: string[]; cursor: string; bloqueado?: boolean };
 export const POR_PAGINA_ENVIOS = 25;
 /* 9w-12q2 · Los filtros de la lista (por la URL, como leerFiltroDlv): el estado del tramo (uno de los 13 o un grupo), el servicio, la ciudad y el negocio (por
    parte del nombre). «nadie» = «Nadie lo tomó» (no_driver); «buscando» = buscando u ofrecido. Todo se valida aquí; lo que no cuadra se ignora. */
@@ -41,7 +41,7 @@ export function leerFiltroEnvios(sp: Record<string, string | undefined>): Filtro
 const FILTROS_ENVIOS = (cur: string, ciu: string) => `($1::text[] is null or ${ciu} = any($1::text[])) and ($2::text is null or o.number = $2) and ($3::bigint is null or ${cur} < $3::bigint)
         and ($4::text is null or ${ciu} = $4) and ($5::text is null or sh.service = $5)
         and ($6::text is null or exists (select 1 from businesses bb where bb.id = sh.business_id and lower(bb.name) like '%' || $6 || '%'))`;
-const SELECT_ENVIOS = `select o.id::text as op, o.number as numero, sh.service as servicio, sh.type as tipo, sh.city_id as ciudad, b.name as negocio, ${ISO("sh.created_at")} as creado,
+const SELECT_ENVIOS = `select o.id::text as op, o.number as numero, sh.service as servicio, sh.type as tipo, sh.city_id as ciudad, zona_ciudad(sh.city_id) as tz, b.name as negocio, ${ISO("sh.created_at")} as creado,
             array(select l2.status from delivery_legs l2 where l2.operation_id = o.id order by l2.seq) as estados,
             exists (select 1 from delivery_legs l3 join delivery_leg_codes k3 on k3.leg_id = l3.id where l3.operation_id = o.id and l3.status = 'at_dropoff' and k3.locked_at is not null and k3.verified_at is null) as bloqueado`;
 export const SQL_ENVIOS = `${SELECT_ENVIOS}
@@ -145,7 +145,7 @@ export type TramoAdmin = {
 /* 9w-12h3 · Los links del envío (de la otra persona o de quien lo sigue): nunca el token ni su huella; solo quién, cuándo vence y qué se hizo con él. */
 export type LinkEnvio = { id: string; rol: "counterpart" | "origin" | "follow"; creado: string; vence: string; abierto: string | null; aperturas: number; actuo: boolean; revocado: string | null; vivo: boolean };
 export type Envio = {
-  numero: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; negocio: string | null; creado: string; tramos: TramoAdmin[]; links: LinkEnvio[];
+  numero: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; tz: string; negocio: string | null; creado: string; tramos: TramoAdmin[]; links: LinkEnvio[];
   calificacion: CalificacionMandao | null; cadaSemana: CadaSemana | null;
   suyo: boolean; puede: { devolver: boolean; quitar: boolean; llamadas: boolean; revocar: boolean; fotos: boolean; cancelar: boolean; cadaSemana: boolean }; enCamino: boolean;
 };
@@ -156,8 +156,8 @@ export const PASOS_QUITABLES = new Set(["accepted", "at_pickup"]);
 /* El detalle del envío por su número, solo de las ciudades del rol. Sin permiso de Transacciones › ver, nada. */
 export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
   if (!s.puede("tx", "ver") || !/^[A-Za-z0-9-]{2,24}$/.test(String(numero ?? ""))) return null;
-  const e = (await db().query<{ op: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; negocio: string | null; negocioId: string | null; pide: string; creado: string }>(
-    `select o.id::text as op, sh.service as servicio, sh.type as tipo, sh.city_id as ciudad, b.name as negocio, sh.business_id as "negocioId", sh.requested_by::text as pide, ${ISO("sh.created_at")} as creado
+  const e = (await db().query<{ op: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; tz: string; negocio: string | null; negocioId: string | null; pide: string; creado: string }>(
+    `select o.id::text as op, sh.service as servicio, sh.type as tipo, sh.city_id as ciudad, zona_ciudad(sh.city_id) as tz, b.name as negocio, sh.business_id as "negocioId", sh.requested_by::text as pide, ${ISO("sh.created_at")} as creado
        from shipments sh join operations o on o.id = sh.operation_id left join businesses b on b.id = sh.business_id
       where o.number = $1 and ($2::text[] is null or sh.city_id = any($2::text[]))`, [numero, ciudades(s)])).rows[0];
   if (!e) return null;
@@ -254,7 +254,7 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
       return { codigoBloqueado: bloq, puedeAbrirCodigo: aprobar && bloq && !k!.en,
         codigoAbierto: k?.en ? { por: k.por ?? "—", en: k.en, motivo: k.motivo ?? "", intentos: k.intentos ?? 0 } : null }; })(),
   }));
-  return { numero, servicio: e.servicio, tipo: e.tipo, ciudad: e.ciudad, negocio: e.negocio, creado: e.creado, tramos, links: lk.rows, calificacion: cal.rows[0] ?? null, cadaSemana, suyo,
+  return { numero, servicio: e.servicio, tipo: e.tipo, ciudad: e.ciudad, tz: e.tz, negocio: e.negocio, creado: e.creado, tramos, links: lk.rows, calificacion: cal.rows[0] ?? null, cadaSemana, suyo,
     puede: { devolver: aprobar, quitar: aprobar, llamadas: s.puede("tx", "ver"), revocar: aprobar, fotos: s.puede("tx", "ver"), cadaSemana: aprobar && !!cadaSemana && cadaSemana.estado !== "ended", cancelar: aprobar && L.some((l) => PASOS_CANCELABLES.has(l.estado)) && !L.some((l) => !["delivered", "returned", "cancelled"].includes(l.estado) && !PASOS_CANCELABLES.has(l.estado)) },
     // Revisión de Opus (9w-12i4) · Con un repartidor en camino el equipo no cancela (le quitaría lo de la cancelación): la pantalla dice por qué.
     enCamino: aprobar && L.some((l) => PASOS_EN_CAMINO.has(l.estado)) };
@@ -263,14 +263,14 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
 /* ════════════════════ «Cada semana» (Mandaos repetidos) ════════════════════ */
 /* 9w-12l2 · Todos los «Cada semana» de las ciudades del rol, para verlos y pausarlos o terminarlos (regla 8: lo que existe se gestiona en el Super Admin). Más nuevos
    primero, con cursor por id; filtro opcional por estado. De quien lo pidió solo su nombre de pila y la inicial; nunca un teléfono ni una dirección. */
-export type FilaCadaSemana = { id: string; estado: "active" | "paused" | "ended"; ciudad: string; persona: string; dia: number; desde: string; hasta: string; proxima: string | null; creado: string; termino: string | null; motivo: string | null; numero: string; suya: boolean };
+export type FilaCadaSemana = { id: string; estado: "active" | "paused" | "ended"; ciudad: string; tz: string; persona: string; dia: number; desde: string; hasta: string; proxima: string | null; creado: string; termino: string | null; motivo: string | null; numero: string; suya: boolean };
 export const POR_PAGINA_CADA_SEMANA = 25;
 export async function listaCadaSemana(s: Staff, estado: string | null, antes: string | null): Promise<{ filas: FilaCadaSemana[]; mas: string | null }> {
   if (!s.puede("tx", "ver")) return { filas: [], mas: null };
   const est = estado === "active" || estado === "paused" || estado === "ended" ? estado : null;
   const cur = antes && ID.test(antes) ? antes : null;
   const r = await db().query<FilaCadaSemana>(
-    `select r.id::text, r.status as estado, r.city_id as ciudad, ${nombre("u.first_name", "u.last_name")} as persona, r.weekday::int as dia, to_char(r.window_start, 'HH24:MI') as desde, to_char(r.window_end, 'HH24:MI') as hasta,
+    `select r.id::text, r.status as estado, r.city_id as ciudad, zona_ciudad(r.city_id) as tz, ${nombre("u.first_name", "u.last_name")} as persona, r.weekday::int as dia, to_char(r.window_start, 'HH24:MI') as desde, to_char(r.window_end, 'HH24:MI') as hasta,
             to_char(r.next_on, 'YYYY-MM-DD') as proxima, ${ISO("r.created_at")} as creado, ${ISO("r.ended_at")} as termino, r.ended_reason as motivo, o.number as numero, (cuenta_que_queda(r.user_id) = cuenta_que_queda($5::uuid)) as suya
        from mandao_recurrences r join users u on u.id = r.user_id join operations o on o.id = r.source_operation_id
       where ($1::text[] is null or r.city_id = any($1::text[])) and ($2::text is null or r.status = $2) and ($3::bigint is null or r.id < $3::bigint)
@@ -317,14 +317,14 @@ export async function corridasYCobros(s: Staff, o: { semana?: string | null; dia
 /* 9w-12h3 · Los términos del fijo (lo acordado con su negocio: turno, pago por entrega, cada cuánto, quién paga): la vigente, la propuesta que espera, las
    rechazadas y las terminadas. Solo lectura. Con «Repartidores › ver» (el 360°) y «Transacciones › ver» (es dinero), en las ciudades del rol. Es lo que el
    NEGOCIO acordó con esa persona: To'Latino no lo paga ni lo cobra (se paga fuera de la app). */
-export type TerminoFijo = { id: string; negocioId: string; negocio: string; turno: string; pagoCents: number; periodo: "weekly" | "biweekly" | "monthly"; estado: "vigente" | "propuesta" | "rechazada" | "terminada"; creado: string; respondido: string | null; termino: string | null; motivo: string | null };
+export type TerminoFijo = { id: string; negocioId: string; negocio: string; turno: string; pagoCents: number; periodo: "weekly" | "biweekly" | "monthly"; estado: "vigente" | "propuesta" | "rechazada" | "terminada"; creado: string; respondido: string | null; termino: string | null; motivo: string | null; tz: string };
 export async function terminosDe(s: Staff, userId: string, antes: string | null = null): Promise<{ filas: TerminoFijo[]; mas: string | null } | null> {
   if (!s.puede("dlv", "ver") || !s.puede("tx", "ver") || !UUID.test(String(userId))) return null;
   // 9w-12i4 · Por cursor (el id del término más viejo que ya se vio): de 20 en 20, con una fila de más que dice si hay otra página.
   const r = (await db().query<TerminoFijo>(
     `select t.id::text, t.business_id as "negocioId", b.name as negocio, t.shift as turno, t.pay_per_delivery_cents as "pagoCents", t.pay_period as periodo,
             case when t.rejected_at is not null then 'rechazada' when t.ended_at is not null then 'terminada' when t.accepted_at is not null then 'vigente' else 'propuesta' end as estado,
-            ${ISO("t.created_at")} as creado, ${ISO("coalesce(t.accepted_at, t.rejected_at)")} as respondido, ${ISO("t.ended_at")} as termino, t.ended_reason as motivo
+            ${ISO("t.created_at")} as creado, ${ISO("coalesce(t.accepted_at, t.rejected_at)")} as respondido, ${ISO("t.ended_at")} as termino, t.ended_reason as motivo, zona_ciudad(t.city_id) as tz
        from driver_terms t join delivery_drivers d on d.id = t.driver_id and (d.business_id is not null or d.kind = 'independent') join businesses b on b.id = t.business_id
       where d.user_id = $1::uuid and ($2::text[] is null or t.city_id = any($2::text[])) and ($3::bigint is null or t.id < $3::bigint) order by t.id desc limit 21`, [userId, ciudades(s), antes && /^[0-9]{1,18}$/.test(antes) ? antes : null])).rows;
   const filas = r.slice(0, POR_PAGINA_TERMINOS);
@@ -365,7 +365,7 @@ export async function costosDelMes(s: Staff): Promise<Costos | null> {
 export async function papelesPorRevisarN(s: Staff, tope = 99): Promise<number | null> {
   if (!s.puede("dlv", "ver")) return null;
   return (await qAcceso<{ n: number }>({ equipo: s.id },
-    `select count(*)::int as n from (select 1 from driver_documents d where d.status = 'pending' and ($1::text[] is null or d.city_id = any($1::text[])) limit $2) x`, [ciudades(s), tope + 1])).rows[0]!.n;
+    `select count(*)::int as n from (select 1 from driver_documents d where d.status = 'pending' and not papel_apartado('documento', d.id) and ($1::text[] is null or d.city_id = any($1::text[])) limit $2) x`, [ciudades(s), tope + 1])).rows[0]!.n;
 }
 
 /* El nombre de cada ciudad (las pantallas muestran «Hazleton», no «hzl»). */
@@ -383,7 +383,7 @@ export async function tramosDeRepartidor(s: Staff, userId: string): Promise<{ id
 }
 
 /* ════════════════════ Papeles y antecedentes ════════════════════ */
-export type AntecedenteFila = { cursor: string; id: string; persona: string; personaId: string; ciudad: string; estado: string; resultado: string | null; previo: string | null; espera: string | null; esperaTermino: boolean;
+export type AntecedenteFila = { cursor: string; id: string; persona: string; personaId: string; ciudad: string; tz: string; estado: string; resultado: string | null; previo: string | null; espera: string | null; esperaTermino: boolean;
   disputa: string | null; disputaCerrada: string | null; revisado: string | null; suya: boolean };
 /* Lo que espera una decisión en Confianza (conf:ver): «consider» (aprobar o empezar la decisión adversa) y las adversas con disputa (aprobar o el aviso final).
    Solo estado y fechas: nunca el reporte. */
@@ -394,7 +394,7 @@ export async function antecedentesPorDecidir(s: Staff, despues: string | null = 
   // «suya» en la misma consulta (la comparación de esSuPersona: cuenta_que_queda), sin una consulta por fila. Solo para mostrar: antDecidir y
   // decidirAntecedentes lo vuelven a preguntar con esSuPersona antes de escribir.
   const r = await qAcceso<AntecedenteFila>({ equipo: s.id },
-    `select c.id::text, c.user_id::text as "personaId", p.display_name as persona, c.city_id as ciudad, c.status as estado, c.result as resultado, ${ISO("c.pre_adverse_at")} as previo,
+    `select c.id::text, c.user_id::text as "personaId", p.display_name as persona, c.city_id as ciudad, zona_ciudad(c.city_id) as tz, c.status as estado, c.result as resultado, ${ISO("c.pre_adverse_at")} as previo,
             ${ISO("c.adverse_wait_until")} as espera, coalesce(c.adverse_wait_until <= now(), false) as "esperaTermino", ${ISO("c.disputed_at")} as disputa,
             ${ISO("c.dispute_closed_at")} as "disputaCerrada", c.revised_result as revisado,
             (cuenta_que_queda(c.user_id) = cuenta_que_queda($2::uuid)) is true as suya,

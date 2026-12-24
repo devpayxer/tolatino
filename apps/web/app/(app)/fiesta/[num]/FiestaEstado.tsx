@@ -3,6 +3,7 @@
    CAMBIO · NO PUDIERON (con sus fechas libres) · SIN RESPUESTA · CANCELADA · FIESTA TERMINADA. La línea fija «La fecha no es tuya
    hasta que te la confirmen.» va mientras no esté confirmada. Pasos, tu fiesta, tu dinero (depósito · resto el día del evento ·
    total) y las acciones: Llamar · Cancelar (con la regla que aplica) · Aceptar esta hora / No me sirve · Pedir esta. */
+import { verAviso } from "@/lib/ver-aviso";
 import { cancelaFiesta } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -10,7 +11,9 @@ import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { diaFiesta, EVT, LINEA_FIESTA } from "@/lib/fiestas-comun";
 import type { FiestaVista } from "@/lib/fiestas-reservas";
-import { fiestaAccion } from "./acciones";
+import { ElDia } from "./ElDia";
+import type { QueDia } from "@/lib/fiestas-dia";
+import { fiestaAccion, fiestaDiaAccion } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cobradoVisto, notaAlSoltar, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
 
@@ -22,16 +25,26 @@ const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).
 const hora = (t: number | undefined) => (t ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) : "");
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function FiestaEstado({ x, es, franja = null }: { franja?: ReactNode; x: FiestaVista; es: boolean }) {
+export function FiestaEstado({ x, es, bajo = false, franja = null }: { bajo?: boolean; franja?: ReactNode; x: FiestaVista; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), linea = nm(LINEA_FIESTA);
-  const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
+  const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(bajo ? E2("El precio bajó mientras pedías: se guardó el menor.", "The price dropped while you were requesting: the lower one was saved.") : null), [confirmar, setConfirmar] = useState(false);
+  // Seguridad · S-62 · Lo que la hoja dice que se pierde al cancelar, en centavos (0 = gratis): la misma cuenta que reglaCx y que el servidor.
+  const cargoCx = x.status === "confirmed" && x.razon === "tarde" ? quedaVisto(x.pago) : 0;
   const hacer = async (que: "cancelar" | "aceptar" | "nogracias", ok: string) => {
     if (ocupado) return; setOcupado(true); setError(null);
-    const r = await fiestaAccion(x.numero, que).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const r = await fiestaAccion(x.numero, que, cargoCx).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false); setConfirmar(false);
     // 9v (quinta tanda) · «No me sirve» con la retención que la pasarela no soltó todavía (retenida): nunca «se liberó».
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
-    if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); } else { setError(es ? r.msg.es : r.msg.en); window.scrollTo({ top: 0, behavior: "smooth" }); } // el aviso, a la vista
+    refrescar(router); // también con un «no»: si ya cambió (la canceló el negocio), la pantalla dice lo que hay
+  };
+  const hacerDia = async (que: QueDia, ok: string) => {
+    if (ocupado) return; setOcupado(true); setError(null);
+    const r = await fiestaDiaAccion(x.numero, que).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (r.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); } else { setError(es ? r.msg.es : r.msg.en); window.scrollTo({ top: 0, behavior: "smooth" }); } // el aviso, a la vista
+    refrescar(router);
   };
   const B = x.negocio.nombre, dia = cap(diaFiesta(x.ymd, es)), cuando = `${dia} · ${horaL(x.m)}`, dep = x.dep, vis = x.visita;
   const liberado = x.pago.st === "released", devuelto = x.pago.devuelto;
@@ -50,9 +63,9 @@ export function FiestaEstado({ x, es, franja = null }: { franja?: ReactNode; x: 
     change_proposed: ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("TE PROPONEN UN CAMBIO", "A CHANGE IS PROPOSED"), x.alt ? `${dia} · ${horaL(x.alt.m)}` : dia, `${E2("La fecha está libre, pero a otra hora.", "The date is free, but at another time.")}${nm(pideSoltarSi("sirve", x.pago, dinero))}`],
     declined: ["warning", "bg-danger/10", "var(--tl-danger)", E2("NO PUDIERON", "THEY COULD NOT"), x.detalle === "lleno" ? E2("El día se llenó con otra fiesta", "The day filled with another party") : E2("Esa fecha ya no está libre", "That date is no longer free"), `${devT} ${E2("Mira abajo sus fechas libres.", "See their free dates below.")}`.trim()],
     expired: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN RESPUESTA", "NO REPLY"), E2("No contestaron en 24 h", "No reply within 24 h"), `${devT} ${E2("Mira abajo sus fechas libres.", "See their free dates below.")}`.trim()],
-    cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), x.motivoNeg ? E2(`${B} canceló la fecha`, `${B} cancelled the date`) : E2("Cancelaste la fecha", "You cancelled the date"),
-      x.motivoNeg ? `«${x.motivoNeg}». ${devT || (cobrado ? E2("La devolución todavía no sale: escríbenos en Soporte y lo resolvemos.", "The refund has not gone out yet: write to us in Support and we will sort it out.") : E2("No se cobró nada.", "Nothing was charged."))}` : x.perdio ? (queda > 0 && queda !== dep ? E2(`Lo que quedaba del depósito (${dinero(queda)}) se quedó con ${B}.`, `${B} kept what was left of the deposit (${dinero(queda)}).`) : E2(`El depósito de ${dinero(dep)} se quedó con ${B}.`, `The ${dinero(dep)} deposit was kept by ${B}.`)) : devT || E2("No se cobró nada.", "Nothing was charged.")],
-    done: ["check", "bg-signal/[.18]", "var(--tl-open-text)", vis ? E2("VISITA HECHA", "TOUR DONE") : E2("FIESTA TERMINADA", "PARTY DONE"), cuando, vis ? E2("Si te gustó, pide la fecha.", "If you liked it, request the date.") : x.k !== "cotiza" && !(x.acuerdo?.fee ?? x.tot) ? E2("Fue gratis: no pagaste nada.", "It was free: you paid nothing.") : E2(`Pagaste ${dinero(x.acuerdo?.fee ?? x.tot)} en total, como dice el acuerdo.`, `You paid ${dinero(x.acuerdo?.fee ?? x.tot)} in total, per the agreement.`)],
+    cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), x.cxEquipo ? E2("El equipo de To'Latino la canceló", "The To'Latino team cancelled it") : x.motivoNeg || x.motivoCx === "negocio" ? E2(`${B} canceló la fecha`, `${B} cancelled the date`) : x.motivoCx === "no_llego" ? E2(`${B} no llegó`, `${B} did not come`) : x.motivoCx === "no_estaba" ? E2("Se cerró porque no contestaste si estabas", "It closed because you did not say whether you were there") : E2("Cancelaste la fecha", "You cancelled the date"),
+      (x.motivoEq ? `«${x.motivoEq}». ` : "") + (x.motivoNeg ? `«${x.motivoNeg}». ${devT || (cobrado ? E2("La devolución todavía no sale: escríbenos en Soporte y lo resolvemos.", "The refund has not gone out yet: write to us in Support and we will sort it out.") : E2("No se cobró nada.", "Nothing was charged."))}` : x.perdio ? (queda > 0 && queda !== dep ? E2(`Lo que quedaba del depósito (${dinero(queda)}) se quedó con ${B}.`, `${B} kept what was left of the deposit (${dinero(queda)}).`) : E2(`El depósito de ${dinero(dep)} se quedó con ${B}.`, `The ${dinero(dep)} deposit was kept by ${B}.`)) : devT || (cobrado && queda > 0 ? E2("La devolución todavía no sale: seguimos en eso y te avisamos.", "The refund has not gone out yet: we are on it and will let you know.") : E2("No se cobró nada.", "Nothing was charged.")))],
+    done: ["check", "bg-signal/[.18]", "var(--tl-open-text)", vis ? E2("VISITA HECHA", "TOUR DONE") : E2("FIESTA TERMINADA", "PARTY DONE"), cuando, vis ? E2("Si te gustó, pide la fecha.", "If you liked it, request the date.") : x.k !== "cotiza" && !(x.acuerdo?.fee ?? x.tot) ? E2("Fue gratis: no pagaste nada.", "It was free: you paid nothing.") : [cobrado && queda > 0 ? E2(`Pagaste ${dinero(queda)} de depósito en la app.`, `You paid a ${dinero(queda)} deposit in the app.`) : "", E2(`El resto lo arreglas con ${B}, como dice el acuerdo.`, `You settle the rest with ${B}, per the agreement.`)].filter(Boolean).join(" ")],
   };
   const h = H[x.status] ?? H.pending!;
   const ev = (k: string) => x.linea.find((z) => z.kind === k)?.at;
@@ -68,7 +81,8 @@ export function FiestaEstado({ x, es, franja = null }: { franja?: ReactNode; x: 
   const vivo = cancelaFiesta(x);
   const reglaCx = x.status !== "confirmed" ? `${E2("Aún no confirman: es gratis.", "Not confirmed yet: it is free.")} ${pideCx || sinCargo}`
     : !dep ? E2("No pagaste depósito: no se cobra nada.", "You paid no deposit: nothing is charged.")
-    : x.diasFaltan >= x.cancelDias ? `${E2(`Faltan ${x.diasFaltan} días (${x.cancelDias} o más): es gratis.`, `${x.diasFaltan} days left (${x.cancelDias} or more): it is free.`)} ${pideCx || sinCargo}`
+    : x.razon === "arrepentirse" ? `${E2(`Hace menos de ${x.arrepentirse?.horas ?? 24} horas que confirmaron: todavía es gratis.`, `They confirmed less than ${x.arrepentirse?.horas ?? 24} hours ago: it is still free.`)} ${pideCx || sinCargo}`
+    : x.razon === "a_tiempo" ? `${E2(`Faltan ${x.diasFaltan} días (${x.cancelDias} o más): es gratis.`, `${x.diasFaltan} days left (${x.cancelDias} or more): it is free.`)} ${pideCx || sinCargo}`
       : cobrado && queda > 0 ? (queda === dep ? E2(`Faltan menos de ${x.cancelDias} días: el depósito de ${dinero(queda)} se queda con ${B}.`, `Less than ${x.cancelDias} days left: ${B} keeps the ${dinero(queda)} deposit.`)
         : E2(`Faltan menos de ${x.cancelDias} días: lo que queda del depósito (${dinero(queda)}) se queda con ${B}.`, `Less than ${x.cancelDias} days left: ${B} keeps what is left of the deposit (${dinero(queda)}).`))
       : `${E2(`Faltan menos de ${x.cancelDias} días.`, `Less than ${x.cancelDias} days left.`)} ${pideCx || sinCargo}`;
@@ -83,13 +97,15 @@ export function FiestaEstado({ x, es, franja = null }: { franja?: ReactNode; x: 
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Fiesta · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${h[1]}`}><Icon name={h[0]} size={26} color={h[2]} strokeWidth={2.2} /></div>
           <div className="mt-[13px] font-mono text-[9.5px] font-bold tracking-[0.14em]" style={{ color: h[2] }}>{h[3]}</div>
           <h1 className="m-0 mt-2 font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.04em]">{h[4]}</h1>
           <p className="m-0 mt-[9px] text-pretty text-[13px] leading-[1.55] text-ink/[.62]">{h[5]}</p>
         </div>
+        {x.hoy && <ElDia x={x} h={x.hoy} es={es} ocupado={ocupado} hacer={hacerDia} />}
+        {x.motivoCx === "no_llego" && <Button icon="search" onClick={() => router.push("/c/fiestas")}>{E2("Ver quién más hace fiestas", "See who else does parties")}</Button>}
         {x.status === "change_proposed" && x.alt && (
           <div data-screen-label="Fiesta · otra hora" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
             <div className="text-[13.5px] font-bold">{E2(`Pediste las ${horaL(x.m)}. Te proponen las ${horaL(x.alt.m)}.`, `You asked for ${horaL(x.m)}. They propose ${horaL(x.alt.m)}.`)}</div>
@@ -114,7 +130,7 @@ export function FiestaEstado({ x, es, franja = null }: { franja?: ReactNode; x: 
                 <div className="mt-2 flex flex-col gap-1.5 text-[12.5px] leading-[1.55] text-ink/70">
                   <div>{E2(`Total ${dinero(x.acuerdo.fee)} · depósito ${dinero(x.acuerdo.credit)} (se descuenta) · resto ${dinero(x.acuerdo.total)} a ${B}, como lo acuerden.`, `Total ${dinero(x.acuerdo.fee)} · deposit ${dinero(x.acuerdo.credit)} (credited) · rest ${dinero(x.acuerdo.total)} to ${B}, as agreed.`)}</div>
                   {x.inc.length > 0 && <div>{E2("Incluye: ", "Includes: ")}{x.inc.map((z) => nm(z)).join(" · ")}. {E2("Lo que no está escrito, no está incluido.", "If it is not written, it is not included.")}</div>}
-                  <div>{E2(`Cancelar: gratis hasta ${x.cancelDias} días antes; después, el depósito se queda con el negocio. Lo extra se pide antes y por escrito.`, `Cancel: free up to ${x.cancelDias} days before; after that, the business keeps the deposit. Extras are agreed beforehand and in writing.`)}</div>
+                  <div>{E2(`Cancelar: gratis hasta ${x.cancelDias} días antes; después, el depósito se queda con el negocio.${x.arrepentirse ? ` También es gratis en las ${x.arrepentirse.horas} horas desde que confirmaron, si faltan más de ${x.arrepentirse.dias} días.` : ""}`, `Cancel: free up to ${x.cancelDias} days before; after that, the business keeps the deposit.${x.arrepentirse ? ` It is also free within ${x.arrepentirse.horas} hours of their confirmation, if more than ${x.arrepentirse.dias} days are left.` : ""}`)}</div>
                 </div></details>)}
           </div>)}
         {["declined", "expired"].includes(x.status) && x.libres.length > 0 && (

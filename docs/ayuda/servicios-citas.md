@@ -37,13 +37,15 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | Le pones precio a un servicio **Gratis** | Manda el precio y la marca se apaga. |
 | Le pones precio mientras un cliente lo está reservando gratis | No entra con el precio nuevo sin que lo vea: le sale «El precio de este servicio cambió. Revísalo antes de reservar.» y la pantalla ya enseña el precio. |
 | Una mesa **Gratis** en un local que cobra cover | La reserva dice que la mesa es gratis y el cover, aparte. |
+| Al publicar dijiste «Rentan su silla» | Por ahora quedas como «Empleados» y Servicios te lo dice: todavía no se puede invitar a cada persona con su cuenta. Con «Entendido», o al elegir otra forma, el aviso se va. |
 | Silla rentada sin precio en un servicio | Esa silla no lo ofrece; el cliente no la ve para ese servicio. |
 | Un servicio que agregaste de los sugeridos, sin precio | No sale en tu página ni se reserva hasta que le pones precio. Tampoco vale $0 en el precio de una persona ni una opción que lo deje en $0. En los servicios que creas tú, ninguna opción puede bajar el precio de $0. Un extra de los sugeridos, igual. |
 | Tatuajes y perforaciones (cuando To'Latino enciende la lista de Belleza) | El cliente confirma que tiene 18 años o más antes de reservar, también si la perforación va como extra. No se aceptan citas para niños. En la cita ves «Edad: confirmó 18 años o más»; pide identificación al llegar. |
 | El servicio lleva preguntas (por ejemplo, el largo del cabello) | Las contesta el cliente al reservar y las ves en el detalle de la cita. |
 | Alergias, embarazo o medicinas (lista de Belleza) | To'Latino no lo pregunta ni lo guarda. Antes de reservar, el cliente lee un aviso para que lo hable contigo: pregúntaselo tú al llegar. |
 | El servicio tiene precio «desde» | El cliente ve «Desde $80» al reservar y en su cita, y tú en el detalle. Si pides depósito, por la app se cobra solo el depósito; el resto, con el precio final, se paga en tu local. Dile el precio final antes de empezar; al tocar **Terminada · cobrar** lo pones y marcas cómo te pagó. |
-| Cambias de «rentan silla» a «empleados» | Los precios por silla se guardan pero no se usan; todos cobran el precio del local. |
+| Cambias de «rentan silla» a «empleados» o «a comisión» | Antes de guardar ves **Precios que cambian**: cada servicio y persona, con lo de hoy y lo nuevo. Con **Cambiar y guardar**, todos cobran el precio del local, y el depósito y la confirmación son los del negocio. Lo de cada silla se guarda por si vuelves, pero no se usa ni se ve. Las citas ya hechas conservan su precio. |
+| Vuelves a «rentan silla» | Regresan los precios que tenía cada silla. También los ves antes y los confirmas. Quien no tenía precio propio cobra el del local. |
 | Ocultas un servicio | Deja de salir en tu página; no se borra y lo vuelves a mostrar cuando quieras. |
 | No puedes atender una cita confirmada | En el detalle de la cita: **pásala** a otra persona, **propón otra hora** o **cancélala**. Si la cancelas se devuelve todo lo que pagó el cliente en la app, aunque falte poco, y escribes el motivo: el cliente lo lee. |
 | A quién le puedes pasar una cita | La lista trae solo a quien recibe citas, hace ese servicio, trabaja a esa hora y la tiene libre. En consultorios y profesionales, además, con su licencia verificada y vigente el día de la cita. Se puede desde 14 días antes. |
@@ -54,13 +56,18 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | Contestas una solicitud nueva con **Otra hora** | El cliente tiene las mismas 24 horas, y nunca más allá de la hora propuesta. Esa hora queda guardada para él. Si no contesta, no hay cita y se suelta el depósito. Aquí no se retira: si ya no puedes, toca **No puedo**, también mientras esperas su respuesta. Se suelta el depósito, le avisamos y la hora queda libre. |
 | Ya propusiste 3 horas, o ya cambiaste 3 veces a la persona | En esa cita no se puede una vez más: cada cambio le llega al cliente. Llámalo o cancélala. |
 | El motivo de cancelar | Lo lee el cliente. No van teléfonos, correos ni enlaces. |
-| El cliente dice que llegó y no lo atendieron | Contéstale en la Ayuda. Mientras siga abierto, la cita no se marca «No llegó». |
+| Buscas el teléfono del cliente de una cita | Sale desde que la cita se confirma hasta 48 horas después de terminar o cancelarse, o mientras haya un reclamo o una disputa abiertos. Después dice «Ya no se ve»: escríbele por Mensajes. El que tú anotaste en tus clientes no cambia. |
+| El cliente dice que llegó y no lo atendieron | Contéstale en la Ayuda. Hasta que lo hagas, la cita no se puede empezar, cerrar, marcar «No llegó» ni cambiar de hora. Si no contestas a tiempo, se cancela y se le devuelve lo que pagó. |
 | To'Latino pausa Citas | Tu página dice «llama o pasa por el local»; las citas ya pedidas siguen. Ves el motivo arriba en el panel. |
 | To'Latino oculta un servicio | Sale «Oculto por To'Latino» con el motivo; no se puede volver a mostrar desde el panel. |
 
 ## Preguntas frecuentes
 **¿El cliente ve el tiempo entre citas?** No. Solo ve la duración del servicio con las opciones que elija.
 **¿Quién decide el depósito si rento sillas?** Cada silla. Las reglas del negocio valen para quien no tenga las suyas.
+**¿Escribo los centavos con punto o con coma?** Como quieras: «12.50» y «12,50» son $12.50, y debajo sale «Se lee $12.50». Si escribes «1.250», te pregunta si es 1.25 o 1,250.
+
+**¿Por qué me pide confirmar un precio?** Porque cambia diez veces o más (de $12.75 a $127.50, por ejemplo): te enseña el antes y el después. Toca **Sí, guardar** o **Corregir**.
+
 **¿Basta con dejar el precio en $0?** No: enciende **Gratis**. Así sabemos que no fue un olvido.
 **¿Puedo tener servicios y menú a la vez?** Lo que vendes se adapta a la categoría: belleza usa Servicios.
 
@@ -100,20 +107,28 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | Tattoos and piercings (once To'Latino turns on the Beauty list) | The client confirms they are 18 or older before booking, also when the piercing is an extra. Bookings for children are not accepted. The booking shows «Age: confirmed 18 or older»; ask for ID on arrival. |
 | The service has questions (for example, allergies) | The client answers them when booking and you see them in the booking's detail. |
 | The service has a «from» price | The client sees «From $80» when booking and on their booking, and you see it in the detail. If you ask for a deposit, only the deposit is charged in the app; the rest is paid at your place. Tell them the final price before you start; when you tap **Done · charge** you enter it and mark how they paid. |
-| You switch from «chair rental» to «employees» | The per-chair prices are saved but not used; everyone charges the business's price. |
+| When publishing you said they rent their chairs | For now you are set up as «Employees» and Services tells you so: you can't yet invite each person with their own account. Tap «Got it», or choose another way to work, and the notice goes away. |
+| You switch from «chair rental» to «employees» or «on commission» | Before saving you see **Prices that change**: each service and person, with today's price and the new one. With **Change and save**, everyone charges the business's price, and the deposit and approval are the business's. Each chair's own settings are kept in case you go back, but they are not used or shown. Bookings already made keep their price. |
+| You go back to «chair rental» | Each chair's earlier prices come back. You also see them first and confirm. Anyone without their own price charges the business's price. |
 | You hide a service | It stops showing on your page; it is not deleted and you show it again whenever you want. |
 | You cannot make a confirmed appointment | In the booking's detail: **hand it over** to someone else, **propose another time** or **cancel** it. If you cancel, everything the client paid in the app is refunded, even at the last minute, and you write the reason: the client reads it. |
 | Who can take over an appointment | The list only shows people who take bookings, do that service, work at that time and are free. In clinics and professional offices, also with a verified license. Available from 14 days before. |
+| You look for the phone of a booking's client | It shows from when the booking is confirmed until 48 hours after it ends or is cancelled, or while a claim or dispute is open. After that it says «No longer shown»: write through Messages. The one you wrote down in your clients does not change. |
 | The appointment has a deposit and belongs to a rented chair | It is not handed over: the deposit is in that chair's account. Cancel it and it is refunded in full. |
 | The person canceling does not have the Payments permission | They can cancel appointments without a deposit. If there is money to refund, someone with that permission does it. |
 | You propose another time for a confirmed appointment | The appointment keeps its time while the client answers. They have 24 hours, and never past the appointment time or the one you propose; the booking tells you until when. If they do not answer, everything stays the same and we tell you. Only one proposal at a time, yours or the client's. A plan visit, an emergency, a transport or a fleet visit is not moved this way. |
 | You change your mind about the time you proposed | On the booking, **Withdraw the proposal**, while the client has not answered. The appointment keeps its time, the one you proposed opens up, and the client is told if they had already received it. It counts as one of the 3 proposals. |
 | You answer a new request with **Other time** | The client has the same 24 hours, and never past the proposed time. That time is held for them. If they do not answer, there is no booking and the deposit is released. It is not withdrawn here: if you can no longer do it, tap **Can’t**, also while you wait for their answer. The deposit is released, we let them know and the time is free again. |
+| The client says they came and were not seen | Answer them in Help. Until you do, the booking can't be started, closed, marked as a no-show or moved to another time. If you don't reply in time, it is cancelled and what they paid is refunded. |
 | To'Latino pauses Appointments | Your page says «call or stop by»; the appointments already requested continue. You see the reason at the top of the panel. |
 | To'Latino hides a service | It shows «Hidden by To'Latino» with the reason; it cannot be shown again from the panel. |
 
 ### FAQ
 **Does the client see the time between appointments?** No. They only see the service's duration with the options they choose.
 **Who decides the deposit if I rent chairs?** Each chair. The business's rules apply to anyone who does not have their own.
+**Do I type cents with a point or a comma?** Either way: “12.50” and “12,50” are $12.50, and “Reads as $12.50” shows below. If you type “1.250”, it asks whether it is 1.25 or 1,250.
+
+**Why does it ask me to confirm a price?** Because it changes ten times or more (from $12.75 to $127.50, for example): it shows the before and after. Tap **Yes, save** or **Fix it**.
+
 **Is leaving the price at $0 enough?** No: turn on **Free**. That way we know it was not an oversight.
 **Can I have services and a menu at the same time?** What you sell adapts to the category: beauty uses Services.

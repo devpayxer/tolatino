@@ -6,9 +6,11 @@ import { citaCambio, citaEta, citaPaso, type PasoCita } from "@/lib/citas-flujo"
 import { responderAyudaCita } from "@/lib/ayuda-cita";
 import { citaPagoLocal, type Cierre } from "@/lib/cita-cierre";
 import { cancelarCitaNegocio, horasNegocio, pasarCita, proponerHora, retirarHora, salidasNegocio, type HorasNegocio, type SalidasNegocio } from "@/lib/citas-negocio";
+import { paraAsignar, relevar } from "@/lib/citas-relevo";
 import type { DevCuenta } from "@/lib/devolucion-cancelar";
 import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
 import type { Res } from "./acciones";
+import { enteroDe, leerEntero, primerMal } from "@/lib/dinero-comun";
 
 /* Citas desde el panel (Hoy, Clientes y el detalle): Confirmar / Otra hora / No puedo; Llegó / No llegó / Terminada;
    aceptar o no el cambio que pide el cliente. Pide «Hoy y pedidos» (ord). Todo queda en la auditoría. */
@@ -16,7 +18,7 @@ const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } })
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const PASOS = new Set<PasoCita>(["confirmar", "otra", "nopuedo", "llego", "nollego", "terminada", "recibido", "camino", "llegue", "empezar", "listo", "entregado", "nadie", "noseguro"]);
 const PASO_L: Record<PasoCita, string> = { confirmar: "Confirmada", otra: "Otra hora propuesta", nopuedo: "No se pudo", llego: "Llegó · en atención", nollego: "No llegó", terminada: "Terminada",
-  recibido: "Carro recibido", camino: "Va en camino", llegue: "Llegó a la casa", empezar: "Trabajando", listo: "Listo", entregado: "Entregado", nadie: "No había nadie", noseguro: "No aceptan su seguro" };
+  recibido: "Carro recibido", camino: "Va en camino", llegue: "Llegó a la casa", empezar: "Trabajando", listo: "Listo", entregado: "Entregado", nadie: "No había nadie", noseguro: "Espera la decisión del paciente" };
 
 async function entrar(id: unknown): Promise<Acceso | null> {
   if (!(await mismoOrigen())) return null;
@@ -34,7 +36,8 @@ export async function citaResponder(id: string, numero: string, paso: PasoCita, 
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
   // 21 dic (Auto D-3, cambio 5) · «Recibí el carro» trae el millaje de entrada (opcional): solo entero; el servidor lo valida y lo anota sin decir nada del vehículo.
-  const mi = paso === "recibido" && millas != null && String(millas).trim() !== "" ? Number(String(millas).replace(/[,\s]/g, "")) : null;
+  const mi = paso === "recibido" && millas != null && String(millas).trim() !== "" ? enteroDe(millas) : null, malM = paso === "recibido" ? primerMal([millas, leerEntero]) : null;
+  if (malM) return no(malM.es, malM.en);
   // 22 dic (Citas · dinero, D4 y D5) · Al cerrar: cómo le pagaron y, en Belleza con precio «desde», el precio final. Lo valida lib/cita-cierre.ts.
   const cierra = paso === "entregado" || paso === "terminada", fin = cierra && cierre && typeof cierre === "object" ? cierre : null;
   if (fin?.pago != null && !esComoPago(fin.pago)) return no("Elige cómo te pagó.", "Choose how they paid.");
@@ -42,7 +45,8 @@ export async function citaResponder(id: string, numero: string, paso: PasoCita, 
   const r = await citaPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, async (c) => {
     // La auditoría dice lo que quedó escrito, no lo que mandó la pantalla (un precio que no aplica o un pago sin nada por pagar no se guardan).
     const q = cierra ? (await c.query<{ total: number; como: ComoPago | null }>(`select total_cents as total, local_paid as como from operations where business_id = $1 and number = $2 and kind = 'appointment'`, [a.negocio.id, String(numero)])).rows[0] : null;
-    await auditar(c, a, `cita.${paso}`, { cita: numero, estado: PASO_L[paso], ...(q ? { total_cents: q.total, ...(q.como ? { pago: comoPagoL(true)[q.como] } : {}) } : {}) });
+    await auditar(c, a, `cita.${paso === "noseguro" ? "por_decidir" : paso}`, // sin decir que es por su seguro
+      { cita: numero, estado: PASO_L[paso], ...(q ? { ...(a.negocio.category_id === "NEG-SALUD" ? {} : { total_cents: q.total }), ...(q.como ? { pago: comoPagoL(true)[q.como] } : {}) } : {}) });
   }, mi, ci);
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
@@ -84,6 +88,19 @@ export async function citaHorasNuevas(id: string, numero: string, dia: number): 
   const a = await entrar(id);
   return a ? horasNegocio(a.negocio.id, String(numero ?? ""), Number(dia)) : null;
 }
+/* E-4 · Una cita por asignar (quien la llevaba ya no está): a quién se le puede dar, y dársela. */
+export async function citaParaAsignar(id: string, numero: string): Promise<{ ok: true; no: { es: string; en: string } | null; L: { id: string; nombre: string; foto: string | null }[] } | { ok: false; mensaje: { es: string; en: string } }> {
+  const a = await entrar(id);
+  return a ? { ok: true, ...(await paraAsignar(a.negocio.id, String(numero ?? ""))) } : { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
+}
+export async function citaAsignar(id: string, numero: string, miembro: string): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  const r = await relevar({ negocio: a.negocio.id, numero: String(numero ?? ""), a: String(miembro ?? ""), actor: a.yo.id, causa: "asignada" }, (c, x) => auditar(c, a, "cita.asignar", { cita: numero, ahora: x.nombre }));
+  if (!r.ok) return { ok: false, mensaje: r.msg };
+  await (await import("@/lib/citas-relevo")).barrerRelevos(String(numero)).catch(() => undefined);
+  return { ok: true };
+}
 export async function citaPasar(id: string, numero: string, miembro: string): Promise<Res> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
@@ -119,7 +136,7 @@ export async function citaAyudaResponder(id: string, numero: string, decision: "
   if (!a) return SIN_ACCESO;
   const pagar = typeof id === "string" && !!(await accesoPanel(id, "pay"));
   const r = await responderAyudaCita(a.negocio.id, String(numero ?? ""), { decision: String(decision ?? ""), texto: String(texto ?? ""), monto: monto == null ? null : String(monto), clave: String(clave ?? "") }, a.yo.id, pagar,
-    (c) => auditar(c, a, "cita.ayuda.responder", { cita: numero, decision: { ok: "Acepta", alt: "Propone un monto", no: "No puede" }[decision] ?? decision, monto: monto ?? null, respuesta: String(texto).trim().slice(0, 120) }));
+    (c) => auditar(c, a, "cita.ayuda.responder", { cita: numero, decision: { ok: "Acepta", alt: "Propone un monto", no: "No puede" }[decision] ?? decision, monto: monto ?? null, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" ? {} : { respuesta: String(texto).trim().slice(0, 120) }) }));
   if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.cerrar ? { cerrar: r.cerrar } : {}) };
   return { ok: true };
 }

@@ -4,10 +4,13 @@ import { textoParteFuera } from "./partes-vivas";
 import { cifrar } from "./cifrado";
 import { contexto, fecha, gente, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { db } from "./db";
+import { usd } from "./dinero-comun";
 import { ponerAcceso } from "./acceso-db";
 import { aceptan, nombreSeguro, precioSalud, sinSeguroDe, type CatSeguro, type Clinica, type SeguroRef } from "./salud-compat";
 import { herramientaSP } from "./salud-pro";
-import { precioCambio } from "./total-servicio";
+import { precioCambio, subioLoVisto, type Visto } from "./total-servicio";
+import { EN, PLAZO_CITA } from "./plazo-negocio";
+import { topeSolicitudes } from "./citas-tope";
 
 /* El Booking de Doctores (Fase 4 · 4j · neg-salud-flow.js APP-NEG-SALUD-BOOKING: 1 Tu seguro + para quién + motivo → 2 Día y
    hora → 3 Revisa y envía). Usa el motor de citas (agenda de cada persona, candado por negocio). Lo propio:
@@ -46,7 +49,7 @@ async function preparar(c: Q, negocio: string, svc: string, con: string, cat: "N
   if (lic.size) G = G.filter((p) => lic.has(p.id));
   if (s.who.length) { const W = G.filter((p) => s.who.includes(p.id)); if (W.length) G = W; }
   const cand = con !== "any" && UUID.test(con) ? G.filter((p) => p.id === con) : G;
-  return { x, s, G, cand, lic, occ: await ocupadas(c, x) };
+  return { x, s, G, cand, lic, occ: await ocupadas(c, x, null, con === "any") };
 }
 /* Hoy, desde dentro de 1 hora (por video, 30 min). */
 const filtroHoy = (x: Ctx, i: number, tele: boolean) => (h: Hueco) => i > 0 || h.m >= x.now + (tele ? 30 : 60);
@@ -65,7 +68,7 @@ export async function horasSalud(negocio: string, svc: string, con: string, i0: 
   return { dias, sl, sig, dur };
 }
 
-export type CitaSaludIn = { vistoGratis?: boolean; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; pagoSin?: boolean; clave: string };
+export type CitaSaludIn = { vistoGratis?: boolean; visto?: Visto | null; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; pagoSin?: boolean; clave: string };
 type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true; seguro?: true };
 const no = (es: string, en: string, extra?: { hora?: true; precio?: true; seguro?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
@@ -113,10 +116,14 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const dur = Math.max(15, s.dur);
     const h = huecos(x, P.cand, i, dur, 0, P.occ).filter(filtroHoy(x, i, s.k === "tele")).find((z) => z.m === m);
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
-    const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'appointment' and status = 'pending'`, [userId])).rows[0]?.n ?? 0;
-    if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 solicitudes esperando respuesta. Espera a que te contesten.", "You have 3 requests waiting for a reply. Wait for an answer."); }
+    const tope = await topeSolicitudes(c, userId, x);
+    if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     // Lo que paga sin seguro (null = el consultorio no lo dijo). Nada se cobra en la app: con seguro, o sin precio dicho, el total queda en 0 y la pantalla enseña el texto.
     const sinSeg = sinSeguroDe(it), total = acc ? 0 : sinSeg ?? 0;
+    const visto = f.visto?.total ?? 0, subio = !acc && sinSeg === null && visto > 0
+      ? { es: `Algo cambió mientras reservabas: el consultorio ya no dice el precio (viste ${usd(visto)}). No se envió nada. Si estás de acuerdo, envíala otra vez.`, en: `Something changed while you were booking: the clinic no longer lists the price (you saw ${usd(visto)}). Nothing was sent. If you agree, send it again.` }
+      : subioLoVisto(f.visto, { total });
+    if (subio) { await c.query("rollback"); return no(subio.es, subio.en, { precio: true }); }
     // Con un seguro que revisar, la cita espera al consultorio aunque confirme solo: «confirmada» no se dice de algo que nadie miró.
     const auto = x.pol.auto && !acc, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
@@ -126,12 +133,13 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
       precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, sinSeg, sinid: H.sinid,
     };
     const op = (await c.query<{ id: string }>(
-      `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
-                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, confirmed_at, answered_at, free_quota_month, client_key, is_test)
+      `${PLAZO_CITA("$3", EN("$7", "$8", "$9"))}
+       insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
+                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, answer_from, answer_h, confirmed_at, answered_at, free_quota_month, client_key, is_test)
        values ($1, 'appointment', $2, $3, $4, $5, $6, ($7::date + make_interval(mins => $8::int)) at time zone $9, $10, 0, null, $11::jsonb,
-               $12, $12, 0, 'local', case when $6 = 'pending' then least(now() + make_interval(hours => $13::int), ($7::date + make_interval(mins => $8::int)) at time zone $9) end,
-               case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $14, $15, $16) returning id::text`,
-      [numero, x.city, x.id, userId, h.who, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, JSON.stringify(det), total, x.pol.exp, null, f.clave, entorno !== "produccion"])).rows[0]!.id;
+               $12, $12, 0, 'local', case when $6 = 'pending' then (select vence from z) end, case when $6 = 'pending' then (select abre from z) end, case when $6 = 'pending' then (select horas from z) end,
+               case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $13, $14, $15) returning id::text`,
+      [numero, x.city, x.id, userId, h.who, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, JSON.stringify(det), total, null, f.clave, entorno !== "produccion"])).rows[0]!.id;
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, 1, $4, $4, 0, '[]'::jsonb)`, [op, s.id, JSON.stringify(s.name), total]);
     // Lo privado: motivo (clave) y nota cifrada. Nunca en operations. E5 (BM) · op_private tiene RLS: la escribe quien pide la cita (declarada arriba).
     await c.query(`insert into op_private (operation_id, reason, note_enc, interp) values ($1::bigint, $2, $3, $4)`, [op, why, nota ? cifrar(nota) : null, f.interp === true]);
@@ -156,6 +164,6 @@ export async function avisarCitaSalud(numero: string) {
        from operations o join cities c on c.id = o.city_id left join booking_policies p on p.business_id = o.business_id where o.number = $1 and o.kind = 'appointment'`, [numero]).catch(() => ({ rows: [] }))).rows[0];
   if (!o) return;
   const { avisar, avisarNegocio } = await import("./avisos");
-  await avisarNegocio(o.biz, "biz_sal_cita", { dia: { es: o.dia, en: o.dia_en }, hora: o.hora, min: o.resp }, { href: `/panel/${o.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero] });
+  await avisarNegocio(o.biz, "biz_sal_cita", { dia: { es: o.dia, en: o.dia_en }, hora: o.hora, min: o.resp, ...(await (await import("./plazo-negocio")).venceDeAviso(numero)) }, { href: `/panel/${o.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero] });
   if (o.st === "confirmed") await avisar(o.uid, "sal_cita_ok", { dia: { es: o.dia, en: o.dia_en }, hora: o.hora }, { href: `/cita/${numero}`, ref: ["appointment", numero] });
 }

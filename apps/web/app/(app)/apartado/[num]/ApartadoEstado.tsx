@@ -4,6 +4,7 @@
    Cómo llegar · Cancelar · Quitarlo · Buscar otra tienda; al recogerlo, «¿Cómo te fue?» con reseña verificada.
    P-2 · Un encargo con fecha (x.encargo; con él, pagado y caja son false) dice sus estados con su fecha, lo personalizado y qué vuelve al cancelar. Se mira
    ANTES que «se paga en la caja». */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { dineroAlCancelar, notaAlSoltar } from "@/lib/devolucion-cancelar";
 import { fotoFondo } from "@tolatino/ui";
@@ -140,6 +141,12 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null
   // A-1 · Cerrado sin que la persona lo cancelara: qué pasó y qué fue de su dinero. Nunca «cancelaste».
   if (cierre && !e) H.cancelled = ["close", cierre.noEntregado ? "bg-danger/10" : "bg-ink/[.06]", cierre.noEntregado ? "var(--tl-danger)" : "rgba(11,14,18,.6)", cierre.noEntregado ? E2("NO SE ENTREGÓ", "NOT DELIVERED") : E2("CANCELADO", "CANCELLED"),
     cierre.noEntregado ? E2("Tu pedido no se entregó", "Your order was not delivered") : cierre.por === "equipo" ? E2("El equipo de To’Latino canceló tu pedido", "The To’Latino team cancelled your order") : E2("La tienda canceló tu pedido", "The store cancelled your order"), `${nm(cierre.motivo)}. ${nm(cierre.dinero)}`];
+  // TIE-0 · Lo cobrado que después se devolvió (To'Latino o la tienda) se dice junto a «Pagaste…»; un encargo devuelto entero ya no está pagado ni se entrega.
+  const devueltoTodo = !!pg && pg.devuelto > 0 && pg.devuelto >= pg.monto;
+  if (!P && pg && pg.devuelto > 0 && (x.st === "confirmed" || x.st === "done")) {
+    const z = H[x.st], dv = E2(`Te devolvimos ${dinero(pg.devuelto)} a tu tarjeta.`, `We refunded ${dinero(pg.devuelto)} to your card.`);
+    H[x.st] = e && x.st === "confirmed" && devueltoTodo ? ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("SE DEVOLVIÓ EL DINERO", "MONEY REFUNDED"), z[4], `${dv} ${E2("Este encargo ya no está pagado y la tienda no lo entrega.", "This order is no longer paid and the store will not hand it over.")}`] : [z[0], z[1], z[2], z[3], z[4], `${z[5]} ${dv}`];
+  }
   const sinLlegar = !!ayuda?.sinLlegar && !ayuda.ya, nadie = cierre?.noEntregado === "enc_nadie" && !!ayuda?.puede, hrefAyuda = `/apartado/${x.numero}/ayuda`;
   const h = H[x.st];
   const pos = ({ pending: 0, change_proposed: 0, confirmed: 1, done: 2 } as Record<string, number>)[x.st];
@@ -185,7 +192,7 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Apartado · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${h[1]}`}><Icon name={h[0]} size={26} color={h[2]} strokeWidth={2.2} /></div>
           <div className="mt-[13px] font-mono text-[9.5px] font-bold tracking-[0.14em]" style={{ color: h[2] }}>{h[3]}</div>
@@ -199,7 +206,7 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null
             <Icon name="shield" size={18} color="var(--tl-ink)" /><p className="m-0 text-pretty text-[13px] font-semibold leading-[1.55] text-ink/75">{E2("Tu código ya no sirve: se escribió mal varias veces. Muestra tu identificación en la tienda desde la hora que elegiste.", "Your code no longer works: it was typed wrong several times. Show your ID in the store from the time you chose.")}</p>
           </div>
         )}
-        {x.codigo && !(e && e.cobro === "pendiente") && (
+        {x.codigo && !(e && (e.cobro === "pendiente" || devueltoTodo)) && (
           <div data-screen-label="Apartado · código" className="rounded-[20px] bg-ink px-[18px] py-5 text-center text-white">
             <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-white/70">{E2("TU CÓDIGO DE RECOGIDA", "YOUR PICKUP CODE")}</div>
             <div className="mt-2 font-display text-[52px] font-extrabold leading-none tracking-[0.18em]">{x.codigo}</div>

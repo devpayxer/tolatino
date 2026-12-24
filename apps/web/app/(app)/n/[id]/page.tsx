@@ -6,19 +6,23 @@ import { yo } from "@/lib/cuenta";
 import { valor } from "@/lib/config";
 import { guardados } from "@/lib/categoria";
 import { contexto, evento } from "@/lib/eventos";
-import { ficha, fusionadoEn, registrarVista, hoyConTarjeta } from "@/lib/ficha";
+import { ficha, fusionadoEn, registrarVista, hoyConTarjeta, hoySinPedidos } from "@/lib/ficha";
 import { menuPublico } from "@/lib/pedir";
 import { tarjetaDe } from "@/lib/cobros";
 import { conUnidades } from "@/lib/unidades-menu";
 import { rsvPublica } from "@/lib/reservas";
+import { filaPublica } from "@/lib/fila-hoy";
 import { citasPublica } from "@/lib/citas";
 import { oficiosPublico } from "@/lib/oficios-publico";
 import { saludPublico } from "@/lib/salud-publico";
 import { proPublico } from "@/lib/pro-publico";
 import { tiendaPublica } from "@/lib/rentas";
+import { vitrinaTienda } from "@/lib/tienda-vitrina";
 import { horasApartado, pagoRecogerDe, tiendaMia, tiendaPopulares, tiendaVenta } from "@/lib/apartados";
 import { reglaPlan } from "@/lib/layaway";
 import { mercPublico } from "@/lib/merc-publico";
+import { catalogoMayoreo } from "@/lib/mayoreo";
+import { mercadoPuestos } from "@/lib/puestos";
 import { platosGuardadosDe } from "@/lib/platos-guardados";
 import { fiestaPublico } from "@/lib/fiestas-publico";
 import { transPublico } from "@/lib/trans-publico";
@@ -99,7 +103,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     after(() => registrarVista(fid, u?.id ?? null, ua, ctx.dev).catch(() => undefined));
     after(() => evento("ver_ficha", { ref: fid, ciudad: loc.c.id, userId: u?.id ?? null }, ctx));
   }
-  const [evts, fav, menu, rsv, res, nov, jobs, svc, ofi, tienda, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl] = await Promise.all([
+  const [evts, fav, menu, rsv, res, nov, jobs, svc, ofi, tienda, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, puestos, fila] = await Promise.all([
     // 6b · Ficha › Eventos: solo réplica de sus fechas vivas, en Pro.
     f.pro ? eventosDelOrganizador(f.id, u?.id ?? null, lang === "es") : Promise.resolve([]),
     guardados(u?.id ?? null, [f.id]),
@@ -111,13 +115,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     f.cat === "NEG-BELL" ? citasPublica(f.id, u?.id ?? null) : Promise.resolve(null),
     f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" ? oficiosPublico(f.id, u?.id ?? null) : Promise.resolve(null),
     // Tiendas (4q): lo mismo que la Tienda de Auto y Hogar, con tallas y las horas que guarda la tienda (24/48/72).
-    f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" || f.cat === "NEG-TIENDA" || f.cat === "NEG-TRANS" ? Promise.all([tiendaPublica(f.id), tiendaVenta(f.id, u?.id ?? null), tiendaMia(u?.id ?? null, f.id), horasApartado(f.id), f.cat === "NEG-TIENDA" ? reglaPlan(f.id) : null, platosGuardadosDe(u?.id ?? null, f.id)]).then(async ([L, V, mia, horas, plan, g]) => ({ L, V, mia: { ...mia, pagoLinea: f.cat === "NEG-TIENDA" && await pagoRecogerDe(f.id), encargos: f.cat === "NEG-TIENDA" && V.some((x) => x.encargo) && await (await import("@/lib/apartados-encargo")).tomaEncargos(f.id) }, horas, plan, g, pop: f.cat === "NEG-TIENDA" ? await tiendaPopulares(f.id, V) : [] })) : Promise.resolve(null),
+    f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" || f.cat === "NEG-TIENDA" || f.cat === "NEG-TRANS" ? Promise.all([tiendaPublica(f.id), tiendaVenta(f.id, u?.id ?? null), tiendaMia(u?.id ?? null, f.id), horasApartado(f.id), f.cat === "NEG-TIENDA" ? reglaPlan(f.id) : null, platosGuardadosDe(u?.id ?? null, f.id)]).then(async ([L, V, mia, horas, plan, g]) => ({ L, V, local: f.cat === "NEG-TIENDA" ? await vitrinaTienda(f.id, !!plan) : null, mia: { ...mia, pagoLinea: f.cat === "NEG-TIENDA" && await pagoRecogerDe(f.id), encargos: f.cat === "NEG-TIENDA" && V.some((x) => x.encargo) && await (await import("@/lib/apartados-encargo")).tomaEncargos(f.id) }, horas, plan, g, pop: f.cat === "NEG-TIENDA" ? await tiendaPopulares(f.id, V) : [] })) : Promise.resolve(null),
     // Doctores (4i): servicios con el precio según tu seguro, quién atiende y «Tu seguro».
     f.cat === "NEG-SALUD" ? saludPublico(f.id, u?.id ?? null) : Promise.resolve(null),
     // Profesionales (4k): el total (honorario + gobierno), la licencia y lo que no puede.
     f.cat === "NEG-PRO" ? proPublico(f.id) : Promise.resolve(null),
     // Mercados (4o): productos por libra, corte o punto, y si toma pedidos.
-    f.cat === "NEG-MERC" ? mercPublico(f.id, u?.id ?? null).then(async (m) => m && { ...m, tarjeta: m.ord && (await tarjetaDe(f.id)).on }) : Promise.resolve(null),
+    f.cat === "NEG-MERC" ? Promise.all([mercPublico(f.id, u?.id ?? null).then(async (m) => m && { ...m, tarjeta: m.ord && (await tarjetaDe(f.id)).on }), catalogoMayoreo(f.id, u?.id ?? null)]).then(([mp, may]) => {
+      // P-3 · Lo que va por caja sale en «Al por mayor», no en la lista de siempre.
+      if (!mp || !may) return mp;
+      const caja = new Set(may.productos.map((x) => x.id));
+      return { ...mp, may, prods: mp.prods.filter((p) => !caja.has(p.id)), pop: mp.pop.filter((x) => !caja.has(x)) };
+    }) : Promise.resolve(null),
     // Fiestas (4u): servicios con su forma de cobrar, el calendario real y «Tu fecha».
     f.cat === "NEG-FIESTA" ? fiestaPublico(f.id, u?.id ?? null) : Promise.resolve(null),
     // Transporte (4x): precio cerrado, la próxima salida con asientos y la licencia.
@@ -130,12 +139,21 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     f.cat === "NEG-FE" ? fePublica(f.id) : Promise.resolve(null),
     f.cat === "NEG-INMUEBLE" ? inmPublica(f.id) : Promise.resolve(null),
     f.cat === "NEG-DEALER" ? autosPublica(f.id) : Promise.resolve(null),
+    // P-3 · Mercado de agricultores: los puestos (null si no lo es o el interruptor está apagado en su ciudad).
+    f.cat === "NEG-MERC" ? mercadoPuestos(f.id) : Promise.resolve(null),
+    f.cat === "NEG-FOOD" && f.pro ? filaPublica(f.id, u?.id ?? null) : Promise.resolve(null), // C-11a · la fila de hoy
   ]);
   // A-2 · HOY dice el pago como es: con tarjeta donde se pide o se aparta pagando en la app; si no, «en el local», como siempre.
   const conTarjeta = menu && !menu.vacio && menu.pide && menu.tarjeta ? { otra: menu.efectivo }
     : merc && merc.ord && merc.tarjeta ? { otra: merc.h.pk && merc.h.cash ? (merc.h.env ? "recoger" as const : "siempre" as const) : null }
     : tienda?.mia.pagoLinea ? { otra: "local" as const } : null;
   if (conTarjeta) f.hoy = hoyConTarjeta(f.hoy, conTarjeta.otra, lang);
+  // C-1 · Comida pide por su menú (o por encargo), Mercados por sus productos y Tiendas aparta lo que tiene en catálogo; sin eso, delivery o recoger es llamando.
+  const conCupo = f.pro || (menu?.estado.freeLeft ?? 0) > 0; // Free con el tope del mes gastado: tampoco se pide en la app
+  const sePideEnLaApp = !!(menu && !menu.vacio && conCupo && (menu.pide || menu.estado.encargos.on)) || !!merc?.ord || !!(merc && "may" in merc && merc.may) || (f.cat === "NEG-TIENDA" && !!tienda && tienda.L.length + tienda.V.length > 0);
+  if (!sePideEnLaApp) f.hoy = hoySinPedidos(f.hoy, !!f.telefono, lang);
+  // P-3 · Con puestos, lo que se aparta se paga en el puesto.
+  if (puestos) f.hoy = { ...f.hoy, sub: lang === "es" ? "Pagas en el puesto." : "You pay at the stall." };
   // 4id · La tarjeta de Hoy, la FAQ, el rótulo de las reseñas y la variante sin local de las tres (neg-fe-kind / neg-inm-kind /
   // neg-dealer-kind post). El servidor decide: columnas con datos reales; la FAQ de Tu página gana a la automática.
   if (fe || inm || dl) {
@@ -195,7 +213,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       { q: E2("¿Está libre mi fecha?", "Is my date free?"), a: `${E2("Agrega tu fecha arriba y te lo decimos.", "Add your date above and we tell you.")}${libres ? E2(` Próximas libres: ${libres}.`, ` Next free: ${libres}.`) : ""}` },
       { q: E2("¿Qué pasa con el depósito?", "What about the deposit?"), a: fiesta.dep ? E2(`Se retienen ${usd(fiesta.dep)} al enviar la solicitud y se cobran cuando confirman; se descuentan del total. Si no confirman o proponen otra hora que no aceptas, se libera completo.`, `${usd(fiesta.dep)} is held when you send the request and charged once they confirm; credited to the total. If they do not confirm or propose another time you decline, it is fully released.`) : E2("No pide depósito.", "No deposit.") },
       { q: E2("¿Qué incluye el paquete?", "What does the package include?"), a: E2("Cada paquete dice lo que incluye. Lo que no está escrito, no está incluido.", "Each package lists what it includes. If it is not written, it is not included.") },
-      { q: E2("¿Y si cancelo?", "What if I cancel?"), a: E2(`Gratis hasta ${fiesta.cancel} días antes de la fiesta. Después, el depósito se queda con el negocio.`, `Free up to ${fiesta.cancel} days before the party. After that, the business keeps the deposit.`) },
+      { q: E2("¿Y si cancelo?", "What if I cancel?"), a: !fiesta.dep ? E2("Es gratis: no pagas depósito en la app.", "It is free: you pay no deposit in the app.") : E2(`Gratis hasta ${fiesta.cancel} días antes de la fiesta. Después, el depósito se queda con el negocio.`, `Free up to ${fiesta.cancel} days before the party. After that, the business keeps the deposit.`) },
     ];
     const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
     f.faqs = [...auto.filter((x) => !f.faqs.some((y) => norm(y.q) === norm(x.q))), ...f.faqs];
@@ -259,12 +277,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     {vistaEquipo ? <AvisoEquipo es={lang === "es"} estado={f.situacion} /> : null}
     {/* C-005 · Ficha nueva (cambios.md · paquete C-005 → C-008): solo Pro y solo las categorías que ya tienen su versión nueva. Free sigue con la de siempre. */}
     {f.pro && CFG_FICHA[f.cat] && fichaNueva ? (
-      <FichaNueva f={{ ...f, guardado: fav.has(f.id) }} svc={svc} menu={menu} rsv={rsv} ofi={ofi} salud={salud} prof={prof} merc={merc} fiesta={fiesta} trans={trans}
+      <FichaNueva fila={fila} puestos={puestos} f={{ ...f, guardado: fav.has(f.id) }} svc={svc} menu={menu} rsv={rsv} ofi={ofi} salud={salud} prof={prof} merc={merc} fiesta={fiesta} trans={trans}
         noche={noche} insc={insc} fe={fe} inm={inm} dl={dl} tienda={tienda} resenas={res} novedades={nov && nov.posts.length ? nov : null} jobs={jobs} eventos={evts}
         sesion={!!u} es={lang === "es"} tabInicial={sp.tab} platoInicial={platoInicial} productoInicial={productoInicial} rsvInicial={rsvInicial}
         t={{ ...t, photosAll: f.nFotos === 1 ? t.photosOne : t.photosN.replace("{n}", String(f.nFotos)) }} />
     ) : (
     <Ficha
+      fila={fila}
+      puestos={puestos}
       f={{ ...f, guardado: fav.has(f.id) }}
       menu={menu}
       rsv={rsv}

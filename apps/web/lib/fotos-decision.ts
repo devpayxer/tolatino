@@ -27,6 +27,11 @@ export const MOTIVO_TEXTO: Record<MotivoRechazo, Bi> = {
   captura: { es: "es una captura de pantalla de otra aplicación o página web", en: "it is a screenshot of another app or website" },
   menores: { es: "muestra a un menor en una situación indebida", en: "it shows a minor in an improper situation" },
 };
+/* Seguridad · S-47 · El motivo que lee quien la subió (la fila, el aviso, la respuesta de la subida): los graves (GRAVES)
+   salen todos como el de las reglas; los demás, con el suyo. UNA sola función para la pantalla, los avisos, la respuesta de la subida y Mis datos (la ayuda dice
+   lo mismo). El motivo de verdad queda en el libro (photo_reviews), para el equipo. Guardián retenidoSeConserva. */
+export const GRAVES: readonly string[] = ["desnudez", "violencia", "menores"];
+export const motivoVisible = <T extends string | null>(m: T): T | "reglas" => (m !== null && GRAVES.includes(m) ? "reglas" : m);
 /* Por qué una foto queda retenida (nunca se publica «por si acaso»). «privada»: la foto va solo a un negocio o al equipo (destino «privado» al
    subirla): su dudosa nunca va a la segunda opinión; queda retenida hasta que una persona la revise («Pedir revisión»). */
 export type MotivoRetencion = "no_segura" | "sin_servicio" | "sin_presupuesto" | "apagada" | "privada";
@@ -148,7 +153,7 @@ export function conReportes(m: Memoria, ocultoPorReportes: boolean): Memoria {
 /* Lo que contesta la subida (y lo que dice el aviso). Sin dirección pública para lo que no se publicó. */
 export function mensajeSubida(d: Decision): Bi {
   if (d.estado === "rechazada") {
-    const m = MOTIVO_TEXTO[d.motivo];
+    const m = MOTIVO_TEXTO[motivoVisible(d.motivo)];
     return { es: `No podemos publicar esta foto: ${m.es}. Si crees que es un error, puedes pedir que la revise una persona.`,
       en: `We can't publish this photo: ${m.en}. If you think it's a mistake, you can ask a person to review it.` };
   }
@@ -184,3 +189,6 @@ export const ESQUEMA_FOTO = {
     motivo: { type: "string", enum: ["", ...MOTIVOS] },
   },
 } as const;
+
+/* S-47 · Lo que elige quien revisa un papel del repartidor o una constancia RAMP para retenerlo; quien lo subió lee un motivo de la lista de siempre. */
+export const RETENER_PAPEL = { k: "menores", es: "Protección de menores: lo decide un Admin", en: "Child protection: an Admin decides" };

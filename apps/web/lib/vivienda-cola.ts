@@ -15,14 +15,20 @@ export async function abrirCasoMayores(c: PoolClient, negocio: string, ciudad: s
 }
 
 /* Confirmar o no la declaración de mayores. «No se confirma» oculta la propiedad con el motivo (el dueño la corrige o la cambia de tipo).
-   Cierra el caso abierto de esa propiedad (si lo hay). Devuelve el nombre de la propiedad o un texto de error. */
-export async function revisarMayores(c: PoolClient, negocio: string, itemId: string, confirma: boolean, motivo: string, staffId: string): Promise<{ ok: true; nombre: string } | { ok: false; error: string }> {
-  const x = (await c.query<{ name: string; st: string }>(
-    `select i.name->>'es' as name, pl.senior_status as st from property_listings pl join items i on i.id = pl.item_id
+   Cierra el caso abierto de esa propiedad (si lo hay). Devuelve el nombre de la propiedad o un texto de error.
+   `visto`: la versión que tenía delante quien confirma (updated_at). Si el dueño la guardó después, no se confirma: hay que mirarla otra vez. */
+export async function revisarMayores(c: PoolClient, negocio: string, itemId: string, confirma: boolean, motivo: string, staffId: string, visto: string | null): Promise<{ ok: true; nombre: string } | { ok: false; error: string; cambio?: true }> {
+  const V = await import("./visitas-inm");
+  await V.cerrarAnuncio(c, negocio, itemId); // S-40 · el artículo primero
+  const x = (await c.query<{ name: string; st: string; rev: string }>(
+    `select i.name->>'es' as name, pl.senior_status as st, pl.updated_at::text as rev from property_listings pl join items i on i.id = pl.item_id
       where pl.item_id = $1::bigint and pl.business_id = $2 and pl.senior_62 for update of pl`, [itemId, negocio])).rows[0];
   if (!x) return { ok: false, error: "Esa propiedad no declara vivienda para mayores." };
+  if (confirma && x.rev !== visto) return { ok: false, error: "La propiedad cambió desde que la abriste. Ábrela otra vez y revisa lo nuevo.", cambio: true };
   await c.query(`update property_listings set senior_status = $2, updated_at = now() where item_id = $1::bigint`, [itemId, confirma ? "ok" : "rejected"]);
-  if (!confirma) await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = $4, updated_at = now() where id = $1::bigint and business_id = $2`, [itemId, negocio, `Vivienda para mayores no confirmada: ${motivo}`, staffId]);
+  // Con una revisión de «Posible estafa» abierta, esto queda anotado debajo y sigue cuando termine (lib/pausas.ts).
+  if (!confirma && (await (await import("./pausas")).articuloDebajo(c, negocio, itemId, `Vivienda para mayores no confirmada: ${motivo}`, staffId, "otra", true)) === "no") await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = $4, hidden_cause = 'otra', updated_at = now() where id = $1::bigint and business_id = $2`, [itemId, negocio, `Vivienda para mayores no confirmada: ${motivo}`, staffId]);
+  if (!confirma) await V.retirarAnuncio(c, negocio, itemId, "equipo"); // S-40 · sus visitas vivas se cancelan aquí; el aviso, el barrido
   const I = await import("./inmuebles");
   await I.horasVisita(c, negocio, itemId);
   await I.recalcularFiltrosInm(c, negocio);
@@ -34,11 +40,12 @@ export async function revisarMayores(c: PoolClient, negocio: string, itemId: str
 /* Lo que necesita el caso para decidir. */
 export async function datosCasoVivienda(c: Pool | PoolClient, kind: string, subject: string, negocio: string) {
   if (kind === "listing") {
-    const p = (await c.query<{ id: string; name: string; st: string; senior: string; rent: number | null; zip: string | null; oculta: boolean; desde: string; razon: string | null }>(
+    const p = (await c.query<{ id: string; name: string; st: string; senior: string; rent: number | null; zip: string | null; oculta: boolean; desde: string; razon: string | null; rev: string; textos: string[] }>(
       `select i.id::text, i.name->>'es' as name, pl.status as st, pl.senior_status as senior, pl.rent_cents as rent, pl.zip, i.status = 'hidden' as oculta,
-              pl.created_at::text as desde, i.hidden_reason as razon
+              pl.created_at::text as desde, i.hidden_reason as razon, pl.updated_at::text as rev,
+              array_remove(array[nullif(i.descr->>'es', ''), nullif(pl.papers->>'es', ''), nullif(pl.lease->>'es', '')], null) as textos
          from property_listings pl join items i on i.id = pl.item_id where pl.item_id = $1::bigint and pl.business_id = $2`, [subject, negocio])).rows[0];
-    return { tipo: "mayores" as const, propiedad: p ?? null, frenadas: [] as { frase: string; propiedad: string; at: string; quien: string }[], total: 0, advertencias: 0 };
+    return { tipo: "mayores" as const, propiedad: p ? { ...p, addr: await (await import("./inmuebles")).calleParaRevisar(c, negocio, subject) as string | null } : null, frenadas: [] as { frase: string; propiedad: string; at: string; quien: string }[], total: 0, advertencias: 0 };
   }
   const L = (await c.query<{ frase: string; propiedad: string; at: string; quien: string }>(
     `select a.after->>'frase' as frase, coalesce(a.after->>'propiedad', '') as propiedad, a.at::text as at,

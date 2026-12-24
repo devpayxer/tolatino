@@ -27,6 +27,7 @@ export const DESTINOS: Record<string, Record<string, Destino>> = {
   "NEG-HOGAR": {
     zone: d("businesses.service_radius_mi", P, "Zona que cubre", HERR, "Distancia"),
     h24: d("trade_settings.h24", R + "hogar", "Emergencias 24 horas", HERR, "Filtro 24 horas"),
+    gar: d("work_warranties.months", "lib/confianza.ts#confianzaDelAlta", "Confianza: garantía", "Confianza", "Filtro Con garantía"),
     has: d("businesses.amenities", P, CAR, EDITA),
   },
   "NEG-NOCHE": {

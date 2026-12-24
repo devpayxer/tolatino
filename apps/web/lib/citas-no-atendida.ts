@@ -3,13 +3,16 @@ import type { PoolClient } from "pg";
 import { qAcceso, ponerAcceso } from "./acceso-db";
 import { CITA_SIN_EMPEZAR } from "./ayuda-etapa";
 import { devolverAlCancelar } from "./cobros";
-import { cfgSql } from "./config";
 import { db, tx } from "./db";
+import { cfgSql } from "./config";
 import { dineroAlCancelar, dineroAlNegocio, type DevCancelar } from "./devolucion-cancelar";
+import { AYUDA_VENCIDA } from "./plazo-negocio";
+import { LIMITE_SQL } from "./citas-salidas";
+import { limiteAviso, type Limite } from "./plazo-txt";
 
 /* 22 dic (Citas · salidas, S3/S4) · «No me atendieron»: el cliente llegó al local a su hora y nadie empezó su cita. Se pide por la Ayuda (lib/ayuda-cita.ts) y no se devuelve solo:
    - el negocio lo acepta → la cita se cancela y vuelve todo lo pagado;   - el equipo de To'Latino le da la razón → lo mismo;
-   - el negocio no contesta en su plazo (Configuración · ayuda_negocio_h) → lo mismo, con el barrido (barrerNoAtendidas).
+   - el negocio no contesta en su plazo (help_requests.respond_by: Configuración · ayuda_negocio_h, con su horario) → lo mismo, con el barrido (barrerNoAtendidas).
    cancelarNoAtendida va DENTRO de la transacción de quien llama, con el candado de la cita y su fila: si el negocio ya la empezó, o alguien la cerró o la canceló, no hace nada
    (gana uno). El dinero va después (devolverNoAtendida), por devolverAlCancelar y con la llave de la solicitud: una sola devolución, la pida quien la pida. */
 type Bi = { es: string; en: string };
@@ -65,7 +68,7 @@ export async function barrerNoAtendidas(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("citasNoAtendidas");
   const L = (await db().query<{ id: string; op: string; biz: string }>(
     `select h.id::text, h.operation_id::text as op, h.business_id as biz from help_requests h join operations o on o.id = h.operation_id
-      where h.status = 'open' and h.reason = 'noatendio' and coalesce(h.widened_at, h.created_at) <= now() - make_interval(hours => ${cfgSql("ayuda_negocio_h")}) and ${CITA_SIN_EMPEZAR}
+      where h.status = 'open' and h.reason = 'noatendio' and ${AYUDA_VENCIDA("h.")} and ${CITA_SIN_EMPEZAR}
       order by h.created_at, h.id limit 100`)).rows;
   await B.cada(L, (x) => `solicitud ${x.id}`, async (x) => {
     const si = await tx(async (c) => {
@@ -89,4 +92,14 @@ export async function barrerNoAtendidas(): Promise<number> {
   await B.cada(R, (x) => `devolver ${x.op}`, (x) => devolverNoAtendida(x.op, null, false));
   B.fin();
   return L.length;
+}
+
+/* S-85 · «Sí se atendió»: la cita espera cita_sinmarcar_h desde la respuesta (lib/citas-salidas › RECLAMO_ABIERTO) y después se cierra; el aviso lleva esa hora. */
+export async function avisarSiAtendio(numero: string) {
+  const { avisar } = await import("./avisos"), { hrefAyuda } = await import("./ayuda-cita");
+  const h = (await db().query<{ uid: string; hnum: string; negocio: string; sal: boolean; hasta: Limite }>(
+    `select h.user_id::text as uid, h.number as hnum, b.name as negocio, o.details->>'rubro' = 'salud' as sal, ${LIMITE_SQL(`(h.reply_at + make_interval(hours => ${cfgSql("cita_sinmarcar_h")}))`, "ci.timezone")} as hasta
+       from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id join cities ci on ci.id = o.city_id
+      where o.number = $1 and h.reason = 'noatendio' and h.status = 'answered'`, [numero])).rows[0];
+  if (h) await avisar(h.uid, h.sal ? "sal_noat_si" : "cita_noat_si", { negocio: h.negocio, hasta: limiteAviso(h.hasta) }, { href: hrefAyuda(numero), ref: ["help", h.hnum] });
 }

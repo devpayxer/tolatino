@@ -130,9 +130,11 @@ export const DESTINO_VIVO = `((t.status = 'sent' and r.status in ('sent', 'answe
   or (t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now())
   or (t.status in ('ten', 'con') and r.status = 'answered' and (t.reply->>'hasta')::timestamptz > now())
   or t.status in ('used', 'taken'))`;
+/* Las fotos de un reporte de seguridad no las ve el negocio: la misma regla de lib/ayuda-estafa.ts › esReservada, en la base. Con alias h = help_requests. */
+export const RESERVADA_SQL = `(h.reason in ('ver', 'mudar', 'inseguro', 'cuidado') or (h.reason = 'cobro' and exists (select 1 from businesses bz join operations oz on oz.id = h.operation_id where bz.id = h.business_id and bz.category_id = 'NEG-FE' and oz.kind in ('visit', 'enrollment'))))`;
 /* P-2b · La foto de «llegó mal» en la ayuda de un encargo de comida: el negocio la ve mientras la ayuda sigue y hasta 30 días después de resolverse (o de su
-   respuesta, si nadie la siguió). Las demás ayudas, como siempre. Con alias h = help_requests. La usan la ruta de la foto y el detalle del panel. */
-export const FOTO_AYUDA_NEGOCIO = `(not exists (select 1 from operation_encargos ec join operations oc on oc.id = ec.operation_id where ec.operation_id = h.operation_id and oc.kind = 'order')
+   respuesta, si nadie la siguió). La de un reporte de seguridad, nunca. Las demás ayudas, como siempre. Con alias h = help_requests. La usan la ruta de la foto y el detalle del panel. */
+export const FOTO_AYUDA_NEGOCIO = `not ${RESERVADA_SQL} and (not exists (select 1 from operation_encargos ec join operations oc on oc.id = ec.operation_id where ec.operation_id = h.operation_id and oc.kind = 'order')
   or coalesce(h.resolved_at, case when h.status = 'answered' then h.reply_at end, now()) > now() - interval '30 days')`;
 const LADOS = `
   m as (select x.id, x.owner_kind, x.uploaded_by, x.var_widths, case when x.owner_id ~ '^[0-9]{1,18}$' then x.owner_id::bigint end as nid
@@ -155,9 +157,8 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
     `with ${LADOS}
      select m.uploaded_by::text as subio, m.var_widths as anchos,
             exists (select 1 from lado where lado.cliente = $2::uuid) as cliente,
-            exists (select 1 from business_members bm join businesses b on b.id = bm.business_id
-                     where bm.business_id in (select negocio from lado) and bm.user_id = $2::uuid and bm.status = 'active' and bm.panel_off_at is null
-                       and b.status <> 'merged' and (bm.kind = 'owner' or 'all' = any(bm.panel_access) or 'ord' = any(bm.panel_access))) as negocio
+            exists (select 1 from equipo_hoy e where e.business_id in (select negocio from lado) and e.user_id = $2::uuid
+                       and e.partes && array['all', 'ord']::text[]) as negocio
        from m`, [id, quien.userId])).rows[0];
   if (!r) return { ok: false };
   const base = { llave: llavePrivada(id), anchos: (r.anchos ?? []).map(Number).filter((a) => a > 0).sort((a, b) => a - b) };
@@ -294,8 +295,9 @@ export async function moverAPrivada(f: { id: string; url: string; status: string
   const publica = /^\/medios\/n\/[0-9a-f-]{36}\.jpg$/.test(vieja) ? vieja.slice("/medios/".length) : null;
   let hubo = false;
   if (f.status === "visible" && publica) {
-    try { await guardarObjeto(llavePrivada(f.id), await leerObjeto(publica), "image/jpeg"); hubo = true; }
-    catch (e) { if (!/^almacenamiento 404\b/.test(String((e as Error)?.message ?? e))) throw e; }
+    // Seguridad · S-84 · Si ya no está en su dirección pública, de su copia privada.
+    const datos = (await leerSiHay(publica)) ?? (await (await import("./archivo-publico")).leerMovida(publica));
+    if (datos) { await guardarObjeto(llavePrivada(f.id), datos, "image/jpeg"); hubo = true; }
   }
   const c = await db().connect();
   try {

@@ -11,6 +11,7 @@
 // Precondiciones propias: una cuenta nueva con su tarjeta, Sabor Dominicano con su cuenta de cobro simulada, tarjeta y pago en el local (se deja como
 // estaba), «Flan de leche» con el precio de cada caso (se deja como estaba). Nada depende de otra prueba. Guardián cargoServicioDelServidor.
 const ENT = require('../lib/entorno.cjs');
+require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -52,9 +53,9 @@ async function parteA() {
                                         (margen_cargos(800, 99, 499, 1200, 200, b, false)).servicio as e from unnest($1::int[]) b`, [montos])).rows;
     ok(S.every((r) => `${r.s}|${r.p}` === ve(r.b, true) && r.e === 0), `la cuenta de la app es la de la base en ${S.length} montos (con tarjeta y en efectivo)`);
     const L = cargar('apps/web/lib/margenes-calculo.ts');
-    const no = ['-5', '5.001', '1e3', '5 %', '', ' ', '+5', '5,5', '0x10', '.5', '5.', 'NaN', '$-1'];
+    const no = ['-5', '5.001', '1e3', '5 %', '', ' ', '+5', '5,555', '0x10', '.5', '5.', 'NaN', '$-1'];
     ok(no.every((t) => L.centesimasDeTexto(t) === null) && L.centesimasDeTexto('$-1', { dinero: true }) === null, 'lectura estricta: «-5», «5.001», «1e3», «5 %», vacío… no son un porcentaje');
-    ok(L.centesimasDeTexto('8') === 800 && L.centesimasDeTexto('8.5') === 850 && L.centesimasDeTexto('0') === 0 && L.centesimasDeTexto(' 10 ') === 1000 && L.centesimasDeTexto('$4.99', { dinero: true }) === 499 && L.centesimasDeTexto('$4.99') === null,
+    ok(L.centesimasDeTexto('8') === 800 && L.centesimasDeTexto('8.5') === 850 && L.centesimasDeTexto('8,5') === 850 && L.centesimasDeTexto('0') === 0 && L.centesimasDeTexto(' 10 ') === 1000 && L.centesimasDeTexto('$4.99', { dinero: true }) === 499 && L.centesimasDeTexto('$4.99') === null,
       'lectura estricta: «8» → 800, «8.5» → 850, «0» → 0, «$4.99» → 499 solo en dinero');
 
     // (2) Márgenes con la librería real, en una transacción que se deshace.
@@ -63,7 +64,7 @@ async function parteA() {
     const suelta = async (...a) => { const s = `q${++sp}`; await C.query(`savepoint ${s}`); try { const r = await C.query(...a); await C.query(`release savepoint ${s}`); return r; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } };
     const base = { db: () => ({ query: suelta }), tx: async (f) => { const s = `s${++sp}`; await C.query(`savepoint ${s}`); try { const r = await f(C); await C.query(`release savepoint ${s}`); return r; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } } };
     class ErrorStripe extends Error {}
-    const PS = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': base, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+    const PS = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': base, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
       '../tiendas/revision': { pagoBloqueado: async () => null } });
     const auditados = [];
     const M = cargar('apps/web/lib/margenes.ts', { './db': base, './admin': { auditar: async (_c, a) => { auditados.push(a); } }, './pagos/pasarela': PS });

@@ -3,6 +3,7 @@
    · 2 Cuándo (hoy / mañana; pickup cada 30 min, envío en franjas de 1 h, con cupo) · 3 Revisa y envía (lo que se retiene, cómo
    se cobra, bueno saber, tarjeta o pagar en el mercado). Los montos que se ven aquí son para mostrar: el servidor los vuelve a
    calcular y decide. Compuesto con el sistema de diseño (Button, Icon, MetodoPago). */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -100,7 +101,9 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
       const a = r.alcohol as { motivo: string; items: string[]; dato?: unknown };
       setFechaN("");
       if (a.motivo === "edad" && !("edad" in r && r.edad)) { quitarAlcohol(a.items); setError(es ? TEXTO_MENOR.es : TEXTO_MENOR.en); return; }
-      if (a.motivo === "edad") { const t = textoAlcohol("edad", a.dato, r.msg); setErrEdad(es ? t.es : t.en); setAlcErr(a.dato && typeof a.dato === "object" && (a.dato as { pausa?: string }).pausa ? { motivo: "edad", dato: a.dato, msg: r.msg, items: a.items } : null); return; }
+      // Con pausa, un solo recuadro, con lo que se puede hacer; si no, junto a la edad.
+      if (a.motivo === "edad" && a.dato && typeof a.dato === "object" && (a.dato as { pausa?: string }).pausa) { setErrEdad(null); setAlcErr({ motivo: "edad", dato: a.dato, msg: r.msg, items: a.items }); return; }
+      if (a.motivo === "edad") { const t = textoAlcohol("edad", a.dato, r.msg); setErrEdad(es ? t.es : t.en); setAlcErr(null); return; }
       setAlcErr({ motivo: a.motivo, dato: a.dato ?? null, msg: r.msg, items: a.items }); return;
     }
     if ("edad" in r && r.edad) { setFechaN(""); setErrEdad(es ? r.msg.es : r.msg.en); return; }
@@ -138,10 +141,10 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
         : <div className="mt-2 text-[13px] font-medium text-ink/60">{E2("Tu pedido está vacío. Agrega productos en la página del mercado.", "Your order is empty. Add products on the market page.")}</div>}
       <div className="mt-4"><div className={K}>{E2("¿CÓMO LO RECIBES?", "HOW DO YOU GET IT?")}</div>
         <div role="radiogroup" aria-label={E2("Cómo lo recibes", "How you get it")} className="mt-2 flex flex-col gap-2">
-          {o.pk && <button type="button" role="radio" aria-checked={modo === "pickup"} onClick={() => setModo("pickup")} className={opcion(modo === "pickup")}><span className={radio(modo === "pickup")} /><span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{E2("Pickup en el mercado", "Pickup at the market")}</span><span className="block text-[12px] font-medium text-ink/60">{o.negocio.dir || (o.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : "")}</span></span><span className="text-[12.5px] font-bold">{E2("Gratis", "Free")}</span></button>}
+          {o.pk && <button type="button" role="radio" aria-checked={modo === "pickup"} onClick={() => setModo("pickup")} className={opcion(modo === "pickup")}><span className={radio(modo === "pickup")} /><span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{E2("Recoger en el mercado", "Pickup at the market")}</span><span className="block text-[12px] font-medium text-ink/60">{o.negocio.dir || (o.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : "")}</span></span><span className="text-[12.5px] font-bold">{E2("Gratis", "Free")}</span></button>}
           {o.env && <button type="button" role="radio" aria-checked={modo === "delivery"} onClick={() => setModo("delivery")} className={opcion(modo === "delivery")}><span className={radio(modo === "delivery")} /><span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{E2("Envío a tu casa", "Delivery to your home")}</span><span className="block text-[12px] font-medium text-ink/60">{o.min ? E2(`El envío pide un mínimo de ${money(o.min)}`, `Delivery needs a ${money(o.min)} minimum`) : E2("Sin mínimo", "No minimum")}</span></span><span className="text-[12.5px] font-bold">{o.fee ? money(o.fee) : E2("Gratis", "Free")}</span></button>}
         </div>
-        {modo === "delivery" && (o.dir ? <div className={`mt-2 rounded-[13px] px-3.5 py-2.5 text-[12.5px] font-semibold ${o.dir.dentro ? "bg-paper text-ink/70" : "bg-danger/[.08] text-danger"}`}>{o.dir.dentro ? `${E2("A ", "To ")}${o.dir.label} · ${o.dir.street}` : E2(`Tu dirección queda a ${o.dir.mi ?? "?"} mi y el mercado lleva hasta ${o.zona} mi. Elige pickup.`, `Your address is ${o.dir.mi ?? "?"} mi away; the market delivers up to ${o.zona} mi. Choose pickup.`)}</div>
+        {modo === "delivery" && (o.dir ? <div className={`mt-2 rounded-[13px] px-3.5 py-2.5 text-[12.5px] font-semibold ${o.dir.dentro ? "bg-paper text-ink/70" : "bg-danger/[.08] text-danger"}`}>{o.dir.dentro ? `${E2("A ", "To ")}${o.dir.label} · ${o.dir.street}` : E2(`Tu dirección queda a ${o.dir.mi ?? "?"} mi y el mercado lleva hasta ${o.zona} mi. Elige recogerlo.`, `Your address is ${o.dir.mi ?? "?"} mi away; the market delivers up to ${o.zona} mi. Choose pickup.`)}</div>
           : <button type="button" onClick={() => router.push("/cuenta/direcciones")} className="inline-flex min-h-11 items-center mt-2 text-[12.5px] font-bold text-action">{E2("Agrega tu dirección en Mis direcciones", "Add your address in My addresses")}</button>)}
       </div>
       <div className="mt-4"><div className={K}>{E2("SI ALGO NO HAY", "IF SOMETHING IS OUT")}</div>
@@ -175,11 +178,11 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
       <div className="flex flex-col">{filas.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-ink/[.06] py-2.5 text-[13px] font-semibold"><span className="text-ink/70">{k}</span><span>{v}</span></div>)}
         <div className="flex justify-between gap-3 py-3 text-[15px] font-extrabold"><span>{local ? E2("Pagas en el mercado", "You pay at the market") : E2("Hoy se retiene", "Held today")}</span><span>{local ? money(total) : money(retener)}</span></div></div>
       {(KC.servicio > 0 || KC.pequeno > 0) && <div className="flex items-start gap-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60" data-cargos-info><span className="grid flex-none pt-0.5"><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></span>
-        {E2(`El cargo de servicio es de To’Latino (no del mercado): paga el cobro seguro con tarjeta, la app y la ayuda. Es ${o.cargos.bp / 100} % del pedido, entre ${money(o.cargos.min)} y ${money(o.cargos.max)}, solo con tarjeta.${KC.pequeno ? ` Menos de ${money(o.cargos.bajo)} lleva ${money(o.cargos.pequeno)} de pedido pequeño.` : ""} Si no se vende nada o te devolvemos todo, también se devuelve.`,
-          `The service fee is To’Latino’s (not the market’s): it pays for secure card payments, the app and support. It is ${o.cargos.bp / 100}% of the order, between ${money(o.cargos.min)} and ${money(o.cargos.max)}, card only.${KC.pequeno ? ` Under ${money(o.cargos.bajo)} carries a ${money(o.cargos.pequeno)} small order fee.` : ""} If nothing is sold or we refund it all, it is refunded too.`)}</div>}
+        {E2(`El cargo de servicio es de To’Latino (no del mercado): paga el cobro seguro con tarjeta, la app y la ayuda. Es ${o.cargos.bp / 100} % del pedido, entre ${money(o.cargos.min)} y ${money(o.cargos.max)}, solo con tarjeta.${KC.pequeno ? ` Menos de ${money(o.cargos.bajo)} lleva ${money(o.cargos.pequeno)} de pedido pequeño.` : ""} Se calcula otra vez sobre lo que de verdad recibes: si recibes menos, puede bajar; nunca sube. Si no se vende nada o te devolvemos todo, también se devuelve.`,
+          `The service fee is To’Latino’s (not the market’s): it pays for secure card payments, the app and support. It is ${o.cargos.bp / 100}% of the order, between ${money(o.cargos.min)} and ${money(o.cargos.max)}, card only.${KC.pequeno ? ` Under ${money(o.cargos.bajo)} carries a ${money(o.cargos.pequeno)} small order fee.` : ""} It is worked out again on what you really get: if you get less it can go down; it never goes up. If nothing is sold or we refund it all, it is refunded too.`)}</div>}
       {alcErr && <RechazoAlcohol es={es} motivo={alcErr.motivo} dato={alcErr.dato} msg={alcErr.msg} items={alcErr.items.length ? alcErr.items : alcIds} nombres={lineas.filter((x) => (alcErr.items.length ? alcErr.items : alcIds).includes(x.l.item)).map((x) => nm(x.p.name))}
         onQuitar={() => quitarAlcohol(alcErr.items)} onPickup={modo === "delivery" && o.pk ? () => { setModo("pickup"); setAlcErr(null); } : null} onTarjeta={pago ? () => { setEnMercado(false); setAlcErr(null); } : null} />}
-      {conAlcohol && <EdadAlcohol es={es} vigente={vigenteE} fecha={fechaN} setFecha={(v) => { setFechaN(v); setErrEdad(null); }} confirma={confirmaE} setConfirma={(v) => { setConfirmaE(v); setError(null); }} entrega={modo} errorEdad={errEdad} />}
+      {conAlcohol && <EdadAlcohol es={es} vigente={vigenteE} fecha={fechaN} setFecha={(v) => { setFechaN(v); setErrEdad(null); }} confirma={confirmaE} setConfirma={(v) => { setConfirmaE(v); setError(null); setErrEdad(null); }} entrega={modo} errorEdad={errEdad} />}
       {conAlcohol && local && <AvisoAlcohol tono="info" icon="card" id="pago-tarjeta" t={es ? TEXTO_MOTIVO.pago.es : TEXTO_MOTIVO.pago.en} />}
       {pago && <div><div className={K}>{E2("CÓMO PAGAS", "HOW YOU PAY")}</div>
         <div role="radiogroup" aria-label={E2("Cómo pagas", "How you pay")} className="mt-2 flex flex-col gap-2">
@@ -192,7 +195,7 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
       <div className="rounded-[14px] bg-paper px-3.5 py-3"><div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>
         {[E2("Lo que va por peso se pesa delante de ti y se cobra el peso real.", "What goes by weight is weighed in front of you and you pay the real weight."), E2("Si algo no hay, te preguntan antes; si no contestas en 10 minutos, se quita y no se cobra.", "If something is out, they ask first; if you do not answer in 10 minutes, it is removed and not charged."),
           E2("Si el mercado no acepta el pedido en 10 minutos, se libera la retención.", "If the market does not accept within 10 minutes, the hold is released."), ...(o.ebt ? [E2("¿Pagas con EBT? Elige pagar en el mercado al recoger.", "Paying with EBT? Choose to pay at the market at pickup.")] : [])].map((t) => <div key={t} className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/75">{t}</div>)}</div>
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
       {miss.length > 0 && !soloTarjeta && <div className="rounded-[14px] bg-pro/[.14] px-3.5 py-3"><div className={K}>{E2("TE FALTA", "STILL NEEDED")}</div>{miss.map((m) => <div key={m} className="mt-1 text-[12.5px] font-semibold text-pro-ink">{m}</div>)}</div>}
       <div className="hidden lg:flex"><Button block icon={soloTarjeta ? "card" : "bag"} disabled={(miss.length > 0 && !soloTarjeta) || ocupado} onClick={enviarO}>{ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send")}</Button></div>
     </div>);
@@ -209,9 +212,12 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
           <div className="flex flex-col gap-3 lg:sticky lg:top-6">{revisa}</div>
         </div>
       </div>
-      <div data-screen-label="Pedido del mercado · barra" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-ink/[.08] bg-paper/95 px-5 pb-[22px] pt-3 backdrop-blur-[14px] lg:hidden">
+      <div data-screen-label="Pedido del mercado · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/95 px-5 pb-[22px] pt-3 backdrop-blur-[14px] lg:hidden">
+        <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1"><div className="font-mono text-[9.5px] font-bold tracking-[0.1em] text-ink/60">{local ? E2("PAGAS EN EL MERCADO", "YOU PAY AT THE MARKET") : E2("HOY SE RETIENE", "HELD TODAY")}</div><div className="mt-1 font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{money(local ? total : retener)}</div></div>
         <Button icon={soloTarjeta ? "card" : "bag"} disabled={(yo && miss.length > 0 && !soloTarjeta) || ocupado} onClick={enviarO}>{ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send")}</Button>
+        </div>
+        {yo && miss[0] && !soloTarjeta && <div data-te-falta="" className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{miss[0].toUpperCase()}</div>}
       </div>
       {V.hoja}
       {edit && editada && <HojaMerc key={`${edit.i}-${JSON.stringify(editada.p.grp)}`} es={es} p={editada.p} linea={editada.l} puede foto={editada.p.foto} avisoCaja={edit.msg} onClose={() => setEdit(null)} onOk={(x) => guardarLinea(edit.i, x)} cta={E2("Guardar cambios", "Save changes")}

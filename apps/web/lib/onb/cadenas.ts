@@ -1,5 +1,5 @@
 // GENERADO por scripts/catalogo/portar-onboarding.mjs junto con datos.ts. No editar a mano.
-// fuente: sha256 de datos.ts = bff1f4f14c58756b3fc11d95ce167eb34eb0cd9887af19c6d9adfad93ff3f8ed
+// fuente: sha256 de datos.ts = 4b91139fce51cda1aa00fbaeda0a121a842f525780f21a1ae2f90f35e28f99be
 /* Cada par ES/EN que trae la config de «Publica tu negocio» (datos.ts), escrito como E2("es", "en") para que el extractor de cadenas (scripts/cms/extraer.mjs) lo
    meta al catálogo del CMS. La pantalla los lee con E2(x[0], x[1]) y dosIdiomas busca el par exacto: lo que se edite en Super Admin › Cadenas sale ahí.
    No se llama: solo existe para que el catálogo vea los textos. */
@@ -62,7 +62,7 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Consulta", "Consultation"),
     E2("escritorio u oficina", "desk or office"),
     E2("Nadie te garantiza un resultado.", "No one can guarantee you a result."),
-    E2("Apartar y pickup", "Hold and pickup"),
+    E2("Apartar y recoger", "Hold and pickup"),
     E2("tu tienda", "your store"),
     E2("Vestido de quinceañera", "Quinceañera dress"),
     E2("Se puede apartar o pedir", "Can be held or ordered"),
@@ -214,7 +214,7 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Marca todo lo que haces. Con esto se encienden tus pedidos y tus mesas.", "Pick everything you do. This turns on your orders and tables."),
     E2("ELIGE UNA O VARIAS", "PICK ONE OR MORE"),
     E2("Comer aquí", "Dine in"),
-    E2("Para llevar · pickup", "Takeout · pickup"),
+    E2("Para llevar · recoger", "Takeout · pickup"),
     E2("Delivery propio", "Own delivery"),
     E2("Catering y eventos", "Catering and events"),
     E2("Aceptar reservaciones", "Take reservations"),
@@ -225,7 +225,6 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Si no, la entrega se enciende cuando conectes tu cuenta y cobres con tarjeta.", "If not, delivery turns on once you connect your account and take cards."),
     E2("Tu menú", "Your menu"),
     E2("los restaurantes", "restaurants"),
-    E2("Tómale foto a tu menú", "Snap your menu"),
     E2("La bandera · arroz, habichuelas y carne", "La bandera · rice, beans and meat"),
     E2("PLATO", "PLATE"),
     E2("Pernil con arroz y habichuelas", "Roast pork with rice and beans"),
@@ -270,9 +269,15 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Emergencias 24 horas", "24-hour emergencies"),
     E2("Sales en «Abierto ahora» a cualquier hora.", "You show in “Open now” at any hour."),
     E2("LO QUE TIENES", "WHAT YOU HAVE"),
-    E2("Con licencia", "Licensed"),
-    E2("Con seguro", "Insured"),
+    E2("Seguro de responsabilidad civil", "General liability insurance"),
     E2("Presupuesto gratis", "Free estimate"),
+    E2("GARANTÍA DE TU MANO DE OBRA", "YOUR LABOR WARRANTY"),
+    E2("Sin garantía", "No warranty"),
+    E2("1 mes", "1 month"),
+    E2("3 meses", "3 months"),
+    E2("6 meses", "6 months"),
+    E2("1 año", "1 year"),
+    E2("2 años", "2 years"),
     E2("los negocios del hogar", "home pros"),
     E2("Visita y diagnóstico", "Visit and diagnosis"),
     E2("Destape de fregadero o inodoro", "Sink or toilet unclog"),
@@ -325,7 +330,7 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Mesa de cumpleaños", "Birthday table"),
     E2("Con esto se encienden los pedidos en línea.", "This turns on online orders."),
     E2("ADEMÁS DE LA TIENDA", "BESIDES THE STORE"),
-    E2("Pickup: lo preparo y lo recogen", "Pickup: I pack it, they pick it up"),
+    E2("Para recoger: lo preparo y lo recogen", "Pickup: I pack it, they pick it up"),
     E2("Entrega a domicilio", "Home delivery"),
     E2("COSTO DE LA ENTREGA", "DELIVERY FEE"),
     E2("Pedido mínimo", "Order minimum"),

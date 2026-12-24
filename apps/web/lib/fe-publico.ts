@@ -3,10 +3,11 @@ import { db } from "./db";
 import { herramientaFe } from "./fe";
 import { SERVICIO_VIVO } from "./visible-publico";
 import {
-  DONATIVO, FREQ, HELP, LANG_FE, cortoFe, horaFe, lineaFe, largoFe, DIA_FE,
-  type FreqFe, type HelpFe, type HorarioFe, type KindFe, type RepFe,
+  DONATIVO, HELP, LANG_FE, ayudaDiasTexto, ayudaHoyTexto, cortoFe, costoFe, horaFe, lineaFe, largoFe, llevaDespensa, DIA_FE, masDias, papelesFe, respuestaFe, serviciosPorFecha,
+  type AyudaDiaFe, type AyudaHorFe, type FechaFe, type HelpFe, type HorarioFe, type KindFe, type PregFe, type RepFe, type RespFe, type ServicioFe,
 } from "./fe-comun";
-import type { Bi } from "./inscripciones-comun";
+import { fechaCorta, type Bi } from "./inscripciones-comun";
+import { fechasFe } from "./inscripciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 /* La ficha de Iglesias y Religión (Fase 4 · 4id · fase4-iglesias-inmuebles-autos.md §1c, §3, §4id; neg-fe-kind.js faq L44–62, metaOf
@@ -18,12 +19,13 @@ export type FormaPub = "gratis" | "don" | "tot" | "curso";
 export type GrupoFePub = { id: string; label: Bi; inicio: string; libres: number };
 export type SvcFePub = { id: string; sec: string | null; name: Bi; desc: Bi; forma: FormaPub; don: boolean; cents: number; dur: Bi | null; inc: Bi[]; no: Bi[]; foto: string | null; grupos: GrupoFePub[] };
 export type SelloPub = { kind: string; titulo: Bi; numero: string | null; etiqueta: string };
-export type ProximoFe = { dow: number; min: number; label: Bi; lang: HorarioFe["lang"]; dias: number };
+export type ProximoFe = ServicioFe;
 export type FePublica = {
   negocio: { id: string; nombre: string; telefono: string | null; whatsapp: boolean; foto: string | null; radio: number | null };
   kind: KindFe; subs: string[]; otra: boolean; sobria: boolean; linea: Bi; pro: boolean;
   horarios: HorarioFe[]; proximo: ProximoFe | null;
-  bil: boolean; esp: boolean; help: HelpFe[]; sinid: boolean; freq: FreqFe; agotado: boolean; h24: boolean; plan: boolean; rep: RepFe; repatria: boolean; catequesis: boolean;
+  fechas: FechaFe[]; confirmado: string | null; viejo: boolean; transmision: string | null; ayudaHor: AyudaHorFe[]; ayudaDia: AyudaDiaFe | null; ahora: number; despensa: boolean; resp: RespFe; pideHasta: number;
+  bil: boolean; esp: boolean; help: HelpFe[]; agotado: boolean; h24: boolean; rep: RepFe; repatria: boolean; catequesis: boolean;
   secciones: { id: string; name: Bi }[]; servicios: SvcFePub[]; sellos: SelloPub[];
   booking: boolean; // 4ie: «Pedir fecha» e «Inscribirme» se piden en la app (motor de inscripciones, $0).
   td?: { k: string; v: string }[]; // las columnas de la tarjeta de Hoy (las pone la página con hoyFe)
@@ -32,11 +34,9 @@ export type FePublica = {
 const SOBRIA = ["Salón de los Testigos de Jehová", "Capilla de los Santos", "Iglesia ortodoxa"];
 
 export async function fePublica(negocio: string): Promise<FePublica | null> {
-  const b = (await db().query<{ id: string; name: string; phone: string | null; wa: boolean; foto: string | null; radio: number | null; dow: number; min: number; plan: string; off: Record<string, unknown> | null; fv: string[] }>(
+  const b = (await db().query<{ id: string; name: string; phone: string | null; wa: boolean; foto: string | null; radio: number | null; plan: string; off: Record<string, unknown> | null; fv: string[] }>(
     `select b.id, b.name, b.phone, b.whatsapp as wa, b.service_radius_mi as radio, b.modules_off as off, b.filter_values as fv,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            extract(dow from now() at time zone ci.timezone)::int as dow,
-            (extract(hour from now() at time zone ci.timezone) * 60 + extract(minute from now() at time zone ci.timezone))::int as min,
             coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan
        from businesses b join cities ci on ci.id = b.city_id where b.id = $1 and b.status = 'active' and b.category_id = 'NEG-FE'`, [negocio])).rows[0];
   if (!b) return null;
@@ -50,7 +50,7 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
          from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
     db().query<{ kind: string; titulo: Bi; numero: string | null; etiqueta: string }>(
       `select l.kind, k.title as titulo, l.number as numero, k.number_label as etiqueta from licenses l join license_kinds k on k.key = l.kind
-        where l.business_id = $1 and l.status = 'valid' and k.category_id = 'NEG-FE' order by k.sort, l.id`, [negocio]),
+        where l.business_id = $1 and l.status = 'valid' and licencia_vale(l.id) and k.category_id = 'NEG-FE' order by k.sort, l.id`, [negocio]),
   ]);
   const cursos = I.rows.filter((x) => x.k === "curso").map((x) => x.id);
   const G = cursos.length ? (await db().query<GrupoFePub & { item: string }>(
@@ -65,72 +65,76 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
     negocio: { id: b.id, nombre: b.name, telefono: b.phone, whatsapp: b.wa, foto: b.foto, radio: b.radio },
     kind: h.kind, subs: h.subs, otra: h.subs.some((s) => s === "Mezquita" || s === "Sinagoga"), sobria: h.subs.some((s) => s === "Mezquita" || s === "Sinagoga" || SOBRIA.includes(s)),
     linea: lineaFe(h.kind, h.subs), pro: b.plan === "pro",
-    horarios: h.horarios, proximo: proximoServicio(h.horarios, h.kind, b.dow, b.min),
-    bil: h.bil, esp: fv.includes("esp") || h.horarios.some((x) => x.lang === "es" || x.lang === "bil"), help: h.help, sinid: h.sinid, freq: h.freq, agotado: h.agotado, h24: h.h24, plan: h.plan,
+    horarios: h.horarios, proximo: proximoServicio(serviciosPorFecha(h.horarios, h.fechas, h.hoy, h.ahora, h.cerradoHasta, undefined, h.sinCulto), h.kind),
+    // Lo especial de los próximos 60 días; un horario sin confirmar en 90 días lleva «llama antes de ir».
+    fechas: h.fechas.filter((x) => x.ymd <= masDias(h.hoy, 60)), confirmado: h.confirmado, viejo: !h.confirmado || h.confirmado < masDias(h.hoy, -90), transmision: h.transmision,
+    ayudaHor: h.ayudaViva, ayudaDia: h.ayudaDia, ahora: h.ahora, despensa: llevaDespensa(h), resp: h.resp, pideHasta: fechasFe(h.hoy).length + 1,
+    bil: h.bil, esp: fv.includes("esp") || h.horarios.some((x) => x.lang === "es" || x.lang === "bil"), help: h.help, agotado: h.agotado, h24: h.h24,
     rep: h.rep, repatria: h.repatria, catequesis: h.catequesis,
     secciones: S.rows.filter((x) => usados.has(x.id)), servicios, sellos: L.rows, booking: true,
   };
 }
-/* nextCul (L34): el próximo servicio de la semana desde ahora (hora de la ciudad). En una parroquia, la próxima misa; en un culto, el
-   próximo culto; en un grupo, la próxima reunión; si no hay de ese tipo, el próximo de todos. */
-export function proximoServicio(H: HorarioFe[], k: KindFe, dow: number, min: number): ProximoFe | null {
-  const tipo = k === "misa" ? "misa" : k === "culto" ? "culto" : k === "grupo" ? "grupo" : k === "oracion" ? "oracion" : null;
-  const L = tipo && H.some((x) => x.kind === tipo) ? H.filter((x) => x.kind === tipo) : H;
-  let best: ProximoFe | null = null;
-  for (const x of L) {
-    let d = (x.dow - dow + 7) % 7;
-    if (d === 0 && x.min <= min) d = 7;
-    if (!best || d < best.dias || (d === best.dias && x.min < best.min)) best = { dow: x.dow, min: x.min, label: x.label, lang: x.lang, dias: d };
-  }
-  return best;
+/* nextCul (L34): el próximo servicio por fecha. En una parroquia, la próxima misa; en un culto, el próximo culto; en un grupo, la próxima reunión; si no hay
+   de ese tipo, el próximo de todos. */
+export function proximoServicio(L: ServicioFe[], k: KindFe): ProximoFe | null {
+  const tipo = k === "misa" || k === "culto" || k === "grupo" || k === "oracion" ? k : null;
+  return (tipo && L.find((x) => x.kind === tipo)) || L[0] || null;
 }
 export const proximoTexto = (n: ProximoFe | null, es: boolean) =>
-  !n ? "" : n.dias === 0 ? `${es ? "Hoy" : "Today"} ${horaFe(n.min)}` : n.dias === 1 ? `${es ? "Mañana" : "Tomorrow"} ${horaFe(n.min)}` : `${DIA_FE(es)[n.dow]![1].replace(/^./, (c) => c.toUpperCase())} ${horaFe(n.min)}`;
+  !n ? "" : n.dias === 0 ? `${es ? "Hoy" : "Today"} ${horaFe(n.min)}` : n.dias === 1 ? `${es ? "Mañana" : "Tomorrow"} ${horaFe(n.min)}`
+    : n.dias > 7 ? `${fechaCorta(n.ymd, es)} · ${horaFe(n.min)}` : `${DIA_FE(es)[n.dow]![1].replace(/^./, (c) => c.toUpperCase())} ${horaFe(n.min)}`;
 
 const lst = (L: string[], y: string) => (L.length <= 1 ? L.join("") : `${L.slice(0, -1).join(", ")} ${y} ${L[L.length - 1]}`);
-export const idiomaFe = (p: Pick<FePublica, "bil" | "esp">, es: boolean) => (p.bil ? LANG_FE.bil : p.esp ? LANG_FE.es : LANG_FE.en)[es ? "es" : "en"];
+/* El idioma sale de lo que el lugar marcó o de sus horarios; sin nada, se dice que pregunten (antes decía «Inglés»). */
+export function idiomaFe(p: Pick<FePublica, "bil" | "esp" | "horarios">, es: boolean) {
+  const l = p.bil ? LANG_FE.bil : p.esp ? LANG_FE.es : p.horarios.some((x) => x.lang === "en") ? LANG_FE.en : p.horarios.length ? LANG_FE.otro : null;
+  return l ? (es ? l.es : l.en) : es ? "Pregúntales" : "Ask them";
+}
 export const ayudaFe = (p: Pick<FePublica, "help">, es: boolean) => HELP(es).filter((x) => p.help.includes(x[0] as HelpFe) && x[0] !== "sinid").map((x) => x[1]).join(" · ");
-const horariosTexto = (p: FePublica, es: boolean) => lst([...p.horarios].sort((a, b) => a.dow - b.dow || a.min - b.min).map((x) => `${largoFe(x.dow, x.min, es)}${x.lang === "en" ? (es ? " (inglés)" : " (English)") : ""}`), es ? "y" : "and");
+const horariosTexto = (p: FePublica, es: boolean, H = p.horarios) => lst([...H].sort((a, b) => a.dow - b.dow || a.min - b.min).map((x) => `${largoFe(x.dow, x.min, es)}${x.fin ? ` ${es ? "a" : "to"} ${horaFe(x.fin % 1440)}` : ""}${x.lang === "en" ? (es ? " (inglés)" : " (English)") : ""}`), es ? "y" : "and");
 const usd = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 const tipoQue = (k: KindFe, es: boolean) => (k === "misa" ? (es ? "PRÓXIMA MISA" : "NEXT MASS") : k === "grupo" ? (es ? "PRÓXIMA REUNIÓN" : "NEXT MEETING") : es ? "PRÓXIMO SERVICIO" : "NEXT SERVICE");
 
-/* Preguntas por tipo (faq L44–62), con los datos de verdad; la de Tu página gana (lo mezcla la página). */
+/* Preguntas por tipo (faq L44–62). Ig-1: una respuesta sale SOLO si el lugar la contestó (respuestaFe) o si sale de un dato que él puso; lo demás dice que
+   no está en su página y «Pregúntales». Primero las contestadas; hasta cuatro. La de Tu página gana (lo mezcla la página). */
 export function faqFe(p: FePublica, es: boolean): { q: string; a: string }[] {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), cul = horariosTexto(p, es), ay = ayudaFe(p, es), idi = idiomaFe(p, es);
-  const MEM = { q: E2("¿Tengo que ser miembro?", "Do I have to be a member?"), a: E2("No. Llegas cuando quieras; nadie te pide nada en la puerta.", "No. Come whenever you like; nobody asks you for anything at the door.") };
-  const HLP = { q: E2("¿Ayudan si lo necesito?", "Do you help if I need it?"), a: ay ? E2(`Sí, gratis: ${ay.toLowerCase()}. Nadie pregunta tu estatus.`, `Yes, free: ${ay.toLowerCase()}. Nobody asks about your status.`) : E2("Pregunta en la oficina; la ayuda es gratis y nadie pregunta tu estatus.", "Ask at the office; help is free and nobody asks about your status.") };
-  const KIDS = { q: E2("¿Hay algo para los niños?", "Is there something for kids?"), a: p.help.includes("ninos") ? E2("Sí, escuela bíblica durante el servicio.", "Yes, Bible school during the service.") : p.help.includes("jovenes") ? E2("Hay grupo de jóvenes; los niños se quedan con sus papás.", "There is a youth group; kids stay with their parents.") : E2("Los niños se quedan con sus papás.", "Kids stay with their parents.") };
-  const bau = p.servicios.find((x) => /^Bautizo/i.test(x.name.es));
-  const tot = p.servicios.filter((x) => x.forma === "tot");
-  const K: Record<KindFe, { q: string; a: string }[]> = {
-    misa: [{ q: E2("¿Hay misa en español?", "Is there a Spanish mass?"), a: cul ? E2(`Sí: ${cul}.`, `Yes: ${cul}.`) : E2("Pregunta en la oficina.", "Ask at the office.") },
-      { q: E2("¿Tengo que estar registrado en la parroquia?", "Do I have to be registered at the parish?"), a: E2("Para la misa no. Para bautizos y bodas te piden registrarte, gratis.", "Not for mass. For baptisms and weddings they ask you to register, for free.") },
-      { q: E2("¿Cómo bautizo a mi hijo?", "How do I baptize my child?"), a: bau ? `${E2("Pides la fecha a la oficina; padres y padrinos van a una charla antes.", "Ask the office for the date; parents and godparents attend a talk first.")}${bau.forma === "don" && bau.cents ? E2(` El donativo de ${usd(bau.cents)} es sugerido; si no puedes, no se cobra.`, ` The ${usd(bau.cents)} donation is suggested; if you cannot, there is no charge.`) : ""}` : E2("Pregunta en la oficina parroquial.", "Ask at the parish office.") }, HLP],
-    culto: [{ q: E2("¿A qué hora es el servicio?", "When is the service?"), a: cul ? `${cul.charAt(0).toUpperCase()}${cul.slice(1)}.` : E2("Pregunta por teléfono.", "Ask by phone.") }, MEM, KIDS,
-      p.help.includes("transporte") ? { q: E2("¿Hay transporte?", "Are there rides?"), a: E2("Sí, gratis los días de servicio. Llama antes para que te recojan.", "Yes, free on service days. Call ahead to be picked up.") } : HLP],
-    grupo: [{ q: E2("¿Quién puede ir?", "Who can come?"), a: E2("Cualquiera; no tienes que ser de la iglesia.", "Anyone; you do not have to belong to the church.") }, { q: E2("¿Cuesta algo?", "Does it cost anything?"), a: E2("No. Es gratis.", "No. It is free.") },
-      { q: E2("¿Cuándo se reúnen?", "When do you meet?"), a: cul ? `${cul.charAt(0).toUpperCase()}${cul.slice(1)}.` : E2("Se avisa en el grupo.", "Announced in the group.") }, { q: E2("¿Es en español?", "Is it in Spanish?"), a: `${idi}.` }],
-    sacr: [{ q: E2("¿Qué necesito para empezar?", "What do I need to start?"), a: E2("El acta de nacimiento y, si ya está bautizado, la fe de bautismo.", "The birth certificate and, if already baptized, the baptism record.") },
-      { q: E2("¿Cuánto cuesta?", "How much does it cost?"), a: E2("Cada servicio dice si es gratis o el donativo sugerido. Si no puedes, no se cobra.", "Each service says if it is free or the suggested donation. If you cannot, there is no charge.") },
-      { q: E2("¿Es en español?", "Is it in Spanish?"), a: `${idi}.` }, { q: E2("¿Con cuánto tiempo pido la fecha?", "How far ahead do I ask for the date?"), a: E2("Bautizo, un mes. Boda o quinceañera, seis meses.", "Baptism, one month. Wedding or quinceañera, six months.") }],
-    consejo: [{ q: E2("¿Es un terapeuta?", "Is it a therapist?"), a: E2("No. Es consejería de la iglesia, no terapia médica. Si piensas hacerte daño, llama o escribe al 988.", "No. It is church counseling, not medical therapy. If you think of hurting yourself, call or text 988.") },
-      { q: E2("¿Cuesta?", "Does it cost?"), a: E2("No. Es gratis.", "No. It is free.") }, { q: E2("¿Es privado?", "Is it private?"), a: E2("Sí. Lo que hablas se queda ahí.", "Yes. What you say stays there.") },
-      { q: E2("¿Tengo que ser de la iglesia?", "Do I have to belong to the church?"), a: E2("No.", "No.") }],
-    fun: [{ q: E2("¿Atienden a cualquier hora?", "Do you answer at any hour?"), a: p.h24 ? E2("Sí, las 24 horas, también domingos y feriados.", "Yes, 24 hours, including Sundays and holidays.") : E2("En el horario de la oficina; fuera de horario, deja un mensaje.", "During office hours; after hours, leave a message.") },
-      { q: E2("¿Me dan el precio antes?", "Do I get the price first?"), a: E2("Sí, el total por escrito antes de firmar. Lo que va aparte también se dice.", "Yes, the written total before you sign. Anything extra is stated too.") },
-      { q: E2("¿Cuánto tarda la repatriación?", "How long does repatriation take?"), a: p.repatria ? E2(`A República Dominicana, ${p.rep} días con los papeles del consulado.`, `To the Dominican Republic, ${p.rep} days with the consulate paperwork.`) : E2("Aquí no se hace repatriación.", "Repatriation is not done here.") },
-      { q: E2("¿Hay plan de pagos?", "Is there a payment plan?"), a: p.plan && tot.length ? E2("Sí, hasta en 12 pagos, por escrito. Se arregla con la funeraria; To’Latino no cobra nada.", "Yes, up to 12 payments, in writing. Arranged with the funeral home; To’Latino does not charge anything.") : E2("Pregunta al llamar.", "Ask when you call.") }],
-    oracion: [{ q: E2("¿Cuesta?", "Does it cost?"), a: E2("No. Nunca se cobra por orar.", "No. Prayer is never charged.") },
-      { q: E2("¿A qué hora puedo llamar?", "When can I call?"), a: p.h24 ? E2("A cualquier hora.", "Any time.") : cul ? `${cul.charAt(0).toUpperCase()}${cul.slice(1)}.` : E2("En el horario de la página.", "During the hours on this page.") },
-      { q: E2("¿Visitan el hospital o la cárcel?", "Do you visit hospitals or jail?"), a: E2("Sí, con cita; avisas el nombre y el lugar.", "Yes, by appointment; give the name and the place.") }, { q: E2("¿Es en español?", "Is it in Spanish?"), a: `${idi}.` }],
-    ayuda: [{ q: E2("¿Piden papeles o seguro social?", "Do you ask for papers or SSN?"), a: p.sinid ? E2("No. Solo tu nombre y cuántos son en casa.", "No. Just your name and how many live at home.") : E2("Te piden una identificación con tu nombre, de cualquier país.", "They ask for an ID with your name, from any country.") },
-      { q: E2("¿Cada cuánto puedo venir?", "How often can I come?"), a: (FREQ.find((f) => f[0] === p.freq) ?? FREQ[0]!)[es ? 3 : 4] },
-      { q: E2("¿Tengo que ser de la iglesia?", "Do I have to belong to the church?"), a: E2("No. La ayuda es para cualquiera.", "No. Help is for anyone.") },
-      { q: E2("¿Puedo ayudar como voluntario?", "Can I volunteer?"), a: E2("Sí; llama o pasa en el horario.", "Yes; call or stop by during hours.") }],
-    tienda: [{ q: E2("¿Hacen encargos?", "Do you take orders?"), a: E2("Pregunta al llamar; te dicen cuántos días tarda.", "Ask when you call; they tell you how many days it takes.") },
-      { q: E2("¿El precio es el de la caja?", "Is the price the one at the register?"), a: E2("Sí.", "Yes.") }, { q: E2("¿Es en español?", "Is it in Spanish?"), a: `${idi}.` }],
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), cul = horariosTexto(p, es), ay = ayudaFe(p, es), idi = idiomaFe(p, es), may = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  type P = { q: string; a: string; si: boolean };
+  const NO = E2("No lo dice en su página. Pregúntales.", "Their page does not say. Ask them.");
+  const P = (q: string, a: string | null): P => ({ q, a: a ?? NO, si: !!a });
+  const R = (q: string, k: PregFe, mas = "") => { const a = respuestaFe(p.resp, k, es); return P(q, a ? `${a}${mas}` : null); };
+  const EST = respuestaFe(p.resp, "estatus", es), coste = costoFe(p, es);
+  const MEM = R(E2("¿Tengo que ser miembro?", "Do I have to be a member?"), "miembro");
+  const HLP = P(E2("¿Ayudan si lo necesito?", "Do you help if I need it?"), ay ? `${E2(`Sí, gratis: ${ay.toLowerCase()}.`, `Yes, free: ${ay.toLowerCase()}.`)}${EST ? ` ${EST}` : ""}` : null);
+  const KIDS = P(E2("¿Hay algo para los niños?", "Is there something for kids?"), respuestaFe(p.resp, "ninos", es) ?? (p.help.includes("ninos") ? E2("Tienen escuela bíblica para niños. Pregunta a qué hora.", "They have kids Bible school. Ask what time.") : p.help.includes("jovenes") ? E2("Hay grupo de jóvenes.", "There is a youth group.") : null));
+  const CUANTO = P(E2("¿Cuánto cuesta?", "How much does it cost?"), coste.si ? coste.a : null), IDI = P(E2("¿Es en español?", "Is it in Spanish?"), p.bil || p.esp || p.horarios.length ? `${idi}.` : null);
+  const HORA = (q: string) => P(q, cul ? `${may(cul)}.` : null);
+  const bau = p.servicios.find((x) => /^Bautizo/i.test(x.name.es)), charla = p.resp.charla === "si" ? respuestaFe(p.resp, "charla", es) : null;
+  const esp = p.horarios.filter((x) => x.kind === "misa" && (x.lang === "es" || x.lang === "bil")), PAP = R(E2("¿Piden papeles o seguro social?", "Do you ask for papers or SSN?"), "papeles"), CADA = R(E2("¿Cada cuánto puedo venir?", "How often can I come?"), "freq");
+  const dd = ayudaDiasTexto(p, "despensa", es), DESP = P(E2("¿Cuándo es la despensa?", "When is the food pantry?"), dd ? `${may(dd)}.` : null);
+  const K: Record<KindFe, P[]> = {
+    misa: [P(E2("¿Hay misa en español?", "Is there a Spanish mass?"), esp.length ? E2(`Sí: ${horariosTexto(p, es, esp)}.`, `Yes: ${horariosTexto(p, es, esp)}.`) : null),
+      R(E2("¿Tengo que estar registrado en la parroquia?", "Do I have to be registered at the parish?"), "registro"),
+      P(E2("¿Cómo bautizo a mi hijo?", "How do I baptize my child?"), bau ? [E2("Pides la fecha aquí y la oficina te la confirma.", "Ask for the date here and the office confirms it."), charla,
+        bau.forma === "don" && bau.cents ? E2(`El donativo de ${usd(bau.cents)} es sugerido; si no puedes, no se cobra.`, `The ${usd(bau.cents)} donation is suggested; if you cannot, there is no charge.`) : ""].filter(Boolean).join(" ") : null),
+      HLP, ...(p.despensa ? [DESP, PAP] : []), MEM, KIDS],
+    culto: [HORA(E2("¿A qué hora es el servicio?", "When is the service?")), MEM, KIDS,
+      p.help.includes("transporte") ? P(E2("¿Hay transporte?", "Are there rides?"), E2("Sí, gratis los días de servicio. Llama antes para ponerte de acuerdo.", "Yes, free on service days. Call ahead to arrange it.")) : HLP, ...(p.despensa ? [DESP, PAP] : [])],
+    grupo: [R(E2("¿Tengo que ser miembro?", "Do I have to be a member?"), "miembro"), CUANTO, HORA(E2("¿Cuándo se reúnen?", "When do you meet?")), IDI],
+    sacr: [P(E2("¿Cómo pido la fecha?", "How do I ask for a date?"), E2(`Aquí, hasta ${p.pideHasta} días antes. Para más adelante, habla con la oficina.`, `Here, up to ${p.pideHasta} days ahead. For later dates, talk to the office.`)), CUANTO,
+      P(E2("¿Qué necesito para empezar?", "What do I need to start?"), charla ? `${charla} ${E2("Pregunta en la oficina qué papeles llevar.", "Ask the office which papers to bring.")}` : null), IDI],
+    consejo: [P(E2("¿Es un terapeuta?", "Is it a therapist?"), E2("No. Es consejería de la iglesia, no terapia médica. Si piensas hacerte daño, llama o escribe al 988.", "No. It is church counseling, not medical therapy. If you think of hurting yourself, call or text 988.")),
+      CUANTO, R(E2("¿Es privado?", "Is it private?"), "privado"), MEM],
+    fun: [P(E2("¿Atienden a cualquier hora?", "Do you answer at any hour?"), p.h24 ? E2("Sí, las 24 horas, todos los días.", "Yes, 24 hours, every day.") : null),
+      P(E2("¿Me dan el precio antes?", "Do I get the price first?"), E2("Sí, el total por escrito antes de firmar. Lo que va aparte también se dice.", "Yes, the written total before you sign. Anything extra is stated too.")),
+      P(E2("¿Cuánto tarda la repatriación?", "How long does repatriation take?"), p.repatria ? E2(`A República Dominicana, ${p.rep} días con los papeles del consulado.`, `To the Dominican Republic, ${p.rep} days with the consulate paperwork.`) : null),
+      P(E2("¿Hay plan de pagos?", "Is there a payment plan?"), null)],
+    oracion: [P(E2("¿Cuesta?", "Does it cost?"), E2("No. Nunca se cobra por orar.", "No. Prayer is never charged.")),
+      P(E2("¿A qué hora puedo llamar?", "When can I call?"), p.h24 ? E2("A cualquier hora.", "Any time.") : cul ? `${may(cul)}.` : null), R(E2("¿Visitan el hospital o la cárcel?", "Do you visit hospitals or jail?"), "visitas"), IDI],
+    ayuda: [PAP, CADA, ...(dd ? [DESP] : []), MEM, R(E2("¿Puedo ayudar como voluntario?", "Can I volunteer?"), "voluntarios")],
+    tienda: [P(E2("¿Hacen encargos?", "Do you take orders?"), null), P(E2("¿El precio es el de la caja?", "Is the price the one at the register?"), E2("Sí.", "Yes.")), IDI],
   };
-  const L = [...(K[p.kind] ?? K.culto)];
+  const T = K[p.kind] ?? K.culto, L = [...T.filter((x) => x.si), ...T.filter((x) => !x.si)].map(({ q, a }) => ({ q, a }));
   // Ayuda migratoria (§6 #18): sin sello del DOJ, «pregunta si tienen un representante acreditado»; nunca consejo legal.
   if (p.kind === "ayuda" && p.subs.includes("Ayuda migratoria de la iglesia")) {
     const doj = p.sellos.find((s) => s.kind === "fe_doj");
@@ -145,17 +149,16 @@ export function faqFe(p: FePublica, es: boolean): { q: string; a: string }[] {
 export function hoyFe(p: FePublica, es: boolean, hoy: string) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), k = p.kind, idi = idiomaFe(p, es), nx = proximoTexto(p.proximo, es), b = (t: Bi) => (es ? t.es : t.en);
   const cols: { k: string; v: string }[] = k === "fun" ? [{ k: E2("ATIENDE", "ANSWERS"), v: p.h24 ? E2("24 horas", "24 hours") : hoy }, { k: E2("PRECIO", "PRICE"), v: E2("Total por escrito", "Written total") },
-      p.repatria ? { k: E2("REPATRIACIÓN", "REPATRIATION"), v: E2(`RD en ${p.rep} días`, `DR in ${p.rep} days`) } : { k: E2("PLAN DE PAGOS", "PAYMENT PLAN"), v: p.plan ? E2("Hasta 12 pagos", "Up to 12 payments") : "No" }]
-    : k === "ayuda" ? [{ k: E2("HOY", "TODAY"), v: p.agotado ? E2("Se acabó por hoy", "Out for today") : hoy }, { k: E2("PAPELES", "PAPERS"), v: p.sinid ? E2("No piden", "Not asked") : E2("Una ID de cualquier país", "Any country ID") }, { k: E2("COSTO", "COST"), v: E2("Gratis", "Free") }]
-    : k === "consejo" || k === "oracion" ? [{ k: E2("HOY", "TODAY"), v: p.h24 ? E2("24 horas", "24 hours") : hoy }, { k: E2("COSTO", "COST"), v: E2("Gratis", "Free") }, { k: E2("IDIOMA", "LANGUAGE"), v: idi }]
+      p.repatria ? { k: E2("REPATRIACIÓN", "REPATRIATION"), v: E2(`RD en ${p.rep} días`, `DR in ${p.rep} days`) } : { k: E2("LO QUE VA APARTE", "ANYTHING EXTRA"), v: E2("Se dice antes de firmar", "Stated before you sign") }]
+    : k === "ayuda" ? [{ k: E2("HOY", "TODAY"), v: ayudaHoyTexto(p, es, p.ahora).v }, { k: E2("PAPELES", "PAPERS"), v: papelesFe(p, es) }, { k: E2("COSTO", "COST"), v: E2("Gratis", "Free") }]
+    : k === "consejo" || k === "oracion" ? [{ k: E2("HOY", "TODAY"), v: p.h24 ? E2("24 horas", "24 hours") : hoy }, { k: E2("COSTO", "COST"), v: costoFe(p, es).v }, { k: E2("IDIOMA", "LANGUAGE"), v: idi }]
     : k === "tienda" ? [{ k: E2("HOY", "TODAY"), v: hoy }, { k: E2("PRECIO", "PRICE"), v: E2("El de la caja", "The register price") }, { k: E2("IDIOMA", "LANGUAGE"), v: idi }]
-    : [{ k: tipoQue(k, es), v: nx || E2("Pregunta en la oficina", "Ask at the office") }, { k: E2("IDIOMA", "LANGUAGE"), v: idi }, { k: E2("AYUDA GRATIS", "FREE HELP"), v: ayudaFe(p, es) || E2("Pregunta en la oficina", "Ask at the office") }];
+    : [{ k: tipoQue(k, es), v: nx || E2("Pregúntales", "Ask them") }, { k: E2("IDIOMA", "LANGUAGE"), v: idi }, { k: E2("AYUDA GRATIS", "FREE HELP"), v: ayudaFe(p, es) || E2("Pregúntales", "Ask them") }];
   const cita = p.servicios.some((x) => x.dur);
-  const sub = !p.pro ? "" : k === "oracion" ? E2("Llama o escribe a cualquier hora; contesta una persona. ", "Call or text any time; a person answers. ")
-    : k === "ayuda" && cita ? E2("Pasa en el horario; lo que dice «con cita» se pide a la oficina. ", "Stop by during hours; anything marked «by appointment» is requested from the office. ")
-    : k === "fun" ? (p.h24 ? E2("Te atienden a cualquier hora y te explican cada paso. ", "They answer at any hour and explain each step. ") : E2("Te explican cada paso; fuera de horario deja un mensaje. ", "They explain each step; after hours leave a message. "))
-    : k === "ayuda" ? E2("Ve directo en el horario: no hay que inscribirse ni pedir cita. ", "Walk in during hours: no signup or appointment needed. ")
-    : k === "consejo" ? E2("Pide tu cita por teléfono. ", "Ask for your appointment by phone. ") : k === "tienda" ? "" : E2("Ven cuando quieras: no hay que inscribirse para el servicio. ", "Come whenever you like: no signup needed for the service. ");
+  const sub = !p.pro ? "" : k === "oracion" ? (p.h24 ? E2("Puedes llamar a cualquier hora. ", "You can call any time. ") : "")
+    : k === "ayuda" ? (cita ? E2("Lo que dice «con cita» se pide a la oficina. ", "Anything marked «by appointment» is requested from the office. ") : "")
+    : k === "fun" ? (p.h24 ? E2("Te atienden a cualquier hora. ", "They answer at any hour. ") : "")
+    : k === "consejo" || k === "tienda" ? "" : E2("Para ir al servicio no hay que inscribirse. ", "No signup needed to go to the service. ");
   return { cols, sub: `${sub}${b(p.linea)}`, h24: p.h24 };
 }
 /* El donativo nunca se cobra: toda fila de donativo lo dice con estas palabras (guardián ayudaGratisIglesia). */

@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { db, tx } from "./db";
 import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* 9t4 (21 nov) · Los cobros con la tarjeta guardada que To'Latino hace sin la persona delante: el plan del Hogar cada mes (lib/planes.ts), la renta al
    recoger, «un día más» y los días tarde (lib/rentas.ts), y la renovación sola de un patrocinio (lib/patrocinio.ts, lib/patrocinio-evento.ts). Una
@@ -21,7 +22,7 @@ import { pasarela } from "./pagos/pasarela";
    que contestó (lib/consulta-pasarela.ts › veredicto): salió → se cierra hecha por este mismo cierre (marcarHecho + lo del flujo, una vez); el banco dijo
    que no → rechazada (el flujo hace lo de un «no»); no está en Stripe (y se mandó con el dato y pasó el margen) → rechazada «nunca llegó» (nada salió:
    el siguiente cobro del objeto puede salir; el flujo no lo cuenta como rechazo); en curso, varios o sin respuesta → sigue en camino con su alerta. */
-export type TipoCobro = "plan" | "renta" | "patrocinio_negocio" | "patrocinio_evento";
+export type TipoCobro = "plan" | "renta" | "patrocinio_negocio" | "patrocinio_evento" | "mesa"; // mesa: la garantía de una reservación (C-11a, lib/mesa-garantia.ts)
 type Bi = { es: string; en: string };
 export type Intencion = {
   id: string; kind: TipoCobro; ref: string; para: string; op: string | null; negocio: string; ciudad: string | null; payer: string; monto: number; fee: number;
@@ -43,6 +44,7 @@ import { qAcceso } from "@/lib/acceso-db";
 const QUE: Record<TipoCobro, Bi> = {
   plan: { es: "el plan", en: "the plan" }, renta: { es: "la renta", en: "the rental" },
   patrocinio_negocio: { es: "la renovación del patrocinio", en: "the sponsorship renewal" }, patrocinio_evento: { es: "la renovación del patrocinio del evento", en: "the event sponsorship renewal" },
+  mesa: { es: "la garantía de una mesa", en: "a table guarantee" },
 };
 
 export type Anotar = {
@@ -216,6 +218,9 @@ export async function terminarCobro(a: Intencion, cerrar?: (c: PoolClient, r: { 
   if (a.st === "failed") return { ok: false, codigo: "ya_rechazado", msg: YA_RECHAZADO };
   // 9t5 · Pasadas HORAS_LLAVE nunca va a la pasarela con su llave: se cierra con lo que contestó la consulta (o sigue en camino con su alerta).
   if (a.vieja) return terminarVieja(a, cerrar);
+  // 23 dic (TAR-1) · La primera vez que sale, la tarjeta sigue guardada; si no, es un «no» como el del banco (la conducta de cada flujo). Va
+  // ANTES de anotar que se manda: si esta pregunta se cae, la intención no queda como mandada sin haber salido.
+  const viva = a.enviada ? { ok: true as const } : await tarjetaParaCobrar(a.payer, a.pm);
   // Se anota que se manda ANTES de la llamada (en su propia sentencia): si el proceso muere después, nadie la suelta como «nunca mandada». 9t5 · Con el dato
   // buscable (gateway_ref) en la MISMA sentencia, solo la primera vez: un reintento de una intención que salió sin él va sin él (la misma llave con otros
   // parámetros, Stripe la rechaza), y esa nunca se da por «no llegó».
@@ -230,7 +235,7 @@ export async function terminarCobro(a: Intencion, cerrar?: (c: PoolClient, r: { 
   const caida = { ok: false as const, codigo: "error", mensaje: EN_CAMINO };
   // 29 nov (0247) · La renovación sola de un patrocinio (cobro directo, sin destino) también ofrece verificar: con quien la paga y su base («-cobro»).
   const vk = o.verif?.kind ?? "renta";
-  const r: R = a.destino
+  const r: R = !viva.ok ? viva : a.destino
     ? await pasarela.cobrarFuera({ centavos: a.monto, comision: a.fee, destino: a.destino, pm: a.pm, cliente, idem: a.idem, meta,
         ...(o.verif && vk !== "patrocinio" ? { usuario: o.verif.usuario, verif: { kind: vk, op: o.verif.op!, base: o.verif.base, que: o.verif.que, minutos: o.verif.minutos } } : {}) }).catch(() => caida)
     : await pasarela.cobrarDirecto({ centavos: a.monto, pm: a.pm, cliente, idem: a.idem, meta,
@@ -578,6 +583,27 @@ export async function alertaSinAplicar(a: Intencion, detalle: Bi) {
     es: `Se cobró ${QUE[a.kind].es} (${money(a.monto)}) cuando ya no aplicaba: ${detalle.es} No se aplicó. Decide si se devuelve.`,
     en: `${QUE[a.kind].en[0]!.toUpperCase()}${QUE[a.kind].en.slice(1)} was charged (${money(a.monto)}) when it no longer applied: ${detalle.en} It was not applied. Decide whether to refund it.` } }).catch(() => undefined);
 }
+/* 23 dic (plan cta2) · Lo que Stripe cobró con la verificación de quien ya no manda en el negocio: no se aplica y se devuelve solo. Primero la devolución anotada (una por
+   cobro), después la intención y la verificación cerradas, y al final la pasarela: cortado donde sea, la siguiente vuelta llega a lo mismo. El equipo de dinero lo sabe. */
+export async function devolverSinAplicar(a: Intencion, pi: string): Promise<void> {
+  const RS = await import("./revision-pasarela");
+  const dev = await tx((c) => RS.anotarDevolucionSinAplicar(c, { t: "offsession_charges", id: a.id, pi, monto: a.monto, negocio: a.negocio, ciudad: a.ciudad ?? null }));
+  await rechazarSinCobro(a.id, "devuelto");
+  await cerrarVerif(pi, true);
+  await (await import("./dinero-alertas")).alertar("offsession_unapplied", a.idem, { monto: a.monto, negocio: a.negocio, ciudad: a.ciudad, detalle: {
+    es: `Se cobró ${QUE[a.kind].es} (${money(a.monto)}, ${pi}) a quien pagaba antes de cambiar el dueño: no se aplicó y su devolución sale sola. Mira en Stripe que haya salido.`,
+    en: `${QUE[a.kind].en[0]!.toUpperCase()}${QUE[a.kind].en.slice(1)} was charged (${money(a.monto)}, ${pi}) to whoever paid before the owner changed: it was not applied and its refund goes out by itself. Check in Stripe that it went out.` } }).catch(() => undefined);
+  if (dev) await RS.ejecutarDevolucionSobra(dev);
+}
+/* 23 dic (plan cta2) · La renovación que ya salió hacia Stripe y es de quien ya no puede pagar: no se vuelve a mandar; se pregunta (consulta-pasarela › preguntarDelAnterior) y, si
+   se cobró, se devuelve; si no, queda fallida; sin respuesta, false: sigue en camino hasta la siguiente vuelta. Nunca se aplica. */
+export async function cerrarDelAnterior(a: Intencion): Promise<"devuelta" | "sin_cobro" | false> {
+  const q = await (await import("./consulta-pasarela")).preguntarDelAnterior("offsession_charges", a);
+  if (q.e === "calla") { if (a.vieja) await alertaVieja(a); return false; }
+  if (q.e === "hecho") { await devolverSinAplicar(a, q.pi); return "devuelta"; }
+  await rechazarSinCobro(a.id, q.motivo);
+  return "sin_cobro";
+}
 /* 29 nov (LAUNCH 9q, revisión de 0243 (3)) · Con una verificación del banco viva no hay alerta: quien paga todavía puede confirmarla (no es «Stripe no
    contesta»); al vencer, su flujo la cierra y, si algo queda en camino, la consulta vuelve a mirarla y alerta entonces. */
 async function alertaVieja(a: Intencion) {
@@ -597,7 +623,7 @@ export async function barrerCobrosFuera(): Promise<number> {
   const uno = async (x: { id: string; kind: TipoCobro }) => {
     const a = await intencion(x.id);
     if (!a || a.st !== "pending") return;
-    if (await termina(a, true)) n++;
+    if (await terminarIntencion(a, true)) n++;
   };
   // 29 nov (LAUNCH 9q, revisión de 0243 (1)) · Primero lo de verdad (Stripe no contestó, el proceso se cortó, la verificación con quien paga delante o ya
   // vencida): las que esperan a quien no está con su verificación viva (ESPERA_LARGA_SQL) no entran aquí, ni ocupan las tandas de las demás.
@@ -686,9 +712,10 @@ export async function barrerCobrosFuera(): Promise<number> {
 }
 /* Pasos 2 y 3 de una intención, por el flujo que la anotó (también con lo que contestó la consulta). true = quedó hecha. 9t9 · El barrido (lanzar) deja que
    el error llegue a su ayudante (la tarea sale fallida); la consulta lo anota y sigue, como siempre. */
-async function termina(a: Intencion, lanzar = false): Promise<boolean> {
+async function terminarIntencion(a: Intencion, lanzar = false): Promise<boolean> {
   const f = async (): Promise<boolean> => a.kind === "plan" ? (await import("./planes")).terminarCobroPlan(a)
     : a.kind === "renta" ? (await (await import("./rentas")).terminarCobroRenta(a, true)).ok
+    : a.kind === "mesa" ? (await import("./mesa-garantia")).terminarCobroMesa(a)
     : (await import("./patrocinio")).terminarRenovacionSuelta(a);
   if (lanzar) return f();
   return f().catch((e) => { console.error("[cobro-fuera]", a.kind, a.id, e instanceof Error ? e.message : e); return false; });
@@ -708,7 +735,7 @@ export async function resolverCobroFuera(id: string, o: import("./consulta-pasar
     if (a.kind === "patrocinio_negocio") await (await import("./patrocinio")).renovacionConsultada(a.ref).catch(() => undefined);
     if (a.kind === "patrocinio_evento") await (await import("./patrocinio-evento")).renovacionConsultadaEvt(a.ref).catch(() => undefined);
     const b = await intencion(id);
-    if (b?.st === "pending") await termina(b);
+    if (b?.st === "pending") await terminarIntencion(b);
   }
   const b = await intencion(id);
   const quedo: Quedo = b?.st === "done" ? "hecha" : b?.st === "failed" ? (b.err === "nunca_llego" ? "no_llego" : b.err === "devuelto" ? "devuelto" : "fallida") : "sigue";

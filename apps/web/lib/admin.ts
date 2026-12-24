@@ -1,11 +1,12 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
 import { codigoDeArranqueValido } from "./arranque";
 import { ipCliente, yo, type Yo } from "./cuenta";
 import { db, tx } from "./db";
 import { estadoDosPasos, type Dos } from "./equipo/dos-pasos";
+import { entrarYVolver, RUTA_ADMIN, SESION_TERMINO } from "./sesion-termino";
 
 /* Super Admin: quién es del equipo, qué puede hacer y el rastro de cada acción.
    Regla: el permiso se revisa SIEMPRE aquí (servidor). La pantalla solo esconde lo que no puedes. */
@@ -15,15 +16,15 @@ export type Accion = "ver" | "editar" | "aprobar" | "retirar" | "exportar" | "en
    Casi 270 consultas filtran con `s.cities`, así que el selector filtra todas las secciones a la vez sin tocar ninguna. Una ciudad elegida NUNCA da más
    alcance que el rol: debe estar entre las del rol. `ciudadesRol` son las del rol (vacío = todas) y `ciudadVista` la elegida (null = «Todas»).
    Lo que se exige de «alguien con todas las ciudades» (`!s.cities.length`) se vuelve más estricto mientras hay una elegida, nunca menos. */
-export type Staff = Yo & { role: string; roleName: string; cities: string[]; ciudadesRol: string[]; ciudadVista: string | null; puede: (s: string, a: Accion) => boolean; colas: string[] };
+export type Staff = Yo & { role: string; roleName: string; roleNameEn?: string; cities: string[]; ciudadesRol: string[]; ciudadVista: string | null; puede: (s: string, a: Accion) => boolean; colas: string[] };
 export const COOKIE_CIUDAD = "tl_adm_ciudad";
 
 
 /* La fila del equipo de una persona (rol, ciudades y permisos), SIN mirar el segundo factor. Solo la usan staff() y la pantalla de los dos pasos. */
 async function filaEquipo(u: Yo): Promise<Staff | null> {
   // 9n · Las colas que ve su rol (queue_roles, editable por un Admin en Colas).
-  const r = await db().query<{ role: string; role_name: string; cities: string[]; perms: string[] | null; colas: string[] }>(
-    `select m.role, r.name->>'es' as role_name, m.cities,
+  const r = await db().query<{ role: string; role_name: string; role_name_en: string | null; cities: string[]; perms: string[] | null; colas: string[] }>(
+    `select m.role, r.name->>'es' as role_name, r.name->>'en' as role_name_en, m.cities,
             array_agg(p.section || ':' || p.action) filter (where p.allowed) as perms,
             array(select q.queue from queue_roles q where q.role = m.role and q.allowed) as colas
        from staff_members m join staff_roles r on r.key = m.role
@@ -41,14 +42,22 @@ async function filaEquipo(u: Yo): Promise<Staff | null> {
     const c = (await cookies()).get(COOKIE_CIUDAD)?.value ?? "";
     if (/^[a-z0-9-]{2,24}$/.test(c) && (!rol.length || rol.includes(c)) && (await db().query("select 1 from cities where id = $1", [c])).rowCount) vista = c;
   } catch { /* sin petición (barrido, prueba): sin ciudad elegida */ }
-  return { ...u, role: m.role, roleName: m.role_name, cities: vista ? [vista] : rol, ciudadesRol: rol, ciudadVista: vista, puede: (s, a) => set.has(`${s}:${a}`), colas: m.colas ?? [] };
+  return { ...u, role: m.role, roleName: m.role_name, roleNameEn: m.role_name_en ?? m.role_name, cities: vista ? [vista] : rol, ciudadesRol: rol, ciudadVista: vista, puede: (s, a) => set.has(`${s}:${a}`), colas: m.colas ?? [] };
 
 }
 
+/* ADM-11 · La sesión del equipo venció a media acción, con una pantalla de /admin abierta. Ni se cambia de pantalla (se perdía lo escrito) ni se dice «tu rol no puede»
+   (no es verdad): falla con su marca, antes de tocar nada, y conRed (lib/con-red.ts) lo dice. Fuera de /admin, al abrir una página y en los dos pasos, sigue como siempre. */
+async function cortarAccion(u: Yo | null): Promise<void> {
+  const h = await headers(), ruta = h.get(RUTA_ADMIN);
+  if (!h.has("next-action") || !ruta || /^\/admin\/dos-pasos(\W|$)/.test(ruta)) return;
+  if (!u || ((await estadoDosPasos(u)).estado !== "ok" && (await filaEquipo(u)))) throw Object.assign(new Error("La sesión del equipo terminó"), { digest: SESION_TERMINO });
+}
 /* 9j · Del equipo Y con el segundo factor dado en ESTA sesión (lib/equipo/dos-pasos.ts): sin eso, null (ninguna pantalla, acción ni ruta del
    Super Admin abre; guardián equipoConDosPasos). */
 export async function staff(): Promise<Staff | null> {
   const u = await yo();
+  await cortarAccion(u);
   if (!u) return null;
   const s = await filaEquipo(u);
   if (!s) return null;
@@ -68,7 +77,8 @@ export async function miembroEquipo(): Promise<{ staff: Staff; dos: Dos } | null
 /* Sin cuenta → a entrar. Sin permiso → al inicio del admin con aviso (nunca un error en pantalla). */
 export async function requerir(seccion: string, accion: Accion = "ver"): Promise<Staff> {
   const m = await miembroEquipo();
-  if (!m) redirect("/entrar");
+  if (!m || m.dos.estado !== "ok") await cortarAccion(await yo());
+  if (!m) redirect(entrarYVolver((await headers()).get(RUTA_ADMIN)));
   // 9j · Del equipo pero sin el segundo factor de esta sesión: a la pantalla de los dos pasos (nunca a la sección).
   if (m.dos.estado !== "ok") redirect("/admin/dos-pasos");
   const s = m.staff;

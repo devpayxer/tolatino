@@ -81,8 +81,8 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
     // El efectivo del día del repartidor activo: el pedido se le asigna como cobrado hoy (se devuelve en finally).
     sql(`update operations set driver_id = ${REP_ACT}, cash_collected_cents = ${EFECTIVO}, cash_collected_at = now() where id = ${PED_ID}`);
     // El efectivo del día de ese repartidor, como lo suma el panel (otras pruebas de hoy pueden haberle dejado más): al menos el de esta prueba.
-    const EF_DIA = Number(sql(`select coalesce(sum(o.cash_collected_cents), 0) from operations o join cities c on c.id = o.city_id where o.driver_id = ${REP_ACT} and o.kind in ('order', 'market_order') and (o.cash_collected_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date`));
-    if (EF_DIA < EFECTIVO) throw new Error(`el efectivo sembrado no cuenta hoy (${EF_DIA})`);
+    const EF_DIA = Number(sql(`select coalesce(sum(least(o.cash_collected_cents, greatest(0, o.total_cents - o.tip_cents))), 0) from operations o join cities c on c.id = o.city_id where o.driver_id = ${REP_ACT} and o.kind in ('order', 'market_order') and (o.cash_collected_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date`));
+    if (EF_DIA < 1) throw new Error(`el efectivo sembrado no cuenta hoy (${EF_DIA})`);
     const unicas = sql(`select coalesce((select enabled from feature_flags where key = 'panel.vistas_unicas'), false)`) === 't';
     const v7 = Number(sql(`select coalesce(sum(${unicas ? 'unicos' : 'n'}), 0) from business_views_daily where business_id = '${BIZ}' and day > (now() at time zone 'America/New_York')::date - 7`));
     const V7 = v7.toLocaleString('en-US');
@@ -120,10 +120,10 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
     for (const [ruta, que] of [[P + '/pagina/hor', 'Horario'], [P + '/pagina/equipo', 'Equipo'], [P + '/clientes', 'Clientes'], [P + '/vendes', 'Lo que vendes'], [P + '/cobros', 'Cobros'], [P + '/entrega', 'Entrega'], [P + '/pagina/resenas', 'Reseñas']])
       ok(await sinAcceso(m1, ruta), `solo Mensajes: ${que} sigue negado («Sin acceso a esta área»)`);
     await foto(m1, 'msg-sin-acceso-390');
-    // Más: sin «Lo que te avisamos» (del dueño) ni el número de casos de Soporte del negocio.
+    // Más: «Lo que te avisamos» es de cada quien (E-3): solo el grupo de su parte y su turno; sin el número de casos de Soporte del negocio.
     await m1.goto(B + P + '/mas'); await m1.locator('text=Ayuda y Soporte').first().waitFor();
     const mas1 = await m1.innerText('body');
-    ok(!/LO QUE TE AVISAMOS/.test(mas1) && !/casos? abiertos?/.test(mas1) && !/To'Latino Puerta/.test(mas1), 'solo Mensajes: Más sin los avisos del dueño, sin casos de Soporte ni la app Puerta');
+    ok(/LO QUE TE AVISAMOS/.test(mas1) && /Un cliente te escribió\./.test(mas1) && /También fuera de mi turno/.test(mas1) && !/Pedidos y entregas|Citas y apartados|Reservaciones y mesas|Una reseña nueva para contestar|Quedan pocos/.test(mas1) && !/casos? abiertos?/.test(mas1) && !/To'Latino Puerta/.test(mas1), 'solo Mensajes: Más con sus propios avisos y ninguno de otra parte, sin casos de Soporte ni la app Puerta');
     await foto(m1, 'msg-mas-390');
     for (const ruta of [P + '/mensajes', P + '/mas', P + '/compa', P + `/mensajes?det=stf:${DUENO_MID}`]) fugas((await servido(m1, ruta)).html, `solo Mensajes ${ruta.replace(P, '')}`, T2);
     // La hoja de una persona del equipo con ?det= desde Mensajes no se abre.

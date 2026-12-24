@@ -63,11 +63,11 @@
     'NEG-FOOD': {
       top: ['Dominicana', 'Comida casera', 'Panadería', 'Repostería y pasteles', 'Camión de comida', 'Catering y banquetes', 'Pollo frito y alitas', 'Mexicana'],
       own: { k: ['CÓMO VENDES', 'HOW YOU SELL'], t: ['¿Cómo te compran?', 'How do people buy from you?'], s: ['Marca todo lo que haces. Con esto se encienden tus pedidos y tus mesas.', 'Pick everything you do. This turns on your orders and tables.'], qs: [
-        { k: 'how', type: 'chips', t: ['ELIGE UNA O VARIAS', 'PICK ONE OR MORE'], def: [], min: 1, opts: [C('aqui', 'Comer aquí', 'Dine in'), C('llevar', 'Para llevar · pickup', 'Takeout · pickup'), C('delivery', 'Delivery propio', 'Own delivery'), C('catering', 'Catering y eventos', 'Catering and events')] },
+        { k: 'how', type: 'chips', t: ['ELIGE UNA O VARIAS', 'PICK ONE OR MORE'], def: [], min: 1, opts: [C('aqui', 'Comer aquí', 'Dine in'), C('llevar', 'Para llevar · recoger', 'Takeout · pickup'), C('delivery', 'Delivery propio', 'Own delivery'), C('catering', 'Catering y eventos', 'Catering and events')] },
         { k: 'rsv', type: 'yn', t: ['Aceptar reservaciones', 'Take reservations'], s: ['Te piden mesa en la app y tú confirmas.', 'People request a table and you confirm.'], def: false, if: o => has(o.how, 'aqui') },
         { k: 'fee', type: 'one', t: ['COSTO DEL DELIVERY', 'DELIVERY FEE'], def: null, opts: ENVIO, if: o => has(o.how, 'delivery') },
         { k: 'efe', type: 'yn', t: ['Te pagan en efectivo al entregar', 'Cash on delivery'], s: ['Si no, la entrega se enciende cuando conectes tu cuenta y cobres con tarjeta.', 'If not, delivery turns on once you connect your account and take cards.'], def: false, if: o => has(o.how, 'delivery') }] },
-      sell: { t: ['Tu menú', 'Your menu'], who: ['los restaurantes', 'restaurants'], photo: ['Tómale foto a tu menú', 'Snap your menu'] },
+      sell: { t: ['Tu menú', 'Your menu'], who: ['los restaurantes', 'restaurants'] },
       pick: s => any(s, /Panader|Reposter|pasteles|Postres|Heladería/) ? 'pan' : any(s, /Mexicana|Tacos|Tamales|Salvadoreña|Guatemalteca|Hondureña|Pupusas/) ? 'mex' : 'dom',
       lists: {
         dom: [P('La bandera · arroz, habichuelas y carne', 'La bandera · rice, beans and meat', 'fijo', 11, 14, 12, 1, { m: PL }), P('Pernil con arroz y habichuelas', 'Roast pork with rice and beans', 'fijo', 12, 15, 13, 1, { m: PL }), P('Pollo guisado con arroz', 'Stewed chicken with rice', 'fijo', 11, 13, 12, 1, { m: PL }), P('Mangú con los tres golpes', 'Mangú with the three hits', 'fijo', 10, 13, 11, 1, { m: PL }), P('Sancocho', 'Sancocho', 'fijo', 12, 16, 14, 1, { m: PL }), P('Chicharrón de cerdo', 'Pork chicharrón', 'lb', 12, 16, 14, 0), P('Tostones', 'Tostones', 'fijo', 4, 6, 5, 1, { m: SIDE }), P('Pastelitos (3)', 'Pastelitos (3)', 'fijo', 5, 7, 6, 0), P('Morir soñando', 'Morir soñando', 'fijo', 4, 6, 5, 0, { m: DRK }), P('Bandeja para 20 personas', 'Tray for 20 people', 'desde', 120, 200, 150, 0, { g: 'catering' })],
@@ -76,14 +76,15 @@
       ops: [O('local', 'store', 'Tengo local', 'I have a place', 'La gente viene a comer o a recoger.', 'People come to eat or pick up.'), L_HOME('Cocino en mi casa', 'I cook at home', 'Tu dirección exacta solo la ve quien hace un pedido.', 'Only people who order see your exact address.'), O('truck', 'truck', 'Camión o carrito', 'Food truck or cart', 'Dices dónde te pones.', 'You say where you park.')],
       hours: W7(() => H(1, 11, 21)),
       map: o => { const h = o.how || []; return { mods: { menu: 1, pedidos: has(h, 'llevar') || has(h, 'delivery') ? 1 : 0, rsv: has(h, 'aqui') && o.rsv ? 1 : 0, cot: has(h, 'catering') ? 1 : 0 }, amen: [has(h, 'aqui') && 'Mesas adentro', has(h, 'llevar') && 'Para llevar', has(h, 'catering') && 'Catering'], tags: [has(h, 'llevar') && 'pickup', has(h, 'delivery') && 'delivery', has(h, 'catering') && 'catering'], cx: { dlvFee: has(h, 'delivery') ? +o.fee || 0 : null } }; },
-      sum: (o, es) => (o.how || []).map(v => ({ aqui: es ? 'AQUÍ' : 'DINE IN', llevar: 'PICKUP', delivery: 'DELIVERY', catering: 'CATERING' })[v]).join(' · ')
+      sum: (o, es) => (o.how || []).map(v => ({ aqui: es ? 'AQUÍ' : 'DINE IN', llevar: es ? 'RECOGER' : 'PICKUP', delivery: 'DELIVERY', catering: 'CATERING' })[v]).join(' · ')
     },
     'NEG-HOGAR': {
       top: ['Multiservicios', 'Plomería', 'Electricista', 'Aire acondicionado y calefacción', 'Pintura interior', 'Limpieza de casas', 'Remodelación completa', 'Corte de césped'],
       own: { k: ['TU ZONA', 'YOUR AREA'], t: ['¿Hasta dónde vas?', 'How far do you go?'], s: ['Sales en las búsquedas de esa zona alrededor de Hazleton.', 'You show up in searches within that area around Hazleton.'], qs: [
         { k: 'zone', type: 'one', t: ['MILLAS DESDE HAZLETON', 'MILES FROM HAZLETON'], def: 10, opts: ZONE, towns: 1 },
         { k: 'h24', type: 'yn', t: ['Emergencias 24 horas', '24-hour emergencies'], s: ['Sales en «Abierto ahora» a cualquier hora.', 'You show in “Open now” at any hour.'], def: false },
-        { k: 'has', type: 'chips', t: ['LO QUE TIENES', 'WHAT YOU HAVE'], def: [], opts: [C('Con licencia', 'Con licencia', 'Licensed'), C('Con seguro', 'Con seguro', 'Insured'), C('Presupuesto gratis', 'Presupuesto gratis', 'Free estimate')] }] },
+        { k: 'has', type: 'chips', t: ['LO QUE TIENES', 'WHAT YOU HAVE'], def: [], opts: [C('seguro', 'Seguro de responsabilidad civil', 'General liability insurance'), C('Presupuesto gratis', 'Presupuesto gratis', 'Free estimate')] },
+        { k: 'gar', type: 'one', t: ['GARANTÍA DE TU MANO DE OBRA', 'YOUR LABOR WARRANTY'], def: null, opts: [C(0, 'Sin garantía', 'No warranty'), C(1, '1 mes', '1 month'), C(3, '3 meses', '3 months'), C(6, '6 meses', '6 months'), C(12, '1 año', '1 year'), C(24, '2 años', '2 years')] }] },
       sell: { t: ['Tus servicios', 'Your services'], who: ['los negocios del hogar', 'home pros'] },
       pick: s => any(s, /Limpieza|Lavado a presión|Alfombra/) ? 'limp' : any(s, /césped|Jardinería|Poda|nieve|Riego/) ? 'jard' : 'def',
       lists: {
@@ -92,7 +93,7 @@
         jard: [P('Corte de césped', 'Lawn mowing', 'desde', 35, 60, 45, 1, { m: ['POR VISITA', 'PER VISIT'] }), P('Corte y orilla cada semana', 'Weekly mow and edge', 'mes', 140, 220, 160, 1), P('Limpieza de hojas', 'Leaf cleanup', 'desde', 120, 250, 150, 1), P('Poda de arbustos', 'Hedge trimming', 'desde', 80, 150, 100, 1), P('Remoción de nieve · entrada', 'Snow removal · driveway', 'desde', 40, 75, 50, 1), P('Mulch y canteros', 'Mulch and flower beds', 'desde', 150, 300, 200, 0)] },
       ops: [O('casa', 'car', 'Voy a domicilio', 'I go to them', 'Trabajo en la casa del cliente.', 'I work at the client’s home.'), O('ambos', 'pin', 'Tengo local y también voy', 'I have a place and also go out', '', ''), O('local', 'store', 'Tengo tienda o taller', 'I have a store or workshop', 'La gente viene a mí.', 'People come to me.')], opDef: 'casa', zoneFrom: 'zone',
       hours: W7(i => i < 5 ? H(1, 8, 17) : i === 5 ? H(1, 8, 12) : H(0)),
-      map: o => ({ zone: o.zone || 10, amen: (o.has || []).concat(o.h24 ? ['Emergencia 24/7'] : []), tags: o.h24 ? ['h24'] : [], tool: { zone: o.zone || 10, h24: !!o.h24 }, cx: { h24: o.h24 ? 1 : 0 }, mods: { svc: 1, cot: 1, citas: 1 } }),
+      map: o => ({ zone: o.zone || 10, amen: (o.has || []).filter(x => x === 'Presupuesto gratis').concat(o.h24 ? ['Emergencia 24/7'] : []), tags: o.h24 ? ['h24'] : [], tool: { zone: o.zone || 10, h24: !!o.h24 }, cx: { h24: o.h24 ? 1 : 0, seguro: has(o.has, 'seguro') ? 1 : 0, garantia: typeof o.gar === 'number' ? o.gar : null }, mods: { svc: 1, cot: 1, citas: 1 } }),
       sum: (o, es) => (o.zone || 10) + (es ? ' MILLAS' : ' MILES') + (o.h24 ? ' · 24 H' : '')
     },
     'NEG-NOCHE': {
@@ -113,7 +114,7 @@
     'NEG-MERC': {
       top: ['corner store', 'Supermercado latino', 'Carnicería', 'Frutas y verduras', 'Productos dominicanos', 'Tienda de conveniencia', 'Pescadería', 'Mayorista'],
       own: { k: ['CÓMO VENDES', 'HOW YOU SELL'], t: ['¿Cómo te compran?', 'How do people buy from you?'], s: ['Con esto se encienden los pedidos en línea.', 'This turns on online orders.'], qs: [
-        { k: 'how', type: 'chips', t: ['ADEMÁS DE LA TIENDA', 'BESIDES THE STORE'], def: [], opts: [C('pickup', 'Pickup: lo preparo y lo recogen', 'Pickup: I pack it, they pick it up'), C('envio', 'Entrega a domicilio', 'Home delivery')] },
+        { k: 'how', type: 'chips', t: ['ADEMÁS DE LA TIENDA', 'BESIDES THE STORE'], def: [], opts: [C('pickup', 'Para recoger: lo preparo y lo recogen', 'Pickup: I pack it, they pick it up'), C('envio', 'Entrega a domicilio', 'Home delivery')] },
         { k: 'fee', type: 'one', t: ['COSTO DE LA ENTREGA', 'DELIVERY FEE'], def: null, opts: ENVIO, if: o => has(o.how, 'envio') },
         { k: 'efe', type: 'yn', t: ['Te pagan en efectivo al entregar', 'Cash on delivery'], s: ['Si no, la entrega se enciende cuando conectes tu cuenta y cobres con tarjeta.', 'If not, delivery turns on once you connect your account and take cards.'], def: false, if: o => has(o.how, 'envio') },
         { k: 'min', type: 'money', t: ['Pedido mínimo', 'Order minimum'], s: ['0 = sin mínimo', '0 = no minimum'], min: 0, max: 100, step: 5, def: null, if: o => (o.how || []).length > 0 },
@@ -124,7 +125,7 @@
       lists: { def: [P('Plátanos verdes (3)', 'Green plantains (3)', 'u', 1.99, 2.99, 2.49, 1), P('Queso de freír Tropical', 'Tropical frying cheese', 'u', 5.99, 7.99, 6.99, 1), P('Salami Induveca', 'Induveca salami', 'u', 4.99, 6.99, 5.99, 1), P('Pernil', 'Pork shoulder', 'lb', 2.49, 3.49, 2.99, 1, { bind: 'lb' }), P('Pollo entero', 'Whole chicken', 'lb', 1.49, 2.29, 1.79, 1, { bind: 'lb' }), P('Arroz · 5 lb', 'Rice · 5 lb', 'u', 5.99, 8.99, 6.99, 1), P('Habichuelas rojas · lata', 'Red beans · can', 'u', 1.29, 1.79, 1.49, 1), P('Yuca', 'Cassava', 'lb', 1.49, 2.29, 1.79, 0, { bind: 'lb' }), P('Malta Morena (6)', 'Malta Morena (6)', 'u', 6.99, 8.99, 7.99, 0)] },
       ops: null, hours: W7(() => H(1, 7, 21)),
       map: (o, d) => { const h = o.how || []; return { mods: { shop: 1, pedidos: h.length ? 1 : 0 }, amen: [o.ebt && 'EBT / SNAP', has(h, 'envio') && 'Entrega a domicilio', any(d.subs, /Carnicería/) && 'Carnicería'], tags: [has(h, 'pickup') && 'pickup', has(h, 'envio') && 'envio', o.ebt && 'ebt'], cx: { mopts: { envio: has(h, 'envio') ? +o.fee || 0 : null, min: h.length ? +o.min || 0 : 0 } }, tool: { pk: has(h, 'pickup'), env: has(h, 'envio'), fee: +o.fee || 0, min: +o.min || 0, ebt: !!o.ebt, lb: !!o.lb } }; },
-      sum: (o, es) => [(o.how || []).includes('pickup') && 'PICKUP', (o.how || []).includes('envio') && (es ? 'ENTREGA' : 'DELIVERY'), o.ebt && 'EBT'].filter(Boolean).join(' · ') || (es ? 'SOLO EN LA TIENDA' : 'IN STORE ONLY')
+      sum: (o, es) => [(o.how || []).includes('pickup') && (es ? 'RECOGER' : 'PICKUP'), (o.how || []).includes('envio') && (es ? 'ENTREGA' : 'DELIVERY'), o.ebt && 'EBT'].filter(Boolean).join(' · ') || (es ? 'SOLO EN LA TIENDA' : 'IN STORE ONLY')
     },
     'NEG-FIESTA': {
       top: ['Salón de fiestas', 'Renta de mesas y sillas', 'Brincolines e inflables', 'Decoración con globos', 'DJ', 'Fotógrafo', 'Organizador de quinceañeras', 'Mesa de dulces'],
@@ -196,7 +197,7 @@
         joy: [P('Cadena de oro 14k', '14k gold chain', 'desde', 250, 800, 350, 1), P('Aretes de plata', 'Silver earrings', 'u', 25, 60, 35, 1), P('Anillo de compromiso', 'Engagement ring', 'desde', 500, 2000, 800, 0), P('Grabado', 'Engraving', 'fijo', 10, 25, 15, 1), P('Batería de reloj', 'Watch battery', 'fijo', 10, 20, 12, 1), P('Arreglo de cadena', 'Chain repair', 'desde', 15, 40, 20, 1)] },
       ops: [O('local', 'store', 'Tengo tienda', 'I have a store', 'La gente viene a comprar.', 'People come to shop.'), L_HOME('Vendo desde mi casa', 'I sell from home', 'Recogen con cita; tu dirección no se publica.', 'Pickup by appointment; your address isn’t published.'), O('casa', 'truck', 'Vendo en línea y entrego', 'I sell online and deliver', 'Sin tienda: llevas los pedidos.', 'No store: you deliver orders.')],
       hours: W7(i => i < 6 ? H(1, 10, 19) : H(1, 11, 17)),
-      map: o => ({ mods: { shop: 1, pedidos: o.hold || o.env ? 1 : 0 }, amen: [o.hold && 'Apartado', o.hold && 'Pickup en tienda', o.env && 'Envío'], tags: [], tool: { hold: o.hold ? 48 : 0, env: !!o.env, dev: o.dev } }),
+      map: o => ({ mods: { shop: 1, pedidos: o.hold || o.env ? 1 : 0 }, amen: [o.hold && 'Apartado', o.hold && 'Recoger en tienda', o.env && 'Envío'], tags: [], tool: { hold: o.hold ? 48 : 0, env: !!o.env, dev: o.dev } }),
       sum: (o, es) => [o.hold && (es ? 'APARTA 48 H' : '48 H HOLDS'), o.env && (es ? 'ENVÍOS' : 'SHIPPING')].filter(Boolean).join(' · ') || (es ? 'EN LA TIENDA' : 'IN STORE')
     },
     'NEG-TRANS': {

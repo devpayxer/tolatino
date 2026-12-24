@@ -11,11 +11,13 @@ import { useEffect, useState, type ComponentType, type MouseEvent, type ReactNod
 import type { MercPublico, ProdMerc } from "@/lib/merc-publico";
 import { elegirOpciones, type GrupoMerc, type MercLineaIn } from "@/lib/merc-opciones";
 import { notaLinea, NOTA_LINEA_MAX } from "@/lib/nota-linea";
+import { verAviso } from "@/lib/ver-aviso";
 import { masOpcion } from "@/lib/merc-texto";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { PrecioAntes } from "./PrecioAntes";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { CorazonGuardar, useGuardados } from "./Corazon";
+import { MayCatalogo, MayCondiciones, useMay } from "./Mayoreo";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "OptionGroup";
@@ -55,6 +57,7 @@ export function useMerc(mp: MercPublico | null, es: boolean, sesion = false) {
   const [cart, setCart] = useState<CarritoMerc | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   useEffect(() => { setCart(leerCarritoMerc()); }, []);
+  const may = useMay(mp?.may, es); // P-3 · lo que se vende por caja, con su carrito aparte
   if (!mp) return null;
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), h = mp.h, ord = mp.ord;
   const mio = cart && cart.biz === mp.negocio.id ? cart : null;
@@ -70,9 +73,10 @@ export function useMerc(mp: MercPublico | null, es: boolean, sesion = false) {
   const notes: [string, string][] = [["scale", `${linea}${h.pesa ? E2(" Aquí la balanza está de frente al cliente.", " Here the scale faces the customer.") : ""}`]];
   if (ord) notes.push(["dollar", E2("En pedidos por libra se retiene el estimado + 10 % y se cobra lo que pesó, con la foto de la balanza. Lo que sobra se libera.", "For by-the-pound orders the estimate + 10% is held and you pay what it weighed, with the scale photo. The rest is released.")]);
   if (ord) notes.push(["phone", E2("Si algo no hay, te preguntan antes de cambiarlo. Sin tu OK no se sustituye.", "If something is out, they ask before swapping. Nothing is swapped without your OK.")]);
-  if (h.ebt) notes.push(["card", E2(`Acepta EBT / SNAP en la tienda${ord && h.pk ? " y en pickup" : ""}.`, `Takes EBT / SNAP in store${ord && h.pk ? " and at pickup" : ""}.`)]);
+  if (h.ebt) notes.push(["card", E2(`Acepta EBT / SNAP en la tienda${ord && h.pk ? " y al recoger" : ""}.`, `Takes EBT / SNAP in store${ord && h.pk ? " and at pickup" : ""}.`)]);
   if (mp.edad21) notes.push(["shield", mp.prods.some((p) => p.alcohol) ? E2("El alcohol es 21+: confirmas tu edad al pagar, se paga con tarjeta y se entrega en la mano a quien muestre su identificación. El tabaco y el vape son 21+ en la tienda.", "Alcohol is 21+: you confirm your age when you pay, it is paid by card and handed to whoever shows ID. Tobacco and vape are 21+ in store.") : E2("21+ con ID; no hay envío de alcohol ni tabaco.", "21+ with ID; no delivery of alcohol or tobacco.")]);
-  const riel: { k: string; v: string }[] = [{ k: "PICKUP", v: h.pk ? E2("En 30–45 min", "In 30–45 min") : "No" }, { k: E2("ENVÍO", "DELIVERY"), v: h.env ? `${h.fee ? money(h.fee) : E2("Gratis", "Free")}${h.min ? E2(` · mín. ${money(h.min)}`, ` · min ${money(h.min)}`) : ""}` : "No" },
+  const riel: { k: string; v: string }[] = may ? [{ k: E2("RECOGER", "PICKUP"), v: may.cat.recoger ? E2("Elige día y hora", "Pick day and time") : "No" }, { k: E2("ENVÍO", "DELIVERY"), v: may.cat.entrega.on ? (may.cat.entrega.fee ? money(may.cat.entrega.fee) : E2("Gratis", "Free")) : "No" },
+    { k: E2("MÍNIMO", "MINIMUM"), v: may.cat.minimo ? money(may.cat.minimo) : E2("Sin mínimo", "None") }] : [{ k: E2("RECOGER", "PICKUP"), v: h.pk ? E2("En 30–45 min", "In 30–45 min") : "No" }, { k: E2("ENVÍO", "DELIVERY"), v: h.env ? `${h.fee ? money(h.fee) : E2("Gratis", "Free")}${h.min ? E2(` · mín. ${money(h.min)}`, ` · min ${money(h.min)}`) : ""}` : "No" },
     { k: E2("PAGO", "PAYMENT"), v: [h.ebt ? "EBT" : "", mp.tarjeta ? E2("tarjeta", "card") : "", h.cash ? E2("efectivo", "cash") : ""].filter(Boolean).join(" · ") || E2("En el mercado", "At the market") }];
   const agregar = (p: ProdMerc, x: Omit<LineaMerc, "item">) => {
     const otro = !!cart && cart.biz !== mp.negocio.id && cart.lines.length > 0;
@@ -87,7 +91,7 @@ export function useMerc(mp: MercPublico | null, es: boolean, sesion = false) {
   const llegar = () => abrirComoLlegar({ dir: mp.negocio.direccion ?? mp.negocio.nombre });
   const llamar = () => { if (mp.negocio.telefono) location.href = `tel:${mp.negocio.telefono}`; };
   const guardar = (id: string) => { void gd.cambiar(id).then((x) => { if (x) { setAvisoG(x); setTimeout(() => setAvisoG(null), 2600); } }); };
-  return { mp, es, E2, nm, h, ord, secs, guardado: gd.guardado, guardar, avisoG, notes, riel, precio, antes, meta, pod, tot, mio, hoja, aviso, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null), agregar, quitar, verPedido, llegar, llamar, linea,
+  return { may, mp, es, E2, nm, h, ord, secs, guardado: gd.guardado, guardar, avisoG, notes, riel, precio, antes, meta, pod, tot, mio, hoja, aviso, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null), agregar, quitar, verPedido, llegar, llamar, linea,
     otroMercado: !!cart && cart.biz !== mp.negocio.id && cart.lines.length > 0, top: mp.prods.filter((p) => !p.ago).slice(0, 4),
     // C-008 · «Lo más pedido» de verdad: lo que el mercado fija y lo más pedido en 30 días (lib/merc-publico).
     pop: mp.pop.map((id) => mp.prods.find((p) => p.id === id)).filter((p): p is ProdMerc => !!p) };
@@ -135,8 +139,9 @@ export function MeTuPedido({ v }: { v: Me }) {
 export function MeTab({ v, desk }: { v: Me; desk: boolean }) {
   return (
     <div data-screen-label={desk ? "Ficha · productos · desktop" : "Ficha · productos"} className={desk ? "flex max-w-[760px] flex-col gap-4 pt-6" : "flex flex-col gap-4 px-5 pt-[18px]"}>
+      {v.may && <MayCatalogo v={v.may} desk={desk} />}
       <MeTuPedido v={v} />
-      {v.notes.slice(0, 4).map(([ic, t]) => <Nota key={t} ic={ic} t={t} />)}
+      {v.mp.prods.length > 0 && v.notes.slice(0, 4).map(([ic, t]) => <Nota key={t} ic={ic} t={t} />)}
       <div className="flex flex-col gap-[22px]">
         {v.secs.map((sc) => (
           <div key={sc.title}>
@@ -168,6 +173,7 @@ export function MeMenu({ v, desk }: { v: Me; desk: boolean }) {
   const secs = v.secs.filter((x) => sec === "all" || x.title === sec);
   return (
     <div data-screen-label={desk ? "Ficha · productos · desktop" : "Ficha · productos"} data-menu="c" className={desk ? "flex flex-col gap-5 pt-2" : "flex flex-col gap-4 pt-[18px]"}>
+      {v.may && <MayCatalogo v={v.may} desk={desk} />}
       <div className={desk ? "" : "px-5"}><MeTuPedido v={v} /></div>
       {v.secs.length > 1 ? (
         <div className={`hs flex gap-2 overflow-x-auto ${desk ? "" : "px-5"}`}>
@@ -193,7 +199,7 @@ export function MeMenu({ v, desk }: { v: Me; desk: boolean }) {
               </div>))}
           </div>
         </div>))}
-      {!desk ? <div className="flex flex-col gap-3 px-5">{v.notes.slice(0, 4).map(([ic, t]) => <Nota key={t} ic={ic} t={t} />)}</div> : null}
+      {!desk && v.mp.prods.length > 0 ? <div className="flex flex-col gap-3 px-5">{v.notes.slice(0, 4).map(([ic, t]) => <Nota key={t} ic={ic} t={t} />)}</div> : null}
       {!desk ? <MeOrderBar v={v} /> : null}
     </div>
   );
@@ -201,7 +207,13 @@ export function MeMenu({ v, desk }: { v: Me; desk: boolean }) {
 /* C-008 · en el teléfono, con algo en el pedido, la barra de abajo pasa a la barra negra «Ver pedido · N productos». */
 export function MeOrderBar({ v }: { v: Me }) {
   const { E2 } = v;
-  if (v.hoja || !v.mio || !v.tot.n) return null;
+  if (v.hoja || v.may?.hoja) return null;
+  if (v.may?.C.n) return (
+    <div data-screen-label="Ficha · ordenar al por mayor" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px] lg:hidden">
+      <OrderBar label={E2("Ordenar", "Order")} sub={E2("AL POR MAYOR", "WHOLESALE")} total={money(v.may.C.sub)} onClick={v.may.ordenar} />
+    </div>
+  );
+  if (!v.mio || !v.tot.n) return null;
   return (
     <div data-screen-label="Ficha · ver pedido del mercado" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px] lg:hidden">
       {v.aviso && <div role="status" className="absolute inset-x-5 -top-12 rounded-[14px] bg-ink px-3.5 py-2.5 text-center text-[12.5px] font-bold text-white">{v.aviso}</div>}
@@ -222,15 +234,16 @@ function inicial(p: ConOpciones, l: LineaMerc | null): Record<string, number[]> 
 type ProdHoja = ConOpciones & { k: string; nota: boolean; foto: string | null };
 /* La hoja del producto (la ficha la abre para agregar; «Tu pedido», para editar una línea): ¿cuánto? (estimado por libra) o ¿cuántos?, sus grupos,
    la nota para el mostrador, lo que se retiene y la CTA. */
-export function HojaMerc({ es, p, linea, puede, foto, precio, descr, tags, noPuede, pieIzq, pieNo, aviso, avisoCaja, otro, cta, onOk, onClose }: {
+export function HojaMerc({ es, p, linea, puede, foto, precio, descr, tags, noPuede, pieIzq, pieNo, aviso, avisoCaja, otro, cta, onOk, onClose, cantidades, unidadDe }: {
   es: boolean; p: ProdHoja; linea: LineaMerc | null; puede: boolean; foto: string | null; precio: ReactNode; descr?: string; tags?: string[]; noPuede?: ReactNode; pieIzq?: ReactNode; pieNo?: ReactNode;
   aviso?: string | null; avisoCaja?: string | null; otro?: boolean; cta: string; onOk: (x: Omit<LineaMerc, "item">) => void; onClose: () => void;
+  cantidades?: number[]; unidadDe?: (q: number) => number; // P-3 · por caja: desde el mínimo y con el precio del escalón
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
-  const peso = p.k === "peso", base = QTY[p.k as ProdMerc["k"]] ?? QTY.unid, QS = linea && !base.includes(linea.q) ? [...base, linea.q].sort((a, b) => a - b) : base;
+  const peso = p.k === "peso", base = cantidades ?? QTY[p.k as ProdMerc["k"]] ?? QTY.unid, QS = linea && !base.includes(linea.q) ? [...base, linea.q].sort((a, b) => a - b) : base;
   const [q, setQ] = useState(linea?.q ?? QS[0]!), [sel, setSel] = useState(() => inicial(p, linea)), [nota, setNota] = useState(linea?.nota ?? "");
   const grupos = p.grp.filter((g) => g.o.some((o) => !o.off));
-  const unit = p.cents + p.grp.reduce((a, g) => a + (sel[g.id] ?? []).reduce((x, i) => x + (g.o[i]?.cents ?? 0), 0), 0), total = unit * q;
+  const unit = (unidadDe ? unidadDe(q) : p.cents) + p.grp.reduce((a, g) => a + (sel[g.id] ?? []).reduce((x, i) => x + (g.o[i]?.cents ?? 0), 0), 0), total = unit * q;
   const titulo = (g: GrupoMerc) => (/^corte$/i.test(g.name.es) ? E2("¿Cómo lo quieres?", "How do you want it?") : /^punto$/i.test(g.name.es) ? E2("¿De qué punto?", "How ripe?") : nm(g.name));
   const faltan = grupos.filter((g) => g.req && !(sel[g.id] ?? []).length);
   const n = p.nota ? notaLinea(nota) : null;
@@ -267,7 +280,7 @@ export function HojaMerc({ es, p, linea, puede, foto, precio, descr, tags, noPue
                   {QS.map((x) => (
                     <button key={x} type="button" role="radio" aria-checked={q === x} onClick={() => setQ(x)} className={`flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${q === x ? "border-[1.5px] border-ink" : "border border-ink/10"}`}>
                       <span className={`box-border h-5 w-5 flex-none rounded-full ${q === x ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25"}`} />
-                      <span className="min-w-0 flex-1 text-[13.5px] font-bold">{peso ? `${x} lb` : String(x)}</span><span className="text-[12.5px] font-semibold text-ink/60">{`${money(unit * x)}${peso ? E2(" aprox.", " approx.") : ""}`}</span>
+                      <span className="min-w-0 flex-1 text-[13.5px] font-bold">{peso ? `${x} lb` : String(x)}</span><span className="text-[12.5px] font-semibold text-ink/60">{`${money((unidadDe ? unidadDe(x) + unit - unidadDe(q) : unit) * x)}${peso ? E2(" aprox.", " approx.") : ""}`}</span>
                     </button>))}
                 </div>
               </div>
@@ -287,7 +300,8 @@ export function HojaMerc({ es, p, linea, puede, foto, precio, descr, tags, noPue
                   <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} maxLength={NOTA_LINEA_MAX} aria-label={E2("Nota para el mostrador", "Note for the counter")} placeholder={E2("Ej.: sin hueso, en trozos chicos", "E.g. boneless, in small pieces")}
                     className="mt-2.5 box-border w-full resize-none rounded-[14px] border border-ink/[.12] bg-white px-3.5 py-3 text-[13px] font-medium leading-[1.5] text-ink outline-none" />
                   <div className="mt-1 flex items-start justify-between gap-3">
-                    <span role="status" className="text-[12px] font-semibold text-danger">{n && !n.ok ? nm(n.msg) : ""}</span>
+                    {/* La nota que no vale apaga «Agregar»: su porqué se trae a la vista aunque se esté escribiendo (lib/ver-aviso.ts). */}
+                    {n && !n.ok ? <span key="mal" role="status" data-bajo-campo="" ref={verAviso} className="text-[12px] font-semibold text-danger">{nm(n.msg)}</span> : <span role="status" />}
                     <span className="flex-none font-mono text-[9.5px] font-semibold text-ink/60">{nota.length} / {NOTA_LINEA_MAX}</span>
                   </div>
                 </div>)}
@@ -333,6 +347,17 @@ export function MeResumen({ v, desk, onAll }: { v: Me; desk: boolean; onAll?: ()
     ...(mp.edad21 ? [[E2("¿Piden identificación?", "Do they ask for ID?"), mp.prods.some((p) => p.alcohol) ? E2("Sí: el alcohol, el tabaco y el vape son 21+. Para el alcohol confirmas tu edad al pagar y muestras tu identificación al recibirlo; el tabaco y el vape se compran en la tienda.", "Yes: alcohol, tobacco and vape are 21+. For alcohol you confirm your age when you pay and show ID when you receive it; tobacco and vape are bought in store.") : E2("Sí: licor, cerveza, tabaco y vape son 21+ con ID y se compran en la tienda.", "Yes: liquor, beer, tobacco and vape are 21+ with ID and bought in store.")] as [string, string]] : [])];
   const pasos = [E2("Agregas lo que quieres; por libra es un estimado.", "Add what you want; by the pound is an estimate."), E2("Se retiene el estimado + 10 %. No se cobra todavía.", "The estimate + 10% is held. Nothing is charged yet."),
     E2("Lo pesan y te mandan la foto de la balanza. Si algo no hay, te preguntan.", "They weigh it and send the scale photo. If something is out, they ask."), E2("Se cobra lo que pesó y se libera el resto.", "You pay what it weighed and the rest is released.")];
+  // P-3 · Un mayorista que solo vende por caja no enseña la balanza ni cómo se cobra por peso.
+  if (v.may && !mp.prods.length) return (
+    <div className="flex flex-col gap-3" data-screen-label="Resumen · al por mayor">
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="font-display text-[18px] font-extrabold leading-[1.1] tracking-[-0.03em] lg:text-[24px] lg:tracking-[-0.035em]">{E2("Al por mayor", "Wholesale")}</div>
+        {onAll && <button type="button" onClick={onAll} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{E2("Ver productos", "See products")}</button>}
+      </div>
+      <MayCondiciones cat={v.may.cat} es={v.es} />
+      <div className="flex max-w-[420px]"><Button block icon="bag" onClick={v.may.C.n ? v.may.ordenar : onAll}>{E2("Ordenar", "Order")}</Button></div>
+    </div>
+  );
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
@@ -373,10 +398,17 @@ export function MeResumen({ v, desk, onAll }: { v: Me; desk: boolean; onAll?: ()
   );
 }
 export function MeRiel({ v, onCta }: { v: Me; onCta: () => void }) {
-  const { E2 } = v;
+  const { E2 } = v, may = v.may;
+  if (may) return (
+    <div data-screen-label="Ficha · pedido al por mayor · columna" className="flex flex-col gap-4 rounded-[22px] border border-ink/10 bg-white p-[22px] shadow-[0_24px_48px_-34px_rgba(11,14,18,.45)]">
+      <div className="font-display text-[26px] font-extrabold leading-none tracking-[-0.04em]">{may.C.n ? money(may.C.sub) : E2("Pide por caja", "Order by the case")}</div>
+      <div className="grid grid-cols-3 gap-2">{v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[12.5px] font-bold leading-[1.3]">{m.v}</div></div>)}</div>
+      <div className="flex"><Button icon="bag" block onClick={may.C.n ? may.ordenar : onCta}>{E2("Ordenar", "Order")}</Button></div>
+    </div>
+  );
   return (
     <div data-screen-label="Ficha · pedido del mercado · columna" className="flex flex-col gap-4 rounded-[22px] border border-ink/10 bg-white p-[22px] shadow-[0_24px_48px_-34px_rgba(11,14,18,.45)]">
-      <div className="font-display text-[26px] font-extrabold leading-none tracking-[-0.04em]">{v.mio && v.tot.n ? `${E2("Estimado ", "Estimate ")}${money(v.tot.est)}` : v.ord ? E2("Pide para pickup", "Order for pickup") : E2("Ve directo", "Walk in")}</div>
+      <div className="font-display text-[26px] font-extrabold leading-none tracking-[-0.04em]">{v.mio && v.tot.n ? `${E2("Estimado ", "Estimate ")}${money(v.tot.est)}` : v.ord ? E2("Pide para recoger", "Order for pickup") : E2("Ve directo", "Walk in")}</div>
       <div className="grid grid-cols-3 gap-2">
         {v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[12.5px] font-bold leading-[1.3]">{m.v}</div></div>)}
       </div>
@@ -387,13 +419,21 @@ export function MeRiel({ v, onCta }: { v: Me; onCta: () => void }) {
 }
 export function MeBarra({ v, onCta }: { v: Me; onCta: () => void }) {
   const { E2 } = v;
-  if (v.hoja) return null;
+  if (v.hoja || v.may?.hoja) return null;
+  const may = v.may;
+  if (may) return (
+    <div data-screen-label="Ficha · barra del mayorista" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-paper/95 px-5 pb-[22px] pt-[13px] backdrop-blur-[14px] lg:hidden">
+      <div className="min-w-0 flex-1"><div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{may.C.n ? money(may.C.sub) : E2("Al por mayor", "Wholesale")}</div>
+        <div className="mt-1.5 truncate font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{(may.cat.minimo ? E2(`Mínimo ${money(may.cat.minimo)}`, `Minimum ${money(may.cat.minimo)}`) : E2("Por caja", "By the case")).toUpperCase()}</div></div>
+      <Button icon="bag" onClick={may.C.n ? may.ordenar : onCta}>{E2("Ordenar", "Order")}</Button>
+    </div>
+  );
   const hay = !!v.mio && v.tot.n > 0;
   return (
     <div data-screen-label="Ficha · barra del mercado" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-paper/95 px-5 pb-[22px] pt-[13px] backdrop-blur-[14px] lg:hidden">
       {v.aviso && <div role="status" className="absolute inset-x-5 -top-12 rounded-[14px] bg-ink px-3.5 py-2.5 text-center text-[12.5px] font-bold text-white">{v.aviso}</div>}
       <div className="min-w-0 flex-1">
-        <div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{hay ? `${E2("Estimado ", "Estimate ")}${money(v.tot.est)}` : v.ord ? E2("Pide para pickup", "Order for pickup") : E2("Ve directo", "Walk in")}</div>
+        <div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{hay ? `${E2("Estimado ", "Estimate ")}${money(v.tot.est)}` : v.ord ? E2("Pide para recoger", "Order for pickup") : E2("Ve directo", "Walk in")}</div>
         <div className="mt-1.5 truncate font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{`${v.riel[0]!.k} · ${v.riel[0]!.v}`.toUpperCase()}</div>
       </div>
       {v.ord ? <Button icon="bag" onClick={hay ? v.verPedido : onCta}>{hay ? E2("Ver pedido", "View order") : E2("Ordenar", "Order")}</Button> : <Button icon="pin" onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button>}

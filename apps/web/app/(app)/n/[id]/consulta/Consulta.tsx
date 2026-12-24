@@ -3,16 +3,18 @@
    ¿Para quién es? + ¿Para qué es la cita? (opcional, solo lo ve el consultorio) → 2 Día y hora (con quién: solo con licencia
    verificada) → 3 Revisa y envía (911, resumen, precio con o sin seguro, cómo se paga: hoy $0, intérprete, avisos). En el
    teléfono un paso a la vez; en escritorio todo en una página con la columna. El servidor decide horas, seguro y precio. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { refrescar } from "@/lib/nativo/senal";
 import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { HorasSalud } from "@/lib/citas-salud";
-import { compat, nombreSeguro, precioSalud, queLlevar, sinSeguroDe, type SeguroRef } from "@/lib/salud-compat";
+import { aceptan, compat, nombreSeguro, precioSalud, queLlevar, sinSeguroDe, type SeguroRef } from "@/lib/salud-compat";
 import type { SaludPublico } from "@/lib/salud-publico";
 import { SaSeguro, useSalud } from "../Salud";
 import { horasDeConsulta, pedirConsulta } from "./acciones";
+import { PlazoAntes } from "../../../pago/PlazoAntes";
 import { uuid } from "@/lib/uuid";
 import { diasTxt } from "@/lib/plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -33,13 +35,16 @@ const WHY = [["nuevo", "Algo nuevo", "Something new"], ["seguimiento", "Seguimie
 export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: SaludPublico; svcId: string; con0: string; seg0: string | null; notaDias: number; es: boolean; yo: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
-  const v = useSalud(sa, es)!;
   const s = sa.servicios.find((x) => x.id === svcId)!, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), tele = s.k === "tele";
-  const principal = sa.segs.find((x) => x.principal)?.id ?? sa.segs[0]?.id ?? null;
-  const [segSel, setSegSel] = useState<string | null>(seg0 ?? principal);
+  const pr = sa.segs.find((x) => x.principal) ?? sa.segs[0], principal = pr ? (pr.kind === "none" ? "none" : pr.id) : null; // «No tengo seguro» guardado = la opción fija
+  const [segSel, setSegSel] = useState<string | null>(sa.segs.find((x) => x.id === seg0)?.kind === "none" ? "none" : seg0 ?? principal);
+  // Lo elegido no se vuelve a calcular: solo lo cambia la persona (aquí o en la hoja «Tu seguro»; el nuevo queda elegido).
+  // DO-1 · y con otro seguro se vuelve a decidir si se paga el precio sin seguro.
+  const [pagoSin, setPagoSin] = useState(false), elegirSeg = (x: string) => { const id = sa.segs.find((z) => z.id === x)?.kind === "none" ? "none" : x; if (id !== segSel) setPagoSin(false); setSegSel(id); };
+  const v = useSalud(sa, es, elegirSeg)!;
   const [para, setPara] = useState<string>(""), [why, setWhy] = useState<string | null>(null), [nota, setNota] = useState("");
   const [con, setCon] = useState(con0), [paso, setPaso] = useState(0), [i, setI] = useState(0), [hSel, setH] = useState<number | null>(null), [H, setHoras] = useState<HorasSalud | null>(null), [cargando, setCargando] = useState(true);
-  const [pagoSin, setPagoSin] = useState(false), [interp, setInterp] = useState(false), [sms, setSms] = useState(true), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
+  const [interp, setInterp] = useState(false), [sms, setSms] = useState(true), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const clave = useRef(uuid());
   useEffect(() => { let vivo = true; setCargando(true); void horasDeConsulta(sa.negocio.id, s.id, con, i).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [sa.negocio.id, s.id, con, i]);
 
@@ -47,9 +52,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
   const cp = compat(sa.clinica, segRef, sa.cat, es), P = precioSalud(s, sa.clinica, segRef, es);
   // DO-1 · Si no aceptan ese seguro, hay que decirlo aquí: pagar el precio sin seguro (pagoSin), otro seguro u otro consultorio. El servidor pide lo mismo.
   const pideSin = !!cp && !cp.ok && !cp.sinSeguro && cp.puede && !s.gratis, sinP = sinSeguroDe(s), segOk = !!cp && cp.puede && (!pideSin || pagoSin);
-  const elegirSeg = (id: string) => { setSegSel(id); setPagoSin(false); };
   // DO-1 (S10) · Lo que se elige o se agrega en «Tu seguro» queda elegido aquí en el momento; nada más mueve la elección (antes volvía sola al principal).
-  const vSeg = { ...v, elegir: (id: string) => { v.elegir(id); elegirSeg(id); } };
   const prof = con !== "any" ? sa.gente.find((p) => p.id === con) ?? null : null;
   const hablaEs = prof ? prof.langs.includes("es") : sa.tags.includes("medesp");
   const ymd = H?.dias[i]?.ymd ?? "", dowN = ymd ? new Date(`${ymd}T12:00:00Z`).getUTCDay() : 0, diaL = ymd ? `${DL(es)[dowN]} ${Number(ymd.slice(8))}` : "";
@@ -66,7 +69,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
     if (!listo || ocupado || hSel == null || !segSel) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirConsulta(sa.negocio.id, { svc: s.id, vistoGratis: esGratis(s), con, i, m: hSel, seg: segSel, para, why, nota, interp, sms, pagoSin: pideSin && pagoSin, clave: clave.current })
+    const r = await pedirConsulta(sa.negocio.id, { svc: s.id, vistoGratis: esGratis(s), visto: { total: segRef && aceptan(sa.clinica, segRef) ? 0 : sinP ?? 0 }, con, i, m: hSel, seg: segSel, para, why, nota, interp, sms, pagoSin: pideSin && pagoSin, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
@@ -89,10 +92,10 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
     <div className={`flex flex-col gap-4 p-4 ${caja}`}>
       <div><div className="flex items-center justify-between gap-2"><span className={K}>{E2("TU SEGURO", "YOUR INSURANCE")}</span><span className="font-mono text-[9px] font-bold tracking-[0.1em] text-pro-ink">{E2("OBLIGATORIO", "REQUIRED")}</span></div>
         <div role="radiogroup" aria-label={E2("Tu seguro", "Your insurance")} className="mt-2.5 flex flex-col gap-2">
-          {sa.segs.map((x) => radio(segSel === x.id, nombreSeguro(x, sa.cat, es), [x.last4 ? `••• ${x.last4}` : "", PARA.find((z) => z[0] === x.para)?.[es ? 1 : 2] ?? ""].filter(Boolean).join(" · ").toUpperCase(), E2("EN TU CUENTA", "IN YOUR ACCOUNT"), () => elegirSeg(x.id), x.id))}
+          {sa.segs.filter((x) => x.kind !== "none").map((x) => radio(segSel === x.id, nombreSeguro(x, sa.cat, es), [x.last4 ? `••• ${x.last4}` : "", PARA.find((z) => z[0] === x.para)?.[es ? 1 : 2] ?? ""].filter(Boolean).join(" · ").toUpperCase(), E2("EN TU CUENTA", "IN YOUR ACCOUNT"), () => elegirSeg(x.id), x.id))}
           {radio(segSel === "none", E2("No tengo seguro", "No insurance"), !sa.h.sin ? E2("AQUÍ NO ATIENDEN SIN SEGURO", "NOT SEEN WITHOUT INSURANCE HERE") : s.gratis ? E2("GRATIS", "FREE") : sinP ? E2(`PAGAS ${s.esc ? "DESDE " : ""}${usd(sinP)}`, `YOU PAY ${s.esc ? "FROM " : ""}${usd(sinP)}`) : E2("PREGUNTA EL PRECIO", "ASK THE PRICE"), "", () => elegirSeg("none"), "none")}
         </div>
-        <div className="mt-2.5 flex">{yo ? <Button variant="secondary" size="md" icon="plus" onClick={() => v.setSegHoja(true)}>{sa.segs.length ? E2("Agregar otro seguro", "Add another insurance") : E2("Agrega tu seguro", "Add your insurance")}</Button>
+        <div className="mt-2.5 flex">{yo ? <Button variant="secondary" size="md" icon="plus" onClick={() => { if (segSel) v.elegir(segSel); v.setSegHoja(true); }}>{sa.segs.length ? E2("Agregar otro seguro", "Add another insurance") : E2("Agrega tu seguro", "Add your insurance")}</Button>
           : <Button variant="secondary" size="md" icon="users" onClick={entrar}>{E2("Entra para usar tu seguro", "Sign in to use your insurance")}</Button>}</div>
         {cp && <div className="mt-2.5 flex items-start gap-[7px] text-[12px] font-bold leading-[1.45]" style={{ color: cp.ok ? "var(--tl-open-text)" : "var(--tl-pro-ink)" }}><span className="grid flex-none pt-px"><Icon name={cp.ok ? "check" : "warning"} size={13} color="currentColor" /></span>{cp.t}.</div>}
         {cp && !cp.ok && (
@@ -113,7 +116,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
       <div>
         <div className="flex justify-between gap-2.5"><span className={K}>{E2("NOTA PARA EL CONSULTORIO · OPCIONAL", "NOTE FOR THE CLINIC · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length}/300</span></div>
         <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={3} aria-label={E2("Nota para el consultorio", "Note for the clinic")}
-          placeholder={E2("Ej.: es para mi hija Ana, 6 años", "E.g. it is for my daughter Ana, age 6")} className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
+          placeholder={E2("Ej.: es la primera vez y prefiero en la tarde", "E.g. it is my first visit and I prefer afternoons")} className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
         <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{E2(`No mandes fotos de documentos ni resultados. Se guarda cifrada y se borra ${diasTxt(notaDias, true)} después de la cita.`, `Do not send photos of documents or results. It is stored encrypted and deleted ${diasTxt(notaDias, false)} after the visit.`)}</div>
       </div>
     </div>
@@ -180,7 +183,9 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
     </div>
   );
   const emer = <div className="flex items-start gap-[11px] rounded-2xl bg-danger/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="emergency" size={17} color="var(--tl-danger)" /></span><span className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{E2("Si es una emergencia, llama al 911. No esperes una cita.", "If it is an emergency, call 911. Do not wait for an appointment.")}</span></div>;
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  // Si confirma al instante no hay plazo que decir (como en Booking y Visita). Con un seguro que revisar espera al consultorio aunque confirme solo (pedirConsulta).
+  const antes = sa.auto && !(cp?.ok && !cp.sinSeguro) ? null : <PlazoAntes negocio={sa.negocio.id} i={i} m={hSel} quien={sa.negocio.nombre} es={es} />;
   const enviarL = E2("Enviar solicitud", "Send request");
 
   return (
@@ -190,7 +195,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
         <div className="flex flex-col gap-3 px-4 pt-4">
           {paso === 0 && bloqueSeguro}
           {paso === 1 && bloqueHora}
-          {paso === 2 && <>{emer}{resumen}{pago}{extras}{bueno}</>}
+          {paso === 2 && <>{emer}{resumen}{antes}{pago}{extras}{bueno}</>}
           {errorBox}
         </div>
         <div data-screen-label="Booking · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
@@ -212,7 +217,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
             <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Antes de enviar", "Before you send")}</div><div className="flex flex-col gap-3">{emer}{extras}{bueno}</div></div>
           </div>
           <aside className="sticky top-[96px] flex flex-col gap-3">
-            {resumen}{pago}
+            {resumen}{antes}{pago}
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
               {!listo && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
               <div className="flex items-center gap-3.5">
@@ -224,7 +229,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
           </aside>
         </div>
       </div>
-      {v.segHoja && <SaSeguro v={vSeg} />}
+      {v.segHoja && <SaSeguro v={v} />}
     </div>
   );
 }

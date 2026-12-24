@@ -2,13 +2,14 @@
 /* APP-NEG-RESENA (prototipo «APP-NEG-RESENA · móvil / · desktop», revWVals): sobre qué visita (verificada si hay un pedido
    o una mesa terminada; si no, visitante), estrellas, lo que importa (Comida), qué recomiendas, el texto (20 a 1000 letras,
    sin teléfonos ni correos), hasta 6 fotos y las reglas. En escritorio, «Así la van a ver» con la ReviewCard real. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { primerNombre } from "@/lib/nombre";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import type { ParaEscribir, Respuestas, Tarjeta } from "@/lib/resenas";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import { publicarResena } from "../acciones-resena";
 import { propsTarjeta } from "../Resenas";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -242,7 +243,7 @@ export function Escribir({ d, es, nombre, estrellas }: { d: ParaEscribir; es: bo
   const subir = async (fl: FileList | null) => {
     if (!fl?.length) return;
     setSubiendo(true); setError(null);
-    for (const f of Array.from(fl).slice(0, 6 - fotos.length)) {
+    for (const f of juntas("review", Array.from(fl).slice(0, 6 - fotos.length))) {
       const r = await subirFoto(f).catch(() => null);
       if (r?.ok && r.id && r.url) setFotos((x) => (x.length < 6 ? [...x, { id: r.id!, url: r.url! }] : x));
       else { if (r?.estado !== "revision") setError(r?.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo.")); break; }
@@ -261,11 +262,12 @@ export function Escribir({ d, es, nombre, estrellas }: { d: ParaEscribir; es: bo
   };
 
   // «Así la van a ver»: la misma tarjeta de la ficha con lo que lleva escrito.
+  const reservada = rub === "salud" || rub === "pro" ? rub : null; // lo que no sale junto a tu nombre (lib/resenas-filtro.ts)
   const borrador: Tarjeta = {
     id: "draft", name: nombre, ini: nombre.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase(), mine: true, cnt: m?.cnt ?? 1, d: 0, editada: editar,
-    src: src === "op" ? (opSrc as Tarjeta["src"]) : "vis", stars, answers: isOrd ? { ...ans, wait: undefined } : ans, facts: isOrd ? H : {},
+    src: src === "op" ? (opSrc as Tarjeta["src"]) : "vis", stars, answers: isOrd ? { ...ans, wait: undefined } : reservada ? { ...ans, seguro: undefined } : ans, facts: isOrd ? H : {}, sp: reservada,
     body: text.trim() || E2("Tu reseña aparece aquí, así como la ven los vecinos.", "Your review shows here, the way neighbors see it."), fotos: fotos.map((f) => f.url),
-    rec: d.pool.filter((p) => recSel.includes(p.id)).map((p) => p.name), reply: m?.reply ?? null, help: 0, helpOn: false, reported: false,
+    rec: reservada ? [] : d.pool.filter((p) => recSel.includes(p.id)).map((p) => p.name), reply: m?.reply ?? null, help: 0, helpOn: false, reported: false,
   };
   const low = stars > 0 && stars <= 2;
   const reglas = E2(`Se publica al instante como ${nombre}${/\.$/.test(nombre) ? " " : ". "}${b.name}${b.pro ? " puede responder, pero no borrarla ni cambiarla." : " no puede borrarla ni cambiarla."} Puedes editarla durante 48 h.`,
@@ -321,11 +323,11 @@ export function Escribir({ d, es, nombre, estrellas }: { d: ParaEscribir; es: bo
       </div>
       {tm.length > 0 && (
         <div className="mt-[13px] rounded-[14px] border border-ink/[.06] bg-paper px-3.5 py-[13px]">
-          <div className="flex items-center gap-[7px] font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60"><Icon name="lock" size={12} color="rgba(11,14,18,.6)" />{rub === "fe" ? E2("TU FECHA · DATO DE TO'LATINO", "YOUR DATE · FROM TO'LATINO") : rub === "inm" ? E2("TU VISITA · DATO DE LA VISITA", "YOUR VISIT · FROM THE VISIT") : rub === "dealer" ? E2("TU PRUEBA · DATO DE LA PRUEBA", "YOUR TEST DRIVE · FROM THE TEST DRIVE") : ins ? E2("TU INSCRIPCIÓN · DATO DE TO'LATINO", "YOUR ENROLLMENT · FROM TO'LATINO") : rub === "noche" ? E2("TU NOCHE · DATO DE LA RESERVA", "YOUR NIGHT · FROM THE BOOKING") : rub === "fiesta" ? E2("TU FIESTA · DATO DE LA RESERVA", "YOUR PARTY · FROM THE BOOKING") : rub === "trans" ? E2("TU VIAJE · DATO DE LA RESERVA", "YOUR TRIP · FROM THE BOOKING") : rub === "merc" ? E2("TU PEDIDO · DATO DEL PEDIDO", "YOUR ORDER · FROM THE ORDER") : rub === "tienda" ? E2("TU APARTADO · DATO DEL APARTADO", "YOUR HOLD · FROM THE HOLD") : rub === "hogar" ? E2("TU VISITA · DATO DE LA VISITA", "YOUR VISIT · FROM THE BOOKING") : rub === "pro" ? E2("TU CONSULTA · DATO DE LA CONSULTA", "YOUR CONSULTATION · FROM THE BOOKING") : rub === "auto" || rub === "salud" ? E2("TU CITA · DATO DE LA CITA", "YOUR APPOINTMENT · FROM THE BOOKING") : dl ? E2("HORA DE ENTREGA · DATO DEL PEDIDO", "DELIVERY TIME · FROM THE ORDER") : E2("PICKUP · DATO DEL PEDIDO", "PICKUP · FROM THE ORDER")}</div>
+          <div className="flex items-center gap-[7px] font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60"><Icon name="lock" size={12} color="rgba(11,14,18,.6)" />{rub === "fe" ? E2("TU FECHA · DATO DE TO'LATINO", "YOUR DATE · FROM TO'LATINO") : rub === "inm" ? E2("TU VISITA · DATO DE LA VISITA", "YOUR VISIT · FROM THE VISIT") : rub === "dealer" ? E2("TU PRUEBA · DATO DE LA PRUEBA", "YOUR TEST DRIVE · FROM THE TEST DRIVE") : ins ? E2("TU INSCRIPCIÓN · DATO DE TO'LATINO", "YOUR ENROLLMENT · FROM TO'LATINO") : rub === "noche" ? E2("TU NOCHE · DATO DE LA RESERVA", "YOUR NIGHT · FROM THE BOOKING") : rub === "fiesta" ? E2("TU FIESTA · DATO DE LA RESERVA", "YOUR PARTY · FROM THE BOOKING") : rub === "trans" ? E2("TU VIAJE · DATO DE LA RESERVA", "YOUR TRIP · FROM THE BOOKING") : rub === "merc" ? E2("TU PEDIDO · DATO DEL PEDIDO", "YOUR ORDER · FROM THE ORDER") : rub === "tienda" ? E2("TU APARTADO · DATO DEL APARTADO", "YOUR HOLD · FROM THE HOLD") : rub === "hogar" ? E2("TU VISITA · DATO DE LA VISITA", "YOUR VISIT · FROM THE BOOKING") : rub === "pro" ? E2("TU CONSULTA · DATO DE LA CONSULTA", "YOUR CONSULTATION · FROM THE BOOKING") : rub === "auto" || rub === "salud" ? E2("TU CITA · DATO DE LA CITA", "YOUR APPOINTMENT · FROM THE BOOKING") : dl ? E2("HORA DE ENTREGA · DATO DEL PEDIDO", "DELIVERY TIME · FROM THE ORDER") : E2("RECOGIDA · DATO DEL PEDIDO", "PICKUP · FROM THE ORDER")}</div>
           <div className="mt-2.5 grid grid-cols-3 gap-2.5">
             {tm.map((x) => <div key={x.k} className="min-w-0"><div className="font-mono text-[9px] font-bold tracking-[0.12em] text-ink/60">{x.k}</div><div className="mt-1 text-[13.5px] font-bold leading-[1.3]" style={{ color: x.fg }}>{x.v}</div></div>)}
           </div>
-          <div className="mt-[9px] text-pretty text-[11.5px] font-medium leading-[1.45] text-ink/60">{sv ? E2("Lo que viste al pedir queda guardado: sale de To'Latino y no se edita.", "What you saw when you asked stays saved: it comes from To'Latino and cannot be edited.") : ins ? E2("Estos datos salen de To'Latino. No se editan.", "These details come from To'Latino. They cannot be edited.") : rub === "noche" ? E2("La reserva y lo que pagaste en la app salen de To'Latino. No se editan.", "The booking and what you paid in the app come from To'Latino. They cannot be edited.") : rub === "fiesta" ? E2("La fecha y lo que pagaste salen de tu reserva en To'Latino. No se editan.", "The date and what you paid come from your To'Latino booking. They cannot be edited.") : rub === "trans" ? E2("El viaje y el precio cerrado salen de tu reserva en To'Latino. No se editan.", "The trip and fixed price come from your To'Latino booking. They cannot be edited.") : rub === "merc" ? E2("Los artículos, la foto de cada peso y lo cobrado salen de tu pedido. No se editan.", "Items, the photo of each weight and the charge come from your order. They cannot be edited.") : rub === "tienda" ? E2("El apartado y lo que pagaste salen de To'Latino. No se editan.", "The hold and what you paid come from To'Latino. They cannot be edited.") : rub === "hogar" ? E2("La franja y lo cotizado contra lo cobrado salen de tu visita en To'Latino. No se editan.", "The window and quoted vs. charged come from your To'Latino visit. They cannot be edited.") : rub === "salud" ? E2("El seguro y lo que pagaste salen de tu cita. Nunca se publica el motivo de la consulta.", "Insurance and what you paid come from your appointment. The reason for the visit is never published.") : rub === "pro" ? E2("El total por escrito sale de tu consulta. Nunca se publica de qué trata tu caso.", "The written total comes from your consultation. What your case is about is never published.") : rub === "auto" ? E2("Lo aprobado contra lo cobrado sale de tu cita en To'Latino. No se edita.", "Approved vs. charged comes from your To'Latino booking. It cannot be edited.") : E2("Sale de la hora prometida y la hora real del pedido. No se edita.", "Taken from the promised and actual order times. It cannot be edited.")}</div>
+          <div className="mt-[9px] text-pretty text-[11.5px] font-medium leading-[1.45] text-ink/60">{sv ? E2("Lo que viste al pedir queda guardado: sale de To'Latino y no se edita.", "What you saw when you asked stays saved: it comes from To'Latino and cannot be edited.") : ins ? E2("Estos datos salen de To'Latino. No se editan.", "These details come from To'Latino. They cannot be edited.") : rub === "noche" ? E2("La reserva y lo que pagaste en la app salen de To'Latino. No se editan.", "The booking and what you paid in the app come from To'Latino. They cannot be edited.") : rub === "fiesta" ? E2("La fecha y lo que pagaste salen de tu reserva en To'Latino. No se editan.", "The date and what you paid come from your To'Latino booking. They cannot be edited.") : rub === "trans" ? E2("El viaje y el precio cerrado salen de tu reserva en To'Latino. No se editan.", "The trip and fixed price come from your To'Latino booking. They cannot be edited.") : rub === "merc" ? E2("Los artículos, la foto de cada peso y lo cobrado salen de tu pedido. No se editan.", "Items, the photo of each weight and the charge come from your order. They cannot be edited.") : rub === "tienda" ? E2("El apartado y lo que pagaste salen de To'Latino. No se editan.", "The hold and what you paid come from To'Latino. They cannot be edited.") : rub === "hogar" ? E2("La franja y lo cotizado contra lo cobrado salen de tu visita en To'Latino. No se editan.", "The window and quoted vs. charged come from your To'Latino visit. They cannot be edited.") : rub === "salud" ? E2("Esto lo ves solo tú. Tu reseña no muestra el servicio, el seguro, lo que pagaste ni el motivo de la consulta.", "Only you see this. Your review does not show the service, your insurance, what you paid or the reason for the visit.") : rub === "pro" ? E2("Esto lo ves solo tú. Tu reseña no muestra el servicio, el total por escrito ni de qué trata tu caso.", "Only you see this. Your review does not show the service, the written total or what your case is about.") : rub === "auto" ? E2("Lo aprobado contra lo cobrado sale de tu cita en To'Latino. No se edita.", "Approved vs. charged comes from your To'Latino booking. It cannot be edited.") : E2("Sale de la hora prometida y la hora real del pedido. No se edita.", "Taken from the promised and actual order times. It cannot be edited.")}</div>
         </div>
       )}
     </div>
@@ -399,7 +401,7 @@ export function Escribir({ d, es, nombre, estrellas }: { d: ParaEscribir; es: bo
       <span className="text-pretty text-[12px] font-medium leading-[1.55] text-ink/[.68]">{reglas}</span>
     </div>
   );
-  const fallo = error && <div role="alert" className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>;
+  const fallo = error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>;
   const boton = <Button variant="primary" block disabled={!!miss || enviando || subiendo} onClick={publicar}>{editar ? E2("Guardar cambios", "Save changes") : E2("Publicar reseña", "Post review")}</Button>;
   const nota = <div className="text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-ink/60">{miss ? `${E2("FALTA: ", "MISSING: ")}${miss}` : E2("SE PUBLICA AL INSTANTE", "POSTS INSTANTLY")}</div>;
   // 4ef · Niños: la reseña no lleva fotos y no lleva el nombre del niño (el servidor lo revisa).

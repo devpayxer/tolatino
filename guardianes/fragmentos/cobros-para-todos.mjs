@@ -22,7 +22,7 @@ const MOTORES = {
 const LECTORES = ["fiestas-publico.ts", "noche-publico.ts", "inscripciones-publico.ts", "oficios-publico.ts", "rentas.ts"];
 const EDITORES = ["Servicios.tsx", "Oficios.tsx", "Fiestas.tsx", "Deporte.tsx", "RentaArticulo.tsx", "Edu.tsx"];
 // Leen un depósito y no son un lector del cliente ni un motor (cada uno con su motivo). Uno nuevo se decide aquí.
-const OTROS = { "inmuebles.ts": "renta de vivienda: informa, no se cobra en la app", "inmuebles-publico.ts": "lo mismo", "visitas-inm.ts": "lo mismo", "servicios.ts": "panel", "admin-tx.ts": "Super Admin", "deporte.ts": "panel",
+const OTROS = { "inmuebles.ts": "renta de vivienda: informa, no se cobra en la app", "inmuebles-publico.ts": "lo mismo", "visitas-inm.ts": "lo mismo", "servicios.ts": "panel", "admin-tx.ts": "Super Admin", "admin-buscar.ts": "Super Admin", "admin-negocio-oper.ts": "Super Admin", "fiestas-dia.ts": "lo ya pedido: el depósito de esa fiesta", "deporte.ts": "panel",
   "citas-salud.ts": "0 siempre", "citas-pro.ts": "0 siempre", "edu.ts": "panel", "solicitudes.ts": "lo ya pedido", "citas-flujo.ts": "lo ya pedido", "admin-negocios.ts": "Super Admin", "noche-vigilar.ts": "lo ya pedido", "fiestas.ts": "panel",
   "citas-panel.ts": "lo ya pedido", "sillas.ts": "la cuenta de la persona", "admin-colas.ts": "Super Admin", "oficios.ts": "panel", "planes.ts": "mira la cuenta" };
 
@@ -71,9 +71,9 @@ export function cobrosParaTodos({ readFileSync, readdirSync, existsSync, falla, 
   const cab = sqlF.match(/create or replace function filtros_derivados\(b businesses\)[^$]*\$\$/)?.[0] ?? "";
   if (!/security definer set search_path = public, pg_temp/.test(cab) && !/alter function filtros_derivados\(businesses\) security definer set search_path/.test(sqlF)) no("packages/db/migrations/" + (def ?? ""), "la última filtros_derivados perdió «security definer»: la app no ve la cuenta y quita «pide depósito»");
   const ins = sinComent(W + "lib/inscripciones.ts");
-  // La inscripción pregunta si ese lugar de Niños recibe (noRecibeNinos, de lib/ninos.ts, o x.llama) antes de apartar nada.
+  // La inscripción pregunta si ese lugar de Niños recibe (noRecibeNinos, de lib/ninos.ts, y x.llama) antes de apartar nada.
   const cuerpo = ins.slice(ins.indexOf("export async function inscribirme("), ins.indexOf("pasarela.retener("));
-  if (!/if \(x\.llama\) \{ await c\.query\("rollback"\)|noRecibeNinos\(/.test(cuerpo)) no(W + "lib/inscripciones.ts", "el servidor inscribe sin mirar si ese lugar de Niños puede recibir por la app");
+  if (!/if \(x\.llama\) \{ await c\.query\("rollback"\)/.test(cuerpo) || !/noRecibeNinos\(/.test(cuerpo)) no(W + "lib/inscripciones.ts", "el servidor inscribe sin mirar si ese lugar de Niños puede recibir por la app");
   // (5)
   for (const f of ["citas.ts", "fiestas-reservas.ts", "noche-reservas.ts", "inscripciones.ts", "viajes.ts"]) if (!/no\(\.\.\.AHORA_PIDE, \{ tarjeta: true, precio: true \}\)/.test(sinComent(W + "lib/" + f))) no(W + "lib/" + f, "si la cuenta se activa a mitad de la reserva, la pantalla se queda sin dónde poner la tarjeta (AHORA_PIDE)");
   const D = "packages/db/migrations/", ult = readdirSync(D).filter((f) => f.endsWith(".sql")).sort().reverse().find((f) => /create or replace function filtros_derivados\(/.test(readFileSync(D + f, "utf8")));

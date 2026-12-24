@@ -5,8 +5,11 @@ import { db } from "@/lib/db";
 import { guardarVariantesEn } from "@/lib/fotos-privadas";
 import { guardarObjeto, mediosListos } from "@/lib/medios";
 import { abrirImagenSubida } from "@/lib/formato-imagen";
+import { canonica } from "@/lib/huella-foto";
 import { conFotoSubida } from "@/lib/subida";
 import { conTopeDeFotos, fotosEnLaHora, TOPE_FOTOS_HORA } from "@/lib/tope-fotos";
+import { conHuella } from "@/lib/retencion-subida";
+import { CAMPOS_DE, COL_DE, deDonde, valoresDe } from "@/lib/foto-propia";
 
 /* Foto de una ayuda de Salud o Pro (factura, recibo, total por escrito). PRIVADA (§3 de fase4-salud-pro): se guarda bajo
    «privado/a/» (nginx nunca la sirve) y solo la ven quien la subió, el negocio de esa cita y el equipo de To'Latino, por
@@ -14,6 +17,8 @@ import { conTopeDeFotos, fotosEnLaHora, TOPE_FOTOS_HORA } from "@/lib/tope-fotos
 export const dynamic = "force-dynamic";
 const MAX = 12 * 1024 * 1024;
 const err = (status: number, es: string, en: string) => NextResponse.json({ ok: false, mensaje: { es, en } }, { status });
+/* Lo que contesta esta ruta a una foto que no se pudo procesar. */
+const noEsFoto = () => err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
 
 export async function POST(req: NextRequest) {
   if (!(await mismoOrigen())) return err(403, "No permitido.", "Not allowed.");
@@ -28,7 +33,7 @@ export async function POST(req: NextRequest) {
   if ((await fotosEnLaHora(me.id, "ayuda")) >= TOPE_FOTOS_HORA) return MUCHAS();
   // 22 nov · La foto llega al disco y se abre con turno (lib/subida.ts conFotoSubida: lugar antes de leer, turno para sharp; 503 si está lleno).
   return conFotoSubida(req, {
-    tope: MAX,
+    tope: MAX, textos: CAMPOS_DE,
     grande: () => err(413, "La foto pesa demasiado (máximo 12 MB).", "The photo is too large (12 MB max)."),
     sinArchivo: () => err(400, "No llegó la foto.", "The photo did not arrive."),
   }, async (f) => {
@@ -36,19 +41,23 @@ export async function POST(req: NextRequest) {
     const ab = await abrirImagenSubida(f.ruta);
     if (!ab.ok) return err(415, ab.mensaje.es, ab.mensaje.en);
     try {
-      img = await ab.img.rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+      img = await canonica(ab.img).toBuffer();
     } catch {
-      return err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
+      return noEsFoto();
     }
-    const id = randomUUID(), clave = `privado/a/${id}.jpg`;
-    const anotada = await conTopeDeFotos(me.id, "ayuda", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private) values ($1, 'user', $2, $3, $4, 'visible', true)`, [id, me.id, clave, me.id]));
-    if (!anotada) return MUCHAS();
-    try { await guardarObjeto(clave, img, "image/jpeg"); } catch (e) {
-      await db().query(`update media set status = 'removed', removed_reason = 'subida_fallida', purged_at = now() where id = $1::uuid and status = 'visible'`, [id]).catch(() => undefined);
-      throw e;
-    }
-    // F3b · Sus variantes (las miniaturas piden ?w=), al lado de la maestra y con el mismo permiso; un fallo no tumba la subida.
-    await guardarVariantesEn(clave, img);
-    return NextResponse.json({ ok: true, id, url: `/api/ayuda/foto/${id}` });
+    // S-47 · Su huella queda en la fila; un contenido retenido se rechaza aquí.
+    const de = deDonde(f.textos, "help");
+    return conHuella({ datos: img, userId: me.id, de, noSePudo: noEsFoto }, async (sha) => {
+      const id = randomUUID(), clave = `privado/a/${id}.jpg`;
+      const anotada = await conTopeDeFotos(me.id, "ayuda", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, sha256, ${COL_DE}) values ($1, 'user', $2, $3, $4, 'visible', true, $5, $6, $7::uuid, $8, $9)`, [id, me.id, clave, me.id, sha, ...valoresDe(de)]));
+      if (!anotada) return MUCHAS();
+      try { await guardarObjeto(clave, img, "image/jpeg"); } catch (e) {
+        await db().query(`update media set status = 'removed', removed_reason = 'subida_fallida', purged_at = now() where id = $1::uuid and status = 'visible'`, [id]).catch(() => undefined);
+        throw e;
+      }
+      // F3b · Sus variantes (las miniaturas piden ?w=), al lado de la maestra y con el mismo permiso; un fallo no tumba la subida.
+      await guardarVariantesEn(clave, img);
+      return NextResponse.json({ ok: true, id, url: `/api/ayuda/foto/${id}` });
+    });
   });
 }

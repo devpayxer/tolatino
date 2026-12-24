@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -8,10 +7,12 @@ import { misTarjetas, tarjetaDe } from "@/lib/cobros";
 import { sinAceptarVigente } from "@/lib/legal";
 import { Pagar } from "./Pagar";
 import { llave } from "@/lib/llaves-proveedores";
+import { alergiasDe } from "@/lib/alergia-pedido";
 import { db } from "@/lib/db";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Finalizar pedido · To'Latino" };
+export const generateMetadata = titulo("Finalizar pedido · To'Latino", "Checkout · To'Latino");
 
 /* APP-NEG-CHECKOUT (prototipo ckVals, master 1f · pantalla 3): pickup o delivery, con tarjeta (si el negocio cobra con
    tarjeta) o en el local. Sin sesión → Entra y vuelve. */
@@ -27,5 +28,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   // 9e · Si todavía no aceptó la versión vigente de Términos y Privacidad (su primer pedido), la pantalla lo dice y al enviar queda anotado.
   // P-2 · El reloj del negocio: los plazos de un encargo se dicen en su hora.
   const tz = (await db().query<{ tz: string }>(`select c.timezone as tz from businesses b join cities c on c.id = b.city_id where b.id = $1`, [id])).rows[0]!.tz;
-  return <Pagar tz={tz} m={m} es={lang === "es"} pago={pago} acepta={await sinAceptarVigente(u.id).catch(() => false)} />;
+  const al = await alergiasDe(id); // C-6 · la petición de alergia (interruptor «menu_completo» de la ciudad y lo que eligió el negocio)
+  return <Pagar alergias={al.on ? { atiende: al.atiende } : null} tz={tz} m={m} es={lang === "es"} pago={pago} acepta={await sinAceptarVigente(u.id).catch(() => false)} />;
 }

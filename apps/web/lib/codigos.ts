@@ -10,7 +10,7 @@ import type { PoolClient } from "pg";
 import { tx } from "./db";
 import { secretoAuth } from "./entorno";
 
-export type FinCodigo = "login" | "phone_change" | "account_delete" | "llavero" | "data_export" | "bank_change" | "claim_call";
+export type FinCodigo = "login" | "phone_change" | "account_delete" | "llavero" | "data_export" | "biz_transfer" | "bank_change" | "claim_call";
 export type ResCodigo = "ok" | "codigo_incorrecto" | "codigo_vencido" | "demasiados";
 type Q = Pick<PoolClient, "query">;
 type Tope = { codigo: "espera" | "demasiados"; seg?: number; hoy?: boolean } | null;

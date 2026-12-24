@@ -1,7 +1,7 @@
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { EnvioVisto, TipoEnvio } from "@/lib/reparto-envios";
 import type { Periodo } from "@/lib/repartidor-terminos";
-import { usd } from "@/lib/dinero-comun";
+import { usd, cajaDinero, leerDinero } from "@/lib/dinero-comun";
 
 /* 9w-p1 · Las pantallas del PANEL que el plan deja sin diseño (repartidor-envios-mandao.md §6.3 y §6.4), COMPUESTAS con los bloques del sistema
    (PanelBloques) para que el fundador las apruebe con capturas: Envíos · Entrega › Repartidores (invitar con términos) · Entrega › Si no hay repartidor ·
@@ -68,14 +68,14 @@ export function bloquesEnvioNuevo(a: { E2: Tr; f: NuevoForm; cot: CotPanel; erro
     { type: "field", k: E2("DESCRIPCIÓN", "DESCRIPTION"), val: f.que, onChange: (v) => S({ que: v }), ph: E2("Ej. Vestido para arreglar", "e.g. Dress to alter"), max: 60 },
     ch(E2("CATEGORÍA", "CATEGORY"), f.categoria, CAT(E2), (v) => S({ categoria: v })), ch(E2("TAMAÑO", "SIZE"), f.tamano, TAM(E2), (v) => S({ tamano: v })),
     { type: "chips", k: E2("CUIDADOS", "HANDLING"), items: MAR(E2).map(([v, l]) => ({ l, v: f.marcas.includes(v) ? "selected" : "filter", onClick: () => S({ marcas: f.marcas.includes(v) ? f.marcas.filter((x) => x !== v) : [...f.marcas, v] }) })) },
-    { type: "field", k: E2("VALOR DECLARADO · OPCIONAL", "DECLARED VALUE · OPTIONAL"), val: f.valor, onChange: (v) => S({ valor: v.replace(/[^\d.]/g, "") }), ph: "0", pre: "$", im: "decimal", help: E2("Hasta $100. To'Latino no asegura la mercancía.", "Up to $100. To'Latino does not insure the goods.") },
+    cajaDinero(E2, { k: E2("VALOR DECLARADO · OPCIONAL", "DECLARED VALUE · OPTIONAL"), val: f.valor, cero: true, max: 100, onChange: (v) => S({ valor: v }), ph: "0", help: E2("Hasta $100. To'Latino no asegura la mercancía.", "Up to $100. To'Latino does not insure the goods.") }),
     { type: "group", k: E2("CUÁNDO Y QUIÉN PAGA", "WHEN AND WHO PAYS") },
     ch(E2("CUÁNDO", "WHEN"), f.cuando, [["asap", E2("Ahora", "Now")], ["later", E2("Programarlo", "Schedule it")], ["counterpart", E2("Cuando el cliente diga", "When the customer says")]], (v) => S({ cuando: v as NuevoForm["cuando"] })),
     ...(f.cuando === "later" ? [{ type: "field", k: E2("HORA · HASTA 6 DÍAS ADELANTE", "TIME · UP TO 6 DAYS AHEAD"), val: f.hora, onChange: (v: string) => S({ hora: v }), ph: E2("Ej. mañana 2:00 PM", "e.g. tomorrow 2:00 PM") } as Bloque] : []),
     ch(E2("QUIÉN PAGA EL ENVÍO", "WHO PAYS FOR THE SHIPMENT"), f.paga, [["business", E2("Mi negocio", "My business")], ["counterpart", E2("El cliente, desde el link", "The customer, from the link")]], (v) => S({ paga: v as NuevoForm["paga"] }),
       f.paga === "counterpart" ? E2("EL CLIENTE VE EL PRECIO Y PAGA CON TARJETA EN SU LINK. NADA SE COBRA A TU NEGOCIO.", "THE CUSTOMER SEES THE PRICE AND PAYS BY CARD IN THEIR LINK. NOTHING IS CHARGED TO YOUR BUSINESS.") : E2("SE COBRA A TU NEGOCIO CUANDO UN INDEPENDIENTE LO TOMA.", "CHARGED TO YOUR BUSINESS WHEN AN INDEPENDENT DRIVER TAKES IT.")),
-    { type: "field", k: E2("COBRAR AL CLIENTE POR EL LINK · OPCIONAL", "CHARGE THE CUSTOMER IN THE LINK · OPTIONAL"), val: f.cobro, onChange: (v) => S({ cobro: v.replace(/[^\d.]/g, "") }), ph: "0", pre: "$", im: "decimal",
-      help: E2("Lo del trabajo o la mercancía (por ejemplo, el arreglo del vestido). Va a tu cuenta de cobros.", "What the work or goods cost (for example, the dress alteration). It goes to your payout account.") }];
+    cajaDinero(E2, { k: E2("COBRAR AL CLIENTE POR EL LINK · OPCIONAL", "CHARGE THE CUSTOMER IN THE LINK · OPTIONAL"), val: f.cobro, cero: true, onChange: (v) => S({ cobro: v }), ph: "0",
+      help: E2("Lo del trabajo o la mercancía (por ejemplo, el arreglo del vestido). Va a tu cuenta de cobros.", "What the work or goods cost (for example, the dress alteration). It goes to your payout account.") })];
   if (a.cot) { const c = a.cot;
     B.push({ type: "group", k: E2("EL PRECIO", "THE PRICE") }, { type: "kv", items: [
       { k: E2(`VIAJE · ${c.millas} MI`, `TRIP · ${c.millas} MI`), v: usd(c.lineas.reduce((s, x) => s + (x.l.startsWith("To'Latino") ? 0 : x.cents), 0)) },
@@ -95,7 +95,7 @@ export function bloquesEnvioNuevo(a: { E2: Tr; f: NuevoForm; cot: CotPanel; erro
    seguimiento y la confirmación de «Cancelar» con la devolución completa (lo decide el servidor; aquí solo se dice). */
 export type BusquedaEnvio = { minutosRestan: number; ofrecidos: number };
 export function bloquesEnvioDetalle(a: { E2: Tr; e: EnvioVisto; listo: boolean; linkVigente: boolean; volver?: Fn; yaListo?: Fn; copiarLink?: Fn; nuevoLink?: Fn; revocarLink?: Fn; cancelar?: Fn; intentar?: Fn; msg?: { es: string; en: string } | null;
-  busqueda?: BusquedaEnvio | null; equipo?: { id: string; nombre: string; enLinea: boolean }[]; asignar?: (rid: string) => void; llamar?: Fn; compartir?: Fn; confirmaCancelar?: boolean; confirmar?: Fn; no?: Fn; ocupado?: boolean }): Bloque[] {
+  busqueda?: BusquedaEnvio | null; equipo?: { id: string; nombre: string; enLinea: boolean }[]; asignar?: (rid: string) => void; llamar?: Fn; compartir?: Fn; confirmaCancelar?: boolean; confirmar?: Fn; no?: Fn; ocupado?: boolean; sinCobros?: Bloque | null }): Bloque[] {
   const { E2, e } = a, ET = ESTADO_TRAMO(E2), TT = TIPO_PANEL(E2);
   const sin = e.tramos.find((t) => t.estado === "no_driver"), vivo = e.tramos.find((t) => !["delivered", "returned", "cancelled", "no_driver"].includes(t.estado));
   const B: Bloque[] = [{ type: "head", eye: `${TT[e.tipo].toUpperCase()} · ${e.numero}`, t: e.que, s: E2(`Para ${e.otra.nombre}`, `For ${e.otra.nombre}`), onBack: a.volver ?? noop }];
@@ -127,11 +127,12 @@ export function bloquesEnvioDetalle(a: { E2: Tr; e: EnvioVisto; listo: boolean; 
   if (a.linkVigente) acts.push({ l: E2("Quitar el link", "Revoke the link"), v: "secondary", onClick: a.revocarLink ?? noop });
   if (a.llamar && vivo?.repartidor) acts.push({ l: E2("Llamar al repartidor", "Call the driver"), v: "secondary", icon: "phone", onClick: a.llamar });
   if (a.compartir) acts.push({ l: E2("Compartir el seguimiento", "Share tracking"), v: "secondary", icon: "share", onClick: a.compartir });
-  if (vivo && ["scheduled", "waiting_counterpart", "searching", "offered"].includes(vivo.estado)) acts.push({ l: E2("Cancelar · gratis", "Cancel · free"), v: "danger", onClick: a.cancelar ?? noop });
+  if (!a.sinCobros && vivo && ["scheduled", "waiting_counterpart", "searching", "offered"].includes(vivo.estado)) acts.push({ l: E2("Cancelar · gratis", "Cancel · free"), v: "danger", onClick: a.cancelar ?? noop });
   else if (vivo && ["accepted"].includes(vivo.estado)) acts.push({ l: E2("Cancelar · $3 para el repartidor", "Cancel · $3 goes to the driver"), v: "danger", onClick: a.cancelar ?? noop });
-  else if (!vivo && sin) acts.push({ l: E2("Cancelar el envío", "Cancel the shipment"), v: "danger", onClick: a.cancelar ?? noop });
+  else if (!a.sinCobros && !vivo && sin) acts.push({ l: E2("Cancelar el envío", "Cancel the shipment"), v: "danger", onClick: a.cancelar ?? noop });
   B.push({ type: "acts", items: acts });
-  if (a.confirmaCancelar) B.push({ type: "note", tone: "warn", icon: "warning", t: E2("Se cancela el envío y, si ya se había cobrado algo, se devuelve completo a quien pagó. Si nada se cobró, no se cobra nada.", "The shipment is cancelled and, if anything had been charged, it is refunded in full to whoever paid. If nothing was charged, nothing is charged.") },
+  if (a.sinCobros) B.push(a.sinCobros);
+  if (a.confirmaCancelar && !a.sinCobros) B.push({ type: "note", tone: "warn", icon: "warning", t: E2("Se cancela el envío y, si ya se había cobrado algo, se devuelve completo a quien pagó. Si nada se cobró, no se cobra nada.", "The shipment is cancelled and, if anything had been charged, it is refunded in full to whoever paid. If nothing was charged, nothing is charged.") },
     { type: "acts", items: [{ l: a.ocupado ? E2("Cancelando…", "Cancelling…") : E2("Sí, cancelar y devolver todo", "Yes, cancel and refund in full"), v: "danger", off: !!a.ocupado, onClick: a.confirmar ?? noop }, { l: E2("No, volver", "No, go back"), v: "secondary", onClick: a.no ?? noop }] });
   if (a.equipo?.length && (sin || vivo?.estado === "searching" || vivo?.estado === "offered")) B.push({ type: "group", k: E2("ASIGNAR A MI EQUIPO", "ASSIGN TO MY TEAM") },
     { type: "rows", items: a.equipo.map((r): Fila => ({ key: r.id, icon: "users", t: r.nombre, s: r.enLinea ? E2("En línea", "Online") : E2("Fuera de línea", "Offline"), tag: r.enLinea ? E2("EN LÍNEA", "ONLINE") : null, tone: "signal", chev: true, onClick: () => a.asignar?.(r.id) })) });
@@ -154,17 +155,17 @@ export function bloquesRepartidores(a: { E2: Tr; fijos: RepFila[]; invitar?: Fn;
   return B;
 }
 export function bloquesInvitar(a: { E2: Tr; nombre: string; tel: string; f: TerminosForm; error?: { es: string; en: string } | null; enviando?: boolean; set?: (p: Partial<TerminosForm>) => void; setNombre?: (v: string) => void; setTel?: (v: string) => void; volver?: Fn; enviar?: Fn }): Bloque[] {
-  const { E2, f } = a, P = PERIODOS(E2), pago = Number(f.pago);
+  const { E2, f } = a, P = PERIODOS(E2), pagoMal = !leerDinero(f.pago, { max: 100 }).ok;
   const B: Bloque[] = [{ type: "head", eye: E2("ENTREGA · REPARTIDORES", "DELIVERY · DRIVERS"), t: E2("Invitar con términos", "Invite with terms"), s: E2("La invitación lleva el turno y el pago. La persona los ve antes de aceptar.", "The invitation carries the shift and the pay. The person sees them before accepting."), onBack: a.volver ?? noop },
     { type: "group", k: E2("LA PERSONA", "THE PERSON"), first: true },
     { type: "field", k: E2("NOMBRE", "NAME"), val: a.nombre, onChange: a.setNombre ?? noop, ph: E2("Ej. Luis Ortega", "e.g. Luis Ortega") }, { type: "field", k: E2("TELÉFONO", "PHONE"), val: a.tel, onChange: a.setTel ?? noop, ph: "(570) 555-0123", im: "tel", help: E2("Le llega un código por mensaje.", "They get a code by text message.") },
     { type: "group", k: E2("LOS TÉRMINOS", "THE TERMS") },
     { type: "field", k: E2("TURNO", "SHIFT"), val: f.turno, onChange: (v) => a.set?.({ turno: v }), ph: E2("Ej. Viernes y sábado, 5 a 10 PM", "e.g. Friday and Saturday, 5 to 10 PM"), max: 80, count: `${f.turno.length}/80` },
-    { type: "field", k: E2("PAGO POR ENTREGA", "PAY PER DELIVERY"), val: f.pago, onChange: (v) => a.set?.({ pago: v.replace(/[^\d.]/g, "") }), pre: "$", im: "decimal", help: E2("De $0 a $100. Lo pagas tú, fuera de la app. La propina es 100 % del repartidor.", "From $0 to $100. You pay it, outside the app. The tip is 100% the driver's.") },
+    cajaDinero(E2, { k: E2("PAGO POR ENTREGA", "PAY PER DELIVERY"), val: f.pago, cero: true, max: 100, onChange: (v) => a.set?.({ pago: v }), help: E2("De $0 a $100. Lo pagas tú, fuera de la app. La propina es 100 % del repartidor.", "From $0 to $100. You pay it, outside the app. The tip is 100% the driver's.") }),
     { type: "chips", k: E2("CADA CUÁNTO SE LE PAGA", "HOW OFTEN THEY ARE PAID"), items: (Object.keys(P) as Periodo[]).map((p) => ({ l: P[p], v: f.periodo === p ? "selected" : "filter", onClick: () => a.set?.({ periodo: p }) })) },
     { type: "note", tone: "info", icon: "info", t: E2("Si la persona los rechaza o no responde, puedes proponer otros. Cambiarlos reemplaza la propuesta anterior.", "If the person declines or does not reply, you can propose others. Changing them replaces the earlier proposal.") }];
   if (a.error) B.push({ type: "note", tone: "danger", icon: "warning", t: E2(a.error.es, a.error.en) });
-  B.push({ type: "acts", items: [{ l: a.enviando ? E2("Enviando…", "Sending…") : E2("Enviar invitación", "Send invitation"), v: "primary", off: f.turno.trim().length < 2 || !(pago >= 0 && pago <= 100) || !f.pago || !a.nombre.trim() || a.tel.replace(/\D/g, "").length < 10 || !!a.enviando, onClick: a.enviar ?? noop }] });
+  B.push({ type: "acts", items: [{ l: a.enviando ? E2("Enviando…", "Sending…") : E2("Enviar invitación", "Send invitation"), v: "primary", off: f.turno.trim().length < 2 || pagoMal || !a.nombre.trim() || a.tel.replace(/\D/g, "").length < 10 || !!a.enviando, onClick: a.enviar ?? noop }] });
   return B;
 }
 export function bloquesRepartidorDetalle(a: { E2: Tr; r: RepFila; f: TerminosForm; error?: { es: string; en: string } | null; confirmaQuitar?: boolean; set?: (p: Partial<TerminosForm>) => void; volver?: Fn; proponer?: Fn; quitar?: Fn; confirmar?: Fn; no?: Fn }): Bloque[] {
@@ -173,7 +174,7 @@ export function bloquesRepartidorDetalle(a: { E2: Tr; r: RepFila; f: TerminosFor
   if (t) B.push({ type: "group", k: E2("TÉRMINOS ACTUALES", "CURRENT TERMS"), first: true }, { type: "kv", items: [{ k: E2("TURNO", "SHIFT"), v: t.turno }, { k: E2("PAGO POR ENTREGA", "PAY PER DELIVERY"), v: usd(t.pagoCents) }, { k: E2("SE PAGA", "PAID"), v: P[t.periodo] }, { k: E2("ESTADO", "STATUS"), v: t.estado === "vigente" ? E2("Vigentes", "In force") : t.estado === "propuesta" ? E2("Esperando respuesta", "Waiting for reply") : t.estado === "rechazada" ? E2("Rechazados", "Declined") : E2("Terminados", "Ended") }] });
   B.push({ type: "group", k: E2("CAMBIAR LOS TÉRMINOS", "CHANGE THE TERMS"), first: !t },
     { type: "field", k: E2("TURNO", "SHIFT"), val: f.turno, onChange: (v) => a.set?.({ turno: v }), max: 80, count: `${f.turno.length}/80` },
-    { type: "field", k: E2("PAGO POR ENTREGA", "PAY PER DELIVERY"), val: f.pago, onChange: (v) => a.set?.({ pago: v.replace(/[^\d.]/g, "") }), pre: "$", im: "decimal" },
+    cajaDinero(E2, { k: E2("PAGO POR ENTREGA", "PAY PER DELIVERY"), val: f.pago, cero: true, max: 100, onChange: (v) => a.set?.({ pago: v }) }),
     { type: "chips", items: (Object.keys(P) as Periodo[]).map((p) => ({ l: P[p], v: f.periodo === p ? "selected" : "filter", onClick: () => a.set?.({ periodo: p }) })) });
   if (a.error) B.push({ type: "note", tone: "danger", icon: "warning", t: E2(a.error.es, a.error.en) });
   B.push({ type: "acts", items: [{ l: E2("Proponer los nuevos", "Propose the new terms"), v: "primary", onClick: a.proponer ?? noop }] });

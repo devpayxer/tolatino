@@ -6,6 +6,7 @@ import { esSuNegocio } from "./su-persona";
 import { idioma } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cuandoBi, SENAL_L_UI, type Bi } from "./evt-comun";
+import { enteroDe, leerEntero, primerMal } from "@/lib/dinero-comun";
 
 /* 6j · Super Admin › Eventos y boletos completo (fase6-eventos.md §4 6j; admin-dashboard ADM-EVT L174–186, L74, L291):
    - Cupos y venta de UNA fecha en la ficha del evento: cada tipo de boleto, mesa y el aforo del día con lo vendido, apartado y lo que queda;
@@ -89,9 +90,9 @@ export async function ajustarCupo(s: Staff, fechaId: string, kind: "tipo" | "mes
   const m = String(motivo ?? "").trim().slice(0, 500);
   if (m.length < 4) return no("Escribe el motivo: lo ve el organizador.");
   if (!["tipo", "mesa", "dia", "rsvp"].includes(kind) || (kind !== "dia" && kind !== "rsvp" && !ID.test(String(ref ?? "")))) return no("Ese cupo no existe.");
-  const n = Number(String(cantidadTxt ?? "").replace(/[,\s]/g, ""));
-  if (!Number.isInteger(n) || n < 0 || n > (kind === "rsvp" ? 20000 : 100000)) return no(`Escribe un número entero (de 0 a ${kind === "rsvp" ? "20,000" : "100,000"}).`);
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b), mal = primerMal([cantidadTxt, leerEntero]), n = enteroDe(cantidadTxt);
+  if (mal) return no(E2(mal.es, mal.en));
+  if (!(n >= 0) || n > (kind === "rsvp" ? 20000 : 100000)) return no(`Escribe un número entero (de 0 a ${kind === "rsvp" ? "20,000" : "100,000"}).`);
   try {
     const r = await tx(async (c): Promise<R & { aviso?: { biz: string; v: Record<string, string | Bi> } }> => {
       const f = await fechaAdm(c, s, fechaId);
@@ -133,7 +134,7 @@ export async function ajustarCupo(s: Staff, fechaId: string, kind: "tipo" | "mes
       await auditar(c, { actor: s.id, action: "evento.cupo.ajustar", targetKind: "event", targetId: f.eid, city: f.city, before: { [x.nombre?.es ?? "Aforo del día"]: x.q }, after: { [x.nombre?.es ?? "Aforo del día"]: n, fecha: f.dia }, reason: m });
       return { ok: true, msg: `Cupo ajustado: ${que}. El organizador recibe el aviso.`, aviso: { biz: f.biz, v: { evento: f.title, cuando: cuandoBi(f.dia, f.h0), que: { es: que, en: queEn }, motivo: m } } };
     });
-    if (r.ok && r.aviso) await avisarNegocio(r.aviso.biz, "evt_ajuste_admin", r.aviso.v, { href: "/panel", ref: ["event_date", fechaId] });
+    if (r.ok && r.aviso) await avisarNegocio(r.aviso.biz, "evt_ajuste_admin", r.aviso.v, { href: `/panel/${r.aviso.biz}/eventos`, ref: ["event_date", fechaId] });
     return r.ok ? { ok: true, msg: r.msg } : r;
   } catch (e) {
     if (/check|_check/.test(String((e as Error).message))) return no("No baja de lo vendido y apartado.");
@@ -169,7 +170,7 @@ export async function extenderVenta(s: Staff, fechaId: string, hasta: "doors" | 
     await auditar(c, { actor: s.id, action: "evento.venta.extender", targetKind: "event", targetId: f.eid, city: f.city, before: { venta_hasta: x.antesH }, after: { venta_hasta: x.nuevaH, fecha: f.dia }, reason: m });
     return { ok: true, msg: `Venta extendida: ${que}. El organizador recibe el aviso.`, aviso: { biz: f.biz, v: { evento: f.title, cuando: cuandoBi(f.dia, f.h0), que: { es: que, en: queEn }, motivo: m } } };
   });
-  if (r.ok && r.aviso) await avisarNegocio(r.aviso.biz, "evt_ajuste_admin", r.aviso.v, { href: "/panel", ref: ["event_date", fechaId] });
+  if (r.ok && r.aviso) await avisarNegocio(r.aviso.biz, "evt_ajuste_admin", r.aviso.v, { href: `/panel/${r.aviso.biz}/eventos`, ref: ["event_date", fechaId] });
   return r.ok ? { ok: true, msg: r.msg } : r;
 }
 
@@ -249,7 +250,7 @@ export type Actividad360 = NonNullable<Awaited<ReturnType<typeof actividadEvento
 export async function eventos360(negocio: string) {
   const [L, C] = await Promise.all([
     db().query<{ st: string; n: number; neto: number }>(
-      `select s.status as st, count(*)::int as n, coalesce(sum(coalesce(s.net_cents, (evt_liq_calc(s.event_date_id)).base)), 0)::int as neto from event_settlements s where s.business_id = $1 group by 1`, [negocio]),
+      `select s.status as st, count(*)::int as n, coalesce(sum(coalesce(s.net_cents, (evt_tramo_calc(s.event_date_id, s.tramo)).base)), 0)::int as neto from event_settlements s where s.business_id = $1 group by 1`, [negocio]),
     db().query<{ evento: Bi; scope: string; reason: string; by: string; ordenes: number; devuelto: number; at: string }>(
       `select e.title as evento, x.scope, x.reason_key as reason, x.by_kind as by, x.orders_n as ordenes, x.refunded_cents as devuelto, to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
          from event_cancellations x join events e on e.id = x.event_id where x.business_id = $1 order by x.created_at desc limit 10`, [negocio]),

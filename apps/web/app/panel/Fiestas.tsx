@@ -6,6 +6,7 @@
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { resumenFiesta } from "@/lib/fiestas-comun";
+import { POLITICAS, POLITICA_L } from "@/lib/fiestas-politica";
 import { fiestaDia, fiestaGuardar, type FiestaIn } from "./acciones-fiesta";
 import type { Ctx, Sec } from "./Panel";
 import { esperaCobro } from "./cobro-espera";
@@ -45,6 +46,11 @@ export function herramientaFiestaBloques(c: Ctx): Sec {
       n: h.perDay, fmt: String, sig: (n, d) => d < 0 ? Math.max(1, n - 1) : Math.min(20, n + 1), save: (n) => save({ perDay: n }) }),
     pasoSrv({ t: E2("Hasta dónde vas", "How far you travel"), s: E2("Millas desde tu dirección. En 0 solo en tu local.", "Miles from your address. At 0 only at your place."),
       n: h.zone ?? 0, fmt: (n) => n ? `${n} mi` : E2("Solo aquí", "Here only"), sig: (n, d) => d < 0 ? Math.max(0, n - 5) : Math.min(150, n + 5), save: (n) => save({ zone: n }) }),
+    { type: "chips", k: E2("SI EL CLIENTE CANCELA", "IF THE CUSTOMER CANCELS"), help: E2("LO YA PEDIDO NO CAMBIA", "EXISTING REQUESTS DO NOT CHANGE"),
+      items: POLITICAS.map((p) => ({ l: `${es ? POLITICA_L[p].es : POLITICA_L[p].en} · ${E2(`${h.politicas[p]} días`, `${h.politicas[p]} days`)}`, v: h.plazo.politica === p ? "selected" : "filter", onClick: () => save({ politica: p }) })) },
+    { type: "note", tone: h.plazo.limitada ? "warn" : "info", icon: h.plazo.limitada ? "warning" : "info", t: h.plazo.limitada
+      ? E2(`En tu estado, por ahora, cancelar es gratis hasta ${h.plazo.dias} días antes, aunque elijas más. Si cancelan después, el depósito se queda contigo.`, `In your state, for now, cancelling is free up to ${h.plazo.dias} days before, even if you pick more. If they cancel later, you keep the deposit.`)
+      : E2(`Gratis hasta ${h.plazo.dias} días antes de la fiesta. Si cancelan después, el depósito se queda contigo. Si cancelas tú, o no llegas y el cliente lo dice, vuelve completo.`, `Free up to ${h.plazo.dias} days before the party. If they cancel later, you keep the deposit. If you cancel, or do not show up and the customer says so, it goes back in full.`) },
     { type: "chips", k: E2("SE APARTA EN LA APP HASTA", "BOOKED IN THE APP UP TO"), help: E2("MÁS LEJOS: «LLAMA PARA ESA FECHA»", "FURTHER OUT: “CALL FOR THAT DATE”"),
       items: ([90, 180, 365] as const).map((d) => ({ l: E2(`${d} días`, `${d} days`), v: h.ahead === d ? "selected" : "filter", onClick: () => save({ ahead: d }) })) },
     { type: "group", k: E2("TUS FECHAS · TOCA PARA MARCAR OCUPADA O LIBRE", "YOUR DATES · TAP TO MARK BOOKED OR FREE") },

@@ -4,7 +4,7 @@
 // Uso: node pruebas/e2e/alta-respuestas.cjs [CAT,CAT…]   (sin nada: las 17). Capturas solo con PRUEBAS_CAPTURAS=<carpeta>.
 const ENT = require('../lib/entorno.cjs'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
-const N = require('../lib/negocio-nuevo.cjs'), { hastaD1 } = require('../lib/alta-hasta-d1.cjs');
+const N = require('../lib/negocio-nuevo.cjs'), { hastaD1, direccionE1 } = require('../lib/alta-hasta-d1.cjs');
 const B = ENT.B, FP = ENT.rec('fotos') + '/', CAP = process.env.PRUEBAS_CAPTURAS || '', sql = N.sql;
 if (CAP) fs.mkdirSync(CAP, { recursive: true });
 const C1 = '[data-screen-label^="ONB-NEG-C1"]', D1 = '[data-screen-label^="ONB-NEG-D1"]', E1 = '[data-screen-label^="ONB-NEG-E1"]';
@@ -14,13 +14,13 @@ const CASOS = {
   AUTO: { cat: 'Servicios de Auto', sub: 'Cambio de aceite', r: { work: 'Tengo taller', bays: 3 }, db: [['select bays from trade_settings where business_id = $N', '3']] },
   BELL: { cat: 'Belleza y Salud', sub: 'Barbería', r: { team: 'Trabajo solo', walk: 'Solo con cita' }, vende: { 'Corte': 25 },
     db: [[`select filter_values @> '{cita}' and not filter_values @> '{walkin}' from businesses where id = $N`, 't'], [`select count(*) from items where business_id = $N and sell and price_cents = 2500 and svc_kind = 'fijo'`, '1']] },
-  FOOD: { cat: 'Comida y Bebidas', sub: 'Comida casera', r: { how: ['Para llevar · pickup', 'Delivery propio'], fee: '$3', efe: true },
+  FOOD: { cat: 'Comida y Bebidas', sub: 'Comida casera', r: { how: ['Para llevar · recoger', 'Delivery propio'], fee: '$3', efe: true },
     db: [['select pickup, delivery, fee_cents, pay_cash_delivery from delivery_settings where business_id = $N', 't|t|300|t']] },
   HOGAR: { cat: 'Servicios del Hogar', sub: 'Plomería', r: { zone: '20 mi', h24: true }, db: [['select service_radius_mi from businesses where id = $N', '20'], ['select h24 from trade_settings where business_id = $N', 't']] },
   NOCHE: { cat: 'Vida Nocturna', sub: 'Bar', r: { cover: 10, edad: '18+', lista: true, mesas: true }, vende: {}, agrega: ['Paquete de cumpleaños', 150],
     db: [['select cover_cents, min_age, list_on, list_until_min from noche_settings where business_id = $N', '1000|18|t|660'], [`select 'rsv' = any(modules_on) from businesses where id = $N`, 't'], [`select svc_kind is null, price_cents, sell from items where business_id = $N and name->>'es' = 'Paquete de cumpleaños'`, 't|15000|f'], // lo agregado a mano no es la entrada
       [`select svc_kind, price_cents, sell from items where business_id = $N and name->>'es' = 'Entrada general'`, 'cover|1000|t']], pagina: [/18\+/, /\$10/], no: [/EDAD\s+21\+/, /Sin publicar/, /Brugal|Hookah/] },
-  MERC: { cat: 'Mercados y Bodegas', sub: 'Supermercado latino', r: { how: ['Pickup: lo preparo y lo recogen', 'Entrega a domicilio'], fee: '$4', efe: true, min: 20, ebt: true, lb: true }, vende: { 'Plátanos verdes (3)': 2 },
+  MERC: { cat: 'Mercados y Bodegas', sub: 'Supermercado latino', r: { how: ['Para recoger: lo preparo y lo recogen', 'Entrega a domicilio'], fee: '$4', efe: true, min: 20, ebt: true, lb: true }, vende: { 'Plátanos verdes (3)': 2 },
     db: [['select pickup, delivery, fee_cents, min_order_cents, pay_cash_delivery from delivery_settings where business_id = $N', 't|t|400|2000|t'], ['select ebt, weighs_front from retail_settings where business_id = $N', 't|t'], [`select unit, shop_kind, sell from items where business_id = $N`, 'u|unid|t']], pagina: [/\$4 · mín\. \$20/], no: [/\$3\.99/] },
   FIESTA: { cat: 'Fiestas y Celebraciones', sub: 'Renta de mesas y sillas', r: { kind: 'Rento artículos', dep: 100, zone: '30 mi', mont: true }, vende: { 'Mantelería · por mesa': 8 },
     db: [['select deposit_cents from fiesta_settings where business_id = $N', '10000'], ['select service_radius_mi from businesses where id = $N', '30'],
@@ -85,7 +85,7 @@ async function una(br, k) {
     await foto(p, '2-vendes');
     await p.locator('button, span, div').filter({ hasText: /^Seguir( · .*)?$/ }).last().click();
     await p.locator(E1).first().waitFor({ timeout: 20000 }); await p.waitForTimeout(300);
-    const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await dir.fill('412 N Wyoming St'); await p.waitForTimeout(400);
+    const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await direccionE1(p); await p.waitForTimeout(400);
     await p.getByText('Seguir', { exact: true }).last().click(); await p.waitForTimeout(900);
     await p.locator('input[type=file]').nth(1).setInputFiles([FP + 'portada.jpg', FP + 'galeria.png']);
     await p.waitForFunction(() => document.querySelectorAll('[aria-label="Quitar foto"]').length === 2, null, { timeout: 20000 }); await p.waitForTimeout(800);

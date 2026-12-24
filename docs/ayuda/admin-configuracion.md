@@ -19,7 +19,10 @@ escritorio. Ver: permiso de Sistema. Cambiar: **solo un Admin**. Versión: 14 no
 - **Auto-ocultar por reportes** se ve aquí y se cambia en Contenido › Auto-moderación, junto con el interruptor de su regla.
 
 ## Cómo se usa
-1. Toca el valor. 2. Escribe el valor nuevo (número entero). 3. Elige o escribe el motivo. 4. **Guardar**.
+1. Toca el valor. 2. Escribe el valor nuevo. 3. Elige o escribe el motivo. 4. **Guardar**.
+- El dinero se escribe en **dólares**, con punto o con coma para los centavos: `15`, `15.50`, `15,50` o `1,500.50`. Lo demás (minutos, días, intentos) es un número entero.
+- Lo que se puede leer de dos maneras no se adivina: «1.250» pregunta si es 1.25 o 1,250 y no guarda nada.
+- Un monto que cambia **diez veces o más** enseña el antes y el después; toca **Guardar** otra vez para confirmarlo.
 - Aplica **desde ahora en todas las ciudades**. Lo que ya pasó no cambia (una publicación editada sigue editada).
 - Queda en la auditoría con **antes → después**, quién y el motivo.
 
@@ -28,7 +31,10 @@ escritorio. Ver: permiso de Sistema. Cambiar: **solo un Admin**. Versión: 14 no
 |---|---|
 | Valor dentro de sus límites | Se guarda, aplica al instante y queda en la auditoría. |
 | Fuera de sus límites (p. ej. 2 min para editar, mínimo 5) | «Entre 5 min y 1,440 min.» No se guarda. La base también lo rechaza. |
-| No es un número entero | «Escribe un número entero.» |
+| Escribes el dinero con coma («1,5», «12,50») | Es $1.50 y $12.50. |
+| Escribes «1.250» | «¿1.250 es 1.25 o 1,250? Escribe 1.25 o 1250.» No se guarda. |
+| De $15 a $1.50 (diez veces) | «El precio cambia diez veces o más ($15 → $1.50). Confírmalo para guardar.» Se guarda con un segundo **Guardar**. |
+| No es un número entero donde se pide uno | «Escribe un número entero: 15» No se guarda. |
 | El mismo valor | «Ya tiene ese valor.» |
 | Fila SOLO LECTURA | «Todavía no se cambia aquí: …» con el motivo. |
 | No eres Admin | Ves los valores; «Solo un Admin cambia la configuración.» |
@@ -44,18 +50,18 @@ escritorio. Ver: permiso de Sistema. Cambiar: **solo un Admin**. Versión: 14 no
 ## Soporte
 La sección **Soporte**: horas hábiles para la primera respuesta de un caso (8), días que atiende el equipo (5 = lunes a viernes; 6 hasta el
 sábado; 7 todos los días), hora en que empieza (9) y termina (18), casos que una persona abre al día (5; uno de seguridad nunca se frena),
-**tope de devolución del rol Soporte** por caso (5000 centavos = $50; más lo devuelven Finanzas o un Admin) y días para reabrir un caso resuelto
+**tope de devolución del rol Soporte** por caso ($50; más lo devuelven Finanzas o un Admin) y días para reabrir un caso resuelto
 (7). Las pantallas de Soporte, Mi cuenta (también Avisos › Soporte), el panel y El Compa dicen el horario con estos valores (arriba de la
 sección sale cómo lo dicen: «El equipo atiende lunes a viernes, de 9 AM a 6 PM»); el plazo de cada caso lo calcula la base con ellos, y el
 tope lo lee la base en el momento de devolver.
 
 **English:** the **Support** section: business hours to first reply (8), days the team works (5 = Mon–Fri), start (9) and end (18) hour, cases
-per person per day (5; safety cases are never blocked), the **Support role refund cap** per case (5000 cents = $50; Finance or an Admin refund
+per person per day (5; safety cases are never blocked), the **Support role refund cap** per case ($50; Finance or an Admin refund
 more) and days to reopen a resolved case (7). Screens read the hours from here; the database computes each case deadline and reads the cap at
 refund time.
 
 ## El Compa
-La sección **El Compa**: tope de gasto del mes (10000 centavos = $100; 0 = sin IA), aviso antes del tope (80 %), espera máxima de la IA (8000
+La sección **El Compa**: tope de gasto del mes ($100; 0 = sin IA), aviso antes del tope (80 %), espera máxima de la IA (8000
 ms; pasado eso contestan las reglas fijas), respuesta más larga, mensajes por persona en una hora (20) y en un día (60), turnos por conversación
 (20), cierre de una conversación (24 h), vencimiento de una acción preparada (15 min), operaciones de la persona que ve El Compa (10),
 **cuánto se guardan las conversaciones (12 meses; después solo cifras)**, los límites de las respuestas automáticas, del copiloto y de WhatsApp y
@@ -154,7 +160,8 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
   interruptores **Auto · cotizar a hasta 3 talleres** (`sol_pq_auto`) y **Auto · preguntar por una pieza** (`sol_pz`): 1 = encendido, 0 =
   apagado al momento; lo ya pedido sigue su curso.
 - **Dinero › Plan Free · pedidos o citas en línea al mes** (`free_ops_cap`, 10; 0–1000): el techo de un negocio Free (pedidos, citas,
-  reservas y solicitudes en línea, por mes de su ciudad). Al llegar, su página muestra Llamar. El panel (Plan, Menú, Servicios) y el Super
+  reservas y solicitudes en línea, por mes de su ciudad). Cuenta lo que el negocio aceptó o
+  está por contestar: lo que rechazó, venció o se canceló antes de aceptarse no. Al llegar, su página muestra Llamar. El panel (Plan, Menú, Servicios) y el Super
   Admin (Planes, Catálogo) dicen el valor.
 - **Licencias:** el aviso de revisión (`lic_aviso_dias`, 14 días) también lo dice Analítica («POR VENCER EN 14 DÍAS»).
 
@@ -165,6 +172,13 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
   con las dos. El cambio pide motivo y queda en la auditoría.
 - **Negocios › Citas · cuánto tiene el cliente para contestar otra hora** (`cita_prop_h`, 24; 2–72 horas): vale igual para una solicitud nueva y para una cita
   confirmada. Vence antes si llega la hora propuesta o, en la confirmada, la hora de la cita. Un cambio solo toca las propuestas nuevas.
+- **Negocios › Por persona** (siete valores, para las citas): cuántas solicitudes puede tener una persona.
+  - **Esperando respuesta**: 4 en un negocio (`tope_persona_esperando_negocio`, 1–50) y 6 en total (`tope_persona_esperando_total`, 1–100). Las que ya vencieron no cuentan.
+  - **Por delante** (sin contestar o confirmadas que todavía no pasan): 8 en un negocio (`tope_persona_vivas_negocio`, 1–100) y 12 en total (`tope_persona_vivas_total`, 1–200). Las que llevan depósito no cuentan.
+  - **Enviadas en 24 horas**, también las canceladas y las vencidas: 8 a un negocio (`tope_persona_dia_negocio`, 1–100) y 15 en total (`tope_persona_dia_total`, 1–200).
+  - **Parte del cupo de un negocio Free** (`tope_persona_cupo_pct`, 50 %; 10–100): de las solicitudes en línea del mes, cuántas puede usar una sola persona. Con 100 no hay límite por persona.
+  - No cuentan las visitas de un plan, las urgencias ni las visitas de garantía, y cambiar la hora de una cita propia no se frena. En consultorios y oficinas de profesionales no hay cambio de hora: se cancela y se pide otra, y esa sí cuenta en las 24 horas y en el cupo del mes.
+  - Si se cumplen varias a la vez, la persona ve primero la que no se arregla cancelando (el cupo del mes o las 24 horas): así nadie cancela una cita para nada. El cambio vale para la próxima solicitud; las ya enviadas siguen igual.
 
 ## Avisos y canales: los SMS de promoción
 - **Avisos y canales › SMS de promoción** (`sms_promociones`, 0; 0–1): con **0** (de fábrica) no sale ningún SMS de promoción (campañas por SMS,
@@ -191,7 +205,10 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 - **Auto-hide by reports** shows here and is changed in Content › Auto-moderation, together with the switch of its rule.
 
 ### How to use it
-1. Tap the value. 2. Type the new value (a whole number). 3. Choose or type the reason. 4. **Save**.
+1. Tap the value. 2. Type the new value. 3. Choose or type the reason. 4. **Save**.
+- Money is typed in **dollars**, with a point or a comma for the cents: `15`, `15.50`, `15,50` or `1,500.50`. Everything else (minutes, days, attempts) is a whole number.
+- Anything that can be read two ways is not guessed: “1.250” asks whether it is 1.25 or 1,250 and saves nothing.
+- An amount that changes **ten times or more** shows the before and after; tap **Save** again to confirm it.
 - It applies **from now on in all cities**. What already happened does not change (an edited post stays edited).
 - It goes into the audit trail with **before → after**, who and the reason.
 
@@ -200,7 +217,10 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 |---|---|
 | Value within its limits | It is saved, applies at once and goes into the audit trail. |
 | Outside its limits (e.g. 2 min to edit, minimum 5) | «Between 5 min and 1,440 min.» It is not saved. The database rejects it too. |
-| Not a whole number | «Type a whole number.» |
+| You type money with a comma (“1,5”, “12,50”) | It is $1.50 and $12.50. |
+| You type “1.250” | “Is 1.250 1.25 or 1,250? Write 1.25 or 1250.” Nothing is saved. |
+| From $15 to $1.50 (ten times) | “The price changes ten times or more ($15 → $1.50). Confirm it to save.” A second **Save** saves it. |
+| Not a whole number where one is needed | “Write a whole number: 15” Nothing is saved. |
 | The same value | «It already has that value.» |
 | READ-ONLY row | «It cannot be changed here yet: …» with the reason. |
 | You are not an Admin | You see the values; «Only an Admin changes settings.» |
@@ -216,13 +236,13 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 ### Support
 The **Support** section: business hours for the first reply to a case (8), days the team works (5 = Monday to Friday; 6 up to Saturday; 7
 every day), the hour it starts (9) and ends (18), cases one person opens per day (5; a safety case is never held back), the **Support role
-refund cap** per case (5000 cents = $50; Finance or an Admin refund more) and days to reopen a resolved case (7). The Support screens, My
+refund cap** per case ($50; Finance or an Admin refund more) and days to reopen a resolved case (7). The Support screens, My
 account (also Notifications › Support), the dashboard and El Compa state the hours with these values (at the top of the section it shows how
 they say it: «The team is available Monday to Friday, 9 AM to 6 PM»); the database computes each case's deadline with them, and it reads the
 cap at the moment of the refund.
 
 ### El Compa
-The **El Compa** section: the monthly spending cap (10000 cents = $100; 0 = no AI), the warning before the cap (80 %), the longest wait for
+The **El Compa** section: the monthly spending cap ($100; 0 = no AI), the warning before the cap (80 %), the longest wait for
 the AI (8000 ms; after that the fixed rules answer), the longest reply, messages per person per hour (20) and per day (60), turns per
 conversation (20), closing a conversation (24 hours), expiry of a prepared action (15 minutes), operations of the person that El Compa sees
 (10), **how long conversations are kept (12 months; after that, numbers only)**, the limits for auto-replies, for the copilot and for WhatsApp
@@ -309,7 +329,8 @@ notices show the value from here.
   switches **Auto · quote from up to 3 shops** (`sol_pq_auto`) and **Auto · ask for a part** (`sol_pz`): 1 = on, 0 = off right away; requests
   already sent carry on.
 - **Money › Free plan · online orders or appointments per month** (`free_ops_cap`, 10; 0–1000): the ceiling for a Free business (online
-  orders, appointments, reservations and requests, per month of its city). When it is reached, its page shows Call. The dashboard (Plan, Menu,
+  orders, appointments, reservations and requests, per month of its city). It counts what the business accepted or
+  still has to answer: what was declined, expired or cancelled before being accepted does not count. When it is reached, its page shows Call. The dashboard (Plan, Menu,
   Services) and the Super Admin (Plans, Catalog) state the value.
 - **Licenses:** the review notice (`lic_aviso_dias`, 14 days) is also stated by Analytics («EXPIRING IN 14 DAYS»).
 
@@ -320,6 +341,13 @@ notices show the value from here.
   for a reason and stays in the audit log.
 - **Businesses › Bookings · how long the client has to answer another time** (`cita_prop_h`, 24; 2–72 hours): the same for a new request and for a confirmed
   booking. It expires earlier if the proposed time comes first or, when confirmed, the booking time. A change only affects new proposals.
+- **Businesses › Per person** (seven values, for bookings): how many requests one person can have.
+  - **Waiting for a reply**: 4 with one business (`tope_persona_esperando_negocio`, 1–50) and 6 in total (`tope_persona_esperando_total`, 1–100). Expired ones do not count.
+  - **Coming up** (unanswered, or confirmed and not yet past): 8 with one business (`tope_persona_vivas_negocio`, 1–100) and 12 in total (`tope_persona_vivas_total`, 1–200). Those with a deposit do not count.
+  - **Sent in 24 hours**, including cancelled and expired ones: 8 to one business (`tope_persona_dia_negocio`, 1–100) and 15 in total (`tope_persona_dia_total`, 1–200).
+  - **Share of a Free business's monthly limit** (`tope_persona_cupo_pct`, 50%; 10–100): how many of the month's online requests one person can use. At 100 there is no per-person limit.
+  - Plan visits, emergencies and warranty visits do not count, and changing the time of your own booking is never blocked. Clinics and professional offices have no time change: the person cancels and asks again, and that request does count toward the 24 hours and the monthly limit.
+  - If several apply at once, the person sees first the one that cancelling does not fix (the monthly limit or the 24 hours), so nobody cancels a booking for nothing. A change applies to the next request; those already sent stay as they are.
 
 ### Notifications and channels: promotional texts
 - **Notifications and channels › Promotional texts** (`sms_promociones`, 0; 0–1): with **0** (the default) no promotional text goes out (campaigns by

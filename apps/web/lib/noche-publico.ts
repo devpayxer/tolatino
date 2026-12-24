@@ -1,7 +1,8 @@
 import "server-only";
 import { db } from "./db";
 import { cuentaActiva, depositoVisible, esPro } from "./cuenta-activa";
-import { herramientaNoche } from "./noche";
+import { enLugar } from "./encendido-pendiente";
+import { herramientaNoche, programaSemana } from "./noche";
 import { SERVICIO_NOCHE, SERVICIO_VIVO } from "./visible-publico";
 import { POR_FECHA, type Bi, type EstaNoche, type FilaNoche, type KindNoche, type NocheDia } from "./noche-comun";
 
@@ -24,16 +25,18 @@ export type NochePublica = {
   lic: boolean; tags: string[]; lista: boolean; mesas: boolean;
   // Lista y mesas en la app (4nc).
   booking: boolean;
+  // «Esta semana»: cada noche que abre, con su cover (si lo publica), quién toca y el enlace a su evento.
+  semana: { fecha: string; dow: number; cover: number | null; artista: Bi | null; nota: Bi | null; href: string | null; boletos: boolean }[];
 };
 
 const hm = (s: string) => { const [h, m] = s.split(":").map(Number) as [number, number]; return h * 60 + m; };
 export async function nochePublica(negocio: string): Promise<NochePublica | null> {
   const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; off: Record<string, unknown> | null; fv: string[]; cat: string; mods: string[];
-    ahora: number; dow: number; hay: boolean }>(
+    ahora: number; hay: boolean }>(
     `select b.id, b.name, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             b.modules_off as off, b.filter_values as fv, b.category_id as cat, b.modules_on as mods,
             (extract(hour from now() at time zone ci.timezone) * 60 + extract(minute from now() at time zone ci.timezone))::int as ahora,
-            extract(dow from now() at time zone ci.timezone)::int as dow, exists (select 1 from noche_settings s where s.business_id = b.id) as hay
+            exists (select 1 from noche_settings s where s.business_id = b.id) as hay
        from businesses b join cities ci on ci.id = b.city_id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-NOCHE") return null;
   const h = await herramientaNoche(negocio);
@@ -56,13 +59,15 @@ export async function nochePublica(negocio: string): Promise<NochePublica | null
         and ${SERVICIO_NOCHE("i")} order by i.sort, i.id`, [negocio]);
   // La Lista sigue a «Esta noche»: sin lista esa noche, no sale; la hora es la de la herramienta.
   // La noche especial sale solo con su evento en vivo (6b).
-  const servicios = I.rows.filter((s) => (s.k !== "lista" || h.lista) && (s.k !== "evento" || !!s.ev)).map((s) => ({ ...s, dep: depositoVisible(s.dep, activa), ...(s.k === "lista" && h.listaHasta != null ? { until: h.listaHasta } : {}) }));
+  const servicios = I.rows.filter((s) => (s.k !== "lista" || h.lista) && (s.k !== "evento" || !!s.ev)).map((s) => ({ ...s, dep: enLugar("noche-reservas") ? 0 : depositoVisible(s.dep, activa), ...(s.k === "lista" && h.listaHasta != null ? { until: h.listaHasta } : {}) }));
   const usados = new Set(servicios.map((x) => x.sec));
-  const lic = (await db().query(`select 1 from licenses where business_id = $1 and kind = 'pa_plcb' and status = 'valid' and member_id is null limit 1`, [negocio])).rowCount! > 0;
-  // Hoy (la fecha de la noche, corte 6 AM): ¿abrió, abre más tarde o no abre?
-  const H = (await db().query<{ open: boolean; ranges: [string, string][] }>(
-    `select open, ranges from business_hours where business_id = $1 and coalesce(module, '') = '' and weekday = $2`, [negocio, h.noches[0]?.dow ?? b.dow])).rows[0];
-  const rg = H?.open && H.ranges?.length ? H.ranges : null;
+  const lic = (await db().query(`select 1 from licenses l where l.business_id = $1 and l.kind = 'pa_plcb' and l.status = 'valid' and l.member_id is null and licencia_vale(l.id) limit 1`, [negocio])).rowCount! > 0;
+  // Hoy (la fecha de la noche, corte 6 AM): ¿abrió, abre más tarde o no abre? Con los días especiales (los lee herramientaNoche).
+  const rg = h.rangosHoy.length ? h.rangosHoy : null;
+  // La semana: lo anunciado por noche. Se enseña si el local publica su cover o anunció algo.
+  const P = h.porFecha ? null : await programaSemana(negocio, h.hoy);
+  const semana = P && (b.hay || P.size) ? h.noches.filter((n) => n.abre).map((n) => { const p = P.get(n.fecha);
+    return { fecha: n.fecha, dow: n.dow, cover: b.hay ? n.cover : null, artista: p?.artista ?? null, nota: p?.nota ?? null, href: p?.href ?? null, boletos: !!p?.boletos }; }) : [];
   const abre = rg ? hm(rg[0]![0]) - 720 : null, ult = rg ? rg[rg.length - 1]! : null, cierra = ult ? (hm(ult[1]) <= hm(ult[0]) ? hm(ult[1]) + 720 : hm(ult[1]) - 720) : null;
   const ahoraN = b.ahora < 360 ? b.ahora + 720 : b.ahora - 720; // minutos desde las 12 PM de esta noche
   const hoy: NochePublica["hoy"] = !rg ? "cerrado" : abre != null && ahoraN < abre ? "aun" : "abierto";
@@ -70,7 +75,7 @@ export async function nochePublica(negocio: string): Promise<NochePublica | null
   return {
     negocio: { id: b.id, nombre: b.name, telefono: b.phone, foto: b.foto }, kind: h.kind, porFecha: h.porFecha,
     secciones: S.rows.filter((x) => usados.has(x.id)), servicios,
-    noche: h.porFecha || !b.hay ? null : h.prox, fila: h.porFecha ? null : h.fila, nota: h.musicaNota, vestimenta: h.vestimenta,
+    noche: h.porFecha || !b.hay ? null : h.prox, fila: h.porFecha ? null : h.fila, nota: (h.prox && P?.get(h.prox.fecha)?.artista) || h.musicaNota, vestimenta: h.vestimenta, semana,
     otras: h.noches.filter((n, i) => i > 0 && n.abre && n.distinto).slice(0, 3), publicado: b.hay && !h.porFecha,
     hoy, abre, cierra, lic, tags, lista: h.lista && servicios.some((s) => s.k === "lista"), mesas: servicios.some((s) => s.k === "mesa" || s.k === "vip"),
     // Lista y mesas en la app (4nc): con el módulo encendido y sin pausa de To'Latino (Free también, sin depósito; Preguntas #7).

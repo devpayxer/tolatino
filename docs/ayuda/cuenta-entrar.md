@@ -1,6 +1,6 @@
 # Entrar o crear tu cuenta · Sign in or sign up
 
-_Pantallas: ONB-USR-1 «Entra», ONB-USR-2 «Tú», USR «Mi cuenta». Versión: 5 nov 2026. Audiencia: vecino. Tema: cuenta._
+_Pantallas: ONB-USR-1 «Entra», ONB-USR-2 «Tú», USR «Mi cuenta». Versión: 23 dic 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
 Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contraseñas: te mandamos un código de
@@ -14,7 +14,9 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
 4. si vienes de Mi cuenta o de la Comunidad, siguen tres pasos más (**Tu zona · Lo que te gusta · El barrio**,
    con las reglas y «Tengo 18 años o más»). Si vienes de un pedido o una cita, terminas aquí y sigues con lo tuyo; esos pasos los
    haces al entrar a la Comunidad. Detalle: `comunidad-vecinos-seguir-bloquear-y-mensajes.md`.
-5. Tu sesión queda abierta en ese teléfono. Para salir: **Mi cuenta → Cerrar sesión**.
+5. Tu sesión queda abierta en ese teléfono. Para salir: **Mi cuenta → Cerrar sesión**. Sin
+   conexión no se cierra: te lo dice y sigues dentro. Si en ese teléfono hay escaneos de una puerta o pasos de una entrega hechos sin señal, primero se
+   suben los escaneos; si algo no se pudo enviar, te dice cuánto es y te pregunta otra vez. Si sales igual, queda guardado en ese teléfono y se envía si vuelves a entrar ahí pronto; después de unos días ya no se puede enviar.
 
 ## Qué pasa en cada caso
 | Caso | Qué ve la persona | Qué hacer |
@@ -29,9 +31,10 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
 | Pidió el código en un aparato y lo escribe en otro | «El código venció. Pide uno nuevo.» | Pedir el código en el mismo navegador o aparato donde lo va a escribir. |
 | Pidió otro código y escribe el primero | «Ese código no es. Revísalo e inténtalo otra vez.» | Usar el último que llegó: al pedir otro desde el mismo aparato, el anterior deja de servir. Cada código sirve una sola vez. |
 | El código tiene más de 10 minutos | «El código venció. Pide uno nuevo.» | Tocar Reenviar. |
-| Cuenta suspendida (14 días) | «Tu cuenta está suspendida hasta el {fecha}. Motivo: {motivo}.» | Esperar a la fecha (se levanta sola) o escribir a Soporte. |
-| Cuenta baneada, cerrada o fusionada | «Esta cuenta no puede entrar. Motivo: {motivo}. Escríbele a Soporte.» | Pasar a una persona de Soporte. |
-| Cuenta borrándose (30 días de gracia) | «Esta cuenta se está borrando: se borra del todo el {fecha}. Si fue un error, escríbele a Soporte antes.» | Soporte puede pedir a un Admin que la restaure antes de la fecha. |
+| Cuenta suspendida (14 días) | «Tu cuenta está suspendida hasta el …. Motivo: *el motivo*.» | Esperar a la fecha (se levanta sola) o escribir a Soporte. |
+| Cuenta baneada, cerrada o fusionada | «Esta cuenta no puede entrar. Motivo: *el motivo*. Escríbele a Soporte.» | Pasar a una persona de Soporte. |
+| Tú pediste borrar tu cuenta y entras antes de los 30 días | Entras como siempre y el borrado se cancela. | Si todavía quieres borrarla, pídelo otra vez. |
+| El equipo está borrando la cuenta (30 días de gracia) | «Esta cuenta se está borrando: se borra del todo el …. Si fue un error, escríbele a Soporte antes.» | Soporte puede pedir a un Admin que la restaure antes de la fecha. |
 | Dispositivo bloqueado por el equipo | «Desde este dispositivo no se puede entrar. Escríbele a Soporte.» | Pasar a Soporte (puede ser un teléfono perdido o robado). |
 
 ## Preguntas frecuentes
@@ -60,7 +63,9 @@ straight in; if it is new, we ask for your name.
 4. If you come from My account or from the Community, three more steps follow (**Your area · What you like · The neighborhood**, with the
    rules and «I am 18 or older»). If you come from an order or an appointment, you finish here and carry on with what you were doing; you do
    those steps when you enter the Community. Details: `comunidad-vecinos-seguir-bloquear-y-mensajes.md`.
-5. Your session stays open on that phone. To leave: **My account → Sign out**.
+5. Your session stays open on that phone. To leave: **My account → Sign out**. Without a connection you
+   are not signed out: it tells you and you stay in. If that phone has door scans or delivery steps made without signal, the scans are uploaded first; if
+   something could not be sent, it tells you how much and asks again. If you still leave, it stays saved on that phone and is sent if you sign in there again soon; after a few days it can no longer be sent.
 
 ### What happens in each case
 | Case | What the person sees | What to do |
@@ -75,9 +80,10 @@ straight in; if it is new, we ask for your name.
 | Asked for the code on one device and types it on another | «The code expired. Ask for a new one.» | Ask for the code in the same browser or device where you will type it. |
 | Asked for another code and types the first one | «That code is not right. Check it and try again.» | Use the last one received: asking for another one from the same device turns off the earlier one. Each code works only once. |
 | The code is more than 10 minutes old | «The code expired. Ask for a new one.» | Tap Resend. |
-| Suspended account (14 days) | «Your account is suspended until {date}. Reason: {reason}.» | Wait for the date (it lifts on its own) or write to Support. |
-| Banned, closed or merged account | «This account cannot sign in. Reason: {reason}. Write to Support.» | Pass to a Support person. |
-| Account being deleted (30 days of grace) | «This account is being deleted: it is fully deleted on {date}. If it was a mistake, write to Support before then.» | Support can ask an Admin to restore it before the date. |
+| Suspended account (14 days) | «Your account is suspended until *the date*. Reason: *the reason*.» | Wait for the date (it lifts on its own) or write to Support. |
+| Banned, closed or merged account | «This account cannot sign in. Reason: *the reason*. Write to Support.» | Pass to a Support person. |
+| You asked to delete your account and you sign in within 30 days | You sign in as usual and the deletion is cancelled. | If you still want to delete it, ask again. |
+| The team is deleting the account (30 days of grace) | «This account is being deleted: it is fully erased on *the date*. If this is a mistake, contact Support before then.» | Support can ask an Admin to restore it before the date. |
 | Device blocked by the team | «You cannot sign in from this device. Write to Support.» | Pass to Support (it may be a lost or stolen phone). |
 
 ### FAQ

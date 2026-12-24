@@ -2,7 +2,7 @@
 
 _Pantallas: **Panel › Eventos › la ficha del evento** (`/panel/{negocio}/eventos?det=evt:…`: PUERTA, PORTEROS · ESCANEAN EN LA PUERTA, REGLAS DE
 PUERTA) y **el modo puerta** (`?det=door:{evento}@{fecha}`: escanear, buscar y el Monitor en vivo). Parte «Eventos» del equipo (el dueño siempre).
-Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: negocio. Tema: panel._
+Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **PUERTA** en la ficha: **ADENTRO**, **ENTRARON** e **INCIDENCIAS** de la fecha que estás viendo, y **Abrir modo puerta**.
@@ -32,8 +32,10 @@ Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: negocio. Tema: panel._
 | Caso | Qué pasa |
 |---|---|
 | Quitas a un portero | Su puerta se cierra al momento en todos sus teléfonos y ya no puede escanear. Queda en la auditoría con el motivo. |
+| El negocio cambia de dueño | Los porteros del dueño anterior se cierran en ese momento y las invitaciones sin aceptar se cancelan. Solo siguen en el evento que ya empezó, o que empezaba en las 12 horas siguientes, hasta que termina (uno de varios días cuenta entero). El dueño nuevo los ve en la ficha de un evento, en PORTEROS: **Darle lo mismo** les devuelve los eventos que tenían; **Quitar** los saca en el momento. A cada portero se le avisa. |
+| Tu plan pasa a Free (o recibes el negocio sin Pro) | Eventos sale con candado, pero tus porteros siguen a la vista ahí, en PORTEROS · PUEDES QUITARLOS SIEMPRE, y los quitas igual: no hace falta Pro. Para darles lo mismo o invitar a otro, sí. |
 | Invitas un teléfono que ya está en tus porteros | No deja: ese teléfono ya es portero tuyo. |
-| Invitas a muchos en un día | Hay un tope diario (Configuración › Eventos); y un máximo de porteros por negocio. |
+| Invitas a muchos en un día | Hay un tope diario; y un máximo de porteros por negocio. |
 | El código vence (7 días) | Invítalo otra vez. |
 | Un portero escanea un boleto de otro evento | NO ES DE ESTE EVENTO, sin datos de esa persona. |
 | Dos porteros escanean el mismo boleto a la vez | Entra una vez; el otro ve «Ya entró por … a las …». |
@@ -43,11 +45,15 @@ Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: negocio. Tema: panel._
 | Un portero perdió el teléfono | **Revocar este teléfono** (en el Monitor): su lista se borra y lo que no subió no cuenta. |
 
 ## Preguntas frecuentes
-- **¿Puede el portero vender boletos?** No (decisión D1). En la puerta no se vende: se escanea.
+- **¿Puede el portero vender boletos?** No. En la puerta no se vende: se escanea.
 - **¿El portero ve los teléfonos de mis compradores?** No. Solo nombre e inicial.
 - **¿Necesita cuenta?** Sí: su cuenta de To'Latino con el teléfono que pusiste. Nadie entra con un código suelto sin cuenta.
 - **¿Puedo escanear yo?** Sí: **Abrir modo puerta** en la ficha del evento, o To'Latino Puerta con tu cuenta.
 - **¿Dónde veo quién entró?** En el Monitor (últimos en la puerta) y en la lista de compradores (ADENTRO).
+
+## Ajustes del equipo
+<!-- solo-equipo -->
+El tope diario de invitaciones se cambia en Configuración › Eventos.
 
 ## English
 
@@ -79,8 +85,10 @@ Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: negocio. Tema: panel._
 | Case | What happens |
 |---|---|
 | You remove a door staff member | Their door closes at once on all their phones and they can no longer scan. It is recorded in the audit with the reason. |
+| The business changes owner | The previous owner's door staff are closed right then and invites nobody accepted are canceled. They only continue at an event that had started, or was starting within the next 12 hours, until it ends (a multi-day event counts as one). The new owner sees them on an event page, under DOOR STAFF: **Give the same** gives back the events they had; **Remove** takes them out at once. Each one is told. |
+| Your plan goes to Free (or you receive the business without Pro) | Events shows a lock, but your door staff stay visible there, under DOOR STAFF · YOU CAN ALWAYS REMOVE THEM, and you remove them the same way: no Pro needed. To give them the same or invite someone else, you do need it. |
 | You invite a phone that is already one of your door staff | It isn't allowed: that phone is already your door staff. |
-| You invite many in one day | There is a daily cap (Settings › Events); and a maximum of door staff per business. |
+| You invite many in one day | There is a daily cap; and a maximum of door staff per business. |
 | The code expires (7 days) | Invite them again. |
 | A door staff member scans a ticket from another event | NOT FOR THIS EVENT, with no data about that person. |
 | Two door staff scan the same ticket at once | It gets in once; the other sees «Already in by … at …». |
@@ -90,8 +98,12 @@ Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: negocio. Tema: panel._
 | A door staff member lost their phone | **Revoke this phone** (in the Monitor): its list is wiped and what wasn't uploaded doesn't count. |
 
 ### FAQ
-- **Can door staff sell tickets?** No (decision D1). Nothing is sold at the door: you scan.
+- **Can door staff sell tickets?** No. Nothing is sold at the door: you scan.
 - **Do door staff see my buyers' phone numbers?** No. Only name and initial.
 - **Do they need an account?** Yes: their To'Latino account with the phone you entered. Nobody gets in with a loose code and no account.
 - **Can I scan myself?** Yes: **Open door mode** on the event page, or To'Latino Door with your account.
 - **Where do I see who got in?** In the Monitor (latest at the door) and in the list of buyers (INSIDE).
+
+### Team settings
+<!-- solo-equipo -->
+The daily invitation cap is changed in Settings › Events.

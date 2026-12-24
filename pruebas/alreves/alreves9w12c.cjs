@@ -9,8 +9,8 @@ const casos = [
   // El tope de 20 fotos por hora, contado en la base con candado.
   ['topeFotosAtomico', TF, "    await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`fotos:${clase}:${userId}`]);\n", '', 'contar sin candado'],
   ['topeFotosAtomico', TF, '    if (n >= TOPE_FOTOS[clase]) return false;\n', '', 'anotar aunque llegó al tope'],
-  ['topeFotosAtomico', RM, "const anotada = await conTopeDeFotos(me.id, \"mandao\", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private) values ($1, 'delivery', 'mandao', $2, $3, 'visible', true)`, [id, clave, me.id]));",
-    "await db().query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private) values ($1, 'delivery', 'mandao', $2, $3, 'visible', true)`, [id, clave, me.id]); const anotada = true;", 'la ruta del Mandao anota fuera del candado'],
+  ['topeFotosAtomico', RM, "const anotada = await conTopeDeFotos(me.id, \"mandao\", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, sha256, ${COL_DE}) values ($1, 'delivery', 'mandao', $2, $3, 'visible', true, $4, $5, $6::uuid, $7, $8)`, [id, clave, me.id, sha, ...valoresDe(de)]));",
+    "await db().query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, sha256, ${COL_DE}) values ($1, 'delivery', 'mandao', $2, $3, 'visible', true, $4, $5, $6::uuid, $7, $8)`, [id, clave, me.id, sha, ...valoresDe(de)]); const anotada = true;", 'la ruta del Mandao anota fuera del candado'],
   ['topeFotosAtomico', RA, 'conTopeDeFotos(me.id, "ayuda",', 'conTopeDeFotos(me.id, "mandao",', 'la ayuda cuenta con el tope de otra clase'],
   // El GET del link no lo ata.
   ['linkVistaPreviaNoAta', `${D}/page.tsx`, 'const r = m === "suyo" && disp ? await verLink(token, disp) : null;', 'const r = disp ? await verLink(token, disp) : null;', 'el GET de la página ata el link'],

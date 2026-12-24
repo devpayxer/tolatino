@@ -13,6 +13,7 @@ import { metodoLlave } from "@/app/entrar/HojaLlave";
 import { archivoCodigo, archivoPedir, archivoPedirLlave, archivoRetoLlave } from "../../../acciones-perfil";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../../../Marco";
 import { bajarArchivo, filasArchivo, puedePedir } from "./comun";
+import { alBajarSinSenal } from "@/lib/bajar-post";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export function Datos({ es, yo, tel, archivos, pruebas, dias, llave = false }: { es: boolean; yo: Yo; tel: string; archivos: Exportacion[]; pruebas: boolean; dias: number; llave?: boolean }) {
@@ -23,6 +24,7 @@ export function Datos({ es, yo, tel, archivos, pruebas, dias, llave = false }: {
   const p = puedePedir(archivos, es, yo.tz);
   const telL = tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "+1 ($1) $2-$3");
   // 9t · La llave: el servidor dice si la cuenta tiene una y aquí se ofrecen (`llave`); el dispositivo, si puede usarla (`cap`).
+  useEffect(() => alBajarSinSenal(() => ui.toast(E2("Sin señal. Si el archivo no se guardó, revisa tu internet y vuelve a tocar Bajar.", "No signal. If the file did not save, check your internet and tap Download again."))));
   const [cap, setCap] = useState(false);
   useEffect(() => { if (llave) void llaveDisponible().then((x) => setCap(x.entrar)); }, [llave]);
   const conLlave = llave && cap, m = metodoLlave(es);

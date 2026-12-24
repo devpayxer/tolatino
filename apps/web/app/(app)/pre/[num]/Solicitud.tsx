@@ -15,6 +15,7 @@ import { solicitudAccion } from "./acciones";
 import { FilaLlamar, filasLlamar } from "../../emergencia/LlamaDirecto";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { verAviso } from "@/lib/ver-aviso";
 
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -102,7 +103,7 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
   ];
   const otro: [string, string, () => void] = ["search", E2("Buscar otro negocio", "Find another business"), () => router.push(`/c/${s.categoria}`)];
   const sinNegocio: [string, string, () => void][] = s.st === "expired" ? [otro] : [otro, ["close", E2("Ya no lo necesito", "No longer needed"), () => void hacer("cancelar")]];
-  const pedirOtra: [string, string, () => void][] = [["image", E2("Pedirlo otra vez", "Ask again"), () => void hacer("reenviar")], ["close", E2("Ya no lo necesito", "No longer needed"), () => void hacer("cancelar")]];
+  const pedirOtra: [string, string, () => void][] = [["quote", E2("Pedirlo otra vez", "Ask again"), () => void hacer("reenviar")], ["close", E2("Ya no lo necesito", "No longer needed"), () => void hacer("cancelar")]];
   const acts: [string, string, () => void][] = em ? (stE === "sent" ? [["close", E2("Ya no la necesito", "No longer needed"), () => void hacer("cancelar")]] : stE === "exp" ? [["warning", E2("Mandarla otra vez", "Send again"), () => void hacer("reenviar")]] : [])
     : (pq ? stQ : st) === "fue" ? sinNegocio
     : pq ? (["sent", "part", "all"].includes(stQ) ? [["close", E2("Ya no los necesito", "No longer needed"), () => void hacer("cancelar")]] : stQ === "exp" ? [["image", E2("Mandarlo otra vez", "Send again"), () => void hacer("reenviar")]] : stQ === "ven" ? pedirOtra : stQ === "used" && s.cita ? [["calendar", E2("Ver tu visita", "See your visit"), () => router.push(`/cita/${s.cita}`)]] : [])
@@ -117,7 +118,7 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${em ? E2("EMERGENCIA #", "EMERGENCY #") : pq ? E2("PRESUPUESTOS #", "ESTIMATES #") : E2("PRE-ESTIMADO #", "PRE-ESTIMATE #")}${s.numero} · ${pq || em ? (auto && em ? s.lugar?.texto : s.form.casa?.dir) ?? "" : d.negocio.nombre}`.toUpperCase()}</div></div>
       </div>
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Pre-estimado · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${h[1]}`}><Icon name={h[0]} size={26} color={h[2]} strokeWidth={2.2} /></div>
           <div className="mt-[13px] font-mono text-[9.5px] font-bold tracking-[0.14em]" style={{ color: h[2] }}>{h[3]}</div>

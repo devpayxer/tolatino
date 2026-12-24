@@ -35,7 +35,7 @@ const delta = (d: Diferencia) => (d.stripeCents ?? 0) - (d.ledgerCents ?? 0);
 
 /* Lo que el libro espera de cada estado de un PaymentIntent. */
 const ESTADO_LIBRO: Record<string, string[]> = { requires_capture: ["held"], succeeded: ["captured", "partially_refunded", "refunded"], canceled: ["released", "failed"] };
-const ESTADO_DISPUTA: Record<string, string> = { warning_needs_response: "needs_response", needs_response: "needs_response", warning_under_review: "under_review", under_review: "under_review", won: "won", lost: "lost", warning_closed: "lost", charge_refunded: "accepted" };
+const ESTADO_DISPUTA: Record<string, string> = { warning_needs_response: "needs_response", needs_response: "needs_response", warning_under_review: "under_review", under_review: "under_review", won: "won", lost: "lost", warning_closed: "won", charge_refunded: "accepted" };
 
 type FilaPago = { pi: string; status: string; amount: number; held: number | null; refunded: number; biz: string | null; city: string | null; at: string; id: string };
 /* El libro de esos días (las mismas ventanas que Stripe). */

@@ -2,6 +2,8 @@
 /* USR-PEDIDOS (diseño «To'Latino Mi cuenta» · ordersV): filtro (Todos, En curso, Entregados, Cancelados), los pedidos
    agrupados por mes con el negocio, el estado, número, pickup o delivery, la fecha, lo que pediste y el total. «Volver a
    pedir» en los entregados. Cada uno abre la página del pedido (recibo, estado en vivo y acciones). */
+import type { ApartadoCliente } from "@/lib/puestos";
+import { bloquesPuestos } from "./puestos-bloques";
 import { useRouter } from "next/navigation";
 import type { EstPed, FiltroPed, MiPedido, MisPedidos } from "@/lib/mi-cuenta";
 import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../Marco";
@@ -19,7 +21,7 @@ export const tagPed = (st: EstPed, mode: string, es: boolean): [string, string] 
     : st === "no" ? [E2("NO LO ACEPTARON", "NOT ACCEPTED"), "neutral"] : st === "exp" ? [E2("SIN RESPUESTA", "NO REPLY"), "neutral"] : [E2("CANCELADO", "CANCELED"), "neutral"];
 };
 
-export function Pedidos({ d, f, es, yo, pagina, apartados = [] }: { d: MisPedidos; f: FiltroPed; es: boolean; yo: Yo; pagina: boolean; apartados?: ApartadoCuenta[] }) {
+export function Pedidos({ puestos = [], d, f, es, yo, pagina, apartados = [] }: { puestos?: ApartadoCliente[]; d: MisPedidos; f: FiltroPed; es: boolean; yo: Yo; pagina: boolean; apartados?: ApartadoCuenta[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
   const ir = (q: string) => router.push("/cuenta/pedidos" + q);
@@ -48,7 +50,8 @@ export function Pedidos({ d, f, es, yo, pagina, apartados = [] }: { d: MisPedido
       };
     }) });
   }
-  if (!d.filas.length) B.push({ type: "empty", ic: "bag", t: f === "todo" ? E2("Todavía no tienes pedidos", "No orders yet") : E2("Nada por aquí", "Nothing here"),
+  B.push(...bloquesPuestos(puestos, es, (h) => router.push(h))); // P-3 · Apartados en el mercado
+  if (!d.filas.length && !puestos.length) B.push({ type: "empty", ic: "bag", t: f === "todo" ? E2("Todavía no tienes pedidos", "No orders yet") : E2("Nada por aquí", "Nothing here"),
     s: E2("Pide a los negocios de tu ciudad y aquí ves cada pedido con su recibo.", "Order from businesses in your city and every order shows here with its receipt."), cta: E2("Pedir comida", "Order food"), onCta: () => router.push("/negocios") });
   // Por mes; los que van en curso, arriba.
   const grupos = new Map<string, MiPedido[]>();
@@ -60,7 +63,7 @@ export function Pedidos({ d, f, es, yo, pagina, apartados = [] }: { d: MisPedido
       return {
         key: o.num, ph: o.foto, ini: o.bname.slice(0, 1), t: o.bname, tag: tagPed(o.st, o.mode, es),
         // P-2 · Un encargo se lista siempre con la fecha para la que es.
-        s: `#${o.num} · ${o.mode === "delivery" ? "DELIVERY" : "PICKUP"} · ${o.para ? E2(`ENCARGO PARA EL ${diaTexto(o.para).es}`, `FOR ${diaTexto(o.para).en}`) : diaCorto(o.at, o.tz, es)}`.toUpperCase(),
+        s: `#${o.num} · ${o.mode === "delivery" ? "DELIVERY" : E2("PARA RECOGER", "PICKUP")} · ${o.para ? E2(`ENCARGO PARA EL ${diaTexto(o.para).es}`, `FOR ${diaTexto(o.para).en}`) : diaCorto(o.at, o.tz, es)}`.toUpperCase(),
         x: items.length ? `${items.slice(0, 2).join(", ")}${items.length > 2 ? E2(` y ${items.length - 2} más`, ` and ${items.length - 2} more`) : ""}` : "",
         v: money(o.merc && o.cobro.cob > 0 ? o.cobro.cob : o.total) /* lo del mercado se cobra por lo que pesó: el total del pedido es el estimado */, vs: comoSePago({ c: o.cobro, pm: o.pm, en: vivo ? "vivo" : cx ? "cerrado" : "hecho", delivery: o.mode === "delivery", porPeso: o.merc, encargoAceptado: !!o.para && o.aceptado }, E2), chev: true, on: () => router.push(o.merc ? `/mercado/${o.num}` : `/pedido/${o.num}`),
         acts: o.st === "hecho" ? [[E2("Volver a pedir", "Order again"), "secondary", () => router.push(`/n/${o.biz}?tab=menu`)], ...(!o.rev ? [[E2("Escribir reseña", "Write review"), "primary", () => router.push(`/n/${o.biz}/resena?pedido=${o.num}`)] as [string, string, () => void]] : [])] : undefined,
@@ -69,5 +72,5 @@ export function Pedidos({ d, f, es, yo, pagina, apartados = [] }: { d: MisPedido
   }
   if (d.sig) B.push({ type: "more", l: E2("Ver más pedidos", "See more orders"), on: () => ir(`?${new URLSearchParams({ ...(f !== "todo" ? { f } : {}), antes: d.sig! })}`) });
   if (pagina) B.push({ type: "more", l: E2("Volver a los más recientes", "Back to the latest"), on: () => ir(f === "todo" ? "" : `?f=${f}`) });
-  return <Marco es={es} code="USR-PEDIDOS" t={E2("Pedidos", "Orders")} s={`${d.n.todo}${E2(" PEDIDOS · RECIBOS Y ESTADO", " ORDERS · RECEIPTS AND STATUS")}`} blocks={B} yo={yo} ui={ui} />;
+  return <Marco es={es} code="USR-PEDIDOS" t={E2("Pedidos", "Orders")} s={`${d.n.todo}${d.n.todo === 1 ? E2(" PEDIDO · RECIBO Y ESTADO", " ORDER · RECEIPT AND STATUS") : E2(" PEDIDOS · RECIBOS Y ESTADO", " ORDERS · RECEIPTS AND STATUS")}`} blocks={B} yo={yo} ui={ui} />;
 }

@@ -3,6 +3,7 @@ import { consumirCodigo, dispositivo, guardarPerfil, normalizarTelefono, pedirCo
 import { TOPE_DENTRO } from "./codigos-textos";
 import { db, tx } from "./db";
 import type { PruebaLlave } from "./llaves/llaves";
+import { dentroDelTope } from "./topes";
 
 /* Mi cuenta · Perfil, Teléfono, Avisos, Mi ciudad, Privacidad y Borrar (diseño profV, phoneV, notifV, cityV, privV, delV).
    Todo lo decide el servidor; cada cambio sensible queda en account_changes. */
@@ -24,6 +25,22 @@ export async function perfilDe(userId: string) {
             (select c.name from cities c where c.id = u.home_city_id) as ciudad
        from users u where u.id = $1`, [userId])).rows[0] ?? null;
 }
+/* Seguridad · S-45 · Cada correo nuevo que pide una persona cuenta en su tope ANTES de mirar nada, se guarde o no. Quitar el correo no mira nada y no cuenta. */
+const CORREO_TOPE = 5, CORREO_VENTANA_S = 600, CORREO_DIA = 10;
+/* Y al día: cada intento deja su fila (sin el correo) en la auditoría de la persona, y de ahí se cuenta (los contadores de lib/topes.ts se purgan a los 10 min).
+   De uno en uno por persona; con el día lleno ya no se suma. Si la base no responde, no (cerrado). */
+async function correoCabeHoy(userId: string): Promise<boolean> {
+  try {
+    return await tx(async (c) => {
+      await c.query(`select pg_advisory_xact_lock(hashtext('correo_dia:' || $1))`, [userId]);
+      const n = (await c.query<{ n: number }>(`select count(*)::int as n from audit_entries where actor_kind = 'user' and actor_id = $1 and action = 'cuenta.correo_intento' and at > now() - interval '1 day'`, [userId])).rows[0]?.n ?? CORREO_DIA;
+      if (n >= CORREO_DIA) return false;
+      await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id) values ('user', $1, 'cuenta.correo_intento', 'user', $1)`, [userId]);
+      return true;
+    });
+  } catch { return false; }
+}
+const correoUsado = () => no("Ese correo ya está en otra cuenta.", "That email is on another account.", "email");
 export async function guardarPerfilTodo(u: Yo, p: { first: string; last: string; nick?: string; email?: string }): Promise<ResP> {
   const first = String(p.first ?? "").trim(), last = String(p.last ?? "").trim(), email = String(p.email ?? "").trim().toLowerCase();
   if (first.length < 2) return no("Escribe tu nombre.", "Enter your first name.", "first");
@@ -32,12 +49,14 @@ export async function guardarPerfilTodo(u: Yo, p: { first: string; last: string;
   await guardarPerfil({ first: first.slice(0, 24), last: last.slice(0, 24), nick: String(p.nick ?? "").slice(0, 20) });
   const antes = (await db().query<{ e: string | null }>(`select email::text as e from users where id = $1`, [u.id])).rows[0]?.e ?? null;
   if ((antes ?? "") !== email) {
+    if (email && !(await dentroDelTope("correo_cambiar", u.id, CORREO_TOPE, CORREO_VENTANA_S))) return no("Cambiaste el correo muchas veces. Prueba en unos minutos.", "You changed the email many times. Try in a few minutes.", "email");
+    if (email && !(await correoCabeHoy(u.id))) return no("Cambiaste el correo muchas veces hoy. Prueba mañana.", "You changed the email many times today. Try tomorrow.", "email");
     const usado = email ? (await db().query(`select 1 from users where email = $1 and id <> $2`, [email, u.id])).rowCount : 0;
-    if (usado) return no("Ese correo ya está en otra cuenta.", "That email is on another account.", "email");
-    await tx(async (c) => {
+    if (usado) return correoUsado();
+    try { await tx(async (c) => {
       await c.query(`update users set email = nullif($2, ''), email_verified = false where id = $1`, [u.id, email]);
       await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'email', $2, $3, 'user')`, [u.id, antes, email || null]);
-    });
+    }); } catch (e) { if ((e as { code?: string }).code === "23505") return correoUsado(); throw e; } // otra cuenta lo guardó a la vez (la columna es única)
   }
   return { ok: true };
 }
@@ -61,11 +80,12 @@ export async function fotoPerfil(userId: string, mediaId: string | null): Promis
 }
 
 /* ── Cambiar el teléfono: un código al número nuevo ── */
+/* Seguridad · S-45 · Pedir el código responde igual tenga o no cuenta ese número: el mismo camino, el mismo código y los mismos topes. Si ya tiene cuenta lo
+   dice cambiarTelefono, solo a quien escribió el código que llegó a ese número. Guardián respuestaIgualConOSinCuenta. */
 export async function codigoTelNuevo(u: Yo, entrada: string): Promise<ResP> {
   const tel = normalizarTelefono(String(entrada ?? ""));
   if (!tel) return no("Escribe los 10 números.", "Enter all 10 digits.", "ph");
   if (tel === u.phone) return no("Es el mismo número que ya tienes.", "That is the number you already have.", "ph");
-  if ((await db().query(`select 1 from users where phone = $1`, [tel])).rowCount) return no("Ese número ya tiene una cuenta en To'Latino. Si es tuyo, entra con él.", "That number already has a To'Latino account. If it is yours, sign in with it.", "ph");
   try { const r = await pedirCodigo(tel, "phone_change"); return { ok: true, codigoPrueba: r.codigoPrueba }; } catch (e) { return deError(e); }
 }
 export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): Promise<ResP> {
@@ -80,14 +100,14 @@ export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): P
     // S-94 · Con el número nuevo, un aparato del que ya se había salido no conserva el trato de conocido.
     await c.query(`update sessions set salio_solo = false where user_id = $1 and salio_solo and device is distinct from $2::uuid`, [u.id, await dispositivo(false)]);
     return "ok";
-  });
+  }).catch((e) => { if ((e as { code?: string })?.code === "23505") return "usado" as const; throw e; }); // otra cuenta lo confirmó a la vez (la columna es única)
   if (r === "ok") {
     // 9l · «Cambiaste tu número» al número VIEJO (L322): si no fue la persona, se entera ahí (ya no tiene cuenta: va como SMS a un teléfono, en su idioma).
     const base = (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
     await (await import("./avisos")).avisarTelefono(u.phone, "cuenta_tel_cambio", { ultimos: tel.slice(-4), enlace: `${base}/soporte` }, { ref: ["user", u.id], en: u.lang === "en" });
     return { ok: true };
   }
-  if (r === "usado") return no("Ese número ya tiene una cuenta en To'Latino.", "That number already has a To'Latino account.", "ph");
+  if (r === "usado") return no("Ese número ya tiene una cuenta en To'Latino. Si es tuyo, entra con él.", "That number already has a To'Latino account. If it is yours, sign in with it.", "ph");
   const m = ERR[r]!; return no(m[0], m[1], "code");
 }
 
@@ -100,8 +120,10 @@ export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): P
    que el push de mercadeo sea algo que la persona eligió); apagarlo apaga los dos. Las campañas nunca llegan a quien no lo encendió (guardián campanaConPermiso). */
 // 18 dic (0483) · Comunidad por tipo: comentarios (comcm), respuestas y menciones (comrs), Me gusta y votos (comrx), «al teléfono» (compush); «com» = lo demás.
 // 21 dic (0503, mandato D de Auto) · veh = «Recordatorios de tu carro» (veh_recordatorio y veh_retiro; el progreso del taller no depende de esto: cambio 22).
-export const AVISOS = ["ord", "cit", "emp", "com", "comcm", "comrs", "comrx", "compush", "dig", "msg", "evt", "evtR", "evtG", "hoy", "of", "mailR", "mailW", "quiet", "cpa", "mkt", "veh"] as const;
-export const AVISOS_DEF: Record<(typeof AVISOS)[number], boolean> = { ord: true, cit: true, emp: true, com: true, comcm: true, comrs: true, comrx: true, compush: true, dig: false, msg: true, evt: true, evtR: true, evtG: true, hoy: true, of: false, mailR: true, mailW: false, quiet: true, veh: true, cpa: false, mkt: false };
+// 24 dic (COM-22) · res = «Respuesta a tus reseñas» (resena_resp): apagado, queda solo en la campana.
+// 23 dic (0841, Hogar H-7) · casa = «Recordatorios de tu casa» (casa_recordatorio).
+export const AVISOS = ["ord", "cit", "emp", "com", "comcm", "comrs", "comrx", "compush", "dig", "msg", "evt", "evtR", "evtG", "hoy", "of", "mailR", "mailW", "quiet", "cpa", "mkt", "casa", "res", "veh"] as const;
+export const AVISOS_DEF: Record<(typeof AVISOS)[number], boolean> = { ord: true, cit: true, emp: true, com: true, comcm: true, comrs: true, comrx: true, compush: true, dig: false, msg: true, evt: true, evtR: true, evtG: true, hoy: true, of: false, mailR: true, mailW: false, quiet: true, res: true, veh: true, casa: true, cpa: false, mkt: false };
 export async function avisosDe(userId: string) {
   const p = (await db().query<{ p: Record<string, boolean> }>(`select notif_prefs as p from users where id = $1`, [userId])).rows[0]?.p ?? {};
   return Object.fromEntries(AVISOS.map((k) => [k, typeof p[k] === "boolean" ? p[k] : AVISOS_DEF[k]])) as Record<(typeof AVISOS)[number], boolean>;
@@ -192,7 +214,11 @@ export async function borrarCuenta(u: Yo, codigo: string | PruebaLlave, por: str
     await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'delete', null, $2, 'user')`, [u.id, POR.has(por) ? por : null]);
     return "ok";
   });
-  if (r === "ok") return { ok: true };
+  if (r === "ok") {
+    // Decisión DE · Lo que nadie le aceptó se cancela y sus planes dejan de cobrar. Con el borrado ya pedido: lo que falte lo termina el barrido.
+    await (await import("./partes-cierre")).cerrarLoNoAceptado({ persona: u.id }).catch((e) => console.error("[borrar cuenta] lo no aceptado: lo retoma el barrido", e));
+    return { ok: true };
+  }
   const m = ERR[r];
   if (m) return no(m[0], m[1], "code");
   const x = (await import("./llaves/llaves")).mensajeConfirmar(r); return no(x.es, x.en, "code");

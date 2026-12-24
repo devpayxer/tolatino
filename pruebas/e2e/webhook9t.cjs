@@ -55,7 +55,7 @@ let avisoFalla = 0;
 // y la llave deja UNA fila.
 const avisosCierre = [];
 let cierreFalla = 0;
-const avisosReal = cargar('apps/web/lib/avisos.ts', { './db': D, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
+const avisosReal = cargar('apps/web/lib/avisos.ts', { './delicado': cargar('apps/web/lib/delicado.ts', { './db': D }), './db': D, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
   './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: (_u, _tp, _tz, can) => `(case when ${can} is null then 'no' else 'no' end)` },
   './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
 const avisos = { avisar: async () => undefined, avisarMuchos: async () => undefined, avisarNegocio: async (biz, tpl, vars, o) => {
@@ -86,7 +86,7 @@ const P = {
   buscarDevolucion: async () => ({ ok: true, hallado: null }),
   disputaAceptar: async () => true,
 };
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': {}, './devolucion-consulta': {} });
 Object.assign(alertas, cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar }, './devolucion-consulta': {}, './consulta-pasarela': {}, './revision-pasarela': {},
   './patrocinio': {}, './evt-liquidacion': {}, './cobro-fuera': {}, './suscripcion': {}, './renovar-retencion': {}, './cobros': cobros }));
@@ -420,7 +420,7 @@ async function tel() {
 
   console.log('10 · El recibo de Pro con la misma llave no sale dos veces');
   {
-    const CI = cargar('apps/web/lib/correo/index.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas', secretoAuth: () => 'x' }, './ses': { enviarSES: async () => ({ ok: true }), sesListo: () => false },
+    const CI = cargar('apps/web/lib/correo/index.ts', { '../cifrado': { cifrar: () => null, descifrar: () => null }, '../db': D, '../entorno': { ENTORNO: 'pruebas', secretoAuth: () => 'x' }, './ses': { enviarSES: async () => ({ ok: true }), sesListo: () => false },
       './plantillas': { marco: () => ({ html: '<p>recibo</p>', text: 'recibo' }) } });
     const RC = cargar('apps/web/lib/correo/recibos.ts', { '../db': D, '../pedir': {}, './index': CI, './plantillas': { marco: () => ({ html: '<p>recibo</p>', text: 'recibo' }) }, '@/lib/zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) });
     await db.query(`update users set email = $2, email_verified = true where id = $1`, [u, `w9t-${RUN}@example.com`]);
@@ -576,9 +576,9 @@ async function tel() {
       [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
     let enMedio = null;
     const DIH = { ...DI, aceptarDisputa: async (...a) => { const r = await DI.aceptarDisputa(...a); if (enMedio) await enMedio(); return r; } };
-    const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),
+    const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/fiestas-dia': REALES.fiestaDia(), '@/lib/causa-oculto': cargar('apps/web/lib/causa-oculto.ts', {}), '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),
       'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar: auditarS, staff: async () => S },
-      '@/lib/admin-colas': { colasVisibles: () => ['disputa'] }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros, '@/lib/disputas': DIH,
+      '@/lib/admin-colas': { colasVisibles: () => ['disputa'], casoSoloAdmin: () => false }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros, '@/lib/disputas': DIH,
       '@/lib/ayuda': { avisarAyuda: async () => undefined }, '@/lib/ayuda-cita': { avisarAyudaCita: async () => undefined },
     });
     const f = await devolucionHecha(), d1 = `dp_fake_w9t_${RUN}_13a`;

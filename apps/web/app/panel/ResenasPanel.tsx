@@ -2,7 +2,7 @@
 /* Reseñas en el panel (Panel v2 · sub 'resenas', det 'rev:' y «Reseñas sin responder» en Hoy). Las cifras y las listas
    llegan del servidor (reseñas visibles). Responder es de Pro; pedir revisión a To'Latino, de todos. Nada se borra ni se
    edita desde aquí. */
-import { ctaPro } from "./pro-cta";
+import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FilaPanel, ResenaPanelDet, ResenasPanel } from "@/lib/resenas";
 import { resenaEditarRespuesta, resenaResponder, resenaRevision } from "./acciones-resenas";
@@ -15,7 +15,7 @@ const cuando = (c: Ctx, d: number) => {
   const E2 = c.E2;
   return d <= 0 ? E2("hoy", "today") : d === 1 ? E2("ayer", "yesterday") : d < 7 ? E2(`hace ${d} días`, `${d} days ago`) : d < 30 ? E2(`hace ${Math.floor(d / 7)} sem.`, `${Math.floor(d / 7)} wk ago`) : E2(`hace ${Math.floor(d / 30)} meses`, `${Math.floor(d / 30)} mo ago`);
 };
-const VISITA = (c: Ctx): Record<FilaPanel["src"], string> => ({ dl: "Delivery", pk: "Pickup", rsv: c.E2("Reservó mesa", "Reserved a table"), cita: c.E2("Con cita", "Booked"), vis: c.E2("Visitante · sin pedido", "Visitor · no order") });
+const VISITA = (c: Ctx): Record<FilaPanel["src"], string> => ({ dl: "Delivery", pk: c.E2("Recoger", "Pickup"), rsv: c.E2("Reservó mesa", "Reserved a table"), cita: c.E2("Con cita", "Booked"), vis: c.E2("Visitante · sin pedido", "Visitor · no order") });
 
 /* Fila de una reseña (lista y Hoy). */
 function fila(c: Ctx, x: FilaPanel, compact = false): Fila {
@@ -58,7 +58,7 @@ export function resenaDetalle(c: Ctx): Sec {
     ...(x.reply && x.offer ? [{ type: "note", tone: "info", icon: "chat", t: E2("Tu respuesta es una propuesta para arreglarlo: el cliente la ve como «quiere arreglarlo».", "Your reply is an offer to make it right: the client sees it as “wants to make it right”.") } as Bloque] : []),
     { type: "kv", items: [{ k: E2("VISITA", "VISIT"), v: VISITA(c)[x.src] }, { k: E2("DATO DEL PEDIDO · NO SE EDITA", "ORDER DATA · NOT EDITABLE"), v: x.extra ? (es ? x.extra.es : x.extra.en) : "—" }] },
   ];
-  if (!d.pro) out.push({ type: "lock", t: E2("Responde tus reseñas", "Reply to your reviews"), s: E2("La respuesta se ve tanto como la reseña. Solo con Pro.", "The reply shows as much as the review. Pro only."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
+  if (!d.pro) out.push(candadoPro(c, E2("Responde tus reseñas", "Reply to your reviews"), E2("La respuesta se ve tanto como la reseña. Solo con Pro.", "The reply shows as much as the review. Pro only.")));
   else if (!x.reply) {
     const key = `det:rev:${x.id}`, F = c.form(key, { txt: "", of: false }), t = F.d.txt;
     out.push(

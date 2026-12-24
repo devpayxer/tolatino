@@ -108,8 +108,8 @@ const casos = [
   // (2) Colas › Ayuda con monto: la llave vuelve a ser el toque; el caso suma lo tecleado; la pasarela antes de anotar.
   [D, CL, 'idem = `sop-q${id}`;', 'idem = `sop-${clave}`;'],
   [D, CL, "select amount_cents as amt from refunds where id = $1::bigint and (status = 'done' or manual_at is not null)", "select $2::int as amt from refunds where id = $1::bigint"],
-  [D, CL, "  const a = await tx(async (c): Promise<string | { rf: string | null; estado: \"pending\" | \"done\" | \"manual\" | null; acordado?: number; cancelada?: string }> => {\n",
-    "  await cobros.ejecutarDevolucionPago(\"0\");\n  const a = await tx(async (c): Promise<string | { rf: string | null; estado: \"pending\" | \"done\" | \"manual\" | null; acordado?: number; cancelada?: string }> => {\n"],
+  [D, CL, "  const a = await tx(async (c): Promise<string | { rf: string | null; estado: \"pending\" | \"done\" | \"manual\" | null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {\n",
+    "  await cobros.ejecutarDevolucionPago(\"0\");\n  const a = await tx(async (c): Promise<string | { rf: string | null; estado: \"pending\" | \"done\" | \"manual\" | null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {\n"],
   // Soporte y la ayuda de la cita dan por fallida (o reabren) una devolución en camino.
   [D, SE, '    if (!d.enCamino) {\n', '    {\n'],
   [D, AY, '    if (!d.ok && d.enCamino) camino = true;\n    else if (!d.ok) rechazo = d.msg;\n', '    if (!d.ok) rechazo = d.msg;\n'],
@@ -168,7 +168,7 @@ const casos = [
   [BF, CB, "    if (cx) await c.query(`update event_cancellations set refunded_cents = greatest(0, refunded_cents - $2) where id = $1::bigint`, [cx[1], r.amt]);\n", ''],
   [BF, CB, '    return { ...r, bol };\n', "    await c.query(`update tickets set status = 'valid' where id in (select ticket_id from ticket_refund_lines where refund_id = $1::bigint)`, [r.id]);\n    return { ...r, bol };\n"],
   // evt_liq_calc: la última migración que la define es la que manda (archivoUltimaFn; hoy la 0266).
-  [BF, require('../lib/ultima-fn.cjs').archivoUltimaFn('evt_liq_calc'), "from ticket_refund_lines l join refunds r on r.id = l.refund_id\n                      where l.operation_id = p.op and r.status in ('pending', 'done')", 'from ticket_refund_lines l where l.operation_id = p.op'],
+  [BF, require('../lib/ultima-fn.cjs').archivoUltimaFn('evt_tramo_calc'), "from ticket_refund_lines l join refunds r on r.id = l.refund_id\n                      where l.operation_id = p.op and r.status in ('pending', 'done')", 'from ticket_refund_lines l where l.operation_id = p.op'],
   // (f) La ayuda de la cita: se corta en el primer «no», reabre aunque algo haya salido, o muestra lo pedido en vez de lo que salió.
   [AN, AY, '    else if (!d.ok) rechazo = d.msg;\n', '    else if (!d.ok) { rechazo = d.msg; break; }\n'],
   [AN, AY, 'if (L.salio + L.va === 0) {', 'if (L.salio === 0) {'],
@@ -255,7 +255,7 @@ const casos = [
   [PG, PSA, "    } catch { return { ok: false }; }\n    });\n  },\n  /* 9 dic (modo por cuenta) · `via`: la cuenta de destino", "    } catch { return { ok: true, hallado: null }; }\n    });\n  },\n  /* 9 dic (modo por cuenta) · `via`: la cuenta de destino"],
   [PG, KP, 'if (resultado === "varios" || resultado === "monto_distinto") await alertaRevisar(', 'if (false) await alertaRevisar('],
   // (4) Lo que encontró la consulta se cierra por fuera del cierre del flujo (sin el período, sin el libro, sin el aviso).
-  [PG, SU, "    await registrarPeriodo(s, a, v.stripe);\n    return { ok: true };", "    await db().query(`update subscription_charges set status = 'done', stripe_pi = $2 where id = $1::bigint`, [a.id, v.stripe]);\n    return { ok: true };"],
+  [PG, SU, "    await registrarPeriodo(s, a, v.stripe);\n    return (await aplicada(a.idem)) ? { ok: true }", "    await db().query(`update subscription_charges set status = 'done', stripe_pi = $2 where id = $1::bigint`, [a.id, v.stripe]);\n    return (await aplicada(a.idem)) ? { ok: true }"],
   [PG, LQ, "  if (v?.resultado === \"hecho\" && v.stripe) return cerrarPagada(s, v.stripe, true);", "  if (v?.resultado === \"hecho\" && v.stripe) { await db().query(`update event_settlements set status = 'paid', transfer_id = $2 where id = $1::bigint`, [s.id, v.stripe]); return true; }"],
   [FA, CFU, 'resolverCobroFuera(x.id, { origen: "barrido" })', 'intencion(x.id)'],
   // (5) «Preguntar a Stripe ahora» sin el permiso, sobre algo que ya no está en camino, o el botón siempre; la alerta que no se cierra sola.

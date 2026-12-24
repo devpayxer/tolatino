@@ -35,6 +35,7 @@ const espera = async (p, t, ms = 15000) => { const f = Date.now() + ms; while (D
       const [id, m] = sql(`select b.id || '|' || b.svc_model from businesses b join users u on u.id = b.owner_user_id where u.phone = '+1${tel}'`).split('|'); hechos.push(id);
       ok(m === modelo, `${resp}: el negocio nace «${modelo}»`);
       await p.goto(`${B}/panel/${id}/vendes/servicios`); ok(await espera(p, modelo === 'comm' ? 'A comisión' : 'Empleados'), 'el panel dice lo mismo');
+      ok((await texto(p)).includes('Dijiste que rentan su silla') === (modelo === 'emp'), modelo === 'emp' ? 'y le dice al dueño por qué quedó como Empleados' : 'sin aviso de sillas');
       if (modelo === 'comm') ok((await texto(p)).includes('el pago lo haces tú'), 'el panel dice que el porcentaje lo paga el dueño por fuera');
       ok(!/barber/i.test(await texto(p)), 'en un salón de uñas nadie se llama barbero');
       // El alta los crea sin precio y ocultos: el dueño toca el que dice «PON EL PRECIO», escribe el precio y guarda: queda a la vista sin tener que buscar otro interruptor.
@@ -42,7 +43,12 @@ const espera = async (p, t, ms = 15000) => { const f = Date.now() + ms; while (D
       ok(oc === 'false', 'el servicio sugerido nace sin precio y oculto'); await p.getByText(nom, { exact: true }).first().click(); await p.getByText('Se ve en tu página').first().waitFor();
       await p.locator('input[inputmode="decimal"], input[inputmode="numeric"]').first().fill('35'); await p.waitForTimeout(300); await p.getByText('Guardar', { exact: true }).last().click();
       const f = Date.now() + 10000; let q = ''; while (Date.now() < f && q !== '3500|true') { q = sql(`select price_cents || '|' || sell from items where id = ${it}`); await p.waitForTimeout(250); }
-      ok(q === '3500|true', `al ponerle precio queda a la vista (${q})`); await p.context().close();
+      ok(q === '3500|true', `al ponerle precio queda a la vista (${q})`);
+      if (modelo === 'emp') { // el aviso se va cuando el dueño lo da por visto
+        await p.goto(`${B}/panel/${id}/vendes/servicios`); ok(await espera(p, 'Dijiste que rentan su silla'), 'el aviso sigue hasta que lo vea'); await p.getByText('Entendido', { exact: true }).first().click(); ok(await espera(p, 'sigues como «Empleados»'), 'y confirma cómo queda');
+        await p.goto(`${B}/panel/${id}/vendes/servicios`); ok(await espera(p, 'Empleados') && !(await texto(p)).includes('Dijiste que rentan su silla'), 'con «Entendido», el aviso se va');
+      }
+      await p.context().close();
     }
     // ── 4 · El Super Admin ──
     { const p = await nueva('5705550199', 'Ana'); await p.goto(`${B}/admin/negocios/barberia-el-primo?tab=equipo`);

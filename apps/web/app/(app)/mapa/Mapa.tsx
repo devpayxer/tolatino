@@ -4,7 +4,7 @@
    desde casa (zona aproximada). Teselas propias (OpenStreetMap, /teselas). Los datos y el radio los decide el servidor. */
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type PointerEvent as PE } from "react";
+import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type MouseEvent as ME, type PointerEvent as PE } from "react";
 import { proyectar, TESELA_DENSIDAD, TESELAS, vista, type LL } from "@/lib/mapa-geo";
 import type { FiltroMapa, Pin } from "@/lib/mapa";
 import { contarToque } from "@/lib/contar-toque";
@@ -24,6 +24,7 @@ export type VistaMapa = {
 };
 
 const MONO = "'JetBrains Mono',monospace";
+const TOQUE_PIN = 44, CAJA_PIN = 24; // lo que se toca alrededor de un pin, y su caja (WCAG 2.5.8)
 const KF = "@keyframes mpFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}";
 // Inversa de proyectar (píxel del mundo → lat/lng), para arrastrar el mapa.
 const desproyectar = (x: number, y: number, z: number): LL => { const n = Math.pow(2, z) * 256; return [(Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI, (x / n) * 360 - 180]; };
@@ -41,7 +42,7 @@ export function Mapa({ v }: { v: VistaMapa }) {
   const [sel, setSel] = useState<string | null>(null), [hov, setHov] = useState<string | null>(null);
   const [cen, setCen] = useState<LL | null>(null), [dz, setDz] = useState<number | null>(null), [n, setN] = useState(20);
   const [arrastrando, setArrastrando] = useState(false);
-  const drag = useRef<{ x: number; y: number; c: [number, number]; z: number; sc: number; id: number } | null>(null), movio = useRef(false);
+  const drag = useRef<{ x: number; y: number; c: [number, number]; z: number; sc: number; id: number } | null>(null), movio = useRef(false), caja = useRef<HTMLDivElement>(null);
 
   // Cambia la lista (filtros nuevos del servidor): se cierra lo elegido y se vuelve a 20.
   useEffect(() => { setSel(null); setHov(null); setN(20); }, [v.pins]);
@@ -115,8 +116,17 @@ export function Mapa({ v }: { v: VistaMapa }) {
     ir({ caja: [b[0], a[1], a[0], b[1]].map((x) => x.toFixed(4)).join(",") });
   };
   const arriba = () => { if (drag.current) { drag.current = null; setArrastrando(false); if (movio.current) pedirCaja(); } };
-  const clicMapa = () => { if (movio.current) { movio.current = false; return; } if (sel) setSel(null); };
+  const clicMapa = (e: ME<HTMLElement>) => { if (movio.current) { movio.current = false; return; } const id = cercano(e); if (id) setSel(id); else if (sel) setSel(null); };
   const parar = (e: { stopPropagation: () => void }) => e.stopPropagation();
+  /* 23 dic · El pin se dibuja de 9 a 22 px y se toca en 44: el dedo elige el pin MÁS CERCANO a donde tocó, hasta 22 px. Así el área crece sin agrandar el
+     dibujo y sin que un pin le quite el toque a su vecino (con cajas de 44 se taparían unos a otros). Con el teclado, cada pin es el suyo. */
+  const cercano = (e: ME<HTMLElement>, suyo?: string): string | null => {
+    const m = caja.current?.getBoundingClientRect(); if (!m) return null;
+    const esc = m.height / H || 1, x = (e.clientX - m.left - m.width / 2) / esc, y = (e.clientY - m.top - m.height / 2) / esc; // «Letra más grande» agranda la página (zoom)
+    let id: string | null = null, mejor = TOQUE_PIN / 2;
+    for (const p of pins) { const k = Math.hypot(p.x - x, p.y - y); if (k < mejor || (k === mejor && p.id === suyo)) { mejor = k; id = p.id; } }
+    return id;
+  };
   const boton: CSSProperties = { width: 38, height: 38, borderRadius: 12, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.1)", display: "grid", placeItems: "center", cursor: "pointer" };
 
   if (!dw) return <div style={{ minHeight: 600, background: "var(--tl-paper)" }} />;
@@ -142,7 +152,7 @@ export function Mapa({ v }: { v: VistaMapa }) {
 
       <div style={{ display: "grid", gridTemplateColumns: L.cols, gap: L.colGap, alignItems: "start" }}>
         <div style={{ order: L.mapOrder, minWidth: 0, position: L.mapPos as CSSProperties["position"], top: L.mapTop }}>
-          <div data-screen-label="Mapa · pines" onPointerDown={abajo} onPointerMove={mover} onPointerUp={arriba} onPointerCancel={arriba} onPointerLeave={arriba} onLostPointerCapture={arriba} onClick={clicMapa}
+          <div ref={caja} data-screen-label="Mapa · pines" onPointerDown={abajo} onPointerMove={mover} onPointerUp={arriba} onPointerCancel={arriba} onPointerLeave={arriba} onLostPointerCapture={arriba} onClick={clicMapa}
             style={{ position: "relative", height: H, borderRadius: L.mapR, overflow: "hidden", background: "var(--tl-photo-bg)", border: "1px solid rgba(11,14,18,.08)", touchAction: "none", cursor: arrastrando ? "grabbing" : "grab", userSelect: "none" }}>
             <div style={{ position: "absolute", left: "50%", top: "50%", width: 0, height: 0, transform: `scale(${sc})` }}>
               {tiles.map((t) => <span key={t.src} style={{ position: "absolute", left: t.left, top: t.top, width: 256, height: 256, display: "block", pointerEvents: "none", backgroundImage: `url(${t.src})`, backgroundSize: "256px 256px" }} />)}
@@ -150,9 +160,10 @@ export function Mapa({ v }: { v: VistaMapa }) {
             <div style={{ position: "absolute", left: `calc(50% + ${Math.round(rc[0])}px)`, top: `calc(50% + ${Math.round(rc[1])}px)`, width: rd, height: rd, transform: "translate(-50%,-50%)", borderRadius: 999, border: "2px solid var(--tl-action)", background: "rgba(75,55,245,.07)", boxSizing: "border-box", pointerEvents: "none" }} />
             <div style={{ position: "absolute", left: `calc(50% + ${Math.round(rc[0])}px)`, top: `calc(50% + ${Math.round(rc[1])}px)`, width: 12, height: 12, transform: "translate(-50%,-50%)", borderRadius: 99, background: "var(--tl-action)", border: "3px solid var(--tl-white)", boxShadow: "0 0 0 6px rgba(75,55,245,.18)", pointerEvents: "none" }} />
             {pins.map((p) => (
-              <div key={p.id} role="button" aria-label={p.name} onClick={(e) => { e.stopPropagation(); if (!movio.current) setSel(p.id); }} {...tec((e) => { e.stopPropagation(); if (!movio.current) setSel(p.id); })}
-                style={{ position: "absolute", left: `calc(50% + ${p.x}px)`, top: `calc(50% + ${p.y}px)`, width: p.s, height: p.s, transform: "translate(-50%,-50%)", borderRadius: 99, background: p.bg, border: p.bd, boxSizing: "border-box", boxShadow: p.sh, zIndex: p.z, cursor: "pointer" }}>
-                {p.on ? <span style={{ position: "absolute", left: "50%", bottom: "calc(100% + 6px)", transform: "translateX(-50%)", padding: "6px 10px", borderRadius: 10, background: "var(--tl-ink)", color: "var(--tl-white)", font: "700 12px Manrope,sans-serif", whiteSpace: "nowrap", boxShadow: "0 10px 22px -12px rgba(11,14,18,.6)" }}>{p.name}</span> : null}
+              <div key={p.id} role="button" aria-label={p.name} onClick={(e) => { e.stopPropagation(); if (!movio.current) setSel((e.detail > 0 && cercano(e, p.id)) || p.id); }} {...tec((e) => { e.stopPropagation(); if (!movio.current) setSel(p.id); })}
+                style={{ position: "absolute", left: `calc(50% + ${p.x}px)`, top: `calc(50% + ${p.y}px)`, width: CAJA_PIN, height: CAJA_PIN, transform: "translate(-50%,-50%)", borderRadius: 99, display: "grid", placeItems: "center", zIndex: p.z, cursor: "pointer" }}>
+                <span style={{ width: p.s, height: p.s, borderRadius: 99, background: p.bg, border: p.bd, boxSizing: "border-box", boxShadow: p.sh }} />
+                {p.on ? <span style={{ position: "absolute", left: "50%", bottom: "calc(100% + 5px)", transform: "translateX(-50%)", padding: "6px 10px", borderRadius: 10, background: "var(--tl-ink)", color: "var(--tl-white)", font: "700 12px Manrope,sans-serif", whiteSpace: "nowrap", boxShadow: "0 10px 22px -12px rgba(11,14,18,.6)" }}>{p.name}</span> : null}
               </div>
             ))}
             <div style={{ position: "absolute", left: 12, top: 12, zIndex: 35, padding: "7px 10px", borderRadius: 10, background: "rgba(255,255,255,.94)", font: `700 10px ${MONO}`, letterSpacing: ".08em", pointerEvents: "none" }}>{`${v.adentro}${E2(` A ${rad} MI`, ` WITHIN ${rad} MI`)}`}</div>

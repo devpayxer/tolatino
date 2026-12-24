@@ -1,5 +1,7 @@
 import "server-only";
+import { DE_SU_APARATO_SQL } from "./voto-aparato";
 import type { PoolClient } from "pg";
+import { CARA_NEG, FOTO_CUENTA } from "./foto-se-ve";
 import { db, tx } from "./db";
 import { centroSQL, type Punto } from "./punto";
 import { DESHACER_S, RANGO_ENCUESTA, MAX_FOTOS, diasEncuesta, pareceEmergencia, revisarPublicacion, type Borrador, type Falla } from "./comunidad-filtro";
@@ -59,7 +61,7 @@ export async function autores(ids: string[]) {
   if (faltan.length) {
     // AO · La marca de un anfitrión sale de la base con el autor (com_hosts.gender), nunca de su nombre.
     const r = await db().query<{ id: string; first_name: string | null; last_name: string | null; photo_url: string | null; rango: number; ciudad: string | null; anf: Anf }>(
-      `select u.id::text, u.first_name, u.last_name, u.photo_url, coalesce(cp.rank_level, 1) as rango, u.home_city_id as ciudad, h.gender as anf
+      `select u.id::text, u.first_name, u.last_name, ${FOTO_CUENTA("u")} as photo_url, coalesce(cp.rank_level, 1) as rango, u.home_city_id as ciudad, h.gender as anf
          from users u left join community_profiles cp on cp.user_id = u.id left join com_hosts h on h.user_id = u.id and u.kind = 'host' where u.id = any($1::uuid[])`, [faltan]);
     for (const x of r.rows) { const n = corto(x.first_name, x.last_name); cache.set(x.id, { at: ahora, a: { id: x.id, nombre: n, ini: ini(n), foto: x.photo_url, rango: x.anf ? 1 : x.rango, oficial: false, anfitrion: x.anf ?? null, ciudad: x.ciudad } }); }
   }
@@ -77,7 +79,7 @@ export const COLS = (centro: string | null) => `
   z.name as zona, case when gc.id is not null then gc.name || ', ' || gc.state end as invitado, oc.name || ', ' || oc.state as ciudad_nombre, oa.name as oficial,
   ${centro ? `round((st_distance(p.geom, ${centro}) / 1609.34)::numeric, 1)::float8` : "null::float8"} as mi,
   b.id as biz_id, b.name as biz_name, coalesce(bs.verified, false) as biz_ver, bs.rating_avg::float8 as biz_rating, bs.review_count as biz_reviews, sc.name as biz_sub,
-  coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as biz_foto,
+  ${CARA_NEG("b")} as biz_foto,
   (select coalesce(array_agg(m.url order by m.sort, m.created_at), '{}') from media m where m.owner_kind = 'com_post' and m.owner_id = p.id::text and m.status = 'visible') as fotos,
   (select count(*)::int from media m where m.owner_kind = 'com_post' and m.owner_id = p.id::text and m.status = 'review') as revision,
   p.source_url as fuente_url, p.source_name as fuente_medio`;
@@ -100,27 +102,27 @@ export type Fila = {
 
 /* Votos, guardados y voto de encuesta de quien mira, para una página entera (una consulta). */
 async function propios(ids: string[], viewer: string) {
-  if (!ids.length) return new Map<string, { v: number; s: boolean; o: number | null }>();
-  const r = await db().query<{ id: string; v: number | null; s: boolean; o: number | null }>(
-    `select x.id::text, v.v, s.post_id is not null as s, pv.opt as o
+  if (!ids.length) return new Map<string, { v: number; s: boolean; o: number | null; a: boolean }>();
+  const r = await db().query<{ id: string; v: number | null; s: boolean; o: number | null; a: boolean }>(
+    `select x.id::text, v.v, s.post_id is not null as s, pv.opt as o, pv.opt is null and exists (select 1 from com_poll_votes va where va.post_id = x.id and ${DE_SU_APARATO_SQL("va.user_id", "$2::uuid", "null::uuid")}) as a
        from unnest($1::bigint[]) as x(id)
        left join com_votes v on v.target_kind = 'post' and v.target_id = x.id and v.user_id = $2
        left join com_saves s on s.post_id = x.id and s.user_id = $2
        left join com_poll_votes pv on pv.post_id = x.id and pv.user_id = $2`, [ids, viewer]);
-  return new Map(r.rows.map((x) => [x.id, { v: x.v ?? 0, s: x.s, o: x.o }]));
+  return new Map(r.rows.map((x) => [x.id, { v: x.v ?? 0, s: x.s, o: x.o, a: x.a }]));
 }
 
 /* La encuesta como la ve quien mira (prototipo: show = voted || closed): los votos y los % (los calcula el servidor) solo después
-   de votar o al cerrar; antes no salen del servidor. */
-export function encuesta(opts: string[], conteo: number[], mio: number | null, cierra: string, cerrada: boolean): NonNullable<Pub["encuesta"]> {
+   de votar o al cerrar; antes no salen del servidor. Si ya se votó desde su aparato con otra cuenta tampoco: con pocos votos dirían qué votó esa persona. */
+export function encuesta(opts: string[], conteo: number[], mio: number | null, cierra: string, cerrada: boolean, aparato = false): NonNullable<Pub["encuesta"]> {
   const ver = mio != null || cerrada, n = opts.map((_, i) => (ver ? conteo[i] ?? 0 : 0)), pc = porcentajes(n);
-  return { opts: opts.map((l, i) => ({ l, n: n[i]!, pc: pc[i]! })), mio, total: ver ? n.reduce((a, x) => a + x, 0) : 0, cierra, cerrada, ver };
+  return { opts: opts.map((l, i) => ({ l, n: n[i]!, pc: pc[i]! })), mio, total: ver ? n.reduce((a, x) => a + x, 0) : 0, cierra, cerrada, ver, aparato };
 }
 
 export async function armar(filas: Fila[], viewer: string): Promise<Pub[]> {
   const [mio, A] = await Promise.all([propios(filas.map((f) => f.id), viewer), autores(filas.map((f) => f.autor).filter((x): x is string => !!x))]);
   return filas.map((f) => {
-    const p = mio.get(f.id) ?? { v: 0, s: false, o: null }, oficial = f.author_kind === "official";
+    const p = mio.get(f.id) ?? { v: 0, s: false, o: null, a: false }, oficial = f.author_kind === "official";
     const a: Autor = oficial ? { id: null, nombre: f.oficial?.es ?? "To'Latino", ini: "TL", foto: SELLO_OFICIAL, rango: 0, oficial: true } : (({ ciudad: _c, ...x }) => (void _c, x))(A(f.autor!));
     const lugar: Bi = oficial ? { es: f.ciudad_nombre, en: f.ciudad_nombre } : f.invitado ? { es: `Invitado · de ${f.invitado}`, en: `Visitor · from ${f.invitado}` } : f.zona ?? { es: f.ciudad_nombre, en: f.ciudad_nombre };
     const mia = !!f.autor && f.autor === viewer;
@@ -132,7 +134,7 @@ export async function armar(filas: Fila[], viewer: string): Promise<Pub[]> {
       negocio: f.biz_id ? { id: f.biz_id, nombre: f.biz_name!, meta: { es: meta("es"), en: meta("en") }, foto: f.biz_foto, verificado: f.biz_ver, para: f.para ?? [] } : null,
       fotos: f.fotos ?? [], revision: mia ? f.revision ?? 0 : 0,
       fuente: f.fuente_url && f.fuente_medio ? { url: f.fuente_url, medio: f.fuente_medio, dominio: dominioDe(f.fuente_url) } : null,
-      encuesta: f.opts ? encuesta(f.opts, f.conteo, p.o, f.cierra!, f.cerrada) : null,
+      encuesta: f.opts ? encuesta(f.opts, f.conteo, p.o, f.cierra!, f.cerrada, p.a) : null,
       up: f.up, dn: f.dn, score: f.score, miVoto: p.v, guardada: p.s, comentarios: f.cms,
     };
   });

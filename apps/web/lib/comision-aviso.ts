@@ -18,12 +18,12 @@ export const TIPO_COMISION: Record<string, Bi> = {
   bol: { es: "boletos", en: "tickets" }, apt: { es: "apartados y layaway", en: "holds and layaway" }, rsv: { es: "reservaciones de mesa", en: "table reservations" },
   plan: { es: "planes del hogar", en: "home plans" }, renta: { es: "rentas", en: "rentals" }, fiesta: { es: "depósitos de fiestas", en: "party deposits" },
   viaje: { es: "viajes, envíos y mudanzas", en: "trips, shipping and moving" }, noche: { es: "reservas de la noche", en: "nightlife bookings" },
-  insc: { es: "inscripciones", en: "enrollments" }, evp: { es: "eventos privados", en: "private events" },
+  insc: { es: "inscripciones", en: "enrollments" }, evp: { es: "eventos privados", en: "private events" }, mayor: { es: "pedidos al por mayor", en: "wholesale orders" },
 };
 // Qué operaciones cobra cada comisión (operations.kind) y, para las de pedidos, qué categoría de negocio las tiene.
 const OPS: Record<string, string[]> = {
   ped: ["order"], merc: ["market_order"], cita: ["appointment", "quote", "visit"], bol: ["tickets"], apt: ["hold"], rsv: ["table"], plan: ["plan"], renta: ["rental"],
-  fiesta: ["party"], viaje: ["trip", "shipment"], noche: ["night"], insc: ["enrollment"], evp: ["private_event"],
+  fiesta: ["party"], viaje: ["trip", "shipment"], noche: ["night"], insc: ["enrollment"], evp: ["private_event"], mayor: [], // P-3 · mayor: los mayoristas confirmados por el equipo, vendan ya o no; sin confirmar pagan la de Mercados (merc)
 };
 const CAT: Record<string, string> = { ped: "NEG-FOOD", merc: "NEG-MERC" };
 const pct = (bp: number) => `${(bp / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} %`;
@@ -56,18 +56,21 @@ async function programados(soloId?: { fuente: "fee" | "margen"; id: string }): P
   return out;
 }
 
+/* Al por mayor (mayor) cada mayorista paga la menor entre esa tasa y la de sus pedidos de siempre: antes y despues son las SUYAS, y si no le cambia, no se le avisa. */
+type Falta = { id: string; nombre: string; city: string; antes: number | null; despues: number | null };
 /* Los negocios a los que les toca un cambio y todavía no tienen su aviso (por tandas). */
-async function faltan(x: Cambio, k: string): Promise<{ id: string; nombre: string; city: string }[]> {
+async function faltan(x: Cambio, k: string): Promise<Falta[]> {
   const kind = x.kinds[0]!, ops = x.kinds.flatMap((y) => OPS[y] ?? []), cats = x.kinds.map((y) => CAT[y]).filter(Boolean);
-  return (await qAcceso<{ id: string; nombre: string; city: string }>({ sistema: "comision-aviso" },
-    `select b.id, b.name as nombre, b.city_id as city from businesses b join stripe_accounts a on a.business_id = b.id and a.charges_enabled
+  return (await qAcceso<Falta>({ sistema: "comision-aviso" },
+    `select b.id, b.name as nombre, b.city_id as city, case when $6::boolean then mayoreo_comision_de(b.id, true) end as antes, case when $6::boolean then least($7::int, mayoreo_comision_de(b.id, false)) end as despues from businesses b join stripe_accounts a on a.business_id = b.id and a.charges_enabled
       where b.status = 'active' and ($1::text is null or b.city_id = $1::text)
-        and (b.category_id = any($2::text[]) or exists (select 1 from operations o where o.business_id = b.id and o.kind = any($3::text[])))
+        and (b.category_id = any($2::text[]) or exists (select 1 from operations o where o.business_id = b.id and o.kind = any($3::text[])) or $6::boolean and mayorista_estado(b.id) = 'confirmado')
         -- Un cambio de fee_rules de pedidos no toca una ciudad con Márgenes propios (ahí la comisión de pedidos es la de su regla).
         and not ($4::boolean and (select comision_bp from margen_vigente(b.city_id)) is not null)
+        and not ($6::boolean and mayoreo_comision_de(b.id, true) is not distinct from least($7::int, mayoreo_comision_de(b.id, false)))
         and not exists (select 1 from notif_once n where n.key = $5::text || b.id)
       order by b.id limit ${TANDA}`,
-    [x.ciudad, cats, ops, x.fuente === "fee" && (kind === "ped" || kind === "merc"), k])).rows;
+    [x.ciudad, cats, ops, x.fuente === "fee" && (kind === "ped" || kind === "merc"), k, kind === "mayor", x.despues])).rows;
 }
 
 /* Manda lo que falta de un cambio (o de todos los programados). Devuelve cuántos negocios quedaron avisados en esta vuelta. Nunca lanza por un negocio. */
@@ -84,7 +87,7 @@ export async function avisarCambiosDeComision(soloId?: { fuente: "fee" | "margen
       let hechos = 0;
       for (const b of L) {
         try {
-          const v = { negocio: b.nombre, tipo, antes: pct(x.antes), despues: pct(x.despues), fecha: { es: x.desde, en: x.desdeEn }, donde: x.ciudad ? { es: " en tu ciudad", en: " in your city" } : "" };
+          const v = { negocio: b.nombre, tipo, antes: pct(b.antes ?? x.antes), despues: pct(b.despues ?? x.despues), fecha: { es: x.desde, en: x.desdeEn }, donde: x.ciudad ? { es: " en tu ciudad", en: " in your city" } : "" };
           if (await avisarNegocio(b.id, "biz_comision_cambio", v, { href: `/panel/${b.id}/cobros`, ref: ["fee_rule", `${x.fuente}:${x.id}`], unaVez: `${k}${b.id}` })) {
             await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`${k}${b.id}`]);
             n++; hechos++;

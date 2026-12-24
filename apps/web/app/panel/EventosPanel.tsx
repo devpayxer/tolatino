@@ -7,9 +7,9 @@
    MESAS · QUIÉN LAS TIENE, DINERO con la comisión de fee_rules y «Te llega · A tu banco con el pago del martes de la semana siguiente al evento», CÓDIGOS DE DESCUENTO
    y COMPRADORES con nombre + inicial y «Reenviar boletos»), y la barra de venta de cada evento en la lista. Series y varios días llegan en
    6f; la puerta, en 6g. El servidor decide todo (lib/evt.ts, lib/boletos.ts). */
-import { ctaPro } from "./pro-cta";
+import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import {
   EXTRA_KINDS, EXTRA_KIND_L, LIM, bi, diaCorto, dinero, dowDe, esAlcohol, etiquetaEvt, faltaEvt, fechasSerie, hora, mesCorto, nuevoBorrador, repL, spanL, sumarDias,
   type Bi, type BorradorEvt, type FormatoEvt, type FormatoKey,
@@ -23,8 +23,9 @@ import type { CambiosPanel } from "@/lib/evt-cambios";
 import type { LiqPanel } from "@/lib/evt-liquidacion";
 import { diaSemana, diaSemanaTxt } from "@/lib/plazo-txt";
 import { cambiosBloques } from "./EventosCambios";
-import { puertaFicha } from "./EventosPuerta";
+import { porterosSinPro, puertaFicha } from "./EventosPuerta";
 import type { PuertaPanelX } from "@/lib/puerta-panel";
+import type { PorteroPanel } from "@/lib/puerta-equipo";
 import { chipsFechas, crearPorDia, duracionBloques, fechaVista, horarioBloques, modoDe, seriesBloques, valePara } from "./EventosSeries";
 import { evtAvisarLista, evtBoletosOrden, evtCodigoCambiar, evtCodigoCrear, evtCortesia, evtDevolver, evtEnviar, evtGuardar, evtModulo, evtPasadosMas, evtQuitarCortesia, evtReenviar, evtRepetir, evtTraducir } from "./acciones-eventos";
 import type { Ctx, Editor, Form, Sec } from "./Panel";
@@ -32,6 +33,7 @@ import { uuid } from "@/lib/uuid";
 import { especialesValidos, MAX_ESPECIALES } from "@/lib/eventos-especiales";
 import type { PatEvtPanel } from "@/lib/patrocinio-evento";
 import { patEvtBloques } from "./PatrocinioEvento";
+import { leerDinero, leerEntero, malEscrito, noSiMal, numeroDe, tecleo, type Leido, cajaCantidad, cajaDinero, LIM_NUM, textoDeCentavos, type LimitesNumero } from "@/lib/dinero-comun";
 
 export type EvtData = {
   lista: FilaPanelEvt[]; masPasados?: boolean; formatos: FormatoEvt[]; generos: { key: string; label: Bi }[]; org: { verificado: boolean; bloqueado: string | null };
@@ -48,14 +50,14 @@ export type EvtData = {
   fver: string | null; chart: { dias: string[]; n: number[] } | null;
   /* 6g · La puerta: porteros, reglas, la sesión del modo puerta de esta persona y el Monitor de la fecha. */
   puerta: PuertaPanelX | null;
+  /* Sin Pro: los porteros que quedan, para poder quitarlos (con Pro se ven en cada evento). */
+  porteros: PorteroPanel[];
   /* C-003 · Patrocinar el evento abierto (evt:pat:{id}; solo con Cobros), si ya tiene un patrocinio vivo y si quien mira maneja los cobros. */
   pat?: PatEvtPanel | null; patVivo?: boolean; cobra?: boolean;
 };
 type FormEvt = BorradorEvt & { enviar: boolean };
 const MES_L: Bi[] = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"].map((es, i) => ({ es, en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][i]! }));
 const usd = (c: number) => String(Math.round(c) / 100).replace(/\.0+$/, "");
-const centavos = (v: string) => { const n = Number(String(v).replace(/[^\d.]/g, "")); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
-const N = (v: string, max: number) => Math.max(0, Math.min(max, Number(String(v).replace(/\D/g, "")) || 0));
 const RUTA_APELAR = (id: string) => `/cuenta/moderacion?k=event&id=${id}`;
 
 const fmtDe = (c: Ctx, k: FormatoKey | string) => c.evt!.formatos.find((f) => f.key === k) ?? c.evt!.formatos.find((f) => f.ofrece !== false) ?? c.evt!.formatos[0]!;
@@ -70,7 +72,7 @@ export function evtBloques(c: Ctx): Sec {
   out.push({ type: "head", t: E2("Eventos", "Events"), s: E2("Lo que publicas aquí sale en el módulo Eventos y en la pestaña Eventos de tu página, después de que To’Latino lo revise.", "What you publish here shows in the Events module and on your page’s Events tab, after To’Latino reviews it."),
     act: d.pro && !X.org.bloqueado ? { l: E2("Crear", "Create"), icon: "plus", onClick: () => c.det("evt:new") } : undefined });
   if (!d.pro) {
-    out.push({ type: "lock", t: E2("Publica eventos con boletos o gratis", "Publish ticketed or free events"), s: E2("Eventos es parte de Pro: publicar no cuesta, y la prueba de 30 días no pide tarjeta.", "Events is part of Pro: publishing is free, and the 30-day trial needs no card."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
+    out.push(candadoPro(c, E2("Publica eventos con boletos o gratis", "Publish ticketed or free events"), E2("Eventos es parte de Pro: publicar no cuesta, y la prueba de 30 días no pide tarjeta.", "Events is part of Pro: publishing is free, and the 30-day trial needs no card.")), ...porterosSinPro(c, X.porteros));
     return { blocks: out, ed: null };
   }
   // 6b · El interruptor del módulo: apagado, ninguno de tus eventos sale (no cambian de estado); la pausa de To'Latino manda.
@@ -96,7 +98,7 @@ export function evtBloques(c: Ctx): Sec {
     return { key: e.id, img: e.foto ? `url("${e.foto}")` : undefined, bm: mesCorto(e.dia, es), bd: String(Number(e.dia.slice(8))), m: `${bi(F.label, es).toUpperCase()}${forma}${e.origen === "publica" ? E2(" · DESDE PUBLICA TU EVENTO", " · FROM PUBLISH YOUR EVENT") : ""}${e.destacado ? E2(" · DESTACADO POR TO’LATINO", " · FEATURED BY TO’LATINO") : ""}`, tag, tone,
       t: bi(e.t, es) || E2("Sin nombre", "Untitled"), s: `${e.kind === "span" ? spanL(e.dia, e.span, es) : diaCorto(e.dia, es)} · ${hora(e.h0)}${e.kind === "series" && e.nf > 1 ? E2(` · ${e.nf} fechas por delante`, ` · ${e.nf} dates ahead`) : ""}${e.nota && (e.hidden || e.st === "changes" || e.st === "rejected" || e.pending === "changes" || e.pending === "rejected") ? ` · ${e.nota}` : ""}`,
       hasBar: tix && e.cap > 0, pct: `${Math.min(100, Math.round(((X.vendidos[e.id] ?? 0) * 100) / Math.max(1, e.cap)))}%`, barC: (X.vendidos[e.id] ?? 0) >= e.cap ? "var(--tl-danger)" : "var(--tl-signal)",
-      l: tix ? E2(`${X.vendidos[e.id] ?? 0} de ${e.cap} ${F.f.cntL.es} vendidos`, `${X.vendidos[e.id] ?? 0} of ${e.cap} ${F.f.cntL.en} sold`) : e.entrada === "rsvp" ? (e.cupo ? E2(`Cupo de ${e.cupo}`, `${e.cupo} spots`) : E2("RSVP sin límite", "RSVP, no limit")) : E2("Sin lista", "No list"),
+      l: tix ? E2(`${X.vendidos[e.id] ?? 0} ${e.cap ? `de ${e.cap} ` : ""}${F.f.cntL.es} vendidos`, `${X.vendidos[e.id] ?? 0} ${e.cap ? `of ${e.cap} ` : ""}${F.f.cntL.en} sold`) : e.entrada === "rsvp" ? (e.cupo ? E2(`Cupo de ${e.cupo}`, `${e.cupo} spots`) : E2("RSVP sin límite", "RSVP, no limit")) : E2("Sin lista", "No list"),
       r: tix && e.desde ? E2(`Desde ${dinero(e.desde)}`, `From ${dinero(e.desde)}`) : E2("Gratis", "Free"), op: tb === "done" ? 0.55 : 1, onClick: () => c.det(`evt:${e.id}`) };
   });
   out.push(cards.length ? { type: "evrow", cols: c.desk && c.w >= 900 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)", items: cards }
@@ -115,7 +117,7 @@ export function evtBloques(c: Ctx): Sec {
 export function evtDetalle(c: Ctx): Sec {
   const id = c.ruta.det!.slice(4).split("@")[0]!, X = c.evt!, E2 = c.E2;
   const H = (o: { eye?: string; t: string; s?: string }): Bloque => ({ type: "head", ...o, onBack: () => c.closeDet() });
-  if (!c.d.pro) return { blocks: [H({ t: E2("Eventos es parte de Pro", "Events is part of Pro") })], ed: null };
+  if (!c.d.pro) return { blocks: [H({ t: siVendePro(c, E2("Eventos es parte de Pro", "Events is part of Pro")) })], ed: null };
   if (id === "new" || id.startsWith("new:")) return editor(c, null, id.slice(4) || null);
   if (id.startsWith("pat:")) return { blocks: patEvtBloques(c, id.slice(4), X.pat), ed: null };
   if (id.startsWith("edit:")) {
@@ -132,13 +134,13 @@ function ficha(c: Ctx, e: EvtPanel): Sec {
   const editable = !["cancelled", "rejected", "done"].includes(e.st) && !X.org.bloqueado, enviable = (e.st === "draft" || e.st === "changes") && !X.org.bloqueado;
   const v = e.pending ? e.vivo : d, tix = v.entrada === "tickets";
   const enviar = () => c.run(() => evtEnviar(c.d.id, e.id), (r) => (r.envio === "publicado" ? E2("Publicado. Ya sale en Eventos y en tu página.", "Published. It shows in Events and on your page now.") : E2(`Enviado. To’Latino lo revisa en ${X.cfg.revisionH} h.`, `Sent. To’Latino reviews it within ${X.cfg.revisionH} h.`)));
-  const repetir = () => c.run(() => evtRepetir(c.d.id, e.id), E2("Copia lista como borrador, 7 días después. Revísala y envíala.", "Copy ready as a draft, 7 days later. Check it and send it."), (r) => r.id && c.det(`evt:edit:${r.id}`));
+  const repetir = () => c.run(() => evtRepetir(c.d.id, e.id), (r) => `${E2("Copia lista como borrador, 7 días después. Revísala y envíala.", "Copy ready as a draft, 7 days later. Check it and send it.")}${r.aviso ? ` ${E2(r.aviso.es, r.aviso.en)}` : ""}`, (r) => r.id && c.det(`evt:edit:${r.id}`));
   // 6f · Serie: FECHA QUE ESTÁS VIENDO (todo lo de abajo es de esa fecha); varios días: el rango y N DÍAS.
   const fx = e.kind === "series" ? fechaVista(c, e) : null;
   const publico = (e.st === "live" || e.st === "paused") && !e.hidden;
   out.push({ type: "evhd", onBack: () => c.closeDet(), eye: `${bi(F.label, es).toUpperCase()}${e.kind === "series" ? ` · ${repL(v.dia, v.rep, es).toUpperCase()}` : e.kind === "span" ? ` · ${v.span}${E2(" DÍAS", " DAYS")}` : ""}${e.version > 1 ? E2(` · VERSIÓN ${e.version}`, ` · VERSION ${e.version}`) : ""}`, tag, tone,
     img: v.fotos[0] ? `url("${v.fotos[0].url}")` : undefined, t: bi(v.ti, es) || E2("Sin nombre", "Untitled"), when: fx ? `${diaCorto(fx.dia, es)} · ${hora(fx.h0)} – ${hora(fx.h1)}` : cuando(c, v), where: donde(c, v), ...chipsFechas(c, e),
-    progT: tix && X.ventas ? E2(`${X.ventas.kpi.vendidos} de ${X.ventas.kpi.capacidad} ${F.f.cntL.es} vendidos`, `${X.ventas.kpi.vendidos} of ${X.ventas.kpi.capacidad} ${F.f.cntL.en} sold`) : tix ? E2(`${v.boletos.reduce((a, b) => a + b.cap, 0)} ${F.f.cntL.es} configurados`, `${v.boletos.reduce((a, b) => a + b.cap, 0)} ${F.f.cntL.en} set up`) : v.entrada === "rsvp" ? (v.cupo ? E2(`Cupo de ${v.cupo} personas`, `${v.cupo} spots`) : E2("RSVP sin límite", "RSVP with no limit")) : E2("Entrada libre, sin lista", "Free entry, no list"),
+    progT: tix && X.ventas ? E2(`${X.ventas.kpi.vendidos} ${X.ventas.kpi.capacidad ? `de ${X.ventas.kpi.capacidad} ` : ""}${F.f.cntL.es} vendidos`, `${X.ventas.kpi.vendidos} ${X.ventas.kpi.capacidad ? `of ${X.ventas.kpi.capacidad} ` : ""}${F.f.cntL.en} sold`) : tix ? E2(`${v.boletos.reduce((a, b) => a + b.cap, 0)} ${F.f.cntL.es} configurados`, `${v.boletos.reduce((a, b) => a + b.cap, 0)} ${F.f.cntL.en} set up`) : v.entrada === "rsvp" ? (v.cupo ? E2(`Cupo de ${v.cupo} personas`, `${v.cupo} spots`) : E2("RSVP sin límite", "RSVP with no limit")) : E2("Entrada libre, sin lista", "Free entry, no list"),
     progR: tix ? (X.ventas?.venta === "abierta" ? E2("VENDIENDO", "SELLING") : X.ventas?.venta === "pausada" ? E2("VENTA PAUSADA", "SALES PAUSED") : X.ventas?.venta === "cerrada" ? E2("VENTA CERRADA", "SALES CLOSED") : E2("SIN VENTA", "NOT SELLING")) : "",
     ...(tix && X.ventas ? { pct: `${Math.min(100, Math.round((X.ventas.kpi.vendidos * 100) / Math.max(1, X.ventas.kpi.capacidad)))}%`, barC: "var(--tl-signal)" } : {}),
     stats: [{ k: E2("ENTRADA", "ENTRY"), v: tix ? E2("Boletos", "Tickets") : v.entrada === "rsvp" ? "RSVP" : E2("Libre", "Free"), s: tix && v.boletos.length ? E2(`desde ${dinero(Math.min(...v.boletos.map((b) => b.p)))}`, `from ${dinero(Math.min(...v.boletos.map((b) => b.p)))}`) : E2("gratis", "free") },
@@ -201,14 +203,15 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
   if (!V) return [{ type: "note", tone: "info", icon: "ticket", t: E2("Tus boletos, mesas y extras están guardados. Se venden cuando el evento esté publicado.", "Your tickets, tables and extras are saved. They go on sale once the event is live.") }];
   const fee = X.fee, feeL = fee ? `${(fee.bp / 100).toLocaleString(es ? "es-US" : "en-US")} % + ${dinero(fee.fixed)}` : "";
   if (V.venta === "abierta") out.push({ type: "note", tone: "ok", icon: "ticket", t: E2("VENDIENDO · El precio que pones es el que paga el cliente: cargos incluidos. En la puerta no se venden boletos.", "SELLING · The price you set is what the customer pays: fees included. No tickets are sold at the door.") });
-  else if (!V.pro) out.push({ type: "note", tone: "warn", icon: "lock", t: E2("La venta de boletos es parte de Pro. Con Free tu evento se ve, pero no se venden boletos.", "Ticket sales are part of Pro. On Free your event shows, but tickets are not sold."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
+  else if (!V.pro) out.push({ type: "note", tone: "warn", icon: "lock", t: siVendePro(c, E2("La venta de boletos es parte de Pro. Con Free tu evento se ve, pero no se venden boletos.", "Ticket sales are part of Pro. On Free your event shows, but tickets are not sold."), E2("Tu evento se ve, pero no se venden boletos.", "Your event shows, but tickets are not sold.")), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
   else if (!V.cobros) out.push({ type: "note", tone: "warn", icon: "card", t: E2(`Para vender boletos, enciende Cobros: tu cuenta de cobro recibe lo vendido ${diaSemanaTxt(X.cfg.pagoDia, true)} después del evento.`, `To sell tickets, turn on Payouts: your payout account receives sales the ${diaSemanaTxt(X.cfg.pagoDia, false)} after the event.`), cta: E2("Ir a Cobros", "Go to Payouts"), onCta: () => c.go("pay") });
   else if (V.aviso) out.push({ type: "note", tone: "ink", icon: "ticket", t: V.aviso });
   const k = V.kpi;
   out.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [
-    { k: E2("VENDIDO", "SOLD"), v: String(k.vendidos), s: E2(`de ${k.capacidad}`, `of ${k.capacidad}`) },
-    { k: E2("MESAS", "TABLES"), v: String(k.mesas), s: E2(`de ${k.mesasCap}`, `of ${k.mesasCap}`) },
+    { k: E2("VENDIDO", "SOLD"), v: String(k.vendidos), s: k.capacidad ? E2(`de ${k.capacidad}`, `of ${k.capacidad}`) : undefined },
+    { k: E2("MESAS", "TABLES"), v: String(k.mesas), s: k.mesasCap ? E2(`de ${k.mesasCap}`, `of ${k.mesasCap}`) : undefined },
     { k: E2("ÓRDENES", "ORDERS"), v: String(k.ordenes), s: dinero(k.bruto) }] });
+  if (k.antes) out.push({ type: "note", tone: "info", icon: "wallet", t: E2(`${k.antes === 1 ? "1 orden es" : `${k.antes} órdenes son`} del dueño anterior: esos boletos valen igual en tu puerta, pero su dinero es de esa persona y no está en estas cuentas.`, `${k.antes === 1 ? "1 order belongs" : `${k.antes} orders belong`} to the previous owner: those tickets are just as valid at your door, but the money is theirs and isn’t in these totals.`) });
   if (V.tipos.length) out.push({ type: "rows", k: E2("BOLETOS", "TICKETS"), items: V.tipos.map((x, i) => ({ key: `t${i}`, icon: "ticket", t: x.n, s: `${dinero(x.p)} · ${E2(`${x.vendidos} ${x.vendidos === 1 ? "vendido" : "vendidos"}`, `${x.vendidos} sold`)}`,
     tag: x.quedan === 0 ? E2("AGOTADO", "SOLD OUT") : E2(`QUEDAN ${x.quedan}`, `${x.quedan} LEFT`), tone: x.quedan === 0 ? "danger" : x.quedan <= 10 ? "pro" : "neutral", compact: true, chev: false })) });
   if (V.mesas.length || k.mesasCap) out.push(V.mesas.length ? { type: "rows", k: E2("MESAS · QUIÉN LAS TIENE", "TABLES · WHO HAS THEM"), items: V.mesas.map((m, i) => ({ key: `m${i}`, icon: "drink", t: m.n, s: `${m.quien} · ${m.num}`, compact: true, chev: false })) }
@@ -219,6 +222,7 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
     { k: E2(`COMISIÓN TO'LATINO ${feeL} POR BOLETO`, `TO'LATINO FEE ${feeL} PER TICKET`), v: `−${dinero(k.comision)}` },
     { k: E2(`TE LLEGA · A TU BANCO CON EL PAGO DEL ${diaSemana(X.cfg.bancoDia, true).toUpperCase()} DE LA SEMANA SIGUIENTE AL EVENTO`, `YOU GET · TO YOUR BANK WITH THE ${diaSemana(X.cfg.bancoDia, false).toUpperCase()} PAYOUT OF THE WEEK AFTER THE EVENT`), v: dinero(k.neto), fg: "var(--tl-open-text)" }] });
   // Códigos de descuento.
+  const leeUsos = (t: unknown) => leerEntero(t, { min: 1, max: 10000 }), leeDesc = (t: unknown) => (Fc.d.kind === "pct" ? leerEntero(t, { min: 1, max: 100 }) : leerDinero(t, LIM_NUM.boletoVenta));
   const Fc = c.form<{ code: string; kind: "pct" | "amount"; value: string; usos: string }>(`det:evcod:${e.id}`, { code: "", kind: "pct", value: "10", usos: "20" });
   out.push({ type: "group", k: E2("CÓDIGOS DE DESCUENTO", "DISCOUNT CODES") });
   out.push({ type: "note", tone: "info", icon: "info", t: E2("El descuento sale de lo tuyo: baja el precio del boleto, no la comisión de To'Latino.", "The discount comes out of your share: it lowers the ticket price, not To'Latino's fee.") });
@@ -226,9 +230,10 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
     chev: false, tgOn: x.on, onTg: () => c.run(() => evtCodigoCambiar(c.d.id, x.id, !x.on), x.on ? E2("Código apagado.", "Code off.") : E2("Código encendido.", "Code on.")) })) });
   out.push({ type: "field", k: E2("CÓDIGO", "CODE"), val: Fc.d.code, onChange: (v) => Fc.set({ code: v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16) }), ph: E2("Ej. AMIGOS10", "e.g. FRIENDS10") });
   out.push({ type: "chips", items: [{ l: E2("Porcentaje", "Percent"), v: Fc.d.kind === "pct" ? "selected" : "filter", onClick: () => Fc.set({ kind: "pct", value: "10" }) }, { l: E2("Monto fijo", "Fixed amount"), v: Fc.d.kind === "amount" ? "selected" : "filter", onClick: () => Fc.set({ kind: "amount", value: "5" }) }] });
-  out.push({ type: "field", k: Fc.d.kind === "pct" ? E2("DESCUENTO · %", "DISCOUNT · %") : E2("DESCUENTO · $", "DISCOUNT · $"), val: Fc.d.value, onChange: (v) => Fc.set({ value: v.replace(/[^\d.]/g, "").slice(0, 6) }) });
-  out.push({ type: "field", k: E2("USOS", "USES"), val: Fc.d.usos, onChange: (v) => Fc.set({ usos: v.replace(/\D/g, "").slice(0, 5) }) });
-  out.push({ type: "acts", items: [{ l: E2("Crear código", "Create code"), icon: "plus", v: "primary", onClick: () => c.run(() => evtCodigoCrear(c.d.id, e.id, { code: Fc.d.code, kind: Fc.d.kind, value: Fc.d.kind === "pct" ? N(Fc.d.value, 100) : centavos(Fc.d.value), usos: N(Fc.d.usos, 10000) }), E2("Código creado.", "Code created."), () => Fc.set({ code: "" })) }] } as Bloque);
+  out.push(Fc.d.kind === "pct" ? cajaCantidad(E2, { k: E2("DESCUENTO · %", "DISCOUNT · %"), val: Fc.d.value, decimales: 0, min: 1, max: 100, suf: "%", onChange: (value) => Fc.set({ value }) })
+    : cajaDinero(E2, { k: E2("DESCUENTO · $", "DISCOUNT · $"), val: Fc.d.value, cero: false, ...LIM_NUM.boletoVenta, onChange: (value) => Fc.set({ value }) }));
+  out.push(cajaCantidad(E2, { k: E2("USOS", "USES"), val: Fc.d.usos, decimales: 0, min: 1, max: 10000, onChange: (usos) => Fc.set({ usos }) }));
+  out.push({ type: "acts", items: [{ l: E2("Crear código", "Create code"), icon: "plus", v: "primary", onClick: () => c.run(() => noSiMal([Fc.d.value, leeDesc], [Fc.d.usos, leeUsos]) ?? evtCodigoCrear(c.d.id, e.id, { code: Fc.d.code, kind: Fc.d.kind, value: numeroDe(Fc.d.value, leeDesc, 0), usos: numeroDe(Fc.d.usos, leeUsos, 0) }), E2("Código creado.", "Code created."), () => Fc.set({ code: "" })) }] } as Bloque);
   // Compradores (nombre + inicial; nunca teléfono ni correo).
   // 6d · «Devolver» (total o por boleto, 100 %; pide la parte de Cobros): se cargan los boletos de la orden y se confirma lo que vuelve.
   const puedeDev = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("pay");
@@ -242,11 +247,12 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
   out.push(L.length ? { type: "evbuy", items: L.map((b) => ({ key: b.num, ini: b.quien.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase(), n: b.quien, m: b.num, open: c.ui.evBuyOpen === b.num,
     onClick: () => c.setUi({ evBuyOpen: c.ui.evBuyOpen === b.num ? null : b.num }),
     lines: [{ icon: "ticket", l: `${b.boletos} ${b.boletos === 1 ? E2("boleto", "ticket") : E2("boletos", "tickets")}${b.mesa ? E2(" · con mesa", " · with table") : ""}${b.extras ? E2(" · con extras", " · with extras") : ""}` },
-      ...(b.devuelto ? [{ icon: "dollar", l: E2(`Devuelto ${dinero(b.devuelto)}${b.vivos ? "" : " · sin boletos vivos"}`, `Refunded ${dinero(b.devuelto)}${b.vivos ? "" : " · no live tickets"}`), tone: "pro" as const }] : [])],
+      ...(b.devuelto ? [{ icon: "dollar", l: E2(`Devuelto ${dinero(b.devuelto)}${b.vivos ? "" : " · sin boletos vivos"}`, `Refunded ${dinero(b.devuelto)}${b.vivos ? "" : " · no live tickets"}`), tone: "pro" as const }] : []),
+      ...(b.antes ? [{ icon: "wallet", l: E2("La vendió el dueño anterior", "Sold by the previous owner") }] : [])],
     tag: b.vivos ? undefined : E2("DEVUELTA", "REFUNDED"), tone: b.vivos ? undefined : "neutral", dim: !b.vivos,
     det: [{ l: E2("Orden", "Order"), v: b.num }, { l: E2("Compró", "Bought"), v: new Date(b.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: c.d.hoy.tz, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) }],
     acts: [{ l: E2("Reenviar boletos", "Resend tickets"), icon: "share", onClick: () => c.run(() => evtReenviar(c.d.id, b.num), E2("Le llegó un aviso con sus boletos.", "They got a notice with their tickets.")) },
-      ...(b.vivos && puedeDev ? [{ l: E2("Devolver", "Refund"), icon: "dollar", onClick: () => void abrirDev(b.num) }] : [])] })) }
+      ...(b.vivos && puedeDev && !b.antes ? [{ l: E2("Devolver", "Refund"), icon: "dollar", onClick: () => void abrirDev(b.num) }] : [])] })) }
     : { type: "empty", icon: "ticket", t: V.compradores.length ? E2("Nadie con ese filtro", "Nobody with that filter") : E2("Todavía nadie compra", "Nobody has bought yet"), s: E2("Cuando alguien compre en To'Latino, sale aquí con su nombre e inicial.", "When someone buys on To'Latino, they show here with their first name and initial.") });
   out.push(...devolverBloques(c), ...despuesBloques(c, e));
   return out;
@@ -351,6 +357,14 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
   const delA = (k: "boletos" | "mesas" | "extras" | "lu" | "antes", i: number) => set({ [k]: (d[k] as unknown[]).filter((_, j) => j !== i) } as Partial<FormEvt>);
   const txt = (k: string, val: string, onChange: (v: string) => void, max: number, o: { ph?: string; area?: boolean; rows?: number; help?: string; pre?: string; suf?: string; im?: string } = {}): Bloque =>
     ({ type: "field", k, val, onChange: (v) => onChange(v.slice(0, max)), max, count: o.pre || o.suf || o.im ? undefined : `${val.length}/${max}`, ph: o.ph, area: o.area, rows: o.rows, help: o.help, pre: o.pre, suf: o.suf, im: o.im });
+  // El evento guarda centavos y enteros, no lo escrito: mientras se teclea, el texto queda aparte tal cual. Mal escrito = NaN: la caja dice por qué y no se guarda.
+  const escritos = (c.ui.evTx ?? {}) as Record<string, { t: string; n: number }>;
+  const numC = (id: string, k: string, n: number, poner: (n: number) => void, o: { dinero: boolean; lim: LimitesNumero; cero: boolean; help?: string }): Bloque => {
+    const lee = (t: unknown) => (o.dinero ? leerDinero : leerEntero)(t, { ...o.lim, cero: o.cero });
+    const key = `${Fm.key}:${id}`, e = escritos[key], val = e && Object.is(e.n, n) ? e.t : o.dinero ? textoDeCentavos(n) : Number.isFinite(n) ? String(n) : "";
+    const b = { k, val, help: o.help, ...o.lim, cero: o.cero, onChange: (t: string) => { const x = numeroDe(t, lee); c.setUi({ evTx: { ...escritos, [key]: { t, n: x } } }); poner(x); } };
+    return o.dinero ? cajaDinero(E2, b) : cajaCantidad(E2, { ...b, decimales: 0 });
+  };
   const hstp = (t: string, v: number, setV: (x: number) => void, min: number, max: number): Bloque =>
     ({ type: "step", t, v: `${hora(v)}${v >= 1440 ? E2(" · día siguiente", " · next day") : ""}`, onM: () => setV(Math.max(min, v - 30)), onP: () => setV(Math.min(max, v + 30)) });
   const tog = (icon: string, t: string, s: string, on: boolean, f: () => void): Bloque => ({ type: "rows", items: [{ icon, t, s, tgOn: on, onTg: f }] });
@@ -375,7 +389,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
     addL: d.fotos.length ? E2("Subir foto", "Upload photo") : E2("Subir cartel", "Upload poster"),
     onAdd: d.fotos.length < max ? () => c.pickFiles(true, async (files) => {
       const nuevas: { id: string; url: string }[] = [];
-      for (const f of files.slice(0, max - d.fotos.length)) { const r = await subirFoto(f).catch(() => null); if (r?.ok && r.id && r.url) nuevas.push({ id: r.id, url: r.url }); else { c.toast(r?.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo.")); break; } }
+      for (const f of juntas("event", files.slice(0, max - d.fotos.length))) { const r = await subirFoto(f).catch(() => null); if (r?.ok && r.id && r.url) nuevas.push({ id: r.id, url: r.url }); else { c.toast(r?.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo.")); break; } }
       if (nuevas.length) set({ fotos: [...d.fotos, ...nuevas].slice(0, max) });
     }) : undefined,
     selActs: sp != null && d.fotos[sp] ? [...(sp > 0 ? [{ l: E2("Hacer cartel", "Make poster"), icon: "star", v: "secondary", onClick: () => { const a = d.fotos.slice(), [t] = a.splice(sp, 1); set({ fotos: [t!, ...a] }); c.setUi({ evPh: { k: Fm.key, i: 0 } }); } }] : []),
@@ -434,8 +448,8 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
       { type: "group", k: `${bi(F.f.tk1, es).toUpperCase()} ${i + 1}`, link: d.boletos.length > 1 ? E2("Quitar", "Remove") : undefined, onLink: () => delA("boletos", i) },
       txt(E2("NOMBRE", "NAME"), t.n.es, (v) => upA("boletos", i, { n: { ...t.n, es: v } }), LIM.boletoN, { ph: `${E2("Ej. ", "e.g. ")}${bi(F.f.tk0, es)}` }),
       txt(E2("QUÉ INCLUYE · OPCIONAL", "WHAT IT INCLUDES · OPTIONAL"), t.s.es, (v) => upA("boletos", i, { s: { ...t.s, es: v } }), LIM.boletoS, { ph: F.dark ? E2("Ej. Antes de las 11 PM", "e.g. Before 11 PM") : E2("Ej. Incluye almuerzo", "e.g. Lunch included") }),
-      txt(E2("PRECIO · CARGOS INCLUIDOS", "PRICE · FEES INCLUDED"), usd(t.p), (v) => upA("boletos", i, { p: Math.min(50000, centavos(v)) }), 7, { pre: "$", im: "decimal", help: E2("Lo que paga el cliente: el precio que ve es el que paga. Hasta $500 por boleto.", "What the client pays: the price they see is what they pay. Up to $500 per ticket.") }),
-      txt(E2("CUÁNTOS", "HOW MANY"), String(t.cap), (v) => upA("boletos", i, { cap: N(v, 5000) }), 4, { im: "numeric" }),
+      numC(`${t.id}:p`, E2("PRECIO · CARGOS INCLUIDOS", "PRICE · FEES INCLUDED"), t.p, (p) => upA("boletos", i, { p }), { dinero: true, lim: LIM_NUM.boleto, cero: true, help: E2("Lo que paga el cliente: el precio que ve es el que paga. Hasta $500 por boleto.", "What the client pays: the price they see is what they pay. Up to $500 per ticket.") }),
+      numC(`${t.id}:cap`, E2("CUÁNTOS", "HOW MANY"), t.cap, (cap) => upA("boletos", i, { cap }), { dinero: false, lim: LIM_NUM.boletos, cero: true }),
       valePara(c, Fm, i, (X.ventas?.tipos.find((z) => e0 && z.n === t.n.es)?.vendidos ?? 0) > 0)));
     { const pp = d.maxP, cus = pp > 0 && ![2, 4, 6].includes(pp);
       out.push({ type: "chips", k: E2("MÁXIMO POR PERSONA", "MAX PER PERSON"), help: pp ? E2(`NADIE COMPRA MÁS DE ${pp} EN UNA ORDEN`, `NO ONE BUYS MORE THAN ${pp} IN ONE ORDER`) : E2("CADA UNO COMPRA LOS QUE QUIERA", "EACH PERSON BUYS AS MANY AS THEY WANT"),
@@ -453,8 +467,8 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
         { type: "group", k: `${E2("MESA ", "TABLE ")}${i + 1}`, link: E2("Quitar", "Remove"), onLink: () => delA("mesas", i) },
         txt(E2("ZONA", "AREA"), m.z.es, (v) => upA("mesas", i, { z: { ...m.z, es: v } }), LIM.mesaZ, { ph: E2("Ej. Mesa VIP · Balcón", "e.g. VIP table · Balcony") }),
         { type: "step", t: E2("Personas", "People"), s: E2("Incluye sus entradas.", "Includes their entry."), v: String(m.seats), onM: () => upA("mesas", i, { seats: Math.max(2, m.seats - 1) }), onP: () => upA("mesas", i, { seats: Math.min(20, m.seats + 1) }) },
-        txt(E2("CONSUMO MÍNIMO", "MINIMUM SPEND"), usd(m.min), (v) => { const x = Math.min(300000, centavos(v)); upA("mesas", i, { min: x, dep: Math.min(m.dep, x) }); }, 7, { pre: "$", im: "decimal" }),
-        txt(E2("DEPÓSITO AL RESERVAR", "DEPOSIT TO BOOK"), usd(m.dep), (v) => upA("mesas", i, { dep: Math.min(centavos(v), m.min, 300000) }), 7, { pre: "$", im: "decimal", help: E2("Se descuenta del consumo esa noche.", "Deducted from the spend that night.") }),
+        numC(`${m.id ?? i}:min`, E2("CONSUMO MÍNIMO", "MINIMUM SPEND"), m.min, (x) => upA("mesas", i, { min: x }), { dinero: true, lim: LIM_NUM.mesaMin, cero: false }),
+        numC(`${m.id ?? i}:dep`, E2("DEPÓSITO AL RESERVAR", "DEPOSIT TO BOOK"), m.dep, (dep) => upA("mesas", i, { dep }), { dinero: true, lim: { ...LIM_NUM.mesaDep, max: m.min >= LIM_NUM.mesaDep.min * 100 ? m.min / 100 : LIM_NUM.mesaDep.max }, cero: false, help: E2("Se descuenta del consumo esa noche.", "Deducted from the spend that night.") }),
         { type: "step", t: E2("Cuántas", "How many"), v: String(m.cap), onM: () => upA("mesas", i, { cap: Math.max(1, m.cap - 1) }), onP: () => upA("mesas", i, { cap: Math.min(60, m.cap + 1) }) }));
     }
     if (F.f.adds) {
@@ -464,7 +478,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
         { type: "group", k: `EXTRA ${i + 1}`, link: E2("Quitar", "Remove"), onLink: () => delA("extras", i) },
         txt(E2("NOMBRE", "NAME"), a.n.es, (v) => upA("extras", i, { n: { ...a.n, es: v } }), LIM.extraN, { ph: F.f.mesas ? E2("Ej. Detalle de cumpleaños", "e.g. Birthday setup") : d.fmt === "clase" ? E2("Ej. Materiales", "e.g. Materials") : E2("Ej. Delantal", "e.g. Apron") }),
         { type: "chips", k: E2("QUÉ ES", "WHAT IT IS"), items: EXTRA_KINDS.map((k) => ({ l: bi(EXTRA_KIND_L[k], es), v: a.kind === k ? "selected" : "filter", onClick: () => upA("extras", i, { kind: k }) })) },
-        txt(E2("PRECIO", "PRICE"), usd(a.p), (v) => upA("extras", i, { p: Math.min(100000, centavos(v)) }), 7, { pre: "$", im: "decimal" }));
+        numC(`${a.id ?? i}:p`, E2("PRECIO", "PRICE"), a.p, (p) => upA("extras", i, { p }), { dinero: true, lim: LIM_NUM.extraEvt, cero: false }));
         if (esAlcohol(a)) out.push({ type: "note", tone: "danger", icon: "ban", t: E2("Este extra no se puede guardar: To’Latino no vende alcohol, botellas ni hookah.", "This extra cannot be saved: To’Latino does not sell alcohol, bottles or hookah.") });
         if (F.f.mesas) out.push(tog("drink", E2("Solo con mesa", "Table only"), E2("Se pide junto a una mesa.", "Ordered together with a table."), a.mesa, () => upA("extras", i, { mesa: !a.mesa }))); });
     }
@@ -504,7 +518,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
       { l: E2("Hasta una hora", "Until a time"), v: x.hasta != null ? "selected" : "filter", onClick: () => x.hasta == null && upE(i, { hasta: (Math.round(Math.min(d.h1, d.h0 + 120) / 30) * 30) % 1440 }) }] },
     ...(x.hasta != null ? [{ type: "step", t: E2("Hasta las", "Until"), v: hora(x.hasta), onM: () => upE(i, { hasta: (x.hasta! + 1410) % 1440 }), onP: () => upE(i, { hasta: (x.hasta! + 30) % 1440 }) } as Bloque] : [])));
   const espBien = especialesValidos(d.esp.filter((x) => x.t.es.trim() || x.t.en.trim())) !== null;
-  if (!espBien) out.push({ type: "note", tone: "warn", t: E2("Cada especial lleva de 2 a 80 letras.", "Each special takes 2 to 80 characters.") });
+  if (!espBien) out.push({ type: "note", falta: true, tone: "warn", t: E2("Cada especial lleva de 2 a 80 letras.", "Each special takes 2 to 80 characters.") });
   out.push(asiLoVe(c, F, d));
   const fee = X.fee ? `${X.fee.bp % 100 ? (X.fee.bp / 100).toFixed(1) : X.fee.bp / 100} % + ${dinero(X.fee.fixed)}` : null;
   out.push({ type: "note", tone: "ink", icon: "shield", t: tix ? E2(`Siempre igual: el precio que ve el cliente es el que paga.${fee ? ` To’Latino cobra ${fee} por boleto, de lo tuyo.` : ""} Si cancelas, devolvemos todo. En la puerta no se venden boletos: el portero solo escanea.`, `Always the same: the price the client sees is what they pay.${fee ? ` To’Latino takes ${fee} per ticket, from your side.` : ""} If you cancel, everyone gets a full refund. No door sales: staff only scan.`)
@@ -513,12 +527,16 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
     d.enviar ? (X.org.verificado ? E2("Sale en Eventos y en tu página al guardar.", "Shows in Events and on your page on save.") : E2(`To’Latino lo revisa en ${X.cfg.revisionH} h. Nada se publica antes.`, `To’Latino reviews it within ${X.cfg.revisionH} h. Nothing goes live before.`)) : E2("Apagado: queda como borrador. Solo tú lo ves.", "Off: saved as a draft. Only you see it."),
     d.enviar, () => set({ enviar: !d.enviar })));
   const enviar = puedeEnviar && d.enviar, falta = faltaEvt(d, F, { enviar: enviar || vivo }), alcohol = d.extras.some(esAlcohol);
-  if (falta.length && (Fm.dirty || !e0)) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${falta.map((m) => m.es).join(" · ")}.`, `To save, add: ${falta.map((m) => m.en).join(" · ")}.`) });
+  // El extra con alcohol se avisa junto a él, lejos del botón: aquí se repite como lo que impide guardar.
+  if (alcohol) out.push({ type: "note", falta: true, tone: "danger", t: E2("Para guardar quita el extra de alcohol, botellas o hookah.", "To save, remove the alcohol, bottle or hookah extra.") });
+  if (falta.length && (Fm.dirty || !e0)) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${falta.map((m) => m.es).join(" · ")}.`, `To save, add: ${falta.map((m) => m.en).join(" · ")}.`) });
+  const numMal = [...d.boletos.flatMap((t) => [t.p, t.cap]), ...d.mesas.flatMap((m) => [m.min, m.dep, m.dep > m.min ? NaN : 0]), ...d.extras.map((a) => a.p)].some((n) => !Number.isFinite(n));
+  if (numMal) out.push({ type: "note", tone: "warn", t: E2("Hay un número sin escribir o mal escrito: corrígelo para guardar.", "There is a number missing or written wrong: fix it to save.") });
   let nuevoId: string | null = null;
   const ed: Editor = {
-    F: Fm as Form<any>, always: !e0, valid: !falta.length && !alcohol && espBien && !(enviar && X.org.bloqueado),
+    F: Fm as Form<any>, always: !e0, valid: !falta.length && !numMal && !alcohol && espBien && !(enviar && X.org.bloqueado),
     l: e0 && !puedeEnviar ? E2("Guardar", "Save") : enviar ? (X.org.verificado ? E2("Publicar evento", "Publish event") : E2("Enviar a revisión", "Send for review")) : E2("Guardar borrador", "Save draft"),
-    apply: (x: FormEvt) => { const { enviar: en, ...dd } = x; return evtGuardar(biz.id, e0 ? e0.id : null, { ...dd, esp: dd.esp.filter((y) => y.t.es.trim() || y.t.en.trim()) }, puedeEnviar && en); },
+    apply: (x: FormEvt, ok) => { const { enviar: en, ...dd } = x; return evtGuardar(biz.id, e0 ? e0.id : null, { ...dd, esp: dd.esp.filter((y) => y.t.es.trim() || y.t.en.trim()) }, puedeEnviar && en, ok); },
     toast: (r: { id?: string; envio?: string }) => { nuevoId = r.id ?? null; return ENVIO[r.envio ?? "guardado"] ? E2(...ENVIO[r.envio ?? "guardado"]!(X.cfg.revisionH)) : undefined; },
     onDone: () => { if (nuevoId) c.det(`evt:${nuevoId}`); },
   };

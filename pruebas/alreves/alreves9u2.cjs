@@ -67,7 +67,7 @@ const casos = [
   [X, 'sql: `select kind as tipo, reason as motivo,', 'sql: `select *, kind as tipo, reason as motivo,', 'una consulta del archivo trae todas las columnas sin su tabla', GA],
   // 2 dic (revisión de 2ff71eb) · «Todas las columnas» en medio de la lista, y el código que se niega a armarla sin su tabla.
   [X, 'sql: `select kind as tipo, reason as motivo,', 'sql: `select kind as tipo, sanctions.*, reason as motivo,', 'una consulta del archivo trae todas las columnas sin su tabla', GA],
-  [X, 'o.cancelled_at as cancelado, o.subtotal_cents', 'o.cancelled_at as cancelado, o.*, o.subtotal_cents', 'una consulta del archivo trae todas las columnas sin su tabla', GA],
+  [X, 'o.cancelled_at as cancelado, ${siX(', 'o.cancelled_at as cancelado, o.*, ${siX(', 'una consulta del archivo trae todas las columnas sin su tabla', GA],
   [X, '  conSuTabla(q);\n  const cur', '  const cur', 'conSuTabla: el archivo y la vista previa', GA],
   [X, 'if (!q.tabla && TODAS_LAS_COLUMNAS.test(q.sql)) throw', 'if (false) throw', 'conSuTabla: el archivo y la vista previa', GA],
   // 2 dic · La huella de la tarjeta vuelve a salir (NUNCA_SE_EXPORTA sin «fingerprint», o la lista la pone en «sale»).

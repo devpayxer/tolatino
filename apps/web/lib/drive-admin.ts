@@ -5,6 +5,7 @@ import { categoriasDrive, limitesDrive, type CategoriasDrive, type LimitesDrive 
 import { modoDrive } from "./drive-proveedor";
 import { cambiarFlag, type Cambio } from "./sistema/flags";
 import { esSuNegocio, susNegocios } from "./su-persona";
+import { CULPA_DE } from "./drive-dinero-calculo";
 
 /* 9dd-8 · Super Admin › DoorDash (plan docs/diseno/plan/doordash-drive.md §1.5 y §9). LO QUE LEE y las dos acciones que no tienen puerta propia en
    lib/drive-staff.ts (pausar o reanudar Drive a un negocio y el interruptor «DoorDash para cocinas de casa»). Los límites de la ciudad los guarda
@@ -204,9 +205,13 @@ export async function cambiarCocinasCasa(s: Staff, ciudad: string, permitir: boo
 /* ── Operación en vivo ── */
 export type EstadoVivo = "activas" | "soporte" | "terminadas" | "todas";
 export type FilaVivo = {
+  tz: string;
   id: string; opId: string; numero: string; negocio: string; negocioId: string; ciudad: string; estado: string; intento: number; dasher: string | null; vehiculo: string | null; seguir: string | null;
   recoge: string | null; entrega: string | null; soporte: string | null; soporteDesde: string | null; cancelo: string | null; motivoCancel: string | null; costo: number | null; propina: number | null;
   creada: string; cambio: string; puedeCancelar: boolean; puedeVolver: boolean;
+  /* 23 dic (doordash-culpas) · Recogido y no entregado: el equipo decide qué pasó. Entregado: puede devolver por culpa de DoorDash. Cerrada: puede anotar su crédito. */
+  puedeResolver: boolean; puedeDevolver: boolean; puedeCreditar: boolean;
+  cuentas: { como: string | null; devuelto: number; porDoorDash: number; credito: number; porReclamar: number } | null;
   /* «DoorDash confirmó que no la tiene» (lib/drive-liberar.ts, dos firmas): quién más del equipo puede firmar y la firma que ya hay (de las últimas 24 h y posterior a la entrada en soporte). */
   puedeLiberar: boolean; firmantes: { id: string; nombre: string }[];
   firma: { quien: string; quienId: string; para: string; paraId: string | null; desde: string; mia: boolean; suya: boolean } | null;
@@ -225,14 +230,17 @@ export async function operacionVivoDrive(s: Staff, f: { ciudad: string | null; e
   if (f.ciudad && !cs.length) return null;
   const despues = f.despues && ID.test(f.despues) ? f.despues : null;
   const [L, C] = await Promise.all([
-    db().query<Omit<FilaVivo, "puedeCancelar" | "puedeVolver" | "puedeLiberar" | "firmantes" | "firma"> & { vivoOtro: boolean; opEstado: string; ultimo: boolean; recogida: boolean }>(
-      `select d.id::text, d.operation_id::text as "opId", o.number as numero, b.name as negocio, d.business_id as "negocioId", d.city_id as ciudad, d.status as estado, d.attempt as intento,
+    db().query<Omit<FilaVivo, "puedeCancelar" | "puedeVolver" | "puedeLiberar" | "puedeResolver" | "puedeDevolver" | "puedeCreditar" | "cuentas" | "firmantes" | "firma"> & { vivoOtro: boolean; opEstado: string; ultimo: boolean; recogida: boolean; detalle: string | null; como: string | null; devCierre: number; ayuda: number; credito: number }>(
+      `select d.id::text, d.operation_id::text as "opId", o.number as numero, b.name as negocio, d.business_id as "negocioId", d.city_id as ciudad, zona_ciudad(d.city_id) as tz, d.status as estado, d.attempt as intento,
               d.dasher_name as dasher, d.dasher_vehicle as vehiculo, d.tracking_url as seguir, ${ISO("d.pickup_eta")} as recoge, ${ISO("d.dropoff_eta")} as entrega,
               d.support_reason as soporte, ${ISO("d.support_at")} as "soporteDesde", d.cancelled_by as cancelo, d.cancel_reason as "motivoCancel",
               case when d.accepted_at is not null then d.fee_cents + d.tax_cents end as costo, d.tip_cents as propina, ${ISO("d.created_at")} as creada, ${ISO("d.updated_at")} as cambio,
+              o.status_detail as detalle, k.closing as como, coalesce(k.customer_refund_cents, 0) as "devCierre",
+              coalesce((select sum(l.amount_cents) from drive_ledger l where l.delivery_id = d.id and l.kind = 'absorbed' and l.idem_key like 'drive-ayuda-%'), 0)::int as ayuda,
+              coalesce((select sum(l.amount_cents) from drive_ledger l where l.delivery_id = d.id and l.kind = 'credit'), 0)::int as credito,
               o.status as "opEstado", d.picked_up_at is not null as recogida, d.id = (select max(x.id) from drive_deliveries x where x.operation_id = d.operation_id) as ultimo,
               exists (select 1 from drive_deliveries x where x.operation_id = d.operation_id and x.status not in ${FINAL}) as "vivoOtro"
-         from drive_deliveries d join operations o on o.id = d.operation_id join businesses b on b.id = d.business_id
+         from drive_deliveries d join operations o on o.id = d.operation_id join businesses b on b.id = d.business_id left join drive_closures k on k.delivery_id = d.id
         where ($1::text[] = '{}' or d.city_id = any ($1::text[])) and ${FILTRO_VIVO[f.estado]} and ($2::bigint is null or d.id < $2::bigint)
         order by d.id desc limit ${POR_PAGINA_DRIVE + 1}`, [cs, despues]),
     db().query<{ estado: string; n: number; soporte: number }>(
@@ -253,14 +261,21 @@ export async function operacionVivoDrive(s: Staff, f: { ciudad: string | null; e
   ]) : [null, null];
   const nombreDe = new Map((FM?.rows ?? []).map((m) => [m.id, m.nombre]));
   const firmaDe = new Map((FR?.rows ?? []).map((f) => [f.entrega, f]));
-  const filas = L.rows.slice(0, POR_PAGINA_DRIVE).map(({ vivoOtro, opEstado, ultimo, recogida, ...x }): FilaVivo => {
+  const filas = L.rows.slice(0, POR_PAGINA_DRIVE).map(({ vivoOtro, opEstado, ultimo, recogida, detalle, como, devCierre, ayuda, credito, ...x }): FilaVivo => {
+    const mia = puede && enRol(s, x.ciudad) && !mios.has(x.negocioId), decidido = CULPA_DE[detalle ?? ""];
+    // Lo que salió por culpa de DoorDash: todo lo de un pedido perdido, y lo que el equipo devolvió de uno entregado.
+    const porDoorDash = (como === "lost" ? devCierre : 0) + ayuda;
     const f = firmaDe.get(x.id), firma = f && x.soporteDesde && f.desde >= x.soporteDesde
       ? { quien: nombreDe.get(f.quien) ?? "—", quienId: f.quien, para: (f.para && nombreDe.get(f.para)) || "—", paraId: f.para, desde: f.desde, mia: f.para === s.id, suya: f.quien === s.id } : null;
     const liberable = puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && !!x.soporte && !recogida && !["delivered", "returned", "cancelled", "quote_rejected"].includes(x.estado);
     return {
-      ...x, puedeCancelar: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && !["delivered", "returned", "cancelled", "quote_rejected"].includes(x.estado),
+      // Resuelto: ya no pide que lo resuelvan (la fila guarda por qué estuvo en soporte).
+      ...x, soporte: x.soporte === "cancelada_tras_recoger" && (como || decidido) ? null : x.soporte, puedeCancelar: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && !["delivered", "returned", "cancelled", "quote_rejected"].includes(x.estado),
       // «Volver a pedir Dasher»: la última entrega del pedido terminó sin Dasher (cancelada o rechazada) y el pedido sigue abierto en el panel.
-      puedeVolver: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && ultimo && !vivoOtro && ["cancelled", "quote_rejected"].includes(x.estado) && opEstado === "confirmed",
+      puedeVolver: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && ultimo && !vivoOtro && ["cancelled", "quote_rejected"].includes(x.estado) && opEstado === "confirmed" && !recogida,
+      puedeResolver: mia && recogida && ultimo && !vivoOtro && !como && ["cancelled", "returned"].includes(x.estado) && opEstado === "confirmed",
+      puedeDevolver: mia && como === "delivered", puedeCreditar: mia && !!como,
+      cuentas: como || decidido ? { como: como ?? (decidido === "perdido" ? "lost" : "customer_fault"), devuelto: devCierre + ayuda, porDoorDash, credito, porReclamar: Math.max(0, porDoorDash - credito) } : null,
       puedeLiberar: liberable && !firma?.suya,
       firmantes: liberable ? (FM?.rows ?? []).filter((m) => m.id !== s.id && (!m.ciudades.length || m.ciudades.includes(x.ciudad))).map((m) => ({ id: m.id, nombre: m.nombre })) : [],
       firma: liberable ? firma : null,

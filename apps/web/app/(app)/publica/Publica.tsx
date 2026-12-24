@@ -3,12 +3,13 @@
    lo propio de tu categoría, lo que vendes, dónde y cuándo, tu foto y tu página) y «publicada». Teléfono: barra arriba y
    botón fijo abajo. Escritorio: pasos a la izquierda, tu página en vivo a la derecha. El borrador se guarda solo, en el
    servidor (para seguir desde otro teléfono) y en este equipo. */
+import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { empezarDeNuevo, guardarBorrador, leerBorrador, negocioIgual, probarPromo, publicar, publicarOtro, sugeridosAuto, sugeridosCatalogo } from "./acciones";
-import { autoVivo, cap, catalogoVivo, cocinaCasa, plantillasVivas, D0, dig, F, Fl, fmtPh, items, ok, opOf, own, panelDe, SEQ, subL, X, zoneOf, type Borrador, type CatalogoPublica, type Paso, type SubsVivas } from "./logica";
+import { autoVivo, cap, catalogoVivo, cocinaCasa, plantillasVivas, D0, dig, F, Fl, fmtPh, items, ok, opOf, own, panelDe, puntoBase, SEQ, subL, X, zoneOf, type Borrador, type CatalogoPublica, type Paso, type SubsVivas } from "./logica";
 import { K, PasoB1, PasoC1, type UiB } from "./PasosBC";
 import { PasoD1, PasoE1 } from "./PasosDE";
 import { fechasPrueba, foto, PasoF1, PasoH1, type Publicado } from "./PasosFH";
@@ -30,6 +31,7 @@ export type VistaPublica = {
   catsOff: string[]; catalogo: CatalogoPublica; // 9n · Catálogo: categorías apagadas en la ciudad; plantillas, ejemplos y límites del plan
   usuario: { nombre: string; primero: string } | null;
   inicial: { paso: string; d: Partial<Borrador> } | null; publicado: Publicado | null; prueba: boolean;
+  vende: boolean; // KF · false dentro de las apps de las tiendas: el alta no ofrece Pro
 };
 const enviar = (url: string, cuerpo: unknown) => enviarJson<{ mensaje?: { es: string; en: string }; codigoPrueba?: string; nombre?: string | null } & Record<string, unknown>>(url, cuerpo);
 function useAncho() {
@@ -85,7 +87,7 @@ export function Publica({ v }: { v: VistaPublica }) {
   // ¿Ya existe ese nombre en la ciudad? (lo decide el servidor)
   // «Reclámalo gratis» (fila SIN RECLAMAR de una categoría): la semilla viaja en el borrador hasta publicar.
   useEffect(() => { const s0 = sp.get("semilla"); if (s0 && /^\d{1,18}$/.test(s0)) setD((x) => (x.semilla === s0 ? x : { ...x, semilla: s0 })); }, [sp]);
-  useEffect(() => { const n = (d.name || "").trim(); if (n.length < 3) { setDup(null); return; } let vivo = true; const t = setTimeout(() => negocioIgual(n).then((r) => { if (vivo) setDup(r); }), 350); return () => { vivo = false; clearTimeout(t); }; }, [d.name]);
+  useEffect(() => { const n = (d.name || "").trim(); if (n.length < 3) { setDup(null); return; } let vivo = true; const t = setTimeout(() => negocioIgual(n).then((r) => { if (vivo) setDup(r); }).catch(() => undefined), 350); return () => { vivo = false; clearTimeout(t); }; }, [d.name]);
 
   // ── En qué paso estamos (mismas reglas del prototipo) ──
   const pedido = (sp.get("paso") ?? "A1").toUpperCase();
@@ -176,7 +178,7 @@ export function Publica({ v }: { v: VistaPublica }) {
     f && ok("C1", d) && (d.reach || 0) >= 1 ? f.sum(o, es) : "",
     its.length && (d.reach || 0) >= 2 ? its.length + " " + iw.toUpperCase() : "",
     (d.reach || 0) >= 3 ? (op === "casa" ? zoneOf(d) + (es ? " MILLAS" : " MILES") : String(d.addr || "").toUpperCase()) : "",
-    E2(`PRO ${len} DÍAS GRATIS`, `PRO FREE FOR ${len} DAYS`),
+    v.vende ? E2(`PRO ${len} DÍAS GRATIS`, `PRO FREE FOR ${len} DAYS`) : "",
   ];
   const pv = useMemo(() => vista(d, es, { ciudad: v.ciudad, tz: v.tz, usuario, foto }), [d, es, v.ciudad, v.tz, usuario]);
 
@@ -210,7 +212,7 @@ export function Publica({ v }: { v: VistaPublica }) {
   if (st === "D1" && f) { const who = (f.sell.whoF && f.sell.whoF(d.subs)) || f.sell.who, on = its.length; H.t = sellT; H.s = panelDe(d) ? "" : conCat ? E2("Servicios comunes en tu especialidad. Marca los que haces: el precio lo pones en tu panel.", "Common services in your specialty. Check the ones you do: you set the price in your dashboard.") : E2(`Lo más común en ${who[0]}. Marca lo que haces y pon tu precio.`, `What is common in ${who[1]}. Check what you do and set your price.`);
     if (!on && !ok("D1", d)) note = E2("MARCA AL MENOS UNO", "CHECK AT LEAST ONE"); else if (on) goB.label = on === 1 ? E2("Seguir · 1 marcado", "Continue · 1 checked") : `${E2("Seguir · ", "Continue · ")}${on} ${iw}`; }
   if (st === "E1") { H.t = E2("¿Dónde y cuándo?", "Where and when?"); H.s = E2("Así saben dónde estás y si estás abierto ahora.", "So people know where you are and whether you are open now.");
-    if (!ok("E1", d)) note = cocinaCasa(d) && d.leyes !== true ? E2("ACEPTA LA LÍNEA DE LEYES DE COMIDA", "ACCEPT THE FOOD LAWS LINE") : op === "rento" && !(d.join || d.joinName) ? E2("ELIGE EL NEGOCIO", "PICK THE BUSINESS") : d.addr.trim().length < 4 && op !== "casa" ? E2("FALTA LA DIRECCIÓN", "ADDRESS MISSING") : E2("MARCA AL MENOS UN DÍA", "TURN ON AT LEAST ONE DAY"); }
+    if (!ok("E1", d)) note = cocinaCasa(d) && d.leyes !== true ? E2("ACEPTA LA LÍNEA DE LEYES DE COMIDA", "ACCEPT THE FOOD LAWS LINE") : op === "rento" && !(d.join || d.joinName) ? E2("ELIGE EL NEGOCIO", "PICK THE BUSINESS") : d.addr.trim().length < 4 && (op !== "casa" || puntoBase(d)) ? (op === "casa" ? E2("FALTA TU PUNTO BASE", "HOME BASE MISSING") : E2("FALTA LA DIRECCIÓN", "ADDRESS MISSING")) : E2("MARCA AL MENOS UN DÍA", "TURN ON AT LEAST ONE DAY"); }
   if (flow && !ok(st, d, dupPend)) goB.disabled = true;
 
   // F1 (tu foto y tu página) y H1 (publicada): textos del diseño; publicar lo hace el servidor.
@@ -219,8 +221,8 @@ export function Publica({ v }: { v: VistaPublica }) {
   const verPromo = () => Array.from(document.querySelectorAll<HTMLElement>("[data-acepta-publica]")).find((e) => e.offsetParent)?.scrollIntoView({ block: "center", behavior: "smooth" });
   if (st === "F1") {
     H.t = E2("Una foto y listo", "One photo and done"); H.s = E2("Es la portada de tu página: tu local, tu fachada o tu trabajo. Tómala ahora.", "It’s your page cover: your place, your storefront or your work. Take it now.");
-    goB.label = E2(`Publicar · ${len} días de Pro gratis`, `Publish · ${len} days of Pro free`);
-    note = d.cover ? E2(`SIN TARJETA · TE AVISAMOS EL ${fechas.aviso.toUpperCase()}`, `NO CARD · WE REMIND YOU ON ${fechas.aviso.toUpperCase()}`) : E2("FALTA TU FOTO", "PHOTO MISSING");
+    goB.label = v.vende ? E2(`Publicar · ${len} días de Pro gratis`, `Publish · ${len} days of Pro free`) : E2("Publicar", "Publish");
+    note = d.cover ? !v.vende ? "" : E2(`SIN TARJETA · TE AVISAMOS EL ${fechas.aviso.toUpperCase()}`, `NO CARD · WE REMIND YOU ON ${fechas.aviso.toUpperCase()}`) : E2("FALTA TU FOTO", "PHOTO MISSING");
     goB.disabled = !d.cover || publicando;
     goB.onClick = async () => {
       if (!d.cover || publicando) return;
@@ -236,9 +238,10 @@ export function Publica({ v }: { v: VistaPublica }) {
         verPromo(); return;
       }
       setPublicando(true);
-      const r = await publicar(d);
+      const r = await conRed(() => publicar(d));
       setPublicando(false);
       // El código escrito no vale (lo dice el servidor): el campo queda abierto, en rojo, con lo escrito; nada se publicó.
+      if (esFallo(r)) { toast(r.msg[v.lang]); return; }
       if (!r.ok) { if (r.campo === "promo") { up({ promoOk: false, promoDias: 0 }); setPromoMal(true); toast(r.mensaje[v.lang]); verPromo(); return; } toast(r.mensaje[v.lang]); if (r.paso) go(r.paso as Paso); return; }
       try { localStorage.removeItem(KEY); } catch { /* */ }
       setPublicado(r.negocio); router.push(`${ruta}?paso=H1`);
@@ -249,9 +252,9 @@ export function Publica({ v }: { v: VistaPublica }) {
     H.tag = E2("PUBLICADA", "LIVE"); H.t = publicado.nombre + E2(` ya sale en ${v.ciudad}`, ` is live in ${v.ciudad}`);
     H.s = mins && mins <= 30 ? E2(`Te tomó ${mins} ${mins === 1 ? "minuto" : "minutos"}. Lo demás lo completas en tu panel cuando quieras.`, `It took you ${mins} minute${mins === 1 ? "" : "s"}. Finish the rest in your dashboard whenever you want.`) : E2("Lo demás lo completas en tu panel cuando quieras.", "Finish the rest in your dashboard whenever you want.");
     goB.label = E2("Ir a mi panel", "Go to my dashboard"); goB.onClick = () => router.push(`/panel/${publicado.id}`);
-    note = E2(`PRO GRATIS HASTA EL ${publicado.hasta.toUpperCase()} · SIN TARJETA`, `PRO FREE UNTIL ${publicado.hasta.toUpperCase()} · NO CARD`);
+    if (v.vende) note = E2(`PRO GRATIS HASTA EL ${publicado.hasta.toUpperCase()} · SIN TARJETA`, `PRO FREE UNTIL ${publicado.hasta.toUpperCase()} · NO CARD`);
   }
-  const cuerpoF1 = st === "F1" ? <PasoF1 d={d} up={up} es={es} desk={desk} dw={dw} pv={pv} fechas={fechas} len={len} toast={toast} promoMal={promoMal} quitarPromoMal={() => setPromoMal(false)} /> : null;
+  const cuerpoF1 = st === "F1" ? <PasoF1 vende={v.vende} d={d} up={up} es={es} desk={desk} dw={dw} pv={pv} fechas={fechas} len={len} toast={toast} promoMal={promoMal} quitarPromoMal={() => setPromoMal(false)} /> : null;
   const cuerpoH1 = st === "H1" && publicado ? <PasoH1 p={publicado} d={d} es={es} pv={pv} toast={toast} /> : null;
 
   const pvR = desk && dw >= 960 && (flow || st === "H1"), rail = desk && dw >= 1200 && flow;
@@ -286,8 +289,8 @@ export function Publica({ v }: { v: VistaPublica }) {
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                   {!ui.codeSent && !ui.needName ? (
                     <div style={{ display: "flex", flexDirection: "column", padding: "4px 14px", borderRadius: 16, background: "var(--tl-paper)" }}>
-                      {[["star", E2("Pro 30 días gratis, sin tarjeta", "Pro free for 30 days, no card")], ["clock", E2("Publicas con lo mínimo; lo demás, después", "Publish the basics; finish later")], ["phone", E2("Un solo teléfono para tu cuenta y tu negocio", "One phone for your account and your business")]].map(([icon, t]) => (
-                        <div key={icon} style={{ display: "flex", alignItems: "center", gap: 11, padding: "8px 0" }}><span style={{ width: 30, height: 30, borderRadius: 10, background: "var(--tl-white)", display: "grid", placeItems: "center", flex: "none" }}><Icon name={icon} size={15} color="var(--tl-action)" /></span><span style={{ font: "600 13.5px/1.4 Manrope,sans-serif" }}>{t}</span></div>
+                      {[...(v.vende ? [["star", E2("Pro 30 días gratis, sin tarjeta", "Pro free for 30 days, no card")]] : []), ["clock", E2("Publicas con lo mínimo; lo demás, después", "Publish the basics; finish later")], ["phone", E2("Un solo teléfono para tu cuenta y tu negocio", "One phone for your account and your business")]].map(([icon, t]) => (
+                        <div key={icon} style={{ display: "flex", alignItems: "center", gap: 11, padding: "8px 0" }}><span style={{ width: 30, height: 30, borderRadius: 10, background: "var(--tl-white)", display: "grid", placeItems: "center", flex: "none" }}><Icon name={icon!} size={15} color="var(--tl-action)" /></span><span style={{ font: "600 13.5px/1.4 Manrope,sans-serif" }}>{t}</span></div>
                       ))}
                     </div>
                   ) : null}
@@ -333,7 +336,7 @@ export function Publica({ v }: { v: VistaPublica }) {
               ) : null}
               {usuario && !ui.back ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div style={{ display: "grid" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={v.lang} onOpen={() => publicado ? router.push(`/n/${publicado.id}`) : go((SEQ as readonly string[]).includes(d.last) ? (d.last as Paso) : "B1")} /></div>
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={v.lang} onOpen={() => publicado ? router.push(`/n/${publicado.id}`) : go((SEQ as readonly string[]).includes(d.last) ? (d.last as Paso) : "B1")} /></div>
                   {!publicado ? (
                     <div style={{ display: "flex", flexDirection: "column", padding: "4px 14px", borderRadius: 16, border: "1px solid rgba(11,14,18,.1)" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 11, padding: "10px 0" }}>
@@ -363,9 +366,9 @@ export function Publica({ v }: { v: VistaPublica }) {
         {pvR ? (
           <aside data-screen-label="Publica tu negocio · tu página en vivo" style={{ minWidth: 0 }}>
             <div style={{ position: "sticky", top: 172, display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}><span style={K}>{E2("TU PÁGINA EN VIVO", "YOUR PAGE, LIVE")}</span><span style={{ font: "800 10px 'JetBrains Mono',monospace", letterSpacing: ".12em", padding: "4px 8px", borderRadius: 8, background: "var(--tl-pro)", color: "var(--tl-pro-ink)" }}>PRO</span></div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}><span style={K}>{E2("TU PÁGINA EN VIVO", "YOUR PAGE, LIVE")}</span>{v.vende ? <span style={{ font: "800 10px 'JetBrains Mono',monospace", letterSpacing: ".12em", padding: "4px 8px", borderRadius: 8, background: "var(--tl-pro)", color: "var(--tl-pro-ink)" }}>PRO</span> : null}</div>
               <div className="ohs" style={{ maxHeight: "calc(100vh - 260px)", overflowY: "auto", borderRadius: 22, border: "1px solid rgba(11,14,18,.08)", background: "var(--tl-white)" }}><BusinessPreview pv={pv} mode="page" view="pro" lang={v.lang} /></div>
-              <div style={{ font: "500 12px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{st === "H1" ? E2(`Así la ven hoy los vecinos de ${v.ciudad}.`, `This is how ${v.ciudad} neighbors see it today.`) : E2("Se arma con lo que llenas. Así te verán los vecinos con Pro.", "It builds as you fill it in. This is how neighbors will see you with Pro.")}</div>
+              <div style={{ font: "500 12px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{st === "H1" ? E2(`Así la ven hoy los vecinos de ${v.ciudad}.`, `This is how ${v.ciudad} neighbors see it today.`) : v.vende ? E2("Se arma con lo que llenas. Así te verán los vecinos con Pro.", "It builds as you fill it in. This is how neighbors will see you with Pro.") : E2("Se arma con lo que llenas. Así te verán los vecinos.", "It builds as you fill it in. This is how neighbors will see you.")}</div>
             </div>
           </aside>
         ) : null}

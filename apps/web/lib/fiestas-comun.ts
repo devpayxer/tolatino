@@ -2,8 +2,9 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 /* Tu herramienta de Fiestas («Calendario y depósito»): tipos y textos que comparten el servidor, el panel y el Super Admin
    (sin acceso a la base). Plan: docs/diseno/plan/fase4-fiestas-transporte.md §4t y §5. */
 export type DiaFiesta = { day: string; manual: boolean; reservas: { num: string }[]; ocupada: boolean };
+import { POLITICA_L, type Plazo, type Politica } from "./fiestas-politica";
 export type HerrFiesta = {
-  dep: number; guests: number | null; perDay: number; ahead: number; zone: number | null; cancel: number;
+  dep: number; guests: number | null; perDay: number; ahead: number; zone: number | null; plazo: Plazo; politicas: Record<Politica, number>; // D5 · la política elegida y los días de las tres (Configuración)
   // Las fechas de las próximas semanas: marcadas a mano o con reservas confirmadas (ocupada = derivado).
   dias: DiaFiesta[]; hoy: string; cambiado: boolean;
 };
@@ -12,7 +13,7 @@ const usd = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 export function resumenFiesta(h: HerrFiesta, es: boolean, sinCuenta = false): string {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), n = h.dias.filter((d) => d.ocupada).length;
   return [`${n} ${n === 1 ? E2("fecha ocupada", "date booked") : E2("fechas ocupadas", "dates booked")}`, h.dep ? `${E2("depósito ", "deposit ")}${usd(h.dep)}${sinCuenta ? E2(" en espera de la cuenta de cobro", " waiting for the payout account") : ""}` : E2("sin depósito", "no deposit"),
-    h.guests ? `${E2("hasta ", "up to ")}${h.guests} ${E2("invitados", "guests")}` : "", h.zone ? `${E2("va hasta ", "travels up to ")}${h.zone} mi` : ""].filter(Boolean).join(" · ");
+    h.guests ? `${E2("hasta ", "up to ")}${h.guests} ${E2("invitados", "guests")}` : "", h.zone ? `${E2("va hasta ", "travels up to ")}${h.zone} mi` : "", h.dep ? `${E2("política ", "policy: ")}${POLITICA_L[h.plazo.politica][es ? "es" : "en"]}` : ""].filter(Boolean).join(" · ");
 }
 
 /* ── Ficha de Fiestas y «Tu fecha» (4u · neg-fiesta-listing.js EVT/GUESTS/WHERE L179–182, availOf L187–191, priceFor L210,
@@ -51,20 +52,30 @@ export const tuFechaValida = (x: unknown): x is TuFecha => {
 export type CalFiesta = { hoy: string; hasta: string; ocupadas: string[]; libres: string[]; guests: number | null };
 export type Dispo = { ok: boolean; none: boolean; t: string; short: string; lejos?: boolean };
 /* «Libre el sáb 26 sep · caben tus 150» · «Ocupada el sáb 26 sep · libre 3 oct y 10 oct» · «Caben hasta 120 · tú esperas 150». */
-export function dispoFiesta(c: CalFiesta, fe: TuFecha | null, es: boolean, cap?: number | null): Dispo {
+export function dispoFiesta(c: CalFiesta, fe: TuFecha | null, es: boolean, cap?: number | null, dias?: number[] | null): Dispo {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), max = cap ?? c.guests;
   if (!fe) { const nx = c.libres[0]; return { ok: true, none: true, t: nx ? `${E2("Próxima fecha libre: ", "Next free date: ")}${diaFiesta(nx, es)}` : E2("Pregunta por fechas", "Ask for dates"), short: nx ? diaFiesta(nx, es) : "—" }; }
   if (fe.day < c.hoy) return { ok: false, none: false, t: E2("Esa fecha ya pasó. Cambia tu fecha.", "That date has passed. Change your date."), short: E2("Ya pasó", "Past") };
   if (fe.day > c.hasta) return { ok: false, none: false, lejos: true, t: E2(`No aparta tan lejos en la app: llama para el ${diaFiesta(fe.day, es)}.`, `Does not book that far ahead in the app: call about ${diaFiesta(fe.day, es)}.`), short: E2("Llama", "Call") };
+  if (!seVendeEl({ dias }, fe.day)) return { ok: false, none: false, t: E2(`Se vende solo ${diasVenta(dias!, true, true)}`, `Only sold on ${diasVenta(dias!, false, true)}`), short: E2("No se vende", "Not sold") };
   const libre = !c.ocupadas.includes(fe.day), caben = max == null || !fe.g || max >= fe.g;
   if (!caben) return { ok: false, none: false, t: E2(`Caben hasta ${max} · tú esperas ${fe.g}`, `Fits up to ${max} · you expect ${fe.g}`), short: E2("No caben", "Too small") };
   if (libre) return { ok: true, none: false, t: `${E2("Libre el ", "Free on ")}${diaFiesta(fe.day, es)}${max && fe.g ? E2(` · caben tus ${fe.g}`, ` · fits your ${fe.g}`) : ""}`, short: E2("Libre", "Free") };
-  const alt = c.libres.filter((d) => d !== fe.day).slice(0, 2);
+  const alt = c.libres.filter((d) => d !== fe.day && seVendeEl({ dias }, d)).slice(0, 2);
   return { ok: false, none: false, t: `${E2("Ocupada el ", "Booked on ")}${diaFiesta(fe.day, es)}${alt.length ? `${E2(" · libre ", " · free ")}${alt.map((d) => diaFiesta(d, es)).join(E2(" y ", " and "))}` : ""}`, short: E2("Ocupada", "Booked") };
 }
 
+/* Los días en que se vende un paquete (svc_attrs.dias: 0 domingo … 6 sábado). Sin días marcados, todos. La misma cuenta en la página, el Booking y el servidor. */
+const DIAS_L: [string, string][] = [["domingo", "Sunday"], ["lunes", "Monday"], ["martes", "Tuesday"], ["miércoles", "Wednesday"], ["jueves", "Thursday"], ["viernes", "Friday"], ["sábado", "Saturday"]];
+export const seVendeEl = (s: { dias?: number[] | null }, ymd: string): boolean => !s.dias?.length || s.dias.includes(new Date(`${ymd}T12:00:00Z`).getUTCDay());
+/* `los`: dentro de una frase («solo los viernes y domingos», «only on Fridays and Sundays»). */
+export function diasVenta(dias: number[], es: boolean, los = false): string {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = [...dias].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DIAS_L[d]!).map(([a, b]) => E2(los && !a.endsWith("s") ? `${a}s` : a, los ? `${b}s` : b)), pre = los ? E2("los ", "") : "";
+  return L.length < 2 ? pre + (L[0] ?? "") : `${pre}${L.slice(0, -1).join(", ")}${E2(" y ", " and ")}${L[L.length - 1]}`;
+}
+
 /* Precio y rótulo de un servicio de fiesta (priceFor / metaOf). */
-export type SvcFiesta = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; gratis?: boolean; k: string; h: number | null; cap: number | null; mont: boolean; inc: Bi[]; u: Bi | null; per: number | null; min: number | null; foto: string | null };
+export type SvcFiesta = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; gratis?: boolean; k: string; h: number | null; cap: number | null; mont: boolean; inc: Bi[]; u: Bi | null; per: number | null; min: number | null; dias?: number[] | null; foto: string | null };
 import { usd as m$ } from "./dinero-comun";
 export function precioFiesta(s: SvcFiesta, es: boolean): { l: string; s: string } {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -85,6 +96,7 @@ export function metaFiesta(s: SvcFiesta, es: boolean): string {
   if (s.k === "visita") a.push(E2("VISITA · 30 MIN", "TOUR · 30 MIN"));
   if (s.cap) a.push(E2(`HASTA ${s.cap} INVITADOS`, `UP TO ${s.cap} GUESTS`));
   if (s.k === "unid" && s.per) a.push(E2(`1 CADA ${s.per} INVITADOS`, `1 PER ${s.per} GUESTS`));
+  if (s.dias?.length) a.push(E2(`SOLO ${diasVenta(s.dias, es).toUpperCase()}`, `ONLY ${diasVenta(s.dias, es).toUpperCase()}`));
   if (s.mont) a.push(E2("MONTAJE INCLUIDO", "SETUP INCLUDED"));
   return a.join(" · ");
 }

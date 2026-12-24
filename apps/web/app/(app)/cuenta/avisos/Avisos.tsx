@@ -51,6 +51,7 @@ export function Avisos({ p, es, yo, horaResumen, horaRecordatorio, horarioEquipo
     // 21 dic (mandato D de Auto) · Tu carro: aceite, llantas, inspección, lo que el taller recomendó y los retiros para tu modelo y año. El progreso del
     // taller (te espera tu OK, listo, entregado) llega siempre con tus reservaciones.
     [E2("TU CARRO", "YOUR CAR"), [["veh", E2("Recordatorios de tu carro", "Car reminders"), E2("ACEITE · LLANTAS · INSPECCIÓN · RETIROS", "OIL · TIRES · INSPECTION · RECALLS")]]],
+    [E2("TU CASA", "YOUR HOME"), [["casa", E2("Recordatorios de tu casa", "Home reminders"), E2("FILTROS · CALEFACCIÓN · LO QUE TÚ ANOTES", "FILTERS · HEATING · WHAT YOU ADD")]]],
     // 5i · Comunidad (prototipo notifV): respuestas y votos, un resumen al día (a la hora de Configuración) y mensajes de vecinos.
     // 18 dic (0483) · Por tipo, como Facebook e Instagram: comentarios, respuestas y menciones, Me gusta; y si van al teléfono o solo a la campana.
     [E2("COMUNIDAD", "COMMUNITY"), [["comcm", E2("Comentarios en lo que publicas", "Comments on your posts"), E2("AGRUPADOS · «ANA Y 3 MÁS COMENTARON»", "GROUPED · «ANA AND 3 OTHERS COMMENTED»")],
@@ -65,6 +66,7 @@ export function Avisos({ p, es, yo, horaResumen, horaRecordatorio, horarioEquipo
       ["evtR", E2("Recordatorios", "Reminders"), E2(`EL DÍA ANTES Y «¡ES HOY!» · DESDE LAS ${hora12(horaRecordatorio)}`, `THE DAY BEFORE AND «IT'S TODAY!» · FROM ${hora12(horaRecordatorio)}`)],
       ["evtG", E2("Eventos que guardas", "Events you save"), E2("UN DÍA ANTES", "ONE DAY BEFORE")]]],
     [E2("EMPLEOS", "JOBS"), [["emp", E2("Respuesta a tus solicitudes", "Replies to your applications"), E2("VISTA · TE VAN A LLAMAR · ENTREVISTA", "SEEN · THEY WILL CALL · INTERVIEW")]]],
+    [E2("TUS RESEÑAS", "YOUR REVIEWS"), [["res", E2("Respuesta a tus reseñas", "Replies to your reviews"), E2("APAGADO: SOLO EN LA CAMPANA", "OFF: ONLY IN THE BELL")]]],
     [E2("NEGOCIOS QUE GUARDAS", "SAVED BUSINESSES"), [["hoy", E2("Lo que traen hoy", "What they have today"), E2("SUS NOVEDADES", "THEIR UPDATES")], ["of", E2("Ofertas", "Deals"), E2("MÁXIMO 1 AL DÍA", "AT MOST 1 A DAY")]]],
     [E2("CORREO", "EMAIL"), [["mailR", E2("Recibos", "Receipts"), E2("DE CADA PEDIDO Y RESERVACIÓN", "FOR EVERY ORDER AND BOOKING")], ["mailW", E2("Resumen semanal del barrio", "Weekly neighborhood digest"), E2("LOS LUNES", "MONDAYS")]]],
     // 9h · Las campañas de Crecimiento: solo a quien lo enciende (apagado de fábrica), nunca de noche y con tope por semana.

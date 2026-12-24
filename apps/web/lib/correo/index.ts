@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { cifrar, descifrar } from "../cifrado";
 import { db } from "../db";
 import { ENTORNO, secretoAuth } from "../entorno";
 import { enviarSES, sesListo } from "./ses";
@@ -16,26 +17,35 @@ export function modoCorreo(): ModoCorreo {
 }
 export const BASE_URL = () => (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
 
-type Tpl = "verify" | "receipt_order" | "receipt_table" | "receipt_pro" | "receipt_tickets" | "report" | "founder_daily" | "campaign" | "support_reply" | "support_ack" | "bank_change" | "weekly" | "city_open"; // 9h · campaign: Crecimiento › Campañas por correo · 9l · Soporte por correo y el resumen semanal del barrio · 9i · city_open: el aviso «tu ciudad abrió»
-export async function encolar(x: { userId: string | null; city?: string | null; to: string; tpl: Tpl; subject: string; html: string; text: string; ref?: [string, string]; idem?: string }): Promise<{ id: string; status: string } | null> {
+type Tpl = "verify" | "receipt_order" | "receipt_table" | "receipt_pro" | "receipt_tickets" | "report" | "founder_daily" | "campaign" | "support_reply" | "support_ack" | "bank_change" | "weekly" | "city_open" | "dmca"; // 9h · campaign: Crecimiento › Campañas por correo · 9l · Soporte por correo y el resumen semanal del barrio · 9i · city_open: el aviso «tu ciudad abrió»
+export const CORREO_PRIVADO = "privado@tolatino.invalid";
+export async function encolar(x: { userId: string | null; city?: string | null; to: string; tpl: Tpl; subject: string; html: string; text: string; ref?: [string, string]; idem?: string; privado?: boolean }): Promise<{ id: string; status: string } | null> {
+  // 24 dic (1229) · Privado: a quién, el asunto y el texto van cifrados (private_enc) y las columnas de siempre, genéricas; al enviarse se vacía.
+  const pv = x.privado ? cifrar(JSON.stringify({ to: x.to, subject: x.subject.slice(0, 200), html: x.html, text: x.text })) : null;
   const m = modoCorreo(), st = m === "pruebas" ? "pruebas" : m === "ses" ? "pendiente" : "sin_proveedor";
   const r = (await db().query<{ id: string; status: string }>(
-    `insert into email_outbox (user_id, city_id, to_email, tpl, subject, html, text_body, ref_kind, ref_id, idem_key, status) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    `insert into email_outbox (user_id, city_id, to_email, tpl, subject, html, text_body, ref_kind, ref_id, idem_key, status, private_enc) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      on conflict (idem_key) do nothing returning id::text, status`,
-    [x.userId, x.city ?? null, x.to, x.tpl, x.subject.slice(0, 200), x.html, x.text, x.ref?.[0] ?? null, x.ref?.[1] ?? null, x.idem ?? null, st])).rows[0];
+    [x.userId, x.city ?? null, pv ? CORREO_PRIVADO : x.to, x.tpl, pv ? "Correo privado" : x.subject.slice(0, 200), pv ? "" : x.html, pv ? "" : x.text, x.ref?.[0] ?? null, x.ref?.[1] ?? null, x.idem ?? null, st, pv])).rows[0];
   if (!r) return null; // ya se mandó este recibo
   if (r.status === "pendiente") await mandar(r.id);
   return r;
 }
 async function mandar(id: string) {
-  const c = (await db().query<{ to: string; subject: string; html: string; text: string; tpl: string; uid: string | null }>(
-    `update email_outbox set attempts = attempts + 1 where id = $1 and status in ('pendiente', 'fallo') and attempts < 5 returning to_email::text as to, subject, html, text_body as text, tpl, user_id::text as uid`, [id])).rows[0];
+  const c = (await db().query<{ to: string; subject: string; html: string; text: string; tpl: string; uid: string | null; pv: Buffer | null }>(
+    `update email_outbox set attempts = attempts + 1 where id = $1 and status in ('pendiente', 'fallo') and attempts < 5 returning to_email::text as to, subject, html, text_body as text, tpl, user_id::text as uid, private_enc as pv`, [id])).rows[0];
   if (!c) return;
+  if (c.to === CORREO_PRIVADO) { // 1229 · sin sus datos (ya vaciado, o la llave no abre) no sale nada
+    const t = descifrar(c.pv);
+    if (!t) return;
+    Object.assign(c, JSON.parse(t) as { to: string; subject: string; html: string; text: string });
+  }
   // 9l · Una campaña lleva la baja de UN TOQUE (RFC 8058: List-Unsubscribe + List-Unsubscribe-Post), como piden Gmail y Yahoo a quien manda masivo.
   const cabeceras = c.tpl === "campaign" && c.uid ? cabecerasBaja(c.uid) : undefined;
-  const r = await enviarSES({ ...c, cabeceras });
-  if (r.ok) await db().query(`update email_outbox set status = 'enviado', provider_id = $2, sent_at = now(), error = null where id = $1`, [id, r.id]);
-  else await db().query(`update email_outbox set status = 'fallo', error = $2 where id = $1`, [id, r.error]);
+  const { pv, ...carta } = c;
+  const r = await enviarSES({ ...carta, cabeceras });
+  if (r.ok) await db().query(`update email_outbox set status = 'enviado', provider_id = $2, sent_at = now(), error = null, private_enc = null, private_purged_at = case when $3 then now() else private_purged_at end where id = $1`, [id, r.id, !!pv]);
+  else await db().query(`update email_outbox set status = 'fallo', error = $2 where id = $1`, [id, pv ? /^(\d{3}|sin_llave)\b/.exec(r.error)?.[1] ?? "red" : r.error]); // de un privado, solo el código: el texto del proveedor puede citar la dirección
 }
 /* Reintenta lo pendiente o fallido (lo llama el proceso perezoso de la app; un reloj propio llega con el lanzamiento). */
 let ultimo = 0;

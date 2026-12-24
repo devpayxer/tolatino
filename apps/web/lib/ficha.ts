@@ -6,7 +6,8 @@ import { foto } from "./directorio";
 import type { Lang } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { estado, hora12, restoDelEstado } from "./tarjeta";
-import { licenciasDe, tarjetaLey } from "./licencias";
+import { confianzaDe, garantiaHoy } from "./confianza";
+import { licenciasDe, tarjetaLey, tarjetaPorVerificar } from "./licencias";
 import { videosVivos, type VideoVivo } from "./video-negocio";
 import { historiasDeNegocios } from "./hoy";
 import type { Historia } from "./hoy-comun";
@@ -77,7 +78,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
   const b = r.rows[0];
   if (!b) return null;
 
-  const [fotos, horas, subs, faqs, enlaces, gente, amen, lic, vids, hist] = await Promise.all([
+  const [fotos, horas, subs, faqs, enlaces, gente, amen, lic, vids, hist, confH] = await Promise.all([
     db().query<{ url: string }>(`select url from media where owner_kind = 'business' and owner_id = $1 and status = 'visible' order by sort limit ${b.plan === "pro" ? cfgSql("pro_fotos") : cfgSql("free_fotos")}`, [id]),
     db().query<Dia>(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [id]),
     db().query<{ n: string }>(`select name->>$2 as n from subcategorias_vivas where id = any($1::text[]) order by array_position($1::text[], id)`, [b.subs, lang]),
@@ -97,6 +98,8 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     // C-001 · Pro: el video aprobado (portada) y la historia de Hoy (el anillo del logo en la ficha de siempre).
     b.plan === "pro" ? videosVivos([id]) : Promise.resolve(new Map()),
     b.plan === "pro" ? historiasDeNegocios([id]) : Promise.resolve(new Map()),
+    // H-3 · Hogar: lo que declara, lo verificado y la garantía general. Sale también en Free: es lo que se mira antes de dejar entrar a alguien en casa.
+    b.cat === "NEG-HOGAR" ? Promise.all([confianzaDe([id]), garantiaHoy(id, null)]) : Promise.resolve(null),
   ]);
   const pro = b.plan === "pro", n = b.reviews, dias = horas.rows, ahora = { dow: b.dow, hm: b.hm };
   const urls = fotos.rows.map((x) => x.url);
@@ -146,11 +149,13 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
   const tras = (pref: string) => (eta.indexOf(pref) === 0 ? eta.slice(pref.length + 1) : "");
   const cols: { k: string; v: string }[] = [];
   if (dl && tras("Delivery")) cols.push({ k: "DELIVERY", v: tras("Delivery") });
-  if (pk && tras("Pickup")) cols.push({ k: "PICKUP", v: tras("Pickup") });
+  const listo = tras("Recoger") || tras("Pickup");
+  if (pk && listo) cols.push({ k: L("RECOGER", "PICKUP"), v: listo });
   if (dl && /\$/.test(fee)) cols.push({ k: L("ENVÍO", "FEE"), v: fee.replace("Delivery ", "") });
   if (di && cols.length < 3) cols.push({ k: L("EN EL LOCAL", "DINE-IN"), v: L("Para comer aquí", "Eat in") });
-  if (cols.length && cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: L("En el local", "In store") });
-  const modos = [dl ? "delivery" : null, pk ? "pickup" : null, di ? L("para comer aquí", "dine-in") : null].filter(Boolean) as string[];
+  const hogar = b.cat === "NEG-HOGAR"; // el trabajo es en la casa de quien lo pide: no hay «local» donde pagar
+  if (cols.length && cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: hogar ? L("Al negocio, en persona", "To the business, in person") : L("En el local", "In store") });
+  const modos = [dl ? "delivery" : null, pk ? L("recoger", "pickup") : null, di ? L("para comer aquí", "dine-in") : null].filter(Boolean) as string[];
   const ms = modos.length > 1 ? `${modos.slice(0, -1).join(", ")}${L(" o ", " or ")}${modos[modos.length - 1]}` : modos[0] ?? "";
   const tituloHoy = b.cerrado_temp ? L("Cerrado temporalmente", "Temporarily closed") : b.cerrado_hoy ? L("Cerrado hoy", "Closed today") : b.open
     ? (prox.cierra ? L(`Abierto hasta las ${hora12(prox.cierra)}`, `Open until ${hora12(prox.cierra)}`) : L("Abierto las 24 horas", "Open 24 hours"))
@@ -159,8 +164,9 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
   const modosTxt = ms ? `${ms.charAt(0).toUpperCase()}${ms.slice(1)}. ` : "";
   const hoyCard = {
     ...({ modos: modosTxt } as { modos?: string }), // A-2 · para volver a decir el pago cuando el negocio cobra con tarjeta (hoyConTarjeta)
+    ...({ ofrece: { dl, pk, di } } as { ofrece?: { dl: boolean; pk: boolean; di: boolean } }), // C-1 · lo que dice ofrecer, para hoySinPedidos cuando no se puede pedir en la app
     eyebrow: `${L("HOY", "TODAY")} · ${fecha}`, title: tituloHoy, dot: b.open ? "var(--tl-open)" : "var(--tl-danger)",
-    sub: `${modosTxt}${L("Pagas en el local.", "You pay in store.")}`, cols,
+    sub: `${modosTxt}${hogar ? L("Pagas al terminar la visita.", "You pay when the visit is done.") : L("Pagas en el local.", "You pay in store.")}`, cols,
   };
 
   // Semana simple (Free) y el horario de cada día.
@@ -178,8 +184,8 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     logo: pro && b.logo ? b.logo : null, iniciales, fotos: urls.map((u) => foto(u, 350)!), nFotos: urls.length,
     subsLinea: subs.rows.map((x) => x.n).join(" · "),
     s1: n >= 5 ? (b.rating?.toFixed(1) ?? "") : n > 0 ? String(n) : L("Nuevo", "New"), s1Estrella: n >= 5,
-    s1Sub: n >= 5 ? `${n} ${L("RESEÑAS", "REVIEWS")}` : n > 0 ? L("RESEÑAS", "REVIEWS") : "EN TO'LATINO",
-    metaD: `${n >= 5 ? `★ ${b.rating?.toFixed(1)} (${n} ${L("RESEÑAS", "REVIEWS")})` : n > 0 ? `${n} ${L("RESEÑAS", "REVIEWS")}` : L("NUEVO EN TO'LATINO", "NEW ON TO'LATINO")} · ${b.mi ?? "—"} MI · ${b.ciudad.toUpperCase()}`,
+    s1Sub: n >= 5 ? `${n} ${L("RESEÑAS", "REVIEWS")}` : n > 1 ? L("RESEÑAS", "REVIEWS") : n === 1 ? L("RESEÑA", "REVIEW") : "EN TO'LATINO",
+    metaD: `${n >= 5 ? `★ ${b.rating?.toFixed(1)} (${n} ${L("RESEÑAS", "REVIEWS")})` : n > 0 ? `${n} ${n === 1 ? L("RESEÑA", "REVIEW") : L("RESEÑAS", "REVIEWS")}` : L("NUEVO EN TO'LATINO", "NEW ON TO'LATINO")} · ${b.mi ?? "—"} MI · ${b.ciudad.toUpperCase()}`,
     estado: st.text, // C-006 · el estado junto al nombre dice el porqué cuando no es el horario de siempre (cierre temporal o día especial).
     estadoCorto, estadoNota: nota.toUpperCase(), estadoResto: nota ? `· ${nota}` : "",
     dist: b.mi != null ? `${b.mi} mi` : "—", ciudad: b.ciudad.toUpperCase(),
@@ -201,14 +207,16 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     equipo: pro ? gente.rows.map((x, i) => ({ id: `m${i}`, name: x.name, role: x.role?.[lang] || x.role?.es || (x.kind === "owner" ? L("Dueño", "Owner") : ""), foto: x.photo, owner: x.kind === "owner" })) : [],
     amen: pro ? amen.rows.map((a) => ({ icon: a.icon ?? "check", l: a.l })) : [],
     amenK: enCasa ? L("CÓMO TRABAJA", "HOW THEY WORK") : L("EN EL LOCAL", "AT THE PLACE"),
+    conf: confH ? { l: confH[0].get(id) ?? [], garantia: confH[1] } : null,
     ley: pro && b.cat === "NEG-PRO" ? leyDe(lic, Array.isArray(b.attrs.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null, lang) : null,
   };
 }
 
 /* 23 dic · Lo que el dueño declaró y el equipo todavía no revisó se dice así («por verificar»), y sin el icono de verificada. */
 function leyDe(lic: Parameters<typeof tarjetaLey>[0], cant: string | null, lang: Lang) {
-  const val = lic.filter((l) => l.status === "valid"), rv = lic.filter((l) => l.status === "review"), rev = !val.length && rv.length > 0;
-  const x = tarjetaLey(val.length ? val : rv, cant, lang); // solo lo verificado, o lo que espera revisión; una vencida, no encontrada o revocada no dice qué puede hacer
+  // Solo la que vale hoy, o la que nadie ha revisado todavía; una vencida, no encontrada, revocada o que dejó de contar por falta de fecha no dice qué puede hacer.
+  const val = lic.filter((l) => l.vale), rv = lic.filter((l) => l.status === "review" && !l.checked), rev = !val.length && rv.length > 0;
+  const x = rev ? tarjetaPorVerificar(rv, cant, lang) : tarjetaLey(val, cant, lang);
   return x && { ...x, rev, texto: rev ? `${lang === "es" ? "Por verificar: To’Latino todavía no la ha revisado." : "To be verified: To’Latino has not reviewed it yet."} ${x.texto}`.trim() : x.texto };
 }
 
@@ -222,6 +230,20 @@ export function hoyConTarjeta<H extends { sub: string; modos?: string; cols: { k
     : otra === "local" ? L("Pagas con tarjeta en la app o en el local.", "You pay by card in the app or in store.") : L("Pagas con tarjeta en la app.", "You pay by card in the app.");
   const v = otra === "siempre" ? L("Tarjeta o efectivo", "Card or cash") : otra === "recoger" ? L("Tarjeta; efectivo al recoger", "Card; cash at pickup") : otra === "entrega" ? L("Tarjeta; efectivo al recibir", "Card; cash on delivery") : otra === "local" ? L("Tarjeta o en el local", "Card or in store") : L("Tarjeta en la app", "Card in the app");
   return { ...hoy, sub: `${hoy.modos ?? ""}${frase}`, cols: hoy.cols.map((c) => (c.k === k ? { k, v } : c)) };
+}
+
+/* C-1 · Ofrece delivery o recoger pero NO puede recibir pedidos en la app (sin el módulo, sin forma de cobro o sin pedidos Free este mes): la tarjeta de HOY
+   lo dice («pide llamando») y no promete costo de envío. Si no ofrece ninguna de las dos, la tarjeta queda como estaba. */
+export function hoySinPedidos<H extends { sub: string; cols: { k: string; v: string }[]; ofrece?: { dl: boolean; pk: boolean; di: boolean } }>(hoy: H, conTelefono: boolean, lang: Lang): H {
+  const L = (a: string, b: string) => (lang === "es" ? a : b), { dl = false, pk = false, di = false } = hoy.ofrece ?? {};
+  if (!dl && !pk) return hoy;
+  const que = dl && pk ? L("Delivery o recoger", "Delivery or pickup") : dl ? "Delivery" : L("Recoger", "Pickup");
+  const como = conTelefono ? L("pide llamando", "call to order") : L("pide en el local", "order in store");
+  const cols = hoy.cols.filter((c) => c.k !== L("ENVÍO", "FEE") && c.k !== L("PAGO", "PAYMENT"));
+  const local = L("EN EL LOCAL", "DINE-IN");
+  if (di && cols.length < 3 && !cols.some((c) => c.k === local)) cols.push({ k: local, v: L("Para comer aquí", "Eat in") });
+  if (cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: dl ? L("Al recibir o en el local", "On delivery or in store") : L("En el local", "In store") }); // con la fila vacía quedaba una raya sola
+  return { ...hoy, sub: `${que}: ${como}. ${dl ? L("Pagas al recibir o en el local.", "You pay on delivery or in store.") : L("Pagas en el local.", "You pay in store.")}`, cols };
 }
 
 /* Cuándo cierra (si está abierto) o cuándo abre (si no), mirando hasta 7 días adelante. */
@@ -263,7 +285,7 @@ async function relacionados(id: string, lang: Lang, desde: string) {
     [id, lang],
   );
   const es = lang === "es", L = (a: string, b: string) => (es ? a : b);
-  const SV: Record<string, string> = { delivery: "Delivery", pickup: "Pickup", dinein: L("Para comer aquí", "Dine-in"), catering: "Catering" };
+  const SV: Record<string, string> = { delivery: "Delivery", pickup: L("Recoger", "Pickup"), dinein: L("Para comer aquí", "Dine-in"), catering: "Catering" };
   return r.rows.map((x) => {
     const suc = x.kind === "sucursal", movil = x.from_home && !!x.radius;
     return {

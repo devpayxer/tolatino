@@ -107,7 +107,7 @@ const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos'
 // sin push (ningún canal) y el SMS de mentira (lib/sms nunca lanza). Solo lo usa ese caso, y solo para su cliente y su negocio.
 const FALLA = new Set();
 const DF = { ...D, db: () => { const x = D.db(); return { query: (q, a) => (FALLA.has(a?.[0]) && /^\s*with k as \(insert into notif_once/.test(q) ? Promise.reject(new Error('la base no anotó el aviso')) : x.query(q, a)) }; } };
-const avisosReal = cargar('apps/web/lib/avisos.ts', { './db': DF, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
+const avisosReal = cargar('apps/web/lib/avisos.ts', { './delicado': cargar('apps/web/lib/delicado.ts', { './db': DF }), './db': DF, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
   './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: () => `'no'` },
   './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
 // La pasarela de mentira: una vez por llave (como Stripe con Idempotency-Key) y la cuenta de lo que salió de verdad. El plan es solo para las llaves de
@@ -189,7 +189,7 @@ const P = completarPasarela({
   cobrosCon(pref) { return [...this.cargos.keys()].filter((k) => k.startsWith(pref)).length; },
   holdsCon(pref) { return [...this.holds.keys()].filter((k) => k.startsWith(pref)).length; },
 }, D);
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined } });
 const PL = {}, RE = {}, PA = {}, RR = {};
 const K = cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas });
@@ -202,7 +202,7 @@ Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './partes-vivas': cargar('a
   './cobro-fuera': CF, './avisos': avisos, './renovar-retencion': RR, './consulta-pasarela': K, './dinero-alertas': alertas }));
 // 9t6 · barrerRentas renueva el depósito por lib/renovar-retencion.ts (y pregunta con lib/consulta-pasarela.ts): los módulos reales.
 Object.assign(RR, cargar('apps/web/lib/renovar-retencion.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './consulta-pasarela': K, './dinero-alertas': alertas, './rentas': RE, './estimados': {} }));
-Object.assign(PA, cargar('apps/web/lib/patrocinio.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: async () => ({ patrocinio_semana_cents: 1500, patrocinio_mes_cents: 4500, patrocinio_puestos: 6, patrocinio_dias_adelante: 30 }) },
+Object.assign(PA, cargar('apps/web/lib/patrocinio.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts', {}), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: async () => ({ patrocinio_semana_cents: 1500, patrocinio_mes_cents: 4500, patrocinio_puestos: 6, patrocinio_dias_adelante: 30 }) },
   './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './categoria': {}, './dinero-alertas': alertas, './avisos': avisos, './cobro-fuera': CF, './consulta-pasarela': K }));
 
 const db = D.db();
@@ -444,6 +444,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
                    where city_id = 'hzl' and category_id = 'NEG-BELL' and status in ('activo', 'reservado') and business_id like 'p9w-%'`);
   const PB = await datos('NEG-BELL');
   await db.query(`update businesses set status = 'active' where id = $1`, [PB.b]);
+  await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [PB.b, PB.u]);
   await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [PB.u, PB.pm]);
   const vivos = [];
   async function patrocinio() {
@@ -2005,7 +2006,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
 
     // ── La renovación sola de un patrocinio (0247) ──
     const PZ = await datos('NEG-BELL');
-    await db.query(`update businesses set status = 'active' where id = $1`, [PZ.b]);
+    await db.query(`update businesses set status = 'active' where id = $1`, [PZ.b]); await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [PZ.b, PZ.u]);
     await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '3184', '12/30')`, [PZ.u, PZ.pm]);
     const patZ = async () => {
       const id = (await crudo((k) => k.query(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew)
@@ -2041,7 +2042,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       try { await PA.barrerPatrocinios(); await atrasar('patrocinio_negocio', S.id, 3); await CF.barrerCobrosFuera(); } finally { CF.verifCobro = vc; }
       ok(leidas === 0 && P.llamadas === n0 && miradas(pi) === m0 && avU('biz_patrocinio_verify', PZ.u).length === 1, 'las vueltas siguientes no la toman ni le preguntan a Stripe, ni repiten el aviso');
       // Comprar otro en esas fechas sería cobrar dos veces: el servidor no deja y dice por qué.
-      const cp = await PA.comprarPatrocinio(PZ.b, PZ.u, { dur: 'week', desde: 'hoy', pm: PZ.pm, renovar: false, clave: crypto.randomUUID() });
+      const cp = await PA.comprarPatrocinio(PZ.b, PZ.u, { dur: 'week', desde: 'hoy', pm: PZ.pm, renovar: false, clave: crypto.randomUUID(), visto: { total: 1500 } });
       ok(!cp.ok && cp.msg.es === PA.RENOV_BANCO_COMPRA.es && /bank is waiting/.test(cp.msg.en), `comprar otro mientras espera: «${cp.msg?.es?.slice(0, 60)}…» (no se cobra dos veces)`);
       // Lo que ve el panel (la persona que paga, y otra) y el Super Admin.
       const fila = async (uid) => (await db.query(`select ${PA.RENOV_PANEL_SQL('patrocinio_negocio', '$2::uuid')} from sponsorships s where s.id = $1::bigint`, [S.id, uid])).rows[0];
@@ -2120,7 +2121,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     {
       // (10) El negocio deja de estar publicado mientras la renovación espera: el barrido termina el patrocinio y cierra la renovación en la MISMA vuelta.
       const PY = await datos('NEG-BELL');
-      await db.query(`update businesses set status = 'active' where id = $1`, [PY.b]);
+      await db.query(`update businesses set status = 'active' where id = $1`, [PY.b]); await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [PY.b, PY.u]);
       await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '3184', '12/30')`, [PY.u, PY.pm]);
       const id = (await crudo((k) => k.query(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew)
                                                values ($1, 'NEG-BELL', 'hzl', now() - interval '7 days 1 minute', now() - interval '1 minute', 'week', 'activo', 1500, $2, $3, true) returning id::text`, [PY.b, PY.u, PY.pm]))).rows[0].id;
@@ -2182,7 +2183,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     // Un negocio y quien lo paga para cada caso de los avisos (no se cruzan con los de arriba).
     const patNuevo = async () => {
       const X = await datos('NEG-BELL');
-      await db.query(`update businesses set status = 'active' where id = $1`, [X.b]);
+      await db.query(`update businesses set status = 'active' where id = $1`, [X.b]); await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [X.b, X.u]);
       await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '3184', '12/30')`, [X.u, X.pm]);
       const id = (await crudo((k) => k.query(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew)
                                                values ($1, 'NEG-BELL', 'hzl', now() - interval '7 days 1 minute', now() - interval '1 minute', 'week', 'activo', 1500, $2, $3, true) returning id::text`, [X.b, X.u, X.pm]))).rows[0].id;
@@ -2472,7 +2473,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       ok(avisosA('plan_espera_negocio', 'u', L.num).length === 1 && await eventos(L.op, 'plan_on_hold') === 1 && (await sub(L2.id)).st === 'paused' && avisosA('plan_espera_negocio', 'u', L2.num).length === 1 && await al() === 1,
         'mirar otra vez no repite nada; el segundo plan del mismo negocio también espera, con sus avisos, sin otra alerta al equipo');
       const v = await PL.planVista(SC.u, L.num), F = await PL.planesNegocio(SC.b), fila = F.find((x) => x.numero === L.num);
-      const AT = cargar('apps/web/lib/admin-tx.ts', { './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './db': D, './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
+      const AT = cargar('apps/web/lib/admin-tx.ts', { './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './total-sql': cargar('apps/web/lib/total-sql.ts'), './db': D, './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
       const tx1 = (await AT.listaTx({ id: '00000000-0000-4000-8000-000000000001', cities: [] }, { tab: 'plan', q: L.num, st: [], pag: 1 })).filas.find((x) => x.num === L.num);
       ok(v?.st === 'paused' && v.espera && v.proximas.length === 0 && fila?.espera && fila.st === 'paused' && tx1?.banco === 'plan:sin_cuenta',
         `el plan del cliente (espera, sin próximas visitas), la fila del panel y el Super Admin (${tx1?.banco}) lo dicen`);

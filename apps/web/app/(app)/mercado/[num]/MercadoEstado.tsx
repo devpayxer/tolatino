@@ -7,6 +7,7 @@
    pide 3-D Secure) o «No, que corten»; el sustituto por libra dice su precio por libra.
    9n · Con el repartidor del mercado: quién lo lleva, el mapa en vivo desde «Recogí» (MapaVivo, como un pedido de comida), tu código para recibir,
    lo que te escribió y la foto de la entrega. Lo real se cobra cuando el repartidor marca «Entregado». */
+import { verAviso } from "@/lib/ver-aviso";
 import { cancelaMercado } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -148,7 +149,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
         </div>))}</div>
     </div>);
   const filas: [string, string][] = [[E2("Estimado", "Estimate"), money(t.est)], ...(pesado ? [[E2("Peso real", "Real total"), money(t.real)] as [string, string]] : []), ...(t.envio ? [[E2("Incluye envío", "Includes delivery"), money(t.envio)] as [string, string]] : []),
-    // BO · El cargo de servicio y el de pedido pequeño (de To’Latino, no del mercado; congelados al pedir; solo si se vendió algo).
+    // BO · El cargo de servicio y el de pedido pequeño (de To’Latino, no del mercado; sobre lo que recibe: bajan, nunca suben, DF).
     ...(t.servicio ? [[E2("Incluye cargo de servicio (de To’Latino)", "Includes service fee (To’Latino’s)"), money(t.servicio)] as [string, string]] : []),
     ...(t.pequeno ? [[E2("Incluye pedido pequeño (de To’Latino)", "Includes small order fee (To’Latino’s)"), money(t.pequeno)] as [string, string]] : []),
     ...(!v.local ? [[E2("Retenido", "Held"), money(t.ret)] as [string, string]] : []), ...(t.cobrado ? [[E2("Cobrado", "Charged"), money(t.cobrado)] as [string, string]] : []), ...(t.liberado ? [[E2("Liberado · 3–5 días hábiles", "Released · 3–5 business days"), money(t.liberado)] as [string, string]] : [])];
@@ -178,14 +179,16 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
       <div className="mx-auto lg:max-w-[1080px]">
         <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:static lg:border-0 lg:bg-transparent lg:px-0">
           <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/n/${v.negocio.id}`)} className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px] bg-paper lg:bg-white"><Icon name="chevronLeft" size={16} strokeWidth={2} /></button>
-          <div className="min-w-0 flex-1"><div className="truncate font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em] lg:text-[26px]">{`${E2("Pedido ", "Order ")}${v.numero}`}</div><div className="mt-[3px] truncate font-mono text-[9px] font-semibold tracking-[0.06em] text-ink/60">{`${v.negocio.nombre} · ${del ? E2("ENVÍO", "DELIVERY") : "PICKUP"} · ${cuando}`.toUpperCase()}</div></div>
+          <div className="min-w-0 flex-1"><div className="truncate font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em] lg:text-[26px]">{`${E2("Pedido ", "Order ")}${v.numero}`}</div><div className="mt-[3px] truncate font-mono text-[9px] font-semibold tracking-[0.06em] text-ink/60">{`${v.negocio.nombre} · ${del ? E2("ENVÍO", "DELIVERY") : E2("PARA RECOGER", "PICKUP")} · ${cuando}`.toUpperCase()}</div></div>
         </div>
         <div className="flex flex-col gap-3 px-4 pt-4 lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-10 lg:px-0 lg:pt-0">
           <div className="flex min-w-0 flex-col gap-3">
             {franja}
-            {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+            {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
             {flash && <div role="status" className="rounded-[14px] bg-signal/[.16] px-3.5 py-3 text-[12.5px] font-bold text-open-text">{flash}</div>}
             {head}
+            {v.rechazo && <div data-rechazo className="rounded-[14px] bg-pro/[.16] px-3.5 py-3 text-pretty text-[12.5px] font-bold leading-[1.45] text-ink">{E2("Motivo: ", "Reason: ")}{nm(v.rechazo)}.</div>}
+            {v.extra > 0 && v.st === "confirmed" && <div data-mas-min className="rounded-[14px] bg-pro/[.16] px-3.5 py-3 text-pretty text-[12.5px] font-bold leading-[1.45] text-ink">{E2(`El negocio pidió ${v.extra} minutos más. Ahora: ${cuando}${v.win ? `, llega antes de las ${v.win}` : ""}.`, `The business asked for ${v.extra} more minutes. Now: ${cuando}${v.win ? `, arrives before ${v.win}` : ""}.`)}</div>}
             {aviso}
             {alc && <AvisoEstadoAlcohol a={alc} es={es} />}
             {/* 9n · El repartidor en el mapa, desde «Recogí» hasta que entrega (el servidor decide si se ve). */}

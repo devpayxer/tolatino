@@ -11,7 +11,7 @@
 //      2b. Lo ya cobrado: el pedido con reparto congelado se mide con SUS límites aunque la ciudad los baje después; al sacarlo por un artículo marcado
 //      no queda nada de DoorDash (ni libro ni recobro) y el envío que pagó va con el pedido.
 //   4. Checkout: el negocio que reparte él mismo («Si mi equipo no puede», con o sin repartidores) sigue con su envío, sin DoorDash y sin aviso; solo con
-//      «Siempre» y ninguna forma propia de entregar, «Este pedido lleva … (alcohol): solo para recoger» con «Cambiar a pickup», y la oferta del servidor
+//      «Siempre» y ninguna forma propia de entregar, «Este pedido lleva … (alcohol): solo para recoger» con «Cambiar a recoger», y la oferta del servidor
 //      (ofertaDriveCliente) dice lo mismo. Panel › Pedidos dice por qué DoorDash no lo lleva.
 //      4b. Lo mismo por crearPedido y crearPedidoMercado reales: con el artículo marcado sale sin Drive y con el envío del negocio; sin forma propia, rechazo.
 //   5. Super Admin › Repartidores › DoorDash: «QUIÉN PUEDE USAR DOORDASH» por ciudad; abrir Tiendas pide motivo, deja versión nueva, auditoría e historial,
@@ -57,11 +57,11 @@ const q = async (s, v = []) => (await db.query(s, v)).rows; const q1 = async (s,
 const pista = async (f) => { try { await f(); return null; } catch (e) { return e.hint || e.code || String(e.message).slice(0, 80); } };
 const enTx = async (f) => { const c = await db.connect(); try { await c.query('begin'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); } };
 class ErrorStripe extends Error {}
-const PAS = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+const PAS = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
 const avisos = { avisar: async () => true, avisarMuchos: async () => undefined, avisarNegocio: async () => true, avisarPedido: async () => undefined, avisarEntregado: async () => undefined };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: PAS }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: PAS }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
 const auditados = [];
 const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: PAS }, './admin': { auditar: async (_c, a) => { auditados.push(a); } } });
@@ -75,12 +75,12 @@ function cargarPedidos() {
   const valores = async (...ks) => { const o = {}; for (const k of ks) o[k] = Number((await q1(`select cfg_int($1) as v`, [k])).v); return o; };
   const config = { valores, valor: async (k) => (await valores(k))[k], cfgSql: (k) => `cfg_int('${k}')` };
   const DE = cargar('apps/web/lib/dias-especiales.ts'), MV = cargar('apps/web/lib/menu-ventas.ts'), VP = cargar('apps/web/lib/visible-publico.ts');
-  const MENU = cargar('apps/web/lib/menu.ts', { './db': D, './menu-ventas': MV });
+  const MENU = cargar('apps/web/lib/menu.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './db': D, './menu-ventas': MV });
   const MARG = cargar('apps/web/lib/margenes.ts', { './db': D, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: PAS } });
   const VER = { bancoPide: () => null, pideVerificar: () => null };
-  const PEDIR = cargar('apps/web/lib/pedir.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './encargos': { errorEncargo: () => null }, './encargos-comun': {}, './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './punto': cargar('apps/web/lib/punto.ts'), './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': {}, './config': config, './db': D, './menu': MENU,
+  const PEDIR = cargar('apps/web/lib/pedir.ts', { './alergia-pedido': { leerPeticion: () => ({ ok: true, peticion: null }), errorAlergia: () => null }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './encargos': { errorEncargo: () => null }, './encargos-comun': {}, './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './punto': cargar('apps/web/lib/punto.ts'), './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': {}, './config': config, './db': D, './menu': MENU,
     './pedidos': { vencer: async () => undefined }, './cobros': cobros, './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': D }), '@/lib/dos-idiomas': cargar('apps/web/lib/dos-idiomas.ts'), './margenes': MARG,
-    './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts', { './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts') }), './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD, './pagos/verificacion': VER, './avisos': avisos });
+    './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts', { './pedido-tarde-comun': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/pedido-tarde-comun.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts') }), './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD, './pagos/verificacion': VER, './avisos': avisos });
   const MER = cargar('apps/web/lib/mercado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': MENU,
     './pagos/pasarela': { pasarela: PAS }, './pagos/verificacion': VER, './pedir': PEDIR, './avisos': avisos, './dinero-alertas': alertas, './margenes': MARG,
     './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD });
@@ -308,8 +308,8 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
     const ve = await nuevo(ESC); await entrarComo(ve, VEC); await alPago(ve, [FLAN, REG]);
     ok(await ve.locator('[data-screen-label="Checkout · solo para recoger"]').isVisible().catch(() => false), 'en la computadora, el mismo aviso');
     await shot(ve, '05-checkout-solo-recoger-computadora');
-    await clic(vec.getByRole('button', { name: 'Cambiar a pickup' }));
-    ok(await (async () => { for (let i = 0; i < 40; i++) { if (!(await aviso.isVisible().catch(() => false))) return true; await dormir(250); } return false; })(), '«Cambiar a pickup»: el aviso se va y el pedido sigue como pickup');
+    await clic(vec.getByRole('button', { name: 'Cambiar a recoger' }));
+    ok(await (async () => { for (let i = 0; i < 40; i++) { if (!(await aviso.isVisible().catch(() => false))) return true; await dormir(250); } return false; })(), '«Cambiar a recoger»: el aviso se va y el pedido sigue como pickup');
     const ven = await nuevo(TEL, 'en'); await entrarComo(ven, VEC); await alPago(ven, [FLAN, REG]);
     ok(new RegExp(`This order has Gift card ${RUN} \\(high-value gift cards\\): pickup only\\.`).test(await cuerpo(ven)), 'en inglés: «This order has … (high-value gift cards): pickup only.»');
     // La oferta del servidor (la acción del checkout), con el archivo real.

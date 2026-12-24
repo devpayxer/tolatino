@@ -4,6 +4,7 @@
    el cupo sale de las reservas reales) → 3 Revisa y envía (lo de la puerta, cómo se paga, tu depósito en cada caso, bueno saber, SMS).
    La lista es $0 y queda al instante; la mesa espera al local con el depósito retenido. La línea fija «El cover que ves es el que pagas en
    la puerta.» va en cada paso. Lo decide el servidor (reservarNoche); la pantalla solo muestra. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -175,7 +176,7 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
       </div>
     </div>
   );
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const enviarL = lista ? E2("Anotarme", "Join the list") : E2("Enviar solicitud", "Send request");
   const payK = E2("HOY PAGAS", "TODAY YOU PAY"), cvM = N ? coverAl(N.cover, N.after, llega) : 0,
     barSub = (!lista && s.gratis ? (cvM ? E2(`Cover aparte: ${usdN(cvM)}`, `Cover separate: ${usdN(cvM)}`) : E2("Sin cover", "No cover")) : `${E2("EN LA PUERTA: ", "AT THE DOOR: ")}${puerta}`).toUpperCase();
@@ -226,7 +227,7 @@ export function ReservarNoche({ b, es, pago, yo, pax0 }: { b: BookingNoche; es: 
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu depósito de ", "For your ")}${usdN(dep)}${E2(". ", " deposit. ")}${E2("Se retiene al enviar y se cobra cuando el negocio confirma.", "Held when you send and charged when the business confirms.")}`}
           onClose={() => setHoja(false)}
-          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (declinada && t.pm !== declinada) setError(null); }} />
+          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
       )}
     </div>
   );

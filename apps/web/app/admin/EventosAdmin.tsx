@@ -4,11 +4,12 @@
    (VERIFICADO · BLOQUEADO, «Verificar», «Bloquear publicación» con motivo, aviso y apelación). 6c: «Buscar boleto» (código, orden,
    teléfono, nombre o el texto del QR con su firma verificada) → /admin/eventos/boleto/[código]; KPI BOLETOS EMITIDOS · BRUTO BOLETOS.
    6g: «Modo puerta» → /admin/eventos/puerta (solo lectura). La ficha del evento: /admin/eventos/[id]. El servidor filtra y decide. */
+import { fechaConSigla } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import type { EvtAdm, FiltrosEvt, FilaEvtAdm } from "@/lib/evt-revision";
 import type { BusquedaBoleto } from "@/lib/boletos-admin";
 import { diaCorto, hora, repL } from "@/lib/evt-comun";
@@ -24,6 +25,7 @@ import { destacadoEvtFijar, destacadoRetirar } from "./acciones-crecimiento";
 import { sumarDias } from "@/lib/evt-comun";
 import type { CuposFecha, Sobreventa } from "@/lib/evt-admin";
 import { useE2 } from "./idioma-admin";
+import { soltarPagos } from "./previo-negocio";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"DenseTable" | "AdminList" | "Pager" | "Icon" | "AdminNote", ComponentType<any>>;
@@ -40,6 +42,7 @@ export function EventosAdmin({ f, filas, total, cab, siguiente, sla, orgs, puede
 }) {
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const [q, setQ] = useState(f.q), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
+  useEffect(() => setQ(f.q), [f.q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("antes" in p)) u.delete("antes"); router.push(`${path}${u.size ? `?${u}` : ""}`); };
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const chip = (k: string) => { const l = f.chips.includes(k) ? f.chips.filter((x) => x !== k) : [...f.chips, k]; ir({ f: l.join(",") || null }); };
@@ -197,18 +200,20 @@ const CAMBIO_L = (E2: EF): Record<string, string> => ({ paused: E2("Venta pausad
 function cambiosAdm(e: EvtAdm, K: CambiosPanel | null, L: LiqPanel | null, puede: { retirar: boolean; editar?: boolean; dinero?: boolean }, setConf: (c: Confirmar) => void, E2: EF, en: boolean): Bloque[] {
   const B: Bloque[] = [], usd = (c: number) => `$${(c / 100).toFixed(2)}`, LQ = LIQ_ST(E2), CL = CAMBIO_L(E2), t = txt(e.t, en);
   if (K?.cancelacion) B.push({ type: "note", tone: "danger", icon: "ban", t: `${E2("CANCELADO", "CANCELED")} · ${K.cancelacion.motivo} · ${E2(`${K.cancelacion.ordenes} órdenes devueltas`, `${K.cancelacion.ordenes} orders refunded`)} (${usd(K.cancelacion.devuelto)})${K.cancelacion.st === "running" ? E2(" · siguen las que faltan (barrido)", " · the rest are still in progress (sweep)") : ""}${K.cancelacion.pendientes ? E2(` · ${K.cancelacion.pendientes} devoluciones pendientes en Stripe`, ` · ${K.cancelacion.pendientes} refunds pending in Stripe`) : ""}` });
+  if (e.congelado) B.push({ type: "note", tone: "danger", icon: "lock", t: E2("PAGOS DE EVENTOS DEL ORGANIZADOR CONGELADOS POR SEGURIDAD · se sueltan aquí, desde Colas o desde Liquidaciones", "ORGANIZER’S EVENT PAYOUTS FROZEN FOR SAFETY · release them here, from Queues or from Payouts") });
   if (K?.congelado) B.push({ type: "note", tone: "danger", icon: "lock", t: `${E2("VENTA CONGELADA POR TO'LATINO", "SALES FROZEN BY TO'LATINO")} · ${K.congelado}` });
   if (K?.cambios.length) B.push({ type: "timeline", k: E2("CAMBIOS DEL EVENTO", "EVENT CHANGES"), items: K.cambios.map((x) => ({ t: CL[x.kind] ?? x.kind,
-    s: `${x.by === "admin" ? "To'Latino" : E2("El organizador", "The organizer")} · ${new Date(x.at).toLocaleString(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${x.antes ? ` · ${E2("antes", "before")} ${x.antes} → ${x.ahora}` : ""}${x.que ? ` · ${txt(x.que, en)}` : ""}${x.nota ? ` · ${x.nota}` : x.motivo ? ` · ${x.motivo}` : ""}` })) });
-  if (L?.filas.length && puede.dinero) B.push({ type: "rows", k: E2(`DINERO POR FECHA · LIQUIDACIÓN DEL ${diaSemana(L.pagoDia, true).toUpperCase()}`, `MONEY BY DATE · PAYOUT ON ${diaSemana(L.pagoDia, false).toUpperCase()}`), items: L.filas.map((x) => ({ key: x.fecha, icon: x.st === "retenida" ? "lock" : "dollar", t: `${diaCorto(x.dia, !en)} · ${hora(x.h0)}${x.cancelada ? E2(" · cancelada", " · canceled") : ""}`,
-    s: `${E2(`Se paga el ${diaCorto(x.payOn, true)}`, `Paid on ${diaCorto(x.payOn, false)}`)} · ${E2("bruto", "gross")} ${usd(x.bruto)} · ${E2("comisión", "fee")} ${usd(x.comision)} · ${E2("devuelto", "refunded")} ${usd(x.devuelto)}${x.disputa ? ` · ${E2("disputas", "disputes")} ${usd(x.disputa)}` : ""}${x.motivo ? ` · ${txt(x.motivo, en)}` : ""}`, r: usd(x.neto), tag: LQ[x.st]?.[0], tone: LQ[x.st]?.[1], compact: true, chev: false })) });
+    s: `${x.by === "admin" ? "To'Latino" : E2("El organizador", "The organizer")} · ${fechaConSigla(x.at, !en, e.tz, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${x.antes ? ` · ${E2("antes", "before")} ${x.antes} → ${x.ahora}` : ""}${x.que ? ` · ${txt(x.que, en)}` : ""}${x.nota ? ` · ${x.nota}` : x.motivo ? ` · ${x.motivo}` : ""}` })) });
+  if (L?.filas.length && puede.dinero) B.push({ type: "rows", k: E2(`DINERO POR FECHA · LIQUIDACIÓN DEL ${diaSemana(L.pagoDia, true).toUpperCase()}`, `MONEY BY DATE · PAYOUT ON ${diaSemana(L.pagoDia, false).toUpperCase()}`), items: L.filas.map((x) => ({ key: x.k, icon: x.st === "retenida" ? "lock" : "dollar", t: `${diaCorto(x.dia, !en)} · ${hora(x.h0)}${x.cancelada ? E2(" · cancelada", " · canceled") : ""}`,
+    s: `${x.dueno ? `${E2(`Lo vendió ${x.dueno}, dueño anterior`, `Sold by ${x.dueno}, previous owner`)} · ` : ""}${E2(`Se paga el ${diaCorto(x.payOn, true)}`, `Paid on ${diaCorto(x.payOn, false)}`)} · ${E2("bruto", "gross")} ${usd(x.bruto)} · ${E2("comisión", "fee")} ${usd(x.comision)} · ${E2("devuelto", "refunded")} ${usd(x.devuelto)}${x.disputa ? ` · ${E2("disputas", "disputes")} ${usd(x.disputa)}` : ""}${x.motivo ? ` · ${txt(x.motivo, en)}` : ""}`, r: usd(x.neto), tag: LQ[x.st]?.[0], tone: LQ[x.st]?.[1], compact: true, chev: false })) });
   const vivo = e.st === "live" || e.st === "paused";
   const A: { l: string; v?: string; icon?: string; onClick: () => void }[] = [];
   if (vivo && puede.editar) A.push(K?.congelado
     ? { l: E2("Descongelar ventas", "Unfreeze sales"), icon: "check", onClick: () => setConf({ titulo: E2(`¿Por qué vuelve a vender «${t}»?`, `Why is “${t}” selling again?`), plantillas: [E2("Se resolvió con el organizador", "Resolved with the organizer"), E2("Revisión terminada", "Review finished")], cta: E2("Descongelar", "Unfreeze"), nota: "interna", hacer: (m) => evtCongelar(e.id, false, m) }) }
     : { l: E2("Congelar ventas", "Freeze sales"), icon: "lock", onClick: () => setConf({ titulo: E2(`Congelar la venta de «${t}»`, `Freeze sales for “${t}”`), sub: E2("La venta en línea se detiene; los que compraron entran igual. El organizador recibe el motivo y no la puede reabrir.", "Online sales stop; people who already bought still get in. The organizer gets the reason and can’t reopen sales."), peligro: true, plantillas: [E2("Reportes de que el evento no va a pasar", "Reports that the event won’t happen"), E2("Revisión de Confianza", "Trust review"), E2("Sobreventa o problema con el lugar", "Overselling or a venue problem")], cta: E2("Congelar", "Freeze"), nota: "persona", hacer: (m) => evtCongelar(e.id, true, m) }) });
+  if (e.congelado && puede.dinero) A.push({ l: E2("Soltar los pagos del organizador", "Release the organizer’s payouts"), icon: "check", onClick: () => setConf({ titulo: E2("Soltar los pagos de eventos", "Release event payouts"), sub: E2("Todos sus pagos de eventos vuelven a salir en su día. El negocio recibe un aviso, sin tu motivo.", "All its event payouts go out on their day again. The business is notified, without your reason."), cta: E2("Soltar", "Release"), plantillas: [E2("Revisado: no era una estafa", "Reviewed: it was not a scam"), E2("Se aclaró con el organizador", "Cleared up with the organizer")], nota: "interna", hacer: soltarPagos(E2, e.org.id, e.org.name, "negocio", setConf) }) });
   if (vivo && puede.retirar) A.push({ l: E2("Cancelar y devolver todo", "Cancel and refund everything"), v: "danger", icon: "ban", onClick: () => setConf({ titulo: E2(`Cancelar «${t}» y devolver todo`, `Cancel “${t}” and refund everything`), sub: E2("Regla del módulo: cancela el evento → devolución total a cada comprador (boletos, mesa y extras; la comisión no se cobra). Avisamos a cada persona; no se puede deshacer.", "Module rule: canceling the event → full refund to every buyer (tickets, table and extras; no fee is charged). We notify each person; it can’t be undone."), peligro: true,
-    plantillas: [E2("El evento no va a pasar", "The event won’t happen"), E2("El lugar no tiene permiso", "The venue has no permit"), E2("Fraude del organizador", "Organizer fraud")], cta: E2("Cancelar y devolver", "Cancel and refund"), nota: "persona", hacer: (m) => evtCancelarAdmin(e.id, m) }) });
+    plantillas: [E2("El evento no va a pasar", "The event won’t happen"), E2("El lugar no tiene permiso", "The venue has no permit")], cta: E2("Cancelar y devolver", "Cancel and refund"), nota: "persona", hacer: (m) => evtCancelarAdmin(e.id, m) }) });
   if (A.length) B.push({ type: "acts", items: A });
   return B;
 }
@@ -231,7 +236,7 @@ function cuposAdm(e: EvtAdm, C: CuposFecha | null, fechas: FechaPanel[], puede: 
           `Now ${x.cantidad || "no limit"} · spots saved for this date ${x.vendidos}. 0 = no limit; it can’t go below spots already saved. Capacity is for the whole event; it overrides what the organizer saves, they get a notice with the reason, and it stays in the audit log.`)
           : E2(`Ahora ${x.cantidad} · vendidos ${x.vendidos} · apartados ${x.apartados}. No baja de ${x.vendidos + x.apartados}. Manda sobre lo que guarde el organizador para esta fecha; recibe el aviso con el motivo y queda en la auditoría.`,
             `Now ${x.cantidad} · sold ${x.vendidos} · on hold ${x.apartados}. It can’t go below ${x.vendidos + x.apartados}. It overrides what the organizer saves for this date; they get a notice with the reason, and it stays in the audit log.`),
-        valor: { k: E2("CUPO NUEVO", "NEW CAPACITY"), ini: String(x.cantidad), max: 6 }, plantillas: [E2("El lugar bajó su aforo", "The venue lowered its capacity"), E2("Lo pidió el organizador", "The organizer asked for it"), E2("Sobreventa o error de carga", "Overselling or a data entry error")],
+        valor: { k: E2("CUPO NUEVO", "NEW CAPACITY"), ini: String(x.cantidad), max: 14 }, plantillas: [E2("El lugar bajó su aforo", "The venue lowered its capacity"), E2("Lo pidió el organizador", "The organizer asked for it"), E2("Sobreventa o error de carga", "Overselling or a data entry error")],
         nota: "persona", hacer: (m, _e, v) => evtCupo(C.fecha, x.kind, x.ref, v, m) }) }] : undefined };
   }) });
   const opciones = C.extender, CL = CORTE_L(E2);

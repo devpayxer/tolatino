@@ -16,6 +16,11 @@ Audiencia: equipo. Tema: equipo._
   persona (respondido, resuelto, unido). Un caso que pasa su plazo sube a prioridad **alta** y avisa a quien lo tiene.
 - **Macros** ES/EN con {nombre}: un toque llena la respuesta en el idioma de la persona; tú la revisas y la envías.
 - **Notas internas:** solo el equipo las ve; nunca le llegan a la persona (la pantalla de la persona no las recibe).
+- **Guardia de seguridad:** cuando alguien toca «No me siento seguro» en una visita a domicilio, el aviso suena en el teléfono (push y SMS, también de
+  noche) de quien está de guardia. **Ponerme de guardia** y **Salir de la guardia** están arriba en Soporte. Solo se calla cuando alguien **toma** el caso:
+  si nadie lo toma en 5 minutos (Configuración › Soporte), suena a la siguiente persona, y después a todo el equipo. Sin nadie de guardia, suena a todos
+  desde el principio. Nunca le suena a quien abrió el caso ni a quien es la otra parte de esa visita. Pasarlo a otra
+  área no lo calla si nadie lo toma, y no se une a otro caso ni se liga a otra operación.
 - **El copiloto (El Compa):** «Sugerir respuesta con El Compa» deja un **resumen** del caso y el **siguiente paso** (para ti) y un **borrador** de
   respuesta en el idioma de la persona, en el campo RESPUESTA. **Nada se envía solo:** lo lees, lo cambias si quieres y lo envías tú con
   **Enviar**; sale con tu nombre. El copiloto nunca devuelve dinero, nunca cambia el estado del caso y nunca promete devoluciones, montos, plazos
@@ -81,6 +86,9 @@ Audiencia: equipo. Tema: equipo._
 | Tu rol solo ve Soporte (Finanzas) o no lo ve | No sale el botón; si alguien lo intenta igual, el servidor no da nada. |
 
 ## Preguntas frecuentes
+- **¿Queda registro de que abrí un caso?** Sí: quién y cuándo, al final del caso, en «Quién abrió este caso». También al abrir un caso de cualquier cola.
+- **¿Por qué un mensaje dice «Se borró: traía un dato que no se guarda»?** Traía una tarjeta, un seguro social, un número de inmigración o un código. Ese texto
+  se vació; queda quién lo escribió y cuándo. La persona lo ve como mensaje oculto.
 - **¿Dónde están las ayudas de pedidos y citas que el negocio no respondió?** En Colas › Ayuda con pedidos y citas (el enlace está al pie de
   Abiertos).
 - **¿La persona ve quién le respondió?** Ve tu nombre de pila y «To'Latino».
@@ -116,6 +124,10 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
   when it is the person's turn (answered, resolved, merged). A case that passes its deadline goes up to **high** priority and notifies whoever has it.
 - **Macros** ES/EN with {name}: one tap fills the reply in the person's language; you review it and send it.
 - **Internal notes:** only the team sees them; they never reach the person (the person's screen does not receive them).
+- **Safety duty:** when someone taps "I don't feel safe" during a home visit, the alert goes to the phone (push and SMS, at night too) of whoever is on duty.
+  **Go on duty** and **Go off duty** are at the top of Support. Only **taking** the case stops it: if nobody takes it in 5 minutes (Configuration › Support), it
+  goes to the next person, and then to the whole team. With nobody on duty, it goes to everyone from the start. It never goes to the person who opened the case
+  or to the other party of that visit. Handing it to another area does not stop it if nobody takes it, and it cannot be merged or linked elsewhere.
 - **The copilot (El Compa):** "Suggest a reply with El Compa" leaves a **summary** of the case and the **next step** (for you) and a **draft**
   reply in the person's language, in the REPLY box. **Nothing is sent on its own:** you read it, change it if you want and send it yourself with
   **Send**; it goes out under your name. The copilot never refunds money, never changes the case status and never promises refunds, amounts,
@@ -182,6 +194,9 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
 | Your role only sees Support (Finance) or does not see it | The button does not appear; if someone tries anyway, the server gives nothing. |
 
 ### FAQ
+- **Is there a record that I opened a case?** Yes: who and when, at the end of the case, in “Who opened this case”. Opening a case from any queue is recorded too.
+- **Why does a message say it was deleted because it had data we don't keep?** It had a card, a social security number, an immigration number or a code. That text
+  was emptied; who wrote it and when stays. The person sees it as a hidden message.
 - **Where are the order and booking help requests the business did not answer?** In Queues › Order and booking help (the link is at the bottom
   of Open).
 - **Does the person see who replied?** They see your first name and "To'Latino".

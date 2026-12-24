@@ -8,6 +8,7 @@
 import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FilaViaje, SalidaPanel, ViajePanelV } from "@/lib/viajes";
+import { notaCobros } from "./cobros-permiso";
 import { viajeAbordo, viajeCancelarSalida, viajeChofer, viajeEnvio, viajePasoPriv, viajePrecio, viajeResponder, viajeSalida } from "./acciones-viajes";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
@@ -16,7 +17,7 @@ import { diasTxt } from "@/lib/plazo-txt";
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Bi = { es: string; en: string };
 export type ViajesP = { hoy?: { esperan: FilaViaje[]; salidas: SalidaPanel[]; privados: FilaViaje[]; choferes: { id: string; nombre: string }[] }; det?: ViajePanelV | null };
-import { usd as money } from "@/lib/dinero-comun";
+import { leerDolares, malEscrito, numeroDe, tecleo, usd as money, cajaDinero } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
 const HORAS = Array.from({ length: 18 }, (_, i) => (i + 5) * 60); // = HORAS_PRIV (lib/viajes)
@@ -69,7 +70,9 @@ export function salidaDetalle(c: Ctx, run: string): Sec {
       { l: E2("Va tarde", "Running late"), v: "secondary", icon: "clock", off: c.pending, onClick: () => c.setUi({ [tk]: !ui[tk] }) }] });
     if (ui[tk]) out.push({ type: "chips", k: E2("¿CUÁNTO TARDE?", "HOW LATE?"), help: E2("A CADA PASAJERO LE LLEGA LA NUEVA HORA", "EVERY PASSENGER GETS THE NEW TIME"),
       items: [10, 15, 20, 30, 45, 60].map((m) => ({ l: `${m} min`, v: "filter", onClick: () => c.run(() => viajeSalida(c.d.id, run, "tarde", m), E2("Listo: avisamos la nueva hora.", "Done: we sent the new time."), () => c.setUi({ [tk]: false })) })) });
-    if (mot == null) out.push({ type: "acts", items: [{ l: E2("Cancelar la salida", "Cancel the departure"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
+    const falta = notaCobros(c, r.dinero);
+    if (falta) out.push(falta);
+    else if (mot == null) out.push({ type: "acts", items: [{ l: E2("Cancelar la salida", "Cancel the departure"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
     else {
       out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`A cada pasajero (${n}) le mandamos la devolución de todo su dinero y te decimos si salió. Queda en tu historial. Escribe el motivo: lo ven.`, `We send every passenger (${n}) the refund of all their money and tell you whether it went through. It stays on your record. Write the reason: they see it.`) });
       out.push({ type: "field", k: E2("MOTIVO", "REASON"), val: mot, max: 200, ph: E2("Ej.: la van se dañó", "E.g. the van broke down"), onChange: (v) => c.setUi({ [k]: v.slice(0, 200) }) });
@@ -108,9 +111,9 @@ export function viajeDetalle(c: Ctx): Sec {
   ];
   if (x.st === "pending" && x.k === "cotiza") {
     const kM = `vpm:${x.numero}`, kI = `vpi:${x.numero}`, monto = (ui[kM] as string | undefined) ?? "", inc = (ui[kI] as string | undefined) ?? (x.precio?.inc ?? "");
-    const cents = Math.round(Number(monto.replace(/[^\d.]/g, "")) * 100);
+    const cents = numeroDe(monto, leerDolares);
     if (x.precio) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Mandaste ${money(x.precio.cents)} (versión ${x.precio.v}). Vale 48 h. Si lo cambias, el cliente ve la versión nueva.`, `You sent ${money(x.precio.cents)} (version ${x.precio.v}). Valid for 48 h. If you change it, the client sees the new version.`) });
-    out.push({ type: "field", k: E2("PRECIO CERRADO (DÓLARES)", "FIXED PRICE (DOLLARS)"), val: monto, pre: "$", ph: "650", max: 6, im: "numeric", onChange: (v) => c.setUi({ [kM]: v.replace(/[^\d]/g, "").slice(0, 6) }) });
+    out.push(cajaDinero(E2, { k: E2("PRECIO CERRADO (DÓLARES)", "FIXED PRICE (DOLLARS)"), val: monto, cero: false, enteros: true, ph: "650", onChange: (v) => c.setUi({ [kM]: v }) }));
     out.push({ type: "field", k: E2("QUÉ INCLUYE", "WHAT IT INCLUDES"), val: inc, max: 200, ph: E2("Camión, 3 personas, mantas y peajes", "Truck, 3 people, blankets and tolls"), onChange: (v) => c.setUi({ [kI]: v.slice(0, 200) }) });
     out.push({ type: "acts", items: [
       { l: x.precio ? E2("Mandar precio nuevo", "Send new price") : E2("Mandar el precio cerrado", "Send the fixed price"), v: "primary", icon: "dollar", off: c.pending || !(cents >= 2000) || inc.trim().length < 4, onClick: () => c.run(() => viajePrecio(c.d.id, x.numero, cents, inc), E2("Precio mandado: el cliente tiene 48 h para aceptarlo.", "Price sent: the client has 48 h to accept it."), () => c.setUi({ [kM]: "" })) },

@@ -3,11 +3,12 @@
    está el carro, luego qué pasa en opciones grandes, el vehículo, el destino solo si es remolque, cuántos pueden ir y el precio de salida ANTES de pedir; como
    AAA, los tipos de auxilio (remolque, ponchadura, sin gasolina, paso de corriente, abrir el carro). La línea del 911 va siempre arriba y nunca se suaviza.
    Una urgencia de Auto es ahora (sin «para cuándo» ni «cómo entrar»). Hoy no se cobra nada. Compuesto con el sistema de diseño. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import type { ParaLlamar } from "@/lib/solicitudes";
 import { alcanceEmergencia, llamarDirecto, pedirEmergencia, type AlcanceEm } from "./acciones";
 import { BarraLlamar, LlamaDirecto } from "./LlamaDirecto";
@@ -65,7 +66,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 3) return;
     if (!yo) return entrar();
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("request", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const enviar = async () => {
@@ -94,7 +95,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{E2("SE MANDA A LOS PRO 24/7 QUE LLEGAN A DONDE ESTÁS", "SENT TO THE PRO 24/7 BUSINESSES THAT CAN REACH YOU")}</div></div>
       </div>
       <div className="mx-auto flex max-w-[620px] flex-col gap-3 px-4 pt-4">
-        <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.09] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{es ? linea911.es : linea911.en}</span></div>
+        <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.06] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{es ? linea911.es : linea911.en}</span></div>
         <LugarCarro es={es} dirs={dirs} valor={lugar} onValor={setLugar} onEntrar={yo ? undefined : entrar} error={errLugar ?? undefined} ayuda={{ es: "La ayuda va a donde está tu carro. Elige una dirección tuya o escribe otra.", en: "Help comes to where your car is. Pick one of your addresses or type another." }} />
         <div className={`flex flex-col gap-4 p-4 ${caja}`}>
           <div><div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("¿Qué pasa?", "What is going on?")}</div>
@@ -134,7 +135,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
           <div className={K}>{E2("CÓMO FUNCIONA", "HOW IT WORKS")}</div>
           <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
         </div>
-        {error && <div role="alert" data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} data-pieza="error-envio" className="rounded-[14px] bg-danger/[.06] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <LlamaDirecto L={tope} es={es} />
         <div className="hidden lg:block">{barra}</div>
       </div>

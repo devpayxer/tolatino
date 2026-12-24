@@ -5,7 +5,7 @@
 import { SigueAuto } from "./PasosAuto";
 import type { Sigue } from "@/lib/onb/alta-auto-comun";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import * as UI from "@tolatino/ui";
 import { useRef, useState, type ComponentType } from "react";
 import { probarPromo } from "./acciones";
@@ -49,8 +49,8 @@ function proRows(d: Borrador, es: boolean) {
   return out.slice(0, 6);
 }
 
-export function PasoF1({ d, up, es, desk, dw, pv, fechas, len, toast, promoMal, quitarPromoMal }: {
-  d: Borrador; up: Up; es: boolean; desk: boolean; dw: number; pv: unknown; fechas: { fin: string; aviso: string }; len: number; toast: (t: string) => void; promoMal: boolean; quitarPromoMal: () => void;
+export function PasoF1({ vende, d, up, es, desk, dw, pv, fechas, len, toast, promoMal, quitarPromoMal }: {
+  vende: boolean; d: Borrador; up: Up; es: boolean; desk: boolean; dw: number; pv: unknown; fechas: { fin: string; aviso: string }; len: number; toast: (t: string) => void; promoMal: boolean; quitarPromoMal: () => void;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const cam = useRef<HTMLInputElement>(null), rollo = useRef<HTMLInputElement>(null);
@@ -63,7 +63,7 @@ export function PasoF1({ d, up, es, desk, dw, pv, fechas, len, toast, promoMal, 
   const todas = [d.cover, ...(d.gallery || [])].filter((x): x is string => !!x);
   const subir = async (files: FileList | null) => {
     if (!files?.length) return;
-    const lista = Array.from(files).slice(0, Math.max(0, 13 - todas.length));
+    const lista = juntas("business", Array.from(files).slice(0, Math.max(0, 13 - todas.length)));
     setSubiendo(lista.length);
     for (const f of lista) {
       // AJ · Por subirFoto (lib/subir-foto.ts): una foto «en revisión» o «rechazada» se ve como lo que es en la hoja de app/AvisoFoto.tsx.
@@ -106,12 +106,12 @@ export function PasoF1({ d, up, es, desk, dw, pv, fechas, len, toast, promoMal, 
       ) : null}
       {!desk || dw < 960 ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 4 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}><span style={K}>{E2("ASÍ TE VEN LOS VECINOS", "HOW NEIGHBORS SEE YOU")}</span><Chip variant="pro">PRO</Chip></div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}><span style={K}>{E2("ASÍ TE VEN LOS VECINOS", "HOW NEIGHBORS SEE YOU")}</span>{vende ? <Chip variant="pro">PRO</Chip> : null}</div>
           <div className="ohs" style={{ maxHeight: full ? "none" : 460, overflowY: "auto", borderRadius: 22, border: "1px solid rgba(11,14,18,.1)", background: "var(--tl-white)" }}><BusinessPreview pv={pv} mode="page" view="pro" lang={es ? "es" : "en"} /></div>
           <span role="button" onClick={() => setFull(!full)} {...tec(() => setFull(!full))} style={{ alignSelf: "center", font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>{full ? E2("Ver menos", "Show less") : E2("Ver tu página completa", "See your whole page")}</span>
         </div>
       ) : null}
-      <div style={{ display: "flex", flexDirection: "column", marginTop: 4 }}>
+      {vende ? <div style={{ display: "flex", flexDirection: "column", marginTop: 4 }}>
         <span style={{ ...K, marginBottom: 4 }}>{E2("CON PRO, TU PÁGINA TIENE", "WITH PRO, YOUR PAGE HAS")}</span>
         {proRows(d, es).map((x) => (
           <div key={x.t} style={{ display: "flex", alignItems: "center", gap: 11, padding: "9px 0", borderBottom: "1px solid rgba(11,14,18,.07)" }}>
@@ -120,7 +120,7 @@ export function PasoF1({ d, up, es, desk, dw, pv, fechas, len, toast, promoMal, 
             <span style={{ flex: "none", maxWidth: "40%", font: "700 9px/1.4 'JetBrains Mono',monospace", letterSpacing: ".08em", color: "rgba(11,14,18,.6)", textAlign: "right" }}>{x.f}</span>
           </div>
         ))}
-      </div>
+      </div> : null}
       <div style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(0,229,196,.12)", font: "600 12.5px/1.5 Manrope,sans-serif", color: "var(--tl-open-text)" }}>{E2(`Hoy no se cobra nada. El ${fechas.aviso} te avisamos; si no sigues, el ${fechas.fin} tu página pasa a Free y no se borra nada.`, `Nothing is charged today. On ${fechas.aviso} we remind you; if you don’t continue, on ${fechas.fin} your page moves to Free and nothing is deleted.`)}</div>
       {!abierto && !d.promoOk ? <span role="button" onClick={() => setPromo({ ...promo, open: true })} {...tec(() => setPromo({ ...promo, open: true }))} style={{ alignSelf: "flex-start", font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>{E2("¿Tienes un código de promotor?", "Have a promoter code?")}</span> : null}
       {abierto ? (
@@ -134,7 +134,7 @@ export function PasoF1({ d, up, es, desk, dw, pv, fechas, len, toast, promoMal, 
       ) : null}
       {d.promoOk ? (
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 13px", borderRadius: 14, background: "rgba(255,176,32,.14)" }}>
-          <Icon name="star" size={16} color="var(--tl-pro-ink)" /><span style={{ flex: 1, minWidth: 0, font: "700 13px/1.4 Manrope,sans-serif" }}>{E2(`Con ${d.promo} tienes ${len} días de Pro gratis.`, `With ${d.promo} you get ${len} days of Pro free.`)}</span>
+          <Icon name="star" size={16} color="var(--tl-pro-ink)" /><span style={{ flex: 1, minWidth: 0, font: "700 13px/1.4 Manrope,sans-serif" }}>{vende ? E2(`Con ${d.promo} tienes ${len} días de Pro gratis.`, `With ${d.promo} you get ${len} days of Pro free.`) : E2(`Código ${d.promo} aplicado.`, `Code ${d.promo} applied.`)}</span>
           <span role="button" onClick={() => up({ promo: "", promoOk: false, promoDias: 0 })} {...tec(() => up({ promo: "", promoOk: false, promoDias: 0 }))} style={{ flex: "none", font: "700 12.5px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>{E2("Quitar", "Remove")}</span>
         </div>
       ) : null}
@@ -178,7 +178,7 @@ export function PasoH1({ p, d, es, pv, toast }: { p: Publicado; d: Borrador; es:
   };
   return (
     <div data-screen-label="ONB-NEG-H1 · publicada" style={{ display: "flex", flexDirection: "column", gap: 14, animation: "oFade .2s ease-out" }}>
-      <div style={{ display: "grid" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={es ? "es" : "en"} onOpen={ver} /></div>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={es ? "es" : "en"} onOpen={ver} /></div>
       <div style={{ display: "flex", gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0, display: "flex" }}><Button variant="secondary" size="md" icon="store" block onClick={ver}>{E2("Ver como cliente", "View as client")}</Button></div>
         <div style={{ flex: 1, minWidth: 0, display: "flex" }}><Button variant="secondary" size="md" icon="share" block onClick={() => void compartir()}>{E2("Compartir", "Share")}</Button></div>

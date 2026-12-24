@@ -34,7 +34,7 @@ import { ponerAcceso } from "../acceso-db";
    30 nov (0264) · Una persona, una vez: nada la cuenta dos veces. Al cerrar la cuenta, la base (users_fusionada_una_vez → persona_una_vez) termina los
    seguimientos dobles o entre sus cuentas (un estado: follows.ended_at), deja contando un solo voto suyo a lo de un tercero y un solo «útil», devuelve la
    primera recomendación que abrió un voto de la misma persona, y recalcula las cifras de cada cuenta suya. La app lee follows con «ended_at is null». */
-export type ResFusion = { ok: true; tablas: Record<string, number>; quedan: Record<string, number>; bloqueos: number; votos: number; puntos: number; utiles: number; coi: number;
+export type ResFusion = { ok: true; avisos: Array<import("../negocio-cambios").Aviso>; tablas: Record<string, number>; quedan: Record<string, number>; bloqueos: number; votos: number; puntos: number; utiles: number; coi: number;
   votosVuelta: number; puntosVuelta: number; utilesVuelta: number } | { ok: false; msg: string };
 
 /* 29 nov · Lo que la fila tiene con la cuenta que QUEDA (LAUNCH 9b «La fusión de dos cuentas que se relacionaban entre sí deja filas que la app no
@@ -100,6 +100,10 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "vehicle_odometer.user_id": { columnas: { vehicle_id: SUYO, operation_id: SUYO } },
   "vehicle_services.user_id": { columnas: { vehicle_id: SUYO } },
   "vehicle_reminders.user_id": { columnas: { vehicle_id: SUYO, operation_id: SUYO, source_line_id: NADIE } },
+  // 23 dic (Hogar H-7, 0840) · Los equipos, los apuntes y los recordatorios van con su casa.
+  "home_equipment.user_id": { columnas: { home_id: SUYO, kind: NADIE } },
+  "home_services.user_id": { columnas: { home_id: SUYO, equipment_id: SUYO } },
+  "home_reminders.user_id": { columnas: { home_id: SUYO, equipment_id: SUYO } },
   // D-4 (0508) · Los retiros que ya vio el vehículo van con su vehículo (la llave es vehículo y campaña: la fusión no repite el aviso, cambio 9).
   "vehicle_recall_seen.user_id": { columnas: { vehicle_id: SUYO } },
   "operations.user_id": { columnas: { business_id: NEGOCIO_PASA, member_id: NEGOCIO_PASA, driver_id: EQUIPO, coupon_post_id: NEGOCIO_PASA, margin_rule_id: NADIE,
@@ -107,11 +111,14 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
     alcohol_rule_id: NADIE, alcohol_license_id: NADIE, alcohol_attestation_id: SUYO,
     // 21 dic (mandato D, 0503) · El vehículo de la cita es de la misma persona: se mueven juntos (user_vehicles también es «mover»).
     vehicle_id: SUYO } },
+  // C-6 (0855) · La petición de alergia es de su pedido, que también se mueve; la contestó alguien del negocio (o quien pidió, si aprobó un ajuste: su cuenta de entonces queda en el registro).
+  "operation_allergies.user_id": { columnas: { operation_id: SUYO, answered_by: EQUIPO } },
   "payments.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, renewed_from: SUYO } },
   "rentals.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, damage_photo: NADIE, license_checked_by: EQUIPO } },
   "plan_subscriptions.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, home_id: SUYO } },
   "service_requests.user_id": { columnas: { vehicle_id: SUYO, home_id: SUYO, accepted_business_id: NEGOCIO_PASA, operation_id: SUYO, category_id: NADIE, subcategory_id: NADIE } },
   "waitlist_entries.user_id": { columnas: { business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, group_id: NEGOCIO_PASA, band_id: NEGOCIO_PASA, operation_id: SUYO, offered_by: EQUIPO } },
+  "puesto_apartados.user_id": { columnas: { business_id: NEGOCIO_PASA, puesto_id: { pasa: "apartar no cobra nada: si el puesto lo lleva la cuenta que queda, ve lo apartado por los dos lados y lo cancela" } } },
   "help_requests.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, reply_by: EQUIPO, resolved_by: EQUIPO, replacement_op_id: SUYO, warranty_op_id: SUYO } },
   "job_applications.user_id": { columnas: { job_id: NEGOCIO_PASA, business_id: NEGOCIO_PASA } },
   "reviews.user_id": {
@@ -187,9 +194,20 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   await ponerAcceso(c, { sistema: "fusion" });
   if (o.pidio === o.aprobo) return { ok: false, msg: "Lo pidió esa misma persona: lo aprueba otra persona del equipo." };
   if (o.desde === o.hacia) return { ok: false, msg: "Es la misma cuenta." };
+  // 23 dic (plan cta2) · Los traspasos vivos de un negocio en los que está cualquiera de las dos (quien lo da, quien lo aceptó, o el teléfono de la que se va, que ya no podrá
+  // aceptarlo): sus candados, antes que los de las cuentas. Se cierran abajo, cuando ya se sabe que la fusión sigue.
+  const { cerrarTraspaso, tomarTraspasos } = await import("../negocio-cambios");
+  const telD = (await c.query<{ t: string | null }>(`select phone as t from users where id = $1::uuid`, [o.desde])).rows[0]?.t ?? null;
+  const TV = (await c.query<{ id: string; negocio: string; suyo: boolean }>(
+    `select t.id::text, t.business_id as negocio, (t.from_user = any($1::uuid[]) or t.to_user = any($1::uuid[])) as suyo from negocio_traspasos t
+      where t.status in ('offered', 'accepted') and (t.from_user = any($1::uuid[]) or t.to_user = any($1::uuid[]) or (t.status = 'offered' and t.to_phone_hash = $2)) order by t.id`,
+    [[o.desde, o.hacia], telD ? (await import("../cifrado")).huella(telD) : null])).rows;
+  if (TV.length) await tomarTraspasos(c, TV.map((x) => x.negocio));
   // 29 nov · «sancion»: una sanción activa, con el criterio que ya usa la app: el estado de la cuenta (cuenta_estado, como Usuarios 360° y
   // efectoSancion de la Comunidad: silenciada, suspendida o baneada y sin vencer) o una sanción viva de la Comunidad que quita algo (sanctions sin
   // levantar ni vencer, como apelaciones.ts: mute7, nopub, susp14, ban; la advertencia no quita nada).
+  // 24 dic · El mismo orden de candados que decidirReincide (el caso y después la cuenta): decidir su reincidencia a la vez que se juntan no se traba.
+  await c.query(`select id from queue_items where queue = 'dmca' and subject_kind = 'user' and subject_id = any ($1::text[]) and status = 'open' order by id for update`, [[o.desde, o.hacia]]);
   const U = (await c.query<{ id: string; status: string; borrar: boolean; staff: boolean; sancion: boolean }>(
     `select u.id::text, u.status, u.delete_at is not null as borrar, exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active') as staff,
             (cuenta_estado(u.status, u.status_until) in ('muted', 'suspended', 'banned')
@@ -219,6 +237,11 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
                      (select b.name from business_members m join businesses b on b.id = m.business_id where m.user_id = $1::uuid and m.status = 'active' and b.status <> 'merged' order by b.id limit 1)) as n`,
     [o.desde])).rows[0]?.n;
   if (neg) return { ok: false, msg: `La cuenta que se va es dueña o del equipo de «${neg}»: transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar.` };
+  const avisos: Array<import("../negocio-cambios").Aviso> = [];
+  for (const t of TV) {
+    const x = await cerrarTraspaso(c, { id: t.id, estado: t.suyo ? "canceled" : "expired", actor: { kind: "staff", id: o.aprobo }, razon: t.suyo ? "cuenta_fusionada" : "vencio" });
+    if (x && t.suyo) for (const u of [x.de, x.a]) if (u) avisos.push({ uid: u === o.desde ? o.hacia : u, tpl: "traspaso_cerrado", vars: { negocio: x.nombre }, href: "/soporte", ref: ["business", x.negocio] });
+  }
   const tablas: Record<string, number> = {}, quedan: Record<string, number> = {};
   // 29 nov · Seguridad: los bloqueos y silencios vivos de la cuenta que se va —los que hizo y los que otras personas le hicieron— pasan también a la que
   // queda (es la misma persona), salvo el que haya entre las dos. Antes de mover: el disparador del bloqueo (user_blocks_despues, 0099) quita los
@@ -310,6 +333,7 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // mismo (follows.ended_at, un estado), el voto doble a lo de un tercero (cuenta el de la que queda; los puntos del otro se devuelven), el «útil» doble, y la
   // primera recomendación que abrió un voto de la persona; y recalcula las cifras de la Comunidad de cada cuenta de la persona.
   await c.query(`update users set status = 'merged', merged_into = $2::uuid, phone = null, status_reason = 'Fusionada con otra cuenta' where id = $1::uuid`, [o.desde, o.hacia]);
+  await (await import("../derechos")).alFusionarCuentas(c, o.desde, o.hacia); // 24 dic · su caso por avisos de derechos de autor pasa a la que queda
   // 29 nov (0244) · Ya fusionada: el «útil» de la que se va a reseñas de la que queda deja de contar (reviews_utiles no cuenta las marcas de las
   // fusionadas en la autora, igual que marcarUtil). 29 nov (0246) · Y al revés: el «útil» de la que queda a reseñas de la que se va que se quedaron en la
   // fusionada (por esa marca no se movieron: «No puedes marcar tu propia reseña») deja de contar: reviews_utiles no cuenta las marcas de la cuenta en que
@@ -327,5 +351,5 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   const utilesVuelta = (await c.query(UTIL, [P.todo, P.va])).rowCount ?? 0;
   await c.query(`insert into account_merges (from_user_id, to_user_id, requested_by, approved_by, change_id, reason, tables, stayed) values ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::text, $7::jsonb, $8::jsonb)`,
     [o.desde, o.hacia, o.pidio, o.aprobo, o.cambio, o.motivo.slice(0, 500), JSON.stringify(tablas), JSON.stringify(quedan)]);
-  return { ok: true, tablas, quedan, bloqueos, votos: vt.n, puntos: vt.p, utiles, coi: coi.length, votosVuelta: vv.n, puntosVuelta: vv.p, utilesVuelta };
+  return { ok: true, avisos, tablas, quedan, bloqueos, votos: vt.n, puntos: vt.p, utiles, coi: coi.length, votosVuelta: vv.n, puntosVuelta: vv.p, utilesVuelta };
 }

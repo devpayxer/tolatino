@@ -1,6 +1,7 @@
 "use client";
 /* To'Latino Puerta · CHK-ONB (apps-delivery-checkin.md §2.2, sin «portero sin cuenta»: §6 #11) y aceptar la invitación (hueco #2, el patrón
    del Repartidor). Arriba oscuro (la app de la puerta); abajo la hoja con los bloques del sistema. */
+import { avisoPanel } from "@/app/_aviso/avisoPanel";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -15,7 +16,7 @@ import { limpiarSesiones, registrarSW } from "./sin-conexion/usePuertaLocal";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type Bi = { es: string; en: string };
-export function Inicio({ es, nombre, tel, puertas, abiertas, equipos, ventanaH }: { es: boolean; nombre: string; tel: string; puertas: PuertaAsignada[]; abiertas: SesionAbierta[]; equipos: { id: string; negocio: string }[]; ventanaH: number }) {
+export function Inicio({ es, nombre, tel, puertas, abiertas, equipos, ventanaH }: { es: boolean; nombre: string; tel: string; puertas: PuertaAsignada[]; abiertas: SesionAbierta[]; equipos: { id: string; negocio: string; cambio: boolean }[]; ventanaH: number }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), bi = (x: Bi) => (es ? x.es : x.en || x.es);
   const router = useRouter(), [pend, start] = useTransition();
   const [cod, setCod] = useState(""), [sel, setSel] = useState<PuertaAsignada | null>(null), [pn, setPn] = useState(""), [err, setErr] = useState(""), [toast, setToast] = useState("");
@@ -32,7 +33,7 @@ export function Inicio({ es, nombre, tel, puertas, abiertas, equipos, ventanaH }
     ok(r);
   });
   const B: Bloque[] = [];
-  if (err) B.push({ type: "note", tone: "danger", icon: "warning", t: err });
+  if (err) B.push(avisoPanel(err));
   if (toast) B.push({ type: "note", tone: "ok", icon: "check", t: toast });
   if (sel) {
     // Elegir el nombre de la puerta y abrir.
@@ -58,7 +59,7 @@ export function Inicio({ es, nombre, tel, puertas, abiertas, equipos, ventanaH }
     B.push({ type: "acts", items: [{ l: pend ? E2("Entrando…", "Joining…") : E2("Entrar al equipo de la puerta", "Join the door team"), v: "primary", icon: "check", off: pend || cod.length !== 6,
       onClick: () => run(() => puertaAceptar(cod), (r) => { setCod(""); setToast(E2(`Listo: ya eres portero de ${String(r.negocio ?? "")}.`, `Done: you are door staff for ${String(r.negocio ?? "")}.`)); refrescar(router); void avisos.ofrecer(); }) }] });
     B.push({ type: "note", tone: "ink", icon: "shield", t: E2(`Entraste con ${tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3")}. El código solo sirve con el teléfono que te invitó el negocio.`, `Signed in as ${tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3")}. The code only works with the phone the business invited.`) });
-    if (equipos.length) B.push({ type: "rows", k: E2("TUS EQUIPOS DE PUERTA", "YOUR DOOR TEAMS"), items: equipos.map((e): Fila => ({ key: e.id, icon: "store", t: e.negocio, chev: false, compact: true,
+    if (equipos.length) B.push({ type: "rows", k: E2("TUS EQUIPOS DE PUERTA", "YOUR DOOR TEAMS"), items: equipos.map((e): Fila => ({ key: e.id, icon: "store", t: e.negocio, s: e.cambio ? E2("Cambió de dueño: el nuevo decide si sigues.", "New owner: they decide if you continue.") : undefined, chev: false, compact: true,
       acts: [{ l: E2("Salir", "Leave"), v: "secondary", onClick: () => { if (window.confirm(E2(`¿Salir de la puerta de ${e.negocio}?`, `Leave ${e.negocio}’s door team?`))) run(() => puertaSalirEquipo(e.id), () => refrescar(router)); } }] })) });
   }
   B.push({ type: "rows", k: E2("AYUDA", "HELP"), items: [{ key: "ayuda", icon: "help", t: E2("Cómo funciona la puerta", "How the door works"), s: E2("Escanear, sin señal y qué hacer en cada caso.", "Scanning, offline and what to do in each case."), chev: true, onClick: () => router.push("/ayuda?t=puerta") },

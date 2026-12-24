@@ -66,6 +66,15 @@ begin
       if b.category_id = 'NEG-AUTO' then quita := quita || 'sameday'::text; end if;
       if t.cut is not null then pone := pone || 'sameday'::text; end if;
     end if;
+    if b.category_id = 'NEG-HOGAR' then
+      -- Hogar H-3 (0832): nadie se los pone a mano. 'lic' = licencia o registro VERIFICADO por el equipo (lo declarado no cuenta); 'seguro' = declarado y sin vencer; 'garantia' = escrita.
+      quita := quita || array['lic', 'seguro', 'garantia'];
+      if exists (select 1 from trust_class_subs s join trust_classes k on k.key = s.class and k.tipo in ('licencia', 'registro')
+                  where s.subcategory_id = any (b.subcategory_ids) and permiso_vigente(b.id, k.key)) then pone := pone || 'lic'::text; end if;
+      if exists (select 1 from negocios_que_declaran(array[b.id], 'seguro_responsabilidad')) then pone := pone || 'seguro'::text; end if;
+      if exists (select 1 from work_warranties w where w.business_id = b.id and w.status = 'on' and w.months > 0 and (w.subcategory_id is null or w.subcategory_id = any (b.subcategory_ids)))
+        then pone := pone || 'garantia'::text; end if;
+    end if;
   end if;
   -- Lo que queda, en su orden (sin cambios de más), y lo que falta al final.
   fv := array(select x from unnest(coalesce(b.filter_values, '{}'::text[])) with ordinality u(x, i) where not (x = any(quita)) or x = any(pone) order by i);

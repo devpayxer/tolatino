@@ -8,7 +8,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import type { Usuario360 } from "@/lib/admin-usuarios";
 import type { Comunidad360 } from "@/lib/admin-vecinos";
 import type { Cifras360, Dinero360 } from "@/lib/admin-usuarios";
@@ -27,15 +27,18 @@ import { EST_USR, haceUsr } from "./Usuarios";
 import { U360Alcohol } from "./U360Alcohol";
 import type { AlcPersona } from "@/lib/admin-alcohol";
 import type { Vehiculo360 } from "@/lib/vehiculos";
+import type { Casa360 } from "@/lib/mi-casa";
+import { metaCasa } from "@/lib/casa-comun";
 import { MARCAS } from "@/lib/catalogo-auto-comun";
 import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import { useE2 } from "./idioma-admin";
 import { SoporteDe360, type CasoSop } from "./SoporteDe360";
 import type { CompaUsuario } from "@/lib/compa/admin-compa";
 import { useAhora } from "@/lib/ahora";
-import { bajarPorPost } from "@/lib/bajar-post";
+import { alBajarSinSenal, bajarPorPost } from "@/lib/bajar-post";
 
 import { tec } from "@/lib/tec";
+import { fechaCasa } from "@/lib/zona";
 
 type EF = (es: string, en: string) => string;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -74,11 +77,11 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "usuario.fusionar": E2("fusionó la cuenta de", "merged the account of")
 });
 const CAMBIO_K: Record<string, string> = { phone: "Teléfono", city: "Ciudad", email: "Correo", name: "Nombre" };
-const fechaL = (iso: string | null, en = false) => (iso ? new Date(iso).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric" }) : "—");
+const fechaL = (iso: string | null, en = false) => (iso ? fechaCasa(iso, !en, { day: "numeric", month: "short", year: "numeric" }) : "—");
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
 const OK = "var(--tl-open-text)", WARN = "var(--tl-pro-ink)", BAD = "var(--tl-danger)";
 
-export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, topeMonedas = 500, act = null, sop, cpa, pri = null, cif = null, din, alc, alcPuede = false, veh = [] }: { veh?: Vehiculo360[]; alc?: AlcPersona | null; alcPuede?: boolean; sop?: CasoSop[]; cpa?: CompaUsuario | null; u: Usuario360; tab: string; sub?: string; com?: Comunidad360 | null; pts?: Puntos360 | null; mon?: Monedas360 | null; topeAjuste?: number; topeMonedas?: number; act?: Actividad360 | null; pri?: Privacidad360 | null;
+export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, topeMonedas = 500, act = null, sop, cpa, pri = null, cif = null, din, alc, alcPuede = false, veh = [], casas = [] }: { veh?: Vehiculo360[]; casas?: Casa360[]; alc?: AlcPersona | null; alcPuede?: boolean; sop?: CasoSop[]; cpa?: CompaUsuario | null; u: Usuario360; tab: string; sub?: string; com?: Comunidad360 | null; pts?: Puntos360 | null; mon?: Monedas360 | null; topeAjuste?: number; topeMonedas?: number; act?: Actividad360 | null; pri?: Privacidad360 | null;
   cif?: Cifras360 | null; din?: Dinero360 | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024;
@@ -86,6 +89,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
   const PA = PUSH_APP(E2), PP = PUSH_PROV(E2), LP = LLAVE_POR(E2), PM = PUSH_MOTIVO(E2), VB = { ...VERBO_ALC(E2), ...VERBO(E2) }, EU = EST_USR(E2), PLU = PLANTILLAS_USR(E2);
   const subS = (k: Sancion) => (en ? (SANCIONES[k].dias ? `${SANCIONES[k].dias} days · lifts on its own` : k === "ban" ? "Permanent · confirmed by an Admin" : "Until a person lifts it") : subSancion(k));
   const [toast, setToast] = useToast();
+  useEffect(() => alBajarSinSenal(() => setToast(E2("Sin señal. Si el archivo no se guardó, revisa tu internet y vuelve a tocar Bajar.", "No signal. If the file did not save, check your internet and tap Download again."))));
   const [conf, setConf] = useState<Confirmar | null>(null);
   const [pend] = useTransition();
   const [comoVista, setComoVista] = useState<{ k: string; n: number; filas: Record<string, unknown>[] }[] | null>(null);
@@ -204,6 +208,8 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
           titulo: E2(`Cambiar la ciudad de ${corto}`, `Change ${corto}’s city`), sub: E2("Se salta la regla de 30 días. Si la ciudad aún no abre, queda en su lista de espera.", "It skips the 30-day rule. If the city isn’t open yet, they go on its waitlist."),
           elegir: { label: E2("CIUDAD NUEVA", "NEW CITY"), items: u.ciudades.filter((c) => c.id !== u.city_id).map((c) => ({ k: c.id, l: `${c.name}${c.status !== "on" ? E2(" · lista de espera", " · waitlist") : ""}` })) },
           nota: "interna", hacer: (m, e) => cambiarCiudadUsuario(u.id, e ?? "", m) }) }] }]} /> : null}
+        {/* S-55 · Quién del equipo abrió esta ficha (staff_reads): la misma pieza que «QUIÉN LA LEYÓ» de El Compa. */}
+        <PanelBloques bloques={[{ type: "rows", k: E2("QUIÉN ABRIÓ ESTA FICHA", "WHO OPENED THIS PROFILE"), items: u.lecturas.map((r, i) => ({ key: `lec${i}`, icon: "users", t: r.quien ?? E2("Alguien del equipo", "Someone on the team"), s: haceUsr(r.at, ahora, en), chev: false, compact: true })) }]} />
       </>);
   } else if (tab === "confianza") {
     const REP: Record<string, string> = { no_es: E2("No es de este negocio", "Not from this business"), inapropiado: E2("Contenido inapropiado", "Inappropriate content"), datos: E2("Muestra datos personales", "Shows personal data"), spam: E2("Es publicidad o spam", "Ad or spam"), otro: E2("Otro motivo", "Other reason") };
@@ -263,7 +269,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
               { k: E2("REGLA", "RULE"), v: E2(`Máximo ${pts.tope} puntos al día`, `Up to ${pts.tope} points a day`) }, { k: E2("PISO DEL RANGO", "RANK FLOOR"), v: `${pts.piso} · ${E2("el rango no baja solo", "rank doesn’t drop on its own")}` }] },
             ...(P.editar && !intocable && !borrada ? [{ type: "acts" as const, items: [
               { l: E2("Ajustar puntos", "Adjust points"), v: "secondary", icon: "star", onClick: () => setConf({ titulo: `${E2("Puntos", "Points")} · ${corto}`, sub: E2(`Ahora: ${pts.total.toLocaleString("en-US")}. Tu rol ajusta hasta ${topeAjuste.toLocaleString("en-US")} de una vez. La persona ve el ajuste y el motivo. Queda en la auditoría.`, `Now: ${pts.total.toLocaleString("en-US")}. Your role adjusts up to ${topeAjuste.toLocaleString("en-US")} at once. The person sees the adjustment and the reason. It stays in the audit log.`),
-                elegir: { label: E2("TIPO", "TYPE"), items: [{ k: "c", l: E2("Sumar", "Add") }, { k: "d", l: E2("Restar", "Subtract") }] }, valor: { k: E2("CANTIDAD", "AMOUNT"), ini: "", max: 4 }, cta: E2("Aplicar", "Apply"),
+                elegir: { label: E2("TIPO", "TYPE"), items: [{ k: "c", l: E2("Sumar", "Add") }, { k: "d", l: E2("Restar", "Subtract") }] }, valor: { k: E2("CANTIDAD", "AMOUNT"), ini: "", max: 14 }, cta: E2("Aplicar", "Apply"),
                 plantillas: [E2("Puntos de un voto de cuentas del mismo dispositivo", "Points from a vote by accounts on the same device"), E2("Error del sistema", "System error"), E2("Devolver lo que se restó por error", "Return what was subtracted by mistake")], nota: "persona", hacer: (m, e, v) => usrAjustarPuntos(u.id, e, v, m) }) },
               ...(P.admin ? [{ l: E2("Cambiar rango", "Change rank"), v: "secondary", icon: "shield", onClick: () => setConf({ titulo: `${E2("Rango", "Rank")} · ${corto}`, sub: E2("Coronel (9) lo da el equipo a quien modera con buen criterio. Bajarlo solo por fraude. General del Barrio sale del cierre de la Tabla. La persona ve el motivo.", "The team gives Coronel (9) to those who moderate with good judgment. Lower it only for fraud. General del Barrio comes from the Leaderboard close. The person sees the reason."),
                 elegir: { label: E2("RANGO", "RANK"), items: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ k: String(n), l: String(n) })) }, cta: E2("Cambiar", "Change"), peligro: true,
@@ -280,7 +286,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
             { type: "kv", cols: desk ? 3 : 2, items: [{ k: E2("SALDO", "BALANCE"), v: `${mon.saldo.toLocaleString("en-US")} ${E2("monedas", "coins")}` }, { k: E2("CÓDIGOS VIVOS", "LIVE CODES"), v: String(mon.codigos) }, { k: E2("VALOR", "VALUE"), v: E2("Sin valor en dinero · no se compran ni se cambian", "No cash value · can’t be bought or exchanged") }] },
             ...(P.editar && !intocable && !borrada ? [{ type: "acts" as const, items: [
               { l: E2("Ajustar monedas", "Adjust coins"), v: "secondary", icon: "ticket", onClick: () => setConf({ titulo: `${E2("Monedas", "Coins")} · ${corto}`, sub: E2(`Ahora: ${mon.saldo.toLocaleString("en-US")}. Tu rol ajusta hasta ${topeMonedas.toLocaleString("en-US")} de una vez; nunca por debajo de 0. La persona ve el ajuste y el motivo. Queda en la auditoría.`, `Now: ${mon.saldo.toLocaleString("en-US")}. Your role adjusts up to ${topeMonedas.toLocaleString("en-US")} at once; never below 0. The person sees the adjustment and the reason. It stays in the audit log.`),
-                elegir: { label: E2("TIPO", "TYPE"), items: [{ k: "c", l: E2("Sumar", "Add") }, { k: "d", l: E2("Restar", "Subtract") }] }, valor: { k: E2("CANTIDAD", "AMOUNT"), ini: "", max: 4 }, cta: E2("Aplicar", "Apply"),
+                elegir: { label: E2("TIPO", "TYPE"), items: [{ k: "c", l: E2("Sumar", "Add") }, { k: "d", l: E2("Restar", "Subtract") }] }, valor: { k: E2("CANTIDAD", "AMOUNT"), ini: "", max: 14 }, cta: E2("Aplicar", "Apply"),
                 plantillas: [E2("Error del sistema", "System error"), E2("Devolver un canje que el negocio no respetó", "Return a redemption the business didn’t honor"), E2("Monedas por una cuenta duplicada", "Coins from a duplicate account")], nota: "persona", hacer: (m, e, v) => usrAjustarMonedas(u.id, e, v, m) }) },
             ] }] : []),
             { type: "group", k: E2("MONEDAS · MOVIMIENTOS", "COINS · ACTIVITY") },
@@ -349,7 +355,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
         : { type: "note", tone: "info", icon: "card", t: E2("Todavía no ha guardado una tarjeta.", "Hasn’t saved a card yet.") } as Bloque,
       { type: "note", tone: "info", icon: "lock", t: E2("El número completo lo guarda Stripe; aquí solo se ven los últimos 4.", "Stripe keeps the full number; only the last 4 show here.") },
       din.cobros.length ? { type: "rows", k: `${E2("ÚLTIMOS COBROS", "LATEST CHARGES")} · ${din.n}`, items: din.cobros.map((c) => ({ key: c.id, icon: "dollar", t: `${c.negocio}${c.num ? ` · ${c.num}` : ""}`,
-        s: `${new Date(c.at).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric" })}${c.last4 ? ` · •••• ${c.last4}` : ""}${c.devuelto ? ` · ${E2("devuelto", "refunded")} ${usd(c.devuelto)}` : ""}`,
+        s: `${fechaCasa(c.at, !en, { day: "numeric", month: "short", year: "numeric" })}${c.last4 ? ` · •••• ${c.last4}` : ""}${c.devuelto ? ` · ${E2("devuelto", "refunded")} ${usd(c.devuelto)}` : ""}`,
         r: usd(c.cents), tag: PST[c.status]?.[0] ?? c.status, tone: PST[c.status]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/negocios/${c.biz}?tab=din`) })) } as Bloque
         : { type: "note", tone: "info", icon: "dollar", t: E2("Sin cobros con tarjeta.", "No card charges.") } as Bloque,
     ]} />;
@@ -485,6 +491,13 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
           <A.AdminList rows={veh.map((x) => ({ icon: "car", title: `${x.year} ${MARCAS.find((m) => m[0] === x.make && m[0] !== "otra")?.[1] ?? ""} ${x.model}`.replace(/\s+/g, " "),
             sub: [x.mileage != null ? `${x.mileage.toLocaleString("en-US")} mi` : E2("Sin millaje", "No mileage"), x.placa4 ? `${E2("PLACA", "PLATE")} ••${x.placa4}` : "", x.vin4 ? `VIN ••${x.vin4}` : ""].filter(Boolean).join(" · "),
             tag: x.quitado ? E2("QUITADO", "REMOVED") : x.def ? E2("PRINCIPAL", "MAIN") : undefined, tone: x.quitado ? "neutral" : "signal" }))} />
+        </> : null}
+        {/* 23 dic (Hogar H-7) · Sus casas: sin la calle ni lo que anotó. */}
+        {casas.length ? <>
+          <PanelBloques bloques={[{ type: "group", k: E2("SUS CASAS", "THEIR HOMES") }]} />
+          <A.AdminList rows={casas.map((x) => ({ icon: "home", title: x.zip ? `ZIP ${x.zip}` : E2("Sin dirección", "No address"),
+            sub: [metaCasa(x, !en), E2(`${x.equipos} ${x.equipos === 1 ? "equipo" : "equipos"}`, `${x.equipos} ${x.equipos === 1 ? "item" : "items"}`), E2(`${x.recs} ${x.recs === 1 ? "recordatorio" : "recordatorios"}`, `${x.recs} ${x.recs === 1 ? "reminder" : "reminders"}`)].join(" · "),
+            tag: x.quitada ? E2("QUITADA", "REMOVED") : x.def ? E2("PRINCIPAL", "MAIN") : undefined, tone: x.quitada ? "neutral" : "signal" }))} />
         </> : null}
         {acts.length ? <PanelBloques bloques={[{ type: "group", k: E2("ACCIONES", "ACTIONS") }, { type: "acts", items: acts.map((a) => ({ ...a, off: pend })) }]} /> : null}
         {/* 30 nov (0258) · La de su propia persona sale arriba, en cada pestaña (avisos). */}

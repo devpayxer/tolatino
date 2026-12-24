@@ -2,6 +2,7 @@
 /* APP-NEG-HOGAR-PLAN (diseño neg-hogar-plan.js › planForm): tu casa, el día fijo (el mismo cada mes), la primera visita
    (3 opciones, franja de 2 h), qué quieres que revisen, cómo entrar, la tarjeta del plan y cómo funciona. Hoy no se cobra
    nada; el primer cobro es el día de la primera visita. Compuesto con el sistema de diseño. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
@@ -116,14 +117,14 @@ export function Plan({ op, svcId, o, es, yo, pago }: { op: OficiosPublico; svcId
           <div className={K}>{E2("CÓMO FUNCIONA", "HOW IT WORKS")}</div>
           <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
         </div>
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div className="hidden lg:block">{barra}</div>
       </div>
       <div data-screen-label="Plan · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px] lg:hidden">{barra}</div>
       <HojaCasa v={v} />
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk} guardarSiempre nota={E2("Se cobra cada mes el día de tu visita. Cancelas cuando quieras.", "Charged each month on your visit day. Cancel any time.")}
-          onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (declinada && t.pm !== declinada) setError(null); }} />
+          onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
       )}
     </div>
   );

@@ -3,7 +3,7 @@
    Lo que el prototipo fijaba (hoy = jueves 12:30) aquí es la hora real de la ciudad. */
 import { TLOnbFlow as Fl, TLOnbNeg as X } from "@/lib/onb/datos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { usd } from "@/lib/dinero-comun";
+import { usd, leerDinero, numeroDe, primerMal } from "@/lib/dinero-comun";
 import { marcadas, sugeridosDe, type AutoAlta } from "@/lib/onb/alta-auto-comun";
 import { retenida, type ControlAlta } from "@/lib/onb/sugerencias-comun";
 
@@ -127,6 +127,15 @@ export function autoVivo(a: AutoAlta | null) { AUTO = a; }
 export const autoDatos = () => AUTO;
 /* CA-5 · ¿Esta categoría va por el alta del catálogo (Auto, o una con catalog_on cuyos datos ya llegaron)? Sin los datos, la lista de siempre. */
 export const altaCat = (d: Pick<Borrador, "cat" | "altaCat">) => !!d.cat && (d.cat === "NEG-AUTO" || d.altaCat === true || (!!AUTO && AUTO.cat === d.cat));
+/* El precio se guarda como se escribió y lo lee UNA regla (lib/dinero-comun), la misma aquí y en publicar(). Mal escrito cuenta 0 solo en la vista previa: precioMal no deja seguir. */
+const leePrecio = (t: unknown) => leerDinero(t, { min: 0, max: 1_000_000 });
+export const pesos = (p: unknown): number => (numeroDe(p, leePrecio, 0) || 0) / 100;
+export const precioFrase = (p: unknown) => primerMal([p, leePrecio]);
+export const precioMal = (d: Borrador) => {
+  if (altaCat(d)) return primerMal(...(d.cust || []).map((c) => [c.p, leePrecio] as const)); // los del catálogo se ponen en el panel; los propios se escriben aquí
+  const S = d.sel || {}, L = rows(d).filter((r) => r.on && r.u !== "gratis" && S[r.key]?.p != null).map((r) => S[r.key]!.p);
+  return primerMal(...[...L, ...(d.cust || []).map((c) => c.p)].map((p) => [p, leePrecio] as const));
+};
 const controlDe = (d: Borrador) => d.control ?? (d.cat ? VIVO.control[d.cat] : null);
 /* ¿La lista de esta persona dejó algo fuera por su control? La pantalla lo dice, y el paso no la obliga a marcar otra cosa. */
 export const hayRetenidas = (d: Borrador) => !!d.cat && !altaCat(d) && Fl.list(d.cat, d.subs, d.own).some((it: Fila) => retenida(controlDe(d), d.subs || [], it.n[0]));
@@ -137,14 +146,14 @@ export function rows(d: Borrador): Fila[] {
     return sugeridosDe(AUTO, d.subs).map((t) => ({ key: "t:" + t.id, n: t.n, u: "pon", dur: t.dur ?? 0, lo: 0, hi: 0, p: 0, on: on.has(t.id) }));
   }
   const S = d.sel || {}, C = controlDe(d);
-  return Fl.list(d.cat, d.subs, d.own).filter((it: Fila) => !retenida(C, d.subs || [], it.n[0])).map((it: Fila) => { const s = S[it.key]; return { ...it, on: s && s.on != null ? !!s.on : it.on, p: s && s.p != null ? Number(s.p) || 0 : it.p, praw: s && typeof s.p === "string" ? s.p : null, flag: !!(s && s.flag), alt: s && s.alt }; });
+  return Fl.list(d.cat, d.subs, d.own).filter((it: Fila) => !retenida(C, d.subs || [], it.n[0])).map((it: Fila) => { const s = S[it.key]; return { ...it, on: s && s.on != null ? !!s.on : it.on, p: s && s.p != null ? pesos(s.p) : it.p, praw: s && typeof s.p === "string" ? s.p : null, flag: !!(s && s.flag), alt: s && s.alt }; });
 }
-export const items = (d: Borrador): Fila[] => rows(d).filter((r) => r.on).concat((d.cust || []).map((c, i) => ({ key: "c:" + i, n: [c.n, c.n] as [string, string], u: c.u || "fijo", dur: Number(c.dur) || 0, p: Number(c.p) || 0, lo: 0, hi: 0, on: true, cust: 1 as const })));
+export const items = (d: Borrador): Fila[] => rows(d).filter((r) => r.on).concat((d.cust || []).map((c, i) => ({ key: "c:" + i, n: [c.n, c.n] as [string, string], u: c.u || "fijo", dur: Number(c.dur) || 0, p: pesos(c.p), lo: 0, hi: 0, on: true, cust: 1 as const })));
 /* Un precio que ya contestó en el paso 2 (cuota al mes, consulta sin seguro, pase, entrada) y cuyo artículo está retenido no se pierde: publicar() lo guarda en su
    panel, oculto y con ese precio. No es una sugerencia: no sale en el paso 3 ni en su página. */
 export const guardadas = (d: Borrador): Fila[] => (!d.cat || altaCat(d) ? [] : Fl.list(d.cat, d.subs, d.own).filter((it: Fila) => !!it.bind && it.on && it.p > 0 && retenida(controlDe(d), d.subs || [], it.n[0])));
 // 26 nov · p está en DÓLARES (lo que se teclea en Publica); usd recibe centavos: × 100 explícito.
-export const money = (p: number | string) => usd(Math.round((Number(p) || 0) * 100));
+export const money = (p: number | string) => usd(Math.round(pesos(p) * 100));
 /* Bienes Raíces y Venta de Autos: aquí no se marca nada; cada propiedad o carro se agrega en su panel, con sus fotos y su precio (el texto va en la config). */
 export const panelDe = (d: Pick<Borrador, "cat">): { t: [string, string]; s: [string, string] } | null => (d.cat ? Fl.FLOW[d.cat]?.panel ?? null : null);
 export function priceL(it: Fila, es: boolean) {
@@ -162,7 +171,7 @@ export function metaOf(it: Fila, typ: boolean, es: boolean) {
   const tp = typ && it.hi > 0 ? (es ? "TÍPICO " : "TYPICAL ") + money(it.lo) + "–" + money(it.hi).slice(1) : "";
   return [m, u, tp].filter(Boolean).join(" · ");
 }
-export function stepOf(p: number | string, it?: Fila) { if (it && (Number(it.lo) % 1 || Number(it.hi) % 1 || Number(it.p) % 1)) return 0.1; const n = Number(p) || 0; return n < 20 ? 1 : n < 100 ? 5 : n < 500 ? 10 : n < 2000 ? 50 : n < 10000 ? 100 : 500; }
+export function stepOf(p: number | string, it?: Fila) { if (it && (Number(it.lo) % 1 || Number(it.hi) % 1 || Number(it.p) % 1)) return 0.1; const n = pesos(p); return n < 20 ? 1 : n < 100 ? 5 : n < 500 ? 10 : n < 2000 ? 50 : n < 10000 ? 100 : 500; }
 export function descEs(it: Fila) {
   const m = it.m ? cap(it.m[0].toLowerCase()) : it.dur ? it.dur + " min" : "";
   const U: Record<string, string> = { desde: "El precio final depende del trabajo", lb: "Por libra", hora: "Por hora", visita: "Por visita", mes: "Al mes", semana: "Por semana", dia: "Por día", clase: "Por clase", asiento: "Por asiento", viaje: "Por viaje", curso: "Precio del curso completo", gratis: "Gratis", don: "Donativo sugerido" };
@@ -173,7 +182,7 @@ export const cocinaCasa = (d: Borrador) => d.cat === "NEG-FOOD" && opOf(d) === "
 /* H-3 · Quien va a domicilio en Auto o en Hogar pone su punto base (casi siempre, su casa): se guarda solo como punto, nunca como dirección. */
 export const puntoBase = (d: Borrador) => (d.cat === "NEG-AUTO" || d.cat === "NEG-HOGAR") && opOf(d) === "casa";
 export function locOk(d: Borrador) {
-  const op = opOf(d); if (op === "casa") return d.cat !== "NEG-AUTO" || (d.addr || "").trim().length >= 4; // E-1 (cambio 1) · el taller a domicilio pone su punto base
+  const op = opOf(d); if (op === "casa") return !puntoBase(d) || (d.addr || "").trim().length >= 4; // E-1 (cambio 1) · el taller a domicilio pone su punto base
   if (cocinaCasa(d) && d.leyes !== true) return false;
   if (op === "rento") return !!(d.join || (d.joinName || "").trim().length >= 2) && (d.addr || "").trim().length >= 4;
   return (d.addr || "").trim().length >= 4;
@@ -210,7 +219,7 @@ export function falta(st: string, d: Borrador): { es: string; en: string } | nul
 export function ok(st: string, d: Borrador, dupPendiente = false) {
   if (st === "B1") return !!d.cat && (d.subs || []).length > 0 && (d.name || "").trim().length >= 2 && !dupPendiente;
   if (st === "C1") return !!d.cat && !pendientesC1(d).length;
-  if (st === "D1") return altaCat(d) ? okAuto(d) : !!panelDe(d) || items(d).length > 0 || hayRetenidas(d);
+  if (st === "D1") return !precioMal(d) && (altaCat(d) ? okAuto(d) : !!panelDe(d) || items(d).length > 0 || hayRetenidas(d));
   if (st === "E1") return locOk(d) && daysOf(d).some((x) => x.on);
   if (st === "F1") return !!d.cover;
   return true;

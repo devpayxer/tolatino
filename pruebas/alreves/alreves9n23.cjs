@@ -13,7 +13,7 @@ const casos = [
   [L, '  if (!s?.puede("neg", "ver")) return null;', '  if (!s) return null;'],
   [L, "and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[]))`, [negocioId, s.ciudadesRol]", "and $2::text[] is not null`, [negocioId, s.ciudadesRol]"],
   [L, 'return { yo: s, negocio, kind: "owner", partes: ["all"], soloVer: true };', 'return { yo: s, negocio, kind: "owner", partes: ["all"] } as Acceso & { soloVer: true };'],
-  [L, '  if (!r) return null;\n  const partes = r.kind === "owner"', '  if (!r) return accesoPanelSoloLectura(negocioId);\n  const partes = r.kind === "owner"'],
+  [L, '  if (!r) return null;\n  const partes = r.partes;', '  if (!r) return accesoPanelSoloLectura(negocioId);\n  const partes = r.partes;'],
   [L, '  if (!acc.soloVer) await (await import("./suscripcion")).procesar(id)', '  await (await import("./suscripcion")).procesar(id)'],
   // (3) la página: sin ?equipo=1, sin auditar, sin marcar la petición, marcando una solicitud vista, con las tarjetas de quien mira
   [P, 'const equipo = !dueno && sp.equipo === "1" ? await accesoPanelSoloLectura(id) : null;', 'const equipo = !dueno ? await accesoPanelSoloLectura(id) : null;'],
@@ -31,6 +31,10 @@ const casos = [
   ['apps/web/lib/envios.ts', 'const t = soloLectura() ? null : descifrar(', 'const t = descifrar('],
   ['apps/web/lib/visitas-inm.ts', '    const t = r && !soloLectura() ? descifrar(r.enc) : null;', '    const t = r ? descifrar(r.enc) : null;'],
   ['apps/web/lib/citas-panel.ts', 'motivo: !soloLectura() ? p?.reason ?? null : null,', 'motivo: p?.reason ?? null,'],
+  ['apps/web/lib/noche-reservas.ts', '({ ...z, nota: soloLectura() ? null : z.nota,', '({ ...z,'],
+  ['apps/web/lib/reservas.ts', 'const NOTA = soloLectura() ? "false" : VE_LA_NOTA_FECHA("o");', 'const NOTA = VE_LA_NOTA_FECHA("o");'],
+  ['apps/web/lib/reservas.ts', 'const lee = !soloLectura() && !!(', 'const lee = !!('],
+  ['apps/web/lib/evento-privado.ts', 'const lee = !soloLectura() && !!(', 'const lee = !!('],
   // (5) la pantalla y el 360°
   [PN, 'off: soloVer || !(e.F.dirty', 'off: !(e.F.dirty'],
   [PN, '<AvisoSoloLectura es={es} negocio={d.name} />', 'null'],

@@ -2,6 +2,7 @@
 /* 8a · Super Admin › Sistema › Apps (hueco #7: tabs + kpis + rows del sistema; cambiar con ConfirmarMotivo, patrón 2ao). Por app: ids de tienda,
    entrada, la pausa (interruptor app.cascara.{app}) y, por plataforma, el build mínimo («Actualiza la app») y el de aviso (aviso suave).
    Abajo, las sesiones activas por app, plataforma y versión (vistas en 30 días; las de 7 aparte). Sin personas. */
+import { fechaCasa } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -15,7 +16,7 @@ import { subApps } from "./SistemaAppsBeta";
 import { useE2 } from "./idioma-admin";
 
 const PLAT = { ios: "iPhone", android: "Android" } as const;
-const cuandoL = (en: boolean) => (iso: string) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+const cuandoL = (en: boolean) => (iso: string) => fechaCasa(iso, !en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "");
 
 export function SistemaApps({ apps, sesiones, web, admin }: { apps: FilaApp[]; sesiones: SesionesApp; web: number; admin: boolean }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), cuando = cuandoL(E2("", "x") === "x");
@@ -52,7 +53,7 @@ export function SistemaApps({ apps, sesiones, web, admin }: { apps: FilaApp[]; s
       const editar = (tipo: "min" | "aviso") => setConf({ titulo: `${nom(a)} · ${PLAT[b.plat]} · ${tipo === "min" ? E2("build mínimo", "minimum build") : E2("build de aviso", "notice build")}`, cta: E2("Guardar", "Save"),
         sub: E2(`Ahora: ${tipo === "min" ? b.min || "sin mínimo" : b.aviso || "sin aviso"}. De 0 a ${(tipo === "min" ? b.minMax : b.avisoMax).toLocaleString("en-US")}; 0 = sin límite. ${tipo === "aviso" ? "Tiene que ser mayor que el mínimo." : "Una app con un build menor no sigue hasta actualizarse."}`,
           `Now: ${tipo === "min" ? b.min || "no minimum" : b.aviso || "no notice"}. From 0 to ${(tipo === "min" ? b.minMax : b.avisoMax).toLocaleString("en-US")}; 0 = no limit. ${tipo === "aviso" ? "It must be higher than the minimum." : "An app with a lower build can’t continue until it updates."}`),
-        valor: { k: "BUILD", ini: String(tipo === "min" ? b.min : b.aviso), max: 6 }, plantillas: [E2("Versión con un arreglo importante", "Version with an important fix"), E2("Ya está en la tienda", "Already in the store"), E2("Quitar el límite", "Remove the limit")],
+        valor: { k: "BUILD", ini: String(tipo === "min" ? b.min : b.aviso), max: 14 }, plantillas: [E2("Versión con un arreglo importante", "Version with an important fix"), E2("Ya está en la tienda", "Already in the store"), E2("Quitar el límite", "Remove the limit")],
         nota: "interna", hacer: (m, _e, v) => appBuild(a.key, b.plat, tipo, v, m) });
       filas.push({ key: `${a.key}-${b.plat}`, icon: "phone", t: `${PLAT[b.plat]} · ${E2("mínimo", "minimum")} ${b.min || "—"} · ${E2("aviso", "notice")} ${b.aviso || "—"}`,
         s: [b.minAt ? `${E2("mínimo cambiado", "minimum changed")} ${cuando(b.minAt)}` : null, b.avisoAt ? `${E2("aviso cambiado", "notice changed")} ${cuando(b.avisoAt)}` : null].filter(Boolean).join(" · ") || E2("Sin cambios", "No changes"),

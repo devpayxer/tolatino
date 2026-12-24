@@ -60,7 +60,7 @@ const RUN = crypto.randomBytes(3).toString('hex');
     await alPago(vec);
     let t = await texto(vec);
     ok(!/DoorDash/.test(t) && !/data-avisos-drive/.test(t), 'sin bloque ni línea de DoorDash');
-    ok(/La propina va completa al repartidor/.test(t) && /Envío \$3(?!\.)/.test(t), 'la propina dice lo de hoy y el envío es el del negocio ($3.00)');
+    ok(/La propina es para quien te lo entrega; con el equipo del negocio/.test(t) && /Envío \$3(?!\.)/.test(t), 'la propina dice lo de hoy y el envío es el del negocio ($3.00)');
     await shot(vec, '01-pago-apagado-telefono');
     const esc = await nuevo(ESC); await entrarComo(esc, VEC); await alPago(esc); await shot(esc, '01-pago-apagado-computadora');
 
@@ -71,17 +71,22 @@ const RUN = crypto.randomBytes(3).toString('hex');
     await alPago(vec);
     t = await texto(vec);
     ok(/Envío \$4\.50/.test(t), 'el cargo de entrega es el que da el servidor con la regla ($4.50), no el del negocio ($3.00)');
-    ok(/Si lo lleva DoorDash, recibe tu nombre, teléfono y dirección solo para entregarlo/.test(t), 'la línea de privacidad: «Si lo lleva DoorDash, recibe tu nombre, teléfono y dirección solo para entregarlo»');
+    ok(/Si lo lleva DoorDash, recibe tu nombre, teléfono, dirección e indicaciones de entrega para llevarlo/.test(t), 'la línea de privacidad: «Si lo lleva DoorDash, recibe tu nombre, teléfono, dirección e indicaciones de entrega para llevarlo»');
     ok(/Acepto recibir por mensaje de texto los avisos de DoorDash/.test(t), 'el consentimiento de avisos de DoorDash y de quien lleve el pedido (TCPA)');
     ok(/100 % para quien te lo lleva/.test(t) && /después de la entrega no se puede dar propina/.test(t), 'la propina: «100 % para quien te lo lleva» y que después no hay propina');
-    ok(!/La propina va completa al repartidor/.test(t), 'ya no dice la frase vieja');
+    ok(!/La propina es para quien te lo entrega; con el equipo del negocio/.test(t), 'ya no dice la frase vieja');
     ok(await vec.locator('a[href="/privacidad"]').count() > 0, 'enlace a Privacidad');
     await shot(vec, '02-pago-doordash-telefono');
     await alPago(esc); await shot(esc, '02-pago-doordash-computadora');
     // Sin marcar el consentimiento no se envía.
     const antes = sql(`select count(*) from operations where user_id = '${U}'`);
     await vec.locator('[data-screen-label="Checkout · barra"]').getByText(/Enviar pedido/).click();
-    await vec.getByText(/Marca que aceptas los avisos de DoorDash/).first().waitFor({ timeout: 8000 });
+    // El mensaje sale dentro de su caja (junto a la casilla que falta) y entero a la vista, no en el recuadro de arriba.
+    const falta = vec.locator('[data-avisos-drive] [role="alert"]').filter({ visible: true, hasText: /Marca que aceptas los avisos de DoorDash/ }).first();
+    await falta.waitFor({ timeout: 8000 }); await new Promise((r) => setTimeout(r, 1500));
+    const [fa, ba] = [await falta.boundingBox(), await vec.locator('[data-screen-label="Checkout · barra"]').boundingBox()];
+    ok(fa.y >= 0 && fa.y + fa.height <= ba.y + 1, `el aviso está junto a la casilla y a la vista, sobre la barra (${Math.round(fa.y)} → ${Math.round(fa.y + fa.height)} de ${Math.round(ba.y)})`);
+    await vec.screenshot({ path: `${CAP}/03-pago-sin-consentimiento-a-la-vista.png` });
     ok(sql(`select count(*) from operations where user_id = '${U}'`) === antes, 'sin marcar los avisos: aviso en pantalla y no hay pedido');
     await shot(vec, '03-pago-sin-consentimiento-telefono');
     // La acción del servidor SIN el consentimiento (la pantalla lo marcó, pero la petición llega sin él, o con otro valor que no es true): el servidor

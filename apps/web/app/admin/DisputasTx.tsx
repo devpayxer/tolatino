@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import type { DatosDisputas, FiltroDisp } from "@/lib/admin-disputas";
 import { useAncho } from "./Colas";
 import { useE2 } from "./idioma-admin";
+import { fechaCasa } from "@/lib/zona";
 
 type EF = (es: string, en: string) => string;
 
@@ -15,7 +16,7 @@ const EST = (E2: EF): Record<string, [string, string]> => ({
   needs_response: [E2("FALTA RESPONDER", "NEEDS RESPONSE"), "danger"], under_review: [E2("EL BANCO REVISA", "BANK REVIEWING"), "action"],
   won: [E2("GANADA", "WON"), "signal"], lost: [E2("PERDIDA", "LOST"), "neutral"], accepted: [E2("ACEPTADA", "ACCEPTED"), "neutral"]
 });
-const fecha = (iso: string, en = false) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+const fecha = (iso: string, en = false) => fechaCasa(iso, !en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "");
 
 export function DisputasTx({ d, f }: { d: DatosDisputas; f: FiltroDisp }) {
   const router = useRouter(), desk = useAncho() >= 1024, k = d.kpi, { E2 } = useE2(), en = E2("", "x") === "x", est = EST(E2);

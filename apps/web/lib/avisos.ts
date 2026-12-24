@@ -1,9 +1,10 @@
 import "server-only";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
+import { avisoDe } from "./delicado";
 import { MODO_SMS } from "./entorno";
 import { canales, destino, encolar, estadoPushSql } from "./push/cola";
-import { enviarSms } from "./sms";
+import { enviarSms, hayEnvioSms } from "./sms";
 
 /* Avisos (Super Admin secNotif): cada evento deja un aviso en la bandeja de la persona (siempre) y, si la plantilla va por
    SMS, decide si sale: lo crítico siempre; lo demás respeta sus preferencias (users.notif_prefs) y las horas de silencio
@@ -44,7 +45,7 @@ async function salirSms(tabla: "notifications" | "phone_messages", id: string, t
 
 /* 7h · ¿Este teléfono pidió STOP al número de SMS de To'Latino? (compa_canal_consent; la última palabra manda). Ante la duda (la base falla), no se
    manda: mejor un SMS de menos que uno a quien pidió que no. */
-async function enBajaSms(tel: string): Promise<boolean> {
+export async function enBajaSms(tel: string): Promise<boolean> {
   try {
     const { huella } = await import("./cifrado");
     return !!(await db().query<{ v: boolean }>(`select compa_canal_en_baja($1, 'sms', null) as v`, [huella(tel)])).rows[0]?.v;
@@ -60,18 +61,20 @@ async function enBajaSms(tel: string): Promise<boolean> {
 /* 18 dic (0483) · grupo: el aviso de la Comunidad agrupado (lib/avisos-comunidad.ts): se anota con su grupo y quiénes van, y los anteriores del mismo grupo
    sin leer quedan unidos a este (leídos y vistos, merged_into: no salen ni cuentan; nada se borra; lo une lib/avisos-comunidad.ts). sinPush: solo a la campana (el Me gusta que no es el
    primero del grupo, o el tope de push por hora de la Comunidad). */
-export async function avisar(userId: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; sinSms?: boolean; actor?: string | null; unaVez?: string; sinPush?: boolean; grupo?: { key: string; actores: string[] } } = {}): Promise<boolean | undefined> {
+/* Seguridad · S-36 · deNegocio: de qué negocio habla el aviso. Los de AVISOS_DELICADOS (lib/delicado.ts) eligen con él su plantilla: la de siempre, la que no lleva el texto o la neutra. */
+export async function avisar(userId: string, tpl: string, v: Vars, o: { deNegocio?: string; href?: string; ref?: [string, string]; sinSms?: boolean; actor?: string | null; unaVez?: string; sinPush?: boolean; grupo?: { key: string; actores: string[] }; equipo?: { member: string; sms: boolean; fuera: boolean } } = {}): Promise<boolean | undefined> {
   try {
+    tpl = await avisoDe(tpl, o.deNegocio);
     const r = (await db().query<{ grp: string; pref: string | null; sms: boolean; sms_mode: string; push: boolean; enlace: boolean; title: { es: string; en: string }; body: { es: string; en: string }; lang: string; phone: string; prefs: Record<string, boolean>; city: string | null; tz: string; silencio: boolean; pn: number }>(
-      `select tp.grp, tp.pref, tp.sms, tp.sms_mode, tp.push, tp.sms_enlace as enlace, tp.title, tp.body, u.lang, u.phone, u.notif_prefs as prefs, u.home_city_id as city, coalesce(c.timezone, 'America/New_York') as tz,
+      `select tp.grp, tp.pref, tp.sms, tp.sms_mode, tp.push, tp.sms_enlace as enlace, tp.title, case when $4 then coalesce(tp.body_plazo, tp.body) else tp.body end as body, u.lang, u.phone, u.notif_prefs as prefs, u.home_city_id as city, coalesce(c.timezone, 'America/New_York') as tz,
               extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21 as silencio,
               (select count(*)::int from push_tokens t where ${destino("u.id", "tp.app", "$3::text[]")}) as pn
-         from notif_templates tp, users u left join cities c on c.id = u.home_city_id where tp.key = $1 and u.id = $2`, [tpl, userId, await canales()])).rows[0];
+         from notif_templates tp, users u left join cities c on c.id = u.home_city_id where tp.key = $1 and u.id = $2`, [tpl, userId, await canales(), v.vence != null])).rows[0];
     if (!r) return false;
     // 6j · El título también lleva las variables («Tus boletos para {evento}» salía con la llave escrita): guardián avisoTituloLleno.
     v = porIdioma(v, r.lang !== "en"); // AO · los valores en dos idiomas, en el de quien lo recibe
     const es = r.lang !== "en", title = llenar(es ? r.title.es : r.title.en, v).slice(0, 120), body = llenar(es ? r.body.es : r.body.en, v).slice(0, 480);
-    const apagado = r.pref ? r.prefs?.[r.pref] === false : false, quiet = r.grp !== "crit" && tpl !== "biz_req" && r.silencio && r.prefs?.quiet !== false;
+    const apagado = r.pref ? r.prefs?.[r.pref] === false : false, quiet = r.grp !== "crit" && tpl !== "biz_req" && tpl !== "biz_tarde" && r.silencio && r.prefs?.quiet !== false;
     // 5i · Grupo Comunidad (Mi cuenta › Avisos): apagado = no llega (no tiene SMS); «Un resumen al día» = se guarda para el resumen
     // (no sale en la campana hasta el resumen de la hora de Configuración; lo arma resumenComunidad en el barrido).
     // 6j · Grupo Eventos: lo que tiene interruptor (Boletos y cambios · Recordatorios · Eventos que guardas) apagado = no llega; lo que no
@@ -79,21 +82,23 @@ export async function avisar(userId: string, tpl: string, v: Vars, o: { href?: s
     // eventosCriticoSiempreLlega).
     if ((r.grp === "community" || r.grp === "events") && apagado) return;
     const guardado = r.grp === "community" && !!r.pref && r.prefs?.dig === true;
-    const st0 = !r.sms ? "no" : apagado || o.sinSms ? "apagado" : quiet ? "silencio" : MODO_SMS === "pruebas" ? "pruebas" : "pendiente";
+    // E-3 · Aviso de un negocio (o.equipo, lo pone avisarNegocio): fuera de su turno queda en la campana sin sonar; el SMS de respaldo, solo a la dueña y a la persona asignada.
+    const eq = o.equipo, llevaSms = r.sms && eq?.sms !== false;
+    const st0 = !llevaSms ? "no" : apagado || o.sinSms ? "apagado" : eq?.fuera ? "turno" : quiet ? "silencio" : MODO_SMS === "pruebas" ? "pruebas" : "pendiente";
     // 7h · Un teléfono que respondió STOP al número de To'Latino no recibe más SMS (queda «baja»; el aviso sigue en la campana).
     const st1 = (st0 === "pendiente" || st0 === "pruebas") && (await enBajaSms(r.phone)) ? "baja" : st0;
     // 8c · Push: la plantilla lo lleva (lo de crecimiento solo con «mkt_push» encendido: Apple 4.5.4), no está apagado, no se guarda para el
     // resumen, no es de noche (salvo lo crítico) y la persona tiene un teléfono o navegador con avisos para esta app.
     // 18 dic · «Al teléfono» de la Comunidad (Mi cuenta › Avisos › compush) apagado: llegan a la campana, nunca al teléfono.
-    const pst = !r.push || o.sinPush || (r.grp === "mkt" && r.prefs?.mkt_push !== true) || guardado ? "no" : apagado || (r.grp === "community" && r.prefs?.compush === false) ? "apagado" : quiet ? "silencio" : r.pn > 0 ? "pendiente" : "sin_app";
+    const pst = !r.push || o.sinPush || (r.grp === "mkt" && r.prefs?.mkt_push !== true) || guardado ? "no" : apagado || (r.grp === "community" && r.prefs?.compush === false) ? "apagado" : eq?.fuera ? "turno" : quiet ? "silencio" : r.pn > 0 ? "pendiente" : "sin_app";
     // El SMS de una plantilla «sin_push» espera al push (respaldo); «siempre» (solo crit) sale igual; «nunca» ya es «no» (r.sms = false).
     const st = pst === "pendiente" && r.sms_mode === "sin_push" && (st1 === "pendiente" || st1 === "pruebas") ? "respaldo" : st1;
     const llave = o.unaVez ? `${o.unaVez}:${userId}`.slice(0, 200) : null;
     const id = (await db().query<{ id: string }>(
       `with k as (insert into notif_once (key) select $14::text where $14::text is not null on conflict do nothing returning 1)
-       insert into notifications (user_id, city_id, tpl, title, body, href, ref_kind, ref_id, sms_status, sms_to, actor_user_id, held_digest, push_status, group_key, actor_ids)
-       select $1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text, $8::text, $9::text, $10::text, $11::uuid, $12::boolean, $13::text, $15::text, $16::uuid[] where $14::text is null or exists (select 1 from k) returning id::text`,
-      [userId, r.city, tpl, title, body, o.href ?? null, o.ref?.[0] ?? null, o.ref?.[1] ?? null, st, r.sms ? r.phone : null, o.actor ?? null, guardado, pst, llave, o.grupo?.key ?? null, o.grupo?.actores ?? null])).rows[0]?.id;
+       insert into notifications (user_id, city_id, tpl, title, body, href, ref_kind, ref_id, sms_status, sms_to, actor_user_id, held_digest, push_status, group_key, actor_ids, member_id)
+       select $1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text, $8::text, $9::text, $10::text, $11::uuid, $12::boolean, $13::text, $15::text, $16::uuid[], $17::uuid where $14::text is null or exists (select 1 from k) returning id::text`,
+      [userId, r.city, tpl, title, body, o.href ?? null, o.ref?.[0] ?? null, o.ref?.[1] ?? null, st, llevaSms ? r.phone : null, o.actor ?? null, guardado, pst, llave, o.grupo?.key ?? null, o.grupo?.actores ?? null, eq?.member ?? null])).rows[0]?.id;
     if (!id) return true; // unaVez: la persona ya lo tenía (la marca estaba)
     // 25 nov (revisión de efe56b9) · La fila ya quedó en la campana: el aviso QUEDÓ. Lo que falle después (encolar el push, el SMS) va al registro, nunca a
     // «no quedó»: quien reintenta lo que no quedó (cobros › barrerCobradasTarde) repetiría el aviso que la persona ya tiene. Guardián liberarMira.
@@ -122,7 +127,7 @@ export async function avisar(userId: string, tpl: string, v: Vars, o: { href?: s
 export async function smsRespaldo(nid: string): Promise<string | null> {
   try {
     const r = (await db().query<{ to: string | null; body: string; st: string; tpl: string; city: string | null; href: string | null; enlace: boolean }>(
-      `update notifications n set sms_status = case when tp.grp <> 'crit' and n.tpl <> 'biz_req' and coalesce(u.notif_prefs->>'quiet', '') <> 'false'
+      `update notifications n set sms_status = case when not aviso_vive(n.member_id, n.tpl) then 'apagado' when tp.grp <> 'crit' and n.tpl not in ('biz_req', 'biz_tarde') and coalesce(u.notif_prefs->>'quiet', '') <> 'false'
                                                      and extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21 then 'silencio'
                                                      when $2 then 'pruebas' else 'pendiente' end
          from notif_templates tp, users u left join cities c on c.id = u.home_city_id
@@ -133,6 +138,17 @@ export async function smsRespaldo(nid: string): Promise<string | null> {
     await salirSms("notifications", nid, r.to, r.body, r.tpl, r.city, r.st === "pruebas", r.enlace ? r.href : null);
     return (await db().query<{ s: string }>(`select sms_status as s from notifications where id = $1::bigint`, [nid])).rows[0]?.s ?? null;
   } catch { return null; }
+}
+
+/* Seguridad · S-45 · ¿Se espera que un SMS que no es crítico le llegue ahora a este teléfono? Solo mira si hay envío de SMS (el proveedor con sus llaves), el número (si
+   pidió STOP) y la hora de la ciudad de quien lo manda: responde igual tenga o no cuenta ese número. Es lo que se le puede decir a quien invita; lo que pasó con el SMS queda en su aviso. Ante la duda, no. */
+export async function smsLlegaAhora(tel: string, ciudad: string | null): Promise<boolean> {
+  try {
+    if (!hayEnvioSms()) return false;
+    const [baja, h] = await Promise.all([enBajaSms(tel), db().query<{ noche: boolean }>(
+      `select extract(hour from now() at time zone coalesce((select timezone from cities where id = $1), 'America/New_York')) not between 7 and 21 as noche`, [ciudad])]);
+    return !baja && h.rows[0]?.noche === false;
+  } catch { return false; }
 }
 
 /* 6d · Un aviso a un TELÉFONO (el boleto que te mandan o una cortesía): si el número ya tiene cuenta, es un aviso normal (bandeja + SMS
@@ -160,12 +176,44 @@ export async function avisarTelefono(tel: string, tpl: string, v: Vars, o: { hre
   } catch { /* un aviso nunca rompe la acción que lo dispara */ return null; }
 }
 
+/* E-2 · La invitación al equipo mandada de 10 PM a 7 AM espera y sale a las 7 (hora de la ciudad del negocio). Solo la que sigue viva, con SU enlace de hoy (si se reenvió o se
+   canceló, el de antes no sale), y nunca a quien pidió STOP. Una vez: se reclama el estado «silencio» en la misma escritura. Lo corre el barrido. */
+export async function barrerInvitacionesDeNoche(): Promise<number> {
+  const T = (await db().query<{ tel: string; href: string; bid: string; city: string; espera: boolean }>(
+    `select m.phone as tel, '/e/' || m.invite_code as href, m.business_id as bid, b.city_id as city,
+            exists (select 1 from notifications n join users u on u.id = n.user_id where u.phone = m.phone and n.tpl = 'equipo_invitado' and n.sms_status = 'silencio' and n.href = '/e/' || m.invite_code) as espera
+       from business_members m join businesses b on b.id = m.business_id left join cities c on c.id = b.city_id
+      where m.status = 'invited' and m.invite_code is not null and m.phone is not null and m.invite_expires_at > now() and m.invited_at > now() - interval '1 day'
+        and extract(hour from m.invited_at at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21
+        and extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) between 7 and 21 order by m.invited_at`)).rows;
+  if (!T.length) return 0;
+  let n = 0;
+  const { huella } = await import("./cifrado"), sale = MODO_SMS === "pruebas" ? "pruebas" : "pendiente";
+  // Las que siguen en silencio (con cuenta, su aviso; sin cuenta, el SMS a su número): las que ya salieron no ocupan lugar en la tanda.
+  const S = new Set((await qAcceso<{ k: string }>({ sistema: "avisos" }, `select phone_hash || ':' || ref_id as k from phone_messages where tpl = 'equipo_invitado' and sms_status = 'silencio' and purged_at is null and created_at > now() - interval '1 day'`)).rows.map((x) => x.k));
+  const L = T.filter((m) => m.espera || S.has(`${huella(m.tel)}:${m.bid}`)).slice(0, 200);
+  for (const m of L) {
+    try {
+      const st = (await enBajaSms(m.tel)) ? "baja" : sale;
+      const a = (await db().query<{ id: string; body: string }>(`update notifications set sms_status = $2 where href = $1 and tpl = 'equipo_invitado' and sms_status = 'silencio' and user_id = (select id from users where phone = $3 and status <> 'deleted' limit 1) returning id::text, body`, [m.href, st, m.tel])).rows[0];
+      // La de un número que después abrió cuenta también se cierra aquí: el mismo enlace no sale dos veces.
+      const p = (await qAcceso<{ id: string; body: string }>({ sistema: "avisos" }, `update phone_messages set sms_status = $3 where id = (select id from phone_messages where phone_hash = $1 and tpl = 'equipo_invitado' and ref_id = $2 order by created_at desc limit 1) and sms_status = 'silencio' returning id::text, body`, [huella(m.tel), m.bid, st])).rows[0];
+      const x = a ?? p;
+      if (!x || st === "baja") continue;
+      await salirSms(a ? "notifications" : "phone_messages", x.id, m.tel, x.body, "equipo_invitado", m.city, st === "pruebas", m.href);
+      n++;
+    } catch (e) { console.error(`[avisos] una invitación de anoche no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
+  }
+  return n;
+}
+
 /* El mismo aviso a muchas personas en una sola escritura (p. ej. el resultado de una encuesta a quienes votaron). Solo plantillas
    sin SMS (las que llevan SMS van una por una con avisar()). Las variables pueden cambiar con el idioma de cada persona. */
-export async function avisarMuchos(ids: string[], tpl: string, v: { es: Vars; en: Vars }, o: { href?: string; ref?: [string, string]; actor?: string | null } = {}) {
+export async function avisarMuchos(ids: string[], tpl: string, v: { es: Vars; en: Vars }, o: { deNegocio?: string; href?: string; ref?: [string, string]; actor?: string | null } = {}) {
   const L = [...new Set(ids)].filter(Boolean);
   if (!L.length) return;
   try {
+    tpl = await avisoDe(tpl, o.deNegocio);
     // Un valor { es, en } dentro de v.es o v.en sale en el idioma de quien lo recibe (v.es para quien lee en español, v.en para quien lee en inglés).
     const ves = porIdioma(v.es, true), ven = porIdioma(v.en, false);
     const t = (await db().query<{ sms: boolean; grp: string; pref: string | null; title: { es: string; en: string }; body: { es: string; en: string } }>(`select sms, grp, pref, title, body from notif_templates where key = $1`, [tpl])).rows[0];
@@ -204,22 +252,28 @@ export async function plantillaFalta(tpl: string): Promise<boolean> {
   return !(await db().query(`select 1 from notif_templates where key = $1`, [tpl])).rowCount;
 }
 
-/* Los dueños activos de un negocio (para los avisos al negocio). */
-/* 25 nov (revisión de 621f214) · Dice si quedó (como avisar): el grupo apagado por el negocio cuenta como quedó; si la lista de dueños no se pudo leer o
-   el aviso de alguno no quedó, false. */
+/* E-3 · El aviso de un negocio, a quien puede atenderlo: avisos_equipo (1242) dice a quién (la dueña siempre; quien tiene la parte que lo abre; la persona
+   asignada), sin lo que cada quien apagó en Panel › Más › Lo que te avisamos. Es el ÚNICO camino (guardián avisosDelEquipo). Square y Fresha reparten igual:
+   por permiso y por persona asignada, y cada quien apaga lo suyo. */
+/* 25 nov (revisión de 621f214) · Dice si quedó (como avisar): si nadie lo quiere, cuenta como quedó; si la lista no se pudo leer o el aviso de
+   alguien no quedó, false. */
 /* 25 nov (revisión de efe56b9) · unaVez: la llave de un aviso que se REINTENTA (cobros › barrerCobradasTarde vuelve a pedir el del negocio si alguno no
-   quedó): va a cada dueño con avisar(…, { unaVez }), que anota la marca <unaVez>:<dueño> con la fila; el reintento solo le llega a los que faltan.
+   quedó): va a cada persona con avisar(…, { unaVez }), que anota la marca <unaVez>:<persona> con la fila; el reintento solo le llega a los que faltan.
    Guardián liberarMira. */
-export async function avisarNegocio(negocio: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; unaVez?: string } = {}): Promise<boolean> {
-  // 9n · Panel › Más › Lo que te avisamos: el negocio apaga un grupo (pedidos, citas, reseñas…); lo que no tiene grupo (dinero, sanciones) siempre llega.
-  const apagado = (await db().query(`select 1 from notif_templates t join business_notif_prefs p on p.pref = t.biz_pref and p.business_id = $1 where t.key = $2 and p.off`, [negocio, tpl]).catch(() => ({ rowCount: 0 }))).rowCount;
-  if (apagado) return true;
-  const q = await db().query<{ id: string }>(`select user_id::text as id from business_members where business_id = $1 and status = 'active' and kind = 'owner'`, [negocio]).catch(() => null);
+export async function avisarNegocio(negocio: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; unaVez?: string; actor?: string | null; asignada?: string | null } = {}): Promise<boolean> {
+  const { asignada, ...resto } = o;
+  const q = await db().query<{ id: string; member: string; sms: boolean; fuera: boolean }>(
+    `select user_id::text as id, member_id::text as member, duena or asignada as sms, fuera from avisos_equipo($1, $2, $3, $4, $5::uuid)`,
+    [negocio, tpl, o.ref?.[0] ?? null, o.ref?.[1] ?? null, asignada ?? null]).catch(() => null);
   if (!q) return false;
-  const L = q.rows;
   let todos = true;
-  for (const u of L) if ((await avisar(u.id, tpl, v, o)) === false) todos = false;
+  for (const u of q.rows) if ((await avisar(u.id, tpl, v, { ...resto, deNegocio: negocio, equipo: { member: u.member, sms: u.sms, fuera: u.fuera } })) === false) todos = false;
   return todos;
+}
+/* E-3 · Lo de una conversación (mensaje nuevo, lo que El Compa pasó): si alguien la lleva, a la dueña y a esa persona; si no, a todo el que lleva Mensajes. */
+export async function avisarHilo(negocio: string, tpl: string, v: Vars, hilo: string): Promise<boolean> {
+  const a = (await qAcceso<{ u: string | null }>({ sistema: "avisos" }, `select assigned_user_id::text as u from chat_threads where id = $1::bigint and business_id = $2`, [hilo, negocio]).catch(() => null))?.rows[0]?.u;
+  return avisarNegocio(negocio, tpl, v, { href: `/panel/${negocio}/mensajes?det=msg:${hilo}`, ref: ["chat", hilo], asignada: a });
 }
 
 /* 25 nov (revisión de efe56b9; en un solo sitio desde la de ae940a7) · Una parte del aviso de lo que aplicó el barrido (quien pagó o el negocio: viajes ›
@@ -230,24 +284,36 @@ export async function avisoParte(numero: string, tpl: string, f: () => Promise<b
 }
 
 /* Atajos por evento: leen lo necesario del pedido, la mesa, la solicitud o la ayuda. */
-export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "ord_ready" | "ord_way") {
-  if (await (await import("./encargos-ciclo")).avisarPasoEncargo(numero, tpl)) return; // P-2 · un encargo lleva su propio aviso, con la fecha
-  const o = (await db().query<{ uid: string; negocio: string; hora: string }>(
-    `select o.user_id::text as uid, b.name as negocio, to_char(coalesce(o.ready_at, now()) at time zone c.timezone, 'FMHH12:MI AM') as hora
-       from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.number = $1 and o.kind = 'order'`, [numero]).catch(() => ({ rows: [] }))).rows[0];
+export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "ord_exp" | "ord_ready" | "ord_way" | "ord_cambio") {
+  if (tpl !== "ord_cambio" && tpl !== "ord_exp" && await (await import("./encargos-ciclo")).avisarPasoEncargo(numero, tpl)) return; // P-2 · un encargo lleva su propio aviso, con la fecha
+  const o = (await db().query<{ uid: string; negocio: string; hora: string; plazo: string | null; cx: { m: string; t: string | null } | null }>(
+    `select o.user_id::text as uid, b.name as negocio, o.details->'cxNeg' as cx, to_char(coalesce(case when $2 then o.respond_by else o.ready_at end, now()) at time zone c.timezone, 'FMHH12:MI AM') as hora,
+            case when $2 and (o.respond_by at time zone c.timezone)::date > (now() at time zone c.timezone)::date then to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI') end as plazo
+       from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.number = $1 and o.kind = 'order'`, [numero, tpl === "ord_cambio"]).catch(() => ({ rows: [] }))).rows[0];
   if (!o) return;
   // 9v (sexta tanda) · {dinero} de ord_no (0223): lo que de verdad pasó con la retención de la tarjeta, leído del cobro DESPUÉS de soltarlo (pedidos ›
   // cambiarPaso › soltarRetencion): la que la pasarela no soltó todavía se dice así (el equipo ya tiene la alerta hold_stuck), nunca «No se te cobró nada» a secas.
   // 25 nov (restos de la clase) · Se lee el estado del cobro (no solo «¿hay retención?»): si la consulta falla, un texto que no afirma nada del dinero (antes caía
   // en «No se te cobró nada»); soltada, «no se te cobró nada» con lo que se soltó; cobrado o devuelto (no debería pasar en un pedido que no se aceptó), lo neutro.
   let dinero: Vars[string] = "";
-  if (tpl === "ord_no") {
+  if (tpl === "ord_no" || tpl === "ord_exp") {
     const q = await qAcceso<{ st: string; amt: number }>({ sistema: "avisos" }, `select p.status as st, coalesce(nullif(p.held_cents, 0), p.amount_cents) as amt from payments p join operations o on o.id = p.operation_id where o.number = $1 and o.kind = 'order' and p.kind in ('full', 'deposit') order by (p.status = 'held') desc, p.id desc limit 1`, [numero]).then((r) => r.rows, () => null);
     const h = q?.[0], dc = await import("./devolucion-cancelar"), neutro = { es: " Mira en tu pedido lo que pasó con tu pago.", en: " Check your order to see what happened with your payment." };
     dinero = !q ? neutro : !h || h.st === "failed" ? { es: " No se te cobró nada.", en: " You were not charged." } : h.st === "held" ? dc.sinSoltarCliente(h.amt)
-      : h.st === "released" ? { es: ` No se te cobró nada: se soltó la retención de ${dc.usdTxt(h.amt)} de tu tarjeta.`, en: ` You were not charged: the ${dc.usdTxt(h.amt)} hold came off your card.` } : neutro;
+      : h.st === "released" ? { es: ` No se te cobró nada: se soltó la retención de ${dc.usdTxt(h.amt)} de tu tarjeta.`, en: ` You were not charged: the ${dc.usdTxt(h.amt)} hold came off your card.` } : await loDevuelto(numero) ?? neutro;
+    if (o.cx) { const m = (await import("./pedido-cancelar-comun")).motivoCxNegTexto(o.cx.m, o.cx.t), d = dinero as { es: string; en: string }; dinero = { es: ` Motivo: ${m.es}.${d.es}`, en: ` Reason: ${m.en}.${d.en}` }; } // dueno-7 · primero por qué, después el dinero
   }
-  await avisar(o.uid, tpl, { negocio: o.negocio, num: numero, hora: o.hora, dinero }, { href: `/pedido/${numero}`, ref: ["order", numero] });
+  // C-6 · El plazo de un cambio: la hora de hoy o, en un encargo, el día y la hora.
+  if (tpl === "ord_cambio") return void (await avisar(o.uid, tpl, { negocio: o.negocio, num: numero, hora: o.plazo ? (await import("./encargos-comun")).momentoTexto(o.plazo) : { es: `las ${o.hora}`, en: o.hora } }, { href: `/pedido/${numero}`, ref: ["order", numero] }));
+  const num = tpl === "ord_exp" ? (await import("./pedido-tarde-comun")).verNumero(numero) : numero; // las plantillas nuevas traen el número sin «#»
+  const salio = await avisar(o.uid, tpl, { negocio: o.negocio, num, hora: o.hora, dinero }, { href: `/pedido/${numero}`, ref: ["order", numero] });
+  if ((tpl === "ord_no" || tpl === "ord_exp") && salio !== false) { const D = await import("./devolucion-sola"); await D.dicho(D.llaveSalida(numero)); } // S-82 · ya sabe qué pasó con su dinero
+}
+/* S-82 · Lo que Stripe ya había cobrado de un pedido que no se aceptó: vuelve solo, y se dice cómo va. null = no hay nada escrito que decir. */
+async function loDevuelto(numero: string): Promise<{ es: string; en: string } | null> {
+  const D = await import("./devolucion-sola"), L = await D.saldar(D.llaveSalida(numero)).catch(() => []);
+  if (!L.length) return null;
+  const t = D.dineroCliente(L); return { es: ` ${t.es}`, en: ` ${t.en}` };
 }
 /* 9l · «Tu pedido llegó» (L272): solo un pedido con entrega (stage delivered), una vez. Lo llaman el negocio (Hoy) y el repartidor al entregar.
    9n · También el envío del mercado que entrega el repartidor (merc_entregado, con su número M-… y su pantalla). */
@@ -258,18 +324,28 @@ export async function avisarEntregado(opId: string) {
   if (!o || !(await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`ord_entregado:${opId}`]).catch(() => ({ rowCount: 0 }))).rowCount) return;
   await avisar(o.uid, o.merc ? "merc_entregado" : "ord_entregado", { negocio: o.negocio, num: o.num }, { href: o.merc ? `/mercado/${o.num}` : `/pedido/${o.num}`, ref: ["order", o.num] });
 }
-export async function avisarMesa(numero: string, tpl: "rsv_ok" | "rsv_alt" | "rsv_no" | "rsv_chg_ok" | "rsv_chg_no" | "rsv_hoy", alt?: string) {
-  const o = (await db().query<{ uid: string; negocio: string; dia: string; dia_en: string; hora: string; sms: boolean }>(
-    `select o.user_id::text as uid, b.name as negocio, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora,
+export async function avisarMesa(numero: string, tpl: "rsv_ok" | "rsv_alt" | "rsv_no" | "rsv_chg_ok" | "rsv_chg_no" | "rsv_hoy" | "rsv_noshow" | "rsv_noshow_fix" | "rsv_biz_cx" | "rsv_prop", alt?: string, motivo?: { es: string; en: string }) {
+  const o = (await db().query<{ uid: string; negocio: string; dia: string; dia_en: string; hora: string; sms: boolean; st: string; vieja: boolean }>(
+    `select o.user_id::text as uid, o.status as st, o.scheduled_at < now() - interval '7 days' as vieja, b.name as negocio, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora,
             coalesce((o.details->>'sms')::boolean, true) as sms
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.number = $1 and o.kind = 'table'`, [numero]).catch(() => ({ rows: [] }))).rows[0];
+  // C-11a · «Hoy tienes mesa» no sale si se canceló mientras corría el barrido; «No llegaste», tampoco por una mesa de hace más de 7 días que nadie había marcado.
+  if (o && ((tpl === "rsv_hoy" && o.st !== "confirmed") || (tpl === "rsv_noshow" && o.vieja))) return;
   let a = alt ?? "";
-  if (o && tpl === "rsv_alt" && !a) {
+  if (o && (tpl === "rsv_alt" || tpl === "rsv_prop") && !a) {
     const p = (await db().query<{ at: string | null }>(`select p.proposed->>'at' as at from change_proposals p join operations o on o.id = p.operation_id where o.number = $1 and p.status = 'open' order by p.created_at desc limit 1`, [numero]).catch(() => ({ rows: [] }))).rows[0];
     if (p?.at) { const [h, m] = p.at.split(":").map(Number); a = `${(h! % 12) || 12}:${String(m ?? 0).padStart(2, "0")} ${h! < 12 ? "AM" : "PM"}`; }
   }
   // 9l · «Avísame por SMS cuando confirmen y el día de la reservación» (Detalles): sin esa marca, el aviso llega a la app y por push, sin SMS.
-  if (o) await avisar(o.uid, tpl, { negocio: o.negocio, dia: { es: o.dia, en: o.dia_en }, hora: o.hora, alt: a }, { href: `/reserva/${numero}`, ref: ["table", numero], sinSms: !o.sms });
+  if (o) await avisar(o.uid, tpl, { negocio: o.negocio, dia: { es: o.dia, en: o.dia_en }, hora: o.hora, alt: a, ...(motivo ? { motivo } : {}) }, { href: `/reserva/${numero}`, ref: ["table", numero], sinSms: !o.sms });
+}
+
+/* C-11a · El cliente dijo «Sí fuimos»: el restaurante recibe su aviso y abre la reservación para corregirla. */
+export async function avisarSiFuimos(numero: string) {
+  const o = (await db().query<{ biz: string; cliente: string | null; dia: string; dia_en: string }>(
+    `select o.business_id as biz, nullif(u.first_name, '') as cliente, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en
+       from operations o join cities c on c.id = o.city_id join users u on u.id = o.user_id where o.number = $1 and o.kind = 'table'`, [numero])).rows[0];
+  if (o) await avisarNegocio(o.biz, "biz_rsv_si_fuimos", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: numero, dia: { es: o.dia, en: o.dia_en } }, { href: `/panel/${o.biz}/hoy?det=rsv:${numero}`, ref: ["table", numero] });
 }
 
 /* 5c · Bloquear es mutuo e invisible también en la bandeja: un aviso que provocó alguien con quien hay un bloqueo (en cualquier
@@ -284,20 +360,22 @@ const SIN_BLOQUEO_GRUPO = `(n.actor_ids is null or not exists (select 1 from use
 const VISIBLE_AVISO = `(n.tpl not in ('com_comment', 'com_reply', 'com_mention', 'com_react') or n.ref_id !~ '^[0-9]{1,18}$' or exists (
   select 1 from com_comments c join com_posts p on p.id = c.post_id where n.ref_kind = 'com_comment' and c.id = case when n.ref_id ~ '^[0-9]{1,18}$' then n.ref_id::bigint end and c.status = 'visible' and p.status = 'visible'
   union all select 1 from com_posts p where n.ref_kind = 'com_post' and p.id = case when n.ref_id ~ '^[0-9]{1,18}$' then n.ref_id::bigint end and p.status = 'visible'))`;
+/* E-3 · El aviso de un negocio es de quien sigue en el equipo y con la parte que lo abre (aviso_vive, 1242): a quien quitaron, o perdió la parte, deja de verse, de contar y de abrirse. */
+export const AVISO_SUYO = `(n.member_id is null or aviso_vive(n.member_id, n.tpl))`;
 /* La bandeja (APP-NOTIF): los avisos de la persona, los nuevos primero, con cursor. 18 dic · Como Facebook: «Nuevas» (sin leer) y «Anteriores»; lo
    unido a un grupo (merged_into) no sale. */
 export async function misAvisos(userId: string, antes: string | null) {
   const cur = antes && /^\d{1,18}$/.test(antes) ? antes : null;
   const L = (await db().query<{ id: string; tpl: string; title: string; body: string; href: string | null; at: string; leido: boolean }>(
     `select id::text, tpl, title, body, href, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, read_at is not null as leido
-       from notifications n where n.user_id = $1 and not n.held_digest and n.merged_into is null and ($2::bigint is null or n.id < $2::bigint) and ${VISIBLE_AVISO} and ${SIN_BLOQUEO_GRUPO} and ${SIN_BLOQUEO_AVISO}
+       from notifications n where n.user_id = $1 and not n.held_digest and n.merged_into is null and ($2::bigint is null or n.id < $2::bigint) and ${AVISO_SUYO} and ${VISIBLE_AVISO} and ${SIN_BLOQUEO_GRUPO} and ${SIN_BLOQUEO_AVISO}
       order by n.id desc limit 31`, [userId, cur])).rows;
   return { filas: L.slice(0, 30), sig: L.length > 30 ? L[29]!.id : null };
 }
 /* El número de la campana: lo que llegó y todavía no se vio (abrir la campana lo apaga; cada aviso sigue «Nueva» hasta tocarlo). Por el índice de los sin
    leer de la persona (notifications_unread_idx). */
 export async function noLeidos(userId: string) {
-  return (await db().query<{ n: number }>(`select count(*)::int as n from notifications n where n.user_id = $1 and n.read_at is null and n.seen_at is null and not n.held_digest and ${SIN_BLOQUEO_AVISO} and ${SIN_BLOQUEO_GRUPO} and ${VISIBLE_AVISO}`, [userId])).rows[0]?.n ?? 0;
+  return (await db().query<{ n: number }>(`select count(*)::int as n from notifications n where n.user_id = $1 and n.read_at is null and n.seen_at is null and not n.held_digest and ${AVISO_SUYO} and ${SIN_BLOQUEO_AVISO} and ${SIN_BLOQUEO_GRUPO} and ${VISIBLE_AVISO}`, [userId])).rows[0]?.n ?? 0;
 }
 /* Abrir la campana: todo lo que llegó queda visto (el número se apaga). */
 export async function marcarVistos(userId: string) {
@@ -311,7 +389,7 @@ export async function marcarLeidos(userId: string) {
 export async function abrirAviso(userId: string, id: string): Promise<string | null> {
   if (!/^\d{1,18}$/.test(id)) return null;
   const r = (await db().query<{ href: string | null }>(
-    `update notifications set read_at = coalesce(read_at, now()), seen_at = coalesce(seen_at, now()) where id = $2::bigint and user_id = $1 returning href`, [userId, id])).rows[0];
+    `update notifications n set read_at = coalesce(n.read_at, now()), seen_at = coalesce(n.seen_at, now()) where n.id = $2::bigint and n.user_id = $1 and ${AVISO_SUYO} returning n.href`, [userId, id])).rows[0];
   return r?.href && /^\/(?!\/)/.test(r.href) ? r.href : null;
 }
 

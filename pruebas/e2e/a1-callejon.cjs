@@ -254,10 +254,10 @@ const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelarNegocio(m.b, 
       { const m = await nuevo(); await llama(m, R1, 3); const d = await db.connect(); try { await d.query('begin'); await d.query(`insert into platform_config (key, value) values ('nadie_llamada_min_seg', '40') on conflict (key) do update set value = excluded.value`);
           ok((await d.query(`select llamada_sono(k) as s from masked_calls k where id = $1::bigint`, [m.llamada])).rows[0].s === 'corta' && (await fila2(m)).sono === 'si', 'los segundos salen de Configuración'); } finally { await d.query('rollback'); d.release(); } } }
 
-    { const m = await probado(F), v = await NE.vistaNoEntrega(m.op, F), r = await cierra(m, NADIE, 0), e = await est(m), A = await cliente(m), rep = (await avisos(m)).filter((a) => a.tpl === 'drv_cx');
+    { const m = await probado(F), v = await NE.vistaNoEntrega(m.op, F), r = await cierra(m, NADIE, 0), e = await est(m), A = await cliente(m), rep = (await avisos(m)).filter((a) => a.tpl === 'drv_devuelve');
       ok(v?.ofreceNadie && v.nadie === 0 && v.negocio === 3000 && v.pruebas.faltan.length === 0, 'Comida: lo que verá el negocio antes de confirmar', v);
       ok(r.ok && e.st === 'cancelled' && e.por === 'business' && e.motivo === NADIE && (await devs(m)).length === 0 && (await tarjeta(m)).paga === 3000, 'Comida, nadie abrió: no vuelve nada y nunca queda «terminado»', [r, e]);
-      ok(A.length === 1 && A[0].u === U && /No hay devolución/.test(A[0].es) && !/\{/.test(A[0].es + A[0].t) && rep.length === 1 && rep[0].u === R1, 'el cliente lo lee y el repartidor también', [A, rep]);
+      ok(A.length === 1 && A[0].u === U && /No hay devolución/.test(A[0].es) && !/\{/.test(A[0].es + A[0].t) && rep.length === 1 && rep[0].u === R1 && /devuélvelo a/.test(rep[0].es), 'el cliente lo lee, y el repartidor sabe que devuelve la comida', [A, rep]);
       const n = await q1(`select note from operation_events where operation_id = $1::bigint and kind = 'not_delivered'`, [m.op]), au = await q1(`select after from audit_entries where action = 'pedido.no_entregado' and target_id = $1`, [m.op]);
       ok(n?.note.foto && /Lo dice Duena/.test(n.note.es) && au?.after.pruebas.llamadas === 2 && au.after.devuelve === 0, 'el evento y la auditoría dicen quién y con qué pruebas', [n, au]);
       const r2 = await cierra(m, NADIE, 0); await NE.barrerNoEntregados(); ok(r2.ok && (await avisos(m)).length === 3 && (await devs(m)).length === 0, 'otro toque y el barrido no repiten nada', [r2, await avisos(m)]); }
@@ -328,6 +328,12 @@ const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelarNegocio(m.b, 
     const DIA = 1440, NOM = { [F]: 'Comida', [M]: 'Mercados', [T]: 'Tiendas' }, PLAZO = { [F]: 60, [M]: 60, [T]: 7 * DIA }, EQUIPO = { [F]: 180, [M]: 180, [T]: 14 * DIA };
     // Uno que salió hace tantos minutos, de una persona nueva (el tope de ayudas es por persona). La tienda, con «3-5» días: 5 + 2.
     const hace = async (b, m, o = {}) => { const uid = await persona('Espera'), x = await salio(b, { ...o, uid }); x.cli = uid; if (b === T) await db.query(`update operations set details = details || '{"ship_days":"3-5"}' where id = $1::bigint`, [x.op]); await evento(x, 'on_the_way', DU, m); return x; };
+    // 23 dic · La hoja de «Ayuda con el pedido» ofrece primero «No me llegó» cuando va tarde, y no antes. El repartidor ve lo suyo mientras está en el equipo.
+    { const H = L('lib/compa/hoja'), tarde = await hace(F, 400), pronto = await hace(F, 5), z = async (m) => H.razonesDe(await H.opVecino(m.cli, m.num)).map((r) => r.l.es);
+      const a = await z(tarde), b = await z(pronto); ok(a[0] === 'No me llegó' && !a.includes('Cancelarlo') && b[0] === 'Cancelarlo' && !b.includes('No me llegó'), 'la hoja: tarde, «No me llegó» primero; a tiempo, lo de siempre', [a, b]); }
+    { const m = await salio(F), v = async () => (await L('lib/repartidor').misEntregas(R2, m.num)).length, st = (x) => db.query(`update delivery_drivers set status = $2, removed_at = case when $2 = 'removed' then now() end where id = $1::bigint`, [DVR[F][R2], x]);
+      await db.query(`update operations set driver_id = $2::bigint where id = $1::bigint`, [m.op, DVR[F][R2]]); const n0 = await v(); await st('removed'); const n1 = await v(); await st('active');
+      ok(n0 === 1 && n1 === 0 && (await v()) === 1, 'el repartidor ve sus entregas solo mientras está en el equipo', [n0, n1]); }
     const ver = (m, u = m.cli) => (m.b === F ? AYU.ayudaDePedido(u, m.num) : AYC.ayudaDeCita(u, m.num));
     const pide = (m, reason, wants = 'devolver', u = m.cli) => (m.b === F ? AYU.pedirAyuda(u, m.num, { reason, wants, body: 'Llevo rato esperando y no llega', items: [{ n: 'Arroz a1', q: 1 }] }) : AYC.pedirAyudaCita(u, m.num, { reason, wants: { devolver: 'rev', reponer: 'corr' }[wants], body: 'Llevo rato esperando y no llega' }));
     const suAyuda = (m) => q(`select id::text, status as st, reason as r, offer_cents as offer from help_requests where operation_id = $1::bigint`, [m.op]);
@@ -342,7 +348,7 @@ const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelarNegocio(m.b, 
       ok(v.puede && v.soloNoLlego && !v.noEntregado && malos.every((r) => !r.ok && r.msg.en) && (await suAyuda(m)).length === 0, 'pasado el plazo: solo «No me llegó», sin reposición y solo quien lo pidió', [v, malos]);
       const dos = await Promise.all([pide(m, 'nollego'), pide(m, 'nollego')]), H = await suAyuda(m);
       ok(dos.filter((r) => r.ok).length === 1 && H.length === 1 && H[0].st === 'open' && H[0].r === 'nollego' && await como(m) === f, 'se pide una vez y no mueve dinero ni estado', [dos, H]);
-      await db.query(`update help_requests set created_at = now() - interval '10 days' where id = $1::bigint`, [H[0].id]); await AYU.escalarVencidas();
+      await db.query(`update help_requests set created_at = now() - interval '10 days', respond_by = now() - interval '1 minute' where id = $1::bigint`, [H[0].id]); await AYU.escalarVencidas();
       ok((await suAyuda(m))[0].st === 'escalated' && (await q1(`select count(*)::int as n from queue_items where subject_kind = 'help_request' and subject_id = $1`, [H[0].id])).n === 1 && await como(m) === f, 'si el negocio no contesta, pasa al equipo, y el dinero sigue igual', await suAyuda(m));
       // Marcado entregado y cerrado como no entregado: 7 días.
       const listo = async (dias) => { const x = await hace(b, 2 * DIA, { st: 'done', stage: 'delivered', det: 'entregado', pay: 'captured' }); await db.query(`update operations set done_at = now() - make_interval(days => $2::int) where id = $1::bigint`, [x.op, dias]); return x; };

@@ -4,6 +4,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { AltaCatNo } from "./alta-catalogo";
+import { centavosDe } from "../dinero-comun";
 import { herramientaAplicar, recalcularFiltros } from "../oficios";
 import { guardarNoche, recalcularFiltrosNoche } from "../noche";
 import { recalcularFiltrosRetail } from "../retail";
@@ -22,7 +23,7 @@ type Resp = Record<string, unknown>;
 type Ctx = { c: PoolClient; id: string; yo: string; ciudad: string; r: Resp; op: string | null };
 type Res = { ok: true } | { ok: false; es: string; en: string };
 const van = (x: Res | { ok: boolean; es?: string; en?: string }) => { if (!x.ok) throw new AltaCatNo((x as { es: string }).es, (x as { en: string }).en, "C1"); };
-const cents = (v: unknown) => Math.round(Number(v) * 100);
+const cents = (v: unknown) => centavosDe(v);
 const lista = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 
 /* Una licencia que el dueño dice tener: nace «por verificar» (review) y abre su caso en la cola Licencias. Nunca «valid»: eso solo lo pone el equipo. */

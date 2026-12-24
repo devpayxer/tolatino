@@ -31,6 +31,13 @@ export async function esSuNegocio(c: Pick<PoolClient, "query">, staffId: string,
   return !!(await c.query<{ s: boolean | null }>(`select es_su_negocio($1::uuid, $2::text[]) as s`, [a, b])).rows[0]?.s;
 }
 
+/* S-72 (1247) · Ni sobre los boletos que vendió esa persona cuando el negocio era suyo, aunque ya no sea de nadie suyo: es su dinero. `ops`: las órdenes del caso. */
+export async function vendioEsosBoletos(c: Pick<PoolClient, "query">, staffId: string, ...ops: (string | null | undefined)[]): Promise<boolean> {
+  const a = uuidONulo(staffId), b = ops.filter((x): x is string => /^\d{1,18}$/.test(x ?? ""));
+  if (!a || !b.length) return false;
+  return !!(await c.query<{ s: boolean | null }>(`select bool_or(v.uid = cuenta_que_queda($1::uuid)) as s from unnest($2::bigint[]) x cross join lateral evt_venta_dueno(x) v`, [a, b])).rows[0]?.s;
+}
+
 /* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Los negocios de su persona, UNA vez por página: la misma regla que es_su_negocio (es_su_negocio =
    negocios && sus_negocios(staff)), leída de la base sin atajos; la pantalla compara cada fila en memoria («suyo: mios.has(x.negocio)») y no ofrece lo que
    el servidor rechaza. Solo para mostrar: cada acción vuelve a preguntar con esSuNegocio antes de escribir. Guardián equipoNoActuaSobreSuNegocio. */

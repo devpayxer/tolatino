@@ -3,10 +3,11 @@
    según TU seguro, notas (911, idioma, según ingresos, cómo funciona), «Tu seguro» (lista EN TU CUENTA / SOLO ESTA VISITA y
    formulario), la hoja del servicio (precio con o sin seguro, IMPORTANTE, ¿Con quién?) y la columna / barra. Compuesto con el
    sistema de diseño (Button, Chip, Icon). El servidor decide: la compatibilidad se vuelve a calcular al pedir la cita. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ComponentType, type MouseEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type ComponentType, type MouseEvent } from "react";
 import type { Seguro } from "@/lib/mis-seguros";
 import { compat, nombreSeguro, precioSalud, type SeguroRef } from "@/lib/salud-compat";
 import type { SaludPublico, SvcPub } from "@/lib/salud-publico";
@@ -27,7 +28,9 @@ const PARA = [["yo", "Para mí", "For me"], ["hijo", "Para mi hijo o hija", "For
 const LANG = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { es: E2("Español", "Spanish"), en: E2("English", "English"), pt: E2("Português", "Portuguese"), ht: E2("Kreyòl", "Haitian Creole") }; };
 type Seg = SeguroRef & { id: string; last4: string | null; para: string; cuenta: boolean };
 
-export function useSalud(sp: SaludPublico | null, es: boolean) {
+/* alElegir: quien lleva su propia elección (el Booking) se entera solo cuando la persona elige en la hoja «Tu seguro»;
+   `seg` es un objeto nuevo en cada pintado y no sirve para eso. */
+export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: string) => void) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [hoja, setHoja] = useState<string | null>(null);
@@ -68,7 +71,7 @@ export function useSalud(sp: SaludPublico | null, es: boolean) {
   const llegar = () => abrirComoLlegar({ dir: sp.negocio.direccion ?? sp.negocio.nombre });
   return {
     sp, es, E2, nm, secs, notes, seg, segs, cp, riel, desde, soloSinCita, insL, tg, hoja, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null),
-    segHoja, setSegHoja, setTmp, elegir: (id: string) => setSel(id), top: sp.servicios.slice(0, 4).map(item), llamar, llegar, router,
+    segHoja, setSegHoja, setTmp, elegir: (id: string) => { setSel(id); alElegir?.(id); }, cita: !!alElegir, sel, top: sp.servicios.slice(0, 4).map(item), llamar, llegar, router,
   };
 }
 export type Sa = NonNullable<ReturnType<typeof useSalud>>;
@@ -201,6 +204,7 @@ export function SaSeguro({ v }: { v: Sa }) {
   const [modo, setModo] = useState<"list" | "form">(v.segs.length ? "list" : "form");
   const [f, setF] = useState({ kind: "", plan: "", num: "", para: "yo" });
   const [err, setErr] = useState(""), [busy, start] = useTransition();
+  const viva = useRef(true); useEffect(() => { viva.current = true; return () => { viva.current = false; }; }, []);
   if (!v.segHoja) return null;
   const pubs = sp.cat.filter((c) => c.kind === "pub"), privs = sp.cat.filter((c) => c.kind === "priv");
   const planes = f.kind === "priv" ? privs.map((p) => ({ key: p.key, l: es ? p.name.es : p.name.en })) : (pubs.find((p) => p.key === f.kind)?.plans ?? []).map((p) => ({ key: p.key, l: es ? p.name.es : p.name.en }));
@@ -213,13 +217,16 @@ export function SaSeguro({ v }: { v: Sa }) {
       v.setTmp({ id: "tmp", kind: f.kind as SeguroRef["kind"], insurer: f.kind === "priv" ? f.plan : f.kind === "none" ? null : f.kind, plan: f.kind === "priv" || f.kind === "none" ? null : f.plan || null, last4: f.num ? f.num.slice(-4).toUpperCase() : null, para: f.para, cuenta: false });
       v.elegir("tmp"); cerrar(); return;
     }
+    if (v.cita && f.kind === "none") { v.elegir("none"); cerrar(); return; } // en el Booking, «No tengo seguro» ya es una opción: no se guarda otra
     start(async () => {
       const r = await seguroGuardar({ kind: f.kind, plan: f.plan || null, num: f.num || null, para: f.para }).catch(() => null);
       if (!r || !r.ok) { setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo guardar.", "Could not save.")); return; }
-      await seguroUsar(r.id).catch(() => null); v.elegir(r.id); cerrar(); refrescar(v.router);
+      if (!viva.current) { refrescar(v.router); return; } // cerró la hoja mientras guardaba: queda en su cuenta, pero lo elegido después no se pisa
+      if (!v.cita) await seguroUsar(r.id).catch(() => null); // lo que se elige para UNA cita no cambia el principal de la cuenta
+      v.elegir(r.id); cerrar(); refrescar(v.router);
     });
   };
-  const usar = (x: Seg) => { v.elegir(x.id); if (x.cuenta) start(async () => { await seguroUsar(x.id).catch(() => null); refrescar(v.router); }); };
+  const usar = (x: Seg) => { v.elegir(x.id); if (x.cuenta && !v.cita) start(async () => { await seguroUsar(x.id).catch(() => null); refrescar(v.router); }); };
   const lista = modo === "list" && v.segs.length > 0;
   const para = (p: string) => { const x = PARA.find((z) => z[0] === p); return x ? (es ? x[1] : x[2]) : ""; };
   return (
@@ -231,10 +238,10 @@ export function SaSeguro({ v }: { v: Sa }) {
           <button type="button" aria-label={E2("Cerrar", "Close")} onClick={cerrar} className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         </div>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
-          {err && <div role="alert" className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
+          {err && <div role="alert" ref={verAviso} className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
           {lista ? (<>
             <div role="radiogroup" aria-label={E2("Tus seguros", "Your insurance")} className="flex flex-col gap-2">
-              {v.segs.map((x) => { const on = v.seg?.id === x.id; return (
+              {v.segs.map((x) => { const on = (v.cita ? v.sel === x.id || (v.sel === "none" && x.kind === "none") : v.seg?.id === x.id); return (
                 <button key={x.id} type="button" role="radio" aria-checked={on} onClick={() => usar(x)} className={`flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? "border-[1.5px] border-ink" : "border border-ink/10"}`}>
                   <span className={`box-border h-5 w-5 flex-none rounded-full ${on ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25"}`} />
                   <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{nombreSeguro(x, sp.cat, es)}</span><span className="mt-0.5 block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{[x.last4 ? `••• ${x.last4}` : "", para(x.para)].filter(Boolean).join(" · ").toUpperCase()}</span></span>
@@ -254,7 +261,7 @@ export function SaSeguro({ v }: { v: Sa }) {
           </>)}
           <div className="flex items-start gap-[11px] rounded-2xl bg-action/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="lock" size={16} color="var(--tl-action)" /></span><span className="flex-1 text-pretty text-[12px] font-medium leading-[1.5] text-ink/70">{E2("To’Latino no ve tu historial médico. Tu seguro solo se usa para decirte si lo aceptan.", "To’Latino never sees your medical records. Your insurance is only used to tell you if it is accepted.")}</span></div>
         </div>
-        <div className="flex flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4">{lista ? <Button block onClick={cerrar}>{E2("Listo", "Done")}</Button> : <Button block disabled={!can || busy} onClick={guardar}>{busy ? E2("Guardando…", "Saving…") : E2("Guardar seguro", "Save insurance")}</Button>}</div>
+        <div className="flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4">{!lista && !can && <div data-te-falta="" className="mb-2 text-center text-[12px] font-bold text-pro-ink">{!f.kind ? E2("Falta: tu seguro", "Still needed: your insurance") : f.kind === "priv" ? E2("Falta: la compañía", "Still needed: the company") : E2("Falta: el plan", "Still needed: the plan")}</div>}<div className="flex">{lista ? <Button block onClick={cerrar}>{E2("Listo", "Done")}</Button> : <Button block disabled={!can || busy} onClick={guardar}>{busy ? E2("Guardando…", "Saving…") : E2("Guardar seguro", "Save insurance")}</Button>}</div></div>
       </div>
     </div>
   );

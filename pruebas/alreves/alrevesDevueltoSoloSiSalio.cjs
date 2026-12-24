@@ -106,7 +106,7 @@ const casos = [
   // «No hay mesa» vuelve a tirar lo que dijo la pasarela.
   ['no hay mesa tira el resultado', 'apps/web/lib/noche-reservas.ts', 'const s = await soltarRetencion(o.id, { es: "No hay mesa (el local)", en: "No table (the venue)" }); soltada = vistaSoltada(s);', 'await soltarRetencion(o.id, { es: "No hay mesa (el local)", en: "No table (the venue)" }); const s = { e: "liberada" as const, monto: 0 };'],
   // Un pedido vencido vuelve a liberarOperacion directo (sin alerta si no se suelta).
-  ['pedido vencido con liberarOperacion', 'apps/web/lib/pedidos.ts', '(await soltarRetencion(id, { es: "El pedido venció sin que lo aceptaran", en: "The order expired without being accepted" })).e === "retenida"', '(await liberarOperacion(id)) === "fallo"'],
+  ['pedido vencido con liberarOperacion', 'apps/web/lib/pedidos.ts', 'const L = await saldar(llaveSalida(num));', 'await liberarOperacion(id); const L = await saldar(llaveSalida(num));'],
   // El barrido de pagos vuelve a soltar tirando el resultado.
   ['barrido tira el resultado', 'apps/web/lib/cobros.ts', '    else if ((await soltarRetencion(x.op, SWEEP)).e === "retenida") return;', '    else await liberarOperacion(x.op);'],
   // El mercado suelta con .then y tira lo que pasó.
@@ -122,7 +122,9 @@ const casos = [
   // El panel de la noche vuelve a «se liberó su depósito» sin mirar.
   ['panel noche sin soltada', 'apps/web/app/panel/NocheReservas.tsx', '(r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2(', '(r) => (false ? E2("", "") : E2('],
   // La acción del mercado deja de pasar soltada (antes retenida).
-  ['acción mercado sin soltada', 'apps/web/app/panel/acciones-mercado.ts', '(r.ok ? (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) :', '(r.ok ? { ok: true } :'],
+  ['acción mercado sin soltada', 'apps/web/app/panel/acciones-mercado.ts', '(r.ok ? { ...(r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }), ', '(r.ok ? { ok: true, '],
+  // «El mercado no puede» vuelve a avisar «no se cobró nada» sin mirar lo que se saldó.
+  ['merc_no con lo decidido', 'apps/web/lib/mercado.ts', 'conMotivo(motivoCxNegTexto(mo.m, mo.t), conEspacio(dineroCliente(L)))', 'conMotivo(motivoCxNegTexto(mo.m, mo.t), { es: " No se cobró nada.", en: " Nothing was charged." })'],
   // «No me sirve» de la fiesta vuelve a «se liberó tu depósito» sin mirar.
   ['fiesta no me sirve sin soltada', 'apps/web/app/(app)/fiesta/[num]/FiestaEstado.tsx', 'setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok)', 'setFlash(ok)'],
   // La alerta vuelve a llamarse solo «retención renovada».
@@ -210,6 +212,8 @@ const casos = [
   ['fiesta: otra hora «se libera tu depósito»', FE, '`${E2("La fecha está libre, pero a otra hora.", "The date is free, but at another time.")}${nm(pideSoltarSi("sirve", x.pago, dinero))}`', 'E2("La fecha está libre, pero a otra hora. Si no te sirve, se libera tu depósito.", "The date is free, but at another time. If it does not work, your deposit is released.")'],
   ['inscripción: «te devolvemos» antes de empezar', IE, '!empezo ? `${E2("Todavía no empieza: es gratis.", "It has not started yet: it is free.")} ${pideCx || sinCargo}`', '!empezo ? E2(`Todavía no empieza: te devolvemos ${usdI(x.mat)}.`, `It has not started yet: we refund ${usdI(x.mat)}.`)'],
   ['evento privado: la hoja vuelve a «te devolvemos»', EE, '${E2(`Faltan más de ${x.cancelH} h: es gratis.`, `More than ${x.cancelH} h left: it is free.`)} ${pideCx || sinCargo}', 'E2(`Faltan más de ${x.cancelH} h: te devolvemos ${dinero(x.pago.monto - x.pago.devuelto)} en 3–5 días hábiles.`, `More than ${x.cancelH} h left: we refund ${dinero(x.pago.monto - x.pago.devuelto)} in 3–5 business days.`)'],
+  ['inscripción: tarde con la matrícula entera sin mirar el cobro (S-62)', IE, ': costoCx.cents > 0 ? E2(', ': x.mat > 0 ? E2('],
+  ['inscripción: la cuenta única deja de mirar el cobro (S-62)', 'apps/web/lib/inscripciones-comun.ts', 'cents: o.empezo && o.mat > 0 && (o.pago === "captured" || o.pago === "partially_refunded") ?', 'cents: o.empezo && o.mat > 0 ?'],
   ['evento privado: tarde con el depósito entero sin mirar', EE, ': cobrado && queda > 0 ? (queda === x.pago.monto ? E2(`Faltan menos de ${x.cancelH} h: el depósito de ${dinero(queda)} se queda con ${B}.`', ': x.pago.monto > 0 ? (true ? E2(`Faltan menos de ${x.cancelH} h: el depósito de ${dinero(x.pago.monto)} se queda con ${B}.`'],
   ['evento privado: «Depósito cobrado» con la captura sin salir', EE, 'if (st === "confirmed" && ac) nota = cobrado ? [', 'if (st === "confirmed" && ac) nota = x.pago.st !== "failed" ? ['],
   ['evento privado: la propuesta «te devolvemos el depósito»', EE, '(pedimos la devolución del depósito a tu tarjeta)', '(te devolvemos el depósito en 3–5 días hábiles)'],

@@ -23,7 +23,7 @@ const casos = [
   [G, M, " and k.key not like 'seguro%' and k.key <> 'irs_501c3'\n", "\n"],
   [G, L, "o.business_id = i.business_id and o.template_id", "o.template_id"],
   [G, L, "if (grado === \"claro\") {", "if (grado) {"],
-  [G, L, "if (x.ok && suyo) await", "if (x.ok) await"],
+  [G, L, "if (x.ok && suyo && !aviso) await", "if (x.ok) await"],
   [G, L, "f.template_id = i.template_id and f.frase = n.es", "f.template_id = i.template_id"],
   [G, M, "permiso_vigente(p_business, t.license_need)", "true"],
   [G, M, "l.status = 'valid' and l.member_id is null and not k.alcohol", "l.status <> 'withdrawn'"],

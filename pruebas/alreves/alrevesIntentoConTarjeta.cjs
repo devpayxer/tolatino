@@ -4,6 +4,7 @@ const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos 
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'intentoConTarjeta', L = 'apps/web/lib/', I = L + 'pagos/intento-tarjeta.ts', P = L + 'pagos/pasarela.ts', N = 'apps/web/app/(app)/n/[id]/';
 const casos = [
+  [G, 'scripts/contrato-stripe/correr.sh', ' "$RAIZ/apps/web/lib/pagos/intento-tarjeta.ts"', ''],
   [G, I, 'new Set(["no", "soltado"])', 'new Set(["no", "soltado", "sin_respuesta"])'],
   [G, I, 'idem: f.n ? `${llave}-r${f.n}` : llave', 'idem: llave'],
   [G, I, 'on conflict (base_idem, n) do nothing', ''],
@@ -19,12 +20,12 @@ const casos = [
   [G, P, 'union all select 1 from sponsorship_payments where pi = $1::text limit 1', 'limit 1'],
   [G, P, '=> soltarIntento(pi, x), simulada', '=> (await pasarela.liberar(pi)).ok, simulada'],
   [G, P, 'if (!a || a.monto === centavos ||', 'if (!a || a.monto > 0 ||'],
-  [G, P, 'if (x.usuario && !x.fuera && !(await soltarOtroMonto(x.idem, x.centavos, x.usuario.id)))', 'if (false)'],
+  [G, P, 'if (x.usuario && !x.fuera && !(await soltarPrevioDeOtroMonto(x.idem, x.centavos, x.usuario.id)))', 'if (false)'],
   [G, I, 'if (!st) return espera;', ''],
   [G, I, 'if (f && f.uid !== x.usuario!.id) return espera;', ''],
   [G, L + 'viajes.ts', 'usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: {', 'meta: {'],
   [G, P, 'const idem = I.i.idem; x = { ...x, meta: I.i.meta };', 'const idem = v?.idem ?? x.idem;'],
-  [G, L + 'citas.ts', 'idem: `cita-${f.clave}-${pm.slice(-24)}`', 'idem: `cita-${f.clave}`'],
+  [G, L + 'citas.ts', 'idem: `cita-${f.clave}-${dep}-${pm.slice(-24)}`', 'idem: `cita-${f.clave}-${dep}`'],
   [G, L + 'envios.ts', '-${clave}-${p.slice(-24)}`', '-${clave}`'],
   [G, L + 'patrocinio.ts', 'idem: `${x.idem}-${x.pm.slice(-24)}`', 'idem: x.idem'],
   [G, L + 'patrocinio-evento.ts', 'from sponsorship_payments where idem_key = $1`, [idem]', 'from sponsorship_payments where idem_key = $1`, [idem + card.pm]'],

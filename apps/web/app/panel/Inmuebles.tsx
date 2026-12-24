@@ -16,9 +16,10 @@ import {
   alMes, conCuota, cortoVis, cuotaTexto, fechaInm, lineaInm, mudarteTexto, porL, reglasInm, resumenInm, sinPropiedades, soloZona, tituloInm, usd, visible,
   type Deal, type EstadoProp, type HerrInm, type KindProp, type Laundry, type PropInm, type Util, type VisitaPat,
 } from "@/lib/inmuebles-comun";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import { inmEstado, inmGuardar, inmHerramienta } from "./acciones-inm";
 import type { Ctx, Sec } from "./Panel";
+import { enteroDe, leerDolares, leerEntero, malEscrito, noSiMal, numeroDe, tecleo } from "@/lib/numero-escrito";
 
 const lock = (t: string, s: string): Fila => ({ icon: "lock", ibg: "rgba(11,14,18,.06)", ifg: "var(--tl-ink)", t, s, compact: true });
 const VIV = (k: KindProp) => !["local", "oficina", "bodega", "cocina", "salon", "almacen", "parqueo"].includes(k);
@@ -82,8 +83,8 @@ type FP = {
   utilities: Util[]; parking: boolean; laundry: Laundry; papers: string; papersEn: string; lease: string; leaseEn: string; mayores: boolean; addr: string; zip: string; zona: boolean;
   visitas: VisitaPat[]; cupo: number; vDow: number; vMin: number;
 };
-const dol = (s: string) => Math.round((parseFloat(s.replace(/[^0-9.]/g, "")) || 0)) * 100;
-const num = (v: string) => v.replace(/[^0-9]/g, "").slice(0, 9);
+/* Dólares enteros. Vacío = 0; mal escrito = NaN (la caja dice por qué y no se guarda). */
+const dol = (s: string) => numeroDe(s, leerDolares, 0);
 
 export function propiedadDetalle(c: Ctx, id: string): Sec {
   const { E2, es } = c, h = c.svc?.inm, isNew = id === "new", p0 = h?.props.find((x) => x.id === id) ?? null;
@@ -104,10 +105,10 @@ export function propiedadDetalle(c: Ctx, id: string): Sec {
   const out: (Bloque | null)[] = [{ type: "head", eye: isNew ? E2("PROPIEDAD NUEVA", "NEW PROPERTY") : `${E2("PROPIEDAD", "PROPERTY")} · ${d.deal === "renta" ? E2("EN RENTA", "FOR RENT") : E2("EN VENTA", "FOR SALE")}`,
     t: isNew ? E2("Nueva propiedad", "New property") : bi(p0!.name, es), s: isNew ? E2("Con el nombre, lo que pagan, la dirección y una hora de visita ya sale en tu página.", "With the name, what they pay, the address and one viewing time it shows on your page.") : [es ? P.es : P.en, cuartos(p0!, es)].filter(Boolean).join(" · "), onBack: c.closeDet }];
   if (p0?.adm != null) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino ocultó esta propiedad: no sale en tu página. Motivo: ${p0.adm}`, `To’Latino hid this property: it is not on your page. Reason: ${p0.adm}`) });
-  if (p0?.senior && p0.seniorSt === "review") out.push({ type: "note", tone: "info", icon: "clock", t: E2("To’Latino revisa la declaración de vivienda para mayores.", "To’Latino is reviewing the senior housing declaration.") });
+  if (p0?.senior && p0.seniorSt === "review") out.push({ type: "note", tone: "info", icon: "clock", t: E2("To’Latino revisa la declaración de vivienda para mayores. Sale en tu página cuando la confirme.", "To’Latino is reviewing the senior housing declaration. It shows on your page once confirmed.") });
   // Fotos (las que ya están en tu galería o nuevas).
   out.push({ type: "photos", k: E2("FOTOS · LA PRIMERA SALE EN LA LISTA", "PHOTOS · THE FIRST ONE SHOWS IN THE LIST"), count: `${d.fotos.length}/8`, cols: 4, items: d.fotos.map((u) => ({ key: u, bg: `url("${u}")`, onClick: () => set({ fotos: d.fotos.filter((x) => x !== u) }) })),
-    addL: E2("Subir foto", "Upload photo"), onAdd: d.fotos.length >= 8 ? undefined : () => c.pickFiles(true, async (fs) => { const L = [...d.fotos]; for (const f of fs.slice(0, 8 - L.length)) { const r = await subirFoto(f); if (r.ok && r.url) L.push(r.url); else { c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); break; } } set({ fotos: L }); }) });
+    addL: E2("Subir foto", "Upload photo"), onAdd: d.fotos.length >= 8 ? undefined : () => c.pickFiles(true, async (fs) => { const L = [...d.fotos]; for (const f of juntas("item", fs.slice(0, 8 - L.length))) { const r = await subirFoto(f); if (r.ok && r.url) L.push(r.url); else { c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); break; } } set({ fotos: L }); }) });
   if (d.fotos.length) out.push({ type: "note", tone: "info", icon: "image", t: E2("Toca una foto para quitarla. Nada de personas ni papeles en las fotos.", "Tap a photo to remove it. No people or documents in photos.") });
   if (isNew) out.push({ type: "chips", k: E2("¿SE RENTA O SE VENDE?", "FOR RENT OR FOR SALE?"), items: (["renta", "venta"] as Deal[]).map((x) => ({ l: x === "renta" ? E2("En renta", "For rent") : E2("En venta", "For sale"), v: d.deal === x ? "selected" : "filter",
     onClick: () => set({ deal: x, kind: x === "venta" ? "venta_casa" : "apto", zona: false }) })) });
@@ -120,21 +121,21 @@ export function propiedadDetalle(c: Ctx, id: string): Sec {
   out.push({ type: "group", k: E2("LA PROPIEDAD", "THE PROPERTY") });
   if (VIV(d.kind) && d.kind !== "terreno") out.push({ type: "step", t: E2("Recámaras", "Bedrooms"), v: d.beds == null ? "—" : d.beds === 0 ? E2("Estudio", "Studio") : String(d.beds), onM: () => set({ beds: Math.max(0, (d.beds ?? 1) - 1) }), onP: () => set({ beds: Math.min(12, (d.beds ?? -1) + 1) }) },
     { type: "step", t: E2("Baños", "Baths"), v: d.baths == null ? "—" : String(d.baths), onM: () => set({ baths: Math.max(0, (d.baths ?? 1) - 0.5) }), onP: () => set({ baths: Math.min(12, (d.baths ?? 0) + 0.5) }) });
-  out.push({ type: "field", k: E2("PIES² · OPCIONAL", "SQ FT · OPTIONAL"), val: d.sqft, im: "numeric", suf: E2("pies²", "sq ft"), onChange: (v) => set({ sqft: num(v) }) });
+  out.push({ type: "field", k: E2("PIES² · OPCIONAL", "SQ FT · OPTIONAL"), val: d.sqft, im: "numeric", suf: E2("pies²", "sq ft"), help: malEscrito(E2, d.sqft, leerEntero), onChange: (v) => set({ sqft: tecleo(v) }) });
   // Lo que pagan: «Para mudarte» y la cuota estimada salen del servidor (se recalculan al guardar).
   if (d.deal === "renta") {
     out.push({ type: "group", k: E2("LO QUE PAGAN", "WHAT THEY PAY") },
-      { type: "field", k: P.per === "hora" ? E2("PRECIO POR HORA", "PRICE PER HOUR") : P.per === "fecha" ? E2("PRECIO POR FECHA", "PRICE PER DATE") : E2("RENTA AL MES", "MONTHLY RENT"), val: d.rent, pre: "$", im: "numeric", ph: "0", onChange: (v) => set({ rent: num(v) }) });
+      { type: "field", k: P.per === "hora" ? E2("PRECIO POR HORA", "PRICE PER HOUR") : P.per === "fecha" ? E2("PRECIO POR FECHA", "PRICE PER DATE") : E2("RENTA AL MES", "MONTHLY RENT"), val: d.rent, pre: "$", im: "numeric", ph: "0", help: malEscrito(E2, d.rent, leerDolares), onChange: (v) => set({ rent: tecleo(v) }) });
     if (alMes(d.kind)) {
       const r = dol(d.rent);
-      out.push({ type: "field", k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, pre: "$", im: "numeric", ph: "0", help: r ? E2(`Hasta 2 meses de renta: ${usd(2 * r)}. Se devuelve al mudarse, menos daños con foto.`, `Up to 2 months of rent: ${usd(2 * r)}. Returned at move-out, minus photo-documented damage.`) : E2("Hasta 2 meses de renta.", "Up to 2 months of rent."), onChange: (v) => set({ dep: num(v) }) },
-        { type: "field", k: E2("CUOTA DE SOLICITUD", "APPLICATION FEE"), val: d.fee, pre: "$", im: "numeric", ph: "0", help: E2("0 si no cobras. Si cobras (hasta $100), entra en «Para mudarte».", "0 if you don’t charge. If you do (up to $100), it goes into “To move in”."), onChange: (v) => set({ fee: num(v) }) },
+      out.push({ type: "field", k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, pre: "$", im: "numeric", ph: "0", help: malEscrito(E2, d.dep, leerDolares) ?? (r ? E2(`Hasta 2 meses de renta: ${usd(2 * r)}. Se devuelve al mudarse, menos daños con foto.`, `Up to 2 months of rent: ${usd(2 * r)}. Returned at move-out, minus photo-documented damage.`) : E2("Hasta 2 meses de renta.", "Up to 2 months of rent.")), onChange: (v) => set({ dep: tecleo(v) }) },
+        { type: "field", k: E2("CUOTA DE SOLICITUD", "APPLICATION FEE"), val: d.fee, pre: "$", im: "numeric", ph: "0", help: malEscrito(E2, d.fee, leerDolares) ?? E2("0 si no cobras. Si cobras (hasta $100), entra en «Para mudarte».", "0 if you don’t charge. If you do (up to $100), it goes into “To move in”."), onChange: (v) => set({ fee: tecleo(v) }) },
         { type: "field", k: E2("OTRO PAGO OBLIGATORIO PARA MUDARSE · OPCIONAL", "OTHER REQUIRED MOVE-IN PAYMENT · OPTIONAL"), val: d.otroL, max: 40, ph: E2("Ej. Último mes", "e.g. Last month"), onChange: (v) => set({ otroL: v.slice(0, 40) }) });
-      if (d.otroL.trim()) out.push({ type: "field", k: E2("CUÁNTO", "HOW MUCH"), val: d.otroC, pre: "$", im: "numeric", ph: "0", onChange: (v) => set({ otroC: num(v) }) });
+      if (d.otroL.trim()) out.push({ type: "field", k: E2("CUÁNTO", "HOW MUCH"), val: d.otroC, pre: "$", im: "numeric", ph: "0", help: malEscrito(E2, d.otroC, leerDolares), onChange: (v) => set({ otroC: tecleo(v) }) });
       out.push({ type: "kv", items: [{ k: E2("PARA MUDARTE · LO CALCULA TO’LATINO", "TO MOVE IN · CALCULATED BY TO’LATINO"), v: p0?.moveIn != null && !F.dirty ? mudarteTexto(p0, es) : E2("Se calcula al guardar", "Calculated when you save") }] });
     }
   } else {
-    out.push({ type: "group", k: E2("PRECIO", "PRICE") }, { type: "field", k: E2("PRECIO DE VENTA", "SALE PRICE"), val: d.price, pre: "$", im: "numeric", ph: "0", onChange: (v) => set({ price: num(v) }) });
+    out.push({ type: "group", k: E2("PRECIO", "PRICE") }, { type: "field", k: E2("PRECIO DE VENTA", "SALE PRICE"), val: d.price, pre: "$", im: "numeric", ph: "0", help: malEscrito(E2, d.price, leerDolares), onChange: (v) => set({ price: tecleo(v) }) });
     if (conCuota(d.kind)) {
       out.push({ type: "chips", k: E2("ENGANCHE PARA LA CUOTA ESTIMADA", "DOWN PAYMENT FOR THE ESTIMATED PAYMENT"), items: ENGANCHES.map((n) => ({ l: `${n} %`, v: d.pct === n ? "selected" : "filter", onClick: () => set({ pct: n }) })) });
       out.push({ type: "kv", items: [{ k: E2("CUOTA ESTIMADA · LA CALCULA TO’LATINO", "ESTIMATED PAYMENT · CALCULATED BY TO’LATINO"), v: p0?.cuota != null && !F.dirty ? cuotaTexto(p0.cuota, p0.downPct, es) : E2("Cuota estimada: se calcula al guardar", "Estimated payment: calculated when you save") }] });
@@ -192,13 +193,13 @@ export function propiedadDetalle(c: Ctx, id: string): Sec {
   const miss = [d.name.trim().length < 3 ? E2("nombre", "name") : null, d.deal === "renta" ? (dol(d.rent) ? null : E2("renta", "rent")) : precio ? null : E2("precio", "price"),
     d.addr.trim().length < 4 ? E2("dirección", "address") : null, d.zip.length !== 5 ? E2("código postal", "ZIP") : null,
     d.deal === "renta" && VIV(d.kind) && !d.visitas.some((v) => v.on) ? E2("una hora de visita", "a viewing time") : null, d.kind === "mayores" && !d.mayores ? E2("la declaración de mayores", "the senior declaration") : null].filter(Boolean);
-  if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
+  if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   return { blocks: out, ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew,
     toast: E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), onDone: () => c.closeDet(),
-    apply: (x: FP) => inmGuardar(c.d.id, isNew ? "new" : id, {
+    apply: (x: FP) => noSiMal([x.sqft, leerEntero], ...(x.deal === "renta" ? [x.rent, x.dep, x.fee, x.otroL.trim() ? x.otroC : ""] : [x.price]).map((t) => [t, leerDolares] as const)) ?? inmGuardar(c.d.id, isNew ? "new" : id, {
       deal: x.deal, kind: x.kind, name: { es: x.name, en: x.en }, desc: { es: x.desc, en: x.descEn }, fotos: x.fotos, beds: VIV(x.kind) && x.kind !== "terreno" ? x.beds : null, baths: VIV(x.kind) && x.kind !== "terreno" ? x.baths : null,
-      sqft: x.sqft ? Number(x.sqft) : null, rent: x.deal === "renta" ? dol(x.rent) : null, price: x.deal === "venta" ? dol(x.price) : null,
-      dep: dol(x.dep), appFee: dol(x.fee), fee: x.otroL.trim() ? { label: { es: x.otroL.trim(), en: x.otroL.trim() }, cents: dol(x.otroC) } : null, downPct: x.deal === "venta" && conCuota(x.kind) ? x.pct : null,
+      sqft: x.sqft.trim() ? enteroDe(x.sqft) : null, rent: x.deal === "renta" ? dol(x.rent) : null, price: x.deal === "venta" ? dol(x.price) : null,
+      dep: dol(x.dep) || 0, appFee: dol(x.fee) || 0, fee: x.otroL.trim() ? { label: { es: x.otroL.trim(), en: x.otroL.trim() }, cents: dol(x.otroC) } : null, downPct: x.deal === "venta" && conCuota(x.kind) ? x.pct : null,
       disponible: x.deal === "renta" ? x.disp : null, furnished: x.furnished, pets: x.pets, s8: x.s8, ssnReq: x.ssnReq, utilities: x.utilities, parking: x.parking, laundry: x.laundry,
       papers: { es: x.papers, en: x.papersEn }, lease: { es: x.lease, en: x.leaseEn }, mayores: x.mayores, addr: x.addr, zip: x.zip, soloZona: x.zona, visitas: x.visitas, cupo: x.cupo,
     }) } };

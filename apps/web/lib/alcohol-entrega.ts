@@ -113,12 +113,13 @@ function rampEnPalabras(e: unknown): Bi {
   return { es: "No pudimos guardar la constancia. Inténtalo otra vez.", en: "We could not save the certificate. Try again." };
 }
 /* El negocio sube la constancia RAMP de un repartidor de su equipo (el archivo ya está en privado/ramp/ por la subida privada). */
-export async function subirRamp(userId: string, driverId: string, llave: string, vence: string, alGuardar?: AlGuardar<{ id: string }>): Promise<ResE & { id?: string }> {
+export async function subirRamp(userId: string, driverId: string, llave: string, vence: string, alGuardar?: AlGuardar<{ id: string }>, antes?: (c: PoolClient) => Promise<void>): Promise<ResE & { id?: string }> {
   if (!UUID.test(userId) || !ID.test(driverId)) return no("Ese repartidor no existe.", "That driver does not exist.");
   if (!RAMP_LLAVE.test(llave)) return no("Sube la constancia otra vez (foto o PDF).", "Upload the certificate again (photo or PDF).");
   if (!DIA.test(vence) || Number.isNaN(Date.parse(`${vence}T12:00:00Z`))) return no("Escribe la fecha de vencimiento de la constancia.", "Enter the certificate's expiration date.");
   try {
     return await txAcceso({ usuario: userId }, async (c) => {
+      if (antes) await antes(c); // S-47 · su contenido, antes de su fila
       const r = (await c.query<{ r: { ok: boolean; id?: number; motivo?: string } }>(`select alcohol_ramp_subir($1::uuid, $2::bigint, $3, $4::date) as r`, [userId, driverId, llave, vence])).rows[0]?.r;
       if (!r?.ok) return r?.motivo === "vencida" ? no("Esa constancia ya venció. Sube la vigente.", "That certificate is expired. Upload the current one.") : no(rampEnPalabras(null).es, rampEnPalabras(null).en);
       if (alGuardar) await alGuardar(c, { id: String(r.id) });
@@ -200,8 +201,7 @@ export async function volvioALaTienda(negocio: string, numero: string, actorId: 
   const o = (await db().query<{ id: string; mode: string | null; drv: boolean; cli: string; puede: boolean; vuelta: boolean; k: string | null; vieja: boolean }>(
     `select o.id::text, o.mode, o.user_id::text as cli,
             exists (select 1 from delivery_drivers d where d.id = o.driver_id and d.business_id = o.business_id and d.status = 'active' and d.kind = 'fixed') as drv,
-            exists (select 1 from business_members m where m.business_id = o.business_id and m.user_id = $3::uuid and m.status = 'active' and m.panel_off_at is null
-                     and (m.kind = 'owner' or m.panel_access && array['all', 'ord']::text[])) as puede,
+            equipo_hoy_puede(o.business_id, $3::uuid, array['ord']) as puede,
             exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'alc_vuelta') as vuelta,
             (select v.id::text from alcohol_vuelta_de(o.id, null) v) as k,
             coalesce((select v.checked_at < now() - make_interval(mins => cfg_int('alcohol_vuelta_espera_min')) from alcohol_vuelta_de(o.id, null) v), false) as vieja
@@ -223,8 +223,7 @@ export async function estadoVuelta(negocio: string, numero: string, actorId: str
   if (typeof negocio !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(negocio) || !NUM_REPARTO.test(numero) || !UUID.test(actorId)) return null;
   // 9al-13 (revisión B4) · Solo para quien confirma la vuelta (el equipo del negocio con «Hoy y pedidos»): a nadie más le dice nada, quien sea que la llame.
   const x = (await db().query<{ modo: string | null; avisada: boolean; espera: number; desde: string | null; puede: boolean }>(
-    `select o.mode as modo, o.user_id <> $3::uuid and exists (select 1 from business_members m where m.business_id = o.business_id and m.user_id = $3::uuid and m.status = 'active' and m.panel_off_at is null
-                     and (m.kind = 'owner' or m.panel_access && array['all', 'ord']::text[])) as puede, exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'alc_vuelta') as avisada,
+    `select o.mode as modo, o.user_id <> $3::uuid and equipo_hoy_puede(o.business_id, $3::uuid, array['ord']) as puede, exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'alc_vuelta') as avisada,
             cfg_int('alcohol_vuelta_espera_min') as espera, to_char(v.checked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde
        from operations o join lateral alcohol_vuelta_de(o.id, null) v on true
       where o.business_id = $1 and o.number = $2 and o.alcohol and o.status = 'confirmed' and o.kind in ('order', 'market_order')`, [negocio, numero, actorId])).rows[0];
@@ -302,8 +301,8 @@ export function cuentaDeLaVuelta(L: { total: number; tax: number }[], reposicion
 }
 
 /* Lo que vuelve al cliente por el alcohol devuelto, en centavos (solo las líneas de alcohol marcadas como devueltas). */
-export async function alcoholDevuelto(opId: string): Promise<number> {
-  const L = (await db().query<{ total: number; tax: number; merc: boolean; rep: number }>(
+export async function alcoholDevuelto(opId: string, c: Pick<PoolClient, "query"> = db()): Promise<number> {
+  const L = (await c.query<{ total: number; tax: number; merc: boolean; rep: number }>(
     `select l.line_total_cents as total, tasa_de_linea(l)::float8 as tax, o.kind = 'market_order' as merc, cfg_int('alcohol_reposicion_cents') as rep
        from operation_lines l join operations o on o.id = l.operation_id left join items i on i.id = l.item_id
       where l.operation_id = $1::bigint and l.returned_at is not null and coalesce(l.alcohol_class, i.alcohol_class) is not null`, [opId])).rows;

@@ -1,11 +1,13 @@
 "use client";
 /* Piezas cliente del Super Admin, compuestas con el sistema de diseño (patrones 2aj–2aq). */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { Resultado } from "./acciones";
+import { conRedAdm } from "@/lib/con-red";
 import { tomarSiguiente } from "./acciones-colas";
 import { elegirCiudad } from "./acciones";
 import { tec } from "@/lib/tec";
@@ -79,7 +81,7 @@ export function Shell({ yo, grupos, casos, ciudades = [], vista = null, lang = "
       <div className="mx-auto flex w-full max-w-[1440px] gap-6 px-4 pb-16 pt-4 lg:px-6">
         {desk && (
           <aside className="sticky top-[76px] h-[calc(100dvh-92px)] w-[232px] flex-none overflow-y-auto">
-            <A.AdminNav groups={navGroups} onTakeNext={casos.tomar ? () => void tomarSiguiente().then((r) => { if (r.ok && r.caso) router.push(`/admin/colas?caso=${r.caso}`); else router.push("/admin/colas?f=sin"); }) : undefined} />
+            <A.AdminNav groups={navGroups} takeNextLabel={E2("Tomar siguiente", "Take next")} onTakeNext={casos.tomar ? () => void tomarSiguiente().then((r) => { if (r.ok && r.caso) router.push(`/admin/colas?caso=${r.caso}`); else router.push("/admin/colas?f=sin"); }) : undefined} />
           </aside>
         )}
         <main className="flex min-w-0 flex-1 flex-col gap-5 pb-[84px] lg:pb-0">{children}</main>
@@ -142,7 +144,7 @@ export function SeccionesMovil({ grupos }: { grupos: GrupoNav[] }) {
 
 /* Acción sobre un tercero: siempre con motivo (patrón 2ao). Envía un server action con campos ocultos. */
 export function ConMotivo({
-  accion, campos, boton, titulo, sub, plantillas = [], peligro, cta = "Confirmar",
+  accion, campos, boton, titulo, sub, plantillas = [], peligro, cta: ctaPedido,
 }: {
   accion: (p: Resultado | null, f: FormData) => Promise<Resultado>;
   campos: Record<string, string>;
@@ -154,9 +156,10 @@ export function ConMotivo({
   cta?: string;
 }) {
   const { E2 } = useE2();
+  const cta = ctaPedido ?? E2("Confirmar", "Confirm");
   const [abierto, setAbierto] = useState(false);
   const [motivo, setMotivo] = useState("");
-  const [estado, enviar, pendiente] = useActionState(accion, null);
+  const [estado, enviar, pendiente] = useActionState((p: Resultado | null, f: FormData) => conRedAdm(() => accion(p, f), E2("", "x") === "x"), null);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (estado?.ok) { setAbierto(false); setMotivo(""); }
@@ -188,7 +191,7 @@ export function ConMotivo({
         onConfirm={() => { if (motivo.trim() && !pendiente) formRef.current?.requestSubmit(); }}
         onBack={() => setAbierto(false)}
       />
-      {estado && !estado.ok && <p className="px-4 pb-3 text-[12.5px] font-semibold text-danger">{estado.mensaje}</p>}
+      {estado && !estado.ok && <p role="alert" ref={verAviso} className="px-4 pb-3 text-[12.5px] font-semibold text-danger">{estado.mensaje}</p>}
     </form>
   );
 }

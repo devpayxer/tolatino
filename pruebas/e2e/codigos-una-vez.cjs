@@ -11,7 +11,7 @@ process.env.AUTH_SECRET = ENT.sec('AUTH_SECRET');
 const { randomUUID } = require('crypto');
 const { cargar, cargarApp } = require('../lib/ts-servidor.cjs'), { telLibre } = require('../lib/negocio-nuevo.cjs');
 let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
-const D = cargar('apps/web/lib/db.ts'), db = D.db(), K = cargar('apps/web/lib/codigos.ts', { './db': D }), perfil = cargar('apps/web/lib/perfil.ts', { './db': D, './cuenta': {} });
+const D = cargar('apps/web/lib/db.ts'), TP = cargar('apps/web/lib/topes.ts', { './db': D, './cifrado': cargar('apps/web/lib/cifrado.ts') }), db = D.db(), K = cargar('apps/web/lib/codigos.ts', { './db': D }), perfil = cargar('apps/web/lib/perfil.ts', { './db': D, './topes': TP, './cuenta': {} });
 const q = async (s, v = []) => (await db.query(s, v)).rows;
 const suyos = [], bloqueados = []; const tel = () => { const t = '+1' + telLibre(); suyos.push(t); return t; };
 const A1 = randomUUID(); // un aparato cualquiera; las que prueban dos ponen el suyo
@@ -218,7 +218,7 @@ const vivos = async (t) => (await q(`select count(*)::int as n from otp_codes wh
         }
       } finally { await br.close(); } }
     const bl = await salida(); bloqueados.push(bl.d); ok((await AU.dispositivoAccion(u.id, bl.id, 'bloquear', 'Prueba S-94')).ok && (await AU.dispositivoAccion(u.id, bl.id, 'desbloquear', 'Prueba S-94')).ok && !(await conoce(bl.d)), 'bloqueado y desbloqueado, vuelve como nuevo');
-    const nv = await salida(), aca = await salida(), h2 = tel(), PT = cargar('apps/web/lib/perfil.ts', { './db': D, './avisos': { avisarTelefono: async () => undefined }, './cuenta': { normalizarTelefono: (t) => t, consumirCodigo: async () => 'ok', dispositivo: async () => aca.d } });
+    const nv = await salida(), aca = await salida(), h2 = tel(), PT = cargar('apps/web/lib/perfil.ts', { './db': D, './topes': TP, './avisos': { avisarTelefono: async () => undefined }, './cuenta': { normalizarTelefono: (t) => t, consumirCodigo: async () => 'ok', dispositivo: async () => aca.d } });
     const rc = await PT.cambiarTelefono({ id: u.id, phone: h, lang: 'es' }, h2, '000000'), con2 = async (d) => { await q(`delete from otp_codes where phone = $1`, [h2]); await emite(h2, 'login', '900050', d); return (await q(`select conocido from otp_codes where phone = $1`, [h2]))[0].conocido; };
     ok(rc.ok && !(await con2(nv.d)) && await con2(aca.d), 'al cambiar de número se olvidan los demás; el aparato desde donde lo cambia, no');
     await q(`update users set phone = $2 where id = $1`, [u.id, h]); await ses(GH);

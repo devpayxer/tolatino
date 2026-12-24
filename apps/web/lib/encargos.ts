@@ -10,6 +10,8 @@ import type { DevCancelar } from "./devolucion-cancelar";
 import { diasEspeciales, rangosDia, type Semana } from "./dias-especiales";
 import { FRANJA_MIN, horaTexto, esFecha, horasDeEntrega, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
 import { uuidONulo } from "./llave-sql";
+import { PLAZO_HORAS } from "./plazo-negocio";
+import { esSuPersona } from "./su-persona";
 import { CONTROL_OK } from "./visible-publico";
 import { soloLectura } from "./vista-equipo";
 
@@ -89,12 +91,14 @@ export async function reglasCarrito(c: Q, negocio: string, lineas: LineaEncargo[
 
 /* Un día que el negocio podría hacerlo. horas vacío con lleno = ya no tiene cupo. quedan: null = sin tope. */
 export type DiaEncargo = { fecha: string; horas: string[]; quedan: number | null; lleno: boolean };
-export type Fechas = { ok: true; lead: number; diasMax: number; dias: DiaEncargo[] } | No;
+/* contesta: hasta cuándo contestaría el negocio si se envía ahora (pared, «AAAA-MM-DD HH:MM»), antes de mirar cuándo empieza la preparación. */
+export type Fechas = { ok: true; lead: number; diasMax: number; contesta: string; dias: DiaEncargo[] } | No;
 export async function fechasPosibles(c: Q, negocio: string, lineas: LineaEncargo[], entrega: EntregaPlan | null = null): Promise<Fechas> {
   const r = await reglasCarrito(c, negocio, lineas, entrega);
   if (!r.ok) return r;
   if (!r.hay) return no("Nada de tu pedido es por encargo.", "Nothing in your order is made to order.");
-  return { ok: true, lead: r.lead, diasMax: r.negocio.diasMax, dias: await dias(c, r, null, 0) };
+  const n = r.negocio, contesta = (await c.query<{ h: string }>(`select to_char(${PLAZO_HORAS("$1::text", "$2", "null::timestamptz")} at time zone $3, 'YYYY-MM-DD HH24:MI') as h`, [n.id, Math.min(24, n.responderH), n.tz])).rows[0]!.h;
+  return { ok: true, lead: r.lead, diasMax: n.diasMax, contesta, dias: await dias(c, r, null, 0) };
 }
 async function dias(c: Q, r: Extract<Carrito, { hay: true }>, solo: string | null, gracia: number): Promise<DiaEncargo[]> {
   const n = r.negocio, ent = r.entrega, H = (await c.query<Semana[number]>(`select weekday, open, ranges from business_hours where business_id = $1 and module = ''`, [n.id])).rows;
@@ -110,12 +114,13 @@ async function dias(c: Q, r: Extract<Carrito, { hay: true }>, solo: string | nul
   }
   if (!D.length) return [];
   // El reloj lo pone la base, con la zona de la ciudad del negocio: la hora que ese día no existe (cambio de hora) no sale; la preparación empieza a la misma
-  // hora de pared, `lead` días antes; y tiene que quedar entero el plazo para contestar.
+  // hora de pared, `lead` días antes; y tiene que quedar entero el plazo para contestar (la misma cuenta con la que vence, con el local abierto).
   const V = (await c.query<{ d: string; m: number }>(
-    `select x.d::text as d, x.m from unnest($1::date[], $2::int[]) x(d, m), lateral (select x.d + make_interval(mins => x.m) as loc) l
-      where (l.loc at time zone $3) at time zone $3 = l.loc and (l.loc - make_interval(days => $4::int)) at time zone $3 >= now() + make_interval(mins => $5::int)
+    `with z as materialized (select ${PLAZO_HORAS("$8::text", "$5", "null::timestamptz")} - make_interval(mins => $7::int) as desde)
+     select x.d::text as d, x.m from z, unnest($1::date[], $2::int[]) x(d, m), lateral (select x.d + make_interval(mins => x.m) as loc) l
+      where (l.loc at time zone $3) at time zone $3 = l.loc and (l.loc - make_interval(days => $4::int)) at time zone $3 >= z.desde
         and ($6::int = 0 or ((l.loc + make_interval(mins => $6::int)) at time zone $3) at time zone $3 = l.loc + make_interval(mins => $6::int))
-      order by x.d, x.m`, [D, M, n.tz, r.lead, n.responderH * 60 - gracia, ent ? FRANJA_MIN : 0])).rows;
+      order by x.d, x.m`, [D, M, n.tz, r.lead, Math.min(24, n.responderH), ent ? FRANJA_MIN : 0, gracia, n.id])).rows;
   const por = new Map<string, string[]>();
   for (const v of V) (por.get(v.d) ?? por.set(v.d, []).get(v.d)!).push(horaTexto(v.m));
   const usados = n.cupo == null ? new Map<string, number>() : new Map((await c.query<{ d: string; n: number }>(
@@ -127,15 +132,15 @@ async function dias(c: Q, r: Extract<Carrito, { hay: true }>, solo: string | nul
 }
 
 /* Los momentos de un encargo, en ISO (los calcula la base): para cuándo es; desde cuándo se prepara (la misma hora de pared, `lead` días antes); hasta cuándo
-   se cancela solo (lo mismo); y hasta cuándo contesta el negocio: 24 h, o antes si la preparación empieza antes. listo (P-2b): cuándo tiene que estar hecho; con
+   se cancela solo (lo mismo); y hasta cuándo contesta el negocio: encargo_responder_h con el local abierto (lib/plazo-negocio.ts › PLAZO_HORAS), o antes si la preparación empieza antes. listo (P-2b): cuándo tiene que estar hecho; con
    entrega, el viaje antes de que empiece la franja (el viaje no suma días de anticipación). */
 export type Plazos = { para: string; listo: string; prepFrom: string; cancelUntil: string; respondBy: string };
-export async function plazos(c: Q, x: { tz: string; fecha: string; hora: string; lead: number; responderH: number; viaje?: number }): Promise<Plazos> {
+export async function plazos(c: Q, x: { negocio: string; tz: string; fecha: string; hora: string; lead: number; responderH: number; viaje?: number }): Promise<Plazos> {
   const [h = 0, m = 0] = x.hora.split(":").map(Number);
   const r = (await c.query<{ para: Date; prep: Date; resp: Date }>(
-    `select l.loc at time zone $2 as para, p.prep, least(now() + make_interval(hours => $5::int), p.prep) as resp
+    `select l.loc at time zone $2 as para, p.prep, ${PLAZO_HORAS("$6::text", "$5", "p.prep")} as resp
        from (select $1::date + make_interval(mins => $3::int) as loc) l, lateral (select (l.loc - make_interval(days => $4::int)) at time zone $2 as prep) p`,
-    [x.fecha, x.tz, h * 60 + m, x.lead, Math.min(24, x.responderH)])).rows[0]!;
+    [x.fecha, x.tz, h * 60 + m, x.lead, Math.min(24, x.responderH), x.negocio])).rows[0]!;
   return { para: r.para.toISOString(), listo: new Date(r.para.getTime() - (x.viaje ?? 0) * 60_000).toISOString(), prepFrom: r.prep.toISOString(), cancelUntil: r.prep.toISOString(), respondBy: r.resp.toISOString() };
 }
 
@@ -168,7 +173,7 @@ export async function reservarEncargo(c: PoolClient, x: { negocio: string; userI
   const d = (await dias(c, r, x.fecha, GRACIA_MIN))[0];
   if (d?.lleno) return no("Ese día ya no tiene cupo. Elige otro.", "That day is full. Pick another.", { fecha: true });
   if (!d || !d.horas.includes(x.hora)) return no("Ese día o esa hora ya no se puede. Elige otra.", "That day or time is no longer available. Pick another.", { fecha: true });
-  const p = await plazos(c, { tz: r.negocio.tz, fecha: x.fecha, hora: x.hora, lead: r.lead, responderH: r.negocio.responderH, viaje: ent?.viaje ?? 0 });
+  const p = await plazos(c, { negocio: x.negocio, tz: r.negocio.tz, fecha: x.fecha, hora: x.hora, lead: r.lead, responderH: r.negocio.responderH, viaje: ent?.viaje ?? 0 });
   return { ok: true, plan: { ...p, negocio: x.negocio, modo, fecha: x.fecha, hora: x.hora, lead: r.lead, efectivo: r.negocio.efectivo, campos } };
 }
 /* lineas: los ids de operation_lines, en el mismo orden que las líneas que se reservaron. */
@@ -236,7 +241,7 @@ const YA_LISTO = ["ready", "on_the_way", "delivered", "picked_up"];
 export async function puedeCancelar(c: Q, opId: string, userId: string): Promise<Cancelable | null> {
   if (!ID.test(opId)) return null;
   const r = (await c.query<{ puede: boolean; aceptado: boolean; hasta: Date }>(
-    `select (o.status in ('pending', 'confirmed') and coalesce(o.stage, '') <> all($3::text[]) and clock_timestamp() < e.cancel_until
+    `select (o.status in ('pending', 'confirmed') and coalesce(o.stage, '') <> all($3::text[]) and (clock_timestamp() < e.cancel_until or e.mayoreo and o.status = 'pending') and not (e.mayoreo and coalesce(o.stage, '') = 'preparing')
              and (o.status <> 'pending' or o.respond_by is null or o.respond_by > clock_timestamp())) as puede, o.status = 'confirmed' as aceptado, e.cancel_until as hasta
        from operations o join operation_encargos e on e.operation_id = o.id where o.id = $1::bigint and o.user_id = $2::uuid`, [opId, userId, YA_LISTO])).rows[0];
   return r ? { puede: r.puede, aceptado: r.aceptado, hasta: r.hasta.toISOString() } : null;
@@ -248,13 +253,21 @@ const SOLTAR = { es: "Un encargo que ya no va", en: "A special order that is off
 const NUMERO = /^(?:[A-Z]{1,3}-)?\d{1,12}$/;
 const NO_ES: No = no("Ese encargo no existe.", "That special order does not exist.");
 /* Lo cobrado de un encargo que todavía no vuelve (ni está en camino de volver). */
-async function porDevolver(c: Q, op: string): Promise<{ pid: string; falta: number } | undefined> {
+export async function porDevolver(c: Q, op: string): Promise<{ pid: string; falta: number } | undefined> {
   return (await c.query<{ pid: string; falta: number }>(
-    `select p.id::text as pid, (p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0))::int as falta
+    `select p.id::text as pid, cobro_queda(p.id) as falta
        from payments p where p.operation_id = $1::bigint and p.kind = 'full' and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [op])).rows[0];
 }
 /* El cobro se toma antes que la operación, como todo lo que mueve dinero (cobros.ts): cancelar mientras se cobra espera su turno, no se bloquean entre sí. */
-const tomarCobro = (c: Q, numero: string) => c.query(`select 1 from payments p where p.operation_id = (select o.id from operations o where o.number = $1 and o.kind in ('order', 'hold')) and p.kind = 'full' order by p.id for update`, [numero]);
+export const tomarCobro = (c: Q, numero: string) => c.query(`select 1 from payments p where p.operation_id = (select o.id from operations o where o.number = $1 and o.kind in ('order', 'hold', 'market_order')) and p.kind = 'full' order by p.id for update`, [numero]);
+/* P-3 · Mayoreo: las cajas de un pedido que ya no va vuelven al inventario, en la transacción que lo cierra: lo que el mayorista dijo tener (o lo pedido) menos lo
+   que faltó. Solo existencias fijas. Lo que no es mayoreo no tiene operation_line_mayoreo: no toca nada. */
+export async function cajasVuelven(c: PoolClient, opId: string): Promise<void> {
+  await c.query(`select 1 from items where id in (select l.item_id from operation_line_mayoreo m join operation_lines l on l.id = m.line_id where m.operation_id = $1::bigint) order by id for update`, [opId]);
+  await c.query(`update items i set stock_left = least(9999, i.stock_left + z.q), updated_at = now()
+    from (select l.item_id, sum(coalesce(m.q_propuesta, m.q_pedida) - m.q_falta)::int as q from operation_line_mayoreo m join operation_lines l on l.id = m.line_id where m.operation_id = $1::bigint group by l.item_id) z
+   where i.id = z.item_id and i.stock_mode = 'qty' and z.q > 0`, [opId]);
+}
 /* Quien encargó lo cancela, esperando respuesta o ya aceptado, hasta cancel_until: todo vuelve. Un segundo toque (o el proceso que murió después de
    cancelar) solo termina lo que falte, con la misma llave. Quien llama avisa con lo que de verdad pasó (devolucion). */
 export async function cancelarEncargo(userId: string, numero: string, motivo: string | null): Promise<{ ok: true; ya?: true; opId: string; aceptado: boolean; devolucion: DevCancelar } | No> {
@@ -265,13 +278,16 @@ export async function cancelarEncargo(userId: string, numero: string, motivo: st
     // El candado primero; el estado y el plazo se miran después, con la hora de verdad (clock_timestamp): quien esperó detrás de «aceptar» ve lo aceptado.
     const id = (await c.query<{ id: string }>(`select o.id::text from operations o where o.number = $1 and o.user_id = $2::uuid and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o`, [numero, userId])).rows[0]?.id;
     if (!id) return NO_ES;
-    const o = (await c.query<{ status: string; por: string | null; confirmado: boolean }>(`select status, cancelled_by as por, confirmed_at is not null as confirmado from operations where id = $1::bigint`, [id])).rows[0]!;
+    const o = (await c.query<{ status: string; por: string | null; confirmado: boolean; detalle: string | null; motivo: string | null }>(`select status, cancelled_by as por, confirmed_at is not null as confirmado, status_detail as detalle, cancel_reason as motivo from operations where id = $1::bigint`, [id])).rows[0]!;
+    // P-3 · «No» a menos cajas: solo mientras esa pregunta sigue abierta, mirado con la fila tomada (o el segundo toque del mismo «no»).
+    if (motivo === "menos" && !(o.status === "pending" && o.detalle === "menos") && !(o.status === "cancelled" && o.por === "user" && o.motivo === "menos")) return no("Este pedido ya cambió. Actualiza la pantalla.", "This order already changed. Refresh the screen.");
     if (o.status === "cancelled" && o.por === "user") return { ok: true, ya: true, opId: id, aceptado: o.confirmado };
     if (o.status !== "pending" && o.status !== "confirmed") return no("Este encargo ya no está activo.", "This special order is no longer active.");
     const p = await puedeCancelar(c, id, userId);
     if (!p?.puede) return p?.aceptado ? no("La preparación ya empezó: para cancelarlo, habla con el negocio.", "Preparation has already started: to cancel, talk to the business.") : no("Este encargo ya no se puede cancelar.", "This special order can no longer be cancelled.");
     await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user', cancel_reason = $2, updated_at = now() where id = $1::bigint`, [id, motivo ? motivo.slice(0, 40) : null]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'cancelled', 'user', $2::uuid)`, [id, userId]);
+    await cajasVuelven(c, id);
     // Lo ya cobrado: la devolución COMPLETA queda anotada aquí mismo. Si no se puede anotar (otra devolución en camino), devolverEncargo alerta y el barrido sigue.
     const pg = await porDevolver(c, id);
     if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, por: "policy", actorId: userId, motivo: MOTIVO.es, idem: `ccx-${id}`, nadieMira: true });
@@ -281,23 +297,32 @@ export async function cancelarEncargo(userId: string, numero: string, motivo: st
   return { ...r, devolucion: await devolverEncargo(r.opId, userId) };
 }
 
-/* El negocio cancela uno que ya aceptó, hasta entregarlo: todo vuelve, con el mismo candado, la devolución anotada en la misma transacción y la MISMA llave
+/* El negocio (o el equipo de To'Latino, equipo) cancela uno que ya aceptó, hasta entregarlo: todo vuelve, con el mismo candado, la devolución anotada en la misma transacción y la MISMA llave
    (ccx-<op>): lo cancele quien lo cancele, un encargo se devuelve una vez. Lo usan las operaciones que no son un pedido de comida (ese tiene lib/pedido-cancelar.ts). */
-export async function cancelarEncargoNegocio(x: { negocio: string; numero: string; actorId: string; motivo: string; alGuardar?: AlGuardar }): Promise<{ ok: true; ya?: true; opId: string; devolucion: DevCancelar } | No> {
+export async function cancelarEncargoNegocio(x: { negocio: string; numero: string; actorId: string; motivo: string; alGuardar?: AlGuardar; equipo?: { m: string; t: string | null; nota: { es: string; en: string } } /* los de lib/mayoreo-equipo.ts */ }): Promise<{ ok: true; ya?: true; opId: string; devolucion: DevCancelar } | No> {
   if (!NUMERO.test(x.numero)) return NO_ES;
+  const por = x.equipo ? "admin" : "business";
   const r = await tx(async (c): Promise<{ ok: true; ya?: true; opId: string } | No> => {
     await ponerAcceso(c, { sistema: "encargos" });
     await tomarCobro(c, x.numero);
     const id = (await c.query<{ id: string }>(`select o.id::text from operations o where o.number = $1 and o.business_id = $2 and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o`, [x.numero, x.negocio])).rows[0]?.id;
     if (!id) return NO_ES;
-    const o = (await c.query<{ status: string; por: string | null }>(`select status, cancelled_by as por from operations where id = $1::bigint`, [id])).rows[0]!;
-    if (o.status === "cancelled" && o.por === "business") return { ok: true, ya: true, opId: id };
+    const o = (await c.query<{ uid: string | null; status: string; por: string | null }>(`select status, cancelled_by as por, user_id::text as uid from operations where id = $1::bigint`, [id])).rows[0]!;
+    if (o.status === "cancelled" && o.por === por) return { ok: true, ya: true, opId: id };
     if (o.status === "pending") return no("Este encargo todavía no está aceptado: contesta que no puedes.", "This special order is not accepted yet: answer that you cannot.");
     if (o.status !== "confirmed") return no("Este encargo ya no está activo.", "This special order is no longer active.");
-    await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'business', updated_at = now() where id = $1::bigint`, [id]);
-    await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'cancelled', 'business', $2::uuid)`, [id, x.actorId]);
+    if (x.equipo) {
+      if (await esSuPersona(c, x.actorId, o.uid)) return no("Ese pedido es de tu cuenta, o de una que se juntó con la tuya: lo cancela otra persona del equipo.", "That order belongs to your account, or one merged with yours: another team member cancels it.");
+    }
+    if (x.equipo && (await c.query(`select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = $1::bigint and d.status in ('needs_response', 'under_review', 'lost', 'accepted') limit 1`, [id])).rowCount)
+      return no("El cobro de este pedido tiene una disputa: se resuelve desde la disputa, no cancelando.", "This order's charge has a dispute: it is resolved from the dispute, not by cancelling.");
+    await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = coalesce($3, cancel_reason),
+      details = case when $3::text is null then details else details || jsonb_build_object('cxEq', jsonb_build_object('m', $3::text, 't', $4::text)) end, updated_at = now() where id = $1::bigint`, [id, por, x.equipo?.m ?? null, x.equipo?.t ?? null]);
+    await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'cancelled', $3, $2::uuid, $4::jsonb)`, [id, x.actorId, por, x.equipo ? JSON.stringify(x.equipo.nota) : null]);
+    await cajasVuelven(c, id);
     const pg = await porDevolver(c, id);
-    if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, por: "business", actorId: x.actorId, motivo: `El negocio canceló el encargo: ${x.motivo}`.slice(0, 200), idem: `ccx-${id}`, nadieMira: true });
+    if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, ...(!x.equipo ? { por: "business" as const, motivo: `El negocio canceló el encargo: ${x.motivo}`.slice(0, 200), idem: `ccx-${id}` }
+      : { por: "admin" as const, motivo: `El equipo de To'Latino canceló el encargo: ${x.motivo}`.slice(0, 200), idem: `ccx-${id}` }), actorId: x.actorId, nadieMira: true });
     await x.alGuardar?.(c);
     return { ok: true, opId: id };
   });
@@ -337,12 +362,28 @@ export async function barrerEncargosSinDevolver(): Promise<number> {
        join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded') and p.refunded_cents < p.amount_cents
       where e.fecha > (now() - interval '60 days')::date and o.status in ('cancelled', 'declined', 'expired') and o.updated_at < now() - interval '2 minutes'
         and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) in ('ccx-' || o.id, 'pcx-' || o.id)))
+        and not exists (select 1 from refund_dues d where d.operation_id = o.id and d.status <> 'done')
         and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))
         and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}
+        and (o.mayoreo or coalesce(o.cancel_reason, '') <> 'no_recogido') -- S-89 · se preparó y nadie lo recogió; en mayoreo las cajas vuelven y el dinero también
       order by o.updated_at, o.id limit 50`)).rows;
   let n = 0;
   const B = new (await import("./barrido-uno")).Fallos("encargosSinDevolver");
   await B.cada(L, (x) => `op ${x.op}`, async (x) => { if ((await devolverEncargo(x.op, null)).e === "hecha") n++; });
+  B.fin();
+  return n;
+}
+/* P-3 · Lo retenido de un pedido al por mayor que ya no va (cancelado, rechazado o vencido) y sigue en la tarjeta: la pasarela no contestó, o el proceso murió después de cerrarlo.
+   Lo termina el mismo motor (devolverEncargo: suelta y, si resultó cobrado, devuelve con la llave ccx-<op>). Primero lo que el equipo todavía no tiene en su lista (hold_stuck
+   liberar:<cobro>), y de a 50. Los demás retenidos los suelta repararPagos (cobros). */
+export async function barrerMayoreoSinSoltar(): Promise<number> {
+  const L = (await qAcceso<{ op: string }>({ sistema: "encargos" },
+    `select o.id::text as op from payments p join operations o on o.id = p.operation_id
+      where p.status = 'held' and p.kind = 'full' and o.mayoreo and o.status in ('cancelled', 'declined', 'expired') and o.updated_at < now() - interval '2 minutes'
+      order by exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'liberar:' || p.id), p.held_at nulls first, p.id limit 50`)).rows;
+  let n = 0;
+  const B = new (await import("./barrido-uno")).Fallos("mayoreoSinSoltar");
+  await B.cada(L, (x) => `op ${x.op}`, async (x) => { const d = await devolverEncargo(x.op, null); if (d.e === "liberada" || d.e === "hecha") n++; });
   B.fin();
   return n;
 }

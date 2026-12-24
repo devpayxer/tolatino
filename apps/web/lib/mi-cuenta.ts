@@ -1,5 +1,6 @@
 import "server-only";
 import { qAcceso, txAcceso } from "./acceso-db";
+import { FOTO_NEG } from "./foto-se-ve";
 import { vencerCitas } from "./citas-flujo";
 import { db } from "./db";
 import { sinBloqueos } from "./comunidad";
@@ -7,13 +8,15 @@ import { COBRO_SQL, type Cobro } from "./como-se-pago";
 import { misPlatosGuardados } from "./platos-guardados";
 import { vencer } from "./pedidos";
 import { vencerMesas } from "./reservas";
+import { EN_PAUSA } from "./visitas-inm";
 import { NOVEDAD_CONTROL_OK } from "./visible-publico";
+import { ESTADO_SOL } from "./solicitante";
 
 /* Mi cuenta (diseño «To'Latino Mi cuenta»: homeV, ordersV, citasV): lo de la persona, del servidor. Fechas al navegador en
    ISO con Z y la zona de la ciudad para mostrarlas. Listas con cursor (sent_at, id). Solo lo de quien pregunta. */
 type Bi = { es: string; en: string };
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-const FOTO = `(select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)`;
+const FOTO = FOTO_NEG("b");
 
 /* ── Pedidos ── */
 export type FiltroPed = "todo" | "curso" | "hechos" | "cx";
@@ -30,7 +33,7 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
   const [L, n] = await Promise.all([
     // A-2 · D1 · Cómo se paga sale de los cobros (payments tiene RLS: quién pide, declarado), en la misma consulta de la página.
     txAcceso({ usuario: userId }, (t) => t.query<MiPedido>(
-      `select o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto, coalesce(o.mode, 'pickup') as mode, ${EST_PED} as st, o.total_cents as total,
+      `select o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto, coalesce(o.mode, 'pickup') as mode, ${EST_PED} as st, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total,
               ${ISO("o.sent_at")} as at, c.timezone as tz, to_char(o.sent_at at time zone c.timezone, 'YYYY-MM') as mes,
               coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>$4, linea_nombre(l.item_id, l.name, l.operation_id)->>'es') order by l.id) from operation_lines l where l.operation_id = o.id), '{}') as items,
               (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id) as "nItems",
@@ -83,12 +86,13 @@ export type MisReservas = Awaited<ReturnType<typeof misReservas>>;
 /* ── Resumen (USR-HOME) ── */
 /* 6j · «Tu semana» también con tus boletos (por fecha, cuántos tienes), tus RSVP y tu evento privado confirmado. `ten` = el nombre del evento
    en inglés (el de lo demás es el del negocio). */
-export type Agenda = { kind: "ped" | "mesa" | "iv" | "bol" | "rsvp" | "evp"; at: string; tz: string; dia: number; t: string; ten: string | null; biz: string; st: string; href: string; extra: number };
+export type Agenda = { kind: "ped" | "mesa" | "cita" | "iv" | "bol" | "rsvp" | "evp"; at: string; tz: string; dia: number; t: string; ten: string | null; biz: string; st: string; href: string; extra: number };
 export async function resumen(userId: string) {
-  await Promise.all([vencer({ userId }), vencerMesas({ userId })]);
+  await Promise.all([vencer({ userId }), vencerMesas({ userId }), vencerCitas({ userId })]);
   const q = db();
   const [ag, pend, mes, cnt, taller] = await Promise.all([
-    // Tu semana: pedidos en curso, reservaciones de los próximos 7 días y entrevistas.
+    // Tu semana: pedidos en curso, reservaciones y citas de los próximos 7 días y entrevistas. Las citas, con los mismos estados de /cuenta/citas (EST_MESA y
+    // UP_MESA); su título lleva el servicio (t en español, ten en inglés).
     q.query<Agenda>(
       `(select 'ped' as kind, case when e.fecha is null then ${ISO("o.sent_at")} else ${ISO("o.scheduled_at")} end as at, c.timezone as tz, coalesce(e.fecha - (now() at time zone c.timezone)::date, 0)::int as dia, b.name as t, null::text as ten, o.business_id as biz, ${EST_PED} as st, case o.kind when 'market_order' then '/mercado/' when 'hold' then '/apartado/' else '/pedido/' end || o.number as href, 0 as extra
           from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id left join operation_encargos e on e.operation_id = o.id
@@ -99,6 +103,12 @@ export async function resumen(userId: string) {
                '/reserva/' || o.number, o.party_size
           from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
          where o.user_id = $1 and o.kind = 'table' and ${UP_MESA} and o.scheduled_at < now() + interval '8 days' order by o.scheduled_at limit 6)
+       union all
+       (select 'cita', ${ISO("o.scheduled_at")}, c.timezone, ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int,
+               concat_ws(' · ', b.name, o.details->'svc'->>'es'), concat_ws(' · ', b.name, coalesce(nullif(o.details->'svc'->>'en', ''), o.details->'svc'->>'es')), o.business_id, ${EST_MESA},
+               '/cita/' || o.number, (o.status = 'pending' and coalesce(o.status_detail, '') = 'seg')::int
+          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
+         where o.user_id = $1 and o.kind = 'appointment' and ${UP_MESA} and o.scheduled_at < now() + interval '8 days' order by o.scheduled_at limit 6)
        union all
        (select 'iv', ${ISO("a.interview_at")}, c.timezone, ((a.interview_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int, b.name, null, a.business_id,
                case when a.interview_confirmed then 'ok' else 'pend' end, '/solicitud/' || a.number, 0
@@ -120,8 +130,8 @@ export async function resumen(userId: string) {
     // Pendiente de ti: respuestas que esperan a la persona y reseñas por escribir (lo terminado en 14 días, sin reseña).
     // Seguridad · S-02 · chat_threads tiene RLS: la persona, lo suyo.
     qAcceso<{ kind: "alt" | "iv" | "esp" | "rev" | "msg"; t: string; biz: string; href: string; at: string; tz: string; extra: string | null }>({ usuario: userId },
-      `(select 'alt' as kind, b.name as t, o.business_id as biz, '/reserva/' || o.number as href, ${ISO("o.scheduled_at")} as at, c.timezone as tz, null::text as extra
-          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and o.kind = 'table' and o.status = 'change_proposed' limit 3)
+      `(select 'alt' as kind, b.name as t, o.business_id as biz, case o.kind when 'appointment' then '/cita/' else '/reserva/' end || o.number as href, ${ISO("o.scheduled_at")} as at, c.timezone as tz, case when o.status = 'pending' then 'seg' end as extra
+          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and o.kind in ('table', 'appointment') and (o.status = 'change_proposed' or o.kind = 'appointment' and o.status = 'pending' and o.status_detail = 'seg') order by o.scheduled_at limit 3)
        union all
        (select 'iv', b.name, a.business_id, '/solicitud/' || a.number, ${ISO("a.interview_at")}, c.timezone, j.title->>'es'
           from job_applications a join businesses b on b.id = a.business_id join cities c on c.id = a.city_id join job_postings j on j.id = a.job_id
@@ -131,31 +141,35 @@ export async function resumen(userId: string) {
               case when t.last_from <> 'system' then t.last_text when (select lang from users where id = $1) = 'en' then split_part(t.last_text, ' · ', 2) else split_part(t.last_text, ' · ', 1) end
           from chat_threads t join businesses b on b.id = t.business_id join cities c on c.id = b.city_id where t.user_id = $1 and t.user_unread > 0 order by t.last_at desc limit 3)
        union all
-       (select 'esp', b.name, o.business_id, '/reserva/' || o.number, ${ISO("o.scheduled_at")}, c.timezone, o.party_size::text
-          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and o.kind = 'table' and o.status = 'pending' limit 3)
+       (select 'esp', b.name, o.business_id, case o.kind when 'appointment' then '/cita/' else '/reserva/' end || o.number, ${ISO("o.scheduled_at")}, c.timezone, case when o.kind = 'table' then o.party_size::text end
+          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and o.kind in ('table', 'appointment') and o.status = 'pending' and coalesce(o.status_detail, '') <> 'seg' order by o.scheduled_at limit 3)
        union all
-       (select distinct on (o.business_id) 'rev', b.name, o.business_id, '/n/' || o.business_id || '/resena', ${ISO("coalesce(o.done_at, o.updated_at)")}, c.timezone, o.kind
+       (select distinct on (o.business_id) 'rev', b.name, o.business_id, case o.kind when 'appointment' then '/cita/' || o.number else '/n/' || o.business_id || '/resena' end, ${ISO("coalesce(o.done_at, o.updated_at)")}, c.timezone, o.kind
           from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
-         where o.user_id = $1 and o.kind in ('order', 'table') and o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow' and coalesce(o.done_at, o.updated_at) > now() - interval '14 days'
+         where o.user_id = $1 and o.kind in ('order', 'table', 'appointment') and o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow' and coalesce(o.done_at, o.updated_at) > now() - interval '14 days'
            and not exists (select 1 from reviews r where r.business_id = o.business_id and r.user_id = $1 and r.status <> 'removed')
          order by o.business_id, o.id desc limit 3)`, [userId]),
     // Tu apoyo al barrio · este mes (mes de la ciudad de la persona).
     q.query<{ gasto: number; negocios: number; pedidos: number; reservas: number; resenas: number }>(
       `with m as (select date_trunc('month', now() at time zone coalesce((select c.timezone from users u join cities c on c.id = u.home_city_id where u.id = $1), 'America/New_York')) as d)
        select coalesce(sum(o.total_cents) filter (where o.kind = 'order' and (o.status = 'done' or o.stage in ('delivered', 'picked_up'))), 0)::int as gasto,
-              count(distinct o.business_id) filter (where (o.kind = 'order' and (o.status = 'done' or o.stage in ('delivered', 'picked_up'))) or (o.kind = 'table' and o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow'))::int as negocios,
+              count(distinct o.business_id) filter (where (o.kind = 'order' and (o.status = 'done' or o.stage in ('delivered', 'picked_up'))) or (o.kind in ('table', 'appointment') and o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow'))::int as negocios,
               count(*) filter (where o.kind = 'order' and o.status not in ('declined', 'expired', 'cancelled'))::int as pedidos,
-              count(*) filter (where o.kind = 'table' and o.status not in ('declined', 'expired', 'cancelled'))::int as reservas,
+              count(*) filter (where o.kind in ('table', 'appointment') and o.status not in ('declined', 'expired', 'cancelled'))::int as reservas,
               (select count(*)::int from reviews r where r.user_id = $1 and r.status <> 'removed' and r.created_at >= (select d from m)) as resenas
-         from operations o join cities c on c.id = o.city_id where o.user_id = $1 and o.kind in ('order', 'table') and (o.sent_at at time zone c.timezone) >= (select d from m)`, [userId]),
+         from operations o join cities c on c.id = o.city_id where o.user_id = $1 and o.kind in ('order', 'table', 'appointment') and (o.sent_at at time zone c.timezone) >= (select d from m)`, [userId]),
     // Tarjeta de vecino y accesos.
-    q.query<{ resenas: number; guardados: number; sigues: number; curso: number; proximas: number; solicitudes: number; foto: string | null; email: string | null }>(
+    q.query<{ resenas: number; guardados: number; sigues: number; curso: number; proximas: number; solicitudes: number; cotizadas: number; foto: string | null; email: string | null }>(
       `select (select count(*)::int from reviews where user_id = $1 and status <> 'removed') as resenas,
               (select count(*)::int from favorites where user_id = $1) + (select count(*)::int from job_saves where user_id = $1) + (select count(*)::int from post_saves where user_id = $1) + (select count(*)::int from item_saves where user_id = $1 and removed_at is null) as guardados,
               (select count(*)::int from follows where follower_user_id = $1 and ended_at is null) as sigues,
               (select count(*)::int from operations o where o.user_id = $1 and o.kind = 'order' and o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up')) as curso,
-              (select count(*)::int from operations o join cities c on c.id = o.city_id where o.user_id = $1 and o.kind = 'table' and ${UP_MESA}) as proximas,
+              (select count(*)::int from operations o join cities c on c.id = o.city_id where o.user_id = $1 and o.kind in ('table', 'appointment') and ${UP_MESA}) as proximas,
               (select count(*)::int from job_applications where user_id = $1 and status in ('sent', 'seen', 'contact', 'interview')) as solicitudes,
+              -- Mis cotizaciones con respuesta: el mismo estado «respuestas» de lib/mis-solicitudes.ts.
+              (select count(*)::int from service_requests r where r.user_id = $1 and r.mode in ('pre', 'em', 'pq', 'pz', 'tr')
+                  and (r.status = 'answered' and (coalesce(r.valid_until > now(), false) or (r.respond_by > now() and exists (select 1 from request_targets x where x.request_id = r.id and x.status = 'sent')))
+                    or r.status = 'sent' and r.respond_by > now() and exists (select 1 from request_targets x where x.request_id = r.id and (x.answered_at is not null or x.status = 'used')))) as cotizadas,
               (select photo_url from users where id = $1) as foto, (select email::text from users where id = $1) as email`, [userId]),
     // 21 dic (Auto D-3, cambio 23) · «Tu carro en el taller»: las citas de Auto que están en el taller (y la hora «Listo aprox.» si el taller la puso).
     q.query<{ num: string; biz: string; t: string; st: string; eta: string | null; tz: string; dia: number }>(
@@ -229,7 +243,7 @@ export type MisResenas = Awaited<ReturnType<typeof misResenas>>;
 /* ── Empleos: tus solicitudes ── */
 export async function misSolicitudes(userId: string) {
   return (await db().query<{ num: string; job: string; biz: string; bname: string; foto: string | null; title: Bi; st: string; ivOk: boolean; iv: string | null; at: string; tz: string }>(
-    `select a.number as num, a.job_id::text as job, a.business_id as biz, b.name as bname, ${FOTO} as foto, j.title, a.status as st, a.interview_confirmed as "ivOk",
+    `select a.number as num, a.job_id::text as job, a.business_id as biz, b.name as bname, ${FOTO} as foto, j.title, ${ESTADO_SOL} as st, a.interview_confirmed as "ivOk",
             ${ISO("a.interview_at")} as iv, ${ISO("a.created_at")} as at, c.timezone as tz
        from job_applications a join job_postings j on j.id = a.job_id join businesses b on b.id = a.business_id join cities c on c.id = a.city_id
       where a.user_id = $1 order by a.id desc limit 100`, [userId])).rows;
@@ -244,7 +258,7 @@ export async function misPlanesRentas(userId: string): Promise<MiOtro[]> {
     `select o.kind, o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto,
             coalesce((select r.status from rentals r where r.operation_id = o.id), (select s.status from plan_subscriptions s where s.operation_id = o.id),
                      case when o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req') then 'insc_' || o.status_detail when o.kind = 'enrollment' then 'insc_' || o.status
-                          when o.kind = 'visit' and o.status_detail = 'noshow' then 'vis_noshow' when o.kind = 'visit' then 'vis_' || o.status end, o.status) as st,
+                          when o.kind = 'visit' and o.status_detail = 'noshow' then 'vis_noshow' when o.kind = 'visit' and ${EN_PAUSA} then 'vis_pausa' when o.kind = 'visit' then 'vis_' || o.status end, o.status) as st,
             case o.kind when 'rental' then exists (select 1 from rentals r where r.operation_id = o.id and r.status in ('held', 'out'))
                         when 'plan' then exists (select 1 from plan_subscriptions s where s.operation_id = o.id and s.status <> 'cancelled')
                         else o.status in ('pending', 'change_proposed', 'confirmed') end as abierto,

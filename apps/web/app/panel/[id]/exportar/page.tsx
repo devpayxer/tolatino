@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { accesoPanel } from "@/lib/panel";
 import { idioma } from "@/lib/idioma";
@@ -7,10 +6,10 @@ import { misArchivos } from "@/lib/datos/exportar";
 import { valor } from "@/lib/config";
 import { hayLlaveParaConfirmar } from "@/lib/llaves/llaves";
 import { Exportar } from "./Exportar";
-
-export const metadata: Metadata = { title: "Exportar los datos del negocio · To'Latino" };
+import { titulo } from "@/lib/titulo";
 import { zonaDeNegocio } from "@/lib/zona-servidor";
 
+export const generateMetadata = titulo("Exportar los datos del negocio · To'Latino", "Export business data · To'Latino");
 export const dynamic = "force-dynamic";
 
 /* 9d · DASH-EXPORTAR · Panel › Más › Exportar los datos del negocio: lo que el panel ya muestra, en un ZIP (solo el dueño lo pide y lo baja). */

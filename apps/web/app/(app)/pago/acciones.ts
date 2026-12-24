@@ -55,11 +55,22 @@ export async function quitarTarjeta(pm: string): Promise<{ ok: true } | { ok: fa
   if (!t) return no("Esa tarjeta no existe.", "That card does not exist.");
   const pro = (await db().query<{ n: string }>(`select b.name as n from subscriptions s join businesses b on b.id = s.business_id where s.card_pm = $1 and s.status in ('trial', 'active', 'canceling', 'past_due') limit 1`, [pm])).rows[0];
   if (pro) return no(`Esta tarjeta paga Pro de ${pro.n}. Cambia primero la tarjeta del plan en el panel.`, `This card pays ${pro.n} Pro. Change the plan's card in the dashboard first.`);
+  const mesa = await (await import("@/lib/mesa-garantia")).tarjetaEnGarantia(u.id, pm); // C-11a · guarda una mesa: no se quita mientras tanto
+  if (mesa) return no(`Esta tarjeta está en garantía por tu mesa en ${mesa}. La puedes quitar cuando pase la reservación.`, `This card is a guarantee for your table at ${mesa}. You can remove it after the reservation.`);
   if (!t.sim && pasarela.modoDe(pm) === "stripe") { try { await stripe("POST", `/v1/payment_methods/${pm}/detach`, {}); } catch { /* ya desligada: se quita igual de la lista */ } }
   await qAcceso({ usuario: u.id }, `update payment_methods set status = 'removed', is_default = false where id = $1::bigint and status = 'active'`, [t.id]);
   await qAcceso({ usuario: u.id }, `update payment_methods set is_default = true where id = (select id from payment_methods where user_id = $1 and status = 'active' order by id desc limit 1)
                      and not exists (select 1 from payment_methods where user_id = $1 and status = 'active' and is_default)`, [u.id]);
   return { ok: true };
+}
+
+/* 23 dic (TAR-1) · De las tarjetas que la hoja «Método de pago» enseña, las que la persona ya quitó (en otra pestaña): la hoja las saca de la lista. */
+export async function tarjetasQuitadas(pms: string[]): Promise<string[]> {
+  if (!(await mismoOrigen())) return [];
+  const u = await yo();
+  const L = (Array.isArray(pms) ? pms : []).filter((x) => typeof x === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(x)).slice(0, 20);
+  if (!u || !L.length) return [];
+  return (await qAcceso<{ pm: string }>({ usuario: u.id }, `select stripe_pm_id as pm from payment_methods where user_id = $1 and stripe_pm_id = any($2::text[]) and status = 'removed'`, [u.id, L])).rows.map((x) => x.pm);
 }
 
 /* 9k · 3-D Secure: después de la hoja, el servidor mira la respuesta del banco (Stripe) y, si se confirmó, la verificación queda hecha y la pantalla

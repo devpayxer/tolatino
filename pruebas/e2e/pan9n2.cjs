@@ -61,12 +61,13 @@ const lang = async (p, l) => { await p.context().addCookies([{ name: 'tl_lang', 
     await llenar(d.getByPlaceholder('Ej. Yahaira Cruz'), `Ines Equipo${ID}`);
     await llenar(d.getByPlaceholder('(570) 555-0123'), INV);
     await llenar(d.getByPlaceholder('Ej. Cocina, Delivery, Caja'), 'Caja y mostrador');
+    await clic(d.getByText('Recepción', { exact: true })); // E-2: no se invita sin decir qué puede hacer
     await d.screenshot({ path: OUT + 'pan9n2-1-invitar-1360.png' });
     await clic(d.getByRole('button', { name: /Mandar invitación/ }));
     ok(await espera(() => sql(`select status from business_members where business_id = '${BIZ}' and phone = '+1${INV}'`), 'invited') === 'invited', 'el dueño invita desde Tu página › Equipo');
     const COD = sql(`select invite_code from business_members where business_id = '${BIZ}' and phone = '+1${INV}'`);
     ok(/^[A-Za-z0-9_-]{8}$/.test(COD), 'el código de la invitación es de 8 caracteres de azar');
-    ok(sql(`select count(*) from sms_outbox where tpl = 'equipo_invitado' and created_at > now() - interval '2 minutes'`) !== '0', 'sale el SMS «equipo_invitado» por el camino de los SMS (con su enlace /e/…)');
+    ok(await espera(() => String(sql(`select count(*) from sms_outbox where tpl = 'equipo_invitado' and created_at > now() - interval '2 minutes'`) !== '0'), 'true') === 'true', 'sale el SMS «equipo_invitado» por el camino de los SMS (con su enlace /e/…)');
     // Otro teléfono: no acepta y NO ve a qué negocio es.
     const oCtx = await b.newContext(M), o = await oCtx.newPage(); watch(o, 'otro'); await entrar(o, OTRO);
     await o.goto(B + '/e/' + COD);

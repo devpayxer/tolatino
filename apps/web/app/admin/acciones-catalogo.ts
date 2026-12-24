@@ -2,6 +2,8 @@
 /* Acciones del Catálogo (ADM-CAT). Permiso cat:editar; cada cambio queda en la auditoría con lo que afecta
    («afecta a N negocios»). Nada se borra: una subcategoría quitada, un sinónimo o un filtro apagado vuelven con un toque.
    Lo leen la página de categoría (al instante) y Buscar (en menos de un minuto: tiene 60 s de memoria). */
+import { pendientesDe } from "@/lib/encendido-pendiente";
+import { quitarProfesionalTras } from "@/lib/equipo-permisos";
 import { cambiarConfig } from "@/lib/config";
 import { revalidatePath } from "next/cache";
 import type { PoolClient } from "pg";
@@ -17,6 +19,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { rubroDe } from "@/lib/oficios";
 import { errorDelCatalogo } from "@/lib/catalogo-errores";
 import { cambioDeTipo } from "@/lib/tipo-cambio";
+import { leerDolares, type CambioPrecio } from "@/lib/dinero-comun";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const limpio = (m: unknown, max = 500) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -189,6 +192,12 @@ export async function subMover(id: string, cat: string, motivo: string): Promise
     ? ` ${E2(`Su tipo de negocio: «${tipoFinal.es}».`, `Its business type: “${tipoFinal.es}”.`)}${tipoFinal.perdido ? ` ${E2(`Antes era «${tipoFinal.perdido}», que está apagado.`, `It used to be “${tipoFinal.perdido}”, which is off.`)}` : ""}` : ""}`);
 }
 
+async function avisarDelEquipo(L: Awaited<ReturnType<typeof quitarProfesionalTras>>["avisos"]) {
+  if (!L.length) return;
+  const { avisar } = await import("@/lib/avisos");
+  for (const a of L) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined);
+}
+
 /* Fusionar A en B (de la misma categoría): los negocios con A pasan a B, los sinónimos de A llevan a B y el nombre de A queda como sinónimo
    de B. A queda «fusionada» (nada se borra) y «Separar» lo devuelve todo (catalogo_fusionar / catalogo_separar, 0179). */
 export async function subFusionar(id: string, destino: string, motivo: string): Promise<ResAdm> {
@@ -197,7 +206,8 @@ export async function subFusionar(id: string, destino: string, motivo: string): 
   if (id === destino) return no(E2("Elige otra subcategoría.", "Pick another subcategory."));
   const m = limpio(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  return hacer(async (c, s) => {
+  let avisos: Awaited<ReturnType<typeof quitarProfesionalTras>>["avisos"] = [];
+  const r = await hacer(async (c, s) => {
     const r = (await c.query<{ id: string; cat: string; es: string; status: string }>(
       `select id, category_id as cat, name->>'es' as es, status from subcategories where id = any($1::text[]) order by id for update`, [[id, destino]])).rows;
     const a = r.find((x) => x.id === id), b = r.find((x) => x.id === destino);
@@ -205,13 +215,17 @@ export async function subFusionar(id: string, destino: string, motivo: string): 
     if (a.status === "merged") return E2("Ya está fusionada.", "It is already merged.");
     if (b.status !== "on") return `«${b.es}» no está en la página: restáurala antes de fusionar.`;
     if (a.cat !== b.cat) return E2("Solo se fusiona con una de su misma categoría (muévela antes).", "It only merges with one in its own category (move it first).");
-    const { r: fr, cambian } = await conTipo(c, s, E2, id, "negocios", () => c.query<{ id: string }>(`select catalogo_fusionar($1, $2, $3::uuid, $4)::text as id`, [id, destino, s.id, m]));
+    const suyos = (await c.query<{ id: string }>(`select id from businesses where subcategory_ids @> array[$1::text] order by id`, [id])).rows.map((x) => x.id);
+    const { r: { r: fr, cambian }, avisos: av } = await quitarProfesionalTras(c, suyos, async () => await conTipo(c, s, E2, id, "negocios", () => c.query<{ id: string }>(`select catalogo_fusionar($1, $2, $3::uuid, $4)::text as id`, [id, destino, s.id, m])));
+    avisos = av; // JT · si la otra especialidad no admite «Profesional», quien lo tenía lo pierde ahora
     const fid = fr.rows[0]!.id;
     const f = (await c.query<{ n: number; syn: number }>(`select cardinality(business_ids) as n, cardinality(syn_new) as syn from subcategory_merges where id = $1::bigint`, [fid])).rows[0]!;
     await auditar(c, { actor: s.id, action: "catalogo.sub.fusionar", targetKind: "subcategory", targetId: id,
       before: { subcategoria: a.es, negocios: negociosTxt(f.n) }, after: { fusionada_en: b.es, sinonimos: `${f.syn} nuevos`, ...(cambian ? { tipo: deTipo(cambian) } : {}) }, reason: m });
     return null;
   }, E2("Fusionada. Sus negocios ya salen en la otra; «Separar» la devuelve.", "Merged. Its businesses now show under the other one; “Split” brings it back."));
+  if (r.ok) await avisarDelEquipo(avisos);
+  return r;
 }
 
 /* Separar: deshace la fusión viva de A (A vuelve a sus negocios; los sinónimos vuelven como estaban). */
@@ -220,7 +234,8 @@ export async function subSeparar(id: string, motivo: string): Promise<ResAdm> {
   if (typeof id !== "string" || !SUB.test(id)) return no(E2("Esa subcategoría no existe.", "That subcategory does not exist."));
   const m = limpio(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  return hacer(async (c, s) => {
+  let avisos: Awaited<ReturnType<typeof quitarProfesionalTras>>["avisos"] = [];
+  const r = await hacer(async (c, s) => {
     const x = (await c.query<{ es: string; into_es: string | null; viva: boolean; destino_fusionado: boolean }>(
       `select s.name->>'es' as es, d.name->>'es' as into_es, exists (select 1 from subcategory_merges m where m.from_id = s.id and m.undone_at is null) as viva,
               coalesce(d.status = 'merged', false) as destino_fusionado
@@ -229,12 +244,16 @@ export async function subSeparar(id: string, motivo: string): Promise<ResAdm> {
     if (!x.viva) return E2("No está fusionada.", "It is not merged.");
     // Su destino también está fusionado en otra: separar esta primero dejaría sus servicios en la subcategoría equivocada (catalogo_separar lo repite).
     if (x.destino_fusionado) return E2(`«${x.into_es ?? "La otra"}» también está fusionada: separa primero la otra.`, `“${x.into_es ?? "The other one"}” is merged too: split the other one first.`);
-    const { r: sr, cambian } = await conTipo(c, s, E2, id, "fusion", () => c.query<{ n: number }>(`select catalogo_separar($1, $2::uuid, $3) as n`, [id, s.id, m]));
+    const suyos = (await c.query<{ ids: string[] }>(`select business_ids as ids from subcategory_merges where from_id = $1 and undone_at is null`, [id])).rows[0]?.ids ?? [];
+    const { r: { r: sr, cambian }, avisos: av } = await quitarProfesionalTras(c, suyos, async () => await conTipo(c, s, E2, id, "fusion", () => c.query<{ n: number }>(`select catalogo_separar($1, $2::uuid, $3) as n`, [id, s.id, m])));
+    avisos = av;
     const n = sr.rows[0]!.n;
     await auditar(c, { actor: s.id, action: "catalogo.sub.separar", targetKind: "subcategory", targetId: id,
       before: { subcategoria: x.es, estado: `fusionada en ${x.into_es ?? "otra"}` }, after: { estado: "en la página", negocios: negociosTxt(n), ...(cambian ? { tipo: deTipo(cambian) } : {}) }, reason: m });
     return null;
   }, E2("Separada. Vuelve a sus negocios.", "Split. Its businesses come back."));
+  if (r.ok) await avisarDelEquipo(avisos);
+  return r;
 }
 
 /* Categoría activa por ciudad: apagada, no se ofrece en esa ciudad (página de la categoría, Negocios, Buscar y Publica tu negocio); las fichas
@@ -334,7 +353,7 @@ export async function limiteCambiar(key: string, valorTxt: string, motivo: strin
   if (!s || s.role !== "admin" || !s.puede("cat", "editar")) return no(E2("Solo un Admin cambia los límites del plan.", "Only an Admin changes the plan limits."));
   if (!LIMITES_PLAN.some((l) => l.key === key)) return no(E2("Ese límite no existe.", "That limit does not exist."));
   const r = await cambiarConfig(s.id, key, String(valorTxt ?? ""), limpio(motivo, 300), { desde: "/admin/catalogo?tab=mod" });
-  if (!r.ok) return no(r.msg);
+  if (!r.ok) return no(r.en ? E2(r.msg, r.en) : r.msg);
   listo();
   return { ok: true, mensaje: E2(`Guardado: ${r.v}. Aplica desde ahora en todas las ciudades.`, `Saved: ${r.v}. It applies from now on in every city.`) };
 }
@@ -464,25 +483,27 @@ export async function fraseActiva(id: string, encender: boolean, motivo: string)
 
 /* Catálogo › Cargo del dealer (4ic): el tope de PA. Solo un Admin, con motivo y auditoría. Los cargos que pasan bajan al tope en la misma
    transacción (cada dealer queda en la auditoría); después los totales en la puerta de todos los carros se recalculan por lotes. */
-export async function topeCargoDealer(dolares: string, motivo: string): Promise<ResAdm> {
+export async function topeCargoDealer(dolares: string, motivo: string, confirmado: CambioPrecio[] | null = null): Promise<ResAdm & { confirma?: CambioPrecio[] }> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || s.role !== "admin") return no(E2("Solo un Admin cambia el tope del cargo del dealer.", "Only an Admin changes the dealer charge cap."));
-  const v = Math.round(Number(String(dolares ?? "").replace(/[^0-9.]/g, "")));
+  const leido = leerDolares(dolares);
   const m = limpio(motivo, 300);
-  if (!(Number.isFinite(v) && v >= 0 && v <= 2000) || !String(dolares ?? "").trim()) return no(E2("Escribe el tope en dólares (de $0 a $2,000).", "Write the cap in dollars ($0 to $2,000)."));
+  if (!leido.ok && String(dolares ?? "").trim()) return no(E2(leido.msg.es, leido.msg.en));
+  const v = leido.ok ? leido.v / 100 : NaN;
+  if (!(v >= 0 && v <= 2000)) return no(E2("Escribe el tope en dólares (de $0 a $2,000).", "Write the cap in dollars ($0 to $2,000)."));
   if (m.length < 3) return no(E2("Escribe el motivo.", "Write the reason."));
   const A = await import("@/lib/autos");
   // 5i · El tope es un valor de Configuración: lo escribe cambiarConfig (límites del catálogo, auditoría antes → después); los dealers que
   // pasan bajan en la misma transacción (cada uno queda en la auditoría).
   let bajados: string[] = [];
-  const r = await cambiarConfig(s.id, "dealer_doc_fee_cap_cents", v * 100, m, { desde: "/admin/catalogo?tab=dealer", tambien: async (c) => {
+  const r = await cambiarConfig(s.id, "dealer_doc_fee_cap_cents", v * 100, m, { desde: "/admin/catalogo?tab=dealer", confirmado, tambien: async (c) => {
     const x = await A.cambiarTopeCargo(c, v * 100);
     if (!x) throw new Error("tope inválido");
     bajados = x.bajados;
     for (const b of x.bajados) await auditar(c, { actor: s.id, action: "autos.cargo.bajado_al_tope", targetKind: "business", targetId: b, before: { cargo: "sobre el tope" }, after: { cargo: `$${v}` }, reason: m });
   } });
-  if (!r.ok) return no(r.msg);
+  if (!r.ok) return { ok: false, mensaje: r.en ? E2(r.msg, r.en) : r.msg, confirma: r.confirma };
   const n = await A.recalcularTodosPorLotes();
   revalidatePath("/admin/catalogo");
   return { ok: true, mensaje: E2(`Tope guardado: $${v}. ${bajados.length} dealers bajaron su cargo; ${n} negocios recalculados.`, `Cap saved: $${v}. ${bajados.length} dealers lowered their charge; ${n} businesses recalculated.`) };
@@ -543,6 +564,9 @@ export async function catExperiencia(cat: string, encender: boolean, motivo: str
       `select subcategory_id as sub from subcategory_profiles where subcategory_id = any($1::text[]) and family = any($2::text[]) order by subcategory_id for share`, [subs, fams])).rows.length : 0;
     if (encender && !fams.length) return E2("Para encenderla hace falta al menos una familia encendida.", "Turning it on needs at least one family that is on.");
     if (encender && !perfiles) return E2("Para encenderla hace falta al menos una subcategoría con su experiencia (perfil) que esté encendida.", "Turning it on needs at least one subcategory with its experience (profile) that is on.");
+    // S-82 · Con un motor que todavía no cierra su dinero con la función común, la categoría espera.
+    const faltan = encender ? pendientesDe(cat) : [];
+    if (faltan.length) return E2(`Todavía no se enciende: falta terminar el dinero de ${faltan.length} ${faltan.length === 1 ? "motor" : "motores"} (${faltan.map((x) => x.archivo).join(", ")}).`, `Not yet: the money of ${faltan.length} ${faltan.length === 1 ? "engine" : "engines"} is not finished (${faltan.map((x) => x.archivo).join(", ")}).`);
     const n = (await c.query<{ negocios: number; servicios: number }>(
       `select (select count(*)::int from businesses b where b.category_id = $1 and b.status = 'active') as negocios,
               (select count(distinct i.business_id)::int from items i join subcategories s on s.id = i.subcategory_id where s.category_id = $1 and i.removed_at is null) as servicios`, [cat])).rows[0]!;

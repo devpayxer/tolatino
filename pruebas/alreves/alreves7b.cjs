@@ -20,7 +20,7 @@ const casos = [
   ['notaInternaNoSale', L, ' where m.case_id = $1 and not m.internal order by m.at, m.id`;', ' where m.case_id = $1 order by m.at, m.id`;'],
   ['notaInternaNoSale', L, 'txAcceso(quienSop(q), (t) => t.query<MsjVecino>(HILO_VECINO_SQL, [c.id, q.userId])', 'txAcceso(quienSop(q), (t) => t.query<MsjVecino>(`select * from support_messages m where m.case_id = $1 and $2::uuid is not null`, [c.id, q.userId])'],
   ['notaInternaNoSale', L, "left join lateral (select m.* from support_messages m where m.case_id = c.id and not m.internal and m.sender <> 'system'", "left join lateral (select m.* from support_messages m where m.case_id = c.id and m.sender <> 'system'"],
-  ['notaInternaNoSale', UI, 'import { subirFotoPrivada } from "@/lib/subir-foto";', 'import { subirFotoPrivada } from "@/lib/subir-foto";\nimport type { CasoEquipo } from "@/lib/soporte-equipo";'],
+  ['notaInternaNoSale', UI, 'import { fotoDe, subirFotoPrivada } from "@/lib/subir-foto";', 'import { fotoDe, subirFotoPrivada } from "@/lib/subir-foto";\nimport type { CasoEquipo } from "@/lib/soporte-equipo";'],
   ['notaInternaNoSale', UI, 'const yo = m.sender === "user" && m.mio;', 'const yo = m.sender === "user" && m.mio && !(m as { internal?: boolean }).internal;'],
   // soporteDevolverConTope
   ['soporteDevolverConTope', M, "when exists (select 1 from role_permissions where role = rol and section = 'sop' and action = 'editar' and allowed) then cfg_int('soporte_devolver_max_cents')", "when exists (select 1 from role_permissions where role = rol and section = 'sop' and action = 'editar' and allowed) then null"],
@@ -33,9 +33,9 @@ const casos = [
   ['soporteDevolverConTope', E, 'const a = await cobros.anotarDevolucionPago(c, { paymentId: fx.pid, centavos: fx.amount,', 'const a = await cobros.anotarDevolucionPago(c, { paymentId: fx.pid, centavos: cents,'],
   ['soporteDevolverConTope', E, 'const puedeDevolverRol = (s: Staff) =>', 'const TOPE_SOP = 5000; void TOPE_SOP;\nconst puedeDevolverRol = (s: Staff) =>'],
   // compaTapaSecretos
-  ['compaTapaSecretos', T, 't = t.replace(/(?:\\d[ -]?){12,18}\\d/g, (m) => (luhn(m.replace(/\\D/g, "")) ? TAPADO : m));', ''],
+  ['compaTapaSecretos', T, 't = t.replace(/(?:\\d[ -]?){12,18}\\d/g, (m, i: number) => (DOS_FONOS.test(t.slice(i, i + 60)) || (/(?:^|[^\\d+])\\+$/.test(antes(t, i, 2)) && cifras(m).length <= 15) || ANIOS(m.trim().split(/[ -]+/)) ? m : luhn(m.replace(/\\D/g, "")) ? TAPADO : m));', ''],
   ['compaTapaSecretos', T, '  [/(^|[^\\d])(\\d{3}[- ]\\d{2}[- ]\\d{4})(?!\\d)/g, (_m, a: string) => `${a}${TAPADO}`],', ''],
-  ['compaTapaSecretos', T, '[/\\b(contrase[ñn]a|password|passcode|clave)(\\s*(?:es|is|:|=)\\s*|\\s+)(\\S{3,})/gi', '[/\\b(contrase[ñn]a|passcode|clave)(\\s*(?:es|is|:|=)\\s*|\\s+)(\\S{3,})/gi'],
+  ['compaTapaSecretos', T, '[/\\b(contrase[ñn]a|password|passcode|clave(?=', '[/\\b(contrase[ñn]a|passcode|clave(?='],
   // 9b-3 · support_messages_antes la redefine 0124 (la última manda).
   ['compaTapaSecretos', 'packages/db/migrations/0124_compa_admin_config.sql', "  if texto_con_secretos(new.body) then raise exception 'support_sin_secretos", "  if false then raise exception 'support_sin_secretos"],
   ['compaTapaSecretos', L, "values ($1, $2, 'user', $3, $4, $5::uuid)`, [k.id, k.city_id, q.userId, t.texto || null, f]);", "values ($1, $2, 'user', $3, $4, $5::uuid)`, [k.id, k.city_id, q.userId, crudo || null, f]);"],
@@ -43,7 +43,7 @@ const casos = [
   // soporteSoloSuyos
   ['soporteSoloSuyos', A, '  return escribirCaso({ userId: u.id, negocio: neg(negocio) },', '  return escribirCaso({ userId: String(negocio ?? u.id), negocio: neg(negocio) },'],
   ['soporteSoloSuyos', A, 'export async function casoResuelto(numero: string, negocio?: string | null): Promise<ResS> {\n  if (!(await mismoOrigen())) return SIN;', 'export async function casoResuelto(numero: string, negocio?: string | null): Promise<ResS> {'],
-  ['soporteSoloSuyos', L, "and bm.status = 'active' and (bm.kind = 'owner' or 'all' = any(bm.panel_access))))))`;", "and bm.status = 'active'))))`;"],
+  ['soporteSoloSuyos', L, "\n      and 'all' = any(e.partes)))))`;", '))))`;'],
   ['soporteSoloSuyos', L, "`select c.id::text, c.status, c.city_id, c.number from support_cases c where c.number = $1 and ${VISIBLE(\"$2\", \"$3\")} for update of c`", "`select c.id::text, c.status, c.city_id, c.number from support_cases c where c.number = $1 and $2::uuid is not null and $3::text is null for update of c`"],
   ['soporteSoloSuyos', L, "update media set owner_kind = 'support', owner_id = $1 where id = $2::uuid and uploaded_by = $3 and owner_kind = 'user' and status = 'visible' and private and url like 'privado/a/%'`, [k.id, foto, q.userId]", "update media set owner_kind = 'support', owner_id = $1 where id = $2::uuid and uploaded_by = $3 and owner_kind = 'user' and status = 'visible'`, [k.id, foto, q.userId]"],
   // F3 · Una privada de otra ruta (destino «privado» de /api/medios, privado/o/) no se ata a un caso de Soporte (su ruta y su purga son las de privado/a/).

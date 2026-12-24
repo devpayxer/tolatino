@@ -4,6 +4,7 @@
    servicios», «Ficha · Booking · columna» y la barra. Compuesto con el sistema de diseño (Button, Tag, Icon,
    OptionGroup, AddOnRow, StaffPicker, DepositNote, ReservationCard). El precio que se ve aquí es una vista: el servidor
    lo vuelve a calcular al enviar. */
+import { iniciales } from "@/lib/iniciales";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ComponentType, type MouseEvent } from "react";
@@ -28,7 +29,7 @@ export function diaS(hoy: string, i: number, es: boolean) {
   const d = new Date(`${hoy}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i);
   return `${DS(es)[d.getUTCDay()]} ${d.getUTCDate()}`;
 }
-export const aprL = (p: Pick<PersonaPub, "auto" | "resp">, es: boolean) => (p.auto ? (es ? "CONFIRMA AL INSTANTE" : "CONFIRMS INSTANTLY") : `${es ? "RESPONDE EN ~" : "REPLIES IN ~"}${p.resp >= 60 ? `${Math.round(p.resp / 60)} H` : `${p.resp} MIN`}`);
+export const aprL = (p: Pick<PersonaPub, "auto" | "resp">, es: boolean, abierto: boolean) => (p.auto ? (es ? "CONFIRMA AL INSTANTE" : "CONFIRMS INSTANTLY") : !abierto ? (es ? "CONTESTA AL ABRIR" : "REPLIES ONCE OPEN") : `${es ? "RESPONDE EN ~" : "REPLIES IN ~"}${p.resp >= 60 ? `${Math.round(p.resp / 60)} H` : `${p.resp} MIN`}`);
 export const aprC = (p: Pick<PersonaPub, "auto">) => (p.auto ? "bg-signal/[.18] text-open-text" : "bg-pro/20 text-pro-ink");
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 const stop = (e?: MouseEvent) => e?.stopPropagation();
@@ -99,7 +100,7 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
     // La página de la silla (prototipo listingAdd, kind 'silla'): quién pone los precios y cobra, y cómo confirma.
     notes.push(["dollar", E2(`${persona.corto} pone estos precios y ${persona.corto} cobra. El local solo le renta la ${w.silla.toLowerCase()}.`, `${persona.corto} sets these prices and gets paid. The shop only rents the ${w.silla.toLowerCase()}.`)]);
     notes.push(persona.auto ? ["check", E2(`${persona.corto} activó la confirmación automática: si ves la hora libre, es tuya.`, `${persona.corto} turned on instant confirmation: if the time is open, it is yours.`)]
-      : ["clock", E2(`${persona.corto} responde en unos ${persona.resp} min. Tu solicitud se guarda ${cp.pol.exp} horas.`, `${persona.corto} replies in about ${persona.resp} min. Your request holds for ${cp.pol.exp} hours.`)]);
+      : ["clock", E2(`Es una solicitud: queda confirmada cuando ${persona.corto} la acepta. Antes de enviar ves hasta cuándo contesta.`, `This is a request: it is confirmed once ${persona.corto} accepts it. Before sending you see when they reply by.`)]);
   } else if (persona) notes.push(["users", E2(`Servicios de ${persona.corto}, con sus precios. Tocas uno para ver su agenda.`, `${persona.corto}'s services, with their prices. Tap one to see their schedule.`)]);
   else if (silla) notes.push(["users", E2(`Cada ${w.uno} renta su ${w.silla.toLowerCase()} y pone su precio. Aquí ves el rango; el precio exacto, al elegir con quién.`, `Each ${w.uno} rents their ${w.silla.toLowerCase()} and sets their price. Here you see the range; the exact price when you choose who.`)]);
   if (!cp.can) notes.push(["clock", cp.off === "apagado" ? E2("Sin cita: llegas y esperas turno.", "Walk-in only: come in and wait your turn.") : cp.off === "tope" ? E2("Llama para pedir tu hora o pasa por el local.", "Call for a time or stop by.") : E2("Por ahora no toma citas en línea: llama o pasa por el local.", "Not taking online bookings right now: call or stop by.")]);
@@ -120,7 +121,7 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
     k: E2("TU CITA", "YOUR BOOKING"), tag: cp.mia.st === "pend" ? E2("PENDIENTE", "PENDING") : cp.mia.st === "alt" ? E2("TE PROPONEN UN CAMBIO", "THEY PROPOSE A CHANGE") : E2("CONFIRMADA", "CONFIRMED"),
     tone: cp.mia.st === "ok" ? "signal" : cp.mia.st === "alt" ? "action" : "neutral",
     t: `${es ? cp.mia.svc.es : cp.mia.svc.en} · ${diaS(cp.hoy, cp.mia.i, es)} · ${horaL(cp.mia.m)}`,
-    s: cp.mia.st === "pend" ? E2(`${cp.mia.con} responde en ~${cp.mia.resp} min`, `${cp.mia.con} replies in ~${cp.mia.resp} min`) : cp.mia.st === "alt" ? E2("Te proponen otra hora", "They suggest another time") : E2(`Con ${cp.mia.con}`, `With ${cp.mia.con}`),
+    s: cp.mia.st === "pend" ? (cp.abierto ? E2(`${cp.mia.con} suele contestar en ~${cp.mia.resp} min`, `${cp.mia.con} usually replies in ~${cp.mia.resp} min`) : E2(`${cp.mia.con} todavía no contestó`, `${cp.mia.con} has not replied yet`)) : cp.mia.st === "alt" ? E2("Te proponen otra hora", "They suggest another time") : E2(`Con ${cp.mia.con}`, `With ${cp.mia.con}`),
     onClick: () => router.push(`/cita/${cp.mia!.numero}`),
   } : null;
 
@@ -135,7 +136,7 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
   const deps = [...new Set(deQuien.map((p) => p.dep))];
   const riel = [
     { k: E2("PRÓXIMA HORA", "NEXT OPENING"), v: primera ? nxL(primera) : "—" },
-    { k: E2("RESPONDE", "REPLIES"), v: todosAuto ? E2("Al instante", "Instantly") : algunoAuto && silla ? E2("Según la silla", "Per chair") : `~${Math.min(...deQuien.map((p) => p.resp)) >= 60 ? `${Math.round(Math.min(...deQuien.map((p) => p.resp)) / 60)} h` : `${Math.min(...deQuien.map((p) => p.resp))} min`}` },
+    { k: E2("RESPONDE", "REPLIES"), v: todosAuto ? E2("Al instante", "Instantly") : algunoAuto && silla ? E2("Según la silla", "Per chair") : !cp.abierto ? E2("Al abrir", "Once open") : `~${Math.min(...deQuien.map((p) => p.resp)) >= 60 ? `${Math.round(Math.min(...deQuien.map((p) => p.resp)) / 60)} h` : `${Math.min(...deQuien.map((p) => p.resp))} min`}` },
     { k: E2("DEPÓSITO", "DEPOSIT"), v: deps.length === 1 ? (deps[0] ? dinero(deps[0]) : E2("No pide", "None")) : `${E2("Hasta ", "Up to ")}${dinero(Math.max(...deps))}` },
   ];
   const nota = !cp.can ? notes.find((n) => n[0] === "clock")?.[1] ?? "" : sillaFija && persona ? (persona.auto ? E2(`${persona.corto} confirma al instante: si ves la hora libre, es tuya. Si pide depósito, se cobra al confirmar.`, `${persona.corto} confirms instantly: if the time is open, it is yours. Deposits are charged on confirmation.`) : E2(`Booking es una solicitud: ${persona.corto} confirma. Si pide depósito, se retiene al enviar y se libera si no confirma.`, `Booking is a request: ${persona.corto} confirms. Deposits are held when you send and released if not confirmed.`)) : todosAuto ? E2("Confirman al instante: si ves la hora libre, es tuya. Si pide depósito, se cobra al confirmar.", "Confirmed instantly: if the time is open, it is yours. Deposits are charged on confirmation.")
@@ -221,7 +222,7 @@ export function SvcTab({ v, desk }: { v: Svc; desk: boolean }) {
                   <div className="flex flex-wrap items-baseline gap-2"><span className="font-display text-[16px] font-extrabold leading-[1.2] tracking-[-0.02em]">{p.nombre}</span>{seat && <span className="font-mono text-[9.5px] font-bold tracking-[0.1em] text-ink/60">{seat}</span>}</div>
                   {meta && <div className="mt-[5px] font-mono text-[10px] font-semibold leading-[1.4] tracking-[0.04em] text-ink/60">{meta}</div>}
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span className={`rounded-[7px] px-2 py-1 font-mono text-[9px] font-bold tracking-[0.1em] ${aprC(p)}`}>{aprL(p, v.es)}</span>
+                    <span className={`rounded-[7px] px-2 py-1 font-mono text-[9px] font-bold tracking-[0.1em] ${aprC(p)}`}>{aprL(p, v.es, v.cp.abierto)}</span>
                     {next && <span className={`text-[11.5px] font-bold ${hoy ? "text-open-text" : "text-ink/60"}`}>{next}</span>}
                   </div>
                 </div>
@@ -263,7 +264,7 @@ export function SvcHoja({ v }: { v: Svc }) {
     return { p, on: q.con === p.id, price: s.gratis && !pp.cents ? E2("Gratis", "Free") : dinero(pp.cents), dep: p.dep && !(s.gratis && !pp.cents) ? `${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(p.dep)}` : E2("SIN DEPÓSITO", "NO DEPOSIT"),
       seat: p.silla ? `${v.w.silla} ${p.silla}`.toUpperCase() : "", meta: nx ? `${E2("PRÓX ", "NEXT ")}${v.nxL(nx)}`.toUpperCase() : "" };
   }) : [];
-  const people = !v.silla && cp.pol.pick && cand.length > 1 ? cand.map((p) => { const nx = v.prx(p.id); return { id: p.id, name: p.corto, image: p.foto ?? undefined, next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
+  const people = !v.silla && cp.pol.pick && cand.length > 1 ? cand.map((p) => { const nx = v.prx(p.id); return { id: p.id, name: p.corto, image: p.foto ?? undefined, initials: iniciales(p.nombre), next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
   const pend = groups.find((g) => !g.done), needWho = v.silla && !q.con;
   const quien = own ? cp.gente.find((p) => p.id === own) ?? null : !v.silla ? cand[0] ?? null : null;
   const dep = s.gratis && !P.cents ? 0 : quien?.dep ?? 0;
@@ -311,7 +312,7 @@ export function SvcHoja({ v }: { v: Svc }) {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-[7px]"><span className="text-[13.5px] font-bold">{x.p.nombre}</span>{x.seat && <span className="font-mono text-[9px] font-bold tracking-[0.1em] text-ink/60">{x.seat}</span>}</div>
                       {x.meta && <div className="mt-1 font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{x.meta}</div>}
-                      <span className={`mt-[7px] inline-block rounded-md px-[7px] py-[3px] font-mono text-[8.5px] font-bold tracking-[0.1em] ${aprC(x.p)}`}>{aprL(x.p, es)}</span>
+                      <span className={`mt-[7px] inline-block rounded-md px-[7px] py-[3px] font-mono text-[8.5px] font-bold tracking-[0.1em] ${aprC(x.p)}`}>{aprL(x.p, es, cp.abierto)}</span>
                     </div>
                     <div className="flex-none text-right"><div className="font-display text-[16px] font-extrabold leading-none tracking-[-0.02em]">{x.price}</div><div className="mt-[5px] font-mono text-[8.5px] font-bold tracking-[0.08em] text-ink/60">{x.dep}</div></div>
                   </button>
