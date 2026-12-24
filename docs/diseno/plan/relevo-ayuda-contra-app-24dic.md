@@ -17,10 +17,10 @@ siguen Autos, Comida, Hogar y Belleza, más seguridad y dinero. Esta sesión par
 **El de Autos, Comida, Hogar y Belleza lleva:**
 - **La regla nueva:** `ayudaSinNotasInternas` también caza una ruta con número y puntos suspensivos. Lleva su «al revés» en español y en
   inglés (20/20).
-- **111 frases falsas en 42 artículos:**
+- **110 frases falsas en 41 artículos:**
   - Auto: 52.
   - Comida: 26, de ellas 3 que ya arregla su carril.
-  - Hogar: 29.
+  - Hogar: 28 (emergencia-24-7 se queda como está, por decisión de la coordinadora).
   - Belleza: 11.
 - **Cómo se halló cada una:** una búsqueda las encontró y una segunda mirada intentó tumbar cada frase. Se cotejó contra el código de main,
   de `claude/integracion` y de la rama de cada carril.
@@ -49,10 +49,10 @@ node scripts/ayuda/indexar.mjs
 - **Arreglos:** borrar la cuenta (CTA-2). Ya puso las frases en su rama.
 - **Equipo:** dar partes del panel, y la invitación mandada de noche.
 - **POR-7:** planes del hogar y renta de herramienta necesitan la cuenta de cobro, y hoy Hogar no puede conectarla.
-- **Auto:** «El precio depende de la medida» en las llantas. La app lo promete y no hay dónde marcarlo. El dueño elige si pone la casilla o
-  cambia el texto; tiene los dos textos.
+- **Auto:** «El precio depende de la medida» en las llantas. La app lo promete y no hay dónde marcarlo. Auto pone la casilla, y las dos
+  frases de la ayuda se quedan. Auto pega él mismo `inventario-del-lote` con su pieza de los topes del dealer.
 - **Servicios:** un cobro de Belleza que la ayuda dice bien y la app no hace.
-- **La coordinadora:** un fallo de Hogar que tiene en privado.
+- **La coordinadora:** un fallo de Hogar que tiene en privado; ya lo asignó, y su artículo se queda como está.
 - **Apertura:** lo que contradice `docs/legal` (borrado, ubicación, fotos de mensajes, permisos, reportar, STOP), en una lista aparte.
 
 ## Falta

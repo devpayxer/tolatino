@@ -1515,7 +1515,7 @@ index bc0d8b400..cb8e613a9 100644
 2.43.0
 
 
-From 9ac75a7c1286ec9c446b2bbb149b49554172a9ed Mon Sep 17 00:00:00 2001
+From 44fd37d41fe6978e6b2e1e04318b46e46556ab21 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 00:27:42 +0000
 Subject: [PATCH 4/5] =?UTF-8?q?Ayuda=20de=20Hogar=20contra=20la=20app:=20l?=
@@ -1533,7 +1533,6 @@ Claude-Session: https://claude.ai/code/session_01CAVQoeZvsUbi5XoKfbzkZF
 ---
  docs/ayuda/ayuda-con-la-visita.md          | 21 ++++++++++------
  docs/ayuda/booking-taller-hogar.md         | 10 ++++----
- docs/ayuda/emergencia-24-7.md              |  4 ++--
  docs/ayuda/licencia.md                     | 14 ++++++-----
  docs/ayuda/panel-visitas.md                |  7 ++++--
  docs/ayuda/permisos-de-tus-servicios.md    | 28 ++++++++++++++--------
@@ -1541,7 +1540,7 @@ Claude-Session: https://claude.ai/code/session_01CAVQoeZvsUbi5XoKfbzkZF
  docs/ayuda/resena-y-ayuda-con-tu-visita.md | 22 +++++++++++------
  docs/ayuda/servicios-taller-hogar.md       | 22 +++++++++++------
  docs/ayuda/visita-en-curso.md              | 23 ++++++++++--------
- 10 files changed, 100 insertions(+), 59 deletions(-)
+ 9 files changed, 98 insertions(+), 57 deletions(-)
 
 diff --git a/docs/ayuda/ayuda-con-la-visita.md b/docs/ayuda/ayuda-con-la-visita.md
 index 76ded8e25..a931ee6e8 100644
@@ -1636,28 +1635,6 @@ index e7ba9462a..648368f43 100644
  | Card declined | The appointment is not created and nothing is charged. |
  | You have no card yet and a deposit is asked | The row says «Add a card» and the button below says **Add card** (it is not greyed out): it opens the sheet to add one. With saved cards it says **Choose card**. Once chosen it goes back to its usual label. |
  | You review and send with a deposit (the business confirms by hand) | The bottom bar says **HELD TODAY**: the deposit is held on your card when you send and charged when the business confirms. If it confirms instantly, it says **TODAY YOU PAY**. |
-diff --git a/docs/ayuda/emergencia-24-7.md b/docs/ayuda/emergencia-24-7.md
-index 17ad5e6e6..3b1a1470a 100644
---- a/docs/ayuda/emergencia-24-7.md
-+++ b/docs/ayuda/emergencia-24-7.md
-@@ -9,7 +9,7 @@ Hoy (arriba, en rojo) y el detalle de la emergencia. Versión: 23 dic 2026. Audi
- - Eliges **qué pasa** (fuga que no para, sin calefacción, chispas o sin luz, inodoro o drenaje desbordado, te quedaste
-   afuera, daño por tormenta), tu casa, cómo entrar si no estás, y fotos si puedes (hasta 3).
-   Antes de mandar ves cuántos negocios Pro 24/7 pueden ir y el **rango de sus salidas con recargo**.
--- Se manda a los **negocios Pro con atención 24 h** que hacen ese trabajo y llegan hasta tu casa.
-+- Se manda a los **negocios Pro con atención 24 h** que hacen ese trabajo y llegan hasta tu casa: hasta 8, primero los que llegan antes.
- - **El primero que acepta, va.** Ves su nombre, cuándo llega y su salida (con el recargo ya incluido), y tu emergencia se
-   vuelve una visita «va en camino» que sigues como cualquier otra.
- - **Hoy no se cobra nada.** La salida se paga al terminar; lo que haga falta después te lo cotizan en la app antes.
-@@ -53,7 +53,7 @@ cualquiera con 24 h, teléfono y ubicación que haga ese trabajo y llegue, menos
- - You pick **what is happening** (a leak that won't stop, no heating, sparks or no power, an overflowing toilet or drain, you got locked out,
-   storm damage), your home, how to get in if you are not there, and photos if you can (up to 3). Before sending
-   you see how many Pro 24/7 businesses can come and the **range of their call-out prices with the surcharge**.
--- It goes to the **Pro businesses with 24-hour service** that do that job and reach your home.
-+- It goes to the **Pro businesses with 24-hour service** that do that job and reach your home: up to 8, those who arrive soonest first.
- - **The first one that accepts, goes.** You see their name, when they arrive and their call-out price (with the surcharge already included), and
-   your emergency becomes an «on the way» visit that you follow like any other.
- - **Nothing is charged today.** The call-out is paid when it is done; whatever is needed afterward is quoted to you in the app first.
 diff --git a/docs/ayuda/licencia.md b/docs/ayuda/licencia.md
 index 2728a75d8..13d251b0a 100644
 --- a/docs/ayuda/licencia.md
@@ -2022,7 +1999,7 @@ index 393d45273..9f688f72a 100644
 2.43.0
 
 
-From 2aafb11826dc57594f84a2bd4d0a4d35e3d47d1d Mon Sep 17 00:00:00 2001
+From 4658a122f737a8cb48736880cebff32648793ee1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 00:27:42 +0000
 Subject: [PATCH 5/5] =?UTF-8?q?Ayuda=20de=20Belleza=20y=20citas=20contra?=
