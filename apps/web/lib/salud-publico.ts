@@ -1,4 +1,5 @@
 import "server-only";
+import { alguienRecibe } from "./recibe-citas";
 import { db } from "./db";
 import { SERVICIO_VIVO } from "./visible-publico";
 import { misSeguros, type Seguro } from "./mis-seguros";
@@ -17,6 +18,8 @@ export type SaludPublico = {
   secciones: { id: string; name: Bi }[]; servicios: SvcPub[]; gente: ProfPub[];
   clinica: Clinica; h: Omit<HerrSalud, "cat">; espera: { min: number; hace: number } | null; tags: string[];
   cat: CatSeguro[]; segs: Seguro[]; sesion: boolean; can: boolean; booking: boolean;
+  /* Nadie recibe citas (lib/recibe-citas.ts): no se ofrece reservar, se ofrece llamar. */
+  sinNadie: boolean;
 };
 
 export async function saludPublico(negocio: string, userId: string | null): Promise<SaludPublico | null> {
@@ -48,6 +51,7 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
   if (!H || H.rubro !== "salud" || !I.rows.length) return null;
   const { cat: cat0, ...h } = H;
   const planes = (await db().query<{ key: string; plans: { key: string; name: Bi }[] }>(`select key, plans from insurers where key = any($1)`, [cat0.map((x) => x.key)])).rows;
+  const hay = await alguienRecibe(db(), negocio);
   const cat: CatSeguro[] = cat0.map((x) => ({ ...x, plans: planes.find((p) => p.key === x.key)?.plans ?? [] }));
   const w = C.rows[0];
   // La espera sin cita solo se muestra si la actualizaron hace menos de 3 horas (si no, no se inventa).
@@ -57,8 +61,8 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
     negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto },
     secciones: S.rows.filter((s) => usados.has(s.id)), servicios: I.rows, gente: G.rows,
     clinica: { ins: h.ins, sin: h.sin, cash: h.cash, escala: h.escala }, h, espera, tags: b.fv ?? [], cat, segs, sesion: !!userId,
-    can: (b.mods ?? []).includes("citas") && !off.citas && h.nuevos,
+    can: (b.mods ?? []).includes("citas") && !off.citas && h.nuevos && hay,
     // 4j: el Booking de Doctores (/n/{id}/consulta) cuando el consultorio toma citas en línea.
-    booking: (b.mods ?? []).includes("citas") && !off.citas && h.nuevos,
+    booking: (b.mods ?? []).includes("citas") && !off.citas && h.nuevos && hay, sinNadie: !hay,
   };
 }

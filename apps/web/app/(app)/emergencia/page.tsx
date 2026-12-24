@@ -3,7 +3,7 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { misCasas, misVehiculos, oficiosPublico } from "@/lib/oficios-publico";
 import { misDirecciones } from "@/lib/direcciones";
-import { MOTOR_EM, candidatosEm, paraLlamarEm, rubroEm } from "@/lib/solicitudes";
+import { MOTOR_EM, candidatosEm, paraLlamarEm, pideEm, rubroEm } from "@/lib/solicitudes";
 import { Emergencia, type OpcionEm } from "./Emergencia";
 import { EmergenciaAuto } from "./EmergenciaAuto";
 import { vehiculoTexto } from "@/lib/catalogo-auto-comun";
@@ -35,7 +35,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
   const casa = u ? (await misCasas(u.id, op?.rubro === "hogar" ? b : null))[0] ?? null : null;
   const opciones: OpcionEm[] = await Promise.all(Object.entries(M.tipos).map(async ([ek, [es, en]]) => {
     const L = await candidatosEm(u?.id ?? null, ek), P = L.map((x) => x.salida);
-    return { ek, t: { es, en }, n: L.length, lo: P.length ? Math.min(...P) : 0, hi: P.length ? Math.max(...P) : 0, llamar: L.length ? [] : await paraLlamarEm(u?.id ?? null, ek) };
+    return { ek, t: { es, en }, n: L.length, lo: P.length ? Math.min(...P) : 0, hi: P.length ? Math.max(...P) : 0, llamar: L.length ? [] : await paraLlamarEm(u?.id ?? null, ek), pide: await pideEm(ek) };
   }));
   const ek0 = typeof sp.ek === "string" && M.tipos[sp.ek] ? sp.ek : null;
   return <Emergencia opciones={opciones} casa={casa} es={lang === "es"} yo={!!u} desde={op?.rubro === "hogar" ? b : null} ek0={ek0} linea911={M.linea} op={op?.rubro === "hogar" ? op : null} />;

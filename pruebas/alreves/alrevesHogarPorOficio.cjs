@@ -19,6 +19,8 @@ const casos = [
   [M, "l.status in ('review', 'valid')", "l.status <> 'withdrawn'", 'solicitud_admitida'],
   [S, 'form = { clave: f.clave, svc: s.name, k: s.k, origen: s.id, nota, areas,', 'form = { clave: f.clave, svc: s.name, k: s.k, origen: s.id, nota, resp: f.resp, areas,', 'nunca dentro de form'],
   [CO, "el contenido de Hogar no corre aqui';\n  end if;\n", "el contenido de Hogar no corre aqui';\n  end if;\n  update service_templates set attrs = '{\"p\": 1}' where subcategory_id = 'NEG-HOGAR-47';\n", 'ninguna plantilla tocada'],
+  [S, 'respuestasDe(f.resp, (await pideEm(f.ek)).preguntas)', 'respuestasDe(f.resp, [])', 'pasan por sus preguntas'],
+  [S, "case when not $3::boolean and t.status in ('sent', 'taken') then r.customer_answers end as resp,", 'r.customer_answers as resp,', 'nunca la vista del equipo'],
   [S, 'export async function candidatosPq(', '// quién recibe en Hogar\nexport async function candidatosPq(', null],
 ];
 let bien = 0;

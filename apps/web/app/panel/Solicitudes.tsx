@@ -233,7 +233,7 @@ export function emergenciaDetalle(c: Ctx): Sec {
         ...(x.veh ? [{ k: E2("VEHÍCULO", "VEHICLE"), v: x.veh }] : []),
         ...((x.dest ?? (x.lugar?.exacto ? x.lugar.dest : null)) ? [{ k: E2("A DÓNDE LO LLEVA", "TOW TO"), v: (x.dest ?? (x.lugar?.exacto ? x.lugar.dest : null)) as string }] : []),
       ] : [{ k: E2("CASA", "HOME"), v: x.casa ? `${x.casa}${x.millas != null ? ` · ${x.millas} mi` : ""}` : x.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${x.millas} mi` : E2("Zona aproximada", "Approximate area") }]),
-      { k: E2("TU SALIDA", "YOUR CALL-OUT"), v: money(x.salida) }, ...(x.acceso ? [{ k: E2("CÓMO ENTRAR", "ACCESS"), v: x.acceso }] : []),
+      { k: E2("TU SALIDA", "YOUR CALL-OUT"), v: money(x.salida) }, ...(x.acceso ? [{ k: E2("CÓMO ENTRAR", "ACCESS"), v: x.acceso }] : []), ...(x.resp ?? []).map((r) => ({ k: (es ? r.q.es : r.q.en || r.q.es).toUpperCase(), v: r.a })),
     ] },
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
     x.fotos.length ? { type: "photos", k: E2("FOTOS", "PHOTOS"), cols: 3, items: x.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) } : null,

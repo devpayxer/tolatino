@@ -1344,7 +1344,22 @@ const topeDia = (n: number, rubro: RubroEm) => ({ ...(rubro === "auto"
   : no(`Llegaste a ${n} urgencias del hogar hoy. Si es grave, llama al 911 o a un negocio directo.`, `You reached ${n} home emergency requests today. If it is serious, call 911 or a business directly.`)), directo: true as const });
 const NADIE_HOGAR = { ...no("Ningún negocio Pro 24/7 llega ahora a tu casa para esto.", "No Pro 24/7 business can reach your home for this right now."), directo: true as const };
 
+/* H-2 · Lo que se pregunta en una urgencia de Hogar, siempre opcional: las preguntas y el aviso del sugerido «emer» de la primera
+   especialidad de ese tipo que los tenga (mismo orden que EMER). Sin catálogo encendido no se pregunta nada. */
+export type PideEm = { preguntas: Bi[]; aviso?: Bi };
+export async function pideEm(ek: string, c: Q = db()): Promise<PideEm> {
+  const subs = EMER[ek]?.[2];
+  if (!subs) return { preguntas: [] };
+  const L = (await c.query<{ q: Bi[]; aviso: Bi | null }>(
+    `select t.questions as q, t.notice as aviso from service_templates t join subcategorias_vivas s on s.id = t.subcategory_id join categories k on k.id = s.category_id and k.catalog_on
+      where t.subcategory_id = any($1::text[]) and t.svc_kind = 'emer' and t.status = 'on' order by array_position($1::text[], t.subcategory_id), t.sort, t.id`, [subs])).rows;
+  const preguntas = (L.find((x) => x.q?.length)?.q ?? []).slice(0, 3).map((q) => ({ es: q.es, en: q.en || q.es }));
+  const a = L.find((x) => x.aviso?.es)?.aviso;
+  return { preguntas, ...(a ? { aviso: { es: a.es, en: a.en || a.es } } : {}) };
+}
+
 export type EmIn = { ek: string; nota?: string; acceso?: string; fotos?: string[]; clave: string;
+  resp?: string[]; // H-2 · respuestas a las preguntas de la urgencia (Hogar), por posición; todas opcionales
   /* Auto: dónde está el carro (mapa o dirección, con referencia corta), el vehículo (uno suyo; si no llega, el de siempre) y el destino del remolque. */
   lugar?: EntradaLugar | null; veh?: string | null; dest?: string | null };
 export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: string }>> {
@@ -1356,6 +1371,8 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
   if (TEL.test(nota) || TEL.test(acceso) || TEL.test(dest)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
   const fotos = Array.isArray(f.fotos) ? [...new Set(f.fotos.map(String).filter((x) => UUID.test(x)))] : [];
   if (fotos.length > 3) return no("Hasta 3 fotos.", "Up to 3 photos.");
+  const resp = rubro === "hogar" ? respuestasDe(f.resp, (await pideEm(f.ek)).preguntas) : { ok: true as const, v: null };
+  if (!resp.ok) return { ok: false, msg: resp.msg };
   const entrada = rubro === "auto" ? entradaLugar(f.lugar) : null;
   if (rubro === "auto" && !entrada) return no("Dinos dónde está tu carro.", "Tell us where your car is.");
   let numero = "", L: CandEm[] = [], puntoEm: { lat: number; lng: number } | null = null;
@@ -1407,8 +1424,8 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
     numero = `E-${(await c.query<{ n: string }>(`select nextval('service_request_seq')::text as n`)).rows[0]!.n}`;
     const form = { clave: f.clave, svc: { es: tipo[0], en: tipo[1] }, k: "emer", ek: f.ek, nota, acceso: acceso || null, cuando: "now", casa: { dir: casa.dir, tenure: casa.tenure } };
     const id = (await c.query<{ id: string }>(
-      `insert into service_requests (number, mode, user_id, city_id, category_id, rubro, home_id, form, respond_by) values ($1, 'em', $2, $3, 'NEG-HOGAR', 'hogar', $4::uuid, $5::jsonb, now() + make_interval(mins => ${cfgSql("sol_em_min")})) returning id::text`,
-      [numero, userId, city, casa.id, JSON.stringify(form)])).rows[0]!.id;
+      `insert into service_requests (number, mode, user_id, city_id, category_id, rubro, home_id, form, respond_by, customer_answers) values ($1, 'em', $2, $3, 'NEG-HOGAR', 'hogar', $4::uuid, $5::jsonb, now() + make_interval(mins => ${cfgSql("sol_em_min")}), $6::jsonb) returning id::text`,
+      [numero, userId, city, casa.id, JSON.stringify(form), resp.v ? JSON.stringify(resp.v) : null])).rows[0]!.id;
     let k = 0;
     for (const x of L) await c.query(`insert into request_targets (request_id, business_id, item_id, sort) values ($1::bigint, $2, $3::bigint, $4)`, [id, x.id, x.item, k++]);
     if (fotos.length) {
@@ -1484,6 +1501,8 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
     if (gana.rubro === "auto") await c.query(`update operations o set address_text = r.address_text, address_ref = r.address_ref, address_geom = r.address_geom, tow_dest = r.tow_dest from service_requests r where o.id = $1::bigint and r.id = $2::bigint`, [op, t.rid]);
     // 21 dic (mandato D, cambio 3) · La cita guarda el vehículo de la solicitud solo si es de la misma persona (comprobado en la misma consulta).
     if (gana.rubro === "auto" && gana.veh) await c.query(`update operations o set vehicle_id = v.id from user_vehicles v where o.id = $1::bigint and v.id = $2::uuid and v.user_id = $3::uuid`, [op, gana.veh, gana.uid]);
+    // H-2 · Las respuestas de la urgencia siguen con la visita.
+    await c.query(`update operations o set customer_answers = r.customer_answers from service_requests r where o.id = $1::bigint and r.id = $2::bigint`, [op, t.rid]);
     await c.query(`update service_requests set operation_id = $2::bigint where id = $1::bigint`, [t.rid, op]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2, $3::jsonb), ($1::bigint, 'accepted', 'member', $4, $5::jsonb), ($1::bigint, 'on_the_way', 'member', $4, null)`,
       [op, gana.uid, JSON.stringify({ es: `Emergencia ${numero}`, en: `Emergency ${numero}` }), actorId, JSON.stringify({ es: "Tomó la emergencia", en: "Took the emergency" })]);
@@ -1516,7 +1535,8 @@ export async function vencerEmergencias(f: { userId?: string } = {}) {
    confirmada, todo (Auto por lugarCita). La lista de Hoy solo llega a negocios activos, Pro y con 24/7 (la condición del despacho).
    La vista de solo lectura del equipo nunca recibe el lugar exacto, la referencia, la nota, el acceso ni el destino. */
 export type EmFila = { numero: string; rubro: RubroEm; que: Bi; ek: string; casa: string; zona: { lat: number; lng: number } | null; lugar: LugarVista | null; millas: number | null; min: number;
-  nota: string; acceso: string | null; dest: string | null; veh: string | null; fotos: string[]; salida: number; st: string; cita: string | null; quien: string };
+  nota: string; acceso: string | null; dest: string | null; veh: string | null; fotos: string[]; salida: number; st: string; cita: string | null; quien: string;
+  resp: Respuesta[] | null }; // H-2 · respuestas a las preguntas de la urgencia: mientras este negocio pueda tomarla o la tenga; nunca en la vista del equipo
 /* La zona aproximada (~500 m, el redondeo de ZONA_PUNTO) del punto de la urgencia, escrita fija para que la consulta se pueda comprobar de antemano. */
 const ZONA_PG = `case when p.g is null then null else round(st_y(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lat,
    case when p.g is null then null else round(st_x(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lng`;
@@ -1530,6 +1550,7 @@ export async function emergenciasPanel(negocio: string, numero?: string): Promis
             case when x.ok and r.rubro = 'hogar' then coalesce(r.form#>>'{casa,dir}', '') else '' end as casa, greatest(0, ceil(extract(epoch from r.respond_by - now()) / 60))::int as min,
             case when $3::boolean then '' else coalesce(r.form->>'nota', '') end as nota, case when x.ok then r.form->>'acceso' end as acceso, case when x.ok then r.tow_dest end as dest,
             r.form#>>'{veh,t}' as veh, t.status as st, (select number from operations where id = r.operation_id) as cita,
+            case when not $3::boolean and t.status in ('sent', 'taken') then r.customer_answers end as resp,
             coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as quien, i.price_cents as salida,
             case when p.g is not null and b.geo is not null then round((ST_Distance(case when x.ok then p.g else ${ZONA_PG_GEO} end, b.geo) / 1609.344)::numeric, 1)::float end as millas, ${ZONA_PG},
             array(select m.url from media m where m.owner_kind = 'request' and m.owner_id = r.id::text and m.status = 'visible' order by m.sort) as fotos

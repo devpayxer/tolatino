@@ -100,7 +100,7 @@ export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apa
           <input aria-label={E2("Medidas", "Measurements")} value={medidas} onChange={(e) => setMedidas(e.target.value.slice(0, 60))} placeholder={E2("Ej.: baño de 5 × 8 pies", "E.g. 5 × 8 ft bathroom")}
             className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] text-[13px] font-medium outline-none" /></div>
       </div>
-      {pide && (pide.preguntas.length > 0 || pide.ask.seguro) && <div className={`flex flex-col gap-4 p-4 ${caja}`}><PreguntasServicio es={es} pide={pide} resp={rps} setResp={setRps} seguro={seguro} setSeguro={setSeguro} /></div>}
+      {pide && (pide.preguntas.length > 0 || pide.ask.seguro || pide.aviso) && <div className={`flex flex-col gap-4 p-4 ${caja}`}><PreguntasServicio es={es} pide={pide} resp={rps} setResp={setRps} seguro={seguro} setSeguro={setSeguro} /></div>}
       {conFotos && <div className={`flex flex-col gap-3 p-4 ${caja}`}>
         <div className="flex items-baseline justify-between gap-2.5"><span className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Fotos", "Photos")}{fotosM === "opt" && <span className="ml-2 font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{E2("OPCIONAL", "OPTIONAL")}</span>}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{fotos.length} / 6</span></div>
         <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{E2("De todo el espacio y de cerca donde está el problema.", "Of the whole space and close up where the problem is.")}</div>

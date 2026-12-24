@@ -4,6 +4,7 @@
    renta»). Servicios de Hogar no tiene pantalla en el diseño: es la misma de Auto con las formas de cobrar de Hogar
    (neg-hogar-listing.js: visita · fijo · hora · área · presupuesto · emergencia · plan) — anotado en docs/REVISION.md. */
 import { pasoSrv } from "@tolatino/ui";
+import { marcasDichas } from "@/lib/marcas-cliente";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { plazoChips } from "./plazo-chips";
 import { subirFoto } from "@/lib/subir-foto";
@@ -187,6 +188,8 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   const usd = (k: string, val: string, set: (v: string) => void, help?: string, ph?: string): Bloque => ({ type: "field", k, val, pre: "$", im: "decimal", help, ph: ph ?? "0", onChange: (v) => set(num(v)) });
   out.push({ type: "group", k: E2("NOMBRE Y DESCRIPCIÓN", "NAME AND DESCRIPTION") }, fld(E2("NOMBRE", "NAME"), d.name, (v) => setF({ name: v }), 50, auto ? E2("Ej. Cambio de aceite", "e.g. Oil change") : E2("Ej. Cambiar grifo", "e.g. Replace faucet")),
     fld(E2("QUÉ SE HACE · OPCIONAL", "WHAT IS DONE · OPTIONAL"), d.desc, (v) => setF({ desc: v }), 140, auto ? E2("Ej. Hasta 5 cuartos, filtro nuevo y revisión de 20 puntos", "e.g. Up to 5 quarts, new filter and 20-point check") : E2("Ej. Cocina o baño. Llevamos el grifo o pones el tuyo.", "e.g. Kitchen or bathroom. We bring one or use yours."), true));
+  const marcas = marcasDichas(s0?.marcas, es);
+  if (marcas.length) out.push({ type: "note", tone: "info", icon: "info", t: `${E2("Tu página dice de este trabajo: ", "Your page says about this job: ")}${marcas.join(" · ")}. ${E2("Sale del tipo de trabajo; no es una comprobación de tu negocio.", "It comes from the kind of job; it is not a check of your business.")}` });
   const nueva = !X.secciones.some((s) => s.id === d.sec);
   out.push({ type: "group", k: E2("SECCIÓN", "SECTION") }, { type: "chips", items: [...X.secciones.map((s) => ({ l: s.name.es, v: d.sec === s.id ? "selected" : "filter", onClick: () => setF({ sec: s.id, newSec: "" }) })), { l: `+ ${E2("Nueva", "New")}`, v: nueva ? "selected" : "filter", onClick: () => setF({ sec: "", newSec: d.newSec }) }] });
   if (nueva) out.push(fld(E2("NUEVA SECCIÓN", "NEW SECTION"), d.newSec, (v) => setF({ newSec: v }), 30, auto ? E2("Ej. Suspensión, Eléctrico", "e.g. Suspension, Electrical") : E2("Ej. Plomería, Calentadores", "e.g. Plumbing, Water heaters")));

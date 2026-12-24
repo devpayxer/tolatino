@@ -43,6 +43,8 @@ function cargar(rel, stubs = {}) {
     // 23 nov · LA regla de las direcciones de simulador (lib/origen-pruebas.ts) no tiene importaciones: se carga la real, sin stub (un doble podría
     // dejar pasar una dirección que en el servidor se ignora).
     if (/(^|\/)origen-pruebas$/.test(m)) return cargar('apps/web/lib/origen-pruebas.ts');
+    // H-2 · «¿Alguien recibe citas?» (lib/recibe-citas.ts): solo importa visible-publico, que no importa nada; se cargan los reales.
+    if (/(^|\/)recibe-citas$/.test(m)) return cargar('apps/web/lib/recibe-citas.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts') });
     // 25 nov · LA regla del dinero que ve el cliente (lib/dinero-comun.ts: «$45», «$52.50») no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)dinero-comun$/.test(m)) return cargar('apps/web/lib/dinero-comun.ts');
     // 29 nov · Las llaves hacia la base sin perder el índice (lib/llave-sql.ts: uuidONulo, enteroONulo) no tienen importaciones: se carga la real.

@@ -32,6 +32,8 @@ export type Oficio = {
   foto: string | null; oculto: boolean; adm: string | null; sort: number;
   /* De qué subcategoría del negocio y de qué servicio sugerido sale (0484); null en los propios y en Hogar. */
   sub: string | null; tpl: string | null;
+  /* H-2 · Marcas informativas de su plantilla (solo Hogar; lib/marcas-cliente.ts). */
+  marcas?: string[] | null;
   /* E-1, CA-2a · Ligado a una subcategoría o plantilla del catálogo y sin precio (tienePrecio): no se muestra hasta que el dueño lo pone («Pon el precio»). */
   sinPrecio?: boolean;
   /* H-1b (P3) · Un plan que no es de una vez al mes (ni «por temporada»): no sale en la página ni se contrata hasta H-5 (PLAN_OFRECIDO). */
@@ -78,7 +80,8 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
     db().query<Oficio & { con?: boolean }>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
               i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort, i.subcategory_id as sub, i.template_id::text as tpl,
-              (i.subcategory_id is not null or i.template_id is not null) as con, i.is_free as gratis, not coalesce(${PLAN_OFRECIDO("i")}, false) as "fuera"
+              (i.subcategory_id is not null or i.template_id is not null) as con, i.is_free as gratis,
+              (select t.marks from service_templates t where t.id = i.template_id and t.subcategory_id = i.subcategory_id) as marcas, not coalesce(${PLAN_OFRECIDO("i")}, false) as "fuera"
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and not i.is_extra order by i.sort, i.id`, [negocio]),
     db().query<Herramienta>(`select labor_rate_cents as rate, warranty_months as "warrM", warranty_miles as "warrMi", same_day_cutoff_h as cut, h24, emergency_eta_min as eta, bays from trade_settings where business_id = $1`, [negocio]),
     db().query<PolOficio>(
@@ -105,7 +108,10 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   if (perfiles.size) { sug = (await plantillasDe(await sinAbogado([...perfiles.keys()]))) as SugOficio[]; espec = V; }
   const subNombres = SN;
   // CA-2a, hallazgo E · «Pon el precio» en todo servicio del catálogo (la misma regla que CON_PRECIO_CATALOGO), esté o no encendida la categoría. `con` no sale a la pantalla.
-  const servicios = I.rows.map(({ con, ...s }) => (con && !tienePrecio(cat, s.k, s.cents, s.dur, s.a, s.gratis) ? { ...s, sinPrecio: true } : s));
+  // H-2 · Las marcas, solo en Hogar y con su categoría encendida (perfiles): apagada, el panel queda como antes.
+  const marcasDe = (s: Oficio) => (cat === "NEG-HOGAR" && s.sub && perfiles.has(s.sub) ? s.marcas : null);
+  const conPrecio = I.rows.map(({ con, ...s }) => (con && !tienePrecio(cat, s.k, s.cents, s.dur, s.a, s.gratis) ? { ...s, sinPrecio: true } : s));
+  const servicios: Oficio[] = conPrecio.map((s) => ({ ...s, marcas: marcasDe(s) }));
   return {
     etq: rubro === "auto" ? await rotulosEsp() : {},
     rubro, secciones: S.rows, servicios, model: x.model, esp: x.esp ?? {}, declarado: x.declarado ?? {}, verificadas: x.fv ?? [], rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres, urgAuto: rubro === "auto" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [],

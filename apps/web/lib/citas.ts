@@ -1,4 +1,5 @@
 import "server-only";
+import { alguienRecibe } from "./recibe-citas";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { diasEspeciales } from "./dias-especiales";
 import { CONTROL_OK, ESTA_EN_LA_CITA, SERVICIO_BELLEZA } from "./visible-publico";
@@ -63,7 +64,7 @@ export type CitasPublica = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   model: "emp" | "comm" | "chair"; secciones: { id: string; name: Bi }[]; servicios: ServicioPub[]; extras: ServicioPub[]; gente: PersonaPub[];
   w: { uno: Bi; varios: Bi; silla: Bi }; // barbero/silla o estilista/estación (prototipo CH)
-  pol: Politica; can: boolean; off: "pausa" | "tope" | "apagado" | null; mia: MiaCita | null; hoy: string;
+  pol: Politica; can: boolean; off: "pausa" | "tope" | "apagado" | "nadie" | null; mia: MiaCita | null; hoy: string;
   abierto: boolean; // 23 dic · ahora cuenta el plazo (local abierto y no es de noche): solo entonces se dice en cuánto suele contestar
 };
 
@@ -138,18 +139,20 @@ async function servicios(c: Q, x: Ctx, G: Persona[], op: string | null = null) {
   const H = await c.query<{ item: string; member: string; cents: number | null }>(
       `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [x.id]);
   const ok = G.filter((p) => p.recibe);
+  // Sin nadie que reciba citas la lista se sigue viendo, con el precio del local y sin persona (no se reserva: la ficha ofrece llamar).
+  const sinNadie = ok.length ? null : [{ id: "", cents: 0 }];
   const L: ServicioPub[] = I.rows.map((s) => {
     // S-1 · En lo del catálogo, una persona con su precio en $0 no lo hace: sin precio no se reserva (la misma regla que el servicio).
     const rows = H.rows.filter((h) => h.item === s.id), precio = (h: { cents: number }) => !s.cat || h.cents > 0 || (h.cents === 0 && s.gratis);
     // Sin nadie marcado: lo hace cualquiera que recibe citas, al precio del local.
     const hacen = rows.length ? rows.filter((h) => ok.some((p) => p.id === h.member)).map((h) => ({ id: h.member, cents: h.cents ?? s.cents })).filter(precio) : ok.map((p) => ({ id: p.id, cents: s.cents }));
-    return { ...s, opts: Array.isArray(s.opts) ? s.opts : [], hacen };
+    return { ...s, opts: Array.isArray(s.opts) ? s.opts : [], hacen: sinNadie ? sinNadie.map((z) => ({ ...z, cents: s.cents })) : hacen };
   });
   return { secciones: S.rows, servicios: L.filter((s) => !s.extra && s.hacen.length), extras: L.filter((s) => s.extra) };
 }
 
 /* ¿Se puede pedir hora en línea? Módulo de citas encendido, sin pausa de To'Latino y, con Free, solicitudes del mes. */
-async function puede(c: Q, x: Ctx): Promise<CitasPublica["off"]> {
+async function puede(c: Q, x: Ctx): Promise<Exclude<CitasPublica["off"], "nadie">> {
   if (!x.mods.includes("citas")) return "apagado";
   if (x.off.citas || x.off.svc) return "pausa";
   if (x.plan === "pro") return null;
@@ -164,7 +167,9 @@ export async function citasPublica(negocio: string, userId: string | null, op: s
   const pool = db(), x = await contexto(pool, negocio, ["NEG-BELL"]); // el pool (sin transacción): se puede en paralelo
   if (!x || !(x.mods.includes("svc") || x.mods.includes("citas"))) return null;
   const G = await gente(pool, x);
-  const [{ secciones, servicios: S, extras }, off, mia] = await Promise.all([servicios(pool, x, G, op), puede(pool, x), userId ? miaCita(pool, x, userId) : Promise.resolve(null)]);
+  const hay = await alguienRecibe(pool, negocio);
+  const [{ secciones, servicios: S, extras }, cerrado, mia] = await Promise.all([servicios(pool, x, G, op), puede(pool, x), userId ? miaCita(pool, x, userId) : Promise.resolve(null)]);
+  const off: CitasPublica["off"] = cerrado ?? (hay ? null : "nadie");
   const ab = await pool.query<{ a: boolean }>(`select coalesce(abre <= now(), false) as a from plazo_negocio($1, now(), 1, null, null, true)`, [x.id]);
   if (!S.length) return null;
   const usados = new Set(S.flatMap((s) => s.hacen.map((h) => h.id)));

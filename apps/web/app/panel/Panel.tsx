@@ -450,12 +450,23 @@ function Cerrar({ onClick }: { onClick: () => void }): ReactNode {
 }
 
 /* ─────────────────────────── Secciones ─────────────────────────── */
+/* Nadie recibe citas: la página no deja reservar. Se dice en Hoy, en Citas y en Servicios, con lo que falta. */
+function notaSinRecibir(c: Ctx): Bloque | null {
+  const { E2 } = c, f = c.d.sinRecibir;
+  if (!f) return null;
+  return { type: "note", tone: "warn", icon: "users", t: f === "nadie"
+    ? E2("Nadie de tu equipo recibe citas: tu página no deja reservar y ofrece llamar. Marca en tu equipo quién las recibe.", "No one on your team takes bookings: your page offers a call instead of booking. Mark who takes them in your team.")
+    : E2("Quien recibe citas no tiene licencia verificada: tu página no deja reservar y ofrece llamar. Pon a recibirlas a alguien con licencia verificada.", "Whoever takes bookings has no verified license: your page offers a call instead of booking. Let someone with a verified license take them."),
+    cta: E2("Ver el equipo", "See the team"), onCta: () => c.go("pag", "equipo") };
+}
 /* CA-7a · En Lo que vendes, arriba de sus servicios, platos o productos: cuántos no salen porque falta un permiso. */
 function secciones(c: Ctx): Sec {
-  const S = seccionesDe(c), n = c.ruta.sec === "mod" && ["servicios", "menu", "productos"].includes(c.ruta.sub ?? "") ? notaSinPermiso(c) : null;
-  if (!n) return S;
+  const S = seccionesDe(c), sec = c.ruta.sec, sub = c.ruta.sub ?? "";
+  const notas = [sec === "mod" && ["servicios", "menu", "productos"].includes(sub) ? notaSinPermiso(c) : null,
+    (sec === "hoy" && !sub) || (sec === "mod" && ["servicios", "citas"].includes(sub)) ? notaSinRecibir(c) : null].filter((x) => x !== null);
+  if (!notas.length) return S;
   const i = S.blocks.reduce((a, b, k) => (b && k <= a + 1 && (b.type === "head" || b.type === "tabs") ? k : a), -1);
-  return { ...S, blocks: [...S.blocks.slice(0, i + 1), n, ...S.blocks.slice(i + 1)] };
+  return { ...S, blocks: [...S.blocks.slice(0, i + 1), ...notas, ...S.blocks.slice(i + 1)] };
 }
 function seccionesDe(c: Ctx): Sec {
   if (c.ruta.sec === "hoy") return c.ruta.sub === "encargos" && c.enc ? agendaBloques(c) : { blocks: hoy(c), ed: null };

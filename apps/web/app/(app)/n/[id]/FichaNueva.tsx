@@ -830,6 +830,8 @@ function TarjetaCita({ v, cfg, es, dsk, setDsk, pulso, staffBook, grupos, onVer 
     <div className="rounded-[22px] border border-ink/[.08] bg-white p-5 shadow-[var(--shadow-float)]">
       <div className="font-display text-[22px] font-extrabold leading-[1.1] tracking-[-0.035em]">{L(cfg.cta)}</div>
       <div className="mt-2 text-[13px] font-medium leading-[1.55] text-ink/60">{v.nota}</div>
+      {/* H-2 · Nadie recibe citas: la columna de la computadora ofrece llamar, como la barra del teléfono. */}
+      {v.cp.off === "nadie" && v.cp.negocio.telefono && <div className="mt-4 grid"><Button variant="primary" size="lg" icon="phone" block onClick={() => { contarToque(v.cp.negocio.id, "call", "ficha"); location.href = `tel:${v.cp.negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button></div>}
     </div>
   );
   const falta = !s ? E2("Elige un servicio", "Choose a service") : v.silla && !dsk.who ? E2("Elige con quién", "Choose who") : !listo ? E2("Elige las opciones", "Choose the options") : P && !P.ok ? E2("Elige otra opción", "Choose another option") : dsk.h == null ? E2("Elige una hora", "Choose a time") : "";

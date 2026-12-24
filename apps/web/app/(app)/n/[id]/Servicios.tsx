@@ -4,6 +4,7 @@
    servicios», «Ficha · Booking · columna» y la barra. Compuesto con el sistema de diseño (Button, Tag, Icon,
    OptionGroup, AddOnRow, StaffPicker, DepositNote, ReservationCard). El precio que se ve aquí es una vista: el servidor
    lo vuelve a calcular al enviar. */
+import { contarToque } from "@/lib/contar-toque";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ComponentType, type MouseEvent } from "react";
@@ -83,7 +84,8 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
     else if (silla) {
       const ps = s.hacen.map((h) => h.cents), lo = Math.min(...ps), hi = Math.max(...ps);
       p = lo === hi ? dinero(lo) : `${dinero(lo)}–${dinero(hi)}`;
-      meta.push(`${ps.length} ${ps.length === 1 ? w.uno : w.varios}`.toUpperCase());
+      const n = s.hacen.filter((h) => h.id).length; // H-2 · sin nadie que reciba (cp.off "nadie") no se cuenta a nadie
+      if (n) meta.push(`${n} ${n === 1 ? w.uno : w.varios}`.toUpperCase());
     } else {
       p = `${s.desde || s.opts.some((gr) => gr.o.some((o) => o.p > 0)) ? E2("Desde ", "From ") : ""}${dinero(s.cents)}`;
       if (depNeg) meta.push(`${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(depNeg)}`);
@@ -133,7 +135,8 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
   const primera = prxs.sort((a, b) => a.i - b.i || a.m - b.m)[0] ?? null;
   const algunoAuto = deQuien.some((p) => p.auto), todosAuto = deQuien.length > 0 && deQuien.every((p) => p.auto);
   const deps = [...new Set(deQuien.map((p) => p.dep))];
-  const riel = [
+  // Sin nadie que reciba citas no hay hora, plazo ni depósito que enseñar.
+  const riel = !cp.gente.length ? [] : [
     { k: E2("PRÓXIMA HORA", "NEXT OPENING"), v: primera ? nxL(primera) : "—" },
     { k: E2("RESPONDE", "REPLIES"), v: todosAuto ? E2("Al instante", "Instantly") : algunoAuto && silla ? E2("Según la silla", "Per chair") : !cp.abierto ? E2("Al abrir", "Once open") : `~${Math.min(...deQuien.map((p) => p.resp)) >= 60 ? `${Math.round(Math.min(...deQuien.map((p) => p.resp)) / 60)} h` : `${Math.min(...deQuien.map((p) => p.resp))} min`}` },
     { k: E2("DEPÓSITO", "DEPOSIT"), v: deps.length === 1 ? (deps[0] ? dinero(deps[0]) : E2("No pide", "None")) : `${E2("Hasta ", "Up to ")}${dinero(Math.max(...deps))}` },
@@ -183,7 +186,7 @@ export function SvcTab({ v, desk }: { v: Svc; desk: boolean }) {
   return (
     <div data-screen-label={desk ? "Ficha · servicios · desktop" : "Ficha · servicios"} className={desk ? "flex max-w-[760px] flex-col gap-4 pt-6" : "flex flex-col gap-4 px-5 pt-[18px]"}>
       {v.mia && <div className="grid"><ReservationCard label={v.mia.k} tag={v.mia.tag} tone={v.mia.tone} title={v.mia.t} sub={v.mia.s} onClick={v.mia.onClick} /></div>}
-      {v.silla && !v.sillaFija && (
+      {v.silla && !v.sillaFija && v.pros.length > 0 && (
         <div className="flex gap-1.5 rounded-[14px] bg-ink/5 p-1">
           {([["svc", E2("Por servicio", "By service"), "scissors"], ["pro", E2(`Por ${v.w.uno}`, `By ${v.w.uno}`), "users"]] as const).map(([k, l, ic]) => {
             const on = v.modo === k;
@@ -366,11 +369,13 @@ export function SvcRiel({ v, onCta }: { v: Svc; onCta: () => void }) {
     <div data-screen-label="Ficha · Booking · columna" className="flex flex-col gap-4 rounded-[22px] border border-ink/10 bg-white p-[22px] shadow-[0_24px_48px_-34px_rgba(11,14,18,.45)]">
       {v.mia && <div className="grid"><ReservationCard label={v.mia.k} tag={v.mia.tag} tone={v.mia.tone} title={v.mia.t} sub={v.mia.s} onClick={v.mia.onClick} /></div>}
       <div className="font-display text-[30px] font-extrabold leading-none tracking-[-0.04em]">{E2("Desde ", "From ")}{dinero(v.desde)}</div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-2 empty:hidden">
         {v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[13px] font-bold leading-[1.3]">{m.v}</div></div>)}
       </div>
       <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.nota}</div>
       {v.cp.can && <div className="flex"><Button icon="calendar" block onClick={onCta}>Booking</Button></div>}
+      {/* H-2 · Nadie recibe citas: en la computadora la columna ofrece llamar (en el teléfono ya lo hace la barra de la ficha). */}
+      {v.cp.off === "nadie" && v.cp.negocio.telefono && <div className="flex"><Button icon="phone" block onClick={() => { contarToque(v.cp.negocio.id, "call", "ficha"); location.href = `tel:${v.cp.negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button></div>}
     </div>
   );
 }

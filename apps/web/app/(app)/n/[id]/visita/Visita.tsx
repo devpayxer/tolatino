@@ -15,7 +15,7 @@ import { subirFoto } from "@/lib/subir-foto";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
-import { HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, compatVeh, depositoVer, useOficio, vehMeta, vehName, zipMalo } from "../Oficios";
+import { AvisoServicio, HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, compatVeh, depositoVer, useOficio, vehMeta, vehName, zipMalo } from "../Oficios";
 import { horasDeVisita, pedirVisita, zonaCarro } from "./acciones";
 import { PlazoAntes } from "../../../pago/PlazoAntes";
 import { uuid } from "@/lib/uuid";
@@ -253,6 +253,8 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
           </div></div>
       )}
       {P && <PreguntasServicio es={es} pide={P} resp={resp} setResp={setResp} seguro={seguro} setSeguro={setSeguro} />}
+      {/* H-2 · Hogar: el aviso del trabajo (Auto lo lleva dentro de sus preguntas). */}
+      {!auto && pide?.aviso && <AvisoServicio es={es} aviso={pide.aviso} />}
     </div>
   );
   // Auto C1 · A domicilio: dónde está el carro (guardadas primero, luego buscar una nueva); sin cuenta se mira y al elegir se manda a entrar.

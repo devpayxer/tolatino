@@ -4,6 +4,7 @@
 //   (3) la lista busca por la subcategoría del servicio pedido, con la regla única de la zona, y solo Pro (más el de la ficha); el servidor niega a quien está fuera de la lista o marcado;
 //   (4) solicitud_admitida (0757): una empresa de mudanza, solo con su licencia declarada (con número, sin vencer y no rechazada);
 //   (5) lo que contesta la persona va en su columna (customer_answers), nunca dentro de form; y el contenido de Hogar no corre fuera del sandbox ni pone precio a una plantilla.
+//   (6) las respuestas de una urgencia se validan en el servidor contra sus preguntas, van en customer_answers y el negocio las ve solo mientras puede tomarla o la tiene, nunca el equipo.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesHogarPorOficio.cjs. Lo que pasa de verdad: pruebas/e2e/hogar-hasta-3.cjs.
 const G = "solicitudHogarPorOficio";
 export const NOMBRE = G;
@@ -32,6 +33,10 @@ export function solicitudHogarPorOficio({ existsSync, falla, sinComent, archivos
   si(q.includes("case when p_sub is distinct from 'NEG-HOGAR-47' then true else exists (") && q.includes("l.member_id is null and l.status in ('review', 'valid') and btrim(coalesce(l.number, '')) <> ''") && q.includes("coalesce(l.expires_on >= fecha_en_ciudad(l.city_id, now()), true)") && q.includes("r.license_class = 'licencia_mudanza' and r.status = 'on'"), migr, "solicitud_admitida: una empresa de mudanza, solo con su licencia declarada (de la regla de su estado, con número, sin vencer y no rechazada)");
   // (5)
   si(p.includes("respond_by, customer_answers) values") && !/const form = \{[^;]*\b(?:resp|respuestas|acceso|telefono)\b\s*:/.test(p), S, "las respuestas de la persona van en customer_answers, nunca dentro de form");
+  // (6)
+  const pe = fn("pedirEm");
+  si(pe.includes('respuestasDe(f.resp, (await pideEm(f.ek)).preguntas)') && pe.includes("respond_by, customer_answers) values") && !/const form = \{[^;]*\b(?:resp|respuestas)\b\s*:/.test(pe), S, "las respuestas de una urgencia pasan por sus preguntas y van en customer_answers, nunca dentro de form");
+  si(fn("emergenciasPanel").includes("case when not $3::boolean and t.status in ('sent', 'taken') then r.customer_answers end as resp,"), S, "las respuestas de una urgencia: solo quien puede tomarla o la tiene, nunca la vista del equipo");
   const h = readFileSync(CO, "utf8").match(/do \$oficio\$[\s\S]*?end \$oficio\$;/)?.[0] ?? "";
   si(/begin\s+if to_regprocedure\('public\.legal_entorno\(\)'\) is null or legal_entorno\(\) <> 'pruebas' then\s+raise exception/.test(h) && !/(?:update|into)\s+service_templates/i.test(h) && (h.match(/z\.is_demo/g) ?? []).length >= 3, CO, "el contenido de Hogar: primero el candado del sandbox, solo negocios de ejemplo y ninguna plantilla tocada");
 }
