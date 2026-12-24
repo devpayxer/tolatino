@@ -205,6 +205,85 @@ const caso = async (cs) => (await q1(`select id::text from queue_items where sub
     await db.query(`update business_members set panel_access = '{pay}' where id = $1`, [m6]);
     r = await SU.seguirConPro(B6, S6.id, pm6, 'month'); ok(r.ok && (await q1(`select status from subscriptions where business_id = $1`, [B6])).status === 'active', '4 · con el permiso de cobros paga Pro', r);
 
+    console.log('4b2 · Dinero: Stripe contesta tarde, antes y después del cambio de dueño');
+    const PAT = cargarApp('apps/web/lib/patrocinio.ts', STUBS), PEV = cargarApp('apps/web/lib/patrocinio-evento.ts', STUBS), CF = cargarApp('apps/web/lib/cobro-fuera.ts', STUBS), RS = cargarApp('apps/web/lib/revision-pasarela.ts', STUBS);
+    const crudo = async (f) => { const k = await db.connect(); try { await k.query('begin'); await k.query('set local session_replication_role = replica'); const x = await f(k); await k.query('commit'); return x; } catch (e) { await k.query('rollback'); throw e; } finally { k.release(); } };
+    const tarj = async (u, l4) => { const pm = `pm_sim_visa_${l4}_${crypto.randomBytes(4).toString('hex')}`; await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, simulated) values ($1, $2, 'visa', $3, '12/30', true)`, [u.id, pm, l4]); return pm; };
+    const ultimo = (b) => q1(`select id::text, status, last_error as err, idem_key as k, sent_at is not null as mandada from subscription_charges where business_id = $1 order by subscription_charges.id desc limit 1`, [b]);
+    const sim = (k) => q1(`select id, captured_cents as c, refunded_cents as r from sim_intents where id = $1`, [`pi_sim_${k}`]);
+    const otraVez = (t, id) => crudo((k) => k.query(`update gateway_checks set at = at - interval '20 minutes' where subject_kind = $1 and subject_id = $2::bigint`, [t, id]));
+    const planDe = (b) => q1(`select status, failed_attempts as n from subscriptions where business_id = $1`, [b]);
+    {
+      const A = await persona('Antes9'), b = await negocio(A), pm = await tarj(A, '0408');
+      r = await SU.seguirConPro(b, A.id, pm, 'month'); const c1 = await ultimo(b);
+      ok(!r.ok && c1.status === 'pending' && c1.mandada, 'Pro: Stripe cobró y no contestó, en camino', { r, c1 });
+      r = await SU.seguirConPro(b, A.id, pm, 'month'); ok((await planDe(b))?.status === 'active' && (await ultimo(b)).status === 'done' && (await sim(c1.k)).r === 0, 'antes del cambio de dueño: se termina con su llave y se aplica', r);
+    }
+    {
+      const A = await persona('Antes10'), N = await persona('Nuevo10'), b = await negocio(A), pm = await tarj(A, '0408'), buena = await tarj(N, '4242');
+      await SU.seguirConPro(b, A.id, pm, 'month'); const c1 = await ultimo(b); await cambia(b, N);
+      process.env.TOLATINO_SIM_CONSULTA = 'caida'; r = await SU.seguirConPro(b, N.id, buena, 'month'); delete process.env.TOLATINO_SIM_CONSULTA;
+      ok(!r.ok && (await ultimo(b)).status === 'pending' && (await planDe(b))?.status !== 'active' && (await sim(c1.k)).r === 0, 'después: si Stripe tampoco contesta la consulta, se espera sin aplicar ni cobrar otra vez', r);
+      await otraVez('subscription_charges', c1.id); r = await SU.seguirConPro(b, N.id, buena, 'month');
+      const c2 = await ultimo(b), s1 = await sim(c1.k);
+      ok(!r.ok && c2.id === c1.id && c2.status === 'failed' && c2.err === 'devuelto' && s1.r === s1.c && (await planDe(b))?.status !== 'active' && !(await q1(`select 1 as x from subscription_events where business_id = $1 and kind = 'charged'`, [b])), 'cuando contesta que cobró: se devuelve entero, sin un día de Pro', { r, c2, s1 });
+      r = await SU.seguirConPro(b, N.id, buena, 'month'); ok(r.ok && (await planDe(b)).status === 'active' && (await ultimo(b)).status === 'done', 'y el dueño nuevo paga con la suya', r);
+    }
+    {
+      const A = await persona('Antes11'), N = await persona('Nuevo11'), b = await negocio(A), pm = await tarj(A, '0404'), buena = await tarj(N, '4242');
+      await SU.seguirConPro(b, A.id, pm, 'month'); const c1 = await ultimo(b); await cambia(b, N); await SU.seguirConPro(b, N.id, buena, 'month');
+      ok((await ultimo(b)).status === 'pending' && !(await sim(c1.k)), 'uno que no aparece en Stripe todavía no se da por perdido ni se vuelve a mandar');
+      await crudo((k) => k.query(`update subscription_charges set created_at = created_at - interval '25 hours', sent_at = sent_at - interval '25 hours' where id = $1::bigint`, [c1.id]));
+      const q = await SU.resolverCobroPro(c1.id, { origen: 'barrido' }); ok(q.quedo === 'no_llego' && !(await planDe(b))?.n && !(await sim(c1.k)), 'pasado el día, nunca llegó: queda fallida y no cuenta como un rechazo de quien paga ahora', q);
+    }
+    const patDe = async (b, u, pm) => (await crudo((k) => k.query(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew) values ($1, 'NEG-FOOD', 'hzl', now() - interval '7 days 1 minute', now() - interval '1 minute', 'week', 'activo', 1500, $2, $3, true) returning id::text`, [b, u.id, pm]))).rows[0].id;
+    const evtDe = (b, u, pm) => crudo(async (k) => {
+      const e = (await k.query(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at) values ($1, 'hzl', $2, 'noche', '{"es":"Prueba traspaso","en":"Test handover"}'::jsonb, current_date + 30, 1200, 1320, 'free', 'live', now()) returning id::text`, [`tr-${crypto.randomBytes(5).toString('hex')}`, b])).rows[0].id;
+      await k.query(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date, listable, status) values ($1::bigint, 'hzl', now() + interval '30 days', now() + interval '30 days 2 hours', now() + interval '30 days', current_date + 30, true, 'scheduled')`, [e]);
+      return (await k.query(`insert into event_sponsorships (event_id, business_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew) values ($1::bigint, $2, 'hzl', now() - interval '7 days 1 minute', now() - interval '1 minute', 'week', 'activo', 2000, $3, $4, true) returning id::text`, [e, b, u.id, pm])).rows[0].id;
+    });
+    for (const [que, kind, T1, crea, sigue] of [['patrocinio', 'patrocinio_negocio', 'sponsorships', patDe, PAT.renovacionConsultada], ['patrocinio de un evento', 'patrocinio_evento', 'event_sponsorships', evtDe, PEV.renovacionConsultadaEvt]]) {
+      const inten = (id) => q1(`select id::text, status, last_error as err, idem_key as k from offsession_charges where kind = $1 and ref_id = $2 order by offsession_charges.id desc limit 1`, [kind, id]);
+      const patro = (id) => q1(`select status, (select count(*)::int from ${T1} n where n.renewed_from = s.id) as n from ${T1} s where id = $1::bigint`, [id]);
+      const A = await persona('AntesP'), N = await persona('NuevoP'), b = await negocio(A), id = await crea(b, A, await tarj(A, '0408'));
+      await sigue(id); const i1 = await inten(id); ok(i1?.status === 'pending' && (await patro(id)).status === 'activo', `${que}: la renovación en camino`, i1);
+      await cambia(b, N); process.env.TOLATINO_SIM_CONSULTA = 'caida'; await sigue(id); delete process.env.TOLATINO_SIM_CONSULTA;
+      ok((await inten(id)).status === 'pending' && (await patro(id)).n === 0, `${que}: cambió el dueño y no se sabe: se espera`);
+      await otraVez('offsession_charges', i1.id); await sigue(id);
+      const i2 = await inten(id), p2 = await patro(id), s2p = await sim(i1.k); ok(i2.status === 'failed' && i2.err === 'devuelto' && p2.status === 'terminado' && p2.n === 0 && s2p.r === s2p.c, `${que}: Stripe la había cobrado: se devuelve y no renueva`, { i2, p2, s2p });
+      // Pagó alguien del equipo que después pierde el permiso de cobros (el dueño es el mismo): igual, se devuelve.
+      const D3 = await persona('DuenaR'), E3 = await persona('EquipoR'), b3 = await negocio(D3);
+      await db.query(`insert into business_members (business_id, user_id, kind, status, display_name, phone, panel_access) values ($1, $2, 'staff', 'active', 'Cobros', $3, '{pay}')`, [b3, E3.id, E3.tel]);
+      const id3 = await crea(b3, E3, await tarj(E3, '0408')); await sigue(id3); const j1 = await inten(id3);
+      await db.query(`update business_members set panel_access = '{page}' where business_id = $1 and user_id = $2`, [b3, E3.id]); await sigue(id3);
+      const j2 = await inten(id3), s3r = await sim(j1.k); ok(j1.status === 'pending' && j2.status === 'failed' && j2.err === 'devuelto' && (await patro(id3)).n === 0 && s3r.r === s3r.c, `${que}: quien pagó perdió el permiso de cobros: se devuelve y no renueva`, { j1, j2, s3r });
+      // El patrocinio ya terminó cuando cambia el dueño: tampoco se vuelve a mandar.
+      const A2 = await persona('AntesQ'), b2 = await negocio(A2), id2 = await crea(b2, A2, await tarj(A2, '0404'));
+      await sigue(id2); await crudo((k) => k.query(`update ${T1} set status = 'terminado', end_kind = 'vencio', ended_at = now() where id = $1::bigint`, [id2])); await cambia(b2, N);
+      const i3 = await inten(id2); await PAT.terminarRenovacionSuelta(await CF.intencion(i3.id));
+      ok((await inten(id2)).status === 'pending' && !!(await q1(`select 1 as x from gateway_checks where subject_kind = 'offsession_charges' and subject_id = $1::bigint`, [i3.id])) && !(await sim(i3.k)), `${que} ya terminado: se pregunta, no se manda otra vez`);
+    }
+    {
+      // La verificación de quien sigue pudiendo pagar no se suelta con el cambio de dueño.
+      const A = await persona('Antes12'), E = await persona('Equipo12'), b = await negocio(A);
+      await db.query(`insert into business_members (business_id, user_id, kind, status, display_name, phone, panel_access) values ($1, $2, 'staff', 'active', 'Cobros', $3, '{pay}')`, [b, E.id, E.tel]);
+      const suya = await verif(b, E, 'requires_action'), N = await persona('Nuevo12'); await cambia(b, N);
+      await SU.soltarVerificacionesDelAnterior(b, N.id); await SU.barrerVerificacionesDelAnterior(b);
+      ok((await estadoPi(suya)).a === 'pendiente' && (await estadoPi(suya)).s === 'requires_action', 'la de alguien del equipo con el permiso de cobros sigue', await estadoPi(suya));
+      const b2 = await negocio(A); await db.query(`insert into business_members (business_id, user_id, kind, status, display_name, phone, panel_access) values ($1, $2, 'staff', 'active', 'Cobros', $3, '{pay}')`, [b2, E.id, E.tel]);
+      const s3 = await verif(b2, E, 'requires_action'); await cambia(b2, E); await SU.soltarVerificacionesDelAnterior(b2, E.id); await SU.barrerVerificacionesDelAnterior(b2);
+      ok((await estadoPi(s3)).a === 'pendiente', 'y la del dueño nuevo también', await estadoPi(s3));
+      await db.query(`update business_members set panel_access = '{page}' where business_id = $1 and user_id = $2`, [b, E.id]); await SU.barrerVerificacionesDelAnterior(b);
+      ok((await estadoPi(suya)).a === 'vencida' && (await estadoPi(suya)).s === 'canceled', 'cuando pierde el permiso, el barrido la suelta', await estadoPi(suya));
+      // La devolución que Stripe rechazó: la siguiente va con otra llave, y nunca dos vivas.
+      const pv = await verif(b, N, 'succeeded'), cg = await ultimo(b), an = () => D.tx((c) => RS.anotarDevolucionSinAplicar(c, { t: 'subscription_charges', id: cg.id, pi: pv, monto: 3000, negocio: b, ciudad: 'hzl' }));
+      const [d1, d1b] = await Promise.all([an(), an()]); ok(!!d1 !== !!d1b, 'dos a la vez: una sola devolución viva', { d1, d1b });
+      await db.query(`update gateway_refunds set status = 'failed', last_error = 'rechazada' where id = $1::bigint`, [d1 ?? d1b]);
+      const d2 = await an(), d3 = await an(), L2 = (await db.query(`select status, idem_key as k from gateway_refunds where stripe_id = $1 order by id`, [pv])).rows;
+      ok(!!d2 && d3 === null && L2.length === 2 && L2[1].k === `${L2[0].k}-r1` && (await RS.ejecutarDevolucionSobra(d2)) === 'done' && (await an()) === null && (await estadoPi(pv)).r === 3000, 'si Stripe dijo que no, el reintento avanza con otra llave y devuelve una vez', L2);
+      await db.query(`update payment_actions set status = 'vencida' where pi = $1`, [pv]);
+    }
+
     console.log('4c · Candados, avisos, STOP, vencidos y cuentas');
     const D7 = await persona('Dueño7'), A7 = await persona('Acepta7'), B7 = await negocio(D7);
     smsAviso = 'baja'; r = await pedir(D7, B7, A7.tel); ok(r.ok && !(await fila(B7)).owner_notified_at, '13 · un aviso que solo quedó en la campana no empieza las 72 h', r);
@@ -250,6 +329,12 @@ const caso = async (cs) => (await q1(`select id::text from queue_items where sub
     const mios = `trasp-${RUN}-%`;
     try {
       await db.query(`update subscriptions set status = 'ended', ended_at = now(), card_pm = null, payer_user_id = null, next_attempt_at = null where business_id like $1`, [mios]);
+      await db.query(`update subscription_charges set status = 'failed', last_error = 'prueba' where business_id like $1 and status in ('pending', 'action')`, [mios]);
+      await db.query(`update offsession_charges set status = 'failed', last_error = 'prueba' where business_id like $1 and status in ('pending', 'action')`, [mios]);
+      await db.query(`update payment_actions set status = 'vencida' where business_id like $1 and status = 'pendiente'`, [mios]);
+      await db.query(`update sponsorships set status = 'terminado', end_kind = 'admin', end_reason = 'Prueba', ended_at = now(), auto_renew = false where business_id like $1 and status in ('activo', 'reservado')`, [mios]);
+      await db.query(`update event_sponsorships set status = 'terminado', end_kind = 'admin', end_reason = 'Prueba', ended_at = now(), auto_renew = false where business_id like $1 and status in ('activo', 'reservado')`, [mios]);
+      await db.query(`update events set status = 'cancelled' where business_id like $1`, [mios]);
       const NF = cargarApp('apps/web/lib/negocio-cambios.ts', STUBS), DA = cargarApp('apps/web/lib/dinero-alertas.ts', STUBS);
       for (const x of (await db.query(`select id::text, business_id as b from negocio_traspasos where business_id like $1 and status in ('offered', 'accepted')`, [mios])).rows)
         await D.tx(async (c) => { await NF.tomarTraspasos(c, [x.b]); await NF.cerrarTraspaso(c, { id: x.id, estado: 'canceled', actor: { kind: 'system', id: null }, razon: 'prueba' }); });

@@ -316,7 +316,7 @@ async function planSinRespuesta(X, paso, min = 25 * 60) {
   }
 
   console.log('3 · Pro: «se mandó» antes de la llamada y la consulta');
-  const pmDe = async (u, b) => { const pm = `pm_fake_${RUN}_${b}`; await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [u, pm]); return pm; };
+  const pmDe = async (u, b) => { await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [b, u]); const pm = `pm_fake_${RUN}_${b}`; await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [u, pm]); return pm; };
   const proSub = (b) => q1(`select status, failed_attempts::int as n, to_char(current_period_end at time zone 'UTC', 'YYYY-MM-DD') as fin from subscriptions where business_id = $1`, [b]);
   const cobrosPro = (b) => db.query(`select id::text, status, idem_key as k, sent_at is not null as mandada, gateway_ref as gref, stripe_pi as pi, last_error as err from subscription_charges where business_id = $1 order by subscription_charges.id`, [b]).then((r) => r.rows);
   const nEv = (b, kind) => n1(`select count(*)::int as n from subscription_events where business_id = $1 and kind = $2`, [b, kind]);
@@ -474,7 +474,7 @@ async function planSinRespuesta(X, paso, min = 25 * 60) {
   {
     // Patrocinio: la renovación ya cobrada y el patrocinio todavía vivo y vencido. Termina con su motivo y avisa al equipo; no renueva ni cobra otra vez.
     const PB = await datos('NEG-BELL');
-    await db.query(`update businesses set status = 'active' where id = $1`, [PB.b]);
+    await db.query(`update businesses set status = 'active' where id = $1`, [PB.b]); await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [PB.b, PB.u]);
     await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [PB.u, PB.pm]);
     const id = (await crudo((k) => k.query(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew)
                                              values ($1, 'NEG-BELL', 'hzl', now() - interval '7 days 1 minute', now() - interval '1 minute', 'week', 'activo', 1500, $2, $3, true) returning id::text`, [PB.b, PB.u, PB.pm]))).rows[0].id;

@@ -43,6 +43,7 @@ const RUN = crypto.randomBytes(4).toString('hex');
 async function negocioFree(sufijo) {
   const u = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Sql9b') returning id::text`, [await telNuevo()])).id;
   const b = (await q1(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', $2) returning id`, [`s9b-${RUN}-${sufijo}`, `Prueba sql9b ${RUN}`])).id;
+  await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [b, u]);
   const pm = `pm_fake_s9b_${RUN}_${sufijo}`;
   await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated) values ($1, $2, 'visa', '4242', '12/30', true, true)`, [u, pm]);
   return { u, b, pm };
