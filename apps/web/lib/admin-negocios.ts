@@ -116,6 +116,7 @@ export async function listaNegocios(s: Staff, f: FiltrosNeg) {
       `select count(*)::int as n, count(*) filter (where s.plan = 'pro')::int as pro, count(*) filter (where s.verified)::int as ver
          from businesses b left join business_stats_cache s on s.business_id = b.id where b.status <> 'merged' and (cardinality($1::text[]) = 0 or b.city_id = any($1::text[]))`, [s.cities]),
   ]);
+  if (f.q && total.rows[0]?.n === 0) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, { tel: f.q.replace(/\D/g, ""), texto: f.q }, "negocios.lista", { alEscribir: true }); // S-45
   const hayMas = filas.rows.length > POR_PAGINA, pagina = filas.rows.slice(0, POR_PAGINA);
   return { filas: pagina, siguiente: hayMas ? aCursor(pagina[pagina.length - 1]!.sk) : null, total: total.rows[0]?.n ?? 0, porCat: Object.fromEntries(cats.rows.map((x) => [x.cat, x.n])), cab: cab.rows[0] ?? { n: 0, pro: 0, ver: 0 } };
 }

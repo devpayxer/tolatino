@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cabezaAyudaCompra } from "@/lib/ayuda-compra";
@@ -7,9 +6,10 @@ import { idioma } from "@/lib/idioma";
 import { AyudaCita } from "../../../cita/[num]/ayuda/AyudaCita";
 import { hojaAyuda } from "@/app/(app)/soporte/compa/hoja-ayuda";
 import Operacion from "../page";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Ayuda con la compra · To'Latino" };
+export const generateMetadata = titulo("Ayuda con la compra · To'Latino", "Purchase help · To'Latino");
 
 /* APP-NEG-TIENDA-AYUDA → -ESTADO (neg-tienda-rev.js · thelp): la ayuda con un apartado recogido o entregado (cobraron más,
    no guardaron el apartado, talla equivocada, no aceptan el cambio, llegó dañado). Mismo motor que la ayuda con la cita. */

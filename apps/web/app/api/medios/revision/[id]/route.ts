@@ -19,7 +19,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return no();
   const m = (await db().query<{ llave: string; subio: string | null }>(
-    `select rev_llave as llave, uploaded_by::text as subio from media where id = $1::uuid and rev_llave is not null and purged_at is null and status in ('review', 'removed')`, [id])).rows[0];
+    `select rev_llave as llave, uploaded_by::text as subio from media where id = $1::uuid and rev_llave is not null and purged_at is null and status in ('review', 'removed') and not retencion_viva(id)`, [id])).rows[0];
   if (!m) return no();
   const me = await yo();
   if (!me) return no();

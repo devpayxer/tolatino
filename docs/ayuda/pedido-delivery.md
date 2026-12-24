@@ -11,7 +11,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) con delivery y tu pedido (`/
 - **La propina se elige antes de pagar.** En un pedido que lleva DoorDash va completa al repartidor y después de la entrega ya no se puede cambiar ni agregar.
 - **Si el precio cambia mientras pides** (un plato, el envío o la propina), no se envía ni se retiene nada: sale «**El precio cambió: ahora son $X**», ves el total nuevo y decides con otro toque.
 - **Si algo de tu pedido no lo lleva DoorDash** (por ejemplo, alcohol) y el negocio solo entrega con DoorDash, el pago dice «**solo para recoger**» y te deja **Cambiar a pickup**. Si el negocio tiene repartidores propios, el pedido sale con el envío del negocio y no ves ningún aviso.
-- **Si el negocio cancela** un pedido que ya había aceptado, ves «{negocio} canceló tu pedido: {motivo}» y te devolvemos **todo** lo que pagaste (lo cobrado vuelve a tu tarjeta; lo retenido se suelta). Te llega el aviso en tu idioma.
+- **Si el negocio cancela** un pedido que ya había aceptado, ves «*El negocio* canceló tu pedido: *el motivo*» y te devolvemos **todo** lo que pagaste (lo cobrado vuelve a tu tarjeta; lo retenido se suelta). Te llega el aviso en tu idioma.
 
 ## Cómo se usa
 1. Elige **Delivery** en el pago, revisa tu dirección, el envío, la propina y el total.
@@ -74,7 +74,7 @@ qué pasó con tu dinero.
 - **The tip is chosen before paying.** On an order DoorDash carries it goes in full to the driver and after delivery it cannot be changed or added.
 - **If the price changes while you order** (a dish, the delivery fee or the tip), nothing is sent or held: you see "**The price changed: it is now $X**", the new total, and you decide with another tap.
 - **If something in your order is not carried by DoorDash** (for example alcohol) and the business only delivers with DoorDash, checkout says "**pickup only**" and lets you **Switch to pickup**. If the business has its own drivers, the order goes out with the business's delivery fee and you see no notice.
-- **If the business cancels** an order it had accepted, you see "{business} cancelled your order: {reason}" and we refund **everything** you paid (what was charged goes back to your card; what was held is released). You get the notice in your language.
+- **If the business cancels** an order it had accepted, you see "*the business* cancelled your order: *the reason*" and we refund **everything** you paid (what was charged goes back to your card; what was held is released). You get the notice in your language.
 
 ### How to use it
 1. Choose **Delivery** at checkout and review your address, the delivery fee, the tip and the total.

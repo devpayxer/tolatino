@@ -159,9 +159,10 @@ export async function invitar(s: Staff, x: { telefono: string; app: string; cana
   if (!tel) return { ok: false, msg: "Escribe el teléfono de su cuenta de To'Latino (10 números)." };
   if (canal === "testflight" && !CORREO.test(correo)) return { ok: false, msg: "TestFlight necesita el correo de su cuenta de Apple: escríbelo aquí." };
   const plat = CANALES[canal];
+  let sinCuenta = false; // S-45 · no hay cuenta activa con ese teléfono: queda en la auditoría
   const r = await tx(async (c) => {
     const u = (await c.query<{ id: string; city: string | null }>(`select id::text, home_city_id as city from users where phone = $1 and status = 'active'`, [tel])).rows[0];
-    if (!u) return { ok: false as const, msg: "No hay una cuenta activa con ese teléfono." };
+    if (!u) { sinCuenta = true; return { ok: false as const, msg: "No hay una cuenta activa con ese teléfono." }; }
     const ya = (await c.query(`select 1 from beta_testers where user_id = $1 and app = $2 and platform = $3 and removed_at is null`, [u.id, x.app, plat])).rowCount;
     if (ya) return { ok: false as const, msg: "Esa cuenta ya prueba esa app en ese teléfono." };
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from beta_testers where removed_at is null`)).rows[0]!.n;
@@ -173,7 +174,7 @@ export async function invitar(s: Staff, x: { telefono: string; app: string; cana
         canal === "testflight" ? "invitado" : canal === "play_interno" ? "pendiente_consola" : "activo", canal === "testflight" ? "pendiente" : "ok", s.id, m, !PROD])).rows[0]!;
     await auditar(c, { actor: s.id, action: "beta.invitar", targetKind: "beta_tester", targetId: t.id, city: u.city, after: { app: defApp(x.app as ClaveApp).nombre.es, plataforma: plat === "ios" ? "iPhone" : "Android", canal: CANAL_L[canal] }, reason: m });
     return { ok: true as const, id: t.id, user: u.id };
-  });
+  }).finally(async () => { if (sinCuenta) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, { tel }, "sistema.beta"); });
   if (!r.ok) return r;
   const { avisar } = await import("./avisos");
   const nombre = defApp(x.app).nombre.es;

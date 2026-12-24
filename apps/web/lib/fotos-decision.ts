@@ -27,6 +27,9 @@ export const MOTIVO_TEXTO: Record<MotivoRechazo, Bi> = {
   captura: { es: "es una captura de pantalla de otra aplicación o página web", en: "it is a screenshot of another app or website" },
   menores: { es: "muestra a un menor en una situación indebida", en: "it shows a minor in an improper situation" },
 };
+/* Seguridad · S-47 · El motivo que lee quien la subió (la fila, el aviso, la respuesta de la subida): «menores» sale como el de las reglas, igual que
+   cualquier otra foto rechazada. El motivo de verdad queda en el libro (photo_reviews). Guardián retenidoSeConserva. */
+export const motivoVisible = <T extends string | null>(m: T): T | "reglas" => (m === "menores" ? "reglas" : m);
 /* Por qué una foto queda retenida (nunca se publica «por si acaso»). «privada»: la foto va solo a un negocio o al equipo (destino «privado» al
    subirla): su dudosa nunca va a la segunda opinión; queda retenida hasta que una persona la revise («Pedir revisión»). */
 export type MotivoRetencion = "no_segura" | "sin_servicio" | "sin_presupuesto" | "apagada" | "privada";
@@ -148,7 +151,7 @@ export function conReportes(m: Memoria, ocultoPorReportes: boolean): Memoria {
 /* Lo que contesta la subida (y lo que dice el aviso). Sin dirección pública para lo que no se publicó. */
 export function mensajeSubida(d: Decision): Bi {
   if (d.estado === "rechazada") {
-    const m = MOTIVO_TEXTO[d.motivo];
+    const m = MOTIVO_TEXTO[motivoVisible(d.motivo)];
     return { es: `No podemos publicar esta foto: ${m.es}. Si crees que es un error, puedes pedir que la revise una persona.`,
       en: `We can't publish this photo: ${m.en}. If you think it's a mistake, you can ask a person to review it.` };
   }

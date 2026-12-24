@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -6,9 +5,10 @@ import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { bookingInsc } from "@/lib/inscripciones";
 import { Inscribirme } from "./Inscribirme";
 import { llave } from "@/lib/llaves-proveedores";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Inscribirme · To'Latino" };
+export const generateMetadata = titulo("Inscribirme · To'Latino", "Sign up · To'Latino");
 
 /* APP-NEG-EDU-INSCRIPCION (neg-edu-flow.js bookVals L29–55): llega desde la hoja del curso con ?svc= (y ?grupo= o ?banda= desde una
    oferta de la lista de espera). 1 Para quién → 2 Grupo → 3 Revisa y envía. Ver no pide cuenta; enviar sí. */

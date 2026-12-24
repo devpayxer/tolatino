@@ -64,12 +64,13 @@ export async function invitarPortero(negocio: string, actorId: string, nombre: s
   }
   return no("No se pudo crear el código. Prueba de nuevo.", "Could not create the code. Try again.");
 }
-/* El SMS con el código (a una cuenta o a un número sin cuenta: avisarTelefono decide; el teléfono nunca se guarda en claro). */
+/* El SMS con el código (a una cuenta o a un número sin cuenta: avisarTelefono decide; el teléfono nunca se guarda en claro).
+   Seguridad · S-45 · Sale después de responder: contesta y tarda igual tenga o no cuenta ese teléfono. */
 export async function avisarInvitacion(negocio: string, id: string, tel: string, codigo: string) {
   const b = (await db().query<{ name: string; city: string }>(`select name, city_id as city from businesses where id = $1`, [negocio])).rows[0];
   if (!b) return;
   const { avisarTelefono } = await import("./avisos"), base = (await import("./correo")).BASE_URL();
-  await avisarTelefono(tel, "puerta_invitado", { negocio: b.name, codigo, enlace: `${base}/puerta` }, { href: "/puerta", ref: ["door_staff", id], city: b.city });
+  await (await import("./tras-responder")).trasResponder("aviso puerta_invitado", () => avisarTelefono(tel, "puerta_invitado", { negocio: b.name, codigo, enlace: `${base}/puerta` }, { href: "/puerta", ref: ["door_staff", id], city: b.city }));
 }
 
 /* «Mandar el código otra vez» a un portero INVITADO: el mismo código si sigue vigente; si venció, uno nuevo por 7 días. Tope por portero y día (Configuración ›

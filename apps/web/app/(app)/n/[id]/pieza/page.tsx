@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { valor } from "@/lib/config";
 import { yo } from "@/lib/cuenta";
@@ -8,9 +7,10 @@ import { askServicio } from "@/lib/catalogo-sub";
 import { candidatosPz } from "@/lib/solicitudes";
 import { admiteLlanta, admitePz } from "@/lib/solicitudes-comun";
 import { Pieza } from "./Pieza";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Preguntar por una pieza · To'Latino" };
+export const generateMetadata = titulo("Preguntar por una pieza · To'Latino", "Ask about a part · To'Latino");
 
 /* C-2a · «Preguntar por una pieza»: llega desde la hoja de un servicio de piezas (?s=servicio). Ver no pide cuenta; mandar sí. Sin interruptor
    (sol_pz) la pantalla lo dice y no ofrece negocios; el servidor vuelve a decidir al enviar. */

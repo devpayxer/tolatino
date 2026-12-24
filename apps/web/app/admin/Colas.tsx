@@ -15,7 +15,7 @@ import { estadoNombre } from "@/lib/estados";
 import { LIC_MOTIVO } from "@/lib/licencias-comun";
 import { COLAS, ORDEN_COLAS, textoCola, type Cola } from "@/lib/colas";
 import { motivoAyuda, quiereAyuda } from "@/lib/ayuda-motivos";
-import { cuerpoComunidad, tituloComunidad } from "./ColasComunidad";
+import { cuerpoComunidad, tituloComunidad, retenerAcc } from "./ColasComunidad";
 import { cuerpoEventos, tituloEventos } from "./ColasEventos";
 import { cuerpoDrive, tituloDrive } from "./ColasDrive";
 import { cuerpoAlcohol, tituloAlcohol } from "./ColasAlcohol";
@@ -359,6 +359,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       if (unica) cuerpoB.push({ type: "note", tone: "info", icon: "image", t: E2("Es la única foto visible: para quitarla, pide al dueño que suba otra.", "It's the only visible photo: to remove it, ask the owner to upload another.") });
       acts = [
         { l: E2("Está bien", "It's fine"), v: "action", icon: "check", onClick: () => run(() => decidirMedios(k.id, "mantener", ""), () => ir({ caso: null })) },
+        retenerAcc(k.id, { setConf, E2 }),
         { l: E2("Quitar foto", "Remove photo"), v: "danger", icon: "trash", off: unica, onClick: () => setConf({ titulo: E2("¿Por qué se quita?", "Why is it removed?"), plantillas: P.foto, peligro: true, nota: "persona", hacer: (m) => decidirMedios(k.id, "quitar", m) }) },
       ];
     }

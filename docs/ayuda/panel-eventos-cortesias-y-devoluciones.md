@@ -1,13 +1,13 @@
 # Panel › Eventos: cortesías, devoluciones y lista de espera · Comps, refunds and waitlist
 
 _Pantallas: **Panel › Eventos › la ficha del evento** (`/panel/{negocio}/eventos?det=evt:…`), parte «Eventos» del equipo (devolver dinero pide también
-la parte «Cobros»). Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: negocio. Tema: panel._
+la parte «Cobros»). Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **CORTESÍAS · N DE M** (evCompDet): **Dar cortesía** con **nombre**, **teléfono (opcional)** y **cuántas entradas** (1–10); si tienes varios
   boletos, de cuál salen. Entra gratis con su QR y **en la puerta cuenta como un boleto**. Con teléfono, le avisamos con el enlace para
   recibirla en To'Latino; sin teléfono, la puerta la busca por nombre. **Salen de tus boletos** (toman lugar del cupo) y **nunca se venden**.
-  Tope por fecha: **50** (`evt_cortesias_max`, Configuración). **Quitar** una cortesía que no se ha usado devuelve su lugar.
+  Tope por fecha: **50** (es el de hoy; To'Latino lo puede cambiar). **Quitar** una cortesía que no se ha usado devuelve su lugar.
 - **COMPRADORES › Devolver**: eliges qué boletos de esa orden devuelves y la pantalla dice cuánto vuelve: **el 100 % de lo que pagó** por esos
   boletos (y sus extras si la orden queda sin boletos). **To'Latino no cobra la comisión** de lo que devuelves. Los boletos devueltos dejan de
   entrar y su lugar vuelve a la venta o a la lista de espera. Un boleto **usado no se devuelve**.
@@ -31,7 +31,11 @@ la parte «Cobros»). Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: 
 
 ## Preguntas frecuentes
 - **¿Puedo vender cortesías a promotores?** No: las cortesías no se venden. Para promotores, usa códigos de descuento.
-- **¿El comprador ve que fui yo quien devolvió?** Sí: le llega «{tu negocio} te devolvió $X».
+- **¿El comprador ve que fui yo quien devolvió?** Sí: le llega «*Tu negocio* te devolvió $X».
+
+## Ajustes del equipo
+<!-- solo-equipo -->
+El tope de cortesías por fecha es `evt_cortesias_max` (Configuración).
 
 ## English
 
@@ -39,7 +43,7 @@ la parte «Cobros»). Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: 
 - **COMPS · N OF M** (evCompDet): **Give comp** with a **name**, a **phone (optional)** and **how many entries** (1–10); if you have several
   tickets, which one they come from. They get in free with their QR and **at the door it counts as one ticket**. With a phone, we notify them
   with the link to receive it in To'Latino; without a phone, the door looks it up by name. **They come out of your tickets** (they take a spot
-  from the capacity) and are **never sold**. Cap per date: **50** (`evt_cortesias_max`, Configuration). **Remove** a comp that has not been used
+  from the capacity) and are **never sold**. Cap per date: **50** (today's; To'Latino can change it). **Remove** a comp that has not been used
   returns its spot.
 - **BUYERS › Refund**: you choose which tickets of that order you refund and the screen says how much goes back: **100 % of what they paid** for
   those tickets (and their extras if the order is left with no tickets). **To'Latino does not charge its commission** on what you refund. Refunded
@@ -65,4 +69,8 @@ screen always shows the one in force at that moment.
 
 ### FAQ
 - **Can I sell comps to promoters?** No: comps are not sold. For promoters, use discount codes.
-- **Does the buyer see that it was me who refunded?** Yes: they get "{your business} refunded you $X."
+- **Does the buyer see that it was me who refunded?** Yes: they get "*your business* refunded you $X."
+
+### Team settings
+<!-- solo-equipo -->
+The cap of comps per date is `evt_cortesias_max` (Configuration).
