@@ -76,19 +76,17 @@ const casos = [
   // Un formulario a mano, fuera del ayudante.
   [GB, CO, '  bajarPorPost(`/api/datos/archivo/${encodeURIComponent(id)}`, despues);', '  const f = document.createElement("form"); f.method = "post"; f.action = `/api/datos/archivo/${id}`; document.body.appendChild(f); f.submit(); void despues;'],
   [GB, APK, 'const bajar = () => bajarPorPost(`/beta/apk/${ficha}/bajar`);', 'const bajar = () => { const f = document.createElement("form"); f.method = "post"; f.action = `/beta/apk/${ficha}/bajar`; document.body.appendChild(f); f.submit(); };'],
-  // La ruta del equipo baja sin revisar usr:exportar.
-  [G, RE, ' || !s.puede("usr", "exportar")) return new NextResponse(null, { status: 404', ') return new NextResponse(null, { status: 404'],
-  // Su GET gasta el enlace.
-  [G, RE, '  void id;\n  return irA("/admin/usuarios"', '  await bajarExportacionEquipo(id, (await staff())!, null);\n  return irA("/admin/usuarios"'],
-  // Su POST pone content-length (Next lo quita).
-  [G, RE, '"cache-control": "no-store, private", "x-robots-tag": "noindex" },', '"cache-control": "no-store, private", "x-robots-tag": "noindex", "content-length": "0" },'],
-  // bajarExportacionEquipo: sin la ciudad de quien baja; sin «quien lo armó» en el update; sin revisar el permiso.
-  [G, X, ' and (cardinality($3::text[]) = 0 or u.home_city_id = any($3::text[]))', ''],
-  [G, X, 'where id = $1::uuid and requested_by = $2::uuid and status', 'where id = $1::uuid and status'],
-  [G, X, 'if (!/^[0-9a-f-]{36}$/.test(id) || !s.puede("usr", "exportar")) return { ok: false, status: 404 };', 'if (!/^[0-9a-f-]{36}$/.test(id)) return { ok: false, status: 404 };'],
+  // S-73 · La dirección vieja del equipo: entrega algo; lee quién la pide; vuelve la bajada del equipo.
+  [G, RE, 'export async function POST() { return fuera(); }', 'export async function POST() { return new NextResponse("zip", { status: 200 }); }'],
+  [G, RE, 'import { staff } from "@/lib/admin";', 'import { staff } from "@/lib/admin";\nimport { db } from "@/lib/db";'],
+  [G, X, '/* ── Usuarios 360° › Privacidad: sus archivos', 'export async function bajarExportacionEquipo() { return null; }\n/* ── Usuarios 360° › Privacidad: sus archivos'],
+  // El límite: el pedido del equipo gasta el plazo de la persona (al pedir y en su pantalla), o el equipo no tiene el suyo.
+  [G, X, 'requested_by is null and not ${DEL_EQUIPO("e")}`', 'requested_by is null`'],
+  [G, X, ' and not ${DEL_EQUIPO("p")}', ''],
+  [G, 'apps/web/lib/datos/pedido-equipo.ts', 'if (otro && otro.getTime() > Date.now()) return no(', 'if (false as boolean) return no('],
   // armarParaEquipo: el ZIP entero en memoria; el temporal queda; un día en vez de minutos.
   [G, X, 'await armarADisco(paraElEquipo(await datosDeCuenta(userId)), false, ruta)', '{ ...(await armarZip(await datosDeCuenta(userId), false)), sha256: "", bytes: 0 }'],
-  [G, X, '  } finally {\n    if (ruta) await rm(ruta, { force: true }).catch(() => undefined);\n  }\n}\n/* Bajarlo', '  } finally {\n    void ruta;\n  }\n}\n/* Bajarlo'],
+  [G, X, '  } finally {\n    if (ruta) await rm(ruta, { force: true }).catch(() => undefined);\n  }\n}\n/* ── Usuarios 360°', '  } finally {\n    void ruta;\n  }\n}\n/* ── Usuarios 360°'],
   [G, X, 'export const EQUIPO_VENCE_MIN = 10;', 'export const EQUIPO_VENCE_MIN = 1440;'],
   // Lo de la persona ve o cuenta las filas del equipo.
   [G, X, "and requested_by is null order by requested_at desc", "order by requested_at desc"],

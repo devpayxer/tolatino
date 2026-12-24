@@ -9,6 +9,7 @@ import { foto } from "./directorio";
 import { PUNTO_PUBLICO } from "./punto";
 import type { Lang } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { soloLectura } from "./vista-equipo";
 
 /* Reservación de mesa (Fase 2 · bloque 2e; prototipo neg-rsv.js TLRsv y rsvVals / rsvDetVals / rsvStVals; Panel v2
    Lo que vendes › Reservaciones). La disponibilidad es real: las mesas de cada área por tamaño (menos las que no se
@@ -686,9 +687,9 @@ export async function mesaDetalle(negocio: string, numero: string) {
   const v = await rsvDe(null, numero, negocio);
   if (!v) return null;
   const ev = await db().query<{ kind: string; at: string; quien: string | null; note: Bi | null }>(
-    `select /* pantalla */ e.kind, to_char(e.at at time zone c.timezone, 'HH24:MI') as at, e.note,
+    `select /* pantalla */ e.kind, to_char(e.at at time zone c.timezone, 'HH24:MI') as at, case when not $2::boolean or e.kind not in ('cancelled', 'declined') then e.note end as note,
             case when e.actor in ('member', 'business') then (select coalesce(nullif(u.first_name, ''), 'Alguien') from users u where u.id = uuid_o_nulo(e.actor_id)) end as quien
-       from operation_events e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id where o.number = $1 order by e.at, e.id`, [numero]);
+       from operation_events e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id where o.number = $1 order by e.at, e.id`, [numero, soloLectura()]);
   const T: Record<string, (q: string | null, n: Bi | null) => Bi> = {
     sent: () => ({ es: "Llegó por To’Latino", en: "Came in through To’Latino" }),
     accepted: (q) => (q ? { es: `Confirmada por ${q}`, en: `Confirmed by ${q}` } : { es: "Confirmada al instante", en: "Confirmed instantly" }),
@@ -706,7 +707,7 @@ export async function mesaDetalle(negocio: string, numero: string) {
     noshow: () => ({ es: "No llegaron · queda en su historial", en: "No-show · noted on their history" }),
     left: () => ({ es: "Se fueron · mesa libre", en: "Left · table free" }),
     expired: () => ({ es: "Nadie contestó a tiempo", en: "No reply in time" }),
-    cancelled: (_q, n) => n ?? { es: "La canceló el cliente", en: "Cancelled by the client" },
+    cancelled: (_q, n) => n ?? (soloLectura() ? { es: "Cancelada", en: "Cancelled" } : null) ?? { es: "La canceló el cliente", en: "Cancelled by the client" },
   };
   // 9n-2 · El historial de este cliente CON ESTE NEGOCIO (L271): cuántas veces no llegó y cuántas sí en el último año. Solo lo del propio negocio: lo de otros
   // negocios es de ellos (privacidad); el Super Admin ve el panorama completo en Usuarios 360°.

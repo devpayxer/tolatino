@@ -7022,6 +7022,19 @@ const guardianes = {
       if (!/const conTexto = puede && !\(await import\("\.\.\/vista-equipo"\)\)\.soloLectura\(\);/.test(aj) || !/conTexto \? qAcceso<AutoPanel\["registro"\]\[number\]>/.test(aj) || !/conTexto \? import\("\.\/conversacion"\)\.then\(\(m\) => m\.registroCanalNegocio/.test(aj)) falla(G, RA, 0, "lo que contestó El Compa no sale en la vista del equipo (solo las cifras)");
       for (const f of codigo.filter((x) => /^apps\/web\/app\/panel\/\[id\]\/.*\.tsx?$/.test(x))) if (/\b(?:last_text|from chat_messages|from compa_messages|from dm_messages)\b/.test(sinComent(f))) falla(G, f, 0, "la página del panel no lee el texto de los mensajes por su cuenta (lib/mensajes.ts lo tapa en la vista del equipo)");
     }
+    // 23 dic (S-73) · Lo que escribió una persona no viaja a la vista del equipo: todo lo de una operación pasa por sinTextoDePersonas en la página, y las dos ayudas ni lo leen.
+    { const PASAN = ["ped", "enc", "rsv", "jobs", "citas", "mped", "fies", "via", "noc", "ins", "vis", "evp", "env"];
+      if (!/const ve = <T,>\(x: T\): T => \(acc\.soloVer \? sinTextoDePersonas\(x\) : x\);/.test(p) || PASAN.some((k) => !p.includes(` ${k}={ve(${k})}`) || p.includes(` ${k}={${k}}`))) falla(G, P, 0, `la página pasa por sinTextoDePersonas todo lo de una operación (${PASAN.join(", ")}) en la vista del equipo`);
+      const v = sinComent(VE), es = /const ESCRITO = new Set\(\[([\s\S]*?)\]\)/.exec(v)?.[1] ?? "";
+      for (const k of ["nota", "note", "body", "reply", "resolution", "resp", "respuestas", "acceso", "dest", "motivo", "motivoNo", "motivoNeg", "motivoCambioNo", "placa", "vin", "pieza", "parte", "otro", "pickup", "fotos", "cxNeg", "cancelado"]) if (!es.includes(`"${k}"`)) falla(G, VE, 0, `«${k}» es lo que escribió una persona: sale vacío en la vista del equipo`);
+      if (!/TELEFONO\.has\(k\) && typeof v === "string" \? `•••• \$\{v\.replace\(\/\\D\/g, ""\)\.slice\(-2\)\}`/.test(v)) falla(G, VE, 0, "del teléfono de una persona, solo los últimos 2 en la vista del equipo");
+      const AY = "apps/web/lib/ayuda.ts", AC = "apps/web/lib/ayuda-cita.ts", ay = sinComent(AY), ac = cuerpoFn(sinComent(AC), "ayudaCitaPanel");
+      if (!ay.includes("(soloLectura() ? { ...r, body: null, reply: null, resolution: null } : r);") || ["ayudasNegocio", "ayudaPanel"].some((f) => !/\)\)\.rows\.map\(paraQuienMira\)(?:\[0\] \?\? null)?;\s*\}?\s*$/.test(cuerpoFn(ay, f)))) falla(G, AY, 0, "la ayuda con un pedido sale sin lo que escribieron en la vista del equipo");
+      const iV = ac.indexOf("if (soloLectura()) Object.assign(r, { body: null, reply: null, resolution: null, antes: null, fotos: [] });");
+      if (iV < 0 || iV > ac.indexOf("...fila(r)")) falla(G, AC, 0, "la ayuda con una cita sale sin lo que escribieron ni las fotos en la vista del equipo");
+      if (!/nota: soloVer \? null : l\.instructions/.test(sinComent("apps/web/lib/pedidos.ts"))) falla(G, "apps/web/lib/pedidos.ts", 0, "la nota de cada plato no sale en la vista del equipo");
+      if (!/case when not \$3::boolean then o\.customer_note end as nota/.test(cuerpoFn(sinComent("apps/web/lib/citas-panel.ts"), "citaPanel"))) falla(G, "apps/web/lib/citas-panel.ts", 0, "la nota de una cita no sale en la vista del equipo");
+    }
     const cp = cuerpoFn(sinComent("apps/web/lib/citas-panel.ts"), "citaPanel");
     if ((cp.match(/descifrar\(/g) ?? []).length !== (cp.match(/\? descifrar\(p\?\.note_enc\) : null/g) ?? []).length || !/sit: priv \? p\?\.reason \?\? null : null/.test(cp) || !/motivo: !soloLectura\(\) \? p\?\.reason \?\? null : null/.test(cp)) falla("panelEquipoSoloLectura", "apps/web/lib/citas-panel.ts", 0, "la nota y el motivo privados de una cita de salud o de un trámite no salen en la vista del equipo");
     // (5) la pantalla y el 360°
@@ -21165,7 +21178,7 @@ const guardianes = {
         alcCuenta: ["cuentaSinAlcohol"], alcCasoCerrar: ["cuentaSinAlcohol"], alcPropuestaCancelar: [], alcCatalogoConfirmar: [] },
       [AGM]: Object.fromEntries(["gamCuponAprobar", "gamCuponRechazar", "gamCuponCosto", "gamCuponPausar", "gamCuponActivar"].map((x) => [x, []])),
       [A + "acciones-soporte.ts"]: { sopDevolver: ["resolverYDevolver"], sopTomar: ["tomar"], sopTomarSiguiente: ["tomarSiguienteSop"], sopResponder: ["responder"], sopNota: ["notaInterna"],
-        sopResolver: ["resolver"], sopEscalar: ["pasarAFinanzas"], sopUnir: ["unir"], sopReabrir: ["reabrir"], sopLigar: ["ligar"], sopOcultar: ["ocultarMensaje"], sopSoltar: ["soltar"] },
+        sopResolver: ["resolver"], sopEscalar: ["pasarAFinanzas"], sopUnir: ["unir"], sopReabrir: ["reabrir"], sopReleer: ["releer"], sopLigar: ["ligar"], sopOcultar: ["ocultarMensaje"], sopSoltar: ["soltar"] },
       [A + "acciones-copiloto.ts"]: { copilotoSugerir: [] },
       [AEV]: { evtDecidir: ["decidirEvento"], evtOcultar: ["ocultarEvento"], evtOrganizador: ["organizadorPaso"], evtCancelarAdmin: [], evtCongelar: [], evtCasoCancela: [], liqRetener: ["retenerLiquidacion"],
         liqSoltar: ["soltarLiquidacion"], evtCupo: ["ajustarCupo"], evtExtenderVenta: ["extenderVenta"] },
@@ -22277,21 +22290,14 @@ const guardianes = {
     for (const f of archivos.filter((a) => /^apps\/web\/(app|lib)\/.*\.tsx?$/.test(a) && a !== X && existsSync(a))) if (/\b(apartarParaEquipo|armarParaEquipo)\b/.test(sinComent(f))) falla(G, f, 0, "nadie arma un archivo de una persona para el equipo: le llega a ella (lib/datos/pedido-equipo.ts)");
     const ui = sinComent(UI);
     if (/\batob\(|new Blob\(|bajarPorPost|\/api\/admin\/usuarios\/archivo/.test(ui) || !/exportarDatos\(u\.id, m, v\)/.test(ui)) falla(G, UI, 0, "Usuarios 360° pide el archivo con el caso de Soporte y no lo baja (le llega a la persona)");
-    const re = sinComent(RE), reGet = re.slice(re.indexOf("export async function GET"), re.indexOf("export async function POST")), rePost = re.slice(re.indexOf("export async function POST"));
-    if (re.indexOf("export async function GET") < 0 || /bajarExportacionEquipo|abrirObjeto|update |application\/zip|db\(\)/.test(reGet)) falla(G, RE, 0, "el GET de la ruta del equipo no gasta el enlace ni sirve el archivo (lleva a Usuarios)");
-    if (/export async function (PUT|PATCH|DELETE|HEAD|OPTIONS)/.test(re)) falla(G, RE, 0, "la ruta del equipo: solo GET (sin gastar) y POST");
-    const iO = rePost.indexOf("await mismoOrigen()"), iS = rePost.indexOf("await staff()"), iP = rePost.indexOf('s.puede("usr", "exportar")'), iB = rePost.indexOf("await bajarExportacionEquipo(");
-    if (iO < 0 || iS < 0 || iP < 0 || iB < 0 || !(iO < iS && iS < iP && iP < iB)) falla(G, RE, 0, "la ruta del equipo: POST del mismo sitio, staff() con usr:exportar y entonces bajarExportacionEquipo (el permiso en cada descarga)");
-    if (!/return new NextResponse\(r\.cuerpo, \{/.test(rePost) || /new Uint8Array\(|arrayBuffer|Buffer\.concat/.test(rePost) || !/"content-type": "application\/zip", "content-disposition": `attachment; filename="\$\{r\.nombre\}"`, "cache-control": "no-store, private", "x-robots-tag": "noindex"/.test(rePost)) falla(G, RE, 0, "la ruta del equipo pasa el cuerpo en flujo con las mismas cabeceras que la de la persona");
-    const be = cuerpoFn(x, "bajarExportacionEquipo");
-    if (!be) falla(G, X, 0, "falta bajarExportacionEquipo");
-    else {
-      if (!/!s\.puede\("usr", "exportar"\)\) return \{ ok: false, status: 404 \};/.test(be) || !/e\.requested_by = \$2::uuid and e\.business_id is null and \(cardinality\(\$3::text\[\]\) = 0 or u\.home_city_id = any\(\$3::text\[\]\)\)/.test(be)) falla(G, X, 0, "bajarExportacionEquipo: usr:exportar, solo quien lo armó y la persona en sus ciudades (404 si no)");
-      const jP = be.indexOf("e.requested_by = $2::uuid"), jA = be.indexOf("await abrirObjeto(e.media_key)"), jG = be.indexOf("set status = 'bajado'");
-      if (jP < 0 || jA < 0 || jG < 0 || jP > jA || jA > jG) falla(G, X, 0, "bajarExportacionEquipo: el permiso, después abrirObjeto (en flujo) y solo entonces se gasta el uso");
-      if (!/if \(!a \|\| a\.estado !== 200\) return \{ ok: false, status: 410 \};/.test(be) || !/if \(!r\.rowCount\) \{ void a\.cuerpo\.cancel\(\)\.catch\(\(\) => undefined\); return \{ ok: false, status: 410 \}; \}/.test(be)) falla(G, X, 0, "bajarExportacionEquipo: 410 sin gastar si el archivo no está, y quien pierde la carrera suelta el cuerpo");
-      if (!/set status = 'bajado', downloaded_at = now\(\)[^`]*where id = \$1::uuid and requested_by = \$2::uuid and status = 'listo' and expires_at > now\(\)/.test(be) || /leerObjeto|arrayBuffer|Buffer\.concat/.test(be)) falla(G, X, 0, "bajarExportacionEquipo: un uso (listo y vigente en el mismo update) y en flujo");
-    }
+    // S-73 · Más estricto: la dirección vieja del equipo contesta 410 al equipo y 404 a los demás, sin leer nada, y la bajada del equipo no existe en ninguna parte.
+    const re = sinComent(RE);
+    if (!/export async function GET\(\) \{ return fuera\(\); \}\s*export async function POST\(\) \{ return fuera\(\); \}\s*$/.test(re) || !/const fuera = async \(\) => new NextResponse\(null, \{ status: \(await staff\(\)\) \? 410 : 404,/.test(re) || (re.match(/new NextResponse\(/g) ?? []).length !== 1 || (re.match(/^import /gm) ?? []).length !== 2 || /import\(/.test(re)) falla(G, RE, 0, "la dirección vieja del equipo contesta 410 (404 a quien no es del equipo) y no lee ni entrega nada");
+    for (const f of archivos.filter((a) => /^apps\/web\/(app|lib)\/.*\.tsx?$/.test(a) && existsSync(a))) if (/\bbajarExportacionEquipo\b|requested_by = \$\d::uuid and status = 'listo'/.test(sinComent(f))) falla(G, f, 0, "el equipo no baja el archivo de una persona");
+    // El límite de cada quien: lo que pide el equipo no gasta el plazo de la persona, y el equipo tiene el suyo.
+    const DEQ = "ac.kind = 'export' and ac.by = 'staff' and ac.at = ${e}.requested_at)`;";
+    if (!x.includes(DEQ) || !/requested_by is null and not \$\{DEL_EQUIPO\("e"\)\}`/.test(cuerpoFn(x, "pedirArchivo") ?? "") || !/p\.requested_by is null and not \$\{DEL_EQUIPO\("p"\)\}/.test(cuerpoFn(x, "misArchivos") ?? "")) falla(G, X, 0, "lo que pide el equipo no gasta el plazo de la persona (DEL_EQUIPO)");
+    if (!/e\.status <> 'fallo' and \$\{DEL_EQUIPO\("e"\)\}/.test(pe) || !/cfg_int\('export_cada_dias'\)/.test(pe) || pe.indexOf("if (otro && otro.getTime() > Date.now()) return no(") < 0 || pe.indexOf("if (otro && otro.getTime() > Date.now()) return no(") > pe.indexOf("insert into data_exports")) falla(G, PE, 0, "el equipo tiene su propio límite, con el mismo plazo, antes de pedirlo");
     const ae = cuerpoFn(x, "armarParaEquipo"), vm = /export const EQUIPO_VENCE_MIN = (\d+);/.exec(x);
     if (!ae || !/await armarADisco\(paraElEquipo\(await datosDeCuenta\(userId\)\), false, ruta\)/.test(ae) || !/await guardarArchivo\(clave, ruta, "application\/zip", sha256\);/.test(ae) || !/\} finally \{\s*if \(ruta\) await rm\(ruta, \{ force: true \}\)/.test(ae) || !/await alListo\(c, secciones\);/.test(ae) || /armarZip\(|guardarObjeto\(/.test(ae))
       falla(G, X, 0, "armarParaEquipo: el mismo armado a disco que el de la persona (armarADisco de datosDeCuenta), sube desde el disco, la auditoría en la transacción que lo deja listo y borra su temporal");

@@ -337,8 +337,8 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
     entrega: o.mode === "delivery" ? { cerca: recorta && o.details?.to?.zip ? { zip: o.details.to.zip, mi: o.details.to.mi ?? null } : null, to: o.details?.to?.street && !recorta ? o.details.to : null, // al borrar la cuenta, la calle sale de details.to: sin calle, sin dirección
       drop: recorta ? null : o.details?.drop ?? null, ext: o.details?.ext ?? null, seguimiento: o.details?.tracking ?? null,
       llega: o.details?.eta ? `${hora(o.details.eta.d1)}–${hora(o.details.eta.d2)}` : null } : null,
-    lineas: ls.rows.map((l) => ({ id: l.id, q: l.q, name: l.name, opts: (Array.isArray(l.options) ? l.options : []).map((x) => x.o), nota: l.instructions, cents: l.total, unidad: l.unit })),
-    tl: ev.rows.map((e) => ({ t: (T[e.kind] ?? (() => e.note ?? { es: e.kind, en: e.kind }))(e.quien), at: hora(hm2m(e.at)) })),
+    lineas: ls.rows.map((l) => ({ id: l.id, q: l.q, name: l.name, opts: (Array.isArray(l.options) ? l.options : []).map((x) => x.o), nota: soloVer ? null : l.instructions, cents: l.total, unidad: l.unit })),
+    tl: ev.rows.map((e) => ({ t: (T[e.kind] ?? (() => (soloVer ? { es: "Actualización", en: "Update" } : e.note ?? { es: e.kind, en: e.kind })))(e.quien), at: hora(hm2m(e.at)) })),
     pago, repartidor: o.rid && o.rnombre ? { id: o.rid, nombre: o.rnombre } : null, equipo: o.equipo, rep9n,
     cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null, ...(esNoEntrega(o.details.cxNeg.m) ? await dineroNoEntrega(o.id) : { dinero: await dineroCxNeg(o.id) }) } : null,
     noEntrega: o.mode === "delivery" && o.status === "confirmed" && o.stage === "on_the_way" ? await (await import("./encargo-no-entregado")).vistaNoEntrega(o.id, negocio) : null,

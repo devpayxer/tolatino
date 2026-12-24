@@ -135,9 +135,11 @@ cuenta por Soporte sin pedirle capturas.
   dueño, no los de quien mira (las tarjetas no salen).
 - **Mensajes, sin el texto:** salen con quién es cada conversación, cuántos mensajes tiene y la fecha; tampoco sale el texto de lo que contestó El Compa. El equipo
   lee una conversación solo con un caso abierto de esa conversación (Colas › Mensajes reportados), y cada lectura queda en la auditoría.
+- **Lo que escriben las personas, tampoco:** en pedidos, citas, reservas, solicitudes y ayudas ves qué es, en qué va y cuánto, sin sus notas, motivos, respuestas ni
+  fotos. Una ayuda se lee en Colas, con su caso.
 - **Lo privado no sale:** lo que el dueño ve cifrado (la nota y el motivo de una cita de salud o de un trámite, los datos de un niño inscrito, la nota de
   consejería de una iglesia, la dirección de la casa en una prueba de manejo, el destinatario de un envío) no se muestra aquí, igual que en el resto del
-  Super Admin. Nombres y teléfonos de clientes salen como en Transacciones.
+  Super Admin. De los teléfonos de los clientes, solo los últimos 2 números.
 - **Auditoría:** cada sección que abres queda en la auditoría con la sección y la hora (la misma sección, una vez cada 10 minutos), y el historial del
   360° dice «abrió en solo lectura el panel de…».
 
@@ -339,9 +341,11 @@ what the owner reports through Support without asking for screenshots.
   owner, not to whoever is looking (cards are not shown).
 - **Messages, without the text:** you see who each conversation is with, how many messages it has and the date; the text of what El Compa replied does not show either.
   The team only reads a conversation with an open case on it (Queues › Reported messages), and every read is logged.
+- **Nor what people write:** in orders, appointments, bookings, applications and help requests you see what it is, its status and the amount, without their notes,
+  reasons, answers or photos. A help request is read in Queues, with its case.
 - **Private details stay private:** what the owner sees encrypted (the note and reason of a health or legal appointment, an enrolled child's details, a
-  church counseling note, the home address for a test drive, a package recipient) is not shown here, just like in the rest of the Super Admin. Client
-  names and phones show as they do in Transactions.
+  church counseling note, the home address for a test drive, a package recipient) is not shown here, just like in the rest of the Super Admin. For client
+  phones, only the last 2 digits show.
 - **Audit trail:** every section you open is logged with the section and time (the same section, once every 10 minutes), and the 360° history says
   "opened read-only the dashboard of…".
 

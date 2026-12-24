@@ -110,7 +110,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             (select m.owner_kind from media m where q.queue = 'medios' and m.id = uuid_o_nulo(q.subject_id)) as mkind,
             (select v.seconds from business_videos v where q.subject_kind = 'business_video' and v.id = entero_o_nulo(q.subject_id)) as vseg,
             (select case when e.pending_status = 'review' then 'cambio' else 'nuevo' end || '|' || (e.title->>'es') from events e where q.queue = 'evt' and e.id = entero_o_nulo(q.subject_id)) as evt,
-            (select sc.number || '|' || sc.topic || '|' || coalesce((select left(m.body, 80) from support_messages m where m.case_id = sc.id and m.sender = 'user' and m.hidden_at is null order by m.at, m.id limit 1), '')
+            (select sc.number || '|' || sc.topic
                from support_cases sc where q.queue = 'ticket' and sc.id = entero_o_nulo(q.subject_id)) as tk,
             ${SLA_UNIDO} as sla_h,
             (select i.kind || '|' || coalesce(o.number, '') || '|' || (i.note->>'es') from delivery_incidents i left join operations o on o.id = i.operation_id where q.queue = 'entrega' and i.id = entero_o_nulo(q.subject_id)) as dinc,
@@ -136,14 +136,14 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
   const casos = r.rows.map((x): CasoLista => {
     const e = espera(x.opened_at, x.sla_h);
     const b = x.bname ?? "";
-    const tk = (x.tk ?? "||").split("|");
+    const tk = (x.tk ?? "|").split("|");
     const di = (x.dinc ?? "||").split("|"), DK: Record<string, string> = { accidente: "Accidente", codigo: "Código del cliente", reclamo: "Reclamo", otro: "Incidencia", ubicacion: "Ubicación que no cuadra" };
     const fs = (x.fsig ?? "|").split("|");
     const t = x.queue === "entrega" ? { title: `${DK[di[0] ?? ""] ?? "Incidencia"}${di[1] ? ` · #${di[1]}` : ""}${b ? ` · ${b}` : ""}`, sub: di.slice(2).join("|") || "Incidencia de entrega" }
       // 9al-7 · Alcohol: lo que marcó el sistema (0444 › alcohol_casos), el más nuevo y cuántos motivos lleva el caso.
       : x.queue === "alc" ? { title: `Alcohol · ${x.uname ?? "Vecino"}`, sub: `${ALC_CASO[(x.alck ?? "|").split("|")[0] ?? ""] ?? "Lo marcó el sistema"}${Number((x.alck ?? "|").split("|")[1]) > 1 ? ` · ${(x.alck ?? "|").split("|")[1]} motivos` : ""}` }
       : x.queue === "firmar" ? { title: `Por firmar · #${fs[0] || "—"}${b ? ` · ${b}` : ""}`, sub: `${fs[1] ? `${fs[1]} firmó` : "Hay una firma"} para liberar la entrega de DoorDash · falta la segunda, de otra persona` }
-      : x.queue === "ticket" ? { title: `${tk[0]} · ${TEMAS[tk[1] as Tema]?.corto.es ?? "Soporte"}${b ? ` · ${b}` : ""}`, sub: tk.slice(2).join("|") || "Caso de Soporte" }
+      : x.queue === "ticket" ? { title: `${tk[0]} · ${TEMAS[tk[1] as Tema]?.corto.es ?? "Soporte"}${b ? ` · ${b}` : ""}`, sub: "Caso de Soporte" }
       : x.queue === "sello" ? { title: `Sello · ${b}`, sub: "Pidió el sello de verificación" }
       : x.queue === "nuevo" ? { title: b, sub: "Publicado desde la app · revisión ligera" }
       : x.queue === "lic" ? { title: `Licencia · ${b}`, sub: `${x.ltitle ?? "Licencia"} · ${licEstado(x.lst, x.lnext)}` }
@@ -449,7 +449,7 @@ export async function caso(s: Staff, id: string) {
       ampliada: string | null; antes: (Omit<AyudaAntes, "wants"> & { wants: string }) | null; acuerdo: AyudaCita["acuerdo"]; etapa: Etapa; tope: number | null }>(
       `select ${AYUDA_TAPADA} as tapada, h.resolution as resolucion, h.number, h.reason, h.items, h.wants, case when not ${AYUDA_TAPADA} then h.body end as body, h.status, case when not ${AYUDA_TAPADA} then h.reply end as reply, h.escalated_by, h.created_at as creada, o.number as num, o.total_cents as total,
               ${nombreOTel("u")} as quien, u.id::text as uid, o.user_id::text as cliente,
-              o.kind as k, h.amount_cents as amount, h.decision, h.offer_cents as offer, coalesce(o.details->'svc'->>'es', o.details#>>'{item,es}', o.details#>>'{title,es}') as svc, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'enrollment' then o.details->>'rubro' when 'market_order' then 'merc' when 'hold' then 'tienda' when 'tickets' then 'evt' end) as rub,
+              o.kind as k, h.amount_cents as amount, h.decision, h.offer_cents as offer, case when o.details->>'rubro' = 'salud' or exists (select 1 from businesses b where b.id = h.business_id and b.category_id = 'NEG-SALUD') then null else coalesce(o.details->'svc'->>'es', o.details#>>'{item,es}', o.details#>>'{title,es}') end as svc, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'enrollment' then o.details->>'rubro' when 'market_order' then 'merc' when 'hold' then 'tienda' when 'tickets' then 'evt' end) as rub,
               case when ${AYUDA_TAPADA} then '{}'::text[] else ${FOTOS_AHORA_SQL} end as fotos, h.widened_at as ampliada, case when not ${AYUDA_TAPADA} then ${ANTES_SQL} end as antes, ${ACUERDO_SQL} as acuerdo, ${ETAPA_SQL} as etapa, case when o.kind = 'appointment' then (select t.total from cita_total_final(o.id) t) end as tope,
               coalesce((select p.amount_cents - p.refunded_cents from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1), 0) as pago,
               case when o.status = 'confirmed' and o.stage = 'on_the_way' then (select coalesce(sum(coalesce(p.held_cents, p.amount_cents)), 0)::int from payments p where p.operation_id = o.id and p.status = 'held') else 0 end as "retCamino",

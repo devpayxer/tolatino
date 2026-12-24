@@ -17,7 +17,7 @@ import { useEffect, useState, useTransition, type ComponentType, type ReactNode 
 import type { CasoEquipo, FilaSop, Macro, MsjEquipo, TabSop } from "@/lib/soporte-equipo";
 import { ESTADO_EQUIPO, TEMAS, type Tema } from "@/lib/soporte-comun";
 import type { ResAdm } from "./acciones-colas";
-import { sopDevolver, sopEscalar, sopLigar, sopMacroEstado, sopMacroGuardar, sopNota, sopOcultar, sopReabrir, sopResolver, sopResponder, sopSoltar, sopTomar, sopTomarSiguiente, sopUnir } from "./acciones-soporte";
+import { sopDevolver, sopEscalar, sopLigar, sopMacroEstado, sopMacroGuardar, sopNota, sopOcultar, sopReabrir, sopReleer, sopResolver, sopResponder, sopSoltar, sopTomar, sopTomarSiguiente, sopUnir } from "./acciones-soporte";
 import { copilotoSugerir } from "./acciones-copiloto";
 import type { BorradorCopiloto } from "@/lib/compa/copiloto";
 import type { CorreoEntrante } from "@/lib/correo/entrante";
@@ -50,7 +50,7 @@ const vence = (iso: string, E2: EF, en = false) => {
 };
 const VERBO_SOP = (E2: EF): Record<string, string> => ({ "soporte.tomar": E2("tomó el caso", "took the case"), "soporte.responder": E2("respondió", "replied"), "soporte.nota": E2("dejó una nota interna", "left an internal note"), "soporte.resolver": E2("resolvió", "resolved"),
   "soporte.devolver": E2("resolvió y devolvió", "resolved and refunded"), "soporte.escalar": E2("lo pasó", "escalated it"), "soporte.unir": E2("lo unió a otro caso", "merged it into another case"), "soporte.reabrir": E2("lo reabrió", "reopened it"), "soporte.ligar": E2("lo ligó", "linked it"),
-  "soporte.ocultar": E2("ocultó un mensaje", "hid a message"), "soporte.foto.ver": E2("vio una foto del caso", "viewed a case photo"), "soporte.soltar": E2("lo soltó", "released it") });
+  "soporte.ocultar": E2("ocultó un mensaje", "hid a message"), "soporte.foto.ver": E2("vio una foto del caso", "viewed a case photo"), "soporte.soltar": E2("lo soltó", "released it"), "soporte.releer": E2("lo volvió a leer", "read it again") });
 const KIND = (E2: EF): Record<string, string> => ({ order: E2("Pedido", "Order"), market_order: E2("Pedido del mercado", "Market order"), hold: E2("Apartado", "Hold"), appointment: E2("Cita", "Appointment"), table: E2("Reservación", "Reservation"), party: E2("Fiesta", "Party"), trip: E2("Viaje", "Trip"), night: E2("Noche", "Night"), enrollment: E2("Inscripción", "Enrollment"), visit: E2("Visita", "Visit"), tickets: E2("Boletos", "Tickets"), private_event: E2("Evento privado", "Private event"), quote: E2("Cotización", "Quote"), rental: E2("Renta", "Rental") });
 const SISTEMA = (E2: EF, en: boolean): Record<string, (v: Record<string, string>) => string> => ({
   recibido: (v) => E2(`Aviso automático: recibimos el caso y le dijimos que responde una persona ${v.es ?? "pronto"}.`, `Automatic notice: we got the case and told them a person will reply ${(en ? v.en ?? v.es : v.es) ?? "soon"}.`), resuelto_usuario: () => E2("La persona lo marcó como resuelto.", "The person marked it as resolved."),
@@ -176,15 +176,15 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
   const tarjetas = filas.length ? filas.map((x) => {
     const estado = x.status === "resolved" || x.status === "merged" ? "ok" : !x.equipo ? "ok" : x.vencido ? "late" : x.r >= 0.7 ? "soon" : "ok";
     const sla = x.status === "resolved" ? E2("RESUELTO", "RESOLVED") : x.status === "merged" ? E2("UNIDO", "MERGED") : !x.equipo ? E2("ESPERA A LA PERSONA", "WAITING ON THE PERSON") : x.vencido ? `${E2("VENCIDO", "OVERDUE")} · ${hc(x.due)}` : vence(x.due, E2, en);
-    return <div key={x.num} data-tk={x.num}><A.QueueCard icon={x.suyo ? "lock" : x.escalado ? "card" : "chat"} state={estado} title={x.titulo || E2("(sin texto)", "(no text)")}
-      sub={`${x.num} · ${temaL(x.tema)} · ${x.negocio ? `${x.negocio} · ` : ""}${x.quien}`} meta={`${(ESTADO_EQUIPO[x.status] ? tx(ESTADO_EQUIPO[x.status]!) : x.status).toUpperCase()}${x.escalado ? ` · ${x.escalado === "admin" ? E2("A ADMIN", "TO ADMIN") : E2("A FINANZAS", "TO FINANCE")}` : ""}${x.suyo ? ` · ${E2("TUYO", "YOURS")}` : ""}`}
+    return <div key={x.num} data-tk={x.num}><A.QueueCard icon={x.suyo ? "lock" : x.escalado ? "card" : "chat"} state={estado} title={`${x.num} · ${temaL(x.tema)}`}
+      sub={`${x.negocio ? `${x.negocio} · ` : ""}${x.quien}`} meta={`${(ESTADO_EQUIPO[x.status] ? tx(ESTADO_EQUIPO[x.status]!) : x.status).toUpperCase()}${x.escalado ? ` · ${x.escalado === "admin" ? E2("A ADMIN", "TO ADMIN") : E2("A FINANZAS", "TO FINANCE")}` : ""}${x.suyo ? ` · ${E2("TUYO", "YOURS")}` : ""}`}
       priority={x.priority === "alta" ? E2("ALTA", "HIGH") : undefined} who={{ name: x.quien, initials: x.quien.slice(0, 1) }} sla={sla} assignee={x.asignado ? { name: x.asignado } : undefined}
       wide={ancho} columns={ancho ? "40px minmax(0,1.6fr) minmax(0,1fr) auto" : "40px minmax(0,1fr) auto"} active={caso?.num === x.num} onClick={() => ir({ caso: x.num })} /></div>;
   }) : [<PanelBloques key="v" bloques={[{ type: "empty", icon: "help", t: E2("Nada aquí", "Nothing here"), s: tab === "mine" ? E2("No tienes casos asignados. Toma uno de Abiertos.", "You have no assigned cases. Take one from Open.") : E2("Bandeja limpia con estos filtros.", "Inbox clear with these filters.") }]} />];
 
   const detalle = caso ? ficha(caso) : casoPedido ? <PanelBloques bloques={[{ type: "empty", icon: "help", t: E2("Ese caso no existe", "That case doesn’t exist"), s: E2("O es de una ciudad que no ves.", "Or it’s from a city you can’t see.") }]} /> : null;
   function ficha(k: CasoEquipo): ReactNode {
-    const titulo = k.msjs.find((m) => m.sender === "user" && m.body)?.body?.slice(0, 90) ?? k.num, abierto = k.status !== "resolved" && k.status !== "merged";
+    const titulo = k.msjs.find((m) => m.sender === "user" && m.body)?.body?.slice(0, 90) ?? `${k.num} · ${temaL(k.tema)}`, abierto = k.status !== "resolved" && k.status !== "merged";
     const B: Bloque[] = [{ type: "head", eye: `${E2("SOPORTE", "SUPPORT")} · ${k.num} · ${temaL(k.tema).toUpperCase()}`, t: titulo, h1: 22, onBack: lado ? undefined : () => ir({ caso: null }) }];
     const notas: ReactNode[] = [];
     // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (2)) · Un caso suyo (de su persona o de un negocio suyo): sin tomar, responder, resolver, pasar, ligar,
@@ -275,10 +275,12 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
       ] }]} />);
     }
     if (puede.aprobar && !suyo) {
-      const ocultables = k.msjs.filter((m) => m.sender !== "system" && !m.oculto && m.body);
+      const ocultables = k.tapado ? [] : k.msjs.filter((m) => m.sender !== "system" && !m.oculto && m.body);
       if (ocultables.length) out.push(<PanelBloques key="oc" bloques={[{ type: "acts", items: [{ l: E2("Ocultar un mensaje", "Hide a message"), icon: "ban", onClick: () => setConf({ titulo: E2("Ocultar el texto de un mensaje", "Hide a message’s text"), sub: E2("La persona ve «Mensaje oculto por el equipo». El texto no se borra; el motivo queda en la auditoría.", "The person sees “Message hidden by the team”. The text isn’t deleted; the reason stays in the audit log."),
         elegir: { label: E2("¿CUÁL?", "WHICH ONE?"), items: ocultables.map((m) => ({ k: m.id, l: `${m.internal ? E2("Nota · ", "Note · ") : ""}${m.quien ?? "—"}: ${(m.body ?? "").slice(0, 60)}` })) }, plantillas: [E2("Trae datos que no se guardan (cuenta, código, contraseña)", "Has data we don’t store (account, code, password)"), E2("Ofensivo", "Offensive")], peligro: true, nota: "interna", hacer: (m, id) => sopOcultar(k.num, id ?? "", m) }) }] }]} />);
     }
+    if (k.tapado && !suyo) out.push(<PanelBloques key="rl" bloques={[{ type: "lock", t: E2("Caso resuelto: este es el resumen", "Resolved case: this is the summary"), s: E2("Para volver a leer la conversación y sus fotos, escribe un motivo. Queda en la auditoría y vale 10 minutos.", "To read the conversation and its photos again, write a reason. It stays in the audit log and lasts 10 minutes."), cta: E2("Leer con motivo", "Read with a reason"),
+      onCta: () => setConf({ titulo: E2("¿Por qué lo vuelves a leer?", "Why are you reading it again?"), sub: E2("Se abre solo para ti durante 10 minutos; el caso sigue resuelto.", "It opens only for you for 10 minutes; the case stays resolved."), plantillas: [E2("La persona escribió de nuevo", "The person wrote again"), E2("Hay que revisar cómo se resolvió", "How it was resolved needs a review")], nota: "interna", hacer: (m) => sopReleer(k.num, m) }) }]} />);
     if (k.status === "resolved" && puede.editar && !suyo) out.push(<PanelBloques key="re" bloques={[{ type: "acts", items: [{ l: E2("Reabrir", "Reopen"), icon: "edit", onClick: () => setConf({ titulo: E2("¿Por qué se reabre?", "Why is it being reopened?"), sub: E2("Vuelve a la cola con plazo nuevo.", "It goes back to the queue with a new deadline."), plantillas: [E2("La persona escribió de nuevo", "The person wrote again"), E2("Falta un paso", "A step is missing")], nota: "interna", hacer: (m) => sopReabrir(k.num, m) }) }] }]} />);
     out.push(<PanelBloques key="hg" bloques={[{ type: "group", k: E2("HISTORIAL", "HISTORY") }]} />);
     out.push(k.historial.length ? <A.AuditLog key="hist" rows={k.historial.map((x) => ({ who: x.quien ?? E2("Equipo", "Team"), initials: (x.quien ?? "E").slice(0, 1), action: verbo[x.action] ?? x.action.replace("soporte.", ""), before: x.before ? JSON.stringify(x.before).replace(/[{}"]/g, "").replace(/:/g, ": ").replace(/,/g, " · ") : undefined, after: x.after ? JSON.stringify(x.after).replace(/[{}"]/g, "").replace(/:/g, ": ").replace(/,/g, " · ") : undefined, why: x.reason ?? undefined, when: hc(x.at) }))} />

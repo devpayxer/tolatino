@@ -11,6 +11,7 @@ import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { programarReporte } from "@/lib/reportes";
 import { mandarmeElReporte } from "@/lib/reporte-diario";
+import { sinLoEscrito } from "@/lib/auditoria-texto";
 
 /* 9g · Programar un reporte por correo (Analítica › Reportes): analit:exportar, con auditoría (lib/reportes.ts). cada = dia | semana | mes, o null para
    pausarlo. La pantalla solo pide; el servidor revisa el permiso, la pestaña y la frecuencia. */
@@ -53,10 +54,10 @@ export async function exportar(tipo: "biz" | "audit" | "nosup"): Promise<ResAdm 
         r.rows.map((x) => [x.id, x.name, x.category_id, x.city_id, x.plan, x.verificado ? 1 : 0, x.rating_avg ?? "", x.resenas, x.status, x.created_at]));
     } else if (tipo === "audit") {
       const r = await c.query(
-        `select e.at, coalesce(nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), ''), e.actor_kind) as quien, e.action, e.target_kind, e.target_id, e.before, e.after, e.reason
+        `select e.at, coalesce(nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), ''), e.actor_kind) as quien, e.action, e.target_kind, e.target_id, e.before, e.after, e.reason, e.actor_kind
            from audit_entries e left join users a on a.id = uuid_o_nulo(e.actor_id)
           where (cardinality($1::text[]) = 0 or e.city_id = any($1::text[])) order by e.at desc limit ${TOPE}`, [s.cities]);
-      out = csv(["fecha", "quien", "accion", "objeto", "id", "antes", "despues", "motivo"], r.rows.map((x) => [x.at, x.quien, x.action, x.target_kind, x.target_id, x.before, x.after, x.reason]));
+      out = csv(["fecha", "quien", "accion", "objeto", "id", "antes", "despues", "motivo"], r.rows.map((x) => sinLoEscrito(x.actor_kind, x)).map((x) => [x.at, x.quien, x.action, x.target_kind, x.target_id, x.before, x.after, x.reason]));
     } else {
       const r = await c.query(
         `select min(a.query) as q, max(a.filters->>'cat') as cat, count(distinct a.user_id)::int as n from search_alerts a

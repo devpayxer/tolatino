@@ -5,7 +5,7 @@ import { db } from "./db";
 import { qAcceso } from "./acceso-db";
 import { opcionesDeLinea, type OpcionLinea } from "./merc-opciones";
 import { cantidadMedidaDe, type CantMedida } from "./oficios-texto";
-import { nombreOTel } from "./nombre-equipo";
+import { nombreOTel, telCompleto } from "./nombre-equipo";
 
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): pedidos, reservaciones y citas (3e: el depósito con
    tarjeta y la comisión de citas sobre el depósito) de los últimos 90 días de tus ciudades. Hoy todo se paga en el local o al recibir: no hay retenido, cobro con tarjeta, devoluciones ni comisión
@@ -86,7 +86,7 @@ function donde(s: Staff, f: FiltrosTx) {
   else if (f.tab === "enc") w.push("exists (select 1 from operation_encargos e where e.operation_id = o.id)"); // P-2 · Encargos con fecha
   else if (f.tab !== "all") w.push(`o.kind = '${({ ped: "order", merc: "market_order", cita: "appointment", rsv: "table", plan: "plan", renta: "rental", apt: "hold", fiesta: "party", viaje: "trip", noche: "night", insc: "enrollment", vis: "visit", bol: "tickets", evp: "private_event" } as const)[f.tab]}'`);
   if (f.st.length) { v.push(f.st); w.push(`(${EST_TX}) = any($${v.length}::text[])`); }
-  if (f.q) { v.push(`%${f.q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`); w.push(`(o.number ilike $${v.length} or b.name ilike $${v.length} or o.business_id ilike $${v.length} or u.phone ilike $${v.length} or coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '') ilike $${v.length})`); }
+  if (f.q) { v.push(`%${f.q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`); w.push(`(o.number ilike $${v.length} or b.name ilike $${v.length} or o.business_id ilike $${v.length} or u.phone = $${v.length + 1} or coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '') ilike $${v.length})`); v.push(telCompleto(f.q)); }
   return { w: w.join(" and "), v };
 }
 /* 25 nov (regla 13) · «Se quedó con el negocio» solo si perdio Y queda algo cobrado (captured o partially_refunded, menos lo devuelto): un perdio crudo

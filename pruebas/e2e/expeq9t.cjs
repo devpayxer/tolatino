@@ -57,7 +57,7 @@ const caso = (U, tema = 'cuenta', estado = 'new') => sql(`insert into support_ca
     console.log('2 · Le llega a la persona');
     for (let i = 0; i < 8 && sql(`select status from data_exports where id = '${E1}'`) !== 'listo'; i++) barrido();
     ok(sql(`select count(*) from notifications where user_id = '${UP}' and tpl = 'datos_export_listo' and ref_id = '${E1}'`) === '1', 'el aviso le llega a ella');
-    ok((await postEnlace(pa, E1)).s === 404, 'Ana no lo baja por la ruta del equipo');
+    ok((await postEnlace(pa, E1)).s === 410, 'Ana no lo baja: la dirección vieja del equipo ya no existe (410)');
     ok((await pa.evaluate(async (id) => (await fetch(`/api/datos/archivo/${id}`, { method: 'POST' })).status, E1)) === 404, 'ni por la de la persona');
     await pp.goto(B + '/cuenta/ajustes/privacidad/datos'); await pp.getByText('Tu archivo está listo').first().waitFor();
     const dl = pp.waitForEvent('download', { timeout: 60000 }); await t(pp, 'Bajar').click(); const bajado = fs.readFileSync(await (await dl).path());
@@ -77,9 +77,9 @@ const caso = (U, tema = 'cuenta', estado = 'new') => sql(`insert into support_ca
     const cl = await ctxDesk(b), pl = await cl.newPage(); await entrarComo(pl, LUCIA);
     await pl.goto(B + `/admin/usuarios/${UP}?tab=privacidad`); await pl.getByText('SUS ARCHIVOS (DESCARGAR MIS DATOS)').first().waitFor();
     ok((await texto(pl)).includes('Tu rol no exporta datos.') && !(await pl.getByText('Exportar sus datos', { exact: true }).count()), 'Lucía (Solo lectura) no ve «Exportar sus datos»');
-    ok((await postEnlace(pl, EP)).s === 404 && (await postEnlace(pp, EP)).s === 404, 'la ruta del equipo no entrega nada: 404');
+    ok((await postEnlace(pl, EP)).s === 410 && (await postEnlace(pp, EP)).s === 404, 'la dirección vieja del equipo no entrega nada: 410 al equipo, 404 a los demás');
     const g = execSync(`curl -s -o /dev/null -w '%{http_code} %{redirect_url}' ${B}${RUTA}${EP}`).toString();
-    ok(/^303 .*\/admin\/usuarios$/.test(g) && sql(`select status from data_exports where id = '${EP}'`) === 'listo', `un GET no lo gasta: ${g}`);
+    ok(/^404 $/.test(g) && sql(`select status from data_exports where id = '${EP}'`) === 'listo', `un GET no lo gasta: ${g}`);
     await cp.close(); await ca.close(); await cl.close();
     console.log(`\n✓ expeq9t: ${n} comprobaciones`);
   } finally { await b.close(); }

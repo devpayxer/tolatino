@@ -4,6 +4,7 @@ import { colasVisibles } from "@/lib/admin-colas";
 import { yo } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { entregarPrivado } from "@/lib/entrega-privada";
+import { motivoVigente } from "@/lib/rastro-lectura";
 import { llavesAEntregar } from "@/lib/fotos-privadas";
 import { accesoPanel } from "@/lib/panel";
 import { ayudaDeSalud, ayudaResuelta, vidrioVigente } from "@/lib/sistema/vidrio";
@@ -22,9 +23,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return no();
   const m = (await db().query<{ url: string; var_widths: number[] | null; uploaded_by: string | null; owner_kind: string; owner_id: string; biz: string | null; city: string | null; hnum: string | null;
-    tk: string | null; tkuser: string | null; tkbiz: string | null; tkcity: string | null }>(
+    tk: string | null; tkcerrado: boolean | null; tkuser: string | null; tkbiz: string | null; tkcity: string | null }>(
     `select m.url, m.var_widths, m.uploaded_by::text, m.owner_kind, m.owner_id, h.business_id as biz, h.city_id as city, h.number as hnum,
-            sc.number as tk, sc.user_id::text as tkuser, sc.business_id as tkbiz, sc.city_id as tkcity
+            sc.number as tk, sc.status in ('resolved', 'merged') as tkcerrado, sc.user_id::text as tkuser, sc.business_id as tkbiz, sc.city_id as tkcity
        from media m left join help_requests h on m.owner_kind = 'help' and h.id = entero_o_nulo(m.owner_id)
        left join support_cases sc on m.owner_kind = 'support' and sc.id = entero_o_nulo(m.owner_id)
       where m.id = $1 and m.private and m.status = 'visible' and m.purged_at is null and m.url like 'privado/a/%'`, [id])).rows[0];
@@ -37,7 +38,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!ok && me && m.tkbiz) ok = (await db().query(`select 1 from business_members where business_id = $1 and user_id = $2 and status = 'active' and (kind = 'owner' or 'all' = any(panel_access))`, [m.tkbiz, me.id])).rowCount === 1;
     if (!ok) {
       const s = await staff();
-      if (s && s.puede("sop", "ver") && (!s.cities.length || (m.tkcity && s.cities.includes(m.tkcity)))) {
+      // S-73 · La de un caso ya resuelto, solo con el motivo vigente de esta persona (soporte.releer).
+      if (s && s.puede("sop", "ver") && (!s.cities.length || (m.tkcity && s.cities.includes(m.tkcity))) && (!m.tkcerrado || (await motivoVigente(s.id, m.tk)))) {
         ver = () => tx((c) => auditar(c, { actor: s.id, action: "soporte.foto.ver", targetKind: "support_case", targetId: m.tk, city: m.tkcity ?? undefined }));
         ok = true;
       }

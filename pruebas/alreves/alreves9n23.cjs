@@ -37,6 +37,13 @@ const casos = [
   ['apps/web/lib/mensajes.ts', '  if (soloLectura()) {\n    const k = ', '  if (!t.id) {\n    const k = ', 'sin leer el texto'],
   ['apps/web/lib/compa/respuesta-auto.ts', 'const conTexto = puede && !(await import("../vista-equipo")).soloLectura();', 'const conTexto = puede;', 'lo que contestó El Compa no sale'],
   [P, 'hoy: ruta.sec === "hoy" && vMsg ?', 'zz: await qAcceso({ negocio: d.id }, `select last_text from chat_threads where business_id = $1`, [d.id]), hoy: ruta.sec === "hoy" && vMsg ?', 'por su cuenta'],
+  // 23 dic (S-73) · lo que escribió una persona en una operación o una ayuda
+  [P, ' ped={ve(ped)}', ' ped={ped}', 'pasa por sinTextoDePersonas'],
+  ['apps/web/lib/vista-equipo.ts', '"motivo", ', '', '«motivo» es lo que escribió una persona'],
+  ['apps/web/lib/ayuda.ts', 'limit 10`, [negocio])).rows.map(paraQuienMira)', 'limit 10`, [negocio])).rows', 'la ayuda con un pedido sale sin'],
+  ['apps/web/lib/ayuda-cita.ts', 'if (soloLectura()) Object.assign(r, { body: null,', 'if (soloLectura()) Object.assign(r, { zz: null,', 'la ayuda con una cita sale sin'],
+  ['apps/web/lib/pedidos.ts', 'nota: soloVer ? null : l.instructions', 'nota: l.instructions', 'la nota de cada plato'],
+  ['apps/web/lib/citas-panel.ts', 'case when not $3::boolean then o.customer_note end as nota', 'o.customer_note as nota', 'la nota de una cita'],
   // (5) la pantalla y el 360°
   [PN, 'off: soloVer || !(e.F.dirty', 'off: !(e.F.dirty'],
   [PN, '<AvisoSoloLectura es={es} negocio={d.name} />', 'null'],

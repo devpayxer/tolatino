@@ -6,6 +6,7 @@
 //   (4) el texto de una conversación se lee con un caso abierto de ESA conversación y su rastro queda ANTES en la auditoría (Colas, Apelaciones, Soporte, El Compa).
 //   (5) las citas y los seguros no dicen nada de salud («$no», y ninguna operación enseña su negocio);
 //   (6) el registro de Notificaciones no lee el texto; ninguna lista del equipo cae en el teléfono entero (lib/nombre-equipo.ts);
+//       ninguna lista selecciona el teléfono crudo ni busca por un pedazo; ninguna fila de Soporte trae texto; un caso resuelto se vuelve a leer con motivo;
 //   (7) una ayuda deja su rastro al abrirse, y resuelta enseña el resumen hasta que se reabre con motivo.
 // Al revés: pruebas/alreves/alrevesVerComo.cjs. De punta a punta: pruebas/e2e/ver-como-tapado.cjs. El panel del negocio: panelEquipoSoloLectura.
 const G = "verComoTapado";
@@ -69,11 +70,34 @@ export function verComoTapado({ existsSync, readFileSync, falla, sinComent, arch
   const lee = [...n.matchAll(/`select ((?:(?!`)[\s\S])*?) from (?:notifications|email_outbox)\b/g)].map((m) => m[1]).join(" ; ");
   if (!lee || /\b(?:n|e)\.(?:title|body|subject|html|data|vars)\b|\b(?:html|subject)\b/.test(lee)) falla(G, N, 0, "el registro de Notificaciones no lee el texto de los avisos ni de los correos: solo el tipo, la hora y si salió");
   if (!existsSync(NM) || !readFileSync(NM, "utf8").includes("'•••• ' || right(${u}.phone, 2))")) falla(G, NM, 0, "sin nombre, el teléfono sale tapado (los últimos 2)");
-  // Pendiente dicho en el reporte de S-73: acciones-colas.ts lo tiene otra sesión.
-  for (const f of archivos.filter((x) => /^apps\/web\/(app\/admin|lib\/admin)[^]*\.tsx?$/.test(x) && x !== `${W}app/admin/acciones-colas.ts` && existsSync(x)))
+  for (const f of archivos.filter((x) => /^apps\/web\/(app\/admin|lib\/admin)[^]*\.tsx?$/.test(x) && existsSync(x)))
     if (/first_name[^`]{0,120}''\)\), ''\), (?:\w+\.)?phone\)/.test(u(sinComent(f)))) falla(G, f, 0, "«nombre o teléfono» en una lista del equipo va por nombreOTel (lib/nombre-equipo.ts), con el teléfono tapado");
+  // Ninguna lista del equipo selecciona el teléfono crudo de una persona (telTapado), ni lo busca por un pedazo (telCompleto). La ficha de UNA persona o de un caso sí lo tiene.
+  const LISTAS = { [`${W}lib/admin-usuarios.ts`]: ["listaUsuarios", 1, 1], [`${W}lib/admin-buscar.ts`]: ["buscarTodo", 1, 1], [`${W}lib/admin-tx.ts`]: [null, 0, 1], [`${W}lib/admin-negocios.ts`]: [null, 1, 0], [`${W}app/admin/sistema/page.tsx`]: [null, 1, 0] };
+  for (const [f, [, tapa, busca]] of Object.entries(LISTAS)) {
+    const t = u(sinComent(f));
+    if (tapa && !/\$\{telTapado\("[um]"\)\} as phone/.test(t)) falla(G, f, 0, "la lista del equipo pide el teléfono tapado (telTapado)");
+    if (busca && !/\btelCompleto\((?:f\.)?q\)/.test(t)) falla(G, f, 0, "buscar por teléfono pide el número completo (telCompleto)");
+  }
+  for (const f of archivos.filter((x) => /^apps\/web\/(app\/admin|lib\/admin)[^]*\.tsx?$/.test(x) && existsSync(x))) {
+    const t = u(sinComent(f));
+    if (/\bu\.phone (?:i?like|~)/.test(t)) falla(G, f, 0, "a una persona no se la busca por un pedazo de su teléfono");
+    for (const m of t.matchAll(/`select (?:(?!`)[^])*`/g)) if (/[\s,]u\.phone\b(?!_)(?: as \w+)?\s*,/.test(m[0]) && !/ where [^`]*(?:\b(?:u|q|sc|cl|b|x)\.id = \$\d|= \$1)/.test(m[0])) falla(G, f, 0, "ninguna lista del equipo selecciona el teléfono crudo (telTapado)");
+  }
+  if (!/select distinct u\.id, \$\{NOMBRE\} as nombre, \$\{telTapado\("u"\)\} as phone/.test(u(sinComent(`${W}lib/admin-usuarios.ts`)))) falla(G, `${W}lib/admin-usuarios.ts`, 0, "las cuentas del mismo dispositivo salen con el teléfono tapado");
+  // El texto de Soporte: ninguna lista lo trae; resuelto, el resumen y el hilo con motivo; la auditoría no enseña lo que escribió alguien de fuera del equipo.
+  const so = u(sinComent(S));
+  for (const [f, t] of [[S, corte(so, "listaSoporte") + corte(so, "casosDe")], [C, corte(u(sinComent(C)), "listaColas") || u(sinComent(C))]]) if (/support_messages/.test(t)) falla(G, f, 0, "la fila de Soporte dice tema y número, nunca lo que escribió la persona");
+  orden(S, corte(so, "casoEquipo"), ['const tapado = ["resolved", "merged"].includes(c.status) && !(await (await import("./rastro-lectura")).motivoVigente(s.id, c.num));', "not $2::boolean or m.id = (select x.id from support_messages x where x.case_id = $1 and x.sender = 'staff' and not x.internal", "[c.id, tapado]"], "un caso resuelto enseña el resumen; su hilo, con el motivo vigente de quien mira");
+  if (!/if \(m\.length < 10\) return no\(.*await abrirAjeno\(c, s, numero\).*"soporte\.releer"/.test(corte(so, "releer")) || !r.includes("action = 'soporte.releer' and actor_kind = 'staff' and actor_id = $1 and reason is not null") || !r.includes("at > now() - interval '10 minutes' and action = 'soporte.releer'")) falla(G, S, 0, "volver a leer un caso resuelto pide un motivo, queda en la auditoría y vale 10 minutos para quien lo dio");
+  const FO = `${W}app/api/ayuda/foto/[id]/route.ts`;
+  if (!u(sinComent(FO)).includes("(!m.tkcerrado || (await motivoVigente(s.id, m.tk)))")) falla(G, FO, 0, "la foto de un caso resuelto pide el mismo motivo");
+  const AT = `${W}lib/auditoria-texto.ts`, at = u(sinComent(AT));
+  if (!at.includes('if (quien === "staff" || quien === "system") return x;') || !at.includes("before: quita(x.before), after: quita(x.after), reason: null }") || !["texto", "motivo", "nota", "frase"].every((k) => at.includes(`"${k}"`))) falla(G, AT, 0, "la auditoría no enseña lo que escribió alguien de fuera del equipo");
+  for (const f of [`${W}app/admin/sistema/Auditoria.tsx`, `${W}app/admin/acciones-analitica.ts`]) if (!/sinLoEscrito\(x0?\.actor_kind, x0?\)/.test(u(sinComent(f)))) falla(G, f, 0, "los renglones de la auditoría pasan por sinLoEscrito");
   // (7) la ayuda
   const cc = u(sinComent(C));
   orden(C, cc, ['.rastroLectura(s.id, { kind: "help_request"', "case when not ${AYUDA_TAPADA} then h.body end as body", "case when not ${AYUDA_TAPADA} then h.reply end as reply", "case when ${AYUDA_TAPADA} then '{}'::text[] else ${FOTOS_AHORA_SQL} end as fotos", "case when not ${AYUDA_TAPADA} then ${ANTES_SQL} end as antes"], "una ayuda deja su rastro al abrirse, y resuelta no enseña su texto ni sus fotos");
+  if (!cc.includes("case when o.details->>'rubro' = 'salud' or exists (select 1 from businesses b where b.id = h.business_id and b.category_id = 'NEG-SALUD') then null else")) falla(G, C, 0, "la ficha de una ayuda de Salud no dice el servicio de la cita");
   if (!cc.includes("const AYUDA_TAPADA = `(h.status = 'resolved' and not exists (select 1 from break_glass g where g.staff_id = $2 and g.target_kind = 'help_request' and g.target_id = h.id::text and g.expires_at > now()))`;")) falla(G, C, 0, "una ayuda resuelta se reabre solo con el motivo vigente de quien mira");
 }
