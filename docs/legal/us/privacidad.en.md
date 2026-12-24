@@ -6,7 +6,7 @@ What data To'Latino keeps, why, who it is shared with, how long it is kept and w
 
 ## What changed
 - First version: it comes from the data inventory and the map of what is exported and deleted.
-- Corrected: doubtful photos go downsized to Anthropic; Cloudflare and Stripe are named. Own covers (23 Nov): Pexels no longer receives data. Point saved with an address, photo in a message and denied permissions (23 Dec).
+- Corrected: photos to Anthropic; Cloudflare, Stripe and Pexels; point saved with an address, photo in a message, denied permissions (23 Dec).
 - Added: DoorDash and hidden-number calls (Dec); text messages, location of an online driver, Vultr and menu photos (23 Dec).
 
 ## What we do not do

@@ -6,7 +6,7 @@ Qué datos guarda To'Latino, para qué, con quién se comparten, cuánto tiempo 
 
 ## Lo que cambió
 - Primera versión: sale del inventario de datos y del mapa de lo que se exporta y se borra.
-- Corregido: fotos dudosas reducidas a Anthropic; se nombran Cloudflare y Stripe. Portadas propias (23 nov): Pexels ya no recibe datos. Punto de una dirección, foto de un mensaje y permisos negados (23 dic).
+- Corregido: fotos a Anthropic; Cloudflare, Stripe y Pexels; punto de una dirección, foto de un mensaje y permisos negados (23 dic).
 - Añadido: DoorDash y llamadas con número oculto (dic); mensajes de texto, ubicación del repartidor conectado, Vultr y fotos de la carta (23 dic).
 
 ## Lo que no hacemos
