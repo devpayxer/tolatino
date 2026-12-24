@@ -70,12 +70,12 @@ export async function vencer(f: { negocio?: string; userId?: string; numero?: st
   // Lo retenido en la tarjeta se suelta completo; si Stripe ya lo había cobrado, se devuelve solo. Lo que no salió a la primera lo termina el barrido (barrerDeudas).
   // Siempre se le dice a la persona que venció y lo que pasó con su dinero, también si pagaba en efectivo. Un encargo lleva su propio aviso, con la fecha. El que venció
   // esperando que ella aprobara un cambio (C-6) no: ahí no faltó la respuesta del negocio.
-  for (const { id, num, enc, aj } of vencidos) {
+  for (const { id, num, enc, aj } of vencidos) try {
     if (enc) { await (aj ? (await import("./encargos")).devolverEncargo(id, null) : (await import("./encargos-ciclo")).avisarEncargoVencido(id)); continue; }
     const L = await saldar(llaveSalida(num));
     if (!aj) await (await import("./avisos")).avisarPedido(num, "ord_exp"); // cierra la deuda como dicha cuando el aviso quedó
     else if (await avisarSuDinero(llaveSalida(num), L)) await dicho(llaveSalida(num));
-  }
+  } catch (e) { console.error(`[vencer] ${num}: ${String((e as Error)?.message ?? e).slice(0, 160)}`); } // uno que falla no deja a los demás sin su aviso; su dinero lo termina el barrido
 }
 
 /* ── Lo que ve el panel ── */
