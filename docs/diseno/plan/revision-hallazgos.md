@@ -1375,7 +1375,7 @@ Repetido en dos citas (TK-90001 en teléfono, TK-90002 en computadora) y en un p
 
 ## Repetido sobre los arreglos de Auto y Hogar, `9440bf3a6` (24 dic, copia local limpia)
 
-Reservas hechas en la app; estimados, llegadas y cierres, desde el panel en teléfono ES. En dos citas y en la espera se adelantó la hora en la base.
+Reservas hechas en la app; estimados, llegadas y cierres, desde el panel en teléfono ES. La hora de las citas se adelantó en la base; los 15 minutos de espera de «No había nadie» fueron reales.
 
 - **AUT-3, arreglado:** con la cita abierta, el estimado llega con lo necesario marcado y el botón dice «Aprobar». Las versiones 2 y 3 llegaron sin recargar, avisan del cambio y la 3 se aprobó (C-4839, computadora EN).
 - **AUT-33, arreglado:** con $20 de depósito dice «Your $20 deposit is already paid: it comes off what you approve». Al no querer el arreglo de un diagnóstico de $60, se retienen los $40 que faltan (C-4841).
