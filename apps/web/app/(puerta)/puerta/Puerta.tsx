@@ -190,10 +190,10 @@ export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, i
     B.push({ type: "search", val: nq, ph: E2("Nombre o código de 4 números", "Name or 4-digit code"), onChange: (v: string) => setNq(v), onClear: () => setNq("") });
     const L = nFilas ?? noche ?? [];
     B.push(L.length ? { type: "rows", items: L.map((x): Fila => {
-      const quedan = x.pax - x.entraron;
-      return { key: x.numero, icon: x.k === "lista" ? "users" : "drink", t: x.nombre, s: `${bi(x.svc)} · ${x.pax} ${E2("personas", "people")} · ${E2("llega", "arrives")} ${x.llega}`, compact: true, chev: false,
+      const quedan = x.pax - x.entraron, off = !!x.desde; // S-70 · antes de su momento, apagado y con la hora
+      return { key: x.numero, icon: x.k === "lista" ? "users" : "drink", t: x.nombre, s: `${bi(x.svc)} · ${x.pax} ${E2("personas", "people")} · ${E2("llega", "arrives")} ${x.llega}${off ? ` · ${E2("se marca desde las", "can be marked from")} ${x.desde}` : ""}`, compact: true, chev: false,
         tag: E2(`ENTRARON ${x.entraron} DE ${x.pax}`, `${x.entraron} OF ${x.pax} IN`), tone: quedan <= 0 ? "signal" : "neutral",
-        acts: quedan > 0 ? [{ l: E2("Entró 1", "1 in"), v: "primary", icon: "check", onClick: () => noch(x.numero, 1) }, ...(quedan > 1 ? [{ l: E2(`Entraron ${quedan}`, `${quedan} in`), v: "secondary", onClick: () => noch(x.numero, quedan) }] : [])] : undefined };
+        acts: quedan > 0 ? [{ l: E2("Entró 1", "1 in"), v: "primary", icon: "check", off, onClick: () => noch(x.numero, 1) }, ...(quedan > 1 ? [{ l: E2(`Entraron ${quedan}`, `${quedan} in`), v: "secondary", off, onClick: () => noch(x.numero, quedan) }] : [])] : undefined };
     }) } : { type: "empty", icon: "users", t: E2("Nadie en la lista de esta noche", "Nobody on tonight’s list"), s: E2("Las listas y mesas de Noche de esta noche salen aquí.", "Tonight’s Night lists and tables show here.") });
   } else if (t === "aforo" && aforo) {
     // 28 · Aforo (en Más): adentro, entraron, salieron, entradas por hora, por puerta y por tipo; el aviso ámbar al 90 % y el rojo al llegar.

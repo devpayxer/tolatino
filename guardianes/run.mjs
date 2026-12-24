@@ -25126,6 +25126,11 @@ const guardianes = {
     if (!/desdeCuandoSeCierra = \(que: "nollegaron" \| "noid", llega: number, guarda: number\) => \(que === "noid" \? llega : llega \+ guarda\);/.test(t)) falla(G, F, 0, "cambió desde cuándo se cierra una mesa: la hora de llegada, y más lo que se guarda la mesa si no llegaron");
     if (entro < 0 || entro > cierre || !/yaEntro = \(o: Pick<Op, "det">\) => o\.det\.llego === true \|\| Number\(o\.det\.in_n \?\? 0\) > 0;/.test(t)) falla(G, F, 0, "se puede cerrar como «no llegó» una mesa que ya entró");
     if (!/if \(!lista && k === 0 && yaEntro\(o\)\) return YA_ENTRO;/.test(f)) falla(G, F, 0, "la entrada de una mesa se puede borrar para cerrarla después");
+    if (!/if \(!VIVAS\.includes\(o\.status\)\) return ya;\n      if \(yaEntro\(o\)\) return no\(/.test(t)) falla(G, F, 0, "el cliente cancela una mesa que ya entró: el depósito va a su cuenta");
+    // S-70 · Encima, la hora del lugar (yaEsHora) antes de cerrar; y una llegada que se deshizo no se cierra como «no llegaron», ni con el botón ni con «Entraron 0».
+    const falto = f.search(/\n    const h = await yaEsHora\(c, \{ op: o\.id, paso: que, que: "falto", [^\n]*\n    if \(!h\.vale\) return /), desh = f.indexOf("\n    if (o.det.deshecho) return DESHECHA;");
+    if (falto < 0 || falto > cierre) falla(G, F, 0, "la mesa se cierra en la puerta sin mirar la hora del lugar (yaEsHora)");
+    if (desh < 0 || desh > cierre || !/if \(!lista && k === 0 && o\.det\.deshecho\) return DESHECHA;/.test(f) || !/- '\{in_n,in_at,in_by,llego\}'::text\[\]\) \|\| \$2::jsonb[^\n]*JSON\.stringify\(\{ deshecho: /.test(t)) falla(G, F, 0, "una llegada deshecha se puede cerrar después como «no llegaron»");
     if (!/avisarCliente\(numero, que === "noid" \? "noche_noid" : "noche_nollego", \{ dinero: await depositoAlCerrar\(o\) \}\)/.test(f) || !/^  if \(r\.ok && despues\) await /m.test(f)) falla(G, F, 0, "se cierra la mesa sin avisar al cliente con lo que pasó con su depósito");
     // Nadie más cierra así una reserva de noche.
     for (const x of codigo) {

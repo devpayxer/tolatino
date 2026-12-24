@@ -7,7 +7,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import type { PoolClient } from "pg";
 import { guardarNoche, guardarPrograma, herramientaNoche, quitarPrograma, recalcularFiltrosNoche, repetirSemana } from "@/lib/noche";
-import { aclararNoche, avisarCoverSube, cancelarNocheNegocio, marcarNoche, responderMesa, type CobroMesa, type MarcaMesa, type PasoMesa } from "@/lib/noche-reservas";
+import { aclararNoche, avisarCoverSube, cancelarNocheNegocio, deshacerEntrada, marcarNoche, proponerEntrada, responderMesa, type CobroMesa, type MarcaMesa, type PasoMesa } from "@/lib/noche-reservas";
 import type { NocheIn, ProgramaIn } from "@/lib/noche-comun";
 import { accesoPanel } from "@/lib/panel";
 import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
@@ -90,6 +90,15 @@ export async function nocheMarcar(id: string, numero: string, que: MarcaMesa | "
   const a = await entrar(id); if (!a) return SIN_ACCESO;
   if (!["llegaron", "nollegaron", "noid", "entraron"].includes(que)) return no("Ese paso no existe.", "That step does not exist.");
   return r2(await marcarNoche(a.negocio.id, String(numero ?? ""), que, a.yo.id, n == null ? undefined : Number(n)));
+}
+/* S-70 · Marcar la entrada antes de su momento se le pregunta al cliente; lo marcado se deshace mientras la noche sigue abierta. */
+export async function nocheAdelantar(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  return r2(await proponerEntrada(a.negocio.id, String(numero ?? ""), a.yo.id));
+}
+export async function nocheDeshacer(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  return r2(await deshacerEntrada(a.negocio.id, String(numero ?? ""), a.yo.id));
 }
 export async function nocheCancelarNeg(id: string, numero: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
