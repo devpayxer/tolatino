@@ -519,7 +519,7 @@ export type CitaVista = {
   // que no salió: cobros › devolucionesDe). La pantalla nunca dice «Te devolvemos» sin mirar.
   cobro: number; devuelto: number; devolucion: { camino: number; fallida: number };
   // 22 dic (salidas) · Qué pasa si cancela AHORA (se lee antes de tocar), «No llegó» a domicilio, si se cerró sin marcar y la visita del plan que repone a esta.
-  cancelar: Salida; noLlego: { puede: boolean; desde: string } | null; sinMarcar: boolean; solaH: number | null; repuesta: string | null; repuestaDia: string | null; repone: string | null; planCuenta: boolean;
+  cancelar: Salida; noLlego: { puede: boolean; desde: string } | null; sinMarcar: boolean; solaH: number | null; repuesta: string | null; repuestaDia: string | null; repone: string | null; planCuenta: boolean; planQuitada: "vuelve" | "no" | null;
   svcId: string | null; optIdx: string; addIds: string[]; mid: string | null; late: number | null; perdio: boolean; cxRazon: string | null; mins: number;
   alt: { ymd: string; i: number; m: number; hasta: Limite | null } | null; chg: { ymd: string; i: number; m: number } | null; resena: boolean; cxh: number; tol: number;
   ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean;
@@ -589,7 +589,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
   const S = { status: r.status, detail: r.paso, det: r.det, mins_to: r.mins, cxh: r.cxh, fin: r.fin, nl_min: r.nl_min, nl_h: r.nl_h, dep: r.dep, pay: r.pago, amount: r.cobro, refunded: r.devuelto };
   return {
     cancelar: alCancelar(S), noLlego: noLlegoVista(S), sinMarcar: r.status === "expired" && r.paso === "sinmarcar", solaH: r.status === "confirmed" && r.paso === "ready" && aDom(r.det as Record<string, unknown>) ? r.sola_h : null, repuesta: (r.det as { repuesta?: string }).repuesta ?? null, repuestaDia: r.rep_dia,
-    repone: (r.det as { repone?: string }).repone ?? null, planCuenta: (r.det as { cuenta?: boolean }).cuenta === true,
+    repone: (r.det as { repone?: string }).repone ?? null, planCuenta: (r.det as { cuenta?: boolean }).cuenta === true, planQuitada: !(r.det as { repuestaQuitada?: string }).repuestaQuitada ? null : (r.det as { repuestaVuelve?: boolean }).repuestaVuelve ? "vuelve" : "no",
     numero: r.numero, st: ST[r.status] ?? "pend", // 24 dic · Si van a la casa del cliente, la dirección del negocio no sale: ni la ve ni la necesita.
     negocio: { id: r.biz, nombre: r.nombre, direccion: aDom(r.det) ? null : r.direccion, alConfirmar: !aDom(r.det) && r.alConfirmar, telefono: r.telefono, foto: r.foto }, model: r.model,
     con: r.con ? { nombre: r.con, corto: r.con.split(" ")[0] ?? r.con, silla: r.silla, foto: r.cfoto } : null, silla: barberia ? { es: "Silla", en: "Chair" } : { es: "Estación", en: "Station" },

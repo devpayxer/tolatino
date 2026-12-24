@@ -196,11 +196,34 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       ok(pide.ok && r.ok && !!o.d.repuesta && (await v1(`select status from help_requests where id = $1::bigint`, [h.id])).status === 'resolved', 'nace la visita y el caso queda resuelto', { pide, r, d: o.d });
       ok(aud.length === 1 && aud[0].action === 'soporte.reponer' && avisados.some((z) => z.u === yo && z.tpl === 'plan_repone'), 'queda en la auditoría y la persona recibe la fecha', { aud, a: avisados.map((z) => z.tpl) });
       const r2 = await ACO.reponerSop(caso, 'Otra vez.'); ok(!r2.ok, 'una sola vez', r2); }
+    console.log('16 · El banco dice que no, y después sí');
+    { const p = await plan({ next_visit_on: hoy, next_charge_on: hoy }), a = await visita(p); await nadie(a); const r1 = (await det(a)).d.repuesta, dia1 = (await det(r1)).ymd, v = [P.cobrarFuera, P.cobrarDirecto];
+      P.cobrarFuera = P.cobrarDirecto = async () => ({ ok: false, codigo: 'rechazada', mensaje: { es: 'no', en: 'no' } });
+      for (let i = 0; i < 3; i++) { await p.vueltas(1); await q(`update plan_subscriptions s set retry_on = null from operations o where o.id = s.operation_id and o.number = $1`, [p.num]); }
+      [P.cobrarFuera, P.cobrarDirecto] = v; const o1 = await det(a), V = await AY.ayudaDeCita(yo, a), pv = await PL.planVista(yo, p.num);
+      ok((await p.sub()).st === 'paused' && (await det(r1)).st === 'cancelled' && !o1.d.repuesta && o1.d.repuestaQuitada === r1 && V.plan?.repuesta === false, 'la pausa quita la repuesta y la original deja de prometerla', { d: o1.d, V: V.plan });
+      ok(pv.visitas === 0, 'y no cuenta como una visita hecha', pv.visitas);
+      const PM2 = await tarjeta(yo); avisados.length = 0; const t = await PL.planCliente(yo, p.num, 'tarjeta', PM2); await p.vueltas(2);
+      const o2 = await det(a), r2 = o2.d.repuesta && await det(o2.d.repuesta), k = await v1(`select count(*)::int as n from operations where details->>'plan' = $1 and details->>'repone' = $2 and status = 'confirmed'`, [p.num, a]);
+      ok(t.ok && (await p.pagos()) === 1 && k.n === 1 && r2?.st === 'confirmed' && r2.ymd === dia1 && !o2.d.repuestaQuitada, 'con la tarjeta nueva: un cobro y la visita vuelve, una sola', { t, pagos: await p.pagos(), k, r2, d: o2.d });
+      ok(o2.d.repuestaPor === 'nadie' && avisados.filter((z) => z.u === yo && z.tpl === 'plan_repone').length === 1, 'sigue siendo la gratis del mes y la persona recibe la fecha una vez', avisados.map((z) => z.tpl)); }
+    { const p = await plan({ next_visit_on: hoy, next_charge_on: hoy }), a = await visita(p); await q(`update plan_subscriptions s set next_charge_on = $2::date from operations o where o.id = s.operation_id and o.number = $1`, [p.num, mas(3)]); await nadie(a); await PL.planCliente(yo, p.num, 'saltar'); const s0 = await det(a);
+      await cobrado(p, hoy); await p.vueltas(2); // un cobro de ese mes que llega después: ni así vuelve la que quitó la persona
+      const o = await det(a); ok(!!s0.d.repuestaQuitada && !o.d.repuesta && o.d.repuestaVuelve === false, 'la que quitó la persona al saltar no vuelve', { s0: s0.d, d: o.d }); }
+    console.log('17 · El mes de la gratis es el de la original');
+    { const p = await plan({ ...lejos, charges_ok: 1 }), a = await visita(p); await N.cancelarCitaNegocio(b, await visita(p, `now() + interval '2 days'`), 'Camioneta rota', DU, true); await nadie(a); const ra = (await det(a)).d.repuesta;
+      // La de este mes que reponía a una del mes pasado ya gastó la del mes pasado, no la de este.
+      await q(`update operations set details = details || jsonb_build_object('reponeDe', $2::text, 'repone', 'C-1') where number = $1`, [a, mas(-40)]); const c = await visita(p); await nadie(c);
+      ok(!!ra && !!(await det(c)).d.repuesta && !(await det(c)).d.cuenta, 'la propia de este mes se repone', (await det(c)).d); }
     console.log('15 · Se cancela con el negocio ido');
+    const deAntes = await plan({ ...lejos, charges_ok: 2 }); await cobrado(deAntes, hoy); await q(`update payments set seq = 2 where operation_id = (select id from operations where number = $1)`, [deAntes.num]); await cobrado(deAntes, mas(-35)); const vAntes = await visita(deAntes); await nadie(vAntes); const rAntes = (await det(vAntes)).d.repuesta;
+    await q(`update operations set details = details || jsonb_build_object('reponeDe', $2::text) where number = $1`, [rAntes, mas(-34)]); await q(`update operations set scheduled_at = scheduled_at - interval '34 days' where number = $1`, [vAntes]);
     { const p = await plan({ ...lejos, charges_ok: 1 }); await cobrado(p, hoy); const a = await visita(p); await nadie(a); const rp = (await det(a)).d.repuesta;
       await q(`update businesses set status = 'closed' where id = $1`, [b]); const ido = (await v1(`select negocio_se_fue($1) as x`, [b])).x, r = await PL.planCliente(yo, p.num, 'cancelar');
       const dv = (await v1(`select coalesce(sum(rf.amount_cents), 0)::int as n from refunds rf join payments y on y.id = rf.payment_id join operations o on o.id = y.operation_id where o.number = $1`, [p.num])).n;
-      ok(ido && r.ok && dv === 14900 && (await det(rp)).st === 'cancelled', '«no había nadie» repuesto y nunca dado: vuelve el mes entero y la nueva se quita', { ido, r, dv, st: (await det(rp)).st }); }
+      ok(ido && r.ok && dv === 14900 && (await det(rp)).st === 'cancelled', '«no había nadie» repuesto y nunca dado: vuelve el mes entero y la nueva se quita', { ido, r, dv, st: (await det(rp)).st });
+      const r2 = await PL.planCliente(yo, deAntes.num, 'cancelar'), d2 = (await v1(`select coalesce(sum(rf.amount_cents), 0)::int as n from refunds rf join payments y on y.id = rf.payment_id join operations o on o.id = y.operation_id where o.number = $1`, [deAntes.num])).n;
+      ok(r2.ok && d2 === 14900 && (await alertas((await det(rAntes)).id)) === 1, 'la que reponía a una de un mes anterior: vuelve el último mes y el equipo tiene la alerta de la otra', { r2, d2, a: await alertas((await det(rAntes)).id) }); }
   } catch (e) { fallas++; console.log(`  ✗ se cayó: ${e.stack}`); } finally { await C.query('rollback').catch(() => {}); await C.end(); }
   console.log(`\n${fallas ? '✗' : '✓'} ${checks - fallas}/${checks}`); process.exit(fallas ? 1 : 0);
 })();

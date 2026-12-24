@@ -2,7 +2,7 @@
 //   (1) una sola función (planes › reponerVisita), con el plan tomado, y dos llamadas = una reposición;  (2) «No había nadie»: la primera del mes se repone, la siguiente cuenta como hecha;
 //   (3) la llaman quien marca «No había nadie», quien dice «No llegó» y el negocio al cancelar, dentro de su transacción;  (4) si no se puede, alerta al equipo de dinero;
 //   (5) la persona se entera con la fecha, y la que repone le deja cambiar la hora;  (6) la cita del plan nunca dice «No se cobró nada» y ofrece «Sí estaba»; la ayuda se abre sin depósito;
-//   (7) se dice antes de contratar y en el plan;  (8) cancelar, saltar o pausar no quita la que repone a una visita ya cobrada, y sí la de un mes sin cobrar;  (9) la que repone cuenta en el
+//   (7) se dice antes de contratar y en el plan;  (8) cancelar, saltar o pausar no quita la que repone a una visita ya cobrada, y sí la de un mes sin cobrar;  (12) la que quitó una pausa vuelve si el mes se cobra;  (9) la que repone cuenta en el
 //   mes de la original;  (10) quien quita visitas de un plan toma primero el candado de las citas;  (11) «No llegó», la respuesta del negocio y el equipo desde Colas avisan con la fecha.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesPlanRepone.cjs. Lo que pasa de verdad: pruebas/e2e/plan-visita-repuesta.cjs.
 const G = "visitaDePlanSeRepone";
@@ -16,7 +16,7 @@ export function visitaDePlanSeRepone({ existsSync, falla, sinComent }) {
   // (1)
   if (!re.includes("for update of s`") || !re.includes("for update of o`") || re.indexOf("if (v.repuesta) return") < 0 || re.indexOf("if (v.repuesta) return") > re.indexOf("await crearVisita(")) falla(G, P, 0, "reponerVisita puede dejar dos reposiciones de la misma visita");
   // (2)
-  if (!/v\.por === "nadie" \|\| !!\(await c\.query\(/.test(re) || !re.includes("o.details->>'repuestaPor' = 'nadie'") || !re.includes("date_trunc('month', o.scheduled_at at time zone $3) = date_trunc('month', $4::date::timestamp)") || !re.includes(`'{"cuenta": true}'`)) falla(G, P, 0, "«No había nadie» no cuenta una reposición por mes del plan");
+  if (!/v\.por === "nadie" \|\| !!\(await c\.query\(/.test(re) || !re.includes("o.details->>'repuestaPor' = 'nadie'") || !re.includes("date_trunc('month', ${DIA_PLAN(\"o\", \"$3\")}::timestamp) = date_trunc('month', $4::date::timestamp)") || !re.includes("[plan, opId, s.tz, v.de ?? v.ymd]") || !re.includes(`'{"cuenta": true}'`)) falla(G, P, 0, "«No había nadie» no cuenta una reposición por mes del plan");
   // (3)
   if (!t[F].includes('P.reponerVisita(c, o.id, "nadie")') || !t[F].includes('reponerVisita(c, o.id, "nollego")') || !t[N].includes('reponerVisita(c, o.id, "negocio")')) falla(G, F, 0, "un cierre de la visita de un plan no la repone");
   // (4)
@@ -31,13 +31,22 @@ export function visitaDePlanSeRepone({ existsSync, falla, sinComent }) {
   const D = "esa visita se repone una vez al mes sin costo. La siguiente cuenta como hecha.";
   for (const f of [PE, PC]) if (!t[f].includes(D)) falla(G, f, 0, "no se dice antes qué pasa si no hay nadie en casa");
   // (8) repuestasPagadas mira el cobro del mes de la original (declarando quién pide), y la usan los cuatro sitios que quitan visitas.
-  const p = t[P], ip = p.indexOf("async function repuestasPagadas("), rp = ip < 0 ? "" : p.slice(ip, p.indexOf("\n}\n", ip));
-  if (!rp.includes("await ponerAcceso(c,") || !rp.includes("p.status in ('captured', 'partially_refunded')") || !rp.includes("v.de >= m.desde && v.de < mesSiguiente(m.desde, m.day)") || (p.match(/await repuestasPagadas\(c, /g) ?? []).length !== 4 || (p.match(/number <> all\(\$[23]::text\[\]\)/g) ?? []).length !== 4 || !p.includes("await quitarProxima(!!sd);")) falla(G, P, 0, "quitar las visitas de un plan pierde una ya pagada, o deja una que nadie pagó");
+  const p = t[P], trozo = (n) => { const k = p.indexOf(`async function ${n}(`); return k < 0 ? "" : p.slice(k, p.indexOf("\n}\n", k)); }, rp = trozo("mesPagado");
+  if (!rp.includes("await ponerAcceso(c,") || !rp.includes("p.status in ('captured', 'partially_refunded')") || !rp.includes("dia >= m.desde && dia < mesSiguiente(m.desde, m.day)") || !trozo("repuestasPagadas").includes("pagado(v.de)") || (p.match(/await repuestasPagadas\(c, /g) ?? []).length !== 5 || (p.match(/number <> all\(\$[23]::text\[\]\)/g) ?? []).length !== 4 || !p.includes("await quitarProxima(!!sd);")) falla(G, P, 0, "quitar las visitas de un plan pierde una ya pagada, o deja una que nadie pagó");
   // (9)
-  if (!/const DIA_PLAN = [^;]*reponeDe'\)::date/.test(p) || (p.match(/\$\{DIA_PLAN\(/g) ?? []).length !== 4 || !re.includes("de: v.de ?? v.ymd")) falla(G, P, 0, "la visita que repone cuenta en el mes en que cae y no en el de la original");
+  if (!/const DIA_PLAN = [^;]*reponeDe'\)::date/.test(p) || (p.match(/\$\{DIA_PLAN\(/g) ?? []).length !== 6 || !re.includes("de: v.de ?? v.ymd")) falla(G, P, 0, "la visita que repone cuenta en el mes en que cae y no en el de la original");
   // (10)
   for (const fn of ["falloPlan", "esperaCuenta", "planFrenado"]) { const k = p.indexOf(`async function ${fn}(`), cu = p.slice(k, p.indexOf("\n}\n", k)); if (k < 0 || !/await candadoCitas\(c, \w+(?:\.id)?\)/.test(cu)) falla(G, P, 0, `${fn} toma el plan antes que las citas: puede trabarse con quien cancela una visita`); }
+  for (const [f, fn, x] of [[A, "responderAyudaCita", sinComent(A)], [AC, "reponerSop", sinComent(AC)]]) { const k = x.indexOf(`async function ${fn}(`), cu = x.slice(k, x.indexOf("\n}\n", k)), ca = cu.indexOf("pg_advisory_xact_lock(hashtext('cita:'"), re2 = cu.indexOf("reponerVisita("); if (k < 0 || ca < 0 || re2 < 0 || ca > re2) falla(G, f, 0, `${fn} repone una visita sin el candado de las citas`); }
+  // (12) La repuesta que una pausa quitó: la original deja de prometerla, la que se repuso no cuenta como dada, y si el mes se cobra después, vuelve.
+  if ((p.match(/soltarRepuestas\(c, /g) ?? []).length !== 4 || !trozo("unPlan").includes("await volverRepuestas(x);") || !trozo("terminarCobroPlan").includes("if (aplicado) await volverRepuestas({ id: a.ref, numero: p.num })") || !trozo("periodoYaPagado").includes("await volverRepuestas({ id: a.ref, numero })") || !trozo("volverRepuestas").includes("if (pagado(v.de))") || !trozo("volverRepuestas").includes("await candadoCitas(c, x.id);")) falla(G, P, 0, "se cobra un mes cuya visita de repuesto se quitó, y la visita no vuelve");
+  if (!p.includes("soltarRepuestas(c, numero, false)") || !p.includes('soltarRepuestas(c, x.numero, s.razon !== "servicio")') || !rp.includes("'offsession_unapplied'")) falla(G, P, 0, "vuelve una visita que la persona quitó, o por un cobro que no se aplicó");
+  if (!trozo("visitasDe").includes("not (details ? 'repuestaPor')") || !trozo("visitaSinDar").includes("not (v.details ? 'repuestaPor')")) falla(G, P, 0, "una visita que se repuso cuenta como dada");
+  if (!/deOtroMes\.length\) for[\s\S]{0,600}"plan_visit_lost"/.test(trozo("planCliente"))) falla(G, P, 0, "con el negocio ido, una visita pagada de otro mes se pierde sin que nadie lo sepa");
   // (11)
   const ac = sinComent(AC);
+  const co = sinComent("apps/web/app/admin/Colas.tsx"), bo = co.indexOf("h.visitaPlan ? [{"), pe = co.indexOf('k.ayuda.k === "order") {');
+  if (bo < 0 || pe < 0 || bo > pe) falla(G, "apps/web/app/admin/Colas.tsx", 0, "el equipo no ve el botón de poner otra visita en la ficha de una cita");
+  if (!/avisarReposicion\(r\.num, r\.visita, "otro"\)[^\n]*\n[^\n]*\n\s*await avisarDecisionAlNegocio\(/.test(ac)) falla(G, AC, 0, "el equipo pone una visita y el negocio no se entera");
   if (!t[F].includes('avisarReposicion(numero, rep, "otro")') || !t[A].includes('avisarReposicion(numero, repuso, "otro")') || !ac.includes('reponerVisita(c, q.op, "negocio")') || !ac.includes('avisarReposicion(r.num, r.visita, "otro")')) falla(G, F, 0, "una visita repuesta no le llega a la persona con su fecha");
 }

@@ -481,6 +481,8 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   const cobros = await import("./cobros");
   let repuso = null as import("./planes").Reposicion | null;
   const u = await tx(async (c): Promise<{ ids: string[] } | null> => {
+    // El candado de las citas primero: el mismo orden que quien cierra una visita (la cita, la solicitud y el plan).
+    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     await ponerAcceso(c, { negocio });
     // 22 dic (S4) · La cita, con su candado: si cambió de momento desde que se leyó (se cerró, la empezaron, se canceló), no se escribe nada y se vuelve a mirar.
     if (h.etapa !== "fuera" && (await etapaConCandado(c, negocio, h.op)) !== h.etapa) return null;
