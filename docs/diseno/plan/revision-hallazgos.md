@@ -1251,7 +1251,7 @@ Código: `packages/ui/src/ds/menu/MenuItemRow.js:137` tiene el inglés, pero no 
 - **COM-21, 23:** la cuenta al cancelar suma $18.39 justos, con envío, propina y cargos, y la pantalla abre arriba.
 - **COM-24:** una tarjeta rechazada lo dice y ya no queda elegida; sigue guardada en la lista.
 - **COM-16, 17 y «Rechazar»:** COM-16 en pantalla; COM-17 y «Rechazar» con la prueba `pedido-salida-ui` (14 de 14) y sus capturas.
-- Panel en inglés: 12 pantallas sin textos de la app en español.
+- Panel en inglés: diez pantallas, sin textos de la app en español (búsqueda por palabras).
 
 **Faltan:** COM-19 (visto en otra copia) y COM-22 (de Arreglos cortos), que no están en esta.
 
