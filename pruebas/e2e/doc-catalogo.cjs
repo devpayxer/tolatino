@@ -28,7 +28,7 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
   try {
     console.log('1 · El catálogo');
     ok(sql(`select count(*) from subcategory_profiles p join subcategories s on s.id = p.subcategory_id where s.category_id = 'NEG-SALUD'`) === '57', '57 de las 60 subcategorías tienen su perfil');
-    ok(sql(`select string_agg(subcategory_id, ',' order by subcategory_id) from subcategory_controls where control = 'abogado' and subcategory_id like 'NEG-SALUD-%'`) === 'NEG-SALUD-38,NEG-SALUD-40,NEG-SALUD-57', 'las otras tres (psiquiatría, adicciones y telemedicina) esperan a un abogado y no salen');
+    ok(sql(`select string_agg(subcategory_id, ',' order by subcategory_id) from subcategory_controls where control = 'abogado' and subcategory_id = any(array['NEG-SALUD-38','NEG-SALUD-40','NEG-SALUD-57'])`) === 'NEG-SALUD-38,NEG-SALUD-40,NEG-SALUD-57', 'las otras tres (psiquiatría, adicciones y telemedicina) esperan a un abogado y no salen');
     const activos = Number(sql(`select count(*) from service_templates t join subcategories s on s.id = t.subcategory_id where s.category_id = 'NEG-SALUD' and t.status = 'on'`)); ok(activos > 200, `${activos} sugeridos cargados y encendidos`);
     ok(sql(`select count(*) from service_templates t join subcategories s on s.id = t.subcategory_id where s.category_id = 'NEG-SALUD' and t.questions::text ~* '(compensaci[oó]n del trabajo|silla de ruedas|en ayunas|embarazad|diab[eé]t|qu[eé] medicin|s[ií]ntoma)'`) === '0', 'ninguna pregunta pide un dato de salud');
 

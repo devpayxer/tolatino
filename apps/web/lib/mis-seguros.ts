@@ -10,9 +10,9 @@ export type Seguro = { id: string; kind: "medicaid" | "medicare" | "chip" | "pri
 export type OpcionesSeguro = { pub: { key: string; name: Bi; plans: { key: string; name: Bi }[] }[]; priv: { key: string; name: Bi }[] };
 export type SeguroIn = { kind: string; plan?: string | null; num?: string | null; para?: string; st?: string | null };
 
-/* Las aseguradoras son de un estado: en Mis seguros, el de la ciudad de la persona (sin ciudad, PA, donde está todo lo que hay hoy); en la ficha de un consultorio, el del consultorio. */
+/* Las aseguradoras son de un estado: en Mis seguros, el de la ciudad de la persona (sin ciudad, el estado con más seguros cargados); en la ficha de un consultorio, el del consultorio. */
 const estadoDeUsuario = async (userId: string): Promise<string> =>
-  (await db().query<{ st: string }>(`select c.state as st from users u join cities c on c.id = u.home_city_id where u.id = $1`, [userId])).rows[0]?.st ?? "PA";
+  (await db().query<{ st: string }>(`select coalesce((select c.state from users u join cities c on c.id = u.home_city_id where u.id = $1), (select state from insurers where not hidden group by state order by count(*) desc, state limit 1)) as st`, [userId])).rows[0]?.st ?? "";
 
 export async function opcionesSeguro(userId: string, estado?: string | null): Promise<OpcionesSeguro & { st: string }> {
   const st = typeof estado === "string" && /^[A-Z]{2}$/.test(estado) ? estado : await estadoDeUsuario(userId);
@@ -22,12 +22,12 @@ export async function opcionesSeguro(userId: string, estado?: string | null): Pr
 
 export async function misSeguros(userId: string): Promise<Seguro[]> {
   return (await qAcceso<Seguro>({ usuario: userId },
-    `select u.id::text, u.kind, u.insurer, u.plan, case when u.insurer is not null then coalesce(u.state, 'PA') end as st, u.member_last4 as last4, u.for_whom as para, u.is_default as principal,
+    `select u.id::text, u.kind, u.insurer, u.plan, u.state as st, u.member_last4 as last4, u.for_whom as para, u.is_default as principal,
             case when u.kind = 'none' then '{"es":"Sin seguro","en":"No insurance"}'::jsonb
                  when u.kind = 'priv' then coalesce(i.name, jsonb_build_object('es', u.insurer, 'en', u.insurer))
                  else jsonb_build_object('es', (i.name->>'es') || coalesce(' · ' || (select p->'name'->>'es' from jsonb_array_elements(i.plans) p where p->>'key' = u.plan), ''),
                                          'en', (i.name->>'en') || coalesce(' · ' || (select p->'name'->>'en' from jsonb_array_elements(i.plans) p where p->>'key' = u.plan), '')) end as nombre
-       from user_insurances u left join insurers i on i.state = coalesce(u.state, 'PA') and i.key = u.insurer
+       from user_insurances u left join lateral (select name, plans from insurers x where x.key = u.insurer and (x.state = u.state or u.state is null) order by x.state limit 1) i on true
       where u.user_id = $1 and u.removed_at is null order by u.is_default desc, u.created_at desc limit 12`, [userId])).rows;
 }
 
@@ -54,7 +54,7 @@ export async function guardarSeguro(userId: string, x: SeguroIn): Promise<{ ok: 
   return txAcceso({ usuario: userId }, async (c) => {
     const vivos = (await c.query<{ n: number }>(`select count(*)::int as n from user_insurances where user_id = $1 and removed_at is null`, [userId])).rows[0]!.n;
     if (vivos >= 6) return NO("Ya tienes 6 seguros guardados. Quita uno para agregar otro.", "You already have 6 saved. Remove one to add another.");
-    const dup = (await c.query<{ id: string }>(`select id::text from user_insurances where user_id = $1 and removed_at is null and kind = $2 and insurer is not distinct from $3 and plan is not distinct from $4 and for_whom = $5 and member_last4 is not distinct from $6 and (insurer is null or coalesce(state, 'PA') = $7)`,
+    const dup = (await c.query<{ id: string }>(`select id::text from user_insurances where user_id = $1 and removed_at is null and kind = $2 and insurer is not distinct from $3 and plan is not distinct from $4 and for_whom = $5 and member_last4 is not distinct from $6 and (insurer is null or coalesce(state, $7) = $7)`,
       [userId, kind, insurer, plan, para, last4, O.st])).rows[0];
     if (dup) return { ok: true as const, id: dup.id };
     // El primero (o uno nuevo para mí) queda como principal.

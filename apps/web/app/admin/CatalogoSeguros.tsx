@@ -12,7 +12,7 @@ import { useE2 } from "./idioma-admin";
 
 export function CatalogoSeguros({ filas, estados, puede, desk, setConf, setToast, historial }: { filas: SeguroAdmin[]; estados: { st: string; ciudades: number }[]; puede: boolean; desk: boolean; setConf: (c: Confirmar) => void; setToast: (t: string) => void; historial: ReactNode }) {
   const { E2 } = useE2(), en = E2("", "x") === "x", est = (k: string) => (en ? estadoNombre(k).en : estadoNombre(k).es), cols = desk ? "repeat(2,minmax(0,1fr))" : undefined;
-  const [st, setSt] = useState(estados[0]?.st ?? "PA");
+  const [st, setSt] = useState(estados[0]?.st ?? "");
   const cond = !puede ? () => setToast(E2("Tu rol no edita el catálogo.", "Your role can’t edit the catalog.")) : null;
   const L = filas.filter((x) => x.st === st), pub = L.filter((x) => x.kind === "pub"), priv = L.filter((x) => x.kind === "priv"), sin = estados.filter((e) => e.ciudades > 0 && !filas.some((x) => x.st === e.st && !x.hidden));
   const nom = (x: SeguroAdmin) => (en ? x.en || x.es : x.es);

@@ -1,6 +1,7 @@
 /* DO-2 · Doctores no es solo consultorios: hay farmacias, laboratorios, tiendas de equipo y veterinarios. El tipo sale de las subcategorías del negocio
    (businesses.subcategory_ids) y decide qué se pregunta al pedir cita y cómo se le dice al lugar. Con subcategorías de tipos distintos, es un consultorio.
    Sin acceso a la base: lo usan el servidor (que decide) y las pantallas. */
+import { dosIdiomas } from "@/lib/dos-idiomas";
 export type TipoSalud = "consulta" | "farmacia" | "laboratorio" | "equipo" | "mascota";
 const TIPO: Record<string, TipoSalud> = {
   "NEG-SALUD-46": "laboratorio", "NEG-SALUD-47": "laboratorio", "NEG-SALUD-48": "farmacia", "NEG-SALUD-49": "farmacia",
@@ -16,8 +17,10 @@ export function tipoSalud(subs: string[] | null | undefined): TipoSalud {
 export const preguntaMotivo = (t: TipoSalud) => t === "consulta";
 export const preguntaSeguro = (t: TipoSalud) => t !== "mascota";
 
-const SITIO: Record<TipoSalud, [string, string]> = { consulta: ["el consultorio", "the clinic"], farmacia: ["la farmacia", "the pharmacy"], laboratorio: ["el laboratorio", "the lab"], equipo: ["la tienda", "the store"], mascota: ["la veterinaria", "the vet"] };
 /* «el consultorio», «la farmacia»…, y con «a» («al laboratorio»). En inglés, «the clinic», «the lab»… */
-export const sitioSalud = (t: TipoSalud, es: boolean): string => SITIO[t][es ? 0 : 1];
-export const alSitio = (t: TipoSalud): string => `a ${SITIO[t][0]}`.replace(/^a el /, "al ");
+export function sitioSalud(t: TipoSalud, es: boolean): string {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  return { consulta: E2("el consultorio", "the clinic"), farmacia: E2("la farmacia", "the pharmacy"), laboratorio: E2("el laboratorio", "the lab"), equipo: E2("la tienda", "the store"), mascota: E2("la veterinaria", "the vet") }[t];
+}
+export const alSitio = (t: TipoSalud): string => `a ${sitioSalud(t, true)}`.replace(/^a el /, "al ");
 export const mayus = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
