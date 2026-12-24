@@ -27,7 +27,7 @@ const pedir = async (p, U, caso, motivo) => {
   await p.goto(B + `/admin/usuarios/${U}?tab=privacidad`); await t(p, 'Exportar sus datos').click();
   await p.getByLabel(/CASO DE SOPORTE/).fill(caso); await p.locator('textarea').last().fill(motivo); await t(p, 'Pedir su archivo').click();
 };
-const caso = (U, tema = 'cuenta', estado = 'new') => sql(`insert into support_cases (number, user_id, city_id, topic, status, sla_due_at, is_test) values ('TK-' || (90000000 + floor(random() * 9999999))::bigint, '${U}', 'hzl', '${tema}', '${estado}', now() + interval '1 day', true) returning number`).split('\n')[0];
+const caso = (U, tema = 'cuenta', estado = 'new') => sql(`insert into support_cases (number, user_id, city_id, topic, status, sla_due_at, is_test, resolved_at, resolved_by) values ('TK-' || (90000000 + floor(random() * 9999999))::bigint, '${U}', 'hzl', '${tema}', '${estado}', now() + interval '1 day', true, ${estado === 'resolved' ? `now(), 'staff'` : 'null, null'}) returning number`).split('\n')[0];
 
 (async () => {
   equipo(BETO, LUCIA);
