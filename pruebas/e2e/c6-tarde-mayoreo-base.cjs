@@ -90,7 +90,7 @@ const vence = (n) => mueve(n, async (c, id) => { await c.query(`insert into noti
     ok((await T.proponerHora(B, n, DUENA, p.propone[0].min)).ok && de(n, 'ord_otra_hora')[0]?.href === `/mercado/${n}`, 'la propone y el cliente la ve');
     t = await T.tardeDelCliente(U, n); ok(!(await T.aceptarHora(AJENA, n, t.visto)).ok && !(await T.aceptarHora(U, n, '2020-01-01 00:00')).ok && (await T.aceptarHora(U, n, t.visto)).ok && de(n, 'biz_otra_hora_ok').length === 1, 'la acepta quien pidió, y la que vio');
     ok(!(await CX.cancelarTardeCliente(U, n)).ok, 'con la hora aceptada, no se cancela mientras no pase');
-    await demora(n, "new_at = now() - interval '31 minutes'", []); ok((await T.tardeDelCliente(U, n)).puede, 'si también pasa, otra vez puede');
+    await demora(n, "new_at = now() - interval '31 minutes', proposed_at = now() - interval '91 minutes'", []); ok((await T.tardeDelCliente(U, n)).puede, 'si también pasa, otra vez puede');
 
     console.log('3 · El cliente lo cancela: vuelve todo, una vez');
     ok(!(await CX.cancelarTardeCliente(AJENA, n)).ok && (await est(n)).status === 'confirmed', 'otra persona no');
