@@ -110,7 +110,7 @@ async function puedeTrabajar(c: PoolClient, uid: string, q: Fila): Promise<strin
         and exists (select 1 from queue_roles r where r.role = m.role and r.queue = $2 and r.allowed)
         and exists (select 1 from role_permissions p where p.role = m.role and p.section = 'colas' and p.action = 'aprobar' and p.allowed)
         and (cardinality(m.cities) = 0 or $3::text = any(m.cities))
-        and ($4::text <> 'retencion_legal' or m.role = 'admin')`, [uid, q.queue, q.city_id, q.subject_kind])).rows[0];
+        and ($4::text <> 'retencion_legal' or m.role = 'admin') and ($4::text <> 'baneo_revision' or m.role = 'admin')`, [uid, q.queue, q.city_id, q.subject_kind])).rows[0];
   return p?.nombre ?? null;
 }
 /* 9u · La nota de la hoja (por qué se le asigna o se suelta) queda en la auditoría: antes se pedía y no se guardaba.
@@ -191,6 +191,7 @@ export async function equipoDeCola(id: string): Promise<{ id: string; nombre: st
         and exists (select 1 from role_permissions p where p.role = m.role and p.section = 'colas' and p.action = 'aprobar' and p.allowed)
         and (cardinality(m.cities) = 0 or q.city_id = any(m.cities))
         and (q.subject_kind <> 'retencion_legal' or m.role = 'admin')
+        and (q.subject_kind <> 'baneo_revision' or m.role = 'admin')
         and not caso_es_de(q.id, m.user_id) order by u.first_name limit 50`, [id])).rows; // 30 nov (0260) · ni a quien es el caso (su persona o un negocio suyo)
 }
 
@@ -267,7 +268,7 @@ export async function tomarSiguiente(): Promise<ResAdm> {
     const q = (await c.query<{ id: string; city_id: string }>(
       `with top as materialized (select q.id, extract(epoch from now() - q.opened_at) / (${sla} * 3600) as r from queue_items q
                                   where q.status = 'open' and q.assigned_to is null and q.queue = any($1::text[]) and q.queue <> 'ticket' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
-                                    and (q.subject_kind <> 'retencion_legal' or $4::boolean)
+                                    and (q.subject_kind <> 'retencion_legal' or $4::boolean) and (q.subject_kind <> 'baneo_revision' or $4::boolean)
                                   order by r desc limit 25)
        select q.id::text, q.city_id from top join queue_items q using (id)
         where q.status = 'open' and q.assigned_to is null and not caso_es_de(q.id, $3::uuid)
@@ -1741,7 +1742,7 @@ export async function decidirReincide(id: string, accion: "cerrar" | "dejar", mo
       await auditar(c, { actor: s.id, action: "negocio.cerrar", targetKind: "business", targetId: q.subject_id, city: q.city_id, before: { estado: "visible" }, after: { estado: "cerrado" }, reason: m });
     }
     let sid: string | null = null;
-    if (accion === "cerrar" && persona) sid = await aplicarSancion(c, { userId: q.subject_id, ciudad: q.city_id, kind: "ban", motivo: m, staffId: s.id, ref: ["user", q.subject_id], E2 });
+    if (accion === "cerrar" && persona) sid = await aplicarSancion(c, { userId: q.subject_id, ciudad: q.city_id, kind: "ban", clase: "otra", motivo: m, staffId: s.id, ref: ["user", q.subject_id], E2 });
     await cerrar(c, q, s, accion, m);
     await auditar(c, { actor: s.id, action: accion === "cerrar" ? "derechos.reincide.cerrar" : "derechos.reincide.dejar", targetKind: persona ? "user" : "business", targetId: q.subject_id, city: q.city_id, before: { avisos: x.n }, after: { decision: accion === "cerrar" ? "cerrar" : "se queda" }, reason: m });
     return { persona, tid: q.subject_id, sid };

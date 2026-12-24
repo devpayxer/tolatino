@@ -19,6 +19,7 @@
     "envios": { "es": "Registro cifrado de los mensajes de texto que se mandaron (reglas de los SMS): el teléfono y el texto se vacían a los 90 días (retener_sms_dias).", "en": "Encrypted record of the text messages that were sent (SMS rules): the phone and the text are cleared after 90 days (retener_sms_dias)." }
   },
   "sinPersona": {
+    "baneo_huellas": { "es": "La huella del teléfono de una cuenta que se borró estando baneada por fraude o seguridad (decisión KR): solo la huella, la clase del baneo, el caso y la fecha. Ni el número ni el nombre, y sin la llave del servidor no dice de quién es. Se borra al levantarse el baneo o al dejar entrar a quien pide la revisión. Nadie la lista ni la exporta: solo se pregunta por una.", "en": "The fingerprint of the phone of an account that was deleted while banned for fraud or safety (decision KR): only the fingerprint, the kind of ban, the case and the date. No number and no name, and without the server’s key it does not say whose it is. It is deleted when the ban is lifted or when whoever asks for a review is let in. No one can list or export it: you can only ask about one." },
     "fiesta_dia": { "es": "Los pasos del día de una fiesta (llegó, no han llegado, el cliente no estaba): solo horas y un resultado, sin nombre, lugar ni texto. Sigue a su operación, que al borrar la cuenta queda a nombre de «Usuario» y a los 30 días pierde lo personal (fiestas_retener). Al restaurar no hay nada que volver a borrar en ella.", "en": "The steps of a party day (arrived, not here yet, customer was not there): only times and a result, with no name, place or text. It follows its operation, which on account deletion stays under “User” and loses its personal data after 30 days (fiestas_retener). On a restore there is nothing in it to delete again." },
     "operation_line_mayoreo": { "es": "Cómo venía cada producto de un pedido al por mayor: empaque, cantidades y precio de lista, sin quién.", "en": "How each product of a wholesale order came: packaging, quantities and list price, without who." },
     "operation_warranties": { "es": "La garantía que daba el negocio cuando se hizo el trabajo: meses y qué cubre, sin quién.", "en": "The warranty the business gave when the job was done: months and what it covers, without who." },
@@ -389,6 +390,7 @@
     "recon_runs": { "equipo": ["actor_id"] },
     "recon_diff_notes": { "equipo": ["staff_id"] },
     "money_alert_notes": { "equipo": ["staff_id"] },
+    "baneo_revisiones": { "equipo": ["decided_by"] },
     "gateway_checks": { "equipo": ["staff_id"] },
     "gateway_reviews": { "equipo": ["staff_id"] },
     "gateway_refunds": { "equipo": ["manual_by"] },

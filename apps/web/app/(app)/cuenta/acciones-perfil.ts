@@ -1,7 +1,8 @@
 "use server";
 import { cookies } from "next/headers";
-import { mismoOrigen, sesionActual, yo } from "@/lib/cuenta";
+import { dispositivo, mismoOrigen, sesionActual, yo } from "@/lib/cuenta";
 import { db } from "@/lib/db";
+import { pedirRevision } from "@/lib/huella-baneo";
 import { borrarCuenta, cambiarCiudad, cambiarTelefono, cancelarBorrado, cerrarSesionOtra, codigoBorrar, codigoTelNuevo, fotoPerfil, guardarAviso, guardarPerfilTodo, type ResP } from "@/lib/perfil";
 import { cookieSegura } from "@/lib/cookie-segura";
 
@@ -16,6 +17,8 @@ export async function perfilGuardar(p: { first: string; last: string; nick?: str
 export async function perfilFoto(mediaId: string | null): Promise<ResP> { const u = await quien(); return u ? fotoPerfil(u.id, typeof mediaId === "string" ? mediaId : null) : NO; }
 export async function telCodigo(tel: string): Promise<ResP> { const u = await quien(); return u ? codigoTelNuevo(u, String(tel ?? "")) : NO; }
 export async function telCambiar(tel: string, codigo: string): Promise<ResP> { const u = await quien(); return u ? cambiarTelefono(u, String(tel ?? ""), String(codigo ?? "")) : NO; }
+/* KR · «Pedir que lo revisen»: la ficha la dio cambiarTelefono a quien acaba de probar ese número. */
+export async function telRevisar(ficha: string, texto: string): Promise<{ ok: true; numero: string } | Extract<ResP, { ok: false }>> { return (await quien()) ? pedirRevision(String(ficha ?? ""), await dispositivo(false), String(texto ?? "")) : NO as Extract<ResP, { ok: false }>; }
 export async function avisoGuardar(k: string, v: boolean): Promise<ResP> { const u = await quien(); return u ? guardarAviso(u.id, String(k ?? ""), v === true) : NO; }
 export async function ciudadCambiar(id: string): Promise<ResP> { const u = await quien(); return u ? cambiarCiudad(u.id, String(id ?? "")) : NO; }
 export async function sesionCerrar(id: string): Promise<ResP> { const u = await quien(); return u ? cerrarSesionOtra(u.id, String(id ?? ""), await sesionActual()) : NO; }

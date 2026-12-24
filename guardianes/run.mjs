@@ -21340,6 +21340,7 @@ const guardianes = {
         driveCulpaPrevia: ["previaCulpaStaff"], driveResolver: ["cerrarDriveStaff"], driveDevolver: ["devolverCulpaDoorDashStaff"], driveCredito: ["creditoDoorDashStaff"] },
     };
     const SIN_NEGOCIO = [
+      [ACF, ["decidirNumero"], "KR · si un número reconocido puede abrir cuenta: es de una persona, no de un negocio (la base no deja decidir a quien puso el baneo ni a la persona de la cuenta: guardián huellaDeBaneo)"],
       ["apps/web/app/admin/acciones-retirar.ts", ["retirarCambio"], "ADM-20 · quien pidió un cambio sensible retira SU pedido (cuenta_que_queda de quien lo pidió): no aplica, decide ni cambia nada del negocio (guardián deshacerAntesDeQuePase)"],
       [A + "acciones-derechos.ts", ["altaDerechos"], "anota en la cola un aviso de derechos de autor que llegó por carta o correo: no oculta ni decide nada (lo decide decidirDmca, que pregunta de quién es)"],
       [AEV, ["evtPrevioOcultar"], "solo lee cuántas personas y cuánto dinero se devolvería al ocultar un evento: no cambia nada"],

@@ -77,12 +77,14 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
   await B.uno("fotosAlerta", () => alertarFotosAtascadas());
   // 19 dic (0489) · Las cuentas ya purgadas, con las reglas del mapa que cambiaron desde su purga (repasarPurgadas).
   await B.uno("repaso", () => repasarPurgadas());
+  await B.uno("porPagar", () => avisarPorPagar());
   const out: ResPurga[] = [];
   await U.porTandas(B, max, async (vistos) => out.length >= max ? [] : (await db().query<{ id: string }>(
     `select u.id::text from users u
       where u.delete_at is not null and u.delete_at <= now() and u.purged_at is null and u.status <> 'merged'
         and not exists (select 1 from purge_runs p where p.user_id = u.id and (p.ok or p.finished_at > now() - interval '1 hour'))
         and not (exists (select 1 from purge_runs p where p.user_id = u.id and p.finished_at > now() - interval '1 day') and cuenta_con_vivo(u.id))
+        and not (exists (select 1 from purge_runs p where p.user_id = u.id and p.finished_at > now() - interval '1 day') and cuenta_con_dinero(u.id)) -- S-115 (1174, 1343)
         and not derechos_retiene_cuenta(u.id) -- 24 dic (1227) · algo suyo lo guarda un aviso de derechos de autor con el caso abierto: espera a que se cierre
         and not exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active')
         and not (u.id = any($2::uuid[]))
@@ -100,6 +102,24 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
   }, { clave: (x) => x.id });
   B.fin();
   return out;
+}
+
+/* S-115 (1343) · El dinero que se le va a pagar a quien borró su cuenta no guarda su teléfono para siempre: a los 14 días lo ve el equipo de dinero, una alerta por cuenta. Al pagarle se
+   cierra sola; si no se le puede pagar, el equipo la cierra con su motivo y el teléfono sale en la siguiente vuelta. */
+async function avisarPorPagar(): Promise<number> {
+  const A = await import("../dinero-alertas"), { usd } = await import("../dinero-comun");
+  const L = (await db().query<{ id: string; city: string | null; monto: number }>(
+    `select x.id::text, x.city, x.monto from (select u.id, coalesce(u.home_city_id, (select b.city_id from driver_balances b where b.user_id = u.id limit 1), (select r.city_id from business_referrals r where r.promoter_user_id = u.id limit 1)) as city, cuenta_por_pagar(u.id)::int as monto from users u
+      where u.delete_at is not null and u.delete_at <= now() - interval '14 days' and u.purged_at is null and u.status = 'deleted' and u.phone is not null and cuenta_por_pagar(u.id) > 0
+        and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'por-pagar:' || u.id
+          and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') <> 'resuelta_sola') order by u.delete_at limit 50) x`)).rows;
+  for (const x of L) await A.alertarOReabrir("refund_stuck", `por-pagar:${x.id}`, { monto: x.monto, ciudad: x.city, detalle: {
+    es: `Una cuenta que se borró tiene ${usd(x.monto)} por cobrar (entregas o un premio) desde hace más de 14 días. Guardamos solo su teléfono para pagarle. Págale, o cierra esta alerta con el motivo: al cerrarla, su teléfono se borra.`,
+    en: `A deleted account has ${usd(x.monto)} still to be paid (deliveries or a reward) for over 14 days. We keep only the phone number to pay them. Pay them, or close this alert with the reason: closing it deletes the phone number.` } });
+  const S = (await db().query<{ s: string }>(
+    `select a.subject_id as s from money_alerts a where a.kind = 'refund_stuck' and a.subject_id like 'por-pagar:%' and alerta_dinero_abierta(a.id) and cuenta_por_pagar(uuid_o_nulo(substr(a.subject_id, 11))) = 0 order by a.id limit 50`)).rows;
+  for (const x of S) await A.cerrarAlertaSola("refund_stuck", x.s, { es: "Ya no queda nada por pagarle", en: "Nothing is left to pay" });
+  return L.length;
 }
 
 /* Una foto que la purga saca del almacén: la url de su fila ANTES de vaciarla (de ella sale la llave), su ancho, sus variantes y la copia de la revisión. */
@@ -528,6 +548,8 @@ async function purgarUna(c: PoolClient, M: FilaMapa[], lote: number, cuenta: str
     items.push({ tabla: f.tabla, columna: f.columna, accion: f.accion, filas: n });
     filas += n;
   }
+  // 24 dic (KR) · Baneada por fraude o seguridad: si su teléfono ya salió, queda su huella (lib/huella-baneo.ts). Si espera un dinero, la vuelta que lo saque la deja.
+  if (u.phone) await (await import("../huella-baneo")).guardarHuella(c, cuenta, u.phone);
   // 23 dic · Sus apelaciones abiertas se cierran sin decidir, con su caso de la cola (1160): nadie las espera ya. Con la cuenta ya marcada como borrada.
   await c.query(`select appeals_cerrar_de_cuenta($1::uuid)`, [cuenta]);
   // Lo seudonimizado sin nada que escribir (cobros, suscripciones): queda ligado a la cuenta borrada; se anota cuántas filas.
@@ -566,9 +588,9 @@ async function purgarUna(c: PoolClient, M: FilaMapa[], lote: number, cuenta: str
    error del almacén (el aviso lleva solo su código). 29 nov (0250) · Y las que se quedaron porque otra foto viva usa su archivo (shared_at). */
 export async function purgaDe(cuenta: string) {
   const [r, f] = await Promise.all([
-    db().query<{ id: string; at: string; ok: boolean; filas: number; tablas: number; pendientes: number; negocios: number }>(
+    db().query<{ id: string; at: string; ok: boolean; filas: number; tablas: number; pendientes: number; negocios: number; devolucion: boolean }>(
       `select p.id::text, to_char(p.finished_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.ok, p.rows_n as filas, p.tables_n as tablas, p.pending_n as pendientes,
-              p.businesses_n as negocios
+              p.businesses_n as negocios, not p.ok and cuenta_con_dinero(p.user_id) as devolucion
          from purge_runs p where p.user_id = $1::uuid order by p.finished_at desc limit 1`, [cuenta]).then((x) => x.rows[0]),
     db().query<{ fotos: number; fotosEsperan: number; fotosAlerta: number; fotosSinAviso: number; fotosIntentos: number | null; fotosError: string | null; fotosCompartidas: number }>(
       `select (select coalesce(sum(q.media_n), 0)::int from purge_runs q where q.user_id = $1::uuid) as fotos, count(d.id)::int as "fotosEsperan",

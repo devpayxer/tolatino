@@ -18,7 +18,7 @@ import type { Actividad360 } from "@/lib/evt-admin";
 import { diaCorto } from "@/lib/evt-comun";
 import { usrAjustarMonedas, usrAjustarPuntos, usrPisoRango } from "./acciones-gam";
 import { PLANT_COM } from "@/lib/motivos-plantilla";
-import { ORDEN_SANCIONES, PLANTILLAS_USR, SANCIONES, sub as subSancion, type Sancion } from "@/lib/sanciones";
+import { opcionesSancion, ORDEN_SANCIONES, PLANTILLAS_USR, SANCIONES, sub as subSancion, type Sancion } from "@/lib/sanciones";
 import {
   cambiarCiudadUsuario, cerrarSesiones, enviarMensaje, dispositivoAccion, exportarDatos, llaveRevocar, pushRevocar, levantar, notaUsuario, pedirBorrado, pedirFusion, quitarFotoPerfil, restablecerVerificacion, restaurarCuenta, sancionar, usrCasoRed, verComo,
 } from "./acciones-usuarios";
@@ -123,6 +123,11 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
     avisos.push(<A.AdminNote key="d" tone="bad" icon="trash" cta={gracia && P.admin ? E2("Restaurar", "Restore") : undefined}
       onCta={() => setConf({ titulo: E2(`Restaurar la cuenta de ${corto}`, `Restore ${corto}’s account`), sub: E2("Vuelve a como estaba y puede entrar otra vez.", "It goes back to how it was and they can sign in again."), nota: "interna", hacer: (m) => restaurarCuenta(u.id, m) })}>
       {gracia ? E2(`Borrada. Período de gracia hasta el ${fecha(u.delete_at)}: hasta entonces se puede restaurar. Después se borra todo lo suyo; sus pedidos y cobros quedan como «Cuenta borrada» (lo pide la ley) y los pagos con tarjeta quedan en Stripe.`, `Deleted. Grace period until ${fecha(u.delete_at)}: until then it can be restored. After that everything of theirs is deleted; their orders and charges remain as “Deleted account” (required by law) and card payments stay in Stripe.`) : u.status === "merged" ? E2("Fusionada con otra cuenta: ya no entra.", "Merged into another account: can no longer sign in.") : E2("Borrada.", "Deleted.")}</A.AdminNote>);
+    // KR · Baneada y ya borrada: el baneo se levanta aquí; la cuenta sigue borrada.
+    const ban = u.status === "deleted" ? vigentes.find((s) => s.kind === "ban") : undefined;
+    if (ban) avisos.push(<A.AdminNote key="b" tone="warn" icon="lock" cta={P.retirar ? E2("Levantar el baneo", "Lift the ban") : undefined}
+      onCta={() => setConf({ titulo: E2("¿Por qué se levanta el baneo?", "Why is the ban being lifted?"), sub: E2("La cuenta sigue borrada. Si guardábamos la huella de su teléfono, se borra y ese número puede volver a usarse.", "The account stays deleted. If we kept its phone fingerprint, it is deleted and the number can be used again."), plantillas: PLANT_COM(E2).levantar, nota: "interna", hacer: (m) => levantar(u.id, m) })}>
+      {ban.ban_class === "fraude" || ban.ban_class === "seguridad" ? E2(`Estaba baneada (${ban.ban_class}). Al borrarse queda solo la huella de su teléfono, para reconocer el número si vuelve.`, `It was banned (${ban.ban_class === "fraude" ? "fraud" : "safety"}). Once deleted, only its phone fingerprint is kept, to recognize the number if it comes back.`) : E2("Estaba baneada. No queda huella de su teléfono.", "It was banned. No phone fingerprint is kept.")}</A.AdminNote>);
   } else if (u.estado !== "ok") {
     const v = vigentes[0], hasta = v?.ends_at ? E2(` hasta el ${fecha(v.ends_at)}`, ` until ${fecha(v.ends_at)}`) : "";
     const lo = u.estado === "susp" || u.estado === "ban" ? E2("Lo ve al intentar entrar.", "They see it when trying to sign in.") : E2("Lo ve en su cuenta.", "They see it in their account.");
@@ -407,7 +412,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
         <PanelBloques bloques={[{ type: "group", k: E2("BORRADO A LOS 30 DÍAS", "DELETION AFTER 30 DAYS") }]} />
         {x?.purga ? <>
           <PanelBloques bloques={[{ type: "kv", cols: desk ? 3 : 2, items: [
-            { k: E2("PURGADA", "PURGED"), v: fecha(x.purga.at) }, { k: E2("RESULTADO", "RESULT"), v: x.purga.ok ? E2("Completa", "Complete") : E2(`Faltan ${x.purga.pendientes} filas`, `${x.purga.pendientes} rows left`), fg: x.purga.ok ? OK : BAD },
+            { k: E2("PURGADA", "PURGED"), v: fecha(x.purga.at) }, { k: E2("RESULTADO", "RESULT"), v: x.purga.ok ? E2("Completa", "Complete") : x.purga.devolucion ? E2("Falta devolverle un dinero: su teléfono se guarda hasta entonces", "A refund is still owed: their phone is kept until then") : E2(`Faltan ${x.purga.pendientes} filas`, `${x.purga.pendientes} rows left`), fg: x.purga.ok ? OK : BAD },
             { k: E2("FILAS", "ROWS"), v: String(x.purga.filas) }, { k: E2("TABLAS REVISADAS", "TABLES CHECKED"), v: String(x.purga.tablas) }, { k: E2("NEGOCIOS SIN DUEÑO", "BUSINESSES WITHOUT OWNER"), v: String(x.purga.negocios) }, { k: E2("FOTOS FUERA DEL ALMACÉN", "PHOTOS REMOVED FROM STORAGE"), v: String(x.purga.fotos - x.purga.fotosEsperan - x.purga.fotosCompartidas) },
           ] }]} />
           {/* 29 nov (0246) · Las fotos salen del almacén después del commit de la purga; la que no salió espera su reintento (el barrido). */}
@@ -462,8 +467,8 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
       nota: "interna", hacer: (m, e, v) => enviarMensaje(u.id, e ?? "push", v, m) }) });
     if (P.retirar && !borrada && u.estado !== "ban" && !intocable) acts.push({ l: E2("Sancionar", "Sanction"), v: "danger", icon: "warning", onClick: () => setConf({
       titulo: E2(`Sanción a ${corto}`, `Sanction for ${corto}`), peligro: true, plantillas: PLU,
-      elegir: { label: E2("SANCIÓN", "SANCTION"), items: ORDEN_SANCIONES.filter((k) => !SANCIONES[k].admin || P.admin).map((k) => ({ k, l: `${bi(SANCIONES[k])} · ${subS(k)}` })) },
-      nota: "persona", hacer: (m, e) => sancionar(u.id, (e ?? "") as Sancion, m) }) });
+      elegir: { label: E2("SANCIÓN", "SANCTION"), items: opcionesSancion(ORDEN_SANCIONES.filter((k) => !SANCIONES[k].admin || P.admin), (k) => ({ t: bi(SANCIONES[k]), s: subS(k) }), en) },
+      nota: "persona", hacer: (m, e) => sancionar(u.id, e ?? "", m) }) });
     if (P.editar && !borrada && !intocable && !pedido) acts.push({ l: E2("Borrar datos", "Delete data"), icon: "trash", onClick: () => setConf({
       titulo: E2("Pedido de borrado", "Deletion request"), sub: E2("Entra a Cambios sensibles; otra persona lo aprueba. Luego hay 30 días de gracia para restaurarla. Después se borra todo lo suyo; sus pedidos y cobros quedan como «Cuenta borrada» (lo pide la ley) y los pagos con tarjeta quedan en Stripe.", "It goes to Sensitive changes; another person approves it. Then there are 30 grace days to restore it. After that everything of theirs is deleted; their orders and charges remain as “Deleted account” (required by law) and card payments stay in Stripe."),
       cta: E2("Enviar a la cola", "Send to the queue"), nota: "interna", hacer: (m) => pedirBorrado(u.id, m) }) });
