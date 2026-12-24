@@ -1,6 +1,7 @@
 -- 1079 · Carril Doctores (decisión KE) · En Doctores, «se cotiza» y «gratis con tu seguro» (con algún seguro marcado) salen sin precio y dicen «Pregunta el precio». La fuerza del perfil
 -- cuenta lo que se ve: es la de 0592 con el texto nuevo de CON_PRECIO_CATALOGO (apps/web/lib/visible-publico.ts). Nada más cambia: a $0, lo demás y las otras categorías siguen sin salir.
 begin;
+-- compatible: misma firma y mismo tipo, solo lee; con la app anterior, un consultorio con servicios «se cotiza» o «gratis con tu seguro» sin precio puede sumar antes esos puntos de su perfil, y nada más.
 create or replace function perfil_fuerza(bid text) returns smallint language sql stable as $$
   select (30
     + case when (case when exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null))

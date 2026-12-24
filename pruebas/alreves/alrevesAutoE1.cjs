@@ -106,8 +106,8 @@ const casos = [
   [D, AC, 'unit, shop_kind, sell, sort, subcategory_id, template_id, is_extra,\n', 'unit, shop_kind, sell, is_free, sort, subcategory_id, template_id, is_extra,\n'], // el alta la marca sola
   [D, M24, ' and not i.is_free and not ((', ' and i.svc_kind <> \'pres\' and not (('], // la fuerza cuenta un presupuesto a $0 sin la marca
   // 24 dic · KE: solo en Doctores, «se cotiza» y «gratis con tu seguro» con algún seguro salen sin precio. Un defecto por límite, en la regla, en el panel y en la base.
-  [D, VP, " and bk.category_id = 'NEG-SALUD'))`;", "))`;"], // otra categoría
-  [D, VP, " and bk.category_id = 'NEG-SALUD'))`;", " and bk.category_id in ('NEG-SALUD', 'NEG-HOGAR')))`;"], // una más
+  [D, VP, " and bk.category_id = 'NEG-SALUD')))`;", ")))`;"], // otra categoría
+  [D, VP, " and bk.category_id = 'NEG-SALUD')))`;", " and bk.category_id in ('NEG-SALUD', 'NEG-HOGAR'))))`;"], // una más
   [D, VP, " and (${i}.svc_attrs->'seg'->>0) is not null)", ")"], // sin motivo: «gratis con tu seguro» sin ningún seguro
   [D, VP, "(coalesce(${i}.svc_kind, '') = 'cotiza' or (", "(coalesce(${i}.svc_kind, '') in ('cotiza', 'cons', 'proc') or ("], // precio 0 a secas: una consulta o un precio fijo
   [D, OF, '(cat === "NEG-SALUD" && (k === "cotiza"', '((k === "cotiza"'], // el panel, en otra categoría
