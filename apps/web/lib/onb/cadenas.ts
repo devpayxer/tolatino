@@ -1,5 +1,5 @@
 // GENERADO por scripts/catalogo/portar-onboarding.mjs junto con datos.ts. No editar a mano.
-// fuente: sha256 de datos.ts = 2164868da745d1d4af7bab00accaa3316b3f11c4106170eab830a09e8afc3a72
+// fuente: sha256 de datos.ts = 7c886500c99a12ad6b9d5226c7718a2a67767cae46c6bcb5e9b4cb2144cf2429
 /* Cada par ES/EN que trae la config de «Publica tu negocio» (datos.ts), escrito como E2("es", "en") para que el extractor de cadenas (scripts/cms/extraer.mjs) lo
    meta al catálogo del CMS. La pantalla los lee con E2(x[0], x[1]) y dosIdiomas busca el par exacto: lo que se edite en Super Admin › Cadenas sale ahí.
    No se llama: solo existe para que el catálogo vea los textos. */
@@ -68,7 +68,7 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Se puede apartar o pedir", "Can be held or ordered"),
     E2("Ver tienda", "See shop"),
     E2("espacio o estante", "space or shelf"),
-    E2("El precio que ves es el que pagas en la caja.", "The price you see is what you pay at the register."),
+    E2("Pagas en la caja. La tienda suma el impuesto si el artículo lo lleva.", "Pay at the register. The store adds tax if the item is taxable."),
     E2("Viajes", "Trips"),
     E2("Reservas", "Bookings"),
     E2("tu servicio", "your service"),

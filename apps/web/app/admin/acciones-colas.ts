@@ -12,7 +12,7 @@ import { db, tx } from "@/lib/db";
 import { ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
 import { fechaIso } from "@/lib/admin-alcohol-comun";
 import { avisar, avisarNegocio } from "@/lib/avisos";
-import { diaReal, LIC_MOTIVO } from "@/lib/licencias-comun";
+import { diaReal, LIC_CAMBIO, LIC_MOTIVO, LIC_SIN_FECHA, motivoLic, VISTO_LIC_SQL } from "@/lib/licencias-comun";
 import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
@@ -303,14 +303,21 @@ export async function decidirNuevo(id: string, accion: "ok" | "ocultar", motivo:
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const k = accion === "ocultar" ? causaOculto(causa) : null;
   if (accion === "ocultar" && !k) return no(FALTA_CAUSA(E2));
+  // Por seguridad se devuelve dinero y se congelan pagos: lo mismo que ocultar desde el 360°, con el mismo permiso y lo mismo en la auditoría.
+  if (k === "seguridad" && !s.puede("neg", "retirar")) return no(E2("Frenar por seguridad devuelve dinero y congela pagos: lo hace quien puede ocultar negocios (un Admin). Pásale este caso.", "Stopping for safety refunds money and freezes payouts: someone who can hide businesses (an Admin) does it. Hand them this case."));
+  const biz = k === "seguridad" && /^\d+$/.test(String(id)) ? (await db().query<{ b: string | null }>(`select business_id as b from queue_items where id = $1::bigint and queue = 'nuevo'`, [id])).rows[0]?.b : null;
+  const previo = biz ? await (await import("@/lib/frenar-negocio")).previoNegocio(s, biz) : null;
+  let frenado = null as { id: string; nombre: string } | null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "nuevo") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     if (accion === "ocultar") {
+      const b = (await c.query<{ name: string }>(`select name from businesses where id = $1 and status = 'active' for update`, [q.business_id])).rows[0];
+      if (b && k === "seguridad") { await (await import("@/lib/frenar-negocio")).frenarNegocio(c, { negocio: q.business_id!, ciudad: q.city_id!, staff: s.id, motivo: m }); frenado = { id: q.business_id!, nombre: b.name }; }
       const u = await c.query(`update businesses set status = 'hidden', status_reason = $2, status_at = now(), status_by = $3, hidden_cause = $4, updated_at = now() where id = $1 and status = 'active'`, [q.business_id, m, s.id, k]);
       if (!u.rowCount) return E2("Ese negocio ya no está a la vista: míralo en su 360° y cierra este caso con «Todo bien».", "That business is no longer visible: check its 360° and close this case with “All good”.");
-      await auditar(c, { actor: s.id, action: "negocio.ocultar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { estado: "visible" }, after: { estado: "oculto", causa: k }, reason: m });
+      await auditar(c, { actor: s.id, action: "negocio.ocultar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { estado: "visible" }, after: { estado: "oculto", causa: k, ...(k === "seguridad" ? { pagos: "congelados", ...(previo ? { personas: previo.personas, por_devolver: previo.devuelve, por_soltar: previo.suelta } : {}) } : {}) }, reason: m });
     } else {
       await auditar(c, { actor: s.id, action: "negocio.revisado", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { revision: "nuevo" }, after: { revision: "revisado" }, reason: m });
     }
@@ -318,8 +325,9 @@ export async function decidirNuevo(id: string, accion: "ok" | "ocultar", motivo:
     return "ok";
   });
   if (r !== "ok") return no(r);
+  if (frenado) await (await import("@/lib/frenar-negocio")).despuesDeFrenar(frenado.id, frenado.nombre, m);
   listo();
-  return { ok: true, mensaje: accion === "ok" ? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") : E2("Oculto. El dueño ve el motivo en su panel.", "Hidden. The owner sees the reason in their dashboard.") };
+  return { ok: true, mensaje: accion === "ok" ? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") : frenado ? E2("Frenado por seguridad. Lo que no se había recibido se cancela con su devolución completa y sus pagos quedan congelados: el caso está en Colas.", "Stopped for safety. What had not been received is cancelled with a full refund and its payouts are frozen: the case is in Queues.") : E2("Oculto. El dueño ve el motivo en su panel.", "Hidden. The owner sees the reason in their dashboard.") };
 }
 
 /* Medios marcados: está bien (se mantiene) o quitar foto con motivo. La única foto visible no se quita. */
@@ -459,30 +467,33 @@ export async function decidirRec(id: string, accion: "existe" | "descartar", mot
 
 /* Licencias: verificada (coincide con el registro), vencida o no aparece. La ficha Licencia muestra el estado real; la
    tarjeta, el chip y el filtro «Licencia verificada» solo cuentan las verificadas (licencias_refrescar). */
-export async function decidirLicencia(id: string, accion: "valid" | "expired" | "not_found", motivo: string, x: { vence?: string | null; razon?: string | null } = {}): Promise<ResAdm> {
+export async function decidirLicencia(id: string, accion: "valid" | "expired" | "not_found", motivo: string, x: { vence?: string | null; razon?: string | null; visto?: string } = {}): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   if (!["valid", "expired", "not_found"].includes(accion)) return no(E2("Esa decisión no existe.", "That decision does not exist."));
-  const m = accion === "valid" ? "Coincide con el registro oficial" : motivoOk(motivo);
+  let m = accion === "valid" ? "Coincide con el registro oficial" : motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   // CA-7a (P5) · Verificada con la fecha del registro: MM/DD/AAAA, un día que exista y que no haya pasado (en la ciudad del negocio). Rechazada, con el motivo que ve el negocio (lista cerrada).
   const vTxt = accion === "valid" && typeof x?.vence === "string" ? x.vence.trim() : "", vence = vTxt ? fechaIso(vTxt) : null;
   if (vTxt && !diaReal(vence)) return no(E2("Escribe la fecha como MM/DD/AAAA.", "Type the date as MM/DD/YYYY."));
   const razon = accion === "valid" ? null : accion === "expired" ? "vencida" : typeof x?.razon === "string" && Object.hasOwn(LIC_MOTIVO, x.razon) ? x.razon : "no_aparece";
-  let avisa: { negocio: string; nombre: string; titulo: { es: string; en: string }; licencia: string } | null = null;
+  let avisa: { negocio: string; nombre: string; titulo: { es: string; en: string }; licencia: string; local: boolean } | null = null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "lic") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
-    const l = (await c.query<{ status: string; kind: string; titulo: string; ti: { es: string; en: string }; nombre: string; alcohol: boolean; pasada: boolean; lejos: boolean; vencida: boolean }>(
-      `select l.status, l.kind, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, coalesce(nullif(l.title, '{}'::jsonb), k.title) as ti, b.name as nombre, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as vencida,
-              coalesce($2::date < fecha_en_ciudad(l.city_id, now()), false) as pasada, coalesce($2::date > fecha_en_ciudad(l.city_id, now()) + 3660, false) as lejos, k.alcohol from licenses l join license_kinds k on k.key = l.kind join businesses b on b.id = l.business_id where l.id = $1::bigint for update of l`, [q.subject_id, vence])).rows[0];
+    const l = (await c.query<{ status: string; kind: string; titulo: string; ti: { es: string; en: string }; nombre: string; alcohol: boolean; local: boolean; dio: string | null; visto: string; pasada: boolean; lejos: boolean; vencida: boolean; sin_fecha: boolean }>(
+      `select l.status, l.kind, l.expires_on is null as sin_fecha, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, coalesce(nullif(l.title, '{}'::jsonb), k.title) as ti, b.name as nombre, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as vencida,
+              coalesce($2::date < fecha_en_ciudad(l.city_id, now()), false) as pasada, coalesce($2::date > fecha_en_ciudad(l.city_id, now()) + 3660, false) as lejos, k.local_issuer as local, l.issued_by as dio, ${VISTO_LIC_SQL("l")} as visto, k.alcohol from licenses l join license_kinds k on k.key = l.kind join businesses b on b.id = l.business_id where l.id = $1::bigint for update of l`, [q.subject_id, vence])).rows[0];
     if (!l || l.status === "withdrawn") return E2("El negocio retiró esa licencia.", "The business withdrew that license.");
     // 9al-7 · Una licencia de licor (pa_plcb*) NO se decide aquí: se verifica con dos personas contra el registro del PLCB (acciones-alcohol.ts).
     if (l.alcohol) return E2("Es una licencia de licor: se verifica en dos pasos, con otra persona del equipo, desde su detalle.", "It’s a liquor license: it’s verified in two steps, with another team member, from its detail.");
+    if (x?.visto !== l.visto) return E2(LIC_CAMBIO.es, LIC_CAMBIO.en); // se decide sobre lo que se miró, no sobre lo que el negocio puso después
+    if (l.local && accion === "valid") m = "Comprobada con quien la dio"; // 0690 · no hay un registro único
     // Sin fecha nueva se queda la que tenía; si ya pasó, hay que poner la del registro (si no, seguiría vencida).
     if (accion === "valid" && !vence && l.vencida) return E2("Su fecha ya pasó: usa «Verificada con vencimiento» y pon la nueva.", "Its date has passed: use “Verified with expiration” and enter the new one.");
+    if (accion === "valid" && l.local && !vence && l.sin_fecha) return E2(LIC_SIN_FECHA.es, LIC_SIN_FECHA.en);
     if (l.pasada) return E2("Esa fecha ya pasó: márcala vencida.", "That date has passed: mark it expired.");
     if (l.lejos) return E2("Revisa el año: la fecha queda demasiado lejos.", "Check the year: the date is too far away.");
     await c.query(
@@ -490,18 +501,18 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
               verified_at = case when $2 = 'valid' then now() else verified_at end, verified_by = case when $2 = 'valid' then $4 else verified_by end,
               next_review = case when $2 = 'valid' then least((now() + interval '3 months')::date, coalesce($6::date, expires_on)) else next_review end
         where id = $1::bigint`, [q.subject_id, accion, m, s.id, razon, vence]);
-    if (q.business_id && l.status !== accion) avisa = { negocio: q.business_id, nombre: l.nombre, titulo: l.ti, licencia: q.subject_id };
+    if (q.business_id && l.status !== accion) avisa = { negocio: q.business_id, nombre: l.nombre, titulo: l.ti, licencia: q.subject_id, local: l.local };
     await c.query(`select licencias_refrescar($1)`, [q.business_id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, q.business_id ?? ""); // Niños: la tarjeta sigue a la licencia del DHS (4eb)
     if (q.business_id) await recalcularFiltrosSP(c, q.business_id); // «El médico habla español» sale de las licencias verificadas del equipo
     await cerrar(c, q, s, accion, m);
     const L: Record<string, string> = { valid: "verificada", expired: "vencida", not_found: "no se pudo verificar" };
-    await auditar(c, { actor: s.id, action: accion === "valid" ? "licencia.verificar" : accion === "expired" ? "licencia.vencida" : "licencia.no_aparece", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { licencia: l.titulo, estado: l.status === "valid" ? "verificada, revisión por vencer" : L[l.status] ?? "por verificar" }, after: { licencia: l.titulo, estado: L[accion], ...(vence ? { vence } : {}), ...(razon ? { motivo_para_el_negocio: LIC_MOTIVO[razon]!.es } : {}) }, reason: m });
+    await auditar(c, { actor: s.id, action: accion === "valid" ? "licencia.verificar" : accion === "expired" ? "licencia.vencida" : "licencia.no_aparece", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { licencia: l.titulo, estado: l.status === "valid" ? "verificada, revisión por vencer" : L[l.status] ?? "por verificar" }, after: { licencia: l.titulo, estado: L[accion], ...(vence ? { vence } : {}), ...(l.dio ? { quien_la_dio: l.dio } : {}), ...(razon ? { motivo_para_el_negocio: motivoLic(razon, l.local)!.es } : {}) }, reason: m });
     return "ok";
   });
   if (r !== "ok") return no(r);
   // El negocio lo sabe en cuanto se decide (una revisión que queda igual no avisa).
-  const av = avisa as { negocio: string; nombre: string; titulo: { es: string; en: string }; licencia: string } | null;
-  if (av) await avisarNegocio(av.negocio, accion === "valid" ? "biz_licencia_ok" : "biz_licencia_no", { negocio: av.nombre, licencia: av.titulo, ...(razon ? { motivo: { es: LIC_MOTIVO[razon]!.es, en: LIC_MOTIVO[razon]!.en } } : {}) }, { href: `/panel/${av.negocio}/pagina/lic`, ref: ["license", av.licencia] });
+  const av = avisa as { negocio: string; nombre: string; titulo: { es: string; en: string }; licencia: string; local: boolean } | null;
+  if (av) await avisarNegocio(av.negocio, accion !== "valid" ? "biz_licencia_no" : av.local ? "biz_licencia_ok_local" : "biz_licencia_ok", { negocio: av.nombre, licencia: av.titulo, ...(razon ? { motivo: motivoLic(razon, av.local)! } : {}) }, { href: `/panel/${av.negocio}/pagina/lic`, ref: ["license", av.licencia] });
   listo();
   return { ok: true, mensaje: E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") };
 }
@@ -531,6 +542,8 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
       if (s.role !== "admin") return E2("Este negocio ya tiene dueño: solo un Admin aprueba el cambio.", "This business already has an owner: only an Admin approves the change.");
       if (!cl.owner_notified_at || Date.now() - new Date(cl.owner_notified_at).getTime() < 7 * 86_400_000) return E2("El dueño actual tiene 7 días desde el aviso para responder. Todavía no se puede aplicar.", "The current owner has 7 days from the notice to respond. It can’t be applied yet.");
     }
+    const fr = aprobar ? await (await import("@/lib/frenar")).frenaElCambio(c, [q.business_id]) : null;
+    if (fr) return fr;
     if (aprobar) {
       const u = (await c.query<{ nombre: string; phone: string }>(`select /* pantalla */ coalesce(nullif(trim(coalesce(first_name,'') || ' ' || coalesce(last_name,'')), ''), 'Dueño') as nombre, phone from users where id = $1`, [cl.user_id])).rows[0]!;
       await c.query(`update business_members set status = 'removed', removed_reason = 'claim', removed_at = now(), panel_access = '{}', updated_at = now()
@@ -559,6 +572,7 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  let borrada = "";
   let avisosNeg: Array<import("@/lib/negocio-cambios").Aviso> = [], negocioCambiado: string | null = null, rangoDe: string | null = null, rangoFusionada: string | null = null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
@@ -581,6 +595,8 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
     if (["mergeBiz", "changeCategory", "transferOwner"].includes(sc.type) && aprobar) {
       const p = (await c.query<{ dup: string | null; to: string | null }>(`select payload->>'dup' as dup, payload->>'to' as to from sensitive_changes where id = $1`, [sc.id])).rows[0]!;
       const NC = await import("@/lib/negocio-cambios");
+      const fr = sc.type === "changeCategory" ? null : await (await import("@/lib/frenar")).frenaElCambio(c, [sc.target_id, p.dup]);
+      if (fr) return fr;
       if (sc.type === "transferOwner" && s.role !== "admin" && (await c.query(`select 1 from businesses where id = $1 and owner_user_id is not null`, [sc.target_id])).rowCount)
         return E2("Este negocio tiene dueño: solo un Admin aplica la transferencia.", "This business has an owner: only an Admin applies the transfer.");
       const ap = sc.type === "mergeBiz" ? (p.dup ? await NC.aplicarFusion(c, { queda: sc.target_id, dup: p.dup, aprobo: s.id, motivo: m }) : { ok: false as const, msg: E2("Al pedido le falta el otro negocio.", "The order is missing the other business.") })
@@ -615,6 +631,7 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
       if (u.staff) return E2("Es del equipo de To’Latino: quítale el rol en Sistema › Equipo antes.", "It belongs to the To’Latino team: remove the role in System › Team first.");
       await c.query(`update users set status = 'deleted_pending', delete_at = now() + interval '30 days', status_until = null where id = $1::uuid`, [uuidONulo(sc.target_id)]);
       await c.query(`update sessions set signed_out_at = now() where user_id = $1::uuid and signed_out_at is null`, [uuidONulo(sc.target_id)]);
+      borrada = sc.target_id;
       await auditar(c, { actor: s.id, action: "usuario.borrar", targetKind: "user", targetId: sc.target_id, city: q.city_id, before: { estado: EST_CUENTA[u.status] ?? "activa" }, after: { estado: "borrándose · 30 días de gracia", pedido: sc.id }, reason: m });
     }
     await c.query(`update sensitive_changes set status = $2, decided_by = $3, decided_at = now(), decision_reason = $4 where id = $1`, [sc.id, aprobar ? "applied" : "rejected", s.id, m]);
@@ -625,6 +642,8 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
   if (r !== "ok" && r !== "ok-fusion" && r !== "ok-negocio") return no(r);
   listo();
   revalidatePath("/admin/usuarios");
+  // Decisión DE · Como si lo pidiera la persona: lo que nadie le aceptó se cancela, con el borrado ya guardado. Lo que falte lo termina el barrido.
+  if (borrada) await (await import("@/lib/partes-cierre")).cerrarLoNoAceptado({ persona: borrada }).catch((e) => console.error("[borrar cuenta] lo no aceptado: lo retoma el barrido", e));
   if (negocioCambiado) { revalidatePath("/admin/negocios"); revalidatePath(`/admin/negocios/${negocioCambiado}`); }
   if (avisosNeg.length) { const { avisar } = await import("@/lib/avisos"); for (const a of avisosNeg) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined); }
   if (rangoDe) await (await import("@/lib/puntos")).recalcularRango(rangoDe).catch(() => undefined);
@@ -1018,7 +1037,8 @@ export async function decidirNoche(id: string, pausar: boolean, texto: string): 
     // 4ie · «Plantones» pausa las visitas y pruebas de manejo (svc).
     const mod = q.queue === "grupo" || q.queue === "plantones" ? "svc" : "rsv";
     if (pausar) {
-      await c.query(`update businesses set modules_off = modules_off || jsonb_build_object($4::text, jsonb_build_object('reason', $2::text, 'at', now(), 'by', $3::text)), updated_at = now() where id = $1 and not (modules_off ? $4::text)`, [q.business_id, m, s.id, mod]);
+      // Con una revisión de «Posible estafa» encima, esta queda anotada debajo (lib/pausas.ts).
+      if ((await (await import("@/lib/pausas")).moduloDebajo(c, q.business_id, mod, m, s.id, true)) === "no") await c.query(`update businesses set modules_off = modules_off || jsonb_build_object($4::text, jsonb_build_object('reason', $2::text, 'at', now(), 'by', $3::text)), updated_at = now() where id = $1 and not (modules_off ? $4::text)`, [q.business_id, m, s.id, mod]);
       await auditar(c, { actor: s.id, action: "negocio.modulo.pausar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { modulo: q.queue === "grupo" ? "Inscripciones" : q.queue === "plantones" ? "Visitas" : "Mesas y lista", estado: "activo" }, after: { estado: "pausado", cola: q.queue === "mesa" ? "Mesas no respetadas" : q.queue === "plantones" ? "Plantones" : q.queue === "grupo" ? "Grupos que no abrieron" : "Sin identificación" }, reason: m });
     }
     await cerrar(c, q, s, pausar ? "pausar" : "revisado", m);
@@ -1102,7 +1122,7 @@ export async function decidirEstafa(id: string, accion: "sancion" | "sin_accion"
     if (!h || h.status === "resolved") return E2("Esta solicitud ya se resolvió.", "This request has already been resolved.");
     // 30 nov (0258 · segunda revisión de Fable) · Su propia ayuda tampoco se decide aquí (sancionar al negocio o «sin acción»). Guardián equipoNoActuaSobreSuPersona.
     if (await esSuPersona(c, s.id, h.uid)) return E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.");
-    const item = accion === "sancion" ? await E.sancionarPorAyuda(c, h.id, s.id, m) : await E.reanudarPausa(c, h.id, s.id, m);
+    const item = accion === "sancion" ? await E.sancionarPorAyuda(c, h.id, s.id, m) : volvioDe(await E.reanudarPausa(c, h.id, s.id, m));
     await c.query(`update help_requests set status = 'resolved', resolution = $2, resolved_at = now(), resolved_by = $3, closed_by = 'admin', updated_at = now() where id = $1::bigint`, [h.id, m, s.id]);
     await cerrar(c, q, s, accion === "sancion" ? "sancion" : "sin_accion", m);
     await auditar(c, { actor: s.id, action: accion === "sancion" ? "estafa.sancionar" : "estafa.sin_accion", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: h.number, caso: "abierto" }, after: { caso: accion === "sancion" ? "sanción: advertencia y anuncio retirado" : "sin acción", anuncio: item ?? "—", ...(accion === "sancion" && item ? { causa: "seguridad" } : {}) }, reason: m });
@@ -1124,6 +1144,7 @@ export async function decidirEstafa(id: string, accion: "sancion" | "sin_accion"
   return { ok: true, mensaje: accion === "sancion" ? E2("Sancionado: el anuncio queda fuera y el negocio tiene una advertencia. La persona ve tu respuesta.", "Penalized: the listing is taken down and the business gets a warning. The person sees your reply.") : item ? E2("Sin acción: el anuncio se ve otra vez. La persona ve tu respuesta.", "No action: the listing shows again. The person sees your reply.") : E2("Sin acción. La persona ve tu respuesta.", "No action. The person sees your reply.") };
 }
 
+const volvioDe = (x: { nombre: string; volvio: boolean } | null) => (x?.volvio ? x.nombre : null);
 /* 4if · Pausar o reanudar lo señalado mientras decides (con motivo; queda en la auditoría). */
 export async function pausaEstafa(id: string, pausar: boolean, texto: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -1132,6 +1153,7 @@ export async function pausaEstafa(id: string, pausar: boolean, texto: string): P
   const m = motivoOk(texto);
   if (m.length < 4) return no(E2("Escribe el motivo.", "Write the reason."));
   const E = await import("@/lib/ayuda-estafa");
+  let sigue = false;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -1142,13 +1164,14 @@ export async function pausaEstafa(id: string, pausar: boolean, texto: string): P
     if (await esSuPersona(c, s.id, h.user_id)) return E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.");
     if (h.on === pausar) return pausar ? E2("Ya está en pausa.", "It is already paused.") : E2("No está en pausa.", "It is not paused.");
     const item = pausar ? await E.pausarPorAyuda(c, h, { kind: "staff", id: s.id }) : await E.reanudarPausa(c, h.id, s.id, m);
-    if (item == null) return pausar ? E2("No hay nada que pausar (ya no se ve en su página).", "There is nothing to pause (it no longer shows on its page).") : E2("No se pudo reanudar: otra revisión abierta o el equipo lo ocultó por otra razón.", "It could not be resumed: another review is open or the team hid it for another reason.");
-    await auditar(c, { actor: s.id, action: pausar ? "estafa.pausar" : "estafa.reanudar", targetKind: "case", targetId: q.id, city: q.city_id, before: { anuncio: pausar ? "visible" : "en pausa" }, after: { anuncio: pausar ? "en pausa" : "visible", solicitud: h.number }, reason: m });
+    if (item == null) return pausar ? E2("No hay nada que pausar.", "There is nothing to pause.") : E2("No está en pausa.", "It is not paused.");
+    sigue = typeof item === "object" && !item.volvio;
+    await auditar(c, { actor: s.id, action: pausar ? "estafa.pausar" : "estafa.reanudar", targetKind: "case", targetId: q.id, city: q.city_id, before: { anuncio: pausar ? "visible" : "en pausa" }, after: { anuncio: pausar ? "en pausa" : sigue ? "sigue fuera por otra revisión o pausa" : "visible", solicitud: h.number }, reason: m });
     return "ok";
   });
   if (r !== "ok") return no(r);
   listo();
-  return { ok: true, mensaje: pausar ? E2("En pausa mientras decides.", "Paused while you decide.") : E2("Se ve otra vez; el caso sigue abierto.", "It shows again; the case stays open.") };
+  return { ok: true, mensaje: pausar ? E2("En pausa mientras decides.", "Paused while you decide.") : sigue ? E2("Tu parte quedó levantada, pero sigue sin verse: hay otra revisión abierta o está en pausa por otra razón.", "Your part was lifted, but it still doesn’t show: another review is open or it is paused for another reason.") : E2("Se ve otra vez; el caso sigue abierto.", "It shows again; the case stays open.") };
 }
 
 /* 4ig · «Vivienda justa». Una propiedad para mayores: «Confirmar» la deja como está; «No se confirma» la oculta con el motivo (la misma decisión

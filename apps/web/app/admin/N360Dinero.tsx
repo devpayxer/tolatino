@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 import type { Dinero } from "@/lib/admin-dinero";
 import { pagosPausar } from "./acciones-dinero";
+import { soltarCongelados } from "./previo-negocio";
 import { planAnular, planCortesia, planExtender, planQuitarCortesia, planReintentar } from "./acciones-planes";
 import type { Confirmar } from "./Colas";
 import { driveBloques } from "./DriveAdmin";
@@ -49,7 +50,11 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
   if (c?.pausado) B.push({ type: "note", tone: "danger", icon: "lock", t: E2(`Pagos en pausa desde el ${fecha(c.desde)}${c.quien ? ` por ${c.quien}` : ""}: ${c.motivo ?? "sin motivo"}. Se sigue cobrando; nada sale al banco hasta reanudar. El dueño lo ve en Cobros.`, `Payouts paused since ${fecha(c.desde)}${c.quien ? ` by ${c.quien}` : ""}: ${c.motivo ?? "no reason"}. Charging continues; nothing goes to the bank until resumed. The owner sees it in Payments.`) });
   if (c && c.pide.length) B.push({ type: "note", tone: "warn", icon: "info", t: E2(`Stripe todavía pide ${c.pide.length} ${c.pide.length === 1 ? "dato" : "datos"} al dueño. Mientras falten, los pagos al banco pueden detenerse.`, `Stripe still needs ${c.pide.length} ${c.pide.length === 1 ? "item" : "items"} from the owner. Until then, payouts may stop.`) });
   if (d.modo !== "stripe" || c?.sim) B.push({ type: "note", tone: "info", icon: "info", t: E2("Sandbox: los cobros van contra el simulador y no se mueve dinero real. Los pagos al banco se calculan de lo cobrado.", "Sandbox: charges go to the simulator and no real money moves. Payouts are calculated from what was charged.") });
+  const cg = d.congelado, gente = cg.gente.join(", ");
+  if (cg.todo) B.push({ type: "note", tone: "danger", icon: "lock", t: E2("Los pagos de este negocio y de sus eventos están congelados por seguridad. No salen hasta que el equipo los suelte.", "This business’s and its events’ payouts are frozen for safety. They don’t go out until the team releases them.") });
+  if (gente) B.push({ type: "note", tone: "danger", icon: "lock", t: E2(`Congelados por seguridad, de su equipo: ${gente}.`, `Frozen for safety, on its team: ${gente}.`) });
   const L: Bloque[] = [];
+  if (P.pausar && (cg.todo || gente)) L.push({ type: "acts", items: soltarCongelados(E2, id, nombre, cg.todo, gente, setConf) });
   if (c && P.pausar && (c.estado === "enabled" || c.pausado)) L.push({ type: "acts", items: [c.pausado
     ? { l: E2("Reanudar pagos", "Resume payouts"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Reanudar los pagos de ${nombre}`, `Resume payouts for ${nombre}`), cta: E2("Reanudar", "Resume"), sub: E2("Lo pendiente sale el próximo martes. El dueño recibe el aviso.", "What’s pending goes out next Tuesday. The owner gets the notice."), plantillas: [E2("Se resolvió la disputa.", "The dispute was resolved."), E2("Se confirmó que no hubo fraude.", "Confirmed there was no fraud.")], nota: "interna", hacer: (m) => pagosPausar(id, false, m) }) }
     : { l: E2("Pausar pagos", "Pause payouts"), v: "danger", icon: "lock", onClick: () => setConf({ titulo: E2(`Pausar los pagos de ${nombre}`, `Pause payouts for ${nombre}`), cta: E2("Pausar", "Pause"), peligro: true, sub: E2("El dinero sigue cobrándose pero no sale al banco hasta que lo reanudes. Úsalo con disputas o sospecha de fraude. El dueño recibe el aviso.", "Money is still charged but doesn’t go to the bank until you resume. Use it with disputes or suspected fraud. The owner gets the notice."), plantillas: POR(E2), nota: "persona", hacer: (m) => pagosPausar(id, true, m) }) }] });

@@ -43,6 +43,11 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 22 dic (Citas · salidas) · «No me atendieron» sin respuesta del negocio a tiempo: la cita se cancela y vuelve lo pagado. Y la rebaja acordada a media cita que no se terminó de aplicar.
         ["citasNoAtendidas", async () => (await import("./citas-no-atendida")).barrerNoAtendidas()], ["ayudaRebajas", async () => (await import("./ayuda-acuerdo")).barrerRebajas()],
         ["depositoSobra", async () => (await import("./deposito-sobra")).barrerSobras()],
+        // 23 dic (decisiones DE y EB, subida 2) · Lo que nadie aceptó de quien ya no sigue se cancela y su dinero vuelve; y la visita pagada de un plan que nadie marcó. Antes del aviso «negociosIdos».
+        // 24 dic (S-46, decisión IY) · Lo que falte de un negocio frenado por seguridad: cancelar lo no recibido, devolverlo y avisar. Antes de «partesCierre».
+        ["frenados", async () => (await import("./frenar-negocio")).barrerFrenados()],
+        ["partesCierre", async () => (await import("./partes-cierre")).barrerCierres()],
+        ["planesSinDar", async () => (await import("./planes")).barrerVisitasSinDar()],
         // 23 dic (H-1b, P2) · El negocio que dejó de dar servicio: la renta que nadie recogió se cierra y cada cliente con algo vivo recibe un aviso, uno por negocio.
         ["rentasNoRecogidas", () => rentas.barrerNoRecogidas()],
         ["negociosIdos", async () => (await import("./negocio-se-fue")).barrerNegociosIdos()],

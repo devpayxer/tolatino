@@ -2,7 +2,7 @@ import "server-only";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { cfgSql, valores } from "./config";
-import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
@@ -490,7 +490,7 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc):
         return { ok: true };
       }
       // Un curso: antes de empezar, la matrícula se devuelve completa; después, se queda con la escuela.
-      const tarde = o.status === "confirmed" && empezo(o);
+      const tarde = o.status === "confirmed" && empezo(o) && !(await negocioSeFue(c, o.biz)); // Decisión DE · si el lugar ya no da servicio, todo vuelve
       const pierde = tarde && o.mat > 0 && (o.pay === "captured" || o.pay === "partially_refunded");
       quedo = pierde;
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, respond_by = null, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
@@ -538,7 +538,7 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc):
   return r.ok ? { ok: true, quedo, baja, ...(soltada ? { soltada } : {}) } : r;
 }
 /* El cupo que ocupa una inscripción viva: el del grupo pedido o, si le propusieron otro, el propuesto. */
-async function soltarCupoVivo(c: PoolClient, o: Op) {
+export async function soltarCupoVivo(c: PoolClient, o: Pick<Op, "status" | "det">) {
   if (o.status === "change_proposed") await soltarCupo(c, { group_id: o.det.alt_group_id });
   else await soltarCupo(c, o.det);
 }
@@ -589,9 +589,10 @@ export async function cancelarInscNegocio(negocio: string, numero: string, motiv
    Lo que no ha empezado (sin contestar, con otra fecha propuesta o confirmado) se cancela en la transacción de quien decide (`c`); la devolución completa y el aviso
    van después, uno por uno, con su llave: `terminarInscSeguridad` la llama quien decidió y la repite el barrido hasta que no quede ninguna. Lo que ya empezó sigue. */
 const EN_REVISION = `exists (select 1 from businesses bz where bz.id = o.business_id and bz.modules_off->'svc'->>'reason' like 'Pausa por revisión de To''Latino%')`;
+const POR_ESTAFA = `(bz.modules_off->'svc'->>'reason' like 'Pausa por revisión de To''Latino%' or bz.modules_off->'svc'->>'reason' like 'Retirado por To''Latino%')`; // otra pausa deja seguir lo ya pedido
 const EN_ESPERA = `coalesce((select e.kind from operation_events e where e.operation_id = o.id and e.kind in ('insc_espera', 'insc_sigue') order by e.id desc limit 1), '') = 'insc_espera'`;
 // A quien se le pidió esperar no fue: aunque su fecha ya pasara, cuenta como sin empezar.
-const SEG_VIVAS = `o.business_id = $1 and o.status in ('pending', 'change_proposed', 'confirmed') and coalesce(o.status_detail, '') not in ('started', 'cancel_req')
+export const SEG_VIVAS = `o.business_id = $1 and o.status in ('pending', 'change_proposed', 'confirmed') and coalesce(o.status_detail, '') not in ('started', 'cancel_req')
   and (o.status <> 'confirmed' or o.details->>'starts_on' is null or (o.details->>'starts_on')::date >= (select (now() at time zone ci.timezone)::date from cities ci where ci.id = o.city_id) or ${EN_ESPERA})`;
 export async function personasInscSeguridad(c: Q, negocio: string): Promise<number> {
   return (await c.query<{ n: number }>(`select count(distinct o.user_id)::int as n from operations o where o.kind = 'enrollment' and ${SEG_VIVAS}`, [negocio])).rows[0]?.n ?? 0;
@@ -602,7 +603,7 @@ export async function cortarInscSeguridad(c: PoolClient, negocio: string, staffI
   const L = (await c.query<{ num: string }>(`select o.number as num from operations o where o.kind = 'enrollment' and ${SEG_VIVAS} order by o.id for update of o`, [negocio])).rows;
   for (const x of L) {
     const o = (await leerInsc(c, "o.number = $1", [x.num]))!;
-    await c.query(`update operations set status = 'cancelled', cancelled_by = 'admin', cancelled_at = now(), cancel_reason = 'seguridad_oculto', respond_by = null, details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ segBy: staffId })]);
+    await c.query(`update operations set status = 'cancelled', cancelled_by = 'admin', cancelled_at = now(), cancel_reason = 'cierre_equipo', respond_by = null, details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ segBy: staffId })]);
     await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
     await soltarCupoVivo(c, o);
     await ev(c, o.id, "insc_seg_cx", "system", null, { es: "La canceló To'Latino", en: "Cancelled by To'Latino" });
@@ -613,7 +614,7 @@ export async function cortarInscSeguridad(c: PoolClient, negocio: string, staffI
 export async function terminarInscSeguridad(negocio: string | null = null): Promise<number> {
   // Las que menos se han intentado, primero: una que falla no tapa a las demás.
   const L = (await db().query<{ num: string; by: string | null; paso: boolean }>(
-    `select number as num, details->>'segBy' as by, details ? 'segPaso' as paso from operations where cancel_reason = 'seguridad_oculto' and not (details ? 'segAt') and kind = 'enrollment' and ($1::text is null or business_id = $1)
+    `select number as num, details->>'segBy' as by, details ? 'segPaso' as paso from operations where cancel_reason = 'cierre_equipo' and not (details ? 'segAt') and kind = 'enrollment' and ($1::text is null or business_id = $1)
       order by coalesce((details->>'segN')::int, 0), operations.id limit 100`, [negocio])).rows;
   let n = 0;
   for (const x of L) {
@@ -652,16 +653,16 @@ async function esperarRevision(): Promise<number> {
        from operation_events v join operations o on o.id = v.operation_id and o.kind = 'enrollment' join cities c on c.id = o.city_id
       where v.kind = 'insc_espera' and v.at > now() - interval '60 days' and o.status = 'confirmed'
         and not exists (select 1 from operation_events w where w.operation_id = o.id and w.kind in ('insc_espera', 'insc_sigue') and w.id > v.id)
-        and not exists (select 1 from businesses bz where bz.id = o.business_id and bz.modules_off ? 'svc') order by v.id limit 200`)).rows;
+        and not exists (select 1 from businesses bz where bz.id = o.business_id and ${POR_ESTAFA}) order by v.id limit 200`)).rows;
   let n = E.length;
   for (const x of V) {
     const ok = await tx(async (c) => {
       await lockN(c, x.biz);
       await ponerAcceso(c, { sistema: "barrido-insc" });
       const o = await leerInsc(c, "o.number = $1", [x.num], true);
-      if (!o || o.status !== "confirmed" || (await c.query(`select 1 from businesses where id = $1 and modules_off ? 'svc'`, [x.biz])).rowCount) return false;
+      if (!o || o.status !== "confirmed" || (await c.query(`select 1 from businesses bz where bz.id = $1 and ${POR_ESTAFA}`, [x.biz])).rowCount) return false;
       if (x.sigue) return !!(await c.query(`insert into operation_events (operation_id, kind, actor) select o.id, 'insc_sigue', 'system' from operations o where o.id = $1::bigint and ${EN_ESPERA}`, [o.id])).rowCount;
-      await c.query(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), cancel_reason = 'seguridad_oculto', details = details || '{"segPaso": true}'::jsonb, updated_at = now() where id = $1::bigint`, [o.id]);
+      await c.query(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), cancel_reason = 'cierre_equipo', details = details || '{"segPaso": true}'::jsonb, updated_at = now() where id = $1::bigint`, [o.id]);
       await soltarCupoVivo(c, o);
       await ev(c, o.id, "insc_paso", "system", null, { es: "Su fecha pasó mientras la confirmábamos", en: "The date passed while we were confirming it" });
       return true;

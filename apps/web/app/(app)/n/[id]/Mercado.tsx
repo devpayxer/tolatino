@@ -73,7 +73,7 @@ export function useMerc(mp: MercPublico | null, es: boolean, sesion = false) {
   if (h.ebt) notes.push(["card", E2(`Acepta EBT / SNAP en la tienda${ord && h.pk ? " y en pickup" : ""}.`, `Takes EBT / SNAP in store${ord && h.pk ? " and at pickup" : ""}.`)]);
   if (mp.edad21) notes.push(["shield", mp.prods.some((p) => p.alcohol) ? E2("El alcohol es 21+: confirmas tu edad al pagar, se paga con tarjeta y se entrega en la mano a quien muestre su identificación. El tabaco y el vape son 21+ en la tienda.", "Alcohol is 21+: you confirm your age when you pay, it is paid by card and handed to whoever shows ID. Tobacco and vape are 21+ in store.") : E2("21+ con ID; no hay envío de alcohol ni tabaco.", "21+ with ID; no delivery of alcohol or tobacco.")]);
   const riel: { k: string; v: string }[] = [{ k: "PICKUP", v: h.pk ? E2("En 30–45 min", "In 30–45 min") : "No" }, { k: E2("ENVÍO", "DELIVERY"), v: h.env ? `${h.fee ? money(h.fee) : E2("Gratis", "Free")}${h.min ? E2(` · mín. ${money(h.min)}`, ` · min ${money(h.min)}`) : ""}` : "No" },
-    { k: E2("PAGO", "PAYMENT"), v: [h.ebt ? "EBT" : "", E2("tarjeta", "card"), h.cash ? E2("efectivo", "cash") : ""].filter(Boolean).join(" · ") }];
+    { k: E2("PAGO", "PAYMENT"), v: [h.ebt ? "EBT" : "", mp.tarjeta ? E2("tarjeta", "card") : "", h.cash ? E2("efectivo", "cash") : ""].filter(Boolean).join(" · ") || E2("En el mercado", "At the market") }];
   const agregar = (p: ProdMerc, x: Omit<LineaMerc, "item">) => {
     const otro = !!cart && cart.biz !== mp.negocio.id && cart.lines.length > 0;
     // Lo mismo (opciones y nota) cambia su cantidad; con otro corte u otra nota es otra línea.

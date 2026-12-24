@@ -5,6 +5,7 @@ const fs = require('fs'), path = require('path'), { spawnSync } = require('child
 const R = ENT.RAIZ, G = 'frenarPorSeguridad';
 const ER = 'apps/web/lib/evt-revision.ts', CX = 'apps/web/lib/evt-cambios.ts', FR = 'apps/web/lib/frenar.ts', LQ = 'apps/web/lib/evt-liquidacion.ts', AC = 'apps/web/app/admin/acciones-eventos.ts';
 const IN = 'apps/web/lib/inscripciones.ts';
+const PZ = 'apps/web/lib/pausas.ts', FN = 'apps/web/lib/frenar-negocio.ts', AN = 'apps/web/app/admin/acciones-negocios.ts', CO = 'apps/web/app/admin/acciones-colas.ts', PL = 'apps/web/lib/planes.ts', MN = 'packages/db/migrations/0998_negocio_frenado_por_seguridad.sql';
 const MG = 'packages/db/migrations/0994_evento_frenado_por_seguridad.sql';
 const casos = [
   [ER, 'const seguridad = ocultar && causa === "seguridad";', 'const seguridad = ocultar;', '«otra cosa» también cancela'],
@@ -29,6 +30,38 @@ const casos = [
   [IN, "+ 1) <= (now() at time zone c.timezone)::date and not ${EN_REVISION} and not ${EN_ESPERA}", '+ 1) <= (now() at time zone c.timezone)::date', 'lo que está en espera termina solo'],
   ['apps/web/lib/ayuda-estafa.ts', 'cortarInscSeguridad(c, h.business_id, staffId)', 'personasInscSeguridad(c, h.business_id)', 'sancionar no cancela lo pendiente'],
   ['apps/web/lib/evt-avisos.ts', "and e.hidden_cause is distinct from 'seguridad'`", '`', 'siguen los recordatorios de un evento oculto por seguridad'],
+  [AN, 'if (!k) return no(FALTA_CAUSA(E2));\n  let nombre', 'let nombre', 'suspender sin decir por qué'],
+  [AN, 'frenarNegocio(c, { negocio: b.id', 'frenarNegocio(db(), { negocio: b.id', 'el negocio se congela fuera de la transacción'],
+  [AN, 'if (r.ok && seguridad) await', 'if (r.ok && false) await', 'por seguridad no se cancela nada'],
+  [AN, '.frenarPersona(c, ', '.frenarPersona(db(), ', 'la persona se congela fuera de la transacción'],
+  [CO, 'if (k === "seguridad" && !s.puede("neg", "retirar")) return', 'if (false) return', 'desde Colas frena quien solo revisa'],
+  [FR, 'if (faltan) return', 'if (false) return', 'se suelta con devoluciones por salir'],
+  [FR, ".sinTerminar(c, negocio)", ".sinTerminar(db(), negocio)", 'lo que falta se cuenta fuera de la transacción que suelta'],
+  [FN, "and ${SIN_RECIBIR} and ${FRENADO})\n", "and false)\n", 'se suelta antes de cancelar lo pendiente'],
+  [PL, 'cerrado = true;', '', 'el plan de una visita ya devuelta a mano no termina nunca'],
+  ['apps/web/lib/ayuda-estafa.ts', 'if (h.kind === "item") await (await import("./visitas-inm")).cerrarAnuncio(c, h.business_id, h.ref);', '', 'reanudar toma el anuncio antes que el negocio'],
+  ['apps/web/lib/ayuda-estafa.ts', '  const queda = await quitarRevision(c, helpId, { ...h, kind: h.kind, ref: h.ref });', '  const queda = await quitarRevision(c, helpId, { ...h, kind: h.kind, ref: h.ref }); if (queda) return null;', 'levantar una revisión sin rastro'],
+  [CO, 'if (frenado) await', 'if (false) await', 'desde Colas no se cancela'],
+  [FN, 'select ${SIN_RECIBIR} and ${FRENADO} as ok', 'select ${SIN_RECIBIR} as ok', 'no se vuelve a mirar si el negocio sigue frenado'],
+  [FN, 'p.disputa || p.falta <= 0) continue;', 'p.falta <= 0) continue;', 'se devuelve lo que está en disputa'],
+  [FN, 'idem: llave(p.id)', 'idem: `${Date.now()}`', 'una devolución repetida con otra llave'],
+  [FN, 'if (await sinMasIntentos(p.id)) continue;', '', 'una que falla se pide cada minuto'],
+  [FN, 'if (q === false && x.vueltas < VUELTAS_AVISO) throw new Error("el aviso no quedó");', '', 'se da por terminada sin avisar'],
+  [FN, '[x.negocio, MOTIVO_NEUTRO, x.staff]', '[x.negocio, x.motivo, x.staff]', 'el motivo del equipo sale en Cobros'],
+  ['apps/web/lib/barrido.ts', '.barrerFrenados()', '.barrerNada()', 'el barrido no sigue lo que falta'],
+  [PL, "and b.hidden_cause = 'seguridad' for update of s", 'for update of s', 'se cancela el plan de un negocio oculto por otra cosa'],
+  [MN, 'h.id is not null or silla_congelada(m.id) as p', 'h.id is not null as p', 'restaurar el negocio suelta la cuenta de la persona'],
+  [MN, " or (b.status = 'hidden' and b.hidden_cause = 'seguridad')", '', 'oculto por seguridad sigue cobrando cuotas'],
+  [PZ, "'by', 'ayuda', 'antes', modules_off->$2::text", "'by', 'ayuda'", 'la revisión borra la pausa que había'],
+  [PZ, 'if (!q && x.ciudad) q = {', 'if (false) q = {', 'la ciudad apagada durante la revisión se pierde'],
+  [PZ, "when status = 'hidden' then jsonb_strip_nulls(", "when false then jsonb_strip_nulls(", 'la revisión borra por qué estaba oculto'],
+  [PZ, "case when hidden_prev is null then 'live' else 'hidden' end,", "'live',", 'al levantar la revisión se ve lo que otro ocultó'],
+  [PZ, "unpaused_at is null and status <> 'resolved'", 'unpaused_at is null', 'una sanción vieja sostiene la revisión nueva'],
+  ['apps/web/lib/ayuda-estafa.ts', 'kind = "svc"; ref = h.business_id;', 'if (false) { kind = "svc"; ref = h.business_id; }', 'la denuncia no se anota'],
+  [AN, 'if (rev && !ocultar) return { err:', 'if (false) return { err:', '360° muestra lo que está en revisión'],
+  [AN, '&& await P.enRevision(c, "svc", b.id))', '&& false)', '360° levanta la revisión'],
+  [AN, 'if (k === "seguridad") cortadas = await', 'if (false) cortadas = await', 'la vacante por seguridad deja vivas sus solicitudes'],
+  [CO, 'frenaElCambio(c, [sc.target_id, p.dup])', 'nada(c, [sc.target_id, p.dup])', 'se fusiona con los pagos congelados'],
 ];
 const guardian = () => { const r = spawnSync('node', ['guardianes/run.mjs', '--solo', G], { cwd: R, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return `${r.stdout || ''}${r.stderr || ''}`; };
 let bien = 0;

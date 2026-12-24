@@ -24,7 +24,7 @@ const casos = [
   [PN, 'const avOff = !todo ? [] : (await', 'const avOff = (await', 'los avisos del negocio (Más › Lo que te avisamos) solo para el dueño'],
   [PN, 'horario(), !todo ? null : db().query<{ n: number }>(`select count(*)::int as n from support_cases', 'horario(), db().query<{ n: number }>(`select count(*)::int as n from support_cases', 'los casos de Soporte del negocio solo para el dueño'],
   [PN, 'ver: pag ? { phone: telefonoBonito(b.phone),', 'ver: true ? { phone: telefonoBonito(b.phone),', 'el teléfono y el correo del dueño (ver) viajan solo con «Tu página»'],
-  [PN, '    pag ? licenciasDe(id) : Promise.resolve([]),', '    licenciasDe(id),', 'las licencias se consultan solo con «Tu página»'],
+  [PN, '    pag ? licenciasPanel(id) : Promise.resolve([]),', '    licenciasPanel(id),', 'las licencias se consultan solo con «Tu página»'],
   [PN, 'pag || cat ? permisosDe(id) : Promise.resolve(SIN_PERMISOS),', 'permisosDe(id),', 'qué permisos le faltan se consulta solo con «Tu página» o Lo que vendes'],
   [PN, 'lic: !pag || !(licCat.rows.length', 'lic: !(licCat.rows.length', 'las licencias viajan solo con «Tu página»'],
   [PN, 'video: pag ? await videoPanel(b.id) : { aprobado: null, revision: null, rechazado: null },', 'video: await videoPanel(b.id),', 'el video se consulta solo con «Tu página»'],
