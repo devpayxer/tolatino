@@ -73,3 +73,10 @@ Uber Direct (DA-02) · vista previa por rama con Vercel (decisión D).
 de abrir, con Envíos y Mandao (`docs/diseno/plan/repartidor-envios-mandao.md`), y sus líneas están en LAUNCH con destino 9w-N (9w-0, 3 dic).
 Uber Direct sigue fuera.
 - **Puerto Rico (FU, 23 dic):** después de la apertura. La zona y el estado ya son dato de la ciudad (`cities.timezone`, `cities.state`): falta añadir su zona a la lista de Super Admin › Ciudades y sus reglas por estado.
+- **«Letra más grande» en el panel y el Super Admin (24 dic):** hoy el ajuste agranda solo la app del vecino, y su texto lo dice. Dónde vive:
+  `users.big_text` → `yo().letra` (`apps/web/lib/cuenta.ts`) → `apps/web/app/(app)/layout.tsx` → `AppShell.tsx` pone `data-letra="grande"` → zoom de
+  1,12 en `globals.css`. El panel (`apps/web/app/panel`) y el Super Admin (`apps/web/app/admin`) tienen otro marco y no lo ponen; Repartidor y
+  Puerta tampoco. Simulado a 320 px en 53 pantallas del panel y del Super Admin: nada se mueve de lado ni se corta, salvo **un botón que no cabe**:
+  el feriado «Día de Martin Luther King Jr» en Panel › Tu página › Horario (317 px en 284; `especialesBloques` en `apps/web/app/panel/Panel.tsx`).
+  Al hacerlo: poner la marca en los dos marcos desde el servidor, dejar que ese botón parta en dos renglones, y cambiar el texto del ajuste
+  (`Ajustes.tsx`), la ayuda (`mi-cuenta.md`, `accesibilidad.md`) y la prueba `bus9t`. Faltan por mirar las hojas abiertas y los formularios.
