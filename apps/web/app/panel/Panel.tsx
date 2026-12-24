@@ -141,7 +141,7 @@ export function fechaCorta(iso: string, tz: string, es: boolean) {
 
 export type Form<T> = { key: string; d: T; dirty: boolean; set: (p: Partial<T>) => void };
 export type Sec = { blocks: (Bloque | null)[]; ed: Editor | null; tail?: (Bloque | null)[] };
-export type Editor = { F: Form<any>; l: string; valid: boolean; always?: boolean; apply: (d: any, huella?: string) => Promise<Res>; toast?: string | ((r: any) => string | undefined); onDone?: () => void };
+export type Editor = { F: Form<any>; l: string; valid: boolean; always?: boolean; apply: (d: any) => Promise<Res>; toast?: string | ((r: any) => string | undefined); onDone?: () => void };
 export type Ctx = {
   pst?: PstPanel; // P-3 · Panel › Puestos del mercado de agricultores
   tel: EsteTelefono;
@@ -249,7 +249,7 @@ function PanelBase({ porCerrar, pst, enc, act, cpa, cpaAuto, d, lang, ruta, modo
   // 9m · Mensajes abiertos: lo nuevo llega EN VIVO (RefrescoVivo, abajo: el aviso del SSE propio → la página se pone al día); ya no se pregunta cada
   // 5 segundos (guardián mensajesEnVivo). Lo escrito en el campo no se pierde (el formulario vive en el estado de la pantalla).
   const ed = (D?.ed ?? (desk || !ruta.det ? S.ed : null)) ?? null;
-  const commit = (e: Editor | null) => { if (!e) return; const k = e.F.key; guardaHorario((h) => e.apply(e.F.d, h), e.toast ?? E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), () => { setForms((z) => { const n = { ...z }; delete n[k]; return n; }); e.onDone?.(); }); };
+  const commit = (e: Editor | null) => { if (!e) return; const k = e.F.key; guardaHorario(() => e.apply(e.F.d), e.toast ?? E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), () => { setForms((z) => { const n = { ...z }; delete n[k]; return n; }); e.onDone?.(); }); };
   const discard = (e: Editor | null) => { if (!e) return; const k = e.F.key; setForms((z) => { const n = { ...z }; delete n[k]; return n; }); if (!desk && ruta.det) closeDet(); };
   const edActs = (e: Editor | null): Bloque | null => e && desk ? { type: "acts", pt: "6px", items: ([{ l: e.l, v: "primary", icon: "check", off: soloVer || !(e.F.dirty || e.always) || !e.valid || pending, onClick: () => commit(e) }] as Accion[]).concat(e.F.dirty ? [{ l: E2("Descartar", "Discard"), v: "secondary", icon: null, off: false, onClick: () => discard(e) }] : []) } : null;
   const mainBlocks: (Bloque | null)[] = !desk && ruta.det && D ? [...D.blocks, edActs(D.ed), ...(D.tail ?? [])] : [...S.blocks, edActs(S.ed), ...(S.tail ?? [])];
@@ -636,7 +636,7 @@ function resumen(c: Ctx, k: string) {
 /* Tu página (DASH-PAGINA, inicio del panel). */
 function pagina(c: Ctx): (Bloque | null)[] {
   const { d, E2, es } = c, f = d.fuerza, out: (Bloque | null)[] = [...avisosAdmin(c, "pag")];
-  if (d.st.closedToday) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Cerraste por hoy: tu página dice «Cerrado hoy» y no recibes pedidos ni citas. Mañana abres normal.", "You closed for today: your page says “Closed today” and you get no orders or bookings. Tomorrow you open as usual."), cta: E2("Abrir", "Open"), onCta: () => c.guardaHorario((h) => cerrarPorHoy(d.id, false, h), E2("Abierto otra vez.", "Open again.")) });
+  if (d.st.closedToday) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Cerraste por hoy: tu página dice «Cerrado hoy» y no recibes pedidos ni citas. Mañana abres normal.", "You closed for today: your page says “Closed today” and you get no orders or bookings. Tomorrow you open as usual."), cta: E2("Abrir", "Open"), onCta: () => c.guardaHorario(() => cerrarPorHoy(d.id, false), E2("Abierto otra vez.", "Open again.")) });
   out.push({
     type: "hero", t: d.name, ini: d.ph ? "" : d.name.slice(0, 1), ph: d.ph ? `url("${d.ph}")` : "", st: d.st.text.toUpperCase(),
     stFg: d.st.open ? "var(--tl-signal)" : "var(--tl-pro)", stDot: d.st.open ? "var(--tl-signal)" : "var(--tl-pro)", plan: d.pro ? "PRO" : "FREE", planV: d.pro ? "pro" : "filter",
@@ -675,7 +675,7 @@ function pagina(c: Ctx): (Bloque | null)[] {
 /* Hoy (DASH-HOY): pedidos de Comida (2c). Citas, mensajes y reseñas llegan con sus bloques. */
 function hoy(c: Ctx): (Bloque | null)[] {
   const { d, E2, es } = c, out: (Bloque | null)[] = [...avisosAdmin(c, "hoy"), ...d.anuncios.map((a): Bloque => ({ type: "note", tone: "info", icon: "bell", t: a.text }))];
-  if (d.st.closedToday) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Cerraste por hoy: tu página dice «Cerrado hoy» y no recibes pedidos ni citas. Mañana abres normal.", "You closed for today: your page says “Closed today” and you get no orders or bookings. Tomorrow you open as usual."), cta: E2("Abrir", "Open"), onCta: () => c.guardaHorario((h) => cerrarPorHoy(d.id, false, h), E2("Abierto otra vez.", "Open again.")) });
+  if (d.st.closedToday) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Cerraste por hoy: tu página dice «Cerrado hoy» y no recibes pedidos ni citas. Mañana abres normal.", "You closed for today: your page says “Closed today” and you get no orders or bookings. Tomorrow you open as usual."), cta: E2("Abrir", "Open"), onCta: () => c.guardaHorario(() => cerrarPorHoy(d.id, false), E2("Abierto otra vez.", "Open again.")) });
   const nc = c.porCerrar ?? 0; // CIT-3 · la tarea se queda hasta que no quede ninguna
   if (nc) out.push({ type: "note", tone: "warn", icon: "calendar", t: nc === 1 ? E2("Tienes 1 reserva en un día que cierras", "You have 1 booking on a day you close") : E2(`Tienes ${nc} reservas en días que cierras`, `You have ${nc} bookings on days you close`), cta: E2("Resolver", "Sort out"), onCta: () => c.setUi({ resolver: true }) });
   out.push(...vivosBloques(c)); // C-4a · cerró por hoy: los pedidos de hoy que siguen vivos
@@ -711,8 +711,8 @@ function hoy(c: Ctx): (Bloque | null)[] {
   out.push(...hoyJobs(c));
   out.push({ type: "group", k: E2("ACCIONES RÁPIDAS", "QUICK ACTIONS") });
   out.push({ type: "acts", items: [d.st.closedToday
-    ? { l: E2("Abrir de nuevo", "Reopen"), icon: "clock", onClick: () => c.guardaHorario((h) => cerrarPorHoy(d.id, false, h), E2("Abierto otra vez.", "Open again.")) }
-    : { l: E2("Cerrar por hoy", "Close for today"), icon: "clock", onClick: () => c.guardaHorario((h) => cerrarPorHoy(d.id, true, h), E2("Cerrado por hoy. Tu página lo dice.", "Closed for today. Your page says so."), undefined, true) }] });
+    ? { l: E2("Abrir de nuevo", "Reopen"), icon: "clock", onClick: () => c.guardaHorario(() => cerrarPorHoy(d.id, false), E2("Abierto otra vez.", "Open again.")) }
+    : { l: E2("Cerrar por hoy", "Close for today"), icon: "clock", onClick: () => c.guardaHorario(() => cerrarPorHoy(d.id, true), E2("Cerrado por hoy. Tu página lo dice.", "Closed for today. Your page says so."), undefined, true) }] });
   return out;
 }
 
@@ -853,7 +853,7 @@ function horario(c: Ctx): { blocks: (Bloque | null)[]; ed: Editor } {
   });
   if (!d.pro) out.push({ type: "note", tone: "warn", icon: "star", t: siVendePro(c, E2("Con Free: un horario por día. Los tramos son de Pro.", "On Free: one window per day. Windows are Pro."), E2("Con Free: un horario por día.", "On Free: one window per day.")) });
   out.push(...especialesBloques(c));
-  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: true, apply: (x, h) => horarioGuardar(d.id, x.hours, h), onDone: () => c.setUi({ dayOpen: -1 }) } };
+  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: true, apply: (x) => horarioGuardar(d.id, x.hours), onDone: () => c.setUi({ dayOpen: -1 }) } };
 }
 
 /* 9n · Feriados, vacaciones, días propios y «Abro por temporada» (L114). Se guardan al tocar (no con «Guardar» del horario); la página, las citas y
@@ -866,13 +866,13 @@ function especialesBloques(c: Ctx): (Bloque | null)[] {
   out.push({ type: "group", k: E2("FERIADOS · TOCA LOS QUE CIERRAS", "HOLIDAYS · TAP THE ONES YOU CLOSE") });
   out.push({ type: "chips", help: E2("TU PÁGINA DICE «CERRADO» ESE DÍA Y NO RECIBES PEDIDOS NI CITAS", "YOUR PAGE SAYS “CLOSED” THAT DAY AND YOU GET NO ORDERS OR BOOKINGS"),
     items: d.feriados.slice(0, 10).map((f) => { const on = marcado(f.key, f.dia); return { l: `${nm(f.name)} · ${fecha(f.dia)}`, v: on ? "selected" : "filter",
-      onClick: () => c.guardaHorario((h) => feriadoMarcar(d.id, f.key, f.dia, !on, h), on ? E2("Abres ese día como siempre.", "You open that day as usual.") : E2("Listo: ese día sale cerrado.", "Done: that day shows closed."), undefined, !on) }; }) });
+      onClick: () => c.guardaHorario(() => feriadoMarcar(d.id, f.key, f.dia, !on), on ? E2("Abres ese día como siempre.", "You open that day as usual.") : E2("Listo: ese día sale cerrado.", "Done: that day shows closed."), undefined, !on) }; }) });
   const prox = d.especiales.filter((x) => x.kind !== "season" && !x.feriado), temp = d.especiales.find((x) => x.kind === "season") ?? null;
   const KL: Record<string, [string, string]> = { vacation: ["Vacaciones", "Vacation"], own: ["Día con otro horario", "Day with other hours"], holiday: ["Cerrado", "Closed"], scheduled: ["Día especial", "Special day"] };
   out.push({ type: "group", k: E2("VACACIONES Y DÍAS PROPIOS", "VACATIONS AND YOUR OWN DAYS") });
   if (prox.length) out.push({ type: "rows", items: prox.map((x) => ({ key: x.id, icon: x.cerrado ? "close" : "clock", t: `${x.desde === x.hasta ? fecha(x.desde) : `${fecha(x.desde)} – ${fecha(x.hasta)}`}${x.label ? ` · ${nm(x.label)}` : ""}`,
     s: x.cerrado ? `${E2(...KL[x.kind] ?? KL.holiday!)} · ${E2("cerrado", "closed")}` : `${E2(...KL[x.kind] ?? KL.own!)} · ${x.ranges.map(([a, b]) => `${fmtHora(Number(a.slice(0, 2)) + Number(a.slice(3)) / 60)} – ${fmtHora(Number(b.slice(0, 2)) + Number(b.slice(3)) / 60)}`).join(", ")}`,
-    chev: false, compact: true, acts: [{ l: E2("Quitar", "Remove"), v: "secondary", off: c.pending, onClick: () => c.guardaHorario((h) => especialQuitar(d.id, x.id, h), E2("Quitado.", "Removed.")) }] })) });
+    chev: false, compact: true, acts: [{ l: E2("Quitar", "Remove"), v: "secondary", off: c.pending, onClick: () => c.guardaHorario(() => especialQuitar(d.id, x.id), E2("Quitado.", "Removed.")) }] })) });
   const f = c.ui.esp as { kind: "vacation" | "own" | "season"; desde: string; hasta: string; cerrado: boolean; a: string; b: string; nombre: string } | undefined;
   const set = (p: Partial<NonNullable<typeof f>>) => c.setUi({ esp: { ...f!, ...p } });
   const nuevo = (kind: "vacation" | "own" | "season") => c.setUi({ esp: { kind, desde: d.hoy.fecha ?? "", hasta: "", cerrado: kind !== "own", a: "09:00", b: "15:00", nombre: "" } });
@@ -885,16 +885,16 @@ function especialesBloques(c: Ctx): (Bloque | null)[] {
       if (!f.cerrado) out.push({ type: "field", k: E2("ABRO · HH:MM", "OPEN · HH:MM"), val: f.a, onChange: (v) => set({ a: v.replace(/[^\d:]/g, "").slice(0, 5) }) }, { type: "field", k: E2("CIERRO · HH:MM", "CLOSE · HH:MM"), val: f.b, onChange: (v) => set({ b: v.replace(/[^\d:]/g, "").slice(0, 5) }) });
     }
     out.push({ type: "field", k: E2("NOMBRE · OPCIONAL", "NAME · OPTIONAL"), val: f.nombre, max: 60, ph: E2("Ej. Inventario", "e.g. Inventory"), onChange: (v) => set({ nombre: v.slice(0, 60) }) });
-    out.push({ type: "acts", items: [{ l: E2("Guardar el día", "Save the day"), v: "primary", icon: "check", off: c.pending || f.desde.length !== 10, onClick: () => c.guardaHorario((h) => especialAgregar(d.id, f, h), E2("Guardado: tu página ya lo dice.", "Saved: your page shows it now."), () => c.setUi({ esp: undefined }), f.cerrado) },
+    out.push({ type: "acts", items: [{ l: E2("Guardar el día", "Save the day"), v: "primary", icon: "check", off: c.pending || f.desde.length !== 10, onClick: () => c.guardaHorario(() => especialAgregar(d.id, f), E2("Guardado: tu página ya lo dice.", "Saved: your page shows it now."), () => c.setUi({ esp: undefined }), f.cerrado) },
       { l: E2("Cancelar", "Cancel"), v: "secondary", onClick: () => c.setUi({ esp: undefined }) }] });
   } else out.push({ type: "acts", items: [{ l: E2("Agregar vacaciones o un día", "Add a vacation or a day"), v: "secondary", icon: "plus", onClick: () => nuevo("vacation") }] });
   out.push({ type: "group", k: E2("ABRO POR TEMPORADA", "SEASONAL") });
   if (temp) out.push({ type: "rows", items: [{ icon: "calendar", t: `${fecha(temp.desde)} – ${fecha(temp.hasta)}`, s: E2("Solo abres en estas fechas: fuera de ellas tu página dice cerrado.", "You only open on these dates: outside them your page says closed."), chev: false, compact: true,
-    acts: [{ l: E2("Quitar", "Remove"), v: "secondary", off: c.pending, onClick: () => c.guardaHorario((h) => especialQuitar(d.id, temp.id, h), E2("Abres todo el año.", "You open all year.")) }] }] });
+    acts: [{ l: E2("Quitar", "Remove"), v: "secondary", off: c.pending, onClick: () => c.guardaHorario(() => especialQuitar(d.id, temp.id), E2("Abres todo el año.", "You open all year.")) }] }] });
   else if (f?.kind === "season") {
     out.push({ type: "field", k: E2("ABRES DESDE · AAAA-MM-DD", "OPEN FROM · YYYY-MM-DD"), val: f.desde, ph: "2027-05-01", onChange: (v) => set({ desde: v.replace(/[^\d-]/g, "").slice(0, 10) }) });
     out.push({ type: "field", k: E2("HASTA · AAAA-MM-DD", "UNTIL · YYYY-MM-DD"), val: f.hasta, ph: "2027-09-30", onChange: (v) => set({ hasta: v.replace(/[^\d-]/g, "").slice(0, 10) }) });
-    out.push({ type: "acts", items: [{ l: E2("Guardar la temporada", "Save the season"), v: "primary", icon: "check", off: c.pending || f.desde.length !== 10 || f.hasta.length !== 10, onClick: () => c.guardaHorario((h) => especialAgregar(d.id, f, h), E2("Guardado: fuera de esas fechas sales cerrado.", "Saved: outside those dates you show closed."), () => c.setUi({ esp: undefined }), true) },
+    out.push({ type: "acts", items: [{ l: E2("Guardar la temporada", "Save the season"), v: "primary", icon: "check", off: c.pending || f.desde.length !== 10 || f.hasta.length !== 10, onClick: () => c.guardaHorario(() => especialAgregar(d.id, f), E2("Guardado: fuera de esas fechas sales cerrado.", "Saved: outside those dates you show closed."), () => c.setUi({ esp: undefined }), true) },
       { l: E2("Cancelar", "Cancel"), v: "secondary", onClick: () => c.setUi({ esp: undefined }) }] });
   } else out.push({ type: "rows", items: [{ icon: "calendar", t: E2("Abro todo el año", "Open all year"), s: E2("¿Solo abres unos meses? Pon las fechas y fuera de ellas tu página dice cerrado.", "Only open some months? Set the dates and outside them your page says closed."), chev: false, compact: true,
     acts: [{ l: E2("Poner temporada", "Set a season"), v: "secondary", onClick: () => nuevo("season") }] }] });

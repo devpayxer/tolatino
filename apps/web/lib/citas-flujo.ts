@@ -315,14 +315,23 @@ async function recordatorios() {
   for (const [k, desde, hasta] of [["rec24", "2 hours", "24 hours"], ["rec2", "0 minutes", "2 hours"]] as const) { // BEL-1 · «hoy» o «mañana» es el día de la ciudad de la cita, no cuántas horas faltan
     // 9n-4 · La visita de un plan (una cita de $0 que paga el plan) también recibe el suyo: el de 24 h es «Mañana es tu visita» con la franja de
     // llegada (plan_visita). Que sea de $0 no la deja fuera (nada aquí mira el dinero).
+    // 24 dic (Belleza, regla 7) · La de un día u hora que el negocio cerró no recibe su recordatorio, salvo «La atiendo igual» (cierraA). No se marca: si después la atiende igual, le llega.
+    const V = (await db().query<{ id: string; biz: string; mid: string | null; dur: number; det: Record<string, unknown>; ymd: string; hm: string }>(
+      `select o.id::text, o.business_id as biz, o.member_id::text as mid, coalesce(o.duration_min, 30) as dur, o.details as det, (o.scheduled_at at time zone ci.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone ci.timezone, 'HH24:MI') as hm
+         from operations o join cities ci on ci.id = o.city_id
+        where o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') = '' and coalesce((o.details->>'sms')::boolean, true)
+          and not (o.details ? $1) and o.scheduled_at > now() + $2::interval and o.scheduled_at <= now() + $3::interval and o.confirmed_at < now() - interval '10 minutes'`, [k, desde, hasta])).rows;
+    const van: string[] = [];
+    for (const o of V) if (!(await cierraA(db(), o, o.ymd, hm2m(o.hm)))) van.push(o.id);
+    if (!van.length) continue;
     const L = (await db().query<{ number: string; plan: boolean; hoy: boolean; h1: string; h2: string }>(
       `update operations o set details = o.details || jsonb_build_object('${k}', now()), updated_at = now()
         from cities ci
         where ci.id = o.city_id and o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') = '' and coalesce((o.details->>'sms')::boolean, true)
           and not (o.details ? '${k}') and o.scheduled_at > now() + interval '${desde}' and o.scheduled_at <= now() + interval '${hasta}'
-          and o.confirmed_at < now() - interval '10 minutes'
+          and o.confirmed_at < now() - interval '10 minutes' and o.id = any($1::bigint[])
         returning o.number, coalesce(o.details->>'k', '') = 'plan' as plan, (o.scheduled_at at time zone ci.timezone)::date = (now() at time zone ci.timezone)::date as hoy,
-                  to_char(o.scheduled_at at time zone ci.timezone, 'FMHH12:MI AM') as h1, to_char((o.scheduled_at + make_interval(mins => greatest(30, coalesce(o.duration_min, 120)))) at time zone ci.timezone, 'FMHH12:MI AM') as h2`)).rows;
+                  to_char(o.scheduled_at at time zone ci.timezone, 'FMHH12:MI AM') as h1, to_char((o.scheduled_at + make_interval(mins => greatest(30, coalesce(o.duration_min, 120)))) at time zone ci.timezone, 'FMHH12:MI AM') as h2`, [van])).rows;
     for (const x of L) {
       if (k === "rec24" && !x.hoy && x.plan && x.h1) await avisarCliente(x.number, "plan_visita", { franja: { es: `${x.h1} y las ${x.h2}`, en: `${x.h1} and ${x.h2}` } });
       else await avisarCliente(x.number, "cita_rec", { cuando: x.hoy ? { es: "hoy", en: "today" } : { es: "mañana", en: "tomorrow" } });

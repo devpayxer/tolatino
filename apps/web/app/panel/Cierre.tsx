@@ -8,32 +8,19 @@ import type { Res } from "./acciones";
 import { cierreAtender, cierreCancelar, cierreLista } from "./acciones-cierre";
 import type { Ctx } from "./Panel";
 
-/* 24 dic (CIT-3; docs/diseno/plan/cierre-con-citas.md › Pantallas) · Las dos hojas del panel: «antes de guardar» (lo que el cambio deja dentro) y «Resolver» (una o todas). El servidor decide
+/* 24 dic (CIT-3; docs/diseno/plan/cierre-con-citas.md › Pantallas) · La hoja del panel «Resolver» (una o todas): se abre sola si lo que se guardó dejó reservas dentro. El servidor decide
    qué entra, qué salida tiene cada una y quién puede; aquí solo se enseña y se manda. */
 const Icon = UI.Icon as ComponentType<any>;
 
-type Respuesta = { ok: boolean; mensaje?: { es: string; en: string }; dentro?: unknown; hoja?: boolean };
-export type AlGuardar = (f: (huella?: string) => Promise<Respuesta>, ok?: string | ((r: any) => string | undefined), after?: (r: any) => void, cierra?: boolean) => Promise<boolean>;
-type Antes = { lista: ListaFuera; cierra: boolean; seguir: (huella: string, luego?: () => void) => void };
+type Respuesta = { ok: boolean; mensaje?: { es: string; en: string }; dentro?: unknown };
+export type AlGuardar = (f: () => Promise<Respuesta>, ok?: string | ((r: any) => string | undefined), after?: (r: any) => void, cierra?: boolean) => Promise<boolean>;
 
-/* Envuelve a toda acción que escribe un horario: si el servidor contesta con lo que queda dentro, no se dice el error, se abre la hoja; al repetir con su huella se hace lo de siempre al guardar. */
+/* Envuelve a toda acción que puede dejar una reserva sin resolver: el servidor guarda siempre y, si algo quedó dentro y esta persona lo puede ver, se abre «Resolver». */
 export function useGuardaHorario(run: Ctx["run"], setUi: Ctx["setUi"]): AlGuardar {
-  return useCallback<AlGuardar>((f, ok, after, cierra = false) => {
-    const va = (huella?: string, luego?: () => void): Promise<boolean> => {
-      let hoja = false;
-      return run(async () => {
-        const r = await f(huella);
-        if (!r.ok && r.dentro) {
-          hoja = true;
-          setUi({ cierre: { lista: r.dentro as ListaFuera, cierra, seguir: (h: string, l?: () => void) => void va(h, l) } satisfies Antes });
-          return { ok: true, hoja: true } as Res;
-        }
-        setUi({ cierre: null });
-        return r as Res;
-      }, (r: Respuesta) => (r.hoja ? undefined : typeof ok === "function" ? ok(r) : ok), (r: Respuesta) => { if (r.hoja) return; after?.(r); luego?.(); }).then((bien) => bien && !hoja);
-    };
-    return va();
-  }, [run, setUi]);
+  return useCallback<AlGuardar>((f, ok, after) => run(async () => (await f()) as Res, ok, (r: Respuesta) => {
+    after?.(r);
+    if ((r.dentro as ListaFuera | undefined)?.lista?.length) setUi({ resolver: true });
+  }), [run, setUi]);
 }
 
 const DET = { cita: "cita", mesa: "rsv", visita: "vis" } as const;
@@ -55,19 +42,6 @@ function Hoja({ c, titulo, onCerrar, children }: { c: Ctx; titulo: string; onCer
       </div>
     </div>
   );
-}
-
-function AntesDeGuardar({ c, a }: { c: Ctx; a: Antes }) {
-  const { E2, es } = c, n = cuantas(a.lista.n)[es ? "es" : "en"], cerrar = () => c.setUi({ cierre: null });
-  const titulo = E2(`Tienes ${n} en ese horario`, `You have ${n} in those hours`);
-  const bloques: Bloque[] = [{ type: "head", t: titulo, s: E2("Nada se cancela solo.", "Nothing is cancelled on its own.") }];
-  if (a.lista.lista) bloques.push({ type: "rows", items: a.lista.lista.map((x) => filaDe(c, x)) });
-  bloques.push({ type: "acts", items: [
-    ...(a.lista.lista ? [{ l: E2("Resolverlas ahora", "Sort them now"), v: "primary", icon: "check", off: c.pending, onClick: () => a.seguir(a.lista.huella, () => c.setUi({ resolver: true })) }] : []),
-    { l: E2("Guardar y resolver después", "Save and sort later"), v: a.lista.lista ? "secondary" : "primary", icon: null, off: c.pending, onClick: () => a.seguir(a.lista.huella) },
-    { l: a.cierra ? E2("No cerrar", "Don’t close") : E2("No guardar", "Don’t save"), v: "secondary", icon: null, off: c.pending, onClick: cerrar },
-  ] });
-  return <Hoja c={c} titulo={titulo} onCerrar={cerrar}><PanelBloques bloques={bloques} h1={20} /></Hoja>;
 }
 
 type Lista = Awaited<ReturnType<typeof cierreLista>>;
@@ -122,6 +96,5 @@ function Resolver({ c }: { c: Ctx }) {
 }
 
 export function HojaCierre({ c }: { c: Ctx }) {
-  const a = c.ui.cierre as Antes | null | undefined;
-  return a ? <AntesDeGuardar c={c} a={a} /> : c.ui.resolver ? <Resolver c={c} /> : null;
+  return c.ui.resolver ? <Resolver c={c} /> : null;
 }

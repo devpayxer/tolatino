@@ -767,6 +767,21 @@ export async function rsvProponer(negocio: string, numero: string, h: number, ac
     return { ok: true };
   });
 }
+/* Pieza A · «Proponer otra hora» desde una lista (lib/cierre-citas.ts): la misma puerta (rsvProponer), con su día, y el aviso al cliente después de guardar. */
+export async function proponerMesa(negocio: string, numero: string, f: { ymd: string; m: number }, actorId: string, alGuardar?: AlGuardar): Promise<ResR> {
+  const v = await rsvDe(null, numero, negocio);
+  if (!v) return no("Esa reservación no existe.", "That reservation does not exist.");
+  if (f.ymd !== v.ymd) return no("Elige una hora del mismo día.", "Choose a time on the same day.");
+  const r = await rsvProponer(negocio, numero, f.m, actorId, alGuardar);
+  if (r.ok) await (await import("./avisos")).avisarMesa(numero, "rsv_prop").catch((e) => console.error(`[mesas] ${numero}: el aviso de la otra hora no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  return r;
+}
+/* La primera hora con mesa para esa reservación, después de la suya, que no esté en `dadas` («ymd:m»). Solo mira: rsvProponer la vuelve a comprobar. */
+export async function primeraMesa(negocio: string, numero: string, dadas: Set<string>): Promise<{ ymd: string; m: number } | { no: Bi }> {
+  const v = await rsvDe(null, numero, negocio);
+  const m = v?.st === "ok" ? (await horasParaCambiar(negocio, v)).filter((h) => h > v.h && !dadas.has(`${v.ymd}:${h}`)).sort((a, b) => a - b)[0] : undefined;
+  return v && m !== undefined ? { ymd: v.ymd, m } : { no: { es: "No hay otra hora con mesa ese día.", en: "There is no other time with a table that day." } };
+}
 /* CIT-3 · El restaurante retira la hora que propuso: la mesa sigue a la suya. El aviso va después de guardar. */
 export async function retirarMesa(negocio: string, numero: string, actorId: string, alGuardar?: AlGuardar): Promise<ResR> {
   if (!/^R-\d{1,10}$/.test(numero)) return no("Esa reservación no existe.", "That reservation does not exist.");

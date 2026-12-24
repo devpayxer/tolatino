@@ -1,6 +1,8 @@
 "use server";
 /* Decisiones de las colas (ADM-COLAS). Cada una: permiso (colas:aprobar), la cola es de su rol y de su ciudad, el
    caso sigue abierto → cambio en la fuente + caso decidido + auditoría con motivo, en una transacción. */
+import { avisarPorDecidir } from "@/lib/cierre-citas";
+import { candados, mirandoEn, type Fuera } from "@/lib/fuera-de-horario";
 import { FALTA_CAUSA, causaOculto } from "@/lib/causa-oculto";
 import { revalidatePath } from "next/cache";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
@@ -27,6 +29,9 @@ import { cancelarNoAtendida, devolverNoAtendida } from "@/lib/citas-no-atendida"
 import { EN_DISPUTA } from "@/lib/cobro-queda";
 
 export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string; confirma?: { n: number; centavos: number; fallidas: number; clave: string } /* se puede, con una segunda confirmación (previo-negocio.ts) */ };
+/* Belleza, pieza A · Lo que un cambio desde una cola dejó sin resolver: el negocio recibe el aviso, después de guardar. */
+type Dentro = { id: string; L: Fuera[] };
+const avisarDentro = async (d: Dentro | null): Promise<void> => { if (d) await avisarPorDecidir(d.id, d.L, `biz_por_decidir:${d.id}:${new Date().toISOString().slice(0, 16)}`); };
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
 const motivoLargo = (m: unknown) => typeof m === "string" && m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().length > 500;
@@ -323,14 +328,17 @@ export async function decidirNuevo(id: string, accion: "ok" | "ocultar", motivo:
   const biz = k === "seguridad" && /^\d+$/.test(String(id)) ? (await db().query<{ b: string | null }>(`select business_id as b from queue_items where id = $1::bigint and queue = 'nuevo'`, [id])).rows[0]?.b : null;
   const previo = biz ? await (await import("@/lib/frenar-negocio")).previoNegocio(s, biz) : null;
   let frenado = null as { id: string; nombre: string } | null;
+  let dentro = null as Dentro | null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "nuevo") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     if (accion === "ocultar") {
+      await candados(c, q.business_id!); // antes de tomar la fila del negocio: quien reserva los pide en ese orden
       const b = (await c.query<{ name: string }>(`select name from businesses where id = $1 and status = 'active' for update`, [q.business_id])).rows[0];
       if (b && k === "seguridad") { await (await import("@/lib/frenar-negocio")).frenarNegocio(c, { negocio: q.business_id!, ciudad: q.city_id!, staff: s.id, motivo: m }); frenado = { id: q.business_id!, nombre: b.name }; }
-      const u = await c.query(`update businesses set status = 'hidden', status_reason = $2, status_at = now(), status_by = $3, hidden_cause = $4, updated_at = now() where id = $1 and status = 'active'`, [q.business_id, m, s.id, k]);
+      const { r: u, dentro: L } = await mirandoEn(c, q.business_id!, () => c.query(`update businesses set status = 'hidden', status_reason = $2, status_at = now(), status_by = $3, hidden_cause = $4, updated_at = now() where id = $1 and status = 'active'`, [q.business_id, m, s.id, k]));
+      if (!frenado) dentro = { id: q.business_id!, L }; // por seguridad se cancelan y se avisan aparte
       if (!u.rowCount) return E2("Ese negocio ya no está a la vista: míralo en su 360° y cierra este caso con «Todo bien».", "That business is no longer visible: check its 360° and close this case with “All good”.");
       await auditar(c, { actor: s.id, action: "negocio.ocultar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { estado: "visible" }, after: { estado: "oculto", causa: k, ...(k === "seguridad" ? { pagos: "congelados", ...(previo ? { personas: previo.personas, por_devolver: previo.devuelve, por_soltar: previo.suelta } : {}) } : {}) }, reason: m });
     } else {
@@ -341,6 +349,7 @@ export async function decidirNuevo(id: string, accion: "ok" | "ocultar", motivo:
   });
   if (r !== "ok") return no(r);
   if (frenado) await (await import("@/lib/frenar-negocio")).despuesDeFrenar(frenado.id, frenado.nombre);
+  await avisarDentro(dentro);
   listo();
   return { ok: true, mensaje: accion === "ok" ? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") : frenado ? E2("Frenado por seguridad. Lo que no se había recibido se cancela con su devolución completa y sus pagos quedan congelados: el caso está en Colas.", "Stopped for safety. What had not been received is cancelled with a full refund and its payouts are frozen: the case is in Queues.") : E2("Oculto. El dueño ve el motivo en su panel.", "Hidden. The owner sees the reason in their dashboard.") };
 }
@@ -1174,6 +1183,7 @@ export async function decidirNoche(id: string, pausar: boolean, texto: string): 
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = motivoOk(texto);
   if (m.length < 4) return no(E2("Escribe el motivo.", "Write the reason."));
+  let dentro = null as Dentro | null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -1183,7 +1193,8 @@ export async function decidirNoche(id: string, pausar: boolean, texto: string): 
     const mod = q.queue === "grupo" || q.queue === "plantones" || q.queue === "fcancela" ? "svc" : "rsv";
     if (pausar) {
       // Con una revisión de «Posible estafa» encima, esta queda anotada debajo (lib/pausas.ts).
-      if ((await (await import("@/lib/pausas")).moduloDebajo(c, q.business_id, mod, m, s.id, true)) === "no") await c.query(`update businesses set modules_off = modules_off || jsonb_build_object($4::text, jsonb_build_object('reason', $2::text, 'at', now(), 'by', $3::text)), updated_at = now() where id = $1 and not (modules_off ? $4::text)`, [q.business_id, m, s.id, mod]);
+      const g = await mirandoEn(c, q.business_id, async () => { if ((await (await import("@/lib/pausas")).moduloDebajo(c, q.business_id!, mod, m, s.id, true)) === "no") await c.query(`update businesses set modules_off = modules_off || jsonb_build_object($4::text, jsonb_build_object('reason', $2::text, 'at', now(), 'by', $3::text)), updated_at = now() where id = $1 and not (modules_off ? $4::text)`, [q.business_id, m, s.id, mod]); });
+      dentro = { id: q.business_id, L: g.dentro };
       await auditar(c, { actor: s.id, action: "negocio.modulo.pausar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { modulo: q.queue === "grupo" ? "Inscripciones" : q.queue === "plantones" ? "Visitas" : q.queue === "fcancela" ? "Pedir fecha" : "Mesas y lista", estado: "activo" }, after: { estado: "pausado", cola: q.queue === "mesa" ? "Mesas no respetadas" : q.queue === "plantones" ? "Plantones" : q.queue === "fcancela" ? "Fiestas canceladas" : q.queue === "grupo" ? "Grupos que no abrieron" : "Sin identificación" }, reason: m });
     }
     await cerrar(c, q, s, pausar ? "pausar" : "revisado", m);
@@ -1191,6 +1202,7 @@ export async function decidirNoche(id: string, pausar: boolean, texto: string): 
     return `ok:${mod}`;
   });
   if (!r.startsWith("ok:")) return no(r);
+  await avisarDentro(dentro);
   const mod = r.slice(3);
   listo();
   return { ok: true, mensaje: pausar ? (mod === "svc" ? E2("En pausa. El dueño ve el motivo en su panel.", "Paused. The owner sees the reason in their dashboard.") : E2("Mesas y lista en pausa. El dueño ve el motivo en su panel.", "Tables and waitlist paused. The owner sees the reason in their dashboard.")) : E2("Caso cerrado como revisado.", "Case closed as reviewed.") };
@@ -1629,6 +1641,7 @@ export async function decidirReincide(id: string, accion: "cerrar" | "dejar", mo
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const { aplicarSancion, avisarSancion, textoSiNoAplica } = await import("@/lib/apelaciones");
+  let dentro = null as Dentro | null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -1640,11 +1653,13 @@ export async function decidirReincide(id: string, accion: "cerrar" | "dejar", mo
     // El negocio se cierra en esta misma transacción: o queda cerrado y el caso decidido, o ninguna de las dos. Con algo en curso no se cierra, y se dice qué.
     if (accion === "cerrar" && !persona) {
       if (await esSuNegocio(c, s.id, q.subject_id)) return MIO(E2);
+      await candados(c, q.subject_id);
       if (!(await c.query(`select 1 from businesses where id = $1 and status = 'active' for update`, [q.subject_id])).rowCount) return E2("Ese negocio ya no está activo. Déjalo como está, o restáuralo en Negocios 360° y ciérralo.", "That business is no longer active. Leave it as is, or restore it in Business 360° and close it.");
       const curso = await (await import("@/lib/negocio-cambios")).enCurso(c, q.subject_id);
       if (curso.length) return E2(`Tiene algo en curso (${curso.map((y) => y.es).join(", ")}): espera a que termine o cancélalo antes de cerrar.`, `It has something in progress (${curso.map((y) => y.en).join(", ")}): wait for it to finish or cancel it before closing.`);
       await ponerAcceso(c, { equipo: s.id }); // el estado del negocio mueve la pausa de sus pagos
-      await c.query(`update businesses set status = 'closed', status_reason = $2, status_at = now(), status_by = $3, hidden_cause = 'otra', updated_at = now() where id = $1`, [q.subject_id, m, s.id]);
+      const g = await mirandoEn(c, q.subject_id, () => c.query(`update businesses set status = 'closed', status_reason = $2, status_at = now(), status_by = $3, hidden_cause = 'otra', updated_at = now() where id = $1`, [q.subject_id, m, s.id]));
+      dentro = { id: q.subject_id, L: g.dentro };
       await auditar(c, { actor: s.id, action: "negocio.cerrar", targetKind: "business", targetId: q.subject_id, city: q.city_id, before: { estado: "visible" }, after: { estado: "cerrado" }, reason: m });
     }
     let sid: string | null = null;
@@ -1654,6 +1669,7 @@ export async function decidirReincide(id: string, accion: "cerrar" | "dejar", mo
     return { persona, tid: q.subject_id, sid };
   }).catch(textoSiNoAplica);
   if (typeof r === "string") return no(r);
+  await avisarDentro(dentro);
   if (r.sid) await avisarSancion(r.tid, r.sid, "ban", m);
   if (!r.persona && accion === "cerrar") revalidatePath(`/admin/negocios/${r.tid}`);
   listo();

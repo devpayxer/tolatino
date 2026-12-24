@@ -153,17 +153,18 @@ export async function pedidoSeguimiento(id: string, numero: string, url: string)
   return { ok: true };
 }
 
-/* Encender o apagar el módulo Pedidos en línea (la página sigue con su menú). */
-export async function pedidosModulo(id: string, on: boolean): Promise<Res> {
+/* Encender o apagar el módulo Pedidos en línea (la página sigue con su menú). Los que ya entraron se terminan igual en su pantalla (belleza-cierre.md, regla 11): `vivos` dice cuántos son, sin decidir nada. */
+export async function pedidosModulo(id: string, on: boolean): Promise<Res & { vivos?: number }> {
   const a = await entrar(id, "cat");
   if (!a) return SIN_ACCESO;
-  await tx(async (c) => {
+  const vivos = await tx(async (c) => {
     await c.query(
       `update businesses set modules_on = case when $2 then array(select distinct x from unnest(modules_on || array['pedidos']) x) else array_remove(modules_on, 'pedidos') end, updated_at = now() where id = $1`,
       [a.negocio.id, !!on]);
     await auditar(c, a, on ? "pedidos.encender" : "pedidos.apagar", null, { modulo: "Pedidos en línea", estado: on ? "Encendido" : "Apagado" });
+    return on ? 0 : (await c.query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1 and kind in ('order', 'market_order', 'hold') and status in ('pending', 'change_proposed', 'confirmed')`, [a.negocio.id])).rows[0]!.n;
   });
-  return { ok: true };
+  return vivos ? { ok: true, vivos } : { ok: true };
 }
 
 /* Pedidos en línea: tiempo de preparación, programados, aceptar al instante y efectivo al recoger. */

@@ -86,16 +86,15 @@ export async function mesaPerdonar(id: string, numero: string): Promise<Res> {
   return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 
-export async function reservasModulo(id: string, on: boolean): Promise<Res> {
+export async function reservasModulo(id: string, on: boolean): Promise<ResHorario> {
   const a = await entrar(id, "cat");
   if (!a) return SIN_ACCESO;
-  await tx(async (c) => {
+  return (await mirando(a, async (c) => {
     await c.query(
       `update businesses set modules_on = case when $2 then array(select distinct x from unnest(modules_on || array['rsv']) x) else array_remove(modules_on, 'rsv') end, updated_at = now() where id = $1`,
       [a.negocio.id, !!on]);
     await auditar(c, a, on ? "reservas.encender" : "reservas.apagar", null, { modulo: "Reservaciones", estado: on ? "Encendido" : "Apagado" });
-  });
-  return { ok: true };
+  })).res;
 }
 
 export type AjustesIn = {
@@ -104,7 +103,7 @@ export type AjustesIn = {
   gOn?: boolean; gMonto?: number; gDesde?: number; // C-11a · tarjeta en garantía; sin ellos (una pestaña de antes) se queda como estaba
 };
 const AREAS = ["salon", "terraza", "barra"], TURNOS = ["almuerzo", "cena"];
-export async function reservasAjustes(id: string, d: AjustesIn, huella?: string): Promise<ResHorario> {
+export async function reservasAjustes(id: string, d: AjustesIn): Promise<ResHorario> {
   const a = await entrar(id, "cat");
   if (!a) return SIN_ACCESO;
   const ar = Object.fromEntries(AREAS.map((k) => {
@@ -132,7 +131,7 @@ export async function reservasAjustes(id: string, d: AjustesIn, huella?: string)
     if (!(await G.garantiaEncendida(db(), a.negocio.id))) return no("La tarjeta en garantía todavía no está disponible.", "Card guarantees are not available yet.");
     if (!(await (await import("@/lib/cobros")).tarjetaDe(a.negocio.id)).on) return no("Para pedir una tarjeta en garantía, primero activa el pago con tarjeta en Cobros.", "To ask for a card as a guarantee, first turn on card payments in Payments.");
   }
-  const g = await mirando(a, huella, async (c) => {
+  const g = await mirando(a, async (c) => {
     if (gar) await c.query(`insert into reservation_settings (business_id, guarantee_on, guarantee_cents, guarantee_from) values ($1, $2, $3, $4)
         on conflict (business_id) do update set guarantee_on = $2, guarantee_cents = case when $2 then $3 else reservation_settings.guarantee_cents end, guarantee_from = case when $2 then $4 else reservation_settings.guarantee_from end`,
       [a.negocio.id, gar.on, gar.on ? gar.monto : 1000, gar.on ? gar.desde : 6]);
@@ -149,7 +148,7 @@ export async function reservasAjustes(id: string, d: AjustesIn, huella?: string)
 }
 
 /* Días sin reservaciones: cerrar un día, un turno o un área (y quitar el cierre). */
-export async function reservasBloqueo(id: string, p: { dia?: string; turno?: string; area?: string; quitar?: string }, huella?: string): Promise<ResHorario> {
+export async function reservasBloqueo(id: string, p: { dia?: string; turno?: string; area?: string; quitar?: string }): Promise<ResHorario> {
   const a = await entrar(id, "cat");
   if (!a) return SIN_ACCESO;
   if (p?.quitar) {
@@ -163,7 +162,7 @@ export async function reservasBloqueo(id: string, p: { dia?: string; turno?: str
   }
   const dia = String(p?.dia ?? ""), turno = String(p?.turno ?? "all"), area = String(p?.area ?? "all");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !["all", "almuerzo", "cena"].includes(turno) || !["all", ...AREAS].includes(area)) return no("Elige el día, el turno y el área.", "Pick the day, shift and area.");
-  const g = await mirando(a, huella, async (c) => {
+  const g = await mirando(a, async (c) => {
     const ok = await c.query(
       `insert into reservation_blocks (business_id, day, period, area, created_by)
        select $1, $2::date, $3, $4, $5 from businesses b join cities c on c.id = b.city_id where b.id = $1 and $2::date >= (now() at time zone c.timezone)::date returning id`,

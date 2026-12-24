@@ -380,7 +380,7 @@ export function reservasModBloques(c: Ctx): Sec {
   const arL = (x: string) => (x === "all" ? E2("todas las áreas", "all areas") : areaL(c, x));
   out.push({ type: "group", k: E2("DÍAS SIN RESERVACIONES", "DAYS WITHOUT BOOKINGS"), link: bk ? E2("Cancelar", "Cancel") : E2("Agregar", "Add"), onLink: () => c.setUi({ rsvBk: bk ? null : { d: 1, sv: "all", ar: "all" } }) });
   if (a.blk.length) out.push({ type: "rows", items: a.blk.map((b) => ({ key: b.id, icon: "ban", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)", compact: true, chev: false, t: diaL(c, b.day, b.dia), s: `${svL(b.period)} · ${arL(b.area)}`,
-    acts: [{ l: E2("Quitar", "Remove"), v: "soft", icon: "trash", off: c.pending, onClick: () => c.run(() => reservasBloqueo(d.id, { quitar: b.id }), E2("Se abrió otra vez para reservar.", "Open for booking again.")) }] })) });
+    acts: [{ l: E2("Quitar", "Remove"), v: "soft", icon: "trash", off: c.pending, onClick: () => c.guardaHorario(() => reservasBloqueo(d.id, { quitar: b.id }), E2("Se abrió otra vez para reservar.", "Open for booking again.")) }] })) });
   else if (!bk) out.push({ type: "note", tone: "info", icon: "calendar", t: E2("Para un evento privado, un feriado o mal tiempo en la terraza: cierra un día, un turno o un área.", "For a private event, a holiday or bad weather on the patio: close a day, a shift or an area.") });
   if (bk) {
     const setK = (p: Partial<typeof bk>) => c.setUi({ rsvBk: { ...bk, ...p } });
@@ -388,7 +388,7 @@ export function reservasModBloques(c: Ctx): Sec {
     out.push({ type: "chips", k: E2("TURNO", "SHIFT"), items: ["all", ...svOn].map((x) => ({ l: svL(x), v: bk.sv === x ? "selected" : "filter", onClick: () => setK({ sv: x }) })) });
     if (onA.length > 1) out.push({ type: "chips", k: E2("ÁREA", "AREA"), items: ["all", ...onA.map((z) => z[0])].map((x) => ({ l: x === "all" ? E2("Todas", "All") : areaL(c, x), v: bk.ar === x ? "selected" : "filter", onClick: () => setK({ ar: x }) })) });
     out.push({ type: "acts", items: [{ l: `${E2("Cerrar ", "Close ")}${diaL(c, masDias(a.hoy, bk.d), bk.d).toLowerCase()}`, v: "primary", icon: "ban", off: c.pending,
-      onClick: () => c.run(() => reservasBloqueo(d.id, { dia: masDias(a.hoy, bk.d), turno: bk.sv, area: bk.ar }), E2("Cerrado para reservar. Tu página ya no lo ofrece.", "Closed for booking. Your page no longer offers it."), () => c.setUi({ rsvBk: null })) }] });
+      onClick: () => c.guardaHorario(() => reservasBloqueo(d.id, { dia: masDias(a.hoy, bk.d), turno: bk.sv, area: bk.ar }), E2("Cerrado para reservar. Tu página ya no lo ofrece.", "Closed for booking. Your page no longer offers it."), () => c.setUi({ rsvBk: null }), true) }] });
   }
 
   // Reglas.

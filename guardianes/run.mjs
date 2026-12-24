@@ -13790,9 +13790,9 @@ const guardianes = {
     ]) if (!re.test(dp)) falla(G, PN, lineaDe(pn, i0), `datosPanel: ${msg}`);
     const ip = pn.indexOf("export async function primeraSeccion(");
     const ps = ip < 0 ? "" : pn.slice(ip, pn.indexOf("\n}\n", ip));
-    if (!/if \(puedeParte\(p, "page"\)\) return "";[\s\S]*b\.modules_on && \$2::text\[\] as vende[\s\S]*\[acc\.negocio\.id, VENDE\]\)\)\.rows\[0\];\s*if \(puedeParte\(p, "ord"\) && b\?\.vende\) return "\/hoy";\s*if \(puedeParte\(p, "msg"\)\) return "\/mensajes";\s*if \(puedeParte\(p, "cat"\)\) return "\/vendes";[\s\S]*return "\/mas";$/.test(ps.trim()))
+    if (!/if \(puedeParte\(p, "page"\)\) return "";[\s\S]*b\.modules_on && \$2::text\[\] or \$\{LE_QUEDA_VIVO\("b"\)\} as vende[\s\S]*\[acc\.negocio\.id, VENDE\]\)\)\.rows\[0\];\s*if \(puedeParte\(p, "ord"\) && b\?\.vende\) return "\/hoy";\s*if \(puedeParte\(p, "msg"\)\) return "\/mensajes";\s*if \(puedeParte\(p, "cat"\)\) return "\/vendes";[\s\S]*return "\/mas";$/.test(ps.trim()))
       falla(G, PN, ip < 0 ? 0 : lineaDe(pn, ip), "primeraSeccion: Tu página, Hoy (solo si el negocio vende, como la barra: VENDE), Mensajes, Lo que vendes, … y Más al final (lo que todo miembro abre)");
-    if (!/const sells = b\.mods\.some\(\(m\) => VENDE\.includes\(m\)\);/.test(dp)) falla(G, PN, lineaDe(pn, i0), "d.sells sale de VENDE (la misma lista que usa primeraSeccion)");
+    if (!/const sells = b\.mods\.some\(\(m\) => VENDE\.includes\(m\)\) \|\| b\.vivo\.length > 0;/.test(dp)) falla(G, PN, lineaDe(pn, i0), "d.sells sale de VENDE (la misma lista que usa primeraSeccion)");
     // ── La página ──
     if (!/if \(!acc\) \{[\s\S]{0,700}\(r\.length === 0 \|\| \(r\.length === 1 && r\[0\] === "hoy"\)\)[\s\S]{0,300}const miembro = await accesoPanel\(id\);[\s\S]{0,200}primeraSeccion\(miembro\)[\s\S]{0,200}redirect\(/.test(pg))
       falla(G, PG, 0, "el aterrizaje: /panel/{negocio} y Hoy sin esa parte van a primeraSeccion (no a «Sin acceso»); solo esas dos rutas");
@@ -21300,6 +21300,7 @@ const guardianes = {
     const SIN_NEGOCIO = [
       [A + "acciones-derechos.ts", ["altaDerechos"], "anota en la cola un aviso de derechos de autor que llegó por carta o correo: no oculta ni decide nada (lo decide decidirDmca, que pregunta de quién es)"],
       [AEV, ["evtPrevioOcultar"], "solo lee cuántas personas y cuánto dinero se devolvería al ocultar un evento: no cambia nada"],
+      [AN, ["vivasDeCambio"], "solo cuenta cuántas reservas vivas dejaría sin resolver un cambio, sin nombres: no cambia nada (el cambio pasa por hacer)"],
       [AN, ["previoFrenar"], "solo lee cuántas personas y cuánto dinero se devolvería al frenar un negocio: no cambia nada"],
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
       [ACG, ["etiquetaGuardar"], "el rótulo ES/EN de una etiqueta de Auto de toda la plataforma (esp_etiquetas, 0516): no recibe ni cambia un negocio"],
@@ -23595,7 +23596,7 @@ const guardianes = {
     if (!/for update of m/.test(t)) falla(G, F, 0, "la fila se bloquea al aceptar (for update of m): dos teléfonos no aceptan el mismo código");
     if (!/equipo\.codigo_malo/.test(t) || (t.match(/intentosMalos\(userId\)\) >= TOPE_MALOS/g) ?? []).length < 2) falla(G, F, 0, "los intentos malos suman y tienen tope por hora");
     if (/rol: rol \|\| "equipo", codigo: code/.test(a) || !/href: `\/e\/\$\{code\}`/.test(a)) falla(G, A, 0, "el SMS lleva el enlace /e/{código}, no el código suelto");
-    if (!/avisarPersonaEquipo\(m\.id, "equipo_quitado"\)/.test(a) || !/aceptar \? "equipo_unirse_ok" : "equipo_unirse_no"/.test(a)) falla(G, A, 0, "quitar a alguien y responderle a quien pidió unirse avisan a esa persona");
+    if (!/await terminarSalidas\(a\.negocio\.id\)/.test(a) || !existsSync("apps/web/lib/equipo-salida.ts") || !/avisarPersonaEquipo\(m\.id, "equipo_quitado"\)/.test(sinComent("apps/web/lib/equipo-salida.ts")) || !/aceptar \? "equipo_unirse_ok" : "equipo_unirse_no"/.test(a)) falla(G, A, 0, "quitar a alguien y responderle a quien pidió unirse avisan a esa persona");
     if (!/biz_equipo_acepto/.test(t)) falla(G, F, 0, "aceptar la invitación le avisa al negocio (biz_equipo_acepto)");
     if (!/redirect\(`\/entrar\?volver=/.test(p)) falla(G, P, 0, "/e/{código} pide entrar con la cuenta antes de mirar el código");
     for (const k of ["equipo_quitado", "equipo_unirse_ok", "equipo_unirse_no", "biz_equipo_acepto", "biz_equipo_pide"]) if (!m.includes(`'${k}'`)) falla(G, M, 0, `falta la plantilla ${k}`);

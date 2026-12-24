@@ -43,14 +43,11 @@ const propone = (num, side, p) => sql(`insert into change_proposals (operation_i
     sql(`update businesses set temp_closed_until = now() + interval '3 days 12 hours' where id = '${n}'`); ok((await fuera(n)).length === 3, 'el cierre temporal de To’Latino también las deja fuera'); sql(`update businesses set temp_closed_until = null where id = '${n}'`);
 
     console.log('Guardar mirando');
-    const poner = (h) => F.guardarMirando(n, h, (c) => c.query(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges) values ($1, 'own', $2::date, $2::date, true, '[]'::jsonb)`, [n, D(3)]));
+    const poner = () => F.guardarMirando(n, (c) => c.query(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges) values ($1, 'own', $2::date, $2::date, true, '[]'::jsonb)`, [n, D(3)]));
     const vivo = () => sql(`select count(*) from special_hours where business_id = '${n}' and status = 'active' and date_from = '${D(3)}'`), estados = () => [a, tarde, sol].map(X.est).join(' ');
-    const antes = estados(); let g = await poner(null);
-    ok(!g.ok && g.lista.length === 3 && vivo() === '0', 'sin haber visto la lista no guarda, y la devuelve');
-    const nueva = X.cita(n, cli, '', { d: 3, h: 14 }), g2 = await poner(g.huella);
-    ok(!g2.ok && g2.lista.length === 4 && vivo() === '0', 'si entre tanto entró otra, tampoco: devuelve la lista nueva');
-    const g3 = await poner(g2.huella); ok(g3.ok && g3.dentro === 4 && vivo() === '1', 'con la huella de esa lista, guarda'); ok(estados() === antes, 'y guardar no tocó ninguna reserva');
-    ok((await F.guardarMirando(n, null, async () => 1)).ok, 'lo que ya estaba fuera no vuelve a frenar otro cambio');
+    const antes = estados(), nueva = X.cita(n, cli, '', { d: 3, h: 14 }), g = await poner();
+    ok(vivo() === '1' && g.dentro.map((x) => x.numero).sort().join() === [a, tarde, sol, nueva].sort().join(), 'guarda siempre y devuelve las cuatro que quedaron dentro, también la que acaba de entrar'); ok(estados() === antes, 'y guardar no tocó ninguna reserva');
+    ok((await F.guardarMirando(n, async () => 1)).dentro.length === 0, 'lo que ya estaba fuera no vuelve a salir con otro cambio');
 
     console.log('Aceptar una hora que ya cerró');
     let r = await CF.citaPaso(n, sol, 'confirmar', due.id); ok(!r.ok && /ya no abres/.test(r.msg.es) && X.est(sol).startsWith('pending'), 'el negocio no confirma por descuido una hora que ya cerró');
@@ -72,7 +69,7 @@ const propone = (num, side, p) => sql(`insert into change_proposals (operation_i
     P = await CC.porResolver(n); ok(P.some((x) => x.numero === a), 'con otro cierre encima se vuelve a preguntar'); quita(s);
     const K = (await CC.porResolver(n)).map((x) => x.clave), R = await CC.cancelarDentro(n, K, 'Ese día no abrimos.', due.id, true, aud);
     ok(R.length === 2 && R.every((x) => x.ok) && [tarde, nueva].every((x) => X.est(x).startsWith('cancelled')) && X.avisos(tarde, 'cita_biz_cx') === 1, 'cancelar todas: las dos, cada una con su aviso');
-    ok((await CC.cancelarDentro(n, K, 'Ese día no abrimos.', due.id, true, aud)).length === 0 && X.avisos(tarde, 'cita_biz_cx') === 1, 'repetir el toque no repite nada');
+    ok((await CC.cancelarDentro(n, K, 'Ese día no abrimos.', due.id, true, aud)).every((x) => !x.ok) && X.avisos(tarde, 'cita_biz_cx') === 1, 'repetir el toque no repite nada');
 
     console.log('Con depósito');
     const d1 = X.cita(n, cli, '', { d: 7, h: 10 }, { dep: 2000 }), d2 = X.cita(n, cli, '', { d: 7, h: 12 }); s = cierra(n, 7);

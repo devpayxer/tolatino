@@ -4,15 +4,23 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), { execSync } = require('child_process');
 const LOTE = require('../lib/guardian-lote.cjs');
 const R = ENT.RAIZ, SOLO_TEXTOS = !!process.env.ALREVES_SOLO_TEXTOS;
-const G = 'horarioMiraDentro', F = 'apps/web/lib/fuera-de-horario.ts', C = 'apps/web/lib/cierre-citas.ts', P = 'apps/web/app/panel/acciones.ts', W = 'await mirando(a, huella, async (c) => {';
+const G = 'horarioMiraDentro', F = 'apps/web/lib/fuera-de-horario.ts', C = 'apps/web/lib/cierre-citas.ts', P = 'apps/web/app/panel/acciones.ts', W = 'await mirando(a, async (c) => {';
 const casos = [
   [G, P, `const g = ${W}\n    if (cierra) {`, 'const g = await sinMirar(async (c) => {\n    if (cierra) {'], // un feriado se guarda sin mirar
   [G, 'apps/web/app/panel/acciones-equipo.ts', W, 'await tx(async (c) => {'], // el horario propio de una persona
   [G, 'apps/web/app/panel/acciones-reservas.ts', W, 'await tx(async (c) => {'],
   [G, 'apps/web/lib/barrido.ts', 'export async function barridoCentral', 'const mal = `update businesses set closed_on = null`;\nexport async function barridoCentral'], // un escritor nuevo
   [G, 'apps/web/app/admin/acciones-negocios.ts', 'await avisarCierreDentro(id,', 'await nada(id,'],
-  [G, F, 'if (L.length && huellaDe(L) !== huella) throw new HayDentro(L);', 'if (L.length && !huella) throw new HayDentro(L);'], // cualquier huella vale
-  [G, F, '      await candados(c, negocio);\n', ''],
+  [G, F, 'return { r, dentro: unaPorReserva(nuevas) };', 'return { r, dentro: [] };'], // no devuelve lo que quedó
+  [G, F, '  await candados(c, negocio);\n', ''],
+  [G, F, 'if (anotar.length) await c.query(\n    `insert into booking_decisions', 'if (anotar.length) await c.query(\n    `insert into otra_tabla'], // no anota lo suelto
+  [G, 'apps/web/app/panel/acciones-equipo.ts', 'await mirando(a, async (c) => {\n    await empezarSalida', 'await tx(async (c) => {\n    await c.query(`update business_members set takes_bookings = false`); await empezarSalida'], // quitar a alguien sin mirar
+  [G, 'apps/web/app/panel/acciones-servicios.ts', 'await auditar(c, a, on ? "citas.encender" : "citas.apagar", null, null);\n    return null;\n  }, true);', 'await auditar(c, a, on ? "citas.encender" : "citas.apagar", null, null);\n    return null;\n  });'], // apagar Citas
+  [G, 'apps/web/app/admin/acciones-negocios.ts', '`${nombre} reanudado.`, false, V);', '`${nombre} reanudado.`);'], // To'Latino pausa sin contar
+  [G, 'apps/web/lib/negocio-cambios.ts', 'await mirandoEn(c, x.id, () => c.query(', 'await sinMirar(c, x.id, () => c.query('], // la categoría
+  [G, 'apps/web/lib/equipo-salida.ts', "m.leaving is not null and m.status = 'active' and not ${LE_QUEDA}`, [m.id]", "m.leaving is not null and m.status = 'active'`, [m.id]"], // la baja con citas por delante
+  [G, C, 'z.clave === f.clave', 'true'], // cumple sin mirar que siga en pie
+  [G, C, 'if (!salidasDe(x, pagar).includes(d.que)', 'if (!salidasDe(x, true).includes(d.que)'], // sin mirar el permiso
   [G, F, "hashtext('mesa:' || $1)", "hashtext('mesas:' || $1)"],
   [G, 'apps/web/app/panel/mirando.ts', 'lista: ord ? L.lista : null', 'lista: L.lista'],
   [G, 'apps/web/lib/citas-flujo.ts', 'if (ok && (await cierraA(', 'if (false && (await cierraA('],
