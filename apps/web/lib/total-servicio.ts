@@ -65,14 +65,14 @@ export function topesDe(reglas: readonly ReglaDeposito[], negocio: string | null
 }
 type PolDeposito = { dep: number; kinds: string[]; min: number | null; big: number | null; bigOver: number | null };
 /* Solo si el negocio pide; por forma de cobrar (vacío = todas); un monto más alto desde el precio de «trabajo grande»; nunca en «sin cita» ni grúa, ni más
-   que el precio (salvo «desde» y lo que se cotiza, que no tienen el final), ni más que el tope de cada estado que toca. */
-export function depositoDe(pol: PolDeposito, s: { k: string; a: { walk?: boolean } | null; gratis?: boolean }, precio: number, topes: Topes): number {
+   que el precio (salvo «desde» y lo que se cotiza, que no tienen el final; la visita de un presupuesto sí lo tiene: `visita`, conVisitaCot), ni más que el tope de cada estado que toca. */
+export function depositoDe(pol: PolDeposito, s: { k: string; a: { walk?: boolean } | null; gratis?: boolean; visita?: number }, precio: number, topes: Topes): number {
   if (s.gratis) return 0; // CZ · «Gratis» no retiene nada
   if (topes === "cero" || topes === "zip") return 0;
   if (!pol.dep || s.a?.walk || s.k === "grua" || s.k === "emer" || s.k === "plan") return 0;
   if (pol.kinds?.length && !pol.kinds.includes(s.k)) return 0;
   if (pol.min && precio < pol.min) return 0;
-  const amt = pol.big && pol.bigOver && precio >= pol.bigOver ? pol.big : pol.dep;
+  const amt = Math.min(pol.big && pol.bigOver && precio >= pol.bigOver ? pol.big : pol.dep, s.visita ?? Infinity);
   const dep = precio > 0 && !["desde", "cotiza", "pres"].includes(s.k) ? Math.min(amt, precio) : amt;
   return topes.reduce((d, r) => (precio > r.over ? Math.min(d, Math.floor((precio * r.num) / r.den)) : d), dep);
 }

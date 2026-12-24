@@ -6,14 +6,14 @@
 //       y una solicitud con puros «no lo hacemos» no cuenta como abierta: ABIERTA_PQ exige un precio que valga o alguien que todavía pueda contestar;
 //   (5) lo que contesta la persona va en su columna (customer_answers), nunca dentro de form; y el contenido de Hogar no corre fuera del sandbox ni pone precio a una plantilla.
 //   (6) las respuestas de una urgencia se validan en el servidor contra sus preguntas, van en customer_answers y el negocio las ve solo mientras puede tomarla o la tiene, nunca el equipo.
-//   (7) la visita es un solo número: lo que enseñó la lista se guarda con la solicitud, el negocio no contesta una más cara, y las horas, la reserva y la cita cobran ese número.
+//   (7) la visita es un solo número: lo que enseñó la lista se guarda con la solicitud, el negocio no contesta una más cara, y las horas, la reserva y la cita cobran ese número, como precio cerrado y con ese tope para el depósito.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesHogarPorOficio.cjs. Lo que pasa de verdad: pruebas/e2e/hogar-hasta-3.cjs y hogar-visita-vista.cjs.
 const G = "solicitudHogarPorOficio";
 export const NOMBRE = G;
-const S = "apps/web/lib/solicitudes.ts", SC = "apps/web/lib/solicitudes-comun.ts", M = "packages/db/migrations/0758_mudanza_sin_clasificar_y_renovada.sql", CO = "infra/pruebas/contenido.sql", V = "apps/web/lib/visitas.ts";
+const S = "apps/web/lib/solicitudes.ts", SC = "apps/web/lib/solicitudes-comun.ts", M = "packages/db/migrations/0758_mudanza_sin_clasificar_y_renovada.sql", CO = "infra/pruebas/contenido.sql", V = "apps/web/lib/visitas.ts", TS = "apps/web/lib/total-servicio.ts";
 
 export function solicitudHogarPorOficio({ existsSync, falla, sinComent, archivos, readFileSync }) {
-  for (const f of [S, SC, M, CO, V]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+  for (const f of [S, SC, M, CO, V, TS]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
   const una = (t) => t.replace(/\s+/g, " "), s = una(sinComent(S)), sc = una(sinComent(SC)), si = (c, f, m) => { if (!c) falla(G, f, 0, m); };
   const fn = (x) => { const i = s.indexOf(`async function ${x}(`), j = s.indexOf("async function ", i + 20); return i < 0 ? "" : s.slice(i, j < 0 ? undefined : j); };
   // (1)
@@ -46,6 +46,8 @@ export function solicitudHogarPorOficio({ existsSync, falla, sinComent, archivos
   si(re.includes("const vis = visitaContestada(visita, t.vista); if (que !== \"no\" && !vis.ok) return") && re.includes("nota, visita: vis.visita,") && sc.includes("{ ok: (visita ?? vista) <= vista, visita: visita ?? vista }"), S, "la visita que contesta el negocio no pasa de la que vio la persona, y esa queda escrita");
   si(/const VISITA_COT = `case when r\.mode = 'pq' and r\.rubro = 'hogar' and t\.item_id = \$4::bigint then coalesce\(case when t\.reply->>'visita' [^`]* t\.shown_visit_cents,/.test(s) && (s.match(/\$\{VISITA_COT\} as visita/g) ?? []).length === 3, S, "VISITA_COT: lo contestado, luego lo enseñado; la misma cuenta al ver y al reservar");
   si(env.includes("s = conVisitaCot(P.s, visitaCot);") && env.includes("if (pre && pre.visita !== visitaCot) {") && v.includes("P.s = conVisitaCot(P.s, visita);"), V, "las horas y la reserva cobran la visita del presupuesto, no el precio que el servicio tenga hoy");
+  si(sc.includes('{ ...s, k: "pres", cents: visita, visita, gratis: visita === 0, a: { ...s.a, per: undefined, u: undefined, min: undefined, mh: undefined, sz: undefined },'), SC, "conVisitaCot: la visita del presupuesto es un precio cerrado; no cuenta cómo se cobre hoy el servicio");
+  si(una(sinComent(TS)).includes("const amt = Math.min(pol.big && pol.bigOver && precio >= pol.bigOver ? pol.big : pol.dep, s.visita ?? Infinity);"), TS, "el depósito de la visita de un presupuesto no pasa de lo que cuesta");
   const h = readFileSync(CO, "utf8").match(/do \$oficio\$[\s\S]*?end \$oficio\$;/)?.[0] ?? "";
   si(/begin\s+if to_regprocedure\('public\.legal_entorno\(\)'\) is null or legal_entorno\(\) <> 'pruebas' then\s+raise exception/.test(h) && !/(?:update|into)\s+service_templates/i.test(h) && (h.match(/z\.is_demo/g) ?? []).length >= 3, CO, "el contenido de Hogar: primero el candado del sandbox, solo negocios de ejemplo y ninguna plantilla tocada");
 }

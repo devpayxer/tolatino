@@ -2,7 +2,7 @@
 // Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/hogar-hasta-3.cjs. Los topes y los candados: alrevesC2b3.cjs (pqTopesYUnaAbierta).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'solicitudHogarPorOficio', S = 'apps/web/lib/solicitudes.ts', SC = 'apps/web/lib/solicitudes-comun.ts', M = 'packages/db/migrations/0758_mudanza_sin_clasificar_y_renovada.sql', CO = 'infra/pruebas/contenido.sql', V = 'apps/web/lib/visitas.ts';
+const R = ENT.RAIZ, G = 'solicitudHogarPorOficio', S = 'apps/web/lib/solicitudes.ts', SC = 'apps/web/lib/solicitudes-comun.ts', M = 'packages/db/migrations/0758_mudanza_sin_clasificar_y_renovada.sql', CO = 'infra/pruebas/contenido.sql', V = 'apps/web/lib/visitas.ts', TS = 'apps/web/lib/total-servicio.ts';
 // [archivo, texto (una vez), cambio, mensaje que tiene que salir (null = control)]
 const casos = [
   [SC, 'una: "especialidad", modos: "(\'pq\', \'pre\')"', 'una: "especialidad", modos: "(\'pq\')"', 'la fila de Hogar en el registro'],
@@ -29,6 +29,9 @@ const casos = [
   [SC, '{ ok: (visita ?? vista) <= vista,', '{ ok: (visita ?? vista) <= vista * 2,', 'no pasa de la que vio la persona'],
   [S, "  t.shown_visit_cents, (select ip.price_cents", "  (select ip.price_cents", 'VISITA_COT'],
   [V, 's = conVisitaCot(P.s, visitaCot);', 's = P.s;', 'cobran la visita del presupuesto'],
+  [SC, '{ ...s, k: "pres", cents: visita,', '{ ...s, cents: visita,', 'es un precio cerrado'],
+  [SC, ' min: undefined, mh: undefined,', '', 'es un precio cerrado'],
+  [TS, ', s.visita ?? Infinity)', ', Infinity)', 'no pasa de lo que cuesta'],
   [S, 'export async function candidatosPq(', '// quién recibe en Hogar\nexport async function candidatosPq(', null],
 ];
 let bien = 0;

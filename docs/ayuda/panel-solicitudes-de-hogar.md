@@ -8,7 +8,8 @@ Te llegan solicitudes de presupuesto de vecinos que piden un trabajo que tú hac
 - **Cuándo sales en la lista de un vecino.** Tu página está activa y abierta, tienes ese trabajo como **presupuesto** en tus servicios, llegas a su casa, las cotizaciones no están en pausa y no
   llegaste al máximo del día. Para salir en la lista de otro negocio hace falta el plan Pro; desde tu propia página, cualquiera puede escribirte.
 - **Qué ves.** Nombre con inicial, dónde es, las medidas, sus respuestas y sus fotos. **La dirección, el teléfono y cómo entrar llegan con la cita**, si te elige.
-- **La visita.** El campo sale con lo que el vecino vio en la lista cuando te lo pidió. Puedes bajarlo, no subirlo, y es lo que se cobra si te reserva, aunque después cambies el precio del servicio.
+- **La visita.** El campo sale con lo que el vecino vio en la lista cuando te lo pidió. Puedes bajarlo, no subirlo, y es lo que se cobra si te reserva, aunque después cambies el precio del servicio o
+  cómo lo cobras. Tu depósito se retiene hasta el precio de la visita; si es gratis, no se retiene.
 - **Si cerraste por hoy**, las solicitudes te siguen llegando: tienes su plazo para contestar. Las urgencias, no.
 
 ## Empresas de mudanza
@@ -36,7 +37,8 @@ You get estimate requests from neighbors who ask for a job you do and live insid
 - **When you show in a neighbor's list.** Your page is active and open, you have that job as an **estimate** in your services, you reach their home, quotes are not paused and you did not reach the
   daily maximum. To show in another business's list you need the Pro plan; from your own page, anyone can write to you.
 - **What you see.** Name with initial, where it is, the measurements, their answers and their photos. **The address, the phone and how to get in come with the appointment**, if they pick you.
-- **The visit.** The field starts with what the neighbor saw in the list when they asked. You can lower it, not raise it, and it is what is charged if they book, even if you change the service price later.
+- **The visit.** The field starts with what the neighbor saw in the list when they asked. You can lower it, not raise it, and it is what is charged if they book, even if you change the service price or
+  how you charge for it later. Your deposit is held up to the price of the visit; if it is free, nothing is held.
 - **If you closed for today**, requests keep coming: you have their deadline to reply. Emergencies do not.
 
 ### Moving companies

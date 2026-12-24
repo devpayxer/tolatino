@@ -135,6 +135,7 @@ export async function horasVisita(negocio: string, q0: PedidoVisita, i0: number,
   if (!P || P === PM || !P.G.length) return null;
   const q = sinCantidad(P.s, q1, conPre);
   P.s = conVisitaCot(P.s, visita); // H-2 · con un presupuesto de Hogar, la visita cuesta lo que se comparó
+  if (visita != null) q.n = q1.n; // y es una sola: la cantidad no depende de cómo se cobre hoy el servicio
   const calc = calcularVisita(P.s, q, tam);
   if (!calc && !valeN(P.s, q)) return null; // una cantidad que no vale no trae horas ni total (como un pedido que no vale)
   if (!calc && sinTotal(P.s, q, tam)) return null;

@@ -3,6 +3,7 @@
 //   2. El negocio puede bajarla, nunca subirla (tampoco si antes subió el precio de su servicio); vacía, es la misma. «Visita gratis» sigue gratis.
 //   3. La comparación, las horas del Booking y la cita dicen el mismo número; una pantalla con otro total no reserva.
 //   4. Lo pedido antes de guardar ese dato sigue como estaba, y lo que se compara también se cobra.  5. Auto no anuncia la visita: ni se guarda ni cambia nada.
+//   6. El depósito de esa visita nunca pasa de lo que cuesta, y gratis no lleva.  7. Es un precio cerrado: no depende de cómo cobre hoy el negocio ese servicio.
 // Todo en UNA transacción que se deshace. Uso: node pruebas/e2e/hogar-visita-vista.cjs
 const ENT = require('../lib/entorno.cjs');
 const path = require('path'), fs = require('fs'), { randomUUID, randomBytes } = require('crypto');
@@ -33,7 +34,8 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
   const base = { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': avisos }, L = (f, mas = {}) => cargarApp(`apps/web/lib/${f}.ts`, { ...base, ...mas });
   try {
     await C.query('begin');
-    const S = L('solicitudes'), V = L('visitas'), CI = L('citas'), tel = require('../lib/telefono-libre.cjs').telNuevo, SUB = 'NEG-HOGAR-21';
+    const retenido = [], cobros = { __esModule: true, comision: async () => 0, cobrarOperacion: async () => undefined, registrarRetencion: async () => undefined, soltarSuelta: async () => undefined };
+    const S = L('solicitudes'), V = L('visitas', { 'apps/web/lib/cobros.ts': cobros, 'apps/web/lib/tarjeta-viva.ts': { tarjetaParaCobrar: async () => ({ ok: true }) }, 'apps/web/lib/pagos/pasarela.ts': { pasarela: { cuentaUsable: (c) => c, cliente: async () => null, retener: async (o) => { retenido.push(o.centavos); return { ok: true, pi: `pi_${randomUUID()}`, estado: 'ok' }; } } } }), TS = L('total-servicio'), SC = L('solicitudes-comun'), CI = L('citas'), tel = require('../lib/telefono-libre.cjs').telNuevo, SUB = 'NEG-HOGAR-21';
     await q(`update categories set catalog_on = true where id = 'NEG-HOGAR'`); await q(`update subcategory_profiles set ask = ask || '{"fotos": "opt"}' where subcategory_id = $1`, [SUB]);
     const persona = async (nom) => (await v1(`insert into users (phone, first_name, last_name, home_city_id, phone_verified_at, is_test) values ($1, $2, 'Prueba', 'hzl', now(), true) returning id::text`, [await tel(v1), nom])).id;
     const casa = async (u) => { const a = (await v1(`insert into user_addresses (user_id, street, zip, city_id, geo, geo_quality) values ($1, '100 W Broad St', '18201', 'hzl', st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, 'numero') returning id`, [u, LNG, LAT])).id; await q(`insert into user_homes (user_id, address_id, tenure, is_default) values ($1, $2, 'dueno', true)`, [u, a]); };
@@ -54,7 +56,7 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
     const dijo = (r) => r?.msg?.es ?? J(r);
     const compara = async (u, num, b) => { const d = (await S.solicitudVista(u, num)).destinos.find((x) => x.negocio.id === b); return d.reply?.visita ?? d.vista ?? d.precio; };
     const enBooking = async (u, num, b) => { const p = await S.preVigente(u, num, b, svc[b]); const h = await V.horasVisita(b, { svc: svc[b], opts: {}, adds: [], z: null, w: null }, 1, null, true, false, p?.visita ?? null); return [p?.visita, h?.cents]; };
-    const reserva = async (u, num, b, total) => { let r; for (let i = 1; i < 8; i++) for (let m = 480; m < 1200; m += 120) { r = await V.enviarVisita(u, b, { svc: svc[b], opts: {}, adds: [], z: null, w: null, visto: { total, dep: 0, u: null, o: [] }, i, m, acceso: 'casa', pre: num, clave: randomUUID() }, 'pruebas'); if (r.ok || !r.hora) return r; } return r; };
+    const reserva = async (u, num, b, total, dep = 0, mas = {}) => { let r; for (let i = 1; i < 8; i++) for (let m = 480; m < 1200; m += 120) { r = await V.enviarVisita(u, b, { svc: svc[b], opts: {}, adds: [], z: null, w: null, visto: { total, dep, u: null, o: [] }, pm: 'pm_prueba', i, m, acceso: 'casa', pre: num, ...mas, clave: randomUUID() }, 'pruebas'); if (r.ok || !r.hora) return r; } return r; };
     const cita = async (u, num) => { const o = await v1(`select total_cents as total, details->'pre' as pre from operations where number = $1`, [num]), l = await v1(`select sum(line_total_cents)::int as t from operation_lines l join operations o on o.id = l.operation_id where o.number = $1`, [num]), c = await CI.citaVista(u, num); return { total: o.total, lineas: l.t, pre: o.pre, ve: c.total, cotizado: c.cotizado }; };
 
     console.log('1 · Lo que enseña la lista queda con la solicitud');
@@ -86,6 +88,28 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
 
     console.log('5 · Auto no la anuncia');
     const au = (await q(`select count(*)::int as n from request_targets t join service_requests r on r.id = t.request_id where r.rubro = 'auto' and t.shown_visit_cents is not null`)).rows[0].n; ok(au === 0, 'ninguna solicitud de Auto lleva visita');
+
+    console.log('6 · El depósito no pasa de lo que cuesta la visita');
+    await q(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, simulated) select x, 'acct_sim_' || x, 'enabled', true, true from unnest($1::text[]) x on conflict (business_id) do update set charges_enabled = true, status = 'enabled'`, [[A, G]]);
+    await q(`update booking_policies set deposit_cents = 5000 where business_id = any($1::text[])`, [[A, G]]);
+    const ve = async (b, visita, u) => { const op = await L('oficios-publico').oficiosPublico(b, u), s = SC.conVisitaCot(op.servicios.find((x) => x.id === svc[b]), visita); return TS.depositoDe(op.pol, s, s.cents, op.casas[0]?.topes ?? op.topes); };
+    const caso = async (que, visita, contesto, espera, prep = async () => {}) => { const u = await nuevo(); await precio(sA, 3000); await precio(sG, 0); const p = await pide(u, { [A]: 3000, [G]: 0 }), b = visita ? A : G; await contesta(b, p.numero, contesto); await prep();
+      const total = contesto ?? visita, dice = await ve(b, total, u), antes = retenido.length, r = await reserva(u, p.numero, b, total, dice), g = r.ok ? await v1(`select total_cents as total, coalesce(deposit_cents, 0)::int as dep, pay_mode as modo from operations where number = $1`, [r.numero]) : r;
+      ok(dice === espera && g.total === total && g.dep === espera && retenido.length === antes + (espera ? 1 : 0) && (!espera || retenido.at(-1) === espera), que, { dice, g, retenido: retenido.slice(antes) }); };
+    await caso('visita de $30 y depósito de $50: se ven, se guardan y se retienen $30', 3000, null, 3000);
+    await caso('«Visita gratis»: sin depósito, aunque hoy el servicio tenga precio', 0, null, 0, () => precio(sG, 9900));
+    await caso('el negocio la bajó a $0 al contestar: sin depósito', 3000, 0, 0);
+    await caso('la bajó a $10: el depósito baja con ella', 3000, 1000, 1000);
+    ok(TS.depositoDe({ dep: 5000, kinds: [], min: null, big: null, bigOver: null }, { k: 'pres', a: {} }, 3000, []) === 5000 && TS.depositoDe({ dep: 2000, kinds: [], min: null, big: null, bigOver: null }, SC.conVisitaCot({ k: 'pres', a: {}, cents: 1 }, 3000), 3000, []) === 2000, 'sin una visita comparada, como siempre; y un depósito menor que la visita, entero');
+
+    console.log('7 · La visita es un precio cerrado');
+    await q(`update booking_policies set deposit_cents = 0 where business_id = any($1::text[])`, [[A, G]]);
+    for (const [que, k, a] of [['por hora con mínimo de 4', 'hora', { mh: 4 }], ['por medida con mínimo de $900', 'area', { u: 'pie2', min: 90000 }], ['de precio fijo por unidad', 'fijo', { per: 'eje' }]]) {
+      const u = await nuevo(); await q(`update items set svc_kind = 'pres', svc_attrs = '{}' where id = $1::bigint`, [sA]); await precio(sA, 8000); const p = await pide(u, { [A]: 8000, [G]: 0 }); await contesta(A, p.numero, null);
+      await q(`update items set svc_kind = $2, svc_attrs = $3::jsonb where id = $1::bigint`, [sA, k, J(a)]);
+      const h = await enBooking(u, p.numero, A), r = await reserva(u, p.numero, A, 8000, 0, { n: 1 }), c = r.ok ? await cita(u, r.numero) : r, d = r.ok ? await v1(`select details->>'u' as u, details->>'k' as k from operations where number = $1`, [r.numero]) : null;
+      ok(J(h) === '[8000,8000]' && c.total === 8000 && c.lineas === 8000 && c.ve === 8000 && d.u === null && d.k === 'pres', `el servicio pasa a cobrarse ${que}: la visita sigue en $80`, { h, c, d });
+    }
     await C.query('rollback');
   } catch (e) { fallas++; console.log(`  ✗ error: ${e.stack || e.message}`); await C.query('rollback').catch(() => {}); } finally { await C.end(); }
   console.log(`\n${checks - fallas}/${checks} · ${fallas ? `${fallas} FALLAS` : 'todo en verde'}`);

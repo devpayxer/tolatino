@@ -14,7 +14,8 @@ Eliges uno y reservas su visita. **No se cobra nada al pedir ni al comparar.**
   trabajos que piden al menos una foto y otros donde es opcional: la pantalla lo dice.
 - **Si solo hay uno.** La pantalla lo dice: tu solicitud va a ese negocio y no hay otros para comparar.
 - **Son rangos.** El presupuesto por línea sale en la visita y apruebas cada parte.
-- **La visita no sube.** Lo que la lista dice que cobra cada uno por la visita queda con tu solicitud: el negocio puede bajarlo al contestar, nunca subirlo, y es lo que pagas al reservar.
+- **La visita no sube.** Lo que la lista dice que cobra cada uno por la visita queda con tu solicitud: el negocio puede bajarlo al contestar, nunca subirlo, y es lo que pagas al reservar. Si el negocio
+  pide depósito, el de esa visita nunca pasa de lo que cuesta; con visita gratis no hay depósito.
 
 ## Cómo se usa
 1. En la ficha, en el servicio, toca **Pedir a hasta 3**.
@@ -63,7 +64,8 @@ one and book its visit. **Nothing is charged when you ask or when you compare.**
   Some jobs need at least one photo and in others it is optional: the screen says so.
 - **If there is only one.** The screen says so: your request goes to that business and there are no others to compare.
 - **These are ranges.** The line-by-line estimate comes at the visit and you approve each part.
-- **The visit does not go up.** What the list says each one charges for the visit stays with your request: the business can lower it when replying, never raise it, and it is what you pay when you book.
+- **The visit does not go up.** What the list says each one charges for the visit stays with your request: the business can lower it when replying, never raise it, and it is what you pay when you book. If the
+  business asks for a deposit, the one for that visit is never more than the visit costs; with a free visit there is no deposit.
 
 ### How to use it
 1. On the business page, on the service, tap **Ask up to 3**.
