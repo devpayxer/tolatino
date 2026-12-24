@@ -36,7 +36,7 @@ export const FIN_SQL = `(o.scheduled_at + make_interval(mins => case
     else coalesce(o.duration_min, 30) end))`;
 /* Lo que alCancelar necesita del reloj, para el select de una cita: minutos desde que terminó, cuántos se esperan y a qué hora se puede marcar «No llegó». */
 export const SALIDA_SQL = `${cfgSql("cita_sinmarcar_h")} as sola_h, floor(extract(epoch from now() - ${FIN_SQL}) / 60)::int as fin, ${cfgSql("cita_nollego_min")} as nl_min,
-       to_char((${FIN_SQL} + make_interval(mins => ${cfgSql("cita_nollego_min")})) at time zone c.timezone, 'FMHH12:MI AM') as nl_h`;
+       to_char((${FIN_SQL} + make_interval(mins => ${cfgSql("cita_nollego_min")})) at time zone c.timezone, 'FMHH12:MI AM') as nl_h, negocio_se_fue(o.business_id) as ido`;
 /* El negocio marca «Llegué» desde estos minutos antes de la hora; y se le avisa que lo esperan a estos minutos de terminar la franja. */
 export const LLEGUE_ANTES_MIN = 60;
 const ESPERA_MIN = 15;
@@ -106,10 +106,10 @@ export type Salida = {
   queda: number;    // de lo cobrado, lo que se queda el negocio
   retenido: number; // lo retenido sin cobrar, que se suelta
 };
-type ParaSalir = { status: string; detail: string | null; det: Record<string, unknown>; mins_to: number; cxh: number; fin: number; nl_min: number; dep: number; pay: string | null; amount: number | null; refunded: number | null };
+type ParaSalir = { status: string; detail: string | null; det: Record<string, unknown>; mins_to: number; cxh: number; fin: number; nl_min: number; ido: boolean; dep: number; pay: string | null; amount: number | null; refunded: number | null };
 export function alCancelar(o: ParaSalir): Salida {
   const conf = o.status === "confirmed", d = o.detail ?? "", road = conf && d === "road";
-  const razon = !conf ? "solicitud" : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : "tarde";
+  const razon = !conf ? "solicitud" : o.ido ? "a_tiempo" /* Decisión DE · si el negocio ya no da servicio, todo vuelve */ : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : "tarde";
   const cobrado = o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
   const pierde = (razon === "tarde" || razon === "camino") && o.dep > 0 && cobrado > 0;
   return { puede: ["pending", "change_proposed", "confirmed"].includes(o.status) && (!d || d === "seg" || road), razon, vuelve: pierde ? 0 : cobrado, queda: pierde ? cobrado : 0, retenido: o.pay === "held" ? o.amount ?? o.dep : 0 };
@@ -154,7 +154,7 @@ async function avisarEspera(a: Avisos, numero: string | null) {
   const L = (await db().query<{ number: string }>(
     `update operations o set details = o.details || jsonb_build_object('espera', now()), updated_at = now() from cities c
       where c.id = o.city_id and o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') = '' and not (o.details ? 'espera') and ${DOM_SQL} and ($1::text is null or o.number = $1)
-        and o.scheduled_at > now() - interval '3 days' and o.scheduled_at < now() and ${FIN_SQL} <= now() - make_interval(mins => ${ESPERA_MIN}) and ${FIN_SQL} > now() - interval '24 hours'
+        and not (coalesce(o.details->>'plan', '') <> '' and negocio_se_fue(o.business_id)) and o.scheduled_at > now() - interval '3 days' and o.scheduled_at < now() and ${FIN_SQL} <= now() - make_interval(mins => ${ESPERA_MIN}) and ${FIN_SQL} > now() - interval '24 hours'
       returning o.number`, [numero])).rows;
   for (const x of L) await a.negocio(x.number, "biz_cita_espera");
 }
@@ -167,6 +167,7 @@ const RECLAMO_ABIERTO = `exists (select 1 from help_requests h where h.operation
           and (h.status in ('open', 'escalated') or (h.status = 'answered' and h.reply_at > now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}))))`;
 const SIN_MARCAR = `o.kind = 'appointment' and o.status = 'confirmed' and (coalesce(o.status_detail, '') in ('', 'road') or (o.status_detail = 'live' and coalesce(o.details->>'rubro', '') in ('', 'salud')))
         and o.scheduled_at < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}) and ${FIN_SQL} < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")})
+        and not (coalesce(o.details->>'plan', '') <> '' and negocio_se_fue(o.business_id)) -- la visita pagada de un plan: lib/planes.ts › barrerVisitasSinDar
         and not ${RECLAMO_ABIERTO} and not exists (select 1 from payments p where p.operation_id = o.id and ((p.kind in ('estimate', 'extra') and p.status = 'held')
           or exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending')))`;
 async function cerrarSinMarcar(a: Avisos, numero: string | null) {

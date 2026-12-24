@@ -2,7 +2,7 @@ import { notaLinea } from "./nota-linea";
 import { VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
 import { type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -522,6 +522,7 @@ export async function cancelarEvp(userId: string, numero: string): Promise<Res<{
       await ev(c, o.id, "cancelled", "user", userId);
       return { ok: true, devuelto: 0, perdio: false };
     }
+    if (await negocioSeFue(c, o.biz)) o.h_left = Infinity; // Decisión DE · si el restaurante ya no da servicio, siempre es a tiempo: todo vuelve
     const ac = acuerdoDe(await propuestas(c, o.id)), plazo = ac?.cancelH ?? 72, aTiempo = o.h_left >= plazo;
     const cobrado = o.pst === "captured" || o.pst === "partially_refunded" ? Math.max(0, (o.amount ?? 0) - (o.refunded ?? 0)) : 0;
     // 25 nov (regla 13) · Tarde, el restaurante se queda lo que queda de lo COBRADO (o lo retenido, que se cobra primero); si no hay nada cobrado ni
