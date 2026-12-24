@@ -11265,8 +11265,8 @@ const guardianes = {
     // (avisarFallo); ningún avisar directo en falloPlan (antes salía primero, con lo leído sin candado).
     const fp = cuerpoFn(pl, "falloPlan"), iP = fp.indexOf("await c.query(`select 1 from plan_subscriptions where id = $1::bigint for update`, [ref]);"), iT = fp.indexOf("if (!(await CF.tomarFallo(c, id))) return;");
     const iA = fp.indexOf('unaVez: `plan_fallo:${id}`'), iTx = fp.indexOf("await tx(async (c) => {"), iU = fp.indexOf("set fail_count = s.fail_count + 1"), iC = fp.indexOf("await CF.aplicarFallo(c, id, [");
-    const iFin = fp.indexOf("\n  });\n  await CF.avisarFallo(id);\n}");
-    if (!fp || iP < 0 || iT < iP || iU < iT || iC < iU || iA < iC || iFin < iA || /\bavisar\(/.test(fp) || !fp.includes("const sigue = u.pausa || !u.retry ? SIGUE_PAUSA : sigueReintento(u.retry);")
+    const iFin = fp.indexOf("\n  });\n  if (sinCobro) await avisarPerdonadas([sinCobro]);\n  await CF.avisarFallo(id);\n}"); // KG + JP · con el aviso al equipo del mes que se debe y ya no se cobra, también después
+    if (!fp || iP < 0 || iT < iP || iU < iT || iC < iU || iA < iC || iFin < iA || (fp.match(/unaVez: `plan_fallo:\$\{id\}`/g) ?? []).length !== 2 || /\bavisar\(/.test(fp) || !fp.includes("const sigue = u.pausa || !u.retry ? SIGUE_PAUSA : sigueReintento(u.retry);")
       || !fp.includes("if (!y || !esperaFallo(y)) { await CF.cerrarFallo(c, id, false); return; }")
       || !/const esperaFallo = \(x: FalloLeido\) => x\.st === "active" && x\.para === `periodo-\$\{x\.next\}` && x\.spm === x\.pm;/.test(pl))
       falla(G, PL, 0, "falloPlan: el fallo del mes se cuenta UNA vez por intención (la intención tomada en la transacción del fallo, con el plan bloqueado antes) y se salta si el plan ya no esperaba ese mes con esa tarjeta; su aviso dice lo que se aplicó: anotado dentro (aplicarFallo, con la llave de la intención) y mandado después (avisarFallo), nunca antes de decidir");

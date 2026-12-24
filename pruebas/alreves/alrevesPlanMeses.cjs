@@ -2,7 +2,7 @@
 // restaura y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/plan-meses-base.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'planUnMesUnPago', S = 'packages/db/migrations/1270_plan_meses.sql', S2 = 'packages/db/migrations/1271_plan_meses_partes.sql', P = 'apps/web/lib/planes.ts', PV = 'apps/web/lib/partes-vivas.ts', T = 'apps/web/lib/plan-meses.ts', I = 'scripts/datos/plan-meses-en-seco.mjs', S3 = 'packages/db/migrations/1272_plan_meses_revisar.sql', CO = 'apps/web/lib/cobros.ts', DI = 'apps/web/lib/disputas.ts', SE = 'apps/web/lib/stripe-eventos.ts';
+const R = ENT.RAIZ, G = 'planUnMesUnPago', S = 'packages/db/migrations/1270_plan_meses.sql', S2 = 'packages/db/migrations/1271_plan_meses_partes.sql', P = 'apps/web/lib/planes.ts', PV = 'apps/web/lib/partes-vivas.ts', T = 'apps/web/lib/plan-meses.ts', I = 'scripts/datos/plan-meses-en-seco.mjs', S3 = 'packages/db/migrations/1272_plan_meses_revisar.sql', CO = 'apps/web/lib/cobros.ts', DI = 'apps/web/lib/disputas.ts', SE = 'apps/web/lib/stripe-eventos.ts', S4 = 'packages/db/migrations/1273_plan_meses_cobro.sql';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [S, 'constraint plan_months_un_mes unique (plan_id, month)', 'constraint plan_months_un_mes unique (id, month)', 'perdió una llave'],
@@ -12,14 +12,14 @@ const casos = [
   [S, "if new.state = 'paid' and p.status not in ('captured', 'partially_refunded') then", 'if false then', 'pago de otro plan'],
   [S, 'create trigger plan_months_no_borra before delete on plan_months for each row execute function plan_months_no_borra();', '', 'falta el disparador plan_months_no_borra'],
   [S, "and not (old.state = 'review' and new.motivo = 'equipo')", "and old.state <> 'review'", 'vuelve a cobrarse solo'],
-  [T, "update plan_months set state = 'paid', payment_id = $2::bigint", "update plan_months set state = 'open', payment_id = $2::bigint", "la app pone un mes en 'open'"],
-  [T, "m.state = 'open' and coalesce(m.counted_on, d.dia) is not null", "m.state in ('open', 'review') and coalesce(m.counted_on, d.dia) is not null", 'no está abierta'],
-  [T, "greatest(coalesce(m.counted_on, d.dia), m.charge_from)", 'coalesce(m.counted_on, d.dia)', 'antes de lo anunciado'],
+  [T, "update plan_months set state = 'paid', payment_id = $2::bigint, motivo = 'credito'", "update plan_months set state = 'open', payment_id = $2::bigint, motivo = 'credito'", "la app pone un mes en 'open'"],
+  [S4, "m.state = 'open' and coalesce(m.counted_on, d.dia) is not null", "m.state in ('open', 'review') and coalesce(m.counted_on, d.dia) is not null", 'no está abierta'],
+  [S4, "greatest(coalesce(m.counted_on, d.dia), m.charge_from)", 'coalesce(m.counted_on, d.dia)', 'antes de lo anunciado'],
   [S, "(p_det->>'reponeDe')::date, ", '', 'en el mes en que cae'],
   [S, "case when p_det ? 'repuestaPor' then 'fuera'\n              when", 'case when', 'además de su repuesta'],
   [T, 'const v = await mesDeVisita(c, cita);\n  if (!v) return null;', 'const v = { plan: cita, mes: cita };\n  if (!v) return null;', 'no mira la fila'],
   [T, 'if (duda) return { ok: false, porque: duda };', '', 'sin mirar sus devoluciones'],
-  [T, "  await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:plan:' || $1))`, [planId]);", '', 'sin mirar sus devoluciones'],
+  [T, "  await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:plan:' || $1))`, [planId]); // el de cobro-fuera", '  //', 'sin mirar sus devoluciones'],
   [T, "status in ('pending', 'done') and left(purpose, 16) = $2", "status = 'pending' and left(purpose, 16) = $2", 'un cobro en camino o hecho'],
   [T, 'left(purpose, 16) = $2', 'purpose = $2', 'un cobro en camino o hecho'],
   [T, 'f.estado === "open" && !(await conCobro(c, planId, f.mes))', 'f.estado === "open"', 'un cobro en camino o hecho'],
@@ -61,8 +61,27 @@ const casos = [
   [P, ' and not ${EN_REVISION}\n', '\n', 'quita la visita de un mes en revisión'],
   [P, 'todas ? await enRevisionPorVenir(c, numero) : [', 'todas ? [] : [', 'quita la visita de un mes en revisión'],
   [P, 'revisar: r.duda || r.equipo', 'revisar: r.duda', 'devuelve solo un mes en revisión'],
-  [P, 'nadieMira: true, sinVisita: true }', 'nadieMira: true }', 'devuelve solo un mes en revisión'],
-  [S3, 'cuentas := cuentas || x.user_id; negocios := negocios || x.business_id;\n    when \'recommendation\'', "negocios := negocios || x.business_id;\n    when 'recommendation'", 'de quién es el caso'],
+  [P, 'idem, nadieMira: true, sinVisita: true }', 'idem, nadieMira: true }', 'devuelve solo un mes en revisión'],
+  [S3, 'cuentas := cuentas || x.user_id; negocios := negocios || x.business_id;\n    when \'retencion_legal\'', "negocios := negocios || x.business_id;\n    when 'retencion_legal'", 'de quién es el caso'],
+  // Pieza 4 (1273): el cobro por mes, el día de cada visita.
+  [S4, "not in ('fuera', 'perdida', 'sin_marcar')", "not in ('fuera', 'perdida')", 'sin su visita o antes'],
+  [S4, 'new.next_charge_on := (select d.dia from plan_dia_de_cobro(new.id) d);', 'new.next_charge_on := new.next_charge_on;', 'se escribe a mano'],
+  [S4, 'create trigger plan_subs_copia_cobro before update on plan_subscriptions for each row execute function plan_subs_copia_cobro();', '', 'falta el disparador plan_subs_copia_cobro'],
+  [S4, 'create trigger plan_visita_cambia after update of scheduled_at, status on operations', 'create trigger plan_visita_cambia after update of status on operations', 'falta el disparador plan_visita_cambia'],
+  [P, 'if (!o.meses) await abrirMes(c, sub);', '', 'nace sin su primer mes'],
+  [P, 'if (await tx((c) => mesesAlDia(c, x, entorno))) { await cobrarMes(x.id, hoy); await volverRepuestas(x); return; }', 'await tx((c) => mesesAlDia(c, x, entorno));', 'con las cuentas de antes'],
+  [P, 'const ya = await mesLibre(c, subId, d.mes);', 'const ya = null as string | null;', 'sin otro cobro'],
+  [P, 'if (!d || d.dia > hoy) {', 'if (!d) {', 'sin otro cobro'],
+  [T, "  await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:plan:' || $1))`, [planId]);\n  return conCobro", '  return conCobro', 'sin otro cobro'],
+  [P, 'const dev = r === "devolver" ? await devolverMes(', 'const dev = r === "suelto" ? await devolverMes(', 'se queda con el cobro'],
+  [T, "    await mesSegunPago(c, pago);\n    await recalcular", '    await recalcular', 'no deja juntos el pago y su mes'],
+  ['apps/web/lib/cobros.ts', '...x, centavos: p.queda', '...x, centavos: 100', 'se queda con el cobro'],
+  ['apps/web/lib/cobros.ts', '  if (!(await hayAcceso(c))) await ponerAcceso(c, quien);\n  const p =', '  const p =', 'se queda con el cobro'],
+  [T, 'if (ult?.st === "expired") await cerrarFila(c, f.id, "review", "visita_sin_marcar");\n      else if', 'if', 'se da por hecha o por perdida'],
+  [T, "s where m.id = $1::bigint and m.state = 'open' and s.id", 's where m.id = $1::bigint and s.id', 'se cierra solo desde otro estado'],
+  [P, 'if (v.curso || (await', 'if ((await', 'quita la que ya va en camino'],
+  [P, '...(p.mes ? { mes: p.mes } : {}), ', '', 'nace sin su mes'],
+  [P, '    await visitaDelMes(c, s!.id, n);', '', 'nace sin su mes'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

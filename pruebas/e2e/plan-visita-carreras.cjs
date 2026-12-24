@@ -45,7 +45,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     // Un plan con su primer mes cobrado de verdad (o por cobrar) y su primera visita corrida a `cuando`.
     const plan = async (cuando = `now() - interval '5 minutes'`, cobrado = true) => {
       const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan de confort","en":"Comfort plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
-      const fecha = (await PL.opcionesPlan(b, it)).dias[0].fechas[0], r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha, pm: PM, clave: id(), visto: { total: 14900 } }, E); if (!r.ok) throw new Error(r.msg.es);
+      const fecha = (await PL.opcionesPlan(b, it)).dias[0].fechas[0], r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha, pm: PM, clave: id(), visto: { total: 14900 } }, E); if (!r.ok) throw new Error(r.msg.es); await require('../lib/plan-sin-meses.cjs')(q, r.numero);
       const cita = (await v1(`update operations set scheduled_at = (${cuando}) where kind = 'appointment' and details->>'plan' = $1 returning number`, [r.numero])).number;
       await q(`update plan_subscriptions s set next_visit_on = x.d, next_charge_on = least(x.d, x.hoy), charge_day = least(28, extract(day from least(x.d, x.hoy)))::int from operations o, (select ((${cuando}) at time zone 'America/New_York')::date as d, (now() at time zone 'America/New_York')::date as hoy) x where o.id = s.operation_id and o.number = $1`, [r.numero]);
       if (cobrado) { await PL.barrerPlanes({ numero: r.numero }); if ((await pagos(r.numero)).n !== 1) throw new Error(`el mes de ${r.numero} no se cobró`); }

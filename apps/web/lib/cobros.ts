@@ -955,6 +955,15 @@ export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuard
   if (lla) await cerrarLlave(c, x.actorId, lla.clave, lla.clase, de, { ref: `refunds:${id}`, monto: Math.round(x.total ?? x.centavos) }); // Seguridad · S-65
   return { ok: true, id, monto: n, estado: "pending" };
 }
+/* KG + JP · Todo lo que queda de un pago, en la transacción de quien llama (el cierre de un cobro que llegó cuando ya no aplicaba): declara quién pide ANTES de leer el pago (S-02), y no anota
+   nada si el pago está en disputa o ya tiene una devolución en camino o sin resolver (plan_pago_en_duda): null, decide el equipo. ejecutarDevolucionPago, después del commit. */
+export async function devolverPagoEntero(c: PoolClient, quien: { sistema: "planes" }, x: { paymentId: string; motivo: string; idem: string; nadieMira: true; sinVisita: true }): Promise<string | null> {
+  if (!(await hayAcceso(c))) await ponerAcceso(c, quien);
+  const p = (await c.query<{ queda: number }>(`select amount_cents - refunded_cents as queda from payments where id = $1::bigint for update`, [x.paymentId])).rows[0];
+  if (!p || (await c.query<{ d: string | null }>(`select plan_pago_en_duda($1::bigint) as d`, [x.paymentId])).rows[0]?.d) return null;
+  const r = await anotarDevolucionPago(c, { ...x, centavos: p.queda, por: "policy", actorId: null });
+  return r.ok ? r.id : null;
+}
 
 /* Paso 2: la pasarela con la llave de la devolución y su cierre. Lo llama devolverPago (y quien anotó en su propia transacción) y el barrido.
    21 nov (9t2) · Pasadas HORAS_LLAVE desde que se anotó, Stripe ya no recuerda la llave: preguntar otra vez podría devolver dos veces. Desde ahí

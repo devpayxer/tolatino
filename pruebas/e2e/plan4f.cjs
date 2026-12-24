@@ -45,6 +45,9 @@ const hoy = () => sql(`select (now() at time zone 'America/New_York')::date`);
   ok(sql(`select count(*) from payments p join operations o on o.id = p.operation_id where o.number = '${P}'`) === '0', 'no hay cobros todavía');
   ok(sql(`select count(*) from notifications where tpl = 'biz_plan_nuevo' and ref_id = '${P}'`) === '1', 'aviso al negocio: plan nuevo');
   await m.screenshot({ path: OUT + 'l2-plan-activo-m.png', fullPage: true });
+  // 24 dic (KG, pieza 4) · Un plan nuevo nace con el registro de su primer mes. De aquí en adelante, la pantalla de un plan vendido ANTES (sin registro), que sigue igual; los nuevos: plan-meses-cambio.
+  ok(sql(`select m.state || '|' || (v.details->>'mes' = m.month::text) || '|' || (v.number = '${v1.split('|')[0]}') from plan_months m join plan_subscriptions s on s.id = m.plan_id join operations o on o.id = s.operation_id join operations v on v.id = m.visit_op where o.number = '${P}'`) === 'open|true|true', 'nace con su primer mes abierto, el de su visita');
+  await require('../lib/plan-sin-meses.cjs')(async (t) => sql(t), P);
   // ── Cobro del período ──
   sql(`update plan_subscriptions set next_charge_on = '${hoy()}' where operation_id = (select id from operations where number = '${P}')`);
   await m.goto(B + `/plan/${P}`); await m.getByText('COBRO 1').waitFor();
