@@ -2,6 +2,7 @@
 /* Pre-estimados, presupuestos y piezas en el panel (4e, C-2a). El diseño no trae esta pantalla (plan §1 hueco #3: respuesta
    estructurada): se compone con los bloques del panel. Lo que el negocio manda es lo que el cliente ve en su solicitud
    (neg-auto-pre.js / neg-hogar-pre.js › stVals): rango, qué incluye, qué puede cambiarlo y su respuesta. */
+import { rangoCot } from "@/lib/oficios-texto";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { textoDeCentavos, usd } from "@/lib/dinero-comun";
 import type { EmFila, SolFila, SolRespondida } from "@/lib/solicitudes";
@@ -44,7 +45,7 @@ const partesReply = (c: Ctx, st: string, r: Reply | null): string[] => {
     return [r?.precio != null ? money2(r.precio) : null, cond ? (c.es ? cond.es : cond.en) : null, r?.gar != null ? (r.gar ? E2(`garantía ${r.gar} días`, `${r.gar}-day warranty`) : E2("sin garantía", "no warranty")) : null,
       st === "con" && r?.dias != null ? E2(`en ${r.dias} días`, `in ${r.dias} days`) : null].filter((z): z is string => !!z);
   }
-  return r?.lo ? [`${money(r.lo)}–${money(r.hi ?? r.lo)}`] : [];
+  return r?.lo ? [rangoCot(r.lo, r.hi ?? r.lo)] : [];
 };
 const resumenReply = (c: Ctx, st: string, r: Reply | null): string => partesReply(c, st, r).join(" · ");
 

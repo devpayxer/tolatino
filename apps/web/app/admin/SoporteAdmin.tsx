@@ -8,6 +8,7 @@
    7g · El copiloto (Super Admin.dc.html, la ficha `ticket` de Colas): «Sugerir respuesta con El Compa» / «Otro borrador con El Compa» → la nota
    «EL COMPA · {resumen} Siguiente paso: …» («(sin IA: borrador de reglas)» si no hubo IA) y el borrador en el campo RESPUESTA; «Revísalo antes de
    enviar: sale con tu nombre.». Nada se envía solo: sale con «Enviar», como siempre. Sin copiloto (apagado o al tope), la ficha es la de siempre. */
+import { precioCitaL } from "@/lib/oficios-texto";
 import { fechaCasa } from "@/lib/zona";
 import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
@@ -218,7 +219,7 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
     const ctx = [
       { icon: "users", title: k.persona.nombre, sub: `${k.persona.tel} · ${k.persona.ciudad ?? E2("Sin ciudad", "No city")} · ${k.persona.lang === "en" ? E2("inglés", "English") : E2("español", "Spanish")} · ${k.persona.casos} ${k.persona.casos === 1 ? E2("caso", "case") : E2("casos", "cases")}${k.persona.estado !== "active" ? ` · ${E2("cuenta", "account")} ${k.persona.estado}` : ""}`, chevron: puede.usr, onClick: puede.usr ? () => router.push(`/admin/usuarios/${k.persona.id}`) : undefined },
       ...(k.negocio ? [{ icon: "store", title: k.negocio.name, sub: E2("Lo abrió desde el panel del negocio", "Opened from the business panel"), chevron: puede.neg, onClick: puede.neg ? () => router.push(`/admin/negocios/${k.negocio!.id}`) : undefined }] : []),
-      ...(k.op ? [{ icon: "bag", title: `${kind[k.op.kind] ?? E2("Operación", "Transaction")} ${/^\d/.test(k.op.num) ? "#" : ""}${k.op.num} · ${k.op.biz}`, sub: `${money(k.op.total)} · ${opst[k.op.status] ?? k.op.status}` }] : []),
+      ...(k.op ? [{ icon: "bag", title: `${kind[k.op.kind] ?? E2("Operación", "Transaction")} ${/^\d/.test(k.op.num) ? "#" : ""}${k.op.num} · ${k.op.biz}`, sub: `${k.op.desde ? precioCitaL(k.op.total, k.op, !en) : money(k.op.total)} · ${opst[k.op.status] ?? k.op.status}` }] : []),
       ...(k.ayuda ? [{ icon: "help", title: `${E2("Ayuda", "Help request")} ${k.ayuda.num}`, sub: `${k.ayuda.status === "escalated" ? E2("En la cola de ayudas", "In the help queue") : k.ayuda.status} · ${k.ayuda.opnum}`, chevron: true, onClick: () => router.push("/admin/colas?cola=sop") }] : []),
       { icon: "phone", title: k.device ? `${k.device} · ${k.version ?? "web"}` : E2("Dispositivo sin datos", "No device data"), sub: E2("DISPOSITIVO Y VERSIÓN", "DEVICE AND VERSION") },
     ];

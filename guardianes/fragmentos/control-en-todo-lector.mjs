@@ -32,7 +32,7 @@ export const SIN_CONTROL = {
   "onb/alta-auto.ts": [1, PANEL], "onb/alta-catalogo.ts": [4, PANEL], "panel-alcohol.ts": [1, PANEL], "panel.ts": [1, PANEL], "pedir.ts": [1, OP], "permisos-negocio.ts": [2, "el panel del dueño: justo lo suyo que no sale por su control, y qué sugeridos ya tiene"], "planes.ts": [3, `el plan que opcionesPlan acaba de validar, y dos ${OP}`],
   "platos-guardados.ts": [1, "qué tiene guardado la persona; si sale hoy lo dice EN_SU_PAGINA"], "recordatorios-veh.ts": [2, `el recordatorio ${OP}; abrir el servicio pasa por su ficha`], "rentas.ts": [2, `${PANEL}, y lo ya apartado`],
   "resenas.ts": [3, "nombres de lo que un cliente ya compró o recomendó"], "retail.ts": [2, PANEL], "salud-pro.ts": [3, PANEL], "servicios.ts": [2, PANEL],
-  "solicitudes.ts": [5, `${OP}, y el nombre del servicio que candidatosPq acaba de validar`], "transporte.ts": [3, `salidas del chofer con asientos ya reservados y ${PANEL}`], "viajes.ts": [1, OP],
+  "solicitudes.ts": [4, `${OP}, y el nombre del servicio que candidatosPq acaba de validar`], "transporte.ts": [3, `salidas del chofer con asientos ya reservados y ${PANEL}`], "viajes.ts": [1, OP],
   "visible-publico.ts": [2, "SERVICIOS_CONTADOS: si el negocio tiene filas; las que cuenta pasan por SERVICIO_VIVO"], "visitas-inm.ts": [3, `los dos candados del artículo (S-40) y si está en pausa, ${OP}`], "vivienda-cola.ts": [2, EQUIPO],
 };
 /* Los textos entre comillas invertidas de un archivo, cada uno sin los de dentro (que salen aparte). */

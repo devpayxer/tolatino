@@ -34,7 +34,7 @@ const CON_CITA = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
 import { usd as money } from "./dinero-comun";
 import { cargoVisto } from "./monto-visto";
 import { yaEsHora } from "./ya-es-hora";
-import { sinMedida } from "./oficios-texto";
+import { sinPrecio } from "./oficios-texto";
 import { enteroONulo } from "./llave-sql";
 import { venceDeAviso } from "./plazo-negocio";
 export type Op = {
@@ -412,7 +412,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       }
       if (paso === "listo") { if (!["in", "work"].includes(d)) return ya;
         // H-1a · Reservada sin decir la medida o las horas: el cliente solo vio el mínimo. Sin un estimado contestado no hay precio que cerrar.
-        if (sinMedida(o.det) && !(await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`, [o.id])).rowCount) return no("Primero manda el estimado: la medida de esta cita está por confirmar.", "Send the estimate first: the size for this booking is still to be confirmed.");
+        if (sinPrecio(o.det) && !(await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`, [o.id])).rowCount) return no("Primero manda el estimado: el precio de esta cita está por confirmar.", "Send the estimate first: the price for this booking is still to be confirmed.");
         await pasa("ready", "ready"); despues = async () => { await avisarCliente(numero, autoDom ? "cita_listo_dom" : rubro === "auto" ? "cita_listo_auto" : "cita_listo"); }; return { ok: true }; }
       if (paso === "entregado") {
         const falta = d === "ready" ? await depositoPendiente(c, o.id) : null;

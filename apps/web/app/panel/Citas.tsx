@@ -26,7 +26,7 @@ import { uuid } from "@/lib/uuid";
 import { antesDe, diasTxt, hastaEl, horasTxt } from "@/lib/plazo-txt";
 import { fechaEn } from "@/lib/zona";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { cantidadTexto } from "@/lib/oficios-texto";
+import { cantidadTexto, precioCitaL } from "@/lib/oficios-texto";
 import { COMO_PAGO, comoPagoL, type ComoPago } from "@/lib/pago-local";
 
 export type CitasData = { apartados?: ApartadoFila[]; aptDet?: ApartadoPanelVista | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; resp?: { filas: SolRespondida[]; sigue: string | null }; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; seg?: SeguridadCita | null; salidas?: SalidasNegocio | null; ayuda?: AyudaCitaPanel | null; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
@@ -264,7 +264,7 @@ export function citaDetalle(c: Ctx): Sec {
     { type: "kv", items: [
       { k: E2("CLIENTE", "CLIENT"), v: x.para === "me" || !x.nombre ? x.who : `${x.nombre}${x.edad ? ` · ${x.edad}${E2(" años", " yrs")}` : ""} (${E2("la pidió", "booked by")} ${x.who})` },
       { k: E2("CUÁNDO", "WHEN"), v: cuando }, ...(x.con ? [{ k: E2("CON", "WITH"), v: x.con }] : []),
-      ...(x.salud && !x.total && !x.gratis ? [] : [{ k: E2("TOTAL", "TOTAL"), v: x.gratis && !x.total ? E2("Gratis", "Free") : `${x.desde ? E2("Desde ", "From ") : ""}${money(x.total)}` }]), // DO-1 · en Salud sin número, «En la consulta» lo dice
+      ...(x.salud && !x.total && !x.gratis ? [] : [{ k: E2("TOTAL", "TOTAL"), v: x.gratis && !x.total ? E2("Gratis", "Free") : x.desde ? precioCitaL(x.total, x, es) : money(x.total) }]), // DO-1 · en Salud sin número, «En la consulta» lo dice
       ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? E2("retenido hasta que confirmes", "held until you confirm") : x.pago === "refunded" ? E2("devuelto", "refunded") : x.pago === "partially_refunded" ? `${money(x.devuelto)} ${E2("devueltos", "refunded")}` : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
       ...(x.tel ? [{ k: E2("TELÉFONO", "PHONE"), v: x.tel }] : x.telYa ? [{ k: E2("TELÉFONO", "PHONE"), v: E2("Ya no se ve: escríbele por Mensajes", "No longer shown: write through Messages") }] : []),
     ] },

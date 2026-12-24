@@ -1,4 +1,5 @@
 import "server-only";
+import { CITA_DESDE, CITA_HASTA } from "./cita-precio";
 import { OPERACION_DELICADA } from "./operacion-delicada";
 import { TOTAL_VIGENTE_SQL } from "./total-sql";
 import { RECIBOS_SQL, type FilaRecibo, type ReciboCita } from "./cita-recibo";
@@ -7,7 +8,7 @@ import type { Staff } from "./admin";
 import { db } from "./db";
 import { qAcceso } from "./acceso-db";
 import { opcionesDeLinea, type OpcionLinea } from "./merc-opciones";
-import { cantidadMedidaDe, type CantMedida } from "./oficios-texto";
+import { cantidadMedidaDe, precioCitaL, type CantMedida } from "./oficios-texto";
 import type { CierreTx } from "./admin-pedidos-cierre";
 
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): pedidos, reservaciones y citas (3e: el depósito con
@@ -30,7 +31,7 @@ export function leerFiltrosTx(sp: Record<string, string | undefined>): FiltrosTx
 export const EST_TX = `case when o.status in ('pending', 'change_proposed') then 'pend'
   when o.status = 'confirmed' and (o.kind <> 'order' or coalesce(o.stage, '') not in ('delivered', 'picked_up')) then 'curso'
   when o.status = 'done' or o.stage in ('delivered', 'picked_up') then 'done' when o.status = 'cancelled' then 'cx' else 'no' end`;
-export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin salir */ cxPuede: boolean; /* 0536 · el negocio marcó el servicio «Gratis» */ gratis: boolean; noEnt: NoEntrega | null /* P-2b · un encargo que salió y no se entregó */; num: string; k: "order" | "table" | "appointment" | "plan" | "rental" | "hold" | "market_order" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets" | "private_event"; svc: string | null; dep: number; biz: string; bname: string; uid: string; suya?: boolean; suyoNeg?: boolean; quien: string; at: string; tz: string; total: number; p: number | null; mode: string | null; st: EstTx; detalle: string | null;
+export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin salir */ cxPuede: boolean; /* 0536 · el negocio marcó el servicio «Gratis» */ gratis: boolean; /* S-107 · una cita con el precio abierto: desde cuánto y hasta cuánto */ desde: boolean; hasta: number | null; noEnt: NoEntrega | null /* P-2b · un encargo que salió y no se entregó */; num: string; k: "order" | "table" | "appointment" | "plan" | "rental" | "hold" | "market_order" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets" | "private_event"; svc: string | null; dep: number; biz: string; bname: string; uid: string; suya?: boolean; suyoNeg?: boolean; quien: string; at: string; tz: string; total: number; p: number | null; mode: string | null; st: EstTx; detalle: string | null;
   pago: string | null; devuelto: number; comision: number; tarjeta: string | null; pid: string | null; disputa: string | null;
   servicio: number; // BO · cargo de servicio + pedido pequeño del cliente (congelado al pedir; de To'Latino; no es comisión del negocio)
   alc: boolean; alcId: string | null; // 9al-7 · lleva alcohol y el resultado de la última revisión de identificación (nunca la foto ni la fecha de nacimiento)
@@ -139,7 +140,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.kind = 'appointment' and b.category_id = 'NEG-AUTO' then (select x.name->>'en' from subcategories x where x.id = ${SUB_TX}) end as "subEn",
               case when o.discount_cents > 0 then jsonb_build_object('code', coalesce((select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id), (select d.code from ticket_holds h join discount_codes d on d.id = h.code_id where o.kind = 'tickets' and h.operation_id = o.id order by h.id limit 1)), 'c', o.discount_cents) end as cup,
               case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA("o")} then null else o.details->'svc'->>'es' end as svc, coalesce(o.deposit_cents, 0) as dep,
-              coalesce(o.details->>'gratis' = 'true', false) as gratis, o.details->>'rubro' as rub,
+              ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta, coalesce(o.details->>'gratis' = 'true', false) as gratis, o.details->>'rubro' as rub,
               case when o.details->>'rubro' = 'pro' then ${TOTAL_VIGENTE_SQL} end as "proTot",
               case when o.details->>'rubro' = 'pro' then o.status_detail end as "proPaso",
               case when o.mayoreo then mayoreo_debe(o.id) when o.kind = 'market_order' then coalesce((o.details->>'est_cents')::int, o.total_cents) end as "mEst", case when o.kind = 'market_order' then py.held_cents end as "mRet",
@@ -235,11 +236,11 @@ export async function lineasMercTx(s: Staff, nums: string[]): Promise<Record<str
 /* Lo filtrado para exportar (hasta 5,000 filas); el CSV se arma en la acción, con las celdas neutralizadas. */
 export async function filasExportTx(s: Staff, f: FiltrosTx) {
   const { w, v } = donde(s, f);
-  const r = await db().query<{ num: string; at: string; k: string; bname: string; quien: string; total: number | null; st: string }>(
+  const r = await db().query<{ num: string; at: string; k: string; bname: string; quien: string; total: number | null; desde: boolean; hasta: number | null; st: string }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — donde() solo pone condiciones fijas con $n (la pestaña por mapa fijo); la página es un número
     `select o.number as num, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, o.kind as k, b.name as bname,
-            coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien, case when o.details->>'rubro' = 'salud' then null else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, ${EST_TX} as st
+            coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien, case when o.details->>'rubro' = 'salud' then null else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta, ${EST_TX} as st
        ${DESDE} where ${w} order by o.id desc limit 5000`, v);
   const ST: Record<string, string> = { pend: "Pendiente", curso: "En curso", done: "Terminado", cx: "Cancelado", no: "No se dio" };
-  return r.rows.map((x) => [x.num, x.at, ({ order: "Pedido", market_order: "Pedido del mercado", appointment: "Cita", table: "Reservación", plan: "Plan", rental: "Renta", hold: "Apartado", party: "Fiesta", trip: "Viaje", visit: "Visita", enrollment: "Inscripción", night: "Noche", tickets: "Boletos", private_event: "Evento privado" } as Record<string, string>)[x.k] ?? x.k, x.bname, x.quien, x.total == null ? "" : (x.total / 100).toFixed(2), ST[x.st] ?? x.st]);
+  return r.rows.map((x) => [x.num, x.at, ({ order: "Pedido", market_order: "Pedido del mercado", appointment: "Cita", table: "Reservación", plan: "Plan", rental: "Renta", hold: "Apartado", party: "Fiesta", trip: "Viaje", visit: "Visita", enrollment: "Inscripción", night: "Noche", tickets: "Boletos", private_event: "Evento privado" } as Record<string, string>)[x.k] ?? x.k, x.bname, x.quien, x.total == null ? "" : x.desde ? precioCitaL(x.total, x, true) : (x.total / 100).toFixed(2), ST[x.st] ?? x.st]);
 }

@@ -1,3 +1,4 @@
+import { cotEnPausa } from "@/lib/solicitudes-comun";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -55,6 +56,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (u && sp.pre && !pre && (await solicitudVista(u.id, sp.pre))?.vencida) redirect(`/pre/${sp.pre}`);
   // 9n-4 · La visita de garantía a $0 (?warr=H-…): la pantalla no cobra ni pide tarjeta; el servidor vuelve a mirar que la garantía es suya y sigue libre.
   const warr = sp.warr && /^H-\d{1,12}$/.test(sp.warr) ? sp.warr : null;
+  // S-107 (AUT-84) · Con las cotizaciones en pausa, lo que «Se cotiza» no se reserva: vuelve a la ficha, que ofrece llamar.
+  if (cotEnPausa(s.k, op.cotOff, !!pre || !!warr)) redirect(`/n/${id}?tab=svc&of=${s.id}`);
   // B3 · Lo que pide el perfil de la subcategoría de este servicio y las preguntas de su plantilla (null = sin perfil: el paso sigue como hoy).
   const pide = await askServicio(id, s.id);
   // Auto C1 · Servicio a domicilio (lo dice el servicio): la pantalla ofrece las direcciones guardadas, sin su punto (el servidor lo lee al enviar) y

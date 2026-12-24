@@ -179,3 +179,27 @@ export function desdeDe(s: Pick<S, "k" | "cents" | "a"> & ConOpc): number | null
 }
 /* 23 dic · Lo cotizado, como se dice en la reserva y en la cita: «$300–$400», o «$300» si es uno solo. */
 export const rangoCot = (lo: number, hi: number): string => (hi > lo ? `${usd(lo)}–${usd(hi)}` : usd(lo));
+
+/* 24 dic (Seguridad · S-107) · Cuánto vale una cita de Auto u Hogar: UNA cuenta para la ficha, el Booking y lo que guarda el servidor (lib/visitas.ts). Con la cotización de ese servicio
+   manda lo cotizado, no el precio de lista: un solo precio es el total; un rango, o «hay que verlo», queda abierto y el total es desde cuánto. Sin cotización, «desde» y «se cotiza» también
+   quedan abiertos. Los extras que elige la persona se suman en los dos lados. El diagnóstico, la visita y la visita de un presupuesto (conVisitaCot) cuestan lo suyo.
+   Comparado (regla 4): Uber (el precio que se enseña es el que se cobra, salvo que cambie el viaje) y RepairPal (un rango se dice como rango, y pasar de él no se da por hecho). */
+export type Cotizado = { lo: number; hi: number; ver?: boolean };
+export type ValeCita = { total: number; hasta: number | null; abierto: boolean; cot: boolean };
+export function valeCita(s: { k: string; visita?: number | null; a?: { rng?: unknown } | null }, lista: number, extras: number, cot: Cotizado | null | undefined): ValeCita {
+  if (s.visita != null || seDescuenta(s.k)) return { total: lista, hasta: null, abierto: false, cot: false };
+  if (cot && cot.lo > 0) return { total: cot.lo + extras, hasta: cot.hi > cot.lo ? cot.hi + extras : null, abierto: cot.hi > cot.lo || cot.ver === true, cot: true };
+  const r = s.k === "cotiza" && Array.isArray(s.a?.rng) ? s.a.rng.map(Number) : [], mas = (r[1] ?? 0) - (r[0] ?? 0);
+  return { total: lista, hasta: mas > 0 && lista > 0 ? lista + mas : null, abierto: s.k === "desde" || s.k === "cotiza", cot: false };
+}
+/* Lo que se le pasa a depositoDe: con precio cotizado o abierto, el depósito no pasa de lo que se sabe que va a pagar. */
+export const paraDeposito = <S extends { visita?: number | null }>(s: S, v: ValeCita): S & { visita?: number } => ((v.cot || v.abierto) && v.total > 0 ? { ...s, visita: v.total } : s) as S & { visita?: number };
+/* La cita guardada: details.desde = su precio sigue abierto; details.hasta = el tope del rango (sin él, solo se sabe desde cuánto). Todos leen por aquí. */
+export type PrecioCita = { desde: boolean; hasta: number | null };
+export const precioDe = (det: unknown): PrecioCita => { const d = (det && typeof det === "object" ? det : {}) as { desde?: unknown; hasta?: unknown }, desde = d.desde === true;
+  return { desde, hasta: desde && typeof d.hasta === "number" && Number.isInteger(d.hasta) && d.hasta > 0 ? d.hasta : null }; };
+/* «$600–$800», «Desde $165», «Se cotiza» (sin ningún número) o «$200». */
+export const precioCitaL = (total: number, p: { desde?: boolean; hasta?: number | null }, es: unknown): string =>
+  p.desde && total <= 0 ? dosIdiomas(es, "Se cotiza", "Quoted") : p.desde && p.hasta != null ? rangoCot(total, p.hasta) : `${p.desde ? dosIdiomas(es, "Desde ", "From ") : ""}${usd(total)}`;
+/* Sin un precio que cerrar: no se supo la medida, o el precio sigue abierto. No se termina sin que el cliente apruebe uno (lib/citas-flujo.ts). En Belleza, lo pone el negocio al cerrar. */
+export const sinPrecio = (det: unknown): boolean => sinMedida(det) || (precioDe(det).desde && ["auto", "hogar"].includes(String((det as { rubro?: unknown }).rubro)));

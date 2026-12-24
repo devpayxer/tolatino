@@ -1,4 +1,5 @@
 import "server-only";
+import { CITA_DESDE, CITA_HASTA } from "./cita-precio";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { registroDelCaso, type RegistroEquipo } from "./reportar";
 import type { PoolClient } from "pg";
@@ -109,7 +110,7 @@ export type CasoEquipo = {
   asignado: { id: string; nombre: string } | null; mio: boolean; primeraRespuesta: string | null; resuelto: { por: string | null; at: string | null }; csat: string | null;
   persona: { id: string; nombre: string; tel: string; ciudad: string | null; lang: string; desde: string; casos: number; estado: string };
   negocio: { id: string; name: string } | null; device: string | null; version: string | null; summary: string | null;
-  op: { num: string; kind: string; status: string; total: number; biz: string } | null; ayuda: { num: string; status: string; opnum: string } | null;
+  op: { num: string; kind: string; status: string; total: number; desde: boolean; hasta: number | null; biz: string } | null; ayuda: { num: string; status: string; opnum: string } | null;
   pago: { id: string; status: string; amount: number; devuelto: number; tarjeta: string | null } | null;
   tope: number | null; devueltoCaso: number; puedeDevolver: boolean; suya: boolean; suyoNeg: boolean;
   suyoP: boolean; suyoN: boolean;   // 30 nov («Fusión 0260: lo que queda», (2)) · de su persona o de un negocio suyo (las partes de abrirAjeno): sin ninguna acción
@@ -125,13 +126,13 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
   const c = (await db().query<Omit<CasoEquipo, "persona" | "op" | "ayuda" | "pago" | "msjs" | "historial" | "macros" | "tope" | "devoluciones" | "unidos" | "puedeDevolver" | "horas" | "asignado" | "suyoP" | "suyoN"> & {
     cuentas: string[]; negocios: string[];
     aid: string | null; anom: string | null; uid: string; unom: string; utel: string; uciudad: string | null; ulang: string; udesde: string; ucasos: number; uest: string;
-    opnum: string | null; opk: string | null; opst: string | null; optot: number | null; opbiz: string | null; opbid: string | null; hnum: string | null; hst: string | null; hop: string | null; bid: string | null; bname: string | null }>(
+    opnum: string | null; opk: string | null; opst: string | null; opdesde: boolean | null; ophasta: number | null; optot: number | null; opbiz: string | null; opbid: string | null; hnum: string | null; hst: string | null; hop: string | null; bid: string | null; bname: string | null }>(
     `select /* pantalla */ c.id::text, c.number as num, c.topic as tema, c.status, c.priority, c.origin, c.escalated_to as escalado, ${ISO("c.created_at")} as at, ${ISO("c.sla_due_at")} as due, c.city_id as ciudad,
             soporte_toca_equipo(c.status) as equipo, soporte_toca_equipo(c.status) and c.sla_due_at < now() as vencido, c.assigned_staff_id::text as aid, a.first_name as anom,
             coalesce(c.assigned_staff_id = $3, false) as mio, ${ISO("c.first_reply_at")} as "primeraRespuesta", jsonb_build_object('por', c.resolved_by, 'at', ${ISO("c.resolved_at")}) as resuelto, c.csat,
             u.id::text as uid, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino') as unom, u.phone as utel, ci.name as uciudad,
             coalesce(u.lang, 'es') as ulang, ${ISO("u.created_at")} as udesde, (select count(*)::int from support_cases x where x.user_id = u.id) as ucasos, u.status as uest,
-            o.number as opnum, o.kind as opk, case when o.status = 'expired' and o.status_detail = 'sinmarcar' then 'sinmarcar' else o.status end as opst, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as optot, ob.name as opbiz, o.business_id as opbid,
+            o.number as opnum, o.kind as opk, case when o.status = 'expired' and o.status_detail = 'sinmarcar' then 'sinmarcar' else o.status end as opst, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as optot, ${CITA_DESDE("o")} as opdesde, ${CITA_HASTA("o")} as ophasta, ob.name as opbiz, o.business_id as opbid,
             h.number as hnum, h.status as hst, ho.number as hop, b.id as bid, b.name as bname, c.device, c.app_version as version, c.summary,
             (select x.number from support_cases x where x.id = c.merged_into_id) as "unidoA", (select x.number from support_cases x where x.id = c.linked_case_id) as enlazado,
             ${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios
@@ -178,7 +179,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
     asignado: c.aid ? { id: c.aid, nombre: c.anom ?? "Equipo" } : null, mio: c.mio, primeraRespuesta: c.primeraRespuesta, resuelto: c.resuelto, csat: c.csat,
     persona: { id: c.uid, nombre: c.unom, tel: telefonoBonito(c.utel), ciudad: c.uciudad, lang: c.ulang, desde: c.udesde, casos: c.ucasos, estado: c.uest },
     negocio: c.bid ? { id: c.bid, name: c.bname ?? "" } : null, device: c.device, version: c.version, summary: c.summary,
-    op: c.opnum ? { num: c.opnum, kind: c.opk ?? "", status: c.opst ?? "", total: c.optot ?? 0, biz: c.opbiz ?? "" } : null,
+    op: c.opnum ? { num: c.opnum, kind: c.opk ?? "", status: c.opst ?? "", total: c.optot ?? 0, desde: c.opdesde === true, hasta: c.ophasta ?? null, biz: c.opbiz ?? "" } : null,
     ayuda: c.hnum ? { num: c.hnum, status: c.hst ?? "", opnum: c.hop ?? "" } : null,
     pago: p ? { id: p.id, status: p.status, amount: p.amount, devuelto: p.devuelto, tarjeta: p.brand && p.l4 ? `${p.brand.toUpperCase()} ·· ${p.l4}` : null } : null,
     // 30 nov (0258 · segunda revisión de Fable) · «suya»: el caso es de su propia persona; la pantalla no ofrece «Resolver y devolver» (resolverYDevolver lo exige).

@@ -124,7 +124,7 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
         {p.hasta && <div className="text-[11.5px] font-semibold text-ink/60">{E2(`El precio vale hasta el ${p.hasta.es}.`, `The price is good until ${p.hasta.en}.`)}</div>}
         {p.apartar && <div className="grid"><Button block icon="bag" onClick={() => apartar(x)}>{E2("Apartar con este", "Hold with this one")}</Button></div>}
       </div>);
-    const rng = r.lo ? `${dinero(r.lo)}–${dinero(r.hi ?? r.lo)}` : "";
+    const rng = r.lo ? `${dinero(r.lo)}${(r.hi ?? r.lo) > r.lo ? `–${dinero(r.hi ?? r.lo)}` : ""}` : "";
     return (
       <div key={x.negocio.id} className={`${caja} flex flex-col gap-3 p-3.5 ${elegida ? "border-[1.5px] border-ink" : ""}`}>{quien}
         <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-display text-[26px] font-extrabold leading-none tracking-[-0.04em]">{x.st === "see" ? E2("Hay que verlo", "Needs a look") : rng}</span>

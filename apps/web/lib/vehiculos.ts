@@ -1,4 +1,5 @@
 import "server-only";
+import { CITA_DESDE, CITA_HASTA } from "./cita-precio";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
 import { MARCAS } from "./catalogo-auto-comun";
@@ -228,7 +229,7 @@ export async function rellenarVehiculoCitas(tanda = RELLENO_TANDA): Promise<numb
 /* ── D-2 · Mis vehículos y el historial por vehículo (plan auto-d.md, puntos 1 y 2; reglas 1-5; cambios 8, 12) ──────────────────────────────
    Comparado (regla 4): Carfax Car Care (garaje, retiros por modelo y año, «lo hice yo») y Openbay / YourMechanic (historial que se llena solo con
    cada servicio, con su recibo). Todo sale con el user_id de la sesión: el vehículo de otra persona «no existe» (null). Paginado por cursor. */
-export type CitaVeh = { numero: string; negocio: string; svc: Bi; ymd: string; st: "ok" | "done"; paso: string | null; total: number; millas: number | null;
+export type CitaVeh = { numero: string; negocio: string; svc: Bi; ymd: string; st: "ok" | "done"; paso: string | null; total: number; desde: boolean; hasta: number | null; millas: number | null;
   garantia: { m: number; mi: number | null; hasta: string; vigente: boolean } | null; aprobado: { t: Bi; tot: number }[]; pendiente: { id: string; t: Bi; urg: "now" | "soon" | "later" }[] };
 export type ServicioPropio = { id: string; ymd: string; millas: number | null; que: string; nota: string | null };
 export type SolVeh = { numero: string; mode: string; que: Bi; ymd: string };
@@ -248,7 +249,7 @@ export async function historial(userId: string, vehiculo: string, cursor: string
   const m = CUR_HIST.exec(String(cursor ?? ""));
   const L = (await db().query<CitaVeh & { k: string; iso: string }>(
     `select o.id::text as k, o.number as numero, b.name as negocio, coalesce(o.details->'svc', jsonb_build_object('es', '', 'en', '')) as svc,
-            (o.scheduled_at at time zone c.timezone)::date::text as ymd, case when o.status = 'done' then 'done' else 'ok' end as st, o.status_detail as paso, coalesce(o.total_cents, 0) as total,
+            (o.scheduled_at at time zone c.timezone)::date::text as ymd, case when o.status = 'done' then 'done' else 'ok' end as st, o.status_detail as paso, coalesce(o.total_cents, 0) as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta,
             coalesce((select x.miles from vehicle_odometer x where x.operation_id = o.id and x.user_id = $1 and x.vehicle_id = $2::uuid and x.removed_at is null order by (x.source = 'taller') desc, x.id limit 1),
                      case when o.details->'veh'->>'mi' ~ '^[0-9]{1,7}$' then (o.details->'veh'->>'mi')::int end) as millas,
             case when o.status = 'done' and o.done_at is not null and coalesce(t.warranty_months, 0) > 0 then jsonb_build_object('m', t.warranty_months, 'mi', t.warranty_miles,

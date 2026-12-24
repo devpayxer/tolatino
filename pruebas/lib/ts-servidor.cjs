@@ -48,6 +48,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)recibe-citas$/.test(m)) return cargar('apps/web/lib/recibe-citas.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts') });
     // 25 nov · LA regla del dinero que ve el cliente (lib/dinero-comun.ts: «$45», «$52.50») no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)dinero-comun$/.test(m)) return cargar('apps/web/lib/dinero-comun.ts');
+    // 24 dic (S-107) · El precio abierto de una cita en una consulta: no importa nada, se carga el real.
+    if (/(^|\/)cita-precio$/.test(m)) return cargar('apps/web/lib/cita-precio.ts');
     // 29 nov · Las llaves hacia la base sin perder el índice (lib/llave-sql.ts: uuidONulo, enteroONulo) no tienen importaciones: se carga la real.
     if (/(^|\/)llave-sql$/.test(m)) return cargar('apps/web/lib/llave-sql.ts');
     // 30 nov (0258) · «Su propia persona» (lib/su-persona.ts: solo llave-sql) y la fábrica de los textos ES/EN (lib/dos-idiomas.ts: sin importaciones):

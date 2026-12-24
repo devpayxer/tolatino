@@ -5,6 +5,7 @@
    bloques de Mi cuenta (Marco) y la hoja de «Tu vehículo» (HojaVeh). D-4 · Recordatorios (Carfax Car Care: lo que llegue primero, tiempo o millas, «Ya lo hice» reinicia; Tekmetric: lo
    rechazado vuelve como recordatorio): cada uno con Ya lo hice (pide el millaje, opcional), Recordar en 2 semanas, No me avises y Reservar; «Nuevo
    recordatorio» y «Recordármelo» en lo recomendado pendiente. */
+import { precioCitaL } from "@/lib/oficios-texto";
 import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -59,7 +60,7 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
     return { key: c.numero, date: caja(c.ymd, es), al: "flex-start", t: nm(c.svc) || E2("Servicio", "Service"), chev: true, on: () => router.push(`/cita/${c.numero}`),
       tag: c.st === "done" ? [E2("ENTREGADO", "DONE"), "signal"] : enT ? [E2("EN EL TALLER", "AT THE SHOP"), "action"] : [E2("CONFIRMADA", "CONFIRMED"), "neutral"],
       s: [c.negocio, c.millas != null ? E2(`entró con ${mil(c.millas)}`, `in at ${mil(c.millas)}`) : ""].filter(Boolean).join(" · ").toUpperCase(),
-      v: c.total > 0 ? usd(c.total) : undefined, vs: c.total > 0 ? c.numero : undefined, x: x || undefined };
+      v: c.total > 0 ? precioCitaL(c.total, c, es) : undefined, vs: c.total > 0 ? c.numero : undefined, x: x || undefined };
   };
   const pend = citas.flatMap((c) => c.pendiente.map((l, i) => ({ c, l, i })));
   /* D-4 · Recordatorios. */
