@@ -51,7 +51,9 @@ const espera = async (f, v) => { for (let i = 0; i < 40; i++) { if (f() === v) r
   const a = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); await entrar(a, '5705550199');
   await a.goto(B + `/admin/negocios/${BIZ}?tab=vende`);
   const fila = a.locator('div', { has: a.getByText('Delivery', { exact: true }) }).filter({ has: a.getByText('Pausar', { exact: true }) }).last();
-  await fila.getByText('Pausar', { exact: true }).click(); await a.getByText('Reportes de clientes').first().click(); await a.getByText('Confirmar', { exact: true }).last().click(); await a.waitForTimeout(1500);
+  await fila.getByText('Pausar', { exact: true }).click(); await a.getByText('Reportes de clientes').first().click(); await a.getByText('Confirmar', { exact: true }).last().click();
+  // 24 dic · Se mira hasta 10 s: con la máquina cargada la pausa se guardaba después de los 1,5 s fijos, ya limpiada, y dejaba dlv2f4 sin Delivery.
+  for (let i = 0; i < 40 && sql(`select modules_off ? 'delivery' from businesses where id='${BIZ}'`) !== 't'; i++) await a.waitForTimeout(250);
   ok(sql(`select modules_off ? 'delivery' from businesses where id='${BIZ}'`) === 't', 'admin pausa Delivery con motivo');
   await d.goto(B + P + '/entrega'); ok(await d.getByText(/To’Latino pausó tu delivery/).isVisible(), 'el dueño ve el motivo en Entrega');
   sql(`update businesses set modules_off = modules_off - 'delivery' where id='${BIZ}'`);

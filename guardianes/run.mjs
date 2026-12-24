@@ -8611,6 +8611,10 @@ const guardianes = {
     const b = cuerpoFn(sinComent(C), "borradorCopiloto");
     if (!b) return falla(G, C, 0, "falta borradorCopiloto");
     if (/insert into support_messages|update support_cases|update help_requests|update queue_items|insert into chat_messages|devolverPago|resolverYDevolver|decidirSop|responder\(|avisar|avisarCaso|notaInterna\(/.test(b)) falla(G, C, 0, "el copiloto nunca envía, ni cambia el caso, ni avisa, ni toca dinero: solo deja un borrador");
+    // 24 dic · En una crisis el borrador lo escribe crisisCopiloto (sin modelo): la misma regla.
+    const cr = cuerpoFn(sinComent(C), "crisisCopiloto");
+    if (!cr || !/insert into compa_drafts \(/.test(cr) || !/chips, engine, draft\) values \(\$1, \$2, 'compa', \$3, '\{\}', 'reglas', true\)/.test(cr)) falla(G, C, 0, "en una crisis, el copiloto también guarda su respuesta como borrador (draft) y en compa_drafts");
+    if (/insert into support_messages|update support_cases|update help_requests|update queue_items|insert into chat_messages|devolverPago|resolverYDevolver|decidirSop|responder\(|avisar|avisarCaso|notaInterna\(/.test(cr)) falla(G, C, 0, "en una crisis el copiloto tampoco envía, ni cambia el caso, ni avisa: solo deja un borrador");
     if (!/insert into compa_drafts \(/.test(b) || !/source_label, chips, engine, draft\) values \(\$1, \$2, 'compa', \$3, \$4, \$5, '\{\}', \$6, true\)/.test(b)) falla(G, C, 0, "el copiloto guarda su respuesta como borrador (draft) y en compa_drafts");
     if (!/const d = await disponible\(\{ uso: "copilot", canal: "app", ciudad, negocio: ctx\.negocio \}\);\n\s*if \(!d\.ok\) return/.test(b) || b.indexOf("await disponible(") > b.indexOf("insert into compa_conversations")) falla(G, C, 0, "borradorCopiloto revisa el interruptor del copiloto antes de escribir nada");
     if (!/select count\(\*\)::int as n from compa_drafts where staff_id = \$1 and at > now\(\) - interval '1 day'/.test(b) || !/if \(n >= lim\) return \{ limite: true \};/.test(b) || !/valor\("compa_copiloto_dia_staff"\)/.test(b)) falla(G, C, 0, "el copiloto cuenta aparte por persona del equipo (compa_copiloto_dia_staff)");
@@ -39527,7 +39531,8 @@ const guardianes = {
       falla(G, AC, 0, "textoAcceso solo declara ids con su forma (uuid, etiqueta, id de negocio; lo mismo que lee la base) y lanza si no");
     // (6) Toda consulta del código a una activa declara quién pide.
     // Seguridad · S-02 (0471) · también la tabla tras un paréntesis («left join (payments p join businesses b …)»): Ingresos la leía por db() suelto y no se veía.
-    const tablaSql = new RegExp(`\\b(from|join|into|update|exists \\(select 1 from)\\s+(?:\\(\\s*)?(${activas.join("|")}|driver_documents_now)\\b`);
+    // 24 dic (1144) · evt_liq_cuenta lee la cuenta de cobro del dueño de una fecha como su dueña: quien la consulta también declara quién pide.
+    const tablaSql = new RegExp(`\\b(from|join|into|update|exists \\(select 1 from)\\s+(?:\\(\\s*)?(${activas.join("|")}|driver_documents_now|evt_liq_cuenta)\\b`);
     const ACC = /\b(ponerAcceso|txAcceso)\(/;
     // Seguridad · S-02 (revisión de 0470, M1) · también «export default (async) function Page» y lo que va antes del primer bloque (el módulo): sin esto,
     // una página .tsx de apps/web/app sin funciones de primer nivel no tenía bloques y su db() suelto a chat_threads no se veía.
