@@ -2470,3 +2470,124 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · `noc4d` inestable (repaso 51182192746, 22 dic): falló una vez en «TRATO EN LA PUERTA» y pasó al repetir. No es de la hora del día: la pregunta sale siempre en Noche y el repaso pasó a los pocos minutos; la máquina iba lenta (la segunda vuelta tardó 73 s) y la prueba esperaba 6 s. Ahora espera 20 s. Si vuelve a salir, mirar la pantalla, no la espera.
 - [ ] **→ 9b** · Pruebas INESTABLES del 23 dic (fallaron una vez y pasaron al repetirlas): `auto-fam-llantas` y `din9dd2` (corrida 51220082132); `auto-fam-taller` («lo que le pasa al carro queda en la cita») (corrida 51299487243). Sin causa todavía.
 - [ ] **→ 9b** · `din9paga` y `pcx9bx` fallan en una base de trabajo con muchas corridas encima y pasan en una recién sembrada (23 dic): cuentan datos de otras pruebas; que cuenten solo los suyos.
+
+## Revisión en pantalla: lo que no frena y nadie ha empezado (24 dic)
+
+Por orden del fundador del 24 de diciembre: se termina lo abierto y esto espera. Cada línea lleva el número del hallazgo; los pasos y el código están en el informe de su categoría. Lo que ya tiene arreglo o dueño trabajando no está aquí: se sigue en la tabla de `docs/diseno/plan/revision-hallazgos.md`. Faltan Comida, Eventos y Transporte, que todavía no han contestado qué tienen empezado.
+
+### Autos, taller y venta
+
+Informe: `docs/diseno/plan/revision-autos.md` (claude/carril-transporte).
+
+- [ ] **→ 9b** · AUT-7 · Sin señal, «Ya lo hice» contesta «Ya estaba al día», y no guardó nada · se nota.
+- [ ] **→ 9b** · AUT-11 · «Estimado aprobado», con hora, sale antes de que el cliente apruebe · se nota.
+- [ ] **→ 9b** · AUT-13 · Si se cae el apartado de una pieza, la solicitud queda en «Ya apartaste» y las otras ofertas siguen cerradas · se nota.
+- [ ] **→ 9b** · AUT-15 · Si el taller elegido dice «No puedo», la cotización queda gastada y los otros talleres cerrados · se nota.
+- [ ] **→ 9b** · AUT-16 · La cotización de un carro se puede usar para reservar otro, sin aviso · se nota.
+- [ ] **→ 9b** · AUT-17 · Una cotización que vence sin respuestas no avisa al cliente · se nota.
+- [ ] **→ 9b** · AUT-18 · Una urgencia aceptada cerca de medianoche termina antes de lo prometido · se nota.
+- [ ] **→ 9b** · AUT-19 · El taller no puede marcar que el cliente nunca trajo el carro · se nota.
+- [ ] **→ 9b** · AUT-20 · Un «Sí» a «Algo más» no dice a qué línea responde (`app/(app)/cita/[num]/acciones.ts:31`). Con las funciones del servidor.
+- [ ] **→ 9b** · AUT-21 · Con el carro listo, «Lo final» puede bajar y volver a subir sin aviso, nunca por encima de lo aprobado (`lib/estimados.ts:393-413`). Con las funciones del servidor.
+- [ ] **→ 9b** · AUT-22 · Reenviar un pre-estimado vencido se salta la pausa de cotizaciones (`lib/solicitudes.ts:333-359`). Con las funciones del servidor.
+- [ ] **→ 9b** · AUT-23 · «Vale 7 días» cuenta desde la primera respuesta; la segunda dura menos, aunque la fecha se ve (`lib/solicitudes.ts:221`). Con las funciones del servidor.
+- [ ] **→ 9b** · AUT-24 · Una medida LT dice «Escribe la medida de tus llantas», como si no se hubiera escrito nada (`Pieza.tsx:47`). No aceptarla es a propósito; falta decir que llame. En pantalla.
+- [ ] **→ 9b** · AUT-25 · «11:00 a.m..», con doble punto, en el panel y en el aviso del apartado (`app/panel/Apartados.tsx:141`). En pantalla.
+- [ ] **→ 9b** · AUT-26 · «Ya no las necesito» cancela la cotización con un toque, sin confirmar. En pantalla.
+- [ ] **→ 9b** · AUT-27 · «Guardado · ya se ve en tu página» sale también con un carro oculto o vendido (`app/panel/Autos.tsx:174`). En pantalla.
+- [ ] **→ 9b** · AUT-28 · Plurales fijos: «Cada 1 meses», «1 vehículos», «EN 1 DÍAS»; y «o a las 90,000 mi» sin fecha delante. Código.
+- [ ] **→ 9b** · AUT-29 · Los retiros de NHTSA salen sin decir que el texto es oficial y en inglés (`Historial.tsx`, `Dealer.tsx`). Código; la tabla local está vacía.
+- [ ] **→ 9b** · AUT-30 · En Venta de Autos el panel dice «Visitas» y avisa «con la dirección» en una precalificación u oferta, que son por teléfono; los avisos de Auto dicen «presupuesto» donde la pantalla dice «cotización». Código y base.
+- [ ] **→ 9b** · AUT-31 · Ayudas que nombran botones o pantallas que no existen: `auto-historial-del-vehiculo.md`, `auto-mis-vehiculos.md`, `admin-auto-llantas-traslado-y-flotas.md`. Código.
+- [ ] **→ 9b** · AUT-32 · El Negocio 360° no enseña marcas, tipos de vehículo ni piezas, que deciden quién recibe flotas, traslado y urgencias. Código.
+- [ ] **→ 9b** · AUT-35 · Con el estimado sin contestar, la cita dice TOTAL $0 · se nota.
+- [ ] **→ 9b** · AUT-37 · «No había nadie» se queda con el depósito con un solo toque, sin preguntar ni deshacer · se nota.
+- [ ] **→ 9b** · AUT-38 · Diagnóstico de $89: «Tu dinero» dice «Pagas en el taller», y va a la tarjeta · se nota.
+- [ ] **→ 9b** · AUT-39 · «1 reseñas» en el panel (`ResenasPanel.tsx:37`; familia de CAT-14). En pantalla.
+- [ ] **→ 9b** · AUT-40 · Super Admin › Transacciones enseña la comisión entera ($4.00) tras devolver en parte; quedan $1.60 (`lib/admin-tx.ts:122`). En pantalla y código.
+- [ ] **→ 9b** · AUT-41 · La ayuda de una cita marcada «No había nadie» no tiene el motivo «Sí estaba»; solo «No me devolvieron el depósito» u «Otra cosa» (`lib/ayuda-cita.ts:87`, `:170`). Igual en Hogar. En pantalla y código.
+- [ ] **→ 9b** · AUT-44 · Al elegir el modelo, la app adivina la medida de las gomas y la guarda como si la hubiera dado el cliente · se nota.
+- [ ] **→ 9b** · AUT-46 · Un millaje de «85,000.5» se guarda como 850,005 (`app/(app)/n/[id]/Oficios.tsx:468`, `Vehiculos.tsx:77`, `Historial.tsx:95`). En pantalla y código.
+- [ ] **→ 9b** · AUT-47 · Mis vehículos acepta el VIN de otro carro; el panel del concesionario sí compara el año (`lib/vehiculos.ts:42`). En pantalla y código.
+- [ ] **→ 9b** · AUT-53 · No se puede cambiar la hora de una prueba de manejo, precalificación u oferta · se nota.
+- [ ] **→ 9b** · AUT-64 · En esa vista previa, un servicio escrito a mano sale a «$0» y no «Sin precio» · se nota.
+- [ ] **→ 9b** · AUT-65 · La ayuda del alta dice «hasta 5 especialidades» y el tope es 3 (`docs/ayuda/panel-publica-tu-taller-de-auto.md:11`). En pantalla y código.
+- [ ] **→ 9b** · AUT-66 · «Otro servicio» con el nombre de uno ya marcado crea dos iguales (`lib/onb/alta-auto.ts:49-53`; igual en `lib/onb/alta-catalogo.ts:202`). En pantalla y código.
+- [ ] **→ 9b** · AUT-67 · Tras una cita a domicilio, el aviso dice «te entregó tu carro» (`lib/citas-flujo.ts:146`, `lib/estimados.ts:475`). En pantalla y código.
+- [ ] **→ 9b** · AUT-70 · El dueño no recibe aviso cuando el equipo le verifica o le quita ASE, inspector o seguros. En pantalla (ASE) y código.
+- [ ] **→ 9b** · AUT-71 · En una cita cancelada, «Cancelada» lleva la hora en que el negocio contestó · se nota.
+- [ ] **→ 9b** · AUT-72 · «Listo aprox.» solo ofrece hoy y tres días más; el servidor y la ayuda dicen 14 · se nota.
+- [ ] **→ 9b** · AUT-74 · Auxilio aceptado: al cliente se le dice una franja sin minutos, «5 AM–6 AM», cuando el negocio tiene 5:53–6:23 · se nota.
+- [ ] **→ 9b** · AUT-75 · El remolque puede llegar como «Cambio de goma en carretera», con el precio de la goma · se nota.
+- [ ] **→ 9b** · AUT-76 · Reservar con extras: la línea del servicio ya trae los extras y luego salen otra vez, como si se cobraran doble · se nota.
+- [ ] **→ 9b** · AUT-77 · El traslado enseña textos de taller, no dice a dónde se entrega y acepta el mismo origen y destino · se nota.
+- [ ] **→ 9b** · AUT-78 · Con la cita abierta antes de que el taller reciba el carro, la pantalla no se refresca · se nota.
+- [ ] **→ 9b** · AUT-79 · «Retenido en tu visa ·· 3184: $371», cuando $159 están retenidos en otra tarjeta · se nota.
+- [ ] **→ 9b** · AUT-81 · «Ya no la necesito» cancela el auxilio de un toque, sin preguntar; al negocio no le avisa y su panel dice «Se cerró sin que nadie la tomara» (`lib/solicitudes.ts:298-303`, `app/panel/Solicitudes.tsx:242`). En pantalla, dos veces, y código.
+- [ ] **→ 9b** · AUT-82 · Textos del servicio a domicilio: al terminar una grúa, «lo pagas en el negocio»; en un lavado, «El mecánico va a donde está» y «El taller te da el estimado» (`lib/pago-local.ts:57`, `app/_dir/LugarCarro.tsx:108`, `app/(app)/n/[id]/Oficios.tsx:155`). En pantalla una vez y código.
+- [ ] **→ 9b** · AUT-86 · Alta solo a domicilio: falta la calle y el botón dice «MARCA AL MENOS UN DÍA» · se nota.
+- [ ] **→ 9b** · AUT-87 · Una cotización sin respuestas que cierra el equipo dice «Respuestas · 1/1»; por código, también cuenta a quien no contestó cuando la persona elige a otro o cancela. Auto y Hogar. En pantalla, dos veces, y código.
+
+### Hogar
+
+Informe: `docs/diseno/plan/revision-hogar.md` (claude/carril-iglesias-noche).
+
+- [ ] **→ 9b** · HGR-8 · «Al calendario» guarda una visita a la casa con la dirección del negocio · se nota.
+- [ ] **→ 9b** · HGR-11 · «Algo más» no enseña el impuesto y dice «1 h × $0 = $95» · se nota.
+- [ ] **→ 9b** · HGR-27 · Tras «No fui yo», la hoja del banco sigue ofreciendo un botón que ya no sirve. `pago/Verificacion.tsx:33,89`. Con el banco de prueba.
+- [ ] **→ 9b** · HGR-28 · Doble toque en «Todo bien»: se cierra y se cobra una sola vez, pero queda «Esta cita ya cambió». `EstimadoCliente.tsx:35-40`.
+- [ ] **→ 9b** · HGR-29 · En camino, la nota del panel dice «Podrás marcar Llegué desde» una hora que ya pasó. `app/panel/Citas.tsx:107-112`.
+- [ ] **→ 9b** · HGR-30 · «Agregar casa»: guardas la dirección, vuelves y no pasó nada; hay que tocar otra vez. `cuenta/casas/Casas.tsx:23`.
+- [ ] **→ 9b** · HGR-33 · Solo leído: «No lo hacen» promete otros negocios aunque no haya; «Pagas al recoger» en una visita a casa; el negocio no se entera si la persona cancela una emergencia o un presupuesto antes de elegir; `biz_plan_cambio`, `pq_cerrado` y `em_tomada` no llevan enlace.
+- [ ] **→ 9b** · HGR-46 · La disputa de una visita se cuenta como un pedido, también en la evidencia para el banco · se nota.
+- [ ] **→ 9b** · HGR-48 · «Se me tapó el baño» no encuentra plomeros, y «clogged toilet» sí · se nota.
+- [ ] **→ 9b** · HGR-49 · Tras perder una disputa, la cita sigue diciendo «Depósito pagado». `cita/[num]/Estado.tsx:211`. Misma clase que CIT-5. Visto una vez.
+- [ ] **→ 9b** · HGR-50 · Recargar en el paso 1 del alta pierde lo elegido, aunque dice «Todo se guarda solo». `Publica.tsx:81`. Tres veces.
+- [ ] **→ 9b** · HGR-51 · Textos en inglés y en español que se mezclan, lo que queda: la ficha en inglés con la sección «SERVICIOS»; el panel saluda a un empleado con el nombre del dueño; la reseña llama «Pedido #» a una visita; dos plazos con la misma promesa en Citas. El alta en inglés ya está hecha (982deba32).
+
+### Belleza
+
+Informe: `docs/diseno/plan/revision-belleza.md` (claude/carril-ninos-deporte).
+
+- [ ] **→ 9b** · BEL-12 · «Terminada» se apaga sin decir por qué · se nota.
+- [ ] **→ 9b** · BEL-13 · Con la cita ya en atención, la clienta sigue viendo «Cita confirmada», «Voy tarde» y «Cambiar hora» · se nota.
+- [ ] **→ 9b** · BEL-14 · Entrar a mitad de la reserva borra lo elegido · se nota.
+- [ ] **→ 9b** · BEL-15 · «Atrás» del teléfono en el paso 2 o 3 sale de la reserva y borra todo · se nota.
+- [ ] **→ 9b** · BEL-16 · Falta la foto obligatoria y el teléfono no lo dice · se nota.
+- [ ] **→ 9b** · BEL-21 · «Cambiar» no explica por qué no se puede · se nota.
+- [ ] **→ 9b** · BEL-23 · Al reservar un tatuaje salen los extras de perforación · se nota.
+- [ ] **→ 9b** · BEL-24 · «Avísame si se libera» casi no se alcanza, y sale en días cerrados · se nota.
+- [ ] **→ 9b** · BEL-27 · Equipo promete a quien renta silla una agenda que no existe · se nota.
+- [ ] **→ 9b** · BEL-29 · Al pedir un cambio con la cita cerca, dice «tiene 2 h para contestar» y el plazo real es menor. `Booking.tsx:201`; `lib/citas.ts:388-390,429-431`. Visto 1 vez.
+- [ ] **→ 9b** · BEL-30 · La misma clienta puede pedir tres citas a la misma hora en tres negocios, sin aviso. Bastaría avisar. `lib/citas.ts:385`. Visto 1 vez.
+- [ ] **→ 9b** · BEL-41 · Cancelada sin depósito: tarjeta «DINERO» vacía. `Estado.tsx:206-240,397`. Visto 1 vez.
+- [ ] **→ 9b** · BEL-42 · «No llegó» antes de hora contesta «desde las 1 PM». `lib/ya-es-hora.ts:50`.
+
+### Reservas de varias categorías
+
+Informe: `docs/diseno/plan/revision-hallazgos.md` (claude/carril-revision).
+
+- [ ] **→ 9b** · CAT-4 · «Clients» del panel dice «No bookings yet» con una prueba de manejo pendiente · se nota.
+- [ ] **→ 9b** · CAT-10 · En el teléfono, «Atrás» en el paso 2 de un formulario por pasos sale y se pierde lo escrito (mesa de noche, profesionales, belleza, salud, inmuebles y autos). Fiestas ya lo tiene hecho.
+- [ ] **→ 9b** · CAT-14 · La ficha de Noche en inglés dice «Tomorrow thursday», en minúscula. Lo de «1 reviews» ya está hecho.
+- [ ] **→ 9b** · CAT-17 · Renta: un apartado CANCELADO sin cobro sale en el panel como «RENT $89 · charged» · se nota.
+- [ ] **→ 9b** · CAT-18 · La pantalla de la renta llama «TOOL» a una camioneta · menor.
+- [ ] **→ 9b** · CAT-19 · Bautizo para un niño de 1 año: «Mateo · 1 yrs» y en el panel «1 years» · menor.
+- [ ] **→ 9b** · CAT-27 · Una visita CANCELADA sigue diciendo «La dirección exacta te llega cuando confirman la visita» · menor.
+
+### Comunidad y Mi cuenta
+
+Informe: `docs/diseno/plan/revision-hallazgos.md` (claude/carril-revision).
+
+- [ ] **→ 9b** · COM-1 · Lo escrito en «Publicar» se pierde sin aviso al tocar Atrás · se nota.
+- [ ] **→ 9b** · COM-3 · Bienvenida en inglés: las zonas de «Neighbors who help most» salen en español · menor.
+- [ ] **→ 9b** · CTA-1 · Quien elige «English» al registrarse queda en español al terminar (app y avisos) · se nota.
+- [ ] **→ 9b** · CTA-3 · Entrar durante los 30 días cancela el borrado sin decirlo · menor.
+- [ ] **→ 9b** · CTA-5 · «1 GUARDADAS» en Direcciones · menor.
+
+### Super Admin
+
+Informe: `docs/diseno/plan/revision-hallazgos.md` (claude/carril-revision).
+
+- [ ] **→ 9b** · ING-2 · Eventos › Puerta del Super Admin mezcla español e inglés · se nota.
+- [ ] **→ 9b** · ING-3 · Colas de Eventos: «Evento · … · nuevo · nada se publica antes» en español · menor.
