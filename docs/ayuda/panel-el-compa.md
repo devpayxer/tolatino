@@ -64,12 +64,12 @@ Teléfono y escritorio. Versión: 11 nov 2026. Audiencia: negocio. Tema: panel._
   DASHBOARD**.
 - Below, **Auto-replies** (Pro, for the owner or whoever handles Messages): El Compa replies to your customers when your business is closed,
   with what your page says. All of it in the help «Dashboard: El Compa auto-replies».
+  It does not reply to your customers in Doctors, Churches, offices with confidential matters and businesses with a sensitive service (for example, a pawn
+  shop or ITIN financing): there it explains your dashboard and nothing else.
 
 ### How to use it
 1. Open **El Compa**: on desktop, in the left menu (**Your business**); on the phone, in **More**.
 2. Tap one of the suggested questions or type yours in **Your question** (up to 400 characters) and tap **Ask**.
-  It does not reply to your customers in Doctors, Churches, offices with confidential matters and businesses with a sensitive service (for example, a pawn
-  shop or ITIN financing): there it explains your dashboard and nothing else.
 3. Read the answer. If **Go to {section}** appears, tap it to go straight there.
 4. If you need someone, tap **Talk to a person**. You will see **Your case went to Support · TK-…** and **See my case**.
 5. **Start over** closes the conversation and starts another (the previous one is not deleted: To'Latino keeps it like any conversation with El Compa).
