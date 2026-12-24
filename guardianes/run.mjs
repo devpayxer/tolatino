@@ -34,6 +34,7 @@ import { cadenasDelCodigo, comoJson as cmsComoJson, comoJsonE2 as cmsComoJsonE2,
 // 9f-3 · Las definiciones de E2 de las pantallas: el guardián las revisa con el MISMO código que el codemod que las convierte.
 import { revisar as revisarE2, MODULO as E2_MODULO } from "../scripts/cms/e2-al-cms.mjs";
 import { contrasteLinea, GRIS_AA } from "../scripts/contraste-aa.mjs";
+import { casillasAbiertas } from "../scripts/ci/casillas.mjs";
 
 const solo = process.argv.includes("--solo") ? process.argv[process.argv.indexOf("--solo") + 1] : null;
 // 9f · Lo que el extractor saca del código (si el código no se deja leer, el guardián lo dice).
@@ -10584,14 +10585,15 @@ const guardianes = {
     if (!existsSync(LC)) return falla(G, LC, 0, "falta la LAUNCH-CHECKLIST");
     const lineas = readFileSync(LC, "utf8").split("\n"), da = existsSync(DA) ? readFileSync(DA, "utf8") : "";
     const DEST = /^- \[ \] \*\*→ (?:9[b-v]|9dd(?:-(?:1[01]|\d))?|9w(?:-(?:1[0-2]|\d))?|Paquete (?:8-[0-3]|9-[1-5]))\*\* · \S/;
-    const enLaunch = new Set();
+    const enLaunch = new Set(), abiertas = new Set(casillasAbiertas(lineas.join("\n")));
     let pend = 0;
     lineas.forEach((l, i) => {
       if (/^- \[ \]/.test(l)) {
         pend++;
         if (!DEST.test(l)) falla(G, LC, i + 1, /^- \[ \] \*\*→ 9a\*\*/.test(l) ? "destino 9a: 9a ya cerró; elige el bloque que lo hace" : "pendiente sin destino válido: empieza con «- [ ] **→ 9x** · » (9b…9v, 9dd o 9dd-0…9dd-11, 9w o 9w-0…9w-12) o «- [ ] **→ Paquete N-M** · »");
         if (process.env.TOLATINO_FASE === "9") falla(G, LC, i + 1, "con TOLATINO_FASE=9 (apertura) no puede quedar ninguna línea pendiente en LAUNCH");
-      } else if (/^- (?!\[[ xX]\])/.test(l)) falla(G, LC, i + 1, "viñeta pendiente sin casilla: cada pendiente es «- [ ] **→ 9x** · …»");
+      } else if (abiertas.has(i + 1)) falla(G, LC, i + 1, "casilla abierta en otra forma: cada pendiente es «- [ ] **→ 9x** · …» (y una mención va entre comillas invertidas)");
+      else if (/^- (?!\[[ xX]\])/.test(l)) falla(G, LC, i + 1, "viñeta pendiente sin casilla: cada pendiente es «- [ ] **→ 9x** · …»");
       for (const m of l.matchAll(/→ después de abrir \((DA-\d{2})\)/g)) { enLaunch.add(m[1]); if (!/^- \[x\]/.test(l)) falla(G, LC, i + 1, `${m[1]}: lo que pasa a «después de abrir» se marca hecho ([x]) en LAUNCH`); }
     });
     for (const id of enLaunch) if (!new RegExp(`\\*\\*${id}\\*\\*`).test(da)) falla(G, DA, 0, `${id} está en LAUNCH como «después de abrir» y no en ${DA}`);
@@ -17421,7 +17423,7 @@ const guardianes = {
       falla(G, S, 0, "/estado/ se escribe en cada vuelta y, si no se puede bajar la rama, lo dice (desde cuándo, cuántas vueltas y el motivo)");
     if (!/sed -E 's\/\(password\|PASSWORD\|secret\|SECRET\|token\|TOKEN\)=\[\^ \]\*\/\\1=\*\*\*\/g/.test(tap) || !/\n\s+tail -n 25 "\$LOG" \| tapar;/.test(pag) || !/\[ "\$TOLATINO_ENTORNO" = produccion \] && rm -f \/var\/www\/estado\/diag\.txt/.test(pag) || !/\n\s+if \[ "\$TOLATINO_ROL" != app \]; then\n[\s\S]*sobres-servidos\/estado/.test(pag))
       falla(G, S, 0, "escribir_estado hace lo de producción en cada vuelta: sin secretos (tapar), sin diag.txt en produccion y la copia para la base y la réplica");
-    if (!/\n\s+if ! ERR=\$\(git reset -q --hard "origin\/\$BR" 2>&1\); then\n(\s*#[^\n]*\n)*\s+if no_se_pudo_bajar "git reset --hard falló: \$ERR"; then reclonar \|\| true; fi; escribir_estado; exit 0\n/.test(crudo))
+    if (!/\n\s+if ! ERR=\$\(git reset -q --hard "\$REMOTE" 2>&1\); then\n(\s*#[^\n]*\n)*\s+if no_se_pudo_bajar "git reset --hard falló: \$ERR"; then reclonar \|\| true; fi; escribir_estado; exit 0\n/.test(crudo))
       falla(G, S, 0, "un reset --hard que falla cuenta como no poder bajar la rama (/estado/ lo dice y a las RECLONAR_TRAS se vuelve a clonar)");
     // (4) Volver a clonar.
     const rc = fn("reclonar"), br = fn("bajar_ramas");
