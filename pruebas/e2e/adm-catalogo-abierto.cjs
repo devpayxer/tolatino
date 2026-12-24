@@ -109,8 +109,10 @@ async function erroresDeLaBase() {
   sql(`create table zz_ca4_perfiles as select * from subcategory_profiles where subcategory_id like '${CAT}-%'; create table zz_ca4_familias as select * from catalog_families where category_id = '${CAT}';
     delete from subcategory_profiles where subcategory_id like '${CAT}-%';
     alter table catalog_families disable trigger catalog_families_en_uso; delete from catalog_families where category_id = '${CAT}'; alter table catalog_families enable trigger catalog_families_en_uso`);
-  const EDAD0 = sql(`insert into catalog_age_ready (category_id) values ('${CAT}') on conflict do nothing returning 1`);
+  const EDAD0 = sql(`insert into catalog_age_ready (category_id) values ('NEG-MERC') on conflict do nothing returning 1`);
   const SUBP = sql(`select id from subcategories where category_id = '${CAT}' and status = 'on' order by sort, id limit 1`);
+  const SUBM = sql(`select id from subcategories where category_id = 'NEG-MERC' and status = 'on' and exists (select 1 from subcategory_profiles p where p.subcategory_id = subcategories.id) order by sort, id limit 1`); // los productos, en Mercados (ya cargada)
+  const ONM = sql(`select catalog_on from categories where id = 'NEG-MERC'`);
   const ON0 = sql(`select catalog_on from categories where id = '${CAT}'`);
   const PERM0 = sql(`select string_agg(action || '=' || allowed, ',' order by action) from role_permissions where role = 'ciudad' and section = 'cat'`);
   const PERF0 = sql(`select count(*) from subcategory_profiles where subcategory_id = '${SUBP}'`);
@@ -186,16 +188,17 @@ async function erroresDeLaBase() {
     await ad.goto(B + `/admin/catalogo?c=${CAT}`); await contiene(ad, `${FAM} bis`);
     await foto(ad, 'adm-interruptor-escritorio.png', 'EXPERIENCIA POR SUBCATEGORÍA');
     await foto(ad, 'adm-familias-escritorio.png', 'FAMILIAS ·');
+    sql(`update categories set catalog_on = true where id = 'NEG-MERC'`); // se edita solo encendida; vuelve a como estaba en el «finally»
     // 8 · Plantilla de producto en una categoría de productos: por libra → clase «por peso» (los checks de items).
-    await ad.goto(B + `/admin/catalogo?s=${SUBP}`); await contiene(ad, 'PRODUCTOS SUGERIDOS');
-    ok((await ad.getByRole('button', { name: 'Agregar servicio', exact: true }).count()) === 0, 'la categoría no ofrece servicios sugeridos (no tiene formas de cobrar)');
+    await ad.goto(B + `/admin/catalogo?s=${SUBM}`); await contiene(ad, 'PRODUCTOS SUGERIDOS');
+    ok((await ad.getByRole('button', { name: 'Agregar servicio', exact: true }).count()) === 0, 'Mercados no ofrece servicios sugeridos (no tiene formas de cobrar)');
     await ad.getByRole('button', { name: 'Agregar producto', exact: true }).click();
     await ad.getByRole('textbox').first().fill(PROD);
     await ad.getByRole('button', { name: 'Por libra', exact: true }).click();
     await foto(ad, 'adm-editor-producto-escritorio.png', 'PRODUCTO SUGERIDO');
     await ad.getByRole('button', { name: 'Guardar', exact: true }).first().click(); await confirmar(ad, MOT, 'Guardar');
-    ok(await espera(() => sql(`select module || '|' || unit || '|' || shop_kind || '|' || status from service_templates where subcategory_id = '${SUBP}' and name->>'es' = '${PROD}'`) === 'shop|lb|peso|on'), 'la plantilla de producto entró: tienda, por libra, por peso, sin precio');
-    ok(auditado('catalogo.sub.plantilla_agregar', SUBP) === 1, 'y quedó en la auditoría');
+    ok(await espera(() => sql(`select module || '|' || unit || '|' || shop_kind || '|' || status from service_templates where subcategory_id = '${SUBM}' and name->>'es' = '${PROD}'`) === 'shop|lb|peso|on'), 'la plantilla de producto entró: tienda, por libra, por peso, sin precio');
+    ok(auditado('catalogo.sub.plantilla_agregar', SUBM) === 1, 'y quedó en la auditoría');
     // 9 · El tipo de negocio de una subcategoría de Noche: cambiado y auditado con cuántos negocios cambian de flujo.
     await ad.goto(B + `/admin/catalogo?c=${NOCHE}`); await contiene(ad, 'TIPOS DE NEGOCIO');
     await foto(ad, 'adm-tipos-escritorio.png', 'TIPOS DE NEGOCIO');
@@ -214,7 +217,7 @@ async function erroresDeLaBase() {
     await foto(tel, 'adm-familias-telefono.png', 'FAMILIAS ·');
     await tel.goto(B + `/admin/catalogo?c=${NOCHE}`); await contiene(tel, 'TIPOS DE NEGOCIO');
     await foto(tel, 'adm-tipos-telefono.png', 'TIPOS DE NEGOCIO');
-    await tel.goto(B + `/admin/catalogo?s=${SUBP}`); await contiene(tel, 'PRODUCTOS SUGERIDOS');
+    await tel.goto(B + `/admin/catalogo?s=${SUBM}`); await contiene(tel, 'PRODUCTOS SUGERIDOS');
     await tel.getByRole('button', { name: 'Agregar producto', exact: true }).click();
     await tel.getByRole('textbox').first().fill(PROD); await tel.getByRole('button', { name: 'Por libra', exact: true }).click();
     await foto(tel, 'adm-editor-producto-telefono.png', 'SE VENDE');
@@ -229,17 +232,17 @@ async function erroresDeLaBase() {
   } finally {
     // Todo vuelve a como estaba: la experiencia, el tipo, los permisos de Ciudad, y lo creado (plantilla, perfil y familia; la familia no se borra por
     // la app: aquí se quita con su disparador suspendido en la misma transacción). Los renglones de auditoría se quedan (solo inserción).
-    sql(`update categories set catalog_on = ${ON0 === 't'} where id = '${CAT}'`);
+    sql(`update categories set catalog_on = ${ON0 === 't'} where id = '${CAT}'`); sql(`update categories set catalog_on = ${ONM === 't'} where id = 'NEG-MERC'`);
     sql(`update subcategories set status = 'on' where id = '${SUBP}' and status <> 'on'`); // 4b (SUBP se eligió encendida)
     sql(`update subcategories set business_type = '${T0}', business_type_rank = ${R0} where id = '${S2}'`);
     for (const x of PERM0.split(',')) { const [a, v] = x.split('='); sql(`update role_permissions set allowed = ${v} where role = 'ciudad' and section = 'cat' and action = '${a}'`); }
-    sql(`delete from service_templates where subcategory_id = '${SUBP}' and name->>'es' = '${PROD}' and not exists (select 1 from items i where i.template_id = service_templates.id)`);
+    sql(`delete from service_templates where subcategory_id = '${SUBM}' and name->>'es' = '${PROD}' and not exists (select 1 from items i where i.template_id = service_templates.id)`);
     sql(`delete from subcategory_profiles where subcategory_id = '${SUBP}' and family = '${KEY}'`);
     // Las tres sentencias en un solo «-c» de psql van en una sola transacción implícita: si una falla, ninguna queda.
     sql(`alter table catalog_families disable trigger catalog_families_en_uso; delete from catalog_families where category_id = '${CAT}' and key = '${KEY}'; alter table catalog_families enable trigger catalog_families_en_uso;`);
     if (CATD) sql(`alter table catalog_families disable trigger catalog_families_en_uso; delete from catalog_families where category_id = '${CATD}' and name->>'es' = '${FAMD}'; alter table catalog_families enable trigger catalog_families_en_uso;`);
     if (FAM_ON0) sql(`update catalog_families set status = 'on' where category_id = '${CAT}' and key = any(string_to_array('${FAM_ON0}', ','))`);
-    vuelve(); if (EDAD0) sql(`delete from catalog_age_ready where category_id = '${CAT}'`);
+    vuelve(); if (EDAD0) sql(`delete from catalog_age_ready where category_id = 'NEG-MERC'`);
     await b.close();
   }
 })().catch((e) => { console.error('✗', e.message); process.exit(1); });
