@@ -1273,7 +1273,7 @@ Es lo que se va a subir. **Arreglados aquí:**
 
 - **COM-19, AUT-1 y AUT-2 (la coma):** menú, pieza y depósito guardan lo que se escribe: «12,50» es $12.50, «25,00» es $25 y «1.250» pregunta. La cita C-4832 retuvo $25 al pedirla y los cobró al confirmarla.
 - **COM-22:** el negocio responde una reseña y a quien la escribió le llega el aviso, que abre su reseña; editar la respuesta no avisa otra vez. Con la prueba `resena-respuesta-aviso` (20 comprobaciones).
-- **AUT-60:** los avisos abren su pantalla. La prueba `avisos-abren` cae en dos enlaces de «puestos», pero no es un fallo de la app: usa un restaurante, y esos enlaces solo existen en un mercado, donde abren bien.
+- **AUT-60:** los avisos abren su pantalla. La prueba `avisos-abren` cae en dos enlaces de «puestos», pero no es un fallo de la app: usa un restaurante, y esos enlaces solo existen en un mercado de agricultores. En `mercado-agricultores-hzl` los dos abren bien.
 - **AUT-43:** un negocio sin Cobros activados no pide ni promete depósito en su reserva.
 - **BEL-7:** barbería nueva, teléfono ES: lo que tiene precio sale en su página; lo que no, queda en el panel con «Pon el precio».
 - **POR-10, en Salud:** la cita C-4833 dice «Marcaron que no llegaste», avisa y no pide reseña.
