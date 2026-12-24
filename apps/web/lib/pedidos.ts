@@ -2,7 +2,7 @@ import { DETALLES_PARA_NEGOCIO, VE_AL_CLIENTE } from "./lugar-pedido";
 import "server-only";
 import { esNoEntrega, NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
 import type { PoolClient } from "pg";
-import { cobrarOperacion, pagoDe, repararPagos, soltarRetencion, type PagoVista } from "./cobros";
+import { cobrarOperacion, pagoDe, repararPagos, soltarRetencion, vendidoHoy, type PagoVista } from "./cobros";
 import { alergiaEspera, CONTESTA, errorAlergia, responderPeticion } from "./alergia-pedido";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { qAcceso } from "./acceso-db";
@@ -180,15 +180,14 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
   };
   const VENTANA = `(o.status in ('pending', 'confirmed') or o.sent_at > now() - interval '36 hours' or (o.done_at > now() - interval '36 hours' and ${ENC}))`;
   const BASE = `from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id where o.business_id = $1 and o.kind = 'order' and ${VENTANA}`;
-  const cu = (await db().query<Record<"pend" | "cocina" | "listos" | "camino" | "hechos" | "todos" | "agenda" | "pend_todo" | "enc_pend" | "enc_fut", number> & { vendido: string }>(
+  const cu = (await db().query<Record<"pend" | "cocina" | "listos" | "camino" | "hechos" | "todos" | "agenda" | "pend_todo" | "enc_pend" | "enc_fut", number>>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — ESTADOS y BASE son fijos; wq y wf solo llevan condiciones fijas con $n (val()): la búsqueda y el modo van como parámetros, «quien» por lista fija
     `select count(*) filter (where ${ESTADOS.pend} and ${wq})::int as pend,
             count(*) filter (where ${ESTADOS.cocina} and ${wq} and ${wf})::int as cocina, count(*) filter (where ${ESTADOS.listos} and ${wq} and ${wf})::int as listos,
             count(*) filter (where ${ESTADOS.camino} and ${wq} and ${wf})::int as camino, count(*) filter (where ${ESTADOS.hechos} and ${wq} and ${wf})::int as hechos,
             count(*) filter (where ${wq} and ${wf})::int as todos,
             count(*) filter (where o.status = 'confirmed' and not ${ENC_FUTURO})::int as agenda, count(*) filter (where o.status = 'pending' and not ${ENC})::int as pend_todo,
-            count(*) filter (where o.status = 'pending' and ${ENC})::int as enc_pend, count(*) filter (where ${ENC_FUTURO})::int as enc_fut,
-            coalesce(sum(o.total_cents) filter (where (o.sent_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date and o.status in ('confirmed', 'done')), 0)::text as vendido
+            count(*) filter (where o.status = 'pending' and ${ENC})::int as enc_pend, count(*) filter (where ${ENC_FUTURO})::int as enc_fut
        ${BASE}`, v)).rows[0]!;
   // La pestaña: la pedida si existe (y «todos» solo con búsqueda); si no, Por aceptar si hay, y si no la primera con algo (En cocina si no hay nada).
   const h: TabHoy = typeof op.h === "string" && (TABS_HOY as string[]).includes(op.h) || (op.h === "todos" && busca) ? (op.h as TabHoy) : busca ? "todos" : cu.pend ? "pend" : "cocina";
@@ -218,7 +217,8 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
   return {
     h, q: busca, modo, quien, prog, drive, filas, desde: !!antes, mas: h !== "pend" && r.rows.length > PAGINA_HOY ? pag[pag.length - 1]!.clave : null,
     cuentas: { pend: cu.pend, cocina: cu.cocina, listos: cu.listos, camino: cu.camino, hechos: cu.hechos, todos: cu.todos } as Record<TabHoy, number>,
-    nPend: cu.pend_todo, nAgenda: cu.agenda, nEncPend: cu.enc_pend, nEncFuturos: cu.enc_fut, vendido: Number(cu.vendido),
+    nPend: cu.pend_todo, nAgenda: cu.agenda, nEncPend: cu.enc_pend, nEncFuturos: cu.enc_fut, vendido: (await vendidoHoy(negocio)).cents, // lo cerrado hoy, la misma cuenta de Cobros
+   
   };
 }
 

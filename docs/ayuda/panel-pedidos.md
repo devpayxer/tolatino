@@ -34,6 +34,7 @@ con efectivo al entregar. Versión: 25 nov 2026. Audiencia: negocio. Tema: panel
 | Entregado | El pedido termina («Entregado · pagó en el local») y cuenta en «Vendido hoy». |
 | Delivery · Salió en camino | El cliente ve «En camino»; el pedido sigue en «Hoy en tu agenda» como EN CAMINO hasta que marcas Entregado. |
 | Delivery · Entregado | Termina como entregado y cobrado en efectivo; cuenta en «Vendido hoy». |
+| Nadie lo recogió | Se cierra como «Nadie lo recogió». Si estaba pagado con tarjeta, lo que el negocio se queda cuenta en «Vendido hoy» el día que se cierra; si iba a pagar en el local, no entró dinero y no cuenta. |
 | Enlace de seguimiento que no empieza con https:// | No se guarda: «Pega el enlace completo (empieza con https://)». |
 | Aceptar al instante encendido | Los pedidos entran aceptados mientras estés abierto y sin pausa; igual llegan a Hoy para prepararlos. Los programados siempre los aceptas tú. |
 | Efectivo al recoger apagado | No se puede guardar: hoy es la única forma de pago (la tarjeta llega con los cobros). |
@@ -90,6 +91,7 @@ por SMS y en el teléfono llegan con las notificaciones.
 | Delivered | The order ends («Delivered · paid at the business») and counts in «Sold today». |
 | Delivery · Out for delivery | The customer sees «On the way»; the order stays in «Today on your agenda» as ON THE WAY until you mark Delivered. |
 | Delivery · Delivered | It ends as delivered and collected in cash; it counts in «Sold today». |
+| Nobody picked it up | It closes as «Nobody picked it up». If it was paid by card, what the business keeps counts in «Sold today» on the day it closes; if it was to be paid at the business, no money came in and it does not count. |
 | Tracking link that does not start with https:// | It is not saved: «Paste the full link (starts with https://)». |
 | Accept instantly turned on | Orders come in accepted while you are open and not paused; they still reach Today so you can prepare them. Scheduled ones you always accept yourself. |
 | Cash at pickup turned off | It cannot be saved: today it is the only way to pay (card comes with payouts). |
