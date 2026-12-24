@@ -288,7 +288,8 @@ async function avisarVuelta(opId: string, hecho: number | null): Promise<void> {
          from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra')`, [opId])).rows[0]!;
     if (b.disputa || b.banco > 0) {
       const { dineroAlCancelar } = await import("./devolucion-cancelar");
-      return void await avisar(x.uid, "alc_devuelto_banco", { negocio: x.negocio, num: x.num, donde, dinero: dineroAlCancelar(b.disputa ? { e: "disputada", monto: toca } : { e: "banco", monto: b.banco }) }, { href: hrefCliente(x.num), ref: ["order", x.num] }).catch(() => undefined);
+      const dinero: Bi = dineroAlCancelar(b.disputa ? { e: "disputada", monto: toca } : { e: "banco", monto: b.banco });
+      return void await avisar(x.uid, "alc_devuelto_banco", { negocio: x.negocio, num: x.num, donde, dinero }, { href: hrefCliente(x.num), ref: ["order", x.num] }).catch(() => undefined);
     }
   }
   await (toca > 0
