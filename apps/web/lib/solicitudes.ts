@@ -307,13 +307,12 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
   await vencerSolicitudes({ userId });
   const r = await tx(async (c): Promise<Res & { biz?: string[]; mode?: string; svc?: { es: string; en: string }; cl?: string; mi?: Record<string, string> }> => {
     if (numero.startsWith("E-")) await candadoEm(c, userId); // antes que la fila: el orden de lib/urgencia-ronda.ts
-    const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; cl: string | null; rubro: string; ek: string; lat: number | null; lng: number | null; lugar: string | null; casa: string | null; tomo: string | null; ciudad: string;
     // H-2 · Hogar cuenta sus topes también al reenviar: sus candados (negocio, persona) van antes de bloquear la fila de la solicitud.
     if (que === "reenviar") {
       const h = (await c.query<{ rubro: string; mode: string; b: string[] }>(`select r.rubro, r.mode, array(select t.business_id from request_targets t where t.request_id = r.id) as b from service_requests r where r.user_id = $1 and r.number = $2`, [userId, numero])).rows[0];
       if (h?.rubro === "hogar" && esModoHogar(h.mode)) await candadosHogar(c, userId, h.b);
     }
-    const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; sub: string | null; item: string | null; cl: string | null; rubro: string; ek: string; lat: number | null; lng: number | null; lugar: string | null; ciudad: string;
+    const s = (await c.query<{ id: string; st: string; mode: string; svc: string; svc_en: string; sub: string | null; item: string | null; cl: string | null; rubro: string; ek: string; lat: number | null; lng: number | null; lugar: string | null; casa: string | null; tomo: string | null; ciudad: string;
       origen: string | null; pieza: string | null; z: number | null; neg: string | null; ll: boolean; flota: unknown; tr_paso: boolean | null; vencida: boolean }>(`select r.id::text, r.status as st, r.mode, ${RESPUESTA_VENCIDA("r")} as vencida, coalesce(r.form#>>'{svc,es}', '') as svc, coalesce(nullif(r.form#>>'{svc,en}', ''), r.form#>>'{svc,es}', '') as svc_en, nullif(u.first_name, '') as cl,
       r.subcategory_id as sub, (select t.item_id::text from request_targets t where t.request_id = r.id order by t.sort, t.id limit 1) as item, r.rubro, coalesce(r.form->>'ek', '') as ek, st_y(r.address_geom::geometry) as lat, st_x(r.address_geom::geometry) as lng, r.address_text as lugar, r.home_id::text as casa, (select b.name from businesses b where b.id = r.accepted_business_id) as tomo, r.city_id as ciudad,
       case when r.form->>'origen' ~ '^[0-9]{1,18}$' then r.form->>'origen' end as origen, r.form->>'pieza' as pieza,
@@ -1535,7 +1534,7 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
     if (gana.rubro === "auto") await c.query(`update operations o set address_text = r.address_text, address_ref = r.address_ref, address_geom = r.address_geom, tow_dest = r.tow_dest from service_requests r where o.id = $1::bigint and r.id = $2::bigint`, [op, t.rid]);
     // 21 dic (mandato D, cambio 3) · La cita guarda el vehículo de la solicitud solo si es de la misma persona (comprobado en la misma consulta).
     if (gana.rubro === "auto" && gana.veh) await c.query(`update operations o set vehicle_id = v.id from user_vehicles v where o.id = $1::bigint and v.id = $2::uuid and v.user_id = $3::uuid`, [op, gana.veh, gana.uid]);
-    const hora = (await c.query<{ h: string }>(`update operations o set promised_at = now() + make_interval(mins => $2::int) from cities ci where o.id = $1::bigint and ci.id = o.city_id returning to_char(o.promised_at at time zone ci.timezone, 'FMHH12:MI AM') as h`, [op, it.eta])).rows[0]!.h;
+    const hora = (await c.query<{ h: string }>(`update operations o set arrive_by = now() + make_interval(mins => $2::int) from cities ci where o.id = $1::bigint and ci.id = o.city_id returning to_char(o.arrive_by at time zone ci.timezone, 'FMHH12:MI AM') as h`, [op, it.eta])).rows[0]!.h;
     // H-2 · Las respuestas de la urgencia siguen con la visita.
     await c.query(`update operations o set customer_answers = r.customer_answers from service_requests r where o.id = $1::bigint and r.id = $2::bigint`, [op, t.rid]);
     await c.query(`update service_requests set operation_id = $2::bigint where id = $1::bigint`, [t.rid, op]);

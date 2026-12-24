@@ -52,7 +52,7 @@ async function montar() {
     citasDe: (e) => +sql(`select count(*) from operations where details#>>'{emer,num}' = '${e}' and status = 'confirmed'`),
     avisos: (tpl, ref) => +sql(`select count(*) from notifications where tpl = '${tpl}' and ref_id = '${ref}'`),
     avisosMios: (tpl, ref) => +sql(`select count(*) from notifications where tpl = '${tpl}' and ref_id = '${ref}' and user_id = '${CL}'`),
-    prometida: (c, min) => sql(`update operations set promised_at = now() - interval '${min} minutes' where number = '${c}'`),
+    prometida: (c, min) => sql(`update operations set arrive_by = now() - interval '${min} minutes' where number = '${c}'`),
     barrido: () => fetch(B + '/api/interno/barrido', { method: 'POST', headers: { 'x-barrido-token': ENT.TOK } }).then((r) => r.json()),
     // Lo de esta persona queda atrás: ni gasta el tope del día, ni cuenta como urgencia que un negocio dejó, ni queda abierto.
     limpiar: () => sql(`update service_requests set status = 'cancelled' where user_id = '${CL}' and status in ('sent', 'taken', 'nobody');

@@ -5,4 +5,4 @@
 -- Vuelta atrás: la app anterior no depende de su forma; puede quedarse. Nada se borra.
 set lock_timeout = '5s';
 set statement_timeout = '5min';
-create index concurrently if not exists operations_prometida_idx on operations (promised_at) where promised_at is not null and status = 'confirmed';
+create index concurrently if not exists operations_prometida_idx on operations (arrive_by) where arrive_by is not null and status = 'confirmed';

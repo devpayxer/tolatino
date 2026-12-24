@@ -17,7 +17,7 @@ import { diasOcupados, recalcularFiltrosFiesta } from "./fiestas";
 import { diaFiesta, EVT, sumarDias, type Bi, type SvcFiesta } from "./fiestas-comun";
 import { esPolitica, pierdeDeposito, razonCancelar, diasDe, type Plazo, type Politica, type RazonCx, type Terminos } from "./fiestas-politica";
 import { cfgSql } from "./config";
-import { devolverLoCobrado, devolverTodo } from "./citas-salidas";
+import { devolverLoCobrado, devolverTodo } from "./fiestas-devolver";
 import { vigilarCancelan } from "./fiestas-vigilar";
 import { barrerDia, puedeTerminar, vistaDia, type DiaVista } from "./fiestas-dia";
 import { PAUSA_COT } from "./modulo-pausa";

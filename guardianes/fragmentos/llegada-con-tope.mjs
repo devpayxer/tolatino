@@ -25,7 +25,7 @@ export function llegadaConTope({ existsSync, falla, sinComent }) {
   // (4)
   if (!orden(lp, "if (o.aprobado) return APROBADA;", 'if (o.detail === "est") return', 'if (o.detail !== "in") return', "if (o.ayuda_viva) return", "if (o.prometio == null && o.fin >= o.nl_min) return", "Math.max(o.llego_tras, horaPrometida(o)) + o.nadie_min + Math.max(0, Math.min(60, Number(o.det?.late) || 0))", "return o.mins_to <= 0 && o.pasan >= desde ? null"))
     mal(S, "«No había nadie» pide haber llegado, nada aprobado, ninguna Ayuda sin resolver, ser a tiempo y esperar al cliente desde su hora");
-  if (!s.includes("case when o.details ? 'emer' then ceil(extract(epoch from ${PROMETIDA_SQL} - o.scheduled_at) / 60)::int end as prometio") || !s.includes("export const horaPrometida = (o: { prometio: number | null }): number => Math.max(0, o.prometio ?? 0);")) mal(S, "la hora prometida de una urgencia sale de operations.promised_at");
+  if (!s.includes("case when o.details ? 'emer' then ceil(extract(epoch from ${PROMETIDA_SQL} - o.scheduled_at) / 60)::int end as prometio") || !s.includes("export const horaPrometida = (o: { prometio: number | null }): number => Math.max(0, o.prometio ?? 0);")) mal(S, "la hora prometida de una urgencia sale de operations.arrive_by");
   if (!/h\.status <> 'resolved'\) as ayuda_viva/.test(s) || !/e\.kind = 'arrived'\), o\.updated_at\) - o\.scheduled_at\) \/ 60\)::int as llego_tras/.test(s)) mal(S, "la espera y la Ayuda se leen de la base");
   if (!/in \('work', 'xtra', 'ready'\) or exists \(select 1 from estimate_lines l where l\.operation_id = o\.id and l\.decision = 'ok'\)\)`/.test(s)) mal(S, "«aprobado» = trabajando o listo, o una línea del estimado con su sí");
   // (5)

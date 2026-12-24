@@ -4,11 +4,11 @@ import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente } from "./cita-cierr
 import type { Q } from "./citas";
 import { noCambia } from "./cambio-cita";
 import { CANCELADA, llaveCita, MOTIVO, vuelveTodo, type Razon } from "./cita-razones";
-import { devolverAlCancelar, soltarRetencion } from "./cobros";
+import { soltarRetencion } from "./cobros";
 import { cfgSql } from "./config";
 import { db, tx } from "./db";
 import { rebajaAlEquipo } from "./ayuda-acuerdo";
-import { soltadaO, type DevCancelar } from "./devolucion-cancelar";
+import { soltadaO } from "./devolucion-cancelar";
 import { seDebe } from "./devolucion-sola";
 import { cobrarLiquidacion, estadoEstimado, planLiquidar } from "./estimados";
 import { usd } from "./dinero-comun";
@@ -41,7 +41,7 @@ type Bi = { es: string; en: string };
 /* ── Cuándo termina ── (con «o» = operations y «c» = cities). La franja (details.win, en minutos del día) si la hay; a domicilio sin franja guardada, las 2 horas que se le
    dicen al cliente; en lo demás, lo que dura. Una franja que no pasa de su inicio no vale. */
 const INICIO_M = `(extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int`;
-export const FIN_SQL = `coalesce(o.promised_at, o.scheduled_at + make_interval(mins => case
+export const FIN_SQL = `coalesce(o.arrive_by, o.scheduled_at + make_interval(mins => case
     when jsonb_typeof(o.details->'win') = 'number' and (o.details->>'win')::numeric > ${INICIO_M} then (o.details->>'win')::numeric::int - ${INICIO_M}
     when o.details->>'rubro' = 'auto' and o.details->>'dom' = 'true' then 120
     else coalesce(o.duration_min, 30) end))`;
@@ -53,13 +53,13 @@ const CONFIRMO_TARDE = `(o.status = 'confirmed' and coalesce(o.confirmed_at > ${
          (select max(cp.created_at) from change_proposals cp where cp.operation_id = o.id and cp.kind = 'time' and cp.side = 'customer' and cp.status = 'accepted')))`;
 /* Lo que alCancelar necesita del reloj, para el select de una cita: minutos desde que terminó, cuántos se esperan, a qué hora se puede marcar «No llegó» y si la confirmaron tarde (con «bp» =
    booking_policies). */
-export const SALIDA_SQL = `${CONFIRMO_TARDE} as conf_tarde, floor(extract(epoch from now() - ${FIN_SQL}) / 60)::int as fin, case when o.promised_at is null then ${cfgSql("cita_nollego_min")} else ${cfgSql("em_nollego_min")} end as nl_min,
-       to_char((${FIN_SQL} + make_interval(mins => case when o.promised_at is null then ${cfgSql("cita_nollego_min")} else ${cfgSql("em_nollego_min")} end)) at time zone c.timezone, 'FMHH12:MI AM') as nl_h, negocio_se_fue(o.business_id) as ido`;
+export const SALIDA_SQL = `${CONFIRMO_TARDE} as conf_tarde, floor(extract(epoch from now() - ${FIN_SQL}) / 60)::int as fin, case when o.arrive_by is null then ${cfgSql("cita_nollego_min")} else ${cfgSql("em_nollego_min")} end as nl_min,
+       to_char((${FIN_SQL} + make_interval(mins => case when o.arrive_by is null then ${cfgSql("cita_nollego_min")} else ${cfgSql("em_nollego_min")} end)) at time zone c.timezone, 'FMHH12:MI AM') as nl_h, negocio_se_fue(o.business_id) as ido`;
 /* El cliente ya aprobó algo: trabajan o terminaron (el precio fijo se aceptó al reservar), o dijo que sí a una línea del estimado. Un solo sitio: de esto depende que el negocio pueda cancelar
    en la casa y que valga «No había nadie». */
 export const APROBADO_SQL = `(coalesce(o.status_detail, '') in ('work', 'xtra', 'ready') or exists (select 1 from estimate_lines l where l.operation_id = o.id and l.decision = 'ok'))`;
 /* Lo que llegadaPuede necesita, para el select de una cita. El tope de «Llegué» nunca pasa de la hora en que el cliente puede marcar «No llegó». llego_tras: minutos desde la hora de la cita
-   hasta que se marcó «Llegué» (menos de 0 = antes). prometio: los mismos minutos hasta la hora que prometió quien tomó una urgencia (operations.promised_at); null en las demás. */
+   hasta que se marcó «Llegué» (menos de 0 = antes). prometio: los mismos minutos hasta la hora que prometió quien tomó una urgencia (operations.arrive_by); null en las demás. */
 export const LLEGADA_SQL = `case when o.details ? 'emer' then ceil(extract(epoch from ${PROMETIDA_SQL} - o.scheduled_at) / 60)::int end as prometio, ${APROBADO_SQL} as aprobado, least(${cfgSql("llegue_tope_min")}, ${cfgSql("cita_nollego_min")}) as lleg_tope, ${cfgSql("cita_camino_min")} as cam_min, ${cfgSql("nadie_espera_min")} as nadie_min,
        ceil(extract(epoch from coalesce((select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'arrived'), o.updated_at) - o.scheduled_at) / 60)::int as llego_tras,
        exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved') as ayuda_viva`;
@@ -72,7 +72,7 @@ export const aDom = (det: Record<string, unknown> | null | undefined) => det?.ru
 const DOM_SQL = `(o.details->>'rubro' = 'hogar' or (o.details->>'rubro' = 'auto' and o.details->>'dom' = 'true'))`;
 
 /* ── La llegada ── */
-/* La hora prometida de una urgencia (operations.promised_at), en minutos desde la hora de la cita (que es cuando se aceptó); 0 en las demás. Un solo sitio. */
+/* La hora prometida de una urgencia (operations.arrive_by), en minutos desde la hora de la cita (que es cuando se aceptó); 0 en las demás. Un solo sitio. */
 export const horaPrometida = (o: { prometio: number | null }): number => Math.max(0, o.prometio ?? 0);
 export type ParaLlegar = { detail: string | null; det: Record<string, unknown>; hm: string; mins_to: number; pasan: number; fin: number; nl_min: number; nl_h: string; aprobado: boolean; lleg_tope: number; cam_min: number; nadie_min: number; llego_tras: number; ayuda_viva: boolean; prometio: number | null };
 const APROBADA: Bi = { es: "El cliente ya aprobó trabajo en esta visita: termínala o acuérdalo con él en la Ayuda.", en: "The client already approved work on this visit: finish it or settle it with them in Help." };
@@ -194,19 +194,6 @@ export async function deberDevolucion(c: Q, x: { opId: string; razon: Razon; per
   const idem = llaveCita(x.razon, o.num, o.hid);
   await seDebe(c, { opId: x.opId, idem, motivo: MOTIVO[x.razon] ?? CANCELADA, por: x.razon === "negocio" ? "business" : "policy", actorId: x.actorId, kinds: ["deposit"] });
   return idem;
-}
-
-/* Fiestas (lib/fiestas-*.ts): su depósito vuelve entero; lo retenido se suelta y, si ya estaba cobrado, se devuelve con la misma llave. Las citas van por la puerta común (devolucion-sola.ts). */
-type Deposito = { id: string; pay: string | null; pid: string | null; amount: number | null; refunded: number | null };
-type ParaDevolver = { actorId: string | null; motivo: string; idem: string; por: "business" | "policy" };
-export async function devolverTodo(o: Deposito, x: ParaDevolver): Promise<DevCancelar> {
-  const d = await devolverAlCancelar(o, x);
-  return d.e === "cobrada" ? devolverLoCobrado(o.id, x) : d;
-}
-export async function devolverLoCobrado(id: string, x: ParaDevolver): Promise<DevCancelar> {
-  const p = (await qAcceso<Deposito>({ sistema: "cobros" },
-    `select operation_id::text as id, status as pay, id::text as pid, amount_cents as amount, refunded_cents as refunded from payments where operation_id = $1::bigint and kind = 'deposit' order by payments.id desc limit 1`, [id])).rows[0];
-  return p ? devolverAlCancelar(p, x) : { e: "nada", monto: 0 };
 }
 
 /* ── El barrido ── */

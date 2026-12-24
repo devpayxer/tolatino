@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso, type Acceso, txAcceso } from "./acceso-db";
-import { devolverTodo } from "./citas-salidas";
+import { devolverTodo } from "./fiestas-devolver";
 import { COLA_AYUDA_SQL } from "./colas";
 import { cfgSql } from "./config";
 import { db, tx } from "./db";

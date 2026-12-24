@@ -42,7 +42,7 @@ const POR_RELOJ = {
   "solicitudes.ts › pedirPqHogar": [1, SEGUNDA],
   "solicitudes.ts › pedirPqAuto": [1, SEGUNDA],
   "solicitudes.ts › pedirPzTx": [1, SEGUNDA],
-  "solicitudes.ts › solicitudCliente": [2, `${SEGUNDA} (una: enviarla otra vez; la otra es una urgencia y se queda)`],
+  "solicitudes.ts › solicitudCliente": [1, `${SEGUNDA} (enviarla otra vez)`],
   "mercado.ts › crearPedidoMercado": [1, PRODUCTOS],
 };
 // Reciben el plazo ya calculado: en la misma función se ve de dónde sale.

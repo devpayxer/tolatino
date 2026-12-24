@@ -1,5 +1,5 @@
 -- 0738 · 24 dic · Urgencias (Hogar y Auto): si quien la tomó no va, la misma solicitud E-… vuelve a salir a los demás (lib/urgencia-otra.ts).
---   · operations.promised_at: a qué hora dijo que llega, con su fecha (antes solo iba en minutos del día y se cortaba a medianoche).
+--   · operations.arrive_by: a qué hora dijo que llega, con su fecha (antes solo iba en minutos del día y se cortaba a medianoche).
 --   · request_targets.fell_at, fell_why y fell_op: quién falló, por qué y en qué cita. A quien falló esa solicitud no se le manda otra vez: lo impide la base, no solo la app.
 --   · service_requests.em_round y reopened_at: cuántas veces ha salido por un fallo del negocio y desde cuándo; em_busco: si al caerse se buscó a otro.
 --   · Configuración › Hogar y Auto: em_nollego_min, em_sola_h, em_suelta_n.
@@ -105,6 +105,6 @@ end $$;
 
 -- Al final, lo de la tabla grande (el candado dura solo hasta el commit). La hora de las urgencias que ya van en camino la pone el barrido (lib/urgencia-otra.ts › barrerUrgencias): también las que
 -- acepte la versión anterior de la app mientras convive con la nueva.
-alter table operations add column if not exists promised_at timestamptz;
+alter table operations add column if not exists arrive_by timestamptz;
 
 commit;

@@ -8,7 +8,7 @@ type Q = Pick<PoolClient, "query">;
 export const candadoEm = (c: Q, userId: string) => c.query(`select pg_advisory_xact_lock(hashtext('em:' || $1::text))`, [userId]);
 
 /* La hora a la que dijo que llega (0738). Una que tomó la app anterior no la guardó: se suma a la hora en que la aceptó. Con «o» = operations. */
-export const PROMETIDA_SQL = `coalesce(o.promised_at, o.scheduled_at + make_interval(mins => case when o.details#>>'{emer,eta}' ~ '^[0-9]{1,4}$' then (o.details#>>'{emer,eta}')::int else 60 end))`;
+export const PROMETIDA_SQL = `coalesce(o.arrive_by, o.scheduled_at + make_interval(mins => case when o.details#>>'{emer,eta}' ~ '^[0-9]{1,4}$' then (o.details#>>'{emer,eta}')::int else 60 end))`;
 
 /* La urgencia de ese rubro que ya tiene quien vaya: la cita no ha empezado, va en camino o dijo que llegó. Pasadas em_sola_h desde la hora prometida deja de contar (una que nadie marcó no
    puede dejar a la persona sin pedir ayuda). Con el candado «em:» tomado, al pedir, al mandar otra vez y al volver a salir. */

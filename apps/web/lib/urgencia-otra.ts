@@ -186,15 +186,15 @@ export async function urgenciaVista(userId: string, numero: string): Promise<Urg
 export async function barrerUrgencias(): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("urgencias");
   // Una que aceptó la versión anterior de la app (antes de la 0738, o mientras las dos conviven) no trae su hora prometida: la de aceptar más los minutos que dijo.
-  await db().query(`update operations o set promised_at = ${PROMETIDA_SQL} from service_requests r where r.operation_id = o.id and r.mode = 'em' and r.status = 'taken' and o.kind = 'appointment' and o.status = 'confirmed' and o.promised_at is null`);
+  await db().query(`update operations o set arrive_by = ${PROMETIDA_SQL} from service_requests r where r.operation_id = o.id and r.mode = 'em' and r.status = 'taken' and o.kind = 'appointment' and o.status = 'confirmed' and o.arrive_by is null`);
   type P = { num: string; biz: string; uid: string; negocio: string; hora: string; h15: string; ya: boolean; tarde: boolean; llego: boolean };
   const T = (await db().query<P>(
-    `select o.number as num, o.business_id as biz, o.user_id::text as uid, b.name as negocio, to_char(o.promised_at at time zone c.timezone, 'FMHH12:MI AM') as hora, x.t <= now() as ya,
+    `select o.number as num, o.business_id as biz, o.user_id::text as uid, b.name as negocio, to_char(o.arrive_by at time zone c.timezone, 'FMHH12:MI AM') as hora, x.t <= now() as ya,
             to_char(x.t at time zone c.timezone, 'FMHH12:MI AM') as h15, exists (select 1 from notif_once k where k.key = 'em_tarde:' || o.number) as tarde, exists (select 1 from notif_once k where k.key = 'em_pregunta:' || o.number) as llego
-       from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id cross join lateral (select o.promised_at + make_interval(mins => ${cfgSql("em_nollego_min")}) as t) x
-      where o.kind = 'appointment' and o.status = 'confirmed' and o.promised_at between now() - interval '6 hours' and now() and coalesce(o.status_detail, '') in ('', 'road')
+       from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id cross join lateral (select o.arrive_by + make_interval(mins => ${cfgSql("em_nollego_min")}) as t) x
+      where o.kind = 'appointment' and o.status = 'confirmed' and o.arrive_by between now() - interval '6 hours' and now() and coalesce(o.status_detail, '') in ('', 'road')
         and (not exists (select 1 from notif_once k where k.key = 'em_tarde:' || o.number) or (x.t <= now() and not exists (select 1 from notif_once k where k.key = 'em_pregunta:' || o.number)))
-      order by o.promised_at, o.id limit 200`)).rows;
+      order by o.arrive_by, o.id limit 200`)).rows;
   const marca = (k: string) => db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [k]);
   await B.cada(T, (x) => `cita ${x.num}`, async (x) => {
     const ref: [string, string] = ["appointment", x.num];
@@ -202,10 +202,10 @@ export async function barrerUrgencias(): Promise<void> {
     if (x.ya && !x.llego) { if ((await avisar(x.uid, "em_llego", { negocio: x.negocio, hora: x.hora }, { href: `/cita/${x.num}`, ref, unaVez: `em_llego:${x.num}` })) !== false) { await marca(`em_pregunta:${x.num}`); await marca(`em_tarde:${x.num}`); } }
   });
   const D = (await db().query<{ num: string; uno: boolean; dos: boolean }>(
-    `select x.* from (select o.number as num, o.promised_at as t, o.id, not exists (select 1 from notif_once k where k.key = 'em_dice:' || o.number) as uno,
-              greatest(o.promised_at, (select max(z.at) from operation_events z where z.operation_id = o.id and z.kind = 'arrived')) + make_interval(mins => ${cfgSql("em_nollego_min")}) <= now()
+    `select x.* from (select o.number as num, o.arrive_by as t, o.id, not exists (select 1 from notif_once k where k.key = 'em_dice:' || o.number) as uno,
+              greatest(o.arrive_by, (select max(z.at) from operation_events z where z.operation_id = o.id and z.kind = 'arrived')) + make_interval(mins => ${cfgSql("em_nollego_min")}) <= now()
                 and not exists (select 1 from notif_once k where k.key = 'em_dice2:' || o.number) as dos
-         from service_requests r join operations o on o.id = r.operation_id where r.mode = 'em' and r.status = 'taken' and o.kind = 'appointment' and o.promised_at > now() - interval '6 hours' and ${DICE_SQL}) x
+         from service_requests r join operations o on o.id = r.operation_id where r.mode = 'em' and r.status = 'taken' and o.kind = 'appointment' and o.arrive_by > now() - interval '6 hours' and ${DICE_SQL}) x
       where x.uno or x.dos order by x.t, x.id limit 200`)).rows;
   await B.cada(D, (x) => `llegó ${x.num}`, (x) => avisarLlego(x.num, x.uno ? 1 : 2));
   const S = (await db().query<{ op: string; num: string; biz: string; por: PorQue }>(

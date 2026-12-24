@@ -15,7 +15,7 @@ export const RAZON: Record<Razon, QueRazon> = {
   no_llego:    { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio" },
   negocio:     { vuelve: true, llave: "cbx-", repone: true, garantia: true, cuenta: null },
   no_atendio:  { vuelve: true, llave: "ayr-", repone: false, garantia: true, cuenta: "negocio", sinAyuda: true },
-  lic_vencida: { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true, prevista: true },
+  "lic_vencida": { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true, prevista: true },
   nadie_vino:  { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true, prevista: true },
   silencio:    { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true, prevista: true },
 };
