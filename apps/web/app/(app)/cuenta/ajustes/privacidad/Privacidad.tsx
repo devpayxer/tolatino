@@ -9,7 +9,7 @@ import type { sesionesDe } from "@/lib/perfil";
 import type { misLlaves } from "@/lib/llaves/llaves";
 import { agregarLlave, llaveDisponible } from "@/lib/nativo/llave";
 import { metodoLlave } from "@/app/entrar/HojaLlave";
-import { llaveQuitar, sesionCerrar } from "../../acciones-perfil";
+import { llaveQuitar, saludOcultar, sesionCerrar } from "../../acciones-perfil";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../../Marco";
 import { DEF_APPS } from "@/lib/app-nativa-comun";
 import { vozGuardar } from "../../../buscar/acciones";
@@ -30,8 +30,8 @@ const disp = (ua: string | null, es: boolean) => {
   const so = /iPhone|iPad/.test(u) ? "iPhone" : /Android/.test(u) ? "Android" : /Mac OS X/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : /Linux/.test(u) ? "Linux" : "";
   return { t: so ? `${nav} · ${so}` : nav, tel: /iPhone|Android/.test(u) };
 };
-export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null, drive = false }: { s: S; es: boolean; yo: Yo; llaves?: K; agregar?: boolean; voz?: boolean | null; drive?: boolean }) {
-  const [vozOn, setVozOn] = useState<boolean>(voz === true);
+export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null, salud = null, drive = false }: { s: S; es: boolean; yo: Yo; llaves?: K; agregar?: boolean; voz?: boolean | null; drive?: boolean; salud?: boolean | null }) {
+  const [vozOn, setVozOn] = useState<boolean>(voz === true), [oculto, setOculto] = useState(salud === true);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
   /* 8d · Llaves de acceso: la lista (dispositivo y última vez) y «Quitar»; «Agregar» solo si aquí se ofrecen y este dispositivo guarda llaves. */
@@ -64,6 +64,11 @@ export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null
       acts: [[E2("Quitar", "Remove"), "secondary", () => quitar(k.id, k.nombre)]] as [string, string, () => void][] })) }
       : { type: "note", tone: "info", ic: "key", s: E2("Con una llave de acceso entras con Face ID o tu huella, sin esperar el código. Tu cara o tu huella nunca salen de tu teléfono.", "With a passkey you sign in with Face ID or your fingerprint, no waiting for the code. Your face or fingerprint never leaves your phone.") },
     agregar && puede ? { type: "rows", rows: [{ key: "llave-nueva", ic: "plus", t: ocupado ? E2("Guardando…", "Saving…") : E2(`Agregar ${m.con} en este dispositivo`, `Add ${m.con} on this device`), s: E2("ENTRAS SIN ESPERAR EL CÓDIGO", "SIGN IN WITHOUT WAITING FOR THE CODE"), chev: true, on: () => { if (!ocupado) void nueva(); } }] } : null,
+    // 24 dic (DO-3) · Un teléfono que usa más de una persona de la familia: la portada de Mi cuenta no nombra consultorios.
+    salud === null ? null : { type: "sec", t: E2("Si alguien más usa tu teléfono", "If someone else uses your phone"), fs: "14px" },
+    salud === null ? null : { type: "rows", rows: [{ key: "salud", ic: "lock", t: E2("Ocultar lo de Doctores en Mi cuenta", "Hide Doctors items in My account"), s: oculto ? E2("OCULTO EN LA PORTADA", "HIDDEN ON THE FRONT PAGE") : E2("SE VE EN LA PORTADA", "SHOWN ON THE FRONT PAGE"),
+      x: E2("La portada de Mi cuenta no enseña tus citas, pedidos, eventos ni mensajes con consultorios. Siguen en Reservas, Pedidos, Boletos y Mensajes. Si algo espera tu respuesta, te lo decimos sin decir de quién.", "The front page of My account does not show your visits, orders, events or messages with health offices. They stay in Bookings, Orders, Tickets and Messages. If something needs your reply, we tell you without saying who it is from."),
+      tog: oculto, onTog: () => { const n = !oculto; setOculto(n); void saludOcultar(n).catch(() => null).then((r) => { if (!r?.ok) { setOculto(!n); ui.toast(E2("No se pudo.", "Could not do it.")); } else ui.toast(n ? E2("Oculto en la portada.", "Hidden on the front page.") : E2("Se ve en la portada.", "Shown on the front page.")); }); } }] },
     // 9m · Buscar con la voz (L95): el aviso y su interruptor. Apagado, Buscar no muestra el micrófono.
     { type: "sec", t: E2("Buscar con la voz", "Search by voice"), fs: "14px" },
     { type: "rows", rows: [{ key: "voz", ic: "mic", t: E2("Buscar con la voz", "Search by voice"), s: vozOn ? E2("ENCENDIDO · EL MICRÓFONO SALE EN BUSCAR", "ON · THE MICROPHONE SHOWS IN SEARCH") : E2("APAGADO · SIN MICRÓFONO EN BUSCAR", "OFF · NO MICROPHONE IN SEARCH"),

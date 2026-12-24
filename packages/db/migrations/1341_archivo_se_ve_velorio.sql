@@ -1,0 +1,31 @@
+-- 1341 · 24 dic · archivo_se_ve conoce la foto de un aviso de velorio («wake», 1029): es de destino privado (nunca usa n/; la entrega su ruta, con el permiso de la familia), como las de una
+--   cita o un viaje. Es la función de la 1130 con ese tipo, y nada más. Quien la cambie, parte de aquí.
+-- compatible: misma respuesta que antes (sin regla, «se ve»). Vuelta atrás: la función de la 1130. Repetible.
+begin;
+set local lock_timeout = '5s';
+
+create or replace function archivo_se_ve(p_tipo text, p_id text) returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v boolean;
+begin
+  case p_tipo
+    when 'business', 'logo' then return archivo_negocio_se_ve(p_id);
+    when 'item' then select i.status = 'live' and i.removed_at is null and archivo_negocio_se_ve(i.business_id) into v from items i where i.id = entero_o_nulo(p_id);
+    when 'member' then select m.status = 'active' and m.hidden_by_admin is null and archivo_negocio_se_ve(m.business_id) into v from business_members m where m.id = uuid_o_nulo(p_id);
+    when 'review' then select r.status = 'visible' and archivo_negocio_se_ve(r.business_id) into v from reviews r where r.id = entero_o_nulo(p_id);
+    when 'post' then select p.status <> 'removed' and p.hidden_at is null and archivo_negocio_se_ve(p.business_id) into v from business_posts p where p.id = entero_o_nulo(p_id);
+    when 'event' then select e.status <> 'rejected' and e.hidden_at is null and archivo_negocio_se_ve(e.business_id) into v from events e where e.id = entero_o_nulo(p_id);
+    when 'com_post' then select p.status = 'visible' into v from com_posts p where p.id = entero_o_nulo(p_id);
+    -- Una suspensión con fecha termina sola (cuenta_estado): cuenta como visible.
+    when 'cuenta' then select u.status in ('active', 'muted', 'suspended') into v from users u where u.id = uuid_o_nulo(p_id);
+    -- La portada de una categoría la ve todo el mundo; las de destino privado (cita, ayuda, mensaje, viaje…) no usan n/: si queda una de antes, la mueve
+    -- su propio barrido (lib/fotos-privadas.ts › barrerPrivadas), que también cambia las direcciones de operations.details.preFotos.
+    when 'category', 'dm', 'chat', 'delivery', 'help', 'support', 'claim', 'appointment', 'estimate_line', 'request', 'line', 'trip', 'wake' then return true;
+    -- Lo retenido de un video nunca usa n/ y no se ve.
+    when 'video', 'papel' then return false;
+    else return true;
+  end case;
+  return coalesce(v, true);
+end $$;
+revoke execute on function archivo_se_ve(text, text) from public;
+select tolatino_privilegios();
+commit;

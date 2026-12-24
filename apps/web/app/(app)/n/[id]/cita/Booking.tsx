@@ -3,6 +3,8 @@
    paso a la vez con la barra «Booking · barra»; en escritorio, todo en una página con la columna de pago. Las horas las
    decide el servidor (horasDeCita) y al enviar vuelve a revisar todo (pedirCita). Compuesto con el sistema de diseño
    (StepHeader, DateStrip, TimeSlots, StaffPicker, Chip, PaymentSummary, DepositOutcomes, Button, Icon). */
+import { iniciales } from "@/lib/iniciales";
+import { verAviso } from "@/lib/ver-aviso";
 import { conRed } from "@/lib/con-red";
 import { vibrar } from "@/lib/nativo/haptica";
 import * as UI from "@tolatino/ui";
@@ -12,7 +14,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import type { CitasPublica, HorasCita } from "@/lib/citas";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
@@ -46,8 +48,9 @@ const radio = (on: boolean) => (on ? "border-[1.5px] border-ink" : "border borde
 const anillo = (on: boolean) => (on ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25");
 
 type Pago = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null;
-export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadMin, ejemplo }: {
+export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadMin, ejemplo, mascota }: {
   cp: CitasPublica; svcId: string; inicial: { opts: Record<string, number>; adds: string[]; con: string; i?: number; h?: number }; es: boolean; pago: Pago; yo: { nombre: string; tel: string | null } | null; // C-005 · i/h: día y hora ya elegidos en la ficha nueva
+  mascota: boolean; // TIE-1b · estética canina: no se pregunta «para quién» y se avisa del carnet de vacunas (se revisa en la tienda y no se guarda: decisión 7)
   ejemplo: EjemploNota; pide: AskServicio | null; edadMin: number; // S-1 · fotos y preguntas de la subcategoría del servicio (null = como siempre) y edad mínima (0 = cualquiera)
   cambiar?: { numero: string; st: "pend" | "ok"; dep: number; i: number; m: number; tarde: boolean; nino: boolean } | null; // «Cambiar» desde Tu cita: el depósito pasa a la nueva hora. tarde: ya no queda sola, la acepta el negocio
 }) {
@@ -127,7 +130,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const hayLibres = !!H?.grupos.some((g) => g.sl.some((x) => x.free));
   const onSlot = (t: string) => { const x = H?.grupos.flatMap((g) => g.sl).find((z) => z.l === t && z.free); if (x) { setH(x.m); setAsig(x.who ?? null); setError(null); } };
   const hacen = cp.gente.filter((p) => s.hacen.some((z) => z.id === p.id));
-  const people = !silla && cp.pol.pick && hacen.length > 1 ? hacen.map((p) => { const nx = prox[p.id]; return { id: p.id, name: p.corto, image: p.foto ?? undefined, next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
+  const people = !silla && cp.pol.pick && hacen.length > 1 ? hacen.map((p) => { const nx = prox[p.id]; return { id: p.id, name: p.corto, image: p.foto ?? undefined, initials: iniciales(p.nombre), next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
   const asigN = con === "any" && asig ? cp.gente.find((p) => p.id === asig)?.corto ?? null : null;
   const stfN = !silla && con !== "any" ? cp.gente.find((p) => p.id === con)?.corto ?? null : null;
   const agenda = silla && quien ? E2(`Estas horas son de la agenda de ${quien.corto}. El local puede estar abierto y su ${w.silla.toLowerCase()} ocupada.`, `These times come from ${quien.corto}'s own schedule. The shop can be open while the ${w.silla.toLowerCase()} is busy.`)
@@ -154,7 +157,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     if (!file || fotos.length >= 3) return;
     if (!yo) { router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`); return; }
     setSubiendo(true);
-    const r = await subirFoto(file, "privado");
+    const r = await subirFoto(fotoDe("appointment", file), "privado");
     setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]);
     else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
@@ -214,7 +217,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     if (!yo) return entrar();
     setOcupado(true); setError(null);
     const r = await pedirCita(cp.negocio.id, {
-      svc: s.id, vistoGratis: esGratis(s), opts: inicial.opts, adds: inicial.adds, con, i, m: hSel, para, nombre, edad: edad ?? undefined, ...(para === "kid" ? { tutor, tutorV: TUTOR.v } : {}), nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), cambiar: cambiar?.numero ?? null,
+      svc: s.id, vistoGratis: esGratis(s), visto: cambiar ? null : { total: P.cents, dep, cxh: cp.pol.cxh }, opts: inicial.opts, adds: inicial.adds, con, i, m: hSel, para, nombre, edad: edad ?? undefined, ...(para === "kid" ? { tutor, tutorV: TUTOR.v } : {}), nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), cambiar: cambiar?.numero ?? null,
       ...(pide ? { resp: resps.slice(0, pide.preguntas.length) } : {}), ...(edadMin ? { mayor } : {}),
     }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { vibrar("hecho"); router.push(`/cita/${r.numero}${"cambio" in r && r.cambio ? "?cambio=1" : ""}`); return; }
@@ -283,7 +286,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   );
   const bloqueDet = (
     <div className={`flex flex-col gap-4 p-4 ${caja}`}>
-      {!cambiar?.nino && <div>
+      {mascota ? <div data-screen-label="Booking · carnet" className="flex items-start gap-2.5 rounded-[14px] bg-ink/[.04] px-3.5 py-3 text-pretty text-[12.5px] font-medium leading-[1.45] text-ink/60"><Icon name="info" size={16} color="rgba(11,14,18,.6)" />{E2("Lleva el carnet de vacunas de tu mascota: la tienda lo revisa al llegar. Aquí no se sube ni se guarda.", "Bring your pet’s vaccination record: the shop checks it when you arrive. It is not uploaded or saved here.")}</div> : !cambiar?.nino && <div>
         <div className={K}>{E2("¿PARA QUIÉN ES?", "WHO IS IT FOR?")}</div>
         <div className="mt-2.5 flex flex-col gap-2" role="radiogroup">
           {whos.map(([k, l, sub]) => (
@@ -376,7 +379,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
       <div className="mt-2.5 flex flex-col gap-2.5">{pol.map(([ic, l]) => <div key={ic} className="flex items-start gap-2.5"><span className="grid flex-none pt-px"><Icon name={ic} size={15} color="rgba(11,14,18,.6)" /></span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{l}</span></div>)}</div>
     </div>
   );
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
 
   return (
     <div className="min-h-[100dvh] bg-paper">
@@ -401,6 +404,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
             <div className="flex min-w-0 flex-1"><Button block disabled={(!okPaso && !(paso === 2 && soloTarjeta)) || ocupado} onClick={paso === 2 && soloTarjeta ? () => setHoja(true) : sigue}>{paso === 2 ? (ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : enviarL) : E2("Continuar", "Continue")}</Button></div>
           </div>
           {paso === 2 && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-ink/60">{payNote}</div>}
+          {!okPaso && falta && !(paso === 2 && soloTarjeta) && <div data-te-falta="" className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{falta.toUpperCase()}</div>}
         </div>
       </div>
 
@@ -425,12 +429,12 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
             {resumen}{antes}{rechazo}<ResumenPago {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
               {!listo && !soloTarjeta && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
+              {errorBox}
               <div className="flex items-center gap-3.5">
                 <div className="flex-none pl-0.5"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{payK}</div><div className="mt-1 font-display text-[21px] font-extrabold leading-none tracking-[-0.02em]">{payV}</div></div>
                 <div className="flex min-w-0 flex-1"><Button variant="primary" block disabled={(!listo && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? setHoja(true) : void enviar())}>{ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : enviarL}</Button></div>
               </div>
               <div className="text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-ink/60">{payNote}</div>
-              {errorBox}
             </div>
           </aside>
         </div>

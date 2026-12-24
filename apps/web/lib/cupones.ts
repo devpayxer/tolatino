@@ -1,5 +1,6 @@
 import "server-only";
 import { valor } from "./config";
+import { FOTO_NEG } from "./foto-se-ve";
 import { avisar, avisarNegocio } from "./avisos";
 import { corto, enComunidad } from "./comunidad";
 import { revisarTexto } from "./comunidad-filtro";
@@ -19,7 +20,7 @@ import type { CuponNegocio, CuponVecino, CuponesPanel, MiCanje } from "./monedas
 type Bi = { es: string; en: string };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-const FOTO = `(select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)`;
+const FOTO = FOTO_NEG("b");
 export const POR_PAGINA_CUPONES = 20;
 const MES = (tz: string) => `date_trunc('month', now() at time zone ${tz}) at time zone ${tz}`;
 
@@ -177,11 +178,13 @@ export async function guardarCupon(negocio: string, p: CuponIn, userId: string, 
   const id = p.id && /^\d{1,18}$/.test(String(p.id)) ? String(p.id) : null;
   if (!id && es.length < 3) return no("Escribe qué das: «Café con leche gratis».", "Say what you give: “Free café con leche”.");
   for (const t of [es, en, ce, cn]) if (t && revisarTexto(t)) return no("Sin teléfonos, correos ni direcciones en el cupón: salen en tu página.", "No phones, emails or addresses in the coupon: they show on your page.");
+  const vj = await (await import("./vivienda-textos")).frenoVivienda(negocio, { es: [es, ce], en: [en, cn], donde: `Cupón: ${es}`, actor: userId }); // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return { ok: false, msg: vj };
   return txAuditada(alGuardar, async (c) => {
     const b = (await c.query<{ city_id: string; pro: boolean; status: string }>(
       `select b.city_id, coalesce(s.plan, 'free') = 'pro' as pro, b.status from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
     if (!b || b.status !== "active") return no("Tu negocio no está activo.", "Your business is not active.");
-    if (!b.pro) return no("Cupones por monedas es de Pro.", "Coupons for coins is a Pro feature.");
+    if (!b.pro) return no("Cupones por monedas no está en tu plan.", "Coupons for coins is not in your plan.");
     if (!id) {
       const n = (await c.query<{ n: number }>(`select count(*)::int as n from coupons where business_id = $1 and status in ('pending', 'live', 'paused')`, [negocio])).rows[0]!.n;
       if (n >= 5) return no("Tienes 5 cupones activos o por aprobar: termina uno para crear otro.", "You have 5 active or pending coupons: end one to create another.");
@@ -216,7 +219,7 @@ export async function pasoCupon(negocio: string, id: string, paso: PasoCupon, al
     } else if (paso === "reanudar") {
       if (x.status !== "paused") return no("Ese cupón no está pausado.", "That coupon is not paused.");
       if (x.pb === "admin") return no("Lo pausó To’Latino: escríbenos desde Más › Ayuda y Soporte para reanudarlo.", "To’Latino paused it: write to us from More › Help and Support to resume it.");
-      if (!x.pro) return no("Cupones por monedas es de Pro.", "Coupons for coins is a Pro feature.");
+      if (!x.pro) return no("Cupones por monedas no está en tu plan.", "Coupons for coins is not in your plan.");
       await c.query(`update coupons set status = 'live', paused_by = null, paused_reason = null, paused_at = null where id = $1::bigint`, [id]);
     } else if (paso === "terminar") {
       await c.query(`update coupons set status = 'ended', ended_by = 'business', ended_at = now() where id = $1::bigint`, [id]);

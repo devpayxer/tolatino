@@ -2,6 +2,7 @@ import "server-only";
 import { OPERACION_DELICADA } from "./operacion-delicada";
 import { TOTAL_VIGENTE_SQL } from "./total-sql";
 import { RECIBOS_SQL, type FilaRecibo, type ReciboCita } from "./cita-recibo";
+import { ES_UNA_SQL } from "./pro-camino";
 import { NO_ENTREGA_SQL, type NoEntrega } from "./encargo-no-entregado-comun";
 import type { Staff } from "./admin";
 import { db } from "./db";
@@ -30,7 +31,7 @@ export function leerFiltrosTx(sp: Record<string, string | undefined>): FiltrosTx
 export const EST_TX = `case when o.status in ('pending', 'change_proposed') then 'pend'
   when o.status = 'confirmed' and (o.kind <> 'order' or coalesce(o.stage, '') not in ('delivered', 'picked_up')) then 'curso'
   when o.status = 'done' or o.stage in ('delivered', 'picked_up') then 'done' when o.status = 'cancelled' then 'cx' else 'no' end`;
-export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin salir */ cxPuede: boolean; /* 0536 · el negocio marcó el servicio «Gratis» */ gratis: boolean; noEnt: NoEntrega | null /* P-2b · un encargo que salió y no se entregó */; num: string; k: "order" | "table" | "appointment" | "plan" | "rental" | "hold" | "market_order" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets" | "private_event"; svc: string | null; dep: number; biz: string; bname: string; uid: string; suya?: boolean; suyoNeg?: boolean; quien: string; at: string; tz: string; total: number; p: number | null; mode: string | null; st: EstTx; detalle: string | null;
+export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin salir */ cxPuede: boolean; /* 0536 · el negocio marcó el servicio «Gratis» */ gratis: boolean; /* S-89 · se preparó y nadie lo recogió: el cobro se queda */ sinRecoger: boolean; sinRecogerVuelve: boolean; rechazo: { m: string; t: string | null } | null /* C-4a · por qué el negocio no lo aceptó (Comida y Mercados) */; noEnt: NoEntrega | null /* P-2b · un encargo que salió y no se entregó */; num: string; k: "order" | "table" | "appointment" | "plan" | "rental" | "hold" | "market_order" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets" | "private_event"; svc: string | null; dep: number; biz: string; bname: string; uid: string; suya?: boolean; suyoNeg?: boolean; quien: string; at: string; tz: string; total: number; p: number | null; mode: string | null; st: EstTx; detalle: string | null;
   pago: string | null; devuelto: number; comision: number; tarjeta: string | null; pid: string | null; disputa: string | null;
   servicio: number; // BO · cargo de servicio + pedido pequeño del cliente (congelado al pedir; de To'Latino; no es comisión del negocio)
   alc: boolean; alcId: string | null; // 9al-7 · lleva alcohol y el resultado de la última revisión de identificación (nunca la foto ni la fecha de nacimiento)
@@ -46,17 +47,17 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   // 4f: planes, rentas y apartados (lo cobrado con tarjeta en la app y lo retenido, de todos sus cobros).
   cob: number; reten: number;
   // 4m: Doctores (solo si el seguro se aceptó; nunca el servicio, el motivo ni la nota) y Profesionales (el total por escrito y el paso).
-  rub: string | null; proTot: number | null; proPaso: string | null;
+  rub: string | null; proUna: boolean; proTot: number | null; proPaso: string | null;
   // 4p: pedido del mercado (estimado, retenido; lo cobrado y liberado salen de pago/devuelto/cob).
   mEst: number | null; mRet: number | null;
   // 4q–4r: apartado de Tiendas: tallas, envío y plan (pagado / total / estado).
-  tallas: string | null; lay: { st: string; total: number; pagado: number } | null;
+  tallas: string | null; lay: { st: string; total: number; pagado: number; tienda: number /* lo pagado en la tienda */ } | null;
   // P-1 · Apartado: pagado en línea para recoger (o que lo era y pasó a la caja) y su impuesto. Nunca el código.
   apt: { linea: boolean; caja: boolean; imp: number; plan: boolean } | null;
   // 4v: fiesta (día, invitados, versión del acuerdo, quién canceló y si el depósito se quedó).
   fi: { dia: string; g: number | null; v: number | null; perdio: boolean; vis: boolean; cx: boolean; conf: boolean; fin: boolean; caso: boolean } | null;
   // 4y: viaje (forma, día y hora, asientos o cajas, la mitad cobrada, si canceló la salida el negocio y la versión del precio cerrado).
-  vi: { k: string; dia: string; n: number; mitad: number; salida: boolean; precioV: number | null; rastreo: string | null } | null;
+  vi: { k: string; dia: string; n: number; mitad: number; salida: boolean; cx: string | null; ya: boolean /* TR-1 · por qué se canceló; y si ya empezó (se puede cerrar) */; precioV: number | null; rastreo: string | null } | null;
   // 4ne: noche (lista o mesa, la noche, personas, cuántos entraron, cómo cerró y si el depósito se quedó). Nunca el código de la puerta.
   no: { k: string; noche: string; pax: number; inN: number | null; cierre: string | null; perdio: boolean } | null;
   // 4eg: inscripción (rubro, forma, grupo, inicio, plan por escrito, certificado, cómo cerró y si la matrícula se quedó). Nunca datos de un niño.
@@ -122,7 +123,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
     qAcceso<Omit<FilaTx, "cierre"> & { cierre: { por: string; razon: string | null; motivo: string | null; quien: string | null; cuando: string; cobros: CierreTx["cobros"] } | null }>({ equipo: s.id },
       // nosemgrep: tolatino-sql-con-texto-interpolado — donde() solo pone condiciones fijas con $n (la pestaña por mapa fijo); la página es un número
       `select o.number as num, o.kind as k, o.business_id as biz, b.name as bname, u.id::text as uid, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien,
-              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, zona_ciudad(o.city_id) as tz, case when o.details->>'rubro' = 'salud' then 0 else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, o.party_size as p, o.mode, o.alcohol as alc, case when o.alcohol then (select c.result from alcohol_id_checks c where c.operation_id = o.id order by c.id desc limit 1) end as "alcId", ${EST_TX} as st, o.cancelled_by as detalle, case when o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL} then o.cancel_reason end as "noEnt",
+              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, zona_ciudad(o.city_id) as tz, case when o.details->>'rubro' = 'salud' then 0 else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, o.party_size as p, o.mode, o.alcohol as alc, case when o.alcohol then (select c.result from alcohol_id_checks c where c.operation_id = o.id order by c.id desc limit 1) end as "alcId", ${EST_TX} as st, o.cancelled_by as detalle, case when o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL} then o.cancel_reason end as "noEnt", (o.status = 'cancelled' and o.cancel_reason = 'no_recogido') as "sinRecoger", o.mayoreo as "sinRecogerVuelve", case when o.status = 'declined' and o.kind in ('order', 'market_order') then o.details->'cxNeg' end as rechazo,
               py.status as pago, coalesce(py.refunded_cents, 0) as devuelto, coalesce(py.fee_cents, 0) - coalesce(py.service_cents, 0) as comision, case when o.mayoreo then (select x.cargos from mayoreo_cuenta(o.id) x) else coalesce((select sum(p4.service_cents)::int from payments p4 where o.kind = 'market_order' and p4.operation_id = o.id and p4.kind in ('full', 'extra') and p4.status in ('captured', 'partially_refunded', 'refunded')), o.service_fee_cents + o.small_order_fee_cents) end as servicio, case when py.card_last4 is null then null else upper(py.card_brand) || ' ·· ' || py.card_last4 end as tarjeta,
               py.id::text as pid, (select d.status from disputes d where d.payment_id = py.id order by d.id desc limit 1) as disputa,
               case when o.kind = 'market_order' then (select dd.display_name from delivery_drivers dd where dd.id = o.driver_id) end as rep,
@@ -141,7 +142,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA("o")} then null else o.details->'svc'->>'es' end as svc, coalesce(o.deposit_cents, 0) as dep,
               coalesce(o.details->>'gratis' = 'true', false) as gratis, o.details->>'rubro' as rub,
               case when o.details->>'rubro' = 'pro' then ${TOTAL_VIGENTE_SQL} end as "proTot",
-              case when o.details->>'rubro' = 'pro' then o.status_detail end as "proPaso",
+              case when o.details->>'rubro' = 'pro' then o.status_detail end as "proPaso", ${ES_UNA_SQL("o")} as "proUna",
               case when o.mayoreo then mayoreo_debe(o.id) when o.kind = 'market_order' then coalesce((o.details->>'est_cents')::int, o.total_cents) end as "mEst", case when o.kind = 'market_order' then py.held_cents end as "mRet",
               case when o.kind = 'hold' then (select string_agg(distinct l.variant_label, ', ') from operation_lines l where l.operation_id = o.id and l.variant_label is not null) end as tallas,
               case when o.kind = 'party' then jsonb_build_object('dia', to_char(o.scheduled_at at time zone zona_ciudad(o.city_id), 'YYYY-MM-DD'), 'g', (o.details->>'g')::int, 'v', (select max(t.version) from written_totals t where t.operation_id = o.id and t.status = 'accepted'),
@@ -149,7 +150,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
                 'cx', o.status in ('pending', 'change_proposed', 'confirmed'), 'conf', o.status = 'confirmed', 'fin', o.status = 'confirmed' and o.scheduled_at + make_interval(mins => o.duration_min) <= now(), 'caso', exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved')) end as fi,
               case when o.kind = 'trip' then jsonb_build_object('k', o.details->>'k', 'dia', to_char(o.scheduled_at at time zone zona_ciudad(o.city_id), 'YYYY-MM-DD HH24:MI'),
                 'n', case when o.details->>'k' = 'caja' then coalesce((o.details->>'boxes')::int, 1) else coalesce((o.details->>'adults')::int, 1) + coalesce((o.details->>'kids')::int, 0) end,
-                'mitad', coalesce((o.details->>'cobroMitad')::int, 0), 'salida', coalesce(o.cancel_reason = 'salida', false),
+                'mitad', coalesce((o.details->>'cobroMitad')::int, 0), 'salida', coalesce(o.cancel_reason = 'salida', false), 'cx', o.cancel_reason, 'ya', o.scheduled_at <= now(),
                 'precioV', (select max(t.version) from written_totals t where t.operation_id = o.id and t.status = 'accepted'), 'rastreo', o.details->'tracking'->>'code') end as vi,
               case when o.kind = 'night' then jsonb_build_object('k', o.details->>'k', 'noche', o.night_date::text, 'pax', coalesce(o.party_size, 1), 'inN', (o.details->>'in_n')::int,
                 'cierre', o.status_detail, 'perdio', ${QUEDO}) end as no,
@@ -163,10 +164,11 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
                 'v', (select max(q.version) from private_event_quotes q join private_event_acceptances a on a.quote_id = q.id where q.operation_id = o.id), 'n', (select count(*)::int from private_event_quotes q where q.operation_id = o.id),
                 'cierre', coalesce(o.cancel_reason, o.status_detail), 'perdio', ${QUEDO}, 'det', o.status_detail) end as ep,
               case when o.kind = 'hold' then jsonb_build_object('linea', (o.details->>'como' in ('pagado', 'encargo') and o.pay_mode = 'app') is true, 'caja', (o.details->>'como' = 'pagado' and o.pay_mode = 'local') is true, 'imp', coalesce(o.tax_cents, 0), 'plan', exists (select 1 from layaway_plans lp where lp.operation_id = o.id)) end as apt,
-              (select jsonb_build_object('st', lp.status, 'total', lp.total_cents, 'pagado', (select coalesce(sum(lpp.amount_cents), 0) from layaway_payments lpp where lpp.plan_id = lp.id and lpp.status in ('paid', 'waived'))) from layaway_plans lp where lp.operation_id = o.id) as lay,
+              (select jsonb_build_object('st', lp.status, 'total', lp.total_cents, 'pagado', (select coalesce(sum(lpp.amount_cents), 0) from layaway_payments lpp where lpp.plan_id = lp.id and lpp.status in ('paid', 'waived')), 'tienda', (select coalesce(sum(lpp.amount_cents), 0) from layaway_payments lpp where lpp.plan_id = lp.id and lpp.status = 'waived')) from layaway_plans lp where lp.operation_id = o.id) as lay,
               case when o.kind = 'appointment' and o.status = 'done' and coalesce(o.details->>'rubro', '') in ('', 'auto', 'hogar') and cita_en_persona(o.id) > 0 then jsonb_build_object('falta', cita_en_persona(o.id), 'como', o.local_paid) end as "enPersona",
               o.mayoreo and o.status = 'confirmed' or coalesce(o.kind in ('order', 'market_order') and not o.mayoreo and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready') and (o.kind <> 'market_order' or coalesce(o.status_detail, 'preparando') in ('preparando', 'pesado', 'listo'))
-                and not exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null), false) as "cxPuede",
+                and not exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null)
+                or (o.kind = 'hold' and o.status = 'confirmed' and o.stage is distinct from 'on_the_way' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)), false) as "cxPuede",
               coalesce(o.status = 'cancelled' and o.cancel_reason = 'no_llego', false) as "noLlego",
               case when o.kind = 'appointment' then (select to_char(o.scheduled_at at time zone ci.timezone, 'YYYY-MM-DD"T"HH24:MI') from cities ci where ci.id = o.city_id) end as para,
               case when o.kind in ('appointment', 'visit') and o.status = 'cancelled' then jsonb_build_object('por', o.cancelled_by, 'razon', o.cancel_reason, 'motivo', o.details->>'motivoNeg',

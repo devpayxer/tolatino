@@ -5,16 +5,17 @@
    Local Services (por categoría y zona, con los que faltan a la vista). Diseño: los bloques del Panel (PanelBloques), como Catálogo › Alcohol. */
 import { fechaCasa } from "@/lib/zona";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import type { ClasePermiso, PermisosAdmin, ReglaPermiso } from "@/lib/admin-permisos";
+import type { ClasePermiso, GrupoPermiso, PermisosAdmin, ReglaPermiso } from "@/lib/admin-permisos";
 import { ESTADOS, estadoDeKind, estadoNombre } from "@/lib/estados";
 import type { ResAdm } from "./acciones-colas";
-import { reglaAgregar, reglaEstado, tipoNoVence } from "./acciones-permisos";
+import { grupoEstado, reglaAgregar, reglaEstado, tipoNoVence } from "./acciones-permisos";
 import type { Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
 
 export function CatalogoPermisos({ d, desk, setConf, setToast, historial }: { d: PermisosAdmin; desk: boolean; setConf: (c: Confirmar) => void; setToast: (t: string) => void; historial: ReactNode }) {
-  const { E2 } = useE2(), en = E2("", "x") === "x", bi = (x: { es: string; en: string }) => (en ? x.en || x.es : x.es), est = (k: string) => bi(estadoNombre(k));
+  const router = useRouter(), { E2 } = useE2(), en = E2("", "x") === "x", bi = (x: { es: string; en: string }) => (en ? x.en || x.es : x.es), est = (k: string) => bi(estadoNombre(k));
   const [nueva, setNueva] = useState<{ clase: string; scope: string; kind: string; q: string } | null>(null);
   const dia = (iso: string) => fechaCasa(iso, !en, { day: "numeric", month: "short", year: "numeric" });
   const cond = !d.encender ? () => setToast(E2("Solo un Admin cambia las reglas de permisos.", "Only an Admin changes permit rules.")) : null;
@@ -41,6 +42,14 @@ export function CatalogoPermisos({ d, desk, setConf, setToast, historial }: { d:
     ...(c.licor ? { tag: r.on ? E2("ENCENDIDA", "ON") : E2("APAGADA", "OFF"), tone: r.on ? "signal" : "danger" } : { tgOn: r.on, onTg: cond ?? (() => setConf(r.on
       ? { titulo: E2(`¿Apagar la regla de ${estadoNombre(r.scope).es}?`, `Turn off the ${estadoNombre(r.scope).en} rule?`), sub: E2("Quien solo tiene esta licencia deja de ofrecer en ese estado lo que pide el permiso, desde este momento. La federal no la sustituye.", "Anyone with only this license stops offering what needs the permit in that state, right away. The federal one does not replace it."), cta: E2("Apagar", "Turn off"), peligro: true, nota: "interna", hacer: (m) => reglaEstado(c.clase, r.scope, r.kind, false, m) }
       : { titulo: E2(`¿Por qué se enciende la regla de ${estadoNombre(r.scope).es}?`, `Why turn on the ${estadoNombre(r.scope).en} rule?`), cta: E2("Encender", "Turn on"), nota: "interna", hacer: (m) => reglaEstado(c.clase, r.scope, r.kind, true, m) })) }) });
+  // GN · Todos los sugeridos de una categoría que piden este permiso, de una vez. Encendido = no queda ninguno apagado.
+  const nSug = (n: number) => `${n} ${n === 1 ? E2("sugerido", "suggestion") : E2("sugeridos", "suggestions")}`;
+  const grupo = (c: ClasePermiso, g: GrupoPermiso): Fila => { const todos = !g.off, regla = c.reglas.some((r) => r.on), n = todos ? g.on : g.off; return { key: `${c.clase}:${g.cat}`, icon: "grid", t: bi(g.t), s: `${g.on} ${E2("encendidos", "on")} · ${g.off} ${E2("apagados", "off")}`, chev: false,
+    ...(!g.abierta ? { m: E2("SU CATEGORÍA ESTÁ APAGADA", "ITS CATEGORY IS OFF") } : !regla ? { m: E2("SIN REGLA EN NINGÚN ESTADO", "NO RULE IN ANY STATE") } : {}),
+    tgOn: todos, onTg: cond ?? (!todos && !g.abierta ? () => setToast(E2("Primero enciende la experiencia por subcategoría de esa categoría.", "First turn on that category’s experience by subcategory.")) : !todos && !regla ? () => setToast(E2("Ese permiso no tiene regla en ningún estado: nadie lo podría cumplir.", "That permit has no rule in any state: no one could meet it."))
+      : () => setConf(todos
+        ? { titulo: E2(`¿Apagar ${nSug(n)} de ${g.t.es}?`, `Turn off ${nSug(n)} in ${bi(g.t)}?`), sub: E2("Dejan de sugerirse. Lo que los negocios ya crearon se queda.", "They stop being suggested. What businesses already created stays."), cta: E2("Apagar", "Turn off"), peligro: true, nota: "interna", hacer: (m) => grupoEstado(c.clase, g.cat, false, n, m) }
+        : { titulo: E2(`¿Encender ${nSug(n)} de ${g.t.es}?`, `Turn on ${nSug(n)} in ${bi(g.t)}?`), sub: E2("Solo los ofrece quien tenga este permiso verificado y vigente. Lo que revisa un abogado no se enciende aquí.", "Only those with this permit verified and current can offer them. What is under legal review isn’t turned on here."), cta: E2("Encender", "Turn on"), nota: "interna", hacer: (m) => grupoEstado(c.clase, g.cat, true, n, m) })) }; };
   const bloques = (c: ClasePermiso): Bloque[] => {
     const on = c.reglas.filter((r) => r.on), fed = on.some((r) => r.scope === "US"), propios = new Set(c.reglas.map((r) => r.scope)), con = [...new Set(on.map((r) => r.scope))].filter((x) => x !== "US");
     const sin = d.estados.filter((e) => (propios.has(e.st) ? !con.includes(e.st) : !fed)), total = Object.keys(ESTADOS).length;
@@ -49,7 +58,9 @@ export function CatalogoPermisos({ d, desk, setConf, setToast, historial }: { d:
       { type: "kv", cols: desk ? 4 : 2, items: [{ k: E2("SUGERIDOS QUE LO PIDEN", "SUGGESTIONS NEEDING IT"), v: `${c.sugeridos}${c.sugeridos ? E2(` · ${c.encendidos} encendidos`, ` · ${c.encendidos} on`) : ""}` }, { k: E2("SUBCATEGORÍAS ENTERAS", "WHOLE SUBCATEGORIES"), v: `${c.subs}${c.espera ? E2(` · ${c.espera} al encender su categoría`, ` · ${c.espera} when their category is on`) : ""}` }, { k: E2("LO OFRECEN", "OFFERED BY"), v: nNeg(c.negocios) },
         { k: E2("ESTADOS CON REGLA", "STATES WITH A RULE"), v: fed ? E2("Todos (federal)", "All (federal)") : `${con.length} ${E2("de", "of")} ${total}` }] },
       ...(c.reglas.length ? [{ type: "rows", cols: desk && c.reglas.length > 1 ? "repeat(2,minmax(0,1fr))" : undefined, items: c.reglas.map((r) => fila(c, r)) } as Bloque] : []),
+      ...(!c.licor && c.grupos.length ? [{ type: "rows", k: E2("SUGERIDOS QUE LO PIDEN, POR CATEGORÍA", "SUGGESTIONS NEEDING IT, BY CATEGORY"), cols: desk && c.grupos.length > 1 ? "repeat(2,minmax(0,1fr))" : undefined, items: c.grupos.map((g) => grupo(c, g)) } as Bloque] : []),
       ...(sin.length ? [{ type: "note", tone: "warn", icon: "lock", t: E2(`Sin regla donde ya hay ciudades: ${sin.map((e) => `${estadoNombre(e.st).es} (${e.ciudades})`).join(", ")}. Allí nadie puede ofrecer lo que pide este permiso.`, `No rule where there are cities already: ${sin.map((e) => `${estadoNombre(e.st).en} (${e.ciudades})`).join(", ")}. No one can offer what needs this permit there.`) } as Bloque] : []),
+      ...(c.casas ? [{ type: "note", tone: "info", icon: "info", t: E2(`También lo necesitan ${c.casas} ${c.casas === 1 ? "negocio de Comida que dijo" : "negocios de Comida que dijeron"} «Cocino en mi casa», para todo lo que venden. Si ninguna especialidad de Comida lo pide, a ellos tampoco se les pide.`, `${c.casas} Food ${c.casas === 1 ? "business" : "businesses"} that said “I cook at home” also ${c.casas === 1 ? "needs" : "need"} it, for everything they sell. If no Food specialty asks for it, they are not asked either.`) } as Bloque] : []),
       c.licor ? { type: "note", tone: "info", icon: "info", t: E2("El licor se cambia en la pestaña Alcohol, con otra persona del equipo.", "Liquor is changed in the Alcohol tab, with another team member.") }
         : { type: "acts", items: [{ l: E2("Agregar regla", "Add rule"), v: "secondary", icon: "plus", onClick: cond ?? (() => setNueva({ clase: c.clase, scope: d.estados[0]?.st ?? "US", kind: "", q: "" })) }] },
     ];
@@ -65,6 +76,7 @@ export function CatalogoPermisos({ d, desk, setConf, setToast, historial }: { d:
   return (
     <>
       <PanelBloques bloques={[{ type: "note", tone: "ink", icon: "law", t: E2("Un servicio que pide permiso solo sale del negocio que lo tiene verificado y vigente en su estado. Sin regla para un estado, allí no se puede comprobar y queda apagado: no se adivina.", "A service that needs a permit only shows for a business that has it verified and current in its state. Without a rule for a state, it can’t be checked there and stays off: we don’t guess.") },
+        ...(d.cambios.length ? [{ type: "group", k: E2("CAMBIARON DE TIPO · POR REVISAR", "CHANGED TYPE · TO REVIEW") }, { type: "rows", items: d.cambios.map((x): Fila => ({ key: x.id, icon: "truck", t: `${x.negocio} · ${bi(x.servicio)}`, s: E2(`Antes pedía ${x.faltan.map((y) => y.es).join(" · ")}. Sigue sin mostrarse hasta que lo revises o tenga ese permiso.`, `It used to need ${x.faltan.map((y) => y.en).join(" · ")}. It stays hidden until you review it or it has that permit.`), onClick: () => router.push(`/admin/negocios/${x.biz}?tab=vende`) })) }] as Bloque[] : []),
         ...d.clases.flatMap(bloques), ...conFecha, { type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
       {historial}
     </>);

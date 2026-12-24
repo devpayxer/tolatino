@@ -45,7 +45,7 @@ const DIA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     await d.goto(`${B}/n/parroquia-santa-maria`); await d.waitForLoadState('networkidle'); await d.screenshot({ path: OUT + 'f4id-iglesia-d.png', fullPage: true });
     // Funeraria: «Pedir información» = contacto, sin presión.
     await m.goto(`${B}/n/funeraria-la-paz`); await m.waitForLoadState('networkidle');
-    ok(await ve(m.getByText('¿ME DAN EL PRECIO ANTES?')) && await ve(m.getByText('Sí, el total por escrito')), 'Funeraria: «¿ME DAN EL PRECIO ANTES?»');
+    ok(await ve(m.getByText('¿ME DAN EL PRECIO ANTES?')) && await ve(m.getByText('Sí, precio claro')), 'Funeraria: «¿ME DAN EL PRECIO ANTES?»');
     await clic(m.locator('[data-screen-label="Ficha · barra de iglesia"]').getByRole('button', { name: 'Pedir información' }));
     ok(await ve(m.getByText('SIN PRESIÓN')) && await ve(m.getByText(/La familia decide con calma/)), 'Funeraria: «Pedir información» abre el contacto con «Sin presión»');
     ok(await ve(m.getByRole('button', { name: 'Llamar' }).last()) && await ve(m.getByRole('button', { name: 'Escribir' })), 'Funeraria: llamar o escribir (nada se cobra ni se agenda)');
@@ -81,7 +81,7 @@ const DIA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     await m.goto(`${B}/n/realty-bilingue-hzl?tab=svc`); await m.waitForLoadState('networkidle');
     ok(await ve(m.getByText(/CUOTA ESTIMADA \$[\d,]+ AL MES/).first()), 'Venta: la fila dice «CUOTA ESTIMADA … AL MES»');
     await clic(m.getByRole('button', { name: 'Pedir visita' }).first());
-    ok(await ve(m.getByText(/^Cuota estimada \$[\d,]+ al mes con \d+ % de enganche$/)), 'Venta: la hoja dice «Cuota estimada $X al mes con N % de enganche»');
+    ok(await ve(m.getByText('CUOTA ESTIMADA AL MES', { exact: true })) && await ve(m.getByText(/^\$[\d,]+ estimada$/)) && await ve(m.getByText(/Es un cálculo, no una oferta de préstamo/)), 'Venta: la hoja dice la cuota «estimada», de dónde sale y que no es una oferta');
     await m.screenshot({ path: OUT + 'f4id-venta-hoja-m.png' });
 
     // ── Dealer: en la puerta = otd_cents; pago con APR, meses y enganche; la línea del salvage. ──
@@ -121,7 +121,7 @@ const DIA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     ok(!(await m.content()).includes('AQUÍ NO SE PIDE CITA POR LA APP'), 'Free: no promete que nunca se pedirá por la app');
     await m.screenshot({ path: OUT + 'f4id-inm-free-m.png', fullPage: true });
     await m.goto(`${B}/n/lote-la-81`); await m.waitForLoadState('networkidle');
-    ok(!!(await vis(m.getByRole('button', { name: 'Prueba de manejo' }))) && await ve(m.getByText(/EN LA PUERTA \$/)), 'Autos Free: el total en la puerta y «Prueba de manejo» (4ie)');
+    ok(!!(await vis(m.getByRole('button', { name: 'Prueba de manejo' }))) && await ve(m.getByText(/EN LA PUERTA(, SIN PLACAS)? \$/)), 'Autos Free: el total en la puerta y «Prueba de manejo» (4ie)');
     await m.screenshot({ path: OUT + 'f4id-autos-free-m.png', fullPage: true });
 
     // ── Las tres categorías con su cifra (de filter_values). ──

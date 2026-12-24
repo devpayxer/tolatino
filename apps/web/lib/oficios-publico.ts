@@ -12,6 +12,7 @@ import { TARIFA_FABRICA } from "./oficios-texto";
 import { EMER, EMER_AUTO } from "./solicitudes";
 import { valor } from "./config";
 import { topesDe, type ReglaDeposito, type Topes } from "./total-servicio";
+import { leerEntero } from "./dinero-comun";
 
 /* La ficha de un taller (Auto) o un servicio del hogar (Hogar) para el cliente (Fase 4 · 4b). Diseño: neg-auto-book.js
    (TLAutoBook: svcs, sheetVals, compat, depOf, Mi vehículo) y neg-hogar-book.js (TLHogarBook: Mi casa, zona, inquilino).
@@ -131,8 +132,8 @@ const reglasDeposito = async (c: Lee, negocio: string) => (await c.query(`select
 export async function topesDeposito(c: Lee, negocio: string, casa: string | null): Promise<Topes> {
   const R = await reglasDeposito(c, negocio);
   if (!R.length) return [];
-  const e = (await c.query(`select ci.state as neg, (select ${ESTADO_DIR} from user_homes h join user_addresses a on a.id = h.address_id where h.id = $2::uuid) as casa
-     from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio, casa])).rows[0] as { neg: string | null; casa: string | null } | undefined;
+  const e = (await c.query(`select estado_negocio(b.id) as neg, (select ${ESTADO_DIR} from user_homes h join user_addresses a on a.id = h.address_id where h.id = $2::uuid) as casa
+     from businesses b where b.id = $1`, [negocio, casa])).rows[0] as { neg: string | null; casa: string | null } | undefined;
   return topesDe(R, e?.neg, casa ? { estado: e?.casa } : null);
 }
 
@@ -155,7 +156,7 @@ type Res = { ok: true; id: string } | { ok: false; msg: Bi };
 /* ── Mi casa (sobre una de Mis direcciones; la zona del negocio se mide en el servidor) ── */
 export async function misCasas(userId: string, negocio: string | null): Promise<Casa[]> {
   const [r, R] = await Promise.all([db().query<Casa & { eNeg: string | null; eCasa: string | null }>(
-    `select ci.state as "eNeg", ${ESTADO_DIR} as "eCasa", h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, a.label, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge",
+    `select estado_negocio(b.id) as "eNeg", ${ESTADO_DIR} as "eCasa", h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, a.label, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge",
             h.water_heater as wh, h.wh_age as "whAge", h.access_note as access, h.is_default as def,
             case when b.geo_publico is not null and a.geo is not null then round((ST_Distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float end as millas,
             coalesce(b.id is null or a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
@@ -175,7 +176,9 @@ export async function guardarCasa(userId: string, p: CasaIn): Promise<Res> {
   if (!kind) return { ok: false, msg: { es: "Elige el tipo de casa.", en: "Pick the home type." } };
   if (!tenure) return { ok: false, msg: { es: "Di si eres dueño o inquilino.", en: "Say whether you own or rent." } };
   const beds = p?.beds == null ? null : Math.max(0, Math.min(5, Math.round(Number(p.beds)))), baths = p?.baths == null ? null : [1, 1.5, 2, 3].includes(Number(p.baths)) ? Number(p.baths) : null;
-  const sqft = p?.sqft ? Math.max(100, Math.min(20000, Math.round(Number(p.sqft)))) : null, access = String(p?.access ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || null;
+  const pies = p?.sqft == null || (p.sqft as unknown) === "" ? null : leerEntero(p.sqft, { min: 100, max: 20000 });
+  if (pies && !pies.ok) return { ok: false, msg: { es: `Pies²: ${pies.msg.es}`, en: `Sq ft: ${pies.msg.en}` } };
+  const sqft = pies?.v ?? null, access = String(p?.access ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || null;
   const AGE = ["5", "10", "20", "mas", "ns"] as const;
   return tx(async (c) => {
     await candado(c, userId);

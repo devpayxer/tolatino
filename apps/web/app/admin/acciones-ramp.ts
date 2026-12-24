@@ -34,6 +34,12 @@ export async function rampRevisar(id: string, aprobar: boolean, rechazo: string 
   const n = notaDe(nota);
   if (!n) return no(E2("Escribe tu nota (de 3 a 300 letras): queda en la auditoría.", "Write your note (3 to 300 characters): it stays in the audit log."));
   if (await rampEsSuya(s.id, String(id))) return no(E2("Esta constancia es de un negocio tuyo o tuya: la revisa otra persona del equipo.", "This certificate belongs to a business of yours or to you: another team member reviews it."));
+  if (aprobar !== true && rechazo === "menores") {
+    const h = await (await import("@/lib/retencion-papel")).retenerDesdeCola(s, "constancia", String(id ?? ""), n);
+    if (!h.ok) return no(es ? h.msg.es : h.msg.en);
+    listo();
+    return { ok: true, mensaje: E2("Quitado y conservado aparte. Lo decide un Admin.", "Removed and kept separately. An Admin decides.") };
+  }
   const ok = aprobar === true, motivo = !ok && typeof rechazo === "string" && Object.hasOwn(RECHAZOS_RAMP, rechazo) ? rechazo : null;
   if (!ok && !motivo) return no(E2("Elige el motivo del rechazo.", "Choose the reason for the rejection."));
   const r = await revisarRamp(s.id, String(id), ok, motivo, (c, x) => auditar(c, { actor: s.id, action: ok ? "repartidor.ramp.aprobar" : "repartidor.ramp.rechazar", targetKind: "alcohol_ramp", targetId: x.id,

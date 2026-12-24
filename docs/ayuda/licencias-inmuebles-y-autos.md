@@ -8,8 +8,8 @@ panel._
 Muestras tus licencias para que la gente sepa que puedes hacer lo que ofreces. To'Latino la revisa en el **registro oficial** antes
 de poner el **sello**; sin licencia verificada no hay sello. Las de este grupo:
 - **Iglesias:** Funeraria con licencia de PA · Representante acreditado (DOJ) · Organización sin fines de lucro 501(c)(3).
-- **Bienes Raíces:** Corredor o vendedor de bienes raíces de PA · Prestamista con licencia (NMLS) · Avaluador certificado de PA · Inspector
-  de vivienda (asociación nacional).
+- **Bienes Raíces:** Corredor o vendedor de bienes raíces de PA · Prestamista con licencia (NMLS) · Avaluador certificado de PA · Agente de
+  título de PA · Inspector de vivienda (asociación nacional).
 - **Venta de Autos:** Dealer con licencia de PA · Vendedor de vehículos con licencia de PA · Venta a plazos de vehículos (PA) · Prestamista
   con licencia (NMLS).
 
@@ -22,6 +22,13 @@ de poner el **sello**; sin licencia verificada no hay sello. Las de este grupo:
    registro público»). Se vuelve a revisar **cada 3 meses**.
 
 ## Qué pasa en cada caso
+- **Lo que no se ofrece sin licencia (Bienes Raíces):** agente o corredor y administración de casas de otros, con la licencia de tu estado; hipotecas, con el
+  número NMLS; avalúo, y título y cierre, con la de tu estado. Sin esa licencia verificada, lo que publiques de eso no sale. Si tu estado todavía no está
+  cargado, tampoco: To'Latino no aplica la regla de otro estado.
+  Un agente o administrador tampoco puede publicar propiedades hasta tener su licencia verificada: la pantalla lo dice al guardar.
+- **Si vendes o rentas lo tuyo:** no te pedimos licencia.
+- **Todavía no se ofrece:** derechos del inquilino, desalojo, renta con opción a compra, compra de casas en efectivo y ejecución hipotecaria esperan la
+  revisión de un abogado. Ninguna licencia los abre.
 - **Se acerca su fecha:** te avisamos 30, 7 y 1 día antes de que venza. En Tus licencias toca «Ya la renové» desde 60 días antes. En la de dealer,
   escribe también el **número de trámite** que te dio el estado: es lo que da los 10 días de abajo.
 - **El día después de su fecha:** el sello se quita solo, en la hora de tu ciudad, sin esperar a nadie.
@@ -61,8 +68,8 @@ La licencia en revisión cae en Super Admin › Colas › Licencias.
 You show your licenses so people know you can do what you offer. To'Latino checks it in the **official registry** before putting the **seal**;
 without a verified license there is no seal. The ones in this group:
 - **Churches:** Funeral home licensed in PA · Accredited representative (DOJ) · Nonprofit organization 501(c)(3).
-- **Real Estate:** PA real estate broker or salesperson · Licensed lender (NMLS) · PA certified appraiser · Home inspector (national
-  association).
+- **Real Estate:** PA real estate broker or salesperson · Licensed lender (NMLS) · PA certified appraiser · PA title agent ·
+  Home inspector (national association).
 - **Car Sales:** PA licensed dealer · PA licensed vehicle salesperson · Vehicle installment sales (PA) · Licensed lender (NMLS).
 
 ### How to use it
@@ -74,6 +81,12 @@ without a verified license there is no seal. The ones in this group:
    public registry»). It is checked again **every 3 months**.
 
 ### What happens in each case
+- **What cannot be offered without a license (Real Estate):** agent or broker and managing other people's homes, with your state's license; mortgages, with
+  the NMLS number; appraisals, and title and closing, with your state's. Without that verified license, what you publish of it does not show. If your state is
+  not loaded yet, it does not either: To'Latino does not apply another state's rule.
+  An agent or manager cannot publish properties either until their license is verified: the screen says so when saving.
+- **If you sell or rent your own place:** we do not ask for a license.
+- **Not offered yet:** tenant rights, eviction, rent-to-own, cash home buying and foreclosure are waiting for an attorney's review. No license opens them.
 - **Its date is close:** we let you know 30, 7 and 1 day before it expires. In Your licenses, tap «I renewed it» from 60 days before. For the dealer
   license, also enter the **application number** the state gave you: that is what gives you the 10 days below.
 - **The day after its date:** the seal is removed by itself, on your city's time, without waiting for anyone.

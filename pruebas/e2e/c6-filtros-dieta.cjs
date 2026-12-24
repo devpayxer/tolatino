@@ -49,6 +49,7 @@ const B = ENT.B, BIZ = 'sabor-dominicano', CAP = path.join(ENT.S, 'cap', 'c6f-')
       const filas = () => q.locator('[data-screen-label="APP-BUSCAR · pestaña platos y servicios"]').innerText();
       const a = await filas(); await chip.getByRole('button').click(); await q.waitForURL(/id=halal/, { timeout: 15000 }); await q.waitForTimeout(500);
       const d = await filas(); ok(/Tostones/i.test(d) && d.length <= a.length && !/Pica pollo/i.test(d), `${n}: «Halal» deja solo el plato que lo declara`, d.slice(0, 300));
+      { const nums = [...d.matchAll(/^(?:Todos|All|Comida|Food) (\d+)$/gm)].map((x) => +x[1]), pla = (d.match(/Tostones/gi) || []).length; ok(nums.length >= 1 && nums[0] < +(a.match(/^(?:Todos|All) (\d+)$/m)?.[1] ?? 0) && nums.every((x) => x === nums[0]), `${n}: los números cuentan lo filtrado (${nums} de ${a.match(/^(?:Todos|All) (\d+)$/m)?.[1]}; ${pla})`, d.slice(0, 200)); }
       await q.screenshot({ path: `${CAP}${n}-2-buscar.png` });
       ok(!(await q.locator('[data-dieta=sin-soya]').count()), `${n}: no se ofrece lo que ningún plato declara`);
       ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n}: nada se sale de lado`);

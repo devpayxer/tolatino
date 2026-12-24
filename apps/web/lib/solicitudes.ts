@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { LOGO_NEG } from "./foto-se-ve";
 import { cfgSql, valor, valores } from "./config";
 import { puedeEmpezarNuevo, sinParte, textoParte } from "./partes-vivas";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -453,7 +454,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   const abierta = ["sent", "answered", "expired", "nobody"].includes(s.st);
   const D = (await db().query<Destino & { bid: string; k: string; svc: Bi }>(
     `with lg as (${lugarGuardado("$2")})
-     select jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', b.logo_url,
+     select jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', ${LOGO_NEG("b")},
               'quien', (select display_name from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active' limit 1)) as negocio,
             t.item_id::text as item, t.status as st, t.reply, to_char(t.answered_at at time zone 'America/New_York', 'FMHH12:MI AM') as at, i.svc_kind as k, i.name as svc,
             t.status in ('sent', 'rng', 'see', 'ten', 'con', 'expired') and negocio_se_fue(b.id) as fue,
@@ -1343,7 +1344,7 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
                          where b.id = $2 and b.status = 'active' and ts.h24 and coalesce(st.plan, 'free') = 'pro') as puede
            from service_requests r where r.id = $1::bigint`, [t.rid, negocio])).rows[0]!;
       if (x.acc) return no("Ya la tomó otro negocio.", "Another business already took it.");
-      if (!x.puede) return no("Para tomar urgencias necesitas el plan Pro con 24/7 encendido.", "To take emergencies you need the Pro plan with 24/7 on.");
+      if (!x.puede) return no("Para tomar urgencias, tu plan tiene que incluirlas y el 24/7 estar encendido.", "To take emergencies, your plan has to include them and 24/7 has to be on.");
       if (x.abierta && !x.vivo) return no("Esta urgencia ya no está disponible para tu negocio.", "This emergency is no longer available to your business.");
       const m = await valor("sol_em_min");
       return no(`Pasaron los ${m} minutos: la emergencia se cerró.`, `The ${m} minutes passed: the emergency closed.`);

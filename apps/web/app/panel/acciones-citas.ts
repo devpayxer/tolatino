@@ -8,7 +8,10 @@ import { citaPagoLocal, type Cierre } from "@/lib/cita-cierre";
 import { cancelarCitaNegocio, horasNegocio, pasarCita, proponerHora, retirarHora, salidasNegocio, type HorasNegocio, type SalidasNegocio } from "@/lib/citas-negocio";
 import type { DevCuenta } from "@/lib/devolucion-cancelar";
 import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
+import { proximaPoner } from "@/lib/salud-proxima";
+import { sesionPoner } from "@/lib/salud-sesiones";
 import type { Res } from "./acciones";
+import { enteroDe, leerEntero, primerMal } from "@/lib/dinero-comun";
 
 /* Citas desde el panel (Hoy, Clientes y el detalle): Confirmar / Otra hora / No puedo; Llegó / No llegó / Terminada;
    aceptar o no el cambio que pide el cliente. Pide «Hoy y pedidos» (ord). Todo queda en la auditoría. */
@@ -34,7 +37,8 @@ export async function citaResponder(id: string, numero: string, paso: PasoCita, 
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
   // 21 dic (Auto D-3, cambio 5) · «Recibí el carro» trae el millaje de entrada (opcional): solo entero; el servidor lo valida y lo anota sin decir nada del vehículo.
-  const mi = paso === "recibido" && millas != null && String(millas).trim() !== "" ? Number(String(millas).replace(/[,\s]/g, "")) : null;
+  const mi = paso === "recibido" && millas != null && String(millas).trim() !== "" ? enteroDe(millas) : null, malM = paso === "recibido" ? primerMal([millas, leerEntero]) : null;
+  if (malM) return no(malM.es, malM.en);
   // 22 dic (Citas · dinero, D4 y D5) · Al cerrar: cómo le pagaron y, en Belleza con precio «desde», el precio final. Lo valida lib/cita-cierre.ts.
   const cierra = paso === "entregado" || paso === "terminada", fin = cierra && cierre && typeof cierre === "object" ? cierre : null;
   if (fin?.pago != null && !esComoPago(fin.pago)) return no("Elige cómo te pagó.", "Choose how they paid.");
@@ -42,6 +46,8 @@ export async function citaResponder(id: string, numero: string, paso: PasoCita, 
   const r = await citaPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, async (c) => {
     // La auditoría dice lo que quedó escrito, no lo que mandó la pantalla (un precio que no aplica o un pago sin nada por pagar no se guardan).
     const q = cierra ? (await c.query<{ total: number; como: ComoPago | null }>(`select total_cents as total, local_paid as como from operations where business_id = $1 and number = $2 and kind = 'appointment'`, [a.negocio.id, String(numero)])).rows[0] : null;
+    // DO-3 · Doctores: la auditoría no se borra nunca y un «No llegó» sí (6 meses): aquí queda «Cerrada», llegara o no.
+    if (a.negocio.category_id === "NEG-SALUD" && (paso === "nollego" || paso === "terminada")) return auditar(c, a, "cita.cerrada", { cita: numero, estado: "Cerrada" });
     await auditar(c, a, `cita.${paso === "noseguro" ? "por_decidir" : paso}`, // sin decir que es por su seguro
       { cita: numero, estado: PASO_L[paso], ...(q ? { ...(a.negocio.category_id === "NEG-SALUD" ? {} : { total_cents: q.total }), ...(q.como ? { pago: comoPagoL(true)[q.como] } : {}) } : {}) });
   }, mi, ci);
@@ -56,6 +62,20 @@ export async function citaPagoMarcar(id: string, numero: string, como: ComoPago)
   const r = await citaPagoLocal(a.negocio.id, String(numero ?? ""), como, a.yo.id, (c) => auditar(c, a, "cita.pago_en_persona", { cita: numero, pago: comoPagoL(true)[como] }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
+}
+/* DO-3 · Doctores: cuándo volver (lib/salud-proxima.ts). null lo quita. La auditoría no dice cuándo. */
+export async function citaVolver(id: string, numero: string, cuando: string | null): Promise<Res> {
+  const a = await entrar(id);
+  if (!a || a.negocio.category_id !== "NEG-SALUD") return SIN_ACCESO;
+  const r = await proximaPoner(a.negocio.id, String(numero ?? ""), cuando === null ? null : String(cuando), (c) => auditar(c, a, "cita.volver", { cita: numero }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+/* DO-7 · Doctores: qué sesión del paquete es, si alguna se hizo sin la app. La auditoría dice la cita, no cuántas van. */
+export async function citaSesion(id: string, numero: string, n: number): Promise<Res> {
+  const a = await entrar(id);
+  if (!a || a.negocio.category_id !== "NEG-SALUD") return SIN_ACCESO;
+  const r = await sesionPoner(a.negocio.id, String(numero ?? ""), Number(n), (c) => auditar(c, a, "cita.sesion", { cita: numero }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 /* 21 dic (Auto D-3, cambio 24c) · «Listo aprox.»: día y hora (en la zona del negocio) en que calcula entregar el carro; null la quita. Avisa al cliente cuando cambia (con tope). */
 export async function citaListoAprox(id: string, numero: string, cuando: { ymd: string; m: number } | null): Promise<Res> {

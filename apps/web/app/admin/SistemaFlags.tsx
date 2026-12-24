@@ -11,6 +11,7 @@ import { flagGuardar } from "./acciones-sistema";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { PestanasSistema } from "./sistema/Pestanas";
 import { cuandoL, par, selectorIdioma, type L } from "./TextosComun";
+import { enteroDe, leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
 /* 9w-p1 · El grupo «Repartidor independiente, Envíos y Mandao»: los interruptores reparto.* con su nombre en ES/EN (el `note` de la base es de una sola lengua). Cada uno se
    enciende por ciudad (por eso se abren con el editor); todos nacen apagados. */
@@ -34,6 +35,10 @@ const ALCOHOL = (E2: (a: string, b: string) => string): Record<string, { t: stri
 /* P-1 · Los interruptores de Tiendas con su nombre en ES/EN. */
 const TIENDAS = (E2: (a: string, b: string) => string): Record<string, { t: string; n: string }> => ({
   "tiendas.pago_recoger": { t: E2("Pagar en línea lo que se recoge", "Pay online for pickup"), n: E2("Las tiendas pueden cobrar con tarjeta los apartados que se recogen; se cobra al entregar.", "Stores can charge pickup holds by card; charged at handover.") },
+});
+/* Ig-7 · El aviso de velorio, con su nombre y qué pasa al apagarlo. */
+const IGLESIAS = (E2: (a: string, b: string) => string): Record<string, { t: string; n: string }> => ({
+  "iglesias_velorio": { t: E2("Avisos de velorio", "Funeral notices"), n: E2("Funerarias con licencia e iglesias verificadas. Apagado, ninguno se publica ni se ve; quitar, cerrar y borrar siguen.", "Licensed funeral homes and verified churches. Off, none is posted or shown; removing, closing and deleting keep working.") },
 });
 /* A-2 · El interruptor del panel en vivo, con su nombre y qué pasa al apagarlo (el `note` de la base es de una sola lengua). */
 const PANEL = (E2: (a: string, b: string) => string): Record<string, { t: string; n: string }> => ({
@@ -72,15 +77,14 @@ export function SistemaFlags({ flags, ciudades, l, editar }: { flags: FlagAdm[];
     ];
     if (scope !== "all") B.push({ type: "chips", k: scope === "city" ? E2("CIUDADES", "CITIES") : E2("CIUDADES (NINGUNA = TODAS)", "CITIES (NONE = ALL)"),
       items: ciudades.map((c) => ({ l: c.name, v: cities.includes(c.id) ? "selected" : "filter", onClick: () => setCities((x) => (x.includes(c.id) ? x.filter((y) => y !== c.id) : [...x, c.id])) })) });
-    if (scope === "percent") B.push({ type: "field", k: E2("PORCENTAJE DE PERSONAS (1 A 99)", "PERCENTAGE OF PEOPLE (1 TO 99)"), val: pct, onChange: (v) => setPct(v.replace(/\D/g, "").slice(0, 2)), im: "numeric", max: 2, suf: "%",
-      help: E2("La misma persona cae siempre del mismo lado: subir de 10 a 20 % suma personas, nunca cambia a las que ya lo tenían.", "The same person always lands on the same side: going from 10 to 20% adds people, it never changes those who already had it.") });
+    if (scope === "percent") B.push(cajaCantidad(E2, { k: E2("PORCENTAJE DE PERSONAS (1 A 99)", "PERCENTAGE OF PEOPLE (1 TO 99)"), val: pct, decimales: 0, cero: false, suf: "%", min: 1, max: 99, help: E2("La misma persona cae siempre del mismo lado: subir de 10 a 20 % suma personas, nunca cambia a las que ya lo tenían.", "The same person always lands on the same side: going from 10 to 20% adds people, it never changes those who already had it."), onChange: (v) => setPct(v) }));
     B.push({ type: "note", tone: "info", icon: "info", t: E2(`Ahora: ${sel.enabled ? "encendido" : "apagado"} · ${alcance(sel)}.`, `Now: ${sel.enabled ? "on" : "off"} · ${alcance(sel)}.`) },
-      { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "action", off: (scope === "city" && !cities.length) || (scope === "percent" && !(Number(pct) >= 1 && Number(pct) <= 99)),
-        onClick: () => guardar(sel, { enabled: on, scope, cities: scope === "all" ? [] : cities, percent: Number(pct) }, E2(`Cambiar ${sel.key}`, `Change ${sel.key}`)) }] });
+      { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "action", off: (scope === "city" && !cities.length) || (scope === "percent" && !(enteroDe(pct) >= 1 && enteroDe(pct) <= 99)),
+        onClick: () => guardar(sel, { enabled: on, scope, cities: scope === "all" ? [] : cities, percent: scope === "percent" ? enteroDe(pct) : enteroDe(pct, 0) || 0 }, E2(`Cambiar ${sel.key}`, `Change ${sel.key}`)) }] });
     return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}><PanelBloques bloques={B} /><Toast t={toast} desk={desk} /></div>;
   }
   const RP = { ...REPARTO(E2), ...ALCOHOL(E2) }, reparto = flags.filter((f) => REPARTO(E2)[f.key]), alcohol = flags.filter((f) => f.key.startsWith("alcohol."));
-  const NOM = { ...RP, ...TIENDAS(E2), ...PANEL(E2) };
+  const NOM = { ...RP, ...TIENDAS(E2), ...IGLESIAS(E2), ...PANEL(E2) };
   const grupos = [reparto, alcohol, flags.filter((f) => !RP[f.key] && !f.key.startsWith("alcohol."))].filter((g) => g.length);
   const abrir = (f: FlagAdm) => { setSel(f); setOn(f.enabled); setScope(f.scope); setCities(f.cities); setPct(String(f.scope === "percent" ? f.percent : 10)); };
   return (

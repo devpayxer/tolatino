@@ -9,8 +9,8 @@ const G = "citaCierraConTotal";
 export const NOMBRE = G;
 const L = "apps/web/lib/", C = L + "cita-cierre.ts", F = L + "citas-flujo.ts", M = "packages/db/migrations/0582_cita_total_final.sql";
 // Cierran OTRA clase de operación (pedido, mesa, fiesta, noche, viaje, renta, envío, inscripción, visita de inmueble…), o la consulta de Profesionales con su total ya escrito.
-const OTRAS = ["alcohol-entrega", "apartados", "apartados-encargo", "drive-despacho", "envios", "evento-privado", "fiestas-reservas", "inscripciones", "mercado", "ninos-sigue", "noche-reservas", "rentas",
-  "repartidor", "reservas", "total-escrito", "viajes", "visitas-inm"].map((x) => `${L}${x}.ts`);
+const OTRAS = ["alcohol-entrega", "apartados", "apartados-encargo", "drive-despacho", "drive-staff" /* un pedido que DoorDash no entregó */, "envios", "evento-privado", "fiestas-reservas", "inscripciones", "mercado", "ninos-sigue", "noche-reservas", "rentas",
+  "repartidor", "reservas", "total-escrito", "viajes", "viajes-salidas", "visitas-inm"].map((x) => `${L}${x}.ts`);
 
 export function citaCierraConTotal({ readFileSync, existsSync, falla, sinComent, archivos }) {
   for (const f of [C, F, M]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo del cierre de una cita");

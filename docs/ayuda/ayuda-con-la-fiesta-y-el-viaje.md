@@ -14,7 +14,7 @@ Si algo salió mal en una fiesta o un viaje reservado por To'Latino, lo pides de
 ## Evento privado
 Desde «Tu evento privado» (`/privado/EP-…`) › **Ayuda con el evento**, cuando ya pasó (hasta 7 días). Motivos: no fue como lo acordado (foto) ·
 faltó algo de lo acordado (foto) · cobraron más de lo acordado (foto) · mal trato · no me descontaron el depósito (foto) · otra cosa. Qué quieres:
-**Que me devuelvan** · **Un descuento** · **Solo quiero avisar**. El restaurante responde en 24 h (o más si estaba cerrado); si no, To'Latino lo revisa (Colas › Soporte).
+**Que me devuelvan** · **Un descuento** · **Solo quiero avisar**. El restaurante responde en 24 h (o más si estaba cerrado); si no, To'Latino lo revisa (Colas › Ayuda con pedidos y citas).
 Lo devuelto a la tarjeta sale del depósito cobrado en la app (nunca más de lo cobrado).
 
 ## Fiesta
@@ -25,13 +25,14 @@ al negocio te lo devuelve el negocio.
 
 ## Viaje
 Motivos: cobró más del precio cerrado (foto del recibo) · salió o llegó muy tarde · no pasó a recogerme · **manejo inseguro** ·
-perdió o dañó mi equipaje o caja (foto) · otra cosa. **Manejo inseguro va directo a To'Latino con prioridad** (no espera al negocio y
-no cuenta en el límite de solicitudes del día). Qué quieres: que me devuelvan · que lo repongan · solo avisar.
+perdió o dañó mi equipaje o caja (foto) · otra cosa. **Manejo inseguro va directo a To'Latino con prioridad** (no espera al negocio, que no lo ve, y
+el límite de solicitudes del día nunca lo frena). Qué quieres: que me devuelvan · que lo repongan · solo avisar.
 
 ## Para el negocio
 La ayuda sale en Panel › Hoy («Ayuda que espera tu respuesta») y en el detalle de la fiesta o del viaje: **Tiene razón** ·
-**Proponer otra cosa** (con el monto a devolver, hasta lo cobrado en la app) · **No puedo**. Si propones un monto y el cliente lo
-acepta, se devuelve solo a su tarjeta.
+**Proponer otra cosa** (con el monto a devolver; a su tarjeta, hasta lo cobrado en la app) · **No puedo**. Si propones un monto y el cliente lo
+acepta, se devuelve solo a su tarjeta, hasta lo que se cobró en la app. Si no se cobró nada en la app (por ejemplo, una fiesta sin depósito),
+no vuelve nada a su tarjeta: lo que acuerden lo arreglan ustedes directamente.
 
 ## FAQ
 - **¿La ayuda borra mi reseña?** No.
@@ -51,7 +52,7 @@ days after). The business replies within 24 hours (or longer if it was closed); 
 From «Your private event» (`/privado/EP-…`) › **Event help**, once it has happened (up to 7 days). Reasons: it was not as agreed (photo) ·
 something agreed was missing (photo) · they charged more than agreed (photo) · bad treatment · the deposit was not deducted (photo) · something
 else. What you want: **Refund me** · **A discount** · **I just want to let you know**. The restaurant replies within 24 hours (or longer if it was closed); if not,
-To'Latino reviews it (Queues › Support). What is refunded to the card comes out of the deposit charged in the app (never more than was charged).
+To'Latino reviews it (Queues › Order and booking help). What is refunded to the card comes out of the deposit charged in the app (never more than was charged).
 
 ### Party
 Reasons: they did not show up · they arrived late · it was not as agreed (photo) · something in the package was missing (photo) · they
@@ -62,12 +63,13 @@ charged more than the package (photo) · they damaged something or did not pick 
 ### Trip
 Reasons: they charged more than the fixed price (photo of the receipt) · left or arrived very late · did not pick me up · **unsafe driving** ·
 lost or damaged my luggage or box (photo) · something else. **Unsafe driving goes straight to To'Latino with priority** (it does not wait for the
-business and does not count toward the daily limit of requests). What you want: a refund · a replacement · just let you know.
+business, which does not see it, and the daily limit of requests never blocks it). What you want: a refund · a replacement · just let you know.
 
 ### For the business
 The request shows up in Dashboard › Today («Help awaiting your reply») and in the detail of the party or trip: **They are right** ·
-**Propose something else** (with the amount to refund, up to what was charged in the app) · **I can't**. If you propose an amount and the customer
-accepts it, it is refunded to their card automatically.
+**Propose something else** (with the amount to refund; to their card, up to what was charged in the app) · **I can't**. If you propose an amount and the customer
+accepts it, it is refunded to their card automatically, up to what was charged in the app. If nothing was charged in the app (for example, a
+party with no deposit), nothing goes back to their card: you settle what you agree directly.
 
 ### FAQ
 - **Does asking for help delete my review?** No.

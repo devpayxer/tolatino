@@ -6,7 +6,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, null, least(39900, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, true, true, true,
+   select b, x.city_id, null, least(39900, coalesce(dealer_tope(x.city_id, null), 0)), 15000, true, true, true,
           150000, 1490, 48, true, false, false, 3,
           99900, 9500, 18, 38
      from businesses x where x.id = b;
@@ -68,7 +68,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, null, least(29900, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, true, false, true,
+   select b, x.city_id, null, least(29900, coalesce(dealer_tope(x.city_id, null), 0)), 15000, true, false, true,
           150000, null, null, true, false, false, 3,
           99900, 9500, 18, 3
      from businesses x where x.id = b;
@@ -110,7 +110,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, null, least(19900, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, false, true, false,
+   select b, x.city_id, null, least(19900, coalesce(dealer_tope(x.city_id, null), 0)), 15000, false, true, false,
           150000, null, null, false, false, false, 0,
           99900, 9500, 18, 2
      from businesses x where x.id = b;
@@ -142,7 +142,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, 'placas', least(0, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, false, false, false,
+   select b, x.city_id, 'placas', least(0, coalesce(dealer_tope(x.city_id, null), 0)), 15000, false, false, false,
           150000, null, null, false, false, false, 0,
           99900, 9500, 18, 0
      from businesses x where x.id = b;
@@ -158,7 +158,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, null, least(0, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, false, false, false,
+   select b, x.city_id, null, least(0, coalesce(dealer_tope(x.city_id, null), 0)), 15000, false, false, false,
           150000, null, null, false, false, false, 0,
           99900, 9500, 18, 0
      from businesses x where x.id = b;
@@ -173,7 +173,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, null, least(49900, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, false, false, false,
+   select b, x.city_id, null, least(49900, coalesce(dealer_tope(x.city_id, null), 0)), 15000, false, false, false,
           150000, null, null, true, true, false, 0,
           99900, 9500, 18, 36
      from businesses x where x.id = b;
@@ -205,7 +205,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, null, least(0, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, true, true, true,
+   select b, x.city_id, null, least(0, coalesce(dealer_tope(x.city_id, null), 0)), 15000, true, true, true,
           100000, null, null, false, false, false, 0,
           99900, 9500, 18, 0
      from businesses x where x.id = b;
@@ -221,7 +221,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, null, least(19900, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, true, true, false,
+   select b, x.city_id, null, least(19900, coalesce(dealer_tope(x.city_id, null), 0)), 15000, true, true, false,
           80000, null, null, true, false, false, 6,
           99900, 9500, 18, 27
      from businesses x where x.id = b;
@@ -263,7 +263,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, null, least(39900, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, false, false, false,
+   select b, x.city_id, null, least(39900, coalesce(dealer_tope(x.city_id, null), 0)), 15000, false, false, false,
           150000, null, null, true, false, false, 0,
           99900, 9500, 18, 3
      from businesses x where x.id = b;
@@ -305,7 +305,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, null, least(39900, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, false, false, false,
+   select b, x.city_id, null, least(39900, coalesce(dealer_tope(x.city_id, null), 0)), 15000, false, false, false,
           150000, null, null, true, false, false, 3,
           99900, 9500, 18, 16
      from businesses x where x.id = b;
@@ -337,7 +337,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, null, least(59900, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, false, false, false,
+   select b, x.city_id, null, least(59900, coalesce(dealer_tope(x.city_id, null), 0)), 15000, false, false, false,
           150000, null, null, true, false, false, 0,
           99900, 9500, 18, 2
      from businesses x where x.id = b;
@@ -371,7 +371,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, 'taller', least(0, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, false, false, false,
+   select b, x.city_id, 'taller', least(0, coalesce(dealer_tope(x.city_id, null), 0)), 15000, false, false, false,
           150000, null, null, false, false, false, 0,
           99900, 9500, 18, 0
      from businesses x where x.id = b;
@@ -387,7 +387,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, 'envio', least(0, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, false, false, false,
+   select b, x.city_id, 'envio', least(0, coalesce(dealer_tope(x.city_id, null), 0)), 15000, false, false, false,
           150000, null, null, false, false, false, 0,
           99900, 9500, 18, 0
      from businesses x where x.id = b;
@@ -403,7 +403,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, 'mayor', least(0, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, false, false, false,
+   select b, x.city_id, 'mayor', least(0, coalesce(dealer_tope(x.city_id, null), 0)), 15000, false, false, false,
           150000, null, null, false, false, false, 0,
           99900, 9500, 18, 0
      from businesses x where x.id = b;
@@ -419,7 +419,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, null, least(0, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, false, false, false,
+   select b, x.city_id, null, least(0, coalesce(dealer_tope(x.city_id, null), 0)), 15000, false, false, false,
           150000, null, null, false, false, false, 0,
           99900, 9500, 18, 3
      from businesses x where x.id = b;
@@ -461,7 +461,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, null, least(0, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, false, false, false,
+   select b, x.city_id, null, least(0, coalesce(dealer_tope(x.city_id, null), 0)), 15000, false, false, false,
           150000, null, null, false, false, false, 0,
           99900, 9500, 18, 3
      from businesses x where x.id = b;
@@ -503,7 +503,7 @@ begin
   if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;
   insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, 'broker', least(0, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, false, false, false,
+   select b, x.city_id, 'broker', least(0, coalesce(dealer_tope(x.city_id, null), 0)), 15000, false, false, false,
           150000, null, null, false, false, false, 0,
           99900, 9500, 18, 0
      from businesses x where x.id = b;

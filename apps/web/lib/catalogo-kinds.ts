@@ -11,6 +11,7 @@ import "server-only";
 import { ESP } from "./catalogo-auto-comun";
 import { COBROS } from "./cobro/indice";
 import { FE } from "./cobro/fe";
+import type { Camino } from "./pro-camino";
 import { editorDe } from "./modulos-editor";
 
 /* Iglesias (limpiarFe): gratis y donativo sugerido se guardan como «clase», el precio total de la funeraria como «fijo», el curso con grupos como «curso». */
@@ -28,8 +29,11 @@ export const bizDe = (cat: string): readonly string[] => (cat === "NEG-AUTO" ? O
 /* Auto sigue igual: su perfil cobra al menos de una forma. En las demás, un perfil solo de productos lleva kinds vacío (cambio 10). */
 export const kindsMinDe = (cat: string): number => (cat === "NEG-AUTO" ? 1 : 0);
 
-export type ReglasCat = { kinds: readonly string[]; kindsMin: number; ask: readonly string[]; biz: readonly string[] };
-export const reglasDe = (cat: string): ReglasCat => ({ kinds: kindsDe(cat), kindsMin: kindsMinDe(cat), ask: askDe(cat), biz: bizDe(cat) });
+/* PR-2a D · El camino de cada subcategoría (lib/pro-camino.ts): solo Profesionales; el primero es el de siempre. */
+export const caminosDe = (cat: string): readonly Camino[] => (cat === "NEG-PRO" ? ["caso", "encargo", "reparacion", "proyecto", "una_vez"] : []);
+
+export type ReglasCat = { kinds: readonly string[]; kindsMin: number; ask: readonly string[]; biz: readonly string[]; caminos: readonly Camino[] };
+export const reglasDe = (cat: string): ReglasCat => ({ kinds: kindsDe(cat), kindsMin: kindsMinDe(cat), ask: askDe(cat), biz: bizDe(cat), caminos: caminosDe(cat) });
 
 /* Qué clase de plantilla admite la categoría (categories.main_module y allowed_modules): servicio si su motor tiene formas de cobrar y admite 'svc';
    plato ('menu') o producto ('shop') SOLO si el panel de esa categoría lo sabe editar (modulos-editor.ts, la única lista): sin editor nadie le pondría

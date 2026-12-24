@@ -51,12 +51,19 @@ const NEG = 'sabor-dominicano';
     await caso('sin nada cerrado: $0', 0, 0, async () => {});
     await caso('un pedido cerrado hoy, en efectivo', 1000, 1, () => op({ pay_mode: 'entrega' }));
     await caso('una cita cerrada hoy cuenta igual', 4500, 1, () => op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local' }));
+    // AUT-83, HGR-15 · Un taller o un oficio solo tiene citas: cobradas en la app y en efectivo, las dos cuentan.
+    await caso('solo citas: una cobrada en la app y otra en efectivo', 14500, 2, async () => { const id = await op({ kind: 'appointment', total_cents: 10000, pay_mode: 'app' }); await pago(id, 10000); await op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local' }); });
     await caso('enviado hace tres días y cerrado hoy: entra hoy', 1000, 1, async () => { const id = await op(); await W.query(`update operations set sent_at = now() - interval '3 days' where id = $1`, [id]); });
     await caso('dos pedidos: se suman', 2500, 2, async () => { await op(); await op({ total_cents: 1500 }); });
 
     console.log('Qué no entra');
     for (const st of ['pending', 'confirmed', 'declined', 'expired', 'cancelled']) await caso(`${st}: no`, 0, 0, () => op({ status: st }));
     for (const k of ['plan', 'quote', 'tickets']) await caso(`${k}: no es de aquí`, 0, 0, () => op({ kind: k }));
+    const nadie = async (x, cuando = HOY) => { const id = await op({ status: 'cancelled', cancel_reason: 'no_recogido', ...x }); await W.query(`update operations set done_at = null, cancelled_at = ${cuando} where id = $1`, [id]); return id; };
+    await caso('nadie lo recogió y pagaba en el local: no entró dinero', 0, 0, () => nadie({ pay_mode: 'local' }));
+    await caso('nadie lo recogió y se cobró: lo que el negocio se queda, menos los cargos', 900, 1, async () => { await pago(await nadie({ service_fee_cents: 100 }), 1000); });
+    await caso('nadie lo recogió y volvió el alcohol: el resto', 600, 1, async () => { await pago(await nadie({}), 1000, { status: 'partially_refunded', refunded_cents: 400 }); });
+    await caso('nadie lo recogió, cerrado ayer: no', 0, 0, async () => { await pago(await nadie({}, `${HOY} - interval '1 second'`), 1000); });
     await caso('cerrado ayer, un segundo antes de la medianoche de la ciudad: no', 0, 0, () => op({}, `${HOY} - interval '1 second'`));
     await caso('otro negocio: no', 0, 0, async () => { const id = await op(); await W.query(`update operations set business_id = (select id from businesses where id <> $1 order by id limit 1) where id = $2`, [NEG, id]); });
 

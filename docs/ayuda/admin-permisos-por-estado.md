@@ -1,6 +1,6 @@
 # Permisos por estado y control de una subcategoría · Permits by state and a subcategory’s control
 
-_Pantallas: Super Admin › Catálogo › **Permisos por estado** (`/admin/catalogo?tab=perm`); la ficha de una subcategoría (`/admin/catalogo?c={categoría}&s={subcategoría}`); Colas › Licencias. Teléfono y escritorio. Versión: 22 dic 2026. Audiencia: equipo. Tema: equipo._
+_Pantallas: Super Admin › Catálogo › **Permisos por estado** (`/admin/catalogo?tab=perm`); la ficha de una subcategoría (`/admin/catalogo?c={categoría}&s={subcategoría}`); Colas › Licencias. Teléfono y escritorio. Versión: 24 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 Un servicio que pide permiso solo sale del negocio que lo tiene **verificado y vigente en su estado**. Qué licencia cumple cada permiso en cada estado es una **regla**. Aquí se ven todas: cada clase de permiso, cuántos sugeridos y subcategorías lo piden, cuántos negocios lo ofrecen, qué estados tienen regla y en cuáles, habiendo ya ciudades, no la hay. **Sin regla para un estado, allí queda apagado**: no se adivina.
@@ -10,6 +10,8 @@ Cambiar algo pide **cat/encender** (hoy, el rol Admin), un motivo, y queda en la
 ## Cómo se usa
 - **Agregar una regla:** en la clase, **Agregar regla**; elige el estado (o «Federal», que vale en todo estado sin reglas propias) y la licencia que lo cumple. Escribe la norma o el enlace oficial. Vale desde ese momento.
 - **Apagar o encender una regla:** con el interruptor de su fila. Una regla no se borra.
+- **Encender juntos los sugeridos de un permiso:** en la clase, **Sugeridos que lo piden, por categoría**. Cada fila dice cuántos hay encendidos y apagados. El interruptor enciende de una vez los apagados de esa categoría: la hoja dice cuántos son antes de confirmar. Con todos encendidos, el mismo interruptor los apaga.
+- **Cambiaron de tipo · por revisar:** servicios de Transporte que cambiaron de tipo (el suyo o el de su negocio) y a los que les falta un permiso que solo pedía el tipo de antes. Toca la fila para ir a la ficha del negocio, comprueba qué ofrece de verdad y toca **Dar por revisado**, con tu motivo. Desde ahí se le pide solo lo de su tipo de hoy.
 - **Control de la subcategoría entera:** en su ficha, **Control de la subcategoría**: normal, pide permiso (cuál) o **lo revisa un abogado** (con su motivo en español y en inglés). Se pone tenga o no su experiencia creada. Con «pide permiso» puedes poner un **plazo**: hasta ese día siguen saliendo los servicios que ya estaban publicados; lo nuevo pide el permiso desde hoy. Si la categoría está **apagada**, el control queda puesto y empieza a pedirse al encenderla.
 - **Verificar una licencia (Colas › Licencias):** **Verificada con vencimiento**: copia la fecha que dice el registro. Sale puesta la que dijo el negocio, si escribió una: compárala. **Verificada**, sin escribir fecha, solo aparece si la licencia ya tiene una que no ha pasado. **El documento no trae vencimiento**: se pone sola la fecha en que se vuelve a comprobar, a 12 meses en la ciudad del negocio; puedes poner una más cercana, nunca más lejos. También se verifica, con su fecha, desde el 360° › Lo que vende. **No aparece** pide qué ve el negocio (no aparece, el número no coincide, está a otro nombre, es de otro estado) y una nota que solo ve el equipo.
 
@@ -41,6 +43,12 @@ Cambiar algo pide **cat/encender** (hoy, el rol Admin), un motivo, y queda en la
 | Separas dos que se fusionaron | Si a la que recibió a la otra se le puso un permiso después, primero ponle el mismo a la que vuelve. |
 | Una oferta o novedad lleva un servicio que hoy no sale por su permiso | No sale, y tampoco se avisa a quienes siguen al negocio. |
 | Un sugerido dice **Pide permiso** | Se puede encender si su permiso tiene al menos una regla. Solo lo ofrece quien tenga el permiso. |
+| Enciendes juntos los de una categoría apagada, o de un permiso sin regla | No deja: primero se enciende la categoría, o se agrega la regla. |
+| Alguno del grupo no se puede encender (pide una edad que la app todavía no exige, o su forma de cobrar ya no está en su subcategoría) | Se encienden los demás y el mensaje dice cuántos se quedan apagados. Ábrelos uno a uno para ver por qué. |
+| Hay sugeridos que revisa un abogado | No entran en el grupo ni en su cuenta: siguen apagados. |
+| Otra persona cambió el grupo mientras mirabas | No cambia nada y dice cuántos son ahora. |
+| Un negocio de Transporte cambia de especialidades y el tipo nuevo pide menos | Sus servicios siguen pidiendo lo de antes hasta que alguien del equipo lo revise. Si ya tienen ese permiso, no hay nada que revisar. |
+| Le pones una especialidad a un negocio de Transporte por error y se la quitas | Sus servicios sin tipo propio quedan por revisar: dalos por revisados desde su ficha. |
 | Tu rol no tiene cat/encender | Ves todo y no cambias nada; el servidor también lo rechaza. |
 
 ## Preguntas frecuentes
@@ -58,6 +66,8 @@ Changing anything needs **cat/encender** (today, the Admin role) and a reason, a
 ### How to use it
 - **Add a rule:** in the class, **Add rule**; pick the state (or “Federal”, which applies in every state without its own rules) and the license that meets it. Write the rule or the official link. It applies right away.
 - **Turn a rule off or on:** with the switch in its row. A rule is never deleted.
+- **Turn on a permit’s suggestions together:** in the class, **Suggestions needing it, by category**. Each row says how many are on and off. The switch turns on all the ones that are off in that category at once: the sheet says how many before you confirm. When all are on, the same switch turns them off.
+- **Changed type · to review:** Transportation services that changed type (their own or their business’s) and lack a permit only the earlier type needed. Tap the row to open the business’s page, check what it really offers and tap **Mark reviewed**, with your reason. From then on it only needs what its current type needs.
 - **Control of a whole subcategory:** on its page, **Subcategory control**: normal, needs a permit (which one) or **under legal review** (with its reason in Spanish and English). It can be set whether or not its experience exists. With “needs a permit” you can set a **deadline**: until that day the services already published keep showing; new ones need the permit from today. If the category is **off**, the control stays set and starts being required when you turn it on.
 - **Verify a license (Queues › Licenses):** **Verified with expiration**: copy the date in the registry. The one the business entered, if any, is already filled in: compare it. **Verified**, without typing a date, only appears if the license already has one that hasn’t passed. **The document has no expiration date**: the date to check it again is filled in on its own, 12 months out in the business’s city; you can enter a closer one, never a later one. You can also verify it, with its date, from the 360° › What it sells. **Not found** asks what the business sees (not in the registry, number doesn’t match, under another name, from another state) and a note only the team sees.
 
@@ -89,6 +99,12 @@ Changing anything needs **cat/encender** (today, the Admin role) and a reason, a
 | You split two that were merged | If the one that received the other was given a permit afterwards, first set the same one on the one that comes back. |
 | An offer or update carries a service that doesn’t show today because of its permit | It doesn’t show, and the business’s followers aren’t notified either. |
 | A suggestion says **Needs a permit** | It can be turned on if its permit has at least one rule. Only those with the permit can offer it. |
+| You turn on together those of a category that is off, or of a permit with no rule | It won’t let you: first turn on the category, or add the rule. |
+| Some in the group can’t be turned on (they need an age the app doesn’t enforce yet, or their way to charge is no longer in their subcategory) | The rest are turned on and the message says how many stay off. Open them one by one to see why. |
+| There are suggestions under legal review | They aren’t in the group or its count: they stay off. |
+| Someone else changed the group while you were looking | Nothing changes and it says how many there are now. |
+| A Transportation business changes specialties and the new type needs less | Its services keep needing what they needed until someone on the team reviews it. If they already have that permit, there is nothing to review. |
+| You give a Transportation business a specialty by mistake and remove it | Its services without their own type are left to review: mark them reviewed from its page. |
 | Your role lacks cat/encender | You see everything and change nothing; the server rejects it too. |
 
 ### FAQ

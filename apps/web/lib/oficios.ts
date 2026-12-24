@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { valor } from "./config";
+import { ANUNCIO_EN, ANUNCIO_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
 import { db } from "./db";
 import { cuentaActiva, depositoVisible } from "./cuenta-activa";
 import { perfilesDe, perfilesEncendidosDe, plantillasDe, sinAbogado, type Perfil, type Plantilla } from "./catalogo-sub";
@@ -11,7 +12,7 @@ import { AUTO } from "./cobro/auto";
 import { HOGAR } from "./cobro/hogar";
 import { CONTROL_OK, PLAN_MENSUAL, PLAN_OFRECIDO } from "./visible-publico";
 import { TARIFA_FABRICA } from "./oficios-texto";
-import { usd } from "./dinero-comun";
+import { leerCentavos, usd } from "./dinero-comun";
 
 /* Servicios de Auto y Hogar (Fase 4 · 4a). Diseño: dash2-asv.js (Servicios de Auto, una sola lista para panel, ficha,
    Booking y Super Admin), neg-hogar-listing.js / neg-hogar-book.js (Hogar), dash2-cat.js blocksB (Tu herramienta).
@@ -75,12 +76,13 @@ export const TOOL_DEF: Herramienta = { rate: TARIFA_FABRICA, warrM: 12, warrMi: 
 export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPanel | null> {
   const rubro = rubroDe(cat);
   if (!rubro) return null;
+  const lang = await lenguaDe();
   const [b, S, I, T, P, R, V, SN] = await Promise.all([
     db().query<{ mods: string[]; off: Record<string, { reason?: string }> | null; zone: number | null; model: string; esp: Record<string, unknown>; declarado: Record<string, boolean>; fv: string[] | null }>(`select coalesce(category_attrs->'esp', '{}'::jsonb) as esp, coalesce(category_attrs->'declarado', '{}'::jsonb) as declarado, filter_values as fv, modules_on as mods, modules_off as off, service_radius_mi as zone, svc_model as model from businesses where id = $1`, [negocio]),
     db().query<{ id: string; name: Bi; sort: number }>(`select id::text, name, sort from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<Oficio & { con?: boolean }>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
-              i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort, i.subcategory_id as sub, i.template_id::text as tpl,
+              i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(${motivoNegocioSql("i.hidden_reason", "i.hidden_cause", lang === "en" ? ANUNCIO_EN : ANUNCIO_ES)}, '') end as adm, i.sort, i.subcategory_id as sub, i.template_id::text as tpl,
               (i.subcategory_id is not null or i.template_id is not null) as con, i.is_free as gratis, not coalesce(${PLAN_OFRECIDO("i")}, false) as "fuera"
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and not i.is_extra order by i.sort, i.id`, [negocio]),
     db().query<Herramienta>(`select labor_rate_cents as rate, warranty_months as "warrM", warranty_miles as "warrMi", same_day_cutoff_h as cut, h24, emergency_eta_min as eta, bays from trade_settings where business_id = $1`, [negocio]),
@@ -135,14 +137,29 @@ export function wPorPerfil(ubic: "req" | "opt" | "no" | undefined, a: Attrs): { 
   if (a.w === "dom") return { ok: false, es: "Esta especialidad no se hace a domicilio.", en: "This specialty is not done at the customer's location." };
   return { ok: true };
 }
+/* Cada precio de un servicio de Auto u Hogar, con su nombre: para confirmar el que cambia diez veces o más. */
+export const preciosOficio = (cents: number, a: Attrs | null | undefined) => [
+  { campo: "precio", nombre: { es: "Precio", en: "Price" }, ahora: cents },
+  ...(a?.sz ? [{ campo: "sz1", nombre: { es: "SUV o pickup", en: "SUV or pickup" }, ahora: a.sz[1] }, { campo: "sz2", nombre: { es: "Van o 3 filas", en: "Van or 3 rows" }, ahora: a.sz[2] }] : []),
+  ...(a?.rng ? [{ campo: "hasta", nombre: { es: "Hasta", en: "Up to" }, ahora: a.rng[1] }] : []),
+  ...([["alt", "Si no hace el arreglo contigo", "If they do not do the repair with you"], ["min", "Mínimo", "Minimum"], ["sur", "Recargo", "Surcharge"]] as const).flatMap(([k, es, en]) => (a?.[k] ? [{ campo: k, nombre: { es, en }, ahora: a[k] as number }] : [])),
+  ...(a?.x ?? []).map((x) => ({ campo: `extra:${x.n.es}`, nombre: x.n, ahora: x.p }))];
 export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; dur?: unknown; a?: unknown }): { ok: true; v: OficioIn } | { ok: false; es: string; en: string } {
   const k = String(p?.k ?? "");
   if (!KINDS[rubro].includes(k)) return { ok: false, es: "Elige cómo lo cobras.", en: "Pick how you charge." };
   const s = (p?.a ?? {}) as Record<string, unknown>, a: Attrs = {};
+  // El dinero llega en centavos ya leídos por la pantalla: lo que no es un número o pasa del tope se dice, nunca se recorta. Sin escribir = 0.
+  let mal: Bi | null = null;
+  const din = (v: unknown, max: number): number => { if (v == null) return 0; const r = leerCentavos(v, { min: 0, max: max / 100 }); if (r.ok) return r.v; mal ??= r.msg; return 0; };
   // Un precio que pasa del tope se dice, con su nombre; no se guarda recortado. Cada forma de cobrar mira solo los montos que guarda: en «Se cotiza» y en lavado el precio sale del rango y de los tamaños.
   const pasados: { es: string; en: string }[] = [], rg = Array.isArray(s.rng) ? s.rng.slice(0, 2) : [];
   const tope = (max: number, es: string, en: string, ...v: unknown[]) => { if (v.some((z) => Number(z) > max)) pasados.push({ es: `${es} llega hasta ${usd(max)}.`, en: `${en} goes up to ${usd(max)}.` }); };
-  let cents = ent(p?.cents, 0, 2_000_000) ?? 0;
+  // En «Se cotiza» y en lavado el precio sale del rango y de los tamaños: ahí lo que venga aquí no cuenta.
+  const suPrecio = rubro === "hogar" || (k !== "cotiza" && k !== "lav");
+  if (suPrecio) tope(2_000_000, "El precio", "The price", p?.cents);
+  if (pasados[0]) return { ok: false, ...pasados[0] };
+  let cents = suPrecio ? din(p?.cents, 2_000_000) : 0;
+  if (mal) return { ok: false, es: (mal as Bi).es, en: (mal as Bi).en };
   const days = Array.isArray(s.days) ? [ent(s.days[0], 1, 30), ent(s.days[1], 1, 30)] : null;
   let dur: number | null = days && days[0] && days[1] ? null : ent(p?.dur, 5, 600);
   if (days && days[0] && days[1] && k !== "grua") a.days = [Math.min(days[0], days[1]), Math.max(days[0], days[1])];
@@ -157,7 +174,7 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
     if (sym.length) a.sym = sym;
   }
   if (k !== "grua" && k !== "plan" && Array.isArray(s.x)) {
-    const x = s.x.slice(0, 6).map((z) => { const o = (z ?? {}) as Record<string, unknown>, n = bi(o.n, 50); return n ? { n, p: ent(o.p, 0, 200000) ?? 0, m: ent(o.m, 0, 240) ?? 0 } : null; }).filter((z): z is Extra => !!z);
+    const x = s.x.slice(0, 6).map((z) => { const o = (z ?? {}) as Record<string, unknown>, n = bi(o.n, 50); return n ? { n, p: din(o.p, 200000), m: ent(o.m, 0, 240) ?? 0 } : null; }).filter((z): z is Extra => !!z);
     if (x.length) a.x = x;
     for (const z of s.x.slice(0, 6)) { const o = (z ?? {}) as Record<string, unknown>, n = bi(o.n, 50); if (n) tope(200_000, `El extra «${n.es}»`, `The extra “${n.en || n.es}”`, o.p); }
   }
@@ -166,17 +183,17 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
     else { const w = String(s.w ?? "espera"); a.w = (["espera", "deja", "ambos", "dom"].includes(w) ? w : "espera") as Attrs["w"]; if (s.walk) a.walk = true; }
     if (k === "cotiza") {
       tope(5_000_000, "El rango", "The range", ...rg);
-      const lo = ent(Array.isArray(s.rng) ? s.rng[0] : null, 0, 5_000_000), hi = ent(Array.isArray(s.rng) ? s.rng[1] : null, 0, 5_000_000);
+      const lo = din(Array.isArray(s.rng) ? s.rng[0] : null, 5_000_000), hi = din(Array.isArray(s.rng) ? s.rng[1] : null, 5_000_000);
       if (!lo || !hi || hi < lo) return { ok: false, es: "Pon el rango: desde y hasta.", en: "Set the range: from and to." };
       a.rng = [lo, hi]; cents = lo;
     } else if (k === "lav") {
       tope(200_000, "El precio de cada tamaño", "The price for each size", ...(Array.isArray(s.sz) ? s.sz : []));
-      const z = Array.isArray(s.sz) ? s.sz.map((v) => ent(v, 0, 200000) ?? 0) : [];
+      const z = Array.isArray(s.sz) ? s.sz.map((v) => din(v, 200000)) : [];
       if (z.length !== 3 || !z.every((v) => v > 0)) return { ok: false, es: "Pon el precio de cada tamaño.", en: "Set the price for each size." };
       a.sz = [z[0]!, z[1]!, z[2]!]; cents = z[0]!;
     } else if (k === "diag") {
       if (cents > 0) a.cred = true; // regla fija (seDescuenta): lo guardado dice lo mismo que se cobra
-      else { tope(100_000, "El precio si no hace el arreglo contigo", "The price if they do not repair with you", s.alt); const alt = ent(s.alt, 0, 100000) ?? 0; if (!alt) return { ok: false, es: "Pon el precio si no hace el arreglo contigo.", en: "Set the price if they do not repair with you." }; a.alt = alt; }
+      else { tope(100_000, "El precio si no hace el arreglo contigo", "The price if they do not repair with you", s.alt); const alt = din(s.alt, 100000); if (!alt) return { ok: false, es: "Pon el precio si no hace el arreglo contigo.", en: "Set the price if they do not repair with you." }; a.alt = alt; }
     } else if (k === "desde" && !cents) return { ok: false, es: "Ponle precio.", en: "Set a price." };
     if (["fijo", "desde", "goma"].includes(k) && ["eje", "goma", "sensor"].includes(String(s.per))) a.per = String(s.per) as Attrs["per"];
     // C-2b · «precio según la medida»: solo en un servicio por llanta (unidad goma); lo demás no lo lleva.
@@ -188,20 +205,21 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
       if (!cents) return { ok: false, es: "Pon el precio por unidad.", en: "Set the price per unit." };
       a.u = (["pie2", "cuarto", "salida"].includes(String(s.u)) ? String(s.u) : "pie2") as Attrs["u"];
       tope(2_000_000, "El mínimo", "The minimum", s.min);
-      const min = ent(s.min, 0, 2_000_000); if (min) a.min = min;
+      const min = din(s.min, 2_000_000); if (min) a.min = min;
     }
     if (k === "pres") {
       tope(10_000_000, "El rango", "The range", ...rg);
-      const lo = ent(Array.isArray(s.rng) ? s.rng[0] : null, 0, 10_000_000), hi = ent(Array.isArray(s.rng) ? s.rng[1] : null, 0, 10_000_000);
+      const lo = din(Array.isArray(s.rng) ? s.rng[0] : null, 10_000_000), hi = din(Array.isArray(s.rng) ? s.rng[1] : null, 10_000_000);
       if (lo && hi && hi >= lo) a.rng = [lo, hi];
       if (s.cred) a.cred = true;
     }
-    if (k === "emer") { if (!cents) return { ok: false, es: "Ponle precio a la salida.", en: "Set the call-out price." }; tope(100_000, "El recargo", "The surcharge", s.sur); const sur = ent(s.sur, 0, 100000); if (sur) a.sur = sur; }
+    if (k === "emer") { if (!cents) return { ok: false, es: "Ponle precio a la salida.", en: "Set the call-out price." }; tope(100_000, "El recargo", "The surcharge", s.sur); const sur = din(s.sur, 100000); if (sur) a.sur = sur; }
     if (k === "plan") { if (!cents) return { ok: false, es: "Ponle precio al plan.", en: "Set the plan price." }; a.fr = FR_PLAN.find((x) => x === s.fr) ?? "mes"; dur = dur ?? 60; }
     if (k === "fijo" && !cents) return { ok: false, es: "Ponle precio.", en: "Set a price." };
   }
-  if (rubro === "hogar" || (!a.rng && !a.sz)) tope(2_000_000, "El precio", "The price", p?.cents);
-  if (pasados[0]) return { ok: false, ...pasados[0] };
+  const pasado = pasados.at(0);
+  if (pasado) return { ok: false, ...pasado };
+  if (mal) return { ok: false, es: (mal as Bi).es, en: (mal as Bi).en };
   if (k !== "grua" && !a.days && !dur) return { ok: false, es: "Pon cuánto dura.", en: "Set how long it takes." };
   return { ok: true, v: { k, cents, dur, a } };
 }
@@ -210,12 +228,12 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
    subcategoría o plantilla que no lo tiene (el alta lo crea así: price_cents = 0 y sell = false) no se muestra ni se vende hasta que el dueño pone el
    precio: lo hacen cumplir oficioGuardar, servicioGuardar y servicioVisible (acciones-servicios.ts) y, en la base, CON_PRECIO_CATALOGO (lib/visible-publico.ts).
    · Toda categoría: price_cents > 0, el diagnóstico con su precio aparte (alt), o lo que el negocio marcó «Gratis» (CZ: `gratis` es items.is_free, nunca un
-     $0 a secas). Exactamente la regla de la base.
+     $0 a secas). En Doctores, además, «se cotiza» y «gratis con tu seguro» con algún seguro marcado (decisión KE): dicen «Pregunta el precio». Exactamente la regla de la base.
    · Auto, además, lo que exige limpiarOficio: el rango en «cotiza» (rng), los tres tamaños en «lavado» (sz) y la duración. Solo en Auto: en Transporte y
      Fiestas «cotiza» guarda su «desde» en price_cents, sin rango, y pedírselo lo dejaba sin poder salir nunca.
    Prueba: cat-abierto-precio, parte 6 (cada motor, cada forma, contra la base). */
 export function tienePrecio(cat: string, k: string, cents: number, dur: number | null, a: Attrs | null | undefined, gratis = false): boolean {
-  const x = a ?? {}, precio = Number(cents) > 0 || gratis === true || (k === "diag" && Number(x.alt) > 0);
+  const x: Attrs & { seg?: string[] } = a ?? {}, precio = Number(cents) > 0 || gratis === true || (k === "diag" && Number(x.alt) > 0) || (cat === "NEG-SALUD" && (k === "cotiza" || (k === "free" && Array.isArray(x.seg) && x.seg[0] != null)));
   if (cat !== "NEG-AUTO") return precio;
   if (k === "cotiza" && !(Array.isArray(x.rng) && x.rng[0] > 0 && x.rng[1] >= x.rng[0])) return false;
   if (k === "lav" && !(Array.isArray(x.sz) && x.sz.length === 3 && x.sz.every((v) => Number(v) > 0))) return false;

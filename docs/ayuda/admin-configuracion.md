@@ -15,11 +15,17 @@ escritorio. Ver: permiso de Sistema. Cambiar: **solo un Admin**. Versión: 14 no
 - **CAMBIADO**: el valor ya no es el de fábrica.
 - **SOLO LECTURA**: el valor ya se lee de aquí, pero todavía no se cambia porque algún texto que ve la persona dice el número (por ejemplo
   «24 h»). La fila dice cuál. Se abre cuando ese texto lea el valor (anotado en LAUNCH-CHECKLIST).
-- **Se cambia en su pantalla**: el tope del cargo del dealer va a Catálogo › Cargo del dealer (al bajarlo, baja a los dealers que lo pasan).
+- **Se cambia en su pantalla**: el techo del cargo del dealer va a Catálogo › Cargo del dealer (al bajarlo, baja a los dealers que lo pasan). Ahí mismo se pone lo
+  de **cada estado**: el tope del cargo (en papel y por vía electrónica), la tasa máxima y el impuesto de carros del estado (y si el carro a cambio lo baja; solo para el estimado de quien compra), con la fecha en que se miró y su fuente. Si falta o venció, los dealers de ese
+  estado no pueden subir su cargo y no sale ningún pago de ejemplo; nunca se usa el dato de otro estado. Los Admins reciben un aviso en enero, a 30 días de vencer,
+  al vencer y si falta.
 - **Auto-ocultar por reportes** se ve aquí y se cambia en Contenido › Auto-moderación, junto con el interruptor de su regla.
 
 ## Cómo se usa
-1. Toca el valor. 2. Escribe el valor nuevo (número entero). 3. Elige o escribe el motivo. 4. **Guardar**.
+1. Toca el valor. 2. Escribe el valor nuevo. 3. Elige o escribe el motivo. 4. **Guardar**.
+- El dinero se escribe en **dólares**, con punto o con coma para los centavos: `15`, `15.50`, `15,50` o `1,500.50`. Lo demás (minutos, días, intentos) es un número entero.
+- Lo que se puede leer de dos maneras no se adivina: «1.250» pregunta si es 1.25 o 1,250 y no guarda nada.
+- Un monto que cambia **diez veces o más** enseña el antes y el después; toca **Guardar** otra vez para confirmarlo.
 - Aplica **desde ahora en todas las ciudades**. Lo que ya pasó no cambia (una publicación editada sigue editada).
 - Queda en la auditoría con **antes → después**, quién y el motivo.
 
@@ -28,7 +34,10 @@ escritorio. Ver: permiso de Sistema. Cambiar: **solo un Admin**. Versión: 14 no
 |---|---|
 | Valor dentro de sus límites | Se guarda, aplica al instante y queda en la auditoría. |
 | Fuera de sus límites (p. ej. 2 min para editar, mínimo 5) | «Entre 5 min y 1,440 min.» No se guarda. La base también lo rechaza. |
-| No es un número entero | «Escribe un número entero.» |
+| Escribes el dinero con coma («1,5», «12,50») | Es $1.50 y $12.50. |
+| Escribes «1.250» | «¿1.250 es 1.25 o 1,250? Escribe 1.25 o 1250.» No se guarda. |
+| De $15 a $1.50 (diez veces) | «El precio cambia diez veces o más ($15 → $1.50). Confírmalo para guardar.» Se guarda con un segundo **Guardar**. |
+| No es un número entero donde se pide uno | «Escribe un número entero: 15» No se guarda. |
 | El mismo valor | «Ya tiene ese valor.» |
 | Fila SOLO LECTURA | «Todavía no se cambia aquí: …» con el motivo. |
 | No eres Admin | Ves los valores; «Solo un Admin cambia la configuración.» |
@@ -44,18 +53,18 @@ escritorio. Ver: permiso de Sistema. Cambiar: **solo un Admin**. Versión: 14 no
 ## Soporte
 La sección **Soporte**: horas hábiles para la primera respuesta de un caso (8), días que atiende el equipo (5 = lunes a viernes; 6 hasta el
 sábado; 7 todos los días), hora en que empieza (9) y termina (18), casos que una persona abre al día (5; uno de seguridad nunca se frena),
-**tope de devolución del rol Soporte** por caso (5000 centavos = $50; más lo devuelven Finanzas o un Admin) y días para reabrir un caso resuelto
+**tope de devolución del rol Soporte** por caso ($50; más lo devuelven Finanzas o un Admin) y días para reabrir un caso resuelto
 (7). Las pantallas de Soporte, Mi cuenta (también Avisos › Soporte), el panel y El Compa dicen el horario con estos valores (arriba de la
 sección sale cómo lo dicen: «El equipo atiende lunes a viernes, de 9 AM a 6 PM»); el plazo de cada caso lo calcula la base con ellos, y el
 tope lo lee la base en el momento de devolver.
 
 **English:** the **Support** section: business hours to first reply (8), days the team works (5 = Mon–Fri), start (9) and end (18) hour, cases
-per person per day (5; safety cases are never blocked), the **Support role refund cap** per case (5000 cents = $50; Finance or an Admin refund
+per person per day (5; safety cases are never blocked), the **Support role refund cap** per case ($50; Finance or an Admin refund
 more) and days to reopen a resolved case (7). Screens read the hours from here; the database computes each case deadline and reads the cap at
 refund time.
 
 ## El Compa
-La sección **El Compa**: tope de gasto del mes (10000 centavos = $100; 0 = sin IA), aviso antes del tope (80 %), espera máxima de la IA (8000
+La sección **El Compa**: tope de gasto del mes ($100; 0 = sin IA), aviso antes del tope (80 %), espera máxima de la IA (8000
 ms; pasado eso contestan las reglas fijas), respuesta más larga, mensajes por persona en una hora (20) y en un día (60), turnos por conversación
 (20), cierre de una conversación (24 h), vencimiento de una acción preparada (15 min), operaciones de la persona que ve El Compa (10),
 **cuánto se guardan las conversaciones (12 meses; después solo cifras)**, los límites de las respuestas automáticas, del copiloto y de WhatsApp y
@@ -129,7 +138,7 @@ View route** only with a written reason, which is audited. And the **app pipelin
 many **rejected attempts per minute** it takes before answering «wait» (60) and the **max size** of a file the CI uploads (95 MB).
 
 ## Noche: plazos y el corte de las 6 PM
-- **Noche** ya se cambia aquí: cuánto responde el local una mesa (`noche_responder_min`), cuánto se guarda la mesa (`noche_mesa_guardada_min`), cuánto dura la fila «ahora» (`noche_fila_viva_min`) y el **corte para cancelar gratis** (`noche_corte_min`, 360 = 6 PM; nunca cae a menos de 2 h antes de la llegada).
+- **Noche** ya se cambia aquí: cuántas horas tienen el cliente y el local para decir si llegaron a una mesa con depósito sin marcar (`noche_aclarar_h`, 48; si el local dice que no llegaron, el cliente tiene otro plazo igual desde que el aviso le llega), cuánto responde el local una mesa (`noche_responder_min`), cuánto se guarda la mesa (`noche_mesa_guardada_min`), cuánto dura la fila «ahora» (`noche_fila_viva_min`) y el **corte para cancelar gratis** (`noche_corte_min`, 360 = 6 PM; nunca cae a menos de 2 h antes de la llegada).
 - Cada reserva copia el corte al reservar: un cambio solo toca las nuevas. La reserva dice los minutos de verdad que le quedan al local.
 
 **¿Por qué otros plazos siguen en «solo lectura»?** Porque sus textos en pantalla todavía dicen el número escrito («24 h», «30 días»); se abren cuando cada texto lee el valor. Ya se cambian aquí también los de Educación, Niños y Deporte (responder, la oferta de la lista de espera, la baja de una membresía, el borrado de los datos del niño) y los de Visitas e Iglesias (responder, «Pasó», el borrado de lo privado): sus pantallas y avisos dicen el valor de aquí.
@@ -154,7 +163,8 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
   interruptores **Auto · cotizar a hasta 3 talleres** (`sol_pq_auto`) y **Auto · preguntar por una pieza** (`sol_pz`): 1 = encendido, 0 =
   apagado al momento; lo ya pedido sigue su curso.
 - **Dinero › Plan Free · pedidos o citas en línea al mes** (`free_ops_cap`, 10; 0–1000): el techo de un negocio Free (pedidos, citas,
-  reservas y solicitudes en línea, por mes de su ciudad). Al llegar, su página muestra Llamar. El panel (Plan, Menú, Servicios) y el Super
+  reservas y solicitudes en línea, por mes de su ciudad). Cuenta lo que el negocio aceptó o
+  está por contestar: lo que rechazó, venció o se canceló antes de aceptarse no. Al llegar, su página muestra Llamar. El panel (Plan, Menú, Servicios) y el Super
   Admin (Planes, Catálogo) dicen el valor.
 - **Licencias:** el aviso de revisión (`lic_aviso_dias`, 14 días) también lo dice Analítica («POR VENCER EN 14 DÍAS»).
 
@@ -194,11 +204,17 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 - **CHANGED**: the value is no longer the factory one.
 - **READ-ONLY**: the value is already read from here, but it cannot be changed yet because some text the person sees states the number (for
   example «24 h»). The row says which one. It opens once that text reads the value (noted in LAUNCH-CHECKLIST).
-- **Changed on its own screen**: the dealer fee cap goes to Catalog › Dealer fee (lowering it lowers the dealers who are above it).
+- **Changed on its own screen**: the dealer fee ceiling goes to Catalog › Dealer fee (lowering it lowers the dealers who are above it). The rules of **each state** are
+  set there too: the fee cap (on paper and electronic), the maximum rate and the state car tax (and whether a trade-in lowers it; only for the buyer's estimate), with the date they were checked and their source. If one is missing or expired, dealers in
+  that state cannot raise their fee and no payment example shows; another state's is never used. Admins are told in January, 30 days before it expires, when it expires
+  and if it is missing.
 - **Auto-hide by reports** shows here and is changed in Content › Auto-moderation, together with the switch of its rule.
 
 ### How to use it
-1. Tap the value. 2. Type the new value (a whole number). 3. Choose or type the reason. 4. **Save**.
+1. Tap the value. 2. Type the new value. 3. Choose or type the reason. 4. **Save**.
+- Money is typed in **dollars**, with a point or a comma for the cents: `15`, `15.50`, `15,50` or `1,500.50`. Everything else (minutes, days, attempts) is a whole number.
+- Anything that can be read two ways is not guessed: “1.250” asks whether it is 1.25 or 1,250 and saves nothing.
+- An amount that changes **ten times or more** shows the before and after; tap **Save** again to confirm it.
 - It applies **from now on in all cities**. What already happened does not change (an edited post stays edited).
 - It goes into the audit trail with **before → after**, who and the reason.
 
@@ -207,7 +223,10 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 |---|---|
 | Value within its limits | It is saved, applies at once and goes into the audit trail. |
 | Outside its limits (e.g. 2 min to edit, minimum 5) | «Between 5 min and 1,440 min.» It is not saved. The database rejects it too. |
-| Not a whole number | «Type a whole number.» |
+| You type money with a comma (“1,5”, “12,50”) | It is $1.50 and $12.50. |
+| You type “1.250” | “Is 1.250 1.25 or 1,250? Write 1.25 or 1250.” Nothing is saved. |
+| From $15 to $1.50 (ten times) | “The price changes ten times or more ($15 → $1.50). Confirm it to save.” A second **Save** saves it. |
+| Not a whole number where one is needed | “Write a whole number: 15” Nothing is saved. |
 | The same value | «It already has that value.» |
 | READ-ONLY row | «It cannot be changed here yet: …» with the reason. |
 | You are not an Admin | You see the values; «Only an Admin changes settings.» |
@@ -223,13 +242,13 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 ### Support
 The **Support** section: business hours for the first reply to a case (8), days the team works (5 = Monday to Friday; 6 up to Saturday; 7
 every day), the hour it starts (9) and ends (18), cases one person opens per day (5; a safety case is never held back), the **Support role
-refund cap** per case (5000 cents = $50; Finance or an Admin refund more) and days to reopen a resolved case (7). The Support screens, My
+refund cap** per case ($50; Finance or an Admin refund more) and days to reopen a resolved case (7). The Support screens, My
 account (also Notifications › Support), the dashboard and El Compa state the hours with these values (at the top of the section it shows how
 they say it: «The team is available Monday to Friday, 9 AM to 6 PM»); the database computes each case's deadline with them, and it reads the
 cap at the moment of the refund.
 
 ### El Compa
-The **El Compa** section: the monthly spending cap (10000 cents = $100; 0 = no AI), the warning before the cap (80 %), the longest wait for
+The **El Compa** section: the monthly spending cap ($100; 0 = no AI), the warning before the cap (80 %), the longest wait for
 the AI (8000 ms; after that the fixed rules answer), the longest reply, messages per person per hour (20) and per day (60), turns per
 conversation (20), closing a conversation (24 hours), expiry of a prepared action (15 minutes), operations of the person that El Compa sees
 (10), **how long conversations are kept (12 months; after that, numbers only)**, the limits for auto-replies, for the copilot and for WhatsApp
@@ -286,7 +305,7 @@ The **per-minute caps** of this section (errors per minute and per phone, Wallet
 together**, and what the error cap discards is counted over the last 24 hours (System › Apps).
 
 ### Night: deadlines and the 6 PM cutoff
-- **Night** can now be changed here: how long the venue has to answer a table request (`noche_responder_min`), how long the table is held
+- **Night** can now be changed here: how many hours the customer and the venue have to say whether they arrived at an unmarked table with a deposit (`noche_aclarar_h`, 48; if the venue says they did not arrive, the customer gets another equal period once the notice reaches them), how long the venue has to answer a table request (`noche_responder_min`), how long the table is held
   (`noche_mesa_guardada_min`), how long the «now» queue lasts (`noche_fila_viva_min`) and the **cutoff for free cancellation**
   (`noche_corte_min`, 360 = 6 PM; it never falls below 2 hours before arrival).
 - Each reservation copies the cutoff when it is booked: a change only affects new ones. The reservation shows the minutes the venue really has left.
@@ -316,7 +335,8 @@ notices show the value from here.
   switches **Auto · quote from up to 3 shops** (`sol_pq_auto`) and **Auto · ask for a part** (`sol_pz`): 1 = on, 0 = off right away; requests
   already sent carry on.
 - **Money › Free plan · online orders or appointments per month** (`free_ops_cap`, 10; 0–1000): the ceiling for a Free business (online
-  orders, appointments, reservations and requests, per month of its city). When it is reached, its page shows Call. The dashboard (Plan, Menu,
+  orders, appointments, reservations and requests, per month of its city). It counts what the business accepted or
+  still has to answer: what was declined, expired or cancelled before being accepted does not count. When it is reached, its page shows Call. The dashboard (Plan, Menu,
   Services) and the Super Admin (Plans, Catalog) state the value.
 - **Licenses:** the review notice (`lic_aviso_dias`, 14 days) is also stated by Analytics («EXPIRING IN 14 DAYS»).
 

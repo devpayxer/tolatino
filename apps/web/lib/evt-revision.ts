@@ -9,6 +9,7 @@ import { cfgSql, valor } from "./config";
 import { db, tx } from "./db";
 import { esSuNegocio, susNegocios } from "./su-persona";
 import { idioma } from "./idioma";
+import { MOTIVO } from "./motivo-seguridad";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { aBorrador, aplicarPendiente, filaEvento, registrar } from "./evt";
 import { EVT_NO, cambiosQueImportan, type Bi, type BorradorEvt, type EstadoEvt, type FormatoKey } from "./evt-comun";
@@ -35,11 +36,11 @@ export async function avisarEvtOculto(negocio: string, id: string, evento: strin
   if (await calla("event", id, motivo)) return; // 24 dic · ya sale el del aviso de derechos de autor
   await avisarNegocio(negocio, "evt_oculto", { evento, motivo: motivo.slice(0, 160) }, { href: RUTA_AVISO("event", id), ref: ["event", id] }).catch(() => undefined);
 }
-/* S-46 · Oculto por seguridad: el mismo motivo y la misma apelación, y además qué pasa con los boletos y con sus pagos. */
-export async function avisarEvtFrenado(negocio: string, id: string, evento: string, motivo: string, cancelado: boolean) {
+/* S-46 · Oculto por seguridad: una frase fija (nunca lo que escribió el equipo) y la misma apelación, y además qué pasa con los boletos y con sus pagos. */
+export async function avisarEvtFrenado(negocio: string, id: string, evento: string, cancelado: boolean) {
   const boletos: Bi = cancelado ? { es: "Se canceló y a cada persona se le devuelve lo que pagó.", en: "It was cancelled and everyone gets back what they paid." }
     : { es: "Lo que ya empezó o ya pasó lo revisa nuestro equipo.", en: "What already started or already happened is reviewed by our team." };
-  await avisarNegocio(negocio, "evt_oculto_seguridad", { evento, motivo: motivo.slice(0, 160), boletos }, { href: RUTA_AVISO("event", id), ref: ["event", id] }).catch(() => undefined);
+  await avisarNegocio(negocio, "evt_oculto_seguridad", { evento, motivo: MOTIVO.evento, boletos }, { href: RUTA_AVISO("event", id), ref: ["event", id] }).catch(() => undefined);
 }
 export async function avisarOrgBloqueado(negocio: string, nombre: string, motivo: string) {
   await avisarNegocio(negocio, "evt_bloqueado", { negocio: nombre, motivo: motivo.slice(0, 160) }, { href: RUTA_AVISO("evt_org", negocio), ref: ["business", negocio] }).catch(() => undefined);
@@ -137,7 +138,7 @@ export async function ocultarEvento(s: Staff, id: string, ocultar: boolean, moti
   if (seguridad) {
     // Lo que ya tenía su liquidación queda retenido a la vista desde ahora; la base ya no lo deja pagar aunque esto se corte (lo sigue el barrido).
     await (await import("./evt-liquidacion")).retenerCongeladas(r.neg).catch((e) => console.error("[evt-revision] retener", String((e as Error)?.message ?? e).slice(0, 200)));
-    await avisarEvtFrenado(r.neg, id, r.t!, m, !!r.cx);
+    await avisarEvtFrenado(r.neg, id, r.t!, !!r.cx);
   } else if (ocultar) await avisarEvtOculto(r.neg, id, r.t!, m);
   else await avisarNegocio(r.neg, r.cx ? "evt_visible_cancelado" : "evt_visible", { evento: r.t! }, { href: panel(r.neg, id), ref: ["event", id] }).catch(() => undefined);
   return { err: null };

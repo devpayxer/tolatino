@@ -36,7 +36,9 @@ export function tiendaSeVeComoEs({ existsSync, falla, sinComent }) {
   if (!/local: f\.cat === "NEG-TIENDA" \? await vitrinaTienda\(f\.id, !!plan\) : null/.test(sinComent(P))) no(P, "la ficha de una tienda trae su vitrina, con el plan de verdad");
 
   // (c) · La página.
-  const sec = tramo(t, 'data-screen-label="Tienda · se compra en la tienda"', "{c && nC > 0 ? (");
+  const sec = tramo(t, 'data-screen-label={serv ? "Tienda · servicios" : "Tienda · se compra en la tienda"}', "{c && nC > 0 ? (");
+  // TIE-1 · Los servicios de la tienda van en su grupo, con el mismo trato: ninguno de los dos grupos deja apartar.
+  if (!/local\.arts\.filter\(\(x\) => !x\.serv\), false\], \[E2\("Servicios en la tienda", "In-store services"\), local\.arts\.filter\(\(x\) => x\.serv\), true\]/.test(t)) no(T, "todo lo de la vitrina sale: lo que se compra y los servicios, cada uno en su grupo");
   if (!sec || !/<MenuItemRow [^>]*\boff\b/.test(sec) || !/"21\+ · SOLO EN LA TIENDA"/.test(sec)) no(T, "lo que se compra en la tienda sale con su precio y su etiqueta");
   if (/onOpen|onPlus|onMinus|onClick|agregar\(|<Button/.test(sec)) no(T, "lo que se compra en la tienda no lleva botón: nunca se aparta");
   if (!t.includes("{cambios ? ` ${cambios}` : \"\"}") || !/\{cambios && <div data-cambios/.test(t)) no(T, "los días de cambio de la tienda se dicen en la nota y en la hoja del producto");

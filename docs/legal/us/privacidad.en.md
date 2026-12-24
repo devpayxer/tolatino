@@ -6,7 +6,7 @@ What data To'Latino keeps, why, who it is shared with, how long it is kept and w
 
 ## What changed
 - First version: it comes from the data inventory and the map of what is exported and deleted.
-- Corrected: doubtful photos go downsized to Anthropic; Cloudflare and Stripe are named. Own covers (23 Nov): Pexels no longer receives data.
+- Corrected: photos to Anthropic; Cloudflare, Stripe and Pexels; point saved with an address, photo in a message, denied permissions (23 Dec).
 - Added: DoorDash and hidden-number calls (Dec); text messages, location of an online driver, Vultr and menu photos (23 Dec).
 
 ## What we do not do
@@ -19,7 +19,8 @@ What data To'Latino keeps, why, who it is shared with, how long it is kept and w
 - **Your account:** your phone, your name and, if you add it, your email.
 - **What you do:** your orders, appointments, bookings, tickets and payments; your delivery addresses if you save them.
 - **What you post:** reviews, posts, comments, photos and messages.
-- **Your location:** only when you tap «Use my location», to show you what is nearby. As a customer, never in the background.
+- **Your location:** only when you tap «Use my location», to show you what is nearby or to fill in an address. If you use it in an address and
+  save it, the point where your phone is becomes your door's point; you can move it before saving. As a customer, never in the background.
 - **If you are a driver:** during a delivery your location is shared even with the screen off, with a visible notice on your phone. The order's
   business sees where you are and where you have been; the person who ordered sees your latest position from pickup on. The To'Latino team can see the
   route, with a recorded reason. It is kept 14 days.
@@ -92,16 +93,14 @@ The full list, item by item, is below in «The data we use and why».
 - **Review of photos shown in public:** it is done first by a To'Latino model, on To'Latino's servers. Only if that model doubts a photo (or,
   while it is off or not answering, any new public photo), a downsized version of the photo goes to Anthropic for a second opinion: up to 640
   pixels per side, without the camera's data and without anything about who uploaded it, their business or their city. Faces and text are not
-  blurred. If Anthropic does not answer, the photo stays under review and is not published. A verified business with 10 or more visible photos
-  and none removed in 90 days publishes its doubtful photos without that second opinion.
+  blurred. If Anthropic does not answer, the photo stays under review and is not published. An owner or team member of a checked business (with the badge, an approved claim or a verified license) may publish doubtful photos without this second opinion if the business has at least 10 visible photos and none removed in the last 90 days or hidden because of reports, and if that person has had no photo rejected or hidden in that period.
 - **Photos of a business's menu:** when a business uses «Read your menu from a photo», the photos of its menu go to Anthropic to get the items and prices.
   They are downsized (up to 1568 pixels per side), without the camera's data or the location, and without saying which business it is or who
   uploaded them; if a name or a phone number is printed on the menu, it is visible in the photo. To'Latino's model checks them first: a photo
   that does not pass is neither stored nor sent. They do not appear on the business page. They are deleted when the business adds the items or
   discards the reading, or if the reading fails; if it does nothing, from 30 days on. A photo that is uploaded but never read is deleted from
   24 hours on. [pending: still off.]
-- **Private photos** (Messages, help, delivery, claims, appointments, requests, trips) are not sent to Anthropic: only To'Latino's model looks at
-  them. The delivery photo can go to Stripe if a bank disputes the charge (above).
+- **Private photos** (Messages, help, delivery, claims, appointments, requests, trips) are not sent to Anthropic: To'Latino's model checks them and, if it flags one or cannot check it, a person looks at it. A photo in a message is looked at this way by a person on the team even if nobody reports it, and it is logged. The delivery photo can go to Stripe if a bank disputes the charge (above).
 - **«Directions»:** if you tap it, the address of the place goes to your phone's maps app (on a computer, to Google Maps in your browser).
 - **If the law requires it:** [pending: how we respond to a legal order, to be written with the lawyer.]
 
@@ -111,6 +110,8 @@ The full list, item by item, is below in «The data we use and why».
 - A delivery's location: 14 days; after that only the distance and the time.
 - Our own analytics: 13 months. App crashes and errors: 90 days.
 - Conversations with El Compa: 12 months. Your Support cases: while open and one year after.
+- A turn for a church's or food pantry's help (your nickname, the time and for how many): 7 days after the turn, and right away if you ask to
+  delete your account. If that place asks you to wait before coming back, we keep the day you can return, for 31 days at most. Our backups are encrypted and erased after 35 days.
 - Ticket scans at the door: 13 months with detail; after that only the numbers.
 - A call with a hidden number: our record (the time, the duration, the cost and how it ended, without phone numbers) is kept as part of the order;
   the fingerprint of the caller's phone is erased the next day. [pending: own period for the record, to be set with the lawyer.]
@@ -124,7 +125,8 @@ The full list, item by item, is below in «The data we use and why».
   you delete your account» says what is done with each one and why.
 - **Correct:** you change your name, your photo, your email and your addresses in My account.
 - **Notifications, sessions and permissions:** you turn off each type of notification in My account › Notifications; you close your sessions
-  and your passkeys in My account › Privacy; you say no to the camera, location or notifications, and the app asks again only when it uses them.
+  and your passkeys in My account › Privacy; you say no to the camera, location or notifications, and the app keeps
+  working; if you use something that needs one, it tells you how to turn it on in your phone's or your browser's settings.
 
 ## Security
 Everything travels encrypted (HTTPS). The most sensitive data (health notes, children's data, notification tokens) is stored encrypted. The

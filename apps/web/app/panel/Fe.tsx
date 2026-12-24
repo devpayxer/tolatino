@@ -2,17 +2,19 @@
 /* Lo que vendes › Tu herramienta de Iglesias. Diseño: Panel v2 · dash2-cat.js HEAD L447 y blocksE L488–507: misa → MISA EN ESPAÑOL y
    culto → TUS CULTOS DE LA SEMANA (atajos que se prenden y apagan; al menos uno), También en inglés, AYUDA GRATIS · SALE EN BUSCAR,
    Catecismo · inscripciones abiertas; despensa → «La ayuda de hoy» (Se acabó por hoy, Sin papeles, ropa, CADA CUÁNTO PUEDE VENIR UNA
-   FAMILIA); funeraria → «Precios y repatriación» (Las 24 horas, PRECIO TOTAL por servicio, plan de pagos como texto, REPATRIACIÓN A RD ·
-   DÍAS); REGLAS · NO SE APAGAN. Plan fase4-iglesias-inmuebles-autos.md §4ia y §5. La hora libre fuera de los atajos va en «Otro horario».
+   FAMILIA); funeraria → «Precios y repatriación» (Las 24 horas, PRECIO TOTAL por servicio, piezas, lista de precios con fecha y
+   países de repatriación con sus días: Ig-2); REGLAS · NO SE APAGAN. Plan fase4-iglesias-inmuebles-autos.md §4ia y §5. La hora libre fuera de los atajos va en «Otro horario».
    Cada toque se guarda en el servidor (acciones-fe.ts) con su línea en la auditoría. */
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import {
-  AYUDA, DIA_FE, LANG_FE, MODO_FE, QUE_FE, REGLAS_FE, REGLAS_FUN, REP, atajosDe, ayudaHoyTexto, conHorarios, cortoFe, enlaceTransmision, fechaFeTexto, fechasGrandes, horaFe, llevaDespensa, masDias, pideUnHorario, preguntasDe, rangoFe,
+  AYUDA, DIAS_REP_MAX, DIA_FE, LANG_FE, MODO_FE, PAISES_REP, QUE_FE, REGLAS_FE, REGLAS_FUN, atajosDe, ayudaHoyTexto, conHorarios, cortoFe, enlaceTransmision, fechaFeTexto, fechasGrandes, diasRep, horaFe, listaAl, listaTexto, llevaDespensa, masDias, pideUnHorario, preguntasDe, rangoFe,
   resumenFe, respuestaFe, tituloFe, type HerrFe, type HorarioFe, type ModoFechaFe,
 } from "@/lib/fe-comun";
 import { fechaCorta } from "@/lib/inscripciones-comun";
 import { feGuardar } from "./acciones-fe";
+import { velorioBloques, velorioDetalle } from "./Velorios";
+import { usd as usdC } from "@/lib/dinero-comun";
 import type { Ctx, Sec } from "./Panel";
 
 const lock = (t: string, s: string): Fila => ({ icon: "lock", ibg: "rgba(11,14,18,.06)", ifg: "var(--tl-ink)", t, s, compact: true });
@@ -53,6 +55,8 @@ export function herramientaFeBloques(c: Ctx): Sec {
     if (!h.agotado) out.push({ type: "note", tone: x.v && !h.ayudaDia?.pregunta ? "info" : "warn", icon: "clock", t: h.ayudaDia?.pregunta ? E2("Pon cuándo es la ayuda: hoy tu página dice «Pregunta el horario».", "Set when help is given: today your page says «Ask for the hours».") : `${E2("Tu página dice", "Your page says")}: ${[x.v, x.s].filter(Boolean).join(" · ")}` });
   };
   const horarioAyuda = () => {
+    // Ig-6 · Los turnos tienen su propia pantalla (cupos, la lista de hoy, cerrar el día). «Se acabó por hoy» también suelta los de hoy.
+    if (h.turnos && llevaDespensa(h) && !c.d.soloVer) out.push({ type: "rows", items: [{ icon: "users", t: E2("Turnos", "Turns"), s: E2("Para que nadie haga fila: cupos por hora, con un apodo.", "So nobody waits in line: spots per hour, with a nickname."), chev: true, onClick: () => location.assign(`/panel/${c.d.id}/turnos`) }] });
     out.push({ type: "group", k: E2("CUÁNDO ES LA AYUDA", "WHEN HELP IS GIVEN"), link: E2("Agregar día", "Add day"), onLink: () => c.det("fe:ayu:new") });
     if (h.ayudaHor.length) out.push({ type: "rows", cols: cols2, items: h.ayudaHor.map((x) => ({ key: x.id, icon: "clock", t: `${DIA_FE(es)[x.dow]![1].replace(/^./, (z) => z.toUpperCase())} ${rangoFe(x.min, x.fin, es)}`, s: x.que === "ropa" ? E2("Ropa", "Clothing") : E2("Despensa", "Food pantry"), compact: true,
       acts: [{ l: E2("Quitar", "Remove"), v: "soft", off: c.pending, onClick: () => save({ quitarAyudaHor: x.id }, E2("Quitado · ya no sale en tu página.", "Removed · no longer on your page.")) }] })) });
@@ -75,8 +79,22 @@ export function herramientaFeBloques(c: Ctx): Sec {
     out.push({ type: "group", k: E2("PRECIO TOTAL · SALE EN TU PÁGINA", "TOTAL PRICE · SHOWS ON YOUR PAGE") });
     if (!h.totales.length) out.push({ type: "note", tone: "warn", icon: "info", t: E2("Primero agrega tus servicios con «Precio total por escrito» en Servicios.", "First add your services with “Written total price” in Services."), cta: E2("Servicios", "Services"), onCta: () => c.go("mod", "servicios") });
     for (const it of h.totales) out.push(pasoSrv({ t: es ? it.name.es : it.name.en || it.name.es, s: E2("El total por escrito; lo que va aparte se dice.", "The written total; anything extra is stated."), n: it.cents, fmt: usd,
-      sig: (n, d) => d < 0 ? Math.max(50000, Math.ceil(n / 10000) * 10000 - 10000) : Math.min(3000000, Math.floor(n / 10000) * 10000 + 10000), save: (n) => save({ precio: { item: it.id, cents: n } }) }));
-    if (h.repatria) out.push({ type: "chips", k: E2("REPATRIACIÓN A RD · DÍAS", "REPATRIATION TO THE DR · DAYS"), items: REP.map((r) => ({ l: `${r}${E2(" días", " days")}`, v: h.rep === r ? "selected" : "filter", onClick: () => save({ rep: r }) })) });
+      sig: (n, d) => d < 0 ? Math.max(50000, Math.ceil(n / 10000) * 10000 - 10000) : Math.min(3000000, Math.max(50000, Math.floor(n / 10000) * 10000 + 10000)), save: (n) => save({ precio: { item: it.id, cents: n } }) }));
+    // Ig-2 · Las piezas sueltas (su precio se cambia en el servicio), la lista de precios con su fecha y los países de repatriación.
+    out.push({ type: "group", k: E2("PIEZAS SUELTAS", "SINGLE ITEMS"), link: E2("Agregar", "Add"), onLink: () => c.det("svc:new") });
+    if (h.piezas.length) out.push({ type: "rows", cols: cols2, items: h.piezas.map((x) => ({ key: x.id, icon: "bag", t: es ? x.name.es : x.name.en || x.name.es, s: `${x.cents ? usdC(x.cents) : E2("Sin precio", "No price")}${x.vende ? "" : E2(" · oculta", " · hidden")}`, chev: true, compact: true, onClick: () => c.det(`svc:${x.id}`) })) });
+    else out.push({ type: "note", tone: "info", icon: "bag", t: E2("Una urna, una copia del certificado, flores: agrégalas en Servicios como «Pieza suelta».", "An urn, a certificate copy, flowers: add them in Services as “Single item”.") });
+    const al = listaAl(h.preciosAl, [...h.totales, ...h.piezas].filter((x) => x.vende));
+    out.push({ type: "rows", k: E2("TU LISTA DE PRECIOS", "YOUR PRICE LIST"), items: [{ icon: al ? "check" : "dollar", t: al ? listaTexto(al, h.hoy, es) : E2("Sin lista de precios", "No price list"),
+      s: !al ? E2("Tu página dice «Pregunta el precio». Si los precios de arriba son los de hoy, ponle la fecha.", "Your page says “Ask for the price”. If the prices above are today’s, date the list.")
+        : al < masDias(h.hoy, -180) ? E2("Tu página dice «precio claro». Hace más de 6 meses: revisa que sigan iguales.", "Your page says “clear price”. It has been over 6 months: check they are still right.") : E2("Tu página dice «precio claro». Si cambias un precio, la fecha cambia sola.", "Your page says “clear price”. If you change a price, the date updates by itself."),
+      acts: [{ l: al ? E2("Siguen iguales", "Still the same") : E2("Son los de hoy", "They are today’s"), v: al ? "soft" as const : "primary" as const, off: c.pending, onClick: () => save({ lista: true }, E2("Lista con la fecha de hoy.", "List dated today.")) },
+        ...(al ? [{ l: E2("Quitar", "Remove"), v: "soft" as const, off: c.pending, onClick: () => save({ lista: false }, E2("Quitada · tu página dice «Pregunta el precio».", "Removed · your page says “Ask for the price”.")) }] : [])] }] });
+    out.push({ type: "group", k: E2("REPATRIACIÓN · PAÍSES Y DÍAS", "REPATRIATION · COUNTRIES AND DAYS"), link: E2("Agregar país", "Add country"), onLink: () => c.det("fe:pais:new") });
+    if (h.paises.length) out.push({ type: "rows", cols: cols2, items: h.paises.map((x) => ({ key: x.p, icon: "globe", t: es ? PAISES_REP[x.p]!.es : PAISES_REP[x.p]!.en, s: diasRep(x, es), compact: true,
+      acts: [{ l: E2("Quitar", "Remove"), v: "soft", off: c.pending, onClick: () => save({ quitarPais: x.p }, E2("Quitado · ya no sale en tu página.", "Removed · no longer on your page.")) }] })) });
+    else out.push({ type: "note", tone: h.repatria ? "warn" : "info", icon: "globe", t: h.repatria ? E2("Ofreces repatriación y no has dicho a qué países: tu página dice «Pregunta a qué países».", "You offer repatriation but have not said where: your page says “Ask to which countries”.") : E2("¿Envías restos a otro país? Agrega cada uno con los días que tarda.", "Do you send remains abroad? Add each country with the days it takes.") });
+    out.push(...velorioBloques(c)); // Ig-7
     reglas(REGLAS_FUN);
     return { blocks: out, ed: null };
   }
@@ -111,6 +129,7 @@ export function herramientaFeBloques(c: Ctx): Sec {
   if (mi) out.push({ type: "rows", items: [{ icon: "calendar", t: E2("Catecismo · inscripciones abiertas", "Catechism · registration open"),
     s: !h.hayCurso ? E2("Agrega el catecismo en Servicios (curso con grupos) para que salga.", "Add catechism in Services (course with groups) so it shows.") : h.catequesis ? E2("Las familias se inscriben en la app.", "Families register in the app.") : E2("Cerradas: no sale para inscribirse.", "Closed: not open for registration."),
     tgOn: h.catequesis, onTg: () => save({ catequesis: !h.catequesis }) }] });
+  out.push(...velorioBloques(c)); // Ig-7
   reglas(REGLAS_FE);
   return { blocks: out, ed: null };
 }
@@ -169,8 +188,19 @@ function videoFe(c: Ctx, h: HerrFe): Sec {
   return { blocks: [
     { type: "head", eye: E2("HORARIOS Y AYUDA", "SCHEDULE AND HELP"), t: E2("Transmisión en video", "Video livestream"), s: E2("Tu página pone un botón que abre tu video en su sitio.", "Your page shows a button that opens your video on its site."), onBack: c.closeDet },
     { type: "field", k: E2("ENLACE", "LINK"), val: z.url, max: 300, im: "url", ph: "youtube.com/@tuiglesia/live", help: E2("YouTube, Facebook, Instagram, TikTok, Twitch o Vimeo. Déjalo vacío para quitarlo.", "YouTube, Facebook, Instagram, TikTok, Twitch or Vimeo. Leave it empty to remove it."), onChange: (v) => F.set({ url: v.slice(0, 300) }) },
-    mal ? { type: "note", tone: "warn", icon: "info", t: E2("Ese enlace no sirve: tiene que ser tu video, no una página para dar dinero.", "That link does not work: it has to be your video, not a page for giving money.") } : null,
+    mal ? { type: "note", falta: true, tone: "warn", icon: "info", t: E2("Ese enlace no sirve: tiene que ser tu video, no una página para dar dinero.", "That link does not work: it has to be your video, not a page for giving money.") } : null,
   ], ed: { F, l: E2("Guardar", "Save"), valid: !mal, apply: (d) => feGuardar(c.d.id, { transmision: d.url }), toast: E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."), onDone: () => c.closeDet() } };
+}
+/* «País de repatriación» (fe:pais:new): el país y los días que tarda, de menos a más. Volver a poner un país cambia sus días. */
+function paisNuevo(c: Ctx, h: HerrFe): Sec {
+  const { E2, es } = c, F = c.form("det:fe:pais:new", { p: "", a: 0, b: 0 }), z = F.d, dia = (n: number) => (n ? `${n} ${n === 1 ? E2("día", "day") : E2("días", "days")}` : E2("Sin poner", "Not set"));
+  return { blocks: [
+    { type: "head", eye: E2("PRECIOS Y REPATRIACIÓN", "PRICES AND REPATRIATION"), t: E2("País de repatriación", "Repatriation country"), s: E2("Pon los días que de verdad tardas. Salen en tu página.", "Set the days it really takes you. They show on your page."), onBack: c.closeDet },
+    { type: "chips", k: E2("PAÍS", "COUNTRY"), items: Object.entries(PAISES_REP).map(([k, n]) => ({ l: es ? n.es : n.en, v: z.p === k ? "selected" : "filter", onClick: () => { const x = h.paises.find((q) => q.p === k); F.set(x ? { p: k, a: x.a, b: x.b } : { p: k }); } })) },
+    { type: "step", t: E2("Mínimo", "At least"), v: dia(z.a), onM: () => F.set({ a: Math.max(1, z.a - 1) }), onP: () => F.set({ a: Math.min(DIAS_REP_MAX, z.a + 1), b: Math.max(z.b, Math.min(DIAS_REP_MAX, z.a + 1)) }) },
+    { type: "step", t: E2("Máximo", "At most"), v: dia(z.b), onM: () => F.set({ b: Math.max(z.a, 1, z.b - 1) }), onP: () => F.set({ b: Math.min(DIAS_REP_MAX, z.b + 1) }) },
+  ], ed: { F, l: E2("Agregar", "Add"), always: true, valid: !!z.p && z.a >= 1 && z.b >= z.a, apply: (d) => feGuardar(c.d.id, { pais: { p: d.p, a: d.a, b: d.b } }),
+    toast: E2("Agregado · ya sale en tu página.", "Added · it shows on your page now."), onDone: () => c.closeDet() } };
 }
 /* «Hora de fin» (fe:fin): una línea por horario; cada toque se guarda. */
 function finDeHorarios(c: Ctx, h: HerrFe): Sec {
@@ -181,8 +211,10 @@ function finDeHorarios(c: Ctx, h: HerrFe): Sec {
 
 /* Detalle «Otro horario» (fe:hor:new): día, hora, nombre, idioma y qué es. */
 export function feDetalle(c: Ctx, id: string): Sec {
+  if (id.startsWith("fe:vel:")) return velorioDetalle(c, id); // Ig-7
   const { E2, es } = c, h = c.svc?.fe;
   if (h && conHorarios(h.kind)) { if (id === "fe:fecha:new") return fechaNueva(c, h); if (id === "fe:video") return videoFe(c, h); if (id === "fe:fin") return finDeHorarios(c, h); }
+  if (h?.kind === "fun" && id === "fe:pais:new") return paisNuevo(c, h);
   if (h && id === "fe:ayu:new" && (llevaDespensa(h) || h.help.includes("ropa"))) return ayudaNueva(c, h);
   if (!h || id !== "fe:hor:new") return { blocks: [{ type: "head", t: E2("Ya no está", "No longer here"), onBack: c.closeDet }], ed: null };
   const k0 = kindDe(h);

@@ -1,5 +1,6 @@
 import "server-only";
 import { cadaSilla } from "./modelo-precios";
+import { frenoPorReclamo } from "./ayuda-etapa";
 import { ponerAcceso, txAcceso } from "./acceso-db";
 import { noCambia, type NoCambia } from "./cambio-cita";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, trabaja, DIAS, type Ctx, type Hueco, type Persona, type Q } from "./citas";
@@ -29,7 +30,7 @@ type No = { ok: false; msg: Bi };
 export type ResN = { ok: true } | No;
 const bi = (es: string, en: string): Bi => ({ es, en });
 const no = (es: string, en: string): No => ({ ok: false, msg: { es, en } });
-const NUM = /^C-\d{1,10}$/, CATS = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
+const NUM = /^C-\d{1,10}$/, CATS = ["NEG-BELL", "NEG-TIENDA", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
 const NO_ES = no("Esa cita no existe.", "That booking does not exist."), YA = no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
 const CERRADO = bi("Tu negocio no está activo: no se pueden mover citas.", "Your business is not active: bookings cannot be moved.");
 const HAY_CAMBIO: Record<"business" | "customer", Bi> = {
@@ -95,6 +96,7 @@ export async function pasarCita(negocio: string, numero: string, miembro: string
     const o = await citaDelNegocio(c, negocio, numero, true);
     if (!o) return NO_ES;
     if (!sinEmpezar(o) || o.mid === a) return YA;
+    const freno = await frenoPorReclamo(c, o.id, "pasar"); if (freno) return { ok: false, msg: freno }; // S-85
     if (await yaVarias(c, o.id, "reassigned")) return no(`Ya cambiaste ${VECES} veces a quien atiende esta cita. Llama al cliente o cancélala.`, `You already changed who takes this booking ${VECES} times. Call the client or cancel it.`);
     const q = await aQuien(c, o);
     if (q.no) return { ok: false, msg: q.no };
@@ -158,6 +160,7 @@ export async function proponerHora(negocio: string, numero: string, f: { i: numb
     const o = await citaDelNegocio(c, negocio, numero, true);
     if (!o) return NO_ES;
     if (!sinEmpezar(o)) return YA;
+    const freno = await frenoPorReclamo(c, o.id, "cambio"); if (freno) return { ok: false, msg: freno }; // S-85
     if (await yaVarias(c, o.id, "change_proposed")) return no(`Ya propusiste ${VECES} horas para esta cita. Llama al cliente o cancélala.`, `You already proposed ${VECES} times for this booking. Call the client or cancel it.`);
     const A = await agenda(c, o);
     if (A.no) return { ok: false, msg: A.no };

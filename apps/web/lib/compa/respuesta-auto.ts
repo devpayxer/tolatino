@@ -116,7 +116,7 @@ export async function guardarAuto(userId: string, negocio: string, x: CambioAuto
   if (!b) return no("Ese negocio no existe.", "That business does not exist.");
   const freno = x.enabled === true ? await frenoMensajes(negocio) : null;
   if (freno) return { ok: false, msg: TXT_FRENO[freno] };
-  if (!b.pro) return no("Las respuestas automáticas de El Compa son de Pro.", "El Compa auto-replies are a Pro feature.");
+  if (!b.pro) return no("Las respuestas automáticas de El Compa no están en tu plan.", "El Compa auto-replies are not in your plan.");
   if (x.enabled === true && pausa) return no("To’Latino apagó las respuestas automáticas de tu negocio. Si crees que es un error, escríbele a Soporte.", "To’Latino turned off auto-replies for your business. If you think it’s a mistake, write to Support.");
   let temas: Tema[] | null = null;
   if (x.temas) {
@@ -138,6 +138,8 @@ export async function guardarAuto(userId: string, negocio: string, x: CambioAuto
   if (x.nota) {
     nota = { es: limpia(x.nota.es), en: limpia(x.nota.en) };
     if (nota.es.length > 400 || nota.en.length > 400) return no("La nota es de 400 letras como máximo.", "The note is 400 characters at most.");
+    const vj = await (await import("../vivienda-textos")).frenoVivienda(negocio, { es: [nota.es], en: [nota.en], donde: "Lo que El Compa debe saber", actor: userId }); // Br-2 · Bienes Raíces: vivienda justa
+    if (vj) return no(vj.es, vj.en);
     if (/(\d[\s.\-()]*){10}/.test(`${nota.es} ${nota.en}`)) return no("Sin teléfonos en la nota: El Compa no comparte teléfonos.", "No phone numbers in the note: El Compa does not share phones.");
   }
   try {
@@ -160,7 +162,7 @@ export async function guardarAuto(userId: string, negocio: string, x: CambioAuto
         [userId, negocio, b.ciudad, JSON.stringify(antes), JSON.stringify(despues)]);
     });
   } catch (e) {
-    if (/compa_solo_pro/.test(String((e as Error).message))) return no("Las respuestas automáticas de El Compa son de Pro.", "El Compa auto-replies are a Pro feature.");
+    if (/compa_solo_pro/.test(String((e as Error).message))) return no("Las respuestas automáticas de El Compa no están en tu plan.", "El Compa auto-replies are not in your plan.");
     throw e;
   }
   return { ok: true };

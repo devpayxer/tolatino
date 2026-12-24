@@ -36,9 +36,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         import("./fiestas-reservas"), import("./viajes"), import("./solicitudes"), import("./total-escrito"), import("./ayuda"), import("./cobros"), import("./estimados"), import("./noche"), import("./noche-reservas"), import("./edu"), import("./ninos"), import("./ninos-privado"), import("./deporte"), import("./inscripciones"), import("./fe"), import("./inmuebles"), import("./autos"), import("./licencias"), import("./visitas-inm"), import("./comunidad-hilo"), import("./moderacion"), import("./hoy"), import("./tabla"), import("./invitar"), import("./cupones"), import("./avisos"), import("./rsvp"), import("./boletos"), import("./boletos-despues"), import("./espera")]);
       const [cxs, liq, ser, pta, paq, evp, eav] = await Promise.all([import("./evt-cambios"), import("./evt-liquidacion"), import("./evt-series"), import("./puerta"), import("./puerta-paquete"), import("./evento-privado"), import("./evt-avisos")]);
       const T: Tarea[] = [
-        ["citas", () => citas.vencerCitas({})], ["citasSalidas", async () => (await import("./citas-salidas")).barrerSalidas(citas.AVISOS)], ["mesas", () => mesas.vencerMesas({})], ["pedidos", () => pedidos.vencer({})], ["mercado", () => mercado.vencerMercado({})], ["mayoreo", async () => (await import("./mayoreo")).vencerMayoreo()], ["puestos", async () => (await import("./puestos")).barrerPuestos()],
+        ["citas", () => citas.vencerCitas({})], ["saludVolver", async () => (await import("./salud-proxima")).barrerProximas()], ["saludFila", async () => (await import("./salud-fila")).barrerFila()], ["saludEspera", async () => (await import("./salud-espera")).barrerEsperas()], ["saludParada", async () => (await import("./salud-parada")).barrerParadas()], ["saludMensajes", async () => (await import("./salud-mensajes")).barrerMensajesSalud()], ["citasSalidas", async () => (await import("./citas-salidas")).barrerSalidas(citas.AVISOS)], ["mesas", () => mesas.vencerMesas({})], ["pedidos", () => pedidos.vencer({})], ["mercado", () => mercado.vencerMercado({})], ["mayoreo", async () => (await import("./mayoreo")).vencerMayoreo()], ["puestos", async () => (await import("./puestos")).barrerPuestos()],
         ["apartados", () => apartados.barrerApartados({})], ["layaway", () => layaway.barrerPlanes({})], ["planes", () => planes.barrerPlanes({})], ["rentas", () => rentas.barrerRentas({})],
-        ["fiestas", () => fiestas.barrerFiestas({})], ["viajes", () => viajes.barrerViajes({})], ["solicitudes", () => solicitudes.vencerSolicitudes({})], ["emergencias", () => solicitudes.vencerEmergencias({})],
+        ["fiestas", () => fiestas.barrerFiestas({})], ["viajes", () => viajes.barrerViajes({})], ["viajesSalidas", async () => (await import("./viajes-salidas")).barrerSalidasViaje(viajes.AVISOS_VIAJE)], ["viajesCambios", async () => (await import("./viajes-cambios")).barrerCambiosViaje()], ["solicitudes", () => solicitudes.vencerSolicitudes({})], ["emergencias", () => solicitudes.vencerEmergencias({})],
         ["totales", () => totales.vencerTotales()], ["ayudas", () => ayuda.escalarVencidas()],
         // 24 dic · Derechos de autor: avisa cuando se puede volver a mostrar y antes del último día; ese día, sin demanda avisada, vuelve a mostrarse; y cierra lo que nadie contestó.
         ["derechos", async () => (await import("./derechos")).barrerDerechos()],
@@ -46,11 +46,20 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["citasAlAbrir", async () => (await import("./citas-aviso-abrir")).avisarAlAbrir()],
         // 22 dic (Citas · salidas) · «No me atendieron» sin respuesta del negocio a tiempo: la cita se cancela y vuelve lo pagado. Y la rebaja acordada a media cita que no se terminó de aplicar.
         ["citasNoAtendidas", async () => (await import("./citas-no-atendida")).barrerNoAtendidas()], ["ayudaRebajas", async () => (await import("./ayuda-acuerdo")).barrerRebajas()],
+        ["cuentasDeCobro", async () => (await import("./cobro-queda-alertas")).revisarCuentas()], // Seguridad · S-95
         ["depositoSobra", async () => (await import("./deposito-sobra")).barrerSobras()],
         ["depositoTope", async () => (await import("./deposito-tope")).barrerTopes()], // Hogar (0835) · el depósito que pasó del tope del estado al aprobar
+        // 23 dic (decisiones DE y EB, subida 2) · Lo que nadie aceptó de quien ya no sigue se cancela y su dinero vuelve; y la visita pagada de un plan que nadie marcó. Antes del aviso «negociosIdos».
+        // 24 dic (S-46, decisión IY) · Lo que falte de un negocio frenado por seguridad: cancelar lo no recibido, devolverlo y avisar. Antes de «partesCierre».
+        ["frenados", async () => (await import("./frenar-negocio")).barrerFrenados()],
+        ["partesCierre", async () => (await import("./partes-cierre")).barrerCierres()],
+        ["planesSinDar", async () => (await import("./planes")).barrerVisitasSinDar()],
         // 23 dic (H-1b, P2) · El negocio que dejó de dar servicio: la renta que nadie recogió se cierra y cada cliente con algo vivo recibe un aviso, uno por negocio.
+        ["viviendaTextos", async () => (await import("./vivienda-textos")).barrerTextosVivienda()],
         ["rentasNoRecogidas", () => rentas.barrerNoRecogidas()],
+        // Br-2 · Vivienda justa: cada texto que cambió en un negocio de Bienes Raíces, o un cuarto que se ofrece en Comunidad, se revisa; y todo, con cada frase nueva.
         ["negociosIdos", async () => (await import("./negocio-se-fue")).barrerNegociosIdos()],
+        ["velorios", async () => (await import("./velorio")).barrerVelorios()],
         // Fiestas: «Libre este sábado» (filtro y tarjeta) cambia solo cuando cambia el día en la ciudad.
         // Fiestas, el día (FI-1a): el «no llegó» y el «no estaba» que nadie cerró, y la devolución que se cortó a medias.
         ["fiestasElDia", async () => (await import("./fiestas-dia")).barrerDia()],
@@ -77,6 +86,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["deporte", () => dep.barrerDeporte()],
         // Iglesias (4ia): la tarjeta y los filtros del día («Se acabó por hoy» se apaga solo al cambiar el día en la ciudad).
         ["fe", () => fe.barrerFe()],
+        // Iglesias, Ig-6: los turnos de la ayuda. Lo que se borra a los 7 días, el conteo del día, lo que el lugar soltó y los dos avisos.
+        ["turnos", async () => (await import("./turnos")).barrerTurnos()],
         // Bienes Raíces (4ib): las horas de visita 14 días adelante, las que ya pasaron se cierran, la tarjeta y los filtros del día.
         ["inmuebles", () => inm.barrerInm()],
         // Venta de Autos (4ic): el recálculo por lotes si cambió el tope o el impuesto, y los totales, la tarjeta y los filtros del día.
@@ -131,7 +142,13 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["noEntregados", async () => (await import("./encargo-no-entregado")).barrerNoEntregados()],
         // A-1 · Un pedido con envío que sigue «En camino» demasiado: el aviso al negocio (una vez) y, más tarde, la alerta al equipo, que se cierra sola.
         ["cierreSinCancelar", async () => (await import("./pedido-cancelar")).avisarCierreSinCancelar()],
+        // S-89 · Un pedido o un encargo aceptado que llega a su hora sin estar listo, y el listo que nadie recoge: avisos, otra hora, el equipo y su cierre.
+        ["pedidosTarde", async () => (await import("./pedido-tarde")).barrerPedidosTarde()],
+        // C-11a (1281) · La tarjeta en garantía de una mesa: los avisos que se deben, el cobro a las 48 horas, la devolución y lo que se suelta.
+        ["garantiasMesa", async () => (await import("./mesa-garantia")).barrerGarantias()],
         ["entregasTarde", async () => (await import("./entrega-tarde")).barrerEntregasTarde()],
+        // TIE-0 · S8 · Lo de una tienda ya pagado que nadie recoge: avisos el día y a los 3 días; pasados los días de la tienda, la cola del equipo. No mueve dinero.
+        ["sinRecoger", async () => (await import("./sin-recoger")).barrerSinRecoger()],
         // P-2 · Los encargos aceptados: el que llega a su día de preparación pasa a «En cocina» (una vez), el recordatorio al negocio y el cobro que quedó
         // pendiente al aceptar (con su aviso y su recibo).
         ["encargos", async () => (await import("./encargos-ciclo")).barrerEncargos()],
@@ -146,6 +163,12 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["vehRetiros", async () => (await import("./recordatorios-veh")).barrerRetirosVeh()],
         // 25 nov (revisión de 621f214) · La cancelación tarde cobrada que quedó sin su regla (el proceso se cortó) y el aviso de lo aplicado que no quedó.
         ["cobradasTarde", () => cobros.barrerCobradasTarde()],
+        // S-82 · Lo que se debe devolver y todavía no volvió, y lo que nadie llegó a decir (el proceso se cortó).
+        // 24 dic · Las disputas guardadas como perdidas, una pregunta al banco por cada una: la consulta que cerró sin quitar dinero se corrige.
+        ["consultasDelBanco", async () => (await import("./disputas")).revisarConsultas()],
+        // TIE-0 · S4 · Un apartado soltado cuyo aviso no quedó: el mismo aviso, antes de que «deudas» mande el suyo, que solo habla de la tarjeta.
+        ["soltados", async () => (await import("./apartado-soltar")).barrerSoltados()],
+        ["deudas", async () => (await import("./devolucion-sola")).barrerDeudas()],
         // Cambios del evento y dinero del organizador (6e): las cancelaciones que quedaron a medias siguen (devolución total por orden, una vez)
         // con sus avisos; la liquidación del martes por fecha (retener o transferir; la base decide los montos); lo que quedó en camino se
         // reintenta con la misma llave; un ajuste sin liquidación siguiente revierte la transferencia.
@@ -241,6 +264,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 9j · Sistema › Salud: lo que se mide cada 5 minutos (la base, el barrido, la cola del push, el disco y los errores; health_checks, 30 días) y
         // las llaves del llavero que vencen en 30 días o vencieron (aviso a los Admins, una vez por llave, versión y etapa).
         ["salud", async () => (await import("./sistema/salud")).medirSalud()], ["llavesVencen", async () => (await import("./sistema/salud")).avisarLlavesQueVencen()],
+        // Va-1f · Las reglas por estado de Venta de Autos que faltan, vencen o son del año pasado: aviso a los Admins, una vez por motivo.
+        ["reglasDealer", async () => (await import("./admin-dealer-estado")).avisarReglasDealer()],
         // 9o · Producción como código: el aviso al equipo de cada vuelta atrás o despliegue que no salió (una vez), la alerta crítica si la restauración de
         // prueba falló o no corrió en 8 días (solo producción; guardián respaldoRestaurado) y el anuncio a los vecinos antes de un mantenimiento programado.
         ["despliegues", async () => (await import("./sistema/despliegues")).avisarDespliegues()], ["respaldosVigilar", async () => (await import("./sistema/despliegues")).vigilarRespaldos()],
@@ -268,6 +293,10 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["alertasDinero", async () => (await import("./dinero-alertas")).barrerAlertasDinero()], ["planPro", async () => (await import("./suscripcion")).procesar()],
         // 9t3 · Los cobros de Pro que quedaron en camino (Stripe no contestó o el proceso murió) se terminan con su llave; pasadas 23 h, la alerta.
         ["cobrosPro", async () => (await import("./suscripcion")).barrerCobrosPro()],
+        ["proSube", async () => (await import("./suscripcion")).avisarSubidasPro()],
+        // 23 dic (plan cta2) · Lo que esperaba al banco de quien ya no puede pagar un negocio se suelta (o se devuelve), y los traspasos que vencieron.
+        ["verificacionesDelAnterior", async () => (await import("./suscripcion")).barrerVerificacionesDelAnterior()],
+        ["traspasos", async () => (await import("./traspaso")).barrerTraspasos()],
         // 9t4 · Los demás cobros con tarjeta guardada (planes del Hogar, rentas, renovaciones de patrocinios) que quedaron en camino, igual.
         ["cobrosFuera", async () => (await import("./cobro-fuera")).barrerCobrosFuera()],
         // 9t6 · Las renovaciones de retenciones cuya vieja ya no está retenida (la renta o la cita se cerraron mientras iban en camino; las demás las recorre
@@ -286,6 +315,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["vacantes", async () => (await import("./alertas")).barrerVacantes()], ["temasResenas", async () => (await import("./temas")).rehacerTemas()],
         // 9t · «Avísame si se libera» de una mesa: a quien le quedó libre su hora se le guarda la mesa y se le avisa una vez (vence lo que pasó).
         ["esperaMesas", async () => (await import("./mesa-espera")).barrerEsperaMesas()],
+        // C-11a · La fila de hoy: al cerrar el local, los que esperaban salen y se les dice; el nombre anotado en la puerta se borra a las 24 horas.
+        ["filaHoy", async () => (await import("./fila-hoy")).barrerFila()],
         // 9n · Repartidor y colas: las ofertas que vencieron (el negocio lo sabe), la foto de la entrega a los días de Configuración y el «tomado» que vence.
         // C-6 · Las fotos de una carta ya leída o que nadie mandó a leer salen del almacén, la lectura colgada caduca y el borrador sin aplicar se borra a los 30 días.
         ["cartaPurga", async () => (await import("./carta-foto")).barrerCartas()],
@@ -315,7 +346,11 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // con permiso, y las privadas sin variantes las reciben (lib/fotos-privadas.ts barrerPrivadas). Las fotos privadas de una ayuda (Salud, Pro…)
         // se borran a los sp_fotos_ayuda_dias de cerrarse, con su renglón en la auditoría (lib/ayuda-cita.ts purgarFotosAyuda). Guardián fotosPrivadasConPermiso.
         ["fotosPrivadas", async () => (await import("./fotos-privadas")).barrerPrivadas()],
+        // Seguridad · S-84 · Un archivo está en su dirección pública mientras algo visible lo usa: la cola por dueño (1127), lo que sale primero.
+        ["archivos", async () => (await import("./archivo-publico")).barrerArchivos()],
         ["fotosAyudaPurga", async () => (await import("./ayuda-cita")).purgarFotosAyuda()],
+        // 23 dic (Transporte) · Las direcciones, la nota y las fotos de un viaje, una caja o una mudanza salen a los sp_notas_purga_dias de que termina (lib/viaje-purga.ts). Guardián datosDelViaje.
+        ["viajesPurga", async () => (await import("./viaje-purga")).purgarViajes()],
         // F3b (22 nov) · Las privadas de Mensajes, ayuda, entrega y reclamo subidas antes de sus variantes las reciben, por tandas y por el índice parcial
         // de 0210 (lib/fotos-privadas.ts barrerVariantesDeRuta). F4 · Las cifras de fotos del Super Admin son un derivado (0210 media_cifras_cache):
         // se rehacen si tienen más de 10 minutos (la pantalla nunca recorre media). Guardianes fotosPrivadasConPermiso y fotosCifrasEnElAdmin.
@@ -326,10 +361,11 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["almacenHuerfanas", async () => (await import("./almacen-huerfanas")).barrerHuerfanas()],
         // s1 (0311) · La purga del borde: las direcciones de fotos que salieron del almacén y Cloudflare todavía no soltó se le piden otra vez (en lotes de 100,
         // con su tope de intentos y el aviso a los Admins de las agotadas). Sin la llave de Cloudflare la cola espera (Sistema › Salud). Guardián bordeSueltaLoBorrado.
+        ["videos", async () => (await import("./video-archivo")).barrerVideos()], // S-47 · un video está en su dirección pública mientras se ve
         ["bordePurga", async () => { await (await import("./borde")).barrerBorde(); }],
         // 9n-4 · «Me lo devolvieron» sin respuesta: recordatorio a la mitad y cierre a los ayuda_devuelto_dias (4if). El Repartidor: la oferta sola a los que
         // están en línea (rep_auto_intentos) y el recordatorio de los programados (rep_programado_min antes de estar listos).
-        ["ayudaDevuelto", async () => (await import("./ayuda-cita")).cerrarDevueltosSinRespuesta()], ["repartoSolo", async () => (await import("./repartidor-auto")).asignarSolos()],
+        ["ayudaDevuelto", async () => (await import("./ayuda-cita")).cerrarDevueltosSinRespuesta()], ["repartoSolo", async () => (await import("./repartidor-auto")).asignarSolos()], ["pasesRepartidor", async () => (await import("./repartidor-pase")).vencerPases()],
         // 9dd-3 · El respaldo de DoorDash Drive: atascadas, lecturas perdidas, cierres, «always», «fallback» sin oferta sola, altas y recobros.
         ["drive", async () => (await import("./drive-despacho")).barridoDrive()],
         // 9dd-9 · La conciliación diaria de DoorDash: tras la hora de la conciliación de Stripe, trae el reporte de los últimos días (una vez al día) y

@@ -29,7 +29,7 @@ export function proSalidas({ existsSync, falla, sinComent }) {
 
   if (!orden(DT, "if (t.version !== Math.round(Number(version))) return no(", "if (t.vencido) return no(", "status = 'accepted'")) mal(F, "se acepta la versión que se vio y sin vencer");
   if (!orden(PS, 'if (!conf || d !== "hired") return', 'if (paso !== "terminado") return YA;', "if (cambio) return no(", "status_detail = 'done'")) mal(F, "terminar exige un total aceptado y ningún cambio abierto");
-  if (!orden(PS, "if (!o.paso_hora) return no(", "status_detail = 'consulted'")) mal(F, "«Pasó la consulta» sale desde su hora");
+  if (!orden(PS.slice(PS.indexOf('if (paso === "consulta")')), "if (!o.paso_hora) return no(", "status_detail = 'consulted'")) mal(F, "«Pasó la consulta» sale desde su hora");
 
   if (!orden(A, "o.details->>'rubro' = 'pro'", "pg_advisory_xact_lock(hashtext('cita:' || $1))", "await ponerAcceso(c, quien)", "return leer(c, z.id)") || !/\["business_id", quien\.negocio\] : \["user_id::text", quien\.usuario\]/.test(A) || !LE.includes("for update")) mal(F, "toda acción toma el candado del negocio, el acceso y la cita bloqueada, y solo sobre una consulta propia");
   for (const [n, X, q] of [["pasoPro", PS, "{ negocio }"], ["mandarTotal", MT, "{ negocio }"], ["casoCliente", CC, "{ usuario: userId }"], ["decidirTotal", DT, "{ usuario: userId }"]]) if (!orden(X, `await abrir(c, ${q}, numero)`, "if (!o) return NO_ES;")) mal(F, `${n} abre la consulta con el candado y como quien toca`);
@@ -42,7 +42,7 @@ export function proSalidas({ existsSync, falla, sinComent }) {
   if (/jsonb_build_object\('cierre'[^)]*(?:close|motivo|fecha)/.test(T) || !/export type Cierre = \{ por: [^;]+; copia\?: boolean \};/.test(T)) mal(F, "la cita no guarda el motivo ni la fecha del cierre");
   if (!lee(`${L}resenas.ts`).includes("and not (o.details->>'disputa' is not distinct from 'true' and not exists (select 1 from written_totals t where t.operation_id = o.id))")) mal(`${L}resenas.ts`, "un «No llegó» que el cliente niega no da reseña verificada si la oficina no mandó un total");
   if (!VP.includes('"usuario" in quien && p.m === "notomar" ? null : p.m')) mal(F, "«No puedo tomarlo» no se le enseña al cliente");
-  if (!lee(FL).includes("set note_enc = null, near_enc = null, close_code = null")) mal(FL, "el motivo y la fecha del cierre se borran con la nota");
+  if (!lee(FL).includes("set note_enc = null, answers_enc = null, near_enc = null, close_code = null")) mal(FL, "el motivo y la fecha del cierre se borran con la nota");
   // Un cierre guardado después de una purga vuelve a contar (purge_at = null): el barrido busca lo que no se ha purgado.
   if (!/near_enc = excluded\.near_enc, purge_at = null`/.test(lee("apps/web/lib/citas-pro.ts"))) mal("apps/web/lib/citas-pro.ts", "guardar un cierre lo deja otra vez por purgar");
   if (!/or p\.purge_at is null or coalesce\(p\.reason, 'destinatario'\) <> 'destinatario'\)\s+and coalesce\(p\.reason, ''\) not in \('nino', 'fe', 'casa', 'otro'\)/.test(lee(FL))) mal(FL, "lo privado se borra en su plazo aunque el cliente no haya marcado su situación");

@@ -3,13 +3,14 @@
    prototipo): tu cita, fotos, qué pasó (motivo + nota + cuánto), qué quieres, cómo funciona y «Enviar solicitud»; luego el
    estado (pendiente, aceptó, te proponen un cambio, no pudo, en revisión de To'Latino, terminada), la respuesta del
    negocio, el camino (OrderTracker) y lo que mandaste. Compuesto con el sistema de diseño (Chip, Button, Icon, OrderTracker). */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { CitaAyudaVista, MotivoCita, QuiereCita } from "@/lib/ayuda-cita";
 import type { CitaVista } from "@/lib/citas";
-import { subirFoto, subirFotoPrivada } from "@/lib/subir-foto";
+import { fotoDe, subirFoto, subirFotoPrivada } from "@/lib/subir-foto";
 import { ayudaCitaPedir, ayudaCitaResponder } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -19,7 +20,8 @@ import { fotoFondo } from "@tolatino/ui";
 type N = "Icon" | "Button" | "Chip" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
-import { usd as dinero } from "@/lib/dinero-comun";
+import { CampoDinero } from "@tolatino/ui";
+import { usd as dinero, cajaDinero, LIM_NUM } from "@/lib/dinero-comun";
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-4";
@@ -60,7 +62,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
     : rub === "inm" ? [["ver", "Me cobraron por ver la propiedad", "They charged me to view the property", true], ["mudar", "Pidieron más para mudarme de lo publicado", "They asked for more to move in than posted", true],
       ["fotos", "No era como en las fotos", "It was not like the photos", false], ["nollego", "No llegaron a la visita", "They did not show up for the visit", false], ["otro", "Otra cosa", "Something else", false]]
     : rub === "dealer" ? [["precio", "El precio en la puerta fue más", "The out-the-door price was higher", true], ["titulo", "No me enseñaron el título", "They did not show me the title", false],
-      ["fotos", "El carro no era como en las fotos", "The car was not like the photos", false], ["nollego", "El carro no estaba el día de la prueba", "The car was not there for the test drive", false], ["otro", "Otra cosa", "Something else", false]]
+      ["fotos", "El carro no era como en las fotos", "The car was not like the photos", false], ["nollego", "El carro no estaba cuando fuiste", "The car was not there when you went", false], ["otro", "Otra cosa", "Something else", false]]
     : rub === "edu" ? [["cobro", "Cobraron más del total", "They charged more than the total", true], ["cert", "No me dieron el certificado prometido", "I did not get the promised certificate", false],
       ["horario", "No cumplieron el horario", "They did not keep the schedule", false], ["ensena", "No enseñan lo prometido", "They do not teach what was promised", false], ["otro", "Otra cosa", "Something else", false]]
     : rub === "ninos" ? [["cobro", "Cobraron más de lo que dijeron", "They charged more than stated", true], ["lic", "No tenían licencia", "They had no license", false],
@@ -81,7 +83,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
     : rub === "merc" ? [["peso", "El peso no me cuadra", "The weight does not add up", true], ["falto", "Faltó algo", "Something was missing", true], ["fresco", "No estaba fresco", "It was not fresh", true], ["sust", "Cambiaron algo sin preguntar", "They swapped something without asking", false], ["caja", "No cobraron el precio del estante", "They did not charge the shelf price", true], ["tarde", "Llegó tarde", "It arrived late", false], ["nollego", "No me llegó", "It never arrived", false], ["pago", "Problema con el pago", "Payment issue", false], ["otro", "Otra cosa", "Something else", false]]
     : rub === "tienda" ? [["caja", "Cobraron más en la caja", "They charged more at the register", true], ["apa", "No guardaron mi apartado", "They did not keep my hold", false], ["talla", "Talla o artículo equivocado", "Wrong size or item", false], ["cambio", "No me aceptan el cambio", "They refuse the exchange", true], ["dano", "Llegó dañado", "It arrived damaged", true], ["nollego", "No me llegó", "It never arrived", false], ["pago", "Problema con el pago", "Payment issue", false], ["otro", "Otra cosa", "Something else", false]]
     : rub === "salud" ? [["cobro", "Me cobraron algo que no dijeron", "They charged me something they did not mention", true], ["seguro", "Cobraron a mi seguro algo que no pedí", "They billed my insurance for something I did not ask for", true], ["noseg", "No aceptaron mi seguro después de confirmar", "They did not take my insurance after confirming", true], ["interp", "No había intérprete", "There was no interpreter", false], ["espera", "Esperé mucho más de lo que dijeron", "I waited much longer than they said", false], ["trato", "Mal trato", "I was treated badly", false], ["otro", "Otra cosa", "Something else", false]]
-    : rub === "pro" ? [["cobro", "Cobró más del total por escrito", "Charged more than the written total", true], ["ley", "Ofreció algo que no podía hacer por ley", "Offered something they could not legally do", false], ["nohizo", "No hizo lo acordado", "Did not do what was agreed", false], ["fecha", "Perdió una fecha o un documento", "Missed a deadline or lost a document", false], ["contesta", "No me contesta", "Does not answer me", false], ["trato", "Mal trato", "I was treated badly", false], ["otro", "Otra cosa", "Something else", false]]
+    : rub === "pro" ? [v.una ? ["cobro", "Cobró más del precio que vi", "Charged more than the price I saw", true] : ["cobro", "Cobró más del total por escrito", "Charged more than the written total", true], ["ley", "Ofreció algo que no podía hacer por ley", "Offered something they could not legally do", false], ["nohizo", "No hizo lo acordado", "Did not do what was agreed", false], ["fecha", "Perdió una fecha o un documento", "Missed a deadline or lost a document", false], ["contesta", "No me contesta", "Does not answer me", false], ["trato", "Mal trato", "I was treated badly", false], ["otro", "Otra cosa", "Something else", false]]
     : rub === "hogar" ? [["win", "No llegó en la franja", "Did not arrive in the window", false], ["more", "Cobró más de lo aprobado", "Charged more than approved", false], ["bad", "Quedó mal o volvió a fallar", "Not fixed or failed again", true], ["dmg", "Dañó algo de la casa", "Damaged something in the home", true], ["who", "Vino otra persona", "Someone else came", false], ["dep", "No me devolvieron el depósito", "Deposit not returned", false], ["otro", "Otra cosa", "Something else", false]]
     : rub === "auto" ? [["cobro", "Cobraron más del estimado sin mi OK", "Charged more than the estimate without my OK", true], ["tarde", "No estuvo listo cuando prometieron", "Not ready when promised", false], ["igual", "Sigue el mismo problema", "Same problem is back", false], ["dano", "Dañaron algo del carro", "They damaged something on the car", true], ["piezas", "No me dieron las piezas viejas", "They did not give me the old parts", false], ["dep", "No me devolvieron el depósito", "Deposit not returned", false], ["otro", "Otra cosa", "Something else", false]]
       : RSN_B;
@@ -127,7 +129,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
   const compra = rub === "merc" || rub === "tienda";
   const ins = rub === "edu" || rub === "ninos" || rub === "dep";
   const prueba = c.que === "prueba";
-  const titulo = rub === "evt" ? E2("Ayuda con el pago", "Payment help") : rub === "fe" ? E2("Ayuda con la iglesia", "Church help") : rub === "inm" ? E2("Ayuda con la visita", "Visit help") : rub === "dealer" ? E2("Ayuda con el dealer", "Dealer help") : ins ? E2("Ayuda con la inscripción", "Enrollment help") : rub === "noche" ? E2("Ayuda con la noche", "Night help") : rub === "evp" ? E2("Ayuda con el evento", "Event help") : rub === "fiesta" ? E2("Ayuda con la fiesta", "Party help") : rub === "trans" ? E2("Ayuda con el viaje", "Trip help") : rub === "merc" ? E2("Ayuda con el pedido", "Order help") : rub === "tienda" ? E2("Ayuda con la compra", "Purchase help") : rub === "hogar" ? E2("Ayuda con la visita", "Visit help") : rub === "pro" ? E2("Ayuda con el trámite", "Case help") : E2("Ayuda con la cita", "Appointment help");
+  const titulo = rub === "evt" ? E2("Ayuda con el pago", "Payment help") : rub === "fe" ? E2("Ayuda con la iglesia", "Church help") : rub === "inm" ? E2("Ayuda con la visita", "Visit help") : rub === "dealer" ? E2("Ayuda con el dealer", "Dealer help") : ins ? E2("Ayuda con la inscripción", "Enrollment help") : rub === "noche" ? E2("Ayuda con la noche", "Night help") : rub === "evp" ? E2("Ayuda con el evento", "Event help") : rub === "fiesta" ? E2("Ayuda con la fiesta", "Party help") : rub === "trans" ? E2("Ayuda con el viaje", "Trip help") : rub === "merc" ? E2("Ayuda con el pedido", "Order help") : rub === "tienda" ? E2("Ayuda con la compra", "Purchase help") : rub === "hogar" ? E2("Ayuda con la visita", "Visit help") : rub === "pro" && !v.una ? E2("Ayuda con el trámite", "Case help") : E2("Ayuda con la cita", "Appointment help");
   const honest = rub === "evt" ? E2("El cobro de tus boletos lo hizo To’Latino: lo revisa To’Latino, no el organizador. Miramos tu orden y el cobro en la tarjeta; lo cobrado de más vuelve a tu tarjeta. Para cancelar tus boletos usa «Cancelar mis boletos» en tu orden.", "To’Latino made the charge for your tickets: To’Latino reviews it, not the organizer. We check your order and the card charge; anything overcharged goes back to your card. To cancel your tickets use “Cancel my tickets” on your order.")
     : rub === "fe" ? E2("La ayuda de la iglesia es gratis; nunca se cobra por despensa, ropa ni oración. En To’Latino nada se cobra: si te pidieron dinero, te lo devuelve la iglesia directamente y tú confirmas «Me lo devolvieron». Lo que cuentas no se publica.", "Church help is free; food, clothes and prayer are never charged. Nothing is charged on To’Latino: if they asked you for money, the church refunds you directly and you confirm «They refunded me». What you write is never published.")
     : rub === "inm" ? E2("Ver una propiedad es gratis y nadie cobra por la solicitud sin decirlo. Comparamos con lo que viste al pedir la visita (queda guardado). Nada se cobró en To’Latino: lo que te cobraron de más te lo devuelve la agencia directamente y tú confirmas «Me lo devolvieron».", "Viewing a property is free and no one charges an application fee without saying so. We compare with what you saw when you asked for the visit (it stays saved). Nothing was charged on To’Latino: the agency refunds any overcharge directly and you confirm «They refunded me».")
@@ -164,7 +166,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
   const estafa = (r === "ver" || r === "mudar" || (rub === "fe" && r === "cobro")) ? <div role="note" data-screen-label="Ayuda · posible estafa" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.08] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[12.5px] font-bold leading-[1.5] text-danger">{rub === "fe" ? E2("Esta solicitud va directo a To’Latino, con prioridad. Mientras la revisamos, «Pedir fecha» de este lugar queda en pausa.", "This request goes straight to To’Latino, with priority. While we review it, this place's «Ask for a date» is paused.") : E2("Esta solicitud va directo a To’Latino, con prioridad. Mientras la revisamos, la propiedad no se ve en To’Latino. Nunca pagues un depósito antes de ver la propiedad y firmar el contrato.", "This request goes straight to To’Latino, with priority. While we review it, the property does not show on To’Latino. Never pay a deposit before seeing the property and signing the lease.")}</span></div> : null;
   const childline = r === "cuidado" ? <div role="note" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.08] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[12.5px] font-bold leading-[1.5] text-danger">{E2("Si un niño corre peligro, llama al 911. Si sospechas maltrato o abuso, llama a ChildLine de Pennsylvania: 1-800-932-0313. Esta solicitud va directo a To’Latino.", "If a child is in danger, call 911. If you suspect abuse or neglect, call Pennsylvania ChildLine: 1-800-932-0313. This request goes straight to To’Latino.")}</span></div> : null;
   const nota1 = !media && !noAt && !honest ? null : <div className="flex items-start gap-2.5 rounded-[14px] bg-signal/[.12] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="shield" size={16} color="var(--tl-open-text)" /></span><span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-open-text">{media ? E2("La cita sigue en marcha: el dinero no vuelve ahora. Lo que acuerden se rebaja del total al cerrar la cita.", "The booking is still going: no money comes back now. Whatever you agree comes off the total when it closes.") : noAt ? (v.a && !amp ? E2("Aquí ves lo que conteste el negocio.", "You will see the business's reply here.") : E2("Cuéntanos qué pasó. El negocio recibe tu solicitud al momento.", "Tell us what happened. The business gets your request right away.")) : honest}</span></div>;
-  const avisos = (error || flash) ? <>{error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}{flash && <div role="status" className="rounded-[14px] bg-signal/[.16] px-3.5 py-3 text-[12.5px] font-bold text-open-text">{flash}</div>}</> : null;
+  const avisos = (error || flash) ? <>{error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}{flash && <div role="status" className="rounded-[14px] bg-signal/[.16] px-3.5 py-3 text-[12.5px] font-bold text-open-text">{flash}</div>}</> : null;
   const marco = (sub: string, izq: ReactNode, der: ReactNode, barra?: ReactNode) => (
     <div className="min-h-dvh bg-paper pb-[130px] lg:px-[30px] lg:pb-[60px] lg:pt-[22px]">
       <div className="mx-auto lg:max-w-[1080px]">
@@ -212,6 +214,10 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
     // 22 dic (S4) · Con la cita abierta los textos de siempre mentirían (hablan de devolver ahora): se cambian los que tocan.
     if (noAt && a.reason === "noatendio") H.sent![5] = v.depPagado > 0 ? E2(`Tiene ${a.plazoH} h para contestar (hasta el ${fecha(a.vence)}). Si no contesta, la cita se cancela y se te devuelve lo que pagaste.`, `They have ${a.plazoH} h to reply (until ${fecha(a.vence)}). If they do not, the booking is cancelled and what you paid is refunded.`)
       : E2(`Tiene ${a.plazoH} h para contestar (hasta el ${fecha(a.vence)}). Si no contesta, la cita se cancela.`, `They have ${a.plazoH} h to reply (until ${fecha(a.vence)}). If they do not, the booking is cancelled.`);
+    if (noAt && a.reason === "noatendio") {
+      H.no![4] = `${quien}${E2(" dice que sí te atendió", " says they did see you")}`;
+      H.no![5] = E2(`Si no fue así, pide que To’Latino lo revise antes del ${fecha(a.cierra)}: después la cita se cierra.`, `If that is not right, ask To’Latino to review it before ${fecha(a.cierra)}: after that the booking closes.`);
+    }
     if (media) {
       H.sent![5] = E2(`Responde hasta el ${fecha(a.vence)}. Si no, To’Latino la revisa en 48 h. Lo que acuerden se aplica al cerrar la cita.`, `Replies by ${fecha(a.vence)}. Otherwise, To’Latino reviews it within 48 h. Whatever you agree applies when the booking closes.`);
       H.alt![4] = `${E2("Rebajarte ", "Take off ")}${dinero(a.offer ?? 0)}`;
@@ -288,7 +294,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
   const desde = v.motivo === "aun" && c.numero.startsWith("C-") && c.st === "ok" && !c.paso && c.rubro !== "hogar" && !c.dom && c.ymd && c.m != null ? (() => { const t = c.m + v.espera, h = Math.floor(t / 60) % 24; return `${h % 12 || 12}:${String(t % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"} · ${new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${c.ymd}T12:00:00Z`))}`; })() : null;
   if (!v.puede && !(v.a && v.ampliar)) return (
     <div data-pantalla="APP-NEG-CITA-AYUDA">
-      {marco(sub, <div className={caja}><div className="text-[14px] font-bold">{v.motivo === "tarde" ? E2("La ayuda con una cita se pide hasta 7 días después.", "Booking help can be asked up to 7 days after.") : E2("La ayuda se pide cuando la cita ya pasó.", "Help can be asked once the booking is over.")}</div>
+      {marco(sub, <div className={caja}><div className="text-[14px] font-bold">{v.motivo === "tarde" && v.meses ? E2(`La ayuda con un trámite se pide hasta ${v.meses} meses después de que terminó.`, `Help with a case can be asked up to ${v.meses} months after it ended.`) : v.motivo === "tarde" ? E2("La ayuda con una cita se pide hasta 7 días después.", "Booking help can be asked up to 7 days after.") : E2("La ayuda se pide cuando la cita ya pasó.", "Help can be asked once the booking is over.")}</div>
         <div className="mt-1.5 text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`Si necesitas algo ahora, escríbele o llama a ${quien}.`, `If you need something now, message or call ${quien}.`)}</div>
         {desde && <div className="mt-2.5 text-pretty text-[12.5px] font-semibold leading-[1.5]">{E2(`Si llegas y no te atienden, puedes decirlo desde las ${desde}.`, `If you arrive and they do not see you, you can say so from ${desde}.`)}</div>}</div>, null)}
     </div>);
@@ -299,7 +305,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
     setSubiendo(true); setError("");
     // Salud, Pro y Niños (4ef): la foto del recibo es privada (solo el lugar y To'Latino).
     // 4if · Iglesias, Bienes Raíces y Autos: el recibo o el contrato llevan nombres y direcciones: privada también.
-    const x = sd ? await subirFotoPrivada(file) : sp || rub === "ninos" ? await subirFotoPrivada(file) : await subirFoto(file, "privado");
+    const x = sd ? await subirFotoPrivada(file) : sp || rub === "ninos" ? await subirFotoPrivada(file) : await subirFoto(fotoDe("help", file), "privado");
     setSubiendo(false);
     if (x.ok && x.id && x.url) setFotos((L) => [...L, { id: x.id!, url: x.url! }]);
     else setError(x.mensaje ? (es ? x.mensaje.es : x.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
@@ -347,9 +353,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
         className="mt-3.5 box-border w-full resize-none rounded-[13px] border border-ink/[.12] bg-white px-3.5 py-3 text-[13.5px] font-medium leading-[1.5] text-ink outline-none" />
       <div className="mt-1 text-right font-mono text-[9.5px] font-semibold text-ink/60">{nota.length} / 500</div>
       {r === "ley" && <div className="mt-2 rounded-[13px] bg-paper px-3.5 py-3 text-pretty text-[12px] font-semibold leading-[1.5] text-ink/70">{E2("Si te ofrecieron un trámite de inmigración sin ser abogado ni representante acreditado, también puedes reportarlo a la Fiscalía de Pennsylvania.", "If someone offered you an immigration case without being a lawyer or accredited representative, you can also report it to the Pennsylvania Attorney General.")}</div>}
-      {conMonto && <div className="mt-2"><div className={K}>{media ? E2("¿CUÁNTO PIDES DE REBAJA? · OPCIONAL", "HOW MUCH OFF DO YOU ASK? · OPTIONAL") : sp ? E2("¿CUÁNTO TE COBRARON DE MÁS? · OPCIONAL", "HOW MUCH WERE YOU OVERCHARGED? · OPTIONAL") : E2("¿CUÁNTO? · OPCIONAL", "HOW MUCH? · OPTIONAL")}</div>
-        <input value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, "").slice(0, 7))} inputMode="decimal" aria-label={E2("Cuánto", "How much")} placeholder={E2("Ej.: 40", "E.g. 40")}
-          className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] bg-white px-3.5 font-mono text-[13.5px] font-bold tracking-[0.06em] text-ink outline-none" /></div>}
+      {conMonto && <div className="mt-2"><CampoDinero {...cajaDinero(E2, { k: media ? E2("¿CUÁNTO PIDES DE REBAJA? · OPCIONAL", "HOW MUCH OFF DO YOU ASK? · OPTIONAL") : sp ? E2("¿CUÁNTO TE COBRARON DE MÁS? · OPCIONAL", "HOW MUCH WERE YOU OVERCHARGED? · OPTIONAL") : E2("¿CUÁNTO? · OPCIONAL", "HOW MUCH? · OPTIONAL"), val: amt, onChange: setAmt, ph: "40", cero: false, max: LIM_NUM.ayuda.max })} /></div>}
     </div>);
   const quieres = (
     <div data-screen-label="Ayuda con la cita · qué quieres" className={caja}>
@@ -377,9 +381,12 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
       {marco(sub, <>{childline}{estafa}<div className="lg:hidden">{nota1}</div><div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">{tuCita}{fotosB}</div><div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">{quePaso}{!noAt && quieres}</div><div className="flex flex-col gap-3 lg:hidden">{como}{falta}</div></>,
         <div className="hidden flex-col gap-3.5 lg:flex">{nota1}{como}{falta}<div className="flex"><Button size="md" icon="image" block disabled={miss.length > 0 || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : cta}</Button></div>
           <div className="text-center font-mono text-[10px] font-bold tracking-[0.08em] text-open-text">{free}</div></div>,
-        <div data-screen-label="Ayuda con la cita · barra" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-ink/[.08] bg-paper/95 px-5 pb-[22px] pt-3 backdrop-blur-[14px] lg:hidden">
+        <div data-screen-label="Ayuda con la cita · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/95 px-5 pb-[22px] pt-3 backdrop-blur-[14px] lg:hidden">
+          {miss[0] && <div data-te-falta="" className="mb-2 text-center text-[12px] font-bold text-pro-ink">{miss[0]}</div>}
+          <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1 font-mono text-[9.5px] font-bold leading-[1.5] tracking-[0.1em] text-open-text">{free}</div>
           <Button icon="image" disabled={miss.length > 0 || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : cta}</Button>
+          </div>
         </div>)}
     </div>
   );

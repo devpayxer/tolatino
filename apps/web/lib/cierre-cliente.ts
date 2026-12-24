@@ -1,8 +1,13 @@
 import "server-only";
 import { qAcceso } from "./acceso-db";
+import { planSoltado } from "./apartado-soltar";
+import { dineroPlanSoltado } from "./apartado-soltar-comun";
 import { devDeLaLlave } from "./cobros";
 import { db } from "./db";
+import { MOTIVO_TARDE_L, type CierreTarde } from "./pedido-tarde-comun";
+import { cierreTarde } from "./pedido-tarde";
 import { dineroAlCancelarVarios, type DevCancelar } from "./devolucion-cancelar";
+import { usd } from "./dinero-comun";
 import { dineroNoEntregadoCliente } from "./encargo-no-entregado";
 import { esNoEntrega, NO_ENTREGA_L, type NoEntrega } from "./encargo-no-entregado-comun";
 import { llaveCancelado } from "./mercado";
@@ -11,13 +16,17 @@ import { motivoCxNegTexto } from "./pedido-cancelar-comun";
 /* A-1, pieza 8 · Lo que la página de quien pidió dice de un pedido que se cerró sin que él lo cancelara: no se entregó, lo canceló el negocio ya aceptado o lo
    canceló el equipo de To'Latino. Solo lee (no mueve dinero): el motivo y la frase del dinero salen de los cobros, con los mismos textos que los avisos. */
 type Bi = { es: string; en: string };
-export type CierreCliente = { noEntregado: NoEntrega | null; por: "negocio" | "equipo"; motivo: Bi; dinero: Bi };
+export type CierreCliente = { noEntregado: NoEntrega | null; por: "negocio" | "equipo"; motivo: Bi; dinero: Bi; tarde?: CierreTarde /* S-89 · se cerró por ir tarde o porque nadie lo recogió */ };
 const limpio = (t: Bi): Bi => ({ es: t.es.trim(), en: t.en.trim() });
 
 export async function cierreDelCliente(userId: string, numero: string): Promise<CierreCliente | null> {
-  const o = (await db().query<{ id: string; kind: string; por: string | null; m: string | null; det: { cxNeg?: { m: string; t: string | null }; cxEq?: { m: string; t: string | null } }; pago: boolean; enc: boolean }>(
-    `select o.id::text, o.kind, o.cancelled_by as por, o.cancel_reason as m, o.details as det, o.pay_mode = 'app' as pago, exists (select 1 from operation_encargos e where e.operation_id = o.id) as enc
+  const o = (await db().query<{ id: string; kind: string; por: string | null; m: string | null; det: { cxNeg?: { m: string; t: string | null }; cxEq?: { m: string; t: string | null } }; pago: boolean; enc: boolean; plan: boolean }>(
+    `select o.id::text, o.kind, o.cancelled_by as por, o.cancel_reason as m, o.details as det, o.pay_mode = 'app' as pago, exists (select 1 from operation_encargos e where e.operation_id = o.id) as enc, exists (select 1 from layaway_plans lp where lp.operation_id = o.id) as plan
        from operations o where o.number = $1 and o.user_id = $2 and o.status = 'cancelled' and o.kind in ('order', 'market_order', 'hold') and not o.mayoreo`, [numero, userId])).rows[0];
+  if (o?.kind === "order") {
+    const t = (await cierreTarde({ usuario: userId }, numero))?.cliente;
+    if (t) return { noEntregado: null, por: "negocio", motivo: MOTIVO_TARDE_L[t.m], dinero: t.dinero, tarde: t };
+  }
   if (!o || (o.por !== "business" && o.por !== "admin")) return null;
   const por = o.por === "admin" ? ("equipo" as const) : ("negocio" as const);
   // Un encargo con fecha que canceló el negocio o no se entregó ya lo dice su propia página.
@@ -25,6 +34,8 @@ export async function cierreDelCliente(userId: string, numero: string): Promise<
   if (!o.enc && esNoEntrega(o.m)) return { noEntregado: o.m, por, motivo: NO_ENTREGA_L[o.m], dinero: limpio(await dineroNoEntregadoCliente(o.id)) };
   const cx = por === "equipo" ? o.det?.cxEq : o.det?.cxNeg;
   if (!cx) return null;
+  // TIE-0 · S4 · Un plan de pagos que soltó la tienda (o el equipo): lo abonado vuelve entero; se lee de sus cobros.
+  if (o.plan) return { noEntregado: null, por, motivo: motivoCxNegTexto(cx.m, cx.t), dinero: dineroPlanSoltado(await planSoltado(o.id), "cliente", usd) };
   return { noEntregado: null, por, motivo: motivoCxNegTexto(cx.m, cx.t), dinero: limpio(await dineroDelCancelado(userId, o)) };
 }
 

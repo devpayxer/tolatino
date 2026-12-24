@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { misDirecciones, zonaDe } from "@/lib/direcciones";
 import { idioma } from "@/lib/idioma";
+import { rutaPropia } from "@/lib/volver";
 import { yoMarco } from "../yo";
 import { Direcciones } from "./Direcciones";
 import { titulo } from "@/lib/titulo";
@@ -16,6 +17,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ v
   const es = (await idioma()) === "es";
   const [dirs, zona, me] = await Promise.all([misDirecciones(u.id), zonaDe(u.id), yoMarco(u, es)]);
   // ?volver= regresa a donde estaba (p. ej. el pago): solo rutas propias.
-  const volver = typeof sp.volver === "string" && /^\/[a-z0-9/_-]*$/i.test(sp.volver) ? sp.volver : null;
+  const volver = rutaPropia(sp.volver);
   return <Direcciones es={es} yo={me} dirs={dirs} zona={zona} volver={volver} />;
 }

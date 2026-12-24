@@ -9,6 +9,7 @@ import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaApartado } from "@/lib/puede-cancelar";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cierreDelCliente } from "@/lib/cierre-cliente";
+import { guardaDe } from "@/lib/sin-recoger";
 import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,7 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   const pago = x.plan && (x.plan.st === "active" || x.plan.st === "late") && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
   // A-1 · Cómo quedó si se cerró solo, y la ayuda mientras va en camino o no se entregó.
   const [cierre, a] = await Promise.all([x.st === "cancelled" && !x.encargo ? cierreDelCliente(u.id, num) : null, x.ship ? ayudaDeCita(u.id, num) : null]);
+  const guarda = await guardaDe({ usuario: u.id }, num); // TIE-0 · S8 · ya pagado: hasta cuándo se lo guardan
   const ayuda = a ? { ya: !!a.a, puede: a.puede, sinLlegar: !!a.soloNoLlego, noEntregado: !!a.noEntregado } : null;
-  return <ApartadoEstado franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaApartado(x)} es={lang === "es"} />} cierre={cierre} ayuda={ayuda} x={x} es={lang === "es"} pago={pago} />;
+  return <ApartadoEstado franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaApartado(x)} es={lang === "es"} />} cierre={cierre} guarda={guarda} ayuda={ayuda} x={x} es={lang === "es"} pago={pago} />;
 }

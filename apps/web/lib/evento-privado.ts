@@ -1,9 +1,13 @@
 import { notaLinea } from "./nota-linea";
-import { VE_LA_CASA } from "./lugar-pedido";
+import { LOGO_NEG } from "./foto-se-ve";
+import { VE_LA_CASA, VE_LA_NOTA_FECHA } from "./lugar-pedido";
+import { soloLectura } from "./vista-equipo";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 import "server-only";
+import { formaAbierta, formaExigir } from "./formas-lugar";
+import { FORMA_CERRADA, FORMA_CERRADA_PANEL } from "./formas-lugar-comun";
 import { type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -11,9 +15,12 @@ import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, fal
 import { cargoVisto } from "./monto-visto";
 import { valores } from "./config";
 import { db, tx } from "./db";
+import { ABIERTO_MIN, PISO_RELOJ } from "./plazo-negocio";
+import { topePersona } from "./tope-persona";
 import { AREAS_EVP, DURACIONES, EXTRAS_FABRICA, HORAS_EVP, MENUS_FABRICA, NUM_EP, OCASIONES, PRESUPUESTOS, diaEvp, dinero, horaL, lbl, type AjustesEvp, type Bi, type ExtraEvp, type MenuEvp } from "./evento-privado-comun";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
+import { pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 
 /* Evento privado (Fase 6 · 6i · fase6-eventos.md §4 6i, §6 #9; diseño To'Latino Evento privado.dc.html + evp-flow.js). La solicitud de un grupo
    grande a un restaurante: una operación 'private_event' con número EP-4101….
@@ -30,7 +37,7 @@ import { bancoPide } from "./pagos/verificacion";
      falla, el barrido lo reintenta con la misma llave (una sola devolución).
    - Sin teléfonos: el restaurante ve nombre + inicial; la nota y los cambios no admiten teléfonos; hablar = Mensajes (2p), con el contexto. */
 type Q = PoolClient | ReturnType<typeof db>;
-type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; tarjeta?: true; fecha?: true; verificar?: import("./pagos/pasarela").Verificar };
+type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; confirma?: CambioPrecio[]; tarjeta?: true; fecha?: true; verificar?: import("./pagos/pasarela").Verificar };
 const no = (es: string, en: string, extra?: { tarjeta?: true; fecha?: true }) => ({ ok: false as const, msg: { es, en }, ...extra });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, YMD = /^\d{4}-\d{2}-\d{2}$/;
 const TEL = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
@@ -46,6 +53,7 @@ function deLaBase(e: unknown): { ok: false; msg: Bi } | null {
   if (/máximo de cambios/.test(m)) return no("Ya pediste el máximo de cambios. Escríbele por Mensajes.", "You already asked for the most changes. Write them in Messages.");
   if (/menor que el depósito/.test(m)) return no("El nuevo total no puede ser menor que el depósito ya pagado.", "The new total cannot be less than the deposit already paid.");
   if (/fuera de rango|nombre/.test(m)) return no("Revisa las líneas: cada una con su nombre, cantidad y precio.", "Check the lines: each one with its name, quantity and price.");
+  if (/sin tasa de su estado/.test(m)) return no("Falta el impuesto de tu estado: To’Latino lo revisa.", "Your state’s tax is missing: To’Latino will check it.");
   if (/fecha ya pasó/.test(m)) return no("Esa fecha ya pasó.", "That date has passed.");
   return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
 }
@@ -63,7 +71,7 @@ export async function ajustesEvp(negocio: string, c: Q = db()): Promise<AjustesE
   return { on: false, minParty: min, capacity: Math.max(40, min), leadDays: cfg.evp_anticipacion_dias, depositPct: cfg.evp_deposito_pct, areas: ["salon"], wholeCents: 25000, menus: MENUS_FABRICA, extras: EXTRAS_FABRICA, replyH: 2 };
 }
 export type AjustesIn = Partial<{ on: boolean; minParty: number; capacity: number; leadDays: number; depositPct: number; areas: string[]; wholeCents: number | null; menus: MenuEvp[]; extras: ExtraEvp[]; replyH: number }>;
-export async function guardarAjustesEvp(negocio: string, actorId: string, p: AjustesIn): Promise<Res> {
+export async function guardarAjustesEvp(negocio: string, actorId: string, p: AjustesIn, confirmado?: unknown): Promise<Res> {
   const ent = (v: unknown, lo: number, hi: number) => { const z = Math.round(Number(v)); return Number.isFinite(z) && z >= lo && z <= hi ? z : null; };
   const a0 = await ajustesEvp(negocio), cfg = await valores("evp_anticipacion_dias");
   const min = p.minParty === undefined ? a0.minParty : ent(p.minParty, 2, 200), cap = p.capacity === undefined ? a0.capacity : ent(p.capacity, 2, 500);
@@ -100,7 +108,16 @@ export async function guardarAjustesEvp(negocio: string, actorId: string, p: Aju
   return tx(async (c): Promise<Res> => {
     const b = (await c.query<{ city: string; cat: string }>(`select city_id as city, category_id as cat from businesses where id = $1 for update`, [negocio])).rows[0];
     if (!b || b.cat !== "NEG-FOOD") return no("Evento privado es para restaurantes.", "Private event is for restaurants.");
+    if (on && !a0.on && !(await formaExigir(c, "mesa_deposito", negocio))) return { ok: false, msg: FORMA_CERRADA_PANEL };
     const antes = (await c.query(`select is_on, min_party, capacity, lead_days, deposit_pct, areas, whole_cents, jsonb_array_length(menus) as menus, jsonb_array_length(extras) as extras from private_event_settings where business_id = $1`, [negocio])).rows[0] ?? null;
+    // Un precio ya guardado (el local entero, un menú o un extra) que cambia diez veces o más se confirma.
+    if (antes) {
+      const v0 = await ajustesEvp(negocio, c); // lo guardado ahora, con el negocio bloqueado: no lo que se leyó antes de entrar
+      const pide = pideConfirmar([...(whole == null ? [] : [{ campo: "local", nombre: { es: "Todo el local", en: "Whole place" }, antes: v0.wholeCents, ahora: whole }]),
+        ...menus.flatMap((x) => (x.cents == null ? [] : [{ campo: `menu:${x.k}`, nombre: { es: x.es, en: x.en || x.es }, antes: v0.menus.find((y) => y.k === x.k)?.cents, ahora: x.cents }])),
+        ...extras.flatMap((x) => (x.cents == null ? [] : [{ campo: `extra:${x.k}`, nombre: { es: x.es, en: x.en || x.es }, antes: v0.extras.find((y) => y.k === x.k)?.cents, ahora: x.cents }]))], confirmado);
+      if (pide) return { ok: false, msg: pide.mensaje, confirma: pide.confirma };
+    }
     await c.query(
       `insert into private_event_settings (business_id, city_id, is_on, min_party, capacity, lead_days, deposit_pct, areas, whole_cents, menus, extras, reply_h, updated_by, updated_at)
        values ($1, $2, $3, $4, $5, $6, $7, $8::text[], $9, $10::jsonb, $11::jsonb, $12, $13, now())
@@ -122,7 +139,7 @@ export async function paginaEvp(negocio: string, userId: string | null): Promise
   const x = await contexto(db(), negocio, ["NEG-FOOD"]);
   if (!x) return null;
   const aj = await ajustesEvp(negocio);
-  if (!aj.on || !x.cuenta) return null; // sin cuenta activa no se podría aceptar ninguno
+  if (!aj.on || !x.cuenta || !(await formaAbierta("mesa_deposito", negocio))) return null; // sin cuenta activa no se podría aceptar ninguno; DI (0787): ni donde el depósito está cerrado
   const cfg = await valores("evp_anticipacion_dias", "evp_dias_adelante", "evp_pendientes_max");
   const ciudad = (await db().query<{ n: string }>(`select name as n from cities where id = $1`, [x.city])).rows[0]?.n ?? "";
   const u = userId ? (await db().query<{ nombre: string; tel4: string; n: number }>(
@@ -155,6 +172,8 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
     const x = await contexto(c, negocio, ["NEG-FOOD"]);
     if (!x) return no("Este restaurante no está disponible.", "This restaurant is not available.");
     const aj = await ajustesEvp(negocio, c);
+    // DI (0787) · La solicitud termina en un depósito: solo nace donde esa forma está abierta. Aceptar la propuesta de una ya pedida no pregunta.
+    if (!(await formaExigir(c, "mesa_deposito", negocio))) return { ok: false, msg: FORMA_CERRADA };
     if (!aj.on || !x.cuenta) return no(`${x.name} no recibe eventos privados en la app por ahora: llámalo.`, `${x.name} is not taking private events in the app right now: call them.`);
     if (p < aj.minParty || p > aj.capacity) return no(`Desde ${aj.minParty} hasta ${aj.capacity} personas.`, `From ${aj.minParty} to ${aj.capacity} guests.`);
     const desde = masDias(x.hoy, Math.max(aj.leadDays, cfg.evp_anticipacion_dias)), hasta = masDias(x.hoy, cfg.evp_dias_adelante);
@@ -170,13 +189,16 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
       const r = (await c.query<{ cap: number; usados: number }>(`select cfg_int('free_ops_cap') as cap, (select count(*)::int from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2) as usados`, [x.id, x.mes])).rows[0];
       if (r && r.usados >= r.cap) return no(`${x.name} no recibe más solicitudes en línea este mes. Llama.`, `${x.name} takes no more online requests this month. Call.`);
     }
+    const tope = await topePersona(c, userId, { id: x.id, name: x.name }, "private_event");
+    if (tope) return { ok: false, msg: tope };
     const numero = `EP-${(await c.query<{ n: string }>(`select nextval('private_event_seq')::text as n`)).rows[0]!.n}`;
     // Lo pedido se copia (si el restaurante cambia sus menús después, la solicitud no cambia).
     const det = { occ: f.occ, area: f.area, menu: { k: menu.k, es: menu.es, en: menu.en, cents: menu.cents }, bud: f.bud, ext: aj.extras.filter((z) => ext.includes(z.k)).map((z) => ({ k: z.k, es: z.es, en: z.en, cents: z.cents })), horas };
     const op = (await c.query<{ id: string }>(
-      `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, customer_note, details, pay_mode, respond_by, free_quota_month, client_key, is_test)
+      `with z as materialized (select vence, abre from plazo_negocio($3, now(), ${ABIERTO_MIN("$12")}, ($5::date + make_interval(mins => $6::int)) at time zone $7, ${PISO_RELOJ("$12")}, false))
+       insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, customer_note, details, pay_mode, respond_by, answer_from, free_quota_month, client_key, is_test)
        values ($1, 'private_event', $2, $3, $4, 'pending', ($5::date + make_interval(mins => $6::int)) at time zone $7, $8, $9, nullif($10, ''), $11::jsonb, 'app',
-               least(now() + make_interval(hours => $12::int), ($5::date + make_interval(mins => $6::int)) at time zone $7), $13, $14, $15) returning id::text`,
+               (select vence from z), (select abre from z), $13, $14, $15) returning id::text`,
       [numero, x.city, x.id, userId, f.fecha, m, x.tz, horas * 60, p, nota, JSON.stringify(det), cfg.evp_responder_h, x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'sent', 'user', $2)`, [op, userId]);
     return { ok: true, numero };
@@ -527,6 +549,7 @@ export async function cancelarEvp(userId: string, numero: string, visto: unknown
     const o = await leerEvp(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o || !["pending", "change_proposed", "confirmed"].includes(o.status) || (o.status === "confirmed" && o.past)) return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
     biz = o.biz; opId = o.id;
+    if (await negocioSeFue(c, o.biz)) o.h_left = Infinity; // Decisión DE · si el restaurante ya no da servicio, siempre es a tiempo: todo vuelve
     const ac = acuerdoDe(await propuestas(c, o.id)), plazo = ac?.cancelH ?? 72, aTiempo = o.h_left >= plazo;
     const cobrado = o.pst === "captured" || o.pst === "partially_refunded" ? Math.max(0, (o.amount ?? 0) - (o.refunded ?? 0)) : 0;
     // 25 nov (regla 13) · Tarde, el restaurante se queda lo que queda de lo COBRADO (o lo retenido, que se cobra primero); si no hay nada cobrado ni
@@ -720,7 +743,7 @@ export async function evpVista(userId: string, numero: string): Promise<EvpVista
     db().query<{ at: number; kind: string; note: Bi | null }>(`select (extract(epoch from at) * 1000)::float8 as at, kind, note from operation_events where operation_id = $1::bigint order by id`, [o.id]),
     db().query<{ kind: string; nota: string; at: number }>(`select kind, note as nota, (extract(epoch from created_at) * 1000)::float8 as at from private_event_asks where operation_id = $1::bigint order by id`, [o.id]),
     qAcceso<{ foto: string | null; dir: string | null; alConfirmar: boolean; tel: string | null; lat: number | null; lng: number | null; marca: string | null; l4: string | null; resena: boolean; tz: string; tzYo: string }>({ usuario: userId },
-      `select b.logo_url as foto, zona_ciudad(o.city_id) as tz, coalesce((select c.timezone from users u join cities c on c.id = u.home_city_id where u.id = o.user_id), zona_ciudad(o.city_id)) as "tzYo", case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, st_y((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lng,
+      `select ${LOGO_NEG("b")} as foto, zona_ciudad(o.city_id) as tz, coalesce((select c.timezone from users u join cities c on c.id = u.home_city_id where u.id = o.user_id), zona_ciudad(o.city_id)) as "tzYo", case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, st_y((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lng,
               (select p.card_brand from payments p where p.operation_id = $2::bigint and p.kind = 'deposit') as marca, (select p.card_last4 from payments p where p.operation_id = $2::bigint and p.kind = 'deposit') as l4,
               exists (select 1 from reviews r where r.operation_id = $2::bigint) as resena from businesses b join operations o on o.id = $2::bigint where b.id = $1`, [o.biz, o.id]),
     db().query<{ nombre: string; tel4: string }>(`select coalesce(nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), ''), '') as nombre, right(phone, 4) as tel4 from users where id = $1`, [userId]),
@@ -731,7 +754,7 @@ export async function evpVista(userId: string, numero: string): Promise<EvpVista
   const quote = o.status === "change_proposed" || (["expired", "cancelled", "declined"].includes(o.status) && !acuerdo) ? (ult && ult.kind !== "change" ? ult : null) : null;
   const otros = ["declined", "expired"].includes(o.status) ? (await db().query<{ id: string; nombre: string; foto: string | null; cap: number }>(
     `select b.id, b.name as nombre, b.logo_url as foto, s.capacity as cap from private_event_settings s join businesses b on b.id = s.business_id
-      where s.is_on and b.status = 'active' and b.city_id = $1 and b.id <> $2 and s.capacity >= $3 order by b.name limit 2`, [o.city, o.biz, o.p])).rows : [];
+      where s.is_on and forma_abierta('mesa_deposito', b.id) and b.status = 'active' and b.city_id = $1 and b.id <> $2 and s.capacity >= $3 order by b.name limit 2`, [o.city, o.biz, o.p])).rows : [];
   const d = o.det as Record<string, unknown>, bb = b.rows[0]!;
   return {
     tz: bb.tz, tzYo: bb.tzYo, numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.negocio, foto: bb.foto, direccion: bb.dir, alConfirmar: bb.alConfirmar, telefono: bb.tel, lat: bb.lat, lng: bb.lng },
@@ -779,16 +802,18 @@ export async function evpPanel(negocio: string, numero: string): Promise<EvpPane
               (extract(epoch from a.created_at) * 1000)::float8 as at from private_event_asks a where a.operation_id = $1::bigint order by a.id`, [o.id, o.tz]),
     qAcceso<{ fee: number }>({ negocio }, `select fee_cents as fee from payments where operation_id = $1::bigint and kind = 'deposit'`, [o.id]),
 
-    db().query<{ bp: number }>(`select t.parts_bp as bp from tax_rules t where t.city_id = $1 and t.category_id = 'NEG-FOOD' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1`, [o.city]),
+    db().query<{ bp: number }>(`select t.parts_bp as bp from tax_rules t where t.city_id = $1 and t.category_id = 'NEG-FOOD' and ciudad_da_tasa($2) and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1`, [o.city, o.biz]),
     qAcceso<{ id: string }>({ negocio }, `select id::text from chat_threads where user_id = $1::uuid and business_id = $2`, [o.uid, o.biz]),
     ajustesEvp(negocio),
     valores("evp_propuesta_h", "evp_cancelar_h"),
   ]);
   const d = o.det as Record<string, unknown>, acuerdo = acuerdoDe(Q);
+  // La nota y lo que escribió al pedir un cambio: solo mientras el restaurante lo necesita (lib/lugar-pedido.ts); en la vista del equipo, nunca.
+  const lee = !soloLectura() && !!(await qAcceso({ negocio }, `select 1 from operations o where o.id = $1::bigint and o.kind = 'private_event' and ${VE_LA_NOTA_FECHA("o")}`, [o.id])).rowCount;
   return {
     numero, st: o.status, detail: o.detail, who: o.cliente ?? "Cliente",
-    pedido: { occ: String(d.occ ?? ""), personas: o.p, area: String(d.area ?? "salon"), ymd: o.ymd, m: o.m, horas: Number(d.horas ?? Math.round(o.dur / 60)), menu: menuDe(d), bud: String(d.bud ?? ""), ext: extrasDe(d), nota: o.nota },
-    ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, resp: null, pasada: o.past, quotes: Q, acuerdo, asks: A.rows,
+    pedido: { occ: String(d.occ ?? ""), personas: o.p, area: String(d.area ?? "salon"), ymd: o.ymd, m: o.m, horas: Number(d.horas ?? Math.round(o.dur / 60)), menu: menuDe(d), bud: String(d.bud ?? ""), ext: extrasDe(d), nota: lee ? o.nota : null },
+    ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, resp: null, pasada: o.past, quotes: Q, acuerdo, asks: lee ? A.rows : A.rows.map((z) => ({ ...z, nota: "" })),
     pago: { st: o.pst, monto: o.amount ?? 0, devuelto: o.refunded ?? 0, comision: P.rows[0]?.fee ?? 0 }, taxBp: T.rows[0]?.bp ?? 0, aj, hilo: H.rows[0]?.id ?? null, eventos: E.rows,
     motivoNo: (d.motivoNo as string | undefined) ?? null, motivoNeg: (d.motivoNeg as string | undefined) ?? null, perdio: !!d.perdio, cancelH: acuerdo?.cancelH ?? cfg.evp_cancelar_h, hLeft: o.h_left,
     cfg: { propuestaH: cfg.evp_propuesta_h, cancelarH: cfg.evp_cancelar_h },

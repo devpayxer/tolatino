@@ -26,6 +26,7 @@
     "apps/web/lib/categoria-comida.ts": 1,
     "apps/web/lib/categoria-vista.ts": 2,
     "apps/web/lib/categoria.ts": 5,
+    "apps/web/lib/viajes-buscar.ts": 1,
     "apps/web/lib/citas-flujo.ts": 2,
     "apps/web/lib/citas-panel.ts": 1,
     "apps/web/lib/ciudad.ts": 2,

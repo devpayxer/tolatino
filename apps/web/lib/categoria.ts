@@ -5,7 +5,7 @@ import { centroSQL, DENTRO, PUNTO_PUBLICO, radioSQL, type Punto } from "./punto"
 import { db } from "./db";
 import { foto, slugCat } from "./directorio";
 import type { Lang } from "./idioma";
-import { NOVEDAD_CONTROL_OK, SERVICIO_BELLEZA, SERVICIO_VIVO } from "./visible-publico";
+import { ALGUIEN_LO_HACE, NOVEDAD_CONTROL_OK, SERVICIO_BELLEZA, SERVICIO_VIVO } from "./visible-publico";
 import type { Cta, Familia } from "./catalogo-sub";
 import { SIN_DESDE } from "./oficios-texto";
 
@@ -136,8 +136,14 @@ export function condicionClave(f: string, add: (v: unknown) => string): string {
   const envio = ENVIO.find((k) => k === f), dieta = claveDieta(f); // C-6, pieza 2
   if (envio) return CON_ENVIO(envio);
   if (dieta) return CON_PLATO_DECLARADO(add(JSON.stringify(declarado([dieta]))));
-  return `b.filter_values @> array[${add(f)}]::text[]`;
+  return ETIQUETA(f, add);
 }
+/* DI (0787) · Una etiqueta que nombra una forma de vender que se cierra por estado sigue guardada: aquí se cuenta solo donde esa forma está abierta. */
+const CON_FORMA = ["layaway", "tele", "itin", "sincredito", "enganche", "reporta", "deposit"];
+const ETIQUETA = (f: string, add: (v: unknown) => string) => {
+  const n = add(f);
+  return CON_FORMA.includes(f) ? `(b.filter_values @> array[${n}]::text[] and filtros_a_la_vista(b.id, b.category_id, b.filter_values) @> array[${n}]::text[])` : `b.filter_values @> array[${n}]::text[]`;
+};
 
 /* Condiciones SQL de un mosaico y de los filtros. Los valores siempre van como parámetros. */
 export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, params: unknown[]) {
@@ -146,7 +152,7 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, p
   const s = p.sub;
   if (s) {
     if (s.subs?.length) w.push(`b.subcategory_ids && ${add(s.subs)}::text[]`);
-    if (s.tag) w.push(`b.filter_values @> array[${add(s.tag)}]::text[]`);
+    if (s.tag) w.push(ETIQUETA(s.tag, add));
     if (s.attr && s.value != null) w.push(`(jsonb_typeof(b.category_attrs->${add(s.attr)}) = 'array' and b.category_attrs->$${params.length} ? ${add(String(s.value))})`);
     if (s.cap_gte != null) w.push(`(b.category_attrs->>'cap' is null or (b.category_attrs->>'cap')::numeric >= ${add(s.cap_gte)})`);
     if (s.dia && /^\d{4}-\d{2}-\d{2}$/.test(s.dia)) {
@@ -168,7 +174,7 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, p
     else w.push(condicionClave(f, add));
   }
   for (const c of p.sqls ?? []) w.push(c(add));
-  if (orTags.length) w.push(`b.filter_values && ${add(orTags)}::text[]`);
+  if (orTags.length) { const n = add(orTags); w.push(orTags.some((f) => CON_FORMA.includes(f)) ? `(b.filter_values && ${n}::text[] and filtros_a_la_vista(b.id, b.category_id, b.filter_values) && ${n}::text[])` : `b.filter_values && ${n}::text[]`); }
   for (const g of p.subGrupos ?? []) if (g.length) w.push(`b.subcategory_ids && ${add(g)}::text[]`);
   if (dietas.length) { const d = declarado(dietas); w.push(d ? CON_PLATO_DECLARADO(add(JSON.stringify(d))) : "false"); } // todas en el mismo plato
   if (precios.length) w.push(`b.price_level = any(${add([...new Set(precios)])}::smallint[])`);
@@ -186,7 +192,8 @@ export const COLUMNAS = `b.id, b.category_id as cat, b.name, s.plan = 'pro' as p
                    case when b.geo_publico is null then null else round((st_distance(b.geo_publico, c.center) / 1609.34)::numeric, 1)::float end as mi,
                    b.service_radius_mi as radius, b.works_from_home as "fromHome", b.phone,
                    ${PUNTO_PUBLICO("b")},
-                   b.subcategory_ids as subs, b.filter_values as tags, b.category_attrs as attrs,
+                   b.subcategory_ids as subs, filtros_a_la_vista(b.id, b.category_id, b.filter_values) as tags,
+                   case when b.category_id = 'NEG-DEALER' and not forma_abierta('auto_financiamiento', b.id) then b.category_attrs #- '{tarjeta,fee}' else b.category_attrs end as attrs,
                    negocio_abierto(b.id, t.t) as open,
                    coalesce(s.rating_avg, 0) * ln(s.review_count + 2) as score,
                    b.price_level as precio, (extract(year from t.t)::int - b.founded_year) as anos, ${LUGAR_SQL("b")} as lugar,
@@ -224,7 +231,7 @@ export const EXTRAS = (x: string) =>
                                             and not i.is_extra and i.price_cents > 0)
         when ${x}.cat = 'NEG-AUTO' then (select min(d.c) from (select case when i.svc_kind = 'lav' and jsonb_typeof(i.svc_attrs->'sz') = 'array' then (i.svc_attrs->'sz'->>0)::int else i.price_cents end as c
                                            from items i where i.business_id = ${x}.id and ${SERVICIO_VIVO("i")} and coalesce(i.svc_kind, 'fijo') <> all(${SIN_DESDE_SQL})) d where d.c > 0) end as "desdeCents",
-   case when (select k.catalog_on from categories k where k.id = ${x}.cat) then (select case when p.subcategory_id is not null then jsonb_build_object('cta', p.cta, 'familia', p.family, 'cita', (select 'citas' = any(bb.modules_on) and coalesce(bb.modules_off->'citas', 'null'::jsonb) in ('null'::jsonb, 'false'::jsonb) from businesses bb where bb.id = ${x}.id)) end
+   case when (select k.catalog_on from categories k where k.id = ${x}.cat) then (select case when p.subcategory_id is not null then jsonb_build_object('cta', p.cta, 'familia', p.family, 'cita', (select 'citas' = any(bb.modules_on) and coalesce(bb.modules_off->'citas', 'null'::jsonb) in ('null'::jsonb, 'false'::jsonb) and (bb.category_id <> 'NEG-TIENDA' or not (coalesce(bb.modules_off, '{}'::jsonb) ? 'svc') and exists (select 1 from items i where i.business_id = bb.id and ${SERVICIO_BELLEZA("i")} and not i.is_extra and ${ALGUIEN_LO_HACE("i")})) from businesses bb where bb.id = ${x}.id)) end
                                            from unnest(${x}.subs) with ordinality u(id, n) join subcategorias_vivas sv on sv.id = u.id
                                            left join subcategory_profiles p on p.subcategory_id = sv.id order by u.n limit 1) end as "perfilSub",
    case when ${x}.cat in ('NEG-AUTO', 'NEG-HOGAR') then (select jsonb_build_object('antesDe', ts.same_day_cutoff_h, 'h24', ts.h24, 'tarifaCents', ts.labor_rate_cents) from trade_settings ts where ts.business_id = ${x}.id) end as "llegaHoy",
@@ -328,7 +335,7 @@ export async function cifras(p: Punto, cat: string, tag: string) {
   const r = await db().query<{ total: number; abiertos: number; con: number }>(
     `${CTE(p)}
      select count(*)::int as total, (count(*) filter (where negocio_abierto(b.id, t.t)))::int as abiertos,
-            (count(*) filter (where b.filter_values @> array[$3]::text[]))::int as con
+            (count(*) filter (where filtros_a_la_vista(b.id, b.category_id, b.filter_values) @> array[$3]::text[]))::int as con
        from businesses b, c, t where b.city_id = $1 and b.category_id = $2 and b.status = 'active' and ${DENTRO("c.default_radius")}`,
     [p.ciudad, cat, tag],
   );

@@ -2,7 +2,7 @@ import "server-only";
 import { auditar } from "./admin";
 import { cacheConAviso } from "./cache-aviso";
 import { db, tx } from "./db";
-import { esBajoPisoCobrarAhora, pctBp, usd } from "./dinero-comun";
+import { esBajoPisoCobrarAhora, leerDinero, leerEntero, pctBp, usd, pideConfirmar, type CambioPrecio } from "./dinero-comun";
 
 /* 5i · Configuración global (fase5-comunidad.md §2 0105 y §4 5i; hueco #10). ÚNICO lugar de la app que lee o escribe un valor
    del catálogo `config_keys` (los plazos de la Comunidad y los diferidos de la Fase 4 viven en platform_config):
@@ -26,11 +26,11 @@ export type ClaveConfig =
   | "pts_tope_dia"
   | "sp_seguro_guardar_h" | "sp_total_escrito_dias" | "sp_notas_purga_dias" | "sp_fotos_ayuda_dias"
   // PR-1 · Profesionales: las salidas de una consulta y de un caso (1180, lib/total-escrito.ts)
-  | "pro_nollego_min" | "pro_sipaso_d" | "pro_sintotal_aviso_d" | "pro_sintotal_cierra_d" | "pro_total_aviso_d" | "pro_total_renueva_d"
-  | "ayuda_negocio_h" | "cita_noatendio_min"
-  | "noche_responder_min" | "noche_mesa_guardada_min" | "noche_fila_viva_min" | "noche_corte_min"
+  | "pro_nollego_min" | "pro_sipaso_d" | "pro_sintotal_aviso_d" | "pro_sintotal_cierra_d" | "pro_total_aviso_d" | "pro_total_renueva_d" | "pro_ayuda_meses"
+  | "ayuda_negocio_h" | "cita_noatendio_min" | "sp_nollego_veces" | "sp_nollego_meses"
+  | "noche_aclarar_h" | "noche_responder_min" | "noche_mesa_guardada_min" | "noche_fila_viva_min" | "noche_corte_min"
   | "insc_responder_h" | "insc_oferta_h" | "insc_baja_h" | "ninos_purga_dias" | "ninos_sigue_dias" | "ninos_sigue_resp_dias" | "insc_grupos_n" | "insc_grupos_dias"
-  | "fe_responder_h" | "vis_responder_h" | "vis_paso_h" | "vis_purga_dias" | "lic_aviso_dias" | "dealer_doc_fee_cap_cents"
+  | "fe_responder_h" | "vis_responder_h" | "vis_paso_h" | "vis_purga_dias" | "vivienda_senal_min" | "vivienda_senal_pct" | "lic_aviso_dias" | "dealer_doc_fee_cap_cents"
   // 6a · Eventos (0106)
   | "evt_revision_h" | "evt_fechas_max" | "evt_dias_adelante" | "evt_fotos_max" | "evt_dias_seguidos_max"
   // 6b · RSVP (0107)
@@ -51,6 +51,8 @@ export type ClaveConfig =
   | "puerta_paquete_h" | "puerta_sync_seg" | "puerta_offline_aviso_min" | "puerta_sync_lote" | "puerta_reloj_desvio_seg"
   // 9a · la puerta, flujo completo: intentos en serie y plazos de incidencias escaladas (0319)
   | "puerta_serie_n" | "puerta_serie_min" | "puerta_inc_plazo_h" | "puerta_inc_plazo_seg_h" | "puerta_reenvio_dia_max"
+  // 23 dic · Transporte TR-1: las salidas de un viaje (0872; lib/viajes-salidas.ts)
+  | "viaje_aviso_min" | "viaje_nollego_priv_min" | "viaje_nollego_aero_min" | "viaje_nollego_salida_min" | "viaje_gracia_min" | "viaje_marca_h" | "viaje_pregunta_h" | "viaje_cierre_h"
   // 6i · evento privado (0114)
   | "evp_deposito_pct" | "evp_cancelar_h" | "evp_responder_h" | "evp_propuesta_h" | "evp_anticipacion_dias" | "evp_dias_adelante" | "evp_pendientes_max" | "evp_propuestas_max" | "evp_cambios_max"
   // 7a · El Compa: la ayuda como base (0116; las lee El Compa desde 7c)
@@ -89,7 +91,7 @@ export type ClaveConfig =
   // 8i · Cuentas de revisión y fichas de las tiendas (0132)
   | "revision_intentos_hora" | "fichas_subidas_dia"
   // 9d · Tus datos: exportar, la purga a los 30 días y las retenciones (0134; Configuración › Retención)
-  | "export_cada_dias" | "export_vence_h" | "purga_lote" | "purga_foto_alerta_intentos" | "huerfanas_tope_vuelta" | "huerfanas_margen_min" | "retener_escaneos_meses" | "retener_doc_reclamo_dias" | "retener_sesiones_dias" | "retener_busquedas_dias" | "retener_codigos_dias" | "retener_lecturas_meses" | "lectura_equipo_min" | "vivo_tope_dias"
+  | "export_cada_dias" | "export_vence_h" | "purga_lote" | "purga_foto_alerta_intentos" | "huerfanas_tope_vuelta" | "huerfanas_margen_min" | "retener_escaneos_meses" | "retener_doc_reclamo_dias" | "retener_fiesta_dias" | "retener_sesiones_dias" | "retener_busquedas_dias" | "retener_codigos_dias" | "retener_alergia_dias" | "retener_lecturas_meses" | "lectura_equipo_min" | "vivo_tope_dias"
   // 9h · Crecimiento: campañas, destacados, Fundadores y promotores (0138; Configuración › Crecimiento)
   | "campana_por_semana" | "campana_sms_por_mes" | "campana_aprobar_desde" | "campana_lote" | "destacados_por_ciudad" | "destacados_dias"
   | "fundadores_vecinos" | "fundadores_negocios" | "promotor_operaciones" | "promotor_recompensa_cents" | "promotor_dias_prueba"
@@ -104,7 +106,9 @@ export type ClaveConfig =
   // 9w-2 · el pago del lunes a los repartidores independientes y el costo de Connect (0269)
   | "repartidor_pago_dia" | "connect_cuenta_mes_cents" | "connect_pago_cents" | "connect_instant_bp" | "connect_tope_mes_cents"
   // 9l · Avisos y canales: reintentos del SMS, el tope global de remitentes, STOP, Soporte por WhatsApp, pedido tarde y las retenciones de SMS y correo (0142)
-  | "sms_reintentos" | "sms_reintento_min" | "canal_remitentes_min" | "canal_stop_propia" | "codigos_stop_dia" | "soporte_whatsapp" | "pedido_tarde_min" | "retener_sms_dias" | "retener_correo_entrante_dias"
+  | "sms_reintentos" | "sms_reintento_min" | "canal_remitentes_min" | "canal_stop_propia" | "codigos_stop_dia" | "soporte_whatsapp" | "pedido_tarde_min" | "pedido_extra_max_min" | "pedido_grande_platos" | "pedido_sin_contestar_min" | "retener_sms_dias" | "retener_correo_entrante_dias"
+  // S-89 · el pedido aceptado que no queda listo a su hora, y el listo que nadie recoge (0864, lib/pedido-tarde-comun.ts)
+  | "pedido_tarde_cancela_min" | "pedido_tarde_equipo_min" | "pedido_tarde_auto_min" | "encargo_tarde_min" | "encargo_tarde_equipo_min" | "encargo_tarde_auto_h" | "sinrecoger_aviso_min" | "sinrecoger_aviso2_min" | "sinrecoger_cierre_min" | "sinrecoger_cierra_h" | "repartidor_llega_min"
   // 10 dic · los SMS de promoción salen o no (0320; lo decide la base: sms_promo_cortado, en el único camino de los SMS)
   | "sms_promociones"
   // 9i · Ciudades: el aviso de apertura a la lista de espera, por partes (0139; Configuración › Ciudades)
@@ -120,7 +124,7 @@ export type ClaveConfig =
   // 9n · Colas: el «tomado» que vence y el plazo de cada cola (0144; Configuración › Colas)
   | "cola_tomado_min" | "cola_sla_sello" | "cola_sla_nuevo" | "cola_sla_lic" | "cola_sla_medios" | "cola_sla_cambio" | "cola_sla_rep" | "cola_sla_chat" | "cola_sla_disputa"
   | "cola_sla_sop" | "cola_sla_renta" | "cola_sla_mesa" | "cola_sla_noid" | "cola_sla_cuidado" | "cola_sla_salir" | "cola_sla_grupo" | "cola_sla_plantones" | "cola_sla_estafa"
-  | "cola_sla_vivienda" | "cola_sla_repusr" | "cola_sla_apel" | "cola_sla_evtcx" | "cola_sla_evtpago" | "cola_sla_rec" | "cola_sla_entrega"
+  | "cola_sla_vivienda" | "cola_sla_mano" | "cola_sla_repusr" | "cola_sla_apel" | "cola_sla_evtcx" | "cola_sla_evtpago" | "cola_sla_rec" | "cola_sla_entrega"
   | "cola_sla_firmar"
   // 9n-6 · Hogar y Auto: pre-estimado, presupuesto, emergencia y apartado (0150; Configuración › Hogar y Auto) y el techo de Free (Configuración › Dinero)
   | "sol_pre_h" | "sol_pq_h" | "sol_em_min" | "sol_em_dia" | "sol_em_max_neg" | "apartado_h" | "free_ops_cap"
@@ -130,7 +134,7 @@ export type ClaveConfig =
   // S-70 (0607) · cuánto antes de la hora se puede marcar, por categoría (lib/ya-es-hora.ts)
   | "antes_min_auto" | "antes_min_bell" | "antes_min_dealer" | "antes_min_deporte" | "antes_min_edu" | "antes_min_fe" | "antes_min_fiesta" | "antes_min_food" | "antes_min_hogar" | "antes_min_inmueble" | "antes_min_merc" | "antes_min_ninos" | "antes_min_noche" | "antes_min_pro" | "antes_min_salud" | "antes_min_tienda" | "antes_min_trans"
   | "tel_negocio_h" | "tel_empleo_dias" // S-74 (0608) · hasta cuándo ve el negocio el teléfono de una persona (lib/ve-telefono.ts)
-  | "cita_nollego_min" | "cita_sinmarcar_h" | "cita_camino_min"
+  | "cita_nollego_min" | "cita_sinmarcar_h" | "plan_sinhecha_h" | "cita_camino_min"
   // 0901 · Fiestas: los días de cada política y el rato para arrepentirse (lib/fiestas-politica.ts).
   | "fiesta_flexible_d" | "fiesta_normal_d" | "fiesta_firme_d" | "fiesta_arrepentirse_h"
   // 0902 · Fiestas: el día (lib/fiestas-dia.ts).
@@ -147,7 +151,7 @@ export type ClaveConfig =
   // P-2 · Encargos con fecha: piso y techo de anticipación, hasta cuántos días adelante y horas para contestar (0543; Configuración › Negocios)
   // C-6 · leer la carta de una foto: gasto al día y veces por negocio (0856; Configuración › El Compa)
   | "carta_tope_dia_cents" | "carta_negocio_dia"
-  | "encargo_anticipacion_min" | "encargo_anticipacion_max" | "encargo_dias_max" | "encargo_responder_h" | "mayoreo_tope_cents" | "mayoreo_responder_h" | "mayoreo_dias_max" | "mayoreo_cancelar_h" | "puestos_corte_h" | "puestos_responder_h" | "puestos_pendientes_max" | "puestos_puesto_dia" | "puestos_persona_dia" | "puestos_pide_pro"
+  | "encargo_anticipacion_min" | "encargo_anticipacion_max" | "encargo_dias_max" | "encargo_responder_h" | "mayoreo_tope_cents" | "mayoreo_responder_h" | "mayoreo_dias_max" | "mayoreo_cancelar_h" | "mayoreo_no_recogido_veces" | "mayoreo_no_recogido_dias" | "puestos_corte_h" | "puestos_responder_h" | "puestos_pendientes_max" | "puestos_puesto_dia" | "puestos_persona_dia" | "puestos_pide_pro"
   // 9t · «Avísame si se libera» de una mesa: cuántos minutos se guarda la mesa que se libera (0180; Configuración › Avisos)
   | "rsv_espera_min"
   // 9t · Fotos que se suben: a la vez, lugar y espera del turno por proceso (0212; Configuración › Apps; los lee lib/subida.ts)
@@ -185,6 +189,8 @@ export type ClaveConfig =
   | "alcohol_id_vigencia_min" | "alcohol_id_radio_m" | "alcohol_reposicion_cents" | "alcohol_vuelta_espera_min"
   // 9al-7 · el plazo de la cola «alc» y la pregunta F4 (comisión y cargo de servicio sobre el alcohol; fijas en 100 = igual que hoy, 0444)
   | "cola_sla_alc" | "cola_sla_repneg" | "dmca_revisar_horas" | "dmca_volver_min_dias" | "dmca_volver_max_dias" | "dmca_contestar_dias" | "dmca_reincidencia_n" | "dmca_reincidencia_meses" | "retener_derechos_meses" | "alcohol_comision_pct" | "alcohol_servicio"
+  // Ig-7 · El aviso de velorio (1031): el plazo de su cola, lo que se guarda después de cerrarlo y los topes de «Quitar este aviso» (los lee la base).
+  | "cola_sla_velorio" | "velorio_permiso_meses" | "velorio_huella_dias" | "velorio_quitar_ip_h" | "velorio_quitar_aviso_h" | "velorio_quitar_total_h"
   // 9w-12k1 · el tope de «Confirmar» por link al día (0297; lo cuenta la base: link_confirmar_pasa)
   | "link_confirmar_dia";
 
@@ -232,15 +238,16 @@ export async function catalogoConfig(): Promise<FilaConfig[]> {
 /* Lo que se dice del valor: «30 min», «$477.00». */
 export const conUnidad = (k: string, v: number, u: Bi) => (k.endsWith("_cents") ? `$${(v / 100).toFixed(2)}` : `${v.toLocaleString("en-US")} ${u.es}`); /* dinero fijo: super admin */
 
-export type ResConfig = { ok: true; antes: number; v: number } | { ok: false; msg: string; en?: string };
+export type ResConfig = { ok: true; antes: number; v: number } | { ok: false; msg: string; en?: string; confirma?: CambioPrecio[] };
+/* 23 dic (ADM-10) · Un TEXTO en una clave de dinero (_cents) son dólares («15.00») y aquí pasa a centavos; en las demás, un entero. Un NÚMERO ya viene como se guarda
+   (centavos). Lo ambiguo («1,5») se rechaza, no se adivina: lib/dinero-comun.ts, guardián numeroAmbiguo. */
 /* La única escritura de un valor del catálogo. `desde` = la pantalla que lo cambia (una clave con edit_in solo se cambia allí,
    porque esa pantalla hace algo más en la misma transacción: `tambien`). */
 export async function cambiarConfig(actor: string, k: string, valorTxt: string | number, motivo: string,
-  o: { desde?: string; tambien?: (c: import("pg").PoolClient, antes: number, v: number) => Promise<unknown> } = {}): Promise<ResConfig> {
+  o: { desde?: string; confirmado?: unknown; tambien?: (c: import("pg").PoolClient, antes: number, v: number) => Promise<unknown> } = {}): Promise<ResConfig> {
   const m = (motivo ?? "").trim().slice(0, 500);
   if (m.length < 3) return { ok: false, msg: "Escribe el motivo." };
-  const txt = String(valorTxt ?? "").trim().replace(/[,\s]/g, "");
-  const v = Number(txt);
+  let v = NaN;
   const r = await tx(async (c): Promise<ResConfig> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`cfg:${k}`]);
     const x = (await c.query<{ min: number; max: number; label: Bi; unit: Bi; editable: boolean; bloqueo: Bi | null; edit_in: string | null; antes: number }>(
@@ -248,9 +255,17 @@ export async function cambiarConfig(actor: string, k: string, valorTxt: string |
     if (!x) return { ok: false, msg: "Ese valor no existe en la configuración." };
     if (!x.editable) return { ok: false, msg: `Todavía no se cambia aquí: ${x.bloqueo?.es ?? "un texto dice el número"}` };
     if (x.edit_in && o.desde !== x.edit_in) return { ok: false, msg: "Este valor se cambia en su pantalla (hace algo más al guardar)." };
-    if (!txt || !Number.isFinite(v) || !Number.isInteger(v)) return { ok: false, msg: "Escribe un número entero." };
+    const n = typeof valorTxt === "string" && k.endsWith("_cents") ? leerDinero(valorTxt) : leerEntero(valorTxt, { signo: x.min < 0 });
+    if (!n.ok) return { ok: false, msg: n.msg.es, en: n.msg.en };
+    v = n.v;
+    if (!Number.isInteger(v)) return { ok: false, msg: "Escribe un número entero.", en: "Write a whole number." };
     if (v < x.min || v > x.max) return { ok: false, msg: `Entre ${conUnidad(k, x.min, x.unit)} y ${conUnidad(k, x.max, x.unit)}.` };
     if (v === x.antes) return { ok: false, msg: "Ya tiene ese valor." };
+    // Un monto que cambia diez veces o más se confirma (la pantalla que sabe confirmar manda `confirmado`, aunque sea null).
+    if (k.endsWith("_cents") && "confirmado" in o) {
+      const pide = pideConfirmar([{ campo: k, nombre: x.label, antes: x.antes, ahora: v }], o.confirmado);
+      if (pide) return { ok: false, msg: pide.mensaje.es, en: pide.mensaje.en, confirma: pide.confirma };
+    }
     // BJ (0317) · Los costos del pago al momento son el piso de «Cobrar ahora»: subirlos no puede dejar con pérdida una tarifa vigente o programada.
     // La base lo exige igual (platform_config_cobrar_ahora); aquí se dice en palabras qué ciudad subir primero. Guardián cobrarAhoraSinPerdida.
     if (esCostoCobrarAhora(k)) {

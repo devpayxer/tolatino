@@ -1,4 +1,5 @@
 import "server-only";
+import { cuentaDeOperacion } from "./cuenta-cobro-dueno";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
@@ -144,7 +145,8 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number }, L: Lin
 /* ── Retener lo que falta (dentro del candado). Devuelve el pago creado o un error de tarjeta. ── */
 async function retenerFalta(c: PoolClient, o: Op, kind: "estimate" | "extra", seq: number, pm: string | null, falta: number): Promise<Res<{ pi: string | null }>> {
   if (falta <= 0) return { ok: true, pi: null };
-  const t = await tarjetaDe(o.biz);
+  // 24 dic (1144) · Lo que falta va a la cuenta que ya cobró en esta cita (un cambio de dueño a mitad no la parte en dos); sin cobros todavía, a la de hoy.
+  const suya = await cuentaDeOperacion(c, o.id), t = suya ? { on: suya.cobra, cuenta: suya.cuenta } : await tarjetaDe(o.biz);
   if (!t.on || !t.cuenta) return { ok: true, pi: null };
   if (!pm || !/^pm_[A-Za-z0-9_]{3,200}$/.test(pm)) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
   const tv = await tarjetaParaCobrar(o.uid, pm);
@@ -245,6 +247,13 @@ async function avisarN(numero: string, tpl: string, v: Record<string, string | {
    las líneas que el cliente ya aprobó). */
 const sinTarifa = (rate: number, L: LineaOk[]) => rate <= 0 && L.some((l) => l.horas > 0);
 const SIN_TARIFA = no("Este estimado no tiene tarifa por hora. Quita las horas y pon la mano de obra con su precio.", "This estimate has no hourly rate. Remove the hours and enter the labor with its price.");
+const SIN_TASA = no("Falta el impuesto de tu estado: To’Latino lo revisa.", "Your state’s tax is missing: To’Latino will check it.");
+/* 0788 · La regla de impuesto de su ciudad, solo si el negocio está en el estado de su ciudad; si no, no hay tasa (null) y no se manda. */
+async function tasaEstimado(c: Q, negocio: string, ciudad: string, cat: string): Promise<{ p: number; l: number } | null> {
+  const r = (await c.query<{ ok: boolean; p: number | null; l: number | null }>(
+    `select ciudad_da_tasa($1) as ok, t.p, t.l from (select 1) x left join lateral (select parts_bp as p, labor_bp as l from tax_rules where city_id = $2 and category_id = $3 and effective_from <= now() order by effective_from desc, id desc limit 1) t on true`, [negocio, ciudad, cat])).rows[0]!;
+  return r.ok ? { p: r.p ?? 0, l: r.l ?? 0 } : null;
+}
 
 /* ── El negocio manda el estimado (o una versión nueva mientras el cliente no responde) ── */
 export async function mandarEstimado(negocio: string, numero: string, actorId: string, L: unknown, alGuardar?: AlGuardar): Promise<Res> {
@@ -263,7 +272,8 @@ export async function mandarEstimado(negocio: string, numero: string, actorId: s
     const mem = (await c.query<{ id: string }>(`select id::text from business_members where business_id = $1 and user_id = $2 and status = 'active' order by (kind = 'owner') desc limit 1`, [negocio, actorId])).rows[0]?.id ?? null;
     const rate = await tarifaDe(c, negocio);
     if (sinTarifa(rate, lin)) { await c.query("rollback"); return SIN_TARIFA; }
-    const tax = (await c.query<{ p: number; l: number }>(`select parts_bp as p, labor_bp as l from tax_rules where city_id = $1 and category_id = $2 and effective_from <= now() order by effective_from desc, id desc limit 1`, [o.city, o.cat])).rows[0] ?? { p: 0, l: 0 };
+    const tax = await tasaEstimado(c, negocio, o.city, o.cat);
+    if (!tax) { await c.query("rollback"); return SIN_TASA; }
     const rg = regla(o), v = (await c.query<{ v: number }>(`select coalesce(max(version), 0)::int + 1 as v from estimates where operation_id = $1::bigint`, [o.id])).rows[0]!.v;
     const est = (await c.query<{ id: string }>(
       `insert into estimates (operation_id, city_id, version, status, labor_rate_cents, parts_tax_bp, labor_tax_bp, base_cents, credit_cents, created_by) values ($1::bigint, $2, $3, 'sent', $4, $5, $6, $7, $8, $9) returning id::text`,
@@ -341,7 +351,8 @@ export async function pedirExtra(negocio: string, numero: string, actorId: strin
     if (sinTarifa(rate, lin)) return SIN_TARIFA;
     let e = ya?.id;
     if (!e) {
-      const tax = (await c.query<{ p: number; l: number }>(`select parts_bp as p, labor_bp as l from tax_rules where city_id = $1 and category_id = $2 and effective_from <= now() order by effective_from desc, id desc limit 1`, [o.city, o.cat])).rows[0] ?? { p: 0, l: 0 };
+      const tax = await tasaEstimado(c, negocio, o.city, o.cat);
+      if (!tax) return SIN_TASA;
       const rg = regla(o);
       e = (await c.query<{ id: string }>(`insert into estimates (operation_id, city_id, version, status, labor_rate_cents, parts_tax_bp, labor_tax_bp, base_cents, credit_cents, answered_at) values ($1::bigint, $2, 1, 'answered', $3, $4, $5, $6, 0, now()) returning id::text`,
         [o.id, o.city, rate, tax.p, tax.l, rg.base])).rows[0]!.id;
@@ -504,14 +515,14 @@ export async function renovarRetenciones(negocio: string): Promise<void> {
    renovar (hold_no_renovada: Stripe no la tiene, o se soltó la que salió de más). Mientras va en camino no se le avisa nada a nadie. */
 export async function renovacionRetencion(pago: string): Promise<import("./renovar-retencion").Renovar | null> {
   if (!/^\d{1,18}$/.test(String(pago))) return null;
-  const p = (await qAcceso<{ id: string; op: string; kind: "estimate" | "extra"; pi: string; held: number; pm: string | null; num: string; uid: string; city: string; biz: string }>({ sistema: "estimados" }, 
-    `select p.id::text, p.operation_id::text as op, p.kind, p.stripe_payment_intent as pi, p.held_cents as held, p.payment_method as pm, o.number as num, o.user_id::text as uid, o.city_id as city, p.business_id as biz
+  const p = (await qAcceso<{ id: string; op: string; kind: "estimate" | "extra"; pi: string; held: number; pm: string | null; num: string; uid: string; city: string; biz: string; cta: string | null }>({ sistema: "estimados" }, 
+    `select p.id::text, p.cuenta_cobro as cta, p.operation_id::text as op, p.kind, p.stripe_payment_intent as pi, p.held_cents as held, p.payment_method as pm, o.number as num, o.user_id::text as uid, o.city_id as city, p.business_id as biz
        from payments p join operations o on o.id = p.operation_id where p.id = $1::bigint and p.kind in ('estimate', 'extra')`, [pago])).rows[0];
   if (!p) return null;
   const t = await tarjetaDe(p.biz);
   const fee = Math.min(await comision(db(), "cita", p.held), p.held);
   return {
-    kind: "estimado", pago: p.id, pi: p.pi, op: p.op, negocio: p.biz, ciudad: p.city, uid: p.uid, monto: p.held, fee, destino: t.on ? t.cuenta : null, pm: p.pm, idem: `renov-${p.id}`,
+    kind: "estimado", pago: p.id, pi: p.pi, op: p.op, negocio: p.biz, ciudad: p.city, uid: p.uid, monto: p.held, fee, destino: p.cta ?? (t.on ? t.cuenta : null), pm: p.pm, idem: `renov-${p.id}`,
     meta: { appointment: p.num, business_id: p.biz, kind: p.kind },
     nueva: async (c, r) => {
       if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "estimados" }); // Seguridad · S-02 (0471)

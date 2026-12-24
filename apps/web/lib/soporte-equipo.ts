@@ -38,7 +38,9 @@ const puedeDevolverRol = (s: Staff) => s.puede("sop", "ver") && (s.puede("sop", 
    (PARTES_SOP). Guardián equipoNoActuaSobreSuNegocio. */
 const PARTES_SOP = `left join operations o on o.id = c.operation_id left join help_requests h on h.id = c.help_request_id`;
 const CUENTAS_SOP = `array_remove(array[c.user_id::text, o.user_id::text], null)`;
-const NEGOCIOS_SOP = `array_remove(array[c.business_id, o.business_id, h.business_id], null)`;
+const NEGOCIOS_SOP = `array_remove(array[c.business_id, o.business_id, h.business_id, vivienda_reportado(c.id)], null)`;
+/* Br-2 (1046) · Un reporte de vivienda contra un negocio suyo no existe para esa persona: ni en la lista, ni por su número, ni en Usuarios 360°. */
+const SIN_REPORTE_SUYO = (p: string) => `not vivienda_oculta_a(c.id, ${p}::uuid)`;
 type E2T = (a: string, b: string) => string;
 const SUYO_P = (E2: E2T) => E2("Este caso es tuyo (lo abrió tu cuenta o una que se juntó con la tuya, o la operación ligada es tuya): lo atiende otra persona del equipo.", "This case is yours (your account or one merged with yours opened it, or the linked transaction is yours): another team member handles it.");
 const LIGAR_SUYO = (E2: E2T) => E2("Esa operación (o esa ayuda) es tuya o de un negocio tuyo (tu cuenta o una que se juntó con la tuya, o eres su dueño o de su equipo): el caso lo liga otra persona del equipo.", "That transaction (or help request) is yours or about a business of yours (your account or one merged with yours, or you’re its owner or on its team): another team member links the case.");
@@ -64,7 +66,7 @@ export async function listaSoporte(s: Staff, f: { tab: TabSop; q?: string; alta?
             ${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios
        from support_cases c join users u on u.id = c.user_id left join users a on a.id = c.assigned_staff_id left join businesses b on b.id = c.business_id ${PARTES_SOP}
        left join queue_items q on q.queue = 'ticket' and q.subject_kind = 'support_case' and q.subject_id = c.id::text and q.status = 'open'
-      where ${CIUDAD("$1")} and not caso_reservado(c.id, $2::uuid)
+      where ${CIUDAD("$1")} and not caso_reservado(c.id, $2::uuid) and ${SIN_REPORTE_SUYO("$2")}
         and case $3 when 'res' then c.status in ('resolved', 'merged') when 'mine' then c.status not in ('resolved', 'merged') and c.assigned_staff_id = $2
                     when 'esc' then c.status not in ('resolved', 'merged') and c.escalated_to is not null else c.status not in ('resolved', 'merged') end
         and ($4::boolean is not true or c.priority = 'alta') and ($5::boolean is not true or (soporte_toca_equipo(c.status) and c.sla_due_at < now()))
@@ -106,6 +108,7 @@ export async function kpisSoporte(s: Staff) {
 export type MsjEquipo = { id: string; sender: "user" | "staff" | "system"; body: string | null; oculto: boolean; motivoOculto: string | null; foto: string | null; internal: boolean; sys_key: string | null; vars: Record<string, string> | null; at: string; quien: string | null; macro: string | null };
 type Bi2 = { es: string; en: string };
 export type CasoEquipo = {
+  alergia: import("./alergia-pedido").Peticion | null; // C-6 · la petición de alergia del pedido ligado
   id: string; num: string; tema: Tema; status: string; priority: string; origin: string; escalado: string | null; at: string; due: string; equipo: boolean; vencido: boolean;
   ciudad: string;   // 7g · la ciudad del caso (los interruptores del copiloto por ciudad)
   asignado: { id: string; nombre: string } | null; mio: boolean; primeraRespuesta: string | null; resuelto: { por: string | null; at: string | null }; csat: string | null;
@@ -143,7 +146,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
        left join operations o on o.id = c.operation_id left join businesses ob on ob.id = o.business_id
        left join help_requests h on h.id = c.help_request_id left join operations ho on ho.id = h.operation_id
        left join businesses b on b.id = c.business_id
-      where c.number = $1 and ${CIUDAD("$2")} and not caso_reservado(c.id, $3::uuid)`, [numero, s.cities, s.id])).rows[0];
+      where c.number = $1 and ${CIUDAD("$2")} and ${SIN_REPORTE_SUYO("$3")} and not caso_reservado(c.id, $3::uuid)`, [numero, s.cities, s.id])).rows[0];
   if (!c) return null;
   await anotarLectura(s, "support_case", c.num, c.ciudad);
   const [lecturas, M, P, R, H, mac, U, tope, hs] = await Promise.all([
@@ -155,7 +158,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
          from support_messages m left join users st on st.id = m.staff_id left join users us on us.id = m.user_id where m.case_id = $1 order by m.at, m.id`, [c.id]),
     qAcceso<{ id: string; status: string; amount: number; devuelto: number; brand: string | null; l4: string | null }>({ equipo: s.id }, 
       `select p.id::text, p.status, p.amount_cents as amount,
-              p.refunded_cents + coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as devuelto, p.card_brand as brand, p.card_last4 as l4
+              cobro_devuelto(p.id) as devuelto, p.card_brand as brand, p.card_last4 as l4
          from support_cases c join payments p on p.operation_id = c.operation_id and p.user_id = c.user_id
         where c.id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') order by (p.status <> 'refunded') desc, p.id desc limit 1`, [c.id]),
     db().query<{ monto: number; quien: string | null; rol: string | null; status: string; at: string }>(
@@ -180,8 +183,10 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
   // acción): la pantalla no ofrece tomar, responder, resolver, pasar, ligar, unir, ocultar ni reabrir, y lo dice; si lo tenía asignado, «Soltar».
   const opB = c.opk === "tickets" && puedeDevolverRol(s) ? (await db().query<{ op: string | null }>(`select operation_id::text as op from support_cases where id = $1`, [c.id])).rows[0]?.op ?? null : null;
   const [suyoP, suyoN] = await Promise.all([esSuPersona(db(), s.id, ...c.cuentas), esSuNegocio(db(), s.id, ...c.negocios)]);
+  // C-6 · La petición de alergia del pedido ligado (dato de salud): solo con el permiso y la ciudad que comprueba peticionDe, y nunca en un caso suyo.
+  const alergia = c.opnum && c.opk === "order" && !suyoP && !suyoN ? await (await import("./alergia-pedido")).peticionDePedido(c.opnum, { equipo: s.id, cities: s.cities }) : null;
   return {
-    id: c.id, num: c.num, tema: c.tema, status: c.status, priority: c.priority, origin: c.origin, escalado: c.escalado, at: c.at, due: c.due, equipo: c.equipo, vencido: c.vencido, ciudad: c.ciudad,
+    alergia, id: c.id, num: c.num, tema: c.tema, status: c.status, priority: c.priority, origin: c.origin, escalado: c.escalado, at: c.at, due: c.due, equipo: c.equipo, vencido: c.vencido, ciudad: c.ciudad,
     asignado: c.aid ? { id: c.aid, nombre: c.anom ?? "Equipo" } : null, mio: c.mio, primeraRespuesta: c.primeraRespuesta, resuelto: c.resuelto, csat: c.csat,
     persona: { id: c.uid, nombre: c.unom, tel: telefonoBonito(c.utel), ciudad: c.uciudad, lang: c.ulang, desde: c.udesde, casos: c.ucasos, estado: c.uest },
     negocio: c.bid ? { id: c.bid, name: c.bname ?? "" } : null, device: c.device, version: c.version, summary: c.summary,
@@ -201,7 +206,7 @@ export async function casosDe(s: Staff, x: { userId?: string; negocio?: string }
   return (await qAcceso<{ num: string; tema: Tema; status: string; priority: string; at: string; titulo: string }>({ equipo: s.id }, 
     `select c.number as num, c.topic as tema, c.status, c.priority, ${ISO("c.created_at")} as at,
             coalesce((select left(m.body, 80) from support_messages m where m.case_id = c.id and m.sender = 'user' and m.hidden_at is null order by m.at, m.id limit 1), '') as titulo
-       from support_cases c where ${CIUDAD("$1")} and not caso_reservado(c.id, $4::uuid) and ($2::uuid is null or c.user_id = $2::uuid) and ($3::text is null or c.business_id = $3) and ($2::uuid is not null or $3::text is not null)
+       from support_cases c where ${CIUDAD("$1")} and not caso_reservado(c.id, $4::uuid) and ($2::uuid is null or c.user_id = $2::uuid) and ($3::text is null or c.business_id = $3) and ($2::uuid is not null or $3::text is not null) and ${SIN_REPORTE_SUYO("$4")}
       order by c.id desc limit 30`, [s.cities, x.userId ?? null, x.negocio ?? null, s.id])).rows;
 }
 
@@ -213,7 +218,7 @@ async function abrir(c: PoolClient, s: Staff, numero: string): Promise<Fila | st
   const k = (await c.query<Fila>(
     `select c.id::text, c.number, c.status, c.city_id, c.user_id::text, c.business_id, c.assigned_staff_id::text, c.operation_id::text, c.priority, c.topic, u.first_name as first,
             ${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios
-       from support_cases c join users u on u.id = c.user_id ${PARTES_SOP} where c.number = $1 and ${CIUDAD("$2")} for update of c`, [numero, s.cities])).rows[0];
+       from support_cases c join users u on u.id = c.user_id ${PARTES_SOP} where c.number = $1 and ${CIUDAD("$2")} and ${SIN_REPORTE_SUYO("$3")} for update of c`, [numero, s.cities, s.id])).rows[0];
   return k ?? "Ese caso no existe.";
 }
 /* 2 dic (revisión de Fable de 326c626, S3) · Las partes de un caso (las de abrirAjeno), sin bloquearlo: «Sugerir respuesta con El Compa» pregunta con ellas
@@ -221,7 +226,7 @@ async function abrir(c: PoolClient, s: Staff, numero: string): Promise<Fila | st
 export async function partesSop(s: Staff, numero: string): Promise<{ cuentas: string[]; negocios: string[] } | null> {
   if (!NUM_TK.test(String(numero))) return null;
   return (await db().query<{ cuentas: string[]; negocios: string[] }>(
-    `select ${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios from support_cases c ${PARTES_SOP} where c.number = $1 and ${CIUDAD("$2")}`, [numero, s.cities])).rows[0] ?? null;
+    `select ${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios from support_cases c ${PARTES_SOP} where c.number = $1 and ${CIUDAD("$2")} and ${SIN_REPORTE_SUYO("$3")}`, [numero, s.cities, s.id])).rows[0] ?? null;
 }
 /* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (2); la DECISIÓN TOMADA de REVISION «Soporte de lo tuyo») · Para atenderlo (tomar, responder, la nota,
    resolver, pasar, unir, reabrir, ligar, ocultar un mensaje): el caso de su persona (quien lo abrió o la clienta de la operación ligada, con
@@ -261,7 +266,7 @@ export async function tomarSiguienteSop(s: Staff): Promise<ResE> {
   if (!puedeEditar(s)) return no("Tu rol solo puede ver Soporte.");
   const n = (await db().query<{ num: string }>(
     `select c.number as num from support_cases c ${PARTES_SOP} where soporte_toca_equipo(c.status) and c.assigned_staff_id is null and ${CIUDAD("$1")}
-        and not (${CUENTAS_SOP} && (select sus_cuentas(cuenta_que_queda($2::uuid)))) and not (${NEGOCIOS_SOP} && (select sus_negocios($2::uuid)))
+        and not (${CUENTAS_SOP} && (select sus_cuentas(cuenta_que_queda($2::uuid)))) and not (${NEGOCIOS_SOP} && (select sus_negocios($2::uuid))) and ${SIN_REPORTE_SUYO("$2")}
       order by (c.priority = 'alta') desc, c.sla_due_at limit 1`, [s.cities, s.id])).rows[0]?.num;
   if (!n) return no("No hay casos sin asignar.");
   const r = await tomar(s, n);

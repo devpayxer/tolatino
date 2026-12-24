@@ -31,6 +31,9 @@ const casos = [
   [L + 'apartados-encargo.ts', 'if (f.visto !== cta.total) return no(', 'if (false) return no(', 'encargar: dejó de comparar'],
   [L + 'mandao-cliente.ts', 'if (total !== p.totalVistoCents) return recotizar();', '', 'pedirMandao: dejó de comparar'],
   [L + 'mandao-cliente.ts', 'if (cargo !== cargoVistoCents) return cambio(cargo);', '', 'cancelarMandao: dejó de comparar'],
+  [L + 'noche-reservas.ts', 'const k = cargoVisto(visto, cargo);', 'const k = cargoVisto(cargo, cargo);', 'nocheCliente: cancela sin comparar'],
+  [L + 'noche-reservas.ts', 'if (!k.vale) { dice', 'if (false) { dice', 'nocheCliente: cancela sin comparar'],
+  [L + 'noche-reservas.ts', 'const v = montoVisto(f.visto, { total: m.total', 'const v = otraCosa(f.visto, { total: m.total', 'sin pasar por montoVisto'],
   [L + 'evento-privado.ts', 'if (d.e === "cobrada") {\n      const otra', 'if (false) {\n      const otra', 'se pide en ese momento'],
   [L + 'renovar-retencion.ts', 'function renovarRetencion(', 'function otraRenovacion(', 'cambió de nombre o se fue'],
 ];

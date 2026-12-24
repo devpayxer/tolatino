@@ -11,6 +11,7 @@ import { menuPublico } from "@/lib/pedir";
 import { tarjetaDe } from "@/lib/cobros";
 import { conUnidades } from "@/lib/unidades-menu";
 import { rsvPublica } from "@/lib/reservas";
+import { filaPublica } from "@/lib/fila-hoy";
 import { citasPublica } from "@/lib/citas";
 import { oficiosPublico } from "@/lib/oficios-publico";
 import { saludPublico } from "@/lib/salud-publico";
@@ -102,7 +103,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     after(() => registrarVista(fid, u?.id ?? null, ua, ctx.dev).catch(() => undefined));
     after(() => evento("ver_ficha", { ref: fid, ciudad: loc.c.id, userId: u?.id ?? null }, ctx));
   }
-  const [evts, fav, menu, rsv, res, nov, jobs, svc, ofi, tienda, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, puestos] = await Promise.all([
+  const [evts, fav, menu, rsv, res, nov, jobs, svc, ofi, tienda, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, puestos, fila] = await Promise.all([
     // 6b · Ficha › Eventos: solo réplica de sus fechas vivas, en Pro.
     f.pro ? eventosDelOrganizador(f.id, u?.id ?? null, lang === "es") : Promise.resolve([]),
     guardados(u?.id ?? null, [f.id]),
@@ -111,7 +112,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     resumenResenas(f.id, u?.id ?? null),
     f.pro ? novedadesFicha(f.id, u?.id ?? null) : Promise.resolve(null),
     f.pro ? vacantesFicha(f.id, u?.id ?? null) : Promise.resolve([]),
-    f.cat === "NEG-BELL" ? citasPublica(f.id, u?.id ?? null) : Promise.resolve(null),
+    f.cat === "NEG-BELL" || f.cat === "NEG-TIENDA" ? citasPublica(f.id, u?.id ?? null) : Promise.resolve(null),
     f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" ? oficiosPublico(f.id, u?.id ?? null) : Promise.resolve(null),
     // Tiendas (4q): lo mismo que la Tienda de Auto y Hogar, con tallas y las horas que guarda la tienda (24/48/72).
     f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" || f.cat === "NEG-TIENDA" || f.cat === "NEG-TRANS" ? Promise.all([tiendaPublica(f.id), tiendaVenta(f.id, u?.id ?? null), tiendaMia(u?.id ?? null, f.id), horasApartado(f.id), f.cat === "NEG-TIENDA" ? reglaPlan(f.id) : null, platosGuardadosDe(u?.id ?? null, f.id)]).then(async ([L, V, mia, horas, plan, g]) => ({ L, V, local: f.cat === "NEG-TIENDA" ? await vitrinaTienda(f.id, !!plan) : null, mia: { ...mia, pagoLinea: f.cat === "NEG-TIENDA" && await pagoRecogerDe(f.id), encargos: f.cat === "NEG-TIENDA" && V.some((x) => x.encargo) && await (await import("@/lib/apartados-encargo")).tomaEncargos(f.id) }, horas, plan, g, pop: f.cat === "NEG-TIENDA" ? await tiendaPopulares(f.id, V) : [] })) : Promise.resolve(null),
@@ -140,6 +141,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     f.cat === "NEG-DEALER" ? autosPublica(f.id) : Promise.resolve(null),
     // P-3 · Mercado de agricultores: los puestos (null si no lo es o el interruptor está apagado en su ciudad).
     f.cat === "NEG-MERC" ? mercadoPuestos(f.id) : Promise.resolve(null),
+    f.cat === "NEG-FOOD" && f.pro ? filaPublica(f.id, u?.id ?? null) : Promise.resolve(null), // C-11a · la fila de hoy
   ]);
   // A-2 · HOY dice el pago como es: con tarjeta donde se pide o se aparta pagando en la app; si no, «en el local», como siempre.
   const conTarjeta = menu && !menu.vacio && menu.pide && menu.tarjeta ? { otra: menu.efectivo }
@@ -223,7 +225,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       { q: E2("¿El precio puede cambiar?", "Can the price change?"), a: E2("No. El precio es cerrado antes de salir: lo que pagas al reservar es todo.", "No. The price is fixed before leaving: what you pay when booking is everything.") },
       { q: E2("¿Y si cancelo?", "What if I cancel?"), a: E2("Gratis hasta 24 horas antes. Después, se cobra la mitad. Si el negocio no sale, te devolvemos todo.", "Free up to 24 hours before. After that, half is charged. If the business does not run, you get everything back.") },
       ...(h?.bags && trans.servicios.some((x) => x.k === "asiento") ? [{ q: E2("¿Cuántas maletas puedo llevar?", "How many bags can I bring?"), a: `${E2(`${h.bags} maletas incluidas por persona.`, `${h.bags} bags included per person.`)}${h.extraBag != null ? E2(` La extra cuesta ${usdC(h.extraBag)} y se paga al reservar.`, ` An extra bag is ${usdC(h.extraBag)}, paid when booking.`) : E2(" No venden maleta extra.", " No extra bags sold.")}` }] : []),
-      ...(h?.kind === "caja" && h.shipDay ? [{ q: E2("¿Cuánto tarda en llegar?", "How long does it take?"), a: E2(`Sale ${({ sab: "el sábado", mie: "el miércoles", "15d": "cada 15 días" } as Record<string, string>)[h.shipDay]}${h.shipWeeks ? ` y llega en ${h.shipWeeks.replace("-", " a ")} semanas` : ""}.`, `Ships ${({ sab: "on Saturday", mie: "on Wednesday", "15d": "every 2 weeks" } as Record<string, string>)[h.shipDay]}${h.shipWeeks ? ` and arrives in ${h.shipWeeks.replace("-", " to ")} weeks` : ""}.`) }] : []),
+      ...(h && (h.tieneCaja || h.kind === "caja") && h.shipDay ? [{ q: E2("¿Cuánto tarda en llegar?", "How long does it take?"), a: E2(`Sale ${({ sab: "el sábado", mie: "el miércoles", "15d": "cada 15 días" } as Record<string, string>)[h.shipDay]}${h.shipWeeks ? ` y llega en ${h.shipWeeks.replace("-", " a ")} semanas` : ""}.`, `Ships ${({ sab: "on Saturday", mie: "on Wednesday", "15d": "every 2 weeks" } as Record<string, string>)[h.shipDay]}${h.shipWeeks ? ` and arrives in ${h.shipWeeks.replace("-", " to ")} weeks` : ""}.`) }] : []),
       ...(h?.nino ? [{ q: E2("¿Tienen asiento de niño?", "Do you have a child seat?"), a: E2("Sí, sin costo si lo pides al reservar.", "Yes, free if you ask when booking.") }] : []),
     ];
     const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
@@ -267,7 +269,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 9h · schema.org/LocalBusiness: lo que dice la ficha (nombre, teléfono público, dirección si tiene local, el punto público y la portada), sin datos de nadie.
   const ld = { "@context": "https://schema.org", "@type": "LocalBusiness", name: f.nombre, url: `${BASE_URL()}/n/${encodeURIComponent(f.id)}`,
     ...(f.subsLinea ? { description: f.subsLinea } : {}), ...(f.telefono ? { telephone: f.telefono } : {}), ...(f.fotos[0] ? { image: f.fotos[0] } : {}),
-    ...(f.direccion ? { address: { "@type": "PostalAddress", streetAddress: f.direccion, addressRegion: "PA", addressCountry: "US" } } : {}),
+    ...(f.direccion ? { address: { "@type": "PostalAddress", streetAddress: f.direccion, addressRegion: f.estadoUS, addressCountry: "US" } } : {}),
     ...(f.lat != null && f.lng != null ? { geo: { "@type": "GeoCoordinates", latitude: f.lat, longitude: f.lng } } : {}) };
   return (
     <>
@@ -275,12 +277,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     {vistaEquipo ? <AvisoEquipo es={lang === "es"} estado={f.situacion} /> : null}
     {/* C-005 · Ficha nueva (cambios.md · paquete C-005 → C-008): solo Pro y solo las categorías que ya tienen su versión nueva. Free sigue con la de siempre. */}
     {f.pro && CFG_FICHA[f.cat] && fichaNueva ? (
-      <FichaNueva puestos={puestos} f={{ ...f, guardado: fav.has(f.id) }} svc={svc} menu={menu} rsv={rsv} ofi={ofi} salud={salud} prof={prof} merc={merc} fiesta={fiesta} trans={trans}
+      <FichaNueva fila={fila} puestos={puestos} f={{ ...f, guardado: fav.has(f.id) }} svc={svc} menu={menu} rsv={rsv} ofi={ofi} salud={salud} prof={prof} merc={merc} fiesta={fiesta} trans={trans}
         noche={noche} insc={insc} fe={fe} inm={inm} dl={dl} tienda={tienda} resenas={res} novedades={nov && nov.posts.length ? nov : null} jobs={jobs} eventos={evts}
         sesion={!!u} es={lang === "es"} tabInicial={sp.tab} platoInicial={platoInicial} productoInicial={productoInicial} rsvInicial={rsvInicial}
         t={{ ...t, photosAll: f.nFotos === 1 ? t.photosOne : t.photosN.replace("{n}", String(f.nFotos)) }} />
     ) : (
     <Ficha
+      fila={fila}
       puestos={puestos}
       f={{ ...f, guardado: fav.has(f.id) }}
       menu={menu}

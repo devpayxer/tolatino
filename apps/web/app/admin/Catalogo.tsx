@@ -10,13 +10,20 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import { catExperiencia, famAgregar, famEstado, famMover, famNombre, subTipo, tipoEstado, tipoMover, tipoNombre } from "./acciones-catalogo";
 import type { ApagadoAdmin, ClaseSinRegla, FamiliaAdmin, SubPide, TipoAdmin } from "@/lib/admin-catalogo";
-import { catCiudad, catEjemplo, catHorario, filtroActivo, filtrosTodos, fraseActiva, fraseAgregar, limiteCambiar, modCiudad, seguroVisible, sinActivo, sinAgregar, subAgregar, subEstado, subFusionar, subMover, subNombre, subSeparar, topeCargoDealer, etiquetaGuardar } from "./acciones-catalogo";
+import { catCiudad, catEjemplo, catHorario, filtroActivo, filtrosTodos, fraseActiva, fraseAgregar, limiteCambiar, modCiudad, sinActivo, sinAgregar, subAgregar, subEstado, subFusionar, subMover, subNombre, subSeparar, topeCargoDealer, etiquetaGuardar } from "./acciones-catalogo";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar, type NotaPara } from "./Colas";
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
 import { CatalogoAlcohol } from "./CatalogoAlcohol";
+import type { SeguroAdmin } from "@/lib/admin-catalogo";
 import { CatalogoPermisos } from "./CatalogoPermisos";
+import { CatalogoSeguros } from "./CatalogoSeguros";
+import { CatalogoCuota } from "./CatalogoCuota";
+import { CatalogoReglasDealer } from "./CatalogoReglasDealer";
+import { CatalogoReglasVivienda } from "./CatalogoReglasVivienda";
+import type { CuotaAdmin } from "@/lib/admin-cuota";
+import type { ReglasAdmin } from "@/lib/admin-vivienda-estado";
 import type { PermisosAdmin } from "@/lib/admin-permisos";
 import { controlTag, dondeSeComprueba, permisoL, SubFicha, type Edicion, type SubExp } from "./CatalogoSub";
 import type { AlcCatalogo } from "@/lib/admin-alcohol";
@@ -24,6 +31,7 @@ import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import { VERBO_SUB } from "./catalogo-verbos";
 
 import { tec } from "@/lib/tec";
+import { confirmaAlRepetir } from "@/lib/dinero-comun";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"DenseTable" | "AdminNote" | "AdminList" | "AuditLog" | "HBars" | "PermMatrix" | "Pager" | "Icon", ComponentType<any>>;
 type Hist = { action: string; target_id: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }[];
@@ -51,11 +59,13 @@ export type DatosCatalogo = {
   mods?: { key: string; es: string; en: string; cats: string[]; apagado: string[] }[];
   mod?: { key: string; es: string; en: string; cats: string[]; ciudades: Ciudad[]; porCiudad: boolean; historial: Hist };
   limites?: { filas: Limite[]; admin: boolean }; histMod?: Hist;
-  seg?: { filas: { key: string; kind: "pub" | "priv"; es: string; en: string; hidden: boolean; planes: number; consultorios: number; personas: number }[]; historial: Hist };
+  seg?: { filas: SeguroAdmin[]; estados: { st: string; ciudades: number }[]; historial: Hist };
   etq?: { filas: { clave: string; es: string; en: string; porDefecto: { es: string; en: string }; cambiada: boolean }[]; historial: Hist };
-  dealer?: { tope: number; nota: string | null; dealers: number; enTope: number; carros: number; historial: Hist; admin: boolean };
+  dealer?: { tope: number; nota: string | null; dealers: number; enTope: number; carros: number; historial: Hist; historialReglas: Hist; estados: import("@/lib/admin-dealer-estado").ReglasDealerAdmin; admin: boolean };
   alc?: AlcCatalogo & { historial: Hist };
   perm?: PermisosAdmin & { historial: Hist }; // CA-7a · Permisos por estado (license_rules)
+  reglasviv?: ReglasAdmin & { historial: Hist }; // Br-2 · Reglas de vivienda por estado (housing_rules)
+  cuota?: CuotaAdmin & { historial: Hist }; // Br-1 · Cuota de una casa (mortgage_references, home_cost_references)
   vj?: { filas: { id: string; phrase: string; lang: "es" | "en"; active: boolean; base: boolean; quien: string | null }[]; frenadas: number; historial: Hist; admin: boolean };
 };
 type EF = (es: string, en: string) => string;
@@ -105,7 +115,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     key: l.key, icon: "star", t: en ? l.label.en : l.label.es, s: `${l.help ? (en ? l.help.en : l.help.es) : ""}${l.v !== l.def ? E2(` De fábrica: ${l.def}.`, ` Default: ${l.def}.`) : ""}`,
     m: `${l.v.toLocaleString("en-US")} ${en ? l.unidad.en : l.unidad.es}`.toUpperCase(),
     acts: admin ? [{ l: E2("Cambiar", "Change"), icon: "edit", onClick: () => setConf({ titulo: en ? l.label.en : l.label.es, sub: E2(`Entre ${l.min} y ${l.max}. De fábrica: ${l.def}. Aplica al momento en todas las ciudades.`, `Between ${l.min} and ${l.max}. Default: ${l.def}. Applies right away in every city.`), cta: E2("Guardar", "Save"),
-      valor: { k: E2("VALOR NUEVO", "NEW VALUE"), ini: String(l.v), max: 4 }, nota: "interna", hacer: (m, _e, v) => limiteCambiar(l.key, v, m) }) }] : undefined,
+      valor: { k: E2("VALOR NUEVO", "NEW VALUE"), ini: String(l.v), max: 14 }, nota: "interna", hacer: (m, _e, v) => limiteCambiar(l.key, v, m) }) }] : undefined,
   });
   const run = (f: () => Promise<ResAdm>) => start(async () => { const r = await conRedAdm(f, E2("", "x") === "x"); if (r.ok) hecho(r); else setToast(r.mensaje); });
   const historial = (h: Hist): ReactNode => h.length
@@ -332,7 +342,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
       </div>);
   }
 
-  const tabs: Bloque = { type: "tabs", items: ([["cats", E2("Categorías", "Categories"), String(d.cats?.length ?? 17)], ["syn", E2("Sinónimos", "Synonyms")], ["nosup", E2("Búsquedas sin oferta", "Searches with no listings")], ["filt", E2("Familias de filtros", "Filter families")], ["mod", E2("Módulos y Free/Pro", "Modules and Free/Pro")], ["seg", E2("Seguros", "Insurance")], ["vj", E2("Vivienda justa", "Fair housing")], ["dealer", E2("Cargo del dealer", "Dealer fee")], ["etq", E2("Etiquetas de Auto", "Auto tags")], ["alc", E2("Alcohol", "Alcohol")], ["perm", E2("Permisos por estado", "Permits by state")]] as [string, string, string?][])
+  const tabs: Bloque = { type: "tabs", items: ([["cats", E2("Categorías", "Categories"), String(d.cats?.length ?? 17)], ["syn", E2("Sinónimos", "Synonyms")], ["nosup", E2("Búsquedas sin oferta", "Searches with no listings")], ["filt", E2("Familias de filtros", "Filter families")], ["mod", E2("Módulos y Free/Pro", "Modules and Free/Pro")], ["seg", E2("Seguros", "Insurance")], ["vj", E2("Vivienda justa", "Fair housing")], ["cuota", E2("Cuota de una casa", "Home payment")], ["reglasviv", E2("Reglas de vivienda", "Housing rules")], ["dealer", E2("Cargo del dealer", "Dealer fee")], ["etq", E2("Etiquetas de Auto", "Auto tags")], ["alc", E2("Alcohol", "Alcohol")], ["perm", E2("Permisos por estado", "Permits by state")]] as [string, string, string?][])
     .map(([k, l, n]) => ({ l, n, on: d.tab === k, onClick: () => router.push(k === "cats" ? path : `${path}?tab=${k}`, { scroll: false }) })) };
   let cuerpo: ReactNode = null;
   if (d.tab === "cats" && d.cats) {
@@ -384,20 +394,8 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
             tag: c.filtros_off ? E2("EDITADO", "EDITED") : null, tone: "action", chev: true, onClick: () => ir({ f: c.id }) })) }]} />
       </>);
   } else if (d.tab === "seg" && d.seg) {
-    // Catálogo › Seguros (4h-3): el de Pensilvania. Ocultar pide motivo; nada se borra.
-    const fila = (x: NonNullable<DatosCatalogo["seg"]>["filas"][number]) => ({ key: x.key, icon: "insurance", t: en ? x.en || x.es : x.es, s: `${x.hidden ? E2("Oculto · ", "Hidden · ") : ""}${x.consultorios} ${x.consultorios === 1 ? E2("consultorio lo acepta", "practice accepts it") : E2("consultorios lo aceptan", "practices accept it")} · ${x.personas} ${E2("en Mis seguros", "in My insurance")}${x.planes ? ` · ${x.planes} ${E2("planes", "plans")}` : ""}`,
-      tag: x.hidden ? E2("OCULTO", "HIDDEN") : null, tone: "danger", tgOn: !x.hidden,
-      onTg: !d.puede ? () => setToast(E2("Tu rol no edita el catálogo.", "Your role can’t edit the catalog.")) : x.hidden ? () => setConf({ titulo: E2(`¿Por qué vuelve ${x.es}?`, `Why is ${x.en || x.es} coming back?`), nota: "interna", hacer: (m) => seguroVisible(x.key, true, m) })
-        : () => setConf({ titulo: E2(`Ocultar ${x.es}`, `Hide ${x.en || x.es}`), sub: E2(`Deja de salir en Tu herramienta, en las fichas y en «Tu seguro». ${x.consultorios} consultorios lo tienen marcado: lo conservan y vuelve si lo muestras otra vez.`, `It stops showing in Your tool, on listings and in “Your insurance”. ${x.consultorios} practices have it checked: they keep it and it comes back if you show it again.`), peligro: true, plantillas: [E2("El seguro ya no opera en Pensilvania", "The insurer no longer operates in Pennsylvania"), E2("Nombre equivocado o duplicado", "Wrong or duplicate name")], nota: "interna", hacer: (m) => seguroVisible(x.key, false, m) }) });
-    cuerpo = (
-      <>
-        <PanelBloques bloques={[{ type: "note", tone: "info", icon: "insurance", t: E2("Los seguros que un consultorio puede marcar en «Seguros e idiomas» y que el vecino elige en «Tu seguro». To’Latino no guarda el historial médico de nadie: de la tarjeta del seguro solo se guardan los últimos 4.", "The insurance a practice can check in “Insurance and languages” and the neighbor picks in “Your insurance”. To’Latino doesn’t store anyone’s medical history: only the last 4 of the insurance card are kept.") },
-          { type: "rows", k: E2("PÚBLICOS", "PUBLIC"), cols: desk ? "repeat(2,minmax(0,1fr))" : undefined, items: d.seg.filas.filter((x) => x.kind === "pub").map(fila) },
-          { type: "rows", k: E2("PRIVADOS", "PRIVATE"), cols: desk ? "repeat(2,minmax(0,1fr))" : undefined, items: d.seg.filas.filter((x) => x.kind === "priv").map(fila) },
-          { type: "note", tone: "ink", t: E2("Un seguro nuevo entra con una migración del catálogo (datos reales, revisados), no desde aquí.", "A new insurer comes in with a catalog migration (real, reviewed data), not from here.") },
-          { type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
-        {historial(d.seg.historial)}
-      </>);
+    // Catálogo › Seguros (4h-3; por estado, DO-2).
+    cuerpo = <CatalogoSeguros filas={d.seg.filas} estados={d.seg.estados} puede={d.puede} desk={desk} setConf={setConf} setToast={setToast} historial={historial(d.seg.historial)} />;
   } else if (d.tab === "vj" && d.vj) {
     // Catálogo › Vivienda justa (4ib · §3): frases que frenan un anuncio de Bienes Raíces. Las de fábrica no se apagan; solo un Admin cambia.
     const v = d.vj, fila = (x: NonNullable<DatosCatalogo["vj"]>["filas"][number]) => ({ key: x.id, icon: "law", t: x.phrase, s: `${x.lang === "es" ? E2("Español", "Spanish") : E2("Inglés", "English")} · ${x.base ? E2("De fábrica · no se apaga", "Built in · can’t be turned off") : x.quien ? E2(`Agregada por ${x.quien}`, `Added by ${x.quien}`) : E2("De la lista inicial", "From the initial list")}${x.active ? "" : E2(" · apagada", " · off")}`,
@@ -429,10 +427,13 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     const v = d.dealer, usdC = (x: number) => `$${Math.round(x / 100).toLocaleString("en-US")}`;
     cuerpo = (
       <>
-        <PanelBloques bloques={[{ type: "note", tone: "warn", icon: "law", t: `${E2("Tope del estado: se verifica cada año con la junta de vehículos del estado.", "State cap: verify it every year with the state vehicle board.")} ${v.nota ?? ""}` },
+        <PanelBloques bloques={[{ type: "note", tone: "ink", icon: "law", t: E2("Lo que cada estado permite cobrar a un dealer. El cargo de un dealer nunca pasa del tope de su estado, y ningún pago de ejemplo sale con una tasa por encima de la suya. Si un dato falta o venció, no se usa el de otro estado.", "What each state lets a dealer charge. A dealer’s fee never goes over its state’s cap, and no payment example shows with a rate above its state’s. If a rule is missing or expired, another state’s is never used.") }]} />
+        <CatalogoReglasDealer d={v.estados} admin={v.admin} desk={desk} setConf={setConf} setToast={setToast} />
+        {historial(v.historialReglas)}
+        <PanelBloques bloques={[{ type: "group", k: E2("TECHO DE LA APP", "APP CEILING") }, { type: "note", tone: "ink", icon: "shield", t: E2("Por encima de la regla de cualquier estado: ningún cargo de ningún dealer lo pasa.", "Above any state’s rule: no dealer’s fee goes over it.") },
           { type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("TOPE", "CAP"), v: usdC(v.tope) }, { k: "DEALERS", v: String(v.dealers), s: E2(`${v.enTope} en el tope`, `${v.enTope} at the cap`) }, { k: E2("CARROS A LA VISTA", "CARS LISTED"), v: String(v.carros) }] },
           { type: "note", tone: "ink", icon: "dollar", t: E2("Ningún cargo del dealer pasa del tope: al bajarlo, los cargos que pasan bajan al tope y el total en la puerta de cada carro se recalcula por lotes.", "No dealer fee goes over the cap: when it’s lowered, fees above it drop to the cap and each car’s out-the-door total is recalculated in batches.") },
-          ...(v.admin ? [{ type: "acts", pt: "0", items: [{ l: E2("Cambiar el tope", "Change the cap"), v: "action", icon: "edit", off: pend, onClick: () => setConf({ titulo: E2("Tope del cargo del dealer", "Dealer fee cap"), sub: E2("Escribe el tope nuevo en dólares y el motivo (el registro del estado, el año).", "Write the new cap in dollars and the reason (the state record, the year)."), cta: E2("Guardar", "Save"), valor: { k: E2("TOPE EN DÓLARES", "CAP IN DOLLARS"), dinero: true, ini: String(Math.round(v.tope / 100)), max: 5 }, plantillas: [E2("Ajuste anual de PA verificado", "Verified annual PA adjustment")], nota: "interna", hacer: (m, _e, val) => topeCargoDealer(val, m) }) }] } as Bloque] : [{ type: "note", tone: "info", t: E2("Solo un Admin cambia el tope.", "Only an Admin changes the cap.") } as Bloque]),
+          ...(v.admin ? [{ type: "acts", pt: "0", items: [{ l: E2("Cambiar el tope", "Change the cap"), v: "action", icon: "edit", off: pend, onClick: () => setConf({ titulo: E2("Tope del cargo del dealer", "Dealer fee cap"), sub: E2("Escribe el tope nuevo en dólares y el motivo (el registro del estado, el año).", "Write the new cap in dollars and the reason (the state record, the year)."), cta: E2("Guardar", "Save"), valor: { k: E2("TOPE EN DÓLARES", "CAP IN DOLLARS"), dinero: true, ini: String(Math.round(v.tope / 100)), max: 14 }, plantillas: [E2("Ajuste anual de PA verificado", "Verified annual PA adjustment")], nota: "interna", hacer: ((dos) => (m, _e, val) => dos((ok) => conRedAdm(() => topeCargoDealer(val, m, ok), E2("", "x") === "x")))(confirmaAlRepetir()) }) }] } as Bloque] : [{ type: "note", tone: "info", t: E2("Solo un Admin cambia el tope.", "Only an Admin changes the cap.") } as Bloque]),
           { type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
         {historial(v.historial)}
       </>);
@@ -441,6 +442,10 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     cuerpo = <CatalogoAlcohol d={d.alc} puede={d.puede} desk={desk} setConf={setConf} run={run} historial={historial(d.alc.historial)} />;
   } else if (d.tab === "perm" && d.perm) {
     cuerpo = <CatalogoPermisos d={d.perm} desk={desk} setConf={setConf} setToast={setToast} historial={historial(d.perm.historial)} />;
+  } else if (d.tab === "reglasviv" && d.reglasviv) {
+    cuerpo = <CatalogoReglasVivienda d={d.reglasviv} desk={desk} setConf={setConf} setToast={setToast} historial={historial(d.reglasviv.historial)} />;
+  } else if (d.tab === "cuota" && d.cuota) {
+    cuerpo = <CatalogoCuota d={d.cuota} desk={desk} setConf={setConf} setToast={setToast} historial={historial(d.cuota.historial)} />;
   } else if (d.tab === "mod" && d.mods) {
     // 9n · Cada módulo abre su detalle (activo por ciudad); la matriz dice qué ve Free y qué ve Pro con las cifras de los límites del plan,
     // que un Admin cambia aquí mismo (son valores de Configuración: lib/config.ts).

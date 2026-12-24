@@ -11,6 +11,7 @@
      sección; la tarjeta de reservar se queda pegada a la derecha.
    · Pestañas en este orden y solo si hay contenido: Resumen · Novedades · lo que vende · equipo · Reseñas · Eventos · Jobs ·
      Horario · Antes de ir · Relacionados. Un dato que falta se omite (nunca «undefined» ni «null»). */
+import { iniciales } from "@/lib/iniciales";
 import { conRed } from "@/lib/con-red";
 import { TarjetaConfianza } from "./Confianza";
 import * as UI from "@tolatino/ui";
@@ -38,7 +39,7 @@ import { aspectos, ResCapas, ResResumen, ResTab, useResenas, type CtlResenas } f
 import { NovTab } from "./Novedades";
 import { JobsTab } from "./Jobs";
 import { EventosTab } from "./Eventos";
-import { CFG_FICHA, type Cfg } from "@/lib/ficha-nueva";
+import { CFG_FICHA, CFG_TIENDA_CITA, type Cfg } from "@/lib/ficha-nueva";
 import { primerNombre } from "@/lib/nombre";
 import type { MenuPublico } from "@/lib/pedir";
 import type { RsvPublica } from "@/lib/reservas";
@@ -57,6 +58,8 @@ import type { ArticuloRenta } from "@/lib/rentas";
 import type { ArticuloVenta } from "@/lib/apartados";
 import { MenuCapas, MenuDesk, MenuMovil, MenuResumen, PedidoTarjeta, useMenu } from "./MenuCliente";
 import { RsvBarra, RsvRiel, RsvTab, useRsv, RsvRapida } from "./Reservar";
+import { FilaTarjeta } from "./FilaTarjeta";
+import type { FilaPublica } from "@/lib/fila-hoy";
 import { HojaCasa, HojaVehiculo, OfBarra, OfHoja, OfRiel, OfTab, useOficio, OfResumen } from "./Oficios";
 import { SaBarra, SaHoja, SaRiel, SaSeguro, SaTab, useSalud, SaResumen } from "./Salud";
 import { PrBarra, PrHoja, PrRiel, PrTab, usePro, PrResumen } from "./Pro";
@@ -71,7 +74,7 @@ import { DlBarra, DlHoja, DlRiel, DlTab, useDealer, DlResumen } from "./Dealer";
 import { PuestosFicha } from "./Puestos";
 import type { MercadoPuestos } from "@/lib/puestos";
 import { MeBarra, MeHoja, MeRiel, useMerc, MeResumen, MeMenu, MeOrderBar } from "./Mercado";
-import { TiendaTab } from "./Tienda";
+import { BarraTienda, desdeTienda, TiendaTab } from "./Tienda";
 import { HojaEntrar } from "../../HojaEntrar";
 import { VideoPortada } from "../../VideoNegocio";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -94,9 +97,9 @@ type Grupo = { label: string; name: string; items: Fila[] };
 type Persona = { id: string; name: string; short: string; role: string; spec: string; foto: string | null; owner: boolean; silla: number | null };
 
 type TiendaP = Pick<ComponentProps<typeof TiendaTab>, "L" | "V" | "mia" | "horas" | "plan" | "local">;
-export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
+export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
   puestos?: MercadoPuestos | null;
-  f: F; t: Textos; svc: CitasPublica | null; menu?: MenuPublico | null; rsv?: RsvPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null;
+  fila?: FilaPublica | null; f: F; t: Textos; svc: CitasPublica | null; menu?: MenuPublico | null; rsv?: RsvPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null;
   merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null;
   inm?: InmPublica | null; dl?: AutosPublica | null; tienda?: (TiendaP & { L: ArticuloRenta[]; V: ArticuloVenta[]; pop?: string[]; g?: string[] }) | null;
   resenas: ResumenResenas | null; novedades: NovedadesFicha | null; jobs: VacanteFicha[]; eventos?: TarjetaEvt[]; sesion: boolean; es: boolean; tabInicial?: string; platoInicial?: string; productoInicial?: string; rsvInicial?: { p?: number; i?: number; h?: number; editar?: string };
@@ -105,7 +108,8 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
   const L = (x: [string, string]) => (es ? x[0] : x[1]);
   const router = useRouter();
   let f = f0;
-  const cfg0 = CFG_FICHA[f.cat]!;
+  const conCitaTienda = f.cat === "NEG-TIENDA" && !!svc; // TIE-1b · la tienda que recibe citas
+  const cfg0 = conCitaTienda ? CFG_TIENDA_CITA : CFG_FICHA[f.cat]!;
   const sv = useSvc(svc, es);
   // C-006 · Las demás categorías: sus mismas piezas (pestaña, hoja, barra y columna) dentro de la ficha nueva; la lógica no cambia.
   const [entrar, setEntrar] = useState(false);
@@ -150,7 +154,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
   const gente: Persona[] = sv ? sv.cp.gente.map((p) => {
     const nx = sv.prx(p.id);
     return { id: p.id, name: p.nombre, short: p.corto, foto: p.foto, owner: p.kind === "owner", silla: p.silla,
-      role: p.kind === "owner" ? E2("Dueño", "Owner") : p.silla ? `${sv.w.uno.charAt(0).toUpperCase()}${sv.w.uno.slice(1)} · ${sv.w.silla} ${p.silla}` : `${sv.w.uno.charAt(0).toUpperCase()}${sv.w.uno.slice(1)}`,
+      role: p.kind === "owner" ? E2("Dueño", "Owner") : conCitaTienda ? E2("Equipo", "Team") : p.silla ? `${sv.w.uno.charAt(0).toUpperCase()}${sv.w.uno.slice(1)} · ${sv.w.silla} ${p.silla}` : `${sv.w.uno.charAt(0).toUpperCase()}${sv.w.uno.slice(1)}`,
       // Lo que daba «Por barbero»: si confirma al instante o en cuánto responde, y su próxima hora.
       spec: [sv.cp.can ? aprL(p, es, sv.cp.abierto) : null, nx ? `${E2("PRÓXIMA HORA", "NEXT OPENING")} · ${sv.nxL(nx)}`.toUpperCase() : null].filter(Boolean).join(" · ") };
   }) : [];
@@ -207,13 +211,13 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
       barra: !mn.has ? (
         <div data-screen-label="Ficha · barra de pedido" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-ink/[.08] bg-paper/95 px-5 pb-[calc(22px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px] lg:hidden">
           <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Desde", "From")} {usd(mn.m.desde)}</div><div className="mt-1 truncate font-mono text-[9px] font-bold tracking-[0.08em] text-open-text">{sePide ? mn.etaCaps : f.telefono ? E2("PIDE LLAMANDO", "CALL TO ORDER") : E2("PAGO EN EL LOCAL", "PAY IN STORE")}</div></div>
-          {sePide ? <Button variant="primary" size="lg" onClick={() => setTab("cat")}>{E2("Ordenar", "Order")}</Button>
+          {sePide ? <Button variant="primary" size="lg" onClick={() => setTab("cat")}>{mn.est.canOrd || mn.est.encargos.on ? E2("Ordenar", "Order") : E2("Ver menú", "View menu")}</Button>
             : f.telefono ? <Button variant="primary" size="lg" icon="phone" onClick={accFn.llamar}>{E2("Llamar", "Call")}</Button> : null}
         </div>) : null,
       capas: <><MenuCapas mn={mn} nombre={f.nombre} />{entrar ? <HojaEntrar es={es} destino={`/n/${f.id}/pagar`} onClose={() => setEntrar(false)} /> : null}</>,
       top: [], n: 1, pick: () => setTab("cat"), hoy: null };
     if (tienda && f.cat === "NEG-TIENDA" && (tienda.L.length || tienda.V.length || tienda.local?.arts.length)) return { tab: () => <TiendaTab local={tienda.local} L={tienda.L} V={tienda.V} mia={tienda.mia} auto={false} tienda horas={tienda.horas} plan={tienda.plan ?? null} negocio={f.id} es={es} c pop={tienda.pop ?? []} guardados={tienda.g} sesion={sesion} abrirInicial={productoInicial} />,
-      riel: null, barra: null, capas: null, top: [], n: tienda.L.length + tienda.V.filter((x) => x.k !== "plan" || !!tienda.plan).length + (tienda.local?.arts.length ?? 0), pick: () => setTab("cat"), hoy: null };
+      riel: tienda.local?.cta ? <BarraTienda cta={tienda.local.cta} desk es={es} tel={f.telefono} desde={desdeTienda(tienda)} onVer={irCat} onLlamar={accFn.llamar} /> : null, barra: tienda.local?.cta ? <BarraTienda cta={tienda.local.cta} es={es} tel={f.telefono} desde={desdeTienda(tienda)} onVer={irCat} onLlamar={accFn.llamar} /> : null, capas: null, top: [], n: tienda.L.length + tienda.V.filter((x) => x.k !== "plan" || !!tienda.plan).length + (tienda.local?.arts.length ?? 0), pick: () => setTab("cat"), hoy: null };
     return null;
   }, [ov, sa, pr, fi, vi, no, ins, fv, iv, dv, me, mn, tienda, entrar, es]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -226,6 +230,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
     { id: "res", label: E2("Resumen", "Overview"), icon: "home" },
     ...(novedades?.posts.length ? [{ id: "nov", label: E2("Novedades", "Updates"), icon: "news" }] : []),
     ...((sv ? nItems : vende?.n) ? [{ id: "cat", label: tc(vende?.tabL ?? L(cfg.tab)), icon: cfg.icon }] : []),
+    ...(conCitaTienda && vende ? [{ id: "shop", label: E2("Productos", "Products"), icon: "bag" }] : []), // TIE-1b · junto a sus servicios
     ...(verEquipo.length ? [{ id: "staff", label: tc(L(cfg.staffTab)), icon: "users" }] : []),
     { id: "rev", label: E2("Reseñas", "Reviews"), icon: "star" },
     ...(tienda && f.cat !== "NEG-TIENDA" && (tienda.L.length || tienda.V.length) ? [{ id: "shop", label: f.cat === "NEG-TRANS" ? E2("Renta", "Rent") : E2("Tienda", "Shop"), icon: "bag" }] : []),
@@ -236,7 +241,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
     ...(f.faqs.length || dep ? [{ id: "faq", label: E2("Antes de ir", "Before you go"), icon: "help" }] : []),
     ...(f.relacionados.length ? [{ id: "rel", label: E2("Relacionados", "Related"), icon: "store" }] : []),
   ];
-  const ini = ({ svc: "cat", menu: "cat", reviews: "rev", ...(f.cat === "NEG-TIENDA" ? { shop: "cat" } : {}) } as Record<string, string>)[tabInicial ?? ""] ?? tabInicial ?? "res";
+  const ini = ({ svc: "cat", menu: "cat", reviews: "rev", ...(f.cat === "NEG-TIENDA" && !conCitaTienda ? { shop: "cat" } : {}) } as Record<string, string>)[tabInicial ?? ""] ?? tabInicial ?? "res";
   const [tab, setTabS] = useState(tabs.some((x) => x.id === ini) ? ini : "res");
   const tabsRef = useRef<HTMLDivElement>(null);
   // 9t-2 · Desde Buscar (?tab=menu&plato=<id>): el plato abre su hoja una vez, ya hidratada la ficha, sobre la pestaña del menú. Si ahora no
@@ -303,7 +308,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
   // ── La tarjeta de hoy: lo que importa sin repetir el estado ni la barra (Belleza: cómo confirma, el depósito, el pago) ──
   const hoy = useMemo(() => {
     if (porContrato) return { eyebrow: f.hoy.eyebrow, title: f.hoy.title, cols: [] as { k: string; v: string }[] };
-    if (!sv) return { eyebrow: f.hoy.eyebrow, title: vende?.hoy?.title || f.hoy.sub || f.subsLinea || L(cfg.title), cols: vende?.hoy?.cols ?? f.hoy.cols };
+    if (!sv) return { eyebrow: f.hoy.eyebrow, title: vende?.hoy?.title || (mn && !mn.est.canOrd && !mn.est.encargos.on ? mn.est.closedT : "") || f.hoy.sub || f.subsLinea || L(cfg.title), cols: vende?.hoy?.cols ?? f.hoy.cols };
     const cp = sv.cp, todosAuto = cp.gente.length > 0 && cp.gente.every((p) => p.auto), resp = Math.min(...cp.gente.map((p) => p.resp).concat(cp.pol.resp));
     const title = !cp.can ? (cp.off === "apagado" ? E2("Sin cita: llegas y esperas turno", "Walk-in: come in and wait your turn") : E2("Pide tu hora por teléfono", "Call for your time"))
       : todosAuto ? E2("Confirman al instante", "Instant confirmation") : !cp.abierto ? E2("Contestan al abrir", "They reply once open") : E2(`Responden en ~${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}`, `Reply in ~${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}`);
@@ -440,7 +445,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
   ));
   const chips = [{ id: "all", label: E2("Todos", "All") }, ...grupos.map((g, i) => ({ id: `g${i}`, label: g.name }))];
   const gruposF = grupos.map((g, i) => ({ ...g, k: `g${i}` })).filter((g) => catF === "all" || catF === g.k);
-  const fotoGente = (p: Persona, h: number) => p.foto ? <div style={{ height: h, background: `center/cover ${fotoFondo(p.foto, 200)}` }} /> : <Placeholder height={h} />;
+  const fotoGente = (p: Persona, h: number) => p.foto ? <div style={{ height: h, background: `center/cover ${fotoFondo(p.foto, 200)}` }} /> : <div aria-hidden className="grid place-items-center bg-action/[.12] font-mono font-extrabold text-action" style={{ height: h, fontSize: h > 150 ? 40 : 26 }}>{iniciales(p.name)}</div>;
 
   // Una sola copia de la página: el servidor manda la del aparato que estima (lib/ancho: el último ancho de este navegador o el tipo de
   // aparato) y, ya en el aparato, se corrige con el ancho real. Así las piezas con estado propio (la tienda, el carrito, la hoja) no existen dos veces.
@@ -541,6 +546,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
               {ley}{conf}
               {puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} /> : null}
               {!sv && mn ? <MenuResumen mn={mn} desk={false} onAll={() => setTab("cat")} /> : null}
+              <FilaTarjeta fila={fila} negocio={f.id} es={es} />
               {rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } setTab("rsv"); }} /> : null}
               {vende?.resumen ? vende.resumen(false) : popular.length ? (
                 <div className="flex flex-col gap-2.5">
@@ -583,7 +589,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
             <div className="flex flex-col gap-3 px-5 pt-[18px]" data-screen-label="Ficha · equipo">
               {verEquipo.map((p) => (
                 <div key={p.id} className="grid grid-cols-[84px_minmax(0,1fr)] gap-[13px] rounded-[17px] border border-ink/[.08] bg-white p-3">
-                  <div className="overflow-hidden rounded-[13px]">{fotoGente(p, 96)}</div>
+                  <div className="self-start overflow-hidden rounded-[13px]">{fotoGente(p, 96)}</div>
                   <div className="flex min-w-0 flex-col gap-1.5">
                     <div className="flex items-center gap-[7px]"><span className="font-display text-[16px] font-extrabold leading-[1.2] tracking-[-0.025em]">{p.name}</span>{p.owner ? <Tag tone="ink">{E2("DUEÑO", "OWNER")}</Tag> : null}</div>
                     <div className="text-[12.5px] font-medium leading-[1.45] text-ink/60">{p.role}</div>
@@ -599,7 +605,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
           )}
           {tab === "rev" && rs && <div className="pb-6"><ResTab v={rs} desk={false} onMenu={() => setTab("cat")} /></div>}
           {tab === "nov" && novedades && <div className="pb-6"><NovTab v={novedades} logo={f.logo ?? null} sesion={sesion} es={es} onHoras={() => setTab("hor")} onItem={(id) => { setTab("cat"); if (id && me) setTimeout(() => me.abrir(id), 60); }} /></div>}
-          {tab === "shop" && tienda ? <div className="pb-6"><TiendaTab L={tienda.L} V={tienda.V} mia={tienda.mia} auto={f.cat === "NEG-AUTO"} horas={tienda.horas} plan={tienda.plan ?? null} negocio={f.id} es={es} guardados={tienda.g} sesion={sesion} abrirInicial={productoInicial} /></div> : null}
+          {tab === "shop" && conCitaTienda && vende ? <div className="pb-6">{vende.tab(false)}</div> : tab === "shop" && tienda ? <div className="pb-6"><TiendaTab L={tienda.L} V={tienda.V} mia={tienda.mia} auto={f.cat === "NEG-AUTO"} horas={tienda.horas} plan={tienda.plan ?? null} negocio={f.id} es={es} guardados={tienda.g} sesion={sesion} abrirInicial={productoInicial} /></div> : null}
           {tab === "rsv" && rv ? <div className="pb-6"><RsvTab v={rv} desk={false} /></div> : null}
           {tab === "evt" && <EventosTab eventos={eventos} es={es} />}
           {tab === "jobs" && <div className="pb-6"><JobsTab jobs={jobs} negocio={f.id} sesion={sesion} es={es} /></div>}
@@ -609,7 +615,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
         </div>
         {!sv && vende && tab !== "cat" && tab !== "shop" && tab !== "rsv" ? vende.barra : null}
         {tab === "rsv" && rv ? <RsvBarra v={rv} /> : null}
-        {sv && barra && !bk && !sv.hoja ? (
+        {sv && barra && !bk && !sv.hoja && !(conCitaTienda && tab === "shop") ? (
           <div data-screen-label="Ficha · barra" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-ink/[.08] bg-paper/95 px-5 pb-[calc(22px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px]">
             <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-[1.1] tracking-[-0.03em]">{barra.title}</div><div className="mt-1 truncate font-mono text-[9px] font-bold tracking-[0.08em] text-open-text">{barra.sub}</div></div>
             <Button variant="primary" size="lg" onClick={barra.go}>{barra.cta}</Button>
@@ -661,7 +667,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_372px] items-start gap-12 pt-8">
           <div className="flex min-w-0 flex-col gap-16">
-            {seccion("res", null, <div className="flex flex-col gap-4">{miCita}{dueno(true)}{hoyVacia ? null : <div className="grid"><TodayCard desktop eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>}{oferta}{rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } ir("rsv"); }} /> : null}{ley}{conf}{puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} desk /> : null}{vende?.resumen ? vende.resumen(true) : null}{esTuyo}</div>)}
+            {seccion("res", null, <div className="flex flex-col gap-4">{miCita}{dueno(true)}{hoyVacia ? null : <div className="grid"><TodayCard desktop eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>}{oferta}<FilaTarjeta fila={fila} negocio={f.id} es={es} />{rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } ir("rsv"); }} /> : null}{ley}{conf}{puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} desk /> : null}{vende?.resumen ? vende.resumen(true) : null}{esTuyo}</div>)}
             {novedades?.posts.length ? seccion("nov", E2("Novedades", "Updates"), <div className="max-w-[680px]"><NovTab v={novedades} logo={f.logo ?? null} sesion={sesion} es={es} onHoras={() => ir("hor")} onItem={(id) => { ir("cat"); if (id && me) setTimeout(() => me.abrir(id), 60); }} /></div>) : null}
             {!sv && vende ? seccion("cat", vende.tabL ?? L(cfg.title), <div>{vende.tab(true)}</div>) : null}
             {sv && nItems ? seccion("cat", L(cfg.title), (
@@ -675,6 +681,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
                 ))}
               </div>
             )) : null}
+            {conCitaTienda && vende ? seccion("shop", E2("Productos", "Products"), <div>{vende.tab(true)}</div>) : null}
             {verEquipo.length ? seccion("staff", L(cfg.staffTitle), (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3.5">
                 {verEquipo.map((p) => (
@@ -752,7 +759,7 @@ function Elegir({ v, b, up, cfg, es, staffBook, corto }: { v: Svc; b: Bk; up: (o
   const own = b.who && b.who !== "any" ? b.who : null;
   const lista = cp.servicios.filter((s) => !own || s.hacen.some((h) => h.id === own));
   const people = staffBook ? cp.gente.filter((p) => !b.svc || cp.servicios.find((s) => s.id === b.svc)?.hacen.some((h) => h.id === p.id)).map((p) => {
-    const nx = v.prx(p.id); return { id: p.id, name: p.corto, image: p.foto ?? undefined, next: nx ? (nx.i === 0 ? `${E2("LIBRE ", "OPEN ")}${horaL(nx.m)}` : diaS(cp.hoy, nx.i, es)).toUpperCase() : E2("SIN HORAS", "NO TIMES"), soon: nx?.i === 0 };
+    const nx = v.prx(p.id); return { id: p.id, name: p.corto, image: p.foto ?? undefined, initials: iniciales(p.nombre), next: nx ? (nx.i === 0 ? `${E2("LIBRE ", "OPEN ")}${horaL(nx.m)}` : diaS(cp.hoy, nx.i, es)).toUpperCase() : E2("SIN HORAS", "NO TIMES"), soon: nx?.i === 0 };
   }) : [];
   const secs = [...cp.secciones.map((sc) => ({ id: sc.id, name: es ? sc.name.es : sc.name.en || sc.name.es })), { id: "_", name: E2("Otros", "Other") }]
     .filter((sc) => lista.some((s) => (sc.id === "_" ? !cp.secciones.some((x) => x.id === s.sec) : s.sec === sc.id)));

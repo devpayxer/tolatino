@@ -4,7 +4,7 @@
 //   1 al subir: una foto «en revisión» (202) sale en la hoja como un ESTADO (etiqueta EN REVISIÓN, no un error) y una «rechazada» (422) dice el motivo;
 //     las dos con «Pedir revisión» (lleva a Mi cuenta › Avisos de moderación); en inglés también
 //   2 Mi cuenta › Avisos de moderación: «Tus fotos sin publicar» (retenida, rechazada, oculta por reportes) con su estado, el motivo en el idioma de la
-//     persona y la miniatura (el visor privado; sin él, el marcador del sistema); «Pedir revisión» → «Una persona … va a mirar tu foto» y el caso en la cola
+//     persona, dónde y cuándo se subió, y la miniatura solo si sigue en revisión (el visor privado; una rechazada, nunca: S-47); «Pedir revisión» → «Una persona … va a mirar tu foto» y el caso en la cola
 //   3 Panel › Fotos y portada: el aviso «Tienes N fotos sin publicar» con el enlace a (2)
 //   4 Super Admin › Contenido › Auto-moderación: las cuatro capas con su interruptor, el gasto del mes contra el tope, las cifras de hoy y de la semana y
 //     «Para mirar»; en inglés también
@@ -109,12 +109,15 @@ const libro = (id, capa, decision, motivo, puntaje, dias = 0) => sql(`insert int
     await p.goto(B + '/cuenta/moderacion'); await p.waitForLoadState('networkidle');
     t = await texto(p);
     ok(t.includes('Tus fotos sin publicar') && t.includes('EN REVISIÓN') && t.includes('NO SE PUBLICÓ') && t.includes('OCULTA POR REPORTES'), 'la lista: «Tus fotos sin publicar» con el estado de cada una (en revisión · no se publicó · oculta por reportes)');
-    ok(t.includes('MUESTRA DESNUDEZ O CONTENIDO SEXUAL') && t.includes('SE LEEN UN DOCUMENTO DE IDENTIDAD'), 'el motivo de cada rechazo, en español');
-    ok([M1, M2, M3, M4].every((id) => pedidas.some((u) => u.endsWith(`/api/medios/revision/${id}`))), 'cada miniatura se pide al visor privado (nunca a una dirección pública)');
+    ok(t.includes('NO CUMPLE LAS REGLAS DE TO\'LATINO') && !/desnudez/i.test(t) && t.includes('SE LEEN UN DOCUMENTO DE IDENTIDAD'), 'el motivo de cada rechazo, en español');
+    ok([M1, M3].every((id) => pedidas.some((u) => u.endsWith(`/api/medios/revision/${id}`))), 'la miniatura de las que siguen en revisión se pide al visor privado (nunca a una dirección pública)');
+    const lista = await p.content();
+    ok([M2, M4].every((id) => !pedidas.some((u) => u.includes(id)) && !lista.includes(`/api/medios/revision/${id}`)), 'ninguna rechazada enseña ni pide su miniatura (S-47)');
+    ok(t.includes('Subida desde tu cuenta · Subida el ') && t.includes('Las fotos de '), 'cada una dice dónde y cuándo se subió');
     ok((await p.locator('img[src*="/medios/n/"]').count()) === 0 && !t.includes('/medios/n/'), 'ninguna foto sin publicar tiene dirección pública en la pantalla');
     await p.goto(B + `/cuenta/moderacion?k=media&id=${M4}`); await p.waitForLoadState('networkidle');
     t = await texto(p);
-    ok(t.includes('No publicamos tu foto: se leen un documento de identidad') && t.includes('NO SE PUBLICÓ') && t.includes('SOLO TÚ LA VES') && t.includes('POR QUÉ ESTÁ BIEN'), 'el detalle: el estado, el motivo y el formulario de «Pedir revisión»');
+    ok(t.includes('No publicamos tu foto: se leen un documento de identidad') && t.includes('NO SE PUBLICÓ') && t.includes('Subida desde tu cuenta') && t.includes('Subida el ') && t.includes('No se ve en ninguna parte') && !t.includes('SOLO TÚ LA VES') && !(await p.content()).includes(`/api/medios/revision/${M4}`) && t.includes('POR QUÉ ESTÁ BIEN'), 'el detalle: el estado, el motivo, cuándo y dónde (sin la miniatura) y el formulario de «Pedir revisión»');
     ok((await (await vis(p.getByRole('button', { name: 'Pedir revisión' })))?.isDisabled()) === true, '«Pedir revisión» espera las 20 letras');
     await p.getByLabel('POR QUÉ ESTÁ BIEN').fill('Es la foto de mi taller con el cartel del negocio; no tiene datos personales.');
     await clic(p.getByRole('button', { name: 'Pedir revisión' }));
@@ -129,7 +132,7 @@ const libro = (id, capa, decision, motivo, puntaje, dias = 0) => sql(`insert int
     t = await texto(p);
     ok(t.includes('We hid your photo while we review it') && t.includes('HIDDEN BY REPORTS') && t.includes('ONLY YOU SEE IT') && t.includes('WHY IT IS FINE') && t.includes('Ask for a review'), 'en inglés: la foto oculta por reportes, su estado y «Ask for a review»');
     await p.goto(B + `/cuenta/moderacion?k=media&id=${M2}`); await p.waitForLoadState('networkidle');
-    ok((await texto(p)).includes('We did not publish your photo: it shows nudity or sexual content'), 'el motivo sale en inglés para quien lo lee en inglés');
+    ok((await texto(p)).includes('We did not publish your photo: it doesn\'t follow To\'Latino\'s rules'), 'el motivo sale en inglés para quien lo lee en inglés');
     await ctx.addCookies([{ name: 'tl_lang', value: 'es', url: B }]);
 
     // ── 3 · Panel › Fotos y portada ──
@@ -176,7 +179,9 @@ const libro = (id, capa, decision, motivo, puntaje, dias = 0) => sql(`insert int
     // ── 5 · Colas: la apelación y la foto reportada ──
     console.log('5 · Colas: la apelación de una foto y la foto reportada se ven por el visor privado y se deciden');
     const vA = await ctx.request.get(B + `/api/medios/revision/${M4}`), vB = await pb.context().request.get(B + `/api/medios/revision/${M4}`);
-    ok([200, 410, 503].includes(vA.status()) && vB.status() === 404, `el visor: quien la subió la pide (${vA.status()}: 200 con su archivo, 410 si el archivo ya no está) y otra persona recibe 404`);
+    ok(vA.status() === 404 && vB.status() === 404 && (await vA.body()).equals(await vB.body()) && vA.headers()['cache-control'] === vB.headers()['cache-control'], 'el visor: una rechazada contesta lo mismo a quien la subió que a otra persona (404)');
+    const vR = await ctx.request.get(B + `/api/medios/revision/${M1}`);
+    ok([200, 410, 503].includes(vR.status()), `y la que sigue en revisión, a quien la subió sí (${vR.status()}: 200 con su archivo, 410 si el archivo ya no está)`);
     const vAdm = await adm.context().request.get(B + `/api/medios/revision/${M3}`), vAdm2 = await adm.context().request.get(B + `/api/medios/revision/${M1}`);
     ok([200, 410, 503].includes(vAdm.status()) && vAdm2.status() === 404, 'el equipo la ve solo con un caso abierto de esa foto (la reportada sí; una retenida sin caso, 404)');
     const pedAdm = []; adm.on('request', (r) => { if (r.url().includes('/api/medios/revision/')) pedAdm.push(r.url()); });

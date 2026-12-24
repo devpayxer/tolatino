@@ -4,6 +4,7 @@
    Cómo llegar · Cancelar · Quitarlo · Buscar otra tienda; al recogerlo, «¿Cómo te fue?» con reseña verificada.
    P-2 · Un encargo con fecha (x.encargo; con él, pagado y caja son false) dice sus estados con su fecha, lo personalizado y qué vuelve al cancelar. Se mira
    ANTES que «se paga en la caja». */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { dineroAlCancelar, notaAlSoltar } from "@/lib/devolucion-cancelar";
 import { fotoFondo } from "@tolatino/ui";
@@ -27,7 +28,7 @@ const hora = (t: string | null) => (t ? new Date(t).toLocaleTimeString("en-US", 
 const DIA = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 
-export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null, franja = null }: { franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; x: ApartadoCliente; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+export function ApartadoEstado({ x, es, pago = null, cierre = null, guarda = null, ayuda = null, franja = null }: { guarda?: import("@/lib/sin-recoger").Guarda | null; franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; x: ApartadoCliente; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
   const hacer = async (que: "cancelar" | "quitar" | "otraTalla", ok: string) => {
@@ -191,13 +192,19 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Apartado · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${h[1]}`}><Icon name={h[0]} size={26} color={h[2]} strokeWidth={2.2} /></div>
           <div className="mt-[13px] font-mono text-[9.5px] font-bold tracking-[0.14em]" style={{ color: h[2] }}>{h[3]}</div>
           <h1 className="m-0 mt-2 font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.04em]">{h[4]}</h1>
           <p className="m-0 mt-[9px] text-pretty text-[13px] leading-[1.55] text-ink/[.62]">{h[5]}</p>
         </div>
+        {guarda && (
+          <div data-screen-label="Apartado · hasta cuándo" className="flex items-start gap-3 rounded-[20px] border border-ink/[.07] bg-white p-4">
+            <Icon name="clock" size={18} color="var(--tl-ink)" /><p className="m-0 text-pretty text-[13px] font-semibold leading-[1.55] text-ink/75">{guarda.paso
+              ? E2("Pasaron los días que la tienda te lo guardaba. No has perdido tu dinero: el equipo de To'Latino lo está viendo con la tienda. Si todavía lo quieres, escríbele hoy.", "The days the store kept it for you have passed. You have not lost your money: the To'Latino team is looking at it with the store. If you still want it, message them today.")
+              : E2(`Ya está pagado. La tienda te lo guarda hasta el ${guarda.hasta.es}.`, `It is already paid. The store keeps it for you until ${guarda.hasta.en}.`)}</p>
+          </div>)}
         {sinLlegar && <AvisoAyuda href={`${hrefAyuda}?de=compa`} boton={E2("No me llegó", "It never arrived")} texto={E2("Tu pedido lleva más de lo esperado en camino. Si no te llegó, dilo en la ayuda.", "Your order has been on the way longer than expected. If it did not arrive, say so in help.")} />}
         {nadie && <AvisoAyuda href={`${hrefAyuda}?de=compa`} boton={E2("Pedir ayuda", "Ask for help")} texto={E2("¿No estás de acuerdo con que nadie lo recibió? Puedes pedir ayuda hasta 7 días después.", "Do you disagree that nobody received it? You can ask for help for up to 7 days.")} />}
         {x.codigoCerrado && (
@@ -216,10 +223,10 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null
         {P && P.st !== "pending" && P.st !== "declined" && (
           <div data-screen-label="Apartado · tu plan" className="overflow-hidden rounded-[18px] border border-ink/[.07] bg-white">
             <div className="flex items-baseline justify-between border-b border-ink/[.07] px-[15px] py-3"><span className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("TU PLAN", "YOUR PLAN")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{E2("SIN INTERESES", "NO INTEREST")}</span></div>
-            <div className="grid grid-cols-3 gap-2 px-[15px] py-3 text-center">{([[E2("ABONO", "DOWN"), P.abono], [E2("PAGADO", "PAID"), P.pagado], [E2("FALTA", "LEFT"), P.falta]] as [string, number][]).map(([k, v]) => <div key={k}><div className="font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</div><div className="mt-1 font-display text-[16px] font-extrabold">{dinero(v)}</div></div>)}</div>
+            <div className="grid grid-cols-3 gap-2 px-[15px] py-3 text-center">{([[E2("ABONO", "DOWN"), P.abono], [E2("PAGADO", "PAID"), P.pagado], [E2("FALTA", "LEFT"), P.st === "cancelled" ? 0 : P.falta]] as [string, number][]).map(([k, v]) => <div key={k}><div className="font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</div><div className="mt-1 font-display text-[16px] font-extrabold">{dinero(v)}</div></div>)}</div>
             <div className="border-t border-ink/[.06] px-[15px] py-1">{P.pagos.map((p) => (
               <div key={p.seq} className="flex items-center justify-between gap-3 py-[9px]"><span className="text-[12.5px] font-semibold">{p.seq === 0 ? E2("Abono", "Down payment") : `${E2("Pago", "Payment")} ${p.seq}`}<span className="ml-1.5 font-mono text-[9.5px] font-semibold text-ink/60">{p.st === "paid" || p.st === "waived" ? `${fD(p.pagado)} · ${p.donde === "store" ? E2("EN LA TIENDA", "AT THE STORE") : E2("EN LA APP", "IN THE APP")}` : fD(p.vence)}</span></span>
-                <span className={`text-[12.5px] font-bold ${p.st === "late" ? "text-danger" : p.st === "paid" || p.st === "waived" ? "text-open-text" : ""}`}>{`${dinero(p.monto)} · ${p.st === "late" ? E2("ATRASADO", "LATE") : p.st === "paid" || p.st === "waived" ? E2("PAGADO", "PAID") : E2("POR PAGAR", "DUE")}`}</span></div>))}</div>
+                <span className={`text-[12.5px] font-bold ${p.st === "late" && P.st !== "cancelled" ? "text-danger" : p.st === "paid" || p.st === "waived" ? "text-open-text" : ""}`}>{`${dinero(p.monto)} · ${p.st === "late" && P.st !== "cancelled" ? E2("ATRASADO", "LATE") : p.st === "paid" || p.st === "waived" ? E2("PAGADO", "PAID") : P.st === "cancelled" ? E2("NO SE COBRA", "NOT CHARGED") : E2("POR PAGAR", "DUE")}`}</span></div>))}</div>
             {vivo && pago && <div className="flex items-center gap-3 border-t border-ink/[.06] px-[15px] py-3"><Icon name="card" size={15} /><span className="min-w-0 flex-1 text-[12.5px] font-semibold">{tarjeta ? tarjetaL(tarjeta) : E2("Agrega una tarjeta", "Add a card")}</span><button type="button" onClick={() => setHojaT(true)} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{tarjeta ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</button></div>}
             <details className="border-t border-ink/[.06] px-[15px] py-3"><summary className="cursor-pointer text-[12.5px] font-bold text-action">{E2("El acuerdo que aceptaste", "The agreement you accepted")}</summary><p className="m-0 mt-2 text-pretty text-[12.5px] leading-[1.6] text-ink/70">{es ? P.terminos.es : P.terminos.en}</p><div className="mt-1.5 font-mono text-[9px] font-semibold text-ink/60">{`${E2("ACEPTADO", "ACCEPTED")} ${fD(P.aceptado)} · ${P.version.toUpperCase()}`}</div></details>
           </div>

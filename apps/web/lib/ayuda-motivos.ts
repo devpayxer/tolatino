@@ -11,6 +11,7 @@ const BASE = (E2: EF): Record<string, string> => ({
   cobro: E2("Cobraron más del precio publicado", "Charged more than the posted price"),
   quien: E2("No la atendió quien reservó", "Not the person they booked"), quedo: E2("No quedó como lo pidió", "It did not turn out as asked"),
   espera: E2("Esperó mucho a pesar de la cita", "Long wait despite the booking"), dep: E2("No le devolvieron el depósito", "Deposit not returned"),
+  nolisto: E2("No estaba listo", "It was not ready"),
   medias: E2("Dejaron el trabajo a medias", "They left the job half done"), noatendio: E2("No me atendieron", "They did not see me"),
   otro: E2("Otra cosa", "Something else"), seguro: E2("Cobraron a su seguro algo que no pidió", "Billed their insurance for something not requested"),
   noseg: E2("No aceptaron su seguro después de confirmar", "Insurance not taken after confirming"),
@@ -38,7 +39,7 @@ const BASE = (E2: EF): Record<string, string> => ({
 });
 const POR_RUBRO = (E2: EF): Record<string, Record<string, string>> => ({
   salud: { cobro: E2("Le cobraron algo que no dijeron", "Charged something not mentioned"), espera: E2("Esperó mucho más de lo que dijeron", "Waited much longer than stated") },
-  pro: { cobro: E2("Cobró más del total por escrito", "Charged more than the written total") },
+  pro: { cobro: E2("Cobró más de lo acordado", "Charged more than agreed") },
   merc: { tarde: E2("Llegó tarde", "Arrived late"), caja: E2("No cobraron el precio del estante", "Did not charge the shelf price"), nollego: E2("No le llegó", "It never arrived"), pago: E2("Problema con el pago", "Payment issue") },
   tienda: { caja: E2("Cobraron más en la caja", "Charged more at the register"), dano: E2("Llegó dañado", "Arrived damaged"), nollego: E2("No le llegó", "It never arrived"), pago: E2("Problema con el pago", "Payment issue") },
   fiesta: { tarde: E2("Llegaron tarde", "Arrived late"), falto: E2("Faltó algo del paquete", "Something in the package was missing"), cobro: E2("Cobraron más del paquete", "Charged more than the package"), dano: E2("Dañaron algo o no recogieron", "Damaged something or did not pick up") },
@@ -48,7 +49,7 @@ const POR_RUBRO = (E2: EF): Record<string, Record<string, string>> => ({
   dep: { cobro: E2("La cuota no fue la que vio", "The fee was not what they saw") },
   fe: { cobro: E2("Le pidieron dinero por la ayuda", "Asked for money for the help"), horario: E2("Cambiaron la hora sin avisar", "Changed the time without notice"), trato: E2("Lo trataron mal", "Treated badly") },
   inm: { nollego: E2("No llegaron a la visita", "Did not show up for the visit") },
-  dealer: { nollego: E2("El carro no estaba el día de la prueba", "The car was not there for the test drive"), fotos: E2("El carro no era como en las fotos", "The car was not like the photos") },
+  dealer: { nollego: E2("El carro no estaba cuando fue", "The car was not there when they went"), fotos: E2("El carro no era como en las fotos", "The car was not like the photos") },
   evp: { nocomo: E2("No fue como lo acordado", "Not as agreed"), falto: E2("Faltó algo de lo acordado", "Something agreed was missing"), cobro: E2("Cobraron más de lo acordado", "Charged more than agreed"), dep: E2("No le descontaron el depósito", "Deposit not taken off the bill") },
   trans: { cobro: E2("Cobró más del precio cerrado", "Charged more than the fixed price"), tarde: E2("Salió o llegó muy tarde", "Left or arrived very late"), nollego: E2("No pasó a recogerlo", "Did not pick them up") }
 });

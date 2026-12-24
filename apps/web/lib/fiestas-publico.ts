@@ -1,7 +1,9 @@
 import "server-only";
+import { formaAbierta } from "./formas-lugar";
 import { db } from "./db";
 import { pasarela } from "./pagos/pasarela";
 import { cuentaActiva, depositoVisible } from "./cuenta-activa";
+import { enLugar } from "./encendido-pendiente";
 import { enPausa } from "./modulo-pausa";
 import { SERVICIO_VIVO } from "./visible-publico";
 import { diasOcupados } from "./fiestas";
@@ -31,6 +33,7 @@ export async function fiestaPublico(negocio: string, userId: string | null): Pro
   if (!b || b.cat !== "NEG-FIESTA" || (b.off ?? {}).svc) return null;
   const s = (await db().query<{ dep: number; guests: number | null; ahead: number }>(
     `select deposit_cents as dep, guests_max as guests, book_ahead_days as ahead from fiesta_settings where business_id = $1`, [negocio])).rows[0];
+  if (s && s.dep > 0 && !(await formaAbierta("fiesta_deposito", negocio))) s.dep = 0; // DI (0789)
   // IV (POR-6) · Sin cuenta de cobro activa no se cobra depósito: la página no lo anuncia.
   const activa = await cuentaActiva(negocio);
   const ahead = s?.ahead ?? 180, hasta = sumarDias(b.hoy, ahead);
@@ -39,7 +42,7 @@ export async function fiestaPublico(negocio: string, userId: string | null): Pro
     db().query<SvcFiesta>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.is_free as gratis, coalesce(i.svc_kind, 'fijo') as k,
               (i.svc_attrs->>'h')::float8 as h, (i.svc_attrs->>'cap')::int as cap, coalesce((i.svc_attrs->>'mont')::boolean, false) as mont,
-              coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.svc_attrs->'u' as u, (i.svc_attrs->>'per')::int as per, (i.svc_attrs->>'min')::int as min, i.photos[1] as foto
+              coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.svc_attrs->'u' as u, (i.svc_attrs->>'per')::int as per, (i.svc_attrs->>'min')::int as min, i.svc_attrs->'dias' as dias, i.photos[1] as foto
          from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
     diasOcupados(negocio, b.hoy, hasta),
     userId ? db().query<{ e: string; day: string; g: number | null; w: string }>(`select coalesce(kind, '') as e, day::text as day, guests as g, coalesce(where_kind, '') as w from user_event_plans where user_id = $1`, [userId]) : Promise.resolve({ rows: [] }),
@@ -56,7 +59,7 @@ export async function fiestaPublico(negocio: string, userId: string | null): Pro
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, telefono: b.phone, foto: b.foto, ciudad: b.ciudad },
     secciones: S.rows.filter((x) => usados.has(x.id)), servicios: I.rows,
-    cal: { hoy: b.hoy, hasta, ocupadas, libres, guests: s?.guests ?? null }, dep: depositoVisible(dep, activa), zone: b.zone, cancel: b.cancel, tags,
+    cal: { hoy: b.hoy, hasta, ocupadas, libres, guests: s?.guests ?? null }, dep: enLugar("fiestas-reservas") ? 0 : depositoVisible(dep, activa), zone: b.zone, cancel: b.cancel, tags,
     sinLocal: b.casa, soloTienda, booking: (b.mods ?? []).includes("citas") && !(b.off ?? {}).citas, cotOff: enPausa(b.off, "cot"), esp: tags.includes("esp") || (b.langs ?? []).includes("es"),
     fecha: fila ? { e: fila.e, day: fila.day, g: fila.g, w: fila.w } : null, sesion: !!userId,
   };

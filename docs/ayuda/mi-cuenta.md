@@ -43,7 +43,7 @@ cuenta._
 - **Avisos:** qué te llega (pedidos, reservas, empleos, negocios que guardas, correo) y horas de silencio. Se guarda hoy y
   se aplica cuando salgan los avisos.
 - **Ajustes:** idioma (cambia la pantalla y el idioma de la cuenta), **Letra más grande** (toda la app un poco más grande, más fácil de
-  leer; se guarda en tu cuenta y vale en cualquier teléfono o computadora donde entres; se apaga igual), **Mi ciudad** (cada 30 días, solo a una ciudad
+  leer; no cambia el panel de tu negocio; se guarda en tu cuenta y vale en cualquier teléfono o computadora donde entres; se apaga igual), **Mi ciudad** (cada 30 días, solo a una ciudad
   abierta), avisos, **Privacidad** (quién ve tu teléfono, tus **llaves de acceso** —Face ID o tu huella, con su dispositivo y la última vez;
   «Agregar» y «Quitar», `entrar-con-face-id.md`—, tus sesiones abiertas, con «Cerrar» para las otras, y **El Compa**: qué ve la IA de
   la ayuda y quién lo lee, `privacidad-de-el-compa.md`), tu negocio
@@ -91,6 +91,7 @@ se cierran y tus pedidos y reservaciones salen de tu cuenta. Tienes 30 días par
 - **Sesiones abiertas** (Ajustes › Privacidad): cada una dice dónde está abierta, y la de una app su nombre y su versión («Este iPhone · To'Latino
   1.0 (12)»). Cierra las que no reconozcas.
 - **Buscar con la voz** (Ajustes › Privacidad): enciéndelo o apágalo.
+- **Ocultar lo de Doctores** (Ajustes › Privacidad): si alguien más usa tu teléfono, la portada de Mi cuenta no enseña tus citas, pedidos, eventos ni mensajes con consultorios. Ver «Tus datos de salud y de tu caso».
 - **Direcciones:** sugerencias mientras escribes, «Usar mi ubicación» y el pin en tu puerta. Ver «Tus direcciones y el pin en la puerta».
 - **Mis boletos:** al abrir Boletos con señal, el teléfono guarda los QR de todos tus próximos boletos para verlos sin señal.
 
@@ -131,6 +132,7 @@ quedan cifras; si borras tu cuenta, a los 30 días se vacían tus conversaciones
   hay una para ti) y **Pedir**, que abre el negocio en su menú con el plato ya abierto.
 - **Si el plato ya no está:** si el negocio lo quitó del menú, To'Latino lo ocultó, el menú está en pausa o el negocio ya no sale, el plato sigue
   en tu lista con **No disponible** y sin **Pedir**. Si vuelve, vuelve a salir para pedir.
+- **Si está agotado:** sale con su precio, dice **Agotado** y el botón es **Ver**. Cuando vuelva a haber, sale otra vez para pedir o apartar.
 - **Productos de mercados y tiendas:** en un mercado o una tienda, abre el producto: el mismo corazón está abajo, a la izquierda. En la lista
   sale con su precio (lo que va por libra, «$X/lb», como en el mercado; en una tienda con tallas, el precio del artículo) y **Pedir** (el
   mercado que toma pedidos), **Ver** (el mercado que no toma pedidos en To'Latino) o **Apartar** (la tienda), que abre el negocio con ese
@@ -182,7 +184,7 @@ En el archivo de datos, los platos guardados van como `platos_guardados`.
 - **Notifications:** what reaches you (orders, bookings, jobs, businesses you save, email) and quiet hours. It is saved today and applies when
   notifications go out.
 - **Settings:** language (it changes the screen and the account's language), **Larger text** (the whole app a bit bigger, easier to read;
-  it is saved in your account and applies on any phone or computer where you sign in; turn it off the same way), **My city** (every 30 days, only to an open city),
+  it does not change your business panel; it is saved in your account and applies on any phone or computer where you sign in; turn it off the same way), **My city** (every 30 days, only to an open city),
   notifications, **Privacy** (who sees your phone, your **passkeys** — Face ID or your fingerprint, with their device and the last time;
   «Add» and «Remove», `entrar-con-face-id.md` —, your open sessions, with «Close» for the other ones, and **El Compa**: what the AI in help
   sees and who reads it, `privacidad-de-el-compa.md`), your business or list it, sign out and **Delete my account**.
@@ -230,6 +232,7 @@ your orders and bookings leave your account. You have 30 days to change your min
 - **Open sessions** (Settings › Privacy): each one says where it is open, and an app's says its name and its version («This iPhone ·
   To'Latino 1.0 (12)»). Close the ones you do not recognize.
 - **Voice search** (Settings › Privacy): turn it on or off.
+- **Hide Doctors items** (Settings › Privacy): if someone else uses your phone, the front page of My account does not show your visits, orders, events or messages with health offices. See «Your health and case data».
 - **Addresses:** suggestions while you type, «Use my location» and the pin at your door. See «Your addresses and the pin at the door».
 - **My tickets:** when you open Tickets with a signal, the phone saves the QR codes of all your upcoming tickets so you can see them offline.
 
@@ -269,6 +272,7 @@ Support cases are emptied (charges stay in Stripe).
   deal if there is one for you) and **Order**, which opens the business on its menu with the dish already open.
 - **If the dish is gone:** if the business removed it from the menu, To'Latino hid it, the menu is paused or the business no longer shows,
   the dish stays on your list with **Not available** and without **Order**. If it comes back, you can order it again.
+- **If it is sold out:** it shows its price, says **Sold out** and the button is **View**. When there is more, you can order or hold it again.
 - **Market and store products:** in a market or a store, open the product: the same heart is at the bottom, on the left. On the list it
   shows its price (by the pound, «$X/lb», as in the market; in a store with sizes, the item price) and **Order** (a market that takes
   orders), **View** (a market that does not take To'Latino orders) or **Hold** (a store), which opens the business with that product. If it

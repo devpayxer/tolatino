@@ -6,7 +6,7 @@ const R = ENT.RAIZ, V = 'apps/web/lib/visitas-inm.ts', G = 'anuncioOcultoCortaVi
 const casos = [
   ['apps/web/app/admin/acciones-negocios.ts', 'const vis = await visitasDelAnuncio(c, b.id, itemId, ocultar, soloPausar);\n    const I =', 'const vis = 0;\n    const I =', 'ocultar una propiedad no toca sus visitas'],
   ['apps/web/app/admin/acciones-negocios.ts', 'const vis = await visitasDelAnuncio(c, b.id, itemId, ocultar, soloPausar);\n    const A =', 'const vis = 0;\n    const A =', 'ocultar un carro no toca sus pruebas'],
-  ['apps/web/lib/ayuda-estafa.ts', '.retirarAnuncio(c, h.business_id, o.item, "equipo")', '.cerrarAnuncio(c, h.business_id, o.item)', '«Posible estafa» no toca las demás visitas', 'e2e'],
+  ['apps/web/lib/pausas.ts', '.retirarAnuncio(c, negocio, item, "equipo")', '.cerrarAnuncio(c, negocio, item)', '«Posible estafa» no toca las demás visitas', 'e2e'],
   ['apps/web/lib/vivienda-cola.ts', '.retirarAnuncio(c, negocio, itemId, "equipo")', '.cerrarAnuncio(c, negocio, itemId)', 'la vivienda no confirmada no toca sus visitas'],
   [V, 'if (o.pausa) return null;', '', 'la dirección sale en espera', 'e2e'],
   [V, "in ('confirmed', 'done') and not ${EN_PAUSA}`", "in ('confirmed', 'done')`", 'el negocio ve la casa del cliente en espera'],

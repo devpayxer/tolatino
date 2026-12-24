@@ -123,7 +123,7 @@ const FILTRO: Record<string, string> = {
   chip: `b.filter_values @> array['chip']`,
   ebt: `b.filter_values @> array['ebt']`,
   sinseg: `b.filter_values && array['sinseguro','escala']`,
-  sinssn: `b.filter_values && array['sinssn','itin']`,
+  sinssn: `(b.filter_values && array['sinssn','itin'] and filtros_a_la_vista(b.id, b.category_id, b.filter_values) && array['sinssn','itin'])`,
   free: `b.filter_values && array['gratis','sincover','gratis1','diagfree','presfree']`,
 };
 

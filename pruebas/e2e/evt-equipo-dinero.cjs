@@ -127,7 +127,7 @@ const app = (r) => cargarApp(r, STUBS, DE ? { ref: DE } : {});
     return { h, qi: (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', $1, $2, 'hzl') returning id::text`, [h, NEG])).id }; };
   const previo = async (op) => (EQ ? EQ.previoEquipo(staff, op) : { opciones: [] });
   const opcion = async (op, k) => { const x = (await previo(op)).opciones.find((y) => y.k === k); return x && { modo: k, huella: x.huella, dice: x.dice, monto: x.monto }; };
-  const decidir = (k, el, monto = null) => AC.decidirSop(k.qi, 'Lo revisamos y te devolvemos.', monto, crypto.randomUUID(), null, el);
+  const decidir = (k, el, monto = null) => AC.decidirSop(k.qi, 'Lo revisamos y te devolvemos.', monto, crypto.randomUUID(), null, null, el);
   const devs = async (pago) => (await q(`select id::text, amount_cents as amt, status as st, keep_transfer as nuestra, initiated_by as por from refunds where payment_id = $1::bigint order by refunds.id`, [pago])).rows;
 
   await seccion('4', async () => {

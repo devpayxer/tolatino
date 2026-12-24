@@ -57,13 +57,17 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | Ya propusiste 3 horas, o ya cambiaste 3 veces a la persona | En esa cita no se puede una vez más: cada cambio le llega al cliente. Llámalo o cancélala. |
 | El motivo de cancelar | Lo lee el cliente. No van teléfonos, correos ni enlaces. |
 | Buscas el teléfono del cliente de una cita | Sale desde que la cita se confirma hasta 48 horas después de terminar o cancelarse, o mientras haya un reclamo o una disputa abiertos. Después dice «Ya no se ve»: escríbele por Mensajes. El que tú anotaste en tus clientes no cambia. |
-| El cliente dice que llegó y no lo atendieron | Contéstale en la Ayuda. Mientras siga abierto, la cita no se marca «No llegó». |
+| El cliente dice que llegó y no lo atendieron | Contéstale en la Ayuda. Hasta que lo hagas, la cita no se puede empezar, cerrar, marcar «No llegó» ni cambiar de hora. Si no contestas a tiempo, se cancela y se le devuelve lo que pagó. |
 | To'Latino pausa Citas | Tu página dice «llama o pasa por el local»; las citas ya pedidas siguen. Ves el motivo arriba en el panel. |
 | To'Latino oculta un servicio | Sale «Oculto por To'Latino» con el motivo; no se puede volver a mostrar desde el panel. |
 
 ## Preguntas frecuentes
 **¿El cliente ve el tiempo entre citas?** No. Solo ve la duración del servicio con las opciones que elija.
 **¿Quién decide el depósito si rento sillas?** Cada silla. Las reglas del negocio valen para quien no tenga las suyas.
+**¿Escribo los centavos con punto o con coma?** Como quieras: «12.50» y «12,50» son $12.50, y debajo sale «Se lee $12.50». Si escribes «1.250», te pregunta si es 1.25 o 1,250.
+
+**¿Por qué me pide confirmar un precio?** Porque cambia diez veces o más (de $12.75 a $127.50, por ejemplo): te enseña el antes y el después. Toca **Sí, guardar** o **Corregir**.
+
 **¿Basta con dejar el precio en $0?** No: enciende **Gratis**. Así sabemos que no fue un olvido.
 **¿Puedo tener servicios y menú a la vez?** Lo que vendes se adapta a la categoría: belleza usa Servicios.
 
@@ -115,11 +119,16 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | You propose another time for a confirmed appointment | The appointment keeps its time while the client answers. They have 24 hours, and never past the appointment time or the one you propose; the booking tells you until when. If they do not answer, everything stays the same and we tell you. Only one proposal at a time, yours or the client's. A plan visit, an emergency, a transport or a fleet visit is not moved this way. |
 | You change your mind about the time you proposed | On the booking, **Withdraw the proposal**, while the client has not answered. The appointment keeps its time, the one you proposed opens up, and the client is told if they had already received it. It counts as one of the 3 proposals. |
 | You answer a new request with **Other time** | The client has the same 24 hours, and never past the proposed time. That time is held for them. If they do not answer, there is no booking and the deposit is released. It is not withdrawn here: if you can no longer do it, tap **Can’t**, also while you wait for their answer. The deposit is released, we let them know and the time is free again. |
+| The client says they came and were not seen | Answer them in Help. Until you do, the booking can't be started, closed, marked as a no-show or moved to another time. If you don't reply in time, it is cancelled and what they paid is refunded. |
 | To'Latino pauses Appointments | Your page says «call or stop by»; the appointments already requested continue. You see the reason at the top of the panel. |
 | To'Latino hides a service | It shows «Hidden by To'Latino» with the reason; it cannot be shown again from the panel. |
 
 ### FAQ
 **Does the client see the time between appointments?** No. They only see the service's duration with the options they choose.
 **Who decides the deposit if I rent chairs?** Each chair. The business's rules apply to anyone who does not have their own.
+**Do I type cents with a point or a comma?** Either way: “12.50” and “12,50” are $12.50, and “Reads as $12.50” shows below. If you type “1.250”, it asks whether it is 1.25 or 1,250.
+
+**Why does it ask me to confirm a price?** Because it changes ten times or more (from $12.75 to $127.50, for example): it shows the before and after. Tap **Yes, save** or **Fix it**.
+
 **Is leaving the price at $0 enough?** No: turn on **Free**. That way we know it was not an oversight.
 **Can I have services and a menu at the same time?** What you sell adapts to the category: beauty uses Services.

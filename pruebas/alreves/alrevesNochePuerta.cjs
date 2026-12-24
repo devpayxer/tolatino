@@ -12,8 +12,17 @@ const casos = [
   ['apps/web/lib/noche-reservas.ts', '(que === "noid" ? llega : llega + guarda)', 'llega'],
   // se cierra una que ya entró
   ['apps/web/lib/noche-reservas.ts', '    if (yaEntro(o)) return YA_ENTRO;\n    const desde', '    const desde'],
+  // el cliente cancela una mesa ya marcada como llegada
+  ['apps/web/lib/noche-reservas.ts', '      if (yaEntro(o)) return no("Ya entraste', '      if (lista && yaEntro(o)) return no("Ya entraste'],
   // se borra la entrada
   ['apps/web/lib/noche-reservas.ts', '      if (!lista && k === 0 && yaEntro(o)) return YA_ENTRO;\n', ''],
+  // S-70 · se cierra sin mirar la hora del lugar, o mirándola y siguiendo
+  ['apps/web/lib/noche-reservas.ts', 'paso: que, que: "falto"', 'paso: que, que: "hecho"'],
+  ['apps/web/lib/noche-reservas.ts', 'que: "falto", cuando: await cuandoEntra(c, o) });\n    if (!h.vale) return', 'que: "falto", cuando: await cuandoEntra(c, o) });\n    if (!h.vale) void'],
+  // S-70 · una llegada deshecha se cierra como «no llegaron»: con el botón, con «Entraron 0» o porque no quedó anotada
+  ['apps/web/lib/noche-reservas.ts', '    if (o.det.deshecho) return DESHECHA;\n', ''],
+  ['apps/web/lib/noche-reservas.ts', '      if (!lista && k === 0 && o.det.deshecho) return DESHECHA;\n', ''],
+  ['apps/web/lib/noche-reservas.ts', 'JSON.stringify({ deshecho: ', 'JSON.stringify({ otro: '],
   // se cierra sin avisar
   ['apps/web/lib/noche-reservas.ts', '    despues = async () => { await avisarCliente(numero, que === "noid"', '    void 0; const _n = async () => { await avisarCliente("", que === "noid"'],
   // el aviso no sale

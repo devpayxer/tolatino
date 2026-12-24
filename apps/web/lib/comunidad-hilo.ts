@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { CARA_NEG } from "./foto-se-ve";
 import { avisar, avisarMuchos } from "./avisos";
 import { avisarCom } from "./avisos-comunidad";
 import { db, tx } from "./db";
@@ -49,7 +50,7 @@ const CCOLS = `
   case when c.created_at > now() - make_interval(mins => ${EDITAR}) then ${ISO(`c.created_at + make_interval(mins => ${EDITAR})`)} end as editar_hasta,
   c.parent_id::text as parent, c.reply_to_id::text as reply_to, c.score::text || '|' || c.id as cur_top, c.id::text as cur_new,
   b.id as biz_id, b.name as biz_name, coalesce(bs.verified, false) as biz_ver, bs.rating_avg::float8 as biz_rating, bs.review_count as biz_reviews, sc.name as biz_sub,
-  coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as biz_foto`;
+  ${CARA_NEG("b")} as biz_foto`;
 const CJOINS = `left join businesses b on b.id = c.business_id left join business_stats_cache bs on bs.business_id = b.id left join subcategorias_vivas sc on sc.id = b.subcategory_ids[1]`;
 type FilaCm = {
   id: string; autor: string; body: string; lang: Cm["lang"]; at: string; up: number; dn: number; score: number; status: Cm["estado"]; parent: string | null; reply_to: string | null;

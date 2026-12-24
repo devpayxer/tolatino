@@ -6,6 +6,7 @@ import { detectarIdioma } from "./traductor";
 import { quedanEnHoy } from "./hoy";
 import { candadoEncuesta, DE_SU_APARATO_SQL, YA_VOTO_APARATO } from "./voto-aparato";
 import { CONTROL_OK, NOVEDAD_CONTROL_OK } from "./visible-publico";
+import { centavosDe, enteroDe, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 import { AVISO_PANEL, noSeCopia } from "./derechos-retencion";
 
 /* Novedades (prototipo novVals / panel sub 'nov' / det 'nov:'; modelo «BusinessPost»). Solo Pro. En vivo, programada y
@@ -269,7 +270,7 @@ export type NovIn = {
   /* 9n-21 · Cupón para seguidores: código (4 a 12 letras o números), descuento y compra mínima en dólares, cuántos usos en total. */
   cupon?: { code?: string; off?: number; min?: number; uses?: number } | null;
 };
-export async function guardarNovedad(negocio: string, p: NovIn, actorId: string, alGuardar?: AlGuardar<{ ok: true; id: string }>): Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
+export async function guardarNovedad(negocio: string, p: NovIn, actorId: string, alGuardar?: AlGuardar<{ ok: true; id: string }>, confirmado?: unknown): Promise<{ ok: true; id: string } | { ok: false; msg: Bi; confirma?: CambioPrecio[] }> {
   const kind = TIPOS.includes(p.kind as Tipo) ? (p.kind as Tipo) : null;
   if (!kind) return { ok: false, msg: { es: "Elige qué publicas.", en: "Pick what you post." } };
   const title = String(p.title ?? "").trim().slice(0, 60), body = String(p.body ?? "").trim().slice(0, 280);
@@ -291,7 +292,7 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
   // hasta $200) y los usos (1 a 500); vence siempre (nunca «sin fecha»).
   let cupon: { code: string; off: number; min: number; uses: number } | null = null;
   if (kind === "cupon") {
-    const c0 = p.cupon ?? {}, code = String(c0.code ?? "").trim().toUpperCase(), off = Math.round(Number(c0.off) * 100), min = Math.round(Number(c0.min) * 100), uses = Math.floor(Number(c0.uses));
+    const c0 = p.cupon ?? {}, code = String(c0.code ?? "").trim().toUpperCase(), off = centavosDe(c0.off), min = centavosDe(c0.min), uses = enteroDe(c0.uses);
     if (!/^[A-Z0-9]{4,12}$/.test(code)) return { ok: false, msg: { es: "El código va de 4 a 12 letras o números, sin espacios.", en: "The code is 4 to 12 letters or numbers, no spaces." } };
     if (!(off >= 100 && off <= 5000)) return { ok: false, msg: { es: "El descuento va de $1 a $50.", en: "The discount is $1 to $50." } };
     if (!(min >= off + 100 && min <= 20000)) return { ok: false, msg: { es: "La compra mínima tiene que ser al menos $1 más que el descuento (hasta $200).", en: "The minimum purchase must be at least $1 more than the discount (up to $200)." } };
@@ -306,11 +307,14 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
   const rep = rp ? { dias: [...new Set((Array.isArray(rp.dias) ? rp.dias : []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort(), m: Number(rp.m), dur: String(rp.dur), hasta: String(rp.hasta) } : null;
   if (rep && (!rep.dias.length || !Number.isInteger(rep.m) || rep.m < 0 || rep.m > 1439 || !REP_DUR.includes(rep.dur) || !(rep.hasta in REP_HASTA)))
     return { ok: false, msg: { es: "Elige al menos un día.", en: "Pick at least one day." } };
+  // Br-2 · Bienes Raíces: la novedad, la oferta y la encuesta siguen la ley de vivienda justa (lib/vivienda-textos.ts).
+  const vj = await (await import("./vivienda-textos")).frenoVivienda(negocio, { es: [title, body, ...poll, aviso?.day, aviso?.hrsT], donde: `Novedades: ${title}`, actor: actorId });
+  if (vj) return { ok: false, msg: vj };
   return txAuditada(alGuardar, async (c) => {
     const b = (await c.query<{ city_id: string; tz: string; pro: boolean }>(
       `select b.city_id, ci.timezone as tz, coalesce(s.plan, 'free') = 'pro' as pro from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
     if (!b) return { ok: false as const, msg: { es: "Ese negocio no existe.", en: "That business does not exist." } };
-    if (!b.pro) return { ok: false as const, msg: { es: "Novedades es de Pro.", en: "Updates is a Pro feature." } };
+    if (!b.pro) return { ok: false as const, msg: { es: "Novedades no está en tu plan.", en: "Updates is not in your plan." } };
     // Lo que oculta un aviso de derechos no se copia ni se vuelve a usar: la novedad de la que sale, el producto o el evento del botón y las fotos que ya estaban.
     const ph = fotos.length ? (await c.query<{ url: string }>(`select url from media where id = any ($1::uuid[]) and ((owner_kind = 'business' and owner_id = $2) or (owner_kind = 'user' and uploaded_by = $3))`, [fotos, negocio, actorId])).rows.map((x) => x.url) : [];
     for (const o of [{ kind: "post" as const, id: p.id ? null : p.de, fotos: ph }, { kind: "item" as const, id: link === "item" ? p.item : null }, { kind: "event" as const, id: link === "event" ? p.evento : null }]) {
@@ -341,7 +345,7 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
     let was: number | null = null, now: number | null = null;
     if (kind === "oferta") {
       // El precio normal es siempre el del menú (nada de «antes» inventados); la oferta tiene que ser menor.
-      now = Math.round(Number(p.now) * 100); was = item!.cents;
+      now = centavosDe(p.now); was = item!.cents;
       if (!(now > 0) || !(was > 0)) return { ok: false as const, msg: { es: "Pon el precio normal y el de la oferta.", en: "Set the regular and the deal price." } };
       if (now >= was) return { ok: false as const, msg: { es: "El precio de la oferta tiene que ser menor que el normal.", en: "The deal price must be lower than the regular one." } };
     }
@@ -373,11 +377,14 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
       rep ? rep.dias : null, rep ? rep.m : null, rep ? rep.dur : null, hastaV, cupon?.code ?? null, cupon?.off ?? null, cupon?.min ?? null, cupon?.uses ?? null];
     // 9n-21 · Un cupón que ya se usó no cambia su código, su descuento ni su mínimo (lo que se cobró tiene que poder explicarse): se crea otro.
     if (p.id && /^\d{1,18}$/.test(String(p.id))) {
-      const ya = (await c.query<{ code: string | null; off: number | null; min: number | null; n: number }>(
-        `select bp.coupon_code as code, bp.coupon_off_cents as off, bp.coupon_min_cents as min, (select count(*)::int from follower_coupon_uses u where u.post_id = bp.id) as n
-           from business_posts bp where bp.id = $1::bigint and bp.business_id = $2`, [p.id, negocio])).rows[0];
+      const ya = (await c.query<{ code: string | null; off: number | null; min: number | null; now: number | null; n: number }>(
+        `select bp.coupon_code as code, bp.coupon_off_cents as off, bp.coupon_min_cents as min, bp.price_now_cents as now, (select count(*)::int from follower_coupon_uses u where u.post_id = bp.id) as n
+           from business_posts bp where bp.id = $1::bigint and bp.business_id = $2 for update of bp`, [p.id, negocio])).rows[0];
       if (ya && ya.n > 0 && (!cupon || ya.code !== cupon.code || ya.off !== cupon.off || ya.min !== cupon.min))
         return { ok: false as const, msg: { es: "Este cupón ya se usó: su código, descuento y mínimo no cambian. Termínalo y crea otro.", en: "This coupon was already used: its code, discount and minimum do not change. End it and create another." } };
+      const pide = pideConfirmar([...(cupon ? [{ campo: "off", nombre: { es: "Descuento", en: "Discount" }, antes: ya?.off, ahora: cupon.off }, { campo: "min", nombre: { es: "Compra mínima", en: "Minimum order" }, antes: ya?.min, ahora: cupon.min }] : []),
+        ...(now == null ? [] : [{ campo: "now", nombre: { es: "Precio de la oferta", en: "Deal price" }, antes: ya?.now, ahora: now }])], confirmado);
+      if (pide) return { ok: false as const, msg: pide.mensaje, confirma: pide.confirma };
     }
     let id: string;
     if (p.id) {
@@ -457,6 +464,8 @@ export async function responderComentario(negocio: string, comentario: string, t
   if (!t) return no("Escribe tu respuesta.", "Write your reply.");
   if (t.length > 280) return no("Máximo 280 letras.", "280 characters max.");
   if (!/^\d{1,18}$/.test(comentario)) return no("Ese comentario no existe.", "That comment does not exist.");
+  const vj = await (await import("./vivienda-textos")).frenoVivienda(negocio, { es: [t], donde: "Respuesta a un comentario", actor: actorId }); // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return { ok: false, msg: vj };
   return txAuditada(alGuardar, async (c): Promise<Res> => {
     const r = await c.query(
       `update post_comments c set reply = $3, reply_at = now(), reply_by = $4 from business_posts p

@@ -4,6 +4,7 @@
    código «Aplicar» → «CÓDIGO APLICADO · −$X» (lo calcula el servidor), y «Continuar»: el servidor aparta boletos y mesa por
    evt_apartado_min (Configuración) mientras pagas. Sin sesión: Entrar y vuelve con lo elegido. La suma de la barra es solo una vista
    de los precios del servidor; lo que se cobra lo decide el servidor al apartar (y lo muestra la pantalla de pago). */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -164,7 +165,7 @@ export function Boletos({ p, es, yo, ini }: { p: PantallaBoletos; es: boolean; y
     </div>
   ) : null;
   const guarda = <div className="text-center text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2(`Al continuar te guardamos boletos y mesa por ${p.apartadoMin} minutos mientras pagas.`, `When you continue we hold your tickets and table for ${p.apartadoMin} minutes while you pay.`)}</div>;
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const cta = ocupado ? E2("Guardando…", "Holding…") : E2("Continuar", "Continue");
 
   return (

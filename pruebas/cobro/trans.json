@@ -2,5 +2,11 @@
   "asiento": {"va":{"cents":5000,"dur":30,"a":{"sal":[8],"pax":14,"to":{"es":"Nueva York"}}},"cero":"no","mal":[{"cents":5000,"a":{"pax":14,"to":{"es":"Nueva York"}}}]},
   "priv": {"va":{"cents":5000,"dur":30,"a":{"pax":14}},"cero":"no","mal":[{"cents":5000,"a":{}}]},
   "caja": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
-  "cotiza": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"}
+  "cotiza": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "fijo": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "semana": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "mes": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "visita": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "grua": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "unid": {"va":{"cents":500,"dur":30,"a":{"u":{"es":"parada","en":"stop"}}},"cero":"no","mal":[{"cents":500,"a":{}}]}
 }

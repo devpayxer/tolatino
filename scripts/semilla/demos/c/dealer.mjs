@@ -22,7 +22,7 @@ export const SUBS = [
 ];
 export const RUBRO = "dealer";
 
-const CAP = 47700, TAX_BP = 600;
+const CAP = 40900, TAX_BP = 600;
 /* Modelos con foto verificada en las semillas del repo. base = precio de lista nuevo; mi = millas por año. */
 const MODELOS = [
   { make: "Honda", model: "Civic", trims: ["LX", "EX", "Sport"], body: "carro", wmi: "2HG", vds: "FC2F5", foto: "6794821", base: 24000, fuel: "gasolina", drive: "fwd", trans: "cvt", y: [2012, 2023] },

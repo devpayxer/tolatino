@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import type { PoolClient } from "pg";
 import { auditar, staff, type Staff } from "@/lib/admin";
 import { fechaIso } from "@/lib/admin-alcohol-comun";
+import { modulosDe, type Modulo } from "@/lib/catalogo-kinds";
+import { perfilesDe } from "@/lib/catalogo-sub";
 import { PERMISO_ETIQ } from "@/lib/catalogo-sub-comun";
 import { tx } from "@/lib/db";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -20,16 +22,17 @@ const limpio = (m: unknown, max = 500) => (typeof m === "string" ? m.replace(/[\
 const claseOk = (x: unknown): x is string => typeof x === "string" && x !== "licor" && Object.hasOwn(PERMISO_ETIQ, x);
 const scopeOk = (x: unknown): x is string => typeof x === "string" && (x === "US" || Object.hasOwn(ESTADOS, x));
 
-async function hacer(motivo: unknown, fn: (c: PoolClient, s: Staff, E2: EF, m: string) => Promise<string | null>, ok: (E2: EF) => string): Promise<ResAdm> {
+type Cuenta = { hechos: number; quedan: number }; // lo que cambió, para decirlo en el mensaje
+async function hacer(motivo: unknown, fn: (c: PoolClient, s: Staff, E2: EF, m: string, n: Cuenta) => Promise<string | null>, ok: (E2: EF, n: Cuenta) => string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2: EF = (a, b) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("cat", "editar") || !s.puede("cat", "encender")) return no(E2("Tu rol no cambia qué permiso se comprueba.", "Your role can’t change which permit is checked."));
   const m = limpio(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  const r = await tx((c) => fn(c, s, E2, m));
+  const n: Cuenta = { hechos: 0, quedan: 0 }, r = await tx((c) => fn(c, s, E2, m, n));
   if (r) return no(r);
   revalidatePath("/admin/catalogo");
-  return { ok: true, mensaje: ok(E2) };
+  return { ok: true, mensaje: ok(E2, n) };
 }
 
 /* Agregar una regla: en este estado (o en todo EE. UU.), esta licencia cumple este permiso. */
@@ -60,6 +63,33 @@ export async function reglaEstado(clase: string, scope: string, kind: string, en
       before: { permiso: PERMISO_ETIQ[clase]!.es, estado: estadoNombre(scope).es, licencia: x.es, regla: x.status === "on" ? "encendida" : "apagada" }, after: { regla: encender === true ? "encendida" : "apagada" }, reason: m });
     return null;
   }, (E2) => encender === true ? E2("Encendida: vale desde ahora.", "On: it applies from now on.") : E2("Apagada: en ese estado ya no cuenta.", "Off: it no longer counts in that state."));
+}
+
+/* GN (TR-2) · Encender o apagar de una vez los sugeridos de UNA categoría que piden UN permiso ya decidido (los que trae apagados una lista nueva). Nunca lo que revisa un abogado, ni otra clase.
+   `vistos` es cuántos enseñaba la pantalla: si ya no son esos, no cambia nada. Encender pide su categoría encendida y una regla viva; lo que no se puede encender (edad que la app no exige,
+   forma de cobrar que su subcategoría ya no tiene) se queda apagado y el mensaje lo cuenta. Orden de bloqueos del catálogo: categoría → subcategorías → sugeridos. */
+export async function grupoEstado(clase: string, cat: string, encender: boolean, vistos: number, motivo: string): Promise<ResAdm> {
+  return hacer(motivo, async (c, s, E2, m, n) => {
+    if (!claseOk(clase) || typeof cat !== "string" || !/^NEG-[A-Z]+$/.test(cat) || typeof encender !== "boolean") return E2("Ese grupo no existe.", "That group does not exist.");
+    const k = (await c.query<{ es: string; on: boolean; main: string; mods: unknown }>(`select name->>'es' as es, catalog_on as on, main_module as main, allowed_modules as mods from categories where id = $1 for share`, [cat])).rows[0];
+    if (!k) return E2("Ese grupo no existe.", "That group does not exist.");
+    if (encender && k.on !== true) return E2("Primero enciende la experiencia por subcategoría de esa categoría.", "First turn on that category’s experience by subcategory.");
+    if (encender && !(await c.query(`select 1 from license_rules where license_class = $1 and status = 'on' limit 1 for share`, [clase])).rowCount) return E2("Ese permiso no tiene regla en ningún estado: nadie lo podría cumplir.", "That permit has no rule in any state: no one could meet it.");
+    const subs = (await c.query<{ id: string }>(`select id from subcategories where category_id = $1 order by id for update`, [cat])).rows.map((x) => x.id);
+    const T = (await c.query<{ id: string; sub: string; k: string; mod: Modulo; edad: boolean }>(`select id::text, subcategory_id as sub, coalesce(svc_kind, '') as k, module as mod, age_min > 0 and not exists (select 1 from catalog_age_ready r where r.category_id = $4) as edad
+      from service_templates where subcategory_id = any($1::text[]) and control = 'permiso' and license_need = $2 and status = $3 order by service_templates.id for update`, [subs, clase, encender ? "off" : "on", cat])).rows;
+    if (!T.length) return encender ? E2("Ya están todos encendidos.", "They are all on already.") : E2("Ya están todos apagados.", "They are all off already.");
+    if (T.length !== vistos) return E2(`Cambió mientras mirabas: ahora son ${T.length}. Vuelve a abrir la pantalla.`, `It changed while you were looking: there are ${T.length} now. Open the screen again.`);
+    const perfiles = encender ? await perfilesDe(subs, c) : null, modulos = modulosDe(cat, k.main, Array.isArray(k.mods) ? k.mods.map(String) : []);
+    const van = T.filter((x) => { if (!perfiles) return true; const p = perfiles.get(x.sub); return !x.edad && !!p && (x.mod === "svc" ? p.kinds.includes(x.k) : modulos.includes(x.mod)); }).map((x) => x.id);
+    if (!van.length) return E2("Ninguno se puede encender todavía: ábrelos uno a uno para ver por qué.", "None can be turned on yet: open them one by one to see why.");
+    await c.query(`update service_templates set status = $2, updated_at = now(), updated_by = $3 where id = any($1::bigint[])`, [van, encender ? "on" : "off", s.id]);
+    n.hechos = van.length; n.quedan = T.length - van.length;
+    await auditar(c, { actor: s.id, action: encender ? "catalogo.permiso.grupo_encender" : "catalogo.permiso.grupo_apagar", targetKind: "license_rule", targetId: `${clase}:${cat}`,
+      before: { categoría: k.es, permiso: PERMISO_ETIQ[clase]!.es, estado: encender ? "apagados" : "sugeridos" }, after: { estado: encender ? "sugeridos" : "apagados", cuántos: n.hechos, ...(n.quedan ? { "se quedan apagados": n.quedan } : {}), plantillas: van.join(", ") }, reason: m });
+    return null;
+  }, (E2, n) => encender ? E2(`Encendidos: ${n.hechos}.${n.quedan ? ` Se quedan apagados ${n.quedan}: ábrelos uno a uno para ver por qué.` : ""} Solo los ofrece quien tenga el permiso.`, `Turned on: ${n.hechos}.${n.quedan ? ` ${n.quedan} stay off: open them one by one to see why.` : ""} Only those with the permit can offer them.`)
+    : E2(`Apagados: ${n.hechos}. Lo que los negocios ya crearon se queda.`, `Turned off: ${n.hechos}. What businesses already created stays.`));
 }
 
 /* 1235 y 1236 · «No vence»: ningún tipo lo está ni se marca; solo se puede quitar si alguno lo estuviera. Quitarlo da 30 días a las suyas sin fecha que nunca los tuvieron, y abre su caso (lo

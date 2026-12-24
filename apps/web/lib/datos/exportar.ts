@@ -5,13 +5,16 @@ import { mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PoolClient } from "pg";
+import { TOPE_DENTRO } from "../codigos-textos";
 import { db, tx } from "../db";
 import { ponerAcceso, qAcceso } from "../acceso-db";
 import { celda } from "../csv";
+import { VE_LA_NOTA } from "../lugar-pedido";
 import { zipPorPartes } from "../pases/zip";
 import { OPERACION_DELICADA } from "../operacion-delicada";
 import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
 import type { PruebaLlave } from "../llaves/llaves";
+import { MOTIVO_TEXTO, motivoVisible, type MotivoRechazo } from "../fotos-decision";
 
 /* 9d · Descargar mis datos (vecino) y Exportar los datos del negocio (panel) (fase9-apertura.md §3.7, §6 #9, §1c «Exportar mis datos»).
    - Se pide con el código de entrada otra vez (propósito data_export; como borrar la cuenta). Uno vivo a la vez y uno cada export_cada_dias (7);
@@ -57,13 +60,24 @@ const OCULTO_AL_EQUIPO: Record<string, string> = {
   reviews: "conversacion_reservada(reviews.business_id)",
   user_insurances: "true",
 };
+/* Iglesias, Ig-6 · Lo que el equipo no recibe ni vacío: los turnos de una ayuda y desde cuándo puede volver (ni la parte sale: su sola fila ya diría que la persona pidió ayuda), y sus
+   avisos. El archivo que pide la propia persona sí los trae. Si un día la consulta de avisos cambia de forma, no sale ninguno. Guardián equipoNoVeTurno. */
+const SOLO_DE_LA_PERSONA = new Set(["aid_turns", "aid_turn_again"]);
+const sinAvisosDeTurno = (q: Consulta): Consulta => {
+  if (q.tabla !== "notifications") return q;
+  const sql = q.sql.replace(/ from "?notifications"? where /, (m) => `${m}tpl not in ('turno_hora', 'turno_cambio') and `);
+  return { ...q, sql: sql === q.sql ? q.sql.replace(/ order by /, " and false order by ") : sql };
+};
 /* Las mismas consultas, marcando esas filas: «limpiar» las vacía. Lo privado que escribió la persona (Ni-1: su niño, su nota) no va, ni la cuenta de cuánto hay. */
 export const paraElEquipo = (todas: Consulta[]): Consulta[] => marcadas(todas.filter((q) => !q.privado));
 const marcadas = (Q: Consulta[]): Consulta[] =>
-  Q.map((q) => (q.tabla && Object.hasOwn(OCULTO_AL_EQUIPO, q.tabla) ? { ...q, sql: q.sql.replace(/^select \*/, `select *, ${OCULTO_AL_EQUIPO[q.tabla]} as "__delicada__"`) } : q));
+  Q.map((q) => (q.tabla && Object.hasOwn(OCULTO_AL_EQUIPO, q.tabla) ? { ...q, sql: q.sql.replace(/^select \*/, `select *, ${OCULTO_AL_EQUIPO[q.tabla]} as "__delicada__"`) } : q)).filter((q) => !(q.tabla && SOLO_DE_LA_PERSONA.has(q.tabla))).map(sinAvisosDeTurno);
 
 /* Una fila legible: fechas en ISO, sin binarios, sin lo que nunca sale ni lo de otra persona, y sin las notas internas del equipo (9u-2: una nota
    «interna» o sin clasificar no sale; una que sale solo en ciertas filas va vacía en las demás: la bandera «__sale__<col>» la pone la consulta). */
+/* Noche · Mientras falta aclarar una mesa, lo que contestó el local no sale en el archivo del cliente (la pantalla tampoco lo enseña: noche-reservas › lineaDe). Después, sí. */
+const DEL_LOCAL = new Set(["fue_neg", "fue_neg_at"]);
+const sinLoDelLocal = (d: unknown): unknown => (d && typeof d === "object" ? Object.fromEntries(Object.entries(d).filter(([k]) => !DEL_LOCAL.has(k))) : d);
 function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
   const o: Fila = {};
   for (const [k, v] of Object.entries(f)) {
@@ -75,7 +89,12 @@ function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
     const s = tabla ? notaSale(tabla, k) : true;
     if (s === false) continue;
     if (typeof s === "string" && f[`__sale__${k}`] !== true) { o[k] = null; continue; }
-    o[k] = v instanceof Date ? v.toISOString() : v;
+    o[k] = v instanceof Date ? v.toISOString() : tabla === "operations" && k === "details" && f.status_detail === "por_aclarar" ? sinLoDelLocal(v) : v;
+  }
+  // S-47 · El motivo de una foto suya, el mismo que ve en la pantalla (también en las filas de antes).
+  if (tabla === "media" && typeof o.rev_motivo === "string") {
+    o.rev_motivo = motivoVisible(o.rev_motivo);
+    if (o.status === "removed" && (o.rev_motivo as string) in MOTIVO_TEXTO) o.removed_note = `No se publicó: ${MOTIVO_TEXTO[o.rev_motivo as MotivoRechazo].es}.`;
   }
   return o;
 }
@@ -130,14 +149,6 @@ export const NO_ES_SUYA: Record<string, string> = { content_reports: " and not b
    sus partes vacías (siHay). Guardián fusionSigueALaPersona. */
 export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Consulta[]> {
   const M = await mapa(c), refs = await columnasDePersona(c);
-  // Dentro de la transacción de quien llama (c), por ella: otra conexión no ve lo suyo y puede quedarse esperándola. Sirve si ya declaró el sistema o si no declaró nadie. Si declaró
-  // otro (el equipo), aparte: estas tablas no se le abren al equipo y su declaración no se cambia.
-  const leer = async (q: string, p: unknown[]) => {
-    const ya = c ? (await c.query<{ x: string | null }>(`select acceso_texto() as x`)).rows[0]?.x : null;
-    if (!c || (ya && !ya.startsWith("sistema:"))) return qAcceso({ sistema: "exportar" }, q, p);
-    if (!ya) await ponerAcceso(c, { sistema: "exportar" });
-    return c.query(q, p);
-  };
   const qf = `select f.id::text from fusionadas_en($1::uuid) f order by f.nivel, f.id`;
   const fusionadas = (c ? await c.query<{ id: string }>(qf, [cuenta]) : await db().query<{ id: string }>(qf, [cuenta])).rows.map((x) => x.id);
   const out: Consulta[] = [];
@@ -154,10 +165,12 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Con
     // Sus sanciones (el equipo las pone con target = su cuenta): qué, por qué y hasta cuándo; nunca quién del equipo ni sus notas.
     out.push({ nombre: pre + "sanciones", sql: `select kind as tipo, reason as motivo, starts_at as desde, ends_at as hasta, lifted_at as levantada from sanctions where target_kind = 'user' and target_id = $1::text order by starts_at, id`, args: [k], fuera: new Set(), siHay });
     // P-3 · Lo suyo que cuelga de un pedido o de un apartado (su tabla no tiene columna de persona): los datos de su negocio en cada pedido al por mayor y lo que apartó en el mercado.
-    // Se leen aquí con el acceso declarado y van al archivo ya leídos.
-    const comp = (await leer(`select o.number as pedido, k.nombre, k.giro, k.telefono, k.calle, k.ciudad, k.estado, k.zip, k.orden_compra from operation_comprador k join operations o on o.id = k.operation_id where o.user_id = $1::uuid order by o.id`, [k])).rows;
+    // Se leen aquí con el acceso declarado y van al archivo ya leídos. Con la conexión de quien llama («Ver como» del equipo) no van: la base no deja que el equipo las lea
+    // (políticas comprador y puesto_linea), y pedir otra conexión desde dentro de su transacción se queda esperando cuando no hay libres.
+    if (c) continue;
+    const comp = (await qAcceso({ sistema: "exportar" }, `select o.number as pedido, k.nombre, k.giro, k.telefono, k.calle, k.ciudad, k.estado, k.zip, k.orden_compra from operation_comprador k join operations o on o.id = k.operation_id where o.user_id = $1::uuid order by o.id`, [k])).rows;
     out.push({ nombre: pre + "datos_de_tu_negocio_en_tus_pedidos", sql: `select x.pedido, x.nombre, x.giro, x.telefono, x.calle, x.ciudad, x.estado, x.zip, x.orden_compra from rows from (jsonb_to_recordset($1::jsonb) as (pedido text, nombre text, giro text, telefono text, calle text, ciudad text, estado text, zip text, orden_compra text)) with ordinality as x(pedido, nombre, giro, telefono, calle, ciudad, estado, zip, orden_compra, orden) order by x.orden`, args: [JSON.stringify(comp)], fuera: new Set(), siHay });
-    const apar = (await leer(`select a.numero as apartado, l.nombre as producto, l.detalle, l.por, l.price_cents, l.qty as cantidad, l.falta as ya_no_habia from puesto_apartado_lineas l join puesto_apartados a on a.id = l.apartado_id where a.user_id = $1::uuid order by a.id, l.id`, [k])).rows;
+    const apar = (await qAcceso({ sistema: "exportar" }, `select a.numero as apartado, l.nombre as producto, l.detalle, l.por, l.price_cents, l.qty as cantidad, l.falta as ya_no_habia from puesto_apartado_lineas l join puesto_apartados a on a.id = l.apartado_id where a.user_id = $1::uuid order by a.id, l.id`, [k])).rows;
     out.push({ nombre: pre + "lo_que_apartaste_en_el_mercado", sql: `select x.apartado, x.producto, x.detalle, x.por, x.price_cents, x.cantidad, x.ya_no_habia from rows from (jsonb_to_recordset($1::jsonb) as (apartado text, producto jsonb, detalle jsonb, por text, price_cents int, cantidad int, ya_no_habia boolean)) with ordinality as x(apartado, producto, detalle, por, price_cents, cantidad, ya_no_habia, orden) order by x.orden`, args: [JSON.stringify(apar)], fuera: new Set(), siHay });
   }
   return out;
@@ -177,10 +190,12 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     L("operaciones", `select o.number as numero, o.kind as tipo, o.status as estado, o.mode as modo, o.sent_at as pedido, o.scheduled_at as para, o.done_at as terminado,
                              o.cancelled_at as cancelado, case when o.mayoreo then (select x.sub from mayoreo_cuenta(o.id) x) else o.subtotal_cents end as subtotal_cents, case when o.mayoreo then (select x.envio from mayoreo_cuenta(o.id) x) else o.delivery_cents end as delivery_cents, o.tip_cents, case when o.mayoreo then (select x.tax from mayoreo_cuenta(o.id) x) else o.tax_cents end as tax_cents,
                              o.discount_cents, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total_cents, o.pay_mode as pago,
-                             case when not ${OPERACION_DELICADA("o")} then o.customer_note end as nota_del_cliente, ${cliente} as cliente
+                             case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end as nota_del_cliente, ${cliente} as cliente
                         from operations o join users u on u.id = o.user_id where o.business_id = $1 order by o.kind, o.sent_at desc, o.id`),
+    // 1147 · Lo cobrado con un dueño anterior es suyo: no va en el archivo del dueño de hoy.
     L("cobros", `select p.kind as tipo, p.method as forma, p.amount_cents, p.fee_cents, p.refunded_cents, p.status as estado, p.created_at as fecha, p.captured_at as cobrado,
-                        o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1 order by p.created_at desc, p.id`),
+                        o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1
+                        and (not (select negocio_tuvo_otro_dueno($1)) or not coalesce(case when p.cuenta_cobro is not null then cuenta_de_dueno_anterior($1, p.cuenta_cobro) else operacion_de_dueno_anterior($1, p.operation_id) end, false)) order by p.created_at desc, p.id`),
     L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, sum(case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end)::int as total_cents
                      from operations o join users u on u.id = o.user_id where o.business_id = $1 group by u.id, u.first_name, u.last_name, o.kind order by max(o.sent_at) desc, u.id, o.kind`),
     L("resenas", `select r.stars as estrellas, case when r.status = 'visible' then r.body end as texto, r.reply as respuesta, r.created_at as fecha, r.status as estado, ${cliente} as cliente
@@ -320,7 +335,7 @@ export async function pedirCodigoArchivo(tel: string): Promise<ResExp> {
   catch (e) {
     const k = e instanceof ErrorCuenta ? e.codigo : "";
     return k === "espera" ? no("Espera un momento para pedir otro código.", "Wait a moment to ask for another code.")
-      : k === "demasiados" ? no("Demasiados intentos. Pide un código nuevo más tarde.", "Too many tries. Ask for a new code later.")
+      : k === "demasiados" ? no(TOPE_DENTRO.es, TOPE_DENTRO.en)
       : no("No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later.");
   }
 }
@@ -335,7 +350,7 @@ export async function pedirArchivo(u: { id: string; phone: string }, codigo: str
     const v = typeof codigo === "string" ? await consumirCodigo(c, u.phone, "data_export", codigo) : await L!.usarConfirmacionEn(c, u, codigo, "data_export");
     if (v === "codigo_incorrecto") return no("Ese código no es. Revísalo.", "That code is not right. Check it.");
     if (v === "codigo_vencido") return no("El código venció. Pide uno nuevo.", "The code expired. Ask for a new one.");
-    if (v === "demasiados") return no("Demasiados intentos. Pide un código nuevo más tarde.", "Too many tries. Ask for a new code later.");
+    if (v === "demasiados") return no(TOPE_DENTRO.es, TOPE_DENTRO.en);
     if (v !== "ok") { const m = L!.mensajeConfirmar(v); return no(m.es, m.en); }
     if (negocio && !(await c.query(`select 1 from business_members where business_id = $1 and user_id = $2::uuid and kind = 'owner' and status = 'active'`, [negocio, u.id])).rowCount)
       return no("Solo el dueño exporta los datos del negocio.", "Only the owner exports the business data.");
@@ -401,7 +416,8 @@ export async function armarPendientes(max = 3): Promise<number> {
       await db().query(
         `update data_exports set status = 'listo', media_key = $2, sha256 = $3, bytes = $4::int, sections = $5::jsonb, ready_at = now(), expires_at = now() + make_interval(hours => cfg_int('export_vence_h'))
           where id = $1::uuid and status = 'armando'`,
-        [e.id, clave, sha256, bytes, JSON.stringify({ ...Object.fromEntries([...secciones].map(([k, v]) => [k, v.filas])),
+        // Ig-6 · Cuántos turnos traía el archivo no se anota: esta fila se queda y los turnos se borran a los 7 días.
+        [e.id, clave, sha256, bytes, JSON.stringify({ ...Object.fromEntries([...secciones].filter(([k]) => !/(^|\/)(turnos_de_ayuda|ayuda_puedes_volver)$/.test(k)).map(([k, v]) => [k, v.filas])),
           ...([...secciones].some(([, v]) => v.partes > 1 || v.fuera) ? { _partes: Object.fromEntries([...secciones].filter(([, v]) => v.partes > 1 || v.fuera).map(([k, v]) => [k, v])) } : {}),
           _ms: Date.now() - t0 })]);
       const { avisar } = await import("../avisos");

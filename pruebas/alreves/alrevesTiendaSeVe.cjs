@@ -19,6 +19,7 @@ const casos = [
   [P, 'vitrinaTienda(f.id, !!plan)', 'vitrinaTienda(f.id, true)', 'con el plan de verdad'],
   // (c) La página.
   [T, 'card off name={nm(x.n)}', 'card off onPlus={() => agregar(x as never, 1)} name={nm(x.n)}', 'no lleva botón'],
+  [T, 'local.arts.filter((x) => !x.serv), false]', '[], false]', 'todo lo de la vitrina sale'],
   [T, '{cambios && <div data-cambios', '{false && <div data-cambios', 'los días de cambio'],
   [T, 'disabled={agotada || falta}', 'disabled={falta}', 'la hoja de un producto agotado'],
 ];

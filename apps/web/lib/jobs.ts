@@ -5,7 +5,8 @@ import { telBonito } from "./tel-bonito";
 import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { PROHIBIDO } from "./jobs-txt";
-import { usd } from "./dinero-comun";
+import { VACANTE_EN, VACANTE_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
+import { usd, leerDinero, pideConfirmar, type CambioPrecio } from "./dinero-comun";
 import { CORTADA_SQL, ESTADO_SOL, paraNegocio, PLAZO_SQL, SOLICITANTE_SQL, SOLICITUD_DIAS, VENCIDA_SQL } from "./solicitante";
 import { noSeCopia } from "./derechos-retencion";
 export { PROHIBIDO };
@@ -67,7 +68,7 @@ export async function vacanteDetalle(negocio: string, jobId: string, userId: str
 }
 export type VacanteDet = NonNullable<Awaited<ReturnType<typeof vacanteDetalle>>>;
 
-type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi };
+type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; confirma?: CambioPrecio[] };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 
 export type AplicarIn = { job: string; name: string; phone: string; exp: number; note?: string; days: number[]; langs: string[]; reqs: boolean };
@@ -139,9 +140,10 @@ export async function guardarVacanteCliente(userId: string, jobId: string): Prom
 /* ── Panel (Lo que vendes › Jobs) ─────────────────────────────────────────────────────────────────────────────── */
 export type FilaVac = Vacante & { st: "draft" | "live" | "paused" | "filled" | "adm"; hidden: string | null; apps: number; nuevas: number; pend: number };
 export async function vacantesPanel(negocio: string) {
+  const lang = await lenguaDe();
   const [L, m] = await Promise.all([
     db().query<FilaVac>(
-      `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, j.hidden_reason as hidden,
+      `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, ${motivoNegocioSql("j.hidden_reason", "j.hidden_cause", lang === "en" ? VACANTE_EN : VACANTE_ES)} as hidden,
               (select count(*)::int from job_applications a where a.job_id = j.id) as apps,
               (select count(*)::int from job_applications a where a.job_id = j.id and a.status = 'sent') as nuevas,
               (select count(*)::int from job_applications a where a.job_id = j.id and a.status in ('sent', 'seen')) as pend
@@ -158,8 +160,9 @@ const APP_SQL = `a.id::text, a.number, ${SOLICITANTE_SQL}, a.experience as exp, 
   to_char(a.interview_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as iv, a.interview_confirmed as "ivOk", to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at`;
 export async function vacantePanel(negocio: string, id: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
+  const lang = await lenguaDe();
   const j = (await db().query<FilaVac & { tz: string }>(
-    `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, j.hidden_reason as hidden, 0 as apps, 0 as nuevas, 0 as pend, ci.timezone as tz
+    `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, ${motivoNegocioSql("j.hidden_reason", "j.hidden_cause", lang === "en" ? VACANTE_EN : VACANTE_ES)} as hidden, 0 as apps, 0 as nuevas, 0 as pend, ci.timezone as tz
        from job_postings j join cities ci on ci.id = j.city_id where j.business_id = $1 and j.id = $2::bigint and j.status <> 'removed'`, [negocio, id])).rows[0];
   if (!j) return null;
   const [apps, ivDias] = await Promise.all([
@@ -190,11 +193,14 @@ export type VacIn = {
   id?: string | null; t0: string; t1?: string; kind: string; lo: number; hi?: number | null; tips: boolean; days: number[]; start: number; end: number; openings: number;
   les: string; len: string; d0?: string; d1?: string; req: [string, string][]; ben: [string, string][]; pub: boolean;
 };
-export async function guardarVacante(negocio: string, p: VacIn, actorId: string, alGuardar?: AlGuardar<{ ok: true; id: string }>): Promise<Res<{ id: string }>> {
+export async function guardarVacante(negocio: string, p: VacIn, actorId: string, alGuardar?: AlGuardar<{ ok: true; id: string }>, confirmado?: unknown): Promise<Res<{ id: string }>> {
   const t0 = String(p.t0 ?? "").trim().slice(0, 50), t1 = String(p.t1 ?? "").trim().slice(0, 50) || t0;
   if (t0.length < 3) return no("Escribe el puesto.", "Write the position.");
   const kind = ["ft", "pt", "fds"].includes(p.kind) ? p.kind : "ft";
-  const lo = Math.round(Number(p.lo) * 100), hi = p.hi != null && Number(p.hi) > 0 ? Math.round(Number(p.hi) * 100) : null;
+  const ll = leerDinero(p.lo, { max: 1000 }), lh = p.hi == null ? null : leerDinero(p.hi, { max: 1000 });
+  if (!ll.ok) return no(ll.msg.es, ll.msg.en);
+  if (lh && !lh.ok) return no(lh.msg.es, lh.msg.en);
+  const lo = ll.v, hi = lh?.v || null;
   if (!(lo >= PAGO_MIN)) return no(`El pago por hora va desde ${usd(PAGO_MIN)} (el mínimo de Pensilvania).`, `Hourly pay starts at ${usd(PAGO_MIN)} (the Pennsylvania minimum).`);
   if (hi != null && hi < lo) return no("«Hasta» tiene que ser mayor que «desde».", "“Up to” must be above “from”.");
   const days = Array.isArray(p.days) ? [...new Set(p.days.map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))].sort() : [];
@@ -211,7 +217,7 @@ export async function guardarVacante(negocio: string, p: VacIn, actorId: string,
   return txAuditada(alGuardar, async (c) => {
     const b = (await c.query<{ city_id: string; pro: boolean }>(`select b.city_id, coalesce(s.plan, 'free') = 'pro' as pro from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
-    if (!b.pro) return no("Jobs es de Pro.", "Jobs is a Pro feature.");
+    if (!b.pro) return no("Jobs no está en tu plan.", "Jobs is not in your plan.");
     // Lo que oculta un aviso de derechos no se copia (lib/derechos-retencion.ts noSeCopia).
     const der = await noSeCopia(c, { kind: "job", id: !p.id && p.de ? String(p.de) : null });
     if (der.cosa) return no(der.cosa.es, der.cosa.en);
@@ -219,6 +225,9 @@ export async function guardarVacante(negocio: string, p: VacIn, actorId: string,
     let id: string;
     if (p.id) {
       if (!/^\d{1,18}$/.test(String(p.id))) return no("Esa vacante no existe.", "That job does not exist.");
+      const era = (await c.query<{ lo: number; hi: number | null }>(`select pay_from_cents as lo, pay_to_cents as hi from job_postings where id = $1::bigint and business_id = $2 for update`, [p.id, negocio])).rows[0];
+      const pide = pideConfirmar([{ campo: "lo", nombre: { es: "Por hora, desde", en: "Per hour, from" }, antes: era?.lo, ahora: lo }, ...(hi == null ? [] : [{ campo: "hi", nombre: { es: "Hasta", en: "Up to" }, antes: era?.hi, ahora: hi }])], confirmado);
+      if (pide) return { ok: false as const, msg: pide.mensaje, confirma: pide.confirma };
       const u = await c.query<{ id: string }>(
         `update job_postings set title = $3::jsonb, kind = $4, pay_from_cents = $5, pay_to_cents = $6, tips = $7, days = $8, start_min = $9, end_min = $10, openings = $11,
                 lang_es = $12, lang_en = $13, descr = $14::jsonb, requirements = $15::jsonb, benefits = $16::jsonb,

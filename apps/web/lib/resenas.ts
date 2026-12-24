@@ -1,4 +1,5 @@
 import "server-only";
+import { ES_UNA_SQL, gobDe, gobHecho, llevaGob, type GobComo } from "./pro-camino";
 import { tapar } from "./compa/tapar";
 import { CONTRATO_SQL, TOTAL_VIGENTE_SQL } from "./total-sql";
 import { FRANJA_MIN } from "./encargos-comun";
@@ -51,7 +52,7 @@ export type Respuestas = { taste?: -1 | 0 | 1; hot?: -1 | 0 | 1; val?: -1 | 0 | 
 export type Hechos = { promised?: string; done?: string; late?: number; win?: number; ok?: number; cob?: number; xtra?: boolean;
   // Salud: el seguro de la cita y si lo aceptaron, lo que pagó (vista); Pro: el total por escrito y si contrató. Nunca el motivo.
   // Del seguro solo si tenía y si lo aceptaron (nunca el nombre del plan en una reseña pública).
-  seg?: boolean; segOk?: boolean; pago?: Bi; tot?: number; hired?: boolean;
+  seg?: boolean; segOk?: boolean; pago?: Bi; tot?: number; hired?: boolean; una?: boolean /* de una vez: tot es el precio reservado */; sinGob?: boolean /* lleva tarifa del gobierno y tot no la incluye */; gobIn?: number /* la tarifa va dentro de tot (centavos; 0 = no dijo cuánto) */;
   // Mercado: cuántos artículos, si hubo algo por peso y si cada peso tiene su foto, y lo cobrado; Tienda: artículos y pagado.
   nArt?: number; pesado?: boolean; fotoPeso?: boolean; apartado?: string;
   // Fiesta / viaje (4z): el día de la reserva y lo pagado (precio del paquete o precio cerrado). Del servidor, no se editan.
@@ -356,7 +357,7 @@ export async function paraEscribir(negocio: string, userId: string, numero: stri
       where r.business_id = $1 and r.user_id = $2::uuid and r.status <> 'removed' limit 1`, [negocio, userId])).rows[0];
   const op = mia ? null : await opParaResena(db(), negocio, userId, numero);
   // El dato del pedido que se va a guardar (se muestra antes de publicar; no se edita).
-  const rubro: Rubro = rubroRes(b.cat);
+  const rubro: Rubro = b.cat === "NEG-TIENDA" && (op?.kind === "appointment" || mia?.src === "cita") ? null : rubroRes(b.cat); // TIE-1b · la cita de una tienda se reseña como la de Belleza
   const hechos = op?.kind === "order" ? await hechosDe(db(), op.id) : op?.kind === "market_order" || op?.kind === "hold" ? await txAcceso({ usuario: userId }, (c) => hechosCompra(c, op.id)) : (op?.kind === "appointment" || op?.kind === "party" || op?.kind === "trip" || op?.kind === "night" || op?.kind === "enrollment" || op?.kind === "visit") && rubro && rubro !== "merc" && rubro !== "tienda" ? await txAcceso({ usuario: userId }, (c) => hechosCita(c, op.id, rubro)) : mia ? mia.facts ?? {} : {};
   // La visita de Hogar/Auto: el servicio, quién fue y el carro (se muestra en «Tu visita · dato de la visita»).
   const cita = op?.kind === "appointment" && rubro ? (await db().query<{ svc: string | null; svcEn: string | null; quien: string | null; veh: string | null }>(
@@ -386,10 +387,11 @@ async function hechosDe(c: PoolClient | Pool, opId: string): Promise<Hechos> {
   const o = (await c.query<{ prom: number | null; real: number | null; late: number | null }>(
     `with o as (
        select o.*, ci.timezone as tz,
+              coalesce(o.promised_at, -- C-4a · la primera promesa: los minutos que el negocio pidió de más no la mueven
               case when o.mode = 'delivery' and exists (select 1 from operation_encargos ee where ee.operation_id = o.id) then o.scheduled_at + interval '${FRANJA_MIN} minutes' -- P-2b: el final de su franja, en su día
                    when o.mode = 'delivery' and o.details ? 'eta'
                    then (date_trunc('day', o.sent_at at time zone ci.timezone) + make_interval(mins => (o.details->'eta'->>'d2')::int)) at time zone ci.timezone
-                   else coalesce(o.scheduled_at, o.ready_at) end as prom,
+                   else coalesce(o.scheduled_at, o.ready_at) end) as prom,
               coalesce((select e.at from operation_events e where e.operation_id = o.id and e.kind = case when o.mode = 'delivery' then 'delivered' else 'ready' end order by e.at limit 1), o.done_at) as real
          from operations o join cities ci on ci.id = o.city_id where o.id = $1::bigint and o.kind = 'order')
      select extract(hour from prom at time zone tz)::int * 60 + extract(minute from prom at time zone tz)::int as prom,
@@ -450,15 +452,15 @@ async function hechosCita(c: PoolClient | Pool, opId: string, rubro: Exclude<Rub
     return z ? { dia: z.dia, tot: z.tot } : {};
   }
   if (rubro === "salud" || rubro === "pro") {
-    const o = (await c.query<{ det: Record<string, unknown>; tot: number | null; hired: boolean }>(
-      `select o.details as det, ${TOTAL_VIGENTE_SQL} as tot,
-              ${CONTRATO_SQL} as hired from operations o where o.id = $1::bigint`, [opId])).rows[0];
+    const o = (await c.query<{ det: Record<string, unknown>; tot: number | null; una: boolean; hired: boolean; gob: { gov: number; como: GobComo | null; gobIn: number } | null }>(
+      `select o.details as det, case when ${ES_UNA_SQL("o")} then o.total_cents else ${TOTAL_VIGENTE_SQL} end as tot, ${ES_UNA_SQL("o")} as una,
+              ${CONTRATO_SQL} as hired, (select jsonb_build_object('gov', t.gov_cents, 'como', t.gov_como, 'gobIn', t.gov_in_cents) from written_totals t where t.operation_id = o.id and t.status <> 'superseded' order by (t.status = 'accepted') desc, t.version desc limit 1) as gob from operations o where o.id = $1::bigint`, [opId])).rows[0];
     if (!o) return {};
     const z = o.det as { seguro?: { acepta?: boolean; kind?: string } | null; precio?: Bi };
     const tiene = !!z.seguro && z.seguro.kind !== "none"; // pasado el plazo queda solo si lo aceptaron (S-36)
     // DO-1 · Con un seguro aceptado la app no sabe cuánto pagó: «PAGASTE» sale solo con el precio sin seguro (o la marca de gratis) del consultorio.
     if (rubro === "salud") return { seg: tiene, segOk: tiene && !!z.seguro?.acepta, ...(z.precio && !(tiene && z.seguro?.acepta) && /^(\$|Gratis)/.test(z.precio.es) ? { pago: z.precio } : {}) };
-    return { ...(o.tot != null ? { tot: o.tot } : {}), hired: o.hired };
+    return { ...(o.tot != null ? { tot: o.tot } : {}), ...(o.una ? { una: true } : {}), ...gobHecho(gobDe(o.gob ?? { gov: 0, como: null, gobIn: 0 }, llevaGob(o.det))), hired: o.hired };
   }
   const o = (await c.query<{ win: number | null; ok: number | null; cob: number | null; xtra: boolean; total: number }>(
     `select (select greatest(0, round(extract(epoch from e.at - (o.scheduled_at + interval '120 minutes')) / 60))::int from operation_events e where e.operation_id = o.id and e.kind = 'arrived' order by e.at limit 1) as win,
@@ -581,7 +583,7 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
     // Ni escribir ni editar la reseña de tu propio negocio (dueño o equipo activo); la base lo respalda al insertar (0242).
     if (await esDelNegocio(c, b.id, userId)) return no("No puedes reseñar tu propio negocio.", "You can't review your own business.");
-    const rubro: Rubro = rubroRes(b.cat);
+    const rubro: Rubro = rubroRes(b.cat), deCita = (s: Src): Rubro => (b.cat === "NEG-TIENDA" && s === "cita" ? null : rubro); // TIE-1b · la cita de una tienda responde lo de una cita, no lo de una compra
     // 4ef · Niños: la reseña no lleva fotos (nunca la cara de un niño) ni el nombre de pila de tu niño.
     if (rubro === "ninos" && fotos.length) return no("Las reseñas de lugares de niños no llevan fotos.", "Reviews of kids places do not include photos.");
     // 4if · Iglesias: la reseña no lleva fotos (nunca la cara de una persona en un lugar de culto, en una despensa o en un funeral).
@@ -603,7 +605,7 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
     if (ya) {
       if (!ya.puede) return no("Ya pasaron las 48 horas para editarla.", "The 48 hours to edit it have passed.");
       if (ya.status === "hidden") return no("To'Latino ocultó esta reseña; no se puede editar.", "To'Latino hid this review; it cannot be edited.");
-      const answers = limpiarRespuestas(p.answers, ya.src === "dl" || ya.src === "pk", rubro, ya.src === "cita");
+      const answers = limpiarRespuestas(p.answers, ya.src === "dl" || ya.src === "pk", deCita(ya.src), ya.src === "cita");
       await c.query(`update reviews set stars = $2, body = $3, answers = $4, rec = $5, lang = $6, edited_at = now() where id = $1::bigint`, [ya.id, stars, body, answers, rec, lang]);
       id = ya.id;
     } else {
@@ -611,7 +613,7 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
       if (!p.visitante && p.numero && !op) return no("Ese pedido no se puede reseñar (no es tuyo, no terminó o ya tiene reseña).", "That order cannot be reviewed (not yours, not finished or already reviewed).");
       const src: Src = op?.src ?? "vis", ord = src === "dl" || src === "pk";
       const facts = op && op.kind === "order" ? await hechosDe(c, op.id) : op && (op.kind === "market_order" || op.kind === "hold") ? await hechosCompra(c, op.id) : op && (op.kind === "appointment" || op.kind === "party" || op.kind === "trip" || op.kind === "night" || op.kind === "enrollment" || op.kind === "visit") && rubro && rubro !== "merc" && rubro !== "tienda" ? await hechosCita(c, op.id, rubro) : {};
-      const answers = limpiarRespuestas(p.answers, ord, rubro, src === "cita");
+      const answers = limpiarRespuestas(p.answers, ord, deCita(src), src === "cita");
       const r = await c.query<{ id: string }>(
         `insert into reviews (business_id, city_id, user_id, operation_id, src, stars, body, lang, answers, facts, rec)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict do nothing returning id::text`,
@@ -641,7 +643,7 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
     if ((await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`resena:${rid}`]).catch(() => ({ rowCount: 0 }))).rowCount) {
       const n = (await db().query<{ n: string }>(`select name as n from businesses where id = $1`, [p.negocio]).catch(() => ({ rows: [] }))).rows[0]?.n ?? "";
       const dueños = (await db().query<{ id: string }>(`select user_id::text as id from business_members where business_id = $1 and status = 'active' and kind = 'owner'`, [p.negocio]).catch(() => ({ rows: [] as { id: string }[] }))).rows;
-      for (const d of dueños) await (await import("./avisos")).avisar(d.id, "biz_resena", { negocio: n, estrellas: stars }, { href: `/panel/${p.negocio}/resenas`, ref: ["review", rid], actor: userId });
+      for (const d of dueños) await (await import("./avisos")).avisar(d.id, "biz_resena", { negocio: n, estrellas: stars }, { href: `/panel/${p.negocio}/pagina/resenas?det=rev:${rid}`, ref: ["review", rid], actor: userId });
     }
   }
   return res;
@@ -777,6 +779,8 @@ export async function editarRespuesta(negocio: string, id: string, texto: string
   if (t.length < 5) return no("Escribe al menos 5 letras.", "Write at least 5 characters.");
   if (t.length > 300) return no("Máximo 300 letras.", "300 characters max.");
   if (!/^\d{1,18}$/.test(id)) return no("Esa reseña no existe.", "That review does not exist.");
+  const vj = await (await import("./vivienda-textos")).frenoVivienda(negocio, { es: [t], donde: "Respuesta a una reseña", actor: actorId }); // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return { ok: false, msg: vj };
   const det = await detectarIdioma(t);
   return txAuditada(alGuardar, async (c) => {
     const r = (await c.query<{ reply: string; offer: boolean; edits: number; ok: boolean }>(
@@ -797,14 +801,29 @@ export async function responderResena(negocio: string, id: string, texto: string
   if (t.length > 300) return no("Máximo 300 letras.", "300 characters max.");
   if (!/^\d{1,18}$/.test(id)) return no("Esa reseña no existe.", "That review does not exist.");
   const pro = (await db().query<{ pro: boolean }>(`select coalesce(plan, 'free') = 'pro' as pro from business_stats_cache where business_id = $1`, [negocio])).rows[0]?.pro;
-  if (!pro) return no("Responder reseñas es de Pro.", "Replying to reviews is a Pro feature.");
+  if (!pro) return no("Responder reseñas no está en tu plan.", "Replying to reviews is not in your plan.");
+  const vj = await (await import("./vivienda-textos")).frenoVivienda(negocio, { es: [t], donde: "Respuesta a una reseña", actor: actorId }); // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return { ok: false, msg: vj };
   const det = await detectarIdioma(t); // 5h: si no se sabe, el idioma de la app de quien responde
-  return txAuditada(alGuardar, async (c): Promise<Res> => {
+  const hecho = await txAuditada(alGuardar, async (c): Promise<Res> => {
     const r = await c.query<{ id: string }>(
       `update reviews set reply = $3, reply_at = now(), reply_by = $4, reply_offer = $6, reply_lang = coalesce($5, (select case when u.lang = 'en' then 'en' else 'es' end from users u where u.id = $4), 'es')
         where business_id = $1 and id = $2::bigint and status = 'visible' and reply is null returning id::text`, [negocio, id, t, actorId, det, !!oferta]);
     return r.rows[0] ? { ok: true, id } : no("Esta reseña ya tiene respuesta o ya no está.", "This review already has a reply or is gone.");
   });
+  if (hecho.ok) await avisarRespuesta(id);
+  return hecho;
+}
+/* COM-22 · El negocio respondió: un aviso a quien escribió la reseña, uno por respuesta (editarla no avisa otra vez). En Doctores, y si la reseña salió de algo delicado,
+   el neutro: sin negocio y sin decir que es una reseña. Nunca rompe la respuesta. */
+async function avisarRespuesta(id: string): Promise<void> {
+  try {
+    const x = (await db().query<{ u: string; b: string; negocio: string; neutro: boolean }>(
+      `select r.user_id::text as u, r.business_id as b, b.name as negocio,
+              b.category_id = 'NEG-SALUD' or coalesce(o.details->>'rubro' = 'salud', false) or coalesce(o.details->>'neutro' = 'true', false) or (r.operation_id is not null and o.id is null) as neutro
+         from reviews r join businesses b on b.id = r.business_id left join operations o on o.id = r.operation_id where r.id = $1::bigint and persona_recibe(r.user_id)`, [id])).rows[0];
+    if (x) await (await import("./avisos")).avisar(x.u, x.neutro ? "sal_resena_resp" : "resena_resp", x.neutro ? {} : { negocio: x.negocio }, { href: `/n/${x.b}/resena/tuya`, ref: ["review", id], unaVez: `resena_resp:${id}` });
+  } catch (e) { console.error(`[resenas] el aviso de la respuesta a ${id} no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
 }
 
 /* «Pedir revisión a To'Latino»: la reseña sigue visible; entra a la cola Reportes de contenido (48 h). */

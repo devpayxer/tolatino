@@ -1,5 +1,6 @@
 import "server-only";
 import { CONTRATO_SQL } from "./total-sql";
+import { ES_UNA_CIFRA_SQL } from "./pro-camino";
 import { cfgSql, valor } from "./config";
 import { COLAS, slaCase, type Cola } from "./colas";
 import { dbAnalisis } from "./db-analisis";
@@ -106,7 +107,7 @@ export async function saludPro(s: Alcance, dias: number) {
               count(*) filter (where ${CONTRATO_SQL})::int as contrato,
               count(*) filter (where exists (select 1 from written_totals t where t.operation_id = o.id))::int as total,
               round(avg(${RESPUESTA_MIN}) filter (where o.answered_at is not null))::int as resp
-         from operations_cifras o where o.kind = 'appointment' and o.rubro = 'pro' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
+         from operations_cifras o where o.kind = 'appointment' and o.rubro = 'pro' and not ${ES_UNA_CIFRA_SQL("o")} /* una cita de una vez no contrata nada */ and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
     dbAnalisis().query<{ cobro: number; base: number }>(
       `select count(*) filter (where (r.answers->>'cobro')::int = 1)::int as cobro, count(*) filter (where r.answers ? 'cobro')::int as base
          from reviews r join businesses b on b.id = r.business_id where b.category_id = 'NEG-PRO' and r.status = 'visible' and r.created_at > now() - make_interval(days => $2) and ${scope("b.city_id")}`, [s.cities, dias]),
@@ -123,7 +124,7 @@ export async function saludPro(s: Alcance, dias: number) {
 export async function mercadosTiendas(s: Alcance, dias: number) {
   const [merc, tienda, rev, ayuda] = await Promise.all([
     conCobros(s, (q) => q.query<{ n: number; hechos: number; pesados: number; confoto: number; est: number; cob: number; sustOk: number; sustN: number; noacep: number; resp: number | null }>(
-      `select count(*) filter (where not (o.details ? 'mayoreo'))::int as n, count(*) filter (where o.status = 'done' and not (o.details ? 'mayoreo'))::int as hechos,
+      `select count(*) filter (where not o.mayoreo)::int as n, count(*) filter (where o.status = 'done' and not o.mayoreo)::int as hechos,
               count(*) filter (where exists (select 1 from operation_lines l where l.operation_id = o.id and l.weight_final is not null))::int as pesados,
               count(*) filter (where exists (select 1 from operation_lines l where l.operation_id = o.id and l.weight_final is not null)
                                  and not exists (select 1 from operation_lines l where l.operation_id = o.id and l.weight_final is not null and l.weigh_photo_id is null))::int as confoto,
@@ -131,8 +132,8 @@ export async function mercadosTiendas(s: Alcance, dias: number) {
               coalesce((select sum(x.monto_cents) from analitica_cobros($1, $2) x where x.tipo_op = 'market_order' and x.estado in ('captured', 'partially_refunded', 'refunded') and x.en_envio and ${scope("x.ciudad_op")}), 0)::int as cob,
               (select count(*) filter (where cp.status = 'accepted')::int from change_proposals cp join operations o3 on o3.id = cp.operation_id where o3.kind = 'market_order' and o3.sent_at > now() - make_interval(days => $2) and ${scope("o3.city_id")}) as "sustOk",
               (select count(*)::int from change_proposals cp join operations o3 on o3.id = cp.operation_id where o3.kind = 'market_order' and cp.status in ('accepted', 'declined', 'expired') and o3.sent_at > now() - make_interval(days => $2) and ${scope("o3.city_id")}) as "sustN",
-              count(*) filter (where o.status in ('declined', 'expired') and not (o.details ? 'mayoreo'))::int as noacep,
-              round(avg(extract(epoch from o.answered_at - o.sent_at) / 60) filter (where o.answered_at is not null and not (o.details ? 'mayoreo')))::int as resp
+              count(*) filter (where o.status in ('declined', 'expired') and not o.mayoreo)::int as noacep,
+              round(avg(extract(epoch from o.answered_at - o.sent_at) / 60) filter (where o.answered_at is not null and not o.mayoreo))::int as resp
          from operations_cifras o where o.kind = 'market_order' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias])),
     dbAnalisis().query<{ n: number; recogidos: number; vencidos: number; talla: number; envios: number; planes: number; pagados: number; cancelados: number; linea: number; lineac: number; caja: number; cajac: number }>(
       `select count(*)::int as n, count(*) filter (where o.status = 'done')::int as recogidos, count(*) filter (where o.status = 'expired')::int as vencidos,
@@ -554,9 +555,10 @@ export async function dinero(s: Alcance, dias: number) {
   // con su acceso declarado. No lee lo personalizado (operation_line_encargo).
   const enc = (await txAcceso(quienAnalisis(s), (c) => c.query<{ n: number; aceptados: number; entregados: number; nodados: number; bruto: number; anticipacion: number }>(
     `select count(*)::int as n, count(*) filter (where o.status in ('confirmed', 'done'))::int as aceptados, count(*) filter (where o.status = 'done')::int as entregados,
-            count(*) filter (where o.status in ('cancelled', 'declined', 'expired'))::int as nodados, coalesce(sum(o.total_cents) filter (where o.status in ('confirmed', 'done')), 0)::float8 as bruto,
+            count(*) filter (where o.status in ('cancelled', 'declined', 'expired'))::int as nodados, (coalesce(sum(o.total_cents) filter (where o.status in ('confirmed', 'done')), 0) + coalesce(sum(k.queda) filter (where o.status = 'cancelled' and o.cancel_reason = 'no_recogido'), 0))::float8 as bruto,
             coalesce(round(avg(e.fecha - (o.sent_at at time zone c.timezone)::date)), 0)::int as anticipacion
        from operation_encargos e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
+       left join lateral (select sum(p.amount_cents - p.refunded_cents) as queda from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded')) k on o.cancel_reason = 'no_recogido' -- lo que nadie recogió se cobró: solo vuelve el alcohol
       where o.kind in ('order', 'hold') and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]))).rows[0]!;
   return { encargos: enc, tipos: tipos.rows, antes: antes.rows[0]!, semanas: semanas.rows, pro: pro.rows[0]!, foto: foto.rows[0]!, estados: estados.rows, concil: concil ? concil.rows[0]! : null };
 }

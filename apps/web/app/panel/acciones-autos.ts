@@ -5,23 +5,24 @@
    una línea en la auditoría y la tarjeta y los filtros de Buscar recalculados en la misma transacción. Nada se cobra: la prueba es gratis. */
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
-import { cambiarEstadoCarro, cotizarCarro, guardarCarro, guardarHerramientaAutos, recalcularFiltrosAutos, type AutosIn, type CarroIn } from "@/lib/autos";
+import { cambiarEstadoCarro, cotizarCarro, guardarCarro, guardarHerramientaAutos, recalcularFiltrosAutos, type AutosIn, type CarroIn, type SinPago } from "@/lib/autos";
 import type { Bhph, Pago, Puerta } from "@/lib/autos-comun";
 import { accesoPanel } from "@/lib/panel";
 import { avisarRetiradas } from "@/lib/visitas-inm";
 import type { Res } from "./acciones";
+import { type CambioPrecio } from "@/lib/dinero-comun";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const auditoria = `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, $2, 'business', $3, $4, $5::jsonb)`;
 
-export async function autosGuardar(negocio: string, itemId: string, p: CarroIn): Promise<Res & { id?: string; puerta?: Puerta }> {
+export async function autosGuardar(negocio: string, itemId: string, p: CarroIn, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string; puerta?: Puerta }> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "cat") : null;
   if (!a || typeof itemId !== "string") return SIN_ACCESO;
   return tx(async (c) => {
-    const r = await guardarCarro(c, a.negocio.id, itemId, p, a.yo.id);
-    if (!r.ok) return no(r.es, r.en);
+    const r = await guardarCarro(c, a.negocio.id, itemId, p, a.yo.id, confirmado);
+    if (!r.ok) return { ok: false, mensaje: { es: r.es, en: r.en }, confirma: r.confirma };
     await c.query(auditoria, [a.yo.id, itemId === "new" ? "autos.carro.crear" : "autos.carro.editar", a.negocio.id, a.negocio.city_id,
       JSON.stringify({ item: r.id, vin: String(p?.vin ?? "").slice(0, 17), precio: r.puerta?.price, en_la_puerta: r.puerta?.otd })]);
     await recalcularFiltrosAutos(c, a.negocio.id);
@@ -63,10 +64,10 @@ export async function autosHerramienta(negocio: string, p: AutosIn): Promise<Res
 
 /* El total en la puerta de un precio, mientras el dueño lo escribe: lo calcula el servidor (impuesto de la ciudad, placas, cargo ≤ tope)
    y el editor solo lo muestra. Solo lee: no guarda nada. */
-export async function autosTotal(negocio: string, priceCents: number): Promise<{ ok: true; puerta: Puerta; est: Pago | null; bhph: Bhph | null } | { ok: false }> {
+export async function autosTotal(negocio: string, priceCents: number, o: { placas: number | null; body: string; calle: boolean; plan?: unknown; anio?: number | null }): Promise<{ ok: true; puerta: Puerta; est: Pago | null; bhph: Bhph | null; no?: SinPago } | { ok: false }> {
   if (!(await mismoOrigen())) return { ok: false };
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "cat") : null;
   if (!a) return { ok: false };
-  const r = await cotizarCarro(a.negocio.id, Number(priceCents));
+  const r = await cotizarCarro(a.negocio.id, Number(priceCents), { placas: o?.placas ?? null, body: String(o?.body ?? ""), calle: o?.calle === true, plan: o?.plan, anio: Number.isInteger(o?.anio) ? o.anio : null });
   return r ? { ok: true, ...r } : { ok: false };
 }

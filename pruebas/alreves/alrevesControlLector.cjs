@@ -4,7 +4,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'controlEnTodoLector', L = 'apps/web/lib/', DM = 'packages/db/migrations/';
 const VP = L + 'visible-publico.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AM = 'apps/web/app/panel/acciones-menu.ts', AP = 'apps/web/app/admin/acciones-permisos.ts', AS = 'apps/web/app/admin/acciones-catalogo-sub.ts';
-const M4 = DM + '0534_nadie_se_quita_el_control.sql', M8 = DM + '0592_planes_con_su_frecuencia.sql', M0 = DM + '0570_control_de_subcategoria.sql', M9 = DM + '0807_licencia_vigente.sql', M39 = DM + '1239_licencia_una_sola_verdad.sql', M60 = DM + '1260_permiso_vigente_una_sola.sql', NUEVA = DM + '9999_alreves_control.sql';
+const M4 = DM + '0534_nadie_se_quita_el_control.sql', M8 = DM + '0859_cocinas_de_casa.sql' /* perfil_fuerza, desde el 24 dic */, M30 = DM + '1330_articulo_permitido_una_sola.sql', M0 = DM + '0570_control_de_subcategoria.sql', M9 = DM + '0807_licencia_vigente.sql', M39 = DM + '1239_licencia_una_sola_verdad.sql', M60 = DM + '1260_permiso_vigente_una_sola.sql', NUEVA = DM + '9999_alreves_control.sql';
 const C = ' and ${CONTROL_OK("i")}', SIN = 'sin el control', LIC = 'permiso_vigente ya no exige';
 // [archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
 const casos = [
@@ -33,7 +33,7 @@ const casos = [
   [M9, 'estado_negocio(b.id) is distinct from p_state', 'c.state is distinct from p_state', 'el estado de la ciudad en vez del del negocio', 'articulo_en_estado ya no exige'],
   [M60, "(p_class <> 'licor' or k.alcohol)", 'true', 'el licor con una licencia que no es de licor', LIC],
   [M9, 'where b.id = p_business\n    $$ $f$', 'limit 1\n    $$ $f$', 'el estado de otro negocio', 'estado_negocio ya no sale'],
-  [M9, "(b.category_id = 'NEG-PRO'\n                                                     or not exists", "(not exists", 'lo escrito a mano en Profesionales', 'lo escrito a mano sin subcategoría'],
+  [M30, "(b.category_id = 'NEG-PRO'\n                                                     or not exists", "(not exists", 'lo escrito a mano en Profesionales', 'lo escrito a mano sin subcategoría'],
   [M9, "and (b.category_id = 'NEG-PRO' or b.subcategory_ids <@ s)); end $$;\n\ncreate or replace function articulo", "and b.subcategory_ids <@ s); end $$;\n\ncreate or replace function articulo", 'la de un negocio no dice lo que la lista', 'negocio_en_permiso ya no dice lo mismo'],
   [M60, "and ((r.scope = 'US' and not k.local_issuer) or coalesce(l.state, lc.state) = s.state)", '', 'la licencia de otro estado', LIC],
   [M60, "(r.scope = 'US' and not k.local_issuer)", "r.scope = 'US'", 'la de una autoridad local vale en todo el país', LIC],
@@ -51,7 +51,7 @@ const casos = [
   [NUEVA, null, 'begin;\ndrop trigger subcategory_merges_control on subcategory_merges;\ncommit;\n', 'quitar el candado de las fusiones', 'falta el disparador subcategory_merges_control'],
   [L + 'hoy.ts', ' and post_en_hoy(q) and ${NOVEDAD_CONTROL_OK("q")}', ' and post_en_hoy(q)', 'el aviso de Hoy nombra lo que no sale', 'saldría la oferta'],
   [L + 'novedades.ts', ' and ${NOVEDAD_CONTROL_OK("p")}) as lista', ') as lista', 'el aviso a seguidores nombra lo que no sale', 'el aviso a los seguidores nombra'],
-  [M9, "when 'abogado' then t.status = 'off' else", "when 'abogado' then false else", 'lo de abogado apagado sale', 'articulo_permitido ya no decide'],
+  [M30, "when 'abogado' then t.status = 'off' else", "when 'abogado' then false else", 'lo de abogado apagado sale', 'articulo_permitido ya no decide'],
   [NUEVA, null, 'begin;\ndrop trigger items_origen_fijo on items;\ncommit;\n', 'quitar el candado de la plantilla', 'falta el disparador items_origen_fijo'],
   [NUEVA, null, "begin;\nalter function platos_x() set tolatino.catalogo_mueve = 'on';\ncommit;\n", 'otra función que mueve de subcategoría', 'solo Fusionar y Separar'],
   [AO, 'if ((antes?.sub && sub !== antes.sub) || (antes?.tpl && tpl !== antes.tpl)) return no(', 'if (antes?.sub && sub !== antes.sub) return no(', 'el dueño quita el sugerido', 'oficioGuardar deja quitar'],
@@ -65,8 +65,13 @@ const casos = [
   [M0, "case when tg_op = 'UPDATE' then old.control_at end", "case when false then old.control_at end", 'la fecha se mueve al cambiar el control', 'apagar y encender no exime'],
   [M0, "case when tg_op = 'UPDATE' then old.control_at end", "case when tg_op = 'UPDATE' and new.control = 'permiso' then old.control_at end", 'pasar a abogado empieza de nuevo', 'apagar y encender no exime'],
   [L + 'permisos-negocio.ts', 'from subcategorias_piden_permiso p join businesses b', 'from subcategory_controls p join businesses b', 'el panel decide con el control en crudo', 'lee el control de una subcategoría en crudo'],
+  // 24 dic · Quien declara que cocina en su casa (0859).
+  [VP, "\n  `(((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[])) and case when ${i}.subcategory_id is not null then ${i}.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or ${i}.business_id <> all ((select negocios_en_permiso())::text[]) end and ${i}.business_id <> all ((select cocinas_de_casa())::text[])", "\n  `(((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[])) and case when ${i}.subcategory_id is not null then ${i}.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or ${i}.business_id <> all ((select negocios_en_permiso())::text[]) end", 'lo que declara no cuenta en ningún lector', 'leídas una vez por consulta'],
+  [M30, "where b.id = p_business and b.category_id = 'NEG-FOOD' and b.works_from_home", "where false", 'la regla no mira lo que declara', 'vende sin el permiso de comida casera'],
+  [M8, "and b.works_from_home)", "and false)", 'la lista de cocinas vacía', 'vende sin el permiso de comida casera'],
+  [M30, "and now() < k.plazo)", ")", 'lo de antes sigue para siempre', 'vende sin el permiso de comida casera'],
   // C-0a (0570) · La subcategoría que revisa un abogado.
-  [M9, "(p.control = 'abogado' or not permiso_vigente(", "(p.control = 'permiso' and not permiso_vigente(", 'lo de abogado sale igual', 'articulo_permitido ya no decide'],
+  [M30, "(p.control = 'abogado' or not permiso_vigente(", "(p.control = 'permiso' and not permiso_vigente(", 'lo de abogado sale igual', 'articulo_permitido ya no decide'],
   [M0, "or (tg_op = 'UPDATE' and (new.control, new.license_need, new.control_at, new.control_grace_until) is distinct from", "or (tg_op = 'UPDATE' and (new.control, new.license_need, new.control_at) is distinct from", 'el control se vuelve a escribir en su sitio de antes', 'habría dos sitios'],
   [L + 'alreves-perfil.ts', null, 'import { db } from "./db";\nexport const x = () => db().query(`select p.control from subcategory_profiles p where p.subcategory_id = $1`, []);\n', 'un lector del control en su sitio de antes', 'desde la 0570 vive en subcategory_controls'],
   [L + 'alreves-quita.ts', null, 'import { db } from "./db";\nexport const x = () => db().query(`delete from subcategory_controls where subcategory_id = $1`, []);\n', 'otro archivo quita el control', 'solo subControl'],
@@ -91,6 +96,13 @@ const casos = [
   [AP, ' || !s.puede("cat", "encender")) return no(', ') return no(', 'cambia una regla quien solo edita', 'se cambian con cat:encender'],
   [AP, '  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));\n', '', 'una regla sin motivo', 'se cambian con cat:encender'],
   [AP, 'if (!k || k.alcohol) return', 'if (!k) return', 'una regla con una licencia de licor', 'una regla nueva es de una licencia que existe'],
+  [AP, "and control = 'permiso' and license_need = $2 and status = $3", "and license_need = $2 and status = $3", 'encender juntos toma lo que no es de permiso', 'solo los de ese permiso'],
+  [AP, "and control = 'permiso' and license_need = $2 and status = $3", "and (control = 'permiso' or license_need = $2) and status = $3", 'encender juntos toma otros permisos', 'solo los de ese permiso'],
+  [AP, 'if (encender && k.on !== true) return', 'if (false) return', 'encender juntos con la categoría apagada', 'con su categoría encendida'],
+  [AP, "status = 'on' limit 1 for share`, [clase])).rowCount) return", "limit 1 for share`, [clase])).rowCount) return", 'encender juntos con la regla apagada', 'con una regla viva'],
+  [AP, 'if (T.length !== vistos) return', 'if (T.length < vistos) return', 'encender juntos más de los que se vieron', 'los que la pantalla enseñaba'],
+  [AP, 'return !x.edad && !!p && (', 'return !!p && (', 'encender juntos se salta la edad', 'sin saltarse edad ni forma de cobrar'],
+  [AP, '[van, encender ? "on" : "off", s.id]', '[T.map((x) => x.id), encender ? "on" : "off", s.id]', 'encender juntos escribe también los que no pasaron', 'escribe solo los que pasaron'],
   [L + 'alreves-regla.ts', null, 'import { db } from "./db";\nexport const x = () => db().query(`update license_rules set status = \'on\'`);\n', 'otro archivo escribe las reglas', 'solo app/admin/acciones-permisos.ts'],
   [AS, '(control === "abogado" && x.control !== "abogado") || !regla ? "off" : x.status', '!regla ? "off" : x.status', 'pasar a abogado sin apagar', 'se queda encendido'],
 ];

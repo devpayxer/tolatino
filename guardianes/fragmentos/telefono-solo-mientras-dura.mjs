@@ -26,6 +26,7 @@ const OTROS = new Set([
   "apps/web/lib/ciudades/aviso.ts",
   "apps/web/lib/crecimiento/promotores.ts",
   "apps/web/lib/cuenta.ts",
+  "apps/web/lib/codigos.ts", // Seguridad · S-94 · a quién se le emite y se le comprueba su propio código: ningún negocio lo lee
   "apps/web/lib/drive-despacho.ts",
   "apps/web/lib/equipo/dos-pasos.ts",
   "apps/web/lib/panel.ts",
@@ -40,7 +41,10 @@ const OTROS = new Set([
   "apps/web/lib/llamada.ts",
   "apps/web/lib/evento-privado.ts",
   "apps/web/lib/datos/purgar.ts",
+  "apps/web/lib/retencion-legal.ts", // S-47 · la copia cifrada de lo retenido por ley: no la ve ningún negocio
   "apps/web/lib/negocio-cambios.ts",
+  "apps/web/lib/traspaso.ts", // CTA-2 · el teléfono propio y el de quien va a recibir el negocio: en la base queda su huella; al dueño, solo los 4 últimos
+  "apps/web/lib/datos/fusionar.ts", // CTA-2 · cierra las ofertas de traspaso hechas al teléfono de la cuenta que se une: solo compara su huella
   "apps/web/app/admin/acciones.ts",
   "apps/web/app/admin/acciones-colas.ts",
   "apps/web/app/(app)/publica/acciones.ts",
@@ -75,12 +79,15 @@ export function telefonoSoloMientrasDura({ falla, sinComent, archivos }) {
   pide(`${L}jobs.ts`, jo, "where a.number = $1 and a.user_id = $2", "la solicitud propia es solo de quien aplicó");
   pide(`${L}jobs.ts`, jo, "`status = 'filled', filled_at = now()`", "cubrir la vacante apunta desde cuándo");
   pide(`${L}jobs.ts`, jo, 'if (paso !== "not_selected" && a.vac !== "live" && a.vac !== "paused" && !(a.vac === "filled" && (a.status === "contact" || a.status === "interview")))', "con la vacante cerrada no se retoma a quien no se había contestado");
+  const VS = `${L}visitas-inm.ts`, vs = sinComent(VS); // AUT-48 · la llamada de Precalificación y oferta: la regla y, encima, solo confirmada
+  pide(VS, vs, 'select case when ${VE_TELEFONO("o")} then u.phone end as tel from operations o join users u on u.id = o.user_id where o.id = $1::bigint and o.business_id = $2 and o.kind = \'visit\' and o.status = \'confirmed\'', "la llamada confirmada da el teléfono sin la regla");
+  if (solo(vs, /\bu\.phone\b/g) !== 1) falla(G, VS, 0, "la visita lee el teléfono del cliente más de una vez");
   const FD = `${L}fiestas-dia.ts`, fd = sinComent(FD);
   if (solo(fd, /\bselect [^`]*\bphone\b/g) !== 1 || !/if \(!puedeEl\(x\)\.llamar\) return CAMBIO;\s+const tel = \(await c\.query<\{ t: string \| null \}>\(`select phone as t/.test(fd)) falla(G, FD, 0, "el teléfono del cliente de una fiesta se da una sola vez, después de mirar si todavía se le puede llamar");
   // Dos de la lista también sirven al negocio: sus lecturas de hoy (el dueño a su equipo; la mesa a quien la aparta) y ninguna más.
   for (const f of [`${L}panel.ts`, `${L}reservas.ts`]) if (solo(sinComent(f), /\bu\.phone\b/g) !== 1) falla(G, f, 0, "otra lectura del teléfono de una cuenta en un archivo que sirve al negocio");
   for (const f of archivos.filter((x) => /^apps\/web\/(?:lib|app)\/.*\.tsx?$/.test(x))) {
-    if (OTROS.has(f) || [R, `${L}citas-panel.ts`, `${L}pedidos.ts`, `${L}jobs.ts`, SO].includes(f)) continue;
+    if (OTROS.has(f) || [R, `${L}citas-panel.ts`, `${L}pedidos.ts`, `${L}jobs.ts`, SO, VS].includes(f)) continue;
     const t = sinComent(f);
     if (/`[^`]*(?<![.\w])phone\b[^`]*\bfrom (?:users|job_applications) (?:where|order)\b[^`]*`/.test(t)) falla(G, f, 0, "lee el teléfono de una persona (consulta sin alias)");
     // `alias`.phone dentro de una consulta que junta users o job_applications con ese alias (sin contar el «where» de quien busca su cuenta).
