@@ -121,7 +121,9 @@ const TAG = `[s46e ${Date.now().toString(36)}]`;
     ok(sql(`select status from events where id = ${C.id}`) === 'live' && pago(OC) === 'captured|1500|0' && sql(`select pay_frozen_at is null from event_organizers where business_id = '${NEG}'`) === 't', 'nada se cancela, nada se devuelve y los pagos siguen');
     sql(`begin; set local session_replication_role = replica; update config_keys set min = 0 where key = 'evt_recordatorio_hora'; insert into platform_config (key, value, updated_by) values ('evt_recordatorio_hora', '0', '${ADMID}') on conflict (key) do update set value = excluded.value; select pg_notify('tl_config', 'evt_recordatorio_hora'); commit;`);
     barrido();
-    ok(await espera(() => sql(`select count(*) from notifications where user_id = '${U[1]}' and tpl = 'rsvp_recordatorio' and ref_id = '${G.id}'`) === '1'), 'quien iba gratis recibe su recordatorio igual');
+    const recordado = await espera(() => sql(`select count(*) from notifications where user_id = '${U[1]}' and tpl = 'rsvp_recordatorio' and ref_id = '${G.id}'`) === '1');
+    sql(`begin; set local session_replication_role = replica; update config_keys set min = 6 where key = 'evt_recordatorio_hora'; commit;`); // la hora mínima vuelve a la suya antes de mirar
+    ok(recordado, 'quien iba gratis recibe su recordatorio igual');
     await abrir(pa, C.id, 'Es por seguridad'); ok(await contiene(pa, 'Se cancela y se devuelve $15.00 a 1 persona.'), 'un evento ya oculto puede pasar a seguridad, con la misma cuenta antes de confirmar');
     await clic(btn(pa, 'Evento falso o engañoso')); await clic(pa.getByRole('button', { name: 'Pasar a seguridad', exact: true }));
     ok(await espera(() => pago(OC) === 'refunded|1500|1500') && sql(`select status || '|' || hidden_cause from events where id = ${C.id}`) === 'cancelled|seguridad', 'al pasar a seguridad se cancela y se devuelve');
@@ -142,7 +144,7 @@ const TAG = `[s46e ${Date.now().toString(36)}]`;
     ok(!err.length, `sin errores en la página${err.length ? ': ' + err[0] : ''}`);
     console.log(`\n✓ s46-evento: ${n}/${n}`);
   } catch (e) { console.error('✗ s46-evento:', e.message); process.exitCode = 1; } finally {
-    await br.close(); limpiar(); sql(`delete from platform_config where key = 'evt_recordatorio_hora'`); sql(`begin; set local session_replication_role = replica; update config_keys set min = 6 where key = 'evt_recordatorio_hora'; commit;`);
+    await br.close(); limpiar(); sql(`delete from platform_config where key = 'evt_recordatorio_hora'`);
     if (CLEARED !== 't') sql(`update event_organizers set payout_cleared_at = null where business_id = '${NEG}'`);
     U.forEach((u, i) => sql(PREFS[i] ? `update users set notif_prefs = '${PREFS[i]}'::jsonb where id = '${u}'` : `update users set notif_prefs = null where id = '${u}'`));
   }
