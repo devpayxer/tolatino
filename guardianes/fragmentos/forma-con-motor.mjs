@@ -77,7 +77,7 @@ const LEGITIMAS = [
     "apps/web/app/(app)/n/[id]/visita/page.tsx": ["arr:grua emer plan"], "apps/web/lib/visitas.ts": ["arr:grua emer plan"], "apps/web/lib/total-servicio.ts": ["arr:desde cotiza pres"],
     "apps/web/app/panel/Oficios.tsx": ["arr:fijo desde goma x4", "arr:desde hora area emer plan", "arr:fijo insp goma grua", "arr:fijo diag lav goma insp", "arr:visita fijo hora area pres"],
     "apps/web/app/panel/acciones-oficios.ts": ["arr:fijo insp goma grua", "arr:desde cotiza pres", "arr:fijo diag lav goma insp", "arr:visita fijo hora area pres"],
-    "apps/web/lib/estimados.ts": ["#EST_K x2"], "apps/web/lib/solicitudes-comun.ts": ["#SOL x2"], "apps/web/lib/oficios-texto.ts": ["#SIN_DESDE", "arr:fijo desde goma"],
+    "apps/web/lib/estimados.ts": ["#EST_K x2"], "apps/web/lib/solicitudes-comun.ts": ["#SOL x2"], "apps/web/lib/oficios-texto.ts": ["#SIN_DESDE", "#CON_ESTIMADO x2", "arr:fijo desde goma"],
     "apps/web/lib/oficios.ts": ["arr:fijo desde goma", "arr:fijo desde", "arr:fijo area"], "apps/web/lib/solicitudes.ts": ["sql:diag visita x2"] }],
   ["qué formas se guardan como «desde» o pueden ir sin precio al crear la fila: un subconjunto", {
     "apps/web/lib/onb/alta-catalogo.ts": ["sql:desde cotiza x1"], "apps/web/app/panel/Servicios.tsx": ["arr:free cotiza walk"] }],

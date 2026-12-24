@@ -1,5 +1,5 @@
 import "server-only";
-import { CITA_DESDE, CITA_HASTA } from "./cita-precio";
+import { CITA_APROBADO, CITA_DESDE, CITA_HASTA } from "./cita-precio";
 import { OPERACION_DELICADA } from "./operacion-delicada";
 import { TOTAL_VIGENTE_SQL } from "./total-sql";
 import { RECIBOS_SQL, type FilaRecibo, type ReciboCita } from "./cita-recibo";
@@ -120,7 +120,7 @@ const DESDE = `from operations o join businesses b on b.id = o.business_id and o
 export async function listaTx(s: Staff, f: FiltrosTx) {
   const { w, v } = donde(s, f);
   const [L, n, k] = await Promise.all([
-    qAcceso<Omit<FilaTx, "cierre"> & { cierre: { por: string; razon: string | null; motivo: string | null; quien: string | null; cuando: string; cobros: CierreTx["cobros"] } | null }>({ equipo: s.id },
+    qAcceso<Omit<FilaTx, "cierre"> & { aprobado?: number | null; cierre: { por: string; razon: string | null; motivo: string | null; quien: string | null; cuando: string; cobros: CierreTx["cobros"] } | null }>({ equipo: s.id },
       // nosemgrep: tolatino-sql-con-texto-interpolado — donde() solo pone condiciones fijas con $n (la pestaña por mapa fijo); la página es un número
       `select o.number as num, o.kind as k, o.business_id as biz, b.name as bname, u.id::text as uid, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien,
               to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, zona_ciudad(o.city_id) as tz, case when o.details->>'rubro' = 'salud' then 0 else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, o.party_size as p, o.mode, o.alcohol as alc, case when o.alcohol then (select c.result from alcohol_id_checks c where c.operation_id = o.id order by c.id desc limit 1) end as "alcId", ${EST_TX} as st, o.cancelled_by as detalle, case when o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL} then o.cancel_reason end as "noEnt",
@@ -140,7 +140,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.kind = 'appointment' and b.category_id = 'NEG-AUTO' then (select x.name->>'en' from subcategories x where x.id = ${SUB_TX}) end as "subEn",
               case when o.discount_cents > 0 then jsonb_build_object('code', coalesce((select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id), (select d.code from ticket_holds h join discount_codes d on d.id = h.code_id where o.kind = 'tickets' and h.operation_id = o.id order by h.id limit 1)), 'c', o.discount_cents) end as cup,
               case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA("o")} then null else o.details->'svc'->>'es' end as svc, coalesce(o.deposit_cents, 0) as dep,
-              ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta, coalesce(o.details->>'gratis' = 'true', false) as gratis, o.details->>'rubro' as rub,
+              ${CITA_APROBADO("o")} as aprobado, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta, coalesce(o.details->>'gratis' = 'true', false) as gratis, o.details->>'rubro' as rub,
               case when o.details->>'rubro' = 'pro' then ${TOTAL_VIGENTE_SQL} end as "proTot",
               case when o.details->>'rubro' = 'pro' then o.status_detail end as "proPaso",
               case when o.mayoreo then mayoreo_debe(o.id) when o.kind = 'market_order' then coalesce((o.details->>'est_cents')::int, o.total_cents) end as "mEst", case when o.kind = 'market_order' then py.held_cents end as "mRet",
@@ -214,7 +214,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
   // 23 dic (H-1b) · Lo que pagó en total quien ya cerró su cita de Auto o de Hogar: la misma cuenta que ve en su cita (lib/cita-recibo.ts). Una lectura por página.
   const citas = L.rows.filter((x) => x.k === "appointment").map((x) => x.num);
   const recibos = new Map(citas.length ? (await qAcceso<FilaRecibo>({ equipo: s.id }, RECIBOS_SQL, [citas])).rows.map((x) => [x.num, x.r]) : []);
-  return { filas: L.rows.map((x) => ({ ...x, cierre: cierreCita(x), recibo: recibos.get(x.num) ?? null, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
+  return { filas: L.rows.map(({ aprobado, ...x }) => ({ ...x, total: aprobado ?? x.total, cierre: cierreCita(x), recibo: recibos.get(x.num) ?? null, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
 }
 export type ListaTx = Awaited<ReturnType<typeof listaTx>>;
 
@@ -236,11 +236,11 @@ export async function lineasMercTx(s: Staff, nums: string[]): Promise<Record<str
 /* Lo filtrado para exportar (hasta 5,000 filas); el CSV se arma en la acción, con las celdas neutralizadas. */
 export async function filasExportTx(s: Staff, f: FiltrosTx) {
   const { w, v } = donde(s, f);
-  const r = await db().query<{ num: string; at: string; k: string; bname: string; quien: string; total: number | null; desde: boolean; hasta: number | null; st: string }>(
+  const r = await db().query<{ num: string; at: string; k: string; bname: string; quien: string; total: number | null; aprobado: number | null; desde: boolean; hasta: number | null; st: string }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — donde() solo pone condiciones fijas con $n (la pestaña por mapa fijo); la página es un número
     `select o.number as num, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, o.kind as k, b.name as bname,
-            coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien, case when o.details->>'rubro' = 'salud' then null else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta, ${EST_TX} as st
+            coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien, case when o.details->>'rubro' = 'salud' then null else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, ${CITA_APROBADO("o")} as aprobado, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta, ${EST_TX} as st
        ${DESDE} where ${w} order by o.id desc limit 5000`, v);
   const ST: Record<string, string> = { pend: "Pendiente", curso: "En curso", done: "Terminado", cx: "Cancelado", no: "No se dio" };
-  return r.rows.map((x) => [x.num, x.at, ({ order: "Pedido", market_order: "Pedido del mercado", appointment: "Cita", table: "Reservación", plan: "Plan", rental: "Renta", hold: "Apartado", party: "Fiesta", trip: "Viaje", visit: "Visita", enrollment: "Inscripción", night: "Noche", tickets: "Boletos", private_event: "Evento privado" } as Record<string, string>)[x.k] ?? x.k, x.bname, x.quien, x.total == null ? "" : x.desde ? precioCitaL(x.total, x, true) : (x.total / 100).toFixed(2), ST[x.st] ?? x.st]);
+  return r.rows.map((x) => [x.num, x.at, ({ order: "Pedido", market_order: "Pedido del mercado", appointment: "Cita", table: "Reservación", plan: "Plan", rental: "Renta", hold: "Apartado", party: "Fiesta", trip: "Viaje", visit: "Visita", enrollment: "Inscripción", night: "Noche", tickets: "Boletos", private_event: "Evento privado" } as Record<string, string>)[x.k] ?? x.k, x.bname, x.quien, x.total == null ? "" : x.desde ? precioCitaL(x.total, x, true) : ((x.aprobado ?? x.total) / 100).toFixed(2), ST[x.st] ?? x.st]);
 }

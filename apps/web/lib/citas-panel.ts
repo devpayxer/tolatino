@@ -12,7 +12,7 @@ import { valor } from "./config";
 import type { EnPersona } from "./pago-local";
 import { tarifaDe } from "./tarifa";
 import { direccionCita, lugarCita, type DirVista, type LugarVista } from "./lugar-auto";
-import { cantidadMedidaDe, precioDe, type CantMedida } from "./oficios-texto";
+import { cantidadMedidaDe, precioVivo, type CantMedida } from "./oficios-texto";
 
 /* Citas en el panel del negocio (Panel v2 · reqRow/detBlocks k='cita', Hoy y Clientes). El servidor decide el estado:
    antes de leer se vencen las que nadie contestó. Con sillas rentadas cada barbero ve las suyas y el dueño todas. */
@@ -153,7 +153,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   return {
     telYa: !tel && !!telF?.fue && !soloLectura(),
     numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, dep: r.dep, chg: r.chg, late: r.late, hace: r.hace, falta: r.falta, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", dom: d.rubro === "auto" && d.dom === true,
-    tel, nota: d.para === "kid" ? nino?.nota ?? null : r.nota, para: d.rubro === "salud" || d.rubro === "pro" ? "me" : d.para ?? "me", nombre: d.para === "kid" ? nino?.nombre ?? null : d.nombre ?? null, edad: nino?.rango ?? null, opts: d.opts ?? [], adds: d.adds ?? [], gratis: (r.det as { gratis?: boolean }).gratis === true, total: r.total, ...(est && (est.estimado || est.extras.length) ? { desde: false, hasta: null } : precioDe(r.det)), // con estimado, manda el estimado
+    tel, nota: d.para === "kid" ? nino?.nota ?? null : r.nota, para: d.rubro === "salud" || d.rubro === "pro" ? "me" : d.para ?? "me", nombre: d.para === "kid" ? nino?.nombre ?? null : d.nombre ?? null, edad: nino?.rango ?? null, opts: d.opts ?? [], adds: d.adds ?? [], gratis: (r.det as { gratis?: boolean }).gratis === true, ...precioVivo(r.total, r.det, est, r.st === "done"), // S-107 · con el estimado contestado, lo aprobado
     pago: r.pago, devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(d.preFotos ?? [])], responde: r.responde, auto: r.auto,
     alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta } : null,
     eta: r.eta_ymd && r.eta_m != null ? { ymd: r.eta_ymd, m: r.eta_m, txt: r.eta_txt ?? "" } : null,

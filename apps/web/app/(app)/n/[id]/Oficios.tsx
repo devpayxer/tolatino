@@ -283,7 +283,7 @@ export function OfHoja({ v }: { v: Of }) {
   q.adds.forEach((i) => { const x = extras[i]; if (x) { total += x.p; dur += x.m; } });
   const precioOk = !a.sz || szIdx != null;
   // S-107 · Con su cotización, lo que vale es lo cotizado y los extras (valeCita, la misma cuenta del Booking y del servidor).
-  const vale = valeCita(s, total, q.adds.reduce((m, i) => m + (extras[i]?.p ?? 0), 0), v.pre?.svc === s0.id ? v.pre.de?.cot : null), sDep = paraDeposito(s, vale);
+  const vale = valeCita(s, total, q.adds.reduce((m, i) => m + (extras[i]?.p ?? 0), 0), v.pre?.svc === s0.id ? v.pre.de?.cot : null, cambios), sDep = paraDeposito(s, vale);
   total = vale.total;
   const totalL = sinTotal ? E2("No disponible", "Not available") : vale.cot ? precioCitaL(total, { desde: vale.abierto, hasta: vale.hasta }, es) : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${((["desde", "pres"].includes(s.k) && s.visita == null) || libre || F.desde) && total > 0 ? E2("Desde ", "From ") : ""}${s.gratis && !total ? E2("Gratis", "Free") : s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : E2("Gratis", "Free")}` : `${E2("Desde ", "From ")}${dinero(total)}`;
   const dep = depositoVer(op, sDep, total, auto ? null : v.casa), zipM = auto ? null : zipMalo(op, sDep, total, v.casa, es);

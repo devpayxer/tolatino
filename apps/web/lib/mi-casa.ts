@@ -1,5 +1,5 @@
 import "server-only";
-import { CITA_DESDE, CITA_HASTA } from "./cita-precio";
+import { CITA_APROBADO, CITA_DESDE, CITA_HASTA } from "./cita-precio";
 /* 23 dic · Hogar H-7 (docs/diseno/plan/hogar-7.md) · Mi casa en el servidor: los equipos de la casa, «Lo hice yo», el historial con sus recibos y las garantías vivas. Comparado:
    Thumbtack (perfil de la casa con sus equipos) y Centriq (cada equipo con su garantía). Reglas:
    · Las tablas van SIN RLS, como las del vehículo: toda consulta lleva user_id, y solo este archivo y lib/recordatorios-casa.ts las nombran (guardián casaSoloSuya).
@@ -158,7 +158,7 @@ export async function apuntes(userId: string, casa: string, cursor: string | nul
 export type CitaCasa = { numero: string; negocio: string; svc: Bi; ymd: string; st: "ok" | "done"; total: number; desde: boolean; hasta: number | null; garantia: { meses: number; cubre: string[]; noCubre: string[]; hasta: string; vigente: boolean } | null };
 /* La garantía empieza el día en que se terminó el trabajo, en la ciudad de la cita. Postgres suma los meses (31 ene + 1 mes = 28 feb). */
 const CITA = `select o.id::text as k, to_char(o.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as iso, o.number as numero, b.name as negocio, coalesce(o.details->'svc', jsonb_build_object('es', '', 'en', '')) as svc,
-         (o.scheduled_at at time zone ci.timezone)::date::text as ymd, case when o.status = 'done' then 'done' else 'ok' end as st, coalesce(o.total_cents, 0) as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta,
+         (o.scheduled_at at time zone ci.timezone)::date::text as ymd, case when o.status = 'done' then 'done' else 'ok' end as st, coalesce(${CITA_APROBADO("o")}, o.total_cents, 0) as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta,
          case when w.operation_id is not null and o.status = 'done' and o.done_at is not null then jsonb_build_object('meses', w.months, 'cubre', w.covers, 'noCubre', w.excludes,
               'hasta', ((o.done_at at time zone ci.timezone)::date + make_interval(months => w.months))::date::text,
               'vigente', ((o.done_at at time zone ci.timezone)::date + make_interval(months => w.months))::date >= (now() at time zone ci.timezone)::date) end as garantia

@@ -16,7 +16,7 @@ cuentas qué pasa, y el negocio te responde con un **rango** antes de que reserv
 - **El rango vale 7 días.** «Reservar con este pre-estimado» abre el servicio y el Booking; tu nota y tus fotos van en la
   cita. Cuando llega el estimado o el precio completo, te dice si está **dentro de tu pre-estimado** o por qué se pasa.
 
-- **Lo que te contestan es lo que vale tu cita.** Si te dieron **un solo precio**, ese es el total (más los extras que elijas): lo ves tú, lo ve el negocio y
+- **Lo que te contestan es lo que vale tu cita.** Si te dieron **un solo precio**, ese es el total (más los extras y las opciones con precio que elijas): lo ves tú, lo ve el negocio y
   es lo que pagas. Si te dieron **un rango**, tu cita dice el rango, y el negocio no puede terminarla sin mandarte un precio que apruebes.
 
 ## Qué pasa en cada caso
@@ -27,7 +27,7 @@ cuentas qué pasa, y el negocio te responde con un **rango** antes de que reserv
 | Pasaron los 7 días | Dice **VENCIÓ** y hasta qué día valía. Ya no se reserva con él: toca **Pedirlo otra vez** y el negocio te contesta con el precio de hoy (con sus horas nuevas para responder). Lo que te había contestado deja de verse. No se cobró nada. |
 | Ya reservaste con él | No se puede usar dos veces; la solicitud dice «Reservaste» y lleva a tu cita. |
 | El servicio tiene precio cerrado | No hay pre-estimado: se reserva directo. |
-| Te cotizaron un solo precio y al ver el trabajo hace falta más | El negocio te lo pide en el estimado; sin tu aprobación, pagas lo cotizado. |
+| Te cotizaron un solo precio y al ver el trabajo hace falta más | El negocio te lo pide con «Encontré algo más»: si lo apruebas, se suma a lo cotizado; si no, pagas lo cotizado. |
 | Contestó «Hay que verlo» en un trabajo de tu casa | El botón dice cuánto cuesta la visita, y eso es lo que reservas. |
 | El negocio pone un rango muy amplio | Si «hasta» pasa de 4 veces «desde», le pedimos usar «Hay que verlo». |
 
@@ -52,7 +52,7 @@ going on, and the business answers with a **range** before you book. It is **fre
 - **The range is valid for 7 days.** «Book with this pre-estimate» opens the service and Booking; your note and your photos go with the
   appointment. When the estimate or the full price arrives, it tells you whether it is **within your pre-estimate** or why it goes over.
 
-- **What they answer is what your booking costs.** If they gave you **a single price**, that is the total (plus any extras you choose): you see it, the business sees
+- **What they answer is what your booking costs.** If they gave you **a single price**, that is the total (plus any extras and priced options you choose): you see it, the business sees
   it and it is what you pay. If they gave you **a range**, your booking shows the range, and the business cannot finish it without sending you a price to approve.
 
 ### What happens in each case
@@ -63,7 +63,7 @@ going on, and the business answers with a **range** before you book. It is **fre
 | The 7 days passed | It says **EXPIRED** and until what day it was good. You can no longer book with it: tap **Ask again** and the business replies with today's price (with a new time limit to reply). Its earlier reply no longer shows. Nothing was charged. |
 | You already booked with it | It cannot be used twice; the request says «You booked» and takes you to your appointment. |
 | The service has a fixed price | There is no pre-estimate: you book directly. |
-| You were quoted a single price and more is needed once they see the job | The business asks you in the estimate; without your approval, you pay what was quoted. |
+| You were quoted a single price and more is needed once they see the job | The business asks you with «Found something else»: if you approve it, it is added to the quote; if not, you pay what was quoted. |
 | They answered «Needs an inspection» on a job at your home | The button says what the visit costs, and that is what you book. |
 | The business sets a very wide range | If «to» goes over 4 times «from», we ask it to use «Needs an inspection». |
 

@@ -1,5 +1,5 @@
 import "server-only";
-import { CITA_DESDE, CITA_HASTA } from "./cita-precio";
+import { CITA_APROBADO, CITA_DESDE, CITA_HASTA } from "./cita-precio";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
 import { MARCAS } from "./catalogo-auto-comun";
@@ -249,7 +249,7 @@ export async function historial(userId: string, vehiculo: string, cursor: string
   const m = CUR_HIST.exec(String(cursor ?? ""));
   const L = (await db().query<CitaVeh & { k: string; iso: string }>(
     `select o.id::text as k, o.number as numero, b.name as negocio, coalesce(o.details->'svc', jsonb_build_object('es', '', 'en', '')) as svc,
-            (o.scheduled_at at time zone c.timezone)::date::text as ymd, case when o.status = 'done' then 'done' else 'ok' end as st, o.status_detail as paso, coalesce(o.total_cents, 0) as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta,
+            (o.scheduled_at at time zone c.timezone)::date::text as ymd, case when o.status = 'done' then 'done' else 'ok' end as st, o.status_detail as paso, coalesce(${CITA_APROBADO("o")}, o.total_cents, 0) as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta,
             coalesce((select x.miles from vehicle_odometer x where x.operation_id = o.id and x.user_id = $1 and x.vehicle_id = $2::uuid and x.removed_at is null order by (x.source = 'taller') desc, x.id limit 1),
                      case when o.details->'veh'->>'mi' ~ '^[0-9]{1,7}$' then (o.details->'veh'->>'mi')::int end) as millas,
             case when o.status = 'done' and o.done_at is not null and coalesce(t.warranty_months, 0) > 0 then jsonb_build_object('m', t.warranty_months, 'mi', t.warranty_miles,

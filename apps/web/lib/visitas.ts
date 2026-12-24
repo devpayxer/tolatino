@@ -17,7 +17,7 @@ import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import { usd } from "./dinero-comun";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
-import { cantidadPedida, cantidadValida, cobroMinimo, cuantasUnidades, normalizarMedida, paraDeposito, porMedida, precioCitaL, puedeNoSaber, TOTAL_MAX, unidadDe, valeCita, type Cotizado } from "./oficios-texto";
+import { cantidadPedida, cantidadValida, cobroMinimo, cuantasUnidades, kDeCita, normalizarMedida, paraDeposito, sinContar, porMedida, precioCitaL, puedeNoSaber, TOTAL_MAX, unidadDe, valeCita, type Cotizado } from "./oficios-texto";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* El Booking de un taller (Auto) o un servicio del hogar (Hogar) — Fase 4 · 4b. Diseño: neg-auto-flow.js (TLAutoFlow,
@@ -74,7 +74,7 @@ export function calcularVisita(s: OficioPub, q: PedidoVisita, tam: string | null
   return { cents: total, unit, n, u, nose, min: base > unit * n, linea, dur: Math.max(15, Math.min(600, dur)), ol, al };
 }
 
-const extrasDe = (c: { al: { cents: number }[] }): number => c.al.reduce((t, x) => t + x.cents, 0);
+const extrasDe = (c: { al: { cents: number }[] }): number => c.al.reduce((t, x) => t + x.cents, 0), opsDe = (c: { ol: { p: number }[] }): number[] => c.ol.map((o) => o.p);
 /* Se mira cuando calcularVisita no dio total: ya eligió todo (opciones, tamaño y extras), así que el precio del servicio está mal puesto, no le falta nada a quien reserva. */
 const valeN = (s: OficioPub, q: PedidoVisita) => cantidadValida(s, cuantasUnidades(s, q.n));
 const sinTotal = (s: OficioPub, q: PedidoVisita, tam: string | null) => valeN(s, q) && (s.opts ?? []).every((g, gi) => !!g.o[q.opts[String(gi)] ?? -1]) && (!s.a?.sz || !!tam || q.z != null) && q.adds.every((i) => !!s.a?.x?.[i]);
@@ -143,7 +143,7 @@ export async function horasVisita(negocio: string, q0: PedidoVisita, i0: number,
   if (!calc && sinTotal(P.s, q, tam)) return null;
   const dur = ocupa(P.rubro, P.s, calc?.dur ?? 60, q.w, tr && P.rubro === "auto");
   const dom = aDomicilio(P.rubro, P.s) || (tr && P.rubro === "auto"), L = (k: number) => { const h = huecos(P.x, P.G, k, dur, 0, P.occ); return dom ? franjas(h) : h; };
-  return { ...armarDias(P.x.hoy, L, i0), dur: calc?.dur ?? dur, cents: calc ? valeCita(P.s, calc.cents, extrasDe(calc), cot).total : null, rubro: P.rubro, dom };
+  return { ...armarDias(P.x.hoy, L, i0), dur: calc?.dur ?? dur, cents: calc ? valeCita(P.s, calc.cents, extrasDe(calc), cot, opsDe(calc)).total : null, rubro: P.rubro, dom };
 }
 
 /* ── Enviar ── */
@@ -247,8 +247,8 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     // La visita sin cargo de una garantía es por el mismo trabajo: una sola unidad.
     if (warr && calc.n !== 1) { await c.query("rollback"); return no("La visita sin cargo es por una sola unidad.", "The free visit covers a single unit."); }
     // S-107 · Lo que vale la cita (valeCita, la misma cuenta de la pantalla): con cotización, lo cotizado y los extras; el depósito, la línea y el total salen de aquí.
-    const vale = warr ? null : valeCita(s, calc.cents, extrasDe(calc), deCot?.cot), sd = vale ? paraDeposito(s, vale) : s;
-    if (vale?.cot) Object.assign(calc, { cents: vale.total, linea: { n: 1, unit: vale.total - extrasDe(calc) }, min: false, nose: calc.nose && vale.abierto, ol: calc.ol.map((o) => ({ ...o, p: 0 })) });
+    const vale = warr ? null : valeCita(s, calc.cents, extrasDe(calc), deCot?.cot, opsDe(calc)), sd = vale ? paraDeposito(s, vale) : s;
+    if (vale?.cot) Object.assign(calc, { cents: vale.total, linea: { n: 1, unit: vale.total - extrasDe(calc) }, min: false, nose: calc.nose && vale.abierto, u: sinContar(calc.u, true) });
     if (rubro === "auto" && s.a?.w === "ambos" && !q.w) { await c.query("rollback"); return no("Elige si esperas o lo dejas.", "Choose whether you wait or drop it off."); }
     const dur = ocupa(rubro, s, calc.dur, q.w, trPre);
     const enFranja = aDomicilio(rubro, s) || trPre, L = huecos(x, P.G, i, dur, 0, P.occ), h = (enFranja ? franjas(L) : L).find((z) => z.m === m);
@@ -315,7 +315,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       ...(s.gratis && !calc.cents && !pre ? { gratis: true } : {}), // CZ · el negocio lo marcó «Gratis»: la cita, el panel y Transacciones lo dicen así
       ...(pre ? { pre: { num: pre.num, lo: pre.lo, hi: pre.hi, ...(pre.visita != null ? { visita: pre.visita } : {}) }, preFotos: pre.fotos } : {}),
       ...(vale?.abierto ? { desde: true, ...(vale.hasta != null ? { hasta: vale.hasta } : {}) } : {}), // S-107 · un precio abierto no es un total: todos leen esto (precioDe) y sin estimado no se termina
-      svc: s.name, svcId: s.id, k: s.k, ...(calc.u ? { n: calc.n, u: calc.u } : {}), ...(calc.nose && !warr ? { nose: true } : {}), ...(calc.min && !warr ? { min: true } : {}), ...(calc.u === "goma" && medida ? { medida } : {}), opts: calc.ol, adds: calc.al.map((a) => ({ name: a.n, cents: a.cents })), sel: q.opts, rubro, sms: f.sms !== false,
+      svc: s.name, svcId: s.id, k: kDeCita(rubro, s.k, vale), ...(calc.u ? { n: calc.n, u: calc.u } : {}), ...(calc.nose && !warr ? { nose: true } : {}), ...(calc.min && !warr ? { min: true } : {}), ...(calc.u === "goma" && medida ? { medida } : {}), opts: calc.ol, adds: calc.al.map((a) => ({ name: a.n, cents: a.cents })), sel: q.opts, rubro, sms: f.sms !== false,
       ...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mileage } } : {}),
       ...(rubro === "auto" ? { w: dom ? "dom" : q.w ?? s.a?.w ?? "espera", luces, piezas: !!f.piezas } : {}),
       ...(dom ? { dom: true } : {}),

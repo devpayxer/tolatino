@@ -65,8 +65,8 @@ solicitud …: ya no hay nada que responder. Motivo: …».
 recibe un negocio al día) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
-**¿Qué total queda en la cita?** El que contestaste. Si «desde» y «hasta» son iguales, ese es el total, con los extras que elija la persona: si hace falta más, pídelo en el
-estimado y espera su aprobación. Si fue un rango, o el servicio es «Desde» o «Se cotiza», la cita dice el rango o «Desde» y no pasa a **Lista** hasta que mandes el estimado y la persona conteste.
+**¿Qué total queda en la cita?** El que contestaste. Si «desde» y «hasta» son iguales, ese es el total, con los extras que elija la persona: no lleva estimado. Toca
+**Empezar** y, si hace falta más, **Encontré algo más**: si la persona lo aprueba, se suma a lo cotizado. Si elige una opción que cobras por unidad, la cita dice «Desde». Si fue un rango, o el servicio es «Desde» o «Se cotiza», la cita dice el rango o «Desde» y no pasa a **Lista** hasta que mandes el estimado y la persona conteste.
 **¿Se cobra algo en la app?** No. Una pieza se paga en caja cuando la persona la recoge. La cotización es un rango para comparar.
 **¿Por qué no me llegan solicitudes?** Revisa que tu negocio sea de Auto, activo y Pro, que tengas el servicio, que no hayas pausado las cotizaciones y que no
 hayas llegado al tope del día.
@@ -137,8 +137,8 @@ anything from the person. On a closed or expired request you will see «This req
 business gets per day) are today's: To'Latino sets them in its Settings and the screen always says the one that applies at that moment.
 
 ### FAQ
-**What total stays on the booking?** The one you answered. If “from” and “to” are the same, that is the total, with the extras the person chooses: if more is needed, ask for it in the
-estimate and wait for their approval. If it was a range, or the service is “From” or “Quoted”, the booking shows the range or “From” and cannot move to **Ready** until you send the estimate and the person answers.
+**What total stays on the booking?** The one you answered. If “from” and “to” are the same, that is the total, with the extras the person chooses: it takes no estimate. Tap
+**Start** and, if more is needed, **Found something else**: if they approve it, it is added to the quote. If they choose an option you charge per unit, the booking says “From”. If it was a range, or the service is “From” or “Quoted”, the booking shows the range or “From” and cannot move to **Ready** until you send the estimate and the person answers.
 **Is anything charged in the app?** No. A part is paid at the counter when the person picks it up. A quote is a range to compare.
 **Why am I not getting requests?** Check that your business is Auto, active and Pro, that you have the service, that you have not paused quotes and that you have
 not reached the daily limit.

@@ -21,7 +21,7 @@ import { PlazoAntes } from "../../../pago/PlazoAntes";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { conVisitaCot } from "@/lib/solicitudes-comun";
-import { TOPE_UNIDAD, TOTAL_MAX, cantidadInicial, cantidadPregunta, cantidadTexto, cobroMinimo, minimoUnidad, normalizarMedida, porMedida, paraDeposito, precioCitaL, precioL as tarifaL, puedeNoSaber, rangoCot, unidadDe, unidadNota, valeCita, type Cotizado, type Unidad } from "@/lib/oficios-texto";
+import { TOPE_UNIDAD, TOTAL_MAX, cantidadInicial, cantidadPregunta, cantidadTexto, cobroMinimo, minimoUnidad, normalizarMedida, porMedida, paraDeposito, precioCitaL, precioL as tarifaL, puedeNoSaber, rangoCot, sinContar, unidadDe, unidadNota, valeCita, type Cotizado, type Unidad } from "@/lib/oficios-texto";
 import { nombresElegidos } from "@/lib/opciones-svc";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
@@ -72,7 +72,8 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const vehU = auto && vehM === "no" ? null : v.veh;
   // Cierre de Auto (CT) · Un servicio por goma, sensor o eje pide cuántas (4 en llantas y sensores, 1 en ejes; con garantía, 1 y sin selector). El servidor valida y cobra.
   // Hogar H-1a · Por medida (pie², cuartos, salidas) y por hora también se pide; con garantía, pre-estimado o presupuesto no: esa cantidad la pone el negocio.
-  const uni0 = unidadDe(s), libre = puedeNoSaber(uni0), uni = warr || (pre && libre) ? null : unidadDe(s), tope = uni ? TOPE_UNIDAD[uni] : 1, minU = minimoUnidad(s), mide = porMedida(uni), notaU = unidadNota(uni, es);
+  // S-107 · Con lo cotizado por el trabajo tampoco se pregunta cuántas llantas o ejes (sinContar).
+  const uni0 = sinContar(unidadDe(s), !warr && valeCita(s, 0, 0, pre?.cot).cot), libre = puedeNoSaber(uni0), uni = warr || (pre && libre) ? null : uni0, tope = uni ? TOPE_UNIDAD[uni] : 1, minU = minimoUnidad(s), mide = porMedida(uni), notaU = unidadNota(uni, es);
   const [cantE, setCant] = useState(() => (uni && !mide ? Math.max(minU, Math.min(tope, inicial.n ?? cantidadInicial(uni))) : 1));
   // La medida se escribe; «No la sé» la deja sin decir y el total es el mínimo del servicio.
   const [midT, setMidT] = useState(mide && inicial.n ? String(inicial.n) : ""), [sinMid, setSinMid] = useState(false), midId = useId();
@@ -107,7 +108,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   if (uni && !mide) total = H && !cargando && H.cents != null ? H.cents : (total - al.reduce((m, x) => m + x.p, 0)) * (libre ? 1 : cant) + al.reduce((m, x) => m + x.p, 0);
   const muyGrande = total > TOTAL_MAX;
   // S-107 · Lo que vale la cita sale de valeCita, la misma cuenta del servidor: con una cotización de este servicio manda lo cotizado (y los extras); «desde» y «se cotiza» quedan abiertos.
-  const extrasC = al.reduce((m, x) => m + x.p, 0), vale = valeCita(s, total, extrasC, warr ? null : pre?.cot), sDep = paraDeposito(s, vale);
+  const extrasC = al.reduce((m, x) => m + x.p, 0), vale = valeCita(s, total, extrasC, warr ? null : pre?.cot, cambios), sDep = paraDeposito(s, vale);
   total = warr ? 0 : vale.total;
   const dep = warr ? 0 : depositoVer(op, sDep, total, auto ? null : v.casa);
   const zipM = !auto && !warr ? zipMalo(op, sDep, total, v.casa, es) : null, cp = auto ? (vehM === "no" ? null : compatVeh(op, v.veh, es)) : zipM || compatCasa(op, v.casa, es), dato = auto ? vehU : v.casa;

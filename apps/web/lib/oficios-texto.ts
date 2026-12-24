@@ -182,22 +182,35 @@ export const rangoCot = (lo: number, hi: number): string => (hi > lo ? `${usd(lo
 
 /* 24 dic (Seguridad · S-107) · Cuánto vale una cita de Auto u Hogar: UNA cuenta para la ficha, el Booking y lo que guarda el servidor (lib/visitas.ts). Con la cotización de ese servicio
    manda lo cotizado, no el precio de lista: un solo precio es el total; un rango, o «hay que verlo», queda abierto y el total es desde cuánto. Sin cotización, «desde» y «se cotiza» también
-   quedan abiertos. Los extras que elige la persona se suman en los dos lados. El diagnóstico, la visita y la visita de un presupuesto (conVisitaCot) cuestan lo suyo.
+   quedan abiertos. Los extras y las opciones con precio que elige la persona se suman en los dos lados, como en cualquier reserva; si la opción va por unidad (por llanta, por pie²), lo que
+   suma no se sabe todavía y el precio queda abierto. El diagnóstico, la visita y la visita de un presupuesto (conVisitaCot) cuestan lo suyo.
    Comparado (regla 4): Uber (el precio que se enseña es el que se cobra, salvo que cambie el viaje) y RepairPal (un rango se dice como rango, y pasar de él no se da por hecho). */
 export type Cotizado = { lo: number; hi: number; ver?: boolean };
 export type ValeCita = { total: number; hasta: number | null; abierto: boolean; cot: boolean };
-export function valeCita(s: { k: string; visita?: number | null; a?: { rng?: unknown } | null }, lista: number, extras: number, cot: Cotizado | null | undefined): ValeCita {
+export function valeCita(s: { k: string; visita?: number | null; a?: { rng?: unknown } | null }, lista: number, extras: number, cot: Cotizado | null | undefined, ops: readonly number[] = []): ValeCita {
   if (s.visita != null || seDescuenta(s.k)) return { total: lista, hasta: null, abierto: false, cot: false };
-  if (cot && cot.lo > 0) return { total: cot.lo + extras, hasta: cot.hi > cot.lo ? cot.hi + extras : null, abierto: cot.hi > cot.lo || cot.ver === true, cot: true };
+  if (cot && cot.lo > 0) {
+    const op = ops.reduce((t, p) => t + p, 0), falta = op !== 0 && (unidadDe(s as Pick<S, "k" | "a">) !== null || cot.lo + op <= 0), mas = extras + (falta ? 0 : op);
+    return { total: cot.lo + mas, hasta: cot.hi > cot.lo && !falta ? cot.hi + mas : null, abierto: cot.hi > cot.lo || cot.ver === true || falta, cot: true };
+  }
   const r = s.k === "cotiza" && Array.isArray(s.a?.rng) ? s.a.rng.map(Number) : [], mas = (r[1] ?? 0) - (r[0] ?? 0);
   return { total: lista, hasta: mas > 0 && lista > 0 ? lista + mas : null, abierto: s.k === "desde" || s.k === "cotiza", cot: false };
 }
 /* Lo que se le pasa a depositoDe: con precio cotizado o abierto, el depósito no pasa de lo que se sabe que va a pagar. */
 export const paraDeposito = <S extends { visita?: number | null }>(s: S, v: ValeCita): S & { visita?: number } => ((v.cot || v.abierto) && v.total > 0 ? { ...s, visita: v.total } : s) as S & { visita?: number };
+/* Con lo cotizado por el trabajo no se pregunta cuántas (llantas, ejes, sensores): el precio es del trabajo entero, y la cita no guarda una cantidad que nadie dijo. */
+export const sinContar = (u: Unidad | null, cot: boolean): Unidad | null => (cot && !puedeNoSaber(u) ? null : u);
+/* Cómo se cobra ESTA cita (details.k, lo que leen el estimado y «Empezar»): un solo precio contestado es un precio cerrado, y lo que falte se suma con «Algo más»; con el precio abierto, una
+   forma que pide el estimado, y el estimado lo reemplaza, aunque el servicio haya cambiado de forma después de cotizarlo. */
+const CON_ESTIMADO: Record<string, readonly string[]> = { auto: ["cotiza", "desde"], hogar: ["area", "hora"] };
+export const kDeCita = (rubro: string, k: string, v: ValeCita | null): string => (!v ? k : v.abierto ? (CON_ESTIMADO[rubro]?.includes(k) === false ? CON_ESTIMADO[rubro]![0]! : k) : v.cot ? "fijo" : k);
 /* La cita guardada: details.desde = su precio sigue abierto; details.hasta = el tope del rango (sin él, solo se sabe desde cuánto). Todos leen por aquí. */
 export type PrecioCita = { desde: boolean; hasta: number | null };
 export const precioDe = (det: unknown): PrecioCita => { const d = (det && typeof det === "object" ? det : {}) as { desde?: unknown; hasta?: unknown }, desde = d.desde === true;
   return { desde, hasta: desde && typeof d.hasta === "number" && Number.isInteger(d.hasta) && d.hasta > 0 ? d.hasta : null }; };
+/* Una sola cita, con su estimado ya leído (la del cliente y la del panel): lo mismo que CITA_DESDE, CITA_HASTA y CITA_APROBADO (lib/cita-precio.ts). Solo uno contestado cierra el precio. */
+export const precioVivo = (total: number, det: unknown, est: { estimado: { st: string } | null; extras: readonly unknown[]; dinero: { final: number } } | null | undefined, cerrada: boolean): PrecioCita & { total: number } =>
+  est && (est.estimado?.st === "answered" || est.extras.length) ? { total: cerrada ? total : est.dinero.final, desde: false, hasta: null } : { total, ...precioDe(det) };
 /* «$600–$800», «Desde $165», «Se cotiza» (sin ningún número) o «$200». */
 export const precioCitaL = (total: number, p: { desde?: boolean; hasta?: number | null }, es: unknown): string =>
   p.desde && total <= 0 ? dosIdiomas(es, "Se cotiza", "Quoted") : p.desde && p.hasta != null ? rangoCot(total, p.hasta) : `${p.desde ? dosIdiomas(es, "Desde ", "From ") : ""}${usd(total)}`;

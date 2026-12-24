@@ -25,7 +25,7 @@ import { bancoPide } from "./pagos/verificacion";
 import { cobrarOperacion, comision, devolucionesDe, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { usd } from "./dinero-comun";
 import { cantidadMedidaDe } from "./oficios-texto";
-import { precioDe, seDescuenta } from "./oficios-texto";
+import { precioDe, precioVivo, seDescuenta } from "./oficios-texto";
 import { precioCambio } from "./total-servicio";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 
@@ -594,8 +594,11 @@ export type CitaVista = {
   pro: ({ modo: string; precio: Bi; legal: boolean } & import("./total-escrito").VistaPro) | null; // Profesionales (4l): la consulta y el total por escrito
   salud: { seguro: Bi; acepta: boolean; ninguno: boolean; precio: Bi; para: "yo" | "hijo" | "otro" | null; tele: boolean; seg: boolean; segHasta: string | null; segH: number; sinSeg: number; sinid: boolean; sin: boolean; esc: boolean } | null;
 };
-/* S-107 · Lo que quedó escrito al reservar (valeCita) es lo que se dice: el total y, si es un rango, su tope. */
-const cotizadoDe = (d: { pre?: { visita?: number } | null; k?: string }, total: number) => (!d.pre || d.pre.visita != null || seDescuenta(String(d.k)) ? null : { lo: total, hi: precioDe(d).hasta ?? total });
+/* S-107 · Lo que quedó escrito al reservar (valeCita) es lo que se dice: el total y, si es un rango, su tope. Una cita de antes que guardó otro precio no dice que eso le cotizaron. */
+const cotizadoDe = (d: { pre?: { lo?: number; visita?: number } | null; k?: string; opts?: { p?: number }[]; adds?: { cents?: number }[] }, total: number) => {
+  if (!d.pre || d.pre.visita != null || seDescuenta(String(d.k))) return null;
+  const x = Number(d.pre.lo) + (d.adds ?? []).reduce((t, a) => t + (Number(a.cents) || 0), 0), op = (d.opts ?? []).reduce((t, o) => t + (Number(o.p) || 0), 0);
+  return total === x || total === x + op ? { lo: total, hi: precioDe(d).hasta ?? total } : null; };
 /* Lo elegido, para «Reservar otra vez» y «Cambiar». Viaja por posición: en Auto y Hogar, si el negocio cambió las opciones y en ese lugar hay otra (o ninguna), no se manda y la persona elige
    de nuevo en la hoja del servicio (H-2, pieza 4). */
 async function eleccionVigente(det: Record<string, unknown>): Promise<string> {
@@ -655,7 +658,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     negocio: { id: r.biz, nombre: r.nombre, direccion: aDom(r.det) ? null : r.direccion, alConfirmar: !aDom(r.det) && r.alConfirmar, telefono: r.telefono, foto: r.foto }, model: r.model,
     con: r.con ? { nombre: r.con, corto: r.con.split(" ")[0] ?? r.con, silla: r.silla, foto: r.cfoto } : null, silla: barberia ? { es: "Silla", en: "Chair" } : { es: "Estación", en: "Station" },
     svc: d.svc ?? { es: "", en: "" }, opts: d.opts ?? [], adds: d.adds ?? [], ymd: r.ymd, i: Math.round((Date.parse(r.ymd) - Date.parse(r.hoy)) / 864e5), m: hm2m(r.hm), dur: r.dur,
-    total: r.total, gratis: (d as { gratis?: boolean }).gratis === true, ...(est && (est.estimado || est.extras.length) ? { desde: false, hasta: null } : precioDe(r.det)) /* con estimado, manda el estimado */, precioPuesto: d.desde === false && !(r.det as { rubro?: string }).rubro, dep: r.dep, para: d.para ?? "me", purga: nino ? (await valores("ninos_purga_dias")).ninos_purga_dias : null, nombre: nino?.nombre ?? d.nombre ?? null, edad: nino?.rango ?? d.edad ?? null, nota: nino?.nota ?? r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
+    gratis: (d as { gratis?: boolean }).gratis === true, ...precioVivo(r.total, r.det, est, r.status === "done"), precioPuesto: d.desde === false && !(r.det as { rubro?: string }).rubro, dep: r.dep, para: d.para ?? "me", purga: nino ? (await valores("ninos_purga_dias")).ninos_purga_dias : null, nombre: nino?.nombre ?? d.nombre ?? null, edad: nino?.rango ?? d.edad ?? null, nota: nino?.nota ?? r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
     enviada: hm2m(r.enviada), contestada: r.contestada ? hm2m(r.contestada) : null, tarjeta: r.brand && r.l4 ? `${BR[r.brand] ?? r.brand} ·· ${r.l4}` : null, pago: r.pago, cxPor: r.cx,
     cobro: r.cobro ?? r.dep, devuelto: r.devuelto ?? 0, devolucion: r.pago ? await devolucionesDe(r.oid) : { camino: 0, fallida: 0 },
     svcId: d.svcId ?? null, optIdx: await eleccionVigente(r.det), addIds: (d.adds ?? []).map((a) => a.id).filter((x): x is string => !!x), mid: r.mid,
