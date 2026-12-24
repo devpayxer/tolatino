@@ -423,7 +423,8 @@ export async function cancelarNocheNegocio(negocio: string, numero: string, moti
 export type MarcaMesa = "llegaron" | "nollegaron" | "noid";
 export async function marcarNoche(negocio: string, numero: string, que: MarcaMesa | "entraron", actorId: string, n?: number): Promise<ResN> {
   if (!NUM_N.test(numero)) return no("Esa reserva no existe.", "That booking does not exist.");
-  return tx(async (c): Promise<ResN> => {
+  let despues: (() => Promise<void>) | null = null;
+  const r = await tx(async (c): Promise<ResN> => {
     await ponerAcceso(c, { negocio });
     const o = await leerNoche(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed") return no("Esta reserva ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
@@ -432,6 +433,7 @@ export async function marcarNoche(negocio: string, numero: string, que: MarcaMes
     if (que === "entraron") {
       const k = Math.floor(Number(n));
       if (!(k >= 0 && k <= o.pax)) return no(`Entre 0 y ${o.pax}.`, `Between 0 and ${o.pax}.`);
+      if (!lista && k === 0 && yaEntro(o)) return YA_ENTRO;
       await c.query(`update operations set details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ in_n: k, in_at: new Date().toISOString(), in_by: actorId, ...(lista ? {} : { llego: k > 0 }) })]);
       await ev(c, o.id, "night_in", "member", actorId, { es: `Entraron ${k} de ${o.pax}`, en: `${k} of ${o.pax} got in` });
       return { ok: true };
@@ -442,14 +444,47 @@ export async function marcarNoche(negocio: string, numero: string, que: MarcaMes
       await ev(c, o.id, "night_in", "member", actorId);
       return { ok: true };
     }
-    // «No llegaron» desde los 30 min (lo que se guarda la mesa) después de su hora; «sin identificación», cuando quieras.
-    if (que === "nollegaron" && o.nowN < Number(o.det.arrive) + Number(o.det.hold ?? await valor("noche_mesa_guardada_min"))) return no(`Su mesa se guarda hasta las ${hNoche(Number(o.det.arrive) + Number(o.det.hold ?? await valor("noche_mesa_guardada_min")))}.`, `Their table is held until ${hNoche(Number(o.det.arrive) + Number(o.det.hold ?? await valor("noche_mesa_guardada_min")))}.`);
+    // Cerrar la mesa en la puerta: nunca una que ya entró, y a su hora con el reloj del servidor. «Sin identificación», desde la hora de llegada; «No llegaron»,
+    // desde que se acaba lo que se guarda la mesa. Guardián puertaASuHora.
+    if (yaEntro(o)) return YA_ENTRO;
+    const desde = desdeCuandoSeCierra(que, Number(o.det.arrive), Number(o.det.hold ?? await valor("noche_mesa_guardada_min")));
+    if (!(o.nowN >= desde)) return que === "noid" ? no(`Eso se marca desde las ${hNoche(desde)}, su hora de llegada.`, `That is marked from ${hNoche(desde)}, their arrival time.`)
+      : no(`Su mesa se guarda hasta las ${hNoche(desde)}.`, `Their table is held until ${hNoche(desde)}.`);
     await c.query(`update operations set status = 'done', status_detail = $2, done_at = now(), door_code = null, updated_at = now() where id = $1::bigint`, [o.id, que]);
     await ev(c, o.id, que === "noid" ? "night_noid" : "night_noshow", "member", actorId);
     // 4ne: «sin identificación» con depósito cuenta para la cola «Sin identificación».
     if (que === "noid" && o.dep) await vigilarNoche(c, negocio, "noid");
+    // El cliente lo sabe en el momento, con lo que pasó con su depósito y por dónde reclamar. Solo avisa la pasada que la cierra.
+    despues = async () => { await avisarCliente(numero, que === "noid" ? "noche_noid" : "noche_nollego", { dinero: await depositoAlCerrar(o) }); };
     return { ok: true };
   });
+  // La mesa ya quedó cerrada: un aviso que falla se anota, no le dice al local que no se guardó.
+  if (r.ok && despues) await (despues as () => Promise<void>)().catch((e) => console.error("[noche] aviso de la puerta", numero, e instanceof Error ? e.message : e));
+  return r;
+}
+const YA_ENTRO = no("Ya marcaste que llegaron. Si hubo un problema, usa Ayuda.", "You already marked that they arrived. If there was a problem, use Help.");
+const yaEntro = (o: Pick<Op, "det">) => o.det.llego === true || Number(o.det.in_n ?? 0) > 0;
+/* Minutos desde el mediodía de esa noche (la misma cuenta que nowN: cruza la medianoche sola). */
+export const desdeCuandoSeCierra = (que: "nollegaron" | "noid", llega: number, guarda: number) => (que === "noid" ? llega : llega + guarda);
+/* Lo que de verdad pasó con el depósito de una mesa cerrada en la puerta: lo cobrado menos lo devuelto y lo que ya va en camino de vuelta. Lo retenido no es
+   un cobro, y una retención que la pasarela ya no deja cobrar (CAPTURA_TERMINAL) ni se cobró ni se va a cobrar. */
+async function depositoAlCerrar(o: Op): Promise<Bi> {
+  if (!(o.dep > 0)) return { es: "", en: "" };
+  const p = await txAcceso({ sistema: "avisos-noche" }, async (c) => (await c.query<{ st: string; cents: number; dev: number; codigo: string | null }>(
+    `select p.status as st, p.amount_cents as cents, p.failure_code as codigo,
+            greatest(p.refunded_cents, (select coalesce(sum(d.amount_cents), 0)::int from refunds d where d.payment_id = p.id and d.status = 'done'))
+              + (select coalesce(sum(d.amount_cents), 0)::int from refunds d where d.payment_id = p.id and d.status = 'pending') as dev
+       from payments p where p.operation_id = $1::bigint and p.kind = 'deposit'`, [o.id])).rows[0]);
+  if (p?.st === "captured" || p?.st === "partially_refunded") {
+    const queda = p.cents - p.dev;
+    if (queda > 0) return { es: ` El depósito de ${usdN(queda)} se quedó con el local.`, en: ` The venue kept the ${usdN(queda)} deposit.` };
+  }
+  if (p?.st === "held") {
+    const { CAPTURA_TERMINAL } = await import("./cobros");
+    if (CAPTURA_TERMINAL.has(p.codigo ?? "")) return { es: " Tu depósito no se cobró.", en: " Your deposit was not charged." };
+    return { es: ` El depósito de ${usdN(p.cents)} sigue retenido en tu tarjeta: todavía no se cobró.`, en: ` The ${usdN(p.cents)} deposit is still held on your card: it has not been charged yet.` };
+  }
+  return { es: "", en: "" };
 }
 
 /* ── 6g · La lista y las mesas de esta noche en To'Latino Puerta (fase4-noche L79: «en la Fase 6 la absorbe la app Puerta»). Este archivo
