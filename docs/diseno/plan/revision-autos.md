@@ -203,7 +203,7 @@ Solo se dice al abrirlo; un título reconstruido tampoco se marca. La lista mezc
 **Comprobación:** repetido dos veces en pantalla; confirmado en el código. La regla del propio código es que un salvage lo diga siempre (`lib/autos-comun.ts:71`).
 
 ### AUT-53 · No se puede cambiar la hora de una prueba de manejo, precalificación u oferta · se nota
-Hay que cancelar y pedir otra vez. No es un fallo sino algo que falta, y no está anotado en ningún documento. Pide decisión. Código: `lib/visitas-cambio.ts`.
+Hay que cancelar y pedir otra vez. No es un fallo sino algo que falta. Decidido por la coordinación (24 dic): se hace, detrás de los que frenan; «Cambiar hora» reserva la nueva y suelta la vieja en un solo paso, con aviso al negocio. Código: `lib/visitas-cambio.ts`.
 
 **Comprobación:** en pantalla y en el código.
 
