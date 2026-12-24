@@ -536,7 +536,7 @@ export async function ejecutarDevolucionTramo(id: string): Promise<"done" | "pen
   }
   // S-98 · Si el banco abrió una disputa (o ya devolvió el cobro) antes de mandarla, no se manda: queda fallida y el equipo de dinero lo sabe.
   if ((await db().query(`select 1 from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.id = $1::bigint and r.sent_at is null and (tramo_en_disputa(c.id)
-      or (tramo_al_banco(c.id) > 0 and (select sum(x.amount_cents) from leg_charge_refunds x where x.charge_id = c.id and x.status not in ('failed', 'rejected')) > c.amount_cents - tramo_al_banco(c.id)))`, [r.id])).rowCount) return fallarDevolucionTramo(r, "charge_disputed");
+      or (tramo_al_banco(c.id) > 0 and (select sum(x.amount_cents) from leg_charge_refunds x where x.charge_id = c.id and x.status not in ('failed', 'rejected')) > c.amount_cents - tramo_al_banco(c.id)))`, [r.id])).rowCount) return fallarDevolucionTramo(r, "charge_disputed", true);
   const m = (await db().query<{ gref: string | null }>(`update leg_charge_refunds set gateway_ref = case when sent_at is null then 'leg_charge_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
   if (!m) return ((await leerDv(r.id))?.st ?? "failed");
   const { llaveDe } = await import("./cobros");
@@ -553,8 +553,8 @@ export async function ejecutarDevolucionTramo(id: string): Promise<"done" | "pen
   return fallarDevolucionTramo(r, codigo);
 }
 /* Stripe dijo que no (al mandarla, o la consulta la halló fallida): fallida, con su alerta (una vez). */
-async function fallarDevolucionTramo(r: Dv, codigo: string): Promise<"done" | "pending" | "failed" | "awaiting" | "rejected"> {
-  const f = await db().query(`update leg_charge_refunds set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending' and manual_at is null`, [r.id, codigo]);
+async function fallarDevolucionTramo(r: Dv, codigo: string, sinMandar = false): Promise<"done" | "pending" | "failed" | "awaiting" | "rejected"> {
+  const f = await db().query(`update leg_charge_refunds set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending' and manual_at is null and (not $3::boolean or sent_at is null)`, [r.id, codigo, sinMandar]); // lo que otro ya mandó no se da por fallido
   if (f.rowCount) await (await import("./dinero-alertas")).alertar("refund_failed", `leg_charge_refunds:${r.id}`, { monto: r.amt, ciudad: r.city, detalle: {
     es: codigo === "charge_disputed" ? `La devolución ${r.id} de un envío (tramo ${r.tramo}) no se mandó: el banco tiene, o ya resolvió, una disputa de ese cobro. Cuando la cierre, mira si todavía falta algo.` : `Stripe no aceptó la devolución ${r.id} de un envío (tramo ${r.tramo}): ${codigo}. Revísala en Stripe y con quien pagó.`,
     en: codigo === "charge_disputed" ? `Delivery refund ${r.id} (leg ${r.tramo}) was not sent: the bank has, or already closed, a dispute on that charge. Once it closes, check whether anything is still due.` : `Stripe did not accept delivery refund ${r.id} (leg ${r.tramo}): ${codigo}. Check it in Stripe and with the payer.` } }).catch(() => undefined);

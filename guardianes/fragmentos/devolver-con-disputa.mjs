@@ -31,11 +31,11 @@ export function devolverConDisputa({ existsSync, falla, sinComent, archivos, rea
   // (2)
   if (!orden(fn("cobros", "anotarDevolucionPago"), "for update`", "await quedaDe(c, p0.id)", "if (q0.disputa) return { ok: false", "if (q0.banco > 0 && p.amount - p.refunded <= 0) return { ok: false", "insert into refunds")) mal("cobros", "la puerta común mira la disputa con el cobro tomado y antes de anotar");
   if (!/refunded: q0\.devuelto \+ q0\.banco \}/.test(fn("cobros", "anotarDevolucionPago"))) mal("cobros", "la puerta común descuenta lo que ya devolvió el banco");
-  if (!orden(fn("cobros", "ejecutarDevolucionPago"), "sent_at is null and (cobro_en_disputa(refunds.payment_id) or (cobro_al_banco(refunds.payment_id) > 0", '"charge_disputed"', "update refunds set gateway_ref", "pasarela.devolver(")) mal("cobros", "la que nunca se mandó no sale si el banco abrió una disputa");
+  if (!orden(fn("cobros", "ejecutarDevolucionPago"), "sent_at is null and (cobro_en_disputa(refunds.payment_id) or (cobro_al_banco(refunds.payment_id) > 0", '"charge_disputed"', "null, false, true)", "update refunds set gateway_ref", "pasarela.devolver(")) mal("cobros", "la que nunca se mandó no sale si el banco abrió una disputa");
   for (const n of ["devolverOperacion", "anotarDevolucionOperacion"]) if (!/not cobro_en_disputa\(p\.id\) then/.test(fn("cobros", n)) || !/disputa: true \}/.test(fn("cobros", n))) mal("cobros", `${n}: un cobro en disputa no ofrece nada, y lo dice`);
   // (3)
   if (!orden(fn("bol", "anotarDevolucion"), "for update`", "await quedaDe(", "if (q.disputa) throw", "if (q.banco > 0 && x.k.total > q.queda) throw", "insert into refunds")) mal("bol", "boletos: con el cobro tomado y antes de anotar");
-  if (!orden(fn("bol", "ejecutarDevolucion"), "r.sent_at is null and (cobro_en_disputa(r.payment_id)", '"charge_disputed")', "update refunds set gateway_ref")) mal("bol", "boletos: la que nunca se mandó no sale con una disputa");
+  if (!orden(fn("bol", "ejecutarDevolucion"), "r.sent_at is null and (cobro_en_disputa(r.payment_id)", '"charge_disputed", true)', "update refunds set gateway_ref")) mal("bol", "boletos: la que nunca se mandó no sale con una disputa");
   // (4)
   const cx = fn("cobros", "devolverAlCancelar");
   if (!/if \(q\.disputa\) \{[\s\S]{0,220}?await deber\(\);\s*return \{ e: "disputada"/.test(cx) || !/if \(!f && r\.disputa\) \{ await deber\(\);/.test(cx)) mal("cobros", "cancelar con una disputa deja la deuda, que espera al banco");
@@ -65,7 +65,8 @@ export function devolverConDisputa({ existsSync, falla, sinComent, archivos, rea
   pide("leg_charge_refunds_disputa", "la base no deja anotar la de un envío en disputa, ni lo que ya devolvió el banco", /if tramo_en_disputa\(new\.charge_id\) then raise exception/, /new\.amount_cents > tramo_queda\(new\.charge_id\) then raise exception/);
   if (!mig.some((f) => /create trigger leg_charge_refunds_disputa before insert on leg_charge_refunds/.test(sqlDe(f)))) falla(G, M, 0, "falta el disparador de los envíos");
   if (!orden(fn("rep", "intencionDevolucionTramo"), "from leg_charges where id = $1::bigint for update", "tramo_en_disputa(c.id) as disputa", "if (t?.disputa) return { ok: false", "t.resto = Math.max(0, t.resto - t.banco)", "insert into leg_charge_refunds")) mal("rep", "envíos: la disputa se mira con el cobro tomado y antes de anotar");
-  if (!orden(fn("rep", "ejecutarDevolucionTramo"), "r.sent_at is null and (tramo_en_disputa(c.id)", '"charge_disputed")', "pasarela.devolver(")) mal("rep", "envíos: la que nunca se mandó no sale con una disputa");
+  for (const [a, f] of [["cobros", "fallarDevolucionPago"], ["bol", "fallarDevolucionBoletos"], ["rep", "fallarDevolucionTramo"]]) if (!/not \$3::boolean or (r\.)?sent_at is null/.test(fn(a, f))) mal(a, `${f}: daría por fallida, por una disputa, una devolución que otro ya mandó`);
+  if (!orden(fn("rep", "ejecutarDevolucionTramo"), "r.sent_at is null and (tramo_en_disputa(c.id)", '"charge_disputed", true)', "pasarela.devolver(")) mal("rep", "envíos: la que nunca se mandó no sale con una disputa");
   // (7)
   for (const f of archivos.filter((x) => /^(apps\/web|services)\/.*\.(tsx?|mjs|js)$/.test(x) && !ANOTAN.has(x) && existsSync(x))) if (/insert into refunds\b/.test(readFileSync(f, "utf8")) && /insert into refunds\b/.test(sinComent(f))) falla(G, f, 0, "anota una devolución por su cuenta: pasa por lib/cobros.ts (mira la disputa) o suma aquí su freno");
 }
