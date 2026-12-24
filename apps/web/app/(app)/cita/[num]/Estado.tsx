@@ -135,6 +135,9 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     if (sal.seg) H.pend = ["warning", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("No aceptan tu seguro", "They do not take your insurance"), E2(`La hora sigue guardada${sal.segHasta ? ` hasta las ${sal.segHasta}` : ` ${horasTxt(sal.segH, true)}`}. ${sal.sin ? "Puedes seguir con el precio sin seguro o buscar otro lugar." : "Aquí no atienden sin seguro: cambia de seguro o busca otro lugar."}`, `Your time is held${sal.segHasta ? ` until ${sal.segHasta}` : ` ${horasTxt(sal.segH, false)}`}. ${sal.sin ? "You can continue at the uninsured price or find another place." : "They do not see uninsured patients: change insurance or find another place."}`), E2("NO ACEPTAN TU SEGURO", "INSURANCE NOT ACCEPTED"), "bg-pro/20", "var(--tl-pro-ink)"];
     H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Cita confirmada", "Visit confirmed"), `${cap(diaL)}${E2(" a las ", " at ")}${horaL(c.m)}. ${sal.acepta ? E2("Aceptaron tu seguro. ", "They took your insurance. ") : ""}${queLlevar({ tele: sal.tele, seguro: sal.acepta, sinid: sal.sinid || sal.para === "mascota" }, es)}`, E2("CONFIRMADA", "CONFIRMED"), "bg-signal/20", "var(--tl-open-text)"];
     H.done = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Cita terminada", "Visit done"), `${cap(diaL)}${E2(" con ", " with ")}${withL}. ${E2("Pagaste en la consulta.", "You paid at the visit.")}`, E2("TERMINADA", "DONE"), "bg-signal/20", "var(--tl-open-text)"];
+    // Sin marcar, o con su «No llegó» ya borrado (6 meses): las dos se leen igual, y las dos son verdad.
+    if (c.sinMarcar) H.exp = ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("Tu cita ya pasó", "Your visit is over"), E2("Aquí no queda cómo terminó. No se cobró nada en la app.", "How it ended is not kept here. Nothing was charged in the app."), E2("YA PASÓ", "PAST"), "bg-ink/[.06]", "rgba(11,14,18,.6)"];
+    if (c.noshow) H.done = ["warning", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("No llegaste a tu cita", "You missed your visit"), E2(`Así lo marcó ${c.negocio.nombre}. No se cobró nada en la app. Si sí fuiste, llámalos.`, `${c.negocio.nombre} marked it this way. Nothing was charged in the app. If you did go, call them.`), E2("NO LLEGASTE", "MISSED"), "bg-pro/20", "var(--tl-pro-ink)"];
   }
   // Profesionales (4l): la consulta; nada se cobra en la app.
   const prof = c.pro;
@@ -151,9 +154,9 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   const [ic, icBg, icFg, t, line, pill, pillBg, pillFg] = H[c.st];
   const pend = c.st === "pend", ok = c.st === "ok", alt = c.st === "alt", done = c.st === "done", dead = c.st === "no" || c.st === "exp" || c.st === "cx";
   const steps = [{ label: E2("Solicitud enviada", "Request sent"), time: horaL(c.enviada), state: "done" },
-    { label: pend ? `${E2("Esperando a ", "Waiting for ")}${who1}` : ok || done ? (c.auto ? E2("Confirmada al instante", "Confirmed instantly") : `${E2("Confirmada por ", "Confirmed by ")}${who1}`) : alt ? E2("Propuso otra hora", "Proposed another time") : c.st === "no" ? E2("No pudo tomarla", "Could not take it") : c.sinMarcar ? E2("Quedó sin marcar", "Left unmarked") : c.st === "exp" ? E2("Sin respuesta", "No reply") : E2("Cancelada", "Cancelled"),
+    { label: pend ? `${E2("Esperando a ", "Waiting for ")}${who1}` : ok || done ? (c.auto ? E2("Confirmada al instante", "Confirmed instantly") : `${E2("Confirmada por ", "Confirmed by ")}${who1}`) : alt ? E2("Propuso otra hora", "Proposed another time") : c.st === "no" ? E2("No pudo tomarla", "Could not take it") : c.sinMarcar ? (sal ? E2("Ya pasó", "Past") : E2("Quedó sin marcar", "Left unmarked")) : c.st === "exp" ? E2("Sin respuesta", "No reply") : E2("Cancelada", "Cancelled"),
       time: c.contestada != null ? horaL(c.contestada) : pend && c.plazo?.abierto ? `~${mins.toUpperCase()}` : "", state: pend || alt ? "current" : "done" },
-    ...(dead ? [] : [{ label: E2("Tu cita", "Your appointment"), time: `${diaS} ${horaL(c.m)}`.toUpperCase(), state: done ? "done" : ok ? "current" : "next" }, { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" }])];
+    ...(dead ? [] : [{ label: E2("Tu cita", "Your appointment"), time: `${diaS} ${horaL(c.m)}`.toUpperCase(), state: done ? "done" : ok ? "current" : "next" }, ...(c.noshow ? [] : [{ label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" }])])];
   // Auto y Hogar: el camino de la visita (diseño: en camino → en tu casa / en el taller → trabajando → listo).
   if (c.rubro && (ok || done) && !c.noshow) {
     // 21 dic (Auto D-3) · La hora de cada paso que ya pasó (de los eventos de la lista blanca; hoy solo la hora, otro día con su fecha).
@@ -224,6 +227,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     }
   }
   if (!dead && prof) plata.push(["store", E2("En la oficina", "At the office"), c.total ? dinero(c.total) : "$0", "var(--tl-ink)", c.paso === "hired" ? E2("Honorario − crédito + extras que aceptaste. Lo del gobierno, aparte, a la agencia. Nada se cobra en la app.", "Fee − credit + extras you accepted. The government fee goes separately to the agency. Nothing is charged in the app.") : E2("Antes de contratar te dan el total por escrito. Nada se cobró en la app.", "Before hiring you get the total in writing. Nothing was charged in the app.")]);
+  else if (sal && c.noshow) plata.push(["check", E2("En la app", "In the app"), E2("Nada", "Nothing"), "var(--tl-ink)", E2("No llegaste: no se cobró nada.", "You did not go: nothing was charged.")]);
   else if (!dead && sal) plata.push(["store", E2("En la consulta", "At the visit"), nm(sal.precio).split(" · ")[0] ?? "", "var(--tl-ink)", sal.para === "mascota" ? E2("Nada se cobró en la app.", "Nothing was charged in the app.") : E2("Copago o precio sin seguro. Nada se cobró en la app.", "Copay or uninsured price. Nothing was charged in the app.")]);
   else if (!dead && libre && c.plan) plata.push(["calendar", E2("Va en tu plan", "On your plan"), E2("Incluida", "Included"), "var(--tl-open-text)", E2("Esta visita va incluida en tu plan.", "This visit is included in your plan.")]);
   else if (!dead && libre) plata.push(["check", E2("La visita es gratis", "The visit is free"), E2("Gratis", "Free"), "var(--tl-open-text)", E2("No pagas nada por la visita.", "You pay nothing for the visit.")]);
@@ -354,7 +358,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
             </div>
           </div>
         )}
-        {done && (
+        {done && !c.noshow && (
           <div data-screen-label="Cita · calificar" className="rounded-[20px] border border-ink/[.07] bg-white p-4 text-center">
             {c.resena ? (
               <button type="button" onClick={() => router.push(`/n/${c.negocio.id}/resena/tuya`)} className="flex w-full items-center justify-center gap-2 text-[13px] font-bold"><Icon name="check" size={15} color="var(--tl-open)" />{E2("Tu reseña está publicada", "Your review is posted")}<span className="text-action">{E2("Ver", "See")}</span></button>

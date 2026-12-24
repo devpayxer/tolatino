@@ -42,6 +42,8 @@ export async function citaResponder(id: string, numero: string, paso: PasoCita, 
   const r = await citaPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, async (c) => {
     // La auditoría dice lo que quedó escrito, no lo que mandó la pantalla (un precio que no aplica o un pago sin nada por pagar no se guardan).
     const q = cierra ? (await c.query<{ total: number; como: ComoPago | null }>(`select total_cents as total, local_paid as como from operations where business_id = $1 and number = $2 and kind = 'appointment'`, [a.negocio.id, String(numero)])).rows[0] : null;
+    // DO-3 · Doctores: la auditoría no se borra nunca y un «No llegó» sí (6 meses): aquí queda «Cerrada», llegara o no.
+    if (a.negocio.category_id === "NEG-SALUD" && (paso === "nollego" || paso === "terminada")) return auditar(c, a, "cita.cerrada", { cita: numero, estado: "Cerrada" });
     await auditar(c, a, `cita.${paso === "noseguro" ? "por_decidir" : paso}`, // sin decir que es por su seguro
       { cita: numero, estado: PASO_L[paso], ...(q ? { ...(a.negocio.category_id === "NEG-SALUD" ? {} : { total_cents: q.total }), ...(q.como ? { pago: comoPagoL(true)[q.como] } : {}) } : {}) });
   }, mi, ci);

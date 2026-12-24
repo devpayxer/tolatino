@@ -12,6 +12,7 @@ de caso, A-number, documentos ni estatus migratorio.
 | Tu seguro | Tipo, plan y solo los **4 últimos** números | Tú; el consultorio de esa cita, en el detalle de la cita (también después de que pasa) |
 | Motivo de la cita | Solo la opción que tocaste | El negocio de esa cita |
 | Tu nota | **Cifrada**; se borra 30 días después de terminar la cita | Quien atiende citas en ese negocio |
+| «No llegó» | La marca que pone el consultorio; se borra a los 6 meses | Tú, ese consultorio y el equipo de To'Latino. Ningún otro consultorio la ve |
 | Foto de una factura o recibo (Ayuda) | Privada; se borra 90 días después de cerrar la solicitud | El negocio y el equipo de To'Latino (queda registrado) |
 | Tu reseña | El texto y tus respuestas | Todos: por eso no se publica con diagnósticos, medicinas, A-number ni números de caso |
 
@@ -24,7 +25,7 @@ de caso, A-number, documentos ni estatus migratorio.
 - Tu nota y tu motivo no salen en búsquedas, analítica, exportaciones ni en El Compa. Tu seguro tampoco sale en búsquedas, en El Compa ni en el archivo que exporta un negocio. Sí viene en tu archivo de «Descargar mis datos» y en el que arma el equipo de To'Latino cuando atiende un pedido de tus datos.
 - Nadie del equipo de To'Latino ve tu nota o tus fotos sin abrir un caso de Ayuda, y eso queda registrado.
 - Si el equipo entra a mirar el panel de un consultorio, de tu cita ve que hay una **cita**, su número, tu nombre y la hora: ni el servicio, ni tu seguro, ni para quién es, ni lo que escribiste en la Ayuda.
-- Los avisos de tu cita no dicen el servicio ni nada de tu seguro. «Al calendario» guarda «Cita», la hora, la dirección y el número de la cita: ni el servicio ni el nombre del consultorio.
+- Los avisos de tu cita no dicen el servicio ni nada de tu seguro. «Al calendario» guarda solo «Cita», la hora y un enlace a tu cita: ni el servicio, ni la dirección, ni el nombre del consultorio.
 
 ## English
 
@@ -37,6 +38,7 @@ A-numbers, documents or immigration status.
 | Your insurance | Type, plan and only the **last 4** digits | You; the office of that appointment, in the appointment detail (also after it is over) |
 | Reason for the appointment | Only the option you tapped | The business of that appointment |
 | Your note | **Encrypted**; deleted 30 days after the appointment ends | Whoever handles appointments at that business |
+| “No-show” | The mark the clinic sets; erased after 6 months | You, that clinic and the To'Latino team. No other clinic sees it |
 | Photo of a bill or receipt (Help) | Private; deleted 90 days after the request is closed | The business and the To'Latino team (it is logged) |
 | Your review | The text and your replies | Everyone: that is why it isn't posted with diagnoses, medicines, A-numbers or case numbers |
 
@@ -49,4 +51,4 @@ A-numbers, documents or immigration status.
 - Your note and your reason don't appear in searches, analytics, exports or in El Compa. Your insurance doesn't appear in searches, in El Compa or in the file a business exports either. It does come in your «Download my data» file and in the one the To'Latino team prepares when it handles a request for your data.
 - Nobody on the To'Latino team sees your note or your photos without opening a Help case, and that is logged.
 - If the team opens a clinic's dashboard to look, all it sees of your visit is that there is a **visit**, its number, your name and the time: not the service, your insurance, who it is for or what you wrote in Help.
-- Notices about your visit don't say the service or anything about your insurance. “Add to calendar” saves “Appointment”, the time, the address and the booking number: not the service or the clinic's name.
+- Notices about your visit don't say the service or anything about your insurance. “Add to calendar” saves only “Booking”, the time and a link to your booking: not the service, the address or the clinic's name.

@@ -2,6 +2,7 @@ import { usd } from "./dinero-comun";
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
+import { valores } from "./config";
 import { TIPO_SQL } from "./tipo-negocio";
 import { LANGS_SALUD, PRO_DEF, PRO_LEGAL, proKind, type Aseguradora, type Bi, type HerrPro, type HerrSalud, type HerrSP } from "./salud-pro-comun";
 
@@ -37,15 +38,15 @@ export async function herramientaSP(negocio: string, rubro: "salud" | "pro", c?:
     `select svc_kind as k, price_cents as c, coalesce(svc_attrs, '{}'::jsonb) as a from items where business_id = $1 and module = 'svc' and removed_at is null and sell and status = 'live'`, [negocio])).rows;
   const fv = new Set(b.fv ?? []);
   if (rubro === "salud") {
-    const cat = await catalogoSeguros(negocio, c), st = await estadoDelNegocio(negocio, c);
-    const h = (await q.query<{ ins: string[]; sin: boolean; cash: number | null; langs: string[]; tele: boolean; nuevos: boolean; wait: number | null; escala: boolean; sinid: boolean; interp: boolean }>(
-      `select insurers as ins, uninsured as sin, cash_cents as cash, langs, tele, new_patients as nuevos, walk_wait_min as wait, sliding as escala, no_id as sinid, interp from health_settings where business_id = $1`, [negocio])).rows[0];
+    const cat = await catalogoSeguros(negocio, c), st = await estadoDelNegocio(negocio, c), F = await valores("sp_nollego_veces", "sp_nollego_meses"), faltas = { veces: F.sp_nollego_veces, meses: F.sp_nollego_meses };
+    const h = (await q.query<{ ins: string[]; sin: boolean; cash: number | null; langs: string[]; tele: boolean; nuevos: boolean; wait: number | null; escala: boolean; sinid: boolean; interp: boolean; llamar: boolean }>(
+      `select insurers as ins, uninsured as sin, cash_cents as cash, langs, tele, new_patients as nuevos, walk_wait_min as wait, sliding as escala, no_id as sinid, interp, call_after_noshow as llamar from health_settings where business_id = $1`, [negocio])).rows[0];
     const walk = svc.some((s) => s.k === "walk");
-    if (h) return { rubro, st, ...h, ins: h.ins.filter((k) => cat.some((x) => x.key === k)), wait: h.wait ?? 20, walk, cat } satisfies HerrSalud;
+    if (h) return { rubro, st, ...h, ins: h.ins.filter((k) => cat.some((x) => x.key === k)), wait: h.wait ?? 20, walk, faltas, cat } satisfies HerrSalud;
     const ins0 = Array.isArray(b.attrs?.ins) ? (b.attrs.ins as string[]).filter((k) => cat.some((x) => x.key === k)) : [];
     // DO-1 · El precio sin seguro es el que puso el consultorio; sin él, null: la app no pone uno de fábrica. Guardián saludPrecioDeclarado.
     return { rubro, st, ins: ins0, sin: fv.has("sinseguro") || !ins0.length, cash: cashValido(Number(b.attrs?.cash) * 100), langs: fv.has("esp") ? ["es"] : [], tele: fv.has("tele"),
-      nuevos: true, walk, wait: Math.max(0, Math.min(180, Number(b.attrs?.wait ?? 20) || 20)), escala: fv.has("escala"), sinid: fv.has("sinid"), interp: fv.has("interp"), cat };
+      nuevos: true, walk, wait: Math.max(0, Math.min(180, Number(b.attrs?.wait ?? 20) || 20)), escala: fv.has("escala"), sinid: fv.has("sinid"), interp: fv.has("interp"), llamar: false, faltas, cat };
   }
   const kind = proKind(b.tipo), legal = PRO_LEGAL.includes(kind), D = PRO_DEF[kind] ?? { days: 2, warr: 0, est: true };
   const p = (await q.query<{ days: number; warr: number; est: boolean; cos: number | null; cmp: boolean; plan: boolean; urgente: boolean }>(

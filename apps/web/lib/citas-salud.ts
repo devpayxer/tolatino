@@ -12,6 +12,7 @@ import { edadMinima } from "./catalogo-sub";
 import { precioCambio } from "./total-servicio";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
+import { historiaSalud } from "./salud-faltas";
 
 /* El Booking de Doctores (Fase 4 · 4j · neg-salud-flow.js APP-NEG-SALUD-BOOKING: 1 Tu seguro + para quién + motivo → 2 Día y
    hora → 3 Revisa y envía). Usa el motor de citas (agenda de cada persona, candado por negocio). Lo propio:
@@ -107,10 +108,9 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const H = await herramientaSP(negocio, "salud", c);
     if (!H || H.rubro !== "salud") { await c.query("rollback"); return no("Ese lugar no está disponible.", "That place is not available."); }
     if (!conSeguro) H.sin = true; // en el veterinario no hay seguro que pedir
-    if (!H.nuevos) {
-      const antes = (await c.query(`select 1 from operations where user_id = $1 and business_id = $2 and kind = 'appointment' and status = 'done' limit 1`, [userId, negocio])).rowCount;
-      if (!antes) { await c.query("rollback"); return no("Por ahora solo atienden a quien ya fue antes.", "For now they only see people who have been there before."); }
-    }
+    const hist = await historiaSalud(c, userId, negocio);
+    if (hist.debeLlamar) { await c.query("rollback"); return no(`No llegaste a ${H.faltas.veces} citas con ${x.name} en los últimos ${H.faltas.meses} meses. Para pedir otra, llama ${alSitio(tipo)}.`, `You missed ${H.faltas.veces} visits with ${x.name} in the last ${H.faltas.meses} months. To request another, call ${sitioSalud(tipo, false)}.`); }
+    if (!H.nuevos && !hist.paciente) { await c.query("rollback"); return no("Por ahora solo atienden a quien ya fue antes.", "For now they only see people who have been there before."); }
     // Tu seguro: uno guardado en tu cuenta o «No tengo seguro». El servidor decide si lo aceptan.
     let seg: (SeguroRef & { last4: string | null }) | null = null;
     if (!conSeguro || f.seg === "none") seg = { kind: "none", insurer: null, plan: null, last4: null };

@@ -5,6 +5,7 @@ import { SERVICIO_VIVO } from "./visible-publico";
 import { misSeguros, type Seguro } from "./mis-seguros";
 import type { CatSeguro, Clinica } from "./salud-compat";
 import { herramientaSP } from "./salud-pro";
+import { historiaSalud } from "./salud-faltas";
 import type { HerrSalud } from "./salud-pro-comun";
 
 /* La ficha de un consultorio (4i · fase4-salud-pro.md §4i): servicios con su forma de cobrar, quién atiende (solo con
@@ -17,7 +18,7 @@ export type SaludPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   secciones: { id: string; name: Bi }[]; servicios: SvcPub[]; gente: ProfPub[];
   clinica: Clinica; h: Omit<HerrSalud, "cat">; espera: { min: number; hace: number } | null; tags: string[];
-  cat: CatSeguro[]; segs: Seguro[]; sesion: boolean; can: boolean; booking: boolean; auto: boolean; // auto: confirma al instante (no hay plazo que decir)
+  cat: CatSeguro[]; segs: Seguro[]; sesion: boolean; can: boolean; booking: boolean; paciente: boolean; debeLlamar: boolean; auto: boolean; // paciente · debeLlamar: su historia con ESTE consultorio (lib/salud-faltas.ts) · auto: confirma al instante (no hay plazo que decir)
   tipo: TipoSalud; // DO-2 · consultorio, farmacia, laboratorio, equipo o veterinario
 };
 
@@ -29,7 +30,7 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
   if (!b || b.cat !== "NEG-SALUD") return null;
   const off = b.off ?? {};
   if (off.svc) return null;
-  const [S, I, G, H, C, segs] = await Promise.all([
+  const [S, I, G, H, C, segs, hist] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<SvcPub>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.is_free as gratis, coalesce(i.duration_min, 30) as dur,
@@ -46,6 +47,7 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
     herramientaSP(negocio, "salud"),
     db().query<{ wait: number | null; hace: number | null }>(`select walk_wait_min as wait, (extract(epoch from now() - walk_wait_at) / 60)::int as hace from health_settings where business_id = $1`, [negocio]),
     userId ? misSeguros(userId) : Promise.resolve([] as Seguro[]),
+    historiaSalud(db(), userId, negocio),
   ]);
   if (!H || H.rubro !== "salud" || !I.rows.length) return null;
   const { cat: cat0, ...h } = H;
@@ -56,12 +58,14 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
   const espera = h.walk && w?.wait != null && w.hace != null && w.hace <= 180 ? { min: w.wait, hace: w.hace } : null;
   const tipo = tipoSalud(b.subs);
   const usados = new Set(I.rows.map((s) => s.sec));
+  // DO-3 · «Solo mis pacientes»: quien ya fue sí pide su cita aquí (sin cuenta abierta no se sabe: se comprueba al entrar). Quien no llegó varias veces, llama.
+  const enLinea = (b.mods ?? []).includes("citas") && !off.citas && (h.nuevos || !userId || hist.paciente) && !hist.debeLlamar;
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto },
     secciones: S.rows.filter((s) => usados.has(s.id)), servicios: I.rows.map((s) => ({ ...s, seg: tipo === "mascota" ? [] : s.seg.filter((k) => h.ins.includes(k)), ...(tipo === "mascota" ? { mascota: true } : {}) })), gente: G.rows, tipo,
     clinica: { st: h.st, ins: h.ins, sin: h.sin, cash: h.cash, escala: h.escala }, h, espera, tags: b.fv ?? [], cat, segs, sesion: !!userId,
-    can: (b.mods ?? []).includes("citas") && !off.citas && h.nuevos,
+    can: enLinea, paciente: hist.paciente, debeLlamar: hist.debeLlamar,
     // 4j: el Booking de Doctores (/n/{id}/consulta) cuando el consultorio toma citas en línea.
-    booking: (b.mods ?? []).includes("citas") && !off.citas && h.nuevos, auto: b.auto,
+    booking: enLinea, auto: b.auto,
   };
 }
