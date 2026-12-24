@@ -17,6 +17,12 @@ const casos = [
   ['apps/web/lib/zz-equipo.ts', null, "export const q = `select 1 from business_members m where m.business_id = $1 and m.user_id = $2 and m.status = 'active' order by (m.kind = 'owner') desc`;\n", CASA],
   ['apps/web/lib/zz-equipo.ts', null, "export const q = `select user_id from business_members where business_id = $1 and 'ord' = any(panel_access)`;\n", SOLA],
   ['packages/db/migrations/9998_zz.sql', null, "create or replace function zz(p uuid) returns boolean language sql as $$ select exists (select 1 from business_members m where m.user_id = p and m.panel_access && array['ord']) $$;\n", 'una función nueva lee panel_access'],
+  [L + 'puerta.ts', "from equipo_hoy m join events e on e.business_id = m.business_id\n          where m.user_id = $1 and m.partes && array['all', 'evt']::text[]", "from business_members m join events e on e.business_id = m.business_id\n          where m.user_id = $1 and m.status = 'active' and m.panel_access && array['all', 'evt']::text[]", SOLA],
+  ['apps/web/app/api/puerta/vivo/route.ts', "select equipo_hoy_puede($1, $2::uuid, '{evt}') as si", "select true as si where $1 <> $2::text", 'el Monitor de la puerta en vivo'],
+  ['apps/web/app/api/puerta/vivo/route.ts', 'if (parte === null) pronto();', '', 'cuando cambia el equipo'],
+  ['apps/web/app/api/puerta/vivo/route.ts', 'if (await mira()) try { ctl', 'if (!cerrado) try { ctl', 'en cada latido'],
+  ['apps/web/app/api/puerta/vivo/route.ts', 'if (!si) {', 'if (false) {', 'en cada latido'],
+  ['packages/db/migrations/1245_quitar_sin_dejar_citas.sql', "p_parte <> 'equipo' and not exists", 'not exists', 'el cambio de equipo se avisa siempre'],
   [L + 'llamada.ts', "equipo_hoy_puede(s.business_id, $2::uuid, array['ord', 'dlv']) as neg", 'true as neg', 'la llamada de un envío'],
 ];
 let bien = 0;

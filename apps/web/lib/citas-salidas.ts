@@ -1,6 +1,7 @@
 import "server-only";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente } from "./cita-cierre";
+import { POR_ASIGNAR } from "./cita-por-asignar";
 import type { Q } from "./citas";
 import { devolverAlCancelar, soltarRetencion } from "./cobros";
 import { cfgSql } from "./config";
@@ -82,8 +83,11 @@ export async function moverHora(c: Q, x: Mover): Promise<boolean> {
 }
 
 /* false: la cita ya cambió, ya empezó o ya era de esa persona. La hora, la franja y los recordatorios siguen igual. */
-export async function cambiarPersona(c: Q, x: { id: string; a: string; por: Mover["por"] }): Promise<boolean> {
-  const r = await c.query(`update operations set member_id = $2::uuid, updated_at = now()
+export async function cambiarPersona(c: Q, x: { id: string; a: string; relevo?: true; por: Mover["por"] }): Promise<boolean> {
+  // E-4 · `relevo`: quien la llevaba se va (citas-relevo); vale para toda cita viva. La que esperaba respuesta a otra hora vuelve a pendiente, a su hora.
+  const r = x.relevo ? await c.query(`update operations set member_id = $2::uuid, status = case when status = 'change_proposed' then 'pending' else status end, respond_by = case when status = 'change_proposed' then greatest(respond_by, (select vence from plazo_cita(business_id, scheduled_at, sent_at))) else respond_by end, updated_at = now()
+      where id = $1::bigint and kind = 'appointment' and status in ('pending', 'change_proposed', 'confirmed') and coalesce(status_detail, '') not in ('done', 'noshow') and member_id is distinct from $2::uuid`, [x.id, x.a])
+    : await c.query(`update operations set member_id = $2::uuid, updated_at = now()
       where id = $1::bigint and kind = 'appointment' and status = 'confirmed' and coalesce(status_detail, '') = '' and member_id is distinct from $2::uuid`, [x.id, x.a]);
   if (!r.rowCount) return false;
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [x.id, x.por.evento, x.por.actor, x.por.id, x.por.nota ? JSON.stringify(x.por.nota) : null]);
@@ -181,6 +185,7 @@ const RECLAMO_ABIERTO = `exists (select 1 from help_requests h where h.operation
 const SIN_MARCAR = `o.kind = 'appointment' and o.status = 'confirmed' and (coalesce(o.status_detail, '') in ('', 'road') or (o.status_detail = 'live' and coalesce(o.details->>'rubro', '') in ('', 'salud')))
         and o.scheduled_at < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}) and ${FIN_SQL} < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")})
         and not (coalesce(o.details->>'plan', '') <> '' and negocio_se_fue(o.business_id)) -- la visita pagada de un plan: lib/planes.ts › barrerVisitasSinDar
+        and not ${POR_ASIGNAR} -- E-4 · sin nadie que la atendiera no «quedó sin marcar»: se cancela y se devuelve (citas-relevo)
         and not ${RECLAMO_ABIERTO} and not exists (select 1 from payments p where p.operation_id = o.id and ((p.kind in ('estimate', 'extra') and p.status = 'held')
           or exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending')))`;
 async function cerrarSinMarcar(a: Avisos, numero: string | null) {

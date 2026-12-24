@@ -11,7 +11,8 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { diaReal, FALTA_FECHA_SQL, quienLaDio, RENUEVA_DIAS } from "@/lib/licencias-comun";
 import { fechaIso } from "@/lib/admin-alcohol-comun";
 import { db, tx } from "@/lib/db";
-import { accesoPanel, type Acceso } from "@/lib/panel";
+import { accesoPanel, puedeParte, type Acceso } from "@/lib/panel";
+import { abreGrupo, GRUPOS_AVISO } from "@/lib/equipo-partes";
 import { aBase, diaValido, type DiaPanel } from "@/lib/panel-reglas";
 import { type CambioPrecio } from "@/lib/dinero-comun";
 
@@ -175,20 +176,22 @@ export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<Res>
   return { ok: true };
 }
 
-/* ── 9n · Panel › Más › Lo que te avisamos (L934, hueco #10): el dueño (o quien tiene todo el panel) apaga o enciende un grupo de avisos del
-   negocio. Lo de dinero, disputas y sanciones no tiene grupo: siempre llega. Queda en la auditoría. ── */
-const GRUPOS_AVISO = ["pedidos", "citas", "reservas", "eventos", "resenas", "mensajes", "equipo", "inventario"] as const;
+/* ── 9n · Panel › Más › Lo que te avisamos (L934, hueco #10). E-3 · Cada persona apaga o enciende LO SUYO (member_notif_prefs), nunca lo de otra, y solo
+   de lo que abren sus partes; «turno» = también fuera de mi turno. Lo de dinero, disputas y sanciones no tiene grupo: siempre le llega a la dueña. Queda en la auditoría. ── */
 export async function avisoNegocio(id: string, pref: string, on: boolean): Promise<Res> {
-  const a = await entrar(id);
+  const a = await entrar(id, ""); // cualquiera del equipo: cada quien lo suyo
   if (!a) return SIN_ACCESO;
-  if (a.kind !== "owner" && !a.partes.includes("all")) return no("Solo el dueño cambia los avisos del negocio.", "Only the owner changes the business notifications.");
-  if (!(GRUPOS_AVISO as readonly string[]).includes(String(pref))) return no("Ese aviso no existe.", "That notification does not exist.");
-  await tx(async (c) => {
-    await c.query(`insert into business_notif_prefs (business_id, pref, off, updated_by) values ($1, $2, $3, $4) on conflict (business_id, pref) do update set off = excluded.off, updated_by = excluded.updated_by, updated_at = now()`,
-      [a.negocio.id, pref, !on, a.yo.id]);
-    await auditar(c, a, "panel.avisos", null, { aviso: pref, encendido: !!on });
+  const parte = pref === "turno" ? null : GRUPOS_AVISO[pref as keyof typeof GRUPOS_AVISO];
+  if (parte === undefined || (pref === "turno" && a.kind === "owner")) return no("Ese aviso no existe.", "That notification does not exist.");
+  if (parte && !abreGrupo(a.partes, pref as keyof typeof GRUPOS_AVISO)) return no("Ese aviso es de una parte del panel que no llevas.", "That notification belongs to a dashboard part you do not have.");
+  const ok = await tx(async (c) => {
+    const r = await c.query(`insert into member_notif_prefs (member_id, pref, off)
+      select e.member_id, $3, $4 from equipo_hoy e where e.business_id = $1 and e.user_id = $2::uuid order by (e.kind = 'owner') desc limit 1
+      on conflict (member_id, pref) do update set off = excluded.off, updated_at = now()`, [a.negocio.id, a.yo.id, pref, !on]);
+    if (r.rowCount) await auditar(c, a, "panel.avisos", null, { aviso: pref, encendido: !!on });
+    return !!r.rowCount;
   });
-  return { ok: true };
+  return ok ? { ok: true } : SIN_ACCESO;
 }
 
 /* ── 9n · Feriados, vacaciones, días propios y «Abro por temporada» (L114) ──

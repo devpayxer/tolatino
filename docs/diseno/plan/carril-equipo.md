@@ -32,7 +32,7 @@ Quién es del equipo hoy y con qué partes se contesta en un solo sitio de la ba
 | 6 | El aviso guarda de qué persona del equipo es (`notifications.member_id`). Al leer la campana, al mandar el push y al soltar el SMS se vuelve a mirar: si ya no está o perdió la parte, no se ve, no cuenta y no sale. Caminos: campana, contador, en vivo, abrir el aviso, encolar y mandar el push, respaldo por SMS, SMS en cola que se reintenta, y la descarga de datos de la persona. Los que insertan por su cuenta (Mensajes, El Compa) pasan por la función |
 | 7 | `unaVez` sigue siendo por persona: un reintento no repite. «Correo»: hoy no hay avisos por correo; no se promete en ningún texto |
 
-## E-4 · Quitar, suspender, cambiar permiso, irse (1243-1244)
+## E-4 · Quitar, suspender, cambiar permiso, irse (1245)
 | Regla | Cómo |
 |---|---|
 | 1 | Antes de quitar: cuántas citas por venir, trabajos empezados, conversaciones y clientes tiene, y tres salidas: pasarlas a otra persona, dejarlas «por asignar», cancelarlas con aviso |
@@ -60,3 +60,74 @@ cambiarse la suya, tocar al dueño, por la función del servidor: no. 9. Dos a l
 que pide respuesta. 18. Una devolución que falla: la persona sigue y se dice.
 
 Revisión: este plan, por otro modelo antes de construir (23 dic: 13 hallazgos, todos recogidos arriba); el código, una ronda de dos miradas (permisos y datos; dinero y carreras).
+
+## E-6 · «Mis citas»: cada quien ve y mueve solo lo suyo (24 dic)
+**Comparado con:** Fresha (nivel «Basic»: la persona ve su propia agenda, sin precios ni la de los demás; el teléfono del cliente se da aparte) y Square Appointments (permiso «ver solo su calendario», y el de «ver los
+datos del cliente» separado). Se toma: parte propia en el puesto, su agenda por día y los datos del cliente recortados. Nosotros además: la dirección solo con la cita confirmada, y se apaga sola a los 7 días.
+
+**La parte `own` («Mis citas»).** Va en `business_members.panel_access`, como las demás. «Profesional» pasa a ser `["own"]` donde el negocio da citas (Belleza, Auto, Hogar, Doctores, Profesionales). Quien hoy tiene `ord` lo
+conserva: nadie cambia lo que puede hacer sin que el dueño lo diga. Con `ord` o `all`, `own` sobra y no se guarda. «Sin panel» no ve citas. Donde el cliente es reservado, `own` sí se puede dar (solo ve lo suyo); `ord` como
+único puesto sigue esperando igual que hoy.
+
+**La regla, una sola: `lib/citas-quien.ts`.** `quienCita(c, negocio, persona, { mid })` → `"todo"` (`ord` o `all`, por `equipo_hoy_puede`), `"mia"` (tiene `own` hoy y `mid` es una fila activa de ese negocio con su mismo `user_id`),
+`"renta"` (igual, silla rentada, solo con el interruptor `citas.mi_silla`, apagado) o `null`. `citaPaso` la pregunta DENTRO de la transacción, con el candado del negocio y la cita leída con `for update`; `actorId` vacío es el sistema.
+
+| Regla | Prueba |
+|---|---|
+| 1. Ve solo las citas suyas de ese negocio; el número de otra da «no existe», no «no puedes» | por la pantalla y por la acción |
+| 2. Ve: día, hora, duración, servicio, nombre corto, nota, vehículo y lo que pidió. Nunca precio, depósito, pago, ayuda ni historial de dinero | la respuesta del servidor no trae esas llaves |
+| 3. Dirección, entrada y teléfono: solo confirmada y viva (hasta que se cierra) | antes, durante y después |
+| 4. Terminadas: 7 días, sin dirección, teléfono, nota ni fotos. Pendientes, propuestas, rechazadas y canceladas: no salen | por estado |
+| 5. En Doctores y Profesionales: ni motivo, ni nota, ni situación, ni seguro (el permiso para leerlos es la pieza siguiente) | la respuesta no los trae |
+| 6. Marca: `llego` (Belleza, Doctores, Profesionales), `camino`, `llegue`, `empezar`, `listo`, `nadie` (Auto y Hogar, con las reglas de siempre). Nada más | cada paso no permitido, por la acción |
+| 7. «No había nadie» se queda el depósito: avisa a quien lleva «Hoy y pedidos» y al dueño, con quién lo marcó | aviso y auditoría |
+| 8. Perder el puesto, salir del equipo o que le pasen la cita a otra persona mientras toca: ese paso no entra | carrera con dos conexiones |
+| 9. Todo paso queda en la auditoría con su persona | fila de `audit_entries` |
+| 10. Avisos, una vez cada uno: cita nueva confirmada, cambió la hora, ya no es tuya. Solo día, hora y servicio; en Doctores y Profesionales, sin servicio. Nunca a quien tiene `ord` (ya recibe los del negocio) | cada caso, y dos barridos seguidos |
+
+**Avisos.** Un disparador en `operations` (al cambiar estado, persona u hora de una cita) deja la cita en una cola si la persona de antes o la de ahora tiene `own`. El barrido de cada minuto compara con lo último que se le dijo a esa
+persona y avisa la diferencia. Así ningún camino que mueve citas tiene que acordarse. Si alguien pierde `own`, no se le avisa nada más.
+
+**Pantalla.** Sección «Mis citas» del panel (`/panel/{negocio}/citas`), en la barra solo con `own` y sin `ord`; el que solo tiene `own` aterriza ahí. Por día: hoy, mañana, después, y «Terminadas». Detalle con sus botones.
+La ven igual teléfono y computadora. El Super Admin ve la parte en Equipo como las demás.
+
+**Archivos.** Migración 1250 (cola, lo ya dicho, 3 plantillas de la persona y 1 del negocio, `own` en `biz_parte`); `lib/citas-quien.ts`, `lib/equipo-partes.ts`, `lib/equipo-permisos.ts`, `lib/panel.ts`, `lib/citas-flujo.ts` (solo `citaPaso`), `lib/barrido.ts`;
+`app/panel/MisCitas.tsx`, `acciones-mias.ts`, la ruta y la barra. Guardián `misCitasSoloLoMio` y su «al revés»; `pruebas/e2e/mis-citas.cjs`; ayuda ES/EN.
+**No entra:** la foto privada (la regla es de Auto), «Mi silla» (Servicios), el motivo del paciente (pieza siguiente). **Costo:** medio día, ~3 % de la semana.
+
+### E-6 · Lo que quedó decidido al revisar (24 dic, antes de subir)
+- **«Hoy y pedidos» contiene «Mis citas».** Nunca se guardan juntas, y quien lleva Hoy y Equipo puede dar Mis citas (`cubre`, `sinRepetir`).
+- **Cerrar una cita se mira antes de cobrar.** Quien solo tiene las suyas no cierra, y así no se cobra nada antes de decirle que no.
+- **«Ya llegó», desde una hora antes.** «Recibí el carro», aceptar, mover, cancelar, el estimado y el cierre siguen con quien lleva Hoy y pedidos.
+- **Qué sale en la ficha:** solo la lista escrita en `lib/citas-quien.ts`. Ni precios, ni placa o VIN, ni respuestas libres, ni fotos. En Doctores, abogados y Niños, tampoco la nota ni lo que pidió.
+- **Teléfono, dirección y entrada, solo con la cita abierta.** Las terminadas quedan 7 días sin eso.
+- **Los avisos salen de la base** (disparador y cola de la 1250). Llevan día, hora y servicio, nunca al cliente. «No había nadie» se apunta en la misma transacción y el dueño se entera aunque el envío falle.
+- **Quien ya era Profesional sigue con Hoy y pedidos** hasta que el dueño lo cambie; la migración no da «Mis citas» a nadie.
+- **La silla rentada no entra.** La agrega Servicios en su pieza, en `citas-quien-regla.ts`.
+- **La pantalla se lee sola cada 15 s** y al volver a ella; no usa el canal en vivo de Hoy.
+- **Durante el despliegue**, la app anterior no sabe guardar a alguien con «Mis citas»: lo rechaza y no cambia nada. Dura lo que tarda en cambiar la app.
+
+
+### «Ver motivo y nota del paciente» (24 dic)
+- **Clave `pac`**, solo en Doctores (`NEG-SALUD`), apagada de fábrica. Se suma a `ord`; sin `ord` no se guarda. El dueño la tiene siempre y solo la da quien la tiene.
+- **Al salir de Doctores se apaga sola**, y queda en la auditoría.
+- **No se ofrece todavía** (`PACIENTE_LISTO` en `lib/equipo-partes.ts`): se enciende en el mismo cambio en que la ficha de la cita la lea con `leePaciente` y apunte cada lectura. Un guardián exige las dos cosas juntas.
+  La lectura, la pantalla y el registro son de Doctores, y con ellas entra su línea en la ayuda.
+- **Comparación (ayuda pública, 24 dic).** [Fresha](https://www.fresha.com/help-center/knowledge-base/team/100687-create-permission-roles) da por separado el calendario (el suyo o el de todos) y los datos del cliente (completos o solo el nombre); aquí se separa además lo que el paciente escribió.
+  De sus notas no dice si un permiso las tapa.
+
+### 14 y 17 · Quién entra al panel y a cuál negocio (24 dic)
+- **El panel abre el último negocio usado** (`business_members.panel_visto_at`, 1251), también desde otro aparato. Solo elige entre los que `equipo_hoy` abre; la primera vez, el propio antes que donde es del equipo.
+- **Se apunta al abrir el panel o cambiar de sección** (`/api/panel/abierto`), como mucho una vez por minuto en el mismo negocio. Un panel encendido que se lee solo no cuenta. La vista de solo lectura del Super Admin no lo mueve.
+- **«Cuentas con acceso al panel»** (Super Admin › Negocio › Equipo) lista al dueño y a cada persona con partes: cuáles y cuándo entró. Quitar y devolver el acceso siguen abajo, en Staff.
+- **Los avisos de aforo y de ajuste de un evento** van a Eventos de ese negocio, y «Quitar acceso», a Equipo. Antes llevaban a otro negocio o a una pantalla que no existe.
+- **Comparación (ayuda pública, 24 dic).** [Square](https://squareup.com/help/us/en/article/8713-switch-between-square-accounts-in-square-dashboard) y [Fresha](https://www.fresha.com/help-center/knowledge-base/workspace-settings/101696-switch-between-workspaces) cambian de negocio desde arriba con una sola cuenta: se toma igual.
+  Ninguna dice que recuerde el último negocio usado, ni se encontró cómo enseña la última entrada: esas dos partes son nuestras.
+
+## Relevo (24 dic)
+Hecho: E-1 a E-6 (1240-1250), el último negocio y las cuentas con acceso en el 360° (1251), la cuenta de cobro y los boletos por dueño (1247), los porteros al cambiar de dueño (1248), Profesional al cambiar de categoría (1249) y el permiso `pac`, apagado y sin ofrecer.
+Falta, y va a LAUNCH:
+- **Con CTA-2 (Arreglos) en `main`:** quien vende ve, antes de aceptar, los eventos con boletos vendidos y «si el nuevo los cancela, se devuelve de ese dinero»; los dos ven y aceptan «Lo que A ya cobró y B va a cumplir», que se recalcula al cambiar; en ese mismo commit se quita el freno (`cobraPorLaApp`, guardián T15b). También S-71, segunda capa.
+- **Con Doctores:** `PACIENTE_LISTO` pasa a `true` en el mismo commit que la lectura en `citas-panel.ts`, su registro en la auditoría y la línea de ayuda (el guardián pide las dos cosas juntas).
+- **Porteros en un negocio que pasa a Free:** Eventos sale con candado y el dueño nuevo no puede quitar desde ahí a los que siguen hasta que termine el evento.
+- Los cambios de dueño de antes de la 1248 no cerraron porteros: revisar a mano los que haya.

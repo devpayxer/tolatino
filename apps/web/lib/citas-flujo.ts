@@ -14,6 +14,7 @@ import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente, finalMalo, marcarPa
 import { aDom, abrirPropuesta, alCancelar, barrerSalidas, devolverLoCobrado, LLEGUE_ANTES_MIN, moverHora, SALIDA_SQL } from "./citas-salidas";
 import { esComoPago } from "./pago-local";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, DIAS, type Q } from "./citas";
+import { POR_ASIGNAR, SIN_QUIEN, sinNadie } from "./cita-por-asignar";
 
 /* La vida de una cita después de enviarla (Fase 3 · 3c; prototipo citaVals y Panel v2 reqRow/detBlocks k='cita'):
    - El negocio (o la silla) responde: Confirmar (se cobra el depósito retenido), Otra hora (el sistema propone la
@@ -32,6 +33,7 @@ const no = (es: string, en: string): ResC => ({ ok: false, msg: { es, en } });
 const NUM = /^C-\d{1,10}$/;
 /* Las categorías que dan citas: responder, proponer y aceptar otra hora vale para todas (Doctores y Profesionales también). */
 const CON_CITA = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
+import { PASOS_SUYOS, quienCita } from "./citas-quien-regla";
 import { usd as money } from "./dinero-comun";
 import { cargoVisto } from "./monto-visto";
 import { yaEsHora } from "./ya-es-hora";
@@ -60,6 +62,9 @@ export async function citaDelNegocio(c: import("pg").PoolClient, negocio: string
   await ponerAcceso(c, { negocio });
   return leerCita(c, "o.business_id = $1 and o.number = $2", [negocio, numero], bloquear);
 }
+/* E-4 · La llevaba alguien que ya no está y nadie la tomó todavía. (Una cita que nunca tuvo persona, de un negocio que no elige con quién, no es esto.) */
+export { POR_ASIGNAR };
+export const porAsignar = async (c: Q, o: Pick<Op, "id" | "mid">): Promise<boolean> => !o.mid && (await sinNadie(c, o.id));
 /* Al empezar la cita ya no hay hora que cambiar: el cambio abierto, de cualquiera de los dos lados, se cierra (si no, seguiría abierto en el panel y en su cita). */
 const cerrarCambio = (c: Q, op: string) => c.query(`update change_proposals set status = 'expired', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [op]);
 export const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "system" | "compa", actorId: string | null, note?: Bi) =>
@@ -82,7 +87,7 @@ const diaBi = (es: string, en: string): Bi => ({ es, en });
 const altBi = (d: { alt_dia: string | null; alt_dia_en: string | null; alt_hora: string | null }): Bi | string => (d.alt_dia && d.alt_hora ? { es: `${d.alt_dia} ${d.alt_hora}`, en: `${d.alt_dia_en} ${d.alt_hora}` } : "");
 /* Doctores (4j · §3): cada aviso tiene su versión neutra (sin consultorio, servicio ni paciente); el que no la tiene no sale. */
 const SAL_C: Record<string, string> = { cita_ok: "sal_cita_ok", cita_ok_dep: "sal_cita_ok", cita_no: "sal_cita_no", cita_alt: "sal_cita_alt", cita_exp: "sal_cita_exp", cita_rec: "sal_cita_rec", cita_alt_fin: "sal_cita_alt_fin", cita_sinmarcar: "sal_cita_sinmarcar",
-  cita_prop: "sal_cita_prop", cita_prop_ret: "sal_cita_prop_ret", cita_pasada: "sal_cita_pasada", cita_biz_cx: "sal_cita_biz_cx", cita_noshow: "sal_cita_noshow" };
+  cita_prop: "sal_cita_prop", cita_prop_ret: "sal_cita_prop_ret", cita_pasada: "sal_cita_pasada", cita_por_asignar: "sal_cita_por_asignar", cita_biz_cx: "sal_cita_biz_cx", cita_noshow: "sal_cita_noshow" };
 const SAL_N: Record<string, string> = { biz_cita_cx: "biz_sal_cx", biz_cita_alt_ok: "biz_sal_alt_ok", biz_cita_tarde: "biz_sal_tarde", biz_cita_sinmarcar: "biz_sal_sinmarcar", biz_cita_prop_no: "biz_sal_prop_no", biz_cita_prop_fin: "biz_sal_prop_no", biz_cita_exp: "biz_sal_cita_exp", biz_cita_alt_fin: "biz_sal_cita_alt_fin" };
 // Profesionales (4l): al negocio nunca el trámite (los avisos que lo nombran tienen su versión sin {servicio}).
 const PRO_N: Record<string, string> = { biz_cita_cx: "biz_pro_cx" };
@@ -331,16 +336,30 @@ export type PasoCita = "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | 
 /* Lo que el negocio se queda del depósito: lo que de verdad se cobró, menos lo devuelto. */
 const seQueda = (o: Pick<Op, "pay" | "amount" | "dep" | "refunded">) => o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
 const QUEDA_BI = (n: number): Bi => ({ es: ` El depósito de ${money(n)} se lo queda el negocio. Si no fue así, pide ayuda desde tu cita.`, en: ` The business keeps the ${money(n)} deposit. If that is not right, ask for help from your booking.` });
-export async function citaPaso(negocio: string, numero: string, paso: PasoCita, actorId: string, alGuardar?: AlGuardar, millas?: number | null, cierre?: Cierre | null): Promise<ResC> {
+export async function citaPaso(negocio: string, numero: string, paso: PasoCita, actorId: string, alGuardar?: AlGuardar, millas?: number | null, cierre?: Cierre | null, relevo = false): Promise<ResC> { // relevo (E-4): «No puedo» porque quien la llevaba se va; vale también mientras el paciente elige
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   await vencerCitas({ negocio, numero });
-  if (paso === "nollego" || paso === "nadie" || paso === "entregado" || paso === "terminada") await cobrarAntesDeCerrar({ negocio, numero });
+  // E-6 · Cerrar cobra ANTES de la transacción: quien no lleva «Hoy y pedidos» se queda aquí.
+  if (paso === "nollego" || paso === "nadie" || paso === "entregado" || paso === "terminada") {
+    if (actorId) {
+      const q = await quienCita(db(), negocio, actorId, { mid: (await db().query<{ m: string | null }>(`select member_id::text as m from operations where business_id = $1 and number = $2`, [negocio, numero])).rows[0]?.m ?? null });
+      if (q !== "todo" && !(q === "mia" && PASOS_SUYOS.has(paso))) return no("Esa cita no existe.", "That booking does not exist.");
+    }
+    await cobrarAntesDeCerrar({ negocio, numero });
+  }
   let despues: (() => Promise<void>) | null = null;
   const r = await txAuditada(alGuardar, async (c): Promise<ResC> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     await ponerAcceso(c, { negocio });
     const o = await leerCita(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
+    // E-6 · ¿Quién la mueve? Se mira aquí, con la cita ya bloqueada: si se la pasaron a otra persona o perdió su puesto hace un segundo, no entra. Sin actor es el sistema.
+    const quien = actorId ? await quienCita(c, negocio, actorId, o) : "todo";
+    if (!quien) return no("Esa cita no existe.", "That booking does not exist.");
+    if (quien === "mia") {
+      if (!PASOS_SUYOS.has(paso)) return no("Eso lo marca quien lleva «Hoy y pedidos».", "Whoever has “Today and orders” marks that.");
+      if (paso === "llego" && o.mins_to > LLEGUE_ANTES_MIN) return no(`Todavía es temprano: marca «Ya llegó» desde 1 hora antes de las ${horaL(hm2m(o.hm))}.`, `It is still early: mark “They are here” from 1 hour before ${horaL(hm2m(o.hm))}.`);
+    }
     const ya = no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
     // Doctores: «No aceptamos su seguro» — la hora queda guardada (Configuración · sp_seguro_guardar_h) y el paciente elige (seguir sin seguro, otro seguro u otro consultorio).
     if (paso === "noseguro") {
@@ -351,14 +370,15 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       despues = async () => { await avisarSeg(numero); };
       return { ok: true };
     }
-    if (o.detail === "seg") { const h = await valor("sp_seguro_guardar_h"); return no(`El paciente está eligiendo qué hacer (hasta ${h} h).`, `The patient is choosing what to do (up to ${h} h).`); }
+    if (o.detail === "seg" && !(paso === "nopuedo" && relevo)) { const h = await valor("sp_seguro_guardar_h"); return no(`El paciente está eligiendo qué hacer (hasta ${h} h).`, `The patient is choosing what to do (up to ${h} h).`); }
     if (paso === "confirmar" || paso === "nopuedo") {
       // H-1b · «No puedo» vale también mientras el cliente decide si le sirve la otra hora: se cierra la propuesta y sigue el mismo camino (la retención se suelta y la hora queda libre).
       const ok = paso === "confirmar", alt = !ok && o.status === "change_proposed";
       if (o.status !== "pending" && !alt) return o.status === "expired" ? { ok: false, msg: vencidaPanel(o) } : ya;
+      if (ok && (await porAsignar(c, o))) return SIN_QUIEN; // E-4 · primero se dice quién la atiende
       if (alt) await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and side = 'business' and status = 'open'`, [o.id]);
       await c.query(`update operations set status = $2, answered_at = now(), confirmed_at = case when $2 = 'confirmed' then now() end, updated_at = now() where id = $1::bigint`, [o.id, ok ? "confirmed" : "declined"]);
-      await ev(c, o.id, ok ? "accepted" : "declined", "member", actorId);
+      await ev(c, o.id, ok ? "accepted" : "declined", actorId ? "member" : "system", actorId || null); // E-4 · "" = lo dijo el sistema (barrerRelevos)
       if (!ok) await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "No puede tomar la cita (el negocio)", en: "Cannot take the booking (the business)" }, por: "business", actorId: null });
       despues = ok
         ? async () => { await cobrarOperacion(o.id); await avisarCliente(numero, o.dep ? "cita_ok_dep" : "cita_ok"); }
@@ -384,6 +404,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       return { ok: true };
     }
     if (o.status !== "confirmed") return ya;
+    if (await porAsignar(c, o)) return SIN_QUIEN; // E-4 · ni «Llegó» ni «No llegó» (que se queda el depósito) sin decir quién la atendía
     const freno = await frenoPorReclamo(c, o.id, paso); if (freno) return { ok: false, msg: freno }; // S-85 · en un solo lugar, para todos los pasos de una cita confirmada
     // ── Auto y Hogar: la cita o la visita en curso (status_detail road → in → work → ready → done; noshow). ──
     const rubro = o.det?.rubro as string | undefined;
@@ -512,6 +533,7 @@ export async function citaCambio(negocio: string, numero: string, que: "aceptar"
       await ev(c, o.id, "change_declined", "member", actorId);
       return { ok: true };
     }
+    if (await porAsignar(c, o)) return SIN_QUIEN;
     if (o.detail) return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen."); // ya empezó: su hora no se mueve
     const freno = await frenoPorReclamo(c, o.id, "cambio"); if (freno) return { ok: false, msg: freno }; // S-85
     const x = await contexto(c, negocio, undefined, { loAceptado: true }); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE · la cita ya está aceptada
@@ -570,6 +592,11 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       if (o.status !== "pending" || o.detail !== "seg" || o.det?.rubro !== "salud") return ya;
       // DO-1 · Solo donde atienden sin seguro (se mira aquí, con la cita bloqueada: la pantalla puede ser vieja).
       if (!(await c.query(`select 1 from health_settings where business_id = $1 and uninsured`, [o.biz])).rowCount) return no("Este consultorio no atiende sin seguro. Cambia de seguro o busca otro consultorio.", "This clinic does not see uninsured patients. Change insurance or find another clinic.");
+      // E-4 · Su doctor ya no está y todavía no hay otro: no se confirma sin decir quién atiende, y su hora no vence mientras tanto.
+      if (await porAsignar(c, o)) {
+        await c.query(`update operations set respond_by = greatest(respond_by, (select vence from plazo_cita(business_id, scheduled_at, sent_at))), updated_at = now() where id = $1::bigint`, [o.id]);
+        return no("El consultorio está cambiando a quien te atiende. Tu hora sigue guardada: vuelve a tocar aquí cuando te avisemos.", "The clinic is changing who sees you. Your time is still held: tap here again once we let you know.");
+      }
       const sin = Math.max(0, Math.round(Number(o.det?.sinSeg ?? 0))), esc = o.det?.esc === true, L = sin ? money(sin) : "", gratis = o.det?.gratis === true; // DO-1 · sin precio dicho no es «Gratis»
       await c.query(`update operations set status = 'confirmed', status_detail = null, respond_by = null, confirmed_at = now(), total_cents = $2, subtotal_cents = $2,
                        details = jsonb_set(jsonb_set(details, '{seguro,acepta}', 'false'::jsonb), '{precio}', $3::jsonb), updated_at = now() where id = $1::bigint`,

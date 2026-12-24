@@ -82,9 +82,15 @@ export async function candadoDeDisputa(c: Pick<PoolClient, "query">, stripeId: s
 // 3 dic (revisión de Fable de e59d2ad, M4) · El aviso al negocio sale después del commit: si se cortaba (o no quedaba), el reintento del webhook ya no
   // la veía nueva y el negocio no se enteraba nunca. Ahora va con su llave (unaVez: una vez por disputa y dueño) cada vez que llega un evento de la
 // disputa, y dice si quedó: el webhook falla si no y el reintento lo manda. undefined si no hay a quién avisar.
+/* S-72 (1247) · Boletos que vendió un dueño anterior: la disputa es de su dinero y se le dice a esa persona, no a quien lleva el negocio hoy. null: es del dueño de hoy (o no son boletos). */
+async function deAntes(op: string): Promise<{ uid: string | null; n: string } | null> {
+  return (await qAcceso<{ uid: string | null; n: string }>({ sistema: "disputas" }, `select v.uid::text, b.name as n from operations o join businesses b on b.id = o.business_id cross join lateral evt_venta_dueno(o.id) v where o.id = $1::bigint and not v.hoy`, [op])).rows[0] ?? null;
+}
 export async function avisarDisputa(r: { id: string; biz: string | null; op: string | null }, monto: number): Promise<boolean | undefined> {
   if (!r.biz || !r.op) return undefined;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [r.op])).rows[0]?.n ?? "";
+  const antes = await deAntes(r.op);
+  if (antes) return antes.uid ? (await import("./avisos")).avisar(antes.uid, "biz_dispute_antes", { num, monto: money(monto), negocio: antes.n }, { href: "/soporte", unaVez: `disputa-${r.id}` }).catch(() => false) : undefined;
   return (await import("./avisos")).avisarNegocio(r.biz, "biz_dispute", { num, monto: money(monto) }, { href: `/panel/${r.biz}/cobros`, unaVez: `disputa-${r.id}` }).catch(() => false);
 }
 
@@ -154,7 +160,9 @@ export async function avisarCierreDisputa(d: { id: string; biz: string | null; o
   const st = d.st;
   if (!["won", "lost"].includes(st) || !d.biz || !d.op) return undefined;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [d.op])).rows[0]?.n ?? "";
-  return (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado: st === "won" ? { es: "el banco nos dio la razón, el dinero se queda", en: "the bank sided with us, the money stays" } : { es: "el banco le dio la razón al cliente", en: "the bank sided with the customer" } }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-fin-${d.id}` }).catch(() => false);
+  const antes = await deAntes(d.op), resultado = st === "won" ? { es: "el banco nos dio la razón, el dinero se queda", en: "the bank sided with us, the money stays" } : { es: "el banco le dio la razón al cliente", en: "the bank sided with the customer" };
+  if (antes) return antes.uid ? (await import("./avisos")).avisar(antes.uid, "biz_dispute_end_antes", { num, resultado, negocio: antes.n }, { href: "/soporte", unaVez: `disputa-fin-${d.id}` }).catch(() => false) : undefined;
+  return (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-fin-${d.id}` }).catch(() => false);
 }
 
 /* 24 dic · Hasta hoy, una consulta que el banco cerraba sin contracargo quedaba como «perdida» y se le dijo al negocio que ganó el cliente. A cada perdida se le pregunta su estado real una

@@ -1,6 +1,7 @@
 import "server-only";
 import { marcarDerivados } from "./tipo-cambio";
 import type { PoolClient } from "pg";
+import { candadoEquipo, quitarProfesional } from "./equipo-permisos";
 import { asegurarTarifa } from "./tarifa";
 import { accesoPuesto, ponerAcceso, volverAcceso } from "./acceso-db";
 
@@ -139,6 +140,8 @@ export async function enCurso(c: Pick<PoolClient, "query">, id: string): Promise
    queda; el duplicado queda «merged» (sale de todo y su ficha redirige). Si el que queda no tiene dueño y el duplicado sí, el dueño pasa con él. */
 export async function aplicarFusion(c: PoolClient, x: { queda: string; dup: string; aprobo: string; motivo: string }): Promise<Aplicado> {
   await tomarTraspasos(c, [x.queda, x.dup]);
+  for (const id of [x.queda, x.dup].sort()) await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [id]); // E-4 · quien sale suelta sus citas: el mismo candado que reservar y confirmar, y antes que las filas
+  for (const id of [x.queda, x.dup].sort()) await candadoEquipo(c, id); // S-71 · nadie da partes ni invita mientras cambia el dueño (después del de las citas, como al quitar a alguien)
   const L = (await c.query<{ id: string; name: string; status: string; owner: string | null; city_id: string }>(
     `select id, name, status, owner_user_id::text as owner, city_id from businesses where id = any($1::text[]) order by id for update`, [[x.queda, x.dup]])).rows;
   const q = L.find((b) => b.id === x.queda), d = L.find((b) => b.id === x.dup);
@@ -179,6 +182,7 @@ export async function aplicarFusion(c: PoolClient, x: { queda: string; dup: stri
 /* Cambiar de categoría: cambian sus módulos en la ficha, sus filtros y «lo que importa» en reseñas. Las subcategorías se vacían (el dueño elige
    las de la nueva) y de los filtros quedan solo los que existen en la categoría nueva (o en todas). */
 export async function aplicarCategoria(c: PoolClient, x: { id: string; a: string }): Promise<Aplicado> {
+  await candadoEquipo(c, x.id); // JT · nadie da «Profesional» mientras cambia la categoría; antes que la fila del negocio
   const b = (await c.query<{ name: string; status: string; owner: string | null; cat: string }>(`select name, status, owner_user_id::text as owner, category_id as cat from businesses where id = $1 for update`, [x.id])).rows[0];
   if (!b || !VIVO.includes(b.status)) return { ok: false, msg: "El negocio ya no está activo." };
   if (b.cat === x.a) return { ok: false, msg: "Ya está en esa categoría." };
@@ -190,6 +194,7 @@ export async function aplicarCategoria(c: PoolClient, x: { id: string; a: string
   await asegurarTarifa(c, x.id); // si pasa a Auto u Hogar: su tarifa por hora, la de fábrica (si ya la tuvo, la suya)
   await marcarDerivados(c, x.id); // si ya tuvo la herramienta de esa categoría, el barrido rehace su tarjeta y sus filtros
   const avisos: Aviso[] = b.owner ? [{ uid: b.owner, tpl: "biz_categoria_cambio", vars: { negocio: b.name, categoria: cat.es, categoria_en: cat.en }, href: `/panel/${x.id}`, ref: ["business", x.id] }] : [];
+  avisos.push(...(await quitarProfesional(c, x.id)));
   return { ok: true, avisos, antes: { categoria: cat.antes }, despues: { categoria: cat.es, subcategorias: "las elige el dueño" } };
 }
 
@@ -206,6 +211,8 @@ const VIVO_TRASPASO = ["active", "temp_closed", "hidden"];
 export async function aplicarTransferencia(c: PoolClient, x: { id: string; a: string; de?: string | null; traspaso?: string | null; aprobo?: string | null }): Promise<Aplicado> {
   const previo = await accesoPuesto(c);
   await tomarTraspasos(c, [x.id]);
+  await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.id]); // E-4 · quien sale suelta sus citas: el mismo candado que reservar y confirmar, y antes que las filas
+  await candadoEquipo(c, x.id); // S-71 · nadie da partes ni invita mientras cambia el dueño (después del de las citas, como al quitar a alguien)
   await ponerAcceso(c, { sistema: "traspaso" });
   const b = (await c.query<{ name: string; status: string; owner: string | null }>(`select name, status, owner_user_id::text as owner from businesses where id = $1 for update`, [x.id])).rows[0];
   if (!b || !(x.traspaso ? VIVO_TRASPASO : VIVO).includes(b.status)) return { ok: false, msg: "El negocio ya no está activo.", en: "The business is no longer active." };

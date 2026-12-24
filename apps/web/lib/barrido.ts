@@ -47,6 +47,10 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 22 dic (Citas · salidas) · «No me atendieron» sin respuesta del negocio a tiempo: la cita se cancela y vuelve lo pagado. Y la rebaja acordada a media cita que no se terminó de aplicar.
         ["citasNoAtendidas", async () => (await import("./citas-no-atendida")).barrerNoAtendidas()], ["ayudaRebajas", async () => (await import("./ayuda-acuerdo")).barrerRebajas()],
         ["cuentasDeCobro", async () => (await import("./cobro-queda-alertas")).revisarCuentas()], // Seguridad · S-95
+        ["relevos", async () => (await import("./citas-relevo")).barrerRelevos()], // E-4 · la cita de quien se fue del equipo: su devolución y el aviso
+        ["misCitas", async () => (await import("./citas-quien")).avisarMisCitas()], // E-6 · a quien atiende: cita nueva, cambió la hora, salió de su agenda
+        ["duenoNuevo", async () => (await import("./equipo-cambio-dueno")).avisarCambioDeDueno()], // S-71 · a cada persona cuyo panel quedó vacío
+        ["invitacionesDeNoche", async () => (await import("./avisos")).barrerInvitacionesDeNoche()], // E-2 · la invitación al equipo mandada de noche sale a las 7 AM
         ["depositoSobra", async () => (await import("./deposito-sobra")).barrerSobras()],
         ["depositoTope", async () => (await import("./deposito-tope")).barrerTopes()], // Hogar (0835) · el depósito que pasó del tope del estado al aprobar
         // 23 dic (decisiones DE y EB, subida 2) · Lo que nadie aceptó de quien ya no sigue se cancela y su dinero vuelve; y la visita pagada de un plan que nadie marcó. Antes del aviso «negociosIdos».

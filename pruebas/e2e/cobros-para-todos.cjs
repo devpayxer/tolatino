@@ -112,7 +112,7 @@ const CASOS = {
     const t = await llenar(); C.ok(!/\$50\b/.test(t) && !(await cli.locator('[data-screen-label="Inscripción · método de pago"]').count()), 'sin cuenta, inscribirse no enseña los $50 ni pide tarjeta'); await C.foto(cli, '4-sin-cuenta');
     await conectar(C, p, id);
     const t2 = await llenar(); C.ok(/\$50\b/.test(t2), 'con la cuenta, la inscripción de $50 rige sola'); await tarjeta(cli, 'Inscripción · método de pago'); await C.foto(cli, '7-inscripcion');
-    await clic(cli.getByRole('button', { name: 'Enviar solicitud' })); await cli.waitForURL(/\/insc\/I-\d+/, { timeout: 15000 });
+    await clic(cli.getByRole('button', { name: 'Enviar solicitud' })); await cli.waitForURL(/\/insc\/I-\d+/, { timeout: 15000 }).catch(async (e) => { throw new Error('no se envió; la página dice: ' + (await cli.locator('body').innerText()).slice(-900)); });
     await enElLibro(C, p, id, cli.url().match(/I-\d+/)[0], 5000, 400, 'Inscripción');
     C.ok(!C.err.length, 'sin errores en la pantalla' + (C.err.length ? ': ' + C.err[0] : ''));
   },

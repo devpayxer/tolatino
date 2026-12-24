@@ -69,6 +69,8 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
   motivo. **Descongelar** la abre otra vez.
 - **Cancelar y devolver todo** (Eventos · retirar, Admin): regla del módulo, cancela el evento → **devolución total** a cada comprador (boletos,
   mesa y extras; la comisión no se cobra; el costo de la tarjeta lo pone To'Latino); avisa a cada persona por SMS. Con motivo; queda en la auditoría.
+- **Un evento de un negocio que cambió de dueño** tiene una liquidación por cada dueño que vendió (la fila dice «dueño anterior» y su nombre): cada una con su cuenta, sus disputas y su deuda. Quien vendió esos boletos y hoy es del
+  equipo no decide nada sobre ellos. Si la cuenta de un dueño anterior no recibe pagos por más de 14 días, sale en el Inicio: hay que escribirle, porque ya no entra al panel.
 - **Liquidaciones** (pestaña de Eventos y boletos; Transacciones · ver): lo que se le paga a cada organizador por fecha: POR PAGAR · RETENIDAS ·
   PAGADO EN 30 DÍAS · POR DESCONTAR; filtros Pendientes · Retenidas · En camino · Pagadas · Ajustadas; **Retener** y **Soltar** con motivo
   (Transacciones · aprobar); **Exportar CSV** (Transacciones · exportar, auditado). Una disputa abierta, una cuenta que no recibe pagos o **una
@@ -234,6 +236,8 @@ adds payouts by status and cancellations.
   reason. **Unfreeze** opens them again.
 - **Cancel and refund everything** (Events · remove, Admin): module rule, it cancels the event → **full refund** to every buyer (tickets, table and extras; the
   commission is not charged; To'Latino covers the card cost); each person is notified by SMS. With a reason; it goes in the audit log.
+- **An event of a business that changed owners** has one payout per owner who sold (the row says “previous owner” and their name): each with its own account, disputes and debt. Whoever sold those tickets and is now on
+  the team decides nothing about them. If a previous owner's account can't receive payouts for more than 14 days, it shows on the Home screen: write to them, since they no longer have the dashboard.
 - **Payouts** (tab of Events and tickets; Transactions · view): what is paid to each organizer by date: TO PAY · HELD · PAID IN 30 DAYS · TO DEDUCT; filters
   Pending · Held · On its way · Paid · Adjusted; **Hold** and **Release** with a reason (Transactions · approve); **Export CSV** (Transactions · export,
   audited). An open dispute, an account that cannot receive payouts, or **a ticket refund Stripe marked as failed that nobody resolved** (since 2 Dec: «A ticket refund failed and isn’t resolved») holds and releases on its own (the refund, once refunded again or marked «Refunded outside» in Plans › Revenue › Alerts, or when the bank already returned it through a dispute; **Release** doesn't release it: «This hold releases on its own when the refund is resolved»; after more than 14 days —Settings › Events— it shows on the Home); the first big event of a new organizer and anything

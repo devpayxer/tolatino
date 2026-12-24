@@ -25,6 +25,8 @@ const PORQUE = {
   "acciones-compa#compaPanelPreguntar": COMPA, "acciones-compa#compaPanelPersona": COMPA, "acciones-compa#compaPanelIr": COMPA,
   "acciones-drive#driveCancelar": "más estricta: solo el dueño o quien tiene todo el panel (se comprueba abajo)",
   "acciones-fiesta#fiestaResponder": RETENIDO, "acciones-insc#inscResponder": RETENIDO, "acciones-noche#nocheResponder": RETENIDO, "acciones-viajes#viajeResponder": RETENIDO,
+  "acciones-equipo#equipoSoltar": "resolverLoSuyo pide «Cobros» si alguna cita tiene dinero (se comprueba abajo)", "acciones-equipo#equipoQuitar": "resolverLoSuyo pide «Cobros» si alguna cita tiene dinero (se comprueba abajo)",
+  "acciones-mias#miCitaMarcar": "sus seis pasos (llegó, en camino, ya llegué, empezar, listo, no había nadie) no aceptan, no rechazan y no cancelan: ninguno devuelve ni deja elegir un monto (lo guarda misCitasSoloLoMio)",
   "acciones-fiesta#fiestaNoEstaba": "decir que el cliente no estaba abre un caso que decide el equipo de To'Latino; quien toca no devuelve nada ni elige el monto",
   "acciones-mercado#mercPaso": PASOS, "acciones-mayoreo#mayoreoPaso": PASOS, "acciones-pedidos#pedidoPaso": PASOS,
   "acciones-pedidos#pedidoAjuste": "solo propone un cambio por alergia: su aviso (ord_cambio) nunca es el de un encargo, que es el único que devuelve (se comprueba abajo)",
@@ -81,6 +83,8 @@ export function cancelarPideCobros({ existsSync, falla, sinComent, archivos }) {
   }
   if (llegan.size < 25) falla(G, P, 0, `solo ${llegan.size} acciones llegan a una devolución: el guardián dejó de seguir las llamadas`);
   for (const k of Object.keys(PORQUE)) if (!llegan.has(k)) falla(G, `${ACC}${k.split("#")[0]}.ts`, 0, `${k}: la excepción ya no llega a una devolución; se quita de la lista`);
+  const sal = sinComent(W + "lib/equipo-salida.ts"), pide = sal.indexOf("if (cancela.some((v) => v.dinero) && !x.pay) return no("), hace = sal.indexOf("await cancelarCitaNegocio("), eq = sinComent(ACC + "acciones-equipo.ts");
+  if (pide < 0 || hace < pide || (eq.match(/resolverLoSuyo\(\{/g) ?? []).length !== 1 || !eq.includes('pay: !!(await accesoPanel(id, "pay")) })')) falla(G, ACC + "acciones-equipo.ts", 0, "quitar a alguien con citas pagadas devuelve sin «Cobros»");
   if (!/if \(!\(a\.kind === "owner" \|\| a\.partes\.includes\("all"\)\)\) return no\(/.test(cuerpo(sinComent(ACC + "acciones-drive.ts"), "driveCancelar"))) falla(G, ACC + "acciones-drive.ts", 0, "cancelar el viaje de DoorDash es solo del dueño o de quien tiene todo el panel");
   if (!sinComent(W + "lib/avisos.ts").includes('if (tpl !== "ord_cambio" && tpl !== "ord_exp" && await (await import("./encargos-ciclo")).avisarPasoEncargo(numero, tpl)) return;') || !/await avisarPedido\(num, "ord_cambio"\);/.test(cuerpo(sinComent(ACC + "acciones-pedidos.ts"), "pedidoAjuste"))) falla(G, W + "lib/avisos.ts", 0, "proponer un cambio por alergia avisa y nada más: no pasa por el aviso que devuelve un encargo");
   // (2)

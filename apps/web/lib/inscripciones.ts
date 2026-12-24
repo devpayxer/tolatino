@@ -221,11 +221,11 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     if (x.off.svc) { await c.query("rollback"); return no(`${x.name} no recibe inscripciones en línea por ahora: llama al lugar.`, `${x.name} is not taking online enrollments right now: call the place.`); }
     const cerrado = x.kn ? await noRecibeNinos(c, x.id, x.kn) : null; // Seguridad · S-36
     if (cerrado) { await c.query("rollback"); return no(cerrado.es, cerrado.en); }
-    // Iglesias con Free recibe solicitudes, hasta 10 al mes (§6 #6); Educación, Niños y Deporte siguen con Pro.
+    const cierre = await puertaInsc(negocio, s, c); if (cierre) { await c.query("rollback"); return no(cierre.msg.es, cierre.msg.en); }
     if (x.llama) { await c.query("rollback"); return no(`Aquí no te inscribes por la app: llama o escribe a ${x.name}.`, `You do not enroll in the app here: call or message ${x.name}.`); }
+    // Iglesias con Free recibe solicitudes, hasta 10 al mes (§6 #6); Educación, Niños y Deporte siguen con Pro.
     if (x.plan !== "pro" && x.rubro !== "fe") { await c.query("rollback"); return no(`Aquí no te inscribes por la app: llama o escribe a ${x.name}.`, `You do not enroll in the app here: call or message ${x.name}.`); }
     if (x.plan !== "pro" && await topeFe(c, x.id)) { await c.query("rollback"); return no(`${x.name} ya recibió las solicitudes de este mes en la app: llama a la oficina.`, `${x.name} already got this month's in-app requests: call the office.`); }
-    const cierre = await puertaInsc(negocio, s, c); if (cierre) { await c.query("rollback"); return no(cierre.msg.es, cierre.msg.en); }
     if (x.rubro === "ninos" && para !== "hijo") { await c.query("rollback"); return no("Los programas de niños se piden para tu hijo o hija.", "Kids programs are requested for your child."); }
     const nivel = s.lvl ? (NIVELES.includes(f.nivel as Nivel) ? (f.nivel as Nivel) : null) : null;
     if (s.lvl && !nivel) { await c.query("rollback"); return no("Elige el nivel.", "Pick the level."); }
@@ -884,6 +884,7 @@ export async function anotarmeEspera(userId: string, negocio: string, svcId: str
     if (cerrado) return no(cerrado.es, cerrado.en);
     if (x.plan !== "pro" || x.llama) return no("Aquí no hay lista de espera en la app: llama al lugar.", "There is no waitlist in the app here: call the place.");
     const cierre = await puertaInsc(negocio, s, c); if (cierre) return no(cierre.msg.es, cierre.msg.en);
+    if (x.llama) return no("Aquí no hay lista de espera en la app: llama al lugar.", "There is no waitlist in the app here: call the place.");
     if (grupo && !(await c.query(`select 1 from class_groups where id = $1::bigint and item_id = $2::bigint and status in ('open', 'started')`, [grupo, s.id])).rowCount) return no("Ese grupo ya no está.", "That group is gone.");
     if (banda && !(await c.query(`select 1 from care_openings where id = $1::bigint and business_id = $2 and removed_at is null`, [banda, negocio])).rowCount) return no("Esa edad ya no está.", "That age group is gone.");
     const ok = await c.query(`insert into waitlist_entries (business_id, city_id, item_id, group_id, band_id, user_id) values ($1, $2, $3::bigint, $4::bigint, $5::bigint, $6) on conflict do nothing`, [negocio, x.city, s.id, grupo, banda, userId]);

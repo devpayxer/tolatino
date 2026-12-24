@@ -50,6 +50,7 @@ Buscar · Lista · Aforo · Más → Mesas · Incidencias · Equipo · Cierre; e
 | Dos porteros escanean el mismo boleto al mismo tiempo | Entra una sola vez: uno ve VÁLIDO y el otro «Entró por Puerta … a las …». |
 | Se va la señal | Sigues escaneando con la lista de tu teléfono (arriba: SIN CONEXIÓN · N POR SUBIR); al volver la señal se sube sola. Ver «To'Latino Puerta sin señal». |
 | El negocio te quita de sus porteros | Tu puerta se cierra al momento: «Ya no tienes acceso a esta puerta». |
+| El negocio cambia de dueño | Terminas el evento que ya empezó o que empezaba en las 12 horas siguientes. Después no escaneas ahí hasta que el dueño nuevo te lo devuelva; te avisamos en los dos momentos. |
 | Escaneas el boleto de otro evento o de otro negocio | NO ES DE ESTE EVENTO, sin ningún dato de esa persona. |
 | Un pase de varios días | Entra una vez cada día. El boleto de un solo día, solo ese día (si no, ES DE OTRO DÍA). |
 | El cliente transfirió el boleto | Su QR viejo sale QR ANULADO; el nuevo lo tiene quien lo recibió. Mientras se transfiere, no entra ninguno. |
@@ -116,6 +117,7 @@ puerta desde el panel).
 | Two doorkeepers scan the same ticket at the same time | It enters only once: one sees VALID and the other «In through the … door at …». |
 | The signal drops | You keep scanning with your phone's list (at the top: OFFLINE · N TO UPLOAD); when the signal returns it uploads on its own. See «To'Latino Door without signal». |
 | The business removes you from its doorkeepers | Your door closes right away: «You no longer have access to this door». |
+| The business changes owner | You finish the event that had started or was starting within the next 12 hours. After that you don't scan there until the new owner gives it back; we tell you both times. |
 | You scan the ticket of another event or another business | NOT FOR THIS EVENT, with no data about that person. |
 | A multi-day pass | It enters once each day. A single-day ticket, only that day (otherwise, IT IS FOR ANOTHER DAY). |
 | The client transferred the ticket | Their old QR shows VOIDED QR; the new one belongs to whoever received it. While it is being transferred, neither enters. |

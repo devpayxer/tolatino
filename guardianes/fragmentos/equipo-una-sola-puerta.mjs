@@ -9,22 +9,23 @@
 const G = "equipoUnaSolaPuerta";
 export const NOMBRE = G;
 const L = "apps/web/lib/", A = "apps/web/app/", MIG = "packages/db/migrations/";
-const ESCRIBEN = [`${L}negocio-cambios.ts`, `${A}admin/acciones-negocios.ts`, `${A}admin/acciones-colas.ts`, `${A}(app)/publica/acciones.ts`, `${A}panel/acciones-equipo.ts`, `${L}admin-negocios.ts`];
-// La puerta de un evento tiene su propia regla (portero o equipo): la lleva su carril.
-const PUERTA = [`${L}puerta.ts`, `${A}api/puerta/vivo/route.ts`];
+const ESCRIBEN = [`${L}negocio-cambios.ts`, `${A}admin/acciones-negocios.ts`, `${A}admin/acciones-colas.ts`, `${A}(app)/publica/acciones.ts`, `${A}panel/acciones-equipo.ts`, `${L}admin-negocios.ts`,
+  `${L}equipo-permisos.ts`]; // E-2 · la única que cambia las partes desde el panel; sus reglas las mira equipoNadieSeSubeSolo
 const CASA = {
   [`${L}comunidad.ts`]: "no te recomiendas a ti", [`${L}resenas.ts`]: "no reseñas lo tuyo", [`${L}toques.ts`]: "los toques de la casa no cuentan", [`${L}ficha.ts`]: "la visita de la casa no cuenta",
   [`${L}patrocinio-entrada.ts`]: "la entrada de la casa no cuenta", [`${L}datos/fusionar.ts`]: "a dónde va lo de una cuenta que se une", [`${L}negocio-se-fue.ts`]: "a quién se le dijo que se cerraba",
   [`${L}equipo-invitacion.ts`]: "ya está en el equipo", [`${L}seguridad-cita.ts`]: "quien va a esa visita pide ayuda aunque no abra el panel", [`${L}solicitudes.ts`]: "a nombre de quién queda el trabajo", [`${L}estimados.ts`]: "a nombre de quién queda el estimado",
+  [`${L}equipo-permisos.ts`]: "bloquea la fila de quien actúa; lo que puede sale de equipo_hoy",
   [`${L}sillas.ts`]: "la silla rentada y su propia cuenta de cobro", [`${L}admin-usuarios.ts`]: "la ficha de una persona en el Super Admin",
 };
 const VIEJAS = ["0008_negocios", "0112_puerta", "0113_puerta_sin_conexion", "0163_panel_acceso_equipo", "0260_el_equipo_no_actua_sobre_su_negocio", "0292_links_y_ajustes_con_tope", "0319_puerta_flujo_completo", "0555_partes_vivas", "1240_equipo_hoy"];
 const USAN = [
-  [`${L}panel.ts`, /from equipo_hoy/g, 2, "entrar al panel y elegir negocio"], [`${L}mensajes.ts`, /equipo_hoy|equipo_hoy_puede\(/g, 3, "a quién se avisa, la lista y a quién se le pasa una conversación"],
-  [`${L}compa/conversacion.ts`, /from equipo_hoy/g, 2, "a quién le pasa El Compa una conversación"], [`${L}compa/contexto-panel.ts`, /from equipo_hoy/g, 1, "El Compa del panel"],
+  [`${L}panel.ts`, /from equipo_hoy/g, 2, "entrar al panel y elegir negocio"], [`${L}mensajes.ts`, /equipo_hoy|equipo_hoy_puede\(|\.avisarHilo\(/g, 4, "a quién se avisa, la lista y a quién se le pasa una conversación"],
+  [`${L}compa/conversacion.ts`, /\.avisarHilo\(/g, 1, "a quién le pasa El Compa una conversación"], [`${L}compa/contexto-panel.ts`, /from equipo_hoy/g, 1, "El Compa del panel"],
   [`${L}compa/ayuda-indice.ts`, /from equipo_hoy/g, 2, "quién lee la ayuda de negocios y la de la puerta"], [`${L}soporte.ts`, /from equipo_hoy/g, 2, "los casos del negocio"],
   [`${A}api/ayuda/foto/[id]/route.ts`, /equipo_hoy_puede\(/g, 1, "la foto de un caso"], [`${A}(app)/eventos/publicar/page.tsx`, /from equipo_hoy/g, 1, "publicar un evento a nombre del negocio"],
   [`${L}llamada.ts`, /equipo_hoy_puede\(/g, 1, "la llamada de un envío"], [`${L}alcohol-entrega.ts`, /equipo_hoy_puede\(/g, 2, "lo que volvió a la tienda"], [`${L}repartidor-dinero.ts`, /equipo_hoy_puede\(/g, 1, "la devolución de un tramo"],
+  [`${L}puerta.ts`, /from equipo_hoy/g, 1, "las puertas que abre alguien del equipo"], [`${A}api/puerta/vivo/route.ts`, /equipo_hoy_puede\(/g, 1, "el Monitor de la puerta en vivo"],
   [`${L}fotos-privadas.ts`, /from equipo_hoy/g, 1, "las fotos privadas"], [`${L}traduccion.ts`, /equipo_hoy|equipo_hoy_puede\(/g, 2, "«Ver traducción»"], [`${L}fotos-revision.ts`, /from equipo_hoy/g, 1, "la confianza de una foto"],
 ];
 const u = (t) => t.replace(/\s+/g, " ");
@@ -43,14 +44,20 @@ export function equipoUnaSolaPuerta({ existsSync, falla, sinComent, archivos, re
   // (2) y (3) la app
   for (const f of archivos.filter((x) => /^(apps\/web|services)\/.*\.(tsx?|mjs|js|cjs)$/.test(x) && existsSync(x))) {
     const t = sinComent(f);
-    if (!ESCRIBEN.includes(f) && !PUERTA.includes(f)) for (const m of t.matchAll(/\bpanel_(access|off_at)\b/g)) falla(G, f, linea(t, m.index), "lee las partes o el acceso del equipo por su cuenta: se usa equipo_hoy o equipo_hoy_puede");
-    if (CASA[f] || PUERTA.includes(f)) continue;
+    if (!ESCRIBEN.includes(f)) for (const m of t.matchAll(/\bpanel_(access|off_at)\b/g)) falla(G, f, linea(t, m.index), "lee las partes o el acceso del equipo por su cuenta: se usa equipo_hoy o equipo_hoy_puede");
+    if (CASA[f]) continue;
     for (const m of t.matchAll(/\bbusiness_members\b(?: (?!where\b|on\b|join\b|set\b)(\w+))?/g)) {
       const z = t.indexOf("`", m.index), q = u(t.slice(m.index, z < 0 ? m.index + 600 : z)), a = m[1] ? `${m[1]}\\.` : "";
       if (/^(insert into|update) $/.test(t.slice(Math.max(0, m.index - 12), m.index).replace(/^.*?(insert into |update )$/s, "$1"))) continue;
       if (new RegExp(`(?<![\\w.])${a}user_id = \\$`).test(q) && !new RegExp(`(?<![\\w.])${a}kind = 'owner' and|and ${a}kind = 'owner'(?! desc)`).test(q)) falla(G, f, linea(t, m.index), "pregunta si alguien es del negocio a business_members: se usa equipo_hoy o equipo_hoy_puede");
     }
   }
+  // S-90 · la conexión en vivo de la puerta vuelve a mirar el acceso cuando cambia el equipo y en cada latido, no solo cuando alguien escanea
+  const PV = `${A}api/puerta/vivo/route.ts`, pv = existsSync(PV) ? u(sinComent(PV)) : "";
+  if (!/escucharPanel\(neg, \(parte\) => \{ if \(parte === null\) pronto\(\); \}\)/.test(pv) || !/latido = setInterval\(\(\) => void \(async \(\) => \{ if \(await mira\(\)\) /.test(pv) || !/const enviar = async \(\) => \{ t = null; if \(!\(await mira\(\)\)\) return;/.test(pv)
+    || !/try \{ si = await sigue\(\); \} catch \{ fin\(\); return false; \} if \(!si\) \{ mandar\("cerrada", \{\}\); fin\(\); \}/.test(pv)) falla(G, PV, 0, "la puerta en vivo mira otra vez el acceso cuando cambia el equipo y en cada latido");
+  const [fa] = ultima(/create or replace function panel_avisar\(/g), ta = fa ? sql(fa) : "", ia = ta.lastIndexOf("create or replace function panel_avisar(");
+  if (!/if p_parte <> 'equipo' and not exists \(select 1 from feature_flags/.test(ta.slice(ia, ia + 900))) falla(G, fa || `${MIG}1245_quitar_sin_dejar_citas.sql`, 0, "panel_avisar: el cambio de equipo se avisa siempre, también con el panel en vivo apagado");
   // (4) la base
   for (const f of migs) if (!VIEJAS.includes(f.slice(MIG.length, -4)) && /\bpanel_access\b\s*(&&|\)|@>)/.test(sql(f)) && /create or replace (function|view)/.test(sql(f))) falla(G, f, 0, "una función nueva lee panel_access: se usa equipo_hoy o equipo_hoy_puede");
   // (5) los sitios

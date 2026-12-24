@@ -16,7 +16,7 @@ import { fechaIso } from "@/lib/admin-alcohol-comun";
 import { avisar, avisarNegocio } from "@/lib/avisos";
 import { diaReal, LIC_CAMBIO, LIC_MOTIVO, LIC_PIDE_FECHA, LIC_SIN_FECHA, motivoLic, VISTO_LIC_SQL, LIC_TOPE, RECOMPROBAR_TOPE_SQL } from "@/lib/licencias-comun";
 import { uuidONulo } from "@/lib/llave-sql";
-import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
+import { esSuNegocio, esSuPersona, partesDelCaso, vendioEsosBoletos } from "@/lib/su-persona";
 import type { Reporto } from "@/lib/reporte-resultado";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -667,6 +667,8 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
     if (!cl || cl.status !== "pending") return E2("Este reclamo ya se decidió.", "This claim has already been decided.");
     const NC = await import("@/lib/negocio-cambios");
     if (aprobar && q.business_id) await NC.tomarTraspasos(c, [q.business_id]); // caso → cambio del traspaso vivo, antes que el negocio
+    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [q.business_id]); // E-4 · quien sale suelta sus citas: el mismo candado que reservar y confirmar
+    await (await import("@/lib/equipo-permisos")).candadoEquipo(c, q.business_id!); // S-71 · nadie da partes ni invita mientras cambia el dueño
     const b = (await c.query<{ owner: string | null; status: string; name: string }>(`select owner_user_id as owner, status, name from businesses where id = $1 for update`, [q.business_id])).rows[0];
     // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I1) · Ni su propio reclamo ni el de un negocio suyo (quien reclama o el dueño
     // de hoy es de su persona: su cuenta, sus fusionadas en cadena o la cuenta en que terminó): ni aplicarlo ni rechazarlo. Guardián equipoNoActuaSobreSuPersona.
@@ -904,6 +906,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     // negocios del caso salen de caso_partes (el de la cola y el de la ayuda; revisión de Fable, M11). Guardián equipoNoActuaSobreSuNegocio.
     const k = await partesDelCaso(c, s.id, id);
     if (await esSuNegocio(c, s.id, ...k.negocios)) return E2("Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
+    if (await vendioEsosBoletos(c, s.id, q.op)) return E2("Son boletos que vendiste cuando el negocio era tuyo: lo decide otra persona del equipo.", "You sold these tickets while the business was yours: another team member decides it."); // S-72 · también sin monto: resolver sin devolver es decidir a su favor
     const ya = (await c.query<{ id: string; st: string; amt: number; mano: boolean }>(`select id::text, status as st, amount_cents as amt, manual_at is not null as mano from refunds where idem_key = $1`, [idem])).rows[0];
     if (ya) {
       // Ya salió (o va saliendo) dinero por este caso: se resuelve con ESA devolución, nunca con otra.
@@ -1194,6 +1197,9 @@ export async function decidirDisputa(id: string, accion: "responder" | "aceptar"
     `select p.user_id::text as quien, o.user_id::text as cliente from disputes d left join payments p on p.id = d.payment_id left join operations o on o.id = coalesce(d.operation_id, p.operation_id)
       where d.id = $1::bigint`, [q.subject_id])).rows[0];
   if (await esSuPersona(db(), s.id, dp?.quien, dp?.cliente)) return no(E2("Esa disputa es de un cobro tuyo (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "That dispute is about a charge of yours (from your account or one merged with yours): another team member decides it."));
+  // S-72 · Ni la de boletos que vendió cuando el negocio era suyo.
+  const vd = (await qAcceso<{ op: string | null }>({ equipo: s.id }, `select coalesce(d.operation_id, p.operation_id)::text as op from disputes d left join payments p on p.id = d.payment_id where d.id = $1::bigint`, [q.subject_id])).rows[0];
+  if (await vendioEsosBoletos(db(), s.id, vd?.op)) return no(E2("Son boletos que vendiste cuando el negocio era tuyo: lo decide otra persona del equipo.", "You sold these tickets while the business was yours: another team member decides it."));
   const D = await import("@/lib/disputas");
   // 20 nov · La auditoría entra con el cambio de la disputa, en su transacción (alGuardar): antes se escribía aparte, al cerrar el caso, y se saltaba
   // en silencio si el caso ya no estaba abierto (dinero aceptado para el cliente sin renglón). Cerrar el caso de la cola sigue después.

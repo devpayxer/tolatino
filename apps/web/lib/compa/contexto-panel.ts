@@ -29,7 +29,7 @@ const NEG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const VENDE = ["pedidos", "citas", "rsv", "cot"];
 const CON_LICENCIAS = ["NEG-PRO", "NEG-FE", "NEG-INMUEBLE", "NEG-DEALER"];
 const PARTE: Record<string, Bi> = {
-  page: { es: "Tu página", en: "Your page" }, ord: { es: "Hoy y pedidos", en: "Today and orders" }, msg: { es: "Mensajes", en: "Messages" },
+  page: { es: "Tu página", en: "Your page" }, ord: { es: "Hoy y pedidos", en: "Today and orders" }, own: { es: "Mis citas", en: "My bookings" }, pac: { es: "Ver motivo y nota del paciente", en: "See the patient’s reason and note" }, msg: { es: "Mensajes", en: "Messages" },
   cat: { es: "Lo que vendes", en: "What you sell" }, dlv: { es: "Entrega", en: "Delivery" }, pay: { es: "Cobros y plan", en: "Payouts and plan" }, evt: { es: "Eventos", en: "Events" },
 };
 
@@ -60,7 +60,7 @@ export async function contextoPanel(userId: string, negocio: string, lang: Lang)
   const sells = m.mods.some((x) => VENDE.includes(x));
   const aplica = (s: SeccionPanel) => s.ruta.endsWith("puestos") ? m.puestos : s.needs === "always" || (s.needs === "sells" && sells) || (s.needs === "events" && m.evt)
     || (s.needs === "delivery" && m.cat === "NEG-FOOD" && m.mods.includes("pedidos")) || (s.needs === "home" && m.cat === "NEG-HOGAR") || (s.needs === "licenses" && CON_LICENCIAS.includes(m.cat));
-  const guia = (await guiaPanel()).filter(aplica);
+  const guia = (await guiaPanel()).filter((s) => aplica(s) && (s.parte !== "own" || partes.includes("own"))); // «Mis citas»: solo quien la tiene; los demás las ven en Hoy
   const secciones = new Map<string, SeccionPanel>(), prohibidas = new Map<string, SeccionPanel>();
   for (const s of guia) (puedeAbrir(partes, s.parte) ? secciones : prohibidas).set(s.code, s);
   // La ayuda que explica una sección prohibida no se le da (aunque también hable de otra que sí puede abrir: ante la duda, no).

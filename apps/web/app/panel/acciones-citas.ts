@@ -6,6 +6,7 @@ import { citaCambio, citaEta, citaPaso, type PasoCita } from "@/lib/citas-flujo"
 import { responderAyudaCita } from "@/lib/ayuda-cita";
 import { citaPagoLocal, type Cierre } from "@/lib/cita-cierre";
 import { cancelarCitaNegocio, horasNegocio, pasarCita, proponerHora, retirarHora, salidasNegocio, type HorasNegocio, type SalidasNegocio } from "@/lib/citas-negocio";
+import { paraAsignar, relevar } from "@/lib/citas-relevo";
 import type { DevCuenta } from "@/lib/devolucion-cancelar";
 import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
 import type { Res } from "./acciones";
@@ -86,6 +87,19 @@ export async function citaSalidas(id: string, numero: string): Promise<SalidasNe
 export async function citaHorasNuevas(id: string, numero: string, dia: number): Promise<HorasNegocio | null> {
   const a = await entrar(id);
   return a ? horasNegocio(a.negocio.id, String(numero ?? ""), Number(dia)) : null;
+}
+/* E-4 · Una cita por asignar (quien la llevaba ya no está): a quién se le puede dar, y dársela. */
+export async function citaParaAsignar(id: string, numero: string): Promise<{ ok: true; no: { es: string; en: string } | null; L: { id: string; nombre: string; foto: string | null }[] } | { ok: false; mensaje: { es: string; en: string } }> {
+  const a = await entrar(id);
+  return a ? { ok: true, ...(await paraAsignar(a.negocio.id, String(numero ?? ""))) } : { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
+}
+export async function citaAsignar(id: string, numero: string, miembro: string): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  const r = await relevar({ negocio: a.negocio.id, numero: String(numero ?? ""), a: String(miembro ?? ""), actor: a.yo.id, causa: "asignada" }, (c, x) => auditar(c, a, "cita.asignar", { cita: numero, ahora: x.nombre }));
+  if (!r.ok) return { ok: false, mensaje: r.msg };
+  await (await import("@/lib/citas-relevo")).barrerRelevos(String(numero)).catch(() => undefined);
+  return { ok: true };
 }
 export async function citaPasar(id: string, numero: string, miembro: string): Promise<Res> {
   const a = await entrar(id);

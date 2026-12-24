@@ -1,5 +1,6 @@
 import "server-only";
 import { db, tx } from "./db";
+import { candadoEquipo, partesAlAceptar } from "./equipo-permisos";
 
 /* 9n-2 · Aceptar una invitación al equipo con el código (`/e/{código}`; L101, L1741). El SMS lleva el enlace; quien lo abre entra con SU cuenta,
    pone su foto, sus palabras y sus idiomas, y acepta. Decide SIEMPRE el servidor:
@@ -51,6 +52,9 @@ export async function aceptarEquipo(userId: string, tel: string, codigo: string,
   const bio = { es: limpioArea(x?.bio?.[0], 280), en: limpioArea(x?.bio?.[1], 280) };
   let r;
   try { r = await tx(async (c) => {
+    // E-2 · Primero el candado del equipo y después la fila, como todo lo del equipo: si en ese momento le están quitando algo a quien invitó, se espera y se lee lo nuevo.
+    const bid = (await c.query<{ b: string }>(`select business_id as b from business_members where invite_code = $1 and status = 'invited'`, [k])).rows[0]?.b;
+    if (bid) await candadoEquipo(c, bid);
     // El mismo candado de siempre: dos teléfonos con el mismo código nunca aceptan los dos (la fila se bloquea y el segundo ya no la encuentra).
     const m = (await c.query<Fila>(`${SEL} and m.status = 'invited' for update of m`, [k])).rows[0];
     if (!m) { await anotarMalo(userId, c); return no("Ese código no existe o ya se usó. Pídele al negocio una invitación nueva.", "That code does not exist or was already used. Ask the business for a new invite."); }
@@ -69,8 +73,10 @@ export async function aceptarEquipo(userId: string, tel: string, codigo: string,
       `update business_members set status = 'active', user_id = $2, invite_code = null, invite_expires_at = null, show_on_page = true, same_as_business_hours = true,
               photo_url = coalesce($3, photo_url), bio = $4::jsonb, languages = $5, accepted_at = now(), updated_at = now() where id = $1::uuid`,
       [m.id, userId, photo, bio.es || bio.en ? JSON.stringify(bio) : null, langs.length ? langs : ["es"]]);
-    await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, meta) values ('user', $1, 'equipo.aceptar_codigo', 'business', $2, $3, '{}'::jsonb, $4::jsonb)`,
-      [userId, m.business_id, m.city, JSON.stringify({ member: m.id })]);
+    // E-2 · Lo que va a poder hacer: lo que traía la invitación, si quien invitó lo puede dar hoy.
+    const partes = await partesAlAceptar(c, m.id);
+    await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, meta) values ('user', $1, 'equipo.aceptar_codigo', 'business', $2, $3, $5::jsonb, $4::jsonb)`,
+      [userId, m.business_id, m.city, JSON.stringify({ member: m.id }), JSON.stringify({ partes })]);
     return { ok: true as const, negocio: { id: m.business_id, nombre: m.negocio }, nombre: m.nombre, member: m.id, city: m.city };
   }); } catch (e) { if (e instanceof FotoNoAdjunta) return no("Esa foto no existe.", "That photo doesn’t exist."); throw e; }
   if (!r.ok) return r;
@@ -81,12 +87,12 @@ export async function aceptarEquipo(userId: string, tel: string, codigo: string,
 }
 
 /* Los avisos de lo que cambia en el equipo: a la persona (si ya tiene cuenta) y al negocio. Nunca rompen la acción que los dispara. */
-export async function avisarPersonaEquipo(memberId: string, tpl: "equipo_quitado" | "equipo_unirse_ok" | "equipo_unirse_no") {
+export async function avisarPersonaEquipo(memberId: string, tpl: "equipo_quitado" | "equipo_unirse_ok" | "equipo_unirse_no" | "equipo_permisos" | "equipo_sin_panel", mas: Record<string, Bi> = {}) {
   try {
     const m = (await db().query<{ uid: string | null; negocio: string; bid: string; nombre: string }>(
       `select m.user_id::text as uid, b.name as negocio, b.id as bid, m.display_name as nombre from business_members m join businesses b on b.id = m.business_id where m.id = $1::uuid`, [memberId])).rows[0];
     if (!m?.uid) return;
     const { avisar } = await import("./avisos");
-    await avisar(m.uid, tpl, { negocio: m.negocio, nombre: m.nombre }, { href: tpl === "equipo_unirse_ok" ? `/n/${m.bid}` : "/cuenta", ref: ["business", m.bid] });
+    await avisar(m.uid, tpl, { negocio: m.negocio, nombre: m.nombre, ...mas }, { href: tpl === "equipo_permisos" ? `/panel/${m.bid}` : tpl === "equipo_unirse_ok" ? `/n/${m.bid}` : "/cuenta", ref: ["business", m.bid] });
   } catch { /* un aviso nunca rompe la acción */ }
 }
