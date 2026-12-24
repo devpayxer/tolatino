@@ -78,7 +78,7 @@ negocio.
 **¿Por qué no veo delivery?** Ese negocio no lleva a domicilio, tu dirección queda fuera de su zona, ya pasó su último
 delivery de hoy o lo tiene en pausa. Recoger sigue disponible.
 
-**¿La propina es obligatoria?** No. Puedes elegir 15, 18, 20 % u otra cantidad, incluso $0. Es para quien te lo entrega; con el equipo del negocio, la recibe el negocio y se la paga.
+**¿La propina es obligatoria?** No. Puedes elegir 15, 18, 20 % u otra cantidad, incluso $0. Es para quien te lo entrega; con el equipo del negocio, si pagas en efectivo se la queda en el momento; con tarjeta, la recibe el negocio y se la paga.
 
 **¿Cómo pago el delivery?** Con tarjeta en la app o en efectivo al recibir, según lo que acepte el negocio.
 
@@ -168,7 +168,7 @@ If you choose to pay at the place, you pay when you pick up.
 **Why don't I see delivery?** That business does not deliver, your address is outside its area, its last delivery of today already passed or it has it paused.
 Pickup is still available.
 
-**Is the tip required?** No. You can choose 15, 18, 20 % or another amount, even $0. It is for your driver; with the business's own team, the business receives it and pays it to them.
+**Is the tip required?** No. You can choose 15, 18, 20 % or another amount, even $0. It is for your driver; with the business's own team, if you pay in cash they keep it on the spot; by card, the business receives it and pays it to them.
 
 **How do I pay for delivery?** By card in the app or in cash on receipt, depending on what the business accepts.
 

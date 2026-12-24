@@ -139,9 +139,10 @@ function repartidoresBloques(c: Ctx, a: AjustesPed, mercado: boolean): Bloque[] 
           : E2("Cuando aceptas un delivery, se ofrece solo a los que están en línea; el primero que acepta se lo lleva. Los programados, antes de su hora. Si nadie lo toma, te avisamos.", "When you accept a delivery, it is offered to the drivers who are online; the first to accept takes it. Scheduled ones, before their time. If nobody takes it, we tell you."),
         tgOn: a.autoOffer, onTg: () => c.run(() => repAuto(d.id, !a.autoOffer), a.autoOffer ? E2("Listo: ya no se ofrece solo.", "Done: no longer offered automatically.") : E2("Listo: los deliveries se ofrecen solos.", "Done: deliveries are offered automatically.")), chev: false },
     ] });
-    const cuadre = R.filter((x) => x.hoy.efectivo > 0);
+    const cuadre = R.filter((x) => x.hoy.efectivo > 0 || x.hoy.falta > 0);
 
-    if (cuadre.length) out.push({ type: "rows", k: E2("EFECTIVO DE HOY · LO ENTREGAN AL CERRAR", "TODAY'S CASH · THEY HAND IT IN AT CLOSING"), items: cuadre.map((x) => ({ key: `c${x.id}`, icon: "dollar", t: x.nombre, s: `${x.hoy.entregas} ${x.hoy.entregas === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")}`, r: mn(x.hoy.efectivo), chev: false, compact: true })) });
+    if (cuadre.length) out.push({ type: "rows", k: E2("EFECTIVO DE HOY · LO ENTREGAN AL CERRAR", "TODAY'S CASH · THEY HAND IT IN AT CLOSING"), items: cuadre.map((x) => ({ key: `c${x.id}`, icon: "dollar", t: x.nombre, s: [`${x.hoy.entregas} ${x.hoy.entregas === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")}`, E2(`sus propinas, ${mn(x.hoy.propinas)}, ya las tiene`, `already has their tips, ${mn(x.hoy.propinas)}`)].join(" · "),
+      r: mn(x.hoy.efectivo), tag: x.hoy.falta ? E2(`FALTARON ${mn(x.hoy.falta)}`, `${mn(x.hoy.falta)} SHORT`) : null, tone: "warn", chev: false, compact: true })) });
   }
   return out;
 }
