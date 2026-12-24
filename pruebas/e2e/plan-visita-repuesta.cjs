@@ -27,7 +27,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
   const qa = (t, p) => { const r = cola.then(async () => { const s = `a_${++n}`; await C.query(`savepoint ${s}`); try { await C.query('set local role tolatino_app'); const x = await C.query(t, p); await C.query('reset role'); await C.query(`release savepoint ${s}`); return x; } catch (e) { await C.query(`rollback to savepoint ${s}`); await C.query('reset role'); throw e; } }); cola = r.catch(() => {}); return r; };
   const conexion = () => { let s = null; return { release() {}, query: async (t, p) => { const w = typeof t === 'string' ? t.trim().toLowerCase() : '';
     if (w === 'begin') { s = `tx_${++n}`; await cola; return C.query(`savepoint ${s}`); }
-    if (w === 'commit') { await cola; const r = await C.query(`release savepoint ${s}`); s = null; return r; }
+    if (w === 'commit') { await cola; await C.query(`select set_config('tolatino.acceso', '', true), set_config('tolatino.acceso_firma', '', true)`); const r = await C.query(`release savepoint ${s}`); s = null; return r; }
     if (w === 'rollback') { await cola; if (!s) return { rows: [] }; return C.query(`rollback to savepoint ${s}`); }
     if (/^(savepoint|release savepoint|rollback to savepoint) /.test(w)) { await cola; return C.query(t); }
     return qa(t, p); } }; };

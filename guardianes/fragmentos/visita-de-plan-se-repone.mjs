@@ -30,9 +30,9 @@ export function visitaDePlanSeRepone({ existsSync, falla, sinComent }) {
   // (7)
   const D = "esa visita se repone una vez al mes sin costo. La siguiente cuenta como hecha.";
   for (const f of [PE, PC]) if (!t[f].includes(D)) falla(G, f, 0, "no se dice antes qué pasa si no hay nadie en casa");
-  // (8) REPONE_PAGADA mira el cobro del mes de la original, y la usan los cinco sitios que quitan visitas.
-  const p = t[P], usos = (p.match(/not \(\$\{REPONE_PAGADA\("(?:operations|v)"\)\}\)/g) ?? []).length;
-  if (!/const REPONE_PAGADA = [^;]*exists \(select 1 from payments p [^;]*p\.status in \('captured', 'partially_refunded'\)[^;]*reponeDe/.test(p) || usos !== 4 || !p.includes("await quitarProxima(!!sd);") || /not \((?:v\.)?details \? 'repone'\)\)?`/.test(p.slice(p.indexOf("async function planFrenado(")))) falla(G, P, 0, "quitar las visitas de un plan pierde una ya pagada, o deja una que nadie pagó");
+  // (8) repuestasPagadas mira el cobro del mes de la original (declarando quién pide), y la usan los cuatro sitios que quitan visitas.
+  const p = t[P], ip = p.indexOf("async function repuestasPagadas("), rp = ip < 0 ? "" : p.slice(ip, p.indexOf("\n}\n", ip));
+  if (!rp.includes("await ponerAcceso(c,") || !rp.includes("p.status in ('captured', 'partially_refunded')") || !rp.includes("v.de >= m.desde && v.de < mesSiguiente(m.desde, m.day)") || (p.match(/await repuestasPagadas\(c, /g) ?? []).length !== 4 || (p.match(/number <> all\(\$[23]::text\[\]\)/g) ?? []).length !== 4 || !p.includes("await quitarProxima(!!sd);")) falla(G, P, 0, "quitar las visitas de un plan pierde una ya pagada, o deja una que nadie pagó");
   // (9)
   if (!/const DIA_PLAN = [^;]*reponeDe'\)::date/.test(p) || (p.match(/\$\{DIA_PLAN\(/g) ?? []).length !== 4 || !re.includes("de: v.de ?? v.ymd")) falla(G, P, 0, "la visita que repone cuenta en el mes en que cae y no en el de la original");
   // (10)
