@@ -1093,10 +1093,14 @@ El detalle de cada categoría está en su informe. Aquí solo va si pasa su cier
 |---|---|---|---|---|---|
 | Comida | No | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida» |
 | Belleza | No | BEL-1 a BEL-7 | 21 | 15 | `revision-belleza.md`, `claude/carril-ninos-deporte` a335716bd |
-| Autos | En revisión | AUT-1, 2, 3 y 43, hasta ahora | | | `revision-autos.md`, `claude/carril-transporte` |
-| Hogar | En revisión | | | | |
+| Autos | En revisión | AUT-1, 2, 3, 43, 48, 49, 50, 60 y 61, hasta ahora | | | `revision-autos.md`, `claude/carril-transporte` 776deec51 |
+| Hogar | No | HGR-3 y siete que van en privado | 26 | 17 | `revision-hogar.md`, `claude/carril-iglesias-noche` 950b19de6 |
 
 **Belleza, revisada sobre `595a70022`** (`claude/carril-servicios`), no sobre `f0e929c0c`. No se probó: la cola de licencias de Belleza, encender la categoría desde el Super Admin, el alta de una silla rentada desde cero, el tope de 10 citas de Free en pantalla, el archivo del calendario, aparatos reales y cambiar de idioma a mitad de una reserva.
+
+**Hogar, revisada sobre `main` f0e929c0c**; los planes, la garantía y Mi casa, sobre `claude/carril-hogar2` e0a5e9493. HOG-6 y HOG-7 siguen igual. HOG-5 cambió: la visita pagada ya no se deja cancelar, pero tampoco pasar al mes siguiente. No se probó: licencias de punta a punta, Hogar encendida, trabajo por etapas, renta de herramienta, varios casos de planes, los filtros, el Super Admin en inglés, ni Stripe, SMS y correo reales. HGR-20 y HGR-33 solo se leyeron en el código.
+
+**Repetidos entre informes:** HGR-7 es BEL-1; HGR-47 es AUT-63; AUT-68 es COM-22.
 
 **Clases que salen de Belleza y alcanzan a otras categorías con citas:** BEL-1 (el recordatorio dice «mañana» para una cita de hoy), BEL-6 (cerrar un día no avisa a quien ya tiene cita), BEL-7 (el alta con la categoría apagada pierde sus servicios), y BEL-8, 9, 15, 17, 26 y 34.
 
