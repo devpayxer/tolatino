@@ -2,7 +2,7 @@
 
 _Pantallas: Panel › Tu página › **Fotos** (`/panel/{negocio}/pagina/fotos`, bloque «VIDEO DE PRESENTACIÓN · PRO» y «HOY EN EL BARRIO · TU
 ANILLO»); la tarjeta del negocio en Negocios, la página de categoría y Buscar; la portada de la página del negocio (`/n/{negocio}`);
-Super Admin › Colas › **Medios** (caso «Video de presentación»). Teléfono y escritorio. Solo Pro. Versión: 21 nov 2026.
+Super Admin › Colas › **Medios** (caso «Video de presentación»). Teléfono y escritorio. Solo Pro. Versión: 23 dic 2026.
 Audiencia: negocio. Tema: panel._
 
 ## Qué hace
@@ -30,7 +30,7 @@ Audiencia: negocio. Tema: panel._
 | Más de 95 MB | No se sube: «El video pesa demasiado (máximo 95 MB).» Lo que había sigue igual. |
 | Sube otro mientras uno está en revisión | El nuevo reemplaza al que estaba en revisión (uno en revisión a la vez). |
 | Sube otro con uno aprobado | El aprobado sigue en la página hasta que el nuevo se apruebe; entonces lo reemplaza. |
-| No aprobado | El panel dice «No aprobado · {motivo}» y ofrece **Subir otro**. El aprobado anterior, si había, sigue. |
+| No aprobado | El panel dice «No aprobado · *el motivo*» y ofrece **Subir otro**. El aprobado anterior, si había, sigue. |
 | **Quitar** | La página vuelve a la foto de portada. Nada se borra: el video queda guardado con su estado. |
 | Deja de ser Pro o el negocio se pausa | El video deja de salir; si vuelve a Pro, vuelve a salir sin subirlo otra vez. |
 | Más de 10 videos en un día | «Subiste muchos videos hoy. Prueba mañana.» |
@@ -73,7 +73,7 @@ Audiencia: negocio. Tema: panel._
 | Over 95 MB | Not uploaded: «The video is too large (95 MB max).» What you had stays. |
 | Uploads another while one is in review | The new one replaces the one in review (one in review at a time). |
 | Uploads another with one approved | The approved one stays on the page until the new one is approved; then it is replaced. |
-| Not approved | The dashboard says «Not approved · {reason}» and offers **Upload another**. The previous approved one, if any, stays. |
+| Not approved | The dashboard says «Not approved · *the reason*» and offers **Upload another**. The previous approved one, if any, stays. |
 | **Remove** | The page goes back to the cover photo. Nothing is deleted: the video is kept with its status. |
 | No longer Pro or the business is paused | The video stops showing; back on Pro, it shows again without uploading it again. |
 | More than 10 videos in a day | «You uploaded many videos today. Try again tomorrow.» |

@@ -1,12 +1,12 @@
 # Panel: El Compa · Dashboard: El Compa
 
 _Pantallas: **Panel › El Compa** (`/panel/{tu negocio}/compa`; DASH-COMPA), en el menú **Tu negocio** del escritorio y en **Más** del teléfono.
-Teléfono y escritorio. Versión: 11 nov 2026. Audiencia: negocio. Tema: panel._
+Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **El Compa** es el asistente de inteligencia artificial (IA) de To'Latino dentro de tu panel. Le preguntas con tus palabras cómo se hace algo
   y te contesta con la ayuda del panel y te dice en qué sección se hace.
-- Debajo de la respuesta sale **Ir a {sección}**: un toque y te lleva ahí. Solo te ofrece secciones que **tú**
+- Debajo de la respuesta sale **Ir a …**: un toque y te lleva ahí. Solo te ofrece secciones que **tú**
   puedes abrir en ese negocio.
 - **No cambia nada en tu panel**: no aprueba ni rechaza nada, no toca los datos de tu negocio y no mueve dinero. Te dice dónde se
   hace y tú lo haces.
@@ -22,7 +22,7 @@ Teléfono y escritorio. Versión: 11 nov 2026. Audiencia: negocio. Tema: panel._
 ## Cómo se usa
 1. Abre **El Compa**: en el escritorio, en el menú de la izquierda (**Tu negocio**); en el teléfono, en **Más**.
 2. Toca una de las preguntas sugeridas o escribe la tuya en **Tu pregunta** (hasta 400 letras) y toca **Preguntar**.
-3. Lee la respuesta. Si sale **Ir a {sección}**, tócalo para ir directo.
+3. Lee la respuesta. Si sale **Ir a …**, tócalo para ir directo.
 4. Si necesitas a alguien, toca **Con una persona**. Verás **Tu caso pasó a Soporte · TK-…** y **Ver mi caso**.
 5. **Empezar de nuevo** cierra la conversación y empieza otra (la anterior no se borra: la guarda To'Latino como cualquier conversación con El Compa).
 
@@ -52,7 +52,7 @@ Teléfono y escritorio. Versión: 11 nov 2026. Audiencia: negocio. Tema: panel._
 ### What it does
 - **El Compa** is To'Latino's artificial intelligence (AI) assistant inside your dashboard. Ask it in your own words how something is done and it
   answers from the dashboard help and tells you which section to use.
-- Under the answer **Go to {section}** appears: one tap and it takes you there. It only offers sections that **you** can open in that business.
+- Under the answer **Go to …** appears: one tap and it takes you there. It only offers sections that **you** can open in that business.
 - **It changes nothing in your dashboard**: it does not approve or reject anything, it does not touch your business's data and it does not move
   money. It tells you where it is done and you do it.
 - Anything about **money** (a payout that did not reach you, a charge), **your account**, **claiming or transferring the business**,
@@ -69,7 +69,7 @@ Teléfono y escritorio. Versión: 11 nov 2026. Audiencia: negocio. Tema: panel._
 ### How to use it
 1. Open **El Compa**: on desktop, in the left menu (**Your business**); on the phone, in **More**.
 2. Tap one of the suggested questions or type yours in **Your question** (up to 400 characters) and tap **Ask**.
-3. Read the answer. If **Go to {section}** appears, tap it to go straight there.
+3. Read the answer. If **Go to …** appears, tap it to go straight there.
 4. If you need someone, tap **Talk to a person**. You will see **Your case went to Support · TK-…** and **See my case**.
 5. **Start over** closes the conversation and starts another (the previous one is not deleted: To'Latino keeps it like any conversation with El Compa).
 

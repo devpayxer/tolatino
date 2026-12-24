@@ -1,12 +1,12 @@
 # Comunidad: comentar, votar y encuestas · Community: comments, votes and polls
 
 _Pantallas: **la publicación y su hilo** (`/comunidad/p/{id}`, APP-COM-POST). Teléfono y escritorio. Solo con cuenta; lo de los vecinos no sale en
-buscadores. Versión: 16 dic 2026. Audiencia: vecino. Tema: comunidad._
+buscadores. Versión: 23 dic 2026. Audiencia: vecino. Tema: comunidad._
 
 ## Qué hace
 - **El hilo:** debajo de la publicación están los comentarios, **20 a la vez** («Ver más comentarios» trae los siguientes),
   ordenados por **Más relevantes** (los más votados) o **Más recientes**; los eliges en el botón de arriba (**Más relevantes ⌄**).
-- **La destacada:** si quien preguntó marcó **«Me sirvió»**, esa respuesta sale arriba en verde con **«LE SIRVIÓ A {nombre} ·
+- **La destacada:** si quien preguntó marcó **«Me sirvió»**, esa respuesta sale arriba en verde con **«LE SIRVIÓ A … ·
   N VOTOS»**. Si nadie la marcó, la que tiene **5 votos o más** y es la más votada sale arriba como **«MÁS VOTADA · N VOTOS»**.
   Si recomienda un negocio, el negocio sale en grande con **Ver**.
 - **Recomendados en este hilo:** cada negocio que los vecinos recomendaron en un comentario, con una **barra de %** según sus
@@ -20,7 +20,7 @@ buscadores. Versión: 16 dic 2026. Audiencia: vecino. Tema: comunidad._
 - **Escribir:**
   - En el **teléfono**, la barra fija de abajo: tu foto, la caja de texto, el botón de tienda para recomendar un negocio y enviar.
   - En **escritorio**, la misma caja queda pegada al pie del hilo mientras lo recorres: **Ctrl + Enter** envía.
-  - **Responder** pone «@Nombre» en la caja y una franja arriba: «Respondiendo a {nombre} · ✕» (la X o **Esc** lo cancela).
+  - **Responder** pone «@Nombre» en la caja y una franja arriba: «Respondiendo a *su nombre* · ✕» (la X o **Esc** lo cancela).
   - Hasta **600 letras**. Puedes mandar solo el negocio, sin texto.
 - **Recomendar un negocio en el comentario:** buscas el negocio de tu ciudad. Si **ya lo recomendaron en este hilo**, te lo
   dice («YA LO RECOMENDARON AQUÍ») y te ofrece **«Sumar mi voto»** (lo sube sin repetirlo) o recomendarlo con tu comentario.
@@ -88,7 +88,7 @@ Nunca te avisamos de lo tuyo, y nunca de alguien con quien hay un bloqueo (en cu
 **¿Los demás ven que edité mi comentario?** Sí: dice «Editado» y cualquiera que ve el comentario puede abrir «Ver ediciones».
 
 **¿Cuánto tiempo tengo para editar un comentario?** Los primeros 30 minutos después de comentarlo (de fábrica; es el mismo plazo que las
-publicaciones y To'Latino lo ajusta en Configuración). Después, puedes borrarlo y comentar otra vez.
+publicaciones y To'Latino lo puede ajustar). Después, puedes borrarlo y comentar otra vez.
 
 **¿Por qué mi voto no subió el número?** Si otra cuenta ya votó desde el mismo teléfono, el tuyo queda guardado pero no cuenta.
 
@@ -100,13 +100,13 @@ publicaciones y To'Latino lo ajusta en Configuración). Después, puedes borrarl
 
 **¿Por qué no puedo votar si yo no voté?** Porque otra cuenta que entró desde el mismo teléfono ya votó. En una encuesta cuenta un voto por aparato, también en una familia que comparte teléfono.
 
-**¿Dónde puedo comentar y votar?** En la Comunidad de la ciudad de tu perfil y en la que estás viendo (ahí sales como «Invitado · de {tu ciudad}»). Una publicación de otra ciudad que te llega por un enlace se lee y se comparte, pero no se comenta ni se vota: así cada ciudad la ordenan sus vecinos.
+**¿Dónde puedo comentar y votar?** En la Comunidad de la ciudad de tu perfil y en la que estás viendo (ahí sales como «Invitado · de *tu ciudad*»). Una publicación de otra ciudad que te llega por un enlace se lee y se comparte, pero no se comenta ni se vota: así cada ciudad la ordenan sus vecinos.
 
 ## English
 
 ### What it does
 - **The thread:** below the post are the comments, **20 at a time** ("See more comments" brings the next ones), sorted by **Most relevant** (the most voted) or **Newest**; you pick in the button at the top (**Most relevant ⌄**).
-- **The highlighted one:** if the person who asked marked **"Helped me"**, that answer shows at the top in green with **"HELPED {name} · N
+- **The highlighted one:** if the person who asked marked **"Helped me"**, that answer shows at the top in green with **"HELPED … · N
   VOTES"**. If nobody marked one, the one with **5 votes or more** that is the top voted shows at the top as **"TOP VOTED · N VOTES"**. If it
   recommends a business, the business shows large with **View**.
 - **Recommended in this thread:** every business that neighbors recommended in a comment, with a **% bar** based on its votes and the number of
@@ -120,7 +120,7 @@ publicaciones y To'Latino lo ajusta en Configuración). Después, puedes borrarl
 - **Writing:**
   - On the **phone**, the fixed bar at the bottom: your photo, the text box, the store button to recommend a business and send.
   - On **desktop**, the same box stays stuck to the bottom of the thread while you scroll: **Ctrl + Enter** sends.
-  - **Reply** puts "@Name" in the box and a strip above it: "Replying to {name} · ✕" (the X or **Esc** cancels it).
+  - **Reply** puts "@Name" in the box and a strip above it: "Replying to *their name* · ✕" (the X or **Esc** cancels it).
   - Up to **600 characters**. You can send just the business, with no text.
 - **Recommending a business in the comment:** you look for the business in your city. If **it was already recommended in this thread**, it tells you
   ("ALREADY RECOMMENDED HERE") and offers **"Add my vote"** (it raises it without repeating it) or recommending it with your comment.
@@ -200,4 +200,4 @@ in Settings). After that, you can delete it and comment again.
 
 **Why can't I vote if I haven't voted?** Because another account that signed in from the same phone already voted. A poll counts one vote per device, also for a family sharing a phone.
 
-**Where can I comment and vote?** In the Community of your profile's city and in the one you are viewing (there you show as «Visitor · from {your city}»). A post from another city that reaches you by a link can be read and shared, but not commented on or voted on: that way each city is ordered by its own neighbors.
+**Where can I comment and vote?** In the Community of your profile's city and in the one you are viewing (there you show as «Visitor · from *your city*»). A post from another city that reaches you by a link can be read and shared, but not commented on or voted on: that way each city is ordered by its own neighbors.

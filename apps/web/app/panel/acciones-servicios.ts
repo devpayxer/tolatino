@@ -21,6 +21,7 @@ import { rubroDe, tienePrecio, type Attrs } from "@/lib/oficios";
 import { puedeGratis } from "@/lib/oficios-texto";
 import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
 import { PLAN_OFRECIDO } from "@/lib/visible-publico";
+import { plazoCitaH } from "@/lib/plazos-cita";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
@@ -208,7 +209,8 @@ export async function modeloGuardar(negocio: string, model: string, renta: numbe
   return hacer(negocio, async (c, a) => {
     if (!["emp", "comm", "chair"].includes(model)) return no("Elige cómo trabajas.", "Pick how you work.");
     const antes = (await c.query<{ m: string }>(`select svc_model as m from businesses where id = $1`, [a.negocio.id])).rows[0]?.m;
-    await c.query(`update businesses set svc_model = $2, svc_rent_cents = $3, svc_comm_pct = $4, updated_at = now() where id = $1`,
+    await c.query(`update businesses set svc_model = $2, svc_rent_cents = $3, svc_comm_pct = $4, updated_at = now(),
+                    category_attrs = case when category_attrs #> '{onb,own,team}' is null then category_attrs else jsonb_set(category_attrs, '{onb,own,team}', to_jsonb($2::text)) end where id = $1`, // lo que elige aquí reemplaza lo que dijo en el alta
       [a.negocio.id, model, model === "chair" && renta != null ? ent(Number(renta) * 100, 0, 500000, 0) : null, model === "comm" && comision != null ? ent(comision, 0, 100, 60) : null]);
     // Con sillas rentadas cada uno tiene su número de silla.
     if (model === "chair") await c.query(`update business_members m set chair_seat = x.n from (select id, row_number() over (order by (kind = 'owner') desc, sort, id) as n from business_members where business_id = $1 and status = 'active') x
@@ -222,15 +224,15 @@ export async function modeloGuardar(negocio: string, model: string, renta: numbe
 /* ── Reglas de citas del negocio ── */
 // 9n-7 · Horario por módulo: la última cita termina N min antes de cerrar (0 = al cerrar, como antes).
 const CORTES_CITA = [0, 15, 30, 60];
-export async function citasGuardar(negocio: string, p: { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; corte?: number }): Promise<Res> {
+export async function citasGuardar(negocio: string, p: { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; corte?: number; exp?: number }): Promise<Res> {
   return hacer(negocio, async (c, a) => {
     const resp = [15, 30, 60, 180].includes(Number(p?.resp)) ? Number(p.resp) : 30, cxh = [2, 4, 24, 72].includes(Number(p?.cxh)) ? Number(p.cxh) : 2;
     const dep = [0, 500, 1000, 2000, 5000].includes(Number(p?.dep)) ? Number(p.dep) : 0;
-    const corte = CORTES_CITA.includes(Number(p?.corte)) ? Number(p.corte) : 0;
-    await c.query(`insert into booking_policies (business_id, auto_approve, response_min, deposit_cents, cancel_free_h, staff_pick, updated_by, updated_at, close_cut_min) values ($1, $2, $3, $4, $5, $6, $7, now(), $8)
-                   on conflict (business_id) do update set auto_approve = $2, response_min = $3, deposit_cents = $4, cancel_free_h = $5, staff_pick = $6, updated_by = $7, updated_at = now(), close_cut_min = $8`,
-      [a.negocio.id, !!p?.auto, resp, dep, cxh, p?.pick !== false, a.yo.id, corte]);
-    await auditar(c, a, "citas.reglas", null, { al_instante: p?.auto ? "sí" : "no", contesta_en: `${resp} min`, deposito: `${usd(dep)}`, cancelar_gratis: `${cxh} h`, ultima_cita: corte ? `${corte} min antes de cerrar` : "al cerrar" });
+    const corte = CORTES_CITA.includes(Number(p?.corte)) ? Number(p.corte) : 0, exp = plazoCitaH(p?.exp);
+    await c.query(`insert into booking_policies (business_id, auto_approve, response_min, deposit_cents, cancel_free_h, staff_pick, updated_by, updated_at, close_cut_min, expires_h) values ($1, $2, $3, $4, $5, $6, $7, now(), $8, coalesce($9::int, 2))
+                   on conflict (business_id) do update set auto_approve = $2, response_min = $3, deposit_cents = $4, cancel_free_h = $5, staff_pick = $6, updated_by = $7, updated_at = now(), close_cut_min = $8, expires_h = coalesce($9::int, booking_policies.expires_h)`,
+      [a.negocio.id, !!p?.auto, resp, dep, cxh, p?.pick !== false, a.yo.id, corte, exp]);
+    await auditar(c, a, "citas.reglas", null, { al_instante: p?.auto ? "sí" : "no", contesta_en: `${resp} min`, deposito: `${usd(dep)}`, cancelar_gratis: `${cxh} h`, ultima_cita: corte ? `${corte} min antes de cerrar` : "al cerrar", ...(exp ? { plazo_para_contestar: `${exp} h` } : {}) });
     return null;
   });
 }

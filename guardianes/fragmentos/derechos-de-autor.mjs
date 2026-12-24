@@ -46,6 +46,7 @@ export function derechosDeAutor({ readFileSync, readdirSync, falla, sinComent, c
   if (!sinComent(`${L}/correo/index.ts`).includes('[id, pv ? /^(\\d{3}|sin_llave)\\b/.exec(r.error)?.[1] ?? "red" : r.error]')) falla(G, `${L}/correo/index.ts`, 0, "de un correo privado que falla se guarda el texto del proveedor");
   // Oculto por un aviso, o por otra causa.
   const VU = `${L}/derechos-vuelta.ts`, rep = trozo(VU, "reponer");
+  if (!(rep.indexOf("await V.cerrarAnuncio(c,") >= 0 && rep.indexOf("await V.cerrarAnuncio(c,") < rep.indexOf("update items set status = 'live'") && rep.indexOf("V!.seguirVisitas(c,") > rep.indexOf("update items set status = 'live'"))) falla(G, VU, 0, "al volver a mostrar una propiedad o un carro, las visitas que esperaban no siguen (S-40)");
   if (!/if \(await retenidoPor\(c, x\.kind, x\.target_id\)\) return false;/.test(rep) || (rep.match(/(hidden_reason|removed_note) ~ \$2/g) ?? []).length !== 9 || /(hidden_reason|removed_note) = \$2/.test(rep)) falla(G, VU, 0, "al soltar un aviso vuelve algo oculto por otra causa, o no vuelve lo que ocultaba otro aviso ya levantado");
   if (!trozo(VU, "volverAMostrar").includes("if (await reponer(c, x)) vuelven.push(x.id);") || !trozo(DE, "avisarVuelta").includes('avisarDuenos(aviso, "visible", n.vuelven)')) falla(G, VU, 0, "se dice «se ve otra vez» de algo que sigue oculto");
   let ocultan = 0;

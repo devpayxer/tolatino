@@ -37,10 +37,13 @@ async function reponer(c: PoolClient, x: Pick<Señalado, "kind" | "target_id" | 
   else if (x.kind === "job") r = (await c.query(`update job_postings set hidden_at = null, hidden_reason = null, hidden_by = null, updated_at = now() where id = $1::bigint and hidden_reason ~ $2`, [x.target_id, SOLO_AVISO])).rowCount ?? 0;
   else if (x.kind === "event") r = (await c.query(`update events set hidden_at = null, hidden_by = null, hidden_reason = null where id = $1::bigint and hidden_reason ~ $2`, [x.target_id, SOLO_AVISO])).rowCount ?? 0;
   else if (x.kind === "item") {
+    const V = x.business_id ? await import("./visitas-inm") : null;
+    if (V) await V.cerrarAnuncio(c, x.business_id!, x.target_id); // S-40 · negocio y artículo primero, como el equipo
     r = (await c.query(`update items set status = 'live', hidden_reason = null, hidden_by = null, updated_at = now() where id = $1::bigint and status = 'hidden' and hidden_reason ~ $2 and removed_at is null`, [x.target_id, SOLO_AVISO])).rowCount ?? 0;
     const cat = r && x.business_id ? (await c.query<{ k: string }>(`select category_id as k from businesses where id = $1`, [x.business_id])).rows[0]?.k : null;
     if (cat === "NEG-INMUEBLE") { const I = await import("./inmuebles"); await I.horasVisita(c, x.business_id!, x.target_id); await I.recalcularFiltrosInm(c, x.business_id!); }
     if (cat === "NEG-DEALER") await (await import("./autos")).recalcularFiltrosAutos(c, x.business_id!);
+    if (cat === "NEG-INMUEBLE" || cat === "NEG-DEALER") await V!.seguirVisitas(c, x.business_id!, x.target_id); // S-40 · las que esperaban siguen, y el tiempo en pausa no les cuenta (el aviso lo manda el barrido)
   } else {
     const m = (await c.query<{ k: string; o: string }>(`select owner_kind as k, owner_id as o from media where id = $1::uuid and status = 'removed' and removed_note ~ $2`, [x.target_id, SOLO_AVISO])).rows[0];
     const v = m ? await (await import("./fotos-revision-copia")).devolverQuitada(c, { id: x.target_id, negocio: null }) : "no_esta";

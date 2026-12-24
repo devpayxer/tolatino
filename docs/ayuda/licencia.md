@@ -1,7 +1,7 @@
 # Licencia · License
 
 _Pantallas: APP-NEG-LICENCIA (`/n/{negocio}/licencia`), tarjeta «¿Puede hacerlo por ley?» de la ficha, «Tus licencias» del panel y la cola «Licencias»
-del Super Admin. Trámites y profesionales (NEG-PRO). Versión: 5 nov 2026. Audiencia: vecino. Tema: explorar._
+del Super Admin. Trámites y profesionales (NEG-PRO). Versión: 23 dic 2026. Audiencia: vecino. Tema: explorar._
 
 ## Qué hace
 - **Para el vecino:** muestra lo que la licencia del negocio le permite hacer por ley, lo que no puede hacer, quién la
@@ -18,7 +18,7 @@ del Super Admin. Trámites y profesionales (NEG-PRO). Versión: 5 nov 2026. Audi
 | Estado | Lo que ve el vecino | En la tarjeta de la ficha, el chip y el filtro «Licencia verificada» | En el panel |
 |---|---|---|---|
 | En revisión | «POR VERIFICAR · TO’LATINO LA REVISA EN 72 H» | No cuenta | EN REVISIÓN |
-| Verificada | «VERIFICADA POR TO’LATINO · {fecha}», próxima revisión en 3 meses | Sí | VERIFICADA |
+| Verificada | «VERIFICADA POR TO’LATINO · *la fecha*», próxima revisión en 3 meses | Sí | VERIFICADA |
 | Falta la fecha (una de antes, pasado su plazo de 30 días) | «POR VERIFICAR · TO’LATINO LA REVISA EN 72 H» | No cuenta | FALTA LA FECHA |
 | Toca comprobarla (el documento no trae vencimiento y pasó su fecha de volver a comprobarla) | «POR VERIFICAR · TO’LATINO LA REVISA EN 72 H» | No cuenta | TOCA COMPROBARLA |
 | Vencida | «VENCIDA · TO’LATINO LA REVISA» | No | NO VERIFICADA |
@@ -37,15 +37,19 @@ tu caso no lo garantiza nadie.
 **¿Por qué me piden la fecha?** Toda licencia se verifica con hasta cuándo vale. A una verificada de antes que no la tiene le quedan 30 días: escribe la fecha en Tus licencias y el
 equipo la confirma. Lo que escribes no cuenta solo: cuenta cuando el equipo lo comprueba.
 
-**¿Y si mi documento no trae vencimiento?** El equipo lo marca al verificarla. Tu panel dice «Se vuelve a comprobar el {fecha}» (12 meses como mucho) y te avisamos a 30, 7 y 1 día. Si ese día pasa sin
+**¿Y si mi documento no trae vencimiento?** El equipo lo marca al verificarla. Tu panel dice «Se vuelve a comprobar *(fecha)*» (12 meses como mucho) y te avisamos a 30, 7 y 1 día. Si ese día pasa sin
 comprobarla, deja de contar. Con el botón **Pedir que la comprueben** (en los últimos 60 días) nos avisas tú.
 
 **Tengo número USDOT: ¿basta con esto?** No. Además tienes que mantener al día tu registro (MCS-150) con la FMCSA. Que To'Latino lo compruebe no lo sustituye.
 
 **¿Cada cuánto se revisa?** Cada 3 meses. En todas las categorías con licencia (Salud, Profesionales, Niños, Educación,
 Transporte, Fiestas, Noche, Iglesias, Bienes Raíces, Venta de Autos…) el barrido la devuelve sola a la cola «Licencias» 14 días
-antes de su fecha de revisión (y con prioridad si ya pasó; los 14 días se cambian en Sistema › Configuración). Nadie la marca
+antes de su fecha de revisión (y con prioridad si ya pasó; los 14 días los puede cambiar To'Latino). Nadie la marca
 vencida sin mirarla: el sello sigue mientras una persona la revisa en el registro oficial.
+
+## Ajustes del equipo
+<!-- solo-equipo -->
+Los 14 días de aviso antes de la revisión se cambian en Sistema › Configuración; la licencia vuelve a la cola «Licencias».
 
 ## English
 
@@ -63,7 +67,7 @@ vencida sin mirarla: el sello sigue mientras una persona la revisa en el registr
 | Status | What the neighbor sees | On the listing card, the chip and the «Verified license» filter | In the panel |
 |---|---|---|---|
 | In review | «PENDING · TO’LATINO CHECKS IT WITHIN 72 H» | Does not count | IN REVIEW |
-| Verified | «VERIFIED BY TO’LATINO · {date}», next review in 3 months | Yes | VERIFIED |
+| Verified | «VERIFIED BY TO’LATINO · *the date*», next review in 3 months | Yes | VERIFIED |
 | Date missing (an older one, past its 30-day period) | «PENDING · TO’LATINO CHECKS IT WITHIN 72 H» | Does not count | DATE MISSING |
 | Check due (the document has no expiration date and the date to check it again passed) | «PENDING · TO’LATINO CHECKS IT WITHIN 72 H» | Does not count | CHECK DUE |
 | Expired | «EXPIRED · TO’LATINO IS CHECKING» | No | NOT VERIFIED |
@@ -81,12 +85,16 @@ keeps at least one license in the panel.
 **Why are you asking for the date?** Every license is verified with its expiration date. An older verified one without it has 30 days left: enter the date in Your licenses and the
 team confirms it. What you type doesn’t count on its own: it counts once the team checks it.
 
-**What if my document has no expiration date?** The team marks it when verifying it. Your panel says «Gets checked again on {date}» (within 12 months) and we notify you at 30, 7 and 1 day. If that day passes
+**What if my document has no expiration date?** The team marks it when verifying it. Your panel says «Gets checked again on *(date)*» (within 12 months) and we notify you at 30, 7 and 1 day. If that day passes
 without a check, it stops counting. With the **Ask for the check** button (in the last 60 days) you let us know.
 
 **I have a USDOT number: is this enough?** No. You also have to keep your registration (MCS-150) up to date with the FMCSA. To'Latino's check does not replace it.
 
 **How often is it reviewed?** Every 3 months. In every category with licenses (Health, Professionals, Children, Education, Transportation, Parties,
 Nightlife, Churches, Real Estate, Car Sales…) the sweep sends it back to the «Licenses» queue on its own 14 days before its review date (and with priority if
-it already passed; the 14 days are changed in System › Configuration). Nobody marks it expired without looking at it: the badge stays while a person checks
+it already passed; To'Latino can change the 14 days). Nobody marks it expired without looking at it: the badge stays while a person checks
 it in the official registry.
+
+### Team settings
+<!-- solo-equipo -->
+The 14 days before the review are changed in System › Configuration; the license goes back to the «Licenses» queue.

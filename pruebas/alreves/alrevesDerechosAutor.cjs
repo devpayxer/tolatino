@@ -33,6 +33,7 @@ const casos = [
   [`${L}/derechos-vuelta.ts`, "status = 'hidden' and hidden_reason ~ $2 and removed_at is null", "status = 'hidden' and $2 <> '' and removed_at is null", 'oculto por otra causa'],
   [`${L}/derechos-vuelta.ts`, 'if (await retenidoPor(c, x.kind, x.target_id)) return false;', '', 'oculto por otra causa'],
   [`${L}/derechos-vuelta.ts`, 'if (await reponer(c, x)) vuelven.push(x.id);', 'await reponer(c, x); vuelven.push(x.id); if (false) {}', 'de algo que sigue oculto'],
+  [`${L}/derechos-vuelta.ts`, 'await V!.seguirVisitas(c, x.business_id!, x.target_id);', '', 'las visitas que esperaban no siguen'],
   [`${AD}/acciones-comunidad.ts`, ' && !(ocultar && (await soloPorAviso(c, "com_post", id)))', '', 'pubOcultar no deja ocultar por otra causa'],
   [`${L}/evt-revision.ts`, ' && !(ocultar && (await soloPorAviso(c, "event", id)))', '', 'ocultarEvento no deja ocultar por otra causa'],
   [`${L}/derechos-retencion.ts`, '  if (n) await (c as PoolClient).query(`select derechos_queda_por_aviso($1, $2)`, [kind, id]);', '', 'resuelta a favor no se anota'],

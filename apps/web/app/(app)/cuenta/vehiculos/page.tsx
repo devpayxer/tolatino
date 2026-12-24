@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -6,8 +5,9 @@ import { mios } from "@/lib/vehiculos";
 import { retirosMios } from "@/lib/vehiculos-retiros";
 import { yoMarco } from "../yo";
 import { Vehiculos } from "./Vehiculos";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Mis vehículos · To'Latino" };
+export const generateMetadata = titulo("Mis vehículos · To'Latino", "My vehicles · To'Latino");
 export const dynamic = "force-dynamic";
 
 /* USR-VEHICULOS (Mi cuenta › Mis vehículos; mandato D de Auto, D-2): tarjetas, agregar, editar, quitar, predeterminado, millaje con un toque y cuántos
