@@ -4,6 +4,7 @@ import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
+import { sinCobro } from "./encendido-pendiente";
 import { contexto, type Ctx } from "./citas";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
@@ -92,7 +93,7 @@ export type BookingFiesta = {
   dirs: { id: string; t: string; enZona: boolean; def: boolean; cancel: number }[]; booking: boolean;
 };
 export async function bookingFiesta(negocio: string, svcId: string, userId: string | null): Promise<BookingFiesta | null> {
-  const c = db(), x = await contexto(c, negocio, ["NEG-FIESTA"]);
+  const c = db(), x = sinCobro("fiestas-reservas", await contexto(c, negocio, ["NEG-FIESTA"]));
   if (!x) return null;
   const s = await servicio(c, negocio, svcId);
   if (!s) return null;
@@ -141,7 +142,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
     await c.query(`select pg_advisory_xact_lock(hashtext('fiesta:' || $1 || ':' || $2))`, [negocio, f.day]);
-    const x = await contexto(c, negocio, ["NEG-FIESTA"]);
+    const x = sinCobro("fiestas-reservas", await contexto(c, negocio, ["NEG-FIESTA"]));
     const s = x ? await servicio(c, negocio, String(f.svc)) : null;
     if (!x || !s) { await c.query("rollback"); return no("Ese servicio no se pide en línea.", "That service is not requested online."); }
     const cambio = precioCambio(f.vistoGratis, s);
@@ -317,7 +318,7 @@ export async function responderFecha(negocio: string, numero: string, paso: Paso
       };
       return { ok: true };
     }
-    const aj = await ajustes(c, negocio), x = await contexto(c, negocio, ["NEG-FIESTA"]);
+    const aj = await ajustes(c, negocio), x = sinCobro("fiestas-reservas", await contexto(c, negocio, ["NEG-FIESTA"]));
     if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
     if (paso === "otra") {
       if (vis ? !HORAS_V.includes(Number(alt)) : !HORAS_F.includes(Number(alt))) return no("Elige la otra hora.", "Pick the other time.");
@@ -647,7 +648,7 @@ export async function fiestaPanel(negocio: string, numero: string): Promise<Fies
   const o = await leerFiestaComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   const base: FilaFiesta = L ?? { numero, st: o.status, who: o.cliente ?? "Cliente", svc: o.det.svc as Bi, ymd: o.ymd, m: o.m, g: (o.det.g as number | null) ?? null, e: (o.det.e as string | null) ?? null, dep: o.dep, visita: !!o.det.visit, resp: null, mismoDia: 0, pasada: o.past };
-  const x = await contexto(db(), negocio, ["NEG-FIESTA"], { loAceptado: true }), aj = await ajustes(db(), negocio); // Decisión DE · la ficha se ve hasta terminarla
+  const x = sinCobro("fiestas-reservas", await contexto(db(), negocio, ["NEG-FIESTA"], { loAceptado: true })), aj = await ajustes(db(), negocio); // Decisión DE · la ficha se ve hasta terminarla
   if (!x) return null;
   const [O, E, P, W, D, N] = await Promise.all([
     db().query<{ numero: string; st: string; who: string; m: number }>(

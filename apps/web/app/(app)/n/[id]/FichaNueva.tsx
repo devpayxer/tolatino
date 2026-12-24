@@ -11,6 +11,7 @@
      sección; la tarjeta de reservar se queda pegada a la derecha.
    · Pestañas en este orden y solo si hay contenido: Resumen · Novedades · lo que vende · equipo · Reseñas · Eventos · Jobs ·
      Horario · Antes de ir · Relacionados. Un dato que falta se omite (nunca «undefined» ni «null»). */
+import { iniciales } from "@/lib/iniciales";
 import { conRed } from "@/lib/con-red";
 import { TarjetaConfianza } from "./Confianza";
 import * as UI from "@tolatino/ui";
@@ -437,7 +438,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
   ));
   const chips = [{ id: "all", label: E2("Todos", "All") }, ...grupos.map((g, i) => ({ id: `g${i}`, label: g.name }))];
   const gruposF = grupos.map((g, i) => ({ ...g, k: `g${i}` })).filter((g) => catF === "all" || catF === g.k);
-  const fotoGente = (p: Persona, h: number) => p.foto ? <div style={{ height: h, background: `center/cover ${fotoFondo(p.foto, 200)}` }} /> : <Placeholder height={h} />;
+  const fotoGente = (p: Persona, h: number) => p.foto ? <div style={{ height: h, background: `center/cover ${fotoFondo(p.foto, 200)}` }} /> : <div aria-hidden className="grid place-items-center bg-action/[.12] font-mono font-extrabold text-action" style={{ height: h, fontSize: h > 150 ? 40 : 26 }}>{iniciales(p.name)}</div>;
 
   // Una sola copia de la página: el servidor manda la del aparato que estima (lib/ancho: el último ancho de este navegador o el tipo de
   // aparato) y, ya en el aparato, se corrige con el ancho real. Así las piezas con estado propio (la tienda, el carrito, la hoja) no existen dos veces.
@@ -579,7 +580,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
             <div className="flex flex-col gap-3 px-5 pt-[18px]" data-screen-label="Ficha · equipo">
               {verEquipo.map((p) => (
                 <div key={p.id} className="grid grid-cols-[84px_minmax(0,1fr)] gap-[13px] rounded-[17px] border border-ink/[.08] bg-white p-3">
-                  <div className="overflow-hidden rounded-[13px]">{fotoGente(p, 96)}</div>
+                  <div className="self-start overflow-hidden rounded-[13px]">{fotoGente(p, 96)}</div>
                   <div className="flex min-w-0 flex-col gap-1.5">
                     <div className="flex items-center gap-[7px]"><span className="font-display text-[16px] font-extrabold leading-[1.2] tracking-[-0.025em]">{p.name}</span>{p.owner ? <Tag tone="ink">{E2("DUEÑO", "OWNER")}</Tag> : null}</div>
                     <div className="text-[12.5px] font-medium leading-[1.45] text-ink/60">{p.role}</div>
@@ -747,7 +748,7 @@ function Elegir({ v, b, up, cfg, es, staffBook, corto }: { v: Svc; b: Bk; up: (o
   const own = b.who && b.who !== "any" ? b.who : null;
   const lista = cp.servicios.filter((s) => !own || s.hacen.some((h) => h.id === own));
   const people = staffBook ? cp.gente.filter((p) => !b.svc || cp.servicios.find((s) => s.id === b.svc)?.hacen.some((h) => h.id === p.id)).map((p) => {
-    const nx = v.prx(p.id); return { id: p.id, name: p.corto, image: p.foto ?? undefined, next: nx ? (nx.i === 0 ? `${E2("LIBRE ", "OPEN ")}${horaL(nx.m)}` : diaS(cp.hoy, nx.i, es)).toUpperCase() : E2("SIN HORAS", "NO TIMES"), soon: nx?.i === 0 };
+    const nx = v.prx(p.id); return { id: p.id, name: p.corto, image: p.foto ?? undefined, initials: iniciales(p.nombre), next: nx ? (nx.i === 0 ? `${E2("LIBRE ", "OPEN ")}${horaL(nx.m)}` : diaS(cp.hoy, nx.i, es)).toUpperCase() : E2("SIN HORAS", "NO TIMES"), soon: nx?.i === 0 };
   }) : [];
   const secs = [...cp.secciones.map((sc) => ({ id: sc.id, name: es ? sc.name.es : sc.name.en || sc.name.es })), { id: "_", name: E2("Otros", "Other") }]
     .filter((sc) => lista.some((s) => (sc.id === "_" ? !cp.secciones.some((x) => x.id === s.sec) : s.sec === sc.id)));

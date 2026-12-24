@@ -83,7 +83,7 @@ const P = completarPasarela({
   cobrosCon(pref) { return [...this.cargos.keys()].filter((k) => k.startsWith(pref)).length; },
   llamadasCon(pref) { return this.idems.filter((k) => k.startsWith(pref)).length; },
 }, D);
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined } });
 Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas }));
 const PL = {}, RE = {}, PA = {}, RR = {};
@@ -417,7 +417,7 @@ async function planSinRespuesta(X, paso, min = 25 * 60) {
   console.log('5 · El simulador del sandbox contesta la consulta igual');
   {
     const ENT = { ENTORNO: 'pruebas' };
-    const real = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': ENT, './stripe': { ErrorStripe: class extends Error {}, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+    const real = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': ENT, './stripe': { ErrorStripe: class extends Error {}, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
       '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
     const ref = (n) => `offsession_charges:9${String(Date.now()).slice(-8)}${n}`;
     const r1 = ref(1), r2 = ref(2), r3 = ref(3);

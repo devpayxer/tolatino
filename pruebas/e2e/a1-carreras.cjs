@@ -35,7 +35,7 @@ const P = completarPasarela({
   async liberar(pi) { vivo(); return atascadas.has(pi) ? { ok: false, codigo: 'api_error' } : SIM.liberar(pi); },
   async devolver(pi, n, idem, o) { vivo(); llamadas.devolver.push([pi, n, idem]); return noDevuelve ? { ok: false, codigo: 'card_declined' } : SIM.devolver(pi, n, idem, o); },
 }, D);
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': { preguntarViejas: async () => undefined } });
 const comunEnc = cargar('apps/web/lib/encargo-no-entregado-comun.ts');
 const DE = cargar('apps/web/lib/dias-especiales.ts'), MV = cargar('apps/web/lib/menu-ventas.ts'), VP = cargar('apps/web/lib/visible-publico.ts'), PV = cargar('apps/web/lib/partes-vivas.ts', { './db': D });

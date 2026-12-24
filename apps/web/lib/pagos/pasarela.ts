@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { db, tx } from "../db";
+import { metaSinCobro } from "../encendido-pendiente";
 import { ENTORNO } from "../entorno";
 import { llaveYa } from "../llaves-proveedores";
 import { ESPERA_BANCO, cerrarIntento, empezarIntento } from "./intento-tarjeta";
@@ -232,6 +233,7 @@ export const pasarela = {
 
   async retener(x: InRetener): Promise<Retencion> {
     { const rv = await pagoRevision(); if (rv) return { ok: false, codigo: "revision", mensaje: rv }; }
+    if (metaSinCobro(x.meta)) return { ok: false, codigo: "apagado", mensaje: { es: "El pago con tarjeta no está disponible. Paga en el lugar.", en: "Card payment is not available. Pay on site." } };
     const obo = vendedor(x.aNombreDe, x.destino);
     if (obo === "malo") return { ok: false, codigo: "a_nombre_de", mensaje: A_NOMBRE_DE_MAL };
     if (obo) x = { ...x, idem: llaveDeVendedor(x.idem, obo) };
@@ -700,6 +702,13 @@ export const pasarela = {
       await stripe("POST", `/v1/disputes/${encodeURIComponent(id)}`, { evidence: evidenciaStripe(e), submit: true }, { idem: `dpr-${id}` });
       return true;
     } catch { return false; }
+  },
+  /* 24 dic · El estado de una disputa como lo tiene el banco. null: no contestó (se pregunta otra vez). «no_existe»: Stripe no la conoce. */
+  async disputaEstado(id: string): Promise<string | null> {
+    if (esIdSim(id)) return haySimulador() ? (await db().query<{ s: string }>(`select status as s from sim_disputes where id = $1`, [id])).rows[0]?.s ?? "no_existe" : null;
+    if (!llaveYa("STRIPE_SECRET_KEY")) return null;
+    try { return (await stripe<{ status: string }>("GET", `/v1/disputes/${encodeURIComponent(id)}`)).status || null; }
+    catch (e) { return e instanceof ErrorStripe && e.codigo === "resource_missing" ? "no_existe" : null; }
   },
   async disputaAceptar(id: string): Promise<boolean> {
     if (esIdSim(id) && !haySimulador()) return false; // CANDADO: una disputa simulada en producción no va a ningún lado

@@ -1,6 +1,6 @@
 import "server-only";
 import { db, tx } from "./db";
-import { anotarDevolucionPago, devolverAlCancelar, devDeLaLlave, ejecutarDevolucionPago } from "./cobros";
+import { anotarDevolucionPago, deberResto, devolverAlCancelar, devDeLaLlave, ejecutarDevolucionPago } from "./cobros";
 import { contar, sinDevoluciones, dineroAlCancelar, dineroAlCancelarVarios, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
 import { leerMotivoCxEq, leerMotivoCxNeg, motivoCxNegTexto } from "./pedido-cancelar-comun";
 import { auditar, type Staff } from "./admin";
@@ -279,11 +279,13 @@ async function cancelar(q: Quien, numero: string, mo: { m: string; t: string | n
         for (const d of await porDevolverCancelado(c, o.id)) await anota(d); // la que no entre (otra en camino): dineroDelCancelado y el barrido, con la misma llave
       } else await devolverInventario(c, o.id);
       // A1 · Cobro capturado (sin cierre de DoorDash que devuelva): la devolución COMPLETA queda anotada en esta misma transacción, con su llave fija.
-      const pg = o.merc ? undefined : (await c.query<{ pid: string; falta: number }>(
-        `select p.id::text as pid, p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as falta
+      const pg = o.merc ? undefined : (await c.query<{ pid: string; falta: number; espera: boolean }>(
+        `select p.id::text as pid, cobro_queda(p.id) as falta, cobro_en_duda(p.id) is not null or exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending' and r.manual_at is null) as espera
            from payments p where p.operation_id = $1::bigint and p.kind = 'full' and p.status in ('captured', 'partially_refunded')
             and not exists (select 1 from drive_closures k where k.operation_id = p.operation_id and k.order_cancelled) order by p.id desc limit 1`, [o.id])).rows[0];
-      if (pg && pg.falta > 0) {
+      // S-95 · Con otra devolución de ese cobro en camino, lo que falta queda escrito aquí mismo y vuelve solo cuando esa termine.
+      if (pg?.espera) await deberResto(c, { opId: o.id, pago: pg.pid, idem: `pcx-${o.id}`, motivo: m, por: POR[q.k], actorId: q.id });
+      else if (pg && pg.falta > 0) {
         const an = await anota({ paymentId: pg.pid, centavos: pg.falta, idem: `pcx-${o.id}` });
         if (!an.ok) sinAnotar = { pid: pg.pid, falta: pg.falta, msg: an.msg };
       }

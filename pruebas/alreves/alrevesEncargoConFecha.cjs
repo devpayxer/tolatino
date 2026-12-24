@@ -167,7 +167,7 @@ const casos = [
   // dice, el barrido que devuelve el resto y sin permiso.
   [G, NC, 'queda - x.envio - x.propina', 'queda - x.envio'],
   [G, NC, 'm === "enc_no_llevado" ? queda', 'm === "enc_no_llevado" ? x.cobrado'],
-  [G, NE, 'devuelto: p.ref + pend', 'devuelto: p.ref'],
+  [G, NE, 'y.devuelto += q.devuelto;', 'y.devuelto += p.ref;'],
   [G, NE, 'const p = await cuentaDe(c, o0.id, true);', 'const p = await cuentaDe(c, o0.id, false);'],
   [G, NE, 'from operations o where o.id = $1::bigint for update of o`', 'from operations o where o.id = $1::bigint`'],
   [G, NE, 'if (m === "enc_nadie" && !o.empezo) return no(', 'if (false) return no('],
