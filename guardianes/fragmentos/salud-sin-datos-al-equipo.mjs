@@ -40,7 +40,7 @@ export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinCome
   if (!/=== "NEG-SALUD" \? \{\} : \{ total_cents: q\.total \}/.test(ac)) falla(G, AC, 0, "la auditoría no guarda el importe de una cita de Doctores");
   if (!/\{\} : \{ respuesta: String\(texto\)/.test(ac)) falla(G, AC, 0, "lo que contesta un consultorio no va a la auditoría");
   const AQ = "apps/web/app/admin/acciones-colas.ts", aq = existsSync(AQ) ? cuerpoFn(sinComent(AQ), "decidirSop") : "";
-  if ((aq.match(/reason: await enAuditoria\(c2?\) \}/g) ?? []).length !== 4 || /reason: m\b/.test(aq) || !/b\.category_id = 'NEG-SALUD'/.test(aq)) falla(G, AQ, 0, "lo que el equipo contesta en la Ayuda de un consultorio no va a la auditoría que se lee desde el negocio");
+  if ((aq.match(/reason: (?:await enAuditoria\(c\)|razon) \}/g) ?? []).length !== 4 || !aq.includes("const razon = await enAuditoria(c);") || /reason: m\b/.test(aq) || !/b\.category_id = 'NEG-SALUD'/.test(aq)) falla(G, AQ, 0, "lo que el equipo contesta en la Ayuda de un consultorio no va a la auditoría que se lee desde el negocio");
   // (5) la última versión escrita de cada plantilla, y ninguna migración nueva que lo vuelva a nombrar
   const B = `${MIG}/1076_avisos_de_salud_sin_seguro.sql`;
   if (!existsSync(B)) falla(G, B, 0, "falta la migración que deja neutros los avisos de Doctores");

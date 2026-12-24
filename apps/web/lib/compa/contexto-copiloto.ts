@@ -135,7 +135,8 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
   const k = await casoCola(s, id);   // la misma lectura de la ficha: la cola es de su rol y de su ciudad
   if (!k || k.queue !== "sop" || k.status !== "open" || !("ayuda" in k) || !k.ayuda) return null;
   const h = k.ayuda;
-  if (h.k === "enrollment" || h.salud || h.rub === "salud" || h.rub === "pro") return null;
+  if (h.k === "enrollment" || h.rub === "salud" || h.rub === "pro") return null;
+  if (h.salud) return null; // S-73 · un consultorio, aunque la operación no lo diga
   if (h.reason == null || h.total == null) return null; // S-73 · lo tapado de Salud no llega al modelo
   const u = (await db().query<{ lang: string | null }>(`select lang from users where id = $1::uuid`, [h.uid])).rows[0];
   if (await sensible(h.num, h.uid, null)) return null;
