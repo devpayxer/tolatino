@@ -21,6 +21,7 @@ import { NO_EXISTE } from "@/lib/fecha-real";
 import { acordarRebaja } from "@/lib/ayuda-acuerdo";
 import { etapaConCandado } from "@/lib/ayuda-etapa";
 import { cancelarNoAtendida, devolverNoAtendida } from "@/lib/citas-no-atendida";
+import { DE_PLAN_SQL } from "@/lib/ayuda-cita";
 
 export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string };
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
@@ -821,9 +822,9 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
   // 11 dic (QA6) · motivoOk ya recorta a 500: el tope se mira en lo que llegó (antes esta línea nunca caía y lo de más se perdía en silencio). Guardián dineroEntradaEstricta.
   if (motivoLargo(mensaje)) return no(E2("Máximo 500 letras.", "Maximum 500 letters."));
   const r = await tx(async (c) => {
-    const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string; num: string; uid: string; cliente: string }>(
-      `select q.subject_id, q.business_id, q.city_id, o.number as num, h.user_id::text as uid, o.user_id::text as cliente from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id
-        where q.id = $1::bigint and q.queue = 'sop' and q.status = 'open' and o.kind = 'order' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) for update of q`, [id, s.cities])).rows[0];
+    const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string; num: string; uid: string; cliente: string; op: string; plan: boolean }>(
+      `select q.subject_id, q.business_id, q.city_id, o.number as num, o.id::text as op, ${DE_PLAN_SQL} as plan, h.user_id::text as uid, o.user_id::text as cliente from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id
+        where q.id = $1::bigint and q.queue = 'sop' and q.status = 'open' and (o.kind = 'order' or ${DE_PLAN_SQL}) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) for update of q`, [id, s.cities])).rows[0];
     if (!q) return no(E2("Este caso ya se decidió.", "This case has already been decided."));
     // 30 nov (0258 · segunda revisión de Fable, I1) · Ni reponerse su propio pedido. Guardián equipoNoActuaSobreSuPersona.
     if (await esSuPersona(c, s.id, q.uid, q.cliente)) return no(E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it."));
@@ -834,13 +835,17 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
     const { reponerEn } = await import("@/lib/ayuda");
     // 5 dic (9w-9c) · reponerEn ya escribió el pedido de $0 (y sus renglones y eventos): un «no» desde aquí se LANZA para que tx lo deshaga
     // (con return se confirmaba la reposición con el caso sin resolver). Guardián sinRetornoTrasEscribir.
-    const x = await reponerEn(c, { numero: q.num, negocio: null, texto: m, actorId: s.id, por: "admin" });
+    // 24 dic (S-88) · La visita de un plan que no se dio: nace la que la repone (una sola; planes › reponerVisita), con su fecha.
+    const v = q.plan ? await (await import("@/lib/planes")).reponerVisita(c, q.op, "negocio") : null;
+    if (v && !v.repone) throw new NoReponer(E2("No se pudo poner otra visita: el plan está en pausa o cancelado, o el negocio no recibe nada nuevo. Resuélvelo con un mensaje; si toca devolver el mes, hazlo desde Transacciones con el número del plan.", "Another visit could not be set: the plan is paused or cancelled, or the business is not taking anything new. Resolve it with a message; if the month should be refunded, do it from Transactions with the plan number."));
+    const x = v ? { ok: true as const, nuevo: v.repone! } : await reponerEn(c, { numero: q.num, negocio: null, texto: m, actorId: s.id, por: "admin" });
     if (!x.ok) throw new NoReponer(x.msg.es);
     const h = await c.query(`update help_requests set status = 'resolved', resolution = $2, resolved_at = now(), resolved_by = $3, closed_by = 'admin', updated_at = now()
                               where id = $1::bigint and status in ('open', 'answered', 'escalated') returning number`, [q.subject_id, m, s.id]);
     if (!h.rowCount) throw new NoReponer(E2("Esta solicitud ya se resolvió.", "This request has already been resolved."));
     await c.query(`update queue_items set status = 'decided', decision = 'resuelta', reason = $2, decided_by = $3, decided_at = now() where id = $1::bigint`, [id, m, s.id]);
     await auditar(c, { actor: s.id, action: "soporte.reponer", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: (h.rows[0] as { number: string }).number, estado: "abierta" }, after: { estado: "resuelta", repuesto: `#${x.nuevo}` }, reason: m });
+    if (v) return { ok: true as const, mensaje: E2(`Resuelta: la visita ${x.nuevo} la repone sin costo. El cliente ya sabe la fecha.`, `Resolved: visit ${x.nuevo} makes it up at no cost. The customer has the date.`), num: q.num, nuevo: x.nuevo, visita: v };
     return { ok: true as const, mensaje: E2(`Resuelta: pedido #${x.nuevo} de $0, ya aceptado por el negocio. El cliente lo sabe.`, `Resolved: order #${x.nuevo} for $0, already accepted by the business. The customer knows.`), num: q.num, nuevo: x.nuevo };
   }).catch((e: unknown) => {
     if (e instanceof NoReponer) return no(e.message);
@@ -849,6 +854,11 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
     throw e;
   });
   if (!r.ok || !("nuevo" in r)) return r;
+  if ("visita" in r && r.visita) {
+    await (await import("@/lib/ayuda-cita")).avisarAyudaCita(r.num, "help_done").catch(() => undefined);
+    await (await import("@/lib/planes")).avisarReposicion(r.num, r.visita, "otro").catch(() => undefined);
+    return { ok: true, mensaje: r.mensaje };
+  }
   const { avisarAyuda, avisarRepuesto } = await import("@/lib/ayuda");
   await avisarAyuda(r.num, "help_done").catch(() => undefined);
   await avisarRepuesto(r.nuevo).catch(() => undefined);

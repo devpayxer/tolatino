@@ -164,7 +164,7 @@ const ESTADO_SQL = `case when ${BOL_PAGADA} then 'done' when o.kind = 'tickets' 
 const RECIENTE_SQL = `case when o.kind = 'tickets' then ${BOL_RECIENTE} else coalesce(o.done_at, o.updated_at) > now() - interval '7 days' or (o.status_detail = 'hired' and b.category_id = 'NEG-PRO') or ${CITA_A_MEDIAS} or ${PUEDE_NO_ATENDIDA}
               or (o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req')) end`;
 /* 24 dic (S-88) · Una visita de un plan que no se dio: no lleva depósito propio, pero el mes ya la pagó. Se puede reclamar igual, 7 días. */
-const DE_PLAN_SQL = `coalesce(o.kind = 'appointment' and o.details ? 'plan' and (o.status_detail = 'noshow' or o.status = 'cancelled' and o.cancel_reason in ('negocio', 'no_llego')), false)`;
+export const DE_PLAN_SQL = `coalesce(o.kind = 'appointment' and o.details ? 'plan' and (o.status_detail = 'noshow' or o.status = 'cancelled' and o.cancel_reason in ('negocio', 'no_llego') or o.status = 'expired'), false)`;
 /* La cita ya terminó (dada, cancelada o cerrada sin marcar) y la solicitud es de antes: se puede ampliar una vez. La que se canceló por «No me atendieron» ya devolvió todo. */
 const AMPLIABLE_SQL = `(o.kind = 'appointment' and (h.widened_at is null and h.created_at < coalesce(o.done_at, o.cancelled_at)
     or h.widened_at is null and o.status = 'expired' and h.created_at < (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'expired')) and coalesce(o.cancel_reason, '') <> 'no_atendio')`;
@@ -536,6 +536,7 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
       en: `Replied. ${money(L.salio)} went back to their card${L.va ? ` and ${money(L.va)} is on its way` : ""}; Stripe could not refund ${money(falta)}. The person sees what was really refunded; settle the rest with them at the shop.` } };
   }
   await avisarAyudaCita(numero, "help_reply");
+  if (repuso) await (await import("./planes")).avisarReposicion(numero, repuso, "otro");
   if (noAtendio && dec === "ok") {
     const d = dineroAlNegocio(await (await import("./citas-no-atendida")).devolverNoAtendida(h.op, actorId)), con = !!p && p.status !== "failed";
     return { ok: true, mensaje: { es: `Respondida. La cita quedó cancelada.${con ? d.es : ""}`, en: `Replied. The booking was cancelled.${con ? d.en : ""}` } };

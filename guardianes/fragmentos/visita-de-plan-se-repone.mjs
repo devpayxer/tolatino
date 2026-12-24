@@ -2,14 +2,15 @@
 //   (1) una sola función (planes › reponerVisita), con el plan tomado, y dos llamadas = una reposición;  (2) «No había nadie»: la primera del mes se repone, la siguiente cuenta como hecha;
 //   (3) la llaman quien marca «No había nadie», quien dice «No llegó» y el negocio al cancelar, dentro de su transacción;  (4) si no se puede, alerta al equipo de dinero;
 //   (5) la persona se entera con la fecha, y la que repone le deja cambiar la hora;  (6) la cita del plan nunca dice «No se cobró nada» y ofrece «Sí estaba»; la ayuda se abre sin depósito;
-//   (7) se dice antes de contratar y en el plan.
+//   (7) se dice antes de contratar y en el plan;  (8) cancelar, saltar o pausar no quita la que repone a una visita ya cobrada, y sí la de un mes sin cobrar;  (9) la que repone cuenta en el
+//   mes de la original;  (10) quien quita visitas de un plan toma primero el candado de las citas;  (11) «No llegó», la respuesta del negocio y el equipo desde Colas avisan con la fecha.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesPlanRepone.cjs. Lo que pasa de verdad: pruebas/e2e/plan-visita-repuesta.cjs.
 const G = "visitaDePlanSeRepone";
 export const NOMBRE = G;
-const L = "apps/web/lib/", P = `${L}planes.ts`, F = `${L}citas-flujo.ts`, N = `${L}citas-negocio.ts`, C = `${L}cambio-cita.ts`, A = `${L}ayuda-cita.ts`, W = "apps/web/app/(app)/", E = `${W}cita/[num]/Estado.tsx`, PE = `${W}plan/[num]/PlanEstado.tsx`, PC = `${W}n/[id]/plan/Plan.tsx`;
+const L = "apps/web/lib/", P = `${L}planes.ts`, F = `${L}citas-flujo.ts`, N = `${L}citas-negocio.ts`, C = `${L}cambio-cita.ts`, A = `${L}ayuda-cita.ts`, W = "apps/web/app/(app)/", E = `${W}cita/[num]/Estado.tsx`, PE = `${W}plan/[num]/PlanEstado.tsx`, PC = `${W}n/[id]/plan/Plan.tsx`, AC = "apps/web/app/admin/acciones-colas.ts";
 
 export function visitaDePlanSeRepone({ existsSync, falla, sinComent }) {
-  for (const f of [P, F, N, C, A, E, PE, PC]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de la visita de un plan");
+  for (const f of [P, F, N, C, A, E, PE, PC, AC]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de la visita de un plan");
   const t = Object.fromEntries([P, F, N, C, A, E, PE, PC].map((f) => [f, sinComent(f)]));
   const i = t[P].indexOf("export async function reponerVisita("), re = i < 0 ? "" : t[P].slice(i, t[P].indexOf("\n}\n", i));
   // (1)
@@ -29,4 +30,14 @@ export function visitaDePlanSeRepone({ existsSync, falla, sinComent }) {
   // (7)
   const D = "esa visita se repone una vez al mes sin costo. La siguiente cuenta como hecha.";
   for (const f of [PE, PC]) if (!t[f].includes(D)) falla(G, f, 0, "no se dice antes qué pasa si no hay nadie en casa");
+  // (8) REPONE_PAGADA mira el cobro del mes de la original, y la usan los cinco sitios que quitan visitas.
+  const p = t[P], usos = (p.match(/not \(\$\{REPONE_PAGADA\("(?:operations|v)"\)\}\)/g) ?? []).length;
+  if (!/const REPONE_PAGADA = [^;]*exists \(select 1 from payments p [^;]*p\.status in \('captured', 'partially_refunded'\)[^;]*reponeDe/.test(p) || usos !== 4 || !p.includes("await quitarProxima(!!sd);") || /not \((?:v\.)?details \? 'repone'\)\)?`/.test(p.slice(p.indexOf("async function planFrenado(")))) falla(G, P, 0, "quitar las visitas de un plan pierde una ya pagada, o deja una que nadie pagó");
+  // (9)
+  if (!/const DIA_PLAN = [^;]*reponeDe'\)::date/.test(p) || (p.match(/\$\{DIA_PLAN\(/g) ?? []).length !== 4 || !re.includes("de: v.de ?? v.ymd")) falla(G, P, 0, "la visita que repone cuenta en el mes en que cae y no en el de la original");
+  // (10)
+  for (const fn of ["falloPlan", "esperaCuenta", "planFrenado"]) { const k = p.indexOf(`async function ${fn}(`), cu = p.slice(k, p.indexOf("\n}\n", k)); if (k < 0 || !/await candadoCitas\(c, \w+(?:\.id)?\)/.test(cu)) falla(G, P, 0, `${fn} toma el plan antes que las citas: puede trabarse con quien cancela una visita`); }
+  // (11)
+  const ac = sinComent(AC);
+  if (!t[F].includes('avisarReposicion(numero, rep, "otro")') || !t[A].includes('avisarReposicion(numero, repuso, "otro")') || !ac.includes('reponerVisita(c, q.op, "negocio")') || !ac.includes('avisarReposicion(r.num, r.visita, "otro")')) falla(G, F, 0, "una visita repuesta no le llega a la persona con su fecha");
 }

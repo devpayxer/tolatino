@@ -3,7 +3,9 @@
 //   2 dos veces lo mismo: una sola reposición · 3 la siguiente del mes (y la que ya reponía a otra) cuenta como hecha; al mes siguiente vuelve a reponerse
 //   4 la persona le cambia la hora a la que repone, y a la de siempre no · 5 cancela el negocio: el aviso dice la fecha nueva y «Próxima visita» no enseña la cancelada
 //   6 no se puede reponer: lo sabe la persona y el equipo de dinero, una vez · 7 «Sí estaba»: la ayuda se abre 7 días, sin devolución que no existe; al aceptar «que vuelva», nace otra
-//   8 una visita sin plan sigue igual · 9 ningún aviso sale con un hueco vacío (el de «plan empezado» decía «con :»)
+//   8 una visita sin plan sigue igual · 10 cancelar, saltar o pausar el plan: la que repone a una ya pagada sigue en pie; la de un mes sin cobrar se quita, también si el banco dice que no
+//   11 la que nadie marcó abre la ayuda · 12 «No llegó» avisa con la fecha · 13 la que repone cuenta en el mes de la original · 14 el equipo pone la visita desde Colas · 15 con el negocio ido, vuelve lo pagado
+//   Las consultas de la app corren con el rol de la app (tolatino_app); las de la prueba, no. Ningún aviso sale con un hueco vacío (el de «plan empezado» decía «con :»)
 // Precondiciones: solo la base sembrada (pruebas/servir/base.sh) y DATABASE_URL; sin servidor web ni build. Todo en UNA transacción que se deshace: corre dos veces seguidas.
 // Uso: node pruebas/e2e/plan-visita-repuesta.cjs
 const ENT = require('../lib/entorno.cjs');
@@ -22,14 +24,15 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
   // Una conexión y una consulta a la vez, cada una con su punto de guardado; begin, commit y rollback del servidor son puntos de guardado (como vivo-motores).
   const q = (t, p) => { const r = cola.then(async () => { const s = `v_${++n}`; await C.query(`savepoint ${s}`); try { const x = await C.query(t, p); await C.query(`release savepoint ${s}`); return x; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } }); cola = r.catch(() => {}); return r; };
   const v1 = async (t, p) => (await q(t, p)).rows[0];
+  const qa = (t, p) => { const r = cola.then(async () => { const s = `a_${++n}`; await C.query(`savepoint ${s}`); try { await C.query('set local role tolatino_app'); const x = await C.query(t, p); await C.query('reset role'); await C.query(`release savepoint ${s}`); return x; } catch (e) { await C.query(`rollback to savepoint ${s}`); await C.query('reset role'); throw e; } }); cola = r.catch(() => {}); return r; };
   const conexion = () => { let s = null; return { release() {}, query: async (t, p) => { const w = typeof t === 'string' ? t.trim().toLowerCase() : '';
     if (w === 'begin') { s = `tx_${++n}`; await cola; return C.query(`savepoint ${s}`); }
     if (w === 'commit') { await cola; const r = await C.query(`release savepoint ${s}`); s = null; return r; }
     if (w === 'rollback') { await cola; if (!s) return { rows: [] }; return C.query(`rollback to savepoint ${s}`); }
     if (/^(savepoint|release savepoint|rollback to savepoint) /.test(w)) { await cola; return C.query(t); }
-    return q(t, p); } }; };
+    return qa(t, p); } }; };
   const tx = async (f) => { const c = conexion(); await c.query('begin'); try { const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback'); throw e; } };
-  const D = { db: () => ({ query: q, connect: async () => conexion() }), tx, txAuditada: async (al, f) => tx(async (c) => { const r = await f(c); if (r?.ok && al) await al(c, r); return r; }) };
+  const D = { db: () => ({ query: qa, connect: async () => conexion() }), tx, txAuditada: async (al, f) => tx(async (c) => { const r = await f(c); if (r?.ok && al) await al(c, r); return r; }) };
   const avisados = [];
   const avisos = new Proxy({ avisar: async (u, tpl, v) => { avisados.push({ u, tpl, v }); return true; }, avisarNegocio: async (b, tpl, v) => { avisados.push({ b, tpl, v }); return true; } }, { get: (o, k) => (k === '__esModule' ? true : k === 'then' ? undefined : o[k] ?? (async () => true)) });
   const nextHeaders = { cookies: async () => ({ get: () => undefined, set() {}, delete() {} }), headers: async () => new Map([['host', 'pruebas.local']]) };
@@ -153,6 +156,49 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const t = await AY.ayudaDeCita(yo, vieja); ok(!t.puede && t.motivo === 'tarde', 'a los 8 días ya no', { p: t.puede, m: t.motivo }); }
     console.log('8 · Sin plan');
     { const a = await visita(null); await abre(() => nadie(a)); const o = await det(a); ok(o.sd === 'noshow' && !o.d.repuesta && !o.d.cuenta && avisados.some((z) => z.tpl === 'cita_nadie'), 'una visita suelta sigue igual', avisados.map((z) => z.tpl)); }
+    const cobrado = async (p, dia) => { const pi = `pi_sim_${id()}`; await q(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, status, captured_at)
+        select o.id, $2, $3, 'hzl', 'plan', 'card', $4, 14900, 0, 'captured', ($5::date + time '12:00') at time zone 'America/New_York' from operations o where o.number = $1`, [p.num, yo, b, pi, dia]); };
+    const repDe = async (p, cuando) => { const a = await visita(p, cuando); await N.cancelarCitaNegocio(b, a, 'Camioneta rota', DU, true); return (await det(a)).d.repuesta; };
+    console.log('10 · Cancelar, saltar o pausar con una que repone');
+    for (const que of ['cancelar', 'pausar', 'saltar']) {
+      const p = await plan({ ...lejos, charges_ok: 1 }); await cobrado(p, hoy); const rp = await repDe(p, `now() + interval '3 days'`), r = await PL.planCliente(yo, p.num, que);
+      ok(r.ok && !!rp && (await det(rp)).st === 'confirmed', `«${que}»: la que repone a una visita ya pagada sigue en pie`, { r, rp: rp && (await det(rp)).st });
+      const p2 = await plan({ next_visit_on: mas(9), next_charge_on: mas(9) }), rn = await repDe(p2, `('${mas(9)}'::date + time '10:00') at time zone 'America/New_York'`), r2 = await PL.planCliente(yo, p2.num, que);
+      ok(r2.ok && !!rn && (await det(rn)).st === 'cancelled' && (await p2.pagos()) === 0, `«${que}»: la de un mes que no se cobró se quita`, { r2, st: rn && (await det(rn)).st });
+    }
+    { const p = await plan({ next_visit_on: hoy, next_charge_on: hoy }), rp = await repDe(p, `now() + interval '2 hours'`), v = [P.cobrarFuera, P.cobrarDirecto];
+      P.cobrarFuera = P.cobrarDirecto = async () => ({ ok: false, codigo: 'rechazada', mensaje: { es: 'no', en: 'no' } });
+      for (let i = 0; i < 3; i++) { await p.vueltas(1); await q(`update plan_subscriptions s set retry_on = null from operations o where o.id = s.operation_id and o.number = $1`, [p.num]); }
+      [P.cobrarFuera, P.cobrarDirecto] = v; const s = await p.sub();
+      ok(s.st === 'paused' && !!rp && (await det(rp)).st === 'cancelled', 'tres «no» del banco: la que reponía a una sin pagar se quita con la pausa', { s, st: rp && (await det(rp)).st }); }
+    console.log('11 · Nadie la marcó');
+    { const p = await plan({ ...lejos, charges_ok: 1 }), a = await visita(p); await q(`update operations set status = 'expired', status_detail = 'sinmarcar', updated_at = now() where number = $1`, [a]);
+      const V = await AY.ayudaDeCita(yo, a); ok(V.puede === true, 'la ayuda está abierta', { p: V.puede, m: V.motivo }); }
+    console.log('12 · «No llegó»');
+    { const p = await plan({ ...lejos, charges_ok: 1 }), a = await visita(p, `now() - interval '1 day'`), r = await abre(() => F.citaCliente(yo, a, 'nollego')), o = await det(a), t = avisados.find((z) => z.u === yo && z.tpl === 'plan_repone'), tt = t && await pinta(t);
+      ok(r.ok && !!o.d.repuesta && !!t && limpio(tt) && tt.es.includes(largo((await det(o.d.repuesta)).ymd).es), 'el aviso dice la fecha de la nueva', tt ?? { r, a: avisados.map((z) => z.tpl) });
+      const p2 = await plan({ ...lejos, status: 'paused', paused_until: mas(30) }), c = await visita(p2, `now() - interval '1 day'`); await abre(() => F.citaCliente(yo, c, 'nollego'));
+      const t2 = avisados.find((z) => z.u === yo && z.tpl === 'plan_sin_fecha'); ok(!!t2 && limpio(await pinta(t2)) && (await alertas((await det(c)).id)) === 1, 'con el plan en pausa: la persona lo sabe y el equipo tiene su alerta', avisados.map((z) => z.tpl)); }
+    console.log('13 · La que repone es del mes de la original');
+    for (const rep13 of [true, false]) { const c0 = mas(-40), dd = Math.min(28, Number(c0.slice(8))), p = await plan({ next_visit_on: mas(20), next_charge_on: `${c0.slice(0, 8)}${String(dd).padStart(2, '0')}`, charge_day: dd, charges_ok: 1 });
+      await p.visita(mas(-30)); if (rep13) await q(`update operations set details = details || jsonb_build_object('repone', 'C-1', 'reponeDe', $2::text) where kind = 'appointment' and details->>'plan' = $1 and status = 'done'`, [p.num, mas(-50)]);
+      await p.vueltas(1); const k = await p.pagos(); ok(k === (rep13 ? 0 : 1), rep13 ? 'un mes parado cuya única visita repone a otra del anterior no se cobra' : 'control: con su propia visita, sí se cobra', { k, s: await p.sub() }); }
+    console.log('14 · El equipo pone la visita desde Colas');
+    { const p = await plan({ ...lejos, charges_ok: 1 }), a = await visita(p); await nadie(a); const c = await visita(p); await nadie(c);
+      const pide = await AY.pedirAyudaCita(yo, c, { reason: 'otro', body: 'Sí estaba en casa y nadie tocó.', wants: 'corr' }), K = await persona('Karla'), h = await v1(`update help_requests h set status = 'escalated', escalated_by = 'user' from operations o where o.id = h.operation_id and o.number = $1 returning h.id::text`, [c]);
+      await q(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('sop', 'help_request', $1, $2, 'hzl', 'normal') on conflict do nothing`, [h.id, b]);
+      const caso = (await v1(`select id::text from queue_items where queue = 'sop' and subject_id = $1`, [h.id])).id, aud = [];
+      const ACO = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...STUBS, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin-colas.ts': { colasVisibles: () => ['sop'] },
+        'apps/web/lib/admin.ts': { staff: async () => ({ id: K, cities: [], roles: ['admin'], puede: () => true }), auditar: async (_c, x) => { aud.push(x); } } }, REF);
+      avisados.length = 0; const r = await ACO.reponerSop(caso, 'Revisamos tu visita: te ponemos otra sin costo.'), o = await det(c);
+      ok(pide.ok && r.ok && !!o.d.repuesta && (await v1(`select status from help_requests where id = $1::bigint`, [h.id])).status === 'resolved', 'nace la visita y el caso queda resuelto', { pide, r, d: o.d });
+      ok(aud.length === 1 && aud[0].action === 'soporte.reponer' && avisados.some((z) => z.u === yo && z.tpl === 'plan_repone'), 'queda en la auditoría y la persona recibe la fecha', { aud, a: avisados.map((z) => z.tpl) });
+      const r2 = await ACO.reponerSop(caso, 'Otra vez.'); ok(!r2.ok, 'una sola vez', r2); }
+    console.log('15 · Se cancela con el negocio ido');
+    { const p = await plan({ ...lejos, charges_ok: 1 }); await cobrado(p, hoy); const a = await visita(p); await nadie(a); const rp = (await det(a)).d.repuesta;
+      await q(`update businesses set status = 'closed' where id = $1`, [b]); const ido = (await v1(`select negocio_se_fue($1) as x`, [b])).x, r = await PL.planCliente(yo, p.num, 'cancelar');
+      const dv = (await v1(`select coalesce(sum(rf.amount_cents), 0)::int as n from refunds rf join payments y on y.id = rf.payment_id join operations o on o.id = y.operation_id where o.number = $1`, [p.num])).n;
+      ok(ido && r.ok && dv === 14900 && (await det(rp)).st === 'cancelled', '«no había nadie» repuesto y nunca dado: vuelve el mes entero y la nueva se quita', { ido, r, dv, st: (await det(rp)).st }); }
   } catch (e) { fallas++; console.log(`  ✗ se cayó: ${e.stack}`); } finally { await C.query('rollback').catch(() => {}); await C.end(); }
   console.log(`\n${fallas ? '✗' : '✓'} ${checks - fallas}/${checks}`); process.exit(fallas ? 1 : 0);
 })();

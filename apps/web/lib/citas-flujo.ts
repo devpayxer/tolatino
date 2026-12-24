@@ -532,7 +532,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
       if (nadie) await (await import("./citas-no-atendida")).cerrarNoAtendida(c, o.id, "La cita quedó cancelada porque el negocio no llegó: se devuelve lo pagado.");
       // La visita de un plan que se perdió así se repone (lib/planes.ts): el plan ya la pagó.
-      if (nadie && typeof o.det?.plan === "string") await (await import("./planes")).reponerVisita(c, o.id, "nollego");
+      const rep = nadie && typeof o.det?.plan === "string" ? await (await import("./planes")).reponerVisita(c, o.id, "nollego") : null;
       await ev(c, o.id, "cancelled", por, userId, nadie ? { es: "Canceló: el negocio no llegó", en: "Cancelled: the business did not come" } : pierde && S.razon === "camino" ? { es: "Canceló con el negocio en camino: el depósito se queda", en: "Cancelled with the business on the way: deposit kept" } : pierde ? { es: `Canceló con menos de ${o.cxh} h: el depósito se queda`, en: `Cancelled less than ${o.cxh} h before: deposit kept` } : undefined);
       // 9v (sexta tanda) · Lo que de verdad pasó con el depósito (devolverAlCancelar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida,
       // que alerta hold_stuck · nada), nunca tirar lo que contestó la pasarela. Al negocio, {dinero} de biz_cita_cx (0223) con lo que pasó, y lo que se queda
@@ -544,6 +544,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
         // No llegaron: vuelve todo. Si al soltar la retención resulta que ya estaba cobrada, se devuelve.
         if (nadie && d?.e === "cobrada") d = await devolverLoCobrado(o.id, { actorId: userId, motivo: "El negocio no llegó", idem: `cx-${numero}`, por: "policy" });
         soltada = vistaSoltada(d);
+        if (rep) await (await import("./planes")).avisarReposicion(numero, rep, "otro");
         if (nadie) { const vuelta = dineroAlNegocio(d ?? { e: "nada", monto: 0 }); await avisarNeg(numero, "biz_cita_nollego", { dinero: vuelta }); return; }
         await avisarNeg(numero, "biz_cita_cx", { dinero: pierde ? (queda === o.dep ? { es: ` El depósito de ${money(queda)} se queda contigo.`, en: ` The ${money(queda)} deposit stays with you.` }
           : { es: ` Lo que quedaba del depósito (${money(queda)}) se queda contigo.`, en: ` What was left of the deposit (${money(queda)}) stays with you.` }) : dineroAlNegocio(d ?? { e: "nada", monto: 0 }) });
