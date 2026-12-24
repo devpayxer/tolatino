@@ -1,10 +1,10 @@
-// Seguridad · S-86 · Guardián diasTardeConRespuesta (dinero: CE, nace con su «al revés»). Los días tarde no se cobran sin la respuesta de quien rentó o las 24 h de su aviso, ni pasan del día que
+// Seguridad · S-86 · Guardián diasTardeConRespuesta (dinero: CE, nace con su «al revés»). Los días tarde no se cobran sin la respuesta de quien rentó o el plazo de su aviso (24 h, y 6 h desde un recordatorio de día), ni pasan del día que
 // dijo, ni del tope.
 //   (1) «La devolvió» pide la cuenta (pedirTarde) y nunca cobra: ni pasarela ni intención de «tarde» en rentaNegocio.
 //   (2) La cuenta: hasta el menor de los dos días y con el tope (el depósito o lo que costó la renta); la diferencia, aparte.
 //   (3) El cierre se fija una vez, con la renta tomada y sin nada abierto, ANTES de la pasarela.
-//   (4) El silencio cobra solo pasadas las 24 h de su aviso, y nunca si algo lo frena.
-//   (5) El equipo decide de $0 a lo pedido, nunca su propia renta. (6) «Ya la devolví»: foto suya y sin usar, una vez, con la fecha del servidor.
+//   (4) El silencio cobra solo pasadas las 24 h de su aviso y las 6 h de su recordatorio (que sale fuera de las horas de silencio de la ciudad), y nunca si algo lo frena.
+//   (5) El equipo decide de $0 a lo pedido, solo lo que ya le toca (nunca con el plazo del cliente vivo) y nunca su propia renta. (7) Contesta solo quien la rentó, y solo lo que espera respuesta. (6) «Ya la devolví»: foto suya y sin usar, una vez, con la fecha del servidor.
 // Al revés: pruebas/alreves/alrevesRentaDiasTarde.cjs. Lo que pasa de verdad: pruebas/e2e/s86-tarde.cjs.
 export const NOMBRE = "diasTardeConRespuesta";
 const R = "apps/web/lib/rentas.ts";
@@ -14,7 +14,7 @@ export function diasTardeConRespuesta({ falla, sinComent }) {
   const orden = (z, ...L) => { let i = -1; for (const x of L) { const j = z.indexOf(x, i + 1); if (j < 0) return false; i = j; } return true; };
   // (1)
   const n = fn("rentaNegocio"), dv = n.slice(Math.max(0, n.lastIndexOf('a.que === "devolvio"')));
-  if (!dv || !orden(dv, "await cuentaDevuelta(c, x, dia,", "late_status = case when $4::int > 0 then 'asked' else null end", "if (q.pide) await pedirTarde(x.rid);", "await liquidarDeposito(x.rid);") || /pasarela\.|anotarCobro\(/.test(dv)) no("«La devolvió» pide la cuenta de los días tarde y no cobra nada");
+  if (!dv || !orden(dv, "await cuentaDevuelta(c, x, dia,", "late_status = case when $4::int > 0 then 'asked' else null end", "if (q.pide) await pedirTarde(x.rid);", "await liquidarDeposito(x.rid);") || /pasarela\.|anotarCobro\(/.test(dv) || /\b(late_cents|settle_cents)\s*=/.test(n)) no("«La devolvió» pide la cuenta de los días tarde y no cobra nada");
   // (2)
   const q = fn("cuentaDevuelta");
   if (!/const hasta = \(dicho: string \| null, hoy: string\) => \(dicho && dicho < hoy \? dicho : hoy\);/.test(s) || !q.includes("diasEntre(y.due, hasta(y.dicho, d))")) no("los días tarde no pasan del día en que el cliente dijo que la devolvió");
@@ -23,15 +23,22 @@ export function diasTardeConRespuesta({ falla, sinComent }) {
   const f = fn("fijarCierre"), l = fn("liquidarDeposito");
   if (!orden(f, "const y = await tomarRenta(c, x);", 'if (y.st !== "back" || r.abierta) return null;', "set settle_cents = $2") || !/r\.fijo \?\? Math\.min\(P\.held, total\)/.test(f) || !/const ABIERTA = `\(coalesce\(r\.late_status in \('asked', 'disputed'\), false\) or \(r\.gap_cents > 0 and r\.gap_decided_cents is null\) or coalesce\(r\.damage_status in \('asked', 'disputed'\), false\)\)`;/.test(s)) no("el cierre se fija una vez, con la renta tomada y sin nada abierto");
   if (!orden(l, "const x = await fijarCierre(rid);", "if (!x) return;", "pasarela.cobrar(") || (s.match(/pasarela\.cobrar\(/g) ?? []).length !== 1) no("el depósito se captura solo después de fijar el cierre");
+  // Fijar un monto es solo en fijarCierre, y solo si no había otro; los demás solo lo quitan (la retención se perdió) o lo cierran en 0.
+  if (!/set settle_cents = \$2,[^`]*where id = \$1::bigint and settle_cents is null`, \[rid, monto, late, r\.dif\]\)/.test(f) || (s.match(/settle_cents = (?!0,|null,)/g) ?? []).length !== 1) no("el monto del cierre, una vez fijado, no se reescribe");
   // (4)
-  const b = fn("barrerRentas"), i = b.indexOf("negocio_se_fue(r.business_id)"), v = i < 0 ? "" : b.slice(Math.max(0, i - 900), i + 1100);
-  if (!/const HORAS_TARDE = 24,/.test(s) || !v.includes("select coalesce(r.late_asked_at < now() - make_interval(hours => $2::int), false) as vencio") || !v.includes("[x.rid, HORAS_TARDE]") || !v.includes("if (!v.vencio && !v.frena) return null;")) no("callar acepta solo pasadas las 24 horas de su aviso");
-  if (!v.includes("(r.late_asked_at is null or negocio_se_fue(r.business_id) or not persona_recibe(r.user_id) or u.status not in ('active', 'muted')") || !/from disputes d join payments p [^`]*d\.status in \('needs_response', 'under_review'\)\)\) as frena/.test(v) || !v.includes('v.frena ? "disputed" : "accepted"')) no("el silencio no cobra si el aviso no salió, el negocio se fue, la cuenta se cierra o hay una disputa del banco");
-  const p = fn("pedirTarde"); if (!/if \([^\n]*avisar\([^\n]*"renta_tarde_pide"[\s\S]*late_asked_at = now\(\)/.test(p) && !orden(p, '"renta_tarde_pide"', "late_asked_at = now()")) no("las 24 horas empiezan cuando el aviso salió");
+  const b = fn("barrerRentas"), i = b.indexOf("negocio_se_fue(r.business_id)"), v = i < 0 ? "" : b.slice(Math.max(0, i - 1100), i + 1200);
+  if (!/const HORAS_TARDE = 24,/.test(s) || !v.includes("select coalesce(r.late_asked_at < now() - make_interval(hours => $2::int) and r.late_reminded_at < now() - make_interval(hours => $3::int), false) as vencio") || !/HORAS_TARDE_TRAS = 6,/.test(s) || !v.includes("[x.rid, HORAS_TARDE, HORAS_TARDE_TRAS, HORAS_TARDE_EQUIPO]") || !v.includes("if (!v.vencio && !v.frena) return null;")) no("callar acepta solo pasadas las 24 horas de su aviso y las 6 de su recordatorio");
+  if (!v.includes("(r.late_asked_at is null or (r.late_reminded_at is null and r.late_asked_at < now() - make_interval(hours => $4::int)) or negocio_se_fue(r.business_id) or not persona_recibe(r.user_id) or u.status not in ('active', 'muted')") || !/from disputes d join payments p [^`]*d\.status in \('needs_response', 'under_review'\)\)\) as frena/.test(v) || !v.includes('v.frena ? "disputed" : "accepted"')) no("el silencio no cobra si el aviso no salió, el negocio se fue, la cuenta se cierra o hay una disputa del banco");
+  const p = fn("pedirTarde"); if (!orden(p, 'const salio = await', 'avisar(x.uid, "renta_tarde_pide"', "if (salio === true) await db().query(`update rentals set late_asked_at = now()") || (s.match(/late_asked_at = now\(\)/g) ?? []).length !== 1) no("las 24 horas empiezan cuando el aviso salió");
+  if (!orden(b, "r.late_reminded_at is null and not (${SILENCIO(\"ci.timezone\")})", 'const salio = await av.avisar(x.uid, "renta_recuerda"', "if (salio === true) await db().query(`update rentals set late_reminded_at = now()") || (s.match(/late_reminded_at = now\(\)/g) ?? []).length !== 1) no("el recordatorio cuenta solo si salió, y sale fuera de las horas de silencio de la ciudad");
   // (5)
   const d = fn("resolverDano");
   if (!orden(d, "await esSuPersona(db(), adminId, x.uid)", "await tomarRenta(c, x);") || (d.match(/const mal = hasta\$\(/g) ?? []).length !== 4 || !/cents <= max \? null : no\(/.test(d)) no("el equipo decide de $0 a lo pedido, y nunca su propia renta");
+  if (!orden(d, 'if (y.dmgSt === "asked") return no(', "set damage_status = $2, damage_decided_cents = $3", 'if (y.st !== "back" || y.lateSt !== "disputed") return YA;', "set late_status = $2, late_cents = $3, late_answer_by = 'admin'")) no("el equipo decide solo lo que ya le toca: con el plazo del cliente vivo, no");
   // (6)
   const w = fn("rentaVolvi");
   if (!orden(w, "await tomarFotoNueva(c, d.foto, userId)", "const y = await tomarRenta(c, x);", 'if (y.dicho) return "ya";', "said_on = $2::date") || !/said_at is null`, \[x\.rid, y\.hoy, d\.foto, millas\]\)/.test(w)) no("«Ya la devolví»: con una foto suya y sin usar, una vez, y con la fecha del servidor");
+  // (7)
+  if (["rentaVista", "rentaCliente", "rentaVolvi"].some((z) => !fn(z).includes("where o.number = $1 and r.user_id = $2`, [numero, userId])"))) no("la renta la ve, la contesta y la da por devuelta solo quien la rentó");
+  if (!orden(fn("contestar"), "const y = await tomarRenta(c, x)", 'if (y.st !== "back" || !(st === "asked" || (st === "disputed" && calla))) return null;', "update rentals set")) no("se contesta solo lo que espera respuesta");
 }

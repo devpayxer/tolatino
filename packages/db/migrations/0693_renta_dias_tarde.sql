@@ -1,6 +1,6 @@
 -- 0693 · 24 dic (Seguridad · S-86) · Renta: el día en que de verdad volvió, los días tarde y el daño.
 --   · «Ya la devolví» (said_*): lo dice quien la rentó, con foto, una vez; el negocio dice qué día la recibió (received_on).
---   · Los días tarde se PIDEN (late_asked_cents, late_status) y se cobran solo con la respuesta de quien la rentó, pasadas 24 h de su aviso, o con la decisión del equipo.
+--   · Los días tarde se PIDEN (late_asked_cents, late_status) y se cobran solo con la respuesta de quien la rentó, pasado su plazo (24 h de su aviso y 6 h de su recordatorio, late_reminded_at), o con la decisión del equipo.
 --     late_cents es lo aprobado. gap_cents: la diferencia entre los dos días, que decide el equipo.
 --   · review_at: una renta que sigue fuera y la cierra el equipo («No me la han devuelto» o 48 h sin contestar). lost_at: el equipo la cerró sin que volviera.
 --   · settle_cents: lo que se cobra al cerrar, fijado una vez antes de llamar a la pasarela. hold_lost_at: la retención del depósito ya no está.
@@ -76,14 +76,20 @@ create trigger rentals_panel_vivo_cambia after update on rentals for each row
      or old.hold_lost_at is distinct from new.hold_lost_at)
   execute function operacion_hija_panel_vivo();
 
-update notif_templates set body = '{"es":"{articulo} se tenía que devolver el {dia}. Cada día tarde cuesta {monto}: al devolverla ves la cuenta y tienes 24 horas para decir si no estás de acuerdo.","en":"{articulo} was due on {dia}. Each late day costs {monto}: when you return it you see the bill and have 24 hours to say if you disagree."}'
- where key = 'renta_tarde';
+update notif_templates set body = '{"es":"{articulo} se tenía que devolver el {dia}. Cada día tarde cuesta {monto}: al devolverla ves la cuenta y tienes al menos 24 horas para decir si no estás de acuerdo.","en":"{articulo} was due on {dia}. Each late day costs {monto}: when you return it you see the bill and have at least 24 hours to say if you disagree."}'
+ where key = 'renta_tarde' and edited_by is null;
+-- La que el equipo editó no se toca: se dice aquí y queda en LAUNCH-CHECKLIST para que el equipo la revise.
+do $$ begin
+  if exists (select 1 from notif_templates where key = 'renta_tarde' and edited_by is not null) then
+    raise notice '0693: la plantilla renta_tarde la editó el equipo y no se cambió; revisar que diga la cuenta y el plazo de los días tarde';
+  end if;
+end $$;
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, title, body) values
   ('renta_tarde_pide', 'tx', null, true, 'sin_push', true, false, 'cliente', null, '{"es":"La cuenta de los días tarde","en":"The bill for the late days"}',
-   '{"es":"{articulo}: {negocio} pide {monto} por {dias} tarde. Mira la cuenta: tienes 24 horas para decir si no estás de acuerdo; si no contestas, queda aceptada.","en":"{articulo}: {negocio} asks for {monto} for {dias} late. See the bill: you have 24 hours to say if you disagree; if you do not answer, it counts as accepted."}'),
+   '{"es":"{articulo}: {negocio} pide {monto} por {dias} tarde. Mira la cuenta: tienes hasta {hasta} para decir si no estás de acuerdo; si no contestas, queda aceptada y se cobra.","en":"{articulo}: {negocio} asks for {monto} for {dias} late. See the bill: you have until {hasta} to say if you disagree; if you do not answer, it counts as accepted and is charged."}'),
   ('renta_recuerda', 'tx', null, true, 'sin_push', true, false, 'cliente', null, '{"es":"Falta tu respuesta","en":"Your answer is missing"}', '{"es":"{articulo}: {que}","en":"{articulo}: {que}"}'),
   ('renta_revisa', 'tx', null, true, 'sin_push', true, false, 'cliente', null, '{"es":"Lo revisa To''Latino","en":"To''Latino is reviewing it"}', '{"es":"{articulo}: {que}","en":"{articulo}: {que}"}')
-on conflict (key) do nothing;
+on conflict (key) do update set body = excluded.body where notif_templates.edited_by is null;
 
 select tolatino_privilegios();
 commit;

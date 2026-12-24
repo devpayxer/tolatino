@@ -95,7 +95,7 @@ const limpiar = () => {
   await m.goto(B + `/renta/${T1}`); await m.getByText('SE PASÓ EL DÍA').first().waitFor(); ok(true, 'cliente: SE PASÓ EL DÍA');
   ok(sql(`select count(*) from notifications where tpl = 'renta_tarde' and ref_id = '${T1}'`) === '1', 'aviso de tarde, una sola vez');
   await m.goto(B + `/renta/${T1}`); ok(sql(`select count(*) from notifications where tpl = 'renta_tarde' and ref_id = '${T1}'`) === '1', 'abrir otra vez no repite el aviso');
-  await panelDet(T1); ok(!!(await vis(h.getByText(/Llegó 1 día tarde: le pedimos \$25 a .+No se cobra al marcar: tiene 24 horas.+ahí se liberan \$25/))), 'panel: 1 día tarde → pide $25, no se cobra al marcar, $25 se libera');
+  await panelDet(T1); ok(!!(await vis(h.getByText(/Llegó 1 día tarde: le pedimos \$25 a .+No se cobra al marcar: tiene al menos 24 horas.+ahí se liberan \$25/))), 'panel: 1 día tarde → pide $25, no se cobra al marcar, $25 se libera');
   await h.screenshot({ path: OUT + 'r6-panel-tarde-d.png', fullPage: true });
   await clic(h.getByRole('button', { name: 'La devolvió', exact: true })); await h.getByText('Listo: devuelta.').first().waitFor();
   ok(R(T1, "r.status || '|' || r.late_days || '|' || r.late_asked_cents || '|' || r.late_cents || '|' || r.late_status") === 'back|1|2500|0|asked', 'devuelta: 1 día tarde, se piden $25');

@@ -1,3 +1,4 @@
+import { SILENCIO } from "./silencio";
 import "server-only";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
@@ -64,7 +65,7 @@ export async function avisar(userId: string, tpl: string, v: Vars, o: { href?: s
   try {
     const r = (await db().query<{ grp: string; pref: string | null; sms: boolean; sms_mode: string; push: boolean; enlace: boolean; title: { es: string; en: string }; body: { es: string; en: string }; lang: string; phone: string; prefs: Record<string, boolean>; city: string | null; tz: string; silencio: boolean; pn: number }>(
       `select tp.grp, tp.pref, tp.sms, tp.sms_mode, tp.push, tp.sms_enlace as enlace, tp.title, tp.body, u.lang, u.phone, u.notif_prefs as prefs, u.home_city_id as city, coalesce(c.timezone, 'America/New_York') as tz,
-              extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21 as silencio,
+              ${SILENCIO("c.timezone")} as silencio,
               (select count(*)::int from push_tokens t where ${destino("u.id", "tp.app", "$3::text[]")}) as pn
          from notif_templates tp, users u left join cities c on c.id = u.home_city_id where tp.key = $1 and u.id = $2`, [tpl, userId, await canales()])).rows[0];
     if (!r) return false;
@@ -123,7 +124,7 @@ export async function smsRespaldo(nid: string): Promise<string | null> {
   try {
     const r = (await db().query<{ to: string | null; body: string; st: string; tpl: string; city: string | null; href: string | null; enlace: boolean }>(
       `update notifications n set sms_status = case when tp.grp <> 'crit' and n.tpl <> 'biz_req' and coalesce(u.notif_prefs->>'quiet', '') <> 'false'
-                                                     and extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21 then 'silencio'
+                                                     and ${SILENCIO("c.timezone")} then 'silencio'
                                                      when $2 then 'pruebas' else 'pendiente' end
          from notif_templates tp, users u left join cities c on c.id = u.home_city_id
         where n.id = $1::bigint and n.sms_status = 'respaldo' and tp.key = n.tpl and u.id = n.user_id
@@ -145,7 +146,7 @@ export async function avisarTelefono(tel: string, tpl: string, v: Vars, o: { hre
     const u = (await db().query<{ id: string }>(`select id::text from users where phone = $1 and status <> 'deleted' limit 1`, [tel])).rows[0];
     if (u) { await avisar(u.id, tpl, v, o); return null; }
     const t = (await db().query<{ grp: string; sms: boolean; body: { es: string; en: string }; silencio: boolean; enlace: boolean }>(
-      `select t.grp, t.sms, t.body, t.sms_enlace as enlace, extract(hour from now() at time zone coalesce((select timezone from cities where id = $2), 'America/New_York')) not between 7 and 21 as silencio
+      `select t.grp, t.sms, t.body, t.sms_enlace as enlace, ${SILENCIO("(select timezone from cities where id = $2)")} as silencio
          from notif_templates t where t.key = $1`, [tpl, o.city ?? null])).rows[0];
     if (!t?.sms) return null;
     const { cifrar, huella } = await import("./cifrado");

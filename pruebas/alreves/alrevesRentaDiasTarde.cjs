@@ -15,20 +15,34 @@ const casos = [
   [RE, '  const x = await fijarCierre(rid);\n  if (!x) return;', '  const x = (await fijarCierre(rid))!;', 'después de fijar el cierre'],
   [RE, 'const HORAS_TARDE = 24,', 'const HORAS_TARDE = 2,', 'pasadas las 24 horas'],
   [RE, 'if (!v.vencio && !v.frena) return null;', '', 'pasadas las 24 horas'],
-  [RE, '(r.late_asked_at is null or negocio_se_fue(r.business_id)', '(negocio_se_fue(r.business_id)', 'el silencio no cobra'],
+  [RE, '(r.late_asked_at is null or (r.late_reminded_at', '((r.late_reminded_at', 'el silencio no cobra'],
   [RE, "d.status in ('needs_response', 'under_review'))) as frena", "d.status = 'lost')) as frena", 'el silencio no cobra'],
   [RE, 'v.frena ? "disputed" : "accepted"', '"accepted"', 'el silencio no cobra'],
   [RE, 'if (await esSuPersona(db(), adminId, x.uid)) return no(', 'if (false) return no(', 'nunca su propia renta'],
   [RE, 'const mal = hasta$(m.dif); if (mal) return mal;', '', 'de $0 a lo pedido'],
   [RE, 'if (!(await tomarFotoNueva(c, d.foto, userId))) return "foto";', '', '«Ya la devolví»'],
   [RE, 'if (y.dicho) return "ya";', '', '«Ya la devolví»'],
+  // La revisión de S-86: siete roturas que pasaban en verde.
+  [RE, 'if (salio === true) await db().query(`update rentals set late_asked_at', 'await db().query(`update rentals set late_asked_at', 'cuando el aviso salió'],
+  [RE, 'if (y.st !== "back" || y.lateSt !== "disputed") return YA;', 'if (y.st !== "back") return YA;', 'solo lo que ya le toca'],
+  [RE, 'if (y.dmgSt === "asked") return no(', 'if (false) return no(', 'solo lo que ya le toca'],
+  [RE, 'if (y.st !== "back" || !(st === "asked" || (st === "disputed" && calla))) return null;', 'if (y.st !== "back") return null;', 'solo lo que espera respuesta'],
+  [RE, /(function rentaVolvi[\s\S]*?)where o\.number = \$1 and r\.user_id = \$2`, \[numero, userId\]/, '$1where o.number = $1`, [numero]', 'solo quien la rentó'],
+  [RE, 'and settle_cents is null`, [rid, monto', '`, [rid, monto', 'no se reescribe'],
+  [RE, "then 'asked' else null end, gap_cents", "then 'asked' else null end, late_cents = $4, gap_cents", 'no cobra nada'],
+  // El recordatorio: hace falta que haya salido, 6 h después, y fuera de las horas de silencio.
+  [RE, ' and r.late_reminded_at < now() - make_interval(hours => $3::int), false)', ', false)', 'las 6 de su recordatorio'],
+  [RE, 'HORAS_TARDE_TRAS = 6,', 'HORAS_TARDE_TRAS = 0,', 'las 6 de su recordatorio'],
+  [RE, 'if (salio === true) await db().query(`update rentals set late_reminded_at', 'await db().query(`update rentals set late_reminded_at', 'el recordatorio cuenta solo si salió'],
+  [RE, ' and not (${SILENCIO("ci.timezone")})', '', 'el recordatorio cuenta solo si salió'],
 ];
 for (const [f, a, b, dice] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'); total++;
-  if (!orig.includes(a)) { console.log(`  ✗ no encontré en ${f}: ${a.slice(0, 80)}`); continue; }
+  const mal = a instanceof RegExp ? orig.replace(a, (_, z) => z + b.slice(2)) : orig.replace(a, () => b);
+  if (mal === orig) { console.log(`  ✗ no encontré en ${f}: ${String(a).slice(0, 80)}`); continue; }
   let r = [false, 'el guardián no dijo nada'];
-  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  fs.writeFileSync(ruta, mal);
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); } catch (e) { const S = String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)), l = S.find((x) => x.includes(dice)); r = [!!l, l ?? `esperaba «${dice}» y salió: ${S.join(' | ') || String(e.stderr).slice(0, 200)}`]; } finally { fs.writeFileSync(ruta, orig); }
-  if (r[0]) bien++; console.log(`  ${r[0] ? '✓' : '✗'} ${path.basename(f)}: ${a.trim().slice(0, 45)} → ${r[1].trim().slice(0, 200)}`);
+  if (r[0]) bien++; console.log(`  ${r[0] ? '✓' : '✗'} ${path.basename(f)}: ${String(a).trim().slice(0, 45)} → ${r[1].trim().slice(0, 200)}`);
 }
 console.log(`${G} al revés: ${bien}/${total}`); process.exit(bien === total ? 0 : 1);
