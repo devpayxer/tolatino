@@ -16,7 +16,7 @@ import { aBase, diaValido, type DiaPanel } from "@/lib/panel-reglas";
    sitio, miembro activo con acceso a esa parte (decide el servidor), datos revisados, y una línea en la auditoría
    (solo inserción). La pantalla solo muestra. */
 type Bi = { es: string; en: string };
-export type Res = { ok: true } | { ok: false; mensaje: Bi };
+export type Res = { ok: true; aviso?: Bi } | { ok: false; mensaje: Bi }; // aviso: se guardó, y esto es lo que hay que decir en vez de «ya se ve» (1146)
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

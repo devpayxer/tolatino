@@ -22,6 +22,7 @@ const ID = /^\d{1,18}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 import { usd } from "@/lib/dinero-comun";
 import { PLANTILLA_MENSUAL } from "@/lib/visible-publico";
+import { revisarEscritos } from "@/lib/escrito-a-mano";
 
 async function hacer(id: string, fn: (c: PoolClient, a: Acceso, cat: string) => Promise<Res | null>): Promise<Res & { id?: string }> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
@@ -47,7 +48,7 @@ export type OficioForm = { name: string; en: string; desc: string; descEn: strin
   /* CZ (0531, 0536) · El dueño lo marcó «Gratis» (las formas de GRATIS_K). Sin el campo, al editar se conserva. */
   gratis?: boolean };
 export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm): Promise<Res & { id?: string }> {
-  let nuevoId: string | undefined;
+  let nuevoId: string | undefined, aviso: { es: string; en: string } | undefined;
   const r = await hacer(negocio, async (c, a, cat) => {
     const name = txt(p?.name, 50), en = txt(p?.en, 50), desc = txt(p?.desc, 140), descEn = txt(p?.descEn, 140);
     if (name.length < 2) return no("Escribe el nombre del servicio.", "Type the service name.");
@@ -142,10 +143,11 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
                                where id = $13 and business_id = $1 and module = 'svc' and removed_at is null`, [...vals, itemId, sub, tpl]);
       if (!u.rowCount) return no("Ese servicio ya no está.", "That service is gone.");
     }
+    aviso = (await revisarEscritos(c, a.negocio.id, [itemId === "new" ? nuevoId : itemId])).aviso; // 1146 · lo escrito a mano, contra el catálogo
     await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, cobra: x.k, precio: usd(x.cents), ...(gratis ? { gratis: true } : {}), dura: x.a.days ? `${x.a.days[0]}–${x.a.days[1]} días` : x.dur ? `${x.dur} min` : "—", ...(sub ? { especialidad: sub } : {}) });
     return null;
   });
-  return { ...r, id: nuevoId };
+  return { ...r, id: nuevoId, ...(r.ok && aviso ? { aviso } : {}) };
 }
 
 /* ── Tu herramienta (dash2-cat.js blocksB): cada toque se guarda (como el diseño). ── */

@@ -22,6 +22,10 @@ export async function esElDueno(a: Acceso): Promise<boolean> {
 export async function cuentaProtegida(negocio: string): Promise<boolean> {
   return (await qAcceso<{ si: boolean }>({ negocio }, `select charges_enabled or payouts_enabled or bank_last4 is not null as si from stripe_accounts where business_id = $1`, [negocio])).rows[0]?.si === true;
 }
+/* ¿Se puede dar el enlace de ESTA cuenta sin código? Solo si sigue siendo la del negocio (pudo cambiar de dueño mientras Stripe contestaba) y no tiene banco. */
+export async function cuentaSigueSinBanco(negocio: string, cuenta: string): Promise<boolean> {
+  return (await qAcceso({ negocio }, `select 1 from stripe_accounts where business_id = $1 and stripe_account_id = $2 and not (charges_enabled or payouts_enabled or bank_last4 is not null)`, [negocio, cuenta])).rowCount === 1;
+}
 
 /* El código sale al teléfono de quien pide, que ya se comprobó que es el dueño. */
 export async function pedirCodigoBanco(tel: string): Promise<{ ok: true; codigoPrueba?: string } | { ok: false; mensaje: Bi }> {

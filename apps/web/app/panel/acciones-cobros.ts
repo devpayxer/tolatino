@@ -8,7 +8,7 @@ import { actualizarCuenta } from "@/lib/cobros";
 import { TARJETA_EN_COBROS } from "@/lib/cobros-modulos";
 import { cuentaActiva } from "@/lib/cuenta-activa";
 import { claveDeCuenta, mismoDueno } from "@/lib/cuenta-cobro-dueno";
-import { avisarBancoAbierto, cuentaProtegida, esElDueno, gastarCodigoBanco, pedirCodigoBanco, SOLO_DUENO } from "@/lib/banco-cobro";
+import { avisarBancoAbierto, cuentaProtegida, cuentaSigueSinBanco, esElDueno, gastarCodigoBanco, pedirCodigoBanco, SOLO_DUENO } from "@/lib/banco-cobro";
 import { pasarela } from "@/lib/pagos/pasarela";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
@@ -59,6 +59,7 @@ export async function cobrosConectar(id: string): Promise<Res & { url?: string }
     // Se mira lo que Stripe dice ahora (si no contesta, no hay enlace): lo guardado puede ir atrás del aviso de Stripe.
     await actualizarCuenta(a.negocio.id);
     if (await cuentaProtegida(a.negocio.id)) return no("Tu cuenta ya está conectada. Para otro banco usa «Cambiar banco».", "Your account is already connected. To change your bank use “Change bank”.");
+    if (!(await cuentaSigueSinBanco(a.negocio.id, acct))) return SIN_ACCESO;
     const base = pasarela.modoDe(acct) === "stripe" ? await origen() : ""; // 9 dic · el de SU cuenta: la simulada vuelve dentro del sandbox (relativa)
     const url = await pasarela.cuentaEnlace(acct, `${base}/panel/${a.negocio.id}/cobros?vuelta=1`, `${base}/panel/${a.negocio.id}/cobros?otra=1`);
     return { ok: true, url };
@@ -87,8 +88,8 @@ export async function cobrosBancoCodigo(id: string): Promise<Res & { codigoPrueb
 export async function cobrosStripe(id: string, codigo: string): Promise<Res & { url?: string; simulada?: true }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
-  // Primero la cuenta y después quién manda: si el negocio cambia de dueño entre medias, nunca es la de otro.
-  const acct = (await qAcceso<{ a: string; on: boolean }>({ negocio: a.negocio.id }, `select stripe_account_id as a, charges_enabled as on from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0];
+  // La cuenta y quién es su dueño, en la misma lectura: si el negocio cambia de dueño entre medias, nunca se abre la de otro.
+  const acct = (await qAcceso<{ a: string; on: boolean }>({ negocio: a.negocio.id }, `select stripe_account_id as a, charges_enabled as on from stripe_accounts where business_id = $1 and (owner_user_id is null or cuenta_que_queda(owner_user_id) = cuenta_que_queda($2::uuid))`, [a.negocio.id, a.yo.id])).rows[0];
   if (!(await esElDueno(a))) return { ok: false, mensaje: SOLO_DUENO };
   if (!acct) return no("Primero conecta tu cuenta de cobro.", "Connect your payout account first.");
   const mal = await gastarCodigoBanco(a, typeof codigo === "string" ? codigo : "");

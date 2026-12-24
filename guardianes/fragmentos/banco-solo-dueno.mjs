@@ -10,8 +10,9 @@ export function bancoSoloDueno({ falla, sinComent, readFileSync }) {
   const abre = fn(a, "cobrosStripe"), cod = fn(a, "cobrosBancoCodigo"), con = fn(a, "cobrosConectar");
   const orden = (s, ...x) => { let i = -1; return x.every((y) => { const k = s.indexOf(y, i + 1); if (k < 0) return false; i = k; return true; }); };
   if (!orden(abre, "await entrar(id)", "const acct = ", "if (!(await esElDueno(a))) return", "const mal = await gastarCodigoBanco(a,", "if (mal) return { ok: false, mensaje: mal };", "await avisarBancoAbierto(a);", "pasarela.cuentaPanel(")) falla(G, A, 0, "abrir la cuenta en Stripe no pide, en orden, ser el dueño, el código y el aviso");
+  if (!/owner_user_id is null or cuenta_que_queda\(owner_user_id\) = cuenta_que_queda\(\$2::uuid\)/.test(abre)) falla(G, A, 0, "la cuenta que se abre no se comprueba que sea de quien pide");
   if (!orden(cod, "await entrar(id)", "if (!(await esElDueno(a))) return", "return pedirCodigoBanco(a.yo.phone);")) falla(G, A, 0, "el código del banco lo pide otro, o sale a otro teléfono");
-  if (!orden(con, "await actualizarCuenta(a.negocio.id);", "if (await cuentaProtegida(a.negocio.id)) return no(", "pasarela.cuentaEnlace(")) falla(G, A, 0, "«Conectar» abre una cuenta que ya recibe: se cambia el banco sin código");
+  if (!orden(con, "await actualizarCuenta(a.negocio.id);", "if (await cuentaProtegida(a.negocio.id)) return no(", "if (!(await cuentaSigueSinBanco(a.negocio.id, acct))) return", "pasarela.cuentaEnlace(")) falla(G, A, 0, "«Conectar» abre una cuenta que ya recibe: se cambia el banco sin código");
   pide(L, l, /if \(a\.soloVer\) return false;/, "la vista del equipo pasa por dueño");
   pide(L, l, /else cuenta_que_queda\(b\.owner_user_id\) = cuenta_que_queda\(\$2::uuid\) end as si/, "el dueño no es la persona que dice el negocio");
   pide(L, l, /m\.kind = 'owner' and m\.status = 'active'/, "alguien del equipo pasa por dueño");
