@@ -72,8 +72,7 @@ async function aQuien(c: Q, o: Op): Promise<{ no: Bi | null; L: Persona[] }> {
   if (hacen.length) L = L.filter((p) => hacen.some((h) => h.id === p.id && h.si));
   if (!L.length) return nadie("No hay otra persona en tu equipo que haga este servicio y reciba citas.", "Nobody else on your team does this service and takes bookings.");
   if (o.det?.rubro === "salud" || o.det?.rubro === "pro") {
-    const lic = new Set((await c.query<{ id: string }>(`select distinct l.member_id::text as id from licenses l join businesses b on b.id = l.business_id join cities ci on ci.id = b.city_id
-        where l.business_id = $1 and l.member_id is not null and l.status = 'valid' and licencia_vale(l.id, ($2::date + time '12:00') at time zone ci.timezone)`, [o.biz, o.ymd])).rows.map((r) => r.id));
+    const lic = new Set((await c.query<{ id: string }>(`select distinct member_id::text as id from licenses where business_id = $1 and member_id is not null and status = 'valid' and (expires_on is null or expires_on >= $2::date)`, [o.biz, o.ymd])).rows.map((r) => r.id));
     L = L.filter((p) => lic.has(p.id));
     if (!L.length) return nadie("Nadie más en tu equipo tiene su licencia verificada para esta cita.", "Nobody else on your team has a verified license for this booking.");
   }

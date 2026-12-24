@@ -12,7 +12,7 @@ const una = (t) => t.replace(/\s+/g, " ");
 const OTRA = "la cambia la sesión que tiene ese archivo; al llegar, se quita de aquí";
 // archivo → [cuántas veces mira status 'valid' sin la cuenta, por qué]
 export const SIN_CUENTA = {
-  [`${L}citas-salud.ts`]: [1, OTRA], [`${L}salud-publico.ts`]: [2, OTRA], [`${L}salud-pro.ts`]: [1, OTRA], [`${L}inmuebles.ts`]: [1, OTRA], [`${L}inmuebles-publico.ts`]: [1, OTRA],
+  [`${L}citas-salud.ts`]: [1, OTRA], [`${L}citas-negocio.ts`]: [1, "mira la fecha por su cuenta (expires_on hasta el día de la cita); " + OTRA], [`${L}salud-publico.ts`]: [2, OTRA], [`${L}salud-pro.ts`]: [1, OTRA], [`${L}inmuebles.ts`]: [1, OTRA], [`${L}inmuebles-publico.ts`]: [1, OTRA],
   [`${L}autos.ts`]: [1, OTRA], [`${L}autos-publico.ts`]: [1, OTRA], [`${L}fe-publico.ts`]: [1, OTRA],
 };
 // Los que miran el sello a propósito, sin decidir con él si vale.

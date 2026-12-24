@@ -12,7 +12,7 @@ const casos = [
   [N, 'if (mot.length < 4) return no(', 'if (mot.length < 0) return no(', 'cancela con un motivo'],
   [N, '  if (hacen.length) L = L.filter((p) => hacen.some((h) => h.id === p.id && h.si));\n', '', 'hace ese servicio'],
   [N, 'trabaja(x, p, i, m, o.dur) && !occ', '!occ', 'trabaja a esa hora'],
-  [N, "l.status = 'valid' and licencia_vale(l.id, ($2::date + time '12:00') at time zone ci.timezone)", "l.status <> 'withdrawn' and $2::date is not null", 'licencia verificada'],
+  [N, "status = 'valid' and (expires_on is null or expires_on >= $2::date)", "status <> 'withdrawn' and $2::date is not null", 'licencia verificada'],
   [N, '    L = L.filter((p) => lic.has(p.id));\n', '', 'licencia verificada'],
   [N, 'if (sillas && pagada && de === "renter") return nadie(', 'if (false) return nadie(', 'silla rentada'],
   [N, '|| (await sigueLibre(c, o, o.ymd, hm2m(o.hm), a))) return no("Esa persona', ') return no("Esa persona', 'se vuelve a mirar a la persona'],

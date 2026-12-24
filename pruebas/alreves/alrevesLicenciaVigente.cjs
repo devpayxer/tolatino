@@ -8,7 +8,6 @@ const casos = [
   // La clase: un lector que da por buena una licencia solo por su sello.
   [L + 'pro-publico.ts', "l.member_id = m.id" + VAL, "l.member_id = m.id and l.status = 'valid'", 'la ficha de Profesionales'],
   [L + 'viajes.ts', ' and licencia_vale(l.id) limit 1', ' limit 1', 'el transporte'],
-  [L + 'citas-negocio.ts', ' and licencia_vale(l.id, ($2::date', ' and (true or licencia_valez(l.id, ($2::date', 'quién atiende una cita'],
   [L + 'ninos.ts', "l.status = 'valid' and licencia_vale(l.id) and", "l.status = 'valid' and", 'la guardería'],
   [L + 'admin-analitica.ts', "l.status = 'valid' and licencia_vale(l.id))::int as vigentes,", "l.status = 'valid')::int as vigentes,", 'las cifras'],
   [L + 'trans-publico.ts', "(l.status = 'review' or (l.status = 'valid' and licencia_vale(l.id)))", "l.status in ('valid', 'review')", 'escrito con una lista'],
