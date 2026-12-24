@@ -18,15 +18,14 @@ import type { ResAdm } from "./acciones-colas";
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 type Pide = { caso: string | null; aviso: string | null; que: DecisionVel; version: number; peticion: string | null; motivo: string };
 export async function decidirVelorio(caso: string, que: DecisionVel, version: number, peticion: string | null, motivo: string): Promise<ResAdm> {
-  return resolverVel({ caso: String(caso), aviso: null, que, version, peticion, motivo });
+  return resolverVel((await mismoOrigen()) ? await staff() : null, { caso: String(caso), aviso: null, que, version, peticion, motivo });
 }
 /* Negocios 360° › Lo que vende › Avisos de velorio: un aviso ya aprobado no tiene caso abierto. Solo esconder y devolver; si después queda algo por revisar, la base abre su caso. */
 export async function velorioDesdeNegocio(aviso: string, que: "esconder" | "devolver", version: number, peticion: string | null, motivo: string): Promise<ResAdm> {
-  return resolverVel({ caso: null, aviso: String(aviso), que: que === "esconder" ? "esconder" : "devolver", version, peticion, motivo });
+  return resolverVel((await mismoOrigen()) ? await staff() : null, { caso: null, aviso: String(aviso), que: que === "esconder" ? "esconder" : "devolver", version, peticion, motivo });
 }
-async function resolverVel(x: Pide): Promise<ResAdm> {
+async function resolverVel(s: Staff | null, x: Pide): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b), { que, version, peticion } = x;
-  const s: Staff | null = (await mismoOrigen()) ? await staff() : null;
   if (!s || !s.puede("colas", "aprobar") || !colasVisibles(s).includes("velorio")) return no(E2("Tu rol solo puede ver los avisos de velorio.", "Your role can only view funeral notices."));
   if ((x.caso !== null ? !/^\d{1,18}$/.test(x.caso) : !ID_VEL.test(x.aviso ?? "")) || !Object.hasOwn(MOTIVOS_EQUIPO_VEL, que) || !Number.isInteger(version) || (peticion !== null && !/^\d{1,18}$/.test(peticion))) return no(E2("Elige qué decides.", "Pick what you decide."));
   const m = MOTIVOS_EQUIPO_VEL[que].find((y) => y.es === x.motivo || y.en === x.motivo);
