@@ -5,7 +5,7 @@ const R = ENT.RAIZ, G = 'reclamoFrenaLosPasos', F = 'apps/web/lib/citas-flujo.ts
 let bien = 0, total = 0;
 const casos = [
   [F, X, '', 'sin mirar si el cliente reclamó'],
-  [F, (o) => o.replace(X, '').replace('if (paso === "llego") { if (o.detail) return ya;', (z) => `${z} ${X}`), null, 'antes de todos los pasos'],
+  [F, (o) => o.replace(X, '').replace('if (paso === "llego") { if (o.detail || o.det?.rubro === "pro") return ya;', (z) => `${z} ${X}`), null, 'antes de todos los pasos'],
   [F, (o) => { const Y = X.replace('paso)', '"cambio")'); return o.replace(Y, ''); }, null, 'citaCambio mueve la hora'],
   ['apps/web/lib/citas-negocio.ts', X.replace('paso)', '"pasar")'), '', 'pasarCita cambia a quien atiende'],
   ['apps/web/lib/citas-negocio.ts', X.replace('paso)', '"cambio")'), '', 'el negocio propone otra hora'],
