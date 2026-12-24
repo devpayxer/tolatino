@@ -110,7 +110,7 @@ export function alcoholSoloConLicencia({ readFileSync, readdirSync, existsSync, 
       || /notif_once n where n\.key like/.test(cuerpoB))
     falla(G, LI, 0, "(licencia) barrerLicenciasAlcohol reintenta por dueña (activa, con cuenta) lo que no tiene su marca de entregado, por igualdad sobre la clave de notif_once (sin like)");
   // El de las demás licencias (22 dic, permisos por estado): la misma regla.
-  const cuerpoF = li.slice(li.indexOf("export async function barrerLicenciasFecha("), li.indexOf("export async function barrerLicenciasAlcohol("));
+  const desdeF = li.indexOf("export async function barrerLicenciasFecha("), cuerpoF = desdeF < 0 ? "" : li.slice(desdeF, li.indexOf("\nexport ", desdeF + 1)); // solo ella: la de al lado tiene la misma forma y la tapaba
   if (!/join business_members m on m\.business_id = e\.business_id and m\.status = 'active' and m\.kind = 'owner' and m\.user_id is not null/.test(cuerpoF)
       || !/where not exists \(select 1 from notif_once n where n\.key = 'lic:' \|\| e\.id \|\| ':' \|\| e\.expires_on \|\| ':' \|\| e\.marca \|\| ':' \|\| m\.user_id\)/.test(cuerpoF))
     falla(G, LI, 0, "(licencia) barrerLicenciasFecha avisa por dueña (activa, con cuenta) lo que no tiene su marca de entregado, por igualdad sobre la clave de notif_once");

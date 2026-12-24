@@ -15,7 +15,7 @@ const casos = [
   [A, H, 'no(YA_VOTO_APARATO.es, YA_VOTO_APARATO.en)', 'no("", "")', 'no se le dice por qué'],
   [A, `${LIB}/comunidad.ts`, 'const ver = mio != null || cerrada, n', 'const ver = mio != null || cerrada || aparato, n', 'salen antes de votar'],
   [A, N, 'n: x.poll_mine != null ? x.poll_n[i] ?? 0 : 0', 'n: x.poll_n[i] ?? 0', 'salen antes de votar'],
-  [L, `${LIB}/ninos.ts`, "case when recomprobar then 'review' else 'expired' end", "'expired'", 'la guardería dice que venció'],
+  [L, `${LIB}/ninos.ts`, '(L.status === "valid" && !L.comprobar)', 'L.status === "valid"', 'la guardería dice que venció'],
   [A, `${AP}/comunidad/acciones.ts`, 'Number(opt), await dispositivo(true), await dondeEsta(q.u))', 'Number(opt), null, await dondeEsta(q.u))', 'aparato de la petición'],
   [A, `${AP}/n/[id]/acciones-novedades.ts`, 'Number(opt), await dispositivo(true))', 'Number(opt), null)', 'aparato de la petición'],
   [A, `${LIB}/puntos.ts`, 'export async function sumar(', 'const otroVoto = `insert into com_poll_votes (post_id) values (1)`; void otroVoto;\nexport async function sumar(', 'fuera de votarEncuesta'],
