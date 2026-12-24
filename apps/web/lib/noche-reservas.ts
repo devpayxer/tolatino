@@ -819,7 +819,7 @@ async function cerrarDudas(f: { negocio?: string; userId?: string; numero?: stri
     `select o.number as num from operations o where o.kind = 'night' and o.status = 'done' and ((o.status_detail = 'por_aclarar' and ((o.details->>'duda_vence')::timestamptz < now() or (${NO_SQL} and o.details->>'neg_aviso_at' is null)))
         or (o.status_detail = 'nadie_dijo' and o.details->>'duda_dev' is null)
         or (o.status_detail = 'en_ayuda' and exists (select 1 from help_requests h where h.operation_id = o.id and h.status = 'resolved')))
-        and ($1::text is null or o.business_id = $1) and ($2::uuid is null or o.user_id = $2) and ($3::text is null or o.number = $3) order by o.id limit 200`, [f.negocio ?? null, f.userId ?? null, f.numero ?? null])).rows;
+        and ($1::text is null or o.business_id = $1) and ($2::uuid is null or o.user_id = $2) and ($3::text is null or o.number = $3) order by (${NO_SQL} and o.details->>'neg_aviso_at' is null), o.id limit 200`, [f.negocio ?? null, f.userId ?? null, f.numero ?? null])).rows;
   // Una mesa en revisión con el depósito solo retenido: a los 7 días la tarjeta suelta la autorización (HORAS_VIVE) y ya no hay qué decidir. Sube a «alta» en la cola del equipo 48 horas antes.
   const { HORAS_VIVE } = await import("./renovar-retencion");
   await qAcceso({ sistema: "barrido-noche" }, `update queue_items q set priority = 'alta' from help_requests h, operations o, payments p

@@ -75,7 +75,7 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
   // S-83 · KB · El local dijo que no llegaste y todavía no contestas: hasta cuándo puedes y qué pasa con tu depósito si callas.
   const noL = x.duda?.no ?? null, enJuego = Math.max(0, (noL?.monto ?? 0) - x.devolucion.camino), pierdes = enJuego ? E2(`tu depósito de ${usdN(enJuego)} se queda con el local`, `the venue keeps your ${usdN(enJuego)} deposit`) : E2("la reserva se cierra como que no llegaste", "the booking closes as a no-show");
   const siCalla = !noL ? "" : noL.hasta ? E2(`Si no contestas a más tardar ${nm(noL.hasta)}, ${pierdes}.`, `If you do not answer by ${nm(noL.hasta)}, ${pierdes}.`)
-    : E2(`Tienes ${x.duda!.horas} h para contestar desde que te llegue el aviso. Si no contestas, ${pierdes}.`, `You have ${x.duda!.horas} h to answer from when the notice reaches you. If you do not answer, ${pierdes}.`);
+    : E2(`Tienes ${x.duda!.horas} h para contestar desde que te llegue el aviso. Si te llega y no contestas, ${pierdes}.`, `You have ${x.duda!.horas} h to answer from when the notice reaches you. If it does and you do not answer, ${pierdes}.`);
   const H: Record<string, [string, string, string, string, string, string]> = {
     pending: ["clock", "bg-action/10", "var(--tl-action)", E2("PENDIENTE", "PENDING"), `${E2("Esperando a ", "Waiting for ")}${B}`, `${E2(`Confirman en menos de ${espL(x.resp, true)}.`, `They confirm within ${espL(x.resp, false)}.`)}${nm(pideSoltarSi("confirman", x.pago, usdN))}`],
     confirmed: lista
