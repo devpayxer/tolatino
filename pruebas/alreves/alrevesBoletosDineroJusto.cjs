@@ -73,6 +73,9 @@ const casos = [
   [MG + '1366_boletos_resto_tras_el_banco.sql', ' and new.amount_cents <= f.amount_cents - refunds_banco_libre(new.payment_id)', '', 'nunca pasa de lo que el banco no dio'],
   [MG + '1366_boletos_resto_tras_el_banco.sql', '  usado := greatest(usado, tope - refunds_banco_libre(pid));\n', '', 'no da por pagado también'],
   [MG + '1366_boletos_resto_tras_el_banco.sql', "raise exception 'por_fuera: el banco ya devolvió una parte; lo que falta vuelve solo';", 'null;', 'no se paga entera por fuera'],
+  [L + 'boletos-deuda.ts', "exists (select 1 from refunds h where h.id = coalesce(r.lines_of, r.id) and h.initiated_by in ('event_cancelled', 'event_moved'))", "r.initiated_by in ('event_cancelled', 'event_moved')", 'decide la primera de su cadena'], // el fallo real
+  [MG + '1366_boletos_resto_tras_el_banco.sql', "exists (select 1 from refunds h where h.id = coalesce(old.lines_of, old.id) and h.initiated_by in ('event_cancelled', 'event_moved'))", "old.initiated_by in ('event_cancelled', 'event_moved')", 'decide la primera de su cadena'], // el fallo real
+  [MG + '1366_boletos_resto_tras_el_banco.sql', 'if cobro_tras_banco(pid) = 0 and not exists', 'if false and not exists', 'no retiene la liquidación para siempre'],
   // (6) S-69
   [A + 'panel/[id]/[[...r]]/page.tsx', 'const cobra = puedeParte(acc.partes, "pay");', 'const cobra = true;', 'se piden solo con la parte'],
   [A + 'panel/[id]/[[...r]]/page.tsx', 'cobra ? (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid) : null', '(await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid)', 'se piden solo con la parte'],
