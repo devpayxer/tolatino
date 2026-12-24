@@ -55,7 +55,7 @@ const COLS = (n: number) => `o.number as numero, trim(coalesce(u.first_name, '')
 const DESDE = `from operations o join cities c on c.id = o.city_id and o.kind = 'appointment' join users u on u.id = o.user_id left join business_members m on m.id = o.member_id`;
 
 /* Doctores en la vista del equipo (vista-equipo.ts): una cita se ve como «Cita», sin el servicio ni si falta decidir por el seguro; el servicio ya dice para qué es. Guardián saludSinDatosAlEquipo. */
-const paraEquipo = <T extends { svc: Bi; st: string; salud?: boolean }>(x: T): T => (soloLectura() && x.salud ? { ...x, svc: { es: "Cita", en: "Visit" }, st: x.st === "seg" ? "pend" : x.st } : x);
+const paraEquipo = <T extends { svc: Bi; st: string; salud?: boolean }>(x: T): T => (soloLectura() && x.salud ? { ...x, svc: { es: "Cita", en: "Visit" }, st: x.st === "seg" ? "pend" : x.st === "nos" ? "done" : x.st } : x);
 
 /* Lo vivo: pendientes, otra hora propuesta y confirmadas de hoy en adelante (Hoy y la agenda). */
 export async function citasVivas(negocio: string, quien: string | null = null): Promise<FilaCita[]> {
@@ -72,9 +72,10 @@ export async function citasPendientes(negocio: string) {
 /* Clientes › Citas: por estado, buscar por nombre o número, paginado por cursor (id). */
 export async function citasLista(negocio: string, f: FiltroCita, q: string, antes: string | null, quien: string | null = null) {
   await vencerCitas({ negocio });
+  const NOSHOW = soloLectura() ? "(o.status_detail = 'noshow' and coalesce(o.details->>'rubro', '') <> 'salud')" : "(o.status_detail = 'noshow')"; // el equipo no sabe quién no llegó a su cita de Doctores
   const W: Record<FiltroCita, string> = {
-    all: "true", pend: "o.status in ('pending', 'change_proposed')", cur: "o.status = 'confirmed'", done: "o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow'",
-    no: "(o.status in ('declined', 'expired', 'cancelled') or o.status_detail = 'noshow')",
+    all: "true", pend: "o.status in ('pending', 'change_proposed')", cur: "o.status = 'confirmed'", done: `o.status = 'done' and ${NOSHOW} is not true`,
+    no: `(o.status in ('declined', 'expired', 'cancelled') or ${NOSHOW})`,
   };
   const r = await db().query<FilaCita & { id: string }>(
     `select o.id::text, ${COLS(4)} ${DESDE}
@@ -149,7 +150,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   if (!r) return null;
   Object.assign(r, paraEquipo(r));
   // De lo guardado en la cita, el equipo recibe solo de qué rubro es: ni su seguro, ni para quién, ni lo que le dijeron del precio, ni su nota o sus fotos.
-  if (soloLectura() && r.salud) Object.assign(r, { det: { rubro: "salud" }, nota: null, total: 0, fotos: [] });
+  if (soloLectura() && r.salud) Object.assign(r, { det: { rubro: "salud" }, nota: null, total: 0, fotos: [], falto: null });
   const tl = (await db().query<{ kind: string; note: Bi | null; at: string; at_en: string }>(
     `select e.kind, case when not $3::boolean then e.note end as note, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMDD/FMMM') as at, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMMM/FMDD') as at_en from operation_events e where e.operation_id = $1::bigint order by e.at, e.id`, [r.id, r.tz, soloLectura()])).rows
     .filter((e) => !(soloLectura() && r.salud && e.kind === "declined" && r.st !== "no")); // un «no» del que la cita siguió es el del seguro

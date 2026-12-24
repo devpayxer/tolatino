@@ -100,7 +100,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
     db().query<FilaOper & { quien: string }>(
       `select o.id::text, o.number as num, o.kind as k, ${EST_TX} as st,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), ''), 'Cliente') as quien,
-              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, coalesce(coalesce(${CITA_APROBADO("o")}, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end), 0) as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta, o.local_paid as como,
+              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, case when o.details->>'rubro' = 'salud' or (o.kind = 'appointment' and (select b.category_id from businesses b where b.id = o.business_id) = 'NEG-SALUD') then 0 else coalesce(coalesce(${CITA_APROBADO("o")}, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end), 0) end as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta, o.local_paid as como,
               coalesce(o.status = 'cancelled' and o.cancel_reason = 'no_llego', false) as "noLlego",
               case when o.kind = 'enrollment' then coalesce(o.deposit_cents, 0) end as mat -- D8 · de una clase, por la app solo pasa la matrícula
          from operations o left join users u on u.id = o.user_id

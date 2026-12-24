@@ -205,7 +205,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
                              'devuelto', p4.refunded_cents) order by p4.id), '[]'::jsonb) from payments p4 where p4.operation_id = o.id)) end as cierre,
               coalesce(o.surplus_cents, 0) as "sobra",
               case when o.surplus_cents > 0 then coalesce((select sum(r.amount_cents) from refunds r join payments p2 on p2.id = r.payment_id where p2.operation_id = o.id and r.status = 'done' and r.idem_key like 'dsb-' || o.id::text || '-p%'), 0)::int else 0 end as "volvio",
-              ${ESPERA_EST_SQL(TZ_OP)} as "espEst", ${FALTO_CON(LIMITE_SQL(SIFUI_HASTA, TZ_OP))} || jsonb_build_object('entro', not o.details ? 'ausencia') as "espFalto",
+              ${ESPERA_EST_SQL(TZ_OP)} as "espEst", case when o.details->>'rubro' = 'salud' or b.category_id = 'NEG-SALUD' then null else ${FALTO_CON(LIMITE_SQL(SIFUI_HASTA, TZ_OP))} || jsonb_build_object('entro', not o.details ? 'ausencia') end as "espFalto",
               (select count(distinct l.estimate_id)::int from estimate_lines l where l.operation_id = o.id and not l.is_extra) as "estV",
               (select coalesce(sum(coalesce(l.final_cents, l.line_total_cents)), 0)::int from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as "estAp",
               (select coalesce(sum(p2.amount_cents), 0)::int from payments p2 where p2.operation_id = o.id and p2.kind in ('estimate', 'extra') and p2.status in ('captured', 'partially_refunded', 'refunded')) as "estCob",
