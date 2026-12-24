@@ -26,8 +26,9 @@ export type PedirAyuda = { puede: boolean; momento: "media" | "noatendio" | null
 export const pedirAyuda = (r: { ay_momento: PedirAyuda["momento"]; ay_desde: string | null; ayuda: unknown }): PedirAyuda => ({ puede: !!r.ay_momento && !r.ayuda, momento: r.ay_momento, desde: r.ay_desde });
 
 /* 24 dic (S-85) · Con su «No me atendieron» sin contestar, el negocio no mueve la cita: ni la empieza, ni la cierra, ni le cambia la hora. Primero contesta; si calla, se cumple lo que se le
-   dijo al cliente. Una sola pregunta para todos los pasos y categorías, con la cita ya bloqueada (el reclamo bloquea la misma fila al entrar). null = puede seguir. */
-export async function frenoPorReclamo(c: Pick<PoolClient, "query">, opId: string): Promise<{ es: string; en: string } | null> {
+   dijo al cliente. Una sola pregunta para todos los pasos y categorías, con la cita ya bloqueada (el reclamo bloquea la misma fila al entrar). En revisión del equipo también frena: con la cita empezada ya no podría cancelarla y devolver (cancelarNoAtendida pide que no haya empezado).
+   `paso`: el que se quiere dar («cambio» = aceptar otra hora), para la queja que tenga excepciones. null = puede seguir. */
+export async function frenoPorReclamo(c: Pick<PoolClient, "query">, opId: string, _paso: string): Promise<{ es: string; en: string } | null> {
   const st = (await c.query<{ status: string }>(`select status from help_requests where operation_id = $1::bigint and reason = 'noatendio' and status in ('open', 'escalated')`, [opId])).rows[0]?.status;
   return !st ? null : st === "open" ? { es: "El cliente dice que llegó y no lo atendieron. Contéstale en la Ayuda antes de seguir.", en: "The client says they came and were not seen. Answer them in Help before you go on." }
     : { es: "El cliente dijo que no lo atendieron y To'Latino lo está revisando. La cita no se mueve hasta que termine.", en: "The client said they were not seen and To'Latino is reviewing it. The booking stays as it is until that is done." };

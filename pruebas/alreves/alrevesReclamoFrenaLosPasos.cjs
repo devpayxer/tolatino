@@ -1,12 +1,12 @@
 // Prueba al revés del guardián reclamoFrenaLosPasos (S-85, 24 dic): se inyecta el defecto, el guardián debe fallar con SU mensaje; se restaura.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'reclamoFrenaLosPasos', F = 'apps/web/lib/citas-flujo.ts', E = 'apps/web/lib/ayuda-etapa.ts', A = 'apps/web/lib/ayuda-cita.ts', X = 'const freno = await frenoPorReclamo(c, o.id); if (freno) return { ok: false, msg: freno };';
+const R = ENT.RAIZ, G = 'reclamoFrenaLosPasos', F = 'apps/web/lib/citas-flujo.ts', E = 'apps/web/lib/ayuda-etapa.ts', A = 'apps/web/lib/ayuda-cita.ts', X = 'const freno = await frenoPorReclamo(c, o.id, paso); if (freno) return { ok: false, msg: freno };';
 let bien = 0, total = 0;
 const casos = [
   [F, X, '', 'sin mirar si el cliente reclamó'],
   [F, (o) => o.replace(X, '').replace('if (paso === "llego") { if (o.detail) return ya;', (z) => `${z} ${X}`), null, 'antes de todos los pasos'],
-  [F, (o) => { const i = o.lastIndexOf(X); return o.slice(0, i) + o.slice(i + X.length); }, null, 'citaCambio mueve la hora'],
+  [F, (o) => { const Y = X.replace('paso)', '"cambio")'); return o.replace(Y, ''); }, null, 'citaCambio mueve la hora'],
   [E, "status in ('open', 'escalated')`, [opId]", "status = 'open'`, [opId]", 'está en revisión'],
   [A, 'if (noAtendio && dec === "no") await (await import("./citas-no-atendida")).avisarSiAtendio(numero); else ', '', 'con su plazo'],
 ];

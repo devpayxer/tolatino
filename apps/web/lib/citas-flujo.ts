@@ -354,7 +354,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       return { ok: true };
     }
     if (o.status !== "confirmed") return ya;
-    const freno = await frenoPorReclamo(c, o.id); if (freno) return { ok: false, msg: freno }; // S-85 · en un solo lugar, para todos los pasos de una cita confirmada
+    const freno = await frenoPorReclamo(c, o.id, paso); if (freno) return { ok: false, msg: freno }; // S-85 · en un solo lugar, para todos los pasos de una cita confirmada
     // ── Auto y Hogar: la cita o la visita en curso (status_detail road → in → work → ready → done; noshow). ──
     const rubro = o.det?.rubro as string | undefined;
     if (["recibido", "camino", "llegue", "empezar", "listo", "entregado", "nadie"].includes(paso)) {
@@ -479,7 +479,7 @@ export async function citaCambio(negocio: string, numero: string, que: "aceptar"
       return { ok: true };
     }
     if (o.detail) return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen."); // ya empezó: su hora no se mueve
-    const freno = await frenoPorReclamo(c, o.id); if (freno) return { ok: false, msg: freno }; // S-85
+    const freno = await frenoPorReclamo(c, o.id, "cambio"); if (freno) return { ok: false, msg: freno }; // S-85
     const x = await contexto(c, negocio, undefined, { loAceptado: true }); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE · la cita ya está aceptada
     const G = await gente(c, x), per = G.find((z) => z.id === o.mid), i = Math.round((Date.parse(p.ymd) - Date.parse(x.hoy)) / 864e5);
     // La hora pedida sigue libre (sin contar esta misma cita ni su propuesta).
