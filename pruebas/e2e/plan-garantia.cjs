@@ -174,10 +174,25 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       ok(aud.length === 1 && avisados.some((z) => z.u === yo && z.tpl === 'cita_ok') && avisados.some((z) => z.b === p.b && z.tpl === 'biz_ayuda_decidida' && /18 de enero/.test(z.v.decision.es)), 'con su auditoría y un aviso a cada uno con la fecha', avisados.map((z) => z.tpl));
       ok(!(await ACO.reponerSop(k, 'Otra vez.')).ok && (await gars(p)).length === 1, 'una sola vez'); ok((await vista(p)).garantia?.usada === G[0].num, 'la persona la ve');
       await NE.cancelarCitaNegocio(p.b, G[0].num, 'Se dañó la camioneta', K, true); const b2 = await boton(p); ok(b2.ok && (await gars(p)).filter((z) => z.st === 'confirmed').length === 1, 'si el negocio la cancela, la persona la pone otra vez', b2); }
-    { const p = await con(), k = await alEquipo(p); await cierraDias(p.b, '2027-01-18', '2027-06-30'); const r = await ACO.reponerSop(k, 'Revisamos tu visita: vuelven sin cargo.'); ok(!r.ok && (await sol(p)).st === 'escalated' && !(await gars(p)).length, 'sin día: el caso sigue abierto y se lo dice', r); }
+    { const p = await con(), k = await alEquipo(p); await cierraDias(p.b, '2027-01-18', '2027-06-30'); const r = await ACO.reponerSop(k, 'Revisamos tu visita: vuelven sin cargo.'); const z = await v1(`select status as st, resolution as res, closed_by as por, resolved_at as t from help_requests where operation_id = $1`, [p.v.id]);
+      ok(!r.ok && z.st === 'escalated' && !z.res && z.por !== 'admin' && !z.t && await caso(p) === k && !(await gars(p)).length, 'sin día: la ayuda y el caso siguen abiertos, nada a medias, y se lo dice', { r, z }); }
 
     console.log('9 · Pedida a media visita y ampliada después');
     { const p = await con(); await vieja(p); await q(`update help_requests set created_at = created_at - interval '3 days' where operation_id = $1`, [p.v.id]); const x = await AY.pedirAyudaCita(yo, p.v.num, { reason: 'otro', body: T, wants: 'corr' }), a = await boton(p), r = await dice(p, 'ok'), G = await gars(p); ok(x.ok && !a.ok && r.ok && G.length === 1, 'ampliada: el «sí» de antes no la pone, el nuevo sí', { x, a, r, G }); }
+
+    console.log('9b · Con el tope de la persona lleno (topePersona de verdad)');
+    const TP = L('tope-persona'), tope = (u, b, garantia) => tx(async (c) => TP.topePersona(c, u, { id: b, name: 'Hogar' }, 'appointment', garantia === undefined ? {} : { garantia }));
+    // La cuenta del día de este negocio, llena con citas canceladas (las enviadas cuentan en cualquier estado).
+    const llena = async (u, b) => { for (let k = 0; k < 20; k++) await q(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, sent_at, duration_min, details, subtotal_cents, total_cents, pay_mode, cancelled_at, client_key, is_test) values ('C-' || nextval('operations_appt_seq'), 'appointment', 'hzl', $1, $2, 'cancelled', now() + interval '3 days', now(), 60, '{}'::jsonb, 0, 0, 'none', now(), gen_random_uuid(), true)`, [b, u]); };
+    { const p = await con(); await vieja(p); await llena(yo, p.b); const h = await sol(p), otra = await persona('Olga'), b2 = await negocio(); await llena(otra, p.b); await llena(yo, b2);
+      ok(!!(await tope(yo, p.b)), 'el tope está lleno'); ok(await tope(yo, p.b, h.id) === null, 'la ayuda con su «sí» no cuenta');
+      ok(!!(await tope(otra, p.b, h.id)), 'con la ayuda de otra persona, cuenta'); ok(!!(await tope(yo, b2, h.id)), 'con la de otro negocio, cuenta');
+      ok(!!(await tope(yo, p.b, '999999999999')) && !!(await tope(yo, p.b, 'x')) && !!(await tope(yo, p.b, '')), 'con una ayuda que no existe, cuenta');
+      const r = await boton(p), G = await gars(p); ok(r.ok && G.length === 1 && G[0].st === 'confirmed', 'y la visita sin cargo se pone', { r, G }); ok(!!(await tope(yo, p.b, h.id)), 'con una visita viva ya puesta, cuenta'); }
+    { const p = await con(); await pide(p, 'corr'); await llena(yo, p.b); const h = await sol(p), a = await tope(yo, p.b, h.id); await dice(p, 'no'); const b2 = await tope(yo, p.b, h.id); ok(!!a && !!b2, 'sin respuesta o con un «no», cuenta', { a, b2 });
+      await AY.citaAyudaCliente(yo, p.v.num, 'revisar', id()); ok(!!(await tope(yo, p.b, h.id)), 'en revisión del equipo, cuenta'); const r = await ACO.reponerSop(await caso(p), 'Revisamos tu visita: vuelven sin cargo.'); ok(r.ok && (await gars(p)).length === 1, 'y cuando el equipo dice que sí, se pone', r); }
+    { const p = await con(); await pide(p, 'corr'); await llena(yo, p.b); const r = await dice(p, 'ok'); ok(r.ok && (await gars(p)).length === 1, 'el negocio acepta: se pone', r); }
+    { const p = await con(); await pide(p, 'rev'); await dice(p, 'ok', '20'); await llena(yo, p.b); ok(!!(await tope(yo, p.b, (await sol(p)).id)), 'un «sí» a devolver dinero no la exime'); }
   } catch (e) { fallas++; console.log(`  ✗ se cayó: ${e.stack}`); }
   finally { await cola; await C.query('rollback').catch(() => {}); await C.end(); }
 

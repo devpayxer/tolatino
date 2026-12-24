@@ -6,7 +6,8 @@ import { tx } from "./db";
 import { cerradoElDia, diasEspeciales } from "./dias-especiales";
 import { ENTORNO } from "./entorno";
 import { textoParteFuera } from "./partes-vivas";
-import { diaLargo, franjaLibre } from "./planes";
+import { copiaDeLugar, diaLargo, franjaLibre } from "./planes";
+import { topePersona } from "./tope-persona";
 
 /* 24 dic (HGR-3) · «Que vuelva sin cargo» sobre una visita de plan YA HECHA. Un servicio de plan no se reserva suelto, así que la visita sin cargo la pone el servidor: al aceptar el negocio
    (ayuda-cita › responderAyudaCita), al resolver el equipo (Colas › reponerSop) o con el botón de la persona si no se pudo, se aceptó antes o el negocio la canceló. Comparado: Thumbtack y Angi
@@ -15,6 +16,7 @@ import { diaLargo, franjaLibre } from "./planes";
      próxima visita y el próximo cobro no se mueven, y da igual si el plan está en pausa o cancelado: se debe por un trabajo ya hecho.
    · Una semana después de la hecha, a la misma hora; si ya pasó, el negocio cierra ese día o la persona ya tiene una visita de ese plan, la semana siguiente (hasta 8 desde hoy).
    · Una sola viva por solicitud (garantia_perdida y el único de la base). Dos llamadas = la misma visita.
+   · El tope por persona se pregunta siempre: es la base la que dice que esta no cuenta (tope-persona › garantia).
    · Candados: citas del negocio → visita → plan → solicitud, como ayuda-plan › tomarPagoDeVisita.
    Guardián garantiaSeReclama (4). Prueba: pruebas/e2e/plan-garantia.cjs. */
 type Bi = { es: string; en: string };
@@ -23,22 +25,31 @@ export type GarantiaPuesta = { num: string | null; dia: string | null; nueva: bo
 const SEMANAS = 8;
 const mas = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
-/* Dentro de la transacción de quien decide. equipo: la decide To'Latino (el caso todavía no está cerrado). null: esa ayuda no da derecho a una visita sin cargo de un plan. */
+/* Los candados de arriba hasta el plan, para quien tiene que escribir en la solicitud antes de poner la visita (Colas › reponerSop). */
+export async function candadosDeGarantia(c: PoolClient, opId: string): Promise<void> {
+  await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || business_id)) from operations where id = $1::bigint`, [opId]);
+  const o = (await c.query<{ plan: string | null }>(`select details->>'plan' as plan from operations where id = $1::bigint for update`, [opId])).rows[0];
+  await c.query(`select 1 from plan_subscriptions s join operations l on l.id = s.operation_id where l.number = $1 and l.kind = 'plan' for update of s`, [o?.plan ?? null]);
+}
+
+/* Dentro de la transacción de quien decide, con el «sí» ya escrito. equipo: lo acaba de dar To'Latino (un caso que el equipo cerró con solo un mensaje no da derecho). null: esa ayuda no da derecho a una visita sin cargo de un plan. */
 export async function ponerGarantiaDePlan(c: PoolClient, opId: string, ayuda: string, equipo = false): Promise<GarantiaPuesta | null> {
   await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || business_id)) from operations where id = $1::bigint`, [opId]);
-  const v = (await c.query<{ num: string; biz: string; city: string; uid: string; mid: string | null; ymd: string; m: number; tz: string; hoy: string; plan: string; svc: Bi; svcId: string; det: Record<string, unknown> }>(
-    `select o.number as num, o.business_id as biz, o.city_id as city, o.user_id::text as uid, o.member_id::text as mid, (o.scheduled_at at time zone ci.timezone)::date::text as ymd,
+  const v = (await c.query<{ num: string; biz: string; neg: string; city: string; uid: string; mid: string | null; ymd: string; m: number; tz: string; hoy: string; plan: string; svc: Bi; svcId: string; det: Record<string, unknown> }>(
+    `select o.number as num, o.business_id as biz, b.name as neg, o.city_id as city, o.user_id::text as uid, o.member_id::text as mid, (o.scheduled_at at time zone ci.timezone)::date::text as ymd,
             (extract(hour from o.scheduled_at at time zone ci.timezone) * 60 + extract(minute from o.scheduled_at at time zone ci.timezone))::int as m, ci.timezone as tz, (now() at time zone ci.timezone)::date::text as hoy,
             o.details->>'plan' as plan, o.details->'svc' as svc, o.details->>'svcId' as "svcId", o.details as det
-       from operations o join cities ci on ci.id = o.city_id where o.id = $1::bigint and ${DADA_DE_PLAN_SQL} for update of o`, [opId])).rows[0];
+       from operations o join cities ci on ci.id = o.city_id join businesses b on b.id = o.business_id where o.id = $1::bigint and ${DADA_DE_PLAN_SQL} for update of o`, [opId])).rows[0];
   if (!v) return null;
   const s = (await c.query<{ next: string | null; access: string | null; home: string | null }>(
     `select case when s.status = 'active' then s.next_visit_on::text end as next, s.access, s.home_id::text as home from plan_subscriptions s join operations l on l.id = s.operation_id where l.number = $1 and l.kind = 'plan' for update of s`, [v.plan])).rows[0];
   const h = (await c.query<{ num: string; ya: string | null; dia: string | null }>(
     `select h.number as num, w.number as ya, (w.scheduled_at at time zone $4)::date::text as dia from help_requests h left join operations w on w.id = h.warranty_op_id and not garantia_perdida(w.id)
-      where h.id = $1::bigint and h.operation_id = $2::bigint and (${DA_GARANTIA_SQL} or ($3::boolean and h.wants = 'reponer')) for update of h`, [ayuda, opId, equipo, v.tz])).rows[0];
+      where h.id = $1::bigint and h.operation_id = $2::bigint and (${DA_GARANTIA_SQL} or ($3::boolean and h.wants = 'reponer' and h.status = 'resolved' and h.closed_by = 'admin')) for update of h`, [ayuda, opId, equipo, v.tz])).rows[0];
   if (!h) return null;
   if (h.ya) return { num: h.ya, dia: h.dia, nueva: false };
+  const tope = await topePersona(c, v.uid, { id: v.biz, name: v.neg }, "appointment", { garantia: ayuda });
+  if (tope) return { num: null, dia: null, nueva: false, motivo: tope };
   // Quien la hizo, si sigue en el equipo; si no, el dueño (como las del plan).
   const mem = (await c.query<{ id: string }>(`select id::text from business_members where business_id = $1 and status = 'active' and (id = $2::uuid or kind = 'owner') order by (id = $2::uuid) desc nulls last limit 1`, [v.biz, v.mid])).rows[0]?.id ?? null;
   let f = mas(v.ymd, 7);
@@ -47,11 +58,8 @@ export async function ponerGarantiaDePlan(c: PoolClient, opId: string, ayuda: st
   for (let k = 0; k < SEMANAS; k++, f = mas(f, 7)) {
     if (f === s?.next || cerradoElDia(E, f)) continue;
     if ((await c.query(`select 1 from operations where kind = 'appointment' and details->>'plan' = $1 and status in ('pending', 'confirmed', 'change_proposed') and (scheduled_at at time zone $3)::date = $2::date limit 1`, [v.plan, f, v.tz])).rowCount) continue;
-    const m = mem ? await franjaLibre(c, v.biz, mem, f, v.m, v.tz) : v.m, d = v.det, llave = d.acceso === "llave";
-    // La copia de cómo entrar se borra a los días de la visita hecha: si es la misma casa, la del plan.
-    const entrada = llave ? d.accesoNota ?? ((d.casa as { id?: string } | null)?.id === s?.home ? s?.access : null) ?? null : null;
-    const det = { warr: h.num, garantiaDe: v.num, rubro: "hogar", svc: v.svc, svcId: v.svcId, k: "fijo", sel: {}, opts: [], adds: [], sms: d.sms !== false, casa: d.casa ?? null, win: m + 120, area: d.area ?? null,
-      acceso: llave ? "llave" : "casa", accesoNota: entrada, landlord: d.landlord ?? null };
+    const m = mem ? await franjaLibre(c, v.biz, mem, f, v.m, v.tz) : v.m, d = v.det;
+    const det = { warr: h.num, garantiaDe: v.num, rubro: "hogar", svc: v.svc, svcId: v.svcId, k: "fijo", sel: {}, opts: [], adds: [], sms: d.sms !== false, win: m + 120, area: d.area ?? null, ...copiaDeLugar(d, s) };
     // Decisión DE · Si el negocio o la persona ya no reciben nada nuevo, la base no deja crearla: el «sí» queda guardado igual.
     await c.query("savepoint garantia_plan");
     try {

@@ -7,6 +7,7 @@ const LA = L + 'lugar-auto.ts', CP = L + 'citas-panel.ts', S = L + 'solicitudes.
   IX = 'packages/db/migrations/0581_operations_entrada_idx.sql', PC = 'apps/web/app/panel/Citas.tsx';
 const G = 'direccionDelCliente';
 const casos = [
+  ['apps/web/lib/garantia-plan.ts', '...copiaDeLugar(d, s) };', '...copiaDeLugar(d, s), accesoNota: d.accesoNota };', 'fuera de la lista cerrada'], // HGR-3: la copia vive en planes
   [LA, 'const puede = !soloLectura(), id =', 'const puede = true, id =', 'la vista del equipo recibe la dirección'],
   [LA, "($3::boolean and o.status = 'confirmed') as ok, b.geo as bgeo", "($3::boolean and o.status in ('confirmed', 'done')) as ok, b.geo as bgeo", 'la dirección sigue saliendo con la cita terminada'],
   [LA, "and o.status in ('pending', 'change_proposed', 'confirmed')),\n", '),\n', 'una cita que ya no sigue dice su zona'],

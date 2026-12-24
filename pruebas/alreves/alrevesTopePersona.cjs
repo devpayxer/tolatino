@@ -31,6 +31,17 @@ const casos = [
   [M, "  if n.esp_aqui >= tope_persona_valor(p_kind, 'esperando_negocio') then return 'esperando_negocio'; end if;\n", '', 'la regla «esperando_negocio»'],
   [M, '  if v_mes is not null and', "  if n.esp_aqui >= tope_persona_valor(p_kind, 'esperando_negocio') then return 'esperando_negocio'; end if;\n  if v_mes is not null and", 'cupo y enviadas van antes'],
   [M, "if n.dia >= tope_persona_valor(p_kind, 'dia_total')", 'if n.dia >= 15', 'la regla «enviadas_total»'],
+  // HGR-3 · la visita sin cargo de un plan
+  [L + 'tope-persona.ts', '(await c.query(GARANTIA_SQL, [o.garantia, userId, negocio.id])).rowCount) return null;', 'negocio.id) return null;', 'no el parámetro'],
+  [L + 'tope-persona.ts', '[o.garantia, userId, negocio.id]', '[o.garantia, o.garantia, negocio.id]', 'no el parámetro'],
+  [L + 'tope-persona.ts', "    and ((h.decision = 'ok' and h.status in ('answered', 'resolved')) or (h.status = 'resolved' and h.closed_by = 'admin'))\n", '', 'hay un sí guardado'],
+  [L + 'tope-persona.ts', "h.status = 'resolved' and h.closed_by = 'admin'", "h.status = 'resolved'", 'hay un sí guardado'],
+  [L + 'tope-persona.ts', 'h.user_id = $2::uuid and o.user_id = $2::uuid and', '$2::uuid is not null and', 'son de esa persona'],
+  [L + 'tope-persona.ts', 'o.business_id = $3 and', '$3::text is not null and', 'es de ese negocio'],
+  [L + 'tope-persona.ts', "h.wants = 'reponer'", 'true', 'pidió que volvieran'],
+  [L + 'tope-persona.ts', "\n    and (h.warranty_op_id is null or garantia_perdida(h.warranty_op_id))", '', 'ya una visita viva'],
+  [L + 'garantia-plan.ts', 'await topePersona(c, v.uid, { id: v.biz, name: v.neg }, "appointment", { garantia: ayuda })', 'null', 'la lista declara 0'],
+  [L + 'garantia-plan.ts', 'if (tope) return { num: null, dia: null, nueva: false, motivo: tope };', 'void tope;', 'pregunta al tope con la solicitud tomada'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

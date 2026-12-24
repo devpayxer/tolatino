@@ -1055,12 +1055,18 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
     const v = q.plan ? await (await import("@/lib/planes")).reponerVisita(c, q.op, "negocio") : null;
     if (v && !v.repone) throw new NoReponer(E2("No se pudo poner otra visita: el plan está en pausa o cancelado, o el negocio no recibe nada nuevo. Resuélvelo con un mensaje; si toca devolver el mes, hazlo desde Transacciones con el número del plan.", "Another visit could not be set: the plan is paused or cancelled, or the business is not taking anything new. Resolve it with a message; if the month should be refunded, do it from Transactions with the plan number."));
     // HGR-3 · La que sí se dio: nace la visita de garantía, sin cargo y fuera del plan (una sola; garantia-plan).
-    const g = q.dada ? await (await import("@/lib/garantia-plan")).ponerGarantiaDePlan(c, q.op, q.subject_id, true) : null;
+    // El «sí» del equipo se escribe antes (la visita solo nace con uno guardado): de aquí en adelante todo «no» se LANZA y se deshace.
+    const cerrar = () => c.query(`update help_requests set status = 'resolved', resolution = $2, resolved_at = now(), resolved_by = $3, closed_by = 'admin', updated_at = now()
+                              where id = $1::bigint and status in ('open', 'answered', 'escalated') returning number`, [q.subject_id, m, s.id]);
+    const G = q.dada ? await import("@/lib/garantia-plan") : null;
+    if (G) await G.candadosDeGarantia(c, q.op);
+    const antes = G ? await cerrar() : null;
+    if (antes && !antes.rowCount) throw new NoReponer(E2("Esta solicitud ya se resolvió.", "This request has already been resolved."));
+    const g = G ? await G.ponerGarantiaDePlan(c, q.op, q.subject_id, true) : null;
     if (q.dada && !g?.num) throw new NoReponer(E2("No se pudo poner la visita sin cargo: el negocio no recibe nada nuevo o no tiene día en las próximas semanas, o el cliente no pidió que volvieran. Resuélvelo con un mensaje.", "The free visit could not be set: the business is not taking anything new or has no day in the coming weeks, or the customer did not ask them to come back. Resolve it with a message."));
     const x = v ? { ok: true as const, nuevo: v.repone! } : g ? { ok: true as const, nuevo: g.num! } : await reponerEn(c, { numero: q.num, negocio: null, texto: m, actorId: s.id, por: "admin" });
     if (!x.ok) throw new NoReponer(x.msg.es);
-    const h = await c.query(`update help_requests set status = 'resolved', resolution = $2, resolved_at = now(), resolved_by = $3, closed_by = 'admin', updated_at = now()
-                              where id = $1::bigint and status in ('open', 'answered', 'escalated') returning number`, [q.subject_id, m, s.id]);
+    const h = antes ?? await cerrar();
     if (!h.rowCount) throw new NoReponer(E2("Esta solicitud ya se resolvió.", "This request has already been resolved."));
     await c.query(`update queue_items set status = 'decided', decision = 'resuelta', reason = $2, decided_by = $3, decided_at = now() where id = $1::bigint`, [id, m, s.id]);
     await auditar(c, { actor: s.id, action: "soporte.reponer", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: (h.rows[0] as { number: string }).number, estado: "abierta" }, after: { estado: "resuelta", repuesto: v || g ? x.nuevo : `#${x.nuevo}` }, reason: m });
