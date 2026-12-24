@@ -21,7 +21,7 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     const pedir = async (nombre, platos, nota = null) => {
       const u = await mk(nombre), num = String(1e11 + crypto.randomInt(0, 8e11)), sub = 1000 * platos.length;
       const op = (await F.q1(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, subtotal_cents, tax_cents, total_cents, pay_mode, client_key, is_test, customer_note, sent_at, respond_by)
-        values ($1, 'order', $2, $3, $4, 'pending', 'sent', 'pickup', $5, 0, $5, 'on_site', $6, true, $7, now() - make_interval(secs => $8::int), now() + interval '10 minutes') returning id::text`, [num, B.city, B.id, u.id, sub, crypto.randomUUID(), nota, 300 - i++ * 20])).id;
+        values ($1, 'order', $2, $3, $4, 'pending', 'sent', 'pickup', $5, 0, $5, 'local', $6, true, $7, now() - make_interval(secs => $8::int), now() + interval '10 minutes') returning id::text`, [num, B.city, B.id, u.id, sub, crypto.randomUUID(), nota, 300 - i++ * 20])).id;
       for (const [q, n] of platos) await F.q(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents) values ($1::bigint, $2::jsonb, $3, $4, $4)`, [op, JSON.stringify({ es: n, en: n }), q, 1000]);
       return { op, num };
     };

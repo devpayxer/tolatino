@@ -11,7 +11,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     for (const kind of ['order', 'appointment']) {
       const B = await F.negocio(`techo-${kind}`);
       const nueva = async (st = 'pending') => (await F.q1(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, subtotal_cents, tax_cents, total_cents, pay_mode, client_key, is_test, free_quota_month, respond_by, confirmed_at, scheduled_at)
-        values ($1, $2, $3, $4, $5, $6, null, $7, 1000, 0, 1000, 'on_site', $8, true, to_char(now(), 'YYYY-MM'), now() + interval '10 minutes', case when $6 = 'confirmed' then now() end, now() + interval '3 days') returning id::text`,
+        values ($1, $2, $3, $4, $5, $6, null, $7, 1000, 0, 1000, 'local', $8, true, to_char(now(), 'YYYY-MM'), now() + interval '10 minutes', case when $6 = 'confirmed' then now() end, now() + interval '3 days') returning id::text`,
         [kind === 'order' ? String(1e11 + crypto.randomInt(0, 8e11)) : `CT-${crypto.randomInt(1e6, 9e6)}`, kind, B.city, B.id, u, st, kind === 'order' ? 'pickup' : null, crypto.randomUUID()])).id;
       const cuenta = async () => Number((await F.q1(`select count(*) as n from operations where business_id = $1 and kind <> 'table' and free_quota_month = to_char(now(), 'YYYY-MM')`, [B.id])).n);
       const a = [await nueva(), await nueva(), await nueva(), await nueva('confirmed'), await nueva('confirmed')];
