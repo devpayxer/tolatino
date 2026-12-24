@@ -2,6 +2,7 @@ import "server-only";
 import { qAcceso } from "../acceso-db";
 import { db, tx } from "../db";
 import { valor } from "../config";
+import { SIN_COMPA, compaSinMensajes } from "../delicado";
 import { disponible, estadoInterruptores, pausaAuto } from "./interruptores";
 import { TEMAS, type Tema } from "./contexto-negocio";
 import { alTope } from "./tope";
@@ -49,6 +50,7 @@ export async function contestarPendientes(): Promise<number> {
 
 /* ── Panel › El Compa › Respuestas automáticas ── */
 export type AutoPanel = {
+  reservado: Bi | null;   // Seguridad · S-36 · un negocio delicado: por qué El Compa no contesta aquí (null = puede)
   pro: boolean; puede: boolean; enabled: boolean; on: boolean; cuando: "closed" | "no_reply_10m" | "always"; espera: number; temas: Tema[]; canales: string[]; nota: Bi;
   apagadoPor: { motivo: string; at: string } | null; nivelOn: boolean; fija: boolean;
   conectados: { whatsapp: boolean; sms: boolean };   // 7h · ¿hay un número del negocio conectado a To'Latino por ese canal?
@@ -81,9 +83,9 @@ export async function ajustesAuto(negocio: string, partes: string[]): Promise<Au
             (select count(*)::int from compa_outbound o where o.business_id = $1 and o.kind = 'auto' and o.created_at > now() - interval '30 days') as nc`, [negocio]) : null;
   const nivel = s ? await disponible({ uso: "auto_reply", canal: "app", ciudad: s.ciudad, negocio }) : { ok: false as const };
   // on = lo que pasa HOY si un cliente escribe fuera de tu horario (encendido por ti, con Pro, sin pausa de To'Latino y El Compa disponible).
-  const pro = !!P.rows[0]?.pro, enabled = !!s?.enabled;
+  const pro = !!P.rows[0]?.pro, enabled = !!s?.enabled, delicado = await compaSinMensajes(negocio);
   return {
-    pro, puede, enabled, on: enabled && pro && !pausa && nivel.ok, cuando: (["closed", "no_reply_10m", "always"] as const).find((k) => k === s?.cuando) ?? "closed", espera: await valor("compa_auto_espera_min"), temas: (s?.temas ?? TEMAS).filter((t) => TEMAS.includes(t)), canales: s?.canales ?? ["app"],
+    reservado: delicado ? SIN_COMPA : null, pro, puede, enabled, on: !delicado && enabled && pro && !pausa && nivel.ok, cuando: (["closed", "no_reply_10m", "always"] as const).find((k) => k === s?.cuando) ?? "closed", espera: await valor("compa_auto_espera_min"), temas: (s?.temas ?? TEMAS).filter((t) => TEMAS.includes(t)), canales: s?.canales ?? ["app"],
     nota: s?.nota ?? { es: "", en: "" }, apagadoPor: pausa ? { motivo: pausa.motivo, at: pausa.at } : null, nivelOn: nivel.ok && !(await alTope()),
     fija: !!s?.fija, registro: [...(R?.rows ?? []), ...(RC ?? [])].sort((x, y) => (x.at < y.at ? 1 : -1)).slice(0, 8), contesto: (k?.rows[0]?.n ?? 0) + (k?.rows[0]?.nc ?? 0), paso: k?.rows[0]?.p ?? 0,
     conectados: { whatsapp: NC.rows.some((x) => x.channel === "whatsapp"), sms: NC.rows.some((x) => x.channel === "sms") },
@@ -99,6 +101,7 @@ export async function guardarAuto(userId: string, negocio: string, x: CambioAuto
   const [P, pausa] = await Promise.all([db().query<{ pro: boolean; ciudad: string }>(`select compa_negocio_pro(id) as pro, city_id as ciudad from businesses where id = $1`, [negocio]), pausaAuto(negocio)]);
   const b = P.rows[0];
   if (!b) return no("Ese negocio no existe.", "That business does not exist.");
+  if (x.enabled === true && (await compaSinMensajes(negocio))) return no(SIN_COMPA.es, SIN_COMPA.en);
   if (!b.pro) return no("Las respuestas automáticas de El Compa son de Pro.", "El Compa auto-replies are a Pro feature.");
   if (x.enabled === true && pausa) return no("To’Latino apagó las respuestas automáticas de tu negocio. Si crees que es un error, escríbele a Soporte.", "To’Latino turned off auto-replies for your business. If you think it’s a mistake, write to Support.");
   let temas: Tema[] | null = null;
@@ -151,12 +154,12 @@ export async function guardarAuto(userId: string, negocio: string, x: CambioAuto
 
 /* Mensajes: la fila «El Compa contesta por ti» (lectura barata; la página la carga con .catch). on = lo que pasa HOY fuera de tu horario: encendido
    por ti, con Pro, sin pausa y El Compa disponible (nivel, canal, ciudad, negocio y tope). */
-export async function estadoAutoMensajes(negocio: string): Promise<{ pro: boolean; enabled: boolean; on: boolean; apagadoPor: boolean; cuando: Bi }> {
+export async function estadoAutoMensajes(negocio: string): Promise<{ reservado: boolean; pro: boolean; enabled: boolean; on: boolean; apagadoPor: boolean; cuando: Bi }> {
   const r = (await db().query<{ pro: boolean; enabled: boolean; ciudad: string; cuando: string }>(
     `select compa_negocio_pro(b.id) as pro, coalesce(s.enabled, false) as enabled, b.city_id as ciudad, coalesce(s."when", 'closed') as cuando from businesses b left join compa_business_settings s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0];
-  if (!r) return { pro: false, enabled: false, on: false, apagadoPor: false, cuando: cuandoTxt("closed", 0) };
-  const [pausa, d, tope, espera] = await Promise.all([pausaAuto(negocio), disponible({ uso: "auto_reply", canal: "app", ciudad: r.ciudad, negocio }), alTope(), valor("compa_auto_espera_min")]);
-  return { pro: r.pro, enabled: r.enabled, on: r.pro && r.enabled && d.ok && !tope, apagadoPor: !!pausa, cuando: cuandoTxt(r.cuando, espera) };
+  if (!r) return { reservado: false, pro: false, enabled: false, on: false, apagadoPor: false, cuando: cuandoTxt("closed", 0) };
+  const [pausa, d, tope, espera, reservado] = await Promise.all([pausaAuto(negocio), disponible({ uso: "auto_reply", canal: "app", ciudad: r.ciudad, negocio }), alTope(), valor("compa_auto_espera_min"), compaSinMensajes(negocio)]);
+  return { reservado, pro: r.pro, enabled: r.enabled, on: !reservado && r.pro && r.enabled && d.ok && !tope, apagadoPor: !!pausa, cuando: cuandoTxt(r.cuando, espera) };
 }
 /* 9n-7 · El CUÁNDO en palabras (la fila de Mensajes y el panel de El Compa). */
 export function cuandoTxt(k: string, min: number): Bi {
@@ -167,7 +170,7 @@ export function cuandoTxt(k: string, min: number): Bi {
 /* «Sugerir respuesta con El Compa» (Mensajes): ¿se ofrece? Pro, el nivel del panel y el tope. Lectura barata para la pantalla. */
 export async function sugerirDisponible(negocio: string): Promise<boolean> {
   const r = (await db().query<{ pro: boolean; ciudad: string }>(`select compa_negocio_pro(id) as pro, city_id as ciudad from businesses where id = $1`, [negocio])).rows[0];
-  if (!r?.pro) return false;
+  if (!r?.pro || (await compaSinMensajes(negocio))) return false;
   const [d, tope] = await Promise.all([disponible({ uso: "owner", canal: "app", ciudad: r.ciudad, negocio }), alTope()]);
   return d.ok && !tope;
 }
@@ -179,7 +182,7 @@ export async function autoNegocios(negocio?: string | null): Promise<AutoNegocio
   const P = (await estadoInterruptores()).pausas.filter((p) => p.scope === "business" && (!p.uso || p.uso === "auto_reply"));
   const pausados = [...new Set(P.map((p) => p.donde))];
   const L = (await qAcceso<Omit<AutoNegocio, "pausa">>({ sistema: "compa-auto" }, 
-    `select b.id, b.name as nombre, ci.name as ciudad, compa_negocio_pro(b.id) as pro, coalesce(s.enabled, false) as enabled,
+    `select b.id, b.name as nombre, ci.name as ciudad, compa_negocio_pro(b.id) as pro, coalesce(s.enabled, false) and negocio_compa_lee(b.id) as enabled,
             (select count(*)::int from chat_messages m join chat_threads t on t.id = m.thread_id where t.business_id = b.id and m.compa and m.created_at > now() - interval '30 days') as "contesto30",
             (select count(*)::int from compa_handoffs h join compa_conversations c on c.id = h.conversation_id where c.business_id = b.id and c.use = 'auto_reply' and h."to" = 'owner' and h.at > now() - interval '30 days') as "paso30",
             (select count(*)::int from content_reports r join chat_threads t on t.id::text = r.target_id where r.target_kind = 'chat' and r.reason = 'compa' and t.business_id = b.id and r.created_at > now() - interval '30 days') as reportes

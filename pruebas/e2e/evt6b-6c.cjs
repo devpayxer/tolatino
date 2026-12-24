@@ -152,7 +152,7 @@ const PARR = 'parroquia-santa-maria', CASA = 'taquiza-don-chuy';
     await clic(c2.getByRole('button', { name: 'Guardar' }));
     ok(await espera(() => c2.url().includes('/entrar?volver=')), 'guardar sin sesión manda a entrar con «volver»');
     await entrar(c2, C2); await c2.goto(B + `/eventos/${slug(R)}`);
-    await clic(c2.getByRole('button', { name: 'Guardar' }));
+    // El toque de antes de entrar no se pierde: al volver queda guardado sin tocar otra vez (lib/guardar-al-volver.ts).
     ok(await contiene(c2, 'Guardado') && await espera(() => sql(`select count(*) from favorites where user_id = '${uid(C2)}' and kind = 'event' and target_id = '${R}'`) === '1'), 'guardado (favorites.kind event)');
     await c2.goto(B + '/cuenta/guardados?f=evt');
     ok(await contiene(c2, 'Sancocho de prueba'), 'Mi cuenta › Guardados › Eventos lo muestra');

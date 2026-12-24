@@ -85,6 +85,7 @@ dic 2026. Audiencia: equipo. Tema: equipo._
 
 ### Pedidos que no llegan y cancelar lo aceptado
 - **Cancelar pedido** (permiso `tx:aprobar`, en las ciudades de tu rol): un pedido de **comida o del mercado ya aceptado que no ha salido**. Eliges el motivo, que lo ve el
+- **Cancelar fiesta** y **Cerrar fiesta** (permiso `tx:aprobar`, en las ciudades de tu rol): una fiesta por confirmar o confirmada. Al cancelar eliges qué pasa con el depósito: **el negocio falló** (vuelve todo y le cuenta al negocio), **sin culpa de nadie** (vuelve todo) o **como si cancelara el cliente** (rige la política que aceptó). «Cerrar» sale cuando la fiesta ya terminó y no mueve dinero. El motivo es obligatorio y todo queda en la auditoría. Nunca la tuya ni la de un negocio tuyo; con un caso abierto se decide en Colas.
   cliente: el negocio no puede hacerlo, lo pidió el cliente, no hay quien lo entregue, error nuestro u otro. Antes de confirmar ves cuánto vuelve: **siempre todo** (lo
   retenido se suelta, lo cobrado se devuelve). Avisa al cliente, al negocio y al repartidor que lo tenía, y queda en la auditoría. No cuenta en la tasa del negocio.
 - **Pedidos que salieron y nadie cerró:** la lista de arriba. Comida y mercado, a las **3 horas** en camino; tiendas, al máximo de días del envío más **9** (2 del aviso y 7 más).
@@ -191,6 +192,7 @@ ni «Devolver a Hoy». Transacciones: una operación de un negocio tuyo sale sin
 
 #### Orders that do not arrive, and cancelling accepted ones
 - **Cancel order** (permission `tx:aprobar`, in your role's cities): a **food or market order already accepted that has not left**. You pick the reason, which the customer
+- **Cancel party** and **Close party** (`tx:aprobar` permission, in your role's cities): a party that is pending or confirmed. When you cancel you choose what happens to the deposit: **the business failed** (full refund, and it counts against the business), **nobody's fault** (full refund) or **as if the customer cancelled** (the policy they accepted applies). “Close” appears once the party is over and moves no money. A reason is required and everything is audited. Never your own or one from a business of yours; with an open case, it is decided in Queues.
   sees: the business cannot fulfill it, the customer asked for it, nobody available to deliver it, our mistake or other. Before confirming you see how much goes back:
   **always everything** (holds are released, charges are refunded). It notifies the customer, the business and the driver who had it, and goes in the audit log. It does not count in the business's rate.
 - **Orders that left and were never closed:** the list at the top. Food and market, after **3 hours** on their way; stores, after the shipment's maximum number of days plus

@@ -4,7 +4,7 @@
 import { TOPE_SUBS } from "@/lib/especialidades-comun";
 import * as UI from "@tolatino/ui";
 import type { ComponentType, CSSProperties } from "react";
-import { cap, F, Fl, opOf, own, phDe, TILES, X, ZERO, money, type Borrador } from "./logica";
+import { pendientesC1, cap, F, Fl, opOf, own, phDe, TILES, X, ZERO, money, type Borrador } from "./logica";
 
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -97,18 +97,24 @@ export function PasoB1({ d, up, ui, setUi, es, desk, dup, onClaim, toast, off }:
   );
 }
 
+/* Edades (q.rango): lo elegido queda siempre seguido, porque la página dice «de tal a tal edad». Marcar dos separadas marca las de en medio; quitar una de en medio quita también las de después. */
+function seguidas(orden: string[], arr: string[], k: string) {
+  const i = orden.indexOf(k), I = arr.map((x) => orden.indexOf(x)).filter((x) => x >= 0).sort((a, b) => a - b);
+  if (!I.includes(i)) return orden.slice(Math.min(i, ...I), Math.max(i, ...I) + 1);
+  return i === I[0] ? I.slice(1).map((x) => orden[x]!) : I.filter((x) => x < i).map((x) => orden[x]!);
+}
 export function PasoC1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), f = F(d), o = own(d), op = opOf(d);
   if (!f) return null;
   const setOwn = (k: string, v: unknown) => up((z) => ({ own: { ...z.own, [k]: v } }));
-  const lk = f.own.link, rento = op === "rento";
+  const lk = f.own.link, rento = op === "rento"; const pend = pendientesC1(d);
   return (
     <div data-screen-label="ONB-NEG-C1 · lo propio de tu categoría" style={{ display: "flex", flexDirection: "column", gap: 20, animation: "oFade .2s ease-out" }}>
       {f.own.qs.filter((q: { k: string }) => Fl.visible(q, o, d)).map((q: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
         const v = o[q.k], t = q.t ? E2(q.t[0], q.t[1]) : "", sx = q.s ? E2(q.s[0], q.s[1]) : "", arr = Array.isArray(v) ? (v as string[]) : [];
         const w = q.warn ? q.warn(o) : null;
         return (
-          <div key={q.k} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div key={q.k} data-q={q.k} data-falta={pend.includes(q.k) ? "" : undefined} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {(q.type === "chips" || q.type === "one") && t ? (
               <div style={{ display: "flex", justifyContent: "space-between", gap: 10, font: `700 10px ${MONO}`, letterSpacing: ".14em" }}>
                 <span style={{ color: "rgba(11,14,18,.6)" }}>{t}</span>
@@ -123,16 +129,16 @@ export function PasoC1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
             {q.type === "chips" || q.type === "one" ? (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
                 {q.opts.map((x: { v: string; l: string[] }) => { const on = q.type === "one" ? v === x.v : arr.includes(x.v); return (
-                  <Chip key={x.v} variant={on ? "selected" : "filter"} onClick={() => { if (q.type === "one") return setOwn(q.k, x.v); let nx = on ? arr.filter((y) => y !== x.v) : arr.concat([x.v]); if (q.excl) nx = x.v === q.excl && !on ? [q.excl] : nx.filter((y) => y !== q.excl); setOwn(q.k, nx); }}>{E2(x.l[0]!, x.l[1]!)}</Chip>); })}
+                  <Chip key={x.v} variant={on ? "selected" : "filter"} onClick={() => { if (q.type === "one") return setOwn(q.k, x.v); let nx = q.rango ? seguidas(q.opts.map((z: { v: string }) => z.v), arr, x.v) : on ? arr.filter((y) => y !== x.v) : arr.concat([x.v]); if (q.excl) nx = x.v === q.excl && !on ? [q.excl] : nx.filter((y) => y !== q.excl); setOwn(q.k, nx); }}>{E2(x.l[0]!, x.l[1]!)}</Chip>); })}
               </div>
             ) : null}
             {q.towns && Fl.TOWNS[v as string] ? <div style={{ font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2(Fl.TOWNS[v as string][0], Fl.TOWNS[v as string][1])}.</div> : null}
-            {q.type === "num" || q.type === "money" ? (() => { const n = Number(v) || 0, stp = q.step || 1, mn = q.min || 0, mx = q.max || 99, piso = q.desde || 0 /* el primer valor después de «sin precio» */; const menos = () => setOwn(q.k, n - stp < piso ? mn : Math.max(mn, Math.round((n - stp) * 100) / 100)), mas = () => setOwn(q.k, Math.min(mx, Math.max(piso, Math.round((n + stp) * 100) / 100))); return (
+            {q.type === "num" || q.type === "money" ? (() => { const n = Number(v) || 0, stp = q.step || 1, mn = q.min || 0, mx = q.max || 99, piso = q.desde || 0 /* el primer valor después de «sin precio» */, falta = v == null; const menos = () => setOwn(q.k, n - stp < piso ? mn : Math.max(mn, Math.round((n - stp) * 100) / 100)), mas = () => setOwn(q.k, falta && mn > 0 ? mn : Math.min(mx, Math.max(piso, Math.round((n + stp) * 100) / 100))); return (
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 14px", borderRadius: 16, background: "var(--tl-paper)" }}>
                 <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 14px/1.3 Manrope,sans-serif" }}>{t}</div>{sx ? <div style={{ marginTop: 3, font: "500 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{sx}</div> : null}</div>
                 <div style={{ flex: "none", display: "flex", alignItems: "center", gap: 2, height: 40, padding: "0 4px", borderRadius: 13, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.12)" }}>
-                  <span role="button" aria-label="−" onClick={menos} {...tec(menos)} style={{ width: 32, height: 32, borderRadius: 10, display: "grid", placeItems: "center", cursor: "pointer", opacity: n <= mn ? 0.3 : 1 }}><Icon name="minus" size={15} /></span>
-                  <span style={{ minWidth: 58, textAlign: "center", font: "800 15px Sora,sans-serif", letterSpacing: "-.02em", whiteSpace: "nowrap" }}>{n === 0 && ZERO[q.k] ? E2(ZERO[q.k]![0], ZERO[q.k]![1]) : q.type === "money" ? money(n) : String(n)}</span>
+                  <span role="button" aria-label="−" onClick={menos} {...tec(menos)} style={{ width: 32, height: 32, borderRadius: 10, display: "grid", placeItems: "center", cursor: "pointer", opacity: n <= mn && !falta ? 0.3 : 1 }}><Icon name="minus" size={15} /></span>
+                  <span style={{ minWidth: 58, textAlign: "center", font: "800 15px Sora,sans-serif", letterSpacing: "-.02em", whiteSpace: "nowrap", color: falta ? "var(--tl-action)" : undefined }}>{falta ? E2("Elige", "Set") : n === 0 && ZERO[q.k] ? E2(ZERO[q.k]![0], ZERO[q.k]![1]) : q.type === "money" ? money(n) : String(n)}</span>
                   <span role="button" aria-label="+" onClick={mas} {...tec(mas)} style={{ width: 32, height: 32, borderRadius: 10, display: "grid", placeItems: "center", cursor: "pointer", opacity: n >= mx ? 0.3 : 1 }}><Icon name="plus" size={15} /></span>
                 </div>
               </div>); })() : null}

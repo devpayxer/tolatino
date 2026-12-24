@@ -4,6 +4,7 @@ import { avisar, avisarNegocio } from "./avisos";
 import { corto, enComunidad } from "./comunidad";
 import { revisarTexto } from "./comunidad-filtro";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
+import { diaCorto } from "./evt-comun";
 import type { CuponNegocio, CuponVecino, CuponesPanel, MiCanje } from "./monedas-comun";
 
 /* Cupones de negocios por monedas (fase5-comunidad.md §4 5g; valor Opus/high). El cupón es un descuento que el negocio decide dar en su
@@ -111,6 +112,19 @@ export async function validar(negocio: string, codigo: string, staffId: string, 
   if (r.res === "vencido") return no("Ese código venció sin usarse: las monedas volvieron al vecino.", "That code expired unused: the coins went back to the neighbor.");
   await avisar(r.persona!, "gam_cupon_usado", { negocio: d.bname, codigo: cod, cupon: d.title }, { href: "/comunidad/monedas", ref: ["coupon_used", cod] });
   return { ok: true, titulo: d.title, vecino: corto(d.f, d.l), codigo: cod };
+}
+
+/* 23 dic · Los códigos ya canjeados y sin usar de un negocio, y el día en que vence el último (hora de su ciudad). Mientras quede uno, el negocio lo valida
+   aunque esté en Free: el vecino ya dio sus monedas. Crear, editar y reanudar siguen siendo de Pro. */
+export async function codigosVivos(negocio: string): Promise<{ codigos: number; hasta: string | null }> {
+  return (await db().query<{ codigos: number; hasta: string | null }>(
+    `select count(*)::int as codigos, max((r.expires_at at time zone ci.timezone)::date)::text as hasta from coupon_redemptions r join cities ci on ci.id = r.city_id
+      where r.business_id = $1 and r.status = 'issued' and r.expires_at > now()`, [negocio])).rows[0]!;
+}
+/* Al pasar a Free (lib/suscripcion): cuántos le quedan por validar y hasta cuándo. Sin códigos vivos, nada. */
+export async function avisarCodigosVivos(negocio: string, nombre: string): Promise<void> {
+  const x = await codigosVivos(negocio);
+  if (x.codigos && x.hasta) await avisarNegocio(negocio, "biz_cupon_free", { negocio: nombre, n: x.codigos, dia: { es: diaCorto(x.hasta, true), en: diaCorto(x.hasta, false) } }, { href: `/panel/${negocio}/pagina/cup` });
 }
 
 /* El barrido: códigos vencidos sin usar → vencidos y las monedas vuelven (de a 500); a cada persona, el aviso con el código. */
