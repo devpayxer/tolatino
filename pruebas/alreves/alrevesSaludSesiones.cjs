@@ -5,11 +5,11 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'saludSesiones', L = 'apps/web/lib/salud-sesiones.ts', AC = 'apps/web/app/panel/acciones-citas.ts', CS = 'apps/web/lib/citas-salud.ts';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [L, 'where o.user_id = $1::uuid and', 'where $1 <> \'\' and', 'solo las citas de esa persona'],
+  [L, 'and o.user_id = $1::uuid and', 'and $1 <> \'\' and', 'solo las citas de esa persona'],
   [L, "coalesce(o.details->>'para', 'yo') = $4", "$4 <> ''", 'para el mismo paciente'],
   [L, " and coalesce(o.status_detail, '') <> 'noshow'", '', 'no llegar no la gasta'],
   ['apps/web/lib/citas.ts', 'sesionDe({ userId, negocio: r.biz', "sesionDe({ userId: '', negocio: r.biz", 'sus propias citas'],
-  [L, 'where o.business_id = $1 and o.number = $2', "where $1 <> '' and o.number = $2", 'solo el consultorio de esa cita'],
+  [L, 'and o.business_id = $1 and o.number = $2', "and $1 <> '' and o.number = $2", 'solo el consultorio de esa cita'],
   [L, " or o.done_at > now() - interval '30 days')", ' or o.done_at is not null)', 'hasta 30 días después'],
   [L, " and $3::int <= (o.details->>'ses')::int", '', 'entre la 1 y el total'],
   [AC, 'sesionPoner(a.negocio.id,', 'sesionPoner(String(id),', 'pide el permiso del panel'],

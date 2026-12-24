@@ -10,11 +10,11 @@ export function saludSesiones({ readFileSync, existsSync, codigo, falla, sinCome
   for (const f of [L, AC, CP, CS, CI]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de las sesiones del paquete (Doctores)");
   const t = sinComent(L), po = t.slice(t.indexOf("export async function sesionPoner(")), ac = sinComent(AC), cs = sinComent(CS);
   // (1)
-  if (!/where o\.user_id = \$1::uuid and o\.business_id = \$2 and o\.details->>'svcId' = \$3 and coalesce\(o\.details->>'para', 'yo'\) = \$4 and \$\{CUENTA\}/.test(t)) falla(G, L, 0, "se cuentan solo las citas de esa persona, en ese consultorio, de ese paquete y para el mismo paciente");
+  if (!/where o\.kind = 'appointment' and o\.user_id = \$1::uuid and o\.business_id = \$2 and o\.details->>'svcId' = \$3 and coalesce\(o\.details->>'para', 'yo'\) = \$4 and \$\{CUENTA\}/.test(t)) falla(G, L, 0, "se cuentan solo las citas de esa persona, en ese consultorio, de ese paquete y para el mismo paciente");
   if (!/o\.status in \('pending', 'change_proposed', 'confirmed'\) or \(o\.status = 'done' and coalesce\(o\.status_detail, ''\) <> 'noshow'\)/.test(t)) falla(G, L, 0, "cancelar una sesión o no llegar no la gasta");
   if (!/sesionDe\(\{ userId, negocio: r\.biz, numero: r\.numero, det: r\.det \}\)/.test(sinComent(CI))) falla(G, CI, 0, "la persona ve la cuenta de sus propias citas");
   // (2)
-  if (!/ponerAcceso\(c, \{ negocio \}\)/.test(po) || !/where o\.business_id = \$1 and o\.number = \$2 and \$\{CUENTA\}/.test(po)) falla(G, L, 0, "la corrige solo el consultorio de esa cita, y solo en una que cuenta");
+  if (!/ponerAcceso\(c, \{ negocio \}\)/.test(po) || !/where o\.kind = 'appointment' and o\.business_id = \$1 and o\.number = \$2 and \$\{CUENTA\}/.test(po)) falla(G, L, 0, "la corrige solo el consultorio de esa cita, y solo en una que cuenta");
   if (!/\(o\.status = 'confirmed' or o\.done_at > now\(\) - interval '30 days'\)/.test(po) || !/\$3::int <= \(o\.details->>'ses'\)::int/.test(po) || !/Number\.isInteger\(n\) && n >= 1 && n <= 60/.test(po)) falla(G, L, 0, "se corrige en una cita confirmada o hasta 30 días después, entre la 1 y el total");
   const fn = /export async function citaSesion\([\s\S]*?\n\}/.exec(ac)?.[0] ?? "";
   if (!/const a = await entrar\(id\);\s*if \(!a \|\| a\.negocio\.category_id !== "NEG-SALUD"\) return SIN_ACCESO;/.test(fn) || !/sesionPoner\(a\.negocio\.id,/.test(fn)) falla(G, AC, 0, "corregir la sesión pide el permiso del panel de ese consultorio");

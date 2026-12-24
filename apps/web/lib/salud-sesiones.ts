@@ -12,12 +12,12 @@ type Bi = { es: string; en: string };
 export type Sesion = { n: number; de: number };
 const PAUSA_DIAS = 180;
 type Fila = { numero: string; de: number; es: number | null; t: number };
-const CUENTA = `o.kind = 'appointment' and o.details->>'rubro' = 'salud' and o.details->>'k' = 'pack' and o.details->>'ses' is not null
+const CUENTA = `o.details->>'rubro' = 'salud' and o.details->>'k' = 'pack' and o.details->>'ses' is not null
   and (o.status in ('pending', 'change_proposed', 'confirmed') or (o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow'))`;
 
 const cadena = async (c: Q, userId: string, negocio: string, svcId: string, para: string) => (await c.query<Fila>(
   `select o.number as numero, (o.details->>'ses')::int as de, (o.details->>'sesEs')::int as es, extract(epoch from o.scheduled_at)::float8 as t from operations o
-    where o.user_id = $1::uuid and o.business_id = $2 and o.details->>'svcId' = $3 and coalesce(o.details->>'para', 'yo') = $4 and ${CUENTA} order by o.scheduled_at, o.id`, [userId, negocio, svcId, para])).rows;
+    where o.kind = 'appointment' and o.user_id = $1::uuid and o.business_id = $2 and o.details->>'svcId' = $3 and coalesce(o.details->>'para', 'yo') = $4 and ${CUENTA} order by o.scheduled_at, o.id`, [userId, negocio, svcId, para])).rows;
 function contar(L: Fila[]): (Sesion & { numero: string; t: number })[] {
   const R: (Sesion & { numero: string; t: number })[] = [];
   for (const x of L) {
@@ -52,7 +52,7 @@ export async function sesionPoner(negocio: string, numero: string, n: number, al
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]); // el mismo candado que pedir una cita
     const r = Number.isInteger(n) && n >= 1 && n <= 60 ? (await c.query(
       `update operations o set details = o.details || jsonb_build_object('sesEs', $3::int), updated_at = now()
-        where o.business_id = $1 and o.number = $2 and ${CUENTA} and (o.status = 'confirmed' or o.done_at > now() - interval '30 days') and $3::int <= (o.details->>'ses')::int`, [negocio, numero, n])).rowCount : 0;
+        where o.kind = 'appointment' and o.business_id = $1 and o.number = $2 and ${CUENTA} and (o.status = 'confirmed' or o.done_at > now() - interval '30 days') and $3::int <= (o.details->>'ses')::int`, [negocio, numero, n])).rowCount : 0;
     if (!r) return { ok: false as const, msg: { es: "Eso se corrige en una cita confirmada, o hasta 30 días después de terminar.", en: "This can be corrected on a confirmed visit, or up to 30 days after it ends." } };
     await alGuardar(c);
     return { ok: true as const };
