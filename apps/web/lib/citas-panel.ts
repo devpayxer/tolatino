@@ -101,15 +101,15 @@ export type CitaPanel = FilaCita & {
     emer: boolean } | null;
   // Doctores (4j · §3): lo ve solo el consultorio de esta cita, con acceso a «Hoy y pedidos». La nota se descifra aquí y se borra a los sp_notas_purga_dias (Configuración).
   prof: { modo: string; sit: string | null; nota: string | null; precio: Bi; paso: string | null; honorario: number; gov: number; hrs: string | null; total: import("./total-escrito").TotalVista | null; totalDias: number } | null; // Profesionales (4l): situación (clave), nota cifrada, cómo
-  sal: { seguro: Bi; acepta: boolean; ninguno: boolean; last4: string | null; para: string; motivo: string | null; nota: string | null; interp: boolean; tele: boolean; precio: Bi; segH: number; volver: ProximaPanel } | null;
+  sal: { seguro: Bi; acepta: boolean; ninguno: boolean; last4: string | null; para: string; motivo: string | null; nota: string | null; interp: boolean; tele: boolean; precio: Bi; segH: number; volver: ProximaPanel; ses: import("./salud-sesiones").Sesion | null } | null;
 };
 export async function citaPanel(negocio: string, numero: string): Promise<CitaPanel | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   await vencerCitas({ negocio, numero });
   const r = (await qAcceso<FilaCita & { id: string; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number } | null; chg_hasta: Limite | null;
-    eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null }>({ negocio },
-    `select o.id::text, ${COLS}, o.customer_note as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
+    eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null; uid: string }>({ negocio },
+    `select o.id::text, o.user_id::text as uid, ${COLS}, o.customer_note as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
             case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
@@ -171,7 +171,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
       const p = (await qAcceso<{ reason: string | null; note_enc: Buffer | null; interp: boolean }>({ negocio }, `select reason, note_enc, interp from op_private where operation_id = $1::bigint`, [r.id])).rows[0];
       const vo = (await qAcceso<ProximaPanel>({ negocio }, `select p.follow_on::text as fecha, ${PUEDE_MARCAR} and p.follow_sent_at is null as puede from operations o left join op_private p on p.operation_id = o.id where o.id = $1::bigint`, [r.id])).rows[0];
       return { seguro: z.seguro?.nombre ?? { es: "", en: "" }, acepta: !!z.seguro?.acepta, ninguno: z.seguro?.kind === "none", last4: z.seguro?.last4 ?? null, para: z.para ?? "yo",
-        motivo: !soloLectura() ? p?.reason ?? null : null, nota: !soloLectura() ? descifrar(p?.note_enc) : null, interp: !!p?.interp, volver: vo ?? { fecha: null, puede: false }, tele: !!z.tele, precio: z.precio ?? { es: "", en: "" },
+        motivo: !soloLectura() ? p?.reason ?? null : null, nota: !soloLectura() ? descifrar(p?.note_enc) : null, interp: !!p?.interp, volver: vo ?? { fecha: null, puede: false }, ses: await (await import("./salud-sesiones")).sesionDe({ userId: r.uid, negocio, numero: r.numero, det: r.det }), tele: !!z.tele, precio: z.precio ?? { es: "", en: "" },
         segH: await valor("sp_seguro_guardar_h") }; // 9n-5 · cuánto se guarda la hora con «No aceptamos su seguro» (Configuración)
     })() : null,
     of: d.veh || d.casa || d.rubro === "auto" || r.resp?.length || (r.det as { mayor?: unknown }).mayor ? { mayor: Number((r.det as { mayor?: unknown }).mayor) || null, veh: d.veh?.t ?? null, mi: d.veh?.mi ?? null, hogar: !!d.casa, casa: d.casa ? await direccionCita(db(), { negocio, opId: r.id }) : null, inq: d.casa?.tenure === "inq", w: d.w ?? null, win: d.win ?? null, luces: d.luces ?? [], area: d.area ?? null, piezas: !!d.piezas,

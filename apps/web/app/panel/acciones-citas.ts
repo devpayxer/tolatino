@@ -9,6 +9,7 @@ import { cancelarCitaNegocio, horasNegocio, pasarCita, proponerHora, retirarHora
 import type { DevCuenta } from "@/lib/devolucion-cancelar";
 import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
 import { proximaPoner } from "@/lib/salud-proxima";
+import { sesionPoner } from "@/lib/salud-sesiones";
 import type { Res } from "./acciones";
 
 /* Citas desde el panel (Hoy, Clientes y el detalle): Confirmar / Otra hora / No puedo; Llegó / No llegó / Terminada;
@@ -65,6 +66,13 @@ export async function citaVolver(id: string, numero: string, cuando: string | nu
   const a = await entrar(id);
   if (!a || a.negocio.category_id !== "NEG-SALUD") return SIN_ACCESO;
   const r = await proximaPoner(a.negocio.id, String(numero ?? ""), cuando === null ? null : String(cuando), (c) => auditar(c, a, "cita.volver", { cita: numero }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+/* DO-7 · Doctores: qué sesión del paquete es, si alguna se hizo sin la app. La auditoría dice la cita, no cuántas van. */
+export async function citaSesion(id: string, numero: string, n: number): Promise<Res> {
+  const a = await entrar(id);
+  if (!a || a.negocio.category_id !== "NEG-SALUD") return SIN_ACCESO;
+  const r = await sesionPoner(a.negocio.id, String(numero ?? ""), Number(n), (c) => auditar(c, a, "cita.sesion", { cita: numero }));
   return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 /* 21 dic (Auto D-3, cambio 24c) · «Listo aprox.»: día y hora (en la zona del negocio) en que calcula entregar el carro; null la quita. Avisa al cliente cuando cambia (con tope). */

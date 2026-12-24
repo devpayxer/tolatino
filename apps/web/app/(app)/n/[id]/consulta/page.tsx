@@ -7,6 +7,8 @@ import { CambiarHora } from "../visita/CambiarHora";
 import { Consulta } from "./Consulta";
 import { valor } from "@/lib/config";
 import { edadMinima } from "@/lib/catalogo-sub";
+import { db } from "@/lib/db";
+import { sesionQueSigue, type Sesion } from "@/lib/salud-sesiones";
 import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
@@ -30,5 +32,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const con = sp.c && sa.gente.some((p) => p.id === sp.c) ? sp.c : "any";
   const seg = sp.seg && sa.segs.some((x) => x.id === sp.seg) ? sp.seg : null;
   // 9n-5 · A los cuántos días se borra la nota (Configuración · sp_notas_purga_dias).
-  return <Consulta sa={sa} svcId={s.id} con0={con} seg0={seg} why0={sp.por === "seguimiento" ? "seguimiento" : null} notaDias={await valor("sp_notas_purga_dias")} edadMin={sa.tipo === "mascota" ? 0 : await edadMinima(id, [s.id])} es={lang === "es"} yo={!!u} dia0={/^\d{4}-\d{2}-\d{2}$/.test(sp.dia ?? "") ? sp.dia! : null} />;
+  // DO-7 · Si ya va por un paquete aquí: qué sesión sería, para cada paciente.
+  const van: Record<string, Sesion> = {};
+  if (u && s.k === "pack" && s.ses) for (const p of ["yo", "hijo", "otro", "mascota"]) { const x = await sesionQueSigue(db(), u.id, id, s.id, s.ses, p); if (x.n > 1) van[p] = x; }
+  return <Consulta van={van} sa={sa} svcId={s.id} con0={con} seg0={seg} why0={sp.por === "seguimiento" ? "seguimiento" : null} notaDias={await valor("sp_notas_purga_dias")} edadMin={sa.tipo === "mascota" ? 0 : await edadMinima(id, [s.id])} es={lang === "es"} yo={!!u} dia0={/^\d{4}-\d{2}-\d{2}$/.test(sp.dia ?? "") ? sp.dia! : null} />;
 }

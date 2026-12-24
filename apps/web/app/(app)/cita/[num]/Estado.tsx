@@ -200,7 +200,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   if (sal) {
     const PA: Record<string, string> = { yo: E2("Para mí", "For me"), hijo: E2("Para mi hijo o hija", "For my child"), otro: E2("Para otra persona", "For someone else"), mascota: E2("Tu mascota", "Your pet") };
     const mas = sal.para === "mascota"; // DO-2 · en el veterinario no hay seguro
-    rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CON", "WITH"), c.con?.nombre ?? E2("El primero libre", "First available")],
+    rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], ...(sal.ses ? [[E2("SESIÓN", "SESSION"), E2(`${sal.ses.n} de ${sal.ses.de} de tu paquete`, `${sal.ses.n} of ${sal.ses.de} in your package`)] as [string, string]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CON", "WITH"), c.con?.nombre ?? E2("El primero libre", "First available")],
       ...(mas ? [] : [[E2("SEGURO", "INSURANCE"), nm(sal.seguro)] as [string, string]]), [mas ? E2("PARA", "FOR") : E2("PACIENTE", "PATIENT"), PA[sal.para] ?? ""], [E2("DÓNDE", "WHERE"), sal.tele ? E2("Por video", "By video") : c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], [E2("EN LA CONSULTA", "AT THE VISIT"), nm(sal.precio)]);
   }
   const rest = Math.max(0, c.total - c.dep), tarjeta = c.tarjeta ?? E2("tu tarjeta", "your card");

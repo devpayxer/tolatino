@@ -22,6 +22,12 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
   doctor si te tratan por algo. Solo vale con un examinador del registro nacional de la agencia federal (FMCSA): pregúntalo antes de ir. El resultado te lo da
   el consultorio; la app no lo guarda.
 
+## Paquetes de sesiones
+- En un paquete (terapia, ajustes, un programa de varias semanas) tu cita dice **qué sesión es**: «3 de 6 de tu paquete». Al pedir la siguiente te decimos cuál sería, y el precio que ves
+  es del paquete completo, no de cada sesión.
+- Cuentan las citas de ese paquete que hiciste o tienes pedidas. **Cancelar una o no llegar no la suma** en la app; si el consultorio la descuenta, te lo dice el consultorio.
+- Si hiciste alguna sin la app, el consultorio corrige el número. El paquete se paga en el consultorio, y qué pasa con las que no uses lo decide el consultorio: pregúntalo antes de pagar.
+
 ## Tu privacidad
 - **El motivo** lo ve solo el consultorio de esa cita; nunca sale en reseñas.
 - **La nota** se guarda **cifrada** y se borra 30 días después de la cita. No mandes fotos de documentos ni resultados.
@@ -67,6 +73,8 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 - Si un día está lleno, en **Hoy** ves **Lista de espera**: cuántas personas esperan ese día, nunca quiénes. Si se cancela una cita o abres más horario, les avisamos solas por orden; no tienes que hacer nada.
 - Al terminar: en **Cuándo volver** eliges de 2 semanas a 1 año (hasta 30 días después de la cita). La persona lo ve y le avisamos una vez cuando ya pueda pedirla. Es solo un recordatorio: no aparta una hora.
 - Si alguien falta mucho: en **Lo que vendes › Seguros e idiomas** enciende **Que llame si faltó 3 veces**. Viene apagado.
+- **Paquete de sesiones:** la cita dice qué sesión es. Si la persona hizo alguna sin la app, corrígela con «Es la 4 de 6»: las que siguen cuentan desde ahí. Se puede en una cita
+  confirmada, o hasta 30 días después de terminar. Para que la app las cuente, pon **cuántas sesiones** trae el paquete en Servicios.
 
 ## English
 
@@ -90,6 +98,12 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 - **DOT physical** (to drive a truck or a bus): bring your license, your list of medicines, your glasses or hearing aids, and reports from your doctor if
   you are being treated for something. It only counts with an examiner on the federal agency's (FMCSA) National Registry: ask before you go. The clinic gives
   you the result; the app does not keep it.
+
+### Session packages
+- In a package (therapy, adjustments, a program of several weeks) your visit says **which session it is**: "3 of 6 in your package". When you book the next one we tell you which it
+  would be, and the price you see is for the whole package, not for each session.
+- The visits from that package you had or have booked count. **Canceling one or not showing up does not add it** in the app; if the clinic takes it off your package, the clinic tells you.
+- If you had any without the app, the clinic fixes the number. The package is paid at the clinic, and what happens with the ones you do not use is up to the clinic: ask before you pay.
 
 ### Your privacy
 - **The reason** is seen only by the clinic of that appointment; it never appears in reviews.
@@ -137,3 +151,5 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 - If a day is full, **Today** shows **Waitlist**: how many people are waiting for that day, never who they are. If a visit is cancelled or you add hours, we notify them in order automatically; you do not have to do anything.
 - When it ends: under **When to come back** you pick from 2 weeks to 1 year (up to 30 days after the visit). The person sees it and we notify them once when they can request it. It is only a reminder: it does not hold a time.
 - If someone misses a lot: in **What you sell › Insurance and languages** turn on **Ask for a call after 3 no-shows**. It starts off.
+- **Session package:** the visit says which session it is. If the person had any without the app, fix it with "It is 4 of 6": the next ones count from there. You can do it on a
+  confirmed visit, or up to 30 days after it ends. For the app to count them, enter **how many sessions** the package has in Services.
