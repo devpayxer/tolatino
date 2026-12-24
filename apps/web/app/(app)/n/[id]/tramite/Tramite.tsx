@@ -13,6 +13,7 @@ import { licenciaDice, precioPro, soloSiGanas, usd } from "@/lib/pro-comun";
 import type { ProPublico } from "@/lib/pro-publico";
 import { horasDeTramite, pedirTramite } from "./acciones";
 import { PlazoAntes } from "../../../pago/PlazoAntes";
+import { PreguntasServicio } from "../Oficios";
 import { uuid } from "@/lib/uuid";
 import { diasTxt } from "@/lib/plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -29,11 +30,11 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const MODO = [["oficina", "En la oficina", "At the office"], ["video", "Por video", "By video"], ["telefono", "Por teléfono", "By phone"]] as const;
 const SIT = [["primera", "Primera vez", "First time"], ["caso", "Ya tengo un caso", "I already have a case"], ["carta", "Me llegó una carta", "I got a letter"], ["fecha", "Tengo fecha límite", "I have a deadline"]] as const;
 
-export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico; svcId: string; con0: string; notaDias: number; es: boolean; yo: boolean }) {
+export function Tramite({ pp, svcId, con0, pide, notaDias, es, yo }: { pp: ProPublico; svcId: string; con0: string; pide: { es: string; en: string }[]; notaDias: number; es: boolean; yo: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const s = pp.servicios.find((x) => x.id === svcId)!, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), legal = pp.h.legal, una = s.una; // PR-2a D · de una vez: se reserva, se hace y se paga en la oficina, sin total por escrito
-  const [modo, setModo] = useState<string>(s.rem ? "" : "oficina"), [sit, setSit] = useState<string | null>(null), [nota, setNota] = useState("");
+  const [modo, setModo] = useState<string>(s.rem ? "" : "oficina"), [sit, setSit] = useState<string | null>(null), [nota, setNota] = useState(""), [resp, setResp] = useState<string[]>([]);
   const [con, setCon] = useState(con0), [paso, setPaso] = useState(0), [i, setI] = useState(0), [hSel, setH] = useState<number | null>(null), [H, setHoras] = useState<HorasSalud | null>(null), [cargando, setCargando] = useState(true);
   const [sms, setSms] = useState(true), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const clave = useRef(uuid());
@@ -54,7 +55,7 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirTramite(pp.negocio.id, { svc: s.id, vistoGratis: esGratis(s), visto: { total: s.cents, gov: s.gov, gx: s.gx, una }, con, i, m: hSel, modo, sit: una ? null : sit, nota, sms, clave: clave.current })
+    const r = await pedirTramite(pp.negocio.id, { svc: s.id, vistoGratis: esGratis(s), visto: { total: s.cents, gov: s.gov, gx: s.gx, una }, con, i, m: hSel, modo, sit: una ? null : sit, nota, resp, sms, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
@@ -83,10 +84,11 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
       {legal && !una && <div><div className={K}>{E2("¿QUÉ PASA CON TU TRÁMITE? · OPCIONAL", "WHAT IS GOING ON WITH YOUR CASE? · OPTIONAL")}</div>
         <div className="mt-2 flex flex-wrap gap-2">{SIT.map(([k, a, b]) => <Chip key={k} variant={sit === k ? "selected" : "filter"} onClick={() => setSit(sit === k ? null : k)}>{es ? a : b}</Chip>)}</div>
         {sit === "fecha" && <div className="mt-2 rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{E2("Escribe la fecha límite en la nota. Si es en menos de 3 días, llama también a la oficina.", "Write the deadline in the note. If it is within 3 days, also call the office.")}</div>}</div>}
+      {pide.length > 0 && <PreguntasServicio es={es} pide={{ ask: {}, preguntas: pide }} resp={resp} setResp={setResp} seguro={null} setSeguro={() => undefined} />}
       <div>
         <div className="flex justify-between gap-2.5"><span className={K}>{E2("NOTA PARA LA OFICINA · OPCIONAL", "NOTE FOR THE OFFICE · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length}/300</span></div>
         <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={3} aria-label={E2("Nota para la oficina", "Note for the office")} placeholder={legal && !una ? E2("Ej.: es para renovar; vence en noviembre", "E.g. it is a renewal; it expires in November") : E2("Ej.: qué necesitas y para cuándo", "E.g. what you need and by when")} className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
-        <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{legal ? E2(`Solo lo ve la oficina; nunca sale en reseñas. No escribas números de caso, A-number ni documentos. Se borra ${diasTxt(notaDias, true)} después.`, `Only the office sees it; never in reviews. Do not write case numbers, A-numbers or documents. Deleted ${diasTxt(notaDias, false)} later.`)
+        <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{pide.length > 0 ? E2(`Tu nota y tus respuestas solo las ve la oficina; nunca salen en reseñas. No escribas teléfonos, números de caso ni documentos. Se borran ${diasTxt(notaDias, true)} después.`, `Only the office sees your note and answers; never in reviews. Do not write phone numbers, case numbers or documents. Deleted ${diasTxt(notaDias, false)} later.`) : legal ? E2(`Solo lo ve la oficina; nunca sale en reseñas. No escribas números de caso, A-number ni documentos. Se borra ${diasTxt(notaDias, true)} después.`, `Only the office sees it; never in reviews. Do not write case numbers, A-numbers or documents. Deleted ${diasTxt(notaDias, false)} later.`)
           : E2(`Solo lo ve el negocio; nunca sale en reseñas. No escribas claves, teléfonos ni documentos. Se borra ${diasTxt(notaDias, true)} después.`, `Only the business sees it; never in reviews. Do not write passwords, phone numbers or documents. Deleted ${diasTxt(notaDias, false)} later.`)}</div>
       </div>
     </div>

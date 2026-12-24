@@ -16,7 +16,7 @@ import { cambiaIgual, MOT_CAMBIO, MOT_CLIENTE, MOT_OFICINA, totalPro, usd, type 
      pidió copia de su expediente el cliente (copia); el motivo y si hay una fecha cerca son privados (citas-pro › guardarCierre). Ninguna dice cuánto se debe.
    - Se reabre solo: un total que venció (por 'vencio'), una consulta que nadie marcó («Sí pasó») y un «No llegó» («Sí estuve»), cada una en su plazo de Configuración.
    Todo cambio toma el candado del negocio, bloquea la cita y después el total, y mira otra vez con el candado puesto. Los trozos que leen otros: total-sql.ts. Guardián proSalidas. Prueba: pruebas/e2e/pro-salidas.cjs. */
-import { ES_UNA_SQL, esUna } from "./pro-camino";
+import { ES_UNA_SQL, esUna, llevaGob, SIN_GOB } from "./pro-camino";
 type Bi = { es: string; en: string };
 const NUM = /^C-\d{1,10}$/;
 export type Extra = { name: Bi; cents: number };
@@ -277,7 +277,8 @@ export async function mandarTotal(negocio: string, numero: string, f: TotalIn, a
     else if (!cambia) await c.query(`update operations set status_detail = 'quote', updated_at = now() where id = $1::bigint`, [o.id]);
     const conKept = usd(total + kept.reduce((n, z) => n + z.cents, 0));
     await ev(c, o.id, cambia ? "change_sent" : "total_sent", "member", actorId, cambia ? { es: `Propuso un total nuevo (versión ${v}): ${conKept}`, en: `Proposed a new total (version ${v}): ${conKept}` } : { es: `Mandó el total por escrito (versión ${v}): ${usd(total)}`, en: `Sent the written total (version ${v}): ${usd(total)}` });
-    despues = () => aCliente(o, cambia ? "pro_cambio" : "pro_total", { total: conKept });
+    const aparte = !gov && llevaGob(o.det); // el aviso no llama «total» a algo a lo que le falta la tarifa
+    despues = () => aCliente(o, cambia ? "pro_cambio" : "pro_total", { total: aparte ? { es: `${conKept} ${SIN_GOB.es}`, en: `${conKept} ${SIN_GOB.en}` } : conKept });
     return { ok: true };
   });
   if (r.ok && despues) await (despues as () => Promise<void>)();

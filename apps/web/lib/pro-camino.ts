@@ -18,5 +18,8 @@ export const ES_UNA_CIFRA_SQL = (o: string) => `coalesce(${o}.camino = 'una_vez'
 export const esUna = (det: Record<string, unknown> | null | undefined) => det?.camino === "una_vez";
 /* PR-2a G · La tarifa del gobierno, siempre a la vista. `i` es el alias de items: el servicio la lleva y la oficina no puso cuánto es (lo dijo ella: svc_attrs.gx; o su sugerido
    trae la marca «gobierno» del catálogo). Con la cantidad puesta (svc_attrs.gov) sale la cantidad. */
+/* La cita guardó que su trámite lleva tarifa del gobierno, se sepa cuánto o no. Donde se diga un total que no la incluye, va con SIN_GOB. */
+export const llevaGob = (det: { gx?: unknown; gov?: unknown } | null | undefined) => det?.gx === true || Number(det?.gov ?? 0) > 0;
+export const SIN_GOB = { es: "más la tarifa del gobierno", en: "plus the government fee" };
 export const GOV_APARTE_SQL = (i: string) => `(coalesce((${i}.svc_attrs->>'gov')::int, 0) = 0
     and (coalesce(${i}.svc_attrs->>'gx', '') = 'true' or exists (select 1 from service_templates tg where tg.id = ${i}.template_id and 'gobierno' = any(tg.marks))))`;

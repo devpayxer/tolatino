@@ -15,6 +15,7 @@ import { precioCambio, subioLoVisto, type Visto } from "./total-servicio";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
 import { ES_UNA_SQL, GOV_APARTE_SQL, UNA_VEZ_SQL } from "./pro-camino";
+import { askServicio, respuestasDe, type Respuesta } from "./catalogo-sub";
 
 /* La consulta con un profesional (Fase 4 · 4l-1 · neg-pro-flow.js APP-NEG-PRO-BOOKING: 1 Tu trámite (quién puede por ley,
    cómo quieres la consulta, tu situación, nota) → 2 Día y hora → 3 Revisa y envía). Mismo motor que Doctores (agenda de quien
@@ -25,7 +26,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, I
 export const SITUACION = ["primera", "caso", "carta", "fecha"] as const;
 export const MODOS = ["oficina", "video", "telefono"] as const;
 /* visto: lo que la persona tenía delante al enviar (el precio, lo del gobierno y si era de una vez). */
-export type CitaProIn = { visto?: (Visto & { gov?: number; gx?: boolean; una?: boolean }) | null; vistoGratis?: boolean; svc: string; con: string; i: number; m: number; modo: string; sit?: string | null; nota?: string; sms?: boolean; clave: string };
+export type CitaProIn = { visto?: (Visto & { gov?: number; gx?: boolean; una?: boolean }) | null; vistoGratis?: boolean; svc: string; con: string; i: number; m: number; modo: string; sit?: string | null; nota?: string; resp?: unknown; sms?: boolean; clave: string };
 type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true };
 const no = (es: string, en: string, extra?: { hora?: true; precio?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
@@ -36,6 +37,7 @@ async function attrs(negocio: string, svc: string, c: Pick<PoolClient, "query"> 
        from items where id = $1::bigint and business_id = $2`, [svc, negocio])).rows[0] ?? null;
 }
 
+const CASO_R = /\bA[\s-]?\d{8,9}\b|\b[A-Z]{3}\d{10}\b/i; // A-number y número de recibo de USCIS
 export async function enviarCitaPro(userId: string, negocio: string, f: CitaProIn, entorno: string): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !(f?.con === "any" || UUID.test(String(f?.con)))) return no("Revisa tu consulta y vuelve a intentarlo.", "Check your consultation and try again.");
   const modo = (MODOS as readonly string[]).includes(String(f.modo)) ? String(f.modo) : null;
@@ -44,7 +46,7 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
   // Nunca números de caso, A-number ni teléfonos en la nota (Preguntas #5).
   const nota = String(f.nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 300);
   if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(nota)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
-  if (/\bA[\s-]?\d{8,9}\b|\b[A-Z]{3}\d{10}\b/i.test(nota)) return no("No escribas números de caso, A-number ni documentos en la nota.", "Do not write case numbers, A-numbers or documents in the note.");
+  if (CASO_R.test(nota)) return no("No escribas números de caso, A-number ni documentos en la nota.", "Do not write case numbers, A-numbers or documents in the note.");
   const m = Math.floor(Number(f.m)), i = Math.floor(Number(f.i));
   if (!(m >= 0 && m < 1440 && i >= 0 && i < DIAS_S)) return no("Elige día y hora.", "Choose day and time.");
   const A0 = await attrs(negocio, String(f.svc));
@@ -76,6 +78,10 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     const dur = Math.max(15, s.dur);
     const h = huecos(x, P.cand, i, dur, 0, P.occ).filter(filtroHoy(x, i, modo !== "oficina")).find((z) => z.m === m);
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
+    // PR-2b H1 · Las preguntas salen del catálogo, aquí dentro y por posición; la pantalla solo manda respuestas. Mismos filtros que la nota.
+    const R = respuestasDe(f.resp, (await askServicio(negocio, String(f.svc), c))?.preguntas ?? []);
+    if (!R.ok) { await c.query("rollback"); return no(R.msg.es, R.msg.en); }
+    if (R.v?.some((z) => CASO_R.test(z.a))) { await c.query("rollback"); return no("No escribas números de caso, A-number ni documentos en tus respuestas.", "Do not write case numbers, A-numbers or documents in your answers."); }
     const tope = await topeSolicitudes(c, userId, x);
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     const pr = { k: s.k, cents: s.cents, gratis: s.gratis, gov: A.gov, gx: A.gx, mes: A.mes, hrs: A.hrs, unit: A.unit, cred: A.cred, u: A.u };
@@ -97,7 +103,7 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
       [numero, x.city, x.id, userId, h.who, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, JSON.stringify(det), total, x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, 1, $4, $4, 0, '[]'::jsonb)`, [op, s.id, JSON.stringify(s.name), total]);
     await ponerAcceso(c, { usuario: userId }); // E5 (BM) · op_private tiene RLS: la escribe quien pide la consulta
-    await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, $2, $3)`, [op, A.una ? null : sit, nota ? cifrar(nota) : null]);
+    await c.query(`insert into op_private (operation_id, reason, note_enc, answers_enc) values ($1::bigint, $2, $3, $4)`, [op, A.una ? null : sit, nota ? cifrar(nota) : null, R.v ? cifrar(JSON.stringify(R.v)) : null]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);
     await c.query("commit");
@@ -124,6 +130,12 @@ export async function avisarCitaPro(numero: string, cliente: string) {
   const dia = { es: o.dia, en: o.dia_en };
   await avisarNegocio(o.biz, o.una ? "biz_pro_una_cita" : "biz_pro_cita", { cliente, dia, hora: o.hora, con: o.con ? { es: ` con ${primerNombre(o.con)}`, en: ` with ${primerNombre(o.con)}` } : { es: "", en: "" }, min: o.resp, ...(await (await import("./plazo-negocio")).venceDeAviso(numero)) }, { href: `/panel/${o.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero] });
   if (o.st === "confirmed") await avisar(o.uid, "cita_ok", { negocio: o.negocio, dia, hora: o.hora }, { href: `/cita/${numero}`, ref: ["appointment", numero] });
+}
+
+/* PR-2b H1 · Las respuestas, ya descifradas, para la oficina de esa cita. Algo que no se puede leer no rompe la pantalla: no sale. */
+export function respuestasPro(t: string | null): Respuesta[] {
+  if (!t) return [];
+  try { const l = JSON.parse(t) as Respuesta[]; return Array.isArray(l) ? l.filter((x) => typeof x?.a === "string" && typeof x?.q?.es === "string").slice(0, 3) : []; } catch { return []; }
 }
 
 /* PR-1 · Lo privado de un cierre: el motivo de la lista y la fecha cercana que dijo la oficina (cifrada). Vive con la nota (op_private, con su RLS) y se borra con ella; nunca va a

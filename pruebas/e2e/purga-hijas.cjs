@@ -36,7 +36,7 @@ function sembrar(U, tag) {
   const C = 'C-' + uno(`select nextval('operations_appt_seq')`);
   const CI = uno(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, client_key, is_test, confirmed_at, answered_at)
     values ('${C}', 'appointment', 'hzl', '${H}', '${U}', 'confirmed', now() + interval '3 days', 60, 0, '{"svc": {"es": "Cambiar la llave del fregadero", "en": "Replace the kitchen faucet"}, "k": "fijo"}'::jsonb, 15000, 15000, 0, 'local', gen_random_uuid(), true, now(), now()) returning id`);
-  sql(`insert into op_private (operation_id, reason, note_enc, follow_on) values (${CI}, 'nino', gen_random_bytes(40), current_date + 90)`);
+  sql(`insert into op_private (operation_id, reason, note_enc, follow_on, answers_enc) values (${CI}, 'nino', gen_random_bytes(40), current_date + 90, gen_random_bytes(40))`);
   sql(`insert into private_event_asks (operation_id, kind, party_size, note, user_id) values (${CI}, 'change', 20, '${T.ask}', '${U}')`);
   sql(`insert into operation_events (operation_id, kind, actor, actor_id, note) values (${CI}, 'change_asked', 'user', '${U}', '${JSON.stringify({ es: `Pidió un cambio: ${T.ask}`, en: `Asked for a change: ${T.ask}` })}'::jsonb)`);
   // Un evento de otro tipo (lo escribe el negocio y se queda) y una contraoferta suya (se queda con el texto fijo).
@@ -60,7 +60,7 @@ function sembrar(U, tag) {
 }
 // Lo que se mira de una cuenta: cada texto suyo y lo demás de cada fila.
 const estado = (s) => ({
-  nota: sql(`select (note_enc is null)::text || '|' || reason || '|' || (purge_at is not null)::text || '|' || (follow_on is null)::text from op_private where operation_id = ${s.CI}`),
+  nota: sql(`select (note_enc is null and answers_enc is null)::text || '|' || reason || '|' || (purge_at is not null)::text || '|' || (follow_on is null)::text from op_private where operation_id = ${s.CI}`),
   ins: sql(`select coalesce(instructions, 'null') || '|' || qty || '|' || line_total_cents from operation_lines where operation_id = ${s.PI}`),
   ev: sql(`select note::text from operation_events where operation_id = ${s.CI} and kind = 'change_asked'`),
   ask: sql(`select note || '|' || party_size || '|' || kind from private_event_asks where operation_id = ${s.CI}`),
@@ -152,8 +152,8 @@ const intento = (q, { app = true, marca = false } = {}) => {
     // ── 2 · Pasan los 30 días: la purga ──
     console.log('2 · Pasan los 30 días: la purga');
     sql(`update users set delete_at = now() - interval '1 minute' where id = '${UA}'`);
-    // DE (0556) · Lo aceptado y por delante hace esperar a la purga (lo prueba purga-citas-hogar): aquí el reloj también pasó para lo suyo, que nadie cerró.
-    sql(`update operations set scheduled_at = scheduled_at - interval '45 days', sent_at = sent_at - interval '45 days', answered_at = answered_at - interval '45 days', confirmed_at = confirmed_at - interval '45 days' where user_id = '${UA}'`);
+    // DE (0556) · Lo aceptado y por delante hace esperar a la purga (lo prueba purga-citas-hogar): aquí el reloj también pasó para lo suyo, que nadie cerró (70 días: el cierre de «sin marcar» mira hasta 60 y, según el minuto, la cerraba antes de mirarla).
+    sql(`update operations set scheduled_at = scheduled_at - interval '70 days', sent_at = sent_at - interval '70 days', answered_at = answered_at - interval '70 days', confirmed_at = confirmed_at - interval '70 days' where user_id = '${UA}'`);
     LOTE0 = sql(`select coalesce((select value::text from platform_config where key = 'purga_lote'), '-')`);
     sql(`insert into platform_config (key, value) values ('purga_lote', '2'::jsonb) on conflict (key) do update set value = excluded.value`);
     ok(uno(`select cfg_int('purga_lote')`) === '2', 'el lote de la purga, en 2 durante la prueba');

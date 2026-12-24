@@ -272,7 +272,7 @@ async function borrarNotas() {
   await qAcceso({ sistema: "barrido-citas" },
     `with z as (
        select p.operation_id from op_private p join operations o on o.id = p.operation_id
-        where (p.note_enc is not null or p.patient_enc is not null or p.patient_age is not null or p.purge_at is null or coalesce(p.reason, 'destinatario') <> 'destinatario')
+        where (p.note_enc is not null or p.answers_enc is not null or p.patient_enc is not null or p.patient_age is not null or p.purge_at is null or coalesce(p.reason, 'destinatario') <> 'destinatario')
           and coalesce(p.reason, '') not in ('nino', 'fe', 'casa', 'otro')
           and (case when o.kind = 'trip' then ${VIAJE_CUMPLIO} -- S-38 · el destinatario de una caja, con la regla de los datos de un viaje (lib/viaje-purga.ts)
                  else (o.status in ('done', 'cancelled', 'expired', 'declined') and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${DIAS_PRIVADO})) end
@@ -283,7 +283,7 @@ async function borrarNotas() {
        update operations o set details = (o.details - 'para' - 'seguro') || case when jsonb_typeof(o.details->'seguro') = 'object' and coalesce(o.details->'seguro'->>'kind', '') <> 'none'
                 then jsonb_build_object('seguro', jsonb_build_object('acepta', coalesce((o.details->'seguro'->>'acepta')::boolean, false))) else '{}'::jsonb end
          from z where o.id = z.operation_id and o.details->>'rubro' in ('salud', 'pro') and (o.details ? 'para' or o.details ? 'seguro'))
-     update op_private p set note_enc = null, near_enc = null, close_code = null, patient_enc = null, patient_age = null, interp = false, reason = case when p.reason = 'destinatario' then p.reason end, purge_at = now()
+     update op_private p set note_enc = null, answers_enc = null, near_enc = null, close_code = null, patient_enc = null, patient_age = null, interp = false, reason = case when p.reason = 'destinatario' then p.reason end, purge_at = now()
        from z where p.operation_id = z.operation_id`);
 }
 

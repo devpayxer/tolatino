@@ -90,6 +90,25 @@ async function enLaBase() {
     ok(r.ok && o.t === 0 && o.d === 0 && o.p === 'local' && /Desde \$25 por página/.test(o.details.precio.es) && /From \$25 per page/.test(o.details.precio.en), `pedirlo no cobra nada en la app y la cita dice «Desde $25 por página» (${r.msg?.es ?? 'ok'})`);
     r = await pide(it(tC).id, { nota: 'Es sobre mi contrato', resp: ['dato del caso'] }); o = r.ok ? await op(r.numero) : null;
     ok(r.ok && o.t === 5000 && o.details.cred === true && !o.a && !JSON.stringify(o.details).includes('contrato'), 'la consulta de $50 se paga en la oficina; ni la nota ni respuestas del caso quedan en claro');
+    // PR-2b H1 · Las preguntas del sugerido llegan al pedir; lo que contesta va cifrado con la nota, y se borra con ella.
+    const h0 = hora, pideEn = pide; await conSp(async () => {
+      const I = it(tF).id, QS = [{ es: '¿Ya tienes fecha de audiencia?', en: 'Do you have a hearing date?' }, { es: '¿En qué estado está el caso?', en: 'Which state is the case in?' }], { descifrar } = cargarApp('apps/web/lib/cifrado.ts');
+      await q(`update service_templates set questions = $2::jsonb where id = $1`, [tF.id, JSON.stringify(QS)]);
+      const priv = async (num) => (await v1(`select p.answers_enc as e, p.note_enc as n, o.customer_answers as claro, o.details::text || coalesce(o.customer_note, '') as d, o.id from op_private p join operations o on o.id = p.operation_id where o.number = $1`, [num]));
+      const CS = cargarApp('apps/web/lib/catalogo-sub.ts', { 'apps/web/lib/db.ts': DB }); ok((await CS.askServicio(NEG, I)).preguntas.length === 2, 'la página de pedir recibe las dos preguntas del trámite');
+      hora = 540; const pide = (id, o = {}) => pideEn(id, { i: 5, ...o }); // otro día: aquí se piden muchas
+      let z = await pide(I, { resp: ['El 14 de marzo', 'Ohio', 'una de más'] }); ok(z.ok, 'pide con sus respuestas'); let x = await priv(z.numero); const L = CP.respuestasPro(descifrar(x.e));
+      ok(L.length === 2 && L[0].q.es === QS[0].es && L[0].a === 'El 14 de marzo' && L[1].a === 'Ohio', 'la oficina las lee, cada una con su pregunta; la de más se ignora');
+      ok(!x.claro && !x.d.includes('marzo') && !x.d.includes('Ohio') && !Buffer.from(x.e).toString('utf8').includes('Ohio'), 'en la base van cifradas y en ningún otro sitio de la cita');
+      ok((z = await pide(I)).ok && !(await priv(z.numero)).e, 'sin contestar nada, o desde la app anterior, reserva igual');
+      ok(!(z = await pide(I, { resp: ['llámame al 570 555 0143'] })).ok && /teléfonos/.test(z.msg.es) && !(z = await pide(I, { resp: ['', 'mi número es A123456789'] })).ok && /A-number/.test(z.msg.es), 'ni teléfonos ni números de caso');
+      ok(CP.respuestasPro('no es json').length === 0 && CP.respuestasPro(null).length === 0, 'algo que no se puede leer no rompe la pantalla');
+      await enciende(false); z = await pide(I, { resp: ['El 14 de marzo'] }); ok(z.ok && !(await priv(z.numero)).e, 'con la categoría apagada no se pregunta ni se guarda'); await enciende(true);
+      z = await pide(I, { sit: null, resp: ['El 14 de marzo'] }); x = await priv(z.numero); ok(!x.n && x.e, 'una cita solo con respuestas');
+      const barrido = fs.readFileSync(path.join(ENT.RAIZ, 'apps/web/lib/citas-flujo.ts'), 'utf8').match(/`(update op_private p set note_enc = null[^`]*)`/)[1].replace(/\$\{cfgSql\("(\w+)"\)\}/, "cfg_int('$1')");
+      await q(barrido); ok((await priv(z.numero)).e, 'mientras la cita sigue viva, no se borran'); await q(`update operations set status = 'done', done_at = now() - interval '400 days', updated_at = now() - interval '400 days' where number = $1`, [z.numero]); await q(barrido); ok(!(await priv(z.numero)).e, 'cumplido el plazo, se borran aunque no hubiera nota');
+      throw new Error('deshacer');
+    }).catch((e) => { if (e.message !== 'deshacer') throw e; }); hora = h0;
 
     // Subcategorías con control (0570): quien YA estaba conserva y vende lo suyo; lo nuevo no sale, y nadie agrega de ahí un sugerido.
     { const K = (await q(`select subcategory_id as s, control as c, license_need as l, reason as r from subcategory_controls where subcategory_id like 'NEG-PRO-%' order by 1`)).rows;

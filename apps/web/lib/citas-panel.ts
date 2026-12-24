@@ -1,5 +1,6 @@
 import "server-only";
-import { ES_UNA_SQL } from "./pro-camino";
+import { ES_UNA_SQL, llevaGob } from "./pro-camino";
+import { respuestasPro } from "./citas-pro";
 import { LIMITE_SQL } from "./citas-salidas";
 import type { Limite } from "./plazo-txt";
 import { PUEDE_MARCAR } from "./salud-proxima";
@@ -104,7 +105,7 @@ export type CitaPanel = FilaCita & {
     /* La cita nació de una urgencia (se paga al negocio al terminar: sin estimado ni «algo más» en Auto). */
     emer: boolean } | null;
   // Doctores (4j · §3): lo ve solo el consultorio de esta cita, con acceso a «Hoy y pedidos». La nota se descifra aquí y se borra a los sp_notas_purga_dias (Configuración).
-  prof: { modo: string; sit: string | null; nota: string | null; precio: Bi; paso: string | null; honorario: number; gov: number; gx: boolean; hrs: string | null; det: { cred?: boolean; k?: string; honorario?: number }; totalDias: number; escribir: boolean } & import("./total-escrito").VistaPro | null; // Profesionales (4l): situación (clave), nota cifrada, cómo
+  prof: { modo: string; sit: string | null; nota: string | null; /* PR-2b · lo que contestó a las preguntas del trámite (cifrado; la vista del equipo no lo abre) */ resp: Array<import("./catalogo-sub").Respuesta>; precio: Bi; paso: string | null; honorario: number; gov: number; gx: boolean; hrs: string | null; det: { cred?: boolean; k?: string; honorario?: number }; totalDias: number; escribir: boolean } & import("./total-escrito").VistaPro | null; // Profesionales (4l): situación (clave), nota cifrada, cómo
   sal: { seguro: Bi | null; acepta: boolean; ninguno: boolean; last4: string | null; para: string | null; motivo: string | null; nota: string | null; interp: boolean; tele: boolean; precio: Bi; segH: number; volver: ProximaPanel } | null;
 };
 export async function citaPanel(negocio: string, numero: string, actorId: string): Promise<CitaPanel | null> {
@@ -165,14 +166,14 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
     est, rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadMedidaDe(r.det),
     prof: d.rubro === "pro" ? await (async () => {
       const z = r.det as { modo?: string; precio?: Bi; honorario?: number; gov?: number; gx?: boolean; hrs?: string | null; k?: string; cred?: boolean };
-      const p = (await qAcceso<{ reason: string | null; note_enc: Buffer | null }>({ negocio }, `select p.reason, p.note_enc from op_private p where p.operation_id = $1::bigint`, [r.id])).rows[0];
+      const p = (await qAcceso<{ reason: string | null; note_enc: Buffer | null; answers_enc: Buffer | null }>({ negocio }, `select p.reason, p.note_enc, p.answers_enc from op_private p where p.operation_id = $1::bigint`, [r.id])).rows[0];
       // El paso sale de la cita, no de la fila privada: esa puede no existir o no verse, y el panel volvía a ofrecer «Pasó la consulta» con el trámite contratado.
       const paso = (await db().query<{ paso: string | null }>(`select status_detail as paso from operations where id = $1::bigint`, [r.id])).rows[0]?.paso ?? null;
       const { vistaPro } = await import("./total-escrito"), { puedeEscribir } = await import("./mensajes");
       // 9n-23 · En la vista del equipo (solo lectura) la situación y la nota privadas no salen (el Super Admin nunca las muestra).
       const priv = !soloLectura();
-      return { modo: z.modo ?? "oficina", sit: priv ? p?.reason ?? null : null, nota: priv ? descifrar(p?.note_enc) : null, precio: z.precio ?? { es: "", en: "" }, paso,
-        honorario: z.k === "fijo" || z.k === "hora" ? /* «se cotiza» trae un precio DE PARTIDA («Desde $25 por página»): el total lo escribe la oficina */ Number(z.honorario ?? 0) : 0, gov: Number(z.gov ?? 0), gx: z.gx === true || Number(z.gov ?? 0) > 0, hrs: z.hrs ?? null, ...(await vistaPro({ negocio }, r.id)), det: { cred: z.cred, k: z.k, honorario: z.honorario }, escribir: await puedeEscribir({ negocio }, negocio, numero),
+      return { modo: z.modo ?? "oficina", sit: priv ? p?.reason ?? null : null, nota: priv ? descifrar(p?.note_enc) : null, resp: priv ? respuestasPro(descifrar(p?.answers_enc)) : [], precio: z.precio ?? { es: "", en: "" }, paso,
+        honorario: z.k === "fijo" || z.k === "hora" ? /* «se cotiza» trae un precio DE PARTIDA («Desde $25 por página»): el total lo escribe la oficina */ Number(z.honorario ?? 0) : 0, gov: Number(z.gov ?? 0), gx: llevaGob(z), hrs: z.hrs ?? null, ...(await vistaPro({ negocio }, r.id)), det: { cred: z.cred, k: z.k, honorario: z.honorario }, escribir: await puedeEscribir({ negocio }, negocio, numero),
         totalDias: await valor("sp_total_escrito_dias") }; // 9n-5 · cuánto vale el total que se manda (Configuración)
     })() : null,
     sal: d.rubro === "salud" && !soloLectura() ? await (async () => {

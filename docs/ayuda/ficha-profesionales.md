@@ -22,7 +22,8 @@ _Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. V
 | Cambia la tarifa del gobierno | El total de la página cambia; un total que ya te mandaron por escrito no. |
 | Alguien te promete un resultado | Desconfía: nadie puede prometer una visa, una green card, un reembolso ni ganar un caso. |
 | Pedir la consulta | «Elegir hora» → 3 pasos: **Tu trámite** (cómo la quieres: oficina, video o teléfono; tu situación; una nota), **día y hora**, **revisa y envía**. Hoy pagas $0. |
-| Tu situación y la nota | Solo las ve la oficina; la nota va cifrada. Las dos se borran 30 días después de terminar (si la consulta nunca se cierra, 60 días después de su fecha). No escribas números de caso, A-number ni documentos (no se acepta). |
+| Las preguntas de tu trámite | Algunos traen hasta 3 preguntas («¿Ya tienes fecha de audiencia?»). Contestar es opcional y ayuda a la oficina a prepararse. |
+| Tu situación, la nota y tus respuestas | Solo las ve la oficina; la nota y las respuestas van cifradas. Todo se borra 30 días después de terminar (si la consulta nunca se cierra, 60 días después de su fecha). No escribas números de caso, A-number ni documentos (no se acepta). |
 | Los avisos a la oficina | Dicen quién pide y cuándo, nunca el trámite. |
 | Pasó la consulta | La oficina te manda **el total por escrito**: honorario, lo del gobierno (aparte, a la agencia), el crédito de la consulta y extras opcionales. Vale 30 días. |
 | Cita de una vez | Una apostilla o un oficiante con **precio fijo** no llevan total por escrito: reservas al precio que ves, ese día se hace y lo pagas en la oficina (lo del gobierno, a la agencia). Si el precio cambió mientras mirabas, no se reserva y ves el nuevo. |
@@ -71,7 +72,8 @@ próximos 14 días, o no recibes citas en línea, no sale.
 - **The government fee changes:** the page total changes; a total already sent to you in writing does not.
 - **Someone promises you a result:** be careful: nobody can promise a visa, a green card, a refund or winning a case.
 - **Booking the consultation:** «Pick a time» → 3 steps: **Your case** (office, video or phone; your situation; a note), **day and time**,
-  **review and send**. You pay $0 today. Your situation and the note are seen only by the office (the note is encrypted) and both are
+  **review and send**. You pay $0 today. Some cases bring up to 3 optional questions ("Do you have a
+  hearing date?") that help the office get ready. Your situation, the note and your answers are seen only by the office (the note and answers are encrypted) and are
   deleted 30 days after it ends, or 60 days after its date if it is never closed; do not write case numbers, A-numbers or documents (they are
   rejected). Notices to the office say who and when, never the case.
 - **After the consultation** the office sends **the total in writing** (fee, government fee paid separately to the agency, the consultation
