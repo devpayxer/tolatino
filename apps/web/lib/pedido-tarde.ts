@@ -202,9 +202,10 @@ async function alcoholAlEstante(c: PoolClient, op: string, app: boolean): Promis
                   where l.id = x.id and l.operation_id = $1::bigint and l.returned_at is null and l.status = 'ok' and coalesce(x.alcohol_class, i.alcohol_class) is not null`, [op]);
   await (await import("./pedidos")).devolver(c, op, true);
   if (!app) return { monto: 0, ids: [] };
-  const saldo = (await c.query<{ n: number }>(`select coalesce(sum(p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)), 0)::int as n
-      from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded')`, [op])).rows[0]!.n;
-  const monto = Math.min(await (await import("./alcohol-entrega")).alcoholDevuelto(op, c), saldo);
+  const z = (await c.query<{ saldo: number; ya: number }>(`select coalesce(sum(x.amount_cents - x.ya), 0)::int as saldo, coalesce(sum(x.ya), 0)::int as ya from (select p.amount_cents, p.refunded_cents + coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0) as ya
+      from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded')) x`, [op])).rows[0]!;
+  // Lo que el negocio ya le devolvió (por la cerveza o por otra cosa) cuenta: el alcohol no se devuelve dos veces.
+  const monto = Math.min(await (await import("./alcohol-entrega")).alcoholDevuelto(op, c) - z.ya, z.saldo);
   if (monto <= 0) return { monto: 0, ids: [] };
   const a = await (await import("./cobros")).anotarDevolucionOperacion(c, { opId: op, centavos: monto, kinds: ["full", "extra"], por: "policy", actorId: null, motivo: "Alcohol que nadie recogió: vuelve a la tienda", idem: `alc-vuelta-${op}` });
   if (!a.ok) throw new NoSale(a.msg);
@@ -242,9 +243,11 @@ const CUANDO_CLIENTE = `coalesce(d.new_at, ${PROMETIDA_SQL}) + ${AVISO_CLIENTE_S
 const LLAVE_CLIENTE = `'ord_tarde:' || o.id || case when d.new_at is null then '' else ':' || d.times end`;
 const marca = (k: string) => db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [k]);
 /* El recordatorio dice hasta cuándo se lo guardan y qué pasa con el dinero: es lo que vale. */
-type FilaG = { id: string; num: string; uid: string; negocio: string; hoy: string; hasta: string; app: boolean; alcohol: boolean };
-const COLS_G = `o.id::text, o.number as num, o.user_id::text as uid, b.name as negocio, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, o.pay_mode = 'app' as app, o.alcohol, ${pared(`greatest(${HASTA_SQL}, now() + interval '15 minutes')`)} as hasta`;
-const guarda = (x: FilaG): Bi => { const h = cuando(x.hasta, x.hoy), id: Bi = x.alcohol ? { es: " Lleva tu identificación.", en: " Bring your ID." } : { es: "", en: "" };
+type FilaG = { id: string; num: string; uid: string; negocio: string; hoy: string; hasta: string; app: boolean; alcohol: boolean; apura: boolean };
+const COLS_G = `o.id::text, o.number as num, o.user_id::text as uid, b.name as negocio, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, o.pay_mode = 'app' as app, o.alcohol, ${pared(HASTA_SQL)} as hasta,
+  not negocio_abierto(o.business_id, ((${HASTA_SQL} - interval '5 minutes') at time zone c.timezone)::timestamp) and exists (select 1 from business_hours h where h.business_id = o.business_id and h.module = '' and h.open) as apura`;
+const guarda = (x: FilaG): Bi => { const h = cuando(x.hasta, x.hoy), ya: Bi = x.apura ? { es: " A esa hora el local ya está cerrado: pasa cuanto antes o escríbeles.", en: " The business is already closed by then: go as soon as you can or message them." } : { es: "", en: "" },
+    id: Bi = { es: `${ya.es}${x.alcohol ? " Lleva tu identificación." : ""}`, en: `${ya.en}${x.alcohol ? " Bring your ID." : ""}` };
   return x.app ? { es: `Te lo guardan hasta ${h.es}.${id.es} Después queda como no recogido y no se devuelve, porque ya se preparó${x.alcohol ? "; solo vuelve lo del alcohol" : ""}.`, en: `They will hold it until ${h.en}.${id.en} After that it is marked as not picked up and is not refunded, because it was already prepared${x.alcohol ? "; only the alcohol is refunded" : ""}.` }
     : { es: `Te lo guardan hasta ${h.es}.${id.es}`, en: `They will hold it until ${h.en}.${id.en}` }; };
 /* k: cuál de los recordatorios; cada uno sale una vez. */

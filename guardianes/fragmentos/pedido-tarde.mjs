@@ -27,6 +27,8 @@ export function pedidoTarde({ existsSync, falla, sinComent }) {
   if ((c.match(/\$\{q\.k === "cliente" \? CLIENTE_CANCELA_SQL : q\.k === "sistema" \? SE_CANCELA_SOLO_SQL : "false"\} as tarde/g) ?? []).length !== 2 || !/porQueNo\(\{ \.\.\.o,[^}]*tarde: z\.tarde \}, q\)/.test(c)) no(C, "cada quien con su reloj, y se mira otra vez con los cobros y el pedido tomados");
   if (!/return o\.tarde \? null : \{/.test(c)) no(C, "sin pasar su hora no se cancela por aquí");
 
+  if (!/\n    if \(o\.disputa\) return \{[^\n]*reclamo en tu banco/.test(c)) no(C, "con una disputa el cliente no lo cancela: lo resuelve la disputa");
+
   // (b) · Quién.
   if (!/\(\$6::uuid is null or o\.user_id = \$6::uuid\)/.test(c) || !/q\.k === "cliente" \? q\.id : null, esTarde\(q\)\]/.test(c)) no(C, "el cliente cancela solo un pedido suyo");
   const ver = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.name === "node_modules" || e.name.startsWith(".") ? [] : e.isDirectory() ? ver(`${d}/${e.name}`) : /\.(ts|tsx)$/.test(e.name) ? [`${d}/${e.name}`] : []));
@@ -50,9 +52,10 @@ export function pedidoTarde({ existsSync, falla, sinComent }) {
   const n = de(t, "cerrarNoRecogido"), pn = de(sinComent(AP), "pedidoNoRecogido");
   if (/anotarDevolucion|devolver|liberar|insert into refunds|update payments/i.test(n) || !/const alc = o\.alcohol \? await alcoholAlEstante\(c, o0\.id, o\.app\) : \{ monto: 0, ids: \[\] \};/.test(n)) no(T, "de lo que nadie recogió solo vuelve el alcohol");
   const al = de(t, "alcoholAlEstante");
-  if (!/Math\.min\(await \(await import\("\.\/alcohol-entrega"\)\)\.alcoholDevuelto\(op, c\), saldo\)/.test(al) || !/centavos: monto,[^}]*idem: `alc-vuelta-\$\{op\}`/.test(al) || !/if \(!a\.ok\) throw/.test(al) || !/devolver\(c, op, true\)/.test(al)) no(T, "el alcohol se devuelve por su parte, una vez (la llave de su vuelta), y si no se puede anotar no se cierra nada");
+  if (!/Math\.min\(await \(await import\("\.\/alcohol-entrega"\)\)\.alcoholDevuelto\(op, c\) - z\.ya, z\.saldo\)/.test(al) || !/centavos: monto,[^}]*idem: `alc-vuelta-\$\{op\}`/.test(al) || !/if \(!a\.ok\) throw/.test(al) || !/devolver\(c, op, true\)/.test(al)) no(T, "el alcohol se devuelve por su parte, una vez (la llave de su vuelta), y si no se puede anotar no se cierra nada");
   const gm = de(t, "guardarMas");
   if (!/for update of o/.test(gm) || !/if \(!o\.vivo\) return/.test(gm) || !/if \(o\.alcohol\) return/.test(gm) || !/if \(o\.veces >= GUARDA_VECES\) return/.test(gm) || !/\$\{ES_ENCARGO\} and not o\.alcohol then 2 else 1/.test(val("DIAS_GUARDA"))) no(T, "más tiempo: con el pedido tomado, tres veces como mucho, y el alcohol no pasa la noche");
+  if (!/case when p_alcohol then least\(h\.t, \(\(date_trunc\('day', h\.l - interval '5 hours'\) \+ interval '29 hours'\)/.test(readFileSync(M, "utf8"))) no(M, "el alcohol tiene tope de madrugada aunque el local no cierre");
   if (!/from payments where operation_id = \$1::bigint order by payments\.id for update[\s\S]*from operations o where o\.id = \$1::bigint for update of o/.test(n)) no(T, "los cobros tomados por id y después el pedido");
   if (!/now\(\) >= \$\{SE_CIERRA_SQL\}, false\) as toca/.test(n) || !/is not null and \$\{RECORDADO_SQL\} is not null then greatest\(\$\{HASTA_SQL\}, \$\{RECORDADO_SQL\} \+ interval '45 minutes'\) end/.test(val("SE_CIERRA_SQL"))) no(T, "no se cierra antes de la hora que se le dijo al cliente, ni sin habérselo recordado");
   if (!/where operation_delays\.hold_until is null/.test(de(t, "barrerPedidosTarde"))) no(T, "la hora que se le dijo no se cambia sola");

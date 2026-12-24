@@ -46,6 +46,15 @@ create or replace function cierre_del_local(p_negocio text, p_desde timestamptz,
   a as (select x, lead(x) over (order by x) as sig, z.d0 + z.h as fin, z.tz from z cross join lateral generate_series(z.d0, z.d0 + z.h, interval '5 minutes') x where negocio_abierto(p_negocio, x))
   select ((x + interval '5 minutes') at time zone tz) from a where sig - x > interval '6 hours' or (sig is null and x < fin - interval '6 hours') order by x offset greatest(1, p_n) - 1 limit 1
 $$;
+-- Hasta cuándo se guarda uno listo desde p_desde: el cierre de ese día (p_dias 1) o el del siguiente que abre (2). Listo cuando acaban de cerrar, ese día ya cuenta como cerrado: queda una
+-- hora. Sin cierre que contar, p_horas por día. Con alcohol nunca pasa de las 5 de la mañana siguiente, aunque el local no cierre, haya cerrado hoy o no tenga horario.
+create or replace function guarda_sin_recoger(p_negocio text, p_desde timestamptz, p_dias int, p_horas int, p_alcohol boolean) returns timestamptz language sql stable set search_path = public, pg_temp as $$
+  with z as (select c.timezone as tz, (p_desde at time zone c.timezone)::timestamp as l from businesses b join cities c on c.id = b.city_id where b.id = p_negocio),
+  y as (select z.tz, z.l, p_dias - case when not exists (select 1 from generate_series(0, 360, 10) g(m) where negocio_abierto(p_negocio, z.l + make_interval(mins => g.m)))
+                                      and exists (select 1 from generate_series(10, 360, 10) g(m) where negocio_abierto(p_negocio, z.l - make_interval(mins => g.m))) then 1 else 0 end as n from z),
+  h as (select y.tz, y.l, case when y.n < 1 then p_desde + interval '1 hour' else coalesce(cierre_del_local(p_negocio, p_desde, y.n), p_desde + make_interval(hours => p_horas * p_dias)) end as t from y)
+  select case when p_alcohol then least(h.t, ((date_trunc('day', h.l - interval '5 hours') + interval '29 hours') at time zone h.tz)) else h.t end from h
+$$;
 
 insert into config_keys (key, min, max, def, unit, section, label, help, sort) values
   ('pedido_tarde_cancela_min', 15, 180, 30, '{"es":"minutos","en":"minutes"}', 'avisos', '{"es":"Pedido tarde · el cliente lo puede cancelar pasados","en":"Late order · client can cancel after"}',

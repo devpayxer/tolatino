@@ -75,7 +75,7 @@ export const RECORDADO_SQL = `(select tn.at from notif_once tn where tn.key = 'o
 /* Hasta cuándo se guarda: el cierre del local; un encargo, el del siguiente día que abre. Con alcohol, nunca pasa la noche. Sin horario puesto, el plazo de Configuración. Se anota
    al recordárselo (lo que se le dice es lo que vale) y el negocio puede dar más. */
 const DIAS_GUARDA = `case when ${ES_ENCARGO} and not o.alcohol then 2 else 1 end`;
-export const GUARDA_NUEVA_SQL = `coalesce(cierre_del_local(o.business_id, ${ESPERA_DESDE_SQL}, ${DIAS_GUARDA}), ${ESPERA_DESDE_SQL} + make_interval(hours => ${cfgSql("sinrecoger_cierra_h")} * ${DIAS_GUARDA}))`;
+export const GUARDA_NUEVA_SQL = `greatest(guarda_sin_recoger(o.business_id, ${ESPERA_DESDE_SQL}, ${DIAS_GUARDA}, ${cfgSql("sinrecoger_cierra_h")}, coalesce(o.alcohol, false)), now() + interval '45 minutes')`;
 export const GUARDA_MAS_SQL = `(select coalesce(cierre_del_local(o.business_id, greatest(td.hold_until, now())), greatest(td.hold_until, now()) + make_interval(hours => ${cfgSql("sinrecoger_cierra_h")})) from operation_delays td where td.operation_id = o.id)`;
 export const GUARDA_VECES = 3;
 export const HASTA_SQL = `(select td.hold_until from operation_delays td where td.operation_id = o.id)`;
