@@ -27,6 +27,8 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
 
   console.log('Lo que no se toca');
   for (const [o, m] of [[{ razon: 'tarde', perdio: true }, 'tarde y sí perdió: el depósito se queda'], [{ hace: 2 }, 'cancelada hace 2 minutos: su propia cancelación la está moviendo'], [{ por: 'system', razon: 'no_atendio' }, 'la de «no atendieron» sigue su propio camino']]) { const x = nueva(o); await barre(x); ok(devs(x) === 'ninguna' && sim(x) === '0', m); }
+  const dp = nueva({}); sql(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, status, simulated) select 'dp_sp_${dp.op}', id, operation_id, business_id, 'hzl', 1000, 'needs_response', true from payments where operation_id = ${dp.op}`);
+  await barre(dp); ok(devs(dp) === 'ninguna' && sim(dp) === '0', 'con una disputa abierta en el banco: no se devuelve por otro lado');
   const z = nueva({}); sql(`insert into notifications (user_id, city_id, tpl, title, body, ref_kind, ref_id) values ('${U}', 'hzl', 'biz_cita_cx', 'x', 'x', 'appointment', '${z.num}')`); await barre(z); ok(devs(z) === `cx-${z.num} 1000 done` && !dichos.some((d) => d[0] === z.num), 'si al negocio ya se le había dicho, se devuelve sin repetir el aviso');
   console.log(`\n${n} comprobaciones: sin perder, el depósito vuelve`); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

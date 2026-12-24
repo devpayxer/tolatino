@@ -5,11 +5,12 @@ const R = ENT.RAIZ, G = 'citaSinPerderSeDevuelve', S = 'apps/web/lib/citas-salid
 let bien = 0, total = 0;
 const casos = [
   [S, " and o.details->>'perdio' = 'false')", ")", 'no perdía nada'],
-  [S, "(o.cancel_reason in ('no_llego', 'negocio') or ${SIN_PERDER})", "o.cancel_reason in ('no_llego', 'negocio')", 'no elige la cancelada'],
+  [S, "di.status <> 'won'", "di.status = 'lost'", 'con una disputa'],
+  [S, "(o.cancel_reason in ('no_llego', 'negocio') or (${SIN_PERDER} and not", "(o.cancel_reason in ('no_llego', 'negocio') or (false and not", 'no elige la cancelada'],
   [S, "r.status = 'pending' or split_part", "split_part", 'no se pide otra vez'],
   [S, 'idem: `cx-${x.number}`', 'idem: `rep-${x.number}`', 'la misma llave'],
   [S, 'await repararCanceladas(a, numero);', '', 'no repara las canceladas'],
-  [CO, 'No devuelvas nada a mano; revisa que cuadre.', 'Devuélveselo.', 'devolver a mano'],
+  [CO, 'No devuelvas nada a mano mientras tanto', 'Devuélveselo.', 'devolver a mano'],
 ];
 for (const [f, a, b, dice] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'); total++;
