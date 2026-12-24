@@ -26,6 +26,9 @@ export function tiendaSeVeComoEs({ existsSync, falla, sinComent }) {
   camino(AP, ap, "export async function apartar(", "\nexport ");
   camino(AE, ae, "export async function encargar(", "\nexport ");
 
+  // 24 dic · Y otra talla de algo agotado (estaAgotado), con la misma regla y el artículo tomado.
+  if (!/const estaAgotado = [^\n]*\n[^\n]*\$\{AGOTADO_SQL\("items", RELOJ\("items"\)\)\} as ago from items [^\n]*for update/.test(ap)) no(AP, "estaAgotado: otra talla de lo marcado «Agotado» ni se ofrece ni se acepta (AGOTADO_SQL, con el artículo tomado)");
+
   // (b) · La vitrina: lo que se ve y no se aparta.
   if (!v.includes('and ${PRODUCTO_MERCADO_VIVO("i")} and i.price_cents > 0') || !v.includes(`and not coalesce(\${ARTICULO_TIENDA_VIVO("i")} and ($2::boolean or i.shop_kind is distinct from 'plan'), false)`))
     no(V, "la vitrina es lo que se ve (PRODUCTO_MERCADO_VIVO) menos lo que se aparta (ARTICULO_TIENDA_VIVO; lo en plan, solo con el plan encendido)");

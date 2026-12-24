@@ -10,8 +10,6 @@ const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
 const db = cargar('apps/web/lib/db.ts').db(), q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
 process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP');
 const { panelAcciones } = require('../lib/panel-acciones.cjs');
-// devolverTx refresca su pantalla al terminar (revalidatePath): fuera de una petición de Next eso no existe; es lo único que se le quita.
-require(require.resolve('next/cache', { paths: [require('path').join(ENT.RAIZ, 'apps/web')] })).revalidatePath = () => {};
 let fallas = 0, checks = 0;
 const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${d === undefined ? '' : ' → ' + JSON.stringify(d)}`); } };
 
@@ -43,7 +41,10 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     const pedir = async (item, x) => { await P.sesion(C); const r = await mandarApartado({ negocio: T, lineas: [{ item, qty: 1, v: null }], ...(await cuando()), clave: crypto.randomUUID(), ...x }); if (!r.ok) throw new Error('no se pudo apartar: ' + JSON.stringify(r)); return r.numero; };
     const cuota = async (num) => (await q1(`select min(z.seq)::int as s from layaway_payments z join layaway_plans y on y.id = z.plan_id join operations o on o.id = y.operation_id where o.number = $1 and z.seq >= 1 and z.status in ('due', 'late')`, [num]))?.s; // S-65 · la que se ve en la pantalla
     const panel = async (num, a) => { await P.sesion(duena); const r = await apartadoAccionPanel(T, num, a); if (!r.ok) throw new Error(`panel ${a.que}: ` + JSON.stringify(r)); return r; };
-    const devolver = async (num, monto, clave = crypto.randomUUID(), quien = equipo, visto) => { await P.sesion(quien); return devolverTx(num, monto, 'La tienda no lo entregó.', clave, visto ?? (await q1(`select coalesce(sum(p.refunded_cents), 0)::int as n from payments p join operations o on o.id = p.operation_id where o.number = $1`, [num])).n); }; // S-65 · lo ya devuelto que se ve en la pantalla
+    // Transacciones manda lo ya devuelto que enseña (S-65). Al rehusar, la acción refresca la página: fuera de Next eso no existe.
+    const NC = require(require.resolve('next/cache', { paths: [`${process.cwd()}/apps/web`] })); NC.revalidatePath = () => undefined;
+    const seVe = async (num) => (await q1(`select coalesce(sum(p.refunded_cents), 0)::int as n from payments p join operations o on o.id = p.operation_id where o.number = $1`, [num])).n;
+    const devolver = async (num, monto, clave = crypto.randomUUID(), quien = equipo, visto) => { const v = visto === undefined ? await seVe(num) : visto; await P.sesion(quien); return devolverTx(num, monto, 'La tienda no lo entregó.', clave, v); };
     const pago = (num) => q1(`select p.status as st, p.amount_cents as amt, p.refunded_cents as ref, (select count(*)::int from refunds r where r.payment_id = p.id and r.status = 'done') as devs, (select coalesce(sum(r.amount_cents), 0)::int from refunds r where r.payment_id = p.id and r.status = 'done') as salio
       from payments p join operations o on o.id = p.operation_id where o.number = $1 and p.kind = 'full' order by p.id desc limit 1`, [num]);
     const auditadas = async (num) => (await q1(`select count(*)::int as n from audit_entries a join operations o on o.id::text = a.target_id where o.number = $1 and a.action = 'transacciones.devolver' and a.after ? 'apartado'`, [num])).n;
@@ -58,6 +59,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     const b = await recogido(); r = await devolver(b, '5.00'); let p = await pago(b);
     ok(r.ok && p.st === 'partially_refunded' && p.salio === 500 && p.ref === 500 && (await auditadas(b)) === 1, `pagado y recogido: «${r.mensaje}», en el libro y en la auditoría`, [r, p]);
     ok((await q1(`select count(*)::int as n from notifications where ref_id = $1 and user_id = $2::uuid and href = $3`, [b, C, `/apartado/${b}`])).n > 0, 'el cliente lo sabe, con su enlace al apartado');
+    { const m = [await devolver(b, '5', undefined, equipo, null), await devolver(b, '4', undefined, equipo, 0)]; ok(m.every((y) => !y.ok && /Actualiza la pantalla antes de devolver|Ya hay una devolución de \$5/.test(y.mensaje)) && (await pago(b)).salio === 500, 'sin lo ya devuelto que se veía, o con el de antes: no sale nada', m); }
     r = await devolver(b, '15.01'); ok(!r.ok && /hasta \$15/.test(r.mensaje) && (await pago(b)).salio === 500, `de más: «${r.mensaje}»`, r);
     r = await devolver(b, '15'); p = await pago(b); ok(r.ok && p.st === 'refunded' && p.salio === 2000, 'el resto: devuelto entero', [r, p]);
     r = await devolver(b, '1'); ok(!r.ok && (await pago(b)).salio === 2000, 'y ya no hay nada más que devolver', r);
@@ -84,12 +86,12 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     r = await devolver(f, '1'); ok(!r.ok && (await pago(f)).salio === p.amt, 'y nada más', r);
 
     console.log('5 · Plan de pagos y sin cobro');
-    const g = await pedir(VAJILLA, { plan: { pm: PM, acepto: true } }); await panel(g, { que: 'tengo' });
+    const g = await pedir(VAJILLA, { plan: { pm: PM, acepto: true, visto: { abono: 1800, cuota: 3600, regla: { pct: 20, n: 2, cada: 14, cargo: 10 } } }, visto: 9000 }); await panel(g, { que: 'tengo' });
     const dep = () => q1(`select sum(p.amount_cents)::int as amt, sum(p.refunded_cents)::int as ref, count(*)::int as n from payments p join operations o on o.id = p.operation_id where o.number = $1 and p.status = 'captured'`, [g]);
     r = await devolver(g, '5'); let dp = await dep(); ok(!r.ok && /plan de pagos/.test(r.mensaje) && dp.amt === 1800 && dp.ref === 0, `con su abono cobrado: «${r.mensaje}»`, [r, dp]);
     await panel(g, { que: 'pagoTienda', cuota: await cuota(g) }); r = await devolver(g, '5'); ok(!r.ok && /plan de pagos/.test(r.mensaje) && (await dep()).ref === 0, 'con una cuota más, igual', r);
     await P.sesion(C); ok((await apartadoAccion(a, 'cancelar')).ok && (await pago(a)).st === 'released', 'el retenido del principio, al cancelarlo, se suelta entero');
-    const h = await pedir(CAMISA, {}); r = await devolver(h, '5'); ok(!r.ok && /no se pagó con tarjeta/.test(r.mensaje), 'uno que se paga en la caja no tiene nada que devolver', r);
+    const h = await pedir(CAMISA, { visto: 2000 }); r = await devolver(h, '5'); ok(!r.ok && /no se pagó con tarjeta/.test(r.mensaje), 'uno que se paga en la caja no tiene nada que devolver', r);
 
     await P.sesion(C); await apartadoAccion(h, 'cancelar'); // solo caben 3 abiertos por tienda
     console.log('6 · Con una disputa del banco');
