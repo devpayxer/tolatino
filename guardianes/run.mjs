@@ -11000,7 +11000,7 @@ const guardianes = {
       if (cad.some((re) => !re.test(fp))) falla(G, PT, 0, `fechasPeriodo: el ancla es el inicio del primer mes de la cadena (mensual; vivo o vencido al terminar, no cancelado ni terminado antes; termina el día en que empieza el siguiente): ${cad.find((re) => !re.test(fp))}`);
     }
     // 24 nov · PT tiene 4: consultarPuestos, comprarPatrocinio, la renovación sola y consultarRenovacion (las fechas de «Renovar otro mes»).
-    for (const [f, s, n] of [[PT, t, 4], [PE, te, 2]]) {
+    for (const [f, s, n] of [[PT, t, 5], [PE, te, 3]]) { // 23 dic · una más en cada uno: la renovación sola que empieza hoy
       const ll = [...s.matchAll(/\bfechasPeriodo\(([^\n]*)/g)].filter((m) => !/^c: PoolClient/.test(m[1]));
       const bien = ll.filter((m) => /, \{ tabla: "(?:event_)?sponsorships", negocio(?::|,)/.test(m[1])).length;
       if (ll.length !== n || bien !== n) falla(G, f, 0, `cada fechasPeriodo pasa su cadena (negocio y categoría, o evento) para encontrar el ancla del mes (${bien} de ${ll.length}; se esperan ${n})`);
