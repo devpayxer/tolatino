@@ -272,6 +272,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // C-6 · Las fotos de una carta ya leída o que nadie mandó a leer salen del almacén, la lectura colgada caduca y el borrador sin aplicar se borra a los 30 días.
         ["cartaPurga", async () => (await import("./carta-foto")).barrerCartas()],
         ["ofertas", async () => (await import("./repartidor-ofertas")).vencerOfertas()], ["fotosEntrega", async () => (await import("./repartidor-barrido")).purgarFotosEntrega()],
+        // 0829 · Un cobro en efectivo que subió tarde y nadie ha decidido: se le recuerda al negocio (2 h), pasa a la cola del equipo (24 h) y a la alerta (72 h). Nunca se decide solo.
+        ["cobroTardio", async () => (await import("./cobro-tardio")).barrerCobrosTarde()],
         ["colasTomado", async () => (await import("./repartidor-barrido")).soltarTomados()],
         // 9w-4 · El despacho por tramos: lo programado empieza a buscar, las ofertas vencen en la base, «nadie lo tomó» suelta el dinero y avisa, y cada
         // tramo buscando recibe su siguiente ronda.

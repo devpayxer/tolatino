@@ -5,7 +5,7 @@ import type { PoolClient } from "pg";
 import { cobrarOperacion } from "./cobros";
 import { cfgSql, valor } from "./config";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { encargoEnSuDiaSql, KIND_REPARTO, llegoSql, NUM_REPARTO, propinaSinEntregar, repartoSql, efectivoFaltaSql, efectivoNegocioSql, propinaRealSql, efectivoMal, repartirEfectivo } from "./reparto-comun";
+import { encargoEnSuDiaSql, KIND_REPARTO, llegoSql, NUM_REPARTO, propinaSinEntregar, repartoSql, efectivoFaltaSql, efectivoNegocioSql, propinaRealSql, efectivoMal, repartirEfectivo, COBRO_ABIERTO, cobroPorAclarar } from "./reparto-comun";
 import type { ResultadoId } from "./alcohol-id";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 
@@ -18,7 +18,9 @@ export async function sancionVigente(userId: string): Promise<"suspension" | "ba
    El servidor decide: solo el repartidor asignado mueve su pedido, un paso a la vez y en orden; el efectivo cobrado queda
    registrado para el cuadre con el negocio; cada paso queda en la línea de tiempo del pedido (y en la del cliente). */
 type Bi = { es: string; en: string };
-export type ResR = { ok: true } | { ok: false; msg: Bi };
+/* guardado: el paso no se hizo, pero quedó guardado para que alguien lo decida (lib/cobro-tardio.ts): el teléfono ya puede soltarlo. fin: un paso sin efectivo que ya no
+   tiene remedio (el pedido no es suyo o ya terminó): tampoco se reintenta. */
+export type ResR = { ok: true } | { ok: false; msg: Bi; guardado?: true; fin?: true };
 const no = (es: string, en: string): ResR => ({ ok: false, msg: { es, en } });
 import { usd as money } from "./dinero-comun";
 const ALFA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sin 0/O ni 1/I/L: se dicta por teléfono sin confundir
@@ -29,16 +31,27 @@ export type Vehiculo = (typeof VEHICULOS)[number];
 export type RepPanel = { id: string; nombre: string; tel: string; vehiculo: Vehiculo | null; estado: "invited" | "active"; enLinea: boolean; codigo: string | null; vence: string | null;
   // JW · `efectivo` es lo que le entrega al negocio (sin su propina); `propinas`, lo que se quedó en efectivo; `falta`, lo que el cliente no dio y le toca al negocio.
   hoy: { entregas: number; efectivo: number; propinas: number; falta: number; activos: number } };
+/* «removed»: ya no está en el equipo, pero ese día cobró efectivo del negocio. Sale en el corte; en la lista del equipo, no. */
+export type RepCorte = Omit<RepPanel, "estado"> & { estado: RepPanel["estado"] | "removed" };
 export async function repartidoresDe(negocio: string): Promise<RepPanel[]> {
-  const r = await db().query<{ id: string; nombre: string; tel: string; vehiculo: Vehiculo | null; estado: "invited" | "active"; online: boolean; codigo: string | null; vence: string | null; entregas: number; efectivo: number; propinas: number; falta: number; activos: number }>(
+  return (await corteDe(negocio)).flatMap((x) => (x.estado === "removed" ? [] : [{ ...x, estado: x.estado }]));
+}
+/* dia (AAAA-MM-DD, en la hora del negocio): el corte de otro día; sin él, hoy. El efectivo es el del día en que se cobró, también el que se anotó aparte del pedido
+   (delivery_late_steps, 'cobro' sin tocar el pedido). */
+const EL_DIA = `coalesce($2::date, (now() at time zone c.timezone)::date)`;
+export async function corteDe(negocio: string, dia: string | null = null): Promise<RepCorte[]> {
+  const D = dia && /^\d{4}-\d\d-\d\d$/.test(dia) && !Number.isNaN(Date.parse(dia)) ? dia : null;
+  const r = await db().query<{ id: string; nombre: string; tel: string; vehiculo: Vehiculo | null; estado: "invited" | "active" | "removed"; online: boolean; codigo: string | null; vence: string | null; entregas: number; efectivo: number; propinas: number; falta: number; activos: number }>(
     `select d.id::text, d.display_name as nombre, d.phone as tel, d.vehicle as vehiculo, d.status as estado, d.online, d.invite_code as codigo,
             case when d.status = 'invited' then to_char(d.invite_expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end as vence,
-            (select count(*)::int from operations o join cities c on c.id = o.city_id where o.driver_id = d.id and o.kind in ${KIND_REPARTO} and o.status = 'done' and (o.done_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date) as entregas,
-            coalesce(ef.efectivo, 0) as efectivo, coalesce(ef.propinas, 0) as propinas, coalesce(ef.falta, 0) as falta,
+            (select count(*)::int from operations o join cities c on c.id = o.city_id where o.driver_id = d.id and o.kind in ${KIND_REPARTO} and o.status = 'done' and (o.done_at at time zone c.timezone)::date = ${EL_DIA}) as entregas,
+            (coalesce(ef.efectivo, 0) + coalesce(ap.efectivo, 0))::int as efectivo, (coalesce(ef.propinas, 0) + coalesce(ap.propinas, 0))::int as propinas, coalesce(ef.falta, 0) as falta,
             (select count(*)::int from operations o where o.driver_id = d.id and o.kind in ${KIND_REPARTO} and o.status = 'confirmed' and ${encargoEnSuDiaSql("o")}) as activos
        from delivery_drivers d left join lateral (select sum(${efectivoNegocioSql()})::int as efectivo, sum(${propinaRealSql()})::int as propinas, sum(${efectivoFaltaSql()})::int as falta
-              from operations o join cities c on c.id = o.city_id where o.driver_id = d.id and o.kind in ${KIND_REPARTO} and (o.cash_collected_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date) ef on true
-      where d.business_id = $1 and d.status in ('invited', 'active') order by d.status = 'active' desc, d.display_name`, [negocio]);
+              from operations o join cities c on c.id = o.city_id where o.driver_id = d.id and o.kind in ${KIND_REPARTO} and (o.cash_collected_at at time zone c.timezone)::date = ${EL_DIA}) ef on true
+            left join lateral (select sum(least(l.settled_cents, greatest(0, o.total_cents - o.tip_cents)))::int as efectivo, sum(greatest(0, l.settled_cents - greatest(0, o.total_cents - o.tip_cents)))::int as propinas
+              from delivery_late_steps l join operations o on o.id = l.operation_id join cities c on c.id = l.city_id where l.driver_id = d.id and l.outcome = 'cobro' and not l.in_order and (l.cash_at at time zone c.timezone)::date = ${EL_DIA}) ap on true
+      where d.business_id = $1 and (d.status in ('invited', 'active') or coalesce(ef.efectivo, 0) + coalesce(ap.efectivo, 0) + coalesce(ef.falta, 0) > 0) order by d.status = 'active' desc, d.status = 'removed', d.display_name`, [negocio, D]);
   return r.rows.map((x) => ({ id: x.id, nombre: x.nombre, tel: x.tel, vehiculo: x.vehiculo, estado: x.estado, enLinea: x.online, codigo: x.estado === "invited" ? x.codigo : null, vence: x.vence,
     hoy: { entregas: x.entregas, efectivo: x.efectivo, propinas: x.propinas, falta: x.falta, activos: x.activos } }));
 }
@@ -82,9 +95,10 @@ export async function quitarRepartidor(negocio: string, id: string, motivo: stri
 /* Despacho: asignar (o quitar) el repartidor de un pedido de delivery con tu equipo. 9n: también el envío del mercado, que se asigna cuando el
    mercado lo marcó «Está listo» (pesado y con el OK del cliente si hacía falta); quitarlo se puede hasta que se entrega (si el repartidor no puede
    terminarlo, el mercado lo termina él mismo). */
-export async function asignarRepartidor(negocio: string, numero: string, driverId: string | null, actorId: string, alGuardar?: AlGuardar): Promise<ResR & { aviso?: { uid: string; vars: Record<string, string> } }> {
+export async function asignarRepartidor(negocio: string, numero: string, driverId: string | null, actorId: string, alGuardar?: AlGuardar): Promise<ResR & { aviso?: { uid: string; vars: Record<string, string> }; quitado?: { uid: string; vars: Record<string, string> } }> {
   if (!NUM_REPARTO.test(numero) || (driverId !== null && !/^\d{1,18}$/.test(driverId))) return no("Ese pedido no existe.", "That order does not exist.");
-  return txAuditada(alGuardar, async (c) => {
+  let quitado: { uid: string; vars: Record<string, string> } | null = null; // a quien lo tenía se le avisa que ya no es suyo
+  const r = await txAuditada(alGuardar, async (c) => {
     // 5 dic (9w-12b) · Un viaje a la vez en los dos sentidos: el candado por persona del despacho (despacho:<persona>) ANTES que el del pedido, como
     // despacho_aceptar y aceptarOferta (si no, «Asignar» y el toque de «Aceptar» de esa persona se podrían trabar). Guardián unViajeALaVez.
     const quien = driverId === null ? null : (await c.query<{ uid: string | null }>(`select user_id::text as uid from delivery_drivers where id = $1::bigint and business_id = $2`, [driverId, negocio])).rows[0]?.uid ?? null;
@@ -97,6 +111,10 @@ export async function asignarRepartidor(negocio: string, numero: string, driverI
     if (!o) return no("Ese pedido no existe.", "That order does not exist.");
     if (o.mode !== "delivery" || o.status !== "confirmed" || o.stage === "delivered") return no("Solo se asigna un delivery aceptado que no se ha entregado.", "Only an accepted, undelivered delivery can be assigned.");
     if (o.who === "external") return no("Este negocio entrega con una app externa.", "This business delivers with an external app.");
+    // Un cobro en efectivo por aclarar: primero se decide qué pasó (la base lo repite: operations_cobro_abierto). Quitar al repartidor sí se puede.
+    if (driverId !== null && (await cobroPorAclarar(c, o.id))) return { ok: false, msg: COBRO_ABIERTO } as const;
+    const antes = o.drv && o.drv !== driverId ? (await c.query<{ uid: string | null }>(`select user_id::text as uid from delivery_drivers where id = $1::bigint and business_id = $2`, [o.drv, negocio])).rows[0]?.uid ?? null : null;
+    quitado = antes ? { uid: antes, vars: { negocio: o.negocio, num: numero } } : null;
     // 9dd-3 · Un solo reparto: el pedido que va por DoorDash no se asigna al equipo (la base también lo impide: operations_un_solo_reparto).
     if (driverId !== null && (await (await import("./drive-despacho")).driveVivo(c, o.id, true))) return no("Este pedido ya lo tiene DoorDash.", "DoorDash already has this order.");
     if (driverId !== null && o.kind === "market_order" && o.detail !== "listo") return no("El pedido del mercado se asigna cuando está listo: pesado y con el OK del cliente si hacía falta.", "A market order is assigned once it is ready: weighed and with the customer's OK if needed.");
@@ -124,6 +142,7 @@ export async function asignarRepartidor(negocio: string, numero: string, driverI
       [o.id, actorId, JSON.stringify({ es: `Asignado a ${d.nombre}`, en: `Assigned to ${d.nombre}` })]);
     return { ok: true, ...(d.uid ? { aviso: { uid: d.uid, vars: { negocio: o.negocio, num: numero, calle: o.calle ?? "" } } } : {}) } as const;
   });
+  return r.ok && quitado ? { ...r, quitado } : r;
 }
 
 /* ── La app del repartidor ── */
@@ -235,24 +254,44 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
 export type PasoRep = "empezar" | "recogi" | "llegue" | "entregado";
 /* 9n · La prueba que trae el paso: el código que te dicen (de recogida en «Recogí», del cliente en «Entregado») o la foto ya subida
    (/api/repartidor/foto, id del media). El servidor la compara; nunca le manda los códigos al teléfono. */
-export type PruebaRep = { codigo?: string; foto?: string };
+export type PruebaRep = { codigo?: string; foto?: string; hora?: string }; // hora: la del teléfono cuando lo tocó (ISO); se guarda con un cobro tardío, no decide nada
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export async function pasoRepartidor(userId: string, numero: string, paso: PasoRep, efectivo?: number, prueba: PruebaRep = {}, yaCobro = false): Promise<ResR & { aviso?: { tpl: string; numero: string }; op?: string; ruta?: RutaToken | null }> {
   if (!NUM_REPARTO.test(numero) || !["empezar", "recogi", "llegue", "entregado"].includes(paso)) return no("Ese pedido no existe.", "That order does not exist.");
   const codigo = String(prueba.codigo ?? "").replace(/\D/g, "").slice(0, 4), foto = UUID.test(String(prueba.foto ?? "")) ? String(prueba.foto) : null;
   const maxIntentos = await valor("entrega_codigo_intentos");
   let incidente: string | null = null;
+  let tarde: { id: string; nuevo: boolean } | null = null; // el cobro que quedó por aclarar
   const r = await tx(async (c: PoolClient) => {
-    const o = (await c.query<{ id: string; status: string; stage: string | null; pay: string; total: number; tip: number; did: string; city: string; negocio: string; pide_rec: boolean; pide_prueba: boolean; merc: boolean; detail: string | null; alcohol: boolean; senales: boolean; enc: boolean }>(
+    const leer = async () => (await c.query<{ id: string; status: string; stage: string | null; pay: string; total: number; tip: number; did: string; city: string; negocio: string; pide_rec: boolean; pide_prueba: boolean; merc: boolean; detail: string | null; alcohol: boolean; senales: boolean; enc: boolean }>(
       `select o.id::text, o.status, o.stage, o.pay_mode as pay, o.total_cents as total, o.tip_cents as tip, d.id::text as did, o.city_id as city, o.business_id as negocio,
               coalesce(ds.pickup_code, false) as pide_rec, (coalesce(ds.proof, false) or o.kind = 'market_order') as pide_prueba, o.kind = 'market_order' as merc, o.status_detail as detail, o.alcohol,
               ubicacion_con_senales(o.id, d.user_id) as senales, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as enc
          from operations o join delivery_drivers d on d.id = o.driver_id left join delivery_settings ds on ds.business_id = o.business_id
         where o.number = $2 and d.user_id = $1 and d.status = 'active' and ${ESTADO_SQL} for update of o`, [userId, numero])).rows[0];
-    if (!o) return no("Este pedido ya no es tuyo. Pregúntale al negocio.", "This order is no longer yours. Ask the business.");
+    const noEsTuyo: Bi = { es: "Este pedido ya no es tuyo. Pregúntale al negocio.", en: "This order is no longer yours. Ask the business." };
+    // «Entregado» que ya no se puede hacer: se guarda lo que dijo (lib/cobro-tardio.ts) o, si nunca tuvo el pedido, se dice que no es suyo.
+    const guardar = async (op: string) => {
+      const g = await (await import("./cobro-tardio")).guardarTarde(c, { userId, op, efectivo, hora: prueba.hora ?? null });
+      if (g.ok) tarde = { id: g.id, nuevo: g.nuevo };
+      return g.ok ? { ok: false, guardado: true, msg: g.msg } as const : { ok: false, msg: g.msg ?? noEsTuyo } as const;
+    };
+    let o = await leer();
+    if (!o) {
+      // Quizá lo cambiaron de repartidor mientras este paso esperaba: con el pedido bloqueado por su número se lee otra vez, en otra consulta.
+      const op = await (await import("./cobro-tardio")).tomarSuyo(c, userId, numero);
+      if (!op) return { ok: false, msg: noEsTuyo, ...(paso === "entregado" && efectivo != null ? {} : { fin: true as const }) } as const;
+      o = await leer();
+      if (!o) return paso === "entregado" ? guardar(op) : { ok: false, msg: noEsTuyo, fin: true } as const;
+    }
     const ya = ((paso === "recogi" || paso === "empezar") && o.stage === "on_the_way") || (paso === "entregado" && o.status === "done");
+    // El panel (u otro) ya lo cerró: si este efectivo no quedó en el pedido, no se contesta «listo» sin guardarlo.
+    if (paso === "entregado" && o.status === "done" && o.pay === "entrega" && efectivo != null) {
+      const dejado = (await c.query<{ n: number | null }>(`select cash_collected_cents as n from operations where id = $1::bigint`, [o.id])).rows[0];
+      if (dejado?.n !== Number(efectivo)) return guardar(o.id);
+    }
     if (ya) return { ok: true } as const; // sin señal: el mismo paso que llega dos veces no hace nada
-    if (o.status !== "confirmed") return no("Este pedido ya no está activo.", "This order is no longer active.");
+    if (o.status !== "confirmed") return paso === "entregado" ? guardar(o.id) : { ok: false, msg: { es: "Este pedido ya no está activo.", en: "This order is no longer active." }, fin: true } as const;
     // P-2b · Un encargo: las mismas puertas que el panel (su día, «Listo» y cobrado), antes de escribir nada. La base las repite (0552).
     if (o.enc && paso !== "llegue") { const m = await (await import("./encargo-salida")).motivoSalida(c, o.id); if (m) return { ok: false, msg: m, encargo: true } as const; }
     // 9al-6 · El alcohol sale de la tienda solo con quien puede llevarlo HOY (su constancia RAMP vence sola a mitad de turno: lo que ya salió se termina).
@@ -330,12 +369,12 @@ export async function pasoRepartidor(userId: string, numero: string, paso: PasoR
     if (o.senales && !probada) return no("Para cerrar esta entrega, toma la foto de la entrega o escribe el código que te dice el cliente.", "To close this delivery, take the delivery photo or type the code the customer gives you.");
     if (o.enc && !probada) return { ok: false, msg: { es: "Un encargo se entrega en la mano: escribe el código que te dice el cliente o toma la foto de la entrega.", en: "A special order is handed over in person: type the code the customer gives you or take the delivery photo." } } as const;
     if (o.pide_prueba && !probada) return no("El negocio pide prueba: toma la foto de la entrega o escribe el código que te dice el cliente.", "The business asks for proof: take the delivery photo or type the code the customer gives you.");
-    await c.query(`update operations set status = 'done', stage = 'delivered', status_detail = case when kind = 'market_order' then 'done' else status_detail end, done_at = now(), cash_collected_cents = case when pay_mode = 'entrega' then $2::int end,
-                          cash_collected_at = case when pay_mode = 'entrega' then now() end, updated_at = now() where id = $1::bigint`, [o.id, dado]);
-    await ev("delivered", ef ? { es: `Entregado · cobró ${money(dado!)} en efectivo · al negocio ${money(ef.negocio)}${ef.falta ? ` (faltaron ${money(ef.falta)})` : ""} · propina ${money(ef.propina)}`,
-      en: `Delivered · collected ${money(dado!)} cash · to the business ${money(ef.negocio)}${ef.falta ? ` (${money(ef.falta)} short)` : ""} · tip ${money(ef.propina)}` } : { es: "Entregado por el repartidor", en: "Delivered by the driver" });
+    // Otro repartidor dijo que ya cobró este mismo pedido y nadie lo ha decidido: este cobro se guarda igual, al lado del otro, y no se cierra dos veces.
+    if (await cobroPorAclarar(c, o.id)) return guardar(o.id);
+    await cerrarEntrega(c, o, dado, ef, (nota) => ev("delivered", nota));
     return { ok: true, op: o.id, merc: o.merc, ...(ef?.falta ? { falto: { negocio: o.negocio, falta: ef.falta } } : {}) } as const;
   });
+  if (tarde) await (await import("./cobro-tardio")).avisarTarde((tarde as { id: string }).id, (tarde as { nuevo: boolean }).nuevo);
   // P-2b · Un encargo que no pasó por el cobro pendiente: se intenta cobrar una vez y se prueba de nuevo (lo demás no hace ninguna consulta de más).
   if (!r.ok && "encargo" in r && !yaCobro && (paso === "recogi" || paso === "entregado")) {
     await (await import("./encargo-salida")).cobrarAntesDeSalir({ repartidor: userId }, numero);
@@ -347,13 +386,28 @@ export async function pasoRepartidor(userId: string, numero: string, paso: PasoR
   const merc = r.ok && "merc" in r && r.merc === true;
   if (merc && "op" in r && r.op) await (await import("./mercado")).liquidarMercado(r.op as string).catch(() => undefined);
   else if (r.ok && "op" in r && r.op) await cobrarOperacion(r.op as string).catch(() => undefined); // comida con tarjeta: ya se cobró al aceptar; esto solo repara
-  if (r.ok && "op" in r && r.op && !merc) await (await import("./correo/recibos")).reciboPedido(r.op as string); // 2q: recibo por correo
-  // JW · Al negocio le faltó efectivo: se entera en el momento y de qué pedido, no solo en la suma del corte.
-  if (r.ok && "falto" in r && r.falto) { const f = r.falto as { negocio: string; falta: number };
-    await (await import("./avisos")).avisarNegocio(f.negocio, "biz_dlv_falta", { num: numero, monto: money(f.falta) }, { href: `/panel/${f.negocio}/hoy?det=ped:${numero}`, ref: ["order", numero] }).catch(() => undefined); }
-  if (r.ok && "op" in r && r.op) await (await import("./avisos")).avisarEntregado(r.op as string); // 9l: «Tu pedido llegó»
+  if (r.ok && "op" in r && r.op) await avisarCierre(r.op as string, numero, merc, "falto" in r ? r.falto as Falto : null);
   return r;
 }
+/* El cierre de una entrega, uno solo: lo usan el paso «Entregado» y la decisión de un cobro que subió tarde (lib/cobro-tardio.ts). Con el pedido bloqueado y todo ya comprobado
+   por quien llama. `dado`: lo que el cliente dio en efectivo (null: ya estaba pagado). Guarda lo que dieron, no el total. */
+type Falto = { negocio: string; falta: number };
+async function cerrarEntrega(c: Pick<PoolClient, "query">, o: { id: string }, dado: number | null, ef: ReturnType<typeof repartirEfectivo> | null, ev: (nota: Bi) => Promise<unknown>): Promise<void> {
+  await c.query(`update operations set status = 'done', stage = 'delivered', status_detail = case when kind = 'market_order' then 'done' else status_detail end, done_at = now(), cash_collected_cents = case when pay_mode = 'entrega' then $2::int end,
+                          cash_collected_at = case when pay_mode = 'entrega' then now() end, updated_at = now() where id = $1::bigint`, [o.id, dado]);
+  await ev(notaCierre(dado, ef));
+}
+const notaCierre = (dado: number | null, ef: ReturnType<typeof repartirEfectivo> | null): Bi => (ef ? { es: `Entregado · cobró ${money(dado!)} en efectivo · al negocio ${money(ef.negocio)}${ef.falta ? ` (faltaron ${money(ef.falta)})` : ""} · propina ${money(ef.propina)}`,
+  en: `Delivered · collected ${money(dado!)} cash · to the business ${money(ef.negocio)}${ef.falta ? ` (${money(ef.falta)} short)` : ""} · tip ${money(ef.propina)}` } : { es: "Entregado por el repartidor", en: "Delivered by the driver" });
+/* Lo que sigue al cierre, después de guardar: el recibo, lo que le faltó al negocio y «tu pedido llegó» (una vez por pedido). */
+async function avisarCierre(op: string, numero: string, merc: boolean, falto: Falto | null): Promise<void> {
+  if (!merc) await (await import("./correo/recibos")).reciboPedido(op); // 2q: recibo por correo
+  // JW · Al negocio le faltó efectivo: se entera en el momento y de qué pedido, no solo en la suma del corte.
+  if (falto) { const f = falto;
+    await (await import("./avisos")).avisarNegocio(f.negocio, "biz_dlv_falta", { num: numero, monto: money(f.falta) }, { href: `/panel/${f.negocio}/hoy?det=ped:${numero}`, ref: ["order", numero] }).catch(() => undefined); }
+  await (await import("./avisos")).avisarEntregado(op); // 9l: «Tu pedido llegó»
+}
+export { avisarCierre, cerrarEntrega };
 
 /* 9al-6 · El pedido del mercado con alcohol que VOLVIÓ a la tienda sin ID (lib/alcohol-entrega.ts › devueltoSinId, la otra salida del «Entregado» del
    repartidor): como al entregar, se cobra lo real y se libera el resto (idempotente); el alcohol vuelve después por devolución. Solo ese caso: un pedido

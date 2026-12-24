@@ -26,7 +26,7 @@ import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePed
 import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repRevisarId, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse, repNadieAbre, repPruebasNadie, repAltaVehiculo, repAntecedentesAutorizo, repDocumentoVer, repAntecedentesEnlace } from "./acciones";
 import { bloquesAlta, bloquesAntecedentes, bloquesAutorizo, bloquesAviso, bloquesBancoAlta, bloquesDocDetalle, bloquesDocsLista, bloquesImpuestos, bloquesSubir, bloquesUnirme, bloquesVehiculo, type SubirForm, type TipoDocA, type VehiculoForm } from "./alta-bloques";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
-import { fijarDueno, guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
+import { fijarDueno, guardarTurno, leerCola, ponerPaso, quitarPaso, reemplazarPaso, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed, refrescar } from "@/lib/nativo/senal";
 import { useAvisos, usePermiso } from "@/app/_cascara/HojaPermiso";
 import { compartirRuta, dejarDeCompartir, estadoRuta, type EstadoRuta, type TokenRuta } from "@/lib/nativo/ruta";
@@ -175,11 +175,18 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
       () => { clearTimeout(t); listo(); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 });
   });
   // Sin señal: lo pendiente se envía al volver la señal (y cada 15 s mientras quede algo).
+  const enviando = useRef(0), dicho = useRef(new Set<string>());
   const enviarCola = useCallback(async () => {
-    const c = await leerCola();
-    if (!c.length || sinRed()) { setCola(c); return; }
+    // Un envío a la vez: el reloj, la señal que vuelve y la pantalla lo llaman a la par. Si un paso lleva más de 90 s sin respuesta, el siguiente intento sigue (el servidor no repite un paso).
+    if (Date.now() - enviando.current < 90000) return;
+    enviando.current = Date.now();
     const resto: Cola = [];
+    let c: Cola = [];
+    try {
+    c = await leerCola();
+    if (!c.length || sinRed()) { setCola(c); return; }
     for (const x of c) {
+      enviando.current = Date.now();
       try {
         // 9w-7 · Un paso de un viaje (llegué): va con la hora del teléfono de cuando se tocó; si el viaje ya no es suyo, la base lo dice y se descarta.
         // 9w-7b (M6) · Sin sesión (venció mientras no había señal) NO se descarta: se queda en la cola y se pide entrar; solo un «no» de la base lo descarta.
@@ -192,12 +199,23 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
           if (!r.ok) { if (r.sinSesion) resto.push(x); else if (r.reintentar) resto.push({ ...x, no: r.msg }); if (!r.reintentar) setErr(es ? r.msg.es : r.msg.en); }
           continue;
         }
-        const r = await repPaso(x.numero, x.paso as PasoRep, x.efectivo); if (!r.ok && r.sinSesion) { resto.push(x); setErr(es ? r.msg.es : r.msg.en); continue; } if (!r.ok) setErr(`${numVisible(x.numero)}: ${es ? r.msg.es : r.msg.en}`); /* un «no» del servidor se dice: el paso no quedó hecho */ if (r.ok && r.ruta) iniciar(r.ruta);
+        // Un paso solo sale del teléfono cuando el servidor dice que lo hizo o que lo guardó (o, sin efectivo, que ya no tiene remedio). Cualquier otro «no» se dice una vez y el paso se queda.
+        const r = await repPaso(x.numero, x.paso as PasoRep, x.efectivo, undefined, new Date(x.at).toISOString());
+        if (!r.ok) {
+          const m = `${numVisible(x.numero)}: ${es ? r.msg.es : r.msg.en}`, k = `${x.numero}:${x.paso}:${x.at}:${r.msg.es}`;
+          if (!dicho.current.has(k)) { dicho.current.add(k); setErr(r.sinSesion ? (es ? r.msg.es : r.msg.en) : m); }
+          if (!r.guardado && !(r.fin && x.efectivo === undefined)) { resto.push(x); continue; }
+        }
+        await quitarPaso(x);
+        if (r.ok && r.ruta) iniciar(r.ruta);
       } catch { resto.push(x); }
     }
-    // Lo que se marcó mientras se enviaba esto no se pisa: sigue en la cola.
-    const k = (x: Cola[number]) => `${x.numero}:${x.paso}:${x.at}`, ya = new Set(c.map(k)), queda = [...resto, ...(await leerCola()).filter((x) => !ya.has(k(x)))];
-    await guardarCola(queda); setCola(queda);
+    } finally { enviando.current = 0; }
+    // Los viajes: lo contestado sale, y lo rechazado por distancia queda con su motivo. Solo si sigue guardado: lo que la persona cambió mientras tanto manda.
+    const k = (x: Cola[number]) => `${x.numero}:${x.paso}:${x.at}`, sigue = new Set((await leerCola()).map(k)), queda = new Set(resto.map(k));
+    for (const x of c) if (sigue.has(k(x)) && !queda.has(k(x))) await quitarPaso(x);
+    for (const x of resto) if (x.no && sigue.has(k(x))) await ponerPaso(x);
+    setCola(await leerCola());
     if (resto.length < c.length) refrescar(router);
   }, [router, iniciar, es]);
   // 8a · En la app: lo pendiente y las entregas del turno quedan en el teléfono para abrir sin señal (/repartidor/sin-conexion).
@@ -236,15 +254,17 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
     if (ok) setToast(ok); luego?.(); refrescar(router);
   });
   const paso = (numero: string, ps: PasoRep, ok: string, efectivo?: number, prueba?: { codigo?: string; foto?: string }) => {
-    const guardar = async () => { const c = [...(await leerCola()).filter((x) => x.numero !== numero || x.paso !== ps), { numero, paso: ps, efectivo, at: Date.now() }]; await guardarCola(c); setCola(c); /* el mismo paso tocado otra vez cambia lo guardado, no lo repite */ setToast(E2("Sin señal: se guardó y se envía solo.", "No signal: saved, it sends on its own.")); };
+    const guardar = async () => { setCola(await reemplazarPaso({ numero, paso: ps, efectivo, at: Date.now() })); /* el mismo paso tocado otra vez cambia lo guardado, no lo repite */ setToast(E2("Sin señal: se guardó y se envía solo.", "No signal: saved, it sends on its own.")); };
     // 9n · Un paso con código o foto necesita señal: el servidor los revisa en el momento.
     if (sinRed() && (prueba?.codigo || prueba?.foto)) { setErr(E2("Necesitas señal para revisar el código o la foto. Muévete a donde haya señal.", "You need signal to check the code or photo. Move to where there is signal.")); return; }
     if (sinRed()) { void guardar(); return; }
     start(async () => {
       setErr("");
       try {
-        const r = await repPaso(numero, ps, efectivo, prueba);
-        if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
+        const r = await repPaso(numero, ps, efectivo, prueba, new Date().toISOString());
+        // Hecho o guardado: si el mismo paso esperaba en el teléfono, ya no hace falta.
+        if (r.ok || r.guardado) { for (const x of await leerCola()) if (x.numero === numero && x.paso === ps) await quitarPaso(x); setCola(await leerCola()); }
+        if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); if (r.guardado) { setCobro(false); refrescar(router); } return; }
         if (r.ruta) iniciar(r.ruta); // el paso que inicia la entrega: el teléfono empieza a compartir
         if (ps === "entregado") { vibrar("hecho"); if (rutas.length <= 1) void dejarDeCompartir(); }
         setToast(ok); setCobro(false); refrescar(router);
@@ -274,7 +294,7 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   const pasoViaje = (a: PasoViaje) => {
     if (!viaje) return;
     const v = viaje, cola = a === "at_pickup" || a === "at_dropoff", hora = new Date().toISOString();
-    const guardar = async () => { const c = [...(await leerCola()), { numero: v.id, paso: "tramo" as const, a, at: Date.now() }]; await guardarCola(c); setCola(c); setToast(E2("Sin señal: se guardó y se envía solo.", "No signal: saved, it sends on its own.")); };
+    const guardar = async () => { await ponerPaso({ numero: v.id, paso: "tramo" as const, a, at: Date.now() }); setCola(await leerCola()); setToast(E2("Sin señal: se guardó y se envía solo.", "No signal: saved, it sends on its own.")); };
     if (sinRed()) { if (cola) void guardar(); else setErr(sinSenalMsg); return; }
     start(async () => {
       setErr("");
@@ -306,10 +326,9 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
     void (async () => {
       const c = await leerCola(), x = c.find((y) => y.numero === numero && y.paso === "tramo" && y.no);
       if (!x?.a) return;
-      const resto = c.filter((y) => y !== x);
-      await guardarCola(resto); setCola(resto);
+      await quitarPaso(x); setCola(await leerCola());
       if (viaje && viaje.id === numero) { pasoViaje(x.a as PasoViaje); return; }
-      const volver = async (y: Cola[number]) => { const d = [...(await leerCola()), y]; await guardarCola(d); setCola(d); };
+      const volver = async (y: Cola[number]) => { await ponerPaso(y); setCola(await leerCola()); };
       if (sinRed()) { await volver(x); setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
       start(async () => {
         setErr("");

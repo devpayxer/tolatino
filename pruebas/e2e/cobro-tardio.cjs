@@ -1,0 +1,180 @@
+// 0829 · El cobro en efectivo que un repartidor sube tarde: con los archivos REALES contra la base, sin servidor. Comprueba que se guarda (y de quién), que el pedido espera mientras
+// nadie decide, la decisión (cierre, propina, corte, auditoría), quién puede decidir, los plazos y las carreras con dos conexiones. Uso: node pruebas/e2e/cobro-tardio.cjs
+const ENT = require('../lib/entorno.cjs');
+const { cargarApp } = require('../lib/ts-servidor.cjs');
+const crypto = require('crypto');
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+let fallas = 0, checks = 0;
+const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`, d === undefined ? '' : JSON.stringify(d)?.slice(0, 700)); } };
+const RUN = crypto.randomBytes(4).toString('hex'), B = `cobro-${RUN}`, B2 = `cobro2-${RUN}`;
+const D = cargarApp('apps/web/lib/db.ts'), db = D.db();
+const q = async (s, v = []) => (await db.query(s, v)).rows, q1 = async (s, v = []) => (await q(s, v))[0];
+const SES = { uid: null };
+const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null },
+  'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, normalizarTelefono: (t) => t, yo: async () => (SES.uid ? q1(`select id::text, phone, first_name, last_name, home_city_id from users where id = $1::uuid`, [SES.uid]) : null) } };
+const L = (f) => cargarApp(`apps/web/lib/${f}.ts`, S);
+const R = L('repartidor'), CT = L('cobro-tardio'), OF = L('repartidor-ofertas'), AUTO = L('repartidor-auto'), RA = L('repartidor-admin'), PED = L('pedidos');
+const AP = cargarApp('apps/web/app/panel/acciones-repartidores.ts', S), AR = cargarApp('apps/web/app/repartidor/acciones.ts', S);
+const persona = async (n) => (await q1(`insert into users (phone, first_name, last_name, home_city_id) values ($1, $2, 'Tarde', 'hzl') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1), n])).id;
+const mueve = async (f) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await f(c); await c.query('commit'); } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
+const op = (n) => q1(`select o.id::text, o.status, o.stage, o.driver_id::text as did, o.cash_collected_cents as cash, o.cash_collected_at as cash_at, o.done_at, o.status_detail as det from operations o where number = $1`, [n]);
+const filas = (n) => q(`select l.*, l.id::text as id, l.driver_id::text as did from delivery_late_steps l join operations o on o.id = l.operation_id where o.number = $1 order by l.id`, [n]);
+const eventos = async (n) => (await q1(`select count(*)::int as n from operation_events e join operations o on o.id = e.operation_id where o.number = $1 and e.kind = 'delivered'`, [n])).n;
+const falla = async (f) => { try { await f(); return null; } catch (e) { return { hint: e.hint, code: e.code, m: e.message }; } };
+const suelto = async (uid, n, efectivo, hora) => R.pasoRepartidor(uid, n, 'entregado', efectivo, hora ? { hora } : {});
+
+(async () => {
+  try {
+    for (const b of [B, B2]) {
+      await q(`insert into businesses (id, city_id, category_id, name, status, modules_on, geo, address) values ($1, 'hzl', 'NEG-FOOD', $2, 'active', '{menu,pedidos}', st_geogfromtext('POINT(-75.9746 40.9584)'), '1 W Broad St, Hazleton, PA 18201')`, [b, `Cocina ${b}`]);
+      await q(`insert into delivery_settings (business_id, pickup, delivery, pay_card, pay_cash_delivery, who, proof, auto_offer) values ($1, true, true, true, true, 'team', false, false) on conflict (business_id) do update set delivery = true, who = 'team', proof = false, auto_offer = false`, [b]);
+    }
+    const CLI = await persona('Rosa'), DUE = await persona('Dueña'), DUE2 = await persona('Vecina'), EMP = await persona('Caja'), SOLO = await persona('Despacha'), EQ = await persona('Equipo');
+    await q(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña'), ($3, $4, 'owner', 'active', 'Vecina')`, [B, DUE, B2, DUE2]);
+    const staff = { id: EQ, role: 'admin', roleName: 'Admin', cities: [], ciudadesRol: [], ciudadVista: null, puede: () => true, colas: [] };
+    const reparte = async (n, b = B) => { const u = await persona(n); const d = (await q1(`insert into delivery_drivers (business_id, city_id, user_id, display_name, phone, status, kind) select $1, 'hzl', $2::uuid, $3, phone, 'active', 'fixed' from users where id = $2::uuid returning id::text`, [b, u, n])).id; await q(`update delivery_drivers set online = true where id = $1::bigint`, [d]); return { u, d, n }; };
+    const A = await reparte('Ana');
+    let Z = await reparte('Beto'); const otro = async () => (Z = await reparte('Beto')); // un repartidor lleva un viaje a la vez: cada asignación, con uno libre
+    const nuevo = async (o = {}) => {
+      const n = String(1e11 + crypto.randomInt(0, 8e11));
+      await q(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, subtotal_cents, tax_cents, tip_cents, total_cents, pay_mode, client_key, is_test, confirmed_at, driver_id, details)
+        values ($1, 'order', 'hzl', $2, $3::uuid, 'confirmed', 'on_the_way', 'delivery', 2000, 0, 300, 2300, $4, $5, true, now(), $6::bigint, '{"to":{"street":"112 W Oak St","zip":"18201"}}'::jsonb)`, [n, o.b ?? B, CLI, o.pago ?? 'entrega', crypto.randomUUID(), o.d === undefined ? A.d : o.d]);
+      return n; };
+    const quita = (n, b = B, u = DUE) => R.asignarRepartidor(b, n, null, u);
+    // Un pedido que Ana tuvo, se le quitó y después subió lo que cobró.
+    const abierto = async (cash = 2300) => { const n = await nuevo(); await quita(n); const r = await suelto(A.u, n, cash); if (!r.guardado) throw new Error(`no se guardó: ${JSON.stringify(r)}`); return { n, id: (await filas(n))[0].id }; };
+
+    console.log('1 · Se guarda');
+    let n = await nuevo(), r, f, x;
+    x = await q(`select a.driver_id::text as d, a.to_at from delivery_assignments a join operations o on o.id = a.operation_id where o.number = $1`, [n]);
+    ok(x.length === 1 && x[0].d === A.d && !x[0].to_at, 'la base anota quién tiene el pedido', x);
+    r = await quita(n); ok(r.ok && r.quitado?.uid === A.u, '(28) quitar el pedido dice a quién avisar', r);
+    r = await suelto(A.u, n, 2300, '2001-01-01T00:00:00Z'); f = await filas(n);
+    ok(!r.ok && r.guardado === true && f.length === 1 && f[0].status === 'open' && f[0].cash_cents === 2300 && f[0].blocks && f[0].did === A.d, '(1) el de quien ya no lo tiene queda guardado y abierto', [r, f]);
+    x = (await CT.listarCobros({ negocio: B, userId: DUE }, { numero: n })).filas[0];
+    ok(x?.horaDudosa === true && x.horaTelefono?.startsWith('2001') && x.caso === 'espera' && x.detiene && x.puede.length === 3, '(9) la hora falsa no lo descarta: se marca', x);
+    r = await suelto(A.u, n, 2300); ok(r.guardado && (await filas(n)).length === 1, '(5) el mismo paso otra vez: una fila');
+    r = await suelto(A.u, n, 1800); f = await filas(n); ok(r.guardado && f.length === 1 && f[0].cash_cents === 2300 && f[0].other_cents === 1800, '(6) otro monto queda al lado del primero', f);
+    ok((await op(n)).status === 'confirmed' && (await op(n)).cash === null, 'y el pedido sigue igual');
+    n = await nuevo(); await quita(n); await Promise.all([1, 2, 3, 4].map(() => suelto(A.u, n, 2300))); ok((await filas(n)).length === 1, '(5) cuatro a la vez: una fila');
+    n = await nuevo(); r = await R.asignarRepartidor(B, n, (await otro()).d, DUE); ok(r.ok && r.quitado?.uid === A.u && r.aviso?.uid === Z.u, 'cambiar de repartidor avisa a los dos', r);
+    r = await suelto(A.u, n, 2300); ok(r.guardado && (await filas(n)).length === 1, '(2) reasignado a otro: se guarda', r);
+    const F = await reparte('Fuera'), K = await reparte('Baneada');
+    n = await nuevo({ d: F.d }); await R.quitarRepartidor(B, F.d, 'ya no'); r = await suelto(F.u, n, 2300); ok(r.guardado, '(2) sacado del equipo: se guarda', r); const nFuera = n;
+    n = await nuevo({ d: K.d }); r = await RA.sancionar(staff, K.u, 'baneo', 0, 'prueba del cobro tardío', null); const ban = r; r = await suelto(K.u, n, 2300); ok(ban.ok && r.guardado, '(2) baneado: se guarda', [ban, r]);
+    n = await nuevo(); await q(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now() where number = $1`, [n]); r = await suelto(A.u, n, 2300); f = await filas(n);
+    ok(r.guardado && f.length === 1 && !f[0].blocks && (await op(n)).status === 'cancelled', '(3) cancelado antes: se guarda y no revive', [r, f]);
+    n = await nuevo(); r = await PED.cambiarPaso(B, n, 'entregado', DUE); x = await op(n); r = await suelto(A.u, n, 2300); f = await filas(n);
+    ok(x.status === 'done' && r.guardado && !r.ok && f.length === 1, '(4) el panel ya lo cerró: el monto se guarda', [x, r, f]); const nPanel = n;
+    n = await nuevo(); r = await suelto(Z.u, n, 2300); ok(!r.ok && !r.guardado && (await filas(n)).length === 0, '(7) quien nunca lo tuvo no crea nada', r);
+    r = await suelto(DUE2, n, 2300); ok(!r.ok && !r.guardado && (await filas(n)).length === 0, '(7) ni una persona ajena', r);
+    n = await nuevo(); await quita(n); await mueve((c) => c.query(`update delivery_assignments a set from_at = now() - interval '80 hours', to_at = now() - interval '73 hours' from operations o where o.id = a.operation_id and o.number = $1`, [n]));
+    r = await suelto(A.u, n, 2300); f = await filas(n); ok(r.guardado && f[0] && !f[0].blocks && (await R.asignarRepartidor(B, n, (await otro()).d, DUE)).ok, '(8) pasadas 72 horas: se guarda y no para el pedido', [r, f]);
+    n = await nuevo(); await quita(n); r = await suelto(A.u, n, -5); ok(!r.ok && !r.guardado && (await filas(n)).length === 0, 'un monto imposible no se guarda: se dice y el teléfono lo conserva', r);
+    n = await nuevo({ pago: 'app' }); await quita(n); r = await suelto(A.u, n); f = await filas(n); ok(r.guardado && f[0]?.cash_cents === null && !f[0].blocks, 'pagado con tarjeta: queda el rastro y no para nada', [r, f]);
+    n = await nuevo(); await quita(n); r = await R.pasoRepartidor(A.u, n, 'llegue'); ok(!r.ok && r.fin === true && !r.guardado, 'un paso sin efectivo de quien ya no lo tiene: se dice que terminó', r);
+    n = await nuevo(); SES.uid = A.u; await quita(n); const hora = new Date(Date.now() - 6e5).toISOString(); r = await AR.repPaso(n, 'entregado', 2300, undefined, hora); f = await filas(n);
+    ok(r.guardado && !r.ok && f[0]?.phone_at?.toISOString() === hora, 'la acción del teléfono pasa la hora y contesta «guardado»', [r, f]);
+    n = await nuevo(); r = await suelto(A.u, n, 2300); x = await op(n); ok(r.ok && x.status === 'done' && x.cash === 2300 && x.did === A.d && !(await filas(n)).length, 'el que sí lo tiene entrega como siempre', [r, x]);
+    r = await suelto(A.u, n, 2300); ok(r.ok && !r.guardado && !(await filas(n)).length && (await eventos(n)) === 1, 'y el mismo paso otra vez no hace nada', r);
+
+    console.log('2 · El pedido espera');
+    let a = await abierto();
+    r = await R.asignarRepartidor(B, a.n, (await otro()).d, DUE); ok(!r.ok && /ya cobró/.test(r.msg.es) && r.msg.en, '(10) asignar a otro: no, en palabras', r);
+    ok((await falla(() => q(`update operations set driver_id = $2::bigint where number = $1`, [a.n, Z.d])))?.hint === 'cobro_abierto', '(10) y la base tampoco');
+    r = await OF.ofrecer(B, a.n, DUE, Z.d); ok(!r.ok && /ya cobró/.test(r.msg.es), '(11) ofrecer: no, en palabras', r);
+    await otro(); n = await nuevo({ d: null }); r = await OF.ofrecer(B, n, DUE, Z.d); const of = await q1(`select f.id::text from delivery_offers f join operations o on o.id = f.operation_id where o.number = $1 and f.status = 'open'`, [n]);
+    await mueve((c) => c.query(`insert into delivery_assignments (operation_id, business_id, city_id, driver_id, driver_user, from_at, to_at) select id, business_id, city_id, $2::bigint, $3::uuid, now() - interval '1 hour', now() - interval '5 minutes' from operations where number = $1`, [n, A.d, A.u]));
+    r = await suelto(A.u, n, 2300); x = await q1(`select status from delivery_offers where id = $1::bigint`, [of?.id]); ok(of && r.guardado && x.status === 'cancelled', 'guardar cierra la oferta que estaba abierta', [of, r, x]);
+    await mueve((c) => c.query(`update delivery_offers set status = 'open', expires_at = now() + interval '5 minutes' where id = $1::bigint`, [of.id])); r = await OF.aceptarOferta(Z.u, of.id); ok(!r.ok && /aclarando un cobro/.test(r.msg.es), '(11) aceptar una oferta: no, en palabras', r);
+    await q(`update delivery_settings set auto_offer = true where business_id = $1`, [B]); x = await falla(() => AUTO.asignarSolos({ negocio: B, numero: a.n })); ok(x === null && !(await q1(`select 1 as x from delivery_offers f join operations o on o.id = f.operation_id where o.number = $1`, [a.n])), '(11) «Ofrecer solo» lo salta, sin error', x);
+    await q(`update delivery_settings set auto_offer = false where business_id = $1`, [B]);
+    ok((await falla(() => q(`insert into drive_deliveries (operation_id, status, dispatch_reason) select id, 'requesting', 'a_mano' from operations where number = $1`, [a.n])))?.hint === 'cobro_abierto', '(12) pedir DoorDash: la base no deja');
+    r = await falla(() => PED.cambiarPaso(B, a.n, 'entregado', DUE)); x = await op(a.n); ok(x.status === 'confirmed' && x.cash === null, '(13) el panel no lo cierra como entregado', [r, x]);
+    for (const [por, si] of [['user', false], ['business', false], ['system', false], ['admin', true]]) {
+      const c = await db.connect(); let e = null; try { await c.query('begin'); await c.query(`update operations set status = 'cancelled', cancelled_by = $2, cancelled_at = now() where number = $1`, [a.n, por]); } catch (y) { e = y; } finally { await c.query('rollback'); c.release(); }
+      ok(si ? !e : e?.hint === 'cobro_abierto', `(14) cancelar (${por}): ${si ? 'sí' : 'no'}`, e && [e.hint, e.message]); }
+    { const y = await abierto(); await mueve((c) => c.query(`insert into drive_deliveries (operation_id, business_id, city_id, attempt, external_delivery_id, status, picked_up_at) select id, business_id, city_id, 1, 'tl-prueba-' || id, 'delivered', now() from operations where number = $1`, [y.n]));
+      x = await falla(() => q(`update operations set status = 'done', stage = 'delivered', done_at = now() where number = $1`, [y.n])); ok(!x && (await op(y.n)).status === 'done', '(12) lo que DoorDash ya llevaba se cierra', x); }
+    n = await nuevo(); await quita(n); await R.asignarRepartidor(B, n, (await otro()).d, DUE); await suelto(A.u, n, 2300); r = await suelto(Z.u, n, 2300); f = await filas(n); x = await op(n);
+    ok(r.guardado && f.length === 2 && x.status === 'confirmed' && x.did === Z.d, '(15) el segundo que cobra también queda guardado', [r, f.length, x]);
+    r = await quita(n); ok(r.ok && (await op(n)).did === null, '(10) quitar al repartidor sigue funcionando', r); const dos = n;
+    n = await nuevo(); await R.asignarRepartidor(B, n, (await otro()).d, DUE); await suelto(Z.u, n, 2300); r = await suelto(A.u, n, 2300); x = await op(n);
+    ok(r.guardado && x.did === Z.d && x.cash === 2300 && (await CT.listarCobros({ negocio: B, userId: DUE }, { numero: n })).filas[0].caso === 'doble', '(16) sube después de que otro cerró: no toca el pedido y se marca doble', [r, x]); const doble = n;
+    n = await nuevo({ d: F.d }).catch(() => null); { const G = await reparte('Gina'), H = await reparte('Hilda'); n = await nuevo({ d: G.d }); await R.asignarRepartidor(B, n, H.d, DUE); await suelto(G.u, n, 2300);
+      const s1 = await R.quitarRepartidor(B, H.d, 'x'); ok(s1.ok && (await op(n)).did === null, '(10) sacar del equipo al que lo tiene sigue funcionando', s1); }
+
+    console.log('3 · Decidir');
+    const pide = (id, o = {}) => CT.resolverCobro(o.q ?? { negocio: o.b ?? B, userId: o.u ?? DUE }, id, o.d ?? 'cobro', { motivo: o.m, monto: o.monto });
+    r = await pide(a.id, { b: B2, u: DUE2 }); ok(!r.ok && !(await CT.listarCobros({ negocio: B2, userId: DUE2 })).filas.length, '(24) otro negocio ni lo ve ni lo decide', r);
+    SES.uid = DUE2; ok((await AP.repCobros(B)) === null && !(await AP.repCobroDecidir(B, a.id, 'cobro', '', 2300)).ok, '(24) ni por la acción del panel');
+    await q(`insert into business_members (business_id, user_id, kind, status, display_name, panel_access) values ($1, $2, 'staff', 'active', 'Caja', '{ord}'), ($1, $3, 'staff', 'active', 'Despacha', '{dlv}')`, [B, EMP, SOLO]);
+    SES.uid = SOLO; r = await AP.repCobroDecidir(B, a.id, 'cobro', '', 2300); ok(!r.ok && (await AP.repCobros(B)) === null, '(24) quien solo tiene «Entrega» no decide', r);
+    await q(`insert into business_members (business_id, user_id, kind, status, display_name, panel_access) values ($1, $2, 'staff', 'active', 'Ana', '{ord}')`, [B, A.u]);
+    SES.uid = A.u; r = await AP.repCobroDecidir(B, a.id, 'cobro', '', 2300); x = await AP.repCobros(B, { numero: a.n }); ok(!r.ok && x?.filas[0] && x.filas[0].puede.length === 0 && x.filas[0].porque, '(23) el repartidor que también trabaja en el panel no decide lo suyo', [r, x]);
+    const VIEJA = await persona('Vieja'); await mueve((c) => c.query(`update users set status = 'merged', merged_into = $2::uuid where id = $1::uuid`, [VIEJA, A.u]));
+    r = await pide(a.id, { q: { equipo: { ...staff, id: VIEJA } } }); ok(!r.ok, '(23) ni una cuenta juntada con la suya, en el equipo', r);
+    r = await falla(() => q(`update delivery_late_steps set status = 'resolved', outcome = 'cobro', settled_cents = cash_cents, in_order = false, cash_at = now(), resolved_by = $2::uuid, resolved_as = 'admin', resolved_at = now() where id = $1::bigint`, [a.id, VIEJA])); ok(r?.hint === 'cobro_propio', '(23) y la base lo repite', r);
+    r = await pide(a.id, { q: { equipo: { ...staff, cities: ['alt'] } } }); ok(!r.ok, '(24) el equipo, solo en sus ciudades', r);
+    ok((await falla(() => q(`update delivery_late_steps set cash_cents = 1 where id = $1::bigint`, [a.id]))) && (await falla(() => q(`delete from delivery_late_steps where id = $1::bigint`, [a.id]))) && (await falla(() => q(`delete from delivery_assignments where driver_id = $1::bigint`, [A.d]))) && (await falla(() => q(`insert into delivery_assignments (operation_id, business_id, city_id, driver_id, driver_user) select id, business_id, city_id, $2::bigint, $3::uuid from operations where number = $1`, [a.n, Z.d, Z.u]))), 'lo que dijo no se cambia ni se borra, y nadie escribe a mano quién lo tuvo');
+
+    await q(`update delivery_settings set proof = true where business_id = $1`, [B]);
+    SES.uid = EMP; r = await AP.repCobroDecidir(B, a.id, 'cobro', '', 2300); x = await op(a.n); f = (await filas(a.n))[0];
+    ok(r.ok && x.status === 'done' && x.stage === 'delivered' && x.cash === 2300 && x.did === A.d && f.in_order && f.outcome === 'cobro', '(17, 18) «ya cobró» cierra el pedido a su nombre, aunque el negocio pida prueba', [r, x, f]);
+    ok(+x.cash_at === +f.cash_at && +x.done_at === +f.cash_at && +f.cash_at <= +f.received_at, 'el efectivo queda en la hora en que lo tuvo', [x, f]);
+    await q(`update delivery_settings set proof = false where business_id = $1`, [B]);
+    x = await q1(`select note->>'es' as t from operation_events e join operations o on o.id = e.operation_id where o.number = $1 and e.kind = 'delivered'`, [a.n]); ok(/cobró \$23 en efectivo · al negocio \$20 · propina \$3$/.test(x?.t), '(17) con la cuenta de la propina', x);
+    r = await pide(a.id); ok(r.ok && r.ya && (await eventos(a.n)) === 1, '(25) decidir dos veces es una', r);
+    x = await q(`select actor_id, reason from audit_entries where action = 'pedido.cobro_tarde' and target_id = (select id::text from operations where number = $1)`, [a.n]); ok(x.length === 1 && x[0].actor_id === EMP, '(25) una entrada en la auditoría', x);
+    x = await q1(`select count(*)::int as n from notifications where ref_id = $1 and user_id = $2::uuid`, [a.n, CLI]); n = await nuevo(); await suelto(A.u, n, 2300); r = await q1(`select count(*)::int as n from notifications where ref_id = $1 and user_id = $2::uuid`, [n, CLI]);
+    ok(x.n === r.n && x.n > 0, '(19) el cliente recibe lo mismo que con el paso normal', [x, r]);
+
+    a = await abierto(1900); r = await pide(a.id); x = await q1(`select note->>'es' as t from operation_events e join operations o on o.id = e.operation_id where o.number = $1 and e.kind = 'delivered'`, [a.n]); ok(r.ok && /faltaron \$1\).*propina \$0$/.test(x?.t), '(17) menos dinero: falta lo que falta', [r, x]);
+    ok((await q1(`select count(*)::int as n from notifications where tpl = 'biz_dlv_falta' and ref_id = $1`, [a.n])).n === 1, 'y el negocio se entera de lo que faltó');
+    a = await abierto(); await suelto(A.u, a.n, 2100); r = await pide(a.id); ok(!r.ok && /otro monto/.test(r.msg.es), 'si dijo dos montos, hay que elegir uno', r); r = await pide(a.id, { monto: 999 }); ok(!r.ok, 'no vale uno que no dijo', r);
+    r = await pide(a.id, { monto: 2100 }); ok(r.ok && (await op(a.n)).cash === 2100, 'y se cierra con el elegido', r);
+    f = (await filas(nPanel))[0]; r = await pide(f.id); x = await op(nPanel); ok(r.ok && x.cash === 2300 && x.did === A.d && (await filas(nPanel))[0].in_order, 'cerrado por el panel sin efectivo: se le anota', [r, x]);
+    const antes = (await R.corteDe(B)).find((y) => y.id === A.d).hoy; f = (await filas(doble))[0]; r = await pide(f.id); x = await op(doble); const des = (await R.corteDe(B)).find((y) => y.id === A.d).hoy;
+    ok(r.ok && x.did === Z.d && x.cash === 2300 && !(await filas(doble))[0].in_order && des.efectivo - antes.efectivo === 2000 && des.propinas - antes.propinas === 300, 'doble: el pedido no se toca y su efectivo sale en el corte', [r, x, antes, des]);
+    f = (await filas(nFuera))[0]; await mueve(async (c) => { await c.query(`update delivery_assignments set from_at = now() - interval '26 hours', to_at = now() - interval '24 hours' where id = $1`, [f.assignment_id]); await c.query(`update delivery_late_steps set phone_at = now() - interval '25 hours' where id = $1::bigint`, [f.id]); });
+    r = await pide(f.id); const ayer = (await q1(`select ((now() - interval '25 hours') at time zone 'America/New_York')::date::text as d`)).d, de = async (d) => (await R.corteDe(B, d)).find((y) => y.id === F.d);
+    x = [await de(ayer), await de(null), (await R.repartidoresDe(B)).some((y) => y.id === F.d)]; ok(r.ok && x[0]?.estado === 'removed' && x[0].hoy.efectivo === 2000 && !x[1] && x[2] === false, '(20) el retirado sale en el corte, el día en que cobró, y no vuelve al equipo', [r, x]);
+
+    a = await abierto(); r = await pide(a.id, { d: 'no_cobro' }); ok(!r.ok, '(22) «no cobró» pide el motivo', r);
+    r = await pide(a.id, { d: 'no_cobro', m: 'La clienta dice que no pagó' }); x = await op(a.n); ok(r.ok && x.status === 'confirmed' && x.cash === null && (await R.asignarRepartidor(B, a.n, (await otro()).d, DUE)).ok, '(22) el pedido sigue y se puede asignar', [r, x]);
+    x = await CT.misCobrosTarde(A.u); x = x.find((y) => y.id === a.id); ok(x?.decision === 'no_cobro' && x.motivo && x.puedeNoEstarDeAcuerdo, 'el repartidor ve qué se decidió y por qué', x);
+    ok(!(await CT.noDeAcuerdo(Z.u, a.id, 'x')).ok, 'otro repartidor no reclama por él'); r = await CT.noDeAcuerdo(A.u, a.id, 'Sí me pagó'); f = (await filas(a.n))[0]; ok(r.ok && f.status === 'open' && !f.blocks && f.disputed_at && f.incident_id, '«no estoy de acuerdo» lo abre para el equipo, sin parar el pedido', [r, f]);
+    r = await pide(a.id, { d: 'sin_efecto', m: 'otra vez' }); ok(!r.ok && /equipo/.test(r.msg.es), 'y el negocio ya no lo decide', r); r = await pide(a.id, { d: 'no_cobro', m: 'Visto con la clienta', q: { equipo: staff } }); ok(r.ok && (await q1(`select status from delivery_incidents where id = $1`, [f.incident_id])).status === 'resolved', 'lo decide el equipo y su caso se cierra', r);
+    ok(!(await CT.noDeAcuerdo(A.u, a.id, 'otra')).inc && (await filas(a.n))[0].status === 'resolved', 'y no se reabre otra vez');
+    f = await filas(dos); r = await pide(f[0].id); x = await filas(dos); ok(r.ok && x[0].outcome === 'cobro' && x[1].status === 'open' && (await op(dos)).did === A.d, '(26) decidir uno deja el otro abierto', [r, x.map((y) => y.status)]);
+    r = await pide(x[1].id); x = await filas(dos); ok(r.ok && !x[1].in_order && (await op(dos)).did === A.d && (await eventos(dos)) === 1, '(26) y el segundo se anota aparte', [r, x[1]]);
+    a = await abierto(); await mueve((c) => c.query(`update operations set alcohol = true where number = $1`, [a.n])); x = (await CT.listarCobros({ negocio: B, userId: DUE }, { numero: a.n })).filas[0]; r = await pide(a.id); ok(!r.ok && x.caso === 'alcohol' && !x.puede.includes('cobro') && (await op(a.n)).status === 'confirmed', '(21) con alcohol sin la identificación: el negocio no', [r, x]);
+    r = await pide(a.id, { q: { equipo: staff } }); x = await op(a.n); ok(r.ok && x.status === 'confirmed' && x.cash === null && !(await filas(a.n))[0].in_order && !(await R.asignarRepartidor(B, a.n, (await otro()).d, DUE)).ok, '(21) el equipo lo anota: el pedido no se cierra ni se vuelve a cobrar', [r, x]);
+
+    console.log('4 · A la vez');
+    a = await abierto(); r = await Promise.all([pide(a.id), pide(a.id), pide(a.id, { d: 'no_cobro', m: 'no pagó' }), pide(a.id, { q: { equipo: staff } })]); f = (await filas(a.n))[0]; x = await op(a.n);
+    ok(f.status === 'resolved' && (f.outcome === 'cobro' ? x.status === 'done' && (await eventos(a.n)) === 1 : x.status === 'confirmed') && r.filter((y) => y.ok && !y.ya).length === 1, '(25) cuatro decisiones a la vez: una', [r, x]);
+    for (let i = 0; i < 6; i++) { n = await nuevo(); await otro(); await Promise.all([suelto(A.u, n, 2300), R.asignarRepartidor(B, n, Z.d, DUE)]); f = await filas(n); x = await op(n);
+      if (!(x.status === 'done' && x.did === A.d && x.cash === 2300 && !f.length || x.status === 'confirmed' && f.length === 1 && f[0].blocks)) { ok(false, 'entregar y reasignar a la vez: se cobra o se guarda', [x, f]); break; } if (i === 5) ok(true, 'entregar y reasignar a la vez (6 veces): se cobra o se guarda, nunca se pierde'); }
+    { // Con el pedido tomado por otra conexión: el paso espera y lee lo nuevo; una base con prisa falla sin dejar nada a medias.
+      n = await nuevo(); const c = await db.connect(); await c.query('begin'); await c.query(`update operations set driver_id = null where number = $1`, [n]); const p = suelto(A.u, n, 2300); await new Promise((z) => setTimeout(z, 300)); await c.query('commit'); r = await p; ok(r.guardado && (await filas(n)).length === 1, 'el pedido cambia mientras el paso espera: se guarda', r);
+      f = (await filas(n))[0]; const c2 = await db.connect(); await c.query('begin'); await c.query(`select 1 from operations where number = $1 for update`, [n]); await c2.query('begin'); await c2.query(`set local lock_timeout = '400ms'`);
+      x = await falla(() => c2.query(`update operations set driver_id = $2::bigint where number = $1`, [n, Z.d])); await c2.query('rollback'); await c.query('rollback'); c.release(); c2.release(); ok(x?.code === '55P03' && (await op(n)).did === null, 'y quien no puede esperar falla limpio', x);
+      // Asignar a otro mientras se guarda el cobro: gana quien tomó el pedido primero y el otro ve lo que quedó.
+      const n2 = await nuevo(); await quita(n2); const d = await db.connect(); await d.query('begin'); await d.query(`select 1 from operations where number = $1 for update`, [n2]);
+      await d.query(`insert into delivery_late_steps (operation_id, business_id, city_id, assignment_id, driver_id, driver_user, cash_cents) select a.operation_id, a.business_id, a.city_id, a.id, a.driver_id, a.driver_user, 2300 from delivery_assignments a join operations o on o.id = a.operation_id where o.number = $1`, [n2]);
+      const p2 = R.asignarRepartidor(B, n2, (await otro()).d, DUE); await new Promise((z) => setTimeout(z, 300)); await d.query('commit'); d.release(); r = await p2; ok(!r.ok && /ya cobró/.test(r.msg.es) && (await op(n2)).did === null, 'asignar mientras se guarda el cobro: ve el cobro y no asigna', r); }
+
+    console.log('5 · El plazo y los datos');
+    a = await abierto(); const hace = (h) => mueve((c) => c.query(`update delivery_late_steps set received_at = now() - make_interval(hours => $2::int) where id = $1::bigint`, [a.id, h])), al = () => q1(`select count(*)::int as n from money_alerts where kind = 'cash_late_stuck' and subject_id = 'cobro:' || $1`, [a.id]);
+    await CT.barrerCobrosTarde(); f = (await filas(a.n))[0]; ok(!f.team_at && !f.alert_at && !(await al()).n, 'recién llegado: nada');
+    await hace(25); await CT.barrerCobrosTarde(); await CT.barrerCobrosTarde(); f = (await filas(a.n))[0]; x = await q(`select status from queue_items where queue = 'entrega' and subject_kind = 'delivery_incident' and subject_id = $1`, [String(f.incident_id)]);
+    ok(f.team_at && x.length === 1 && x[0].status === 'open' && f.status === 'open' && !(await al()).n, '(31) a las 24 horas pasa a la cola del equipo, una vez', [f, x]);
+    await hace(73); await CT.barrerCobrosTarde(); await CT.barrerCobrosTarde(); f = (await filas(a.n))[0]; ok((await al()).n === 1 && f.status === 'open' && (await op(a.n)).status === 'confirmed', '(31) a las 72 sale la alerta y nada se decide solo', f);
+    r = await pide(a.id); x = await q1(`select status from queue_items where queue = 'entrega' and subject_kind = 'delivery_incident' and subject_id = $1`, [String(f.incident_id)]); ok(r.ok && x.status === 'decided', 'al decidir, su caso sale de la cola', [r, x]);
+    x = await q(`select tabla, columna, accion from data_map where tabla in ('delivery_assignments', 'delivery_late_steps')`).catch((e) => [{ e: e.message }]); ok(x.length === 3 && x.every((y) => y.accion === 'guardar'), '(32) las dos tablas están en el mapa de datos', x);
+  } catch (e) { fallas++; console.log('  ✗ se cayó:', e.stack?.slice(0, 1500)); }
+  finally { await db.end().catch(() => undefined); }
+  console.log(`\n${checks - fallas}/${checks} comprobaciones${fallas ? ` · ${fallas} fallas` : ''}`);
+  process.exit(fallas ? 1 : 0);
+})();

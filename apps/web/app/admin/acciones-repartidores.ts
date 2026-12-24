@@ -49,6 +49,23 @@ export async function dlvLevantar(id: string, motivo: string): Promise<ResAdm> {
   return r;
 }
 
+/* 0829 · Un cobro en efectivo que subió tarde, decidido por el equipo (también los que llevan alcohol y los que el repartidor no aceptó). La ciudad del rol, su propia persona
+   y su propio negocio los revisa lib/cobro-tardio.ts. */
+export async function dlvCobros(o: { decididos?: boolean; numero?: string; antes?: string } = {}): Promise<{ filas: Array<import("@/lib/cobro-tardio").CobroTardio>; mas: string | null } | null> {
+  const s = await staff();
+  if (!s || !s.puede("dlv", "editar")) return null;
+  return (await import("@/lib/cobro-tardio")).listarCobros({ equipo: s }, { decididos: o?.decididos === true, numero: typeof o?.numero === "string" ? o.numero : null, antes: typeof o?.antes === "string" ? o.antes : null });
+}
+export async function dlvCobroDecidir(cobro: string, decision: "cobro" | "no_cobro" | "sin_efecto", motivo: string, monto: number | null): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("dlv", "editar")) return no(E2("Tu rol solo puede ver Repartidores.", "Your role can only view Couriers."));
+  const r = await (await import("@/lib/cobro-tardio")).resolverCobro({ equipo: s }, String(cobro ?? ""), decision, { motivo: String(motivo ?? ""), monto: typeof monto === "number" ? monto : null });
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  return { ok: true };
+}
+
 /* 9w-9 · Pausar o reanudar los pagos de un repartidor: dinero, así que pide el motivo y queda en la auditoría (pausarPagos exige Transacciones › aprobar). */
 export async function dlvPausarPagos(uid: string, pausar: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);

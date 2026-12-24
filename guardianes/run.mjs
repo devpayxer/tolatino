@@ -21177,7 +21177,7 @@ const guardianes = {
         liqSoltar: ["soltarLiquidacion"], evtCupo: ["ajustarCupo"], evtExtenderVenta: ["extenderVenta"] },
       [A + "acciones-crecimiento.ts"]: { destacadoFijar: ["fijarDestacado"], destacadoRetirar: ["retirarDestacado"], destacadoEvtFijar: ["fijarDestacadoEvento"], patrocinioTerminar: ["terminarPorAdmin"],
         patrocinioEventoTerminar: ["terminarPorAdminEvento"] },
-      [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
+      [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"], dlvCobroDecidir: ["resolverCobro"] },
       [A + "acciones-reparto.ts"]: { repDevolver: ["devolverTramo"], repAjuste: [], repAjusteDecidir: ["decidirAjuste"], repReclamo: [], tramoQuitar: ["reasignarTramo"], lkRevocar: ["revocarLinkEquipo"], repDevolucionDecidir: ["decidirDevolucionFirma"] },
       [A + "acciones-reparto-vivo.ts"]: { envioCancelar: ["cancelarEnvioEquipo"], tramoRebuscar: ["volverABuscarEquipo"], cadaSemanaCambiar: ["cambiarCadaSemanaEquipo"], tramoCodigoAbrir: ["abrirCodigoEquipo"] },
       // 9al-13 (revisión de seguridad, M1/M2) · La constancia RAMP: ver el archivo, aprobar, rechazar y revocar preguntan antes si es lo suyo (rampEsSuya: su negocio o su persona).
@@ -21194,6 +21194,7 @@ const guardianes = {
         driveCulpaPrevia: ["previaCulpaStaff"], driveResolver: ["cerrarDriveStaff"], driveDevolver: ["devolverCulpaDoorDashStaff"], driveCredito: ["creditoDoorDashStaff"] },
     };
     const SIN_NEGOCIO = [
+      ["apps/web/app/admin/acciones-repartidores.ts", ["dlvCobros"], "0829: la lista de cobros por aclarar (lectura): no cambia nada; quién puede decidir cada uno lo dice puedeDecidir"],
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
       [ACG, ["etiquetaGuardar"], "el rótulo ES/EN de una etiqueta de Auto de toda la plataforma (esp_etiquetas, 0516): no recibe ni cambia un negocio"],
       ["apps/web/app/admin/acciones-permisos.ts", ["reglaAgregar", "reglaEstado", "subControl"], "CA-7a: las reglas de permisos de un estado entero y el control de una subcategoría entera (de toda la plataforma): no reciben ni cambian un negocio"],
@@ -27794,7 +27795,7 @@ const guardianes = {
       ["alertas", "barrerVacantes", "vacantes"], ["repartidor-ofertas", "vencerOfertas", "ofertas"], ["repartidor-barrido", "purgarFotosEntrega", "fotosEntrega"],
       ["repartidor-barrido", "soltarTomados", "colasTomado", true], ["mensajes-purga", "purgarFotosSinEnviar", "fotosSinEnviar"], ["fotos-variantes", "barrerVariantes", "fotosVariantes"],
       ["fotos-revision", "barrerRevision", "fotosRevision"], ["fotos-privadas", "barrerPrivadas", "fotosPrivadas"], ["ayuda-cita", "cerrarDevueltosSinRespuesta", "ayudaDevuelto"],
-      ["repartidor-auto", "asignarSolos", "repartoSolo"]];
+      ["repartidor-auto", "asignarSolos", "repartoSolo"], ["cobro-tardio", "barrerCobrosTarde", "cobroTardio"]];
     const EXC_ND = {
       "sistema/salud.avisarLlavesQueVencen": { "for (const u of equipo) {": "un aviso a cada persona del equipo, cada uno con su .catch (no es un barrido por elemento)" },
       "sistema/despliegues.vigilarRespaldos": { "for (const u of equipo) { await avisar(": "un aviso a cada persona del equipo, cada uno con su .catch (no es un barrido por elemento)" },
@@ -31049,6 +31050,11 @@ const guardianes = {
       ["apps/web/lib/nadie-abre.ts", "with r as (select o.id, o.city_id, d.user_id as uid, d.display_name as rep", "A-1 · las tres pruebas de «nadie abre» son de quien lleva ESE pedido (d.id = o.driver_id), fijo o independiente; el negocio no se lee del repartidor"],
       ["apps/web/lib/nadie-abre.ts", "select o.id::text, o.business_id as negocio, d.display_name as rep, o.stage, o.alcohol from operations o join delivery_drivers d", "A-1 · avisa «nadie abre» quien lleva ESE pedido (d.id = o.driver_id), fijo o independiente; el negocio sale del pedido"],
       ["apps/web/lib/chofer.ts", "select r.business_id as biz from trip_runs r join delivery_drivers d on d.id = r.driver_id", "la salida (trip_runs) es del negocio y él la asigna a SUS choferes (asignarChofer acota business_id): un independiente nunca tiene una"],
+      ["fn:operations_asignaciones", "from delivery_drivers d where d.id = new.driver_id", "quién tuvo cada pedido (0829): la fila del que se acaba de asignar, la que sea; el negocio y la ciudad salen del pedido"],
+      ["apps/web/lib/cobro-tardio.ts", "join delivery_drivers d on d.id = l.driver_id where l.id = $1::bigint", "el repartidor que tuvo ese pedido, por su fila (l.driver_id): el negocio y la ciudad salen del cobro, valga para fijo o independiente"],
+      ["apps/web/lib/cobro-tardio.ts", "d.display_name as rep, d.status = 'active' as activo", "el repartidor que tuvo ese pedido, por su fila (l.driver_id): el negocio y la ciudad salen del cobro, valga para fijo o independiente"],
+      ["apps/web/lib/cobro-tardio.ts", "and l.warned_at is null", "el repartidor que tuvo ese pedido, por su fila (l.driver_id): el negocio y la ciudad salen del cobro, valga para fijo o independiente"],
+      ["apps/web/lib/cobro-tardio.ts", "and l.alert_at is null", "el repartidor que tuvo ese pedido, por su fila (l.driver_id): el negocio y la ciudad salen del cobro, valga para fijo o independiente"],
       ["apps/web/lib/repartidor-admin.ts", "o.business_id as biz, o.city_id as city from operations o join delivery_drivers d on d.id = o.driver_id where o.number = $1 and d.user_id = $2", "la incidencia de un pedido que llevó esa persona: el negocio y la ciudad salen del pedido, valga para fijo o independiente"],
       ["apps/web/lib/repartidor-admin.ts", "update delivery_drivers set online = false where user_id = $1 and status = 'active'", "una sanción de To'Latino desconecta a la persona en TODAS sus fuentes: lo que la mantiene fuera es la base (delivery_drivers_fuente y driver_profiles_antes miran repartidor_sancionado, y la sanción ya está escrita); esto y el perfil la apagan a la vista"],
       ["apps/web/lib/repartidor-admin.ts", "update trip_runs r set driver_id = null", "las salidas son de negocios (solo fijos); el join por persona no supone negocio"],

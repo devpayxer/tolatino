@@ -4,7 +4,7 @@ import { auditar, type Staff } from "./admin";
 import { valor } from "./config";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { detPanel, encargoEnSuDiaSql, KIND_REPARTO, listoParaRepartoSql, NUM_REPARTO } from "./reparto-comun";
+import { COBRO_ABIERTO, cobroPorAclarar, detPanel, encargoEnSuDiaSql, KIND_REPARTO, listoParaRepartoSql, NUM_REPARTO } from "./reparto-comun";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 import { puntoValido } from "./ruta-servidor";
 import { esSuNegocio, esSuPersona } from "./su-persona";
@@ -42,6 +42,7 @@ export async function ofrecer(negocio: string, numero: string, actorId: string |
     if (sale) return { ok: false, msg: sale };
     if (o.who === "external") return no("Este negocio entrega con una app externa.", "This business delivers with an external app.");
     if (o.driver) return no("Ese pedido ya tiene repartidor.", "That order already has a driver.");
+    if (await cobroPorAclarar(c, o.id)) return { ok: false, msg: COBRO_ABIERTO }; // un cobro en efectivo por aclarar: primero se decide
     // 9dd-3 · Un solo reparto: el pedido que ya va por el respaldo (con el pedido bloqueado, como lo bloquea quien lo manda) no se ofrece al equipo.
     if (await (await import("./drive-despacho")).driveVivo(c, o.id, true)) return no("Este pedido ya lo tiene DoorDash.", "DoorDash already has this order.");
     if ((await c.query(`select 1 from delivery_offers where operation_id = $1::bigint and leg_id is null and status = 'open' and expires_at > now()`, [o.id])).rowCount) return no("Ya hay una oferta abierta para ese pedido.", "There is already an open offer for that order.");
@@ -146,6 +147,8 @@ export async function aceptarOferta(userId: string, ofertaId: string): Promise<R
     const sale = o?.enc && o.status === "confirmed" ? await (await import("./encargo-salida")).noSaleAun(c, op, o.futuro) : null; // P-2b
     if (sale) return { ok: false, msg: sale };
     if (!o || o.status !== "confirmed" || o.stage === "delivered" || !o.listo) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ese pedido ya no está activo.", "That order is no longer active."); }
+    // Un repartidor dijo que ya cobró este pedido: la oferta se cierra y nadie lo toma hasta que el negocio lo decida (la base lo repite).
+    if (await cobroPorAclarar(c, op)) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return { ok: false, msg: { es: "El negocio está aclarando un cobro de este pedido. Por ahora no se puede tomar.", en: "The business is sorting out a payment on this order. It cannot be taken for now." } }; }
     if (o.driver) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ya la tomó otro repartidor.", "Another driver already took it."); }
     await c.query(`update delivery_offers set status = 'accepted', accepted_driver = $2::bigint where id = $1::bigint`, [f.id, d.id]);
     await c.query(`update operations set driver_id = $2::bigint, updated_at = now() where id = $1::bigint`, [f.op, d.id]);

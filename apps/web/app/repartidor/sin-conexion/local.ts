@@ -35,11 +35,20 @@ export async function leerCola(): Promise<Cola> {
     return (await ALM.todos<FilaCola>("cola")).filter(mia).sort((a, b) => a.at - b.at).map(({ numero, paso, a, efectivo, at, no, de }) => ({ numero, paso, ...(a ? { a } : {}), efectivo, at, ...(no ? { no } : {}), ...(de ? { de } : {}) }));
   } catch { return []; }
 }
-export async function guardarCola(c: Cola) {
-  try {
-    for (const x of (await ALM.todos<FilaCola>("cola")).filter(mia)) await ALM.quitar("cola", x.id);
-    for (const x of c) await ALM.poner("cola", { ...x, ...(x.de || dueno ? { de: x.de ?? dueno } : {}), id: `${x.numero}:${x.paso}:${x.at}` });
-  } catch { /* sin almacenamiento: el paso sigue en la pantalla */ }
+/* Cada paso entra y sale solo, por su id: lo que se toca mientras se envía otro no se pisa, y la cola nunca queda vacía a medias. */
+const idDe = (x: Cola[number]) => `${x.numero}:${x.paso}:${x.at}`;
+export async function ponerPaso(x: Cola[number]) {
+  try { await ALM.poner("cola", { ...x, ...(x.de || dueno ? { de: x.de ?? dueno } : {}), id: idDe(x) }); } catch { /* sin almacenamiento: el paso sigue en la pantalla */ }
+}
+export async function quitarPaso(x: Cola[number]) {
+  try { await ALM.quitar("cola", idDe(x)); } catch { /* sin almacenamiento */ }
+}
+/* El mismo paso tocado otra vez cambia lo guardado, no lo repite: primero entra el nuevo y después salen los anteriores. */
+export async function reemplazarPaso(x: Cola[number]): Promise<Cola> {
+  const antes = (await leerCola()).filter((y) => y.numero === x.numero && y.paso === x.paso && y.at !== x.at);
+  await ponerPaso(x);
+  for (const y of antes) await quitarPaso(y);
+  return leerCola();
 }
 export async function guardarTurno(entregas: EntregaRep[], es: boolean) {
   if (!esApp()) return;

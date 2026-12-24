@@ -63,3 +63,6 @@ const suyoSql = (a: string) => `greatest(0, ${a}.total_cents - ${a}.tip_cents)`;
 export const efectivoNegocioSql = (a = "o") => `least(${a}.cash_collected_cents, ${suyoSql(a)})`;
 export const efectivoFaltaSql = (a = "o") => `(${suyoSql(a)} - ${efectivoNegocioSql(a)})`;
 export const propinaRealSql = (a = "o") => `case when ${a}.pay_mode = 'entrega' and ${a}.cash_collected_cents is not null then ${a}.cash_collected_cents - ${efectivoNegocioSql(a)} else ${a}.tip_cents end`;
+/* ¿El pedido espera que alguien decida un cobro en efectivo que subió tarde? Con el pedido ya bloqueado y en su propia consulta: ve lo que se guardó mientras esperaba. */
+export const COBRO_ABIERTO: { es: string; en: string } = { es: "Un repartidor dice que ya cobró este pedido. Primero decide qué pasó con ese cobro.", en: "A driver says they already collected cash for this order. First decide what happened with that payment." };
+export const cobroPorAclarar = async (c: Pick<import("pg").PoolClient, "query">, op: string): Promise<boolean> => !!(await c.query<{ x: boolean }>(`select op_cobro_por_aclarar($1::bigint) as x`, [op])).rows[0]?.x;

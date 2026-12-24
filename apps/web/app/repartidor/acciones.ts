@@ -25,8 +25,9 @@ import type { PruebaNadie } from "@/lib/encargo-no-entregado-comun";
 
 /* App To'Latino Repartidor: cada acción la hace el repartidor con su cuenta, sobre lo que el negocio le asignó. */
 type Bi = { es: string; en: string };
+// guardado: no se hizo, pero quedó guardado para que alguien lo decida: la cola ya lo puede soltar. fin: un paso sin efectivo que ya no tiene remedio; tampoco se reintenta.
 // sinSesion: la respuesta es «entra para seguir» (no un «no» de la base): la cola sin señal del teléfono no descarta ese paso (9w-7b, M6).
-type R = { ok: true; negocio?: string; ruta?: RutaToken | null; tramo?: string } | { ok: false; msg: Bi; sinSesion?: true; reintentar?: true };
+type R = { ok: true; negocio?: string; ruta?: RutaToken | null; tramo?: string } | { ok: false; msg: Bi; sinSesion?: true; reintentar?: true; guardado?: true; fin?: true };
 const NO: R = { ok: false, sinSesion: true, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
 async function quien() { if (!(await mismoOrigen())) return null; return yo(); }
 /* 9dd-5 · Lo de la segunda etapa (el alta del independiente, «Cobrar ahora» y la llamada con número oculto) no hace nada con la etapa 1, aunque alguien llame la acción
@@ -43,11 +44,11 @@ export async function repEnLinea(id: string, on: boolean): Promise<R> {
   if (!u) return NO;
   return enLinea(u.id, String(id ?? ""), !!on);
 }
-export async function repPaso(numero: string, paso: PasoRep, efectivo?: number, prueba?: { codigo?: string; foto?: string }): Promise<R> {
+export async function repPaso(numero: string, paso: PasoRep, efectivo?: number, prueba?: { codigo?: string; foto?: string }, hora?: string): Promise<R> {
   const u = await quien();
   if (!u) return NO;
   if (!["empezar", "recogi", "llegue", "entregado"].includes(paso)) return { ok: false, msg: { es: "Ese paso no existe.", en: "That step does not exist." } };
-  const pr = prueba && typeof prueba === "object" ? { codigo: typeof prueba.codigo === "string" ? prueba.codigo : undefined, foto: typeof prueba.foto === "string" ? prueba.foto : undefined } : {};
+  const pr = { hora: typeof hora === "string" ? hora : undefined, ...(prueba && typeof prueba === "object" ? { codigo: typeof prueba.codigo === "string" ? prueba.codigo : undefined, foto: typeof prueba.foto === "string" ? prueba.foto : undefined } : {}) };
   // 9al-8 · Un error crudo de la base (alcohol_entrega, sin_revision…) nunca llega a la pantalla: se dice en palabras (y no se confunde con «sin señal»).
   let r: Awaited<ReturnType<typeof pasoRepartidor>>;
   try { r = await pasoRepartidor(u.id, String(numero ?? ""), paso, efectivo, pr); } catch (e) { const m = errorDeBaseAlcohol(e); if (m) return { ok: false, msg: m }; throw e; }
@@ -366,4 +367,15 @@ export async function repDocumentoVer(id: string): Promise<{ ok: true; enlace: s
   const { enlaceDocumento } = await import("@/lib/repartidor-papeles");
   const e = await enlaceDocumento(u.id, String(id ?? ""));
   return e ? { ok: true, enlace: e.url } : { ok: false, msg: { es: "No pudimos abrir el documento.", en: "We could not open the document." } };
+}
+
+/* 0829 · Lo que subió tarde (lib/cobro-tardio.ts): el repartidor ve qué pasó con cada cobro suyo y, si se decidió que no cobró, dice una vez que no está de acuerdo. */
+export async function repCobrosTarde(): Promise<Array<import("@/lib/cobro-tardio").MiCobroTarde>> {
+  const u = await quien();
+  return u ? (await import("@/lib/cobro-tardio")).misCobrosTarde(u.id) : [];
+}
+export async function repCobroDesacuerdo(cobro: string, nota: string): Promise<R> {
+  const u = await quien();
+  if (!u) return NO;
+  return (await import("@/lib/cobro-tardio")).noDeAcuerdo(u.id, String(cobro ?? ""), String(nota ?? ""));
 }

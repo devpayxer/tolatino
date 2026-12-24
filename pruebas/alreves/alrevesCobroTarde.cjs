@@ -1,0 +1,45 @@
+// Prueba al revés del guardián cobroTardeNoSePierde (24 dic, 0829). Se inyecta el defecto, el guardián debe fallar con SU mensaje; se restaura.
+const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const X = ENT.RAIZ, G = 'cobroTardeNoSePierde';
+const L = 'apps/web/lib/', R = L + 'repartidor.ts', C = L + 'cobro-tardio.ts', O = L + 'repartidor-ofertas.ts', P = 'apps/web/app/repartidor/Repartidor.tsx', AP = 'apps/web/app/panel/acciones-repartidores.ts', AA = 'apps/web/app/admin/acciones-repartidores.ts', M = 'packages/db/migrations/0829_cobro_tardio.sql';
+const casos = [
+  [R, 'if (!o) return paso === "entregado" ? guardar(op) : {', 'if (!o) return {', 'de quien ya no tiene el pedido se guarda'],
+  [R, 'if (o.status !== "confirmed") return paso === "entregado" ? guardar(o.id) : {', 'if (o.status !== "confirmed") return {', 'que se canceló se guarda'],
+  [R, 'if (dejado?.n !== Number(efectivo)) return guardar(o.id);', '', 'no se contesta «listo»'],
+  [C, 'on conflict (operation_id, driver_user) do nothing ', '', 'una fila por persona'],
+  [P, 'if (!r.guardado && !(r.fin && x.efectivo === undefined)) { resto.push(x); continue; }', '', 'la cola suelta un paso solo'],
+  [P, 'if (Date.now() - enviando.current < 90000) return;', '', 'dos envíos de la cola a la vez'],
+  [M, "(s.status = 'open' and s.blocks or s.outcome = 'cobro' and not s.in_order)", "(s.status = 'open' and s.blocks)", 'op_cobro_por_aclarar'],
+  [M, 'new.driver_id is not null and new.driver_id is distinct from old.driver_id then', 'false then', 'no pasa a otro repartidor'],
+  [M, 'new.cash_collected_cents is not null and new.cash_collected_cents is distinct from old.cash_collected_cents then', 'false then', 'no se cobra otra vez'],
+  [M, "new.cancelled_by is not distinct from 'admin' then return new", 'true then return new', 'solo cancela el equipo'],
+  [M, 'create trigger drive_deliveries_aclarar_cobro before insert on drive_deliveries for each row execute function drive_deliveries_cobro_abierto();', '', 'paran el pedido y a DoorDash'],
+  [R, 'if (driverId !== null && (await cobroPorAclarar(c, o.id))) return', 'if (false) return', 'miran si hay un cobro'],
+  [O, 'if (await cobroPorAclarar(c, op)) {', 'if (false) {', 'miran si hay un cobro'],
+  [L + 'repartidor-auto.ts', 'and not op_cobro_por_aclarar(o.id)', '', '«Ofrecer solo»'],
+  [M, 'cuenta_que_queda(x.driver_user) = cuenta_que_queda(new.resolved_by)', 'x.driver_user = new.resolved_by', 'no deja que decida el repartidor'],
+  [C, 'if (await esSuPersona(c, quien, ...f.uids)) return { puede: [], porque: PROPIO };', '', 'nadie decide lo suyo'],
+  [C, 'if (!equipo && f.caso === "alcohol") return', 'if (false) return', 'es solo del equipo'],
+  [C, 'await auditar(c, {', 'void auditar(c, {', 'la misma transacción'],
+  [AP, 'mas: string | null } | null> {\n  const a = await entrar(id, "ord");', 'mas: string | null } | null> {\n  const a = await entrar(id, "ord", "dlv");', '«Entrega» sola no alcanza'],
+  [AA, 'if (!s || !s.puede("dlv", "editar")) return no(E2("Tu rol solo puede ver Repartidores.", "Your role can only view Couriers."));\n  const r = await (await import("@/lib/cobro-tardio"))', 'if (!s) return no("");\n  const r = await (await import("@/lib/cobro-tardio"))', 'Repartidores › editar'],
+  [L + 'repartidor-admin.ts', 'export async function levantarSancion(', 'export const suelta = (c: PoolClient) => c.query(`update delivery_late_steps set warned_at = now()`);\nexport async function levantarSancion(', 'solo en lib/cobro-tardio.ts'],
+  [C, 'await cerrarEntrega(c, { id: f.op }, monto, ef,', 'await cerrarOtro(c, { id: f.op }, monto, ef,', 'con la misma función'],
+  [L + 'barrido.ts', 'barrerCobrosTarde()', 'nada()', 'corre en el barrido'],
+  [C, 'set alert_at = now() where id', "set alert_at = now(), status = 'resolved' where id", 'nunca decide un cobro'],
+];
+let bien = 0;
+for (const [f, a, b, dice] of casos) {
+  const ruta = path.join(X, f), orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { console.log(`  ✗ ${G}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  let l;
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: X, stdio: 'pipe' }); }
+  catch (e) { l = String(e.stderr).split('\n').find((x) => x.includes(`[${G}]`) && x.includes(dice)); } finally { fs.writeFileSync(ruta, orig); }
+  console.log(`  ${l ? '✓' : '✗'} ${G} al revés (${f.split('/').pop()}: ${a.trim().slice(0, 50)}) → ${(l ?? 'no lo cazó').trim().slice(0, 170)}`);
+  if (l) bien++;
+}
+const limpio = require('../lib/alreves-fin.cjs')(X, { mostrar: true });
+console.log(`\n${bien}/${casos.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+if (bien !== casos.length || !limpio) process.exit(1);
