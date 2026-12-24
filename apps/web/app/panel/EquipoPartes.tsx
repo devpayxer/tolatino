@@ -4,11 +4,12 @@
 import { primerNombre } from "@/lib/nombre";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { abre, dichas, esParte, partesDelNegocio, puestoDe, puestos, type Negocio2, type ParteDicha } from "@/lib/equipo-partes";
+import { fechaEn } from "@/lib/zona";
 import { equipoPermisos } from "./acciones-equipo";
 import type { Ctx, Sec } from "./Panel";
 
-/* «23 dic · 8:32 PM», hora del Este (la del negocio). */
-const fechaCorta = (iso: string, es: boolean) => { const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", ...o }).format(new Date(iso)); return `${f({ day: "numeric", month: "short" })} · ${new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })}`; };
+/* «23 dic · 8:32 PM», en la hora de la ciudad del negocio. */
+const fechaCorta = (iso: string, es: boolean, tz: string) => `${fechaEn(iso, es, tz, { day: "numeric", month: "short" })} · ${fechaEn(iso, false, tz, { hour: "numeric", minute: "2-digit" })}`;
 export const negocioDe = (c: Ctx): Negocio2 => ({ cat: c.d.cat, evt: c.d.evtAplica, dlv: (c.d.cat === "NEG-FOOD" || c.d.cat === "NEG-MERC") && c.d.mods.includes("pedidos") });
 /* Lo que quien mira puede dar: lo que él mismo tiene (la dueña, todo). */
 const puedeDar = (c: Ctx, k: string) => abre(c.d, k);
@@ -66,7 +67,7 @@ export function permisosDetalle(c: Ctx, mid: string): Sec {
   // JT · Lo que se cambió, quién y cuándo: solo lo ve el dueño (sale de la auditoría; lib/equipo-permisos › cambiosDePartes).
   const hist: Bloque[] = m.cambios?.length ? [{ type: "timeline", k: E2("CAMBIOS", "CHANGES"), items: m.cambios.map((x) => {
     const da = dichas(x.partes.filter((k) => !x.antes.includes(k)), E2), qu = dichas(x.antes.filter((k) => !x.partes.includes(k)), E2), q = x.quien ?? "To’Latino";
-    return { t: [da ? E2(`${q} le dio: ${da}`, `${q} gave: ${da}`) : null, qu ? E2(`${da ? "le" : `${q} le`} quitó: ${qu}`, `${da ? "" : `${q} `}removed: ${qu}`) : null].filter(Boolean).join(" · ") || E2(`${q} lo dejó sin panel`, `${q} set no dashboard`), s: fechaCorta(x.at, c.es) };
+    return { t: [da ? E2(`${q} le dio: ${da}`, `${q} gave: ${da}`) : null, qu ? E2(`${da ? "le" : `${q} le`} quitó: ${qu}`, `${da ? "" : `${q} `}removed: ${qu}`) : null].filter(Boolean).join(" · ") || E2(`${q} lo dejó sin panel`, `${q} set no dashboard`), s: fechaCorta(x.at, c.es, c.d.hoy.tz) };
   }) }] : [];
   // S-71 · El negocio cambió de dueño: lo que abría está vacío hasta que el dueño nuevo decida; se lo devuelve con un toque (y Guardar).
   const antes = m.antes.filter((k) => esParte(k) && puedeDar(c, k)), vuelve: Bloque[] = antes.length && !m.partes.length && !m.dicho && F.d.partes === null

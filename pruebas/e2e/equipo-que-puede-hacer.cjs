@@ -106,7 +106,8 @@ const partes = async (mid) => (await q1(`select array_to_string(array(select unn
 
     // La invitación de noche espera y sale en la mañana, una vez
     const AV = P.accion('lib/avisos');
-    i = await invita('duena', await nueva('nocturna'), ['ord']);
+    const telN = await nueva('nocturna'); await q1(`update users set notif_prefs = coalesce(notif_prefs, '{}'::jsonb) - 'quiet' where id = $1 returning id`, [u.nocturna]);
+    i = await invita('duena', telN, ['ord']);
     await q1(`update notifications set sms_status = 'silencio', sms_id = null where user_id = $1 and tpl = 'equipo_invitado' returning id`, [u.nocturna]);
     await q1(`update business_members set invited_at = (date_trunc('day', now() at time zone 'America/New_York') - interval '1 hour') at time zone 'America/New_York' where id = $1::uuid returning id`, [i.m.id]);
     const st = async () => q1(`select sms_status as s, sms_id::text as sms from notifications where user_id = $1 and tpl = 'equipo_invitado' order by id desc limit 1`, [u.nocturna]);

@@ -4,7 +4,7 @@ const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const M = 'packages/db/migrations/0116_ayuda_base.sql', L = 'apps/web/lib/compa/ayuda-indice.ts', X = 'scripts/ayuda/indexar.mjs', D = 'infra/pruebas/deploy.sh',
   CI = '.github/workflows/ci.yml', PG = 'apps/web/app/(app)/ayuda/page.tsx', AR = 'apps/web/app/(app)/ayuda/[slug]/page.tsx', CA = 'apps/web/app/(app)/ayuda/CentroAyuda.tsx',
-  P1 = 'docs/ayuda/ayuda-con-el-pedido.md', P2 = 'docs/ayuda/cuenta-entrar.md', P3 = 'docs/ayuda/admin-equipo.md', P4 = 'docs/ayuda/panel-pedidos.md', EQ = 'apps/web/app/panel/Equipo.tsx';
+  P1 = 'docs/ayuda/ayuda-con-el-pedido.md', P2 = 'docs/ayuda/cuenta-entrar.md', P3 = 'docs/ayuda/admin-equipo.md', P4 = 'docs/ayuda/panel-pedidos.md', EQ = 'apps/web/app/panel/EquipoPartes.tsx';
 const casos = [
   // ayudaConForma
   ['ayudaConForma', P1, '\n## English\n', '\n## In English\n'],
@@ -25,7 +25,7 @@ const casos = [
   ['ayudaSinFaseInterna', P1, '| Devolución |', '| Devolución (2i) |'],
   ['ayudaSinFaseInterna', P1, 'the refund goes back to that card when the business or To\'Latino makes it', 'Card refunds arrive with Stripe'],
   ['ayudaSinFaseInterna', P2, '## Para El Compa\n<!-- solo-equipo -->', '## Para El Compa (llega con el bloque 7d)'],
-  ['ayudaSinFaseInterna', EQ, 'Invitación guardada, pero el SMS no salió (ese número pidió no recibir mensajes de To\'Latino): avísale tú a la persona.', 'El SMS sale con la Fase 2.'], // 9b-3 · el texto de hoy
+  ['ayudaSinFaseInterna', EQ, 'Invitación guardada, pero el SMS no salió. Mándale tú el enlace: está en su invitación.', 'El SMS sale con la Fase 2.'], // 9b-3 · el texto de hoy
   // compaAyudaPorAudiencia
   ['compaAyudaPorAudiencia', P3, 'Audiencia: equipo. Tema: equipo._', 'Audiencia: vecino. Tema: cuenta._'],
   ['compaAyudaPorAudiencia', P4, 'Audiencia: negocio. Tema: panel._', 'Audiencia: vecino. Tema: pedidos._'],

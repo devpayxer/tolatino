@@ -1,7 +1,7 @@
 -- 1246 · Equipo · S-71 (docs/diseno/plan/carril-equipo.md, E-2 regla 9) · Cuando un negocio cambia de dueño, quien llega dice qué puede hacer cada persona.
 -- Un disparador sobre businesses.owner_user_id: vale para la transferencia, el reclamo aprobado, la unión y lo que venga, sin que cada camino se tenga que acordar.
 --   · las invitaciones sin aceptar se cancelan (primero: la que se acepte en ese instante cae en el paso siguiente);
---   · las partes del panel de los demás quedan vacías; lo que abrían se guarda en partes_antes para que el dueño nuevo lo devuelva con un toque.
+--   · las partes del panel de los demás quedan vacías (también las de quien tiene el panel quitado, que equipo_hoy no trae: aquí se escriben, no se decide quién entra); lo que abrían se guarda en partes_antes para que el dueño nuevo lo devuelva con un toque.
 -- Sus citas, su ficha pública y su silla rentada no se tocan. El aviso a cada persona sale del barrido (lib/equipo-cambio-dueno.ts).
 -- compatible: solo agrega dos columnas que pueden ir vacías, un disparador y una plantilla; la app de antes no las usa.
 begin;
@@ -16,7 +16,7 @@ begin
   update business_members set status = 'removed', removed_reason = 'transfer', removed_at = now(), panel_access = '{}', invite_code = null, updated_at = now()
    where business_id = new.id and status = 'invited' and user_id is distinct from new.owner_user_id;
   with v as (select id, panel_access as antes from business_members
-              where business_id = new.id and status = 'active' and kind <> 'owner' and user_id is distinct from new.owner_user_id and cardinality(panel_access) > 0 order by id for update),
+              where business_id = new.id and status = 'active' and kind <> 'owner' and user_id is distinct from new.owner_user_id and panel_access <> '{}' order by id for update),
        q as (update business_members m set panel_access = '{}', panel_said_at = null, partes_antes = v.antes, partes_antes_at = now(), updated_at = now() from v where m.id = v.id returning m.id, v.antes)
   insert into audit_entries (actor_kind, action, target_kind, target_id, city_id, after, meta)
     select 'system', 'panel.equipo_permisos', 'business', new.id, new.city_id, jsonb_build_object('antes', to_jsonb(q.antes), 'partes', '[]'::jsonb), jsonb_build_object('member', q.id, 'causa', 'cambio_de_dueno') from q;
