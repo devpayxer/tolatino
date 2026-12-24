@@ -24,12 +24,12 @@ export async function citaAccion(numero: string, que: QueCliente, extra?: number
 
 /* KG + JP · Una visita de su plan: usarla el mes que viene, cancelarla tarde sabiendo qué pasa, ir a cambiar el día, o que vuelva lo pagado si el plan ya está cancelado. */
 const QUE_PLAN = new Set(["mes", "tarde", "cambiar", "devolver"]);
-export async function visitaPlanAccion(numero: string, que: QueVisita, visto?: "repone" | "cuenta"): Promise<{ ok: true; dicho: Bi | null } | { ok: false; msg: Bi }> {
+export async function visitaPlanAccion(numero: string, que: QueVisita, visto?: "repone" | "cuenta" | "revisa"): Promise<{ ok: true; dicho: Bi | null } | { ok: false; msg: Bi }> {
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
   if (!QUE_PLAN.has(que)) return { ok: false, msg: { es: "Esa acción no existe.", en: "That action does not exist." } };
-  return visitaPlanCliente(u.id, String(numero ?? ""), que, visto === "repone" || visto === "cuenta" ? visto : undefined);
+  return visitaPlanCliente(u.id, String(numero ?? ""), que, visto === "repone" || visto === "cuenta" || visto === "revisa" ? visto : undefined);
 }
 
 /* Meses fijos · Los días que puede tener la visita, y cambiarla (plan-botones › cambiarFija). */
