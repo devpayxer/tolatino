@@ -1,6 +1,6 @@
 // 23 dic (dinero) · Las cadenas mensuales de un patrocinio, para pat002, pat003 y pat9tmes. Un período que ya pasó entero no se cobra, así que las fechas fijas de 2026 ya no se
 // renuevan en el barrido: se calculan con la fechasPeriodo REAL (lib/patrocinio.ts) contra la base (calcular, en una transacción que se deshace) y la renovación
-// de verdad se prueba con cadenas cuyo período siguiente es el que corre hoy (cadena31, cadenaDia, cadenaCorrida), cualquier día en que corra la prueba.
+// de verdad se prueba con cadenas que terminan hoy (cadenaHoy, cadenaCorrida) o hace unos días (cadenaTarde: la renovación empieza hoy), cualquier día en que corra la prueba.
 const ENT = require('./entorno.cjs');
 const path = require('path');
 const { cargarApp } = require('./ts-servidor.cjs');
@@ -9,22 +9,26 @@ const fecha = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padSt
 const mover = (y, m, n) => { const k = y * 12 + m - 1 + n; return [Math.floor(k / 12), (k % 12) + 1]; };
 // El borde de un mes para un día: ese día, o el último del mes.
 const borde = (y, m, dia) => fecha(y, m, Math.min(dia, ultimo(y, m)));
-// El último borde que ya llegó (hoy cuenta) y su mes.
-const ultimoBorde = (hoy, dia) => { const [y, m] = hoy.split('-').map(Number); return borde(y, m, dia) <= hoy ? [y, m] : mover(y, m, -1); };
-/* Una cadena que empezó un 31 (el k-ésimo mes de 31 días hacia atrás) y cuyo último mes ya terminó: { bordes: [inicio, …, fin], sigue: el fin del mes que toca hoy }. */
-function cadena31(hoy, k = 1) {
-  const f = ultimoBorde(hoy, 31), b = [borde(...f, 31)];
-  for (let n = -1, van = 0; van < k; n--) { const x = mover(...f, n); b.unshift(borde(...x, 31)); if (ultimo(...x) === 31) van++; }
-  return { bordes: b, sigue: borde(...mover(...f, 1), 31) };
+const partes = (hoy) => hoy.split('-').map(Number);
+/* Un mes entero que empieza hoy (la renovación que llega tarde). */
+const unMes = (hoy) => { const [y, m, d] = partes(hoy); return borde(...mover(y, m, 1), d); };
+/* Una cadena cuyo último mes termina HOY (vencida hace más de un día, la renovación empezaría hoy y no donde terminó): { bordes: [inicio, …, hoy], sigue: el fin del mes que
+   toca }. Si hoy es el último día de su mes, empezó un 31; si no, un día como hoy. `meses`: por lo menos cuántos tiene (se alarga hasta un mes que tenga ese día). */
+function cadenaHoy(hoy, meses = 1) {
+  const [y, m, d] = partes(hoy), dia = d === ultimo(y, m) ? 31 : d, b = [hoy];
+  for (let n = 1; n <= meses || Number(b[0].slice(8)) !== dia; n++) b.unshift(borde(...mover(y, m, -n), dia));
+  return { bordes: b, sigue: borde(...mover(y, m, 1), dia) };
 }
-/* Lo mismo con un día que tienen todos los meses. */
-function cadenaDia(hoy, dia, meses = 1) {
-  const f = ultimoBorde(hoy, dia), b = [];
-  for (let n = -meses; n <= 0; n++) b.push(borde(...mover(...f, n), dia));
-  return { bordes: b, sigue: borde(...mover(...f, 1), dia) };
+/* Una que ya venía corrida de antes: empezó otro día del mes y siguió en el de hoy (nada se recalcula hacia atrás). */
+function cadenaCorrida(hoy) {
+  const [y, m, d] = partes(hoy);
+  return { bordes: [borde(...mover(y, m, -2), d > 14 ? 5 : 25), borde(...mover(y, m, -1), d), hoy], sigue: unMes(hoy) };
 }
-/* Una que ya venía corrida de antes: empezó el último día de un mes y siguió en 27 (nunca es el último día de un mes). */
-function cadenaCorrida(hoy) { const c = cadenaDia(hoy, 27, 1), [y, m] = c.bordes[0].split('-').map(Number); return { bordes: [borde(...mover(y, m, -1), 31), ...c.bordes], sigue: c.sigue }; }
+/* Un mes que terminó hace `dias` (2 a 20): su renovación llega tarde y empieza hoy. */
+function cadenaTarde(hoy, dias) {
+  const f = new Date(Date.parse(`${hoy}T12:00:00Z`) - dias * 864e5).toISOString().slice(0, 10), [y, m, d] = partes(f);
+  return { bordes: [borde(...mover(y, m, -1), d), f], sigue: unMes(hoy) };
+}
 
 /* Siembra la cadena de bordes y le pide a fechasPeriodo los `veces` meses que siguen, cada uno sembrado antes de pedir el otro. Devuelve «desde → hasta» en la hora de la
    ciudad. x: { tabla, negocio, categoria | evento, payer }. Todo se deshace. */
@@ -47,4 +51,4 @@ async function calcular(x, bordes, veces) {
     return L;
   } finally { await C.query('rollback').catch(() => undefined); await C.end(); }
 }
-module.exports = { cadena31, cadenaDia, cadenaCorrida, calcular };
+module.exports = { cadenaHoy, cadenaCorrida, cadenaTarde, unMes, calcular };
