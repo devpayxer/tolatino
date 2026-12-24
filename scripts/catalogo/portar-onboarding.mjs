@@ -18,7 +18,9 @@ const MARCADOS = "def: ['medicaid', 'medicare']";
 if (!flujo.includes(MARCADOS)) throw new Error("el prototipo ya no trae los seguros marcados así: revisar este paso");
 flujo = flujo.replace(MARCADOS, "def: []");
 // 24 dic · PR-2a de Profesionales: el prototipo trae contestadas «Primera consulta gratis» y «Por video o teléfono». Nada se publica sin que la oficina lo diga: empiezan en no (guardián proDicho).
-const EN_NO = [["'First consultation free'], def: true", "'First consultation free'], def: false"], ["t: ['Por video o teléfono', 'By video or phone'], def: true", "t: ['Por video o teléfono', 'By video or phone'], def: false"]];
+const EN_NO = [["'First consultation free'], def: true", "'First consultation free'], def: false"], ["t: ['Por video o teléfono', 'By video or phone'], def: true", "t: ['Por video o teléfono', 'By video or phone'], def: false"],
+  // Vale en todos los estados: el aviso no nombra ninguno (el texto por estado, PR-2b).
+  ["['En Pennsylvania un notario público no puede", "['Un notario público no puede"], ["'In Pennsylvania a notary public cannot", "'A notary public cannot"]];
 flujo = EN_NO.reduce((t, [de, a]) => { if (t.split(de).length !== 2) throw new Error("el prototipo cambió, revisar: " + de); return t.replace(de, a); }, flujo);
 if (/images\.pexels\.com/.test(datos + flujo)) throw new Error("el prototipo trae una dirección de Pexels que este paso no sabe quitar: revisar");
 for (const [n, t] of [["datos", datos], ["flujo", flujo]])

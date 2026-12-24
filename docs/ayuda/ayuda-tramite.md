@@ -12,7 +12,8 @@ consulta: **Ayuda con el trámite**. La oficina responde en 24 horas; si no, o s
 - Desde tu consulta y mientras la oficina tiene tu trámite, en cualquier momento. Antes de contratar no salen «No hizo lo acordado» ni «Perdió una
   fecha o un documento».
 - Si llegó la hora y no te atendieron: «No me atendieron».
-- Cuando terminó (trámite terminado o solo la consulta), hasta 7 días después. Una solicitud por consulta; si
+- Cuando terminó un trámite que contrataste, hasta 12 meses después: una multa o un rechazo puede llegar tarde. Si fue solo la
+  consulta o una cita de una vez, hasta 7 días después. Una solicitud por consulta; si
   ya se resolvió y tu trámite sigue, la puedes ampliar una vez.
 
 ## Los motivos
@@ -49,7 +50,8 @@ hours.
 - From your consultation and while the office has your case, at any time. Before hiring, «Did not do what was agreed» and «Missed a deadline or
   lost a document» do not appear.
 - If the time came and you were not seen: «I was not seen».
-- When it has ended (case finished, or consultation only), up to 7 days after. One request per consultation; if it was
+- When a case you hired has ended, up to 12 months after: a fine or a denial can arrive late. If it was only the consultation or a
+  one-time appointment, up to 7 days after. One request per consultation; if it was
   resolved and your case continues, you can add to it once.
 
 ### The reasons

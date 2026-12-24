@@ -611,11 +611,12 @@ function pagina(c: Ctx): (Bloque | null)[] {
   // C-002 · Patrocinio desde Inicio (Tu página), para quien maneja los cobros.
   if (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("pay")) out.push({ type: "rows", items: [patFila(c, c.patRes ?? null)] });
   if (f.tasks.length) {
+    const svcPro = (p: string) => p === "mod" && d.cat === "NEG-PRO";
     const todas = d.onb || c.ui.allTasks;
     out.push({
       type: "rows", k: d.onb ? E2(`LO QUE SIGUE · TU PÁGINA AL ${f.sc} %`, `WHAT’S NEXT · YOUR PAGE AT ${f.sc} %`) : E2("LO QUE MÁS TE AYUDA AHORA", "WHAT HELPS MOST NOW"),
       link: f.tasks.length > 2 && !d.onb ? E2(`Ver las ${f.tasks.length}`, `See all ${f.tasks.length}`) : undefined, onLink: () => c.setUi({ allTasks: !c.ui.allTasks }),
-      items: f.tasks.slice(0, todas ? 20 : 2).map((t): Fila => ({ icon: "bolt", ibg: "rgba(255,176,32,.14)", ifg: "var(--tl-pro-ink)", t: es ? t.t[0] : t.t[1], s: (es ? t.g[0] : t.g[1]) || undefined, r: `+${t.p}`, compact: true, chev: HECHOS.has(t.part) ? undefined : false, onClick: HECHOS.has(t.part) ? () => c.go("pag", t.part) : undefined })),
+      items: f.tasks.slice(0, todas ? 20 : 2).map((t): Fila => ({ icon: "bolt", ibg: "rgba(255,176,32,.14)", ifg: "var(--tl-pro-ink)", t: es ? t.t[0] : t.t[1], s: (es ? t.g[0] : t.g[1]) || undefined, r: `+${t.p}`, compact: true, chev: HECHOS.has(t.part) || svcPro(t.part) ? undefined : false, onClick: HECHOS.has(t.part) ? () => c.go("pag", t.part) : svcPro(t.part) ? () => c.go("mod", "servicios") : undefined })),
     });
   }
   const cols2 = c.desk && c.w >= 1100 && !c.detCol ? "repeat(2,minmax(0,1fr))" : undefined;

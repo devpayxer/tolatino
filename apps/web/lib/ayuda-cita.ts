@@ -19,7 +19,7 @@ import { CITA_A_MEDIAS, ETAPA_SQL, etapaConCandado, PUEDE_NO_ATENDIDA, type Etap
    (acepta, propone un monto o no puede); si no responde, o la persona no está de acuerdo, To'Latino revisa en 48 h.
    Lo que vuelve a la tarjeta sale del depósito pagado en la app (Stripe); lo pagado en el local se arregla en el local.
    22 dic (S4 de docs/diseno/plan/citas-dinero-salidas.md) · En Auto y Hogar también a media cita: ahí no se devuelve nada, se acuerda una rebaja que se aplica al cerrar (ayuda-acuerdo).
-   La que se abrió antes de terminar se puede ampliar UNA vez en los 7 días de después (first_version guarda cómo estaba). «No me atendieron»: citas-no-atendida. */
+   La que se abrió antes de terminar se puede ampliar UNA vez en los 7 días de después (un trámite contratado, los meses de pro_ayuda_meses) (first_version guarda cómo estaba). «No me atendieron»: citas-no-atendida. */
 type Bi = { es: string; en: string };
 export type MotivoCita = "cobro" | "quien" | "quedo" | "espera" | "dep" | "otro" | "win" | "more" | "bad" | "dmg" | "who" | "tarde" | "igual" | "dano" | "piezas"
   | "seguro" | "noseg" | "interp" | "trato" | "ley" | "nohizo" | "fecha" | "contesta"
@@ -156,15 +156,18 @@ export type CitaAyudaVista = { rubro: RubroAyuda; puede: boolean; hecho: boolean
   // 22 dic (S4) · momento: qué se puede decir ahora ('media' = la cita está en marcha: se acuerda, no se devuelve; 'noatendio' = llegó y no lo atendieron); motivos: los de ese momento;
   // ampliar: ya hay una solicitud de antes de terminar y se puede ampliar (una vez): se manda por la misma acción de pedirla. espera: los minutos para «No me atendieron».
   momento: Momento; motivos: MotivoCita[]; ampliar: boolean; espera: number;
+  meses?: number; // PR-2a F · un trámite contratado que terminó: los meses que su Ayuda sigue abierta
   una?: boolean; // PR-2a D · Profesionales: cita de una vez (sin total por escrito)
   soloNoLlego?: boolean; noEntregado?: boolean }; // A-1 · solo en Mercados y Tiendas: por qué se ofrecen esos motivos
 export type Momento = "media" | "noatendio" | "dada" | "sindar" | "aun";
 /* Profesionales, desde que pasó la consulta: la consulta ya se dio aunque el caso siga abierto. Antes de contratar no hay plazo ni papeles que reclamar (PRO_ANTES). */
 const PRO_EN_CURSO = `(o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('consulted', 'quote', 'hired') and b.category_id = 'NEG-PRO')`;
+/* Un trámite contratado que ya terminó: la multa o el rechazo llega meses después, así que su Ayuda sigue abierta (Configuración · pro_ayuda_meses). Una consulta sola o una cita de una vez, 7 días. */
+const PRO_TERMINADO = `(o.kind = 'appointment' and o.status = 'done' and o.status_detail in ('done', 'sinterminar') and b.category_id = 'NEG-PRO' and not ${ES_UNA_SQL("o")})`;
 /* El momento de la cita para pedir ayuda, y hasta cuándo se puede. Una sola cuenta para la vista y para pedirla. Con alias o y b (el negocio). */
 const ESTADO_SQL = `case when ${BOL_PAGADA} then 'done' when o.kind = 'tickets' then 'aun' when ${VIS_PASO} then 'done' when o.status_detail = 'noshow' then 'noshow' when ${PRO_EN_CURSO} then 'done'
                              when o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req') then 'done' when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' else o.status end`;
-const RECIENTE_SQL = `case when o.kind = 'tickets' then ${BOL_RECIENTE} else coalesce(o.done_at, o.updated_at) > now() - interval '7 days' or ${PRO_EN_CURSO} or ${CITA_A_MEDIAS} or ${PUEDE_NO_ATENDIDA}
+const RECIENTE_SQL = `case when o.kind = 'tickets' then ${BOL_RECIENTE} else coalesce(o.done_at, o.updated_at) > now() - interval '7 days' or (${PRO_TERMINADO} and coalesce(o.done_at, o.updated_at) > now() - make_interval(months => ${cfgSql("pro_ayuda_meses")})) or ${PRO_EN_CURSO} or ${CITA_A_MEDIAS} or ${PUEDE_NO_ATENDIDA}
               or (o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req')) end`;
 /* La cita ya terminó (dada, cancelada o cerrada sin marcar) y la solicitud es de antes: se puede ampliar una vez. La que se canceló por «No me atendieron» ya devolvió todo. */
 const AMPLIABLE_SQL = `(o.kind = 'appointment' and (h.widened_at is null and h.status = 'resolved' and o.status = 'confirmed' and o.status_detail = 'hired'
@@ -176,8 +179,8 @@ const motivosDe = (r: RubroAyuda, m: Momento, detalle: string | null): MotivoCit
 export async function ayudaDeCita(userId: string, numero: string): Promise<CitaAyudaVista | null> {
   if (!NUM.test(numero)) return null;
   await escalarVencidas();
-  const o = (await db().query<{ id: string; status: string; reciente: boolean; cat: string; detalle: string | null; una: boolean }>(
-    `select o.id::text, ${ES_UNA_SQL("o")} as una, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as reciente, b.category_id as cat, o.status_detail as detalle
+  const o = (await db().query<{ id: string; status: string; reciente: boolean; cat: string; detalle: string | null; una: boolean; caso: boolean }>(
+    `select o.id::text, ${ES_UNA_SQL("o")} as una, coalesce(${PRO_TERMINADO}, false) as caso, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as reciente, b.category_id as cat, o.status_detail as detalle
        from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event')`, [numero, userId])).rows[0];
   if (!o) return null;
   const a = (await db().query<FilaA & { ampliable: boolean }>(`select ${COLS}, coalesce(${AMPLIABLE_SQL}, false) as ampliable from help_requests h join operations o on o.id = h.operation_id where h.operation_id = $1::bigint and h.user_id = $2`, [o.id, userId])).rows[0];
@@ -201,7 +204,7 @@ export async function ayudaDeCita(userId: string, numero: string): Promise<CitaA
            from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint`, [a.id])).rows[0] ?? null : null;
   const { ampliable, ...sola } = a ?? { ampliable: false };
   return { rubro, puede: !motivo2 && !a, hecho, motivo, momento, motivos: en ? hecho || sinEntregar ? motivosCompra(rubro, en) : MOTIVOS[rubro].filter((m) => SIN_CITA.has(m)) : motivosDe(rubro, momento, o.detalle), ampliar: !motivo2 && ampliable, espera: await valor("cita_noatendio_min"), a: a ? fila(sola as FilaA) : null, depPagado: p && ["captured", "partially_refunded", "refunded"].includes(p.status) ? p.amount : 0, devolvible: devolvible(p), tarjeta: tarjetaL(p), garantia: garantia?.svc ? garantia : null,
-    plazoH: await valor("ayuda_negocio_h"), ...(o.una ? { una: true } : {}), ...(en ? { soloNoLlego: en.sinLlegar, noEntregado: en.noEntregado } : {}) };
+    plazoH: await valor("ayuda_negocio_h"), ...(o.una ? { una: true } : {}), ...(o.caso ? { meses: await valor("pro_ayuda_meses") } : {}), ...(en ? { soloNoLlego: en.sinLlegar, noEntregado: en.noEntregado } : {}) };
 }
 
 export type AyudaCitaIn = { reason: string; wants?: string; body?: string; amount?: string | number | null; fotos?: string[] };
@@ -224,8 +227,8 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
   let pausado: string | null = null, hnum = "", revisa = false;
   const r = await tx(async (c): Promise<ResC> => {
     await ponerAcceso(c, { usuario: userId });
-    const o = (await c.query<{ id: string; business_id: string; city_id: string; status: string; ok: boolean; dep: boolean; detalle: string | null }>(
-      `select o.id::text, o.business_id, o.city_id, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as ok, o.status_detail as detalle,
+    const o = (await c.query<{ id: string; business_id: string; city_id: string; status: string; ok: boolean; caso: boolean; dep: boolean; detalle: string | null }>(
+      `select o.id::text, o.business_id, o.city_id, coalesce(${PRO_TERMINADO}, false) as caso, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as ok, o.status_detail as detalle,
               exists (select 1 from payments p where p.operation_id = o.id and (p.kind = 'deposit' or (p.kind = 'full' and o.kind in ('trip', 'tickets'))) and p.status <> 'failed') as dep
          from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') for update of o`, [numero, userId])).rows[0];
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
@@ -236,6 +239,7 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
         : en.noEntregado ? no("Este pedido no se entregó: elige «No me llegó», el pago u otro problema.", "This order was not delivered: choose “It never arrived”, the payment or another issue.") : no("Elige qué pasó.", "Pick what happened.");
       if (sinEntregar && q === "corr") return no("Este pedido no consta como entregado: pide que te devuelvan el dinero.", "This order is not marked as delivered: ask for your money back.");
     }
+    if (!o.ok && o.caso) { const m = await valor("pro_ayuda_meses"); return no(`La ayuda con un trámite se pide hasta ${m} meses después de que terminó.`, `Help with a case can be asked up to ${m} months after it ended.`); }
     if ((!o.ok && !sinEntregar) || (en?.cerrado && !en.noEntregado)) return no(rubro === "evt" ? "La ayuda con una orden de boletos se pide hasta 7 días después del evento." : "La ayuda con una cita se pide hasta 7 días después.", rubro === "evt" ? "Help with a ticket order can be asked up to 7 days after the event." : "Booking help can be asked up to 7 days after.");
     if (reason === "noatendio" && o.status !== "noatendio") { const m = await valor("cita_noatendio_min"); return no(`«No me atendieron» se puede decir ${m} minutos después de tu hora, si el negocio no ha empezado tu cita.`, `You can say “They did not see me” ${m} minutes after your time, if the business has not started your booking.`); }
     const abierta = o.status === "media" || o.status === "noatendio";

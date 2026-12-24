@@ -47,10 +47,11 @@ export const familias = (s: readonly SubAlta[]) => new Set(s.map((x) => x.famili
 
 /* «Lo que sigue» de un taller recién publicado, por familia (cambio 10): lo calcula el servidor (lib/onb/alta-auto.ts loQueSigue) y la pantalla
    solo lo pinta. Cada paso dice si ya está y a qué parte del panel lleva. */
-export type Sigue = { que?: [string, string]; k: "permiso" | "precio" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida"; ok: boolean; n?: number; href: string };
+export type Sigue = { que?: [string, string]; k: "permiso" | "precio" | "vender" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida"; ok: boolean; n?: number; href: string };
 export const SIGUE_T: Record<Sigue["k"], { t: [string, string]; s: [string, string] }> = {
   permiso: { t: ["Manda tu permiso a verificar", "Send your permit for verification"], s: ["Hasta que esté verificado, lo que lo pide no sale en tu página ni se vende.", "Until it is verified, what needs it does not show on your page or get sold."] },
   precio: { t: ["Pon el precio a tus servicios", "Set the price of your services"], s: ["Sin precio no salen en tu página ni se reservan.", "Without a price they do not show on your page or get booked."] },
+  vender: { t: ["Revisa tus servicios y ponlos en tu página", "Check your services and put them on your page"], s: ["Se guardaron con el precio del alta. No salen hasta que los revises.", "They were saved with the price from sign-up. They do not show until you check them."] },
   h24: { t: ["Atiende las 24 horas", "Be open 24 hours"], s: ["Las urgencias llegan a quien atiende las 24 horas.", "Emergencies go to shops open 24 hours."] },
   pro: { t: ["Sigue con Pro", "Stay on Pro"], s: ["Las urgencias llegan a los talleres Pro.", "Emergencies go to Pro shops."] },
   punto: { t: ["Pon tu punto en el mapa", "Put your point on the map"], s: ["Con él calculamos quién está más cerca del carro varado.", "We use it to find who is closest to the stranded car."] },

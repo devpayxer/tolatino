@@ -29,7 +29,7 @@ export function proSalidas({ existsSync, falla, sinComent }) {
 
   if (!orden(DT, "if (t.version !== Math.round(Number(version))) return no(", "if (t.vencido) return no(", "status = 'accepted'")) mal(F, "se acepta la versión que se vio y sin vencer");
   if (!orden(PS, 'if (!conf || d !== "hired") return', 'if (paso !== "terminado") return YA;', "if (cambio) return no(", "status_detail = 'done'")) mal(F, "terminar exige un total aceptado y ningún cambio abierto");
-  if (!orden(PS, "if (!o.paso_hora) return no(", "status_detail = 'consulted'")) mal(F, "«Pasó la consulta» sale desde su hora");
+  if (!orden(PS.slice(PS.indexOf('if (paso === "consulta")')), "if (!o.paso_hora) return no(", "status_detail = 'consulted'")) mal(F, "«Pasó la consulta» sale desde su hora");
 
   if (!orden(A, "o.details->>'rubro' = 'pro'", "pg_advisory_xact_lock(hashtext('cita:' || $1))", "await ponerAcceso(c, quien)", "return leer(c, z.id)") || !/\["business_id", quien\.negocio\] : \["user_id::text", quien\.usuario\]/.test(A) || !LE.includes("for update")) mal(F, "toda acción toma el candado del negocio, el acceso y la cita bloqueada, y solo sobre una consulta propia");
   for (const [n, X, q] of [["pasoPro", PS, "{ negocio }"], ["mandarTotal", MT, "{ negocio }"], ["casoCliente", CC, "{ usuario: userId }"], ["decidirTotal", DT, "{ usuario: userId }"]]) if (!orden(X, `await abrir(c, ${q}, numero)`, "if (!o) return NO_ES;")) mal(F, `${n} abre la consulta con el candado y como quien toca`);

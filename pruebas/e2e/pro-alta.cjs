@@ -1,0 +1,66 @@
+// PR-2a de Profesionales, F (24 dic; docs/diseno/plan/profesionales-2a.md P4.3 y «Lo que cambió» 10 y 11) · 1. El alta con el catálogo apagado, por la acción REAL de publicar: servicios de verdad, con su
+// precio y sin vender; «Publicada» y el panel lo dicen; la oficina pone uno en su página y se puede pedir. 2. Lo guardado al modo viejo pasa una sola vez, sin publicar nada. 3. La Ayuda de un trámite
+// contratado, 12 meses; una consulta sola o una cita de una vez, 7 días. 4. El aviso de notario no nombra un estado. Teléfono y computadora, ES y EN.
+const { chromium } = require('playwright'), fs = require('fs');
+const X = require('../lib/citas-negocio-base.cjs'); // su ok() escribe cada ✓
+const { sql, ok, bien, malo, accion, idDe, cita, configurar, primero, B, ENT } = X, CAP = ENT.S + '/cap/';
+(async () => {
+  const br = await chromium.launch(), err = [], volver = [], antes = sql(`select catalog_on from categories where id = 'NEG-PRO'`), hechos = [];
+  try {
+    sql(`update categories set catalog_on = false where id = 'NEG-PRO'`); volver.push(configurar('ayuda_tope_dia', 50));
+    const Rosa = await X.persona(br, 'Rosa'), Ana = await X.persona(br, 'Ana'), Olga = await X.persona(br, 'Olga'); for (const p of [Rosa.p, Ana.p]) p.on('pageerror', (e) => err.push(e.message));
+    const ve = (p, t) => p.getByText(t).filter({ visible: true }).first().waitFor({ timeout: 20000 }).catch(async () => { throw new Error('no se ve ' + t + ' en ' + p.url() + ' · dice: ' + (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 900)); });
+    const filas = (id) => sql(`select (name->>'es') || '|' || svc_kind || '|' || price_cents || '|' || sell || '|' || coalesce(subcategory_id, '-') || '|' || coalesce(svc_attrs->>'mes', '') from items where business_id = '${id}' and module = 'svc' order by sort`).split('\n').filter(Boolean);
+    const publica = async (q, nombre, subs, o = {}) => {
+      const foto = primero(sql(`insert into media (owner_kind, owner_id, url, uploaded_by, status) values ('user', '${q.id}', '/pro-alta-' || gen_random_uuid() || '.jpg', '${q.id}', 'visible') returning id`));
+      await q.p.goto(B + '/publica');
+      const r = await accion(q.p, idDe('publicar', 'publica/acciones'), [{ v: 2, last: 'H1', reach: 6, started: true, t0: Date.now() - 180000, name: nombre, cat: 'NEG-PRO', subs, own: { lic: ['ptin'], free1: true, video: false }, sel: {}, cust: [], via: 'list', op: 'local',
+        addr: '412 N Wyoming St', ref: '', zone: 15, join: null, joinName: '', days: null, tpl: null, cita: false, cover: foto, gallery: [], promo: '', promoOk: false, zip: '18201', ...o }]);
+      if (r?.negocio?.id) hechos.push(r.negocio.id); return bien(r, 'publicar').negocio;
+    };
+
+    console.log('── 1 · El alta con el catálogo apagado');
+    const nom = (id) => sql(`select name->>'es' from subcategories where id = '${id}'`), impuestos = sql(`select v.name->>'es' from subcategorias_vivas v where v.name->>'es' = 'Preparación de impuestos'`);
+    const n = await publica(Rosa, `Oficina alta ${X.RUN}`, [nom('NEG-PRO-16'), impuestos], { cust: [{ n: 'Carta de invitación', p: 45, u: 'fijo', dur: 20 }], sel: {} }), F = filas(n.id);
+    ok(F.length >= 4 && F.every((f) => f.split('|')[3] === 'false'), `${F.length} servicios de verdad, ninguno sale solo`);
+    ok(F.includes(`Impuestos personales|fijo|12000|false|-|`) && F.includes(`Impuestos de negocio|cotiza|25000|false|-|`) && F.includes(`Carta de invitación|fijo|4500|false|-|`), 'con su precio y su forma: fijo, «desde» y lo que escribió');
+    ok(F.some((f) => f.startsWith('Consulta|cons|0|')) && sql(`select is_free from items where business_id = '${n.id}' and name->>'es' = 'Consulta'`) === 't', 'la primera consulta gratis queda marcada gratis, como dijo'); ok(F.every((f) => f.split('|')[4] === '-'), 'con varias subcategorías no se adivina la suya');
+    ok(sql(`select (category_attrs ? 'items') || '|' || jsonb_array_length(category_attrs->'items_alta') from businesses where id = '${n.id}'`) === `false|${F.length}`, 'lo que dijo queda guardado aparte, sin contarse dos veces');
+    ok(n.items === 0 && n.sigue?.some((s) => s.k === 'vender' && !s.ok && s.n === F.length), '«Publicada» dice cuántos le faltan por poner'); ok(sql(`select count(*) from audit_entries where action = 'alta.servicios' and target_id = '${n.id}'`) === '1', 'y queda en la auditoría');
+    await Rosa.p.goto(B + '/publica?paso=H1'); await ve(Rosa.p, 'Revisa tus servicios y ponlos en tu página'); await Rosa.p.screenshot({ path: CAP + 'pal-publicada-m.png', fullPage: true });
+    const d = await (await br.newContext({ viewport: { width: 1360, height: 900 }, storageState: await Rosa.p.context().storageState() })).newPage(); d.on('pageerror', (e) => err.push(e.message));
+    await d.goto(B + `/panel/${n.id}`); const ver = d.getByText(/^Ver las \d+/).filter({ visible: true }); if (await ver.count()) await ver.first().click();
+    await ve(d, `Pon en tu página tus ${F.length} servicios guardados`); await d.screenshot({ path: CAP + 'pal-panel-d.png', fullPage: true });
+    await d.getByText(`Pon en tu página tus ${F.length} servicios guardados`).filter({ visible: true }).first().click(); await d.waitForURL(/vendes\/servicios/); await ve(d, 'Impuestos personales'); ok(true, 'y desde ahí se llega a ellos');
+    await d.screenshot({ path: CAP + 'pal-servicios-d.png', fullPage: true });
+    await Ana.p.goto(B + `/n/${n.id}`); ok(!(await Ana.p.getByText('Impuestos personales').filter({ visible: true }).count()), 'la gente no ve ninguno todavía');
+    const it = sql(`select id from items where business_id = '${n.id}' and name->>'es' = 'Impuestos personales'`);
+    await Olga.p.goto(B + '/'); malo(await accion(Olga.p, idDe('servicioVisible', 'acciones-servicios'), [n.id, it, true]), /./, 'otra persona no los pone'); bien(await accion(d, idDe('servicioVisible', 'acciones-servicios'), [n.id, it, true]), 'ponerlo');
+    await Ana.p.goto(B + `/n/${n.id}`); await ve(Ana.p, 'Impuestos personales'); await Ana.p.screenshot({ path: CAP + 'pal-ficha-m.png' }); ok(true, 'puesto en su página, la gente lo ve');
+    const a16 = await publica(Olga, `Apostillas alta ${X.RUN}`, [nom('NEG-PRO-16')]); ok(filas(a16.id).length > 0 && filas(a16.id).every((f) => f.split('|')[4] === '-'), 'una oficina que solo apostilla: sin subcategoría, nunca «de una vez» sin querer');
+    sql(`update items set sell = true where business_id = '${a16.id}'`); await Olga.p.goto(B + `/panel/${a16.id}`); const c16 = sql(`select count(*) from items where business_id = '${a16.id}' and sell`); ok(Number(c16) >= 3 && !(await Olga.p.getByText(/Agrega 3 o más|servicios guardados/).filter({ visible: true }).count()) && Number(sql(`select perfil_fuerza('${a16.id}')`)) - 12 >= 30, 'y al ponerlos, el panel los cuenta');
+    sql(`update items set price_cents = 0, sell = false where id = ${sql(`select min(id) from items where business_id = '${a16.id}' and svc_kind = 'fijo'`)}`); malo(await accion(Olga.p, idDe('servicioVisible', 'acciones-servicios'), [a16.id, sql(`select min(id) from items where business_id = '${a16.id}' and svc_kind = 'fijo'`), true]), /Ponle tu precio/, 'uno sin precio no sale');
+    const u20 = await publica(await X.persona(br, 'Tito'), `Solo impuestos ${X.RUN}`, [impuestos]); ok(filas(u20.id).every((f) => f.split('|')[4] === 'NEG-PRO-20'), 'con una sola subcategoría de caso, la suya');
+
+    console.log('── 2 · Lo guardado al modo viejo');
+    const pasa = (id) => sql(`select pro_servicios_de_alta('${id}')`), V = X.negocio('NEG-PRO', 'zpal', Ana), pon = (id, j) => sql(`update businesses set subcategory_ids = '{}', category_attrs = '${JSON.stringify({ items: j })}'::jsonb where id = '${id}'`);
+    pon(V.id, [{ name: 'Contabilidad mensual', ne: 'Monthly bookkeeping', price: 200, unit: 'mes', dur: 0, desc: '' }, { name: 'Por hora', price: '60', unit: 'hora' }, { name: 'x', price: 5 }, 'roto', { name: 'Consulta', ne: '', price: 50, unit: 'fijo', dur: 9999 }]);
+    ok(pasa(V.id) === '3' && filas(V.id).join(';') === 'Contabilidad mensual|fijo|20000|false|-|true;Por hora|hora|0|false|-|;Consulta|cons|5000|false|-|', 'pasa lo que se entiende; un precio que no es un número queda sin precio'); ok(pasa(V.id) === '0' && filas(V.id).length === 3, 'otra vez: nada nuevo');
+    const W = X.negocio('NEG-PRO', 'zpal2', Olga); X.servicio(W.id, 'fijo', 1000); pon(W.id, [{ name: 'Viejo', price: 9, unit: 'fijo' }]); ok(pasa(W.id) === '0' && filas(W.id).length === 1, 'quien ya tiene servicios no recibe ninguno');
+    const Z = X.negocio('NEG-BELL', 'zpal3', Olga); pon(Z.id, [{ name: 'Corte', price: 9, unit: 'fijo' }]); ok(pasa(Z.id) === '0', 'otra categoría no se toca');
+
+    console.log('── 3 · La Ayuda de un trámite que terminó');
+    const PIDE = idDe('ayudaCitaPedir', 'ayuda/acciones'), p = Ana.p, hecho = (dias, paso, det = {}) => { const q = cita(V.id, Ana, 'pro', -60, { status: 'done', paso, det }); sql(`update operations set scheduled_at = now() - interval '${dias} days', done_at = now() - interval '${dias} days', updated_at = now() - interval '${dias} days' where number = '${q}'`); return q; };
+    const pide = (q) => accion(p, PIDE, [q, { reason: 'trato', wants: 'avis', body: 'Me llegó una multa por presentarlo tarde.', fotos: [] }]);
+    await p.goto(B + '/'); bien(await pide(hecho(330, 'done')), 'a los 11 meses'); ok(true, 'un trámite que terminó hace 11 meses: sí'); bien(await pide(hecho(330, 'sinterminar')), 'sinterminar'); ok(true, 'y uno que la oficina dejó sin terminar: sí');
+    const tarde = hecho(400, 'done'); malo(await pide(tarde), /hasta 12 meses después/, 'a los 13 meses: no'); malo(await pide(hecho(10, 'nohire')), /hasta 7 días/, 'solo la consulta, a los 10 días: no'); malo(await pide(hecho(10, 'done', { camino: 'una_vez' })), /hasta 7 días/, 'una cita de una vez, a los 10 días: no');
+    await p.goto(B + `/cita/${tarde}/ayuda`); await ve(p, 'La ayuda con un trámite se pide hasta 12 meses después de que terminó.'); await p.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await p.goto(B + `/cita/${tarde}/ayuda`); await ve(p, 'Help with a case can be asked up to 12 months after it ended.'); ok(true, 'la pantalla dice el plazo, en español y en inglés');
+    const viva = hecho(330, 'done'); await p.context().addCookies([{ name: 'tl_lang', value: 'es', url: B }]); await p.goto(B + `/cita/${viva}/ayuda`); await ve(p, /Cobró más del total/); await p.screenshot({ path: CAP + 'pal-ayuda-m.png', fullPage: true }); ok(true, 'y a los 11 meses enseña los motivos');
+    volver.push(configurar('pro_ayuda_meses', 2)); malo(await pide(viva), /hasta 2 meses/, 'el plazo es el de Configuración');
+
+    console.log('── 4 · El aviso de notario');
+    const datos = fs.readFileSync(ENT.RAIZ + '/apps/web/lib/onb/datos.ts', 'utf8'); ok(datos.includes("'Un notario público no puede dar consejo legal ni de inmigración.', 'A notary public cannot give legal or immigration advice.'"), 'vale en todos los estados, sin nombrar uno');
+    ok(!err.length, 'sin errores en el navegador ' + err.slice(0, 2).join(' · '));
+    console.log('OK pro-alta');
+  } finally { sql(`update categories set catalog_on = ${antes === 't'} where id = 'NEG-PRO'`); for (const v of volver.reverse()) if (typeof v === 'function') v(); for (const h of hechos) sql(`update businesses set status = 'suspended' where id = '${h}'`); X.limpiar?.(); await br.close(); }
+})().catch((e) => { console.error(e); process.exit(1); });
