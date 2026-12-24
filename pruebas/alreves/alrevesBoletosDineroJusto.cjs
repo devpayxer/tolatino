@@ -16,7 +16,8 @@ const casos = [
   [LIQ, "d.id = fid and d.status = 'cancelled') as cx", "d.id = fid and d.status <> 'live') as cx", 'la FECHA cancelada, no el evento'],
   [L + 'boletos-devolucion-equipo.ts', 'p.st === "confirmed" && !p.disp && !p.duda && p.resto > 0', 'p.st === "confirmed" && p.resto > 0', 'no puede estar en disputa'],
   [L + 'boletos-devolucion-equipo.ts', '  if (mios.length > 1 && mios.some((p) => p.disp)) return { planes: [], aviso: NADA_DISPUTA };\n', '', 'no puede estar en disputa'],
-  [L + 'boletos-devolucion-equipo.ts', '${QUEDA_EQUIPO} as resto', '(p.amount_cents - p.refunded_cents)::int as resto', 'la misma cuenta'],
+  [L + 'boletos-devolucion-equipo.ts', 'greatest(0, ${QUEDA_EQUIPO} - ${POR_FUERA})::int as resto', '(p.amount_cents - p.refunded_cents)::int as resto', 'la misma cuenta'],
+  [L + 'boletos-devolucion-equipo.ts', 'greatest(0, ${QUEDA_EQUIPO} - ${POR_FUERA})::int as resto', '${QUEDA_EQUIPO} as resto', 'la misma cuenta'], // lo pagado por fuera no se ofrece otra vez
   [L + 'boletos-despues.ts', 'x.por === "admin" ? EN_CAMINO : DEVUELTO_EN_DUDA', 'EN_CAMINO', 'que Stripe pudo hacer ya'],
   [L + 'boletos-ventana.ts', '`(cobro_en_duda(p.id) is not null)`', '`false`', 'que Stripe pudo hacer ya'],
   [L + 'boletos-ventana.ts', '`cobro_tope_equipo(p.id)`', '`p.amount_cents`', 'que Stripe pudo hacer ya'],

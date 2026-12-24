@@ -371,6 +371,10 @@ const app = (r) => cargarApp(r, STUBS, DE ? { ref: DE } : {});
     { // En duda: Stripe hizo la cortesía y no la cerramos; se espera y luego vuelve lo exacto.
       const v = await evento(9), c = await comprar(u, v, pm); P.perdida = true; await decidir(await caso(c, u), await opcion(c.op, 'cortesia'), '5.00'); P.perdida = false; await webhook(c, 500); const d = await disputar(c); await cancelar(v); await DI.cerrarDisputa(d.sid, 'won');
       const n = (await devs(c.pago)).length; await barrer(); await webhook(c, 500); await barrer(); ok(n === 1, `con una devolución sin confirmar, al ganar no se decide a ciegas (${n})`); await sola(c, 'en duda'); }
+    { // Stripe no hizo la devolución de la cancelación y el equipo la pagó por fuera: la hoja no ofrece mandarla otra vez.
+      const v = await evento(9), c = await comprar(u, v, pm); P.muda = true; await cancelar(v); P.muda = false; const rf = (await devs(c.pago)).find((x) => x.st === 'pending').id; await DE9.fallarDevolucionBoletos(rf, 'consulta_fallido');
+      const antes = (await previo(c.op)).opciones.length; await sinReglas(`update refunds set outside_at = now() where id = $1::bigint`, [rf]); const des = await previo(c.op);
+      ok(antes === 1 && des.opciones.length === 0, `lo que ya se pagó por fuera no se ofrece otra vez (antes ${antes}, después ${des.opciones.length})`); }
     { // La devolución de la cancelación ya iba y Stripe la rechazó por la disputa: al ganarla se hace otra vez, con las líneas de la primera.
       const v = await evento(9), c = await comprar(u, v, pm); await decidir(await caso(c, u), await opcion(c.op, 'cortesia'), '5.00'); P.muda = true; await cancelar(v); const rf = (await devs(c.pago)).find((x) => x.st === 'pending').id; const d = await disputar(c); P.muda = false; await DE9.fallarDevolucionBoletos(rf, 'consulta_fallido');
       await DI.cerrarDisputa(d.sid, 'won'); await barrer(); await barrer(); await sola(c, 'cancelar, Stripe no la hizo por la disputa, ganarla'); await nada(v, 'devuelta otra vez por el sistema'); }

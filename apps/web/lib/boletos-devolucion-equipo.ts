@@ -12,7 +12,7 @@ import { db } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { esSuPersona } from "./su-persona";
 import { usd } from "./dinero-comun";
-import { decirEquipo, EN_CAMINO, NOTA_EQUIPO, QUEDA_EQUIPO, type NotaEquipo } from "./boletos-ventana";
+import { decirEquipo, EN_CAMINO, NOTA_EQUIPO, POR_FUERA, QUEDA_EQUIPO, type NotaEquipo } from "./boletos-ventana";
 import { avisoDeDeuda } from "./boletos-deuda";
 import type { Bi } from "./evt-comun";
 
@@ -41,7 +41,7 @@ async function mirar(c: Q, opId: string, bloquear: boolean): Promise<{ planes: P
   }
   const L = (await c.query<Cobro>(
     `select p.id::text, o.id::text as op, o.number as num, o.status as st, o.cancelled_by as cx, p.amount_cents as amt, p.fee_cents as fee,
-            ${QUEDA_EQUIPO} as resto, ${EN_CAMINO} as duda,
+            greatest(0, ${QUEDA_EQUIPO} - ${POR_FUERA})::int as resto, ${EN_CAMINO} as duda,
             exists (select 1 from event_dates d join events e on e.id = d.event_id where d.id = (o.details->>'event_date_id')::bigint and (d.status = 'cancelled' or e.status = 'cancelled')) as cxf,
             coalesce((select sum(l.fee_kept_cents) from ticket_refund_lines l join refunds r on r.id = l.refund_id where r.payment_id = p.id and r.status in ('pending', 'done')), 0)::int as cargos,
             exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disp,
