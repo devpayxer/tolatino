@@ -20,14 +20,14 @@ const llamar = async (p, ruta, archivo, nombre, arg) => { const t = await p.eval
   const U = sql(`select id from users where phone = '+1${T}'`);
   const veh = (mk, md, def) => sql(`insert into user_vehicles (user_id, year, make, model, mileage, veh_type, size, is_default) values ('${U}', 2018, '${mk}', '${md}', 60000, 's', 's', ${def}) returning id`).split('\n')[0];
   const COTIZADO = veh('honda', 'Civic', false); veh('toyota', 'Sienna', true);
-  const [A, OTRO] = sql(`select distinct b.id from businesses b where b.category_id = 'NEG-AUTO' and b.status = 'active' and b.city_id = 'hzl' and b.id <> 'demo-auto' order by b.id limit 1`).split('\n').concat('demo-auto');
+  const [A, OTRO] = sql(`select distinct b.id from businesses b where b.category_id = 'NEG-AUTO' and b.status = 'active' and b.city_id = 'hzl' and b.id <> 'taller-hermanos-pena' order by b.id limit 1`).split('\n').concat('taller-hermanos-pena'); // el segundo recibe citas en la semilla: ahí se reserva
   const svc = (b) => sql(`select id from items where business_id = '${b}' and module = 'svc' and removed_at is null and sell and status = 'live' and svc_kind in ('diag', 'fijo', 'desde') order by (svc_kind = 'diag') desc, id limit 1`);
   const SA = svc(A), SO = svc(OTRO); ok(SA && SO, `dos talleres con servicio: ${A} y ${OTRO}`);
   // Una cotización usada cuya cita terminó como diga `cita` (columnas de operations).
   let k = 0;
   const usada = (cita, vence) => {
     const Q = 'Q-' + (Date.now() % 1e9) + k++;
-    const op = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, subtotal_cents, total_cents, details) values ('C-' || nextval('operations_appt_seq'), 'appointment', 'hzl', '${A}', '${U}', 'declined', now() + interval '2 days', 60, 0, 0, '{"rubro":"auto"}') returning id`).split('\n')[0];
+    const op = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, subtotal_cents, total_cents, pay_mode, client_key, details) values ('C-' || nextval('operations_appt_seq'), 'appointment', 'hzl', '${A}', '${U}', 'declined', now() + interval '2 days', 60, 0, 0, 'local', gen_random_uuid(), '{"rubro":"auto"}') returning id`).split('\n')[0];
     sql(`update operations set ${cita} where id = ${op}`);
     const id = sql(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, vehicle_id, form, status, respond_by, valid_until, operation_id) values ('${Q}', 'pq', '${U}', 'hzl', 'NEG-AUTO', 'auto', '${COTIZADO}', '{"svc":{"es":"Frenos","en":"Brakes"},"nota":"Suena al frenar.","origen":"${SA}"}', 'used', now() - interval '1 day', now() + interval '${vence}', ${op}) returning id`).split('\n')[0];
     sql(`insert into request_targets (request_id, business_id, item_id, sort, status, reply, answered_at) values (${id}, '${A}', ${SA}, 0, 'used', '{"lo":20000,"hi":30000,"era":"rng"}', now()), (${id}, '${OTRO}', ${SO}, 1, 'closed', '{"lo":22000,"hi":28000,"era":"rng"}', now())`);
