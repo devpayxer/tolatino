@@ -126,6 +126,10 @@ const ok = (c, m, x) => { checks++; if (!c) fallas++; console.log(`  ${c ? '✓'
       await RD.pausarPagos(S, u, false, 'Datos confirmados'); await RD.ejecutarPago(x.pago); ok((await pago(x.pago)).st === 'in_transit' && (await saldo(u)) === s0 - 500, 'y al reanudar sale, sin cargo');
       const k = await con('Pepe'), k0 = await saldo(k.u), y = await cobra(k.u, 'pepe'); await RD.pausarPagos(S, k.u, true, 'Datos por confirmar'); await RD.ejecutarPago(y.pago);
       await q(`update driver_payouts set status = 'failed', failure_code = 'account_closed' where id = $1::bigint`, [y.pago]); ok((await saldo(k.u)) === k0, 'si después falla, vuelve solo su monto: el cargo no se devuelve dos veces', [await saldo(k.u), k0]);
+      const no = async (t, p, re) => { try { await q(t, p); return false; } catch (e) { return re.test(e.message); } };
+      const z = await con('Remi'), v = await cobra(z.u, 'remi'), z0 = await saldo(z.u); ok(await no(`update driver_payouts set fee_waived_at = now() where id = $1::bigint`, [v.pago], /en pausa o en revisión/), 'sin freno, la base no deja devolver el cargo');
+      await q(`update driver_payouts set sent_at = now(), gateway_ref = 'driver_payouts:' || id, transfer_id = 'tr_s114_remi' where id = $1::bigint`, [v.pago]); await RD.pausarPagos(S, z.u, true, 'Datos por confirmar'); await RD.ejecutarPago(v.pago);
+      ok((await pago(v.pago)).st === 'created' && (await asientos(z.u)).n === 0 && (await saldo(z.u)) === z0, 'el que ya se había mandado y quizá llegó espera, y su cargo no vuelve');
       const w = await con('Quique'), i = await crear(w.u); await RD.pausarPagos(S, w.u, true, 'Datos por confirmar'); await RD.ejecutarPago(i); ok((await asientos(w.u)).n === 0, 'el del lunes no tiene cargo que devolver');
       ok((await v1(`select count(*)::int as n from driver_libro_cuadra() where user_id = any($1::uuid[])`, [[u, k.u, w.u]])).n === 0, 'y el libro cuadra'); }
 

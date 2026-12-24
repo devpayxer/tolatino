@@ -415,7 +415,7 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
        left join lateral (select y.result, y.at, y.stripe_id, y.origin from gateway_checks y where y.subject_kind = o.sk and y.subject_id = o.sid order by y.at desc, y.id desc limit 1) g on true
       where ${CIUD} and ($2::boolean is false or coalesce(x.action, 'reabierta') not in ('resuelta', 'resuelta_a_mano', 'resuelta_sola')) and ($3::bigint is null or a.id < $3::bigint)
         ${solo === "repartidor" ? `and ${SOLO_REPARTIDOR}` : ""}${solo === "todo" ? `and ${urgentes ? "" : "not "}${URGENTE}` : ""}
-      order by a.id desc limit $4::int`, [s.cities, abiertas, antes, urgentes ? 100 : n + 1, s.id]));
+      order by a.id desc limit $4::int`, [s.cities, abiertas, antes, urgentes ? 1000 : n + 1, s.id]));
   const r = await leer(false);
   if (solo === "todo" && !antes) { const u = (await leer(true)).rows; r.rows.unshift(...u); n += u.length; }
   // 9t6 · Las gateway_review abiertas: qué se puede elegir (una consulta para todas; el servidor vuelve a decidir al guardar).

@@ -56,10 +56,10 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 - **Le devolvemos dinero al cliente** después de que entregaste: **a ti no se te quita nada**. To'Latino lo absorbe.
 - **Tus pagos están en pausa:** el equipo de To'Latino puede pausar los pagos de una cuenta (por ejemplo, si Stripe pide revisar algo). Lo que ya va en
   camino sigue; lo nuevo espera. Escríbenos desde Ayuda.
-- **Revisamos tus pagos:** si tu cuenta tiene un baneo o una suspensión por seguridad o fraude, el equipo revisa tus pagos en **7 días como máximo**. Te llega un aviso con la fecha y Cobros
+- **Revisamos tus pagos:** si tu cuenta tiene un baneo o una suspensión por seguridad o fraude, el equipo tiene **7 días** para decidir tus pagos. Te llega un aviso con la fecha y Cobros
   dice «En revisión». Mientras tanto no sale ninguno, tampoco uno que estaba **por salir**. **Lo que trabajaste se te paga siempre**: tu saldo sigue ahí y, al terminar, sale. Una suspensión por
   otra cosa no toca tus pagos.
-- **Un pago por salir espera:** también si tus pagos están en pausa. Si era un «Cobrar ahora», su cargo **vuelve a tu saldo solo**. Si la revisión pasa de su fecha, Cobros te lo dice y el equipo
+- **Un pago por salir espera:** también si tus pagos están en pausa. Si era un «Cobrar ahora», su cargo **vuelve a tu saldo solo** (salvo que ya se hubiera mandado a tu banco). Si la revisión pasa de su fecha, Cobros te lo dice y el equipo
   tiene que decidirlo o escribir por qué sigue, cada día.
 - **Nadie tomó el pedido:** al cliente se le suelta lo retenido y no se cobra nada.
 - **La propina llega unos segundos después de «Entregado»:** el viaje entra a tu saldo en el momento; la propina se le cobra al cliente justo después,
@@ -148,10 +148,10 @@ drivers (those who work on their own, not a business's team). Version: Dec 5, 20
 - **We refund the customer** after you delivered: **nothing is taken from you**. To'Latino absorbs it.
 - **Your payouts are paused:** the To'Latino team can pause an account's payouts (for example, if Stripe asks to review something). What is already on
   its way continues; new payouts wait. Write to us from Help.
-- **We are reviewing your payouts:** if your account has a ban or a suspension for safety or fraud, the team reviews your payouts within **7 days at most**. You get a notice with the date and Payouts
+- **We are reviewing your payouts:** if your account has a ban or a suspension for safety or fraud, the team has **7 days** to decide your payouts. You get a notice with the date and Payouts
   says «Under review». None go out meanwhile, not even one that was **about to leave**. **What you worked is always paid**: your balance is still there and it goes out when the review ends. A
   suspension for anything else does not touch your payouts.
-- **A payout about to leave waits:** also if your payouts are paused. If it was a «Cash out now», its fee **goes back to your balance by itself**. If the review runs past its date, Payouts tells you
+- **A payout about to leave waits:** also if your payouts are paused. If it was a «Cash out now», its fee **goes back to your balance by itself** (unless it had already been sent to your bank). If the review runs past its date, Payouts tells you
   and the team has to decide it, or write why it continues, every day.
 - **Nobody took the order:** the customer's hold is released and nothing is charged.
 - **The tip arrives a few seconds after «Delivered»:** the trip goes to your balance right away; the tip is charged to the customer right after,

@@ -40,8 +40,9 @@ begin
 end $$;
 -- Con la cuenta de pagos tomada, como la de una sanción de repartidor. Quien no cobra por To'Latino no tiene nada que revisar.
 create or replace function sanctions_revision_pagos() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
-declare u uuid := new.target_id::uuid; ciudad text;
+declare u uuid := uuid_o_nulo(new.target_id); ciudad text;
 begin
+  if u is null then return null; end if;
   select a.city_id into ciudad from driver_stripe_accounts a where a.user_id = u for update;
   if not found and not exists (select 1 from driver_balances b where b.user_id = u and b.balance_cents > 0)
      and not exists (select 1 from driver_payouts p where p.user_id = u and p.status = 'created') then return null; end if;
@@ -142,6 +143,9 @@ begin
   if tg_op = 'INSERT' then new.fee_waived_at := null; return new; end if;
   if new.fee_waived_at is distinct from old.fee_waived_at then
     if old.fee_waived_at is not null or old.status <> 'created' or new.status <> 'created' then raise exception 'driver_payouts: el cargo vuelve una vez, antes de que el pago salga'; end if;
+    -- Solo el que hicimos esperar nosotros: sus pagos en pausa o en revisión ahora mismo.
+    if not exists (select 1 from driver_stripe_accounts a where a.user_id = new.user_id and a.payouts_paused)
+       and not exists (select 1 from driver_pay_holds h where h.user_id = new.user_id and h.released_at is null) then raise exception 'driver_payouts: el cargo solo vuelve si sus pagos están en pausa o en revisión'; end if;
     new.fee_waived_at := now();
   end if;
   return new;
@@ -151,5 +155,16 @@ create trigger driver_payouts_cargo_vuelve_antes before insert or update on driv
 drop trigger if exists driver_payouts_cargo_vuelve on driver_payouts;
 create trigger driver_payouts_cargo_vuelve after update on driver_payouts for each row
   when (old.fee_waived_at is null and new.fee_waived_at is not null) execute function driver_payouts_cargo_vuelve();
+-- 0318, con el cargo que volvió: ya está en su saldo, no salió con el pago.
+create or replace function driver_sin_cubrir(u uuid, sim boolean, pago bigint) returns bigint language sql stable as $$
+  select coalesce((select sum(l.amount_cents) from driver_ledger l join leg_charges c on c.id = l.charge_id
+                    where l.user_id = u and l.kind in ('delivery_pay', 'tip', 'return_pay', 'cancel_pay') and c.status <> 'refunded' and c.simulated = sim), 0)
+       - coalesce((select sum(x.amount_cents + case when x.fee_waived_at is null then x.fee_cents else 0 end) from driver_payouts x
+                    where x.user_id = u and x.id <> pago and x.status not in ('failed', 'reversed') and not (x.status = 'created' and x.sent_at is null)
+                      and (left(x.stripe_account_id, 9) = 'acct_sim_') = sim), 0)
+$$;
+-- (5) El aviso dice la fecha para decidir, sin prometer que ese día termina (si el equipo no la cambió).
+update notif_templates set body = '{"es":"Tus pagos esperan mientras el equipo los revisa. La fecha para decidir es el {fecha}; si nos atrasamos, lo ves en Cobros. Lo que trabajaste se te paga siempre: nada se pierde. ¿Dudas? Escríbenos desde Ayuda.","en":"Your payouts are on hold while the team reviews them. The date to decide is {fecha_en}; if we run late, you see it in Payouts. What you worked is always paid: nothing is lost. Questions? Write to us from Help."}'
+ where key = 'drv_pago_revision' and body::text like '%como máximo hasta el {fecha}%';
 select tolatino_privilegios();
 commit;

@@ -942,6 +942,7 @@ export async function pagosAlSaldo(s: Staff, userId: string, motivo: string): Pr
   const n = await tx(async (c) => {
     await ponerAcceso(c, { equipo: s.id });
     if (await esSuPersona(c, s.id, userId)) return "suyo" as const;
+    await c.query(`select 1 from users where id = $1::uuid for key share`, [userId]); // el mismo orden que un baneo: la persona y después su cuenta de pagos
     const L = (await c.query<{ id: string }>(`select id::text from driver_payouts where user_id = $1::uuid and status = 'created' and sent_at is null and transfer_id is null order by driver_payouts.id for update`, [userId])).rows.map((x) => x.id);
     await c.query(`select 1 from driver_stripe_accounts where user_id = $1::uuid for update`, [userId]);
     if (!(await c.query(`select 1 from driver_pay_holds where user_id = $1::uuid and released_at is null union all select 1 from driver_stripe_accounts where user_id = $1::uuid and payouts_paused`, [userId])).rowCount) return "activos" as const;
@@ -982,8 +983,8 @@ export async function cobrarAhora(yo: string, centavos: number, token: string, c
     return { ok: false, msg: enPalabras(e) };
   }
   if (p.estado === "created") await ejecutarPago(p.id);
-  const e = (await db().query<{ estado: string }>(`select status as estado from driver_payouts where id = $1::bigint`, [p.id])).rows[0]!.estado;
-  return { ok: true, pago: p.id, monto: p.monto, cargo: p.cargo, estado: e };
+  const e = (await db().query<{ estado: string; volvio: boolean }>(`select status as estado, fee_waived_at is not null as volvio from driver_payouts where id = $1::bigint`, [p.id])).rows[0]!;
+  return { ok: true, pago: p.id, monto: p.monto, cargo: e.volvio ? 0 : p.cargo, estado: e.estado };
 }
 
 /* La semana que paga el lunes (la anterior, ISO) en la hora del Este. */
@@ -1039,12 +1040,12 @@ export async function ejecutarPago(id: string): Promise<void> {
   // manda nada y queda «creado» como estaba (nunca entra al camino de la llave vieja ni a resolverPago).
   if (!p.vieja && !p.tr && (await saldoDelOtroLado(id, p.u, p.acct))) return frenarPorModo(id, p);
   // S-114 · Uno frenado cuya llave ya pasó también espera: sin preguntarle a Stripe ni avisar cada día de que «no sale».
-  if (p.vieja) { const f = await mirarPago(id, p.u, async () => null); if (f.freno) return pagoEnEspera(id, p, f.freno); }
+  if (p.vieja) { const f = await mirarPago(id, p.u, async () => null); if (f.freno) return pagoEnEspera(id, p, f.freno, !p.tr); }
   // S-114 · Con candado y en cada intento: en pausa o en revisión no se manda. Queda creado, como estaba, y el equipo lo ve.
   const mira = p.vieja ? null : await mirarPago(id, p.u, (c) => c.query(
     `update driver_payouts set sent_at = coalesce(sent_at, now()), gateway_ref = coalesce(gateway_ref, 'driver_payouts:' || id)
       where id = $1::bigint and status = 'created' and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int))`, [id, HORAS_LLAVE_STRIPE]));
-  if (mira?.freno) return pagoEnEspera(id, p, mira.freno);
+  if (mira?.freno) return pagoEnEspera(id, p, mira.freno, !p.tr);
   const marca = mira ? mira.r : { rowCount: 0 };
   if (!marca.rowCount) {
     await A.alertarOReabrir("transfer_stuck", `driver_payouts:${id}`, { monto: p.monto, ciudad: p.ciudad, detalle: {
@@ -1085,7 +1086,7 @@ export async function ejecutarPago(id: string): Promise<void> {
   }
   // Y otra vez antes de que salga de su cuenta al banco: lo que se frenó mientras se transfería espera ahí.
   const antes = await mirarPago(id, p.u, async () => null);
-  if (antes.freno) return pagoEnEspera(id, p, antes.freno);
+  if (antes.freno) return pagoEnEspera(id, p, antes.freno, !p.tr);
   const po = await pasarela.pagarCuentaRepartidor({ cuenta: p.acct, centavos: p.monto, instante: p.kind === "instant", idem: llaveDe(`drvpo-${id}`, p.kn), meta });
   if (!po.ok) return falla(po.codigo);
   await adoptarPayout(id, p, { id: po.id, estado: po.estado, llega: po.llega });

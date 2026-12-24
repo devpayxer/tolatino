@@ -4,8 +4,8 @@
 const ENT = require('../lib/entorno.cjs'), fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 const R = ENT.RAIZ, G = 'pagoRepartidorSeVuelveAMirar', RD = 'apps/web/lib/repartidor-dinero.ts', F = 'apps/web/lib/repartidor-freno.ts', A = 'apps/web/lib/repartidor-admin.ts', MI = 'packages/db/migrations/1005_pagos_repartidor_en_revision.sql', MJ = 'packages/db/migrations/1350_pagos_repartidor_decidir_revision.sql', DA = 'apps/web/lib/dinero-alertas.ts';
 const casos = [
-  [RD, 'if (mira?.freno) return pagoEnEspera(id, p, mira.freno);', '', 'S-114 (1)', 'e2e'],
-  [RD, 'if (antes.freno) return pagoEnEspera(id, p, antes.freno);', '', 'S-114 (2)', 'e2e'],
+  [RD, 'if (mira?.freno) return pagoEnEspera(id, p, mira.freno, !p.tr);', '', 'S-114 (1)', 'e2e'],
+  [RD, 'if (antes.freno, !p.tr) return pagoEnEspera(id, p, antes.freno, !p.tr);', '', 'S-114 (2)', 'e2e'],
   [RD, '\n        and not exists (select 1 from driver_pay_holds h where h.user_id = a.user_id and h.released_at is null)', '', 'S-114 (3)'],
   [RD, '  await terminarRevisiones(B);\n', '', 'S-114 (4)'],
   [RD, 'await cerrarRevision(c, s.id, userId, m, null, s.cities)', '0', 'S-114 (5)', 'e2e'],
@@ -23,9 +23,11 @@ const casos = [
   [MJ, "a.payouts_paused) then 'pausa'", "false) then 'pausa'", 'S-114 (16)'],
   [MJ, "h.user_id = u and h.released_at is null) then 'revision'", "false) then 'revision'", 'S-114 (17)'],
   [MJ, "then 'revision' end;", "then 'revision' when exists (select 1 from disputes d join leg_charges c on c.id = d.leg_charge_id where c.driver_user = u) then 'disputa' end;", 'S-114 (18)'],
-  [F, "and kind = 'instant' and fee_cents > 0 and fee_waived_at is null`", "and kind = 'instant' and fee_cents > 0 and false`", 'S-114 (22)', 'e2e'],
+  [F, "and kind = 'instant' and fee_cents > 0 and fee_waived_at is null and", "and kind = 'instant' and fee_cents > 0 and false and", 'S-114 (22)', 'e2e'],
   [MJ, 'case when p.fee_waived_at is null then p.fee_cents else 0 end', 'p.fee_cents', 'S-114 (23)'],
   [MJ, "if old.fee_waived_at is not null or old.status <> 'created'", "if old.status <> 'created'", 'S-114 (24)'],
+  [F, 'if (sinPedir) await tx(', 'await tx(', 'S-114 (30)', 'e2e'],
+  [MJ, "h.user_id = new.user_id and h.released_at is null) then raise", "false) then raise", 'S-114 (31)'],
   [F, 'if (await esSuPersona(c, s.id, u)) return "suyo" as const;', '', 'S-114 (25)', 'e2e'],
   [F, 'h.released_at is null and h.review_by <= now()', 'h.released_at is null', 'S-114 (26)'],
   [RD, '  await B.uno("disputas de fraude", () => avisarDisputasDeFraude(B));\n', '', 'S-114 (27)'],

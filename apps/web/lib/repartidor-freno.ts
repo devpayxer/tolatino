@@ -33,10 +33,14 @@ const POR: Record<Freno, { es: string; en: string }> = {
 };
 type Bi = { es: string; en: string };
 /* El pago espera, tal cual (creado, sin intento nuevo): el equipo lo ve una vez y el barrido lo vuelve a mirar en cada vuelta. El cargo de un «Cobrar ahora» que
-   hicimos esperar vuelve a su saldo solo, una vez (la base lo asienta: 1350). */
-export async function pagoEnEspera(id: string, p: { u: string; monto: number; ciudad: string }, freno: Freno): Promise<void> {
-  await tx(async (c) => { await ponerAcceso(c, { sistema: "pagos-repartidor" });
-    await c.query(`update driver_payouts set fee_waived_at = now() where id = $1::bigint and status = 'created' and kind = 'instant' and fee_cents > 0 and fee_waived_at is null`, [id]); });
+   hicimos esperar vuelve a su saldo solo, una vez (la base lo asienta: 1350), si el payout a su banco nunca se pidió (`sinPedir`: al empezar no tenía transferencia; el payout va siempre después)
+   y si sus pagos siguen frenados ahora, con la fila de la persona, el pago y la cuenta tomados en ese orden. */
+export async function pagoEnEspera(id: string, p: { u: string; monto: number; ciudad: string }, freno: Freno, sinPedir: boolean): Promise<void> {
+  if (sinPedir) await tx(async (c) => { await ponerAcceso(c, { sistema: "pagos-repartidor" });
+    await c.query(`select 1 from users where id = $1::uuid for key share`, [p.u]);
+    await c.query(`select 1 from driver_payouts where id = $1::bigint for update`, [id]);
+    await c.query(`select 1 from driver_stripe_accounts where user_id = $1::uuid for update`, [p.u]);
+    await c.query(`update driver_payouts set fee_waived_at = now() where id = $1::bigint and status = 'created' and kind = 'instant' and fee_cents > 0 and fee_waived_at is null and driver_pago_freno(user_id) is not null`, [id]); });
   const n = await nombre(p.u), fin = { es: "Se decide en su ficha, en Repartidores: «Reanudar pagos» lo manda.", en: "Decide it on their page, in Couriers: “Resume payouts” sends it." };
   await (await import("./dinero-alertas")).alertarOReabrir("driver_hold", `repartidor:${p.u}`, { monto: p.monto, ciudad: p.ciudad, detalle: {
     es: `Un pago de ${usd(p.monto)} a ${n} espera: ${POR[freno].es}. Nada se pierde. ${fin.es}`,
@@ -47,7 +51,7 @@ const nombre = async (u: string): Promise<string> => (await db().query<{ n: stri
 /* Lo que se le dice a la persona y al equipo de una revisión abierta. Repetible: el aviso y la alerta salen una vez (el barrido termina lo que faltó). */
 export async function avisarRevision(u: string): Promise<void> {
   const h = (await db().query<{ id: string; tope: string; ciudad: string | null; vencida: boolean; sigue: boolean; saldo: string; tz: string }>(
-    `select h.id::text, to_char(h.review_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as tope, h.city_id as ciudad, h.review_by <= now() as vencida, exists (select 1 from driver_pay_hold_keeps k where k.hold_id = h.id and k.at > now() - interval '1 day') as sigue, (driver_saldo(h.user_id) + (select coalesce(sum(p.amount_cents), 0) from driver_payouts p where p.user_id = h.user_id and p.status = 'created'))::text as saldo, zona_persona(h.user_id) as tz
+    `select h.id::text, to_char(h.review_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as tope, h.city_id as ciudad, h.review_by <= now() as vencida, not exists (select 1 from driver_pay_holds o where o.user_id = h.user_id and o.released_at is null and o.review_by <= now() and not exists (select 1 from driver_pay_hold_keeps k where k.hold_id = o.id and k.at > now() - interval '1 day')) as sigue, (driver_saldo(h.user_id) + (select coalesce(sum(p.amount_cents), 0) from driver_payouts p where p.user_id = h.user_id and p.status = 'created'))::text as saldo, zona_persona(h.user_id) as tz
        from driver_pay_holds h where h.user_id = $1::uuid and h.released_at is null order by h.review_by, h.id limit 1`, [u])).rows[0];
   if (!h) return;
   const f = (es: boolean) => fechaEn(h.tope, es, h.tz, { day: "numeric", month: "long" }), n = await nombre(u), monto = Number(h.saldo);
@@ -93,7 +97,7 @@ export async function seguirRevision(s: Staff, u: string, motivo: string): Promi
   });
   if (r === "suyo") return no("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it.");
   if (!r) return no("No hay una revisión tuya que haya pasado su fecha.", "There is no review of yours past its date.");
-  await (await import("./dinero-alertas")).cerrarAlertaSola("driver_hold", `repartidor-vencida:${u}`, { es: `Sigue en revisión hasta mañana: ${m}`, en: "Still under review until tomorrow" }).catch(() => false);
+  await (await import("./dinero-alertas")).cerrarAlertaSola("driver_hold", `repartidor-vencida:${u}`, { es: `Sigue en revisión hasta mañana: ${m}`, en: `Still under review until tomorrow: ${m}` }).catch(() => false);
   return { ok: true };
 }
 
@@ -108,8 +112,8 @@ export async function avisarDisputasDeFraude(B: { cada: <T>(L: T[], n: (x: T) =>
         and not exists (select 1 from money_alerts a where a.kind = 'driver_hold' and a.subject_id = 'disputa-fraude:' || d.id) order by d.id limit 200`)).rows;
   await B.cada(L, (x) => `disputa ${x.id}`, async (x) => { const n = await nombre(x.u);
     await (await import("./dinero-alertas")).alertar("driver_hold", `disputa-fraude:${x.id}`, { monto: x.monto, ciudad: x.ciudad, detalle: {
-      es: `Un cliente le dijo a su banco que no reconoce un cobro de ${usd(x.monto)} de un viaje de ${n} (${x.n} en 90 días). Sus pagos salen como siempre. Si ves señales de fraude suyo, sanciónalo por seguridad o fraude en su ficha, en Repartidores: eso abre la revisión.`,
-      en: `A customer told their bank they do not recognize a ${usd(x.monto)} charge from a trip by ${n} (${x.n} in 90 days). Their payouts go out as usual. If you see signs of fraud on their side, sanction them for safety or fraud on their page, in Couriers: that opens the review.` } }); });
+      es: `Un cliente le dijo a su banco que no reconoce un cobro de ${usd(x.monto)} de un viaje de ${n} (${x.n} en 90 días). Esto no frena sus pagos. Si ves señales de fraude suyo, sanciónalo por seguridad o fraude en su ficha, en Repartidores: eso abre la revisión.`,
+      en: `A customer told their bank they do not recognize a ${usd(x.monto)} charge from a trip by ${n} (${x.n} in 90 days). This does not hold their payouts. If you see signs of fraud on their side, sanction them for safety or fraud on their page, in Couriers: that opens the review.` } }); });
 }
 
 /* Cierra las revisiones abiertas de la persona (o solo la de una sanción que se levanta), en la transacción de quien lo decide. Cuántas quedaron cerradas. */

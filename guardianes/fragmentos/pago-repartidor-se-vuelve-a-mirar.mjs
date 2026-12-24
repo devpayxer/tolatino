@@ -13,8 +13,8 @@ export function pagoRepartidorSeVuelveAMirar({ falla, sinComent }) {
   const uno = (t) => String(t ?? "").replace(/\s+/g, " "), pide = (f, t, L) => { for (const [re, q] of L) if (!re.test(t)) falla(G, f, 0, q); };
   const rd = sinComent(RD), fr = sinComent(F), ad = sinComent(A), ep = uno(cuerpoFn(rd, "ejecutarPago"));
   pide(RD, ep, [
-    [/const mira = p\.vieja \? null : await mirarPago\(id, p\.u, \(c\) => c\.query\( `update driver_payouts set sent_at = .* if \(mira\?\.freno\) return pagoEnEspera\(id, p, mira\.freno\);.*pasarela\.transferir\(/, "ejecutarPago: antes de transferir se mira con candado, en cada intento, y lo frenado espera"],
-    [/const antes = await mirarPago\(id, p\.u, async \(\) => null\); if \(antes\.freno\) return pagoEnEspera\(id, p, antes\.freno\); const po = await pasarela\.pagarCuentaRepartidor\(/, "ejecutarPago: y otra vez justo antes de mandarlo al banco"],
+    [/const mira = p\.vieja \? null : await mirarPago\(id, p\.u, \(c\) => c\.query\( `update driver_payouts set sent_at = .* if \(mira\?\.freno\) return pagoEnEspera\(id, p, mira\.freno, !p\.tr\);.*pasarela\.transferir\(/, "ejecutarPago: antes de transferir se mira con candado, en cada intento, y lo frenado espera"],
+    [/const antes = await mirarPago\(id, p\.u, async \(\) => null\); if \(antes\.freno\) return pagoEnEspera\(id, p, antes\.freno, !p\.tr\); const po = await pasarela\.pagarCuentaRepartidor\(/, "ejecutarPago: y otra vez justo antes de mandarlo al banco"],
   ]);
   pide(RD, uno(cuerpoFn(rd, "pagarSemana")), [[/not exists \(select 1 from driver_pay_holds h where h\.user_id = a\.user_id and h\.released_at is null\)/, "pagarSemana: quien está en revisión no entra al pago del lunes"]]);
   pide(RD, uno(cuerpoFn(rd, "barrerPagos")), [[/await terminarRevisiones\(B\);/, "barrerPagos: termina los avisos y las alertas de las revisiones abiertas"]]);
@@ -38,9 +38,11 @@ export function pagoRepartidorSeVuelveAMirar({ falla, sinComent }) {
   pide(MI, fn("driver_pago_freno"), [[/a\.payouts_paused\) then 'pausa'/, "driver_pago_freno: mira la pausa"], [/h\.released_at is null\) then 'revision'/, "driver_pago_freno: mira la revisión"]]);
   const MJ = MG + "1350_pagos_repartidor_decidir_revision.sql";
   if (!fn("driver_retenido") || /disputes/.test(fn("driver_retenido") + fn("driver_pago_freno"))) falla(G, MJ, 0, "una disputa del cliente con su banco no retiene ni frena el dinero del repartidor: To'Latino absorbe");
-  pide(F, uno(cuerpoFn(fr, "pagoEnEspera")), [[/set fee_waived_at = now\(\) where id = \$1::bigint and status = 'created' and kind = 'instant' and fee_cents > 0 and fee_waived_at is null/, "pagoEnEspera: el cargo de un «Cobrar ahora» que hicimos esperar vuelve solo"]]);
+  pide(F, uno(cuerpoFn(fr, "pagoEnEspera")), [[/set fee_waived_at = now\(\) where id = \$1::bigint and status = 'created' and kind = 'instant' and fee_cents > 0 and fee_waived_at is null and driver_pago_freno\(user_id\) is not null/, "pagoEnEspera: el cargo de un «Cobrar ahora» que hicimos esperar vuelve solo"]]);
   pide(MJ, fn("driver_ledger_antes"), [[/p\.amount_cents \+ case when p\.fee_waived_at is null then p\.fee_cents else 0 end/, "driver_ledger_antes: un pago que falla no devuelve otra vez el cargo que ya volvió"]]);
   pide(MJ, fn("driver_payouts_cargo_vuelve"), [[/if old\.fee_waived_at is not null or old\.status <> 'created' or new\.status <> 'created' then raise exception/, "la base: el cargo vuelve una vez, antes de que el pago salga"]]);
+  pide(F, uno(cuerpoFn(fr, "pagoEnEspera")), [[/if \(sinPedir\) await tx\(/, "pagoEnEspera: si el payout a su banco ya pudo pedirse, el cargo no vuelve"]]);
+  if (!/driver_pay_holds h where h\.user_id = new\.user_id and h\.released_at is null\) then raise exception/.test(fn("driver_payouts_cargo_vuelve"))) falla(G, MJ, 0, "la base: el cargo solo vuelve con sus pagos en pausa o en revisión");
   const sg = uno(cuerpoFn(fr, "seguirRevision"));
   if (!/s\.puede\("tx", "aprobar"\).*m\.length < 3.*esSuPersona\(c, s\.id, u\).*h\.review_by <= now\(\).*city_id = any\(\$2::text\[\]\).*for update.*insert into driver_pay_hold_keeps.*await auditar\(/.test(sg)) falla(G, F, 0, "seguirRevision: quien decide pagos, con su motivo, en sus ciudades, nunca sobre su cuenta, y queda en la auditoría");
   pide(RD, uno(cuerpoFn(rd, "barrerPagos")), [[/avisarDisputasDeFraude\(B\)/, "barrerPagos: la disputa por fraude de un viaje suyo se le avisa al equipo"]]);

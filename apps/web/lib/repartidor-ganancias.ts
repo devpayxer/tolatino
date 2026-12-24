@@ -51,7 +51,7 @@ export async function misGananciasLibro(userId: string): Promise<Ganancias> {
          from driver_ledger l where l.user_id = $1::uuid and l.kind in ('delivery_pay', 'return_pay', 'cancel_pay', 'tip') and l.created_at >= now() - interval '9 days'
         group by 1`, [userId, H.z]),
     qAcceso<PagoEnCamino>({ usuario: userId }, 
-      `select p.id::text, p.amount_cents as monto, p.fee_cents as cargo, p.kind as clase, p.status as estado, a.bank_last4 as banco, ${ISO("p.created_at")} as desde
+      `select p.id::text, p.amount_cents as monto, case when p.fee_waived_at is null then p.fee_cents else 0 end as cargo, p.kind as clase, p.status as estado, a.bank_last4 as banco, ${ISO("p.created_at")} as desde
          from driver_payouts p left join driver_stripe_accounts a on a.user_id = p.user_id where p.user_id = $1::uuid and p.status in ('created', 'in_transit') order by p.created_at desc, p.id desc limit 5`, [userId]),
     db().query<PagoFallido>(
       `select p.id::text, p.amount_cents as monto, ${ISO("p.failed_at")} as cuando from driver_payouts p
