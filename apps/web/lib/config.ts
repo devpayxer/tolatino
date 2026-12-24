@@ -127,7 +127,7 @@ export type ClaveConfig =
   // S-70 (0607) · cuánto antes de la hora se puede marcar, por categoría (lib/ya-es-hora.ts)
   | "antes_min_auto" | "antes_min_bell" | "antes_min_dealer" | "antes_min_deporte" | "antes_min_edu" | "antes_min_fe" | "antes_min_fiesta" | "antes_min_food" | "antes_min_hogar" | "antes_min_inmueble" | "antes_min_merc" | "antes_min_ninos" | "antes_min_noche" | "antes_min_pro" | "antes_min_salud" | "antes_min_tienda" | "antes_min_trans"
   | "tel_negocio_h" | "tel_empleo_dias" // S-74 (0608) · hasta cuándo ve el negocio el teléfono de una persona (lib/ve-telefono.ts)
-  | "cita_nollego_min" | "cita_sinmarcar_h" | "cita_camino_min"
+  | "cita_nollego_min" | "cita_sinmarcar_h" | "visita_sinmarcar_vuelve" | "cita_camino_min"
   | "cita_prop_h" // 23 dic · cuánto tiene el cliente para contestar la hora que le propone el negocio (0594)
   | "veh_recordatorios" | "veh_int_aceite_m" | "veh_int_aceite_mi" | "veh_int_rot_m" | "veh_int_rot_mi" | "veh_int_insp_m" | "veh_recordatorio_hora" | "casa_recordatorios" | "casa_recordatorio_hora"
   // C-2a · cotizar a hasta 3 en Auto y preguntar por una pieza: topes, plazos e interruptores (0494; Configuración › Hogar y Auto)

@@ -1,0 +1,81 @@
+import "server-only";
+import { txAcceso } from "./acceso-db";
+import { DECIDE_EQUIPO, DOM_SQL, FIN_SQL, LIMITE_SQL, PREGUNTA_MIN, SM_NUEVO, type Avisos } from "./citas-salidas";
+import { cfgSql } from "./config";
+import { usd } from "./dinero-comun";
+import type { Limite } from "./plazo-txt";
+import { colaAviso } from "./silencio-texto";
+
+/* 24 dic (decisión KC) · Una cita confirmada que nadie marcó, en cualquier categoría. Este archivo pregunta y pasa al equipo; quien la cierra es citas-salidas › cerrarSinMarcar.
+   1. A los 30 minutos de terminar su hora se pregunta a los dos si se hizo, y se guarda en la cita (details.sm) lo que se les dice: `hasta` y `v` (visita_sinmarcar_vuelve). Eso es lo que se
+      cumple, aunque la Configuración cambie después.   2. Al día siguiente, el segundo aviso.   3. Pasado `hasta`, cerrarSinMarcar.
+   Nada se pregunta de noche: espera a la mañana. Cada aviso lleva su llave (la cita y su hora): un proceso cortado, dos barridos a la vez o una vuelta de más nunca lo repiten.
+   details.sm: p1, p2 (cuándo salió cada aviso) · hasta · v · si (el cliente dijo que sí) · eq (lo revisa el equipo). Mover la hora lo borra (moverHora).
+   Se lee con citas-salidas por import(): él no importa este archivo arriba. */
+const DE_DIA = `extract(hour from now() at time zone c.timezone) between 9 and 20`;
+/* Sin marcar y sin un «No me atendieron» por resolver: ese ya tiene su propio camino (lib/citas-no-atendida.ts). */
+const CALLADA = `o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road')
+        and not exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio' and h.status <> 'resolved')`;
+type Fila = { id: string; number: string; epoca: string; si: boolean; v: number; decide: boolean; hasta: Limite; pago: string | null; queda: number };
+const marcar = (id: string, k: "p1" | "p2", epoca: string) => txAcceso({ sistema: "barrido-citas" }, (c) => c.query(
+  `update operations set details = jsonb_set(details, array['sm', $2::text], to_jsonb(now())) where id = $1::bigint and details ? 'sm' and extract(epoch from scheduled_at)::bigint = $3::bigint`, [id, k, epoca]));
+
+let ultima = 0; // la pasada de todas, cada 5 minutos por proceso
+export async function preguntar(a: Avisos, numero: string | null): Promise<void> {
+  if (!numero && Date.now() - ultima < 5 * 60_000) return;
+  const LEER = `o.id::text, o.number, extract(epoch from o.scheduled_at)::bigint::text as epoca, o.details #>> '{sm,si}' is not null as si, (o.details #>> '{sm,v}')::int as v, ${DECIDE_EQUIPO} as decide,
+          ${LIMITE_SQL("(o.details #>> '{sm,hasta}')::timestamptz", "c.timezone")} as hasta,
+          (select p.status from payments p where p.operation_id = o.id and p.kind = 'deposit' order by p.id desc limit 1) as pago,
+          coalesce((select p.amount_cents - coalesce(p.refunded_cents, 0) from payments p where p.operation_id = o.id and p.kind = 'deposit' order by p.id desc limit 1), 0)::int as queda`;
+  const cada = async (L: Fila[], k: "p1" | "p2", cli: string, biz: string) => {
+    for (const x of L) await (async () => {
+      const t = { si: x.si, decide: x.decide, hasta: x.hasta, vuelve: x.v === 1, pago: x.pago, queda: x.queda }, llave = (tpl: string) => ({ unaVez: `${tpl}:${x.id}:${x.epoca}` });
+      // Quien ya dijo que sí no se pregunta otra vez; el negocio lo supo en ese momento, y el segundo aviso se lo recuerda.
+      if (!x.si) await a.cliente(x.number, cli, { dev: colaAviso(t, "cliente") }, llave(cli));
+      if (!x.si || k === "p2") await a.negocio(x.number, biz, { dinero: colaAviso(t, "negocio") }, llave(biz));
+      await marcar(x.id, k, x.epoca); // después de mandarlos: si se corta aquí, la vuelta siguiente manda solo el que falte
+    })().catch((e) => console.error(`[¿se hizo?] ${x.number}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  };
+  const uno = (await txAcceso({ sistema: "barrido-citas" }, (c) => c.query<Fila>(
+    `update operations o set details = jsonb_set(o.details, '{sm}', ${SM_NUEVO} || coalesce(o.details->'sm', '{}'::jsonb)) from cities c
+      where c.id = o.city_id and ${CALLADA} and ($1::text is null or o.number = $1) and o.details #>> '{sm,p1}' is null and ${DE_DIA}
+        and o.scheduled_at < now() and o.scheduled_at > now() - interval '60 days' and ${FIN_SQL} <= now() - interval '${PREGUNTA_MIN} minutes' returning ${LEER}`, [numero]))).rows;
+  await cada(uno, "p1", "cita_sehizo", "biz_cita_sehizo");
+  // Al día siguiente (y nunca pegado al primero). Si el aviso salió tarde, quedan al menos 3 horas para contestar: el plazo que se dice nunca ya pasó.
+  const dos = (await txAcceso({ sistema: "barrido-citas" }, (c) => c.query<Fila>(
+    `update operations o set details = jsonb_set(o.details, '{sm,hasta}', to_jsonb(greatest((o.details #>> '{sm,hasta}')::timestamptz, now() + interval '3 hours'))) from cities c
+      where c.id = o.city_id and ${CALLADA} and ($1::text is null or o.number = $1) and o.details #>> '{sm,p2}' is null and (o.details #>> '{sm,p1}')::timestamptz <= now() - interval '8 hours' and ${DE_DIA}
+        and o.scheduled_at < now() and o.scheduled_at > now() - interval '60 days' and (now() at time zone c.timezone)::date > (${FIN_SQL} at time zone c.timezone)::date returning ${LEER}`, [numero]))).rows;
+  await cada(dos, "p2", "cita_sehizo2", "biz_cita_sehizo2");
+  if (!numero) ultima = Date.now();
+}
+
+/* Lo que decide el equipo. `cerrarSinMarcar` ya anotó details.sm.eq en las que llegaron a su hora con trabajo aprobado, una Ayuda o una disputa; aquí se suman las visitas empezadas que
+   siguen abiertas al doble de ese plazo (al primero ya se le preguntó al negocio: preguntarSiTermino). El carro que está en el taller no entra: puede tardar días.
+   Una alerta por cita (visit_stuck) y un aviso a cada uno. Se cierra sola cuando la cita se marca. Si el equipo la da por resuelta, cerrarSinMarcar la cierra sin mover dinero. */
+const ABIERTA = ["", "road", "in", "est", "work", "xtra"];
+export async function pasarAlEquipo(a: Avisos, numero: string | null): Promise<void> {
+  const H = cfgSql("cita_sinmarcar_h");
+  await txAcceso({ sistema: "barrido-citas" }, (c) => c.query(
+    `update operations o set details = jsonb_set(o.details, '{sm}', coalesce(o.details->'sm', '{}'::jsonb) || jsonb_build_object('eq', now()))
+      where o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra') and ${DOM_SQL} and ($1::text is null or o.number = $1) and o.details #>> '{sm,eq}' is null
+        and o.scheduled_at < now() - make_interval(hours => 2 * ${H}) and o.scheduled_at > now() - make_interval(hours => 2 * ${H} + 240)`, [numero]));
+  const L = (await txAcceso({ sistema: "barrido-citas" }, (c) => c.query<{ id: string; number: string; biz: string; city: string; queda: number }>(
+    `select o.id::text, o.number, o.business_id as biz, o.city_id as city, coalesce((select sum(p.amount_cents - coalesce(p.refunded_cents, 0)) from payments p where p.operation_id = o.id and p.status in ('held', 'captured', 'partially_refunded')), 0)::int as queda
+       from operations o where o.kind = 'appointment' and o.status = 'confirmed' and o.details #>> '{sm,eq}' is not null and coalesce(o.status_detail, '') = any($2::text[]) and ($1::text is null or o.number = $1)
+        and o.scheduled_at > now() - interval '60 days' and o.scheduled_at < now() and not exists (select 1 from money_alerts m where m.kind = 'visit_stuck' and m.subject_id = 'cita:' || o.id) order by o.scheduled_at limit 100`, [numero, ABIERTA]))).rows;
+  const { alertar, cerrarAlertaSola } = await import("./dinero-alertas");
+  for (const x of L) await (async () => {
+    // Los avisos primero, con su llave: si se corta antes de la alerta, la vuelta siguiente termina sin repetirlos.
+    await a.cliente(x.number, "cita_equipo", {}, { unaVez: `cita_equipo:${x.id}` });
+    await a.negocio(x.number, "biz_cita_equipo", {}, { unaVez: `biz_cita_equipo:${x.id}` });
+    await alertar("visit_stuck", `cita:${x.id}`, { monto: x.queda, negocio: x.biz, ciudad: x.city, detalle: {
+      es: `${x.number}: nadie ha dicho cómo terminó y tiene trabajo aprobado o empezado, una Ayuda o una disputa. No se devuelve sola: habla con los dos y decide. ${x.queda ? `Pagado o retenido en la app: ${usd(x.queda)}.` : "No hay dinero en la app."} Al resolver esta alerta, la cita se cierra sin mover dinero.`,
+      en: `${x.number}: nobody has said how it ended and it has approved or started work, a Help request or a dispute. It is not refunded on its own: talk to both and decide. ${x.queda ? `Paid or held in the app: ${usd(x.queda)}.` : "There is no money in the app."} Resolving this alert closes the booking without moving money.` } });
+  })().catch((e) => console.error(`[al equipo] ${x.number}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  const C = (await txAcceso({ sistema: "barrido-citas" }, (c) => c.query<{ s: string }>(
+    `select m.subject_id as s from money_alerts m join operations o on m.subject_id = 'cita:' || o.id
+      where m.kind = 'visit_stuck' and ($1::text is null or o.number = $1) and (o.status <> 'confirmed' or not (coalesce(o.status_detail, '') = any($2::text[])))
+        and coalesce((select n.action from money_alert_notes n where n.alert_id = m.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano') order by m.id limit 100`, [numero, ABIERTA]))).rows;
+  for (const x of C) await cerrarAlertaSola("visit_stuck", x.s, { es: "Cerrada sola: ya dijeron cómo terminó la cita.", en: "Closed by itself: they already said how the booking ended." });
+}

@@ -55,6 +55,9 @@ export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_d
   /* P-2b (0554) · encargo_stuck: un encargo con entrega sigue «En camino» y cobrado 24 h después de su franja (sujeto encargo:<operación>, uno por encargo). Se
      cierra sola cuando el encargo termina (encargos-ciclo › avisarEnCamino). */
   | "encargo_stuck"
+  /* KC (0728) · visit_stuck: una cita que nadie marcó y que no se devuelve sola, porque tiene trabajo aprobado o empezado, una Ayuda o una disputa (sujeto cita:<operación>, una por
+     cita). La abre y la cierra cita-silencio › pasarAlEquipo. */
+  | "visit_stuck"
   /* A-1 (0561) · entrega_stuck: un pedido con envío (comida, mercado o tienda) sigue «En camino» mucho después de su plazo (sujeto entrega:<operación>, uno
      por pedido). La abre y la cierra la alarma «en camino» de A-1. */
   | "entrega_stuck";
@@ -80,10 +83,11 @@ const QUE: Record<TipoAlerta, Bi> = {
   dispute_unlinked: { es: "una disputa sin su cobro en el libro", en: "a dispute without its charge in the ledger" },
   drive_recon: { es: "DoorDash no cuadra con el libro", en: "DoorDash does not match the ledger" },
   encargo_stuck: { es: "un encargo salió y nadie lo cerró", en: "a special order left and nobody closed it" },
+  visit_stuck: { es: "nadie dijo cómo terminó una cita", en: "nobody said how a booking ended" },
   entrega_stuck: { es: "un pedido salió y nadie lo cerró", en: "an order left and nobody closed it" },
 };
 /* 9dd-9 · Dónde se mira cada alerta (el aviso lleva ahí). Las que no están aquí, en Planes › Ingresos (su plantilla din_alerta lo dice). */
-const DONDE: Partial<Record<TipoAlerta, string>> = { drive_recon: "/admin/transacciones/doordash?tab=conciliacion", encargo_stuck: "/admin/transacciones?tab=enc", entrega_stuck: "/admin/transacciones" };
+const DONDE: Partial<Record<TipoAlerta, string>> = { drive_recon: "/admin/transacciones/doordash?tab=conciliacion", encargo_stuck: "/admin/transacciones?tab=enc", entrega_stuck: "/admin/transacciones", visit_stuck: "/admin/transacciones" };
 /* E2 (0380) · Los minutos que una disputa puede esperar a su cobro antes de alertar (el cobro y la disputa llegan por webhooks distintos). */
 export const DISPUTA_SIN_COBRO_MIN = 15;
 /* E2 (revisión independiente, 3 y 4) · Solo las que guardaron su intento (las de antes de 0380 no lo tienen: no hay cómo unirlas) y de los últimos 30 días:
@@ -584,7 +588,7 @@ export async function driveReconSolaEnTx(c: Pick<import("pg").PoolClient, "query
    la misma transacción que anotaría. Antes lo miraba quien llamaba, antes del candado: si el equipo la resolvía en esos milisegundos, quedaba una nota
    «resuelta_sola» detrás de la suya. */
 export type KindSola = "charge_stuck" | "offsession_stuck" | "transfer_stuck" | "hold_stuck" | "extra_refund_stuck" | "gateway_review" | "refund_stuck" | "transfer_reversal_stuck" | "refund_failed"
-  | "notice_stuck" | "account_missing" | "connected_negative" | "dispute_unlinked" | "drive_recon" | "encargo_stuck" | "entrega_stuck" | "webhook_stuck";
+  | "notice_stuck" | "account_missing" | "connected_negative" | "dispute_unlinked" | "drive_recon" | "encargo_stuck" | "entrega_stuck" | "visit_stuck" | "webhook_stuck";
 export async function cerrarAlertaSola(kind: KindSola, sujeto: string, nota: Bi): Promise<boolean> {
   return tx(async (c) => {
     // El candado de la alerta primero; la última nota, después, en otra sentencia (ve lo que otro cerró mientras esperaba): una sola vez, y nunca detrás de

@@ -2,7 +2,7 @@
 
 _Pantallas: Panel › Lo que vendes › **Servicios** (`/panel/{negocio}/mod/servicios`), el editor de cada servicio, **Cómo trabaja tu negocio**,
 **Citas** (`/panel/{negocio}/mod/citas`) y **Sillas** (`/panel/{negocio}/mod/sillas`); Super Admin › Negocio 360° › **Lo que vende** (negocios de
-belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
+belleza). Versión: 24 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Servicios:** cada servicio tiene categoría (Cortes, Barba…), nombre y descripción (ES y EN opcional), foto,
@@ -58,6 +58,10 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | El motivo de cancelar | Lo lee el cliente. No van teléfonos, correos ni enlaces. |
 | Buscas el teléfono del cliente de una cita | Sale desde que la cita se confirma hasta 48 horas después de terminar o cancelarse, o mientras haya un reclamo o una disputa abiertos. Después dice «Ya no se ve»: escríbele por Mensajes. El que tú anotaste en tus clientes no cambia. |
 | El cliente dice que llegó y no lo atendieron | Contéstale en la Ayuda. Hasta que lo hagas, la cita no se puede empezar, cerrar, marcar «No llegó» ni cambiar de hora. Si no contestas a tiempo, se cancela y se le devuelve lo que pagó. |
+| Una cita ya pasó y no la marcaste | Media hora después de terminar te preguntamos si se hizo, y también al cliente. Al día siguiente, otra vez, con la hora límite. De noche no preguntamos. Contesta en la cita: **Sí, se hizo**, **No llegó** (en el local) o **No había nadie** (a domicilio, hasta una hora después de la franja). En un taller, si no trajo el carro, escríbele a Soporte. |
+| No contestas y el cliente tampoco | A los dos días la cita se cierra sola y el depósito vuelve al cliente. El aviso te dice el día y la hora. |
+| El cliente dice que sí se hizo y tú no contestas | Queda hecha con lo que ya acordaron. No se cobra nada nuevo. |
+| Nadie la marcó y hay trabajo aprobado, una Ayuda o una disputa abierta | No se devuelve sola: la revisa el equipo de To'Latino. Todavía la puedes marcar. |
 | To'Latino pausa Citas | Tu página dice «llama o pasa por el local»; las citas ya pedidas siguen. Ves el motivo arriba en el panel. |
 | To'Latino oculta un servicio | Sale «Oculto por To'Latino» con el motivo; no se puede volver a mostrar desde el panel. |
 
@@ -118,6 +122,10 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | The client says they came and were not seen | Answer them in Help. Until you do, the booking can't be started, closed, marked as a no-show or moved to another time. If you don't reply in time, it is cancelled and what they paid is refunded. |
 | To'Latino pauses Appointments | Your page says «call or stop by»; the appointments already requested continue. You see the reason at the top of the panel. |
 | To'Latino hides a service | It shows «Hidden by To'Latino» with the reason; it cannot be shown again from the panel. |
+| A booking has passed and you did not mark it | Half an hour after it ends we ask you if it happened, and the client too. The next day we ask again, with the deadline. We do not ask at night. Answer on the booking: **Yes, it happened**, **No-show** (at your shop) or **Nobody home** (at their place, up to an hour after the window). At a repair shop, if they did not bring the car, contact Support. |
+| Neither you nor the client answers | Two days later the booking closes on its own and the deposit goes back to the client. The notice tells you the day and time. |
+| The client says it happened and you do not answer | It is done with what you already agreed. Nothing new is charged. |
+| Nobody marked it and there is approved work, an open Help request or a dispute | It is not refunded on its own: the To'Latino team reviews it. You can still mark it. |
 
 ### FAQ
 **Does the client see the time between appointments?** No. They only see the service's duration with the options they choose.

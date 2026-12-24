@@ -8,8 +8,9 @@ const MANO = 'cambia la hora de una cita a mano', SOLA = 'los caminos que cambia
 const casos = [
   [F, 'const libre = await sigueLibre(c, o, p.ymd, p.m);', "const libre = await sigueLibre(c, o, p.ymd, p.m); await c.query(`update operations set status = 'confirmed', scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4 where id = $1::bigint`, [o.id, p.ymd, p.m, o.tz]);", MANO], // la línea del fallo real
   [L + 'reservas.ts', 'update operations set scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4, party_size = $5, details = details || $6::', "update operations set scheduled_at = (case when kind = 'appointment' then null end), party_size = $5, details = details || $6::", MANO],
-  [S, "(${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera'", "details - 'rec24' - 'rec2' - 'late' - 'espera'", 'con la hora se mueve la franja'],
-  [S, "(${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera'", '(${WIN_CON})', 'con la hora se mueve la franja'],
+  [S, "(${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera' - 'sm'", "details - 'rec24' - 'rec2' - 'late' - 'espera' - 'sm'", 'con la hora se mueve la franja'],
+  [S, "(${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera' - 'sm'", '(${WIN_CON})', 'con la hora se mueve la franja'],
+  [S, " - 'espera' - 'sm'", " - 'espera'", 'lo que se le preguntó'],
   [S, "and status in ('pending', 'change_proposed', 'confirmed') and coalesce(status_detail, '') = '' returning", 'returning', 'solo mueve una cita viva'],
   [S, 'set scheduled_at = ${at}, late_notice_at = null, details', 'set scheduled_at = ${at}, late_notice_at = null, total_cents = 0, details', 'nunca toca el dinero'],
   [C, 'const movida = await moverHora(c,', 'const movida = await otraCosa(c,', SOLA],
@@ -21,7 +22,7 @@ const casos = [
   [V, '(A.x.pol.auto && !cambioTarde(o, A.x.pol.cxh))) {', 'A.x.pol.auto) {', 'un cambio de hora tardío no se confirma solo'],
   [C, '(quien.auto && !cambioTarde(cam, P.x.pol.cxh))) {', 'quien.auto) {', 'un cambio de hora tardío no se confirma solo'],
   [L + 'cambio-cita.ts', 'o.mins < cxh * 60;', 'o.mins < 0;', 'un cambio de hora tardío no se confirma solo'],
-  [S, '  const s = await soltarRetencion(x.id, { es: "La cita quedó', '  await devolverTodo({ id: x.id } as never, {} as never);\n  const s = await soltarRetencion(x.id, { es: "La cita quedó', 'no cobra ni devuelve nada'],
+  [S, '  const L = await saldar(llaveSalida(x.number)), t =', '  await devolverTodo({ id: x.id } as never, {} as never);\n  const L = await saldar(llaveSalida(x.number)), t =', 'va solo por seDebe y saldar'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

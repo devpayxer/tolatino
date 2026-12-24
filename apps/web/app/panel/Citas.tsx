@@ -21,11 +21,12 @@ import { uuid } from "@/lib/uuid";
 import { antesDe, diasTxt, hastaEl, horasTxt } from "@/lib/plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto } from "@/lib/oficios-texto";
+import { siNadieContesta } from "@/lib/silencio-texto";
 import { COMO_PAGO, comoPagoL, type ComoPago } from "@/lib/pago-local";
 
 export type CitasData = { apartados?: ApartadoFila[]; aptDet?: ApartadoPanelVista | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; resp?: { filas: SolRespondida[]; sigue: string | null }; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; salidas?: SalidasNegocio | null; ayuda?: AyudaCitaPanel | null; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
-type Paso = "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | "terminada" | "noseguro" | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie";
+type Paso = "sehizo" | "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | "terminada" | "noseguro" | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 import { usd as money } from "@/lib/dinero-comun";
 const MDAY = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("Dom", "Sun"), E2("Lun", "Mon"), E2("Mar", "Tue"), E2("Mié", "Wed"), E2("Jue", "Thu"), E2("Vie", "Fri"), E2("Sáb", "Sat")]; };
@@ -45,6 +46,7 @@ const TG = (E2: Ctx["E2"]): Record<string, [string, string] | undefined> => ({
 function paso(c: Ctx, x: { numero: string; who: string; segH?: number }, p: Paso, cierre?: { pago?: ComoPago | null; final?: number | null }) {
   const { E2 } = c, n = x.who.split(" ")[0];
   const t = {
+    sehizo: E2("Anotado · sí se hizo.", "Noted · it happened."),
     confirmar: E2(`${n} ya ve su cita confirmada.`, `${n} now sees the booking confirmed.`), otra: E2(`${n} ya ve la hora que le propones.`, `${n} now sees the time you suggest.`),
     nopuedo: E2(`${n} ya sabe que no se pudo.`, `${n} now knows you can’t.`), llego: E2("Anotado · en atención.", "Noted · in progress."),
     nollego: E2("Anotado · no llegó.", "Noted · no-show."), terminada: E2("Anotado · terminada.", "Noted · done."),
@@ -248,6 +250,16 @@ export function citaDetalle(c: Ctx): Sec {
       { l: E2("Aceptar el cambio", "Accept the change"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => citaCambioResponder(c.d.id, x.numero, "aceptar"), E2(`${n} ya ve su nueva hora.`, `${n} now sees the new time.`)) },
       { l: E2("No se puede", "Can't"), v: "secondary", icon: null, off: c.pending, onClick: () => c.run(() => citaCambioResponder(c.d.id, x.numero, "rechazar"), E2(`${n} ya sabe que su cita sigue como estaba.`, `${n} now knows the booking stays as it was.`)) }] });
   }
+  // KC (24 dic) · Ya pasó y nadie la marcó: la pregunta, con lo que pasa y cuándo si nadie contesta. Se contesta aquí mismo; abajo quedan los pasos de siempre.
+  const Q = x.pregunta, abre = !!Q?.abierta && (x.st === "ok" || x.st === "road"), S1 = (l: string, p: Paso, v: string) => ({ l, v, icon: v === "primary" ? "check" : null, off: c.pending, onClick: () => paso(c, who, p) });
+  if (Q?.equipo) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Nadie ha dicho cómo terminó: la revisa el equipo de To'Latino. Mientras tanto, el dinero no se mueve. Si ya terminó, márcala.", "Nobody has said how it ended: the To'Latino team is reviewing it. Meanwhile, the money does not move. If it is finished, mark it.") });
+  if (Q && abre) {
+    const s = siNadieContesta({ ...Q, pago: x.pago, queda: Math.max(0, x.dep - x.devuelto) }, "negocio"), dom = x.rubro === "hogar" || !!x.of?.dom;
+    if (!Q.equipo) out.push({ type: "note", tone: "warn", icon: "clock", t: `${Q.si ? E2(`${n} dice que sí se hizo.`, `${n} says it happened.`) : E2("¿Se hizo la cita? Ya pasó y nadie la marcó.", "Did the booking happen? It has passed and nobody marked it.")} ${es ? s.es : s.en}` });
+    if (x.rubro || x.prof) out.push({ type: "acts", pt: "4px", items: [S1(E2("Sí, se hizo", "Yes, it happened"), "sehizo", "primary"), ...(!x.rubro ? [S1(E2("No llegó", "No-show"), "nollego", "secondary")] : dom && Q.nadie ? [S1(E2("No había nadie", "Nobody home"), "nadie", "secondary")] : [])] });
+    // Fuera de su hora «No había nadie» ya no se marca, y el taller todavía no tiene su «No llegó»: cuando lo tenga, su botón va en esta fila.
+    if (x.rubro && !(dom && Q.nadie) && !Q.equipo) out.push({ type: "note", tone: "info", t: dom ? E2("Si fuiste y no había nadie, escríbele a Soporte antes de esa hora.", "If you went and nobody was home, contact Support before then.") : E2("Si no trajo el carro, escríbele a Soporte antes de esa hora.", "If they did not bring the car, contact Support before then.") });
+  }
   if (x.tl.length) out.push({ type: "timeline", k: E2("HISTORIAL", "HISTORY"), items: x.tl.map((t, i) => ({ t: (es ? t.t.es : t.t.en).replace(/(· )1 (línea|line)s\b/, "$11 $2"), s: t.at, now: i === x.tl.length - 1 && x.st !== "pend" }))
     .concat(x.st === "pend" ? [{ t: E2("Tu respuesta", "Your reply"), s: E2("AHORA", "NOW"), now: false, future: true } as never] : []) });
   if (x.st === "pend") {
@@ -261,9 +273,9 @@ export function citaDetalle(c: Ctx): Sec {
     const auto = x.rubro === "auto", dom = !!x.of?.dom, urg = auto && !!x.of?.emer, A = (L: ReturnType<typeof b>[]) => out.push({ type: "acts", items: L });
     // 21 dic (Auto D-3, cambio 5) · «Recibí el carro» pide el millaje de entrada (opcional): alimenta el historial del cliente sin que el taller vea nada de su vehículo.
     const FR = c.form(`rec:${x.numero}`, { mi: "" });
-    if (x.st === "ok" && x.dia <= 0 && auto && !dom) out.push({ type: "field", k: E2("MILLAJE DE ENTRADA · OPCIONAL", "MILEAGE IN · OPTIONAL"), val: FR.d.mi, im: "numeric", suf: "mi", max: 7, ph: x.of?.mi != null ? String(x.of.mi) : E2("Ej.: 84000", "E.g.: 84000"), help: E2("Lo que marca el tablero al recibirlo. Queda en la cita.", "What the dashboard reads on arrival. It stays on the booking."), onChange: (v) => FR.set({ mi: v.replace(/\D/g, "").slice(0, 7) }) });
-    if (x.st === "ok" && x.dia <= 0) A(auto && !dom ? [{ ...b(E2("Recibí el carro", "Car received"), "recibido"), onClick: () => c.run(() => citaResponder(c.d.id, x.numero, "recibido", FR.d.mi), E2(`${n} ya sabe que su carro está en el taller.`, `${n} now knows the car is at the shop.`), () => FR.set({ mi: "" })) }] : [b(E2("Voy en camino", "On my way"), "camino", "primary", "truck"), b(E2("Llegué", "I arrived"), "llegue", "secondary", null), b(E2("No había nadie", "Nobody home"), "nadie", "secondary", null)]);
-    if (x.st === "road") A([b(E2("Llegué", "I arrived"), "llegue"), b(E2("No había nadie", "Nobody home"), "nadie", "secondary", null)]);
+    if (x.st === "ok" && x.dia <= 0 && auto && !dom && !abre) out.push({ type: "field", k: E2("MILLAJE DE ENTRADA · OPCIONAL", "MILEAGE IN · OPTIONAL"), val: FR.d.mi, im: "numeric", suf: "mi", max: 7, ph: x.of?.mi != null ? String(x.of.mi) : E2("Ej.: 84000", "E.g.: 84000"), help: E2("Lo que marca el tablero al recibirlo. Queda en la cita.", "What the dashboard reads on arrival. It stays on the booking."), onChange: (v) => FR.set({ mi: v.replace(/\D/g, "").slice(0, 7) }) });
+    if (x.st === "ok" && x.dia <= 0 && !(abre && auto && !dom)) A(auto && !dom ? [{ ...b(E2("Recibí el carro", "Car received"), "recibido"), onClick: () => c.run(() => citaResponder(c.d.id, x.numero, "recibido", FR.d.mi), E2(`${n} ya sabe que su carro está en el taller.`, `${n} now knows the car is at the shop.`), () => FR.set({ mi: "" })) }] : [b(E2("Voy en camino", "On my way"), "camino", abre ? "secondary" : "primary", "truck"), b(E2("Llegué", "I arrived"), "llegue", "secondary", null), ...(abre ? [] : [b(E2("No había nadie", "Nobody home"), "nadie", "secondary", null)])]);
+    if (x.st === "road") A([b(E2("Llegué", "I arrived"), "llegue", abre ? "secondary" : "primary"), ...(abre ? [] : [b(E2("No había nadie", "Nobody home"), "nadie", "secondary", null)])]);
     // 4d: el estimado (o el precio completo) y «algo más».
     const conEst = !urg && !!x.est?.conEst, armando = !!c.ui.estOpen && ["in", "est"].includes(x.st), xt = !!c.ui.xtOpen && x.st === "work";
     const estB = { l: x.st === "est" ? E2("Mandar una versión nueva", "Send a new version") : auto ? E2("Armar el estimado", "Build the estimate") : E2("Armar el precio completo", "Build the full price"), v: x.st === "est" ? "secondary" : "primary", icon: "edit", off: c.pending, onClick: () => abrirEstimado(c, x) };
@@ -320,7 +332,7 @@ export function citaDetalle(c: Ctx): Sec {
       ...(t.gov ? [{ icon: "law", t: E2("Gobierno (aparte, a la agencia)", "Government (separately, to the agency)"), r: usd(t.gov), compact: true, chev: false } as Fila] : []),
       ...t.extras.map((z, k) => ({ icon: "plus", t: `${nm(z.name)} · ${E2("opcional", "optional")}${t.status === "accepted" ? (t.extrasOk.includes(k) ? E2(" · lo aceptó", " · accepted") : E2(" · no lo quiso", " · declined")) : ""}`, r: usd(z.cents), compact: true, chev: false } as Fila)),
       { icon: "check", t: `Total · ${t.status === "accepted" ? `${E2("aceptado", "accepted")} ${t.aceptado ?? ""}` : t.status === "declined" ? E2("no contrató", "did not hire") : t.status === "expired" ? E2("venció", "expired") : `${E2("vale hasta el", "valid until")} ${t.vence}`}`, r: usd(t.total), compact: true, chev: false }] });
-    if (x.st === "ok" && !p.paso) {
+    if (x.st === "ok" && !p.paso && !abre) {
       out.push({ type: "acts", items: [{ l: E2("Pasó la consulta", "Consultation done"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => proPaso(c.d.id, x.numero, "consulta"), E2("Anotado. Ahora manda el total por escrito.", "Noted. Now send the written total.")) }] });
       out.push({ type: "note", tone: "info", t: E2("Después de la consulta le mandas el total por escrito: el honorario y lo del gobierno, por separado. Nada se cobra en la app.", "After the consultation you send the written total: the fee and the government fee, separately. Nothing is charged in the app.") });
     }
@@ -344,7 +356,7 @@ export function citaDetalle(c: Ctx): Sec {
     return { blocks: out, ed: null };
   }
   if (x.st === "ok" && x.dia <= 0) out.push({ type: "acts", items: [
-    { l: E2("Llegó · en atención", "Arrived · in progress"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "llego") },
+    abre ? S1(E2("Sí, se hizo", "Yes, it happened"), "sehizo", "primary") : { l: E2("Llegó · en atención", "Arrived · in progress"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "llego") },
     { l: E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, who, "nollego") }] });
   if (x.st === "ok" && x.dia <= 0 && x.dep) out.push({ type: "note", tone: "info", t: E2(`Si no llega, el depósito de ${money(x.dep)} se queda contigo.`, `If they don't show, the ${money(x.dep)} deposit stays with you.`) });
   let puesto: { falta: number; dep: number } | null = null; // el precio final ya escrito: el aviso de abajo dice lo mismo que la pregunta

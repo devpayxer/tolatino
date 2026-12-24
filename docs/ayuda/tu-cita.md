@@ -1,7 +1,7 @@
 # Tu cita y Panel › Citas · Your booking and Panel › Bookings
 
 _Pantallas: **Tu cita** (`/cita/C-xxxx`), Mi cuenta › **Citas y reservas**; Panel › **Hoy** (esperan tu respuesta y la agenda de hoy), el **detalle de
-la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
+la cita** y **Clientes** (todas las citas con filtros). Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **El negocio (o la silla) responde:** **Confirmar** (si hubo depósito, se cobra), **Otra hora** (el sistema propone la
@@ -38,7 +38,12 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 | El precio, el depósito o la cancelación gratis cambian mientras reservas | Si algo sube o se acorta, la cita no se crea: te decimos qué cambió y tú decides si la envías otra vez. Si baja, pagas lo más bajo. |
 | Cancelas cuando el negocio ya va en camino | El depósito se queda con el negocio. La hoja lo dice antes de confirmar. |
 | Nadie llega a tu casa (botón **No llegó**, pasada tu franja) | La visita se cancela y vuelve todo lo que pagaste en la app. El mismo día, antes de esa hora, tu cita dice desde cuándo podrás marcarlo. Una visita de tu plan se repone. |
-| Nadie marca cómo terminó | Tu cita queda «sin marcar». No se cobra nada nuevo. Si algo no salió bien, pide ayuda desde la cita. Si ya habían acordado una rebaja en la Ayuda, la revisa el equipo de To'Latino. |
+| Ya pasó y nadie marcó cómo terminó | Media hora después les preguntamos a ti y al negocio si se hizo. Al día siguiente, otra vez, con la hora límite. De noche no preguntamos |
+| Nadie contesta | A los dos días la cita queda «sin marcar» y tu depósito vuelve solo a tu tarjeta. Si solo estaba retenido, se suelta. No se cobra nada nuevo |
+| Dices «Sí, se hizo» y el negocio no contesta | La cita queda hecha con lo que ya habían acordado. No se cobra nada nuevo |
+| Dices que no | A domicilio: «No llegó». En el local: «No me atendieron» |
+| Aprobaste un trabajo, o hay una Ayuda o una disputa abierta | Nada vuelve solo: lo revisa el equipo de To'Latino y te avisamos |
+| Habían acordado una rebaja en la Ayuda y nadie marcó la cita | La rebaja la revisa el equipo de To'Latino |
 | Auto y Hogar: apruebas menos que el depósito, o no apruebas nada | El total es lo que aprobaste. Lo que sobra del depósito vuelve solo a tu tarjeta al cerrar la cita (3 a 5 días hábiles). Ejemplo: $50 de depósito y $30 aprobados, vuelven $20. |
 | Una visita a tu casa (o a tu carro) está «Lista» y nadie la cierra | A las 48 horas se cierra sola, como si hubieras tocado **Todo bien**: se cobra solo lo que aprobaste y vuelve lo que sobró. Los dos reciben un aviso. Si pediste ayuda, no se cierra hasta resolverla. |
 | Tu carro está listo en el taller | No se cierra sola: se cierra cuando lo recoges. |
@@ -113,7 +118,12 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | The price, the deposit or the free cancellation changes while you are booking | If something goes up or gets shorter, the booking is not created: we tell you what changed and you decide whether to send it again. If it goes down, you pay the lower amount. |
 | You cancel when the business is already on the way | The deposit stays with the business. The sheet says so before you confirm. |
 | Nobody shows up at your home (**Nobody came** button, after your window) | The visit is cancelled and everything you paid in the app comes back. The same day, before that time, your booking says from when you can mark it. A visit from your plan is made up. |
-| Nobody marks how it ended | Your booking is left «unmarked». Nothing new is charged. If something went wrong, ask for help from the booking. |
+| It has passed and nobody marked how it ended | Half an hour later we ask you and the business if it happened. The next day we ask again, with the deadline. We do not ask at night |
+| Nobody answers | Two days later the booking is left «unmarked» and your deposit goes back to your card on its own. If it was only on hold, the hold is released. Nothing new is charged |
+| You say «Yes, it happened» and the business does not answer | The booking is done with what you had already agreed. Nothing new is charged |
+| You say it did not | At your home: «Nobody came». At the shop: «I was not seen» |
+| You approved work, or there is an open Help request or dispute | Nothing goes back on its own: the To'Latino team reviews it and we let you know |
+| You had agreed on a reduction in Help and nobody marked the booking | The To'Latino team reviews the reduction |
 | Auto and Home: you approve less than the deposit, or nothing | The total is what you approved. What is left of the deposit goes back to your card on its own when the booking closes (3 to 5 business days). Example: $50 deposit and $30 approved, $20 goes back. |
 | A visit to your home (or your car) is «Ready» and nobody closes it | After 48 hours it closes on its own, as if you had tapped **All good**: only what you approved is charged and what was left goes back. Both get a notification. If you asked for help, it does not close until that is solved. |
 | Your car is ready at the shop | It does not close on its own: it closes when you pick it up. |

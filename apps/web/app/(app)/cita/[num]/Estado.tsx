@@ -18,6 +18,7 @@ import { abrirComoLlegar } from "@/lib/como-llegar";
 import { queLlevar } from "@/lib/salud-compat";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto } from "@/lib/oficios-texto";
+import { siNadieContesta } from "@/lib/silencio-texto";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "OrderTracker";
@@ -46,7 +47,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   const fallo = (m: { es: string; en: string }) => { setError(es ? m.es : m.en); refrescar(router); };
   useEffect(() => { if (error) alerta.current?.scrollIntoView({ block: "center" }); }, [error]);
   const aviso = (t: string) => { setFlash(t); setTimeout(() => setFlash(null), 3200); };
-  const hacer = async (que: "cancelar" | "nollego" | "aceptar" | "nogracias" | "tarde" | "recibi" | "sinseguro", ok: string, extra?: number, luego?: () => void) => {
+  const hacer = async (que: "sehizo" | "cancelar" | "nollego" | "aceptar" | "nogracias" | "tarde" | "recibi" | "sinseguro", ok: string, extra?: number, luego?: () => void) => {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await citaAccion(c.numero, que, extra, que === "cancelar" ? c.cancelar.queda : undefined).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
@@ -104,7 +105,8 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     done: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Cita terminada", "Appointment done"), `${cap(diaL)}${E2(" con ", " with ")}${withL}.${c.dep && cobrado ? E2(` El depósito de ${dinero(c.dep)} se descontó del total.`, ` The ${dinero(c.dep)} deposit came off the total.`) : ""}${vuelve > 0 ? (volvio >= vuelve ? E2(` Lo que sobró, ${dinero(vuelve)}, volvió a tu tarjeta.`, ` What was left, ${dinero(vuelve)}, went back to your card.`) : E2(` Lo que sobró, ${dinero(vuelve)}, vuelve a tu tarjeta.`, ` What was left, ${dinero(vuelve)}, goes back to your card.`)) : ""}`, E2("TERMINADA", "DONE"), "bg-signal/20", "var(--tl-open-text)"],
   };
   // 22 dic · Confirmada y nadie marcó cómo terminó: el negocio sí contestó, y el depósito cobrado sigue como está.
-  if (c.sinMarcar) H.exp = [H.exp[0], H.exp[1], H.exp[2], E2("Tu cita quedó sin marcar", "Your booking was left unmarked"), `${E2(`${c.negocio.nombre} no marcó cómo terminó. No se cobró nada nuevo. `, `${c.negocio.nombre} did not mark how it ended. Nothing new was charged. `)}${cobrado ? E2("Si algo no salió bien, pide ayuda aquí abajo.", "If something went wrong, ask for help below.") : dev}`, E2("SIN MARCAR", "UNMARKED"), H.exp[6], H.exp[7]];
+  const vuelveSolo = c.vuelve && (c.pago === "captured" || c.pago === "partially_refunded") && queda > 0 && !camino && !fallida; // KC · ya está anotado que vuelve y todavía no salió
+  if (c.sinMarcar) H.exp = [H.exp[0], H.exp[1], H.exp[2], E2("Tu cita quedó sin marcar", "Your booking was left unmarked"), `${E2("Nadie dijo cómo terminó. No se cobró nada nuevo. ", "Nobody said how it ended. Nothing new was charged. ")}${vuelveSolo ? E2(`Tu depósito de ${dinero(queda)} vuelve a tu tarjeta: se manda solo.`, `Your ${dinero(queda)} deposit goes back to your card: it is sent automatically.`) : cobrado && !c.vuelve ? E2("Si algo no salió bien, pide ayuda aquí abajo.", "If something went wrong, ask for help below.") : dev}`, E2("SIN MARCAR", "UNMARKED"), H.exp[6], H.exp[7]];
   // Auto y Hogar (diseño neg-auto-flow / neg-hogar-flow): en camino · en el taller o en tu casa · trabajando · listo · no había nadie.
   const auto = c.rubro === "auto", hogar = c.rubro === "hogar", carro = c.veh ? c.veh.split(" ").slice(2).join(" ") : E2("carro", "car");
   const hl = (m: number) => { const h = Math.floor(m / 60) % 24; return `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`; };
@@ -231,7 +233,8 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
       if (c.devuelto) plata.push(["check", E2("Depósito devuelto", "Deposit refunded"), dinero(c.devuelto), "var(--tl-open-text)", `${tarjeta}${E2(" · 1 a 5 días hábiles", " · 1 to 5 business days")}`]);
       if (camino) plata.push(["clock", E2("Devolución en camino", "Refund on its way"), dinero(camino), "var(--tl-pro-ink)", `${tarjeta}${E2(" · se manda sola", " · sent automatically")}`]);
       if (fallida) plata.push(["warning", E2("La devolución no salió", "The refund did not go through"), dinero(fallida), "var(--tl-danger)", E2("Escríbenos en Soporte", "Write to us in Support")]);
-      if (!c.devuelto && !camino && !fallida) plata.push(["warning", E2("Depósito cobrado", "Deposit charged"), dinero(c.cobro), "var(--tl-danger)", E2("Escríbenos en Soporte", "Write to us in Support")]);
+      if (vuelveSolo) plata.push(["clock", E2("Vuelve a tu tarjeta", "Goes back to your card"), dinero(queda), "var(--tl-pro-ink)", `${tarjeta}${E2(" · se manda sola", " · sent automatically")}`]);
+      else if (!c.devuelto && !camino && !fallida) plata.push(["warning", E2("Depósito cobrado", "Deposit charged"), dinero(c.cobro), "var(--tl-danger)", E2("Escríbenos en Soporte", "Write to us in Support")]);
     }
   }
   if (falto) { if (!plata.length) plata.push(["check", E2("No se cobró nada", "Nothing was charged"), "$0", "var(--tl-ink)", E2("La cita no se dio", "The booking did not happen")]); }
@@ -316,6 +319,8 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
           : pideCx || E2(`No hay cargo, pero avísale a ${who1}.`, `No charge, but let ${who1} know.`)}`;
   // «No llegó» (a domicilio): el botón sale pasada la franja; antes, el mismo día, se dice desde cuándo. Con él a la vista, «Cancelar cita» sobra (es lo mismo).
   const nl = ok && c.noLlego ? c.noLlego : null;
+  // KC (24 dic) · «¿Se hizo tu cita?»: ya pasó y nadie la marcó. «Sí» se guarda aquí; «no» sigue su camino de siempre (No llegó a domicilio, la Ayuda en el local).
+  const Q = ok ? c.pregunta : null, qT = Q && siNadieContesta({ ...Q, pago: c.pago, queda }, "cliente"), qNo = !!Q?.abierta && !nl && c.pedirAyuda.puede && c.pedirAyuda.momento === "noatendio" && !c.ayuda;
   const puedeCx = cancelaCitaOk(c);
   const ayudaT = prof ? E2("Ayuda con el trámite", "Case help") : c.rubro === "hogar" ? E2("Ayuda con la visita", "Visit help") : E2("Ayuda con la cita", "Appointment help");
   const sheetT = hoja === "cx" ? cxT : hoja === "nl" ? E2("¿Nadie llegó?", "Nobody came?") : E2("¿Cuánto tarde llegas?", "How late are you?");
@@ -340,7 +345,14 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
         </div>
         {segOpc}
         {c.repuesta && <button type="button" data-pieza="repuesta" onClick={() => router.push(`/cita/${c.repuesta}`)} className="flex w-full items-start gap-2.5 rounded-2xl bg-action/[.07] px-3.5 py-3 text-left"><span className="grid flex-none pt-px"><Icon name="calendar" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/75">{E2(`Esta visita repone la ${c.repuesta}. Toca para verla.`, `This visit makes up ${c.repuesta}. Tap to see it.`)}</span></button>}
-        {nl && (nl.puede ? <div data-pieza="no-llego" className="flex flex-col gap-2.5 rounded-[18px] border-[1.5px] border-ink bg-white p-4">
+        {Q && qT && <div data-pieza="se-hizo" className="flex flex-col gap-2.5 rounded-[18px] border-[1.5px] border-ink bg-white p-4">
+          <div className="text-pretty text-[13px] font-bold leading-[1.45]">{Q.equipo ? E2("Tu cita la revisa el equipo de To'Latino", "The To'Latino team is reviewing your booking") : Q.si ? E2("Dijiste que sí se hizo", "You said it happened") : E2("Tu cita ya pasó. ¿Se hizo?", "Your booking has passed. Did it happen?")}</div>
+          <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{Q.equipo ? E2("Nadie ha dicho cómo terminó. Mientras tanto, el dinero no se mueve.", "Nobody has said how it ended. Meanwhile, the money does not move.") : es ? qT.es : qT.en}</div>
+          {Q.abierta && !Q.si && <div className="grid"><Button disabled={ocupado} onClick={() => void hacer("sehizo", E2(`Listo: le dijimos a ${who1}.`, `Done: we told ${who1}.`))}>{E2("Sí, se hizo", "Yes, it happened")}</Button></div>}
+          {Q.abierta && nl?.puede && <div data-pieza="no-llego" className="grid"><Button variant="secondary" disabled={ocupado} onClick={() => setHoja("nl")}>{E2("No llegó", "Nobody came")}</Button></div>}
+          {qNo && <div className="grid"><Button variant="secondary" disabled={ocupado} onClick={() => router.push(`/cita/${c.numero}/ayuda`)}>{E2("No me atendieron", "I was not seen")}</Button></div>}
+        </div>}
+        {nl && !(Q?.abierta && nl.puede) && (nl.puede ? <div data-pieza="no-llego" className="flex flex-col gap-2.5 rounded-[18px] border-[1.5px] border-ink bg-white p-4">
           <div className="text-pretty text-[13px] font-bold leading-[1.45]">{E2("Ya pasó tu franja. ¿Nadie llegó?", "Your window has passed. Did nobody come?")}</div>
           <div className="grid"><Button variant="secondary" disabled={ocupado} onClick={() => setHoja("nl")}>{E2("No llegó", "Nobody came")}</Button></div>
         </div> : c.i === 0 ? <div data-pieza="no-llego-desde" className="flex items-start gap-2.5 rounded-2xl bg-ink/[.05] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="info" size={16} color="rgba(11,14,18,.6)" /></span><span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/75">{E2(`Si nadie llega, podrás marcarlo desde las ${nl.desde}.`, `If nobody comes, you can mark it from ${nl.desde}.`)}</span></div> : null)}
@@ -413,7 +425,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
           {c.negocio.telefono && <div className="grid min-w-0 flex-1"><Button variant="secondary" size="md" icon="phone" onClick={llamar}>{E2("Llamar", "Call")}</Button></div>}
           <div className="grid min-w-0 flex-1"><Button variant="secondary" size="md" icon="bubble" onClick={() => router.push(`/cuenta/mensajes/${c.negocio.id}?op=${encodeURIComponent(c.numero)}`)}>{E2("Mensaje", "Message")}</Button></div>
         </div>
-        {ok && !c.ayuda && c.pedirAyuda.puede && !(prof && c.paso === "hired") && <div className="grid"><Button variant="secondary" size="md" icon="help" onClick={() => router.push(`/cita/${c.numero}/ayuda`)}>{ayudaT}</Button></div>}
+        {ok && !c.ayuda && c.pedirAyuda.puede && !qNo && !(prof && c.paso === "hired") && <div className="grid"><Button variant="secondary" size="md" icon="help" onClick={() => router.push(`/cita/${c.numero}/ayuda`)}>{ayudaT}</Button></div>}
         {ok && !c.ayuda && !c.pedirAyuda.puede && c.pedirAyuda.desde && <div className="text-pretty px-1 text-center text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2(`Si no te atienden, podrás decirlo desde las ${c.pedirAyuda.desde}.`, `If you are not seen, you can say so from ${c.pedirAyuda.desde}.`)}</div>}
         {puedeCx && <div className="py-1 text-center"><button type="button" onClick={() => { setCxCambio(null); setHoja("cx"); }} className="text-[12.5px] font-bold text-danger">{E2("Cancelar cita", "Cancel booking")}</button></div>}
       </div>
