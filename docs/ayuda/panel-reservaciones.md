@@ -30,7 +30,7 @@ negocio. Tema: panel._
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| No respondes en 30 minutos (o llega la hora) | La solicitud se cierra sola: **SIN RESPUESTA**. Te llega un aviso («Una solicitud de mesa venció», sin SMS, en el grupo «reservas» de Lo que te avisamos) y el cliente recibe el suyo, una vez cada uno. |
+| No respondes en 30 minutos con el local abierto (o llega la hora) | La solicitud se cierra sola: **SIN RESPUESTA**. Te llega un aviso («Una solicitud de mesa venció», sin SMS, en el grupo «reservas» de Lo que te avisamos) y el cliente recibe el suyo, una vez cada uno. |
 | «Otra hora» sin ninguna hora libre cerca | Te dice que uses «No hay mesa». |
 | El cliente no contesta tu propuesta en 15 minutos | Se cierra sola y la mesa queda libre. Te llega un aviso («Venció la otra hora») y el cliente recibe el suyo, una vez cada uno. No hay cargo para nadie. |
 | Quieres pasar una mesa confirmada a otra hora | En su detalle, **Proponer otra hora** → eliges una de las horas con mesa de ese día → **Proponer**. Su mesa sigue en pie y le guardas las dos horas hasta que conteste (hasta 2 horas). Te avisamos si acepta, si prefiere su hora o si no contesta. Con menos de 45 minutos para su hora no sale: llámale o escríbele. |
@@ -40,7 +40,7 @@ negocio. Tema: panel._
 | Quieres decirle algo al cliente | **Escribirle**, en el detalle de la reservación: abre la conversación en Mensajes. Pide el permiso «Mensajes». Se puede mientras la mesa está viva y hasta 7 días después. |
 | El cliente cancela tarde | Lo ves en el historial como cancelación tardía. No hay cargo para nadie. |
 | El cliente pide cambiar una reservación confirmada | Sale en **Hoy** con «PIDE CAMBIO» (y te llega un aviso). En el detalle: la hora, personas y área que pide, **Aceptar el cambio** o **No se puede**. Su reservación actual sigue en pie hasta que respondas. |
-| No respondes al cambio en 30 minutos (o llega la hora) | Se cierra solo y la reservación queda como estaba. |
+| No respondes al cambio en 30 minutos con el local abierto (o llega la hora) | Se cierra solo y la reservación queda como estaba. |
 | Aceptas un cambio y ya no tienes mesa a esa hora | No deja aceptarlo: usa «No se puede». |
 | Tocas «No llegaron» antes de tiempo | No se puede: se marca cuando pasa la hora de la reservación más los minutos que guardas la mesa. El detalle dice desde qué hora. «Llegaron» se marca desde el día de la reservación. |
 | Tienes «Confirmar al instante» | Los cambios con mesa libre se hacen solos; lo ves en el historial. |
@@ -86,7 +86,7 @@ detalle. Si no puedes, todo queda como estaba.
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| You do not reply within 30 minutes (or the time arrives) | The request closes by itself: **NO REPLY**. You get a notice («A table request expired», no SMS, in the «reservations» group of What we tell you) and the customer gets theirs, once each. |
+| You do not reply within 30 minutes of being open (or the time arrives) | The request closes by itself: **NO REPLY**. You get a notice («A table request expired», no SMS, in the «reservations» group of What we tell you) and the customer gets theirs, once each. |
 | "Other time" with no free time nearby | It tells you to use "No table." |
 | The customer does not answer your proposal within 15 minutes | It closes by itself and the table is free again. You get a notice («The other time expired») and the customer gets theirs, once each. No charge for anyone. |
 | You want to move a confirmed table to another time | In its detail, **Suggest another time** → you choose one of that day's times with a table → **Suggest**. Their table stands and you hold both times until they reply (up to 2 hours). We tell you if they accept, prefer their time or do not reply. With less than 45 minutes to go it does not show: call or message them. |
@@ -96,7 +96,7 @@ detalle. Si no puedes, todo queda como estaba.
 | You want to tell the customer something | **Message**, in the reservation's detail: it opens the conversation in Messages. It needs the "Messages" permission. You can do it while the table is live and up to 7 days later. |
 | The customer cancels late | You see it in the history as a late cancellation. There is no charge for anyone. |
 | The customer asks to change a confirmed reservation | It shows in **Today** with "CHANGE ASKED" (and you get a notice). In the detail: the time, people and area they ask for, **Accept the change** or **Can't**. Their current reservation stays in place until you reply. |
-| You do not reply to the change within 30 minutes (or the time arrives) | It closes by itself and the reservation stays as it was. |
+| You do not reply to the change within 30 minutes of being open (or the time arrives) | It closes by itself and the reservation stays as it was. |
 | You accept a change and you no longer have a table at that time | It does not let you accept: use "Can't." |
 | You tap "No-show" too early | Not allowed: it can be marked once the reservation time plus the minutes you hold the table has passed. The detail says from what time. "Arrived" can be marked from the day of the reservation. |
 | You have "Confirm instantly" | Changes with a free table are made automatically; you see it in the history. |

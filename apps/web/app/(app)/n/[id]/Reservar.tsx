@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, type ComponentType } from "react";
 import type { Grupo, RsvPublica } from "@/lib/reservas";
 import { horasMesa, rapidoMesa, retenerMesa } from "./acciones-reserva";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { plazoMesaFrase } from "@/lib/plazo-txt";
 
 type N = "Icon" | "Button" | "Chip" | "Tag" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -67,6 +68,7 @@ export function useRsv(r: RsvPublica | null, es: boolean, sesion: boolean, edita
     setError(es ? x.msg.es : x.msg.en); setOcupado(false);
     void horasMesa(r.negocio.id, i, p, a, editar).then(setG);
   };
+  const cerrado = r.plazo && !r.plazo.abierto ? plazoMesaFrase(r.plazo, r.negocio.nombre, es) : null; // fuera de su horario: cuándo le contestan de verdad
   const pol = [
     ["dollar", E2("Sin depósito ni cargo por reservar.", "No deposit or charge to book.")],
     ["clock", E2(`Te guardan la mesa ${r.hold} minutos después de la hora.`, `They hold your table ${r.hold} minutes past the time.`)],
@@ -92,8 +94,8 @@ export function useRsv(r: RsvPublica | null, es: boolean, sesion: boolean, edita
     barLabel: selOk != null ? `${diaL(dia.ymd, i, es)} · ${hora(selOk)}` : E2("Reservar mesa", "Book a table"),
     barSub: selOk != null && p != null ? `${P(p)} · ${a ? areaL(a) : E2("Cualquier área", "Any area")}`.toUpperCase() : p == null ? E2("ELIGE CUÁNTOS SON", "CHOOSE HOW MANY") : `${P(p)}${E2(" · SIN DEPÓSITO", " · NO DEPOSIT")}`.toUpperCase(),
     barCta: selOk != null ? E2("Continuar", "Continue") : p == null ? E2("¿Cuántos son?", "How many?") : E2("Elige una hora", "Pick a time"),
-    railNote: r.auto ? E2("Si hay mesa, queda confirmada al instante.", "If a table is free, it is confirmed instantly.") : E2(`Es una solicitud: ${r.negocio.nombre} responde en unos ${r.reply} min.`, `This is a request: ${r.negocio.nombre} replies in about ${r.reply} min.`),
-    sub: r.auto ? E2("Si hay mesa, queda confirmada al instante. Sin depósito.", "If a table is free, it is confirmed instantly. No deposit.") : E2(`Es una solicitud: ${r.negocio.nombre} responde en unos ${r.reply} min. Sin depósito.`, `This is a request: ${r.negocio.nombre} replies in about ${r.reply} min. No deposit.`),
+    railNote: r.auto ? E2("Si hay mesa, queda confirmada al instante.", "If a table is free, it is confirmed instantly.") : cerrado ? `${E2("Es una solicitud.", "This is a request.")} ${cerrado}` : E2(`Es una solicitud: ${r.negocio.nombre} responde en unos ${r.reply} min.`, `This is a request: ${r.negocio.nombre} replies in about ${r.reply} min.`),
+    sub: r.auto ? E2("Si hay mesa, queda confirmada al instante. Sin depósito.", "If a table is free, it is confirmed instantly. No deposit.") : cerrado ? `${E2("Es una solicitud, sin depósito.", "This is a request, no deposit.")} ${cerrado}` : E2(`Es una solicitud: ${r.negocio.nombre} responde en unos ${r.reply} min. Sin depósito.`, `This is a request: ${r.negocio.nombre} replies in about ${r.reply} min. No deposit.`),
   };
 }
 export type Rsv = NonNullable<ReturnType<typeof useRsv>>;

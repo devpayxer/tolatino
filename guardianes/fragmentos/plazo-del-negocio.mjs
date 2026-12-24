@@ -31,7 +31,6 @@ const POR_RELOJ = {
   "reservas.ts › rsvProponer": [1, CLIENTE],                    // C-11a: otra hora para una mesa ya confirmada; la mesa sigue en pie
   "ayuda.ts › reponerEn": [1, "la reposición nace confirmada: su plazo es nulo"],
   // Por arreglar: cada una sale de aquí cuando pasa a plazo_negocio.
-  "reservas.ts › rsvEnviar": [3, SEGUNDA],
   "noche-reservas.ts › reservarNoche": [1, SEGUNDA],
   "fiestas-reservas.ts › pedirFecha": [1, SEGUNDA],
   "inscripciones.ts › inscribirme": [1, SEGUNDA],
@@ -43,7 +42,6 @@ const POR_RELOJ = {
   "solicitudes.ts › pedirPqAuto": [1, SEGUNDA],
   "solicitudes.ts › pedirPzTx": [1, SEGUNDA],
   "solicitudes.ts › solicitudCliente": [2, `${SEGUNDA} (una: enviarla otra vez; la otra es una urgencia y se queda)`],
-  "evento-privado.ts › pedirEvp": [1, SEGUNDA],
   "pedir.ts › crearPedido": [1, PRODUCTOS],
   "mercado.ts › crearPedidoMercado": [1, PRODUCTOS],
 };

@@ -11,6 +11,9 @@ import { foto } from "./directorio";
 import { PUNTO_PUBLICO } from "./punto";
 import type { Lang } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { LIMITE_SQL, plazoMesa } from "./plazo-negocio";
+import type { Limite, PlazoVista } from "./plazo-txt";
+import { topePersona } from "./tope-persona";
 
 /* Reservación de mesa (Fase 2 · bloque 2e; prototipo neg-rsv.js TLRsv y rsvVals / rsvDetVals / rsvStVals; Panel v2
    Lo que vendes › Reservaciones). La disponibilidad es real: las mesas de cada área por tamaño (menos las que no se
@@ -183,7 +186,7 @@ async function grupos(c: Q, x: Ctx, i: number, p: number, area: string, sin?: { 
 /* ── Lo que ve el cliente ── */
 export type RsvPublica = {
   negocio: { id: string; nombre: string; telefono: string | null; direccion: string | null; alConfirmar: boolean };
-  on: boolean; auto: boolean; reply: number; hold: number; cxH: number; dur: number; max: number;
+  on: boolean; auto: boolean; plazo: PlazoVista | null; /* si la pide ahora: cuándo le contestan */ reply: number; hold: number; cxH: number; dur: number; max: number;
   areas: { k: string; l: Bi }[]; dias: { i: number; ymd: string; dow: number; num: number; off: boolean }[]; turnos: { k: string; t: Bi; f: number; z: number }[];
   mia: { numero: string; st: string; at: string; dia: number; h: number; p: number; area: string } | null;
   /* 6i · ¿Recibe eventos privados? (la tarjeta de grupo grande dice «Pedir evento privado» en vez de solo «Llamar»). */
@@ -205,7 +208,7 @@ export async function rsvPublica(negocio: string, userId: string | null): Promis
     if (m) mia = { numero: m.number, st: m.status === "pending" ? "pend" : m.status === "change_proposed" ? "alt" : "ok", at: m.ymd, dia: Math.round((Date.parse(m.ymd) - Date.parse(x.hoy)) / 864e5), h: hm2m(m.hm), p: m.party, area: m.area };
   }
   return {
-    negocio: { id: x.id, nombre: x.name, telefono: x.phone, direccion: x.address, alConfirmar: x.alConfirmar }, on: true, auto: x.s.auto, reply: x.s.reply, hold: x.s.hold, cxH: x.s.cxH, dur: x.s.dur, max: maxGrupo(x.s),
+    negocio: { id: x.id, nombre: x.name, telefono: x.phone, direccion: x.address, alConfirmar: x.alConfirmar }, on: true, auto: x.s.auto, plazo: x.s.auto ? null : await plazoMesa(x.id, MESA_MIN), reply: x.s.reply, hold: x.s.hold, cxH: x.s.cxH, dur: x.s.dur, max: maxGrupo(x.s),
     areas: areasOn(x.s).map((k) => ({ k, l: AREAS[k]! })),
     dias: Array.from({ length: x.s.maxD }, (_, i) => { const d = dia(x, i); return { i, ymd: d.ymd, dow: d.dow, num: Number(d.ymd.slice(8)), off: !d.abierto }; }),
     turnos: Object.keys(TURNOS).filter((k) => x.s.periods[k]?.on).map((k) => ({ k, t: TURNOS[k]!, f: x.s.periods[k]!.f, z: x.s.periods[k]!.t })),
@@ -279,16 +282,16 @@ export async function rsvRetener(userId: string, negocio: string, i: number, h: 
 /* La solicitud en curso (APP-NEG-RESERVA): lo retenido y cuánto le queda. Solo quien la retuvo. */
 export type RsvHold = {
   id: string; negocio: { id: string; nombre: string; foto: string | null }; ymd: string; dia: number; h: number; p: number; area: string; segundos: number;
-  editar: string | null; editarConfirmada: boolean; auto: boolean; reply: number; hold: number; cxH: number; dur: number; quien: string; telefono: string;
+  editar: string | null; editarConfirmada: boolean; auto: boolean; plazo: PlazoVista | null; reply: number; hold: number; cxH: number; dur: number; quien: string; telefono: string;
   /* 9t · Cuántos minutos se guarda esta mesa: 5 al elegir la hora; los de Configuración (rsv_espera_min) si la guardó la lista de espera. */
   min: number;
 };
 export async function rsvHold(userId: string, holdId: string): Promise<RsvHold | null> {
   if (!/^[0-9a-f-]{36}$/.test(String(holdId))) return null;
-  const h = (await db().query<{ business_id: string; name: string; url: string | null; ymd: string; hoy: string; hm: string; party: number; area: string; seg: number; min: number; editar: string | null; edconf: boolean | null;
+  const h = (await db().query<{ business_id: string; name: string; url: string | null; ymd: string; hoy: string; hm: string; at: string; party: number; area: string; seg: number; min: number; editar: string | null; edconf: boolean | null;
     first_name: string | null; last_name: string | null; phone: string }>(
     `select h.business_id, b.name, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as url,
-            (h.starts_at at time zone ci.timezone)::date::text as ymd, (now() at time zone ci.timezone)::date::text as hoy, to_char(h.starts_at at time zone ci.timezone, 'HH24:MI') as hm,
+            (h.starts_at at time zone ci.timezone)::date::text as ymd, (now() at time zone ci.timezone)::date::text as hoy, to_char(h.starts_at at time zone ci.timezone, 'HH24:MI') as hm, h.starts_at::text as at,
             h.party_size as party, h.area, greatest(0, floor(extract(epoch from h.expires_at - now())))::int as seg, greatest(1, round(extract(epoch from h.expires_at - h.created_at) / 60))::int as min,
             (select o.number from operations o where o.id = h.edit_of and o.status in ('pending', 'confirmed')) as editar,
             (select o.status = 'confirmed' from operations o where o.id = h.edit_of) as edconf, u.first_name, u.last_name, u.phone
@@ -299,7 +302,7 @@ export async function rsvHold(userId: string, holdId: string): Promise<RsvHold |
   if (!x) return null;
   return {
     id: holdId, negocio: { id: h.business_id, nombre: h.name, foto: h.url ? foto(h.url, 200) : null }, ymd: h.ymd, dia: Math.round((Date.parse(h.ymd) - Date.parse(h.hoy)) / 864e5),
-    h: hm2m(h.hm), p: h.party, area: h.area, segundos: h.seg, editar: h.editar, editarConfirmada: !!h.edconf && !!h.editar, auto: x.s.auto, reply: x.s.reply, hold: x.s.hold, cxH: x.s.cxH, dur: x.s.dur,
+    h: hm2m(h.hm), p: h.party, area: h.area, segundos: h.seg, editar: h.editar, editarConfirmada: !!h.edconf && !!h.editar, auto: x.s.auto, plazo: x.s.auto ? null : await plazoMesa(h.business_id, MESA_MIN, h.at), reply: x.s.reply, hold: x.s.hold, cxH: x.s.cxH, dur: x.s.dur,
     quien: [h.first_name, h.last_name].filter(Boolean).join(" "), telefono: h.phone, min: h.min,
   };
 }
@@ -314,6 +317,9 @@ async function aplicarCambio(c: Q, opId: string, p: Cambio, tz: string) {
             details = (details - 'late') || jsonb_build_object('area', $6::text), late_notice_at = null, updated_at = now() where id = $1::bigint`,
     [opId, p.ymd, hm2m(p.at), tz, p.party, p.area]);
 }
+/* Los minutos que tiene el restaurante para contestar, contados con el local abierto (plazo_negocio, 0596) y nunca después de la hora de la mesa: una mesa pedida de noche ya no vence
+   antes de que abra. */
+const MESA_MIN = 30;
 export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, entorno: string): Promise<ResR<{ numero: string; cambio?: "pend" | "ok" }>> {
   if (!/^[0-9a-f-]{36}$/.test(String(holdId))) return no("Elige otra vez la hora.", "Pick the time again.");
   const r: Promise<ResR<{ numero: string; cambio?: "pend" | "ok" }>> = tx(async (c) => {
@@ -359,7 +365,8 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
       }
       await c.query(
         `insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by)
-         select $1::bigint, 'time', $2::jsonb, $3, 'customer', least(now() + interval '30 minutes', o.scheduled_at, ($4::date + make_interval(mins => $5::int)) at time zone $6) from operations o where o.id = $1::bigint`,
+         select $1::bigint, 'time', $2::jsonb, $3, 'customer', z.vence from operations o
+          cross join lateral plazo_negocio(o.business_id, now(), ${MESA_MIN}, least(o.scheduled_at, ($4::date + make_interval(mins => $5::int)) at time zone $6), null, true) z where o.id = $1::bigint`,
         [h.edit_of, JSON.stringify(prop), userId, h.ymd, hm2m(h.hm), x.tz]);
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'change_requested', 'user', $2)`, [h.edit_of, userId]);
       await c.query(`delete from reservation_holds where id = $1`, [holdId]);
@@ -368,10 +375,11 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
     if (h.edit_of) {
       // Cambiar una solicitud que el restaurante todavía no contestó: misma solicitud, nueva hora.
       const r = await c.query<{ number: string }>(
-        `update operations set scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4, party_size = $5, details = details || $6::jsonb, customer_note = nullif($7, ''),
-                respond_by = least(now() + interval '30 minutes', ($2::date + make_interval(mins => $3::int)) at time zone $4), updated_at = now()
+        `with z as materialized (select vence, abre from plazo_negocio($9, now(), ${MESA_MIN}, ($2::date + make_interval(mins => $3::int)) at time zone $4, null, true))
+         update operations set scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4, party_size = $5, details = details || $6::jsonb, customer_note = nullif($7, ''),
+                respond_by = (select vence from z), answer_from = (select abre from z), updated_at = now()
           where id = $1::bigint and user_id = $8 and status = 'pending' returning number`,
-        [h.edit_of, h.ymd, hm2m(h.hm), x.tz, h.party, JSON.stringify(det), nota, userId]);
+        [h.edit_of, h.ymd, hm2m(h.hm), x.tz, h.party, JSON.stringify(det), nota, userId, x.id]);
       if (!r.rows[0]) return no("El restaurante ya contestó: esa reservación no se puede cambiar desde aquí.", "The restaurant already replied: that reservation can't be changed here.");
       numero = r.rows[0].number;
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'changed', 'user', $2)`, [h.edit_of, userId]);
@@ -381,12 +389,15 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
       void dup; // El diseño deja pedir otra mesa aparte (avisa en la pestaña); no se bloquea.
       const pend = await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'table' and status = 'pending'`, [userId]);
       if ((pend.rows[0]?.n ?? 0) >= 3) return no("Tienes 3 solicitudes de mesa esperando respuesta. Espera a que te contesten.", "You have 3 table requests waiting for a reply. Wait for an answer.");
+      const tope = await topePersona(c, userId, { id: x.id, name: x.name }, "table"); // después del candado del restaurante y antes de guardar
+      if (tope) return { ok: false, msg: tope };
       numero = `R-${(await c.query<{ n: string }>(`select nextval('operations_table_seq')::text as n`)).rows[0]!.n}`;
       const auto = x.s.auto;
       const op = await c.query<{ id: string }>(
-        `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, customer_note, details, pay_mode, respond_by, confirmed_at, answered_at, client_key, is_test)
+        `with z as materialized (select vence, abre from plazo_negocio($2, now(), ${MESA_MIN}, ($5::date + make_interval(mins => $6::int)) at time zone $7, null, true))
+         insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, customer_note, details, pay_mode, respond_by, answer_from, confirmed_at, answered_at, client_key, is_test)
          values ($1, 'table', (select city_id from businesses where id = $2), $2, $3, $4, ($5::date + make_interval(mins => $6::int)) at time zone $7, $8, $9, nullif($10, ''), $11::jsonb, 'none',
-                 least(now() + interval '30 minutes', ($5::date + make_interval(mins => $6::int)) at time zone $7), case when $4 = 'confirmed' then now() end, case when $4 = 'confirmed' then now() end,
+                 (select vence from z), case when $4 = 'pending' then (select abre from z) end, case when $4 = 'confirmed' then now() end, case when $4 = 'confirmed' then now() end,
                  gen_random_uuid(), $12) returning id::text`,
         [numero, x.id, userId, auto ? "confirmed" : "pending", h.ymd, hm2m(h.hm), x.tz, x.s.dur, h.party, nota, JSON.stringify(det), entorno !== "produccion"]);
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op.rows[0]!.id, userId]);
@@ -400,7 +411,7 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
   return r.catch(sinParte("cliente")); // Decisión DE
 }
 
-/* Cierra lo que nadie contestó: solicitudes después de 30 min (o a la hora) y propuestas de otra hora después de 15. */
+/* Cierra lo que nadie contestó: solicitudes después de 30 min con el local abierto (o a la hora) y propuestas de otra hora después de 15. */
 export async function vencerMesas(f: { negocio?: string; userId?: string; numero?: string }) {
   const w: string[] = [], v: unknown[] = [];
   if (f.negocio) { v.push(f.negocio); w.push(`business_id = $${v.length}`); }
@@ -470,7 +481,7 @@ export type RsvVista = {
   st: "pend" | "alt" | "ok" | "in" | "done" | "nos" | "no" | "exp" | "cx"; cxPorAlt: boolean; cxNeg: Bi | null; cxCierre: boolean; siFuimos: "puede" | "dicho" | null; corrige: boolean; ymd: string; dia: number; h: number; p: number; area: string; dur: number;
   hold: number; cxH: number; reply: number; enviado: string; respondido: string | null; occ: string | null; needs: string[]; nota: string | null; otro: string | null; sms: boolean;
   alt: { h: number; area: string; hasta: string } | null; prop: { h: number; at: string; area: string; hasta: string } | null; tarde: number | null;
-  chg: { st: "pend" | "no"; ymd: string; dia: number; h: number; p: number; area: string; hasta: string | null } | null; chgOk: boolean; minutosFaltan: number; quien: string; responde: string | null;
+  chg: { st: "pend" | "no"; ymd: string; dia: number; h: number; p: number; area: string; hasta: Limite | null } | null; chgOk: boolean; minutosFaltan: number; quien: string; responde: Limite | null; plazo: PlazoVista | null; /* esperando y todavía no abre: cuándo le contestan */
 };
 /* C-11a · Por qué cancela el restaurante una mesa confirmada: lista cerrada (nunca texto libre a un SMS). La frase completa la lee el cliente en el aviso y en su reservación. */
 export const MOTIVOS_CX_MESA = { cierre: { es: "Ese día no van a abrir.", en: "They will not be open that day." }, error: { es: "La mesa no estaba libre: fue un error suyo.", en: "The table was not free: it was their mistake." },
@@ -487,13 +498,13 @@ export async function rsvDe(userId: string | null, numero: string, negocio?: str
   const r = await db().query<{
     id: string; number: string; business_id: string; name: string; phone: string | null; address: string | null; alConfirmar: boolean; lat: number | null; lng: number | null; status: string; detail: string | null;
     ymd: string; hm: string; party: number; dur: number; details: Record<string, unknown>; customer_note: string | null; sent: string; answered: string | null; tz: string; hoy: string;
-    late: number | null; faltan: number; first_name: string | null; last_name: string | null; s: Record<string, number> | null; resp: string | null; cxq: string | null; cxm: string | null; atiempo: boolean;
+    late: number | null; faltan: number; first_name: string | null; last_name: string | null; s: Record<string, number> | null; resp: Limite | null; abre: Limite | null; cxq: string | null; cxm: string | null; atiempo: boolean;
   }>(
     `select o.id::text, o.number, o.business_id, b.name, b.phone, case when b.works_from_home and not ${VE_LA_CASA_MESA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", st_y((case when ${VE_LA_CASA_MESA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA_MESA("o")} then b.geo else b.geo_publico end)::geometry) as lng, o.status, o.status_detail as detail,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm, o.party_size as party, coalesce(o.duration_min, 90) as dur,
             o.details, o.customer_note, to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as sent, to_char(o.answered_at at time zone c.timezone, 'HH24:MI') as answered, c.timezone as tz,
             (now() at time zone c.timezone)::date::text as hoy, (o.details->>'late')::int as late, floor(extract(epoch from o.scheduled_at - now()) / 60)::int as faltan,
-            u.first_name, u.last_name, to_jsonb(rs) as s, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as resp,
+            u.first_name, u.last_name, to_jsonb(rs) as s, case when o.respond_by is not null then ${LIMITE_SQL("o.respond_by", "c.timezone")} end as resp, case when o.answer_from > now() then ${LIMITE_SQL("o.answer_from", "c.timezone")} end as abre,
             o.cancelled_by as cxq, o.cancel_reason as cxm, coalesce(o.done_at > now() - interval '${DIAS_SI_FUIMOS} days', false) as atiempo
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
        left join reservation_settings rs on rs.business_id = o.business_id
@@ -503,13 +514,13 @@ export async function rsvDe(userId: string | null, numero: string, negocio?: str
   const p = (await db().query<{ proposed: { at: string; area: string }; hasta: string }>(
     `select p.proposed, to_char(coalesce(p.respond_by, p.created_at + interval '15 minutes') at time zone $2, 'HH24:MI') as hasta from change_proposals p where p.operation_id = $1 and p.side = 'business' and p.status = 'open' order by p.created_at desc limit 1`, [o.id, o.tz])).rows[0];
   // El último cambio que pidió el cliente: esperando, no confirmado (hasta que toque «Entendido») o confirmado (24 h).
-  const ch = (await db().query<{ proposed: Cambio; status: string; visto: boolean; reciente: boolean; hoy: string; hasta: string | null }>(
+  const ch = (await db().query<{ proposed: Cambio; status: string; visto: boolean; reciente: boolean; hoy: string; hasta: Limite | null }>(
     `select p.proposed, p.status, p.seen_at is not null as visto, coalesce(p.answered_at, now()) > now() - interval '24 hours' as reciente,
-            (now() at time zone $2)::date::text as hoy, to_char(p.respond_by at time zone $2, 'HH24:MI') as hasta
+            (now() at time zone $2)::date::text as hoy, case when p.respond_by is not null then ${LIMITE_SQL("p.respond_by", "$2")} end as hasta
        from change_proposals p where p.operation_id = $1 and p.side = 'customer' order by p.created_at desc limit 1`, [o.id, o.tz])).rows[0];
   const vivaC = o.status === "confirmed" && !o.detail;
   const chg: RsvVista["chg"] = ch && vivaC && (ch.status === "open" || ((ch.status === "declined" || ch.status === "expired") && !ch.visto))
-    ? { st: ch.status === "open" ? "pend" : "no", ymd: ch.proposed.ymd, dia: Math.round((Date.parse(ch.proposed.ymd) - Date.parse(ch.hoy)) / 864e5), h: hm2m(ch.proposed.at), p: ch.proposed.party, area: ch.proposed.area, hasta: ch.hasta ? hora(hm2m(ch.hasta)) : null }
+    ? { st: ch.status === "open" ? "pend" : "no", ymd: ch.proposed.ymd, dia: Math.round((Date.parse(ch.proposed.ymd) - Date.parse(ch.hoy)) / 864e5), h: hm2m(ch.proposed.at), p: ch.proposed.party, area: ch.proposed.area, hasta: ch.hasta }
     : null;
   const d = o.details as { area?: string; occ?: string; needs?: string[]; otherName?: string; sms?: boolean; cxWhy?: string; siFuimos?: string };
   const nos = o.status === "done" && o.detail === "noshow";
@@ -522,7 +533,7 @@ export async function rsvDe(userId: string | null, numero: string, negocio?: str
     alt: p && o.status === "change_proposed" ? { h: hm2m(p.proposed.at), area: p.proposed.area, hasta: hora(hm2m(p.hasta)) } : null,
     prop: p && vivaC ? { h: hm2m(p.proposed.at), at: p.proposed.at, area: p.proposed.area, hasta: hora(hm2m(p.hasta)) } : null, tarde: o.late,
     chg, chgOk: !!ch && vivaC && ch.status === "accepted" && ch.reciente, minutosFaltan: o.faltan,
-    quien: [o.first_name, o.last_name].filter(Boolean).join(" ") || "—", responde: o.status === "pending" && o.resp ? hora(hm2m(o.resp)) : null,
+    quien: [o.first_name, o.last_name].filter(Boolean).join(" ") || "—", responde: o.status === "pending" ? o.resp : null, plazo: o.status === "pending" && o.resp && o.abre ? { hasta: o.resp, abierto: false, abre: o.abre, poco: false } : null,
   };
 }
 

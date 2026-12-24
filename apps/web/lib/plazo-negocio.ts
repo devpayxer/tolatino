@@ -2,7 +2,7 @@ import "server-only";
 import type { Q } from "./citas";
 import { cfgSql } from "./config";
 import { db } from "./db";
-import type { Limite } from "./plazo-txt";
+import type { Limite, PlazoVista } from "./plazo-txt";
 
 /* 23 dic (Hogar H-1b; docs/diseno/plan/plazo-del-negocio.md) · El plazo que tiene un negocio para contestar: cuenta solo con el local abierto. La única puerta desde la app a las
    funciones de la base (0596: plazo_negocio y plazo_cita, que lleva los topes de una cita). Nadie más suma horas: el plazo se calcula DENTRO del mismo insert o update, con el reloj de la
@@ -80,6 +80,15 @@ export async function plazoDeSolicitud(opId: string, c: Q = db()): Promise<Plazo
     `with x as (select o.business_id as id, o.respond_by, o.scheduled_at, coalesce(ci.timezone, 'America/New_York') as tz from operations o left join cities ci on ci.id = o.city_id
                  where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'pending' and o.respond_by is not null and coalesce(o.status_detail, '') <> 'seg')
      ${VISTA("x.respond_by")} from x cross join lateral plazo_negocio(x.id, now(), 1, greatest(x.respond_by, x.scheduled_at - interval '60 minutes'), null, true) z`, [opId])).rows[0]);
+}
+
+/* Una mesa pedida ahora (lib/reservas.ts): cuándo contestaría el restaurante. `tope`: la hora de la mesa, si ya se eligió. */
+export async function plazoMesa(negocio: string, min: number, tope: string | null = null, c: Q = db()): Promise<PlazoVista | null> {
+  return (await c.query<PlazoVista>(
+    `select ${LIMITE_SQL("z.vence", "x.tz")} as hasta, coalesce(z.abre <= now(), false) as abierto, case when z.abre > now() then ${LIMITE_SQL("z.abre", "x.tz")} end as abre,
+            coalesce(z.abre > now() and z.vence < z.abre + interval '10 minutes', false) as poco
+       from (select b.id, coalesce(ci.timezone, 'America/New_York') as tz from businesses b left join cities ci on ci.id = b.city_id where b.id = $1) x
+      cross join lateral plazo_negocio(x.id, now(), $2::int, $3::timestamptz, null, true) z`, [negocio, min, tope])).rows[0] ?? null;
 }
 
 /* El plazo de una visita o una prueba de manejo (lib/visitas-inm.ts): las horas de Configuración con el local abierto y nunca después de una hora antes. ok: queda más de media hora para contestar. */

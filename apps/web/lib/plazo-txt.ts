@@ -37,3 +37,5 @@ export function plazoFrase(p: PlazoVista, quien: string, es: boolean, cambio = f
   return es ? `${quien} no abre en los próximos días. Si no contesta ${antesDe(p.hasta, true)}, ${fin}.` : `${quien} does not open in the next few days. If there is no reply ${antesDe(p.hasta, false)}, ${fin}.`;
 }
 export const sueleContestar = (min: number, es: boolean) => { const t = min >= 60 ? `${Math.round(min / 60)} h` : `${min} min`; return es ? `Suele contestar en ${t}.` : `Usually replies in ${t}.`; };
+/* C-11a · Lo mismo para una mesa que se pide fuera de horario. poco: abre a la hora de la mesa, o casi. */
+export const plazoMesaFrase = (p: PlazoVista, quien: string, es: boolean) => p.poco ? (es ? `Puede que ${quien} no alcance a confirmarte antes de tu mesa. Si no contesta, la solicitud vence.` : `${quien} may not be able to confirm before your table. If there is no reply, the request expires.`) : plazoFrase(p, quien, es);
