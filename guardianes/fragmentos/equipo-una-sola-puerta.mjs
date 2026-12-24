@@ -41,7 +41,7 @@ export function equipoUnaSolaPuerta({ existsSync, falla, sinComent, archivos, re
   // S-118 · Quien renta un espacio abre solo lo suyo, tenga lo que tenga guardado.
   if (!v.includes("when m.kind = 'renter' then partes_de_renta(m.panel_access)")) falla(G, fv, 0, "quien renta un espacio abre las citas, los clientes o el dinero de todo el negocio");
   const [fr, pr] = ultima(/create or replace function partes_de_renta\(/g);
-  if (!/case when x = 'ord' then 'own' else x end as k from unnest\(coalesce\(p, '\{\}'\)\) x\) q where k in \('own', 'cat', 'page'\);/.test(pr)) falla(G, fr || fv, 0, "las partes de quien renta: solo sus citas, lo que se vende y la página");
+  if (!/case when x = 'ord' then 'own' else x end as k from unnest\(coalesce\(p, '\{\}'\)\) x\) q where k = 'own';/.test(pr)) falla(G, fr || fv, 0, "las partes de quien renta: solo sus citas");
   if (!/case when m\.kind = 'owner' then array\['all'\]::text\[\] (?:when m\.kind = 'renter' then partes_de_renta\(m\.panel_access\) )?else coalesce\(m\.panel_access, '\{\}'::text\[\]\) end as partes/.test(v)) falla(G, fv, 0, "equipo_hoy: la dueña, todo; los demás, sus partes");
   if (!/from equipo_hoy e where e\.business_id = p_negocio and e\.user_id = p_persona and e\.partes && \(p_partes \|\| 'all'::text\)/.test(fn)) falla(G, ff, 0, "equipo_hoy_puede: de esa persona, ese negocio y alguna de esas partes, desde equipo_hoy");
   // (2) y (3) la app

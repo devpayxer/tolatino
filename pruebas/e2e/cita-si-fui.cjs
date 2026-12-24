@@ -52,6 +52,10 @@ const { sql, ok, bien, malo, accion, idDe, cita, op, est, pago, salio, aviso, av
     ok(ay(e).endsWith('|1500') && avisos(e, 'cita_sifui_ok') === 1 && avisos(e, 'biz_cita_sifui_ok') === 1 && eventos(e, 'noshow_reply') === 1, 'queda sumado en la solicitud y lo saben los dos');
     ok(/^sifui\|resolved\|system/.test(ay(es)) && avisos(es, 'sal_sifui_ok') === 1 && !/Negocio/.test(aviso(es, 'biz_sal_sifui_ok') + aviso(es, 'sal_sifui_ok')), 'sin depósito también se cierra a su favor, con avisos neutros en Doctores');
 
+    { const x = await falta(Z, { dep: 1500 }); bien(await pide(x), 'sí fui'); vence(x); sql(`insert into disputes (payment_id, stripe_dispute_id, amount_cents, status) select id, 'dp_sifui_${x}', 1500, 'needs_response' from payments where operation_id = ${deOp(x)}`);
+      await barrido('citasSiFui', 'ayudas'); ok(ay(x) === 'sifui|open||0' && pago(x) === 'captured|0', 'con el cobro en disputa en el banco no se cierra ni se devuelve solo (S-112)');
+      sql(`update disputes set status = 'won' where stripe_dispute_id = 'dp_sifui_${x}'`); await barrido('citasSiFui', 'ayudas'); ok(/^sifui\|resolved\|system/.test(ay(x)) && pago(x) === 'refunded|1500', 'cuando el banco termina, sigue su camino'); }
+
     console.log('5 · Su respuesta y el barrido a la vez');
     for (let i = 0; i < 3; i++) {
       const x = await falta(Z, { dep: 1500 }); bien(await pide(x), 'sí fui'); vence(x);

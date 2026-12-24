@@ -13,7 +13,7 @@ const casos = [
   [V, "then array['all']::text[] when", "then coalesce(m.panel_access, '{}') when", 'la dueña, todo'],
   [V, " when m.kind = 'renter' then partes_de_renta(m.panel_access)", '', 'quien renta un espacio abre'],
   [V, "case when x = 'ord' then 'own' else x end", 'x', 'las partes de quien renta'],
-  [V, "in ('own', 'cat', 'page')", "in ('own', 'cat', 'page', 'msg')", 'las partes de quien renta'],
+  [V, "where k = 'own'", "where k in ('own', 'cat')", 'las partes de quien renta'],
   [V, " and cuenta_estado(u.status, u.status_until) in ('active', 'muted')", '', VIVA],
   [M, " and e.partes && (p_partes || 'all'::text)", '', 'alguna de esas partes'],
   [L + 'panel.ts', 'm.kind, m.partes\n       from equipo_hoy m', 'm.kind, m.panel_access as partes\n       from business_members m', SOLA],

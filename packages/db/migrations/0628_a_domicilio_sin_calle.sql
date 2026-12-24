@@ -20,7 +20,8 @@ drop trigger if exists businesses_a_domicilio_sin_calle on businesses;
 create trigger businesses_a_domicilio_sin_calle before insert or update on businesses for each row execute function businesses_a_domicilio_sin_calle();
 with c as (
   update businesses set works_from_home = works_from_home
-   where operation = 'casa' and (address is not null or address_ref is not null or (category_id <> 'NEG-FOOD' and not works_from_home))
+   where operation = 'casa' and (address is not null or address_ref is not null or (category_id <> 'NEG-FOOD' and not works_from_home)
+     or (category_id = 'NEG-FOOD' and geo is distinct from negocio_geo_publico(geo, true)))
   returning id, city_id)
 insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after)
 select 'system', '0628', 'negocio.direccion', 'business', id, city_id, null, '{"a_domicilio": true, "address": null}'::jsonb from c;

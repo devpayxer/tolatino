@@ -36833,7 +36833,7 @@ const guardianes = {
     const qe = ultimaFn("llamada_quien_es");
     for (const [re, m] of [[/when 'driver' then p_user is not null and d\.user_id is not distinct from p_user/, "el repartidor es quien lleva ese tramo"],
       [/when 'requester' then p_user is not null and s\.requested_by is not distinct from p_user/, "quien pidió es quien pidió ese Mandao"],
-      [/m\.business_id = s\.business_id and m\.user_id = p_user and m\.status = 'active' and m\.panel_off_at is null/, "alguien activo, con su panel, del negocio de ese Envío"],
+      [/equipo_hoy_puede\(s\.business_id, p_user, array\['ord', 'dlv'\]\)/, "alguien activo, con su panel, del negocio de ese Envío"],
       [/when 'counterpart' then p_hash is not null and exists \(select 1 from shipment_parties p where p\.id in \(l\.pickup_party_id, l\.dropoff_party_id\) and p\.role = p_de and p\.phone_hash = p_hash\)/, "quien recibe o entrega, por la huella de SU teléfono"],
       [/when 'origin' then p_hash is not null and exists \(select 1 from shipment_parties p where p\.id in \(l\.pickup_party_id, l\.dropoff_party_id\) and p\.role = p_de and p\.phone_hash = p_hash\)/, "quien entrega, por la huella de SU teléfono"],
       [/else false end/, "cualquier otro papel, no"]]) if (!re.test(qe)) falla(G, MIG, 0, `llamada_quien_es: falta ${m}`);
@@ -37379,7 +37379,7 @@ const guardianes = {
   llamadaNegocioConPanel() {
     const G = "llamadaNegocioConPanel", L = "apps/web/lib/llamada.ts", R = "apps/web/app/api/llamada/route.ts", MIG = "packages/db/migrations";
     for (const f of [L, R]) if (!existsSync(f)) return falla(G, f, 0, "falta");
-    const PANEL = /m\.status = 'active' and m\.panel_off_at is null\s+and \(m\.kind = 'owner' or m\.panel_access && array\['all', 'ord', 'dlv'\]::text\[\]\)\)/;
+    const PANEL = /when 'business' then p_user is not null and equipo_hoy_puede\(s\.business_id, p_user, array\['ord', 'dlv'\]\)/; // 1355 · el equipo de hoy, por su única puerta
     if (!/equipo_hoy_puede\(s\.business_id, \$2::uuid, array\['ord', 'dlv'\]\) as neg/.test(cuerpoFn(sinComent(L), "papelDe"))) falla(G, L, 0, "papelDe: del negocio, su dueño o quien tiene «ord» o «dlv» en su panel");
     if (!PANEL.test(ultimaFn("llamada_quien_es"))) falla(G, MIG, 0, "llamada_quien_es: del negocio, su dueño o quien tiene «ord» o «dlv» en su panel");
     const r = sinComent(R), dn = cuerpoFn(r, "delNegocio");

@@ -29,6 +29,8 @@ const casos = [
   [L + 'ayuda-acuerdo.ts', "    if (!h.rowCount) return null;\n    if (persona", '    if (persona', 'vale una sola vez'],
   [S, '    await planLiquidar(c, x.id, "system", null);\n    await (await', '    await (await', 'como los demás cierres'],
   // Seguridad · S-112
+  [L + 'citas-no-atendida.ts', ' and not cita_en_disputa(operation_id)', '', 'un reclamo se cierra solo'],
+  [L + 'cita-no-llego.ts', ' and not cita_en_disputa(operation_id)', '', 'un reclamo se cierra solo'],
   [S, 'and not ${AYUDA_FRENA} and not ${DISPUTA_ABIERTA}`;', 'and not ${AYUDA_FRENA}`;', 'con una disputa abierta'],
   [S, '${VENCIO_SIN_MARCAR} and not ${DISPUTA_ABIERTA} and not exists', '${VENCIO_SIN_MARCAR} and not exists', 'con una disputa abierta'],
   ['packages/db/migrations/0629_cita_en_disputa.sql', "\n      or exists (select 1 from payments p where p.operation_id = p_op and cobro_en_disputa(p.id))", '', 'con una disputa abierta'],

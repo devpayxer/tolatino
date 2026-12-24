@@ -2,10 +2,11 @@
 --   ningún equipo mientras dure, ni para entrar ni para recibir avisos ni repartos. Al levantarse vuelve sola, con las mismas partes. La regla del estado es cuenta_estado, la de la sesión.
 --   Quien está saliendo del equipo (leaving, 0619) tampoco cuenta ya. Es la vista vigente entera más esas condiciones; las columnas no cambian y equipo_hoy_puede la sigue. Guardián equipoUnaSolaPuerta; prueba: equipo-cuenta-suspendida.cjs. Idempotente.
 begin;
--- Quien renta un espacio (silla) trabaja por su cuenta: de ese negocio abre sus citas («own») y, si se lo dan, lo que se vende y la página. «Hoy y pedidos» le vale como «Mis citas»;
---   Cobros, Mensajes, Equipo, Eventos, Entrega y «todo» no le valen. La lista de la pantalla es DE_RENTA (lib/equipo-partes.ts).
+set local lock_timeout = '5s';
+-- Quien renta un espacio (silla) trabaja por su cuenta: de ese negocio abre sus citas («own») y nada más. «Hoy y pedidos» le vale como «Mis citas»;
+--   lo demás no le vale: enseña los clientes, el equipo o el dinero de otros. La lista de la pantalla es DE_RENTA (lib/equipo-partes.ts).
 create or replace function partes_de_renta(p text[]) returns text[] language sql immutable as $$
-  select coalesce(array_agg(distinct k order by k), '{}') from (select case when x = 'ord' then 'own' else x end as k from unnest(coalesce(p, '{}')) x) q where k in ('own', 'cat', 'page');
+  select coalesce(array_agg(distinct k order by k), '{}') from (select case when x = 'ord' then 'own' else x end as k from unnest(coalesce(p, '{}')) x) q where k = 'own';
 $$;
 create or replace view equipo_hoy as
   select m.id as member_id, m.business_id, m.user_id, m.kind,
