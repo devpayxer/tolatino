@@ -320,6 +320,7 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
     m: d.k === "grua" ? E2("BOTÓN «LLAMAR»", "“CALL” BUTTON") : sinCita ? E2("SIN BOOKING · LLEGA Y ESPERA", "NO BOOKING · WALK IN") : "BOOKING", chev: false }] });
   const miss = [d.name.trim().length < 2 ? E2("el nombre", "the name") : null, !d.sec && !d.newSec.trim() ? E2("la sección", "the section") : null,
     d.k === "cotiza" ? (!(cts(d.rng[0]) > 0 && cts(d.rng[1]) >= cts(d.rng[0])) ? E2("el rango", "the range") : null) : d.k === "lav" ? (!d.sz.every((v) => cts(v) > 0) ? E2("el precio de cada tamaño", "the price for each size") : null)
+      : d.k === "pres" && d.rng.some((v) => v.trim()) && !(cts(d.rng[0]) > 0 && cts(d.rng[1]) >= cts(d.rng[0])) ? E2("el rango, desde y hasta, o los dos vacíos", "the range, from and to, or both empty")
       : d.k === "diag" ? (!gratis && !(cts(d.price) > 0 || cts(d.alt) > 0) ? E2("el precio si no hace el arreglo contigo", "the price if they do not repair with you") : null)
       : (["desde", "hora", "area", "emer", "plan"].includes(d.k) || (!!d.tpl && !s0 && !gratis && ["fijo", "insp", "goma", "grua"].includes(d.k))) && !cts(d.price) ? E2("el precio", "the price") : conG && d.sub && !gratis && d.visible && d.k !== "diag" && !cts(d.price) ? E2("el precio, o marca «Gratis»", "the price, or mark “Free”") : sinPrecio && d.visible ? E2("el precio", "the price") : null,
     d.k === "area" && !d.u ? E2("la unidad", "the unit") : null, conOpc ? faltaOpc(d.opts, sinP, E2) : null,

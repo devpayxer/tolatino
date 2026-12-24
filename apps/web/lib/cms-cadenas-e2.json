@@ -20902,6 +20902,7 @@
   {"id":"NEG-PANEL-NOVEDADES.e2-ff9eca595318","es":"Busca en tus productos","en":"Search your products","max_len":40,"locked":false,"n":1,"donde":["app/panel/NovedadesPanel.tsx"]},
   {"id":"NEG-PANEL-OFICIOS.e2-0036bbbd8a05","es":"REGLAS DEL ESTIMADO · NO SE APAGAN","en":"ESTIMATE RULES · ALWAYS ON","max_len":60,"locked":false,"n":1,"donde":["app/panel/Oficios.tsx"]},
   {"id":"NEG-PANEL-OFICIOS.e2-006d4891b6fb","es":"Ej. Cocina o baño. Llevamos el grifo o pones el tuyo.","en":"e.g. Kitchen or bathroom. We bring one or use yours.","max_len":80,"locked":false,"n":1,"donde":["app/panel/Oficios.tsx"]},
+  {"id":"NEG-PANEL-OFICIOS.e2-03378a8be01c","es":"el rango, desde y hasta, o los dos vacíos","en":"the range, from and to, or both empty","max_len":70,"locked":false,"n":1,"donde":["app/panel/Oficios.tsx"]},
   {"id":"NEG-PANEL-OFICIOS.e2-045f16cb3694","es":"Todavía no tienes servicios","en":"No services yet","max_len":50,"locked":false,"n":2,"donde":["app/panel/Oficios.tsx"]},
   {"id":"NEG-PANEL-OFICIOS.e2-0479238ca420","es":"SI NO HACE EL ARREGLO CONTIGO","en":"IF THEY DO NOT DO THE REPAIR WITH YOU","max_len":60,"locked":false,"n":1,"donde":["app/panel/Oficios.tsx"]},
   {"id":"NEG-PANEL-OFICIOS.e2-04857a0ed1c9","es":"SE SUMA","en":"ADDS","max_len":40,"locked":false,"n":2,"donde":["app/panel/Oficios.tsx","app/panel/Servicios.tsx"]},
