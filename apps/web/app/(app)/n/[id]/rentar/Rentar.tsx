@@ -4,13 +4,15 @@
    Hoy no se cobra nada. Compuesto con el sistema de diseño. */
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ComponentType } from "react";
+import { useRef, useState, useTransition, type ComponentType } from "react";
 import type { OpcionesRenta } from "@/lib/rentas";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { apartarLaRenta } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { refrescar } from "@/lib/nativo/senal";
+import { verAviso } from "@/lib/ver-aviso";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -29,7 +31,9 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [dias, setDias] = useState<number>(1), [pick, setPick] = useState(o.dias[0]?.f ?? null);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null);
-  const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
+  const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [mandando, setOcupado] = useState(false);
+  // S-48 · Mientras se vuelve a leer el precio que cambió no se puede confirmar: lo que se manda es siempre lo que se ve.
+  const [releyendo, releer] = useTransition(), ocupado = mandando || releyendo;
   const clave = useRef(uuid());
   const a = o.art, name = nm(a.n), cost = costo(a.precio, dias), back = pick ? addD(pick, dias) : null;
   const fL = (f: string) => { const d = new Date(`${f}T12:00:00Z`); return es ? `el ${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} de ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
@@ -41,9 +45,9 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
     if (!yo) return entrar();
     if (miss.length || ocupado || !pick || !tarjeta || !o.tarjeta) return;
     setOcupado(true); setError(null);
-    const r = await apartarLaRenta({ negocio: o.negocio.id, item: a.id, dias, recoger: pick, pm: tarjeta.pm, clave: clave.current }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const r = await apartarLaRenta({ negocio: o.negocio.id, item: a.id, dias, recoger: pick, pm: tarjeta.pm, clave: clave.current, visto: { total: cost, deposito: a.dep, ...(a.veh ? { mpd: a.veh.mpd, mi: a.veh.mi } : {}) } }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if (r.ok) router.push(`/renta/${r.numero}`); else { setError(es ? r.msg.es : r.msg.en); if ("tarjeta" in r && r.tarjeta) setDeclinada(tarjeta.pm); }
+    if (r.ok) router.push(`/renta/${r.numero}`); else { setError(es ? r.msg.es : r.msg.en); if ("tarjeta" in r && r.tarjeta) setDeclinada(tarjeta.pm); if ("cambio" in r && r.cambio) { releer(() => refrescar(router)); verAviso(); } }
   };
   const how = [E2("Hoy no se cobra nada: te la apartan 48 horas.", "Nothing today: it is held for 48 hours."),
     E2(`Al recogerla se cobran ${dinero(cost)} de renta y se retiene el depósito de ${dinero(a.dep)}.`, `At pickup ${dinero(cost)} rent is charged and the ${dinero(a.dep)} deposit is held.`),

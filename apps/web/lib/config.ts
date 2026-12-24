@@ -56,7 +56,7 @@ export type ClaveConfig =
   // 7a · El Compa: la ayuda como base (0116; las lee El Compa desde 7c)
   | "ayuda_trozos_max" | "ayuda_umbral_rank"
   // 7b · Soporte (0117)
-  | "seguridad_guardia_min" | "soporte_sla_h" | "soporte_dias" | "soporte_desde_h" | "soporte_hasta_h" | "soporte_casos_dia_max" | "soporte_devolver_max_cents" | "drive_conciliacion_firma_cents" | "soporte_reabrir_dias"
+  | "seguridad_guardia_min" | "soporte_sla_h" | "soporte_dias" | "soporte_desde_h" | "soporte_hasta_h" | "soporte_casos_dia_max" | "soporte_devolver_max_cents" | "drive_conciliacion_firma_cents" | "drive_peso_max_lb" | "soporte_reabrir_dias"
   // 9t · el tope de «Ayuda con …» por persona en 24 h (0182)
   | "ayuda_tope_dia"
   // 7c · El Compa: el motor, el tope y los límites (0118)

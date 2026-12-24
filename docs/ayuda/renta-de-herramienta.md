@@ -11,7 +11,9 @@ alfombras). En la pestaña **Tienda** ves el precio por día, el depósito y cu�
 - **Apartar:** eliges cuántos días (1, 2, 3 o la semana, que **paga 5 días**), qué día pasas a recoger (hoy si sigue
   abierto, mañana, el sábado) y la tarjeta. **Hoy no se cobra nada**; te la guardan **48 horas** desde el día de recoger.
 - **Al recogerla** (el negocio toca «La recogió»): se cobra la renta y se **retiene** el depósito en tu tarjeta. Lo
-  retenido no es un cobro: vuelve a tu tarjeta al devolverla.
+  retenido no es un cobro: vuelve a tu tarjeta al devolverla. El negocio la puede marcar desde el día de recoger, no antes.
+- **Si te la quieren entregar antes:** el negocio te lo propone y lo ves en tu renta: se cobra al entregártela y ya no se cancela gratis; el
+  precio y el día de devolverla **no cambian**. Contestas **Sí, antes** o **No, en su día**. Tu sí no cobra nada: se cobra al entregártela.
 - **Un día más:** mientras la tienes, desde tu renta; se cobra un día y se corre la fecha de devolver.
 - **Al devolverla** (el negocio toca «La devolvió»): se libera el depósito.
 - **Ya no la necesito:** mientras está apartada; no se cobra nada y vuelve a la tienda.
@@ -19,7 +21,12 @@ alfombras). En la pestaña **Tienda** ves el precio por día, el depósito y cu�
 ### Para el negocio
 - Hoy › **Rentas**: apartadas (con el día que recogen), las que tiene la gente (con el día que devuelven y si van tarde) y
   las devueltas con algo pendiente. En el detalle: **La recogió**, **La devolvió**, **La devolvió con un daño** y
-  **Cancelar el apartado**.
+  **Cancelar el apartado**. **La recogió** aparece desde el día de recoger. Antes, el detalle dice qué día es y ofrece **Proponer entregarla
+  hoy**: si la persona dice que sí en su app, la entregas y se cobra; si dice que no o no contesta, la entregas en su día.
+- **Deshacer la entrega:** si se marcó antes de su día por error, hasta que llegue ese día el detalle lo ofrece. Se devuelve toda la renta, se
+  suelta el depósito y sigue apartada para su día. Como devuelve dinero, lo hace el dueño o quien tiene «Cobros y plan»; los demás ven a quién
+  pedírselo, y nadie deshace una renta suya. El equipo de To'Latino también puede, desde Transacciones. Mientras ese dinero no haya vuelto a su
+  tarjeta, **La recogió** no cobra otra vez; si Stripe no hace la devolución, la pantalla dice que lo revisa To'Latino.
 - Tu herramienta › **Lo que rentas**: cada artículo abre su editor: fotos (hasta 4; la primera sale en tu Tienda), nombre,
   qué incluye, **precio por día** (dólares enteros; la semana cuesta 5 días), **depósito** (de 5 en 5) y **cuántas tienes**.
   En Transporte, también las millas incluidas por día y la milla de más. **Sale en tu Tienda** lo enciende o lo apaga
@@ -32,6 +39,7 @@ alfombras). En la pestaña **Tienda** ves el precio por día, el depósito y cu�
 | Caso | Qué pasa |
 |---|---|
 | Pasan las 48 horas y no la recoges | El apartado vence, vuelve a la tienda y te avisamos. No se cobra nada. |
+| Cambió el precio o el depósito mientras lo mirabas | Si algo subió, no se aparta: ves lo nuevo y confirmas otra vez. Si bajó, queda el menor y te lo decimos. |
 | No quedan unidades | La Tienda dice «Rentadas hoy» y no deja apartar. Dos personas a la vez por la última: una se la lleva. |
 | Ya la tienes apartada o rentada | No deja apartar la misma herramienta dos veces. |
 | Tu banco no deja cobrar al recoger | No se cobra ni se retiene nada; sigue apartada. Te avisamos una vez para que cambies la tarjeta en tu renta; al negocio le avisamos cuando lo hagas. Si algo se cortó justo en ese momento, el aviso (y el del negocio) llega solo en unos minutos, una vez; si para entonces ya la cancelaste, ya la recogiste o el negocio volvió a tocar «La recogió», no se te pide nada. Mientras un cobro o el depósito de tu renta va en camino o espera a tu banco, la tarjeta no se puede cambiar (te decimos qué hacer: confirmarlo con tu banco, o esperar unos minutos); así nunca se cobra con una y queda anotada otra. Si la cambiaste justo cuando el banco dijo que no, no se te pide otra: el «no» fue con la anterior; el negocio lee que ya la cambiaste y vuelve a tocar «La recogió», y se cobra con la nueva. Si el negocio tocó «La recogió», lo lee en ese momento y no le llega otro aviso aparte; si no tocó él (el depósito o el cobro que quedó en camino y se terminó solo, o tu banco que no lo confirmó), le avisamos (desde el 29 nov). |
@@ -54,9 +62,14 @@ alfombras). En la pestaña **Tienda** ves el precio por día, el depósito y cu�
 | El negocio deja de dar servicio y no habías recogido la herramienta | Cuando el negocio toca «La recogió», el apartado se cancela en vez de cobrarse: no se cobra nada y te avisamos. |
 | El negocio deja de dar servicio y ya la tienes | La renta sigue hasta que la devuelvas, con su depósito y sus reglas de siempre. |
 | Pediste borrar tu cuenta y tienes una renta | La que ya te aceptaron sigue igual hasta devolverla. |
+| El negocio toca «La recogió» antes del día de recoger | No se cobra ni se retiene nada, y la pantalla dice desde cuándo se puede. Solo se adelanta si tú lo aceptas en la app. Vale también para vehículos. |
+| Dijiste que sí y después cambió la fecha | Ese sí ya no vale: era para ese día. El negocio lo propone otra vez. |
+| Se marcó entregada antes de su día y no era así | El negocio (o To'Latino) lo deshace antes de que llegue el día: vuelve todo lo cobrado, se suelta el depósito y sigue apartada. Te avisamos. No se te cobra otra vez hasta que ese dinero haya vuelto. |
+| (Vehículos) El negocio cambia las millas incluidas o lo que cuesta la milla de más | Tu renta sigue con las que viste al apartar. Lo nuevo vale para la siguiente. Si cambian mientras estás apartando y te convienen menos, te las enseñamos antes de confirmar. |
 
 ## FAQ
 - **¿Me cobran algo al apartar?** No. Se cobra al recogerla.
+- **Si la recojo antes, ¿pago más o tengo que devolverla antes?** No. El precio y el día de devolverla quedan como los aceptaste.
 - **¿El depósito es un cobro?** No, es una retención: el dinero no sale de tu cuenta y se libera al devolverla.
 - **¿Puedo quedármela más días?** Sí: «Un día más» en tu renta, o llama al negocio.
 - **¿Quién decide si hubo daño?** Primero tú, viendo la foto. Si no estás de acuerdo, To'Latino lo revisa con los dos. Si quien rentó es alguien del
@@ -81,7 +94,9 @@ price per day, the deposit and how many are left.
 - **Reserve:** you choose how many days (1, 2, 3 or the week, which **pays 5 days**), what day you come to pick it up (today if it is still
   open, tomorrow, Saturday) and the card. **Nothing is charged today**; they hold it for you for **48 hours** from the pickup day.
 - **When you pick it up** (the business taps «Picked up»): the rental is charged and the deposit is **held** on your card. What is held is not
-  a charge: it goes back to your card when you return it.
+  a charge: it goes back to your card when you return it. The business can mark it from the pickup day, not before.
+- **If they want to hand it to you early:** the business proposes it and you see it in your rental: it is charged when they hand it to you and it
+  can no longer be canceled for free; the price and the return day **do not change**. You answer **Yes, early** or **No, on its day**. Your yes charges nothing.
 - **One more day:** while you have it, from your rental; one day is charged and the return date moves.
 - **When you return it** (the business taps «Returned»): the deposit is released.
 - **No longer needed:** while it is reserved; nothing is charged and it goes back to the store.
@@ -89,6 +104,12 @@ price per day, the deposit and how many are left.
 #### For the business
 - Today › **Rentals**: reserved ones (with the day they pick up), the ones people have (with the day they return and whether they are late)
   and returned ones with something pending. In the detail: **Picked up**, **Returned**, **Returned with damage** and **Cancel the reservation**.
+  **Picked up** appears from the pickup day. Before it, the detail says which day it is and offers **Propose handing it over today**: if the
+  person says yes in their app, you hand it over and it is charged; if they say no or do not answer, you hand it over on its day.
+- **Undo the handover:** if it was marked before its day by mistake, the detail offers it until that day comes. The full rent is refunded, the
+  deposit is released and it stays reserved for its day. Since it refunds money, it is done by the owner or someone with “Payouts and plan”;
+  everyone else sees who to ask, and nobody undoes their own rental. The To'Latino team can do it too, from Transactions. Until that money is
+  back on their card, **Picked up** does not charge again; if Stripe does not make the refund, the screen says To'Latino reviews it.
 - Your tool › **What you rent**: each item opens its editor: photos (up to 4; the first shows in your Store), name, what it includes,
   **price per day** (whole dollars; the week costs 5 days), **deposit** (in steps of 5) and **how many you have**. In Transportation, also the
   miles included per day and the extra mile. **Shows in your Store** turns it on or off (off = it cannot be reserved; what is already reserved
@@ -100,6 +121,7 @@ price per day, the deposit and how many are left.
 | Case | What happens |
 |---|---|
 | The 48 hours pass and you do not pick it up | The reservation expires, goes back to the store and we notify you. Nothing is charged. |
+| The price or the deposit changed while you were looking | If anything went up, it is not reserved: you see the new amounts and confirm again. If it went down, you get the lower one and we tell you. |
 | No units left | The Store says «Rented today» and does not let you reserve. Two people at once for the last one: one of them gets it. |
 | You already have it reserved or rented | It does not let you reserve the same tool twice. |
 | Your bank does not allow the charge at pickup | Nothing is charged or held; it stays reserved. We notify you once so you change the card in your rental; we notify the business when you do. If something was cut off right at that moment, the notice (and the business one) arrives by itself within a few minutes, once; if by then you cancelled it, picked it up or the business tapped «Picked up» again, you are not asked for anything. While a charge or the deposit of your rental is on its way or waiting for your bank, the card cannot be changed (we tell you what to do: confirm it with your bank, or wait a few minutes); that way one card is never charged while another is on file. If you changed it right when the bank said no, you are not asked for another one: the «no» was with the previous card; the business reads that you already changed it and taps «Picked up» again, and the new one is charged. If the business tapped «Picked up», it reads this at that moment and does not get a separate notice; if it did not tap (the deposit or charge that was on its way finished on its own, or your bank did not confirm it), we notify it (since 29 Nov). |
@@ -122,9 +144,14 @@ price per day, the deposit and how many are left.
 | The business stops giving service and you had not picked the tool up | When the business taps "Picked up", the hold is cancelled instead of charged: nothing is charged and we tell you. |
 | The business stops giving service and you already have the tool | The rental continues until you return it, with its deposit and usual rules. |
 | You asked to delete your account and have a rental | The one already accepted stays the same until you return it. |
+| The business taps «Picked up» before the pickup day | Nothing is charged or held, and the screen says from when it can be done. It only moves up if you accept in the app. The same goes for vehicles. |
+| You said yes and then the date changed | That yes no longer counts: it was for that day. The business proposes it again. |
+| It was marked as handed over before its day and it was not | The business (or To'Latino) undoes it before the day comes: everything charged goes back, the deposit is released and it stays reserved. We notify you. You are not charged again until that money is back. |
+| (Vehicles) The business changes the included miles or the price of the extra mile | Your rental keeps the ones you saw when you reserved. The new ones apply to the next one. If they change for the worse while you are reserving, we show them to you before you confirm. |
 
 ### FAQ
 - **Do you charge me anything when I reserve?** No. It is charged when you pick it up.
+- **If I pick it up early, do I pay more or return it sooner?** No. The price and the return day stay as you accepted them.
 - **Is the deposit a charge?** No, it is a hold: the money does not leave your account and is released when you return it.
 - **Can I keep it more days?** Yes: «One more day» in your rental, or call the business.
 - **Who decides whether there was damage?** First you, looking at the photo. If you disagree, To'Latino reviews it with both of you. If the renter is

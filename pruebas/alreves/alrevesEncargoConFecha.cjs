@@ -90,7 +90,7 @@ const casos = [
   [G, TE, "await c.query(`select pg_advisory_xact_lock(hashtextextended('encargar:' || $1::text, 0))`, [userId]);", ''],
   [G, TE, 'await reservarEncargo(c,', 'await reservarDespues(c,'],
   [G, TE, 'if (!r.ok && retenido) await cob.soltarSuelta(', 'if (false) await cob.otra('],
-  [G, TE, 'if (f.visto !== cta.total) return no(', 'if (false) return no('],
+  [G, TE, 'if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };', ''],
   [G, TE, ' and age_min = 0 and not ${esAlcoholSql("items")}', ''],
   // Contesta sin candado; aceptado sin cobro; entregado otro día, sin cobrar, sin código, sin tope de intentos o con identificación antes de su hora.
   [G, TE, '${ES_ENCARGO} for update of o`', '${ES_ENCARGO}`'],

@@ -1,4 +1,7 @@
 import "server-only";
+import { sinEnvioMerc } from "./lugar-pedido";
+import { qAcceso } from "./acceso-db";
+import { ALERGENOS } from "./unidad-venta";
 import { db } from "./db";
 import { AGOTADO_SQL } from "./menu";
 import { herramientaRetail } from "./retail";
@@ -34,14 +37,15 @@ export type MercPublico = {
 };
 
 /* Si este mercado toma pedidos en To’Latino: la ficha y la tarjeta de las listas (lib/pide-en-app.ts). */
-export function mercRecibe(x: { pro: boolean; pk: boolean; env: boolean; mods: string[] | null; off: Record<string, unknown> | null }) {
-  return x.pro && (x.pk || x.env) && (x.mods ?? []).includes("pedidos") && !(x.off ?? {}).pedidos;
+/* `cupo`: Pro, o Gratis con pedidos de su mes todavía (FK 6). */
+export function mercRecibe(x: { cupo: boolean; pk: boolean; env: boolean; mods: string[] | null; off: Record<string, unknown> | null }) {
+  return x.cupo && (x.pk || x.env) && (x.mods ?? []).includes("pedidos") && !(x.off ?? {}).pedidos;
 }
 
 export async function mercPublico(negocio: string, userId: string | null = null): Promise<MercPublico | null> {
-  const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; cat: string; pro: boolean; tz: string }>(
+  const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; cat: string; pro: boolean; tz: string; mes: string; punto: boolean }>(
     `select b.id, b.name, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            b.modules_on as mods, b.modules_off as off, b.category_id as cat, coalesce(s.plan, 'free') = 'pro' as pro, ci.timezone as tz
+            b.modules_on as mods, b.modules_off as off, b.category_id as cat, coalesce(s.plan, 'free') = 'pro' as pro, ci.timezone as tz, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes, b.geo is not null as punto
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-MERC" || (b.off ?? {}).menu) return null;
   const h = (await herramientaRetail(negocio)) as HerrMerc | null;
@@ -54,20 +58,29 @@ export async function mercPublico(negocio: string, userId: string | null = null)
               coalesce(i.shop_kind, 'unid') as k, i.ebt, i.age_min as edad, (${esAlcoholSql("i")} and ao.ok) as alcohol,
               i.in_store_only or not i.sell or not ao.ok or tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id)) is null as tienda, -- sin tasa se ve y no se pide (porción C)
               ${AGOTADO_SQL("i", "$2")} as ago,
-              case when i.template_id is not null or (select k.catalog_on from categories k where k.id = 'NEG-MERC') then i.tags else '{}'::text[] end as tags,
+              case when i.template_id is not null or (select k.catalog_on from categories k where k.id = 'NEG-MERC') then i.tags else array(select t from unnest(i.tags) with ordinality x(t, n) where t = any($4::text[]) order by n) end as tags, -- lo que puede contener (salud) sale siempre
               ${GRUPOS_MERC_SQL("i")} as g
          from items i ${VENTA_NEGOCIO_SQL("$1")} cross join lateral (select ${alcoholOkSql("i")} as ok offset 0) ao
-        where i.business_id = $1 and ${PRODUCTO_MERCADO_VIVO("i")} order by i.sort, i.id limit 200`, [negocio, b.tz, userId]),
+        where i.business_id = $1 and ${PRODUCTO_MERCADO_VIVO("i")} order by i.sort, i.id limit 200`, [negocio, b.tz, userId, [...ALERGENOS]]),
     db().query<{ id: string; pedidos: number; uds: number; cents: number }>(ventasSqlDe("market_order"), [negocio]),
     db().query<{ id: string }>(`select id::text from items where business_id = $1 and module = 'shop' and featured and removed_at is null and status = 'live' and ${CONTROL_OK("items")} order by items.sort, items.id`, [negocio]),
     platosGuardadosDe(userId, negocio), // 9t · lo que la persona guardó de este mercado (el corazón de la hoja; una consulta)
   ]);
   const prods = I.rows.map(({ g, base, ...x }) => { const grp = gruposMerc(g), k = (["peso", "unid", "plato"].includes(x.k) ? x.k : "unid") as ProdMerc["k"];
     return { ...x, was: base > x.cents ? base : null, k, desc: { es: x.desc?.es ?? "", en: x.desc?.en ?? "" }, ago: x.ago || sinOpciones(grp), opc: opcVieja(grp), grp, nota: k === "peso" || grp.length > 0 }; });
-  const ord = mercRecibe({ pro: b.pro, pk: h.pk, env: h.env, mods: b.mods, off: b.off });
+  const T = await (await import("./cobros")).tarjetaDe(negocio), t = b.pro ? null : await (await import("./pedir")).topeFree(db(), b.id, b.mes, "market_order");
+  h.env = h.env && !sinEnvioMerc({ delivery: h.env, tarjeta: T.on, punto: b.punto });
+  const ord = mercRecibe({ cupo: !t || t.usados < t.cap, pk: h.pk, env: h.env, mods: b.mods, off: b.off });
   const ventas: Ventas30 = Object.fromEntries(V.rows.map((r) => [r.id, { pedidos: r.pedidos, uds: r.uds, cents: r.cents }]));
   const vende = (id: string) => prods.some((p) => p.id === id && !p.ago && !p.tienda);
   // CA-7a, P1 · La lista de la herramienta es del dueño (sin el control): a la página pública van solo las opciones.
   return { negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, pro: b.pro, ord, secciones: S.rows, prods, h: { ...h, prods: [] }, edad21: prods.some((p) => p.edad === 21),
     pop: populares(ventas, F.rows.map((r) => r.id).filter(vende), vende), guardados: G };
+}
+/* Para el panel: por qué el envío encendido de este mercado no sale en su página (la misma regla que la página y el servidor). */
+export async function sinEnvioDe(negocio: string): Promise<"tarjeta" | "punto" | null> {
+  const r = (await qAcceso<{ delivery: boolean; tarjeta: boolean; punto: boolean }>({ negocio },
+    `select coalesce(ds.delivery, false) as delivery, coalesce(ds.pay_card, false) and coalesce(sa.charges_enabled, false) as tarjeta, b.geo is not null as punto
+       from businesses b left join delivery_settings ds on ds.business_id = b.id left join stripe_accounts sa on sa.business_id = b.id where b.id = $1`, [negocio])).rows[0];
+  return r ? sinEnvioMerc(r) : null;
 }

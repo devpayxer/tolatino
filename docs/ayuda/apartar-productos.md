@@ -61,6 +61,7 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Cambió el precio, el envío o el impuesto mientras lo mirabas | Si subió, no se aparta ni se retiene nada: ves lo nuevo y confirmas otra vez. Si bajó, queda el menor y te lo decimos. |
 | Quedan menos de los que pides | No deja apartar más de los que hay. Dos personas a la vez por las últimas: una se las lleva. |
 | La tienda no responde a tiempo | Tiene hasta 30 minutos antes de tu hora (al menos 30 minutos). Si no, vence, vuelve al estante y te avisamos. No se cobra nada. |
 | Falta algo | Ves qué falta: **Quitarlo y seguir** (te guardan lo demás) o **Cancelar**. Si no decides en 24 horas, se cierra. |
@@ -76,7 +77,6 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
 | Con envío: tu banco pide una verificación extra | Por ahora no se puede con esa tarjeta: prueba otra o recógelo en la tienda. |
 | Pagado en línea: la tarjeta no pasa al entregarlo | Se paga en la caja; lo retenido se suelta y te avisamos. |
 | Pagado en línea: la red de pagos no responde al entregarlo | Te lo entregan; el cobro se termina solo después, una vez. |
-| Pagado en línea: cambió el total antes de enviar | No se retiene nada; revisas el total nuevo y vuelves a enviar. |
 | Ya tienes 3 apartados abiertos en esa tienda | No deja abrir otro hasta cerrar alguno. |
 | El artículo tiene una oferta en Novedades | En la Tienda sale con el precio de la oferta y el de siempre tachado; el apartado se guarda a ese precio y es el que pagas en la caja, aunque la oferta termine antes de que pases. |
 | Gomas | Filtra por la medida de tu carro (si la guardaste en Tu vehículo), todas las medidas, nuevas o usadas. El precio es por goma instalada. |
@@ -154,6 +154,7 @@ register) or *Ship to your home* (it arrives in the days the store says, with th
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| The price, shipping or tax changed while you were looking | If it went up, nothing is held or reserved: you see the new price and confirm again. If it went down, you get the lower one and we tell you. |
 | Fewer are left than you ask for | You cannot hold more than there are. Two people at once for the last ones: one gets them. |
 | The store does not reply in time | It has until 30 minutes before your time (at least 30 minutes). If not, it expires, goes back on the shelf and we tell you. Nothing is charged. |
 | Something is missing | You see what is missing: **Remove it and continue** (they keep the rest for you) or **Cancel**. If you do not decide within 24 hours, it closes. |
@@ -169,7 +170,6 @@ register) or *Ship to your home* (it arrives in the days the store says, with th
 | With shipping: your bank asks for extra verification | For now it cannot be done with that card: try another or pick it up in store. |
 | Paid online: the card does not go through at handover | You pay at the register; the hold is released and we tell you. |
 | Paid online: the payment network does not answer at handover | They hand it over; the charge finishes later by itself, once. |
-| Paid online: the total changed before sending | Nothing is held; check the new total and send again. |
 | You already have 3 open holds at that store | It does not let you open another until you close one. |
 | The item has a deal in Updates | The Shop shows the deal price with the usual one struck through; the hold is saved at that price and that is what you pay at the register, even if the deal ends before you come. |
 | Tires | Filter by your car's size (if you saved it in Your vehicle), all sizes, new or used. The price is per tire installed. |

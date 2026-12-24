@@ -1,7 +1,7 @@
 // Prueba al revés del guardián yaEsHora (Seguridad · S-70, 23 dic): se inyecta el defecto, el guardián debe fallar con SU mensaje; se restaura.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'yaEsHora', M = 'apps/web/lib/ya-es-hora.ts', F = 'apps/web/lib/citas-flujo.ts';
+const R = ENT.RAIZ, G = 'yaEsHora', M = 'apps/web/lib/ya-es-hora.ts', F = 'apps/web/lib/citas-flujo.ts', RE = 'apps/web/lib/rentas.ts';
 let bien = 0, total = 0;
 const casos = [
   [M, 'now() >= t.desde as vale', 'true as vale', 'la hora sale de la base'],
@@ -16,6 +16,15 @@ const casos = [
   [F, 'paso: "nollego", que: "falto"', 'paso: "nollego", que: "hecho"', 'citaPaso:nollego:falto: se marca sin mirar'],
   [F, 'if (paso === "llego") { if (o.detail || o.det?.rubro === "pro") return ya;', 'if (paso === "llego") { if (o.detail || o.det?.rubro === "pro") return ya; await cerrarCambio(c, o.id);', 'citaPaso:llego:hecho: se marca sin mirar'],
   [F, 'const cerrarCambio = ', 'void db().query("update early_requests set status = \'accepted\'");\nconst cerrarCambio = ', 'los escribe solo'],
+  [RE, 'const h = await yaEsHora(c, { op: y.id, paso: pasoEntrego(y.des), que: "hecho", cuando: { ymd: y.pick, m: null } });\n      if (!h.vale) return { ok: false, msg: h.msg };\n      if (y.des', 'if (y.des', 'rentaNegocio:recogio'],
+  [RE, 'if (!h.vale) return { ok: false, msg: h.msg };\n      if (y.des', 'if (y.des', 'rentaNegocio:recogio'],
+  [RE, 'if (!h.vale) return false;', '', 'barrerRentas'],
+  // Mirar si ya es su hora DESPUÉS de anotar el cobro.
+  [RE, "      const h = await yaEsHora(c, { op: y.id, paso: pasoEntrego(y.des), que: \"hecho\", cuando: { ymd: y.pick, m: null } });\n      if (!h.vale) return { ok: false, msg: h.msg };\n      if (y.des", "      const cc = await CF.anotarCobro({} as never, c);\n      const h = await yaEsHora(c, { op: y.id, paso: pasoEntrego(y.des), que: \"hecho\", cuando: { ymd: y.pick, m: null } });\n      if (!h.vale) return { ok: false, msg: h.msg };\n      if (y.des", 'rentaNegocio:recogio'],
+  [RE, "await tomarRenta(c, x); // S-70 · el que espera", "// el que espera", 'rentaCliente:cancelar'],
+  [RE, "      await tomarRenta(c, x);\n      const u = await c.query(`update rentals set status = 'cancelled', cancelled_at = now(), cancelled_by = 'business'", "      const u = await c.query(`update rentals set status = 'cancelled', cancelled_at = now(), cancelled_by = 'business'", 'rentaNegocio:cancelar'],
+  [RE, "    await tomarRenta(c, x);\n    const u = await c.query(`update rentals set status = 'cancelled', cancelled_at = now(), cancelled_by = 'system'", "    const u = await c.query(`update rentals set status = 'cancelled', cancelled_at = now(), cancelled_by = 'system'", 'noRecogida: escribe'],
+  [RE, "      const y = await tomarRenta(c, x);\n      const h = await yaEsHora(c, { op: y.id, paso: \"norecogida\"", "      const y = { id: x.op, pick: \"\" };\n      const h = await yaEsHora(c, { op: y.id, paso: \"norecogida\"", 'barrerRentas: escribe'],
 ];
 for (const [f, a, b, dice] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'); total++;

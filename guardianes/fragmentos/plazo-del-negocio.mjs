@@ -43,7 +43,7 @@ const POR_RELOJ = {
   "solicitudes.ts › solicitudCliente": [2, `${SEGUNDA} (una: enviarla otra vez; la otra es una urgencia y se queda)`],
   "evento-privado.ts › pedirEvp": [1, SEGUNDA],
   "pedir.ts › crearPedido": [1, PRODUCTOS],
-  "mercado.ts › crearPedidoMercado": [1, PRODUCTOS],
+  "mayoreo.ts › proponerMenos": [1, CLIENTE],                   // P-3: «tengo menos cajas»
 };
 // Reciben el plazo ya calculado: en la misma función se ve de dónde sale.
 const RECIBE = { "visitas-inm.ts › pedirVisita": /const p = await plazo\(c, x\.id, ini\);/ };

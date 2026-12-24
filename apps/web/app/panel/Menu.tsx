@@ -6,7 +6,7 @@
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { alcoholArticulo, alcoholSugeridos } from "./AlcoholPanel";
 import { comoTalla, LB_PASOS, nombreUnidad, porUnidad } from "@/lib/unidad-venta";
-import { CLASES_IMPUESTO, CLASE_IMPUESTO_NOMBRE, type ClaseImpuesto } from "@/lib/clases-impuesto";
+import { CLASES_EBT, CLASES_IMPUESTO, CLASE_IMPUESTO_NOMBRE, type ClaseImpuesto } from "@/lib/clases-impuesto";
 import type { Grupos } from "@/lib/linea-menu";
 import type { MenuPanel, MGrp, MItem, MSec, Av } from "@/lib/menu";
 import { POPULAR_MIN } from "@/lib/menu-ventas";
@@ -323,7 +323,7 @@ export function menuDetalle(c: Ctx, id: string): Sec | null {
 
 type FPlato = Omit<PlatoIn, "av" | "shop" | "tags" | "dietary"> & { av: Av | null; shop: ShopIn | null; dietary: NonNullable<PlatoIn["dietary"]> };
 /* Cómo se vende un producto de mercado (peso · unid · plato) o de tienda (unid · talla · plan · serv). */
-const SK = (es: unknown): Record<string, [string, string]> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { peso: [E2("Por libra · se pesa delante", "Per pound · weighed in front"), "scale"], unid: [E2("Por unidad", "Each"), "bag"], plato: [E2("Listo para llevar", "Ready to go"), "restaurant"], talla: [E2("Con tallas", "With sizes"), "tag"], plan: [E2("Con plan de pagos", "With payment plan"), "calendar"], serv: [E2("Servicio en la tienda", "In-store service"), "store"] }; };
+const SK = (es: unknown): Record<string, [string, string]> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { peso: [E2("Por libra · se cobra lo que pesa", "Per pound · charged by real weight"), "scale"], unid: [E2("Por unidad", "Each"), "bag"], plato: [E2("Listo para llevar", "Ready to go"), "restaurant"], talla: [E2("Con tallas", "With sizes"), "tag"], plan: [E2("Con plan de pagos", "With payment plan"), "calendar"], serv: [E2("Servicio en la tienda", "In-store service"), "store"] }; };
 const skL = (c: Ctx, k: string) => SK(c.es)[k]?.[0] ?? k;
 function platoDet(c: Ctx, iid: string): Sec {
   const { E2, ui, es } = c, M = N(c), isNew = iid === "new", it0 = M.items.find((y) => y.id === iid);
@@ -390,7 +390,7 @@ function platoDet(c: Ctx, iid: string): Sec {
     const S0 = d.shop, setS = (p: Partial<ShopIn>) => setF({ shop: { ...S0, ...p } });
     out.push({ type: "group", k: E2("CÓMO SE VENDE", "HOW IT IS SOLD") },
       { type: "chips", items: (merc ? ["peso", "unid", "plato"] : ["unid", "talla", "plan", "serv"]).map((k) => ({ l: skL(c, k), v: S0.k === k ? "selected" : "filter", onClick: () => setS({ k, ...(k === "plato" ? { ebt: false } : {}), ...(k === "talla" && !S0.tallas.length ? { tallas: sh0?.tallas ?? [] } : {}) }) })) });
-    if (S0.k === "peso") out.push({ type: "note", tone: "info", icon: "scale", t: E2("El precio es por libra. Se pesa delante del cliente, con foto de la balanza, y se cobra el peso real.", "The price is per pound. It is weighed in front of the customer, with a photo of the scale, and the real weight is charged.") });
+    if (S0.k === "peso") out.push({ type: "note", tone: "info", icon: "scale", t: E2("El precio es por libra. Se pesa con foto de la balanza y se cobra el peso real.", "The price is per pound. It is weighed with a photo of the scale and the real weight is charged.") });
     if (S0.k === "talla" || (S0.k === sh0?.k && sh0.tallas.length > 0)) out.push(
       { type: "chips", k: E2("SE DICE", "CALLED"), items: [["Talla", E2("Talla", "Size")], ["Número", E2("Número (calzado)", "Number (shoes)")]].map(([v, l]) => ({ l: l!, v: S0.label === v ? "selected" : "filter", onClick: () => setS({ label: v! }) })) },
       { type: "field", k: E2("TALLAS · SEPARADAS POR COMA", "SIZES · COMMA SEPARATED"), val: ui.mTal?.id === iid && enTallas(ui.mTal.v).join() === S0.tallas.join() ? ui.mTal.v : S0.tallas.join(", "), max: 400, ph: "S, M, L, XL, 2X", help: E2("Las nuevas entran en 0: cuántas quedan lo pones en Tu herramienta. Una talla en 0 no se aparta.", "New sizes start at 0: set how many are left in Your tool. A size at 0 cannot be held."),
@@ -399,7 +399,7 @@ function platoDet(c: Ctx, iid: string): Sec {
     // Lo que fija su sugerido no tiene interruptor: se dice (la base no lo deja bajar).
     const fija = T && (T.edad > 0 || T.tienda), tab = d.rest === "tabaco";
     if (fija) out.push({ type: "note", tone: "info", icon: "shield", t: T.edad ? E2("Es de 21+ y solo se compra en la tienda, con identificación. Viene así en el sugerido y no se puede quitar.", "It is 21+ and only bought in store, with ID. It comes that way in the suggestion and cannot be removed.") : E2("Se compra solo en la tienda. Viene así en el sugerido y no se puede quitar.", "It is only bought in store. It comes that way in the suggestion and cannot be removed.") });
-    if (merc && (S0.k === "peso" || S0.k === "unid") && (!T || T.ebt)) filas.push({ icon: "card", t: "EBT / SNAP", s: E2("Solo comida que no está caliente. No alcohol, tabaco ni limpieza.", "Only food that is not hot. No alcohol, tobacco or cleaning items."), tgOn: S0.ebt && !S0.edad, onTg: () => setS({ ebt: !S0.ebt }) });
+    if (merc && (S0.k === "peso" || S0.k === "unid") && (!T || T.ebt) && (!d.clase || CLASES_EBT.has(d.clase))) filas.push({ icon: "card", t: "EBT / SNAP", s: E2("Solo comida que no está caliente. No alcohol, tabaco, limpieza, desechables ni mascotas.", "Only food that is not hot. No alcohol, tobacco, cleaning items, disposables or pet food."), tgOn: S0.ebt && !S0.edad, onTg: () => setS({ ebt: !S0.ebt }) });
     if (!T?.edad && !tab) filas.push({ icon: "shield", t: E2("Es de 21+ (licor, tabaco, vape)", "21+ (liquor, tobacco, vape)"), s: E2("Sale con su precio, pero solo se compra en la tienda con ID. No se pide ni se aparta en la app.", "Shows with its price, but is only bought in store with ID. Not ordered or held in the app."), tgOn: S0.edad === 21, onTg: () => setS({ edad: S0.edad ? 0 : 21, ...(S0.edad ? {} : { ebt: false, tienda: true }) }) });
     if (!S0.edad && S0.k !== "serv" && !T?.tienda) filas.push({ icon: "store", t: E2("Solo en la tienda", "In store only"), s: E2("Sale en tu página con su precio, pero no se pide ni se aparta.", "Shows on your page with its price, but is not ordered or held."), tgOn: S0.tienda, onTg: () => setS({ tienda: !S0.tienda }) });
     if (filas.length) out.push({ type: "rows", items: filas });

@@ -45,9 +45,9 @@ const ALC = cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comu
 const PEDIR = cargar('apps/web/lib/pedir.ts', { './partes-vivas': PV, './encargos': { errorEncargo: () => null }, './encargos-comun': {}, './encargo-no-entregado-comun': comunEnc, './nota-linea': NOTA, './punto': cargar('apps/web/lib/punto.ts'),
   './alcohol-venta': ALC, './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': {}, './config': {}, './db': D, './menu': MENU, './pedidos': {}, './cobros': cobros, './cupon-seguidores': {},
   '@/lib/dos-idiomas': cargar('apps/web/lib/dos-idiomas.ts'), './margenes': MARG, './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts', { './encargo-no-entregado-comun': comunEnc }) });
-const MER = cargar('apps/web/lib/mercado.ts', { './partes-vivas': PV, './visible-publico': VP, './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './nota-linea': NOTA, './alcohol-venta': ALC, './dias-especiales': DE, './cobros': cobros,
+const MER = require('../lib/merc-visto.cjs')(cargar('apps/web/lib/mercado.ts', { './partes-vivas': PV, './visible-publico': VP, './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './nota-linea': NOTA, './alcohol-venta': ALC, './dias-especiales': DE, './cobros': cobros,
   './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': MENU, './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null, pideVerificar: () => null }, './pedir': PEDIR,
-  './avisos': avisos, './dinero-alertas': alertas, './margenes': MARG, './drive-despacho': { driveVivo: async () => false } });
+  './avisos': avisos, './dinero-alertas': alertas, './margenes': MARG, './drive-despacho': { driveVivo: async () => false } }));
 const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, reason) values ('staff', $1, $2, $3, $4, $5, $6)`, [a.actor, a.action, a.targetKind, a.targetId, a.city, a.reason]);
 const CX = cargar('apps/web/lib/pedido-cancelar.ts', { './entrega-tarde-comun': cargar('apps/web/lib/entrega-tarde-comun.ts', { './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts') }), './db': D, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts', { './encargo-no-entregado-comun': comunEnc }),
   './drive-staff': cargar('apps/web/lib/drive-staff.ts', { './admin': { auditar }, './db': D, './drive-despacho': {}, './drive-dinero': {} }), './pedidos': { devolver: async () => undefined }, './dinero-alertas': alertas, './avisos': avisos, './mercado': MER,
@@ -142,7 +142,7 @@ async function limpiar() {
       ok(!r.ok && r.msg.es === 'Este pedido se canceló. No se cobró nada.' && r.msg.en === 'This order was cancelled. Nothing was charged.', 'y contesta claro, ES/EN', r);
       ok(llamadas.cobrar.length === c0 && !e.ap && e.st === 'cancelled' && await nada(m), 'no llama a cobrar, no queda aprobado y la retención se suelta', [e, await libro(m.op)]); }
     { const m = await pedido({ full: 2000, det: { ok_mas: 1000 } }); let r, espero = false;
-      // Retiene lo de más y, al aprobar, encuentra la cancelación con los candados: la de más es nueva (nadie más la conoce).
+      // Espera su candado y encuentra la cancelación ANTES de retener lo de más (MER-0a): nada nuevo que soltar. Cancelado justo después de retener: mer0-dinero.
       const c0 = llamadas.cobrar.length, k = await db.connect();
       try {
         await k.query('begin'); await k.query(`select pg_advisory_xact_lock(hashtext('merc-mas:' || $1))`, [m.op]);
@@ -150,8 +150,8 @@ async function limpiar() {
         await k.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), updated_at = now() where id = $1::bigint`, [m.op]); await k.query('commit');
       } finally { k.release(); }
       r = await r; const L = await pagos(m.op);
-      ok(espero && !r.ok && L.length === 2 && L.every((p) => p.st === 'released') && llamadas.cobrar.length === c0, 'con el OK por más: lo recién retenido y lo primero se sueltan, sin cobrar', [r, await libro(m.op)]);
-      ok(Number((await q1(`select count(*)::int as n from sim_intents i join payments p on p.stripe_payment_intent = i.id where p.operation_id = $1::bigint and i.status = 'canceled'`, [m.op])).n) === 2, 'también en la pasarela');
+      ok(espero && !r.ok && L.length === 1 && L.every((p) => p.st === 'released') && llamadas.cobrar.length === c0, 'con el OK por más: no retiene nada nuevo y lo primero se suelta, sin cobrar', [r, await libro(m.op)]);
+      ok(Number((await q1(`select count(*)::int as n from sim_intents i join payments p on p.stripe_payment_intent = i.id where p.operation_id = $1::bigint and i.status = 'canceled'`, [m.op])).n) === 1, 'también en la pasarela');
       await db.query(`delete from sim_intents i using payments p where p.stripe_payment_intent = i.id and p.operation_id = $1::bigint and i.id not like $2`, [m.op, `pi_sim_a1_${RUN}_%`]); }
 
     console.log('2 · Aprobar primero, lo cancelan mientras la pasarela cobra');
@@ -197,7 +197,7 @@ async function limpiar() {
     console.log('5 · El barrido');
     // Cobrado y cancelado, con el proceso muerto antes de devolver.
     const muerto = async (o = {}) => { const m = await pedido(o); await MER.liquidarMercado(m.op); await cancela(m.op, null, o.fin ?? null); return m; };
-    { const m = await muerto({ full: 2000, extra: 1500 }); await Promise.all([MER.repararMercado(B), MER.repararMercado(B)]);
+    { const m = await muerto({ full: 2000, extra: 1500, det: { approved_at: new Date().toISOString() } }); await Promise.all([MER.repararMercado(B), MER.repararMercado(B)]);
       const D1 = await devs(m.op), L = await pagos(m.op);
       ok(await nada(m) && D1.length === 2 && D1.every((x) => x.st === 'done') && L.every((p) => p.ref === p.amt && D1.some((x) => x.k === `mcx-${m.op}-p${p.id}`)), 'dos barridos a la vez: cada cobro vuelve entero, una sola vez', [D1, await libro(m.op)]);
       const f = await foto(m.op), n = llamadas.devolver.length; await MER.repararMercado(B); ok(await foto(m.op) === f && llamadas.devolver.length === n, 'repetir no mueve nada ni llama a la pasarela'); }

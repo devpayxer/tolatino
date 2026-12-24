@@ -178,13 +178,16 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     {
       const b = await negocio('NEG-HOGAR', '{svc,renta}');
       const art = async () => (await v1(`insert into items (business_id, module, name, price_cents, deposit_cents, stock_mode, stock_left, sell, status) values ($1, 'renta', '{"es":"Taladro","en":"Drill"}', 3000, 5000, 'qty', 2, true, 'live') returning id::text`, [b])).id;
-      const it = await art(), o = await RE.opcionesRenta(b, it), crear = (i = it) => RE.apartarRenta(yo, { negocio: b, item: i, dias: 1, recoger: o.dias[0].f, pm: PM, clave: id() }, E);
+      const it = await art(), o = await RE.opcionesRenta(b, it), crear = (i = it) => RE.apartarRenta(yo, { negocio: b, item: i, dias: 1, recoger: o.dias[0].f, pm: PM, clave: id(), visto: { total: 3000, deposito: 5000 } }, E);
       const num = await motor('renta', b, crear, null, null);
       const queda = async (i) => (await v1(`select stock_left::int as n from items where id = $1::bigint`, [i])).n, renta = (x) => v1(`select r.status as st, r.cancelled_by as por from rentals r join operations o on o.id = r.operation_id where o.number = $1`, [x]);
       await estado(b, 'suspended'); const cobros = fuera.length, v = vivas.size; let r = await RE.rentaNegocio(b, num, { que: 'recogio' }, DU);
       ok(!r.ok && /No se cobró nada/.test(r.msg.es) && (await renta(num)).st === 'cancelled' && (await opDe(num)).st === 'cancelled' && (await queda(it)) === 2 && fuera.length === cobros && vivas.size === v, 'nadie la había recogido y el negocio se fue: se cancela, vuelve la unidad y no se cobra ni retiene nada', { r, x: await renta(num) });
       const av = avisados.filter((a) => a.u === yo && a.tpl === 'renta_devuelta').pop(); ok(av && !/suspend/i.test(JSON.stringify(av)), 'al cliente se le avisa, sin decirle por qué');
-      await estado(b, 'active'); const it2 = await art(), n2 = (await crear(it2)).numero; r = await RE.rentaNegocio(b, n2, { que: 'recogio' }, DU); ok(r.ok && (await renta(n2)).st === 'out', 'con el negocio, se recoge como siempre', r);
+      await estado(b, 'active'); const it2 = await art(), n2 = (await crear(it2)).numero;
+      // De noche, el primer día para recoger es mañana, y antes de su día no se entrega (S-70): se pone para hoy.
+      await q(`update rentals r set pick_on = (now() at time zone ci.timezone)::date, due_on = (now() at time zone ci.timezone)::date + r.days from operations o join cities ci on ci.id = o.city_id where o.id = r.operation_id and o.number = $1`, [n2]);
+      r = await RE.rentaNegocio(b, n2, { que: 'recogio' }, DU); ok(r.ok && (await renta(n2)).st === 'out', 'con el negocio, se recoge como siempre', r);
       await estado(b, 'suspended'); await borrar(yo, true); r = await RE.rentaNegocio(b, n2, { que: 'volvio' }, DU); if (!r.ok) r = await RE.rentaNegocio(b, n2, { que: 'devolvio' }, DU);
       ok(r.ok && (await renta(n2)).st === 'back', 'la recogida se devuelve y se cierra aunque los dos se hayan ido', r); await estado(b, 'active'); await borrar(yo, false);
     }
@@ -247,7 +250,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       await q(`update feature_flags set enabled = true, scope = 'all', cities = '{}' where key = 'tiendas.pago_recoger'`); await q(`insert into retail_settings (business_id, pay_pickup) values ($1, true) on conflict (business_id) do update set pay_pickup = true`, [b]).catch(() => undefined);
       const it = (await v1(`insert into items (business_id, module, name, price_cents, tax_pct, sell, status, stock_mode, stock_left) values ($1, 'shop', '{"es":"Camisa","en":"Shirt"}', 2000, 0, true, 'live', 'none', 0) returning id::text`, [b])).id;
       const o = await AP.opcionesApartar(b, yo), d = [...o.dias].reverse().find((x) => x.horas.length), lineas = [{ item: it, qty: 1, v: null }];
-      await motor('apartado', b, () => AP.apartar(yo, { negocio: b, lineas, dia: d.f, hora: d.horas[0], clave: id() }, E), (x) => AP.apartadoNegocio(b, x, { que: 'tengo' }, DU), (x) => AP.apartadoCliente(yo, x, { que: 'cancelar' }));
+      await motor('apartado', b, () => AP.apartar(yo, { negocio: b, lineas, dia: d.f, hora: d.horas[0], clave: id(), visto: 2000 }, E), (x) => AP.apartadoNegocio(b, x, { que: 'tengo' }, DU), (x) => AP.apartadoCliente(yo, x, { que: 'cancelar' }));
       if (o.pagoLinea) await motor('apartado pagado', b, () => AP.apartar(yo, { negocio: b, lineas, dia: d.f, hora: d.horas[0], pago: { pm: PM }, visto: 2000, clave: id() }, E), (x) => AP.apartadoNegocio(b, x, { que: 'tengo' }, DU), (x) => AP.apartadoCliente(yo, x, { que: 'cancelar' }));
       else ok(false, 'apartado pagado · la tienda lo ofrece', o);
     }

@@ -25,6 +25,7 @@ const pedir = async (m, lines) => {
 };
 (async () => {
   sql(`update operations set status = 'cancelled' where kind = 'market_order' and user_id = ${MAR} and status in ('pending', 'confirmed')`);
+  sql(`update operations set sent_at = sent_at - interval '25 hours' where kind = 'market_order' and user_id = ${MAR} and sent_at > now() - interval '24 hours'`); // MER-0b · el tope de 24 horas por persona
   sql(`update items set sold_out = false, stock_left = greatest(stock_left, stock_par), stock_day = null where business_id = '${M}'`); // 9b-3 · y con su cuenta llena (existenciaPropia)
   sql(`update retail_settings set slot_cap = 6, sub_default = 'call' where business_id = '${M}'`);
   sql(`update items set price_cents = 249 where business_id = '${M}' and name->>'es' = 'Pierna de cerdo'`); // 9b-3 · el precio de la semilla (ret4n lo sube 10¢; la barajada lo vio)
@@ -49,7 +50,7 @@ const pedir = async (m, lines) => {
   await verV(m.getByText('PEDIDO ENVIADO')); ok(!!(await vis(m.getByText(/Se retuvieron \$39\.32/))), 'cliente: «Se retuvieron $39.32. Si no aceptan en 10 min, se libera.»');
   // ── Panel: aceptar, pesar con foto, no hay ──
   await h.goto(B + `/panel/${M}/hoy`); await verV(h.getByText(/PEDIDOS DEL MERCADO/));
-  await clic(h.getByText(new RegExp(`^${N1} · pickup`)));
+  await clic(h.getByText(new RegExp(`^${N1} · recoger`)));
   const D = h.locator('aside[data-screen-label="Panel v2 · detalle"]');
   await clic(D.getByRole('button', { name: 'Aceptar' }));
   ok(await espera(() => sql(`select status || '|' || status_detail from operations where id = ${O1}`), 'confirmed|preparando') === 'confirmed|preparando', 'aceptado · preparando');
