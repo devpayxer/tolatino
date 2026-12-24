@@ -287,6 +287,7 @@ const CLAVE = ['/', '/negocios', '/buscar?q=pollo', '/n/sabor-dominicano', '/n/s
       const elegido = await p.locator('[data-screen-label^="ONB-NEG-C1"] [aria-checked=true], [data-screen-label^="ONB-NEG-C1"] [aria-pressed=true]').allInnerTexts().catch(() => []);
       throw new Error('el paso 2 no avanzó · elegido: ' + elegido.join(' | ') + ' · nombres: ' + nombres.slice(-6).join(' · ') + ' · la página dice: ' + (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 1500));
     }
+    await act(p, p.locator('[data-screen-label^="ONB-NEG-D1"] [role=checkbox]').first()); // 23 dic · nada viene marcado
     await act(p, p.locator('button, span, div').filter({ hasText: /^Seguir · / }).last()); await dormir(900);
     const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await dir.fill('412 N Wyoming St');
     await dormir(400); await seg(); await dormir(900);

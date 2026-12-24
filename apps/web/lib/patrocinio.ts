@@ -164,9 +164,11 @@ export async function cobrar(x: Cobro): Promise<Cobrado> {
   const cliente = await pasarela.cliente(x.payer, x.pm).catch(() => null);
   const meta = { ...x.meta, kind: `patrocinio_${x.kind}` };
   if (x.enSesion) {
+    // 24 dic (ADM-50) · Con la tarjeta en la llave, como los demás motores: cambiar de tarjeta es otro intento (antes Stripe repetía el «no» de la primera). El libro sigue
+    // con x.idem: una sola compra por clave, con la tarjeta que sea.
     const tv = await tarjetaParaCobrar(x.payer, x.pm);
     if (!tv.ok) return { ok: false, msg: tv.mensaje };
-    const r = await pasarela.retenerPlataforma({ centavos: x.centavos, pm: x.pm, cliente, idem: x.idem, grupo: `patrocinio-${x.kind}`, meta, usuario: { id: x.payer, negocio: x.negocio, ciudad: x.ciudad } });
+    const r = await pasarela.retenerPlataforma({ centavos: x.centavos, pm: x.pm, cliente, idem: `${x.idem}-${x.pm.slice(-24)}`, grupo: `patrocinio-${x.kind}`, meta, usuario: { id: x.payer, negocio: x.negocio, ciudad: x.ciudad } });
     if (!r.ok) return { ok: false, msg: r.mensaje };
     if (r.estado === "accion") {
       const b = await (await import("./pagos/verificacion")).bancoPide(r, { que: { es: `Patrocinio (${x.idem}; el banco pidió verificar)`, en: `Sponsorship (${x.idem}; the bank asked to verify)` }, monto: x.centavos, persona: x.payer, negocio: x.negocio, ciudad: x.ciudad });

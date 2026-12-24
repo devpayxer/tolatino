@@ -12,7 +12,7 @@ export type ProfPro = { id: string; nombre: string; foto: string | null; langs: 
 export type ProPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   secciones: { id: string; name: Bi }[]; servicios: SvcPro[]; gente: ProfPro[]; h: HerrPro;
-  lic: { titulo: Bi; puede: Bi } | null; cant: Bi | null; langs: string[]; booking: boolean;
+  lic: { titulo: Bi; puede: Bi } | null; licRev: boolean; cant: Bi | null; langs: string[]; booking: boolean;
 };
 
 export async function proPublico(negocio: string): Promise<ProPublico | null> {
@@ -21,7 +21,7 @@ export async function proPublico(negocio: string): Promise<ProPublico | null> {
             b.modules_on as mods, b.modules_off as off, b.category_id as cat, b.category_attrs as attrs, b.languages as langs
        from businesses b where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-PRO" || (b.off ?? {}).svc) return null;
-  const [S, I, G, L, H] = await Promise.all([
+  const [S, I, G, L, H, V] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<SvcPro>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.is_free as gratis, coalesce(i.duration_min, 30) as dur,
@@ -38,6 +38,7 @@ export async function proPublico(negocio: string): Promise<ProPublico | null> {
       `select coalesce(nullif(l.title, '{}'::jsonb), k.title) as titulo, k.can as puede from licenses l join license_kinds k on k.key = l.kind
         where l.business_id = $1 and l.member_id is null and l.status = 'valid' order by l.sort limit 1`, [negocio]),
     herramientaSP(negocio, "pro"),
+    db().query(`select 1 from licenses where business_id = $1 and member_id is null and status = 'review' limit 1`, [negocio]),
   ]);
   if (!H || H.rubro !== "pro" || !I.rows.length) return null;
   const usados = new Set(I.rows.map((s) => s.sec));
@@ -45,7 +46,7 @@ export async function proPublico(negocio: string): Promise<ProPublico | null> {
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto },
     secciones: S.rows.filter((s) => usados.has(s.id)), servicios: I.rows, gente: G.rows.filter((p) => p.lic || !H.legal), h: H,
-    lic: L.rows[0] ?? null, cant: cant && cant.es ? cant : null, langs: b.langs ?? ["es"],
+    lic: L.rows[0] ?? null, licRev: !!V.rows.length, cant: cant && cant.es ? cant : null, langs: b.langs ?? ["es"],
     // 4l: la consulta se pide en línea (/n/{id}/tramite) cuando la oficina toma citas.
     booking: (b.mods ?? []).includes("citas") && !(b.off ?? {}).citas,
   };

@@ -1454,8 +1454,10 @@ export type CobrosPanel = {
        (el cliente recibió todo de To'Latino; a ti se te descuenta solo lo que una devolución normal te habría quitado). Esas devoluciones no salen en
        «devuelto» (no tocaron tu transferencia): salen aquí, una sola vez. */
     driveDev: number };
-  cobros: { num: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null }[];
+  cobros: { num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null }[];
   tasa: number;
+  /* IV (POR-7) · La comisión de cada cosa que ESTE negocio cobra (lib/cobro-panel.ts); la pone la página del panel. */
+  tasas?: Array<import("./cobro-panel").TasaCobro>;
   /* 6e · Los pagos de eventos por fecha (lib/evt-liquidacion.ts); los pone la página del panel. */
   eventos?: import("./evt-liquidacion").LiqPanel;
   /* Encargo «paga» (BI) · La línea propia de los viajes de repartidores independientes que el negocio cubre (lib/reparto-paga.ts › viajesDeLaSemana): se
@@ -1500,8 +1502,8 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
               coalesce(sum(p.service_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents), 0)::int as servicio,
               coalesce(sum(kt.dev), 0)::int as devuelto, to_char((select ini from w) + interval '8 days', 'YYYY-MM-DD') as martes
          from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at at time zone c.tz >= w.ini and p.transfer_group is null`, [negocio]),
-    qAcceso<{ num: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; brand: string | null; l4: string | null; disputa: string | null }>({ negocio }, 
-      `select o.number as num, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, p.amount_cents as monto, p.fee_cents - p.service_cents as comision, p.service_cents as servicio,
+    qAcceso<{ num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; brand: string | null; l4: string | null; disputa: string | null }>({ negocio }, 
+      `select o.number as num, o.kind as tipo, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, p.amount_cents as monto, p.fee_cents - p.service_cents as comision, p.service_cents as servicio,
               p.refunded_cents as devuelto, p.status as estado, to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.card_brand as brand, p.card_last4 as l4,
               (select d.status from disputes d where d.payment_id = p.id order by d.id desc limit 1) as disputa
          from payments p join operations o on o.id = p.operation_id join users u on u.id = p.user_id
@@ -1529,7 +1531,7 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
     modo: x ? pasarela.modoDe(x.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta; sin cuenta, el de lo nuevo
     cuenta: x ? { estado: x.status as CobrosPanel["cuenta"]["estado"], banco: x.bank, pide: x.req ?? [], pausado: x.paused, motivo: x.why, simulado: x.sim } : { estado: "none", banco: null, pide: [], pausado: false, motivo: null, simulado: false },
     semana: { n: k.n, cobrado: k.cobrado, comision: k.comision - k.servicio, servicio: k.servicio, devuelto: k.devuelto, driveDev: dd.rows[0]?.dev ?? 0, neto: Math.max(0, queda), martes: k.martes, arrastre, pasa: Math.max(0, -queda), drive },
-    cobros: L.rows.map((r) => ({ num: r.num, quien: r.quien, monto: r.monto, comision: r.comision, servicio: r.servicio, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: r.disputa })),
+    cobros: L.rows.map((r) => ({ num: r.num, tipo: r.tipo, quien: r.quien, monto: r.monto, comision: r.comision, servicio: r.servicio, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: r.disputa })),
     tasa: f.rows[0]?.r ?? 1000,
     viajes,
   };

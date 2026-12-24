@@ -10,7 +10,7 @@ import { useState, type ComponentType, type MouseEvent } from "react";
 import { contratoTexto, LINEA_DEP, usdD } from "@/lib/deporte-comun";
 import { fechaCorta, horaInsc, LINEA_EDU, planTexto, usdI, type Bi } from "@/lib/inscripciones-comun";
 import type { CursoPub, InscPublica } from "@/lib/inscripciones-publico";
-import { edadTexto, LINEA_NINOS } from "@/lib/ninos-comun";
+import { edadTexto, licTexto, LINEA_NINOS } from "@/lib/ninos-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
@@ -66,7 +66,7 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
     if (sig) top2 = { k: E2("PRÓXIMO GRUPO", "NEXT GROUP"), v: `${nm(sig.x.name)} · ${fechaCorta(sig.g!.inicio, es)}`, s: `${nm(sig.g!.label)} · ${E2(`quedan ${sig.g!.libres} cupos`, `${sig.g!.libres} seats left`)}` };
   } else if (R === "ninos" && ni) {
     if (ni.cuidado) {
-      top = { k: E2("¿TIENE LICENCIA?", "IS IT LICENSED?"), v: ni.lic.estado === "valid" ? E2("Sí: licencia del estado de PA (DHS)", "Yes: PA state license (DHS)") : ni.lic.estado === "review" ? E2("Licencia en trámite", "License in process") : ni.lic.estado === "expired" ? E2("Licencia vencida", "License expired") : E2("No tiene licencia del estado", "No state license"),
+      top = { k: E2("¿TIENE LICENCIA?", "IS IT LICENSED?"), v: ni.lic.estado === "valid" ? E2("Sí: licencia del estado de PA (DHS)", "Yes: PA state license (DHS)") : licTexto(ni.lic, es),
         s: ni.lic.estado === "valid" ? E2("Verificada por To’Latino con el registro público.", "Verified by To’Latino against the public registry.") : linea };
       top2 = { k: E2("¿HAY CUPO?", "ANY OPENINGS?"), v: !ni.recibe ? E2("Llama para pedir cupo", "Call to ask for a spot") : ni.libres ? E2(`Quedan ${ni.libres} cupos`, `${ni.libres} openings left`) : E2("Lista de espera", "Waitlist"),
         s: `${edadTexto(ni.edad, es)}${ni.ccis ? E2(" · acepta CCIS (subsidio)", " · takes CCIS (subsidy)") : ""}` };
@@ -85,7 +85,7 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
     } else if (dp.memb) {
       const m = ip.cursos.find((x) => x.k === "mes");
       top = { k: E2("¿HAY CONTRATO?", "IS THERE A CONTRACT?"), v: contratoTexto({ contrato: dp.contrato, salir: dp.salir }, es), s: E2("Lo que cuesta cancelar se dice antes de firmar.", "The cancellation cost is said before you sign.") };
-      if (m) top2 = { k: E2("CUOTA", "FEE"), v: `${usdD(m.cents)} ${E2("al mes", "a month")}`, s: dp.inscripcion ? E2(`Inscripción ${usdD(dp.inscripcion)} · una vez`, `Signup ${usdD(dp.inscripcion)} · once`) : E2("Sin cuota de inscripción", "No signup fee") };
+      if (m) top2 = { k: E2("CUOTA", "FEE"), v: `${usdD(m.cents)} ${E2("al mes", "a month")}`, s: dp.inscripcion ? E2(`Inscripción ${usdD(dp.inscripcion)} · una vez`, `Signup ${usdD(dp.inscripcion)} · once`) : dp.inscripcion === 0 ? E2("Sin cuota de inscripción", "No signup fee") : "" }; // null = no lo ha dicho
     }
   }
   // Notas (máx. 4): la línea fija, cómo se paga y lo de cada tipo.
@@ -111,7 +111,7 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
   const td: { k: string; v: string }[] = R === "edu" ? [{ k: E2("CÓMO", "HOW"), v: ip.how.linea ? E2("Presencial o en línea", "In person or online") : E2("Presencial", "In person") },
       { k: E2("HORARIO", "SCHEDULE"), v: horarioReal() },
       { k: E2("PLAN", "PLAN"), v: ip.cursos.some((x) => x.plan) ? E2("Plan de pagos", "Payment plan") : E2("Pago completo", "Pay in full") }]
-    : R === "ninos" ? [{ k: E2("EDADES", "AGES"), v: edadTexto(ni?.edad ?? null, es) }, ni?.cuidado ? { k: E2("LICENCIA", "LICENSE"), v: ni.lic.estado === "valid" ? E2("Del estado", "State") : E2("No", "No") } : { k: E2("ESPAÑOL", "SPANISH"), v: ip.how.esp ? E2("Sí", "Yes") : "—" },
+    : R === "ninos" ? [{ k: E2("EDADES", "AGES"), v: edadTexto(ni?.edad ?? null, es) }, ni?.cuidado ? { k: E2("LICENCIA", "LICENSE"), v: ni.lic.estado === "valid" ? E2("Del estado", "State") : ni.lic.estado === "review" ? E2("Por verificar", "To be verified") : ni.lic.estado === "expired" ? E2("Vencida", "Expired") : ni.lic.tramite ? E2("En trámite", "In process") : E2("No", "No") } : { k: E2("ESPAÑOL", "SPANISH"), v: ip.how.esp ? E2("Sí", "Yes") : "—" },
       ni?.cuidado ? { k: E2("SUBSIDIO", "SUBSIDY"), v: ni.ccis ? "CCIS" : "No" } : { k: E2("PRIMERA CLASE", "FIRST CLASS"), v: ip.cursos.some((x) => x.g1) ? E2("Gratis", "Free") : "—" }]
     : dp?.liga ? [{ k: E2("CUOTA", "FEE"), v: (() => { const t = ip.cursos.find((x) => x.k === "curso"); return t ? usdD(t.cents) : "—"; })() }, { k: E2("INSCRIPCIÓN HASTA", "SIGNUPS UNTIL"), v: dp.hasta ? fechaCorta(dp.hasta, es) : "—" }, { k: E2("SUELTOS", "FREE AGENTS"), v: dp.sueltos ? E2("Sí", "Yes") : "No" }]
     : [{ k: E2("CUOTA", "FEE"), v: (() => { const m = ip.cursos.find((x) => x.k === "mes"); return m ? usdD(m.cents) : "—"; })() }, { k: E2("CONTRATO", "CONTRACT"), v: dp?.contrato ? E2(`${dp.contrato} meses`, `${dp.contrato} mo`) : E2("No", "No") }, { k: E2("PRIMERA CLASE", "FIRST CLASS"), v: ip.cursos.some((x) => x.g1) ? E2("Gratis", "Free") : "—" }];

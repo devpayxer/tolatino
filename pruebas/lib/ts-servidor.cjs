@@ -77,6 +77,10 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)tarjeta-viva$/.test(m)) return DOBLE_TARJETA;
     // 22 dic · Quién ve la dirección en un pedido (lib/lugar-pedido.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)lugar-pedido$/.test(m)) return cargar('apps/web/lib/lugar-pedido.ts');
+    // 24 dic (ADM-50) · La llave de cada intento con tarjeta (lib/pagos/intento-tarjeta.ts): se carga la real, con la base que la prueba ya pasó.
+    if (/(^|\/)intento-tarjeta$/.test(m)) return cargar('apps/web/lib/pagos/intento-tarjeta.ts', { '../db': stubs['../db'] });
+    // 23 dic (IV) · «¿Este negocio cobra con tarjeta ahora?» (lib/cuenta-activa.ts): se carga la real, con la base y la pasarela que la prueba ya pasó en stubs.
+    if (/(^|\/)cuenta-activa$/.test(m)) return cargar('apps/web/lib/cuenta-activa.ts', { './db': stubs['./db'], './pagos/pasarela': stubs['./pagos/pasarela'] });
     // 22 dic · El filtro de las notas (lib/nota-linea.ts), con sus dos piezas sin importaciones: las reales, sin stub (un doble dejaría pasar un teléfono).
     if (/(^|\/)nota-linea$/.test(m)) return cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') });
     // 9 dic · La lista blanca de formatos de las subidas (lib/formato-imagen.ts: solo sharp) se carga la real, sin stub: un doble la dejaría pasar todo.

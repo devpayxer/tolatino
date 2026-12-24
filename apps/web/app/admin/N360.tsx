@@ -372,7 +372,7 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
       <>
         {dueño ? <A.AdminList label={E2("CUENTAS CON ACCESO AL PANEL", "ACCOUNTS WITH DASHBOARD ACCESS")} rows={[{ icon: "shield", title: n.owner ?? dueño.name, sub: E2(`Dueño · ${n.owner_phone || "—"}`, `Owner · ${n.owner_phone || "—"}`), tag: E2("DUEÑO", "OWNER"), tone: "ink", chevron: !!n.owner_id, onClick: n.owner_id ? () => router.push(`/admin/usuarios/${n.owner_id}`) : undefined }]} />
           : <A.AdminNote tone="warn" icon="lock">{E2("Nadie tiene acceso: el negocio no está reclamado.", "No one has access: the business isn’t claimed.")}</A.AdminNote>}
-        {n.comoTrabaja ? (() => { const t = n.comoTrabaja, silla = t.model === "chair", dep = (c: number) => (c ? E2(`depósito $${c / 100}`, `$${c / 100} deposit`) : E2("sin depósito", "no deposit"));
+        {n.comoTrabaja ? (() => { const t = n.comoTrabaja, silla = t.model === "chair", dep = (c: number, ok = n.cobraActiva) => (c ? `${E2(`depósito $${c / 100}`, `$${c / 100} deposit`)}${ok ? "" : E2(" (en espera de la cuenta de cobro)", " (waiting for the payout account)")}` : E2("sin depósito", "no deposit"));
           return <A.AdminList label={E2("CÓMO TRABAJA · SOLO LECTURA", "HOW THEY WORK · READ ONLY")} rows={[
             { icon: "users", title: silla ? E2("Rentan silla", "Rent chairs") : t.model === "comm" ? E2("A comisión", "On commission") : E2("Empleados", "Employees"),
               sub: silla ? E2("Cada persona tiene su precio, su depósito y su confirmación", "Each person has their own price, deposit and approval") : E2("Un precio y una regla de citas para todos", "One price and one booking rule for everyone") },

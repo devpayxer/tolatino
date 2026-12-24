@@ -16,7 +16,7 @@ export const LINEA_DEP: Bi = { es: "La cuota es la que ves: sin cargos escondido
 export type HerrDep = {
   kind: KindDep; memb: boolean; liga: boolean;
   // Membresía: el contrato, lo que cuesta salirse antes, la cuota de inscripción, la guardería y los precios de sus ítems.
-  contrato: number; salir: number; inscripcion: number; guarderia: boolean; esp: boolean;
+  contrato: number; salir: number; inscripcion: number | null; guarderia: boolean; esp: boolean;
   mes: { id: string; cents: number; g1: boolean } | null; dia: { id: string; cents: number } | null;
   // Liga: la temporada (cuota por equipo o por jugador, su depósito, su grupo con cupos), hasta cuándo y si acepta sueltos.
   temporada: { id: string; cents: number; dep: number; team: boolean; sem: number | null; grupo: { id: string; libres: number; inicio: string } | null } | null;
@@ -52,5 +52,5 @@ export function resumenDep(h: HerrDep, es: boolean) {
     return [`${usdD(t.cents)} ${t.team ? (es ? "por equipo" : "per team") : (es ? "por jugador" : "per player")}`, t.dep ? (es ? `depósito ${usdD(t.dep)}` : `deposit ${usdD(t.dep)}`) : (es ? "sin depósito" : "no deposit"),
       l ? (es ? `quedan ${l}` : `${l} left`) : (es ? "lista de espera" : "waitlist")].join(" · ");
   }
-  return [contratoTexto(h, es), h.mes ? (es ? `${usdD(h.mes.cents)} al mes` : `${usdD(h.mes.cents)} a month`) : "", h.inscripcion ? (es ? `inscripción ${usdD(h.inscripcion)}` : `signup ${usdD(h.inscripcion)}`) : (es ? "sin cuota de inscripción" : "no signup fee")].filter(Boolean).join(" · ");
+  return [contratoTexto(h, es), h.mes ? (es ? `${usdD(h.mes.cents)} al mes` : `${usdD(h.mes.cents)} a month`) : "", h.inscripcion == null ? "" : h.inscripcion ? (es ? `inscripción ${usdD(h.inscripcion)}` : `signup ${usdD(h.inscripcion)}`) : (es ? "sin cuota de inscripción" : "no signup fee")].filter(Boolean).join(" · ");
 }

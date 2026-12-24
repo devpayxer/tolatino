@@ -120,6 +120,7 @@
     "payment_methods": { "reglas": [ { "col": "user_id", "accion": "vaciar", "exporta": "tarjetas", "fusion": "no", "set": { "status": "'removed'", "is_default": "false", "card_fingerprint": "null" } } ] },
     "operations": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "ley", "exporta": "pedidos_citas_y_reservas", "fusion": "mover", "set": { "customer_note": "null", "customer_answers": "null", "customer_plate": "null", "customer_vin": "null", "address_text": "null", "address_ref": "null", "address_geom": "null", "tow_dest": "null", "dest_geom": "null", "details": "quita:casa.dir,accesoNota,nombre,otherName,pickup.t,drop,donde.t,terms.ip,team_name,to.label,to.street,to.apt,to.zip,trade_in,para,seguro,seguro.insurer,seguro.plan,seguro.last4,seguro.nombre,pieza,medida" } } ] },
     "payments": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "pagos", "fusion": "mover" } ] },
+    "card_attempts": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "fusion": "no" } ] },
     "payment_actions": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "fusion": "no" } ] },
     "rentals": { "equipo": ["license_checked_by"], "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "rentas", "fusion": "mover" } ] },
     "plan_subscriptions": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "planes", "fusion": "mover", "set": { "note": "null", "access": "null" } } ] },
