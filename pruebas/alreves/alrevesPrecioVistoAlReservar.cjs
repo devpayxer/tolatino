@@ -8,7 +8,7 @@ const casos = [
   [TS, 'if (ahora.total > x.total)', 'if (ahora.total !== x.total)', 'frena también la baja'],
   [TS, 'dep > x.dep)', 'dep > x.total)', 'un depósito que subió'],
   [TS, 'ahora.cxh > x.cxh)', 'false)', 'cancelación gratis más corta'],
-  ...[['citas', 'cita/Booking', 'visto: cambiar ? null : { total: P.cents, dep, cxh: cp.pol.cxh }, '], ['citas-salud', 'consulta/Consulta', /visto: \{ total: segRef && aceptan.*?sinP \?\? 0 \}, /], ['citas-pro', 'tramite/Tramite', 'visto: { total: s.cents, gov: s.gov, gx: s.gx, una }, ']].flatMap(([m, p, v]) => [
+  ...[['citas', 'cita/Booking', 'visto: cambiar ? null : { total: P.cents, dep, cxh: cp.pol.cxh }, '], ['citas-salud', 'consulta/Consulta', /visto: \{ total: segRef && aceptan.*?sinP \?\? 0 \}, /], ['citas-pro', 'tramite/Tramite', 'visto: { total: s0.cents, gov: s0.gov, gx: s0.gx, una, ...(O?.ol.length ? { opc: vistoDe(O) } : {}) }, ']].flatMap(([m, p, v]) => [
     [`${L}${m}.ts`, 'if (subio) {', 'if (false) {', 'no compara lo que vio'],
     [`${FI}${p}.tsx`, v, '', 'no manda el precio']]),
   [L + 'citas.ts', '-${dep}-${pm', '-${pm', 'no lleva el monto'],

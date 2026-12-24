@@ -39,7 +39,7 @@ const casos = [
   [A, 'for (const x of L) await rehacerUno(x.id);', 'for (const x of L) await recalcularTotales(db(), x.id);'],
   [A, 'if (pago < 100) return null;', ''],
   ['apps/web/app/admin/acciones-negocios.ts', 'await A.recalcularTotales(c, b.id); await A.recalcularFiltrosAutos(c, b.id); }', 'await A.recalcularFiltrosAutos(c, b.id); }'],
-  ['apps/web/lib/onb/datos.ts', 'max: 475, step: 25, def: 0 }', 'max: 1000, step: 25, def: 399 }'],
+  ['apps/web/lib/onb/datos.ts', 'max: 475, step: 25, def: null }', 'max: 1000, step: 25, def: 399 }'],
 ];
 let bien = 0, total = 0;
 for (const [f, a, b] of casos) {

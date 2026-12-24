@@ -42,7 +42,7 @@ export async function avisarReglasDealer(): Promise<number> {
   await (await import("./barrido-uno")).cadaUno("reglasDealer", L, (x) => `${x.st}:${x.topic}`, async (x) => {
     const ref = `${x.st}:${x.topic}:${x.clave}`;
     for (const u of equipo) {
-      if ((await db().query(`select 1 where exists (select 1 from notifications where user_id = $2::uuid and ref_kind = 'dealer_regla_revisar' and ref_id = $1)`, [ref, u.id])).rowCount) continue; // a cada Admin, una vez
+      if ((await db().query(`select 1 where exists (select 1 from notifications where user_id = $2::uuid and tpl = 'dealer_regla_revisar' and ref_kind = 'dealer_regla_revisar' and ref_id = $1)`, [ref, u.id])).rowCount) continue; // a cada Admin, una vez
       await avisar(u.id, "dealer_regla_revisar", { estado: estadoNombre(x.st), regla: REGLA[x.topic], motivo: x.motivo }, { href: x.topic === "tax" ? "/admin/planes?tab=tax" : "/admin/catalogo?tab=dealer", ref: ["dealer_regla_revisar", ref], sinSms: true }).then(() => { n++; }, () => undefined);
     }
   });

@@ -13,6 +13,7 @@ import { soloLectura } from "./vista-equipo";
 import { kindAutosDe, lineaAutos, type Bhph, type Pago, type Puerta, type Titulo } from "./autos-comun";
 import { kindInmDe, lineaInm, soloZona, type KindProp } from "./inmuebles-comun";
 import { usdI } from "./inscripciones-comun";
+import { VE_TELEFONO } from "./ve-telefono";
 import { MOTIVO_INM, NUM_P, QUE, TEL, cuandoVis, horaVis, noCircula, slotDe, soloLlamada, taparNumeros, vistoDe, type Bi, motivoInm, type HoraVis, type MotivoInm, type QueVis, type RubroVis, type TradeIn } from "./visitas-inm-comun";
 import { CONTROL_OK, DE_LA_OPERACION, MAYORES_O_SUYA } from "./visible-publico";
 
@@ -813,7 +814,7 @@ export async function visDetalle(negocio: string, numero: string, actorId: strin
   // AUT-48 · Precalificación y oferta son una llamada: el teléfono de su cuenta sale SOLO con la solicitud confirmada, como en las citas; nunca antes, después, en espera ni en la vista del equipo.
   let tel: string | null = null;
   if (soloLlamada(queDe(o)) && confirmada && !o.pausa && !soloLectura()) {
-    tel = (await db().query<{ tel: string | null }>(`select u.phone as tel from operations o join users u on u.id = o.user_id where o.id = $1::bigint and o.business_id = $2 and o.kind = 'visit' and o.status = 'confirmed' and u.phone_verified_at is not null`, [o.id, negocio])).rows[0]?.tel ?? null;
+    tel = (await db().query<{ tel: string | null }>(`select case when ${VE_TELEFONO("o")} then u.phone end as tel from operations o join users u on u.id = o.user_id where o.id = $1::bigint and o.business_id = $2 and o.kind = 'visit' and o.status = 'confirmed' and u.phone_verified_at is not null`, [o.id, negocio])).rows[0]?.tel ?? null;
     if (tel) await db().query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'vis.ver_telefono', 'operation', $2, $3, null, null)`, [actorId, o.num, o.city]);
   }
   const historial = (await db().query<{ at: string; kind: string; note: Bi | null }>(`select at::text, kind, note from operation_events where operation_id = $1::bigint order by operation_events.at, id`, [o.id])).rows;

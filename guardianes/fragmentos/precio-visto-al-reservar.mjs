@@ -6,7 +6,7 @@ const TS = "apps/web/lib/total-servicio.ts", FI = "apps/web/app/(app)/n/[id]";
 const M = [
   ["citas", "subioLoVisto(f.visto, { total: calc.cents, dep, cxh: P.x.pol.cxh });", "cita/Booking", "visto: cambiar ? null : { total: P.cents, dep, cxh: cp.pol.cxh },"],
   ["citas-salud", "subioLoVisto(f.visto, { total });", "consulta/Consulta", "visto: { total: segRef && aceptan(sa.clinica, segRef) ? 0 : sinP ?? 0 },"],
-  ["citas-pro", "subioLoVisto(f.visto, { total: s.cents, pct: s.k === \"pct\" });", "tramite/Tramite", "visto: { total: s.cents, gov: s.gov, gx: s.gx, una },"],
+  ["citas-pro", "subioLoVisto(f.visto, { total: s.cents, pct: s.k === \"pct\" });", "tramite/Tramite", "visto: { total: s0.cents, gov: s0.gov, gx: s0.gx, una, ...(O?.ol.length ? { opc: vistoDe(O) } : {}) },"],
 ];
 export function precioVistoAlReservar({ falla, sinComent }) {
   const t = sinComent(TS);

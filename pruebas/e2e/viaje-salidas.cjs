@@ -56,7 +56,7 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
     x = await h({ b: CJ, k: 'caja', paso: 'recogida', min: 60 }); ok(!(await VJ.negocioCancela(CJ, x, 'Ya no podemos', yo, true)).ok && (await E(x)) === 'confirmed||0|0', 'la caja ya recogida no');
     x = await h({ min: 60 }); ok(!(await VJ.negocioCancela(VN, x, ' a ', yo, true)).ok && !(await VJ.negocioCancela(MU, x, 'Se dañó la van', yo, true)).ok && (await E(x)) === 'confirmed||0|0', 'sin motivo, o de otro negocio, no');
     let run = await salida(-300); x = await h({ k: 'asiento', run, min: -300 }); ok(!(await VJ.negocioCancela(VN, x, 'Se dañó la van', yo, true)).ok, 'un pasajero se cancela con su salida');
-    r = await VJ.cancelarSalida(VN, run, 'Se dañó la van', yo); ok(r.ok && (await E(x)) === 'cancelled|salida|10000|1', 'una salida que no salió se cancela también a las 5 horas', r);
+    r = await VJ.cancelarSalida(VN, run, 'Se dañó la van', yo, true); ok(r.ok && (await E(x)) === 'cancelled|salida|10000|1', 'una salida que no salió se cancela también a las 5 horas', r);
 
     console.log('2 · «No ha llegado»');
     const aero = (await q(`select i.id::text from items i join subcategories s on s.id = i.subcategory_id where s.business_type = 'air' and s.category_id = 'NEG-TRANS' limit 1`)).rows[0]?.id

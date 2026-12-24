@@ -11,7 +11,7 @@ const { sql, ok, bien, malo, accion, idDe, cita, op, configurar, primero, B, ENT
     const Rosa = await X.persona(br, 'Rosa'), Ana = await X.persona(br, 'Ana'), Olga = await X.persona(br, 'Olga'); for (const p of [Rosa.p, Ana.p]) p.on('pageerror', (e) => err.push(e.message));
     const ve = (p, t) => p.getByText(t).filter({ visible: true }).first().waitFor({ timeout: 20000 }).catch(async () => { throw new Error('no se ve ' + t + ' en ' + p.url() + ' · dice: ' + (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 900)); });
     const filas = (id) => sql(`select (name->>'es') || '|' || svc_kind || '|' || price_cents || '|' || sell || '|' || coalesce(subcategory_id, '-') || '|' || coalesce(svc_attrs->>'mes', '') from items where business_id = '${id}' and module = 'svc' order by sort`).split('\n').filter(Boolean);
-    const SEL = { 'def:0': { on: true, p: 120 }, 'def:1': { on: true, p: 250 }, 'def:2': { on: true, p: 150 } }; // nada sale marcado ni con precio: los marca y los pone la oficina
+    const SEL = { 'def:0': { on: true, p: 99 }, 'def:3': { on: true, p: 200 }, 'def:4': { on: true, p: 250 }, 'def:5': { on: true, p: 120 } }; // nada sale marcado ni con precio: los marca y los pone la oficina
     const publica = async (q, nombre, subs, o = {}) => {
       const foto = primero(sql(`insert into media (owner_kind, owner_id, url, uploaded_by, status) values ('user', '${q.id}', '/pro-alta-' || gen_random_uuid() || '.jpg', '${q.id}', 'visible') returning id`));
       await q.p.goto(B + '/publica');
@@ -23,8 +23,9 @@ const { sql, ok, bien, malo, accion, idDe, cita, op, configurar, primero, B, ENT
     console.log('── 1 · El alta con el catálogo apagado');
     const nom = (id) => sql(`select name->>'es' from subcategories where id = '${id}'`), impuestos = sql(`select v.name->>'es' from subcategorias_vivas v where v.name->>'es' = 'Preparación de impuestos'`);
     const n = await publica(Rosa, `Oficina alta ${X.RUN}`, [nom('NEG-PRO-16'), impuestos], { cust: [{ n: 'Carta de invitación', p: 45, u: 'fijo', dur: 20 }] }), F = filas(n.id);
+    ok(!F.some((f) => f.startsWith('Impuestos personales')), 'lo que el catálogo guarda para quien tiene licencia no entra por el alta, aunque la pantalla lo mande');
     ok(F.length >= 4 && F.every((f) => f.split('|')[3] === 'false'), `${F.length} servicios de verdad, ninguno sale solo`);
-    ok(F.includes(`Impuestos personales|fijo|12000|false|-|`) && F.includes(`Impuestos de negocio|cotiza|25000|false|-|`) && F.includes(`Carta de invitación|fijo|4500|false|-|`), 'con su precio y su forma: fijo, «desde» y lo que escribió');
+    ok(F.includes(`Traducción certificada · por página|fijo|12000|false|-|`) && F.includes(`Formación de LLC|cotiza|25000|false|-|`) && F.includes(`Carta de invitación|fijo|4500|false|-|`), 'con su precio y su forma: fijo, «desde» y lo que escribió');
     ok(F.some((f) => f.startsWith('Consulta|cons|0|')) && sql(`select is_free from items where business_id = '${n.id}' and name->>'es' = 'Consulta'`) === 't', 'la primera consulta gratis queda marcada gratis, como dijo'); ok(F.every((f) => f.split('|')[4] === '-'), 'con varias subcategorías no se adivina la suya');
     ok(sql(`select (category_attrs ? 'items') || '|' || jsonb_array_length(category_attrs->'items_alta') from businesses where id = '${n.id}'`) === `false|${F.length}`, 'lo que dijo queda guardado aparte, sin contarse dos veces');
     ok(n.items === 0 && n.sigue?.some((s) => s.k === 'vender' && !s.ok && s.n === F.length), '«Publicada» dice cuántos le faltan por poner'); ok(sql(`select count(*) from audit_entries where action = 'alta.servicios' and target_id = '${n.id}'`) === '1', 'y queda en la auditoría');
@@ -32,12 +33,12 @@ const { sql, ok, bien, malo, accion, idDe, cita, op, configurar, primero, B, ENT
     const d = await (await br.newContext({ viewport: { width: 1360, height: 900 }, storageState: await Rosa.p.context().storageState() })).newPage(); d.on('pageerror', (e) => err.push(e.message));
     await d.goto(B + `/panel/${n.id}`); const ver = d.getByText(/^Ver las \d+/).filter({ visible: true }); if (await ver.count()) await ver.first().click();
     await ve(d, `Pon en tu página tus ${F.length} servicios guardados`); await d.screenshot({ path: CAP + 'pal-panel-d.png', fullPage: true });
-    await d.getByText(`Pon en tu página tus ${F.length} servicios guardados`).filter({ visible: true }).first().click(); await d.waitForURL(/vendes\/servicios/); await ve(d, 'Impuestos personales'); ok(true, 'y desde ahí se llega a ellos');
+    await d.getByText(`Pon en tu página tus ${F.length} servicios guardados`).filter({ visible: true }).first().click(); await d.waitForURL(/vendes\/servicios/); await ve(d, 'Traducción certificada · por página'); ok(true, 'y desde ahí se llega a ellos');
     await d.screenshot({ path: CAP + 'pal-servicios-d.png', fullPage: true });
-    await Ana.p.goto(B + `/n/${n.id}`); ok(!(await Ana.p.getByText('Impuestos personales').filter({ visible: true }).count()), 'la gente no ve ninguno todavía');
-    const it = sql(`select id from items where business_id = '${n.id}' and name->>'es' = 'Impuestos personales'`);
+    await Ana.p.goto(B + `/n/${n.id}`); ok(!(await Ana.p.getByText('Traducción certificada · por página').filter({ visible: true }).count()), 'la gente no ve ninguno todavía');
+    const it = sql(`select id from items where business_id = '${n.id}' and name->>'es' = 'Traducción certificada · por página'`);
     await Olga.p.goto(B + '/'); malo(await accion(Olga.p, idDe('servicioVisible', 'acciones-servicios'), [n.id, it, true]), /./, 'otra persona no los pone'); bien(await accion(d, idDe('servicioVisible', 'acciones-servicios'), [n.id, it, true]), 'ponerlo');
-    await Ana.p.goto(B + `/n/${n.id}`); await ve(Ana.p, 'Impuestos personales'); await Ana.p.screenshot({ path: CAP + 'pal-ficha-m.png' }); ok(true, 'puesto en su página, la gente lo ve');
+    await Ana.p.goto(B + `/n/${n.id}`); await ve(Ana.p, 'Traducción certificada · por página'); await Ana.p.screenshot({ path: CAP + 'pal-ficha-m.png' }); ok(true, 'puesto en su página, la gente lo ve');
     const a16 = await publica(Olga, `Apostillas alta ${X.RUN}`, [nom('NEG-PRO-16')]); ok(filas(a16.id).length > 0 && filas(a16.id).every((f) => f.split('|')[4] === '-'), 'una oficina que solo apostilla: sin subcategoría, nunca «de una vez» sin querer');
     sql(`update items set sell = true where business_id = '${a16.id}'`); await Olga.p.goto(B + `/panel/${a16.id}`); const c16 = sql(`select count(*) from items where business_id = '${a16.id}' and sell`); ok(Number(c16) >= 3 && !(await Olga.p.getByText(/Agrega 3 o más|servicios guardados/).filter({ visible: true }).count()) && Number(sql(`select perfil_fuerza('${a16.id}')`)) - 12 >= 30, 'y al ponerlos, el panel los cuenta');
     sql(`update items set price_cents = 0, sell = false where id = ${sql(`select min(id) from items where business_id = '${a16.id}' and svc_kind = 'fijo'`)}`); malo(await accion(Olga.p, idDe('servicioVisible', 'acciones-servicios'), [a16.id, sql(`select min(id) from items where business_id = '${a16.id}' and svc_kind = 'fijo'`), true]), /Ponle tu precio/, 'uno sin precio no sale');

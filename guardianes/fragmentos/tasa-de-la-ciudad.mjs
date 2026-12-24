@@ -8,7 +8,7 @@ const G = "tasaDeLaCiudad";
 export const NOMBRE = G;
 const M = "packages/db/migrations/0788_tasa_de_la_ciudad.sql", E = "apps/web/lib/estimados.ts", D = "apps/web/app/panel/acciones-direccion.ts", P = "apps/web/app/(app)/publica/acciones.ts", DM = "packages/db/migrations";
 /* Leen la regla sin cobrarle a nadie: la gestión de las reglas y la firma que avisa que una cambió. */
-const SIN_COBRO = { "apps/web/lib/admin-impuestos.ts": 2, "apps/web/lib/autos.ts": 1, "apps/web/app/admin/acciones-planes.ts": 1 };
+const SIN_COBRO = { "apps/web/lib/admin-impuestos.ts": 2, "apps/web/lib/autos.ts": 1, "apps/web/lib/admin-dealer-estado.ts": 1, "apps/web/app/admin/acciones-planes.ts": 1 };
 export function tasaDeLaCiudad({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent, codigo }) {
   for (const f of [M, E, D, P]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de la tasa de la ciudad");
   for (const f of codigo) {

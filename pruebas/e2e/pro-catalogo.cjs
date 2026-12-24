@@ -105,7 +105,8 @@ async function enLaBase() {
       ok(CP.respuestasPro('no es json').length === 0 && CP.respuestasPro(null).length === 0, 'algo que no se puede leer no rompe la pantalla');
       await enciende(false); z = await pide(I, { resp: ['El 14 de marzo'] }); ok(z.ok && !(await priv(z.numero)).e, 'con la categoría apagada no se pregunta ni se guarda'); await enciende(true);
       z = await pide(I, { sit: null, resp: ['El 14 de marzo'] }); x = await priv(z.numero); ok(!x.n && x.e, 'una cita solo con respuestas');
-      const barrido = fs.readFileSync(path.join(ENT.RAIZ, 'apps/web/lib/citas-flujo.ts'), 'utf8').match(/`(update op_private p set note_enc = null[^`]*)`/)[1].replace(/\$\{cfgSql\("(\w+)"\)\}/, "cfg_int('$1')");
+      const barrido = fs.readFileSync(path.join(ENT.RAIZ, 'apps/web/lib/citas-flujo.ts'), 'utf8').match(/`(with z as \([^`]*update op_private p set note_enc = null, answers_enc = null[^`]*)`/)[1]
+        .replaceAll('${DIAS_PRIVADO}', "cfg_int('sp_notas_purga_dias')").replaceAll('${ESPERA_TOTAL_DIAS}', '30').replace('${VIAJE_CUMPLIO}', 'false'); if (barrido.includes('${')) throw new Error('la purga de lo privado cambió de forma');
       await q(barrido); ok((await priv(z.numero)).e, 'mientras la cita sigue viva, no se borran'); await q(`update operations set status = 'done', done_at = now() - interval '400 days', updated_at = now() - interval '400 days' where number = $1`, [z.numero]); await q(barrido); ok(!(await priv(z.numero)).e, 'cumplido el plazo, se borran aunque no hubiera nota');
       throw new Error('deshacer');
     }).catch((e) => { if (e.message !== 'deshacer') throw e; }); hora = h0;

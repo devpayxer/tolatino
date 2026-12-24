@@ -45,7 +45,7 @@ const COCINA = /Cuenta del día|MÁXIMO POR PEDIDO|CUÁNDO SE OFRECE|OPCIONES DE
       await (await espera(p.getByText('CÓMO SE COMPRA', { exact: true }))).scrollIntoViewIfNeeded(); await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}tie0-editor-${cual}.png` });
       t = await abre(N, VIEJO); ok(/Cuenta del día/.test(t) && /MÁXIMO POR PEDIDO/.test(t) && /OPCIONES DEL CLIENTE/.test(t) && /Color viejo/.test(t) && /Tiempo extra de cocina/.test(t), `lo que ya venía puesto sale para poder quitarlo (${cual})`);
       t = await abre(N, VAPE); ok(/¿ES TABACO O VAPE\?/.test(t) && !/DOORDASH/.test(t), `en lo de 21+ se pregunta si es tabaco, sin DoorDash (${cual})`);
-      t = await abre(K, ARROZ); ok(/Cuenta del día/.test(t) && /MÁXIMO POR PEDIDO/.test(t) && /DÓNDE SE PIDE/.test(t) && /Pickup/.test(t) && /DOORDASH/.test(t), `el mercado sigue con su editor entero (${cual})`);
+      t = await abre(K, ARROZ); ok(/Cuenta del día/.test(t) && /MÁXIMO POR PEDIDO/.test(t) && /DÓNDE SE PIDE/.test(t) && /Recoger/.test(t) && /DOORDASH/.test(t), `el mercado sigue con su editor entero (${cual})`);
       if (cual === 'm') {
         await abre(N, VAPE); await (await espera(p.locator('div').filter({ has: p.getByText('¿ES TABACO O VAPE?', { exact: true }) }).filter({ has: p.getByRole('button', { name: 'Sí', exact: true }) }).last().getByRole('button', { name: 'Sí', exact: true }))).click();
         await (await espera(p.getByRole('button', { name: 'Guardar', exact: true }))).click();

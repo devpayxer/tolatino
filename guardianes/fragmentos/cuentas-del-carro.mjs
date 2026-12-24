@@ -59,5 +59,5 @@ export function cuentasDelCarro({ falla, sinComent }) {
   // Se confirma antes de cancelar pruebas.
   pide(/const CIERRA = \(s: string\) => s === "sold" \|\| s === "hidden";/.test(u) && (u.match(/confirmarCierre\(c, /g) ?? []).length >= 2 && !/status: vend \? "lot" : "sold"/.test(u), U, "vendido u oculto se confirma antes: cancela pruebas de manejo");
   // El alta.
-  pide(/Cargo del dealer', 'Dealer doc fee'\][^}]*max: 475, step: 25, def: 0 \}/.test(o), O, "el alta no trae un cargo del dealer puesto");
+  pide(/Cargo del dealer', 'Dealer doc fee'\][^}]*max: 475, step: 25, def: null \}/.test(o), O, "el alta no trae un cargo del dealer puesto");
 }

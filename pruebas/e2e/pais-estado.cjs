@@ -79,7 +79,7 @@ rollback;`).split('\n').at(-1); } catch (e) { return /sin tasa de su estado/.tes
     const e1 = evp(); estado('PA'); const e2 = evp(); ok(e1 === 'sin tasa' && e2 === '600/3000/53000', 'evento privado: en otro estado no se manda la propuesta; en el suyo, 6 % como siempre', { e1, e2 });
     const DL = sql(`select b.id from businesses b join vehicle_listings v on v.business_id = b.id where b.category_id = 'NEG-DEALER' and b.state is null limit 1`), { cargarApp } = require('../lib/ts-servidor.cjs'), AU = cargarApp('apps/web/lib/autos.ts');
     const est = (id, e) => sql(`set session_replication_role = replica; update businesses set state = ${esc(e)} where id = '${id}'`);
-    const c0 = await AU.cotizarCarro(DL, 1000000); est(DL, 'NJ'); const c1 = await AU.cotizarCarro(DL, 1000000), h1b = await AU.herramientaAutos(DL); est(DL, null);
+    const c0 = await AU.cotizarCarro(DL, 1000000, { placas: null, body: 'carro', calle: true }); est(DL, 'NJ'); const c1 = await AU.cotizarCarro(DL, 1000000, { placas: null, body: 'carro', calle: true }), h1b = await AU.herramientaAutos(DL); est(DL, null);
     ok(c0?.puerta.taxBp === 600 && c1 === null && h1b.taxBp === null, 'total del carro: sin la tasa de su estado no hay total', { c0: c0?.puerta, c1, h: h1b.taxBp });
     // Estimado y cita del panel, por las funciones de la app, con una cita propia que se quita.
     const H = 'plomeria-rodriguez', ES = cargarApp('apps/web/lib/estimados.ts'), CP = cargarApp('apps/web/lib/citas-panel.ts'), dT = sql(`select user_id from business_members where business_id = '${H}' and kind = 'owner' and status = 'active' limit 1`), nC = `C-9${String(Date.now()).slice(-8)}`;

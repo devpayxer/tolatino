@@ -44,7 +44,7 @@ const { sql, ok, bien, malo, accion, idDe, cita, B, ENT } = X, CAP = ENT.S + '/c
 
     console.log('── 3 · Con licencia, solo quien la tiene');
     recibe(Eva, true); sql(`delete from staff_services where item_id = ${S1}`);
-    const k = sql(`select key from license_kinds where key = 'abogado'`), lic = sql(`insert into licenses (business_id, member_id, kind, title, status, city_id, next_review) values ('${N.id}', '${Eva}', '${k}', '{"es":"Abogada de Pensilvania","en":"Pennsylvania attorney"}', 'valid', 'hzl', current_date + 90) returning id`).split('\n')[0];
+    const k = sql(`select key from license_kinds where key = 'abogado'`), lic = sql(`insert into licenses (business_id, member_id, kind, title, status, city_id, next_review, checked_at, expires_on) values ('${N.id}', '${Eva}', '${k}', '{"es":"Abogada de Pensilvania","en":"Pennsylvania attorney"}', 'valid', 'hzl', current_date + 90, now(), current_date + 300) returning id`).split('\n')[0];
     let h = await hoja(m, 'Servicio CN'); ok(await h.getByText('Eva Sola').count() === 1 && !(await h.getByText('Dora Peña').count()), 'la hoja ofrece solo a Eva');
     malo(await pide(S1, N.dueno), /no se pide en línea/, 'pedir con Dora a mano: no');
     X.hace(S1, N.dueno); ok(await (await hoja(m, 'Servicio CN')).getByRole('button', { name: 'Llama para tu consulta' }).count() === 1, 'marcado solo a quien no tiene licencia: se llama');

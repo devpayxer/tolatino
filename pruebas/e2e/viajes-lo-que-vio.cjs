@@ -16,7 +16,8 @@ const TX = 'taxi-latino-hzl';
   const conSp = async (f) => { const s = `tp_${++n}`; await q(`savepoint ${s}`); try { const r = await f(); await q(`release savepoint ${s}`); return r; } catch (e) { await q(`rollback to savepoint ${s}`); throw e; } };
   // Lo que se escribe por otra conexión (la pasarela anota la verificación del banco) queda aunque la reserva se deshaga: aquí se repite después del «rollback».
   let otra = []; const suelta = (t, p) => { if (/^\s*(insert|update)/i.test(t)) otra.push([t, p]); return q(t, p); };
-  const deshacer = async (s) => { const L = otra; otra = []; await q(`rollback to savepoint ${s}`); for (const [t, p] of L) await q(t, p); return { rows: [] }; };
+  const deshacer = async (s) => { const L = otra; otra = []; await q(`rollback to savepoint ${s}`); for (const [t, p] of L) { // el intento de tarjeta repetido estrena id: lo que se le anotó después va al suyo
+    const suyo = /^\s*update card_attempts\b[\s\S]*where id = \$1::bigint/i.test(t) ? (await q('select max(id)::text as id from card_attempts')).rows[0].id : null; await q(t, suyo ? [suyo, ...p.slice(1)] : p); } return { rows: [] }; };
   const conexion = () => { const P = []; return { release() {}, query: async (t, p) => { const k = typeof t === 'string' ? t.trim().toLowerCase() : '';
     if (k === 'begin') { const s = `tc_${++n}`; P.push(s); otra = []; return q(`savepoint ${s}`); } if (k === 'commit') return q(`release savepoint ${P.pop()}`); if (k === 'rollback') return P.length ? deshacer(P.pop()) : { rows: [] };
     return q(t, p); } }; };
