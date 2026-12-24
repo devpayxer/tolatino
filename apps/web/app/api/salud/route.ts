@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Pool } from "pg";
+import { atenderCortes } from "@/lib/db";
 import { TESELAS } from "@/lib/mapa-geo";
 import { ENTORNO_NOMBRE } from "@/lib/entorno";
 
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 let pool: Pool | null = null;
 function db(): Pool | null {
   if (!process.env.DATABASE_URL) return null;
-  pool ??= new Pool({ connectionString: process.env.DATABASE_URL, max: 2, connectionTimeoutMillis: 2000 });
+  pool ??= atenderCortes(new Pool({ connectionString: process.env.DATABASE_URL, max: 2, connectionTimeoutMillis: 2000 }));
   return pool;
 }
 

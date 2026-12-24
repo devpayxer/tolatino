@@ -6,6 +6,7 @@
 //   (3) la prueba con un nginx de verdad está y corre con las demás de infraestructura;
 //   (4) 24 dic · Postgres: cada sitio donde arranca la base lleva la misma lista (POSTGRES), sin la fila, la consulta ni sus parámetros, y nada la cambia;
 //   (5) 24 dic · lo que psql dice en un despliegue (va a su registro y a /estado/): en «terse», y migrar.sh, que pide el código, sin el detalle.
+//   (6) 24 dic · la app: cada pool atiende sus cortes (lib/db.ts › atenderCortes), y cada conexión suelta (LISTEN) el suyo antes de conectar, con el código del error y nada más.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesRegistroSinDatos.cjs. Prueba: pruebas/infra/registro-nginx.test.sh.
 const G = "registroSinDatos";
 export const NOMBRE = G;
@@ -108,4 +109,11 @@ export function registroSinDatos({ readFileSync, existsSync, archivos, falla }) 
        !fuera'`) || !mg.includes('|| rc=$?\n      sin_detalle < "$todo" > "$err" || true; : > "$todo"\n') || (mg.match(/"\$todo"/g) ?? []).length !== 5) falla(G, MG, 0, "migrar.sh pasa el error por sin_detalle antes de enseñarlo o de sacar su motivo");
   const tm = readFileSync(TM, "utf8");
   for (const x of ['ok "clave repetida: sin la fila" "$(sin)" "3:0:0"', "con un salto de línea en la fila", "una consulta armada dentro de un do", "una semilla que falla, igual", "y el refresco del final"]) if (!tm.includes(x)) falla(G, TM, 0, `la prueba de migrar.sh perdió «${x}»`);
+  // (6) Los pools de la app.
+  const DB = "apps/web/lib/db.ts";
+  for (const f of archivos.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x) && existsSync(x))) {
+    const s = readFileSync(f, "utf8");
+    for (const m of s.matchAll(/\bnew (?:pg\.)?(?:Pool|Client)\(/g)) if (m[0].includes("Client") ? !/\.on\("error", /.test(s.slice(m.index).split(/\.connect\(\)/)[0]) : !s.slice(0, m.index).endsWith("atenderCortes(")) falla(G, f, s.slice(0, m.index).split("\n").length, "una conexión a la base sin atenderCortes (lib/db.ts): un reinicio de la base suelta un error sin tratar, entero, en el registro");
+  }
+  if (!/p\.on\("connect", \(c\) => \{ c\.on\("error", \(\) => \{[^}]*\}\); \}\);\n  p\.on\("error", \(e\) => \{ console\.warn\(`base: se cortó una conexión \(\$\{\(e as \{ code\?: string \}\)\.code \?\? "sin código"\}\);[^$`]*`\); \}\);/.test(readFileSync(DB, "utf8"))) falla(G, DB, 0, "atenderCortes atiende el pool y cada conexión, y anota solo el código");
 }

@@ -4,9 +4,17 @@ import { Pool, type PoolClient } from "pg";
 
 /* Conexión única a Postgres para todo el servidor. */
 let pool: Pool | null = null;
+/* Seguridad · S-75 (infra) · Si la base se reinicia, cada conexión abierta suelta un «error» aparte; sin quien lo atienda es un error sin tratar del
+   proceso. El pool ya la descarta y abre otra en la siguiente consulta: aquí solo se atiende, con su código y nada más. También la que está en uso
+   (tx): a quien la usa le falla su consulta, como siempre. Lo llevan los tres pools de la app (este, lib/db-analisis.ts y /api/salud). */
+export function atenderCortes(p: Pool): Pool {
+  p.on("connect", (c) => { c.on("error", () => { /* lo dice el pool, o la consulta que falló */ }); });
+  p.on("error", (e) => { console.warn(`base: se cortó una conexión (${(e as { code?: string }).code ?? "sin código"}); la siguiente consulta abre otra`); });
+  return p;
+}
 export function db(): Pool {
   if (!process.env.DATABASE_URL) throw new Error("Falta DATABASE_URL");
-  if (!pool) { pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 10, connectionTimeoutMillis: 3000 }); anotarConsultas(pool); }
+  if (!pool) { pool = atenderCortes(new Pool({ connectionString: process.env.DATABASE_URL, max: 10, connectionTimeoutMillis: 3000 })); anotarConsultas(pool); }
   return pool;
 }
 

@@ -50,6 +50,11 @@ const casos = [
   ['packages/db/migrar.sh', 'sin_detalle < "$todo" > "$err"', 'cat "$todo" > "$err"', 'el error completo sin filtrar'],
   ['packages/db/migrar.sh', '/^(DETAIL|HINT|', '/^(HINT|', 'el filtro deja pasar la fila'],
   ['pruebas/infra/migrar.test.sh', 'ok "clave repetida: sin la fila"', 'echo "', 'la prueba de migrar.sh sin el caso'],
+  // Los pools de la app.
+  ['apps/web/app/api/salud/route.ts', 'atenderCortes(new Pool(', '(new Pool(', 'un pool sin atender sus cortes'],
+  ['apps/web/lib/panel-vivo.ts', '.on("error", ', '.on("end", ', 'una conexión suelta sin atender'],
+  ['apps/web/lib/db.ts', 'c.on("error"', 'c.once("end"', 'la conexión en uso sin atender'],
+  ['apps/web/lib/db.ts', '(e as { code?: string }).code ?? "sin código"', 'e.message', 'el corte con su mensaje entero'],
   // La lista de la app y la de nginx, la misma.
   [S, '|cuenta/+boletos|', '|cuenta/+boletos|zz|', 'nginx con una ruta que la app no tiene'],
   [K, 'bash pruebas/infra/registro-nginx.test.sh || mal=1', 'true', 'la prueba no corre'],

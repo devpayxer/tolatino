@@ -1,6 +1,6 @@
 import "server-only";
 import { Pool } from "pg";
-import { db } from "./db";
+import { atenderCortes, db } from "./db";
 
 /* 9g · La base de análisis (HERRAMIENTAS #33, PLAN §3.2: «réplica de lectura para análisis»). Todo lo que lee Analítica (lib/admin-analitica.ts, los
    reportes programados y el reporte diario) pasa por aquí (guardián analisisPorReplica): en producción, DATABASE_URL_ANALISIS apunta a la réplica de
@@ -12,7 +12,7 @@ export function dbAnalisis(): Pool {
   const url = process.env.DATABASE_URL_ANALISIS;
   if (!url) return db();
   if (!pool) {
-    pool = new Pool({ connectionString: url, max: 6, connectionTimeoutMillis: 3000, statement_timeout: 20_000 });
+    pool = atenderCortes(new Pool({ connectionString: url, max: 6, connectionTimeoutMillis: 3000, statement_timeout: 20_000 }));
     pool.on("connect", (c) => { void c.query("set default_transaction_read_only = on"); });
   }
   return pool;
