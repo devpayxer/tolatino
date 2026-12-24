@@ -118,7 +118,7 @@ const partes = async (mid) => (await q1(`select array_to_string(array(select unn
 
     // S-71 · Cambia el dueño: nadie más abre nada, la invitación muere y se avisa una vez
     await da('duena', jefa, ['ord', 'team']); await da('duena', meche, ['ord']);
-    const NC = P.accion('lib/negocio-cambios'), tx1 = await P.db.connect(); u.nueva = await P.persona('nueva');
+    const NC = P.accion('lib/negocio-cambios'), tx1 = await P.db.connect(); u.nueva = await P.persona('nueva'); await q1(`update users set phone_verified_at = coalesce(phone_verified_at, now()) where id = $1 returning id`, [u.nueva]);
     try { await tx1.query('begin'); const t = await NC.aplicarTransferencia(tx1, { id: N, a: u.nueva }); if (!t.ok) throw new Error(t.msg); await tx1.query('commit'); } catch (e) { await tx1.query('rollback'); throw e; } finally { tx1.release(); }
     const ant = await q1(`select partes_antes, panel_said_at from business_members where id = $1::uuid`, [jefa]);
     ok((await partes(jefa)) === '' && (await partes(meche)) === '' && [...ant.partes_antes].sort().join() === 'ord,team' && !ant.panel_said_at, 'con otro dueño nadie más abre el panel; queda lo que abría', ant);
