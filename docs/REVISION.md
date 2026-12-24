@@ -28,6 +28,8 @@ Plan: `docs/diseno/plan/hogar-2.md`, piezas 1 y 2. **Comparado:** Thumbtack (eli
 Plan: `docs/diseno/plan/hogar-2.md`, pieza 4. **Comparado:** Housecall Pro (opciones con precio que el cliente elige; por unidad cuando el servicio va por unidad) y Thumbtack (el cliente ve el total con lo que elige).
 **Qué mirar:** (1) panel de un plomero › Servicios › un servicio a precio cerrado: «Opciones», con «Igual», «Suma» y «Resta»; (2) uno por medida: el precio de la opción dice «por pie²» y abajo sale un total de ejemplo; (3) uno sugerido, sin precio: dice «Pon tu precio» y que todavía no sale, y ofrece sus opciones sugeridas sin precio; (4) la página del negocio: la hoja del servicio con cada opción y su precio, y el total.
 **Elegido mientras tanto (se puede cambiar):** en Hogar y Auto una opción va de −$2,000 a +$10,000 (en Belleza sigue de −$200 a +$500), porque cambiar un calentador por otro tipo pasa de $500; el precio de la lista dice «Desde» cuando las opciones lo cambian; la emergencia y el plan no llevan opciones; al darse de alta, las secciones salen de los sugeridos («Reparaciones», «Instalaciones»).
+## 24 dic · Los paquetes 5b y 6 se sirven desde las 19:54 UTC (`598ddd5fa`, 670 migraciones)
+
 ## 24 dic · Paquete 6, lo que hizo cada carril (en el sandbox; decidido por Claude y reversible salvo que se diga)
 - **Servicios · Seguridad · S-95.**
 - **Servicios · FG.** En producción, un motor que todavía no devuelve solo no crea cobros ni retenciones. Una consulta del banco ya no se guarda como disputa perdida. Con un reclamo abierto no se acepta ni se mueve nada de esa cita hasta que se resuelva. Un precio por encima del tope se rechaza con su mensaje, no se recorta.
