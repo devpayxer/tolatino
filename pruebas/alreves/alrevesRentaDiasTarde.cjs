@@ -1,7 +1,7 @@
 // Prueba al revés del guardián diasTardeConRespuesta (Seguridad · S-86): se inyecta el defecto, el guardián debe fallar con SU mensaje; se restaura.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'diasTardeConRespuesta', RE = 'apps/web/lib/rentas.ts';
+const R = ENT.RAIZ, G = 'diasTardeConRespuesta', RE = 'apps/web/lib/rentas.ts', VE = 'apps/web/app/(app)/renta/[num]/RentaEstado.tsx', CO = 'apps/web/lib/admin-colas.ts';
 let bien = 0, total = 0;
 const casos = [
   [RE, "late_status = case when $4::int > 0 then 'asked' else null end, gap_cents", "late_status = case when $4::int > 0 then 'accepted' else null end, gap_cents", 'no cobra nada'],
@@ -35,6 +35,16 @@ const casos = [
   [RE, 'HORAS_TARDE_TRAS = 6,', 'HORAS_TARDE_TRAS = 0,', 'las 6 de su recordatorio'],
   [RE, 'if (salio === true) await db().query(`update rentals set late_reminded_at', 'await db().query(`update rentals set late_reminded_at', 'el recordatorio cuenta solo si salió'],
   [RE, ' and not (${SILENCIO("ci.timezone")})', '', 'el recordatorio cuenta solo si salió'],
+  // REN-1, REN-2 y REN-5 (la revisión en pantalla).
+  [VE, '!r.dicho && r.banco?.que !== "dia"', '!r.dicho && !r.revisa && r.banco?.que !== "dia"', 'aunque el negocio lo haya negado'],
+  [RE, 'if (y.dicho) return "ya";', 'if (y.dicho) return "ya";\n    if (y.revisa) return "no";', 'aunque el negocio lo haya negado'],
+  [RE, 'review_at = coalesce(review_at, now()), not_back_at = now()', 'review_at = coalesce(review_at, now())', 'guarda su hora'],
+  [CO, 'as no_volvio_at', 'as otra_cosa', 'guarda su hora'],
+  [RE, 'if (y.dicho || y.revisa) return "dicho";', 'if (y.dicho) return "dicho";', 'mientras se revisa si volvió'],
+  [RE, 'r.said_at is null and r.review_at is null and r.due_on', 'r.said_at is null and r.due_on', 'mientras se revisa si volvió'],
+  [RE, 'if (!y.enCamino && addD(y.due, 1) < y.hoy) return "pasada";', '', 'sigue vencida'],
+  [RE, 'sinVerificar || desdeBarrido ? [cliente, negocio] : [negocio]', 'sinVerificar ? [cliente, negocio] : [cliente]', 'lo sabe el negocio'],
+  [RE, '{ ...hn, unaVez: `renta_sin_cuenta:${rid}` }', 'hn', 'lo sabe el negocio'],
 ];
 for (const [f, a, b, dice] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'); total++;

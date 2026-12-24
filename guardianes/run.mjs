@@ -11230,7 +11230,7 @@ const guardianes = {
       falla(G, PL, 0, "cobrarPeriodo: el «no» de una intención anterior que su flujo no llegó a aplicar (fallosDebidos) se aplica ANTES de anotar otra: si no, el plan cobra el mes otra vez en el acto, sin el fallo ni el aviso");
     // (3) Las rentas: falloRenta es el único que pone los días tarde «sin cobrar» y el renglón del «no», una vez.
     const fr = cuerpoFn(re, "falloRenta"), tr = cuerpoFn(re, "terminarCobroRenta");
-    const iRT = fr.indexOf("await tx(async (c) => {"), iRF = fr.indexOf("if (!(await CF.tomarFallo(c, id))) return;"), iRL = fr.indexOf("update rentals set late_cents = 0"), iRC = fr.indexOf("await CF.aplicarFallo(c, id, sinVerificar ? [cliente, negocio] : desdeBarrido ? [cliente] : []);");
+    const iRT = fr.indexOf("await tx(async (c) => {"), iRF = fr.indexOf("if (!(await CF.tomarFallo(c, id))) return;"), iRL = fr.indexOf("update rentals set late_cents = 0"), iRC = fr.indexOf("await CF.aplicarFallo(c, id, sinVerificar || desdeBarrido ? [cliente, negocio] : [negocio]);");
     if (!fr || iRF < iRT || iRL < iRF || iRC < iRL || (fr.match(/unaVez: llave/g) ?? []).length !== 3 || !fr.includes("llave = `renta_tarde_fallo:${id}`") || /\bavisar(?:Negocio)?\(/.test(fr) || !/\n  \}\);\n  await CF\.avisarFallo\(id\);\n\}$/.test(fr))
       falla(G, RE, 0, "falloRenta: los días tarde «sin cobrar», su renglón y sus avisos (anotados dentro con la llave de la intención y mandados después) y el renglón de «un día más», UNA vez por intención, con la intención tomada en la misma transacción");
     if ((re.match(/update rentals set late_cents = 0/g) ?? []).length !== 1 || (tr.match(/await falloRenta\(a\.id, desdeBarrido\);/g) ?? []).length !== 4 || /payment_failed/.test(tr))

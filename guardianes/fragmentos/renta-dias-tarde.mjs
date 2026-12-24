@@ -41,4 +41,14 @@ export function diasTardeConRespuesta({ falla, sinComent }) {
   // (7)
   if (["rentaVista", "rentaCliente", "rentaVolvi"].some((z) => !fn(z).includes("where o.number = $1 and r.user_id = $2`, [numero, userId])"))) no("la renta la ve, la contesta y la da por devuelta solo quien la rentó");
   if (!orden(fn("contestar"), "const y = await tomarRenta(c, x)", 'if (y.st !== "back" || !(st === "asked" || (st === "disputed" && calla))) return null;', "update rentals set")) no("se contesta solo lo que espera respuesta");
+  // (8) REN-1 · Las dos versiones, siempre: el cliente puede decir que la devolvió aunque el negocio lo niegue antes; la del negocio guarda su hora, y mientras no se decida no se cobra.
+  const V = sinComent("apps/web/app/(app)/renta/[num]/RentaEstado.tsx"), K = sinComent("apps/web/lib/admin-colas.ts");
+  if (!V.includes('{r.st === "out" && !r.dicho && r.banco?.que !== "dia" && <div className="grid"><Button block icon="check" disabled={ocupado} onClick={() => setVolvi(true)}>') || /if \([^\n]*revisa[^\n]*\) return/.test(w)) no("el cliente siempre puede decir que la devolvió, con su foto, aunque el negocio lo haya negado antes");
+  const nv = n.slice(n.indexOf('a.que === "no_volvio"'));
+  if (!orden(nv, "const y = await tomarRenta(c, x);", 'if (y.negado) return "ya";', "review_at = coalesce(review_at, now()), not_back_at = now()") || !/r\.said_at at time zone 'UTC'[^`]*as dicho_at/.test(K) || !/r\.not_back_at at time zone 'UTC'[^`]*as no_volvio_at/.test(K)) no("la versión del negocio guarda su hora y el equipo ve las dos con la suya");
+  const cl = fn("rentaCliente");
+  if (!orden(cl, 'if (y.dicho || y.revisa) return "dicho";', "CF.anotarCobro(") || !/r\.said_at is null and r\.review_at is null and r\.due_on < /.test(b)) no("mientras se revisa si volvió no se vende un día más ni se avisa que corre lo tarde");
+  // (9) REN-5 · «Un día más» solo si la pone al corriente. (10) REN-2 · Lo que no se pudo cobrar, el negocio lo sabe siempre, una vez.
+  if (!orden(cl, 'if (!y.enCamino && addD(y.due, 1) < y.hoy) return "pasada";', "CF.anotarCobro(")) no("«Un día más» no se vende si la renta sigue vencida después de pagarlo");
+  if (!fn("falloRenta").includes("sinVerificar || desdeBarrido ? [cliente, negocio] : [negocio]);") || !orden(l, 'if (q.e === "sin_cuenta") {', "avisarNegocio(x.biz,", "unaVez: `renta_sin_cuenta:${rid}`", "return;")) no("lo aceptado que no se pudo cobrar lo sabe el negocio, una vez");
 }

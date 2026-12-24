@@ -177,14 +177,14 @@ const paraRecoger = (des: number) => (des ? `recoger-${des + 1}` : "recoger");
 /* La renta y su operación, tomadas en ese orden y en su propia sentencia (el de cancelar, devolver y el cierre del cobro); lo que decide se lee después. */
 type Tomada = { id: string; st: Fila["st"]; pick: string; dias: number; des: number; rent: number; dep: number; tz: string; enCamino: boolean;
   // S-86 · Lo que se lee bajo el candado: el día de hoy y el de la entrega en la ciudad, lo que dijo el cliente, y cómo va cada asunto.
-  p: number; due: string; hoy: string; salio: string | null; dicho: string | null; revisa: boolean; lateSt: LateSt; lateCalla: boolean; dif: boolean; dmgSt: string | null; dmgCalla: boolean; fijo: boolean };
+  p: number; due: string; hoy: string; salio: string | null; dicho: string | null; revisa: boolean; negado: boolean; lateSt: LateSt; lateCalla: boolean; dif: boolean; dmgSt: string | null; dmgCalla: boolean; fijo: boolean };
 type LateSt = "asked" | "accepted" | "disputed" | "charged" | "waived" | "failed" | null;
 async function tomarRenta(c: PoolClient, x: { rid: string; op: string }): Promise<Tomada> {
   await c.query(`select 1 from rentals where id = $1::bigint for update`, [x.rid]);
   await c.query(`select 1 from operations where id = $1::bigint for no key update`, [x.op]);
   return (await c.query<Tomada>(
     `select o.id::text, r.status as st, r.pick_on::text as pick, r.days as dias, coalesce((o.details->>'deshechas')::int, 0) as des, r.rent_cents as rent, r.deposit_cents as dep, ci.timezone as tz,
-            r.price_cents as p, r.due_on::text as due, (now() at time zone ci.timezone)::date::text as hoy, (r.out_at at time zone ci.timezone)::date::text as salio, r.said_on::text as dicho, r.review_at is not null as revisa,
+            r.price_cents as p, r.due_on::text as due, (now() at time zone ci.timezone)::date::text as hoy, (r.out_at at time zone ci.timezone)::date::text as salio, r.said_on::text as dicho, r.review_at is not null as revisa, r.not_back_at is not null as negado,
             r.late_status as "lateSt", coalesce(r.late_answer_by = 'silence', false) as "lateCalla", (r.gap_cents > 0 and r.gap_decided_cents is null) as dif, r.damage_status as "dmgSt", r.damage_timeout_at is not null as "dmgCalla", r.settle_cents is not null as fijo,
             exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = r.id::text and q.status = 'pending') as "enCamino"
        from rentals r join operations o on o.id = r.operation_id join cities ci on ci.id = o.city_id where r.id = $1::bigint`, [x.rid])).rows[0]!;
@@ -220,7 +220,7 @@ const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as n
     (select jsonb_build_object('pi', pa.pi, 'min', greatest(1, ceil(extract(epoch from pa.expires_at - now()) / 60))::int, 'que', case when pa.base_idem not like '%-cobro' then 'deposito'
               else coalesce((select q.detail->>'que' from offsession_charges q where q.idem_key = left(pa.base_idem, -6) and q.detail->>'que' in ('dia', 'tarde')), 'renta') end) from payment_actions pa
       where r.status in ('held', 'out', 'back') and pa.operation_id = r.operation_id and pa.kind = 'renta' and pa.status = 'pendiente' and pa.expires_at > now() order by pa.created_at desc limit 1) as banco,
-    r.said_on::text as dicho, ms.url as "dichoFoto", r.said_miles as "dichoMi", r.said_denied_at is not null as negado, r.review_at is not null as revisa, r.received_on::text as recibida, r.lost_at is not null as perdida,
+    r.said_on::text as dicho, ms.url as "dichoFoto", r.said_miles as "dichoMi", r.not_back_at is not null as negado, r.review_at is not null as revisa, r.received_on::text as recibida, r.lost_at is not null as perdida,
     r.late_asked_cents as "lateAsk", r.late_status as "lateSt", r.late_asked_at as "lateAt", r.late_reminded_at as "lateRec", coalesce(r.late_answer_by = 'silence', false) as "lateCalla", r.gap_cents as dif, r.gap_decided_cents as "difD",
     r.damage_timeout_at is not null as "dmgCalla", r.damage_decided_cents as "dmgDec", r.settle_cents as fijo, r.hold_lost_at is not null as "sinDep"
   from rentals r join operations o on o.id = r.operation_id join items i on i.id = r.item_id join businesses b on b.id = r.business_id join cities ci on ci.id = r.city_id join users u on u.id = r.user_id
@@ -235,6 +235,8 @@ const hasta = (dicho: string | null, hoy: string) => (dicho && dicho < hoy ? dic
 /* Tope de lo que se cobra al cerrar: el depósito; sin depósito, lo que costó la renta. Lo que pase no se cobra en la app. */
 const topeDe = (x: { dep: number; rent: number }) => x.dep || x.rent;
 const HORAS_TARDE = 24, HORAS_TARDE_AVISO = 12, HORAS_TARDE_TRAS = 6, HORAS_TARDE_EQUIPO = 72, HORAS_DICHO = 48, HORAS_DICHO_AVISO = 24, HORAS_DANO = 72, HORAS_DANO_AVISO = 48;
+/* Por qué se cobra al cerrar: los días tarde o, si el equipo la cerró sin que volviera, que no volvió. */
+const porQue = (perdida: boolean): Bi => (perdida ? { es: "porque no volvió", en: "because it did not come back" } : { es: "por los días tarde", en: "for the late days" });
 const nDias = (n: number): Bi => ({ es: `${n} ${n === 1 ? "día" : "días"}`, en: `${n} ${n === 1 ? "day" : "days"}` });
 
 /* S-86 · Hasta cuándo se puede contestar la cuenta de los días tarde: 24 horas desde que salió y, además, 6 desde su recordatorio, que sale a las 12 horas y nunca en las horas de silencio
@@ -303,14 +305,14 @@ export async function rentaPanel(negocio: string, numero: string): Promise<Renta
 }
 /* Las rentas del negocio para Hoy: apartadas, las que tienen fuera y las devueltas con algo pendiente o de los últimos 2 días. Lo aprobado cuenta como pendiente mientras el cierre no está fijado;
    ya fijado, se ve 2 días más y sale de aquí aunque nunca llegue a «cobrado»: no le quita el lugar a las demás. */
-export type RentaFila = { numero: string; st: Fila["st"]; n: Bi; cliente: string; pick: string; due: string; tarde: number; dmgSt: string | null; cardFailed: boolean; banco: boolean; dicho: boolean; revisa: boolean; lateSt: LateSt; dif: boolean };
+export type RentaFila = { numero: string; st: Fila["st"]; n: Bi; cliente: string; pick: string; due: string; tarde: number; dmgSt: string | null; cardFailed: boolean; banco: boolean; dicho: boolean; revisa: boolean; lateSt: LateSt; dif: boolean; perdida: boolean };
 export async function rentasNegocio(negocio: string): Promise<RentaFila[]> {
   await barrerRentas({ negocio });
   const L = (await db().query<Fila>(`${SEL} where r.business_id = $1 and (r.status in ('held', 'out') or (r.status = 'back' and (${ABIERTA} or (r.settle_cents is null and ${APROBADO}) or greatest(r.back_at, case when r.late_status = 'accepted' then r.updated_at end) > now() - interval '2 days')))
     order by case when r.status = 'out' then 0 when r.status = 'held' then 1 when ${ABIERTA} then 2 else 3 end, r.due_on, r.pick_on limit 40`, [negocio])).rows;
   const out: RentaFila[] = [];
   for (const x of L) { const now = await ahoraDe(x.city); out.push({ numero: x.numero, st: x.st, n: x.n, cliente: x.cliente ?? "Cliente", pick: x.pick, due: x.due, tarde: x.st === "out" ? Math.max(0, diasEntre(x.due, hasta(x.dicho, now.h))) : 0, dmgSt: x.dmgSt, cardFailed: x.cardFailed, banco: !!x.banco,
-    dicho: !!x.dicho, revisa: x.revisa, lateSt: x.lateSt, dif: x.dif > 0 && x.difD == null }); }
+    dicho: !!x.dicho, revisa: x.revisa, lateSt: x.lateSt, dif: x.dif > 0 && x.difD == null, perdida: x.perdida }); }
   return out;
 }
 /* Mi cuenta: las rentas de la persona. */
@@ -883,6 +885,7 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
   }
 
   // Los días tarde (sin depósito): la renta ya volvió; el cierre anota lo cobrado.
+  const por = porQue(x.perdida);
   const cierreT = async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
     await pagoRenta(c, a, h.pi, h.marca, h.l4);
     await c.query(`update rentals set late_cents = $2, late_status = case when late_status is null then null else 'charged' end, updated_at = now() where id = $1::bigint`, [x.rid, a.monto]);
@@ -905,7 +908,7 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
     }
     const h = await CF.cerrarConfirmado(a, q, cierreT);
     if (h.ok && !h.ya) {
-      await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Confirmaste el cobro con tu banco: se cobraron ${money(a.monto)} por los días tarde.`, en: `You confirmed the charge with your bank: ${money(a.monto)} was charged for the late days.` } }, hrefC);
+      await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Confirmaste el cobro con tu banco: se cobraron ${money(a.monto)} ${por.es}.`, en: `You confirmed the charge with your bank: ${money(a.monto)} was charged ${por.en}.` } }, hrefC);
       await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `confirmó con su banco el cobro de los días tarde · se cobraron ${money(a.monto)}`, en: `confirmed the late-days charge with their bank · ${money(a.monto)} was charged` }, articulo: x.n }, hrefN);
     }
     return { ok: true };
@@ -914,8 +917,8 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
   if (!r.ok && !r.enCamino && r.verificar) return esperaTarde(x, a, r.verificar, desdeBarrido);
   if (r.ok) {
     if (!r.ya && desdeBarrido) {
-      await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Se cobraron ${money(a.monto)} por los días tarde.`, en: `${money(a.monto)} was charged for the late days.` } }, hrefC);
-      await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `se cobraron ${money(a.monto)} por los días tarde`, en: `${money(a.monto)} was charged for the late days` }, articulo: x.n }, hrefN);
+      await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Se cobraron ${money(a.monto)} ${por.es}.`, en: `${money(a.monto)} was charged ${por.en}.` } }, hrefC);
+      await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `se cobraron ${money(a.monto)} ${por.es}`, en: `${money(a.monto)} was charged ${por.en}` }, articulo: x.n }, hrefN);
     }
     return { ok: true };
   }
@@ -986,12 +989,13 @@ export async function falloRenta(id: string, desdeBarrido: Origen = false): Prom
     await c.query(`update rentals set late_cents = 0, late_status = case when late_status is null then null else 'failed' end, updated_at = now() where id = $1::bigint`, [x.rid]);
     await ev(c, x.op, "payment_failed", "system", null, sinVerificar ? { es: `Días tarde sin cobrar (${money(a.monto)}): el cliente no confirmó el cobro con su banco; se arregla en el local`, en: `Late days not charged (${money(a.monto)}): the customer did not confirm the charge with their bank; settled in person` }
       : { es: `Días tarde sin cobrar (${money(a.monto)}): se arregla en el local`, en: `Late days not charged (${money(a.monto)}): settled in person` });
-    const llave = `renta_tarde_fallo:${id}`, hrefC = `/renta/${x.numero}`, hn = hrefNeg(x), ref: [string, string] = ["renta", x.numero];
+    const por = porQue(x.perdida), llave = `renta_tarde_fallo:${id}`, hrefC = `/renta/${x.numero}`, hn = hrefNeg(x), ref: [string, string] = ["renta", x.numero];
     const cliente: import("./cobro-fuera").AvisoDebido = sinVerificar
-      ? { a: "u", quien: x.uid, tpl: "renta_devuelta", v: { articulo: x.n, que: { es: `Tu banco no confirmó el cobro de ${money(a.monto)} por los días tarde: no se cobró nada y se arregla en el local.`, en: `Your bank did not confirm the ${money(a.monto)} charge for the late days: nothing was charged and it is settled in person.` } }, href: hrefC, ref, unaVez: llave }
-      : { a: "u", quien: x.uid, tpl: "renta_devuelta", v: { articulo: x.n, que: { es: `No se pudo cobrar ${money(a.monto)} por los días tarde: se arregla en el local.`, en: `${money(a.monto)} for the late days could not be charged: it is settled in person.` } }, href: hrefC, ref, unaVez: llave };
-    const negocio: import("./cobro-fuera").AvisoDebido = { a: "b", quien: x.biz, tpl: "biz_renta", v: { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `no confirmó con su banco el cobro de los días tarde (${money(a.monto)}) · no se cobró nada: se arregla en el local`, en: `did not confirm the late-days charge (${money(a.monto)}) with their bank · nothing was charged: settle it in person` }, articulo: x.n }, href: hn.href, ref: hn.ref, unaVez: llave };
-    await CF.aplicarFallo(c, id, sinVerificar ? [cliente, negocio] : desdeBarrido ? [cliente] : []);
+      ? { a: "u", quien: x.uid, tpl: "renta_devuelta", v: { articulo: x.n, que: { es: `Tu banco no confirmó el cobro de ${money(a.monto)} ${por.es}: no se cobró nada y se arregla en el local.`, en: `Your bank did not confirm the ${money(a.monto)} charge ${por.en}: nothing was charged and it is settled in person.` } }, href: hrefC, ref, unaVez: llave }
+      : { a: "u", quien: x.uid, tpl: "renta_devuelta", v: { articulo: x.n, que: { es: `No se pudo cobrar ${money(a.monto)} ${por.es}: se arregla en el local.`, en: `${money(a.monto)} could not be charged ${por.en}: it is settled in person.` } }, href: hrefC, ref, unaVez: llave };
+    const negocio: import("./cobro-fuera").AvisoDebido = { a: "b", quien: x.biz, tpl: "biz_renta", v: { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: sinVerificar ? { es: `no confirmó con su banco el cobro de los días tarde (${money(a.monto)}) · no se cobró nada: se arregla en el local`, en: `did not confirm the late-days charge (${money(a.monto)}) with their bank · nothing was charged: settle it in person` }
+        : { es: `su tarjeta no dejó cobrar ${money(a.monto)} ${por.es} · no se cobró nada: se arregla en el local`, en: `their card did not allow charging ${money(a.monto)} ${por.en} · nothing was charged: settle it in person` }, articulo: x.n }, href: hn.href, ref: hn.ref, unaVez: llave };
+    await CF.aplicarFallo(c, id, sinVerificar || desdeBarrido ? [cliente, negocio] : [negocio]); // S-86 · el negocio lo sabe siempre: marcar «La devolvió» ya no cobra, nadie lo leyó en su pantalla
   });
   await CF.avisarFallo(id);
 }
@@ -1000,7 +1004,7 @@ export async function falloRenta(id: string, desdeBarrido: Origen = false): Prom
    Nada se cobra al marcar «La devolvió»: lo que se cobra (los días tarde aprobados, lo que el equipo decidió de la diferencia entre los dos días y el daño aprobado) se fija UNA vez, con la
    renta tomada y sin nada abierto, en settle_cents, ANTES de llamar a la pasarela; el depósito se captura una sola vez por ese monto y el resto se suelta. Sin depósito, en la misma
    transacción se anota la intención con su tarjeta. Con otro cobro de la renta en camino no se fija: lo vuelve a intentar el barrido. */
-type Cierre = { op: string; numero: string; uid: string; biz: string; bname: string; city: string; n: Bi; hubo: boolean; tarde: number; dano: number;
+type Cierre = { op: string; numero: string; uid: string; biz: string; bname: string; city: string; n: Bi; hubo: boolean; tarde: number; dano: number; perdida: boolean;
   que: { e: "deposito"; pago: string; pi: string; held: number; monto: number } | { e: "tarjeta"; a: Intencion } | { e: "sin_cuenta" } | { e: "perdido" } };
 async function fijarCierre(rid: string): Promise<Cierre | null> {
   const x = (await db().query<{ rid: string; op: string; numero: string; uid: string; biz: string; bname: string; city: string; n: Bi; pm: string }>(
@@ -1011,13 +1015,13 @@ async function fijarCierre(rid: string): Promise<Cierre | null> {
   return tx(async (c): Promise<Cierre | null> => {
     if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" });
     const y = await tomarRenta(c, x);
-    const r = (await c.query<{ abierta: boolean; pide: number; tarde: number; dif: number; dano: number; perdido: boolean; fijo: number | null; hubo: boolean; pm: string; lateD: number }>(
+    const r = (await c.query<{ abierta: boolean; pide: number; tarde: number; dif: number; dano: number; perdido: boolean; fijo: number | null; hubo: boolean; pm: string; lateD: number; perdida: boolean }>(
       `select ${ABIERTA} as abierta, r.late_asked_cents as pide, case when r.late_status in ('waived', 'failed') then 0 else r.late_cents end as tarde, coalesce(r.gap_decided_cents, 0) as dif,
               case when r.damage_status in ('accepted', 'charged') then coalesce(r.damage_decided_cents, r.damage_cents) else 0 end as dano, r.hold_lost_at is not null as perdido, r.settle_cents as fijo,
-              (r.late_status is not null or r.gap_cents > 0 or r.damage_status is not null) as hubo, r.payment_method as pm, r.late_days as "lateD" from rentals r where r.id = $1::bigint`, [rid])).rows[0]!;
+              (r.late_status is not null or r.gap_cents > 0 or r.damage_status is not null) as hubo, r.payment_method as pm, r.late_days as "lateD", r.lost_at is not null as perdida from rentals r where r.id = $1::bigint`, [rid])).rows[0]!;
     if (y.st !== "back" || r.abierta) return null;
     await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'security' order by id for update`, [x.op]);
-    const tarde = r.fijo == null ? r.tarde + r.dif : r.tarde, base = { op: x.op, numero: x.numero, uid: x.uid, biz: x.biz, bname: x.bname, city: x.city, n: x.n, hubo: r.hubo, dano: r.dano };
+    const tarde = r.fijo == null ? r.tarde + r.dif : r.tarde, base = { op: x.op, numero: x.numero, uid: x.uid, biz: x.biz, bname: x.bname, city: x.city, n: x.n, hubo: r.hubo, dano: r.dano, perdida: r.perdida };
     const P = (await c.query<{ id: string; pi: string; held: number }>(`select id::text, stripe_payment_intent as pi, coalesce(held_cents, amount_cents) as held from payments where operation_id = $1::bigint and kind = 'security' and status = 'held'
                   and not exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed')) order by seq desc limit 1`, [x.op])).rows[0];
     // La diferencia que aprobó el equipo entra en lo aprobado de los días tarde, una vez: aquí, en la misma escritura que fija el cierre.
@@ -1065,7 +1069,12 @@ async function liquidarDeposito(rid: string): Promise<void> {
   const av = await import("./avisos"), hc = { href: `/renta/${x.numero}`, ref: ["renta", x.numero] as [string, string] }, hn = { href: `/panel/${x.biz}/hoy?det=renta:${x.numero}`, ref: ["renta", x.numero] as [string, string] };
   const q = x.que;
   if (q.e === "tarjeta") { await terminarCobroRenta(q.a, true); return; } // el cliente sabe lo que pasó con el cobro (y el negocio, si su banco pide confirmarlo)
-  if (q.e === "sin_cuenta") { await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `No se pudo cobrar ${money(x.tarde)} por los días tarde: se arregla en el local.`, en: `${money(x.tarde)} for the late days could not be charged: it is settled in person.` } }, hc); return; }
+  if (q.e === "sin_cuenta") {
+    const por = porQue(x.perdida);
+    await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `No se pudo cobrar ${money(x.tarde)} ${por.es}: se arregla en el local.`, en: `${money(x.tarde)} could not be charged ${por.en}: it is settled in person.` } }, hc);
+    await av.avisarNegocio(x.biz, "biz_renta", { cliente: "To'Latino", que: { es: `no se pudieron cobrar ${money(x.tarde)} ${por.es}: tu cuenta de cobro no está lista · se arregla en el local`, en: `${money(x.tarde)} could not be charged ${por.en}: your payout account is not ready · settle it in person` }, articulo: x.n }, { ...hn, unaVez: `renta_sin_cuenta:${rid}` });
+    return;
+  }
   const perdido = async () => {
     const monto = money(x.tarde + x.dano);
     await av.avisar(x.uid, "renta_revisa", { articulo: x.n, que: { es: `La retención del depósito ya no está en tu tarjeta: no se descontaron ${monto}. Lo revisa To'Latino.`, en: `The deposit hold is no longer on your card: ${monto} was not deducted. To'Latino is reviewing it.` } }, { ...hc, unaVez: `renta_perdido:${rid}` });
@@ -1108,9 +1117,9 @@ async function liquidarDeposito(rid: string): Promise<void> {
     // 25 nov (revisión de 621f214) · Otro monto que el pedido (Stripe ya lo había capturado): el equipo de dinero lo sabe (dinero-alertas › alertarOtroMonto).
     if (tocada) await (await import("./dinero-alertas")).alertarOtroMontoPago(P.pago, objetivo, r.cobrado);
     if (tocada) {
-      const de: Bi = x.tarde > 0 && x.dano > 0 ? { es: "los días tarde y el daño", en: "the late days and the damage" } : x.dano > 0 ? { es: "el daño", en: "the damage" } : { es: "los días tarde", en: "the late days" }, resto = P.held - real;
-      await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Se descontaron ${money(real)} del depósito por ${de.es}.${resto > 0 ? ` Se liberó el resto (${money(resto)}).` : ""}`, en: `${money(real)} was deducted from the deposit for ${de.en}.${resto > 0 ? ` The rest (${money(resto)}) was released.` : ""}` } }, { ...hc, unaVez: `renta_cierre:${rid}` });
-      await av.avisarNegocio(x.biz, "biz_renta", { cliente: "To'Latino", que: { es: `se descontaron ${money(real)} del depósito por ${de.es}`, en: `${money(real)} was deducted from the deposit for ${de.en}` }, articulo: x.n }, { ...hn, unaVez: `renta_cierre_neg:${rid}` });
+      const de: Bi = x.tarde > 0 && x.dano > 0 ? { es: "los días tarde y el daño", en: "the late days and the damage" } : x.dano > 0 ? { es: "el daño", en: "the damage" } : { es: "los días tarde", en: "the late days" }, por: Bi = x.perdida ? porQue(true) : { es: `por ${de.es}`, en: `for ${de.en}` }, resto = P.held - real;
+      await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Se descontaron ${money(real)} del depósito ${por.es}.${resto > 0 ? ` Se liberó el resto (${money(resto)}).` : ""}`, en: `${money(real)} was deducted from the deposit ${por.en}.${resto > 0 ? ` The rest (${money(resto)}) was released.` : ""}` } }, { ...hc, unaVez: `renta_cierre:${rid}` });
+      await av.avisarNegocio(x.biz, "biz_renta", { cliente: "To'Latino", que: { es: `se descontaron ${money(real)} del depósito ${por.es}`, en: `${money(real)} was deducted from the deposit ${por.en}` }, articulo: x.n }, { ...hn, unaVez: `renta_cierre_neg:${rid}` });
     }
   } else {
     // 25 nov (LAUNCH g) · Se mira lo que contestó: sin soltar (o ya cobrado en Stripe) no se marca liberado; se reintenta en el próximo barrido. Guardián liberarMira.
@@ -1214,16 +1223,18 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     // Stripe sin contestar) termina ESA intención con su llave, no otra.
     // La clave del toque va con la intención (la base no deja dos con la misma: offsession_charges_toque). Dos a la vez con la misma: la segunda lee la primera.
     // S-70 · La renta tomada y leída otra vez en la transacción que lo anota: quien deshace la entrega (o la recibe de vuelta) en ese instante toma la misma fila, y uno ve al otro.
-    const p = await tx(async (c): Promise<Intencion | "no" | "cambio" | "dicho"> => {
+    const p = await tx(async (c): Promise<Intencion | "no" | "cambio" | "dicho" | "pasada"> => {
       const y = await tomarRenta(c, x);
       if (y.st !== "out") return "no";
       if (y.dicho || y.revisa) return "dicho"; // S-86
       if (y.dias !== x.dias) return "cambio";
+      if (!y.enCamino && addD(y.due, 1) < y.hoy) return "pasada"; // S-86 · un día no la pone al corriente: no se vende (uno que ya iba en camino se termina)
       return CF.anotarCobro({ kind: "renta", ref: x.rid, para: `dia-${x.dias}`, op: x.op, negocio: x.biz, ciudad: x.city, payer: x.uid, monto: x.p, fee, destino, pm: x.pm,
       idem: (k) => `renta-${x.rid}-dia${x.dias}-i${k}`, detalle: { meta: { rental: numero, business_id: x.biz }, que: "dia", dias: x.dias, actor: userId, toque: clave } }, c);
     }).catch(async (e) => { const b = (e as { code?: string })?.code === "23505" ? await toque() : null; if (!b) throw e; return (await CF.intencion(b.id))!; });
     if (p === "no") return no("Solo mientras la tienes.", "Only while you have it.");
     if (p === "dicho") return no(YA_DICHO.es, YA_DICHO.en);
+    if (p === "pasada") return no("Ya se pasó más de un día: agregar uno no la pone al corriente, así que no se cobró nada. Devuélvela o llama al negocio.", "It is more than one day late: adding one would not catch it up, so nothing was charged. Return it or call the business.");
     // Otro toque agregó ESE día mientras este esperaba: lo mismo que aquel, nunca otro día.
     const hecho = p === "cambio" ? (await db().query<{ id: string }>(`select id::text from offsession_charges where kind = 'renta' and ref_id = $1 and purpose = $2 and status = 'done' limit 1`, [x.rid, `dia-${x.dias}`])).rows[0] : null;
     if (p === "cambio" && !hecho) return no("El día de devolverla acaba de cambiar. Míralo y vuelve a tocar.", "The return day just changed. Check it and tap again.");
@@ -1258,7 +1269,8 @@ async function terminarOtro(rid: string): Promise<{ ok: false; msg: Bi } | null>
   if (!(await cobroEnCamino(rid))) return null;
   return !r.ok && r.verificar ? no("Hay un día más esperando que se confirme con el banco. Cuando se confirme o venza (unos minutos), vuelve a tocar.", "One more day is waiting for the bank confirmation. Once it is confirmed or expires (a few minutes), tap again.") : caminoOtro(rid);
 }
-/* Quien la rentó dice que ya la devolvió: con foto, una vez, con la hora del servidor y el día de la ciudad. No se retira. Desde ese día no suman días tarde. */
+/* Quien la rentó dice que ya la devolvió: con foto, una vez, con la hora del servidor y el día de la ciudad. No se retira. Desde ese día no suman días tarde.
+   También si el negocio dijo antes que no se la han devuelto (o ya lo revisa el equipo): su versión y su foto quedan con su hora, junto a la del negocio. */
 export async function rentaVolvi(userId: string, numero: string, d: { foto: string; millas?: number | null }): Promise<Res> {
   if (!NUM.test(String(numero))) return no("Esa renta no existe.", "That rental does not exist.");
   const x = (await db().query<Fila>(`${SEL} where o.number = $1 and r.user_id = $2`, [numero, userId])).rows[0];
@@ -1271,7 +1283,7 @@ export async function rentaVolvi(userId: string, numero: string, d: { foto: stri
   if (x.vehiculo && d.millas != null && (millas == null || (x.odoOut != null && millas < x.odoOut))) return no(`Revisa las millas del tablero${x.odoOut != null ? ` (salió con ${x.odoOut.toLocaleString("en-US")})` : ""}.`, `Check the dashboard miles${x.odoOut != null ? ` (it left with ${x.odoOut.toLocaleString("en-US")})` : ""}.`);
   const otro = await terminarOtro(x.rid);
   if (otro) return otro;
-  const r = await tx(async (c): Promise<"foto" | "no" | "ya" | "camino" | { dia: string }> => {
+  const r = await tx(async (c): Promise<"foto" | "no" | "ya" | "camino" | { dia: string; revisa: boolean }> => {
     if (!(await tomarFotoNueva(c, d.foto, userId))) return "foto";
     const y = await tomarRenta(c, x);
     if (y.st !== "out") return "no";
@@ -1279,14 +1291,14 @@ export async function rentaVolvi(userId: string, numero: string, d: { foto: stri
     if (y.enCamino) return "camino";
     await c.query(`update rentals set said_at = now(), said_on = $2::date, said_photo = $3::uuid, said_miles = $4::int, updated_at = now() where id = $1::bigint and status = 'out' and said_at is null`, [x.rid, y.hoy, d.foto, millas]);
     await ev(c, x.op, "said_returned", "user", userId, { es: `Dijo que la devolvió, con foto${millas != null ? ` · ${millas.toLocaleString("en-US")} mi` : ""}`, en: `Said they returned it, with a photo${millas != null ? ` · ${millas.toLocaleString("en-US")} mi` : ""}` });
-    return { dia: y.hoy };
+    return { dia: y.hoy, revisa: y.revisa };
   });
   if (r === "foto") return no("Vuelve a subir la foto.", "Upload the photo again.");
   if (r === "no") return NO_LA_TIENES;
   if (r === "ya") return YA;
   if (r === "camino") return caminoOtro(x.rid);
   const f = diaCorto(r.dia);
-  await (await import("./avisos")).avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `dice que ya la devolvió el ${f.es} · confirma qué día la recibiste`, en: `says they returned it on ${f.en} · confirm which day you received it` }, articulo: x.n }, hrefNeg(x));
+  await (await import("./avisos")).avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: r.revisa ? { es: `dice que ya la devolvió el ${f.es}, con foto · lo revisa To'Latino`, en: `says they returned it on ${f.en}, with a photo · To'Latino is reviewing it` } : { es: `dice que ya la devolvió el ${f.es} · confirma qué día la recibiste`, en: `says they returned it on ${f.en} · confirm which day you received it` }, articulo: x.n }, hrefNeg(x));
   return { ok: true };
 }
 /* La cuenta de los días tarde y el daño: «Está bien» o «No estoy de acuerdo». Con la renta tomada: el vencimiento, el equipo y otro toque toman la misma fila. Lo que pasó al equipo porque
@@ -1442,10 +1454,10 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
     const r = await tx(async (c): Promise<"ok" | "no" | "ya" | "temprano" | "camino"> => {
       const y = await tomarRenta(c, x);
       if (y.st !== "out") return "no";
-      if (y.revisa) return "ya";
+      if (y.negado) return "ya";
       if (y.enCamino) return "camino";
       if (!y.dicho && y.hoy <= y.due) return "temprano";
-      await c.query(`update rentals set review_at = now(), said_denied_at = case when said_at is null then null else now() end, updated_at = now() where id = $1::bigint and status = 'out'`, [x.rid]);
+      await c.query(`update rentals set review_at = coalesce(review_at, now()), not_back_at = now(), said_denied_at = case when said_at is null then null else now() end, updated_at = now() where id = $1::bigint and status = 'out'`, [x.rid]);
       await caso(c, x.rid);
       await ev(c, x.op, "not_returned", "business", actorId, { es: "Dice que no se la han devuelto: lo revisa To'Latino", en: "Says it was not returned: To'Latino is reviewing it" });
       await alGuardar?.(c);
@@ -1748,7 +1760,7 @@ export async function barrerRentas(f: { negocio?: string; userId?: string; numer
   const T = (await db().query<{ rid: string; uid: string; numero: string; n: Bi; p: number; due: string; biz: string; cliente: string | null; hoy: string }>(
     `select r.id::text as rid, r.user_id::text as uid, o.number as numero, r.item_name as n, r.price_cents as p, r.due_on::text as due, r.business_id as biz, nullif(u.first_name, '') as cliente, (now() at time zone ci.timezone)::date::text as hoy
        from rentals r join operations o on o.id = r.operation_id join users u on u.id = r.user_id join cities ci on ci.id = r.city_id
-      where ${W} and r.status = 'out' and r.said_at is null and r.due_on < (now() at time zone ci.timezone)::date and r.late_noticed_on is null order by r.due_on, r.id limit 50`, A)).rows;
+      where ${W} and r.status = 'out' and r.said_at is null and r.review_at is null and r.due_on < (now() at time zone ci.timezone)::date and r.late_noticed_on is null order by r.due_on, r.id limit 50`, A)).rows;
   await B.cada(T, (x) => x.numero, async (x) => {
     const u = await db().query(`update rentals set late_noticed_on = $2::date, updated_at = now() where id = $1::bigint and late_noticed_on is null`, [x.rid, x.hoy]);
     if (!u.rowCount) return;
