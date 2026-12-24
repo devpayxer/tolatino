@@ -61,8 +61,10 @@ const HOY = `hoy_en_ciudad('hzl')`;
 
     console.log('3 · A los 20 minutos el cupo queda libre, sin marca');
     mete(ana, -1, 600); ok(aparta(ana, 1, 600) === 'ok', 'un turno pasado sin marcar no bloquea'); sql(`delete from aid_turns where business_id = '${N}'`);
-    ok(sql(`begin; insert into aid_turns (business_id, city_id, on_date, at_min, nick, people, purge_at) select '${N}', 'hzl', x::date, extract(hour from x) * 60 + extract(minute from x), 'Tarde', 1, x::date + 7 from (select now() at time zone 'America/New_York' - interval '21 minutes' as x) z;
-      select aid_tomados('${N}', 'hzl', on_date, at_min) from aid_turns where business_id = '${N}'; rollback;`) === '0', 'a los 21 minutos cuenta como libre sin que corra el barrido');
+    const tarde = (creado, est = 'vivo') => sql(`begin; insert into aid_turns (business_id, city_id, on_date, at_min, nick, people, status, created_at, purge_at) select '${N}', 'hzl', x::date, extract(hour from x) * 60 + extract(minute from x), 'Tarde', 1, '${est}', now() - interval '${creado}', x::date + 7 from (select now() at time zone 'America/New_York' - interval '21 minutes' as x) z;
+      select aid_tomados('${N}', 'hzl', on_date, at_min) from aid_turns where business_id = '${N}'; rollback;`);
+    ok(tarde('2 hours') === '0', 'a los 21 minutos cuenta como libre sin que corra el barrido');
+    ok(tarde('5 minutes') === '1' && tarde('5 minutes', 'vencido') === '1', 'a quien apuntaron en la puerta con la hora empezada sí ocupa su lugar, también después del barrido');
 
     sql(`delete from aid_turns where business_id = '${N}'`); const pasado = mete(ana, -1, 600);
     ok(como(`usuario:${ana}`, `select aid_turno_cancelar('${ana}', '${pasado}')`) === 'f' && turno(ana, 'status') === 'vivo', 'un turno que ya pasó no se cancela');
@@ -219,7 +221,8 @@ const HOY = `hoy_en_ciudad('hzl')`;
   } finally {
     await P.cerrarSesiones().catch(() => undefined); await P.db.end().catch(() => undefined); await b.close();
     sql(`update feature_flags set enabled = ${estaba === 't'} where key = '${F}'; delete from aid_turns where business_id = '${N}'; delete from aid_turn_again where business_id = '${N}'; update aid_slots set active = false where business_id = '${N}';
-      update staff_members set status = 'removed' where user_id = '${staff}'; update businesses set status = 'closed' where id = '${N}'`);
+      update staff_members set status = 'removed' where user_id = '${staff}'; update businesses set status = 'closed' where id = '${N}';
+      delete from fe_settings f using businesses b where b.id = f.business_id and b.status = 'closed' and b.id like 'pn9b-%' and b.name like '% Ig-6'`); // fe4ia cuenta los lugares: los de esta prueba no quedan
   }
   console.log('OK fe-turnos');
 })().catch((e) => { console.error(e); process.exit(1); });

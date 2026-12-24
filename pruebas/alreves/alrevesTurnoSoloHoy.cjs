@@ -9,6 +9,7 @@ const casos = [
   [M2, "m.status = 'active' and m.panel_off_at is null and b.status", 'b.status', 'quien ya no es del equipo abre la lista'],
   [M2, 'insert into aid_turn_opens (business_id, city_id, user_id, what) values', 'perform 1; -- insert into aid_turn_opens values', 'abrir la lista no se anota'],
   [M2, 'apodo text, cuantos integer, estado text)', 'apodo text, cuantos integer, estado text, persona uuid)', 'la lista dice la persona'],
+  [M2, "t.status in ('vivo', 'vencido') and t.created_at", "t.status = 'nadie' and t.created_at", 'apuntar en la puerta con la hora empezada no ocupa lugar'],
   [M2, 'h.hasta)))', 'h.hora + 720)))', 'se apunta en un cupo que ya terminó'],
   [M2, "and now() < aid_inicio(city_id, on_date, at_min) + interval '20 minutes';", ';', 'cancelar un turno pasado lo saca del conteo'],
   [M1, 'add column if not exists aid_list boolean not null default false', 'add column if not exists aid_list boolean not null default true', 'el permiso nace prendido'],

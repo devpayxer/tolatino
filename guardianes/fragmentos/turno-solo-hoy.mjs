@@ -27,6 +27,7 @@ export function turnoSoloHoy({ readFileSync, existsSync, falla }) {
     if (fn !== "aid_turnos_hoy") pide(t, F, "hoy date := hoy_en_ciudad(ciudad)", `${fn}: «hoy» es el de la ciudad`);
   }
   pide(ultima(readFileSync, "aid_cupos"), F, "p_en_curso and now() < aid_inicio(b.city_id, p_fecha, h.hasta)", "en la puerta se apunta hasta que termina ese cupo, no hasta el siguiente");
+  pide(ultima(readFileSync, "aid_tomados"), F, "or (t.status in ('vivo', 'vencido') and t.created_at >= aid_inicio(p_ciudad, p_fecha, p_hora))", "a quien apuntan en la puerta con la hora empezada ocupa su lugar: si no, se pasa del cupo");
   pide(ultima(readFileSync, "aid_turno_cancelar"), F, "now() < aid_inicio(city_id, on_date, at_min) + interval '20 minutes'", "un turno que ya pasó no se cancela: cuenta en su día");
   const h = ultima(readFileSync, "aid_turnos_hoy"), i = h.indexOf("insert into aid_turn_opens"), j = h.indexOf("return query");
   if (i < 0 || j < i) falla(G, F, 0, "abrir la lista queda anotado antes de contestar, en la misma sentencia de quien la pide");

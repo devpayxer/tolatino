@@ -55,10 +55,12 @@ create or replace function aid_horas(p_negocio text, p_fecha date) returns table
      and not exists (select 1 from fe_settings f where f.business_id = p_negocio and f.out_today_on = p_fecha)
    group by g
 $$;
--- Cuántos ocupan una hora: quien llegó y quien tiene su turno vivo, hasta 20 minutos después de empezar (regla 3: por la hora, sin esperar al barrido).
+-- Cuántos ocupan una hora: quien llegó, quien tiene su turno vivo, hasta 20 minutos después de empezar (regla 3: por la hora, sin esperar al barrido), y a quien apuntaron en la puerta con
+-- la hora ya empezada: está ahí, y ocupa hasta que termina.
 create or replace function aid_tomados(p_negocio text, p_ciudad text, p_fecha date, p_hora integer) returns integer language sql stable security definer set search_path = public, pg_temp as $$
   select count(*)::integer from aid_turns t where t.business_id = p_negocio and t.on_date = p_fecha and t.at_min = p_hora
-     and (t.status = 'llego' or (t.status = 'vivo' and now() < aid_inicio(p_ciudad, p_fecha, p_hora) + interval '20 minutes'))
+     and (t.status = 'llego' or (t.status = 'vivo' and now() < aid_inicio(p_ciudad, p_fecha, p_hora) + interval '20 minutes')
+       or (t.status in ('vivo', 'vencido') and t.created_at >= aid_inicio(p_ciudad, p_fecha, p_hora)))
 $$;
 -- «Quedan N»: solo el número. De hoy a 7 días; las horas que no han empezado o, para quien apunta en la puerta, también la que está en curso.
 create or replace function aid_cupos(p_negocio text, p_fecha date, p_en_curso boolean default false) returns table (hora integer, quedan integer) language sql stable security definer set search_path = public, pg_temp as $$
