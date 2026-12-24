@@ -44,7 +44,7 @@ export async function autosPublica(negocio: string): Promise<AutosPublica | null
             ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
             coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan,
             s.kind_override as ov, s.fin, s.itin, s.no_credit as nc, s.trade, s.home_test as casa, s.reports_credit as rep, s.warranty_default as gar, s.lot_total as lot, forma_abierta('auto_financiamiento', b.id) as financia,
-            (select t.parts_bp from tax_rules t where t.city_id = b.city_id and t.category_id = 'NEG-DEALER' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1) as tax
+            (select t.parts_bp from tax_rules t where t.city_id = b.city_id and t.category_id = 'NEG-DEALER' and ciudad_da_tasa(b.id) and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1) as tax
        from businesses b left join dealer_settings s on s.business_id = b.id where b.id = $1 and b.status = 'active' and b.category_id = 'NEG-DEALER'`, [negocio])).rows[0];
   if (!b) return null;
   const [C, S, I, L] = await Promise.all([

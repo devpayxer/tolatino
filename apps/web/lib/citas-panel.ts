@@ -133,7 +133,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
   const oficio = d.rubro === "auto" || d.rubro === "hogar";
   const est = oficio ? await txAcceso({ negocio }, (c) => estadoEstimado(c, r.id)) : null;
   const x4d = oficio ? (await db().query<{ tax: number }>(
-    `select coalesce((select parts_bp from tax_rules t join businesses b on b.id = o.business_id where t.city_id = o.city_id and t.category_id = b.category_id and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1), 0) as tax
+    `select coalesce((select parts_bp from tax_rules t join businesses b on b.id = o.business_id where t.city_id = o.city_id and t.category_id = b.category_id and ciudad_da_tasa(b.id) and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1), 0) as tax
        from operations o where o.id = $1::bigint`, [r.id])).rows[0] ?? { tax: 0 } : { tax: 0 };
   const rate = oficio ? await tarifaDe(db(), negocio, !soloLectura()) : 0;
   const tel = (await db().query<{ tel: string | null }>(`select case when o.status in ('confirmed', 'done') then u.phone end as tel from operations o join users u on u.id = o.user_id where o.id = $1::bigint`, [r.id])).rows[0]?.tel ?? null;

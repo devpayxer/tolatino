@@ -3,7 +3,7 @@
 _Pantallas: Super Admin › Sistema › Flags (`/admin/sistema/flags`), sección **Por estado y ciudad**. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
-Hay formas de vender que dependen de la ley de cada lugar. Se abren o se cierran por estado y por ciudad: **Rentas con depósito**, **Financiamiento de autos**, **Mesas y VIP con depósito** (incluye los eventos privados), **Citas a distancia** y **Apartado con abonos**. En Pensilvania están todas abiertas, como siempre. Un estado sin decisión está **cerrado**.
+Hay formas de vender que dependen de la ley de cada lugar. Se abren o se cierran por estado y por ciudad: **Rentas con depósito**, **Financiamiento de autos**, **Mesas y VIP con depósito** (incluye los eventos privados), **Citas a distancia**, **Apartado con abonos** y **Fiestas con depósito** (cerrada, la fecha se pide igual, sin depósito). En Pensilvania están todas abiertas, como siempre. Un estado sin decisión está **cerrado**.
 
 Manda el estado del **negocio**, que sale de su dirección comprobada; si no tiene uno propio, el de su ciudad.
 
@@ -36,7 +36,7 @@ Si la dirección de un negocio está en otro estado que su ciudad, su impuesto e
 ## English
 
 ### What it does
-Some ways of selling depend on each place's law. They open or close by state and by city: **Rentals with a deposit**, **Car financing**, **Tables and VIP with a deposit** (private events included), **Remote visits** and **Layaway**. In Pennsylvania all of them are open, as always. A state with no decision is **closed**.
+Some ways of selling depend on each place's law. They open or close by state and by city: **Rentals with a deposit**, **Car financing**, **Tables and VIP with a deposit** (private events included), **Remote visits**, **Layaway** and **Parties with a deposit** (when closed, dates are still requested, without a deposit). In Pennsylvania all of them are open, as always. A state with no decision is **closed**.
 
 The **business's** state decides. It comes from its verified address; without its own, it is its city's.
 

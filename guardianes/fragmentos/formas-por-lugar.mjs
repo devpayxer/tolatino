@@ -1,5 +1,5 @@
 // 23 dic (carril PAÍS, decisión DI; docs/diseno/plan/interruptores-por-estado.md; migración 0787) · Guardián formasPorLugar (dinero y permisos: CE, nace con su «al revés»).
-// Cinco formas de vender se abren o se cierran por estado y ciudad. Reglas:
+// Seis formas de vender (la sexta, el depósito de Fiestas, en la 0789) se abren o se cierran por estado y ciudad. Reglas:
 //   - Cada puerta por la que NACE una pregunta forma_exigir, con la conexión de su transacción, y antes de retener dinero.
 //   - Lo que ya está en curso termina: ninguna función de las que lo siguen (confirmar, cobrar, devolver, cancelar) pregunta.
 //   - Sin fila, cerrada. Manda el estado del negocio (estado_negocio, 0782); la fila de la ciudad, solo si es de ese estado.
@@ -21,6 +21,7 @@ export const PUERTAS = [
   [`${L}evento-privado.ts`, "pedirEvp", "mesa_deposito", "if (!(await formaExigir(c, \"mesa_deposito\", negocio))) return", "insert into operations"],
   [`${L}evento-privado.ts`, "guardarAjustesEvp", "mesa_deposito", "if (on && !a0.on && !(await formaExigir(c, \"mesa_deposito\", negocio))) return", "insert into private_event_settings"],
   [`${L}citas-pro.ts`, "enviarCitaPro", "cita_video", "if (modo === \"video\" && !(await formaExigir(c, \"cita_video\", negocio))) {", "insert into operations"],
+  [`${L}fiestas-reservas.ts`, "pedirFecha", "fiesta_deposito", "if (!vis && x.cuenta && aj.dep > 0 && !(await formaExigir(c, \"fiesta_deposito\", negocio))) aj.dep = 0;", "pasarela.retener("],
   // La de la cita de salud a distancia (lib/citas-salud.ts) la pone el carril de Doctores, con su fila aquí.
   [`${L}apartados.ts`, null, "apartado_abonos", "if (conPlan && !(await formaExigir(c, \"apartado_abonos\", f.negocio))) return", "cob.retenerPedido("],
   [`${P}acciones-retail.ts`, "tiendaGuardar", "apartado_abonos", "if (p?.lay && !h0.lay && !(await formaExigir(c, \"apartado_abonos\", a.negocio.id))) return", "insert into retail_settings"],
@@ -31,7 +32,8 @@ const ENSENA = [
   [`${L}evento-privado.ts`, "if (!aj.on || !(await formaAbierta(\"mesa_deposito\", negocio))) return null;"], [`${L}evento-privado.ts`, "where s.is_on and forma_abierta('mesa_deposito', b.id)"], [`${L}reservas.ts`, "is_on and forma_abierta('mesa_deposito', business_id)"],
   [`${L}autos-publico.ts`, "forma_abierta('auto_financiamiento', b.id) as financia"], [`${L}autos-publico.ts`, "(b.financia ? x : { ...x, ep: null, bt: null })"], [`${L}pro-publico.ts`, "formaAbierta(\"cita_video\", negocio)"],
   [`${L}salud-publico.ts`, "(i.svc_kind is distinct from 'tele' or forma_abierta('cita_video', $1))"], [`${L}layaway.ts`, "r.layaway and forma_abierta('apartado_abonos', b.id)"],
-  [`${L}categoria.ts`, "filtros_a_la_vista(b.id, b.category_id, b.filter_values) as tags"], [`${L}categoria.ts`, "const CON_FORMA = [\"layaway\", \"tele\", \"itin\", \"sincredito\", \"enganche\", \"reporta\"];"],
+  [`${L}fiestas-reservas.ts`, "if (aj.dep > 0 && !(await formaAbierta(\"fiesta_deposito\", negocio))) aj.dep = 0;"], [`${L}fiestas-publico.ts`, "if (s && s.dep > 0 && !(await formaAbierta(\"fiesta_deposito\", negocio))) s.dep = 0;"],
+  [`${L}categoria.ts`, "filtros_a_la_vista(b.id, b.category_id, b.filter_values) as tags"], [`${L}categoria.ts`, "const CON_FORMA = [\"layaway\", \"tele\", \"itin\", \"sincredito\", \"enganche\", \"reporta\", \"deposit\"];"],
 ];
 export function formasPorLugar({ readFileSync, existsSync, falla, ultimaFn, sinComent, codigo }) {
   for (const f of [M, AD, AC, `${L}formas-lugar.ts`]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de las formas por estado");

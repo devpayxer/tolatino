@@ -1,4 +1,5 @@
 import "server-only";
+import { formaAbierta } from "./formas-lugar";
 import { db } from "./db";
 import { enPausa } from "./modulo-pausa";
 import { SERVICIO_VIVO } from "./visible-publico";
@@ -27,6 +28,7 @@ export async function fiestaPublico(negocio: string, userId: string | null): Pro
   if (!b || b.cat !== "NEG-FIESTA" || (b.off ?? {}).svc) return null;
   const s = (await db().query<{ dep: number; guests: number | null; ahead: number; cancel: number }>(
     `select deposit_cents as dep, guests_max as guests, book_ahead_days as ahead, cancel_full_days as cancel from fiesta_settings where business_id = $1`, [negocio])).rows[0];
+  if (s && s.dep > 0 && !(await formaAbierta("fiesta_deposito", negocio))) s.dep = 0; // DI (0789)
   const ahead = s?.ahead ?? 180, hasta = sumarDias(b.hoy, ahead);
   const [S, I, D, F] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),

@@ -19,15 +19,15 @@ const B = ENT.B, TAG = crypto.randomBytes(3).toString('hex'), CAP = process.env.
 process.exitCode = 1; // si se queda esperando algo que no llega, Node sale solo: que no salga en verde
 let fallas = 0, checks = 0;
 const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${d === undefined ? '' : ` → ${JSON.stringify(d).slice(0, 900)}`}`); } };
-const N = { renta: 'hermanos-diaz-multiservicios', noche: 'la-terraza-night', evp: 'sabor-dominicano', auto: 'autos-el-cibao', fin: 'primer-carro-financiamiento', pro: 'bufete-almonte', salud: 'centro-medico-quisqueya', lay: 'boutique-yaritza' };
-const FORMA = { renta: 'renta_deposito', noche: 'mesa_deposito', evp: 'mesa_deposito', auto: 'auto_financiamiento', fin: 'auto_financiamiento', pro: 'cita_video', salud: 'cita_video', lay: 'apartado_abonos' };
+const N = { renta: 'hermanos-diaz-multiservicios', noche: 'la-terraza-night', evp: 'sabor-dominicano', auto: 'autos-el-cibao', fin: 'primer-carro-financiamiento', pro: 'bufete-almonte', salud: 'centro-medico-quisqueya', lay: 'boutique-yaritza', fiesta: 'salon-imperial' };
+const FORMA = { renta: 'renta_deposito', noche: 'mesa_deposito', evp: 'mesa_deposito', auto: 'auto_financiamiento', fin: 'auto_financiamiento', pro: 'cita_video', salud: 'cita_video', lay: 'apartado_abonos', fiesta: 'fiesta_deposito' };
 const clave = () => crypto.randomUUID(), pm = `pm_sim_visa_4242_${TAG}00`;
 (async () => {
   const pool = new Pool({ connectionString: ENT.DBURL, max: 8 }), q = async (t, v) => (await pool.query(t, v)).rows, q1 = async (t, v) => (await q(t, v))[0];
   const sql = (t) => require('child_process').execFileSync('docker', ['exec', '-i', ENT.DB, 'psql', '-U', 'tolatino', '-d', 'tolatino', '-qAt', '-v', 'ON_ERROR_STOP=1'], { input: t }).toString().trim();
   const D = cargarApp('apps/web/lib/db.ts'), av = new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : async () => true) });
   const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': av }, L = (f) => cargarApp(`apps/web/lib/${f}.ts`, S);
-  const estado = (n, e) => sql(`update businesses set state = ${e ? `'${e}'` : 'null'} where id = '${N[n]}'`);
+  const estado = (n, e) => sql(`set session_replication_role = replica; update businesses set state = ${e ? `'${e}'` : 'null'} where id = '${N[n]}'`);
   const antes = sql(`select id || '=' || coalesce(state, '') from businesses where id in (${Object.values(N).map((x) => `'${x}'`).join(',')})`).split('\n').map((x) => x.split('='));
   // La tienda del plan (la única de la semilla con cuenta de cobro, como lay4r): el plan y la tarjeta encendidos y su filtro puesto, solo mientras dura la prueba.
   const layAntes = JSON.parse(sql(`select json_build_object('l', r.layaway, 'p', d.pay_card, 'f', array_to_string(b.filter_values, ',')) from businesses b join retail_settings r on r.business_id = b.id join delivery_settings d on d.business_id = b.id where b.id = '${N.lay}'`));
@@ -41,7 +41,7 @@ const clave = () => crypto.randomUUID(), pm = `pm_sim_visa_4242_${TAG}00`;
   try {
     console.log('\n1 · La regla');
     const h = await q1(`select count(*)::int as n, count(*) filter (where forma_abierta(f, b.id))::int as si from businesses b join cities c on c.id = b.city_id and coalesce(b.state, c.state) = 'PA', unnest(array['renta_deposito','auto_financiamiento','mesa_deposito','cita_video','apartado_abonos']) f`);
-    ok(h.n > 0 && h.n === h.si, `en Pensilvania, las cinco abiertas en todos los negocios (${h.si} de ${h.n})`);
+    ok(h.n > 0 && h.n === h.si, `en Pensilvania, las seis abiertas en todos los negocios (${h.si} de ${h.n})`);
     for (const k of Object.keys(N)) estado(k, null);
     estado('renta', 'NJ');
     ok(!(await abierta(FORMA.renta, N.renta)) && (await abierta(FORMA.noche, N.noche)), 'un negocio de Hazleton con su dirección en New Jersey, sin fila: cerrada para él y no para los demás');
@@ -89,7 +89,15 @@ const clave = () => crypto.randomUUID(), pm = `pm_sim_visa_4242_${TAG}00`;
     ok(ta && !tc, 'la cita de salud a distancia no se ofrece (su puerta en el servidor es del carril de Doctores)', { ta, tc });
     const l2 = await plan(); ok((await LAY.reglaPlan(N.lay)) === null && l2.ok === false, 'el apartado con abonos no se ofrece ni se toma');
     ok((await mias()) === base && retenido() === ret, 'nada nació y nada se retuvo en ninguna');
-    ok((await FL.formasCerradas(N.lay)).length === 5, 'el panel de ese negocio sabe cuáles están cerradas');
+    // 0789 · Fiestas: cerrada, la fecha se pide igual y sin depósito; abierta, con el suyo.
+    const FR = L('fiestas-reservas'), FP = L('fiestas-publico'), sF = sql(`select id from items where business_id = '${N.fiesta}' and coalesce(svc_kind, 'fijo') = 'paquete' and sell and status = 'live' and removed_at is null order by id limit 1`) || sql(`select id from items where business_id = '${N.fiesta}' and module = 'svc' and coalesce(svc_kind, 'fijo') not in ('visita', 'cotiza') and sell and status = 'live' and removed_at is null order by id limit 1`);
+    const fie = async () => { const b = await FR.bookingFiesta(N.fiesta, sF, U), dia = Array.from({ length: 60 }, (_, i) => new Date(Date.parse(`${b.hoy}T12:00:00Z`) + (40 + i) * 864e5).toISOString().slice(0, 10)).find((d) => !b.ocupadas.includes(d) && !b.tomadas[d]);
+      return { b, f: (await FP.fiestaPublico(N.fiesta, U)).dep, r: await FR.pedirFecha(U, N.fiesta, { svc: sF, day: dia, m: 1080, e: 'quince', g: 30, qty: 1, horas: 4, donde: null, pm, clave: clave() }, 'pruebas', null) }; };
+    const dF = (x) => (x.r.ok ? sql(`select o.deposit_cents || '/' || (select count(*) from payments p where p.operation_id = o.id) from operations o where o.number = '${x.r.numero}'`) : JSON.stringify(x.r));
+    const f1 = await fie(); ok(f1.b.aj.dep === 0 && f1.f === 0 && dF(f1) === '0/0', 'cerrada: la fecha de la fiesta se pide sin depósito y no se retiene nada', { a: f1.b.aj.dep, f: f1.f, d: dF(f1) });
+    estado('fiesta', null); const f2 = await fie(); ok(f2.b.aj.dep > 0 && f2.f === f2.b.aj.dep && /^[1-9]\d*\/1$/.test(dF(f2)), 'abierta: con su depósito retenido, como siempre', { a: f2.b.aj.dep, f: f2.f, d: dF(f2) }); estado('fiesta', 'NJ');
+    ok(sql(`select array_to_string(filtros_a_la_vista('${N.fiesta}', 'NEG-FIESTA', array['deposit', 'visita']), ',')`) === 'visita', 'el buscador no lo cuenta como «aparta con depósito» donde está cerrada');
+    ok((await FL.formasCerradas(N.lay)).length === 6, 'el panel de ese negocio sabe cuáles están cerradas');
 
     console.log('\n3 · Lo que ya estaba en curso termina');
     const due = async (n) => (await q1(`select user_id::text as id from business_members where business_id = $1 and kind = 'owner' and status = 'active' limit 1`, [n])).id;
@@ -133,7 +141,7 @@ const clave = () => crypto.randomUUID(), pm = `pm_sim_visa_4242_${TAG}00`;
       const ca = await br.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: CAP ? 2 : 1 }), ad = await ca.newPage(); ad.on('pageerror', (e) => err.push(e.message));
       await entrarComo(ad, '5705550199'); await ad.goto(B + '/admin/sistema/flags'); await hidratado(ad.getByText('Rentas con depósito').first());
       if (CAP) await ad.screenshot({ path: path.join(CAP, 'formas-admin.png'), fullPage: true });
-      ok((await ad.innerText('body')).includes('Financiamiento de autos') && (await ad.innerText('body')).includes('Apartado con abonos'), 'salen las cinco, por estado y ciudad');
+      ok((await ad.innerText('body')).includes('Financiamiento de autos') && (await ad.innerText('body')).includes('Apartado con abonos') && (await ad.innerText('body')).includes('Fiestas con depósito'), 'salen las seis, por estado y ciudad');
       const m = cargarApp('apps/web/lib/formas-lugar-admin.ts', S), st = { id: sql(`select id from users where phone = '+15705550199'`), ciudadesRol: [], puede: () => true };
       const cerrar = await m.formaCambiar(st, { forma: 'renta_deposito', estado: 'PA', ciudad: 'rdg', abierta: false, previo: true }, `prueba ${TAG}`);
       ok(cerrar.ok && (await abierta('renta_deposito', N.renta)), 'cerrar Reading no toca a Hazleton', cerrar);

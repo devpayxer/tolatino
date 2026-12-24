@@ -50,7 +50,7 @@ Unas 3 horas. Revisión de dos miradas (dinero y carreras; permisos y datos).
 - La mesa de restaurante no lleva depósito: no tiene interruptor. El depósito de un restaurante es el del evento privado, y entra en «mesas y VIP».
 - «Un día más» de una renta en curso es parte de esa renta: no se corta.
 - Quien ya pidió un evento privado puede aceptar su propuesta y pagar el depósito.
-- Un lugar que no es ninguna de las cinco: Fiestas también retiene depósito al reservar y no está en DI. Se pregunta al fundador si lleva interruptor.
+- **Fiestas (0789)** lleva su propio interruptor, abierto en Pensilvania. Cerrado, la fecha se pide igual y sin depósito, como en un negocio sin cuenta de cobro.
 
 ## Cómo quedó (23 dic, dos miradas de otro modelo)
 - Cerrar un estado cierra también sus ciudades con decisión propia. Quien solo tiene unas ciudades ve esas, y no abre una por encima de su estado cerrado.

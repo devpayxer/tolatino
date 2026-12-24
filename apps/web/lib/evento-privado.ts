@@ -46,6 +46,7 @@ function deLaBase(e: unknown): { ok: false; msg: Bi } | null {
   if (/máximo de cambios/.test(m)) return no("Ya pediste el máximo de cambios. Escríbele por Mensajes.", "You already asked for the most changes. Write them in Messages.");
   if (/menor que el depósito/.test(m)) return no("El nuevo total no puede ser menor que el depósito ya pagado.", "The new total cannot be less than the deposit already paid.");
   if (/fuera de rango|nombre/.test(m)) return no("Revisa las líneas: cada una con su nombre, cantidad y precio.", "Check the lines: each one with its name, quantity and price.");
+  if (/sin tasa de su estado/.test(m)) return no("Falta el impuesto de tu estado: To’Latino lo revisa.", "Your state’s tax is missing: To’Latino will check it.");
   if (/fecha ya pasó/.test(m)) return no("Esa fecha ya pasó.", "That date has passed.");
   return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
 }
@@ -764,7 +765,7 @@ export async function evpPanel(negocio: string, numero: string): Promise<EvpPane
               (extract(epoch from a.created_at) * 1000)::float8 as at from private_event_asks a where a.operation_id = $1::bigint order by a.id`, [o.id, o.tz]),
     qAcceso<{ fee: number }>({ negocio }, `select fee_cents as fee from payments where operation_id = $1::bigint and kind = 'deposit'`, [o.id]),
 
-    db().query<{ bp: number }>(`select t.parts_bp as bp from tax_rules t where t.city_id = $1 and t.category_id = 'NEG-FOOD' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1`, [o.city]),
+    db().query<{ bp: number }>(`select t.parts_bp as bp from tax_rules t where t.city_id = $1 and t.category_id = 'NEG-FOOD' and ciudad_da_tasa($2) and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1`, [o.city, o.biz]),
     qAcceso<{ id: string }>({ negocio }, `select id::text from chat_threads where user_id = $1::uuid and business_id = $2`, [o.uid, o.biz]),
     ajustesEvp(negocio),
     valores("evp_propuesta_h", "evp_cancelar_h"),

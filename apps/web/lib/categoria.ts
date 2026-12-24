@@ -135,7 +135,7 @@ export function condicionClave(f: string, add: (v: unknown) => string): string {
   return ETIQUETA(f, add);
 }
 /* DI (0787) · Una etiqueta que nombra una forma de vender que se cierra por estado sigue guardada: aquí se cuenta solo donde esa forma está abierta. */
-const CON_FORMA = ["layaway", "tele", "itin", "sincredito", "enganche", "reporta"];
+const CON_FORMA = ["layaway", "tele", "itin", "sincredito", "enganche", "reporta", "deposit"];
 const ETIQUETA = (f: string, add: (v: unknown) => string) => {
   const n = add(f);
   return CON_FORMA.includes(f) ? `(b.filter_values @> array[${n}]::text[] and filtros_a_la_vista(b.id, b.category_id, b.filter_values) @> array[${n}]::text[])` : `b.filter_values @> array[${n}]::text[]`;

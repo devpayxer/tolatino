@@ -36,6 +36,7 @@ const EN_CURSO: Record<Forma, string> = {
   mesa_deposito: `select count(*)::int as n from operations where business_id = any ($1::text[]) and status in ('pending', 'change_proposed', 'confirmed') and (kind = 'private_event' or (kind = 'night' and deposit_cents > 0))`,
   cita_video: `select count(*)::int as n from operations where business_id = any ($1::text[]) and kind = 'appointment' and status in ('pending', 'change_proposed', 'confirmed') and ((details->>'rubro' = 'pro' and details->>'modo' = 'video') or (details->>'rubro' = 'salud' and details->>'tele' = 'true'))`,
   apartado_abonos: `select count(*)::int as n from layaway_plans p join operations o on o.id = p.operation_id where o.business_id = any ($1::text[]) and p.status in ('pending', 'active', 'late')`,
+  fiesta_deposito: `select count(*)::int as n from operations where business_id = any ($1::text[]) and kind = 'party' and deposit_cents > 0 and status in ('pending', 'change_proposed', 'confirmed')`,
 };
 
 type Res = { ok: true; msg: Bi } | { ok: false; msg: Bi };

@@ -8,6 +8,8 @@ const R = path.join(__dirname, '..', '..'), G = 'formasPorLugar', L = 'apps/web/
   const R1 = '    if (dep > 0 && !(await formaExigir(c, "mesa_deposito", negocio))) { await c.query("rollback"); return { ok: false, msg: FORMA_CERRADA }; } // DI (0787), antes de retener\n';
   casos.push(
     // Preguntar después de retener.
+    [`${L}fiestas-reservas.ts`, 'if (!vis && x.cuenta && aj.dep > 0 && !(await formaExigir(c, "fiesta_deposito", negocio))) aj.dep = 0;', '', 'fiesta_deposito'],
+    [`${L}fiestas-publico.ts`, 'if (s && s.dep > 0 && !(await formaAbierta("fiesta_deposito", negocio))) s.dep = 0;', '', 'ya no deja de enseñar'],
     [`${L}noche-reservas.ts`, (t) => t.replace(R1, '').replace('    // El código de la puerta: 4 cifras', `${R1}    // El código de la puerta: 4 cifras`), null, 'tiene que ir antes'],
     // Preguntar por lo que ya está en curso.
     [`${L}evento-privado.ts`, 'export async function aceptarEvp(', 'export const otra = (c: never) => formaExigir(c, "mesa_deposito", "x");\nexport async function aceptarEvp(', 'lo que ya está en curso termina'],

@@ -1,4 +1,5 @@
 import "server-only";
+import { formaAbierta, formaExigir } from "./formas-lugar";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
@@ -83,6 +84,7 @@ export async function bookingFiesta(negocio: string, svcId: string, userId: stri
   const s = await servicio(c, negocio, svcId);
   if (!s) return null;
   const aj = await ajustes(c, negocio), hasta = sumarDias(x.hoy, s.k === "visita" ? 60 : aj.ahead);
+  if (aj.dep > 0 && !(await formaAbierta("fiesta_deposito", negocio))) aj.dep = 0; // DI (0789) · donde está cerrada, la fecha se pide sin depósito
   const b = (await c.query<{ zone: number | null; ciudad: string }>(`select b.service_radius_mi as zone, ci.name as ciudad from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0]!;
   const D = await diasOcupados(negocio, x.hoy, hasta, c);
   const T = (await c.query<{ dia: string; m: number; d: number }>(
@@ -137,6 +139,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
       if (r && r.usados >= r.cap) { await c.query("rollback"); return no(`${x.name} no recibe más solicitudes en línea este mes. Llama para tu fecha.`, `${x.name} takes no more online requests this month. Call about your date.`); }
     }
     const aj = await ajustes(c, negocio), vis = s.k === "visita";
+    if (!vis && x.cuenta && aj.dep > 0 && !(await formaExigir(c, "fiesta_deposito", negocio))) aj.dep = 0; // DI (0789) · donde está cerrada, la solicitud nace sin depósito
     // El día: desde mañana y hasta lo que aparta en la app; libre en el calendario real (la visita no aparta nada).
     const hasta = sumarDias(x.hoy, vis ? 60 : aj.ahead);
     if (f.day <= x.hoy || f.day > hasta) { await c.query("rollback"); return no(vis ? "Elige un día de las próximas semanas." : `Esa fecha no se aparta en la app: llama a ${x.name}.`, vis ? "Pick a day in the coming weeks." : `That date is not booked in the app: call ${x.name}.`, { fecha: true }); }
