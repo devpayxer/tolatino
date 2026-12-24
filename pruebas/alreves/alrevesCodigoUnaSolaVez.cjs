@@ -10,6 +10,11 @@ const casos = [
   [G, L, "MAX_GARANTIZADOS_DIA = 3", "MAX_GARANTIZADOS_DIA = 30"],
   // S-116 · Los 5 más recientes, 6 al día por cuenta, el código de cada aparato es suyo y los fallos cuentan también por cuenta.
   [G, L, "MAX_GARANTIZADOS_CUENTA_DIA = 6", "MAX_GARANTIZADOS_CUENTA_DIA = 60"],
+  [G, L, "MAX_GARANTIZADOS_CUENTA_DIA = 6;", "MAX_GARANTIZADOS_CUENTA_DIA = 6 * 10;"],
+  [G, L, "::int as cuenta", "::int as total"],
+  [G, L, "b.lifted_at is null)\n     group by", "b.lifted_at is null) or true\n     group by"],
+  [G, L, "    await c.query(`insert into otp_codes (", "    await c.query(`UPDATE otp_codes SET used_at = now() where phone = $1 and aparato <> $2`, [x.tel, ap]);\n    await c.query(`insert into otp_codes ("],
+  [G, L, "    await c.query(`insert into otp_codes (", "    await anularCodigos(c, x.tel, x.fin);\n    await c.query(`insert into otp_codes ("],
   [G, L, "APARATOS_GARANTIZADOS = 5", "APARATOS_GARANTIZADOS = 50"],
   [G, L, "MAX_INTENTOS_CUENTA_HORA = 50", "MAX_INTENTOS_CUENTA_HORA = 500"],
   [G, L, " || (x?.gart ?? 0) >= MAX_GARANTIZADOS_CUENTA_DIA", ""],
