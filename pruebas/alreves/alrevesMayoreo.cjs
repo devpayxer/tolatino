@@ -92,6 +92,7 @@ const casos = [
   [I, M, 'tasa_de_linea(l)::float8 as tax', 'l.tax_pct::float as tax'],
   // A-1 · Lo del mercado de siempre no toca un pedido de mayoreo.
   [G, L + 'mercado.ts', "o.kind = 'market_order' and not o.mayoreo and o.status = 'cancelled'", "o.kind = 'market_order' and o.status = 'cancelled'"],
+  [G, L + 'mercado.ts', "o.kind = 'market_order' and not o.mayoreo and ${CERRADO_SQL}", "o.kind = 'market_order' and ${CERRADO_SQL}"],
   [G, L + 'pedido-cancelar.ts', ' and not o.mayoreo and', ' and'],
   [G, L + 'encargo-no-entregado.ts', ' and not o.mayoreo and', ' and'],
   // DF · El cargo de servicio baja con lo que de verdad se recibe y nunca sube.
@@ -106,7 +107,7 @@ const casos = [
   [G, L + 'mercado.ts', '      if (!q.quedan) {', '      if (false) {'],
   [G, L + 'mercado.ts', 'const D = await cierra(), n = dineroNegocio(D);', 'const D: DevCancelar[] = [], n = dineroNegocio(D);'],
   [G, L + 'mercado.ts', 'const extra = await marcarSoltadas(c, opId);', 'const extra: Marcada[] = [];'],
-  [G, L + 'mercado.ts', 'L = await saldar(idem);\n    for (const m of sin)', 'L: DevCancelar[] = [];\n    for (const m of sin)'],
+  [G, L + 'mercado.ts', 'const L = await saldar(idem); // la que', 'const L: DevCancelar[] = []; // la que'],
   [G, L + 'mercado.ts', '(paso === "mandar" || paso === "mas" || paso === "listo") && (o.detail', '(paso === "mandar" || paso === "mas") && (o.detail'],
   [G, L + 'mercado.ts', 't.servicio + t.pequeno - ya.svc)', 't.servicio + t.pequeno)'],
   [G, M, 'cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, $2::int) k', '(select o.service_fee_cents as servicio, o.small_order_fee_cents as pequeno where $2::int > 0) k'],
