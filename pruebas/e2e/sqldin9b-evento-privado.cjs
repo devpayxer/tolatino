@@ -13,6 +13,7 @@
 //      c. cancela tarde (menos del plazo de la propuesta aceptada) y la captura tampoco sale: el depósito NO se queda con el restaurante (perdio vuelve a
 //         false en la operación), la retención se suelta y se dice «liberada» (nunca «se queda con el restaurante»), ninguna alerta de captura (el banco
 //         dijo que no: no hay duda de si salió).
+//   5. S-62 · La hoja decía «gratis» y el plazo venció con ella abierta: no se cancela nada y se dice el costo; con el costo visto, sí. Y si al final cuesta menos, vale lo menor.
 // Precondiciones propias (corre dos veces seguidas): su restaurante, su dueña, su cliente y su tarjeta; no toca nada de la semilla.
 // Uso: DATABASE_URL=… node pruebas/e2e/sqldin9b-evento-privado.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
@@ -46,11 +47,11 @@ const P = {
 };
 const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': {}, './devolucion-consulta': {} });
-const citas = cargar('apps/web/lib/citas.ts', { './modelo-precios': cargar('apps/web/lib/modelo-precios.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './citas-salidas': require('../lib/dobles-salidas.cjs')(), './cambio-cita': cargar('apps/web/lib/cambio-cita.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': D, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }), './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': {}, './estimados': {}, './db': D, './config': config,
+const citas = cargar('apps/web/lib/citas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './citas-salidas': require('../lib/dobles-salidas.cjs')(), './cambio-cita': cargar('apps/web/lib/cambio-cita.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': D, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }), './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': {}, './estimados': {}, './db': D, './config': config,
   './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null }, './cobros': cobros, './lugar-auto': { lugarMio: async () => null }, './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
 const comun = cargar('apps/web/lib/evento-privado-comun.ts', { '@/lib/dos-idiomas': cargar('apps/web/lib/dos-idiomas.ts') });
 const mensajes = [];
-const EP = cargar('apps/web/lib/evento-privado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './citas': citas, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './config': config, './db': D,
+const EP = cargar('apps/web/lib/evento-privado.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './citas': citas, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './config': config, './db': D,
   './evento-privado-comun': comun, './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null }, './avisos': avisos,
   './mensajes': { enviarCliente: async (...a) => { mensajes.push(a); return { ok: true }; } } });
 
@@ -132,7 +133,7 @@ const { usd } = cargar('apps/web/lib/dinero-comun.ts');
     {
       const num = await pedir(13);
       const n0 = avisados.length;
-      const r = await EP.cancelarEvp(cliente, num);
+      const r = await EP.cancelarEvp(cliente, num, 0);
       const o = await opDe(num);
       ok(r.ok && r.devuelto === 0 && r.perdio === false && r.devolucion === 'nada', `nada que devolver ni que perder (${JSON.stringify(r)})`);
       ok(o.st === 'cancelled' && o.cxr === 'solicitud' && o.por === 'user', `cancelada (solicitud) por el cliente (${o.st}, ${o.cxr})`);
@@ -188,7 +189,7 @@ const { usd } = cargar('apps/web/lib/dinero-comun.ts');
       await crudo((k) => k.query(`update operations set scheduled_at = now() + interval '24 hours' where number = $1`, [num]));
       const al0 = Number((await q1(`select count(*)::int as n from money_alerts where kind = 'hold_stuck' and detail->>'es' like '%' || $1 || '%'`, [num])).n);
       const n0 = avisados.length, c0 = P.capturas.length;
-      const r = await EP.cancelarEvp(cliente, num);
+      const r = await EP.cancelarEvp(cliente, num, p0.held);
       const o = await opDe(num), p = await pagoDe(num);
       ok(P.capturas.length === c0 + 1, 'tarde: se intenta cobrar lo retenido (la regla: se queda con el restaurante)');
       ok(r.ok && r.perdio === false && r.devuelto === 0 && r.devolucion === 'liberada', `la captura no salió: no se pierde, se suelta (${JSON.stringify(r)})`);
@@ -202,6 +203,64 @@ const { usd } = cargar('apps/web/lib/dinero-comun.ts');
       ok(an.length === 1 && an[0][3].dep.es === ' No se había cobrado nada.' && !/se queda contigo/.test(an[0][3].dep.es), 'el restaurante: «No se había cobrado nada», nunca «se queda contigo»');
       const al = Number((await q1(`select count(*)::int as n from money_alerts where kind = 'hold_stuck' and detail->>'es' like '%' || $1 || '%'`, [num])).n);
       ok(al === al0, 'el banco dijo que no: ninguna alerta de captura (no hay duda de si salió)');
+    }
+
+    // ── 5 · Lo que la hoja dijo y lo que cuesta cancelar ──
+    console.log('5 · La hoja decía que era gratis y el plazo venció con ella abierta');
+    for (const [captura, como] of [['ok', 'cobrado'], ['no', 'retenido']]) {
+      const n = await pedir(14), v = await proponer(n);
+      P.captura = captura;
+      ok((await EP.aceptarEvp(cliente, n, v, pm, null, crypto.randomUUID())).ok, `${como}: el evento queda confirmado`);
+      const p1 = await pagoDe(n), dep = (await opDe(n)).dep, st = captura === 'ok' ? 'captured' : 'held';
+      ok(p1.st === st && dep > 0, `${como}: el depósito está ${p1.st} (${dep})`);
+      await crudo((k) => k.query(`update operations set scheduled_at = now() + interval '71 hours 59 minutes' where number = $1`, [n]));
+      const n0 = avisados.length, c0 = P.capturas.length, l0 = P.liberadas.length;
+      const igual = async () => { const o = await opDe(n), p = await pagoDe(n); return o.st === 'confirmed' && o.cxr === null && p.st === st && avisados.length === n0 && P.capturas.length === c0 && P.liberadas.length === l0 && !(await eventos(n)).some((e) => e.kind === 'cancelled'); };
+      const r = await EP.cancelarEvp(cliente, n, 0);
+      ok(!r.ok && r.msg.es.includes(usd(dep)) && r.msg.en.includes(usd(dep)) && r.msg.es.includes('Todavía no se canceló nada'), `${como}: aceptó «gratis» y ya cuesta: no se cancela y se le dice ${usd(dep)} (ES/EN)`);
+      ok(await igual(), `${como}: el evento, el cobro y los avisos siguen igual`);
+      ok(!(await EP.cancelarEvp(cliente, n, dep - 1)).ok && !(await EP.cancelarEvp(cliente, n)).ok && !(await EP.cancelarEvp(cliente, n, String(dep))).ok && await igual(), `${como}: con un centavo menos, sin monto o con texto, tampoco`);
+      const r2 = await EP.cancelarEvp(cliente, n, dep), o2 = await opDe(n);
+      ok(r2.ok && o2.st === 'cancelled' && o2.cxr === 'tarde' && r2.perdio === (captura === 'ok'), `${como}: vio el costo y aceptó: cancelado tarde (${o2.cxr}, perdio ${r2.perdio})`);
+      const r3 = await EP.cancelarEvp(cliente, n, 0);
+      ok(!r3.ok && r3.msg.es.includes('ya cambió'), `${como}: otro toque dice que ya cambió, no un costo`);
+    }
+    {
+      const n = await pedir(14), v = await proponer(n);
+      P.captura = 'ok';
+      await EP.aceptarEvp(cliente, n, v, pm, null, crypto.randomUUID());
+      const dep = (await opDe(n)).dep, r = await EP.cancelarEvp(cliente, n, dep);
+      ok(r.ok && r.perdio === false && r.devuelto === dep, `al revés: vio un costo y todavía es gratis: se cancela y vuelve todo (${r.devuelto} de ${dep})`);
+    }
+    {
+      // A tiempo, y al ir a soltar la retención el banco dice que ya se cobró: se devuelve en ese momento, sin esperar al barrido, y una sola vez.
+      const n = await pedir(14), v = await proponer(n), soltar0 = P.liberar;
+      P.captura = 'no';
+      await EP.aceptarEvp(cliente, n, v, pm, null, crypto.randomUUID());
+      const dep = (await opDe(n)).dep, p0 = await pagoDe(n); P.captura = 'ok';
+      P.liberar = async () => ({ ok: false, codigo: 'ya_cobrada', cobrado: p0.amt });
+      let r; try { r = await EP.cancelarEvp(cliente, n, 0); } finally { P.liberar = soltar0; }
+      const p = await pagoDe(n), dv = (await q1(`select count(*)::int as n, coalesce(sum(r.amount_cents), 0)::int as c from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id where o.number = $1`, [n]));
+      ok(p0.st === 'held' && r.ok && r.devolucion === 'hecha' && r.devuelto === dep && p.st === 'refunded', `cancela a tiempo y ya estaba cobrado: se le devuelve en el momento (${p0.st} → ${p.st}, ${r.devolucion}, ${r.devuelto} de ${dep})`);
+      await EP.vencerEvp({ negocio: B, numero: n });
+      const dv2 = (await q1(`select count(*)::int as n from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id where o.number = $1`, [n]));
+      ok(dv.n === 1 && dv.c === dep && dv2.n === 1, `una sola devolución, también después del barrido (${dv.n}, ${dv2.n})`);
+    }
+    {
+      // Aceptar y cancelar a la vez, en dos equipos: el cancelar espera a que la aceptación termine y tiene que ver el depósito que acaba de nacer.
+      const n = await pedir(14), v = await proponer(n), retener0 = P.retener;
+      P.captura = 'ok';
+      let suelta, entro; const dentro = new Promise((f) => { entro = f; }), puerta = new Promise((f) => { suelta = f; });
+      P.retener = async function (...a) { entro(); await puerta; return retener0.apply(this, a); };
+      const a = EP.aceptarEvp(cliente, n, v, pm, null, crypto.randomUUID()); await dentro;
+      const x = EP.cancelarEvp(cliente, n, 0); await new Promise((f) => setTimeout(f, 400)); suelta();
+      const [ra, rx] = await Promise.all([a, x]); P.retener = retener0;
+      const o = await opDe(n), p = await pagoDe(n);
+      ok(ra.ok && rx.ok && o.st === 'cancelled' && o.cxr === 'a_tiempo', `aceptar y cancelar a la vez: confirmado y luego cancelado a tiempo (${o.st}, ${o.cxr})`);
+      // Según quién llegue primero: se suelta, se devuelve, o Stripe la encontró cobrada y la devuelve el barrido. Nunca se queda cobrada.
+      if (p.st === 'captured') await EP.vencerEvp({ negocio: B, numero: n });
+      const p2 = await pagoDe(n);
+      ok(['released', 'refunded'].includes(p2.st) && rx.devolucion !== 'nada', `y el depósito vuelve entero (${p.st} → ${p2.st}, ${rx.devolucion})`);
     }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally { await db.end().catch(() => undefined); }

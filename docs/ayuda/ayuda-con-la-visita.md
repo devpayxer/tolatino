@@ -27,18 +27,7 @@ más», la visita o el depósito), nunca más de eso. Lo pagado en el local se a
 En Hoy › «Ayuda con citas» ves el motivo, la nota y las fotos. Si propones devolver, el panel te dice hasta cuánto puedes
 devolver a su tarjeta. Tu respuesta la ve el cliente en su cita.
 
-## Si tu visita ya está lista y nadie la cierra
-| Caso | Qué pasa |
-|---|---|
-| Tu solicitud está abierta o en revisión | La visita no se cierra sola ni se cobra lo que falta. |
-| El negocio ya te contestó | Te avisamos hasta cuándo puedes decir algo y cuánto se cobra al cerrarse. 48 horas después de ese aviso, si no dijiste nada más, se cierra: se cobra solo lo que aprobaste. |
-| El negocio te propuso una rebaja y la aceptas antes | Se cobra ya rebajado. |
-| La aceptas después de cerrada | Vale igual: vuelve a tu tarjeta lo que se pueda de lo que pagaste ahí, y el resto se descuenta de lo que pagas en persona. Si ya le pagaste, te lo devuelve el negocio en persona. Los dos lo ven. |
-| No estás de acuerdo | Toca **Pedir revisión a To’Latino** antes de esa fecha y la visita no se cierra sola. |
-| Pasaron más de 60 días | No se cierra ni se cobra sola. Si el negocio ya te había contestado, la revisa el equipo de To’Latino. |
-
 ## FAQ
-- **¿Se cierra mi visita sin avisarme?** Con una solicitud de ayuda, no: antes te llega un aviso con la fecha.
 - **¿Puedo pedir que vuelvan sin cargo?** Sí. Si el negocio acepta, coordinan la nueva visita (por Mensajes o por teléfono).
 - **¿Pedir ayuda borra mi reseña?** No.
 
@@ -80,18 +69,7 @@ never more than that. What was paid at the business is settled at the business.
 In Today › «Appointment help» you see the reason, the note and the photos. If you propose a refund, the panel tells you up to how much you can refund to their
 card. The client sees your reply in their appointment.
 
-### If your visit is ready and nobody closes it
-| Case | What happens |
-|---|---|
-| Your request is open or under review | The visit does not close on its own and what is left is not charged. |
-| The business already replied | We tell you until when you can say something and how much is charged when it closes. 48 hours after that notice, if you said nothing else, it closes: only what you approved is charged. |
-| The business offered a reduction and you accept it before | You are charged the reduced amount. |
-| You accept it after it closed | It counts the same: what can go back to your card does, and the rest comes off what you pay in person. If you already paid, the business gives it back in person. You both see it. |
-| You disagree | Tap **Ask To’Latino to review** before that date and the visit does not close on its own. |
-| More than 60 days went by | It does not close or charge on its own. If the business had already replied, the To’Latino team reviews it. |
-
 ### FAQ
-- **Does my visit close without telling me?** With a help request, no: you get a notice with the date first.
 - **Can I ask them to come back at no charge?** Yes. If the business accepts, you arrange the new visit (by Messages or by phone).
 - **Does asking for help delete my review?** No.
 

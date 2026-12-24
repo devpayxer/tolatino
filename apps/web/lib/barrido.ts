@@ -125,6 +125,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["estimadoEspera", async () => (await import("./estimados")).avisarEsperaEstimado()],
         // 21 dic (mandato D de Auto, D-4) · Recordatorios del carro (una vez por ciclo, en la hora local) y retiros nuevos para el modelo y año (cambio 20).
         ["vehRecordatorios", async () => (await import("./recordatorios-veh")).barrerRecordatoriosVeh()],
+        // 23 dic (Hogar H-7) · Recordatorios de la casa: una vez por ciclo, en la hora de la ciudad de la persona.
+        ["casaRecordatorios", async () => (await import("./recordatorios-casa")).barrerRecordatoriosCasa()],
         ["vehRetiros", async () => (await import("./recordatorios-veh")).barrerRetirosVeh()],
         // 25 nov (revisión de 621f214) · La cancelación tarde cobrada que quedó sin su regla (el proceso se cortó) y el aviso de lo aplicado que no quedó.
         ["cobradasTarde", () => cobros.barrerCobradasTarde()],
@@ -269,6 +271,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 9t · «Avísame si se libera» de una mesa: a quien le quedó libre su hora se le guarda la mesa y se le avisa una vez (vence lo que pasó).
         ["esperaMesas", async () => (await import("./mesa-espera")).barrerEsperaMesas()],
         // 9n · Repartidor y colas: las ofertas que vencieron (el negocio lo sabe), la foto de la entrega a los días de Configuración y el «tomado» que vence.
+        // C-6 · Las fotos de una carta ya leída o que nadie mandó a leer salen del almacén, la lectura colgada caduca y el borrador sin aplicar se borra a los 30 días.
+        ["cartaPurga", async () => (await import("./carta-foto")).barrerCartas()],
         ["ofertas", async () => (await import("./repartidor-ofertas")).vencerOfertas()], ["fotosEntrega", async () => (await import("./repartidor-barrido")).purgarFotosEntrega()],
         ["colasTomado", async () => (await import("./repartidor-barrido")).soltarTomados()],
         // 9w-4 · El despacho por tramos: lo programado empieza a buscar, las ofertas vencen en la base, «nadie lo tomó» suelta el dinero y avisa, y cada
@@ -289,6 +293,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // Revisión automática de las fotos públicas (decisión AJ): las retenidas vuelven a pasar por las capas por tandas (con tope de intentos y el tope
         // de gasto de la capa 2), y se sueltan las reservas de la capa 2 que nunca volvieron (foto2_soltar_reservas). lib/fotos-revision.ts.
         ["fotosRevision", async () => (await import("./fotos-revision")).barrerRevision()],
+        // Seguridad · S-47 · Lo retenido por protección de menores: su copia aparte y sus datos si faltaban, lo público fuera, y la copia de lo levantado.
+        ["retencion_legal", async () => (await import("./retencion-legal")).barrerRetenciones()],
         // Fotos a la medida · F3: las fotos de destino privado que quedaron bajo n/ antes de F3 pasan a su llave privada (privado/o/) con su dirección
         // con permiso, y las privadas sin variantes las reciben (lib/fotos-privadas.ts barrerPrivadas). Las fotos privadas de una ayuda (Salud, Pro…)
         // se borran a los sp_fotos_ayuda_dias de cerrarse, con su renglón en la auditoría (lib/ayuda-cita.ts purgarFotosAyuda). Guardián fotosPrivadasConPermiso.

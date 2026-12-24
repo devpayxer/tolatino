@@ -7,10 +7,9 @@ import { cfgSql } from "./config";
 import { db, tx } from "./db";
 import { rebajaAlEquipo } from "./ayuda-acuerdo";
 import { dineroAlCancelar, dineroAlNegocio, soltadaO, type DevCancelar } from "./devolucion-cancelar";
-import { cobrarLiquidacion, estadoEstimado, planLiquidar } from "./estimados";
+import { cobrarLiquidacion, planLiquidar } from "./estimados";
 import { usd } from "./dinero-comun";
-import { antesDe, type Cierre, type Limite } from "./plazo-txt";
-import { COLA_AYUDA_SQL } from "./colas";
+import type { Limite } from "./plazo-txt";
 import { CABE_MOVER, LIMITE_SQL } from "./plazo-negocio";
 export { LIMITE_SQL }; // vive con el plazo (lib/plazo-negocio.ts)
 import { PEDIR_AYUDA_SQL } from "./ayuda-etapa";
@@ -27,7 +26,7 @@ export { PEDIR_AYUDA_SQL };
    - propuestaAbierta: el cambio de hora sin responder, de cualquiera de los dos lados. Una cita tiene una sola: quien va a proponer o a mover la hora la mira antes.
    - alCancelar: qué pasa si el cliente cancela AHORA (si puede, por qué cuenta y cuánto vuelve). La misma cuenta la usan la acción (citas-flujo › citaCliente) y la pantalla
      (citas › citaVista): lo que se dice antes de tocar es lo que se hace.
-   - barrerSalidas: el aviso al negocio cuando pasó la franja y no marcó nada, las citas que nadie marcó en `cita_sinmarcar_h` horas y las visitas «Listas» que nadie cerró.
+   - barrerSalidas: el aviso al negocio cuando pasó la franja y no marcó nada, y las citas que nadie marcó en `cita_sinmarcar_h` horas.
    Este archivo no importa citas-flujo (él importa este): los avisos llegan como argumento. */
 type Bi = { es: string; en: string };
 
@@ -46,7 +45,7 @@ const CONFIRMO_TARDE = `(o.status = 'confirmed' and coalesce(o.confirmed_at > ${
          (select max(cp.created_at) from change_proposals cp where cp.operation_id = o.id and cp.kind = 'time' and cp.side = 'customer' and cp.status = 'accepted')))`;
 /* Lo que alCancelar necesita del reloj, para el select de una cita: minutos desde que terminó, cuántos se esperan, a qué hora se puede marcar «No llegó» y si la confirmaron tarde (con «bp» =
    booking_policies). */
-export const SALIDA_SQL = `${CONFIRMO_TARDE} as conf_tarde, floor(extract(epoch from now() - ${FIN_SQL}) / 60)::int as fin, ${cfgSql("cita_nollego_min")} as nl_min,
+export const SALIDA_SQL = `${CONFIRMO_TARDE} as conf_tarde, ${cfgSql("cita_sinmarcar_h")} as sola_h, floor(extract(epoch from now() - ${FIN_SQL}) / 60)::int as fin, ${cfgSql("cita_nollego_min")} as nl_min,
        to_char((${FIN_SQL} + make_interval(mins => ${cfgSql("cita_nollego_min")})) at time zone c.timezone, 'FMHH12:MI AM') as nl_h`;
 /* El negocio marca «Llegué» desde estos minutos antes de la hora; y se le avisa que lo esperan a estos minutos de terminar la franja. */
 export const LLEGUE_ANTES_MIN = 60;
@@ -157,8 +156,6 @@ export async function barrerSalidas(a: Avisos, numero: string | null = null): Pr
   await repararCanceladas(a, numero); // primero el dinero que ya se debe
   await cerrarSinMarcar(a, numero);
   await cerrarListas(a, numero);
-  await avisarCierre(a, numero);
-  await atascadasAlEquipo(numero);
   await preguntarSiTermino(a, numero);
   if (!numero) ultimaHora = Date.now(); // si algo falló arriba, la vuelta siguiente lo intenta otra vez
 }
@@ -197,8 +194,6 @@ async function cerrarSinMarcar(a: Avisos, numero: string | null) {
     if (L.length < 50) return;
   }
 }
-/* Cuánto depósito está retenido ahora, solo para decirlo en el aviso. */
-const retenidoDe = async (opId: string): Promise<number> => (await qAcceso<{ n: number }>({ sistema: "cobros" }, `select coalesce(sum(coalesce(held_cents, amount_cents)), 0)::int as n from payments where operation_id = $1::bigint and kind = 'deposit' and status = 'held'`, [opId])).rows[0]?.n ?? 0;
 async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string; live: boolean }) {
   if (x.live) await cobrarAntesDeCerrar(x.id);
   let rebaja = false; // había una rebaja acordada en la Ayuda: la revisa el equipo
@@ -222,69 +217,22 @@ async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string
   });
   if (que === "cerrada") await cobrarLiquidacion(x.id); // sin retenciones que liquidar (SIN_MARCAR): no cobra nada nuevo; devuelve lo que toque de la rebaja
   if (que !== "vencida") return;
-  const ret = await retenidoDe(x.id);
   const s = await soltarRetencion(x.id, { es: "La cita quedó sin marcar", en: "The booking was left unmarked" });
-  await a.cliente(x.number, "cita_sinmarcar", { dev: rebaja ? { es: " La rebaja que acordaron en la Ayuda la revisa el equipo de To'Latino.", en: " The To'Latino team is reviewing the reduction you agreed in Help." } : s.e === "nada" ? "" : soltadaO(s, ret > 0 ? { es: ` Se soltó la retención de ${usd(ret)} de tu tarjeta.`, en: ` The ${usd(ret)} hold on your card was released.` } : "") });
+  await a.cliente(x.number, "cita_sinmarcar", { dev: rebaja ? { es: " La rebaja que acordaron en la Ayuda la revisa el equipo de To'Latino.", en: " The To'Latino team is reviewing the reduction you agreed in Help." } : s.e === "nada" ? "" : soltadaO(s, { es: ` Se soltó la retención de ${usd(s.monto)} de tu tarjeta.`, en: ` The ${usd(s.monto)} hold on your card was released.` }) });
   await a.negocio(x.number, "biz_cita_sinmarcar");
 }
 
 /* 23 dic (Hogar H-1a, P3) · Una visita «Lista» (Hogar, o Auto a domicilio) que nadie cierra en `cita_sinmarcar_h` horas se cierra sola, como si el cliente la confirmara: se cobra solo lo que
-   aprobó y vuelve lo que sobró del depósito. El carro que espera en el taller no entra: se cierra cuando lo recogen.
-   Con una Ayuda (D-3): abierta o en revisión, no se cierra. Contestada, primero se le avisa al cliente (avisarCierre) y se cierra `cita_sinmarcar_h` horas después de ese aviso, que nunca es
-   anterior a la respuesta: nadie paga por sorpresa. Una propuesta que no aceptó no se aplica; la puede aceptar después (ayuda-acuerdo › aceptarTarde).
-   De más de 60 días no se cierra ni se cobra nada solo: la que tiene una Ayuda contestada pasa al equipo de To'Latino. */
-const ESPERA_H = `make_interval(hours => ${cfgSql("cita_sinmarcar_h")})`;
-const LISTA_EN = `coalesce((select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'ready'), o.updated_at)`;
-const ES_LISTA = `o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail = 'ready' and ${DOM_SQL}`;
-const RECIENTE = `o.scheduled_at > now() - interval '60 days'`;
-/* El aviso vale si salió después de la última respuesta y de que quedara «Lista». */
-const AVISADA = `coalesce(h.close_notice_at > greatest(h.reply_at, ${LISTA_EN}), false)`;
-const AYUDA_FRENA = `exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved' and not (h.status = 'answered' and ${AVISADA} and h.close_notice_at < now() - ${ESPERA_H}))`;
-const LISTA = `${ES_LISTA} and ${RECIENTE} and o.scheduled_at < now() - ${ESPERA_H} and ${LISTA_EN} < now() - ${ESPERA_H} and not ${AYUDA_FRENA}`;
-/* Lo que Tu cita dice del cierre: a las tantas horas · la fecha, si ya se le avisó · nada de «se cierra sola» mientras la Ayuda lo frena. Con «c» = cities. */
-export type { Cierre };
-export const CIERRE_SQL = `case when ${ES_LISTA} and ${RECIENTE} then coalesce(
-         (select case when h.status = 'answered' and ${AVISADA} then json_build_object('k', 'fecha', 'el', ${LIMITE_SQL(`(greatest(h.close_notice_at, o.scheduled_at) + ${ESPERA_H})`, "c.timezone")}) else json_build_object('k', 'ayuda') end
-            from help_requests h where h.operation_id = o.id and h.status <> 'resolved'), json_build_object('k', 'horas', 'h', ${cfgSql("cita_sinmarcar_h")})) end as cierre`;
-/* El aviso de antes: hasta cuándo puede decir algo, qué se cobra o vuelve al cerrarse y, si hay una propuesta sin aceptar, que la puede aceptar. Se manda con su marca (una sola vez, también con
-   dos pasadas) y solo si quedó se anota: si el proceso se corta en medio, el plazo empieza en la pasada siguiente, nunca antes de que la persona lo sepa. La que cumpliría los 60 días antes de
-   cerrarse no se avisa: pasa al equipo. */
-async function avisarCierre(a: Avisos, numero: string | null) {
-  const L = (await txAcceso({ sistema: "barrido-citas" }, (c) => c.query<{ h: string; id: string; number: string; vez: string; oferta: number | null; el: Limite }>(
-    `select h.id::text as h, o.id::text, o.number, floor(extract(epoch from greatest(h.reply_at, ${LISTA_EN})))::bigint::text as vez, case when h.decision = 'alt' and h.agreed_state is null then h.offer_cents end as oferta,
-            ${LIMITE_SQL(`(greatest(now(), o.scheduled_at) + ${ESPERA_H})`, "c.timezone")} as el
-       from operations o join cities c on c.id = o.city_id join help_requests h on h.operation_id = o.id and h.status = 'answered'
-      where ${ES_LISTA} and o.scheduled_at > now() - interval '60 days' + ${ESPERA_H} and not ${AVISADA} and ($1::text is null or o.number = $1) order by o.scheduled_at limit 500`, [numero]))).rows;
-  for (const x of L) await (async () => {
-    const d = (await txAcceso({ sistema: "barrido-citas" }, (c) => estadoEstimado(c, x.id))).dinero, el = { ...x.el, dias: 9 }; // siempre con la fecha: un aviso se puede leer otro día
-    const p: Bi[] = [], marca = `cita_cierra_ayuda:${x.h}:${x.vez}`;
-    if (d.cierre.tarjeta > 0) p.push({ es: ` Al cerrarse se cobran ${usd(d.cierre.tarjeta)} a tu tarjeta.`, en: ` Closing it charges ${usd(d.cierre.tarjeta)} to your card.` });
-    if (d.vuelve > 0) p.push({ es: ` Al cerrarse vuelven ${usd(d.vuelve)} a tu tarjeta.`, en: ` Closing it returns ${usd(d.vuelve)} to your card.` });
-    if (d.cierre.local > 0) p.push({ es: ` En persona le pagas ${usd(d.cierre.local)}.`, en: ` You pay them ${usd(d.cierre.local)} in person.` });
-    await a.cliente(x.number, "cita_cierra_ayuda", { cierra: { es: antesDe(el, true), en: antesDe(el, false) }, dinero: { es: p.map((z) => z.es).join(""), en: p.map((z) => z.en).join("") },
-      oferta: x.oferta ? { es: ` Te propuso ${usd(x.oferta)} menos: si te sirve, acéptalo en tu solicitud.`, en: ` They offered ${usd(x.oferta)} off: if it works for you, accept it in your request.` } : "" }, { unaVez: marca });
-    await db().query(`update help_requests h set close_notice_at = now() from operations o where h.id = $1::bigint and o.id = h.operation_id and h.status = 'answered' and ${ES_LISTA} and not ${AVISADA}
-                        and exists (select 1 from notif_once n where n.key = $2 || ':' || h.user_id::text)`, [x.h, marca]);
-  })().catch((e) => console.error(`[cierre avisado] ${x.number}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
-}
-/* De más de 60 días y con la Ayuda contestada: nadie la va a cerrar sola. El caso pasa a la cola de Ayuda del equipo, que decide con los dos. */
-async function atascadasAlEquipo(numero: string | null) {
-  await txAcceso({ sistema: "barrido-citas" }, async (c) => {
-    const L = (await c.query<{ id: string; op: string; biz: string; city: string }>(
-      `update help_requests h set status = 'escalated', escalated_at = now(), escalated_by = 'system', updated_at = now() from operations o
-        where o.id = h.operation_id and h.status = 'answered' and ${ES_LISTA} and not ${RECIENTE} and ($1::text is null or o.number = $1) returning h.id::text, o.id::text as op, h.business_id as biz, h.city_id as city`, [numero])).rows;
-    for (const x of L) {
-      await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) select ${COLA_AYUDA_SQL}, 'help_request', $1, $2, $3, 'normal' on conflict do nothing`, [x.id, x.biz, x.city]);
-      await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'help_review', 'system', $2::jsonb)`, [x.op, JSON.stringify({ es: "Lleva más de 60 días lista sin cerrarse: la revisa el equipo de To'Latino. No se cobró nada", en: "Ready for over 60 days without closing: the To'Latino team reviews it. Nothing was charged" })]);
-    }
-  });
-}
+   aprobó y vuelve lo que sobró del depósito. Con una Ayuda sin resolver no se cierra: primero se contesta. El carro que espera en el taller no entra: se cierra cuando lo recogen. */
+const LISTA = `o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail = 'ready' and ${DOM_SQL} and o.scheduled_at < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")})
+        and coalesce((select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'ready'), o.updated_at) < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")})
+        and not exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved')`;
 async function cerrarListas(a: Avisos, numero: string | null) {
   const vistas: string[] = [];
   for (let k = 0; k < 20; k++) {
     const L = (await txAcceso({ sistema: "barrido-citas" }, (c) => c.query<{ id: string; number: string; biz: string; auto: boolean }>(
       `select o.id::text, o.number, o.business_id as biz, o.details->>'rubro' = 'auto' as auto from operations o where ${LISTA} and ($1::text is null or o.number = $1)
-          and not (o.id = any($2::bigint[])) order by o.scheduled_at limit 50`, [numero, vistas]))).rows;
+          and ($1::text is not null or o.scheduled_at > now() - interval '60 days') and not (o.id = any($2::bigint[])) order by o.scheduled_at limit 50`, [numero, vistas]))).rows;
     for (const x of L) {
       vistas.push(x.id);
       await cerrarLista(a, x).catch((e) => console.error(`[visita lista] ${x.number}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
@@ -294,23 +242,19 @@ async function cerrarListas(a: Avisos, numero: string | null) {
 }
 async function cerrarLista(a: Avisos, x: { id: string; number: string; biz: string; auto: boolean }) {
   await cobrarAntesDeCerrar(x.id);
-  const cerro = await tx(async (c): Promise<false | "sola" | "ayuda"> => {
+  const cerro = await tx(async (c): Promise<boolean> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.biz]);
     await ponerAcceso(c, { sistema: "barrido-citas" });
     if (!(await c.query(`select 1 from operations o where o.id = $1::bigint and ${LISTA} for update of o`, [x.id])).rowCount) return false;
-    // La Ayuda también se bloquea y se vuelve a mirar: si en este momento el cliente pide la revisión, gana quien llegó primero.
-    const ayuda = !!(await c.query(`select 1 from help_requests where operation_id = $1::bigint and status <> 'resolved' for update`, [x.id])).rowCount;
-    if (ayuda && !(await c.query(`select 1 from operations o where o.id = $1::bigint and ${LISTA}`, [x.id])).rowCount) return false;
     if ((await depositoPendiente(c, x.id)) || !(await cerrarCita(c, x.id))) return false;
-    await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'done', 'system', $2::jsonb)`, [x.id, JSON.stringify(ayuda ? { es: "Se cerró sola: la Ayuda ya estaba contestada y, después del aviso, el cliente no dijo nada más", en: "Closed automatically: the help request had a reply and, after the notice, the client said nothing else" }
-      : { es: "Se cerró sola: ya estaba lista y nadie dijo lo contrario", en: "Closed automatically: it was ready and nobody said otherwise" })]);
+    await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'done', 'system', $2::jsonb)`, [x.id, JSON.stringify({ es: "Se cerró sola: ya estaba lista y nadie dijo lo contrario", en: "Closed automatically: it was ready and nobody said otherwise" })]);
     await planLiquidar(c, x.id, "system", null);
     await (await import("./recordatorios-veh")).alEntregar(c, x.id); // Auto a domicilio: los recordatorios del carro, en la misma transacción
-    return ayuda ? "ayuda" : "sola";
+    return true;
   });
   if (!cerro) return;
   await cobrarLiquidacion(x.id).catch((e) => console.error(`[visita lista] ${x.number}: ${String((e as Error)?.message ?? e).slice(0, 200)}`)); // el barrido lo reintenta; los avisos salen igual
-  await a.cliente(x.number, cerro === "ayuda" ? "cita_cerrada_ayuda" : "cita_cerrada_sola", {}, { unaVez: `cita_cerrada_sola:${x.id}` });
+  await a.cliente(x.number, "cita_cerrada_sola", {}, { unaVez: `cita_cerrada_sola:${x.id}` });
   await a.negocio(x.number, "biz_cita_cerrada_sola", {}, { unaVez: `biz_cita_cerrada_sola:${x.id}` });
 }
 /* Sigue en la casa o «trabajando» y ya pasaron esas horas: no se cierra sola (nadie dijo que terminó). Se le pregunta al negocio, una vez. */
@@ -322,25 +266,18 @@ async function preguntarSiTermino(a: Avisos, numero: string | null) {
 }
 
 /* La cita se canceló devolviendo todo («No llegó» del cliente, o la canceló el negocio), se guardó, y el proceso se cortó antes de pedir la devolución: se pide, con la misma llave (nunca
-   dos). Una retención sin soltar la suelta su propio barrido (cobros).
-   S-82 (24 dic) · También la que canceló el cliente con «no perdió» (perdio en false: a tiempo, sin confirmar, o se le dijo que no costaba): si el depósito quedó cobrado —el proceso se cortó,
-   o la pasarela lo había cobrado y el barrido lo supo después (cobros › cobradaConSuRegla)— vuelve solo, con la misma llave cx-. La alerta cobrada: queda como rastro. Guardián citaSinPerderSeDevuelve. */
-const SIN_PERDER = "(o.cancelled_by = 'user' and o.cancel_reason in ('a_tiempo', 'solicitud', 'tarde') and o.details->>'perdio' = 'false')";
+   dos). Una retención sin soltar la suelta su propio barrido (cobros). */
 export const llaveNegocio = (numero: string) => `cbx-${numero}`;
 async function repararCanceladas(a: Avisos, numero: string | null) {
-  const L = (await qAcceso<Deposito & { number: string; uid: string; biz: boolean; sin: boolean; dicho: boolean }>({ sistema: "cobros" },
-    `select o.id::text, o.number, o.user_id::text as uid, o.cancel_reason = 'negocio' as biz, ${SIN_PERDER} as sin,
-            exists (select 1 from notifications n where n.tpl = 'biz_cita_cx' and n.ref_kind = 'appointment' and n.ref_id = o.number) as dicho, p.status as pay, p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded
+  const L = (await qAcceso<Deposito & { number: string; uid: string; biz: boolean }>({ sistema: "cobros" },
+    `select o.id::text, o.number, o.user_id::text as uid, o.cancel_reason = 'negocio' as biz, p.status as pay, p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded
        from operations o join payments p on p.operation_id = o.id and p.kind = 'deposit'
-      where o.kind = 'appointment' and o.status = 'cancelled' and (o.cancel_reason in ('no_llego', 'negocio') or (${SIN_PERDER} and not exists (select 1 from disputes di where di.operation_id = o.id and di.status <> 'won'))) and o.scheduled_at > now() - interval '10 days' and o.scheduled_at < now() + interval '60 days'
+      where o.kind = 'appointment' and o.status = 'cancelled' and o.cancel_reason in ('no_llego', 'negocio') and o.scheduled_at > now() - interval '10 days' and o.scheduled_at < now() + interval '60 days'
         and o.cancelled_at between now() - interval '10 days' and now() - interval '5 minutes' and ($1::text is null or o.number = $1) and p.status in ('captured', 'partially_refunded') and p.amount_cents > coalesce(p.refunded_cents, 0)
         and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = case when o.cancel_reason = 'negocio' then 'cbx-' else 'cx-' end || o.number))
       order by o.scheduled_at limit 50`, [numero])).rows;
-  for (const x of L) await devolverTodo(x, x.biz ? { actorId: null, motivo: "El negocio canceló la cita", idem: llaveNegocio(x.number), por: "business" } : { actorId: x.uid, motivo: x.sin ? "Cancelación de la cita" : "El negocio no llegó", idem: `cx-${x.number}`, por: "policy" })
+  for (const x of L) await devolverTodo(x, x.biz ? { actorId: null, motivo: "El negocio canceló la cita", idem: llaveNegocio(x.number), por: "business" } : { actorId: x.uid, motivo: "El negocio no llegó", idem: `cx-${x.number}`, por: "policy" })
     // El aviso iba después del dinero: si el proceso se cortó, tampoco salió. Dos pasadas a la vez, uno solo.
-    .then((d) => { const t = dineroAlCancelar(d), unaVez = { unaVez: `cita_reparada:${x.number}` };
-      // Al negocio ya se le dijo que se canceló (y que el depósito volvía): no se repite.
-      if (x.sin) return x.dicho ? undefined : a.negocio(x.number, "biz_cita_cx", { dinero: dineroAlNegocio(d) }, unaVez);
-      return x.biz ? a.cliente(x.number, "cita_biz_cx", { dinero: { es: ` ${t.es}`, en: ` ${t.en}` } }, unaVez) : a.negocio(x.number, "biz_cita_nollego", { dinero: dineroAlNegocio(d) }, unaVez); })
+    .then((d) => { const t = dineroAlCancelar(d), unaVez = { unaVez: `cita_reparada:${x.number}` }; return x.biz ? a.cliente(x.number, "cita_biz_cx", { dinero: { es: ` ${t.es}`, en: ` ${t.en}` } }, unaVez) : a.negocio(x.number, "biz_cita_nollego", { dinero: dineroAlNegocio(d) }, unaVez); })
     .catch((e) => console.error(`[devolver] ${x.number}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
 }

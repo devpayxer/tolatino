@@ -1,5 +1,4 @@
 import "server-only";
-import { cadaSilla } from "./modelo-precios";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { diasEspeciales } from "./dias-especiales";
 import { ESTA_EN_LA_CITA, SERVICIO_BELLEZA } from "./visible-publico";
@@ -15,7 +14,7 @@ import { cambioTarde, noCambia, type NoCambia } from "./cambio-cita";
 import type { Limite } from "./plazo-txt";
 import { EN, LIMITE_SQL, noCabeMover, PLAZO_CAMBIO, PLAZO_CITA, plazoDeSolicitud, type PlazoCita } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
-import { alCancelar, CIERRE_SQL, moverHora, noLlegoVista, PEDIR_AYUDA_SQL, pedirAyuda, propuestaAbierta, SALIDA_SQL, YA_HAY_PROPUESTA, type Cierre, type PedirAyuda, type Salida } from "./citas-salidas";
+import { aDom, alCancelar, moverHora, noLlegoVista, PEDIR_AYUDA_SQL, pedirAyuda, propuestaAbierta, SALIDA_SQL, YA_HAY_PROPUESTA, type PedirAyuda, type Salida } from "./citas-salidas";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { cobrarOperacion, comision, devolucionesDe, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -23,6 +22,7 @@ import { usd } from "./dinero-comun";
 import { cantidadMedidaDe } from "./oficios-texto";
 import { seDescuenta } from "./oficios-texto";
 import { precioCambio } from "./total-servicio";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* Citas (Fase 3 · 3b). Lo que el cliente ve en la ficha (pestaña Servicios, hoja del servicio) y el Booking: el motor de
    disponibilidad y el envío. Fuente: prototipo neg-bell-book.js (priceOf, slotsFor, bookVals, submit) con los conflictos
@@ -141,7 +141,7 @@ async function servicios(c: Q, x: Ctx, G: Persona[], op: string | null = null) {
   const ok = G.filter((p) => p.recibe);
   const L: ServicioPub[] = I.rows.map((s) => {
     // S-1 · En lo del catálogo, una persona con su precio en $0 no lo hace: sin precio no se reserva (la misma regla que el servicio).
-    const rows = H.rows.filter((h) => h.item === s.id).map((h) => ({ ...h, cents: cadaSilla(x.model) ? h.cents : null })), precio = (h: { cents: number }) => !s.cat || h.cents > 0 || (h.cents === 0 && s.gratis);
+    const rows = H.rows.filter((h) => h.item === s.id), precio = (h: { cents: number }) => !s.cat || h.cents > 0 || (h.cents === 0 && s.gratis);
     // Sin nadie marcado: lo hace cualquiera que recibe citas, al precio del local.
     const hacen = rows.length ? rows.filter((h) => ok.some((p) => p.id === h.member)).map((h) => ({ id: h.member, cents: h.cents ?? s.cents })).filter(precio) : ok.map((p) => ({ id: p.id, cents: s.cents }));
     return { ...s, opts: Array.isArray(s.opts) ? s.opts : [], hacen };
@@ -412,6 +412,8 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
       if (!pm || !quien.cuenta) { await c.query("rollback"); return no("Elige la tarjeta para el depósito.", "Choose the card for the deposit.", { tarjeta: true }); }
       fee = Math.min(await comision(c, "cita", dep), dep);
+      const tv = await tarjetaParaCobrar(userId, pm);
+      if (!tv.ok) { await c.query("rollback"); return no(tv.mensaje.es, tv.mensaje.en); }
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
       ret = await pasarela.retener({ centavos: dep, comision: fee, destino: quien.cuenta, pm, cliente, idem: `cita-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, meta: { appointment: numero, business_id: P.x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
@@ -421,7 +423,6 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     const det = {
       svc: P.s.name, svcId: P.s.id, opts: calc.ol, adds: calc.al.map((a) => ({ id: a.id, name: a.name, cents: a.cents })), para, nombre: para === "me" ? null : nombre, edad: para === "kid" ? edad : null,
       sms: f.sms !== false, cualquiera: f.con === "any", base: calc.base, sel: opts, ...(edadMin ? { mayor: edadMin } : {}), ...(P.s.desde ? { desde: true } : {}), ...(P.s.gratis && !calc.cents ? { gratis: true } : {}),
-      ...(dep > 0 ? { cuenta: cadaSilla(P.x.model) && quien.kind === "renter" ? "silla" : "negocio" } : {}), // dónde quedó el depósito, aunque después cambie cómo trabaja el negocio
     };
     const op = (await c.query<{ id: string }>(
       `${PLAZO_CITA("$3", EN("$7", "$8", "$9"))}
@@ -477,8 +478,8 @@ export async function alertaHora(userId: string, negocio: string, con: string, i
     await c.query(`select pg_advisory_xact_lock(hashtext('persona:' || $1))`, [userId]);
     const r = (await c.query<{ esta: boolean; persona: boolean; vivas: number }>(
       `select exists (select 1 from appointment_alerts where user_id = $1 and business_id = $2 and member_id is not distinct from $3::uuid and day = $4::date and removed_at is null) as esta,
-              ($3::uuid is null or exists (select 1 from business_members where id = $3::uuid and business_id = $2 and status = 'active')) as persona,
-              (select count(*)::int from appointment_alerts where user_id = $1 and removed_at is null and notified_at is null and day >= $5::date) as vivas`, [userId, x.id, mid, ymd, x.hoy])).rows[0]!;
+              (select count(*)::int from appointment_alerts where user_id = $1 and removed_at is null and notified_at is null and day >= $5::date) as vivas,
+              ($3::uuid is null or exists (select 1 from business_members where id = $3::uuid and business_id = $2 and status = 'active')) as persona`, [userId, x.id, mid, ymd, x.hoy])).rows[0]!;
     const msg = r.esta ? null : !r.persona ? { es: "Esa persona ya no atiende en este negocio. Elige otra.", en: "That person no longer works at this business. Choose someone else." }
       : r.vivas >= ALERTAS_VIVAS ? { es: `Puedes tener hasta ${ALERTAS_VIVAS} avisos de hora libre a la vez. Quita uno o llama al negocio.`, en: `You can have up to ${ALERTAS_VIVAS} open-time alerts at once. Remove one or call the business.` } : null;
     if (!msg && !r.esta) await c.query(`insert into appointment_alerts (user_id, business_id, member_id, day) values ($1, $2, $3, $4::date) on conflict do nothing`, [userId, x.id, mid, ymd]);
@@ -548,7 +549,7 @@ export type CitaVista = {
   // que no salió: cobros › devolucionesDe). La pantalla nunca dice «Te devolvemos» sin mirar.
   cobro: number; devuelto: number; devolucion: { camino: number; fallida: number };
   // 22 dic (salidas) · Qué pasa si cancela AHORA (se lee antes de tocar), «No llegó» a domicilio, si se cerró sin marcar y la visita del plan que repone a esta.
-  cancelar: Salida; noLlego: { puede: boolean; desde: string } | null; sinMarcar: boolean; cierre: Cierre; repuesta: string | null;
+  cancelar: Salida; noLlego: { puede: boolean; desde: string } | null; sinMarcar: boolean; solaH: number | null; repuesta: string | null;
   svcId: string | null; optIdx: string; addIds: string[]; mid: string | null; late: number | null; perdio: boolean; cxRazon: string | null; mins: number;
   alt: { ymd: string; i: number; m: number; hasta: Limite | null } | null; chg: { ymd: string; i: number; m: number; hasta: Limite | null } | null; resena: boolean; cxh: number; tol: number;
   plazo: PlazoCita | null; // 23 dic · la solicitud sin contestar: hasta cuándo contesta el negocio, si está abierto ahora y cuánto le queda abierto (lib/plazo-negocio.ts); null = no espera al negocio
@@ -573,7 +574,7 @@ export type CitaVista = {
   cotizado: { lo: number; hi: number } | null; // 23 dic · lo que le cotizaron, con sus extras: es lo que se dice mientras el negocio no manda el estimado ni la cierra (una visita para verlo cuesta lo suyo)
   // Doctores (4j): el seguro copiado a la cita, si lo aceptan, el precio en la consulta, para quién y si es por video.
   pro: { modo: string; precio: Bi; legal: boolean; total: import("./total-escrito").TotalVista | null } | null; // Profesionales (4l): la consulta y el total por escrito
-  salud: { seguro: Bi; acepta: boolean; ninguno: boolean; precio: Bi; para: "yo" | "hijo" | "otro"; tele: boolean; seg: boolean; segHasta: string | null; segH: number; sinSeg: number } | null;
+  salud: { seguro: Bi; acepta: boolean; ninguno: boolean; precio: Bi; para: "yo" | "hijo" | "otro"; tele: boolean; seg: boolean; segHasta: string | null; segH: number; sinSeg: number; sinid: boolean; sin: boolean; esc: boolean } | null;
 };
 const cotizadoDe = (d: { pre?: { lo: number; hi: number } | null; k?: string; adds?: { cents: number }[] }) => {
   if (!d.pre || seDescuenta(String(d.k))) return null;
@@ -589,12 +590,12 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     enviada: string; contestada: string | null; cxh: number; tol: number; brand: string | null; l4: string | null; pago: string | null; cobro: number | null; devuelto: number | null; auto: boolean; resp: number; exp: number; cx: string | null; fotos: string[];
     ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; paso: string | null; oid: string; warr: { m: number | null; mi: number | null } | null; seg_hasta: string | null;
     answers: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
-    fin: number; nl_min: number; nl_h: string; cierre: Cierre; conf_tarde: boolean; ay_momento: PedirAyuda["momento"]; ay_desde: string | null;
+    fin: number; nl_min: number; nl_h: string; sola_h: number; conf_tarde: boolean; ay_momento: PedirAyuda["momento"]; ay_desde: string | null;
     eta_h: string | null; eta_ymd: string | null; eta_es: string | null; eta_en: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null; dos: boolean; flota: boolean;
   }>({ usuario: userId }, 
     `select o.number as numero, o.status, b.id as biz, b.name as nombre, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as direccion, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as telefono, b.logo_url as foto, b.svc_model as model, b.subcategory_ids as subs,
             m.display_name as con, case when b.svc_model = 'chair' then m.chair_seat end as silla, m.photo_url as cfoto, o.details as det, o.member_id::text as mid, o.cancel_reason as razon,
-            floor(extract(epoch from o.scheduled_at - now()) / 60)::int as mins, ${SALIDA_SQL}, ${PEDIR_AYUDA_SQL}, ${CIERRE_SQL},
+            floor(extract(epoch from o.scheduled_at - now()) / 60)::int as mins, ${SALIDA_SQL}, ${PEDIR_AYUDA_SQL},
             exists (select 1 from reviews r where r.user_id = o.user_id and r.business_id = o.business_id and r.status <> 'removed') as resena,
             (select p.proposed from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open' order by p.id desc limit 1) as alt,
             (select ${LIMITE_SQL("p.respond_by", "c.timezone")} from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open' order by p.id desc limit 1) as alt_hasta,
@@ -624,7 +625,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
   const barberia = (r.subs ?? []).includes("NEG-BELL-01");
   const S = { status: r.status, detail: r.paso, det: r.det, mins_to: r.mins, cxh: r.cxh, conf_tarde: r.conf_tarde, fin: r.fin, nl_min: r.nl_min, nl_h: r.nl_h, dep: r.dep, pay: r.pago, amount: r.cobro, refunded: r.devuelto };
   return {
-    cancelar: alCancelar(S), noLlego: noLlegoVista(S), sinMarcar: r.status === "expired" && r.paso === "sinmarcar", cierre: r.cierre, repuesta: (r.det as { repuesta?: string }).repuesta ?? null,
+    cancelar: alCancelar(S), noLlego: noLlegoVista(S), sinMarcar: r.status === "expired" && r.paso === "sinmarcar", solaH: r.status === "confirmed" && r.paso === "ready" && aDom(r.det as Record<string, unknown>) ? r.sola_h : null, repuesta: (r.det as { repuesta?: string }).repuesta ?? null,
     numero: r.numero, st: ST[r.status] ?? "pend", negocio: { id: r.biz, nombre: r.nombre, direccion: r.direccion, alConfirmar: r.alConfirmar, telefono: r.telefono, foto: r.foto }, model: r.model,
     con: r.con ? { nombre: r.con, corto: r.con.split(" ")[0] ?? r.con, silla: r.silla, foto: r.cfoto } : null, silla: barberia ? { es: "Silla", en: "Chair" } : { es: "Estación", en: "Station" },
     svc: d.svc ?? { es: "", en: "" }, opts: d.opts ?? [], adds: d.adds ?? [], ymd: r.ymd, i: Math.round((Date.parse(r.ymd) - Date.parse(r.hoy)) / 864e5), m: hm2m(r.hm), dur: r.dur,
@@ -649,9 +650,10 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     cotizado: cotizadoDe(r.det as Parameters<typeof cotizadoDe>[0]),
     pro: (r.det as { rubro?: string }).rubro === "pro" ? await (async () => { const z = r.det as { modo?: string; precio?: Bi; legal?: boolean }; const { totalDe } = await import("./total-escrito"); return { modo: z.modo ?? "oficina", precio: z.precio ?? { es: "", en: "" }, legal: !!z.legal, total: await totalDe(r.oid) }; })() : null,
     salud: (r.det as { rubro?: string }).rubro === "salud" ? await (async () => {
-      const z = r.det as { seguro?: { kind?: string; acepta?: boolean; nombre?: Bi }; precio?: Bi; para?: "yo" | "hijo" | "otro"; tele?: boolean; sinSeg?: number };
+      const z = r.det as { seguro?: { kind?: string; acepta?: boolean; nombre?: Bi }; precio?: Bi; para?: "yo" | "hijo" | "otro"; tele?: boolean; sinSeg?: number | null; sinid?: boolean; esc?: boolean };
       return { seguro: z.seguro?.nombre ?? { es: "", en: "" }, acepta: !!z.seguro?.acepta, ninguno: z.seguro?.kind === "none", precio: z.precio ?? { es: "", en: "" }, para: z.para ?? "yo", tele: !!z.tele,
-        seg: r.paso === "seg", segHasta: r.paso === "seg" ? r.seg_hasta : null, sinSeg: Number(z.sinSeg ?? 0),
+        seg: r.paso === "seg", segHasta: r.paso === "seg" ? r.seg_hasta : null, sinSeg: Number(z.sinSeg ?? 0), sinid: !!z.sinid, esc: z.esc === true,
+        sin: r.paso === "seg" && !!(await db().query(`select 1 from health_settings where business_id = $1 and uninsured`, [r.biz])).rowCount, // ¿puede seguir sin seguro?
         segH: await valor("sp_seguro_guardar_h") }; // 9n-5 · cuánto se guarda la hora (Configuración)
     })() : null,
   };

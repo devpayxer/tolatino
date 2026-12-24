@@ -192,7 +192,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     console.log('3 · Citas, visitas, consultas, fiestas, viajes, noche e inscripciones');
     const CI = L('citas'), CF = L('citas-flujo'), VI = L('visitas'), SA = L('citas-salud'), PR = L('citas-pro'), FI = L('fiestas-reservas'), VJ = L('viajes'), NO = L('noche-reservas'), IN = L('inscripciones');
     const con = (await v1(`select id::text from business_members where business_id = 'barberia-el-primo' and status = 'active' and kind = 'owner' and takes_bookings limit 1`)).id;
-    const cita = [(b) => (x) => CF.citaPaso(b, x, 'confirmar', DU), () => (x) => CF.citaCliente(yo, x, 'cancelar', undefined, 'user', 0)];
+    const cita = [(b) => (x) => CF.citaPaso(b, x, 'confirmar', DU), () => (x) => CF.citaCliente(yo, x, 'cancelar')];
     const M = [
       ['belleza', 'barberia-el-primo', null, (s) => intenta(DI, HORAS, (i, m) => CI.enviarCita(yo, 'barberia-el-primo', { svc: s, opts: {}, adds: [], con, i, m, para: 'me', pm: PM, clave: id() }, E)), ...cita],
       ['auto', 'taller-hermanos-pena', 'diag', (s) => intenta(DI, HORAS, (i, m) => VI.enviarVisita(yo, 'taller-hermanos-pena', { svc: s, opts: {}, adds: [], z: null, w: null, n: 1, i, m, pm: PM, clave: id() }, E)), ...cita],

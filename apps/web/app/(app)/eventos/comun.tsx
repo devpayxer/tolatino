@@ -7,7 +7,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type ComponentType, type MouseEvent } from "react";
 import type { TagEvt, TarjetaEvt } from "@/lib/evt-publico";
 import { evtGuardar } from "./acciones";
-import { dejarGuardar, useGuardarAlVolver } from "@/lib/guardar-al-volver";
 
 import { tec } from "@/lib/tec";
 import { Foto } from "@tolatino/ui";
@@ -28,12 +27,11 @@ export function useGuardar(inicial: Record<string, boolean>, toast: (t: string) 
   const toggle = async (id: string, ev?: MouseEvent) => {
     ev?.stopPropagation();
     const r = await evtGuardar(id).catch(() => null);
-    if (r && !r.ok && r.entrar) { dejarGuardar("evento", id); router.push(`/entrar?volver=${encodeURIComponent(`${path}${sp.size ? `?${sp}` : ""}`)}`); return; }
+    if (r && !r.ok && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`${path}${sp.size ? `?${sp}` : ""}`)}`); return; }
     if (!r?.ok) { toast(es ? "No se pudo. Prueba de nuevo." : "Could not do it. Try again."); return; }
     setOn((x) => ({ ...x, [id]: !!r.on }));
     toast(r.on ? (es ? "Guardado. Lo tienes en Mi cuenta › Guardados." : "Saved. Find it in My account › Saved.") : (es ? "Quitado de guardados." : "Removed from saved."));
   };
-  useGuardarAlVolver("evento", null, async (id) => { const r = await evtGuardar(id, true).catch(() => null); if (r?.ok && r.on) { setOn((x) => ({ ...x, [id]: true })); toast(es ? "Guardado. Lo tienes en Mi cuenta › Guardados." : "Saved. Find it in My account › Saved."); } });
   return { on, toggle };
 }
 

@@ -2,10 +2,10 @@
 // final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad en el servidor: pruebas/e2e/deposito-sobra.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'loQueSobraVuelve', L = 'apps/web/lib/', D = L + 'deposito-sobra.ts', E = L + 'estimados.ts', S = L + 'citas-salidas.ts', M = 'packages/db/migrations/0587_deposito_que_sobra.sql', MT = 'packages/db/migrations/0733_minimo_la_visita.sql'; // MT: la última cita_total_final
+const R = ENT.RAIZ, G = 'loQueSobraVuelve', L = 'apps/web/lib/', D = L + 'deposito-sobra.ts', E = L + 'estimados.ts', S = L + 'citas-salidas.ts', M = 'packages/db/migrations/0587_deposito_que_sobra.sql';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [MT, "case when coalesce(o.details->>'rubro', '') in ('auto', 'hogar') then 0 else cita_deposito(o.id) end)::integer", 'cita_deposito(o.id))::integer', 'el total no sube hasta el depósito'], // el fallo real
+  [M, "case when coalesce(o.details->>'rubro', '') in ('auto', 'hogar') then 0 else cita_deposito(o.id) end)::integer", 'cita_deposito(o.id))::integer', 'el total no sube hasta el depósito'], // el fallo real
   [E, 'piso = oficio ? 0 : Number(', 'piso = Number(', 'el mismo piso que cita_total_final'],
   [M, 'greatest(0, greatest(0, v_vuelve) - v_rebaja)', 'greatest(0, v_vuelve)', 'no cuenta la parte de la rebaja'],
   [M, "r.payment_id = p.id and r.status = 'pending'", "r.payment_id = p.id and r.status = 'done'", 'ni lo que ya va de vuelta'],
@@ -19,14 +19,8 @@ const casos = [
   [D, " and d.status in ('needs_response', 'under_review'))`", " and d.status = 'lost')`", 'espera a la devolución en camino y a la disputa'],
   [E, '  await devolverSobra(opId).catch(', '  if (opId === "") await devolverRebaja(opId).catch(', 'aunque no quede nada por cobrar'],
   [L + 'barrido.ts', '["depositoSobra", async () => (await import("./deposito-sobra")).barrerSobras()],', '', 'las que se cortaron a la mitad'],
-  [S, "h.operation_id = o.id and h.status <> 'resolved' and not (h.status = 'answered'", "h.operation_id = o.id and h.status = 'nunca' and not (h.status = 'answered'", 'sin una Ayuda abierta'],
-  [S, "not (h.status = 'answered' and ${AVISADA} and h.close_notice_at < now() - ${ESPERA_H}))`", "not (h.status = 'answered'))`", 'sin una Ayuda abierta'], // contestada: sin aviso ni plazo
-  [S, "o.status_detail = 'ready' and ${DOM_SQL}`", "o.status_detail = 'ready'`", 'solo a domicilio'],
-  [S, 'h.close_notice_at > greatest(h.reply_at, ${LISTA_EN})', 'h.close_notice_at > ${LISTA_EN}', 'posterior a la respuesta'],
-  [S, "\n                        and exists (select 1 from notif_once n where n.key = $2 || ':' || h.user_id::text)", '', 'un aviso que sí le quedó'],
-  [S, 'const LISTA = `${ES_LISTA} and ${RECIENTE} and', 'const LISTA = `${ES_LISTA} and', 'de más de 60 días no se cierra'],
-  [S, "    const ayuda = !!(await c.query(`select 1 from help_requests where operation_id = $1::bigint and status <> 'resolved' for update`, [x.id])).rowCount;", '    const ayuda = false;', 'como los demás cierres'],
-  [L + 'ayuda-acuerdo.ts', "    if (!h.rowCount) return null;\n    if (persona", '    if (persona', 'vale una sola vez'],
+  [S, "h.operation_id = o.id and h.status <> 'resolved')`", "h.operation_id = o.id and h.status = 'nunca')`", 'sin una Ayuda abierta'],
+  [S, "o.status_detail = 'ready' and ${DOM_SQL} and", "o.status_detail = 'ready' and", 'solo a domicilio'],
   [S, '    await planLiquidar(c, x.id, "system", null);\n    await (await', '    await (await', 'como los demás cierres'],
 ];
 let bien = 0;

@@ -26,14 +26,14 @@ export const SIN_CONTROL = {
   "autos.ts": [6, PANEL], "ayuda-estafa.ts": [4, `${EQUIPO}: la pausa por estafa`], "buscar-platos.ts": [2, "los candidatos por texto de porQue: la consulta los filtra después con REGLA"],
   "catalogo-sub.ts": [3, "lo que se le pregunta al cliente, la edad mínima de lo que pide (S-1) y la especialidad para el ejemplo de la nota (S-1b, solo un texto); reservar pasa por su motor"], "chofer.ts": [2, OP], "citas-flujo.ts": [1, OP], "citas-negocio.ts": [1, `${OP}: quién del equipo hace ese servicio`], "citas-pro.ts": [1, "los datos de la consulta; enviarCitaPro reserva por citas-salud, que lo mira"],
   "citas.ts": [2, "precios por persona y el margen de un servicio ya filtrado"], "crecimiento/campanas.ts": [1, `${EQUIPO}: cuántos artículos tiene`], "datos/exportar.ts": [1, "la copia de los datos del dueño"],
-  "deporte.ts": [1, PANEL], "edu.ts": [4, PANEL], "estimados.ts": [1, OP], "fe.ts": [1, PANEL], "fiestas.ts": [1, PANEL], "fotos-catalogo.ts": [1, PANEL],
+  "combos.ts": [7, `${PANEL}: armar un combo; leerCombos, que alimenta la ficha, sí lo lleva`], "deporte.ts": [1, PANEL], "edu.ts": [4, PANEL], "estimados.ts": [1, OP], "fe.ts": [1, PANEL], "fiestas.ts": [1, PANEL], "fotos-catalogo.ts": [1, PANEL],
   "hoy.ts": [3, "la foto del artículo de una novedad ya filtrada con NOVEDAD_CONTROL_OK"], "inmuebles.ts": [9, PANEL], "inscripciones.ts": [2, PANEL], "menu.ts": [1, PANEL], "mercado.ts": [2, OP],
   "noche-reservas.ts": [1, OP], "noche.ts": [1, PANEL], "novedades.ts": [2, "el artículo de una novedad ya filtrada con NOVEDAD_CONTROL_OK, y la lista del dueño"], "oficios.ts": [3, PANEL],
   "onb/alta-auto.ts": [1, PANEL], "onb/alta-catalogo.ts": [4, PANEL], "panel-alcohol.ts": [1, PANEL], "panel.ts": [1, PANEL], "pedir.ts": [1, OP], "permisos-negocio.ts": [2, "el panel del dueño: justo lo suyo que no sale por su control, y qué sugeridos ya tiene"], "planes.ts": [3, `el plan que opcionesPlan acaba de validar, y dos ${OP}`],
   "platos-guardados.ts": [1, "qué tiene guardado la persona; si sale hoy lo dice EN_SU_PAGINA"], "recordatorios-veh.ts": [2, `el recordatorio ${OP}; abrir el servicio pasa por su ficha`], "rentas.ts": [2, `${PANEL}, y lo ya apartado`],
   "resenas.ts": [3, "nombres de lo que un cliente ya compró o recomendó"], "retail.ts": [2, PANEL], "salud-pro.ts": [3, PANEL], "servicios.ts": [2, PANEL],
   "solicitudes.ts": [6, `${OP}, y el nombre del servicio que candidatosPq acaba de validar`], "transporte.ts": [3, `salidas del chofer con asientos ya reservados y ${PANEL}`], "viajes.ts": [1, OP],
-  "visible-publico.ts": [2, "SERVICIOS_CONTADOS: si el negocio tiene filas; las que cuenta pasan por SERVICIO_VIVO"], "vivienda-cola.ts": [2, EQUIPO],
+  "visible-publico.ts": [2, "SERVICIOS_CONTADOS: si el negocio tiene filas; las que cuenta pasan por SERVICIO_VIVO"], "visitas-inm.ts": [3, `los dos candados del artículo (S-40) y si está en pausa, ${OP}`], "vivienda-cola.ts": [2, EQUIPO],
 };
 /* Los textos entre comillas invertidas de un archivo, cada uno sin los de dentro (que salen aparte). */
 function plantillas(t) {

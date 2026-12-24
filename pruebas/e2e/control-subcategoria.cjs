@@ -151,14 +151,15 @@ const RAZON = { es: 'Lo revisa un abogado (prueba).', en: 'A lawyer reviews it (
       const otro = await cita(NUEVO, { cambiar: c4.numero, i: 6, m: 600 }); ok(!otro.ok, 'con una cita de otro servicio no se cuela este');
       let r = await F.citaPaso(NEG, c2.numero, 'confirmar', yo); let x = await op(c2.numero); ok(r.ok && x.status === 'confirmed' && x.pago === 'captured', 'se confirma y se cobra su depósito', [r, x]);
       const p = await cita(NUEVO, { cambiar: c2.numero, i: 6, m: 720 }), ac = await F.citaCambio(NEG, c2.numero, 'aceptar', yo); ok(p.ok && p.cambio === 'pend' && ac.ok && (await op(c2.numero)).t !== x.t, 'confirmada, la clienta pide otra hora y el negocio la acepta', [p, ac]);
-      await q(`update operations set scheduled_at = now() where number = $1`, [c2.numero]); // S-70 · llega a su hora, no días antes
       ok((await F.citaPaso(NEG, c2.numero, 'llego', yo)).ok && (await F.citaPaso(NEG, c2.numero, 'terminada', yo)).ok && (await op(c2.numero)).status === 'done', 'llega y termina');
-      r = await F.citaCliente(yo, c3.numero, 'cancelar', undefined, 'user', 0); x = await op(c3.numero); ok(r.ok && x.status === 'cancelled' && x.pago === 'released', 'y otra se cancela y suelta su depósito', [r, x]);
+      r = await F.citaCliente(yo, c3.numero, 'cancelar'); x = await op(c3.numero); ok(r.ok && x.status === 'cancelled' && x.pago === 'released', 'y otra se cancela y suelta su depósito', [r, x]);
     });
 
     console.log('5b · Una solicitud ya hecha, en los demás motores: el negocio propone otra hora, salida o grupo');
     const motor = async (que, NEG, it, { pide, otras, propone }) => deshecho(async () => {
-      const b = await v1(`select b.category_id as cat, b.subcategory_ids[1] as sub from businesses b where b.id = $1`, [NEG]); await enciende(b.cat);
+      const b = await v1(`select b.category_id as cat, b.subcategory_ids[1] as sub from businesses b where b.id = $1`, [NEG]);
+      if (b.cat === 'NEG-NOCHE') await q(`insert into catalog_age_ready (category_id) values ('NEG-NOCHE') on conflict do nothing`); // 1100: Noche ya trae sugeridos con edad; aquí no se prueba esa puerta
+      await enciende(b.cat);
       await q(`update users set phone_verified_at = coalesce(phone_verified_at, now()), status = 'active' where id = $1`, [cliente]); await q(`update booking_policies set auto_approve = false where business_id = $1`, [NEG]);
       await q(`update items set subcategory_id = $2, created_at = now() - interval '20 days' where id = $1`, [it, b.sub]);
       const a = await pide(0); ok(a.ok && (await v1(`select status from operations where number = $1`, [a.numero])).status === 'pending', `${que}: pedida antes del control`, a);

@@ -8,6 +8,7 @@ import { abrirImagenSubida } from "@/lib/formato-imagen";
 import { conFotoSubida } from "@/lib/subida";
 import { NUM_REPARTO, repartoSql } from "@/lib/reparto-comun";
 import { conTopeDeFotos, fotosEnLaHora, TOPE_FOTOS } from "@/lib/tope-fotos";
+import { conHuella } from "@/lib/retencion-subida";
 
 /* 9n · La foto de la entrega (prueba de entrega; fase9 §6 #21). PRIVADA: se guarda bajo «privado/e/» (nginx nunca la sirve), dueña la entrega
    (media.owner_kind 'delivery', owner_id = la operación). Solo la sube el repartidor ASIGNADO a un delivery ACTIVO (?numero=…); se endereza, se
@@ -65,16 +66,19 @@ export async function POST(req: NextRequest) {
     } catch {
       return err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
     }
-    const id = randomUUID(), clave = `privado/e/${id}.jpg`;
-    const anotada = await conTopeDeFotos(me.id, "entrega", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private) values ($1, 'delivery', $2, $3, $4, 'visible', true)`, [id, o!.id, clave, me.id]));
-    if (!anotada) return MUCHAS();
-    // Si el almacén falla después de anotar, la fila queda quitada (nada se borra), como en la foto del Mandao.
-    try { await guardarObjeto(clave, img, "image/jpeg"); } catch (e) {
-      await db().query(`update media set status = 'removed', removed_reason = 'subida_fallida', purged_at = now() where id = $1::uuid and status = 'visible'`, [id]).catch(() => undefined);
-      throw e;
-    }
-    // F3b · Sus variantes, al lado de la maestra y con el mismo permiso; un fallo no tumba la subida.
-    await guardarVariantesEn(clave, img);
-    return NextResponse.json({ ok: true, id });
+    // S-47 · Su huella queda en la fila; un contenido retenido se rechaza aquí.
+    return conHuella({ datos: img, userId: me.id }, async (sha) => {
+      const id = randomUUID(), clave = `privado/e/${id}.jpg`;
+      const anotada = await conTopeDeFotos(me.id, "entrega", (c) => c.query(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, sha256) values ($1, 'delivery', $2, $3, $4, 'visible', true, $5)`, [id, o!.id, clave, me.id, sha]));
+      if (!anotada) return MUCHAS();
+      // Si el almacén falla después de anotar, la fila queda quitada (nada se borra), como en la foto del Mandao.
+      try { await guardarObjeto(clave, img, "image/jpeg"); } catch (e) {
+        await db().query(`update media set status = 'removed', removed_reason = 'subida_fallida', purged_at = now() where id = $1::uuid and status = 'visible'`, [id]).catch(() => undefined);
+        throw e;
+      }
+      // F3b · Sus variantes, al lado de la maestra y con el mismo permiso; un fallo no tumba la subida.
+      await guardarVariantesEn(clave, img);
+      return NextResponse.json({ ok: true, id });
+    });
   });
 }

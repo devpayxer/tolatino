@@ -526,8 +526,6 @@ const FOTO = {
     ["borderRadius: d ? 14 : 13,\n        background: t.image ? `center/cover url(${t.image})`", "borderRadius: d ? 14 : 13,\n        background: t.image ? `center/cover ${__ds_scope.__fondo(t.image, d ? 112 : 84)}`"],
   ],
   "listing/OwnerCard.js": [
-    // 24 dic · «Hoy» sin datos no deja la línea ni el hueco vacíos debajo de la frase.
-    ["  const Cols = /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      display: 'grid',\n      gridTemplateColumns: 'repeat(3,minmax(0,1fr))'", "  const Cols = !cols.length ? null : /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      display: 'grid',\n      gridTemplateColumns: 'repeat(3,minmax(0,1fr))'"],
     ["marginLeft: -6,\n      borderRadius: 99,\n      border: '2px solid var(--tl-white)',\n      background: 'center 25%/cover url(' + p + ')'", "marginLeft: -6,\n      borderRadius: 99,\n      border: '2px solid var(--tl-white)',\n      background: 'center 25%/cover ' + __ds_scope.__fondo(p, desktop ? 34 : 30)"],
     ["minHeight: 250,\n      background: 'center 25%/cover url(' + photo + ')'", "minHeight: 250,\n      background: 'center 25%/cover ' + __ds_scope.__fondo(photo, 220)"],
     ["flex: 'none',\n      background: 'center 25%/cover url(' + photo + ')'", "flex: 'none',\n      background: 'center 25%/cover ' + __ds_scope.__fondo(photo, 64)"],
@@ -909,6 +907,13 @@ for (const src of archivos) {
       if (t.split(de).length - 1 !== 1) throw new Error(`parche AdminBar (9t6c, ${que}): el origen cambió, revisar`);
       t = t.replace(de, () => a);
     }
+  }
+
+  // AdminBar (ADM-9, 23 dic): el monto de ReasonConfirm admite otro teclado (`amount.im`): un monto con signo necesita el «-», que el decimal del iPhone no trae.
+  if (rel === "admin/AdminBar.js") {
+    const de = `    placeholder: amount.placeholder,\n    inputMode: "decimal",`;
+    if (t.split(de).length - 1 !== 1) throw new Error("parche AdminBar (ADM-9, teclado del monto): el origen cambió, revisar");
+    t = t.replace(de, () => `    placeholder: amount.placeholder,\n    inputMode: amount.im || "decimal",`);
   }
 
   // MenuItemRow «no disponible hoy» (17 nov, axe color-contrast): atenuaba TODA la fila con opacity .45 y el nombre, el precio y las etiquetas

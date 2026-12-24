@@ -113,12 +113,9 @@ async function enLaBase() {
     r = await cita(it('fade').id, { adds: [it('cejas_con_navaja').id] }); ok(!r.ok && !(await pub()).x.length, 'un extra del catálogo sin precio no sale ni se suma gratis');
     // El precio de la persona a $0, puesto en la base.
     await q(`insert into staff_services (item_id, member_id, price_cents) values ($1, $2, 0) on conflict (member_id, item_id) do update set price_cents = 0`, [it('fade').id, yo]);
-    ok((await pub()).s.includes(it('fade').id), 'con empleados manda el precio del negocio: el $0 guardado de una persona no cuenta (24 dic)');
-    await q(`update businesses set svc_model = 'chair' where id = $1`, [NEG]); // «rentan silla»: ahí sí manda el de cada quien
     const antes = ret.length; r = await cita(it('fade').id); ok(!r.ok && ret.length === antes && !(await pub()).s.includes(it('fade').id), 'con la única persona a $0, el servicio no sale ni se reserva a $0');
     // Un servicio propio, sin subcategoría ni sugerido, sigue como hoy: puede tener una persona a $0.
     await q(`update items set template_id = null, subcategory_id = null where id = $1`, [it('fade').id]); ok((await pub()).s.includes(it('fade').id), 'uno propio (sin catálogo) sigue igual que antes');
-    await q(`update businesses set svc_model = 'emp' where id = $1`, [NEG]);
 
     // 18+, preguntas y foto: leídos del servicio, antes de retener la tarjeta.
     const TAT = 'bellcat-tat'; await q(`update businesses set status = 'active' where id = $1`, [NEG]);

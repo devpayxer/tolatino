@@ -1,14 +1,14 @@
 # Panel › Cobros: lo que cobras con tarjeta y tu pago al banco · Payouts: card payments and your bank payout
 
 _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan › Tu plan**; el aviso «Tu banco pide confirmar el cobro de Pro» y su página
-`/pago/verificar?pi=…`. Solo el dueño o quien maneja Cobros. Versión: 14 nov 2026. Audiencia: negocio. Tema: panel._
+`/pago/verificar?pi=…`. Solo el dueño o quien maneja Cobros. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
-- **Tu dinero llega los martes.** Stripe paga a tu banco cada martes lo que cobraste con tarjeta de lunes a domingo, menos la comisión y lo devuelto. Tu
+- **Tu dinero llega los martes.** Stripe paga a tu banco cada martes lo que cobraste con tarjeta de lunes a domingo, menos la comisión, lo devuelto y el cargo de servicio de tus clientes (que es de To'Latino); si aplica, también los viajes que cubres o los de DoorDash, y lo pendiente de semanas anteriores. Tu
   cuenta de cobro nace con ese calendario; si To'Latino pausa tus pagos (con su motivo), al reanudar vuelven al martes.
 - **Cobros** muestra lo de la semana (cobrado, comisión, devuelto, lo que te llega el martes) y cada cobro con su estado y, si la hay, su disputa.
 - **Disputas:** si un cliente reclama un cobro con su banco, te avisamos y To'Latino responde con la evidencia del pedido (recibo, conversación y
-  línea de tiempo). Te avisamos el resultado.
+  línea de tiempo). Te avisamos cuando el banco decide. Si To'Latino acepta devolver el cobro, lo ves en Cobros con la etiqueta DEVUELTO.
 - **Tu plan Pro y la verificación del banco (3-D Secure):** si al renovar Pro tu banco pide confirmar que eres tú, te llega el aviso **«Tu banco pide
   confirmar el cobro de Pro»** con un enlace. Ábrelo, toca **Confirmar con mi banco** y confirma en la ventana de tu banco: el cobro queda hecho y tu Pro
   sigue. Mientras tanto sigues con Pro; si no confirmas, el siguiente intento sale solo (como un cobro fallido: 3 intentos en 7 días).
@@ -21,20 +21,24 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 | Otra persona abre tu enlace | No existe para ella: solo quien paga lo confirma. |
 | Un pago al banco falla (cuenta cerrada) | To'Latino recibe la alerta y te escribe; el dinero no se pierde. |
 | To'Latino pausa tus pagos al banco | Sigues vendiendo todo con tarjeta (pedidos, citas, boletos, inscripciones, noches, planes, rentas); tus clientes no notan nada. Lo cobrado se queda en tu cuenta de Stripe y te llega el primer martes después de reanudar. |
-| Sandbox | La tarjeta 4000 0027 6000 3184 siempre pide confirmar; el «banco» de pruebas contesta en la hoja. |
 
 ## Preguntas frecuentes
 **¿Por qué el martes?** Es el día fijo de pago de To'Latino para todos los negocios.
 **¿Dónde veo cuándo llega?** En Cobros, «te llega el martes».
 
+## Pruebas (equipo)
+<!-- solo-equipo -->
+| Caso | Qué pasa |
+|---|---|
+| Sandbox | La tarjeta 4000 0027 6000 3184 siempre pide confirmar; el «banco» de pruebas contesta en la hoja. |
+
 ## English
 
 ### What it does
-- **Your money arrives on Tuesdays.** Stripe pays your bank every Tuesday what you charged by card from Monday to Sunday, minus the commission and what was
-  refunded. Your payout account is created with that calendar; if To'Latino pauses your payouts (with its reason), when they resume they go back to Tuesday.
-- **Charges** shows the week (charged, commission, refunded, what reaches you on Tuesday) and each charge with its status and, if there is one, its dispute.
+- **Your money arrives on Tuesdays.** Stripe pays your bank every Tuesday what you charged by card from Monday to Sunday, minus the commission, what was refunded and your customers' service fee (which is To'Latino's); where it applies, also the trips you cover or DoorDash trips, and anything owing from earlier weeks. Your payout account is created with that calendar; if To'Latino pauses your payouts (with its reason), when they resume they go back to Tuesday.
+- **Card payouts** shows the week (charged, commission, refunded, what reaches you on Tuesday) and each charge with its status and, if there is one, its dispute.
 - **Disputes:** if a customer disputes a charge with their bank, we notify you and To'Latino responds with the order's evidence (receipt, conversation and
-  timeline). We tell you the result.
+  timeline). We notify you when the bank decides. If To'Latino accepts refunding the charge, you see it in Payouts with the label REFUNDED.
 - **Your Pro plan and the bank verification (3D Secure):** if your bank asks you to confirm it is you when Pro renews, you get the notice **«Your bank asks you
   to confirm the Pro charge»** with a link. Open it, tap **Confirm with my bank** and confirm in your bank's window: the charge is done and your Pro continues.
   Meanwhile you keep Pro; if you do not confirm, the next attempt goes out on its own (like a failed charge: 3 attempts in 7 days).
@@ -47,8 +51,13 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 | Someone else opens your link | It does not exist for them: only whoever pays confirms it. |
 | A bank payout fails (closed account) | To'Latino gets the alert and writes to you; the money is not lost. |
 | To'Latino pauses your bank payouts | You keep selling everything by card (orders, appointments, tickets, enrollments, nights, plans, rentals); your customers notice nothing. What you charge stays in your Stripe account and reaches you the first Tuesday after they resume. |
-| Sandbox | The card 4000 0027 6000 3184 always asks for confirmation; the test «bank» answers in the sheet. |
 
 ### FAQ
 **Why Tuesday?** It is To'Latino's fixed payout day for all businesses.
-**Where do I see when it arrives?** In Charges, «it reaches you on Tuesday».
+**Where do I see when it arrives?** In Card payouts, «it reaches you on Tuesday».
+
+### Testing (team)
+<!-- solo-equipo -->
+| Case | What happens |
+|---|---|
+| Sandbox | The card 4000 0027 6000 3184 always asks for confirmation; the test «bank» answers in the sheet. |

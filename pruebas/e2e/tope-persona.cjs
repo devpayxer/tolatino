@@ -25,7 +25,7 @@ const pone = (num, q) => sql(`update operations set ${q} where number = '${num}'
     const pide = (k, g, i, h, x = {}) => accion(g.p, VIA[k][0], [N[k].id, { svc: S[k], ...VIA[k][1], i, m: h * 60, nota: '', sms: true, clave: randomUUID(), ...x }]);
     const pedida = async (k, g, i, h, x) => { const r = await pide(k, g, i, h, x); bien(r, `pedir en ${k}`); return r.numero; };
     const niega = (r, es, en, m) => ok(r?.ok === false && es.test(r.msg?.es ?? '') && en.test(r.msg?.en ?? ''), `${m} («${msg(r)}» · «${r?.msg?.en}»)`);
-    const QUE = idDe('citaAccion', 'cita/[num]/acciones'), que = (g, num, q, x) => accion(g.p, QUE, [num, q, x ?? null, 999999]); // S-62
+    const QUE = idDe('citaAccion', 'cita/[num]/acciones'), que = (g, num, q, x) => accion(g.p, QUE, [num, q, ...(x == null ? [] : [x])]);
     const cuantas = (g, w = 'true') => Number(sql(`select count(*) from operations where user_id = '${g.id}' and ${w}`)), viejas = (g) => sql(`update operations set sent_at = sent_at - interval '25 hours' where user_id = '${g.id}'`);
     let r;
 

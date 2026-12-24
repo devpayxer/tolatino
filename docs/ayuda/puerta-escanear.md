@@ -2,7 +2,7 @@
 
 _Pantallas: **To'Latino Puerta** (`/puerta`: tus puertas, el código del negocio y abrir la puerta) y **la puerta abierta** (`/puerta/s/…`: Escanear ·
 Buscar · Lista · Aforo · Más → Mesas · Incidencias · Equipo · Cierre; en Noche, la Lista de la noche). Para porteros. Hecha para el teléfono. Versión:
-10 dic 2026. Audiencia: portero. Tema: puerta._
+23 dic 2026. Audiencia: portero. Tema: puerta._
 
 ## Qué hace
 - **Solo escaneas.** En la puerta no se venden boletos ni se cobra nada: la puerta deja entrar a quien ya tiene su boleto, su RSVP o su lugar en
@@ -11,7 +11,7 @@ Buscar · Lista · Aforo · Más → Mesas · Incidencias · Equipo · Cierre; e
 - **Entrar al equipo**: el negocio te invita con tu nombre y tu teléfono y te llega un **código de 6 letras y números** (vale 7 días). Entras a
   To'Latino con **tu propia cuenta** y ese mismo teléfono, abres **To'Latino Puerta** y escribes el código. Nadie escanea sin cuenta.
 - **Tus puertas**: los eventos que te tocan, **hoy** y los próximos 7 días. El modo puerta se activa el día del evento: **2 horas antes de abrir
-  las puertas** y hasta 2 horas después de terminar (Configuración). Tocas el evento, eliges **en qué puerta estás** (Principal, VIP, Terraza…) y
+  las puertas** y hasta 2 horas después de terminar. Tocas el evento, eliges **en qué puerta estás** (Principal, VIP, Terraza…) y
   **Abrir la puerta**.
 - **Escanear**: la cámara lee el QR del boleto (también sin la app del cliente abierta: el QR funciona sin señal en su teléfono). En menos de un
   segundo sale el resultado en grande, con color, palabra y sonido:
@@ -78,7 +78,7 @@ puerta desde el panel).
 - **Joining the team**: the business invites you with your name and phone and you get a **code of 6 letters and numbers** (valid for 7 days). You sign in to
   To'Latino with **your own account** and that same phone, open **To'Latino Door** and type the code. Nobody scans without an account.
 - **Your doors**: the events assigned to you, **today** and the next 7 days. Door mode turns on the day of the event: **2 hours before doors open** and until 2
-  hours after it ends (Configuration). You tap the event, choose **which door you are at** (Main, VIP, Terrace…) and **Open the door**.
+  hours after it ends. You tap the event, choose **which door you are at** (Main, VIP, Terrace…) and **Open the door**.
 - **Scan**: the camera reads the ticket's QR (also without the client's app open: the QR works without signal on their phone). In under a second the result shows
   large, with color, word and sound:
   - **VALID** (green): they get in. It says the name, the type and the last 4 of the code, and moves on by itself after 3 seconds (or tap **Next**). For a table

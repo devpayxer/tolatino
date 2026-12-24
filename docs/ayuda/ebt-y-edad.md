@@ -6,7 +6,7 @@ _Pantallas: ficha del mercado (etiqueta «EBT»), `/n/{negocio}/mercado` (cómo 
 ## Qué hace
 - **EBT:** el mercado marca en Tu herramienta si acepta EBT y, en cada producto, si se puede pagar con EBT. En la ficha ves la
   etiqueta. To'Latino **no cobra EBT en la app**: si pagas con EBT (o efectivo) eliges **pagar en el mercado**, que es solo
-  **pickup**, y en la app no se retiene nada. El envío a tu casa se paga con tarjeta. **El EBT nunca cubre alcohol, tabaco ni vape.**
+  **recoger**, y en la app no se retiene nada. El envío a tu casa se paga con tarjeta. **El EBT nunca cubre alcohol, tabaco ni vape.**
 - **21+ con alcohol (cerveza, vino, bebidas listas para tomar):** si el negocio tiene una **licencia de licor verificada y vigente** y lo
   vende por la app, el artículo sale con la etiqueta **«21+»** y se puede pedir. Confirmas tu edad al pagar, pagas **con tarjeta en la
   app**, y quien lo recibe muestra su identificación (ver **alcohol-pedir**). Si no hay identificación válida, el alcohol vuelve a la tienda
@@ -22,7 +22,7 @@ alcohol **no entra en EBT**. El tabaco y el vape no se pueden poner a la venta e
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Quiero pagar con EBT y que me lo lleven | No se puede: el envío se paga con tarjeta. Elige pickup y paga en el mercado. |
+| Quiero pagar con EBT y que me lo lleven | No se puede: el envío se paga con tarjeta. Elige recogerlo y paga en el mercado. |
 | Un producto de 21+ con alcohol que la app vende | Sale con «21+». Confirmas tu edad al pagar, pagas con tarjeta y muestras tu identificación al recibirlo. |
 | Un producto de 21+ que es tabaco o vape | Se ve con su precio, pero se compra en el local con tu ID. |
 | El negocio no tiene licencia de licor vigente | Su alcohol no se muestra para pedir por la app; puedes pedir lo demás. |

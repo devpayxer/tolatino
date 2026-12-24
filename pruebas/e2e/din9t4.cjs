@@ -202,7 +202,7 @@ Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './partes-vivas': cargar('a
   './cobro-fuera': CF, './avisos': avisos, './renovar-retencion': RR, './consulta-pasarela': K, './dinero-alertas': alertas }));
 // 9t6 · barrerRentas renueva el depósito por lib/renovar-retencion.ts (y pregunta con lib/consulta-pasarela.ts): los módulos reales.
 Object.assign(RR, cargar('apps/web/lib/renovar-retencion.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './consulta-pasarela': K, './dinero-alertas': alertas, './rentas': RE, './estimados': {} }));
-Object.assign(PA, cargar('apps/web/lib/patrocinio.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts', {}), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: async () => ({ patrocinio_semana_cents: 1500, patrocinio_mes_cents: 4500, patrocinio_puestos: 6, patrocinio_dias_adelante: 30 }) },
+Object.assign(PA, cargar('apps/web/lib/patrocinio.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: async () => ({ patrocinio_semana_cents: 1500, patrocinio_mes_cents: 4500, patrocinio_puestos: 6, patrocinio_dias_adelante: 30 }) },
   './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './categoria': {}, './dinero-alertas': alertas, './avisos': avisos, './cobro-fuera': CF, './consulta-pasarela': K }));
 
 const db = D.db();
@@ -2041,7 +2041,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       try { await PA.barrerPatrocinios(); await atrasar('patrocinio_negocio', S.id, 3); await CF.barrerCobrosFuera(); } finally { CF.verifCobro = vc; }
       ok(leidas === 0 && P.llamadas === n0 && miradas(pi) === m0 && avU('biz_patrocinio_verify', PZ.u).length === 1, 'las vueltas siguientes no la toman ni le preguntan a Stripe, ni repiten el aviso');
       // Comprar otro en esas fechas sería cobrar dos veces: el servidor no deja y dice por qué.
-      const cp = await PA.comprarPatrocinio(PZ.b, PZ.u, { dur: 'week', desde: 'hoy', pm: PZ.pm, renovar: false, clave: crypto.randomUUID(), visto: { total: 1500 } });
+      const cp = await PA.comprarPatrocinio(PZ.b, PZ.u, { dur: 'week', desde: 'hoy', pm: PZ.pm, renovar: false, clave: crypto.randomUUID() });
       ok(!cp.ok && cp.msg.es === PA.RENOV_BANCO_COMPRA.es && /bank is waiting/.test(cp.msg.en), `comprar otro mientras espera: «${cp.msg?.es?.slice(0, 60)}…» (no se cobra dos veces)`);
       // Lo que ve el panel (la persona que paga, y otra) y el Super Admin.
       const fila = async (uid) => (await db.query(`select ${PA.RENOV_PANEL_SQL('patrocinio_negocio', '$2::uuid')} from sponsorships s where s.id = $1::bigint`, [S.id, uid])).rows[0];

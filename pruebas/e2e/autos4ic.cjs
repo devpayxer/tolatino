@@ -195,7 +195,7 @@ const CARGOS = `update dealer_settings s set doc_fee_cents = x.f, derived_on = n
   ok(await ve(ad.getByText('El precio en la puerta: con impuestos, placas y cargos del dealer, antes de firmar.')) && await ve(ad.getByText(/Cargo del dealer \$399 · tope del estado \$477/)), 'la línea fija y el cargo con el tope en el 360');
   const N2 = '2017 Honda Civic P4IC SALV', id2 = cid('P4IC SALV');
   const fila = ad.getByText(N2, { exact: true }).first().locator("xpath=ancestor::*[.//*[normalize-space(text())='Ocultar']][1]");
-  await fila.getByText('Ocultar', { exact: true }).first().click(); await ad.getByText('Título salvage sin decirlo', { exact: true }).first().click(); await ad.getByText('Confirmar', { exact: true }).first().click();
+  await fila.getByText('Ocultar', { exact: true }).first().click(); await ad.getByText('Otra cosa: fotos, datos, repetido', { exact: true }).first().click(); await ad.getByText('Título salvage sin decirlo', { exact: true }).first().click(); await ad.getByText('Confirmar', { exact: true }).first().click();
   ok(await espera(() => sql(`select status || ':' || coalesce(hidden_reason, '') from items where id = ${id2}`) === 'hidden:Título salvage sin decirlo'), 'ocultar un carro con motivo');
   ok(Number(sql(`select count(*) from audit_entries where action = 'autos.carro.ocultar' and target_id = '${NEG}' and reason = 'Título salvage sin decirlo'`)) >= 1, 'y queda en la auditoría');
   await ad.screenshot({ path: OUT + 'a4ic-admin-d.png', fullPage: true });

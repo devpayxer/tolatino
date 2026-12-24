@@ -25,16 +25,16 @@ export async function eventosMas(dia: string, t: string, cursor: string): Promis
 }
 
 /* Guardar / quitar un evento (corazón). Sin sesión: la pantalla manda a entrar y vuelve. Solo se guarda un evento que sale al público. */
-export async function evtGuardar(eventoId: string, poner = false): Promise<ResEvt> {
+export async function evtGuardar(eventoId: string): Promise<ResEvt> {
   if (!(await mismoOrigen())) return { ok: false };
   if (!ID.test(String(eventoId))) return { ok: false };
   const u = await yo();
   if (!u) return { ok: false, entrar: true };
   const r = await db().query<{ on: boolean }>(
     `with existe as (select 1 from event_dates where event_id = $3::bigint and listable limit 1),
-          quita as (delete from favorites where not $4::boolean and user_id = $1 and kind = 'event' and target_id = $2 returning 1),
-          pone as (insert into favorites (user_id, kind, target_id) select $1, 'event', $2 from existe where not exists (select 1 from quita) on conflict do nothing returning 1)
-     select exists (select 1 from pone) or ($4::boolean and exists (select 1 from existe)) as on`, [u.id, String(eventoId), String(eventoId), poner === true]);
+          quita as (delete from favorites where user_id = $1 and kind = 'event' and target_id = $2 returning 1),
+          pone as (insert into favorites (user_id, kind, target_id) select $1, 'event', $2 from existe where not exists (select 1 from quita) returning 1)
+     select exists (select 1 from pone) as on`, [u.id, String(eventoId), String(eventoId)]);
   const on = !!r.rows[0]?.on, ctx = await contexto();
   if (on) after(() => evento("guardar_evento", { ref: String(eventoId), userId: u.id }, ctx));
   return { ok: true, on };

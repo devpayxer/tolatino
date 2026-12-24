@@ -11,7 +11,8 @@ import { dineroAlNegocio } from "./devolucion-cancelar";
 import { escalarVencidas } from "./ayuda";
 import { esEstafa, pausarPorAyuda } from "./ayuda-estafa";
 import type { EntregaDe } from "./entrega-tarde";
-import { aceptarTarde, acordarRebaja, cobroEnMarcha, topeRebaja } from "./ayuda-acuerdo";
+import { acordarRebaja, topeRebaja } from "./ayuda-acuerdo";
+import { soloLectura } from "./vista-equipo";
 import { CITA_A_MEDIAS, ETAPA_SQL, etapaConCandado, PUEDE_NO_ATENDIDA, type Etapa } from "./ayuda-etapa";
 
 /* Ayuda con la cita (diseño neg-cita-help.js · TLCitaHelp bhelp: APP-NEG-CITA-AYUDA y su -ESTADO). La misma solicitud que
@@ -274,6 +275,7 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
       const { avisar, avisarNegocio } = await import("./avisos");
       await avisar(userId, "help_directo", { num: hnum }, { href: hrefAyuda(numero), ref: ["help", hnum] });
       const biz = (await db().query<{ biz: string }>(`select business_id as biz from operations where number = $1`, [numero])).rows[0]?.biz;
+      if (esEstafa(reason, rubro) && biz) await (await import("./visitas-inm")).avisarRetiradas(biz).catch(() => undefined); // S-40 · si falla, lo manda el barrido
       if (pausado != null && biz) await avisarNegocio(biz, "biz_help_pausa", { item: `«${pausado}»`, num: hnum }, { href: detPanel(biz, numero), ref: ["help", hnum] });
     }
     // «No tenían licencia» (Niños) también abre la cola Licencias, como «ley» de Profesionales.
@@ -311,10 +313,9 @@ class NoCabe extends Error { constructor(readonly m: Bi) { super("no_cabe"); } }
 export type AccionAyuda = "entendido" | "aceptar" | "revisar" | "devuelto" | "nodevuelto";
 export async function citaAyudaCliente(userId: string, numero: string, accion: AccionAyuda, clave: string): Promise<ResC> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
-  const h = (await db().query<{ id: string; op: string; status: string; decision: string | null; offer: number | null; reply_by: string | null; business_id: string; city_id: string; cat: string; wants: string; fuera: string | null; etapa: Etapa; ampliada: boolean; caida: boolean; antes: boolean }>(
+  const h = (await db().query<{ id: string; op: string; status: string; decision: string | null; offer: number | null; reply_by: string | null; business_id: string; city_id: string; cat: string; wants: string; fuera: string | null; etapa: Etapa; ampliada: boolean; caida: boolean }>(
     `select h.id::text, h.operation_id::text as op, h.status, h.decision, h.offer_cents as offer, h.reply_by::text, h.business_id, h.city_id, b.category_id as cat, h.wants, h.outside_refund as fuera, ${ETAPA_SQL} as etapa,
-            h.widened_at is not null as ampliada, coalesce(o.kind = 'appointment' and (o.status = 'cancelled' or o.status_detail = 'noshow') and h.reply_at < coalesce(o.done_at, o.cancelled_at), false) as caida,
-            coalesce(o.kind = 'appointment' and o.details->>'rubro' in ('auto', 'hogar') and o.status = 'done' and o.status_detail = 'done' and h.reply_at < o.done_at and h.agreed_state is null, false) as antes
+            h.widened_at is not null as ampliada, coalesce(o.kind = 'appointment' and (o.status = 'cancelled' or o.status_detail = 'noshow') and h.reply_at < coalesce(o.done_at, o.cancelled_at), false) as caida
        from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
       where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') and h.user_id = $2`, [numero, userId])).rows[0];
   if (!h) return no("Esa solicitud no existe.", "That request does not exist.");
@@ -371,26 +372,13 @@ export async function citaAyudaCliente(userId: string, numero: string, accion: A
       return si ? { ok: true, mensaje: { es: `Acordado: ${money(monto)} menos. Se aplica cuando se cierre tu cita.`, en: `Agreed: ${money(monto)} off. It is applied when your booking closes.` } } : cambio();
     }
     if (h.caida) return no("Tu cita no se dio, así que esa propuesta ya no vale: vale la regla de la cancelación. Si no estás de acuerdo, pide que To'Latino la revise.", "Your booking did not happen, so that offer no longer stands: the cancellation rule applies. If you disagree, ask To'Latino to review it.");
-    // D-3 · Lo propuso con la cita abierta y la cita se cerró sin que lo aceptara: vale lo mismo que antes. Mientras se termina de cobrar no se sabe cuánto vuelve a la tarjeta.
-    const tarde = h.antes && !!h.offer && h.offer > 0;
-    if (tarde && (await cobroEnMarcha(h.op, userId))) return no("Tu cita se está terminando de cobrar. Prueba en un minuto.", "Your booking is still being charged. Try again in a minute.");
     let devuelto = 0;
-    const llave = h.ampliada ? `ayc-v${h.id}` : `ayc-${h.id}`;
     const p = SIN_DINERO.has(rubroDe(h.cat, numero)) ? null : await depositoDe(h.op, { usuario: userId }), maxi = devolvible(p);
     if (h.offer && h.offer > 0 && p && maxi > 0) {
       const n = Math.min(h.offer, maxi);
-      const d = await devolverOperacion({ opId: h.op, centavos: n, kinds: KINDS_AYUDA, por: "business", actorId: h.reply_by, motivo: "Ayuda con la cita: propuesta aceptada", idem: llave });
+      const d = await devolverOperacion({ opId: h.op, centavos: n, kinds: KINDS_AYUDA, por: "business", actorId: h.reply_by, motivo: "Ayuda con la cita: propuesta aceptada", idem: h.ampliada ? `ayc-v${h.id}` : `ayc-${h.id}` });
       if (!d.ok) return { ok: false, msg: d.msg };
       devuelto = n;
-    }
-    if (tarde) {
-      const t = await aceptarTarde({ opId: h.op, ayuda: h.id, llave, negocio: h.business_id, propuesta: h.offer!, userId });
-      if (!t) return cambio();
-      if (t.persona > 0) await avisarPersona(h.business_id, numero, t);
-      const L: Bi[] = [];
-      if (t.salio > 0) L.push({ es: `Te devolvemos ${money(t.salio)} a tu tarjeta.`, en: `Refunding ${money(t.salio)} to your card.` });
-      if (t.persona > 0) L.push(t.pagado ? { es: `El negocio te devuelve ${money(t.persona)} en persona, como le pagaste.`, en: `The business gives you back ${money(t.persona)} in person, the way you paid.` } : { es: `En persona pagas ${money(t.persona)} menos; si ya le pagaste, el negocio te los devuelve.`, en: `You pay ${money(t.persona)} less in person; if you already paid, the business gives it back.` });
-      return { ok: true, mensaje: L.length ? { es: L.map((z) => z.es).join(" "), en: L.map((z) => z.en).join(" ") } : undefined };
     }
     // 9t2 · Lo devuelto lo suma el cierre de la devolución (lib/cobros: cerrarDelCaso, llave «ayc-<solicitud>-p<cobro>»), una vez, también si la
     // termina el barrido: aquí ya no se suma (antes se sumaba lo pedido, aunque la devolución hubiera quedado en camino).
@@ -409,15 +397,6 @@ export async function citaAyudaCliente(userId: string, numero: string, accion: A
   return { ok: true };
 }
 
-/* D-3 · Al negocio: aceptaron su propuesta con la cita ya cerrada y una parte se arregla en persona. */
-async function avisarPersona(negocio: string, numero: string, t: { salio: number; persona: number; pagado: boolean }) {
-  const h = (await db().query<{ num: string; cliente: string | null }>(`select h.number as num, u.first_name as cliente from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id where o.number = $1`, [numero])).rows[0];
-  if (!h) return;
-  const { avisarNegocio } = await import("./avisos");
-  await avisarNegocio(negocio, "biz_ayuda_persona", { cliente: h.cliente ?? "", num: h.num, tarjeta: t.salio > 0 ? { es: ` A su tarjeta volvieron ${money(t.salio)}.`, en: ` ${money(t.salio)} went back to their card.` } : "",
-    persona: t.pagado ? { es: ` Ya te había pagado en persona: devuélvele ${money(t.persona)}.`, en: ` They had already paid you in person: give back ${money(t.persona)}.` } : { es: ` En persona te paga ${money(t.persona)} menos; si ya te pagó, devuélveselos.`, en: ` They pay you ${money(t.persona)} less in person; if they already paid, give it back.` } }, { href: detPanel(negocio, numero), ref: ["help", h.num] });
-}
-
 /* ── El negocio ── */
 /* 22 dic (S4) · etapa: 'media' = la cita está en marcha (lo que se ofrezca queda acordado y se aplica al cerrar, hasta tope); 'sin' con el motivo «No me atendieron» = aceptar cancela la cita
    y devuelve lo pagado. */
@@ -428,7 +407,7 @@ export async function ayudaCitaPanel(negocio: string, numero: string): Promise<A
   const r = (await db().query<FilaA & { op: string; cat: string; etapa: Etapa }>(
     `select ${COLS}, h.operation_id::text as op, b.category_id as cat, ${ETAPA_SQL} as etapa from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
       where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') and h.business_id = $2`, [numero, negocio])).rows[0];
-  if (!r) return null;
+  if (!r || (r.cat === "NEG-SALUD" && soloLectura())) return null; // en Doctores, el equipo la ve en su caso, no en el panel del consultorio
   const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op, { negocio });
   const retenido = /^[AM]-/.test(numero) ? (await qAcceso<{ n: number }>({ negocio }, `select coalesce(sum(coalesce(held_cents, amount_cents)), 0)::int as n from payments where operation_id = $1::bigint and status = 'held'`, [r.op])).rows[0]?.n ?? 0 : 0;
   return { ...fila(r), devolvible: devolvible(p), tarjeta: tarjetaL(p), retenido, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };
@@ -567,7 +546,7 @@ export async function ayudasCitasNegocio(negocio: string) {
   return (await db().query<{ num: string; quien: string; reason: MotivoCita; vence: string; rub: string | null; plazoH: number }>(
     `select /* pantalla */ o.number as num, coalesce(u.first_name, 'Cliente') as quien, h.reason, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'market_order' then 'merc' when 'hold' then 'tienda' end) as rub, ${ISO(AYUDA_VENCE("h."))} as vence, ${AYUDA_HORAS("h.")} as "plazoH"
        from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id
-      where h.business_id = $1 and h.status = 'open' and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') order by h.created_at limit 10`, [negocio])).rows;
+      where h.business_id = $1 and h.status = 'open' and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') order by h.created_at limit 10`, [negocio])).rows.map((x) => (x.rub === "salud" && soloLectura() ? { ...x, reason: "otro" as const } : x));
 }
 
 /* Avisos de la ayuda con una cita (enlace a su solicitud o al detalle en el panel). */

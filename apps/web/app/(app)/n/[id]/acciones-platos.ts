@@ -14,5 +14,3 @@ async function quien() {
   return u ? { u } : { e: { ok: false as const, entrar: true as const, msg: ENTRA } };
 }
 export async function platoGuardar(item: string): Promise<R> { const q = await quien(); return q.e ?? guardarPlato(q.u.id, String(item ?? "")); }
-/* POR-4 · Al volver de entrar: solo guarda; si ya lo tenía, se queda. */
-export async function platoPoner(item: string): Promise<R> { const q = await quien(); return q.e ?? guardarPlato(q.u.id, String(item ?? ""), true); }

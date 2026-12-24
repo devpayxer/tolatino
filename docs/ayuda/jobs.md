@@ -60,8 +60,7 @@ notificaciones.
 **¿Por qué no puedo pedir el CV o los papeles?** Porque en To'Latino nadie tiene que mostrar su estatus, SSN ni pagar para
 pedir trabajo. Lo que necesitas saber se habla en la entrevista.
 
-**¿Quién ve mi teléfono?** Solo el negocio al que aplicaste y quien del equipo tenga acceso a «Lo que vendes», mientras tu solicitud siga viva. Si la retiras, no te
-seleccionan o cierran la vacante, dejan de verlo. Si te llamaron o te invitaron a una entrevista, lo ven hasta 30 días después de cubrirla.
+**¿Quién ve mi teléfono?** Solo el negocio al que aplicaste y quien del equipo tenga acceso a «Lo que vendes».
 
 ## English
 
@@ -115,5 +114,4 @@ seleccionan o cierran la vacante, dejan de verlo. Si te llamaron o te invitaron 
 **Why can't I ask for the résumé or papers?** Because at To'Latino nobody has to show their status or SSN, or pay, to ask for work. What you need to know is
 discussed in the interview.
 
-**Who sees my phone?** Only the business you applied to and whoever on the team has access to «What you sell», while your application is active. If you withdraw it, you are not
-selected or the job closes, they stop seeing it. If they called you or invited you to an interview, they see it up to 30 days after the job is filled.
+**Who sees my phone?** Only the business you applied to and whoever on the team has access to «What you sell».

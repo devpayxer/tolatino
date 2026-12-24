@@ -20,11 +20,6 @@ export const antesDe = (x: Limite, es: boolean) => es ? (x.dias <= 0 ? `antes de
 export const hastaEl = (x: Limite, es: boolean) => es ? (x.dias <= 0 ? `hasta ${laHora(x.h)}` : x.dias === 1 ? `hasta mañana a ${laHora(x.h)}` : `hasta el ${diaMes(x.ymd, true)} a ${laHora(x.h)}`)
   : x.dias <= 0 ? `until ${x.h}` : x.dias === 1 ? `until tomorrow at ${x.h}` : `until ${diaMes(x.ymd, false)} at ${x.h}`;
 export const limiteAviso = (x: Limite) => (x.dias <= 0 ? { es: x.h, en: x.h } : { es: `${x.h} del ${diaMes(x.ymd, true)}`, en: `${x.h} on ${diaMes(x.ymd, false)}` });
-/* 23 dic (Hogar D-3) · Una visita «Lista»: cuándo se cierra sola (lib/citas-salidas › CIERRE_SQL). Con una Ayuda que la frena, se dice que no se cierra; si nadie la va a cerrar sola, nada. */
-export type Cierre = { k: "horas"; h: number } | { k: "fecha"; el: Limite } | { k: "ayuda" } | null;
-export const cierraSola = (x: Cierre, es: boolean) => !x ? "" : x.k === "horas" ? (es ? ` Si no dices nada en ${x.h} horas, se cierra sola.` : ` If you say nothing in ${x.h} hours, it closes on its own.`)
-  : x.k === "fecha" ? (es ? ` Si no dices nada más ${antesDe(x.el, true)}, se cierra sola.` : ` If you say nothing else ${antesDe(x.el, false)}, it closes on its own.`)
-  : es ? " Con tu solicitud de ayuda pendiente no se cierra sola: antes te avisamos." : " With your help request pending it does not close on its own: we let you know first.";
 /* 23 dic (Hogar H-1b, reglas 6 y 7) · Los momentos de una solicitud de cita, dichos al cliente antes de enviar y en su cita. Solo pinta lo que calculó la base (lib/plazo-negocio.ts):
    abierto; fuera de su horario (nunca «está cerrado»: también vale para un local de 24 horas de noche); poco margen; y sin horario de apertura a la vista. */
 export type PlazoVista = { hasta: Limite; abierto: boolean; abre: Limite | null; poco: boolean };

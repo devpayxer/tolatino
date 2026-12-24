@@ -1,6 +1,7 @@
 "use client";
 /* ADM-ANALIT · Analítica (Super Admin.dc.html secAnalit) con lo que existe en la Fase 1: Resumen (embudo del directorio),
    Gente y negocios, Soporte y confianza, Búsquedas sin oferta y Exportar. Período 7 / 30 / 90 días en la URL. */
+import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { fotoFondo, PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
@@ -538,7 +539,7 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
         { k: E2("HOGAR · NO LLEGÓ EL CLIENTE", "HOME · CUSTOMER NO-SHOW"), v: String(hogar.no_llego), s: E2(`de ${hogar.visitas} visitas que ya pasaron`, `of ${hogar.visitas} visits that already happened`) },
         { k: E2("AUTO · CITAS", "AUTO · BOOKINGS"), v: String(auto.visitas), s: E2(`${auto.no_llego} no llegaron`, `${auto.no_llego} no-shows`) },
       ]), { type: "group", k: E2("ESTIMADOS: APROBADO CONTRA COBRADO", "ESTIMATES: APPROVED VS. CHARGED") }, kpis([
-        { k: E2("APROBADO", "APPROVED"), v: usd(est.aprobado), s: E2(`${est.con} trabajos terminados con estimado · con la visita, si es lo mínimo`, `${est.con} finished jobs with an estimate · with the visit, if it is the minimum`) },
+        { k: E2("APROBADO", "APPROVED"), v: usd(est.aprobado), s: E2(`${est.con} trabajos terminados con estimado`, `${est.con} finished jobs with an estimate`) },
         { k: E2("COBRADO", "CHARGED"), v: usd(est.cobrado), s: est.aprobado ? E2(`${pct(est.cobrado, est.aprobado)} de lo aprobado · nunca más`, `${pct(est.cobrado, est.aprobado)} of what was approved · never more`) : "—", dark: true },
         { k: E2("EXTRAS CON SU OK", "EXTRAS WITH THEIR OK"), v: String(est.extra), s: E2("algo que apareció y el cliente aprobó", "something that came up and the customer approved") },
       ]), ...autoSubBloques(), { type: "note", tone: "info", icon: "lock", t: E2("Solo cifras: nunca la casa, el carro ni quién pidió.", "Figures only: never the home, the car or who asked.") }]} />);
@@ -551,7 +552,7 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
       mes: E2("El día 1, 8 AM", "On the 1st, 8 AM")
     };
     const prog = (k: string) => d.programados?.find((x) => x.tab === k && x.status === "activo");
-    const cambiar = (k: string, cada: string | null) => start(async () => { const r = await programar(k, cada); setToast(r.mensaje ?? ""); if (r.ok) refrescar(router); });
+    const cambiar = (k: string, cada: string | null) => start(async () => { const r = await conRedAdm(() => programar(k, cada), E2("", "x") === "x"); setToast(r.mensaje ?? ""); if (r.ok) refrescar(router); });
     const cuando = (iso: string | null) => (iso ? new Intl.DateTimeFormat(d.l === "en" ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)) : E2("todavía no salió", "not sent yet"));
     const filas: Bloque[] = [{ type: "note", tone: d.exporta ? "info" : "warn", icon: d.exporta ? "calendar" : "lock", t: d.exporta ? E2("Te llegan a tu correo con las cifras de tus ciudades. Solo cifras: nunca quién.", "They arrive in your email with the figures for your cities. Figures only: never who.") : E2("Tu rol no programa reportes.", "Your role cannot schedule reports.") },
       { type: "rows", k: E2("REPORTES PROGRAMADOS", "SCHEDULED REPORTS"), items: TAB.map(([k, tt]) => { const p = prog(k); return { key: k, icon: "calendar", t: tt,
@@ -562,7 +563,7 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
       const usd = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       const hoy = d.diarios.find((x) => x.kind === "diario");
       filas.push({ type: "group", k: E2("REPORTE DIARIO AL FUNDADOR · 7:30 AM", "DAILY REPORT TO THE FOUNDER · 7:30 AM") },
-        { type: "acts", items: [{ l: E2("Mándamelo ahora", "Send it to me now"), icon: "bell", off: pend, onClick: () => start(async () => { const r = await reporteAhora(); setToast(r.mensaje ?? ""); }) }] },
+        { type: "acts", items: [{ l: E2("Mándamelo ahora", "Send it to me now"), icon: "bell", off: pend, onClick: () => start(async () => { const r = await conRedAdm(() => reporteAhora(), E2("", "x") === "x"); setToast(r.mensaje ?? ""); }) }] },
         { type: "rows", items: d.diarios.length ? d.diarios.map((x) => x.kind === "alerta"
           ? { key: `a${x.dia}`, icon: "warning", ifg: "var(--tl-danger)", t: E2(`${x.dia} · no salió a tiempo`, `${x.dia} · did not go out on time`), tag: E2("ALERTA", "ALERT"), tone: "danger", s: x.cifras.motivo === "tarde" ? E2(`Salió después de las 8:00 (${x.hora}).`, `Went out after 8:00 (${x.hora}).`) : E2("A las 8:00 no había salido.", "By 8:00 it had not gone out.") }
           : { key: `d${x.dia}`, icon: "bell", t: E2(`${x.dia} · salió ${x.hora}`, `${x.dia} · went out ${x.hora}`), r: usd(x.cifras.dinero?.bruto ?? 0),
@@ -587,7 +588,7 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
   } else if (d.tab === "exp") {
     const R = [["biz", "Negocios", "Businesses"], ["audit", "Historial", "History"], ["nosup", "Búsquedas sin oferta", "Searches without supply"]] as const;
     const bajar = (k: "biz" | "audit" | "nosup") => start(async () => {
-      const r = await exportar(k);
+      const r = await conRedAdm(() => exportar(k), E2("", "x") === "x");
       if (!r.ok) { setToast(r.mensaje); return; }
       if ("archivo" in r && r.archivo) {
         const a = document.createElement("a");

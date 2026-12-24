@@ -40,7 +40,10 @@ const VISTAS = [{ k: 'telefono', viewport: { width: 393, height: 852 }, deviceSc
     const panel = (n, num) => `/panel/${n.id}/hoy?det=cita:${num}`;
 
     console.log('1 · «No llegó»');
-    const antes = cita(hogar.id, Ana, 'hogar', 30, { dep: 2000 }), x1 = cita(hogar.id, Ana, 'hogar', -200, { dep: 2000 });
+    // «Desde las …» sale el día de la cita: de noche, la de dentro de 30 min caería mañana.
+    await require('../lib/negocio-nuevo.cjs').lejosDeMedianoche(240);
+    const faltan = Math.floor(Number(require('../lib/negocio-nuevo.cjs').sql(`select extract(epoch from date_trunc('day', now() at time zone 'America/New_York') + interval '1 day' - (now() at time zone 'America/New_York')) / 60`)));
+    const antes = cita(hogar.id, Ana, 'hogar', Math.min(30, faltan - 2), { dep: 2000 }), x1 = cita(hogar.id, Ana, 'hogar', -200, { dep: 2000 });
     const tel = await tab(Ana, VISTAS[0], 'es'), telD = await tab(Dora, VISTAS[0], 'es');
     await ir(tel, `/cita/${antes}`); await hay(tel, /Si nadie llega, podrás marcarlo desde las/, 'antes de su hora dice desde cuándo'); await foto(tel, 'cliente-no-llego-desde-telefono-es', tel.getByText(/Si nadie llega/));
     await cuatro(Ana, `/cita/${x1}`, 'cliente-no-llego', async (p, es, m) => {

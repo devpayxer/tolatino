@@ -3,6 +3,7 @@
    lo propio de tu categoría, lo que vendes, dónde y cuándo, tu foto y tu página) y «publicada». Teléfono: barra arriba y
    botón fijo abajo. Escritorio: pasos a la izquierda, tu página en vivo a la derecha. El borrador se guarda solo, en el
    servidor (para seguir desde otro teléfono) y en este equipo. */
+import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -85,7 +86,7 @@ export function Publica({ v }: { v: VistaPublica }) {
   // ¿Ya existe ese nombre en la ciudad? (lo decide el servidor)
   // «Reclámalo gratis» (fila SIN RECLAMAR de una categoría): la semilla viaja en el borrador hasta publicar.
   useEffect(() => { const s0 = sp.get("semilla"); if (s0 && /^\d{1,18}$/.test(s0)) setD((x) => (x.semilla === s0 ? x : { ...x, semilla: s0 })); }, [sp]);
-  useEffect(() => { const n = (d.name || "").trim(); if (n.length < 3) { setDup(null); return; } let vivo = true; const t = setTimeout(() => negocioIgual(n).then((r) => { if (vivo) setDup(r); }), 350); return () => { vivo = false; clearTimeout(t); }; }, [d.name]);
+  useEffect(() => { const n = (d.name || "").trim(); if (n.length < 3) { setDup(null); return; } let vivo = true; const t = setTimeout(() => negocioIgual(n).then((r) => { if (vivo) setDup(r); }).catch(() => undefined), 350); return () => { vivo = false; clearTimeout(t); }; }, [d.name]);
 
   // ── En qué paso estamos (mismas reglas del prototipo) ──
   const pedido = (sp.get("paso") ?? "A1").toUpperCase();
@@ -236,9 +237,10 @@ export function Publica({ v }: { v: VistaPublica }) {
         verPromo(); return;
       }
       setPublicando(true);
-      const r = await publicar(d);
+      const r = await conRed(() => publicar(d));
       setPublicando(false);
       // El código escrito no vale (lo dice el servidor): el campo queda abierto, en rojo, con lo escrito; nada se publicó.
+      if (esFallo(r)) { toast(r.msg[v.lang]); return; }
       if (!r.ok) { if (r.campo === "promo") { up({ promoOk: false, promoDias: 0 }); setPromoMal(true); toast(r.mensaje[v.lang]); verPromo(); return; } toast(r.mensaje[v.lang]); if (r.paso) go(r.paso as Paso); return; }
       try { localStorage.removeItem(KEY); } catch { /* */ }
       setPublicado(r.negocio); router.push(`${ruta}?paso=H1`);
@@ -333,7 +335,7 @@ export function Publica({ v }: { v: VistaPublica }) {
               ) : null}
               {usuario && !ui.back ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div style={{ display: "grid" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={v.lang} onOpen={() => publicado ? router.push(`/n/${publicado.id}`) : go((SEQ as readonly string[]).includes(d.last) ? (d.last as Paso) : "B1")} /></div>
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={v.lang} onOpen={() => publicado ? router.push(`/n/${publicado.id}`) : go((SEQ as readonly string[]).includes(d.last) ? (d.last as Paso) : "B1")} /></div>
                   {!publicado ? (
                     <div style={{ display: "flex", flexDirection: "column", padding: "4px 14px", borderRadius: 16, border: "1px solid rgba(11,14,18,.1)" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 11, padding: "10px 0" }}>

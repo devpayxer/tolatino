@@ -71,7 +71,7 @@ async function publicar(br) {
     const QUE = idDe('citaAccion', 'cita/[num]/acciones'), PASO = idDe('citaResponder', 'acciones-citas');
     H = await publicar(br); await H.p.goto(B + `/panel/${H.id}/hoy`); const h = H.id;
     const zp = await (await br.newContext(TEL)).newPage(); await entrar(zp, '5705550166'); await zp.goto(B + `/panel/${BAR}/hoy`);
-    const yo = (num, que, x) => accion(c, QUE, [num, que, x ?? null, 999999]), neg = (num, p) => accion(H.p, PASO, [h, num, p, null, null]), bar = (num, p) => accion(zp, PASO, [BAR, num, p, null, null]);
+    const yo = (num, que, x) => accion(c, QUE, x == null ? [num, que] : [num, que, x]), neg = (num, p) => accion(H.p, PASO, [h, num, p, null, null]), bar = (num, p) => accion(zp, PASO, [BAR, num, p, null, null]);
     const bien = (r, m) => { if (r?.ok !== true) throw new Error(`${m}: ${JSON.stringify(r)}`); };
     await c.goto(B + `/cita/${cita(h, 'hogar', 2000, { win: true })}`); await c.getByText('Visita confirmada').first().waitFor({ timeout: 20000 });
     let r, rs;

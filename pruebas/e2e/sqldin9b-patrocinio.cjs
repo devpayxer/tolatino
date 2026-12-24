@@ -75,9 +75,9 @@ Object.assign(CF, cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './avisos':
 Object.assign(RV, cargar('apps/web/lib/revision-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './dinero-alertas': alertas, './admin': { auditar: auditarStaff },
   './consulta-pasarela': K, './suscripcion': {}, './evt-liquidacion': {}, './renovar-retencion': {}, './devolucion-consulta': DC, './patrocinio': PA }));
 const valoresPat = async () => ({ patrocinio_semana_cents: 1500, patrocinio_mes_cents: 4500, patrocinio_puestos: 6, patrocinio_dias_adelante: 30, patrocinio_evt_semana_cents: 2000, patrocinio_evt_mes_cents: 6000, patrocinio_evt_puestos: 6 });
-Object.assign(PA, cargar('apps/web/lib/patrocinio.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts', {}), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: valoresPat }, './db': D, './cobros': cobros, './cobro-fuera': CF, './pagos/pasarela': { pasarela: P }, './categoria': {},
+Object.assign(PA, cargar('apps/web/lib/patrocinio.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: valoresPat }, './db': D, './cobros': cobros, './cobro-fuera': CF, './pagos/pasarela': { pasarela: P }, './categoria': {},
   './dinero-alertas': alertas, './avisos': avisos, './consulta-pasarela': K, './patrocinio-evento': PE }));
-Object.assign(PE, cargar('apps/web/lib/patrocinio-evento.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts', {}), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: valoresPat }, './db': D, './pagos/pasarela': { pasarela: P }, './patrocinio': PA, './avisos': avisos, './cobro-fuera': CF,
+Object.assign(PE, cargar('apps/web/lib/patrocinio-evento.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: valoresPat }, './db': D, './pagos/pasarela': { pasarela: P }, './patrocinio': PA, './avisos': avisos, './cobro-fuera': CF,
   './cobros': cobros, './evt-publico': {} }));
 
 const db = D.db();
@@ -234,7 +234,7 @@ const auditadas = (accion, e) => n1(`select count(*)::int as n from audit_entrie
       {
         // En Hazleton (ya abrió: se puede comprar): comprar otro en las fechas de la renovación que espera sería cobrar dos veces; «No renovar» la cierra en el acto.
         const T = await patEvento(b, u, pm, { vencido: true, ciudad: 'hzl' }), pi = await espera(T);
-        const cp = await PE.comprarPatrocinioEvento(b, T.e, u, { dur: 'week', desde: 'hoy', pm, renovar: false, clave: crypto.randomUUID(), visto: { total: (await valoresPat()).patrocinio_evt_semana_cents } });
+        const cp = await PE.comprarPatrocinioEvento(b, T.e, u, { dur: 'week', desde: 'hoy', pm, renovar: false, clave: crypto.randomUUID() });
         ok(!cp.ok && cp.msg.es === PA.RENOV_BANCO_COMPRA.es && cp.msg.en === PA.RENOV_BANCO_COMPRA.en, `comprar otro patrocinio del evento mientras la renovación espera: «${cp.msg?.es?.slice(0, 55)}…» (no se cobra dos veces)`);
         const r = await PE.renovarSoloEvento(b, T.e, u, T.id, false), I = await intE(T.id);
         ok(r.ok && /no se cobró nada/.test(r.msg?.es ?? '') && (await pat(T.id)).st === 'terminado' && (await pat(T.id)).nota === PA.RENOV_APAGADA.es && I.err === 'patrocinio_no_renueva' && P.liberadas.includes(pi) && await aLaVez('hzl', T.id) === 0,

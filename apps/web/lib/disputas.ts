@@ -9,7 +9,6 @@ import { pasarela } from "./pagos/pasarela";
    y avisa al dueño. To'Latino responde con la evidencia que ya tiene del pedido (línea de tiempo, lo que se pidió, la
    entrega, los mensajes) o acepta la devolución. Estados: needs_response → under_review → won | lost | accepted. */
 type Bi = { es: string; en: string };
-import { descuentoVisita } from "./cuenta-cita";
 import { usd as money } from "./dinero-comun";
 import type { ComoPago } from "./pago-local";
 export const MOTIVO: Record<string, Bi> = {
@@ -225,19 +224,18 @@ export async function evidenciaDe(disputa: string, staffId?: string | null): Pro
 /* 22 dic (D4) · Las líneas del recibo de una cita: lo reservado (si el estimado no lo reemplazó), cada línea aprobada en lo final y sin su impuesto, y el descuento del
    diagnóstico o la visita. Subtotal = total − impuesto, siempre; si algo no se explica con las líneas (el precio final de un «desde»), va dicho como ajuste. */
 async function reciboCita(op: string, L: { q: number; n: string; t: number }[], staffId: string | null | undefined): Promise<{ lineas: string[]; sub: number; pie: string[] } | null> {
-  const o = (await qAcceso<{ total: number; tax: number; base: number | null; credit: number; minimo: boolean; cierra: boolean; app: number; falta: number | null; como: ComoPago | null; dep: number }>(quienDisp(staffId),
-    `select o.total_cents as total, o.tax_cents as tax, e.base_cents as base, coalesce(e.credit_cents, 0) as credit, coalesce(e.visit_min, false) as minimo, o.status = 'done' and o.status_detail = 'done' as cierra, cita_en_persona(o.id) as falta, o.local_paid as como,
+  const o = (await qAcceso<{ total: number; tax: number; base: number | null; credit: number; cierra: boolean; app: number; falta: number | null; como: ComoPago | null; dep: number }>(quienDisp(staffId),
+    `select o.total_cents as total, o.tax_cents as tax, e.base_cents as base, coalesce(e.credit_cents, 0) as credit, o.status = 'done' and o.status_detail = 'done' as cierra, cita_en_persona(o.id) as falta, o.local_paid as como,
             case when o.details->>'rubro' in ('auto', 'hogar') then cita_deposito(o.id) else 0 end as dep,
             coalesce((select sum(p.amount_cents) from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded', 'refunded')), 0)::int as app
-       from operations o left join lateral (select x.base_cents, x.credit_cents, x.visit_min from estimates x where x.operation_id = o.id and x.status <> 'superseded' order by x.version desc limit 1) e on true
+       from operations o left join lateral (select x.base_cents, x.credit_cents from estimates x where x.operation_id = o.id and x.status <> 'superseded' order by x.version desc limit 1) e on true
       where o.id = $1::bigint and o.kind = 'appointment'`, [op])).rows[0];
   if (!o) return null;
-  const E = o.cierra ? (await db().query<{ n: string; t: number; fin: number; extra: boolean }>(
-    `select l.title->>'es' as n, l.is_extra as extra, coalesce(l.final_cents, l.line_total_cents) as fin, (coalesce(l.final_cents, l.line_total_cents) - case when l.line_total_cents > 0 then round(l.tax_cents::numeric * coalesce(l.final_cents, l.line_total_cents) / l.line_total_cents) else 0 end)::int as t
+  const E = o.cierra ? (await db().query<{ n: string; t: number; extra: boolean }>(
+    `select l.title->>'es' as n, l.is_extra as extra, (coalesce(l.final_cents, l.line_total_cents) - case when l.line_total_cents > 0 then round(l.tax_cents::numeric * coalesce(l.final_cents, l.line_total_cents) / l.line_total_cents) else 0 end)::int as t
        from estimate_lines l where l.operation_id = $1::bigint and l.decision = 'ok' and (l.is_extra or l.estimate_id = (select x.id from estimates x where x.operation_id = $1::bigint and x.status <> 'superseded' order by x.version desc limit 1)) order by l.is_extra, l.sort, l.id`, [op])).rows : [];
   const reemplaza = o.cierra && o.base === 0, F: [string, number][] = [...(reemplaza ? [] : L.map((x): [string, number] => [`${x.q} x ${x.n}`, x.t])), ...E.map((x): [string, number] => [`1 x ${x.n} (${x.extra ? "approved extra / extra aprobado" : "approved / aprobado"})`, x.t])];
-  const desc = descuentoVisita(o.credit, E.reduce((n, x) => n + x.fin, 0), E.some((x) => !x.extra), o.minimo); // la misma cuenta que el total
-  if (desc) F.push(["Visit or diagnosis credited / Se descuenta la visita o el diagnóstico", -desc]);
+  if (o.credit && E.some((x) => !x.extra)) F.push(["Visit or diagnosis credited / Se descuenta la visita o el diagnóstico", -o.credit]);
   const sub = o.total - o.tax, dif = sub - F.reduce((n, [, t]) => n + t, 0);
   if (dif && !L.length && !reemplaza) F.unshift(["Booked service / Servicio reservado", dif]);
   else if (dif) F.push([dif > 0 && o.cierra && o.dep === o.total ? "Deposit kept by the business / Depósito que se queda el negocio" : "Adjustment to the final price / Ajuste al precio final", dif]);
@@ -274,7 +272,7 @@ export async function archivosEvidencia(disputa: string, staffId?: string | null
   const entrega = pdfTexto(`Delivery and timeline / Entrega y línea de tiempo · #${o.num}`, [...e.lineas, ...(e.envio ? ["", `Delivered to / Entregado en: ${e.envio}`] : [])]);
   // 9n · La foto de la entrega (L1690): la misma imagen privada que tomó el repartidor (sin metadatos), si todavía está en el almacén.
   const foto: Archivo[] = [];
-  const fm = (await db().query<{ url: string }>(`select m.url from delivery_proofs p join media m on m.id = p.media_id where p.operation_id = $1::bigint and p.kind = 'foto' and m.purged_at is null`, [o.op]).catch(() => ({ rows: [] as { url: string }[] }))).rows[0];
+  const fm = (await db().query<{ url: string }>(`select m.url from delivery_proofs p join media m on m.id = p.media_id where p.operation_id = $1::bigint and p.kind = 'foto' and m.purged_at is null and not retencion_viva(m.id)`, [o.op]).catch(() => ({ rows: [] as { url: string }[] }))).rows[0];
   if (fm) { try { foto.push({ kind: "foto_entrega", cuerpo: await (await import("./medios")).leerObjeto(fm.url), nombre: `foto-entrega-${o.num}.jpg`, mime: "image/jpeg" }); } catch { /* sin almacén: va la constancia */ } }
   return [{ kind: "recibo", cuerpo: recibo, nombre: `recibo-${o.num}.pdf` }, { kind: "conversacion", cuerpo: conversacion, nombre: `conversacion-${o.num}.pdf` }, { kind: "entrega", cuerpo: entrega, nombre: `entrega-${o.num}.pdf` }, ...foto];
 }

@@ -5,11 +5,11 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 
 ## Qué hace
 - **Servicios:** cada servicio dice **cómo se cobra**, y eso es lo que el cliente ve:
-  - Auto: precio cerrado · desde (el final va en el estimado) · se cotiza (con un rango típico) · diagnóstico (es
-    lo mínimo: si lo arreglan ahí se descuenta de lo aprobado; si lo das gratis con el arreglo, no hay mínimo y solo lo paga quien no aprueba nada) · por goma · inspección del estado · por tamaño de carro (lavado:
+  - Auto: precio cerrado · desde (el final va en el estimado) · se cotiza (con un rango típico) · diagnóstico (se
+    descuenta siempre si lo arreglan ahí, o gratis con el arreglo) · por goma · inspección del estado · por tamaño de carro (lavado:
     carro, SUV o van) · grúa (no se reserva: el cliente llama).
   - Un servicio **por goma** (o por sensor o por eje) lo cobra por unidad: el cliente elige la cantidad al reservar y el total es precio × cantidad.
-  - Hogar: visita y diagnóstico (es lo mínimo: se descuenta de lo aprobado; si la das gratis con el arreglo, no hay mínimo y solo la paga quien no aprueba nada) · precio cerrado · por hora (con mínimo) · por
+  - Hogar: visita y diagnóstico (se descuenta siempre, o es gratis con el arreglo) · precio cerrado · por hora (con mínimo) · por
     medida (pie², cuarto o salida, con mínimo) · presupuesto en tu casa · emergencia 24/7 (con el recargo incluido) · plan
     (una visita y un cobro cada mes; otras frecuencias todavía no se ofrecen).
   - **Gratis:** en una **visita** o un **presupuesto en tu casa** (Hogar), y en un **precio cerrado**, un **diagnóstico** o una **inspección** (Auto), puedes
@@ -34,6 +34,9 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 |---|---|
 | «Se cotiza» sin rango, o el «hasta» menor que el «desde» | No deja guardar: «Pon el rango: desde y hasta.» |
 | Lavado sin el precio de algún tamaño | No deja guardar. |
+| Dejas apagado **Más depósito en trabajos grandes** o vacío el «solo si el trabajo cuesta desde» | Se guarda igual: el depósito es el mismo para todos los trabajos. |
+| El depósito pasa de $500, o el de un trabajo grande de $1,000 | No deja guardar y dice hasta cuánto. El que tenías sigue. |
+| Un precio que pasa del tope (por ejemplo, $20,000 en precio fijo) | No deja guardar: «El precio llega hasta $20,000.» Si es un extra, dice cuál: «El extra «Cerámica» llega hasta $2,000.» Para trabajos más caros, usa el presupuesto con su rango. |
 | Diagnóstico gratis sin decir cuánto cuesta si no lo arreglan | No deja guardar. |
 | Hogar: dejas una visita o un presupuesto de tu especialidad sin precio y sin marcar **Gratis** | No deja guardarlo a la vista: «Para guardar falta: el precio, o marca «Gratis»». Oculto sí se guarda. |
 | Hogar: tu depósito es más alto que lo que permite tu estado o el de la casa del cliente | Se retiene solo hasta el máximo; algunos estados ponen un máximo en trabajos grandes (por ejemplo, un tercio del total). El cliente ve ese mismo monto antes de reservar. |
@@ -61,10 +64,10 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 
 ### What it does
 - **Services:** each service says **how it is charged**, and that is what the customer sees:
-  - Auto: fixed price · from (the final price goes in the estimate) · quoted (with a typical range) · diagnosis (it is the minimum: credited against what is approved if they fix it
-    there; if you give it free with the repair, there is no minimum and only who approves nothing pays it) · per tire · state inspection · by car size (wash: car, SUV or van) · towing (it isn't booked: the customer calls).
+  - Auto: fixed price · from (the final price goes in the estimate) · quoted (with a typical range) · diagnosis (always deducted if they fix it
+    there, or free with the repair) · per tire · state inspection · by car size (wash: car, SUV or van) · towing (it isn't booked: the customer calls).
   - A **per tire** service (or per sensor or per axle) is charged per unit: the customer picks the quantity when booking and the total is price × quantity.
-  - Home: visit and diagnosis (it is the minimum: credited against what is approved; if you give it free with the repair, there is no minimum and only who approves nothing pays it) · fixed price · hourly (with a minimum) · by measure (sq ft, room or outlet, with
+  - Home: visit and diagnosis (always deducted, or free with the repair) · fixed price · hourly (with a minimum) · by measure (sq ft, room or outlet, with
     a minimum) · estimate at your home · 24/7 emergency (with the surcharge included) · plan (one visit and one charge every month; other frequencies are not offered yet).
   - **Free:** on a **visit** or an **estimate at your home** (Home), and on a **set price**, a **diagnosis** or an **inspection** (Auto), you can turn on
     **Free**. Your page says “Free”, it is booked with no deposit and, in Home, you show in the “Free estimate” filter. Leaving the price at $0 isn’t enough: with no price and without that mark, the service doesn’t show.
@@ -87,6 +90,9 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 |---|---|
 | «Quoted» with no range, or the «to» lower than the «from» | It doesn't let you save: «Set the range: from and to.» |
 | Wash without the price for one of the sizes | It doesn't let you save. |
+| You leave **Bigger deposit on big jobs** off or “only if the job costs from” empty | It saves all the same: the deposit is the same for every job. |
+| The deposit goes over $500, or the big job deposit over $1,000 | It doesn't let you save and says the limit. The one you had stays. |
+| A price over the limit (for example, $20,000 on a fixed price) | It doesn't let you save: “The price goes up to $20,000.” If it is an extra, it says which one: “The extra “Ceramic” goes up to $2,000.” For bigger jobs, use the estimate with its range. |
 | Free diagnosis without saying how much it costs if they don't fix it | It doesn't let you save. |
 | The client approves less than their deposit, or nothing | At closing, what is left goes back to their card. To charge for the trip, set a visit fee (in Auto, set a price on the diagnosis). |
 | They booked with «I don't know» for the size | You cannot mark it «Done» until you send the price and they answer. |

@@ -6,15 +6,14 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 ## Qué hace
 - **El negocio (o la silla) responde:** **Confirmar** (si hubo depósito, se cobra), **Otra hora** (el sistema propone la
   siguiente hora libre de esa persona; el negocio no la elige a mano) o **No puedo** (el depósito se libera).
-- **Vence sola:** si el negocio no contesta a tiempo, la solicitud vence y no se cobra nada: se suelta la retención del depósito. Lo mismo si no puede tomarla o si vence la otra hora que te propuso; el aviso dice cuánto se soltó de tu tarjeta. El plazo cuenta con el local abierto y la cita dice hasta cuándo, con su día (ver «Pedir una cita»).
+- **Vence sola:** si el negocio no contesta a tiempo, la solicitud vence y el depósito vuelve. El plazo cuenta con el local abierto y la cita dice hasta cuándo, con su día (ver «Pedir una cita»).
 - **El cliente:** acepta la otra hora (queda confirmada) o «No, gracias»; **Cambiar** (si está pendiente, cambia la misma
   solicitud; si está confirmada, el negocio acepta el cambio, o al instante si confirma solo; el depósito pasa a la nueva
   hora y no se cobra otra vez); **Cancelar**; **Voy tarde** (5, 10 o 15 min, desde 2 h antes); **Al calendario** (de un consultorio guarda solo «Cita», la hora y el
   enlace; de un profesional, el nombre de su oficina sin el trámite) y **Cómo llegar**; al terminar, **calificar** (reseña verificada «con cita»).
 - **El negocio, con una cita ya confirmada que no empezó:** la **pasa a otra persona** de su equipo (misma hora; el cliente recibe el nombre), **propone
   otra hora** (la cita sigue confirmada a la suya mientras el cliente contesta) o la **cancela** con un motivo que el cliente lee.
-- **El día de la cita (panel):** **Llegó · en atención** → **Terminada · cobrar**, o **No llegó**. «Llegó» se marca ese mismo día, desde 2 horas antes en Belleza
-  y en Doctores y 1 hora antes en Profesionales; «No llegó», pasada la hora y la espera que se le dijo al cliente.
+- **El día de la cita (panel):** **Llegó · en atención** → **Terminada · cobrar**, o **No llegó**.
 - **Al terminar (panel):** si reservó con «desde», el negocio pone el **precio final**. Luego marca **cómo le pagaron** lo que
   falta: efectivo, tarjeta en el local, otra forma o todavía no me pagó. El cliente lo ve en su cita, **según el negocio**.
   To'Latino no cobra nada con eso.
@@ -32,9 +31,6 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 | Cancelas una solicitud | Gratis; se libera. |
 | Cancelas una cita confirmada con tiempo (≥ las horas que pone el negocio) | Se devuelve completo (3 a 5 días hábiles). |
 | Cancelas tarde o no llegas | Se queda con el negocio (o con la silla). |
-| Abriste «Cancelar» cuando era gratis y al tocar ya cuesta | No se cancela nada. La hoja te dice cuánto cuesta ahora y tú decides otra vez. |
-| El negocio marca que no llegaste | Te avisamos, y tu cita dice qué pasó con el depósito. Si no fue así, toca **Ayuda con la cita**. Esa cita no abre una reseña. |
-| Reservaste con «desde» y el precio final fue mayor | Te avisamos con el precio final y el que viste al reservar. Si no es lo que acordaron, toca **Ayuda con la cita**. |
 | Cancelas cuando el negocio ya va en camino | El depósito se queda con el negocio. La hoja lo dice antes de confirmar. |
 | Nadie llega a tu casa (botón **No llegó**, pasada tu franja) | La visita se cancela y vuelve todo lo que pagaste en la app. El mismo día, antes de esa hora, tu cita dice desde cuándo podrás marcarlo. Una visita de tu plan se repone. |
 | Tu cita de Auto o de Hogar terminó | **Tu dinero** dice cuánto **pagaste en total** (depósito, lo cobrado a tu tarjeta y lo pagado en persona, menos lo que volvió) y, si falta algo, cuánto queda **por pagar**. |
@@ -44,7 +40,7 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 | Es una visita de tu plan mensual | Dice «Esta visita va incluida en tu plan». El cobro del mes está en tu plan. Un extra que apruebes se suma aparte. |
 | Nadie marca cómo terminó | Tu cita queda «sin marcar». No se cobra nada nuevo. Si algo no salió bien, pide ayuda desde la cita. Si ya habían acordado una rebaja en la Ayuda, la revisa el equipo de To'Latino. |
 | Auto y Hogar: apruebas menos que el depósito, o no apruebas nada | El total es lo que aprobaste. Lo que sobra del depósito vuelve solo a tu tarjeta al cerrar la cita (3 a 5 días hábiles). Ejemplo: $50 de depósito y $30 aprobados, vuelven $20. |
-| Una visita a tu casa (o a tu carro) está «Lista» y nadie la cierra | A las 48 horas se cierra sola, como si hubieras tocado **Todo bien**: se cobra solo lo que aprobaste y vuelve lo que sobró. Los dos reciben un aviso. Si pediste ayuda y sigue abierta o en revisión, no se cierra. Si el negocio ya te contestó, primero te avisamos cuándo se va a cerrar y qué se cobra; se cierra 48 horas después de ese aviso si no dices nada más. Si pasaron más de 60 días, no se cierra ni se cobra sola. |
+| Una visita a tu casa (o a tu carro) está «Lista» y nadie la cierra | A las 48 horas se cierra sola, como si hubieras tocado **Todo bien**: se cobra solo lo que aprobaste y vuelve lo que sobró. Los dos reciben un aviso. Si pediste ayuda, no se cierra hasta resolverla. |
 | Tu carro está listo en el taller | No se cierra sola: se cierra cuando lo recoges. |
 | Cambias la hora | Pasa a la nueva; si el negocio no acepta el cambio, sigues con tu cita actual. |
 | Cambias la hora cuando ya sería tarde para cancelar | Lo acepta el negocio, aunque confirme al instante. Mientras contesta, tu cita sigue a su hora. |
@@ -65,7 +61,6 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 ## Preguntas frecuentes
 **¿Cómo pasa, mueve o cancela el negocio una cita confirmada?** En el detalle de la cita: **Pasarla** (elige a quién, de quienes pueden; si nadie puede, dice por qué), **Proponer otra hora** (elige día y hora libre; tu cita sigue a la suya hasta que contestes) y **Cancelar cita** (con motivo; antes de tocar dice cuánto vuelve al cliente). Cancelar con dinero de por medio pide el permiso de Cobros.
 **¿Desde cuándo puede marcar «Voy en camino» y «Llegué»?** El panel lo dice en la cita. «Llegué» desde 1 hora antes; «Voy en camino» desde los minutos que fija To'Latino.
-**Soy el negocio: ¿puedo empezar antes de la hora?** Dentro de ese margen, sí. Antes, usa **Proponer otra hora**: cuando el cliente acepta, la cita pasa a esa hora.
 **¿Se puede confirmar sola una cita?** Solo si el negocio (o la silla) activó «confirmar al instante». Si no, hasta que
 responda el cliente ve «Solicitud enviada».
 **¿El negocio puede cambiar cómo pagué?** Se marca una vez. Solo «Todavía no me pagó» se puede cambiar después, a pagado.
@@ -85,7 +80,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 ### What it does
 - **The business (or the chair) responds:** **Confirm** (if there was a deposit, it is charged), **Another time** (the system proposes that
   person's next free time; the business does not pick it by hand) or **I can't** (the deposit is released).
-- **It expires on its own:** if the business does not answer in time, the request expires and nothing is charged: the hold for the deposit comes off. The same happens if it cannot take it or if the other time it proposed expires; the notice says how much came off your card. The time counts while the business is open and your appointment says until when, with its day (see “Booking”).
+- **It expires on its own:** if the business does not answer in time, the request expires and the deposit comes back. The time counts while the business is open and your appointment says until when, with its day (see “Booking”).
 - **The customer:** accepts the other time (it is confirmed) or «No, thanks»; **Change** (if it is pending, the same request is changed; if it
   is confirmed, the business accepts the change, or instantly if it confirms on its own; the deposit moves to the new time and is not charged
   again); **Cancel**; **Running late** (5, 10 or 15 min, from 2 hours before); **Add to calendar** (for a clinic it saves only «Booking», the time and
@@ -93,8 +88,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
   (a verified «with appointment» review).
 - **The business, with a confirmed appointment that has not started:** it **hands it over** to someone else on the team (same time; the customer gets the
   name), **proposes another time** (the appointment stays confirmed at its time while the customer answers) or **cancels** it with a reason the customer reads.
-- **On the day of the appointment (dashboard):** **Arrived · being seen** → **Done · charge**, or **Did not show**. «Arrived» can be marked that same day, from
-  2 hours before in Beauty and Doctors and 1 hour before in Professionals; «Did not show», after the time and the wait the customer was told.
+- **On the day of the appointment (dashboard):** **Arrived · being seen** → **Done · charge**, or **Did not show**.
 - **When it is done (dashboard):** if the customer booked with a «from» price, the business enters the **final price**. Then it marks **how they
   paid** the rest: cash, card in person, another way or not paid yet. The customer sees it on their booking, **according to the business**.
   To'Latino does not charge anything with that.
@@ -112,9 +106,6 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | You cancel a request | Free; it is released. |
 | You cancel a confirmed appointment in good time (≥ the hours the business sets) | It is refunded in full (3 to 5 business days). |
 | You cancel late or do not show | It stays with the business (or the chair). |
-| You opened «Cancel» when it was free and by the time you tap it has a cost | Nothing is canceled. The sheet tells you what it costs now and you decide again. |
-| The business marks that you did not show | We let you know, and your booking says what happened to the deposit. If that is not right, tap **Appointment help**. That booking does not open a review. |
-| You booked with a «from» price and the final price was higher | We let you know the final price and the one you saw when you booked. If that is not what you agreed, tap **Appointment help**. |
 | You cancel when the business is already on the way | The deposit stays with the business. The sheet says so before you confirm. |
 | Nobody shows up at your home (**Nobody came** button, after your window) | The visit is cancelled and everything you paid in the app comes back. The same day, before that time, your booking says from when you can mark it. A visit from your plan is made up. |
 | Your Auto or Home booking is over | **Your money** says how much **you paid in total** (deposit, what was charged to your card and what you paid in person, minus what went back) and, if something is missing, how much is **left to pay**. |
@@ -124,7 +115,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | It is a visit from your monthly plan | It says «This visit is included in your plan». The monthly charge is in your plan. An extra you approve is added on its own. |
 | Nobody marks how it ended | Your booking is left «unmarked». Nothing new is charged. If something went wrong, ask for help from the booking. |
 | Auto and Home: you approve less than the deposit, or nothing | The total is what you approved. What is left of the deposit goes back to your card on its own when the booking closes (3 to 5 business days). Example: $50 deposit and $30 approved, $20 goes back. |
-| A visit to your home (or your car) is «Ready» and nobody closes it | After 48 hours it closes on its own, as if you had tapped **All good**: only what you approved is charged and what was left goes back. Both get a notification. If you asked for help and it is still open or under review, it does not close. If the business already replied, we first tell you when it will close and what is charged; it closes 48 hours after that notice if you say nothing else. After more than 60 days it does not close or charge on its own. |
+| A visit to your home (or your car) is «Ready» and nobody closes it | After 48 hours it closes on its own, as if you had tapped **All good**: only what you approved is charged and what was left goes back. Both get a notification. If you asked for help, it does not close until that is solved. |
 | Your car is ready at the shop | It does not close on its own: it closes when you pick it up. |
 | You change the time | It moves to the new one; if the business does not accept the change, you keep your current appointment. |
 | You change the time of an Auto or Home booking | The same: you pick only the day and the time (or the 2-hour arrival window, if they come to you). The price, the deposit, the vehicle or home and what you already told them stay as they are. |
@@ -144,7 +135,6 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 ### FAQ
 **How does the business reassign, move or cancel a confirmed appointment?** In the appointment details: **Reassign** (pick who, among those who can; if nobody can, it says why), **Propose another time** (pick an open day and time; your booking stays at its time until you answer) and **Cancel booking** (with a reason; before tapping it says how much goes back to the client). Cancelling with money involved needs the Payouts permission.
 **From when can they mark «On my way» and «I arrived»?** The dashboard says it on the appointment. «I arrived» from 1 hour before; «On my way» from the minutes set by To'Latino.
-**I am the business: can I start before the time?** Within that margin, yes. Earlier than that, use **Propose another time**: once the customer accepts, the booking moves to that time.
 **Can an appointment confirm itself?** Only if the business (or the chair) turned on «confirm instantly». If not, until it responds the
 customer sees «Request sent».
 **Can the business change how I paid?** It is marked once. Only «Not paid yet» can be changed later, to paid.

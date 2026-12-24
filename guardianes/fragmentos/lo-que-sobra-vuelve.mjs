@@ -3,16 +3,15 @@
 //   (1) el piso del depósito sale de las dos cuentas a la vez (cita_total_final, la última versión, y dineroDe) y solo en Auto y Hogar;
 //   (2) la sobra la escribe solo la base, al cerrar, sin la parte de la rebaja acordada ni lo que ya va de vuelta;
 //   (3) se devuelve por devolverOperacion, con la llave de la cita, nunca más de lo que queda cobrado, y espera si hay otra devolución en camino o una disputa que no ganó el negocio;
-//   (4) la piden el cierre y el barrido;  (5) una visita «Lista» se cierra sola por el mismo camino que las demás, nunca con una Ayuda abierta o en revisión ni con el carro en el taller;
-//   con una contestada (D-3), solo 48 horas después de avisarle al cliente; de más de 60 días no se cierra ni se cobra sola; y lo que acepta después de cerrada vale una vez.
-// Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesLoQueSobra.cjs. Lo que pasa de verdad: pruebas/e2e/deposito-sobra.cjs y cierre-con-ayuda.cjs.
+//   (4) la piden el cierre y el barrido;  (5) una visita «Lista» se cierra sola por el mismo camino que las demás, nunca con una Ayuda sin resolver ni con el carro en el taller.
+// Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesLoQueSobra.cjs. Lo que pasa de verdad: pruebas/e2e/deposito-sobra.cjs.
 const G = "loQueSobraVuelve";
 export const NOMBRE = G;
 const D = "apps/web/lib/deposito-sobra.ts", E = "apps/web/lib/estimados.ts", S = "apps/web/lib/citas-salidas.ts", A = "apps/web/lib/ayuda-acuerdo.ts", B = "apps/web/lib/barrido.ts", M = "packages/db/migrations/0587_deposito_que_sobra.sql";
 
 export function loQueSobraVuelve({ existsSync, falla, sinComent, archivos, readFileSync }) {
   for (const f of [D, E, S, A, B, M]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de lo que sobra del depósito");
-  const t = Object.fromEntries([D, E, S, B, A].map((f) => [f, sinComent(f)]));
+  const t = Object.fromEntries([D, E, S, B].map((f) => [f, sinComent(f)]));
   const fn = (f, n) => { const i = t[f].search(new RegExp(`(?:export )?async function ${n}\\(`)); return i < 0 ? "" : t[f].slice(i, t[f].indexOf("\n}", i)); };
   const orden = (x, ...p) => { let i = -1; for (const y of p) { i = x.indexOf(y, i + 1); if (i < 0) return false; } return true; };
   const ultima = (re) => { const f = archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_.*\.sql$/.test(x) && existsSync(x) && re.test(readFileSync(x, "utf8"))).sort().at(-1) ?? M; return [f, readFileSync(f, "utf8").replace(/--[^\n]*/g, "").replace(/\s+/g, " ")]; };
@@ -37,10 +36,7 @@ export function loQueSobraVuelve({ existsSync, falla, sinComent, archivos, readF
   if (!orden(fn(E, "cobrarLiquidacion"), "await devolverRebaja(opId)", "await devolverSobra(opId)", ".length) return")) falla(G, E, 0, "cobrarLiquidacion devuelve la sobra aunque no quede nada por cobrar");
   if (!/"depositoSobra", async \(\) => \(await import\("\.\/deposito-sobra"\)\)\.barrerSobras\(\)/.test(t[B])) falla(G, B, 0, "el barrido termina las que se cortaron a la mitad");
   // (5)
-  const li = t[S].slice(t[S].indexOf("const ESPERA_H = `"), t[S].indexOf("async function cerrarListas("));
-  if (!/o\.status_detail = 'ready' and \$\{DOM_SQL\}/.test(li) || !li.includes("h.operation_id = o.id and h.status <> 'resolved' and not (h.status = 'answered' and ${AVISADA} and h.close_notice_at < now() - ${ESPERA_H}))`") || !/const LISTA = `[^`]*and not \$\{AYUDA_FRENA\}`/.test(li) || !/e\.kind = 'ready'/.test(li)) falla(G, S, 0, "una visita «Lista» se cierra sola solo a domicilio, contando desde que se marcó y sin una Ayuda abierta");
-  if (!li.includes("coalesce(h.close_notice_at > greatest(h.reply_at, ${LISTA_EN}), false)") || !orden(fn(S, "avisarCierre"), 'a.cliente(x.number, "cita_cierra_ayuda"', "set close_notice_at = now()", "and exists (select 1 from notif_once")) falla(G, S, 0, "con la Ayuda contestada, el plazo del cierre cuenta desde un aviso que sí le quedó al cliente, posterior a la respuesta");
-  if (!/const LISTA = `\$\{ES_LISTA\} and \$\{RECIENTE\}/.test(li) || !fn(S, "atascadasAlEquipo").includes("not ${RECIENTE}")) falla(G, S, 0, "una visita lista de más de 60 días no se cierra ni se cobra sola, tampoco al abrirla: con la Ayuda contestada pasa al equipo");
-  if (!orden(fn(A, "aceptarTarde"), "pg_advisory_xact_lock(hashtext('cita:' || $1))", "from refunds r", "and status = 'answered' and decision = 'alt' and agreed_state is null", "if (!h.rowCount) return null")) falla(G, A, 0, "una propuesta aceptada con la cita ya cerrada vale una sola vez, y descuenta lo que ya volvió a la tarjeta");
-  if (!orden(fn(S, "cerrarLista"), "pg_advisory_xact_lock(hashtext('cita:' || $1))", "${LISTA} for update of o", "status <> 'resolved' for update", "and ${LISTA}`", "depositoPendiente(c, x.id)", "cerrarCita(c, x.id)", "planLiquidar(c, x.id", "cobrarLiquidacion(x.id)")) falla(G, S, 0, "cerrarLista cierra como los demás cierres: con el candado, el total final y la liquidación");
+  const li = t[S].slice(t[S].indexOf("const LISTA = `"), t[S].indexOf("async function cerrarListas("));
+  if (!/o\.status_detail = 'ready' and \$\{DOM_SQL\}/.test(li) || !/from help_requests h where h\.operation_id = o\.id and h\.status <> 'resolved'/.test(li) || !/e\.kind = 'ready'/.test(li)) falla(G, S, 0, "una visita «Lista» se cierra sola solo a domicilio, contando desde que se marcó y sin una Ayuda abierta");
+  if (!orden(fn(S, "cerrarLista"), "pg_advisory_xact_lock(hashtext('cita:' || $1))", "${LISTA} for update of o", "depositoPendiente(c, x.id)", "cerrarCita(c, x.id)", "planLiquidar(c, x.id", "cobrarLiquidacion(x.id)")) falla(G, S, 0, "cerrarLista cierra como los demás cierres: con el candado, el total final y la liquidación");
 }

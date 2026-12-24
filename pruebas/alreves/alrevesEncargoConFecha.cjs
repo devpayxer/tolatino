@@ -134,7 +134,7 @@ const casos = [
   [G, PS, 'if (o.enc && o.mode === "delivery" && (paso === "encamino" || paso === "entregado")) {', 'if (false) {'],
   // La dirección antes de aceptar: en el pedido y en la agenda.
   [G, PS, 'o.details?.to?.street && !recorta ?', 'o.details?.to?.street ?'],
-  [G, PS, 'case when ${VT} then u.phone end as phone', 'u.phone'],
+  [G, PS, '&& !recorta ? o.phone', '? o.phone'],
   [G, TP, "o.details->'to'->>'zip' as zip", "o.details->'to'->>'street' as zip"],
   // La base: sin día, sin «Listo», sin cobro, sin prueba, en efectivo, en la puerta, la cuenta borrada.
   [G, MS, "::date < e.fecha then 'dia'", "::date < e.fecha - 30 then 'dia'"],

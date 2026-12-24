@@ -63,11 +63,12 @@ export async function nombrarPromotor(s: Staff, p: { telefono: string; ciudad: s
   if (!enCiudad(s, p.ciudad)) return mal("Esa ciudad no es tuya.", "That city is not yours.");
   if (m.length < 3) return mal("Escribe el motivo.", "Write the reason.");
   const cfg = await valores("promotor_dias_prueba");
+  let sinCuenta = false; // S-45 · no hay cuenta con ese teléfono: queda en la auditoría
   const r = await tx(async (c) => {
     const u = (await c.query<{ id: string; nombre: string | null; ya: boolean }>(
       `select u.id::text, u.first_name as nombre, exists (select 1 from promo_codes k where k.promoter_user_id = u.id and k.retired_at is null) as ya
          from users u where u.phone = $1 and cuenta_estado(u.status, u.status_until) in ('active', 'muted')`, [tel])).rows[0];
-    if (!u) return mal("Ese teléfono no tiene cuenta. La persona entra primero a To'Latino con su teléfono.", "That phone has no account. The person signs in to To'Latino with their phone first.");
+    if (!u) { sinCuenta = true; return mal("Ese teléfono no tiene cuenta. La persona entra primero a To'Latino con su teléfono.", "That phone has no account. The person signs in to To'Latino with their phone first."); }
     // 30 nov (0258 · revisión final de Fable, I1) · Nadie del equipo se nombra promotor (su cuenta, una que se juntó con la suya o la cuenta en que terminó):
     // el código le daría las recompensas de promotor (promotor_recompensa_cents). A esa persona la nombra otra del equipo. Guardián equipoNoActuaSobreSuPersona.
     if (await esSuPersona(c, s.id, u.id)) return mal("Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: como promotor te nombra otra persona del equipo.", "That phone belongs to your account, or one merged with yours: another team member names you as a promoter.");
@@ -84,7 +85,7 @@ export async function nombrarPromotor(s: Staff, p: { telefono: string; ciudad: s
       return { ok: true as const, msg: { es: `Listo: su código es ${code}.`, en: `Done: their code is ${code}.` }, code, uid: u.id };
     }
     return mal("No se pudo crear el código. Intenta otra vez.", "Could not create the code. Try again.");
-  });
+  }).finally(async () => { if (sinCuenta) await (await import("../admin-busqueda-rastro")).rastroSinResultado(s, { tel }, "crecimiento.promotor", { ciudad: p.ciudad }); });
   if (r.ok && "uid" in r) await avisar(r.uid, "mkt_promotor", { codigo: r.code, dias: cfg.promotor_dias_prueba }, { href: "/publica" });
   return r.ok ? bien(r.msg.es, r.msg.en, { code: "code" in r ? r.code : undefined }) : r;
 }

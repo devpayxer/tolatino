@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { compuerta } from "@/lib/app-nativa";
 import { defApp } from "@/lib/app-nativa-comun";
 import { idioma } from "@/lib/idioma";
 import { Pausa } from "../Estados";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "App en pausa · To'Latino", robots: { index: false } };
+export const generateMetadata = titulo("App en pausa · To'Latino", "App paused · To'Latino", { robots: { index: false } });
 
 /* 8a · «Esta app está en pausa» (interruptor app.cascara.{app} de Sistema › Apps, para emergencias): la cáscara no abre su entrada y ofrece
    la web. Si la app ya está abierta otra vez (o es la web), vuelve a la entrada. */
