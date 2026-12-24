@@ -90,7 +90,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "negocio.sello.quitar": E2("quitó el sello a", "removed the badge from"),
   "negocio.sello.aprobar": E2("aprobó el sello de", "approved the badge for"),
   "negocio.sello.pedir_dato": E2("pidió un dato a", "asked for information from"),
-  "negocio.sello.rechazar": E2("no aprobó el sello de", "didn’t approve the badge for"), "negocio.editar": E2("editó", "edited"), "negocio.especialidades": E2("cambió las especialidades de", "changed the specialties of"),
+  "negocio.sello.rechazar": E2("no aprobó el sello de", "didn’t approve the badge for"), "negocio.editar": E2("editó", "edited"), "negocio.cocina": E2("cambió dónde cocina", "changed where they cook for"), "negocio.especialidades": E2("cambió las especialidades de", "changed the specialties of"),
   "negocio.punto": E2("corrigió el punto en el mapa de", "corrected the map pin of"),
   "negocio.foto.quitar": E2("quitó una foto de", "removed a photo from"), "negocio.foto.restaurar": E2("restauró una foto de", "restored a photo of"),
   "negocio.staff.quitar": E2("quitó de la página a alguien de", "removed from the page someone at"),
