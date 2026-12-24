@@ -977,7 +977,7 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
   // S-98 · Si el banco abrió (o cerró) una disputa entre anotarla y mandarla, no se manda. Queda fallida, como si Stripe hubiera dicho que no: libera el saldo y, si nadie mira, alerta al equipo.
   const d = (await qAcceso<{ abierta: boolean }>({ sistema: "cobros" }, `select cobro_en_disputa(refunds.payment_id) as abierta from refunds where id = $1::bigint and status = 'pending' and manual_at is null and sent_at is null and (cobro_en_disputa(refunds.payment_id) or (cobro_al_banco(refunds.payment_id) > 0 and (select p.amount_cents from payments p where p.id = refunds.payment_id) - cobro_devuelto(refunds.payment_id) < cobro_al_banco(refunds.payment_id)))`, [r.id])).rows[0];
   if (d) {
-    await fallarDevolucionPago(r, "charge_disputed", o.barrido || o.nadieMira || r.por === "policy" ? "stuck" : null);
+    if (!(await fallarDevolucionPago(r, "charge_disputed", o.barrido || o.nadieMira || r.por === "policy" ? "stuck" : null, false, true))) return { ok: false, msg: enCamino(r.amt), enCamino: true }; // otro la mandó mientras tanto
     return { ok: false, msg: d.abierta ? EN_DISPUTA : DEL_BANCO, ...(d.abierta ? { disputa: true as const } : {}) };
   }
   // 9t7 · Que se manda (sent_at) y con qué dato buscable (gateway_ref), ANTES de la llamada y en una sentencia; el dato, solo la primera vez (un reintento de
@@ -998,7 +998,7 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
 /* El «no» de Stripe (al mandarla, o lo que dijo la consulta pasada la llave: 9t7), una vez: 'failed' libera el saldo (el tope cuenta solo lo pendiente y lo
    hecho) y su llave, con la fila del caso de Soporte en la misma transacción. alerta: «stuck» cuando nadie mira la pantalla (el barrido, una política);
    «fallida» cuando lo dijo la consulta (alerta refund_failed, con la auditoría del cierre). nunca: la consulta dijo que nunca llegó y el cobro cambió. */
-export async function fallarDevolucionPago(r: { id: string; amt: number; idem: string; biz: string | null; city: string | null }, codigo: string, alerta: "stuck" | "fallida" | null, nunca = false): Promise<boolean> {
+export async function fallarDevolucionPago(r: { id: string; amt: number; idem: string; biz: string | null; city: string | null }, codigo: string, alerta: "stuck" | "fallida" | null, nunca = false, sinMandar = false): Promise<boolean> {
   const f = await tx(async (c) => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "cobros" }); // Seguridad · S-02 (0471)
     // (Revisión de Fable de d46aac2, M3) El cobro PRIMERO: al pasar a 'failed', la base (refunds_fallida_al_banco, 0266) pide el cobro; el cierre de una
@@ -1008,8 +1008,8 @@ export async function fallarDevolucionPago(r: { id: string; amt: number; idem: s
     // mismo toque otra vez es otro intento, como antes, sin una fila que diga «hecha».
     const u = (await c.query<{ op: string; otra: string | null; raiz: string | null }>(
       `update refunds r set status = 'failed', attempts = least(10000, r.attempts + 1), last_error = left($2, 120), idem_key = left(r.idem_key, 180) || '~fallida-' || r.id::text
-         from payments p where r.id = $1::bigint and r.status = 'pending' and r.manual_at is null and p.id = r.payment_id
-       returning p.operation_id::text as op, r.retry_of::text as otra, (select split_part(x.idem_key, '~fallida-', 1) from refunds x where x.id = r.lines_of) as raiz`, [r.id, codigo])).rows[0];
+         from payments p where r.id = $1::bigint and r.status = 'pending' and r.manual_at is null and (not $3::boolean or r.sent_at is null) and p.id = r.payment_id
+       returning p.operation_id::text as op, r.retry_of::text as otra, (select split_part(x.idem_key, '~fallida-', 1) from refunds x where x.id = r.lines_of) as raiz`, [r.id, codigo, sinMandar])).rows[0];
     if (u?.otra) {
       // 0209 · La de otra vez de unos boletos: lo que la cancelación del evento contaba vuelve a restarse (devolverOtraVez lo había sumado).
       const cx = /^evtcx-(\d{1,18})-\d{1,18}$/.exec(u.raiz ?? "");
