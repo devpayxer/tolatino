@@ -21,10 +21,14 @@ const COBRO = `payments p join operations o on o.id = p.operation_id and o.kind 
                join event_dates d on d.id = (o.details->>'event_date_id')::bigint join events e on e.id = d.event_id`;
 const SE_CANCELO = `(d.status = 'cancelled' or e.status = 'cancelled')`;
 const VIVOS = `exists (select 1 from tickets t where t.operation_id = o.id and t.kind = 'paid' and t.status in ('valid', 'used'))`;
-/* La devolución que Stripe no hizo mientras el banco tenía el cobro, y que nadie resolvió después. Espera p y x = disputes. */
-const FALLIDA = `select r.id, r.amount_cents from refunds r where r.payment_id = p.id and r.status = 'failed' and r.initiated_by in ('event_cancelled', 'event_moved') and r.manual_at is null and r.outside_at is null
+/* La devolución que Stripe no hizo mientras el banco tenía el cobro, y que nadie resolvió después: la última de su cadena de «otra vez». Decide la PRIMERA de la cadena (de la cancelación
+   o del cambio de fecha), no quién pidió la última: el equipo pudo mandarla otra vez y fallar también. Espera p y x = disputes. */
+const FALLIDA = `select r.id, r.amount_cents from refunds r where r.payment_id = p.id and r.status = 'failed' and exists (select 1 from refunds h where h.id = coalesce(r.lines_of, r.id) and h.initiated_by in ('event_cancelled', 'event_moved')) and r.manual_at is null and r.outside_at is null
                     and r.chargeback_at is null and r.created_at <= x.closed_at and not exists (select 1 from refunds y where y.retry_of = r.id)
                     and exists (select 1 from ticket_refund_lines l where l.refund_id = coalesce(r.lines_of, r.id)) order by r.id desc limit 1`;
+/* El banco corrige después (0611: solo había sido una consulta) y de esa cadena ya se había mandado solo el resto: lo que falta de la primera. Espera p. */
+const FALTA_CADENA = `select h.amount_cents - r.amount_cents - coalesce((select sum(z.amount_cents) from refunds z where z.payment_id = p.id and z.idem_key like 'evtdsp-%' and z.retry_of is null and z.status in ('pending', 'done')), 0) as falta
+                         from refunds r join refunds h on h.id = r.lines_of where r.payment_id = p.id and r.amount_cents < h.amount_cents and not exists (select 1 from refunds y where y.retry_of = r.id) order by r.id desc limit 1`;
 /* El cargo que se quedó To'Latino cuando la persona canceló un boleto antes no se le debe. */
 const CARGOS = `coalesce((select sum(l.fee_kept_cents) from ticket_refund_lines l join refunds r on r.id = l.refund_id where r.payment_id = p.id and r.status in ('pending', 'done')), 0)`;
 const YA_ANOTADA = (k: string) => `exists (select 1 from refunds r where r.payment_id = p.id and split_part(r.idem_key, '~fallida-', 1) = ${k})`;
@@ -33,12 +37,13 @@ type Vuelta = { pid: string; op: string; num: string; city: string | null; cx: b
 const LLAVE = `'evtdsp-' || x.id || case when ${DEL_BANCO} > 0 then '-parte' else '' end`;
 /* Una fila por disputa cerrada de unos boletos cuya fecha se canceló (o cuya persona pidió su dinero por el cambio): lo que se le debe. */
 const VUELTA = `select p.id::text as pid, o.id::text as op, o.number as num, p.city_id as city, ${SE_CANCELO} as cx, ${DEVUELTO_EN_DUDA} as duda, ${YA_ANOTADA(LLAVE)} as ya, f.id::text as de, ${LLAVE} as llave, ${DEL_BANCO}::int as banco,
-         greatest(0, case when f.id is not null and ${DEL_BANCO} > 0 then least(f.amount_cents - refunds_banco_libre(p.id), ${RESTO_COBRO} - ${POR_FUERA})
+         greatest(0, case when f.id is not null and ${DEL_BANCO} > 0 then least(f.amount_cents - refunds_banco_libre(p.id), ${RESTO_COBRO} - ${POR_FUERA} - ${CARGOS})
                           when f.id is not null then f.amount_cents
+                          when k.falta is not null then least(k.falta - ${DEL_BANCO}, ${RESTO_COBRO} - ${POR_FUERA} - ${CARGOS})
                           when ${SE_CANCELO} and ${COBRO_DE_MAS} then ${RESTO_COBRO} - ${POR_FUERA}
                           when not ${VIVOS} and exists (select 1 from ticket_refund_lines l where l.operation_id = o.id and l.refund_id is null) then ${RESTO_COBRO} - ${POR_FUERA} - ${CARGOS}
                           else 0 end)::int as monto
-    from disputes x join ${COBRO.replace("payments p", "payments p on p.id = x.payment_id")} left join lateral (${FALLIDA}) f on (f.amount_cents <= ${RESTO_COBRO} or ${DEL_BANCO} > 0)
+    from disputes x join ${COBRO.replace("payments p", "payments p on p.id = x.payment_id")} left join lateral (${FALLIDA}) f on (f.amount_cents <= ${RESTO_COBRO} or ${DEL_BANCO} > 0) left join lateral (${FALTA_CADENA}) k on true
    where ${CERRADA} and p.kind = 'full' and p.status in ('captured', 'partially_refunded') and not ${EN_EL_BANCO}
      and (${SE_CANCELO} or exists (select 1 from ticket_choices z where z.operation_id = o.id and z.choice = 'refund'))`;
 
@@ -91,12 +96,18 @@ export async function anotarCobroDeMas(x: { pid: string; op: string }): Promise<
   });
 }
 
+const YA_LO_TIENE = `select distinct p.id::text as pid from payments p join refunds r on r.payment_id = p.id where r.status = 'failed' and evt_liq_fallida_abierta(r.id) and ${DEL_BANCO} > 0 and not ${EN_EL_BANCO}
+                        and cobro_tras_banco(p.id) = 0 and not exists (select 1 from refunds y where y.payment_id = p.id and y.status = 'pending' and y.manual_at is null) and not ${DEVUELTO_EN_DUDA} limit 100`;
+const CERRAR_COMPLETO = `select refunds_al_banco(p.id) as n from payments p where p.id = $1::bigint`;
 /* Barrido: lo que un proceso caído, un aviso que no llegó o una duda dejaron sin anotar. */
 export async function barrerDeudas(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("evtDeudas");
   let n = 0;
   const D = (await qAcceso<{ id: string }>({ sistema: "disputa-ganada" }, `select z.id::text from disputes z cross join lateral (${VUELTA} and x.id = z.id) v where z.status in ('won', 'lost', 'accepted') and not v.ya and not v.duda and v.monto > 0 order by z.id limit 100`)).rows;
   await B.cada(D, (x) => `disputa cerrada ${x.id}`, async (x) => { if (await anotarVueltaDisputa(x.id)) n++; });
+  // S-123 · La persona ya lo tiene todo (el banco + lo devuelto después de cerrarse la disputa): la fallida que siga abierta la cierra la base, y la liquidación deja de esperarla.
+  const T = (await qAcceso<{ pid: string }>({ sistema: "disputa-ganada" }, YA_LO_TIENE)).rows;
+  await B.cada(T, (x) => `cobro completo ${x.pid}`, async (x) => { await qAcceso({ sistema: "disputa-ganada" }, CERRAR_COMPLETO, [x.pid]); });
   await B.cada(await cobrosDeMas(null), (x) => `segundo cobro ${x.pid}`, async (x) => { if (await anotarCobroDeMas(x)) n++; });
   B.fin();
   return n;
@@ -104,9 +115,12 @@ export async function barrerDeudas(): Promise<number> {
 
 /* Para el aviso del resultado al organizador: ese dinero no se queda si la fecha se canceló (o la persona pidió su devolución antes). */
 export async function dineroDeDisputaCerrada(disputa: string): Promise<{ que: "cancelado" | "movido"; banco: number; todo: boolean } | null> {
-  const r = (await qAcceso<{ cx: boolean; mv: boolean; banco: number; todo: boolean }>({ sistema: "disputa-ganada" }, `select ${SE_CANCELO} as cx, exists (select 1 from ticket_choices z where z.operation_id = o.id and z.choice = 'refund') as mv, ${DEL_BANCO}::int as banco, ${DEL_BANCO} >= p.amount_cents as todo
+  const r = (await qAcceso<{ cx: boolean; mv: boolean; banco: number }>({ sistema: "disputa-ganada" }, `select ${SE_CANCELO} as cx, exists (select 1 from ticket_choices z where z.operation_id = o.id and z.choice = 'refund') as mv, ${DEL_BANCO}::int as banco
      from disputes x join ${COBRO.replace("payments p", "payments p on p.id = x.payment_id")} where x.id = $1::bigint`, [disputa])).rows[0];
-  return r?.cx || r?.mv ? { que: r.cx ? "cancelado" : "movido", banco: r.banco, todo: r.todo } : null;
+  if (!r?.cx && !r?.mv) return null;
+  // todo: no falta nada por volver (lo del banco más lo ya devuelto antes). Si el resto ya se anotó por esta disputa, o está por anotarse, sí falta.
+  const v = (await qAcceso<Vuelta>({ sistema: "disputa-ganada" }, `${VUELTA} and x.id = $1::bigint`, [disputa])).rows[0];
+  return { que: r.cx ? "cancelado" : "movido", banco: r.banco, todo: !v || (!v.ya && !(v.monto > 0)) };
 }
 
 /* Quien pide su dinero por el cambio de fecha cuando el banco ya cerró y dio solo una parte: la disputa por la que vuelve el resto (con los boletos ya anulados en esta transacción). */

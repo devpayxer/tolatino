@@ -351,9 +351,8 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
             -- 0266 · «Devuelta por fuera» (refund_failed de boletos): la misma regla que refunds_por_fuera.
             -- S-123 · Y si el banco ya dio una parte de una de cancelación o cambio de fecha, por fuera no se paga más de lo que falta (lo que falta lo manda solo el sistema).
             case when a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$'
-                  and not exists (select 1 from refunds z where z.id = case when a.subject_id ~ '^[0-9]{1,18}$' then a.subject_id::bigint end and z.initiated_by in ('event_cancelled', 'event_moved') and z.amount_cents > cobro_tras_banco(z.payment_id)
-                                    and exists (select 1 from disputes d where d.payment_id = z.payment_id and d.status in ('lost', 'accepted'))
-                                    and exists (select 1 from disputes d where d.payment_id = z.payment_id and d.status in ('won', 'lost', 'accepted') and d.closed_at >= z.created_at)) then (
+                  and not exists (select 1 from refunds z where z.id = case when a.subject_id ~ '^[0-9]{1,18}$' then a.subject_id::bigint end and exists (select 1 from refunds h where h.id = coalesce(z.lines_of, z.id) and h.initiated_by in ('event_cancelled', 'event_moved')) and z.amount_cents > cobro_tras_banco(z.payment_id)
+                                    and exists (select 1 from disputes d where d.payment_id = z.payment_id and d.status in ('lost', 'accepted'))) then (
               select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and evt_liq_fallida_abierta(f.id)
                  and not exists (select 1 from disputes d where d.payment_id = f.payment_id and d.status in ('needs_response', 'under_review'))) end as "porFuera",
             -- (Revisión de Fable de d46aac2, M1) «Devuelta por fuera» espera mientras el cobro tenga una disputa abierta (la base también).
