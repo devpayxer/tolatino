@@ -78,6 +78,7 @@ export function pedidoTarde({ existsSync, falla, sinComent }) {
   if (!/if \(z\.disputa\) return/.test(mc) || !/que === "no_recogido" && z\.ayuda\) return/.test(mc)) no(MT, "el mayoreo no se cierra con una disputa, ni «no lo recogieron» con ayuda abierta");
   if (!/await cajasVuelven\(c, o\.id\);/.test(mc)) no(MT, "las cajas vuelven al inventario en la misma escritura");
   if (!/centavos: pg\.falta,[^}]*idem: `ccx-\$\{o\.id\}`/.test(mc) || !/await devolverEncargo\(o\.id, actor\)/.test(mc)) no(MT, "vuelve todo lo cobrado, una vez, con la llave de los encargos");
+  if (!/if \(x\.may && !k\.startsWith\("mas"\)\) \{[\s\S]*?"biz_sin_recoger"[\s\S]*?=== false\) return;[\s\S]*?"ord_sin_recoger"/.test(de(t, "recordar"))) no(T, "antes de cerrar uno de mayoreo y devolverlo todo, se avisa al mayorista; sin ese aviso no se cierra");
   if (!/'no_recogido' and not o\.mayoreo and/.test(sinComent(CB))) no(CB, "lo de mayoreo que nadie recogió se devolvió: no cuenta como vendido");
 
   // (e) · Corre, avisa y se configura.

@@ -100,6 +100,10 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
     '{"es":"El pedido #{num} ya debía haber salido y {rep} todavía no lo recoge. Si está listo, llámale o asígnalo a otra persona.","en":"Order #{num} should have left by now and {rep} has not picked it up yet. If it is ready, call them or assign it to someone else."}'),
   ('ord_no_recogido', 'tx', null, true, 'sin_push', true, false, 'cliente', null, true, '{"es":"Tu pedido se cerró sin recoger","en":"Your order was closed without pickup"}',
     '{"es":"Nadie recogió el pedido {num} en {negocio}.{dinero}","en":"Nobody picked up order {num} at {negocio}.{dinero}"}'),
+  ('biz_sin_recoger', 'biz', null, true, 'sin_push', true, false, 'negocio', null, false, '{"es":"¿Ya recogieron un pedido?","en":"Was an order picked up?"}',
+    '{"es":"El pedido {num} está armado y no has marcado que se lo llevaran. Si ya lo recogieron, márcalo. Si no, se guarda hasta {hora}; después se cancela{dinero}.","en":"Order {num} is packed and you have not marked it as picked up. If they already took it, mark it. If not, it is held until {hora}; after that it is cancelled{dinero}."}'),
+  ('biz_no_recogido', 'biz', null, true, 'sin_push', true, false, 'negocio', null, false, '{"es":"Nadie recogió un pedido","en":"Nobody picked up an order"}',
+    '{"es":"El pedido {num} se cerró solo: pasó la hora y nadie lo recogió.{dinero}","en":"Order {num} closed automatically: its time passed and nobody picked it up.{dinero}"}'),
   ('ord_sin_respuesta', 'tx', 'ord', true, 'sin_push', true, false, 'cliente', null, false, '{"es":"{negocio} no contestó tu pedido","en":"{negocio} did not answer your order"}',
     '{"es":"El pedido #{num} se cerró porque el negocio no contestó a tiempo. No pagaste nada. Puedes pedir otra vez o buscar otro lugar.","en":"Order #{num} was closed because the business did not answer in time. You paid nothing. You can order again or find another place."}')
 on conflict (key) do nothing;

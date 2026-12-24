@@ -46,6 +46,7 @@ const casos = [
   [Y, '"no_recogido" && z.ayuda) return', '"no_recogido" && false) return', 'con ayuda abierta'],
   [Y, '    await cajasVuelven(c, o.id);\n', '', 'las cajas vuelven'],
   [Y, 'idem: `ccx-${o.id}`', 'idem: `may-${Date.now()}`', 'con la llave de los encargos'],
+  [T, 'if (x.may && !k.startsWith("mas"))', 'if (false)', 'se avisa al mayorista'],
   [L + 'cobros.ts', "'no_recogido' and not o.mayoreo and", "'no_recogido' and", 'no cuenta como vendido'],
   [AC, 'cancelarTardeCliente(u.id, num)', 'cancelarTardeCliente(u.id, num), void (await import("@/lib/mayoreo-tarde")).cancelarMayoreoTardeSolo(num)', 'cancelarMayoreoTardeSolo solo se usa en'],
   [L + 'barrido.ts', 'barrerPedidosTarde()', 'nada()', 'tiene que correr'],

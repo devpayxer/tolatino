@@ -12,7 +12,8 @@ const RUN = crypto.randomBytes(4).toString('hex'), B = `tmay-${RUN}`, OTRO = `tm
 const D = cargar('apps/web/lib/db.ts'), db = D.db(), q = (s, v = []) => db.query(s, v), q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
 // Los avisos: una vez por llave, como los de verdad.
 const mandados = [], llaves = new Set();
-const manda = (quien) => async (a, tpl, v, o = {}) => { const k = o.unaVez && `${o.unaVez}:${a}`; if (k && llaves.has(k)) return true; if (k) llaves.add(k); mandados.push({ quien, a, tpl, v, href: o.href }); return true; };
+let falla = null; // la plantilla que «no sale» en esta vuelta
+const manda = (quien) => async (a, tpl, v, o = {}) => { if (tpl === falla) return false; const k = o.unaVez && `${o.unaVez}:${a}`; if (k && llaves.has(k)) return true; if (k) llaves.add(k); mandados.push({ quien, a, tpl, v, href: o.href }); return true; };
 const avisos = { avisar: manda('persona'), avisarNegocio: manda('negocio'), avisarMuchos: async () => undefined };
 const de = (num, tpl) => mandados.filter((x) => x.tpl === tpl && x.v.num === num);
 let nPi = 0;
@@ -117,14 +118,18 @@ const vence = (n) => mueve(n, async (c, id) => { await c.query(`insert into noti
     await q(`update disputes set status = 'won' where id = $1::bigint`, [dp]); ok((await CX.cancelarTardeSolo(n)).ok && (await est(n)).devs === 1, 'ganada la disputa, sí'); q0 = await quedan();
 
     console.log('6 · Armado y nadie lo recoge');
-    n = await pide(); await era(n, 61); await M.pasoMayoreo(B, n, 'listo', DUENA); await listoHace(n, 61); ok(!(await CX.cancelarTardeCliente(U, n)).ok, 'armado: ya no va tarde'); await barre();
+    n = await pide(); await era(n, 61); await M.pasoMayoreo(B, n, 'listo', DUENA); await listoHace(n, 61); ok(!(await CX.cancelarTardeCliente(U, n)).ok, 'armado: ya no va tarde');
+    falla = 'biz_sin_recoger'; await barre(); falla = null; const sinAviso = await T.sinRecogerDelPanel(B, n); ok(de(n, 'ord_sin_recoger').length === 0 && !sinAviso.puede, 'si el aviso al mayorista no sale, no corre el reloj: se reintenta', sinAviso);
+    await barre(); const rb = de(n, 'biz_sin_recoger'); ok(rb.length === 1 && /todo/.test(rb[0].v.dinero.es) && rb[0].href.includes(`det=merc:${n}`), 'al mayorista también, por si ya se lo llevaron', rb);
     const r1 = de(n, 'ord_sin_recoger'); ok(r1.length === 1 && /se cancela y se te devuelve/.test(r1[0].v.que.es) && r1[0].href === `/mercado/${n}`, 'se le recuerda, con hasta cuándo y qué pasa después', r1);
     let sr = await T.sinRecogerDelPanel(B, n); ok(sr?.devuelve && !sr.puede && !!sr.hasta && !(await T.cerrarNoRecogido({ negocio: B, userId: DUENA }, n)).ok, 'antes de esa hora no se cierra', sr);
     ok((await T.guardarMas(B, n, DUENA)).ok && !(await T.guardarMas(OTRO, n, DUENA)).ok, 'el mayorista le da más tiempo');
     await vence(n); ok(!(await T.cerrarNoRecogido({ negocio: OTRO, userId: DUENA }, n)).ok, 'otro mayorista no lo cierra');
     const tres = await Promise.all([T.cerrarNoRecogido({ negocio: B, userId: DUENA }, n), T.cerrarNoRecogido({ negocio: B, userId: DUENA }, n)]); x = await est(n);
     ok(tres.every((r) => r.ok) && x.por === 'business' && x.motivo === 'no_recogido' && x.ref === x.cobro && x.devs === 1 && x.aud === 1 && (await quedan()) === q0 && de(n, 'ord_no_recogido').length === 1, 'dos toques a la vez: vuelve todo una vez, y las cajas', [tres, x, await quedan()]);
-    n = await pide(); await era(n, 61); await M.pasoMayoreo(B, n, 'listo', DUENA); await listoHace(n, 61); await barre(); await vence(n); await barre(); x = await est(n); ok(x.status === 'cancelled' && x.por === 'system' && x.motivo === 'no_recogido' && x.ref === x.cobro && de(n, 'biz_cx_tarde').length === 1, 'el reloj lo cierra solo y se lo dice al mayorista', x);
+    n = await pide(); await era(n, 61); await M.pasoMayoreo(B, n, 'listo', DUENA); await listoHace(n, 61); await barre(); await vence(n); await barre(); x = await est(n); ok(x.status === 'cancelled' && x.por === 'system' && x.motivo === 'no_recogido' && x.ref === x.cobro && de(n, 'biz_no_recogido').length === 1 && de(n, 'biz_cx_tarde').length === 0, 'el reloj lo cierra solo y se lo dice al mayorista', x);
+    n = await pide(); await era(n, 61); await M.pasoMayoreo(B, n, 'listo', DUENA); await listoHace(n, 61); await barre(); await vence(n); falla = 'ord_no_recogido'; await T.cerrarNoRecogido({ negocio: B, userId: DUENA }, n); falla = null;
+    await mueve(n, (c, id) => c.query(`update operations set cancelled_at = now() - interval '3 minutes' where id = $1`, [id])); await barre(); x = await est(n); ok(de(n, 'ord_no_recogido').length === 1 && x.devs === 1 && x.por === 'business' && de(n, 'biz_no_recogido').length === 0, 'lo cerró el mayorista y el aviso no salió: el barrido lo manda, sin devolver otra vez', [x, de(n, 'ord_no_recogido')]);
     n = await pide(); await era(n, 61); await M.pasoMayoreo(B, n, 'listo', DUENA); await listoHace(n, 61); await barre(); await vence(n);
     const car = await Promise.all([M.pasoMayoreo(B, n, 'entregado', DUENA), T.cerrarNoRecogido({ sistema: true }, n)]); x = await est(n); ok(car.filter((r) => r.ok).length === 1 && (x.status === 'done' ? x.devs === 0 : x.ref === x.cobro), '«Lo recogió» y el cierre a la vez: gana uno', [car, x]);
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }

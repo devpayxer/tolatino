@@ -244,8 +244,8 @@ const CUANDO_CLIENTE = `coalesce(d.new_at, ${PROMETIDA_SQL}) + ${AVISO_CLIENTE_S
 const LLAVE_CLIENTE = `'ord_tarde:' || o.id || case when d.new_at is null then '' else ':' || d.times end`;
 const marca = (k: string) => db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [k]);
 /* El recordatorio dice hasta cuándo se lo guardan y qué pasa con el dinero: es lo que vale. */
-type FilaG = { id: string; num: string; uid: string; negocio: string; hoy: string; hasta: string; app: boolean; alcohol: boolean; apura: boolean; may: boolean };
-const COLS_G = `o.id::text, o.number as num, o.user_id::text as uid, b.name as negocio, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, o.pay_mode = 'app' as app, o.alcohol, o.mayoreo as may, ${pared(HASTA_SQL)} as hasta,
+type FilaG = { id: string; num: string; uid: string; biz: string; negocio: string; hoy: string; hasta: string; app: boolean; alcohol: boolean; apura: boolean; may: boolean };
+const COLS_G = `o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, o.pay_mode = 'app' as app, o.alcohol, o.mayoreo as may, ${pared(HASTA_SQL)} as hasta,
   not negocio_abierto(o.business_id, ((${HASTA_SQL} - interval '5 minutes') at time zone c.timezone)::timestamp) and exists (select 1 from business_hours h where h.business_id = o.business_id and h.module = '' and h.open) as apura`;
 const guarda = (x: FilaG): Bi => { const h = cuando(x.hasta, x.hoy), ya: Bi = x.apura ? { es: " A esa hora el local ya está cerrado: pasa cuanto antes o escríbeles.", en: " The business is already closed by then: go as soon as you can or message them." } : { es: "", en: "" },
     id: Bi = { es: `${ya.es}${x.alcohol ? " Lleva tu identificación." : ""}`, en: `${ya.en}${x.alcohol ? " Bring your ID." : ""}` };
@@ -255,6 +255,11 @@ const guarda = (x: FilaG): Bi => { const h = cuando(x.hasta, x.hoy), ya: Bi = x.
 /* k: cuál de los recordatorios; cada uno sale una vez. */
 async function recordar(x: FilaG, k: string): Promise<void> {
   const llave = `ord_sin_recoger:${x.id}${k === "primero" ? "" : `:${k}`}`;
+  // Mayoreo: al cerrarse vuelve todo, así que quien vende se entera antes (por si ya se lo llevaron y no lo marcó). Sin ese aviso no se anota el recordatorio, y sin recordatorio no se cierra.
+  if (x.may && !k.startsWith("mas")) {
+    const h = cuando(x.hasta, x.hoy), d: Bi = x.app ? { es: " y se le devuelve todo", en: " and fully refunded" } : { es: "", en: "" };
+    if ((await (await import("./avisos")).avisarNegocio(x.biz, "biz_sin_recoger", { num: verNumero(x.num), hora: h, dinero: d }, { href: panelDe(x.biz, x.num), ref: ["order", x.num], unaVez: `biz_sin_recoger:${x.id}:${k}` })) === false) return;
+  }
   if ((await (await import("./avisos")).avisar(x.uid, "ord_sin_recoger", { num: verNumero(x.num), negocio: x.negocio, que: guarda(x) }, { href: paginaDe(x.num), ref: ["order", x.num], unaVez: llave })) !== false) await marca(llave);
 }
 /* Una alerta por pedido: se cierra sola cuando deja de estar atrasado. */

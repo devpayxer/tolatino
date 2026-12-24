@@ -15,7 +15,7 @@ Condición para encender el mayoreo. Es el mismo reloj del pedido y el encargo (
 | 3 | Sin noticias: el equipo lo ve a los `encargo_tarde_equipo_min` y se cancela solo a las `encargo_tarde_auto_h`, nunca sin haber avisado antes al mayorista | `SE_CANCELA_SOLO_SQL` |
 | 4 | Cancela una sola función: cobro por id, pedido, estado y reloj releídos con la fila tomada, cajas al inventario, devolución anotada, commit, pasarela | `cancelarMayoreoTarde` |
 | 5 | Vuelve todo, una vez, con la llave de los encargos | `ccx-<pedido>` |
-| 6 | Armado y nadie lo recoge: se recuerda igual y se guarda hasta el cierre del siguiente día que abre; el mayorista puede dar más tiempo. Después se cancela, **las cajas vuelven al inventario y se devuelve todo** | `cerrarNoRecogido` (mayoreo) |
+| 6 | Armado y nadie lo recoge: se recuerda igual, se le avisa también al mayorista (por si ya se lo llevaron y no lo marcó: sin ese aviso no se cierra) y se guarda hasta el cierre del siguiente día que abre; el mayorista puede dar más tiempo. Después se cancela, **las cajas vuelven al inventario y se devuelve todo** | `cerrarNoRecogido` (mayoreo) |
 | 7 | Con una disputa no se cierra solo: lo ve el equipo | `cancelarMayoreoTarde` |
 | 8 | Ya en camino no es de este reloj | `SIN_LISTO_SQL` |
 | 9 | Lo que se paga en el local: no hay nada que devolver y los avisos no hablan de dinero | `vuelve` |

@@ -42,7 +42,7 @@ async function cerrar(q: Quien, numero: string, que: "tarde" | "no_recogido"): P
       `select o.status, o.stage, o.cancel_reason as "motivoYa", o.cancelled_by as por, o.city_id as ciudad, ${reloj} as toca, ${que === "no_recogido" ? SIN_RECOGER_SQL : "true"} as vivo, ${MOTIVO_TARDE_SQL} as motivo, ${AYUDA_VIVA_SQL} as ayuda,
               exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa from operations o where o.id = $1::bigint`, [o.id])).rows[0]!;
     const suyo = que === "no_recogido" ? z.motivoYa === "no_recogido" : z.motivoYa === "sin_listo" || z.motivoYa === "sin_salir";
-    if (z.status === "cancelled" && suyo && z.por === POR[q.k]) return { ok: true, ya: true };
+    if (z.status === "cancelled" && suyo && (q.k === "sistema" || z.por === POR[q.k])) return { ok: true, ya: true };
     if (z.status !== "confirmed" || !z.vivo) return no("Este pedido ya cambió. Actualiza la pantalla.", "This order already changed. Refresh the screen.");
     if (!z.toca) return que === "no_recogido" ? no("Todavía no: se le guarda hasta la hora que le dijimos al cliente.", "Not yet: it is held until the time we told the client.")
       : no("Todavía no se puede cancelar: no ha pasado el plazo desde su hora.", "It cannot be cancelled yet: not enough time has passed since its time.");
@@ -78,6 +78,7 @@ async function avisar(op: string, d: DevCancelar): Promise<void> {
   if (o.m === "no_recogido") { await A.avisar(o.uid, "ord_no_recogido", { num: o.num, negocio: o.negocio, dinero: cli }, { href, ref, unaVez: `ord_no_recogido:${op}` }).catch(() => undefined); }
   const t = MOTIVO_TARDE_L[o.m as MotivoTarde | "no_recogido"], mot: Bi = { es: t.es.charAt(0).toLowerCase() + t.es.slice(1), en: t.en.charAt(0).toLowerCase() + t.en.slice(1) };
   if (o.m !== "no_recogido") await A.avisar(o.uid, "ord_cx_tarde", { negocio: o.negocio, num: o.num, motivo: mot, dinero: cli }, { href, ref, unaVez: `ord_cx_tarde:${op}` }).catch(() => undefined);
-  if (o.por !== "business") await A.avisarNegocio(o.biz, "biz_cx_tarde", { num: o.num, motivo: mot, dinero: { es: `${neg.es}${cajas.es}`, en: `${neg.en}${cajas.en}` }, quien: o.por === "user" ? { es: "El cliente canceló", en: "The client cancelled" } : { es: "Se canceló solo", en: "The system cancelled" } },
+  if (o.m === "no_recogido" && o.por !== "business") await A.avisarNegocio(o.biz, "biz_no_recogido", { num: o.num, dinero: { es: `${neg.es}${cajas.es}`, en: `${neg.en}${cajas.en}` } }, { href: panel, ref, unaVez: `biz_no_recogido:${op}` }).catch(() => undefined);
+  if (o.m !== "no_recogido" && o.por !== "business") await A.avisarNegocio(o.biz, "biz_cx_tarde", { num: o.num, motivo: mot, dinero: { es: `${neg.es}${cajas.es}`, en: `${neg.en}${cajas.en}` }, quien: o.por === "user" ? { es: "El cliente canceló", en: "The client cancelled" } : { es: "Se canceló solo", en: "The system cancelled" } },
     { href: panel, ref, unaVez: `biz_cx_tarde:${op}` }).catch(() => undefined);
 }
