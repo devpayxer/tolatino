@@ -17,6 +17,9 @@ export function cuentasDelCarro({ falla, sinComent }) {
   const pide = (ok, f, t) => { if (!ok) falla(G, f, 0, t); };
   // Placas y título.
   pide(!/tags\s*(?:\?\?|\|\|)(?!\s*0\))/.test(a + p + u + d) && /tags: b\.tags,/.test(a), A, "placas y título sin dato es null: la app no pone un número");
+  pide(!/coalesce\([^)]*tags_(own_)?cents,\s*[1-9]/.test(a + p), A, "ni en una consulta: un dato de placas que falta no se rellena");
+  pide(/export async function recalcularTotales\([^\n]*\n\s*await candadoCuentas\(c, negocio\);\s*const h = await herramientaAutos/.test(a) && (a.match(/await candadoCuentas\(c, negocio\);/g) ?? []).length >= 2, A, "el candado de las cuentas va antes de leer los carros: si no, se publica un total con placas viejas");
+  pide(["apps/web/app/(app)/n/[id]/ver/Visita.tsx", "apps/web/app/(app)/vis/[num]/VisEstado.tsx", "apps/web/app/panel/Visitas.tsx"].every((f) => /puertaK\(cp\.puerta, es\)/.test(sinComent(f))), C, "la solicitud de prueba de manejo, su estado y el panel rotulan el total con puertaK");
   pide(/alter column tags_cents drop default, alter column tags_cents drop not null;[\s\S]*alter column tags_cents drop default, alter column tags_cents drop not null;/.test(m), M, "ni el negocio ni el carro traen placas y título de fábrica");
   pide(/check \(otd_cents = price_cents \+ tax_cents \+ coalesce\(tags_cents, 0\) \+ doc_fee_cents\)/.test(m), M, "la base comprueba la suma, con «aparte» como nada");
   pide((a.match(/placasDe\(/g) ?? []).length >= 3 && !/taxBp, (h|s)\.tags,/.test(a), A, "al cotizar, al guardar y al recalcular, las placas de cada carro salen de placasDe");

@@ -7,6 +7,9 @@ const M = 'packages/db/migrations/1049_placas_y_titulo_por_carro.sql';
 const casos = [
   [A, 'tags: b.tags,', 'tags: b.tags ?? 15000,'],
   [A, 'placasDe(x.tagsOwn, s.tags, x.body, x.street)', 's.tags'],
+  [A, 'Promise<number> {\n  await candadoCuentas(c, negocio);', 'Promise<number> {'],
+  [A, 'v.tags_cents as "tagsC"', 'coalesce(v.tags_cents, 15000) as "tagsC"'],
+  ['apps/web/app/panel/Visitas.tsx', 'puertaK(cp.puerta, es)', '"EN LA PUERTA"'],
   [A, 'propias ?? (', 'propias || ('],
   [A, '(tags ?? 0)', '(tags ?? 15000)'],
   [C, 'BODY[b].calle && b !== "trailer"', 'BODY[b].calle || b !== "trailer"'],

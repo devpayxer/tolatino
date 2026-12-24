@@ -123,6 +123,16 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     for (const v of [-100, 100100, 1550, '210', NaN]) noOk(await A.autosHerramienta(B, { placas: v }), `placas y título que no valen (${v})`);
     ok(typeof (await con({ placas: 100100 })) === 'string', 'ni en el carro');
     let mal = false; try { await db.query(`update vehicle_listings set otd_cents = otd_cents + 100 where item_id = $1::bigint`, [c1.id]); } catch { mal = true; } ok(mal, 'la base rechaza un total que no es la suma');
+    // La carrera: un guardado a medias (el dueño le pone $50 a este carro) y el barrido a la vez. El barrido espera y usa lo que el dueño dejó.
+    const L = P.accion('lib/autos'), k1 = await db.connect(), k2 = await db.connect();
+    try {
+      await k1.query('begin'); await k1.query(`select 1 from businesses where id = $1 for update`, [B]);
+      await k1.query(`update vehicle_listings set tags_own_cents = 5000, tags_cents = 5000, otd_cents = price_cents + tax_cents + 5000 + doc_fee_cents, est_payment_cents = null, est_down_cents = null, est_apr_bp = null, est_months = null, est_total_cents = null where item_id = $1::bigint`, [c1.id]);
+      await k2.query('begin'); const barrido = L.recalcularTotales(k2, B); await new Promise((r) => setTimeout(r, 400));
+      await k1.query('commit'); await barrido; await k2.query('commit');
+    } finally { k1.release(); k2.release(); }
+    igual(await pl(c1.id), [5000, 5000], 'un barrido a la vez que un guardado no publica un total con las placas viejas');
+    ok((await A.autosGuardar(B, c1.id, carro(v1, { price: 1800000 }))).ok, 'quitarle el suyo'); igual(await pl(c1.id), [21000, 21000], 'vuelve al general');
     ok((await A.autosHerramienta(B, { placas: null })).ok, 'y las puede quitar'); igual(await pl(c1.id), [null, 0], 'el carro vuelve a decir que se cotizan aparte');
 
     console.log('4b · Garantía por carro, último carro y tasa (Va-1)');

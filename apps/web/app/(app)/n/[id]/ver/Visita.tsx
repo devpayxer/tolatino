@@ -9,7 +9,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type ComponentType } from "react";
-import { bhphTexto, pagoTexto, puertaTexto, usd as usdA } from "@/lib/autos-comun";
+import { bhphTexto, pagoTexto, puertaK, puertaTexto, usd as usdA } from "@/lib/autos-comun";
 import { ANIMALES_SERVICIO, EHO, NO_PAGUES, cuotaTexto, mudarteTexto, usd } from "@/lib/inmuebles-comun";
 import { AVISO_NOTA, LICENCIA, QUE, QUIEN, TENGO_LICENCIA, diaVis, horaVis, soloLlamada, type Bi } from "@/lib/visitas-inm-comun";
 import type { BookingVis } from "@/lib/visitas-inm";
@@ -78,7 +78,7 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
   // ── Lo copiado: el total que se muestra (Para mudarte · En la puerta · el precio del servicio). Lo calculó el servidor. ──
   const totalL = it.que === "visita" ? (cp.moveIn != null ? usd(cp.moveIn) : cp.price != null ? usd(cp.price) : "—")
     : prueba ? (cp.puerta ? usdA(cp.puerta.otd) : "—") : llamada ? E2("Gratis", "Free") : cp.svcCents ? usd(cp.svcCents) : E2("Gratis", "Free");
-  const totalK = it.que === "visita" ? (cp.moveIn != null ? E2("PARA MUDARTE", "TO MOVE IN") : E2("PRECIO", "PRICE")) : prueba ? E2("EN LA PUERTA", "OUT THE DOOR") : E2("COSTO", "COST");
+  const totalK = it.que === "visita" ? (cp.moveIn != null ? E2("PARA MUDARTE", "TO MOVE IN") : E2("PRECIO", "PRICE")) : prueba ? (cp.puerta ? puertaK(cp.puerta, es) : E2("EN LA PUERTA", "OUT THE DOOR")) : E2("COSTO", "COST");
   const totalS = it.que === "visita" ? (cp.moveIn != null ? mudarteTexto({ rent: cp.rent, dep: cp.dep, appFee: cp.appFee, fees: cp.fees, moveIn: cp.moveIn }, es) : cp.cuota != null ? cuotaTexto(cp.cuota, cp.downPct, es) : "")
     : prueba && cp.puerta ? [puertaTexto(cp.puerta, es), pagoTexto(cp.est, es), bhphTexto(cp.bhph, es)].filter(Boolean).join(". ") : "";
 

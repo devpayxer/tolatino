@@ -118,6 +118,12 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
 }
 export const autosPanel = herramientaAutos;
 
+/* El candado de las cuentas de un negocio: su ficha y después su herramienta, siempre en ese orden y ANTES de leer o tocar un carro. Así dos guardados, o un guardado y el
+   barrido, van uno detrás del otro y nadie escribe un total con datos que otro acaba de cambiar. */
+async function candadoCuentas(c: PoolClient, negocio: string) {
+  await c.query(`select 1 from businesses where id = $1 for no key update`, [negocio]);
+  await c.query(`select 1 from dealer_settings where business_id = $1 for update`, [negocio]);
+}
 /* La fila de Tu herramienta nace con lo que dice la página (para no apagar nada sin querer). */
 export async function asegurarFila(c: PoolClient, negocio: string, actor: string | null) {
   const h = await herramientaAutos(negocio, c);
@@ -131,9 +137,10 @@ export async function asegurarFila(c: PoolClient, negocio: string, actor: string
 /* ── Los totales de TODOS los carros del negocio (los vendidos se quedan como se vendieron): el tope, el impuesto de hoy, placas, cargo,
    el pago de ejemplo y compre aquí pague aquí. Una sola escritura por lote (sin N+1). Devuelve cuántos cambiaron. ── */
 export async function recalcularTotales(c: PoolClient, negocio: string): Promise<number> {
+  await candadoCuentas(c, negocio);
   const h = await herramientaAutos(negocio, c);
   if (!h || h.taxBp == null) return 0;
-  const s = (await c.query<{ fee: number; tags: number | null }>(`select doc_fee_cents as fee, tags_cents as tags from dealer_settings where business_id = $1 for update`, [negocio])).rows[0];
+  const s = (await c.query<{ fee: number; tags: number | null }>(`select doc_fee_cents as fee, tags_cents as tags from dealer_settings where business_id = $1`, [negocio])).rows[0];
   if (!s) return 0;
   const fee = Math.min(s.fee, h.tope);
   if (fee !== s.fee) await c.query(`update dealer_settings set doc_fee_cents = $2, updated_at = now() where business_id = $1`, [negocio, fee]);
@@ -278,6 +285,7 @@ export async function cambiarEstadoCarro(c: PoolClient, negocio: string, itemId:
   if (!ID.test(String(itemId))) return err("Ese vehículo no existe.", "That vehicle does not exist.");
   const st = String(st0) as EstadoCarro;
   if (!["lot", "pending", "sold", "hidden"].includes(st)) return err("Elige el estado.", "Pick the status.");
+  await candadoCuentas(c, negocio);
   await cerrarAnuncio(c, negocio, itemId); // S-40 · el artículo primero: quien pide una prueba ahora mismo espera
   const x = (await c.query<{ status: EstadoCarro; vin: string | null }>(
     `select v.status, v.vin from vehicle_listings v join items i on i.id = v.item_id where v.item_id = $1::bigint and v.business_id = $2 and i.removed_at is null for update of v`, [itemId, negocio])).rows[0];

@@ -140,7 +140,7 @@ const CARGOS = `update dealer_settings s set doc_fee_cents = x.f, derived_on = n
   // Va-1 (D1) · Placas y título: el general se puede vaciar («se cotizan aparte» y sale del total) y volver a poner.
   await llenar(p, 'PLACAS Y TÍTULO · LOS QUE VAN POR LA CALLE', ''); await clic(p.getByRole('button', { name: 'Guardar placas y título', exact: true }));
   ok(await espera(() => sql(`select coalesce(tags_cents::text, 'nada') from dealer_settings where business_id = '${NEG}'`) === 'nada' && totalesBien()) && sql(`select otd_cents from vehicle_listings where vin = '2HGFC2F56GATL0001'`) === '1301300', 'sin placas y título puestos: no entran en ningún total (Civic $13,013)');
-  const pl = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); mira(pl); await pl.goto(`${B}/n/${NEG}`);
+  const pl = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); await pl.goto(`${B}/n/${NEG}`);
   ok(await ve(pl.getByText(/EN LA PUERTA, SIN PLACAS/).first()), 'y la página rotula el total «EN LA PUERTA, SIN PLACAS»'); await pl.screenshot({ path: OUT + 'a4ic-sin-placas-m.png', fullPage: true }); await pl.context().close();
   await llenar(p, 'PLACAS Y TÍTULO · LOS QUE VAN POR LA CALLE', '150'); await clic(p.getByRole('button', { name: 'Guardar placas y título', exact: true }));
   ok(await espera(() => sql(`select tags_cents from dealer_settings where business_id = '${NEG}'`) === '15000' && totalesBien()), 'con $150 puestos por el dealer vuelven a entrar en el total');

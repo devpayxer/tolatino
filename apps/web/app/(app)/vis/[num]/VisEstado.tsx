@@ -9,7 +9,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
-import { bhphTexto, pagoTexto, puertaTexto, usd as usdA } from "@/lib/autos-comun";
+import { bhphTexto, pagoTexto, puertaK, puertaTexto, usd as usdA } from "@/lib/autos-comun";
 import { ANIMALES_SERVICIO, EHO, cuotaTexto, mudarteTexto, usd } from "@/lib/inmuebles-comun";
 import { LICENCIA, QUE, cuandoVis, diaVis, horaVis, soloLlamada, type Bi } from "@/lib/visitas-inm-comun";
 import type { VisVista } from "@/lib/visitas-inm";
@@ -63,7 +63,7 @@ export function VisEstado({ x, es, franja = null }: { franja?: ReactNode; x: Vis
   const pos = ({ pending: 0, change_proposed: 0, confirmed: 1, done: 3 } as Record<string, number>)[x.estado];
   const steps = pos == null || noFue ? [] : x.pasos.map((p, i) => ({ label: nm(p.t), time: "", state: i < pos ? "done" : i === pos ? "current" : "next" }));
   const totalL = x.que === "visita" ? (cp.moveIn != null ? usd(cp.moveIn) : cp.price != null ? usd(cp.price) : "") : prueba ? (cp.puerta ? usdA(cp.puerta.otd) : "") : cp.svcCents ? usd(cp.svcCents) : "";
-  const totalK = x.que === "visita" ? (cp.moveIn != null ? E2("PARA MUDARTE", "TO MOVE IN") : E2("PRECIO", "PRICE")) : prueba ? E2("EN LA PUERTA", "OUT THE DOOR") : E2("PRECIO", "PRICE");
+  const totalK = x.que === "visita" ? (cp.moveIn != null ? E2("PARA MUDARTE", "TO MOVE IN") : E2("PRECIO", "PRICE")) : prueba ? (cp.puerta ? puertaK(cp.puerta, es) : E2("EN LA PUERTA", "OUT THE DOOR")) : E2("PRECIO", "PRICE");
   const detalleTotal = x.que === "visita" ? (cp.moveIn != null ? mudarteTexto({ rent: cp.rent, dep: cp.dep, appFee: cp.appFee, fees: cp.fees, moveIn: cp.moveIn }, es) : cp.cuota != null ? cuotaTexto(cp.cuota, cp.downPct, es) : "")
     : prueba && cp.puerta ? [puertaTexto(cp.puerta, es), pagoTexto(cp.est, es), bhphTexto(cp.bhph, es)].filter(Boolean).join(". ") : "";
   const rows: [string, string][] = [[nm(x.que === "visita" ? { es: "PROPIEDAD", en: "PROPERTY" } : prueba ? { es: "CARRO", en: "CAR" } : { es: "SERVICIO", en: "SERVICE" }), nm(x.item)],

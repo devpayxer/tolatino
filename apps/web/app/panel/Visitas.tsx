@@ -6,7 +6,7 @@
    vigente»; nunca el número), el carro a cambio, la nota y la dirección del cliente de una prueba en casa SOLO confirmada (cada vista queda
    en la auditoría). Nada se cobra. */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { pagoTexto, puertaTexto, usd as usdA } from "@/lib/autos-comun";
+import { pagoTexto, puertaK, puertaTexto, usd as usdA } from "@/lib/autos-comun";
 import { ANIMALES_SERVICIO, EHO, mudarteTexto, usd } from "@/lib/inmuebles-comun";
 import { MOTIVO_INM, QUE, cuandoVis, type Bi, type TradeIn } from "@/lib/visitas-inm-comun";
 import type { FilaVis, VisDetalle, VisPanel } from "@/lib/visitas-inm";
@@ -104,7 +104,7 @@ export function visDetalleBloques(c: Ctx): Sec {
     { type: "kv", items: [
       { k: E2("QUÉ", "WHAT"), v: nm(c, Q.t) }, { k: prueba ? E2("CARRO", "CAR") : x.que === "visita" ? E2("PROPIEDAD", "PROPERTY") : E2("SERVICIO", "SERVICE"), v: `${nm(c, x.item)}${nm(c, x.sub) ? ` · ${nm(c, x.sub)}` : ""}` },
       { k: E2("CUÁNDO", "WHEN"), v: cuandoVis(x.dia, x.min, es) }, { k: E2("DÓNDE", "WHERE"), v: donde },
-      ...(total ? [{ k: x.que === "visita" ? (cp.moveIn != null ? E2("PARA MUDARTE · LO QUE VIO", "TO MOVE IN · WHAT THEY SAW") : E2("PRECIO · LO QUE VIO", "PRICE · WHAT THEY SAW")) : prueba ? E2("EN LA PUERTA · LO QUE VIO", "OUT THE DOOR · WHAT THEY SAW") : E2("PRECIO", "PRICE"), v: total }] : []),
+      ...(total ? [{ k: x.que === "visita" ? (cp.moveIn != null ? E2("PARA MUDARTE · LO QUE VIO", "TO MOVE IN · WHAT THEY SAW") : E2("PRECIO · LO QUE VIO", "PRICE · WHAT THEY SAW")) : prueba && cp.puerta ? `${puertaK(cp.puerta, es)} · ${E2("LO QUE VIO", "WHAT THEY SAW")}` : E2("PRECIO", "PRICE"), v: total }] : []),
       ...(prueba ? [{ k: E2("LICENCIA", "LICENSE"), v: x.licencia ? E2("Dice que la tiene vigente (la enseña en persona)", "Says it is valid (shows it in person)") : "—" }] : []),
       ...(x.trade ? [{ k: E2("A CAMBIO", "TRADE-IN"), v: `${x.trade.year} ${x.trade.make} ${x.trade.model}${x.trade.miles != null ? ` · ${x.trade.miles.toLocaleString("en-US")} ${E2("millas", "miles")}` : ""}` }] : []),
     ] },

@@ -17,7 +17,8 @@ type Acc = { llamar: () => void; escribir: () => void; llegar: () => void; irTab
 const bi = (t: Bi, es: boolean) => (es ? t.es : t.en || t.es);
 const VENDEN = ["lot", "new", "bhph", "work", "moto", "rv", "lux", "salv", "broker"];
 /* ¿CUÁNTO PAGO EN TOTAL?: el porcentaje es el de la ciudad (tax_rules, viene del servidor), nunca escrito a mano. */
-const formulaPuerta = (p: Pick<AutosPublica, "taxBp">, es: boolean) =>
+const formulaPuerta = (p: Pick<AutosPublica, "taxBp" | "carros">, es: boolean) =>
+  p.carros.some((x) => x.puerta.tags == null) ? (es ? `Precio + ${p.taxBp != null ? pctBp(p.taxBp) : "impuesto"} + cargo · placas aparte` : `Price + ${p.taxBp != null ? pctBp(p.taxBp).replace(" %", "%") : "tax"} + fee · tags separate`) :
   es ? `Precio + ${p.taxBp != null ? pctBp(p.taxBp) : "impuesto"} + placas + cargo` : `Price + ${p.taxBp != null ? pctBp(p.taxBp).replace(" %", "%") : "tax"} + tags + fee`;
 
 export function useDealer(ap: AutosPublica | null, es: boolean, pro: boolean, acc: Acc) {
@@ -54,6 +55,7 @@ export function useDealer(ap: AutosPublica | null, es: boolean, pro: boolean, ac
   // Notas (máx. 4; L142–145).
   const notes: [string, string][] = [["car", linea]];
   if (vende) notes.push(["check", E2("Cada carro dice millaje, título, historial y el total en la puerta.", "Each car shows mileage, title, history and the out-the-door total.")]);
+  if (vende && ap.carros.some((x) => x.puerta.tags == null)) notes.push(["info", bi(PLACAS_APARTE, es)]);
   if (ap.itin && vende) notes.push(["card", E2("Con ITIN: la tasa y los meses por escrito antes de firmar.", "With ITIN: rate and term in writing before signing.")]);
   if (ap.casa && vende) notes.push(["home", E2("Te llevan el carro a tu casa para la prueba.", "They bring the car to your home for the test drive.")]);
   if (k === "fin") notes.push(["shield", bi(NO_OBLIGATORIA, es)]);

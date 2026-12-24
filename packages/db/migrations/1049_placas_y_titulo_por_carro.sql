@@ -4,7 +4,8 @@
 --   · vehicle_listings.tags_own_cents: el del carro (0 = no cobra). tags_cents sigue siendo lo que entró en su total: vacío = aparte.
 --   · La suma se comprueba igual, contando un «aparte» como nada.
 -- Los totales y los pagos de ejemplo los rehace la app por lotes en su primera vuelta (recalcularTodosPorLotes): aquí no se repite la fórmula.
--- compatible: la app anterior siempre escribe un número en tags_cents y su suma cumple el candado nuevo; donde lea vacío suma 0. La columna nueva es opcional y no la nota.
+-- compatible: la app anterior siempre escribe un número en tags_cents y su suma cumple el candado nuevo; donde lea vacío suma 0 (mientras dura el
+--   despliegue enseña «$0» en esa línea; el total es correcto). Un dealer sin fila que guarde algo en esos minutos nace otra vez con $150: los puede quitar en Tu herramienta.
 -- Vuelta atrás: puede quedarse. Repetible (el paso de los $150 corre una sola vez: mientras la columna nueva no existe).
 begin;
 set local lock_timeout = '5s';
