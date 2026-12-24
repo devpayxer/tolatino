@@ -19,7 +19,7 @@ ayuda sí puede.
    precio, cambio y daño (del producto, la etiqueta o el recibo). En el mercado comparamos tu foto con la **foto de la balanza**.
 3. **¿Qué quieres?** Que me devuelvan · Que me lo repongan (mercado: en tu próxima recogida o envío, sin costo) / Cambiarlo
    (tienda: por otra talla o artículo) · Solo quiero avisar.
-4. El negocio responde en **24 horas**: acepta, te propone otra cosa (por ejemplo devolverte $X) o dice que no puede. Si no
+4. El negocio responde en **24 horas** (o más si estaba cerrado): acepta, te propone otra cosa (por ejemplo devolverte $X) o dice que no puede. Si no
    responde, o no estás de acuerdo, **To'Latino lo revisa en 48 horas**.
 
 **Dinero:** lo cobrado en la app (tarjeta) vuelve a tu tarjeta en 3–5 días hábiles. Lo pagado en el mercado o en la caja (EBT,
@@ -33,7 +33,7 @@ puedo**. Solo quien tiene permiso de dinero devuelve a la tarjeta.
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| El negocio no responde en 24 h | Pasa a To'Latino (cola de Ayuda). Revisamos en 48 h. |
+| El negocio no responde en su plazo | Pasa a To'Latino (cola de Ayuda). Revisamos en 48 h. |
 | Le devuelven a la tarjeta | Vuelve en 3–5 días hábiles; la comisión baja en proporción. |
 | Pagaste en el local | El negocio te lo devuelve en el local; To'Latino puede mediar. |
 | Tu envío sigue en camino | Si lo reparte el negocio, **No me llegó** sale en el mercado después de 1 hora, y en la tienda al pasar el máximo de días que dijo más 2. Mientras siga en camino es el único motivo. Si lo lleva DoorDash, no sale mientras va en camino. |
@@ -66,7 +66,7 @@ can.
    fresh, price, exchange and damage (of the product, the label or the receipt). In the market we compare your photo with the **scale's photo**.
 3. **What do you want?** Refund me · Replace it for me (market: on your next pickup or delivery, at no cost) / Exchange it (store: for another
    size or item) · I just want to let you know.
-4. The business replies within **24 hours**: it accepts, offers you something else (for example, refunding you $X) or says it can't. If it
+4. The business replies within **24 hours** (or longer if it was closed): it accepts, offers you something else (for example, refunding you $X) or says it can't. If it
    doesn't reply, or you disagree, **To'Latino reviews it within 48 hours**.
 
 **Money:** what was charged in the app (card) goes back to your card in 3–5 business days. What you paid at the market or at the register (EBT,
@@ -80,7 +80,7 @@ Only someone with money permission refunds to the card.
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| The business doesn't reply in 24 h | It goes to To'Latino (Help queue). We review within 48 h. |
+| The business doesn't reply in time | It goes to To'Latino (Help queue). We review within 48 h. |
 | They refund to the card | It returns in 3–5 business days; the fee goes down in proportion. |
 | You paid at the location | The business refunds you at the location; To'Latino can mediate. |
 | Your delivery is still on its way | If the business delivers it, **It never arrived** shows after 1 hour at a market, and at a store once the maximum number of days it gave plus 2 has passed. While it is on its way it is the only reason. If DoorDash is delivering it, it does not show while it is on its way. |

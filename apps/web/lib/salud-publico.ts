@@ -16,13 +16,13 @@ export type SaludPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   secciones: { id: string; name: Bi }[]; servicios: SvcPub[]; gente: ProfPub[];
   clinica: Clinica; h: Omit<HerrSalud, "cat">; espera: { min: number; hace: number } | null; tags: string[];
-  cat: CatSeguro[]; segs: Seguro[]; sesion: boolean; can: boolean; booking: boolean;
+  cat: CatSeguro[]; segs: Seguro[]; sesion: boolean; can: boolean; booking: boolean; auto: boolean; // auto: confirma al instante (no hay plazo que decir)
 };
 
 export async function saludPublico(negocio: string, userId: string | null): Promise<SaludPublico | null> {
-  const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; fv: string[]; cat: string }>(
+  const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; fv: string[]; cat: string; auto: boolean }>(
     `select b.id, b.name, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            b.modules_on as mods, b.modules_off as off, b.filter_values as fv, b.category_id as cat
+            b.modules_on as mods, b.modules_off as off, b.filter_values as fv, b.category_id as cat, coalesce((select p.auto_approve from booking_policies p where p.business_id = b.id), false) as auto
        from businesses b where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-SALUD") return null;
   const off = b.off ?? {};
@@ -59,6 +59,6 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
     clinica: { ins: h.ins, sin: h.sin, cash: h.cash, escala: h.escala }, h, espera, tags: b.fv ?? [], cat, segs, sesion: !!userId,
     can: (b.mods ?? []).includes("citas") && !off.citas && h.nuevos,
     // 4j: el Booking de Doctores (/n/{id}/consulta) cuando el consultorio toma citas en línea.
-    booking: (b.mods ?? []).includes("citas") && !off.citas && h.nuevos,
+    booking: (b.mods ?? []).includes("citas") && !off.citas && h.nuevos, auto: b.auto,
   };
 }

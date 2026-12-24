@@ -2,6 +2,8 @@
  "nota": "Generado por scripts/ci/repartir.mjs --alreves (no se edita a mano). Duraciones del carril «al revés» (s): pruebas/correr.mjs --grupo alreves --parte i/n reparte por tiempo con ellas; guardián dirigidaEnPartes.",
  "fuente": "24 dic: las 16 nuevas del paquete 5, medidas en la máquina de integración, dos a la vez",
  "seg": {
+  "alrevesPlazoDelNegocio": 22,
+  "alrevesTopePersona": 8,
   "alreves19caben": 2,
   "alreves5a": 7,
   "alreves5b": 10,
