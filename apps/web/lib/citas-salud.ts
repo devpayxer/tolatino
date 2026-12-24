@@ -7,7 +7,7 @@ import { db } from "./db";
 import { ponerAcceso } from "./acceso-db";
 import { aceptan, nombreSeguro, precioSalud, type CatSeguro, type Clinica, type SeguroRef } from "./salud-compat";
 import { herramientaSP } from "./salud-pro";
-import { precioCambio } from "./total-servicio";
+import { precioCambio, subioLoVisto, type Visto } from "./total-servicio";
 
 /* El Booking de Doctores (Fase 4 · 4j · neg-salud-flow.js APP-NEG-SALUD-BOOKING: 1 Tu seguro + para quién + motivo → 2 Día y
    hora → 3 Revisa y envía). Usa el motor de citas (agenda de cada persona, candado por negocio). Lo propio:
@@ -63,7 +63,7 @@ export async function horasSalud(negocio: string, svc: string, con: string, i0: 
   return { dias, sl, sig, dur };
 }
 
-export type CitaSaludIn = { vistoGratis?: boolean; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; clave: string };
+export type CitaSaludIn = { vistoGratis?: boolean; visto?: Visto | null; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; clave: string };
 type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true };
 const no = (es: string, en: string, extra?: { hora?: true; precio?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
@@ -116,7 +116,9 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 solicitudes esperando respuesta. Espera a que te contesten.", "You have 3 requests waiting for a reply. Wait for an answer."); }
     // Lo que paga sin seguro (la vista que se copia; nada se cobra en la app). Con el seguro aceptado, $0 o copago.
     const sinSeg = s.k === "free" ? (H.sin ? H.cash : 0) : s.cents;
-    const total = acc ? 0 : sinSeg, auto = x.pol.auto, ymd = fecha(x.hoy, i);
+    const total = acc ? 0 : sinSeg, subio = subioLoVisto(f.visto, { total });
+    if (subio) { await c.query("rollback"); return no(subio.es, subio.en, { precio: true }); }
+    const auto = x.pol.auto, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     const det = {
       ...(s.gratis ? { gratis: true } : {}), rubro: "salud", svc: s.name, svcId: s.id, k: s.k, tele: s.k === "tele", para, sms: f.sms !== false, cualquiera: f.con === "any",
