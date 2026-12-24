@@ -2474,3 +2474,10 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Citas y pedidos: la pantalla puede decir que el dinero «se liberó» cuando en realidad se devolvió. La cuenta sale bien; se arregla con `vistaDevuelta` (`lib/devolucion-cancelar.ts`), como en Viajes, Noche y Planes (24 dic).
 - [ ] **→ 9b** · Plan del Hogar: por el último cobro pueden salir dos alertas al equipo, nunca dos devoluciones (24 dic).
 - [ ] **→ 9b** · `noche-cuentas` inestable («dos pasadas a la vez: un aviso a cada uno»): falló 6 de 14 veces en la punta de Confianza, sin cambios encima, con un servidor encendido contra la misma base (24 dic).
+- [ ] **→ 9b** · Autos (última vuelta, 24 dic) · Stripe de verdad: repetir con cuenta real los cobros, las devoluciones y la disputa. Todo lo visto hasta hoy es con la pasarela de mentira. **Bloquea abrir.**
+- [ ] **→ 9b** · Autos (última vuelta, 24 dic) · Con una disputa del banco abierta, la cita en curso o terminada no lo dice, ni al cliente ni al taller (solo «Depósito pagado»); `docs/ayuda/ayuda-con-la-cita.md:39` promete que sí. En las canceladas y en Ayuda sí sale.
+- [ ] **→ 9b** · Autos (última vuelta, 24 dic) · El cliente no recibe ningún aviso cuando se abre su disputa ni cuando se cierra.
+- [ ] **→ 9b** · Autos (última vuelta, 24 dic) · Con la disputa abierta y dinero que sobra, la cita dice «Vuelven $20 a tu tarjeta» sin aclarar que espera al banco. Perdida y cancelada tarde, dice que el taller se quedó con «$0» en vez de que el banco lo devolvió (`cita/[num]/Estado.tsx:119`). Ganada y cancelada a tiempo, dice «escríbenos en Soporte» hasta que corre el barrido.
+- [ ] **→ 9b** · Autos (última vuelta, 24 dic) · La evidencia que se manda al banco por una cita no nombra el estimado aprobado ni la entrega del carro (`lib/disputas.ts:278-296`).
+- [ ] **→ 9b** · Autos (última vuelta, 24 dic) · Tras «No se hizo» del taller y el «sí» del cliente, el aviso al negocio todavía dice «Si no contestas antes del…», aunque ya contestó.
+- [ ] **→ 9b** · Autos (última vuelta, 24 dic) · `docs/ayuda/auto-a-domicilio.md` no menciona el botón «No llegó» del cliente (sí está en `tu-cita.md`).
