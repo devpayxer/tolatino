@@ -63,8 +63,8 @@ const casos = [
   [G, L + 'encargos-admin.ts', 'case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end', 'o.total_cents'],
   [G, M, 'if (todo && o.status !== "done") return no(', 'if (false) return no('],
   [G, M, 'if (todo) monto = (await', 'if (false) monto = (await'],
-  [G, M, "and kind = 'market_order' and mayoreo and status = 'pending'", "and kind = 'market_order' and status = 'pending'"],
-  [G, L + 'mercado.ts', "where user_id = $1 and kind = 'market_order' and not mayoreo and status = 'pending'", "where user_id = $1 and kind = 'market_order' and status = 'pending'"],
+  [G, M, 'const tope = await topePersona(c, userId, { id: b.id, name: b.name }, "market_order", { conDeposito: conTarjeta });', 'const tope = null;'],
+  [G, L + 'mercado.ts', 'const tope = await topePersona(c, userId, { id: b.id, name: b.name }, "market_order", { conDeposito: conTarjeta });', 'const tope = null;'],
   [G, L + 'comision-aviso.ts', 'least($7::int, mayoreo_comision_de(b.id, false)) end as despues', '$7::int end as despues'],
   // Mayorista confirmado.
   [G, S, 'mayoreo_comision_bp(new.business_id) then raise', 'new.mayoreo_bp then raise'],

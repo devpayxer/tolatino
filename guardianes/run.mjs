@@ -18882,10 +18882,10 @@ const guardianes = {
       if (/flag_en_ciudad|feature_flags|is_enabled/.test(pr)) falla(G, MIG, 0, "drive_prohibido no depende de un interruptor: el alcohol (BQ) y lo prohibido no se encienden");
     }
     const po = sp(ultimaFn("drive_prohibido_op"));
-    if (!/return drive_prohibido\(o\.business_id, o\.subtotal_cents, /.test(po)) falla(G, MIG, 0, "drive_prohibido_op pregunta a drive_prohibido con lo que guardó el pedido");
+    if (!/return coalesce\(drive_prohibido\(o\.business_id, case when o\.kind = 'market_order' then q\.sub else o\.subtotal_cents end, /.test(po) || !/where l\.operation_id = o\.id and l\.status is distinct from 'out';/.test(po) || !/case when o\.kind = 'market_order' then drive_prohibido_peso\(q\.lb\) end\);/.test(po)) falla(G, MIG, 0, "drive_prohibido_op pregunta a drive_prohibido con lo que guardó el pedido");
     // Límites no retroactivos: el pedido que ya pagó el cargo de Drive se mide con los de SU reparto (limits_rule_id; null = los de fábrica).
     if (!/select \* into sp from operation_drive_splits where operation_id = o\.id;/.test(po) || !/select r\.order_max_cents, r\.max_miles into vmax, mmax from drive_city_rules r where r\.id = sp\.limits_rule_id;/.test(po)
-      || !/select \* into f from drive_limites\(null::text\); vmax := f\.pedido_max; mmax := f\.millas_max;/.test(po) || !/l\.item_id is not null\), vmax, mmax\);/.test(po))
+      || !/select \* into f from drive_limites\(null::text\); vmax := f\.pedido_max; mmax := f\.millas_max;/.test(po) || !/q\.ids, vmax, mmax\),/.test(po))
       falla(G, MIG, 0, "drive_prohibido_op: un pedido que ya pagó el cargo de Drive se mide con los límites congelados de su reparto, no con un cambio posterior de la ciudad");
     // Las listas de la ciudad: sin valor de fábrica en la columna; la inserción sin listas HEREDA las vigentes (nunca vuelve a fábrica en silencio).
     if (/alter table drive_city_rules add column (?:if not exists )?(?:categories|blocked_subcategories) text\[\][^;]*\bdefault\b/i.test(todo) || /alter table drive_city_rules alter column (?:categories|blocked_subcategories) set default/i.test(todo)

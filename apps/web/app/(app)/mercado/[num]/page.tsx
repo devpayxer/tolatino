@@ -44,5 +44,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // A-1 · Cómo quedó si se cerró solo, y la ayuda mientras va en camino o no se entregó.
   const [cierre, a] = await Promise.all([v.st === "cancelled" ? cierreDelCliente(u.id, num) : null, v.modo === "delivery" ? ayudaDeCita(u.id, num) : null]);
   const ayuda = a ? { ya: !!a.a, puede: a.puede, sinLlegar: !!a.soloNoLlego, noEntregado: !!a.noEntregado } : null;
-  return <MercadoEstado bajo={sp?.bajo === "1" && v.st === "pending"} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaMercado(v)} es={lang === "es"} />} cierre={cierre} ayuda={ayuda} alc={alc} v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
+  const drive = v.modo === "delivery" ? await (await import("@/lib/drive-cliente")).driveDelPedido(u.id, num).catch(() => null) : null;
+  return <MercadoEstado drive={drive} bajo={sp?.bajo === "1" && v.st === "pending"} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaMercado(v)} es={lang === "es"} />} cierre={cierre} ayuda={ayuda} alc={alc} v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
 }

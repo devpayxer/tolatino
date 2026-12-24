@@ -122,9 +122,9 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
   pide(M, fa, 'if (todo && o.status !== "done") return no(', "si falta todo antes de entregar, se cancela");
   pide(M, fa, "if (todo) monto = (await c.query<{ n: number }>(`select p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as n", "si faltó todo vuelve lo que sigue cobrado, nunca más");
   for (const n of ["proponerMenos", "decidirMenos", "faltoMayoreo", "cancelarMayoreo", "cancelarMayoreoNegocio"]) pide(M, fn(m, n), "await conTexto(() => ", `${n}: un rechazo de la base se contesta con palabras`);
-  // Tres en espera de cada clase: lo de mayoreo no ocupa el sitio de lo de siempre, ni al revés.
-  pide(M, cr, "kind = 'market_order' and mayoreo and status = 'pending'", "el tope de pedidos en espera es el de mayoreo");
-  pide(ME, sinComent(ME), "where user_id = $1 and kind = 'market_order' and not mayoreo and status = 'pending'", "el tope del mercado no cuenta los de mayoreo");
+  // MER-0b · Los dos pasan por el tope común por persona (topePersona, 0720): el de tres en espera de cada clase quedó dentro de él.
+  pide(M, cr, 'const tope = await topePersona(c, userId, { id: b.id, name: b.name }, "market_order", { conDeposito: conTarjeta });', "el pedido al por mayor pasa por el tope por persona");
+  pide(ME, sinComent(ME), 'const tope = await topePersona(c, userId, { id: b.id, name: b.name }, "market_order", { conDeposito: conTarjeta });', "el pedido del mercado pasa por el tope por persona");
   pide(ME, fn(sinComent(ME), "repararMercado"), "and not o.mayoreo and", "el arreglo del mercado no toca un pedido de mayoreo");
   pide(L + "comision-aviso.ts", sinComent(L + "comision-aviso.ts"), "least($7::int, mayoreo_comision_de(b.id, false)) end as despues", "el aviso de la comisión dice la que ese mayorista va a pagar");
   // El local y el panel.

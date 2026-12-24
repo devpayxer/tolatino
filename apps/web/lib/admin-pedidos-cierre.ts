@@ -12,7 +12,7 @@ export async function pedidosSinCerrar(s: Staff): Promise<Atascado[]> {
   return (await db().query<Atascado>(
     `select o.number as num, o.kind as k, b.name as bname, a.detail as detalle, a.amount_cents::int as monto, to_char(a.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
        from money_alerts a join operations o on o.id = entero_o_nulo(substr(a.subject_id, 9)) join businesses b on b.id = o.business_id
-      where a.kind = 'entrega_stuck' and o.status = 'confirmed' and o.stage = 'on_the_way' and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[]))
+      where a.kind = 'entrega_stuck' and o.status = 'confirmed' and (o.stage = 'on_the_way' or a.subject_id like 'abierto:%') and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[]))
         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_sola', 'resuelta_a_mano')
       order by a.at, a.id limit 20`, [s.cities])).rows;
 }

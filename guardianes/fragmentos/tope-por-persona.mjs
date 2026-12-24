@@ -7,7 +7,7 @@ const G = "topePorPersona";
 export const NOMBRE = G;
 const L = "apps/web/lib/", T = `${L}citas-tope.ts`, P = `${L}tope-persona.ts`, M = "packages/db/migrations/0720_tope_persona.sql";
 const CITAS = { "citas.ts": "P.x, dep > 0)", "visitas.ts": "x, dep > 0)", "citas-salud.ts": "x)", "citas-pro.ts": "x)" };
-const TODAVIA_SIN_CONECTAR = { "apartados-encargo.ts": 1, "apartados.ts": 4, "ayuda.ts": 1, "boletos-despues.ts": 1, "boletos.ts": 1, "evento-privado.ts": 1, "fiestas-reservas.ts": 1, "inscripciones.ts": 1, "mercado.ts": 1,
+const TODAVIA_SIN_CONECTAR = { "apartados-encargo.ts": 1, "apartados.ts": 4, "ayuda.ts": 1, "boletos-despues.ts": 1, "boletos.ts": 1, "evento-privado.ts": 1, "fiestas-reservas.ts": 1, "inscripciones.ts": 1,
   "noche-reservas.ts": 1, "pedir.ts": 1, "planes.ts": 2, "rentas.ts": 1, "reparto-envios.ts": 1, "reservas.ts": 1, "solicitudes.ts": 1, "viajes.ts": 1, "visitas-inm.ts": 1 };
 /* Cuántas operaciones guarda un archivo sin llamar antes al tope dentro de la misma función. */
 const sinTope = (t) => [...t.matchAll(INSERTA)].filter((m) => { const a = t.slice(0, m.index), f = [...a.matchAll(/^(?:export )?(?:async )?function |^(?:export )?const \w+ = (?:async )?\(/gm)].pop(); return !LLAMA.test(a.slice(f?.index ?? 0)); }).length;

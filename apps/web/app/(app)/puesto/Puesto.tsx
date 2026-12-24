@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { refrescar } from "@/lib/nativo/senal";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { conRed } from "@/lib/con-red";
 import { useAncho } from "@/app/_ancho/Ancho";
 import type { MiPuesto } from "@/lib/puestos";
 import { puestoBloques, type PuestoApi, type ResUi } from "@/app/_puestos/bloques";
@@ -54,9 +55,9 @@ export function ListaPuestos({ es, puestos }: { es: boolean; puestos: { id: stri
 export function Puesto({ es, p, paginas }: { es: boolean; p: MiPuesto; paginas: { id: string; name: string }[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), c = useCosas(es), desk = useAncho() >= 1024;
   const a: PuestoApi = { E2, es, desk, pending: c.pending, cat: true, ord: true, ui: c.ui, setUi: c.setUi, toast: c.toast, run: c.run, pick: c.pick,
-    ficha: (x) => res(puestoGuardar(p.id, x)), producto: (id, x) => res(puestoProducto(p.id, id, x)), hay: (id, h) => res(puestoHay(p.id, id, h)), quitar: (id) => res(puestoQuitarProducto(p.id, id)), renovar: () => res(puestoRenovar(p.id)),
-    paso: (n, paso, m) => res(puestoPaso(p.id, n, paso, m)), noVa: (f) => res(puestoNoVoy(p.id, f)), siVa: (f) => res(puestoSiVoy(p.id, f)) };
+    ficha: (x) => res(conRed(() => puestoGuardar(p.id, x))), producto: (id, x) => res(conRed(() => puestoProducto(p.id, id, x))), hay: (id, h) => res(conRed(() => puestoHay(p.id, id, h))), quitar: (id) => res(conRed(() => puestoQuitarProducto(p.id, id))), renovar: () => res(conRed(() => puestoRenovar(p.id))),
+    paso: (n, paso, m) => res(conRed(() => puestoPaso(p.id, n, paso, m))), noVa: (f) => res(conRed(() => puestoNoVoy(p.id, f))), siVa: (f) => res(conRed(() => puestoSiVoy(p.id, f))) };
   const B: Bloque[] = [{ type: "head", eye: E2("MI PUESTO", "MY STALL"), t: p.nombre, s: p.lugar ? `${p.negocio.nombre} · ${p.lugar}` : p.negocio.nombre, onBack: () => c.router.push("/puesto") }, ...puestoBloques(p, a)];
-  if (paginas.length && c.ui.tabPst === "fi") B.push({ type: "rows", k: E2("«VER SU PÁGINA» EN TU PUESTO", "“SEE THEIR PAGE” ON YOUR STALL"), items: paginas.map((x) => ({ key: x.id, icon: "store", t: x.name, tgOn: p.pagina?.id === x.id, onTg: () => c.run(() => res(puestoPagina(p.id, p.pagina?.id === x.id ? null : x.id)), E2("Guardado.", "Saved.")) })) });
+  if (paginas.length && c.ui.tabPst === "fi") B.push({ type: "rows", k: E2("«VER SU PÁGINA» EN TU PUESTO", "“SEE THEIR PAGE” ON YOUR STALL"), items: paginas.map((x) => ({ key: x.id, icon: "store", t: x.name, tgOn: p.pagina?.id === x.id, onTg: () => c.run(() => res(conRed(() => puestoPagina(p.id, p.pagina?.id === x.id ? null : x.id))), E2("Guardado.", "Saved.")) })) });
   return <Cuerpo c={c} B={B} />;
 }

@@ -2,6 +2,7 @@
 /* Citas en el panel (Panel v2 · reqRow/detBlocks k='cita'): fila con Confirmar / Otra hora / No puedo; el detalle con lo
    que pidió (servicio, opciones, extras, para quién, nota y fotos), el depósito, el historial y lo que sigue (Llegó · en
    atención / No llegó / Terminada · cobrar; aceptar el cambio que pide el cliente); Clientes › Citas con filtros. */
+import { dePedido } from "@/lib/palabra-pedido";
 import type { AyudaCitaPanel, ayudasCitasNegocio } from "@/lib/ayuda-cita";
 import { motivoAyuda, quiereAyuda } from "@/lib/ayuda-motivos";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
@@ -370,7 +371,7 @@ export function citaDetalle(c: Ctx): Sec {
 /* Ayuda con la cita en el detalle (diseño TLCitaHelp: el negocio responde en ayuda_negocio_h; acepta, propone otra cosa o no puede).
    Lo que vuelve a la tarjeta sale del depósito pagado en la app; lo pagado en el local se arregla en el local. */
 export function ayudaCita(c: Ctx, numero: string, n: string): (Bloque | null)[] {
-  const { E2, es, d } = c, a = c.citas?.ayuda;
+  const { es, d } = c, a = c.citas?.ayuda, E2: Ctx["E2"] = numero.startsWith("M-") ? (x, y) => dePedido(c.E2(x, y)) : c.E2;
   if (!a) return [];
   const rub = c.citas?.det?.prof ? "pro" : c.citas?.det?.sal ? "salud" : numero.startsWith("M-") ? "merc" : numero.startsWith("A-") ? "tienda" : numero.startsWith("F-") ? "fiesta" : numero.startsWith("V-") ? "trans" : numero.startsWith("N-") ? "noche" : numero.startsWith("I-") ? (d.cat === "NEG-EDU" ? "edu" : d.cat === "NEG-NINOS" ? "ninos" : d.cat === "NEG-FE" ? "fe" : "dep") : numero.startsWith("D-") ? (d.cat === "NEG-DEALER" ? "dealer" : "inm") : numero.startsWith("B-") ? "evt" : numero.startsWith("EP-") ? "evp" : null;
   const sobre = numero.startsWith("M-") ? E2("AYUDA CON EL PEDIDO · ", "ORDER HELP · ") : numero.startsWith("A-") ? E2("AYUDA CON LA COMPRA · ", "PURCHASE HELP · ") : numero.startsWith("N-") ? E2("AYUDA CON LA NOCHE · ", "NIGHT HELP · ") : numero.startsWith("I-") ? (d.cat === "NEG-FE" ? E2("AYUDA CON LA IGLESIA · ", "CHURCH HELP · ") : E2("AYUDA CON LA INSCRIPCIÓN · ", "ENROLLMENT HELP · ")) : numero.startsWith("D-") ? (d.cat === "NEG-DEALER" ? E2("AYUDA CON EL DEALER · ", "DEALER HELP · ") : E2("AYUDA CON LA VISITA · ", "VISIT HELP · ")) : numero.startsWith("F-") ? E2("AYUDA CON LA FIESTA · ", "PARTY HELP · ") : numero.startsWith("EP-") ? E2("AYUDA CON EL EVENTO PRIVADO · ", "PRIVATE EVENT HELP · ") : numero.startsWith("V-") ? E2("AYUDA CON EL VIAJE · ", "TRIP HELP · ") : E2("AYUDA CON LA CITA · ", "BOOKING HELP · ");

@@ -30,7 +30,7 @@ export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinCome
   if (/details->'seguro'/.test(tx)) falla(G, TX, 0, "Transacciones no dice nada del seguro de la persona");
   if (!/case when o\.details->>'rubro' = 'salud' then null else coalesce\(o\.details->'svc'->>'es'/.test(sinComent(CO))) falla(G, CO, 0, "la ficha del caso no dice el servicio de una cita de Doctores");
   // el importe también lo dice: en Doctores solo hay total cuando va sin seguro
-  const SIN = /case when o\.details->>'rubro' = 'salud' then (?:0|null) else o\.total_cents end as total/g, BU = "apps/web/lib/admin-buscar.ts";
+  const SIN = /case when o\.details->>'rubro' = 'salud' then (?:0|null) else (?:o\.total_cents|case when o\.mayoreo then mayoreo_debe\(o\.id\) else o\.total_cents end) end as total/g, BU = "apps/web/lib/admin-buscar.ts";
   if ((tx.match(SIN) ?? []).length !== 2) falla(G, TX, 0, "Transacciones y su archivo no llevan el importe de una cita de Doctores");
   if ((sinComent(CO).match(SIN) ?? []).length !== 1 || !/coalesce\(o\.details->>'rubro', ''\) <> 'salud' then \(select t\.total from cita_total_final/.test(sinComent(CO))) falla(G, CO, 0, "la ficha del caso no lleva el importe de una cita de Doctores");
   if (!existsSync(BU) || (sinComent(BU).match(SIN) ?? []).length !== 1) falla(G, BU, 0, "el buscador del equipo no lleva el importe de una cita de Doctores");
