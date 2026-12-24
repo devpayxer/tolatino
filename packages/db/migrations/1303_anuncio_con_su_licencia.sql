@@ -3,7 +3,7 @@
 --     de estado: se pregunta en cada consulta, así que al vencer dejan de salir solos y vuelven solos al renovarla.
 --   · negocios_sin_anuncios(tipo, ciudad): los que hoy no pueden, una vez por consulta (Buscar).
 --   · La renovación enviada a tiempo, con su prueba (el número de trámite que da el estado, licenses.renovacion_num, o el número nuevo de la licencia): licenses.gracia_hasta, hasta 10 días después de
---     vencer. Decir «Ya la renové» sin ese número no da ningún día. La calcula solo la base (el disparador), cuando la licencia todavía valía; se borra cuando el equipo dice que no o pone la fecha nueva.
+--     vencer. Decir «Ya la renové» sin ese número no da ningún día. La calcula solo la base (el disparador), cuando la licencia todavía valía; se borra cuando el equipo decide.
 --     Solo sirve para seguir publicado: ni el sello, ni quién atiende, ni el licor, ni Niños la miran (guardián anuncioConSuLicencia).
 -- compatible: tres columnas nuevas con valor nulo, funciones, dos disparadores y plantillas nuevas. Vuelta atrás: la app de antes no las lee. Idempotente.
 begin;
@@ -24,8 +24,9 @@ create or replace function licenses_gracia() returns trigger language plpgsql as
 begin
   if tg_op = 'INSERT' then new.gracia_hasta := null; return new; end if;
   if current_user = 'tolatino_app' then new.gracia_hasta := old.gracia_hasta; end if;
-  -- El equipo dijo que no (toda decisión suya escribe checked_at), puso la fecha nueva, se quitó o ya no es la misma: se acabó. Comprobarla otra vez sin fecha nueva no los quita.
-  if (new.checked_at is distinct from old.checked_at and new.status <> 'valid') or (new.expires_on is not null and new.expires_on is distinct from old.expires_on) or new.status not in ('review', 'valid') or new.kind <> old.kind or new.business_id <> old.business_id
+  -- El equipo decidió (toda decisión suya escribe checked_at y cierra el caso), hay fecha nueva, se quitó o ya no es la misma: se acabó. Verificarla sin fecha nueva dice que vale la de hoy, no la
+  -- renovación: queda hasta su fecha.
+  if new.checked_at is distinct from old.checked_at or (new.expires_on is not null and new.expires_on is distinct from old.expires_on) or new.status not in ('review', 'valid') or new.kind <> old.kind or new.business_id <> old.business_id
      or new.member_id is distinct from old.member_id or new.city_id <> old.city_id or new.state is distinct from old.state then
     new.gracia_hasta := null; new.renovacion_num := null; return new;
   end if;
@@ -33,7 +34,7 @@ begin
   if old.member_id is null and licencia_vale(old.id) and not exists (select 1 from license_kinds k where k.key = old.kind and k.alcohol) then
     if new.number is distinct from old.number or new.issued_by is distinct from old.issued_by then
       new.gracia_hasta := least(fecha_en_ciudad(old.city_id, now()), old.expires_on) + 10; -- otro número: el sello se quita hoy
-    elsif new.renovada_at is distinct from old.renovada_at and new.renovacion_num is not null and new.renovacion_num is distinct from old.number then -- sin el número de trámite, en pausa el día que vence
+    elsif new.renovada_at is distinct from old.renovada_at and new.renovacion_num is not null and not old.recomprobar and regexp_replace(upper(new.renovacion_num), '[^A-Z0-9]', '', 'g') is distinct from regexp_replace(upper(old.number), '[^A-Z0-9]', '', 'g') then -- sin el número de trámite, en pausa el día que vence
       new.gracia_hasta := old.expires_on + 10;
     end if;
   end if;

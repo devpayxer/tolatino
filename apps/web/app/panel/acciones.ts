@@ -410,6 +410,7 @@ export async function licenciaRenovada(id: string, licId: string, tramite?: stri
   const a = await entrar(id, "page");
   if (!a) return SIN_ACCESO;
   if (!/^\d{1,18}$/.test(String(licId))) return no("Esa licencia no existe.", "That license doesn’t exist.");
+  const pelado = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "");
   const t = typeof tramite === "string" ? tramite.trim().slice(0, 40) : "";
   if (t && !(/^[A-Za-z0-9 #./-]{3,40}$/.test(t) && /\d/.test(t))) return no("Escribe el número de trámite como sale en tu renovación.", "Type the application number as it appears on your renewal.");
   const r = await tx(async (c) => {
@@ -419,7 +420,7 @@ export async function licenciaRenovada(id: string, licId: string, tramite?: stri
          from licenses l join license_kinds k on k.key = l.kind and not k.alcohol where l.id = $1::bigint and l.business_id = $2 and l.status <> 'withdrawn' for update of l`, [licId, a.negocio.id, RENUEVA_DIAS])).rows[0];
     if (!l) return "no";
     if (!l.numero) return "numero";
-    if (t && t === l.numero) return "mismo";
+    if (t && pelado(t) === pelado(l.numero)) return "mismo";
     if (l.est === "review") return null; // ya está en revisión
     if (l.vigente && !l.pronto) return "lejos";
     if (l.vigente) await c.query(`update licenses set renovada_at = now(), renovacion_num = coalesce($2, renovacion_num), updated_at = now() where id = $1::bigint`, [licId, t || null]); // S-58 · enviada a tiempo: la base calcula hasta cuándo sigue publicado (1303)

@@ -85,21 +85,23 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
   console.log('3 · La renovación enviada a tiempo');
   const renueva = (t = 'REN-2026-1') => q(`update licenses set renovada_at = clock_timestamp(), renovacion_num = $2, updated_at = now() where id = $1::bigint`, [lic, t]), en = async (n) => (await q1(`select anuncio_permitido($1, 'auto', (($2::date + time '12:00') at time zone 'America/New_York')) v`, [N, dia(n)])).v;
   await vence(5); await renueva(null); ok((await fila()).g === null, '«Ya la renové» sin el número de trámite no da ningún día', await fila());
-  { const num = (await q1(`select number n from licenses where id = $1::bigint`, [lic])).n; await renueva(num); ok((await fila()).g === null, 'el número de la misma licencia no sirve de trámite', await fila()); }
+  { const num = (await q1(`select number n from licenses where id = $1::bigint`, [lic])).n; await renueva(`#${num.toLowerCase()}`); ok((await fila()).g === null, 'el número de la misma licencia no sirve de trámite', await fila()); }
   { let mal = 0; for (const t of ['ab', 'sin numero', 'x'.repeat(41) + '1', '<b>1</b>']) await renueva(t).catch(() => { mal++; }); ok(mal === 4, 'la base no guarda un trámite que no lo parece', mal); }
   // La misma regla por la acción del panel.
   { const PN = cargarApp('apps/web/app/panel/acciones.ts', { ...STUBS, 'apps/web/lib/cuenta.ts': { dispositivo: async () => null, normalizarTelefono: (t) => t, mismoOrigen: async () => true, usuarioActual: async () => null, yo: async () => ({ id: due }) },
       'apps/web/lib/panel.ts': { accesoPanel: async () => ({ negocio: { id: N, city_id: 'hzl', category_id: 'NEG-DEALER' }, yo: { id: due }, partes: ['all'], kind: 'owner' }) } });
     const t = async () => (await q1(`select renovacion_num t from licenses where id = $1::bigint`, [lic])).t, num = (await q1(`select number n from licenses where id = $1::bigint`, [lic])).n;
     await vence(200); await vence(5); let r7 = await PN.licenciaRenovada(N, lic); ok(r7.ok && (await fila()).g === null, 'el panel: sin trámite se manda y no da días', [r7, await fila()]);
-    ok(!(await PN.licenciaRenovada(N, lic, 'sin numero')).ok && !(await PN.licenciaRenovada(N, lic, num)).ok && (await fila()).g === null, 'el panel: ni un texto sin número ni el de la misma licencia');
+    ok(!(await PN.licenciaRenovada(N, lic, 'sin numero')).ok && !(await PN.licenciaRenovada(N, lic, `# ${num}`)).ok && (await fila()).g === null, 'el panel: ni un texto sin número ni el de la misma licencia');
     r7 = await PN.licenciaRenovada(N, lic, ' REN-55 '); ok(r7.ok && await t() === 'REN-55' && (await fila()).g === dia(15), 'el panel: con el trámite, hasta 10 días después', [r7, await t(), await fila()]);
     ok((await L.licenciasDe(N)).every((x) => !('tramite' in x)) && (await L.licenciasPanel(N)).some((x) => x.tramite === 'REN-55') && (await L.licenciasTodas(N)).some((x) => x.tramite === 'REN-55'), 'el trámite lo ven su panel y el equipo, no la página pública');
     await vence(200); await vence(5); }
   await renueva(); ok((await fila()).g === dia(15), 'sale hasta 10 días después de vencer', await fila());
   ok(await en(5) && await en(15) && !(await en(16)), 'el día 10 todavía sale; el 11, no');
   await renueva(); await renueva(); ok((await fila()).g === dia(15), 'mandarla otra vez no alarga nada');
-  await decide('valid'); ok((await fila()).g === dia(15), 'el equipo la comprueba sin poner fecha nueva: no los quita');
+  await decide('valid'); ok((await fila()).g === null && await sale() === SI, 'el equipo verifica la de hoy sin fecha nueva: sale hasta su fecha y sin días de más', await fila());
+  await q(`update licenses set recomprobar = true where id = $1::bigint`, [lic]); await renueva(); ok((await fila()).g === null, 'la que solo se vuelve a comprobar no tiene renovación'); await q(`update licenses set recomprobar = false where id = $1::bigint`, [lic]);
+  await renueva(); ok((await fila()).g === dia(15), 'con el trámite, otra vez');
   await q(`update licenses set gracia_hasta = $2::date where id = $1::bigint`, [lic, dia(300)]); ok((await fila()).g === dia(15), 'la app no los puede escribir');
   // El tiempo pasa: la licencia venció ayer y la renovación ya estaba enviada.
   dueno(`alter table licenses disable trigger user; update licenses set expires_on = '${dia(-1)}', gracia_hasta = '${dia(9)}' where id = ${lic}; alter table licenses enable trigger user;`);

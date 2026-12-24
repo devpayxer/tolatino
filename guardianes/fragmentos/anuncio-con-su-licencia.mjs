@@ -2,7 +2,7 @@
 //   (1) toda consulta de apps/web que lee vehicle_listings pregunta anuncio_permitido (ANUNCIO_OK, ANUNCIO_OK_NEGOCIO, ANUNCIO_OK_CIUDAD) o está CONTADA en SIN_LICENCIA con su porqué (el panel del dueño, el
 //       equipo, lo ya vendido). Una nueva sube la cuenta y cae; una que se quita la baja y también cae;
 //   (2) la petición que espera respuesta no se confirma ni cambia de hora sin la licencia, y lo ya confirmado se avisa y no se cancela;
-//   (3) los días de más de la renovación los pone solo la base: solo si la licencia valía justo antes, 10 como mucho desde que vence, nunca al licor ni a la de una persona, y se borran cuando el equipo dice que no o pone la fecha nueva;
+//   (3) los días de más de la renovación los pone solo la base: solo si la licencia valía justo antes, 10 como mucho desde que vence, nunca al licor ni a la de una persona, y se borran cuando el equipo decide;
 //   (4) esos días sirven solo para seguir publicado: nadie más lee gracia_hasta (ni el sello, ni quién atiende, ni Niños) y ninguna otra función de la base los mira.
 // Al revés: pruebas/alreves/alrevesAnuncioLicencia.cjs. Prueba: pruebas/e2e/anuncio-licencia.cjs.
 const G = "anuncioConSuLicencia", L = "apps/web/lib/", DM = "packages/db/migrations", M = `${DM}/1303_anuncio_con_su_licencia.sql`;
@@ -43,10 +43,10 @@ export function anuncioConSuLicencia({ readFileSync, readdirSync, existsSync, fa
   for (const [pide, dice] of [
     ["if tg_op = 'INSERT' then new.gracia_hasta := null; return new; end if;", "una licencia recién agregada nace con días de más"],
     ["if current_user = 'tolatino_app' then new.gracia_hasta := old.gracia_hasta; end if;", "la app puede escribir los días de más"],
-    ["if (new.checked_at is distinct from old.checked_at and new.status <> 'valid') or (new.expires_on is not null and new.expires_on is distinct from old.expires_on) or new.status not in ('review', 'valid')", "los días de más siguen después de que el equipo decidió"],
+    ["if new.checked_at is distinct from old.checked_at or (new.expires_on is not null and new.expires_on is distinct from old.expires_on) or new.status not in ('review', 'valid')", "los días de más siguen después de que el equipo decidió"],
     ["if old.member_id is null and licencia_vale(old.id) and not exists (select 1 from license_kinds k where k.key = old.kind and k.alcohol) then", "los días de más se dan a una licencia que ya no valía, a la de licor o a la de una persona"],
     ["new.gracia_hasta := least(fecha_en_ciudad(old.city_id, now()), old.expires_on) + 10;", "con un número nuevo ya no son 10 días como mucho"],
-    ["elsif new.renovada_at is distinct from old.renovada_at and new.renovacion_num is not null and new.renovacion_num is distinct from old.number then", "la renovación da días de más sin su número de trámite"],
+    ["elsif new.renovada_at is distinct from old.renovada_at and new.renovacion_num is not null and not old.recomprobar and regexp_replace(upper(new.renovacion_num), '[^A-Z0-9]', '', 'g') is distinct from regexp_replace(upper(old.number), '[^A-Z0-9]', '', 'g') then", "la renovación da días de más sin su número de trámite"],
     ["new.gracia_hasta := null; new.renovacion_num := null; return new;", "el trámite ya usado sirve para la renovación siguiente"],
     ["new.gracia_hasta := old.expires_on + 10;", "la renovación ya no son 10 días desde que vence"],
     ["create trigger licenses_gracia before insert or update on licenses for each row", "el disparador no mira todos los cambios de la licencia"],

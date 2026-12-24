@@ -29,7 +29,7 @@ de poner el **sello**; sin licencia verificada no hay sello. Las de este grupo:
   solicitudes de prueba de manejo ni ofertas. No se borra nada, y vuelven solos cuando la verificamos. Lo mismo si todavía no la agregaste.
 - **Mandaste la renovación con su número de trámite antes de que venciera:** tus carros siguen en tu página, sin el sello, mientras la revisamos, **hasta 10 días después
   de su fecha**. Si escribes un número nuevo, el sello se quita ese día y los 10 días cuentan desde entonces. Si el equipo decide antes,
-  vale lo que decida.
+  vale lo que decida: si no encuentra tu trámite, los carros salen solo hasta su fecha.
 - **Tocaste «Ya la renové» sin el número de trámite, o después de que venciera:** los carros quedan en pausa desde el día que vence hasta
   que la verifiquemos. Si todavía no vence, puedes escribir el número y mandarla otra vez.
 - **Ya tenías una prueba de manejo confirmada:** sigue en pie. Avisamos a la persona y a ti; si ella prefiere cancelar, es gratis. La que
@@ -81,7 +81,7 @@ without a verified license there is no seal. The ones in this group:
   test drive requests or offers come in. Nothing is deleted, and they come back by themselves once we verify it. The same applies if you have not added it yet.
 - **You sent the renewal with its application number before it expired:** your cars stay on your page, without the seal, while we review it, **up to 10 days after its
   date**. If you enter a new number, the seal is removed that day and the 10 days count from then. If the team decides sooner, that
-  decision applies.
+  decision applies: if it does not find your application, the cars show only until its date.
 - **You tapped «I renewed it» without the application number, or after it expired:** the cars are paused from the day it expires until we
   verify it. If it has not expired yet, you can enter the number and send it again.
 - **You already had a confirmed test drive:** it still stands. We let the person and you know; if they prefer to cancel, it is free. One you had
