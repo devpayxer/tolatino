@@ -982,3 +982,5 @@ Con una disputa abierta, la cuenta va al equipo en vez de cobrarse sola. En «Re
 «No se descontó nada» y, debajo, «aprobado, $55. Se cobra cuando todo quede resuelto». Causa: `Rentas.tsx:144` y `:159`.
 
 **Comprobación:** Visto una vez; el código lo explica. Cierto.
+
+### Seguridad · S-98
