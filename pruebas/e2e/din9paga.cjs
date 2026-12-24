@@ -34,7 +34,7 @@ const t0 = Date.now();
     const { B, v1, suelta, falla, atrasar, T, NEG, OTRO_NEG, P, pide, otroUsuario, admin } = X;
     const AUD = [];
     const PG = cargar('apps/web/lib/reparto-paga.ts', { './db': B, './admin': { auditar: async (_c, a) => { AUD.push(a); } } });
-    const COB = cargar('apps/web/lib/cobros.ts', { './db': B, './pagos/pasarela': { pasarela: { modo: () => 'simulador', ...modosDelSandbox() } }, './vista-equipo': { soloLectura: () => false },
+    const COB = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': B, './pagos/pasarela': { pasarela: { modo: () => 'simulador', ...modosDelSandbox() } }, './vista-equipo': { soloLectura: () => false },
       './reparto-paga': PG, './avisos': {}, './dinero-alertas': {}, './soporte-equipo': {}, './soporte': {}, './consulta-pasarela': {}, './devolucion-consulta': {},
       // Cobros repara los cobros a medias del negocio antes de contar (repararPagos): aquí no hay ninguno del mercado, de apartados ni de estimados.
       './mercado': { repararMercado: async () => {} }, './apartados': { repararApartados: async () => {} }, './estimados': { repararEstimados: async () => {} } });
