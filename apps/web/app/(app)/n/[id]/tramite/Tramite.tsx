@@ -34,14 +34,16 @@ export function Tramite({ pp, svcId, con0, pide, notaDias, es, yo }: { pp: ProPu
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   // PR-2b H2 · s0 = el del catálogo; s = con lo que lleva elegido (lib/pro-opciones.ts, la misma cuenta que el servidor). Sin elegir, «Desde».
-  const s0 = pp.servicios.find((x) => x.id === svcId)!, grupos = gruposPro(s0), [elige, setElige] = useState<(number | null)[]>(() => grupos.map(() => null)), eligeK = elige.join(",");
+  const s0 = pp.servicios.find((x) => x.id === svcId)!, grupos = gruposPro(s0), [elige, setElige] = useState<(number | null)[]>(() => grupos.map(() => null)), eligeK = elige.join(","), formaK = JSON.stringify([s0.dur, grupos]), formaAntes = useRef(formaK);
   const O = conOpciones(s0, elige), sinElegir = !O || O.falta !== null, s = sinElegir ? desdeOpciones(s0) : { ...s0, cents: O.cents, gov: O.gov, gx: O.gx, dur: O.dur, desde: false }, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), legal = pp.h.legal, una = s.una; // PR-2a D · de una vez: se reserva, se hace y se paga en la oficina, sin total por escrito
   const [modo, setModo] = useState<string>(s.rem ? "" : "oficina"), [sit, setSit] = useState<string | null>(null), [nota, setNota] = useState(""), [resp, setResp] = useState<string[]>([]);
   const [con, setCon] = useState(con0), [paso, setPaso] = useState(0), [i, setI] = useState(0), [hSel, setH] = useState<number | null>(null), [H, setHoras] = useState<HorasSalud | null>(null), [cargando, setCargando] = useState(true);
   const [sms, setSms] = useState(true), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const clave = useRef(uuid());
   const remoto = modo === "video" || modo === "telefono";
-  useEffect(() => { let vivo = true; setCargando(true); void horasDeTramite(pp.negocio.id, s.id, con, i, remoto, elige).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [pp.negocio.id, s.id, con, i, remoto, eligeK]); // eslint-disable-line react-hooks/exhaustive-deps -- eligeK es elige
+  // La oficina cambió las opciones mientras miraba (el servidor lo dijo y la página se refrescó): se eligen otra vez, con lo nuevo a la vista, y la hora también.
+  useEffect(() => { if (formaAntes.current === formaK) return; formaAntes.current = formaK; setElige(grupos.map(() => null)); setH(null); setPaso(0); }, [formaK]); // eslint-disable-line react-hooks/exhaustive-deps -- formaK es grupos
+  useEffect(() => { let vivo = true; setCargando(true); void horasDeTramite(pp.negocio.id, s.id, con, i, remoto, elige).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [pp.negocio.id, s.id, con, i, remoto, eligeK, formaK]); // eslint-disable-line react-hooks/exhaustive-deps -- eligeK es elige
 
   const P = precioPro(s, es, pp.h.kind), gente = pp.gente.filter((p) => s.toma.includes(p.id)), prof = con !== "any" ? gente.find((p) => p.id === con) ?? null : null;
   const LIC = licenciaDice(pp, prof?.lic), licL = LIC.titulo ? nm(LIC.titulo) : null; // la misma función que la ficha

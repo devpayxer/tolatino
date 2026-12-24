@@ -1,4 +1,5 @@
 import { GOV_APARTE_SQL } from "./pro-camino";
+import { gruposPro, type GrupoPro } from "./pro-opciones";
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
@@ -44,9 +45,9 @@ export async function herramientaSP(negocio: string, rubro: "salud" | "pro", c?:
   const kind = proKind(b.tipo), legal = PRO_LEGAL.includes(kind), D = PRO_DEF[kind] ?? { days: 2, warr: 0, est: true };
   const p = (await q.query<{ days: number; warr: number; est: boolean; cos: number | null; cmp: boolean; plan: boolean; urgente: boolean; dijo: DichoPro[] }>(
     `select days, warranty_days as warr, estimate_first as est, insurers_n as cos, compares as cmp, payment_plan as plan, urgent as urgente, said as dijo from pro_settings where business_id = $1`, [negocio])).rows[0];
-  const gov = legal ? (await q.query<{ id: string; name: Bi; cents: number; gov: number; gx: boolean }>(
-    `select id::text, name, price_cents as cents, coalesce((svc_attrs->>'gov')::int, 0) as gov, ${GOV_APARTE_SQL("items")} as gx from items
-      where business_id = $1 and module = 'svc' and removed_at is null and svc_kind = 'fijo' and not is_free and (coalesce((svc_attrs->>'gov')::int, 0) > 0 or price_cents > 10000 or ${GOV_APARTE_SQL("items")}) order by sort, items.id`, [negocio])).rows : [];
+  const gov = legal ? (await q.query<{ id: string; name: Bi; cents: number; gov: number; gx: boolean; opts: GrupoPro[] }>(
+    `select id::text, name, coalesce(svc_opts, '[]'::jsonb) as opts, price_cents as cents, coalesce((svc_attrs->>'gov')::int, 0) as gov, ${GOV_APARTE_SQL("items")} as gx from items
+      where business_id = $1 and module = 'svc' and removed_at is null and svc_kind = 'fijo' and not is_free and (coalesce((svc_attrs->>'gov')::int, 0) > 0 or price_cents > 10000 or ${GOV_APARTE_SQL("items")}) order by sort, items.id`, [negocio])).rows.map(({ opts, ...x }) => ({ ...x, opc: gruposPro({ k: "fijo", cents: x.cents, dur: 0, gov: 0, opts }).some((g) => g.o.some((o) => o.p !== 0)) })) : [];
   // PR-2a · Lo que no dijo parte del valor de su oficio, no del que la fila trae por defecto (al guardar un campo, la fila nace con los demás en 0).
   const S = new Set<string>(p?.dijo ?? []);
   return {

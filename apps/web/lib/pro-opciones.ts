@@ -20,7 +20,7 @@ export function conOpciones(s: BasePro, e: readonly unknown[]): ConOpciones | nu
   if (e.length > L.length) return null;
   for (const [i, g] of L.entries()) {
     const k = e[i];
-    if (k == null) { falta ??= i; continue; }
+    if (k == null) { falta ??= i; min += Math.min(...g.o.map((o) => o.m)); continue; } // sin elegir, el tiempo de la más corta: ninguna hora que se anuncie es más corta que eso
     const o = Number.isInteger(k) ? g.o[k as number] : undefined;
     if (!o) return null;
     ol.push({ g: g.t, o: o.n, p: o.p }); min += o.m;
@@ -32,7 +32,7 @@ export function conOpciones(s: BasePro, e: readonly unknown[]): ConOpciones | nu
 }
 /* La ficha, antes de elegir: la combinación más barata, y «Desde» si otra cuesta más. */
 export function desdeOpciones<S extends BasePro>(s: S): S & { desde: boolean; gx: boolean } {
-  const L = gruposPro(s), barata = L.map((g) => g.o.reduce((a, o, i) => (o.p < g.o[a]!.p ? i : a), 0)), c = conOpciones(s, barata);
+  const L = gruposPro(s), barata = L.map((g) => g.o.indexOf([...g.o].sort((x, y) => x.p - y.p)[0]!)), c = conOpciones(s, barata);
   return { ...s, cents: c?.cents ?? s.cents, gov: c?.gov ?? s.gov, gx: c?.gx ?? s.gx === true, desde: L.some((g) => g.o.some((o) => o.p !== g.o[0]!.p)) };
 }
 /* Lo que la persona tenía delante al enviar, para que el servidor lo compare con lo suyo. */
