@@ -41,7 +41,7 @@ export function avisosDelEquipo({ existsSync, falla, sinComent, archivos, readFi
   pide(fn(av, "export async function smsRespaldo("), AV, [["when not aviso_vive(n.member_id, n.tpl) then 'apagado'", "el SMS de respaldo mira que siga siendo suyo"]]);
   pide(u(sinComent(RU)), RU, [["and ${AVISO_SUYO} returning", "abrir el aviso desde el teléfono mira que siga siendo suyo"]]);
   pide(u(sinComent(CO)), CO, [["member_id is not null and not aviso_vive(member_id, tpl)", "encolar: lo que ya no es suyo no entra a la cola"], ["if (!f.suyo) return", "al enviar se vuelve a mirar que siga siendo suyo"]]);
-  pide(u(sinComent(SM)), SM, [["if (pr && (await ajeno(id))) return cerrar(", "el SMS que esperaba no sale si ya no es suyo"], ["not aviso_vive(n.member_id, n.tpl) limit 1", "ajeno mira aviso_vive"]]);
+  pide(u(sinComent(SM)), SM, [["if (pr && !suyo) return cerrar(", "el SMS que esperaba no sale si ya no es suyo"], [/if \(pr\) suyo = !\(await ajeno\(id\)\); \} catch \{ return "pendiente"; \}/, "si no se puede saber de quién es, el SMS espera: nunca sale por las dudas (24 dic: un catch tapaba una consulta rota y salía)"], ["not aviso_vive(n.member_id, n.tpl) limit 1", "ajeno mira aviso_vive"]]);
   // (2b) nadie más avisa a una lista de dueños armada por su cuenta
   for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(x) && x !== AV && existsSync(x))) {
     const t = u(sinComent(f));

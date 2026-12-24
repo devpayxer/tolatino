@@ -20608,6 +20608,7 @@
   {"id":"NEG-PANEL.e2-354d607cee01","es":"Guardar la temporada","en":"Save the season","max_len":40,"locked":false,"n":1,"donde":["app/panel/Panel.tsx"]},
   {"id":"NEG-PANEL.e2-3570a5af1717","es":"AÑO EN QUE ABRISTE · OPCIONAL","en":"YEAR YOU OPENED · OPTIONAL","max_len":50,"locked":false,"n":1,"donde":["app/panel/Panel.tsx"]},
   {"id":"NEG-PANEL.e2-371ed2117d65","es":"en Destacados y en tu página","en":"in Featured and on your page","max_len":50,"locked":false,"n":1,"donde":["app/panel/Panel.tsx"]},
+  {"id":"NEG-PANEL.e2-3779a5aa0723","es":"Tus avisos y más","en":"Your notices and more","max_len":40,"locked":false,"n":1,"donde":["app/panel/Panel.tsx"]},
   {"id":"NEG-PANEL.e2-38e33e09ab48","es":"COBROS Y PLAN","en":"PAYOUTS AND PLAN","max_len":40,"locked":false,"n":1,"donde":["app/panel/Panel.tsx"]},
   {"id":"NEG-PANEL.e2-38e51bb09650","es":"Aún sin reseñas","en":"No reviews yet","max_len":40,"locked":false,"n":1,"donde":["app/panel/Panel.tsx"]},
   {"id":"NEG-PANEL.e2-396527614df7","es":"Solicitud enviada.","en":"Request sent.","max_len":40,"locked":false,"n":1,"donde":["app/panel/Panel.tsx"]},

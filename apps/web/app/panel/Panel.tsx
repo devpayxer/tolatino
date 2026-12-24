@@ -224,7 +224,7 @@ function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraP
   const avisoRef = useCallback((el: HTMLDivElement | null) => { if (!el || typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(() => setAvisoH(el.offsetHeight)); ro.observe(el); }, []);
   // 8c · «Avisos del panel en este teléfono» (Más › Tus apps).
   const tel = useEsteTelefono(es, toast);
-  const ctx: Ctx = { act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro, ver: VP.pide, menu, ped, enc, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel };
+  const ctx: Ctx = { act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro: compraPro && abre(d, "pay") /* E-5 · «Ver Pro» solo a quien puede abrir Cobros y plan */, ver: VP.pide, menu, ped, enc, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel };
 
   // Secciones → bloques. El editor activo (si hay) pone «Guardar» (acts en escritorio, barra fija en el teléfono).
   const S = useMemo(() => secciones(ctx), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -365,6 +365,7 @@ function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraP
               {/* 8i · Mi cuenta (también en escritorio y dentro de la app): Ajustes, privacidad y Borrar mi cuenta (guardián borrarCuentaEnCadaApp). */}
               <div style={{ display: "flex", flexDirection: "column", gap: 1, padding: "0 2px" }}>
                 <span style={{ padding: "6px 10px", font: `700 9px ${MONO}`, letterSpacing: ".16em", color: "rgba(11,14,18,.6)" }}>{E2("TU CUENTA", "YOUR ACCOUNT")}</span>
+                {navIt(sec === "mas", "bell", E2("Tus avisos y más", "Your notices and more"), () => go("mas"))}
                 {navIt(false, "shield", E2("Mi cuenta y ajustes", "My account and settings"), () => router.push("/cuenta/ajustes"))}
               </div>
             </div>
@@ -986,7 +987,7 @@ function masBloques(c: Ctx): Bloque[] {
       ["resenas", "star", ["Reseñas", "Reviews"], ["Una reseña nueva para contestar.", "A new review to reply to."]],
       ["mensajes", "chat", ["Mensajes", "Messages"], ["Un cliente te escribió.", "A client wrote to you."]],
       ["inventario", "grid", ["Quedan pocos", "Running low"], ["Un producto está por agotarse.", "A product is about to run out."]],
-      ["equipo", "user", ["Equipo", "Team"], ["Alguien aceptó tu invitación o pide unirse.", "Someone accepted your invite or asks to join."]],
+      ["equipo", "users", ["Equipo", "Team"], ["Alguien aceptó tu invitación o pide unirse.", "Someone accepted your invite or asks to join."]],
       ...(d.kind === "owner" ? [] : [["turno", "clock", ["También fuera de mi turno", "Also outside my shift"], ["Apagado: fuera de tu horario el aviso te espera en la campana, sin sonar.", "Off: outside your schedule, the notice waits in your bell without a sound."]]]),
     ] as [string, string, [string, string], [string, string]][]).filter(([k]) => k === "turno" || avisosDe(d).includes(k)).map(([k, icon, t, s]) => { const on = k === "turno" ? d.fueraTurno : !d.avisosOff.includes(k); return { key: `av-${k}`, icon, t: E2(...t), s: E2(...s), tgOn: on, chev: false,
       onTg: () => c.run(() => avisoNegocio(d.id, k, !on), on ? k === "turno" ? E2("Apagado.", "Off.") : E2("Apagado solo para ti. Lo sigues viendo en el panel.", "Off, only for you. You still see it in the dashboard.") : E2("Encendido.", "On.")) }; }) }] : []),
