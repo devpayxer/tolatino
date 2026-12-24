@@ -1439,6 +1439,8 @@ Unión de Mercados y rentas con citas y Belleza; va para la subida 7. Colas › 
 
 Ficha: «Hasta $30.00». Se escribe $35 y contesta «Puedes devolver hasta $8». Con el de $8 en disputa contesta que no se devuelve nada, y sí salen los $30. No sale dinero equivocado. Repetido en teléfono ES y computadora EN. Código: `app/admin/acciones-colas.ts`, el `order by` que elige el cobro cae en el más nuevo si ninguno alcanza; debería caer en el que más tiene.
 
+**Visto arreglado en copia, `080bcd130` (24 dic).** Teléfono ES y computadora EN, con y sin el de $8 en disputa: $35 contesta «Puedes devolver hasta $30» y no sale nada; $30 sale entero, del cobro de $30. Falta que se sirva.
+
 ### MER-61 · Dos personas del equipo deciden a la vez: dice «Stripe no pudo con el resto» y sí salió todo · menor (nuevo)
 
 «Se devolvieron $38.00 de $38.00; Stripe no pudo con el resto». En una cita de dos cobros les puede salir a las dos y el caso queda abierto; repetir el mismo monto lo cierra sin devolver otra vez. Código: `lib/cobros.ts`, `ejecutarDevolucionPago` contesta que Stripe la rechazó cuando otra persona la terminó entre medias.
