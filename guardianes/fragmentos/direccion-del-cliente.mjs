@@ -27,9 +27,16 @@ export function direccionDelCliente({ readFileSync, existsSync, falla, sinComent
   pide(d, LA, "case when x.ok and x.d ? 'casa' then x.d->>'acceso' = 'llave' end as llave, case when x.ok and x.d->>'acceso' = 'llave' then x.d->>'accesoNota' end as entrada", "direccionCita entrega cómo entrar sin la condición de quién puede verlo");
   if ((sinComent(LA).match(/MILLAS_ZONA\("a\.geo", "y\.bgeo"\)|MILLAS_ZONA\("x\.g", "x\.bgeo"\)/g) ?? []).length !== 2 || /st_distance\((?:x\.g|a\.geo)/.test(sinComent(LA))) falla(G, LA, 0, "las millas de una casa se miden desde el centro de su zona aproximada, no desde su punto");
 
+  // BEL-4 · Belleza a domicilio: la dirección va en sus columnas (address_*) y entra a la misma consulta; la referencia, con la misma condición que la dirección.
+  pide(sinComent(LA), LA, "const DOM_PERSONA = `(o.kind = 'appointment' and o.details->>'dom' = 'true' and not (o.details ? 'rubro'))`;", "direccionCita: qué cita de Belleza es a domicilio");
+  if (!d.includes("case when x.ok then x.nota end as ref,") || (d.match(/x\.nota/g) ?? []).length !== 1 || (d.match(/o\.address_text/g) ?? []).length !== 1) falla(G, LA, 0, "direccionCita entrega la referencia de una cita a domicilio sin la condición de quién puede verla");
+
   // (2) Los lectores del panel.
   const cp = sinComent(CP), sp = fn(S, "solicitudPanel"), sl = fn(S, "solicitudesPanel"), fp = fn(F, "fiestaPanel"), fd = fn(F, "dondePanel"), vp = fn(V, "viajePanel"), vd = fn(VI, "visDetalle"), ap = fn(AP, "apartadoPanel");
   pide(cp, CP, "casa: d.casa ? await direccionCita(db(), { negocio, opId: r.id }) : null,", "el detalle de una cita toma la casa de direccionCita");
+  pide(cp, CP, "casaDom: d.dom === true && !d.rubro ? await direccionCita(db(), { negocio, opId: r.id }) : null,", "el detalle de una cita de Belleza a domicilio toma la dirección de direccionCita");
+  pide(cp, CP, "lugar: d.dom === true && d.rubro ? await lugarCita(", "una cita de Belleza a domicilio no pasa por la regla del carro (lugarCita)");
+  if (/address_text|address_ref|address_geom/.test(cp)) falla(G, CP, 0, "el panel de citas lee la dirección de la cita (address_*): sale solo de direccionCita");
   if (/accesoNota|\bcasa\??\.dir\b|casa,dir|casa\?: \{ dir/.test(cp)) falla(G, CP, 0, "el panel de citas lee la copia de la dirección o de cómo entrar (details): sale solo de direccionCita");
   pide(sp, S, "const casa = r.hogar ? await direccionCita(db(), { negocio, solicitudId: r.id }) : null;", "el detalle de una solicitud toma la casa de direccionCita");
   pide(sp, S, "then r.form - 'casa' - 'acceso' end as form", "el detalle de una solicitud trae el formulario sin la casa ni cómo entrar");

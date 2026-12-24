@@ -21,6 +21,9 @@ import { useVerificacion } from "../../../pago/Verificacion";
 import { avisameEstado, avisameHora, horasDeCita, pedirCita, proximasHoras } from "../acciones-cita";
 import { PreguntasServicio } from "../Oficios";
 import { PlazoAntes } from "../../../pago/PlazoAntes";
+import { claveLugar, LugarCarro, textoLugar, type ZonaLugar } from "@/app/_dir/LugarCarro";
+import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
+import { zonaCarro } from "../visita/acciones";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import type { EjemploNota } from "@/lib/nota-ejemplo";
 import { aprC, aprL, diaS, dinero as dineroB, durL, horaL, precio } from "../Servicios";
@@ -48,11 +51,12 @@ const radio = (on: boolean) => (on ? "border-[1.5px] border-ink" : "border borde
 const anillo = (on: boolean) => (on ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25");
 
 type Pago = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null;
-export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadMin, ejemplo }: {
+export function Booking({ cp, dirs, svcId, inicial, es, pago, yo, cambiar, pide, edadMin, ejemplo }: {
+  dirs: DirGuardada[]; // BEL-4 · sus direcciones, si el negocio va a domicilio
   cp: CitasPublica; svcId: string; inicial: { opts: Record<string, number>; adds: string[]; con: string; i?: number; h?: number }; es: boolean; pago: Pago; yo: { nombre: string; tel: string | null } | null; // C-005 · i/h: día y hora ya elegidos en la ficha nueva
   ejemplo: EjemploNota; pide: AskServicio | null; edadMin: number; // S-1 · fotos y preguntas de la subcategoría del servicio (null = como siempre) y edad mínima (0 = cualquiera)
   cambiar?: { numero: string; st: "pend" | "ok"; dep: number; i: number; m: number; tarde: boolean; nino: boolean;
-    total: number; dur: number; para: "me" | "other" | "kid"; nombre: string | null; edad: string | null; nota: string; van: string[]; noVan: { corto: string; por: PorQueNo }[] } | null; // BEL-3 · lo que la cita ya tiene, quién la puede tomar y quién no. «Cambiar» desde Tu cita: el depósito pasa a la nueva hora. tarde: ya no queda sola, la acepta el negocio
+    total: number; dur: number; para: "me" | "other" | "kid"; nombre: string | null; edad: string | null; nota: string; van: string[]; noVan: { corto: string; por: PorQueNo }[]; dom: boolean; lugar: string | null } | null; // BEL-3 · lo que la cita ya tiene, quién la puede tomar y quién no. «Cambiar» desde Tu cita: el depósito pasa a la nueva hora. tarde: ya no queda sola, la acepta el negocio
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
@@ -83,6 +87,10 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [alerta, setAlerta] = useState(false);
+  // BEL-4 · Dónde es. Lo dice el negocio (siempre va, o la clienta elige); al cambiar una cita, se queda donde está.
+  const [elige, setElige] = useState<"local" | "dom" | null>(null), [lugar, setLugar] = useState<EntradaLugar | null>(null), [zona, setZona] = useState<ZonaLugar | null>(null);
+  const donde = cambiar ? (cambiar.dom ? "dom" : "local") : cp.dom === "solo" ? "dom" : cp.dom === "elige" ? elige : "local", aDom = donde === "dom";
+  const zonaOk = !!lugar && zona?.k === claveLugar(lugar) && zona.e === "ok", lugarOk = !!cambiar || donde === "local" || (aDom && zonaOk);
   const clave = useRef<string>("");
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   const abierto = useRef(false), llego = useRef(!inicial.con);
@@ -151,7 +159,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const pFoto = silla && quien ? quien.foto : cp.negocio.foto;
   const whoCard = {
     name: silla && quien ? quien.nombre : cp.negocio.nombre,
-    line: (silla && quien ? `${w.silla} ${quien.silla ?? ""} · ${cp.negocio.nombre}` : cp.negocio.direccion ?? (cp.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : "")).toUpperCase(),
+    line: (aDom ? E2("A domicilio", "At your place") : silla && quien ? `${w.silla} ${quien.silla ?? ""} · ${cp.negocio.nombre}` : cp.negocio.direccion ?? (cp.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : "")).toUpperCase(),
     apr: aprL({ auto, resp }, es, cp.abierto), aprC: aprC({ auto }),
   };
 
@@ -162,7 +170,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     ["other", E2("Para otra persona", "For someone else"), E2("18 años o más · tú recibes los avisos", "18 or older · you get the updates")],
     ...(kidOK ? [["kid", E2("Para un niño, niña o adolescente", "For a child or teen"), E2("Hasta 17 años · tú lo acompañas", "Up to 17 · you come along")]] : [])] as ["me" | "other" | "kid", string, string][]);
   const nombreOk = !!cambiar || para === "me" || (nombre.trim().length > 1 && (para === "other" || (!!edad && tutor))), fotoReq = pide?.ask.fotos === "req", fotoOk = !fotoReq || fotos.length > 0;
-  const whoOk = nombreOk && (!edadMin || mayor) && fotoOk;
+  const whoOk = lugarOk && nombreOk && (!edadMin || mayor) && fotoOk;
   const notePh = nm(para === "kid" ? ejemplo.k : ejemplo.a);
   const notaPara = (stfN ?? (silla && quien ? quien.corto : cp.negocio.nombre)).toUpperCase();
   const subir = async (file: File | undefined) => {
@@ -178,10 +186,11 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   // ── Revisa y envía ──
   const paraL = para === "me" ? (yo?.nombre ?? E2("Tú", "You")) : para === "kid" ? `${nombre || E2("Tu hijo o hija", "Your child")}${edad ? ` · ${edad}${E2(" años", " yrs")}` : ""}` : nombre || E2("Otra persona", "Someone else");
   const conL = !con ? E2("Elige con quién", "Choose who") : silla && quien ? `${quien.nombre} · ${w.silla.toLowerCase()} ${quien.silla ?? ""}` : stfN ? (cp.gente.find((p) => p.id === con)?.nombre ?? stfN) : people.length ? `${E2("Cualquiera", "Anyone")}${asigN ? ` · ${asigN}` : ""}` : cp.negocio.nombre;
-  const restW = silla && quien ? E2(`en la silla de ${quien.corto}`, `at ${quien.corto}'s chair`) : E2("en el local", "at the shop");
+  const dondeL = !donde ? E2("Elige dónde", "Choose where") : aDom ? `${E2("A domicilio", "At your place")} · ${(cambiar ? cambiar.lugar : textoLugar(lugar, dirs)) || E2("falta la dirección", "address missing")}` : cp.negocio.direccion ?? (cp.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : cp.negocio.nombre);
+  const restW = aDom ? E2("a domicilio", "at your place") : silla && quien ? E2(`en la silla de ${quien.corto}`, `at ${quien.corto}'s chair`) : E2("en el local", "at the shop");
   const filas = [[E2("SERVICIO", "SERVICE"), `${nm(s.name)}${optL ? ` · ${optL}` : ""}`], ...(addL ? [[E2("EXTRAS", "EXTRAS"), addL]] : []),
     [E2("CUÁNDO", "WHEN"), hSel != null ? `${cap(diaLargo(cp.hoy, i, es))} · ${horaL(hSel)} – ${horaL(end!)}` : E2("Elige día y hora", "Choose day and time")],
-    [E2("CON", "WITH"), conL], [E2("DÓNDE", "WHERE"), cp.negocio.direccion ?? (cp.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : cp.negocio.nombre)], [E2("PARA", "FOR"), paraL], ...(nota.trim() || cambiar?.nota ? [[E2("NOTA", "NOTE"), nota.trim() || E2("Sin nota", "No note")]] : [])];
+    [E2("CON", "WITH"), conL], [E2("DÓNDE", "WHERE"), dondeL], [E2("PARA", "FOR"), paraL], ...(nota.trim() || cambiar?.nota ? [[E2("NOTA", "NOTE"), nota.trim() || E2("Sin nota", "No note")]] : [])];
   const baseCents = (own ? s.hacen.find((z) => z.id === own)?.cents : null) ?? s.cents;
   const optD = ol.reduce((n, x) => n + x.o.p, 0), optG = ol.map((x) => `${nm(x.g.t)}: ${nm(x.o.n).toLowerCase()}`).join(" · ");
   // S-1 · Un precio «desde» se dice así hasta el final: el total no es cerrado (como Fresha).
@@ -194,7 +203,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     bar: dep > 0 ? { a: dep, b: Math.max(rest, 1) } : null,
     rows: [carry ? { label: E2("Ya pagado", "Already paid"), sub: E2(`Depósito de tu cita actual. Pasa a la nueva cuando ${who1} confirme; no se cobra otra vez.`, `Deposit from your current booking. It moves to the new one once ${who1} confirms; you are not charged again.`), value: dinero(carry), dot: "var(--tl-open)", color: "var(--tl-open-text)" } : dep ? { label: auto ? E2("Hoy, al confirmar", "Today, on confirmation") : E2("Hoy, al enviar", "Today, when you send"), sub: E2("Depósito. Se descuenta del total.", "Deposit. Taken off the total."), value: dinero(dep), dot: "var(--tl-ink)", color: "var(--tl-ink)" }
       : { label: E2("Hoy", "Today"), sub: E2("No pide depósito. No se cobra nada ahora.", "No deposit. Nothing is charged now."), value: dinero(0), dot: "rgba(11,14,18,.18)", color: "rgba(11,14,18,.6)" },
-      { label: `${hSel != null ? cap(diaLargo(cp.hoy, i, es)) : E2("El día de tu cita", "On the day")}, ${restW}`, sub: s.gratis && !rest ? E2("Es gratis: no pagas nada.", "It is free: you pay nothing.") : silla && quien ? E2(`Efectivo o tarjeta, a ${quien.corto}. No al local.`, `Cash or card, to ${quien.corto}. Not to the shop.`) : E2("Efectivo o tarjeta.", "Cash or card."), value: din(rest), dot: dep ? "rgba(11,14,18,.18)" : "var(--tl-ink)", color: "var(--tl-ink)" }],
+      { label: `${hSel != null ? cap(diaLargo(cp.hoy, i, es)) : E2("El día de tu cita", "On the day")}, ${restW}`, sub: s.gratis && !rest ? E2("Es gratis: no pagas nada.", "It is free: you pay nothing.") : silla && quien && !aDom ? E2(`Efectivo o tarjeta, a ${quien.corto}. No al local.`, `Cash or card, to ${quien.corto}. Not to the shop.`) : E2("Efectivo o tarjeta.", "Cash or card."), value: din(rest), dot: dep ? "rgba(11,14,18,.18)" : "var(--tl-ink)", color: "var(--tl-ink)" }],
     card: necesitaTarjeta ? { screenLabel: "Booking · método de pago", kind: (yo && tarjeta ? "brand" : "none") as "brand" | "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : !yo ? E2("Tu tarjeta", "Your card") : tarjetas.length === 0 ? E2("Agregar tarjeta", "Add a card") : E2("Elegir tarjeta", "Choose a card"),
       sub: !yo ? E2("Entra para elegir tu tarjeta", "Sign in to choose your card") : declinada && tarjeta?.pm === declinada ? E2("Tu banco la rechazó. Cambia de tarjeta.", "Your bank declined it. Change card.") : auto ? (tarjeta ? E2("El depósito se cobra al confirmar", "Deposit charged on confirmation") : E2("Crédito o débito. El depósito se cobra al confirmar.", "Credit or debit. Deposit charged on confirmation.")) : (tarjeta ? E2("El depósito se retiene al enviar", "Deposit held when you send") : E2("Crédito o débito. El depósito se retiene al enviar.", "Credit or debit. Deposit held when you send.")),
       change: yo && tarjeta ? E2("Cambiar", "Change") : yo && tarjetas.length === 0 ? E2("Agregar", "Add") : E2("Elegir", "Choose"), onClick: () => (yo ? setHoja(true) : entrar()) } : null,
@@ -208,16 +217,16 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     screenLabel: "Booking · tu depósito", title: `${E2("Tu depósito de ", "Your deposit of ")}${dinero(dep)}`.toUpperCase(),
     rows: [...(auto ? [] : [[E2(`${who1} no puede a esa hora`, `${who1} cannot make that time`), E2("Te propone otra", "Proposes another"), "var(--tl-action)"],
       [E2("No te sirve la otra hora, o no tiene otra", "The new time does not work, or there is none"), devuelve, GR], [E2("No contesta a tiempo", "No reply in time"), devuelve, GR]]),
-      [E2(`Cancelas hasta ${cp.pol.cxh} h antes`, `You cancel up to ${cp.pol.cxh} h before`), devuelve, GR], [E2("Cancelas después o no llegas", "You cancel later or do not show"), `${E2("Se queda con ", "Kept by ")}${who1}`, "var(--tl-danger)"]]
+      [E2(`Cancelas hasta ${cp.pol.cxh} h antes`, `You cancel up to ${cp.pol.cxh} h before`), devuelve, GR], [aDom ? E2("Cancelas después o no hay nadie", "You cancel later or nobody is there") : E2("Cancelas después o no llegas", "You cancel later or do not show"), `${E2("Se queda con ", "Kept by ")}${who1}`, "var(--tl-danger)"]]
       .map(([label, value, color], k) => ({ label, value, color, top: k ? "1px solid rgba(11,14,18,.07)" : "none" })),
     foot: !yo || !tarjeta ? E2("Los reembolsos vuelven a la tarjeta con que pagas, en 3 a 5 días hábiles.", "Refunds go back to the card you pay with, in 3 to 5 business days.") : E2(`Los reembolsos vuelven a tu ${tarjetaL(tarjeta)} en 3 a 5 días hábiles.`, `Refunds go back to your ${tarjetaL(tarjeta)} in 3 to 5 business days.`),
   } : null;
   const pol = [dep ? null : ["clock", E2(`Cancelar: gratis hasta ${cp.pol.cxh} h antes. Después: avísale por aquí.`, `Free cancellation up to ${cp.pol.cxh} h before. After that, let them know here.`)],
-    ["users", E2(`Tolerancia: ${cp.pol.tol} min. Más tarde, ${silla && quien ? quien.corto : "el negocio"} puede darte otra hora.`, `Grace period: ${cp.pol.tol} min. Later than that, you may get another time.`)],
+    aDom ? ["users", E2("Van a tu dirección a esa hora. Si no hay nadie, cuenta como que no llegaste.", "They come to your address at that time. If nobody is there, it counts as a no-show.")] : ["users", E2(`Tolerancia: ${cp.pol.tol} min. Más tarde, ${silla && quien ? quien.corto : "el negocio"} puede darte otra hora.`, `Grace period: ${cp.pol.tol} min. Later than that, you may get another time.`)],
     auto ? ["check", E2(`${who1} confirma al instante.`, `${who1} confirms instantly.`)] : ["bell", E2(`Es una solicitud: queda confirmada cuando ${who1} la acepta.`, `This is a request: it is confirmed once ${who1} accepts it.`)]]
     .filter(Boolean) as [string, string][];
   const listo = (P.ok || !!cambiar) && hSel != null && whoOk && (!necesitaTarjeta || !!tarjeta);
-  const falta = !con ? E2("Elige con quién", "Choose who") : hSel == null ? E2("Elige día y hora", "Choose day and time") : !nombreOk ? (para === "kid" && nombre.trim().length > 1 ? (edad ? E2("Confirma que eres su mamá, papá o tutor", "Confirm you are the parent or guardian") : E2("Elige la edad", "Choose the age")) : E2("Falta el nombre", "Name missing")) : edadMin && !mayor ? E2(`Confirma los ${edadMin} años`, `Confirm age ${edadMin}+`) : !fotoOk ? E2("Agrega una foto de referencia", "Add a reference photo") : necesitaTarjeta && !tarjeta ? E2("Elige la tarjeta para el depósito", "Choose the card for the deposit") : "";
+  const falta = !con ? E2("Elige con quién", "Choose who") : hSel == null ? E2("Elige día y hora", "Choose day and time") : !lugarOk ? (!donde ? E2("Elige dónde", "Choose where") : !lugar ? E2("Falta la dirección", "Address missing") : zona?.k === claveLugar(lugar) && zona.e === "no" ? (zona.fuera ? E2("Esa dirección queda fuera de su zona", "That address is outside their area") : E2("Revisa la dirección", "Check the address")) : E2("Comprobando la zona…", "Checking the area…")) : !nombreOk ? (para === "kid" && nombre.trim().length > 1 ? (edad ? E2("Confirma que eres su mamá, papá o tutor", "Confirm you are the parent or guardian") : E2("Elige la edad", "Choose the age")) : E2("Falta el nombre", "Name missing")) : edadMin && !mayor ? E2(`Confirma los ${edadMin} años`, `Confirm age ${edadMin}+`) : !fotoOk ? E2("Agrega una foto de referencia", "Add a reference photo") : necesitaTarjeta && !tarjeta ? E2("Elige la tarjeta para el depósito", "Choose the card for the deposit") : "";
   const enviarL = cambiar ? (auto || cambiar.st === "pend" ? E2("Cambiar a esta hora", "Move to this time") : E2("Pedir el cambio", "Request the change")) : auto ? E2("Confirmar cita", "Confirm booking") : E2("Enviar solicitud", "Send request");
   const payK = dep ? (auto ? E2("HOY PAGAS", "TODAY YOU PAY") : E2("HOY SE RETIENE", "HELD TODAY")) : "TOTAL", payV = dep ? dinero(dep - carry) : din(P.cents);
   const payNote = cambiar && carry ? `${E2("NADA NUEVO HOY · RESTO ", "NOTHING NEW TODAY · REST ")}${din(rest)} · ${restW}`.toUpperCase() : dep ? `${E2("RESTO ", "REST ")}${din(rest)} · ${restW}`.toUpperCase() : s.gratis && !P.cents ? E2("NO SE COBRA NADA", "NOTHING CHARGED") : `${E2("NO SE COBRA NADA AHORA · PAGAS ", "NOTHING CHARGED NOW · PAY ")}${restW}`.toUpperCase();
@@ -230,7 +239,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     setOcupado(true); setError(null);
     const r = await pedirCita(cp.negocio.id, {
       svc: s.id, vistoGratis: esGratis(s), visto: cambiar ? null : { total: P.cents, dep, cxh: cp.pol.cxh }, opts: inicial.opts, adds: inicial.adds, con: cambiar && own ? own : con, ...(cambiar ? { conNota: true } : {}), i, m: hSel, para, nombre, edad: edad ?? undefined, ...(para === "kid" ? { tutor, tutorV: TUTOR.v } : {}), nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), cambiar: cambiar?.numero ?? null,
-      ...(pide ? { resp: resps.slice(0, pide.preguntas.length) } : {}), ...(edadMin ? { mayor } : {}),
+      ...(pide ? { resp: resps.slice(0, pide.preguntas.length) } : {}), ...(edadMin ? { mayor } : {}), ...(!cambiar && donde ? { donde, lugar: aDom ? lugar : null } : {}),
     }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { vibrar("hecho"); router.push(`/cita/${r.numero}${"cambio" in r && r.cambio ? "?cambio=1" : ""}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
@@ -239,6 +248,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     setOcupado(false);
     if ("persona" in r && r.persona) return otraPersona(es ? r.msg.es : r.msg.en);
     setError(es ? r.msg.es : r.msg.en);
+    if ("lugar" in r && r.lugar) { setPaso(1); window.scrollTo({ top: 0 }); } // BEL-4 · falta o no vale la dirección: de vuelta a Detalles
     if ("precio" in r && r.precio) refrescar(router);
     if ("tarjeta" in r && r.tarjeta && tarjeta) setDeclinada(tarjeta.pm); // la clave es la misma: el servidor lleva la cuenta de los intentos (ADM-50)
     if ("hora" in r && r.hora) { setH(null); setPaso(0); void horasDeCita(cp.negocio.id, q, cambiar?.numero).then(setHoras); }
@@ -300,6 +310,24 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
       )}
       {agenda && <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{agenda}</div>}
     </div>
+  );
+  // BEL-4 · Dónde es: con local y a domicilio se elige; a domicilio, la dirección con la pieza de Auto (LugarCarro) y su zona. Ya hecha la cita, no se cambia aquí.
+  const bloqueLugar = cambiar || !cp.dom ? null : (
+    <>
+      {cp.dom === "elige" && (
+        <div data-pieza="donde-es" className={`flex flex-col gap-2 p-4 ${caja}`} role="radiogroup" aria-label={E2("Dónde es", "Where it is")}>
+          <div className={K}>{E2("¿DÓNDE?", "WHERE?")}</div>
+          {([["local", E2("En el local", "At the shop"), cp.negocio.direccion ?? cp.negocio.nombre], ["dom", E2("A domicilio", "At your place"), E2("Van a tu dirección", "They come to your address")]] as ["local" | "dom", string, string][]).map(([k, l, sub]) => (
+            <button key={k} type="button" role="radio" aria-checked={donde === k} data-donde={k} onClick={() => { setElige(k); setError(null); }} className={`flex items-center gap-3 rounded-[14px] bg-white px-3.5 py-[13px] text-left ${radio(donde === k)}`}>
+              <span className={`box-border h-5 w-5 flex-none rounded-full ${anillo(donde === k)}`} />
+              <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold leading-[1.35]">{l}</div><div className="mt-[3px] font-mono text-[10px] font-semibold leading-[1.4] tracking-[0.04em] text-ink/60">{sub}</div></div>
+            </button>
+          ))}
+        </div>
+      )}
+      {aDom && <LugarCarro es={es} persona dirs={dirs} valor={lugar} onValor={(v) => { setLugar(v); setError(null); }} onEntrar={yo ? undefined : entrar}
+        zona={{ negocio: cp.negocio.nombre, comprobar: (v) => zonaCarro(cp.negocio.id, v), onZona: setZona }} />}
+    </>
   );
   const bloqueDet = (
     <div className={`flex flex-col gap-4 p-4 ${caja}`}>
@@ -412,7 +440,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
                 <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-pro-ink">{cambiar.st === "pend" ? E2(`Elige la nueva hora y revisa tu nota. ${who1} todavía no ha respondido.`, `Pick the new time and check your note. ${who1} hasn't replied yet.`) : E2(`Tu hora actual sigue tuya hasta que ${who1} confirme la nueva.`, `Your current time stays yours until ${who1} confirms the new one.`)}</div></div>
             </div>
           )}{tarjetaSvc}{bloqueHora}</>}
-          {paso === 1 && bloqueDet}
+          {paso === 1 && <>{bloqueLugar}{bloqueDet}</>}
           {paso === 2 && <>{resumen}{antes}{rechazo}<ResumenPago {...pay} />{salidas && <SalidasDeposito {...salidas} />}{politicas}</>}
           {errorBox}
         </div>
@@ -439,7 +467,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
             </div>
           </div>)}<div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Servicio", "Service")}</div>{tarjetaSvc}</div>
             <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Día y hora", "Day and time")}</div>{bloqueHora}</div>
-            <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Detalles", "Details")}</div>{bloqueDet}</div>
+            <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Detalles", "Details")}</div><div className="flex flex-col gap-3">{bloqueLugar}{bloqueDet}</div></div>
             <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Antes de enviar", "Before you send")}</div><div className="flex flex-col gap-3">{salidas && <SalidasDeposito {...salidas} />}{politicas}</div></div>
           </div>
           <aside className="sticky top-[96px] flex flex-col gap-3">

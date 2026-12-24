@@ -57,6 +57,8 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 24 dic 2026. A
 | Tu carro está listo en el taller | No se cierra sola: se cierra cuando lo recoges. |
 | Cambias la hora | Pasa a la nueva; si el negocio no acepta el cambio, sigues con tu cita actual. |
 | Al cambiarla en Belleza eliges a otra persona o cambias la nota | Se guarda lo que ves en «Revisa y envía»: la hora, la persona y la nota. Si el cambio lo acepta el negocio, ve las tres cosas antes de contestar; mientras tanto, tu cita sigue igual. |
+| Tu cita de Belleza es a domicilio | Dice **A domicilio** con tu dirección. Al cambiar la hora, el lugar es el mismo; para otra dirección, cancela y pide otra. |
+| Tu cita de Belleza es a domicilio y nadie llega | Pasada la hora y lo que dura el servicio sale **No llegó**: se cancela y vuelve lo que pagaste en la app. Si fueron y no había nadie, cuenta como que no llegaste. |
 | Quieres pasar la cita a otra persona del equipo | Solo si cobra lo mismo y pide el mismo depósito. Con sillas rentadas no se puede: cancela y pide otra. La pantalla te dice a quién no y por qué. |
 | La persona que elegiste ya no recibe citas | No la cambiamos por otra: te avisamos y eliges tú. |
 | Cambias la hora cuando ya sería tarde para cancelar | Lo acepta el negocio, aunque confirme al instante. Mientras contesta, tu cita sigue a su hora. |
@@ -125,6 +127,8 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | You cancel a confirmed appointment in good time (≥ the hours the business sets) | It is refunded in full (3 to 5 business days). |
 | You cancel late or do not show | It stays with the business (or the chair). |
 | You opened «Cancel» when it was free and by the time you tap it has a cost | Nothing is canceled. The sheet tells you what it costs now and you decide again. |
+| Your Beauty booking is at your place | It says **At your place** with your address. When you change the time, the place stays the same; for another address, cancel and book again. |
+| Your Beauty booking is at your place and nobody comes | Once the time and the length of the service have passed, **Nobody came** shows: it is canceled and what you paid in the app comes back. If they came and nobody was there, it counts as a no-show. |
 | The business marks that you did not show | We let you know, and your booking says what happened to the deposit. If that is not right, tap **Appointment help**. That booking does not open a review. |
 | You booked with a «from» price and the final price was higher | We let you know the final price and the one you saw when you booked. If that is not what you agreed, tap **Appointment help**. |
 | The price, the deposit or the free cancellation changes while you are booking | If something goes up or gets shorter, the booking is not created: we tell you what changed and you decide whether to send it again. If it goes down, you pay the lower amount. |

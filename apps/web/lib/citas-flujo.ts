@@ -11,7 +11,7 @@ import { avisarSuDinero, dicho, dineroCliente, dineroNegocio, llaveSalida, salda
 import { cobrarLiquidacion, conEstimado, planLiquidar } from "./estimados";
 import { montoEntrega } from "./pago-local";
 import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente, finalMalo, marcarPagoLocal, type Cierre } from "./cita-cierre";
-import { aDom, abrirPropuesta, alCancelar, barrerSalidas, clienteDiceQueSi, deberDevolucion, LLEGADA_SQL, llegadaPuede, moverHora, negocioDiceQueNo, PREGUNTA_MIN, SALIDA_SQL, yaDijeron } from "./citas-salidas";
+import { aDom, abrirPropuesta, alCancelar, barrerSalidas, clienteDiceQueSi, deberDevolucion, horaDom, LLEGADA_SQL, llegadaPuede, moverHora, negocioDiceQueNo, PREGUNTA_MIN, SALIDA_SQL, svcDom, vaAlCliente, yaDijeron } from "./citas-salidas";
 import type { Razon } from "./cita-razones";
 import { esComoPago } from "./pago-local";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, DIAS, type Q, cierraA, haceServicio, YA_CIERRA } from "./citas";
@@ -71,8 +71,8 @@ export const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "s
 
 /* ── Avisos ── */
 async function datos(numero: string) {
-  return (await qAcceso<{ uid: string; biz: string; negocio: string; dia: string; dia_en: string; hora: string; cliente: string; servicio: string; servicio_en: string; dep: number; pay: string | null; alt_dia: string | null; alt_dia_en: string | null; alt_hora: string | null; rubro: string | null; silla: string | null }>({ sistema: "avisos-citas" }, 
-    `select o.details->>'rubro' as rubro, o.user_id::text as uid, o.business_id as biz, b.name as negocio,
+  return (await qAcceso<{ uid: string; biz: string; negocio: string; dia: string; dia_en: string; hora: string; cliente: string; servicio: string; servicio_en: string; dep: number; pay: string | null; alt_dia: string | null; alt_dia_en: string | null; alt_hora: string | null; rubro: string | null; silla: string | null; dom: boolean }>({ sistema: "avisos-citas" }, 
+    `select o.details->>'rubro' as rubro, coalesce(o.details->>'dom' = 'true' and not (o.details ? 'rubro'), false) as dom, o.user_id::text as uid, o.business_id as biz, b.name as negocio,
             case when o.details->>'cuenta' = 'silla' then (select m.user_id::text from business_members m where m.id = o.member_id and m.kind = 'renter' and m.status = 'active') end as silla, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora,
             coalesce(u.first_name, '') as cliente, coalesce(o.details #>> '{svc,es}', '') as servicio, coalesce(nullif(o.details #>> '{svc,en}', ''), o.details #>> '{svc,es}', '') as servicio_en, o.deposit_cents as dep, p.status as pay,
             to_char((cp.proposed->>'ymd')::date, 'FMDD/FMMM') as alt_dia, to_char((cp.proposed->>'ymd')::date, 'FMMM/FMDD') as alt_dia_en, case when cp.proposed ? 'm' then to_char(make_time(((cp.proposed->>'m')::int / 60), ((cp.proposed->>'m')::int % 60), 0), 'FMHH12:MI AM') end as alt_hora
@@ -91,13 +91,14 @@ const SAL_C: Record<string, string> = { cita_ok: "sal_cita_ok", cita_ok_dep: "sa
 const SAL_N: Record<string, string> = { biz_cita_cx: "biz_sal_cx", biz_cita_alt_ok: "biz_sal_alt_ok", biz_cita_tarde: "biz_sal_tarde", biz_cita_sinmarcar: "biz_sal_sinmarcar", biz_cita_sehizo: "biz_sal_sehizo", biz_cita_sehizo2: "biz_sal_sehizo2", biz_cita_cliente_si: "biz_sal_cliente_si", biz_cita_dijo_si: "biz_sal_dijo_si", biz_cita_equipo: "biz_sal_equipo", biz_cita_hablada: "biz_sal_hablada", biz_cita_prop_no: "biz_sal_prop_no", biz_cita_prop_fin: "biz_sal_prop_no", biz_cita_exp: "biz_sal_cita_exp", biz_cita_alt_fin: "biz_sal_cita_alt_fin" };
 // Profesionales (4l): al negocio nunca el trámite (los avisos que lo nombran tienen su versión sin {servicio}).
 const PRO_N: Record<string, string> = { biz_cita_cx: "biz_pro_cx" };
+const DICEN_DOM = new Set(["cita_ok", "cita_ok_dep", "cita_rec", "cita_chg_ok"]); // BEL-4
 async function avisarCliente(numero: string, tpl: string, extra: Record<string, string | Bi> = {}, o: { unaVez?: string } = {}) {
   const d = await datos(numero);
   if (!d) return;
   if (d.rubro === "salud") { const t = SAL_C[tpl]; if (!t) return; tpl = t; }
   const { avisar } = await import("./avisos");
   const dev = extra.dev ?? "";
-  await avisar(d.uid, tpl, { negocio: d.negocio, dia: diaBi(d.dia, d.dia_en), hora: d.hora, dep: money(d.dep), alt: altBi(d), ...extra, dev }, { href: `/cita/${numero}`, ref: ["appointment", numero], ...(o.unaVez ? { unaVez: o.unaVez } : {}) });
+  await avisar(d.uid, tpl, { negocio: d.negocio, dia: diaBi(d.dia, d.dia_en), hora: horaDom(d.hora, d.dom && DICEN_DOM.has(tpl)), dep: money(d.dep), alt: altBi(d), ...extra, dev }, { href: `/cita/${numero}`, ref: ["appointment", numero], ...(o.unaVez ? { unaVez: o.unaVez } : {}) });
 }
 /* KC (24 dic) · La silla rentada: el depósito está en la cuenta de quien la renta, y es quien sabe si la cita se hizo. Estos avisos le llegan también, con la misma llave (una vez a cada persona). */
 const TAMBIEN_SILLA = new Set(["biz_cita_sehizo", "biz_cita_sehizo2", "biz_cita_cliente_si", "biz_cita_dijo_si", "biz_cita_equipo", "biz_cita_sinmarcar", "biz_cita_hablada"]);
@@ -108,7 +109,7 @@ async function avisarNeg(numero: string, tpl: string, extra: Record<string, stri
   if (d.rubro === "salud") { const t = SAL_N[tpl]; if (!t) return; tpl = t; }
   if (d.rubro === "pro" && PRO_N[tpl]) tpl = PRO_N[tpl]!;
   const { avisarNegocio } = await import("./avisos");
-  await avisarNegocio(d.biz, tpl, { cliente: d.cliente, servicio: d.servicio ? { es: d.servicio, en: d.servicio_en || d.servicio } : "", dia: diaBi(d.dia, d.dia_en), hora: d.hora, dep: "", dinero: "", alt: altBi(d), ...extra }, { href: `/panel/${d.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero], ...(o.unaVez ? { unaVez: o.unaVez } : {}), ...(silla ? { tambien: silla } : {}) });
+  await avisarNegocio(d.biz, tpl, { cliente: d.cliente, servicio: d.servicio ? svcDom({ es: d.servicio, en: d.servicio_en || d.servicio }, d.dom) : "", dia: diaBi(d.dia, d.dia_en), hora: d.hora, dep: "", dinero: "", alt: altBi(d), ...extra }, { href: `/panel/${d.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero], ...(o.unaVez ? { unaVez: o.unaVez } : {}), ...(silla ? { tambien: silla } : {}) });
 }
 /* Los avisos de una cita, para lib/citas-salidas.ts. */
 export const AVISOS = { cliente: (n: string, tpl: string, x?: Record<string, string | Bi>, o?: { unaVez?: string }) => avisarCliente(n, tpl, x, o), negocio: avisarNeg };
@@ -632,7 +633,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
     /* «No llegó» (solo a domicilio, pasados los minutos de Configuración desde el fin de la franja): sale igual que cancelar, y vuelve todo lo pagado. Pasado ese momento,
        «cancelar» da lo mismo. Quien cancela con el negocio en camino cancela tarde. La cuenta es la de la pantalla: citas-salidas › alCancelar. */
     if (que === "cancelar" || que === "nollego") {
-      if (!S.puede || (que === "nollego" && (o.status !== "confirmed" || !aDom(o.det)))) return ya;
+      if (!S.puede || (que === "nollego" && (o.status !== "confirmed" || !vaAlCliente(o.det)))) return ya;
       if (que === "nollego" && !nadie && !o.ido) return no(`Todavía no. Podrás marcarlo desde las ${o.nl_h} si nadie llega.`, `Not yet. You can mark it from ${o.nl_h} if nobody comes.`);
       const conf = o.status === "confirmed", aTiempo = S.razon !== "tarde" && S.razon !== "camino", pierde = S.queda > 0;
       const razon: Razon = nadie ? "no_llego" : conf ? (aTiempo ? "a_tiempo" : "tarde") : "solicitud";

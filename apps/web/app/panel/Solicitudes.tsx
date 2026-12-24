@@ -25,7 +25,7 @@ const entero = (s: string) => (/^\d{1,5}$/.test(s) ? Number(s) : null);
 /* La casa de una cita o de una solicitud, como la mandó el servidor (lib/lugar-auto.ts direccionCita): completa, o la zona y las millas. */
 export function dirTexto(c: Ctx, d: DirVista): string {
   const { E2 } = c;
-  return d.exacto ? `${d.dir}${d.millas != null ? ` · ${d.millas} mi` : ""}` : d.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${d.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm");
+  return d.exacto ? `${d.dir}${d.ref ? ` · ${d.ref}` : ""}${d.millas != null ? ` · ${d.millas} mi` : ""}` : d.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${d.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm");
 }
 export function solicitudFila(c: Ctx, x: SolFila): Fila {
   const { E2, es } = c, pz = x.mode === "pz";

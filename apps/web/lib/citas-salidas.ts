@@ -66,9 +66,16 @@ export const LLEGADA_SQL = `case when o.details ? 'emer' then ceil(extract(epoch
 export const LLEGUE_ANTES_MIN = 60;
 const ESPERA_MIN = 15;
 
-/* La cita va a donde está el cliente: Hogar siempre, y Auto cuando se pidió a domicilio (details.dom). La de taller de Auto no. */
+/* La cita va a donde está el cliente: Hogar siempre, y Auto cuando se pidió a domicilio (details.dom). La de taller de Auto no. Estas llegan en una franja de 2 h y marcan «Voy en camino». */
 export const aDom = (det: Record<string, unknown> | null | undefined) => det?.rubro === "hogar" || (det?.rubro === "auto" && det?.dom === true);
+/* BEL-4 · Las de aDom y además Belleza a domicilio (details.dom, sin rubro), que va a su hora exacta: ni franja ni «Voy en camino». Es lo que se pregunta para «No llegó» y para no dar la dirección del local. */
+export const bellDom = (det: Record<string, unknown> | null | undefined) => det?.dom === true && !det?.rubro;
+export const vaAlCliente = (det: Record<string, unknown> | null | undefined) => aDom(det) || bellDom(det);
+/* BEL-4 · Los avisos de una cita de Belleza a domicilio lo dicen junto a la hora o al servicio; nunca llevan la dirección. */
+export const horaDom = (hora: string, dom: boolean): string | Bi => (dom ? { es: `${hora}, a domicilio`, en: `${hora}, at your place` } : hora);
+export const svcDom = (s: Bi, dom: boolean): Bi => (dom ? { es: `${s.es} a domicilio`, en: `${s.en || s.es} at the client's place` } : s);
 export const DOM_SQL = `(o.details->>'rubro' = 'hogar' or (o.details->>'rubro' = 'auto' and o.details->>'dom' = 'true'))`;
+const VA_SQL = `(coalesce(o.details->>'rubro', '') = 'hogar' or coalesce(o.details->>'dom', '') = 'true')`; // la misma cuenta que vaAlCliente, para el aviso de que nadie llegó
 
 /* ── La llegada ── */
 /* La hora prometida de una urgencia (operations.arrive_by), en minutos desde la hora de la cita (que es cuando se aceptó); 0 en las demás. Un solo sitio. */
@@ -192,7 +199,7 @@ export type Salida = {
 type ParaSalir = { status: string; detail: string | null; det: Record<string, unknown>; mins_to: number; cxh: number; conf_tarde: boolean; fin: number; nl_min: number; ido: boolean; dep: number; pay: string | null; amount: number | null; refunded: number | null };
 export function alCancelar(o: ParaSalir): Salida {
   const conf = o.status === "confirmed", d = o.detail ?? "", road = conf && d === "road";
-  const razon = !conf ? "solicitud" : o.ido ? "a_tiempo" /* Decisión DE · si el negocio ya no da servicio, todo vuelve */ : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : o.conf_tarde && o.mins_to > 0 ? "confirmo_tarde" : o.det?.pasada === true && o.mins_to > 0 ? "confirmo_tarde" : "tarde"; // pasada la hora ya no: no presentarse sigue costando lo mismo
+  const razon = !conf ? "solicitud" : o.ido ? "a_tiempo" /* Decisión DE · si el negocio ya no da servicio, todo vuelve */ : bellDom(o.det) && !d && o.fin >= o.nl_min ? "no_llego" : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : o.conf_tarde && o.mins_to > 0 ? "confirmo_tarde" : o.det?.pasada === true && o.mins_to > 0 ? "confirmo_tarde" : "tarde"; // pasada la hora ya no: no presentarse sigue costando lo mismo
   const cobrado = o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
   const pierde = (razon === "tarde" || razon === "camino") && o.dep > 0 && cobrado > 0;
   // Profesionales: pasada la hora ya no se cancela; la oficina marca qué pasó, y si no atendió, está la Ayuda.
@@ -201,7 +208,7 @@ export function alCancelar(o: ParaSalir): Salida {
 }
 /* «No llegó» del cliente, para la pantalla: null si no aplica (no es a domicilio, no está confirmada, ya llegaron, o el negocio ya no da servicio: ahí cancelar devuelve todo). */
 export const noLlegoVista = (o: ParaSalir & { nl_h: string }): { puede: boolean; desde: string } | null =>
-  (!o.ido && aDom(o.det) && o.status === "confirmed" && ["", "road"].includes(o.detail ?? "") && !yaDijeron(o.det) ? { puede: o.fin >= o.nl_min, desde: o.nl_h } : null);
+  (!o.ido && vaAlCliente(o.det) && o.status === "confirmed" && ["", "road"].includes(o.detail ?? "") && !yaDijeron(o.det) ? { puede: o.fin >= o.nl_min, desde: o.nl_h } : null);
 
 /* ── Lo que se debe ── */
 /* Dentro de la transacción que cancela, con la cita bloqueada: si la razón devuelve el depósito, queda escrito (devolucion-sola › seDebe) con la llave de su única devolución. Lo que se perdió
@@ -245,7 +252,7 @@ const ESPERA_RESPUESTA = `exists (select 1 from change_proposals cp where cp.ope
 async function avisarEspera(a: Avisos, numero: string | null) {
   const L = (await db().query<{ number: string }>(
     `update operations o set details = o.details || jsonb_build_object('espera', now()), updated_at = now() from cities c
-      where c.id = o.city_id and o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') = '' and not (o.details ? 'espera') and ${DOM_SQL} and ($1::text is null or o.number = $1)
+      where c.id = o.city_id and o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') = '' and not (o.details ? 'espera') and ${VA_SQL} and ($1::text is null or o.number = $1)
         and not (coalesce(o.details->>'plan', '') <> '' and negocio_se_fue(o.business_id)) and o.scheduled_at > now() - interval '3 days' and o.scheduled_at < now() and ${FIN_SQL} <= now() - make_interval(mins => ${ESPERA_MIN}) and ${FIN_SQL} > now() - interval '24 hours' and not ${ESPERA_RESPUESTA}
       returning o.number`, [numero])).rows;
   for (const x of L) await a.negocio(x.number, "biz_cita_espera");

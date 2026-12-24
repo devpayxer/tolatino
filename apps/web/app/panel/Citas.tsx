@@ -99,7 +99,7 @@ export function citaRow(c: Ctx, x: FilaCita, conActs = true): Fila {
     : x.st === "in" && x.rubro ? [x.rubro === "auto" && !x.dom ? E2("EN EL TALLER", "AT THE SHOP") : x.rubro === "auto" ? E2("DONDE ESTÁ EL CARRO", "AT THE CAR") : E2("EN LA CASA", "AT THE HOME"), "action"] as const : x.st === "nos" && (x.rubro === "hogar" || x.dom) ? [E2("NO HABÍA NADIE", "NOBODY HOME"), "danger"] as const : TG(E2)[x.st];
   const svc = es ? x.svc.es : x.svc.en || x.svc.es;
   return {
-    icon: "calendar", t: `${E2("Cita", "Booking")} #${x.numero}`, s: `${x.who} · ${svc} · ${diaL(c, x.ymd, x.dia)} · ${hora(x.m)}${x.con ? ` · ${E2("con", "with")} ${x.con.split(" ")[0]}` : ""}`,
+    icon: "calendar", t: `${E2("Cita", "Booking")} #${x.numero}`, s: `${x.who} · ${svc}${x.dom && !x.rubro ? ` · ${E2("a domicilio", "at the client’s place")}` : ""} · ${diaL(c, x.ymd, x.dia)} · ${hora(x.m)}${x.con ? ` · ${E2("con", "with")} ${x.con.split(" ")[0]}` : ""}`,
     r: x.dep ? `${E2("Dep. ", "Dep. ")}${money(x.dep)}` : undefined, tag: tg ? tg[0] : null, tone: tg ? tg[1] : "neutral", chev: !conActs || x.chg || x.falta, onClick: () => c.det(`cita:${x.numero}`),
     acts: conActs && x.st === "pend" ? accionesPend(c, x) : undefined, bd: x.st === "pend" || x.chg || x.falta ? "1.5px solid var(--tl-ink)" : undefined,
   };
@@ -208,7 +208,7 @@ function proDetalle(c: Ctx, x: CitaPanel, p: NonNullable<CitaPanel["prof"]>, out
   if (t) out.push(filas(t, E2("TOTAL POR ESCRITO", "WRITTEN TOTAL"), t.status === "accepted" ? `${E2("aceptado", "accepted")} ${t.aceptado ? nm(t.aceptado) : ""}` : t.status === "declined" ? E2("no contrató", "did not hire") : t.status === "expired" ? `${E2("venció el", "expired on")} ${nm(t.vence)}` : `${E2("vale hasta el", "valid until")} ${nm(t.vence)}`));
   if (conf && !p.paso) {
     if (p.pasoHora && !x.pregunta?.abierta) out.push({ type: "acts", items: [{ l: E2("Pasó la consulta", "Consultation done"), v: "primary", icon: "check", off: c.pending, onClick: () => paso("consulta", E2("Anotado. Ahora manda el total por escrito.", "Noted. Now send the written total.")) },
-      { l: E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => c.run(() => citaResponder(id, x.numero, "nollego", null), E2(`Anotado. ${n} ya lo sabe y puede decir si sí estuvo.`, `Noted. ${n} knows and can say if they were there.`)) }] });
+      { l: x.dom ? E2("No había nadie", "Nobody home") : E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => c.run(() => citaResponder(id, x.numero, "nollego", null), E2(`Anotado. ${n} ya lo sabe y puede decir si sí estuvo.`, `Noted. ${n} knows and can say if they were there.`)) }] });
     out.push({ type: "note", tone: "info", t: p.pasoHora ? E2("Después de la consulta le mandas el total por escrito: el honorario y lo del gobierno, por separado. Nada se cobra en la app.", "After the consultation you send the written total: the fee and the government fee, separately. Nothing is charged in the app.") : E2("Cuando llegue la hora marcas aquí si la consulta pasó o si no llegó.", "When the time comes, mark here whether it took place or they did not come.") });
   }
   if (p.siPaso) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Nadie marcó esta consulta y se cerró sola. Si sí se dio, dilo y manda el total.", "Nobody marked this consultation and it closed on its own. If it did take place, say so and send the total.") },
@@ -316,6 +316,8 @@ export function citaDetalle(c: Ctx): Sec {
   else if (x.salud) out.push({ type: "note", tone: "info", icon: "lock", t: E2("El servicio, el seguro y lo que escribió el paciente son datos de salud: aquí solo los ve el consultorio.", "The service, the insurance and what the patient wrote are health data: only the clinic sees them here.") });
   if (x.late && x.st === "ok") out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`Avisó que llega ${x.late} min tarde.`, `They said they will be ${x.late} min late.`) });
   if (x.cant.u) out.push({ type: "kv", items: [{ k: E2("CANTIDAD", "QUANTITY"), v: cantidadTexto(x.cant, es) }] });
+  // BEL-4 · Belleza a domicilio: las millas mientras espera, la dirección al confirmar; terminada o cancelada, solo que fue a domicilio.
+  if (x.dom && !x.rubro) out.push({ type: "kv", items: [{ k: E2("DÓNDE", "WHERE"), v: `${E2("A domicilio", "At the client’s place")}${x.casaDom ? ` · ${dirTexto(c, x.casaDom)}` : ""}` }] });
   if (x.of) {
     const L: Record<string, [string, string]> = { ce: ["Check engine", "Check engine"], bat: ["Batería", "Battery"], temp: ["Temperatura", "Temperature"], abs: ["Frenos o ABS", "Brakes or ABS"], oil: ["Aceite", "Oil"], tpms: ["Presión de gomas", "Tire pressure"] };
     const A: Record<string, [string, string]> = { cocina: ["Cocina", "Kitchen"], bano: ["Baño", "Bathroom"], sotano: ["Sótano", "Basement"], cuarto: ["Cuarto", "Bedroom"], sala: ["Sala", "Living room"], afuera: ["Afuera", "Outside"], toda: ["Toda la casa", "Whole house"] };
@@ -435,8 +437,8 @@ export function citaDetalle(c: Ctx): Sec {
   // Profesionales (4l-2 y PR-1): pasó la consulta → el total por escrito → contrató → terminó, con sus salidas.
   if (x.prof) return proDetalle(c, x, x.prof, out, n ?? x.who);
   if (x.st === "ok" && x.dia <= 0 && !abre) out.push({ type: "acts", items: [
-    { l: E2("Llegó · en atención", "Arrived · in progress"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "llego") },
-    { l: E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, who, "nollego") }] });
+    { l: x.dom ? E2("Llegué · en atención", "I arrived · in progress") : E2("Llegó · en atención", "Arrived · in progress"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "llego") },
+    { l: x.dom ? E2("No había nadie", "Nobody home") : E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, who, "nollego") }] });
   if (x.st === "ok" && x.dia <= 0 && x.dep && !(abre && Q?.si)) out.push({ type: "note", tone: "info", t: E2(`Si no llega, el depósito de ${money(x.dep)} se queda contigo.`, `If they don't show, the ${money(x.dep)} deposit stays with you.`) });
   let puesto: { falta: number; dep: number } | null = null; // el precio final ya escrito: el aviso de abajo dice lo mismo que la pregunta
   if (x.st === "in") {

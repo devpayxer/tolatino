@@ -30,6 +30,8 @@ belleza). Versión: 24 dic 2026. Audiencia: negocio. Tema: panel._
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Belleza: vas a domicilio | Pon en **Tu página › Dirección y mapa** de dónde sales y **hasta dónde llegas** (en millas). Sin las dos cosas no recibes reservas a domicilio en línea: tu página dice «Escríbele», y si también tienes local solo se reserva en el local. Hoy te lo recuerda. |
+| Belleza: te piden una cita a domicilio | Mientras no confirmas ves a cuántas millas queda; al confirmar, la dirección. Cuando termina o se cancela, ya no. Si solo vas a domicilio, la dirección de donde sales no se publica ni se guarda, solo su punto. |
 | Servicio sin nombre, sin precio o sin categoría | No se guarda: «Escribe el nombre del servicio» / «Ponle precio» / «Elige la categoría». |
 | Opciones | Máximo 3 grupos de 2 a 5 opciones; un grupo sin nombre o con menos de 2 opciones no se guarda. Duración entre 5 min y 8 h. |
 | Una opción que resta todo el precio, o bajas el precio hasta que la opción (o el precio de una silla) lo deja en $0 | No se guarda y te dice cuál: «Con «Corto» el servicio queda en $0 o menos. Sube el precio o baja lo que resta esa opción.» |
@@ -98,6 +100,8 @@ belleza). Versión: 24 dic 2026. Audiencia: negocio. Tema: panel._
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| Beauty: you go to the client | In **Your page › Address and map** set where you leave from and **how far you go** (in miles). Without both you get no at-home bookings online: your page says “Message”, and if you also have a shop people can only book at the shop. Today reminds you. |
+| Beauty: you get an at-home booking | Until you confirm you see how many miles away it is; once confirmed, the address. When it ends or is canceled, no longer. If you only go to clients, the address you leave from is not published or stored, only its point. |
 | Service without a name, price or category | It is not saved: «Type the service name» / «Set a price» / «Pick the category». |
 | Options | Maximum 3 groups of 2 to 5 options; a group without a name or with fewer than 2 options is not saved. Duration between 5 min and 8 h. |
 | An option that takes off the whole price, or you lower the price until the option (or a chair's price) leaves it at $0 | It is not saved and tells you which one: raise the price or lower what that option takes off. |

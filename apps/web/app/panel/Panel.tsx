@@ -654,7 +654,7 @@ function pagina(c: Ctx): (Bloque | null)[] {
     ],
   });
   out.push(...avisosPrueba(c, "pag"));
-  if (!d.sells) out.push(...faltaCuenta(c)); // sin «Hoy» en su barra, aquí es donde lo ve
+  if (!d.sells) out.push(...faltaRadio(c), ...faltaCuenta(c)); // sin «Hoy» en su barra, aquí es donde lo ve
   // C-002 · Patrocinio desde Inicio (Tu página), para quien maneja los cobros.
   if (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("pay")) out.push({ type: "rows", items: [patFila(c, c.patRes ?? null)] });
   if (f.tasks.length) {
@@ -672,6 +672,14 @@ function pagina(c: Ctx): (Bloque | null)[] {
   return out;
 }
 
+/* BEL-4 · Belleza a domicilio sin su radio o sin su punto: se dice qué no recibe y se va a donde se pone (Dirección y mapa). */
+function faltaRadio(c: Ctx): Bloque[] {
+  const { d, E2 } = c;
+  if (!d.domFalta) return [];
+  return [{ type: "note", tone: "warn", icon: "pin", t: d.op === "casa" ? E2("Pon hasta dónde llegas: sin tu punto y tu radio no recibes reservas en línea. Tu página dice «Escríbele».", "Set how far you go: without your point and your radius you get no online bookings. Your page says “Message them”.")
+    : E2("Pon hasta dónde llegas: sin tu punto y tu radio solo recibes reservas en el local, no a domicilio.", "Set how far you go: without your point and your radius you only get bookings at the shop, not at the client’s place."), ...(d.kind !== "owner" && !d.partes.includes("all") && !d.partes.includes("page") ? {} : { cta: E2("Poner mi radio", "Set my radius"), onCta: () => c.go("pag", "dir") }) }];
+}
+
 /* Hoy (DASH-HOY): pedidos de Comida (2c). Citas, mensajes y reseñas llegan con sus bloques. */
 function hoy(c: Ctx): (Bloque | null)[] {
   const { d, E2, es } = c, out: (Bloque | null)[] = [...avisosAdmin(c, "hoy"), ...d.anuncios.map((a): Bloque => ({ type: "note", tone: "info", icon: "bell", t: a.text }))];
@@ -687,6 +695,7 @@ function hoy(c: Ctx): (Bloque | null)[] {
   if (!d.ciudadAbierta) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Tu página se ve el día que abra ${d.ciudad}. Mientras, ármala: lo que vendes, tu horario y tus fotos.`, `Your page shows the day ${d.ciudad} opens. Meanwhile, build it: what you sell, your hours and your photos.`) });
   out.push(...avisosPrueba(c, "hoy"));
   out.push(...faltaCuenta(c));
+  out.push(...faltaRadio(c));
   // Pedidos (Comida): cifras, los que esperan respuesta y la agenda de hoy (Panel v2 · DASH-HOY).
   // Noche (4na): la fila de esta noche se cambia desde Hoy (la puerta), sin entrar a Lo que vendes.
   if (c.svc?.noche && !c.svc.noche.porFecha) out.push(filaAhoraBloque(c, c.svc.noche, true));

@@ -208,7 +208,7 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
 
   // (9) Lo aceptado de un negocio que se fue: cancelar no cuesta.
   if (!/o\.ido \? "a_tiempo"/.test(sinComent(`${L}/citas-salidas.ts`)) || !/negocio_se_fue\(o\.business_id\) as ido/.test(sinComent(`${L}/citas-salidas.ts`))) no(`${L}/citas-salidas.ts`, "cancelar una cita de un negocio que se fue es siempre a tiempo");
-  if (!/\(!o\.ido && aDom\(o\.det\)/.test(sinComent(`${L}/citas-salidas.ts`)) || !fn(`${L}/citas-flujo.ts`, "citaCliente").includes('que === "nollego" && !nadie && !o.ido')) no(`${L}/citas-flujo.ts`, "«No llegó» con el negocio ido no se ofrece, y si se toca sale como cancelar");
+  if (!/\(!o\.ido && vaAlCliente\(o\.det\)/.test(sinComent(`${L}/citas-salidas.ts`)) || !fn(`${L}/citas-flujo.ts`, "citaCliente").includes('que === "nollego" && !nadie && !o.ido')) no(`${L}/citas-flujo.ts`, "«No llegó» con el negocio ido no se ofrece, y si se toca sale como cancelar");
   for (const [f, n] of [["fiestas-reservas.ts", "fiestaCliente"], ["noche-reservas.ts", "nocheCliente"], ["viajes.ts", "viajeCliente"], ["inscripciones.ts", "inscCliente"], ["evento-privado.ts", "cancelarEvp"]]) if (!/await negocioSeFue\(c, o\.biz\)/.test(fn(`${L}/${f}`, n))) no(`${L}/${f}`, `${n}: con el negocio ido el depósito vuelve entero, sin importar el plazo`);
 
   // (10) Los planes de quien pide borrarse, y la visita pagada que nadie marcó.
