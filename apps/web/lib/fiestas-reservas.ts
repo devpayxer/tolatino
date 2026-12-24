@@ -1,5 +1,6 @@
 import "server-only";
 import { VE_LA_CASA } from "./lugar-pedido";
+import { LOGO_NEG } from "./foto-se-ve";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
@@ -581,7 +582,7 @@ export async function fiestaVista(userId: string, numero: string): Promise<Fiest
   await barrerFiestas({ userId, numero });
   const o = (await qAcceso<{ id: string; status: string; detail: string | null; cx: string | null; biz: string; nombre: string; phone: string | null; foto: string | null; address: string | null; alConfirmar: boolean; det: Record<string, unknown>;
     ymd: string; m: number; dur: number; tot: number; dep: number; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; days_to: number; past: boolean; conf_min: number | null; nota: string | null; hoy: string; tz: string; resena: boolean }>({ usuario: userId },
-    `select o.id::text, o.status, o.status_detail as detail, o.cancel_reason as cx, o.business_id as biz, b.name as nombre, b.phone, b.logo_url as foto, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", o.details as det,
+    `select o.id::text, o.status, o.status_detail as detail, o.cancel_reason as cx, o.business_id as biz, b.name as nombre, b.phone, ${LOGO_NEG("b")} as foto, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", o.details as det,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
             o.duration_min as dur, o.total_cents as tot, o.deposit_cents as dep, p.status as pst, p.amount_cents as amt, p.refunded_cents as dev, p.card_brand as marca, p.card_last4 as l4,
             ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as days_to, o.scheduled_at <= now() as past, floor(extract(epoch from now() - o.confirmed_at) / 60)::int as conf_min, o.customer_note as nota,

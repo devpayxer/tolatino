@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { FOTO_EVENTO } from "./foto-se-ve";
 import { firmarQR, matrizQR } from "./boletos-qr";
 import { validarCodigo, normalizarCodigo } from "./codigos-evt";
 import { comision, type Suelta } from "./cobros";
@@ -56,7 +57,7 @@ export async function filaVenta(q: Q, fecha: string): Promise<FilaVenta | null> 
             (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
             to_char(bol_venta_hasta(e, d) at time zone ci.timezone, 'FMHH12:MI AM') as hasta, f.dark,
             case when e.venue_mode = 'other' then e.venue_name else b.name end as venue, e.kind, e.span_days as span, e.start_date::text as inicio,
-            (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as img
+            ${FOTO_EVENTO("e")} as img
        from event_dates d join events e on e.id = d.event_id join businesses b on b.id = e.business_id join cities ci on ci.id = d.city_id join event_formats f on f.key = e.format
        left join business_stats_cache st on st.business_id = b.id
       where d.id = $1::bigint`, [fecha])).rows[0] ?? null;
@@ -749,7 +750,7 @@ async function eventoDeFecha(fid: string, es: boolean): Promise<OrdenVista["even
             (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
             (extract(epoch from d.ends_at - d.starts_at) / 60)::int + (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h1,
             case when e.venue_mode = 'other' then e.venue_name else b.name end as venue, ${DIRECCION_EVENTO("e", "b")} as addr, ${PUNTO_EVENTO("e", "b")}, e.min_age as edad, f.dark,
-            (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as img, b.name as org,
+            ${FOTO_EVENTO("e")} as img, b.name as org,
             to_char(d.starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as start, to_char(d.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "end",
             d.ends_at <= now() as pasado, d.local_date = (now() at time zone ci.timezone)::date as hoy
        from event_dates d join events e on e.id = d.event_id join businesses b on b.id = e.business_id join cities ci on ci.id = d.city_id join event_formats f on f.key = e.format where d.id = $1::bigint`, [fid])).rows[0];
@@ -768,7 +769,7 @@ export async function misBoletos(userId: string, es: boolean): Promise<MisBoleto
     `select o.number as num, e.slug, d.id::text as fid, e.title, d.local_date::text as ldate,
             (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
             case when e.venue_mode = 'other' then e.venue_name else b.name end as venue, f.dark,
-            (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as img,
+            ${FOTO_EVENTO("e")} as img,
             count(t.id)::int as n, bool_or(t.table_id is not null) as mesa, count(t.id) filter (where t.status in ('valid', 'used'))::int as vivos,
             count(t.id) filter (where t.status = 'refunded')::int as dev, array_agg(t.code order by (t.status = 'valid') desc, t.id) as codigos, d.ends_at <= now() as pasado,
             o.user_id <> $1 as recibido, count(t.id) filter (where t.status = 'replaced')::int as transferidos,

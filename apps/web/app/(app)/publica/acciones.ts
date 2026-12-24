@@ -3,6 +3,7 @@ import { TOPE_SUBS } from "@/lib/especialidades-comun";
 import { claveAmenidad } from "@/lib/amenidades";
 import { confianzaDelAlta } from "@/lib/confianza";
 import { SIN_ABOGADO } from "@/lib/catalogo-sub";
+import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
 import { puntoFinal, sugerir } from "@/lib/direcciones";
 import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
@@ -14,12 +15,12 @@ import { ACEPTABLES, aceptarEn, contextoAceptar } from "@/lib/legal";
 import { altaAuto, AltaAutoNo, datosAlta } from "@/lib/onb/alta-auto";
 import { asegurarTarifa } from "@/lib/tarifa";
 import { herramientaAplicar } from "@/lib/oficios";
-import type { PoolClient } from "pg";
 import { nacerSalud } from "@/lib/salud-pro";
 import { altaCatalogo, AltaCatNo, catalogoOn, datosAltaCat } from "@/lib/onb/alta-catalogo";
 import { sigueDe } from "@/lib/onb/alta-sigue";
 import { aplicarRespuestas } from "@/lib/onb/alta-respuestas";
 import { altaLista } from "@/lib/onb/alta-lista";
+import { revisarEscritos, type Revisado } from "@/lib/escrito-a-mano";
 import { controlAlta } from "@/lib/onb/sugerencias";
 import { CHIP_ESP, zonaAuto, type Sigue } from "@/lib/onb/alta-auto-comun";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
@@ -130,6 +131,22 @@ export async function anfitriones(q: string, cat: string | null) {
   return r.rows.map((x) => ({ id: x.id, name: x.name, addr: (x.address ?? "").replace(/, Hazleton.*$/i, ""), foto: x.foto }));
 }
 
+/* El punto de la dirección del alta: uno solo para publicar y para avisar en E1. Null = no se ubica. */
+async function puntoDelAlta(c: { query: PoolClient["query"] }, centro: { lat: number; lng: number; state: string }, x: { addr: string; zip?: unknown; pin?: unknown }): Promise<{ lat: number; lng: number } | null> {
+  const zip = /^\d{5}$/.test(String(x.zip ?? "")) ? String(x.zip) : null;
+  const pin = Array.isArray(x.pin) && x.pin.length === 2 ? { lat: Number(x.pin[0]), lng: Number(x.pin[1]) } : null;
+  if (zip) { const u = await puntoFinal(c, x.addr, zip, pin); return !u.error && u.lat != null && u.lng != null ? { lat: u.lat, lng: u.lng } : null; }
+  const s = (await sugerir(x.addr, { lat: centro.lat, lng: centro.lng, estado: centro.state }, 1))[0];
+  return s && s.calidad !== "calle" && s.estado === centro.state ? { lat: s.lat, lng: s.lng } : null;
+}
+/* E1 · ¿La dirección que escribió se ubica? (con la misma regla de publicar). Sin sesión o corta, no se avisa nada. */
+// solo lectura
+export async function direccionSeUbica(addr: string, zip: string | null, pin: [number, number] | null): Promise<boolean> {
+  const a = String(addr ?? "").replace(/\s+/g, " ").trim().slice(0, 120), me = a.length >= 4 ? await yo() : null;
+  if (!me) return true;
+  return !!(await puntoDelAlta(db(), (await ubicacion(me)).c, { addr: a, zip, pin }));
+}
+
 /* ── Publicar ── El servidor vuelve a pasar TODAS las reglas del diseño (las mismas de la pantalla, lib/onb + logica) y
    crea el negocio en una sola transacción: negocio, plan Pro de prueba, dueño, horario, fotos (pasan de la persona al
    negocio) y, si renta espacio, la solicitud al local. Nada se borra: el borrador queda completado. */
@@ -222,7 +239,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const nombreYo = [me.first_name, me.last_name].filter(Boolean).join(" ") || me.nick || "Dueño";
   const minutos = d.t0 ? Math.max(1, Math.round((Date.now() - Number(d.t0)) / 60000)) : 0;
   const acepta = await contextoAceptar();
-  let id: string, creados = 0;
+  let id: string, creados = 0, escritos: Revisado["ocultos"] = [];
   try { // E-1 · fuera del de las fotos: «ya publicado» (otro toque) y el alta de Auto que no se pudo hacer (todo se deshizo)
   try { id = await tx(async (c) => {
     // E-1 (cambio 11) · Un candado por persona: dos toques de «Publicar» no crean dos negocios; el segundo ve el primero y lo devuelve.
@@ -253,11 +270,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     // 9m · El punto del negocio (L49 (1), decisión AC): la dirección elegida con su código postal (la casa, el tramo o la calle) y el pin que ajustó;
     // sin código postal, la primera sugerencia con número de su estado cerca del centro de su ciudad. Sin punto, no sale como pin (como antes).
     if ((op !== "casa" || conBase) && op !== "truck" && d.addr.trim().length >= 4) {
-      const zip = /^\d{5}$/.test(String(dIn.zip ?? "")) ? String(dIn.zip) : null;
-      const pin = Array.isArray(dIn.pin) && dIn.pin.length === 2 ? { lat: Number(dIn.pin[0]), lng: Number(dIn.pin[1]) } : null;
-      let pt: { lat: number; lng: number } | null = null;
-      if (zip) { const u = await puntoFinal(c, d.addr, zip, pin); if (!u.error && u.lat != null && u.lng != null) pt = { lat: u.lat, lng: u.lng }; }
-      else { const s = (await sugerir(d.addr, { lat: loc.c.lat, lng: loc.c.lng, estado: loc.c.state }, 1))[0]; if (s && s.calidad !== "calle" && s.estado === loc.c.state) pt = { lat: s.lat, lng: s.lng }; }
+      const pt = await puntoDelAlta(c, loc.c, { addr: d.addr, zip: dIn.zip, pin: dIn.pin });
       // H-3 · Un oficio a domicilio sin punto no se publica callado: sin él no se sabe hasta dónde llega. Se dice y se corrige ahí mismo.
       if (hogarCasa && !pt) throw new AltaCatNo("No encontramos tu punto base en el mapa. Revisa la calle, el número y el código postal, o toca «Usar mi ubicación».", "We could not find your home base on the map. Check the street, number and ZIP code, or tap “Use my location”.", "E1");
       if (pt) await c.query(`update businesses set geo = st_setsrid(st_point($2::float8, $3::float8), 4326)::geography where id = $1`, [slug, pt.lng, pt.lat]);
@@ -324,8 +337,10 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
       await c.query(`insert into fiesta_settings (business_id, deposit_cents, updated_by) values ($1, $2, $3) on conflict (business_id) do nothing`, [slug, dep * 100, me.id]);
     }
     if (d.cat && !auto && !catOn) creados = await altaLista(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, its: [...its, ...guardadas(d).map((it) => ({ ...it, ret: true }))].map((it) => ({ ret: "ret" in it, n: it.n, u: it.u, p: Number(it.p) || 0, dur: Number(it.dur) || 0, desc: descEs(it), cust: !!it.cust, bind: it.bind, oc: !!it.oc })), resp: d.own });
+    // 1146 (IX) · Lo que escribió él («Agregar otro»), contra el catálogo: la misma función que el panel. Lo que lo dice tal cual queda oculto y se le avisa.
+    if (d.cust.length) escritos = (await revisarEscritos(c, slug, (await c.query<{ id: string }>(`select id::text from items where business_id = $1 and template_id is null and name->>'es' = any($2::text[])`, [slug, d.cust.map((x) => x.n)])).rows.map((x) => x.id))).ocultos;
     // Lo que contestó en el paso 2, en la herramienta de su categoría (lib/onb/alta-respuestas.ts): su página y su panel lo dicen desde el primer minuto.
-    if (d.cat) await aplicarRespuestas(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, resp: d.own });
+    if (d.cat) await aplicarRespuestas(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? null, resp: d.own });
     if (d.cat === "NEG-HOGAR") await confianzaDelAlta(c, slug, me.id, dv.cx); // H-3 · su seguro y su garantía, como declarados
     if (op === "rento" && d.join)
       await c.query(`insert into business_members (business_id, user_id, kind, display_name, status, phone) select $1, $2, 'renter', $3, 'requested', $4 where exists (select 1 from businesses where id = $1 and status = 'active')`, [d.join, me.id, d.name, tel]);
@@ -336,6 +351,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     return slug;
   }); } catch (e) { if (e instanceof FotoNoAdjunta) return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again.", "F1"); throw e; }
   } catch (e) { if (e instanceof YaPublicado) return publicadoDe(me.id); if (e instanceof AltaAutoNo || e instanceof AltaCatNo) return no(e.es, e.en, e.paso); throw e; }
+  for (const x of escritos.slice(0, 3)) await (await import("@/lib/avisos")).avisarNegocio(id, "biz_mano_espera", { item: `«${x.nombre}»` }, { href: `/panel/${id}/vendes` }).catch(() => undefined);
   await evento("publicar_negocio", { ref: id, ciudad: loc.ciudad, userId: me.id, props: { cat: d.cat } });
   // 9n-2 · Quien pidió rentar un espacio: el dueño se entera (Lo que te avisamos › Equipo) para aceptarlo o no desde Tu página › Equipo.
   if (op === "rento" && d.join) await (await import("@/lib/avisos")).avisarNegocio(d.join, "biz_equipo_pide", { nombre: d.name }, { href: `/panel/${d.join}/pagina/equipo`, ref: ["business", d.join] });

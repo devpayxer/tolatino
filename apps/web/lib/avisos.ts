@@ -46,7 +46,7 @@ async function salirSms(tabla: "notifications" | "phone_messages", id: string, t
 
 /* 7h · ¿Este teléfono pidió STOP? (0826 › sms_en_baja). Quien decide de verdad es lib/sms: si aquí no se puede leer, el aviso sigue su camino y enviarSms lo deja
    en la cola sin mandarlo (S-78), en vez de darlo por perdido. */
-async function enBajaSms(tel: string): Promise<boolean> {
+export async function enBajaSms(tel: string): Promise<boolean> {
   try {
     const { huella } = await import("./cifrado");
     return (await db().query<{ v: boolean }>(`select sms_en_baja($1) as v`, [huella(tel)])).rows[0]?.v === true;

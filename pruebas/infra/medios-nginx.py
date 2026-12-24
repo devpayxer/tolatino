@@ -4,7 +4,7 @@
   medios-nginx.py extraer <nginx-X.conf> <puerto_almacen> <puerto_nginx> <dir> [root]
       Saca de la configuración REAL (la del sandbox o la de producción) las ubicaciones de las fotos (/medios/…, las variantes y sus respaldos
       @tl_…), cambia el almacén por el de mentira (127.0.0.1:<puerto_almacen>) y arma un nginx.conf mínimo que escucha en <puerto_nginx>.
-      Falla si falta alguna de las cinco ubicaciones: la prueba nunca corre contra una copia a mano.
+      Falla si falta alguna de las ubicaciones: la prueba nunca corre contra una copia a mano.
   medios-nginx.py almacen <dir> <puerto>
       Un Garage de mentira: sirve los archivos de <dir> como el sitio web del bucket (404 si no está) y, como Garage, devuelve la caché de
       un año que guardó la subida (nginx tiene que esconderla en el respaldo).
@@ -13,7 +13,7 @@ import http.server
 import re
 import sys
 
-ESPERADAS = ["^~ /medios/privado/", "/medios/", r"~ ^/medios/n/[0-9a-f-]+\.w[0-9]+\.webp$", "@tl_maestra", "@tl_maestra_sin_webp"]
+ESPERADAS = ["^~ /medios/privado/", "/medios/v/", "/medios/", r"~ ^/medios/n/[0-9a-f-]+\.w[0-9]+\.webp$", "@tl_maestra", "@tl_maestra_sin_webp", "@tl_fuera"]
 
 
 def bloques(texto):
@@ -52,6 +52,11 @@ def extraer(conf, p_alm, p_ngx, d, root):
         sys.exit(f"{conf}: faltan las ubicaciones {faltan} (hay {claves})")
     cuerpo = "\n".join(b for _, b in elegidas)
     cuerpo = re.sub(r"http://(127\.0\.0\.1|__RED_BASE__):3902", f"http://127.0.0.1:{p_alm}", cuerpo)
+    # Seguridad · S-84 · La app también es de mentira (el mismo servidor contesta /api/medios/fuera/) y las dos líneas de fuera del server van tal cual.
+    cuerpo = re.sub(r"http://(127\.0\.0\.1:3000|tolatino_app)\b", f"http://127.0.0.1:{p_alm}", cuerpo)
+    arriba = "\n".join(re.findall(r'(?m)^(?:map "\$uri\|\$http_cookie" \$tl_fuera \{.*\}|limit_req_zone .*zone=tl_fuera:.*;)$', texto))
+    if arriba.count("tl_fuera") != 2:
+        sys.exit(f"{conf}: falta el mapa o la zona de tl_fuera")
     if "3902" in cuerpo:
         sys.exit(f"{conf}: una ubicación de fotos apunta a un almacén que no reconozco")
     print(f"""{"user root;" if root else ""}
@@ -63,6 +68,7 @@ http {{
   access_log off;
   default_type application/octet-stream;
   client_body_temp_path {d}/t/body; proxy_temp_path {d}/t/proxy; fastcgi_temp_path {d}/t/fcgi; uwsgi_temp_path {d}/t/uwsgi; scgi_temp_path {d}/t/scgi;
+  {arriba}
   server {{
     listen 127.0.0.1:{p_ngx};
 {cuerpo}
@@ -78,6 +84,16 @@ class Almacen(http.server.SimpleHTTPRequestHandler):
 
     def responder(self, cuerpo_tambien):
         ruta = self.path.split("?")[0]
+        if ruta.startswith("/api/medios/fuera/"):
+            datos = ("APP-FUERA " + ruta).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(datos)))
+            self.send_header("Cache-Control", "private, no-store")
+            self.end_headers()
+            if cuerpo_tambien:
+                self.wfile.write(datos)
+            return
         if self.headers.get("Host") != "medios.web.garage" or not re.fullmatch(r"/[a-z0-9/._-]+", ruta) or ".." in ruta:
             self.send_error(400)
             return

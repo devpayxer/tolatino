@@ -406,10 +406,11 @@ export async function anotarPrueba(x: { tipo: TipoProveedor; huella: string; ori
       after: { llave: TIPOS[x.tipo].es, huella: x.huella.slice(0, 16), origen: x.origen, resultado: res, sirve: x.ok } });
   });
 }
-/* La última prueba de cada tipo de proveedor (con la huella que se probó): «Lo que te toca» y la pantalla la comparan con la huella que se usa hoy. */
+/* `order by at` a secas ordenaría por el texto de arriba (llega a segundos): con dos pruebas en el mismo segundo salía la vieja. Guardián ultimaPorColumna.
+   La última prueba de cada tipo de proveedor (con la huella que se probó): «Lo que te toca» y la pantalla la comparan con la huella que se usa hoy. */
 export type UltimaPrueba = { kind: TipoProveedor; huella: string; origen: "llavero" | "entorno"; ok: boolean; resultado: string; at: string };
 export async function ultimasPruebas(): Promise<UltimaPrueba[]> {
   return (await db().query<UltimaPrueba>(
     `select distinct on (kind) kind, fingerprint as huella, source as origen, ok, result as resultado, ${ISO("at")} as at
-       from store_secret_checks where kind = any($1::text[]) order by kind, at desc`, [Object.keys(PROVEEDORES)])).rows;
+       from store_secret_checks where kind = any($1::text[]) order by kind, store_secret_checks.at desc, store_secret_checks.id desc`, [Object.keys(PROVEEDORES)])).rows;
 }

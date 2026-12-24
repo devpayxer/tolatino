@@ -148,6 +148,13 @@ export async function papelRevisar(id: string, aprobar: boolean, rechazo: string
   if (!s || !s.puede("dlv", "aprobar")) return no(E2("Tu rol no revisa documentos.", "Your role does not review documents."));
   if (!notaValida(motivo)) return no(E2("Escribe tu nota (de 3 a 300 letras): queda en la auditoría.", "Write your note (3 to 300 characters): it stays in the audit log."));
   // 5 dic (9w-12d) · La nota va DENTRO de la revisión (su `reason`, en la misma transacción): ya no se anota después en otra.
+  // S-47 · Retenerlo: lo decide un Admin (lib/retencion-papel.ts), con la misma nota.
+  if (aprobar !== true && rechazo === "menores") {
+    const h = await (await import("@/lib/retencion-papel")).retenerDesdeCola(s, "documento", String(id ?? ""), String(motivo ?? "").trim());
+    if (!h.ok) return no(es ? h.msg.es : h.msg.en);
+    listo();
+    return { ok: true, mensaje: E2("Quitado y conservado aparte. Lo decide un Admin.", "Removed and kept separately. An Admin decides.") };
+  }
   const r = await revisarDocumento(s, String(id ?? ""), aprobar === true ? { aprobar: true, nota: String(motivo ?? "") } : { aprobar: false, motivo: rechazo && rechazo in RECHAZOS ? (rechazo as Rechazo) : null, nota: String(motivo ?? "") });
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
   listo();

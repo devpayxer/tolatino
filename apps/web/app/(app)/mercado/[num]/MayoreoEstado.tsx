@@ -20,7 +20,7 @@ const { Icon, Button, OrderTracker } = UI as unknown as Record<"Icon" | "Button"
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 
-export function MayoreoEstado({ v, es, tz, tarde = null, cierre = null }: { v: MayoreoVista; es: boolean; tz: string; tarde?: TardeCliente | null; cierre?: CierreTarde | null }) {
+export function MayoreoEstado({ v, es, tz, tarde = null, cierre = null, guarda = null }: { v: MayoreoVista; es: boolean; tz: string; tarde?: TardeCliente | null; cierre?: CierreTarde | null; guarda?: { es: string; en: string } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState(""), [flash, setFlash] = useState(""), [cx, setCx] = useState(false);
@@ -44,7 +44,7 @@ export function MayoreoEstado({ v, es, tz, tarde = null, cierre = null }: { v: M
     : st === "menos" ? ["warning", "var(--tl-pro-ink)", E2("EL NEGOCIO TIENE MENOS", "THE BUSINESS HAS FEWER"), E2("Falta tu respuesta", "Your answer is needed"), E2("Mira lo que hay y decide. Si no contestas a tiempo, el pedido vence y no se cobra nada.", "See what is available and decide. If you do not answer in time, the order expires and nothing is charged.")]
     : st === "aceptado" ? ["check", "var(--tl-open-text)", E2("ACEPTADO", "ACCEPTED"), E2("El mayorista aceptó tu pedido", "The wholesaler accepted your order"), ""]
     : st === "armando" ? ["bag", "var(--tl-action)", E2("ARMANDO", "PACKING"), E2("Están armando tu pedido", "Your order is being packed"), ""]
-    : st === "listo" ? ["bag", "var(--tl-open-text)", E2("LISTO", "READY"), del ? E2("Armado, listo para salir", "Packed, ready to leave") : E2("Listo para recoger", "Ready for pickup"), ""]
+    : st === "listo" ? ["bag", "var(--tl-open-text)", E2("LISTO", "READY"), del ? E2("Armado, listo para salir", "Packed, ready to leave") : E2("Listo para recoger", "Ready for pickup"), guarda ? nm(guarda) : ""]
     : st === "camino" ? ["truck", "var(--tl-open-text)", E2("EN CAMINO", "ON THE WAY"), E2("Tu pedido va en camino", "Your order is on the way"), E2("Lo lleva el mayorista.", "The wholesaler is bringing it.")]
     : st === "entregado" ? ["check", "var(--tl-open-text)", del ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP"), del ? E2("Pedido entregado", "Order delivered") : E2("Ya lo recogiste", "You picked it up"), ""]
     : st === "rechazado" ? ["close", "var(--tl-danger)", E2("NO SE PUDO", "DECLINED"), E2("El mayorista no puede con este pedido", "The wholesaler cannot take this order"), local ? "" : E2("Lo retenido se soltó: no se cobró nada.", "The hold was released: nothing was charged.")]

@@ -12,7 +12,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ComponentType } from "react";
 import type { CasoFila, CasoVecino, MsjVecino, OpSop } from "@/lib/soporte";
 import { CON_OPERACION, ESTADO_VECINO, TEMAS, horarioEquipo, type Tema } from "@/lib/soporte-comun";
-import { subirFotoPrivada } from "@/lib/subir-foto";
+import { fotoDe, subirFotoPrivada } from "@/lib/subir-foto";
 import { useAhora } from "@/lib/ahora";
 import { casoAbrir, casoCalificar, casoEscribir, casoResuelto } from "./acciones";
 import { uuid } from "@/lib/uuid";
@@ -177,7 +177,7 @@ function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado
   const subir = async (f: File) => {
     if (!/^image\//.test(f.type)) return;
     setSubiendo(true); setErr("");
-    const r = await subirFotoPrivada(f).catch(() => ({ ok: false as const, mensaje: undefined }));
+    const r = await subirFotoPrivada(fotoDe("support", f)).catch(() => ({ ok: false as const, mensaje: undefined }));
     setSubiendo(false);
     if (r.ok && r.id && r.url) setFoto({ id: r.id, url: r.url }); else setErr(r.mensaje ? L(r.mensaje) : E2("No se pudo subir la foto.", "The photo could not be uploaded."));
   };
@@ -258,7 +258,7 @@ function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor }: {
   const subir = async (f: File) => {
     if (!/^image\//.test(f.type)) return;
     setSubiendo(true); setErr("");
-    const r = await subirFotoPrivada(f).catch(() => ({ ok: false as const, mensaje: undefined }));
+    const r = await subirFotoPrivada(fotoDe("support", f)).catch(() => ({ ok: false as const, mensaje: undefined }));
     setSubiendo(false);
     if (r.ok && r.id && r.url) setFoto({ id: r.id, url: r.url }); else setErr(r.mensaje ? L(r.mensaje) : E2("No se pudo subir la foto.", "The photo could not be uploaded."));
   };

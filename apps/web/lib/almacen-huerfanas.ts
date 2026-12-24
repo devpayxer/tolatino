@@ -1,4 +1,5 @@
 import "server-only";
+import { conciliar } from "./archivo-publico";
 import { valores } from "./config";
 import { qAcceso } from "./acceso-db";
 import { db, tx } from "./db";
@@ -54,7 +55,7 @@ export const PRESUPUESTO_MS = 20_000;
 export type FilaFoto = { id: string; url: string; purgada: boolean; rev_llave: string | null; status: string };
 export type FilaCola = { media_id: string | null; url: string; rev_llave: string | null; hecha: boolean };
 export type Decision =
-  | { d: "nueva" } | { d: "viva" } | { d: "en_purga" } | { d: "oculta" }
+  | { d: "nueva" } | { d: "viva" } | { d: "sale" } | { d: "en_purga" } | { d: "oculta" }
   | { d: "sacar"; motivo: "purgada" | "cola_hecha" } | { d: "sobra" }
   | { d: "sin_explicar"; motivo: "sin_fila" | "otra_llave" | "no_es_foto" | "oculta_sin_copia" | "revision_sin_maestra" | "revision_sin_publicar" };
 
@@ -197,6 +198,8 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
     const porUuid = new Map<string, FilaFoto[]>(), porUrl = new Map<string, FilaFoto[]>();
     for (const r of filas) { porUuid.set(r.id, [...(porUuid.get(r.id) ?? []), r]); porUrl.set(r.url, [...(porUrl.get(r.url) ?? []), r]); }
     const yaAnotadas = new Map((await db().query<{ key: string; state: string }>(`select key, state from media_orphans where key = any ($1::text[])`, [L.objetos.map((x) => x.clave)])).rows.map((x) => [x.key, x.state]));
+    const maestras = [...new Set(L.objetos.map((x) => deLaFoto(x.clave)).filter((x) => x?.fam === "n").map((x) => x!.maestra))];
+    const usos = new Map(maestras.length ? (await db().query<{ k: string; u: string }>(`select k, archivo_en_uso(k) as u from unnest ($1::text[]) k`, [maestras])).rows.map((x) => [x.k, x.u]) : []);
     const n = { vistos: 0, vivos: 0, nuevos: 0, enPurga: 0, sacados: 0, bytes: 0, sinExplicar: 0, fallidos: 0 };
     const explicadas: string[] = [], vistasSin: string[] = [], sin: { k: string; r: string; b: number; f: Date }[] = [];
     let ultima: string | null = null, hechos = 0;
@@ -204,7 +207,9 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
       if (Date.now() - t0 > PRESUPUESTO_MS) break;
       const f = deLaFoto(x.clave);
       const suyas = f ? [...new Map([...(porUuid.get(f.uuid) ?? []), ...f.urls.flatMap((u) => porUrl.get(u) ?? [])].map((r) => [r.id, r])).values()] : [];
-      const dec = decidir(x, ahora, margenMs, suyas, f ? cola.filter((d) => d.media_id === f.uuid || f.urls.includes(d.url)) : []);
+      const suya = decidir(x, ahora, margenMs, suyas, f ? cola.filter((d) => d.media_id === f.uuid || f.urls.includes(d.url)) : []);
+      // Seguridad · S-84 · Su fila vive, pero nada visible la usa (archivo_en_uso, 1127): «sale» a su copia privada, por conciliar.
+      const dec: Decision = suya.d === "viva" && f?.fam === "n" && usos.get(f.maestra) === "sobra" ? { d: "sale" } : suya;
       const antes = yaAnotadas.get(x.clave);
       n.vistos++;
       if (dec.d === "nueva") { n.nuevos++; if (antes === "sin_explicar") vistasSin.push(x.clave); }
@@ -215,8 +220,9 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
         // «oculta»: la copia pública de una foto retenida u oculta, por sacarOculta (bajo el candado de sus filas; puede volver «cambio» o «sin_copia»).
         // La copia de revisión (privado/rev/<uuid>.jpg, «sobra» o de una foto purgada), por sacarCopiaRevision (bajo el candado de la copia).
         let codigo = "otro error";
-        const r = await B.uno(x.clave, async () => {
+        let r = await B.uno(x.clave, async () => {
           try {
+            if (dec.d === "sale") { const v = await conciliar(f!.maestra, x.clave); return v === "sale" ? "sacada" as const : v === "sin_copia" ? "sin_copia" as const : "cambio" as const; }
             if (dec.d === "oculta") return await sacarOculta(x.clave, f!, x.bytes);
             if (f!.fam === "privado/rev" && x.clave === f!.maestra) return copiaDecidida(await sacarCopiaRevision(f!.uuid, { sinFilaViva: dec.d === "sacar" }));
             if (dec.d === "sobra") return "sin_publicar" as const;
@@ -227,6 +233,8 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
             return "sacada" as const;
           } catch (e) { codigo = /^almacenamiento \d{3}\b/.exec(String((e as Error)?.message ?? e))?.[0] ?? codigo; throw e; }
         });
+        // Seguridad · S-84 · La copia de una foto que no está en su dirección: si algo visible la usa, vuelve; si no, es la que se guarda.
+        if (r === "sin_maestra") { const v = await B.uno(x.clave, () => conciliar(`n/${f!.uuid}.jpg`)); if (v === "ya_fuera") r = "sin_publicar"; else if (v === "vuelve") r = "cambio"; }
         if (r === "cambio") { n.vivos++; if (antes === "sin_explicar") explicadas.push(x.clave); ultima = x.clave; hechos++; continue; }
         const sinCopia = r === "sin_copia" ? "oculta_sin_copia" : r === "sin_maestra" ? "revision_sin_maestra" : r === "sin_publicar" ? "revision_sin_publicar" : null;
         // 30 nov (revisión de Fable de 377d59e, 4) · «revision_sin_publicar» (la copia de una foto que nadie ve ahora, guardada por si se restaura) es un
@@ -240,7 +248,7 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
            on conflict (key) do update set state = excluded.state, reason = excluded.reason, bytes = excluded.bytes, object_at = excluded.object_at, last_pass_id = excluded.last_pass_id,
              last_seen_at = now(), removed_at = excluded.removed_at, resolved_at = null, last_error = excluded.last_error`,
           // Del error, solo su código («almacenamiento 503»): el texto del almacén puede traer la llave y más.
-          [x.clave, ok ? "sacada" : "por_sacar", dec.d === "oculta" ? "oculta" : dec.d === "sobra" ? "revision_sobra" : dec.motivo, x.bytes, x.fecha, p.id, ok ? null : `${codigo}: se reintenta al volver a verlo`]);
+          [x.clave, ok ? "sacada" : "por_sacar", dec.d === "oculta" || dec.d === "sale" ? "oculta" : dec.d === "sobra" ? "revision_sobra" : dec.motivo, x.bytes, x.fecha, p.id, ok ? null : `${codigo}: se reintenta al volver a verlo`]);
       }
       ultima = x.clave; hechos++;
     }

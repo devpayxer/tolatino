@@ -8,7 +8,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import type { ParaEscribir, Respuestas, Tarjeta } from "@/lib/resenas";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import { publicarResena } from "../acciones-resena";
 import { propsTarjeta } from "../Resenas";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -242,7 +242,7 @@ export function Escribir({ d, es, nombre, estrellas }: { d: ParaEscribir; es: bo
   const subir = async (fl: FileList | null) => {
     if (!fl?.length) return;
     setSubiendo(true); setError(null);
-    for (const f of Array.from(fl).slice(0, 6 - fotos.length)) {
+    for (const f of juntas("review", Array.from(fl).slice(0, 6 - fotos.length))) {
       const r = await subirFoto(f).catch(() => null);
       if (r?.ok && r.id && r.url) setFotos((x) => (x.length < 6 ? [...x, { id: r.id!, url: r.url! }] : x));
       else { if (r?.estado !== "revision") setError(r?.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo.")); break; }
