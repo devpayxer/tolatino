@@ -768,7 +768,8 @@
    "tope-persona",
    "traslado-ui",
    "traslado",
-   "votos-y-foto"
+   "votos-y-foto",
+   "tx-devolver-queda"
   ],
   [
    "fi1a-datos",
@@ -1644,6 +1645,7 @@
   "visita-sin-cargo": 24,
   "importe-tope": 11,
   "solicitud-cerrada": 9,
-  "urgencia-precio": 4
+  "urgencia-precio": 4,
+  "tx-devolver-queda": 90
  }
 }

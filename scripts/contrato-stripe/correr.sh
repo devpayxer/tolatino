@@ -37,6 +37,9 @@ cp "$RAIZ/apps/web/lib/encendido-pendiente.ts" "$T/src/"
 # 23 nov · El lector de las llaves de los proveedores (lib/llaves-proveedores.ts) en el contrato: SOLO el entorno (el llavero vive en la base, que el
 # contrato no tiene). Es el camino de respaldo del lector real: la variable del entorno manda.
 printf 'export const llaveYa = (n: string): string | null => (process.env[n] ?? "").trim() || null;\nexport const llave = async (n: string): Promise<string | null> => llaveYa(n);\n' > "$T/src/llaves-proveedores.ts"
+# 24 dic · Los intentos con tarjeta (pagos/intento-tarjeta.ts) leen los cobros declarando quién pide (lib/acceso-db.ts, con la base). El contrato no
+# tiene base: el doble falla en voz alta si la pasarela llega a usarlo.
+printf 'export const qAcceso = async (): Promise<never> => { throw new Error("sin base en el contrato: qAcceso"); };\n' > "$T/src/acceso-db.ts"
 # 8i · La pasarela pregunta antes de cobrar si quien paga es una cuenta de revisión (lib/tiendas/revision.ts, con la base y la sesión): en el
 # contrato no hay sesión, así que nadie lo es.
 mkdir -p "$T/src/tiendas" && printf 'export const pagoBloqueado = async (): Promise<{ es: string; en: string } | null> => null;\n' > "$T/src/tiendas/revision.ts"

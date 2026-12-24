@@ -9,7 +9,9 @@ const M = 'packages/db/migrations/0141_conciliacion.sql', BA = 'apps/web/lib/bar
   DI = 'apps/web/lib/disputas.ts', BO = 'apps/web/lib/boletos.ts', BD = 'apps/web/lib/boletos-despues.ts', LQ = 'apps/web/lib/evt-liquidacion.ts', WH = 'apps/web/lib/stripe-eventos.ts',
   AC = 'apps/web/app/(app)/pago/acciones.ts', PG = 'apps/web/app/(app)/n/[id]/pagar/Pagar.tsx', TX = 'apps/web/app/admin/acciones-tx.ts', HO = 'apps/web/app/admin/page.tsx',
   CF = 'apps/web/lib/admin-confianza.ts', MAPA = 'packages/db/mapa-de-datos.json', CS = 'scripts/contrato-stripe/correr.sh', CP = 'scripts/contrato-stripe/prueba.cjs',
-  MG39 = 'packages/db/migrations/0239_aviso_que_no_llego.sql', M561 = 'packages/db/migrations/0561_entregas_sin_callejon.sql', PLT = 'apps/web/app/admin/Planes.tsx';
+  MG39 = 'packages/db/migrations/0239_aviso_que_no_llego.sql', M561 = 'packages/db/migrations/0561_entregas_sin_callejon.sql', PLT = 'apps/web/app/admin/Planes.tsx',
+  ATX = 'apps/web/lib/admin-tx.ts', UITX = 'apps/web/app/admin/Transacciones.tsx',
+  DEQ = 'apps/web/lib/devolver-equipo.ts', ACO = 'apps/web/lib/admin-colas.ts', CLA = 'apps/web/app/admin/acciones-colas.ts', SEQ = 'apps/web/lib/soporte-equipo.ts';
 // La última migración que define money_alerts_kind_check (la que lee alertasDelDinero).
 const ULTIMO_CHECK_ALERTAS = 'packages/db/migrations/' + fs.readdirSync(path.join(R, 'packages/db/migrations')).filter((f) => f.endsWith('.sql')).sort()
   .filter((f) => /add constraint money_alerts_kind_check/.test(fs.readFileSync(path.join(R, 'packages/db/migrations', f), 'utf8'))).pop();
@@ -88,6 +90,55 @@ const casos = [
   // devolverRepartido: una sola llave para todas las partes; Transacciones vuelve a devolver de un solo cobro
   ['devolverRepartido', CB, 'idem: `${x.idem}-p${p.id}`, ...(x.visto', 'idem: x.idem, ...(x.visto'], // 9dd-2: la llamada a devolverPago lleva «conservar»
   ['devolverRepartido', TX, 'const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}`, visto: { devuelto: visto } },', 'const r = await devolverUna({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}`, visto: { devuelto: visto } },'],
+  // devolverDiceLoQueQueda (24 dic): la cuenta sin lo que va en camino; el tope, la pantalla, los cobros, la disputa, el botón, el monto o los tipos por otro lado
+  ['devolverDiceLoQueQueda', DEQ, ' and not cobro_en_disputa(p.id) then cobro_tope_equipo(p.id) else 0 end`;', ' then cobro_tope_equipo(p.id) else 0 end`;'],
+  ['devolverDiceLoQueQueda', DEQ, 'then cobro_tope_equipo(p.id) else 0 end`;', 'then p.amount_cents - p.refunded_cents else 0 end`;'],
+  ['devolverDiceLoQueQueda', ATX, 'sum(${QUEDA_COBRO})', 'sum(p.amount_cents)'],
+  ['devolverDiceLoQueQueda', ATX, '($2::jsonb -> o.kind) ? p.kind and', "p.kind = 'deposit' and"],
+  ['devolverDiceLoQueQueda', TX, 'kinds: KINDS[o.kind]!', 'kinds: ["deposit"]'],
+  ['devolverDiceLoQueQueda', ATX, 'p2.operation_id = o.id and cobro_en_disputa(p2.id)) as frena', "p2.operation_id = o.id and p2.kind = 'deposit' and cobro_en_disputa(p2.id)) as frena"],
+  ['devolverDiceLoQueQueda', ATX, 'dev: devs.get(x.num) ?? null, ', ''],
+  ['devolverDiceLoQueQueda', UITX, '!!x.dev && x.dev.queda > 0 && !x.dev.frena && !x.dev.camino ?', 'x.pago === "captured" ?'],
+  ['devolverDiceLoQueQueda', UITX, 'x.dev.queda > 0 && !x.dev.frena && !x.dev.camino ?', 'x.dev.queda > 0 && !x.dev.camino ?'],
+  ['devolverDiceLoQueQueda', UITX, 'x.dev.queda > 0 && !x.dev.frena && !x.dev.camino ?', 'x.dev.queda > 0 && !x.dev.frena ?'],
+  ['devolverDiceLoQueQueda', UITX, '${dineroTx(E2, x)}', ''],
+  ['devolverDiceLoQueQueda', UITX, 'const resto = x.dev!.queda;', 'const resto = x.dep - x.devuelto;'],
+  ['devolverDiceLoQueQueda', UITX, '`Hasta ${money(d.queda)}', '`Hasta ${money(d.cobrado)}'],
+  ['devolverDiceLoQueQueda', DEQ, ' party: ["deposit"],', ''],
+  ['devolverDiceLoQueQueda', DEQ, "p.kind in ('deposit', 'estimate', 'extra', 'visit')", "p.kind in ('deposit')"],
+  ['devolverDiceLoQueQueda', ACO, 'case when o.kind = \'appointment\' then ${QUEDA_CITA}', 'case when o.kind = \'appointment\' then 0'],
+  ['devolverDiceLoQueQueda', ACO, 'then (select max(${TOPE_COBRO_SQL}) from payments p', 'then (select sum(${TOPE_COBRO_SQL}) from payments p'],
+  ['devolverDiceLoQueQueda', ACO, "jsonb_set(${YA_DEL_CASO}, '{sigue}', 'false')", 'null'],
+  ['devolverDiceLoQueQueda', SEQ, '(x.disputa ? 0 : x.queda)', 'x.queda'],
+  ['devolverDiceLoQueQueda', CLA, 'if (q.k === "appointment") {', 'if (q.k === "nunca") {'],
+  ['devolverDiceLoQueQueda', SEQ, 'if (op?.k === "appointment" && !previa)', 'if (op?.k === "nunca" && !previa)'],
+  ['devolverDiceLoQueQueda', SEQ, 'if (otras.faltan) {', 'if (false) {'],
+  ['devolverDiceLoQueQueda', CB, 'kind = any($2::text[]) order by id for update`, [x.opId, x.kinds]);', 'kind = any($2::text[])`, [x.opId, x.kinds]);'],
+  ['devolverDiceLoQueQueda', CB, 'kind = any($2::text[]) order by id for update`, [x.opId, x.kinds]);', 'kind = any($2::text[]) order by id desc for update`, [x.opId, x.kinds]);'],
+  ['devolverDiceLoQueQueda', CB, 'sq = /^sop-q(\\d{1,18})(?:-p\\d{1,18})?$/', 'sq = /^sop-q(\\d{1,18})$/'],
+  ['devolverDiceLoQueQueda', CB, 'idem: `${x.idem}-p${p.id}`, total: n },', 'idem: `${x.idem}-p${p.id}` },'],
+  ['devolverDiceLoQueQueda', 'apps/web/app/admin/acciones-colas.ts', "filter (where status = 'done' or manual_at is not null), 0)::int as salio", "filter (where status <> 'failed'), 0)::int as salio"],
+  ['devolverDiceLoQueQueda', 'apps/web/app/admin/acciones-colas.ts', '    if (va) return no(', '    if (false) return no('],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/soporte-equipo.ts', '  if (mal && !st) return no(', '  if (false) return no('],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/ayuda-etapa.ts', 'await c.query(`select 1 from payments where operation_id = $1::bigint order by id for update`, [opId]);\n', ''],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/deposito-tope.ts', 'await c.query(`select 1 from payments where operation_id = $1::bigint order by id for update`, [opId]);\n', ''],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/deposito-tope.ts', "    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || o.business_id)) from operations o where o.id = $1::bigint`, [opId]);\n", ''],
+  // La llave tras un rechazo, la etiqueta, el total del caso en la hoja y en el mensaje.
+  ['devolverDiceLoQueQueda', CB, 'r.key_n + ${LLAVES_GASTADAS} as kn', 'r.key_n as kn'],
+  // Seguridad · S-124
+  ['devolverDiceLoQueQueda', CB, '  if (r.sinsaber) return aRevision(r);\n', ''],
+  ['devolverDiceLoQueQueda', CB, '  if (m.skn === null && r.gast > 0) return aRevision(r);', ''],
+  ['devolverDiceLoQueQueda', CB, 'r.sent_key_n is null and ${LLAVES_GASTADAS} > 0', 'r.sent_key_n is null and false'],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/devolucion-consulta.ts', '  if (v?.noLlego && r.sinsaber && !persona) return "sigue";\n', ''],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/devolucion-consulta.ts', ' and not ${LLAVE_SIN_SABER}) as igual', ') as igual'],
+  ['devolverDiceLoQueQueda', 'apps/web/app/admin/acciones-colas.ts', ' && !vivas.some((x) => x.antes)', ''],
+  ['devolverDiceLoQueQueda', DEQ, " and not bool_or(r.idem_key = 'sop-q' || $3::text)", ''],
+  ['devolverDiceLoQueQueda', 'packages/db/migrations/0774_soporte_devuelve_varios_cobros.sql', "select 'refund_stuck', s.sujeto,", "select 'refund_failed', s.sujeto,"],
+  ['devolverDiceLoQueQueda', 'packages/db/migrations/0774_soporte_devuelve_varios_cobros.sql', 'and (old.sent_at is not null or new.sent_at is null)', 'and false'],
+  ['devolverDiceLoQueQueda', CB, "x.id < r.id and x.status = 'failed'", "x.id < r.id"],
+  ['devolverDiceLoQueQueda', UITX, 'const yaTx = (d: DevTx) => d.devuelto - d.camino;', 'const yaTx = (d: DevTx) => d.devuelto;'],
+  ['devolverDiceLoQueQueda', 'apps/web/app/admin/Colas.tsx', 'ini: (totalCaso / 100).toFixed(2)', 'ini: (h.pago / 100).toFixed(2)'],
+  ['devolverDiceLoQueQueda', SEQ, 'monto: money(amt + sinDecir)', 'monto: money(amt)'],
   // contratoCubreLaPasarela (ampliado): el contrato vuelve a correr sin el doble de la base, o deja de probar la huella
   ['contratoCubreLaPasarela', CS, 'const clientes = new Map<string, string | null>();', 'const otros = new Map<string, string | null>();'],
   ['contratoCubreLaPasarela', CP, "const hu = await pasarela.huella('pm_card_visa_123');", "const hu = null;"],
