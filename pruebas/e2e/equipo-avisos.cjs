@@ -76,6 +76,7 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     ok((await AV.abrirAviso(u.ana, uno.id)) === null, 'y ya no se abren');
     await P.accion('lib/push/cola').encolar([cola.id]); r = await q1(`select push_status as p, sms_status as s from notifications where id = $1::bigint`, [cola.id]); ok(r.p === 'apagado' && r.s === 'apagado', 'el que estaba por salir no sale: ni push ni SMS', r);
     // El SMS que ya estaba en la cola de salida (lib/sms), reintentado después de quitarle la parte: no sale. El de quien sí la tiene, sí.
+    for (const x of [u.ana, u.beto]) await q1(`update users set notif_prefs = notif_prefs || '{"quiet": false}' where id = $1 returning id`, [x]);
     const SMS = P.accion('lib/sms/index'), enCola = async (uid, mid) => { const a = await q1(`insert into notifications (user_id, city_id, tpl, title, body, href, sms_status, sms_to, push_status, member_id) values ($1, 'hzl', 'biz_req', 'x', 'x', $2, 'pendiente', '+15705550100', 'no', $3::uuid) returning id::text`, [uid, `/panel/${N}/hoy`, mid]);
       const z = await SMS.enviarSms({ tel: '+15705550100', texto: 'x', tpl: 'biz_req', origen: { kind: 'aviso', id: a.id }, ciudad: 'hzl', test: true }); return { a: a.id, ...z }; };
     const s1 = await enCola(u.ana, m.ana), s2 = await enCola(u.beto, m.beto); ok(s1.estado === 'fallo' && s2.estado !== 'fallo', 'el SMS en la cola de salida no sale para quien perdió la parte, y sí para quien la tiene', [s1, s2]);

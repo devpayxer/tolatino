@@ -8,6 +8,7 @@ const { chromium } = require('playwright');
 const P = panelAcciones(), { q1 } = P, B = ENT.B;
 let malas = 0;
 const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; console.log('  ✗', m + (x === undefined ? '' : ' · ' + JSON.stringify(x).slice(0, 600))); };
+const BOT = 'button, a, [role="button"], [role="link"]';
 const TODO = ['Hoy', 'Clientes', 'Mensajes', 'Lo que vendes', 'Entrega', 'Cobros', 'Eventos', 'Tu página'];
 (async () => {
   const negs = []; let br;
@@ -39,15 +40,20 @@ const TODO = ['Hoy', 'Clientes', 'Mensajes', 'Lo que vendes', 'Entrega', 'Cobros
         const texto = () => p.evaluate(() => document.body.innerText), ruta = () => new URL(p.url()).pathname.replace(`/panel/${neg}`, '');
         await abre(''); const t0 = await texto(); let r = ruta();
         ok(r === entra && !/Sin acceso/.test(t0), `${puesto} · ${ap}: entra a lo suyo (${entra || '/'})`, r);
-        const vistas = await p.evaluate((L) => [...document.querySelectorAll('button, a, [role="button"]')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.innerText.trim().split(' · ')[0]).filter((x) => L.includes(x)), [...TODO, 'Más']);
+        const vistas = await p.evaluate(({ L, S }) => [...document.querySelectorAll(S)].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.innerText.trim().split(' · ')[0]).filter((x) => L.includes(x)), { L: [...TODO, 'Más'], S: BOT });
         if (tel) ok([...new Set(vistas)].join() === barra.join(), `${puesto} · ${ap}: su barra`, vistas);
         // Todo lo que se le enseña se abre: cada pestaña o renglón, sin «Sin acceso»
         const caminos = [...new Set(vistas)].filter((x) => x !== 'Más'); let malos = [];
-        for (const l of caminos) { await abre(''); await p.locator('button, a, [role="button"]').filter({ hasText: new RegExp(`^\\s*${l}( · \\d+)?\\s*$`) }).first().click(); await p.waitForTimeout(700); if (/Sin acceso/.test(await texto())) malos.push(l); if (!partes.includes('pay') && await p.getByText('Ver Pro', { exact: true }).count()) malos.push(`${l}: Ver Pro`); }
+        for (const l of caminos) { await abre(''); await p.locator(BOT).filter({ hasText: new RegExp(`^\\s*${l}( · \\d+)?\\s*$`) }).first().click(); await p.waitForTimeout(700); if (/Sin acceso/.test(await texto())) malos.push(l); if (!partes.includes('pay') && await p.getByText('Ver Pro', { exact: true }).count()) malos.push(`${l}: Ver Pro`); }
         ok(!malos.length, `${puesto} · ${ap}: nada de lo que ve lo deja en «Sin acceso» ni le ofrece un Pro que no puede abrir (${caminos.length} caminos)`, malos);
         // A los avisos y a salir se llega sin escribir la dirección, también en computadora
-        await abre(''); await p.locator('button, a, [role="button"]').filter({ hasText: tel ? /^\s*Más\s*$/ : /^\s*Tus avisos y más\s*$/ }).first().click(); await p.getByText('Salir de este equipo', { exact: true }).waitFor({ timeout: 15000 }).catch(() => undefined);
-        const m = await texto(); ok(/Salir de este equipo/.test(m) && (partes.some((x) => ['ord', 'msg', 'evt', 'cat', 'page'].includes(x)) ? /LO QUE TE AVISAMOS/i.test(m) : true), `${puesto} · ${ap}: llega a sus avisos y a «Salir de este equipo»`);
+        await abre(''); await p.locator(BOT).filter({ hasText: tel ? /^\s*Más\s*$/ : /^\s*Tus avisos y más\s*$/ }).first().click(); await p.getByText('Salir de este equipo', { exact: true }).waitFor({ timeout: 15000 }).catch(() => undefined);
+        // Y los renglones de «Más» que llevan a otra parte del panel
+        const enMas = async () => { await abre('/mas'); await p.getByText('Salir de este equipo', { exact: true }).waitFor({ timeout: 15000 }); };
+        const dentro = await p.evaluate((L) => { const y = document.querySelector('h1'), T = [...document.querySelectorAll('span, div')].filter((e) => !e.children.length && e.getBoundingClientRect().width > 0 && y && e.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_PRECEDING && !e.closest('[role="link"]')).map((e) => e.innerText.trim()); return L.filter((x) => T.includes(x)); }, ['Lo que vendes', 'Entrega', 'Envíos', 'Cobros y plan', 'Equipo']); const malos2 = [];
+        const m = await texto(); for (const l of dentro) { await enMas(); await p.getByText(l, { exact: true }).last().click(); await p.waitForTimeout(700); if (/Sin acceso/.test(await texto())) malos2.push(l); }
+        ok(!malos2.length, `${puesto} · ${ap}: los renglones de «Más» también se abren (${dentro.join(', ') || 'ninguno'})`, malos2);
+        ok(/Salir de este equipo/.test(m) && (partes.some((x) => ['ord', 'msg', 'evt', 'cat', 'page'].includes(x)) ? /LO QUE TE AVISAMOS/i.test(m) : true), `${puesto} · ${ap}: llega a sus avisos y a «Salir de este equipo»`);
         ok(!errores.length && (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 1, `${puesto} · ${ap}: sin errores y sin salirse de la pantalla`, errores);
         await cx.close();
       }
