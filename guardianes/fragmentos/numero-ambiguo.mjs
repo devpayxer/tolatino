@@ -10,6 +10,7 @@
 //   (5) la propina se lee igual en Pagar y en lib/pedir.ts, desde el texto escrito;
 //   (6) un precio ya guardado que cambia diez veces o más se confirma en el servidor (pideConfirmar en cada archivo de CONFIRMAN);
 //   (8) un monto que cambió de unidad sin cambiar de nombre rechaza la forma vieja (FORMA_VIEJA);
+//   (9) los límites que se le dan al lector van en dólares: un tope en centavos sin dividir entre 100 no pasa;
 //   (7) numero-escrito.ts, el puente viejo, solo lo usa Inmuebles.tsx (lista cerrada PENDIENTES: solo puede bajar; sin nadie que lo use, se borra).
 // No son números: lo que conserva letras (códigos, licencias), los puntos de «dic.» en una fecha ya escrita, y las listas cerradas de abajo (cada una con su porqué y su cuenta).
 // Al revés: pruebas/alreves/alrevesNumeroAmbiguo.cjs. Unidad: pruebas/unidad/numero-escrito.cjs. De punta a punta: pruebas/e2e/numero-ambiguo.cjs.
@@ -101,6 +102,10 @@ export function numeroAmbiguo({ existsSync, falla, sinComent, codigo }) {
       if (f.endsWith(".tsx")) for (const m of l.matchAll(/\b(?:Number|parseFloat)\((?:[\w.!?[\]]*\.)?(?:precio|price|monto|pago|cobro|propina|tope|valor|dep|deposito|fee|cargo|costo|saldo|cents|amount|tip|tipAmt|rent)\b(?=\s*[)|?!])[^)]*\)/g)) nota("lector", f, n, `«${m[0]}» es otro lector de dinero en una pantalla («6,75» → NaN o 0): usa lib/dinero-comun.ts`);
     });
   }
+  // (9) los límites del lector van en dólares: un tope en centavos (PRECIO_MAX = 100_000) sin / 100 deja pasar cien veces más.
+  for (const f of codigo) if (APP.test(f) && !FUERA.test(f)) sinComent(f).split("\n").forEach((l, i) => {
+    for (const m of l.matchAll(/\b(?:cajaDinero|leerDinero|leerDolares|leerCentavos)\([^\n]{0,160}?\b(?:min|max): ([A-Z][A-Z_]*_(?:MAX|MIN|CENTAVOS)|[A-Z_]*CENTAVOS[A-Z_]*)\b(?! ?\/ ?100)/g)) falla(G, f, i + 1, `el límite ${m[1]} va en centavos y el lector lo toma en dólares (cien veces más): divídelo entre 100 o ponlo en LIM_NUM`);
+  });
   if (todos < 600) falla(G, "guardianes/fragmentos/numero-ambiguo.mjs", 0, `solo miró ${todos} archivos de la app: cambió el lugar`);
   for (const [x, L] of cuenta) if (L.length !== x[2]) falla(G, W + x[1], L[0] ?? 0, `la lista cerrada (${x[0]}: ${x[3]}) dice ${x[2]} y salen ${L.length}: ${L.length > x[2] ? "no puede subir, usa lib/dinero-comun.ts" : "bájala en el guardián"}`);
   // (7) el puente

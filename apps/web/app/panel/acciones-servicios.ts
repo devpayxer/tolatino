@@ -69,7 +69,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     if (rubroDe(cat)) return no("Este servicio se edita en Servicios de tu taller o de tu oficio.", "Edit this service in your shop or trade Services.");
     // El precio, con el lector de la pantalla: lo mal escrito o de más se dice, nunca se recorta. Sin precio (null) = -1, como siempre.
     const lp = p?.price == null ? null : leerDinero(p.price, rub === "fe" ? LIM_NUM.servicioFe : LIM_NUM.servicio);
-    if (lp && !lp.ok && !Number.isNaN(p.price)) return no(lp.msg.es, lp.msg.en);
+    if (lp && !lp.ok) return no(lp.msg.es, lp.msg.en);
     const cents = lp?.ok ? lp.v : -1, sillasP = new Map<string, number>();
     for (const [m, v] of Object.entries(p?.hacen ?? {})) if (v != null && v !== -1) { const l = leerDinero(v, LIM_NUM.servicio); if (!l.ok) return no(l.msg.es, l.msg.en); sillasP.set(m, l.v); }
     let k: string | null = null, attrs: AttrsSP | null = null, cents2 = cents;
