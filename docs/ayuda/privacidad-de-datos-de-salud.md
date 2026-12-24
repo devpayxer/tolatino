@@ -9,7 +9,7 @@ de caso, A-number, documentos ni estatus migratorio.
 
 | Dato | Se guarda | Quién lo ve |
 |---|---|---|
-| Tu seguro | Tipo, plan y solo los **4 últimos** números | Tú; el consultorio de esa cita mientras está viva |
+| Tu seguro | Tipo, plan y solo los **4 últimos** números | Tú; el consultorio de esa cita, en el detalle de la cita (también después de que pasa) |
 | Motivo de la cita | Solo la opción que tocaste | El negocio de esa cita |
 | Tu nota | **Cifrada**; se borra 30 días después de terminar la cita | Quien atiende citas en ese negocio |
 | Foto de una factura o recibo (Ayuda) | Privada; se borra 90 días después de cerrar la solicitud | El negocio y el equipo de To'Latino (queda registrado) |
@@ -34,7 +34,7 @@ A-numbers, documents or immigration status.
 
 | Data | What is stored | Who sees it |
 |---|---|---|
-| Your insurance | Type, plan and only the **last 4** digits | You; the office of that appointment while it is active |
+| Your insurance | Type, plan and only the **last 4** digits | You; the office of that appointment, in the appointment detail (also after it is over) |
 | Reason for the appointment | Only the option you tapped | The business of that appointment |
 | Your note | **Encrypted**; deleted 30 days after the appointment ends | Whoever handles appointments at that business |
 | Photo of a bill or receipt (Help) | Private; deleted 90 days after the request is closed | The business and the To'Latino team (it is logged) |
