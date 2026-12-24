@@ -1094,7 +1094,7 @@ El detalle de cada categoría está en su informe. Aquí solo va si pasa su cier
 | Comida | No | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida» |
 | Belleza | No | BEL-1 a BEL-7 | 21 | 15 | `revision-belleza.md`, `claude/carril-ninos-deporte` a335716bd |
 | Autos | No | AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88 (43 y 60, arregladas sin servir) | 39 | 35 | `revision-autos.md`, `claude/carril-transporte` d14a3c373 |
-| Hogar | No | HGR-3 y siete que van en privado | 26 | 17 | `revision-hogar.md`, `claude/carril-iglesias-noche` 950b19de6 |
+| Hogar | No | HGR-3, HGR-42 y siete que van en privado | 25 | 17 | `revision-hogar.md`, `claude/carril-iglesias-noche` 950b19de6 |
 
 ### Lo que frena, uno por uno
 
@@ -1115,18 +1115,18 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | HGR-1, 2, 34, 35, 36, 37 y 41 | Dinero, en privado | Repartidos por la coordinación | — | — | No |
 | AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | — | — | No |
 | AUT-2 | Depósito «25.00» guardado como $250 | Super Admin | — | — | No |
-| AUT-3 | El botón principal rechaza todo el estimado | Por confirmar | — | — | No |
-| AUT-33 | «No se ha cobrado nada» con el depósito cobrado | Por confirmar | — | — | No |
-| AUT-34 | Tras «No había nadie», textos de una visita hecha | Por confirmar | — | — | No |
-| AUT-42 | Los $95 del diagnóstico no se cobran nunca | Por confirmar | — | — | No |
+| AUT-3 | El botón principal rechaza todo el estimado | Auto y Hogar | — | — | No |
+| AUT-33 | «No se ha cobrado nada» con el depósito cobrado | Auto y Hogar | — | — | No |
+| AUT-34 | Tras «No había nadie», textos de una visita hecha | Auto y Hogar | — | — | No |
+| AUT-42 | Los $95 del diagnóstico no se cobran nunca | Auto y Hogar | — | — | No |
 | AUT-43 | Promete retener un depósito sin Cobros activados | Auto y Hogar | a036d0923 | Paquete 5b | No |
 | AUT-48 | El concesionario debe llamar y no tiene el teléfono | Transporte | — | — | No |
 | AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Transporte | — | — | No |
 | AUT-50 | Un GAP de $495 dice «Gratis» | Transporte | — | — | No |
 | AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | — | No |
 | AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | — | — | No |
-| AUT-62 | Taller a domicilio sin punto en el mapa | Transporte | — | — | No |
-| AUT-88 | El equipo no puede devolver una cita cobrada sin depósito | Iglesias y Noche | — | — | No |
+| AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | — | — | No |
+| AUT-88 y HGR-42 | El equipo no puede devolver una cita cobrada sin depósito (cuenta en Autos y en Hogar) | Iglesias y Noche | — | — | No |
 
 **Belleza, revisada sobre `595a70022`** (`claude/carril-servicios`), no sobre `f0e929c0c`. No se probó: la cola de licencias de Belleza, encender la categoría desde el Super Admin, el alta de una silla rentada desde cero, el tope de 10 citas de Free en pantalla, el archivo del calendario, aparatos reales y cambiar de idioma a mitad de una reserva.
 
