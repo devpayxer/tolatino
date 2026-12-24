@@ -153,7 +153,7 @@ Dónde: Mis vehículos › Agregar. Un Camry queda con 215/55R17, sin mirar año
 ### AUT-45 · Un carro salvage que no puede ir por la calle ofrece «Prueba de manejo», también en tu casa · se nota
 El servidor la acepta. Pasa con todos los que no van por la calle. Código: `lib/visitas-inm.ts:165`, `:204-209`.
 
-**Comprobación:** en pantalla hasta el último paso, dos carros; el envío, con las funciones del servidor. Pide decisión: ¿se permite probarlo dentro del lote?
+**Comprobación:** en pantalla hasta el último paso, dos carros; el envío, con las funciones del servidor. Decidido por la coordinación (24 dic): un carro que no puede circular legalmente (salvage sin reconstruir, sin placa posible, «no enciende») no ofrece prueba de manejo en ningún sitio; dice «Verlo en el lote», sin moverlo, y el servidor lo rechaza.
 
 ## Menor
 
