@@ -57,7 +57,7 @@ export async function reanudarPausa(c: PoolClient, helpId: string, staffId: stri
   const otra = (await c.query(`select 1 from help_requests where paused_kind = $1 and paused_ref = $2 and paused_at is not null and unpaused_at is null and id <> $3::bigint limit 1`, [h.kind, h.ref, helpId])).rowCount;
   if (otra) return null;
   if (h.kind === "item") {
-    const r = await c.query(`update items set status = 'live', hidden_reason = null, hidden_by = null, updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $3`, [h.ref, h.business_id, `${MARCA_PAUSA}%`]);
+    const r = await c.query(`update items set status = 'live', hidden_reason = null, hidden_by = null, updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $3 and derechos_retenido('item', id::text) is null`, [h.ref, h.business_id, `${MARCA_PAUSA}%`]);
     if (!r.rowCount) return null;
     if (h.cat === "NEG-INMUEBLE") { const I = await import("./inmuebles"); await I.horasVisita(c, h.business_id, h.ref); await I.recalcularFiltrosInm(c, h.business_id); }
     if (h.cat === "NEG-DEALER") await (await import("./autos")).recalcularFiltrosAutos(c, h.business_id);

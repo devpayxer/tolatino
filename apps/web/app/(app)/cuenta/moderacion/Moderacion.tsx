@@ -56,7 +56,7 @@ export function Moderacion({ es, yo, uno, buscado, lista }: { es: boolean; yo: Y
         a.k !== "sanction" && a.texto ? { k: a.k === "media" ? E2("PUBLICACIÓN", "POST") : E2(`TU ${k.es.toUpperCase()}`, `YOUR ${k.en.toUpperCase()}`), v: a.texto } : null,
         { k: E2("CUÁNDO", "WHEN"), v: dia(a.at) },
         a.hasta ? { k: E2("TERMINA", "ENDS"), v: dia(a.hasta) } : null,
-        !ap ? { k: E2("PUEDES APELAR HASTA", "YOU CAN APPEAL UNTIL"), v: dia(a.vence) } : null,
+        !ap && !a.derechos ? { k: E2("PUEDES APELAR HASTA", "YOU CAN APPEAL UNTIL"), v: dia(a.vence) } : null,
         a.href ? { k: E2("DÓNDE", "WHERE"), v: E2("Ver dónde estaba", "See where it was"), l: E2("Abrir", "Open"), on: () => router.push(a.href!) } : null,
       ] as ({ k: string; v: string; l?: string; on?: () => void } | null)[]).filter((x): x is { k: string; v: string; l?: string; on?: () => void } => !!x) },
     ];
@@ -71,6 +71,8 @@ export function Moderacion({ es, yo, uno, buscado, lista }: { es: boolean; yo: Y
           ? { type: "note", tone: "ok", ic: "check", t: fr ? E2("Tenías razón: tu foto se publicó.", "You were right: your photo was published.") : E2("Tenías razón: lo devolvimos.", "You were right: we restored it."), s: ap.decision ?? "" }
           : { type: "note", tone: "warn", ic: "shield", t: E2("Se mantiene la decisión. Esta revisión es final.", "The decision stands. This review is final."), s: ap.decision ?? "" });
       B.push({ type: "kv", rows: [{ k: E2("LO QUE ESCRIBISTE", "WHAT YOU WROTE"), v: ap.texto }, { k: E2("ENVIADA", "SENT"), v: dia(ap.at) }, ...(ap.decidida ? [{ k: E2("DECIDIDA", "DECIDED"), v: dia(ap.decidida) }] : [])] });
+    } else if (a.derechos) { // 24 dic · Lo oculta un aviso de derechos de autor: no se apela, se contesta desde ese aviso.
+      B.push({ type: "note", tone: "info", ic: "shield", t: E2(`Lo oculta el aviso de derechos de autor ${a.derechos}`, `Copyright notice ${a.derechos} keeps it hidden`), s: E2("No se apela: si es un error, contesta el aviso.", "It can’t be appealed: if it is a mistake, answer the notice."), a: E2("Contestar", "Answer"), onA: () => router.push(`/cuenta/derechos/${a.derechos}`) });
     } else if (a.puedeApelar) {
       B.push(fr ? { type: "sec", t: E2("Pedir revisión", "Ask for a review"), s: E2("Cuéntanos qué se ve en la foto y por qué está bien. Una persona del equipo la mira y te respondemos en 72 h. Se pide una sola vez.", "Tell us what the photo shows and why it is fine. A person on the team looks at it and we answer within 72 h. You can ask once.") }
         : { type: "sec", t: E2("Apelar", "Appeal"), s: E2("Cuéntanos por qué crees que es un error. Otra persona del equipo, no quien lo decidió, lo revisa en 72 h. Se apela una sola vez.", "Tell us why you think it is a mistake. Another person on the team, not the one who decided, reviews it within 72 h. You can appeal once.") });

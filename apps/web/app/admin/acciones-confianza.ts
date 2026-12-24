@@ -3,6 +3,7 @@
    modelo marcó, apelación) y Contenido › Auto-moderación (reglas, parámetros, términos, límites). Cada una: permiso de la matriz y
    ciudad de quien actúa → cambio → caso decidido → auditoría con motivo, en una transacción; después, el aviso (toda acción que oculta
    o sanciona avisa con el motivo y abre la apelación: lib/apelaciones.ts). Nada se borra. */
+import { noVuelve } from "@/lib/derechos-retencion";
 import { revalidatePath } from "next/cache";
 import type { PoolClient } from "pg";
 import { auditar, staff, type Staff } from "@/lib/admin";
@@ -75,7 +76,7 @@ export async function decidirRepCom(id: string, accion: "ocultar" | "mantener", 
         if (x.staff) return E2("El autor es del equipo de To’Latino: sanciónalo desde Sistema › Equipo.", "The author is on the To’Latino team: sanction them from System › Team.");
         sid = await aplicarSancion(c, { userId: x.autor, ciudad: x.ciudad, kind: sk as Sancion, motivo: m, staffId: s.id, ref: [q.subject_kind, q.subject_id], E2 });
       }
-    } else if (x.status === "hidden" && x.hidden_by === "auto") {
+    } else if (x.status === "hidden" && x.hidden_by === "auto" && !(await noVuelve(c, q.subject_kind, q.subject_id, E2))) { // 24 dic · lo que retiene un aviso de derechos de autor sigue oculto
       await c.query(`update ${tabla} set status = 'visible', hidden_by = null, hidden_staff_id = null, hidden_reason = null, hidden_at = null where id = $1::bigint`, [q.subject_id]);
       restaurada = true;
     }
@@ -170,7 +171,7 @@ export async function decidirFotoCom(id: string, accion: "mantener" | "quitar", 
     if (accion === "quitar") await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = $2, removed_by = $3, removed_at = now() where id = $1::uuid and status in ('visible', 'review')`, [uuidONulo(q.subject_id), m, s.id]);
     // 30 nov (revisión de Fable de 377d59e, 3) · Solo la que espera esta moderación (review SIN rev_llave): una oculta por la revisión automática (rev_llave)
     // no tiene su archivo público y se decide en Medios marcados (guardián copiaRevisionBajoCandado).
-    else await c.query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [uuidONulo(q.subject_id)]);
+    else if (!(await noVuelve(c, "media", q.subject_id, E2))) await c.query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [uuidONulo(q.subject_id)]);
     await cerrar(c, q, s, accion, m);
     await auditar(c, { actor: s.id, action: chat ? (accion === "quitar" ? "mensajes.foto.quitar" : "mensajes.foto.aprobar") : accion === "quitar" ? "com.foto.quitar" : "com.foto.aprobar", targetKind: "media", targetId: q.subject_id, city: q.city_id, before: { foto: f.status === "review" ? "en revisión" : "visible" }, after: { foto: accion === "quitar" ? "quitada" : "visible" }, reason: m });
     // 9t · De Mensajes: el aviso con el motivo (mod_hide, como un mensaje oculto) a quien la mandó; la apelación es de la Comunidad (autor).

@@ -258,7 +258,7 @@ async function aVisible(c: Q, f: Fila, v: Omit<Veredicto, "mediaId" | "sha" | "u
   const filas = (await c.query<{ id: string; owner_kind: string; owner_id: string }>(
     `update media set status = 'visible', rev_at = now(), rev_capa = $3, rev_motivo = null, rev_nota = null, rev_llave = null, rev_siguiente = null,
             removed_reason = null, removed_note = null, removed_by = null, removed_at = null, var_widths = null, var_bytes = null, var_at = null
-      where purged_at is null and rev_llave = $2 and (id = $1::uuid or (url = $4 and status = 'review' and rev_capa = 'c3')) returning id::text, owner_kind, owner_id`,
+      where purged_at is null and rev_llave = $2 and (id = $1::uuid or (url = $4 and status = 'review' and rev_capa = 'c3')) and derechos_retenido('media', id::text) is null returning id::text, owner_kind, owner_id`,
     [f.id, f.rev_llave, v.capa, f.url])).rows;
   await recontar(c, [...new Set(filas.filter((x) => x.owner_kind === "business").map((x) => x.owner_id))]);
   await anotarVeredicto(c, { ...v, mediaId: f.id, sha: f.sha256, uploader: f.uploaded_by });

@@ -19,6 +19,7 @@
     "envios": { "es": "Registro cifrado de los mensajes de texto que se mandaron (reglas de los SMS): el teléfono y el texto se vacían a los 90 días (retener_sms_dias).", "en": "Encrypted record of the text messages that were sent (SMS rules): the phone and the text are cleared after 90 days (retener_sms_dias)." }
   },
   "sinPersona": {
+    "dmca_private": { "es": "Los datos de quien firma un aviso de derechos de autor o su respuesta (nombre, dirección, teléfono, correo y firma), cifrados y sin cuenta al lado: solo el equipo con el caso abierto y el sistema (RLS). Se vacían a los retener_derechos_meses de cerrado el caso (retenerDerechos); la ley pide guardarlos mientras se pueda reclamar.", "en": "The details of whoever signs a copyright notice or its answer (name, address, phone, email and signature), encrypted and with no account next to them: only the team with the case open and the system (RLS). They are cleared retener_derechos_meses after the case closes (retenerDerechos); the law asks to keep them while a claim is possible." },
     "link_ip_counts": {"es": "El tope por conexión de los links de Envíos y Mandao: solo una huella de la conexión (HMAC con la llave del entorno; de IPv6 solo la red), nunca la IP, sin cuenta ni teléfono al lado. Se borra sola a las 2 horas (link_ip_purgar).", "en": "The per-connection cap on Delivery and Mandao links: only a fingerprint of the connection (HMAC with the environment key; for IPv6 only the network), never the IP, with no account or phone next to it. It deletes itself after 2 hours (link_ip_purgar)."}, "drive_events": { "es": "Los avisos de DoorDash de una entrega (9dd-2, lista blanca de lib/drive-proveedor.ts: estado, horas, enlace de seguimiento y el nombre de pila con la inicial del Dasher que da DoorDash, nunca su teléfono): van con el pedido y con DoorDash, no con una cuenta de To'Latino.", "en": "DoorDash notices for a delivery (9dd-2, allow-list in lib/drive-proveedor.ts: status, times, tracking link and the Dasher's first name and initial as DoorDash gives it, never their phone): they belong to the order and to DoorDash, not to a To'Latino account." },
     "support_case_logs": { "es": "El registro técnico de un caso de Soporte: se vacía con su caso cuando la cuenta se borra (soporte_purgar_casos).", "en": "The technical log of a Support case: emptied with its case when the account is deleted (soporte_purgar_casos)." },
     "app_error_events": { "es": "Cierres y errores de la app, sin la persona (solo una huella de la sesión); se borran a los 90 días (errores_retener_dias).", "en": "App crashes and errors, without the person (only a session fingerprint); deleted after 90 days (errores_retener_dias)." }
@@ -260,6 +261,9 @@
     "compa_pauses": { "equipo": ["lifted_by", "paused_by"] },
     "compa_reads": { "equipo": ["staff_id"] },
     "staff_reads": { "equipo": ["staff_id"] },
+    "dmca_notices": { "equipo": ["entered_by", "decided_by"] },
+    "dmca_items": { "equipo": ["released_by"], "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
+    "dmca_counters": { "equipo": ["decided_by", "lawsuit_by"], "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "compa_reviews": { "equipo": ["cleared_by", "staff_id"] },
     "compa_unknowns": { "equipo": ["decided_by"] },
     "coupons": { "equipo": ["approved_by", "created_by"] },
