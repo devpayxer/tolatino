@@ -3,7 +3,7 @@
 -- (cola_sla_repneg, Configuración › Colas); (3) content_reports: los dos tipos y sus motivos; (4) caso_partes: de quién es una propiedad reportada (sin su
 -- rama nadie decide el caso); (5) los avisos: el resultado a quien reportó y el motivo al dueño (nunca quién lo reportó ni su nota).
 -- Las cifras por persona (user_stats_cache) no cambian: un reporte a un negocio no es un reporte a una persona (content_reports_user_stats no suma a nadie).
--- compatible: los checks solo SUMAN valores; caso_partes conserva la firma y todo lo de 0455, con una rama más; la app anterior no escribe ni lee lo nuevo.
+-- compatible: los checks solo SUMAN valores; caso_partes conserva la firma y todo lo de 1124 (carril Arreglos; la rama retencion_legal lee su tabla solo con un caso de esa clase), con una rama más; la app anterior no escribe ni lee lo nuevo.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -64,7 +64,7 @@ begin
       if x.target_kind = 'user' then cuentas := cuentas || uuid_o_nulo(x.target_id) || uuid_o_nulo(x.payload->>'into');
       elsif x.target_kind = 'business' then
         negocios := negocios || x.target_id || (x.payload->>'dup');
-        cuentas := cuentas || uuid_o_nulo(x.payload->>'to') || (select b.owner_user_id from businesses b where b.id = x.target_id);
+        cuentas := cuentas || uuid_o_nulo(x.payload->>'to') || uuid_o_nulo(x.payload->>'de') || (select b.owner_user_id from businesses b where b.id = x.target_id); -- (1124) y quien lo pidió pasar
       end if;
     when 'claim' then
       select cl.user_id, cl.business_id into x from claims cl where cl.id = q.subject_id;
@@ -135,6 +135,10 @@ begin
     when 'license' then negocios := negocios || (select l.business_id from licenses l where l.id = entero_o_nulo(q.subject_id));
     -- (1223) La propiedad reportada: el negocio que la publica (además del que lleva el caso).
     when 'property' then negocios := negocios || (select i.business_id from items i where i.id = entero_o_nulo(q.subject_id));
+    when 'retencion_legal' then -- (1123) S-47: de quién es lo retenido (todas las cuentas que subieron ese contenido): su persona no lo decide
+      select array_agg(distinct o.quien_subio) as subieron into x from retencion_legal r
+        join retencion_legal o on o.id = r.id or (o.sha256 = r.sha256 and o.estado <> 'levantada') where r.id = uuid_o_nulo(q.subject_id);
+      cuentas := cuentas || x.subieron;
     when 'listing' then null; -- la propiedad de un negocio (vivienda justa): su negocio es el del caso (q.business_id, arriba)
     else desconocido := true; -- falla cerrado: lo que no conoce no se da a nadie (guardián: una rama por cada subject_kind que se inserta)
   end case;
