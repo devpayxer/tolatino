@@ -49,7 +49,7 @@ export function rentaDetalle(c: Ctx): Sec {
       ...(x.tarjeta ? [{ k: E2("TARJETA", "CARD"), v: x.tarjeta }] : []),
     ] },
   ];
-  const acc = (a: Parameters<typeof rentaAccionPanel>[2], ok: string, after?: () => void) => c.run(() => rentaAccionPanel(c.d.id, x.numero, a), ok, after);
+  const acc = (a: Parameters<typeof rentaAccionPanel>[2], ok: string, after?: () => void) => c.run(() => rentaAccionPanel(c.d.id, x.numero, a), (r: { aviso?: { es: string; en: string } }) => (r.aviso ? E2(r.aviso.es, r.aviso.en) : ok), after);
   const nombre = x.cliente.split(" ")[0];
   if (x.st === "held") {
     // 27 nov (LAUNCH 9q) · El banco pidió que el cliente confirme el depósito: espera (con lo que le queda); al confirmarlo, la renta se cobra sola.
@@ -59,21 +59,36 @@ export function rentaDetalle(c: Ctx): Sec {
       : E2(`El banco de ${nombre} pide que confirme el cobro de la renta de ${money(x.rent)}. Le mandamos el aviso con el enlace; le quedan ${x.banco.min} min. Cuando lo confirme, la renta queda cobrada y te avisamos. No la entregues todavía.`, `${nombre}'s bank asks them to confirm the ${money(x.rent)} rent charge. We sent them the notice with the link; they have ${x.banco.min} min left. Once they confirm, the rent is charged and we let you know. Do not hand it over yet.`) });
     else if (x.banco) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`El banco de ${nombre} pide que confirme el depósito de ${money(x.dep)}. Le mandamos el aviso con el enlace; le quedan ${x.banco.min} min. Cuando lo confirme, se cobra la renta sola y te avisamos. No la entregues todavía.`, `${nombre}'s bank asks them to confirm the ${money(x.dep)} deposit. We sent them the notice with the link; they have ${x.banco.min} min left. Once they confirm, the rent is charged by itself and we let you know. Do not hand it over yet.`) });
     else if (x.cardFailed) out.push({ type: "note", tone: "warn", icon: "card", t: E2(`La tarjeta de ${nombre} no pasó al recoger. Ya le pedimos cambiarla; te avisamos cuando lo haga. No la entregues hasta que pase.`, `${nombre}'s card did not go through at pickup. We asked them to change it and will let you know. Do not hand it over until it goes through.`) });
+    // S-70 · Antes de su día no se entrega: dice desde cuándo y ofrece proponerlo; con el sí de la persona, «La recogió» se enciende.
+    const temprano = x.antes && x.adelanto?.st !== "accepted" && !x.banco;
+    if (temprano) out.push({ type: "note", tone: x.adelanto ? "warn" : "info", icon: "clock", t: x.adelanto?.st === "open"
+      ? E2(`Le pediste a ${nombre} entregarla antes. Con su sí se enciende «La recogió»; si no contesta, la entregas el ${fL(x.pick)}.`, `You asked ${nombre} to hand it over early. With their yes “Picked up” turns on; if they do not answer, you hand it over on ${fL(x.pick)}.`)
+      : x.adelanto ? E2(`${nombre} prefiere recogerla en su día. La entregas desde el ${fL(x.pick)}.`, `${nombre} prefers to pick it up on its day. You can hand it over from ${fL(x.pick)}.`)
+        : E2(`La recoge el ${fL(x.pick)}: desde ese día se puede marcar «La recogió». Si quiere llevársela antes, propónselo: ${nombre} lo acepta en su app, y el precio y el día de devolver no cambian.`, `They pick it up on ${fL(x.pick)}: from that day you can tap “Picked up”. If they want it earlier, propose it: ${nombre} accepts in their app, and the price and return day do not change.`) });
+    else if (x.antes && !x.banco) out.push({ type: "note", tone: "ok", icon: "check", t: E2(`${nombre} aceptó que se la entregues antes de su día. Se cobra al tocar «La recogió».`, `${nombre} agreed to get it before its day. It is charged when you tap “Picked up”.`) });
     if (!x.banco) out.push({ type: "note", tone: "info", icon: "info", t: x.dep ? E2(`Al tocar «La recogió» se cobran ${money(x.rent)} de renta y se retiene el depósito de ${money(x.dep)} en su tarjeta. Si el banco no deja, no se cobra nada.`, `Tapping “Picked up” charges ${money(x.rent)} rent and holds the ${money(x.dep)} deposit on their card. If the bank declines, nothing is charged.`)
       : E2(`Al tocar «La recogió» se cobran ${money(x.rent)} de renta en su tarjeta.`, `Tapping “Picked up” charges ${money(x.rent)} rent on their card.`) });
     // 4y-4 · Vehículo: la licencia y la edad (21+) se revisan en persona y se anotan las millas al salir.
     const lic = !!c.ui.rnL, odoS = String(c.ui.rnO ?? ""), faltaV = x.vehiculo && (!lic || (!!x.mpd && !/^\d{1,7}$/.test(odoS)));
-    if (x.vehiculo) {
+    if (x.vehiculo && !temprano) {
       out.push({ type: "rows", k: E2("ANTES DE ENTREGARLA", "BEFORE HANDING IT OVER"), items: [{ icon: "verified", t: E2("Revisé la licencia y la edad (21+)", "I checked the license and age (21+)"), s: E2("La licencia vigente y a nombre de quien la maneja.", "A valid license in the driver's name."), tgOn: lic, onTg: () => c.setUi({ rnL: !lic }) }] });
       if (x.mpd) out.push({ type: "field", k: E2("MILLAS AL SALIR (ODÓMETRO)", "MILES AT PICKUP (ODOMETER)"), val: odoS, im: "numeric", max: 7, ph: "48210", onChange: (v) => c.setUi({ rnO: v.replace(/\D/g, "").slice(0, 7) }) });
     }
     out.push({ type: "acts", items: [
-      { l: E2("La recogió", "Picked up"), v: "primary", icon: "check", off: c.pending || faltaV || !!x.banco, onClick: () => acc({ que: "recogio", lic, odo: x.mpd ? Number(odoS) : undefined }, E2(`Listo: ${nombre} la tiene. Renta cobrada.`, `Done: ${nombre} has it. Rent charged.`), () => c.setUi({ rnL: false, rnO: "" })) },
+      ...(temprano ? (x.adelanto ? [] : [{ l: E2("Proponer entregarla hoy", "Propose handing it over today"), v: "primary" as const, icon: "clock", off: c.pending, onClick: () => acc({ que: "proponer" }, E2(`Listo: ${nombre} ya lo ve en su app.`, `Done: ${nombre} can see it in their app.`)) }]) : [
+      { l: E2("La recogió", "Picked up"), v: "primary" as const, icon: "check", off: c.pending || faltaV || !!x.banco, onClick: () => acc({ que: "recogio", lic, odo: x.mpd ? Number(odoS) : undefined }, E2(`Listo: ${nombre} la tiene. Renta cobrada.`, `Done: ${nombre} has it. Rent charged.`), () => c.setUi({ rnL: false, rnO: "" })) }]),
       { l: E2("Cancelar el apartado", "Cancel the hold"), v: "secondary", icon: "close", off: c.pending, onClick: () => acc({ que: "cancelar" }, E2("Apartado cancelado: volvió a la tienda.", "Hold cancelled: back on the shelf.")) }] });
   } else if (x.st === "out") {
     const ui = c.ui, dano = !!ui.rnD, max = Math.max(0, x.dep - Math.min(x.tardeHoy * x.p, x.dep));
     const dc = Math.min(max, Math.max(100, Number(ui.rnC ?? Math.min(2500, max)))), nota = String(ui.rnN ?? ""), f = ui.rnF as { id: string; url: string } | null | undefined;
     const lateC = Math.min(x.tardeHoy * x.p, x.dep);
+    // S-70 · Se marcó entregada antes de su día: hasta que llegue, se puede deshacer (todo vuelve y sigue apartada).
+    if (x.puedeDeshacer && !dano) {
+      out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`Se marcó entregada antes de su día (${fL(x.pick)}). Si fue un error, deshazlo: ${nombre} recibe toda la renta${x.dep ? ", se suelta el depósito" : ""} y sigue apartada para ese día.`, `It was marked as handed over before its day (${fL(x.pick)}). If it was a mistake, undo it: ${nombre} gets the full rent back${x.dep ? ", the deposit is released" : ""} and it stays on hold for that day.`) });
+      out.push({ type: "acts", items: ui.rnU ? [
+        { l: E2("Sí, deshacer y devolver todo", "Yes, undo and refund everything"), v: "danger", icon: "check", off: c.pending, onClick: () => acc({ que: "deshacer" }, E2(`Listo: se le devuelve todo a ${nombre} y sigue apartada.`, `Done: ${nombre} gets everything back and it stays on hold.`), () => c.setUi({ rnU: false })) },
+        { l: E2("Volver", "Back"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.setUi({ rnU: false }) }] : [{ l: E2("Deshacer la entrega", "Undo the handover"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.setUi({ rnU: true }) }] });
+    }
     // 4y-4 · Vehículo: millas al volver → recorridas, incluidas (por día) y las de más (se descuentan con foto del odómetro).
     const odoS = String(ui.rnI ?? ""), odoN = /^\d{1,7}$/.test(odoS) ? Number(odoS) : null, conOdo = x.vehiculo && x.odoOut != null;
     const odoOk = !conOdo || (odoN != null && odoN >= x.odoOut!), recorrio = conOdo && odoN != null ? odoN - x.odoOut! : 0, incl = (x.mpd ?? 0) * x.dias, deMas = Math.max(0, recorrio - incl), deMasC = deMas * (x.mi ?? 0);

@@ -39,6 +39,7 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   estV: number; estAp: number; estCob: number; estFallo: number;
   cant: CantMedida | null; // Cierre de Auto (CT) · la cantidad de una cita por unidad (null fuera de las citas)
   // 4f: planes, rentas y apartados (lo cobrado con tarjeta en la app y lo retenido, de todos sus cobros).
+  desh: boolean; // S-70 · renta entregada antes de su día y todavía sin llegar: el equipo la puede deshacer
   cob: number; reten: number;
   // 4m: Doctores (solo si el seguro se aceptó; nunca el servicio, el motivo ni la nota) y Profesionales (el total por escrito y el paso).
   rub: string | null; segOk: boolean | null; proTot: number | null; proPaso: string | null;
@@ -149,6 +150,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               (select coalesce(sum(p2.amount_cents), 0)::int from payments p2 where p2.operation_id = o.id and p2.kind in ('estimate', 'extra') and p2.status in ('captured', 'partially_refunded', 'refunded')) as "estCob",
               (select count(*)::int from operation_events ev where ev.operation_id = o.id and ev.kind = 'hold_failed') as "estFallo",
               case when o.kind = 'appointment' then jsonb_build_object('n', o.details->'n', 'u', o.details->'u', 'medida', o.details->'medida', 'nose', o.details->'nose') end as cant,
+              (o.kind = 'rental' and exists (select 1 from rentals r3 join cities c3 on c3.id = r3.city_id where r3.operation_id = o.id and r3.status = 'out' and (now() at time zone c3.timezone)::date < r3.pick_on)) as desh,
               (select coalesce(sum(p3.amount_cents - p3.refunded_cents), 0)::int from payments p3 where p3.operation_id = o.id and p3.status in ('captured', 'partially_refunded')) as cob,
               (select coalesce(sum(coalesce(p3.held_cents, p3.amount_cents)), 0)::int from payments p3 where p3.operation_id = o.id and p3.status = 'held') as reten
          ${DESDE} left join payments py on py.operation_id = o.id and py.kind in ('full', 'deposit') where ${w} order by o.id desc limit ${POR_PAGINA_TX} offset ${(f.pag - 1) * POR_PAGINA_TX}`, v),

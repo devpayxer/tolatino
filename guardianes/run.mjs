@@ -20567,7 +20567,7 @@ const guardianes = {
       [AC, "decidirRepUsr", String.raw`c, s\.id, q\.subject_id`, /aplicarSancion\(|update content_reports|cerrar\(/], [AN, "mensajeAlDueno", String.raw`c, s\.id, o\.uid`, /insert into admin_messages/],
       [AN, "pedirTransferencia", String.raw`c, s\.id, u\.id, dueno`, /encolarCambio\(/], [ACO, "decidirCambio", String.raw`c, s\.id, \.\.\.sc\.personas`, /fusionar\(|aplicar\w+\(|update sensitive_changes|update users|cerrar\(/],
       [ACO, "decidirReclamo", String.raw`c, s\.id, cl\.user_id, b\?\.owner`, /update business_members|update claims|cerrar\(/], [RA, "sancionar", String.raw`c, s\.id, uid`, /insert into driver_sanctions/],
-      [RA, "levantarSancion", String.raw`c, s\.id, x\.uid`, /update driver_sanctions/], [TX, "devolverTx", String.raw`db\(\), s\.id, o\.quien`, /devolverOperacion\(/],
+      [RA, "levantarSancion", String.raw`c, s\.id, x\.uid`, /update driver_sanctions/], [TX, "devolverTx", String.raw`db\(\), s\.id, o\.quien`, /devolverOperacion\(/], [TX, "deshacerRentaTx", String.raw`db\(\), s\.id, o\.quien`, /deshacerRecogida\(/],
       [SE, "resolverYDevolver", String.raw`c, s\.id, k\.user_id`, /insert into support_refunds/],
       // Tercera revisión de Fable (I1, I2): Colas › Ayuda y «Devolver otra vez», sin excepción.
       [ACO, "decidirSop", String.raw`c, s\.id, q\.uid, q\.cliente`, /anotarDevolucionPago\(|update help_requests|cerrar\(/], [ACO, "reponerSop", String.raw`c, s\.id, q\.uid, q\.cliente`, /reponerEn\(|update help_requests|cerrar\(/],
@@ -20958,7 +20958,7 @@ const guardianes = {
       [A + "acciones-cotizaciones.ts", "cotizacionCerrar", P, String.raw`c, s\.id, q\.uid`, /update service_requests set status = 'cancelled'/],
       [A + "acciones-cotizaciones.ts", "cotizacionCerrar", N, String.raw`c, s\.id, \.\.\.q\.negocios`, /update service_requests set status = 'cancelled'/],
       ...["gamCuponAprobar", "gamCuponRechazar", "gamCuponCosto", "gamCuponPausar", "gamCuponActivar"].map((fn) => [AGM, fn, N, String.raw`c, s\.id, x\.bid`, /update coupons/]),
-      [AH, "hoyRetirar", N, String.raw`c, s\.id, p\.biz`, /update business_posts/], [ATX, "devolverTx", N, String.raw`db\(\), s\.id, o\.negocio`, /devolverOperacion\(/],
+      [AH, "hoyRetirar", N, String.raw`c, s\.id, p\.biz`, /update business_posts/], [ATX, "devolverTx", N, String.raw`db\(\), s\.id, o\.negocio`, /devolverOperacion\(/], [ATX, "deshacerRentaTx", N, String.raw`db\(\), s\.id, o\.negocio`, /deshacerRecogida\(/],
       [A + "acciones-puerta-adm.ts", "puertaIncEstado", N, String.raw`db\(\), s\.id, await negocioDeIncidencia\(String\(id\)\)`, /estadoIncidencia\(/],
       [A + "acciones-puerta-adm.ts", "puertaIncNota", N, String.raw`db\(\), s\.id, await negocioDeIncidencia\(String\(id\)\)`, /notaIncidencia\(/],
       [LDA, "puedeNegocio", N, String.raw`db\(\), s\.id, b\.id`, /return \{ ok: true, ciudad/], [LDA, "pedidoDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/], [LDA, "entregaDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/],
@@ -21076,7 +21076,7 @@ const guardianes = {
       [DA, "notaAlerta", /a\.business_id as negocio, \$\{NEGOCIO_DEL_DINERO\} as negocio_dinero\s+from money_alerts a where a\.id = \$2::bigint/, "el negocio de la alerta y el del dinero detrás"],
       [CI, "levantarPausa", /p\.business_id as negocio/, "el negocio de la pausa"], [CN, "retirarNumero", /business_id as negocio from compa_channel_numbers/, "el negocio del número"],
       [ACF, "decidirRepCom", /t\.author_user_id::text as autor, t\.business_id as negocio/, "el autor y el negocio que recomienda"], [ACM, "hacer", /author_user_id::text as autor, business_id as negocio/, "el autor y el negocio que recomienda"],
-      [ATX, "devolverTx", /o\.business_id as negocio from operations o/, "el negocio del pedido"], [RV, "decidirRevision", /a\.business_id as negocio from money_alerts a/, "el negocio de la alerta"],
+      [ATX, "devolverTx", /o\.business_id as negocio from operations o/, "el negocio del pedido"], [ATX, "deshacerRentaTx", /o\.business_id as negocio from operations o/, "el negocio de la renta"], [RV, "decidirRevision", /a\.business_id as negocio from money_alerts a/, "el negocio de la alerta"],
       [DS, "retirarDestacado", /coalesce\(business_id, \(select e\.business_id from events e where e\.id = featured\.event_id\)\) as negocio/, "el negocio del destacado o el de su evento"],
       [PE, "terminarPorAdminEvento", /\(select e\.business_id from events e where e\.id = event_sponsorships\.event_id\) as negocio, business_id as negocio_pat from event_sponsorships/, "el negocio del evento y el que lo pagó (a quien vuelve lo no usado)"],
       [CO, "notaDiferencia", /business_id as negocio from recon_diffs d where diff_key = \$2::text/, "el negocio de la diferencia"],
@@ -21150,7 +21150,7 @@ const guardianes = {
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
       [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
-      [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"] },
+      [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], deshacerRentaTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"] },
       [A + "acciones-alcohol.ts"]: { licAlcProponer: [], licAlcConfirmar: [], licAlcRechazar: [], licAlcRevocar: [], alcNegocioPausa: ["hacer"], alcArticuloPausa: ["hacer"],
         alcCuenta: ["cuentaSinAlcohol"], alcCasoCerrar: ["cuentaSinAlcohol"], alcPropuestaCancelar: [], alcCatalogoConfirmar: [] },
       [AGM]: Object.fromEntries(["gamCuponAprobar", "gamCuponRechazar", "gamCuponCosto", "gamCuponPausar", "gamCuponActivar"].map((x) => [x, []])),
@@ -25659,7 +25659,7 @@ const guardianes = {
     // Rentas: los tres cobros por su intención; los días tarde en la transacción de la devolución; el depósito con la llave de la intención; en camino
     // no se cancela ni vence el apartado.
     const re = sinComent(RE), rn = cuerpoFn(re, "rentaNegocio"), rc = cuerpoFn(re, "rentaCliente"), tr = cuerpoFn(re, "terminarCobroRenta");
-    if (!/para: "recoger"/.test(rn) || !/para: `dia-\$\{x\.dias\}`/.test(rc) || !/para: "tarde"[\s\S]*?\}, c\);\s+await alGuardar\?\.\(c\);/.test(rn)) falla(G, RE, 0, "los cobros de la renta (recoger, un día más, días tarde) anotan su intención antes; la de los días tarde en la transacción de la devolución");
+    if (!/anotarCobro\(\{ kind: "renta", ref: x\.rid, para: paraRecoger\(y\.des\)/.test(rn) || !/const paraRecoger = \(des: number\) => \(des \? `recoger-\$\{des \+ 1\}` : "recoger"\);/.test(re) || !/-renta\$\{y\.des \? `-e\$\{y\.des \+ 1\}` : ""\}-i\$\{k\}/.test(rn) || !/para: `dia-\$\{x\.dias\}`/.test(rc) || !/para: "tarde"[\s\S]*?\}, c\);\s+await alGuardar\?\.\(c\);/.test(rn)) falla(G, RE, 0, "los cobros de la renta (recoger, un día más, días tarde) anotan su intención antes; la de los días tarde en la transacción de la devolución");
     if (!/idem: `\$\{a\.idem\}-dep`/.test(tr)) falla(G, RE, 0, "el depósito al recoger va con la llave de la intención (otro toque o el barrido no retienen dos veces)");
     // 29 nov (revisión de 21392bd) · Por función y no por la cuenta del archivo: el cambio de tarjeta del cliente también mira lo que va en camino, y con la
     // cuenta global quitarle la condición a uno de los cuatro de abajo seguía sumando cuatro.
@@ -25776,7 +25776,7 @@ const guardianes = {
       || !/kind = 'offsession_unapplied' and subject_id = \$1/.test(pp)) falla(G, PL, 0, "periodoYaPagado: avanza solo si el plan sigue esperando ESE período, una vez, sin otro pago ni la pasarela, con evento y auditoría (y no si el cobro salió sin aplicar)");
     const tr = cuerpoFn(sinComent(RE), "terminarCobroRenta");
     const bloque = /if \(a\.st === "done"\) \{[\s\S]*?\n  \}/.exec(tr)?.[0] ?? "";
-    if (/if \(a\.st === "done"\) return \{ ok: true \};/.test(tr) || !/const espera = \(d\.que === "recoger" && x\.st === "held"\) \|\| \(d\.que === "dia" && x\.st === "out" && x\.dias === d\.dias\);/.test(bloque)
+    if (/if \(a\.st === "done"\) return \{ ok: true \};/.test(tr) || !/const espera = \(d\.que === "recoger" && x\.st === "held" && a\.para === paraRecoger\(x\.des\)\) \|\| \(d\.que === "dia" && x\.st === "out" && x\.dias === d\.dias\);/.test(bloque)
       || !/await CF\.alertaSinAplicar\(a, /.test(bloque) || !/return no\(/.test(bloque)) falla(G, RE, 0, "terminarCobroRenta: un cobro ya hecho que la renta todavía espera avisa al equipo y lo dice; no contesta «listo»");
     for (const [f, fn] of [[PA, "vencerUno"], [PE, "vencerUnoEvt"]]) {
       const v = cuerpoFn(sinComent(f), fn), b = /if \(!\(await CF\.marcarHecho\(c, p\.intencion!, p\.pi\)\)\) \{[\s\S]*?\n        \}/.exec(v)?.[0] ?? "";
@@ -26062,7 +26062,7 @@ const guardianes = {
     if (!/actor: userId, toque: clave \}/.test(dia)) falla(G, RE, 0, "«Un día más»: la clave del toque va con la intención");
     if (!/rentaCliente\(u\.id, String\(numero \?\? ""\), que, typeof pm === "string" \? pm : undefined, typeof clave === "string" \? clave : undefined\)/.test(sinComent(AC))) falla(G, AC, 0, "la acción pasa la clave del toque al servidor");
     const ui = sinComent(UI);
-    if (!/const clave = useRef\(uuid\(\)\);/.test(ui) || !/rentaAccion\(r\.numero, que, pm, que === "dia" \? clave\.current : undefined\)/.test(ui) || !/if \(que === "dia" && !red\) clave\.current = uuid\(\);/.test(ui))
+    if (!/const clave = useRef\(uuid\(\)\);/.test(ui) || !/rentaAccion\(r\.numero, que, pm, que === "dia" \? clave\.current : que === "adelanto_si" \|\| que === "adelanto_no" \? r\.adelanto\?\.id : undefined\)/.test(ui) || !/if \(que === "dia" && !red\) clave\.current = uuid\(\);/.test(ui))
       falla(G, UI, 0, "la pantalla manda la clave del toque y la cambia solo cuando el servidor contestó (si la red se corta, la misma)");
     // 29 nov (revisión de Fable de 0243) · Al confirmar con el banco «un día más», la pantalla solo vuelve a leer la renta: el día ya lo aplicó el cierre de la
     // verificación. Si volviera a llamar rentaAccion, con otra clave (otro toque, la pantalla recargada) cobraría otro día.

@@ -184,7 +184,10 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       await estado(b, 'suspended'); const cobros = fuera.length, v = vivas.size; let r = await RE.rentaNegocio(b, num, { que: 'recogio' }, DU);
       ok(!r.ok && /No se cobró nada/.test(r.msg.es) && (await renta(num)).st === 'cancelled' && (await opDe(num)).st === 'cancelled' && (await queda(it)) === 2 && fuera.length === cobros && vivas.size === v, 'nadie la había recogido y el negocio se fue: se cancela, vuelve la unidad y no se cobra ni retiene nada', { r, x: await renta(num) });
       const av = avisados.filter((a) => a.u === yo && a.tpl === 'renta_devuelta').pop(); ok(av && !/suspend/i.test(JSON.stringify(av)), 'al cliente se le avisa, sin decirle por qué');
-      await estado(b, 'active'); const it2 = await art(), n2 = (await crear(it2)).numero; r = await RE.rentaNegocio(b, n2, { que: 'recogio' }, DU); ok(r.ok && (await renta(n2)).st === 'out', 'con el negocio, se recoge como siempre', r);
+      await estado(b, 'active'); const it2 = await art(), n2 = (await crear(it2)).numero;
+      // De noche, el primer día para recoger es mañana, y antes de su día no se entrega (S-70): se pone para hoy.
+      await q(`update rentals r set pick_on = (now() at time zone ci.timezone)::date, due_on = (now() at time zone ci.timezone)::date + r.days from operations o join cities ci on ci.id = o.city_id where o.id = r.operation_id and o.number = $1`, [n2]);
+      r = await RE.rentaNegocio(b, n2, { que: 'recogio' }, DU); ok(r.ok && (await renta(n2)).st === 'out', 'con el negocio, se recoge como siempre', r);
       await estado(b, 'suspended'); await borrar(yo, true); r = await RE.rentaNegocio(b, n2, { que: 'volvio' }, DU); if (!r.ok) r = await RE.rentaNegocio(b, n2, { que: 'devolvio' }, DU);
       ok(r.ok && (await renta(n2)).st === 'back', 'la recogida se devuelve y se cierra aunque los dos se hayan ido', r); await estado(b, 'active'); await borrar(yo, false);
     }

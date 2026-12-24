@@ -198,7 +198,7 @@ const CF = cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './avisos': avisos
 Object.assign(PL, cargar('apps/web/lib/planes.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
   './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './avisos': avisos, './dinero-alertas': alertas }));
 // 29 nov · esCobroRenta: trasVerificacionRenta (la hoja, el webhook) la usa para saber de qué cobro es la verificación (sección 7).
-Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P, esCobroRenta: (b) => b.endsWith('-cobro') }, './pagos/verificacion': { pideVerificar: () => null },
+Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './ya-es-hora': cargar('apps/web/lib/ya-es-hora.ts', { './db': D, './evento-privado-comun': cargar('apps/web/lib/evento-privado-comun.ts') }), './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P, esCobroRenta: (b) => b.endsWith('-cobro') }, './pagos/verificacion': { pideVerificar: () => null },
   './cobro-fuera': CF, './avisos': avisos, './renovar-retencion': RR, './consulta-pasarela': K, './dinero-alertas': alertas }));
 // 9t6 · barrerRentas renueva el depósito por lib/renovar-retencion.ts (y pregunta con lib/consulta-pasarela.ts): los módulos reales.
 Object.assign(RR, cargar('apps/web/lib/renovar-retencion.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './consulta-pasarela': K, './dinero-alertas': alertas, './rentas': RE, './estimados': {} }));
@@ -1419,7 +1419,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       await k.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))`, [T.rid]);
       await k.query(`update rentals set payment_method = $2, card_failed = false, updated_at = now() where id = $1::bigint`, [T.rid, nueva]);
       p = RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
-      const espera = await esperaCandado(`%pg_advisory_xact_lock(hashtext('cobro-fuera:' || $1 || ':' || $2))%`);
+      const espera = await esperaCandado(`%select 1 from rentals where id = $1::bigint for update%`); // S-70 · «La recogió» toma la renta antes de anotar la intención: espera ahí
       await k.query('commit');
       const r = await p; p = null;
       const K = await intR(T.rid), pmI = (await q1(`select pm from offsession_charges where id = $1::bigint`, [K.id])).pm, conNueva = P.pms.filter(([kk, pm]) => kk.startsWith(K.k) && pm === nueva).length;

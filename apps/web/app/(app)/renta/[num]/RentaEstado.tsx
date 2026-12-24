@@ -40,10 +40,10 @@ export function RentaEstado({ r, es, pago, franja = null }: { franja?: ReactNode
   const clave = useRef(uuid());
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   const fL = (f: string) => { const d = new Date(`${f}T12:00:00Z`); return es ? `${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} de ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
-  const hacer = async (que: "cancelar" | "dia" | "tarjeta" | "dano_ok" | "dano_no", ok: string, pm?: string) => {
+  const hacer = async (que: "cancelar" | "dia" | "tarjeta" | "dano_ok" | "dano_no" | "adelanto_si" | "adelanto_no", ok: string, pm?: string) => {
     if (ocupado) return; setOcupado(true); setError(null);
     let red = false;
-    const x = await rentaAccion(r.numero, que, pm, que === "dia" ? clave.current : undefined).catch(() => { red = true; return { ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }; });
+    const x = await rentaAccion(r.numero, que, pm, que === "dia" ? clave.current : que === "adelanto_si" || que === "adelanto_no" ? r.adelanto?.id : undefined).catch(() => { red = true; return { ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }; });
     // 29 nov (LAUNCH 9q) · El banco pide confirmar «Un día más»: la hoja aquí mismo. Al confirmarla, el servidor ya aplicó el día: solo se vuelve a leer la renta.
     const pide = !x.ok && que === "dia" && V.pide(x, () => { setFlash(E2("Listo: tu banco lo confirmó", "Done: your bank confirmed it")); setTimeout(() => setFlash(null), 3200); refrescar(router); });
     if (que === "dia" && !red) clave.current = uuid();
@@ -72,7 +72,9 @@ export function RentaEstado({ r, es, pago, franja = null }: { franja?: ReactNode
         : E2(`Para entregártela, ${r.bname} cobra ${dinero(r.rent)} de renta. Confírmalo con tu banco en los próximos ${r.banco.min} min; si no, no se cobra nada y sigue apartada.`, `To hand it to you, ${r.bname} charges ${dinero(r.rent)} rent. Confirm it with your bank within the next ${r.banco.min} min; otherwise nothing is charged and it stays on hold.`)]
       : r.banco ? ["card", "bg-action/10", "var(--tl-action)", E2("CONFIRMA CON TU BANCO", "CONFIRM WITH YOUR BANK"), E2("Tu banco pide confirmar el depósito", "Your bank asks you to confirm the deposit"),
       E2(`Para entregártela, ${r.bname} retiene un depósito de ${dinero(r.dep)}. Confírmalo con tu banco en los próximos ${r.banco.min} min; si no, no se cobra nada y sigue apartada.`, `To hand it to you, ${r.bname} holds a ${dinero(r.dep)} deposit. Confirm it with your bank within the next ${r.banco.min} min; otherwise nothing is charged and it stays on hold.`)]
-      : ["bag", "bg-action/10", "var(--tl-action)", E2("APARTADA", "ON HOLD"), `${E2("Recógela ", "Pick it up ")}${pickRel}`, r.cardFailed ? E2("Tu banco no dejó cobrar al recoger. Cambia la tarjeta y avísale al negocio.", "Your bank declined at pickup. Change the card and let the business know.") : E2("Te la guardan 48 horas. Hoy no se cobró nada.", "Held 48 hours. Nothing charged today.")],
+      : ["bag", "bg-action/10", "var(--tl-action)", E2("APARTADA", "ON HOLD"), `${E2("Recógela ", "Pick it up ")}${pickRel}`, r.cardFailed ? E2("Tu banco no dejó cobrar al recoger. Cambia la tarjeta y avísale al negocio.", "Your bank declined at pickup. Change the card and let the business know.") : r.adelanto?.st === "accepted" ? E2("Aceptaste que te la entreguen antes: se cobra cuando te la entreguen. Hasta entonces la puedes cancelar gratis.", "You agreed to get it early: you are charged when it is handed to you. Until then you can cancel for free.")
+      : r.des ? E2("Se deshizo la entrega que se marcó antes de su día: lo cobrado vuelve a tu tarjeta y el depósito se suelta. Se cobra cuando la recojas.", "The handover marked before its day was undone: what was charged goes back to your card and the deposit is released. You are charged when you pick it up.")
+      : E2("Te la guardan 48 horas. Hoy no se cobró nada.", "Held 48 hours. Nothing charged today.")],
     // 29 nov (LAUNCH 9q) · «Un día más» esperando que lo confirmes con tu banco (cerraste la hoja): «Confirmar con mi banco» la vuelve a abrir.
     out: r.banco?.que === "dia" ? ["card", "bg-action/10", "var(--tl-action)", E2("CONFIRMA CON TU BANCO", "CONFIRM WITH YOUR BANK"), E2("Tu banco pide confirmar el día de más", "Your bank asks you to confirm the extra day"),
       E2(`Para quedártela un día más se cobran ${dinero(r.p)}. Confírmalo con tu banco en los próximos ${r.banco.min} min; si no, no se cobra nada y la devuelves el ${fL(r.due)}.`, `To keep it one more day, ${dinero(r.p)} is charged. Confirm it with your bank within the next ${r.banco.min} min; otherwise nothing is charged and you return it on ${fL(r.due)}.`)]
@@ -119,6 +121,18 @@ export function RentaEstado({ r, es, pago, franja = null }: { franja?: ReactNode
         </div>
         {(r.st === "held" || (r.st === "out" && r.banco?.que === "dia") || (r.st === "back" && r.banco?.que === "tarde")) && r.banco?.pi && <div className="grid"><Button block icon="card" onClick={() => router.push(`/pago/verificar?pi=${encodeURIComponent(r.banco!.pi)}`)}>{E2("Confirmar con mi banco", "Confirm with my bank")}</Button></div>}
         {r.cardFailed && !r.banco && (r.st === "held" || r.st === "out") && pago &&<div className="grid"><Button block icon="card" onClick={() => setHoja(true)}>{E2("Cambiar la tarjeta", "Change the card")}</Button></div>}
+        {/* S-70 · Te piden entregarla antes de su día: qué cambia, y sí o no (compuesto como el daño: el dato y dos botones). */}
+        {r.st === "held" && r.adelanto?.st === "open" && (
+          <div data-screen-label="Renta · entregarla antes" className="rounded-[18px] border-[1.5px] border-action bg-white p-4">
+            <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-action">{E2("TE PIDEN ENTREGÁRTELA ANTES", "THEY ASK TO HAND IT TO YOU EARLY")}</div>
+            <p className="m-0 mt-2.5 text-pretty text-[13.5px] font-semibold leading-[1.5]">{nm(r.adelanto.detalle)}</p>
+            <div className="mt-1.5 text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Si no contestas o dices que no, todo sigue para su día.", "If you do not answer or say no, everything stays for its day.")}</div>
+            <div className="mt-3.5 grid grid-cols-2 gap-2">
+              <div className="grid"><Button size="md" disabled={ocupado} onClick={() => void hacer("adelanto_si", E2("Listo: ya te la pueden entregar", "Done: they can hand it to you now"))}>{E2("Sí, antes", "Yes, early")}</Button></div>
+              <div className="grid"><Button variant="secondary" size="md" disabled={ocupado} onClick={() => void hacer("adelanto_no", E2("Listo: sigue para su día", "Done: it stays for its day"))}>{E2("No, en su día", "No, on its day")}</Button></div>
+            </div>
+          </div>
+        )}
         {r.dmgSt === "asked" && (
           <div data-screen-label="Renta · daño" className="rounded-[18px] border-[1.5px] border-pro bg-white p-4">
             <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-pro-ink">{E2("EL DAÑO · CON FOTO", "THE DAMAGE · WITH PHOTO")}</div>

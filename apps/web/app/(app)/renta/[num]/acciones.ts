@@ -2,9 +2,10 @@
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { rentaCliente, type QueCliente } from "@/lib/rentas";
 
-/* La persona sobre su renta: ya no la necesita, un día más, cambiar la tarjeta, o decidir sobre un daño. */
+/* La persona sobre su renta: ya no la necesita, un día más, cambiar la tarjeta, decidir sobre un daño, o contestar si se la
+   entregan antes de su día (S-70: clave = la propuesta que vio). */
 type Bi = { es: string; en: string };
-const QUE = new Set<QueCliente>(["cancelar", "dia", "tarjeta", "dano_ok", "dano_no"]);
+const QUE = new Set<QueCliente>(["cancelar", "dia", "tarjeta", "dano_ok", "dano_no", "adelanto_si", "adelanto_no"]);
 /* 9t8 · clave: la del toque de «Un día más» (la misma si se repite el mismo intento; el servidor nunca cobra dos días por una clave).
    29 nov (LAUNCH 9q) · verificar: el banco pide autenticar «un día más»: la pantalla abre la hoja y, al confirmar, solo vuelve a leer
    la renta: nunca vuelve a llamar esta acción (con otra clave cobraría otro día; guardián diaMasConToque). */
