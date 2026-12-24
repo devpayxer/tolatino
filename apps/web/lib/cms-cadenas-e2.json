@@ -21298,7 +21298,7 @@
   {"id":"NEG-PANEL-PEDIDOS.e2-736dafcfcdf6","es":"Sin forma de entrega","en":"No delivery method","max_len":40,"locked":false,"n":1,"donde":["app/panel/Pedidos.tsx"]},
   {"id":"NEG-PANEL-PEDIDOS.e2-7501115eb6d3","es":"DEVOLVER DINERO","en":"REFUND MONEY","max_len":40,"locked":false,"n":1,"donde":["app/panel/Pedidos.tsx"]},
   {"id":"NEG-PANEL-PEDIDOS.e2-75d29c96fc17","es":"Al rechazar, el cliente lee el motivo y no se puede deshacer.","en":"When you decline, the client reads the reason and it cannot be undone.","max_len":110,"locked":false,"n":1,"donde":["app/panel/Pedidos.tsx"]},
-  {"id":"NEG-PANEL-PEDIDOS.e2-7ab9f293bbd4","es":"Encargo","en":"Special order","max_len":40,"locked":false,"n":4,"donde":["app/admin/Transacciones.tsx","app/panel/Pedidos.tsx","app/repartidor/Repartidor.tsx"]},
+  {"id":"NEG-PANEL-PEDIDOS.e2-7ab9f293bbd4","es":"Encargo","en":"Special order","max_len":40,"locked":false,"n":5,"donde":["app/admin/Transacciones.tsx","app/panel/Pedidos.tsx","app/repartidor/Repartidor.tsx","app/repartidor/turno-bloques.ts"]},
   {"id":"NEG-PANEL-PEDIDOS.e2-7d1688b198f0","es":"Ej. Disculpa. Te devolvemos esa parte o lo acordamos contigo.","en":"e.g. Sorry. We'll refund that part or work it out with you.","max_len":100,"locked":false,"n":1,"donde":["app/panel/Pedidos.tsx"]},
   {"id":"NEG-PANEL-PEDIDOS.e2-7eb279d920c5","es":"Comparte tu página para recibir los primeros.","en":"Share your page to get the first ones.","max_len":70,"locked":false,"n":1,"donde":["app/panel/Pedidos.tsx"]},
   {"id":"NEG-PANEL-PEDIDOS.e2-80223c108382","es":"CÓMO TE PAGAN","en":"HOW THEY PAY","max_len":40,"locked":false,"n":1,"donde":["app/panel/Pedidos.tsx"]},
