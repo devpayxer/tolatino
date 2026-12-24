@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cabezaAyudaCompra } from "@/lib/ayuda-compra";
@@ -7,9 +6,10 @@ import { idioma } from "@/lib/idioma";
 import { AyudaCita } from "../../../cita/[num]/ayuda/AyudaCita";
 import { hojaAyuda } from "@/app/(app)/soporte/compa/hoja-ayuda";
 import Operacion from "../page";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Ayuda con el pedido · To'Latino" };
+export const generateMetadata = titulo("Ayuda con el pedido · To'Latino", "Order help · To'Latino");
 
 /* APP-NEG-MERC-AYUDA → -ESTADO (neg-merc-rev.js · mhelp): el mismo motor y la misma pantalla que la ayuda con la cita
    (help_requests, 24 h para el mercado, To'Latino revisa en 48 h), con los motivos del mercado. Solo quien pidió. */

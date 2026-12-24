@@ -71,6 +71,8 @@ export type Bloque =
   | { type: "lock"; t: string; s: string; cta?: string; onCta?: Fn }
   | { type: "kv"; cols?: number; items: { k: string; v: string; fg?: string }[] }
   // 23 nov · oculto: el campo no muestra lo escrito (una llave que se pega); mismo aspecto, sin autocompletar, sin corrector y sin mayúscula automática.
+  | ({ type: "dinero" } & CampoDineroProps)
+  | ({ type: "cantidad" } & CampoCantidadProps)
   | { type: "field"; k: string; val: string; onChange: (v: string) => void; ph?: string; area?: boolean; rows?: number; count?: string; help?: string; lock?: boolean; pre?: string; suf?: string; im?: string; max?: number; oculto?: boolean }
   /* 21 nov · srv: un paso que GUARDA EN EL SERVIDOR en cada toque (ver pasoSrv). Sin srv, onM/onP mandan (estado local de la pantalla). */
   | { type: "step"; t: string; s?: string; v: string; onM: Fn; onP: Fn; srv?: PasoSrv }
@@ -122,6 +124,15 @@ export type Bloque =
 const toque = (on: boolean): CSSProperties => ({ width: 42, height: 24, borderRadius: 99, background: on ? "var(--tl-ink)" : "rgba(11,14,18,.18)", position: "relative", flex: "none", cursor: "pointer", transition: "background .2s" });
 const bolita = (on: boolean): CSSProperties => ({ position: "absolute", top: 3, left: 3, width: 18, height: 18, borderRadius: 99, background: "var(--tl-white)", transform: `translateX(${on ? 18 : 0}px)`, transition: "transform .2s" });
 const NOTA = { info: ["rgba(75,55,245,.07)", "var(--tl-action-ink)", "info"], ok: ["rgba(0,229,196,.12)", "var(--tl-open-text)", "check"], warn: ["rgba(255,176,32,.14)", "var(--tl-pro-ink)", "warning"], danger: ["rgba(192,57,43,.08)", "var(--tl-danger)", "warning"], ink: ["var(--tl-ink)", "var(--tl-white)", "bolt"] } as const;
+/* 24 dic · Doble toque en un botón de una fila: al contestar la primera, la lista sube y el segundo toque caía en la MISMA posición sobre la fila de otra persona (aceptaba su pedido).
+   Un toque en el mismo lugar, sobre otra fila y a menos de 600 ms del anterior, no cuenta. El teclado (detail 0) no pasa por aquí. */
+let ultimoToque = { t: 0, x: 0, y: 0, fila: "" };
+const toqueDeRebote = (e: React.MouseEvent | undefined, fila: string): boolean => {
+  if (!e || !e.detail) return false;
+  const a = ultimoToque, t = Date.now(), rebote = t - a.t < 600 && a.fila !== fila && Math.abs(e.clientX - a.x) < 48 && Math.abs(e.clientY - a.y) < 48;
+  if (!rebote) ultimoToque = { t, x: e.clientX, y: e.clientY, fila };
+  return rebote;
+};
 const para = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
 /* 10 dic (W4, LAUNCH «Interruptores con el mismo patrón en el panel y el admin») · El interruptor del sistema ESPERA SU ACCIÓN. Decenas de `onTg: () => run(… !x.on …)`
@@ -359,7 +370,7 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
                 {chev ? <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" /> : null}
                 {x.lock ? <Chip variant="pro">PRO</Chip> : null}
               </div>
-              {x.acts?.length ? <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{x.acts.map((a, j) => <Button key={j} variant={a.v ?? "secondary"} size="sm" icon={a.icon ?? undefined} disabled={a.off} onClick={(e?: { stopPropagation?: () => void }) => { e?.stopPropagation?.(); a.onClick?.(); }}>{a.l}</Button>)}</div> : null}
+              {x.acts?.length ? <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{x.acts.map((a, j) => <Button key={j} variant={a.v ?? "secondary"} size="sm" icon={a.icon ?? undefined} disabled={a.off} onClick={(e?: React.MouseEvent) => { e?.stopPropagation?.(); if (!toqueDeRebote(e, `${x.key ?? ""}|${x.t}|${x.s ?? ""}`)) a.onClick?.(); }}>{a.l}</Button>)}</div> : null}
             </div>); })}
         </div>
       </div>);
@@ -392,6 +403,8 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
             </span>}
         {b.help ? <span style={{ font: "500 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{b.help}</span> : null}
       </label>); }
+    case "dinero": return <CampoDinero {...b} />;
+    case "cantidad": return <CampoCantidad {...b} />;
     case "step": return <Paso b={b} />;
     case "photos": return (
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -671,3 +684,19 @@ export function PanelBloques({ bloques, h1 }: { bloques: (Bloque | null | false 
   const bs = bloques.filter((b): b is Bloque => !!b), ks = llavesDeBloques(bs);
   return <>{bs.map((b, i) => <PanelBloque key={ks[i]} b={b} h1={h1} />)}</>;
 }
+
+/* 23 dic (ADM-10) · Un monto y una cantidad que se escriben: el campo de siempre («field») con teclado decimal; se ve lo que se escribió y, debajo, lo ya leído («Se lee $6.75») o qué
+   corregir. Lo lee la app con SU lector (cajaDinero y cajaCantidad de apps/web/lib/dinero-comun.ts), el mismo del servidor: aquí no se interpreta nada. */
+export type CampoLeido = { ok: boolean; t: string } | null;
+type CampoNumeroBase = { k: string; val: string; onChange: (v: string) => void; leido: CampoLeido; ph?: string; help?: string; lock?: boolean };
+export type CampoDineroProps = CampoNumeroBase;
+export type CampoCantidadProps = CampoNumeroBase & { suf?: string; entero?: boolean };
+function CampoNumero({ leido, ...b }: CampoNumeroBase & { pre?: string; suf?: string; im: string }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <PanelBloque b={{ type: "field", max: 20, ...b }} />
+      <span role="status" data-leido={leido ? (leido.ok ? "si" : "no") : undefined} style={{ font: "600 12px/1.4 Manrope,sans-serif", color: leido && !leido.ok ? "var(--tl-danger)" : "var(--tl-ink)" }}>{leido?.t ?? ""}</span>
+    </div>);
+}
+export function CampoDinero({ k, val, onChange, leido, ph, help, lock }: CampoDineroProps) { return <CampoNumero {...{ k, val, onChange, leido, ph, help, lock }} pre="$" im="decimal" />; }
+export function CampoCantidad({ k, val, onChange, leido, ph, help, lock, suf, entero }: CampoCantidadProps) { return <CampoNumero {...{ k, val, onChange, leido, ph, help, lock, suf }} im={entero ? "numeric" : "decimal"} />; }

@@ -16,7 +16,7 @@ export async function recibenPedidos(ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
   const r = await db().query<Fila>(
     `select b.id, b.category_id as cat, coalesce(s.plan, 'free') = 'pro' as pro, b.modules_on as mods, coalesce(b.modules_off, '{}'::jsonb) as off, coalesce(b.filter_values, '{}') as fv,
-            ds.pickup, ds.delivery, coalesce(ds.pay_cash_pickup, true) as pay_cash_pickup, coalesce(ds.pay_cash_delivery, false) as pay_cash_delivery,
+            ds.pickup, ds.delivery and b.geo_publico is not null as delivery, coalesce(ds.pay_cash_pickup, true) as pay_cash_pickup, coalesce(ds.pay_cash_delivery, false) as pay_cash_delivery,
             coalesce(ds.pay_card, false) as pay_card, coalesce(ds.who, 'team') as who,
             case when coalesce(ds.pay_card, false) then (select a.cuenta from negocio_cuenta_cobro(b.id) a where a.cobra limit 1) end as cuenta,
             coalesce(s.plan, 'free') = 'pro' or cfg_int('free_ops_cap') > (select count(*) from operations o where o.business_id = b.id and o.kind <> 'table'

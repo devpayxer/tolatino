@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { misAvisos, marcarVistos } from "@/lib/avisos";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { yoMarco } from "../cuenta/yo";
 import { Bandeja } from "./Bandeja";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Notificaciones · To'Latino" };
+export const generateMetadata = titulo("Notificaciones · To'Latino", "Notifications · To'Latino");
 export const dynamic = "force-dynamic";
 
 /* APP-NOTIF · Centro de notificaciones (el prototipo lo nombra; sin pantalla en el diseño: se compone con el marco de Mi

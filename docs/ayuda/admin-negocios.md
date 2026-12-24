@@ -139,6 +139,11 @@ cuenta por Soporte sin pedirle capturas.
 - **Auditoría:** cada sección que abres queda en la auditoría con la sección y la hora (la misma sección, una vez cada 10 minutos), y el historial del
   360° dice «abrió en solo lectura el panel de…».
 
+## Dónde cocina (negocios de Comida)
+En el **Negocio 360°**, **Dónde cocina** dice «En su casa» o «En un local». En su casa: se le pide el permiso de comida casera para todo lo que vende
+y su dirección no se ve en su página. **Corregir** lo cambia, con motivo, y queda en la auditoría. Compruébalo antes: al pasarlo a «En un local» su
+dirección se hace pública. El negocio no puede pasarse de casa a local por su cuenta: lo pide a Soporte. Nadie lo cambia en su propio negocio.
+
 ## Operación (360°)
 La pestaña **Operación** del Negocio 360° dice cómo trabaja el negocio con lo que le piden: en 90 días, cuántas operaciones tuvo, cuánto
 acepta de lo que le piden, en cuántos minutos responde (promedio) y cuántas se cancelaron o no se dieron; en 30 días, sus vistas, los
@@ -340,6 +345,12 @@ what the owner reports through Support without asking for screenshots.
   names and phones show as they do in Transactions.
 - **Audit trail:** every section you open is logged with the section and time (the same section, once every 10 minutes), and the 360° history says
   "opened read-only the dashboard of…".
+
+### Where they cook (Food businesses)
+In the **Business 360°**, **Where they cook** says "At home" or "In a commercial space". At home: the homemade food permit is required for
+everything it sells and its address is not shown on its page. **Correct** changes it, with a reason, and it is recorded in the audit log. Check it
+first: switching to "In a commercial space" makes the address public. The business cannot switch from home to commercial on its own: it asks Support.
+Nobody changes it on their own business.
 
 ### Operations (360°)
 The **Operations** tab of the Business 360° shows how the business handles what people ask for: in 90 days, how many operations it had, how much

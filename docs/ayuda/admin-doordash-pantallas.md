@@ -10,6 +10,10 @@ _Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la 
 - **Operación en vivo (Transacciones › DoorDash).** Los pedidos con DoorDash por estado: pidiendo, buscando Dasher, Dasher asignado, en el negocio, en camino al cliente, entregado, cancelado, devuelto. Cada fila abre su detalle (Dasher, vehículo, horas estimadas, costo y propina, enlace de seguimiento).
   - **Cancelar en DoorDash:** pide el motivo y pregunta qué se cancela: solo la entrega (el pedido sigue en el panel) o la entrega y el pedido (se le devuelve todo al cliente).
   - **Volver a pedir Dasher:** manda el pedido otra vez a DoorDash con un intento nuevo, con motivo. El precio que vio el cliente no cambia.
+  - **Resolver el pedido:** el Dasher lo recogió y no lo entregó. El equipo dice qué pasó, **DoorDash la perdió** o **Fue por el cliente**, y antes de confirmar ve cuánto se le devuelve al cliente, cuánto paga el negocio de la entrega y cuánto pone To'Latino.
+  - **Anotar crédito de DoorDash:** lo que su soporte acreditó por una entrega cerrada, con la referencia que dio.
+  - **Devolver por culpa de DoorDash:** para un pedido entregado que llegó mal. Lo pone To'Latino; al negocio no le baja nada.
+  - La ficha de una entrega cerrada dice cómo se cerró, lo devuelto al cliente, lo que acreditó DoorDash y lo que queda **por reclamarle**.
 - **Dinero › DoorDash.** **Libro** (cada costo, propina y ajuste; solo se agrega, nunca se corrige), **Recobros** (lo que se recupera de cada negocio y su estado con Stripe, con «Reintentar»), **Créditos** (lo que DoorDash acredita) y **En soporte** (entregas que no se resolvieron solas, cada una con su motivo).
 - **Negocio 360° › Dinero.** Los últimos 90 días de DoorDash de ese negocio: entregas, costo, lo que pagó el cliente, lo que cubrió el negocio, lo recobrado y lo pendiente, más las últimas entregas. Ahí está **Pausar DoorDash** (motivo obligatorio) o **Reanudar**.
 
@@ -21,6 +25,8 @@ _Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la 
 4. Para pausar a un negocio: Negocios › su 360° › **Dinero** › **Pausar DoorDash** › motivo. Para quitar la pausa, **Reanudar DoorDash** (o desde la lista de pausados).
 5. Para una entrega: **Transacciones › DoorDash**, toca la fila y usa **Cancelar en DoorDash** o **Volver a pedir Dasher**.
 6. Lo que DoorDash tiene y no se resolvió solo está en **En soporte**: abre la fila para ver el motivo.
+7. Un pedido recogido y no entregado: en **En soporte** abre la fila, averigua con el soporte de DoorDash qué pasó, toca **Resolver el pedido**, elige qué pasó, lee quién paga, escribe el motivo y **Cerrar el pedido**. No se puede cambiar después.
+8. Cuando DoorDash acredite algo: abre la entrega en **Terminadas**, **Anotar crédito de DoorDash**, monto, referencia y motivo.
 
 ## Qué pasa en cada caso
 - **Sin motivo (o de menos de 3 letras):** no se guarda nada; el botón sigue apagado o la pantalla dice por qué.
@@ -30,6 +36,13 @@ _Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la 
 - **Pausar:** los pedidos nuevos de ese negocio ya no van a DoorDash (siguen con su repartidor o van al panel); lo que se estaba pidiendo a DoorDash y DoorDash todavía no aceptó se corta (vuelve al panel del negocio); lo que DoorDash ya aceptó se termina. Queda en la auditoría con el motivo. La pausa es un **candado** del equipo: el negocio la ve en su panel › Entrega («DoorDash pausado por To’Latino», sin el motivo, que es interno) y no puede volver a encender DoorDash hasta que alguien del equipo la reanude. Su configuración de DoorDash no se toca: al reanudar vuelve a regir la que tenía. Se puede pausar aunque hoy tenga DoorDash apagado. Si dos personas pausan a la vez, queda una sola pausa.
 - **Cancelar con Dasher ya asignado:** DoorDash no deja; la entrega queda «En soporte» y viva allá.
 - **«Volver a pedir Dasher»:** solo si la última entrega terminó sin Dasher (cancelada o rechazada) y el pedido sigue abierto en el panel.
+- **El Dasher ya lo recogió:** no se vuelve a pedir ni se cierra solo; queda en soporte hasta que el equipo lo resuelva.
+- **DoorDash la perdió:** al cliente se le devuelve todo lo que pagó; el negocio cobra su venta y paga su parte de la entrega; To'Latino pone la devolución y se la reclama a DoorDash. Cuando se anota el crédito, al negocio se le devuelve su parte de la entrega.
+- **Fue por el cliente** (no abrió, la dirección estaba mal): no se devuelve nada y el negocio cobra su venta.
+- **Dos personas lo resuelven a la vez:** vale la primera respuesta; a la otra se le dice cómo quedó.
+- **El monto cambió mientras lo mirabas:** no se hace nada; la hoja enseña los montos nuevos y confirmas otra vez.
+- **El cliente abrió una disputa con su banco:** ninguna de las tres acciones se hace; el dinero lo resuelve la disputa.
+- **La misma referencia de crédito dos veces:** no se suma otra vez. Con otro monto o en otra entrega se rechaza y se dice qué pedido la tiene.
 - **Una entrega en soporte por «sin respuesta», «de otra cuenta» o huérfana:** cada una dice su motivo con palabras («DoorDash no contesta sobre esta entrega…», «Se aceptó con otra cuenta o llave de DoorDash…», «Se intentó cancelar antes de que la aceptara…»). Se resuelve con el soporte de DoorDash. Si DoorDash confirma que no la tiene y nunca la suelta, en la fila de **En soporte** está **DoorDash confirmó que no la tiene**: se libera con **dos firmas** de dos personas distintas (cada una con su motivo). Tras la primera, el caso sale en **Colas › Por firmar** y la segunda persona (la que se nombró) lo cierra con **Firmar y liberar**; ver «Super Admin › DoorDash de respaldo» y «Super Admin: Colas».
 - **«reparto.drive» apagado en la ciudad:** la pantalla de límites lo dice y manda a Flags; Negocio 360° › Dinero queda como siempre, sin sección de DoorDash (salvo que el negocio ya haya tenido pedidos con DoorDash: su historial se conserva).
 - **La conciliación diaria con DoorDash** (13 dic) está en la pestaña **Conciliación**: ver «Super Admin › DoorDash › Conciliación». La factura de DoorDash se carga como CSV en esa misma pestaña.
@@ -55,6 +68,10 @@ _Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la 
 - **Live operation (Transactions › DoorDash).** Orders with DoorDash by state: requesting, looking for a Dasher, Dasher assigned, at the business, on the way to the customer, delivered, canceled, returned. Each row opens its detail (Dasher, vehicle, estimated times, cost and tip, tracking link).
   - **Cancel at DoorDash:** asks for the reason and what is canceled: only the delivery (the order stays in the dashboard) or the delivery and the order (the customer is refunded in full).
   - **Request a Dasher again:** sends the order to DoorDash again with a new attempt, with a reason. The price the customer saw does not change.
+  - **Resolve the order:** the Dasher picked it up and did not deliver it. The team says what happened, **DoorDash lost it** or **It was on the customer**, and before confirming sees how much the customer gets back, how much of the delivery the business pays and how much To'Latino covers.
+  - **Record DoorDash credit:** what its support credited for a closed delivery, with the reference it gave.
+  - **Refund for DoorDash's fault:** for a delivered order that arrived wrong. To'Latino covers it; the business loses nothing.
+  - The page of a closed delivery says how it was closed, what the customer got back, what DoorDash credited and what is **still to claim**.
 - **Money › DoorDash.** **Ledger** (every cost, tip and adjustment; entries are only added, never corrected), **Recoveries** (what is recovered from each business and its Stripe state, with «Retry»), **Credits** (what DoorDash credits) and **In support** (deliveries that did not resolve on their own, each with its reason).
 - **Business 360° › Money.** That business's last 90 days of DoorDash: deliveries, cost, what the customer paid, what the business covered, what was recovered and what is pending, plus the latest deliveries. **Pause DoorDash** (reason required) or **Resume** is there.
 
@@ -66,6 +83,8 @@ _Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la 
 4. To pause a business: Businesses › its 360° › **Money** › **Pause DoorDash** › reason. To lift the pause, **Resume DoorDash** (or from the paused list).
 5. For a delivery: **Transactions › DoorDash**, tap the row and use **Cancel at DoorDash** or **Request a Dasher again**.
 6. What DoorDash has and did not resolve on its own is in **In support**: open the row to see the reason.
+7. An order picked up and not delivered: in **In support** open the row, find out from DoorDash support what happened, tap **Resolve the order**, choose what happened, read who pays, write the reason and **Close the order**. It can't be changed later.
+8. When DoorDash credits something: open the delivery in **Finished**, **Record DoorDash credit**, amount, reference and reason.
 
 ### What happens in each case
 - **No reason (or fewer than 3 letters):** nothing is saved; the button stays off or the screen says why.
@@ -75,6 +94,13 @@ _Pantallas: Repartidores › DoorDash (conexión con «Probar», límites de la 
 - **Pausing:** that business's new orders no longer go to DoorDash (they stay with its driver or go to the dashboard); what was being requested from DoorDash and DoorDash has not accepted yet is cut off (it goes back to the business's dashboard); what DoorDash already accepted finishes. It is in the audit log with the reason. The pause is a team **lock**: the business sees it in its dashboard › Delivery («DoorDash paused by To’Latino», without the reason, which is internal) and cannot turn DoorDash back on until someone on the team resumes it. Its DoorDash settings are not touched: when resumed, the ones it had apply again. You can pause it even if DoorDash is off today. If two people pause at the same time, only one pause is kept.
 - **Cancel with a Dasher already assigned:** DoorDash does not allow it; the delivery stays «In support» and alive there.
 - **«Request a Dasher again»:** only if the last delivery ended without a Dasher (canceled or rejected) and the order is still open in the dashboard.
+- **The Dasher already picked it up:** it is not requested again and does not close on its own; it stays in support until the team resolves it.
+- **DoorDash lost it:** the customer gets back everything they paid; the business keeps its sale and pays its part of the delivery; To'Latino covers the refund and claims it from DoorDash. When the credit is recorded, the business gets its part of the delivery back.
+- **It was on the customer** (did not open, wrong address): nothing is refunded and the business keeps its sale.
+- **Two people resolve it at once:** the first answer counts; the other person is told how it ended.
+- **The amount changed while you were looking:** nothing is done; the sheet shows the new amounts and you confirm again.
+- **The customer opened a dispute with their bank:** none of the three actions is done; the dispute settles the money.
+- **The same credit reference twice:** it is not added again. With another amount or on another delivery it is refused and the order that has it is named.
 - **A delivery in support for «no answer», «other account» or orphan:** each one states its reason in words. It is resolved with DoorDash's support. If DoorDash confirms it does not have it and never releases it, the **In support** row has **DoorDash confirmed it does not have it**: it is released with **two signatures** from two different people (each with their reason). After the first, the case appears in **Queues › To sign** and the second person (the one named) closes it with **Sign and release**; see «Super Admin › DoorDash as backup» and «Super Admin: Queues».
 - **«reparto.drive» off in the city:** the limits screen says so and points to Flags; Business 360° › Money stays as always, with no DoorDash section (unless the business already had DoorDash orders: its history is kept).
 - **The daily reconciliation with DoorDash** (Dec 13) is in the **Reconciliation** tab: see «Super Admin › DoorDash › Reconciliation». DoorDash's invoice is loaded as a CSV in that same tab.

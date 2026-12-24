@@ -28,7 +28,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`), el pedido del mercado (`/n/
 - **El negocio declina o el pedido se cancela y se devuelve todo:** se devuelve también el cargo de servicio y el de pedido pequeño.
 - **Devolución de una parte:** el cargo de servicio se devuelve en la misma proporción que el pedido (si se te devuelve la mitad, vuelve la mitad del cargo).
 - **Mercado con productos por peso:** el cargo se fija al pedir, con el subtotal estimado; el peso real no lo cambia. Si al final el negocio no tiene nada de lo que pediste, no se cobra.
-- **Propina:** es aparte y entera del repartidor. El cargo de servicio no es propina.
+- **Propina:** es aparte y es para quien te lo entrega; con el equipo del negocio, en efectivo se la queda en el momento y con tarjeta la recibe el negocio y se la paga. El cargo de servicio no es propina.
 
 ## Preguntas frecuentes
 - **¿El negocio recibe el cargo de servicio?** No. Es de To'Latino.
@@ -63,7 +63,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`), el pedido del mercado (`/n/
 - **The business declines or the order is cancelled and fully refunded:** the service fee and the small order fee are refunded too.
 - **Partial refund:** the service fee is refunded in the same proportion as the order (if half is refunded, half the fee comes back).
 - **Market with items by weight:** the fee is set when you order, on the estimated subtotal; the real weight does not change it. If in the end the business has nothing you asked for, it is not charged.
-- **Tip:** it is separate and goes entirely to the driver. The service fee is not a tip.
+- **Tip:** it is separate and it is for your driver; with the business's own team, in cash they keep it on the spot and by card the business receives it and pays it to them. The service fee is not a tip.
 
 ### Frequently asked questions
 - **Does the business get the service fee?** No. It is To'Latino's.

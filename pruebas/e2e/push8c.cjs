@@ -89,13 +89,13 @@ const PUENTE = (token) => `if (window === window.top) {
   };
   const pedir = async (m) => {
     const B = /^https?:\/\//.test(m.url()) ? new URL(m.url()).origin : ENT.B;
-    await m.goto(B + '/n/' + BIZ); await m.evaluate(() => localStorage.setItem('tl-carrito-v1', JSON.stringify({ 'sabor-dominicano': { at: Date.now(), lines: [{ id: '16', ch: {}, q: 1, nt: '', k: {} }] } }))); await m.evaluate(() => localStorage.setItem('tl-modo-v1', JSON.stringify({ 'sabor-dominicano': 'pickup' }))); /* 9b-1 · Pickup a propósito: sin elegir, sale el primer modo del negocio (Delivery si otra prueba lo encendió) */
+    await m.goto(B + '/n/' + BIZ); await m.evaluate(() => localStorage.setItem('tl-carrito-v1', JSON.stringify({ 'sabor-dominicano': { at: Date.now(), lines: [{ id: '16', ch: {}, q: 1, nt: '', k: {} }] } }))); await m.evaluate(() => localStorage.setItem('tl-modo-v1', JSON.stringify({ 'sabor-dominicano': 'pickup' }))); /* 9b-1 · Recoger a propósito: sin elegir, sale el primer modo del negocio (Delivery si otra prueba lo encendió) */
     await m.goto(B + '/n/' + BIZ + '/pagar'); await m.locator('[data-screen-label="Checkout · barra"]').getByText(/Enviar pedido/).click();
     await m.waitForURL(/\/pedido\/\d+$/); return m.url().split('/').pop();
   };
   const aceptar = async (d, num) => {
-    await d.goto(B + `/panel/${BIZ}/hoy`); await d.getByText(`Pedido #${num} · Pickup`).first().waitFor();
-    const fila = d.locator('div', { has: d.getByText(`Pedido #${num} · Pickup`, { exact: true }) }).filter({ has: d.getByText('Aceptar', { exact: true }) }).last();
+    await d.goto(B + `/panel/${BIZ}/hoy`); await d.getByText(`Pedido #${num} · Recoger`).first().waitFor();
+    const fila = d.locator('div', { has: d.getByText(`Pedido #${num} · Recoger`, { exact: true }) }).filter({ has: d.getByText('Aceptar', { exact: true }) }).last();
     await fila.getByText('Aceptar', { exact: true }).click(); await d.getByText('Marisol ya lo ve en su pedido.').waitFor();
   };
   const aviso = (tel, tpl, ref) => sql(`select id || '|' || push_status || '|' || sms_status from notifications where user_id = ${U(tel)} and tpl = '${tpl}'${ref ? ` and ref_id = '${ref}'` : ''} order by id desc limit 1`);

@@ -72,7 +72,7 @@ export function entrega(m: MenuPublico, lines: Linea[], modo: Modo, es: boolean)
   const cortoT = corto?.encargo ? E2(`«${corto.name}» se encarga desde ${corto.encargo.min}${corto.encargo.pack > 1 ? ` ${unidad(E2, corto.encargo.pack, corto.encargo.min)}` : ""}.`, `“${corto.name}” starts at ${corto.encargo.min}${corto.encargo.pack > 1 ? ` ${unidad(E2, corto.encargo.pack, corto.encargo.min)}` : ""}.`) : "";
   const sinT = C.sin ? sinTasa({ es: C.sin.name, en: C.sin.name })[es ? "es" : "en"] : "";
   const blk = !lines.length ? "" : sinT ? sinT : cortoT ? cortoT : fuera ? E2(`Tu dirección queda a ${m.dir!.mi} mi y ${m.negocio.nombre} lleva hasta ${D!.zone} mi. Pide pickup.`, `Your address is ${m.dir!.mi} mi away and ${m.negocio.nombre} delivers up to ${D!.zone} mi. Order pickup.`)
-    : bad ? E2(`«${bad.name}» es solo ${dl ? "pickup" : "delivery"}: cambia a ${dl ? "Pickup" : "Delivery"} o quítalo.`, `“${bad.name}” is ${dl ? "pickup" : "delivery"} only: switch to ${dl ? "Pickup" : "Delivery"} or remove it.`)
+    : bad ? E2(`«${bad.name}» es solo ${dl ? "para recoger" : "delivery"}: cambia a ${dl ? "Recoger" : "Delivery"} o quítalo.`, `“${bad.name}” is ${dl ? "pickup" : "delivery"} only: switch to ${dl ? "Pickup" : "Delivery"} or remove it.`)
     : minMiss ? E2(`Delivery desde ${money(D!.min)}: agrega ${money(minMiss)} más.`, `Delivery from ${money(D!.min)}: add ${money(minMiss)} more.`) : "";
   const blkS = !blk ? "" : sinT || cortoT ? E2("Revisa tu pedido", "Check your order") : fuera ? E2("No llega a tu dirección", "Does not reach your address") : bad ? E2("Revisa tu pedido", "Check your order") : `${E2("Mínimo ", "Minimum ")}${money(D!.min)}${E2(" · faltan ", " · add ")}${money(minMiss)}`;
   const hasFree = !!blk || (dl && C.sub > 0 && !!D!.free);
@@ -257,7 +257,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
     const c = cart.map((l) => ({ ...l })); c[LL[0]![1]]!.q -= 1; setCart(c); expand(id, desk);
   };
   const tagsOf = (it: PItem) => [
-    est.modes.length > 1 && it.pick !== it.dlv && !it.ago && !it.encargo ? { label: it.pick ? E2("SOLO PICKUP", "PICKUP ONLY") : E2("SOLO DELIVERY", "DELIVERY ONLY"), tone: "neutral" } : null,
+    est.modes.length > 1 && it.pick !== it.dlv && !it.ago && !it.encargo ? { label: it.pick ? E2("SOLO RECOGER", "PICKUP ONLY") : E2("SOLO DELIVERY", "DELIVERY ONLY"), tone: "neutral" } : null,
     ...(it.encargo ? etiquetasEncargo(E2, it.encargo) : []),
     it.ago ? { label: E2("AGOTADO HOY", "SOLD OUT TODAY"), tone: "danger" } : null,
     it.nosell && !it.ago ? { label: E2("SOLO EN EL LOCAL", "IN STORE ONLY"), tone: "neutral" } : null,
@@ -382,7 +382,8 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   const llega = dl && D ? [est.now + D.d1 + C.extra, est.now + D.d2 + C.extra] : null;
   const etaL = hayEnc ? E2("Por encargo · eliges el día al pagar", "Made to order · pick the day at checkout") : est.later && est.openAt != null ? E2(`Abre a las ${hora(est.openAt)}`, `Opens at ${hora(est.openAt)}`)
     : llega ? E2(`Llega entre ${hora(llega[0]!)} y ${hora(llega[1]!)}`, `Arrives ${hora(llega[0]!)}–${hora(llega[1]!)}`) : E2(`Listo a las ${hora(listoA)}`, `Ready at ${hora(listoA)}`);
-  const etaCaps = !hayEnc && est.later && est.openAt != null ? E2(`ABRE A LAS ${hora(est.openAt)} · PROGRAMA TU PEDIDO`, `OPENS AT ${hora(est.openAt)} · SCHEDULE YOUR ORDER`) : etaL.toUpperCase();
+  // Cerrado hoy, en pausa o ya sin pedidos: la barra dice eso, no una hora de llegada que nadie va a cumplir.
+  const etaCaps = !hayEnc && !est.canOrd && est.closedT ? est.closedT.toUpperCase() : !hayEnc && est.later && est.openAt != null ? E2(`ABRE A LAS ${hora(est.openAt)} · PROGRAMA TU PEDIDO`, `OPENS AT ${hora(est.openAt)} · SCHEDULE YOUR ORDER`) : etaL.toUpperCase();
   const ENT = entrega(m, cart, modo, es);
 
   /* Preguntas «otra igual o con cambios» y «cuál quitas» */
@@ -438,7 +439,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
     countL: items(C.count), countCaps: items(C.count).toUpperCase(), sub: money(C.sub), tax: money(C.tax), total: money(ENT.total), totalC: ENT.total,
     modo, dl, fee: ENT.fee ? money(ENT.fee) : E2("Gratis", "Free"), ENT,
     hayEnc, encargos: est.encargos,
-    modes: (hayEnc ? ([] as Modo[]) : est.modes).map((k) => ({ k, l: k === "delivery" ? "Delivery" : "Pickup", icon: k === "delivery" ? "truck" : "bag", on: k === modo, onClick: () => { setModoG(k); guardarModo(biz, k); } })),
+    modes: (hayEnc ? ([] as Modo[]) : est.modes).map((k) => ({ k, l: k === "delivery" ? "Delivery" : E2("Recoger", "Pickup"), icon: k === "delivery" ? "truck" : "bag", on: k === modo, onClick: () => { setModoG(k); guardarModo(biz, k); } })),
     taxL: C.taxPct != null ? E2(`Impuestos (${C.taxPct}%)`, `Taxes (${C.taxPct}%)`) : E2("Impuestos", "Taxes"), etaCaps, etaL, listoA,
     cta: lines.length ? (ENT.blk ? ENT.blkS : `${E2("Ir a pagar · ", "Go to checkout · ")}${money(ENT.total)}`) : E2("Agrega platos para pedir", "Add dishes to order"),
     onPay: () => { if (!lines.length) return; if (ENT.blk) { flash(ENT.blk); return; } setCartOpen(false); setVista(""); opts.onPay(); },

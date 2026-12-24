@@ -131,7 +131,7 @@ export function menuBloques(c: Ctx): Sec {
   return { blocks: [...out, ...body], ed: null };
 }
 
-function horaLocal(c: Ctx, iso: string) {
+export function horaLocal(c: Ctx, iso: string) {
   const d = new Date(iso), h = Number(new Intl.DateTimeFormat("en-US", { timeZone: c.d.hoy.tz, hour: "numeric", hour12: false }).format(d)) % 24, m = Number(new Intl.DateTimeFormat("en-US", { timeZone: c.d.hoy.tz, minute: "numeric" }).format(d));
   const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: c.d.hoy.tz }).format(new Date()), dia = new Intl.DateTimeFormat("en-CA", { timeZone: c.d.hoy.tz }).format(d);
   return dia !== hoy && h === 6 && m === 0 ? c.E2("mañana", "tomorrow") : tl(h * 60 + m);
@@ -143,7 +143,7 @@ function mRow(c: Ctx, M: MenuPanel, i: MItem): Fila {
   const isLow = i.stk !== "none" && !i.ago && low > 0 && i.left <= low;
   const meta = [i.ago ? agoL(c, i.agoU).toUpperCase() : null, offO ? (offO > 1 ? E2(`${offO} OPCIONES AGOTADAS`, `${offO} OPTIONS OUT`) : E2("1 OPCIÓN AGOTADA", "1 OPTION OUT")) : null,
     i.stk === "day" && !i.ago && !isLow ? E2(`QUEDAN ${i.left} DE ${i.par}`, `${i.left} OF ${i.par} LEFT`) : null, i.stk === "qty" && !i.ago && !isLow ? E2(`${i.left} EN STOCK`, `${i.left} IN STOCK`) : null,
-    i.avail === "own" ? avL(c, "own", true, i.av) || null : null, i.sell && i.ch.length === 1 ? (i.ch[0] === "pick" ? E2("SOLO PICKUP", "PICKUP ONLY") : E2("SOLO DELIVERY", "DELIVERY ONLY")) : null,
+    i.avail === "own" ? avL(c, "own", true, i.av) || null : null, i.sell && i.ch.length === 1 ? (i.ch[0] === "pick" ? E2("SOLO RECOGER", "PICKUP ONLY") : E2("SOLO DELIVERY", "DELIVERY ONLY")) : null,
     i.maxQ ? E2(`MÁX. ${i.maxQ} POR PEDIDO`, `MAX ${i.maxQ} PER ORDER`) : null,
     i.shop ? skL(c, i.shop.k).toUpperCase() : null, i.shop?.tallas.length ? i.shop.tallas.map((t) => `${t.label} ${t.stock}`).join(" ") : null,
     i.edad ? E2("21+ · SOLO EN LA TIENDA", "21+ · IN STORE ONLY") : i.tienda ? E2("SOLO EN LA TIENDA", "IN STORE ONLY") : null, i.shop?.ebt ? "EBT" : null,
@@ -208,7 +208,7 @@ function bulkB(c: Ctx, M: MenuPanel, vis: MItem[]): Bloque {
   let sub: { l: string; danger?: boolean; onClick: () => void }[] = [], subK = "";
   if (mb === "move") { subK = E2("MOVER A", "MOVE TO"); sub = M.sections.map((s) => ({ l: s.name.es, onClick: () => lote("move", s.id, E2(`${n} movidos a ${s.name.es}.`, `${n} moved to ${s.name.es}.`)) })); }
   if (mb === "price") { subK = E2(`CAMBIAR PRECIO · REDONDEA A ${fp(25)}`, `CHANGE PRICE · ROUNDS TO ${fp(25)}`); sub = [["p5", "+5 %"], ["p10", "+10 %"], ["a50", `+${fp(50)}`], ["a100", "+$1"], ["m100", "−$1"]].map(([k, l]) => ({ l: l!, onClick: () => lote("price", k, E2(`Precio nuevo en ${n} platos. Los pedidos ya hechos no cambian.`, `New price on ${n} items. Orders already placed do not change.`)) })); }
-  if (mb === "ch") { subK = E2("SE PIDEN", "ORDERED"); sub = [["ambos", E2("Delivery y pickup", "Delivery and pickup")], ["pick", E2("Solo pickup", "Pickup only")], ["cat", E2("Solo catálogo", "Catalog only")]].map(([k, l]) => ({ l: l!, onClick: () => lote("ch", k, E2(`Listo: ${l!.toLowerCase()} · ${n} platos.`, `Done: ${l!.toLowerCase()} · ${n} items.`)) })); }
+  if (mb === "ch") { subK = E2("SE PIDEN", "ORDERED"); sub = [["ambos", E2("Delivery y recoger", "Delivery and pickup")], ["pick", E2("Solo recoger", "Pickup only")], ["cat", E2("Solo catálogo", "Catalog only")]].map(([k, l]) => ({ l: l!, onClick: () => lote("ch", k, E2(`Listo: ${l!.toLowerCase()} · ${n} platos.`, `Done: ${l!.toLowerCase()} · ${n} items.`)) })); }
   if (mb === "del") { subK = E2(`¿QUITAR ${n} DEL MENÚ? LOS PEDIDOS YA HECHOS LOS CONSERVAN.`, `REMOVE ${n} FROM THE MENU? PAST ORDERS KEEP THEM.`); sub = [{ l: E2(`Sí, quitar ${n}`, `Yes, remove ${n}`), danger: true, onClick: () => lote("del", undefined, E2(`${n} quitados del menú.`, `${n} removed from the menu.`)) }, { l: E2("Cancelar", "Cancel"), onClick: tog("del") }]; }
   const allOn = vis.length > 0 && vis.every((i) => sel.includes(i.id));
   void done;
@@ -441,8 +441,8 @@ function platoDet(c: Ctx, iid: string): Sec {
     out.push({ type: "group", k: E2("DÓNDE SE PIDE", "WHERE IT IS ORDERED") });
     if (d.rest !== "tabaco") out.push({ type: "rows", items: [{ icon: "bag", t: E2("Se pide en línea", "Ordered online"), s: E2("Apagado = solo catálogo: se ve con su precio, no se pide.", "Off = catalog only: shows with its price, cannot be ordered."), tgOn: d.sell, onTg: () => setF({ sell: !d.sell }) }] });
     if (d.sell && d.rest !== "tabaco") { const tgc = (k: string) => setF({ ch: d.ch.includes(k) ? d.ch.filter((x) => x !== k) : [...d.ch, k] });
-      out.push({ type: "rows", items: [{ icon: "truck", t: "Delivery", s: d.ch.includes("dlv") ? E2("Se lo llevan a casa.", "Brought to their home.") : E2("En tu menú sale «Solo pickup».", "Your menu says “Pickup only”."), tgOn: d.ch.includes("dlv"), onTg: () => tgc("dlv") },
-        { icon: "store", t: "Pickup", s: d.ch.includes("pick") ? E2("Lo recogen en tu local.", "Picked up at your place.") : E2("En tu menú sale «Solo delivery».", "Your menu says “Delivery only”."), tgOn: d.ch.includes("pick"), onTg: () => tgc("pick") }] }); }
+      out.push({ type: "rows", items: [{ icon: "truck", t: "Delivery", s: d.ch.includes("dlv") ? E2("Se lo llevan a casa.", "Brought to their home.") : E2("En tu menú sale «Solo recoger».", "Your menu says “Pickup only”."), tgOn: d.ch.includes("dlv"), onTg: () => tgc("dlv") },
+        { icon: "store", t: E2("Recoger", "Pickup"), s: d.ch.includes("pick") ? E2("Lo recogen en tu local.", "Picked up at your place.") : E2("En tu menú sale «Solo delivery».", "Your menu says “Delivery only”."), tgOn: d.ch.includes("pick"), onTg: () => tgc("pick") }] }); }
     if (d.sell && d.rest !== "tabaco" && !d.ch.length) out.push({ type: "note", tone: "warn", t: E2("Con los dos apagados no se puede pedir. Enciende al menos uno o apaga «Se pide en línea».", "With both off it cannot be ordered. Turn one on or turn off “Ordered online”.") });
     // 9dd-4 (plan doordash-drive.md §5) · Lo que DoorDash no lleva: la clase la revisa el servidor (acciones-menu.ts) y la base (0424); un pedido con este
     // artículo nunca va con DoorDash (driveSePuede). La marca de 21+ de los productos ya cuenta sola.

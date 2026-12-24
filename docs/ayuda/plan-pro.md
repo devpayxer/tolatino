@@ -1,7 +1,7 @@
 # Plan Pro · Pro plan
 
 _Pantallas: Panel › Cobros y plan › **Tu plan** (`/panel/{negocio}/cobros/plan`), los avisos de la prueba en Tu página y Hoy, y cada «Ver Pro» del
-panel. Versión: 23 nov 2026. Audiencia: vecino. Tema: negocios._
+panel. Versión: 23 dic 2026. Audiencia: vecino. Tema: negocios._
 
 ## Qué hace
 - Al publicar el negocio empieza la **prueba Pro de 30 días** (60 con el código HZL30): todo Pro, sin tarjeta.
@@ -34,7 +34,6 @@ panel. Versión: 23 nov 2026. Audiencia: vecino. Tema: negocios._
 | Pro de cortesía (To'Latino) | Sin cobro hasta la fecha; luego Free. |
 | Recargar o tocar dos veces | Nunca se cobra dos veces el mismo período. |
 | Stripe no contesta al cobrar | El cobro queda **en camino** («no lo repitas») y se termina solo en unos minutos con el mismo intento: nunca se cobra dos veces. No cuenta como cobro fallido. Si en un día no hay respuesta, To'Latino lo revisa en Stripe y no se te cobra otra vez. |
-| Sandbox | Los cobros van contra el simulador: 4242… aprueba, 0002 rechaza. |
 | Toca renovar y el negocio está suspendido, cerrado del todo, unido a otro o sin dueño | No se cobra: la página pasa a Free. Nada se borra. |
 | Se está borrando la cuenta de quien paga y queda otro dueño | No se le cobra: cuenta como un cobro que no pasó y el dueño recibe el aviso para poner otra tarjeta. |
 | Quieres volver a Pro o cambiar la tarjeta mientras la página no recibe por una de esas razones | No se puede y no se cobra nada; la pantalla lo dice. |
@@ -54,6 +53,12 @@ cobra y puedes volver a intentarlo. En la renovación de cada mes, si el banco p
 misma hoja.
 
 **¿Se me cobra dos veces si confirmo después?** No: el cobro confirmado es el que deja Pro activo.
+
+## Pruebas (equipo)
+<!-- solo-equipo -->
+| Caso | Qué pasa |
+|---|---|
+| Sandbox | Los cobros van contra el simulador: 4242… aprueba, 0002 rechaza. |
 
 ## English
 
@@ -88,7 +93,6 @@ misma hoja.
 | Courtesy Pro (To'Latino) | No charge until the date; then Free. |
 | Reloading or tapping twice | The same period is never charged twice. |
 | Stripe does not answer the charge | The charge is **on its way** («do not repeat it») and finishes by itself in a few minutes with the same attempt: you are never charged twice. It does not count as a failed charge. If there is no answer within a day, To'Latino checks it in Stripe and you are not charged again. |
-| Sandbox | Charges go against the simulator: 4242… approves, 0002 declines. |
 | A renewal is due and the business is suspended, closed for good, merged or without an owner | Nothing is charged: the page moves to Free. Nothing is deleted. |
 | The payer's account is being deleted and there is another owner | The payer is not charged: it counts as a charge that did not go through and the owner gets the notice to add another card. |
 | You want to go back to Pro or change the card while the page takes nothing for one of those reasons | It does not let you and nothing is charged; the screen says so. |
@@ -108,3 +112,9 @@ you close it, nothing is charged and you can try again. On each month's renewal,
 link to the same sheet.
 
 **Am I charged twice if I confirm later?** No: the confirmed charge is the one that leaves Pro active.
+
+### Testing (team)
+<!-- solo-equipo -->
+| Case | What happens |
+|---|---|
+| Sandbox | Charges go against the simulator: 4242… approves, 0002 declines. |

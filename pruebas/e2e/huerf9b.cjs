@@ -79,7 +79,7 @@ const H = 3600_000;
     const baseP = { db: () => cli, tx: async (fn) => { const s = `hz${++sp}`; await c.query(`savepoint ${s}`); try { const r = await fn(cli); await c.query(`release savepoint ${s}`); return r; } catch (e) { await c.query(`rollback to savepoint ${s}`); throw e; } } };
     // El almacén de mentira: llave → { bytes, fecha }, en orden; ListObjectsV2 como el de verdad (prefijo, start-after, token, max).
     const G = new Map(), ROTA = new Set(), borradas = [];
-    const falso = {
+    const falso = { esCopiaAparte: MR.esCopiaAparte,
       mediosListos: () => true, guardarObjeto: async () => undefined, existeObjeto: async (k) => G.has(k), tamanoObjeto: async (k) => (G.has(k) ? G.get(k).bytes : null),
       // 30 nov · HEAD con su ETag (lib/fotos-revision-copia.ts compara tamaño y ETag): el de mentira sale del tamaño, salvo que la prueba ponga otro.
       infoObjeto: async (k) => (G.has(k) ? { bytes: G.get(k).bytes, etag: G.get(k).etag ?? `e${G.get(k).bytes}` } : null), leerObjeto: async () => { throw new Error('almacenamiento 404'); },

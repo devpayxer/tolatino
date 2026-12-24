@@ -1,6 +1,6 @@
 # Mandao: mandar algo de persona a persona · Mandao: send something person to person
 
-_Pantallas: To'Latino › Mandao (pedir, seguir y «Repetir cada semana»), el link que recibe la otra persona (`/envio/…`) y To'Latino Repartidor. Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
+_Pantallas: To'Latino › Mandao (pedir, seguir y «Repetir cada semana»), el link que recibe la otra persona (`/envio/…`) y To'Latino Repartidor. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 Mandao lleva algo pequeño de un lugar a otro en tu ciudad con un repartidor independiente de To'Latino. Hay tres formas:
@@ -56,7 +56,7 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
 | Pediste con vuelta y la ida no se entregó | La vuelta se cancela sola y lo que se apartó en tu tarjeta para ella se libera. |
 | El código se escribe mal 5 veces | Se bloquea. Tú ves **Código bloqueado** («El código se bloqueó») con **Escríbenos**; quien recibe lo ve igual en su link («El código se bloqueó»: su código no sale mientras está bloqueado y vuelve a salir cuando se abre); el repartidor deja de pedirlo y toca **Problema**. Nuestro equipo puede abrirlo **una vez** (los intentos vuelven a cero, el código no cambia) y al repartidor le llega «Ya puedes escribir el código». |
 | El código se vuelve a bloquear después de abrirlo | Ya no se abre otra vez. Todos ven «El código se volvió a bloquear»: el repartidor lo lleva de vuelta con **Nadie recibe** y ves **Va de vuelta** y **Devuelto** con «El código de entrega se bloqueó por intentos equivocados y no se pudo entregar». La vuelta se cobra como cualquier vuelta (ver «Nadie abre en la entrega»). |
-| El repartidor no puede recogerlo (algo prohibido o abierto) o nuestro equipo lo cancela | Ves **Mandao cancelado** con quién lo canceló: «El repartidor no pudo recogerlo y se canceló; nuestro equipo lo revisa» o «Nuestro equipo lo canceló». A la otra persona su link le dice lo mismo (nunca «{tu nombre} canceló» si no fuiste tú). |
+| El repartidor no puede recogerlo (algo prohibido o abierto) o nuestro equipo lo cancela | Ves **Mandao cancelado** con quién lo canceló: «El repartidor no pudo recogerlo y se canceló; nuestro equipo lo revisa» o «Nuestro equipo lo canceló». A la otra persona su link le dice lo mismo (nunca «*Tu nombre* canceló» si no fuiste tú). |
 | Mandao no está en tu ciudad | Ves «Mandao todavía no está disponible en tu ciudad» y las tres formas de pedir quedan apagadas: se enciende ciudad por ciudad. |
 | La otra persona tiene que poner su dirección y la hora, y pone solo una | No se guarda nada y le decimos qué falta; su link sigue sirviendo para ponerlas juntas. |
 | Tu cuenta está suspendida o la borraste | Mientras está suspendida, tu «cada semana» no sale (te avisamos). Si la borras, termina. |
@@ -68,7 +68,7 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
 | Programas de noche, cuando ya no queda ninguna ventana de hoy | «Hoy» no aparece: el día empieza mañana. Solo se ofrecen ventanas que todavía no pasaron (en tu pantalla y en el link de la otra persona). |
 | Cancelas y no se cobró nada | El Mandao cancelado dice «No se te cobró nada.» Si se cobró algo (cancelación con el repartidor en camino), ves la cifra abajo. |
 
-- **Le llegó el link a quien entrega (9w-12m2):** en el seguimiento, cuando el proveedor confirma que el mensaje con el link de quien entrega le llegó, ves «Le llegó el link a quien entrega». Si no se confirma, no se dice.
+- **Le llegó el link a quien entrega:** en el seguimiento, cuando el proveedor confirma que el mensaje con el link de quien entrega le llegó, ves «Le llegó el link a quien entrega». Si no se confirma, no se dice.
 - **Tu «Cada semana» pausado o terminado por el equipo:** te llega un aviso con un texto fijo; no se te cobra por él mientras esté en pausa o después de terminado.
 
 ## Preguntas frecuentes
@@ -140,7 +140,7 @@ places, the same item, note, tip and card, at that day's price. We tell you if a
 | You ordered a return and the first trip wasn't delivered | The return is canceled on its own and what was set aside on your card for it is released. |
 | The code is typed wrong 5 times | It locks. You see **Code locked** («The code is locked») with **Write to us**; the recipient sees the same on their link («The code is locked»: their code isn't shown while locked and shows again once it is opened); the driver stops being asked for it and taps **Problem**. Our team can open it **once** (the attempts go back to zero, the code doesn't change) and the driver gets «You can enter the code again». |
 | The code locks again after being opened | It can't be opened again. Everyone sees «The code locked again»: the driver takes it back with **No one is there** and you see **On the way back** and **Returned** with «The delivery code locked after wrong tries and it couldn't be delivered». The trip back is charged like any trip back (see «Nobody answers at drop-off»). |
-| The driver can't pick it up (something prohibited or opened) or our team cancels it | You see **Mandao cancelled** with who cancelled it: «The driver couldn't pick it up and it was cancelled; our team is reviewing it» or «Our team cancelled it». The other person's link says the same (never «{your name} cancelled» if it wasn't you). |
+| The driver can't pick it up (something prohibited or opened) or our team cancels it | You see **Mandao cancelled** with who cancelled it: «The driver couldn't pick it up and it was cancelled; our team is reviewing it» or «Our team cancelled it». The other person's link says the same (never «*Your name* cancelled» if it wasn't you). |
 | Mandao isn't in your city | You see «Mandao isn't available in your city yet» and the three ways to order are turned off: it is turned on city by city. |
 | The other person has to add their address and the time, and adds only one | Nothing is saved and we tell them what's missing; their link still works to add both together. |
 | Your account is suspended or you deleted it | While it is suspended, your weekly Mandao doesn't go out (we tell you). If you delete it, it ends. |
@@ -152,7 +152,7 @@ places, the same item, note, tip and card, at that day's price. We tell you if a
 | You schedule at night, when no window is left today | «Today» doesn't show: the day starts tomorrow. Only windows that haven't passed are offered (on your screen and in the other person's link). |
 | You cancel and nothing was charged | The canceled Mandao says «You weren't charged.» If something was charged (cancelling with the driver on the way), you see the amount below. |
 
-- **The link reached the person handing it over (9w-12m2):** in tracking, when the provider confirms the text with their link arrived, you see «The link reached the person handing it over». If it isn't confirmed, it isn't said.
+- **The link reached the person handing it over:** in tracking, when the provider confirms the text with their link arrived, you see «The link reached the person handing it over». If it isn't confirmed, it isn't said.
 - **Your «Weekly» errand paused or ended by the team:** you get a notice with fixed text; you are not charged for it while paused or after it ended.
 
 ### FAQ

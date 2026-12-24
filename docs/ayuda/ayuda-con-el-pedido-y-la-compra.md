@@ -17,7 +17,7 @@ ayuda sí puede.
      dañado · **no me llegó** (si era con envío) · otra cosa.
 2. Cuentas qué pasó (15 letras o más) y, si quieres, cuánto. **La foto es obligatoria** en peso, faltó algo, no estaba fresco,
    precio, cambio y daño (del producto, la etiqueta o el recibo). En el mercado comparamos tu foto con la **foto de la balanza**.
-3. **¿Qué quieres?** Que me devuelvan · Que me lo repongan (mercado: en tu próximo pickup o envío, sin costo) / Cambiarlo
+3. **¿Qué quieres?** Que me devuelvan · Que me lo repongan (mercado: en tu próxima recogida o envío, sin costo) / Cambiarlo
    (tienda: por otra talla o artículo) · Solo quiero avisar.
 4. El negocio responde en **24 horas**: acepta, te propone otra cosa (por ejemplo devolverte $X) o dice que no puede. Si no
    responde, o no estás de acuerdo, **To'Latino lo revisa en 48 horas**.

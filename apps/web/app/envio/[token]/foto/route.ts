@@ -3,6 +3,7 @@ import { dispositivo } from "@/lib/cuenta";
 import { entregarPrivado } from "@/lib/entrega-privada";
 import { conexionFallo, conexionLink, conexionPasa } from "@/lib/link-ip";
 import { fotoRecogidaDelLink } from "@/lib/reparto-envios";
+import { fotoRetenida } from "@/lib/retencion-legal";
 import { segundaEtapaAbierta } from "@/lib/reparto-etapa";
 
 /* 9w-12l1 (C-7; plan §5.3 «la foto de la recogida», §5.4 «privada, solo a quien le toca») · La foto al recoger de un tramo, para el link de la otra persona o
@@ -21,6 +22,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   if (!disp || !/^[A-Za-z0-9_-]{22}$/.test(String(token ?? "")) || !Number.isInteger(seq) || seq < 1 || seq > 2) { await conexionFallo(ip); return no(); }
   const llave = await fotoRecogidaDelLink(String(token), disp, seq);
   if (!llave) { await conexionFallo(ip); return no(); }
+  if (await fotoRetenida(llave)) return no(); // S-47 · lo retenido no se entrega a nadie por aquí, tampoco a quien la subió
   const cab = { "cache-control": "private, no-store", "x-content-type-options": "nosniff", "content-disposition": "inline", "referrer-policy": "no-referrer" };
   const ver = undefined; // (sin renglón de auditoría: el link es de la parte que recibe o entrega este Mandao; la base ya anota cada vez que se abre)
   return entregarPrivado(req, [{ clave: llave, tipo: "image/jpeg" }], cab, no, ver).catch(() => no());

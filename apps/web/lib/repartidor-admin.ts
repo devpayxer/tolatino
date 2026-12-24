@@ -2,7 +2,7 @@ import "server-only";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { enmascarar } from "./reclamos";
-import { KIND_REPARTO } from "./reparto-comun";
+import { efectivoFaltaSql, efectivoNegocioSql, KIND_REPARTO } from "./reparto-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { esSuNegocio, esSuPersona, susNegocios } from "./su-persona";
 
@@ -65,6 +65,7 @@ export async function listaRepartidores(s: Staff, f: FiltroDlv): Promise<{ filas
              or ($4 = 'incid' and exists (select 1 from delivery_incidents i where i.driver_user = u.id and i.status = 'open')))
         and ($5::timestamptz is null or (p.desde, u.id) < ($5::timestamptz, $6::uuid))
       order by p.desde desc, u.id desc limit ${POR_PAGINA_DLV + 1}`, [C, q, dig.length >= 3 ? dig : "", f.est, ca, cid]);
+  if (f.q && !r.rows.length) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, { tel: dig, texto: f.q }, "repartidores.lista", { alEscribir: true }); // S-45
   const filas = r.rows.slice(0, POR_PAGINA_DLV).map(({ desde_ts, ...x }) => ({ ...x, tel: telDe(s, x.tel), cursor: `${desde_ts}|${x.id}` }));
   const cab = (await db().query<{ total: number; linea: number; sancion: number; incid: number }>(
     `select count(distinct d.user_id)::int as total, count(distinct d.user_id) filter (where d.online and d.status = 'active')::int as linea,
@@ -136,7 +137,7 @@ export type Rep360 = {
   /* 9w-1 · negocio y negocioId nulos: la fila independiente (de To'Latino, sin negocio). */
   equipos: { id: string; negocio: string | null; negocioId: string | null; estado: string; vehiculo: string | null; enLinea: boolean; desde: string | null; motivo: string | null }[];
   kpi: { entregas30: number; enCurso: number; problemas30: number; conPrueba30: number; ofertas30: number; aceptadas30: number };
-  entregas: { numero: string; negocio: string; estado: string; at: string; prueba: string | null; foto: string | null; efectivo: number | null }[];
+  entregas: { numero: string; negocio: string; estado: string; at: string; prueba: string | null; foto: string | null; efectivo: number | null; alNegocio: number | null; falto: number | null }[];
   incid: Incidencia[];
   sanciones: { id: string; kind: string; until: string | null; reason: string; at: string; por: string | null; lifted: string | null; liftReason: string | null; vigente: boolean }[];
   /* 30 nov (0258 · revisión de Fable, I2) · Es su propia persona (su cuenta, una fusionada o la cuenta en que terminó): ni sancionar ni levantar desde aquí. */
@@ -171,7 +172,7 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
     db().query<Rep360["entregas"][number]>(`select o.number as numero, b.name as negocio, case when o.status = 'done' then 'Entregado' when o.status = 'confirmed' then 'En curso' else 'Cancelado' end as estado,
         to_char(coalesce(o.done_at, o.confirmed_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
         (select string_agg(p.kind, ',' order by p.kind) from delivery_proofs p where p.operation_id = o.id) as prueba,
-        (select p.media_id::text from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto, o.cash_collected_cents as efectivo
+        (select p.media_id::text from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto, o.cash_collected_cents as efectivo, ${efectivoNegocioSql()} as "alNegocio", ${efectivoFaltaSql()} as falto
         from operations o join delivery_drivers d on d.id = o.driver_id join businesses b on b.id = o.business_id where d.user_id = $1 and o.kind in ${KIND_REPARTO} order by o.id desc limit 20`, [uid]),
     db().query<Incidencia>(`${INC_SQL} where i.driver_user = $1 order by i.created_at desc limit 50`, [uid]),
     db().query<Rep360["sanciones"][number]>(`select s.id::text, s.kind, to_char(s.until at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as until, s.reason, to_char(s.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,

@@ -51,16 +51,16 @@ const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) |
     await p.screenshot({ path: OUT + 'cat018-1440.png', fullPage: true });
 
     console.log('2 · Marcar y quitar filtros: contadores, chips, «×», «Borrar todo»');
-    const cPick = await cuentaDe(fila(p, /^Pickup/));
-    ok(cPick > 0, `la fila Pickup trae su contador (${cPick})`);
-    await fila(p, /^Pickup/).click(); await p.waitForURL(/f=pickup/); await p.waitForSelector('[data-tl="ChipsMarcados"]');
-    ok((await total(p)) === cPick, `marcar Pickup: los resultados (${cPick}) son los que decía su contador`);
-    ok((await p.locator('[data-tl="ChipsMarcados"] a[aria-label^="Quitar"]').count()) === 1 && (await p.locator('[data-tl="ChipsMarcados"]').innerText()).includes('Pickup'), 'un chip «Pickup ×»');
-    ok(await fila(p, /^Pickup/).getAttribute('aria-checked') === 'true', 'la fila queda marcada');
+    const cPick = await cuentaDe(fila(p, /^Recoger/));
+    ok(cPick > 0, `la fila Recoger trae su contador (${cPick})`);
+    await fila(p, /^Recoger/).click(); await p.waitForURL(/f=pickup/); await p.waitForSelector('[data-tl="ChipsMarcados"]');
+    ok((await total(p)) === cPick, `marcar Recoger: los resultados (${cPick}) son los que decía su contador`);
+    ok((await p.locator('[data-tl="ChipsMarcados"] a[aria-label^="Quitar"]').count()) === 1 && (await p.locator('[data-tl="ChipsMarcados"]').innerText()).includes('Recoger'), 'un chip «Recoger ×»');
+    ok(await fila(p, /^Recoger/).getAttribute('aria-checked') === 'true', 'la fila queda marcada');
     await fila(p, /^Verificados/).click(); await p.waitForURL(/f=pickup(,|%2C)verified/);
     const n2 = await total(p);
     ok(n2 <= cPick && (await p.locator('[data-tl="ChipsMarcados"] a[aria-label^="Quitar"]').count()) === 2, `con Verificados también: ${n2} resultados y 2 chips`);
-    await p.locator('[data-tl="ChipsMarcados"] a[aria-label="Quitar Pickup"]').click(); await p.waitForURL((u) => u.searchParams.get('f') === 'verified');
+    await p.locator('[data-tl="ChipsMarcados"] a[aria-label="Quitar Recoger"]').click(); await p.waitForURL((u) => u.searchParams.get('f') === 'verified');
     ok((await p.locator('[data-tl="ChipsMarcados"] a[aria-label^="Quitar"]').count()) === 1, '«×» quita solo ese chip');
     await p.getByText('Borrar todo', { exact: true }).last().click(); await p.waitForURL((u) => !u.search);
     ok((await p.locator('[data-tl="ChipsMarcados"]').count()) === 0 && (await total(p)) === NT, `«Borrar todo»: sin chips y otra vez ${NT}`);
@@ -109,7 +109,7 @@ const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) |
     const alto = await p.locator('[data-patrocinados][data-bajo]').evaluate((e) => e.getBoundingClientRect().height);
     ok(alto < 200 && (await p.locator('[data-patrocinados] video').count()) === 0, `más bajito que antes (${Math.round(alto)} px) y sin video`);
     await p.screenshot({ path: OUT + 'cat018-patrocinados-1440.png' });
-    await fila(p, /^Pickup/).click(); await p.waitForURL(/f=pickup/);
+    await fila(p, /^Recoger/).click(); await p.waitForURL(/f=pickup/);
     ok((await p.locator('[data-patrocinados]').count()) === 0, 'al filtrar, Patrocinados se esconde');
     await p.getByText('Borrar todo', { exact: true }).last().click(); await p.waitForURL((u) => !u.search);
     ok(await p.locator(`[data-patrocinada="${SID}"]`).isVisible(), 'y vuelve al quitar el filtro');
@@ -130,13 +130,13 @@ const cuentaDe = async (l) => Number(((await l.innerText()).match(/(\d+)\s*$/) |
     await ir(m, '/c/comida');
     await m.getByRole('button', { name: /^Filtros/ }).click();
     const hoja = m.getByRole('dialog');
-    ok(await hoja.isVisible() && (await hoja.getByRole('checkbox', { name: /^Pickup/ }).count()) === 1, 'la hoja «Filtros» abre con los mismos grupos');
+    ok(await hoja.isVisible() && (await hoja.getByRole('checkbox', { name: /^Recoger/ }).count()) === 1, 'la hoja «Filtros» abre con los mismos grupos');
     await m.screenshot({ path: OUT + 'cat018-movil-hoja.png' });
-    await hoja.getByRole('checkbox', { name: /^Pickup/ }).click(); await m.waitForURL(/f=pickup/);
+    await hoja.getByRole('checkbox', { name: /^Recoger/ }).click(); await m.waitForURL(/f=pickup/);
     const nP = await total(m);
-    ok(await hoja.isVisible() && (await hoja.getByRole('button', { name: new RegExp(`Ver ${nP} resultado`) }).count()) === 1, `marcar Pickup: la hoja sigue abierta y dice «Ver ${nP} resultados»`);
+    ok(await hoja.isVisible() && (await hoja.getByRole('button', { name: new RegExp(`Ver ${nP} resultado`) }).count()) === 1, `marcar Recoger: la hoja sigue abierta y dice «Ver ${nP} resultados»`);
     await hoja.getByRole('button', { name: /^Ver \d+ resultado/ }).click();
-    ok(!(await m.getByRole('dialog').count()) && (await m.locator('[data-tl="ChipsMarcados"] a[aria-label="Quitar Pickup"]').count()) === 1, 'cerrar con «Ver N resultados»: queda el chip «Pickup ×»');
+    ok(!(await m.getByRole('dialog').count()) && (await m.locator('[data-tl="ChipsMarcados"] a[aria-label="Quitar Recoger"]').count()) === 1, 'cerrar con «Ver N resultados»: queda el chip «Recoger ×»');
     ok((await tarjetas(m).count()) === Math.min(8, nP), 'y la lista ya es la filtrada');
 
     console.log('7 · Inglés');

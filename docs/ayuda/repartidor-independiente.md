@@ -1,12 +1,12 @@
 # Ser repartidor independiente de To'Latino · Being an independent To'Latino driver
 
-_Pantallas: To'Latino Repartidor (`/repartidor`: Inicio · Pedidos · Ganancias · Perfil › Dónde trabajo, Documentos y Cobros). Para quien reparte por su cuenta, no para el equipo de un negocio. Teléfono. Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
+_Pantallas: To'Latino Repartidor (`/repartidor`: Inicio · Pedidos · Ganancias · Perfil › Dónde trabajo, Documentos y Cobros). Para quien reparte por su cuenta, no para el equipo de un negocio. Teléfono. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 Un **repartidor independiente** lleva Mandaos y Envíos de negocios de su ciudad por su cuenta: no depende de un negocio, recibe ofertas de To'Latino y
 cobra de To'Latino. Esta ayuda cuenta de dónde sale cada cosa; el detalle está en las otras:
 - **Qué llevas.** Mandao (de una persona a otra) y los Envíos de negocios. Cada viaje es un tramo: recoger en un lugar y entregar en otro. Con vuelta,
-  son dos. Mira `mandao.md` y `panel-envios.md` (Envíos del negocio).
+  son dos. Mira `mandao.md`.
 - **Cómo recibes pedidos.** Te conectas en Inicio y llegan **ofertas** con cuánto pagan, las millas y la zona **antes** de aceptar. Mira «Tu turno, las
   ofertas y el viaje».
 - **Cuánto ganas.** Lo fija la tarifa de tu ciudad **antes** de que aceptes y es el pago que ves en la oferta. Las propinas son **100 % tuyas**. Todo
@@ -71,7 +71,7 @@ manda en minutos, con un cargo que ves antes de confirmar.
 An **independent driver** carries Mandaos and business Deliveries in their city on their own: not tied to a business, they receive offers from
 To'Latino and are paid by To'Latino. This help says where each thing comes from; the detail is in the others:
 - **What you carry.** Mandao (person to person) and business Deliveries. Each trip is a leg: pick up in one place and deliver in another. With a return
-  there are two. See `mandao.md` and `panel-envios.md` (Business deliveries).
+  there are two. See `mandao.md`.
 - **How you get orders.** You connect on Home and **offers** arrive showing what they pay, the miles and the area **before** you accept. See "Your
   shift, offers and the trip".
 - **What you earn.** It is set by your city's rate **before** you accept and it is the pay you see in the offer. Tips are **100% yours**. Everything

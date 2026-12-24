@@ -1,0 +1,136 @@
+// Seguridad · S-47 · Guardián retenidoSeConserva: lo retenido por protección de menores se conserva aparte y nadie más que un Admin lo ve (permisos y datos
+// personales: CE, nace con su «al revés»). Reglas:
+//   - La fila entra sola con el veredicto (disparador de photo_reviews); la tabla es del sistema y de un Admin; nada se borra; levantar vacía los datos.
+//   - Su copia aparte tiene un solo prefijo, que borrarObjeto y guardarObjeto rechazan por el nombre, y una sola salida: la levantó un Admin.
+//   - Nada la publica: los caminos de vuelta la miran bajo el candado, y un disparador de media lo respalda. Ni se vacía sin su copia aparte.
+//   - Las rutas de fotos contestan su 404 de siempre; la suya es solo del Admin, con el renglón de auditoría antes de entregar.
+//   - Quien la subió lee el mismo texto que en cualquier foto rechazada; su apelación se recibe como las demás y espera el caso del Admin.
+//   - Toda subida de una foto pasa por su huella; quien publica o aprueba contesta un rechazo, nunca un error.
+//   - Retener lee los bytes antes de esperar a la purga de la cuenta. La copia y los datos van cifrados con su propia llave y versión.
+//   - El respaldo la guarda tal cual (ya cifrada), sin caducidad, comparada por tamaño y huella; cada día se abre una.
+// Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesRetenido.cjs. Prueba: retenido-se-conserva.
+const G = "retenidoSeConserva";
+export const NOMBRE = G;
+
+export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent, ultimaFn, archivos }) {
+  const W = "apps/web", L = `${W}/lib`, M = "packages/db/migrations/1123_retencion_legal.sql", RL = `${L}/retencion-legal.ts`, RD = `${L}/retencion-decidir.ts`, RUTA = `${W}/app/api/medios/legal/[id]/route.ts`,
+    RESP = "infra/comun/respaldos/respaldar.sh", REST = "infra/comun/respaldos/restaurar-prueba.sh", ABRE = "infra/comun/respaldos/abrir-conservado.mjs", RS = `${L}/retencion-subida.ts`, AP = `${L}/apelaciones.ts`, ACC = `${W}/app/admin/acciones-colas.ts`;
+  for (const f of [M, RL, RD, RS, RUTA, RESP, REST, ABRE, ACC]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de la regla de lo retenido");
+  const no = (f, t) => falla(G, f, 0, t), sql = readFileSync(M, "utf8").replace(/--.*$/gm, "");
+  const fn = (f, n) => { const t = sinComent(f), i = t.search(new RegExp(`(?:async )?function ${n}(?:<\\w+>)?\\(`)); if (i < 0) { no(f, `${n}: esa función no existe (el guardián nombra la de verdad)`); return ""; } return t.slice(i, t.indexOf("\n}", i)); };
+  const antes = (t, a, b) => t.includes(a) && t.includes(b) && t.indexOf(a) < t.indexOf(b);
+
+  // (1) La base.
+  if (!/create trigger retencion_al_rechazar after insert on photo_reviews for each row\s+when \(new\.decision = 'rechazar' and new\.motivo = 'menores'\)/.test(sql) || !/insert into retencion_legal/.test(ultimaFn("retencion_al_rechazar"))) no(M, "todo veredicto «rechazar · menores» abre su retención (disparador de photo_reviews)");
+  if (!/perform retencion_candado\(/.test(ultimaFn("retencion_al_rechazar"))) no(M, "retencion_al_rechazar: toma el candado de su contenido");
+  if (!/tg_op = 'DELETE' then raise exception/.test(ultimaFn("retencion_legal_guardia")) || !/before update or delete on retencion_legal/.test(sql)) no(M, "retencion_legal: nada se borra");
+  for (const n of ["retencion_confirmar", "retencion_levantar"]) if (!ultimaFn(n).includes(`perform retencion_exigir_admin(p_staff, '${n}')`)) no(M, `${n}: solo un Admin`);
+  if (!/s\.role = 'admin' and s\.status = 'active'/.test(ultimaFn("retencion_exigir_admin")) || !/s\.role = 'admin' and s\.status = 'active'/.test(ultimaFn("acceso_es_admin"))) no(M, "un Admin es uno activo de staff_members");
+  if (!/datos_cifrados = null/.test(ultimaFn("retencion_levantar"))) no(M, "levantar vacía los datos guardados");
+  if (!/create trigger media_retenida_no_vuelve_u before update on media for each row\s+when \(new\.status = 'visible' and old\.status is distinct from 'visible'\)/.test(sql) || !/create trigger media_retenida_no_vuelve_i before insert on media/.test(sql) || !/raise exception/.test(ultimaFn("media_retenida_no_vuelve"))) no(M, "una foto retenida no pasa a visible (disparador de media)");
+  if (!/if retencion_espera\(old\.id\) then return null/.test(ultimaFn("media_retenida_purga"))) no(M, "una foto retenida no se vacía sin su copia aparte");
+  if (!fn(`${L}/datos/purgar.ts`, "fotosDe").includes("not retencion_espera(x.id)") || !sinComent(`${L}/datos/purgar.ts`).includes("datosAntesDePurgar(c, cuenta)")) no(`${L}/datos/purgar.ts`, "la purga salta lo que espera su copia (fotosDe) y guarda antes los datos");
+
+  // (2) El almacén: un prefijo, una entrada y una salida.
+  const med = `${L}/medios.ts`, bo = fn(med, "borrarObjeto");
+  if (!antes(bo, "if (esCopiaAparte(clave))", 'pedir("DELETE"') || !/return "retenida"/.test(bo) || /throw/.test(bo)) no(med, "borrarObjeto rechaza lo conservado aparte por el nombre, antes de pedir nada y sin lanzar");
+  if (!antes(fn(med, "guardarObjeto"), "if (esCopiaAparte(clave)) throw", "pedir(")) no(med, "guardarObjeto no escribe sobre lo conservado aparte");
+  if (!/filter\(\(p\) => !esCopiaAparte\(p\)\)/.test(sinComent(`${L}/almacen-huerfanas.ts`))) no(`${L}/almacen-huerfanas.ts`, "el barrido de huérfanas no recorre lo conservado aparte");
+  for (const f of archivos) {
+    if (!/^apps\/web\/.*\.tsx?$/.test(f)) continue;
+    const crudo = readFileSync(f, "utf8");
+    if (!/CopiaAparte|copiaAparte|privado\/legal/.test(crudo)) continue;
+    const t = sinComent(f);
+    if (/\b(?:guardarCopiaAparte|borrarCopiaAparte)\b/.test(t) && f !== med && f !== RL) no(f, "la copia aparte la escribe y la saca solo lib/retencion-legal.ts");
+    if (/\bcopiaAparte\(/.test(t) && ![med, RD, RL, RUTA].includes(f)) no(f, "la llave de la copia aparte la usan solo su ruta, su barrido y quien decide el caso");
+    if (/privado\/legal/.test(t) && f !== med) no(f, "el prefijo de lo conservado aparte vive solo en lib/medios.ts");
+  }
+  if ((sinComent(RL).match(/borrarCopiaAparte\(/g) ?? []).length !== 1 || !antes(fn(RL, "sacarCopiaLevantada"), "estado = 'levantada' and copia_fuera_at is null for update", "borrarCopiaAparte(")) no(RL, "la copia aparte sale solo si un Admin levantó su retención, con su fila tomada");
+  if (!antes(fn(RL, "conservar"), "await guardarCopiaAparte(r.id, cifrarAparte(datos, r.id))", "retencion_anotar_copia(")) no(RL, "conservar: primero la copia, cifrada, y después se anota");
+  if (!fn(RL, "datosDe").includes("cifrarAparte(") || !fn(RL, "abrirCopia").includes("huella(d) === sha ? d : null")) no(RL, "los datos de la cuenta van cifrados y una copia solo vale si es la de su huella");
+  const CI = `${L}/cifrado.ts`, ci = sinComent(CI), MISMA = /Buffer\.from\("tl:conservado:v1"\), Buffer\.from\("S-47"\), 32\)/;
+  if (!MISMA.test(ci) || !MISMA.test(sinComent(ABRE)) || !/const v = Buffer\.from\(\[APARTE_VERSION\]\)/.test(fn(CI, "cifrarAparte")) || !fn(CI, "descifrarAparte").includes("llaveAparte(b[0]!)")) no(CI, "lo conservado se cifra con su propia llave derivada y lleva su versión al principio (y abrir-conservado.mjs lo abre igual)");
+  const ba = fn(RL, "barrerRetenciones");
+  if (!/\["retenciones", async \(\) => \(await import\("\.\/retencion-legal"\)\)\.barrerRetenciones\(\)\]/.test(sinComent(`${L}/barrido.ts`))) no(`${L}/barrido.ts`, "barrerRetenciones no corre en el barrido");
+  if (!antes(ba, "abrirCopia(await leerObjeto(copiaAparte(x.id))", "retencion_anotar_vista(") || !/if \(F\) await B\.uno\("copias", async \(\) => \{ throw/.test(ba) || !/B\.fin\(\)/.test(ba)) no(RL, "barrerRetenciones abre cada copia y deja la tarea fallida si una falta o no es la misma");
+  if (/B\.uno\(`[^`]*\$\{x\./.test(ba)) no(RL, "el registro no nombra ninguna foto ni retención");
+
+  // (3) Las vías que retienen la conservan antes de confirmar, y nada la publica.
+  const FR = `${L}/fotos-revision.ts`, FC = `${L}/fotos-revision-copia.ts`;
+  if (!/if \(rechazada && r\.d\.motivo === "menores"\) await conservar\(c, r\.id, \{ datos: x\.datos \}\);\s*\}\);/.test(fn(FR, "guardarNoPublicada"))) no(FR, "guardarNoPublicada: la copia aparte, dentro de la transacción");
+  if (!/if \(v\.motivo === "menores"\)[\s\S]*await conservar\(c as PoolClient, x\.id, \{ datos \}\)/.test(fn(FR, "aRechazada")) || !/if \(motivo === "menores" && [^\n]*purged_at is not null[\s\S]*await conservar\(c, f\.id, \{ datos \}\)/.test(fn(FR, "revisarRetenida"))) no(FR, "aRechazada: la copia aparte, dentro de la transacción");
+  if (!antes(fn(FR, "memoria"), 'if (await contenidoRetenido(sha, c)) return { estado: "rechazada", motivo: "menores" }', "photo_reviews")) no(FR, "memoria: un contenido retenido se rechaza siempre");
+  if (!antes(fn(FR, "filaRev"), "if (bloquear) await candadoRetencion(c, id)", "from media") || !fn(FR, "filaRev").includes("not retencion_de_foto(id)")) no(FR, "filaRev: toma el candado y no devuelve lo retenido");
+  if (!antes(fn(FR, "aVisible"), "if (await fotoRetenida(f.id, c)) throw", "guardarObjeto(")) no(FR, "aVisible: lo retenido no se escribe en lo público");
+  if (!antes(fn(FC, "prepararVuelta"), 'if (await fotoRetenida(f.id, c)) return "rechazada"', "guardarObjeto(") || !antes(fn(FC, "devolverQuitada"), "await candadoRetencion(c, x.id)", "for update")) no(FC, "lo retenido no vuelve (bajo su candado, antes de escribir)");
+
+  if (!antes(fn(FR, "copiaDeRetenida"), "await candadoCopia(c, uuid)", "guardarObjeto(llave, datos")) no(FR, "copiaDeRetenida escribe bajo el candado de la copia");
+  const rf = fn(RD, "retenerFoto");
+  if (!antes(rf, "await bytesDe([m.rev, llaveDeUrl(m.url)])", "`purga:${u}`") || !antes(rf, "`purga:${u}`", "for update") || !rf.includes("await conservar(c, f.id, { datos: datos ?? undefined, exigir: !retencion })") || !rf.includes("s.sha256 = $2::text")) no(RD, "retenerFoto lee los bytes, espera a la purga de cada cuenta y conserva (exigir) cada foto con esa huella");
+
+  // (4) Lo que lee quien la subió.
+  if (!/export const motivoVisible = [^;]*\(m === "menores" \? "reglas" : m\)/.test(sinComent(`${L}/fotos-decision.ts`)) || !/MOTIVO_TEXTO\[motivoVisible\(/.test(fn(`${L}/fotos-decision.ts`, "mensajeSubida"))) no(`${L}/fotos-decision.ts`, "la respuesta de la subida lleva el texto de cualquier foto rechazada");
+  if (/MOTIVO_TEXTO\[(?!motivoVisible\()/.test(sinComent(FR))) no(FR, "un texto para quien la subió pasa por motivoVisible");
+  const ap = sinComent(AP), fi = ap.slice(ap.indexOf("const FILAS"), ap.indexOf("const QUE_FOTO"));
+  if (!/puedeApelar: !ap && Date\.now\(\) </.test(ap) || !/vence, *fotoRev|vence,\s/.test(ap) || (fi.match(/retencion_\w+/g) ?? []).length !== 2 || (fi.match(/case when (?:m\.rev_llave is not null and )?not retencion_de_foto\(m\.id\) then/g) ?? []).length !== 2) no(AP, "su aviso y su plazo son los de cualquier foto rechazada: ahí solo falta su foto");
+  if (!/fotoRetenida\(a\.tid, c\)/.test(fn(AP, "decidirApelacion"))) no(AP, "la apelación de lo retenido la decide el Admin en su caso");
+  if (!/create trigger retencion_su_cola before insert on queue_items/.test(sql) || !/retencion_de_foto\([^\n]*then return null/.test(ultimaFn("retencion_su_cola")) || !/create trigger retencion_al_apelar after insert on appeals/.test(sql) || !/insert into queue_items/.test(ultimaFn("retencion_al_apelar"))) no(M, "la apelación de lo retenido no sale en la cola general: abre el caso del Admin");
+  if (!antes(fn(ACC, "decidirRetencion"), "await cerrar(", "await L.seguirApelaciones(")) no(ACC, "al decidir el caso, las apelaciones que quedan siguen su curso");
+
+  // (5) Las rutas de fotos.
+  // La lista es la de almacenPrivadoSinQuinientos (run.mjs, RUTAS): una ruta nueva que sirva del almacén queda obligada aquí también.
+  const SIN = {
+    [RUTA]: "la suya: sus reglas, abajo",
+    [`${W}/app/api/datos/archivo/[id]/route.ts`]: "la exportación de datos: no es una foto",
+    [`${W}/app/api/repartidor/documento/[id]/route.ts`]: "un papel del repartidor: sin fila en media; su subida pasa por la huella (8)",
+    [`${W}/app/api/alcohol/ramp/[id]/route.ts`]: "una constancia: sin fila en media; su subida pasa por la huella (8)",
+  };
+  const run = readFileSync("guardianes/run.mjs", "utf8"), ir = run.indexOf("almacenPrivadoSinQuinientos() {"), bl = run.slice(run.indexOf("const RUTAS = {", ir), run.indexOf("};", run.indexOf("const RUTAS = {", ir)));
+  const rutas = [...bl.matchAll(/"(apps\/web\/app\/[^"]+route\.ts)": "\w+"/g)].map((x) => x[1]);
+  if (ir < 0 || rutas.length < 12) no("guardianes/run.mjs", "no se pudo leer RUTAS de almacenPrivadoSinQuinientos");
+  for (const f of Object.keys(SIN)) if (!rutas.includes(f)) no(f, "la excepción nombra una ruta que ya no está en RUTAS");
+  for (const f of rutas) {
+    if (SIN[f] || !existsSync(f)) continue;
+    const x = sinComent(f), sale = x.indexOf("return entregarPrivado("), mira = x.search(/if \(await fotoRetenida\([\w.]+\)\) return no\(\);/), cons = x.search(/and not retencion_viva\(id\)`, \[id\]\)\)\.rows\[0\];\s*if \(!m\) return no\(\);/);
+    if (sale < 0 || !((mira >= 0 && mira < sale) || (cons >= 0 && cons < sale))) no(f, "lo retenido no se entrega por aquí: la comprobación va antes de entregar y contesta el 404 de siempre");
+  }
+  if (!sinComent(`${L}/disputas.ts`).includes("not retencion_viva(m.id)")) no(`${L}/disputas.ts`, "lo retenido no va como prueba");
+  const ru = sinComent(RUTA);
+  if (!/if \(!s \|\| s\.role !== "admin"\) return no\(\);/.test(ru) || !/await staff\(\)/.test(ru)) no(RUTA, "solo un Admin con sus dos pasos");
+  if (!/const ver = \(\) => tx\(\(c\) => auditar\(c, \{ actor: s\.id, action: "fotos\.caso\.ver"/.test(ru) || !/entregarPrivado\(req, \[[^\n]*\], cab, no, ver\)/.test(ru)) no(RUTA, "el renglón de auditoría va antes de entregar");
+  if (!antes(ru, "if (!ok) return no();", "return entregarPrivado(") || !antes(ru, "if (await esSuPersona(db(), s.id, ...r.cuentas)) return no();", "return entregarPrivado(") || !/o\.quien_subio[\s\S]*o\.sha256 = r\.sha256[\s\S]*r\.copiada_at is not null/.test(fn(RD, "copiaDelCaso"))) no(RUTA, "solo con su copia hecha, y nunca si una de las cuentas que la subieron es de su persona");
+  if (!ru.includes("abrir: (b) => abrirCopia(b, id, r.sha)") || !antes(fn(`${L}/entrega-privada.ts`, "entregarAbierto"), "if (!claro) return null;", "await alEntregar()")) no(RUTA, "se abre y se compara con su huella antes de contestar");
+  if (/max-age|public/.test(ru) || (ru.match(/private, no-store/g) ?? []).length < 2) no(RUTA, "nunca se guarda en una caché");
+
+  // (6) El equipo.
+  if (!antes(fn(ACC, "decidirRetencion"), 's.role !== "admin"', "tx(") || !fn(ACC, "retenerPorMenores").includes("await esSuPersona(") || !fn(ACC, "abrirCaso").includes("casoSoloAdmin(s, q.subject_kind)") || !fn(ACC, "puedeTrabajar").includes("<> 'retencion_legal' or m.role = 'admin'")) no(ACC, "el caso lo ve, lo toma y lo decide solo un Admin; nadie retiene lo de su persona");
+  if (!fn(ACC, "equipoDeCola").includes("(q.subject_kind <> 'retencion_legal' or m.role = 'admin')")) no(ACC, "equipoDeCola: el caso se le ofrece solo a un Admin");
+  if (!/\(q\.subject_kind <> 'retencion_legal' or \$4::boolean\)/.test(fn(ACC, "tomarSiguiente")) || !/s\.role === "admin"\]/.test(fn(ACC, "tomarSiguiente"))) no(ACC, "tomarSiguiente: el caso le toca solo a un Admin");
+  if (!/action: "fotos\.caso\.abrir", targetKind: "media", targetId: null, city: q\.city_id, after: null \}/.test(fn(ACC, "retenerPorMenores"))) no(ACC, "la auditoría de retener no dice qué foto ni por qué (queda en el caso)");
+  for (const [f, k] of [["admin-analitica", 2], ["admin-confianza", 1], ["reporte-diario", 1]]) if ((sinComent(`${L}/${f}.ts`).match(/q\.subject_kind <> 'retencion_legal'/g) ?? []).length !== k) no(`${L}/${f}.ts`, "las cuentas de las colas no incluyen el caso del Admin");
+  if (!/not \(a\.target_kind = 'media' and retencion_de_foto\(/.test(sinComent(`${L}/admin-confianza.ts`))) no(`${L}/admin-confianza.ts`, "la lista de apelaciones del equipo no incluye las que esperan al Admin");
+  const ac = sinComent(`${L}/admin-colas.ts`);
+  if ((ac.match(/\$\{LEGAL\(\d\)\}/g) ?? []).length !== 4 || !/casoSoloAdmin\(s, q\.subject_kind\)\) return null/.test(ac)) no(`${L}/admin-colas.ts`, "la lista, las cuentas y el caso lo enseñan solo a un Admin");
+
+  // (7) El respaldo.
+  const re = readFileSync(RESP, "utf8").replace(/^\s*#.*$/gm, "");
+  if (!/--exclude "\/privado\/legal\/\*\*"/.test(re) || !/s3 >\/tmp\/tl-fotos\.log 2>&1 && conservado /.test(re)) no(RESP, "lo conservado aparte va en su propia copia, fuera de la general");
+  if (!/copyto "G:medios\/privado\/legal\/\$id" "R:\$LEGAL\/\$id"/.test(re) || !/\[ "\$v" -gt 15 \]/.test(re) || !/where estado = 'levantada'/.test(re) || (re.match(/deletefile "R:\$LEGAL\//g) ?? []).length !== 1) no(RESP, "su copia va ya cifrada, sin caducidad, y sale solo si se levantó");
+  if (!/--format psh --hash MD5/.test(re) || !/\[ "\$\{a%;\*\}" != "\$\{b%;\*\}" \] \|\| \{[^\n]*"\$\{a##\*;\}" != "\$\{b##\*;\}"/.test(re)) no(RESP, "la que ya está se compara por tamaño y huella, no por el nombre");
+  const rp = readFileSync(REST, "utf8").replace(/^\s*#.*$/gm, "");
+  if (!/restaurar-prueba\.sh" --conservado/.test(re) || !/abrir-conservado\.mjs "\$\{X% \*\}" "\$\{X#\* \}"/.test(rp) || !/createHash\("sha256"\)\.update\(claro\)\.digest\("hex"\) !== sha/.test(sinComent(ABRE))) no(REST, "cada día se baja una copia del respaldo, se abre y se compara con su huella");
+
+  // (8) Toda subida, por su huella; y quien publica o aprueba.
+  for (const f of archivos) {
+    if (!/^apps\/web\/(?:app|lib)\/.*\.ts$/.test(f)) continue;
+    const crudo = readFileSync(f, "utf8");
+    if (!/insert into media|abrirImagenSubida\(|poster_url, seconds/.test(crudo)) continue;
+    const x = sinComent(f), nuevas = [...x.matchAll(/insert into media \(([^)]*)\)\s*values/g)].map((k) => k[1]);
+    if (nuevas.some((k) => !/\bsha256\b/.test(k))) no(f, "una foto nueva se anota con su huella (sha256)");
+    if (/export function abrirImagenSubida|export async function abrirImagenSubida/.test(x) || f === FR) continue;
+    if ((nuevas.length || /abrirImagenSubida\(|insert into business_videos/.test(x)) && !/\bconHuella\(|\brechazoPorHuella\(/.test(x)) no(f, "toda foto que llega pasa por su huella (lib/retencion-subida.ts)");
+  }
+  const cr = fn(RS, "rechazoPorHuella");
+  if (!antes(cr, "await contenidoRetenido(sha)", "await guardarNoPublicada(") || !fn(RS, "conHuella").includes("esFotoRetenida(e) ? await no()")) no(RS, "un contenido retenido se rechaza y queda retenido, también si se retuvo entre medias");
+  for (const [f, k] of [[ACC, 1], [`${W}/app/admin/acciones-confianza.ts`, 2], [`${W}/app/admin/acciones-negocios.ts`, 1], [`${L}/moderacion.ts`, 1]]) if ((sinComent(f).match(/\.quedoRetenida\(/g) ?? []).length !== k) no(f, "quien publica o aprueba contesta un rechazo si ese contenido está retenido");
+}

@@ -4,7 +4,7 @@ _Pantallas: APP-NEG-LISTING «ficha del negocio» (Pro y Free). Versión: 5 nov 
 
 ## Qué hace
 Muestra todo lo que necesitas saber de un negocio antes de ir o llamar: fotos, a qué se dedica, si está abierto
-ahora y hasta qué hora, a qué distancia queda, cómo atiende hoy (delivery, pickup, para comer aquí), su horario
+ahora y hasta qué hora, a qué distancia queda, cómo atiende hoy (delivery, recoger, para comer aquí), su horario
 de la semana, la dirección y, si tiene, sus preguntas frecuentes y sus sucursales o negocios del mismo dueño.
 
 Los negocios **Pro** tienen portada grande, logo, el horario completo con lo que cambia (feriados) y pestañas

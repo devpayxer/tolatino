@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { perfilDe } from "@/lib/perfil";
 import { yoMarco } from "../yo";
 import { Perfil } from "./Perfil";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Perfil · To'Latino" };
+export const generateMetadata = titulo("Perfil · To'Latino", "Profile · To'Latino");
 export const dynamic = "force-dynamic";
 
 /* USR-PERFIL (diseño profV): nombre, apellido, cómo te dicen, correo, foto; teléfono y mi ciudad. */

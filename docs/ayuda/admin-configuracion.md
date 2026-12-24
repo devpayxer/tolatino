@@ -126,7 +126,7 @@ reiniciar. Si la configuración no responde, se usan los de fábrica: las subida
 checks that the notice build stays above the minimum. Also in **Apps**: the **driver location during a delivery** (how often, minimum distance, **days kept** — 14 by default, max 90 —, whether the
 **customer sees the map** from pickup, the **impossible speed** and when a position is stale). A delivery route is opened in **Transactions ›
 View route** only with a written reason, which is audited. And the **app pipeline**: how many builds per hour the team can **request** (4), how
-many **rejected attempts per minute** it takes before answering «wait» (60) and the **max size** of a file the CI uploads (200 MB).
+many **rejected attempts per minute** it takes before answering «wait» (60) and the **max size** of a file the CI uploads (95 MB).
 
 ## Noche: plazos y el corte de las 6 PM
 - **Noche** ya se cambia aquí: cuánto responde el local una mesa (`noche_responder_min`), cuánto se guarda la mesa (`noche_mesa_guardada_min`), cuánto dura la fila «ahora» (`noche_fila_viva_min`) y el **corte para cancelar gratis** (`noche_corte_min`, 360 = 6 PM; nunca cae a menos de 2 h antes de la llegada).
@@ -154,7 +154,8 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
   interruptores **Auto · cotizar a hasta 3 talleres** (`sol_pq_auto`) y **Auto · preguntar por una pieza** (`sol_pz`): 1 = encendido, 0 =
   apagado al momento; lo ya pedido sigue su curso.
 - **Dinero › Plan Free · pedidos o citas en línea al mes** (`free_ops_cap`, 10; 0–1000): el techo de un negocio Free (pedidos, citas,
-  reservas y solicitudes en línea, por mes de su ciudad). Al llegar, su página muestra Llamar. El panel (Plan, Menú, Servicios) y el Super
+  reservas y solicitudes en línea, por mes de su ciudad). Cuenta lo que el negocio aceptó o
+  está por contestar: lo que rechazó, venció o se canceló antes de aceptarse no. Al llegar, su página muestra Llamar. El panel (Plan, Menú, Servicios) y el Super
   Admin (Planes, Catálogo) dicen el valor.
 - **Licencias:** el aviso de revisión (`lic_aviso_dias`, 14 días) también lo dice Analítica («POR VENCER EN 14 DÍAS»).
 
@@ -309,7 +310,8 @@ notices show the value from here.
   switches **Auto · quote from up to 3 shops** (`sol_pq_auto`) and **Auto · ask for a part** (`sol_pz`): 1 = on, 0 = off right away; requests
   already sent carry on.
 - **Money › Free plan · online orders or appointments per month** (`free_ops_cap`, 10; 0–1000): the ceiling for a Free business (online
-  orders, appointments, reservations and requests, per month of its city). When it is reached, its page shows Call. The dashboard (Plan, Menu,
+  orders, appointments, reservations and requests, per month of its city). It counts what the business accepted or
+  still has to answer: what was declined, expired or cancelled before being accepted does not count. When it is reached, its page shows Call. The dashboard (Plan, Menu,
   Services) and the Super Admin (Plans, Catalog) state the value.
 - **Licenses:** the review notice (`lic_aviso_dias`, 14 days) is also stated by Analytics («EXPIRING IN 14 DAYS»).
 
