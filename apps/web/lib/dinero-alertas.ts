@@ -637,7 +637,8 @@ export async function cerrarAlertasResueltas(): Promise<number> {
                      -- 9v · La retención que no se soltó al cancelar (cobros › devolverAlCancelar, sujeto 'liberar:<cobro>'): se cierra sola cuando el cobro deja de estar retenido.
                      -- 25 nov (revisión de 483a3af) · Y lo aceptado que Stripe ya no dejaba cobrar (cobros › cobrarOperacion, sujeto 'cobrar:<cobro>'): igual, cuando el cobro
                      -- deja de estar retenido (se soltó o se cobró). Las demás de hold_stuck con sujeto no: alguien mira en Stripe.
-                     union all select case when z.status = 'held' then 'pending' else 'released' end from payments z where a.kind = 'hold_stuck' and a.subject_id ~ '^(liberar|cobrar):[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
+                     -- S-130 · Lo aprobado de una cita que venció sin cobrarse (soltado con su monto por cobrar) no la cierra: ese dinero lo resuelve el equipo.
+                     union all select case when z.status = 'held' or (z.status = 'released' and z.kind in ('estimate', 'extra') and z.capture_target_cents > 0) then 'pending' else 'released' end from payments z where a.kind = 'hold_stuck' and a.subject_id ~ '^(liberar|cobrar):[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      -- S-128 · Lo aprobado que no se cobró por una disputa abierta (estimados › cobrarLiquidacion, sujeto 'disputa:<operación>', una por cita): cuando no queda
                      -- nada de eso sin cobrar. La retención que venció (soltada con su monto por cobrar) la deja abierta: ese dinero lo resuelve el equipo.
                      union all select case when exists (select 1 from payments z where z.operation_id = y.id and z.kind in ('estimate', 'extra') and z.status in ('held', 'released') and z.capture_target_cents > 0) then 'pending' else 'released' end

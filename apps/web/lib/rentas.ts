@@ -10,7 +10,7 @@ import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { cuentaActiva, depositoVisible } from "./cuenta-activa";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
-import { anotarRentaDeMas, comision, repararRentasDeMas, soltarSuelta, SU_LLAVE, terminarRentaDeMas, VUELVE, type ContextoSuelta, type FinDeMas, type Suelta } from "./cobros";
+import { alertarNoSeCobra, anotarRentaDeMas, CAPTURA_TERMINAL, comision, repararRentasDeMas, soltarSuelta, SU_LLAVE, terminarRentaDeMas, VUELVE, YA_NO_SE_COBRA, type ContextoSuelta, type FinDeMas, type Suelta } from "./cobros";
 import { sinParte } from "./partes-vivas";
 import { esCobroRenta, pasarela } from "./pagos/pasarela";
 import { usd as money } from "./dinero-comun";
@@ -999,12 +999,16 @@ async function liquidarDeposito(rid: string): Promise<void> {
   if (objetivo > 0) {
     const fee = Math.min(await comision(db(), "renta", Math.min(objetivo, x.lateC)), objetivo); // la comisión va sobre los días tarde (renta), no sobre el daño
     const r = await pasarela.cobrar(P.pi, objetivo, fee);
-    if (!r.ok) return; // se reintenta en el próximo barrido
+    if (!r.ok) { // se reintenta en el próximo barrido; S-130 · lo que la pasarela ya no deja cobrar, no: el equipo lo sabe una vez (YA_NO_SE_COBRA)
+      await qAcceso({ sistema: "rentas" }, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint and status = 'held'`, [P.id, r.codigo ?? "error"]);
+      if (CAPTURA_TERMINAL.has(r.codigo ?? "")) await alertarNoSeCobra(x.op, P.id, objetivo, r.codigo!);
+      return;
+    }
     // 25 nov · Ya capturado (reintento o respuesta perdida): se anota lo que Stripe capturó de verdad (r.cobrado), no lo pedido.
     const real = r.cobrado ?? objetivo;
     const tocada = await tx(async (c) => {
       if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "rentas" }); // Seguridad · S-02 (0471)
-      const u = await c.query(`update payments set status = 'captured', amount_cents = $2, fee_cents = least($3::int, $2::int), captured_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [P.id, real, fee]);
+      const u = await c.query(`update payments set status = 'captured', amount_cents = $2, fee_cents = least($3::int, $2::int), captured_at = now(), failure_code = null, updated_at = now() where id = $1::bigint and status = 'held'`, [P.id, real, fee]);
       if (!u.rowCount) return false;
       if (x.dmgSt === "accepted") await c.query(`update rentals set damage_status = 'charged', updated_at = now() where id = $1::bigint`, [rid]);
       await ev(c, x.op, "payment_captured", "system", null, { es: `Del depósito se descontaron ${money(real)}; el resto se liberó`, en: `${money(real)} taken from the deposit; the rest was released` });
@@ -1326,7 +1330,7 @@ export async function barrerRentas(f: { negocio?: string; userId?: string; numer
   const RR = await import("./renovar-retencion");
   const R = (await qAcceso<{ id: string }>({ sistema: "rentas" }, 
     `select p.id::text from payments p join rentals r on r.operation_id = p.operation_id join operations o on o.id = r.operation_id
-      where ${W} and p.kind = 'security' and p.status = 'held' and p.held_at < now() - make_interval(hours => ${RR.HORAS_RENOVAR})
+      where ${W} and p.kind = 'security' and p.status = 'held' and p.held_at < now() - make_interval(hours => ${RR.HORAS_RENOVAR}) and not ${YA_NO_SE_COBRA}
         and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))
         and not exists (select 1 from hold_renewals h join gateway_checks g on g.subject_kind = 'hold_renewals' and g.subject_id = h.id
                          where h.payment_id = p.id and h.status = 'pending' and g.at > now() - make_interval(mins => ${(await import("./consulta-pasarela")).CADA_MIN}))
@@ -1340,7 +1344,8 @@ export async function barrerRentas(f: { negocio?: string; userId?: string; numer
   // 9t6 · (Una renovación en camino no estorba: si la renta vuelve mientras tanto, el depósito viejo se liquida y la nueva, si salió, se suelta sola.)
   const L = (await qAcceso<{ rid: string }>({ sistema: "rentas" }, `select r.id::text as rid from rentals r join operations o on o.id = r.operation_id join payments p on p.operation_id = r.operation_id and p.kind = 'security' and p.status = 'held'
         and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))
-      where ${W} and r.status = 'back' and (r.damage_status is null or r.damage_status in ('accepted', 'waived', 'charged')) order by p.held_at, r.id limit 10`, A)).rows;
+      where ${W} and r.status = 'back' and (r.damage_status is null or r.damage_status in ('accepted', 'waived', 'charged'))
+        and not (r.late_cents + case when r.damage_status in ('accepted', 'charged') then coalesce(r.damage_cents, 0) else 0 end > 0 and ${YA_NO_SE_COBRA}) order by p.held_at, r.id limit 10`, A)).rows;
   await B.cada(L, (x) => `renta ${x.rid}`, (x) => liquidarDeposito(x.rid));
   // 6. S-82 (24 dic) · Lo que se cobró de más y quedó sin devolver (cobros › repararRentasDeMas).
   if (!f.userId) await B.uno("de más", () => repararRentasDeMas({ negocio: f.negocio, numero: f.numero }));
