@@ -8,6 +8,7 @@ import { db } from "./db";
 import { ponerAcceso } from "./acceso-db";
 import { aceptan, nombreSeguro, precioSalud, precioSinSeguro, esDesde, sinSeguroDe, type CatSeguro, type Clinica, type SeguroRef } from "./salud-compat";
 import { herramientaSP } from "./salud-pro";
+import { edadMinima } from "./catalogo-sub";
 import { precioCambio } from "./total-servicio";
 
 /* El Booking de Doctores (Fase 4 · 4j · neg-salud-flow.js APP-NEG-SALUD-BOOKING: 1 Tu seguro + para quién + motivo → 2 Día y
@@ -66,7 +67,7 @@ export async function horasSalud(negocio: string, svc: string, con: string, i0: 
   return { dias, sl, sig, dur };
 }
 
-export type CitaSaludIn = { vistoGratis?: boolean; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; pagoSin?: boolean; clave: string };
+export type CitaSaludIn = { vistoGratis?: boolean; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; pagoSin?: boolean; mayor?: boolean; clave: string };
 type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true; seguro?: true };
 const no = (es: string, en: string, extra?: { hora?: true; precio?: true; seguro?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
@@ -94,6 +95,10 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const tipo = tipoSalud(s.subs), conSeguro = preguntaSeguro(tipo);
     if (!preguntaMotivo(tipo)) why = null;
     if (conSeguro === (para === "mascota")) { if (conSeguro) { await c.query("rollback"); return no("Elige para quién es.", "Choose who it is for."); } para = "mascota"; }
+    // La edad mínima del servicio (service_templates.age_min), por la única puerta de edad. Se confirma y no se guarda: es un dato más de la persona.
+    const edadMin = conSeguro ? await edadMinima(negocio, [s.id], c) : 0;
+    if (edadMin && para === "hijo") { await c.query("rollback"); return no(`Este servicio es solo para mayores de ${edadMin} años.`, `This service is only for people ${edadMin} or older.`); }
+    if (edadMin && f.mayor !== true) { await c.query("rollback"); return no(`Confirma que la persona tiene ${edadMin} años o más.`, `Confirm the person is ${edadMin} or older.`); }
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma citas en línea por ahora: llama ${alSitio(tipo)}.`, `${x.name} is not taking online visits right now: call ${sitioSalud(tipo, false)}.`); }

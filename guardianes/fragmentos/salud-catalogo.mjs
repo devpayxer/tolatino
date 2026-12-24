@@ -1,7 +1,8 @@
 // 23 dic (Doctores · DO-2, docs/diseno/plan/doctores-do2.md; decisión GL) · Guardián saludCatalogo: las formas de cobro, los seguros y las preguntas de Doctores.
 //   (1) pedir una consulta nunca crea depósito, retención ni cobro, sea cual sea la forma;  (2) «Sin costo» sale solo con el seguro que el consultorio marcó en ESE
 //   servicio, y el servidor guarda solo de los que acepta;  (3) los idiomas son los que dijo (nada de fábrica);  (4) ningún sugerido de Doctores pregunta por la
-//   salud de nadie: solo logística;  (5) la licencia de una persona no pasa por la del negocio, ni al revés;  (6) una aseguradora se lee con su estado, y el Medicaid de otro estado no se da por aceptado.
+//   salud de nadie: solo logística;  (5) la licencia de una persona no pasa por la del negocio, ni al revés;  (6) una aseguradora se lee con su estado, y el Medicaid de otro estado no se da por aceptado;
+//   (7) un servicio con edad mínima no se pide para un hijo ni sin confirmarla, y lo decide el servidor.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesSaludCatalogo.cjs. Lo que pasa de verdad: pruebas/e2e/doc-catalogo.cjs.
 import { readdirSync } from "node:fs";
 const G = "saludCatalogo";
@@ -28,6 +29,8 @@ export function saludCatalogo({ codigo, readFileSync, existsSync, falla, sinCome
   for (const f of codigo.filter((x) => /^apps\/web\/(?:lib|app)\/.*\.tsx?$/.test(x)))
     for (const q of sinComent(f).split("`")) if (/\b(?:from|join|update)\s+insurers\b/.test(q) && !/\bstate\s*(?:=|<>)|\bstate\b[^`]*\bgroup by\b|select distinct state\b/.test(q)) falla(G, f, 0, "una aseguradora se lee o se cambia con su estado: (state, key)");
   if (!/!deOtroEstado\(c\.st, x\)/.test(co)) falla(G, CO, 0, "el Medicaid o CHIP de otro estado no se da por aceptado");
+  // (7)
+  if (!/const edadMin = conSeguro \? await edadMinima\(negocio, \[s\.id\], c\) : 0;\s*if \(edadMin && para === "hijo"\) \{ await c\.query\("rollback"\); return no\([^;]*;\s*\}\s*if \(edadMin && f\.mayor !== true\) \{ await c\.query\("rollback"\); return no\(/.test(ci)) falla(G, CI, 0, "la cita exige la edad mínima del servicio: ni para un hijo ni sin confirmarla");
   // (4) · en la lista y en toda migración que cargue sugeridos de Doctores
   let n = 0;
   const mirar = (o) => { if (Array.isArray(o)) o.forEach(mirar); else if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) { if (k === "preguntas" && Array.isArray(v)) for (const q of v) { n++; if (DE_SALUD.test(`${q?.es} ${q?.en}`)) falla(G, CAT, 0, `un sugerido pregunta por la salud: ${String(q?.es).slice(0, 80)} (va como aviso, no como respuesta)`); } else mirar(v); } };

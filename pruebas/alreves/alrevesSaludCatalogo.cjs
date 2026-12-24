@@ -18,6 +18,8 @@ const casos = [
   ['apps/web/app/panel/acciones.ts', " and k.holder <> 'negocio')", ')', 'del negocio no se carga a una persona'],
   ['apps/web/lib/salud-pro.ts', 'where not hidden and state = ', 'where not hidden and key <> ', 'con su estado'],
   [CO, '!deOtroEstado(c.st, x) && ', '', 'de otro estado no se da'],
+  [CI, 'if (edadMin && f.mayor !== true) {', 'if (edadMin && f.mayor === false) {', 'exige la edad mínima'],
+  [CI, 'if (edadMin && para === "hijo") {', 'if (edadMin > 18 && para === "hijo") {', 'exige la edad mínima'],
   // Los sinónimos de Doctores van entre comillas dobles (generar.mjs, arrTexto): el guardián de menores sigue viendo una columna o una clave de datos en esa migración.
   [V, 'commit;', 'alter table subcategory_profiles add column vacunas text;\ncommit;', '«vacunas»', 'ninosSinDatosSensibles'],
   [V, "('NEG-SALUD-01', 'poner_vacunas',", "('NEG-SALUD-01', 'vacunas',", '«vacunas»', 'ninosSinDatosSensibles'],

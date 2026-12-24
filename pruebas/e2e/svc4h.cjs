@@ -22,10 +22,13 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   ok(!!(await vis(d.getByText('Gratis con tu seguro', { exact: true }))) && !!(await vis(d.getByText('Por video', { exact: true }))), 'salud: consulta · por video · sin cita · gratis con tu seguro · precio fijo');
   await (await vis(d.getByLabel('NOMBRE', { exact: true }))).fill('Vacuna de la gripe');
   await clic(d.getByText('Gratis con tu seguro', { exact: true }));
-  ok(!(await vis(d.getByLabel('PRECIO SIN SEGURO', { exact: true }))), 'gratis con tu seguro: sin campo de precio');
+  // DO-2 · Dice con qué seguros no cuesta (sin marcar ninguno no se guarda) y, si quiere, el precio sin seguro: dejarlo vacío no lo vuelve gratis.
+  ok(!!(await vis(d.getByText('CON CUÁLES NO CUESTA').first())) && !!(await vis(d.getByLabel('PRECIO SIN SEGURO', { exact: true }))), 'gratis con tu seguro: pide con cuáles y el precio sin seguro');
   await (await vis(d.getByLabel('IMPORTANTE · OPCIONAL', { exact: true }))).fill('Si tienes fiebre hoy, espera a sentirte bien.');
   await d.screenshot({ path: OUT + 'h2-svc-salud-nuevo-d.png', fullPage: true });
-  await d.getByRole('button', { name: 'Agregar', exact: true }).last().click();
+  await d.getByRole('button', { name: 'Agregar', exact: true }).last().click(); await d.getByText(/Marca con qué seguros no cuesta/).first().waitFor({ timeout: 20000 });
+  ok(sql(`select count(*) from items where business_id = '${S}' and name->>'es' = 'Vacuna de la gripe' and removed_at is null`) === '0', 'sin marcar un seguro no se guarda');
+  await clic(d.getByText('Medicaid', { exact: true })); await d.getByRole('button', { name: 'Agregar', exact: true }).last().click();
   ok(await espera(() => sql(`select svc_kind || '|' || price_cents || '|' || (svc_attrs->'no'->0->>'es') from items where business_id = '${S}' and name->>'es' = 'Vacuna de la gripe' and removed_at is null`), 'free|0|Si tienes fiebre hoy, espera a sentirte bien.') === 'free|0|Si tienes fiebre hoy, espera a sentirte bien.', 'guardado: gratis con seguro, $0, IMPORTANTE');
   // ── Profesionales ──
   await entrar(d, '5705550255');

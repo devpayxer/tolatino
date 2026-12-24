@@ -3,7 +3,7 @@
 //   la persona necesita («examen para el trabajo», «limpieza dental», «vacuna de la rabia»).  3. «Gratis con tu seguro» sale solo con el seguro que marcó el consultorio.
 //   4. Veterinario: ni seguro, ni «para quién», ni motivo, ni 911; la cita entra aunque no atienda sin seguro y no guarda nada de eso, lo mande quien lo mande.
 //   5. Farmacia: se le dice farmacia y no pregunta el motivo; si la pantalla lo manda, no se guarda.  6. Una aseguradora de otro estado no la acepta un consultorio de este.
-//   7. La farmacia, el laboratorio y la agencia tienen su licencia de negocio.  Capturas (teléfono y computadora, español e inglés) en CAP_DIR.
+//   7. Un servicio para mayores de 18 no se pide para un hijo ni sin confirmar la edad.  8. La farmacia, el laboratorio y la agencia tienen su licencia de negocio.  Capturas (teléfono y computadora, español e inglés) en CAP_DIR.
 // Usa un consultorio de la semilla y lo devuelve como estaba. Guardián: saludCatalogo.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const fs = require('fs'), { randomUUID } = require('crypto'), { execSync } = require('child_process');
@@ -24,10 +24,11 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 (async () => {
   const antes = JSON.parse(sql(`select json_build_object('subs', (select subcategory_ids from businesses where id = '${S}'), 'h', (select row_to_json(h) from health_settings h where business_id = '${S}'))`));
   const lista = (a) => `'{${(a ?? []).join(',')}}'`, subs = (...n) => sql(`update businesses set subcategory_ids = ${lista(n.map((x) => 'NEG-SALUD-' + x))} where id = '${S}'`), pon = (o) => sql(`update health_settings set ${o} where business_id = '${S}'`);
-  const metidos = []; let CLI = null, NJ = false; const br = await chromium.launch(), err = [];
+  const metidos = []; let CLI = null, NJ = false, ENC = null; const br = await chromium.launch(), err = [];
   try {
     console.log('1 · El catálogo');
-    ok(sql(`select count(*) from subcategory_profiles p join subcategories s on s.id = p.subcategory_id where s.category_id = 'NEG-SALUD'`) === '60', 'las 60 subcategorías tienen su perfil');
+    ok(sql(`select count(*) from subcategory_profiles p join subcategories s on s.id = p.subcategory_id where s.category_id = 'NEG-SALUD'`) === '57', '57 de las 60 subcategorías tienen su perfil');
+    ok(sql(`select string_agg(subcategory_id, ',' order by subcategory_id) from subcategory_controls where control = 'abogado' and subcategory_id like 'NEG-SALUD-%'`) === 'NEG-SALUD-38,NEG-SALUD-40,NEG-SALUD-57', 'las otras tres (psiquiatría, adicciones y telemedicina) esperan a un abogado y no salen');
     const activos = Number(sql(`select count(*) from service_templates t join subcategories s on s.id = t.subcategory_id where s.category_id = 'NEG-SALUD' and t.status = 'on'`)); ok(activos > 200, `${activos} sugeridos cargados y encendidos`);
     ok(sql(`select count(*) from service_templates t join subcategories s on s.id = t.subcategory_id where s.category_id = 'NEG-SALUD' and t.questions::text ~* '(compensaci[oó]n del trabajo|silla de ruedas|en ayunas|embarazad|diab[eé]t|qu[eé] medicin|s[ií]ntoma)'`) === '0', 'ninguna pregunta pide un dato de salud');
 
@@ -89,12 +90,25 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
     r = await pedir(LIMP, { seg: NJM, para: 'yo' }); ok(r?.ok === false && r.seguro === true, 'el Medicaid de New Jersey no lo acepta un consultorio de Pennsylvania');
     r = await pedir(LIMP, { seg: MED, para: 'yo' }); ok(r?.ok === true, 'el de Pennsylvania, sí' + (r?.ok ? '' : ' · ' + JSON.stringify(r))); limpiar();
 
-    console.log('7 · Licencias de negocio');
+    console.log('7 · Edad mínima');
+    const BOT = meter('43', 'toxina_botulinica', 30000), prendida = sql(`select catalog_on from categories where id = 'NEG-SALUD'`);
+    ok(sql(`select age_min from service_templates t join items i on i.template_id = t.id where i.id = ${BOT}`) === '18', 'un servicio de medicina estética es para mayores de 18');
+    sql(`update categories set catalog_on = true where id = 'NEG-SALUD'`); ENC = prendida;
+    pon(`uninsured = true`);
+    r = await pedir(BOT, { seg: 'none', para: 'hijo', mayor: true }); ok(r?.ok === false && /mayores de 18/.test(r.msg.es), 'no se pide para un hijo, aunque la pantalla diga que sí tiene la edad');
+    r = await pedir(BOT, { seg: 'none', para: 'yo' }); ok(r?.ok === false && /18 años o más/.test(r.msg.es), 'sin confirmar la edad no entra');
+    r = await pedir(BOT, { seg: 'none', para: 'yo', mayor: true }); ok(r?.ok === true && !/mayor/.test(JSON.stringify(cita(r.numero).d)), 'confirmada, entra; la edad no se guarda'); limpiar();
+    await c.goto(`${B}/n/${S}/consulta?s=${BOT}`); await c.getByText('Para mí', { exact: true }).first().click(); await c.getByRole('checkbox', { name: /Tengo 18 años o más/ }).waitFor({ timeout: 20000 }); await c.screenshot({ path: OUT + 'do2-edad-m.png', fullPage: true });
+    await c.getByText('Para mi hijo o hija', { exact: true }).first().click(); ok(/solo para mayores de 18/.test(await texto(c)), 'la pantalla lo dice antes de enviar');
+    sql(`update categories set catalog_on = ${prendida === 't'} where id = 'NEG-SALUD'`); ENC = null;
+
+    console.log('8 · Licencias de negocio');
     ok(Number(sql(`select count(*) from license_kinds where category_id = 'NEG-SALUD' and holder in ('negocio', 'ambos')`)) >= 3, 'farmacia, laboratorio y agencia tienen dónde subir la suya');
     ok(!err.length, `sin errores en el navegador${err.length ? ': ' + err[0] : ''}`);
   } finally {
     if (CLI) { sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = '${CLI}' and status in ('pending', 'confirmed')`); sql(`update user_insurances set removed_at = now() where user_id = '${CLI}'`); }
     if (metidos.length) sql(`update items set removed_at = now() where id in (${metidos.join(',')})`);
+    if (ENC !== null) sql(`update categories set catalog_on = ${ENC === 't'} where id = 'NEG-SALUD'`);
     if (NJ) sql(`update insurers set hidden = true where state = 'NJ'`);
     const h = antes.h; pon(`insurers = ${lista(h.insurers)}, uninsured = ${h.uninsured}, cash_cents = ${h.cash_cents ?? 'null'}, new_patients = ${h.new_patients}`); sql(`update businesses set subcategory_ids = ${lista(antes.subs)} where id = '${S}'`);
     await br.close();

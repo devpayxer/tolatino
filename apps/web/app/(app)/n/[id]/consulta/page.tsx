@@ -5,6 +5,7 @@ import { idioma } from "@/lib/idioma";
 import { saludPublico } from "@/lib/salud-publico";
 import { Consulta } from "./Consulta";
 import { valor } from "@/lib/config";
+import { edadMinima } from "@/lib/catalogo-sub";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Booking · To'Latino" };
@@ -20,5 +21,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const con = sp.c && sa.gente.some((p) => p.id === sp.c) ? sp.c : "any";
   const seg = sp.seg && sa.segs.some((x) => x.id === sp.seg) ? sp.seg : null;
   // 9n-5 · A los cuántos días se borra la nota (Configuración · sp_notas_purga_dias).
-  return <Consulta sa={sa} svcId={s.id} con0={con} seg0={seg} notaDias={await valor("sp_notas_purga_dias")} es={lang === "es"} yo={!!u} />;
+  return <Consulta sa={sa} svcId={s.id} con0={con} seg0={seg} notaDias={await valor("sp_notas_purga_dias")} edadMin={sa.tipo === "mascota" ? 0 : await edadMinima(id, [s.id])} es={lang === "es"} yo={!!u} />;
 }

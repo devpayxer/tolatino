@@ -31,7 +31,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const PARA = [["yo", "Para mí", "For me"], ["hijo", "Para mi hijo o hija", "For my child"], ["otro", "Para otra persona", "For someone else"]] as const;
 const WHY = [["nuevo", "Algo nuevo", "Something new"], ["seguimiento", "Seguimiento", "Follow-up"], ["receta", "Receta o resultados", "Prescription or results"], ["papeles", "Papeles (trabajo, escuela)", "Forms (work, school)"], ["chequeo", "Chequeo", "Checkup"]] as const;
 
-export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: SaludPublico; svcId: string; con0: string; seg0: string | null; notaDias: number; es: boolean; yo: boolean }) {
+export function Consulta({ sa, svcId, con0, seg0, notaDias, edadMin, es, yo }: { sa: SaludPublico; svcId: string; con0: string; seg0: string | null; notaDias: number; edadMin: number; es: boolean; yo: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const conSeg = preguntaSeguro(sa.tipo), sitio = sitioSalud(sa.tipo, es), Sitio = mayus(sitio); // DO-2 · qué se pregunta y cómo se le dice al lugar
@@ -44,6 +44,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
   const v = useSalud(sa, es, elegirSeg)!;
   const [para, setPara] = useState<string>(conSeg ? "" : "mascota"), [why, setWhy] = useState<string | null>(null), [nota, setNota] = useState("");
   const [con, setCon] = useState(con0), [paso, setPaso] = useState(0), [i, setI] = useState(0), [hSel, setH] = useState<number | null>(null), [H, setHoras] = useState<HorasSalud | null>(null), [cargando, setCargando] = useState(true);
+  const [mayor, setMayor] = useState(false), edadOk = !edadMin || (mayor && para !== "hijo"); // la edad mínima del servicio: se confirma, no se guarda
   const [interp, setInterp] = useState(false), [sms, setSms] = useState(true), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const clave = useRef(uuid());
   useEffect(() => { let vivo = true; setCargando(true); void horasDeConsulta(sa.negocio.id, s.id, con, i).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [sa.negocio.id, s.id, con, i]);
@@ -62,14 +63,14 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
   const cuandoL = hSel != null ? `${cap(diaL)} · ${horaL(hSel)}` : E2("Elige día y hora", "Choose day and time");
   const ok0 = segOk && !!para, ok1 = hSel != null, listo = ok0 && ok1;
   const okPaso = paso === 0 ? ok0 : paso === 1 ? ok1 : listo;
-  const falta = !segRef ? E2("Agrega tu seguro o elige «No tengo seguro»", "Add your insurance or choose “No insurance”") : cp && !cp.puede ? E2("Elige un seguro que acepten u otro lugar", "Choose an insurance they take or another place") : !segOk ? E2("Elige cómo quieres seguir", "Choose how to continue") : !para ? E2("Elige para quién es", "Choose who it is for") : hSel == null ? E2("Elige día y hora", "Choose day and time") : "";
+  const falta = !segRef ? E2("Agrega tu seguro o elige «No tengo seguro»", "Add your insurance or choose “No insurance”") : cp && !cp.puede ? E2("Elige un seguro que acepten u otro lugar", "Choose an insurance they take or another place") : !segOk ? E2("Elige cómo quieres seguir", "Choose how to continue") : !para ? E2("Elige para quién es", "Choose who it is for") : !edadOk ? E2(`Es solo para mayores de ${edadMin}`, `Only for people ${edadMin} or older`) : hSel == null ? E2("Elige día y hora", "Choose day and time") : "";
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const volver = () => router.push(`/n/${sa.negocio.id}?tab=svc`);
   const enviar = async () => {
     if (!listo || ocupado || hSel == null || !segSel) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirConsulta(sa.negocio.id, { svc: s.id, vistoGratis: esGratis(s), con, i, m: hSel, seg: segSel, para, why, nota, interp, sms, pagoSin: pideSin && pagoSin, clave: clave.current })
+    const r = await pedirConsulta(sa.negocio.id, { svc: s.id, vistoGratis: esGratis(s), con, i, m: hSel, seg: segSel, para, why, nota, interp, sms, pagoSin: pideSin && pagoSin, ...(edadMin ? { mayor } : {}), clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
@@ -105,8 +106,13 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
           </div>)}
       </div>}
       {conSeg && <div><div className={K}>{E2("¿PARA QUIÉN ES?", "WHO IS IT FOR?")}</div>
-        <div className="mt-2 flex flex-wrap gap-2">{PARA.map(([k, a, b]) => <Chip key={k} variant={para === k ? "selected" : "filter"} onClick={() => setPara(k)}>{es ? a : b}</Chip>)}</div>
+        <div className="mt-2 flex flex-wrap gap-2">{PARA.map(([k, a, b]) => <Chip key={k} variant={para === k ? "selected" : "filter"} onClick={() => { setPara(k); setMayor(false); }}>{es ? a : b}</Chip>)}</div>
         {para === "hijo" && <div className="mt-2 rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{E2("Escribe su nombre y edad en la nota. Un adulto responsable va con el niño o la niña.", "Write their name and age in the note. A responsible adult comes with the child.")}</div>}
+        {edadMin > 0 && para === "hijo" && <div role="alert" className="mt-2 rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-danger">{E2(`Este servicio es solo para mayores de ${edadMin} años.`, `This service is only for people ${edadMin} or older.`)}</div>}
+        {edadMin > 0 && !!para && para !== "hijo" && <button type="button" role="checkbox" aria-checked={mayor} onClick={() => setMayor(!mayor)} className={`mt-2.5 flex w-full items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${mayor ? "border-[1.5px] border-ink" : "border border-ink/10"}`}>
+          <span className={`grid h-5 w-5 flex-none place-items-center rounded-[6px] ${mayor ? "bg-ink" : "border-[1.5px] border-ink/25"}`}>{mayor && <Icon name="check" size={12} color="var(--tl-white)" strokeWidth={2.6} />}</span>
+          <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{para === "yo" ? E2(`Tengo ${edadMin} años o más`, `I am ${edadMin} or older`) : E2(`La persona tiene ${edadMin} años o más`, `The person is ${edadMin} or older`)}</span><span className="mt-0.5 block text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Pueden pedir identificación al llegar.", "They may ask for ID on arrival.")}</span></span>
+        </button>}
         {para === "otro" && <div className="mt-2 rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{E2("La persona tiene que estar de acuerdo con la cita.", "The person has to agree to the visit.")}</div>}
       </div>}
       {preguntaMotivo(sa.tipo) && <div><div className={K}>{E2("¿PARA QUÉ ES LA CITA? · OPCIONAL", "WHAT IS THE VISIT FOR? · OPTIONAL")}</div>
