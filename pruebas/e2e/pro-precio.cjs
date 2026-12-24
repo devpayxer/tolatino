@@ -25,7 +25,7 @@ const P = { modo: () => 'simulador', ...modosDelSandbox(), cobros: [],
   cliente: async () => null, intento: async () => null, liberar: async () => ({ ok: true }), buscarCobro: async () => ({ ok: false }) };
 const K = cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': {}, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas });
 const correos = [];
-const con = (usd) => cargar('apps/web/lib/suscripcion.ts', { './video-archivo': { conciliarPronto() {} }, './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D,
+const con = (usd) => cargar('apps/web/lib/suscripcion.ts', { './video-archivo': { conciliarPronto: () => undefined }, './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D,
   './pagos/pasarela': { pasarela: P, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: usd, AVISO_SUBIDA_DIAS: 30 }, './avisos': avisos, './barrido-uno': cargar('apps/web/lib/barrido-uno.ts', { './db': D }),
   './correo/recibos': { reciboPro: async () => undefined, avisoSubePro: async (...x) => { correos.push(x); } }, './dinero-alertas': alertas, './consulta-pasarela': K });
 const S30 = con(30), S40 = con(40), S20 = con(20);
@@ -34,7 +34,7 @@ const persona = async (pm) => { const u = (await q1(`insert into users (phone, f
   await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated) values ($1, $2, 'visa', '4242', '12/30', true, true)`, [u, pm]); return u; };
 let nn = 0;
 const negocio = async () => { const b = `${MIOS}${++nn}`, pm = `pm_fake_ppr_${RUN}_${nn}`, u = await persona(pm);
-  await db.query(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', $2)`, [b, `Precio ${RUN} ${nn}`]); return { b, u, pm }; };
+  await db.query(`insert into businesses (id, city_id, category_id, name, owner_user_id) values ($1, 'hzl', 'NEG-FOOD', $2, $3::uuid)`, [b, `Precio ${RUN} ${nn}`, u]); return { b, u, pm }; };
 const fila = (b) => q1(`select status, price_cents as p, price_next_cents as sig, price_next_from as desde, current_period_end as fin, cycle from subscriptions where business_id = $1`, [b]);
 const cobrado = async (b) => (await db.query(`select amount_cents as m from subscription_events where business_id = $1 and kind = 'charged' order by id`, [b])).rows.map((x) => x.m);
 const activo = async (o = {}) => { const x = await negocio(); await db.query(`insert into subscriptions (business_id, status, cycle, payer_user_id, card_pm, price_cents, current_period_end) values ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7::int))`,
@@ -80,7 +80,7 @@ const vence = (b, sube = false) => db.query(`update subscriptions set current_pe
       await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, simulated) values ($1, $2, 'visa', '1111', '12/30', true)`, [x.u, pm2]);
       const r = await S40.seguirConPro(x.b, x.u, pm2, 'month', undefined), f = await fila(x.b);
       ok(r.ok && f.p === 3000 && f.sig === 4000, 'otra tarjeta de la misma persona: su precio y su aviso siguen', { r, f });
-      const pm3 = `pm_fake_ppr_${RUN}_c`, u3 = await persona(pm3); await S40.seguirConPro(x.b, u3, pm3, 'month', undefined);
+      const pm3 = `pm_fake_ppr_${RUN}_c`, u3 = await persona(pm3); await db.query(`update businesses set owner_user_id = $2::uuid where id = $1`, [x.b, u3]); await S40.seguirConPro(x.b, u3, pm3, 'month', undefined);
       ok((await fila(x.b)).sig === null, 'paga otra persona: el aviso a la anterior no cuenta');
       await S40.avisarSubidasPro(); ok(A.subidas.filter((z) => z.u === u3).length === 1 && (await fila(x.b)).sig === 4000, 'y a ella se le avisa con su plazo'); }
 
