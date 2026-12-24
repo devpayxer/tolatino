@@ -132,10 +132,10 @@ export function useToast() {
 }
 
 
-export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, conteo, vencidos, total, visibles, caso, puedeAprobar, apelarDias = 0, slas = {}, puedeRepartir = false, ajustes = null, esAdmin = false, cfgTxt = {}, ayudaH, papeles = null, fusiones = [] }: {
+export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, conteo, vencidos, total, visibles, caso, puedeAprobar, apelarDias = 0, slas = {}, puedeRepartir = false, ajustes = null, esAdmin = false, cfgTxt = {}, ayudaH, papeles = null, fusiones = { L: [], hay: 0 } }: {
   casos: CasoLista[]; hay?: number; pag?: number; porPagina?: number; conteo: Record<string, number>; vencidos: number; total: number; visibles: Cola[]; caso: Caso | null; puedeAprobar: boolean; apelarDias?: number; slas?: Partial<Record<Cola, number>>;
   puedeRepartir?: boolean; ajustes?: AjustesColas | null; esAdmin?: boolean; cfgTxt?: Record<string, number>;
-  fusiones?: FusionConDinero[]; // 24 dic · las cuentas ya fusionadas que dejaron dinero o un reclamo atrás
+  fusiones?: { L: FusionConDinero[]; hay: number }; // 24 dic · las cuentas ya fusionadas que dejaron dinero o un reclamo atrás
   papeles?: number | null; // 9w-9b · los documentos de repartidores por revisar (null = el rol no los ve)
   ayudaH: number; // 9n-5 · las horas del negocio para responder una ayuda (Configuración · ayuda_negocio_h)
 }) {
@@ -788,7 +788,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
         : <PanelBloques bloques={[{ type: "empty", icon: "check", t: E2("Nada por aquí", "Nothing here"), s: E2("Esta cola está al día con los filtros que elegiste.", "This queue is up to date with the filters you chose.") }]} />}
       {/* 9n-3 · De a 50 casos por página (antes se cortaba en 200 sin avisar): el contador y las pestañas cuentan TODOS. */}
       {hay > porPagina ? <A.Pager label={`${(pag - 1) * porPagina + 1}–${Math.min(hay, pag * porPagina)} · ${hay}`} hasPrev={pag > 1} hasNext={pag * porPagina < hay} onPrev={() => ir({ pag: String(pag - 1), caso: null })} onNext={() => ir({ pag: String(pag + 1), caso: null })} /> : null}
-      {fusiones.length ? <FusionesConDinero L={fusiones} en={en} abrir={(h) => router.push(h)} /> : null}
+      {fusiones.hay ? <FusionesConDinero {...fusiones} en={en} abrir={(h) => router.push(h)} /> : null}
     </div>
   );
   if (conf && !caso) return (

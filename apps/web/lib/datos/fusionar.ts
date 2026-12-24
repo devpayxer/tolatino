@@ -358,8 +358,8 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // 23 dic (ADM-17) · Un Mandao vivo es de quien lo pidió hasta que termina: su cobro y su propina se cierran con esa cuenta. Se espera, no se deja atrás.
   // nosemgrep: tolatino-sql-con-texto-interpolado — MANDAO_VIVO es una constante de este archivo; el valor va como $1
   if ((await c.query<{ si: boolean }>(`select ${MANDAO_VIVO} as si`, [o.desde])).rows[0]?.si) return { ok: false, msg: "La cuenta que se va tiene un Mandao en camino o programado: espera a que termine, o que la persona lo cancele, antes de fusionar." };
-  // 24 dic · El dinero no se queda atrás: con saldo, retención, devolución o reclamo sin resolver, no sigue. Con las cuentas ya bloqueadas (for update): lo que nazca a su nombre
-  // (un asiento, un cobro, un reclamo) espera por la llave foránea y no se cuela entre mirar y fusionar.
+  // 24 dic · El dinero no se queda atrás: con saldo, retención, devolución o reclamo sin resolver, no sigue. Con las cuentas ya bloqueadas (for update): lo que se escribe a su nombre
+  // espera por la llave foránea y no se cuela entre mirar y fusionar. Lo que nazca DESPUÉS (una propina, algo que cuelga de un cobro viejo) sale en la lista de Colas.
   const falta = await dineroAtras(c, o.desde);
   if (falta.length) return { ok: false, msg: `Antes de fusionar falta resolver esto en la cuenta que se va: ${falta.map((x) => x.es).join(" ")}` };
   const tablas: Record<string, number> = {}, quedan: Record<string, number> = {};

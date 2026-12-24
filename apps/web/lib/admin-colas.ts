@@ -314,7 +314,9 @@ export async function caso(s: Staff, id: string) {
       cuentas: [{ id: sc.target_id, queda: false, nombre: sc.nombre, tel: tel(sc.phone, ciudad_id), ciudad: sc.ciudad, alta: sc.creado, tz, ve: ve(ciudad_id) },
         { id: sc.hacia_id, queda: true, nombre: sc.hacia, tel: tel(h_tel, h_ciudad_id), ciudad: h_ciudad, alta: h_creado, tz: h_tz, ve: ve(h_ciudad_id) }],
       // Ya decidida, no hay nada que contar: lo que pasó queda en Privacidad de las dos.
-      resumen: sc.status === "pending" ? await txAcceso({ equipo: s.id }, async (c) => (await import("./datos/fusionar")).resumenFusion(c, sc.target_id, sc.hacia_id!)) : null,
+      resumen: sc.status === "pending" ? await txAcceso({ equipo: s.id }, async (c) => { const x = await (await import("./datos/fusionar")).resumenFusion(c, sc.target_id, sc.hacia_id!);
+        // Qué dinero o reclamo tiene se dice a quien puede ver cuentas; a los demás, solo que falta algo.
+        return s.puede("usr", "ver") || !x.frena.length ? x : { ...x, frena: [{ es: "Esta cuenta tiene algo por resolver: lo ve quien tiene permiso de Usuarios.", en: "This account has something to resolve: whoever has the Users permission can see it." }] }; }) : null,
     } : null;
     return { ...base, negocio: null, cambio: { ...r, phone: tel(sc.phone, ciudad_id), fusion, mio: sc.requested_by === s.id, retira: q.status === "open" && sc.status === "pending" && sc.mia && s.puede("usr", "editar"), suya: await esSuPersona(db(), s.id, sc.target_id, sc.hacia_id) } };
   }

@@ -12,20 +12,23 @@ const casos = [
   [D, 'from mandao_recurrences m where', 'from users m where', 'DINERO.semanal: ya no mira mandao_recurrences'],
   [D, "then 'retencion' end", "then 'otra' end", 'DINERO.retencion: la fusión dejó de mirarlo'],
   [D, 'from leg_charge_refunds r join', 'from refunds r join', 'DINERO.devolucion: ya no mira leg_charge_refunds'],
-  [D, 'from disputes d where', 'from users d where', 'DINERO.reclamo: ya no mira disputes'],
+  [D, 'from delivery_drivers v join', 'from users v join', 'DINERO.entrega: ya no mira delivery_drivers'],
+  [D, 'from offsession_charges f where', 'from users f where', 'DINERO.cobro: ya no mira offsession_charges'],
+  [D, 'from card_attempts k where', 'from users k where', 'DINERO.retencion: ya no mira card_attempts'],
+  [D, /join disputes d on/g, 'join users d on', 'DINERO.reclamo: ya no mira disputes'],
   [D, 'en: "A driver payout on its way to the bank: wait until it arrives."', 'en: ""', 'DINERO.pago: falta decir qué hacer'],
   [F, '  if (falta.length) return { ok: false', '  if (falta.length > 99) return { ok: false', 'fusionar mira el dinero con las cuentas bloqueadas'],
   [F, '...(await dineroAtras(c, desde))]', ']', 'la hoja de la fusión dice lo mismo'],
   ['apps/web/app/admin/ColasFusion.tsx', 'r.frena.map(', '[].map(', 'la hoja enseña cada cosa que falta'],
   [D, "where u.status = 'merged' and", 'where', 'la lista de Colas usa la misma lista'],
-  [D, 'if (!s.puede("usr", "ver")) return [];', '', 'la lista de Colas es para quien ve cuentas'],
+  [D, 'if (!s.puede("usr", "ver")) return { L: [], hay: 0 };', '', 'la lista de Colas es para quien ve cuentas'],
   ['apps/web/app/admin/Colas.tsx', '<FusionesConDinero ', '<Nada ', 'Colas enseña las cuentas ya fusionadas'],
   [GU, 'driver_terms: NEG,', '', 'driver_terms: guarda montos de una persona'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {
-  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'), n = orig.split(a).length - 1;
-  if (n !== 1) { console.log(`  ✗ el lugar a cambiar aparece ${n} veces en ${f}: ${a.slice(0, 60)}`); continue; }
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'), n = orig.split(a).length - 1, todas = a instanceof RegExp;
+  if (todas ? n < 1 : n !== 1) { console.log(`  ✗ el lugar a cambiar aparece ${n} veces en ${f}: ${String(a).slice(0, 60)}`); continue; }
   fs.writeFileSync(ruta, orig.replace(a, () => b));
   let l = [];
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); } catch (e) { l = String(e.stderr).split('\n').filter((x) => x.includes(`[${G}]`)); } finally { fs.writeFileSync(ruta, orig); }

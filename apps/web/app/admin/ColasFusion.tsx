@@ -38,14 +38,15 @@ export function resumenFusionB(r: NonNullable<Fusion["resumen"]>, en: boolean): 
 }
 
 /* 24 dic · Las cuentas que ya se fusionaron y dejaron dinero o un reclamo atrás: cuál, a cuál pasó, cuándo y qué falta. Toca una y se abre su ficha. */
-export function FusionesConDinero({ L, en, abrir }: { L: FusionConDinero[]; en: boolean; abrir: (href: string) => void }) {
+export function FusionesConDinero({ L, hay, en, abrir }: { L: FusionConDinero[]; hay: number; en: boolean; abrir: (href: string) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(!en, a, b), sin = E2("(sin nombre)", "(no name)");
   return <div data-screen-label="Fusiones con dinero atrás" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-    <PanelBloques bloques={[{ type: "group", k: E2(`YA FUSIONADAS CON ALGO POR RESOLVER · ${L.length}`, `ALREADY MERGED WITH SOMETHING TO RESOLVE · ${L.length}`) }]} />
+    <PanelBloques bloques={[{ type: "group", k: E2(`YA FUSIONADAS CON ALGO POR RESOLVER · ${hay}`, `ALREADY MERGED WITH SOMETHING TO RESOLVE · ${hay}`) }]} />
     <AdminList rows={L.map((x) => ({
       initials: (x.nombre ?? "?").slice(0, 1), title: `${x.nombre ?? sin} → ${x.queda ?? sin}`,
       sub: `${fechaEn(x.at, !en, x.tz, { day: "numeric", month: "short", year: "numeric" })} · ${x.faltan.map((f) => (en ? f.en : f.es).split(":")[0]!).join(" · ")}`,
       chevron: true, onClick: () => abrir(`/admin/usuarios/${x.id}`),
     }))} />
+    {hay > L.length && <PanelBloques bloques={[{ type: "note", tone: "info", t: E2(`Se ven las ${L.length} más recientes de ${hay}. Al resolverlas salen las demás.`, `Showing the ${L.length} most recent of ${hay}. The rest appear as these are resolved.`) }]} />}
   </div>;
 }

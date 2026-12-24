@@ -8,12 +8,12 @@ import { filas, leer } from "../../scripts/datos/mapa.mjs";
 const G = "fusionSinDineroAtras";
 export const NOMBRE = G;
 const D = "apps/web/lib/datos/fusion-dinero.ts", F = "apps/web/lib/datos/fusionar.ts", P = "apps/web/app/admin/colas/page.tsx", C = "apps/web/app/admin/Colas.tsx", CF = "apps/web/app/admin/ColasFusion.tsx", M = "packages/db/migrations";
-const MIRA = { saldo: ["driver_balances", "driver_ledger", "leg_charges"], pago: ["driver_payouts"], ajuste: ["driver_adjust_requests"], premio: ["business_referrals"], semanal: ["mandao_recurrences"], retencion: ["payments", "leg_charges"],
+const MIRA = { saldo: ["driver_balances", "driver_ledger", "leg_charges"], pago: ["driver_payouts"], entrega: ["delivery_drivers"], cobro: ["offsession_charges"], ajuste: ["driver_adjust_requests"], premio: ["business_referrals"], semanal: ["mandao_recurrences"], retencion: ["payments", "leg_charges", "card_attempts"],
   devolucion: ["leg_charge_refunds", "refunds", "support_refunds"], reclamo: ["help_requests", "rentals", "delivery_incidents", "disputes"] };
 /* Tablas con montos y una columna de persona que no se mueve, que no son dinero pendiente de esa persona. */
 const NEG = "es de un negocio, y quien es dueña o de su equipo no se fusiona hasta transferirlo", MAN = "es de un Mandao: si sigue vivo frena la fusión, y lo que falte por cobrar, pagar o devolver se mira en leg_charges",
   CUP = "es un descuento o un puesto que ya se dio, no dinero que se deba";
-const SIN_FRENO = { action_keys: "es la llave de una acción, no dinero", payment_actions: "es una verificación del banco: lo que retenga está en payments", subscriptions: NEG, subscription_charges: NEG, offsession_charges: NEG, driver_terms: NEG,
+const SIN_FRENO = { action_keys: "es la llave de una acción, no dinero", payment_actions: "es una verificación del banco: lo que retenga está en payments", subscriptions: NEG, subscription_charges: NEG, driver_terms: NEG, business_declarations: "es lo que un negocio declaró de sí mismo, no dinero que se deba",
   business_drive_rules: NEG, drive_deliveries: NEG, sponsorships: NEG, sponsorship_payments: NEG, event_sponsorships: NEG, delivery_quotes: MAN, shipments: MAN, mandao_orders: MAN, masked_calls: "es lo que costó una llamada a To'Latino",
   tickets: "pasa con la persona (LO_VIVO); lo que se queda ya se usó, se devolvió o pasó", ticket_holds: "pasa con la persona (LO_VIVO)", coupon_redemptions: "pasa con la persona (LO_VIVO); lo que se queda ya se usó", follower_coupon_uses: CUP, monthly_boards: CUP,
   support_cases: "es una conversación: la devolución que salga de ahí está en support_refunds" };
@@ -26,7 +26,7 @@ export function fusionSinDineroAtras({ existsSync, falla, readdirSync, readFileS
   for (const [k, T] of Object.entries(MIRA)) {
     const x = L.get(k), y = T0.get(k); if (!x || !y) { falla(G, D, 0, `DINERO.${k}: la fusión dejó de mirarlo`); continue; }
     if (y[2].length < 20 || y[3].length < 20) falla(G, D, 0, `DINERO.${k}: falta decir qué hacer, en español y en inglés`);
-    for (const t of T) if (!new RegExp(`from ${t} \\w`).test(x)) falla(G, D, 0, `DINERO.${k}: ya no mira ${t}`);
+    for (const t of T) if (!new RegExp(`(?:from|join) ${t} \\w`).test(x)) falla(G, D, 0, `DINERO.${k}: ya no mira ${t}`);
   }
   // (2)
   const i = f.indexOf("export async function fusionar("), cuerpo = i < 0 ? "" : f.slice(i), cuentas = cuerpo.indexOf("for update of u"), mira = cuerpo.indexOf("const falta = await dineroAtras(c, o.desde)"),
@@ -38,11 +38,11 @@ export function fusionSinDineroAtras({ existsSync, falla, readdirSync, readFileS
   // (4)
   const li = d.slice(d.indexOf("export async function fusionesConDinero("));
   if (!/c\.query<[^(]*\(ATRAS, \[F\.map/.test(li) || !/u\.status = 'merged'/.test(li)) falla(G, D, 0, "la lista de Colas usa la misma lista (DINERO) sobre las cuentas fusionadas");
-  if (!/if \(!s\.puede\("usr", "ver"\)\) return \[\]/.test(li) || !/u\.home_city_id = any \(\$1::text\[\]\)/.test(li)) falla(G, D, 0, "la lista de Colas es para quien ve cuentas, y solo de sus ciudades");
+  if (!/if \(!s\.puede\("usr", "ver"\)\) return \{ L: \[\], hay: 0 \}/.test(li) || !/u\.home_city_id = any \(\$1::text\[\]\)/.test(li)) falla(G, D, 0, "la lista de Colas es para quien ve cuentas, y solo de sus ciudades");
   if (!/fusionesConDinero\(s\)/.test(sinComent(P)) || !/<FusionesConDinero /.test(sinComent(C))) falla(G, P, 0, "Colas enseña las cuentas ya fusionadas con dinero atrás");
   // (5)
   const monto = new Set();
   for (const x of readdirSync(M).filter((y) => y.endsWith(".sql"))) for (const m of readFileSync(`${M}/${x}`, "utf8").matchAll(/create table (?:if not exists )?(\w+) \(([\s\S]*?)\n\);/g)) if (/\n\s+\w*(?:_cents|_coins)\s/.test(m[2])) monto.add(m[1]);
   const T = new Set(filas(leer()).filter((x) => x.rol === "persona" && x.fusion !== "mover").map((x) => x.tabla));
-  for (const t of T) if (monto.has(t) && !new RegExp(`from ${t} \\w`).test(d) && !SIN_FRENO[t]) falla(G, D, 0, `${t}: guarda montos de una persona, la fusión no la mueve y nadie dijo si frena (DINERO) o por qué no (SIN_FRENO)`);
+  for (const t of T) if (monto.has(t) && !new RegExp(`(?:from|join) ${t} \\w`).test(d) && !SIN_FRENO[t]) falla(G, D, 0, `${t}: guarda montos de una persona, la fusión no la mueve y nadie dijo si frena (DINERO) o por qué no (SIN_FRENO)`);
 }
