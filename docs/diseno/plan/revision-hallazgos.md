@@ -1093,14 +1093,18 @@ El detalle de cada categoría está en su informe. Aquí solo va si pasa su cier
 |---|---|---|---|---|---|
 | Comida | No | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida» |
 | Belleza | No | BEL-1 a BEL-7 | 21 | 15 | `revision-belleza.md`, `claude/carril-ninos-deporte` a335716bd |
-| Autos | En revisión | AUT-1, 2, 3, 43, 48, 49, 50, 60 y 61, hasta ahora | | | `revision-autos.md`, `claude/carril-transporte` 776deec51 |
+| Autos | No | AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61 y 62 (43 y 60, arregladas sin servir) | 39 | 35 | `revision-autos.md`, `claude/carril-transporte` 1d2f88b70 |
 | Hogar | No | HGR-3 y siete que van en privado | 26 | 17 | `revision-hogar.md`, `claude/carril-iglesias-noche` 950b19de6 |
 
 **Belleza, revisada sobre `595a70022`** (`claude/carril-servicios`), no sobre `f0e929c0c`. No se probó: la cola de licencias de Belleza, encender la categoría desde el Super Admin, el alta de una silla rentada desde cero, el tope de 10 citas de Free en pantalla, el archivo del calendario, aparatos reales y cambiar de idioma a mitad de una reserva.
 
 **Hogar, revisada sobre `main` f0e929c0c**; los planes, la garantía y Mi casa, sobre `claude/carril-hogar2` e0a5e9493. HOG-6 y HOG-7 siguen igual. HOG-5 cambió: la visita pagada ya no se deja cancelar, pero tampoco pasar al mes siguiente. No se probó: licencias de punta a punta, Hogar encendida, trabajo por etapas, renta de herramienta, varios casos de planes, los filtros, el Super Admin en inglés, ni Stripe, SMS y correo reales. HGR-20 y HGR-33 solo se leyeron en el código.
 
-**Repetidos entre informes:** HGR-7 es BEL-1; HGR-47 es AUT-63; AUT-68 es COM-22.
+**Autos, revisada sobre `main` f0e929c0c.** No se probó: Stripe real y la disputa del banco, ningún arreglo ya servido, las fotos de un carro, bajar el tope de documentos desde el Super Admin, la revisión antes de comprar, la reinspección y las emisiones, «Hay que verlo» y «Preguntar algo», reservar en un taller solo a domicilio recién dado de alta, cerrar una pieza con motivo, dos devoluciones a la vez, sin señal fuera de cotizar, y traslado y flotas completos en inglés.
+
+**Decidido (24 dic):** AUT-45, un carro que no puede circular legalmente no ofrece prueba de manejo en ningún sitio, solo «Verlo en el lote». AUT-53, «Cambiar hora» entra antes de abrir, detrás de lo que frena.
+
+**Repetidos entre informes:** HGR-7 es BEL-1; HGR-47 es AUT-63; AUT-68 es COM-22; AUT-80 es HGR-21; AUT-83 y HGR-15 tienen la misma causa que COM-18; AUT-85 va con BEL-6.
 
 **Clases que salen de Belleza y alcanzan a otras categorías con citas:** BEL-1 (el recordatorio dice «mañana» para una cita de hoy), BEL-6 (cerrar un día no avisa a quien ya tiene cita), BEL-7 (el alta con la categoría apagada pierde sus servicios), y BEL-8, 9, 15, 17, 26 y 34.
 
