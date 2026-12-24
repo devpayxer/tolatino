@@ -2,7 +2,7 @@
 
 _24 dic 2026, sobre `main` f0e929c0c, en una base local. Rutas desde `apps/web/`. Lo de seguridad, permisos, datos personales o dinero que se pueda aprovechar no está aquí: va aparte (Seguridad · S-100 a S-103 y otros sin número, ya repartidos por la coordinación)._
 
-**Informe en curso.** Hechos: citas de taller y a domicilio, presupuesto, cotizar, piezas y llantas en pantalla; dinero, plazos, alta y equipo en el código. Hechos también: concesionario y Mis vehículos en pantalla. En marcha: grúa y auxilio, lavado, flotas, alta, panel y Super Admin.
+**Informe en curso.** Hechos: citas de taller y a domicilio, presupuesto, cotizar, piezas y llantas en pantalla; dinero, plazos, alta y equipo en el código. Hechos también: concesionario y Mis vehículos en pantalla. Hechos también: grúa y auxilio, traslado, lavado y flotas (en comprobación), alta, panel y parte de Super Admin. En marcha: repetir lo visto una sola vez, y cobros y colas del equipo.
 
 «Comprobación» la hizo otro modelo intentando refutar el hallazgo. Cada una dice si se vio **en pantalla**, se reprodujo con las **funciones del servidor**, o solo se leyó en el **código**.
 
@@ -57,6 +57,28 @@ Dónde: ficha de un carro › Prueba de manejo, último paso. Pasos: 1) el clien
 Dónde: concesionario › Servicios › GAP › Pedir precalificación. Se ve: «PRECIO TOTAL $495 · COSTO GRATIS» y «PRECIO GAP Gratis». También la garantía extendida de $1,295. Lo gratis es la llamada. Además «Grúa» ofrece «Pedir oferta». Código: `app/(app)/n/[id]/ver/Visita.tsx:79`, `:150`; `lib/visitas-inm.ts:111`.
 
 **Comprobación:** en pantalla una vez (GAP); lo demás, con las funciones del servidor.
+
+### AUT-60 · El aviso «Reseña nueva» abre «No encontramos esta página», y otros ocho avisos del panel también · frena abrir · todas las categorías
+Dónde: campana del dueño › Reseña nueva. Va a `/panel/<negocio>/resenas`; la buena es `/pagina/resenas`. La página del panel solo acepta una lista cerrada de rutas (`app/panel/[id]/[[...r]]/page.tsx:77-94`).
+
+| Aviso | Lleva a | Debe ir a | Código |
+|---|---|---|---|
+| `biz_resena` | /resenas | /pagina/resenas | `lib/resenas.ts:638` |
+| `biz_equipo_sin_acceso`, `biz_equipo_con_acceso` | /equipo | /pagina/equipo | `app/admin/acciones-negocios.ts:795` |
+| `biz_quedan_pocos` (no es de Auto) | /menu | /vendes/menu o /vendes/productos | `lib/pedir.ts:721` |
+| cinco `biz_alc_…` (Comida y Mercados) | /dlv | /entrega | `app/admin/acciones-alcohol.ts:148`, `:214`, `:246`, `:291` |
+
+**Comprobación:** el de reseñas, repetido dos veces en pantalla; los demás, código. Arreglo: corregir los siete enlaces, redirigir `/resenas` para los avisos ya mandados y pasar cada enlace de aviso por la misma lista de rutas.
+
+### AUT-61 · Apagar «Citas» con una cita viva la deja sin entrada en el panel · frena abrir · todo negocio que solo vende por citas
+Pasos: 1) cita confirmada; 2) Lo que vendes › Citas › apagar. Se ve: sin aviso, desaparecen Hoy, Clientes y la campana; el cliente la sigue viendo confirmada. Al dueño le queda el enlace del aviso; el empleado con solo «Hoy y pedidos» no entra ni con él. Las cotizaciones siguen llegando, y se contestan en Hoy. Código: `lib/panel.ts:191`, `:55`; `app/panel/Panel.tsx:269`; `app/panel/acciones-servicios.ts:234-240`.
+
+**Comprobación:** repetido dos veces en pantalla; lo del empleado y las cotizaciones, con las funciones del servidor. Arreglo: conservar Hoy mientras haya algo vivo y decir cuántas citas hay antes de apagar.
+
+### AUT-62 · Un taller a domicilio sin punto en el mapa se publica sin aviso y toda dirección le sale «Fuera de la zona» · frena abrir para ese taller
+El mensaje es falso: falta el punto del taller. Nadie se lo dice al dueño, salvo en la familia de urgencias; la salida está en Tu página › Dirección y mapa. En la copia local ningún alta saca punto porque no tiene calles cargadas; con ellas pasaría solo cuando la dirección no se encuentra, y no se sabe con qué frecuencia. `LAUNCH-CHECKLIST.md:34` dice «cuenta como dentro»: es cierto en otras categorías y falso aquí. Código: `lib/lugar-auto.ts:91-103`, `lib/onb/alta-auto.ts:91`, `app/(app)/publica/acciones.ts:250-260`.
+
+**Comprobación:** repetido dos veces en pantalla (ES y EN); la regla, con las funciones del servidor. Arreglo: pedir el punto en «Lo que sigue» a todo el que va a domicilio y, sin él, no ofrecer domicilio.
 
 ## Se nota
 
@@ -185,6 +207,16 @@ Hay que cancelar y pedir otra vez. No es un fallo sino algo que falta, y no est�
 
 **Comprobación:** en pantalla y en el código.
 
+### AUT-63 · La vista previa del alta dice «En To'Latino desde d 2026» («since e 2026») · se nota · todas las categorías
+Código: `app/(app)/publica/vista.ts:43` usa una letra del mes en vez del mes.
+
+**Comprobación:** repetido dos veces en pantalla; confirmado en el código.
+
+### AUT-64 · En esa vista previa, un servicio escrito a mano sale a «$0» y no «Sin precio» · se nota
+Solo lo ve el dueño; el servicio queda sin venta. En Auto no hay dónde poner ese precio en el alta. Código: `app/(app)/publica/logica.ts:120`.
+
+**Comprobación:** repetido dos veces en pantalla; confirmado en el código.
+
 ## Menor
 
 - **AUT-20 ·** Un «Sí» a «Algo más» no dice a qué línea responde (`app/(app)/cita/[num]/acciones.ts:31`). Con las funciones del servidor.
@@ -211,6 +243,12 @@ Hay que cancelar y pedir otra vez. No es un fallo sino algo que falta, y no est�
 - **AUT-57 ·** En una llamada dice «2 horas antes de ir» (`app/(app)/n/[id]/ver/Visita.tsx:190`). En pantalla y código.
 - **AUT-58 ·** «Hasta 24 h para aceptar» no dice el otro límite: 1 h antes de la hora nueva (`app/panel/Visitas.tsx:122`). Código.
 - **AUT-59 ·** La oferta por tu carro no pide año, marca, millas ni estado. Ya previsto en `catalogo-venta-autos.md:824`; pesa más junto con AUT-48. En pantalla y código.
+- **AUT-65 ·** La ayuda del alta dice «hasta 5 especialidades» y el tope es 3 (`docs/ayuda/panel-publica-tu-taller-de-auto.md:11`). En pantalla y código.
+- **AUT-66 ·** «Otro servicio» con el nombre de uno ya marcado crea dos iguales (`lib/onb/alta-auto.ts:49-53`; igual en `lib/onb/alta-catalogo.ts:202`). En pantalla y código.
+- **AUT-67 ·** Tras una cita a domicilio, el aviso dice «te entregó tu carro» (`lib/citas-flujo.ts:146`, `lib/estimados.ts:475`). En pantalla y código.
+- **AUT-68 ·** El cliente no recibe aviso cuando el negocio contesta su reseña; es algo que falta, en todas las categorías (`lib/resenas.ts:788-802`). En pantalla y código.
+- **AUT-69 ·** En el alta en inglés salen «23 ENE» y «EN TO'LATINO» (`app/(app)/publica/acciones.ts:152`, `:212`; `vista.ts:39`). En pantalla y código.
+- **AUT-70 ·** El dueño no recibe aviso cuando el equipo le verifica o le quita ASE, inspector o seguros. En pantalla (ASE) y código.
 
 ## Ya conocidos que también pasan en Autos
 CAT-10 («Atrás» en el paso 3 de la reserva pierde todo), CIT-2, CIT-4, CIT-6 y POR-10 (el taller no tiene «No llegó»; la decisión JS ya manda ponerlo).
