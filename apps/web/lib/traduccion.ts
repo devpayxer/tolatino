@@ -48,9 +48,7 @@ const FUENTE: Record<Exclude<KindTr, "dm_message" | "chat_message">, string> = {
    del que es miembro con «Mensajes» (la misma pertenencia que exige esta consulta y accesoPanel), declarado como ese negocio. Nunca por db() suelto. */
 const FUENTE_TR_CHAT = `select m.body as texto, m.lang from chat_messages m join chat_threads t on t.id = m.thread_id
      where m.id = $2::bigint and m.hidden_at is null and m.sender in ('user', 'business') and m.lang is not null and m.body <> ''
-       and (t.user_id = $1::uuid or exists (select 1 from business_members bm join businesses b on b.id = bm.business_id and b.status <> 'merged'
-         where bm.business_id = t.business_id and bm.user_id = $1::uuid and bm.status = 'active' and bm.panel_off_at is null
-           and (bm.kind = 'owner' or 'all' = any(bm.panel_access) or 'msg' = any(bm.panel_access))))`;
+       and (t.user_id = $1::uuid or equipo_hoy_puede(t.business_id, $1::uuid, array['msg']))`;
 type FuenteTr = { texto: string | null; lang: string };
 const MAX_NEGOCIOS_TR = 10;
 async function fuenteChat(userId: string, id: string): Promise<{ rows: FuenteTr[] }> {
@@ -58,9 +56,8 @@ async function fuenteChat(userId: string, id: string): Promise<{ rows: FuenteTr[
   if (suyo.rows.length) return suyo;
   // Los negocios donde la persona tiene «Mensajes» (dueño, todo o msg; activa y con el panel encendido), comprobado antes de declararlos.
   const negs = (await db().query<{ b: string }>(
-    `select bm.business_id as b from business_members bm join businesses b on b.id = bm.business_id and b.status <> 'merged'
-      where bm.user_id = $1::uuid and bm.status = 'active' and bm.panel_off_at is null and (bm.kind = 'owner' or 'all' = any(bm.panel_access) or 'msg' = any(bm.panel_access))
-      order by bm.business_id limit ${MAX_NEGOCIOS_TR}`, [userId])).rows;
+    `select distinct e.business_id as b from equipo_hoy e where e.user_id = $1::uuid and e.partes && array['all', 'msg']::text[]
+      order by b limit ${MAX_NEGOCIOS_TR}`, [userId])).rows;
   for (const n of negs) {
     const r = await qAcceso<FuenteTr>({ negocio: n.b }, FUENTE_TR_CHAT, [userId, id]);
     if (r.rows.length) return r;

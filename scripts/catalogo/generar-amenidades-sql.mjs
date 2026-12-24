@@ -8,7 +8,10 @@ const RAIZ = new URL("../..", import.meta.url).pathname;
 const src = readFileSync(RAIZ + "apps/web/lib/onb/datos.ts", "utf8").replace(/^export const .*$/gm, "");
 const window = new Function(`${src}; return window;`)();
 const N = window.TLOnbNeg;
-export const clave = (es) => es.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const slug = (es) => es.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// La clave no cambia con el texto (la misma tabla que apps/web/lib/amenidades.ts).
+const CLAVE_DE_ANTES = { "recoger-en-tienda": "pickup-en-tienda" };
+export const clave = (es) => CLAVE_DE_ANTES[slug(es)] ?? slug(es);
 const q = (s) => (s == null ? "null" : `'${String(s).replace(/'/g, "''")}'`);
 const m = new Map();
 for (const a of N.AMEN) m.set(clave(a[1]), { icon: a[0], es: a[1], en: a[2], cats: [] });

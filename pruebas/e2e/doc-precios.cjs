@@ -92,9 +92,9 @@ const nuevos = [];
 
     console.log('7 · Sin tope de citas en Free');
     sql(`update business_stats_cache set plan = 'free' where business_id = '${S}'`);
-    const cap = Number(sql(`select cfg_int('free_ops_cap')`));
+    const cap = Number(sql(`select cfg_int('free_ops_cap')`)); // de otra persona: el tope por persona (0720) lo prueba tope-persona
     metidas = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, deposit_cents, pay_mode, sent_at, cancelled_at, cancelled_by, client_key, is_test, free_quota_month)
-      select 'C-' || nextval('operations_appt_seq'), 'appointment', b.city_id, b.id, (select id from users where id <> '${CLI}' order by id limit 1), 'cancelled', '{}'::jsonb, 0, 0, 0, 'local', now(), now(), 'system', gen_random_uuid(), true, to_char(now() at time zone ci.timezone, 'YYYY-MM') from businesses b join cities ci on ci.id = b.city_id, generate_series(1, ${cap}) where b.id = '${S}' returning id`).split('\n').filter((x) => /^\d+$/.test(x));
+      select 'C-' || nextval('operations_appt_seq'), 'appointment', b.city_id, b.id, (select id from users where is_test and id <> '${CLI}' order by created_at, id limit 1), 'cancelled', '{}'::jsonb, 0, 0, 0, 'local', now(), now(), 'system', gen_random_uuid(), true, to_char(now() at time zone ci.timezone, 'YYYY-MM') from businesses b join cities ci on ci.id = b.city_id, generate_series(1, ${cap}) where b.id = '${S}' returning id`).split('\n').filter((x) => /^\d+$/.test(x));
     r = await pedir({ seg: 'none' }); ok(r?.ok === true, `con ${cap} del mes ya usadas, la siguiente cita entra`); limpiar();
 
     console.log('11 · Cambiar de seguro en la reserva');

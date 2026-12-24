@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { entrarYVolver, RUTA_ADMIN } from "@/lib/sesion-termino";
 import { hayAdmin, miembroEquipo } from "@/lib/admin";
 import { yo } from "@/lib/cuenta";
 import { Arranque } from "./Arranque";
@@ -19,8 +21,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const u = await yo();
-  if (!u) redirect("/entrar");
-  if (!u.first_name) redirect("/entrar");
+  if (!u?.first_name) redirect(entrarYVolver((await headers()).get(RUTA_ADMIN)));
   const m = await miembroEquipo();
   if (!m) {
     const en = (await idioma()) === "en", E2 = (es: string, eng: string) => dosIdiomas(!en, es, eng);

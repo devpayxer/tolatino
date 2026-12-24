@@ -31,6 +31,7 @@ const PIEZA = new Set([
 const SIN_PASAR = 18;
 // S-62 · Las que cancelan y pueden quedarse con algo de la persona: comparan con cargoVisto y se paran ANTES de escribir o soltar nada. Cada motor entra aquí al engancharse, y no sale.
 const CANCELA = new Set([
+  "evento-privado.ts:cancelarEvp",
 ]);
 
 export function montoQueVio({ falla, sinComent, archivos }) {
@@ -59,6 +60,7 @@ export function montoQueVio({ falla, sinComent, archivos }) {
   for (const x of [...Object.keys(OTRA), ...PIEZA, ...CANCELA]) if (!vistas.has(x)) falla(G, L + x.split(":")[0], 0, `${x}: está en la lista del guardián y no la encuentro: cambió de nombre o se fue`);
   if (vistas.size < 30) falla(G, L + "cobros.ts", 0, `solo encontré ${vistas.size} funciones que retienen o fijan un monto: el guardián no está mirando donde debe`);
   if (!/if \(total !== p\.totalVistoCents\) return recotizar\(\)/.test(sinComent(L + "mandao-cliente.ts"))) falla(G, L + "mandao-cliente.ts", 0, "pedirMandao: dejó de comparar lo que la persona vio antes de retener");
+  if (!/if \(d\.e === "cobrada"\) \{\s+const otra = await moverDinero\(numero, \{ usuario: userId \}\)/.test(sinComent(L + "evento-privado.ts"))) falla(G, L + "evento-privado.ts", 0, "cancelarEvp: a tiempo y ya cobrado, la devolución se pide en ese momento");
   const c = sinComent(M);
   if (!/if \(!Number\.isSafeInteger\(antes\) \|\| \(antes as number\) < hoy\) para = true;/.test(c)) falla(G, M, 0, "sin el monto visto, o con uno menor que el vigente, no se cobra");
   if (/^\s*import\b/m.test(c)) falla(G, M, 0, "la cuenta común no importa nada: también la usan las pantallas");

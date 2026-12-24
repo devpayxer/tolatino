@@ -4,6 +4,7 @@
    - Solo con tarjeta: en efectivo o pagando en el local, 0 y 0 (no hay Stripe ni nada que cobrarle a nadie).
    - base = subtotal menos el descuento del negocio (cupón): lo que el cliente paga por la comida, la misma base de la comisión.
    - servicio = mín(máx(redondeo(base × %), mínimo), máximo); pequeño = monto si base < umbral. */
+import { enPunto } from "./dinero-comun";
 export type ReglaCargos = { regla: string | null; bp: number; min: number; max: number; bajo: number; pequeno: number };
 export type Cargos = { servicio: number; pequeno: number };
 
@@ -33,11 +34,11 @@ export function precioVistoVale(visto: unknown, cobra: PrecioVisto): boolean {
 }
 
 /* Lo que se escribe como porcentaje o dinero (dos decimales como mucho) en centésimas enteras: «8» → 800, «8.5» → 850, «0» → 0, «$4.99» → 499.
-   Estricto: nunca quita un signo, una coma suelta ni letras: «-5», «5.001», «1e3», «5 %», «» → null. El tope lo pone quien llama. */
+   Estricto: nunca quita un signo ni letras: «-5», «5.001», «1e3», «5 %», «» → null. El tope lo pone quien llama. */
 export function centesimasDeTexto(t: unknown, o: { dinero?: boolean } = {}): number | null {
   if (typeof t !== "string" && typeof t !== "number") return null;
-  let x = String(t).trim();
-  if (o.dinero) x = x.replace(/^\$\s*/, "");
+  // 23 dic (ADM-10) · Primero la regla única (dinero-comun): «8,5» → 8.5; lo que se lee de dos maneras no pasa.
+  const x = enPunto(t, { dinero: o.dinero, decimales: o.dinero ? 2 : 3 }) ?? ""; // en un porcentaje «5,555» no son miles: se pregunta
   const m = /^(\d{1,6})(?:\.(\d{1,2}))?$/.exec(x);
   if (!m) return null;
   const c = Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0") || "0");

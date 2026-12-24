@@ -62,7 +62,7 @@ export function equipoBloques(c: Ctx): (Bloque | null)[] {
   return out;
 }
 
-const smsToast = (c: Ctx, si: string) => (r: { sms?: boolean }) => (r.sms ? si : c.E2("Invitación guardada, pero el SMS no salió (ese número pidió no recibir mensajes de To'Latino): avísale tú a la persona.", "Invite saved, but the text did not go out (that number asked not to get To'Latino texts): let the person know yourself."));
+const smsToast = (c: Ctx, si: string) => (r: { sms?: boolean }) => (r.sms ? si : c.E2("Invitación guardada. Puede que el SMS no le llegue ahora (por la hora, porque ese número pidió no recibirlos o porque no están saliendo SMS): avísale tú a la persona.", "Invite saved. The text may not reach them now (because of the hour, because that number asked not to get them, or because texts are not going out): let the person know yourself."));
 
 export function equipoDetalle(c: Ctx, mid: string): Sec {
   const { d, E2 } = c, out: (Bloque | null)[] = [], H = (o: { eye?: string; t: string; s?: string }): Bloque => ({ type: "head", onBack: c.closeDet, ...o });

@@ -25,15 +25,15 @@ export async function accesoPanel(negocioId: string, parte?: string): Promise<Ac
   if (typeof negocioId !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(negocioId) || negocioId.length > 80) return null;
   const me = await yo();
   if (!me) return null;
-  const r = (await db().query<{ id: string; name: string; city_id: string; category_id: string; status: string; kind: Acceso["kind"]; panel_access: string[] }>(
-    `select b.id, b.name, b.city_id, b.category_id, b.status, m.kind, m.panel_access
-       from business_members m join businesses b on b.id = m.business_id
-      where m.business_id = $1 and m.user_id = $2 and m.status = 'active' and m.panel_off_at is null and b.status <> 'merged'
+  const r = (await db().query<{ id: string; name: string; city_id: string; category_id: string; status: string; kind: Acceso["kind"]; partes: string[] }>(
+    `select b.id, b.name, b.city_id, b.category_id, b.status, m.kind, m.partes
+       from equipo_hoy m join businesses b on b.id = m.business_id
+      where m.business_id = $1 and m.user_id = $2
       order by (m.kind = 'owner') desc limit 1`, [negocioId, me.id])).rows[0]; // 9n-13 · sin acceso si To'Latino se lo quitó (panel_off_at)
   if (!r) return null;
-  const partes = r.kind === "owner" ? ["all"] : r.panel_access ?? [];
+  const partes = r.partes;
   if (parte && !partes.includes("all") && !partes.includes(parte)) return null;
-  const { kind, panel_access: _p, ...negocio } = r;
+  const { kind, partes: _p, ...negocio } = r;
   void _p;
   return { yo: me, negocio, kind, partes };
 }
@@ -85,8 +85,8 @@ export async function misNegocios(userId: string) {
             (select x.url from media x where x.owner_kind = 'business' and x.owner_id = b.id and x.status = 'visible' order by x.sort limit 1) as foto,
             (select to_char(x.trial_ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from subscriptions x where x.business_id = b.id and x.status = 'trial') as until,
             (select round(extract(epoch from x.trial_ends_at - x.trial_started_at) / 86400)::int from subscriptions x where x.business_id = b.id and x.status = 'trial') as days
-       from business_members m join businesses b on b.id = m.business_id left join business_stats_cache s on s.business_id = b.id
-      where m.user_id = $1 and m.status = 'active' and m.panel_off_at is null and b.status <> 'merged'
+       from equipo_hoy m join businesses b on b.id = m.business_id left join business_stats_cache s on s.business_id = b.id
+      where m.user_id = $1
       order by (m.kind = 'owner') desc, b.created_at`, [userId])).rows;
 }
 

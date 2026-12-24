@@ -43,6 +43,10 @@ Compa como copiloto del equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema:
 | Ocultar / Mostrar una novedad · Pausar / Reanudar Novedades | 360 › Contenido | neg · retirar | La novedad sale de su página; panel: «OCULTA POR TO’LATINO» con el motivo. En pausa: sin pestaña y sin precios de oferta; el dueño ve el motivo |
 | Ocultar / Mostrar una vacante · Pausar / Reanudar Jobs | 360 › Contenido | neg · retirar | La vacante sale de su página y nadie nuevo aplica (las solicitudes se quedan); panel: «OCULTA POR TO’LATINO» con el motivo. En pausa: sin pestaña Jobs; el dueño ve el motivo |
 
+**Al ocultar** un negocio, un artículo (plato, producto, servicio, propiedad o carro), a alguien del equipo, una vacante o un evento se elige además por qué: **Seguridad o
+posible estafa** u **Otra cosa** (fotos, datos, repetido). No viene nada marcado y sin elegirlo no se oculta. Queda en la auditoría; el negocio lee el motivo que escribes, no
+esta elección. «Pausar» no lo pide: todavía no se ha decidido nada.
+
 Toda acción pide motivo (salvo las aprobaciones, que guardan uno fijo) y queda en la auditoría: quién, qué, antes →
 después, motivo y cuándo. Nada se borra.
 
@@ -147,6 +151,8 @@ contactos (toques en su ficha: Llamar, WhatsApp, Cómo llegar…), pedidos o cit
 tocan en su ficha y, si es Free, cuántos pedidos o citas en línea le quedan este mes. Abajo, sus operaciones de 90 días por tipo (Pedidos,
 Citas, Mesas, Boletos, Apartados), de 8 en 8; tocar una abre Transacciones con su número. Una cita terminada
 dice su total final y, si el negocio lo marcó, cómo le pagaron en persona («según el negocio»): es un dato suyo, no un cobro de To'Latino. Solo la ve quien ve Transacciones (como Dinero).
+Si un cliente marcó que **el negocio no llegó** a una cita, sale arriba cuántas veces en 90 días, y en la línea de esa cita. En los negocios con
+citas, la tasa de cancelaciones cuenta también las citas aceptadas que canceló el negocio.
 
 ## Cancelaciones del negocio (12 dic, BX)
 Cuando un negocio cancela un pedido que **ya había aceptado** (desde su panel, con un motivo de la lista), el cliente recibe todo su dinero de
@@ -254,6 +260,10 @@ A los 90 días de pedido el borrado (se cambia en Configuración › Retención,
 | Hide / Show an update · Pause / Resume Updates | 360 › Content | biz · remove | The update leaves its page; dashboard: «HIDDEN BY TO’LATINO» with the reason. When paused: no tab and no deal prices; the owner sees the reason |
 | Hide / Show an opening · Pause / Resume Jobs | 360 › Content | biz · remove | The opening leaves its page and no new person applies (applications stay); dashboard: «HIDDEN BY TO’LATINO» with the reason. When paused: no Jobs tab; the owner sees the reason |
 
+**When you hide** a business, an item (dish, product, service, property or car), someone on its team, a job or an event, you also pick why: **Safety or possible scam** or
+**Something else** (photos, details, duplicate). Nothing is preselected, and without it nothing is hidden. It stays in the audit log; the business reads the reason you write,
+not this choice. “Pause” does not ask for it: nothing has been decided yet.
+
 Every action asks for a reason (except approvals, which store a fixed one) and goes to the audit log: who, what, before → after, reason and when.
 Nothing is deleted.
 
@@ -360,6 +370,8 @@ page and, if it is Free, how many online orders or bookings it has left this mon
 Bookings, Tables, Tickets, Holds), 8 at a time; tapping one opens Transactions with its number. A finished booking
   shows its final total and, if the business marked it, how it was paid in person (“according to the business”): that is their note, not a To'Latino charge. Only people who can see Transactions see it
 (like Money).
+If a customer marked that **the business did not come** to a booking, the count for 90 days shows at the top and on that booking's line. For
+businesses with bookings, the cancellation rate also counts accepted bookings the business cancelled.
 
 ### Business cancellations (Dec 12, BX)
 When a business cancels an order it **had already accepted** (from its dashboard, with a reason from the list), the client gets all their money
