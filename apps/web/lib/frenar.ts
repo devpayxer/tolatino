@@ -74,7 +74,7 @@ export async function soltarPagosEvt(s: Staff, negocio: string, motivo: string, 
   const m = String(motivo ?? "").trim().slice(0, 300);
   if (!NEG.test(negocio)) return { err: E2("Ese negocio no existe.", "That business does not exist.") };
   if (m.length < 4) return { err: E2("Escribe el motivo.", "Write the reason.") };
-  const r = await tx(async (c): Promise<{ err: string | null; nombre?: string; banco?: boolean; soloGente?: boolean; otra?: boolean }> => {
+  const r = await tx(async (c): Promise<{ err: string | null; nombre?: string; banco?: boolean; soloGente?: boolean; otra?: boolean; sueltos?: Awaited<ReturnType<typeof import("./pago-en-revision").cerrarAlSoltar>> }> => {
     const b = (await c.query<{ name: string; city: string }>(`select name, city_id as city from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [negocio, s.cities])).rows[0];
     if (!b) return { err: E2("Ese negocio no existe.", "That business does not exist.") };
     if (await esSuNegocio(c, s.id, negocio)) return { err: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
@@ -96,9 +96,11 @@ export async function soltarPagosEvt(s: Staff, negocio: string, motivo: string, 
     await c.query(`update queue_items set status = 'decided', decision = 'soltar', reason = $3, decided_by = $2, decided_at = now() where queue = 'evtpago' and subject_kind = 'business' and subject_id = $1 and status = 'open' and not pagos_congelados($1)`, [negocio, s.id, m]);
     await auditar(c, { actor: s.id, action: "evento.pagos.soltar", targetKind: "business", targetId: negocio, city: b.city, before: { ...(u.rowCount ? { pagos_de_eventos: "congelados por seguridad" } : {}), ...(g.rowCount ? { cuentas_de_su_equipo: g.rows.map((x: { id: string }) => x.id) } : {}), ...(h.rowCount ? { pagos_al_banco: "en pausa por seguridad" } : {}) },
       after: { ...(u.rowCount ? { pagos_de_eventos: "salen en su día" } : {}), ...(h.rowCount ? { pagos_al_banco: otra ? "siguen en pausa por otra causa" : "salen en su día" } : {}) }, reason: m });
-    return { err: null, nombre: b.name, banco: !!h.rowCount || !!g.rowCount, soloGente: !h.rowCount && !u.rowCount, otra };
+    const sueltos = await (await import("./pago-en-revision")).cerrarAlSoltar(c, negocio, s.id, m);
+    return { err: null, nombre: b.name, banco: !!h.rowCount || !!g.rowCount, soloGente: !h.rowCount && !u.rowCount, otra, sueltos };
   });
   if (r.err) return { err: r.err };
+  if (r.sueltos?.length) await (await import("./pago-en-revision")).contestarSueltos(r.sueltos);
   if (r.banco) await (await import("./pagos-banco")).aplicarPausaEnStripe(negocio).catch((e) => console.error(`[frenar] los pagos de ${negocio}: los retoma el barrido`, e));
   if (r.otra) return { err: null }; // para el negocio siguen en pausa
   if (r.soloGente) { await avisarNegocio(negocio, "biz_seg_persona_sueltos", { negocio: r.nombre! }, { href: `/panel/${negocio}/equipo`, ref: ["business", negocio] }).catch(() => undefined); return { err: null }; }
@@ -115,6 +117,10 @@ export async function mantenerPagosEvt(s: Staff, negocio: string, motivo: string
     const b = (await c.query<{ city: string }>(`select city_id as city from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))`, [negocio, s.cities])).rows[0];
     if (!b) return { err: E2("Ese negocio no existe.", "That business does not exist.") };
     if (await esSuNegocio(c, s.id, negocio)) return { err: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
+    // Con pagos por contestarle a alguien, el caso sigue abierto: primero se decide cada uno.
+    await ponerAcceso(c, { equipo: s.id });
+    const faltan = (await c.query<{ n: number }>(`select count(*)::int as n from payment_reviews where business_id = $1 and decided_at is null`, [negocio])).rows[0]!.n;
+    if (faltan) return { err: E2(`${faltan === 1 ? "Falta 1 pago" : `Faltan ${faltan} pagos`} por decidir. Devuélvelos o déjalos como están, y después cierra el caso.`, `${faltan === 1 ? "1 payment is" : `${faltan} payments are`} still undecided. Refund them or leave them as they are, then close the case.`) };
     const u = await c.query(`update queue_items set status = 'decided', decision = 'retener', reason = $3, decided_by = $2, decided_at = now() where queue = 'evtpago' and subject_kind = 'business' and subject_id = $1 and status = 'open'`, [negocio, s.id, m]);
     if (!u.rowCount) return { err: E2("Este caso ya se decidió.", "This case has already been decided.") };
     await auditar(c, { actor: s.id, action: "evento.pagos.mantener", targetKind: "business", targetId: negocio, city: b.city, after: { pagos: "siguen congelados por seguridad" }, reason: m });
