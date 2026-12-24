@@ -846,3 +846,37 @@ Dónde: `/panel/{negocio}/vendes/servicios?det=of:{id}`. Pasos: elegir «Lo deja
 Causa: `lib/oficios.ts:186` y `Oficios.tsx:244` solo guardan el rango si están los dos.
 
 **Comprobación:** Visto en dos negocios. Otro modelo intentó refutarlo: cierto.
+
+## S-89 repetido, más mesas confirmadas y fila de hoy (24 dic, copia local limpia de `300de379a`)
+
+Pasa: pedido del día olvidado en la cocina (con y sin repartidor asignado), otra hora, cancelar y cierre solo con todo devuelto una vez; pedido y encargo que nadie recoge, dicho antes de pagar; mayoreo, con las cajas de vuelta; mesa confirmada (otra hora, cancelar, «No llegaron», «Sí fuimos») y fila de hoy. Cliente en teléfono ES y computadora EN; panel en ES. El reloj se adelantó en la base. No se probó: DoorDash, alcohol ni el panel en inglés. Otro modelo intentó refutar leyendo el código los fallos de abajo.
+
+### COM-11 · Tras aceptar otra hora, el pedido con entrega sigue enseñando la llegada de antes · se nota
+
+Se ve: «Tu pedido saldría a las 5:00 AM» y, debajo, «Entregado 4:12–4:27 AM»; el panel dice lo mismo en PROMETIDO. El número grande «AHORA PARA 5:00 AM» es la salida, no la llegada. Causa: `details.eta` se escribe al pedir (`pedir.ts:667`) y no se recalcula.
+
+**Comprobación:** Visto dos veces (#1096 EN, #1099 ES). Cierto.
+
+### COM-12 · La página de un pedido listo no dice hasta cuándo se guarda · se nota
+
+Pasada esa hora se pierde lo pagado con tarjeta, y solo lo dice el aviso. En mayoreo falta también la hora, pero ahí sí se devuelve. Causa: `tardeDelCliente` (`pedido-tarde.ts:45`) no cubre el pedido listo; `MayoreoEstado.tsx:47`.
+
+**Comprobación:** Visto en el pedido del día (ES), el encargo y el mayoreo (EN). Cierto.
+
+### COM-13 · Al cerrar por hoy se pierde quien ya tiene su mesa lista y dijo «Voy» · se nota
+
+El código quiere darle 30 minutos (`fila-hoy.ts`, `barrerFila`), pero «Cerrar por hoy» marca el día entero como cerrado y sale en menos de un minuto. Además, el botón cierra al primer toque sin decir cuántos esperan, y pasado ese minuto «Abrir de nuevo» no los devuelve. «Quitar» tampoco pregunta, ni siquiera a quien dijo «Voy».
+
+**Comprobación:** «Voy» y cerrar, visto una vez, y el código lo explica; cerrar con gente esperando, visto en teléfono y computadora. Cierto.
+
+### COM-14 · Una mesa puede decir «Terminada» a una hora que todavía no llega · menor
+
+Pasa al corregir «No llegaron» con «Sí vinieron» antes de que acabe la mesa. Causa: `reserva/[num]/Estado.tsx:75` pinta hora más duración, no la hora real.
+
+**Comprobación:** Visto una vez; el código lo explica. Cierto.
+
+### COM-15 · Tres textos de avisos de mesa · menor
+
+«Nuevo reservación de…»; «Responde en 10 minutos» cuando son 30 (`acciones-reserva.ts:55`); y «En tu reservación hay otras mesas» cuando puede no haber ninguna (`0866_mesa_sin_callejon.sql:10`).
+
+**Comprobación:** Vistos una vez; el código lo explica. Cierto.
