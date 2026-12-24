@@ -15,6 +15,7 @@ import { LICENCIA, QUE, cuandoVis, diaVis, horaVis, soloLlamada, type Bi } from 
 import type { VisVista } from "@/lib/visitas-inm";
 import { visAccion } from "./acciones";
 import { abrirComoLlegar } from "@/lib/como-llegar";
+import { antesDe } from "@/lib/plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type N = "Icon" | "Button" | "OrderTracker";
@@ -107,6 +108,13 @@ export function VisEstado({ x, es, franja = null }: { franja?: ReactNode; x: Vis
             <div className="text-[13.5px] font-bold">{E2(`Te proponen: ${diaVis(x.alt.dia, true)} a las ${horaVis(x.alt.min)}.`, `They propose: ${diaVis(x.alt.dia, false)} at ${horaVis(x.alt.min)}.`)}</div>
             <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado || x.enPausa} onClick={() => void hacer("aceptar", E2("Listo: quedó confirmada", "Done: it is confirmed"))}>{E2("Aceptar", "Accept")}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("nogracias", E2("Listo: quedó cancelada", "Done: it is cancelled"))}>{E2("No me sirve", "Doesn’t work")}</Button></div></div>
+          </div>)}
+        {x.estado === "confirmed" && x.alt && (
+          <div data-screen-label="Visita · otra hora" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
+            <div className="text-[13.5px] font-bold">{E2(`Te proponen: ${diaVis(x.alt.dia, true)} a las ${horaVis(x.alt.min)}.`, `They propose: ${diaVis(x.alt.dia, false)} at ${horaVis(x.alt.min)}.`)}</div>
+            <div className="text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`En lugar del ${cuando}.${x.altHasta ? ` Responde ${antesDe(x.altHasta, true)}; si no, sigue igual.` : ""}`, `Instead of ${cuando}.${x.altHasta ? ` Reply ${antesDe(x.altHasta, false)}; otherwise it stays the same.` : ""}`)}</div>
+            <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado || x.enPausa} onClick={() => void hacer("aceptar", E2("Listo: cambió la hora", "Done: the time changed"))}>{E2("Aceptar", "Accept")}</Button></div>
+              <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("nogracias", E2("Listo: sigue a la misma hora", "Done: it keeps its time"))}>{E2("No me sirve", "Doesn’t work")}</Button></div></div>
           </div>)}
         {steps.length > 0 && <div className="grid"><OrderTracker steps={steps} /></div>}
         {x.estado === "done" && !noFue && !x.resena && (
