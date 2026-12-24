@@ -414,7 +414,7 @@ async function cuentaFija(c: PoolClient, p: P): Promise<CuentaFija> {
 }
 const suma = (L: CobroFijo[]) => L.reduce((n, x) => n + x.monto, 0);
 const siguenEnPie = (L: V[]): Bi[] => L.map((x) => ({ es: `Tu visita del ${diaLargo(x.dia).es} sigue en pie: ${x.detail || !x.futura ? "ya empezó" : `faltan menos de ${x.cxh} h`}.`, en: `Your visit on ${diaLargo(x.dia).en} still stands: ${x.detail || !x.futura ? "it already started" : `less than ${x.cxh} h to go`}.` }));
-const loRevisa = (n: number): Bi => ({ es: `El equipo de To'Latino revisa si te toca la devolución de ${money(n)}.`, en: `The To'Latino team is reviewing whether you are due a ${money(n)} refund.` });
+export const loRevisa = (n: number): Bi => ({ es: `El equipo de To'Latino revisa si te toca la devolución de ${money(n)}.`, en: `The To'Latino team is reviewing whether you are due a ${money(n)} refund.` });
 /* Lo que se lee antes de cancelar un plan de meses fijos. null: nada vuelve, nada se revisa y ninguna visita sigue en pie. Solo lee. */
 export async function alCancelarFijo(c: PoolClient, numero: string): Promise<Bi | null> {
   if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });
@@ -445,6 +445,26 @@ export async function vaciarFijo(c: PoolClient, uid: string, numero: string): Pr
   if (equipo) T.push(loRevisa(equipo));
   const S = siguenEnPie(x.enPie);
   return { devs, equipo, dinero: T.length ? junta(...T, ...S) : null, sigue: S.length ? junta(...S) : null };
+}
+/* A7 · El equipo frena el negocio por seguridad: la misma cuenta y la misma llave que vaciarFijo, con el negocio ido. Las visitas las quita quien llama (cierre_equipo).
+   previo: el total que vuelve, antes de frenar (el negocio todavía está en marcha). Solo lee. */
+export async function previoFijoSeguridad(c: PoolClient, numero: string): Promise<number> {
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });
+  const p = (await plan(c, numero, false))!;
+  return suma((await cuentaFija(c, { ...p, ido: true })).vuelve);
+}
+export async function vaciarFijoSeguridad(c: PoolClient, numero: string): Promise<{ cobros: CobroFijo[]; equipo: number }> {
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });
+  const p = (await plan(c, numero))!, cobros: CobroFijo[] = [];
+  await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:plan:' || $1))`, [p.id]);
+  await c.query(`select p.id from payments p where p.operation_id = $1::bigint and p.kind = 'plan' order by p.id for update`, [p.op]);
+  const x = await cuentaFija(c, { ...p, ido: true });
+  let equipo = suma(x.equipo);
+  for (const y of x.vuelve) {
+    if (await devolverMes(c, { id: p.id, numero: p.num }, y.pago, `Plan ${p.num} cancelado por To'Latino: la visita pagada no se dio`)) cobros.push(y);
+    else equipo += y.monto;
+  }
+  return { cobros, equipo };
 }
 async function vencidaARevision(c: PoolClient, planId: string, num: string, tz: string, mes: string): Promise<void> {
   if ((await c.query(`select 1 from operations v where v.kind = 'appointment' and v.details->>'plan' = $1 and plan_mes_de_visita(v.details, v.scheduled_at, $3) = $2::date and v.status = 'expired' and not v.details ? 'repuestaPor'
