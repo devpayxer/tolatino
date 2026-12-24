@@ -3,6 +3,7 @@
 //   1. La base lo anota sola (1168): un cambio chico no es salto; diez veces justas, sí, arriba y abajo; de $0 no; un porcentaje o cambiar de clase, no; solo inserción.
 //   2. La lista: el más reciente primero, con el antes y el después; «SIGUE ASÍ» o «YA CAMBIÓ»; el historial con todos los pasos y el enlace al servicio y al negocio.
 //   3. Permisos: quien ve otra ciudad no lo ve, ni en la lista ni pidiendo el historial por su dirección; sin permiso de Negocios, no entra.
+//   4. «Muy por encima de lo suyo»: diez veces o más la mediana de lo demás de su menú, tienda o servicios; con pocos precios, casas, vehículos, extras y pie², no. Solo avisa.
 // La pregunta al negocio («Sí, guardar» / «Corregir») es de ADM-10: pruebas/e2e/numero-ambiguo.cjs.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
@@ -23,7 +24,7 @@ const persona = (rol, cities) => { const tel = telefonoLibre('5705552'); const i
   const sec = sql(`select section_id from items where business_id = '${BIZ}' and module = 'menu' and status = 'live' and removed_at is null and section_id is not null limit 1`);
   const it = (n, cents, extra = ['', '']) => sql(`insert into items (business_id, module, section_id, name, price_cents${extra[0]}) values ('${BIZ}', 'menu', ${sec}, '{"es": "${n} ${T}", "en": "${n} ${T} EN"}', ${cents}${extra[1]}) returning id`).split('\n')[0];
   const A = it('Mangú', 1275), C = it('Sopa', 2000), Z = it('Agua', 0, [', sell', ', false']);
-  const pone = (id, c) => sql(`update items set price_cents = ${c} where id = ${id}`), log = (id) => sql(`select was_cents || '>' || now_cents || ':' || jump from item_price_log where item_id = ${id} order by id`).split('\n').filter(Boolean).join(' ');
+  const lej = [], pone = (id, c) => sql(`update items set price_cents = ${c} where id = ${id}`), log = (id) => sql(`select was_cents || '>' || now_cents || ':' || jump from item_price_log where item_id = ${id} order by id`).split('\n').filter(Boolean).join(' ');
   try {
     console.log('1 · La base lo anota sola');
     pone(A, 1300); pone(A, 1300); pone(A, 12999); pone(A, 1300); pone(A, 13000);
@@ -58,9 +59,30 @@ const persona = (rol, cities) => { const tel = telefonoLibre('5705552'); const i
     await otra.goto(B + '/admin/negocios?vista=px'); await otra.getByText('TODOS LOS NEGOCIOS').waitFor(); ok(!(await txt(otra)).includes(T), 'de otra ciudad: no sale en la lista');
     await otra.goto(B + `/admin/negocios?vista=px&item=${A}`); await otra.getByText('Sin historial de precio').waitFor(); ok(!(await otra.content()).includes(`Mangú ${T}`), 'ni pidiéndolo por su dirección, ni en el HTML');
     await p.goto(B + '/admin/negocios?vista=px&item=1%20or%201=1'); await p.getByText('Sin historial de precio').waitFor(); ok(true, 'una dirección mal escrita: vacío, sin error');
+    console.log('4 · Muy por encima de lo suyo');
+    // Un negocio de prueba propio: cuatro precios más y el suyo. La mediana de $10, $11, $13 y $20 es $12: a $120 salta y a $119.99 no.
+    const cat = (c) => sql(`select id from businesses where status = 'active' and category_id = '${c}' and city_id = 'hzl' and id not like 'alta%' and exists (select 1 from items i where i.business_id = businesses.id and i.module = 'svc' and i.removed_at is null) order by id limit 1`);
+    const nuevo = (biz, mod, n, c, col = '', val = '') => { const id = sql(`insert into items (business_id, module, name, price_cents, unit${col}) values ('${biz}', '${mod}', '{"es": "${n} ${T}", "en": "${n} ${T} EN"}', ${c}, 'semana'${val}) returning id`).split('\n')[0]; lej.push(id); return id; };
+    // La unidad («semana», que ningún servicio de ejemplo usa) separa este grupo de lo que el negocio ya tiene.
+    const AUTO = cat('NEG-AUTO'); for (const c of [1000, 1100, 1300]) nuevo(AUTO, 'svc', 'Normal', c);
+    const X = nuevo(AUTO, 'svc', 'Bujías', 12000), lista = async (q) => { await q.goto(B + '/admin/negocios?vista=px&de=lejos'); let s = ''; for (let i = 0; i < 40; i++) { await q.getByText('Muy por encima de lo suyo').waitFor(); s += await txt(q); const sig = q.getByRole('button', { name: /Siguiente/ }); if (!(await sig.count()) || !(await sig.isEnabled())) break; const u = q.url(); await sig.click(); await q.waitForURL((x) => x.href !== u); } return s; };
+    ok(!(await lista(p)).includes(`Bujías ${T}`), 'con tres precios más, no dice nada');
+    nuevo(AUTO, 'svc', 'Normal', 2000); t = await lista(p); ok(new RegExp(`Bujías ${T} · \\$120[\\s\\S]{0,160}cerca de \\$12\\b`).test(t) && t.includes('10 VECES'), 'con cuatro, a diez veces justas sale, con lo de los demás', t.slice(0, 700));
+    ok(!t.includes(`Normal ${T}`), 'los demás no salen');
+    await p.goto(B + `/admin/negocios?vista=px&de=lejos&item=${X}`); await p.getByText('Sin cambios de precio').waitFor(); t = await txt(p);
+    ok(t.includes('Hoy cuesta $120') && t.includes('la mitad de sus otros 4 precios no pasa de $12'), 'su ficha: por qué sale, sin historial', t.slice(0, 700)); ok(await ancho(p), 'sin scroll de lado'); await p.screenshot({ path: ENT.OUT + '/precios-lejos-ficha-390.png' });
+    sql(`update items set price_cents = 11999 where id = ${X}`); ok(!(await lista(p)).includes(`Bujías ${T}`), 'un centavo menos: no');
+    sql(`update items set price_cents = 12000, is_extra = true where id = ${X}`); ok(!(await lista(p)).includes(`Bujías ${T}`), 'un extra, no');
+    sql(`update items set is_extra = false, svc_kind = 'area' where id = ${X}`); ok(!(await lista(p)).includes(`Bujías ${T}`), 'lo que se cobra por pie² no se compara con lo demás');
+    sql(`update items set svc_kind = null, status = 'hidden' where id = ${X}`); ok(!(await lista(p)).includes(`Bujías ${T}`), 'lo que no se vende, no'); sql(`update items set status = 'live' where id = ${X}`);
+    for (const [c, k] of [['NEG-INMUEBLE', 'venta'], ['NEG-DEALER', 'auto']]) { const b = cat(c); for (const v of [1000, 1100, 1300, 2000]) nuevo(b, 'svc', 'Trámite', v); nuevo(b, 'svc', k === 'auto' ? 'Carro' : 'Casa', 9000000, ', svc_kind', `, '${k}'`); }
+    t = await lista(p); ok(t.includes(`Bujías ${T}`) && !t.includes(`Casa ${T}`) && !t.includes(`Carro ${T}`), 'casas y vehículos, nunca');
+    await p.goto(B + '/admin/negocios?vista=px&de=lejos'); await p.getByText('Muy por encima de lo suyo').waitFor(); ok(await ancho(p), 'sin scroll de lado'); await p.screenshot({ path: ENT.OUT + '/precios-lejos-390.png' });
+    await d.goto(B + '/admin/negocios?vista=px&de=lejos'); await d.getByText('Far above their own').waitFor(); t = await txt(d); ok(t.includes('What sells today for ten times') && !/VECES|lo demás de/.test(t), 'en inglés, sin español'); await d.screenshot({ path: ENT.OUT + '/precios-lejos-1440.png' });
+    ok(!(await lista(otra)).includes(T), 'de otra ciudad: no sale'); await otra.goto(B + `/admin/negocios?vista=px&de=lejos&item=${X}`); await otra.getByText('Sin historial de precio').waitFor(); ok(true, 'ni su ficha');
     ok(!err.length, 'sin errores en el navegador', err);
   } finally {
-    sql(`update items set removed_at = now(), status = 'hidden' where id in (${A}, ${C}, ${Z}); update staff_members set status = 'removed' where user_id in (${gente.map((x) => `'${x}'`).join(',') || 'null'})`);
+    sql(`update items set removed_at = now(), status = 'hidden' where id in (${[A, C, Z, ...lej].join(',')}); update staff_members set status = 'removed' where user_id in (${gente.map((x) => `'${x}'`).join(',') || 'null'})`);
     await br.close();
   }
   console.log(`${checks - fallas}/${checks}`); process.exit(fallas ? 1 : 0);

@@ -1,5 +1,7 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { open } from "node:fs/promises";
 import { entornoActual } from "./entorno";
 
 /* Cifrado de columna para lo sensible (op_private.note_enc · fase4-salud-pro.md §3): AES-256-GCM con la llave de los secretos
@@ -67,4 +69,36 @@ export const llaveOperacion = (id: string) => cifrar(`s99:op:${id}`).toString("b
 export function operacionDeLlave(k: string): string | null {
   if (!/^[A-Za-z0-9_-]{40,200}$/.test(k)) return null;
   return descifrar(Buffer.from(k, "base64url"))?.match(/^s99:op:(\d{1,18})$/)?.[1] ?? null;
+}
+/* Lo mismo con archivos del disco, por partes (un video): el formato es igual byte por byte; el tag se escribe al final, en su sitio. Devuelve el sha256 de lo que
+   se cifró. */
+export async function cifrarAparteArchivo(claro: string, salida: string, de: string): Promise<string> {
+  const v = Buffer.from([APARTE_VERSION]), iv = randomBytes(12), c = createCipheriv("aes-256-gcm", llaveAparte(APARTE_VERSION)!, iv), sha = createHash("sha256");
+  c.setAAD(Buffer.concat([v, Buffer.from(de)]));
+  const fh = await open(salida, "w", 0o600);
+  try {
+    await fh.writeFile(Buffer.concat([v, iv, Buffer.alloc(16)]));
+    for await (const t of createReadStream(claro, { highWaterMark: 1 << 20 })) { sha.update(t as Buffer); await fh.writeFile(c.update(t as Buffer)); }
+    await fh.writeFile(c.final());
+    await fh.write(c.getAuthTag(), 0, 16, 13);
+  } finally { await fh.close(); }
+  return sha.digest("hex");
+}
+/* Abre uno así y devuelve el sha256 de lo que había; null si no abre. Con `salida`, lo deja ahí: solo vale si esto no contestó null (el tag se comprueba al final). */
+export async function descifrarAparteArchivo(cifrado: string, de: string, salida?: string): Promise<string | null> {
+  const fh = await open(cifrado, "r"), cab = Buffer.alloc(29);
+  try { if ((await fh.read(cab, 0, 29, 0)).bytesRead < 29) return null; } finally { await fh.close(); }
+  const k = llaveAparte(cab[0]!);
+  if (!k) return null;
+  const d = createDecipheriv("aes-256-gcm", k, cab.subarray(1, 13)), sha = createHash("sha256"), out = salida ? await open(salida, "w", 0o600) : null;
+  d.setAAD(Buffer.concat([cab.subarray(0, 1), Buffer.from(de)]));
+  d.setAuthTag(cab.subarray(13, 29));
+  const pasar = async (b: Buffer) => { sha.update(b); await out?.writeFile(b); };
+  try {
+    for await (const t of createReadStream(cifrado, { start: 29, highWaterMark: 1 << 20 })) await pasar(d.update(t as Buffer));
+    let fin: Buffer;
+    try { fin = d.final(); } catch { return null; } // llave cambiada o dato dañado
+    await pasar(fin);
+  } finally { await out?.close(); }
+  return sha.digest("hex");
 }

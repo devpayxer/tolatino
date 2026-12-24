@@ -16,11 +16,11 @@ Las cifras y las leyes que mencionamos son lo que entendió el equipo. No están
 
 ### 20. DoorDash como respaldo de entrega
 
-Si el negocio no tiene repartidor, To'Latino compra la entrega a DoorDash Drive y la cobra dentro del pedido. Los términos de Drive piden seguros, que cada negocio acepte los suyos y que una entrega solo se ofrezca a otro proveedor si DoorDash no puede hacerla.
+Si el negocio lo activa, To'Latino compra la entrega a DoorDash Drive cuando el negocio no tiene repartidor en línea o nadie de su equipo acepta a tiempo; el negocio también puede elegir que DoorDash lleve siempre. El cliente paga dentro del pedido el cargo de entrega que fija el negocio; To'Latino paga a DoorDash y descuenta el costo del viaje y la propina de lo que recibe el negocio. Los términos de Drive piden seguros, que cada negocio acepte los suyos y que una entrega solo se ofrezca a otro proveedor si DoorDash no puede hacerla.
 
 **Pregunta:** ¿Podemos firmarlos así, y alcanza esa última regla al repartidor del propio negocio? ¿Qué anexo necesita el negocio? ¿Quién responde ante el cliente si el pedido se pierde o llega mal? ¿Qué se le dice al cliente sobre sus datos, los mensajes de DoorDash y la propina que se pide al pagar?
 
-**Hoy:** Construido y apagado. A DoorDash van nombre, teléfono, dirección, indicaciones, número de pedido, cuántos artículos, valor y propina. El cliente reclama a To'Latino, que devuelve. Si la culpa es del negocio, se le descuenta; si es de DoorDash, la paga To'Latino y la reclama a DoorDash. Hoy pedimos a DoorDash que no mande sus propios avisos al cliente.
+**Hoy:** Construido y apagado. A DoorDash van nombre, teléfono, dirección, indicaciones, número de pedido, cuántos artículos, valor y propina. El cliente reclama en la app: contesta primero el negocio y, si no responde a tiempo o el cliente lo pide, entra To'Latino. Hoy, al devolver desde las pantallas, al negocio se le descuenta su parte, sea de quien sea la culpa. Que To'Latino pague la devolución entera cuando la culpa es de DoorDash, y anote el crédito que DoorDash le reconozca, está programado pero todavía no tiene pantalla; el reclamo a DoorDash se hace a mano. Hoy pedimos a DoorDash que no mande sus propios avisos al cliente.
 
 **Según la respuesta:** Se firma, se contratan los seguros y se escribe el anexo. Si no, se abre solo con el repartidor del negocio.
 
@@ -30,7 +30,7 @@ Hay negocios que cocinan en su casa. El fundador quiere que usen la app y la ent
 
 **Pregunta:** ¿Qué permiso exige Pensilvania para vender comida casera por internet, y cambia si lleva carne o necesita frío? ¿Puede entregarse, y qué responsabilidad tiene To'Latino por mostrarla?
 
-**Hoy:** El negocio declara que cocina en casa y acepta que cumple las leyes de su estado. Hoy no se pide ni se comprueba el registro. Está aprobado que, al abrir, la comida casera salga solo con un permiso que el equipo verifique.
+**Hoy:** El negocio declara que cocina en casa y acepta que cumple las leyes de su estado. En pruebas, las especialidades de comida casera, cocina de fin de semana, repostería y decoración de pasteles ya piden el permiso: lo nuevo no sale hasta que el equipo lo verifica; lo publicado antes sigue saliendo. Está aprobado que, al abrir, toda la comida casera salga solo con un permiso que el equipo verifique.
 
 **Según la respuesta:** Pedimos el permiso que usted diga y limitamos qué comida se vende. DoorDash se apaga para cocinas de casa con un interruptor; frenar también al repartidor propio hay que construirlo.
 
@@ -38,11 +38,11 @@ Hay negocios que cocinan en su casa. El fundador quiere que usen la app y la ent
 
 Un contratista puede pedir un depósito en la app. Está planeado que cobre una obra por etapas, cada una cuando el cliente la aprueba.
 
-**Pregunta:** ¿Es correcto el tope de un tercio en trabajos de más de $1,000? ¿Qué debe decir el contrato escrito y cuántos días hay para cancelar? ¿Hay que pedir el registro de contratista o avisar de pintura con plomo y asbesto?
+**Pregunta:** ¿Es correcto el tope de un tercio en trabajos de más de $1,000? ¿Qué debe decir el contrato escrito y cuántos días hay para cancelar? ¿Hay que pedir el registro de contratista o avisar de pintura con plomo y asbesto? Si retenemos en la tarjeta el resto del trabajo sin cobrarlo todavía, ¿esa retención cuenta para el tope de un tercio?
 
-**Hoy:** El tope se aplica solo. No se muestra texto de la ley ni se exige el registro. El contrato escrito está planeado y quedará apagado.
+**Hoy:** El tope se aplica solo, sobre el precio que hay al reservar. Si el trabajo se presupuesta después de una visita, el depósito (hasta $500) se pide antes de conocer el total y no se vuelve a comparar con él; si la visita está marcada como gratis, no se pide depósito. No se muestra texto de la ley ni se exige el registro. El contrato escrito está planeado y quedará apagado.
 
-**Según la respuesta:** Ajustamos el tope y encendemos el contrato con su texto.
+**Según la respuesta:** Ajustamos el tope y encendemos el contrato con su texto. Mientras contesta, la contamos: depósito y retención juntos no pasarán del tope.
 
 ### 23. Depósitos que no vuelven y cargos por no llegar
 
@@ -116,7 +116,7 @@ Un negocio con plan Pro puede dejar que El Compa conteste a sus clientes: fuera 
 
 ### 30. Monedas y cupones
 
-Los vecinos ganan monedas por participar y las cambian por cupones de negocios.
+Los vecinos reciben 100 monedas de bienvenida, una vez, y 200 si quedan entre los tres primeros de la tabla del mes de su ciudad, que se ordena por los puntos que ganan al participar. El equipo puede cambiar esas cantidades y ajustar saldos con un motivo. Las monedas se cambian por cupones de negocios.
 
 **Pregunta:** ¿Son tarjeta de regalo, sorteo o dinero no reclamado? ¿Qué debe decir el texto?
 
@@ -130,9 +130,9 @@ El plan de los negocios ($14.99 al mes) se contrata en la web. Las apps de Apple
 
 **Pregunta:** ¿Pueden las apps enlazar a la web para contratarlo, con las reglas de hoy en EE. UU.? ¿Qué debe decirse sobre la renovación automática?
 
-**Hoy:** Hay 30 días de prueba sin tarjeta. Las apps salen sin mencionar Pro.
+**Hoy:** Hay 30 días de prueba sin tarjeta (60 con un código de promoción). Las apps no venden Pro, no dicen su precio en el panel ni enlazan para comprarlo, pero sí lo mencionan: la principal anuncia la prueba gratis a quien publica su negocio y la de negocios muestra el estado del plan y los recibos.
 
-**Según la respuesta:** No frena: salen sin Pro hasta su respuesta.
+**Según la respuesta:** No frena: salen sin venta de Pro hasta su respuesta.
 
 ## Frena una categoría o un grupo de servicios
 
@@ -142,7 +142,7 @@ Los consultorios reciben citas por la app. La app no cobra la cita ni guarda exp
 
 **Pregunta:** (a) ¿Somos «business associate» (HIPAA) y hace falta contrato con cada consultorio? (b) Con pacientes de Medicaid o Medicare, ¿son seguros la suscripción, los anuncios por tiempo y un tope de citas en el plan gratis? (c) ¿Qué hace falta para citas por video, también de salud mental, adicciones y menores? (d) ¿Basta decir «tengo su permiso» al reservar por otro adulto, y qué permiso aparte pide cada estado?
 
-**Hoy:** El motivo se guarda como clave y la nota se cifra y se borra a los 30 días. La cita por video funciona en pruebas, en salud y en servicios profesionales, y la app no manda el enlace. Las consultas por video que sugiere el catálogo de salud están apagadas.
+**Hoy:** El motivo se guarda como clave y la nota se cifra y se borra a los 30 días. La cita por video funciona en pruebas, en salud y en servicios profesionales, y la app no manda el enlace. El catálogo de servicios de salud es una propuesta sin cargar. El consultorio ya puede ofrecer consultas por video: el registro se las sugiere si dice que atiende así, y también puede escribirlas él. Hoy no lo frenamos.
 
 **Según la respuesta:** Firmamos los contratos que pida o quitamos datos. 49 servicios esperan: 37 consultas por video y 12 de psiquiatría y adicciones. Salud no se enciende sin (a) y (b).
 
@@ -152,7 +152,7 @@ Hay guarderías, niñeras, programas después de la escuela y transporte escolar
 
 **Pregunta:** ¿Qué debe hacer el equipo, a quién llama y en qué plazo? ¿Es correcto el número de ChildLine que mostramos? ¿Qué podemos decir de un lugar con licencia o sin ella? ¿Se puede cobrar por ayudar con la FAFSA, acompañar a reuniones escolares u orientar a familiares que crían niños? ¿Qué pide dar cursos de acogida o de cuidador en casa (HHA), o tener un programa después de la escuela sin certificación? ¿Qué podemos prometer sobre niñeras y sobre fotos de niños?
 
-**Hoy:** Los casos van a una cola con plazo de 4 horas, sin protocolo escrito. Un lugar sin licencia no recibe solicitudes. Las niñeras son solo contacto.
+**Hoy:** Los casos van a una cola con plazo de 4 horas, sin protocolo escrito. La página de una guardería o un cuidado en casa dice si tiene licencia verificada. Niños está apagado. Al encenderlo, un lugar de cuidado sin licencia vigente no recibirá solicitudes. Un programa después de la escuela, un campamento o una clase sí las reciben sin licencia. Las niñeras son solo contacto.
 
 **Según la respuesta:** Escribimos el protocolo antes de encender Niños. 7 servicios de familia y escuela esperan.
 
@@ -172,7 +172,7 @@ Los dealers publican carros. La app puede mostrar un pago de ejemplo con enganch
 
 **Pregunta:** (a) ¿Qué avisos y qué licencia piden el pago de ejemplo, «compre aquí, pague aquí», «sin crédito», ITIN y lease? (b) ¿Coincide nuestro texto de garantía con la Buyers Guide? (c) ¿Cuál es hoy el tope del cargo del dealer? (d) ¿Qué licencia piden la garantía extendida y el GAP? (e) ¿Quién responde en una prueba de manejo a domicilio? (f) ¿Son correctos los sellos de licencia? (g) ¿Es correcto dejar que el dealer ponga tasas de 0 a 30 % en el pago de ejemplo, y que en «compre aquí, pague aquí» la tasa que resulta pueda llegar a 200 %?
 
-**Hoy:** El pago dice «estimado, sujeto a aprobación». El tope cargado, $477, está sin confirmar. En pruebas están encendidos el pago de ejemplo, «compre aquí, pague aquí», ITIN y «sin crédito». El catálogo de financiamiento y garantías es una propuesta sin cargar.
+**Hoy:** El pago dice «estimado, sujeto a aprobación». El tope cargado, $477, es el que el estado publicó para 2025; para 2026 publica $490 (cargo electrónico) y $409 (no electrónico). Falta actualizarlo. En pruebas están encendidos el pago de ejemplo, «compre aquí, pague aquí», ITIN y «sin crédito». El catálogo de financiamiento y garantías es una propuesta sin cargar.
 
 **Según la respuesta:** 66 servicios propuestos esperan (a) y 18 esperan (d). Sin respuesta, construimos un interruptor y se listan carros sin hablar de crédito.
 
@@ -192,7 +192,7 @@ En la comunidad se confunde «notario» con abogado. Hay negocios e iglesias que
 
 **Pregunta:** ¿Quién puede llenar o repasar un formulario cobrando? ¿Qué nombre y qué aviso debe llevar un notario? ¿Cómo se comprueba a un representante acreditado?
 
-**Hoy:** En pruebas, las iglesias pueden ofrecer orientación y clases sin sello; llenar formularios con un representante acreditado está apagado entre los servicios sugeridos. Los servicios de abogados y la traducción de documentos están activos. Un negocio también puede escribir a mano lo que ofrece; hoy no lo frenamos. La app no pide estatus.
+**Hoy:** En pruebas, las iglesias pueden ofrecer orientación y clases sin sello; llenar formularios con un representante acreditado está apagado entre los servicios sugeridos. La lista de sugeridos de estos oficios está todavía apagada. Al encenderla saldrían la traducción de documentos y casi todos los servicios de abogados (quedan retenidos los de accidentes y compensación laboral). Al abrir, el registro sugerirá trámites de inmigración solo a abogados, no a quien ayuda con documentos ni a notarios. Un negocio también puede escribir a mano lo que ofrece; hoy no lo frenamos. La app no pide estatus.
 
 **Según la respuesta:** 21 servicios esperan. Lo no permitido queda apagado para siempre.
 
@@ -202,7 +202,7 @@ Hay negocios locales que envían dinero, cambian cheques, prestan, reparan créd
 
 **Pregunta:** ¿Qué licencia debe comprobar la app en cada uno antes de mostrarlo? ¿Basta ser agente de una empresa con licencia? ¿Qué debe decir la ficha y qué no se puede cobrar por adelantado? ¿Qué registro, además de la licencia, pide vender planes ACA o Medicare?
 
-**Hoy:** Los servicios sugeridos de este grupo están apagados. El negocio sí puede tener su página y escribir a mano lo que ofrece; hoy no lo frenamos. La app no movería ese dinero: solo mostraría el negocio.
+**Hoy:** La lista de servicios sugeridos de este grupo está todavía apagada. Al encenderla quedan retenidos los de envíos, cheques, pago de cuentas, crédito, inversiones, préstamos, hipotecas, fianzas y planes de salud; los de seguros de auto, casa, vida, dentales y comerciales saldrían. El registro del negocio ya sugiere hoy, en pruebas, seguros de auto, casa, vida y comerciales. El negocio sí puede tener su página y escribir a mano lo que ofrece; hoy no lo frenamos. La app no movería ese dinero: solo mostraría el negocio.
 
 **Según la respuesta:** Esperan 31 servicios de crédito e inversión, 30 de envío y cheques y 8 de seguros de salud y fianzas.
 
@@ -212,7 +212,7 @@ Hay vans entre ciudades, aeropuerto, party bus, mudanzas, grúas y cajas a otros
 
 **Pregunta:** (a) ¿Necesita To'Latino registro propio de intermediario por cobrar mudanzas, carga y cajas? (b) ¿Es correcta la lista de permisos por servicio (dentro del estado, entre estados, por barco, por avión)? (c) ¿Un precio cerrado con fotos vale como estimado escrito de mudanza? (d) ¿Enseñar un «valor declarado» es vender seguro? (e) ¿Qué se exige sobre silla de ruedas, animales de servicio y choferes de niños o pacientes? (f) ¿Qué registro, licencia y seguro necesita quien transporta trabajadores agrícolas o maneja el carro del cliente?
 
-**Hoy:** Sin el permiso comprobado no se reserva en la app. El permiso depende del tipo de negocio, no de cada servicio. Los servicios sugeridos de trabajadores agrícolas y conductor designado están apagados; un negocio todavía puede escribirlos a mano.
+**Hoy:** Al abrir, vans, aeropuerto, viajes locales, mudanzas, carga, cajas y traslados médicos, escolares o de trabajadores no se reservarán en la app sin el permiso comprobado y vigente. Grúas, mensajería y renta de vehículos sí pueden reservarse, con plan Pro, sin que pidamos ningún permiso. El permiso depende del tipo de negocio, no de cada servicio. Los servicios sugeridos de trabajadores agrícolas y conductor designado están apagados; un negocio todavía puede escribirlos a mano.
 
 **Según la respuesta:** Corregimos los permisos en la app. Sin (a), mudanzas y cajas salen solo con teléfono. 14 servicios esperan (f).
 
@@ -222,7 +222,7 @@ Salones y profesionales ofrecen láser, peelings, equipos corporales, blanqueami
 
 **Pregunta:** ¿Qué puede hacer un salón y qué pide una clínica o un médico? ¿Se puede atender a domicilio, barbería incluida? ¿Se puede tatuar o perforar a un menor con su tutor, también a bebés? ¿Basta la licencia de masaje para prenatal y postoperatorio?
 
-**Hoy:** Los servicios sugeridos de este grupo están apagados. El negocio sí puede tener su página y escribir a mano lo que ofrece; hoy no lo frenamos. Entre los sugeridos, tatuajes y perforaciones son solo para mayores de 18.
+**Hoy:** La lista de servicios sugeridos de belleza está todavía apagada. Al encenderla quedan retenidos 63 hasta su respuesta y 13 de microblading y maquillaje permanente hasta comprobar el permiso; los masajes, tatuajes y perforaciones comunes saldrían. El registro del negocio ya sugiere hoy, en pruebas, masaje relajante y microblading. El negocio sí puede tener su página y escribir a mano lo que ofrece; hoy no lo frenamos. Entre los sugeridos, tatuajes y perforaciones son solo para mayores de 18.
 
 **Según la respuesta:** 63 servicios esperan, sin contar la barbería a domicilio.
 
@@ -252,7 +252,7 @@ Hay laboratorios, asesores de alimentación y botánicas.
 
 **Pregunta:** ¿Se pueden ofrecer pruebas sin orden médica? ¿Quién puede dar consultas de nutrición y con qué nombre? ¿Qué puede decir una botánica de sus hierbas?
 
-**Hoy:** En pruebas, la botánica ya muestra casi todos sus productos sugeridos; eucalipto y ruda están apagados. Un laboratorio puede tener su página y escribir a mano sus servicios. Todavía no hay productos sugeridos con receta.
+**Hoy:** Las listas de productos sugeridos para botánicas están cargadas y todavía apagadas. Al encenderlas saldrían casi todos; en Mercados el eucalipto y la ruda quedan retenidos, pero en la lista de Iglesias la ruda sí saldría, con un aviso. Un laboratorio puede tener su página y escribir a mano sus servicios. Todavía no hay productos sugeridos con receta.
 
 **Según la respuesta:** 14 servicios esperan. Los textos salen sin promesas de salud.
 
@@ -262,7 +262,7 @@ Empeño y consignación, segunda mano, compradores de casas en efectivo, compra 
 
 **Pregunta:** ¿Qué licencia o registro debe comprobar la app en cada uno? ¿Debe la ficha de una funeraria mostrar su lista de precios, y necesita aviso su plan de pagos? ¿Son correctos los sellos de funeraria y de organización sin fines de lucro?
 
-**Hoy:** Los servicios sugeridos de este grupo están apagados. El negocio sí puede tener su página y escribir a mano lo que ofrece; hoy no lo frenamos. La ficha de funeraria es solo contacto. En iglesias no se cobra nada en la app.
+**Hoy:** Las listas de sugeridos de tiendas, funerarias, investigadores y pirotecnia están todavía apagadas. Al encenderlas quedan retenidos empeño, consignación, planes funerarios por adelantado, vigilancia, localización de personas y el show de pirotecnia; la ropa de segunda y lo demás saldrían. La verificación de VIN ya se sugiere a los talleres. Las listas de compradores de casas y de subasta de autos son propuestas sin cargar. El registro ya sugiere hoy, en pruebas, servicios funerarios. El negocio sí puede tener su página y escribir a mano lo que ofrece; hoy no lo frenamos. La ficha de funeraria es solo contacto. En iglesias no se cobra nada en la app.
 
 **Según la respuesta:** Se encienden uno por uno: 16 de empeño y consignación y 14 de los demás.
 
@@ -317,7 +317,7 @@ _Borrador del 23 de diciembre de 2026, pendiente de revisión legal._
 La Comunidad es el lugar para preguntar y recomendar en tu ciudad. Aquí nada se compra: el orden lo ponen los votos de los vecinos.
 
 ### Lo que cambió
-- Corregido (23 dic): las fotos se pueden retener solas, y cuántos reportes ocultan algo.
+- Corregido (23 dic): las fotos se pueden retener solas, cuántos reportes ocultan algo, qué deja de verse y qué se puede apelar.
 - Primera versión de las Reglas de la Comunidad, con cómo se reporta, se oculta y se apela.
 
 ### Las reglas
@@ -331,8 +331,9 @@ La Comunidad es el lugar para preguntar y recomendar en tu ciudad. Aquí nada se
 Para entrar a la Comunidad aceptas estas reglas y nos dices que tienes 18 años o más.
 
 ### Cómo se cuidan
-- **Reportar:** cualquier vecino reporta una publicación, un comentario, un perfil o una conversación. Lo reportado deja de verse para quien
-  lo reportó y una persona del equipo lo revisa en 48 horas. La persona reportada no sabe quién fue.
+- **Reportar:** cualquier vecino reporta una publicación, un comentario, un perfil o una conversación. La publicación o el
+  comentario reportado deja de verse para quien lo reportó; si reporta a una persona, deja de ver lo que publica. Una conversación reportada la
+  sigue viendo. Una persona del equipo lo revisa en 48 horas. La persona reportada no sabe quién fue.
 - **Lo que revisan las reglas automáticas:** textos repetidos, palabras de odio, de estafa o de inmigración, señales de dónde vive alguien o placas, y frases de
   que alguien puede hacerse daño: los marcan
   para que una persona decida. Una foto sí puede quedar retenida o rechazada sola, y puedes pedir que la revise una persona. Los teléfonos, correos y números privados no se publican: se frenan al escribir.
@@ -341,11 +342,13 @@ Para entrar a la Comunidad aceptas estas reglas y nos dices que tienes 18 años 
 - **Límites del día:** iguales para todos, para frenar el spam.
 
 ### Si To'Latino oculta algo tuyo
-- Te avisamos con el motivo. Lo oculto lo sigues viendo tú. Nada se borra.
+- Te avisamos con el motivo. Lo oculto lo sigues viendo tú y nada se borra, salvo una foto que mandaste en un mensaje: si el equipo la quita,
+  deja de verse y no se apela desde la app (escribe a Soporte).
 - Las sanciones van de una advertencia a un silencio, un bloqueo para publicar, una suspensión o, en lo más grave, el cierre de la cuenta.
   Cada una dice hasta cuándo y por qué.
 - **Apelar:** una vez, hasta 14 días después del aviso, desde el aviso o Mi cuenta › Avisos de moderación. La revisa otra persona del equipo,
-  nunca quien lo decidió, y te contestamos en 72 horas. Esa respuesta es final.
+  nunca quien lo decidió, y te contestamos en 72 horas. Esa respuesta es final. Una sanción solo se apela
+  mientras está vigente.
 
 ### Si alguien está en peligro
 Si es una emergencia, llama al 911. Si en una publicación, un comentario o un mensaje a un vecino detectamos que alguien piensa hacerse daño,
@@ -424,10 +427,11 @@ Puedes mandar una contranotificación con:
 3. Tu nombre, tu dirección y tu teléfono, y que aceptas la jurisdicción del tribunal federal que corresponde a tu dirección.
 4. Tu firma.
 
-Se la pasamos a quien mandó el aviso. [pendiente: los plazos para volver a mostrarlo, a confirmar con el abogado.]
+Se la pasamos a quien mandó el aviso. [pendiente: quién la pasa y los plazos para volver a mostrarlo, a confirmar con el abogado.]
 
 ### Quien lo repite
-A quien publica una y otra vez obras de otros sin permiso le cerramos la cuenta.
+A quien publica una y otra vez obras de otros sin permiso le cerramos la cuenta. [pendiente: cuántas veces y quién lo
+decide, a confirmar con el abogado.]
 
 ## Inteligencia artificial en To'Latino
 
@@ -488,8 +492,7 @@ al mismo proveedor de IA.
   versión reducida de la foto (hasta 640 píxeles por lado, sin los datos de la cámara) va a un proveedor de IA (Anthropic) en EE. UU., con una
   pauta fija, para que diga si se publica o no y, si no, por qué motivo. No se le manda quién la subió, ni su negocio, ni su ciudad. No se
   difuminan caras ni textos.
-- Si el proveedor no responde, la foto queda en revisión: nunca se publica «por si acaso». Quien administra un negocio verificado y tiene
-  historial limpio puede publicar fotos dudosas sin esta segunda opinión.
+- Si el proveedor no responde, la foto queda en revisión: nunca se publica «por si acaso». Quien es dueño o parte del equipo de un negocio comprobado (con sello, reclamo aprobado o licencia verificada) puede publicar fotos dudosas sin esta segunda opinión si el negocio tiene al menos 10 fotos a la vista y ninguna quitada en los últimos 90 días ni oculta por reportes, y si a esa persona no se le rechazó ni ocultó ninguna foto en ese plazo.
 - También se manda una foto pública que se oculta por reportes.
 - Las fotos privadas (Mensajes, ayuda, entrega, reclamos, citas, solicitudes, viajes) no se mandan a ese proveedor.
 - [pendiente: cuánto tiempo conserva el proveedor lo que recibe y si se contrata retención cero, con el abogado.]
@@ -514,6 +517,9 @@ confirma en la app. Si respondes STOP, dejamos de escribirte por ese número.
 
 Aparte, si escribes por WhatsApp o SMS al número de un negocio que encendió las respuestas automáticas, El Compa puede contestarte por él.
 
+Por WhatsApp y SMS, El Compa de To'Latino dice que es IA si se lo preguntas o si escribes AYUDA. Cuando contesta por un negocio, lo dice en su
+primera respuesta.
+
 [pendiente: lo que piden las leyes sobre avisos de IA en los estados donde abre To'Latino, a revisar con el abogado.]
 
 ## Cookies
@@ -533,7 +539,7 @@ Todas son propias (solo las lee To'Latino) y ninguna sirve para anuncios.
 | Cookie | Para qué | Cuánto dura |
 |---|---|---|
 | `tl_s` | Tu sesión: que sigas dentro de tu cuenta. | 180 días, o hasta que salgas. |
-| `tl_dev` | Un número al azar de este navegador, para nuestra analítica propia y para frenar el abuso. No dice quién eres. | 5 años. |
+| `tl_dev` | Un número al azar de este navegador, para nuestra analítica propia y para frenar el abuso. Por sí solo no dice quién eres, pero To'Latino lo relaciona con las cuentas que entran desde ese navegador. | 5 años. |
 | `tl_lang` | Tu idioma (español o inglés). | 1 año. |
 | `tl_loc` | La ciudad que estás viendo y desde dónde se mide lo cercano. Si tocaste «Usar mi ubicación», ese punto se guarda en esta cookie, no en tu cuenta. | 1 año. |
 | `tl_bk` | La llave para abrir tus boletos sin señal. Solo existe en Mis boletos. | 180 días, o hasta que salgas. |
@@ -597,7 +603,7 @@ _Borrador del 23 de diciembre de 2026, pendiente de revisión legal._
 El sello de verificación y las licencias verificadas los da el equipo de To'Latino después de revisar. No se compran.
 
 ### Lo que cambió
-- Corregido (23 dic): qué no pedimos para el sello y las licencias, y cómo avisar de un negocio.
+- Corregido (23 dic): cómo se comprueba un permiso local, qué no pedimos y cómo avisar de un negocio.
 - Primera versión: qué revisamos para el sello y para cada licencia, y lo que nunca pedimos.
 
 ### El sello de verificación
@@ -613,8 +619,7 @@ deja de ser cierto, y el negocio lo ve en su panel.
 ### Las licencias
 - Cuando un trabajo pide licencia, la página del negocio muestra cuál es, quién la emitió, su número y lo que esa licencia permite y no
   permite.
-- El equipo la busca en el registro oficial y la marca **Verificada** (con la fecha), **Vencida** o **No aparece**. Una licencia verificada se
-  vuelve a revisar cada 3 meses, y un número nuevo vuelve a revisión.
+- El equipo la busca en el registro oficial y la marca **Verificada** (con la fecha), **Vencida** o **No aparece**. Un permiso local, como los de comida, lo comprueba con quien lo dio; en ese caso la página no dice qué oficina fue y el enlace es una guía general. Una licencia verificada se vuelve a revisar cada 3 meses; la de licor, al acercarse su vencimiento. Un número nuevo vuelve a revisión.
 - El enlace al registro oficial sale de la lista de To'Latino, nunca de lo que escribe el negocio, para que la revises tú mismo.
 
 ### Lo que nunca pedimos
@@ -663,7 +668,7 @@ _Borrador del 23 de diciembre de 2026, pendiente de revisión legal._
 Una propiedad en To'Latino se anuncia por lo que es, nunca por quién puede vivir en ella. Igualdad de oportunidad en la vivienda.
 
 ### Lo que cambió
-- Corregido (23 dic): cómo avisar de una propiedad.
+- Corregido (23 dic): qué frena To'Latino al guardar y cómo avisar de una propiedad.
 - Primera versión: lo que no se puede anunciar, cómo lo revisa To'Latino y las excepciones.
 
 ### Lo que dice la ley
@@ -672,8 +677,7 @@ origen nacional, discapacidad o situación familiar (por ejemplo, tener niños).
 Pennsylvania está abajo.
 
 ### Lo que To'Latino no deja publicar
-- Una propiedad que prefiera o excluya a alguien por quién es o quién vive con él: raza, color, religión, sexo, orientación o identidad,
-  discapacidad, situación familiar, origen nacional, ascendencia o edad.
+- Está prohibido anunciar una propiedad que prefiera o excluya a alguien por quién es o quién vive con él: raza, color, religión, sexo, orientación o identidad, discapacidad, situación familiar, origen nacional, ascendencia o edad. Al guardar, To'Latino solo frena una lista de frases comunes; no reconoce todas las formas de decirlo.
 - Frases como «sin niños», «solo adultos», «ideal para pareja», «solo cristianos», «para hispanos» o «no Section 8», en español o en inglés.
   Section 8 se puede **aceptar**; nunca se anuncia que se excluye.
 - Al guardar, To'Latino revisa el nombre, la descripción, lo que se pide, el contrato y los otros pagos. Si encuentra una frase así, la
@@ -765,16 +769,16 @@ Copia del 23 de diciembre de 2026 de la ayuda pública. Las Reglas de la Comunid
 ### Preguntas frecuentes
 - **¿Sabe la persona que la reporté?** No. Nunca.
 - **¿Quién decide?** Una persona del equipo de To'Latino, con un motivo que queda guardado. La apelación, otra persona.
-- **¿Leen mis mensajes?** Solo si alguien reporta esa conversación (y solo mientras el caso está abierto), o el mensaje que tú apelaste.
+- **¿Leen mis mensajes?** El texto, solo si alguien reporta esa conversación (y solo mientras el caso está abierto) o si apelas un mensaje oculto. Además, una foto que la revisión automática marca o no puede revisar la mira una persona. Y si un banco disputa el cobro de un pedido, tu chat con el negocio sobre ese pedido va en la evidencia.
 - **¿Me quitan puntos?** Sí: lo que se oculta por las reglas resta los puntos que dio; si ganas la apelación, vuelven.
 
 # Adjunto C. Tabla de permisos
 
-Lo que la app tiene cargado hoy. Es lo que entendió el equipo, no una conclusión legal. Los permisos son federales, de Pensilvania o de una aseguradora o asociación; no hay reglas de otros estados. Le pedimos que corrija cada renglón. Va con las preguntas 27, 32 a 41 y 44.
+Lo que la app tiene cargado hoy. Es lo que entendió el equipo, no una conclusión legal. Los permisos son federales, de Pensilvania, de una aseguradora o asociación y, en comida, de la autoridad del estado, condado o ciudad del negocio. La regla de comida es la misma en todos los estados, y cada permiso cuenta solo en el estado que lo dio. No hay reglas propias de otros estados. Le pedimos que corrija cada renglón. Va con las preguntas 27, 32 a 41 y 44.
 
 ## Transporte
 
-Sin el permiso comprobado no se reserva en la app. Donde hay dos, hoy basta con uno. El permiso depende del tipo de negocio, no de cada servicio.
+Al abrir, sin el permiso comprobado y vigente no se reserva en la app. Donde hay dos, hoy basta con uno. El permiso depende del tipo de negocio, no de cada servicio.
 
 | Servicio | Permiso que se pide hoy |
 |---|---|
@@ -792,7 +796,7 @@ Mensajería, grúa y renta de vehículos: hoy no se pide permiso.
 
 ## Permisos que la app reconoce
 
-El equipo comprueba el número en el registro oficial antes de poner el sello.
+El equipo comprueba cada permiso en el registro oficial, o con quien lo dio si es local, antes de marcarlo como verificado. Esa marca es distinta del sello de verificación del negocio.
 
 ### Autos en venta
 
@@ -833,6 +837,12 @@ El equipo comprueba el número en el registro oficial antes de poner el sello.
 | Permiso | Lo que creemos que permite | Límite | Quién lo da |
 |---|---|---|---|
 | Licencia de licor (PLCB) | Vender alcohol con su licencia | To'Latino no vende alcohol: lo vende el negocio con su licencia y siempre con identificación | Junta de Control de Licores de Pennsylvania (PLCB) |
+| Permiso para preparar y vender comida | Preparar comida y venderla |  | La autoridad del estado, condado o ciudad |
+| Permiso de comida hecha en casa | Vender la comida casera que su permiso admite |  | La autoridad del estado, condado o ciudad |
+| Permiso de comida móvil | Vender comida desde un camión o remolque |  | La autoridad del estado, condado o ciudad |
+| Permiso de venta ambulante de comida | Vender comida en la calle, con carrito o puesto |  | La autoridad del estado, condado o ciudad |
+
+Con la lista de Comida encendida, lo nuevo de diez especialidades no se publica sin su permiso comprobado; lo publicado antes sigue.
 
 ### Casas
 

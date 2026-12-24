@@ -9,6 +9,7 @@
      hacer el cambio») y «Cancelar el evento» (motivo; devolución completa); Mensajes, la ayuda y la línea de tiempo.
    Lo que se ve mientras se arma es solo para mirar: la base calcula el total, el impuesto y el depósito al mandarla. */
 import { cobradoVisto, hayQueDevolver, quedaVisto, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
+import { enGuardado } from "@/lib/dos-idiomas";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { AREAS_EVP, DURACIONES, HORAS_EVP, OCASIONES, PRESUPUESTOS, diaEvp, dinero, horaL, lbl, nm, vistaPrevia, type AjustesEvp, type ExtraEvp, type MenuEvp } from "@/lib/evento-privado-comun";
 import type { EvpPanelV, FilaEvp } from "@/lib/evento-privado";
@@ -84,7 +85,7 @@ export function evpAjustes(c: Ctx): Sec {
     const z = v.menus[mi]!, set = (p: Partial<FormA["menus"][number]>) => F.set({ menus: v.menus.map((y, j) => (j === mi ? { ...y, ...p } : y)) });
     out.push({ type: "field", k: E2("NOMBRE", "NAME"), val: z.es, max: 60, ph: E2("Ej.: Buffet criollo", "E.g.: Creole buffet"), onChange: (x) => set({ es: x.slice(0, 60) }) },
       { type: "field", k: E2("NOMBRE EN INGLÉS · OPCIONAL", "NAME IN ENGLISH · OPTIONAL"), val: z.en, max: 60, onChange: (x) => set({ en: x.slice(0, 60) }) },
-      { type: "field", k: E2("QUÉ TRAE", "WHAT IT INCLUDES"), val: z.des ?? "", max: 120, area: true, rows: 2, onChange: (x) => set({ des: x.slice(0, 120) }) },
+      { type: "field", k: E2("QUÉ TRAE", "WHAT IT INCLUDES"), val: z.des ?? "", max: 120, area: true, rows: 2, onChange: (x) => { const v = x.slice(0, 120); set({ des: v, desEn: enGuardado(v, base.menus.map((m) => ({ es: m.des ?? "", en: m.desEn }))) }); } },
       cajaDinero(E2, { k: E2("PRECIO POR PERSONA · VACÍO = QUE ME PROPONGAN", "PRICE PER PERSON · EMPTY = LET THEM SUGGEST"), val: z.usd, cero: true, onChange: (x) => set({ usd: x }) }));
   }
   // Extras
@@ -105,7 +106,7 @@ export function evpAjustes(c: Ctx): Sec {
     ["bubble", E2(`${d.name} suele responder en ${v.replyH} h.`, `${d.name} usually replies within ${v.replyH} h.`)],
   ] as [string, string][]).map(([icon, t]) => ({ icon, t, compact: true, chev: false })) });
   const malo = !v.areas.length ? E2("al menos un área", "at least one area") : !v.menus.length || v.menus.some((z) => z.es.trim().length < 2) ? E2("el nombre de cada menú", "each menu's name") : v.extras.some((z) => z.es.trim().length < 2) ? E2("el nombre de cada extra", "each extra's name") : "";
-  if (malo && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${malo}.` });
+  if (malo && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${malo}.` });
   return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: !malo, toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now."), onDone: () => c.setUi({ evpMi: null, evpXi: null }),
     apply: (x: FormA, ok) => noSiMal([x.whole ? x.wholeUsd : "", leerDinero], ...x.menus.map((z) => [z.usd, leerDinero] as const), ...x.extras.map((z) => [z.usd, leerDinero] as const)) ?? evpGuardar(d.id, { on: x.on, minParty: x.minParty, capacity: x.capacity, leadDays: x.leadDays, depositPct: x.depositPct, areas: x.areas, wholeCents: x.whole ? cents(x.wholeUsd) : null, replyH: x.replyH,
       menus: x.menus.map((z) => ({ k: z.k, es: z.es, en: z.en, des: z.des, desEn: z.desEn, cents: z.usd === "" ? null : cents(z.usd) })), extras: x.extras.map((z) => ({ k: z.k, es: z.es, en: z.en, cents: z.usd === "" ? null : cents(z.usd) })) }, ok) } };

@@ -11,6 +11,7 @@ import { apartarConEste } from "../acciones";
 import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { verAviso } from "@/lib/ver-aviso";
 
 type N = "Icon" | "Button" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -74,7 +75,7 @@ export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
         <div className="px-[15px] py-0.5">{filas.map(([k, v], z) => <div key={k} className={`flex justify-between gap-3.5 py-[11px] ${z ? "border-t border-ink/[.06]" : ""}`}><span className="flex-none pt-0.5 font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</span><span className="text-pretty text-right text-[12.5px] font-bold leading-[1.45]">{v}</span></div>)}</div>
       </div>
       <div className="flex items-center gap-2.5 rounded-[14px] bg-signal/[.12] px-3.5 py-3"><Icon name="shield" size={16} color="var(--tl-open-text)" /><span className="text-pretty text-[12.5px] font-extrabold leading-[1.4] text-open-text">{E2("Hoy no se cobra nada. El negocio confirma, propone otra hora o te dice que no.", "Nothing is charged today. The business confirms, proposes another time or tells you no.")}</span></div>
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
     </div>
   );
   const barra = (

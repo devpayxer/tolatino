@@ -55,9 +55,23 @@ export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_d
   /* P-2b (0554) · encargo_stuck: un encargo con entrega sigue «En camino» y cobrado 24 h después de su franja (sujeto encargo:<operación>, uno por encargo). Se
      cierra sola cuando el encargo termina (encargos-ciclo › avisarEnCamino). */
   | "encargo_stuck"
+  /* S-89 (0864) · listo_stuck: un pedido aceptado que sigue sin estar listo, sin salir o sin que DoorDash lo recoja (sujeto listo:<operación>), o listo que nadie
+     recogió y no se pudo cerrar solo (reco_:<operación>). Uno por pedido; la abre y la cierra pedido-tarde › barrerPedidosTarde. */
+  | "listo_stuck"
+  /* 0829 · cash_late_stuck: un cobro en efectivo que subió tarde y nadie ha decidido en tres días (sujeto cobro:<fila de delivery_late_steps>). La abre el barrido y la cierra
+     la decisión (lib/cobro-tardio.ts); nunca se decide solo. */
+  | "cash_late_stuck"
+  /* C-11a (1284) · mesa_disputa: el cliente no está de acuerdo con el cargo de su mesa y nadie del equipo lo ha decidido (sujeto mesa:<operación>). Se abre faltando
+     2 días para que se suelte sola y se cierra sola al decidirla o soltarse (mesa-garantia › barrerGarantias). */
+  | "mesa_disputa"
+  /* KC (0728) · visit_stuck: una cita que nadie marcó y que no se devuelve sola, porque tiene trabajo aprobado o empezado, una Ayuda o una disputa (sujeto cita:<operación>, una por
+     cita). La abre y la cierra cita-silencio › pasarAlEquipo. */
+  | "visit_stuck"
   /* 23 dic (1179) · served_unbilled: una mensualidad que no se cobró aunque su servicio sí se dio (el barrido estuvo parado y lo parado no se cobra): la visita de un
      plan del Hogar, o Pro encendido. Sujeto plan:<plan>:<día de cobro> o pro:<negocio>:<inicio>, una por período. Decide el equipo; no se cierra sola. */
   | "served_unbilled"
+  /* 24 dic (S-88, 0838) · plan_visit_lost: una visita de un plan que no se dio y no se pudo reponer sola (sujeto visita:<operación>). Decide el equipo; no se cierra sola. */
+  | "plan_visit_lost"
   /* A-1 (0561) · entrega_stuck: un pedido con envío (comida, mercado o tienda) sigue «En camino» mucho después de su plazo (sujeto entrega:<operación>, uno
      por pedido). La abre y la cierra la alarma «en camino» de A-1. */
   | "entrega_stuck";
@@ -83,11 +97,16 @@ const QUE: Record<TipoAlerta, Bi> = {
   dispute_unlinked: { es: "una disputa sin su cobro en el libro", en: "a dispute without its charge in the ledger" },
   drive_recon: { es: "DoorDash no cuadra con el libro", en: "DoorDash does not match the ledger" },
   encargo_stuck: { es: "un encargo salió y nadie lo cerró", en: "a special order left and nobody closed it" },
+  visit_stuck: { es: "nadie dijo cómo terminó una cita", en: "nobody said how a booking ended" },
+  plan_visit_lost: { es: "una visita de un plan que no se pudo reponer", en: "a plan visit that could not be replaced" },
   served_unbilled: { es: "un mes con servicio que no se cobró", en: "a month with service that was not charged" },
   entrega_stuck: { es: "un pedido salió y nadie lo cerró", en: "an order left and nobody closed it" },
+  cash_late_stuck: { es: "un cobro en efectivo sigue sin aclararse", en: "a cash payment is still unresolved" },
+  listo_stuck: { es: "un pedido pasó su hora y sigue abierto", en: "an order is past its time and still open" },
+  mesa_disputa: { es: "una garantía de mesa por decidir", en: "a table guarantee to decide" },
 };
 /* 9dd-9 · Dónde se mira cada alerta (el aviso lleva ahí). Las que no están aquí, en Planes › Ingresos (su plantilla din_alerta lo dice). */
-const DONDE: Partial<Record<TipoAlerta, string>> = { drive_recon: "/admin/transacciones/doordash?tab=conciliacion", encargo_stuck: "/admin/transacciones?tab=enc", entrega_stuck: "/admin/transacciones" };
+const DONDE: Partial<Record<TipoAlerta, string>> = { drive_recon: "/admin/transacciones/doordash?tab=conciliacion", encargo_stuck: "/admin/transacciones?tab=enc", entrega_stuck: "/admin/transacciones", listo_stuck: "/admin/transacciones", cash_late_stuck: "/admin/repartidores?tab=cobros", mesa_disputa: "/admin/transacciones", visit_stuck: "/admin/transacciones" };
 /* E2 (0380) · Los minutos que una disputa puede esperar a su cobro antes de alertar (el cobro y la disputa llegan por webhooks distintos). */
 export const DISPUTA_SIN_COBRO_MIN = 15;
 /* E2 (revisión independiente, 3 y 4) · Solo las que guardaron su intento (las de antes de 0380 no lo tienen: no hay cómo unirlas) y de los últimos 30 días:
@@ -588,7 +607,7 @@ export async function driveReconSolaEnTx(c: Pick<import("pg").PoolClient, "query
    la misma transacción que anotaría. Antes lo miraba quien llamaba, antes del candado: si el equipo la resolvía en esos milisegundos, quedaba una nota
    «resuelta_sola» detrás de la suya. */
 export type KindSola = "charge_stuck" | "offsession_stuck" | "transfer_stuck" | "hold_stuck" | "extra_refund_stuck" | "gateway_review" | "refund_stuck" | "transfer_reversal_stuck" | "refund_failed"
-  | "notice_stuck" | "account_missing" | "connected_negative" | "dispute_unlinked" | "drive_recon" | "encargo_stuck" | "entrega_stuck" | "webhook_stuck";
+  | "notice_stuck" | "account_missing" | "connected_negative" | "dispute_unlinked" | "drive_recon" | "encargo_stuck" | "entrega_stuck" | "listo_stuck" | "mesa_disputa" | "cash_late_stuck" | "visit_stuck" | "webhook_stuck";
 export async function cerrarAlertaSola(kind: KindSola, sujeto: string, nota: Bi): Promise<boolean> {
   return tx(async (c) => {
     // El candado de la alerta primero; la última nota, después, en otra sentencia (ve lo que otro cerró mientras esperaba): una sola vez, y nunca detrás de
@@ -629,6 +648,8 @@ export async function cerrarAlertasResueltas(): Promise<number> {
                      union all select case when z.manual_at is not null then 'manual' else z.status end from gateway_refunds z where a.kind = 'gateway_review' and a.subject_id ~ '^gateway_refunds:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      -- 9w-12 · El dinero del repartidor: la devolución de un tramo y la reversión de un pago fallido, solo hechas (una resuelta a mano ya tiene su nota; 9w-12p2: la reversión resuelta a mano desde su gateway_review cierra también su transfer_reversal_stuck, «manual»);
                      -- el pago que no salía, cuando dejó de estar «creado» (salió, o quedó fallido y volvió al saldo).
+                     -- S-46 (1002) · El pago en revisión que nadie decidió a tiempo: cuando se decide.
+                     union all select case when z.decided_at is null then 'pending' else 'pago_decidido' end from payment_reviews z where a.kind = 'refund_stuck' and a.subject_id ~ '^seg-plazo:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      union all select case when z.status = 'done' then 'refund_done' else 'pending' end from leg_charge_refunds z where a.kind = 'refund_stuck' and a.subject_id ~ '^leg_charge_refunds:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      union all select case when z.manual_at is not null then 'manual' when z.status = 'done' then 'reversal_done' else 'pending' end from driver_payout_reversals z where a.kind = 'transfer_reversal_stuck' and a.subject_id ~ '^driver_payout_reversals:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      -- 9w-12p2 (0307) · La gateway_review de esa reversión, cuando deja de retener: hecha (la consulta) o resuelta a mano desde su alerta. Fallida sigue abierta.
@@ -832,6 +853,7 @@ const CERRADA: Record<string, Bi> = {
   disputa_unida: { es: "Cerrada sola: la disputa ya está unida a su cobro (llegó el cobro de su intento). «Devuelta por fuera» y el pago del organizador ya la ven.",
     en: "Closed by itself: the dispute is now linked to its charge (the charge for its intent arrived). \"Refunded outside\" and the organizer payout now see it." },
   cuenta_lista: { es: "Cerrada sola: ningún plan del negocio espera ya su cuenta de cobro (la conectó y siguieron, o se cancelaron).", en: "Closed by itself: none of the business's plans is waiting for its payout account anymore (it connected it and they continued, or they were cancelled)." },
+  pago_decidido: { es: "Cerrada sola: el equipo ya decidió ese pago.", en: "Closed by itself: the team already decided that payment." },
   failed: { es: "Cerrada sola: la intención quedó fallida (no se cobró).", en: "Closed by itself: the intent failed (nothing was charged)." },
   action: { es: "Cerrada sola: el banco pidió confirmar y el cobro siguió por la verificación.", en: "Closed by itself: the bank asked to confirm and the charge went on through verification." },
   paid: { es: "Cerrada sola: la transferencia quedó hecha.", en: "Closed by itself: the transfer is done." },

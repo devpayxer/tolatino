@@ -6,7 +6,7 @@
 import * as UI from "@tolatino/ui";
 import { useState, type ComponentType } from "react";
 import { MARCAS_TALLER, TIPOS_VEH } from "@/lib/catalogo-auto-comun";
-import { GARANTIAS, marcadas, pide, PREG_ESP, SIGUE_T, subsElegidas, sugeridosDe, TOPE_ALTA, ZONAS, type AutoAlta, type Sigue } from "@/lib/onb/alta-auto-comun";
+import { GARANTIAS, marcadas, pide, PREG_ESP, SIGUE_PUNTO, SIGUE_T, subsElegidas, sugeridosDe, TOPE_ALTA, ZONAS, type AutoAlta, type Sigue } from "@/lib/onb/alta-auto-comun";
 import { espEtiqueta } from "@/lib/catalogo-auto-comun";
 import { durL, needZone, opOf, type Borrador } from "./logica";
 import { K } from "./PasosBC";
@@ -60,7 +60,7 @@ export function PreguntasAuto({ d, up, es, auto }: { d: Borrador; up: Up; es: bo
           <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{ZONAS.map((z) => <Chip key={z} variant={t.zone === z ? "selected" : "filter"} onClick={() => setTool({ zone: z })}>{z} mi</Chip>)}</div>
         </div>) : null}
       <div>
-        {P.has("h24") ? si("h24", t.h24 === true, (v) => setTool({ h24: v }), E2("Recibes urgencias de día y de noche.", "You take emergencies day and night.")) : null}
+        {P.has("h24") ? si("h24", t.h24 === true, (v) => setTool({ h24: v }), E2("Recibes urgencias de día y de noche. Te suenan a cualquier hora, también por mensaje de texto, y las apagas en un toque.", "You take emergencies day and night. They ring at any hour, by text too, and you turn them off in one tap.")) : null}
         {PREG_ESP.filter((k) => k !== "marcas" && k !== "tipos_veh" && P.has(k)).map((k) => si(k, e[k] === true, (v) => setEsp(k, v)))}
       </div>
     </div>
@@ -120,10 +120,10 @@ export function SigueAuto({ sigue, es }: { sigue: Sigue[]; es: boolean }) {
   return (
     <div data-sigue-auto style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8 }}>
       <span style={K}>{E2("PARA EMPEZAR A RECIBIR CLIENTES", "TO START GETTING CUSTOMERS")}{falta.length ? E2(` · ${falta.length === 1 ? "FALTA" : "FALTAN"} ${falta.length}`, ` · ${falta.length} LEFT`) : ""}</span>
-      {sigue.map((s) => { const T = SIGUE_T[s.k], t = s.que ? E2(`Te falta un permiso: ${s.que[0]}`, `You need a permit: ${s.que[1]}`) : s.k === "precio" && s.n ? E2(`Pon el precio a tus ${s.n} servicios`, `Set the price of your ${s.n} services`) : E2(T.t[0], T.t[1]); return (
+      {sigue.map((s) => { const T = SIGUE_T[s.k], t = s.k === "revision" && s.que ? E2(`En revisión: ${s.que[0]}`, `Under review: ${s.que[1]}`) : s.que ? E2(`Te falta un permiso: ${s.que[0]}`, `You need a permit: ${s.que[1]}`) : s.k === "precio" && s.n === 1 ? E2("Pon el precio a tu servicio", "Set the price of your service") : s.k === "precio" && s.n ? E2(`Pon el precio a tus ${s.n} servicios`, `Set the price of your ${s.n} services`) : E2(T.t[0], T.t[1]); return (
         <div key={s.k} role="link" onClick={() => { window.location.href = s.href; }} {...tec(() => { window.location.href = s.href; })} style={{ ...fila, cursor: "pointer" }}>
           <span style={{ width: 34, height: 34, borderRadius: 11, background: s.ok ? "rgba(0,229,196,.14)" : "var(--tl-paper)", display: "grid", placeItems: "center", flex: "none" }}><Icon name={s.ok ? "check" : "chevronRight"} size={16} /></span>
-          <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 13.5px/1.3 Manrope,sans-serif" }}>{t}</div><div style={{ marginTop: 2, ...ayuda, fontSize: 12 }}>{E2(T.s[0], T.s[1])}</div></div>
+          <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 13.5px/1.3 Manrope,sans-serif" }}>{t}</div><div style={{ marginTop: 2, ...ayuda, fontSize: 12 }}>{E2(...(s.dom ? SIGUE_PUNTO[s.dom] : T.s))}</div></div>
           {s.ok ? <Tag tone="signal">{E2("LISTO", "DONE")}</Tag> : <Tag tone="action">{E2("PENDIENTE", "TO DO")}</Tag>}
         </div>); })}
     </div>

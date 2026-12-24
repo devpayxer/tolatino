@@ -4,7 +4,7 @@
    Compa) y las direcciones de ejemplo del prototipo como sugerencias. */
 import * as UI from "@tolatino/ui";
 import { useEffect, useState, type ComponentType, type CSSProperties } from "react";
-import { anfitriones } from "./acciones";
+import { anfitriones, direccionSeUbica } from "./acciones";
 import { pesos, precioFrase, hayRetenidas, ahora, cocinaCasa, DAYS, daysOf, F, fmt, Fl, horasDe, metaOf, money, needZone, opOf, own, panelDe, puntoBase, phDe, rows, status, stepOf, X, zoneOf, type Borrador, type Dia, type Fila } from "./logica";
 import { K } from "./PasosBC";
 
@@ -93,6 +93,21 @@ export function PasoD1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
   );
 }
 
+const Nota = ({ k, children }: { k: string; children: string }) => <div data-nota={k} role="status" style={{ display: "flex", gap: 9, alignItems: "flex-start", font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}><Icon name="pin" size={15} color="rgba(11,14,18,.6)" /><span>{children}</span></div>;
+/* Si la dirección no se ubica, se dice aquí y no después de publicar (publicar no se detiene por eso). La misma regla del servidor al publicar. */
+function SinPunto({ es, addr, zip, pin, entrega }: { es: boolean; addr: string; zip: string | null; pin: [number, number] | null; entrega: boolean }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [falta, setFalta] = useState(false), lat = pin?.[0], lng = pin?.[1];
+  useEffect(() => {
+    setFalta(false); if (addr.length < 4) return;
+    let vivo = true;
+    const t = setTimeout(() => direccionSeUbica(addr, zip, lat != null && lng != null ? [lat, lng] : null).then((si) => { if (vivo) setFalta(!si); }).catch(() => undefined), 600);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [addr, zip, lat, lng]);
+  if (!falta) return null;
+  return <Nota k="sin-punto">{E2("No encontramos esta dirección en el mapa. Revisa la calle, el número y el código postal, o elígela de la lista.", "We could not find this address on the map. Check the street, number and ZIP code, or pick it from the list.") + " "
+    + (entrega ? E2("Si la dejas así, publicas igual, pero no sales en el mapa ni recibes pedidos a domicilio hasta corregirla en tu panel.", "If you leave it, you can still publish, but you will not show on the map or get delivery orders until you fix it in your dashboard.")
+      : E2("Si la dejas así, publicas igual, pero no sales en el mapa hasta corregirla en tu panel.", "If you leave it, you can still publish, but you will not show on the map until you fix it in your dashboard."))}</Nota>;
+}
 export function PasoE1({ d, up, es, ciudad, tz, irA }: { d: Borrador; up: Up; es: boolean; ciudad: string; tz: string; irA: (p: "C1") => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), f = F(d), o = own(d), op = opOf(d), zone = zoneOf(d), c = d.cat ? X.CFG[d.cat] : null;
   const [hostQ, setHostQ] = useState(""), [hosts, setHosts] = useState<{ id: string; name: string; addr: string; foto: string | null }[]>([]);
@@ -111,6 +126,7 @@ export function PasoE1({ d, up, es, ciudad, tz, irA }: { d: Borrador; up: Up; es
   // E-1 (cambio 1) y H-3 · El taller, o el oficio de Hogar, que va a domicilio pone su punto base (su casa): se guarda solo como punto y en su página sale la zona, nunca la casa.
   const conBase = puntoBase(d);
   const hasAddr = (op !== "casa" || conBase) && !(rento && d.join), aq = (d.addr || "").trim();
+  const entrega = (Array.isArray(o.how) ? (o.how as string[]) : []).some((x) => x === "delivery" || x === "envio");
   const days = daysOf(d), t = ahora(tz), stt = status(d, es, days, t);
   const D0: Dia[] = horasDe(d.cat ?? "", d.own), base = D0.find((x) => x.on) || { a: 9, b: 18 }; // 9n · la plantilla del Catálogo
   const TPL: [string, string, (i: number) => boolean][] = [["lv", E2("Lun a vie", "Mon–Fri"), (i) => i < 5], ["ls", E2("Lun a sáb", "Mon–Sat"), (i) => i < 6], ["todos", E2("Todos los días", "Every day"), () => true], ["fds", E2("Fines de semana", "Weekends"), (i) => i >= 5], ["cita", E2("Por cita", "By appointment"), (i) => i < 6]];
@@ -181,6 +197,8 @@ export function PasoE1({ d, up, es, ciudad, tz, irA }: { d: Borrador; up: Up; es
                 v={{ calle: d.addr || "", zip: d.zip ?? "", lugar: d.dirLugar ?? null, estado: d.dirEstado ?? null, origen: d.dirOrigen ?? null, pin: d.pin ?? null, calidad: null }}
                 onV={(x) => up({ addr: x.calle.slice(0, 120), zip: x.zip, dirOrigen: x.origen, pin: x.pin, dirLugar: x.lugar, dirEstado: x.estado })} />
             )}
+            {op !== "truck" ? <SinPunto es={es} addr={aq} zip={d.zip ?? null} pin={d.pin ?? null} entrega={entrega} /> : null}
+            {op === "truck" && entrega ? <Nota k="truck-entrega">{E2("El delivery propio queda apagado por ahora: medimos hasta dónde entregas desde una dirección, y tu camión todavía no tiene una. Publicas con lo demás; guárdala en tu panel y ahí enciendes la entrega.", "Your own delivery stays off for now: we measure how far you deliver from an address, and your truck does not have one yet. You publish with everything else; save it in your dashboard and turn delivery on there.")}</Nota> : null}
             {op === "local" || op === "ambos" ? <input value={d.ref || ""} onChange={(e) => up({ ref: e.target.value.slice(0, 50) })} placeholder={E2("Referencia (opcional): frente al parque, 2.º piso…", "Landmark (optional): across from the park, 2nd floor…")} aria-label={E2("Referencia", "Landmark")} style={{ height: 46, boxSizing: "border-box", borderRadius: 13, border: "1.5px solid rgba(11,14,18,.1)", background: "var(--tl-white)", padding: "0 14px", outline: "none", font: "500 14px Manrope,sans-serif", color: "var(--tl-ink)", width: "100%" }} /> : null}
             {conBase ? <div data-punto-base style={{ display: "flex", gap: 9, alignItems: "flex-start", font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}><Icon name="lock" size={15} color="rgba(11,14,18,.6)" /><span>{d.cat === "NEG-HOGAR" ? E2("Desde aquí medimos hasta dónde vas y qué trabajos te quedan cerca. En tu página sale solo la zona, nunca tu casa.", "We measure how far you go and which jobs are near you from here. Your page shows only the area, never your home.") : E2("Desde aquí medimos hasta dónde vas y quién está más cerca de un carro varado. En tu página sale solo la zona, nunca tu casa.", "We measure how far you go and who is closest to a stranded car from here. Your page shows only the area, never your home.")}</span></div> : null}
             {op === "home" ? <div style={{ display: "flex", gap: 9, alignItems: "flex-start", font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}><Icon name="lock" size={15} color="rgba(11,14,18,.6)" /><span>{E2("En tu página no sale tu calle; en el mapa, una zona aproximada.", "Your page does not show your street; the map shows an approximate area.")}</span></div> : null}

@@ -20,6 +20,7 @@ _Pantallas: **Panel › Eventos › tu evento** (`/panel/{negocio}/eventos?det=e
 | Tu plan es Free | Tu evento se ve, pero **no se venden boletos**: la venta es parte de Pro (prueba de 30 días). |
 | No tienes Cobros encendido | «Para vender boletos, enciende Cobros.» Hasta entonces la ficha dice **Venta no disponible**. |
 | Bajas la cantidad de un boleto | No baja de lo ya vendido o apartado en ese momento. |
+| Un importe pasa de su límite, o no llega | No se guarda y te dice cuál: boleto hasta $500; consumo mínimo de una mesa de $20 a $3,000; su depósito desde $5 y nunca más que ese consumo; extra de $1 a $1,000. |
 | Quitas un boleto que ya se vendió | Se deja de vender; lo vendido sigue valiendo. |
 | Quieres pasar de boletos a gratis con boletos vendidos | No se puede: para cancelar con devolución, usa Cancelar (devuelve todo a cada comprador). |
 | Un cambio de boletos en un evento publicado (organizador sin verificar) | Vuelve a revisión; la versión anterior sigue a la venta hasta que To'Latino decide. |
@@ -50,6 +51,7 @@ _Pantallas: **Panel › Eventos › tu evento** (`/panel/{negocio}/eventos?det=e
 | Your plan is Free | Your event shows, but **tickets are not sold**: selling is part of Pro (30-day trial). |
 | You do not have Payouts turned on | "To sell tickets, turn on Payouts." Until then the event page says **Not on sale**. |
 | You lower a ticket's quantity | It does not go below what is already sold or held at that moment. |
+| An amount is over its limit, or under it | It is not saved and tells you which one: ticket up to $500; table minimum spend from $20 to $3,000; its deposit from $5 and never more than that spend; extra from $1 to $1,000. |
 | You remove a ticket that already sold | It stops being sold; what was sold stays valid. |
 | You want to switch from tickets to free with tickets sold | Not possible: to cancel with refunds, use Cancel (it refunds everything to each buyer). |
 | A change to tickets on a published event (unverified organizer) | It goes back to review; the previous version stays on sale until To'Latino decides. |

@@ -4,7 +4,8 @@ import { CAPTURA_TERMINAL, cobrarOperacion } from "./cobros";
 import { db, tx } from "./db";
 import { dineroAlCancelar, dineroAlNegocio, type DevCancelar } from "./devolucion-cancelar";
 import { usd } from "./dinero-comun";
-import { cajasVuelven, cancelarEncargo, devolverEncargo } from "./encargos";
+import { cajasVuelven, cancelarEncargo, devolverEncargo, encargoDicho } from "./encargos";
+import { deber, decirNegocio, tomarCobros } from "./salida-tienda";
 import { NO_ENTREGA_L, type NoEntrega } from "./encargo-no-entregado-comun";
 import { cobrarAntesDeSalir } from "./encargo-salida";
 import { diaTexto, FRANJA_MIN, franjaTexto, horaPared, momentoTexto } from "./encargos-comun";
@@ -46,7 +47,13 @@ export async function avisarEncargoNuevo(numero: string): Promise<void> {
 export async function avisarPasoEncargo(numero: string, tpl: "ord_ok" | "ord_no" | "ord_ready" | "ord_way"): Promise<boolean> {
   const d = await porNumero(numero);
   if (!d) return false;
-  if (tpl === "ord_no") await alCliente(d, "enc_no", { dinero: dineroAlCancelar(await devolverEncargo(d.id, null)) });
+  if (tpl === "ord_no") {
+    // dueno-7 · Primero por qué no pudo (si lo dijo) y después lo del dinero, como en un pedido del día (avisos › avisarPedido).
+    const cx = (await db().query<{ cx: { m: string; t: string | null } | null }>(`select details->'cxNeg' as cx from operations where id = $1::bigint and kind = 'order'`, [d.id])).rows[0]?.cx, dv = dineroAlCancelar(await devolverEncargo(d.id, null));
+    const m = cx ? (await import("./pedido-cancelar-comun")).motivoCxNegTexto(cx.m, cx.t) : null;
+    await alCliente(d, "enc_no", { dinero: m ? { es: `Motivo: ${m.es}. ${dv.es}`, en: `Reason: ${m.en}. ${dv.en}` } : dv });
+    await encargoDicho(d.id);
+  }
   // P-2b · Con entrega, «Listo» es del negocio (puede marcarse días antes): quien encargó se entera cuando sale.
   if (tpl === "ord_ready" && !d.entrega) await alCliente(d, "enc_listo");
   if (tpl === "ord_way") await alCliente(d, "enc_camino");
@@ -55,7 +62,11 @@ export async function avisarPasoEncargo(numero: string, tpl: "ord_ok" | "ord_no"
 /* El negocio no contestó: ya se soltó la tarjeta (pedidos › vencer). */
 export async function avisarEncargoVencido(opId: string): Promise<void> {
   const d = await porId(opId);
-  if (d) await alCliente(d, "enc_exp", { dinero: dineroAlCancelar(await devolverEncargo(opId, null)) });
+  if (!d) return;
+  const dev = await devolverEncargo(opId, null);
+  await alCliente(d, "enc_exp", { dinero: dineroAlCancelar(dev) });
+  await decirNegocio({ biz: d.biz, kind: d.mayoreo ? "market_order" : d.apartado ? "hold" : "order", num: d.numero }, `ccx-${opId}`, dev.e === "nada" ? [] : [dev]);
+  await encargoDicho(opId);
 }
 /* Se entregó en el mostrador (lib/apartados-encargo.ts): cómo se comprobó quién lo recogió. Ya estaba cobrado. */
 export async function avisarEncargoRecogido(opId: string, como: Bi): Promise<void> {
@@ -66,6 +77,7 @@ export async function avisarEncargoRecogido(opId: string, como: Bi): Promise<voi
 export async function avisarEncargoCanceladoNegocio(opId: string, motivo: Bi, dev: DevCancelar): Promise<boolean> {
   const d = await porId(opId);
   if (d) await alCliente(d, "enc_cx_neg", { motivo, dinero: dineroAlCancelar(dev) });
+  if (d) await encargoDicho(opId);
   return !!d;
 }
 
@@ -84,10 +96,11 @@ export async function avisarNoEntregado(opId: string, m: NoEntrega, dev: DevCanc
 export async function cancelarEncargoCliente(userId: string, numero: string, motivo: string | null): Promise<{ ok: true; devolucion: DevCancelar } | { ok: false; msg: Bi }> {
   const r = await cancelarEncargo(userId, numero, motivo);
   if (!r.ok) return { ok: false, msg: r.msg };
-  const d = await porId(r.opId);
+  const d = r.ya ? null : await porId(r.opId); // un segundo toque no avisa: lo hace quien lo cerró o, si se cortó, el barrido (lib/devolucion-sola.ts)
   if (d) {
     await alCliente(d, "enc_cx", { dinero: dineroAlCancelar(r.devolucion) });
     await alNegocio(d, "biz_enc_cx", { dinero: dineroAlNegocio(r.devolucion) });
+    await encargoDicho(r.opId);
   }
   return { ok: true, devolucion: r.devolucion };
 }
@@ -106,6 +119,7 @@ export async function cobrarEncargo(opId: string): Promise<CobroEncargo> {
   if (r && !r.ok && TARJETA_NO.has(r.codigo)) {
     const quitado = await tx(async (c) => {
       await ponerAcceso(c, { sistema: "encargos" });
+      await tomarCobros(c, opId);
       const o = (await c.query<{ status: string; stage: string | null }>(
         `select o.status, o.stage from operations o where o.id = $1::bigint and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o`, [opId])).rows[0];
       if (o?.status !== "confirmed" || !["accepted", "preparing"].includes(o.stage ?? "")) return false;
@@ -115,6 +129,7 @@ export async function cobrarEncargo(opId: string): Promise<CobroEncargo> {
       await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'card_declined', 'system', $2::jsonb)`,
         [opId, JSON.stringify({ es: "La tarjeta no se dejó cobrar: el encargo no quedó en pie", en: "The card could not be charged: the special order did not go through" })]);
       await cajasVuelven(c, opId);
+      await deber(c, { opId, idem: `ccx-${opId}`, motivo: { es: "La tarjeta del encargo no se dejó cobrar", en: "The special order's card could not be charged" }, por: "policy", actorId: null });
       return true;
     });
     if (quitado) return "rechazada";
@@ -133,8 +148,11 @@ export async function terminarAceptar(opId: string): Promise<CobroEncargo> {
   const e = await cobrarEncargo(opId), d = await porId(opId);
   if (!d || e === "cancelado") return e;
   if (e === "rechazada") {
-    await alCliente(d, "enc_tarjeta", { dinero: dineroAlCancelar(await devolverEncargo(opId, null)) });
+    const dev = await devolverEncargo(opId, null);
+    await alCliente(d, "enc_tarjeta", { dinero: dineroAlCancelar(dev) });
     await alNegocio(d, "biz_enc_tarjeta");
+    await decirNegocio({ biz: d.biz, kind: d.mayoreo ? "market_order" : d.apartado ? "hold" : "order", num: d.numero }, `ccx-${opId}`, ["nada", "liberada", "retenida"].includes(dev.e) ? [] : [dev]); // solo si se había cobrado
+    await encargoDicho(opId);
     return e;
   }
   const antes = (await db().query(`select 1 from notif_once where key = $1`, [`enc_ok:${opId}:${d.uid}`])).rowCount;
@@ -189,11 +207,16 @@ async function avisarSinSalir(): Promise<void> {
         and coalesce(o.stage, '') not in ('on_the_way', 'delivered') and o.scheduled_at + make_interval(mins => $1::int) <= now()
         and not exists (select 1 from notif_once n where n.key = 'enc_tarde:' || o.id) order by o.scheduled_at, o.id limit 200`, [FRANJA_MIN])).rows;
   const B = new (await import("./barrido-uno")).Fallos("encargos.sinSalir");
-  await B.cada(L, (x) => `op ${x.id}`, async (x) => {
-    const d = await porId(x.id);
-    if (d && (await alNegocio(d, "biz_enc_tarde")) !== false) await una(`enc_tarde:${x.id}`);
-  });
+  await B.cada(L, (x) => `op ${x.id}`, async (x) => { await avisarEncargoSinSalir(x.id); });
   B.fin();
+}
+/* S-89 · El mismo aviso, una vez: lo pide también el reloj de lo que va tarde (pedido-tarde), que corre antes o después. false = no salió, se reintenta. */
+export async function avisarEncargoSinSalir(id: string): Promise<boolean> {
+  if ((await db().query(`select 1 from notif_once where key = $1`, [`enc_tarde:${id}`])).rowCount) return true;
+  const d = await porId(id);
+  if (!d || (await alNegocio(d, "biz_enc_tarde")) === false) return false;
+  await una(`enc_tarde:${id}`);
+  return true;
 }
 /* P-2b (la revisión) · Salió y nadie lo cerró: 2 horas después de su franja, el negocio lo sabe una vez; a las 24, una alerta al equipo, que se cierra sola
    cuando el encargo termina (entregado o no). Solo avisa: quien sabe qué pasó es el negocio. */
@@ -230,7 +253,8 @@ async function terminarPendientes(): Promise<void> {
         and (o.status = 'confirmed' and (p.st = 'held' and (o.stage in ('accepted', 'preparing') or o.stage = 'ready' and coalesce(p.fallo, '') <> all($1::text[]))
                or p.st = 'captured' and not exists (select 1 from notif_once n where n.key = 'enc_cobrado:' || o.id)
                or o.confirmed_at > now() - interval '3 days' and not exists (select 1 from notif_once n where n.key = 'enc_ok:' || o.id || ':' || o.user_id))
-             or o.status = 'cancelled' and o.cancel_reason = 'tarjeta' and o.cancelled_at > now() - interval '3 days' and not exists (select 1 from notif_once n where n.key = 'enc_tarjeta:' || o.id || ':' || o.user_id))
+             or o.status = 'cancelled' and o.cancel_reason = 'tarjeta' and o.cancelled_at > now() - interval '3 days' and not exists (select 1 from notif_once n where n.key = 'enc_tarjeta:' || o.id || ':' || o.user_id)
+               and not exists (select 1 from refund_dues d where d.idem_key = 'ccx-' || o.id and d.told_at is not null))
       order by o.confirmed_at, o.id limit 50`, [[...TARJETA_NO]])).rows;
   const B = new (await import("./barrido-uno")).Fallos("encargos.cobrar");
   await B.cada(L, (x) => `op ${x.id}`, (x) => terminarAceptar(x.id));

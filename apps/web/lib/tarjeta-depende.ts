@@ -15,7 +15,7 @@ import { PRO_CAMINO_SQL } from "./suscripcion";
    Los que guardan una tarjeta para después la toman con tarjeta-viva › fijarTarjeta (for share): quitar y guardar nunca se cruzan. Toda columna de la base con una
    tarjeta está clasificada en el guardián tarjetaDepende. */
 type Bi = { es: string; en: string };
-export type TipoDep = "pro" | "plan" | "renta" | "patrocinio" | "patrocinio_evento" | "semana" | "mandao" | "retencion" | "cobro";
+export type TipoDep = "pro" | "plan" | "renta" | "patrocinio" | "patrocinio_evento" | "semana" | "mandao" | "retencion" | "mesa" | "cobro";
 export type Dep = { tipo: TipoDep; id: string; ref: string; nombre: Bi; detalle: Bi; href: string | null; modo: "cambia" | "espera"; soltar: Bi | null };
 const PM = /^pm_[A-Za-z0-9_]{3,200}$/;
 const b = (es: string, en: string): Bi => ({ es, en });
@@ -76,6 +76,11 @@ export async function queDependeDe(c: PoolClient, uid: string, pm: string): Prom
       where p.user_id = $1::uuid and p.payment_method = $2 and p.status = 'held' and p.kind in ('estimate', 'extra') and p.capture_target_cents is null and o.status = 'confirmed'
         and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))`, v)).rows)
     D.push({ tipo: "retencion", id: x.id, ref: x.num, nombre: b(`Cita ${x.num} · ${x.neg}`, `Appointment ${x.num} · ${x.neg}`), detalle: b("Hay dinero retenido en esta tarjeta: se podrá quitar cuando termine.", "There is money held on this card: you can remove the card once it finishes."), href: `/cita/${x.num}`, modo: "espera", soltar: null });
+  // C-11a · Una tarjeta en garantía de una mesa: solo se cobra si no van; hasta entonces no se puede quitar ni cambiar. Se mira por la cuenta que queda, como la mesa.
+  for (const x of (await c.query<{ num: string; n: string }>(
+    `select o.number as num, g.name as n from reservation_guarantees m join operations o on o.id = m.operation_id join businesses g on g.id = m.business_id
+      where cuenta_que_queda(m.user_id) = cuenta_que_queda($1::uuid) and m.pm = $2 and m.status in ('active', 'due', 'disputed', 'charging') order by m.operation_id`, v)).rows)
+    D.push({ tipo: "mesa", id: x.num, ref: x.num, nombre: b(`Tu mesa en ${x.n}`, `Your table at ${x.n}`), detalle: b("Esta tarjeta está en garantía: la puedes quitar cuando pase la reservación.", "This card is a guarantee: you can remove it after the reservation."), href: `/reserva/${x.num}`, modo: "espera", soltar: null });
   // Cualquier otro cobro abierto con esta tarjeta (una vez, si nada de lo de arriba ya lo dice).
   if (!D.some((d) => d.modo === "espera") && (await c.query(
     `select 1 where exists (select 1 from offsession_charges q where q.pm = $2 and q.payer_user_id = $1::uuid and q.status = 'pending')

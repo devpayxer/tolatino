@@ -15,6 +15,7 @@ export type EstadoPermiso = "falta" | "revision" | "verificada" | "vencida" | "s
 export type LicOpcion = { kind: string; t: Bi; label: string; estado: string | null /* de otro estado que el suyo */; local: boolean /* 0690 · la da una autoridad local: se pide quién la dio y vale solo en ese estado */ };
 export type PermisoNeg = {
   clase: string; t: Bi; estado: EstadoPermiso;
+  solicitudes: boolean;                    // H-2 · no oculta nada: sin él, el negocio no recibe solicitudes de ese trabajo (solicitud_admitida, 0757)
   para: Bi[]; ocultos: number;            // sus servicios que lo piden (nombres, hasta 6) y cuántos no salen hoy por esto
   podria: Bi[];                            // los sugeridos de sus subcategorías que lo piden y todavía no ofrece
   lic: { id: string; numero: string | null; vence: string | null; motivo: string | null; label: string; t: Bi; plazo: string | null /* sin fecha, cuenta hasta ese día */; recomprobar: boolean /* 1236 · `vence` es cuándo se vuelve a comprobar */ } | null;
@@ -38,7 +39,9 @@ const ITEMS_PIDEN = `select i.id::text, i.name, z.clase, articulo_permitido(i.bu
      union
      select null from subcategorias_controladas p join businesses b on b.id = i.business_id
       where p.control = 'abogado' and (p.subcategory_id = i.subcategory_id or (i.subcategory_id is null and (select negocio_en_permiso($1)) and p.subcategory_id = any (b.subcategory_ids)))
-        and not (coalesce(i.created_at < p.control_at, false) and (p.control_grace_until is null or now() < p.control_grace_until))) z on true
+        and not (coalesce(i.created_at < p.control_at, false) and (p.control_grace_until is null or now() < p.control_grace_until))
+     union
+     select 'licencia_alimentos_casa' where i.business_id = any (cocinas_de_casa())) z on true
   where i.business_id = $1 and i.removed_at is null and (i.template_id = any (plantillas_con_control()) or cardinality(subcategorias_en_permiso()) > 0)
   order by i.sort, i.id limit 500`;
 
@@ -49,6 +52,10 @@ const GUIA_CONFIRMADA = `select g.clase, g.quien, g.url from (
        from businesses b join license_guides x on x.state = estado_negocio(b.id) and (x.city_id is null or x.city_id = b.city_id)
       where b.id = $2 and x.license_class = any ($1::text[]) order by x.license_class, x.city_id nulls last) g where g.confirmed`;
 
+/* H-2 · Lo que pide una licencia DECLARADA solo para recibir solicitudes: la subcategoría y su clase (las mismas de solicitud_admitida, 0757). */
+const PARA_SOLICITUDES: Record<string, string> = { "NEG-HOGAR-47": "licencia_mudanza" };
+const RECIBIR: Bi = { es: "Recibir solicitudes de mudanza", en: "Getting moving requests" };
+
 /* De esas clases, cuáles tiene vigentes hoy en su estado. */
 export async function clasesVigentes(negocio: string, clases: readonly string[], c: Q = db()): Promise<Set<string>> {
   const L = [...new Set(clases)];
@@ -58,8 +65,8 @@ export async function clasesVigentes(negocio: string, clases: readonly string[],
 
 export const SIN_PERMISOS: PermisosNeg = { st: "", permisos: [], sinPermiso: [], revision: [], pide: {} };
 export async function permisosDe(negocio: string, c: Q = db()): Promise<PermisosNeg> {
-  const b = (await c.query<{ st: string; cat: string; subs: string[]; on: boolean }>(
-    `select estado_negocio(b.id) as st, b.category_id as cat, b.subcategory_ids as subs, k.catalog_on as on from businesses b join categories k on k.id = b.category_id where b.id = $1`, [negocio])).rows[0];
+  const b = (await c.query<{ st: string; cat: string; subs: string[]; on: boolean; casa: boolean }>(
+    `select estado_negocio(b.id) as st, b.category_id as cat, b.subcategory_ids as subs, k.catalog_on as on, b.id = any (cocinas_de_casa()) as casa from businesses b join categories k on k.id = b.category_id where b.id = $1`, [negocio])).rows[0];
   if (!b) return SIN_PERMISOS;
   const I = (await c.query<{ id: string; name: Bi; clase: string | null; sale: boolean }>(ITEMS_PIDEN, [negocio])).rows;
   // Lo que podría ofrecer: los sugeridos encendidos de sus subcategorías que piden permiso, y sus subcategorías enteras en permiso (solo con el catálogo encendido).
@@ -71,9 +78,14 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
      union all
      select p.license_need, t.name, t.id::text from subcategorias_piden_permiso p join service_templates t on t.subcategory_id = p.subcategory_id and t.status = 'on' and t.control = 'normal'
       where p.subcategory_id = any ($1::text[])`, [b.subs, negocio])).rows : [];
+  // 24 dic · Declaró que cocina en su casa: el permiso de comida casera es para todo lo que vende, también antes de poner su primer plato.
+  if (b.casa && !S.some((x) => x.clase === "licencia_alimentos_casa" && x.tpl === null)) S.push({ clase: "licencia_alimentos_casa", name: { es: "Lo que cocinas en tu casa", en: "What you cook at home" }, tpl: null });
+  if (b.casa) S.push(...(await c.query<{ clase: string; name: Bi; tpl: string }>( // y lo que se le sugiere lo dice antes de agregarlo
+    `select 'licencia_alimentos_casa' as clase, t.name, t.id::text as tpl from service_templates t where t.subcategory_id = any ($1::text[]) and t.status = 'on'`, [b.subs])).rows);
   const sinPermiso = [...new Set(I.filter((x) => !x.sale).map((x) => x.id))];
+  const sol = new Set((b.subs ?? []).map((x) => PARA_SOLICITUDES[x]).filter(Boolean) as string[]);
   const revision = [...new Set(I.filter((x) => !x.sale && x.clase === null).map((x) => x.id))];
-  const clases = [...new Set([...I.map((x) => x.clase), ...S.map((x) => x.clase)])].filter((k): k is string => !!k && k !== "licor"); // el licor tiene su propio motor y su pantalla (Entrega › Alcohol)
+  const clases = [...new Set([...I.map((x) => x.clase), ...S.map((x) => x.clase), ...sol])].filter((k): k is string => !!k && k !== "licor"); // el licor tiene su propio motor y su pantalla (Entrega › Alcohol)
   if (!clases.length) return { st: b.st, permisos: [], sinPermiso, revision, pide: {} };
   const [R, L, vig] = [
     (await c.query<{ clase: string; scope: string; kind: string; t: Bi; label: string; local: boolean }>(
@@ -100,9 +112,9 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
     const otros = [...new Set(R.filter((r) => r.clase === clase && r.scope !== "US" && r.scope !== b.st).map((r) => r.scope))];
     return {
       clase, t: permisoNombre(clase), estado: !mias.length ? "sin_regla" : vig.has(clase) ? "verificada" : lic ? (estadoLic(lic) === "verificada" ? "revision" : estadoLic(lic)) : "falta",
-      para: nombres(deEsta.map((x) => x.name)), ocultos: new Set(deEsta.filter((x) => !x.sale).map((x) => x.id)).size, podria: nombres(S.filter((x) => x.clase === clase && (x.tpl === null || !S.some((y) => y.tpl === null && y.clase === clase))).map((x) => x.name)),
+      solicitudes: sol.has(clase), para: sol.has(clase) ? [RECIBIR] : nombres(deEsta.map((x) => x.name)), ocultos: new Set(deEsta.filter((x) => !x.sale).map((x) => x.id)).size, podria: nombres(S.filter((x) => x.clase === clase && (x.tpl === null || !S.some((y) => y.tpl === null && y.clase === clase))).map((x) => x.name)),
       lic: lic ? { id: lic.id, numero: lic.numero, vence: lic.vence, motivo: lic.motivo, label: lic.label, t: lic.t, plazo: lic.plazo, recomprobar: lic.recomprobar } : null, opciones: mias.map((r) => op(r, null)), guia: GUIA.filter((g) => g.clase === clase).map((g) => ({ quien: g.quien, url: g.url }))[0] ?? null,
-      fuera: otros.map((estado) => { const rs = R.filter((r) => r.clase === clase && r.scope === estado), l = mejor(rs.map((r) => r.kind), estado); return { estado, t: rs[0]!.t, opciones: rs.map((r) => op(r, estado)), lic: l ? { id: l.id, estado: estadoLic(l) } : null }; }),
+      fuera: (sol.has(clase) ? [] : otros).map((estado) => { const rs = R.filter((r) => r.clase === clase && r.scope === estado), l = mejor(rs.map((r) => r.kind), estado); return { estado, t: rs[0]!.t, opciones: rs.map((r) => op(r, estado)), lic: l ? { id: l.id, estado: estadoLic(l) } : null }; }),
     };
   });
   return { st: b.st, permisos, sinPermiso, revision, pide: Object.fromEntries(S.filter((x) => x.tpl && !vig.has(x.clase)).map((x) => [x.tpl!, permisoNombre(x.clase)])) };

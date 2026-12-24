@@ -8,7 +8,11 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
 const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql('delete from otp_codes'); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); };
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
 const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
-const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l); };
+// 24 dic · Entre dos toques pasan al menos 650 ms, como con una persona: el panel no cuenta un toque en el mismo punto y sobre otra fila antes de 600 ms (toqueDeRebote,
+// packages/ui › Bloques), y Playwright desplaza la página hasta dejar los botones en ese mismo punto. Con la máquina rápida, «Siguen igual» caía a 570 ms y se perdía.
+let ultimoClic = 0;
+const clic = async (l) => { const falta = 650 - (Date.now() - ultimoClic); if (falta > 0) await new Promise((r) => setTimeout(r, falta));
+  for (let i = 0; i < 24; i++) { const x = await vis(l); if (x) { await x.click(); ultimoClic = Date.now(); return; } await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l); };
 const ve = (l) => l.first().waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
 const espera = async (f, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 const barrer = () => execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}' ${B}/api/interno/barrido`).toString();

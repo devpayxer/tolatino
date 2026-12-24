@@ -1,10 +1,10 @@
 "use client";
 /* Novedades en el panel (Panel v2 · sub 'nov', det 'nov:{id}', editor 'nov:new' / 'nov:edit:{id}'). Las publicaciones y
    sus cifras llegan del servidor; el estado (en vivo, programada, terminada, oculta) se deriva de sus fechas. */
-import { ctaPro } from "./pro-cta";
+import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { ItemNov, NovPanel, NovPanelDet, Tipo } from "@/lib/novedades";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import { novAvisar, novGuardar, novModulo, novPaso, novResponder } from "./acciones-novedades";
 import type { Ctx, Editor } from "./Panel";
 
@@ -40,7 +40,7 @@ function cuando(c: Ctx, n: { st: string; publish: string; ends: string | null; t
 export function novBloques(c: Ctx): Sec {
   const { E2, d } = c, N = c.nov?.lista, out: (Bloque | null)[] = [];
   if (!d.pro) {
-    out.push({ type: "lock", t: E2("Publica ofertas y avisos", "Post deals and notices"), s: E2("Salen en tu página: ofertas que se piden desde la novedad, «Hoy hay», avisos de horario y encuestas.", "They show on your page: deals ordered from the update, “Today”, hours notices and polls."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
+    out.push(candadoPro(c, E2("Publica ofertas y avisos", "Post deals and notices"), E2("Salen en tu página: ofertas que se piden desde la novedad, «Hoy hay», avisos de horario y encuestas.", "They show on your page: deals ordered from the update, “Today”, hours notices and polls.")));
     return { blocks: out, ed: null };
   }
   if (!N) return { blocks: out, ed: null };
@@ -144,7 +144,7 @@ function editor(c: Ctx, id: string): Sec {
     items: x.fotos.map((f, i) => ({ bg: `url("${f.url}")`, on: sel === i, tag: i === 0 ? E2("PORTADA", "COVER") : "", onClick: () => c.setUi({ nSel: sel === i ? -1 : i }), key: f.id })),
     addL: E2("Subir fotos", "Upload photos"), onAdd: x.fotos.length < 4 ? () => c.pickFiles(true, async (files) => {
       const nuevas: { id: string; url: string }[] = [];
-      for (const f of files.slice(0, 4 - x.fotos.length)) { const r = await subirFoto(f).catch(() => null); if (r?.ok && r.id && r.url) nuevas.push({ id: r.id, url: r.url }); else { c.toast(r?.mensaje ? (c.es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo.")); break; } }
+      for (const f of juntas("post", files.slice(0, 4 - x.fotos.length))) { const r = await subirFoto(f).catch(() => null); if (r?.ok && r.id && r.url) nuevas.push({ id: r.id, url: r.url }); else { c.toast(r?.mensaje ? (c.es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo.")); break; } }
       if (nuevas.length) F.set({ fotos: [...x.fotos, ...nuevas].slice(0, 4) });
     }) : undefined,
     // 9n-2 · Elegir fotos de TU GALERÍA (L301): se copian a la novedad; la galería de tu página no cambia.

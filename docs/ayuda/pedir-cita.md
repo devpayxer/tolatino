@@ -37,6 +37,9 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 24 dic 2
 | Tatuajes y perforaciones (cuando su lista está encendida) | Marcas que tienes 18 años o más (o que los tiene la persona para quien es); no se puede reservar para un niño. El negocio puede pedir identificación. |
 | Alergias, embarazo o medicinas | La app no te lo pregunta. En algunos servicios de belleza sale un aviso: háblalo con el negocio antes de tu servicio. |
 | El servicio trae preguntas o pide una foto | Las contestas en Detalles, sin teléfonos. Si la foto es obligatoria, lo dice y no se envía sin ella. El negocio ve lo que contestaste. |
+| Va a domicilio | En **Detalles** pones la dirección: una de las tuyas u otra. Si queda fuera de su zona, te lo dice y no se puede reservar ahí. Van a la hora exacta que eliges. |
+| Tiene local y también va a domicilio | Primero eliges **En el local** o **A domicilio**. Solo a domicilio te pide la dirección. |
+| Va a domicilio y la página dice **Escríbele** en vez de Booking | Todavía no recibe reservas a domicilio en línea. Escríbele para pedir tu hora. Si también tiene local, puedes reservar en el local. |
 | Silla rentada | El depósito va a la cuenta de cobro de esa silla; si la silla no la conectó, no pide depósito en línea (ver `silla-propia.md`). |
 
 ## Hasta cuándo te contestan
@@ -57,6 +60,19 @@ El negocio tiene sus horas para contestar **con el local abierto** (no cuenta de
 **¿Qué quiere decir «Desde $80»?** Que ese es el precio más bajo del servicio. Se ve así en el resumen y en el total, y el negocio te confirma el precio
 final.
 **¿Puedo cambiar o cancelar?** Desde Tu cita (ver `tu-cita.md`): gratis hasta las horas que diga el negocio.
+
+### Si no sale «Reservar»
+Si hoy nadie del equipo del negocio recibe citas, la página no abre un calendario sin horas: ofrece **Llamar**. En Doctores y Profesionales cuenta
+quien tiene licencia verificada, cuando el negocio tiene personas con ella.
+**Para el negocio:** el panel (Hoy y Servicios) lo dice y lleva a tu equipo para marcar quién recibe citas.
+
+### Los avisos y lo que se dice de un trabajo de Hogar
+Algunos trabajos de casa traen un aviso (por ejemplo, pisos o aislamiento en casas antiguas): sale al pedir la visita, el pre-estimado o los
+presupuestos. La ficha del servicio puede decir «Sobre este trabajo» (licencia, registro de contratista, permiso, gas, pesticidas). Habla del tipo
+de trabajo, **no** es una comprobación del negocio.
+
+**¿Quién ve mi dirección si vienen a mi casa?** Mientras no confirman, el negocio solo ve a cuántas millas quedas. Al confirmar ve la dirección completa y la referencia. Cuando la cita termina, se
+cancela o vence, deja de verla en su panel. Ningún aviso la lleva.
 
 ## English
 
@@ -92,6 +108,9 @@ final.
 | The business doesn't take online appointments (paused, no spot in the plan) | Booking doesn't show: «call or stop by the shop». |
 | Tattoos and piercings (once their list is on) | You check that you are 18 or older (or that the person it is for is); it can't be booked for a child. The business may ask for ID. |
 | The service has questions or asks for a photo | You answer them in Details, without phone numbers. If the photo is required, it says so and the request isn't sent without it. The business sees your answers. |
+| They come to your place | In **Details** you enter the address: one of yours or another. If it is outside their area, it says so and you can't book there. They come at the exact time you pick. |
+| They have a shop and also come to you | First you choose **At the shop** or **At your place**. Only at your place asks for the address. |
+| They come to you and the page says **Message** instead of Booking | They don't take at-home bookings online yet. Message them for a time. If they also have a shop, you can book at the shop. |
 | Rented chair | The deposit goes to that chair's payout account; if the chair didn't connect one, it doesn't ask for an online deposit (see `silla-propia.md`). |
 
 ### How long they have to reply
@@ -109,6 +128,17 @@ The business has its hours to reply **while it is open** (10 PM to 7 AM do not c
 ### FAQ
 **When is my deposit charged?** When you send the request; it is deducted from the total. If it isn't confirmed, it goes back to your card.
 **Does the business see my phone number?** No. It sees your name, the service, the note and the photos you send.
+**Who sees my address if they come to my home?** Until they confirm, the business only sees how many miles away you are. Once confirmed it sees the full address and the reference. When the booking ends, is
+canceled or expires, it no longer sees it in its panel. No notification carries it.
 **What does “From $80” mean?** That is the lowest price for the service. It shows that way in the summary and the total, and the business confirms the final
 price.
 **Can I change or cancel?** From Your appointment (see `tu-cita.md`): free up to the number of hours the business states.
+
+### When there is no "Book" button
+If nobody on the business team takes bookings today, the page does not open an empty calendar: it offers **Call**. For doctors and professionals,
+only people with a verified license count when the business has any. **For the business:** the panel (Today and Services) says so and links to your team.
+
+### Notices and what is said about a home job
+Some home jobs carry a notice (for example, old floors or insulation in older homes): it shows when you ask for a visit, a pre-estimate or quotes.
+The service page may say "About this job" (license, contractor registration, permit, gas, pesticides). It describes the kind of work; it is **not**
+a check of the business.

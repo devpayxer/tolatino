@@ -13,7 +13,7 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m, [a, b]
 
 (async () => {
   const P = panelAcciones(), { q1, db } = P;
-  const stubs = { 'next/headers': { cookies: async () => ({ get: (k) => (P.jar[k] ? { value: P.jar[k] } : undefined), set() {}, delete() {} }), headers: async () => P.cabeceras },
+  const stubs = { 'next/headers': { cookies: async () => ({ get: (k) => (P.jar[k] ? { value: P.jar[k] } : undefined), set(k, v) { P.jar[k] = v; }, delete(k) { delete P.jar[k]; } }), headers: async () => P.cabeceras },
     'apps/web/lib/db.ts': P.D,
     'apps/web/lib/sms/codigo.ts': { smsCodigo: async () => ({ id: null, estado: 'enviado' }) } };
   const perfil = cargarApp('apps/web/lib/perfil.ts', stubs), rastro = cargarApp('apps/web/lib/admin-busqueda-rastro.ts', stubs), usuarios = cargarApp('apps/web/lib/admin-usuarios.ts', stubs);
@@ -36,6 +36,7 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m, [a, b]
     const telDe = async (id) => (await q1(`select phone from users where id = $1`, [id])).phone;
     const telOtra = await telDe(otra), telDueno = await telDe(dueno);
     await P.sesion(dueno);
+    P.jar.tl_dev = crypto.randomUUID(); // S-94 · el código solo vale en el aparato que lo pidió
     const yo = { id: dueno, phone: telDueno, lang: 'es' };
 
     // 1 · Cambiar el teléfono

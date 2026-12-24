@@ -14,7 +14,7 @@ const CB = 'apps/web/lib/cobros.ts', BO = 'apps/web/lib/boletos-despues.ts', LQ 
 const PS = 'apps/web/lib/pagos/pasarela.ts', PT = 'apps/web/app/admin/Planes.tsx', MG = 'packages/db/migrations/0206_devoluciones_preguntan.sql';
 const casos = [
   // (1)
-  [CB, "update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];\n  if (!m) return { ok: false, msg: STRIPE_NO };",
+  [CB, "update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now(), sent_key_n = case when sent_at is null then $2::int else sent_key_n end where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref, sent_key_n as skn`, [r.id, r.kn])).rows[0];\n  if (!m) return { ok: false, msg: STRIPE_NO };",
     "update refunds set attempts = attempts where id = $1::bigint returning null::text as gref`, [r.id])).rows[0];\n  if (!m) return { ok: false, msg: STRIPE_NO };", 'ejecutarDevolucionPago: anota que se manda y su dato buscable'],
   [BO, "{ plataforma: r.pg, ...(m.gref ? { meta: { tl_intencion: m.gref } } : {}) }", "{ plataforma: r.pg }", 'ejecutarDevolucion: manda el dato buscable'],
   [LQ, "sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [id])).rows[0];\n  if (!m) return false;\n  const { llaveDe }",
@@ -35,7 +35,7 @@ const casos = [
   [DA, "union all select 'refunds', z.id, z.status = 'pending' and z.manual_at is null from refunds z where a.kind = 'refund_stuck'", "union all select 'refunds', z.id, false from refunds z where a.kind = 'refund_stuck'", '«Preguntar a Stripe ahora» también en las devoluciones'],
   [PT, 'E2("Antes de guardar, se le pregunta a Stripe:', 'E2("Antes de guardar, revisa en Stripe:', 'la hoja de «Resolver a mano» dice'],
   // (4)
-  [MG, "  if old.gateway_ref is not null and new.gateway_ref is distinct from old.gateway_ref then raise exception 'devolucion: gateway_ref se anota una vez'; end if;\n", '', 'la base: el dato una vez'],
+  ['packages/db/migrations/0774_soporte_devuelve_varios_cobros.sql', "  if old.gateway_ref is not null and new.gateway_ref is distinct from old.gateway_ref then raise exception 'devolucion: gateway_ref se anota una vez'; end if;\n", '', 'la base: el dato una vez'],
   [MG, "update refunds set sent_at = created_at where sent_at is null and status = 'pending';\n", '', 'la base: el dato una vez'],
   [MG, "  check (subject_kind not in ('refunds', 'event_settlement_reversals', 'gateway_refunds') or decision = 'vale');", "  check (true);", 'la base: el dato una vez'],
 ];

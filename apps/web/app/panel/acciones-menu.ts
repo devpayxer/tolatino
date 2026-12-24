@@ -18,6 +18,7 @@ import { esClaseImpuesto } from "@/lib/clases-impuesto";
 import { comoTalla, esPasoLb } from "@/lib/unidad-venta";
 import { guardarCombo, leerCombos } from "@/lib/combos";
 import { leerDinero, primerMal, LIM_NUM, numeroDe, parejas, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
+import { revisarEscritos } from "@/lib/escrito-a-mano";
 
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
@@ -219,10 +220,11 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     }
     const de = (r: string | null, e: number, k: string | null, t: number) => ({ ...(prev?.restricted || rest ? { noDoorDash: r } : {}), ...((prev?.edad ?? 0) !== edad ? { edad: e } : {}), ...((prev?.clase ?? null) !== clase ? { impuesto: k } : {}), ...(prev && (prev.tax === 0) !== (tax === 0) ? { exento: t === 0 } : {}) });
     await auditar(c, a, nuevo ? (mod === "shop" ? "producto.agregar" : "menu.plato.agregar") : (mod === "shop" ? "producto.editar" : "menu.plato.editar"), prev ? { plato: prev.name.es, precio: prev.cents, ...(prev.lbStep !== lbStep ? { deA: prev.lbStep } : {}), ...de(prev.restricted, prev.edad, prev.clase, prev.tax) } : null, { plato: name, precio: cents, ...((prev?.lbStep ?? 1) !== lbStep ? { deA: lbStep } : {}), ...de(rest, edad, clase, tax) });
+    const { aviso } = await revisarEscritos(c, b, [id]); // 1146 · lo escrito a mano, contra el catálogo
     if (mod === "shop") await recalcularFiltrosRetail(c, b);
     // 24 dic · Se guarda lo escrito, pero lo que oculta un aviso de derechos de autor no sale en la página: se dice en vez de «ya se ve».
     const der = nuevo ? null : await avisoPanel(c, "item", id);
-    return { ok: true, id, ...(der ? { aviso: der } : {}) } as Res & { id: string; aviso?: Bi };
+    return { ok: true, id, ...(der ?? aviso ? { aviso: der ?? aviso } : {}) } as Res & { id: string; aviso?: Bi };
   });
 }
 
@@ -308,8 +310,9 @@ export async function platoDuplicar(negocio: string, itemId: string): Promise<Re
       if (!g.ok) throw new NoSeCopia(g.msg); // deshace la copia entera
     }
     if (der.fotos.length) await c.query(`update items set photos = array(select f.u from unnest(photos) with ordinality as f(u, n) where not (f.u = any ($2::text[])) order by f.n) where id = $1::bigint`, [r.id, der.fotos]);
+    const { aviso } = await revisarEscritos(c, a.negocio.id, [r.id]); // 1146 · la copia tampoco se salta la revisión
     await auditar(c, a, "menu.plato.duplicar", null, { de: itemId, nuevo: r.id });
-    return { ok: true, id: r.id, ...(der.faltan ? { aviso: der.faltan } : {}) } as Res & { id: string };
+    return { ok: true, id: r.id, ...(der.faltan && aviso ? { aviso: { es: `${aviso.es} ${der.faltan.es}`, en: `${aviso.en} ${der.faltan.en}` } } : der.faltan ? { aviso: der.faltan } : aviso ? { aviso } : {}) } as Res & { id: string };
   }).catch((e) => { if (e instanceof NoSeCopia) return no(e.msg.es, e.msg.en); throw e; });
 }
 
@@ -522,7 +525,7 @@ export async function grupoQuitar(negocio: string, grpId: string): Promise<Res> 
 }
 
 /* ── Horarios: pausa, tiempo extra, último pedido, aviso de pocos ── */
-export async function menuAjustes(negocio: string, p: { pause?: string | null; busy?: number; last?: number; low?: number }): Promise<Res> {
+export async function menuAjustes(negocio: string, p: { pause?: string | null; busy?: number; last?: number; low?: number; alergias?: boolean }): Promise<Res> {
   return hacer(negocio, async (c, a) => {
     const b = a.negocio.id;
     await c.query(`insert into menu_settings (business_id) values ($1) on conflict do nothing`, [b]);
@@ -538,6 +541,7 @@ export async function menuAjustes(negocio: string, p: { pause?: string | null; b
     if (p && "busy" in p) { if (![0, 10, 20, 30].includes(Number(p.busy))) return no("Elige el tiempo extra.", "Pick the extra time."); await c.query(`update menu_settings set busy_min = $2, updated_at = now() where business_id = $1`, [b, Number(p.busy)]); }
     if (p && "last" in p) { if (![0, 15, 30, 45].includes(Number(p.last))) return no("Elige el último pedido.", "Pick the last order time."); await c.query(`update menu_settings set last_min = $2, updated_at = now() where business_id = $1`, [b, Number(p.last)]); }
     if (p && "low" in p) { if (![0, 2, 3, 5].includes(Number(p.low))) return no("Elige cuándo avisarte.", "Pick when to alert you."); await c.query(`update menu_settings set low_alert = $2, updated_at = now() where business_id = $1`, [b, Number(p.low)]); }
+    if (p && "alergias" in p) { if (typeof p.alergias !== "boolean") return no("Elige si las atiendes.", "Pick whether you take them."); await (await import("@/lib/alergia-pedido")).ponerAtiendeAlergias(c, b, p.alergias); }
     await auditar(c, a, "menu.ajustes", null, p ?? null);
     return null;
   });

@@ -8,8 +8,8 @@ import { filas, leer } from "../../scripts/datos/mapa.mjs";
 const G = "fusionSinDineroAtras";
 export const NOMBRE = G;
 const D = "apps/web/lib/datos/fusion-dinero.ts", F = "apps/web/lib/datos/fusionar.ts", P = "apps/web/app/admin/colas/page.tsx", C = "apps/web/app/admin/Colas.tsx", CF = "apps/web/app/admin/ColasFusion.tsx", M = "packages/db/migrations";
-const MIRA = { saldo: ["driver_balances", "driver_ledger", "leg_charges"], pago: ["driver_payouts"], entrega: ["delivery_drivers"], cobro: ["offsession_charges"], ajuste: ["driver_adjust_requests"], premio: ["business_referrals"], semanal: ["mandao_recurrences"], retencion: ["payments", "leg_charges", "card_attempts"],
-  devolucion: ["leg_charge_refunds", "refunds", "support_refunds"], reclamo: ["help_requests", "rentals", "delivery_incidents", "disputes"] };
+const MIRA = { saldo: ["driver_balances", "driver_ledger", "leg_charges"], pago: ["driver_payouts"], entrega: ["delivery_drivers"], cobro: ["offsession_charges"], mesa: ["reservation_guarantees"], ajuste: ["driver_adjust_requests"], premio: ["business_referrals"], semanal: ["mandao_recurrences"], retencion: ["payments", "leg_charges", "card_attempts"],
+  devolucion: ["leg_charge_refunds", "refunds", "support_refunds"], reclamo: ["help_requests", "rentals", "delivery_incidents", "delivery_late_steps", "disputes"] };
 /* Tablas con montos y una columna de persona que no se mueve, que no son dinero pendiente de esa persona. */
 const NEG = "es de un negocio, y quien es dueña o de su equipo no se fusiona hasta transferirlo", MAN = "es de un Mandao: si sigue vivo frena la fusión, y lo que falte por cobrar, pagar o devolver se mira en leg_charges",
   CUP = "es un descuento o un puesto que ya se dio, no dinero que se deba";
@@ -28,6 +28,7 @@ export function fusionSinDineroAtras({ existsSync, falla, readdirSync, readFileS
     if (y[2].length < 20 || y[3].length < 20) falla(G, D, 0, `DINERO.${k}: falta decir qué hacer, en español y en inglés`);
     for (const t of T) if (!new RegExp(`(?:from|join) ${t} \\w`).test(x)) falla(G, D, 0, `DINERO.${k}: ya no mira ${t}`);
   }
+  if (!(L.get("mesa") ?? "").includes("g.status in ('active', 'due', 'disputed', 'charging', 'owed_back')")) falla(G, D, 0, "DINERO.mesa: una garantía viva o sin resolver no frena la fusión");
   // (2)
   const i = f.indexOf("export async function fusionar("), cuerpo = i < 0 ? "" : f.slice(i), cuentas = cuerpo.indexOf("for update of u"), mira = cuerpo.indexOf("const falta = await dineroAtras(c, o.desde)"),
     para = cuerpo.search(/if \(falta\.length\) return \{ ok: false/), mueve = cuerpo.indexOf("insert into user_blocks");

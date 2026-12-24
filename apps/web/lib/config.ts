@@ -27,7 +27,7 @@ export type ClaveConfig =
   | "sp_seguro_guardar_h" | "sp_total_escrito_dias" | "sp_notas_purga_dias" | "sp_fotos_ayuda_dias"
   // PR-1 · Profesionales: las salidas de una consulta y de un caso (1180, lib/total-escrito.ts)
   | "pro_nollego_min" | "pro_sipaso_d" | "pro_sintotal_aviso_d" | "pro_sintotal_cierra_d" | "pro_total_aviso_d" | "pro_total_renueva_d"
-  | "ayuda_negocio_h" | "cita_noatendio_min"
+  | "ayuda_negocio_h" | "cita_noatendio_min" | "cita_nollego_resp_h" | "cita_nollego_deshacer_min" | "cita_final_corrige_h"
   | "noche_responder_min" | "noche_mesa_guardada_min" | "noche_fila_viva_min" | "noche_corte_min"
   | "insc_responder_h" | "insc_oferta_h" | "insc_baja_h" | "ninos_purga_dias" | "ninos_sigue_dias" | "ninos_sigue_resp_dias" | "insc_grupos_n" | "insc_grupos_dias"
   | "fe_responder_h" | "vis_responder_h" | "vis_paso_h" | "vis_purga_dias" | "lic_aviso_dias" | "dealer_doc_fee_cap_cents"
@@ -89,7 +89,7 @@ export type ClaveConfig =
   // 8i · Cuentas de revisión y fichas de las tiendas (0132)
   | "revision_intentos_hora" | "fichas_subidas_dia"
   // 9d · Tus datos: exportar, la purga a los 30 días y las retenciones (0134; Configuración › Retención)
-  | "export_cada_dias" | "export_vence_h" | "purga_lote" | "purga_foto_alerta_intentos" | "huerfanas_tope_vuelta" | "huerfanas_margen_min" | "retener_escaneos_meses" | "retener_doc_reclamo_dias" | "retener_sesiones_dias" | "retener_busquedas_dias" | "retener_codigos_dias" | "retener_lecturas_meses" | "lectura_equipo_min" | "vivo_tope_dias"
+  | "export_cada_dias" | "export_vence_h" | "purga_lote" | "purga_foto_alerta_intentos" | "huerfanas_tope_vuelta" | "huerfanas_margen_min" | "retener_escaneos_meses" | "retener_doc_reclamo_dias" | "retener_fiesta_dias" | "retener_sesiones_dias" | "retener_busquedas_dias" | "retener_codigos_dias" | "retener_alergia_dias" | "retener_lecturas_meses" | "lectura_equipo_min" | "vivo_tope_dias"
   // 9h · Crecimiento: campañas, destacados, Fundadores y promotores (0138; Configuración › Crecimiento)
   | "campana_por_semana" | "campana_sms_por_mes" | "campana_aprobar_desde" | "campana_lote" | "destacados_por_ciudad" | "destacados_dias"
   | "fundadores_vecinos" | "fundadores_negocios" | "promotor_operaciones" | "promotor_recompensa_cents" | "promotor_dias_prueba"
@@ -104,7 +104,9 @@ export type ClaveConfig =
   // 9w-2 · el pago del lunes a los repartidores independientes y el costo de Connect (0269)
   | "repartidor_pago_dia" | "connect_cuenta_mes_cents" | "connect_pago_cents" | "connect_instant_bp" | "connect_tope_mes_cents"
   // 9l · Avisos y canales: reintentos del SMS, el tope global de remitentes, STOP, Soporte por WhatsApp, pedido tarde y las retenciones de SMS y correo (0142)
-  | "sms_reintentos" | "sms_reintento_min" | "canal_remitentes_min" | "canal_stop_propia" | "codigos_stop_dia" | "soporte_whatsapp" | "pedido_tarde_min" | "retener_sms_dias" | "retener_correo_entrante_dias"
+  | "sms_reintentos" | "sms_reintento_min" | "canal_remitentes_min" | "canal_stop_propia" | "codigos_stop_dia" | "soporte_whatsapp" | "pedido_tarde_min" | "pedido_extra_max_min" | "pedido_grande_platos" | "pedido_sin_contestar_min" | "retener_sms_dias" | "retener_correo_entrante_dias"
+  // S-89 · el pedido aceptado que no queda listo a su hora, y el listo que nadie recoge (0864, lib/pedido-tarde-comun.ts)
+  | "pedido_tarde_cancela_min" | "pedido_tarde_equipo_min" | "pedido_tarde_auto_min" | "encargo_tarde_min" | "encargo_tarde_equipo_min" | "encargo_tarde_auto_h" | "sinrecoger_aviso_min" | "sinrecoger_aviso2_min" | "sinrecoger_cierre_min" | "sinrecoger_cierra_h" | "repartidor_llega_min"
   // 10 dic · los SMS de promoción salen o no (0320; lo decide la base: sms_promo_cortado, en el único camino de los SMS)
   | "sms_promociones"
   // 9i · Ciudades: el aviso de apertura a la lista de espera, por partes (0139; Configuración › Ciudades)
@@ -112,7 +114,7 @@ export type ClaveConfig =
   // 9o · Despliegues: la vigilancia de 10 minutos y sus umbrales de la vuelta atrás, y el aviso del mantenimiento a los vecinos (0145; Configuración › Despliegues)
   | "vuelta_vigilancia_min" | "vuelta_5xx_pct" | "vuelta_p95_ms" | "vuelta_errores_nuevos" | "vuelta_salud_fallos" | "mantenimiento_aviso_h"
   // 9n · Repartidor: la oferta con cuenta regresiva, el código del cliente, la foto de la entrega y los mensajes al cliente (0144; Configuración › Repartidor)
-  | "oferta_seg" | "entrega_codigo_intentos" | "entrega_foto_dias" | "rep_mensajes_max"
+  | "oferta_seg" | "entrega_codigo_intentos" | "cobro_tarde_dia" | "entrega_foto_dias" | "rep_mensajes_max"
   // 9n-4 · Repartidor (asignación automática y programados) y «Me lo devolvieron» sin respuesta (0148; Configuración › Repartidor y › Iglesias, Bienes Raíces y Autos)
   | "rep_auto_intentos" | "rep_programado_min" | "ayuda_devuelto_dias"
   // 9w-4 · El despacho por tramos: lo programado empieza a buscar antes, el punto que vale, las vencidas que desconectan y cuántos por ronda (0271; Configuración › Repartidor)
@@ -120,7 +122,7 @@ export type ClaveConfig =
   // 9n · Colas: el «tomado» que vence y el plazo de cada cola (0144; Configuración › Colas)
   | "cola_tomado_min" | "cola_sla_sello" | "cola_sla_nuevo" | "cola_sla_lic" | "cola_sla_medios" | "cola_sla_cambio" | "cola_sla_rep" | "cola_sla_chat" | "cola_sla_disputa"
   | "cola_sla_sop" | "cola_sla_renta" | "cola_sla_mesa" | "cola_sla_noid" | "cola_sla_cuidado" | "cola_sla_salir" | "cola_sla_grupo" | "cola_sla_plantones" | "cola_sla_estafa"
-  | "cola_sla_vivienda" | "cola_sla_repusr" | "cola_sla_apel" | "cola_sla_evtcx" | "cola_sla_evtpago" | "cola_sla_rec" | "cola_sla_entrega"
+  | "cola_sla_vivienda" | "cola_sla_mano" | "cola_sla_repusr" | "cola_sla_apel" | "cola_sla_evtcx" | "cola_sla_evtpago" | "cola_sla_rec" | "cola_sla_entrega"
   | "cola_sla_firmar"
   // 9n-6 · Hogar y Auto: pre-estimado, presupuesto, emergencia y apartado (0150; Configuración › Hogar y Auto) y el techo de Free (Configuración › Dinero)
   | "sol_pre_h" | "sol_pq_h" | "sol_em_min" | "sol_em_dia" | "sol_em_max_neg" | "apartado_h" | "free_ops_cap"
@@ -130,7 +132,9 @@ export type ClaveConfig =
   // S-70 (0607) · cuánto antes de la hora se puede marcar, por categoría (lib/ya-es-hora.ts)
   | "antes_min_auto" | "antes_min_bell" | "antes_min_dealer" | "antes_min_deporte" | "antes_min_edu" | "antes_min_fe" | "antes_min_fiesta" | "antes_min_food" | "antes_min_hogar" | "antes_min_inmueble" | "antes_min_merc" | "antes_min_ninos" | "antes_min_noche" | "antes_min_pro" | "antes_min_salud" | "antes_min_tienda" | "antes_min_trans"
   | "tel_negocio_h" | "tel_empleo_dias" // S-74 (0608) · hasta cuándo ve el negocio el teléfono de una persona (lib/ve-telefono.ts)
-  | "cita_nollego_min" | "cita_sinmarcar_h" | "cita_camino_min"
+  | "cita_nollego_min" | "cita_sinmarcar_h" | "visita_sinmarcar_vuelve" | "cita_camino_min" | "llegue_tope_min" | "nadie_espera_min"
+  | "em_nollego_min" | "em_sola_h" | "em_suelta_n" // 24 dic · una urgencia que se cae (0738, lib/urgencia-otra.ts)
+  | "plan_sinhecha_h"
   // 0901 · Fiestas: los días de cada política y el rato para arrepentirse (lib/fiestas-politica.ts).
   | "fiesta_flexible_d" | "fiesta_normal_d" | "fiesta_firme_d" | "fiesta_arrepentirse_h"
   // 0902 · Fiestas: el día (lib/fiestas-dia.ts).
@@ -142,12 +146,14 @@ export type ClaveConfig =
   | "veh_recordatorios" | "veh_int_aceite_m" | "veh_int_aceite_mi" | "veh_int_rot_m" | "veh_int_rot_mi" | "veh_int_insp_m" | "veh_recordatorio_hora" | "casa_recordatorios" | "casa_recordatorio_hora"
   // C-2a · cotizar a hasta 3 en Auto y preguntar por una pieza: topes, plazos e interruptores (0494; Configuración › Hogar y Auto)
   | "sol_pq_n" | "sol_pq_abiertas" | "sol_pq_dia" | "sol_pq_max_neg" | "sol_pz_h" | "sol_pz_vale_h" | "sol_pq_auto" | "sol_pz"
+  // H-2 · lo mismo en Hogar («hasta 3» y pre-estimado): su interruptor y sus topes, contados aparte (0755; Configuración › Hogar y Auto)
+  | "sol_pq_hogar" | "sol_hg_n" | "sol_hg_abiertas" | "sol_hg_dia" | "sol_hg_max_neg"
   // 9n · Límites del plan Free/Pro por módulo (0179; Catálogo › Módulos y Free/Pro y Configuración › Negocios)
   | "free_items" | "free_fotos" | "pro_fotos" | "free_equipo"
   // P-2 · Encargos con fecha: piso y techo de anticipación, hasta cuántos días adelante y horas para contestar (0543; Configuración › Negocios)
   // C-6 · leer la carta de una foto: gasto al día y veces por negocio (0856; Configuración › El Compa)
   | "carta_tope_dia_cents" | "carta_negocio_dia"
-  | "encargo_anticipacion_min" | "encargo_anticipacion_max" | "encargo_dias_max" | "encargo_responder_h" | "mayoreo_tope_cents" | "mayoreo_responder_h" | "mayoreo_dias_max" | "mayoreo_cancelar_h" | "puestos_corte_h" | "puestos_responder_h" | "puestos_pendientes_max" | "puestos_puesto_dia" | "puestos_persona_dia" | "puestos_pide_pro"
+  | "encargo_anticipacion_min" | "encargo_anticipacion_max" | "encargo_dias_max" | "encargo_responder_h" | "mayoreo_tope_cents" | "mayoreo_responder_h" | "mayoreo_dias_max" | "mayoreo_cancelar_h" | "mayoreo_no_recogido_veces" | "mayoreo_no_recogido_dias" | "puestos_corte_h" | "puestos_responder_h" | "puestos_pendientes_max" | "puestos_puesto_dia" | "puestos_persona_dia" | "puestos_pide_pro"
   // 9t · «Avísame si se libera» de una mesa: cuántos minutos se guarda la mesa que se libera (0180; Configuración › Avisos)
   | "rsv_espera_min"
   // 9t · Fotos que se suben: a la vez, lugar y espera del turno por proceso (0212; Configuración › Apps; los lee lib/subida.ts)

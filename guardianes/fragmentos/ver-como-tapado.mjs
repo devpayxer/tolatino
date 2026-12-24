@@ -88,6 +88,10 @@ export function verComoTapado({ existsSync, readFileSync, falla, sinComent, arch
   // El texto de Soporte: ninguna lista lo trae; resuelto, el resumen y el hilo con motivo; la auditoría no enseña lo que escribió alguien de fuera del equipo.
   const so = u(sinComent(S));
   for (const [f, t] of [[S, corte(so, "listaSoporte") + corte(so, "casosDe")], [C, corte(u(sinComent(C)), "listaColas") || u(sinComent(C))]]) if (/support_messages/.test(t)) falla(G, f, 0, "la fila de Soporte dice tema y número, nunca lo que escribió la persona");
+  // 24 dic · La tercera lista de casos (Sistema › Apps › Reportes) y lo que acompaña al hilo de un caso resuelto: el registro de la app y la alergia del pedido.
+  const R4 = `${W}lib/reportar.ts`, r4 = corte(u(sinComent(R4)), "reportesApp");
+  if (!r4 || /support_messages/.test(r4) || !r4.includes("not caso_reservado(c.id, $2::uuid)")) falla(G, R4, 0, "los reportes de las apps enseñan lo que escribió la persona, o un caso reservado");
+  if (!so.includes('const registro = !tapado && c.origin === "reporte_app"') || !so.includes("const alergia = !tapado && c.opnum")) falla(G, S, 0, "un caso resuelto sin motivo vigente enseña el registro de la app o la alergia del pedido");
   orden(S, corte(so, "casoEquipo"), ['const tapado = ["resolved", "merged"].includes(c.status) && !(await (await import("./rastro-lectura")).motivoVigente(s.id, c.num));', "not $2::boolean or m.id = (select x.id from support_messages x where x.case_id = $1 and x.sender = 'staff' and not x.internal", "[c.id, tapado]"], "un caso resuelto enseña el resumen; su hilo, con el motivo vigente de quien mira");
   if (!/if \(m\.length < 10\) return no\(.*await abrirAjeno\(c, s, numero\).*"soporte\.releer"/.test(corte(so, "releer")) || !r.includes("action = 'soporte.releer' and actor_kind = 'staff' and actor_id = $1 and reason is not null") || !r.includes("at > now() - interval '10 minutes' and action = 'soporte.releer'")) falla(G, S, 0, "volver a leer un caso resuelto pide un motivo, queda en la auditoría y vale 10 minutos para quien lo dio");
   const FO = `${W}app/api/ayuda/foto/[id]/route.ts`;

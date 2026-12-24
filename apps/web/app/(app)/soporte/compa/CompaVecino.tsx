@@ -197,7 +197,7 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion }: {
   const razones = (op: OpHoja): Razon[] => (op0 && op.numero === op0.numero && hoja ? hoja.razones : razonesCliente(op));
 
   const disc = <>{E2("EL COMPA ES UNA IA Y PUEDE EQUIVOCARSE. LO QUE MUEVE DINERO O CAMBIA TU CUENTA LO REVISA UNA PERSONA.", "EL COMPA IS AN AI AND CAN MAKE MISTAKES. ANYTHING THAT MOVES MONEY OR CHANGES YOUR ACCOUNT IS REVIEWED BY A PERSON.")}
-    {" "}<a href="/ayuda/privacidad-de-el-compa" data-privacidad style={{ color: "var(--tl-action)", textDecoration: "none" }}>{E2("QUÉ VE Y QUIÉN LO LEE", "WHAT IT SEES AND WHO READS IT")}</a></>;
+    {" "}<a href="/ayuda/privacidad-de-el-compa" data-privacidad style={{ color: "var(--tl-action)", textDecoration: "underline", textUnderlineOffset: 2 }}>{E2("QUÉ VE Y QUIÉN LO LEE", "WHAT IT SEES AND WHO READS IT")}</a></>;
   const frame = (
     <C.CompaFrame lang={es ? "ES" : "EN"} mode={modo} desktop={desk} top={0} title={sheet ? "El Compa" : E2("Ayuda", "Help")} sub={sheet ? E2("ASISTENTE DE IA", "AI ASSISTANT") : E2("TE GUÍA EL COMPA · IA", "EL COMPA GUIDES YOU · AI")}
       onClose={cerrar} onBack={() => router.push("/soporte")} personLabel={E2("Con una persona", "Talk to a person")} person2Label={E2("Hablar con una persona", "Talk to a person")}

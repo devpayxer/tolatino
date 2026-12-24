@@ -108,8 +108,8 @@ const casos = [
   // (2) Colas › Ayuda con monto: la llave vuelve a ser el toque; el caso suma lo tecleado; la pasarela antes de anotar.
   [D, CL, 'idem = `sop-q${id}`;', 'idem = `sop-${clave}`;'],
   [D, CL, "select amount_cents as amt from refunds where id = $1::bigint and (status = 'done' or manual_at is not null)", "select $2::int as amt from refunds where id = $1::bigint"],
-  [D, CL, "  const a = await tx(async (c): Promise<string | { rf: string | null; estado: \"pending\" | \"done\" | \"manual\" | null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {\n",
-    "  await cobros.ejecutarDevolucionPago(\"0\");\n  const a = await tx(async (c): Promise<string | { rf: string | null; estado: \"pending\" | \"done\" | \"manual\" | null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {\n"],
+  [D, CL, "  const a = await tx(async (c): Promise<string | { rf: string[] | null; pend?: string[]; estado?: null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {\n",
+    "  await cobros.ejecutarDevolucionPago(\"0\");\n  const a = await tx(async (c): Promise<string | { rf: string[] | null; pend?: string[]; estado?: null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {\n"],
   // Soporte y la ayuda de la cita dan por fallida (o reabren) una devolución en camino.
   [D, SE, '    if (!d.enCamino) {\n', '    {\n'],
   [D, AY, '    if (!d.ok && d.enCamino) camino = true;\n    else if (!d.ok) rechazo = d.msg;\n', '    if (!d.ok) rechazo = d.msg;\n'],
@@ -129,7 +129,7 @@ const casos = [
   [C, CB, '    const caso = await cerrarDelCaso(c, { idem: u.idem, amt: u.amt }, !!alCerrar);\n', '    const caso = null as string | null;\n'],
   // (4) Soporte: la fila no se cierra con la devolución (o la cierra el que tocó), y un «no» no la deja fallida.
   [C, SE, "where idem_key = $1 and status = 'pending' returning id::text, case_id::text as caso", "where idem_key = $1 returning id::text, case_id::text as caso"],
-  [C, SE, '  const f = fila;\n', "  const f = fila;\n  await db().query(`update support_refunds set status = 'done' where id = $1::bigint`, [fila.id]);\n"],
+  [C, SE, '  const f = fila!;\n', "  const f = fila!;\n  await db().query(`update support_refunds set status = 'done' where id = $1::bigint`, [f.id]);\n"],
   [C, CB, "      await c.query(`update support_refunds set status = 'failed', fail_reason = left($2, 200), done_at = now() where idem_key = $1 and status = 'pending'`, [r.idem, STRIPE_NO.es]);\n", ''],
   // (5) Pausar pagos: Stripe antes de anotar; la marca se limpia aunque la decisión haya cambiado; nadie la vuelve a pedir.
   [I, AD, '  let hecho = false;\n', '  if (!(await pasarela.cuentaPagos(a.acct, !!pausar))) return { ok: false, mensaje: "Stripe no respondió." };\n  let hecho = false;\n'],
@@ -217,7 +217,7 @@ const casos = [
   [FA, CFU, "and status = 'pending' and sent_at is null`, [id, porque, tarjeta]", "and status = 'pending'`, [id, porque, tarjeta]"],
   [FA, CFU, "        and c.created_at > now() - make_interval(hours => $1::int) and not (c.id = any($2::bigint[]))\n", "        and not (c.id = any($2::bigint[]))\n"],
   [FA, BA, '        ["cobrosFuera", async () => (await import("./cobro-fuera")).barrerCobrosFuera()],\n', ''],
-  [FA, CFU, 'import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";', 'import { soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";\nconst HORAS_LLAVE = 72;'],
+  [FA, CFU, 'import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, rentaDeMasDicho, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";', 'import { rentaDeMasDicho, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";\nconst HORAS_LLAVE = 72;'],
   // Planes: en camino cuenta como rechazo; el período avanza aunque el plan ya no lo espere.
   [FA, PLN, "  if (r.enCamino) return false;\n  await falloPlan(a.id);\n  return false;\n}", "  await falloPlan(a.id);\n  return false;\n}"],
   [FA, PLN, "where id = $1::bigint and next_charge_on = $3::date and status = 'active'`", "where id = $1::bigint`"],
@@ -255,7 +255,7 @@ const casos = [
   [PG, PSA, "    } catch { return { ok: false }; }\n    });\n  },\n  /* 9 dic (modo por cuenta) · `via`: la cuenta de destino", "    } catch { return { ok: true, hallado: null }; }\n    });\n  },\n  /* 9 dic (modo por cuenta) · `via`: la cuenta de destino"],
   [PG, KP, 'if (resultado === "varios" || resultado === "monto_distinto") await alertaRevisar(', 'if (false) await alertaRevisar('],
   // (4) Lo que encontró la consulta se cierra por fuera del cierre del flujo (sin el período, sin el libro, sin el aviso).
-  [PG, SU, "    await registrarPeriodo(s, a, v.stripe);\n    return { ok: true };", "    await db().query(`update subscription_charges set status = 'done', stripe_pi = $2 where id = $1::bigint`, [a.id, v.stripe]);\n    return { ok: true };"],
+  [PG, SU, "    await registrarPeriodo(s, a, v.stripe);\n    return (await aplicada(a.idem)) ? { ok: true }", "    await db().query(`update subscription_charges set status = 'done', stripe_pi = $2 where id = $1::bigint`, [a.id, v.stripe]);\n    return (await aplicada(a.idem)) ? { ok: true }"],
   [PG, LQ, "  if (v?.resultado === \"hecho\" && v.stripe) return cerrarPagada(s, v.stripe, true);", "  if (v?.resultado === \"hecho\" && v.stripe) { await db().query(`update event_settlements set status = 'paid', transfer_id = $2 where id = $1::bigint`, [s.id, v.stripe]); return true; }"],
   [FA, CFU, 'resolverCobroFuera(x.id, { origen: "barrido" })', 'intencion(x.id)'],
   // (5) «Preguntar a Stripe ahora» sin el permiso, sobre algo que ya no está en camino, o el botón siempre; la alerta que no se cierra sola.

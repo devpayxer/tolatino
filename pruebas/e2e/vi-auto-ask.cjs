@@ -80,9 +80,9 @@ for (const sg of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sg, () => process.e
     ok(cuenta() === '0|0', 'no queda cita ni cobro ni retención');
 
     // 3. El vehículo: VIN inválido no; placa y VIN válidos sí.
-    const v1 = await accion(p, VEH, [{ year: 2019, make: 'honda', model: 'Accord', size: 's', vin: '1HGCM82633A004353' }]);
+    const v1 = await accion(p, VEH, [{ year: 2003, make: 'honda', model: 'Accord', size: 's', vin: '1HGCM82633A004353' }]);
     ok(v1 && v1.ok === false && /VIN/.test(v1.msg.es), 'un VIN inválido se rechaza');
-    const v2 = await accion(p, VEH, [{ year: 2019, make: 'honda', model: 'Accord', size: 's', placa: 'abc-1234', vin: '1hgcm82633a004352' }]);
+    const v2 = await accion(p, VEH, [{ year: 2003, make: 'honda', model: 'Accord', size: 's', placa: 'abc-1234', vin: '1hgcm82633a004352' }]);
     ok(v2 && v2.ok === true && v2.lista[0].placa === 'ABC1234' && v2.lista[0].vin === '1HGCM82633A004352', 'placa y VIN válidos se guardan (en mayúsculas) y misVehiculos los devuelve');
 
     const foto = sql(`insert into media (owner_kind, owner_id, url, uploaded_by, status) values ('user', '${yo}', '/prueba/vi-auto-ask.jpg', '${yo}', 'visible') returning id`).split('\n')[0];

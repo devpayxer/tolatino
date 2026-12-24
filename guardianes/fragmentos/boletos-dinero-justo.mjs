@@ -53,22 +53,24 @@ export function boletosDineroJusto({ existsSync, falla, sinComent, archivos, rea
   if (!/'team_refund'/.test(q) || !/dinero = dineroDevolucion\("hecha", d\.monto\);[^]*?que: d\.que, dinero \}/.test(q) || !/num: o\.num, que: d\.que \}/.test(q)) falla(G, Q, 0, "la persona y el organizador leen la misma frase que queda anotada");
   if (!/const buenaDe = \(p: Cobro\) => p\.st === "confirmed" && !p\.disp &&/.test(q) || !/if \(mios\.length > 1 && mios\.some\(\(p\) => p\.disp\)\) return/.test(q)) falla(G, Q, 0, "la compra que se queda no puede estar en disputa con el banco");
   const at = dd.slice(dd.indexOf("export async function anotarDevolucionTotal("), dd.indexOf("export async function previoDevolucionTotal("));
-  if (!/p\.amount_cents - \$\{DEVUELTO_COBRO\}\)::int as resto/.test(q) || !/for update`, \[o\.pid\]\);\s*const cobro = [\s\S]*?\$\{DEVUELTO_COBRO\} as ya/.test(at)) falla(G, Q, 0, "lo que queda de un cobro es la misma cuenta en la hoja y al anotar (DEVUELTO_COBRO), con el cobro bloqueado");
+  if (!/\$\{QUEDA_EQUIPO\} as resto/.test(q) || !/for update`, \[o\.pid\]\);\s*const cobro = [\s\S]*?\$\{x\.por === "admin" \? `p\.amount_cents - \$\{QUEDA_EQUIPO\}` : DEVUELTO_COBRO\} as ya/.test(at)) falla(G, Q, 0, "lo que queda de un cobro es la misma cuenta en la hoja y al anotar (la de la base; el equipo, la suya), con el cobro bloqueado");
   if (!/insert into ticket_refund_lines \(refund_id,[^`]*select null::bigint, \$1::bigint, q\.t/.test(at)) falla(G, D, 0, "al anular boletos sin saldo queda su línea en $0: sin ella el organizador cobraría por ellos");
   const w = sinComent(C);
   // 24 dic · Sin saber cuánto volvió ya (una nuestra en camino que Stripe pudo hacer), nadie decide: ni la hoja ofrece ni se anota nada.
   const ve = sinComent(V);
-  if (!/export const DEVUELTO_EN_DUDA = `\(p\.refunded_cents > \$\{HECHAS\} and p\.refunded_cents < p\.amount_cents and exists \(select 1 from refunds r\s+where r\.payment_id = p\.id and r\.status = 'pending' and r\.sent_at is not null and r\.manual_at is null and r\.amount_cents <= p\.refunded_cents - \$\{HECHAS\}\)\)`/.test(ve)
-    || !/\$\{DEVUELTO_EN_DUDA\} as duda[\s\S]*?if \(cobro\?\.duda && !cobro\.disp && \["captured", "partially_refunded"\]\.includes\(cobro\.pst\)\) throw new NoD\(EN_DUDA\);[\s\S]*?update ticket_transfers/.test(at)
+  if (!/export const DEVUELTO_COBRO = `cobro_devuelto\(p\.id\)`;/.test(ve) || !/export const DEVUELTO_EN_DUDA = `\(cobro_en_duda\(p\.id\) is not null\)`;/.test(ve)
+    || !/export const QUEDA_EQUIPO = `cobro_tope_equipo\(p\.id\)`;/.test(ve) || !/export const EN_CAMINO = `\(cobro_en_duda\(p\.id\) is not distinct from 'camino'\)`;/.test(ve)
+    || !/\$\{EN_CAMINO\} as duda/.test(q)
+    || !/\$\{x\.por === "admin" \? EN_CAMINO : DEVUELTO_EN_DUDA\} as duda[\s\S]*?if \(cobro\?\.duda && !cobro\.disp && \["captured", "partially_refunded"\]\.includes\(cobro\.pst\)\) throw new NoD\(EN_DUDA\);[\s\S]*?update ticket_transfers/.test(at)
     || !/if \(L\.some\(\(p\) => p\.op === opId && p\.duda && !p\.disp\)\) return \{ planes: \[\], aviso: EN_DUDA \};/.test(q) || !/!p\.disp && !p\.duda && p\.resto > 0/.test(q)) falla(G, V, 0, "con una devolución nuestra en camino que Stripe pudo hacer ya, no se decide cuánto falta: se espera (DEVUELTO_EN_DUDA)");
   if (!/export async function deEquipo\(id: string\): Promise<boolean> \{\s*return !!\(await qAcceso\(\{ sistema: "cobros" \}/.test(sinComent(C))) falla(G, C, 0, "si la devolución la hizo el equipo se pregunta declarando quién (el cobro tiene RLS)");
   if (!/const vale = \(p: Cobro\) => p\.st === "confirmed" && p\.validos > 0;/.test(q) || (q.match(/sigue valiendo/g) ?? []).length !== (q.match(/(?:vale\((?:buena|p)\)|x\.vale) \? (?:\{ es: )?[`"][^`"?]*sigue valiendo/g) ?? []).length) falla(G, Q, 0, "«sigue valiendo» solo de una orden confirmada con un boleto válido");
-  if (!/where r\.id = \$1::bigint and r\.status = 'done' limit 1/.test(q) || !/if \(equipo\) await [^\n]*avisarHecha\(id, h\.caso\);\s*else await [^\n]*"pay_refund"/.test(w) || !/if \(h\.caso && !equipo\)/.test(w)) falla(G, C, 0, "la devolución del equipo se avisa una vez y solo cuando el dinero salió");
+  if (!/where r\.id = \$1::bigint and r\.status = 'done' limit 1/.test(q) || !/if \(equipo\) await [^\n]*avisarHecha\(id, h\.caso\);\s*else if \(!\(await sinDecir\(h\.op\)\)\) await [^\n]*"pay_refund"/.test(w) || !/if \(h\.caso && !equipo\)/.test(w)) falla(G, C, 0, "la devolución del equipo se avisa una vez y solo cuando el dinero salió");
   if (!/stripe_pm_id = \$2 and status = 'active'\)`, \[userId, pm\]/.test(w)) falla(G, C, 0, "solo una tarjeta viva queda predeterminada");
   const k = sinComent(K), ds = k.slice(k.indexOf("export async function decidirSop(")), s = sinComent(S), rd = s.slice(s.indexOf("export async function resolverYDevolver("));
-  const i1 = ds.search(/if \(q\.okind === "tickets"\) \{\s*if \(!elec\) return/), i2 = ds.indexOf("cobros.anotarDevolucionPago(");
+  const i1 = ds.search(/if \(q\.k === "tickets"\) \{\s*if \(!elec\) return/), i2 = ds.indexOf("cobros.anotarDevolucionPago(");
   if (i1 < 0 || i1 > i2 || !/que: b\.d\.que\.es/.test(ds)) falla(G, K, 0, "Colas: una orden de boletos se devuelve diciendo cuál devolución es, y la auditoría guarda la misma frase");
   const j1 = rd.indexOf("if (deBoletos && !elec) return"), j2 = rd.indexOf("equipoB.anotarEquipo("), j3 = rd.indexOf("cobros.anotarDevolucionPago(");
   if (j1 < 0 || j2 < j1 || j3 < j2 || !/que: b\.d\.que\.es/.test(rd)) falla(G, S, 0, "Soporte: una orden de boletos se devuelve diciendo cuál devolución es, y la auditoría guarda la misma frase");
-  if (!/warning=\{c\.elegir\?\.items\.find\(\(x\) => x\.k === elegido\)\?\.dice\}/.test(sinComent(H)) || !/dice: t\(x\.dice\)/.test(sinComent(H))) falla(G, H, 0, "la hoja dice quién lo paga y qué pasa con el boleto antes de confirmar");
+  if (!/warning=\{\[[^\n]*previo\.t, c\.elegir\?\.items\.find\(\(x\) => x\.k === elegido\)\?\.dice\]\.filter\(Boolean\)\.join\(" "\) \|\| undefined\}/.test(sinComent(H)) || !/dice: t\(x\.dice\)/.test(sinComent(H))) falla(G, H, 0, "la hoja dice quién lo paga y qué pasa con el boleto antes de confirmar");
 }

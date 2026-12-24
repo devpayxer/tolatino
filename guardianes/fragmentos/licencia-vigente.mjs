@@ -40,7 +40,6 @@ export const SIN_CUENTA = {
 export const PROPIOS = {
   [`${L}licencias.ts`]: [5, "el estado que se enseña (vencida en cuanto pasa su fecha), a cuáles les toca volver a revisión, los avisos de la que vence y los dos barridos de la de licor"],
   [`${L}ninos.ts`]: [1, "el orden en que se elige cuál enseñar, después de la vigente"],
-  [`${L}cita-licencia.ts`]: [1, "busca las que DEJARON de valer (vencida, o su fecha ya pasó) para marcar sus citas: qué cita se marca lo dice la base con permiso_vigente"],
   [`${L}ayuda-cita.ts`]: [1, "cuáles vuelven a la cola para que el equipo las mire otra vez, venza cuando venza"],
 };
 // Los cuerpos de licencia_vale que se han revisado: el de la 0807 y la 1234, el de la 1235 (sin fecha, solo dentro de su plazo) y el de la 1239. La última definición tiene que ser uno de ellos;

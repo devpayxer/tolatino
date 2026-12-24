@@ -84,7 +84,7 @@ const MiB = 1024 * 1024;
       const antes = S3.pedidos.length;
       const f = D.formularioEnFlujo({ largo: 5 * MiB, conLargo: false });
       const r = await subir(f);
-      ok(r.st === 200 && r.j.ok && r.j.segundos === 30 && /^\/medios\/v\/[0-9a-f-]{36}\.mp4$/.test(r.j.src), `200 «ok», ${r.j.segundos} s, ${r.j.src}`);
+      ok(r.st === 200 && r.j.ok && r.j.segundos === 30 && !('src' in r.j) && !('poster' in r.j), `200 «ok», ${r.j.segundos} s, sin ninguna dirección`);
       const put = S3.pedidos.slice(antes).filter((p) => p.metodo === 'PUT');
       const mp4 = put.find((p) => /\.mp4$/.test(p.clave)), jpg = put.find((p) => /\.jpg$/.test(p.clave));
       ok(mp4 && mp4.bytes === 3 * MiB && mp4.largo === 3 * MiB && mp4.shaOk && mp4.firmado && mp4.tipo === 'video/mp4', `el MP4 del servicio llega al almacén entero (${mp4?.bytes} B), con content-length y firmado con su sha256`);
@@ -156,7 +156,7 @@ const MiB = 1024 * 1024;
       const t0 = est.tomados;
       est.plan = 'free';
       const r = await subir(D.formularioEnFlujo({ largo: 1 * MiB }));
-      ok(r.st === 403 && /es de Pro/.test(r.j.mensaje?.es ?? ''), `Free → 403 «${r.j.mensaje?.es}»`);
+      ok(r.st === 403 && /no está en tu plan/.test(r.j.mensaje?.es ?? ''), `Free → 403 «${r.j.mensaje?.es}»`);
       est.plan = 'pro'; est.hoy = 10;
       const r2 = await subir(D.formularioEnFlujo({ largo: 1 * MiB }));
       ok(r2.st === 429 && /Prueba mañana/.test(r2.j.mensaje?.es ?? ''), `10 por día → 429 «${r2.j.mensaje?.es}»`);
@@ -216,7 +216,7 @@ const MiB = 1024 * 1024;
       const P = cargarApp('apps/web/app/api/medios/privada/[id]/route.ts', {
         '@/lib/db': { db: () => ({}), tx: async () => undefined }, '@/lib/cuenta': { yo: async () => quien }, '@/lib/admin': { staff: async () => null, auditar: async () => undefined },
         '@/lib/admin-colas': { colasVisibles: () => [] }, '@/lib/sistema/vidrio': { vidrioVigente: async () => false },
-        '@/lib/fotos-privadas': { anchoServido: () => 640, llaveVariantePrivada: () => 'privado/o/maestra.w640.webp', permisoFotoPrivada: async () => (quien.id === 'cliente' ? { ok: true, por: 'cliente', llave: 'privado/o/maestra.jpg', anchos: [640] } : { ok: false }) },
+        '@/lib/fotos-privadas': { RESERVADA_SQL: 'false', anchoServido: () => 640, llaveVariantePrivada: () => 'privado/o/maestra.w640.webp', permisoFotoPrivada: async () => (quien.id === 'cliente' ? { ok: true, por: 'cliente', llave: 'privado/o/maestra.jpg', anchos: [640] } : { ok: false }) },
       });
       const rp = await P.GET(new NextRequest(`http://x/api/medios/privada/${id}?w=640`, { headers: { accept: 'image/webp' } }), { params: Promise.resolve({ id }) });
       const bp = Buffer.from(await rp.arrayBuffer());

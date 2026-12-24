@@ -83,8 +83,8 @@ const caso = (vid) => sql(`select id from queue_items where queue = 'medios' and
     // Belleza (copia de la fila; al final queda «quitado») y su oferta de hoy.
     BB = sql(`select b.id from businesses b join business_stats_cache s on s.business_id = b.id where b.category_id = 'NEG-BELL' and b.city_id = 'hzl' and b.status = 'active' and s.plan = 'pro'
       and not exists (select 1 from business_videos v where v.business_id = b.id and v.status = 'aprobado') order by b.id limit 1`);
-    sql(`insert into business_videos (business_id, city_id, url, poster_url, seconds, width, height, bytes, status, reviewed_by, reviewed_at, uploaded_by)
-         select '${BB}', city_id, url, poster_url, seconds, width, height, bytes, 'aprobado', reviewed_by, now(), uploaded_by from business_videos where id = ${VA}`);
+    sql(`insert into business_videos (business_id, city_id, url, poster_url, seconds, width, height, bytes, status, reviewed_by, reviewed_at, uploaded_by, sha_mp4, sha_portada, privado_at, copia_publica_at, publico_at)
+         select '${BB}', city_id, url, poster_url, seconds, width, height, bytes, 'aprobado', reviewed_by, now(), uploaded_by, sha_mp4, sha_portada, privado_at, now(), now() from business_videos where id = ${VA}`);
     NOVB = sql(`select not ('nov' = any(modules_on)) from businesses where id = '${BB}'`) === 't';
     if (NOVB) sql(`update businesses set modules_on = array_append(modules_on, 'nov') where id = '${BB}'`); // «Novedades» encendido (post_en_vivo lo exige)
     POSTB = sql(`insert into business_posts (business_id, city_id, kind, title, body, ends_at, created_by, price_now_cents, price_was_cents)
@@ -124,7 +124,7 @@ const caso = (vid) => sql(`select id from queue_items where queue = 'medios' and
     ok(r415.s === 415 && /no parece un video/.test(r415.j?.mensaje?.es ?? ''), `un archivo que no es video → 415 «${r415.j?.mensaje?.es}»`);
     sql(`update business_stats_cache set plan = 'free' where business_id = '${BIZ}'`);
     const r403 = await subirApi(pd, 'video/mp4', 'x');
-    ok(r403.s === 403 && /es de Pro/.test(r403.j?.mensaje?.es ?? ''), `Free → 403 «${r403.j?.mensaje?.es}»`);
+    ok(r403.s === 403 && /no está en tu plan/.test(r403.j?.mensaje?.es ?? ''), `Free → 403 «${r403.j?.mensaje?.es}»`);
     await pv.goto(B + `/n/${BIZ}`);
     ok(await pv.locator('[data-portada-video]').count() === 0, 'Free: el video aprobado no sale en la ficha');
     sql(`update business_stats_cache set plan = 'pro' where business_id = '${BIZ}'`);

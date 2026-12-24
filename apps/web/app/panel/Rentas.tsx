@@ -5,7 +5,7 @@
    salen del depósito), «La devolvió con un daño» (foto y monto: el cliente lo ve y decide) y «Cancelar el apartado». */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { RentaFila } from "@/lib/rentas";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { rentaAccionPanel } from "./acciones-rentas";
 import type { Ctx, Editor } from "./Panel";
 
@@ -35,14 +35,14 @@ export function rentaDetalle(c: Ctx): Sec {
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const fL = (f: string) => { const d = new Date(`${f}T12:00:00Z`); return es ? `${DIA(es)[d.getUTCDay()]} ${d.getUTCDate()} ${MES(es)[d.getUTCMonth()]}` : `${DIA(es)[d.getUTCDay()]} ${MES(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
   const stL = { held: E2("APARTADA", "ON HOLD"), out: E2("LA TIENE", "OUT"), back: E2("DEVUELTA", "RETURNED"), cancelled: E2("CANCELADA", "CANCELLED"), expired: E2("VENCIDA", "EXPIRED") }[x.st];
-  const depV = !x.dep ? E2("Sin depósito", "No deposit") : `${money(x.dep)}${x.depSt === "retenido" ? E2(" · retenido", " · held") : x.depSt === "liberado" ? E2(" · liberado", " · released") : x.depSt === "descontado" || x.depSt === "parcial" ? `${E2(" · se descontaron ", " · deducted ")}${money(x.depCobrado)}` : x.depSt === "no_retenido" ? E2(" · ya no retenido", " · no longer held") : E2(" · al recoger", " · at pickup")}`;
+  const depV = !x.dep ? E2("Sin depósito", "No deposit") : `${money(x.dep)}${x.depSt === "retenido" ? E2(" · retenido", " · held") : x.depSt === "liberado" ? E2(" · liberado", " · released") : x.depSt === "descontado" || x.depSt === "parcial" ? `${E2(" · se descontaron ", " · deducted ")}${money(x.depCobrado)}` : x.depSt === "no_retenido" ? E2(" · ya no retenido", " · no longer held") : x.depSt === "devuelto" ? E2(" · vuelve a su tarjeta", " · goes back to their card") : x.depSt === "revisa" ? E2(" · lo revisa To'Latino", " · To'Latino is reviewing it") : E2(" · al recoger", " · at pickup")}`;
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${E2("RENTA", "RENTAL")} · ${stL}`, t: nm(x.n), s: `#${x.numero} · ${x.cliente}`, onBack: c.closeDet },
     x.foto ? { type: "photos", cols: 3, items: [{ key: x.foto, bg: `url("${x.foto}")` }] } : null,
     { type: "kv", items: [
       { k: E2("CLIENTE", "CLIENT"), v: x.cliente },
       { k: E2("DÍAS", "DAYS"), v: `${x.dias}${x.week ? E2(" · semana, paga 5", " · week, pays 5") : ""}` },
-      { k: E2("RENTA", "RENT"), v: `${money(x.rent)}${x.st === "held" ? E2(" · se cobra al recoger", " · charged at pickup") : E2(" · cobrada", " · charged")}` },
+      { k: E2("RENTA", "RENT"), v: `${money(x.rent)}${x.st === "held" ? E2(" · se cobra al recoger", " · charged at pickup") : x.st === "out" || x.st === "back" ? E2(" · cobrada", " · charged") : ""}` },
       { k: E2("DEPÓSITO", "DEPOSIT"), v: depV },
       { k: E2("RECOGE", "PICKS UP"), v: fL(x.pick) },
       { k: E2("DEVUELVE", "RETURNS"), v: `${fL(x.due)}${x.tardeHoy ? ` · ${x.tardeHoy} ${x.tardeHoy === 1 ? E2("día tarde", "day late") : E2("días tarde", "days late")}` : ""}` },
@@ -93,7 +93,7 @@ export function rentaDetalle(c: Ctx): Sec {
     else {
       out.push({ type: "group", k: E2("EL DAÑO · EL CLIENTE LO VE ANTES DE DESCONTAR", "THE DAMAGE · THE CLIENT SEES IT BEFORE ANYTHING IS DEDUCTED") });
       out.push({ type: "photos", k: E2("FOTO · OBLIGATORIA", "PHOTO · REQUIRED"), count: `${f ? 1 : 0}/1`, cols: 3, items: f ? [{ key: f.url, bg: `url("${f.url}")`, onClick: () => c.setUi({ rnF: null }) }] : [],
-        addL: E2("Tomar o subir foto", "Take or upload photo"), onAdd: f ? undefined : () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fs[0]!, "privado"); if (r.ok && r.id && r.url) c.setUi({ rnF: { id: r.id, url: r.url } }); else c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) });
+        addL: E2("Tomar o subir foto", "Take or upload photo"), onAdd: f ? undefined : () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fotoDe("request", fs[0]!), "privado"); if (r.ok && r.id && r.url) c.setUi({ rnF: { id: r.id, url: r.url } }); else c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) });
       out.push({ type: "step", t: E2("Cuánto descontar", "How much to deduct"), s: E2(`Hasta ${money(max)}: lo que queda del depósito.`, `Up to ${money(max)}: what is left of the deposit.`), v: money(dc), onM: () => c.setUi({ rnC: Math.max(500, dc - 500) }), onP: () => c.setUi({ rnC: Math.min(max, dc + 500) }) });
       out.push({ type: "field", area: true, rows: 2, max: 300, k: E2("QUÉ SE DAÑÓ", "WHAT WAS DAMAGED"), val: nota, count: `${nota.length}/300`, ph: E2("Ej.: la manguera llegó cortada", "E.g. the hose came back cut"), onChange: (v) => c.setUi({ rnN: v.slice(0, 300) }) });
       out.push({ type: "note", tone: "info", icon: "shield", t: E2(`${nombre} ve la foto y el monto y decide. Si no está de acuerdo (o no responde en 72 horas), lo revisa To'Latino. El depósito sigue retenido mientras tanto.`, `${nombre} sees the photo and amount and decides. If they disagree (or do not answer in 72 hours), To'Latino reviews it. The deposit stays held meanwhile.`) });
@@ -113,6 +113,6 @@ export function rentaDetalle(c: Ctx): Sec {
     else if (x.lateD) out.push({ type: "note", tone: "info", icon: "clock", t: x.dep ? E2(`Llegó ${x.lateD} ${x.lateD === 1 ? "día" : "días"} tarde: ${money(x.lateC)} del depósito.`, `${x.lateD} ${x.lateD === 1 ? "day" : "days"} late: ${money(x.lateC)} from the deposit.`)
       : x.lateC > 0 ? E2(`Llegó ${x.lateD} ${x.lateD === 1 ? "día" : "días"} tarde: se cobraron ${money(x.lateC)} en su tarjeta.`, `${x.lateD} ${x.lateD === 1 ? "day" : "days"} late: ${money(x.lateC)} charged to their card.`)
         : E2(`Llegó ${x.lateD} ${x.lateD === 1 ? "día" : "días"} tarde: no se cobró nada por la app.`, `${x.lateD} ${x.lateD === 1 ? "day" : "days"} late: nothing was charged in the app.`) });
-  } else out.push({ type: "note", tone: "info", icon: "info", t: x.st === "expired" ? E2("Pasaron las 48 horas sin que la recogiera: volvió a la tienda. No se cobró nada.", "48 hours passed without pickup: back on the shelf. Nothing was charged.") : E2("Se canceló el apartado. No se cobró nada.", "The hold was cancelled. Nothing was charged.") });
+  } else out.push({ type: "note", tone: "info", icon: "info", t: x.cobro ? `${x.st === "expired" ? E2("Pasaron las 48 horas sin que la recogiera: volvió a la tienda.", "48 hours passed without pickup: back on the shelf.") : E2("Se canceló el apartado.", "The hold was cancelled.")} ${nm(x.cobro)}` : x.st === "expired" ? E2("Pasaron las 48 horas sin que la recogiera: volvió a la tienda. No se cobró nada.", "48 hours passed without pickup: back on the shelf. Nothing was charged.") : E2("Se canceló el apartado. No se cobró nada.", "The hold was cancelled. Nothing was charged.") });
   return { blocks: out, ed: null };
 }

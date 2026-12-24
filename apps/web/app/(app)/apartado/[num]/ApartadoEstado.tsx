@@ -4,6 +4,7 @@
    Cómo llegar · Cancelar · Quitarlo · Buscar otra tienda; al recogerlo, «¿Cómo te fue?» con reseña verificada.
    P-2 · Un encargo con fecha (x.encargo; con él, pagado y caja son false) dice sus estados con su fecha, lo personalizado y qué vuelve al cancelar. Se mira
    ANTES que «se paga en la caja». */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { dineroAlCancelar, notaAlSoltar } from "@/lib/devolucion-cancelar";
 import { fotoFondo } from "@tolatino/ui";
@@ -37,10 +38,10 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null
     // 9v (sexta tanda) · Cancelar con la retención que la pasarela no soltó todavía (retenida): se dice, nunca como si se hubiera soltado.
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
     if (r.ok) {
-      // P-2 · Un encargo cancelado dice lo que de verdad pasó con el dinero (soltado, devuelto o en camino).
+      // P-2, S-82 · Cancelado, se dice lo que de verdad pasó con el dinero (soltado, devuelto o en camino).
       const dv = "devolucion" in r && r.devolucion ? dineroAlCancelar(r.devolucion) : null;
-      if (dv) setFlash(`${E2("Listo: encargo cancelado.", "Done: special order cancelled.")} ${es ? dv.es : dv.en}`); else setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), dv ? 8000 : 3200); refrescar(router);
-    } else setError(es ? r.msg.es : r.msg.en);
+      if (dv) setFlash(`${x.encargo ? E2("Listo: encargo cancelado.", "Done: special order cancelled.") : E2("Listo: apartado cancelado.", "Done: hold cancelled.")} ${es ? dv.es : dv.en}`); else setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), dv ? 8000 : 3200); refrescar(router);
+    } else { setError(es ? r.msg.es : r.msg.en); if (que === "otraTalla") refrescar(router); } // la oferta ya se cerró: se ve cómo quedó
   };
   // 9v (sexta tanda) · Lo retenido (el envío o el abono) como está en la base (x.pago): «Se liberó» solo si de verdad se soltó; si sigue retenido, cobrado o
   // devuelto, se dice eso.
@@ -49,7 +50,7 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null
   // recibe los dos idiomas y llama E2(a, b) los sacaba del catálogo (guardián cadenaConLlave).
   const soltado = (siSalio: string) => pg?.st === "released" ? siSalio
     : pg?.st === "held" ? E2(`No se cobró nada, pero la retención de ${dinero(pg.monto)} todavía no se soltó de tu tarjeta: la seguimos soltando sola.`, `Nothing was charged, but the ${dinero(pg.monto)} hold has not come off your card yet: we keep releasing it automatically.`)
-      : pg && ["captured", "partially_refunded", "refunded"].includes(pg.st) ? (pg.devuelto ? E2(`Se cobraron ${dinero(pg.monto)}; te devolvimos ${dinero(pg.devuelto)} a tu tarjeta.`, `${dinero(pg.monto)} was charged; we refunded ${dinero(pg.devuelto)} to your card.`) : E2(`Se cobraron ${dinero(pg.monto)}.`, `${dinero(pg.monto)} was charged.`))
+      : pg && ["captured", "partially_refunded", "refunded"].includes(pg.st) ? (pg.devuelto ? E2(`Se cobraron ${dinero(pg.monto)}; te devolvimos ${dinero(pg.devuelto)} a tu tarjeta.`, `${dinero(pg.monto)} was charged; we refunded ${dinero(pg.devuelto)} to your card.`) : E2(`Se cobraron ${dinero(pg.monto)}; la devolución a tu tarjeta está pendiente.`, `${dinero(pg.monto)} was charged; the refund to your card is pending.`))
         : E2("No se cobró nada.", "Nothing was charged.");
   const fH = (iso: string) => { const d = new Date(iso), p = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(d), g = (t: string) => p.find((z) => z.type === t)?.value ?? "";
     const dd = new Date(Date.UTC(Number(g("year")), Number(g("month")) - 1, Number(g("day")), 12)); return es ? `${DIA(es)[dd.getUTCDay()]} ${dd.getUTCDate()} de ${MO(es)[dd.getUTCMonth()]} · ${hora(iso)}` : `${DIA(es)[dd.getUTCDay()]}, ${MO(es)[dd.getUTCMonth()]} ${dd.getUTCDate()} · ${hora(iso)}`; };
@@ -116,7 +117,7 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null
     if (P.st === "active") H.confirmed = ["calendar", "bg-signal/[.18]", "var(--tl-open-text)", E2("TU PLAN", "YOUR PLAN"), E2(`Pagado ${dinero(P.pagado)} de ${dinero(P.total)}`, `Paid ${dinero(P.pagado)} of ${dinero(P.total)}`), P.siguiente ? E2(`Tu próximo pago: ${dinero(P.siguiente.monto)} el ${fD(P.siguiente.vence)}. Te lo guardan mientras pagas.`, `Next payment: ${dinero(P.siguiente.monto)} on ${fD(P.siguiente.vence)}. They keep it while you pay.`) : ""];
     if (P.st === "late") H.confirmed = ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("PAGO ATRASADO", "PAYMENT LATE"), E2(`Debes ${dinero(P.siguiente?.monto ?? 0)}`, `You owe ${dinero(P.siguiente?.monto ?? 0)}`), E2(`Págalo para no perder tu plan. Con ${14} días de atraso la tienda puede cancelarlo.`, `Pay it to keep your plan. At 14 days late the store can cancel it.`)];
     if (P.st === "paid" && x.st === "confirmed") H.confirmed = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("LISTO PARA RECOGER", "READY FOR PICKUP"), E2("Terminaste de pagar", "Fully paid"), E2(`Pagaste ${dinero(P.total)}. Pasa a recogerlo.`, `You paid ${dinero(P.total)}. Come pick it up.`)];
-    if (P.st === "cancelled" && x.st === "cancelled") H.cancelled = ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("PLAN CANCELADO", "PLAN CANCELLED"), E2(`Cargo de ${dinero(P.cancelado?.cargo ?? 0)}`, `${dinero(P.cancelado?.cargo ?? 0)} fee`), E2(`Lo abonado menos ${P.cargo} % vuelve a ti: lo pagado en la app, a tu tarjeta; lo pagado en la tienda, te lo devuelve la tienda.`, `What you paid minus ${P.cargo}% comes back: app payments to your card; store payments from the store.`)];
+    if (P.st === "cancelled" && x.st === "cancelled") H.cancelled = ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("PLAN CANCELADO", "PLAN CANCELLED"), E2(`Cargo de ${dinero(P.cancelado?.cargo ?? 0)}`, `${dinero(P.cancelado?.cargo ?? 0)} fee`), P.cancelado?.cargo ? E2(`Lo abonado menos ${P.cargo} % vuelve a ti: lo pagado en la app, a tu tarjeta; lo pagado en la tienda, te lo devuelve la tienda.`, `What you paid minus ${P.cargo}% comes back: app payments to your card; store payments from the store.`) : P.pagado ? E2("Todo lo abonado vuelve a ti: lo pagado en la app, a tu tarjeta; lo pagado en la tienda, te lo devuelve la tienda.", "Everything you paid comes back: app payments to your card; store payments from the store.") : soltado(E2("Se liberó el abono retenido. No se cobró nada.", "The held down payment was released. Nothing was charged."))];
     if (x.st === "declined") H.declined = [H.declined[0], H.declined[1], H.declined[2], H.declined[3], H.declined[4], soltado(E2("Se liberó el abono retenido. No se cobró nada.", "The held down payment was released. Nothing was charged."))];
   }
   // Cualquier otro cierre (vencido sin respuesta, cancelado) con algo en la tarjeta que no se soltó: lo que de verdad pasó, no «No se cobró nada» a secas.
@@ -193,7 +194,7 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Apartado · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${h[1]}`}><Icon name={h[0]} size={26} color={h[2]} strokeWidth={2.2} /></div>
           <div className="mt-[13px] font-mono text-[9.5px] font-bold tracking-[0.14em]" style={{ color: h[2] }}>{h[3]}</div>

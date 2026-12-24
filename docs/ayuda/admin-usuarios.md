@@ -50,6 +50,7 @@ equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 | Banear | usr · retirar y rol Admin | Se cierran sus sesiones; no puede entrar. Ve el motivo al intentar entrar. |
 | Levantar | usr · retirar | Termina **todas** las sanciones vigentes y la cuenta vuelve a activa. Si la persona había apelado, su apelación se cierra a su favor y sale de la cola. Le llega **un** aviso con tu motivo (y por SMS de respaldo si no podía entrar): escríbelo como se lo dirías. |
 | Cerrar sesión / Cerrar todas | usr · editar | Entra otra vez en ese dispositivo (o en todos), con el código por SMS o con su llave de acceso. |
+| Olvidar dispositivo | usr · editar | Sale cuando la persona ya cerró sesión ahí pero todavía se le recuerda. Al olvidarlo, para entrar pasa por los límites de un dispositivo nuevo. «Cerrar todas», «Restablecer verificación», suspender y banear también los olvidan. |
 | Revocar una llave de acceso | usr · editar | Esa llave ya no entra; sigue entrando con el código y puede agregar otra. Recibe un aviso (texto y app) con «la quitó el equipo de To'Latino». |
 | Bloquear dispositivo | usr · retirar | Ninguna cuenta entra desde ese dispositivo; se cierran todas sus sesiones. No se bloquea el dispositivo desde el que trabajas. |
 | Restablecer verificación | usr · editar | Se cierran sus sesiones, **se quitan sus llaves de acceso** y al entrar le pedimos el código otra vez (la llave no lo salta). |
@@ -169,6 +170,7 @@ En Dinero y Actividad, lo reservado dice «Reservado» en vez del negocio: la re
 | Ban | usr · withdraw and Admin role | Their sessions are closed; they cannot sign in. They see the reason when they try to sign in. |
 | Lift | usr · withdraw | It ends **all** the sanctions in force and the account goes back to active. If the person had appealed, the appeal is closed in their favor and leaves the queue. They get **one** notice with your reason (also by backup SMS if they could not get in): write it the way you would say it to them. An open appeal closed this way can no longer be upheld. |
 | Sign out / Sign out all | usr · edit | They sign in again on that device (or on all), with the SMS code or their passkey. |
+| Forget device | usr · editar | Shown when the person already signed out there but it is still remembered. Once forgotten, it signs in under the limits of a new device. “Close all”, “Reset verification”, suspending and banning also forget them. |
 | Revoke a passkey | usr · edit | That key no longer signs in; they still sign in with the code and can add another. They get a notice (text and app) saying «removed by the To'Latino team». |
 | Block device | usr · withdraw | No account signs in from that device; all its sessions are closed. The device you are working from cannot be blocked. |
 | Reset verification | usr · edit | Their sessions are closed, **their passkeys are removed** and when they sign in we ask for the code again (the passkey does not skip it). |

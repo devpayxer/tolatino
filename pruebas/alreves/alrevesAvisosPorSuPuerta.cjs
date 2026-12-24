@@ -37,7 +37,7 @@ const casos = [
   [K, '    return { result: k === "stop" ? "baja" : "alta" };\n  }\n  if (await enBaja())', '    if (k === "stop") await enviar({ ...base, kind: "baja", texto: LINEAS_CANAL.baja[lang0] });\n    return { result: k === "stop" ? "baja" : "alta" };\n  }\n  if (await enBaja())', 'la confirmación sale dos veces'],
   [K, 'fin = e === "baja" ? "baja" :', 'fin = e === "baja" ? "fallo" :', 'STOP queda como fallo'],
   [CO, 'para === "cuenta" ? CODIGO_PROPIO : para', 'CODIGO_PROPIO', 'todo código lleva la excepción'],
-  [CU, 'await langPantalla(), "reclamo")', 'await langPantalla(), "cuenta")', 'el reclamo lleva la excepción'],
+  [CU, 'proposito === "claim_call" ? "reclamo" :', 'proposito === "claim_call" ? "cuenta" :', 'el reclamo lleva la excepción'],
   [CU, 'proposito === "phone_change" ? "nuevo" : "cuenta"', '"cuenta"', 'un número nuevo lleva la excepción'],
   [CU, 'if (cabe !== "cabe") throw', 'if (cabe === null) throw', 'sin tope al día'],
   [L + 'sms/baja.ts', '(await sumarTope("codigo_baja", `${tel}:${ip ?? "sin-ip"}`, { ventanaS: DIA }))', '(await cuentaTope("codigo_baja", `${tel}:${ip ?? "sin-ip"}`, DIA))', 'el tope se lee sin sumar'],

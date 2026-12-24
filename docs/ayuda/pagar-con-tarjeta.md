@@ -15,7 +15,7 @@ Audiencia: vecino. Tema: pedidos._
   está listo («Usar esta tarjeta»). Arriba, una frase dice para qué es la tarjeta (por ejemplo, el depósito que se retiene hoy).
 - Al enviar, **se retiene el total** en la tarjeta (en el mercado, el estimado más un 10 % de lo que va por peso). **Se cobra
   cuando el negocio acepta** (en el mercado, se cobra lo real cuando apruebas el peso o al entregar o recoger, y se libera el
-  resto); si no lo acepta en 10 minutos (un encargo para otro día tiene su propio plazo, de 24 horas como mucho), lo rechaza o
+  resto); si no lo acepta a tiempo (en comida, 10 minutos con el local abierto; en el mercado, 10 minutos; un encargo para otro día tiene su propio plazo), lo rechaza o
   el cliente lo cancela antes, **se libera completo**. En comida, si el negocio acepta pedidos al instante, se cobra al enviar.
   El pedido muestra RETENIDO, PAGADO, LIBERADO o DEVUELTO.
 - **El negocio** conecta su cuenta de cobro en **Cobros › Conectar con Stripe** (tus datos, datos fiscales, tu banco,
@@ -42,8 +42,10 @@ Audiencia: vecino. Tema: pedidos._
 | Tu banco no confirma (o cierras sin confirmar) | No hay pedido ni cobro: prueba con otra tarjeta. |
 | Se envía dos veces el mismo pedido (doble toque) | Una sola retención: cada intento tiene su clave. |
 | Se fue la señal al enviar, cerraste la app o la abriste en otro teléfono | Al volver, si sí quedó hecho, sale **«Ya lo pediste»** con su número: **Ver lo que pediste** te lleva ahí y **Hacer otro** empieza uno nuevo. Nunca se cobra otra vez sin que lo pidas. Vale para pedidos, mercado, apartados, rentas, planes, Mandao, viajes, fiestas, citas, noches, eventos privados e inscripciones. |
+| El banco rechaza una tarjeta que acabas de guardar | Sigue en tu lista, pero no queda elegida para la próxima vez hasta que pague algo. La puedes quitar en Mi cuenta. |
 | Cambias de tarjeta después de un rechazo | Es un intento nuevo con la otra tarjeta, sin salir de la pantalla. |
 | Vuelves a probar con la misma tarjeta (ya tiene fondos, o la activaste) | También es un intento nuevo: se le vuelve a preguntar a tu banco. |
+| Confirmaste con tu banco y, antes de terminar, cambiaste de tarjeta o cambió el monto | Lo que confirmaste primero se suelta y tu banco puede pedirte confirmar el nuevo. Solo queda retenido el monto que ves. |
 | Tu banco no contestó y pagas con otra tarjeta | Primero se averigua qué pasó con la primera: si quedó retenida, se libera antes de usar la otra. Si todavía no se sabe, la pantalla lo dice y te pide esperar un par de minutos. No se te cobra dos veces. |
 | Quitaste la tarjeta en otra pantalla y la de pago seguía abierta | «Esa tarjeta ya no está guardada: elige otra.» No se cobra ni se retiene nada, y lo que tenías apartado sigue igual. |
 | Un plan, una renta o algo que se repite tiene una tarjeta que ya quitaste | No se cobra: sigue el mismo camino que una tarjeta rechazada y te pedimos poner otra. |
@@ -93,8 +95,8 @@ avisamos al negocio. Un patrocinio también se suelta con **Apagar la renovació
   says what the card is for (for example, the deposit that is held today).
 - When you send, **the total is held** on the card (at a market, the estimate plus 10% of what is sold by weight). **It is
   charged when the business accepts** (at a market, the real amount is charged when you approve the weight or on delivery or
-  pickup, and the rest is released); if the business doesn't accept it within 10 minutes (a special order for another day has
-  its own deadline, 24 hours at most), declines it, or the customer cancels before, **it is released in full**. For food, if the
+  pickup, and the rest is released); if the business doesn't accept it in time (for food, 10 minutes with the store open; at a market, 10 minutes; a special order for
+  another day has its own deadline), declines it, or the customer cancels before, **it is released in full**. For food, if the
   business accepts orders instantly, it is charged on send. The order shows HELD, PAID, RELEASED or REFUNDED.
 - **The business** connects its payout account in **Payouts › Connect with Stripe** (your details, tax information, your bank, verification: all
   on Stripe's page). With the account ready, turn on **Card in the app** in Orders. In Payouts you see the week's numbers (charged, fee,
@@ -123,9 +125,13 @@ avisamos al negocio. Un patrocinio también se suelta con **Apagar la renovació
 | The signal dropped while sending, you closed the app or opened it on another phone | When you come back, if it did go through, **«You already placed it»** shows with its number: **See what you placed** takes you there and **Make another** starts a new one. You are never charged again without asking. It covers orders, market, holds, rentals, plans, Mandao, rides, parties, appointments, nights out, private events and enrollments. |
 | You removed the card on another screen while the payment screen was open | “That card is no longer saved: choose another.” Nothing is charged or held, and what you had on hold stays the same. |
 | A plan, a rental or something that repeats has a card you removed | It isn’t charged: it goes the same way as a declined card and we ask you to add another. |
+| The bank declines a card you just saved | It stays on your list, but it is not selected next time until it pays for something. You can remove it in My account. |
 | You switch cards after a decline | It is a new attempt with the other card, without leaving the screen. |
 | You try the same card again (it has funds now, or you activated it) | It is also a new attempt: your bank is asked again. |
+| You confirmed with your bank and, before finishing, switched cards or the amount changed | What you confirmed first is released and your bank may ask you to confirm the new one. Only the amount you see stays on hold. |
 | Your bank did not answer and you pay with another card | We first find out what happened with the first one: if it was held, it is released before using the other. If it is not known yet, the screen says so and asks you to wait a couple of minutes. You are not charged twice. |
+| You removed the card on another screen while the payment screen was open | “That card is no longer saved: choose another.” Nothing is charged or held, and what you had on hold stays the same. |
+| A plan, a rental or something that repeats has a card you removed | It isn’t charged: it goes the same way as a declined card and we ask you to add another. |
 | You change cards after a decline | It is a new attempt with the other card. |
 | The business has no payout account or turned it off | «Card» doesn't show: only in-store payment. |
 | Stripe asks the business for one more piece of information | Payouts says «Stripe needs one more piece of information» with «Complete in Stripe». |

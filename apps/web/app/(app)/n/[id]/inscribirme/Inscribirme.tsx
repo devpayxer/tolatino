@@ -4,11 +4,12 @@
    nota con el aviso de datos médicos) → 2 Grupo (los llenos no se eligen; sin cupo → lista de espera) → 3 Revisa y envía (resumen, cómo se
    paga, tu matrícula en cada caso, bueno saber, plan por escrito que se acepta, avisos). Lo decide el servidor (inscribirme); la pantalla
    solo muestra. Nunca se piden fecha de nacimiento, fotos ni datos médicos del niño. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { esGratis } from "@/lib/total-servicio";
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useRef, useState, type ComponentType } from "react";
 import { etiquetaGrupo, fechaCorta, FORMA, LINEA_EDU, TUTOR, usdI as usdB, VOC } from "@/lib/inscripciones-comun";
 import { DONATIVO, LINEA_FE } from "@/lib/fe-comun";
 import { AVISO_NOTA, FRANJAS, diaVis, type Franja } from "@/lib/visitas-inm-comun";
@@ -256,9 +257,7 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
       </div>
     </div>
   );
-  // El porqué de un rechazo siempre a la vista (en computadora salía debajo del borde de la pantalla).
-  useEffect(() => { if (error) [...document.querySelectorAll<HTMLElement>("[data-insc-error]")].find((x) => x.offsetParent)?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [error]);
-  const errorBox = error ? <div role="alert" data-insc-error className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" data-insc-error ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const enviarL = E2("Enviar solicitud", "Send request");
   const payK = E2("HOY PAGAS", "TODAY YOU PAY"), barSub = `${E2("TOTAL ", "TOTAL ")}${s.cents ? precioL : E2("GRATIS", "FREE")}${b.inscripcion ? ` + ${usdI(b.inscripcion)}` : ""}`.toUpperCase();
 

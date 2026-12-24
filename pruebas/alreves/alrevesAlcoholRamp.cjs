@@ -81,7 +81,7 @@ const casos = [
   [SUB, '    tope: MAX_RAMP, campo: "constancia",\n', '    tope: MAX_RAMP, campo: "constancia", textos: ["negocio"],\n', 'lo que decide vuelve a leerse del cuerpo', 'el cuerpo solo trae el archivo'],
   [SUB, '  const a = await accesoPanel(negocio, "dlv");\n  if (!a || a.soloVer || a.yo.id !== me.id) return err(403, "No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");\n', '  const a = (await accesoPanel(negocio, "dlv"))!;\n', 'el permiso solo después de recibir el archivo', 'la sube solo una persona del negocio con la parte Entrega'],
   [L, 'export const RAMP_SUBIDAS_HORA = 20, RAMP_VENTANA_S = 3600;', 'export const RAMP_SUBIDAS_HORA = 20, RAMP_VENTANA_S = 60;', 'el tope por minuto en vez de por hora', 'su valor en una constante (RAMP_SUBIDAS_HORA'],
-  [L, '    await borrarObjeto(x.object_key);\n    const ok', '    const ok', 'la purga marca la fila y deja el archivo', 'purgarRamp borra del almacén'],
+  [L, '      await borrarObjeto(x.object_key);\n      return', '      return', 'la purga marca la fila y deja el archivo', 'purgarRamp borra del almacén'],
   [L, 'user_id::text as repartidor from driver_alcohol_certs where id = $1::bigint and purged_at is null`', 'user_id::text as repartidor from driver_alcohol_certs where id = $1::bigint`', 'el enlace entrega una purgada', 'no entrega una constancia purgada'],
   ['apps/web/lib/barrido.ts', '        ["rampPurga", async () => (await import("./alcohol-ramp")).purgarRamp()],\n', '', 'el barrido sin la purga de las constancias', 'el barrido corre la purga'],
   ['apps/web/lib/topes.ts', '  | "ramp_subir";\n', '  | "ramp_subir_x";\n', 'el tope sin su ventana compartida', 'su ventana compartida en lib/topes.ts'],

@@ -3,7 +3,8 @@ import { avisarNegocio } from "@/lib/avisos";
 import { db } from "@/lib/db";
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { ENTORNO } from "@/lib/entorno";
-import { rsvEnviar, rsvHoras, rsvRapido, rsvRetener, type DetallesIn } from "@/lib/reservas";
+import { venceDeAviso } from "@/lib/plazo-negocio";
+import { MESA_MIN, rsvEnviar, rsvHoras, rsvRapido, rsvRetener, type DetallesIn } from "@/lib/reservas";
 
 /* Reservar mesa desde la ficha (pestaña Reservaciones). Ver las horas no pide cuenta; retener y enviar sí. El servidor
    vuelve a revisar la mesa en cada paso: nadie reserva una mesa ocupada aunque dos lo intenten a la vez. */
@@ -31,7 +32,7 @@ export async function retenerMesa(negocio: string, i: number, h: number, p: numb
   return rsvRetener(u.id, negocio, Number(i), Number(h), Number(p), String(area ?? ""), typeof editar === "string" && /^R-\d{1,10}$/.test(editar) ? editar : null);
 }
 
-export async function enviarMesa(hold: string, f: DetallesIn): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi; entrar?: true }> {
+export async function enviarMesa(hold: string, f: DetallesIn): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi; entrar?: true; garantia?: true }> {
   if (!(await mismoOrigen())) return { ok: false, msg: NO_ORIGEN };
   const u = await yo();
   if (!u?.first_name) return { ok: false, entrar: true, msg: { es: "Entra para reservar.", en: "Sign in to book." } };
@@ -53,5 +54,5 @@ async function avisarCambio(numero: string, cliente: string) {
 }
 async function avisarDeMesa(numero: string, cliente: string) {
   const o = (await db().query<{ biz: string; st: string }>(`select business_id as biz, status as st from operations where number = $1 and kind = 'table'`, [numero]).catch(() => ({ rows: [] }))).rows[0];
-  if (o) await avisarNegocio(o.biz, "biz_req", { tipo: { es: "reservación", en: "reservation" }, cliente, min: 10 }, { href: `/panel/${o.biz}/hoy?det=rsv:${numero}`, ref: ["table", numero] });
+  if (o) await avisarNegocio(o.biz, "biz_req", { tipo: { es: "Nueva reservación", en: "New reservation" }, cliente, min: MESA_MIN, ...(await venceDeAviso(numero)) }, { href: `/panel/${o.biz}/hoy?det=rsv:${numero}`, ref: ["table", numero] });
 }

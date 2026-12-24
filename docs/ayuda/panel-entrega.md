@@ -6,7 +6,7 @@ Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 ## Qué hace
 - **Cómo entregas:** Delivery (lo llevas a la casa) y Recoger (lo recogen en tu local). Al menos una encendida.
 - **Recoger · cómo se recoge** (opcional, hasta 120 letras): lo ve el cliente al pedir y en su pedido.
-- **Zona y costo** (con Delivery): hasta dónde llevas (1, 3, 5 o 10 millas), lo que cobras por llevarlo (gratis a $5),
+- **Zona y costo** (con Delivery): hasta dónde llevas (1, 3, 5 o 10 millas), lo que cobras por llevarlo (de $0 a $15, el monto que escribas),
   **gratis desde** ($25, $40, $60) y **pedido mínimo** para delivery ($10 a $25).
 - **Tiempo y horario:** tiempo de camino (10–20, 15–30, 20–40 min; el cliente ve preparación + camino) y último delivery
   (con tu último pedido, 30 min o 1 h antes de cerrar).
@@ -17,7 +17,10 @@ Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 - **Artículos que DoorDash no lleva:** en **Lo que vendes** marcas cada plato o producto en **¿DoorDash lo puede llevar?**. Un pedido con alcohol (o con algo marcado) no va por DoorDash: lo llevas tú o tu equipo. Solo si elegiste **Siempre** y no tienes repartidor ni app externa, el cliente ve «solo para recoger» y puede cambiar a recoger.
 - **Así lo ve el cliente** y **Guardar**. Cada cambio queda en la auditoría.
 - En **Pedidos en línea** están **Efectivo al entregar** (cobra tu repartidor) y **Pedir propina en delivery** (15, 18 o 20 % u
-  otra cantidad; es de quien entrega: si es de tu equipo, llega a ti y tú se la pagas).
+  otra cantidad; es de quien entrega: con tu equipo, en efectivo se la queda en el momento y
+  con tarjeta llega a ti y tú se la pagas).
+- **Efectivo de hoy** dice lo que cada repartidor te entrega al cerrar, ya sin su propina. Si un cliente dio menos, lo que faltó sale primero de la
+  propina; si no alcanzó, ves «FALTARON $X», y el historial del pedido dice en cuál fue.
 
 ## El repartidor en el mapa
 En el detalle de un pedido a domicilio con tu equipo, desde que tu repartidor toca **Voy por el pedido** (o **Recogí**) ves **REPARTIDOR · EN
@@ -30,6 +33,7 @@ reclamo y después se borran.
 | Caso | Qué pasa |
 |---|---|
 | Delivery y Recoger apagados | No se guarda: «Con todo apagado nadie puede pedir en la app». |
+| Tu local no está ubicado en el mapa | Aviso «No ubicamos tu local en el mapa»: tu página solo ofrece recoger hasta que pongas el pin en Dirección y mapa. |
 | Delivery encendido sin forma de pago | Aviso «Falta cómo te pagan en delivery» con el enlace a Pedidos en línea. |
 | El mínimo es igual o mayor que «gratis desde» | Aviso: todos los delivery salen gratis. |
 | Eliges una app externa | El efectivo al entregar se apaga solo. |
@@ -107,12 +111,27 @@ cliente. Con una app externa, el mercado marca «Va en camino» y «Entregado» 
 - **Envíos** (llevar o recoger algo de un cliente aunque no sea un pedido de la app) es otra sección del panel: mira `panel-envios.md`. Los llevan tus
   repartidores fijos y, si tu ciudad lo tiene abierto, los repartidores independientes de To'Latino.
 
+## Un cobro en efectivo que subió tarde
+Un repartidor sin señal marca que cobró y, cuando llega, el pedido ya es de otra persona, está cerrado o se canceló. Te llega un aviso y el pedido espera: no se asigna ni se cobra hasta que alguien decida. Sale en **Hoy**, en **Entrega** y en el pedido.
+
+| Salida | Qué hace |
+|---|---|
+| **Ya cobró** | Cierra el pedido (si sigue en curso) y pone el efectivo a cuenta de quien cobró. Si ya había efectivo suyo anotado, lo corrige: no se suma. |
+| **No cobró** | Con motivo, que el repartidor ve. El pedido sigue su camino. |
+| **Sin efecto** | Con motivo. No cambia el pedido. |
+
+- Lo decide el dueño o quien tiene **Cobros**; el propio repartidor, nunca. Con alcohol sin identificación revisada, o si el repartidor no está de acuerdo, decide el equipo de To'Latino.
+- **Por devolver**: si el cliente pagó dos veces o el pedido no se entregó, devuélvele en persona y toca **Ya le devolví**.
+- **En el efectivo**: lo decidido cuenta el día en que se decide. Cuando tu repartidor te lo entregue, toca **Ya me lo entregó**. Si después se corrige el monto, por entregar y por devolver cuenta lo último decidido, menos lo que ya marcaste; si marcaste de más, sale dicho y lo aclaras con esa persona.
+- **Antes de quitarle un pedido en efectivo** a alguien que no contesta, llámale: puede que ya lo haya cobrado.
+- Si nadie decide: te recordamos a las 2 horas y a las 24 horas lo ve el equipo de To'Latino.
+
 ## English
 
 ### What it does
 - **How you deliver:** Delivery (you take it to the home) and Pickup (they pick it up at your location). At least one on.
 - **Pickup · how it is picked up** (optional, up to 120 characters): the customer sees it when ordering and in their order.
-- **Area and cost** (with Delivery): how far you deliver (1, 3, 5 or 10 miles), what you charge to deliver (free to $5), **free from** ($25, $40,
+- **Area and cost** (with Delivery): how far you deliver (1, 3, 5 or 10 miles), what you charge to deliver ($0 to $15, the amount you type), **free from** ($25, $40,
   $60) and **delivery minimum** for delivery ($10 to $25).
 - **Time and hours:** travel time (10–20, 15–30, 20–40 min; the customer sees preparation + travel) and last delivery (with your last order, 30
   min or 1 h before closing).
@@ -122,7 +141,10 @@ cliente. Con una app externa, el mercado marca «Va en camino» y «Entregado» 
 - **Items DoorDash does not carry:** in **What you sell** you mark each dish or product in **CAN DOORDASH CARRY IT?**. An order with alcohol (or anything flagged) does not go through DoorDash: you or your team deliver it. Only if you chose **Always** and have no driver or external app, the customer sees "pickup only" and can switch to pickup.
 - **How the customer sees it** and **Save**. Every change is recorded in the audit.
 - In **Online orders** are **Cash on delivery** (your driver collects) and **Ask for a tip on delivery** (15, 18 or 20 % or another amount; it
-  belongs to whoever delivers: if they are on your team, you receive it and pay it to them).
+  belongs to whoever delivers: with your team, in cash they keep it on the spot and by card
+  you receive it and pay it to them).
+- **Today's cash** shows what each driver hands you at closing, without their tip. If a customer gave less, what was missing comes out of the tip
+  first; if that was not enough, you see "$X SHORT", and the order's history says which one it was.
 
 ### The driver on the map
 In the detail of a home-delivery order with your team, from the moment your driver taps **Heading to pick up** (or **Picked up**) you see
@@ -135,6 +157,7 @@ Positions are kept for 14 days to clear up a claim and are then deleted.
 | Case | What happens |
 |---|---|
 | Delivery and Pickup both off | It isn't saved: «With everything off nobody can order in the app». |
+| Your location is not placed on the map | Notice «We could not place your business on the map»: your page only offers pickup until you set the pin in Address and map. |
 | Delivery on without a way to be paid | Notice «Missing how you get paid on delivery» with the link to Online orders. |
 | The minimum is equal to or greater than «free from» | Notice: all deliveries go out free. |
 | You choose an external app | Cash on delivery turns off by itself. |
@@ -210,3 +233,18 @@ external app, the market marks "On the way" and "Delivered" as before.
   delivery is worth what was agreed when they delivered it. It is not a payment made. See `repartidor-ganancias-y-pagos.md`.
 - **Deliveries** (taking or picking up something from a customer even if it is not an app order) is another section of the panel: see `panel-envios.md`.
   Your fixed drivers carry them and, if your city has it open, so do To'Latino's independent drivers.
+
+### A cash payment that came in late
+A driver with no signal marks that they collected and, when it arrives, the order already belongs to someone else, is closed or was cancelled. You get a notice and the order waits: it is not assigned or charged until someone decides. It shows in **Today**, **Delivery** and on the order.
+
+| Choice | What it does |
+|---|---|
+| **Collected** | Closes the order (if still open) and puts the cash on whoever collected. If their cash was already recorded, it corrects it: nothing is added. |
+| **Did not collect** | With a reason the driver sees. The order carries on. |
+| **Set aside** | With a reason. The order does not change. |
+
+- The owner or someone with **Payouts** decides; never the driver themselves. With alcohol and no ID check, or if the driver disagrees, the To'Latino team decides.
+- **To give back**: if the customer paid twice or the order was not delivered, give it back in person and tap **I gave back**.
+- **In the cash count**: a decision counts on the day it is made. When your driver hands it in, tap **I received it**. If the amount is corrected later, what is left to hand in and to give back follows the last decision, minus what you already marked; if you marked too much, it says so and you sort it out with that person.
+- **Before taking a cash order away** from someone who is not answering, call them: they may already have collected.
+- If nobody decides: we remind you after 2 hours and after 24 hours the To'Latino team sees it.

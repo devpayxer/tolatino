@@ -34,7 +34,7 @@ export function Seguros({ es, yo, seguros, op }: { es: boolean; yo: Yo; seguros:
   };
   const paraL = (p: string) => { const x = PARA.find((z) => z[0] === p); return x ? (es ? x[1] : x[2]) : ""; };
   const blocks: (Bloque | false)[] = form ? [
-    !!err && { type: "note", tone: "danger", ic: "warning", s: err },
+    !!err && { type: "note", tone: "danger", ic: "warning", s: err, fallo: true },
     { type: "form", fields: [
       { k: E2("TU SEGURO", "YOUR INSURANCE"), v: f.kind, onV: () => undefined, chips: TIPOS.map(([k, a, b]) => ({ l: es ? a : b, on: f.kind === k, onClick: () => set({ kind: f.kind === k ? "" : k, plan: "" }) })),
         h: f.kind === "none" ? E2("Cada consultorio dice su precio sin seguro. Algunos cobran según tus ingresos o no piden papeles.", "Each clinic shows its uninsured price. Some charge by income or ask for no papers.") : undefined },

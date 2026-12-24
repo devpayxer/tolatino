@@ -67,6 +67,19 @@ export async function hayAcceso(c: PoolClient): Promise<boolean> {
   return !!r.rows[0]?.x;
 }
 
+/** Quién pide ahora en la transacción de c, para volver a ponerlo con volverAcceso: quien trabaja dentro de la transacción de otro con su propia declaración
+    le devuelve la suya al terminar. Se lee por acceso_texto() (solo lo firmado) y se vuelve a declarar con ponerAcceso, con su firma. */
+export async function accesoPuesto(c: PoolClient): Promise<Acceso | null> {
+  const x = (await c.query<{ x: string | null }>(`select acceso_texto() as x`)).rows[0]?.x ?? "", i = x.indexOf(":"), v = x.slice(i + 1);
+  const k = x.slice(0, Math.max(i, 0));
+  return k === "usuario" ? { usuario: v } : k === "equipo" ? { equipo: v } : k === "negocio" ? { negocio: v } : k === "sistema" ? { sistema: v } : null;
+}
+/** Sin declaración previa, se quita la firma: la transacción queda como si nadie hubiera declarado (acceso_texto() solo da por bueno lo firmado). */
+export async function volverAcceso(c: PoolClient, a: Acceso | null): Promise<void> {
+  if (a) return ponerAcceso(c, a);
+  await c.query(`select set_config('tolatino.acceso_firma', '', true)`);
+}
+
 /** Una transacción con quién pide ya declarado. */
 export function txAcceso<T>(a: Acceso, fn: (c: PoolClient) => Promise<T>): Promise<T> {
   return tx(async (c) => { await ponerAcceso(c, a); return fn(c); });

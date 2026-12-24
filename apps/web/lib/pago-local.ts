@@ -31,7 +31,7 @@ export function pagoLocalAdmin(es: boolean, como: ComoPago | null): string {
 const juntar = (L: string[], y: string) => (L.length < 2 ? L.join("") : `${L.slice(0, -1).join(", ")} ${y} ${L[L.length - 1]}`);
 export function reciboCitaTxt(es: boolean, r: ReciboCita, como: ComoPago | null, negocio: string): string {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), out: string[] = [], solo = !r.tarjeta && !r.persona && !r.porPagar && !r.enCamino;
-  const forma = r.persona && como && como !== "unpaid" ? { cash: E2("en efectivo", "cash"), card: E2("con tarjeta", "by card"), other: E2("de otra forma", "another way") }[como] : "";
+  const pk = como && como !== "unpaid" ? como : r.mostrador, forma = r.persona && pk ? { cash: E2("en efectivo", "cash"), card: E2("con tarjeta", "by card"), other: E2("de otra forma", "another way") }[pk] : "";
   if (r.plan && !r.pagado && !r.porPagar && !r.enCamino) return E2("Esta visita va incluida en tu plan.", "This visit is included in your plan.");
   if (r.deposito && solo) {
     if (!r.volvio && !r.porVolver) return E2("Tu depósito cubrió todo.", "Your deposit covered everything.");
@@ -46,7 +46,7 @@ export function reciboCitaTxt(es: boolean, r: ReciboCita, como: ComoPago | null,
   }
   if (r.enCamino) out.push(E2(`Se están cobrando ${dinero(r.enCamino)} a tu tarjeta.`, `${dinero(r.enCamino)} is being charged to your card.`));
   if (r.noCobrado) out.push(E2(`No se pudo cobrar ${dinero(r.noCobrado)} a tu tarjeta.`, `${dinero(r.noCobrado)} could not be charged to your card.`));
-  if (r.porPagar > r.noCobrado) out.push(como === "unpaid" ? E2(`Según ${negocio}, faltan ${dinero(r.porPagar - r.noCobrado)}.`, `According to ${negocio}, ${dinero(r.porPagar - r.noCobrado)} is still owed.`) : E2(`${negocio} todavía no anotó cómo pagaste.`, `${negocio} has not noted how you paid yet.`));
+  if (r.porPagar > r.noCobrado) out.push(como === "unpaid" || r.persona ? E2(`Según ${negocio}, faltan ${dinero(r.porPagar - r.noCobrado)}.`, `According to ${negocio}, ${dinero(r.porPagar - r.noCobrado)} is still owed.`) : E2(`${negocio} todavía no anotó cómo pagaste.`, `${negocio} has not noted how you paid yet.`));
   if (!r.porPagar && !r.enCamino) out.push(E2("No queda nada por pagar.", "Nothing left to pay."));
   return out.join(" ");
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { FOTO_EVENTO } from "./foto-se-ve";
 import type { PoolClient } from "pg";
 import { cfgSql, valores } from "./config";
 import { normalizarTelefono } from "./cuenta";
@@ -7,9 +8,10 @@ import { db, tx, type AlGuardar } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { YA_CANCELADO, bi, cuandoBi, dinero, type Bi } from "./evt-comun";
 import { puedeCobrarNuevo, textoParte, textoParteFuera } from "./partes-vivas";
+import { DEL_BANCO, EN_DISPUTA, quedaDe } from "./cobro-queda";
 import { pasarela } from "./pagos/pasarela";
 import { pasesPronto } from "./pases/pronto";
-import { DEVUELTO_COBRO, DEVUELTO_EN_DUDA, INICIO_BOLETO } from "./boletos-ventana";
+import { DEVUELTO_COBRO, DEVUELTO_EN_DUDA, EN_CAMINO, INICIO_BOLETO, QUEDA_EQUIPO } from "./boletos-ventana";
 
 /* 6d · Después de comprar (fase6-eventos.md §3 «Devoluciones» y §4 6d): transferir, recibir, cancelar con devolución, cambiar el nombre,
    cortesías del organizador y «Devolver» desde el panel. El servidor decide TODO: quién, hasta cuándo y cuánto.
@@ -174,7 +176,7 @@ export async function verTransferencia(token: string, viewer: { id: string; phon
             (select n.code from tickets n where n.id = x.new_ticket_id) as nuevo, ${QUIEN("u")} as de, b.name as org,
             tt.name as tn, et.zone as mz, t.admits, case when x.kind = 'comp' then (select count(*)::int from tickets z where z.operation_id = x.operation_id and z.kind = 'comp' and z.status in ('valid', 'used')) else 1 end as cuantas,
             e.slug, d.id::text as fid, e.title, d.local_date::text as dia, ${H0("d")} as h0, case when e.venue_mode = 'other' then e.venue_name else b.name end as venue, f.dark, e.min_age as edad, ci.timezone as tz,
-            (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as img, (${EN_PIE}) as ok
+            ${FOTO_EVENTO("e")} as img, (${EN_PIE}) as ok
        from ticket_transfers x join tickets t on t.id = x.ticket_id join event_dates d on d.id = x.event_date_id join events e on e.id = d.event_id join businesses b on b.id = e.business_id
        join cities ci on ci.id = d.city_id join event_formats f on f.key = e.format join users u on u.id = x.from_user_id
        left join ticket_types tt on tt.id = t.ticket_type_id left join event_tables et on et.id = t.table_id
@@ -319,6 +321,11 @@ export async function previoCancelar(userId: string, numero: string, es: boolean
 async function anotarDevolucion(c: Q, x: { op: string; pid: string; city: string; k: Calc; por: "buyer" | "business" | "event_cancelled" | "event_moved" | "admin"; actor: string | null; idem: string; motivo: string; logKind: "cancelado" | "devuelto"; byKind: "user" | "business" | "staff" | "system";
   estados?: "valid" | "vivos" }): Promise<string> {
   const ids = x.k.boletos.map((b) => b.id);
+  // S-98 · Con el cobro tomado: con una disputa abierta no sale nada, y lo que ya devolvió el banco no vuelve a salir. (Cancelar el evento entero lo mira antes: anula los boletos.)
+  await c.query(`select 1 from payments where id = $1::bigint for update`, [x.pid]);
+  const q = await quedaDe(c as PoolClient, x.pid);
+  if (q.disputa) throw no(EN_DISPUTA.es, EN_DISPUTA.en);
+  if (q.banco > 0 && x.k.total > q.queda) throw no(DEL_BANCO.es, DEL_BANCO.en);
   const rf = (await c.query<{ id: string }>(
     `insert into refunds (payment_id, amount_cents, reason, initiated_by, actor_id, status, idem_key, fee_absorbed_by) values ($1::bigint, $2, $3, $4, $5, 'pending', $6, 'platform') returning id::text`,
     [x.pid, x.k.total, x.motivo.slice(0, 300), x.por, x.actor, x.idem])).rows[0]!.id;
@@ -364,6 +371,8 @@ export async function ejecutarDevolucion(refundId: string, alCerrar?: import("./
   // 9k · Resuelta a mano (el cliente ya recibió su dinero fuera de Stripe): nunca se vuelve a pedir a Stripe (sería pagar dos veces).
   if (r.mano) return false;
   if (r.vieja) return false;
+  // S-98 · Si el banco abrió una disputa (o ya devolvió este cobro) antes de mandarla, no se manda: queda fallida (los boletos siguen devueltos) y la alerta le llega al equipo.
+  if ((await qAcceso({ sistema: "devolucion-boletos" }, `select 1 from refunds r where r.id = $1::bigint and r.sent_at is null and (cobro_en_disputa(r.payment_id) or (cobro_al_banco(r.payment_id) > 0 and (select p.amount_cents from payments p where p.id = r.payment_id) - cobro_devuelto(r.payment_id) < cobro_al_banco(r.payment_id)))`, [r.id])).rowCount) return void await fallarDevolucionBoletos(r.id, "charge_disputed", true), false;
   // 9t7 · Que se manda y con qué dato buscable, ANTES de la llamada y en una sentencia (el dato, solo la primera vez); la llave, la de la fila u otra si la
   // consulta dijo que nunca llegó (llaveDe).
   const m = (await db().query<{ gref: string | null }>(`update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
@@ -433,7 +442,7 @@ export async function cerrarDevolucionBoletos(refundId: string, stripeId: string
    Stripe da por fallida una hecha (cobros › devolucionFallidaEnStripe, 9t3): la devolución 'failed' (su llave libre), la cancelación del evento resta lo
    que contaba y la operación lo dice; los boletos se quedan devueltos (no se reponen solos ni se devuelve otra vez sola). Después, la alerta refund_failed
    con qué boletos y de quién: lo decide una persona del equipo. */
-export async function fallarDevolucionBoletos(refundId: string, codigo: string): Promise<boolean> {
+export async function fallarDevolucionBoletos(refundId: string, codigo: string, sinMandar = false): Promise<boolean> {
   const nunca = codigo !== "consulta_fallido";
   const h = await tx(async (c) => {
     await ponerAcceso(c, { sistema: "devolucion-boletos" });
@@ -442,8 +451,8 @@ export async function fallarDevolucionBoletos(refundId: string, codigo: string):
     await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [refundId]);
     const r = (await c.query<{ id: string; amt: number; idem: string; biz: string | null; city: string | null; op: string }>(
       `update refunds r set status = 'failed', last_error = $2, idem_key = left(r.idem_key, 180) || '~fallida-' || r.id::text from payments p
-        where r.id = $1::bigint and r.status = 'pending' and r.manual_at is null and p.id = r.payment_id
-       returning r.id::text, r.amount_cents as amt, split_part(r.idem_key, '~fallida-', 1) as idem, p.business_id as biz, p.city_id as city, p.operation_id::text as op`, [refundId, codigo.slice(0, 60)])).rows[0];
+        where r.id = $1::bigint and r.status = 'pending' and r.manual_at is null and (not $3::boolean or r.sent_at is null) and p.id = r.payment_id
+       returning r.id::text, r.amount_cents as amt, split_part(r.idem_key, '~fallida-', 1) as idem, p.business_id as biz, p.city_id as city, p.operation_id::text as op`, [refundId, codigo.slice(0, 60), sinMandar])).rows[0];
     if (!r) return null;
     // 23 dic · La fila del caso de Soporte con la misma llave queda fallida con ella (como cobros › fallarDevolucionPago).
     await c.query(`update support_refunds set status = 'failed', fail_reason = 'Stripe no hizo la devolución.', done_at = now() where idem_key = $1 and status = 'pending'`, [r.idem]);
@@ -503,7 +512,7 @@ export async function anotarDevolucionTotal(c: Q, x: { op: string; por: "event_c
   if (o.pid) await c.query(`select 1 from payments where id = $1::bigint for update`, [o.pid]);
   // Con el cobro ya bloqueado (en otra sentencia: lo que otra devolución acaba de anotar ya se ve), lo que ya volvió de él y si el banco lo tiene en disputa.
   const cobro = o.pid ? (await c.query<{ ya: number; duda: boolean; pst: string; disp: boolean }>(
-    `select ${DEVUELTO_COBRO} as ya, ${DEVUELTO_EN_DUDA} as duda, p.status as pst, exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disp from payments p where p.id = $1::bigint`, [o.pid])).rows[0] : null;
+    `select ${x.por === "admin" ? `p.amount_cents - ${QUEDA_EQUIPO}` : DEVUELTO_COBRO} as ya, ${x.por === "admin" ? EN_CAMINO : DEVUELTO_EN_DUDA} as duda, p.status as pst, exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disp from payments p where p.id = $1::bigint`, [o.pid])).rows[0] : null;
   if (cobro) { o.ya = cobro.ya; o.pst = cobro.pst; o.disp = cobro.disp; }
   const sel = (await c.query<FilaDev>(`${SEL_DEV} where t.operation_id = $1::bigint and t.kind = 'paid' and t.status in (${x.usados ? "'valid', 'used'" : "'valid'"})
                                        ${x.codes ? "and t.code = any($2::text[])" : ""} order by t.id for update of t`, x.codes ? [x.op, x.codes] : [x.op])).rows;
@@ -641,7 +650,7 @@ export async function devolverDesdePanel(negocio: string, actorId: string, numer
   const devolucion = await mandarDevolucion(hecho.rf);
   const { avisar } = await import("./avisos");
   await avisar(hecho.uid, "bol_devuelto", { negocio: hecho.org, monto: dinero(hecho.total), evento: hecho.title, cuantos: cuantosL(hecho.n, false, 1), dinero: dineroDevolucion(devolucion, hecho.total) }, { href: `/eventos/orden/${numero}`, ref: ["tickets", numero] });
-  for (const h of hecho.holders) await avisar(h, "bol_anulado", { codigo: "", evento: hecho.title, motivo: { es: "El organizador devolvió este boleto a quien lo pagó", en: "The organizer refunded this ticket to the person who paid for it" } }, { href: "/cuenta/boletos", ref: ["tickets", numero] });
+  for (const h of hecho.holders) await avisar(h, "bol_anulado", { codigo: { es: "Tu boleto", en: "Your ticket" }, evento: hecho.title, motivo: { es: "El organizador devolvió este boleto a quien lo pagó", en: "The organizer refunded this ticket to the person who paid for it" } }, { href: "/cuenta/boletos", ref: ["tickets", numero] });
   await (await import("./espera")).ofrecer(hecho.fid).catch(() => 0);
   return { ok: true, monto: hecho.total, devolucion };
 }

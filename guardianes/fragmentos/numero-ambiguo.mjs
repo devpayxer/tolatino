@@ -26,7 +26,7 @@ const LO_QUE_NO_ES_UN_NUMERO = [
   ["app/admin/IntegracionesProveedores.tsx", "setCodigo(v", 3, COD], ["app/admin/IntegracionesWallet.tsx", "setCodigo(v", 1, COD], ["app/admin/dos-pasos/DosPasos.tsx", "setCodigo(v", 1, COD],
   ["app/admin/seguridad/MisDosPasos.tsx", "setCodigo(v", 1, COD], ["app/admin/acciones-colas.ts", 'String(mensaje ?? "0")', 1, ID], ["app/admin/acciones-tx.ts", 'String(pago ?? "")', 4, ID],
   ["app/admin/acciones-usuarios.ts", 'String(telefono ?? "")', 1, TEL],
-  ["app/panel/AlcoholPanel.tsx", "F.set({ lid: x", 1, "número de registro del PLCB"], ["app/panel/Apartados.tsx", "c.setUi({ [key]: v", 2, COD], ["app/panel/Citas.tsx", "F.set({ hrs: v", 1, HORAS],
+  ["app/panel/AlcoholPanel.tsx", "F.set({ lid: x", 1, "número de registro del PLCB"], ["app/panel/Apartados.tsx", "c.setUi({ [key]: v", 2, COD], ["app/panel/Citas.tsx", "F.set({ hrs: v", 1, HORAS], ["app/panel/Cobros.tsx", "F.set({ codigo: v", 1, COD],
   ["app/panel/Entrega.tsx", "{ ...inv, t: v", 1, TEL], ["app/panel/Entrega.tsx", "inv.t", 1, TEL], ["app/panel/Equipo.tsx", "x.phone", 1, TEL], ["app/panel/Equipo.tsx", "F.set({ phone: v", 1, TEL], ["app/panel/Equipo.tsx", "m.phone", 1, TEL],
   ["app/panel/EventoPrivado.tsx", "set({ fecha: v", 1, FECHA], ["app/panel/EventosPanel.tsx", "Fc.set({ tel: v", 1, TEL], ["app/panel/EventosPanel.tsx", "set({ cp: v", 1, ZIP], ["app/panel/EventosPuerta.tsx", "nuevo.t", 1, TEL],
   ["app/panel/Fiestas.tsx", "c.setUi({ fiOtra: v", 1, FECHA], ["app/panel/Inmuebles.tsx", "set({ zip: v", 1, ZIP], ["app/panel/JobsPanel.tsx", "a.phone", 1, TEL], ["app/panel/Puestos.tsx", "V.t", 1, TEL],
@@ -46,7 +46,7 @@ const CERRADAS = [
   ["coma", "lib/drive-conciliacion-calculo.ts", 1, "un archivo de DoorDash, no lo escribe una persona"], ["coma", "lib/compa/verificar.ts", 2, "compara lo que dijo El Compa, no lee un campo"],
   ["x100", "lib/drive-conciliacion-calculo.ts", 1, "el mismo archivo de DoorDash, ya partido en dólares y centavos"], ["x100", "lib/margenes-calculo.ts", 1, "después de enPunto, ya partido"],
   ["x100", "lib/autos.ts", 1, "el cargo del alta, de botones"], ["x100", "lib/mercado.ts", 1, "el peso, ya leído por mercPesar"], ["x100", "lib/salud-pro.ts", 1, "dato guardado, en dólares"],
-  ["tope", "lib/autos.ts", 1, "el cargo del alta contra el tope del estado, de botones"], ["tope", "lib/estimados.ts", 1, "suma de líneas guardadas"], ["tope", "lib/devolucion-cancelar.ts", 1, "lo que contestó la pasarela"],
+  ["tope", "lib/autos.ts", 1, "el cargo del alta contra el tope del estado, de botones"], ["tope", "lib/devolucion-cancelar.ts", 1, "lo que contestó la pasarela"],
 ];
 // (6) dónde se edita un precio ya guardado
 const CONFIRMAN = ["app/panel/acciones-menu.ts", "app/panel/acciones-oficios.ts", "app/panel/acciones-rentas.ts", "app/panel/acciones-servicios.ts", "lib/autos.ts", "lib/config.ts", "lib/evento-privado.ts", "lib/evt.ts", "lib/jobs.ts",

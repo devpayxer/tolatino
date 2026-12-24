@@ -19,7 +19,7 @@ const stop = (e?: MouseEvent) => e?.stopPropagation();
 const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("dom", "Sun"), E2("lun", "Mon"), E2("mar", "Tue"), E2("mié", "Wed"), E2("jue", "Thu"), E2("vie", "Fri"), E2("sáb", "Sat")]; };
 
 type Acc = { llegar: () => void; escribir: () => void; llamar: () => void; reservar: (svc: string, pax: number) => void; ir: (href: string) => void };
-export function useNoche(np: NochePublica | null, es: boolean, pro: boolean, acc: Acc) {
+export function useNoche(np: NochePublica | null, es: boolean, pro: boolean, acc: Acc, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [hoja, setHoja] = useState<string | null>(null);
   const [pax, setPax] = useState(2);
@@ -67,7 +67,7 @@ export function useNoche(np: NochePublica | null, es: boolean, pro: boolean, acc
   const cta = np.porFecha ? { l: E2("Pedir fecha", "Ask for a date"), icon: "bubble", go: acc.escribir }
     : (np.lista || np.mesas) && pro ? { l: E2("Lista y mesas", "List & tables"), icon: "drink", go: null } : pro ? { l: E2("Cómo llegar", "Directions"), icon: "pin", go: acc.llegar } : { l: E2("Llamar", "Call"), icon: "phone", go: acc.llamar };
   return { np, es, E2, nm, pro, secs, notes: notes.slice(0, 4), td, desde, linea, cuando, tabL, hoja, pax, setPax, acc, cta,
-    abrir: (id: string, k: string, ev?: MouseEvent) => hacer(k, id, ev), cerrar: () => setHoja(null), top: np.servicios.slice(0, pro ? 4 : 5).map(item) };
+    abrir: (id: string, k: string, ev?: MouseEvent) => hacer(k, id, ev), cerrar: () => setHoja(null), top: np.servicios.slice(0, tope).map(item), total: np.servicios.length };
 }
 export type No = NonNullable<ReturnType<typeof useNoche>>;
 

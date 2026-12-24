@@ -28,6 +28,7 @@ El dueño (o quien tenga acceso a «Lo que vendes») arma su carta:
 |---|---|
 | «Agotado hoy» | Vuelve solo a las 6 AM del día siguiente. «Hasta el viernes»: el viernes a las 6 AM. «Hasta que lo actives»: hasta que lo actives. |
 | Cuenta del día llega a 0 | Se agota solo; a las 6 AM vuelve a su número. |
+| Lo que suma una opción pasa de $1,000 o es menos de $0 | No se guarda y te dice el límite. |
 | Quitar un plato o una categoría | No se borra: deja de salir. Los pedidos ya hechos conservan su copia. |
 | To’Latino oculta un plato o pausa el Menú o los pedidos | El dueño ve el aviso con el motivo arriba del menú y la etiqueta «OCULTO POR TO’LATINO» en el plato. |
 | Free | Se ven 5 platos en la página y hasta 10 pedidos en línea al mes. |
@@ -49,11 +50,15 @@ Cada cambio queda en la auditoría.
 
 **¿Y si el alérgeno viene en una opción?** Ábrela en **Opciones** y dilo ahí, en «Alergias y dieta de esta opción». Cuando el cliente la elige, su hoja le avisa.
 
+**¿Puedo no atender peticiones de alergia?** Sí. Cuando veas **Peticiones de alergia** en Horarios, elige **No las atiendo**: al pagar, el cliente lee que no las atiendes y que te llame. Si no tocas nada, las atiendes.
+
 **¿Por qué no me deja guardar?** Porque algo se contradice, por ejemplo un plato vegano que lleva lácteos. El aviso dice qué corregir.
 
 **¿Puedo vender un combo?** Los combos y la lectura del menú por foto se encienden por etapas: si no ves la fila **Combo** en Más ajustes del plato, todavía no está. Cuando esté (plan Pro), abres un plato, tocas **Volverlo un combo** y armas sus partes: qué platos se eligen, cuántos y cuánto suma cada uno. Cada parte usa su propio inventario.
 
 **¿Pueden pasar mi menú de una foto?** Cuando veas **Leer tu menú de una foto** en Platos, mandas de 1 a 6 fotos y sale un borrador que tú revisas. Nada sale en tu página hasta que lo publiques, y nunca adivina alergias: esas las dices tú.
+
+**¿Qué pasa con las fotos cuando escondo algo?** Si escondes un artículo o tu negocio deja de verse, sus fotos dejan de ser públicas en unos minutos: la foto deja de verse también en los pedidos de quien ya lo compró. Tú las sigues viendo en tu panel. Al volver a mostrarlo, vuelven solas.
 
 **¿Cambiar un precio cambia los pedidos que ya tengo?** No. Cada pedido guarda el precio con el que se hizo.
 
@@ -87,6 +92,7 @@ The owner (or whoever has access to «What you sell») builds their menu:
 |---|---|
 | «Sold out today» | It comes back by itself at 6 AM the next day. «Until Friday»: Friday at 6 AM. «Until you turn it on»: until you turn it on. |
 | The daily count reaches 0 | It sells out by itself; at 6 AM it goes back to its number. |
+| What an option adds is over $1,000 or under $0 | It is not saved and tells you the limit. |
 | Remove an item or a category | It isn't deleted: it stops showing. Orders already placed keep their copy. |
 | To'Latino hides an item or pauses the Menu or orders | The owner sees the notice with the reason above the menu and the label «HIDDEN BY TO'LATINO» on the item. |
 | Free | 5 items show on the page and up to 10 online orders a month. |
@@ -109,11 +115,15 @@ shows the one in force at that moment.
 
 **What if the allergen comes in an option?** Open it in **Options** and say it there, under “Allergies and diet of this option”. When the customer picks it, their sheet warns them.
 
+**Can I choose not to take allergy requests?** Yes. When you see **Allergy requests** in Hours, choose **I don’t take them**: at checkout the client reads that you don’t take them and to call you. If you change nothing, you take them.
+
 **Why can't I save?** Because something contradicts itself, for example a vegan item that contains dairy. The notice says what to fix.
 
 **Can I sell a combo?** Combos and reading your menu from a photo are turned on in stages: if you don't see the **Combo** row in the dish's More settings, it isn't available yet. Once it is (Pro plan), open a dish, tap **Turn it into a combo** and build its parts: which dishes can be picked, how many and what each one adds. Each part uses its own stock.
 
 **Can you copy my menu from a photo?** When you see **Read your menu from a photo** in Items, send 1 to 6 photos and you get a draft to check. Nothing shows on your page until you publish it, and it never guesses allergies: you say those yourself.
+
+**What happens to the photos when I hide something?** If you hide an item or your business stops showing, its photos stop being public within minutes: the photo also stops showing in the orders of people who already bought it. You still see them in your panel. Show it again and they come back on their own.
 
 **Does changing a price change the orders I already have?** No. Each order keeps the price it was made with.
 

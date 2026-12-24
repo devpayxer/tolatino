@@ -1,3 +1,4 @@
+import { SUBS_A_LA_VISTA } from "./visible-publico";
 import { soloLectura } from "./vista-equipo";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
@@ -5,6 +6,7 @@ import { telBonito } from "./tel-bonito";
 import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { PROHIBIDO } from "./jobs-txt";
+import { VACANTE_EN, VACANTE_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
 import { usd, leerDinero, pideConfirmar, type CambioPrecio } from "./dinero-comun";
 import { CORTADA_SQL, ESTADO_SOL, paraNegocio, PLAZO_SQL, SOLICITANTE_SQL, SOLICITUD_DIAS, VENCIDA_SQL } from "./solicitante";
 import { noSeCopia } from "./derechos-retencion";
@@ -50,15 +52,15 @@ async function parecidas(c: Q, jobId: string, negocio: string) {
 }
 
 /* APP-NEG-JOB: la vacante, el negocio, la solicitud de la persona y parecidas. */
-export async function vacanteDetalle(negocio: string, jobId: string, userId: string | null) {
+export async function vacanteDetalle(negocio: string, jobId: string, userId: string | null, lang: "es" | "en" = "es") {
   if (!/^\d{1,18}$/.test(jobId)) return null;
   const j = (await db().query<Vacante & { saved: boolean; bname: string; logo: string | null; subs: string | null; ciudad: string }>(
     `select ${VAC_SQL}, b.name as bname, ci.name as ciudad,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as logo,
-            (select string_agg(sc.name->>'es', ' · ') from (select * from subcategorias_vivas where id = any(b.subcategory_ids) limit 2) sc) as subs,
+            (select string_agg(coalesce(nullif(sc.name->>$4, ''), sc.name->>'es'), ' · ') from (select * from subcategorias_vivas where id = any(${SUBS_A_LA_VISTA("b")}) limit 2) sc) as subs,
             coalesce($3::uuid is not null and exists (select 1 from job_saves s where s.job_id = j.id and s.user_id = $3::uuid), false) as saved
        from job_postings j join businesses b on b.id = j.business_id join cities ci on ci.id = j.city_id
-      where j.business_id = $1 and j.id = $2::bigint and vacante_en_vivo(j)`, [negocio, jobId, userId])).rows[0];
+      where j.business_id = $1 and j.id = $2::bigint and vacante_en_vivo(j)`, [negocio, jobId, userId, lang])).rows[0];
   if (!j) return null;
   const app = userId ? (await db().query<{ number: string; status: EstApp; ivOk: boolean; at: string }>(
     `select a.number, a.status, a.interview_confirmed as "ivOk", to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
@@ -139,9 +141,10 @@ export async function guardarVacanteCliente(userId: string, jobId: string): Prom
 /* ── Panel (Lo que vendes › Jobs) ─────────────────────────────────────────────────────────────────────────────── */
 export type FilaVac = Vacante & { st: "draft" | "live" | "paused" | "filled" | "adm"; hidden: string | null; apps: number; nuevas: number; pend: number };
 export async function vacantesPanel(negocio: string) {
+  const lang = await lenguaDe();
   const [L, m] = await Promise.all([
     db().query<FilaVac>(
-      `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, j.hidden_reason as hidden,
+      `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, ${motivoNegocioSql("j.hidden_reason", "j.hidden_cause", lang === "en" ? VACANTE_EN : VACANTE_ES)} as hidden,
               (select count(*)::int from job_applications a where a.job_id = j.id) as apps,
               (select count(*)::int from job_applications a where a.job_id = j.id and a.status = 'sent') as nuevas,
               (select count(*)::int from job_applications a where a.job_id = j.id and a.status in ('sent', 'seen')) as pend
@@ -158,8 +161,9 @@ const APP_SQL = `a.id::text, a.number, ${SOLICITANTE_SQL}, a.experience as exp, 
   to_char(a.interview_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as iv, a.interview_confirmed as "ivOk", to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at`;
 export async function vacantePanel(negocio: string, id: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
+  const lang = await lenguaDe();
   const j = (await db().query<FilaVac & { tz: string }>(
-    `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, j.hidden_reason as hidden, 0 as apps, 0 as nuevas, 0 as pend, ci.timezone as tz
+    `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, ${motivoNegocioSql("j.hidden_reason", "j.hidden_cause", lang === "en" ? VACANTE_EN : VACANTE_ES)} as hidden, 0 as apps, 0 as nuevas, 0 as pend, ci.timezone as tz
        from job_postings j join cities ci on ci.id = j.city_id where j.business_id = $1 and j.id = $2::bigint and j.status <> 'removed'`, [negocio, id])).rows[0];
   if (!j) return null;
   const [apps, ivDias] = await Promise.all([
@@ -214,7 +218,7 @@ export async function guardarVacante(negocio: string, p: VacIn, actorId: string,
   return txAuditada(alGuardar, async (c) => {
     const b = (await c.query<{ city_id: string; pro: boolean }>(`select b.city_id, coalesce(s.plan, 'free') = 'pro' as pro from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
-    if (!b.pro) return no("Jobs es de Pro.", "Jobs is a Pro feature.");
+    if (!b.pro) return no("Jobs no está en tu plan.", "Jobs is not in your plan.");
     // Lo que oculta un aviso de derechos no se copia (lib/derechos-retencion.ts noSeCopia).
     const der = await noSeCopia(c, { kind: "job", id: !p.id && p.de ? String(p.de) : null });
     if (der.cosa) return no(der.cosa.es, der.cosa.en);

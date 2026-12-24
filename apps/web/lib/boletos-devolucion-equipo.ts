@@ -12,7 +12,7 @@ import { db } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { esSuPersona } from "./su-persona";
 import { usd } from "./dinero-comun";
-import { DEVUELTO_COBRO, DEVUELTO_EN_DUDA } from "./boletos-ventana";
+import { EN_CAMINO, QUEDA_EQUIPO } from "./boletos-ventana";
 import type { Bi } from "./evt-comun";
 
 type Q = { query: PoolClient["query"] };
@@ -39,7 +39,7 @@ async function mirar(c: Q, opId: string, bloquear: boolean): Promise<{ planes: P
   }
   const L = (await c.query<Cobro>(
     `select p.id::text, o.id::text as op, o.number as num, o.status as st, o.cancelled_by as cx, p.amount_cents as amt, p.fee_cents as fee,
-            greatest(0, p.amount_cents - ${DEVUELTO_COBRO})::int as resto, ${DEVUELTO_EN_DUDA} as duda,
+            ${QUEDA_EQUIPO} as resto, ${EN_CAMINO} as duda,
             exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disp,
             (extract(epoch from coalesce(p.captured_at, p.held_at, p.created_at)) / 60)::float8 as min,
             coalesce((select string_agg((l.options->0->>'k') || ':' || (l.options->0->>'id') || 'x' || l.qty || '@' || l.unit_price_cents, ',' order by l.options->0->>'k', l.options->0->>'id') from operation_lines l where l.operation_id = o.id), '') || '=' || o.total_cents as firma,
@@ -196,7 +196,7 @@ export async function avisarAnulados(d: DevAnotada): Promise<void> {
   try {
     (await import("./pases/pronto")).pasesPronto();
     const o = await orden(d.aviso.op), { avisar } = await import("./avisos");
-    if (o) for (const h of d.aviso.holders) await avisar(h, "bol_anulado", { codigo: "", evento: o.title, motivo: { es: "Se le devolvió a quien lo pagó", en: "It was refunded to the person who paid for it" } }, { href: "/cuenta/boletos", ref: ["tickets", o.num] });
+    if (o) for (const h of d.aviso.holders) await avisar(h, "bol_anulado", { codigo: { es: "Tu boleto", en: "Your ticket" }, evento: o.title, motivo: { es: "Se le devolvió a quien lo pagó", en: "It was refunded to the person who paid for it" } }, { href: "/cuenta/boletos", ref: ["tickets", o.num] });
     if (d.aviso.fecha) await (await import("./espera")).ofrecer(d.aviso.fecha);
   } catch (e) { console.error(`[boletos] aviso de la devolución ${d.rf}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
 }

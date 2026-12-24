@@ -6,8 +6,8 @@ import { detectarIdioma } from "./traductor";
 import { quedanEnHoy } from "./hoy";
 import { candadoEncuesta, DE_SU_APARATO_SQL, YA_VOTO_APARATO } from "./voto-aparato";
 import { CONTROL_OK, NOVEDAD_CONTROL_OK } from "./visible-publico";
-import { AVISO_PANEL, noSeCopia } from "./derechos-retencion";
 import { centavosDe, enteroDe, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
+import { AVISO_PANEL, noSeCopia } from "./derechos-retencion";
 
 /* Novedades (prototipo novVals / panel sub 'nov' / det 'nov:'; modelo «BusinessPost»). Solo Pro. En vivo, programada y
    terminada se derivan de las fechas; «oculta» = la ocultó To'Latino. La oferta se cobra de verdad: el menú y el pedido
@@ -311,7 +311,7 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
     const b = (await c.query<{ city_id: string; tz: string; pro: boolean }>(
       `select b.city_id, ci.timezone as tz, coalesce(s.plan, 'free') = 'pro' as pro from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
     if (!b) return { ok: false as const, msg: { es: "Ese negocio no existe.", en: "That business does not exist." } };
-    if (!b.pro) return { ok: false as const, msg: { es: "Novedades es de Pro.", en: "Updates is a Pro feature." } };
+    if (!b.pro) return { ok: false as const, msg: { es: "Novedades no está en tu plan.", en: "Updates is not in your plan." } };
     // Lo que oculta un aviso de derechos no se copia ni se vuelve a usar: la novedad de la que sale, el producto o el evento del botón y las fotos que ya estaban.
     const ph = fotos.length ? (await c.query<{ url: string }>(`select url from media where id = any ($1::uuid[]) and ((owner_kind = 'business' and owner_id = $2) or (owner_kind = 'user' and uploaded_by = $3))`, [fotos, negocio, actorId])).rows.map((x) => x.url) : [];
     for (const o of [{ kind: "post" as const, id: p.id ? null : p.de, fotos: ph }, { kind: "item" as const, id: link === "item" ? p.item : null }, { kind: "event" as const, id: link === "event" ? p.evento : null }]) {

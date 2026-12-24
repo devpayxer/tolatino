@@ -554,9 +554,10 @@ export async function dinero(s: Alcance, dias: number) {
   // con su acceso declarado. No lee lo personalizado (operation_line_encargo).
   const enc = (await txAcceso(quienAnalisis(s), (c) => c.query<{ n: number; aceptados: number; entregados: number; nodados: number; bruto: number; anticipacion: number }>(
     `select count(*)::int as n, count(*) filter (where o.status in ('confirmed', 'done'))::int as aceptados, count(*) filter (where o.status = 'done')::int as entregados,
-            count(*) filter (where o.status in ('cancelled', 'declined', 'expired'))::int as nodados, coalesce(sum(o.total_cents) filter (where o.status in ('confirmed', 'done')), 0)::float8 as bruto,
+            count(*) filter (where o.status in ('cancelled', 'declined', 'expired'))::int as nodados, (coalesce(sum(o.total_cents) filter (where o.status in ('confirmed', 'done')), 0) + coalesce(sum(k.queda) filter (where o.status = 'cancelled' and o.cancel_reason = 'no_recogido'), 0))::float8 as bruto,
             coalesce(round(avg(e.fecha - (o.sent_at at time zone c.timezone)::date)), 0)::int as anticipacion
        from operation_encargos e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
+       left join lateral (select sum(p.amount_cents - p.refunded_cents) as queda from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded')) k on o.cancel_reason = 'no_recogido' -- lo que nadie recogió se cobró: solo vuelve el alcohol
       where o.kind in ('order', 'hold') and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]))).rows[0]!;
   return { encargos: enc, tipos: tipos.rows, antes: antes.rows[0]!, semanas: semanas.rows, pro: pro.rows[0]!, foto: foto.rows[0]!, estados: estados.rows, concil: concil ? concil.rows[0]! : null };
 }
@@ -673,11 +674,12 @@ export async function hogarAuto(s: Alcance, dias: number) {
         where o.kind = 'appointment' and b.category_id in ('NEG-HOGAR', 'NEG-AUTO') and o.scheduled_at > now() - make_interval(days => $2) and o.scheduled_at < now()
           and o.status in ('done', 'confirmed') and ${scope("o.city_id")} group by 1`, [s.cities, dias]),
     dbAnalisis().query<{ con: number; aprobado: number; cobrado: number; extra: number }>(
-      `select count(distinct l.operation_id)::int as con, coalesce(sum(l.line_total_cents) filter (where l.decision = 'ok'), 0)::float8 as aprobado,
-              coalesce(sum(coalesce(l.final_cents, l.line_total_cents)) filter (where l.decision = 'ok'), 0)::float8 as cobrado,
-              count(*) filter (where l.is_extra and l.decision = 'ok')::int as extra
-         from estimate_lines l join operations o on o.id = l.operation_id
-        where o.status = 'done' and o.done_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
+      // 24 dic · Quien aprobó algo que cuesta menos que la visita pagó la visita (lo mínimo): la parte que lo aprobado no cubre cuenta en los dos, con la misma cuenta del cobro (0737).
+      `select count(*)::int as con, coalesce(sum(x.ap + cita_visita_aparte(x.id, false)), 0)::float8 as aprobado, coalesce(sum(x.fin + cita_visita_aparte(x.id, true)), 0)::float8 as cobrado, coalesce(sum(x.extra), 0)::int as extra
+         from (select l.operation_id as id, coalesce(sum(l.line_total_cents) filter (where l.decision = 'ok'), 0) as ap, coalesce(sum(coalesce(l.final_cents, l.line_total_cents)) filter (where l.decision = 'ok'), 0) as fin,
+                      count(*) filter (where l.is_extra and l.decision = 'ok')::int as extra
+                 from estimate_lines l join operations o on o.id = l.operation_id
+                where o.status = 'done' and o.done_at > now() - make_interval(days => $2) and ${scope("o.city_id")} group by 1) x`, [s.cities, dias]),
   ]);
   const V = (r: string) => vis.rows.find((x) => x.rubro === r) ?? { rubro: r, visitas: 0, llegaron: 0, en_franja: 0, no_llego: 0 };
   return { sol: sol.rows[0]!, hogar: V("hogar"), auto: V("auto"), est: est.rows[0]! };
@@ -702,7 +704,7 @@ export type FilaAutoSub = {
 export async function autoPorSub(s: Alcance, dias: number): Promise<{ min: number; filas: FilaAutoSub[] }> {
   const r = await dbAnalisis().query<FilaAutoSub & { n: number }>(
     `with r as (select coalesce(r.subcategory_id, '') as sub, r.mode, (r.mode = 'pq' and r.form ? 'flota') as fl, r.operation_id is not null as con,
-                       case when r.mode = 'em' then extract(epoch from r.accepted_at - r.created_at) / 60
+                       case when r.mode = 'em' then extract(epoch from r.accepted_at - coalesce(r.reopened_at, r.created_at)) / 60
                             else (select extract(epoch from min(t.answered_at) - r.created_at) / 60 from request_targets t where t.request_id = r.id and t.answered_at is not null) end as mr
                   from service_requests r
                  where r.rubro = 'auto' and r.created_at > now() - make_interval(days => $2) and ${scope("r.city_id")}

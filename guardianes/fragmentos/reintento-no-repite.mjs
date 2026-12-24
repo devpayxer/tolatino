@@ -5,7 +5,8 @@ const L = "apps/web/lib/", A = "apps/web/app/", N = `${A}(app)/n/[id]/`;
 const u = (t) => t.replace(/\s+/g, " ");
 // [archivo, textos EN ESTE ORDEN dentro de la función (o del archivo), función o null, mensaje]
 const ORDEN = [
-  [`${L}layaway.ts`, ["if (!cuotaValida(cuota)) return NO_CUOTA;", "for update", "if (s?.seq !== cuota) {", "retenerPedido("], "pagarCuota", "la cuota que se cobra no es la que la pantalla estaba viendo"],
+  [`${L}layaway.ts`, ["export const planTomado = async", "from layaway_plans where operation_id = $1::bigint for update`"], null, "planTomado ya no toma el candado del plan antes de cobrar la cuota"],
+  [`${L}layaway.ts`, ["if (!cuotaValida(cuota)) return NO_CUOTA;", "await planTomado(c, x.op)", "if (s?.seq !== cuota) {", "retenerPedido("], "pagarCuota", "la cuota que se cobra no es la que la pantalla estaba viendo"],
   [`${L}layaway.ts`, ["if (!cuotaValida(cuota)) return NO_CUOTA;", "const antes = await cuotaPagada(c, x.plan, cuota);", "if (s?.seq !== cuota) return NO_CUOTA;"], "pagoEnTienda", "«Pagó en la tienda» anota otra cuota que la que se veía"],
   [`${L}cobros.ts`, ["for update", "if (x.visto) {", "h.hecho !== x.visto.devuelto", "yaDevuelto("], "anotarDevolucionPago", "la devolución no compara lo que veía la pantalla con el cobro bloqueado"],
   [`${L}cobros.ts`, ["...(x.visto && !partes ? { visto: x.visto } : {})"], "devolverOperacion", "la devolución por partes no pasa lo que veía la pantalla"],
@@ -59,7 +60,7 @@ const DEL_SERVIDOR = [
 const HOJAS = [
   [`${A}admin/Transacciones.tsx`, "devolucion_tx", "llave.mandar((clave) => conRedAdm(() => devolverTx("], [`${A}admin/SoporteAdmin.tsx`, "devolucion_caso", "llave.mandar((clave) => conRedAdm(() => sopDevolver("],
   [`${A}admin/Repartidor360.tsx`, "ajuste_rep", "suya.mandar((llave) => conRedAdm(() => repAjuste("], [`${A}admin/Repartidor360.tsx`, "reclamo_rep", "suya.mandar((llave) => conRedAdm(() => repReclamo("],
-  [`${A}admin/Reparto9w.tsx`, "devolucion_tramo", "suya.mandar((llave) => conRedAdm(() => repDevolver("], [`${A}admin/Reparto9w.tsx`, "cancelar_envio", "suya.mandar((llave) => conRedAdm(() => envioCancelar("],
+  [`${A}admin/Reparto9w.tsx`, "devolucion_tramo", "suya.mandar((llave) => conRedAdm(() => repDevolver("], [`${A}admin/DriveAdmin.tsx`, "devolucion_drive", "llave.mandar((clave) => conRedAdm(() => driveDevolver("], [`${A}admin/Reparto9w.tsx`, "cancelar_envio", "suya.mandar((llave) => conRedAdm(() => envioCancelar("],
   [`${A}panel/Pedidos.tsx`, "devolucion_pedido", "dv.k.mandar((k) => conRed(() => pedidoDevolver("], [`${A}panel/Patrocinio.tsx`, "patrocinio", ".mandar((clave) => conRed(() => patComprar("], [`${A}panel/PatrocinioEvento.tsx`, "patrocinio_evento", ".mandar((clave) => conRed(() => pevComprar("],
 ];
 // Lo que todavía hace su propia llave en el teléfono (no cobra ni devuelve). Lista cerrada: solo baja.
@@ -115,7 +116,7 @@ export function reintentoNoRepite({ existsSync, falla, sinComent, codigo }) {
   }
   for (const k of CON_CLAVE) {
     const f = `${L}${k}.ts`, t = lee(f); if (t === null) { falla(G, f, 0, "falta el archivo"); continue; }
-    if (!/pg_advisory_xact_lock\(hashtextextended\('intento:' \|\| \$1::text \|\| ':' \|\| lower\(\$2::text\), 0\)\)`, \[(quien\.)?userId, [af]\.clave\]\);[^;]{0,40}const ya = \(await c\.query/.test(t)) falla(G, f, 0, "mira la clave sin esperar a otro envío con la misma");
+    if (!/pg_advisory_xact_lock\(hashtextextended\('intento:' \|\| \$1::text \|\| ':' \|\| lower\(\$2::text\), 0\)\)`, \[(quien\.)?userId, [af]\.clave\]\);[^;]{0,40}(?:const ya = \(await c\.query|const yaEntro = async \(\) => \(await c\.query[^;]+; let ya = await yaEntro\(\);)/.test(t)) falla(G, f, 0, "mira la clave sin esperar a otro envío con la misma");
   }
   for (const [f, x] of PANTALLAS) { const t = lee(f); if (t === null || !t.includes(x)) falla(G, f, 0, "la pantalla no manda lo que estaba viendo"); }
   const S = `${L}llave-servidor.ts`, s = lee(S) ?? "", pide = (x, msg) => { if (!s.includes(x)) falla(G, S, 0, msg); };

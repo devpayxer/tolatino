@@ -943,7 +943,7 @@ export async function probarAuto(q: { userId: string }, x: { negocio: string; te
   // Antes de mirar lo que se escribió.
   const freno = await frenoMensajes(String(x.negocio));
   if (freno) return { ok: false, msg: TXT_FRENO[freno] };
-  if (!b.pro) return { ok: false, msg: { es: "Las respuestas automáticas de El Compa son de Pro.", en: "El Compa auto-replies are a Pro feature." } };
+  if (!b.pro) return { ok: false, msg: { es: "Las respuestas automáticas de El Compa no están en tu plan.", en: "El Compa auto-replies are not in your plan." } };
   const ciudad = b.ciudad, negocio = String(x.negocio), crisis = esCrisisCompa(crudo);
   const d = await disponible({ uso: "auto_reply", canal: "app", ciudad, negocio });
   if (!crisis && (!d.ok || (await alTope()))) return { ok: false, apagado: true, msg: { es: "El Compa no está contestando ahora. Mientras tanto, tus clientes reciben tu respuesta de siempre.", en: "El Compa is not replying right now. Meanwhile, your clients get your usual reply." } };
@@ -995,7 +995,7 @@ export async function borradorNegocio(q: { userId: string }, x: { negocio: strin
   if (!b || !b.hilo) return { ok: false, msg: { es: "No encontramos esa conversación.", en: "We could not find that conversation." } };
   const freno = await frenoMensajes(negocio, true);
   if (freno) return { ok: false, msg: TXT_FRENO[freno] };
-  if (!b.pro) return { ok: false, msg: { es: "Sugerir respuesta con El Compa es de Pro.", en: "Suggest a reply with El Compa is a Pro feature." } };
+  if (!b.pro) return { ok: false, msg: { es: "Sugerir respuesta con El Compa no está en tu plan.", en: "Suggest a reply with El Compa is not in your plan." } };
   const ciudad = b.ciudad, NO_DISP: Bi = { es: "El Compa no está disponible ahora. Escribe tu respuesta.", en: "El Compa is not available right now. Write your reply." };
   const d = await disponible({ uso: "owner", canal: "app", ciudad, negocio, mensajes: true });
   const M = (await qAcceso<{ sender: string; body: string }>({ negocio },
