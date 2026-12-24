@@ -37,7 +37,7 @@ const casos = [
   ['apps/web/lib/citas-flujo.ts', 'answers_enc = null, ', '', 'se borran con la nota', 'proRespuestas'],
   ['packages/db/mapa-de-datos.json', '"answers_enc": "null", ', '', 'al borrar la cuenta', 'proRespuestas'],
   ['apps/web/lib/admin-tx.ts', 'import "server-only";', 'import "server-only"; // answers_enc', 'no se leen desde aquí', 'proRespuestas'],
-  ['apps/web/app/(app)/n/[id]/Resenas.tsx', '${F.sinGob ? " más la tarifa del gobierno" : ""}', '', 'el aviso y la reseña', 'proRespuestas'],
+  ['apps/web/app/(app)/n/[id]/Resenas.tsx', '${F.sinGob ? " más la tarifa del gobierno" :', '${F.sinGob ? "" :', 'el aviso y la reseña', 'proRespuestas'],
   ['apps/web/lib/total-escrito.ts', '{ total: g.es ?', '{ total: false ?', 'el aviso y la reseña', 'proRespuestas'],
   ['apps/web/lib/resenas.ts', '...gobHecho(gobDe(o.gob ??', '...gobHecho(gobDe(null ??', 'el aviso y la reseña', 'proRespuestas'],
   ['apps/web/lib/pro-camino.ts', 't.como === "aparte" || lleva ? "aparte"', 't.como === "aparte" ? "aparte"', 'sale de gobDe', 'proRespuestas'],
