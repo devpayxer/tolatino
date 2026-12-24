@@ -12,6 +12,8 @@ const casos = [
   [T, 'coalesce(r.pm, m.pm) = $2', 'r.pm = $2', 'queDependeDe no mira mandao_recurrences.pm'],
   [T, 'from subscription_charges k where k.pm = $2', 'from subscription_charges k where false', 'queDependeDe no mira subscription_charges.pm'],
   [T, "m.status = 'active' order by m.id for update`", "m.status = 'active'`", 'en ese orden'],
+  [T, 'if (queda && !T.some((x) => x.pm === queda)) return { ok: false, msg: OTRA_YA_NO };', '', 'en ese orden'],
+  [T, 'await quitarLaTarjeta(uid, de, a);', 'await quitarLaTarjeta(uid, de);', 'la elegida tiene que seguir guardada'],
   [T, 'if (depende.length) return { ok: false', 'if (depende.length > 99) return { ok: false', 'en ese orden'],
   [T, "detach_due_at = case when $2::boolean then now() + interval '2 minutes' end, ", '', 'queda anotada al marcarla'],
   [L + 'barrido.ts', 'barrerDesligues()', 'Promise.resolve()', 'lo retoma el barrido'],
