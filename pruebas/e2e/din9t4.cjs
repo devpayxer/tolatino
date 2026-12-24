@@ -427,7 +427,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     // Los días tarde sin depósito: la devolución anota la intención en su transacción; sin respuesta queda en camino y el barrido la cobra.
     const T = await renta(R, { st: 'out', dep: 0, due: -2 });
     P.para = T.pref; P.plan = ['red-pero-hizo'];
-    const r = await RE.rentaNegocio(R.b, T.num, { que: 'devolvio' }, R.u); await RE.rentaCliente(R.u, T.num, 'tarde_ok');
+    const r = await RE.rentaNegocio(R.b, T.num, { que: 'devolvio' }, R.u); await RE.rentaCliente(R.u, T.num, 'tarde_ok', undefined, undefined, { total: 5000 });
     let x = await rnt(T.rid), I = await intenciones('renta', T.rid);
     ok(r.ok && x.st === 'back' && I.length === 1 && I[0].para === 'tarde' && I[0].st === 'pending' && await pagosDe(T.op) === 0, `devuelta 2 días tarde y aceptada: el cobro de $50 queda en camino (${x.st}, ${I.map((y) => y.st)})`);
     ok(!avisados.some((y) => y[2] === 'renta_devuelta' && y[4]?.ref?.[1] === T.num) && (await RE.rentaVista(R.u, T.num)).lateSt === 'accepted', 'la persona lee que se va a cobrar, no «se cobraron»');
@@ -1499,7 +1499,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       // (3) Los días tarde con el banco que pide autenticar: el aviso con el enlace, una vez; nada «se arregla en el local» mientras espera.
       const T = await renta(S7, { st: 'out', dep: 0, due: -2 });
       P.para = T.pref; P.plan = ['3ds'];
-      const r = await RE.rentaNegocio(S7.b, T.num, { que: 'devolvio' }, S7.u); await RE.rentaCliente(S7.u, T.num, 'tarde_ok');
+      const r = await RE.rentaNegocio(S7.b, T.num, { que: 'devolvio' }, S7.u); await RE.rentaCliente(S7.u, T.num, 'tarde_ok', undefined, undefined, { total: 5000 });
       const pi = P.ult3ds, I = await intDe(T.rid, 'tarde'), V = await verifDe(pi), av = avisosA('renta_verify_tarde', 'u', T.num), x = await rnt(T.rid);
       ok(r.ok && x.st === 'back' && (await RE.rentaVista(S7.u, T.num)).lateSt === 'accepted' && await pagosRenta(T.op) === 0 && I.st === 'pending' && V?.kind === 'renta' && V.st === 'pendiente' && V.horas && V.base === `${I.k}-cobro` && P.veces(pi) === 0,
         'los días tarde: el banco pide autenticar; la renta vuelve, el cobro espera al cliente (su verificación vive horas, no minutos) y nada se suelta');
@@ -1520,7 +1520,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       // (4) Los días tarde que no se confirman: no se cobró nada y se arregla en el local, una vez, y lo saben los dos.
       const T = await renta(S7, { st: 'out', dep: 0, due: -2 });
       P.para = T.pref; P.plan = ['3ds'];
-      await RE.rentaNegocio(S7.b, T.num, { que: 'devolvio' }, S7.u); await RE.rentaCliente(S7.u, T.num, 'tarde_ok');
+      await RE.rentaNegocio(S7.b, T.num, { que: 'devolvio' }, S7.u); await RE.rentaCliente(S7.u, T.num, 'tarde_ok', undefined, undefined, { total: 5000 });
       const pi = P.ult3ds;
       await vence(pi);
       await RE.trasVerificacionRenta(pi); await RE.trasVerificacionRenta(pi);
@@ -1737,7 +1737,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
         const L = await plan(S9); P.para = L.pref; P.plan = ['3ds'];
         await PL.barrerPlanes({ numero: L.num }); pisP.push(P.ult3ds); planes.push(L);
         const T = await renta(S9, { st: 'out', dep: 0, due: -2 }); P.para = T.pref; P.plan = ['3ds'];
-        await RE.rentaNegocio(S9.b, T.num, { que: 'devolvio' }, S9.u); await RE.rentaCliente(S9.u, T.num, 'tarde_ok'); pisT.push(P.ult3ds); rentasT.push(T);
+        await RE.rentaNegocio(S9.b, T.num, { que: 'devolvio' }, S9.u); await RE.rentaCliente(S9.u, T.num, 'tarde_ok', undefined, undefined, { total: 5000 }); pisT.push(P.ult3ds); rentasT.push(T);
       }
       const pis = [...pisP, ...pisT];
       const L0 = await plan(S9); P.para = L0.pref; P.plan = ['red'];
@@ -1992,7 +1992,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       P.para = T.pref; P.plan = ['3ds'];
       const vn = CF.verificacionNueva;
       CF.verificacionNueva = async () => { throw new Error('el proceso se cortó antes del aviso'); };
-      try { await RE.rentaNegocio(S10.b, T.num, { que: 'devolvio' }, S10.u); await RE.rentaCliente(S10.u, T.num, 'tarde_ok'); } catch { /* se cortó */ } finally { CF.verificacionNueva = vn; }
+      try { await RE.rentaNegocio(S10.b, T.num, { que: 'devolvio' }, S10.u); await RE.rentaCliente(S10.u, T.num, 'tarde_ok', undefined, undefined, { total: 5000 }); } catch { /* se cortó */ } finally { CF.verificacionNueva = vn; }
       P.plan = [];
       const pi = P.ult3ds, op = T.op;
       ok((await verif(pi))?.st === 'pendiente' && avisados.filter((a) => a[2] === 'renta_verify_tarde' && a[4]?.ref?.[1] === T.num).length === 0, 'días tarde · se corta antes del aviso: la verificación vive, sin aviso');
@@ -2385,7 +2385,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       // (5) Los días tarde: cortado después del «no» del banco, el barrido aplica «sin cobrar, se arregla en el local», su renglón y el aviso, una vez.
       const T = await renta(S11, { st: 'out', dep: 0, due: -2 });
       P.para = T.pref; P.plan = ['red'];
-      await RE.rentaNegocio(S11.b, T.num, { que: 'devolvio' }, S11.u); await RE.rentaCliente(S11.u, T.num, 'tarde_ok');
+      await RE.rentaNegocio(S11.b, T.num, { que: 'devolvio' }, S11.u); await RE.rentaCliente(S11.u, T.num, 'tarde_ok', undefined, undefined, { total: 5000 });
       const a = await CF.enCamino('renta', T.rid);
       P.plan = ['no'];
       await CF.terminarCobro(a);
@@ -2402,7 +2402,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       // (6) Los días tarde que el cliente no confirmó con su banco: el renglón y los avisos al cliente y al negocio, una vez; dos a la vez, uno.
       const T = await renta(S11, { st: 'out', dep: 0, due: -2 });
       P.para = T.pref; P.plan = ['3ds'];
-      await RE.rentaNegocio(S11.b, T.num, { que: 'devolvio' }, S11.u); await RE.rentaCliente(S11.u, T.num, 'tarde_ok');
+      await RE.rentaNegocio(S11.b, T.num, { que: 'devolvio' }, S11.u); await RE.rentaCliente(S11.u, T.num, 'tarde_ok', undefined, undefined, { total: 5000 });
       P.plan = [];
       const a = await CF.enCamino('renta', T.rid), pi = P.ult3ds;
       await CF.cerrarVerif(pi, false);

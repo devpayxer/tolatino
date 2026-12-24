@@ -17,13 +17,14 @@ const casos = [
   [RE, 'if (!v.vencio && !v.frena) return null;', '', 'pasadas las 24 horas'],
   [RE, '(r.late_asked_at is null or (r.late_reminded_at', '((r.late_reminded_at', 'el silencio no cobra'],
   [RE, "d.status in ('needs_response', 'under_review'))) as frena", "d.status = 'lost')) as frena", 'el silencio no cobra'],
-  [RE, 'v.frena ? "disputed" : "accepted"', '"accepted"', 'el silencio no cobra'],
+  [RE, 'equipo ? "disputed" : "accepted"', '"accepted"', 'el silencio no cobra'],
   [RE, 'if (await esSuPersona(db(), adminId, x.uid)) return no(', 'if (false) return no(', 'nunca su propia renta'],
   [RE, 'const mal = hasta$(m.dif); if (mal) return mal;', '', 'de $0 a lo pedido'],
   [RE, 'if (!(await tomarFotoNueva(c, d.foto, userId))) return "foto";', '', '«Ya la devolví»'],
   [RE, 'if (y.dicho) return "ya";', '', '«Ya la devolví»'],
   // La revisión de S-86: siete roturas que pasaban en verde.
   [RE, 'if (salio === true) await db().query(`update rentals set late_asked_at', 'await db().query(`update rentals set late_asked_at', 'cuando el aviso salió'],
+  [RE, 'hasta: hastaTarde(pedida, null, x.tz)', 'hasta: hastaTarde(Date.now(), null, x.tz)', 'cuando el aviso salió'],
   [RE, 'if (y.st !== "back" || y.lateSt !== "disputed") return YA;', 'if (y.st !== "back") return YA;', 'solo lo que ya le toca'],
   [RE, 'if (y.dmgSt === "asked") return no(', 'if (false) return no(', 'solo lo que ya le toca'],
   [RE, 'if (y.st !== "back" || !(st === "asked" || (st === "disputed" && calla))) return null;', 'if (y.st !== "back") return null;', 'solo lo que espera respuesta'],
@@ -45,6 +46,11 @@ const casos = [
   [RE, 'if (!y.enCamino && addD(y.due, 1) < y.hoy) return "pasada";', '', 'sigue vencida'],
   [RE, 'sinVerificar || desdeBarrido ? [cliente, negocio] : [negocio]', 'sinVerificar ? [cliente, negocio] : [cliente]', 'lo sabe el negocio'],
   [RE, '{ ...hn, unaVez: `renta_sin_cuenta:${rid}` }', 'hn', 'lo sabe el negocio'],
+  // La revisión de la tercera vuelta: el silencio con una revisión sin decidir, el monto visto y el porqué del cobro.
+  [RE, 'const equipo = v.frena || y.revisa;', 'const equipo = v.frena;', 'callar nunca acepta'],
+  [RE, 'if (!v.vale) return { msg: v.msg }; }', '}', 'el monto que la persona vio'],
+  [VE, 'que === "tarde_ok" ? r.lateAsk : undefined', 'undefined', 'el monto que la persona vio'],
+  [RE, 'su banco pide que confirme ${cobro.es} (', 'su banco pide que confirme el cobro de los días tarde (', 'nunca dice «días tarde»'],
 ];
 for (const [f, a, b, dice] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'); total++;

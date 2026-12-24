@@ -241,8 +241,11 @@ const hasta = (dicho: string | null, hoy: string) => (dicho && dicho < hoy ? dic
 /* Tope de lo que se cobra al cerrar: el depósito; sin depósito, lo que costó la renta. Lo que pase no se cobra en la app. */
 const topeDe = (x: { dep: number; rent: number }) => x.dep || x.rent;
 const HORAS_TARDE = 24, HORAS_TARDE_AVISO = 12, HORAS_TARDE_TRAS = 6, HORAS_TARDE_EQUIPO = 72, HORAS_DICHO = 48, HORAS_DICHO_AVISO = 24, HORAS_DANO = 72, HORAS_DANO_AVISO = 48;
+/* Qué pasa si la persona no contesta la cuenta: queda aceptada; pero si se revisaba si volvió, la decide el equipo. */
+const siCalla = (revisa: boolean): Bi => (revisa ? { es: "lo decide To'Latino y mientras tanto no se cobra nada", en: "To'Latino decides and nothing is charged meanwhile" } : { es: "queda aceptada y se cobra", en: "it counts as accepted and is charged" });
 /* Por qué se cobra al cerrar: los días tarde o, si el equipo la cerró sin que volviera, que no volvió. */
-const porQue = (perdida: boolean): Bi => (perdida ? { es: "porque no volvió", en: "because it did not come back" } : { es: "por los días tarde", en: "for the late days" });
+const porQue = (perdida: boolean): Bi & { que: Bi; cobro: Bi; sin: Bi } => (perdida ? { es: "porque no volvió", en: "because it did not come back", que: { es: "No volvió", en: "Did not come back" }, cobro: { es: "el cobro de la renta que no volvió", en: "the charge for the rental that did not come back" }, sin: { es: "Sin cobrar lo de la renta que no volvió", en: "Rental that did not come back, not charged" } }
+  : { es: "por los días tarde", en: "for the late days", que: { es: "Días tarde", en: "Late days" }, cobro: { es: "el cobro de los días tarde", en: "the late-days charge" }, sin: { es: "Días tarde sin cobrar", en: "Late days not charged" } });
 const nDias = (n: number): Bi => ({ es: `${n} ${n === 1 ? "día" : "días"}`, en: `${n} ${n === 1 ? "day" : "days"}` });
 
 /* S-86 · Hasta cuándo se puede contestar la cuenta de los días tarde: 24 horas desde que salió y, además, 6 desde su recordatorio, que sale a las 12 horas y nunca en las horas de silencio
@@ -625,7 +628,7 @@ const verifCobro = async (idem: string): Promise<VerifC | null> => (await import
 type CobroBanco = import("./cobro-fuera").CobroBanco;
 const QUE_COBRO: Record<"renta" | "dia" | "tarde", (n: string) => Bi> = {
   renta: (n) => ({ es: `Cobro de la renta ${n}`, en: `Rent charge of rental ${n}` }), dia: (n) => ({ es: `Cobro del día de más de la renta ${n}`, en: `Extra day charge of rental ${n}` }),
-  tarde: (n) => ({ es: `Cobro de los días tarde de la renta ${n}`, en: `Late days charge of rental ${n}` }),
+  tarde: (n) => ({ es: `Cobro al cerrar la renta ${n}`, en: `Closing charge of rental ${n}` }),
 };
 /* 29 nov (LAUNCH 9q, revisión de 0243 (1)) · Los días tarde (quien paga no está; su verificación vive horas) se miran en Stripe una vez cada MIRAR_BANCO_MIN
    mientras esperan (espaciar); la renta al recogerla y «un día más» (minutos, con quien paga delante), en cada vuelta, como siempre. */
@@ -893,11 +896,11 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
   }
 
   // Los días tarde (sin depósito): la renta ya volvió; el cierre anota lo cobrado.
-  const por = porQue(x.perdida);
+  const por = porQue(x.perdida), TARDE_SIN_VERIFICAR = tardeSinVerificar(x.perdida);
   const cierreT = async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
     await pagoRenta(c, a, h.pi, h.marca, h.l4);
     await c.query(`update rentals set late_cents = $2, late_status = case when late_status is null then null else 'charged' end, updated_at = now() where id = $1::bigint`, [x.rid, a.monto]);
-    await ev(c, x.op, "payment_captured", "system", null, { es: `Días tarde: ${money(a.monto)}`, en: `Late days: ${money(a.monto)}` });
+    await ev(c, x.op, "payment_captured", "system", null, { es: `${por.que.es}: ${money(a.monto)}`, en: `${por.que.en}: ${money(a.monto)}` });
   };
   // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · Los días tarde se cobran sin el cliente delante (el negocio tocó «La devolvió»): si
   // el banco pide autenticar, la verificación queda a su nombre (VERIFICAR_FUERA_MIN: horas, se le manda el aviso) y le llega renta_verify_tarde con el
@@ -917,7 +920,7 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
     const h = await CF.cerrarConfirmado(a, q, cierreT);
     if (h.ok && !h.ya) {
       await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Confirmaste el cobro con tu banco: se cobraron ${money(a.monto)} ${por.es}.`, en: `You confirmed the charge with your bank: ${money(a.monto)} was charged ${por.en}.` } }, hrefC);
-      await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `confirmó con su banco el cobro de los días tarde · se cobraron ${money(a.monto)}`, en: `confirmed the late-days charge with their bank · ${money(a.monto)} was charged` }, articulo: x.n }, hrefN);
+      await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `confirmó con su banco ${por.cobro.es} · se cobraron ${money(a.monto)}`, en: `confirmed ${por.cobro.en} with their bank · ${money(a.monto)} was charged` }, articulo: x.n }, hrefN);
     }
     return { ok: true };
   }
@@ -954,15 +957,15 @@ function esperaDia(a: Intencion, v: { pi: string; vence: string }, secreto: stri
    (unaVez): si el proceso se corta en medio, el barrido de los cobros lo ve sin evento y los vuelve a pedir en la siguiente vuelta, y la llave no deja salir
    dos veces el que ya salió. */
 async function esperaTarde(x: Fila, a: Intencion, v: { pi: string; vence: string }, desdeBarrido: Origen): Promise<Res> {
-  const CF = await import("./cobro-fuera");
-  await CF.verificacionNueva(x.op, v.pi, { es: `El banco pidió que el cliente confirme el cobro de los días tarde (${money(a.monto)}): se le mandó el aviso con el enlace`, en: `The bank asked the customer to confirm the late-days charge (${money(a.monto)}): the notice with the link was sent` }, async () => {
+  const CF = await import("./cobro-fuera"), { cobro } = porQue(x.perdida);
+  await CF.verificacionNueva(x.op, v.pi, { es: `El banco pidió que el cliente confirme ${cobro.es} (${money(a.monto)}): se le mandó el aviso con el enlace`, en: `The bank asked the customer to confirm ${cobro.en} (${money(a.monto)}): the notice with the link was sent` }, async () => {
     const av = await import("./avisos");
     const cl = await av.avisar(x.uid, "renta_verify_tarde", { articulo: x.n, negocio: x.bname, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`, ref: ["renta", x.numero], unaVez: `renta_verify_tarde:${v.pi}` });
-    const ng = desdeBarrido ? await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `su banco pide que confirme el cobro de los días tarde (${money(a.monto)}) · le mandamos el aviso con el enlace`, en: `their bank asks them to confirm the late-days charge (${money(a.monto)}) · we sent them the notice with the link` }, articulo: x.n }, { ...hrefNeg(x), unaVez: `renta_verify_tarde_neg:${v.pi}` }) : true;
+    const ng = desdeBarrido ? await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `su banco pide que confirme ${cobro.es} (${money(a.monto)}) · le mandamos el aviso con el enlace`, en: `their bank asks them to confirm ${cobro.en} (${money(a.monto)}) · we sent them the notice with the link` }, articulo: x.n }, { ...hrefNeg(x), unaVez: `renta_verify_tarde_neg:${v.pi}` }) : true;
     return cl === false || ng === false ? false : true;
   });
-  return { ...no(`El banco de ${x.cliente ?? "Cliente"} pide que confirme el cobro de los días tarde (${money(a.monto)}). Le mandamos el aviso con el enlace: si lo confirma, queda cobrado; si no, se arregla en el local.`,
-    `${x.cliente ?? "Customer"}'s bank asks them to confirm the late-days charge (${money(a.monto)}). We sent them the notice with the link: if they confirm, it is charged; otherwise it is settled in person.`), banco: true };
+  return { ...no(`El banco de ${x.cliente ?? "Cliente"} pide que confirme ${cobro.es} (${money(a.monto)}). Le mandamos el aviso con el enlace: si lo confirma, queda cobrado; si no, se arregla en el local.`,
+    `${x.cliente ?? "Customer"}'s bank asks them to confirm ${cobro.en} (${money(a.monto)}). We sent them the notice with the link: if they confirm, it is charged; otherwise it is settled in person.`), banco: true };
 }
 /* 29 nov (LAUNCH 9q) · El cliente no confirmó con su banco el cobro de los días tarde (rechazada o vencida, con su intento ya cancelado en Stripe): no se
    cobró nada y se arregla en el local, con su renglón en la línea de tiempo; el cliente y el negocio lo saben (nadie estaba mirando).
@@ -976,7 +979,7 @@ async function esperaTarde(x: Fila, a: Intencion, v: { pi: string; vence: string
    29 nov (revisión de Fable de 7e9b28f, 0251) · Los avisos salen DESPUÉS de la transacción que lo decide: quedan anotados en ella (cobro-fuera ›
    aplicarFallo, 'applied', cada uno con la llave de la intención) y los manda avisarFallo; si el proceso se corta entre confirmar y avisar, barrerCobrosFuera.
    Antes salían primero, con lo leído sin candado. Guardián falloUnaVez; al revés alrevesFalloUnaVez; din9t4 (11). */
-const TARDE_SIN_VERIFICAR: Bi = { es: "Tu banco no confirmó el cobro de los días tarde: no se cobró nada y se arregla en el local.", en: "Your bank did not confirm the late-days charge: nothing was charged and it is settled in person." };
+const tardeSinVerificar = (perdida: boolean): Bi => { const { cobro } = porQue(perdida); return { es: `Tu banco no confirmó ${cobro.es}: no se cobró nada y se arregla en el local.`, en: `Your bank did not confirm ${cobro.en}: nothing was charged and it is settled in person.` }; };
 export async function falloRenta(id: string, desdeBarrido: Origen = false): Promise<void> {
   const CF = await import("./cobro-fuera");
   const a = await CF.intencion(id);
@@ -994,14 +997,15 @@ export async function falloRenta(id: string, desdeBarrido: Origen = false): Prom
     }
     // Los días tarde: si ya hubo otro cobro de ellos después (otra intención), ese manda: nada que aplicar.
     if ((await c.query(`select 1 from offsession_charges where kind = 'renta' and ref_id = $1 and purpose = $2 and id > $3::bigint`, [a.ref, a.para, id])).rowCount) { await CF.cerrarFallo(c, id, false); return; }
+    const por = porQue(x.perdida);
     await c.query(`update rentals set late_cents = 0, late_status = case when late_status is null then null else 'failed' end, updated_at = now() where id = $1::bigint`, [x.rid]);
-    await ev(c, x.op, "payment_failed", "system", null, sinVerificar ? { es: `Días tarde sin cobrar (${money(a.monto)}): el cliente no confirmó el cobro con su banco; se arregla en el local`, en: `Late days not charged (${money(a.monto)}): the customer did not confirm the charge with their bank; settled in person` }
-      : { es: `Días tarde sin cobrar (${money(a.monto)}): se arregla en el local`, en: `Late days not charged (${money(a.monto)}): settled in person` });
-    const por = porQue(x.perdida), llave = `renta_tarde_fallo:${id}`, hrefC = `/renta/${x.numero}`, hn = hrefNeg(x), ref: [string, string] = ["renta", x.numero];
+    await ev(c, x.op, "payment_failed", "system", null, sinVerificar ? { es: `${por.sin.es} (${money(a.monto)}): el cliente no confirmó el cobro con su banco; se arregla en el local`, en: `${por.sin.en} (${money(a.monto)}): the customer did not confirm the charge with their bank; settled in person` }
+      : { es: `${por.sin.es} (${money(a.monto)}): se arregla en el local`, en: `${por.sin.en} (${money(a.monto)}): settled in person` });
+    const llave = `renta_tarde_fallo:${id}`, hrefC = `/renta/${x.numero}`, hn = hrefNeg(x), ref: [string, string] = ["renta", x.numero];
     const cliente: import("./cobro-fuera").AvisoDebido = sinVerificar
       ? { a: "u", quien: x.uid, tpl: "renta_devuelta", v: { articulo: x.n, que: { es: `Tu banco no confirmó el cobro de ${money(a.monto)} ${por.es}: no se cobró nada y se arregla en el local.`, en: `Your bank did not confirm the ${money(a.monto)} charge ${por.en}: nothing was charged and it is settled in person.` } }, href: hrefC, ref, unaVez: llave }
       : { a: "u", quien: x.uid, tpl: "renta_devuelta", v: { articulo: x.n, que: { es: `No se pudo cobrar ${money(a.monto)} ${por.es}: se arregla en el local.`, en: `${money(a.monto)} could not be charged ${por.en}: it is settled in person.` } }, href: hrefC, ref, unaVez: llave };
-    const negocio: import("./cobro-fuera").AvisoDebido = { a: "b", quien: x.biz, tpl: "biz_renta", v: { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: sinVerificar ? { es: `no confirmó con su banco el cobro de los días tarde (${money(a.monto)}) · no se cobró nada: se arregla en el local`, en: `did not confirm the late-days charge (${money(a.monto)}) with their bank · nothing was charged: settle it in person` }
+    const negocio: import("./cobro-fuera").AvisoDebido = { a: "b", quien: x.biz, tpl: "biz_renta", v: { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: sinVerificar ? { es: `no confirmó con su banco ${por.cobro.es} (${money(a.monto)}) · no se cobró nada: se arregla en el local`, en: `did not confirm ${por.cobro.en} (${money(a.monto)}) with their bank · nothing was charged: settle it in person` }
         : { es: `su tarjeta no dejó cobrar ${money(a.monto)} ${por.es} · no se cobró nada: se arregla en el local`, en: `their card did not allow charging ${money(a.monto)} ${por.en} · nothing was charged: settle it in person` }, articulo: x.n }, href: hn.href, ref: hn.ref, unaVez: llave };
     await CF.aplicarFallo(c, id, sinVerificar || desdeBarrido ? [cliente, negocio] : [negocio]); // S-86 · el negocio lo sabe siempre: marcar «La devolvió» ya no cobra, nadie lo leyó en su pantalla
   });
@@ -1055,7 +1059,7 @@ async function fijarCierre(rid: string): Promise<Cierre | null> {
     if (y.lateSt == null && !r.dif) { await fijar(0, r.tarde); return null; }
     if (!destino) {
       await c.query(`update rentals set settle_cents = 0, late_status = 'failed', late_asked_cents = greatest(late_asked_cents, $2), late_cents = 0, updated_at = now() where id = $1::bigint`, [rid, tarde]);
-      await ev(c, x.op, "payment_failed", "system", null, { es: `Días tarde sin cobrar (${money(tarde)}): se arregla en el local`, en: `Late days not charged (${money(tarde)}): settled in person` });
+      await ev(c, x.op, "payment_failed", "system", null, { es: `${porQue(r.perdida).sin.es} (${money(tarde)}): se arregla en el local`, en: `${porQue(r.perdida).sin.en} (${money(tarde)}): settled in person` });
       return { ...base, tarde, que: { e: "sin_cuenta" } };
     }
     await fijar(tarde, tarde);
@@ -1153,7 +1157,7 @@ async function estadoDelPago(op: string): Promise<void> {
 export type QueCliente = "cancelar" | "dia" | "tarjeta" | "dano_ok" | "dano_no" | "tarde_ok" | "tarde_no" | "adelanto_si" | "adelanto_no";
 /* 9t8 · clave: la del toque («Un día más»): la pantalla la crea una vez por intento y la cambia solo cuando el servidor contestó. El mismo toque repetido (la red
    se cortó con el día ya cobrado) devuelve lo que ya pasó con ESA clave y nunca es otro día; otro toque (otra clave) sí es otro día. */
-export async function rentaCliente(userId: string, numero: string, que: QueCliente, pm?: string, clave?: string): Promise<Res> {
+export async function rentaCliente(userId: string, numero: string, que: QueCliente, pm?: string, clave?: string, visto?: unknown): Promise<Res> {
   if (!NUM.test(String(numero))) return no("Esa renta no existe.", "That rental does not exist.");
   const x = (await db().query<Fila>(`${SEL} where o.number = $1 and r.user_id = $2`, [numero, userId])).rows[0];
   if (!x) return no("Esa renta no existe.", "That rental does not exist.");
@@ -1212,7 +1216,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     return { ok: true };
   }
   if (que === "tarde_ok" || que === "tarde_no" || que === "dano_ok" || que === "dano_no") {
-    const r = await contestar(x, que, userId, href);
+    const r = await contestar(x, que, userId, href, visto);
     if (r.ok) await liquidarDeposito(x.rid); // solo cobra o suelta si ya no queda nada abierto (fijarCierre)
     return r;
   }
@@ -1313,13 +1317,15 @@ export async function rentaVolvi(userId: string, numero: string, d: { foto: stri
 }
 /* La cuenta de los días tarde y el daño: «Está bien» o «No estoy de acuerdo». Con la renta tomada: el vencimiento, el equipo y otro toque toman la misma fila. Lo que pasó al equipo porque
    no contestó todavía se puede contestar mientras el equipo no decida; quien ya dijo que no, espera la decisión. */
-async function contestar(x: Fila, que: "tarde_ok" | "tarde_no" | "dano_ok" | "dano_no", userId: string, href: { href: string; ref: [string, string] }): Promise<Res> {
+async function contestar(x: Fila, que: "tarde_ok" | "tarde_no" | "dano_ok" | "dano_no", userId: string, href: { href: string; ref: [string, string] }, visto?: unknown): Promise<Res> {
   const si = que === "tarde_ok" || que === "dano_ok", dano = que === "dano_ok" || que === "dano_no";
-  const r = await tx(async (c): Promise<number | null> => {
+  const r = await tx(async (c): Promise<number | null | { msg: Bi }> => {
     if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });
     const y = await tomarRenta(c, x), st = dano ? y.dmgSt : y.lateSt, calla = dano ? y.dmgCalla : y.lateCalla;
     if (y.st !== "back" || !(st === "asked" || (st === "disputed" && calla))) return null;
     const monto = (await c.query<{ n: number }>(`select ${dano ? "damage_cents" : "late_asked_cents"} as n from rentals where id = $1::bigint`, [x.rid])).rows[0]!.n;
+    // La cuenta de los días tarde se acepta con el monto que la pantalla enseñó (S-48): sin él, o si es otro mayor, no se acepta nada.
+    if (que === "tarde_ok") { const v = montoVisto(visto, { total: monto }, { total: { es: "la cuenta de los días tarde es de", en: "the late-days bill is" } }); if (!v.vale) return { msg: v.msg }; }
     if (dano) await c.query(`update rentals set damage_status = $2, damage_timeout_at = null, damage_decided_cents = case when $2 = 'accepted' then damage_cents else null end, updated_at = now() where id = $1::bigint`, [x.rid, si ? "accepted" : "disputed"]);
     else await c.query(`update rentals set late_status = $2, late_answer_by = 'user', late_cents = case when $2 = 'accepted' then late_asked_cents else 0 end, updated_at = now() where id = $1::bigint`, [x.rid, si ? "accepted" : "disputed"]);
     await caso(c, x.rid);
@@ -1329,16 +1335,19 @@ async function contestar(x: Fila, que: "tarde_ok" | "tarde_no" | "dano_ok" | "da
     return monto;
   });
   if (r == null) return no("Eso ya se decidió.", "That was already decided.");
+  if (typeof r !== "number") return { ok: false, msg: r.msg };
   const de: Bi = dano ? { es: "el daño", en: "the damage" } : { es: "los días tarde", en: "the late days" };
   await (await import("./avisos")).avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: si ? { es: `aceptó ${de.es} (${money(r)})`, en: `accepted ${de.en} (${money(r)})` } : { es: `no está de acuerdo con ${de.es} · lo revisa To'Latino`, en: `disagrees with ${de.en} · To'Latino is reviewing it` }, articulo: x.n }, href);
   return { ok: true };
 }
-/* El aviso con la cuenta de los días tarde. Las 24 horas empiezan cuando SALIÓ (quedó en su campana), no antes; si no quedó, el barrido lo repite. */
+/* El aviso con la cuenta de los días tarde. Las 24 horas empiezan cuando SALIÓ (quedó en su campana), no antes; si no quedó, el barrido lo repite.
+   Lo que se guarda es el instante con el que el aviso dijo la hora: guardado después, la pantalla podía decir un minuto más que el aviso. */
 async function pedirTarde(rid: string): Promise<void> {
   const x = (await db().query<Fila>(`${SEL} where r.id = $1::bigint and r.status = 'back' and r.late_status = 'asked' and r.late_asked_at is null`, [rid])).rows[0];
   if (!x) return;
-  const salio = await (await import("./avisos")).avisar(x.uid, "renta_tarde_pide", { articulo: x.n, negocio: x.bname, monto: money(x.lateAsk), dias: nDias(x.lateD), hasta: hastaTarde(Date.now(), null, x.tz) }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero], unaVez: `renta_tarde_pide:${rid}` });
-  if (salio === true) await db().query(`update rentals set late_asked_at = now(), updated_at = now() where id = $1::bigint and late_status = 'asked' and late_asked_at is null`, [rid]);
+  const pedida = new Date();
+  const salio = await (await import("./avisos")).avisar(x.uid, "renta_tarde_pide", { articulo: x.n, negocio: x.bname, monto: money(x.lateAsk), dias: nDias(x.lateD), hasta: hastaTarde(pedida, null, x.tz), calla: siCalla(x.revisa) }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero], unaVez: `renta_tarde_pide:${rid}` });
+  if (salio === true) await db().query(`update rentals set late_asked_at = $2::timestamptz, updated_at = now() where id = $1::bigint and late_status = 'asked' and late_asked_at is null`, [rid, pedida]);
 }
 
 /* Lo que se le debe al negocio al recibirla, con la renta tomada: tarde, hasta el MENOR de los dos días (el que dijo el cliente y el que dice el negocio); la diferencia, si el del negocio es
@@ -1813,11 +1822,13 @@ export async function barrerRentas(f: { negocio?: string; userId?: string; numer
             or exists (select 1 from disputes d join payments p on p.id = d.payment_id where p.operation_id = r.operation_id and d.status in ('needs_response', 'under_review'))) as frena
           from rentals r join users u on u.id = r.user_id where r.id = $1::bigint`, [x.rid, HORAS_TARDE, HORAS_TARDE_TRAS, HORAS_TARDE_EQUIPO])).rows[0]!;
       if (!v.vencio && !v.frena) return null;
-      await c.query(`update rentals set late_status = $2, late_cents = case when $2 = 'accepted' then late_asked_cents else 0 end, late_answer_by = 'silence', updated_at = now() where id = $1::bigint`, [x.rid, v.frena ? "disputed" : "accepted"]);
+      // Y si se revisaba si volvió (el negocio lo negó, o calló 48 h) y el equipo no llegó a decidir: el silencio nunca acepta. Solo el «Está bien» de la persona, o el equipo.
+      const equipo = v.frena || y.revisa;
+      await c.query(`update rentals set late_status = $2, late_cents = case when $2 = 'accepted' then late_asked_cents else 0 end, late_answer_by = 'silence', updated_at = now() where id = $1::bigint`, [x.rid, equipo ? "disputed" : "accepted"]);
       await caso(c, x.rid);
-      await ev(c, x.op, v.frena ? "late_review" : "late_accepted", "system", null, v.frena ? { es: "Sin respuesta a la cuenta de los días tarde: no se cobra en silencio, lo revisa To'Latino", en: "No answer to the late-days bill: nothing is charged in silence, To'Latino is reviewing it" }
+      await ev(c, x.op, equipo ? "late_review" : "late_accepted", "system", null, equipo ? { es: "Sin respuesta a la cuenta de los días tarde: no se cobra en silencio, lo revisa To'Latino", en: "No answer to the late-days bill: nothing is charged in silence, To'Latino is reviewing it" }
         : { es: `Pasó el plazo sin respuesta: la cuenta de los días tarde (${money(x.lateAsk)}) queda aceptada`, en: `The deadline passed without an answer: the late-days bill (${money(x.lateAsk)}) counts as accepted` });
-      return v.frena ? "equipo" : "cobra";
+      return equipo ? "equipo" : "cobra";
     });
     if (r === "equipo") {
       await av.avisar(x.uid, "renta_revisa", { articulo: x.n, que: { es: `La cuenta de los días tarde (${money(x.lateAsk)}) la revisa To'Latino. No se cobra nada mientras tanto.`, en: `To'Latino is reviewing the late-days bill (${money(x.lateAsk)}). Nothing is charged meanwhile.` } }, hc(x));
@@ -1825,8 +1836,8 @@ export async function barrerRentas(f: { negocio?: string; userId?: string; numer
     }
   });
   await B.cada(await lee(`r.status = 'back' and r.late_status = 'asked' and r.late_asked_at < now() - interval '${HORAS_TARDE_AVISO} hours' and r.late_reminded_at is null and not (${SILENCIO("ci.timezone")})`), (x) => x.numero, async (x) => {
-    const hasta = hastaTarde(x.lateAt!, null, x.tz);
-    const salio = await av.avisar(x.uid, "renta_recuerda", { articulo: x.n, que: { es: `${x.bname} pide ${money(x.lateAsk)} por los días tarde. Contesta hasta ${hasta.es}; si no, la cuenta queda aceptada y se cobra.`, en: `${x.bname} asks for ${money(x.lateAsk)} for the late days. Answer until ${hasta.en}; otherwise the bill counts as accepted and is charged.` } }, { ...hc(x), unaVez: `renta_recuerda_tarde:${x.rid}` });
+    const hasta = hastaTarde(x.lateAt!, null, x.tz), calla = siCalla(x.revisa);
+    const salio = await av.avisar(x.uid, "renta_recuerda", { articulo: x.n, que: { es: `${x.bname} pide ${money(x.lateAsk)} por los días tarde. Contesta hasta ${hasta.es}; si no, ${calla.es}.`, en: `${x.bname} asks for ${money(x.lateAsk)} for the late days. Answer until ${hasta.en}; otherwise ${calla.en}.` } }, { ...hc(x), unaVez: `renta_recuerda_tarde:${x.rid}` });
     if (salio === true) await db().query(`update rentals set late_reminded_at = now() where id = $1::bigint and late_status = 'asked' and late_reminded_at is null`, [x.rid]);
   });
   // 3c. El daño: un recordatorio a las 48 h; a las 72 sin respuesta lo decide To'Latino (y el cliente todavía puede contestar mientras no decida).
