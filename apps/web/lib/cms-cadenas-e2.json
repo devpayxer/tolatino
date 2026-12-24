@@ -20840,7 +20840,7 @@
   {"id":"NEG-PANEL-RESERVAS.e2-68ebc9a6521a","es":"ESPERA RESPUESTA","en":"AWAITING REPLY","max_len":40,"locked":false,"n":1,"donde":["app/panel/Reservas.tsx"]},
   {"id":"NEG-PANEL-RESERVAS.e2-6b0e5749eabf","es":"Celebración","en":"Celebration","max_len":40,"locked":false,"n":4,"donde":["app/(app)/n/[id]/noche/Reservar.tsx","app/(app)/noche/[num]/NocheEstado.tsx","app/panel/NocheReservas.tsx","app/panel/Reservas.tsx"]},
   {"id":"NEG-PANEL-RESERVAS.e2-6cb864155d5b","es":"Alergias","en":"Allergies","max_len":40,"locked":false,"n":1,"donde":["app/panel/Reservas.tsx"]},
-  {"id":"NEG-PANEL-RESERVAS.e2-6e5098e96436","es":"SOLICITUD","en":"REQUEST","max_len":40,"locked":false,"n":4,"donde":["app/admin/Colas.tsx","app/admin/IntegracionesWallet.tsx","app/panel/Reservas.tsx"]},
+  {"id":"NEG-PANEL-RESERVAS.e2-6e5098e96436","es":"SOLICITUD","en":"REQUEST","max_len":40,"locked":false,"n":5,"donde":["app/admin/Colas.tsx","app/admin/IntegracionesWallet.tsx","app/panel/Cierre.tsx","app/panel/Reservas.tsx"]},
   {"id":"NEG-PANEL-RESERVAS.e2-70e2ddd906f8","es":"Cuando alguien reserve una mesa desde tu página, aparece aquí.","en":"When someone books a table from your page, it shows up here.","max_len":100,"locked":false,"n":1,"donde":["app/panel/Reservas.tsx"]},
   {"id":"NEG-PANEL-RESERVAS.e2-715756d88793","es":"Abrir ficha","en":"Open details","max_len":40,"locked":false,"n":1,"donde":["app/panel/Reservas.tsx"]},
   {"id":"NEG-PANEL-RESERVAS.e2-722426bee33a","es":"Sin mesas: no sale para reservar. Agrégalas.","en":"No tables: not offered. Add some.","max_len":70,"locked":false,"n":1,"donde":["app/panel/Reservas.tsx"]},

@@ -34,7 +34,7 @@ const ESCRITORIO = { width: 1440, height: 900 };
     const marcar = async (ymd, T) => {
       await ir(`/panel/${n.id}/pagina/hor`);
       await boton(T('Agregar vacaciones o un día', 'Add a vacation or a day')).click();
-      await p.locator('input[placeholder="2026-12-24"]').fill(ymd);
+      await p.getByRole('textbox', { name: T(/^DESDE/, /^FROM/) }).fill(ymd);
       await boton(T('Guardar el día', 'Save the day')).click();
       await hay(T('Nada se cancela solo.', 'Nothing is cancelled on its own.'), 'sale la hoja antes de guardar');
     };

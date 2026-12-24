@@ -40,7 +40,7 @@ const DET = { cita: "cita", mesa: "rsv", visita: "vis" } as const;
 function filaDe(c: Ctx, x: FueraVista): Fila {
   const { E2, es } = c, l = es ? "es" : "en";
   const que = x.motor === "mesa" ? E2(`mesa para ${x.personas ?? 1}`, `table for ${x.personas ?? 1}`) : x.que ? x.que[l] : x.motor === "visita" ? E2("visita", "visit") : E2("cita", "booking");
-  return { key: x.clave, t: `${x.dia[l]} · ${x.hora}`, s: [x.quien, que, x.dep > 0 ? `${E2("depósito", "deposit")} ${usd(x.dep)}` : ""].filter(Boolean).join(" · "), chev: false, tag: x.espera ? E2("ESPERANDO RESPUESTA", "WAITING FOR REPLY") : null, tone: "neutral" };
+  return { key: x.clave, t: `${x.dia[l]} · ${x.hora}`, s: [x.quien, que, x.dep > 0 ? `${E2("depósito", "deposit")} ${usd(x.dep)}` : ""].filter(Boolean).join(" · "), chev: false, tag: x.espera ? E2("ESPERANDO RESPUESTA", "WAITING FOR REPLY") : x.st !== "ok" ? E2("SOLICITUD", "REQUEST") : null, tone: "neutral" };
 }
 
 function Hoja({ c, titulo, onCerrar, children }: { c: Ctx; titulo: string; onCerrar: () => void; children: ReactNode }) {
