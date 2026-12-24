@@ -8781,6 +8781,11 @@ const guardianes = {
         if (ok) break;
       }
       if (!ok) falla(G, B, 0, `«${k}» promete borrar o vaciar, pero ninguna función que el barrido central corre la lee`);
+      // Con que UNA la lea no basta si otra del mismo plazo dejó de correr: toda función de lib/ que borra o vacía con la clave tiene que correrla el barrido.
+      for (const x of libs) for (const f of funciones(sinComent(x))) {
+        if (!new RegExp(`["'\`]${k}["'\`]`).test(f.b) || !/\bdelete from\b|\bset [a-z_]+ = null\b/.test(f.b)) continue;
+        if (!corre(x, sinComent(x), (b) => b === f.b)) falla(G, B, 0, `«${k}» promete borrar o vaciar, pero ninguna función que el barrido central corre la lee desde ${f.n} (${x}), que borra con ese plazo`);
+      }
     }
   },
 
@@ -35896,8 +35901,9 @@ const guardianes = {
     if (!def) return falla(G, MIG, 0, "falta evt_noche_de(fin, zona): la noche de un instante en la zona de la ciudad (0396)");
     if (!/create or replace function evt_noche_de\(fin timestamptz, tz text\) returns date language sql immutable as \$\$\s*select \(\(fin at time zone tz\) - interval '6 hours'\)::date\s*\$\$/.test(sinC(def)))
       falla(G, join(MIG, def), 0, "evt_noche_de no corta a las 6 a. m. en la zona de la ciudad ((fin at time zone tz) - interval '6 hours')::date");
-    const ult = ms.filter((f) => /new\.pay_on := evt_pago_dia\(/.test(sinC(f))).at(-1);
-    if (ult) {
+    // Desde que existe evt_noche_de, TODA migración que toca la línea de pay_on (no solo la última: otra posterior puede redefinir la función entera).
+    const desde = ms.find((f) => /create or replace function evt_noche_de\(/.test(sinC(f)));
+    for (const ult of ms.filter((f) => f >= desde && /new\.pay_on := evt_pago_dia\(/.test(sinC(f)))) {
       const t = sinC(ult);
       // La última que toca la línea de pay_on deja la de la noche (0396 la reemplaza y comprueba que quedó; una posterior la escribe directo).
       if (!/new\.pay_on := evt_pago_dia\(evt_noche_de\(d\.ends_at, tz\)\);/.test(t)) falla(G, join(MIG, ult), 0, "event_settlements_antes pone pay_on sin evt_noche_de: una fecha que termina de madrugada se paga una semana tarde");

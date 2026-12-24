@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs --alreves (no se edita a mano). Duraciones del carril «al revés» (s): pruebas/correr.mjs --grupo alreves --parte i/n reparte por tiempo con ellas; guardián dirigidaEnPartes.",
- "fuente": "24 dic: las 16 nuevas del paquete 5 y 38 del 5b, medidas en la máquina de integración, dos a la vez (de las del 5b, 15 terminaron en rojo en esa medida por un estado provisional del árbol; su tiempo es el de la corrida completa)",
+ "fuente": "24 dic, corrida local",
  "seg": {
   "alreves19caben": 2,
   "alreves5a": 7,
@@ -385,6 +385,7 @@
   "alrevesPurgaJson": 5,
   "alrevesPurgaPadre": 10,
   "alrevesReactHidrata": 6,
+  "alrevesRedefineServida": 15,
   "alrevesRefrescoConGuarda": 6,
   "alrevesRefsAjenas": 11,
   "alrevesRenglon": 2,

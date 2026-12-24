@@ -34,7 +34,7 @@ async function crearTaller(br, { nombre, subs, op = 'local', ciudad = 'rdg', h24
   const ctx = await br.newContext(TEL); await medios(ctx); const p = await ctx.newPage(); p.setDefaultNavigationTimeout(240000);
   await entrar(p, tel);
   const foto = sql(`insert into media (owner_kind, owner_id, url, uploaded_by, status) values ('user', '${uid}', '/auto-fam-' || gen_random_uuid() || '.jpg', '${uid}', 'visible') returning id`).split('\n')[0];
-  const d = { v: 2, last: 'H1', reach: 6, started: true, t0: Date.now() - 180000, name: nombre, cat: 'NEG-AUTO', subs, own: {}, sel: {}, cust: [], via: 'list', op,
+  const d = { v: 2, last: 'H1', reach: 6, started: true, t0: Date.now() - 180000, name: nombre, cat: 'NEG-AUTO', subs, own: { work: { local: 'taller', casa: 'casa', ambos: 'ambos', rento: 'rento' }[op], ...(op === 'local' || op === 'ambos' ? { bays: 2 } : {}) }, sel: {}, cust: [], via: 'list', op,
     addr: '412 N Wyoming St', ref: '', zone: 15, join: null, joinName: '', days: null, tpl: null, cita: false, cover: foto, gallery: [], promo: '', promoOk: false, zip: '18201',
     ...(esp ? { esp } : {}), ...(h24 ? { tool: { h24: true, zone: 20 } } : {}) };
   await p.goto(B + '/publica', GO);
