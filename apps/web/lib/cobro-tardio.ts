@@ -5,7 +5,7 @@ import { cfgSql } from "./config";
 import { db, tx } from "./db";
 import { usd } from "./dinero-comun";
 import { avisarCierre, cerrarEntrega } from "./repartidor";
-import { detPanel, efectivoMal, KIND_REPARTO, numVisible, repartirEfectivo } from "./reparto-comun";
+import { cambioSql, cuentaAparteSql, detPanel, devolverSql, efectivoMal, faltaDeSql, KIND_REPARTO, negocioDeSql, NO_COBRES, numVisible, repartirEfectivo } from "./reparto-comun";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 0829 · El cobro en efectivo que sube tarde. Un repartidor marca «Cobré · Entregado» sin señal y, cuando el paso llega, el pedido ya no es suyo, ya lo cerraron o se canceló.
@@ -16,6 +16,9 @@ import { esSuNegocio, esSuPersona } from "./su-persona";
      (otro ya cobró, se canceló, va por DoorDash, o lleva alcohol sin la identificación revisada), queda anotado aquí y sale en el corte igual. Si después no se entrega, el equipo recibe el
      caso para devolverle ese efectivo al cliente.
    - Si el pedido ya tiene efectivo de esa misma persona, lo que diga después lo CORRIGE: nunca se suma (reparto-comun › cuentaAparteSql).
+   - El efectivo decidido entra en el corte del día en que se decide y queda por entregar hasta que el negocio lo marca (marcarRecibido). Si el cliente pagó dos veces, queda por
+     devolver hasta que se marca (marcarDevuelto).
+   - Sin contradicción (el panel lo cerró y su mismo repartidor dice que cobró el total) no hay nada que decidir: se anota en el pedido.
    - Los candados: el pedido, después la fila, después las ofertas. */
 type Bi = { es: string; en: string };
 type Q = Pick<PoolClient, "query">;
@@ -27,10 +30,12 @@ const no = (es: string, en: string): No => ({ ok: false, msg: { es, en } });
 const ID = /^\d{1,18}$/;
 const MOTIVO_MAX = 500, limpio = (t: unknown) => (typeof t === "string" ? t.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, MOTIVO_MAX) : "");
 /* Los avisos que salen de aquí, por su clave (notif_templates). Una clave sin plantilla todavía no manda nada y no rompe nada. */
-export const AVISO = { llego: "biz_cobro_tarde", recordar: "biz_cobro_tarde_sigue", decidido: "drv_cobro_decidido", quitado: "drv_quitado" } as const;
+export const AVISO = { llego: "biz_cobro_tarde", recordar: "biz_cobro_tarde_sigue", decidido: "drv_cobro_decidido", quitado: "drv_quitado", noCobres: "drv_no_cobres" } as const;
 
 /* ¿El repartidor que figura en el pedido (o) es la misma persona que declaró (l)? Con su cuenta o con una juntada, y aunque ya no esté en el equipo. */
 const MISMO = `exists (select 1 from delivery_drivers dm where dm.id = o.driver_id and cuenta_que_queda(dm.user_id) = cuenta_que_queda(l.driver_user))`;
+
+const DRIVE = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and (not drive_estado_final(dd.status) or dd.picked_up_at is not null))`;
 
 /* ── Guardar ── */
 /* El pedido por su número, bloqueado, solo si esta persona lo tuvo alguna vez. */
@@ -42,20 +47,26 @@ export async function tomarSuyo(c: Q, userId: string, numero: string): Promise<s
 const horaDe = (h: unknown): string | null => { const t = typeof h === "string" && h.length <= 40 ? Date.parse(h) : NaN; return t > 0 && t < 4102444800000 ? new Date(t).toISOString() : null; };
 const GUARDADO: Bi = { es: "Lo guardamos. Este pedido ya no era tuyo o ya estaba cerrado: el negocio aclara el cobro contigo.", en: "We saved it. This order was no longer yours or was already closed: the business will sort out the payment with you." };
 const GUARDADO_PAGADO: Bi = { es: "Lo guardamos. Este pedido ya no era tuyo o ya estaba cerrado.", en: "We saved it. This order was no longer yours or was already closed." };
+const GUARDADO_OTRO: Bi = { es: `${NO_COBRES.es} Lo que dijiste que cobraste quedó guardado.`, en: `${NO_COBRES.en} What you said you collected is saved.` };
+const YA_DECIDIDO: Bi = { es: "Ese cobro ya se había decidido. Mira en tus cobros qué quedó.", en: "That payment had already been decided. Check your payments to see the result." };
 const TOPE_DIA: Bi = { es: "Hoy ya mandaste muchos cobros de pedidos que no tienes. Este se queda en tu teléfono y se envía después; si es urgente, habla con el negocio.", en: "You already sent many payments for orders you don't have today. This one stays on your phone and will be sent later; if it is urgent, talk to the business." };
 type Guardado = { ok: true; hecho?: undefined; id: string; nuevo: boolean; msg: Bi } | { ok: true; hecho: true } | { ok: false; msg?: Bi; espera?: true };
 /* Con el pedido YA bloqueado por quien llama. hecho: es el mismo efectivo que esa persona ya dejó en el pedido, no hay nada que guardar. ok: false sin msg = nunca tuvo el pedido; con
    `espera`, pasó del tope del día y se puede enviar después. */
 export async function guardarTarde(c: Q, x: { userId: string; op: string; efectivo?: number; hora?: string | null }): Promise<Guardado> {
-  const a = (await c.query<{ id: string; uid: string; pay: string; total: number; ciudad: string; numero: string; anotado: number | null }>(
-    `select a.id::text, a.driver_user::text as uid, o.pay_mode as pay, o.total_cents as total, o.city_id as ciudad, o.number as numero, case when o.status = 'done' and ${MISMO} then o.cash_collected_cents end as anotado
+  const a = (await c.query<{ id: string; uid: string; pay: string; total: number; ciudad: string; numero: string; anotado: number | null; mio: boolean; cerrado: boolean; otra: boolean; frena: boolean }>(
+    `select a.id::text, a.driver_user::text as uid, o.pay_mode as pay, o.total_cents as total, o.city_id as ciudad, o.number as numero, case when o.status = 'done' and ${MISMO} then o.cash_collected_cents end as anotado, o.status = 'done' and ${MISMO} as mio,
+            o.status = 'done' and o.cash_collected_cents is null and coalesce(o.status_detail, '') not in ('devuelto', 'dd_cliente', 'dd_perdido') and not ${DRIVE} as cerrado,
+            exists (select 1 from delivery_late_steps s where s.operation_id = o.id and (s.status = 'open' or s.outcome = 'cobro') and cuenta_que_queda(s.driver_user) <> cuenta_que_queda(a.driver_user)) as otra,
+            op_cobro_por_aclarar(o.id) as frena
        from delivery_assignments a join operations o on o.id = a.operation_id cross join lateral (select a.driver_user) l
       where a.operation_id = $1::bigint and cuenta_que_queda(a.driver_user) = cuenta_que_queda($2::uuid) order by a.to_at is null desc, a.id desc limit 1`, [x.op, x.userId])).rows[0];
   if (!a) return { ok: false };
   const efectivo = a.pay === "entrega", mal = efectivo ? efectivoMal(x.efectivo, a.total, usd) : null;
   if (mal) return { ok: false, msg: mal };
-  const cents = efectivo ? Number(x.efectivo) : null, msg = efectivo ? GUARDADO : GUARDADO_PAGADO, hora = horaDe(x.hora);
+  const cents = efectivo ? Number(x.efectivo) : null, msg = !efectivo ? GUARDADO_PAGADO : a.frena && a.otra ? GUARDADO_OTRO : GUARDADO, hora = horaDe(x.hora);
   if (cents !== null && a.anotado === cents) return { ok: true, hecho: true };
+  if (cents === null && a.mio) return { ok: true, hecho: true }; // ya estaba pagado y lo llevó él: no hay nada que aclarar
   const anota = (que: Record<string, unknown>) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'repartidor.cobro_tarde', 'operation', $2, $3, $4::jsonb)`,
     [x.userId, x.op, a.ciudad, JSON.stringify({ pedido: numVisible(a.numero), ...que })]);
   const tope = async () => (await c.query<{ x: boolean }>(`select coalesce(sum(1 + l.changes), 0) >= ${cfgSql("cobro_tarde_dia")} as x from delivery_late_steps l where l.driver_user = any (sus_cuentas(cuenta_que_queda($1::uuid))::uuid[]) and greatest(l.received_at, l.changed_at) > now() - interval '24 hours'`, [x.userId])).rows[0]!.x;
@@ -71,8 +82,14 @@ export async function guardarTarde(c: Q, x: { userId: string; op: string; efecti
     await anota({ cobro: y.id, antes: y.otro ?? y.cash, otroMonto: cents });
     return { ok: true, id: y.id, nuevo: false, msg };
   }
-  // Ya se decidió: no se abre otra, salvo que corrija el efectivo que dejó en el pedido con un monto que todavía no había dicho.
-  if (L.length && (a.anotado === null || L.some((l) => [l.cash, l.otro, l.era].includes(cents)))) return { ok: true, id: L[0]!.id, nuevo: false, msg };
+  // El panel lo cerró y su mismo repartidor dice que cobró el total: nadie dice otra cosa. Queda en el pedido, en el corte del día en que llega.
+  if (!L.length && a.mio && a.cerrado && !a.otra && cents === a.total) {
+    await c.query(`update operations set cash_collected_cents = $2::int, cash_collected_at = now(), updated_at = now() where id = $1::bigint and cash_collected_cents is null`, [x.op, cents]);
+    await anota({ monto: cents, enElPedido: true, horaTelefono: hora });
+    return { ok: true, hecho: true };
+  }
+  // Ya se decidió: lo mismo que ya había dicho no se guarda otra vez. Un monto nuevo sí, para que alguien lo mire; no vuelve a parar el pedido (lo pone la base).
+  if (L.length && (cents === null || L.some((l) => [l.cash, l.otro, l.era].includes(cents)))) return { ok: true, id: L[0]!.id, nuevo: false, msg: YA_DECIDIDO };
   if (await tope()) return { ok: false, msg: TOPE_DIA, espera: true };
   const n = (await c.query<{ id: string; reloj: boolean }>(`insert into delivery_late_steps (operation_id, business_id, city_id, assignment_id, driver_id, driver_user, cash_cents, phone_at)
       select a.operation_id, a.business_id, a.city_id, a.id, a.driver_id, a.driver_user, $2::int, $3::timestamptz from delivery_assignments a where a.id = $1::bigint returning id::text, clock_ok as reloj`, [a.id, cents, hora])).rows[0]!;
@@ -90,6 +107,10 @@ export async function avisarTarde(id: string, nuevo: boolean): Promise<void> {
     `select l.business_id as biz, o.number as num, d.display_name as rep, l.cash_cents as monto, l.other_cents as otro from delivery_late_steps l join operations o on o.id = l.operation_id join delivery_drivers d on d.id = l.driver_id where l.id = $1::bigint`, [id])).rows[0];
   if (!x || x.monto === null) return;
   await (await import("./avisos")).avisarNegocio(x.biz, AVISO.llego, { num: x.num, repartidor: x.rep, monto: usd(x.otro ?? x.monto) }, { href: `/panel/${x.biz}/hoy?det=${detPanel(x.num)}`, ref: ["order", x.num], unaVez: `cobro_tarde:${id}` }).catch(() => undefined);
+  // Quien lo lleva ahora se entera de que no cobre otra vez.
+  const y = (await db().query<{ uid: string; bname: string }>(`select d.user_id::text as uid, b.name as bname from delivery_late_steps l join operations o on o.id = l.operation_id join delivery_drivers d on d.id = o.driver_id join businesses b on b.id = l.business_id
+      where l.id = $1::bigint and l.blocks and l.status = 'open' and o.status = 'confirmed' and d.user_id is not null and cuenta_que_queda(d.user_id) <> cuenta_que_queda(l.driver_user)`, [id])).rows[0];
+  if (y) await (await import("./avisos")).avisar(y.uid, AVISO.noCobres, { num: x.num, negocio: y.bname }, { href: "/repartidor", ref: ["order", x.num], unaVez: `cobro_no_cobres:${id}` }).catch(() => undefined);
 }
 
 /* ── Ver ── */
@@ -106,22 +127,32 @@ export type CobroTardio = {
   anotado: number | null; loLleva: string | null;
   /* Lo que ESTA persona puede decidir; vacío con `porque` si no puede. El servidor lo vuelve a comprobar al decidir. */
   puede: Decision[]; porque: Bi | null;
+  /* yaDecidido: lo que ya se le dio por cobrado aparte de este pedido («ya cobró» lo cambia por el monto nuevo). porDevolver: el cliente pagó dos veces y falta devolvérselo. porEntregar: lo decidido que
+     el repartidor todavía le debe al negocio. puedeMarcar: quien mira puede marcar las dos cosas. */
+  yaDecidido: number | null; porDevolver: number | null; devuelto: number | null; devueltoAt: string | null; porEntregar: number | null; puedeMarcar: boolean;
 };
 const Z = (x: string) => `to_char(${x} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-const DRIVE = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and (not drive_estado_final(dd.status) or dd.picked_up_at is not null))`;
+/* Lo que cada decisión «ya cobró» mueve en el corte: lo del negocio y lo que faltó. En el pedido, la cuenta de siempre; aparte, igual, salvo que haya que devolvérselo al cliente: eso no es
+   propina de nadie. Una corrección mueve solo la diferencia. */
+const MUEVE = `(case when l.in_order then ${negocioDeSql("l.settled_cents")} - coalesce(${negocioDeSql("l.was_cents")}, 0) * (l.was_cents is not null)::int
+  else greatest(${negocioDeSql("l.settled_cents")} - ${negocioDeSql("coalesce(l.was_cents, 0)")}, ${devolverSql()}) end)::int`;
+const FALTO = `(case when l.in_order then ${faltaDeSql("l.settled_cents")} - case when l.was_cents is null then 0 else ${faltaDeSql("l.was_cents")} end else 0 end)::int`;
+const EN_CORTE = `(l.outcome = 'cobro' and (l.in_order or ${cuentaAparteSql()}))`;
 const CASO_SQL = `case when l.cash_cents is null then 'pagado' when o.status = 'cancelled' then 'cancelado'
   when o.status = 'done' then case when o.cash_collected_cents is not null and ${MISMO} then 'corrige' when o.cash_collected_cents is null and (o.driver_id is null or ${MISMO}) and coalesce(o.status_detail, '') not in ('devuelto', 'dd_cliente', 'dd_perdido') and not o.alcohol and not ${DRIVE} then 'sin_efectivo' else 'doble' end
   when o.status <> 'confirmed' then 'cancelado' when ${DRIVE} then 'doordash'
   when o.alcohol and (alcohol_entrega_motivo(o.id, 'delivery', l.driver_id, o.details) is not null or not repartidor_puede_alcohol(l.driver_user, l.business_id)) then 'alcohol' else 'espera' end`;
 type Fila = { id: string; op: string; numero: string; biz: string; bname: string; ciudad: string; did: string; uid: string; rep: string; activo: boolean; monto: number | null; otro: number | null; total: number; tip: number; caso: Caso; detiene: boolean;
   tel: string | null; dudosa: boolean; desde: string; hasta: string | null; llego: string; status: "open" | "resolved"; outcome: Decision | null; settled: number | null; reason: string | null; como: string | null; dec: string | null; disp: string | null; nota: string | null;
-  cuando: string; actual: string | null; merc: boolean; inc: string | null; uids: string[]; anotado: number | null; anotadoAt: string | null; lleva: string | null };
+  cuando: string; actual: string | null; antes: number | null; dev: number; mueve: number; recibido: boolean; devuelto: number | null; devueltoAt: string | null; merc: boolean; inc: string | null; uids: string[]; anotado: number | null; anotadoAt: string | null; lleva: string | null };
 const FILA_SQL = `select l.id::text, l.operation_id::text as op, o.number as numero, l.business_id as biz, b.name as bname, l.city_id as ciudad, l.driver_id::text as did, l.driver_user::text as uid, d.display_name as rep, d.status = 'active' as activo,
     l.cash_cents as monto, l.other_cents as otro, o.total_cents as total, o.tip_cents as tip, ${CASO_SQL} as caso, l.status = 'open' and l.blocks and o.status = 'confirmed' as detiene, ${Z("l.phone_at")} as tel,
     not l.clock_ok as dudosa, ${Z("a.from_at")} as desde, ${Z("a.to_at")} as hasta, ${Z("l.received_at")} as llego,
     l.status, l.outcome, l.settled_cents as settled, l.reason, l.resolved_as as como, ${Z("l.resolved_at")} as dec, ${Z("l.disputed_at")} as disp, l.dispute_note as nota,
     case when l.clock_ok then greatest(a.from_at, least(l.phone_at, l.received_at)) else l.received_at end::text as cuando,
-    o.cash_collected_cents as anotado, o.cash_collected_at::text as "anotadoAt", (select dx.display_name from delivery_drivers dx where dx.id = o.driver_id and dx.id <> l.driver_id and o.status = 'confirmed') as lleva, o.driver_id::text as actual, o.kind = 'market_order' as merc, l.incident_id::text as inc,
+    o.cash_collected_cents as anotado, o.cash_collected_at::text as "anotadoAt", (select dx.display_name from delivery_drivers dx where dx.id = o.driver_id and dx.id <> l.driver_id and o.status = 'confirmed') as lleva, o.driver_id::text as actual,
+    (select case when x.outcome = 'cobro' and not x.in_order then x.settled_cents end from delivery_late_steps x where x.operation_id = l.operation_id and x.id <> l.id and x.outcome = 'cobro' and cuenta_que_queda(x.driver_user) = cuenta_que_queda(l.driver_user) order by x.resolved_at desc, x.id desc limit 1) as antes,
+    case when l.outcome = 'cobro' and l.returned_at is null then ${devolverSql()} else 0 end as dev, case when ${EN_CORTE} then ${MUEVE} else 0 end as mueve, l.handed_at is not null as recibido, l.returned_cents as devuelto, ${Z("l.returned_at")} as "devueltoAt", o.kind = 'market_order' as merc, l.incident_id::text as inc,
     array(select x.driver_user::text from delivery_late_steps x where x.operation_id = l.operation_id) as uids
   from delivery_late_steps l join delivery_assignments a on a.id = l.assignment_id join operations o on o.id = l.operation_id join businesses b on b.id = l.business_id join delivery_drivers d on d.id = l.driver_id`;
 const PROPIO: Bi = { es: "Este cobro es tuyo o de una cuenta tuya: lo decide otra persona.", en: "This payment is yours or from an account of yours: someone else has to decide it." };
@@ -142,10 +173,19 @@ async function puedeDecidir(c: Q, f: Fila, q: Decisor): Promise<{ puede: Decisio
   if (!equipo && f.caso === "alcohol") return { puede: ["no_cobro", "sin_efecto"], porque: ALCOHOL };
   return { puede: ["cobro", "no_cobro", "sin_efecto"], porque: null };
 }
-const vista = (f: Fila, p: { puede: Decision[]; porque: Bi | null }): CobroTardio => ({
+/* Marcar lo recibido y lo devuelto: el mismo permiso que decidir, y nunca quien declaró un cobro de ese pedido. */
+async function puedeMarcar(c: Q, f: Fila, q: Decisor): Promise<Bi | null> {
+  const equipo = "equipo" in q, quien = equipo ? q.equipo.id : q.userId;
+  if (equipo ? !q.equipo.puede("tx", "aprobar") : !q.cobros) return equipo ? SIN_DINERO : SIN_COBROS;
+  if (await esSuPersona(c, quien, ...f.uids)) return PROPIO;
+  if (equipo && (await esSuNegocio(c, quien, f.biz))) return SU_NEGOCIO;
+  return null;
+}
+const vista = (f: Fila, p: { puede: Decision[]; porque: Bi | null; puedeMarcar: boolean }): CobroTardio => ({
   id: f.id, numero: f.numero, negocio: { id: f.biz, nombre: f.bname }, repartidor: { nombre: f.rep, enEquipo: f.activo }, monto: f.monto, otroMonto: f.otro, total: f.total, propina: f.tip, caso: f.caso, detiene: f.detiene,
   horaTelefono: f.tel, horaDudosa: f.dudosa, tuvoDesde: f.desde, tuvoHasta: f.hasta, llego: f.llego, estado: f.status === "open" ? "abierto" : "decidido", decision: f.outcome, montoDecidido: f.settled, motivo: f.reason, decidioEquipo: f.como === "admin", decididoAt: f.dec,
-  desacuerdo: f.disp, notaRepartidor: f.nota, anotado: f.anotado, loLleva: f.lleva, ...p });
+  desacuerdo: f.disp, notaRepartidor: f.nota, anotado: f.anotado, loLleva: f.lleva, yaDecidido: f.antes, porDevolver: f.dev > 0 ? f.dev : null, devuelto: f.devuelto, devueltoAt: f.devueltoAt, porEntregar: !f.recibido && f.mueve > 0 ? f.mueve : null, ...p });
+const verFila = async (f: Fila, q: Decisor): Promise<CobroTardio> => vista(f, { ...(await puedeDecidir(db(), f, q)), puedeMarcar: f.outcome === "cobro" && (await puedeMarcar(db(), f, q)) === null });
 export const POR_PAGINA = 30;
 /* El panel ve lo de SU negocio; el equipo, lo de las ciudades de su rol. Los abiertos (el más viejo primero) o los ya decididos (el último primero). Por cursor. */
 export async function listarCobros(q: Decisor, o: { decididos?: boolean; numero?: string | null; antes?: string | null } = {}): Promise<{ filas: CobroTardio[]; mas: string | null }> {
@@ -154,17 +194,65 @@ export async function listarCobros(q: Decisor, o: { decididos?: boolean; numero?
       and ($5::bigint is null or case when $3 = 'open' then l.id > $5::bigint else l.id < $5::bigint end) order by case when $3 = 'open' then l.id else -l.id end limit ${POR_PAGINA + 1}`,
     [equipo ? null : q.negocio, equipo ? q.equipo.cities : [], o.decididos ? "resolved" : "open", o.numero ?? null, cur])).rows;
   const filas: CobroTardio[] = [];
-  for (const f of L.slice(0, POR_PAGINA)) filas.push(vista(f, await puedeDecidir(db(), f, q)));
+  for (const f of L.slice(0, POR_PAGINA)) filas.push(await verFila(f, q));
+  return { filas, mas: L.length > POR_PAGINA ? filas[filas.length - 1]!.id : null };
+}
+/* El cliente pagó dos veces y nadie marcó que se le devolvió: sale hasta que se marca, el más viejo primero. */
+export async function listarPorDevolver(q: Decisor, o: { numero?: string | null; antes?: string | null } = {}): Promise<{ filas: CobroTardio[]; mas: string | null }> {
+  const equipo = "equipo" in q, cur = o.antes && ID.test(o.antes) ? o.antes : null;
+  const L = (await db().query<Fila>(`${FILA_SQL} where ($1::text is null or l.business_id = $1) and (cardinality($2::text[]) = 0 or l.city_id = any($2::text[])) and l.outcome = 'cobro' and not l.in_order and l.returned_at is null and ${devolverSql()} > 0
+      and ($3::text is null or o.number = $3) and ($4::bigint is null or l.id > $4::bigint) order by l.id limit ${POR_PAGINA + 1}`, [equipo ? null : q.negocio, equipo ? q.equipo.cities : [], o.numero ?? null, cur])).rows;
+  const filas: CobroTardio[] = [];
+  for (const f of L.slice(0, POR_PAGINA)) filas.push(await verFila(f, q));
   return { filas, mas: L.length > POR_PAGINA ? filas[filas.length - 1]!.id : null };
 }
 
+/* ── El corte ── */
+/* Lo decidido entra en el corte del día en que se decide (hora del negocio), con el día en que se cobró. Sin `dia`, el de hoy, y además lo de otros días que sigue por entregar. */
+export type MovTarde = { cobro: string; numero: string; dia: string; decidido: string; efectivo: number; propina: number; enEsteCorte: boolean; porEntregar: boolean };
+export async function efectivoDecidido(negocio: string, dia: string | null): Promise<(MovTarde & { repartidor: string; falta: number })[]> {
+  return (await db().query<MovTarde & { repartidor: string; falta: number }>(`select * from (
+      select l.id::text as cobro, o.number as numero, case when l.in_order then o.driver_id else l.driver_id end::text as repartidor, to_char(l.cash_at at time zone c.timezone, 'YYYY-MM-DD') as dia, to_char(l.resolved_at at time zone c.timezone, 'YYYY-MM-DD') as decidido,
+             m.e as efectivo, ${cambioSql()} - m.e as propina, ${FALTO} as falta, (l.resolved_at at time zone c.timezone)::date = coalesce($2::date, (now() at time zone c.timezone)::date) as "enEsteCorte", l.handed_at is null and m.e > 0 as "porEntregar"
+        from delivery_late_steps l join operations o on o.id = l.operation_id join cities c on c.id = l.city_id cross join lateral (select ${MUEVE} as e) m
+       where l.business_id = $1 and ${EN_CORTE} and ($2::date is null and (l.handed_at is null or l.resolved_at > now() - interval '2 days') or l.resolved_at >= $2::date - interval '2 days' and l.resolved_at < $2::date + interval '3 days')) t
+    where t."enEsteCorte" or $2::date is null and t."porEntregar" order by t.cobro::bigint`, [negocio, dia])).rows;
+}
+type Marca = { ok: true; ya?: true } | No;
+const CAMBIO: No = no("Cambió mientras lo veías. Actualiza la pantalla.", "It changed while you were looking. Refresh the screen.");
+async function marcar(q: Decisor, id: string, monto: number, que: "recibido" | "devuelto"): Promise<Marca> {
+  if (!ID.test(String(id))) return no("Ese cobro no existe.", "That payment does not exist.");
+  const equipo = "equipo" in q, quien = equipo ? q.equipo.id : q.userId;
+  return tx(async (c): Promise<Marca> => {
+    const op = (await c.query<{ op: string }>(`select operation_id::text as op from delivery_late_steps where id = $1::bigint and ($2::text is null or business_id = $2) and (cardinality($3::text[]) = 0 or city_id = any($3::text[]))`,
+      [id, equipo ? null : q.negocio, equipo ? q.equipo.cities : []])).rows[0]?.op;
+    if (!op) return no("Ese cobro no existe.", "That payment does not exist.");
+    await c.query(`select 1 from operations where id = $1::bigint for update`, [op]);
+    await c.query(`select 1 from delivery_late_steps where id = $1::bigint for update`, [id]);
+    const f = (await c.query<Fila>(`${FILA_SQL} where l.id = $1::bigint`, [id])).rows[0]!, mal = await puedeMarcar(c, f, q);
+    if (mal) return { ok: false, msg: mal };
+    if (que === "recibido" ? f.recibido : f.devuelto !== null) return { ok: true, ya: true };
+    const hay = que === "recibido" ? f.mueve : f.dev;
+    if (hay <= 0 || hay !== Number(monto)) return CAMBIO;
+    await c.query(que === "recibido" ? `update delivery_late_steps set handed_at = now(), handed_by = $2::uuid, handed_cents = $3::int where id = $1::bigint` : `update delivery_late_steps set returned_at = now(), returned_by = $2::uuid, returned_cents = $3::int where id = $1::bigint`, [id, quien, hay]);
+    const accion = `pedido.cobro_${que}`, despues = { cobro: id, pedido: numVisible(f.numero), monto: hay, repartidor: f.uid };
+    if (equipo) await auditar(c, { actor: quien, action: accion, targetKind: "operation", targetId: f.op, city: f.ciudad, after: despues });
+    else await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, $2, 'operation', $3, $4, $5::jsonb)`, [quien, accion, f.op, f.ciudad, JSON.stringify(despues)]);
+    return { ok: true };
+  });
+}
+/* El repartidor ya entregó ese efectivo. `monto`: el que vio quien lo marca. */
+export const marcarRecibido = (q: Decisor, id: string, monto: number): Promise<Marca> => marcar(q, id, monto, "recibido");
+/* Al cliente ya se le devolvió en persona lo que pagó de más. */
+export const marcarDevuelto = (q: Decisor, id: string, monto: number): Promise<Marca> => marcar(q, id, monto, "devuelto");
+
 /* ── Decidir ── */
 /* `monto`: el que vio quien decide y da por cobrado (el declarado o, si el repartidor dijo otro después, ese). */
-export async function resolverCobro(q: Decisor, id: string, decision: Decision, x: { motivo?: string; monto?: number | null } = {}): Promise<{ ok: true; ya?: true; cerro?: true } | No> {
+export async function resolverCobro(q: Decisor, id: string, decision: Decision, x: { motivo?: string; monto?: number | null } = {}): Promise<{ ok: true; ya?: true; cerro?: true; devolver?: number } | No> {
   if (!ID.test(String(id)) || !["cobro", "no_cobro", "sin_efecto"].includes(decision)) return no("Ese cobro no existe.", "That payment does not exist.");
   const motivo = limpio(x.motivo), equipo = "equipo" in q, quien = equipo ? q.equipo.id : q.userId;
   if (decision !== "cobro" && motivo.length < 3) return no("Escribe por qué: lo ve el repartidor.", "Write why: the driver sees it.");
-  type Hecho = { ok: true; f: Fila; cerro: boolean; falta: number; otro: string | null } | { ok: true; ya: true } | No;
+  type Hecho = { ok: true; f: Fila; cerro: boolean; falta: number; otro: string | null; dev: number } | { ok: true; ya: true } | No;
   const r = await tx(async (c): Promise<Hecho> => {
     const op = (await c.query<{ op: string }>(`select operation_id::text as op from delivery_late_steps where id = $1::bigint and ($2::text is null or business_id = $2) and (cardinality($3::text[]) = 0 or city_id = any($3::text[]))`,
       [id, equipo ? null : q.negocio, equipo ? q.equipo.cities : []])).rows[0]?.op;
@@ -180,7 +268,7 @@ export async function resolverCobro(q: Decisor, id: string, decision: Decision, 
     if (monto !== null && (x.monto == null && f.otro !== null || monto !== f.monto && monto !== f.otro)) return no("El repartidor dijo otro monto. Revisa cuánto cobró y confirma otra vez.", "The driver stated a different amount. Check how much they collected and confirm again.");
     const corrige = decision === "cobro" && f.caso === "corrige", toca = corrige || decision === "cobro" && (f.caso === "espera" || f.caso === "sin_efectivo");
     await c.query(`update delivery_late_steps set status = 'resolved', outcome = $2, reason = $3, resolved_by = $4::uuid, resolved_as = $5, resolved_at = now(), in_order = $6::boolean, settled_cents = $7::int, cash_at = $8::timestamptz, was_cents = $9::int where id = $1::bigint`,
-      [id, decision, motivo || null, quien, equipo ? "admin" : "member", decision === "cobro" ? toca : null, monto, decision === "cobro" ? (corrige ? f.anotadoAt ?? f.cuando : f.cuando) : null, corrige ? f.anotado : null]);
+      [id, decision, motivo || null, quien, equipo ? "admin" : "member", decision === "cobro" ? toca : null, monto, decision === "cobro" ? (corrige ? f.anotadoAt ?? f.cuando : f.cuando) : null, decision !== "cobro" ? null : corrige ? f.anotado : toca ? null : f.antes]);
     const ef = monto === null ? null : repartirEfectivo(monto, f.total, f.tip);
     if (corrige) {
       // El mismo efectivo, bien contado: sustituye al anterior, con su repartidor y su día.
@@ -195,7 +283,9 @@ export async function resolverCobro(q: Decisor, id: string, decision: Decision, 
     } else if (toca) {
       await c.query(`update operations set driver_id = $2::bigint, cash_collected_cents = $3::int, cash_collected_at = $4::timestamptz, updated_at = now() where id = $1::bigint`, [f.op, f.did, monto, f.cuando]);
     }
-    if (f.inc) {
+    // Si otro cobro del mismo pedido sigue en la cola del equipo sin caso propio, hereda este: no se cierra.
+    const hereda = f.inc ? (await c.query(`update delivery_late_steps set incident_id = $3::bigint where id = (select x.id from delivery_late_steps x where x.operation_id = $1::bigint and x.id <> $2::bigint and x.status = 'open' and x.team_at is not null and x.incident_id is null order by x.id limit 1)`, [f.op, id, f.inc])).rowCount : 0;
+    if (f.inc && !hereda) {
       await c.query(`update delivery_incidents set status = 'resolved', resolution = $2, resolved_by = $3::uuid, resolved_at = now() where id = $1::bigint and status = 'open'`, [f.inc, `Decidido: ${QUE[decision]}`, quien]);
       await c.query(`update queue_items set status = 'decided', decision = 'resuelta', reason = $2, decided_by = $3::uuid, decided_at = now() where queue = 'entrega' and subject_kind = 'delivery_incident' and subject_id = $1 and status = 'open'`, [f.inc, `Decidido: ${QUE[decision]}`, quien]);
     }
@@ -203,7 +293,7 @@ export async function resolverCobro(q: Decisor, id: string, decision: Decision, 
     if (equipo) await auditar(c, { actor: quien, action: "pedido.cobro_tarde", targetKind: "operation", targetId: f.op, city: f.ciudad, before: antes, after: despues, reason: motivo || null });
     else await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('user', $1, 'pedido.cobro_tarde', 'operation', $2, $3, $4::jsonb, $5::jsonb, $6)`, [quien, f.op, f.ciudad, JSON.stringify(antes), JSON.stringify(despues), motivo || null]);
     const otro = toca && f.actual && f.actual !== f.did ? (await c.query<{ uid: string | null }>(`select user_id::text as uid from delivery_drivers where id = $1::bigint and business_id = $2`, [f.actual, f.biz])).rows[0]?.uid ?? null : null;
-    return { ok: true, f, cerro: toca && f.caso === "espera", falta: toca ? ef?.falta ?? 0 : 0, otro };
+    return { ok: true, f, cerro: toca && f.caso === "espera", falta: toca ? ef?.falta ?? 0 : 0, otro, dev: decision === "cobro" ? (await c.query<{ n: number }>(`select ${devolverSql()} as n from delivery_late_steps l join operations o on o.id = l.operation_id where l.id = $1::bigint`, [id])).rows[0]!.n : 0 };
   });
   if (!r.ok) return r;
   if ("ya" in r) return { ok: true, ya: true };
@@ -214,7 +304,7 @@ export async function resolverCobro(q: Decisor, id: string, decision: Decision, 
   await (await import("./dinero-alertas")).cerrarAlertaSola("cash_late_stuck", `cobro:${f.id}`, { es: "Cerrada sola: ya se decidió.", en: "Closed by itself: it was decided." }).catch(() => undefined);
   if (f.monto !== null) await A.avisar(f.uid, AVISO.decidido, { num: f.numero, negocio: f.bname, que: QUE_REP[decision], motivo: motivo || "—" }, { href: "/repartidor", ref, unaVez: `cobro_decidido:${f.id}:${f.disp ? 2 : 1}` }).catch(() => undefined);
   if (r.otro) await A.avisar(r.otro, AVISO.quitado, { num: f.numero, negocio: f.bname }, { href: "/repartidor", ref }).catch(() => undefined);
-  return { ok: true, ...(r.cerro ? { cerro: true as const } : {}) };
+  return { ok: true, ...(r.cerro ? { cerro: true as const } : {}), ...(r.dev > 0 ? { devolver: r.dev } : {}) };
 }
 const QUE: Record<Decision, string> = { cobro: "ya cobró", no_cobro: "no cobró", sin_efecto: "sin efecto" };
 const QUE_REP: Record<Decision, Bi> = { cobro: { es: "quedó como cobrado por ti", en: "it was recorded as collected by you" }, no_cobro: { es: "dicen que no lo cobraste", en: "they say you did not collect it" }, sin_efecto: { es: "quedó sin efecto", en: "it was set aside" } };
@@ -246,6 +336,12 @@ export async function noDeAcuerdo(userId: string, id: string, nota: string): Pro
   });
   if (r.ok && r.inc) await (await import("./repartidor-admin")).incidenciaACola(r.inc, true).catch(() => undefined);
   return r.ok ? { ok: true } : r;
+}
+
+/* El cobro abierto que este caso de la cola espera: mientras no se decida, el caso no se cierra (repartidor-admin › resolverIncidencia). */
+export async function cobroDeIncidencias(c: Q, ids: string[]): Promise<Map<string, string>> {
+  return new Map((await c.query<{ i: string; l: string }>(`select i.id::text as i, min(l.id)::text as l from delivery_incidents i join delivery_late_steps l on l.operation_id = i.operation_id
+      where i.id = any($1::bigint[]) and i.status = 'open' and i.kind = 'otro' and l.status = 'open' and l.team_at is not null group by i.id`, [ids])).rows.map((x) => [x.i, x.l]));
 }
 
 /* ── El plazo ── */

@@ -82,7 +82,7 @@ create table if not exists delivery_late_steps (
   outcome       text check (outcome in ('cobro', 'no_cobro', 'sin_efecto')),
   in_order      boolean,                                        -- 'cobro': quedó en el pedido (true) o anotado aquí, sin tocarlo (false)
   settled_cents integer check (settled_cents >= 0),             -- 'cobro': el monto que se dio por cobrado (uno de los que dijo)
-  was_cents     integer check (was_cents >= 0),                 -- 'cobro' que corrige: lo que el pedido tenía anotado de esa misma persona
+  was_cents     integer check (was_cents >= 0),                 -- 'cobro' que corrige: lo que ya había anotado de esa misma persona, en el pedido o aparte
   cash_at       timestamptz,                                    -- 'cobro': el día de ese efectivo, dentro del tiempo en que tuvo el pedido
   reason        text check (char_length(reason) between 3 and 500),
   resolved_by   uuid references users (id),
@@ -95,6 +95,14 @@ create table if not exists delivery_late_steps (
   alert_at      timestamptz,
   refund_at     timestamptz,                                    -- cobrado, y el pedido no se entregó: el caso del equipo por lo que hay que devolverle al cliente
   incident_id   bigint references delivery_incidents (id),      -- su caso en la cola del equipo
+  handed_at     timestamptz,                                    -- 'cobro': el negocio marcó que ese efectivo ya se lo entregaron
+  handed_by     uuid references users (id),
+  handed_cents  integer check (handed_cents > 0),
+  returned_at   timestamptz,                                    -- el cliente pagó dos veces: ya se le devolvió en persona
+  returned_by   uuid references users (id),
+  returned_cents integer check (returned_cents > 0),
+  constraint delivery_late_steps_recibido check ((handed_at is null) = (handed_by is null) and (handed_at is null) = (handed_cents is null) and (handed_at is null or outcome is not distinct from 'cobro')),
+  constraint delivery_late_steps_devuelto check ((returned_at is null) = (returned_by is null) and (returned_at is null) = (returned_cents is null) and (returned_at is null or outcome is not distinct from 'cobro' and not in_order)),
   constraint delivery_late_steps_decidida check ((status = 'resolved') = (outcome is not null) and (outcome is null) = (resolved_at is null) and (outcome is null) = (resolved_by is null) and (outcome is null) = (resolved_as is null)),
   constraint delivery_late_steps_cobro check (coalesce(outcome = 'cobro', false) = (in_order is not null) and (in_order is null) = (cash_at is null) and (in_order is null) = (settled_cents is null)),
   constraint delivery_late_steps_motivo check (outcome is null or outcome = 'cobro' or reason is not null)
@@ -104,7 +112,8 @@ create index if not exists delivery_late_steps_pedido on delivery_late_steps (op
 create index if not exists delivery_late_steps_abiertas on delivery_late_steps (received_at, id) where status = 'open';
 create index if not exists delivery_late_steps_negocio on delivery_late_steps (business_id, id desc);
 create index if not exists delivery_late_steps_persona on delivery_late_steps (driver_user, id desc);
-create index if not exists delivery_late_steps_aparte on delivery_late_steps (driver_id, cash_at) where outcome = 'cobro' and not in_order;
+create index if not exists delivery_late_steps_aparte on delivery_late_steps (business_id, resolved_at) where outcome = 'cobro';
+create index if not exists delivery_late_steps_por_entregar on delivery_late_steps (business_id, id) where outcome = 'cobro' and handed_at is null;
 create index if not exists delivery_late_steps_devolver on delivery_late_steps (id) where outcome = 'cobro' and not in_order and refund_at is null;
 
 create or replace function delivery_late_steps_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
@@ -120,16 +129,18 @@ begin
     new.received_at := now(); new.changes := 0; new.changed_at := null;
     -- Nunca en el futuro ni antes de tenerlo (cinco minutos por relojes que no van iguales).
     new.clock_ok := coalesce(new.phone_at >= a.from_at - interval '5 minutes' and new.phone_at <= least(coalesce(a.to_at, now()), now()) + interval '5 minutes', false);
-    new.blocks := coalesce(o.status = 'confirmed' and o.pay_mode = 'entrega' and new.cash_cents is not null and (a.to_at is null or a.to_at > now() - interval '72 hours'), false);
-    if new.status <> 'open' or num_nonnulls(new.outcome, new.in_order, new.reason, new.resolved_by, new.resolved_as, new.resolved_at, new.disputed_at, new.cash_at, new.settled_cents, new.was_cents, new.refund_at) > 0 then raise exception 'cobro tardío: nace abierto'; end if;
+    new.blocks := coalesce(o.status = 'confirmed' and o.pay_mode = 'entrega' and new.cash_cents is not null and (a.to_at is null or a.to_at > now() - interval '72 hours')
+      -- Lo que se decidió una vez de esa persona no vuelve a parar el pedido.
+      and not exists (select 1 from delivery_late_steps x where x.operation_id = new.operation_id and x.status = 'resolved' and cuenta_que_queda(x.driver_user) = cuenta_que_queda(a.driver_user)), false);
+    if new.status <> 'open' or num_nonnulls(new.outcome, new.in_order, new.reason, new.resolved_by, new.resolved_as, new.resolved_at, new.disputed_at, new.cash_at, new.settled_cents, new.was_cents, new.refund_at, new.handed_at, new.returned_at) > 0 then raise exception 'cobro tardío: nace abierto'; end if;
     return new;
   end if;
-  if (to_jsonb(new) - array['other_cents', 'changes', 'changed_at', 'refund_at', 'blocks', 'status', 'outcome', 'in_order', 'settled_cents', 'was_cents', 'cash_at', 'reason', 'resolved_by', 'resolved_as', 'resolved_at', 'disputed_at', 'dispute_note', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id'])
-     <> (to_jsonb(old) - array['other_cents', 'changes', 'changed_at', 'refund_at', 'blocks', 'status', 'outcome', 'in_order', 'settled_cents', 'was_cents', 'cash_at', 'reason', 'resolved_by', 'resolved_as', 'resolved_at', 'disputed_at', 'dispute_note', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id']) then
+  if (to_jsonb(new) - array['other_cents', 'changes', 'changed_at', 'refund_at', 'blocks', 'status', 'outcome', 'in_order', 'settled_cents', 'was_cents', 'cash_at', 'reason', 'resolved_by', 'resolved_as', 'resolved_at', 'disputed_at', 'dispute_note', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id', 'handed_at', 'handed_by', 'handed_cents', 'returned_at', 'returned_by', 'returned_cents'])
+     <> (to_jsonb(old) - array['other_cents', 'changes', 'changed_at', 'refund_at', 'blocks', 'status', 'outcome', 'in_order', 'settled_cents', 'was_cents', 'cash_at', 'reason', 'resolved_by', 'resolved_as', 'resolved_at', 'disputed_at', 'dispute_note', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id', 'handed_at', 'handed_by', 'handed_cents', 'returned_at', 'returned_by', 'returned_cents']) then
     raise exception 'cobro tardío: lo que dijo el repartidor no se cambia';
   end if;
   if old.status = 'open' and new.status = 'resolved' then
-    if new.disputed_at is distinct from old.disputed_at or new.blocks is distinct from old.blocks then raise exception 'cobro tardío: decidir no cambia nada más'; end if;
+    if new.disputed_at is distinct from old.disputed_at or new.blocks is distinct from old.blocks or num_nonnulls(new.handed_at, new.returned_at) > 0 then raise exception 'cobro tardío: decidir no cambia nada más'; end if;
     if old.disputed_at is not null and new.resolved_as <> 'admin' then raise exception 'cobro tardío: lo decide el equipo' using errcode = '23514', hint = 'cobro_equipo'; end if;
     -- Nadie decide lo suyo: ni con su cuenta ni con una que se juntó con la suya, y tampoco quien declaró otro cobro del mismo pedido.
     if exists (select 1 from delivery_late_steps x where x.operation_id = new.operation_id and cuenta_que_queda(x.driver_user) = cuenta_que_queda(new.resolved_by)) then
@@ -148,7 +159,15 @@ begin
     return new;
   end if;
   if old.status = 'resolved' and new.other_cents is distinct from old.other_cents then raise exception 'cobro tardío: lo decidido ya no cambia'; end if;
-  if (to_jsonb(new) - array['other_cents', 'changes', 'changed_at', 'refund_at', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id']) <> (to_jsonb(old) - array['other_cents', 'changes', 'changed_at', 'refund_at', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id']) then
+  -- Lo que se marca después de decidir «ya cobró»: el efectivo recibido y lo devuelto al cliente. Una vez cada cosa, y nunca quien declaró un cobro de ese pedido.
+  if old.handed_at is not null and (new.handed_at, new.handed_by, new.handed_cents) is distinct from (old.handed_at, old.handed_by, old.handed_cents)
+     or old.returned_at is not null and (new.returned_at, new.returned_by, new.returned_cents) is distinct from (old.returned_at, old.returned_by, old.returned_cents) then raise exception 'cobro tardío: lo marcado ya no cambia'; end if;
+  if exists (select 1 from delivery_late_steps x where x.operation_id = new.operation_id
+               and (old.handed_at is null and cuenta_que_queda(x.driver_user) = cuenta_que_queda(new.handed_by) or old.returned_at is null and cuenta_que_queda(x.driver_user) = cuenta_que_queda(new.returned_by))) then
+    raise exception 'cobro tardío: no lo marca el repartidor' using errcode = '23514', hint = 'cobro_propio';
+  end if;
+  if (to_jsonb(new) - array['other_cents', 'changes', 'changed_at', 'refund_at', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id', 'handed_at', 'handed_by', 'handed_cents', 'returned_at', 'returned_by', 'returned_cents'])
+     <> (to_jsonb(old) - array['other_cents', 'changes', 'changed_at', 'refund_at', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id', 'handed_at', 'handed_by', 'handed_cents', 'returned_at', 'returned_by', 'returned_cents']) then
     raise exception 'cobro tardío: lo decidido ya no cambia';
   end if;
   return new;

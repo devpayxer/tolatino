@@ -13,7 +13,7 @@ import { esSuNegocio, esSuPersona, susNegocios } from "./su-persona";
    Admin) y las ciudades del rol (staff_members.cities; vacío = todas). Cada acción deja su AuditEntry. Nunca se muestra el código del cliente
    ni la foto fuera de su ruta privada (/api/entrega/foto/{id}, auditada). */
 type Bi = { es: string; en: string };
-export type ResD = { ok: true; mensaje?: string } | { ok: false; mensaje: string };
+export type ResD = { ok: true; mensaje?: string } | { ok: false; mensaje: string; cobro?: string; numero?: string }; // cobro: el caso espera que se decida ese cobro en efectivo (0829)
 const UUIDRE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ciudades = (s: Staff) => (s.cities.length ? s.cities : null);
 /* 5 dic (9w-12d; revisión de Opus a 9w-9b) · El teléfono del repartidor, TAPADO por defecto ((570) 5••-••67): entero solo con Usuarios › ver (el permiso de
@@ -81,11 +81,13 @@ export type Incidencia = { id: string; kind: string; nota: Bi; status: string; n
   at: string; resolucion: string | null; quien: string | null; foto: string | null; prueba: string | null;
   /* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · La entrega es de su persona (el repartidor) o de un negocio suyo: la pantalla no ofrece «Resolver»
      (resolverIncidencia lo exige) y lo dice. Una lectura de sus cuentas y otra de sus negocios por página. Guardián equipoNoActuaSobreSuNegocio. */
-  suya?: boolean; suyoNeg?: boolean };
+  suya?: boolean; suyoNeg?: boolean;
+  cobro?: string | null }; // 0829 · espera que se decida este cobro en efectivo: se resuelve decidiéndolo
 async function marcarIncidencias(s: Staff, filas: Incidencia[]): Promise<Incidencia[]> {
   if (!filas.length) return filas;
+  const cobros = await (await import("./cobro-tardio")).cobroDeIncidencias(db(), filas.map((x) => x.id));
   const [mias, mios] = await Promise.all([db().query<{ c: string[] | null }>(`select sus_cuentas(cuenta_que_queda($1::uuid)) as c`, [s.id]).then((r) => new Set(r.rows[0]?.c ?? [])), susNegocios(db(), s.id)]);
-  return filas.map((x) => ({ ...x, suya: mias.has(x.repId), suyoNeg: !!x.negocioId && mios.has(x.negocioId) }));
+  return filas.map((x) => ({ ...x, suya: mias.has(x.repId), suyoNeg: !!x.negocioId && mios.has(x.negocioId), cobro: cobros.get(x.id) ?? null }));
 }
 // 9w-12i1 · La foto de la incidencia: la de la entrega del pedido o, en un Envío o Mandao, la del tramo (la devolución de «Nadie en el origen» primero).
 const INC_SQL = `select /* pantalla */ i.id::text, i.kind, i.note as nota, i.status, o.number as numero, b.name as negocio, b.id as "negocioId",
@@ -212,6 +214,9 @@ export async function resolverIncidencia(s: Staff, id: string, motivo: string, E
     if (await esSuPersona(c, s.id, i.rep)) return { ok: false, mensaje: E2("Esa entrega es tuya (tu cuenta o una que se juntó con la tuya es la del repartidor): la resuelve otra persona del equipo.", "That delivery is yours (your account or one merged with yours is the driver’s): another team member resolves it.") } as const;
     if (await esSuNegocio(c, s.id, i.negocio)) return { ok: false, mensaje: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") } as const;
     if (i.status !== "open") return { ok: false, mensaje: "Ya estaba resuelta." } as const;
+    // 0829 · El caso de un cobro en efectivo sin decidir no se cierra con un texto: el pedido seguiría parado y nadie lo vería. Se resuelve decidiendo el cobro.
+    const cobro = (await (await import("./cobro-tardio")).cobroDeIncidencias(c, [id])).get(id);
+    if (cobro) return { ok: false, mensaje: E2("Este caso espera que decidas si el repartidor cobró ese pedido. Al decidirlo se cierra solo.", "This case is waiting for you to decide whether the driver collected that order. Once you decide, it closes by itself."), cobro, numero: (await c.query<{ n: string }>(`select o.number as n from delivery_incidents i join operations o on o.id = i.operation_id where i.id = $1::bigint`, [id])).rows[0]!.n } as const;
     await c.query(`update delivery_incidents set status = 'resolved', resolution = $2, resolved_by = $3, resolved_at = now() where id = $1::bigint`, [id, m, s.id]);
     await c.query(`update queue_items set status = 'decided', decision = 'resuelta', reason = $2, decided_by = $3, decided_at = now() where queue = 'entrega' and subject_kind = 'delivery_incident' and subject_id = $1 and status = 'open'`, [id, m, s.id]);
     await auditar(c, { actor: s.id, action: "repartidor.incidencia.resolver", targetKind: "user", targetId: i.rep, city: i.city, after: { incidencia: id }, reason: m });
