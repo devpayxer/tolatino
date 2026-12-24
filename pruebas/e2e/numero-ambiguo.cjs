@@ -74,7 +74,8 @@ const auditorias = (k) => sql(`select count(*) from audit_entries where action =
     await abreM(); await p.fill('12.75'); await guardaM(); ok(await espera(() => precio() === '1275'), '«12.75» guarda $12.75');
     await abreM(); await p.fill('127.50'); await guardaM();
     ok(await contiene(m, /\$12\.75 → \$127\.50/) && precio() === '1275', 'de $12.75 a $127.50 (diez veces): enseña el antes y el después y no guarda');
-    await m.screenshot({ path: OUT + 'numero-ambiguo-diez-m.png', fullPage: true });
+    ok(await m.getByRole('button', { name: 'Sí, guardar', exact: true }).first().evaluate((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'la confirmación queda a la vista, sin buscarla');
+    await m.screenshot({ path: OUT + 'numero-ambiguo-diez-m.png' });
     await (await vis(m.getByRole('button', { name: 'Sí, guardar', exact: true }))).click(); ok(await espera(() => precio() === '12750'), '«Sí, guardar» lo guarda');
 
     console.log('3 · Una tienda: el precio con centavos');
