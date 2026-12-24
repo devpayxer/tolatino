@@ -45,6 +45,8 @@ _Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. V
   servicio marcado a una persona no se le da a otra.
 - **Lo que vendes › Servicios:** en «Se cotiza» puedes poner desde cuánto y por cada qué (página, hora, copia…). En un servicio tuyo es
   opcional: vacío, la página dice «Se cotiza». Un servicio de los sugeridos no sale en tu página hasta que le pones precio, también en «Se cotiza».
+**¿Lo haces por video?** Al ponerle precio a un trámite que se suele poder hacer a distancia, el editor te lo pregunta. Si no contestas, tu página dice que es en la oficina.
+
 **Consulta por video o teléfono:** el cliente te escribe en Mensajes y ahí acuerdan el enlace o la llamada; la app todavía no los manda sola.
 
 **La próxima hora libre en tu tarjeta** («Consulta hoy · 4 PM») sale de tu agenda y se actualiza sola. Si no hay una hora libre en los
@@ -72,6 +74,7 @@ próximos 14 días, o no recibes citas en línea, no sale.
 - **A new total arrives while you are looking:** we tell you and show the new one; tick the extras again.
 - **The government fee changes:** the page total changes; a total already sent to you in writing does not.
 - **Someone promises you a result:** be careful: nobody can promise a visa, a green card, a refund or winning a case.
+- **Do you do it by video?** When you price a service that can often be done remotely, the editor asks you. If you don't answer, your page says it is at the office.
 - **Booking the consultation:** «Pick a time» → 3 steps: **Your case** (office, video or phone; your situation; a note), **day and time**,
   **review and send**. You pay $0 today. Some services ask you to choose an option ("For whom: single or
   couple"): price and time change right there, before you send; if the option changes the price, the government fee is separate and the office tells you how much. Some cases bring up to 3 optional questions ("Do you have a

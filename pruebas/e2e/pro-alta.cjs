@@ -132,6 +132,17 @@ const { sql, ok, bien, malo, accion, idDe, cita, op, configurar, primero, B, ENT
     await abre('Sin tarifa GO'); await chip('Sí, va aparte').click(); await chip('Guardar').first().click(); for (let k = 0; k < 40 && sql(`select svc_attrs->>'gx' from items where id = ${S}`) !== 'true'; k++) await D.waitForTimeout(250); ok(sql(`select svc_attrs->>'gx' from items where id = ${S}`) === 'true', 'la oficina la marca en uno suyo');
     await a.goto(B + `/n/${N.id}?tab=svc`); await ve(a, 'Sin tarifa GO'); ok(await hay(a, /MÁS LA TARIFA DEL GOBIERNO/) >= 4, 'y su página ya lo dice');
 
+    console.log('── 8b · El video se propone, no se publica solo');
+    const nR = (k) => Number(sql(`insert into items (business_id, module, section_id, name, price_cents, duration_min, svc_kind, svc_attrs, sell, subcategory_id, template_id)
+      select '${N.id}', 'svc', (select id from item_sections where business_id = '${N.id}' and module = 'svc' limit 1), jsonb_build_object('es', 'Remoto ${k}', 'en', 'Remote ${k}'), 0, 30, 'fijo', '{}', false, subcategory_id, id from service_templates
+       where subcategory_id like 'NEG-PRO-%' and svc_kind = 'fijo' and control = 'normal' and 'remoto' = any(marks) order by service_templates.id offset ${k} limit 1 returning id`).split('\n')[0]);
+    const R0 = nR(0), R1 = nR(1), remDe = (id) => sql(`select coalesce(svc_attrs->>'rem', '-') || '/' || sell from items where id = ${id}`), precio = () => D.getByLabel('TU HONORARIO', { exact: true }).filter({ visible: true }).first(), marcado = (n) => D.getByRole('button', { name: n, exact: true }).filter({ visible: true }).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+    const guardaR = async (id) => { await chip('Guardar').first().click(); for (let k = 0; k < 40 && !remDe(id).endsWith('true'); k++) await D.waitForTimeout(250); };
+    await abre('Remoto 0'); await ve(D, /suele poder hacerse por video/); ok(await marcado('En la oficina') === await marcado('También por video o teléfono'), 'lo propone y pregunta, sin nada marcado'); await D.getByText('¿CÓMO LO HACES?').filter({ visible: true }).first().scrollIntoViewIfNeeded(); await D.screenshot({ path: CAP + 'rem-editor-m.png' });
+    await precio().fill('120'); await guardaR(R0); ok(remDe(R0) === '-/true', 'si no contesta, sale solo en la oficina');
+    await abre('Remoto 1'); await chip('También por video o teléfono').click(); ok(!(await hay(D, /suele poder hacerse por video/)), 'al contestar, la pregunta se va'); await precio().fill('130'); await guardaR(R1); ok(remDe(R1) === 'true/true', 'si dice que sí, su página lo ofrece');
+    await a.goto(B + `/n/${N.id}/tramite?s=${R1}`); await ve(a, 'Por video'); await a.goto(B + `/n/${N.id}/tramite?s=${R0}`); await ve(a, 'En la oficina'); ok(!(await hay(a, 'Por video')), 'y el cliente solo ve video donde lo dijo'); sql(`update items set sell = false, removed_at = now() where id in (${R0}, ${R1})`);
+
     console.log('── 9 · El aviso del panel');
     sql(`update items set sell = false, svc_attrs = svc_attrs || '{"alta":true}' where id in (${G}, ${C})`); sql(`update items set sell = false where id = ${S}`);
     await D.goto(B + `/panel/${N.id}`); await ve(D, /tus 2 servicios guardados/); ok(true, 'cuenta los dos del alta, no el que ocultó');

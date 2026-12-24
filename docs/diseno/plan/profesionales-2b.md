@@ -10,7 +10,7 @@ cliente contesta entra en su caso, solo lo ve el despacho; se toma que nunca via
 |---|---|---|
 | **H1** | Las preguntas del sugerido (hasta 3) salen al pedir y la oficina las lee. «Te mandaron el total» y la reseña dicen «más la tarifa del gobierno» | datos personales |
 | **H2** | Las opciones que puso la oficina («Para quién: pareja») se eligen al pedir y cambian precio y tiempo | dinero |
-| **H3** | Activar un sugerido que admite video lo deja propuesto en el editor; la oficina lo confirma | no |
+| **H3** | Activar un sugerido que admite video lo propone en el editor y pregunta, sin nada marcado; si la oficina no contesta, es solo en la oficina (nada de fábrica se publica, proDicho) | no |
 | **H4** | Buscar por necesidad («me llegó una carta de corte») encuentra el trámite | no |
 | **H5** | Lo de licencia: usar «Reglas por estado» cuando esté en `main`; FMCSA y cambiar la forma de cobro del sugerido | permisos |
 
