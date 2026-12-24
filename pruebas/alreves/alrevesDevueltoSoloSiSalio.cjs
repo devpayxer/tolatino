@@ -122,7 +122,7 @@ const casos = [
   // El panel de la noche vuelve a «se liberó su depósito» sin mirar.
   ['panel noche sin soltada', 'apps/web/app/panel/NocheReservas.tsx', '(r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2(', '(r) => (false ? E2("", "") : E2('],
   // La acción del mercado deja de pasar soltada (antes retenida).
-  ['acción mercado sin soltada', 'apps/web/app/panel/acciones-mercado.ts', '(r.ok ? (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) :', '(r.ok ? { ok: true } :'],
+  ['acción mercado sin soltada', 'apps/web/app/panel/acciones-mercado.ts', '(r.ok ? (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true, ...', '(r.ok ? (false ? { ok: true } : { ok: true, ...'],
   // «No me sirve» de la fiesta vuelve a «se liberó tu depósito» sin mirar.
   ['fiesta no me sirve sin soltada', 'apps/web/app/(app)/fiesta/[num]/FiestaEstado.tsx', 'setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok)', 'setFlash(ok)'],
   // La alerta vuelve a llamarse solo «retención renovada».
