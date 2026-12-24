@@ -11,7 +11,7 @@ import { TIPO_SQL } from "./tipo-negocio";
 export async function datosPuerta(negocio: string, c: Pool | PoolClient): Promise<DatosPuerta | null> {
   const x = (await c.query<{ cat: string; tipo: string | null; ov: string | null; hasta: string | null; hoy: string; lic: boolean; bandas: number }>(
     `select b.category_id as cat, ${TIPO_SQL()} as tipo, s.kind_override as ov, s.league_until::text as hasta, (now() at time zone ci.timezone)::date::text as hoy,
-            exists (select 1 from licenses l where l.business_id = b.id and l.kind = 'pa_dhs_childcare' and l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now()))) as lic,
+            exists (select 1 from licenses l where l.business_id = b.id and l.kind = 'pa_dhs_childcare' and l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now())) and licencia_vale(l.id)) as lic,
             (select count(*)::int from care_openings o where o.business_id = b.id and o.removed_at is null) as bandas
        from businesses b join cities ci on ci.id = b.city_id left join insc_settings s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0];
   if (!x) return null;

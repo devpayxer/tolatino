@@ -244,7 +244,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   const ics = () => {
     const p = (n: number) => String(n).padStart(2, "0"), ymd = c.ymd.replace(/-/g, ""), f = (m: number) => `${ymd}T${p(Math.floor(m / 60))}${p(m % 60)}00`;
     const txt = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//To'Latino//Citas//ES", "BEGIN:VEVENT", `UID:${c.numero}@tolatino`, `DTSTART:${f(c.m)}`, `DTEND:${f(c.m + c.dur)}`,
-      ...(reservada ? [`SUMMARY:${sal ? E2("Cita", "Appointment") : prof ? c.negocio.nombre : E2("Cita", "Booking")}`, `URL:${location.origin}/cita/${c.numero}`, `DESCRIPTION:${location.origin}/cita/${c.numero}`]
+      ...(reservada ? [`SUMMARY:${prof ? c.negocio.nombre : E2("Cita", "Booking")}`, `URL:${location.origin}/cita/${c.numero}`, `DESCRIPTION:${location.origin}/cita/${c.numero}`]
         : [`SUMMARY:${nm(c.svc)} · ${c.negocio.nombre}`, `LOCATION:${((c.dom && c.lugar ? c.lugar.texto : c.negocio.direccion) ?? "").replace(/[,;]/g, " ")}`, `DESCRIPTION:${E2("Cita", "Booking")} ${c.numero} · ${withL}`]), "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/calendar" })); a.download = `${c.numero}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };

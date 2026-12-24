@@ -447,8 +447,8 @@ export async function responderInsc(negocio: string, numero: string, paso: PasoI
       };
       return { ok: true };
     }
-    const sinLicencia = await negocioNoRecibeNinos(c, negocio); // Seguridad · S-36 · confirmar o proponer otro grupo es recibir a alguien nuevo
-    if (sinLicencia) return no(sinLicencia.es, sinLicencia.en);
+    const cerrado = await negocioNoRecibeNinos(c, negocio); // Seguridad · S-36 · confirmar o proponer otro grupo es recibir a alguien nuevo
+    if (cerrado) return no(cerrado.es, cerrado.en);
     const cierre = alConfirmar(await puertaInsc(negocio, { id: String(o.det.item_id), k: o.det.k as KindInsc }, c)); if (cierre) return no(cierre.neg.es, cierre.neg.en); // antes de la primera escritura
     if (paso === "otro" && o.det.fecha) {
       // 4ie · Iglesias «Pedir fecha»: la oficina propone otra fecha y franja («AAAA-MM-DD|franja»).
@@ -558,8 +558,8 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc):
       despues = async () => { soltada = vistaSoltada(await soltarRetencion(o.id, { es: "No le sirvió el otro grupo (el cliente)", en: "The other group did not work (the client)" })); await avisarNeg(numero, "biz_insc_alt_no"); };
       return { ok: true };
     }
-    const sinLicencia = await negocioNoRecibeNinos(c, o.biz); // Seguridad · S-36
-    if (sinLicencia) return no(sinLicencia.es, sinLicencia.en);
+    const cerrado = await negocioNoRecibeNinos(c, o.biz); // Seguridad · S-36
+    if (cerrado) return no(cerrado.es, cerrado.en);
     const cierre = alConfirmar(await puertaInsc(o.biz, { id: String(o.det.item_id), k: o.det.k as KindInsc }, c)); if (cierre) return no(cierre.msg.es, cierre.msg.en);
     if (o.mat > 0 && o.pay !== "held") return no("Tu matrícula ya no está retenida. Elige «No me sirve» y pide la inscripción otra vez.", "Your fee is no longer held. Choose “Doesn’t work” and request again.");
     const v = p.v;

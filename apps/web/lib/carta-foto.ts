@@ -7,6 +7,7 @@ import { esClaseImpuesto } from "./clases-impuesto";
 import { leerFotos, motorCarta } from "./compa/carta-lectura";
 import { cfgSql } from "./config";
 import { db } from "./db";
+import { leerDinero } from "./dinero-comun";
 import { borrarObjeto, guardarObjeto, leerObjeto, mediosListos } from "./medios";
 import { menuPanel } from "./menu";
 import { editorDe } from "./modulos-editor";
@@ -181,12 +182,10 @@ async function repetidos(negocio: string, b: BorradorCarta): Promise<string[]> {
 /* ── Agregar al menú ── Lo que el dueño dejó marcado en la revisión, con los precios que él ve escritos. */
 export type AplicarCarta = { clase?: string | null; secciones: { nombre: string; platos: { nombre: string; desc: string; precio: string; tamanos: { n: string; precio: string }[]; opciones: { n: string; precio: string }[] }[] }[] };
 type Listo = { nombre: string; desc: string; cents: number; grupos: { es: string; en: string; req: boolean; max: number; o: { es: string; en: string; cents: number; on: boolean }[] }[] };
-/* Un precio escrito: «8», «8.5», «$8.50». Otra cosa (vacío, «8,50», «1e3») es que falta. */
+/* Un precio escrito, con el lector de toda la app: «8», «8.5», «8,50», «$8.50». Otra cosa (vacío, «1e3», «1.250») es que falta. */
 const precio = (v: unknown, min: number): number | null => {
-  const t = typeof v === "string" ? v.trim().replace(/^\$\s*/, "") : "";
-  if (!/^\d{1,5}(\.\d{1,2})?$/.test(t)) return null;
-  const c = Math.round(Number(t) * 100);
-  return c >= min && c <= PRECIO_MAX ? c : null;
+  const r = typeof v === "string" ? leerDinero(v, { min, max: PRECIO_MAX, cero: min === 0 }) : null;
+  return r?.ok ? r.v : null;
 };
 /* PURA · O todo está completo, o se dice qué falta y no entra nada. */
 export function revisarAplicar(p: unknown): { ok: true; secciones: { nombre: string; platos: Listo[] }[]; platos: number } | NoCarta {

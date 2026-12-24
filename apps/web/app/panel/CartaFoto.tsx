@@ -6,6 +6,7 @@ import * as UI from "@tolatino/ui";
 import { useCallback, useEffect, useRef, useState, useTransition, type ComponentProps } from "react";
 import type { PlatoCarta, VistaCarta } from "@/lib/carta-foto";
 import { CLASE_IMPUESTO_NOMBRE, CLASES_IMPUESTO } from "@/lib/clases-impuesto";
+import { cajaDinero, leerDinero, usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { subirFotoCarta } from "@/lib/subir-foto";
 import { cartaAplicar, cartaDescartar, cartaEmpezar, cartaVer } from "./acciones-carta";
@@ -18,7 +19,10 @@ type Plato = { k: string; nombre: string; desc: string; precio: string; tamanos:
 type Seccion = { nombre: string; platos: Plato[] };
 const MAX = 6;
 const escrito = (c: number | null) => (c === null ? "" : (c / 100).toFixed(2));
-const vale = (t: string, cero = false) => /^\$?\s*\d{1,5}(\.\d{1,2})?$/.test(t.trim()) && (cero || Number(t.replace(/[$\s]/g, "")) > 0);
+// El mismo lector y el mismo tope que el servidor (lib/carta-foto.ts › precio).
+const PRECIO_MAX = 100_000;
+const leido = (t: string, cero = false) => leerDinero(t, { min: cero ? 0 : 1, max: PRECIO_MAX, cero }), vale = (t: string, cero = false) => leido(t, cero).ok;
+const enUsd = (t: string) => { const r = leido(t); return r.ok ? usd(r.v) : undefined; };
 const falta = (p: Plato) => p.nombre.trim().length < 2 || (p.tamanos.length ? p.tamanos.some((o) => !vale(o.precio)) : !vale(p.precio)) || p.opciones.some((o) => !vale(o.precio, true));
 
 export function CartaFoto({ negocio, es, onVolver, onAMano, onListo }: { negocio: string; es: boolean; onVolver: () => void; onAMano: () => void; onListo: (platos: number) => void }) {
@@ -106,13 +110,13 @@ export function CartaFoto({ negocio, es, onVolver, onAMano, onListo }: { negocio
         B.push({ type: "rows", items: [{ key: p.k, t: p.nombre || E2("Plato sin nombre", "Item with no name"), s: p.desc || undefined, dim: !p.va,
           m: [no ? E2(`NO SE LEYÓ: ${no}`, `NOT READ: ${no}`) : "", p.ya ? E2("YA ESTÁ EN TU MENÚ", "ALREADY ON YOUR MENU") : ""].filter(Boolean).join(" · ") || undefined, mFg: no ? "var(--tl-pro-ink)" : undefined,
           sel: { on: p.va, onClick: () => plato(p.k, { va: !p.va }) }, tag: f ? E2("FALTA", "MISSING") : null, tone: "danger",
-          r: p.tamanos.length ? E2(`${p.tamanos.length} tamaños`, `${p.tamanos.length} sizes`) : vale(p.precio) ? `$${p.precio.replace(/[$\s]/g, "")}` : undefined, onClick: () => setAb(abierto ? null : p.k) }] });
+          r: p.tamanos.length ? E2(`${p.tamanos.length} tamaños`, `${p.tamanos.length} sizes`) : enUsd(p.precio), onClick: () => setAb(abierto ? null : p.k) }] });
         if (!abierto) continue;
         B.push({ type: "field", k: E2("NOMBRE", "NAME"), val: p.nombre, max: 60, onChange: (x) => plato(p.k, { nombre: x }) },
           { type: "field", k: E2("DESCRIPCIÓN", "DESCRIPTION"), val: p.desc, max: 140, area: true, rows: 2, onChange: (x) => plato(p.k, { desc: x }) });
-        if (!p.tamanos.length) B.push({ type: "field", k: E2("PRECIO", "PRICE"), val: p.precio, max: 9, pre: "$", im: "decimal", ph: "0.00", onChange: (x) => plato(p.k, { precio: x }) });
+        if (!p.tamanos.length) B.push(cajaDinero(E2, { k: E2("PRECIO", "PRICE"), val: p.precio, min: 1, max: PRECIO_MAX, cero: false, ph: "0.00", onChange: (x) => plato(p.k, { precio: x }) }));
         const lista = (campo: "tamanos" | "opciones", rot: string) => p[campo].forEach((o, j) => B.push(
-          { type: "field", k: `${rot} · ${o.n}`, val: o.precio, max: 9, pre: "$", im: "decimal", ph: "0.00", onChange: (x) => plato(p.k, { [campo]: p[campo].map((q, h) => (h === j ? { ...q, precio: x } : q)) }) },
+          cajaDinero(E2, { k: `${rot} · ${o.n}`, val: o.precio, max: PRECIO_MAX, cero: campo === "opciones", ph: "0.00", onChange: (x) => plato(p.k, { [campo]: p[campo].map((q, h) => (h === j ? { ...q, precio: x } : q)) }) }),
           { type: "acts", items: [{ l: E2(`Quitar «${o.n}»`, `Remove “${o.n}”`), v: "ghost", onClick: () => plato(p.k, { [campo]: p[campo].filter((_, h) => h !== j) }) }] }));
         lista("tamanos", E2("TAMAÑO", "SIZE")); lista("opciones", E2("OPCIÓN, LO QUE SUMA", "OPTION, WHAT IT ADDS"));
         B.push({ type: "acts", items: [{ l: E2("Listo", "Done"), v: "secondary", onClick: () => setAb(null) }] });

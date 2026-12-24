@@ -405,16 +405,21 @@ export async function categoriaQuitar(negocio: string, secId: string, pasarA: st
   });
 }
 
+type OpcionIn = { es: string; en: string; p: string | number; on: boolean; dietary?: Dietary; max?: number; sub?: string | null };
+const leerOpcion = (t: unknown) => leerDinero(t, LIM_NUM.opcion);
+const opcionesDe = (o: unknown) => (Array.isArray(o) ? (o as OpcionIn[]) : []).map((x) => ({ es: txt(x?.es, 40), en: txt(x?.en, 40), cents: numeroDe(x?.p, leerOpcion, 0), on: x?.on !== false, dietary: x?.dietary === undefined ? undefined : leerDietary(x.dietary), max: x?.max, sub: x?.sub })).filter((x) => x.es).slice(0, 30);
+const opcionMal = (o: unknown) => primerMal(...(Array.isArray(o) ? (o as OpcionIn[]) : []).filter((x) => txt(x?.es, 40)).map((x) => [x?.p, leerOpcion] as const));
+
 /* ── Grupo de opciones: crear o guardar (con los platos que lo usan), agotar una opción, duplicar, quitar ── */
-export async function grupoGuardar(negocio: string, grpId: string, p: { es: string; en: string; req: boolean; max: number; o: { es: string; en: string; p: string | number; on: boolean; dietary?: Dietary; max?: number; sub?: string | null }[]; use: string[]; sug?: { item: string; g: number } | null }, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string }> {
+export async function grupoGuardar(negocio: string, grpId: string, p: { es: string; en: string; req: boolean; max: number; o: OpcionIn[]; use: string[]; sug?: { item: string; g: number } | null }, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string }> {
   const nuevo = grpId === "new";
   if (!nuevo && !ID.test(grpId)) return no("Ese grupo no existe.", "That group doesn’t exist.");
   const es = txt(p?.es, 40), en = txt(p?.en, 40);
-  const opts = (Array.isArray(p?.o) ? p.o : []).map((o) => ({ es: txt(o?.es, 40), en: txt(o?.en, 40), cents: numeroDe(o?.p, (t) => leerDinero(t, LIM_NUM.opcion), 0), on: o?.on !== false, dietary: o?.dietary === undefined ? undefined : leerDietary(o.dietary), max: o?.max, sub: o?.sub })).filter((o) => o.es).slice(0, 30);
+  const opts = opcionesDe(p?.o);
   // C-6 (reglas 2 y 4) · Lo que una opción lleva se comprueba igual que lo del plato.
   for (const o of opts) { const x = o.dietary && contradiceTexto(o.dietary); if (x) return no(`«${o.es}»: ${x.es}`, `“${o.en || o.es}”: ${x.en}`); }
   if (es.length < 2) return no("Escribe el nombre del grupo.", "Write the group name.");
-  const malO = primerMal(...(Array.isArray(p?.o) ? p.o : []).filter((o) => txt(o?.es, 40)).map((o) => [o?.p, (t: unknown) => leerDinero(t, LIM_NUM.opcion)] as const));
+  const malO = opcionMal(p?.o);
   if (malO) return no(malO.es, malO.en);
   if (!opts.length) return no("Agrega al menos una opción con nombre.", "Add at least one named option.");
   const use = [...new Set((Array.isArray(p?.use) ? p.use : []).filter((x) => ID.test(String(x))))];

@@ -134,7 +134,7 @@ async function main() {
   for (const x of [null, 'x', {}, { secciones: 'x' }, { secciones: [] }, { secciones: [{ platos: [{ nombre: 'A' }] }] }, { secciones: Array.from({ length: 41 }, () => ({})) }]) { const z = await ACC.cartaAplicar(N.a.id, uno, x); if (z.ok || !z.mensaje?.en) ok(false, 'cuerpo mal formado: se rechaza', x); }
   r = await ACC.cartaAplicar(N.a.id, uno, manda()); ok(!r.ok && /Chivo/.test(r.mensaje.es), 'un precio vacío no entra: lo escribe el dueño', r);
   const B = manda(); B.secciones[0].platos[2].precio = '18.5';
-  for (const p of ['0', '-1', '1e3', '8,50', '1000.01', 'gratis', 8]) { const b = JSON.parse(JSON.stringify(B)); b.secciones[0].platos[2].precio = p; if ((await ACC.cartaAplicar(N.a.id, uno, b)).ok) ok(false, `precio «${p}»: se rechaza`); }
+  for (const p of ['0', '-1', '1e3', '1.250', '1000.01', 'gratis', 8]) { const b = JSON.parse(JSON.stringify(B)); b.secciones[0].platos[2].precio = p; if ((await ACC.cartaAplicar(N.a.id, uno, b)).ok) ok(false, `precio «${p}»: se rechaza`); }
   r = await ACC.cartaAplicar(N.a.id, uno, B); ok(!r.ok && /Con leche|chinola/.test(r.mensaje.es), 'ni una opción sin su precio', r);
   B.secciones[1].platos[0].opciones[1].precio = '0.75';
   Object.assign(B.secciones[0].platos[0], { dietary: { gluten: 'no' }, tags: ['sg'], sell: true, photos: ['https://malo.test/x.png'], status: 'hidden' });

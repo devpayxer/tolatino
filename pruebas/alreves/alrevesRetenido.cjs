@@ -42,7 +42,7 @@ const casos = [
   [G, FC, 'await candadoRetencion(c, x.id);', '', 'devolverQuitada sin candado'],
   [G, `${L}/fotos-decision.ts`, 'MOTIVO_TEXTO[motivoVisible(d.motivo)]', 'MOTIVO_TEXTO[d.motivo]', 'la respuesta dice otro motivo'],
   [G, FR, 'MOTIVO_TEXTO[motivoVisible(motivo as MotivoRechazo)]', 'MOTIVO_TEXTO[motivo as MotivoRechazo]', 'el aviso dice otro motivo'],
-  [G, AP, 'puedeApelar: !ap && Date', 'puedeApelar: !ap && !x.fm && Date', 'su aviso es distinto'],
+  [G, AP, 'puedeApelar: !ap && !x.fin && Date', 'puedeApelar: !ap && !x.fin && !x.fm && Date', 'su aviso es distinto'],
   [G, AP, "|| coalesce(m.rev_capa, '')", "|| coalesce(m.rev_capa, '') || case when retencion_de_foto(m.id) then ':x' else '' end", 'su aviso lleva una marca'],
   [G, M, 'create trigger retencion_su_cola before insert on queue_items', 'create trigger zz before insert on queue_items', 'su apelación sale en la cola general'],
   [G, M, 'create trigger retencion_al_apelar after insert on appeals', 'create trigger zz after insert on appeals', 'su apelación no llega al Admin'],

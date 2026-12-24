@@ -18,12 +18,11 @@ import { fechaCasa, fechaConSigla } from "@/lib/zona";
 const A = UI as unknown as Record<"AdminNote" | "AdminList", ComponentType<any>>;
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 let EN = false;
-const DIA_A: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }, DIA_S: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" };
 // Casa: pausas, pagos de Stripe e historial del plan. Del negocio (tz): las fechas de su plan y sus cobros.
-const fecha = (iso: string | null) => (iso ? fechaCasa(iso, !EN, DIA_A).replace(/\./g, "") : "—");
-const fechaNeg = (iso: string | null, tz: string) => (iso ? fechaConSigla(iso, !EN, tz, DIA_A).replace(/\./g, "") : "—");
-const dia = (iso: string) => fechaCasa(iso, !EN, DIA_S).replace(/\./g, "");
-const diaNeg = (iso: string, tz: string) => fechaConSigla(iso, !EN, tz, DIA_S).replace(/\./g, "");
+const fecha = (iso: string | null) => (iso ? fechaCasa(iso, !EN, { day: "numeric", month: "short", year: "numeric" }).replace(/\./g, "") : "—");
+const fechaNeg = (iso: string | null, tz: string) => (iso ? fechaConSigla(iso, !EN, tz, { day: "numeric", month: "short", year: "numeric" }).replace(/\./g, "") : "—");
+const dia = (iso: string) => fechaCasa(iso, !EN, { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
+const diaNeg = (iso: string, tz: string) => fechaConSigla(iso, !EN, tz, { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
 type EF = (es: string, en: string) => string;
 const CUENTA = (E2: EF): Record<string, [string, string]> => ({ enabled: [E2("Habilitada · recibe pagos", "Enabled · receives payouts"), "var(--tl-open-text)"], pending: [E2("Falta verificar la identidad", "Identity not verified yet"), "var(--tl-pro-ink)"], restricted: [E2("Restringida por Stripe", "Restricted by Stripe"), "var(--tl-pro-ink)"] });
 const SUB = (E2: EF): Record<string, string> => ({ trial: E2("En prueba", "On trial"), active: E2("Activa", "Active"), canceling: E2("Pasa a Free al final del período", "Moves to Free at the end of the period"), past_due: E2("Cobro fallido", "Charge failed"), courtesy: E2("Pro de cortesía", "Courtesy Pro"), ended: E2("Free · el contenido Pro está guardado", "Free · Pro content is saved") });
