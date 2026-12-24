@@ -458,7 +458,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       // POR-8 (23 dic) · Al cliente se le dice que marcaron que no llegó, qué pasó con su depósito y cómo reclamar.
       const queda = seQueda(o);
       await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No llegó · el depósito de ${money(queda)} se queda`, en: `No-show · ${money(queda)} deposit kept` } : undefined);
-      despues = async () => { await avisarCliente(numero, "cita_noshow", { dinero: queda ? QUEDA_BI(queda)
+      if (!pro) despues = async () => { await avisarCliente(numero, "cita_noshow", { dinero: queda ? QUEDA_BI(queda)
         : { es: " Si no fue así, escríbele al negocio.", en: " If that is not right, message the business." } }, { unaVez: `cita_noshow:${o.id}` }); };
       return { ok: true };
     }

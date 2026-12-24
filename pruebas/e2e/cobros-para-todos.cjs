@@ -105,7 +105,7 @@ const CASOS = {
     await cli.goto(`${B}/n/${id}/inscribirme?svc=${item}`); await cli.waitForURL(/tab=svc/, { timeout: 15000 }); C.ok(true, 'con la licencia por verificar no se inscribe por la app: lo manda a su página');
     // El equipo verifica su licencia (sin eso nadie se inscribe: lo prueba alta-respuestas).
     sql(`update licenses set status = 'valid', checked_at = now(), number = coalesce(number, 'PRUEBA-1'), expires_on = current_date + 300 where business_id = '${id}' and kind = 'pa_dhs_childcare'`);
-    const llenar = async () => { await cli.goto(`${B}/n/${id}/inscribirme?svc=${item}`); await cli.getByText('TU NIÑO O NIÑA').first().waitFor({ timeout: 15000 }); await (await vis(cli.getByLabel('Nombre de pila'))).fill('Leo'); await (await vis(cli.getByLabel('Edad'))).selectOption('5');
+    const llenar = async () => { await cli.goto(`${B}/n/${id}/inscribirme?svc=${item}`); await cli.getByText('TU NIÑO O NIÑA').first().waitFor({ timeout: 15000 }); await (await vis(cli.getByLabel('Nombre de pila'))).fill('Leo'); await (await vis(cli.getByLabel('Edad'))).selectOption('2');
       await clic(cli.getByRole('checkbox', { name: /Soy su mamá/ })); const t0 = await texto(cli); await clic(cli.getByRole('button', { name: 'Continuar' }));
       if (!(await vis(cli.locator('button[role="radio"][aria-checked="true"]')))) { const r = await vis(cli.locator('button[role="radio"]:not([disabled])')); if (r) await r.click(); }
       await clic(cli.getByRole('button', { name: 'Continuar' })); await cli.getByText('BUENO SABER').first().waitFor(); return t0 + ' ' + await texto(cli); };

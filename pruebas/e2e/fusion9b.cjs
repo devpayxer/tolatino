@@ -119,6 +119,14 @@ const CASOS = {
   },
   'city_waitlist.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into city_waitlist (user_id, source, city_name) values ($1, 'city', 'Pottsville') returning id`, [x.D])).id}` }],
   'operations.user_id': async (x) => [{ donde: `id = ${x.op}` }, { donde: `id = ${x.opH}`, que: 'un pedido en el negocio de la cuenta que queda (la app lo deja)' }],
+  // P-3 (0558) · Lo apartado en un mercado de agricultores (no cobra nada) se mueve, también en el puesto que lleva la cuenta que queda.
+  'puesto_apartados.user_id': async (x) => {
+    const aparta = async (nombre) => { const p = (await x.q1(`insert into mercado_puestos (business_id, city_id, nombre) values ('mercado-agricultores-hzl', 'hzl', $1) returning id`, [nombre])).id;
+      return { p, id: (await x.q1(`insert into puesto_apartados (puesto_id, business_id, city_id, user_id, clave, nombre, puesto_nombre, fecha, abre_at, cierra_at, corte_at, responde_antes, total_cents)
+        values ($1, 'mercado-agricultores-hzl', 'hzl', $2, gen_random_uuid(), 'Rosa', $3, current_date + 3, now() + interval '3 days', now() + interval '3 days 6 hours', now() + interval '2 days', now() + interval '1 day', 500) returning id`, [p, x.D, nombre])).id }; };
+    const a = await aparta('Verduras F9B'), b = await aparta('Quesos F9B'); await x.q(`update mercado_puestos set vendedor_id = $2, vendedor_at = now() where id = $1`, [b.p, x.H]);
+    return [{ donde: `id = ${a.id}` }, { donde: `id = ${b.id}`, que: 'apartó en el puesto que lleva la cuenta que queda' }];
+  },
   'payments.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into payments (operation_id, user_id, business_id, amount_cents) values ($1, $2, $3, 1200) returning id`, [x.op, x.D, x.biz])).id}` }],
   'rentals.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into rentals (operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, payment_method)
       values ($1, $2, $3, 'hzl', $4, '{"es":"Carro","en":"Car"}', 5000, 0, 2, 10000, current_date + 1, current_date + 3, now() + interval '1 day', 'pm_prueba_f9b') returning id`, [x.op, x.biz, x.D, x.item])).id}` }],

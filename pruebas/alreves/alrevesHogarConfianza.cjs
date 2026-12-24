@@ -9,7 +9,7 @@ const CF = 'apps/web/lib/confianza.ts', AH = 'apps/web/app/admin/acciones-confia
 const casos = [
   [V, M + '0832_confianza_lectura_filtros.sql', "case when k.tipo in ('licencia', 'registro') and permiso_vigente", "case when permiso_vigente"], // el seguro puede salir verificado
   [V, M + '0832_confianza_lectura_filtros.sql', "then 'declarada' else 'sin' end", "then 'verificada' else 'sin' end"], // lo declarado sale verificado
-  [V, M + '0832_confianza_lectura_filtros.sql', "and permiso_vigente(b.id, k.key)) then pone := pone || 'lic'", ") then pone := pone || 'lic'"], // el filtro sin revisar
+  [V, M + '1142_aviso_de_cuenta_de_cobro_para_todos.sql', "and permiso_vigente(b.id, k.key)) then pone := pone || 'lic'", ") then pone := pone || 'lic'"], // el filtro sin revisar
   [V, M + '0830_confianza_declarada.sql', "\n     and (d.expires_on is null or d.expires_on >= fecha_en_ciudad(b.city_id, now()))", ''], // lo vencido cuenta
   [V, 'apps/web/lib/apartados.ts', 'import "server-only";', 'import "server-only";\nconst _x = "update business_declarations set status = 1";'], // otra puerta
   [V, CF, 'if (a?.status === "removed") return { no: "retirada" };', ''], // redeclara lo retirado

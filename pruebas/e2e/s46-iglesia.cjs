@@ -47,36 +47,36 @@ const barrido = () => execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}'
     const pausar = async () => { await caso(); await clic(btn(pa, 'Pausar mientras decides')); await clic(btn(pa, 'Mientras revisamos la solicitud.')); await clic(pa.getByRole('button', { name: 'Pausar', exact: true })); return espera(() => sql(`select modules_off->'svc'->>'reason' like 'Pausa por revisión%' from businesses where id = '${NEG}'`) === 't'); };
     ok(await pausar(), 'el equipo pone la iglesia en pausa mientras decide');
     barrido();
-    ok(await espera(() => avisos(M) === 'insc_fe_espera'), 'quien tiene su fecha mañana: «Espera antes de ir», y no «Es mañana»');
+    ok(await espera(() => avisos(M) === 'insc_fen_espera'), 'quien tiene su fecha mañana: «Espera antes de ir», y no «Es mañana»');
     ok([P, C].every((x) => avisos(x) === '') && est(P) === 'pending||' && est(C) === 'confirmed||', 'los demás no se enteran y su fecha sigue');
-    barrido(); ok(avisos(M) === 'insc_fe_espera', 'el aviso sale una vez');
+    barrido(); ok(avisos(M) === 'insc_fen_espera', 'el aviso sale una vez');
     const p0 = await pag(TEL[0]); await p0.goto(B + `/insc/${M}`);
     ok(await contiene(p0, 'EN ESPERA') && await contiene(p0, 'No vayas todavía'), 'su pantalla dice «En espera»'); await p0.waitForTimeout(500); await p0.screenshot({ path: OUT + 's46i-espera-m.png', fullPage: true });
 
     // ── 2 · Se reanuda: sigue en pie ──
     await caso(); await clic(btn(pa, 'Reanudar mientras decides')); await clic(btn(pa, 'El negocio ya mandó pruebas; lo vemos con calma.')); await clic(pa.getByRole('button', { name: 'Reanudar', exact: true }));
     ok(await espera(() => sql(`select modules_off ? 'svc' from businesses where id = '${NEG}'`) === 'f'), 'el equipo la reanuda'); barrido(); barrido();
-    ok(await espera(() => /^insc_fe_espera,(insc_fe_sigue,insc_fe_empieza|insc_fe_empieza,insc_fe_sigue)$/.test(avisos(M))), 'a quien esperaba: «Tu fecha sigue en pie», y vuelve su recordatorio');
+    ok(await espera(() => /^insc_fen_espera,(insc_fen_sigue,insc_fen_empieza|insc_fen_empieza,insc_fen_sigue)$/.test(avisos(M))), 'a quien esperaba: «Tu fecha sigue en pie», y vuelve su recordatorio');
     await p0.reload(); ok(await contiene(p0, 'CONFIRMADA') && !(await texto(p0)).includes('EN ESPERA'), 'su pantalla vuelve a «Confirmada»');
 
     // Una fecha que pasó mientras se revisaba: al reanudar se cancela y se le dice; no se le pide reseña.
-    ok(await pausar(), 'en pausa para la que pasa'); const D = pedir(3, 1, 'confirmed'); barrido(); ok(await espera(() => avisos(D) === 'insc_fe_espera'), 'también espera');
+    ok(await pausar(), 'en pausa para la que pasa'); const D = pedir(3, 1, 'confirmed'); barrido(); ok(await espera(() => avisos(D) === 'insc_fen_espera'), 'también espera');
     sql(`update operations set details = details || jsonb_build_object('starts_on', ((now() at time zone 'America/New_York')::date - 1)::text) where number = '${D}'`); barrido(); barrido();
-    ok(est(D) === 'confirmed||' && avisos(D) === 'insc_fe_espera', 'en espera no se da por terminada aunque pase su día');
+    ok(est(D) === 'confirmed||' && avisos(D) === 'insc_fen_espera', 'en espera no se da por terminada aunque pase su día');
     ok(Number(sql(`select count(*) from operations where number = '${D}' and status = 'confirmed'`)) === 1, 'sigue contando como pendiente');
     sql(`update businesses set modules_off = modules_off - 'svc' where id = '${NEG}'`); barrido(); barrido();
-    ok(await espera(() => est(D) === 'cancelled|seguridad_oculto|system' && avisos(D) === 'insc_fe_espera,insc_fe_paso'), 'al volver el lugar: su fecha pasó, se canceló y puede pedir otra');
+    ok(await espera(() => est(D) === 'cancelled|seguridad_oculto|system' && avisos(D) === 'insc_fen_espera,insc_fen_paso'), 'al volver el lugar: su fecha pasó, se canceló y puede pedir otra');
     sql(`update help_requests set unpaused_at = coalesce(unpaused_at, now()) where id = ${H}`);
 
     // ── 3 · Se confirma: se cancela lo pendiente ──
-    ok(await pausar(), 'otra vez en pausa'); const W = pedir(3, 1, 'confirmed'); barrido(); ok(await espera(() => avisos(W) === 'insc_fe_espera'), 'otra que espera, y su día pasa');
+    ok(await pausar(), 'otra vez en pausa'); const W = pedir(3, 1, 'confirmed'); barrido(); ok(await espera(() => avisos(W) === 'insc_fen_espera'), 'otra que espera, y su día pasa');
     sql(`update operations set details = details || jsonb_build_object('starts_on', ((now() at time zone 'America/New_York')::date - 1)::text) where number = '${W}'`); await caso(); await clic(btn(pa, 'Sancionar'));
     ok(await contiene(pa, 'Se cancela lo pendiente de 4 personas y se les avisa, sin decir por qué. No se puede deshacer.'), 'antes de confirmar se lee a cuántas personas se les cancela');
     await pa.waitForTimeout(500); await pa.screenshot({ path: OUT + 's46i-confirmar-d.png', fullPage: true });
     await clic(btn(pa, 'La ayuda de la iglesia es gratis.')); await clic(pa.getByRole('button', { name: 'Sancionar', exact: true }).last());
     ok(await espera(() => [M, P, C, W].every((x) => est(x) === 'cancelled|seguridad_oculto|admin')), 'lo confirmado y lo que esperaba respuesta se cancela');
-    ok(await espera(() => avisos(P) === 'insc_fe_seg_cx' && avisos(C) === 'insc_fen_seg_cx' && avisos(M).endsWith('insc_fe_seg_cx')), 'a cada persona, su aviso'); barrido();
-    ok(avisos(P) === 'insc_fe_seg_cx' && sql(`select count(*) from operations where number in ('${M}', '${P}', '${C}') and details ? 'segAt'`) === '3', 'el barrido no lo repite');
+    ok(await espera(() => avisos(P) === 'insc_fen_seg_cx' && avisos(C) === 'insc_fen_seg_cx' && avisos(M).endsWith('insc_fen_seg_cx')), 'a cada persona, su aviso'); barrido();
+    ok(avisos(P) === 'insc_fen_seg_cx' && sql(`select count(*) from operations where number in ('${M}', '${P}', '${C}') and details ? 'segAt'`) === '3', 'el barrido no lo repite');
     const tx = [P, C].map((x) => sql(`select title || ' ' || body from notifications where ref_kind = 'enrollment' and ref_id = '${x}' order by id desc limit 1`));
     ok(!tx.some((t) => /estafa|segurid|reporte|dinero/i.test(t)) && tx[0].includes('No es culpa tuya') && !/advent/i.test(tx[1]), 'ningún aviso dice por qué, y el de consejería no nombra el lugar');
     ok(est(R) === 'done||', 'lo que ya pasó no se toca');
