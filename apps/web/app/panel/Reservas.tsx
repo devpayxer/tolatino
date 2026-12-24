@@ -14,6 +14,7 @@ import type { Ctx, Editor } from "./Panel";
 import { usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { antesDe, hastaEl } from "@/lib/plazo-txt";
+import { verBloque } from "./ver-bloque";
 
 export type RsvPanel = {
   vivas?: FilaMesa[]; lista?: Awaited<ReturnType<typeof mesasPanel>>; f?: FiltroMesa; q?: string; pendPed?: number; pendRsv?: number;
@@ -295,7 +296,7 @@ export function reservasModBloques(c: Ctx): Sec {
     ],
     tools: [
       { icon: "search", l: E2("Ver página", "View page"), onClick: () => window.open(`/n/${d.id}?tab=rsv`, "_blank", "noopener") },
-      { icon: "ban", l: E2("Cerrar un día", "Close a day"), onClick: () => { c.setUi({ rsvBk: c.ui.rsvBk ?? { d: 1, sv: "all", ar: "all" } }); setTimeout(() => document.querySelector('[data-rsv-blk="1"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); } },
+      { icon: "ban", l: E2("Cerrar un día", "Close a day"), onClick: () => { c.setUi({ rsvBk: c.ui.rsvBk ?? { d: 1, sv: "all", ar: "all" } }); verBloque("rsv-blk"); } },
       { icon: "home", l: E2("Ver en Hoy", "See in Today"), onClick: () => c.go("hoy") },
     ] });
 
@@ -378,7 +379,7 @@ export function reservasModBloques(c: Ctx): Sec {
   const bk = c.ui.rsvBk as { d: number; sv: string; ar: string } | null | undefined;
   const svL = (x: string) => (x === "all" ? E2("Todo el día", "All day") : x === "almuerzo" ? E2("Almuerzo", "Lunch") : E2("Cena", "Dinner"));
   const arL = (x: string) => (x === "all" ? E2("todas las áreas", "all areas") : areaL(c, x));
-  out.push({ type: "group", k: E2("DÍAS SIN RESERVACIONES", "DAYS WITHOUT BOOKINGS"), link: bk ? E2("Cancelar", "Cancel") : E2("Agregar", "Add"), onLink: () => c.setUi({ rsvBk: bk ? null : { d: 1, sv: "all", ar: "all" } }) });
+  out.push({ type: "group", ancla: "rsv-blk", k: E2("DÍAS SIN RESERVACIONES", "DAYS WITHOUT BOOKINGS"), link: bk ? E2("Cancelar", "Cancel") : E2("Agregar", "Add"), onLink: () => c.setUi({ rsvBk: bk ? null : { d: 1, sv: "all", ar: "all" } }) });
   if (a.blk.length) out.push({ type: "rows", items: a.blk.map((b) => ({ key: b.id, icon: "ban", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)", compact: true, chev: false, t: diaL(c, b.day, b.dia), s: `${svL(b.period)} · ${arL(b.area)}`,
     acts: [{ l: E2("Quitar", "Remove"), v: "soft", icon: "trash", off: c.pending, onClick: () => c.run(() => reservasBloqueo(d.id, { quitar: b.id }), E2("Se abrió otra vez para reservar.", "Open for booking again.")) }] })) });
   else if (!bk) out.push({ type: "note", tone: "info", icon: "calendar", t: E2("Para un evento privado, un feriado o mal tiempo en la terraza: cierra un día, un turno o un área.", "For a private event, a holiday or bad weather on the patio: close a day, a shift or an area.") });

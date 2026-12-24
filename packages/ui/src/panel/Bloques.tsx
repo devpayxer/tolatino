@@ -67,8 +67,8 @@ export type Bloque =
   | { type: "hero"; t: string; s?: string; kn?: number; ph?: string; ini?: string; st: string; stFg: string; stDot: string; plan?: string; planV?: string; kpis: { v: string; k: string; s?: string; sFg?: string; onClick?: Fn }[]; acts: { l: string; icon: string; bg?: string; fg?: string; onClick?: Fn }[] }
   | { type: "kpis"; cols?: string; items: { k: string; v: string; s?: string; sFg?: string; bg?: string; fg?: string; bd?: string; onClick?: Fn }[] }
   | { type: "tabs"; items: { l: string; n?: string; on: boolean; onClick: Fn }[] }
-  | { type: "chips"; k?: string; help?: string; items: { l: string; v: string; onClick?: Fn }[] }
-  | { type: "group"; k: string; first?: boolean; link?: string; onLink?: Fn; link2?: string; onLink2?: Fn }
+  | { type: "chips"; ancla?: string; k?: string; help?: string; items: { l: string; v: string; onClick?: Fn }[] }
+  | { type: "group"; ancla?: string; k: string; first?: boolean; link?: string; onLink?: Fn; link2?: string; onLink2?: Fn }
   | { type: "rows"; k?: string; link?: string; onLink?: Fn; cols?: string; gap?: string; items: Fila[] }
   | { type: "note"; t: string; tone?: "info" | "ok" | "warn" | "danger" | "ink"; icon?: string; cta?: string; onCta?: Fn }
   // 8i · Sin cta: el mismo aviso PRO, solo informativo (dentro de las apps de las tiendas no se ofrece comprar Pro).
@@ -340,12 +340,12 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
           </span>))}
       </div>);
     case "chips": return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div data-ancla={b.ancla} style={{ scrollMarginTop: 96, display: "flex", flexDirection: "column", gap: 8 }}>
         {b.k ? <span style={{ ...K, display: "flex", justifyContent: "space-between", gap: 10 }}><span>{b.k}</span>{b.help ? <span style={{ fontWeight: 600, letterSpacing: ".06em" }}>{b.help}</span> : null}</span> : null}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{b.items.map((x, i) => <Chip key={i} variant={x.v} onClick={x.onClick}>{x.l}</Chip>)}</div>
       </div>);
     case "group": return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: b.first ? 0 : 14, borderTop: b.first ? "none" : "1px solid rgba(11,14,18,.08)", marginTop: b.first ? 0 : 6 }}>
+      <div data-ancla={b.ancla} style={{ scrollMarginTop: 96, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: b.first ? 0 : 14, borderTop: b.first ? "none" : "1px solid rgba(11,14,18,.08)", marginTop: b.first ? 0 : 6 }}>
         <span style={K}>{b.k}</span>
         <span style={{ display: "flex", alignItems: "center", gap: 16, flex: "none" }}>
           {b.link2 ? <span role="button" onClick={b.onLink2} tabIndex={0} onKeyDown={tecla(b.onLink2)} style={{ font: "700 12px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>{b.link2}</span> : null}
