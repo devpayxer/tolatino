@@ -9,6 +9,7 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { sillaInvitarCobro } from "./acciones-servicios";
 import { subirFoto } from "@/lib/subir-foto";
 import type { Persona, Servicio, SvcPanel } from "@/lib/servicios";
+import { cambiosDePrecio, firmaCambios } from "@/lib/modelo-precios";
 import { citasGuardar, citasModulo, modeloGuardar, servicioGuardar, servicioMover, servicioQuitar, servicioVisible, sillaGuardar, type ServicioIn } from "./acciones-servicios";
 import type { Ctx, Sec } from "./Panel";
 import { ponPrecioNota, ponPrecioTag, sugeridosCatBloques } from "./SugeridosCat";
@@ -429,11 +430,15 @@ export function modeloDetalle(c: Ctx): Sec {
   const { E2 } = c, X = S(c), M = MODEL(c);
   const F = c.form<FMod>("det:svm", { model: X.model, rent: X.rent != null ? String(X.rent / 100) : "", comm: X.comm ?? 60 }), d = F.d;
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("SERVICIOS", "SERVICES"), t: E2("Cómo trabaja tu negocio", "How your business works"), s: E2("Cambia cómo se ponen los precios y quién maneja la agenda.", "Changes how prices are set and who runs the schedule."), onBack: () => c.closeDet() },
-    { type: "rows", items: (["chair", "comm", "emp"] as const).map((k) => ({ icon: k === "chair" ? "users" : k === "comm" ? "dollar" : "store", t: M[k][0], s: M[k][1], tag: d.model === k ? E2("ASÍ TRABAJAS", "CURRENT") : null, tone: "signal", chev: false, onClick: () => F.set({ model: k }) })) }];
+    { type: "rows", items: (["chair", "comm", "emp"] as const).map((k) => ({ icon: k === "chair" ? "users" : k === "comm" ? "dollar" : "store", t: M[k][0], s: M[k][1], tag: X.model === k ? E2("ASÍ TRABAJAS", "CURRENT") : d.model === k ? E2("ELEGIDO", "CHOSEN") : null, tone: X.model === k ? "signal" : "pro", chev: false, onClick: () => F.set({ model: k }) })) }];
   if (d.model === "chair") out.push({ type: "field", k: E2("RENTA DE LA SILLA · POR SEMANA · OPCIONAL", "CHAIR RENT · PER WEEK · OPTIONAL"), val: d.rent, pre: "$", im: "decimal", max: 6, onChange: (v) => F.set({ rent: v.replace(/[^0-9.]/g, "").slice(0, 6) }), help: E2("Solo para tus cuentas: el cliente no lo ve.", "Only for your records: clients don’t see it.") });
   if (d.model === "comm") out.push({ type: "step", t: E2("Le toca a cada quien", "Each person gets"), s: E2("De cada servicio.", "Of each service."), v: `${d.comm} %`, onM: () => F.set({ comm: Math.max(0, d.comm - 5) }), onP: () => F.set({ comm: Math.min(100, d.comm + 5) }) });
+  // Antes de cambiar se enseña qué precios cambian, uno por uno; el botón lo dice y el servidor lo comprueba (firmaCambios).
+  const cambian = cambiosDePrecio(X.preciosSilla ?? [], X.model, d.model).filter((x) => X.gente.some((p) => p.id === x.member)), cobra = (n: number) => (n ? fp(n) : E2("sin precio", "no price"));
   if (d.model !== X.model) out.push({ type: "note", tone: "warn", icon: "info", t: d.model === "chair" ? E2("Con sillas rentadas cada uno pone su precio en cada servicio y decide si confirma al instante y su depósito.", "With rented chairs each sets their price on each service and decides instant approval and deposit.") : E2("Todos cobran el precio del negocio; las reglas de citas son las del negocio.", "Everyone charges the business’s price; booking rules are the business’s.") });
-  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: true, apply: (x: FMod) => modeloGuardar(c.d.id, x.model, x.model === "chair" && x.rent ? parseFloat(x.rent) : null, x.model === "comm" ? x.comm : null), onDone: () => c.closeDet() } };
+  if (cambian.length) out.push({ type: "rows", k: E2(`PRECIOS QUE CAMBIAN · ${cambian.length}`, `PRICES THAT CHANGE · ${cambian.length}`), items: cambian.map((x) => { const s = X.servicios.find((z) => z.id === x.item)!, p = X.gente.find((z) => z.id === x.member)!; return { key: `${x.item}:${x.member}`, icon: "dollar", t: `${E2(s.name.es, s.name.en || s.name.es)} · ${first(p.nombre)}`, s: E2(`Hoy ${cobra(x.de)}`, `Today ${cobra(x.de)}`), r: cobra(x.a), chev: false }; }) },
+    { type: "note", tone: "info", icon: "info", t: d.model === "chair" ? E2("Vuelven los precios que tenía cada silla. Las citas ya pedidas conservan el precio que el cliente aceptó.", "Each chair’s earlier prices come back. Bookings already made keep the price the client accepted.") : E2("Los precios de cada silla se guardan por si vuelves a rentar. Las citas ya pedidas conservan el precio que el cliente aceptó.", "Each chair’s prices are kept in case you rent chairs again. Bookings already made keep the price the client accepted.") });
+  return { blocks: out, ed: { F, l: cambian.length ? E2("Cambiar y guardar", "Change and save") : E2("Guardar", "Save"), valid: true, apply: (x: FMod) => modeloGuardar(c.d.id, x.model, x.model === "chair" && x.rent ? parseFloat(x.rent) : null, x.model === "comm" ? x.comm : null, firmaCambios(cambian)), onDone: () => c.closeDet() } };
 }
 
 /* ── Citas: las reglas (Panel v2 · k === 'citas') ── */

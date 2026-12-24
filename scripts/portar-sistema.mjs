@@ -526,6 +526,8 @@ const FOTO = {
     ["borderRadius: d ? 14 : 13,\n        background: t.image ? `center/cover url(${t.image})`", "borderRadius: d ? 14 : 13,\n        background: t.image ? `center/cover ${__ds_scope.__fondo(t.image, d ? 112 : 84)}`"],
   ],
   "listing/OwnerCard.js": [
+    // 24 dic · «Hoy» sin datos no deja la línea ni el hueco vacíos debajo de la frase.
+    ["  const Cols = /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      display: 'grid',\n      gridTemplateColumns: 'repeat(3,minmax(0,1fr))'", "  const Cols = !cols.length ? null : /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      display: 'grid',\n      gridTemplateColumns: 'repeat(3,minmax(0,1fr))'"],
     ["marginLeft: -6,\n      borderRadius: 99,\n      border: '2px solid var(--tl-white)',\n      background: 'center 25%/cover url(' + p + ')'", "marginLeft: -6,\n      borderRadius: 99,\n      border: '2px solid var(--tl-white)',\n      background: 'center 25%/cover ' + __ds_scope.__fondo(p, desktop ? 34 : 30)"],
     ["minHeight: 250,\n      background: 'center 25%/cover url(' + photo + ')'", "minHeight: 250,\n      background: 'center 25%/cover ' + __ds_scope.__fondo(photo, 220)"],
     ["flex: 'none',\n      background: 'center 25%/cover url(' + photo + ')'", "flex: 'none',\n      background: 'center 25%/cover ' + __ds_scope.__fondo(photo, 64)"],
