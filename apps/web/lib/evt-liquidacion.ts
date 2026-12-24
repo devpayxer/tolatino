@@ -462,9 +462,9 @@ export async function retenerLiquidacion(s: Staff, id: string, motivo: string): 
     const x = (await c.query<{ city: string; st: string; biz: string; hk: string | null; mia: boolean }>(`select ${MIA("$3")} as mia, s.city_id as city, s.status as st, s.business_id as biz, s.hold_kind as hk from event_settlements s where s.id = $1::bigint and ${CIUD} for update`, [id, s.cities, s.id])).rows[0];
     if (!x) return "Esa liquidación no existe.";
     // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni retener ni soltar la liquidación de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, x.biz)) return E2("Esta liquidación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.", "This payout is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     // S-72 · Ni la de boletos que vendió esa persona cuando el negocio era suyo.
     if (x.mia) return E2("Son boletos que vendiste cuando el negocio era tuyo: la decide otra persona del equipo.", "You sold these tickets while the business was yours: another team member decides it.");
-    if (await esSuNegocio(c, s.id, x.biz)) return E2("Esta liquidación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.", "This payout is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     if (!["pending", "held"].includes(x.st)) return "Ya se pagó o va en camino: no se retiene.";
     if (x.st === "held" && x.hk === "admin") return "Ya está retenida por To'Latino.";
     await c.query(`update event_settlements set status = 'held', hold_kind = 'admin', hold_note = $2, held_at = now(), held_by = $3 where id = $1::bigint`, [id, m, s.id]);
@@ -486,9 +486,9 @@ export async function soltarLiquidacion(s: Staff, id: string, motivo: string): P
     const x = (await c.query<{ city: string; st: string; hk: string | null; biz: string; mia: boolean; hoy: boolean }>(`select ${MIA("$3")} as mia, evt_tramo_de_hoy(s.business_id, s.tramo) as hoy, s.city_id as city, s.status as st, s.hold_kind as hk, s.business_id as biz from event_settlements s where s.id = $1::bigint and ${CIUD} for update`, [id, s.cities, s.id])).rows[0];
     if (!x) return "Esa liquidación no existe.";
     // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni retener ni soltar la liquidación de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, x.biz)) return E2("Esta liquidación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.", "This payout is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     // S-72 · Ni la de boletos que vendió esa persona cuando el negocio era suyo.
     if (x.mia) return E2("Son boletos que vendiste cuando el negocio era tuyo: la decide otra persona del equipo.", "You sold these tickets while the business was yours: another team member decides it.");
-    if (await esSuNegocio(c, s.id, x.biz)) return E2("Esta liquidación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.", "This payout is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     if (x.st !== "held") return "No está retenida.";
     if (x.hk === "disputa" || x.hk === "cuenta") return "Esta retención sale sola cuando se cierre la disputa o la cuenta reciba pagos.";
     if (x.hk === "modo") return E2("Esta retención sale sola cuando los cobros de la fecha y la cuenta del organizador sean del mismo lado (simulador o Stripe).", "This hold releases on its own when the date’s charges and the organizer’s account are on the same side (simulator or Stripe).");
