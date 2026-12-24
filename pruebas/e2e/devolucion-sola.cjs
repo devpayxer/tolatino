@@ -72,6 +72,12 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
   console.log('El banco y Stripe');
   const d = cita({ st: 'expired', p: { base: 'captured' } }); await suelta(d); disputa(d, 'needs_response'); const Rd = await D.saldar(d.idem); ok(Rd[0].e === 'disputada' && /en disputa con tu banco/.test(D.dineroCliente(Rd).es) && devs(d) === 'ninguna' && deuda(d).startsWith('open') && alertas(d) === '0', 'con una disputa abierta, espera');
   sql(`update disputes set status = 'won' where operation_id = ${d.op}`); viejo(d); await D.saldar(d.idem); ok(devs(d) === 'deposit1 1000 done', '… y si el negocio la gana, vuelve');
+  { // La disputa entra entre anotar la devolución y mandarla: no sale, y no cuenta como un «no» de Stripe. Ganada, vuelve sola.
+    const j = cita({ st: 'expired', p: { base: 'captured' } }); await suelta(j); const pj = sql(`select id from payments where operation_id = ${j.op}`);
+    const rj = sql(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values (${pj}, 1000, 'Prueba', 'policy', 'pending', '${j.idem}-p${pj}') returning id`).split('\n')[0];
+    disputa(j, 'needs_response'); await CO.ejecutarDevolucionPago(rj, { nadieMira: true }); const R = await D.saldar(j.idem);
+    ok(R[0].e === 'disputada' && deuda(j).startsWith('open') && sim(j) === '0', 'anotada y sin mandar cuando entró la disputa: la deuda sigue abierta');
+    sql(`update disputes set status = 'won' where operation_id = ${j.op}`); viejo(j); await D.saldar(j.idem); viejo(j); await D.saldar(j.idem); ok(sim(j) === '1000' && deuda(j).startsWith('done'), '… y ganada, vuelve sola una vez'); }
   const wc = cita({ st: 'expired', p: { base: 'captured' } }); await suelta(wc); const { registrarDisputa } = cargarApp('apps/web/lib/disputas.ts'), dp = { stripeId: `dp_wc_${wc.op}`, pi: `pi_sim_sd_${wc.op}_deposit_1`, amount: 1000, reason: 'general', dueBy: null, simulated: true };
   await registrarDisputa({ ...dp, status: 'warning_needs_response' }); await D.saldar(wc.idem); ok(devs(wc) === 'ninguna', 'una consulta del banco también espera'); await registrarDisputa({ ...dp, status: 'warning_closed' }); viejo(wc); await D.saldar(wc.idem); ok(devs(wc) === 'deposit1 1000 done', '… y cerrada sin contracargo, el dinero vuelve');
   const g = cita({ st: 'expired', p: { base: 'captured' } }); await suelta(g); disputa(g, 'lost', 600); await D.saldar(g.idem); ok(devs(g) === 'deposit1 400 done' && deuda(g).startsWith('done'), 'el banco ya devolvió $6: vuelven solo los $4 que faltan');
