@@ -164,6 +164,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     for (const que of ['cancelar', 'pausar', 'saltar']) {
       const p = await plan({ ...lejos, charges_ok: 1 }); await cobrado(p, hoy); const rp = await repDe(p, `now() + interval '3 days'`), r = await PL.planCliente(yo, p.num, que);
       ok(r.ok && !!rp && (await det(rp)).st === 'confirmed', `«${que}»: la que repone a una visita ya pagada sigue en pie`, { r, rp: rp && (await det(rp)).st });
+      if (que === 'cancelar') { const V = (await PL.planVista(yo, p.num)).proximas; ok(V.length === 1 && V[0].cita === rp && V[0].repone === true, 'y el plan cancelado la enseña', V); }
       const p2 = await plan({ next_visit_on: mas(9), next_charge_on: mas(9) }), rn = await repDe(p2, `('${mas(9)}'::date + time '10:00') at time zone 'America/New_York'`), r2 = await PL.planCliente(yo, p2.num, que);
       ok(r2.ok && !!rn && (await det(rn)).st === 'cancelled' && (await p2.pagos()) === 0, `«${que}»: la de un mes que no se cobró se quita`, { r2, st: rn && (await det(rn)).st });
     }

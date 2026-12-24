@@ -1037,7 +1037,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
 export type PlanVista = {
   numero: string; st: "active" | "paused" | "cancelled"; negocio: { id: string; nombre: string; telefono: string | null; foto: string | null; quien: string | null };
   svc: Bi; precio: number; inc: Bi[]; dow: number; nth: number; win: number; meses: number[] | null; casa: string | null; nota: string | null; acceso: string | null;
-  proximas: { fecha: string; cita: string | null; m?: number }[]; cobros: { seq: number; monto: number; at: string }[]; proxCobro: string | null; fallos: number; reintento: string | null;
+  proximas: { fecha: string; cita: string | null; m?: number; repone?: boolean }[]; cobros: { seq: number; monto: number; at: string }[]; proxCobro: string | null; fallos: number; reintento: string | null;
   tarjeta: string | null; empezo: string; visitas: number; cancelado: string | null;
   /* 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · El cobro del mes esperando que confirme con su banco: el intento (solo quien paga ve
      su plan), los minutos que le quedan y cuánto es. */
@@ -1073,15 +1073,15 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
   if (!p) return null;
   const proximas: PlanVista["proximas"] = [];
   // 29 nov (0249) · El que espera la cuenta de cobro del negocio no tiene visitas hasta que siga (no se muestran fechas que no van a pasar).
-  // Decisión DE · En pausa por su razón: solo la visita ya pagada, si queda una.
-  if (p.razon) proximas.push(...(await db().query<{ fecha: string; cita: string; m: number }>(`select (scheduled_at at time zone $2)::date::text as fecha, number as cita, (extract(hour from scheduled_at at time zone $2) * 60 + extract(minute from scheduled_at at time zone $2))::int as m from operations where kind = 'appointment' and details->>'plan' = $1 and status = 'confirmed' and scheduled_at > now() order by scheduled_at limit 1`, [numero, p.tz])).rows);
-  else if (p.st !== "cancelled" && !p.espera) {
+  // Decisión DE · En pausa por su razón, o cancelado (S-88): solo la visita ya pagada, si queda una.
+  if (p.razon || p.st === "cancelled") proximas.push(...(await db().query<{ fecha: string; cita: string; m: number; repone: boolean }>(`select (scheduled_at at time zone $2)::date::text as fecha, number as cita, (extract(hour from scheduled_at at time zone $2) * 60 + extract(minute from scheduled_at at time zone $2))::int as m, details ? 'repone' as repone from operations where kind = 'appointment' and details->>'plan' = $1 and status = 'confirmed' and scheduled_at > now() order by scheduled_at limit 1`, [numero, p.tz])).rows);
+  else if (!p.espera) {
     // 24 dic (S-88) · Las que ya están puestas (la que repone a otra también) mandan; los días que toca se suman, menos los de una visita que se cayó: su lugar lo tiene la de repuesto.
-    const V = (await db().query<{ fecha: string; cita: string; m: number; viva: boolean }>(
-      `select (scheduled_at at time zone $2)::date::text as fecha, number as cita, (extract(hour from scheduled_at at time zone $2) * 60 + extract(minute from scheduled_at at time zone $2))::int as m, status = 'confirmed' and scheduled_at > now() as viva
+    const V = (await db().query<{ fecha: string; cita: string; m: number; repone: boolean; viva: boolean }>(
+      `select (scheduled_at at time zone $2)::date::text as fecha, number as cita, (extract(hour from scheduled_at at time zone $2) * 60 + extract(minute from scheduled_at at time zone $2))::int as m, details ? 'repone' as repone, status = 'confirmed' and scheduled_at > now() as viva
          from operations where kind = 'appointment' and details->>'plan' = $1 and (scheduled_at at time zone $2)::date >= (now() at time zone $2)::date
           and (status in ('confirmed', 'done') or status = 'cancelled' and cancel_reason in ('negocio', 'no_llego')) order by scheduled_at limit 24`, [numero, p.tz])).rows;
-    for (const v of V) if (v.viva) proximas.push({ fecha: v.fecha, cita: v.cita, m: v.m });
+    for (const v of V) if (v.viva) proximas.push({ fecha: v.fecha, cita: v.cita, m: v.m, repone: v.repone });
     let f = p.st === "paused" ? null : p.next;
     if (!f && p.st === "paused") f = siguienteVisita(addD(hoyEn(), 0), p.dow, p.nth, p.meses);
     for (let k = 0; f && k < 5; k++) { if (!V.some((v) => v.fecha === f)) proximas.push({ fecha: f, cita: null }); f = siguienteVisita(f, p.dow, p.nth, p.meses); }

@@ -124,7 +124,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   }
   if (aDom && c.st === "done" && c.noshow) H.done = ["warning", "bg-danger/10", "var(--tl-danger)", E2("No había nadie", "Nobody home"), `${autoDom ? E2(`${c.negocio.nombre} llegó a donde está tu carro y no encontró a nadie. `, `${c.negocio.nombre} arrived where your car is and found no one. `) : E2(`${c.negocio.nombre} llegó y no pudo entrar. `, `${c.negocio.nombre} arrived and could not get in. `)}${c.dep && cobrado && queda > 0 ? E2(`El depósito de ${dinero(queda)} se queda con el negocio.`, `The ${dinero(queda)} deposit stays with the business.`) : E2("No se cobró nada.", "Nothing was charged.")}`, E2("NO HABÍA NADIE", "NOBODY HOME"), "bg-danger/10", "var(--tl-danger)"];
   // 24 dic (S-88) · La visita de un plan ya la paga el mes: nunca «no se cobró nada». Dice si se repone (con su fecha), si cuenta como hecha o si lo revisa el equipo.
-  const dePlan = c.plan && !c.dep ? c.plan : null, repF = c.repuestaDia ? cap(`${diaCorto(es, c.repuestaDia)}`) : "";
+  const dePlan = c.plan && !c.dep ? c.plan : null, sinDar = c.st === "done" && c.noshow, repF = c.repuestaDia ? diaCorto(es, c.repuestaDia).replace(es ? "," : /$^/, "") : "";
   if (dePlan && c.st === "done" && c.noshow) H.done = [H.done![0], H.done![1], H.done![2], H.done![3], `${E2(`${c.negocio.nombre} llegó y no pudo entrar. `, `${c.negocio.nombre} arrived and could not get in. `)}${c.repuesta ? E2("Tu plan repone esta visita sin costo. Si vuelve a pasar, con esa o con otra del mes, cuenta como hecha.", "Your plan makes up this visit at no cost. If it happens again, with that one or another this month, it counts as done.") : c.planCuenta ? E2("Tu plan ya repuso una visita, así que esta cuenta como hecha.", "Your plan already made up a visit, so this one counts as done.") : E2("No pudimos poner otra fecha sola: nuestro equipo lo revisa.", "We could not set a new date automatically: our team is reviewing it.")}`, H.done![5], H.done![6], H.done![7]];
   if (c.rubro && c.st === "ok" && !c.paso) H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", aDom ? E2("Visita confirmada", "Visit confirmed") : E2("Cita confirmada", "Booking confirmed"),
     aDom ? `${E2(`${cap(diaL)}: llega entre ${win}.`, `${cap(diaL)}: arrives between ${win}.`)}${c.con ? E2(` Va ${c.con.nombre}.`, ` ${c.con.nombre} is coming.`) : ""}` : `${cap(diaL)}${E2(" a las ", " at ")}${horaL(c.m)}${c.veh ? ` · ${c.veh}` : ""}.`, E2("CONFIRMADA", "CONFIRMED"), "bg-signal/20", "var(--tl-open-text)"];
@@ -153,7 +153,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   const steps = [{ label: E2("Solicitud enviada", "Request sent"), time: horaL(c.enviada), state: "done" },
     { label: pend ? `${E2("Esperando a ", "Waiting for ")}${who1}` : ok || done ? (c.auto ? E2("Confirmada al instante", "Confirmed instantly") : `${E2("Confirmada por ", "Confirmed by ")}${who1}`) : alt ? E2("Propuso otra hora", "Proposed another time") : c.st === "no" ? E2("No pudo tomarla", "Could not take it") : c.sinMarcar ? E2("Quedó sin marcar", "Left unmarked") : c.st === "exp" ? E2("Sin respuesta", "No reply") : E2("Cancelada", "Cancelled"),
       time: c.contestada != null ? horaL(c.contestada) : pend ? `~${mins.toUpperCase()}` : "", state: pend || alt ? "current" : "done" },
-    ...(dead ? [] : [{ label: E2("Tu cita", "Your appointment"), time: `${diaS} ${horaL(c.m)}`.toUpperCase(), state: done ? "done" : ok ? "current" : "next" }, { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" }])];
+    ...(dead ? [] : [{ label: E2("Tu cita", "Your appointment"), time: `${diaS} ${horaL(c.m)}`.toUpperCase(), state: done ? "done" : ok ? "current" : "next" }, ...(sinDar ? [] : [{ label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" }])])];
   // Auto y Hogar: el camino de la visita (diseño: en camino → en tu casa / en el taller → trabajando → listo).
   if (c.rubro && (ok || done) && !c.noshow) {
     // 21 dic (Auto D-3) · La hora de cada paso que ya pasó (de los eventos de la lista blanca; hoy solo la hora, otro día con su fecha).
@@ -349,7 +349,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
             </div>
           </div>
         )}
-        {done && (
+        {done && !sinDar && (
           <div data-screen-label="Cita · calificar" className="rounded-[20px] border border-ink/[.07] bg-white p-4 text-center">
             {c.resena ? (
               <button type="button" onClick={() => router.push(`/n/${c.negocio.id}/resena/tuya`)} className="flex w-full items-center justify-center gap-2 text-[13px] font-bold"><Icon name="check" size={15} color="var(--tl-open)" />{E2("Tu reseña está publicada", "Your review is posted")}<span className="text-action">{E2("Ver", "See")}</span></button>

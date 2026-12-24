@@ -88,7 +88,7 @@ export function PlanEstado({ p, es, pago, franja, bajo = false }: { p: PlanVista
               <button key={v.cita ?? v.fecha} type="button" disabled={!v.cita} onClick={() => v.cita && router.push(`/cita/${v.cita}`)} className="flex items-center gap-3 rounded-[14px] border border-ink/[.08] px-3 py-2.5 text-left">
                 <span className="h-10 w-10 flex-none rounded-xl bg-photo-bg" style={fondo(p.negocio.foto, 40)} />
                 <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{`${cap(fL(v.fecha))} · ${v.m === undefined ? win : `${hL(v.m)}–${hL(v.m + 120)}`}`}</span>
-                  <span className="mt-0.5 block font-mono text-[9.5px] font-semibold text-ink/60">{`${i === 0 && p.st === "active" ? E2("PRÓXIMA · ", "NEXT · ") : ""}${dinero(p.precio)}${E2(" AL MES", " A MONTH")}`}</span></span>
+                  <span className="mt-0.5 block font-mono text-[9.5px] font-semibold text-ink/60">{`${i === 0 && p.st === "active" ? E2("PRÓXIMA · ", "NEXT · ") : ""}${v.repone ? E2("REPONE OTRA · SIN COSTO", "MAKES UP ANOTHER · NO COST") : `${dinero(p.precio)}${E2(" AL MES", " A MONTH")}`}`}</span></span>
                 {v.cita && <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" />}</button>))}</div>
           </div>
         )}
