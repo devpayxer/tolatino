@@ -171,7 +171,7 @@ export async function confirmarRetencion(c: PoolClient, staffId: string, id: str
 
 /* Levantarla: se vacían los datos (la base), sale su copia (después de confirmar), y queda lo que dijo una persona de ese contenido: «bien» (puede volver)
    o «regla» (rompe otra: sigue rechazada). */
-export type Levantada = { papel?: true; retenciones: string[]; medias: string[]; publicadas: { media: string; quien: string | null }[]; apelaciones: ApelacionCerrada[] };
+export type Levantada = { papel?: true; activos?: { u: string; caso: string }[]; retenciones: string[]; medias: string[]; publicadas: { media: string; quien: string | null }[]; apelaciones: ApelacionCerrada[] };
 export async function levantarRetencion(c: PoolClient, staffId: string, id: string, motivo: string, destino: "bien" | "regla"): Promise<Levantada | null> {
   await ponerAcceso(c, { equipo: staffId });
   const r = await mediaDe(c, id);
@@ -195,6 +195,7 @@ export async function levantarRetencion(c: PoolClient, staffId: string, id: stri
 }
 export async function despuesDeLevantar(x: Levantada): Promise<void> {
   for (const id of x.retenciones) await sacarCopiaLevantada(id).catch(() => console.error("[retencion] una copia levantada queda para el barrido"));
+  for (const a of x.activos ?? []) await avisar(a.u, "drv_indep_activo", {}, { href: "/repartidor", unaVez: `indep-activo:revision-${a.caso}` }).catch(() => undefined);
   for (const p of x.publicadas) {
     await despuesDePersona(p.media).catch(() => undefined);
     if (p.quien) await avisar(p.quien, "foto_aprobada", {}, { href: `/cuenta/moderacion?k=media&id=${p.media}`, ref: ["media", p.media], sinSms: true }).catch(() => undefined);

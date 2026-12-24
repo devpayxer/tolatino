@@ -94,7 +94,23 @@ async function retenerArchivo(c: PoolClient, x: { dueno: string; url: string; gr
 export async function repasarPapeles(max: number): Promise<number> {
   const n = (await qAcceso<{ n: number }>({ sistema: "retencion" }, `select retencion_papeles_repasar($1::int) as n`, [max])).rows[0]?.n ?? 0;
   await txAcceso({ sistema: "retencion" }, (c) => datosDePapeles(c, null, max)); // y los datos de la cuenta de los que esperan
+  await avisarAdmins();
   return n;
+}
+
+/* Un caso que tiene a alguien sin recibir pedidos: un aviso a cada Admin de su ciudad, una vez por caso, y nunca a la persona de quien es. */
+async function avisarAdmins(): Promise<void> {
+  const L = await qAcceso<{ caso: string; quien: string; admin: string }>({ sistema: "retencion" },
+    `select distinct q.id::text as caso, r.de_quien::text as quien, m.user_id::text as admin from retencion_papeles r join driver_documents d on r.clase = 'documento' and d.id = r.papel_id and d.status = 'approved'
+       join driver_profiles p on p.user_id = r.de_quien and p.indep_status = 'paused' and p.updated_at >= r.puesta_at
+       join retencion_papeles o on o.sha256 = r.sha256 join queue_items q on q.status = 'open' and q.queue = 'medios' and q.subject_kind = 'retencion_legal' and q.subject_id = o.id::text
+       join staff_members m on m.status = 'active' and m.role = 'admin' and (cardinality(coalesce(m.cities, '{}'::text[])) = 0 or r.city_id = any (m.cities))
+      where r.estado = 'espera' and not exists (select 1 from notifications n where n.user_id = m.user_id and n.tpl = 'adm_caso_espera' and n.ref_kind = 'queue_item' and n.ref_id = q.id::text)`);
+  for (const x of L.rows) await avisarCaso(x);
+}
+async function avisarCaso(x: { caso: string; quien: string; admin: string }): Promise<void> {
+  if (await esSuPersona(db(), x.admin, x.quien)) return;
+  await (await import("./avisos")).avisar(x.admin, "adm_caso_espera", {}, { href: "/admin/colas?cola=medios", ref: ["queue_item", x.caso], unaVez: `adm_caso:${x.caso}` });
 }
 
 /* ── ¿Está apartado? ── del equipo, mientras lo mira un Admin o si quedó retenido; de su dueño, solo si su contenido está retenido. */
@@ -141,10 +157,15 @@ export async function archivoDelCaso(staffId: string, id: string): Promise<{ cla
   });
 }
 type Fila = { id: string; clase: Clase; papel: string; sha: string; huellas: string[]; quien: string | null; datos: Buffer | null };
+/* Los documentos antes que lo demás: el orden del barrido (documento, y después el estado de su persona). */
+async function documentosPrimero(c: Q, sha256: string): Promise<void> {
+  await c.query(`select d.id from driver_documents d where d.id in (select r.papel_id from retencion_papeles r where r.clase = 'documento' and r.sha256 = $1) order by d.id for update`, [sha256]);
+}
 const enEspera = async (c: Q, id: string): Promise<Fila[]> => {
   const r = (await c.query<{ sha: string; huellas: string[] }>(`select sha256 as sha, huellas from retencion_papeles where id = $1::uuid and estado = 'espera'`, [id])).rows[0];
   if (!r) return [];
   await candados(c, r.huellas);
+  await documentosPrimero(c, r.sha);
   return (await c.query<Fila>(`select id::text, clase, papel_id::text as papel, sha256 as sha, huellas, quien_subio::text as quien, datos_cifrados as datos from retencion_papeles where sha256 = $1 and estado = 'espera' order by retencion_papeles.id for update`, [r.sha])).rows;
 };
 const bytesDe = async (clave: string | null | undefined): Promise<Buffer | null> => {
@@ -176,8 +197,12 @@ export async function confirmarPapel(c: PoolClient, staffId: string, id: string)
 export async function levantarPapel(c: PoolClient, staffId: string, id: string): Promise<Levantada | null> {
   const L = await enEspera(c, id);
   if (!L.length) return null;
+  const U = unicas(L.flatMap((x) => (x.quien && x.clase === "documento" ? [x.quien] : [])));
+  const enPausa = (await c.query<{ u: string }>(`select user_id::text as u from driver_profiles where user_id = any ($1::uuid[]) and indep_status in ('applying', 'review', 'paused')`, [U])).rows.map((x) => x.u);
   await c.query(`update retencion_papeles set estado = 'levantada', decidida_por = $2::uuid, decidida_at = now() where id = any ($1::uuid[])`, [L.map((x) => x.id), staffId]);
-  return { papel: true, retenciones: [], medias: [], publicadas: [], apelaciones: [] };
+  // Quien no recibía y ahora sí (la base lo activa sola): se le avisa después de confirmar.
+  const activos = (await c.query<{ u: string }>(`select user_id::text as u from driver_profiles where user_id = any ($1::uuid[]) and indep_status = 'active'`, [enPausa])).rows.map((x) => ({ u: x.u, caso: id }));
+  return { papel: true, retenciones: [], medias: [], publicadas: [], apelaciones: [], activos };
 }
 /* La retención de un papel que ya estaba confirmado se levantó: deja de estar apartado (su revisión no cambia). */
 export async function soltarPapeles(c: Q, staffId: string, medias: string[]): Promise<void> {

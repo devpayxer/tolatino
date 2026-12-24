@@ -204,5 +204,5 @@ export async function invitacionConTerminos(tel: string, codigo: string): Promis
 export type PerfilRep = { estado: string; vehiculo: string | null; nombre: string };
 export async function miPerfilRep(userId: string): Promise<PerfilRep | null> {
   if (!UUID.test(String(userId))) return null;
-  return (await db().query<PerfilRep>(`select indep_status as estado, vehicle_kind as vehiculo, display_name as nombre from driver_profiles where user_id = $1::uuid`, [userId])).rows[0] ?? null;
+  return (await qAcceso<PerfilRep>({ usuario: userId }, `select driver_indep_visible(user_id) as estado, vehicle_kind as vehiculo, display_name as nombre from driver_profiles where user_id = $1::uuid`, [userId])).rows[0] ?? null;
 }
