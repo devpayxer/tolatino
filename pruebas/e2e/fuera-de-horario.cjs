@@ -61,6 +61,8 @@ const propone = (num, side, p) => sql(`insert into change_proposals (operation_i
     let P = await CC.porResolver(n); ok(P.length === 4, 'la tarea de Hoy las tiene todas');
     r = await CC.atenderIgual(n, sol, P.find((x) => x.numero === sol).clave, due.id, aud); ok(r.ok && X.est(sol).startsWith('confirmed'), '«La atiendo igual» en una solicitud: queda confirmada');
     r = await CC.atenderIgual(n, a, P.find((x) => x.numero === a).clave, due.id, aud); P = await CC.porResolver(n); ok(r.ok && P.length === 2 && !P.some((x) => [a, sol].includes(x.numero)), 'y salen de la tarea');
+    ok(X.avisos(a, 'reserva_sigue') === 1 && /sigue en pie/.test(X.aviso(a, 'reserva_sigue')) && X.avisos(sol, 'reserva_sigue') === 0, `a la confirmada se le avisa que sigue en pie, y a la solicitud solo que está confirmada («${X.aviso(a, 'reserva_sigue')}»)`);
+    await CC.atenderIgual(n, a, (await fuera(n)).find((x) => x.numero === a).clave, due.id, aud); ok(X.avisos(a, 'reserva_sigue') === 1, 'tocarlo otra vez no repite el aviso');
     s = primero(sql(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges) values ('${n}', 'vacation', '${D(2)}', '${D(5)}', true, '[]'::jsonb) returning id`));
     P = await CC.porResolver(n); ok(P.some((x) => x.numero === a), 'con otro cierre encima se vuelve a preguntar'); quita(s);
     const K = (await CC.porResolver(n)).map((x) => x.clave), R = await CC.cancelarDentro(n, K, 'Ese día no abrimos.', due.id, true, aud);

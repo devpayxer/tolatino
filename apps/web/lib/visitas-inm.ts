@@ -399,7 +399,7 @@ async function abrirOtraHora(c: PoolClient, o: Op, h: HoraVis, actorId: string):
   return t.hasta;
 }
 export type PasoVis = "confirmar" | "otra" | "nopuede";
-export async function responderVisita(negocio: string, numero: string, paso: PasoVis, actorId: string, alt?: string, igual = false): Promise<ResV> {
+export async function responderVisita(negocio: string, numero: string, paso: PasoVis, actorId: string, alt?: string): Promise<ResV> {
   if (!NUM_P.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
   await barrerVisitas({ numero });
   const o0 = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
@@ -422,7 +422,7 @@ export async function responderVisita(negocio: string, numero: string, paso: Pas
       return { ok: true };
     }
     if (o.pausa) return enPausaMsg();
-    if (paso === "confirmar" && !igual && (await cierraVis(c, o, String(o.det.dia), Number(o.det.min)))) return no("Ese día ya no abres a esa hora. Propón otra hora, o ábrela en Hoy › «Reservas en días que cierras» y toca «La atiendo igual».", "You are no longer open at that time. Propose another time, or open it in Today › “Bookings on days you close” and tap “I will still take it”.");
+    if (paso === "confirmar" && (await cierraVis(c, o, String(o.det.dia), Number(o.det.min)))) return no("Ese día ya no abres a esa hora. Propón otra hora, o ábrela en Hoy › «Reservas en días que cierras» y toca «La atiendo igual».", "You are no longer open at that time. Propose another time, or open it in Today › “Bookings on days you close” and tap “I will still take it”.");
     if (paso === "otra") {
       const e = await elegirHora(c, negocio, o, alt);
       if (!e.ok) return e;

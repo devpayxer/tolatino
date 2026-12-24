@@ -644,7 +644,7 @@ async function horaPropuesta(c: Q, o: { id: string; status: string; business_id:
 
 /* ── El restaurante (panel): confirmar, proponer otra hora, no hay mesa, llegaron, no llegaron, se fueron ── */
 export type PasoMesa = "confirmar" | "otra" | "nohay" | "llegaron" | "nollegaron" | "sefueron";
-export async function rsvPaso(negocio: string, numero: string, paso: PasoMesa, actorId: string, alGuardar?: AlGuardar, igual = false): Promise<ResR> {
+export async function rsvPaso(negocio: string, numero: string, paso: PasoMesa, actorId: string, alGuardar?: AlGuardar): Promise<ResR> {
   if (!/^R-\d{1,10}$/.test(numero)) return no("Esa reservación no existe.", "That reservation does not exist.");
   await vencerMesas({ negocio, numero });
   return txAuditada(alGuardar, async (c) => {
@@ -662,7 +662,7 @@ export async function rsvPaso(negocio: string, numero: string, paso: PasoMesa, a
       // «No hay mesa» vale también con su otra hora sin contestar: se retira y la solicitud se cierra.
       const conOtra = paso === "nohay" && o.status === "change_proposed" && (await propuestaDe(c, o.id))?.side === "business";
       if (o.status !== "pending" && !conOtra) return o.status === "expired" ? no("Pasó el tiempo para responder: la solicitud se cerró.", "The time to reply passed: the request was closed.") : ya;
-      if (paso === "confirmar" && !igual && (await cierraMesa(c, negocio, o, o.ymd, hm2m(o.hm), o.area))) return no(...MESA_CIERRA_N);
+      if (paso === "confirmar" && (await cierraMesa(c, negocio, o, o.ymd, hm2m(o.hm), o.area))) return no(...MESA_CIERRA_N);
       await c.query(`update operations set status = $2, answered_at = now(), confirmed_at = case when $2 = 'confirmed' then now() end, updated_at = now() where id = $1`, [o.id, paso === "confirmar" ? "confirmed" : "declined"]);
       if (conOtra) await cerrarPropuestas(c, o.id);
       await ev(paso === "confirmar" ? "accepted" : "declined");

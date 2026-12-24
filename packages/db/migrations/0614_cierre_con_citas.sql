@@ -2,7 +2,7 @@
 --   · plazos_alargar (0597): igual que antes, y además anota en details.plazoAntes el último plazo que se le dijo a la persona, si no había uno anotado. El barrido (lib/cierre-citas.ts ›
 --     avisarPlazos) lo compara con el de ahora y avisa una vez por fecha nueva; después lo quita.
 --   · «La atiendo igual» vive en details.igual ({ymd, m, causa}): no hace falta columna.
---   · Avisos: al cliente, que su solicitud tiene más tiempo; al negocio, que To'Latino lo cerró por unos días y tiene reservas dentro. El de Doctores es neutro.
+--   · Avisos: al cliente, que su solicitud tiene más tiempo, o que su reserva sigue en pie si el negocio la atiende igual; al negocio, que To'Latino lo cerró por unos días y tiene reservas dentro. El de Doctores es neutro.
 --
 -- compatible: la misma función con un dato más en details, un índice y filas nuevas de avisos; la app anterior no los lee. Vuelta atrás: la función de 0597. Repetible.
 begin;
@@ -44,6 +44,10 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
     '{"es":"{negocio} cambió su horario. Te contesta tu solicitud del {dia} a las {hora} antes de {hasta}. No tienes que hacer nada.","en":"{negocio} changed its hours. It will answer your {dia} request at {hora} before {hasta}. You do not need to do anything."}'),
   ('sal_cita_plazo', 'tx', 'cit', true, 'sin_push', true, true, 'cliente', false, null, '{"es":"Tu solicitud tiene más tiempo","en":"Your request has more time"}',
     '{"es":"Te contestan tu solicitud del {dia} antes de {hasta}. No tienes que hacer nada.","en":"Your {dia} request will be answered before {hasta}. You do not need to do anything."}'),
+  ('reserva_sigue', 'tx', 'cit', true, 'sin_push', true, false, 'cliente', false, null, '{"es":"Tu {que} sigue en pie","en":"Your {que} still stands"}',
+    '{"es":"{negocio} cambió su horario de ese día, pero te atiende igual: tu {que} del {dia} a las {hora} sigue en pie. No tienes que hacer nada.","en":"{negocio} changed its hours for that day but will still see you: your {que} on {dia} at {hora} still stands. You do not need to do anything."}'),
+  ('sal_reserva_sigue', 'tx', 'cit', true, 'sin_push', true, true, 'cliente', false, null, '{"es":"Tu {que} sigue en pie","en":"Your {que} still stands"}',
+    '{"es":"Tu {que} del {dia} a las {hora} sigue en pie. No tienes que hacer nada.","en":"Your {que} on {dia} at {hora} still stands. You do not need to do anything."}'),
   ('biz_cierre_dentro', 'biz', null, true, 'sin_push', true, false, 'negocio', false, 'citas', '{"es":"Tienes reservas en días que cierras","en":"You have bookings on days you close"}',
     '{"es":"Tu página está cerrada temporalmente y tienes {cuantas} en esos días. Nada se cancela solo: abre Hoy y decide qué hacer con cada una.","en":"Your page is temporarily closed and you have {cuantas} on those days. Nothing is cancelled automatically: open Today and decide what to do with each one."}')
 on conflict (key) do nothing;

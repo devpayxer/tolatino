@@ -178,8 +178,8 @@ export async function reponerVisita(c: PoolClient, plan: string, v: { id: string
   if (s) {
     const E = await diasEspeciales(c, s.biz, s.hoy, 90);
     // Los días de la semana que abre (sin horario puesto, todos).
-    const W = (await c.query<{ d: number; on: boolean }>(`select weekday as d, open as on from business_hours where business_id = $1 and module = ''`, [s.biz])).rows;
-    const abre = (f: string) => !W.length || W.some((w) => w.on && w.d === new Date(`${f}T12:00:00Z`).getUTCDay());
+    const semana = (await c.query<{ d: number; on: boolean }>(`select weekday as d, open as on from business_hours where business_id = $1 and module = ''`, [s.biz])).rows;
+    const abre = (f: string) => !semana.length || semana.some((w) => w.on && w.d === new Date(`${f}T12:00:00Z`).getUTCDay());
     let f0 = addD(v.ymd, 7);
     for (let j = 0; j < 6 && !abre(f0); j++) f0 = addD(f0, 1);
     // El primer día que sirve, de semana en semana: ya por venir, abierto y sin otra visita del plan.

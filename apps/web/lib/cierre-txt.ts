@@ -8,8 +8,8 @@ export type FueraVista = {
 };
 /* lista null: quien edita la página sin el permiso de pedidos y citas ve solo el número (regla 12). */
 export type ListaFuera = { n: CuentaFuera; lista: FueraVista[] | null; huella: string };
-const DIA = [["dom", "Sun"], ["lun", "Mon"], ["mar", "Tue"], ["mié", "Wed"], ["jue", "Thu"], ["vie", "Fri"], ["sáb", "Sat"]] as const;
-export const diaFuera = (ymd: string): Bi => { const w = DIA[new Date(`${ymd}T12:00:00Z`).getUTCDay()]!, d = Number(ymd.slice(8, 10)), m = Number(ymd.slice(5, 7)); return { es: `${w[0]} ${d}/${m}`, en: `${w[1]} ${m}/${d}` }; };
+const DIA: Bi[] = [{ es: "dom", en: "Sun" }, { es: "lun", en: "Mon" }, { es: "mar", en: "Tue" }, { es: "mié", en: "Wed" }, { es: "jue", en: "Thu" }, { es: "vie", en: "Fri" }, { es: "sáb", en: "Sat" }];
+export const diaFuera = (ymd: string): Bi => { const w = DIA[new Date(`${ymd}T12:00:00Z`).getUTCDay()]!, d = Number(ymd.slice(8, 10)), m = Number(ymd.slice(5, 7)); return { es: `${w.es} ${d}/${m}`, en: `${w.en} ${m}/${d}` }; };
 /* «3 citas y 2 solicitudes». */
 export function cuantas(n: CuentaFuera): Bi {
   const P = ([[n.citas, "cita", "citas", "booking", "bookings"], [n.mesas, "mesa", "mesas", "table", "tables"], [n.visitas, "visita", "visitas", "visit", "visits"], [n.solicitudes, "solicitud", "solicitudes", "request", "requests"]] as const).filter((x) => x[0] > 0);

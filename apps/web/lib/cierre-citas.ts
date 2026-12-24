@@ -43,7 +43,16 @@ export async function porResolver(negocio: string): Promise<Fuera[]> {
   return (await txAcceso({ negocio }, (c) => fueraDeHorario(c, negocio))).filter((x) => !x.igual);
 }
 
-/* «La atiendo igual»: se anota la excepción, atada a esa hora y a ese cierre. Una solicitud, además, se confirma. */
+/* Lo que lee la persona cuando una confirmada queda en un cierre y el negocio la atiende igual: una vez por hora y cierre. En lo delicado, sin el nombre del negocio. */
+const SIGUE = { cita: [{ es: "cita", en: "booking" }, "/cita/", "appointment"], mesa: [{ es: "mesa", en: "table" }, "/reserva/", "table"], visita: [{ es: "visita", en: "visit" }, "/vis/", "visit"] } as const;
+async function avisarSigue(x: Fuera): Promise<void> {
+  const o = (await db().query<{ uid: string; negocio: string; delicado: boolean }>(
+    `select o.user_id as uid, b.name as negocio, coalesce(o.details->>'rubro', '') in ('salud', 'pro') as delicado from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint and o.status = 'confirmed'`, [x.id])).rows[0];
+  const [que, href, ref] = SIGUE[x.motor];
+  if (o) await avisar(o.uid, o.delicado ? "sal_reserva_sigue" : "reserva_sigue", { negocio: o.negocio, que, dia: diaFuera(x.ymd), hora: horaL(x.m) }, { href: `${href}${x.numero}`, ref: [ref, x.numero], unaVez: `reserva_sigue:${x.clave}` });
+}
+
+/* «La atiendo igual»: se anota la excepción, atada a esa hora y a ese cierre. Una solicitud, además, se confirma (con su aviso de siempre); a la confirmada se le avisa que sigue en pie. */
 export async function atenderIgual(negocio: string, numero: string, clave: string, actorId: string, aud: Auditar): Promise<{ ok: true } | No> {
   const r = await tx(async (c): Promise<{ ok: true; x: Fuera } | No> => {
     await candados(c, negocio);
@@ -56,7 +65,8 @@ export async function atenderIgual(negocio: string, numero: string, clave: strin
     return { ok: true, x };
   });
   if (!r.ok) return r;
-  if (r.x.st !== "pend" || r.x.cual !== "hora") return { ok: true };
+  if (r.x.cual !== "hora") return { ok: true };
+  if (r.x.st === "ok") { await avisarSigue(r.x); return { ok: true }; }
   if (r.x.motor === "cita") { const z = await citaPaso(negocio, numero, "confirmar", actorId, (c) => aud(c, "cita.confirmar", { cita: numero, estado: "Confirmada" })); return z.ok ? { ok: true } : z; }
   if (r.x.motor === "visita") { const z = await responderVisita(negocio, numero, "confirmar", actorId); return z.ok ? { ok: true } : z; }
   const z = await rsvPaso(negocio, numero, "confirmar", actorId, (c) => aud(c, "reserva.confirmar", { reservacion: numero, paso: "Confirmada" }));
@@ -105,7 +115,7 @@ async function una(negocio: string, x: Fuera, motivo: string, yo: string, pagar:
 const PLAZO_MIN = 30;
 export async function avisarPlazos(): Promise<number> {
   const R = (await db().query<{ id: string; biz: string; uid: string; numero: string; salud: boolean; negocio: string; ymd: string; hora: string; k: string; hasta: Limite }>(
-    `select o.id::text, o.business_id as biz, o.user_id as uid, o.number as numero, coalesce(o.details->>'rubro', '') = 'salud' as salud, b.name as negocio, (o.scheduled_at at time zone ci.timezone)::date::text as ymd,
+    `select o.id::text, o.business_id as biz, o.user_id as uid, o.number as numero, coalesce(o.details->>'rubro', '') in ('salud', 'pro') as salud, b.name as negocio, (o.scheduled_at at time zone ci.timezone)::date::text as ymd,
             trim(to_char(o.scheduled_at at time zone ci.timezone, 'FMHH12:MI AM')) as hora, extract(epoch from o.respond_by)::bigint::text as k, ${LIMITE_SQL("o.respond_by", "ci.timezone")} as hasta
        from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = o.city_id
       where o.kind = 'appointment' and o.status = 'pending' and o.details ? 'plazoAntes' and coalesce(o.status_detail, '') <> 'seg' and o.respond_by > now()

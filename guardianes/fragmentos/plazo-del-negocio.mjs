@@ -14,6 +14,7 @@ const POR_RELOJ = {
   // No cambian: urgencias, lo que contesta el cliente y lo que no espera respuesta.
   "solicitudes.ts › pedirEm": [2, URGE],
   "citas-salidas.ts › abrirPropuesta": [1, CLIENTE],            // otra hora que propone el negocio
+  "reservas.ts › abrirPropuestaMesa": [1, CLIENTE],             // lo mismo, en una mesa
   "citas-flujo.ts › citaPaso": [1, CLIENTE],                    // qué hacer si no aceptan su seguro
   "apartados.ts › apartadoNegocio": [3, CLIENTE],               // otra talla u otro cambio de su apartado
   "envios.ts › mandarPrecio": [1, CLIENTE],                     // el precio de un envío
