@@ -229,7 +229,7 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
     await ponerAcceso(c, { usuario: userId });
     const o = (await c.query<{ id: string; business_id: string; city_id: string; status: string; ok: boolean; dep: boolean; detalle: string | null }>(
       `select o.id::text, o.business_id, o.city_id, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as ok, o.status_detail as detalle,
-              exists (select 1 from payments p where p.operation_id = o.id and (p.kind = 'deposit' or (p.kind = 'full' and o.kind in ('trip', 'tickets'))) and p.status <> 'failed') as dep
+              exists (select 1 from payments p where p.operation_id = o.id and (p.kind = 'deposit' or (p.kind = 'full' and (o.kind in ('trip', 'tickets') or o.mayoreo and o.cancel_reason = 'no_recogido'))) and p.status <> 'failed') as dep
          from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') for update of o`, [numero, userId])).rows[0];
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     // A-1 · Con la operación ya bloqueada: contra «No se pudo entregar» o «Entregado», la ayuda mira cómo quedó.
