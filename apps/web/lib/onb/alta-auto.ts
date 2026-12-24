@@ -88,7 +88,7 @@ export async function loQueSigue(negocio: string, c: Q = db()): Promise<Sigue[]>
   const fam = new Set([...perfiles.values()].map((p) => p.familia)), base = `/panel/${negocio}`, svc = `${base}/vendes/servicios`;
   const sinPrecio = I.filter((i) => i.sub && !tienePrecio("NEG-AUTO", i.k, i.cents, i.dur, i.a)).length;
   const out: Sigue[] = [{ k: "precio", ok: sinPrecio === 0 && I.some(vivo), n: sinPrecio, href: svc }];
-  if (fam.has("urgencia")) out.push({ k: "h24", ok: b.h24, href: `${base}/vendes/herramienta` }, { k: "pro", ok: b.pro, href: `${base}/cobros` }, { k: "punto", ok: b.punto, href: `${base}/pagina` },
+  if (fam.has("urgencia")) out.push({ k: "h24", ok: b.h24, href: `${base}/vendes/herramienta` }, { k: "pro", ok: b.pro, href: `${base}/cobros/plan` }, { k: "punto", ok: b.punto, href: `${base}/pagina` },
     { k: "grua", ok: I.some((i) => i.k === "grua" && vivo(i)), href: svc });
   const cot = new Set([...perfiles.values()].filter((p) => ["cotiza", "piezas", "flota"].includes(p.familia)).map((p) => p.sub));
   if (cot.size) out.push({ k: "cotiza", ok: I.some((i) => i.sub != null && cot.has(i.sub) && vivo(i)), href: svc });

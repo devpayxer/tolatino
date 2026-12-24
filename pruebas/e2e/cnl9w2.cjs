@@ -56,7 +56,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     const A = await mk('Llaves de la casa');
     await E.moverTramo({ userId: null, papel: 'system' }, A.t.id, 'no_driver');
     ok(await estado(A.t.id) === 'no_driver' && (await cobros(A.t.id)).some((c) => c.status === 'held'), 'el envío quedó en «nadie lo tomó» con su cobro retenido');
-    const kA = llave(), rA = await EC.cancelarEnvioConDevolucion(neg, A.numero, kA);
+    const kA = llave(), rA = await EC.cancelarEnvioConDevolucion(neg, A.numero, kA, true);
     ok(rA.ok && rA.cancelados === 1 && rA.devuelto === null, `cancelado; sin devoluciones (nada capturado): ${JSON.stringify(rA).slice(0, 110)}`);
     ok(await estado(A.t.id) === 'cancelled', 'el tramo quedó cancelado');
     ok(SUELTOS.includes(String(A.t.id)), 'se soltó lo retenido de ese tramo (la misma función del barrido)');
@@ -68,7 +68,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     const Bq = await mk('Caja de pan');
     const kb = (await cobros(Bq.t.id)).find((c) => c.kind === 'leg'); await capturar(kb.id);
     ok((await cobros(Bq.t.id))[0].status === 'captured', `el viaje ya estaba cobrado (${kb.monto} ¢)`);
-    const k1 = llave(), r1 = await EC.cancelarEnvioConDevolucion(neg, Bq.numero, k1);
+    const k1 = llave(), r1 = await EC.cancelarEnvioConDevolucion(neg, Bq.numero, k1, true);
     const d1 = await devs(kb.id);
     ok(r1.ok && await estado(Bq.t.id) === 'cancelled', `cancelado («${EC.textoCancelado(r1).es}»)`);
     ok(d1.length === 1 && d1[0].monto === kb.monto && d1[0].status === 'done' && d1[0].idem === `dev-env-${k1}-c${kb.id}` && d1[0].quien === pide, `una devolución por TODO lo cobrado (${d1[0]?.monto} ¢, ${d1[0]?.status}), con su llave y quién la pidió`);
@@ -82,17 +82,17 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     ok(JSON.stringify((await audits('envio.cancelar_devolucion', NEG))[1].after.devoluciones) === JSON.stringify([d1[0].id]), 'la auditoría de cancelar guarda los ids de SUS devoluciones');
 
     console.log('\n3. La misma llave otra vez');
-    const r1b = await EC.cancelarEnvioConDevolucion(neg, Bq.numero, k1);
+    const r1b = await EC.cancelarEnvioConDevolucion(neg, Bq.numero, k1, true);
     ok(r1b.ok && r1b.ya === true && (await devs(kb.id)).length === 1 && (await audits('envio.cancelar_devolucion', NEG)).length === 2, 'contesta lo que pasó: sin cancelar ni devolver otra vez');
-    const r1c = await EC.cancelarEnvioConDevolucion(neg, Bq.numero, llave());
+    const r1c = await EC.cancelarEnvioConDevolucion(neg, Bq.numero, llave(), true);
     ok(!r1c.ok && /ya terminó/.test(r1c.msg.es) && (await devs(kb.id)).length === 1, 'con otra llave: «ya terminó», nada más');
 
     // Una llave con «_» (comodín de like) no lee devoluciones de otra cancelación: solo las de SU auditoría.
     const Fq = await mk('Sobre');
     const kf = (await cobros(Fq.t.id)).find((c) => c.kind === 'leg'); await capturar(kf.id);
     const kComodin = k1.replace(/[0-9a-f]/g, '_');
-    const rF = await EC.cancelarEnvioConDevolucion(neg, Fq.numero, kComodin);
-    const rF2 = await EC.cancelarEnvioConDevolucion(neg, Fq.numero, kComodin);
+    const rF = await EC.cancelarEnvioConDevolucion(neg, Fq.numero, kComodin, true);
+    const rF2 = await EC.cancelarEnvioConDevolucion(neg, Fq.numero, kComodin, true);
     ok(rF.ok && rF2.ok && rF2.ya === true && rF2.devuelto?.hechas === 1 && rF2.devuelto?.centavos === kf.monto, `la misma llave con «_» contesta solo lo suyo (${rF2.devuelto?.centavos} ¢ de ${kf.monto}), nunca lo de otra llave`);
 
     console.log('\n3b. El camino del negocio en repartidor-dinero.ts no se deja usar para otra cosa');
@@ -125,7 +125,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     const kc = (await cobros(Cq.t.id)).find((c) => c.kind === 'leg'); await capturar(kc.id);
     const parte = await RDM.devolverTramo(S, kc.id, 200, 'Prueba: una parte ya devuelta', `w2-${Date.now()}`);
     ok(parte.ok, 'otra persona ya devolvió una parte (200 ¢)');
-    const k2 = llave(), r2 = await EC.cancelarEnvioConDevolucion(neg, Cq.numero, k2);
+    const k2 = llave(), r2 = await EC.cancelarEnvioConDevolucion(neg, Cq.numero, k2, true);
     const d2 = await devs(kc.id), nueva = d2.find((d) => d.idem === `dev-env-${k2}-c${kc.id}`);
     ok(r2.ok && !!nueva && nueva.monto === kc.monto - 200 && d2.length === 2, `solo se devuelve el resto (${nueva?.monto} ¢ de ${kc.monto})`);
     ok((await cobros(Cq.t.id)).find((c) => c.id === kc.id).dev === kc.monto, 'entre las dos, exactamente lo cobrado: ni un centavo más');
@@ -134,23 +134,24 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     const Dq = await mk('Zapatos');
     const kd = (await cobros(Dq.t.id)).find((c) => c.kind === 'leg'); await capturar(kd.id);
     const sinCambio = async (que, r, rx) => { ok(!r.ok && rx.test(r.msg?.es ?? ''), `${que}: «${(r.msg?.es ?? '').slice(0, 70)}»`); ok(await estado(Dq.t.id) === 'searching' && (await devs(kd.id)).length === 0, '  y no se canceló ni se devolvió nada'); };
-    await sinCambio('otro negocio', await EC.cancelarEnvioConDevolucion({ userId: pide, negocio: OTRO_NEG }, Dq.numero, llave()), /no existe/);
+    await sinCambio('sin el permiso «Cobros» (S-50)', await EC.cancelarEnvioConDevolucion(neg, Dq.numero, llave(), false), /Cobros/);
+    await sinCambio('otro negocio', await EC.cancelarEnvioConDevolucion({ userId: pide, negocio: OTRO_NEG }, Dq.numero, llave(), true), /no existe/);
     await sinCambio('un número raro', await EC.cancelarEnvioConDevolucion(neg, "E-1; drop table x", llave()), /no existe/);
-    await sinCambio('una llave rara', await EC.cancelarEnvioConDevolucion(neg, Dq.numero, "x'; drop"), /Vuelve a abrir la confirmación/);
+    await sinCambio('una llave rara', await EC.cancelarEnvioConDevolucion(neg, Dq.numero, "x'; drop", true), /Vuelve a abrir la confirmación/);
     await suelta(`update feature_flags set enabled = false where key = 'reparto.envios'`);
-    await sinCambio('con el interruptor apagado', await EC.cancelarEnvioConDevolucion(neg, Dq.numero, llave()), /todavía no está disponible/);
+    await sinCambio('con el interruptor apagado', await EC.cancelarEnvioConDevolucion(neg, Dq.numero, llave(), true), /todavía no está disponible/);
     await suelta(`update feature_flags set enabled = true, scope = 'all' where key = 'reparto.envios'`);
     // Con un repartidor en camino: se cancela por «Cancelar · $3», no por aquí.
     const asig = await X.asignar(Dq.t.id, fijo);
     ok(asig.ok && await estado(Dq.t.id) === 'accepted', 'un repartidor del negocio lo aceptó (va en camino)');
-    const rE = await EC.cancelarEnvioConDevolucion(neg, Dq.numero, llave());
+    const rE = await EC.cancelarEnvioConDevolucion(neg, Dq.numero, llave(), true);
     ok(!rE.ok && /ya va en camino/.test(rE.msg.es) && await estado(Dq.t.id) === 'accepted' && (await devs(kd.id)).length === 0, `con un repartidor en camino: no (${rE.msg?.es.slice(0, 50)}), y no se devolvió nada`);
 
     console.log('\n6. La segunda firma: lo grande nace «por aprobar» y no sale a Stripe');
     const Eq = await mk('Mercancía grande');
     const ke = (await cobros(Eq.t.id)).find((c) => c.kind === 'leg'); await capturar(ke.id);
     await atrasar(`update leg_charges set amount_cents = 20000, driver_cents = 15000, platform_cents = 5000 where id = $1::bigint`, [ke.id]);
-    const re = await EC.cancelarEnvioConDevolucion(neg, Eq.numero, llave());
+    const re = await EC.cancelarEnvioConDevolucion(neg, Eq.numero, llave(), true);
     const de = await devs(ke.id);
     ok(re.ok && de.length === 1 && de[0].status === 'awaiting' && de[0].monto === 20000, `lo que pasa de $150 espera a otra persona (${de[0]?.status}, ${de[0]?.monto} ¢)`);
     ok(re.devuelto.porAprobar === 1 && re.devuelto.centavos === 0 && re.devuelto.centavosPorAprobar === 20000, 'la respuesta no promete lo que otra persona todavía tiene que aprobar');

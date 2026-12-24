@@ -6,6 +6,7 @@ import { permisosDe, SIN_PERMISOS } from "./permisos-negocio";
 import { quienValido } from "./quien-belleza";
 import { valor, valores } from "./config";
 import { db } from "./db";
+import { cobroDelPanel } from "./cobro-panel";
 import { yo, type Yo } from "./cuenta";
 import type { Lang } from "./idioma";
 import { TLOnbNeg } from "./onb/datos";
@@ -116,12 +117,12 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   if (!acc.soloVer) await (await import("./suscripcion")).procesar(id).catch(() => undefined);
   const b = (await db().query<{
     id: string; name: string; cat: string; city: string; ciudad: string; ciudad_on: boolean; status: string; plan: string; verified: boolean; review_count: number;
-    attrs: Record<string, any>; items: number; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; from_home: boolean; mods: string[]; evt_aplica: boolean; pausa_cot: string | null; pausa_staff: string | null;
+    attrs: Record<string, any>; items: number; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; from_home: boolean; mods: string[]; evt_aplica: boolean; compa_lee: boolean; pausa_cot: string | null; pausa_staff: string | null;
     email_ok: boolean; owner: string | null; tz: string; dow: number; hm: string; hoy: string; hora: number; open: boolean; closed_today: boolean; created: string;
     status_reason: string | null; temp_until: string | null; temp_reason: string | null; admin_edits: Record<string, unknown>; phone: string | null; owner_phone: string | null;
     email: string | null; sello: string | null; sello_note: string | null; reclamo_aviso: string | null; sub_until: string | null; sub_days: number | null; sub_used: boolean;
   }>(
-    `select b.id, b.name, b.category_id as cat, b.city_id as city, c.name as ciudad, ciudad_abierta_para(c.id, b.owner_user_id) as ciudad_on, b.status, coalesce(s.plan, 'free') as plan,
+    `select b.id, b.name, b.category_id as cat, negocio_compa_lee(b.id) as compa_lee, b.city_id as city, c.name as ciudad, ciudad_abierta_para(c.id, b.owner_user_id) as ciudad_on, b.status, coalesce(s.plan, 'free') as plan,
             coalesce(s.verified, false) as verified, coalesce(s.review_count, 0) as review_count, b.category_attrs as attrs, ${SERVICIOS_CONTADOS("b")} as items, b.logo_url as logo,
             b.about, b.amenities as amen, b.price_level as precio, b.founded_year as fundado,
             -- C-018 · El promedio de lo que vende (módulo principal, solo lo visible) para sugerir su nivel de precio (lib/precio-nivel.ts); solo con «Tu página» ($2).
@@ -235,8 +236,9 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
             count(*) filter (where p.status = 'live' and p.hidden_at is null and p.publish_at > now())::int as prog
        from business_posts p where p.business_id = $1`, [id])).rows[0]!;
   // Cupones por monedas (5g): cuántos en la Comunidad y por aprobar, para «Tu página › Cupones por monedas».
-  const cu = !pag && !ord ? { vivos: 0, pend: 0 } : (await db().query<{ vivos: number; pend: number }>(
-    `select count(*) filter (where status = 'live')::int as vivos, count(*) filter (where status = 'pending')::int as pend from coupons where business_id = $1`, [id])).rows[0]!;
+  const cu = !pag && !ord ? { vivos: 0, pend: 0, codigos: 0, hasta: null } : { ...(await db().query<{ vivos: number; pend: number }>(
+    `select count(*) filter (where status = 'live')::int as vivos, count(*) filter (where status = 'pending')::int as pend from coupons where business_id = $1`, [id])).rows[0]!,
+    ...(await (await import("./cupones")).codigosVivos(id)) }; // los códigos por validar, también en Free
   // 9n · Días especiales (feriados que cierra, vacaciones, días propios con otro horario) y «Abro por temporada»; el catálogo de feriados del año.
   const esp = !pag ? [] : (await db().query<EspecialPanel>(
     `select s.id::text, s.kind, s.date_from::text as desde, s.date_to::text as hasta, s.closed as cerrado, s.ranges, s.label, s.holiday_key as feriado
@@ -258,7 +260,10 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // 9n-23 · Vista del equipo (solo lectura): el aviso arriba, «Guardar» apagado y la dirección leída aquí (la pantalla de Dirección y mapa la pide
     // con una acción que exige ser miembro del negocio).
     soloVer: !!acc.soloVer, dirEquipo: acc.soloVer ? await (await import("./direccion-negocio")).direccionNegocio(id) : null,
-    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica,
+    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica, compaReservado: b.compa_lee !== true,   // Seguridad · S-36 · El Compa no contesta sus Mensajes: el panel no lo ofrece
+    // IV (POR-7) · Si puede cobrar algo en la app, qué cobra, si su cuenta ya cobra y si quien mira maneja Cobros. De aquí salen la pestaña «Cobros con tarjeta»,
+    // «Lo que falta» de Hoy y «esperando tu cuenta de cobro» donde se pone un depósito. Solo un sí o no: ni la cuenta ni el banco viajan.
+    cobro: await cobroDelPanel(id, b.cat, b.mods, pro, pay && !acc.soloVer),
     // 9n · Cotizaciones y Staff en pausa de To’Latino (el motivo que ve el dueño; null = no están en pausa; el motivo siempre se escribe).
     pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, itemsW, items,
     st: { open: st.open, text: st.text, closedToday: b.closed_today },
@@ -281,6 +286,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // Tus licencias (Trámites y profesionales): las del negocio con su estado y las del catálogo que puede agregar.
     lic: !pag || !(licCat.rows.length || permisos.permisos.length || lic.some((x) => !esAlcohol(x.kind)) || licAlc) ? null : { filas: lic.filter((x) => !esAlcohol(x.kind)), catalogo: licCatalogo.map((k) => ({ key: k.key, l: k.title[lang] })), cant: Array.isArray(b.attrs?.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null,
       st: permisos.st, permisos: permisos.permisos, personas: b.cat === "NEG-SALUD" || b.cat === "NEG-PRO" && licEq.length ? licEq : null, alcohol: licAlc },
+    conf: pag && b.cat === "NEG-HOGAR" ? await (await import("./confianza")).confianzaPanel(id) : null, // Hogar H-3 · Tu página › Confianza y garantía
     sinPermiso: permisos.sinPermiso, pidePermiso: permisos.pide, // CA-7a · sus artículos que hoy no salen por falta de permiso y los sugeridos que lo piden (id de la plantilla → qué permiso)
     // Licencias de cada persona del equipo (Doctores y Profesionales, 4h-3): solo quien la tiene verificada atiende citas.
     licEq: pag && (b.cat === "NEG-SALUD" || b.cat === "NEG-PRO") ? { filas: licEq, catalogo: licCat.rows.map((k) => ({ key: k.key, l: k.title[lang] })) } : null,

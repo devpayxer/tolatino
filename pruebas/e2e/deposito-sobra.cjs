@@ -9,7 +9,7 @@
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const { telLibre, medios, sql, tarjeta } = require('../lib/negocio-nuevo.cjs');
-const { hastaD1 } = require('../lib/alta-hasta-d1.cjs');
+const { hastaD1, direccionE1 } = require('../lib/alta-hasta-d1.cjs');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
 const B = ENT.B, FP = ENT.rec('fotos') + '/';
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
@@ -32,7 +32,7 @@ async function publicar(br, cat, sub, nombre) {
   const ctx = await br.newContext(TEL); await medios(ctx); const p = await ctx.newPage(), tel = telLibre();
   await hastaD1(p, B, tel, cat, [sub], `${nombre} ${tel.slice(-4)}`);
   await p.locator('button, span, div').filter({ hasText: /^Seguir( · .*)?$/ }).last().click(); await p.locator('[data-screen-label^="ONB-NEG-E1"]').first().waitFor({ timeout: 20000 });
-  const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await dir.fill('412 N Wyoming St');
+  await direccionE1(p);
   await p.waitForTimeout(500); await p.getByText('Seguir', { exact: true }).last().click(); await p.waitForTimeout(900);
   await p.locator('input[type=file]').nth(1).setInputFiles([FP + 'portada.jpg', FP + 'galeria.png']);
   await p.waitForFunction(() => document.querySelectorAll('[aria-label="Quitar foto"]').length === 2, null, { timeout: 20000 }); await p.waitForTimeout(1200);
@@ -132,7 +132,7 @@ const hace = (num, h) => sql(`set session_replication_role = replica; update ope
     const pq = cita(H.id, 'hogar', gratis, 0, { k: 'pres', dep: 5000 }); await aprobar(H, pq, false); disputa(pq); sql(`update disputes set status = 'accepted', amount_cents = 1500 where operation_id = ${deOp(pq)}`); await cerrar(H, pq); await barrido('depositoSobra');
     ok(sobra(pq) === '5000' && salio(pq) === '1|3500', `una disputa perdida de $15 solo descuenta esos $15: vuelven $35 (${salio(pq)})`);
     const lee = async (n) => { await c.goto(B + `/cita/${n}`); await c.waitForLoadState('networkidle'); return (await c.locator('body').innerText()).replace(/\s+/g, ' '); }, [tg, tp] = [await lee(g), await lee(p)];
-    ok(/Volvió a tu tarjeta|Depósito devuelto/.test(tg) && !/Vuelve a tu tarjeta/.test(tg) && !/(Vuelve|Volvió) a tu tarjeta/.test(tp), 'Tu cita solo dice «volvió» cuando salió, y con la disputa que ganó el cliente no promete nada');
+    ok([tg, tp].every((t) => /PAGASTE EN TOTAL \$0 De tu depósito de \$50, volvieron \$50 a tu tarjeta\./.test(t) && !/vuelven?\b/i.test(t)), 'Tu cita dice «volvieron» cuando ya volvió (por aquí, o por el banco en la disputa que ganó el cliente) y no promete otra devolución');
 
     console.log('5 · La cerró la versión anterior, o se cortó');
     const v1 = cita(H.id, 'hogar', gratis, 0, { k: 'pres', dep: 5000, paso: 'ready' });

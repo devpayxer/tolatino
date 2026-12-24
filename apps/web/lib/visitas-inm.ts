@@ -1,5 +1,6 @@
 import "server-only";
 import { cfgSql } from "./config";
+import { AYUDA_HORAS_AHORA, plazoVisita } from "./plazo-negocio";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
@@ -143,21 +144,10 @@ async function horasDe(c: Q, x: Ctx, it: ItemVis, _quien: string | null): Promis
   return r.rows.map((h) => ({ id: slotDe(h.dia, h.min), dia: h.dia, min: h.min, libres: null }));
 }
 
-/* Hasta cuándo responde el negocio: las horas hábiles de Configuración (vis_responder_h, 4 de fábrica) de su horario (sin horario: corridas) y nunca después de la hora − 1 h (§6 #3). */
-async function plazo(c: Q, negocio: string, tz: string, ini: string): Promise<{ rb: string; ok: boolean }> {
-  return (await c.query<{ rb: string; ok: boolean }>(
-    `with r as (
-       select (d::date + (rg->>0)::time) at time zone $2 as a,
-              (d::date + case when rg->>1 in ('00:00', '24:00') then interval '24 hours' else (rg->>1)::time::interval end) at time zone $2 as z
-         from generate_series((now() at time zone $2)::date, (now() at time zone $2)::date + 8, interval '1 day') d
-         cross join jsonb_array_elements(negocio_rangos_dia($1, d::date)) rg),
-     v as (select greatest(a, now()) as a, z from r where z > now()),
-     s as (select z, sum(extract(epoch from z - a)) over (order by a) as cum from v),
-     k as (select ${cfgSql("vis_responder_h")} * 3600 as seg),
-     h4 as (select min(z - make_interval(secs => (cum - (select seg from k))::float8)) as t from s where cum >= (select seg from k)),
-     t as (select least(coalesce((select t from h4), now() + make_interval(hours => ${cfgSql("vis_responder_h")})), $3::timestamptz - interval '1 hour') as t)
-     select t::text as rb, t > now() + interval '30 minutes' as ok from t`, [negocio, tz, ini])).rows[0]!;
-}
+/* Hasta cuándo responde el negocio: las horas hábiles de Configuración (vis_responder_h, 4 de fábrica) de su horario (sin horario: corridas) y nunca después de la hora − 1 h (§6 #3).
+   23 dic · Con la cuenta común (lib/plazo-negocio.ts), que es la de aquí sin sus huecos: medianoche, «Cerrar por hoy» y el tramo de anoche. */
+const plazo = async (c: Q, negocio: string, ini: string) =>
+  plazoVisita(c, negocio, ini);
 
 /* ── La pantalla de pedir (APP-NEG-EDU-INSCRIPCION con visit: Día y hora → Revisa y envía) ── */
 export type BookingVis = {
@@ -224,7 +214,7 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
       trade = { year: y, make: mk, model: md, miles: mi };
     }
     const ini = (await c.query<{ t: string }>(`select ((($1::date + make_interval(mins => $2::int)) at time zone $3))::text as t`, [h.dia, h.min, x.tz])).rows[0]!.t;
-    const p = await plazo(c, x.id, x.tz, ini);
+    const p = await plazo(c, x.id, ini);
     if (!p.ok) { await c.query("rollback"); return no("Esa hora es muy pronto para que te confirmen. Elige otra.", "That time is too soon for them to confirm. Pick another.", { hora: true }); }
     const numero = `D-${(await c.query<{ n: string }>(`select nextval('visit_seq')::text as n`)).rows[0]!.n}`;
     // Lo que importa se COPIA al enviar (copiaDelPrecio).
@@ -234,16 +224,18 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
       otd_cents: cp.puerta?.otd ?? null, doc_fee_cents: cp.puerta?.fee ?? null, puerta: cp.puerta, est_payment: cp.est, bhph: cp.bhph, title: cp.titulo, miles: cp.miles, year: cp.year, svc_cents: cp.svcCents,
       papers: it.papers, ssn_req: it.ssnReq, solo_zona: it.soloZona, zip: it.zip, ciudad: x.ciudad, at_home: enCasa, has_license: it.que === "prueba" ? true : null, trade_in: trade, sms: f.sms !== false };
     const op = (await c.query<{ id: string }>(
-      `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, customer_note, details, party_size, subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, client_key, is_test, free_quota_month)
-       values ($1, 'visit', $2, $3, $4, 'pending', $5::timestamptz, nullif($6, ''), $7::jsonb, 1, 0, 0, 0, 'none', $8::timestamptz, $9, $10, $11) returning id::text`,
-      [numero, x.city, x.id, userId, ini, nota, JSON.stringify(det), p.rb, f.clave, entorno !== "produccion", x.plan === "pro" ? null : x.mes])).rows[0]!.id;
+      `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, customer_note, details, party_size, subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, answer_from, client_key, is_test, free_quota_month)
+       values ($1, 'visit', $2, $3, $4, 'pending', $5::timestamptz, nullif($6, ''), $7::jsonb, 1, 0, 0, 0, 'none', $8::timestamptz, $12::timestamptz, $9, $10, $11) returning id::text`,
+      [numero, x.city, x.id, userId, ini, nota, JSON.stringify(det), p.rb, f.clave, entorno !== "produccion", x.plan === "pro" ? null : x.mes, p.abre])).rows[0]!.id;
     // La hora, dentro del candado (la base no deja pasarse).
     if (grupo) {
       const up = await c.query(`update class_groups set seats_booked = seats_booked + 1, updated_at = now() where id = $1::bigint and status = 'open' and seats_total - seats_outside - seats_booked >= 1`, [grupo]);
       if (!up.rowCount) { await c.query("rollback"); return no("Esa hora ya la tomó otra persona. Elige otra.", "Someone else just took that time. Pick another.", { hora: true }); }
     }
-    if (enCasa) await ponerAcceso(c, { usuario: userId }); // E5 (BM) · op_private tiene RLS: la escribe quien pide la visita
-    if (enCasa) await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'casa', $2)`, [op, cifrar(JSON.stringify({ calle, zip }))]);
+    if (enCasa) {
+      await ponerAcceso(c, { usuario: userId }); // E5 (BM) · op_private tiene RLS: la escribe quien pide la visita
+      await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'casa', $2)`, [op, cifrar(JSON.stringify({ calle, zip }))]);
+    }
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'vis_sent', 'user', $2)`, [op, userId]);
     await c.query("commit");
     return { ok: true, numero };
@@ -328,9 +320,8 @@ export async function avisarVisitaNueva(numero: string) {
   const o = await leer(db(), "o.number = $1", [numero]);
   if (!o) return;
   const v = (await db().query<{ h: string; d: string; m: string }>(`select to_char(respond_by at time zone $2, 'FMHH12:MI AM') as h, to_char(respond_by at time zone $2, 'FMDD/FMMM') as d, to_char(respond_by at time zone $2, 'FMMM/FMDD') as m from operations where id = $1::bigint`, [o.id, o.tz])).rows[0];
-  const t = o.det.trade_in as TradeIn | null;
   await avisarNeg(o, "biz_vis", { vence: v ? { es: `${v.h} del ${v.d}`, en: `${v.h} on ${v.m}` } : "",
-    extra: { es: `${o.det.at_home ? " En su casa." : ""}${t ? ` Da a cambio un ${t.year} ${t.make} ${t.model}.` : ""}`, en: `${o.det.at_home ? " At their home." : ""}${t ? ` Trading in a ${t.year} ${t.make} ${t.model}.` : ""}` } });
+    extra: { es: o.det.at_home ? " En su casa." : "", en: o.det.at_home ? " At their home." : "" } }); // S-42 · el carro a cambio se ve en el panel, no en el aviso
 }
 type ResV = { ok: true } | { ok: false; msg: Bi };
 const yaCambio = () => no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
@@ -525,9 +516,13 @@ export async function pausarVisitas(c: PoolClient, negocio: string, itemId: stri
       where o.kind = 'visit' and o.business_id = $1 and o.details->>'item_id' = $2 and ${EN_PAUSA} and coalesce(${ULT_PAUSA}, '') <> 'vis_pausa'`, [negocio, itemId])).rowCount ?? 0;
 }
 export async function seguirVisitas(c: PoolClient, negocio: string, itemId: string): Promise<number> {
-  // El tiempo en pausa no le cuenta a nadie: el plazo para contestar se corre lo que duró, sin pasar de una hora antes de la visita.
-  await c.query(`update operations o set respond_by = greatest(o.respond_by, least(o.respond_by + (now() - (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'vis_pausa')), o.scheduled_at - interval '1 hour')), updated_at = now()
-      where o.kind = 'visit' and o.business_id = $1 and o.details->>'item_id' = $2 and o.status in ('pending', 'change_proposed') and o.respond_by is not null and ${ULT_PAUSA} = 'vis_pausa'`, [negocio, itemId]);
+  // El tiempo en pausa no le cuenta a nadie. Lo que contesta el negocio: los minutos con el local abierto que le quedaban al pausar, contados desde ahora (plazo_negocio, 0596; el minuto de más es el redondeo).
+  // Lo que contesta la persona (otra hora): se corre lo que duró la pausa. Nunca pasa de una hora antes de la visita ni acorta lo que ya había.
+  const VUELVE = `o.business_id = $1 and o.details->>'item_id' = $2 and o.respond_by is not null and ${ULT_PAUSA} = 'vis_pausa'`;
+  const PAUSA = `(select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'vis_pausa')`;
+  await c.query(`update operations o set respond_by = greatest(o.respond_by, (select z.vence from plazo_negocio(o.business_id, ${PAUSA}, 1, o.respond_by, null, true) q,
+        lateral plazo_negocio(o.business_id, now(), q.abiertos_min + 1, o.scheduled_at - interval '1 hour', null, true) z)), updated_at = now() where o.kind = 'visit' and ${VUELVE} and o.status = 'pending'`, [negocio, itemId]);
+  await c.query(`update operations o set respond_by = greatest(o.respond_by, least(o.respond_by + (now() - ${PAUSA}), o.scheduled_at - interval '1 hour')), updated_at = now() where o.kind = 'visit' and ${VUELVE} and o.status = 'change_proposed'`, [negocio, itemId]);
   return (await c.query(`insert into operation_events (operation_id, kind, actor) select o.id, 'vis_sigue', 'system' from operations o
       where o.kind = 'visit' and o.business_id = $1 and o.details->>'item_id' = $2 and o.status = any($3::text[]) and not ${EN_PAUSA} and ${ULT_PAUSA} = 'vis_pausa'`, [negocio, itemId, VIVAS])).rowCount ?? 0;
 }
@@ -680,7 +675,7 @@ export type VisVista = {
   negocio: { id: string; nombre: string; foto: string | null; telefono: string | null }; cancelo: string | null; motivoNeg: string | null; enviada: string; vence: string | null; resena: boolean; enPausa: boolean; // S-40 · en espera: el equipo pausó el anuncio
   pasos: { k: string; t: Bi; hecho: boolean }[];
   // 4if · Ayuda: se pide cuando pasó (o, confirmada, ya llegó la hora) y hasta 7 días después; una por visita.
-  ayuda: { puede: boolean; hay: boolean; h: number }; // h: las horas del negocio para responder (Configuración · ayuda_negocio_h)
+  ayuda: { puede: boolean; hay: boolean; h: number }; // h: las horas que tendría el negocio para responder si se pide ahora (plazo_ayuda)
 };
 function copiaDe(det: Record<string, any>): VisVista["copia"] {
   return { rent: det.rent_cents ?? null, dep: det.deposit_cents ?? 0, appFee: det.app_fee_cents ?? 0, fees: det.fees ?? [], moveIn: det.move_in_cents ?? null, price: det.price_cents ?? null,
@@ -691,7 +686,7 @@ async function vista(o: Op, cliente: boolean): Promise<VisVista> {
   const x = (await db().query<{ foto: string | null; phone: string | null; vence: string | null; cxr: string | null; mn: string | null; nota: string | null; resena: boolean; ay: boolean; puedeAy: boolean; ayH: number }>(
     `select (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto, b.phone,
             o.respond_by::text as vence, o.cancel_reason as cxr, o.details->>'motivoNeg' as mn, o.customer_note as nota, exists (select 1 from reviews r where r.operation_id = o.id) as resena,
-            exists (select 1 from help_requests h where h.operation_id = o.id) as ay, ${cfgSql("ayuda_negocio_h")} as "ayH",
+            exists (select 1 from help_requests h where h.operation_id = o.id) as ay, ${AYUDA_HORAS_AHORA("o.business_id")} as "ayH",
             (o.status = 'done' or (o.status = 'confirmed' and o.scheduled_at <= now() + interval '15 minutes')) and coalesce(o.done_at, o.updated_at) > now() - interval '7 days' as "puedeAy"
        from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint`, [o.id])).rows[0]!;
   const conf = o.status === "confirmed" || (o.status === "done" && o.detail !== "noshow");
@@ -717,15 +712,21 @@ export async function visVista(userId: string, numero: string): Promise<VisVista
 /* Panel › Hoy y Visitas. */
 export type FilaVis = { numero: string; estado: string; detalle: string | null; cliente: string; que: QueVis; item: Bi; itemId: string; dia: string; min: number; vence: string | null; enCasa: boolean;
   trade: TradeIn | null; enviada: string; hoy: boolean; yaPaso: boolean; enPausa: boolean };
+/* S-42 · El carro a cambio llega al negocio con la visita viva y hasta vis_purga_dias de cerrarse, como la nota (sin la fecha del cierre, no); nunca a la vista del
+   equipo (tradeNeg). La fecha no sale de updated_at: borrar la nota la mueve. */
+const TRADE_SQL = `case when o.status in ('pending', 'change_proposed', 'confirmed')
+      or coalesce(o.done_at, o.cancelled_at, case when o.status = 'declined' then o.answered_at end, (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'vis_exp'))
+         > now() - make_interval(days => ${cfgSql("vis_purga_dias")}) then o.details->'trade_in' end`;
+const tradeNeg = (t: TradeIn | null) => (soloLectura() ? null : t ?? null);
 const FILA = `select /* pantalla */ o.number as numero, o.status as estado, o.status_detail as detalle, coalesce(nullif(u.first_name, ''), 'Cliente') as cliente, o.details->>'what' as que, o.details->'item' as item,
                      o.details->>'item_id' as "itemId", o.details->>'dia' as dia, (o.details->>'min')::int as min, o.respond_by::text as vence, coalesce((o.details->>'at_home')::boolean, false) as "enCasa",
-                     o.details->'trade_in' as trade, o.sent_at::text as enviada, (o.scheduled_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date as hoy, o.scheduled_at <= now() + interval '15 minutes' as "yaPaso", ${EN_PAUSA} as "enPausa"
+                     ${TRADE_SQL} as trade, o.sent_at::text as enviada, (o.scheduled_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date as hoy, o.scheduled_at <= now() + interval '15 minutes' as "yaPaso", ${EN_PAUSA} as "enPausa"
                 from operations o join users u on u.id = o.user_id and o.kind = 'visit' join cities c on c.id = o.city_id`;
 export type VisPanel = { esperan: FilaVis[]; hoy: FilaVis[]; proximas: FilaVis[]; pasadas: FilaVis[]; porItem: { id: string; item: Bi; vivas: number; total: number }[] };
 export async function visPanel(negocio: string): Promise<VisPanel> {
   await barrerVisitas({ negocio });
-  const F = (await db().query<FilaVis>(`${FILA} where o.business_id = $1 and o.kind = 'visit' and o.status in ('pending', 'change_proposed', 'confirmed') order by o.scheduled_at limit 300`, [negocio])).rows;
-  const P = (await db().query<FilaVis>(`${FILA} where o.business_id = $1 and o.kind = 'visit' and o.status not in ('pending', 'change_proposed', 'confirmed') order by o.id desc limit 40`, [negocio])).rows;
+  const F = (await db().query<FilaVis>(`${FILA} where o.business_id = $1 and o.kind = 'visit' and o.status in ('pending', 'change_proposed', 'confirmed') order by o.scheduled_at limit 300`, [negocio])).rows.map((x) => ({ ...x, trade: tradeNeg(x.trade) }));
+  const P = (await db().query<FilaVis>(`${FILA} where o.business_id = $1 and o.kind = 'visit' and o.status not in ('pending', 'change_proposed', 'confirmed') order by o.id desc limit 40`, [negocio])).rows.map((x) => ({ ...x, trade: tradeNeg(x.trade) }));
   const I = (await db().query<{ id: string; item: Bi; vivas: number; total: number }>(
     `select o.details->>'item_id' as id, (array_agg(o.details->'item' order by o.id desc))[1] as item, count(*) filter (where o.status = any($2::text[]))::int as vivas, count(*)::int as total
        from operations o where o.business_id = $1 and o.kind = 'visit' and o.sent_at > now() - interval '90 days' group by o.details->>'item_id' order by 3 desc, 4 desc limit 60`, [negocio, VIVAS])).rows;
@@ -756,6 +757,6 @@ export async function visDetalle(negocio: string, numero: string, actorId: strin
     const x = await contexto(db(), negocio), it = x ? await itemDe(db(), x, String(o.det.item_id), o.id) : null;
     otras = x && it ? (await horasDe(db(), x, it, null)).filter((h) => (h.libres == null || h.libres > 0) && !(h.dia === o.det.dia && h.min === Number(o.det.min))).slice(0, 24) : [];
   }
-  const yaPaso = !!(await db().query<{ ok: boolean }>(`select scheduled_at <= now() + interval '15 minutes' as ok from operations where id = $1::bigint`, [o.id])).rows[0]?.ok;
-  return { ...v, cliente: o.cliente ?? "Cliente", casa, casaOculta: !!o.det.at_home && !casa && ["pending", "change_proposed", "confirmed"].includes(o.status), historial, otras, yaPaso };
+  const u = (await db().query<{ ok: boolean; trade: TradeIn | null }>(`select o.scheduled_at <= now() + interval '15 minutes' as ok, ${TRADE_SQL} as trade from operations o where o.id = $1::bigint`, [o.id])).rows[0], yaPaso = !!u?.ok;
+  return { ...v, trade: tradeNeg(u?.trade ?? null), nota: soloLectura() ? null : v.nota, cliente: o.cliente ?? "Cliente", casa, casaOculta: !!o.det.at_home && !casa && ["pending", "change_proposed", "confirmed"].includes(o.status), historial, otras, yaPaso };
 }
