@@ -2504,6 +2504,7 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9k** · Herramienta de pruebas (24 dic; va sola): las suites «al revés» cuentan `ESTADO.md` (fuera de git; lo reescribe el arranque de cada sesión) como un cambio del árbol. Una roja falsa canceló la dirigida 51515982160 con las 80 siembras cazadas.
 - [ ] **→ 9k** · Pruebas que dependen de la hora (24 dic): visita-cambiar falló a las 23:56 de Pensilvania y pasó después de medianoche (mirar primero si es la app al cruzar el día); compa7e compara dos fotos de Hoy y «AHORA» puede pasar a «HACE…» entre una y otra.
 - [ ] **→ 9k** · Rojas una vez y verdes al repetir en base limpia, sin causa (24 dic): din9paga y prov9v.
+- [ ] **→ 9k** · Pruebas de Fiestas (24 dic): fiestas-sin-cambios sale roja (26/27) si alta-respuestas corrió antes en la misma base: compara también el negocio que esa prueba dejó publicado, y su servicio, creado con el catálogo encendido, pide ubicación al encenderlo. En base recién sembrada da 27/27. Que la foto mire solo negocios de la semilla.
 - [ ] **→ 9k** · a2-ui-panel en iPhone SE con WebKit (24 dic): sin confirmar. Lo confirma la próxima corrida con los anchos extremos.
 - [ ] **→ 9b** · **BLOQUEA ENCENDER Iglesias y Noche** (23 dic): el Super Admin ve el programa por noche, las fechas especiales y el enlace de transmisión, pero no puede ocultar uno suelto; falta esa acción (cierres Ig-8 y No-9).
 - [ ] **→ 9b** · **Mi casa (H-7)** (23 dic): no guarda fotos ni recibos.
