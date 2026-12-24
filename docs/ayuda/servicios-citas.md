@@ -56,6 +56,7 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | Contestas una solicitud nueva con **Otra hora** | El cliente tiene las mismas 24 horas, y nunca más allá de la hora propuesta. Esa hora queda guardada para él. Si no contesta, no hay cita y se suelta el depósito. Aquí no se retira: si ya no puedes, toca **No puedo**, también mientras esperas su respuesta. Se suelta el depósito, le avisamos y la hora queda libre. |
 | Ya propusiste 3 horas, o ya cambiaste 3 veces a la persona | En esa cita no se puede una vez más: cada cambio le llega al cliente. Llámalo o cancélala. |
 | El motivo de cancelar | Lo lee el cliente. No van teléfonos, correos ni enlaces. |
+| Buscas el teléfono del cliente de una cita | Sale desde que la cita se confirma hasta 48 horas después de terminar o cancelarse, o mientras haya un reclamo o una disputa abiertos. Después dice «Ya no se ve»: escríbele por Mensajes. El que tú anotaste en tus clientes no cambia. |
 | El cliente dice que llegó y no lo atendieron | Contéstale en la Ayuda. Mientras siga abierto, la cita no se marca «No llegó». |
 | To'Latino pausa Citas | Tu página dice «llama o pasa por el local»; las citas ya pedidas siguen. Ves el motivo arriba en el panel. |
 | To'Latino oculta un servicio | Sale «Oculto por To'Latino» con el motivo; no se puede volver a mostrar desde el panel. |
@@ -108,6 +109,7 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
 | You hide a service | It stops showing on your page; it is not deleted and you show it again whenever you want. |
 | You cannot make a confirmed appointment | In the booking's detail: **hand it over** to someone else, **propose another time** or **cancel** it. If you cancel, everything the client paid in the app is refunded, even at the last minute, and you write the reason: the client reads it. |
 | Who can take over an appointment | The list only shows people who take bookings, do that service, work at that time and are free. In clinics and professional offices, also with a verified license. Available from 14 days before. |
+| You look for the phone of a booking's client | It shows from when the booking is confirmed until 48 hours after it ends or is cancelled, or while a claim or dispute is open. After that it says «No longer shown»: write through Messages. The one you wrote down in your clients does not change. |
 | The appointment has a deposit and belongs to a rented chair | It is not handed over: the deposit is in that chair's account. Cancel it and it is refunded in full. |
 | The person canceling does not have the Payments permission | They can cancel appointments without a deposit. If there is money to refund, someone with that permission does it. |
 | You propose another time for a confirmed appointment | The appointment keeps its time while the client answers. They have 24 hours, and never past the appointment time or the one you propose; the booking tells you until when. If they do not answer, everything stays the same and we tell you. Only one proposal at a time, yours or the client's. A plan visit, an emergency, a transport or a fleet visit is not moved this way. |

@@ -73,7 +73,7 @@ const limpiar = () => { sql(`update sponsorships set status = case when status =
       await poner(T.cfg, 2500); await ac('20').click();
       ok(await espera(async () => /El precio cambió: ahora el total es \$25/.test(await texto(p))) && sql(`select coalesce(renew_ok_cents::text, 'no') from ${T.tabla} where id = ${r1}`) === 'no', 'volvió a subir antes de tocar: no queda aceptado y enseña $25');
       await ac('25').click(); ok(await espera(() => sql(`select coalesce(renew_ok_cents, 0) from ${T.tabla} where id = ${r1}`) === '2500'), 'acepta $25'); ok(await espera(async () => await p.getByRole('button', { name: /^Aceptar \$/ }).count() === 0), 'el aviso se quita de la pantalla');
-      ok(sql(`select count(*) from audit_entries where action like '%precio_aceptado' and after::text like '%"${r1}"%'`) === '1' && libro(R.b) === '0|0', 'queda en la auditoría y no se cobró nada ahora');
+      ok(sql(`select count(*) from audit_entries where action = '${T.kind === 'evento' ? 'patrocinio_evento' : 'patrocinio'}.precio_aceptado' and after::text like '%"${r1}"%'`) === '1' && libro(R.b) === '0|0', 'queda en la auditoría y no se cobró nada ahora');
       llega(r1); ok(await hasta(() => hija(r1) === 'activo|2500') && libro(R.b) === '1|2500', 'llega la fecha: se renueva por los $25 que aceptó');
 
       console.log(`${T.nom} · 3 · Sin su OK, no se cobra`);

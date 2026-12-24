@@ -22,7 +22,7 @@ export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   const p = sinComent(P), i = p.indexOf("export async function pedidoNegocio("), cuerpo = i < 0 ? "" : p.slice(i, p.indexOf("\nexport ", i + 10));
   if (!/const VE = soloVer \? "false" : VE_AL_CLIENTE\("o"\);/.test(cuerpo)) falla(G, P, 0, "pedidoNegocio pregunta VE_AL_CLIENTE, y la vista del equipo nunca ve la dirección");
   if (!cuerpo.includes('${DETALLES_PARA_NEGOCIO("o", VE)} as details') || /\bo\.details\s*(->|::|,|\s+(as|from)\b)/.test(cuerpo)) falla(G, P, 0, "pedidoNegocio lee details solo por DETALLES_PARA_NEGOCIO");
-  if (!cuerpo.includes("case when ${VE} then u.phone end as phone") || (cuerpo.match(/\b\w+\.phone\b(?!\s*:)/g) ?? []).filter((x) => x !== "o.phone").length !== 1) falla(G, P, 0, "pedidoNegocio trae el teléfono del cliente solo cuando toca");
+  if (!cuerpo.includes("case when ${VT} then u.phone end as phone") || (cuerpo.match(/\b\w+\.phone\b(?!\s*:)/g) ?? []).filter((x) => x !== "o.phone").length !== 1) falla(G, P, 0, "pedidoNegocio trae el teléfono del cliente solo cuando toca");
   if (!/pedidoNegocio\(d\.id, ruta\.det\.slice\(4\), !!acc\.soloVer\)/.test(sinComent(V))) falla(G, V, 0, "el panel le dice a pedidoNegocio que es la vista de solo lectura del equipo");
   // (4)
   for (const f of ["pedir", "mercado", "apartados", "evento-privado", "rentas", "reservas", "correo/recibos", "citas", "fiestas-reservas", "noche-reservas", "viajes", "inscripciones"].map((x) => `apps/web/lib/${x}.ts`)) {
