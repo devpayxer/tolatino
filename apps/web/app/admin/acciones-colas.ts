@@ -474,6 +474,7 @@ export async function decidirRetencion(id: string, accion: "confirmar" | "levant
   if (accion !== "confirmar" && accion !== "levantar") return no(E2("Elige qué hacer.", "Choose what to do."));
   if (accion === "levantar" && destino !== "bien" && destino !== "regla") return no(E2("Elige qué pasa con la foto.", "Choose what happens to the photo."));
   const L = await import("@/lib/retencion-decidir");
+  let quedan = 0; // S-66 · apelaciones que decide otro Admin
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -485,7 +486,7 @@ export async function decidirRetencion(id: string, accion: "confirmar" | "levant
     const x = accion === "confirmar" ? await L.confirmarRetencion(c, s.id, q.subject_id) : await L.levantarRetencion(c, s.id, q.subject_id, m, destino as "bien" | "regla");
     if (!x) return E2("Este caso ya se decidió.", "This case has already been decided.");
     await cerrar(c, q, s, accion === "confirmar" ? "confirmada" : "levantada", m);
-    await L.seguirApelaciones(c, x.medias, accion === "levantar");
+    quedan = await L.seguirApelaciones(c, x.medias, accion === "levantar");
     await auditar(c, { actor: s.id, action: accion === "confirmar" ? "fotos.caso.confirmar" : "fotos.caso.levantar", targetKind: "retencion_legal", targetId: q.subject_id, city: q.city_id, after: accion === "confirmar" ? { caso: "confirmado" } : "papel" in x ? { caso: "levantado", papel: "sigue su revisión" } : { caso: "levantado", foto: destino }, reason: m });
     return x;
   }).catch(ALMACEN(E2));
@@ -495,6 +496,7 @@ export async function decidirRetencion(id: string, accion: "confirmar" | "levant
   for (const a of r.apelaciones) await avisarDecision(a, a.estado, a.motivo);
   listo();
   if ("papel" in r) return { ok: true, mensaje: E2("Levantado. Sigue su revisión normal en la cola del equipo.", "Lifted. It goes on with its normal review in the team’s queue.") };
+  if (accion === "confirmar" && quedan) return { ok: true, mensaje: E2("Confirmada. Su apelación no la puedes decidir tú: el caso sigue abierto para otro Admin.", "Confirmed. You can’t decide its appeal: the case stays open for another Admin.") };
   return { ok: true, mensaje: accion === "confirmar" ? E2("Confirmada. Se conserva aparte, sin plazo.", "Confirmed. It is kept separately, with no end date.") : E2("Levantada. Se borraron su copia y los datos guardados.", "Lifted. Its copy and the saved data were deleted.") };
 }
 
