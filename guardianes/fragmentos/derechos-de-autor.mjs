@@ -65,12 +65,15 @@ export function derechosDeAutor({ readFileSync, readdirSync, falla, sinComent, c
   // Por clases: cualquier función de la app que devuelve a la vista una fila de esas tablas pregunta por la marca.
   const MUESTRA = [/update (com_posts|com_comments|media|reviews|post_comments|\$\{tabla\}) set status = 'visible'(?!, deleted_at = null)/, /update events set hidden_at = null/, /update (business_posts|job_postings) set hidden_at = null/, /update items set status = 'live'/, /status = \$2, hidden_by = \$3/, /set status = \$2, hidden_reason = \$3/, /update post_comments set status = \$2/, /set hidden_at = \$3, hidden_reason/, /update items set status = \$3, hidden_reason/];
   // Pregunta ANTES de mostrar (noVuelve, retenidoPor) o cada consulta que muestra lleva la marca en su propio «where».
-  const pregunta = (x) => { const Q = [...x.matchAll(/`[^`]*`/g)].filter((q) => MUESTRA.some((r) => r.test(q[0]))), k = x.search(/noVuelve\(|retenidoPor\(/); return Q.length ? Q.every((q) => q[0].includes("derechos_retenido(") || (k >= 0 && k < q.index)) : k >= 0; };
+  const pregunta = (x) => { const Q = [...x.matchAll(/`[^`]*`/g)].filter((q) => muestra(q[0])), k = x.search(/noVuelve\(|retenidoPor\(/); return Q.length ? Q.every((q) => q[0].includes("derechos_retenido(") || (k >= 0 && k < q.index)) : k >= 0; };
   let vistos = 0;
+  // Los puestos de un mercado y sus productos (0558) no son cosas que un aviso pueda señalar: no están en TABLAS ni llevan la marca. Si algún día la llevan, dejan de estar aquí.
+  const FUERA = ["mercado_puestos", "puesto_productos"], sinFuera = (x) => x.replace(new RegExp("update (?:" + FUERA.join("|") + ") set[^`]*`", "g"), ""), muestra = (x) => MUESTRA.some((r) => r.test(sinFuera(x)));
+  for (const t of FUERA) if (new RegExp(`\\('${t}', '|derechos_\\w+ [^;]* on ${t}\\b`).test(todo)) falla(G, DM, 0, `${t} ya lleva la retención: quítala de FUERA y pregunta antes de volver a mostrarla`);
   for (const f of codigo) {
     if (!/^apps\/web\/(lib|app\/admin)\/.*\.ts$/.test(f) || f === `${L}/derechos-vuelta.ts`) continue;
     const t = sinComent(f), F = t.split(/\n(?=(?:export )?(?:async )?function )/);
-    for (const x of F) if (MUESTRA.some((r) => r.test(x))) { vistos++; if (!pregunta(x)) falla(G, f, 0, `${/function (\w+)/.exec(x)?.[1] ?? "?"} vuelve a mostrar algo sin preguntar si lo retiene un aviso de derechos de autor`); }
+    for (const x of F) if (muestra(x)) { vistos++; if (!pregunta(x)) falla(G, f, 0, `${/function (\w+)/.exec(x)?.[1] ?? "?"} vuelve a mostrar algo sin preguntar si lo retiene un aviso de derechos de autor`); }
   }
   if (vistos < 14) falla(G, L, 0, `esperaba 14 o más sitios que vuelven a mostrar; vi ${vistos}: ¿se leyó bien?`);
   for (const f of codigo) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== `${L}/derechos-vuelta.ts` && /update dmca_items[^`]*held = false/.test(sinComent(f))) falla(G, f, 0, "la marca se suelta fuera de derechos-vuelta.ts");

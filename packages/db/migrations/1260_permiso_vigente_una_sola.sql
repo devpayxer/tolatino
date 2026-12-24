@@ -3,9 +3,10 @@
 --   · permiso_de_persona: el de la 0807 sin una condición que licencia_vale ya mira desde la 1239 (la de una autoridad local, con su fecha). La de licor se queda: aquí se pide que sea la
 --     licencia vigente del negocio (alcohol_licencia_vigente, 0438), que dice más que «tiene su ficha».
 --   · businesses_compa_mensajes_desde (1225): lo escrito antes tampoco pasa a El Compa cuando el negocio deja una subcategoría donde él no puede leer (0805), en cualquier categoría.
+--   · licencia_para (0849): la verificada sin fecha a la que se le pasó su plazo (1235) tampoco está al día; antes esa cita se quedaba sin su aviso. Lo demás, letra por letra.
 --   · Configuración › El Compa: la ayuda de compa_aviso_fijo_dias dice todos los negocios que reciben el aviso.
 -- compatible: mismas firmas, mismas respuestas para la app anterior y ninguna columna nueva. Repetible.
--- Vuelta atrás: permiso_vigente con el cuerpo de la 1235, permiso_de_persona con el de la 0807 y businesses_compa_mensajes_desde con el de la 1225.
+-- Vuelta atrás: permiso_vigente con el cuerpo de la 1235, permiso_de_persona con el de la 0807 licencia_para con el de la 0849 y businesses_compa_mensajes_desde con el de la 1225.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -50,6 +51,22 @@ begin
   end if;
   return new;
 end $$;
+
+-- compatible: misma firma y mismas respuestas posibles.
+create or replace function licencia_para(p_business text, p_item bigint) returns text language sql stable as $$
+  with n as (
+    select t.license_need as clase from items i join service_templates t on t.id = i.template_id where i.id = p_item and i.business_id = p_business and t.control = 'permiso' and t.license_need is not null
+    union
+    select p.license_need from items i join subcategorias_piden_permiso p on p.subcategory_id = i.subcategory_id where i.id = p_item and i.business_id = p_business
+       and not (i.created_at < p.control_at and (p.control_grace_until is null or now() < p.control_grace_until))),
+  e as (select case when permiso_vigente(p_business, n.clase) then 'vale'
+                    when exists (select 1 from licenses l join license_rules r on r.kind = l.kind and r.license_class = n.clase
+                                  where l.business_id = p_business and l.member_id is null
+                                    and (l.status = 'expired' or (l.status = 'valid' and not licencia_vale(l.id) and coalesce(l.expires_on, l.sin_fecha_hasta) < fecha_en_ciudad(l.city_id, now()))
+                                         or (l.verified_at is not null and (l.status in ('revoked', 'not_found', 'withdrawn') or (l.status = 'review' and l.updated_at < now() - interval '3 days'))))) then 'vencida'
+                    else 'falta' end as v from n)
+  select case when bool_or(v = 'vencida') then 'vencida' when bool_or(v = 'falta') then 'falta' when bool_and(v = 'vale') then 'vale' end from e
+$$;
 
 update config_keys set help = '{"es":"En Doctores, Iglesias, Profesionales y los negocios con un servicio delicado, el primer mensaje de una persona a un negocio recibe un texto fijo con el 911 y el 988. Se manda otra vez si pasa estos días sin escribirle. El texto se cambia en Notificaciones › Plantillas.","en":"In Doctors, Churches, Professionals and businesses with a sensitive service, a person''s first message to a business gets a fixed text with 911 and 988. It goes out again if they go this many days without writing. The text is edited in Notifications › Templates."}'::jsonb
  where key = 'compa_aviso_fijo_dias';

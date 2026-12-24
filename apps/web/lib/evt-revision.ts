@@ -105,7 +105,8 @@ export async function ocultarEvento(s: Staff, id: string, ocultar: boolean, moti
     // Uno ya oculto por otra cosa puede pasar a seguridad; al revés no: se vuelve a mostrar.
     const antes = (await c.query<{ k: string | null }>(`select hidden_cause as k from events where id = $1::bigint`, [id])).rows[0]?.k ?? null;
     // Lo que solo oculta un aviso de derechos de autor sí se puede ocultar a mano (derechos-retencion.ts); y no vuelve a verse mientras el aviso lo retenga.
-    if (ocultar ? !!e.hidden_at && (!seguridad || antes === "seguridad") && !(await soloPorAviso(c, "event", id)) : !e.hidden_at) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
+    const igual = ocultar === !!e.hidden_at && !(seguridad && antes !== "seguridad");
+    if (igual && !(ocultar && (await soloPorAviso(c, "event", id)))) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
     const dr = ocultar ? null : await noVuelve(c, "event", id, E2);
     if (dr) return { err: dr };
     if (ocultar) await c.query(`update events set hidden_at = now(), hidden_by = $2, hidden_reason = $3, hidden_cause = $4 where id = $1::bigint`, [id, s.id, m, causa]);
