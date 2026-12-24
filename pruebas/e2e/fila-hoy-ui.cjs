@@ -9,7 +9,7 @@ const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql(`delete from
 let n = 0; const ok = (c, m) => { if (!c) throw new Error('✗ ' + m); n++; console.log('  ✓', m); };
 const shot = async (p, k) => { await p.waitForTimeout(500); await p.screenshot({ path: OUT + k }); };
 const cabe = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-const nadie = () => sql(`update walkin_queue set status = 'closed', ended_at = now(), joined_at = now() - interval '2 days' where business_id = '${BIZ}' or user_id = (select id from users where phone = '+1${CLI}')`);
+const nadie = () => sql(`begin; set local session_replication_role = replica; update walkin_queue set status = 'closed', ended_at = coalesce(ended_at, now()), joined_at = joined_at - interval '2 days' where business_id = '${BIZ}' or user_id = (select id from users where phone = '+1${CLI}'); commit`);
 const viva = (c) => sql(`select ${c} from walkin_queue where business_id = '${BIZ}' and user_id = (select id from users where phone = '+1${CLI}') order by id desc limit 1`);
 (async () => {
   const antes = sql(`select coalesce((select json_agg(h) from business_hours h where business_id = '${BIZ}' and module = ''), '[]')`);
@@ -31,19 +31,19 @@ const viva = (c) => sql(`select ${c} from walkin_queue where business_id = '${BI
 
     // 2 · Anotar en la puerta
     await t.goto(B + P + '/hoy'); await t.getByText('Nadie en la fila', { exact: true }).waitFor(); await t.getByRole('button', { name: 'Anotar a quien llegó' }).click();
-    await t.getByPlaceholder('Ej. Rosa').fill('Rosa'); await t.getByRole('button', { name: 'Anotar en la fila' }).click(); await t.getByText('Anotado al final de la fila.').waitFor();
-    ok(sql(`select guest_name || '|' || party_size from walkin_queue where business_id = '${BIZ}' and status = 'waiting'`) === 'Rosa|2', 'la de la puerta entra en la lista');
+    await t.getByPlaceholder('Ej. Rosa').fill('Zulmira'); await t.getByRole('button', { name: 'Anotar en la fila' }).click(); await t.getByText('Anotado al final de la fila.').waitFor();
+    ok(sql(`select guest_name || '|' || party_size from walkin_queue where business_id = '${BIZ}' and status = 'waiting'`) === 'Zulmira|2', 'la de la puerta entra en la lista');
 
     // 3 · El cliente se anota
     await m.goto(B + '/n/' + BIZ); const tar = m.locator('[data-screen-label="Ficha · fila de hoy"]:visible').first(); await tar.scrollIntoViewIfNeeded();
-    ok(/1 grupo delante · unos 20 min/.test(await tar.innerText()) && !/Rosa/.test(await m.content()), 'la página dice cuántos hay delante y la espera, nunca quién'); await shot(m, 'fila-ficha-tel.png');
+    const dice = (await tar.innerText()).replace(/\s+/g, ' '); ok(/1 grupo delante · unos 20 min/.test(dice) && !/Zulmira/.test(await m.content()), `la página dice cuántos hay delante y la espera, nunca quién («${dice}»)`); await shot(m, 'fila-ficha-tel.png');
     await mpc.goto(B + '/n/' + BIZ); const tpc = mpc.locator('[data-screen-label="Ficha · fila de hoy"]:visible').first(); await tpc.scrollIntoViewIfNeeded(); await shot(mpc, 'fila-ficha-pc.png');
     await tar.click(); await m.waitForURL(/\/fila$/); await m.getByRole('button', { name: '4', exact: true }).click(); await shot(m, 'fila-anotarme-tel.png'); ok(await cabe(m), 'la fila no se desborda en el teléfono');
     await m.getByRole('button', { name: 'Anotarme · 4 personas' }).click(); await m.getByText('TU LUGAR').waitFor();
     ok(viva(`status || '|' || party_size`) === 'waiting|4' && await m.getByText('1 grupo delante · unos 20 min').first().isVisible(), 'anotado, con su lugar y su espera'); await shot(m, 'fila-mi-lugar-tel.png');
 
     // 4 · El local
-    await d.goto(B + P + '/hoy'); await d.getByText(/^1\. Rosa · 2 personas$/).first().waitFor(); const fil = d.getByText(/^2\. .+ · 4 personas$/).first(); await fil.waitFor(); await fil.scrollIntoViewIfNeeded();
+    await d.goto(B + P + '/hoy'); await d.getByText(/^1\. Zulmira · 2 personas$/).first().waitFor(); const fil = d.getByText(/^2\. .+ · 4 personas$/).first(); await fil.waitFor(); await fil.scrollIntoViewIfNeeded();
     ok(!/\(570\)|\+1570/.test(await fil.innerText()), 'el local ve los dos en su orden, sin teléfono'); await shot(d, 'fila-panel-pc.png');
     await t.goto(B + P + '/hoy'); await t.getByText(/^2\. .+ · 4 personas$/).first().scrollIntoViewIfNeeded(); await shot(t, 'fila-panel-tel.png'); ok(await cabe(t), 'Hoy no se desborda en el teléfono');
     await d.getByRole('button', { name: 'Mesa lista' }).nth(1).click(); await d.getByText('ya sabe que su mesa está lista.', { exact: false }).waitFor();
@@ -58,7 +58,7 @@ const viva = (c) => sql(`select ${c} from walkin_queue where business_id = '${BI
     await m.reload(); ok(await m.getByText('TU LUGAR').isVisible(), 'en pausa, quien ya estaba conserva su lugar');
     await m.getByRole('button', { name: 'Salir de la fila' }).click(); await m.getByRole('button', { name: 'Sí, salir' }).click(); await m.getByText('Saliste de la fila.').waitFor();
     ok(viva('status') === 'left' && await m.getByText('La fila está en pausa').isVisible() && (await m.getByRole('button', { name: /^Anotarme/ }).count()) === 0, 'salió, y con la pausa no se puede anotar');
-    ok(sql(`select count(*) from audit_entries where target_id = '${BIZ}' and action like 'fila.%' and coalesce(after::text, '') ilike '%rosa%'`) === '0', 'la auditoría no guarda nombres');
+    ok(sql(`select count(*) from audit_entries where target_id = '${BIZ}' and action like 'fila.%' and coalesce(after::text, '') ilike '%zulmira%'`) === '0', 'la auditoría no guarda nombres');
     ok(!err.length, `sin errores en la página (${err.join(' · ').slice(0, 200)})`);
     console.log(`✓ fila-hoy-ui: ${n}/${n}`);
   } finally {
