@@ -1408,14 +1408,15 @@ export async function volverASalir(c: PoolClient, reqId: string, userId: string,
     `select coalesce(form->>'ek', '') as ek, rubro, home_id::text as casa, city_id as ciudad, st_y(address_geom::geometry) as lat, st_x(address_geom::geometry) as lng from service_requests where id = $1::bigint and mode = 'em'`, [reqId])).rows[0]!;
   const rubro = rubroEm(s.ek), punto = s.lat != null && s.lng != null ? { lat: Number(s.lat), lng: Number(s.lng), ciudad: s.ciudad } : null;
   const libre = sola && !!rubro && rubro === s.rubro && !(await otraBuscando(c, userId, rubro)) && !(await urgenciaConCita(c, userId, rubro));
-  const B = libre && (rubro === "hogar" || punto) ? await ponerRonda(c, reqId, await candEm(c, userId, s.ek, punto, { rid: reqId, casa: s.casa })) : [], st = B.length ? "sent" : "nobody";
-  await c.query(`update service_requests set status = $2, accepted_business_id = null, accepted_at = null, operation_id = null, reopened_at = now(), em_round = em_round + 1 where id = $1::bigint`, [reqId, st]);
+  const busca = libre && (rubro === "hogar" || !!punto); // false: nadie más la vio, y la pantalla no dice que nadie puede ir (em_busco)
+  const B = busca ? await ponerRonda(c, reqId, await candEm(c, userId, s.ek, punto, { rid: reqId, casa: s.casa })) : [], st = B.length ? "sent" : "nobody";
+  await c.query(`update service_requests set status = $2, accepted_business_id = null, accepted_at = null, operation_id = null, reopened_at = now(), em_round = em_round + 1, em_busco = $3 where id = $1::bigint`, [reqId, st, busca]);
   await plazoEm(c, reqId, st);
   return st;
 }
 /* Una urgencia que sale otra vez (la persona la manda, o quien la tomó no fue) tiene su plazo entero; si no queda nadie, se cierra ya. Va por reloj: solo sale a quien atiende 24/7. */
 async function plazoEm(c: Q, id: string, st: "sent" | "nobody") {
-  await c.query(`update service_requests set status = $2, updated_at = now(), respond_by = case when $2 = 'sent' then now() + make_interval(mins => ${cfgSql("sol_em_min")}) else least(respond_by, now()) end where id = $1::bigint`, [id, st]);
+  await c.query(`update service_requests set status = $2, updated_at = now(), em_busco = em_busco or $2 = 'sent', respond_by = case when $2 = 'sent' then now() + make_interval(mins => ${cfgSql("sol_em_min")}) else least(respond_by, now()) end where id = $1::bigint`, [id, st]);
 }
 const otraBuscando = async (c: Q, userId: string, rubro: string) => !!(await c.query(`select 1 from service_requests z where z.user_id = $1 and z.mode = 'em' and z.rubro = $2 and z.status = 'sent' and z.respond_by > now()`, [userId, rubro])).rowCount;
 /* Las millas del aviso de una solicitud: desde la zona de su lugar o de su casa. */
@@ -1443,6 +1444,7 @@ export async function vencerEmergencias(f: { userId?: string } = {}) {
    La vista de solo lectura del equipo nunca recibe el lugar exacto, la referencia, la nota, el acceso ni el destino. */
 export type EmFila = { numero: string; rubro: RubroEm; que: Bi; ek: string; casa: string; zona: { lat: number; lng: number } | null; lugar: LugarVista | null; millas: number | null; min: number;
   nota: string; acceso: string | null; dest: string | null; veh: string | null; fotos: string[]; salida: number; st: string; cita: string | null; quien: string;
+  cx: boolean; // la había tomado y la persona la canceló
   dejo: "cancelled" | "late" | "not_there" | "address" | null }; // este negocio la tomó y no fue: por qué (no le vuelve a salir)
 /* La zona aproximada (~500 m, el redondeo de ZONA_PUNTO) del punto de la urgencia, escrita fija para que la consulta se pueda comprobar de antemano. */
 const ZONA_PG = `case when p.g is null then null else round(st_y(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lat,
@@ -1457,6 +1459,7 @@ export async function emergenciasPanel(negocio: string, numero?: string): Promis
             case when x.ok and r.rubro = 'hogar' then coalesce(r.form#>>'{casa,dir}', '') else '' end as casa, greatest(0, ceil(extract(epoch from r.respond_by - now()) / 60))::int as min,
             case when $3::boolean then '' else coalesce(r.form->>'nota', '') end as nota, case when x.ok then r.form->>'acceso' end as acceso, case when x.ok then r.tow_dest end as dest,
             r.form#>>'{veh,t}' as veh, t.status as st, t.fell_why as dejo, (select number from operations where id = r.operation_id and business_id = $1) as cita,
+            exists (select 1 from operations oc where oc.id = r.operation_id and oc.business_id = $1 and oc.status = 'cancelled' and oc.cancelled_by = 'user') as cx,
             coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as quien, i.price_cents as salida,
             case when p.g is not null and b.geo is not null then round((ST_Distance(case when x.ok then p.g else ${ZONA_PG_GEO} end, b.geo) / 1609.344)::numeric, 1)::float end as millas, ${ZONA_PG},
             array(select m.url from media m where m.owner_kind = 'request' and m.owner_id = r.id::text and m.status = 'visible' order by m.sort) as fotos

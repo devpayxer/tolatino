@@ -57,6 +57,8 @@ taller sigue con **Recibí el carro** y **Lo entregué**, sin cambios.
 | Pasaron los minutos | «Pasaron los {n} minutos: la emergencia se cerró.» |
 | Cancelas una que tomaste | Sale en el momento a los demás y a ti no te vuelve a salir. Dejas de ver la dirección, cómo entrar, el destino y el teléfono. |
 | Llega la hora que prometiste y no marcaste **Llegué** | Te avisamos. 15 minutos después el cliente puede buscar a otro; si lo hace, te llega «No vayas». |
+| Marcas **Llegué** | El cliente recibe un aviso en el momento. Márcalo solo al estar en el lugar: si no hay nadie, puede buscar a otro. |
+| Marcas **No había nadie** | El cliente lo ve y, si sí estaba, puede buscar a otro. Desde que lo marcas ya no ves su teléfono. |
 | Dejaste 3 en 24 horas (las cancelaste o no llegaste a tiempo) | No recibes ni tomas otras hasta que la más vieja cumpla 24 horas. |
 | El cliente la cancela | Te llega «No vayas» con el número de la urgencia. |
 | La dirección está mal | Al cancelar toca **La dirección está mal**. El cliente lo ve y puede decir que está bien. Si era así, no cuenta para la pausa. |
@@ -130,6 +132,8 @@ The shop appointment keeps **Car received** and **Handed back**, unchanged.
 | The minutes passed | «The {n} minutes passed: the emergency closed.» |
 | You cancel one you took | It goes to the others right away and does not come to you again. You stop seeing the address, how to get in, the destination and the phone. |
 | The time you promised comes and you did not mark **I arrived** | We tell you. 15 minutes later the customer can find someone else; if they do, you get «Do not go». |
+| You mark **I arrived** | The customer gets a notice right away. Mark it only when you are there: if nobody is there, they can find someone else. |
+| You mark **Nobody home** | The customer sees it and, if they were there, can find someone else. Once you mark it you no longer see their phone number. |
 | You dropped 3 in 24 hours (you cancelled them or did not get there on time) | You get and take no more until the oldest is 24 hours old. |
 | The customer cancels it | You get «Do not go» with the emergency number. |
 | The address is wrong | When you cancel, tap **The address is wrong**. The customer sees it and can say it is right. If it was wrong, it does not count toward the pause. |

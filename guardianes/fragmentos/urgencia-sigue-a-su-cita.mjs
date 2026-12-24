@@ -52,11 +52,13 @@ export function urgenciaSigueASuCita({ existsSync, falla, sinComent, archivos, r
   enOrden(S, sc, ['if (numero.startsWith("E-")) await candadoEm(c, userId);', "for update of r"], "solicitudCliente toma «em:»+persona antes que la fila de la solicitud");
   // (5)
   pide(`${L}ve-telefono.ts`, sinComent(`${L}ve-telefono.ts`), "not (${o}.status = 'cancelled' and ${o}.details ? 'emer') and (", "quien canceló una urgencia sigue viendo el teléfono de la persona");
+  pide(`${L}ve-telefono.ts`, sinComent(`${L}ve-telefono.ts`), "(not (${o}.status = 'done' and coalesce(${o}.status_detail, '') = 'noshow' and ${o}.details ? 'emer')) and (", "quien cerró una urgencia con «No había nadie» sigue viendo el teléfono de la persona");
   const va = /export async function volverASalir\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
   pide(S, va, "set details = details - 'accesoNota' where id = $1::bigint", "la cita de quien la dejó se queda con cómo entrar a la casa");
   // (6)
   const ba = /export async function barrerUrgencias\([\s\S]*?\n\}/.exec(u)?.[0] ?? "";
   pide(U, ba, "r.status = 'taken' and r.accepted_at > now() - interval '3 days' and o.status = 'cancelled'", "el barrido no recoge una cita de urgencia cancelada por otro camino");
+  pide(U, ba, "when o.cancel_reason in ('no_llego', 'no_atendio') then 'late' when o.cancelled_by = 'business'", "el barrido toma un «No llegó» como si la persona ya no la quisiera");
   pide(U, ba, "'em_ronda:' || r.number || ':' || r.em_round", "el barrido no termina los avisos de una salida que se cortó");
   pide(`${L}barrido.ts`, sinComent(`${L}barrido.ts`), "barrerUrgencias()", "el barrido no corre las urgencias que se caen");
 }

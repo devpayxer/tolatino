@@ -371,7 +371,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
         await pasa("road", "on_the_way"); despues = async () => { await avisarCliente(numero, autoDom ? "cita_camino_auto" : "cita_camino"); }; return { ok: true }; }
       if (paso === "llegue") { if (!dom || !["", "road"].includes(d)) return ya;
         if (o.mins_to > LLEGUE_ANTES_MIN) return no(`Todavía es temprano: marca «Llegué» desde 1 hora antes de las ${horaL(hm2m(o.hm))}.`, `It is still early: mark “I arrived” from 1 hour before ${horaL(hm2m(o.hm))}.`);
-        await pasa("in", "arrived"); return { ok: true }; }
+        await pasa("in", "arrived"); if (o.det?.emer) despues = async () => { await (await import("./urgencia-otra")).avisarLlego(numero); }; return { ok: true }; }
       if (paso === "recibido") { if (rubro !== "auto" || dom || d) return ya;
         const mi = millas == null || String(millas).trim() === "" ? null : Math.round(Number(millas));
         if (mi != null && !(Number.isFinite(mi) && mi >= 0 && mi <= 2_000_000)) return no("El millaje no es válido.", "The mileage is not valid.");

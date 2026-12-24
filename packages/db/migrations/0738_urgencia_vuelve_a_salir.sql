@@ -1,7 +1,7 @@
 -- 0738 · 24 dic · Urgencias (Hogar y Auto): si quien la tomó no va, la misma solicitud E-… vuelve a salir a los demás (lib/urgencia-otra.ts).
 --   · operations.promised_at: a qué hora dijo que llega, con su fecha (antes solo iba en minutos del día y se cortaba a medianoche).
 --   · request_targets.fell_at, fell_why y fell_op: quién falló, por qué y en qué cita. A quien falló esa solicitud no se le manda otra vez: lo impide la base, no solo la app.
---   · service_requests.em_round y reopened_at: cuántas veces ha salido por un fallo del negocio y desde cuándo.
+--   · service_requests.em_round y reopened_at: cuántas veces ha salido por un fallo del negocio y desde cuándo; em_busco: si al caerse se buscó a otro.
 --   · Configuración › Hogar y Auto: em_nollego_min, em_sola_h, em_suelta_n.
 --   · Avisos nuevos; y los de urgencia pasan al grupo crítico: suenan también de noche (los recibe solo quien encendió 24/7 o pidió la urgencia).
 --   · Las que quedaron diciendo «va en camino» con su cita ya cancelada se cierran con lo que pasó. Ninguna se manda sola ni avisa a nadie.
@@ -15,6 +15,9 @@ set local statement_timeout = '2min';
 alter table service_requests add column if not exists reopened_at timestamptz;
 alter table service_requests add column if not exists em_round smallint not null default 1;
 comment on column service_requests.em_round is 'Urgencias: la salida en la que va (1 la primera; una más cada vez que quien la tomó no fue).';
+
+alter table service_requests add column if not exists em_busco boolean not null default true;
+comment on column service_requests.em_busco is 'Urgencias: false si quien la tomó no fue y todavía no se ha buscado a otro (la persona decide si la manda otra vez).';
 
 alter table request_targets add column if not exists fell_at timestamptz;
 alter table request_targets add column if not exists fell_why text;
@@ -67,6 +70,8 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
     '{"es":"Ahora no la tiene nadie.{dinero} Ábrela para mandarla otra vez o llamar directo. Si hay peligro, llama al 911.","en":"Nobody has it now.{dinero} Open it to send it again or call directly. If there is danger, call 911."}'),
   ('em_llego', 'crit', null, true, 'sin_push', true, false, 'cliente', false, null, '{"es":"¿Ya llegó {negocio}?","en":"Has {negocio} arrived?"}',
     '{"es":"Prometió llegar cerca de las {hora}. Si no ha llegado, ábrela y busca a otro sin costo.","en":"They promised to arrive around {hora}. If they have not, open it and find someone else at no cost."}'),
+  ('em_dice', 'crit', null, true, 'sin_push', true, false, 'cliente', false, null, '{"es":"{negocio} dice que ya llegó","en":"{negocio} says they arrived"}',
+    '{"es":"Si no hay nadie, ábrela y busca a otro sin costo.","en":"If nobody is there, open it and find someone else at no cost."}'),
   ('biz_em_tarde', 'crit', null, true, 'sin_push', true, false, 'negocio', false, null, '{"es":"Ya es la hora que prometiste","en":"It is the time you promised"}',
     '{"es":"Prometiste llegar cerca de las {hora}. Marca «Llegué» al llegar: desde las {h15} el cliente puede buscar a otro.","en":"You promised to arrive around {hora}. Mark “I arrived” when you get there: from {h15} the customer can find someone else."}'),
   ('biz_em_cx', 'crit', null, true, 'sin_push', true, false, 'negocio', false, null, '{"es":"No vayas","en":"Do not go"}',
@@ -90,7 +95,7 @@ begin
              from service_requests r join operations o on o.id = r.operation_id where r.mode = 'em' and r.status = 'taken' and o.status = 'cancelled' for update of r loop
     if coalesce(x.neg, false) or coalesce(x.tarde, false) then
       update request_targets set status = 'closed', fell_at = x.t, fell_why = case when coalesce(x.tarde, false) then 'late' else 'cancelled' end, fell_op = x.op where request_id = x.rid and business_id = x.biz and fell_at is null;
-      update service_requests set status = 'nobody', accepted_business_id = null, accepted_at = null, operation_id = null, updated_at = now() where id = x.rid;
+      update service_requests set status = 'nobody', accepted_business_id = null, accepted_at = null, operation_id = null, em_busco = false, updated_at = now() where id = x.rid;
     else
       update request_targets set status = 'cancelled' where request_id = x.rid and status = 'taken';
       update service_requests set status = 'cancelled', updated_at = now() where id = x.rid;

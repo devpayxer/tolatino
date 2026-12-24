@@ -16,16 +16,21 @@ import { candadoEm, PROMETIDA_SQL } from "./urgencia-ronda";
    · El negocio cancela → sale EN EL MOMENTO a los demás, sin él. Pasadas em_sola_h desde que la tomó no sale sola: queda «Mandarla otra vez».
    · No marcó «Llegué» a su hora prometida + em_nollego_min → se le pregunta a la persona, y «Buscar a otro» cancela con él y la manda a los demás. También si él dice que llegó y la persona
      dice que no hay nadie, mientras no haya estimado.
+   · Marcó «Llegué» → se le avisa a la persona en el momento y se le recuerda una vez, em_nollego_min después de lo último entre «Llegué» y la hora prometida, mientras no haya estimado.
+   · Marcó «No había nadie» y la persona sí estaba → «Buscar a otro» dentro de em_sola_h: la visita queda como la cerraron, se anota lo que dijo ella y la solicitud sale a los demás.
    · La persona cancela → nunca se vuelve a mandar.   · No queda a quién mandarla → «nobody» en el momento, y la pantalla da los teléfonos.
    cayoEm va DENTRO de la transacción que cancela la cita: solicitud y cita cambian juntas o no cambian. Quien la dejó ya no es de esa solicitud: con la cita cancelada tampoco ve la
    dirección, cómo entrar ni el destino (lib/lugar-auto.ts), ni el teléfono (lib/ve-telefono.ts). El orden de los candados está en lib/urgencia-ronda.ts. Guardián urgenciaSigueASuCita. */
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg: { es, en } });
+/* Marcó «Llegué» y no ha mandado un estimado ni empezado. Y «No había nadie» todavía a tiempo de buscar a otro. Con «o» = operations. */
+const DICE_SQL = `o.status = 'confirmed' and o.status_detail = 'in' and not exists (select 1 from estimates e where e.operation_id = o.id)`;
+const RECIENTE_SQL = `coalesce(o.done_at > now() - make_interval(hours => ${cfgSql("em_sola_h")}), false)`;
 export type PorQue = "cancelled" | "late" | "not_there" | "address" | "cliente";
 
-/* La cita `opId` acaba de quedar cancelada en esta transacción, con «cita:»+negocio y su fila tomados. null: no era de una urgencia, o su solicitud ya no va con ella (no se repite). */
+/* La cita `opId` acaba de quedar cancelada en esta transacción (o quedó en «No había nadie» y la persona dice que sí estaba), con «cita:»+negocio y su fila tomados. null: no era de una urgencia, o su solicitud ya no va con ella (no se repite). */
 export async function cayoEm(c: PoolClient, opId: string, por: PorQue): Promise<"sent" | "nobody" | "cancelled" | null> {
-  const u = (await c.query<{ uid: string }>(`select r.user_id::text as uid from service_requests r join operations o on o.id = r.operation_id where r.operation_id = $1::bigint and r.mode = 'em' and o.status = 'cancelled'`, [opId])).rows[0];
+  const u = (await c.query<{ uid: string }>(`select r.user_id::text as uid from service_requests r join operations o on o.id = r.operation_id where r.operation_id = $1::bigint and r.mode = 'em' and (o.status = 'cancelled' or (o.status = 'done' and o.status_detail = 'noshow'))`, [opId])).rows[0];
   if (!u) return null;
   await candadoEm(c, u.uid);
   const s = (await c.query<{ id: string; biz: string; tiempo: boolean }>(
@@ -70,13 +75,13 @@ export async function avisarCaida(cita: string, pago: Bi | "" = ""): Promise<boo
 
 /* ── La persona ── «Buscar a otro» (nollego) y «Ya no la necesito» (cancelar) en la cita de una urgencia. null: no es una urgencia, y sigue el camino de siempre (citas-flujo › citaCliente).
    `visto` = 1: su pantalla ya decía que el negocio llegó («{negocio} dice que ya llegó»). Sin eso, si «Llegué» ganó mientras tocaba, no se cancela: se le dice y elige otra vez. */
-type Fila = { id: string; biz: string; negocio: string; status: string; detail: string | null; det: Record<string, unknown>; por: string | null; hora: string; desde: string; ya: boolean; estimado: boolean;
+type Fila = { id: string; biz: string; negocio: string; status: string; detail: string | null; det: Record<string, unknown>; por: string | null; hora: string; desde: string; ya: boolean; estimado: boolean; reciente: boolean;
   dep: number; pid: string | null; pay: string | null; amount: number | null; refunded: number | null };
 export async function urgenciaCliente(userId: string, cita: string, que: QueCliente, visto: unknown, por: "user" | "compa"): Promise<ResC | null> {
   if (que !== "cancelar" && que !== "nollego") return null;
   const q = (await db().query<{ biz: string }>(`select business_id as biz from operations where number = $1 and user_id = $2::uuid and kind = 'appointment' and details ? 'emer' and exists (select 1 from service_requests r where r.user_id = $2::uuid and r.mode = 'em' and r.number = operations.details#>>'{emer,num}')`, [cita, userId])).rows[0];
   if (!q) return null;
-  let o = null as Fila | null, hecho = null as "sent" | "nobody" | "cancelled" | null;
+  let o = null as Fila | null, soltada = false, hecho = null as "sent" | "nobody" | "cancelled" | null;
   const r = await tx(async (c): Promise<ResC | null> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [q.biz]);
     await ponerAcceso(c, { usuario: userId });
@@ -84,11 +89,21 @@ export async function urgenciaCliente(userId: string, cita: string, que: QueClie
       `select o.id::text, o.business_id as biz, (select b.name from businesses b where b.id = o.business_id) as negocio, o.status, o.status_detail as detail, o.details as det, o.cancelled_by as por,
               to_char(${PROMETIDA_SQL} at time zone c.timezone, 'FMHH12:MI AM') as hora, to_char((${PROMETIDA_SQL} + make_interval(mins => ${cfgSql("em_nollego_min")})) at time zone c.timezone, 'FMHH12:MI AM') as desde,
               ${PROMETIDA_SQL} + make_interval(mins => ${cfgSql("em_nollego_min")}) <= now() as ya, exists (select 1 from estimates e where e.operation_id = o.id) as estimado,
+              ${RECIENTE_SQL} as reciente,
               o.deposit_cents as dep, p.id::text as pid, p.status as pay, p.amount_cents as amount, p.refunded_cents as refunded
          from operations o join cities c on c.id = o.city_id left join payments p on p.operation_id = o.id and p.kind = 'deposit' where o.number = $1 and o.user_id = $2::uuid for update of o`, [cita, userId])).rows[0] ?? null;
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     const d = o.detail ?? "", cx = que === "cancelar", yaCambio = no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
     if (o.status === "cancelled") return cx ? await cerrarBusqueda(c, userId, o.id, yaCambio) : (await vaPorEsta(c, o.id)) ? { ok: true } : yaCambio;
+    // «No había nadie» y la persona dice que sí estaba: la visita no se toca (tampoco su dinero); la solicitud sale a los demás.
+    if (!cx && o.status === "done" && d === "noshow") {
+      if (await vaPorEsta(c, o.id)) return { ok: true };
+      if (!o.reciente) return no("Ya pasó mucho tiempo desde esa visita. Pide otra urgencia.", "It has been too long since that visit. Ask for another emergency.");
+      if (!(await cayoEm(c, o.id, "not_there"))) return yaCambio;
+      await ev(c, o.id, "note", por, userId, { es: "Buscó a otro: dijo que sí estaba y que no llegó nadie", en: "Found someone else: said they were there and nobody came" });
+      soltada = true;
+      return { ok: true };
+    }
     if (o.status !== "confirmed" || !["", "road", "in"].includes(d)) return yaCambio;
     if (d === "in" && o.estimado) return no("Ya te mandó un estimado. Contéstalo en tu visita o pide ayuda.", "They already sent you an estimate. Answer it in your visit or ask for help.");
     if (d === "in" && Number(visto) !== 1) return no(`${o.negocio} dice que ya llegó. Si no hay nadie, actualiza la pantalla y elige otra vez.`, `${o.negocio} says they arrived. If nobody is there, refresh the screen and choose again.`);
@@ -102,6 +117,7 @@ export async function urgenciaCliente(userId: string, cita: string, que: QueClie
     hecho = await cayoEm(c, o.id, cx ? "cliente" : d === "in" ? "not_there" : "late");
     return { ok: true };
   });
+  if (r?.ok && soltada) await avisarCaida(cita);
   if (!r?.ok || !hecho) return r;
   const x = o! as Fila, dev = x.pay ? await devolverTodo(x, { actorId: userId, motivo: que === "nollego" ? "El negocio no llegó" : "Cancelación de la urgencia", idem: `cx-${cita}`, por: "policy" }) : null, t = dev && dev.e !== "nada" ? dineroAlCancelar(dev) : null;
   const dinero = t ? { es: ` ${t.es}`, en: ` ${t.en}` } : "";
@@ -111,6 +127,14 @@ export async function urgenciaCliente(userId: string, cita: string, que: QueClie
     await avisarNegocio(x.biz, "biz_em_no", { cliente: u ?? { es: "El cliente", en: "The customer" }, num: String((x.det.emer as { num?: string } | undefined)?.num ?? "") }, { href: `/panel/${x.biz}/hoy?det=cita:${cita}`, ref: ["appointment", cita], unaVez: `biz_em_no:${cita}` });
   }
   return r;
+}
+/* «{negocio} dice que ya llegó»: al marcarlo (vez 1) y, si sigue igual, una vez más (vez 2). Solo mientras no haya estimado. Lleva su llave: pedirlo dos veces no lo repite. */
+export async function avisarLlego(cita: string, vez: 1 | 2 = 1): Promise<void> {
+  const x = (await db().query<{ uid: string; negocio: string }>(`select o.user_id::text as uid, b.name as negocio from operations o join businesses b on b.id = o.business_id join service_requests r on r.operation_id = o.id and r.mode = 'em' and r.status = 'taken'
+     where o.number = $1 and o.kind = 'appointment' and ${DICE_SQL}`, [cita])).rows[0];
+  if (!x) return;
+  const llave = vez === 1 ? `em_dice:${cita}` : `em_dice2:${cita}`;
+  if ((await avisar(x.uid, "em_dice", { negocio: x.negocio }, { href: `/cita/${cita}`, ref: ["appointment", cita], unaVez: llave })) !== false) await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [llave]);
 }
 /* El negocio canceló justo antes de que la persona tocara cancelar: ella dijo que no la quiere, así que tampoco se sigue buscando. Si otro ya la tomó, esa visita no se toca. */
 async function cerrarBusqueda(c: PoolClient, userId: string, opId: string, ya: ResC): Promise<ResC> {
@@ -129,27 +153,31 @@ const vaPorEsta = async (c: PoolClient, opId: string) => !!(await c.query(`selec
 /* ── Lo que enseña la pantalla ── De una urgencia de esa persona, por su cita (C-…) o por su solicitud (E-…). Las palabras las pone la pantalla; aquí van los hechos. */
 export type UrgenciaVista = {
   numero: string; rubro: "hogar" | "auto"; st: "sent" | "nobody" | "taken" | "cancelled";
+  busco: boolean;                                                     // false: quedó sin nadie y todavía no se buscó a otro
+  direccion: { negocios: string[]; negada: boolean } | null;          // quienes dijeron que la dirección está mal; negada: la persona contestó que está bien
   salioA: number;                                                     // a cuántos les salió esta vez y sigue abierta
-  cayo: { negocio: string; porque: "cancelled" | "late" | "not_there" | "address"; cita: string; dinero: boolean; negada: boolean } | null; // negada: dijo que la dirección está mal y la persona contestó que no // el último que la tomó y no fue; dinero: hubo un pago en esa cita (no decir «no se cobró nada»)
-  cita: { numero: string; st: string; paso: string; negocio: string; telefono: string | null; hora: string; desde: string; pregunta: boolean; dice: boolean } | null; // pregunta: ya se puede buscar a otro; dice: marcó «Llegué» y no hay estimado
+  cayo: { negocio: string; porque: "cancelled" | "late" | "not_there" | "address"; cita: string; dinero: boolean } | null; // el último que la tomó y no fue; dinero: hubo un pago en esa cita (no decir «no se cobró nada»)
+  cita: { numero: string; st: string; paso: string; negocio: string; telefono: string | null; hora: string; desde: string; pregunta: boolean; dice: boolean; nadie: boolean; reciente: boolean } | null; // nadie: el negocio marcó «No había nadie» (reciente: todavía se puede buscar a otro); pregunta: ya se puede buscar a otro; dice: marcó «Llegué» y no hay estimado
 };
 export async function urgenciaVista(userId: string, numero: string): Promise<UrgenciaVista | null> {
   if (!/^[CE]-\d{1,10}$/.test(numero)) return null;
   const r = (await qAcceso<Omit<UrgenciaVista, "cita"> & { cita: UrgenciaVista["cita"] }>({ usuario: userId },
-    `select r.number as numero, r.rubro, r.status as st, (select count(*)::int from request_targets t where t.request_id = r.id and t.status = 'sent' and r.status = 'sent') as "salioA",
-            (select jsonb_build_object('negocio', b.name, 'porque', t.fell_why, 'cita', o.number, 'dinero', exists (select 1 from payments p where p.operation_id = o.id and p.status <> 'failed'), 'negada', t.denied_at is not null)
+    `select r.number as numero, r.rubro, r.status as st, r.em_busco as busco, (select count(*)::int from request_targets t where t.request_id = r.id and t.status = 'sent' and r.status = 'sent') as "salioA",
+            (select jsonb_build_object('negocios', jsonb_agg(b.name order by t.fell_at), 'negada', t.denied_at is not null) from request_targets t join businesses b on b.id = t.business_id
+              where t.request_id = r.id and (t.fell_why = 'address' or t.denied_at is not null) group by t.denied_at is not null order by t.denied_at is not null limit 1) as direccion,
+            (select jsonb_build_object('negocio', b.name, 'porque', t.fell_why, 'cita', o.number, 'dinero', exists (select 1 from payments p where p.operation_id = o.id and p.status <> 'failed'))
                from request_targets t join businesses b on b.id = t.business_id left join operations o on o.id = t.fell_op where t.request_id = r.id and t.fell_at is not null order by t.fell_at desc limit 1) as cayo,
             (select jsonb_build_object('numero', o.number, 'st', o.status, 'paso', coalesce(o.status_detail, ''), 'negocio', b.name, 'telefono', b.phone, 'hora', to_char(${PROMETIDA_SQL} at time zone c.timezone, 'FMHH12:MI AM'),
                       'desde', to_char((${PROMETIDA_SQL} + make_interval(mins => ${cfgSql("em_nollego_min")})) at time zone c.timezone, 'FMHH12:MI AM'),
                       'pregunta', o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and ${PROMETIDA_SQL} + make_interval(mins => ${cfgSql("em_nollego_min")}) <= now(),
-                      'dice', o.status = 'confirmed' and o.status_detail = 'in' and not exists (select 1 from estimates e where e.operation_id = o.id))
+                      'dice', ${DICE_SQL}, 'nadie', o.status = 'done' and o.status_detail = 'noshow', 'reciente', ${RECIENTE_SQL})
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.id = r.operation_id) as cita
        from service_requests r where r.user_id = $1::uuid and r.mode = 'em'
         and r.number = case when $2 like 'E-%' then $2 else (select x.details#>>'{emer,num}' from operations x where x.number = $2 and x.user_id = $1::uuid) end`, [userId, numero])).rows[0];
   return r ?? null;
 }
 
-/* ── El barrido, cada minuto ── (1) la hora prometida sin «Llegué»: al negocio, una vez; (2) em_nollego_min después: a la persona, una vez; (3) una cita de urgencia que se canceló por un
+/* ── El barrido, cada minuto ── (1) la hora prometida sin «Llegué»: al negocio, una vez; (2) em_nollego_min después: a la persona, una vez, y si él dice que llegó, su recordatorio; (3) una cita de urgencia que se canceló por un
    camino que no pasó por cayoEm; (4) los avisos de una salida que no terminaron de mandarse. Lo de más de seis horas ya no se pregunta. */
 export async function barrerUrgencias(): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("urgencias");
@@ -169,8 +197,15 @@ export async function barrerUrgencias(): Promise<void> {
     if (!x.tarde && !x.ya) { if (await avisarNegocio(x.biz, "biz_em_tarde", { hora: x.hora, h15: x.h15 }, { href: `/panel/${x.biz}/hoy?det=cita:${x.num}`, ref, unaVez: `biz_em_tarde:${x.num}` })) await marca(`em_tarde:${x.num}`); }
     if (x.ya && !x.llego) { if ((await avisar(x.uid, "em_llego", { negocio: x.negocio, hora: x.hora }, { href: `/cita/${x.num}`, ref, unaVez: `em_llego:${x.num}` })) !== false) { await marca(`em_pregunta:${x.num}`); await marca(`em_tarde:${x.num}`); } }
   });
+  const D = (await db().query<{ num: string; uno: boolean; dos: boolean }>(
+    `select x.* from (select o.number as num, o.promised_at as t, o.id, not exists (select 1 from notif_once k where k.key = 'em_dice:' || o.number) as uno,
+              greatest(o.promised_at, (select max(z.at) from operation_events z where z.operation_id = o.id and z.kind = 'arrived')) + make_interval(mins => ${cfgSql("em_nollego_min")}) <= now()
+                and not exists (select 1 from notif_once k where k.key = 'em_dice2:' || o.number) as dos
+         from service_requests r join operations o on o.id = r.operation_id where r.mode = 'em' and r.status = 'taken' and o.kind = 'appointment' and o.promised_at > now() - interval '6 hours' and ${DICE_SQL}) x
+      where x.uno or x.dos order by x.t, x.id limit 200`)).rows;
+  await B.cada(D, (x) => `llegó ${x.num}`, (x) => avisarLlego(x.num, x.uno ? 1 : 2));
   const S = (await db().query<{ op: string; num: string; biz: string; por: PorQue }>(
-    `select o.id::text as op, o.number as num, o.business_id as biz, case when o.cancel_reason = 'no_atendio' then 'late' when o.cancelled_by = 'business' then 'cancelled' else 'cliente' end as por
+    `select o.id::text as op, o.number as num, o.business_id as biz, case when o.cancel_reason in ('no_llego', 'no_atendio') then 'late' when o.cancelled_by = 'business' then 'cancelled' else 'cliente' end as por
        from service_requests r join operations o on o.id = r.operation_id where r.mode = 'em' and r.status = 'taken' and r.accepted_at > now() - interval '3 days' and o.status = 'cancelled' order by r.id limit 100`)).rows;
   await B.cada(S, (x) => `caída ${x.num}`, async (x) => {
     const que = await tx(async (c) => {

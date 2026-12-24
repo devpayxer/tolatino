@@ -80,6 +80,14 @@ const TEL = { width: 390, height: 844 }, PC = { width: 1360, height: 900 };
     const pide = (p) => p.evaluate(async (u) => (await fetch(u)).status, foto);
     ok((await pide(X.eq)) === 200 && (await pide(X.cl)) === 404, 'la ve el negocio; la persona no');
 
+    console.log('«No había nadie» y sí estaba; y una que cayó tarde, sin buscar a otro');
+    X.limpiar(); const E3 = await X.pedir('auto'), D3 = await X.tomada(A.a, E3);
+    sql(`update operations set status = 'done', status_detail = 'noshow', done_at = now() where number = '${D3}'`); // cuándo se puede marcar es otra regla, con su prueba
+    await ver('cl', '22-dicen-que-no-habia-nadie', `/pre/${E3}`, ['dice que no había nadie', 'Buscar a otro', 'Llamar a', '911'], ['says nobody was there', 'Find someone else', '911'], ['La visita ya terminó', 'va en camino', 'Ya no la necesito']);
+    await ver('cl', '23-cita-no-habia-nadie', `/cita/${D3}`, ['dice que no había nadie', 'Buscar a otro', '911'], ['says nobody was there', 'Find someone else'], ['Cita terminada', 'va en camino']);
+    X.limpiar(); const E4 = await X.pedir('hogar'), D4 = await X.tomada(H.b, E4); sql(`update service_requests set accepted_at = now() - interval '7 hours' where number = '${E4}'`); await X.suelta(H.b, D4);
+    await ver('cl', '24-cayo-sin-buscar', `/pre/${E4}`, ['ya no va', 'Mándala otra vez para buscar a otro', 'Mandarla otra vez', '911'], ['is no longer coming', 'Send it again to find someone else', 'Send again'], ['Nadie más puede ir', 'No tenemos otro negocio']);
+
     console.log('tres caídas en 24 horas: pausa, revisión y el equipo la quita');
     X.limpiar();
     sql(`update request_targets set fell_at = fell_at - interval '30 days' where business_id in ('${H.a}', '${H.b}') and fell_at is not null and fell_why <> 'not_there'`);

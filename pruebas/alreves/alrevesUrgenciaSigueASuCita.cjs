@@ -19,8 +19,10 @@ const casos = [
   [U, "o.number = $1 and o.user_id = $2::uuid for update of o", "o.number = $1 for update of o", 'solo la cita de esa persona'],
   [S, 'if (numero.startsWith("E-")) await candadoEm(c, userId);', '', 'solicitudCliente toma'],
   [L + 've-telefono.ts', "not (${o}.status = 'cancelled' and ${o}.details ? 'emer') and (", '(', 'el teléfono de la persona'],
+  [L + 've-telefono.ts', "(not (${o}.status = 'done' and coalesce(${o}.status_detail, '') = 'noshow' and ${o}.details ? 'emer')) and ", '', '«No había nadie» sigue viendo'],
   [S, "set details = details - 'accesoNota' where id", 'set updated_at = now() where id', 'cómo entrar a la casa'],
   [U, "and r.accepted_at > now() - interval '3 days' and o.status = 'cancelled'", "and o.status = 'done'", 'por otro camino'],
+  [U, "o.cancel_reason in ('no_llego', 'no_atendio')", "o.cancel_reason = 'no_atendio'", 'como si la persona ya no la quisiera'], // el fallo de la revisión: una de la versión anterior de la app
   [U, "'em_ronda:' || r.number || ':' || r.em_round", "'em_ronda:' || r.number", 'que se cortó'],
   [L + 'barrido.ts', '["urgencias", async () => (await import("./urgencia-otra")).barrerUrgencias()],', '', 'no corre las urgencias'],
 ];

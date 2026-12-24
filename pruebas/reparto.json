@@ -604,6 +604,7 @@
    "plazo-citas-ui",
    "prd2-comida-ui",
    "rsvpanel",
+   "urgencia-llego",
    "veh-base",
    "vi-auto-dom"
   ]
@@ -1168,6 +1169,7 @@
   "traslado-ui": 120,
   "traslado": 60,
   "urgencia-carreras": 60,
+  "urgencia-llego": 60,
   "urgencia-otra": 60,
   "urgencia-ui": 60,
   "veh-base": 60,
