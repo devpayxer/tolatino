@@ -150,7 +150,11 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       ok(V.puede && V.plan?.nadie === true && V.plan.repuesta === false && VR.puede && VR.plan.repuesta === true, 'la ayuda está abierta en las dos', { V: V.plan, VR: VR.plan, m: V.motivo });
       const base = { reason: 'otro', body: 'Sí estaba en casa y nadie tocó ni llamó.' }, dv = await AY.pedirAyudaCita(yo, c, { ...base, wants: 'rev' });
       ok(!dv.ok && /tu plan/.test(dv.msg.es), 'no ofrece devolver un cobro que esta visita no tiene', dv);
-      const pide = await AY.pedirAyudaCita(yo, c, { ...base, wants: 'corr' }); ok(pide.ok, 'pide que vuelvan', pide);
+      const pide = await AY.pedirAyudaCita(yo, c, { ...base, reason: 'nollego', wants: 'corr' }); ok(pide.ok, 'pide que vuelvan, con su motivo «Sí estaba en casa»', pide);
+      const pn = await AY.ayudaCitaPanel(b, c);
+      ok(pn?.reason === 'nollego' && pn.plan?.repuesta === false, 'el negocio ve ese motivo y que la visita la paga el plan', { r: pn?.reason, plan: pn?.plan });
+      const cx = await visita(p); await N.cancelarCitaNegocio(b, cx, 'Camioneta rota', DU, true); const mal = await AY.pedirAyudaCita(yo, cx, { ...base, reason: 'nollego', wants: 'avis' });
+      ok(!mal.ok, '«Sí estaba en casa» no cabe en una que canceló el negocio', mal);
       const r = await AY.responderAyudaCita(b, c, { decision: 'ok', texto: 'Volvemos sin cargo.', clave: id() }, DU, true), o = await det(c);
       ok(r.ok && !!o.d.repuesta && /repone/.test(r.mensaje?.es ?? '') && /makes it up/.test(r.mensaje?.en ?? ''), 'el negocio acepta y nace la visita', { r, d: o.d });
       const vieja = await visita(p); await nadie(vieja); await q(`update operations set done_at = now() - interval '8 days', updated_at = now() - interval '8 days' where number = $1`, [vieja]);
@@ -160,6 +164,18 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     const cobrado = async (p, dia) => { const pi = `pi_sim_${id()}`; await q(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, status, captured_at)
         select o.id, $2, $3, 'hzl', 'plan', 'card', $4, 14900, 0, 'captured', ($5::date + time '12:00') at time zone 'America/New_York' from operations o where o.number = $1`, [p.num, yo, b, pi, dia]); };
     const repDe = async (p, cuando) => { const a = await visita(p, cuando); await N.cancelarCitaNegocio(b, a, 'Camioneta rota', DU, true); return (await det(a)).d.repuesta; };
+    console.log('18 · «Cancelar» una visita ya pagada (KG)');
+    { const CF = F, dentro = `now() + interval '2 days'`, hoyDe = async (v) => (await det(v)).ymd;
+      const p = await plan({ ...lejos, charges_ok: 1 }), a = await visita(p, dentro); await cobrado(p, await hoyDe(a));
+      const r = await CF.citaCliente(yo, a, 'cancelar'); ok(!r.ok && /Ya la pagaste/.test(r.msg.es) && /already paid/.test(r.msg.en) && (await det(a)).st === 'confirmed', 'la pagada sigue en pie y dice por qué', r);
+      const p2 = await plan({ ...lejos }), b2 = await visita(p2, dentro), r2 = await CF.citaCliente(yo, b2, 'cancelar'); ok(r2.ok && (await det(b2)).st === 'cancelled', 'la de un mes sin cobrar se cancela como siempre', r2);
+      const p3 = await plan({ ...lejos, charges_ok: 1 }), c3 = await visita(p3, dentro); await cobrado(p3, mas(-40)); const r3 = await CF.citaCliente(yo, c3, 'cancelar'); ok(r3.ok, 'el cobro de otro mes no la paga', r3);
+      const p4 = await plan({ ...lejos, charges_ok: 1 }), d4 = await visita(p4, dentro); await cobrado(p4, await hoyDe(d4)); await q(`update payments set status = 'refunded', refunded_cents = amount_cents where operation_id = (select id from operations where number = $1)`, [p4.num]);
+      const r4 = await CF.citaCliente(yo, d4, 'cancelar'); ok(r4.ok, 'si ese cobro se devolvió entero, sí se cancela', r4);
+      const p5 = await plan({ ...lejos, charges_ok: 1 }), v5 = await visita(p5); await cobrado(p5, hoy); await N.cancelarCitaNegocio(b, v5, 'Camioneta rota', DU, true); const rp5 = (await det(v5)).d.repuesta, r5 = await CF.citaCliente(yo, rp5, 'cancelar');
+      ok(!r5.ok && (await det(rp5)).st === 'confirmed', 'la que repone a una pagada, igual', r5);
+      const s1 = await PL.planCliente(yo, p.num, 'cancelar'), v1a = await PL.planVista(yo, p.num); ok(s1.ok && (await det(a)).st === 'confirmed' && v1a.proximas.some((z) => z.cita === a), 'cancelar el plan deja en pie la pagada, y el plan la enseña', { s1, p: v1a.proximas });
+      const p6 = await plan({ ...lejos }), v6 = await visita(p6, dentro), s6 = await PL.planCliente(yo, p6.num, 'cancelar'); ok(s6.ok && (await det(v6)).st === 'cancelled', 'y quita la que no se pagó', s6); }
     console.log('10 · Cancelar, saltar o pausar con una que repone');
     for (const que of ['cancelar', 'pausar', 'saltar']) {
       const p = await plan({ ...lejos, charges_ok: 1 }); await cobrado(p, hoy); const rp = await repDe(p, `now() + interval '3 days'`), r = await PL.planCliente(yo, p.num, que);

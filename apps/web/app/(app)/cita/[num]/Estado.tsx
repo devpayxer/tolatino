@@ -32,7 +32,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 
 const diaCorto = (es: boolean, ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-export function Estado({ c, yo, es, cambio, pago = null, franja = null, seguridad = null }: { franja?: ReactNode; seguridad?: ReactNode; c: CitaVista; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
+export function Estado({ c, yo, es, cambio, pago = null, franja = null, seguridad = null, pagada = false }: { pagada?: boolean; franja?: ReactNode; seguridad?: ReactNode; c: CitaVista; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -292,7 +292,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
       </>}
     </div>
   ) : null;
-  const cxT = pend ? E2("¿Cancelar la solicitud?", "Cancel the request?") : E2("¿Cancelar tu cita?", "Cancel your booking?");
+  const cxT = pagada ? E2("Ya la pagaste", "You already paid for it") : pend ? E2("¿Cancelar la solicitud?", "Cancel the request?") : E2("¿Cancelar tu cita?", "Cancel your booking?");
   // 23 dic (salidas) · Lo que pasa si cancela AHORA lo dice el servidor (cancelar.razon y lo que se queda); aquí solo se cuenta, antes de confirmar.
   const C = c.cancelar, aTiempo = C.razon === "a_tiempo";
   const nlT = `${E2("La visita se cancela sin costo para ti. ", "The visit is cancelled at no cost to you. ")}${pideCx || E2("No se ha cobrado nada en la app.", "Nothing was charged in the app.")}${c.plan ? E2(" Tu plan te repone esta visita.", " Your plan makes up this visit.") : ""}`;
@@ -411,7 +411,17 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
           <div onClick={() => setHoja(null)} className="absolute inset-0 bg-ink/50" />
           <div role="dialog" aria-modal="true" aria-label={sheetT} data-screen-label={hoja === "cx" ? "Cita · cancelar" : hoja === "nl" ? "Cita · no llegó" : "Cita · voy tarde"}
             className="absolute inset-x-0 bottom-0 rounded-t-[26px] bg-white px-5 pb-7 pt-6 lg:inset-auto lg:left-1/2 lg:top-1/2 lg:w-[440px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
-            {hoja === "cx" ? (
+            {hoja === "cx" && pagada ? (
+              <div data-pieza="ya-pagada">
+                <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{cxT}</div>
+                <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{E2(`Esta visita ya está pagada con tu plan. Si ese día no puedes, escríbele a ${c.negocio.nombre} o pide ayuda para cambiarla: así no la pierdes.`, `Your plan already paid for this visit. If you cannot make it that day, message ${c.negocio.nombre} or ask for help to change it, so you do not lose it.`)}</p>
+                <div className="mt-5 flex flex-col gap-2">
+                  <div className="grid"><Button icon="bubble" onClick={() => router.push(`/cuenta/mensajes/${c.negocio.id}`)}>{E2("Escribirle al negocio", "Message the business")}</Button></div>
+                  <div className="grid"><Button variant="secondary" icon="help" onClick={() => router.push(`/soporte?nuevo=1&tema=cita&op=${encodeURIComponent(c.numero)}`)}>{E2("Pedir ayuda", "Ask for help")}</Button></div>
+                  <div className="grid"><Button variant="secondary" onClick={() => setHoja(null)}>{E2("Cerrar", "Close")}</Button></div>
+                </div>
+              </div>
+            ) : hoja === "cx" ? (
               <>
                 <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{cxT}</div>
                 <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{cxS}</p>

@@ -526,6 +526,8 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       const S = alCancelar(o), nadie = S.razon === "no_llego";
       if (!S.puede || (que === "nollego" && (o.status !== "confirmed" || !aDom(o.det)))) return ya;
       if (que === "nollego" && !nadie) return no(`Todavía no. Podrás marcarlo desde las ${o.nl_h} si nadie llega.`, `Not yet. You can mark it from ${o.nl_h} if nobody comes.`);
+      // KG · La visita de un plan que ya se pagó no se cancela aquí: se perdería lo pagado. «No llegó» sí, porque se repone.
+      if (!nadie && typeof o.det?.plan === "string" && (await (await import("./planes")).visitaYaPagada(c, numero))) return no("Ya la pagaste: no la canceles. Escríbele al negocio o pide ayuda para cambiarla.", "You already paid for it: do not cancel it. Message the business or ask for help to change it.");
       const conf = o.status === "confirmed", aTiempo = S.razon !== "tarde" && S.razon !== "camino", pierde = S.queda > 0;
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
         [o.id, nadie ? "no_llego" : conf ? (aTiempo ? "a_tiempo" : "tarde") : "solicitud", JSON.stringify({ perdio: pierde })]);

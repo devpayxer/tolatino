@@ -208,6 +208,24 @@ async function mesPagado(c: PoolClient, plan: string): Promise<(dia: string) => 
         and not exists (select 1 from money_alerts a where a.kind = 'offsession_unapplied' and a.subject_id = q.idem_key)`, [plan])).rows;
   return (dia) => M.some((m) => dia >= m.desde && dia < mesSiguiente(m.desde, m.day));
 }
+/* ¿La persona ya pagó esta visita de su plan? En un plan de cada mes, el cobro de su mes de calendario; en uno de meses fijos, el que corre ese día. La que repone a otra es del mes
+   de la original. Mientras llega el registro por mes (KG), «Cancelar» no la quita: la persona perdería lo que pagó. Solo lee; respeta a quien ya se declaró. */
+export async function visitaYaPagada(c: PoolClient, cita: string): Promise<boolean> {
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });
+  const L = (await c.query<{ dia: string; desde: string; day: number; fijos: boolean }>(
+    `select ${DIA_PLAN("v", "ci.timezone")}::text as dia, coalesce((q.detail->>'next')::date, (p.captured_at at time zone ci.timezone)::date)::text as desde, s.charge_day as day, s.visit_months is not null as fijos
+       from operations v join operations o on o.number = v.details->>'plan' and o.kind = 'plan' and o.user_id = v.user_id join plan_subscriptions s on s.operation_id = o.id join cities ci on ci.id = s.city_id
+       join payments p on p.operation_id = o.id and p.kind = 'plan' and p.status in ('captured', 'partially_refunded')
+       left join offsession_charges q on q.kind = 'plan' and q.ref_id = s.id::text and q.stripe_pi = p.stripe_payment_intent
+      where v.number = $1 and v.kind = 'appointment' and not exists (select 1 from money_alerts a where a.kind = 'offsession_unapplied' and a.subject_id = q.idem_key)`, [cita])).rows;
+  return L.some((m) => (m.fijos ? m.dia >= m.desde && m.dia < mesSiguiente(m.desde, m.day) : m.dia.slice(0, 7) === m.desde.slice(0, 7)));
+}
+/* KG · Las visitas por venir de un plan que ya se pagaron: cancelar el plan no las quita (con el negocio ido, ese cobro se devuelve y se quitan todas). */
+async function pagadasPorVenir(c: PoolClient, plan: string): Promise<string[]> {
+  const L = (await c.query<{ num: string }>(`select number as num from operations where kind = 'appointment' and details->>'plan' = $1 and status in ('pending', 'confirmed') and scheduled_at > now()`, [plan])).rows, S: string[] = [];
+  for (const v of L) if (await visitaYaPagada(c, v.num)) S.push(v.num);
+  return S;
+}
 /* La pausa, la espera de la cuenta o un cambio del plan quitaron la que reponía a otra: la original deja de decir que tiene repuesta (y queda anotada cuál era), para que ninguna
    pantalla prometa una visita que no va a pasar. La llama quien las quita, en su misma transacción. vuelve: la quitó el sistema porque ese mes no se cobraba; si luego se cobra, se
    pone otra (volverRepuestas). No la que quitó la persona al saltar, pausar o cancelar, ni la de un servicio que ya no está (de esa decide el equipo de dinero). */
@@ -975,7 +993,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
     const hoy = await hoyDe(c, s.city);
     ciudad = s.city;
     // Saltar, pausar o cancelar no quita la que repone a una visita ya pagada; sí la de un mes que no se cobró. Con el negocio ido y el cobro devuelto (visitaSinDar), se quitan todas.
-    const quitarProxima = async (todas = false) => c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'plan' where kind = 'appointment' and details->>'plan' = $1 and status in ('confirmed', 'pending') and coalesce(status_detail, '') = '' and scheduled_at > now() and number <> all($2::text[])`, [numero, todas ? [] : await repuestasPagadas(c, numero)]).then(() => soltarRepuestas(c, numero, false));
+    const quitarProxima = async (todas = false) => c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'plan' where kind = 'appointment' and details->>'plan' = $1 and status in ('confirmed', 'pending') and coalesce(status_detail, '') = '' and scheduled_at > now() and number <> all($2::text[])`, [numero, todas ? [] : [...await repuestasPagadas(c, numero), ...(que === "cancelar" ? await pagadasPorVenir(c, numero) : [])]]).then(() => soltarRepuestas(c, numero, false));
     if (que === "tarjeta") {
       if (!pm || !/^pm_[A-Za-z0-9_]{3,200}$/.test(pm)) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
       const tv = await tarjetaParaCobrar(userId, pm);
