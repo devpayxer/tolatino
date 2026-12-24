@@ -21,19 +21,25 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
       values ($1, 'order', $2, $3, $4, 'pending', 'sent', $5, 'local', 1000, 60, 1060, now(), now() + interval '10 minutes', gen_random_uuid(), true, $6) returning id::text`, [num, biz.city_id, biz.id, uid, mode, JSON.stringify(d)]); return { id: r.id, num }; };
     const P = cargarApp('apps/web/lib/pedidos.ts', D), o = await nuevo('delivery', det);
     const lee = async (x) => { const v = await P.pedidoNegocio(biz.id, o.num, x); return { t: JSON.stringify(v), v }; };
-    const nada = ({ t, v }) => !t.includes('Secreta') && !t.includes('4B') && !t.includes('maceta') && !t.includes(TEL) && !t.includes(TEL.slice(-7)) && v.entrega.cerca?.zip === '18201' && v.entrega.to === null, todo = ({ v }) => v.entrega.to?.street === CALLE && v.telCliente === TEL && !!v.entrega.drop;
+    const nada = ({ t, v }) => !t.includes('Secreta') && !t.includes('4B') && !t.includes('maceta') && !t.includes(TEL) && !t.includes(TEL.slice(-7)) && v.entrega.cerca?.zip === '18201' && v.entrega.to === null, 
+      // S-74 (24 dic) · La calle, 24 horas; el teléfono, 48 (lib/ve-telefono.ts): entre una y otra, solo el teléfono.
+      soloTel = ({ v }) => v.telCliente === TEL && nada({ t: JSON.stringify({ ...v, telCliente: null }), v }),
+      todo = ({ v }) => v.entrega.to?.street === CALLE && v.telCliente === TEL && !!v.entrega.drop;
     const pone = (s) => q(`update operations set ${s} where id = $1::bigint`, [o.id]);
     ok(nada(await lee()), 'sin aceptar: el panel recibe el código postal y las millas, ni la calle ni el teléfono');
     await pone(`status = 'confirmed', stage = 'accepted', confirmed_at = now()`); ok(todo(await lee()), 'aceptado: la dirección, cómo entregar y el teléfono');
     ok(nada(await lee(true)), 'aceptado, en la vista de solo lectura del equipo: nunca');
     await pone(`status = 'done', stage = 'delivered', done_at = now() - interval '23 hours'`); ok(todo(await lee()), 'entregado hace 23 horas: todavía');
-    await pone(`done_at = now() - interval '25 hours'`); ok(nada(await lee()), 'entregado hace 25 horas: ya no');
+    await pone(`done_at = now() - interval '25 hours'`); ok(soloTel(await lee()), 'entregado hace 25 horas: la calle ya no, el teléfono todavía');
+    await pone(`done_at = now() - interval '49 hours'`); ok(nada(await lee()), 'entregado hace 49 horas: ya nada');
     await q(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason) values ('H-DP' || $1, $1::bigint, $2, $3, $4, 'nollego')`, [o.id, biz.id, biz.city_id, uid]);
     ok(todo(await lee()), 'con una ayuda abierta: vuelve, para poder resolverla'); await q(`update help_requests set status = 'answered', reply = 'x', reply_at = now() - interval '2 hours' where operation_id = $1::bigint`, [o.id]); ok(todo(await lee()), 'ayuda contestada hoy: todavía');
-    await q(`update help_requests set reply_at = now() - interval '25 hours' where operation_id = $1::bigint`, [o.id]); ok(nada(await lee()), 'ayuda contestada ayer y sin más: ya no');
+    await q(`update help_requests set reply_at = now() - interval '25 hours' where operation_id = $1::bigint`, [o.id]); ok(soloTel(await lee()), 'ayuda contestada ayer y sin más: la calle ya no');
+    await q(`update help_requests set reply_at = now() - interval '49 hours' where operation_id = $1::bigint`, [o.id]); ok(nada(await lee()), 'contestada hace dos días: ya nada');
     await q(`update help_requests set status = 'escalated', escalated_at = now(), escalated_by = 'user' where operation_id = $1::bigint`, [o.id]); ok(todo(await lee()), 'el cliente pide que la revise el equipo: vuelve');
     await q(`update help_requests set status = 'resolved', resolved_at = now(), resolution = 'x' where operation_id = $1::bigint`, [o.id]); ok(nada(await lee()), 'ayuda resuelta: se va');
-    for (const s of ['cancelled', 'declined', 'expired']) { await pone(`status = '${s}', done_at = null, cancelled_by = 'user', cancelled_at = now()`); ok(nada(await lee()), `${s}: nada`); }
+    for (const s of ['cancelled', 'declined', 'expired']) { await pone(`status = '${s}', done_at = null, cancelled_by = 'user', cancelled_at = now()`); ok(s === 'cancelled' ? soloTel(await lee()) : nada(await lee()), s === 'cancelled' ? 'cancelado después de aceptarlo: solo el teléfono' : `${s}: nada`); }
+    await pone(`status = 'cancelled', cancelled_at = now() - interval '49 hours'`); ok(nada(await lee()), 'cancelado hace 49 horas: nada'); await pone(`cancelled_at = now(), confirmed_at = null`); ok(nada(await lee()), 'cancelado sin llegar a aceptarse: nada');
     // El repartidor: la calle sin número hasta aceptar
     const rep = await v1(`insert into delivery_drivers (business_id, user_id, display_name, status, online, accepted_at) values ($1, $2::uuid, 'Prueba', 'active', true, now()) returning id::text`, [biz.id, uid]);
     const o2 = await nuevo('delivery', det); await q(`update operations set status = 'confirmed', stage = 'ready', confirmed_at = now(), ready_at = now() where id = $1::bigint`, [o2.id]);

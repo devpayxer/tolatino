@@ -179,6 +179,11 @@ const rot = (hm, franja) => (franja ? `${hL(hm)}–${hL(`${Number(hm.split(':')[
       const base = B + `/cita/${num}`; await m.goto(base); await visE(m.locator('[data-screen-label="Cita · estado"]'));
       const nombres = await m.locator('[data-screen-label="APP-NEG-CITA · móvil"] :is(button, [role="button"])').evaluateAll((L) => L.map((x) => (x.getAttribute('aria-label') || x.textContent || '').trim()));
       for (let k = 0; k < nombres.length; k++) {
+        if (/^No me siento seguro/.test(nombres[k])) { // abre su hoja aquí mismo (la prueba entera es hogar-confianza)
+          if (m.url() !== base) { await m.goto(base); await visE(m.locator('[data-screen-label="Cita · estado"]')); }
+          await m.locator('[data-screen-label="APP-NEG-CITA · móvil"] :is(button, [role="button"])').nth(k).click(); if (!await m.locator('[role="dialog"][data-screen-label="Cita · seguridad"]').first().waitFor({ timeout: 4000 }).then(() => true, () => false)) caidos.push(`${r}/${st}/${nombres[k]}: no abre su hoja`);
+          await m.goto(base); await visE(m.locator('[data-screen-label="Cita · estado"]')); continue;
+        }
         if (/^(Llamar|Cómo llegar|Al calendario|Aceptar|No, gracias|Cancelar)/.test(nombres[k])) continue; // no van a otra página de la app
         if (m.url() !== base) { await m.goto(base); await visE(m.locator('[data-screen-label="Cita · estado"]')); }
         await m.locator('[data-screen-label="APP-NEG-CITA · móvil"] :is(button, [role="button"])').nth(k).click(); await m.waitForURL((x) => x.href !== base, { timeout: 4000 }).catch(() => undefined);
@@ -191,7 +196,7 @@ const rot = (hm, franja) => (franja ? `${hL(hm)}–${hL(`${Number(hm.split(':')[
       sql(`update operations set status = 'cancelled' where number = '${num}'`);
     }
     // Que de verdad se hayan tocado (los botones del sistema no son <button>: sin esto la vuelta salía limpia sin mirar casi nada).
-    const faltan = ['Mensaje', 'Buscar otra', 'Buscar otra hora', ...(r === 'pro' ? [] : ['Volver a reservar']), ...(['belleza', 'auto', 'hogar'].includes(r) ? ['Cambiar', 'Cambiar hora'] : [])].filter((x) => !vistos.has(x));
+    const faltan = ['Mensaje', 'Buscar otra', 'Buscar otra hora', ...(r === 'pro' ? [] : ['Volver a reservar']), ...(['belleza', 'salud', 'auto', 'hogar'].includes(r) ? ['Cambiar', 'Cambiar hora'] : [])].filter((x) => !vistos.has(x));
     ok(!faltan.length, `${r}: se tocaron ${[...vistos].join(', ')}${faltan.length ? ` · FALTAN ${faltan.join(', ')}` : ''}`);
     ok(!caidos.length, `${r}: ${n} botones abren una página que existe${caidos.length ? ' · ' + caidos.join(' · ') : ''}`);
   }

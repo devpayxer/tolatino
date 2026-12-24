@@ -14,7 +14,7 @@ catecismo. **Nada se cobra en la app: hoy pagas $0, siempre.**
    **prueba en tu casa** (calle y código postal).
 2. **Revisa y envía:** ves lo que pides, el día y el **total**: «Para mudarte» (renta + depósito + lo obligatorio) o «En la puerta» (precio +
    impuesto + placas + cargo del dealer). En Autos marcas **«Sí, tengo licencia vigente»** (nunca te pedimos el número ni la foto: la enseñas en
-   persona) y, si quieres, el **carro que das a cambio**. La nota es opcional (200 letras).
+   persona) y, si quieres, el **carro que das a cambio**. La nota es opcional (200 letras); en Bienes Raíces no hay nota.
 3. **Tu visita:** PENDIENTE → CONFIRMADA → PASÓ. Desde ahí: **Cómo llegar**, **Calendario**, **Mensaje** y **Cancelar** (gratis, con un toque).
 - **Iglesias · Pedir fecha:** eliges la fecha que te gustaría y la franja (mañana, tarde o noche); la oficina confirma o te propone otra.
 
@@ -22,7 +22,7 @@ catecismo. **Nada se cobra en la app: hoy pagas $0, siempre.**
 - **Responden en 4 horas** del horario del negocio, y nunca después de una hora antes de tu visita. Si no, queda **SIN RESPUESTA** y la hora
   vuelve a estar libre. Iglesias: 48 horas.
 - **Te proponen otra hora:** **Aceptar** (queda confirmada) o **No me sirve** (se cancela, sin costo). Si no contestas a tiempo, también se cancela sola, sin costo, y te avisamos («Venció la otra hora»), igual que al negocio.
-- **No se puede:** te avisan «No hay visita a esa hora». Pide otra cuando quieras.
+- **No se puede:** te avisan «No hay visita a esa hora». Pide otra cuando quieras. Si crees que te rechazaron por quién eres, usa «Creo que me discriminaron» al pie de la propiedad.
 - **Se rentó o se vendió antes:** tu visita se cancela **sin culpa tuya** y te avisamos.
 - **Estamos revisando el anuncio:** tu solicitud queda **en espera** y no enseña la dirección. No vayas hasta que te avisemos: sigue en pie, o se cancela sin culpa tuya.
 - **La dirección exacta** de un cuarto o de «solo la zona» te llega **cuando confirman**; antes ves la zona (ciudad y código postal).
@@ -57,7 +57,7 @@ app: today you pay $0, always.**
    your home** (street and ZIP code).
 2. **Review and send:** you see what you are asking for, the day and the **total**: «TO MOVE IN» (rent + deposit + what is required) or «AT THE DOOR» (price +
    tax + plates + dealer fee). In Cars you check **«Yes, I have a valid license»** (we never ask for the number or the photo: you show it in person) and, if
-   you want, the **car you trade in**. The note is optional (200 characters).
+   you want, the **car you trade in**. The note is optional (200 characters); in Real Estate there is no note.
 3. **Your visit:** PENDING → CONFIRMED → DONE. From there: **Directions**, **Calendar**, **Message** and **Cancel** (free, with one tap).
 - **Churches · Ask for a date:** you pick the date you would like and the time slot (morning, afternoon or evening); the office confirms or proposes another.
 
@@ -65,7 +65,7 @@ app: today you pay $0, always.**
 - **They reply within 4 hours** of the business's hours, and never later than one hour before your visit. If not, it is left **UNANSWERED** and the time is free
   again. Churches: 48 hours.
 - **They propose another time:** **Accept** (it is confirmed) or **That doesn't work for me** (it is canceled, at no cost). If you do not answer in time, it is also canceled on its own, at no cost, and we tell you («The other time expired»), and we tell the business too.
-- **It cannot be done:** they tell you «There is no visit at that time». Ask for another whenever you want.
+- **It cannot be done:** they tell you «There is no visit at that time». Ask for another whenever you want. If you think you were turned down because of who you are, use “I think I was discriminated against” at the bottom of the property.
 - **It was rented or sold before:** your visit is canceled **through no fault of yours** and we tell you.
 - **We are reviewing the listing:** your request goes **on hold** and does not show the address. Do not go until we let you know: it is back on, or it is cancelled through no fault of yours.
 - **The exact address** of a room or of «area only» reaches you **when they confirm**; before that you see the area (city and ZIP code).

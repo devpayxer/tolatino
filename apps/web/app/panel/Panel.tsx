@@ -4,6 +4,9 @@ import { esFallo, conRed } from "@/lib/con-red";
    menú de 264 px, contenido y columna de detalle en escritorio) y un renderizador de bloques (@tolatino/ui · panel).
    Cada sección arma su lista de bloques con los datos que ya calculó el servidor; los cambios van por acciones del
    servidor (acciones.ts) y después se vuelve a leer. Aquí solo se muestra. */
+import { PRECIO_PRO } from "@/lib/plan";
+import { usd } from "@/lib/dinero-comun";
+import { ctaPro, siVendePro } from "./pro-cta";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import type { AlcPanel } from "@/lib/panel-alcohol";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
@@ -16,18 +19,21 @@ import { traducirBorradas } from "@/lib/textos-cuenta";
 import type { DatosPanel } from "@/lib/panel";
 import { aBase, fmtHora, type DiaPanel } from "@/lib/panel-reglas";
 import { QUIEN_BELLEZA } from "@/lib/quien-belleza";
-import { PRECIO_PRO, dinero } from "@/lib/plan";
 import { subirFoto } from "@/lib/subir-foto";
 import { estado } from "@/lib/tarjeta";
 import { sinRed, refrescar } from "@/lib/nativo/senal";
+import { vivosBloques } from "./Cocina";
 import { aboutGuardar, avisoNegocio, cerrarPorHoy, especialAgregar, especialQuitar, feriadoMarcar, fotoQuitar, fotosAgregar, fotosOrden, horarioGuardar, logoPoner, selloCancelar, selloPedir, videoQuitar, type Res } from "./acciones";
 import { licencias, notaSinPermiso, resumenLicencias } from "./Licencias";
+import { confianza, resumenConfianza } from "./Confianza";
 import { equipoBloques, equipoDetalle } from "./Equipo";
+import { faltaCuenta, subCobros } from "./cobro-espera";
 import { menuBloques, menuDetalle, vendesBloques } from "./Menu";
 import { agendaBloques, confBloques, filaEncargos, productoEncargo, type EncPanel } from "./Encargos";
 import { hoyAyudas, clientesBloques, hoyPedidos, pedidoDetalle, pedidosModBloques, type PedPanel } from "./Pedidos";
 import { clientesMesas, reservasModBloques, rsvDetalle, type RsvPanel } from "./Reservas";
-import { citaDetalle, clientesCitas, hoyAyudasCitas, hoyPlanes, type CitasData } from "./Citas";
+import { hoyFila } from "./FilaSalud";
+import { citaDetalle, clientesCitas, hoyAyudasCitas, hoyEspera, hoyPlanes, type CitasData } from "./Citas";
 import { hoyEmergencias, hoyRespondidas, solicitudDetalle } from "./Solicitudes";
 import { hoyRentas, rentaDetalle } from "./Rentas";
 import { apartadoDetalle, hoyApartados } from "./Apartados";
@@ -68,6 +74,7 @@ import { actividadBloques } from "./Actividad";
 import type { ActividadPanel } from "@/lib/panel-actividad";
 import { hoyVis, visDetalleBloques, visitasBloques, type VisP } from "./Visitas";
 import { herramientaRetailBloques } from "./Retail";
+import { puestosBloques, type PstPanel } from "./Puestos";
 import type { HerrRetail } from "@/lib/retail-comun";
 import type { OfiPanel } from "@/lib/oficios";
 import type { ArtPanel } from "@/lib/rentas";
@@ -79,6 +86,7 @@ import { hoyJobs, jobsBloques, jobsDetalle, type JobsData } from "./JobsPanel";
 import type { MenuPanel } from "@/lib/menu";
 import { evtBloques, evtDetalle, type EvtData } from "./EventosPanel";
 import { PuertaCamaraPanel, PuertaVivo, puertaDetalle } from "./EventosPuerta";
+import { PasePanel } from "./PasePanel";
 import { RutaVivoPanel } from "./RutaPanel";
 import { EscanearCupon } from "./EscanearCupon";
 import { EnVivo } from "./EnVivo";
@@ -108,10 +116,11 @@ export const PARTS: { k: string; icon: string; l: Bi; s: Bi }[] = [
   { k: "dir", icon: "pin", l: ["Dirección y mapa", "Address and map"], s: ["Dónde te encuentran: la dirección y el pin en la puerta.", "Where people find you: the address and the pin at the door."] },
   { k: "ver", icon: "shield", l: ["Verificación y sello", "Verification and badge"], s: ["Teléfono, correo y el sello Verificado.", "Phone, email and the Verified badge."] },
   { k: "lic", icon: "law", l: ["Tus licencias", "Your licenses"], s: ["Los permisos que piden tus servicios y cómo está cada uno.", "The permits your services need and the status of each."] },
+  { k: "conf", icon: "shield", l: ["Confianza y garantía", "Trust and warranty"], s: ["La garantía de tu trabajo y lo que declaras: seguro, fianza y licencias.", "Your work warranty and what you declare: insurance, bond and licenses."] },
 ];
 const HECHOS = new Set(PARTS.map((p) => p.k));
 /* «Tus licencias» sale en toda categoría que tenga alguna que pedir (lib/panel.ts; CA-7a). */
-const partesDe = (d: DatosPanel) => PARTS.filter((p) => p.k !== "lic" || !!d.lic);
+const partesDe = (d: DatosPanel) => PARTS.filter((p) => (p.k !== "lic" || !!d.lic) && (p.k !== "conf" || !!d.conf)); // «Confianza y garantía»: solo Hogar (H-3)
 const MES = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 const DIA_L = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOMINGO", "SUNDAY"), E2("LUNES", "MONDAY"), E2("MARTES", "TUESDAY"), E2("MIÉRCOLES", "WEDNESDAY"), E2("JUEVES", "THURSDAY"), E2("VIERNES", "FRIDAY"), E2("SÁBADO", "SATURDAY")]; };
 const DIAS: Bi[] = [["Lunes", "Monday"], ["Martes", "Tuesday"], ["Miércoles", "Wednesday"], ["Jueves", "Thursday"], ["Viernes", "Friday"], ["Sábado", "Saturday"], ["Domingo", "Sunday"]];
@@ -133,6 +142,7 @@ export type Form<T> = { key: string; d: T; dirty: boolean; set: (p: Partial<T>) 
 export type Sec = { blocks: (Bloque | null)[]; ed: Editor | null; tail?: (Bloque | null)[] };
 export type Editor = { F: Form<any>; l: string; valid: boolean; always?: boolean; apply: (d: any) => Promise<Res>; toast?: string | ((r: any) => string | undefined); onDone?: () => void };
 export type Ctx = {
+  pst?: PstPanel; // P-3 · Panel › Puestos del mercado de agricultores
   tel: EsteTelefono;
   d: DatosPanel; es: boolean; E2: (a: string, b: string) => string; desk: boolean; w: number; detCol: boolean;
   go: (sec: Ruta["sec"], sub?: string | null) => void; det: (id: string) => void; closeDet: () => void; ruta: Ruta;
@@ -151,7 +161,7 @@ export type Ctx = {
   act?: ActividadPanel | null; ped?: PedPanel; enc?: EncPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; nav: (href: string) => void; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null;
 };
 
-function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { enVivo?: boolean; enc?: EncPanel; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
+function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { pst?: PstPanel; enVivo?: boolean; enc?: EncPanel; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const es = lang === "es", E2 = useCallback((a: string, b: string) => dosIdiomas(es, a, b), [es]);
   const router = useRouter(), path = usePathname(), sp = useSearchParams();
@@ -159,6 +169,11 @@ function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraP
   // 9dd-6 · «Lo lleva DoorDash» en vivo: mientras el viaje sigue, el detalle del pedido se vuelve a leer cada 15 s (y solo con la pantalla a la vista).
   const driveVivo = !!ped?.det?.drive?.vivo;
   useEffect(() => { if (!driveVivo) return; const t = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 15_000); return () => clearInterval(t); }, [driveVivo, router]);
+  const filaVivo = !!citas?.fila; // DO-4 · la fila de hoy se lee otra vez cada 15 s, con la pantalla a la vista
+  useEffect(() => { if (!filaVivo) return; const t = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 15_000); return () => clearInterval(t); }, [filaVivo, router]);
+  // C-11a · Con gente en la fila de hoy, Hoy se vuelve a leer cada 15 s: alguien se anota, contesta «Voy» o se va.
+  const filaViva = !!rsv?.fila && (rsv.fila.filas.length > 0 || (rsv.fila.on && rsv.fila.abierto)) && ruta.sec === "hoy";
+  useEffect(() => { if (!filaViva) return; const t = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 15_000); return () => clearInterval(t); }, [filaViva, router]);
   // 9n-4 · «Volver a Pro» con 3-D Secure: la hoja del banco se abre aquí, en Tu plan (como en el checkout).
   const V = useVerificacion(es, plan?.modo === "apagado" ? null : plan?.modo, plan?.pk);
   // C-002 / C-003 · La misma hoja del banco al comprar un patrocinio (Cobros y plan › Patrocinio, o Eventos › el evento › Patrocinar).
@@ -166,7 +181,7 @@ function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraP
   const VP = useVerificacion(es, patPago && patPago.modo !== "apagado" ? patPago.modo : null, patPago?.pk);
   const w = useAncho(), desk = w >= 1024;
   const [forms, setForms] = useState<Record<string, any>>({});
-  const [ui, setUiS] = useState<Record<string, any>>({ dayOpen: -1, gSel: -1, sheet: null, allTasks: false });
+  const [ui, setUiS] = useState<Record<string, any>>({ dayOpen: -1, gSel: -1, sheet: null, allTasks: false, ...(sp.get("v") === "hrs" ? { mv: "hrs" } : {}) }); // ?v=hrs: Menú abre en Horarios
   // 9b-1 · También con una función (sobre lo ÚLTIMO que hay, no sobre lo que había al dibujar): dos cambios seguidos a la misma lista (escribir
   // el precio y tocar «Mano de obra +») no se pisan.
   const setUi = useCallback((p: Record<string, any> | ((z: Record<string, any>) => Record<string, any>)) => setUiS((z) => ({ ...z, ...(typeof p === "function" ? p(z) : p) })), []);
@@ -222,7 +237,9 @@ function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraP
   const avisoRef = useCallback((el: HTMLDivElement | null) => { if (!el || typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(() => setAvisoH(el.offsetHeight)); ro.observe(el); }, []);
   // 8c · «Avisos del panel en este teléfono» (Más › Tus apps).
   const tel = useEsteTelefono(es, toast);
-  const ctx: Ctx = { act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro, ver: VP.pide, menu, ped, enc, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel };
+  // Lo que enseña la hoja de Pro es lo que se manda (planSeguir lo compara): con Pro al día o fallido, lo de su próximo cobro; si no, el precio del ciclo que elige.
+  const hojaCents = !plan ? 0 : plan.plan.st === "pro" ? plan.plan.cobro : plan.plan.precios[(ui.planHoja as { ciclo?: "month" | "year" } | null)?.ciclo ?? "month"], hojaPro = usd(hojaCents);
+  const ctx: Ctx = { pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro, ver: VP.pide, menu, ped, enc, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel };
 
   // Secciones → bloques. El editor activo (si hay) pone «Guardar» (acts en escritorio, barra fija en el teléfono).
   const S = useMemo(() => secciones(ctx), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -335,7 +352,7 @@ function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraP
                   {entrega ? navIt(sec === "dlv", "truck", E2("Entrega", "Delivery"), () => go("dlv")) : null}
                   {env ? navIt(sec === "env", "bag", E2("Envíos", "Shipments"), () => go("env")) : null}
                   {evts ? navIt(sec === "evt", "ticket", E2("Eventos", "Events"), () => go("evt")) : null}
-                  {cobra ? navIt(sec === "pay", "card", E2("Cobros y plan", "Payouts and plan"), () => go("pay", d.cat === "NEG-FOOD" ? null : "plan")) : null}
+                  {cobra ? navIt(sec === "pay", "card", E2("Cobros y plan", "Payouts and plan"), () => go("pay", subCobros(d))) : null}
                 </div>
               ) : null}
               {d.sells || (!vende && !msgs) ? (
@@ -412,6 +429,9 @@ function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraP
       {!soloVer && ruta.det?.startsWith("ped:") && /^\d{1,12}$/.test(ruta.det.slice(4)) ? <RutaVivoPanel negocio={d.id} numero={ruta.det.slice(4)} setUi={setUi} /> : null}
       {/* 9n · El envío del mercado con el repartidor: el mismo mapa en vivo. */}
       {!soloVer && ruta.det?.startsWith("merc:") && /^M-\d{1,10}$/.test(ruta.det.slice(5)) && mped?.det?.reparto?.rep ? <RutaVivoPanel negocio={d.id} numero={ruta.det.slice(5)} setUi={setUi} /> : null}
+      {/* repartidor2-6 · «Pasar a otro repartidor»: la petición abierta del envío que ya salió. */}
+      {!soloVer && ruta.det?.startsWith("merc:") && /^M-\d{1,10}$/.test(ruta.det.slice(5)) && mped?.det?.reparto?.rep && mped.det.detalle === "camino" ? <PasePanel negocio={d.id} numero={ruta.det.slice(5)} setUi={setUi} /> : null}
+      {!soloVer && ruta.det?.startsWith("ped:") && ped?.det?.numero === ruta.det.slice(4) && ped.det.repartidor && ped.det.st === "out" ? <PasePanel negocio={d.id} numero={ruta.det.slice(4)} setUi={setUi} /> : null}
       {/* 9m · Mensajes en vivo: la lista y la conversación abierta se ponen al día cuando llega un mensaje (SSE propio, sin preguntar cada N s). */}
       {!soloVer && (ruta.sec === "msg" || ruta.det?.startsWith("msg:")) ? <RefrescoVivo negocio={d.id} k="chat" /> : null}
       {ui.cupScan ? <EscanearCupon negocio={d.id} es={es} onCerrar={() => setUi({ cupScan: false })} onValidado={() => refrescar(router)} /> : null}
@@ -433,9 +453,9 @@ function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraP
       ) : null}
       {ui.planHoja && plan && plan.modo !== "apagado" && compraPro ? (
         <MetodoPago es={es} tarjetas={plan.tarjetas} sel={plan.plan.tarjeta?.pm ?? null} declinada={null} modo={plan.modo} pk={plan.pk} guardarSiempre
-          nota={plan.plan.st === "trial" ? E2(`Plan Pro ${(ui.planHoja as { ciclo: string }).ciclo === "year" ? "anual" : "mensual"}. Hoy no se cobra nada.`, `${(ui.planHoja as { ciclo: string }).ciclo === "year" ? "Yearly" : "Monthly"} Pro plan. Nothing is charged today.`) : E2("Plan Pro. Se cobra hoy.", "Pro plan. Charged today.")}
+          nota={plan.plan.st === "trial" ? E2(`Plan Pro ${(ui.planHoja as { ciclo: string }).ciclo === "year" ? "anual" : "mensual"}: ${hojaPro}. Hoy no se cobra nada.`, `${(ui.planHoja as { ciclo: string }).ciclo === "year" ? "Yearly" : "Monthly"} Pro plan: ${hojaPro}. Nothing is charged today.`) : plan.plan.st === "pro" && plan.plan.phase !== "past_due" ? E2("Plan Pro. Hoy no se cobra nada: la tarjeta queda para el próximo cobro.", "Pro plan. Nothing is charged today: the card is for the next charge.") : E2(`Plan Pro: ${hojaPro}. Se cobra hoy.`, `Pro plan: ${hojaPro}. Charged today.`)}
           onClose={() => setUi({ planHoja: null })}
-          onUsar={(t) => { const ciclo = (ui.planHoja as { ciclo: "month" | "year" }).ciclo; setUi({ planHoja: null }); run(async () => { const r = await planSeguir(d.id, t.pm, ciclo); if (!r.ok && V.pide(r, () => { refrescar(router); })) return { ok: true, verificando: true } as Res; return r; }, (r) => (r?.verificando ? undefined : r?.cobrado ? E2("Listo: ya tienes Pro. Te mandamos el recibo.", "Done: you have Pro. We sent the receipt.") : E2("Listo: sigues con Pro. El primer cobro es el día 30.", "Done: you keep Pro. The first charge is on day 30."))); }} />
+          onUsar={(t) => { const ciclo = (ui.planHoja as { ciclo: "month" | "year" }).ciclo; setUi({ planHoja: null }); run(async () => { const r = await planSeguir(d.id, t.pm, ciclo, hojaCents); if (!r.ok && V.pide(r, () => { refrescar(router); })) return { ok: true, verificando: true } as Res; return r; }, (r) => (r?.verificando ? undefined : r?.cobrado ? E2("Listo: ya tienes Pro. Te mandamos el recibo.", "Done: you have Pro. We sent the receipt.") : E2("Listo: sigues con Pro. El primer cobro es el día 30.", "Done: you keep Pro. The first charge is on day 30."))); }} />
       ) : null}
     </div>
   );
@@ -461,6 +481,7 @@ function secciones(c: Ctx): Sec {
   return { ...S, blocks: [...S.blocks.slice(0, i + 1), n, ...S.blocks.slice(i + 1)] };
 }
 function seccionesDe(c: Ctx): Sec {
+  if (c.ruta.sub === "puestos" && c.pst) return puestosBloques(c);
   if (c.ruta.sec === "hoy") return c.ruta.sub === "encargos" && c.enc ? agendaBloques(c) : { blocks: hoy(c), ed: null };
   if (c.ruta.sec === "mod" && c.ruta.sub === "encargos" && c.enc) return confBloques(c);
   if (c.ruta.sec === "msg") return mensajesBloques(c);
@@ -469,9 +490,9 @@ function seccionesDe(c: Ctx): Sec {
   if (c.ruta.sec === "dlv") return c.d.cat === "NEG-MERC" ? entregaMercado(c) : entregaBloques(c);
   if (c.ruta.sec === "pay") {
     // C-002 · Patrocinio: tercera pestaña de Cobros y plan (también se entra desde Tu página).
-    const E2 = c.E2, tabs: Bloque = { type: "tabs", items: [{ l: E2("Tu plan", "Your plan"), on: c.ruta.sub === "plan", onClick: () => c.go("pay", "plan") }, { l: E2("Cobros con tarjeta", "Card payouts"), on: !c.ruta.sub, onClick: () => c.go("pay") }, { l: E2("Patrocinio", "Sponsorship"), on: c.ruta.sub === "patrocinio", onClick: () => c.go("pay", "patrocinio") }] };
+    const E2 = c.E2, d = c.d, tabs: Bloque = { type: "tabs", items: [{ l: E2("Tu plan", "Your plan"), on: c.ruta.sub === "plan", onClick: () => c.go("pay", "plan") }, ...(d.cobro.aplica || d.cobro.tiene ? [{ l: E2("Cobros con tarjeta", "Card payouts"), on: !c.ruta.sub, onClick: () => c.go("pay") }] : []), { l: E2("Patrocinio", "Sponsorship"), on: c.ruta.sub === "patrocinio", onClick: () => c.go("pay", "patrocinio") }] };
     if (c.ruta.sub === "patrocinio") { const pb = patBloques(c, c.pat); return { blocks: [pb[0]!, tabs, ...pb.slice(1)], ed: null }; }
-    if (c.ruta.sub === "plan") return { blocks: [{ type: "head", eye: E2("COBROS Y PLAN", "PAYOUTS AND PLAN"), t: E2("Tu plan", "Your plan"), s: E2("Pro: todo tu negocio en To’Latino. Free: una sola página. Nada se borra al cambiar.", "Pro: your whole business on To’Latino. Free: a single page. Nothing is deleted when you switch.") }, tabs, ...planBloques(c, c.plan), { type: "rows", items: [patFila(c, c.patRes ?? null)] }], ed: null };
+    if (c.ruta.sub === "plan") return { blocks: [{ type: "head", eye: E2("COBROS Y PLAN", "PAYOUTS AND PLAN"), t: E2("Tu plan", "Your plan"), s: siVendePro(c, E2("Pro: todo tu negocio en To’Latino. Free: una sola página. Nada se borra al cambiar.", "Pro: your whole business on To’Latino. Free: a single page. Nothing is deleted when you switch."), E2("Lo que tienes hoy y tus recibos.", "What you have today and your receipts.")) }, tabs, ...planBloques(c, c.plan), { type: "rows", items: [patFila(c, c.patRes ?? null)] }], ed: null };
     const cb = cobrosBloques(c, c.cob);
     return { blocks: [cb[0]!, tabs, ...cb.slice(1)], ed: null };
   }
@@ -507,7 +528,7 @@ function seccionesDe(c: Ctx): Sec {
       act: p.k === "equipo" ? { l: E2("Invitar", "Invite"), icon: "plus", onClick: () => c.det("stf:new") } : p.k === "nov" && c.d.pro ? { l: E2("Publicar", "Post"), icon: "plus", onClick: () => c.det("nov:new") } : p.k === "cup" && c.d.pro ? { l: E2("Crear", "Create"), icon: "plus", onClick: () => c.det("cup:new") } : undefined },
     { type: "tabs", items: partesDe(c.d).map((z) => ({ l: E2(...z.l), on: z.k === p.k, onClick: () => c.go("pag", z.k) })) },
   ];
-  const r = p.k === "dir" ? { blocks: [{ type: "pieza", el: <DireccionPanel negocio={c.d.id} es={c.es} desk={c.desk} inicial={c.d.dirEquipo} /> } as Bloque], ed: null } : p.k === "hor" ? horario(c) : p.k === "fotos" ? { blocks: fotos(c), ed: null } : p.k === "about" ? about(c) : p.k === "ver" ? { blocks: verificacion(c), ed: null } : p.k === "lic" ? licencias(c) : p.k === "resenas" ? resenasBloques(c) : p.k === "nov" ? novBloques(c) : p.k === "cup" ? cupBloques(c) : { blocks: equipoBloques(c), ed: null };
+  const r = p.k === "dir" ? { blocks: [{ type: "pieza", el: <DireccionPanel negocio={c.d.id} es={c.es} desk={c.desk} inicial={c.d.dirEquipo} /> } as Bloque], ed: null } : p.k === "hor" ? horario(c) : p.k === "fotos" ? { blocks: fotos(c), ed: null } : p.k === "about" ? about(c) : p.k === "ver" ? { blocks: verificacion(c), ed: null } : p.k === "lic" ? licencias(c) : p.k === "conf" ? confianza(c) : p.k === "resenas" ? resenasBloques(c) : p.k === "nov" ? novBloques(c) : p.k === "cup" ? cupBloques(c) : { blocks: equipoBloques(c), ed: null };
   return { blocks: [...head, ...r.blocks], ed: r.ed };
 }
 
@@ -568,7 +589,7 @@ function avisosPrueba(c: Ctx, donde: "pag" | "hoy"): Bloque[] {
         { k: E2("VISTAS", "VIEWS"), v: String(d.kpis.viewsTrial), s: E2("en Destacados y en tu página", "in Featured and on your page") },
         { k: E2("CONTACTOS", "CONTACTS"), v: String(d.kpis.contactsTrial), s: E2("llamadas, WhatsApp y mensajes", "calls, WhatsApp and messages") },
       ] },
-      c.compraPro ? { type: "note", tone: "info", icon: "star", t: E2(`Todo esto sigue por ${dinero(PRECIO_PRO)} al mes. Tu prueba termina el ${fin}.`, `All of this continues for ${dinero(PRECIO_PRO)} a month. Your trial ends ${fin}.`), ...plan(E2("Seguir con Pro", "Keep Pro")) }
+      c.compraPro ? { type: "note", tone: "info", icon: "star", t: E2(`Todo esto sigue por ${usd(Math.round(PRECIO_PRO * 100))} al mes. Tu prueba termina el ${fin}.`, `All of this continues for ${usd(Math.round(PRECIO_PRO * 100))} a month. Your trial ends ${fin}.`), ...plan(E2("Seguir con Pro", "Keep Pro")) }
         : { type: "note", tone: "info", icon: "star", t: E2(`Tu prueba Pro termina el ${fin}.`, `Your Pro trial ends ${fin}.`) },
     ];
   }
@@ -582,10 +603,11 @@ function resumen(c: Ctx, k: string) {
   if (k === "fotos") return `${d.fotos.length} ${E2("fotos", "photos")} · ${d.logo ? "logo" : E2("sin logo", "no logo")}`;
   if (k === "about") { const a = d.about?.es ?? ""; return a ? (a.length > 56 ? `${a.slice(0, 56)}…` : a) : E2("Sin escribir", "Not written"); }
   if (k === "ver") return selloL(c).t;
-  if (k === "nov") { const n = d.novedades; return !d.pro ? E2("Con Pro", "With Pro") : n.vivas ? E2(`${n.vivas} en vivo${n.prog ? ` · ${n.prog} programadas` : ""}`, `${n.vivas} live${n.prog ? ` · ${n.prog} scheduled` : ""}`) : n.prog ? E2(`${n.prog} programadas`, `${n.prog} scheduled`) : E2("Sin publicar", "Nothing posted"); }
-  if (k === "cup") { const n = d.cupones; return !d.pro ? E2("Con Pro", "With Pro") : n.vivos || n.pend ? E2(`${n.vivos} en la Comunidad${n.pend ? ` · ${n.pend} por aprobar` : ""}`, `${n.vivos} live${n.pend ? ` · ${n.pend} pending` : ""}`) : E2("Sin cupones", "No coupons"); }
+  if (k === "nov") { const n = d.novedades; return !d.pro ? siVendePro(c, E2("Con Pro", "With Pro"), E2("No está en tu plan", "Not in your plan")) : n.vivas ? E2(`${n.vivas} en vivo${n.prog ? ` · ${n.prog} programadas` : ""}`, `${n.vivas} live${n.prog ? ` · ${n.prog} scheduled` : ""}`) : n.prog ? E2(`${n.prog} programadas`, `${n.prog} scheduled`) : E2("Sin publicar", "Nothing posted"); }
+  if (k === "cup") { const n = d.cupones; return !d.pro ? (n.codigos ? E2(`${n.codigos} por validar`, `${n.codigos} to validate`) : siVendePro(c, E2("Con Pro", "With Pro"), E2("No está en tu plan", "Not in your plan"))) : n.vivos || n.pend ? E2(`${n.vivos} en la Comunidad${n.pend ? ` · ${n.pend} por aprobar` : ""}`, `${n.vivos} live${n.pend ? ` · ${n.pend} pending` : ""}`) : E2("Sin cupones", "No coupons"); }
   if (k === "resenas") { const r = d.resenas; return r.n ? `★ ${r.avg?.toFixed(1)} · ${r.n}${d.pro && r.norep ? E2(` · ${r.norep} sin responder`, ` · ${r.norep} unanswered`) : ""}` : E2("Aún sin reseñas", "No reviews yet"); }
   if (k === "lic") return resumenLicencias(c);
+  if (k === "conf") return resumenConfianza(c);
   const ok = d.equipo.filter((p) => p.st === "ok").length, inv = d.equipo.filter((p) => p.st === "inv").length;
   return `${ok} ${E2("en tu página", "on your page")}${inv ? (inv === 1 ? E2(" · 1 invitación", " · 1 invite") : E2(` · ${inv} invitaciones`, ` · ${inv} invites`)) : ""}`;
 }
@@ -611,19 +633,21 @@ function pagina(c: Ctx): (Bloque | null)[] {
     ],
   });
   out.push(...avisosPrueba(c, "pag"));
+  if (!d.sells) out.push(...faltaCuenta(c)); // sin «Hoy» en su barra, aquí es donde lo ve
   // C-002 · Patrocinio desde Inicio (Tu página), para quien maneja los cobros.
   if (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("pay")) out.push({ type: "rows", items: [patFila(c, c.patRes ?? null)] });
   if (f.tasks.length) {
+    const svcPro = (p: string) => p === "mod" && d.cat === "NEG-PRO";
     const todas = d.onb || c.ui.allTasks;
     out.push({
       type: "rows", k: d.onb ? E2(`LO QUE SIGUE · TU PÁGINA AL ${f.sc} %`, `WHAT’S NEXT · YOUR PAGE AT ${f.sc} %`) : E2("LO QUE MÁS TE AYUDA AHORA", "WHAT HELPS MOST NOW"),
       link: f.tasks.length > 2 && !d.onb ? E2(`Ver las ${f.tasks.length}`, `See all ${f.tasks.length}`) : undefined, onLink: () => c.setUi({ allTasks: !c.ui.allTasks }),
-      items: f.tasks.slice(0, todas ? 20 : 2).map((t): Fila => ({ icon: "bolt", ibg: "rgba(255,176,32,.14)", ifg: "var(--tl-pro-ink)", t: es ? t.t[0] : t.t[1], s: (es ? t.g[0] : t.g[1]) || undefined, r: `+${t.p}`, compact: true, chev: HECHOS.has(t.part) ? undefined : false, onClick: HECHOS.has(t.part) ? () => c.go("pag", t.part) : undefined })),
+      items: f.tasks.slice(0, todas ? 20 : 2).map((t): Fila => ({ icon: "bolt", ibg: "rgba(255,176,32,.14)", ifg: "var(--tl-pro-ink)", t: es ? t.t[0] : t.t[1], s: (es ? t.g[0] : t.g[1]) || undefined, r: `+${t.p}`, compact: true, chev: HECHOS.has(t.part) || svcPro(t.part) ? undefined : false, onClick: HECHOS.has(t.part) ? () => c.go("pag", t.part) : svcPro(t.part) ? () => c.go("mod", "servicios") : undefined })),
     });
   }
   const cols2 = c.desk && c.w >= 1100 && !c.detCol ? "repeat(2,minmax(0,1fr))" : undefined;
   const grp = (k: string, keys: string[]): Bloque => ({ type: "rows", k, cols: cols2, items: keys.map((p) => { const P = PARTS.find((x) => x.k === p)!; return { icon: P.icon, t: E2(...P.l), s: resumen(c, p), onClick: () => c.go("pag", p) }; }) });
-  out.push(grp(E2("LO QUE VEN LOS CLIENTES", "WHAT CLIENTS SEE"), ["hor", "fotos", "about"]), grp(E2("CONTENIDO", "CONTENT"), ["nov", "resenas", "equipo"]), grp(E2("CONFIANZA Y NÚMEROS", "TRUST AND NUMBERS"), d.lic ? ["lic", "ver"] : ["ver"]));
+  out.push(grp(E2("LO QUE VEN LOS CLIENTES", "WHAT CLIENTS SEE"), ["hor", "fotos", "about"]), grp(E2("CONTENIDO", "CONTENT"), ["nov", "resenas", "equipo"]), grp(E2("CONFIANZA Y NÚMEROS", "TRUST AND NUMBERS"), [...(d.conf ? ["conf"] : []), ...(d.lic ? ["lic"] : []), "ver"]));
   if (!d.pro && !d.trialUsed) out.push({ type: "note", tone: "warn", icon: "star", t: E2(`Con Free tu página es una sola, sin pestañas, y se ven ${d.fotosFree} fotos y ${d.itemsFree} ${d.itemsW[0]}. Nada se borra.`, `On Free your page is a single page, no tabs, showing ${d.fotosFree} photos and ${d.itemsFree} ${d.itemsW[1]}. Nothing is deleted.`) });
   return out;
 }
@@ -632,6 +656,7 @@ function pagina(c: Ctx): (Bloque | null)[] {
 function hoy(c: Ctx): (Bloque | null)[] {
   const { d, E2, es } = c, out: (Bloque | null)[] = [...avisosAdmin(c, "hoy"), ...d.anuncios.map((a): Bloque => ({ type: "note", tone: "info", icon: "bell", t: a.text }))];
   if (d.st.closedToday) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Cerraste por hoy: tu página dice «Cerrado hoy» y no recibes pedidos ni citas. Mañana abres normal.", "You closed for today: your page says “Closed today” and you get no orders or bookings. Tomorrow you open as usual."), cta: E2("Abrir", "Open"), onCta: () => c.run(() => cerrarPorHoy(d.id, false), E2("Abierto otra vez.", "Open again.")) });
+  out.push(...vivosBloques(c)); // C-4a · cerró por hoy: los pedidos de hoy que siguen vivos
   const [y, m, dd] = d.hoy.fecha.split("-").map(Number), hora = fmtHora(Number(d.hoy.hm.slice(0, 2)) + Number(d.hoy.hm.slice(3)) / 60);
   const fecha = es ? `${DIA_L(es)[d.hoy.dow]!} ${dd} ${MES(es)[m! - 1]!.toUpperCase()}` : `${DIA_L(es)[d.hoy.dow]!} ${MES(es)[m! - 1]!.toUpperCase()} ${dd}`;
   void y;
@@ -639,6 +664,7 @@ function hoy(c: Ctx): (Bloque | null)[] {
   // 9h · Acceso anticipado (§3.1): la ciudad todavía no abre; el negocio arma su página y sabe cuándo se verá.
   if (!d.ciudadAbierta) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Tu página se ve el día que abra ${d.ciudad}. Mientras, ármala: lo que vendes, tu horario y tus fotos.`, `Your page shows the day ${d.ciudad} opens. Meanwhile, build it: what you sell, your hours and your photos.`) });
   out.push(...avisosPrueba(c, "hoy"));
+  out.push(...faltaCuenta(c));
   // Pedidos (Comida): cifras, los que esperan respuesta y la agenda de hoy (Panel v2 · DASH-HOY).
   // Noche (4na): la fila de esta noche se cambia desde Hoy (la puerta), sin entrar a Lo que vendes.
   if (c.svc?.noche && !c.svc.noche.porFecha) out.push(filaAhoraBloque(c, c.svc.noche, true));
@@ -650,6 +676,8 @@ function hoy(c: Ctx): (Bloque | null)[] {
   out.push(...hoyAyudas(c));
   out.push(...hoyAyudasCitas(c));
   out.push(...hoyPlanes(c));
+  out.push(...hoyFila(c));
+  out.push(...hoyEspera(c));
   out.push(...hoyFiestas(c));
   out.push(...hoyEvp(c));
   out.push(...hoyViajes(c));
@@ -695,7 +723,7 @@ function fotos(c: Ctx): (Bloque | null)[] {
     : E2(`Tienes ${d.sinPublicar} fotos sin publicar. Están en revisión o no se pudieron publicar: ahí ves el motivo y puedes pedir que las revise una persona.`, `You have ${d.sinPublicar} photos that aren’t published. They are under review or could not be published: there you see why and can ask a person to review them.`),
     cta: E2("Verlas", "See them"), onCta: () => window.location.assign("/cuenta/moderacion") });
   if (d.adm.fotos.length) out.push({ type: "note", tone: "warn", icon: "image", t: E2(`To'Latino quitó ${d.adm.fotos.length === 1 ? "1 foto" : `${d.adm.fotos.length} fotos`} de tu página: ${[...new Set(d.adm.fotos.filter(Boolean))].join(" · ")}. Si crees que es un error, escríbenos.`, `To'Latino removed ${d.adm.fotos.length === 1 ? "1 photo" : `${d.adm.fotos.length} photos`} from your page: ${[...new Set(d.adm.fotos.filter(Boolean))].join(" · ")}. If you think it is a mistake, write to us.`), cta: E2("Escribir a Soporte", "Write to Support"), onCta: () => window.location.assign(`/soporte?negocio=${encodeURIComponent(d.id)}&nuevo=1&tema=cuenta`) });
-  if (!d.pro && g.length > d.fotosFree) out.push({ type: "note", tone: "warn", icon: "image", t: E2(`Con Free tu página muestra las primeras ${d.fotosFree} fotos de tu galería. Las otras ${g.length - d.fotosFree} quedan guardadas y salen con Pro.`, `On Free your page shows the first ${d.fotosFree} photos of your gallery. The other ${g.length - d.fotosFree} stay saved and show with Pro.`) });
+  if (!d.pro && g.length > d.fotosFree) out.push({ type: "note", tone: "warn", icon: "image", t: siVendePro(c, E2(`Con Free tu página muestra las primeras ${d.fotosFree} fotos de tu galería. Las otras ${g.length - d.fotosFree} quedan guardadas y salen con Pro.`, `On Free your page shows the first ${d.fotosFree} photos of your gallery. The other ${g.length - d.fotosFree} stay saved and show with Pro.`), E2(`Con Free tu página muestra las primeras ${d.fotosFree} fotos de tu galería. Las otras ${g.length - d.fotosFree} quedan guardadas.`, `On Free your page shows the first ${d.fotosFree} photos of your gallery. The other ${g.length - d.fotosFree} stay saved.`)) });
   out.push({ type: "rows", k: E2("PORTADA Y LOGO", "COVER AND LOGO"), cols: c.desk && c.w >= 1100 && !c.detCol ? "repeat(2,minmax(0,1fr))" : undefined, items: [
     { img: g[0] ? `url("${g[0].url}")` : undefined, imgIni: g[0] ? undefined : " ", imgW: "56px", t: E2("Portada", "Cover"), s: E2("Lo primero que ven. Es la primera foto de tu galería.", "The first thing people see. It is the first photo of your gallery."), acts: [{ l: E2("Elegir otra", "Choose another"), icon: "image", off: c.pending, onClick: () => subir(false, "cover") }] },
     { img: d.logo ? `url("${d.logo}")` : undefined, imgIni: d.logo ? undefined : d.name.slice(0, 1), imgW: "56px", t: "Logo", s: d.logo ? E2("Se ve junto al nombre.", "Shows next to the name.") : E2("Sin logo: se usa tu inicial.", "No logo: your initial is used."),
@@ -722,9 +750,10 @@ function fotos(c: Ctx): (Bloque | null)[] {
    sube a /api/negocio/video (el servidor lo recorta, lo deja en 720p y saca la portada) y queda en revisión; el aprobado de antes sigue. */
 function videoBloques(c: Ctx): (Bloque | null)[] {
   const { d, E2 } = c, v = d.video, cols2 = c.desk && c.w >= 1100 && !c.detCol ? "repeat(2,minmax(0,1fr))" : undefined;
+  if (!d.pro && !c.compraPro) return [];
   if (!d.pro) return [{ type: "rows", k: E2("VIDEO DE PRESENTACIÓN · PRO", "INTRO VIDEO · PRO"), cols: cols2, items: [
-    { icon: "image", t: E2("Tu video", "Your video"), s: E2("Un video corto que se mueve en tu tarjeta y arriba de tu página. Es de Pro.", "A short video that plays on your card and at the top of your page. It is Pro."),
-      acts: [{ l: "Pro", icon: "lock", onClick: () => c.setUi({ planHoja: true }) }] }] }];
+    { icon: "image", t: E2("Tu video", "Your video"), s: siVendePro(c, E2("Un video corto que se mueve en tu tarjeta y arriba de tu página. Es de Pro.", "A short video that plays on your card and at the top of your page. It is Pro.")),
+      acts: [{ l: "Pro", icon: "lock", onClick: ctaPro(c, "Pro").onCta! }] }] }];
   const pct: number | null = c.ui.vSub ?? null;
   const subir = () => c.pickFiles(false, (files) => {
     const f = files[0];
@@ -797,12 +826,12 @@ function horario(c: Ctx): { blocks: (Bloque | null)[]; ed: Editor } {
         aL: fmtHora(x.a), bL: fmtHora(x.b), aM: stp("a", -0.5, 5, x.b - 0.5), aP: stp("a", 0.5, 5, x.b - 0.5), bM: stp("b", -0.5, x.a + 0.5, x.two ? x.a2 : 26), bP: stp("b", 0.5, x.a + 0.5, x.two ? x.a2 : 26),
         ...(x.two ? { a2L: fmtHora(x.a2), b2L: fmtHora(x.b2), a2M: stp("a2", -0.5, x.b, x.b2 - 0.5), a2P: stp("a2", 0.5, x.b, x.b2 - 0.5), b2M: stp("b2", -0.5, x.a2 + 0.5, Math.min(26, x.a + 24)), b2P: stp("b2", 0.5, x.a2 + 0.5, Math.min(26, x.a + 24)) } : {}),
         twoL: x.two ? E2("Quitar el segundo horario", "Remove second window") : E2("Otro horario este día", "Another window this day"),
-        onTwo: () => { if (!d.pro) { c.toast(E2("Con Free: un horario por día. Los tramos son de Pro.", "On Free: one window per day. Windows are Pro.")); return; } setDay(i, x.two ? { two: false } : { two: true, a2: Math.min(25, x.b + 1), b2: Math.min(26, x.b + 4) }); },
+        onTwo: () => { if (!d.pro) { c.toast(siVendePro(c, E2("Con Free: un horario por día. Los tramos son de Pro.", "On Free: one window per day. Windows are Pro."), E2("Con Free: un horario por día.", "On Free: one window per day."))); return; } setDay(i, x.two ? { two: false } : { two: true, a2: Math.min(25, x.b + 1), b2: Math.min(26, x.b + 4) }); },
         onCopy: () => { F.set({ hours: F.d.hours.map((y) => (y.on ? { ...y, a: x.a, b: x.b, two: x.two, a2: x.a2, b2: x.b2 } : y)) }); c.toast(E2("Copiado a los días abiertos.", "Copied to open days.")); },
       };
     }),
   });
-  if (!d.pro) out.push({ type: "note", tone: "warn", icon: "star", t: E2("Con Free: un horario por día. Los tramos son de Pro.", "On Free: one window per day. Windows are Pro.") });
+  if (!d.pro) out.push({ type: "note", tone: "warn", icon: "star", t: siVendePro(c, E2("Con Free: un horario por día. Los tramos son de Pro.", "On Free: one window per day. Windows are Pro."), E2("Con Free: un horario por día.", "On Free: one window per day.")) });
   out.push(...especialesBloques(c));
   return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: true, apply: (x) => horarioGuardar(d.id, x.hours), onDone: () => c.setUi({ dayOpen: -1 }) } };
 }
@@ -948,11 +977,13 @@ function masBloques(c: Ctx): Bloque[] {
     { type: "rows", items: [
       ...(vende ? [{ icon: "grid", t: E2("Lo que vendes", "What you sell"), onClick: () => c.go("mod") }] : []),
       ...(entrega ? [{ icon: "truck", t: E2("Entrega", "Delivery"), onClick: () => c.go("dlv") }] : []),
+      ...(d.turnos ? [{ icon: "users", t: E2("Turnos", "Turns"), s: E2("La ayuda sin fila: cupos y la lista de hoy.", "Help without a line: spots and today’s list."), onClick: () => location.assign(`/panel/${d.id}/turnos`) }] : []),
       ...(c.env ? [{ icon: "bag", t: E2("Envíos", "Shipments"), onClick: () => c.go("env") }] : []),
       ...(d.evtAplica && (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("evt")) ? [{ icon: "ticket", t: E2("Eventos", "Events"), s: E2("Publica eventos: To’Latino los revisa antes de que salgan.", "Publish events: To’Latino reviews them before they go live."), onClick: () => c.go("evt") }] : []),
-      ...(d.kind === "owner" || d.partes.includes("all") || d.partes.includes("pay") ? [{ icon: "card", t: E2("Cobros y plan", "Payouts and plan"), onClick: () => c.go("pay", d.cat === "NEG-FOOD" ? null : "plan") }] : []),
+      ...(d.kind === "owner" || d.partes.includes("all") || d.partes.includes("pay") ? [{ icon: "card", t: E2("Cobros y plan", "Payouts and plan"), onClick: () => c.go("pay", subCobros(d)) }] : []),
       // 7e · El Compa (DASH-COMPA, en Más como el prototipo): para todo miembro.
-      { icon: "help", t: "El Compa", s: E2("El asistente de IA: te explica tu panel y te lleva a la sección; con Pro, contesta a tus clientes cuando tú no puedes.", "The AI assistant: it explains your dashboard and takes you to the section; with Pro, it replies to your clients when you can’t."), onClick: () => c.go("cpa") },
+      { icon: "help", t: "El Compa", s: d.compaCaso ? E2("El asistente de IA: te explica tu panel y te lleva a la sección.", "The AI assistant: it explains your dashboard and takes you to the section.")
+        : siVendePro(c, E2("El asistente de IA: te explica tu panel y te lleva a la sección; con Pro, contesta a tus clientes cuando tú no puedes.", "The AI assistant: it explains your dashboard and takes you to the section; with Pro, it replies to your clients when you can’t."), E2("El asistente de IA: te explica tu panel y te lleva a la sección.", "The AI assistant: it explains your dashboard and takes you to the section.")), onClick: () => c.go("cpa") },
     ] },
     // 8c · Tus apps (hueco #8 de la Fase 8): los avisos del panel en ESTE teléfono (un pedido, una cita o un mensaje nuevo, al momento) y las apps del equipo.
     { type: "rows", k: E2("TUS APPS", "YOUR APPS"), items: [

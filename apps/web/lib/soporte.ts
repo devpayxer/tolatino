@@ -35,7 +35,7 @@ const VISIBLE = (u: string, n: string) => `((${n}::text is null and c.business_i
       and 'all' = any(e.partes)))))`;
 
 /* El hilo de la persona: nunca las notas internas (ni las líneas internas del sistema). */
-export const HILO_VECINO_SQL = `select m.id::text, m.sender, case when m.hidden_at is null then m.body end as body, m.hidden_at is not null as oculto,
+export const HILO_VECINO_SQL = `select m.id::text, m.sender, case when m.hidden_at is null then m.body end as body, m.hidden_at is not null as oculto, (m.hidden_at is null and m.purged_at is not null) as borrado,
     case when m.photo_media_id is not null and m.hidden_at is null then '/api/ayuda/foto/' || m.photo_media_id::text end as foto, m.sys_key, m.vars,
     ${ISO("m.at")} as at, su.first_name as equipo, coalesce(m.user_id = $2, false) as mio
   from support_messages m left join users su on su.id = m.staff_id
@@ -84,7 +84,7 @@ export type OpSop = { num: string; t: Bi; s: string; desde?: boolean; tema: Tema
 const opLabel = (k: string, num: string, biz: string): Bi => ({ es: `${KIND_L[k]?.es ?? "Operación"} ${num.startsWith("#") || /^\d/.test(num) ? "#" : ""}${num} · ${biz}`, en: `${KIND_L[k]?.en ?? "Operation"} ${/^\d/.test(num) ? "#" : ""}${num} · ${biz}` });
 async function operaciones(userId: string): Promise<OpSop[]> {
   const L = (await qAcceso<{ num: string; k: string; biz: string; total: number; desde: boolean; pagado: boolean; at: string }>({ usuario: userId }, 
-    `select o.number as num, o.kind as k, b.name as biz, o.total_cents as total, coalesce(o.details->>'desde', '') = 'true' and not exists (select 1 from estimates e where e.operation_id = o.id) as desde,
+    `select o.number as num, o.kind as k, b.name as biz, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total, coalesce(o.details->>'desde', '') = 'true' and not exists (select 1 from estimates e where e.operation_id = o.id) as desde,
             exists (select 1 from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded', 'refunded', 'held')) as pagado,
             ${ISO("coalesce(o.scheduled_at, o.sent_at)")} as at
        from operations o join businesses b on b.id = o.business_id
@@ -125,7 +125,7 @@ export async function casosAbiertos(userId: string): Promise<number> {
   return (await db().query<{ n: number }>(`select count(*)::int as n from support_cases where user_id = $1 and business_id is null and status not in ('resolved', 'merged')`, [userId])).rows[0]?.n ?? 0;
 }
 
-export type MsjVecino = { id: string; sender: "user" | "staff" | "system"; body: string | null; oculto: boolean; foto: string | null; sys_key: string | null; vars: Record<string, string> | null; at: string; equipo: string | null; mio: boolean };
+export type MsjVecino = { id: string; sender: "user" | "staff" | "system"; body: string | null; oculto: boolean; borrado: boolean; foto: string | null; sys_key: string | null; vars: Record<string, string> | null; at: string; equipo: string | null; mio: boolean };
 export type CasoVecino = {
   num: string; tema: Tema; estado: EstadoVecino; status: string; titulo: string; ref: Bi | null; quienVe: string | null; resueltoPor: "user" | "staff" | null;
   csat: "yes" | "no" | null; puedeReabrir: boolean; unidoA: string | null; enlazado: string | null; msjs: MsjVecino[]; negocio: { id: string; name: string } | null; propio: boolean;
@@ -175,12 +175,13 @@ type Origen = "form" | "panel" | "compa" | "reporte_app" | "correo"; // 9l · «
 /* 8f · Lo que acompaña un «Reportar un problema» (lib/reportar.ts ya lo tapó y lo acotó): queda en support_case_logs, en la MISMA transacción. */
 export type RegistroCaso = { kind: "registro_app" | "captura"; body: Record<string, unknown> };
 const ALTA = /(entr[oó]|entraron|metieron)\s+(a|en)\s+mi\s+cuenta|hacke|me\s+robaron\s+(la|mi)\s+cuenta|no\s+fui\s+yo|me\s+amenaz|me\s+est[aá]\s+acosando|someone\s+(got|logged|broke)\s+into|hacked|not\s+me|threat/i;
-export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resumen?: string | null; compaConversacion?: number | null; prioridad?: "alta" | null; registros?: RegistroCaso[]; dispositivo?: { device: string; version: string } } = {}): Promise<ResS> {
+export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resumen?: string | null; compaConversacion?: number | null; prioridad?: "alta" | null; registros?: RegistroCaso[]; dispositivo?: { device: string; version: string }; vivienda?: { negocio: string; item: string | null; ciudad: string }; enVisita?: { id: string; ciudad: string } | null } = {}): Promise<ResS> {
   const origen: Origen = o.origen ?? (q.negocio ? "panel" : "form");
   const n = q.negocio ? (NEG.test(q.negocio) ? q.negocio : "") : null;
   if (n === "") return no("Ese negocio no existe.", "That business does not exist.");
   const tema = String(x?.tema ?? "") as Tema;
-  const permitidos: Tema[] = n ? TEMAS_NEGOCIO : origen === "compa" ? [...TEMAS_VECINO, "seguridad"] : TEMAS_VECINO;
+  // Hogar H-3 · «No me siento seguro» durante una visita (lib/seguridad-cita.ts) también entra como seguridad: lo decide el servidor (o.enVisita), nunca el formulario.
+  const permitidos: Tema[] = n ? TEMAS_NEGOCIO : origen === "compa" || o.enVisita || o.vivienda ? [...TEMAS_VECINO, "seguridad"] : TEMAS_VECINO;
   if (!permitidos.includes(tema)) return no("Elige sobre qué es.", "Pick what it is about.");
   const crudo = limpio(x?.texto, 800);
   if (crudo.replace(/\s+/g, "").length < 10) return no("Cuéntanos un poco más (10 letras o más).", "Tell us a bit more (10 characters or more).");
@@ -212,10 +213,17 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
         op = (await c.query<{ id: string }>(`select id::text from operations where number = $1 and user_id = $2`, [String(x.operacion).slice(0, 20), q.userId])).rows[0]?.id ?? null;
         if (!op) return no("Elige una de la lista.", "Pick one from the list.");
       }
+      // La visita la pone el servidor (ya comprobó quién es), nunca el formulario; el caso es de la ciudad de la visita, no de la de quien avisa.
+      if (o.enVisita && !n) { op = o.enVisita.id; ciudad = o.enVisita.ciudad; }
       let enl: string | null = null;
       if (x?.enlazado) {
         enl = (await c.query<{ id: string }>(`select c.id::text from support_cases c where c.number = $1 and ${VISIBLE("$2", "$3")}`, [String(x.enlazado).slice(0, 20), q.userId, n])).rows[0]?.id ?? null;
         if (!enl) return no("Ese caso no existe.", "That case does not exist.");
+      }
+      // Br-2 · Un reporte de vivienda abierto por persona y negocio (lo demás se escribe ahí), y el mismo tope diario que los otros casos.
+      if (o.vivienda) {
+        const v = await (await import("./vivienda-reporte")).topeReportes(c, q.userId, o.vivienda.negocio, (await valores("soporte_casos_dia_max")).soporte_casos_dia_max);
+        if (v) return no(v.es, v.en);
       }
       if (!alta) {
         const hoy = (await c.query<{ n: number }>(`select count(*)::int as n from support_cases where user_id = $1 and created_at > now() - interval '1 day'`, [q.userId])).rows[0]!.n;
@@ -235,6 +243,8 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
       }
       await c.query(`insert into support_messages (case_id, city_id, sender, user_id, body, photo_media_id) values ($1, $2, 'user', $3, $4, $5::uuid)`, [k.id, ciudad, q.userId, t.texto, mid]);
       for (const g of o.registros ?? []) await c.query(`insert into support_case_logs (case_id, city_id, kind, body) values ($1, $2, $3, $4)`, [k.id, ciudad, g.kind, JSON.stringify(g.body)]);
+      // Br-2 · «Creo que me discriminaron»: de qué negocio y propiedad habla, y el caso de Vivienda justa de ese negocio para el equipo. El negocio no se entera.
+      if (o.vivienda) await (await import("./vivienda-reporte")).anotarReporte(c, k.id, o.vivienda);
       const cuando = { es: prometido(k.due, k.tz, true), en: prometido(k.due, k.tz, false) };
       await c.query(`insert into support_messages (case_id, city_id, sender, sys_key, vars) values ($1, $2, 'system', 'recibido', $3)`, [k.id, ciudad, JSON.stringify({ num: k.number, es: cuando.es, en: cuando.en })]);
       return { ok: true, numero: k.number, id: k.id, mensaje: t.tapado ? { es: "Tapamos un dato que no se comparte aquí. Nunca te lo pedimos.", en: "We covered a detail that is not shared here. We never ask for it." } : undefined };

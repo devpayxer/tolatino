@@ -130,6 +130,12 @@ export async function sesionesGuardadas(): Promise<{ s: string; vence: string; e
 }
 
 /* ── La cola (cifrada) ── */
+/* Las puertas con escaneos sin subir en este teléfono (también las de antes de cerrar sesión). Pasada una semana ya no se pueden subir: se borran. */
+export async function sesionesEnCola(): Promise<string[]> {
+  const L = await ALM.todos<FilaCola>("cola"), S = [...new Set(L.map((f) => f.s))], out: string[] = [];
+  for (const s of S) { if (L.some((f) => f.s === s && f.at > Date.now() - 7 * 86400_000)) out.push(s); else await borrarSesion(s); }
+  return out;
+}
 export async function encolar(s: string, x: ItemCola) {
   const k = await llaveDe(s);
   if (!k) throw new Error("sin_llave");
@@ -155,7 +161,9 @@ export async function borrarSesion(s: string) {
   await ALM.quitar("paquetes", s).catch(() => undefined);
   for (const f of await ALM.porIndice<FilaCola>("cola", s).catch(() => [] as FilaCola[])) await ALM.quitar("cola", f.id).catch(() => undefined);
 }
-/* Salir de la cuenta: nada de la puerta queda en el teléfono. */
+/* La puerta es de otra cuenta que usó este teléfono: fuera su lista (nadie más la ve ni escanea con ella); sus escaneos sin subir quedan cifrados para cuando vuelva. */
+export async function soloCola(s: string) { await ALM.quitar("paquetes", s); }
+/* Todo lo de la puerta, fuera (al salir de la cuenta decide olvidarTodo: lib/nativo/almacen.ts). */
 export async function borrarTodo() { await ALM.borrarTodo(); }
 
 /* ── Decidir sin señal (las mismas reglas que puerta_entrada) ── */

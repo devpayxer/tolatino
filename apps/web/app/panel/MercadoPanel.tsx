@@ -18,24 +18,27 @@ import { mercCancelarNegocio, mercNoEntregado, mercNoHay, mercPaso, mercPesar } 
 import { avisoTarde, noEntregaBloques, puedeCerrar } from "./NoEntrega";
 import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, motivoCxNegTexto, OTRO_MAX, OTRO_MIN, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
 import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./acciones-repartidores";
+import { paseBloques } from "./PasePanel";
 import { rutaBloque, type RutaUi } from "./RutaPanel";
 import type { Ctx, Editor } from "./Panel";
+import { abrirRechazo, minutosBloques, rechazoAbierto, rechazoBloques } from "./Cocina";
+import { hoyMayoreo, mayoreoDetalle, type MayPanel } from "./Mayoreo";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Bi = { es: string; en: string };
-export type MercPanel = { hoy?: FilaMerc[]; det?: MercadoVista | null; prods?: { id: string; name: Bi; cents: number; k: string }[]; aj?: AjustesPed };
+export type MercPanel = { vivos?: Array<import("@/lib/cerrar-hoy").VivoHoy>; /* C-4a */ may?: MayPanel; pst?: number /* P-3 · apartados de puesto por contestar */; hoy?: FilaMerc[]; det?: MercadoVista | null; prods?: { id: string; name: Bi; cents: number; k: string }[]; aj?: AjustesPed };
 import { usd as money } from "@/lib/dinero-comun";
 import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 
 export function hoyMercado(c: Ctx): Bloque[] {
   const { E2 } = c, L = c.mped?.hoy ?? [];
-  if (!L.length) return [];
+  if (!L.length) return hoyMayoreo(c);
   const pend = L.filter((x) => x.st === "pending").length;
   const tag = (x: FilaMerc) => x.st === "pending" ? E2("ACEPTA EN 10 MIN", "ACCEPT IN 10 MIN") : x.st === "done" ? (x.detalle === "devuelto" ? E2("DEVUELTO A LA TIENDA", "RETURNED TO STORE") : E2("ENTREGADO", "DONE"))
     : x.detalle === "preparando" ? E2("POR PESAR", "TO WEIGH") : x.detalle === "pesado" ? E2("ESPERA AL CLIENTE", "AWAITING CLIENT")
     : x.detalle === "listo" ? (x.modo === "delivery" ? (x.rep ? E2("REPARTIDOR ASIGNADO", "DRIVER ASSIGNED") : E2("LISTO · POR SALIR", "READY · TO GO OUT")) : E2("LISTO", "READY"))
     : x.rep ? E2("EN CAMINO · REPARTIDOR", "ON THE WAY · DRIVER") : E2("EN CAMINO", "ON THE WAY");
-  return [{ type: "rows", k: `${E2("PEDIDOS DEL MERCADO", "MARKET ORDERS")}${pend ? ` · ${pend} ${E2("POR ACEPTAR", "TO ACCEPT")}` : ""}`, items: L.map((x): Fila => ({
+  return [...hoyMayoreo(c), { type: "rows", k: `${E2("PEDIDOS DEL MERCADO", "MARKET ORDERS")}${pend ? ` · ${pend} ${E2("POR ACEPTAR", "TO ACCEPT")}` : ""}`, items: L.map((x): Fila => ({
     key: x.numero, icon: x.modo === "delivery" ? "truck" : "bag", t: `${x.who} · ${x.n} ${x.n === 1 ? E2("artículo", "item") : E2("artículos", "items")} · ${E2("estimado ", "estimate ")}${money(x.est)}`,
     s: `${x.numero} · ${x.modo === "delivery" ? E2("envío", "delivery") : "pickup"} · ${x.cuando}${x.rep ? ` · ${x.rep}` : ""}`, tag: tag(x), tone: x.st === "pending" ? "action" : x.detalle === "preparando" ? "ink" : "signal", chev: true, onClick: () => c.det(`merc:${x.numero}`) })) }];
 }
@@ -51,6 +54,7 @@ function repartoMerc(c: Ctx, x: MercadoVista): (Bloque | null)[] {
     const st = D === "camino" ? (k.llego ? E2("Llegó con el pedido", "Arrived with the order") : E2("Va en camino", "On the way")) : k.empezo ? E2("Va por el pedido", "Heading to pick it up") : E2("Asignado · lo ve en su app", "Assigned · they see it in their app");
     out.push({ type: "rows", k: E2("REPARTIDOR", "DRIVER"), items: [{ icon: "truck", t: k.rep.nombre, s: st, tag: D === "camino" ? E2("EN CAMINO", "ON THE WAY") : null, tone: "signal", chev: false, compact: true,
       acts: [{ l: E2("Quitar", "Remove"), v: "secondary", off: c.pending, onClick: () => { if (window.confirm(E2(`¿Quitarle el pedido a ${k.rep!.nombre}? Lo ofreces a otro o lo terminas tú.`, `Remove the order from ${k.rep!.nombre}? You offer it to someone else or finish it yourself.`))) c.run(() => repAsignar(c.d.id, x.numero, null), E2("Quitado. Ofrécelo a otro o llévalo tú.", "Removed. Offer it to someone else or take it yourself.")); } }] }] });
+    if (D === "camino") out.push(...paseBloques(c, x.numero, k.rep)); // repartidor2-6 · ya lo tiene en la mano: cambia cuando la otra persona confirma
     if (k.recogida && !k.recogido && D === "listo") out.push({ type: "rows", k: E2("CÓDIGO DE RECOGIDA", "PICKUP CODE"), items: [{ icon: "lock", t: k.recogida, s: E2("Díselo al repartidor cuando le des el pedido. El cliente no lo ve.", "Tell it to the driver when you hand over the order. The customer does not see it."), chev: false, compact: true,
       acts: [{ l: E2("Ya se lo di", "Already handed over"), v: "secondary", off: c.pending, onClick: () => c.run(() => repRecogido(c.d.id, x.numero), E2("Listo: puede marcar «Recogí».", "Done: they can mark “Picked up”.")) }] }] });
     out.push({ type: "note", tone: "info", icon: "check", t: x.aprobado ? E2(`Lo entrega ${k.rep.nombre} con prueba (foto o el código del cliente). El cliente ya aprobó el cobro.`, `${k.rep.nombre} delivers it with proof (photo or the customer's code). The client already approved the charge.`)
@@ -106,6 +110,7 @@ function cancelarMerc(c: Ctx, x: MercadoVista): (Bloque | null)[] {
 }
 
 export function mercadoDetalle(c: Ctx): Sec {
+  if (c.mped?.may?.det) return mayoreoDetalle(c, c.mped.may.det);
   const { E2, es, ui } = c, x = c.mped?.det, nm = (b: Bi) => (es ? b.es : b.en || b.es);
   if (!x) return { blocks: [{ type: "head", t: E2("Pedido no encontrado", "Order not found"), onBack: c.closeDet }, { type: "empty", icon: "bag", t: E2("Ese pedido no existe", "That order does not exist"), s: E2("Puede ser de otro negocio.", "It may belong to another business.") }], ed: null };
   const t = x.t, D = x.detalle, pesando = x.st === "confirmed" && (D === "preparando" || D === "pesado") && !x.aprobado;
@@ -120,9 +125,12 @@ export function mercadoDetalle(c: Ctx): Sec {
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
   ];
   out.push(avisoTarde(c, x.tarde));
-  if (x.st === "pending") out.push({ type: "acts", items: [
+  if (x.st === "declined" && x.rechazo) out.push({ type: "note", tone: "ink", icon: "close", t: `${E2("No lo aceptaste", "You declined it")}: ${nm(x.rechazo)}.` });
+  // C-4a · «No puedo» pide el motivo; aceptado y no listo, «Más minutos».
+  if (x.st === "pending") out.push(...rechazoBloques(c, { numero: x.numero, entrega: x.modo === "delivery", tarjeta: !x.local, rechazar: (m) => c.run(() => mercPaso(c.d.id, x.numero, "rechazar", m), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : x.local ? E2("Listo: el cliente ya lo sabe.", "Done: the client knows.") : E2("Listo: el cliente sabe y se liberó su retención.", "Done: the client knows and the hold was released."))) }));
+  if (x.st === "pending" && !rechazoAbierto(c, x.numero)) out.push({ type: "acts", items: [
     { l: E2("Aceptar", "Accept"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "aceptar"), E2("Aceptado. Ahora arma y pesa.", "Accepted. Now prepare and weigh.")) },
-    { l: E2("No puedo", "I can’t"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "rechazar"), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: el cliente sabe y se liberó su retención.", "Done: the client knows and the hold was released."))) }] });
+    { l: E2("No puedo", "I can’t"), v: "secondary", icon: "close", off: c.pending, onClick: () => abrirRechazo(c, `merc:${x.numero}`, x.numero) }] });
   // Líneas: pesar con foto, «no hay» (quitar o proponer).
   const L = x.lineas.filter((l) => l.st !== "removed");
   out.push({ type: "group", k: E2("SUS PRODUCTOS", "THEIR PRODUCTS") });
@@ -167,6 +175,7 @@ export function mercadoDetalle(c: Ctx): Sec {
   const conRep = x.modo === "delivery" && !!x.reparto?.conRepartidores;
   if (x.st === "confirmed" && D === "pesado" && (x.local || (t.mas === 0 && !x.noMas))) out.push({ type: "acts", items: [{ l: x.modo === "delivery" ? (conRep ? E2("Está listo · para el repartidor", "Ready · for the driver") : E2("Va en camino", "On the way")) : E2("Está listo", "It’s ready"), v: "primary", icon: x.modo === "delivery" ? "truck" : "bag", off: c.pending,
     onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "listo"), conRep ? E2("Listo: ya se puede ofrecer a tus repartidores.", "Done: it can now be offered to your drivers.") : E2("Listo: el cliente lo sabe.", "Done: the client knows.")) }] });
+  out.push(...minutosBloques(c, x.numero, x.masMin));
   out.push(...repartoMerc(c, x));
   // 9al-7 · Con alcohol: las revisiones de identificación y, para recoger, «Revisar identificación» antes de «Lo recogió» (AlcoholPanel.tsx; la base lo exige).
   const alc = c.alc?.pedido && c.alc.pedido.numero === x.numero ? c.alc.pedido : null;

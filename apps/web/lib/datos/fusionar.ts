@@ -94,7 +94,7 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   } },
   "city_waitlist.user_id": { columnas: { notice_launch_id: NADIE } },
   "user_homes.user_id": { columnas: { address_id: SUYO } },
-  "user_insurances.user_id": { columnas: { insurer: NADIE } },
+  "user_insurances.user_id": { columnas: { insurer: NADIE, state: NADIE } },
   // 21 dic (mandato D, 0503) · El millaje, «Lo hice yo» y los recordatorios del carro van con su vehículo y su cita (de la misma persona). La línea del
   // estimado que hizo nacer un recordatorio es del taller (el título va copiado): no relaciona a nadie con la cuenta que queda.
   "vehicle_odometer.user_id": { columnas: { vehicle_id: SUYO, operation_id: SUYO } },
@@ -111,11 +111,14 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
     alcohol_rule_id: NADIE, alcohol_license_id: NADIE, alcohol_attestation_id: SUYO,
     // 21 dic (mandato D, 0503) · El vehículo de la cita es de la misma persona: se mueven juntos (user_vehicles también es «mover»).
     vehicle_id: SUYO } },
+  // C-6 (0855) · La petición de alergia es de su pedido, que también se mueve; la contestó alguien del negocio (o quien pidió, si aprobó un ajuste: su cuenta de entonces queda en el registro).
+  "operation_allergies.user_id": { columnas: { operation_id: SUYO, answered_by: EQUIPO } },
   "payments.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, renewed_from: SUYO } },
   "rentals.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, damage_photo: NADIE, license_checked_by: EQUIPO } },
   "plan_subscriptions.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, home_id: SUYO } },
   "service_requests.user_id": { columnas: { vehicle_id: SUYO, home_id: SUYO, accepted_business_id: NEGOCIO_PASA, operation_id: SUYO, category_id: NADIE, subcategory_id: NADIE } },
   "waitlist_entries.user_id": { columnas: { business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, group_id: NEGOCIO_PASA, band_id: NEGOCIO_PASA, operation_id: SUYO, offered_by: EQUIPO } },
+  "puesto_apartados.user_id": { columnas: { business_id: NEGOCIO_PASA, puesto_id: { pasa: "apartar no cobra nada: si el puesto lo lleva la cuenta que queda, ve lo apartado por los dos lados y lo cancela" } } },
   "help_requests.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, reply_by: EQUIPO, resolved_by: EQUIPO, replacement_op_id: SUYO, warranty_op_id: SUYO } },
   "job_applications.user_id": { columnas: { job_id: NEGOCIO_PASA, business_id: NEGOCIO_PASA } },
   "reviews.user_id": {
@@ -194,6 +197,8 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // 29 nov · «sancion»: una sanción activa, con el criterio que ya usa la app: el estado de la cuenta (cuenta_estado, como Usuarios 360° y
   // efectoSancion de la Comunidad: silenciada, suspendida o baneada y sin vencer) o una sanción viva de la Comunidad que quita algo (sanctions sin
   // levantar ni vencer, como apelaciones.ts: mute7, nopub, susp14, ban; la advertencia no quita nada).
+  // 24 dic · El mismo orden de candados que decidirReincide (el caso y después la cuenta): decidir su reincidencia a la vez que se juntan no se traba.
+  await c.query(`select id from queue_items where queue = 'dmca' and subject_kind = 'user' and subject_id = any ($1::text[]) and status = 'open' order by id for update`, [[o.desde, o.hacia]]);
   const U = (await c.query<{ id: string; status: string; borrar: boolean; staff: boolean; sancion: boolean }>(
     `select u.id::text, u.status, u.delete_at is not null as borrar, exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active') as staff,
             (cuenta_estado(u.status, u.status_until) in ('muted', 'suspended', 'banned')
@@ -243,6 +248,8 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // a la persona de la fila (com_comments_forma, early_access_reglas) salvo dentro de ESTA transacción y de ESTA cuenta a ESA otra (fusion_en_curso:
   // tl.fusion = '<de>><a>', local con set_config(…, true)); se apaga al terminar de mover. Solo este archivo la enciende (guardián fusionMueveLoQueDice).
   await c.query(`select set_config('tl.fusion', $1::text, true)`, [`${o.desde}>${o.hacia}`]);
+  // Iglesias, Ig-6 · Los turnos de una ayuda: con dos vivos queda el más próximo y el otro se cancela. No se anotan en account_merges (diría que la persona pidió ayuda).
+  await c.query(`select aid_turnos_fusionar($1, $2)`, [o.desde, o.hacia]);
   for (const f of (await mapa(c)).filter((x) => x.fusion === "mover" && x.rol === "persona")) {
     const T = ident(f.tabla), K = ident(f.columna);
     const choque = (await unicos(c, f.tabla, f.columna)).map((resto) =>
@@ -313,7 +320,10 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // → persona_una_vez, con toda la persona en cadena): el seguimiento entre sus cuentas, el de un tercero a dos cuentas suyas y el de dos cuentas suyas a lo
   // mismo (follows.ended_at, un estado), el voto doble a lo de un tercero (cuenta el de la que queda; los puntos del otro se devuelven), el «útil» doble, y la
   // primera recomendación que abrió un voto de la persona; y recalcula las cifras de la Comunidad de cada cuenta de la persona.
+  // 24 dic (Doctores · DO-3) · Si una de las dos ocultaba lo de Doctores, la que queda también: sus citas llegan con ella.
+  await c.query(`update users set health_hidden = true where id = $2::uuid and not health_hidden and exists (select 1 from users x where x.id = $1::uuid and x.health_hidden)`, [o.desde, o.hacia]);
   await c.query(`update users set status = 'merged', merged_into = $2::uuid, phone = null, status_reason = 'Fusionada con otra cuenta' where id = $1::uuid`, [o.desde, o.hacia]);
+  await (await import("../derechos")).alFusionarCuentas(c, o.desde, o.hacia); // 24 dic · su caso por avisos de derechos de autor pasa a la que queda
   // 29 nov (0244) · Ya fusionada: el «útil» de la que se va a reseñas de la que queda deja de contar (reviews_utiles no cuenta las marcas de las
   // fusionadas en la autora, igual que marcarUtil). 29 nov (0246) · Y al revés: el «útil» de la que queda a reseñas de la que se va que se quedaron en la
   // fusionada (por esa marca no se movieron: «No puedes marcar tu propia reseña») deja de contar: reviews_utiles no cuenta las marcas de la cuenta en que

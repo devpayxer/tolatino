@@ -1,33 +1,33 @@
-# Carril TIENDAS · relevo (24 dic 2026, 11:35 UTC)
+# Carril TIENDAS · relevo de cierre (24 dic 2026)
 
-Rama `claude/carril-tiendas`. En pausa por la decisión JV (primero Autos, Comida, Hogar y Belleza, más seguridad y dinero). El plan
-(`tiendas-completa.md`, decisión FL) no cambia. Tiendas sigue APAGADA.
+Rama `claude/carril-tiendas`, ya junta con la de País (Paquete 6b, `2ff05ddb8`). El plan (`tiendas-completa.md`, decisión FL) no cambia. Tiendas sigue APAGADA.
 
 ## Dónde está cada mandato
 | Mandato | Estado |
 |---|---|
-| TIE-0 | Piezas 1, 2 y S3 hechas (hasta `748d0049`). **Falta lo que espera a «lo vivo» 2 de Productos en `main`** (abajo) |
-| TIE-1 | Hecho (`cd418584`) y ayuda de dinero (`806103711`). En Integración, Paquete 6 |
-| TIE-1b · cita | Hecha (`6098b68d3`, `432387e0b`). En Integración, Paquete 6 |
-| TIE-1b · por libra | **Sin construir.** Plan abajo; espera la función de pesar de Productos |
-| TIE-2 en adelante | Sin abrir |
+| TIE-0 | Hecho en esta rama, salvo lo que Productos lleva en S-82 (abajo) |
+| TIE-1 | Hecho (`cd418584`, `806103711`) |
+| TIE-1b · cita | Hecha (`6098b68d3`, `432387e0b`), ya en la rama de País |
+| TIE-1b · por libra | **Sin construir.** Plan abajo; usa la función de pesar de Productos (`pesarUna`, `lib/pesar.ts`) |
+| TIE-2 a TIE-6 | Sin abrir. Esperan C-3, MER-3a, MER-5, C-7c y C-3 |
 
-En la rama, `repartoAsignado` sale en rojo: seis pruebas nuevas sin asignar. Se arregla al regenerar `pruebas/reparto.json` en la junta.
-Sin correr: la batería entera y los 9 dispositivos.
+## Lo que entrega esta rama
+- **S4 y D4**: soltar un apartado ya confirmado, con motivo (tienda y equipo). El dinero va por `lib/devolucion-sola.ts`: `seDebe` en la transacción, `saldar` después, `dicho`
+  tras el aviso. Si el aviso no llegó a quedar, `barrerSoltados` manda el mismo antes de «deudas». Guardián `apartadoSoltado`, «al revés» de 24 casos, pruebas `tie0-soltar` y `tie0-soltar-ui`. Cambia `apartados.ts` (2 líneas) y `layaway.ts`: Productos ya
+  lleva esos mismos cambios en S-82, así que al unir S-82 manda su versión.
+- **S8**: lo ya pagado que nadie recoge (`lib/sin-recoger.ts`, migraciones 0930 y 0931). Aviso el día y a los 3 días, los días de la tienda (30 de fábrica) y después la cola del equipo.
+  Nada se cancela solo. Guardián `sinRecoger`, «al revés» de 12 casos, pruebas `tie0-recoger` y `tie0-recoger-ui`. Si el equipo resuelve la alerta para guardarlo más tiempo, no vuelve a salir sola.
+- **Lo agotado se dice antes de enviar**: Guardados, la barra de la tienda y «Tu apartado» (prueba `tie0-agotado-ui`).
+- **D1**: comprobado; ningún texto de Tiendas promete que en la caja se paga justo el precio que se ve.
+- Fuera a propósito: el equipo no cancela encargos con fecha desde Transacciones (la tienda sí, desde su panel).
 
-## TIE-0: sigue cuando «lo vivo» 2 esté en `main`
-- **S4 y D4: hechos** (`lib/apartado-soltar.ts`, `app/panel/SoltarApartado.tsx`, `soltarApartadoEquipo`; guardián `apartadoSoltado`, «al revés» de 22 casos, pruebas
-  `tie0-soltar` y `tie0-soltar-ui`). **Falta antes de unirlos:** montarlos sobre S-82 de Productos (`lib/devolucion-sola.ts`): `seDebe` dentro de la transacción en vez de
-  `anotarDevolucionPago`, `saldar` en vez de `mover`, `dicho` después del aviso. Su guardián `ningunaSalidaSoloAvisa` lo pide. Productos avisa con el commit.
-- El equipo de To'Latino cancela apartados, no encargos con fecha.
-- **S8: hecho** (`lib/sin-recoger.ts`, migraciones 0930 y 0931, `apartado_para()`; guardián `sinRecoger`, «al revés» de 12 casos, pruebas `tie0-recoger` y `tie0-recoger-ui`).
-  No toca `apartados.ts`, `layaway.ts` ni `encargos.ts`. Comparado con Best Buy (guarda 5 días y devuelve solo) y Walmart (unos 7 días, según guías de terceros): de ellos, el plazo a la
-  vista; distinto a propósito: aquí nada se cancela solo (regla aprobada). Si el equipo resuelve la alerta «para guardarlo más tiempo», no vuelve a salir sola.
-  El guardián `repartoAsignado` queda rojo en esta rama (7 pruebas nuevas sin parte): lo regenera quien une, como está acordado.
-- **D1: hecho** por Productos (A-2); comprobado en todos sus sitios el 24 dic: ningún texto de Tiendas promete ya que en la caja se paga justo ese precio.
-- Los tres `stage <> 'on_the_way'` pasan a `is distinct from`.
-- «Otra talla» tiene que mirar «Agotado» (`lib/apartados.ts`, ~626-650 y ~721). Pedido a Productos el 24 dic, que tiene el archivo abierto.
-- Después: cerrar TIE-0 y mirar la ficha con CAT-1, que toca `FichaNueva.tsx`.
+## Lo que falta para cerrar TIE-0
+- De Productos (S-82): «Otra talla» respeta «Agotado» y los `on_the_way` sueltos. Lo confirmó el 24 dic. Al unir S-82, repetir `tie0-soltar`, `tie0-recoger`, `lay4r` y `apt4q`.
+- Regenerar `pruebas/reparto.json` y volver a medir `reparto-alreves.json` (lo hace quien une).
+- Sin correr: la batería entera, los 9 dispositivos y las pruebas nuevas sobre base recién sembrada.
+- `permisos-negocio.ts`: la punta `2ff05ddb8` de País dejaba sin abrir el panel de todos los negocios. Aquí va un arreglo mínimo; al unir manda el de País.
+- Rojos de guardianes que vienen de esa misma punta, no de Tiendas: `ningunaSalidaSoloAvisa` y `unaSolaCuentaDeLoDevuelto` (`frenar-negocio.ts`, `mercado.ts`, `partes-cierre.ts`).
+- Mirar la ficha con CAT-1, que toca `FichaNueva.tsx`.
 
 ## TIE-1b · Lavandería por libra
 **Flujo:** el cliente avisa que lleva ropa y ve la tarifa y el mínimo, sin total («se pesa en la tienda») → la tienda pesa con foto de la
@@ -73,3 +73,13 @@ Recomendación:
 - Alta: en cambios y devoluciones, «0 días» y «sin contestar» se ven igual.
 - **Hecho (24 dic):** lo agotado se dice antes de enviar en Guardados, en la barra de la tienda y en «Tu apartado» (`quedanDe`; prueba `tie0-agotado-ui`).
 - «Alergias y dieta» sale en productos que no son comida; «Cantidad en stock» puede empezar en 0.
+
+### Vistos por el Catálogo en pantalla, sin arreglar
+- Ficha: la oferta sale en un artículo que ya no se vende.
+- El carrito en plan, con el plan de pagos apagado, falla solo al final.
+- «Pagaste $168» no dice que falta el impuesto.
+- El panel dice «Cobrado» después de «No se pudo entregar».
+- El Compa contesta «SIN RESPUESTA» en `no_paso`.
+- `/panel/<tienda>/encargos` lleva a hoy.
+- Con 23 tallas se guardan 20, sin aviso; el tope de 3 se dice al final.
+- Textos: «ELIGE LA NÚMERO», «1 agotados», «6 se piden o apartan» cuenta los 21+, y español dentro del inglés.

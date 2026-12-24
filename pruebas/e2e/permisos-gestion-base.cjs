@@ -41,7 +41,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', KNJ = 'nj_prueba_
     const it = await v1(`select id::text, name->>'es' as es from items where business_id = $1 and module = 'svc' and sell and status = 'live' and removed_at is null and price_cents > 0 and svc_kind = 'fijo' order by items.id limit 1`, [HOG]);
     await q(`update items set template_id = $2 where id = $1`, [it.id, TP.id]);
     const licencia = (o = {}) => q(`insert into licenses (business_id, kind, title, number, status, checked_at, city_id, expires_on, state)
-      select b.id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', $3, now(), b.city_id, $4::date, $5 from businesses b where b.id = $1 returning id::text`, [HOG, o.kind ?? KIND, o.st ?? 'valid', o.vence ?? null, o.estado ?? null]).then((r) => r.rows[0].id);
+      select b.id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', $3, now(), b.city_id, $4::date, $5 from businesses b where b.id = $1 returning id::text`, [HOG, o.kind ?? KIND, o.st ?? 'valid', o.vence ?? (o.st && o.st !== 'valid' ? null : '2031-01-01'), o.estado ?? null]).then((r) => r.rows[0].id);
     const aNJ = async () => { await q(`insert into cities select (jsonb_populate_record(c, '{"id":"nj-prueba","state":"NJ","status":"on"}')).* from cities c where c.id = 'hzl'`); await q(`update businesses set city_id = 'nj-prueba' where id = $1`, [HOG]); };
 
     console.log('A · El estado del cliente (P4)');
@@ -102,7 +102,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', KNJ = 'nj_prueba_
       ok(sub && t?.permiso?.length === 2 && !M.marcadas(D, [sub.es], undefined).includes(TP.id) && M.marcadas(D, [sub.es], [TP.id]).includes(TP.id), 'en el alta sale con su permiso, sin marcar de fábrica, y se puede marcar');
       const T = await A.plantillasCat('NEG-HOGAR', [TP.sub], C); ok(!A.pedidasDe(T, [TP.sub], undefined).includes(TP.id) && A.pedidasDe(T, [TP.sub], [TP.id]).includes(TP.id), 'y el servidor hace lo mismo al publicar');
       await q(`update items set template_id = $2 where id = $1`, [it.id, TP.id]); ok((await A.siguePermiso(HOG))[0]?.ok === true, '«Lo que sigue»: con el permiso, listo');
-      await q(`update licenses set status = 'review' where business_id = $1 and kind = $2`, [HOG, KIND]); const s = (await A.siguePermiso(HOG))[0]; ok(s.ok === false && s.que[0] && s.href === `/panel/${HOG}/pagina/lic`, 'sin él, dice cuál falta y lleva a Tus licencias');
+      await q(`update licenses set status = 'review' where business_id = $1 and kind = $2`, [HOG, KIND]); const s = (await A.siguePermiso(HOG))[0]; ok(s.ok === false && s.que.es && s.que.en && s.href === `/panel/${HOG}/pagina/lic`, 'sin él, dice cuál falta y lleva a Tus licencias');
     });
 
     console.log('C · Las acciones del panel');
@@ -152,6 +152,28 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', KNJ = 'nj_prueba_
       ok(r.ok && x.status === 'not_found' && x.biz_reason === 'nombre' && x.status_reason === 'Busqué en el registro, nota interna', 'rechazada: el motivo para el negocio y la nota interna van aparte');
       ok(avisos.at(-1).tpl === 'biz_licencia_no' && /otra persona o negocio/.test(avisos.at(-1).v.motivo.es) && !JSON.stringify(avisos.at(-1)).includes('nota interna'), 'el aviso lleva el motivo de la lista, nunca la nota interna');
       ok(!JSON.stringify(await L('licencias').licenciasDe(HOG)).includes('nota interna'), 'y al panel tampoco llega');
+    });
+
+    console.log('D2 · Encender juntos los sugeridos de un permiso (GN)');
+    await deshecho(async () => {
+      const aud = []; let permisos = ['editar'];
+      const AD = cargarApp('apps/web/app/admin/acciones-permisos.ts', { ...comun, 'apps/web/lib/admin.ts': { staff: async () => ({ id: yo, puede: (_m, a) => permisos.includes(a) }), auditar: async (_c, e) => { aud.push(e); } } });
+      const T = 'NEG-TRANS', P1 = 'pasajeros_en_el_estado', P2 = 'carga_en_el_estado', de = (w) => v1(`select count(*)::int as n from service_templates t join subcategories s on s.id = t.subcategory_id where s.category_id = '${T}' and ${w}`).then((x) => x.n);
+      await q(`update service_templates t set status = 'off' from subcategories s where s.id = t.subcategory_id and s.category_id = $1 and t.control <> 'normal'`, [T]); await q(`update categories set catalog_on = false where id = $1`, [T]);
+      const n1 = await de(`license_need = '${P1}'`), otros = `(license_need is distinct from '${P1}') and control <> 'normal' and t.status = 'on'`, fuera = () => v1(`select count(*)::int as n from service_templates t join subcategories s on s.id = t.subcategory_id where s.category_id <> '${T}' and t.status = 'on'`).then((x) => x.n), f0 = await fuera();
+      ok(n1 > 5 && !(await AD.grupoEstado(P1, T, true, n1, 'Prueba')).ok, 'editar el catálogo no basta'); permisos = ['editar', 'encender'];
+      ok(!(await AD.grupoEstado(P1, T, true, n1, ' ')).ok, 'ni sin motivo'); let r = await AD.grupoEstado(P1, T, true, n1, 'Prueba'); ok(!r.ok && /Primero enciende/.test(r.mensaje), 'ni con la categoría apagada'); await q(`update categories set catalog_on = true where id = $1`, [T]);
+      ok(!(await AD.grupoEstado('licor', T, true, 1, 'Prueba')).ok && !(await AD.grupoEstado('inventada', T, true, 1, 'Prueba')).ok && !(await AD.grupoEstado(P1, 'NEG-NADA', true, n1, 'Prueba')).ok, 'ni licor, ni un permiso o una categoría que no existen');
+      r = await AD.grupoEstado(P1, T, true, n1 - 1, 'Prueba'); ok(!r.ok && r.mensaje.includes(`ahora son ${n1}`), 'si ya no son los que enseñaba la pantalla, no cambia nada y lo dice');
+      await q(`update license_rules set status = 'off' where license_class = $1`, [P1]); ok(!(await AD.grupoEstado(P1, T, true, n1, 'Prueba')).ok, 'ni sin una regla viva'); await q(`update license_rules set status = 'on' where license_class = $1`, [P1]); ok(!aud.length && (await de(`control <> 'normal' and t.status = 'on'`)) === 0, 'nada de eso encendió ni dejó rastro');
+      const g = (await L('admin-permisos').permisosAdmin(true)).clases.find((x) => x.clase === P1).grupos.find((x) => x.cat === T); ok(g.off === n1 && g.on === 0 && g.abierta, 'la pantalla enseña los mismos que se encienden');
+      // Uno con una forma de cobrar que su subcategoría ya no tiene: se queda apagado y se cuenta.
+      const raro = await v1(`select t.id::text, t.subcategory_id as sub, t.svc_kind as k from service_templates t join subcategory_profiles p on p.subcategory_id = t.subcategory_id join subcategories s on s.id = t.subcategory_id where s.category_id = $1 and t.license_need = $2 and cardinality(p.kinds) > 1 and t.svc_kind = any(p.kinds) order by t.id limit 1`, [T, P1]);
+      const quedan = await de(`license_need = '${P1}' and t.subcategory_id = '${raro.sub}' and svc_kind = '${raro.k}'`); await q(`update subcategory_profiles set kinds = array_remove(kinds, $2) where subcategory_id = $1`, [raro.sub, raro.k]);
+      r = await AD.grupoEstado(P1, T, true, n1, 'Motivo del grupo'); ok(r.ok && r.mensaje.includes(`Encendidos: ${n1 - quedan}.`) && r.mensaje.includes(`Se quedan apagados ${quedan}`), `enciende ${n1 - quedan} de ${n1} y dice los que no (${r.mensaje})`);
+      ok((await de(`license_need = '${P1}' and t.status = 'on'`)) === n1 - quedan && (await de(otros)) === 0 && (await fuera()) === f0, 'solo los de ese permiso: ni otro permiso, ni lo que revisa un abogado, ni otra categoría');
+      ok(aud.length === 1 && aud[0].action === 'catalogo.permiso.grupo_encender' && aud[0].reason === 'Motivo del grupo' && aud[0].after['cuántos'] === n1 - quedan && aud[0].after.plantillas.split(', ').length === n1 - quedan, 'una línea en la auditoría, con cuántos y cuáles');
+      r = await AD.grupoEstado(P1, T, false, n1 - quedan, 'Prueba'); ok(r.ok && (await de(`license_need = '${P1}' and t.status = 'on'`)) === 0 && aud.at(-1).action === 'catalogo.permiso.grupo_apagar', 'y se apagan juntos igual'); ok(!(await AD.grupoEstado(P1, T, false, 0, 'Prueba')).ok && !(await AD.grupoEstado(P2, T, false, 0, 'Prueba')).ok, 'sin nada que apagar, lo dice');
     });
 
     console.log('E · Las reglas por estado y el control de una subcategoría');

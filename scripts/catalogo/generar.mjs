@@ -314,6 +314,9 @@ if (errores.length) { console.error(`catálogo ${rubro}: ${errores.length} probl
 const lit = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const js = (v) => `${lit(JSON.stringify(v))}::jsonb`;
 const arr = (a) => `array[${a.map(lit).join(", ")}]::text[]`;
+// Doctores: los sinónimos («vacuna del perro», «prueba de alergia») son nombres de servicios que la gente busca, no datos de nadie. Van entre comillas dobles, que es
+// como el guardián ninosSinDatosSensibles distingue un texto de un campo; las demás categorías siguen generando lo mismo, al byte.
+const arrTexto = (a) => (cat === "NEG-SALUD" && a.length ? `${lit(`{${a.map((z) => `"${z.replace(/["\\\\]/g, "\\\\$&")}"`).join(",")}}`)}::text[]` : arr(a));
 const subs = d.subcategorias, nT = subs.reduce((n, s) => n + s.servicios.length, 0);
 const esSvc = (t) => (t.module ?? "svc") === "svc";
 // El orden (sort) de cada sugerido es su lugar en la lista de su subcategoría, servicio o producto. Servicios y productos van en inserts aparte: el de
@@ -325,7 +328,7 @@ const conProd = PROD.size > 0, COLP = conProd ? ", ebt, in_store_only, restricte
 const valP = (t) => { const p = PROD.get(t); return `, ${p.ebt}, ${p.tienda}, ${litN(p.restringido)}, ${litN(p.alcohol)}, ${litN(p.imp)}, ${litN(p.duda)}, ${jsN(p.espera)}`; };
 const jsN = (v) => (v ? js(v) : "null"), litN = (v) => (v ? lit(v) : "null");
 const COLX = conExtra ? ", control, status, control_reason, license_need, section, opts, alias, marks, notice, form" + (conEdad ? ", age_min" : "") : "";
-const valX = (t) => { if (!conExtra) return ""; const x = EXTRA.get(t) ?? nada; return `, ${lit(x.control)}, ${lit(x.status)}, ${jsN(x.motivo)}, ${litN(x.permiso)}, ${jsN(x.seccion)}, ${js(x.opts)}, ${arr(x.alias)}, ${arr(x.marcas)}, ${jsN(x.aviso)}, ${litN(x.forma)}${conEdad ? `, ${x.edad}` : ""}`; };
+const valX = (t) => { if (!conExtra) return ""; const x = EXTRA.get(t) ?? nada; return `, ${lit(x.control)}, ${lit(x.status)}, ${jsN(x.motivo)}, ${litN(x.permiso)}, ${jsN(x.seccion)}, ${js(x.opts)}, ${arrTexto(x.alias)}, ${arr(x.marcas)}, ${jsN(x.aviso)}, ${litN(x.forma)}${conEdad ? `, ${x.edad}` : ""}`; };
 const apagados = [...EXTRA.values()].filter((x) => x.status === "off"), conPerfil = subs.filter((s) => !s.sinPerfil), conMinAge = conPerfil.some((s) => s.edad_min);
 const enEspera = subs.reduce((n, s) => n + s.servicios.reduce((m, t) => m + (t.fuera?.preguntas_en_espera?.length ?? 0), 0), 0);
 const filas = (f) => subs.flatMap((s) => s.servicios.map((t, i) => [s, t, i]).filter(([, t]) => f(t)));

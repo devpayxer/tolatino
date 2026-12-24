@@ -1,9 +1,13 @@
 import { VE_LA_CASA } from "./lugar-pedido";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
+import { tomarFotoNueva } from "./foto-nueva";
 import "server-only";
+import { formaExigir } from "./formas-lugar";
+import { FORMA_CERRADA } from "./formas-lugar-comun";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
+import { cuentaActiva, depositoVisible } from "./cuenta-activa";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { comision, soltarSuelta, type ContextoSuelta, type Suelta } from "./cobros";
 import { sinParte } from "./partes-vivas";
@@ -56,12 +60,14 @@ const ahoraDe = async (city: string) => (await db().query<{ h: string; m: number
 export type ArticuloRenta = { id: string; n: Bi; d: Bi; precio: number; dep: number; foto: string | null; quedan: number;
   veh: { mpd: number | null; mi: number | null } | null }; // 4y-4: vehículo (licencia y 21+, millas incluidas por día y la milla de más)
 export async function tiendaPublica(negocio: string): Promise<ArticuloRenta[]> {
+  const activa = await cuentaActiva(negocio); // IV (POR-6) · sin cuenta de cobro no se aparta en la app: su depósito no se anuncia
   return (await db().query<ArticuloRenta>(
     `select i.id::text, i.name as n, i.descr as d, i.price_cents as precio, i.deposit_cents as dep, i.photos[1] as foto, greatest(i.stock_left, 0) as quedan,
             case when b.category_id = 'NEG-TRANS' then jsonb_build_object('mpd', (i.svc_attrs->>'mpd')::int, 'mi', (i.svc_attrs->>'mi')::int) end as veh
        from items i join businesses b on b.id = i.business_id
       where i.business_id = $1 and i.module = 'renta' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and b.status = 'active' and 'renta' = any(b.modules_on) and not (b.modules_off ? 'renta')
-      order by i.sort, i.id limit 60`, [negocio])).rows.map((x) => ({ ...x, d: { es: x.d?.es ?? "", en: x.d?.en ?? "" } }));
+        and (coalesce(i.deposit_cents, 0) = 0 or forma_abierta('renta_deposito', b.id)) -- DI · con depósito, solo donde está abierta
+      order by i.sort, i.id limit 60`, [negocio])).rows.map((x) => ({ ...x, dep: depositoVisible(x.dep, activa), d: { es: x.d?.es ?? "", en: x.d?.en ?? "" } }));
 }
 
 /* ── 9n-16 · Lo que se renta, para el editor del panel: las unidades = las libres (stock_left) + las que la gente tiene apartadas o
@@ -108,6 +114,9 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
   const dias = Number(f.dias);
   if (!(DIAS_RENTA as readonly number[]).includes(dias)) return no("Elige cuántos días.", "Pick how many days.");
   if (!/^pm_[A-Za-z0-9_]{3,200}$/.test(String(f.pm))) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
+  // Repetir lo que ya se guardó (se perdió la respuesta) contesta lo mismo aunque la forma se haya cerrado después.
+  const hecha = (await db().query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
+  if (hecha) return { ok: true, numero: hecha.number };
   const o = await opcionesRenta(f.negocio, f.item);
   if (!o) return no("Ese artículo ya no se renta.", "That item is no longer for rent.");
   if (!o.tarjeta) return no("Este negocio todavía no renta en la app. Llámalo para apartarla.", "This business does not take rentals in the app yet. Call them to hold it.");
@@ -128,6 +137,8 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
          from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id
         where i.id = $1::bigint and i.business_id = $2 and i.module = 'renta' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} for update of i`, [f.item, f.negocio])).rows[0];
     if (!it) return no("Ese artículo ya no se renta.", "That item is no longer for rent.");
+    // DI (0787) · Con depósito, solo donde esa forma está abierta. Aquí, antes de guardar nada: recoger, devolver y «un día más» de lo ya apartado no preguntan.
+    if (it.dep > 0 && !(await formaExigir(c, "renta_deposito", f.negocio))) return { ok: false, msg: FORMA_CERRADA };
     if (it.mode === "qty" && it.left < 1) return no("Ya no quedan para rentar. Mira otro día o llama al negocio.", "None left to rent. Try another day or call the business.");
     if ((await c.query(`select 1 from rentals where user_id = $1 and item_id = $2::bigint and status in ('held', 'out')`, [userId, f.item])).rowCount) return no("Ya tienes esta herramienta apartada o rentada.", "You already have this tool on hold or rented.");
     if (it.mode === "qty") await c.query(`update items set stock_left = stock_left - 1, updated_at = now() where id = $1::bigint`, [f.item]);
@@ -1114,6 +1125,7 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
     const destinoT = !x.dep && tarde > 0 ? await cuentaDe(db(), negocio) : null, montoT = tarde * x.p, feeT = destinoT ? Math.min(await comision(db(), "renta", montoT), montoT) : 0;
     let tardeA: import("./cobro-fuera").Intencion | null = null;
     const ok = await tx(async (c) => {
+      if (dano && !(await tomarFotoNueva(c, dano.foto, actorId))) return "foto" as const; // S-29 · una foto nueva para cada daño
       const u = await c.query(`update rentals set status = 'back', back_at = now(), late_days = $2, late_cents = $3, damage_cents = $4, damage_photo = $5::uuid, damage_note = $6, damage_status = $7, damage_asked_at = case when $7::text is null then null else now() end, odometer_in = coalesce($8::int, odometer_in), updated_at = now()
                                where id = $1::bigint and status = 'out'`, [x.rid, tarde, lateC, dano?.cents ?? null, dano?.foto ?? null, dano?.nota ?? null, dano ? "asked" : null, odoIn]);
       if (!u.rowCount) return false;
@@ -1125,6 +1137,7 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
       await alGuardar?.(c);
       return true;
     });
+    if (ok === "foto") return no("Vuelve a subir la foto.", "Upload the photo again.");
     if (!ok) return no("Ya volvió.", "It is already back.");
     // El cobro de los días tarde (sin depósito): sin cuenta de cobro, no se intenta (se arregla en el local, como siempre).
     let tardeSt: "cobrado" | "camino" | "banco" | "no" | null = null;

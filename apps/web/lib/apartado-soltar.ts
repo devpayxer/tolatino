@@ -3,11 +3,11 @@ import type { PoolClient } from "pg";
 import { qAcceso, ponerAcceso, type Acceso } from "./acceso-db";
 import { auditar, type Staff } from "./admin";
 import { dineroPlanSoltado, MOTIVOS_SOLTAR_EQ, SIN_UNIDAD, UNIDAD_DUDOSA, type PlanSoltado } from "./apartado-soltar-comun";
-import { anotarDevolucionPago, devDeLaLlave, devolverAlCancelar, ejecutarDevolucionPago, soltarRetencion } from "./cobros";
 import { db, tx, type AlGuardar } from "./db";
 import { dineroAlCancelarVarios, type DevCancelar } from "./devolucion-cancelar";
+import { dicho, saldar, seDebe } from "./devolucion-sola";
 import { usd } from "./dinero-comun";
-import { reembolsarPlan } from "./layaway";
+import { soltarCuotas } from "./layaway";
 import { leerMotivoCxEq, leerMotivoSoltar, motivoCxNegTexto } from "./pedido-cancelar-comun";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 
@@ -19,7 +19,7 @@ import { esSuNegocio, esSuPersona } from "./su-persona";
    - Quién: sin dinero en la app, quien tiene «Hoy y pedidos»; con dinero, además «Cobros» (o el dueño, o todo el panel). El equipo: tx:aprobar, su ciudad y
      nunca lo suyo. Se mira con los candados puestos.
    - Candados en el orden de la entrega: cobros, plan, apartado. Contra «Lo recogió», «Enviado», el vencimiento y «Cancelar» del cliente gana uno solo.
-   - Si el proceso cae después de guardar: lo retenido lo suelta repararApartados o repararPlanes, y lo del plan lo devuelve repararPlanes. Una sola vez.
+   - Si el proceso cae después de guardar, lo que se debe ya está escrito (seDebe): lo termina barrerDeudas. Una sola vez.
    Guardián apartadoSoltado (guardianes/fragmentos/apartado-soltado.mjs). */
 type Bi = { es: string; en: string };
 export type ResSoltar = { ok: true; dinero: Bi; vuelven: number; quedan: number } | { ok: false; msg: Bi };
@@ -76,13 +76,8 @@ async function soltar(q: Quien, numero: string, mo: { m: string; t: string | nul
     // Lo que ya no está no vuelve a las existencias. Con un solo artículo es ese; con varios lo dice la tienda.
     const sin = mo.m === UNIDAD_DUDOSA || (SIN_UNIDAD.includes(mo.m) && L.length === 1) ? L : SIN_UNIDAD.includes(mo.m) ? [...new Set(faltan)] : [];
     if (SIN_UNIDAD.includes(mo.m) && (!sin.length || sin.some((l) => !L.includes(l)))) return no("Elige qué artículo ya no tienes.", "Pick which item you no longer have.");
-    // Lo ya cobrado entero (la pasarela lo cobró sola): su devolución queda anotada aquí mismo; si no se puede anotar, no se suelta nada.
-    const pg = o.plan ? undefined : (await c.query<{ pid: string; falta: number }>(`select id::text as pid, amount_cents - refunded_cents - coalesce((select sum(f.amount_cents) from refunds f where f.payment_id = payments.id and f.status = 'pending'), 0)::int as falta from payments where operation_id = $1::bigint and kind = 'full' and status in ('captured', 'partially_refunded') order by payments.id desc limit 1`, [o.id])).rows[0];
-    if (pg && pg.falta > 0) {
-      const dev = { paymentId: pg.pid, centavos: pg.falta, idem: llave, actorId: q.id, motivo: nota, nadieMira: true };
-      const an = q.k === "negocio" ? await anotarDevolucionPago(c, { ...dev, por: "business" }) : await anotarDevolucionPago(c, { ...dev, por: "admin" });
-      if (!an.ok) return { ok: false, msg: an.msg };
-    }
+    // Todo lo que pagó o tiene retenido vuelve, sin cargo: queda escrito aquí mismo (lib/devolucion-sola.ts).
+    await seDebe(c, { opId: o.id, idem: llave, motivo: { es: nota, en: `${q.k === "negocio" ? "The store" : "The To'Latino team"} released hold ${numero}: ${m.en}`.slice(0, 200) }, por: q.k === "negocio" ? "business" : "policy", actorId: q.id });
     await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = $3, status_detail = 'soltado',
                      details = details || jsonb_build_object($4::text, jsonb_build_object('m', $3::text, 't', $5::text), 'sinUnidad', $6::jsonb), updated_at = now() where id = $1::bigint and status = 'confirmed'`,
       [o.id, q.k === "negocio" ? "business" : "admin", mo.m, q.k === "negocio" ? "cxNeg" : "cxEq", mo.t, JSON.stringify(sin)]);
@@ -98,9 +93,11 @@ async function soltar(q: Quien, numero: string, mo: { m: string; t: string | nul
   // Dos que se bloquean entre sí (el cliente cancela a la vez): la base tumba a uno; se intenta otra vez y se ve cómo quedó.
   const r = await guardar().catch((e) => { if ((e as { code?: string })?.code !== "40P01") throw e; return guardar(); });
   if (!r.ok) return r;
-  // Ya está soltado y guardado: si el dinero falla aquí, lo termina el barrido, y el aviso sale igual con lo que diga la base.
-  const D = await mover(q, o, nota, llave).catch((e) => { console.error(`[soltar] ${numero}: el dinero lo termina el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return pendiente(q, o); }), cli = await dineroSoltado(o, D, "cliente"), tie = await dineroSoltado(o, D, "tienda");
-  await avisar(q, o, numero, motivoCxNegTexto(mo.m, null), cli, tie); // el texto libre de «otro» no sale por SMS ni push: lo ve en su apartado
+  // Ya está soltado y guardado. Si el dinero falla aquí, lo termina el barrido (barrerDeudas), y el aviso sale igual con lo que diga la base.
+  if (o.plan) await soltarCuotas(o.id).catch((e) => console.error(`[soltar] ${numero}: la cuota retenida la suelta el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  const D = await saldar(llave).catch((e) => { console.error(`[soltar] ${numero}: el dinero lo termina el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return pendiente(q, o); }), cli = await dineroSoltado(o, D, "cliente"), tie = await dineroSoltado(o, D, "tienda");
+  // El texto libre de «otro» no sale por SMS ni push: lo ve en su apartado. Dicho a las dos partes, el barrido no lo repite.
+  if (await avisar(q, o, numero, motivoCxNegTexto(mo.m, null), cli, tie)) await dicho(llave);
   return { ...r, dinero: tie };
 }
 /* Lo que sí sigue en la tienda vuelve a las existencias (las líneas que no están en «sin»). */
@@ -114,24 +111,6 @@ async function pendiente(q: Quien, o: Op): Promise<DevCancelar[]> {
   return (await qAcceso<{ st: string; ret: number; falta: number }>(acceso(q), `select status as st, coalesce(held_cents, amount_cents) as ret, amount_cents - refunded_cents as falta from payments where operation_id = $1::bigint and kind = 'full' and status in ('held', 'captured', 'partially_refunded') order by payments.id`, [o.id])).rows
     .map((p) => (p.st === "held" ? { e: "retenida" as const, monto: p.ret } : { e: "en_camino" as const, monto: p.falta }));
 }
-/* El dinero, ya con el apartado soltado y guardado. Idempotente: lo mismo lo termina el barrido. */
-async function mover(q: Quien, o: Op, nota: string, llave: string): Promise<DevCancelar[]> {
-  if (o.plan) {
-    const h = await qAcceso(acceso(q), `select 1 from payments where operation_id = $1::bigint and kind = 'deposit' and status = 'held'`, [o.id]);
-    if (h.rowCount) {
-      const s = await soltarRetencion(o.id, { es: nota, en: "Hold released after it was confirmed" });
-      if (s.e === "retenida") console.error(`[soltar] ${o.id}: el abono sigue retenido; lo suelta el barrido (el aviso lo dice: planSoltado)`);
-    }
-    await reembolsarPlan(o.id, acceso(q));
-    return [];
-  }
-  const y = (await qAcceso<{ pid: string; st: string; amt: number; ref: number }>(acceso(q), `select id::text as pid, status as st, amount_cents as amt, refunded_cents + coalesce((select sum(f.amount_cents) from refunds f where f.payment_id = payments.id and f.status = 'pending' and f.idem_key <> $2), 0)::int as ref from payments where operation_id = $1::bigint and kind = 'full' order by payments.id desc limit 1`, [o.id, llave])).rows[0];
-  if (!y) return [];
-  const pend = (await db().query<{ id: string }>(`select id::text from refunds where payment_id = $1::bigint and idem_key = $2 and status = 'pending' and manual_at is null`, [y.pid, llave])).rows[0];
-  if (pend) await ejecutarDevolucionPago(pend.id, { nadieMira: true });
-  const ya = await devDeLaLlave(y.pid, llave);
-  return [ya ?? (await devolverAlCancelar({ id: o.id, pay: y.st, pid: y.pid, amount: y.amt, refunded: y.ref }, { actorId: q.id, motivo: nota, idem: llave, por: q.k === "negocio" ? "business" : "admin" }))];
-}
 async function dineroSoltado(o: Op, D: DevCancelar[], para: "cliente" | "tienda"): Promise<Bi> {
   if (o.plan) return dineroPlanSoltado(await planSoltado(o.id), para, usd);
   const t = dineroAlCancelarVarios(D, para === "cliente" ? "cliente" : "negocio");
@@ -140,15 +119,37 @@ async function dineroSoltado(o: Op, D: DevCancelar[], para: "cliente" | "tienda"
 /* Lo que de verdad pasó con el dinero de un plan soltado, leído de sus cobros. También lo dice la página del cliente (lib/cierre-cliente.ts). */
 export async function planSoltado(op: string): Promise<PlanSoltado> {
   return (await qAcceso<PlanSoltado>({ sistema: "apartado-soltar" },
-    `with p as (select p.*, exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as dis from payments p where p.operation_id = $1::bigint and p.kind in ('deposit', 'balance'))
+    `with p as (select p.*, exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review')) as dis,
+                     exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('lost', 'accepted')) as perd from payments p where p.operation_id = $1::bigint and p.kind in ('deposit', 'balance'))
      select coalesce(sum(refunded_cents), 0)::int as devuelto,
-            coalesce(sum(amount_cents - refunded_cents) filter (where status in ('captured', 'partially_refunded') and not dis), 0)::int as camino,
+            coalesce(sum(amount_cents - refunded_cents) filter (where status in ('captured', 'partially_refunded') and not dis and not perd), 0)::int as camino,
             coalesce(sum(amount_cents - refunded_cents) filter (where status in ('captured', 'partially_refunded') and dis), 0)::int as disputa,
+            coalesce(sum(amount_cents - refunded_cents) filter (where status in ('captured', 'partially_refunded') and perd and not dis), 0)::int as banco,
             coalesce(sum(coalesce(held_cents, amount_cents)) filter (where status = 'held'), 0)::int as retenido,
             (select coalesce(sum(l.amount_cents), 0)::int from layaway_payments l join layaway_plans lp on lp.id = l.plan_id where lp.operation_id = $1::bigint and l.status = 'waived') as tienda from p`, [op])).rows[0]!;
 }
-async function avisar(q: Quien, o: Op, numero: string, motivo: Bi, cli: Bi, tie: Bi) {
+/* true: las dos partes quedaron avisadas (a la tienda solo se le avisa si lo soltó el equipo: si fue ella, ya lo vio en su pantalla). */
+async function avisar(q: Quien, o: Op, numero: string, motivo: Bi, cli: Bi, tie: Bi): Promise<boolean> {
   const A = await import("./avisos"), ref: [string, string] = ["apartado", numero], tpl = q.k === "equipo" ? "cx_equipo" : "merc_cx_neg", esp = (t: Bi): Bi => ({ es: ` ${t.es}`, en: ` ${t.en}` });
-  await A.avisar(o.uid, tpl, { negocio: o.bname, num: numero, motivo, dinero: esp(cli) }, { href: `/apartado/${numero}`, ref, sinSms: !o.sms, unaVez: `${tpl}:${o.id}` }).catch(() => undefined);
-  if (q.k === "equipo") await A.avisarNegocio(o.biz, "biz_cx_equipo", { num: numero, motivo, dinero: esp(tie) }, { href: `/panel/${o.biz}/hoy?det=apt:${numero}`, ref, unaVez: `biz_cx_equipo:${o.id}` }).catch(() => undefined);
+  const uno = await A.avisar(o.uid, tpl, { negocio: o.bname, num: numero, motivo, dinero: esp(cli) }, { href: `/apartado/${numero}`, ref, sinSms: !o.sms, unaVez: `${tpl}:${o.id}` }).catch(() => false);
+  const otro = q.k !== "equipo" || await A.avisarNegocio(o.biz, "biz_cx_equipo", { num: numero, motivo, dinero: esp(tie) }, { href: `/panel/${o.biz}/hoy?det=apt:${numero}`, ref, unaVez: `biz_cx_equipo:${o.id}` }).catch(() => false);
+  return uno !== false && otro !== false;
+}
+/* Cada minuto, justo antes de barrerDeudas (lib/barrido.ts): el apartado soltado cuyo aviso no llegó a quedar (el proceso cayó, o falló el envío). Manda el MISMO aviso, con su
+   motivo y lo pagado en la tienda; cada uno lleva su llave (unaVez), así que quien ya lo tiene no lo recibe otra vez. */
+export async function barrerSoltados(numero: string | null = null): Promise<void> {
+  const L = (await db().query<Op & { numero: string; idem: string; por: string; m: string }>(
+    `select o.id::text, o.number as numero, o.user_id::text as uid, o.business_id as biz, b.name as bname, o.city_id as ciudad, coalesce((o.details->>'sms')::boolean, true) as sms, exists (select 1 from layaway_plans lp where lp.operation_id = o.id) as plan,
+            d.idem_key as idem, o.cancelled_by as por, o.cancel_reason as m
+       from refund_dues d join operations o on o.id = d.operation_id join businesses b on b.id = o.business_id
+      where d.told_at is null and d.idem_key = 'pcx-' || o.id and o.kind = 'hold' and o.status = 'cancelled' and o.status_detail = 'soltado' and d.created_at < now() - interval '2 minutes' and d.created_at > now() - interval '2 days' and ($1::text is null or o.number = $1)
+      order by d.id limit 50`, [numero])).rows;
+  const B = new (await import("./barrido-uno")).Fallos("soltados");
+  await B.cada(L, (x) => x.numero, async (x) => {
+    const q: Quien = x.por === "admin" ? { k: "equipo", id: "", ciudades: [] } : { k: "negocio", id: "", negocio: x.biz, cobros: true };
+    if (x.plan) await soltarCuotas(x.id);
+    const D = await saldar(x.idem);
+    if (await avisar(q, x, x.numero, motivoCxNegTexto(x.m, null), await dineroSoltado(x, D, "cliente"), await dineroSoltado(x, D, "tienda"))) await dicho(x.idem);
+  });
+  B.fin();
 }

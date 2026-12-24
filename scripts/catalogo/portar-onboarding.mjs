@@ -12,11 +12,18 @@ const D = RAIZ + "docs/diseno/pantallas/datos/";
 // argumentos). Se quita al portar: nada que corra en producción lleva la dirección de otra empresa (guardián sinFotosAjenasEnProduccion).
 const datos = readFileSync(D + "onb-neg-data.js", "utf8").replace(/^[ \t]*const P = \(id, h\) => 'https:\/\/images\.pexels\.com[^\n]*\n/m, "").replace("FREE_PHOTOS, P, cat", "FREE_PHOTOS, cat");
 let flujo = readFileSync(D + "onb-neg-flow.js", "utf8");
-// 23 dic · El prototipo trae Medicaid y Medicare ya marcados en «¿Qué seguros aceptas?»: un consultorio que no tocaba la pregunta quedaba diciendo que
-// los acepta. Nada viene marcado hasta que el consultorio lo diga.
-const MARCADOS = "def: ['medicaid', 'medicare']";
-if (!flujo.includes(MARCADOS)) throw new Error("el prototipo ya no trae los seguros marcados así: revisar este paso");
-flujo = flujo.replace(MARCADOS, "def: []");
+// 23 dic · Nada viene marcado hasta que el consultorio lo diga: el prototipo ya no trae seguros puestos (si vuelven, esto se para; también lo mira altaConDestino).
+if (/k: 'ins'[^\n]*def: \['/.test(flujo)) throw new Error("el prototipo trae seguros ya marcados: el alta diría que el consultorio los acepta sin haberlo dicho");
+// 24 dic · PR-2a de Profesionales: el aviso de notario vale en todos los estados y no nombra ninguno (el texto por estado, PR-2b). «Primera consulta gratis» y «Por video» ya empiezan en no en el prototipo (guardián proDicho).
+const SIN_ESTADO = [["['En Pennsylvania un notario público no puede", "['Un notario público no puede"], ["'In Pennsylvania a notary public cannot", "'A notary public cannot"]];
+flujo = SIN_ESTADO.reduce((t, [de, a]) => { if (t.split(de).length !== 2) throw new Error("el prototipo cambió, revisar: " + de); return t.replace(de, a); }, flujo);
+// 24 dic (Va-1 · D4) · El cargo del dealer subía a $1,000, por encima del tope de Pensilvania ($477): no pasa del tope al darse de alta (en un estado sin ese tope, el resto se
+// pone en el panel). Ni él ni «Aceptas trade-in» vienen contestados (los dice el dealer): así están ya en el prototipo, y si cambian, esto se para.
+if (!flujo.includes("'You take trade-ins'], def: false")) throw new Error("el prototipo trae «Aceptas trade-in» marcado: revisar");
+for (const [a, b] of [["min: 0, max: 1000, step: 25, def: null }", "min: 0, max: 475, step: 25, def: null }"]]) {
+  if (!flujo.includes(a)) throw new Error(`el prototipo ya no trae «${a}»: revisar este paso`);
+  flujo = flujo.replace(a, b);
+}
 if (/images\.pexels\.com/.test(datos + flujo)) throw new Error("el prototipo trae una dirección de Pexels que este paso no sabe quitar: revisar");
 for (const [n, t] of [["datos", datos], ["flujo", flujo]])
   if (/localStorage|document\.|Date\.now\(|Math\.random/.test(t.replace(/\/\*[\s\S]*?\*\//g, ""))) throw new Error(`${n}: ya no es puro, revisar`);

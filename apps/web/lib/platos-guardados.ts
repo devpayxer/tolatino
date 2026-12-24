@@ -43,12 +43,12 @@ const AGOTADO_HOY = `(${AGOTADO_SQL("i", TZ)} or case when i.module = 'menu' the
     else i.stock_mode = 'qty' and i.stock_left <= 0 end)`;
 
 /* El corazón de la hoja: guarda o quita, en una transacción con candado por persona y plato (dos toques seguidos no dejan dos filas vivas). */
-export async function guardarPlato(userId: string, itemId: string): Promise<ResPlato> {
+export async function guardarPlato(userId: string, itemId: string, poner = false): Promise<ResPlato> {
   if (!/^\d{1,18}$/.test(itemId)) return no("Ese plato no existe.", "That dish does not exist.");
   return tx(async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtext('item_save:' || $1::text || ':' || $2::text))`, [userId, itemId]);
     // Ya lo tenía: se quita (la fila queda con removed_at). Siempre se puede, aunque ya no salga.
-    const q = await c.query(`update item_saves set removed_at = now() where user_id = $1::uuid and item_id = $2::bigint and removed_at is null`, [userId, itemId]);
+    const q = poner ? { rowCount: 0 } : await c.query(`update item_saves set removed_at = now() where user_id = $1::uuid and item_id = $2::bigint and removed_at is null`, [userId, itemId]);
     if (q.rowCount) return { ok: true as const, guardado: false };
     const v = await c.query<{ city: string }>(
       `select b.city_id as city from items i join businesses b on b.id = i.business_id left join item_sections s on s.id = i.section_id

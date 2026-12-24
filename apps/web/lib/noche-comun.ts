@@ -137,3 +137,73 @@ export function nocheCorta(fecha: string, es: boolean): string {
   const d = new Date(`${fecha}T12:00:00Z`), M = es ? ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"] : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return es ? `${dia3Noche(d.getUTCDay(), true)} ${d.getUTCDate()} ${M[d.getUTCMonth()]}` : `${dia3Noche(d.getUTCDay(), false)} ${M[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
+
+/* ── No-1 · Las cuentas de una mesa (noche-completa.md §1 D1, D5, D7 y §4) ── Las leen el servidor, el cliente y el panel: una sola cuenta, sin acceso a la base. */
+type Despues = { min: number; cents: number } | null;
+/* Lo que se paga en el local por una mesa, dicho igual antes de enviar (Reservar) y después (la copia guardada). `cov`: true = el cover va dentro del mínimo, false = aparte;
+   sin él (el local no lo ha dicho, o una reserva de antes) no se dice nada del cover ni se suma. Una mesa por hora sin precio guardado lo dice así: nunca «Sin mínimo». */
+export type MesaCuenta = { gratis: boolean; hr: boolean; cents: number | null; cover: number; after: Despues; llega: number | null; cov?: boolean; pax: number };
+export function mesaPuertaL(m: MesaCuenta, es: boolean): string {
+  if (m.gratis) return mesaGratisL(m.cover, m.after, m.llega, es);
+  const base = m.hr ? (m.cents ? `${usdN(m.cents)}${es ? "/hora" : "/hr"}` : es ? "Por hora: pregunta el precio al local" : "Hourly: ask the venue for the price")
+    : m.cents ? (es ? `Mínimo ${usdN(m.cents)} en consumo` : `${usdN(m.cents)} minimum spend`) : es ? "Sin mínimo" : "No minimum";
+  if (m.cov === undefined) return base;
+  const c = coverAl(m.cover, m.after, m.llega);
+  if (!c) return base;
+  return m.cov ? `${base}${es ? "; el cover va incluido" : "; cover included"}` : `${base}${es ? `; cover aparte: ${usdN(c)} por persona` : `; cover separate: ${usdN(c)} per person`}`;
+}
+/* El total esperado: mínimo + cover (si va aparte) − lo que ya pagaste en la app. Siempre «aproximado»: el impuesto y la propina no van dentro. Por hora no hay total (depende del tiempo). */
+export type FilaCuenta = { k: Bi; v: string };
+export type CuentaNoche = { filas: FilaCuenta[]; total: number | null; resta: number | null; pie: Bi };
+export const PIE_CUENTA: Bi = { es: "Aproximado: no incluye impuesto ni propina. Se paga en el local.", en: "Approximate: tax and tip are not included. Paid at the venue." };
+export function cuentaNoche(m: MesaCuenta, pagado: number): CuentaNoche {
+  const c = coverAl(m.cover, m.after, m.llega), aparte = m.cov === false ? c * m.pax : 0, min = m.gratis || m.hr ? 0 : m.cents ?? 0, filas: FilaCuenta[] = [];
+  if (m.hr) filas.push({ k: { es: "Por hora", en: "Per hour" }, v: m.cents ? usdN(m.cents) : "—" });
+  else if (min) filas.push({ k: { es: "Mínimo en consumo", en: "Minimum spend" }, v: usdN(min) });
+  if (c && m.cov === true) filas.push({ k: { es: "Cover incluido", en: "Cover included" }, v: usdN(0) });
+  else if (aparte) filas.push({ k: { es: `Cover aparte · ${m.pax} × ${usdN(c)}`, en: `Cover separate · ${m.pax} × ${usdN(c)}` }, v: usdN(aparte) });
+  if (m.hr) return { filas, total: null, resta: null, pie: { es: "El total depende de cuántas horas estén. No incluye impuesto ni propina. Se paga en el local.", en: "The total depends on how many hours you stay. Tax and tip are not included. Paid at the venue." } };
+  const total = min + aparte;
+  if (total && pagado > 0) filas.push({ k: { es: "Tu depósito", en: "Your deposit" }, v: `−${usdN(Math.min(pagado, total))}` });
+  return { filas, total, resta: Math.max(0, total - Math.max(0, pagado)), pie: PIE_CUENTA };
+}
+
+/* Para arrepentirse (decisión 3): si al confirmarse el corte ya pasó (o le queda menos), quedan 15 minutos, y nunca después de la hora de llegada. Los minutos de la noche vienen
+   redondeados al más cercano: el minuto de más hace que nunca sean menos de 15 de verdad. */
+export const ARREPENTIRSE_MIN = 15;
+export const corteAlConfirmar = (corte: number, ahora: number, llega: number) => Math.max(corte, Math.min(ahora + ARREPENTIRSE_MIN + 1, llega));
+
+/* La mesa con depósito que nadie marcó (decisión 1): se pregunta a los dos. Iguales → como dicen; distintas → Ayuda; al vencer el plazo, uno solo decide y, si callan los dos,
+   vuelve al cliente. null = todavía se espera. «entro» y «nollegaron»: el depósito es del local.
+   KB · El «no llegaron» del local con el cliente callado solo vale si el aviso le llegó (`avisado`); si no, lo decide el equipo. */
+export type FinClaro = "entro" | "nollegaron" | "en_ayuda";
+export type FinDuda = FinClaro | "nadie_dijo";
+export function decidirDuda(cliente: boolean | null, local: boolean | null, vencio: boolean, enAyuda = false, avisado = false): FinDuda | null {
+  if (cliente !== null && local !== null) return cliente !== local ? "en_ayuda" : cliente ? "entro" : "nollegaron";
+  if (!vencio) return null;
+  if (enAyuda || (cliente === null && local === false && !avisado)) return "en_ayuda";
+  const uno = cliente ?? local;
+  return uno === null ? "nadie_dijo" : uno ? "entro" : "nollegaron";
+}
+
+/* ¿Sube lo que se paga en la puerta esa noche, a alguna hora? El cover, lo de «después de», o que empiece antes. */
+export type CoverDe = { cover: number; after: Despues };
+export function coverSube(antes: CoverDe, ahora: CoverDe): boolean {
+  const horas = [0, antes.after?.min ?? 0, ahora.after?.min ?? 0];
+  return horas.some((m) => coverAl(ahora.cover, ahora.after, m) > coverAl(antes.cover, antes.after, m));
+}
+/* «$15 · $20 después de las 11 PM» de cualquier noche. */
+export const coverDeL = (c: CoverDe, es: boolean): string => `${c.cover ? usdN(c.cover) : es ? "gratis" : "free"}${c.after ? (es ? ` · ${usdN(c.after.cents)} después de las ${hNoche(c.after.min)}` : ` · ${usdN(c.after.cents)} after ${hNoche(c.after.min)}`) : ""}`;
+
+/* Seguridad · S-48 · Lo que la pantalla enseña antes de enviar, en montos: la usan la pantalla (que lo manda) y el servidor (que lo compara, lib/monto-visto.ts).
+   `total`: el de «La cuenta» (mínimo + cover si va aparte); por hora, el precio de la hora; en la lista, lo de la puerta por las personas que van. `cover`: el de cada persona a su hora
+   (0 si va incluido); en la lista, el de «después». `hr`: si es por hora (otra unidad no se compara). */
+export type VistoNoche = { total: number; deposito: number; cover: number; hr: boolean };
+export const coverDespues = (cover: number, after: Despues, hasta: number | null): number => (after && hasta != null && after.min <= hasta ? after.cents : cover);
+export function montosNoche(m: MesaCuenta, dep: number, lista?: { hasta: number | null }): VistoNoche {
+  if (lista) return { total: (m.cents ?? 0) * m.pax, deposito: 0, cover: coverDespues(m.cover, m.after, lista.hasta), hr: false };
+  return { total: m.hr ? m.cents ?? 0 : cuentaNoche(m, 0).total ?? 0, deposito: dep, cover: m.cov === true ? 0 : coverAl(m.cover, m.after, m.llega), hr: m.hr };
+}
+/* Seguridad · S-62 · Lo que se pierde al cancelar: solo una mesa confirmada, después del corte, y lo que queda de lo cobrado. Lo retenido se suelta. */
+export const pierdeAlCancelar = (x: { lista: boolean; confirmada: boolean; ahora: number; corte: number; cobrado: boolean; queda: number }): number =>
+  !x.lista && x.confirmada && x.ahora >= x.corte && x.cobrado ? Math.max(0, x.queda) : 0;

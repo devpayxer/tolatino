@@ -16,9 +16,10 @@ import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import type { CasoEquipo, FilaSop, Macro, MsjEquipo, TabSop } from "@/lib/soporte-equipo";
+import type { Guardia } from "@/lib/guardia";
 import { ESTADO_EQUIPO, TEMAS, type Tema } from "@/lib/soporte-comun";
 import type { ResAdm } from "./acciones-colas";
-import { sopDevolver, sopEscalar, sopLigar, sopMacroEstado, sopMacroGuardar, sopNota, sopOcultar, sopReabrir, sopResolver, sopResponder, sopSoltar, sopTomar, sopTomarSiguiente, sopUnir } from "./acciones-soporte";
+import { sopDevolver, sopEscalar, sopGuardia, sopLigar, sopMacroEstado, sopMacroGuardar, sopNota, sopOcultar, sopReabrir, sopResolver, sopResponder, sopSoltar, sopTomar, sopTomarSiguiente, sopUnir } from "./acciones-soporte";
 import { copilotoSugerir } from "./acciones-copiloto";
 import type { BorradorCopiloto } from "@/lib/compa/copiloto";
 import type { CorreoEntrante } from "@/lib/correo/entrante";
@@ -26,6 +27,7 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { uuid } from "@/lib/uuid";
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
+import { alergiaEquipo } from "../panel/AlergiaPanel";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"QueueCard" | "AdminNote" | "AdminList" | "AuditLog" | "Button", ComponentType<any>>;
@@ -61,8 +63,8 @@ const SISTEMA = (E2: EF, en: boolean): Record<string, (v: Record<string, string>
 });
 
 type Cop = Extract<BorradorCopiloto, { ok: true }> & { num: string };
-export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f, tema, horario, casoPedido, puede, copiloto = false, correos = [] }: {
-  tab: TabSop | "macros" | "correo"; correos?: CorreoEntrante[]; filas: FilaSop[]; sig: string | null; kpis: { abiertos: number; vencidos: number; mios: number; equipo: number; esc: number; mediana: number | null; resueltos: number; si: number; no: number;
+export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f, tema, horario, casoPedido, puede, copiloto = false, correos = [], guardia }: {
+  tab: TabSop | "macros" | "correo"; correos?: CorreoEntrante[]; guardia: Guardia; filas: FilaSop[]; sig: string | null; kpis: { abiertos: number; vencidos: number; mios: number; equipo: number; esc: number; mediana: number | null; resueltos: number; si: number; no: number;
     plazo30?: { con: number; cumplido: number; vencido: number; casos: number; compa: number } };
   caso: CasoEquipo | null; plazo: string | null; macros: Macro[]; q: string; f: string | null; tema: Tema | null; horario: string; casoPedido: string | null;
   puede: { editar: boolean; aprobar: boolean; devolver: boolean; usr: boolean; neg: boolean; tx: boolean }; copiloto?: boolean;
@@ -126,6 +128,11 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
       { k: E2("RESUELTOS · 7 D", "RESOLVED · 7 D"), v: String(kpis.resueltos), s: kpis.si + kpis.no ? E2(`¿Se resolvió? sí ${Math.round((kpis.si / (kpis.si + kpis.no)) * 100)} % · 30 d`, `Resolved? yes ${Math.round((kpis.si / (kpis.si + kpis.no)) * 100)}% · 30 d`) : E2("¿Se resolvió?: sin respuestas", "Resolved?: no answers") },
     ] },
     // 7i · El plazo en 30 días (de soporte_analitica_dia, sin personas): primera respuesta dentro de las horas hábiles del plazo.
+    // 24 dic (Hogar H-3) · La guardia de seguridad: a quién le suena primero «No me siento seguro».
+    { type: "note", tone: guardia.quienes.length ? "ok" : "warn", icon: "shield",
+      t: guardia.quienes.length ? E2(`De guardia para avisos de seguridad: ${guardia.quienes.join(", ")}. Si nadie toma el caso a tiempo, suena a la siguiente persona.`, `On duty for safety alerts: ${guardia.quienes.join(", ")}. If nobody takes the case in time, it goes to the next person.`)
+        : E2("Nadie está de guardia. Un aviso de seguridad le suena a todo el equipo de Soporte.", "Nobody is on duty. A safety alert goes to the whole Support team."),
+      ...(puede.editar ? { cta: guardia.yo ? E2("Salir de la guardia", "Go off duty") : E2("Ponerme de guardia", "Go on duty"), onCta: () => { if (!pend) run(() => sopGuardia(!guardia.yo)); } } : {}) },
     ...(kpis.plazo30 ? [{ type: "kv" as const, cols: desk ? 3 : 1, items: [
       { k: E2("PLAZO CUMPLIDO · 30 D", "DEADLINE MET · 30 D"), v: kpis.plazo30.con ? E2(`${Math.round((kpis.plazo30.cumplido / kpis.plazo30.con) * 100)} % · ${kpis.plazo30.cumplido} de ${kpis.plazo30.con} con respuesta`, `${Math.round((kpis.plazo30.cumplido / kpis.plazo30.con) * 100)}% · ${kpis.plazo30.cumplido} of ${kpis.plazo30.con} with a reply`) : "—" },
       { k: E2("FUERA DE PLAZO · 30 D", "OVERDUE · 30 D"), v: E2(`${kpis.plazo30.vencido} de ${kpis.plazo30.casos} casos`, `${kpis.plazo30.vencido} of ${kpis.plazo30.casos} cases`), fg: kpis.plazo30.vencido ? "var(--tl-danger)" : undefined },
@@ -223,7 +230,7 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
     })).filter((x) => x.t);
     const fotos = k.msjs.filter((m) => m.foto && !m.oculto);
     const pago = k.pago, queda = pago ? pago.amount - pago.devuelto : 0, topeQueda = k.tope == null ? null : Math.max(0, k.tope - k.devueltoCaso);
-    const out: ReactNode[] = [<PanelBloques key="h" bloques={B} />, ...notas, <PanelBloques key="kv" bloques={[kv, { type: "group", k: E2("CONTEXTO", "CONTEXT") }]} />, <A.AdminList key="ctx" rows={ctx} />];
+    const out: ReactNode[] = [<PanelBloques key="h" bloques={B} />, ...notas, <PanelBloques key="kv" bloques={[kv, { type: "group", k: E2("CONTEXTO", "CONTEXT") }]} />, <A.AdminList key="ctx" rows={ctx} />, ...(k.alergia ? [<PanelBloques key="alergia" bloques={alergiaEquipo(!en, k.alergia)} />] : [])];
     if (pago) out.push(<PanelBloques key="pago" bloques={[{ type: "group", k: E2("LO PAGADO EN LA APP", "PAID IN THE APP") }, { type: "kv", cols: 2, items: [
       { k: E2("COBRADO", "CHARGED"), v: money(pago.amount) }, { k: E2("YA DEVUELTO", "ALREADY REFUNDED"), v: money(pago.devuelto) }, { k: E2("TARJETA", "CARD"), v: pago.tarjeta ?? "—" },
       { k: E2("TU TOPE EN ESTE CASO", "YOUR CAP ON THIS CASE"), v: k.tope == null ? E2(`Hasta lo cobrado (${money(queda)})`, `Up to the amount charged (${money(queda)})`) : k.tope === 0 ? E2("Tu rol no devuelve", "Your role doesn’t refund") : E2(`${money(topeQueda ?? 0)} de ${money(k.tope)}`, `${money(topeQueda ?? 0)} of ${money(k.tope)}`) }] }]} />);
@@ -283,6 +290,8 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
     out.push(<PanelBloques key="hg" bloques={[{ type: "group", k: E2("HISTORIAL", "HISTORY") }]} />);
     out.push(k.historial.length ? <A.AuditLog key="hist" rows={k.historial.map((x) => ({ who: x.quien ?? E2("Equipo", "Team"), initials: (x.quien ?? "E").slice(0, 1), action: verbo[x.action] ?? x.action.replace("soporte.", ""), before: x.before ? JSON.stringify(x.before).replace(/[{}"]/g, "").replace(/:/g, ": ").replace(/,/g, " · ") : undefined, after: x.after ? JSON.stringify(x.after).replace(/[{}"]/g, "").replace(/:/g, ": ").replace(/,/g, " · ") : undefined, why: x.reason ?? undefined, when: hc(x.at) }))} />
       : <A.AdminNote key="hist" tone="info" icon="folder">{E2("Nadie del equipo ha hecho cambios aquí todavía.", "Nobody on the team has made changes here yet.")}</A.AdminNote>);
+    // S-55 · Quién del equipo abrió este caso (staff_reads).
+    out.push(<PanelBloques key="lec" bloques={[{ type: "rows", k: E2("QUIÉN ABRIÓ ESTE CASO", "WHO OPENED THIS CASE"), items: k.lecturas.map((r, i) => ({ key: `lec${i}`, icon: "users", t: r.quien ?? E2("Alguien del equipo", "Someone on the team"), s: fe(r.at), chev: false, compact: true })) }]} />);
     return <div style={{ display: "flex", flexDirection: "column", gap: 12 }} data-screen-label="Soporte · caso" data-tk-abierto={k.num}>{out}</div>;
   }
 

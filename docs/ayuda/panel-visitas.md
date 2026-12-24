@@ -11,7 +11,10 @@ Respondes cada solicitud de visita, prueba de manejo, cita, precalificación u o
 - **Responder** (en Hoy o en el detalle): **Confirmar** (le llega el aviso con la dirección), **Otra hora** (eliges una hora libre; la persona tiene
   hasta 24 h para aceptar; si no contesta, la visita se cancela sola, la hora queda libre y te llega el aviso «Venció la otra hora», y la persona recibe el suyo) o **No se puede**.
 - **Hoy:** cuando llega la hora, **Pasó** (le pedimos su reseña) o **No vino** (sin multa).
-- **Cancelar una confirmada:** con motivo; la persona lo ve y queda en tu historial.
+- **En Bienes Raíces, «No se puede» y cancelar una confirmada piden uno de dos motivos:** **Ya se rentó** (o **Ya se vendió**): la propiedad se marca así
+  **para todos** y se cancelan sus demás visitas; o **No puedo ese día**: la persona puede pedir otra hora. No hay texto libre: es la ley de vivienda justa.
+  En una precalificación o una oferta, solo «No puedo ese día».
+- **Cancelar una confirmada en Autos e Iglesias:** con motivo escrito; la persona lo ve. En todos los casos queda en tu historial.
 - **Horas de visita:** en cada propiedad (Propiedades › Horas de visita). **Horas de prueba de manejo:** en Tu herramienta, para cualquier carro
   del lote (día, hora y cuántas personas por hora). Se abren 14 días adelante.
 - **Iglesias:** Confirmar, **Otra fecha** (fecha y franja) o **No hay fecha**; el catecismo con sus grupos.
@@ -26,8 +29,11 @@ Respondes cada solicitud de visita, prueba de manejo, cita, precalificación u o
 - **Lo que vio la persona queda copiado** (renta, depósito, para mudarse, precio, total en la puerta, pago de ejemplo): si cambias el precio, sus
   visitas no cambian.
 - **Prueba en casa:** la dirección del cliente la ves solo después de confirmar; cada vista queda registrada y se borra a los 30 días.
+- **Carro a cambio:** lo ves con la visita abierta y hasta 30 días después de cerrarla.
 - **Licencia:** el cliente marca que la tiene vigente; tú la ves en persona. To'Latino nunca guarda el número.
-- **Nota:** si trae un seguro social o un número de tarjeta, ya llega tapada.
+- **Rechazar mucho (Bienes Raíces):** si en 30 días se repiten los «No puedo ese día», las solicitudes que dejas vencer y los «No vino», o si vuelves a
+  publicar algo que «ya se rentó», el equipo de To'Latino lo mira. Nadie te sanciona de forma automática: decide una persona.
+- **Nota:** en Bienes Raíces la persona ya no manda nota. En lo demás, si trae un seguro social o un número de tarjeta, ya llega tapada.
 - **3 «No vino» en 30 días** abren una revisión de To'Latino («Plantones»): «No vino» no abre la reseña, así que no se usa para frenarlas.
 - **Consejería y capellanía (Iglesias):** la nota de la persona va cifrada; solo la ves en el detalle y cada vista queda registrada.
 - **Plan Free:** recibes hasta 10 solicitudes al mes; después, tu página dice que te llamen.
@@ -60,7 +66,10 @@ You answer each request for a visit, test drive, appointment, pre-qualification 
 - **Reply** (in Today or in the detail): **Confirm** (the person gets the notice with the address), **Another time** (you pick a free time; the
   person has up to 24 hours to accept; if they do not answer, the visit is cancelled on its own, the time is free again and you get the notice «The other time expired», and the person gets theirs) or **Can't**.
 - **Today:** when the time arrives, **Happened** (we ask for their review) or **No-show** (no penalty).
-- **Cancelling a confirmed one:** with a reason; the person sees it and it stays in your history.
+- **In Real Estate, “Cannot” and cancelling a confirmed one ask for one of two reasons:** **It's already rented** (or **sold**): the property is marked that
+  way **for everyone** and its other viewings are cancelled; or **I can't that day**: the person can request another time. There is no free text: it is
+  fair housing law. For a pre-qualification or an offer, only “I can't that day.”
+- **Cancelling a confirmed one in Cars and Churches:** with a written reason; the person sees it. In every case it stays in your history.
 - **Visit hours:** on each property (Properties › Visit hours). **Test drive hours:** in Your tool, for any car on the lot (day, time and how many
   people per hour). They open 14 days ahead.
 - **Churches:** Confirm, **Another date** (date and time slot) or **No date**; catechism with its groups.
@@ -76,8 +85,11 @@ You answer each request for a visit, test drive, appointment, pre-qualification 
 - **What the person saw is saved as a copy** (rent, deposit, move-in total, price, out-the-door total, example payment): if you change the price,
   their visits do not change.
 - **Test drive at home:** you see the customer's address only after confirming; each view is recorded and is deleted after 30 days.
+- **Trade-in car:** you see it while the visit is open and up to 30 days after it closes.
 - **License:** the customer marks that they have a current one; you see it in person. To'Latino never keeps the number.
-- **Note:** if it carries a Social Security number or a card number, it already arrives covered.
+- **Refusing often (Real Estate):** if within 30 days “I can't that day,” requests you let expire and “No-show” add up, or if you relist something that was
+  “already rented,” the To'Latino team takes a look. Nothing is penalized automatically: a person decides.
+- **Note:** in Real Estate the person no longer sends a note. Elsewhere, if it carries a Social Security number or a card number, it already arrives covered.
 - **3 "No-shows" in 30 days** open a To'Latino review ("No-shows"): "No-show" does not open the review, so it is not used to hold reviews back.
 - **Counseling and chaplaincy (Churches):** the person's note is encrypted; you see it only in the detail and each view is recorded.
 - **Free plan:** you receive up to 10 requests a month; after that, your page tells people to call you.

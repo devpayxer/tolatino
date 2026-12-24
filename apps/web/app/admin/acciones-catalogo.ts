@@ -2,6 +2,7 @@
 /* Acciones del Catálogo (ADM-CAT). Permiso cat:editar; cada cambio queda en la auditoría con lo que afecta
    («afecta a N negocios»). Nada se borra: una subcategoría quitada, un sinónimo o un filtro apagado vuelven con un toque.
    Lo leen la página de categoría (al instante) y Buscar (en menos de un minuto: tiene 60 s de memoria). */
+import { pendientesDe } from "@/lib/encendido-pendiente";
 import { cambiarConfig } from "@/lib/config";
 import { revalidatePath } from "next/cache";
 import type { PoolClient } from "pg";
@@ -397,27 +398,6 @@ export async function filtrosTodos(cat: string): Promise<ResAdm> {
   }, E2("Todos salen en la página.", "All of them show on the page."));
 }
 
-/* Catálogo › Seguros: ocultar o volver a mostrar un seguro. Los consultorios que lo tenían lo conservan guardado y vuelve
-   solo si se muestra otra vez; sus filtros (medicaid, seguro…) se recalculan ahora. */
-export async function seguroVisible(key: string, mostrar: boolean, motivo: string): Promise<ResAdm> {
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (typeof key !== "string" || !/^[a-z0-9_]{2,40}$/.test(key)) return no(E2("Ese seguro no existe.", "That insurance does not exist."));
-  const m = limpio(motivo, 300);
-  if (m.length < 3) return no(E2("Escribe el motivo.", "Write the reason."));
-  return hacer(async (c, s) => {
-    const x = (await c.query<{ es: string; hidden: boolean }>(`select name->>'es' as es, hidden from insurers where key = $1 for update`, [key])).rows[0];
-    if (!x) return E2("Ese seguro no existe.", "That insurance does not exist.");
-    if (x.hidden === !mostrar) return mostrar ? E2("Ya sale.", "It already shows.") : E2("Ya está oculto.", "It is already hidden.");
-    await c.query(`update insurers set hidden = $2, updated_at = now() where key = $1`, [key, !mostrar]);
-    const negs = (await c.query<{ id: string }>(`select business_id as id from health_settings where $1 = any(insurers)`, [key])).rows;
-    for (const b of negs) await recalcularFiltrosSP(c, b.id);
-    await auditar(c, { actor: s.id, action: mostrar ? "catalogo.seguro.mostrar" : "catalogo.seguro.ocultar", targetKind: "insurer", targetId: key,
-      before: { seguro: x.es, estado: mostrar ? "oculto" : "visible" }, after: { estado: mostrar ? "visible" : "oculto", consultorios: String(negs.length) }, reason: m });
-    return null;
-  }, mostrar ? E2("Sale otra vez en Tu herramienta y en las fichas.", "It shows again in Your tool and on the listings.") : E2("Oculto: ya no sale en Tu herramienta ni en las fichas.", "Hidden: it no longer shows in Your tool or on the listings."));
-}
-
-
 /* Catálogo › Vivienda justa (4ib · §3): solo un Admin agrega o apaga frases (cada cambio con su motivo en la auditoría; nada se borra). La
    frase nueva frena los anuncios desde el próximo guardado. Las de fábrica no se apagan (lib/vivienda-justa.ts). */
 const SOLO_ADMIN = "Solo un Admin cambia la lista de vivienda justa.";
@@ -543,6 +523,9 @@ export async function catExperiencia(cat: string, encender: boolean, motivo: str
       `select subcategory_id as sub from subcategory_profiles where subcategory_id = any($1::text[]) and family = any($2::text[]) order by subcategory_id for share`, [subs, fams])).rows.length : 0;
     if (encender && !fams.length) return E2("Para encenderla hace falta al menos una familia encendida.", "Turning it on needs at least one family that is on.");
     if (encender && !perfiles) return E2("Para encenderla hace falta al menos una subcategoría con su experiencia (perfil) que esté encendida.", "Turning it on needs at least one subcategory with its experience (profile) that is on.");
+    // S-82 · Con un motor que todavía no cierra su dinero con la función común, la categoría espera.
+    const faltan = encender ? pendientesDe(cat) : [];
+    if (faltan.length) return E2(`Todavía no se enciende: falta terminar el dinero de ${faltan.length} ${faltan.length === 1 ? "motor" : "motores"} (${faltan.map((x) => x.archivo).join(", ")}).`, `Not yet: the money of ${faltan.length} ${faltan.length === 1 ? "engine" : "engines"} is not finished (${faltan.map((x) => x.archivo).join(", ")}).`);
     const n = (await c.query<{ negocios: number; servicios: number }>(
       `select (select count(*)::int from businesses b where b.category_id = $1 and b.status = 'active') as negocios,
               (select count(distinct i.business_id)::int from items i join subcategories s on s.id = i.subcategory_id where s.category_id = $1 and i.removed_at is null) as servicios`, [cat])).rows[0]!;

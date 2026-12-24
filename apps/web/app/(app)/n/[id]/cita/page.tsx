@@ -21,7 +21,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // «Cambiar» desde Tu cita: el mismo servicio, opciones, extras y persona de esa cita.
   const cv = u && sp.cambiar && /^C-\d{1,10}$/.test(sp.cambiar) ? await citaVista(u.id, sp.cambiar) : null;
   if (cv?.rubro) redirect(paginaCambiar(cv.negocio.id, cv.numero, cv.rubro)); // Auto y Hogar se cambian en su propia reserva
-  if (cv && (cv.salud || cv.pro)) redirect(`/cita/${cv.numero}`);
+  if (cv?.salud) redirect(paginaCambiar(cv.negocio.id, cv.numero, "salud"));
+  if (cv?.pro) redirect(`/cita/${cv.numero}`);
   const cambiar = cv && cv.negocio.id === id && (cv.st === "pend" || cv.st === "ok") ? cv : null;
   if (sp.cambiar && !cambiar) redirect(u ? `/cita/${sp.cambiar}` : `/entrar?volver=${encodeURIComponent(`/n/${id}/cita?cambiar=${sp.cambiar}`)}`);
   const cp = await citasPublica(id, u?.id ?? null, u && cambiar ? await idCita(u.id, cambiar.numero) : null);
@@ -43,7 +44,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <Booking cp={cp} svcId={s.id} pide={pide} edadMin={edadMin} ejemplo={notaEjemplo(subs)} mascota={subs.includes("NEG-TIENDA-46")} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
       yo={u?.first_name ? { nombre: [u.first_name, u.last_name].filter(Boolean).join(" "), tel: u.phone } : null}
-      cambiar={cambiar ? { numero: cambiar.numero, st: cambiar.st as "pend" | "ok", dep: cambiar.dep, i: cambiar.i, m: cambiar.m, tarde: cambioTarde({ status: cambiar.st === "ok" ? "confirmed" : "pending", mins: cambiar.mins }, cambiar.cxh) } : null} />
+      cambiar={cambiar ? { numero: cambiar.numero, st: cambiar.st as "pend" | "ok", dep: cambiar.dep, i: cambiar.i, m: cambiar.m, nino: cambiar.para === "kid", tarde: cambioTarde({ status: cambiar.st === "ok" ? "confirmed" : "pending", mins: cambiar.mins }, cambiar.cxh) } : null} />
   );
 }
 

@@ -6,7 +6,8 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { accesoPanel } from "@/lib/panel";
 import { asignarChofer } from "@/lib/chofer";
 import { mandarPrecio, pasoEnvio } from "@/lib/envios";
-import { abordo, cancelarSalida, pasoSalida, pasoViaje, responderViaje } from "@/lib/viajes";
+import { abordo, cancelarSalida, negocioCancela, pasoSalida, pasoViaje, responderViaje } from "@/lib/viajes";
+import { proponerCambio } from "@/lib/viajes-cambios";
 import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
 import type { Res } from "./acciones";
 
@@ -36,7 +37,16 @@ export async function viajeSalida(id: string, run: string, paso: "tarde" | "sali
 }
 export async function viajeCancelarSalida(id: string, run: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
-  return rDev(await cancelarSalida(a.negocio.id, String(run ?? ""), String(motivo ?? ""), a.yo.id));
+  return rDev(await cancelarSalida(a.negocio.id, String(run ?? ""), String(motivo ?? ""), a.yo.id, !!(await accesoPanel(id, "pay"))));
+}
+export async function viajeNegocioCancela(id: string, numero: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  return rDev(await negocioCancela(a.negocio.id, String(numero ?? ""), String(motivo ?? ""), a.yo.id, !!(await accesoPanel(id, "pay"))));
+}
+/* 23 dic (TR-1, regla 9) · Pedir otra hora (o salida) o bajar el precio de lo confirmado: el cliente decide. */
+export async function viajePedirCambio(id: string, numero: string, x: { run?: string; day?: string; m?: number; cents?: number; motivo?: string }): Promise<Res> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  return r2(await proponerCambio(a.negocio.id, String(numero ?? ""), { run: x?.run == null ? undefined : String(x.run), day: x?.day == null ? undefined : String(x.day), m: x?.m == null ? undefined : Number(x.m), cents: x?.cents == null ? undefined : Number(x.cents), motivo: String(x?.motivo ?? "") }, a.yo.id));
 }
 export async function viajeAbordo(id: string, numero: string, si: boolean): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;

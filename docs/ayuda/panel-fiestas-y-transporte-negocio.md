@@ -1,7 +1,7 @@
 # El panel de Fiestas y Transporte (negocio) · Party and transportation dashboard
 
 _Pantallas: Panel › Hoy (fiestas y viajes que esperan tu respuesta), el detalle de cada fiesta (`F-…`) y viaje (`V-…`), y Panel › Lo que vendes de
-Fiestas y de Transporte. Versión: 10 nov 2026. Audiencia: negocio. Tema: panel._
+Fiestas y de Transporte. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Fiestas
 - **Hoy › Fiestas que esperan tu respuesta (24 h):** Confirmar (la fecha es del cliente, se cobra el depósito y se manda el acuerdo
@@ -28,9 +28,17 @@ Tu chofer entra a **/repartidor** con el código de Entrega › Tus repartidores
 pasajeros (nombre, cuántos, asiento de niño; nunca pagos ni teléfonos) y marca Abordó / No llegó, Va tarde, Salió y Llegó.
 
 ## Licencias
-Para reservar en la app hace falta la licencia del tipo de servicio verificada (van: MC o PUC; aeropuerto, taxi, médico, empleados:
-PUC; mudanza: PUC o MC; caja: OTI; CDL: USDOT; escolar: autorización escolar). Sin ella, la página dice «Licencia en revisión» y se
-llama.
+El permiso lo pide **cada servicio**, por lo que vende y a dónde va, no por tu tipo de negocio: una ruta a otro estado pide uno
+distinto del de un viaje en tu ciudad. En **Tus licencias** ves cuáles te faltan y para qué servicio.
+- Tiene que estar verificado y vigente **el día del viaje**, no solo el día en que reservan.
+- Sin él, ese servicio no se reserva en la app. Los demás siguen igual.
+- Tu página enseña cada permiso con su estado, cuándo se revisó y hasta cuándo vale. El número no se enseña.
+- Cuando vence, tu destino deja de salir en la búsqueda hasta que lo renueves.
+
+## Con el plan Free
+Recibes viajes en la app hasta el tope de reservas del mes, el mismo de las demás categorías. Al llegar, tu página pide que llamen, y lo
+que ya te pidieron se confirma y se cierra igual. Con Pro no hay tope.
+Una **salida nueva** (una ruta o una hora que nunca salió) se abre solo con esa licencia verificada **y con su fecha**; Tu herramienta dice cuántas esperan. Las que ya salían siguen.
 
 ## English
 
@@ -60,5 +68,14 @@ Your driver signs in to **/repartidor** with the code from Delivery › Your dri
 with the passenger list (name, how many, child seat; never payments or phones) and mark Boarded / No-show, Running late, Left and Arrived.
 
 ### Licenses
-Booking in the app needs the license for that kind of service, verified (van: MC or PUC; airport, taxi, medical, employees: PUC; moves:
-PUC or MC; boxes: OTI; CDL: USDOT; school: school authorization). Without it the page says «License in review» and people call.
+**Each service** asks for its own permit, based on what you sell and where it goes, not on your type of business: a route to another
+state needs a different one from a ride in your city. **Your licenses** shows which ones are missing and for which service.
+- It has to be verified and valid **on the day of the trip**, not only on the day they book.
+- Without it, that service cannot be booked in the app. The others stay the same.
+- Your page shows each permit with its state, when it was checked and until when it is valid. The number is not shown.
+- When it expires, your destination stops showing in search until you renew it.
+
+### On the Free plan
+You receive trips in the app up to the monthly booking limit, the same one as the other categories. Once you reach it, your page asks
+people to call, and trips already requested are confirmed and closed as usual. With Pro there is no limit.
+A **new departure** (a route or a time that never ran) opens only with that license verified **and with its date**; Your tool says how many are waiting. The ones already running continue.

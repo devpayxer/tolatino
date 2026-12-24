@@ -35,6 +35,7 @@ _DA-04 (planes semanales, quincenales, por temporada y por nevada) salió de est
 - **DA-26** · el contenido de un jsonb que sale en «Descargar mis datos» (`operations.details`, `chat_threads.context`, `support_messages.vars`…) se filtra por llave, no la columna entera. _Origen: LAUNCH «→ 9u · Notas con otro nombre…» (2 dic, revisión de Fable de 2ff71eb): hoy guardan lo de la persona o lo que su pantalla ya muestra; una llave nueva del equipo o del sistema saldría sin clasificar. Camino: llaves permitidas por columna jsonb y su guardián._
 - **DA-27** · el lector de las migraciones de los guardianes del mapa de datos ve un `execute format('…%I…', t)` con la tabla en una variable y un `create table x (like y including all)`. _Origen: LAUNCH «→ 9u · Notas con otro nombre…» (2 dic, revisión de Fable de 53f0702): hoy solo los usan tablas que no salen en ningún archivo (particiones de `app_events` en 0133, cachés de analítica en 0137) y `nota9u2` compara contra la base real. Camino: fallar con cualquier `execute` de texto armado sin su nota, y copiar las columnas del «like»._
 - **DA-28** · Seguridad · S-10 · las señales de ubicación de una entrega quedan atadas al repartidor que las tuvo: si la entrega se reasigna, al nuevo no se le pide la prueba por ellas. _Origen: revisión de Sonnet de S-10 (14 dic). Camino: decidir si la prueba la pide la entrega (cualquier repartidor) o solo quien tuvo las señales._
+- **DA-29** · **El Compa en las iglesias de culto** (23 dic): al abrir no lee ni contesta los mensajes de ninguna iglesia; sigue la respuesta fija, con el horario de misas o cultos si está puesto. Decidir si se enciende en las de culto: se cambia un dato por subcategoría, aparte de la regla de sus solicitudes.
 
 ## Menores, fuera de LAUNCH (triaje BG)
 
@@ -50,7 +51,7 @@ Lo menor que una revisión caza y no bloquea la apertura (decisión BG): sin lí
   filtro «primera»), «Sin crédito» (`autos.ts`, filtro «sincredito»), «Mezquita» y «Sinagoga» (`fe-comun.ts`, `fe-publico.ts`: «otra» y «sobria») y
   «Repatriación de restos» (`fe.ts`). Camino: una marca por subcategoría en la base (como business_type, columna o etiqueta del catálogo) que esos
   lectores traigan en su consulta, y el guardián tipoNoPorNombre extendido a «includes/=== nombre de subcategoría» en esos archivos.
-- **c7d · `/viaje/[num]` da 500 si el viaje no trae `details.svc`** (los de din9v4 se guardan así): o la prueba crea viajes completos, o la página aguanta un `details` incompleto con su mensaje.
+- **c7d · hecho (23 dic, TR-1):** `/viaje/[num]` y el panel dicen «Viaje» si faltan los datos del servicio, en vez de fallar.
 - **conf3 · «La foto es de un negocio tuyo» compara el sha256 exacto:** cambia con el reintento de la subida (WebKit) y con el navegador; una huella perceptual la haría firme.
 - **conf3 · La pasarela de mentira de Mandao (`pruebas/lib/mandao-prueba.cjs`) aún no usa `completarPasarela`.**
 - **inest1 · Monedas: quien pierde la última unidad sigue viendo «Canjear»** (9 dic): la lista vive en el estado local y `router.refresh` no la
@@ -73,3 +74,4 @@ Uber Direct (DA-02) · vista previa por rama con Vercel (decisión D).
 de abrir, con Envíos y Mandao (`docs/diseno/plan/repartidor-envios-mandao.md`), y sus líneas están en LAUNCH con destino 9w-N (9w-0, 3 dic).
 Uber Direct sigue fuera.
 - **Puerto Rico (FU, 23 dic):** después de la apertura. La zona y el estado ya son dato de la ciudad (`cities.timezone`, `cities.state`): falta añadir su zona a la lista de Super Admin › Ciudades y sus reglas por estado.
+- **El lugar diario del camión de comida, desde el teléfono (KH, 24 dic):** el dueño dice dónde está hoy desde el teléfono o compartiendo su ubicación. Comparado con DoorDash, que deja cambiarlo en su portal o compartir la ubicación del camión. Al abrir, el dueño cambia de lugar en su panel, con calle, número y código postal.

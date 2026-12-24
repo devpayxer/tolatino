@@ -8,7 +8,7 @@
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { pagoTexto, puertaTexto, usd as usdA } from "@/lib/autos-comun";
 import { ANIMALES_SERVICIO, EHO, mudarteTexto, usd } from "@/lib/inmuebles-comun";
-import { QUE, cuandoVis, type Bi, type TradeIn } from "@/lib/visitas-inm-comun";
+import { MOTIVO_INM, QUE, cuandoVis, type Bi, type TradeIn } from "@/lib/visitas-inm-comun";
 import type { FilaVis, VisDetalle, VisPanel } from "@/lib/visitas-inm";
 import { visCancelarNeg, visMarcar, visResponder } from "./acciones-vis";
 import { ayudaCita } from "./Citas";
@@ -40,7 +40,8 @@ function fila(c: Ctx, x: FilaVis, acts = false): Fila {
   if (acts && x.estado === "pending") return { ...base, acts: [
     { l: E2("Confirmar", "Confirm"), v: "primary", off: c.pending || x.enPausa, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "confirmar"), E2("Confirmada: le llegó el aviso con la dirección.", "Confirmed: they got the notice with the address.")) },
     { l: E2("Otra hora", "Another time"), v: "secondary", off: c.pending || x.enPausa, onClick: () => c.det(`vis:${x.numero}`) },
-    { l: E2("No se puede", "Cannot"), v: "ghost", off: c.pending, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "nopuede"), E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged.")) }] };
+    // Br-2 · En Bienes Raíces, «No se puede» pide uno de los motivos cerrados: se elige en el detalle.
+    { l: E2("No se puede", "Cannot"), v: "ghost", off: c.pending, onClick: () => { if (!c.vis?.dl) { c.setUi({ vNo: x.numero }); c.det(`vis:${x.numero}`); return; } c.run(() => visResponder(c.d.id, x.numero, "nopuede"), E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged.")); } }] };
   if (acts && x.estado === "confirmed" && x.yaPaso) return { ...base, acts: [
     { l: E2("Pasó", "It happened"), v: "primary", off: c.pending, onClick: () => c.run(() => visMarcar(c.d.id, x.numero, "paso"), E2("Listo: le pedimos su reseña.", "Done: we asked for their review.")) },
     { l: E2("No vino", "No-show"), v: "ghost", off: c.pending, onClick: () => c.run(() => visMarcar(c.d.id, x.numero, "no_vino"), E2("Anotado: no vino. No hay multa.", "Noted: no-show. No penalty.")) }] };
@@ -89,7 +90,7 @@ export function visitasBloques(c: Ctx): Sec {
 export function visDetalleBloques(c: Ctx): Sec {
   const { E2, es, ui } = c, x = c.vis?.det;
   if (!x) return { blocks: [{ type: "head", t: E2("Solicitud no encontrada", "Request not found"), onBack: c.closeDet }, { type: "empty", icon: "calendar", t: E2("Esa solicitud no existe", "That request does not exist"), s: E2("Puede ser de otro negocio.", "It may belong to another business.") }], ed: null };
-  const Q = QUE[x.que], cp = x.copia, prueba = x.que === "prueba";
+  const inm = !c.vis?.dl, Q = QUE[x.que], cp = x.copia, prueba = x.que === "prueba";
   const stL = x.enPausa ? E2("EN ESPERA", "ON HOLD") : ({ pending: E2("ESPERA TU RESPUESTA", "AWAITING YOUR REPLY"), change_proposed: E2("PROPUSISTE OTRA HORA", "YOU PROPOSED ANOTHER TIME"), confirmed: E2("CONFIRMADA", "CONFIRMED"),
     declined: E2("NO SE PUDO", "DECLINED"), expired: E2("VENCIÓ", "EXPIRED"), cancelled: E2("CANCELADA", "CANCELLED"), done: x.detalle === "noshow" ? E2("NO VINO", "NO-SHOW") : E2("PASÓ", "HAPPENED") } as Record<string, string>)[x.estado] ?? x.estado.toUpperCase();
   const total = x.que === "visita" ? (cp.moveIn != null ? `${usd(cp.moveIn)} · ${mudarteTexto({ rent: cp.rent, dep: cp.dep, appFee: cp.appFee, fees: cp.fees, moveIn: cp.moveIn }, es)}` : cp.price != null ? usd(cp.price) : "")
@@ -118,7 +119,8 @@ export function visDetalleBloques(c: Ctx): Sec {
     out.push({ type: "acts", items: [
       { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending || x.enPausa, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "confirmar"), E2("Confirmada: le llegó el aviso con la dirección.", "Confirmed: they got the notice with the address.")) },
       { l: E2("Otra hora", "Another time"), v: "secondary", icon: "calendar", off: c.pending || x.enPausa || !x.otras.length, onClick: () => c.setUi({ vOtra: otra ? null : x.numero }) },
-      { l: E2("No se puede", "Cannot"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "nopuede"), E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged.")) }] });
+      { l: E2("No se puede", "Cannot"), v: "ghost", icon: "close", off: c.pending, onClick: () => (inm ? c.setUi({ vNo: ui.vNo === x.numero ? null : x.numero }) : c.run(() => visResponder(c.d.id, x.numero, "nopuede"), E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged."))) }] });
+    if (inm && ui.vNo === x.numero) out.push(...porQueNo(c, x, (m) => c.run(() => visResponder(c.d.id, x.numero, "nopuede", undefined, m), listoNo(c, m), () => c.setUi({ vNo: null }))));
     if (otra) out.push({ type: "chips", k: E2("¿A QUÉ HORA SÍ PUEDES?", "WHAT TIME WORKS?"), help: E2("LA PERSONA TIENE HASTA 24 H PARA ACEPTAR", "THEY HAVE UP TO 24 H TO ACCEPT"),
       items: x.otras.map((h) => ({ l: cuandoVis(h.dia, h.min, es), v: "filter", onClick: () => c.run(() => visResponder(c.d.id, x.numero, "otra", h.id), E2("Propusiste otra hora.", "You proposed another time."), () => c.setUi({ vOtra: null })) })) });
   }
@@ -128,6 +130,8 @@ export function visDetalleBloques(c: Ctx): Sec {
       ...(x.yaPaso ? [{ l: E2("Pasó", "It happened"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => visMarcar(c.d.id, x.numero, "paso"), E2("Listo: le pedimos su reseña.", "Done: we asked for their review.")) },
         { l: E2("No vino", "No-show"), v: "secondary", off: c.pending, onClick: () => c.run(() => visMarcar(c.d.id, x.numero, "no_vino"), E2("Anotado: no vino. No hay multa.", "Noted: no-show. No penalty.")) }] : []),
       { l: E2("Cancelar", "Cancel"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
+    else if (inm) out.push({ type: "note", tone: "danger", icon: "warning", t: E2("Si cancelas una confirmada, queda en tu historial.", "If you cancel a confirmed one, it stays on your record.") },
+      ...porQueNo(c, x, (m) => c.run(() => visCancelarNeg(c.d.id, x.numero, m), listoNo(c, m), () => c.setUi({ [k]: null }))), { type: "acts", items: [{ l: E2("No, volver", "No, go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [k]: null }) }] });
     else {
       out.push({ type: "note", tone: "danger", icon: "warning", t: E2("Si cancelas una confirmada, queda en tu historial. Escribe el motivo: la persona lo ve.", "If you cancel a confirmed one, it stays on your record. Write the reason: they see it.") });
       out.push({ type: "field", k: E2("MOTIVO", "REASON"), val: mot, max: 200, ph: E2("Ej.: se nos dañó el carro de prueba", "E.g. the demo car broke down"), onChange: (v) => c.setUi({ [k]: v.slice(0, 200) }) });
@@ -136,12 +140,23 @@ export function visDetalleBloques(c: Ctx): Sec {
         { l: E2("No, volver", "No, go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [k]: null }) }] });
     }
   }
+  if (x.rechazo) out.push({ type: "note", tone: "ink", icon: "close", t: E2(`Dijiste: «${MOTIVO_INM[x.rechazo].es}».`, `You said: “${MOTIVO_INM[x.rechazo].en}”.`) });
   if (x.motivoNeg) out.push({ type: "note", tone: "ink", icon: "close", t: E2(`Cancelaste: «${x.motivoNeg}».`, `You cancelled: “${x.motivoNeg}”.`) });
   // 4if: la ayuda con la visita o la prueba (responder en 24 h; si aceptas devolver, lo devuelves fuera de la app y la persona lo confirma).
   out.push(...ayudaCita(c, x.numero, x.cliente));
   out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.historial.map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: e.note ? nm(c, e.note) : verbo(e.kind, es),
     s: new Date(e.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })) });
   return { blocks: out, ed: null };
+}
+/* Br-2 · Vivienda justa: por qué no, sin texto libre. «Ya se rentó» la saca para todos, y se dice antes de tocarlo. */
+const listoNo = (c: Ctx, m: "rentada" | "dia") => (m === "rentada" ? c.E2("Listo: ya no sale, y avisamos a todos los que tenían visita.", "Done: it’s off your page, and we told everyone who had a viewing.") : c.E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged."));
+function porQueNo(c: Ctx, x: VisDetalle, hacer: (m: "rentada" | "dia") => void): Bloque[] {
+  const { E2 } = c, prop = x.que === "visita", venta = prop && x.copia.price != null && x.copia.rent == null;
+  return [
+    { type: "rows", k: E2("¿POR QUÉ NO?", "WHY NOT?"), items: [
+      ...(prop ? [{ key: "rentada", icon: "home", t: venta ? E2("Ya se vendió", "It’s already sold") : E2("Ya se rentó", "It’s already rented"), s: venta ? E2("Se marca vendida para todos y se cancelan sus demás visitas.", "It’s marked sold for everyone and its other viewings are cancelled.") : E2("Se marca rentada para todos y se cancelan sus demás visitas.", "It’s marked rented for everyone and its other viewings are cancelled."), onClick: () => { if (!c.pending) hacer("rentada"); } }] : []),
+      { key: "dia", icon: "calendar", t: E2("No puedo ese día", "I can’t that day"), s: E2("La persona puede pedir otra hora. Si puedes a otra, propónsela.", "They can request another time. If another works for you, propose it."), onClick: () => { if (!c.pending) hacer("dia"); } }] },
+    { type: "note", tone: "info", icon: "info", t: E2("Por la ley de vivienda justa no se rechaza a nadie por quién es. Si se repite mucho, el equipo de To’Latino lo mira.", "Under fair housing law, no one is turned down for who they are. If it happens a lot, the To’Latino team takes a look.") }];
 }
 function verbo(k: string, es: boolean) {
   const V: Record<string, [string, string]> = { vis_sent: ["Lo pidió", "Requested"], vis_ok: ["Confirmaste", "You confirmed"], vis_no: ["No se pudo", "Declined"], vis_alt: ["Propusiste otra hora", "You proposed another time"],

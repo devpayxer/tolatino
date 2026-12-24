@@ -3,7 +3,9 @@
    order_business_cancellations.reason y reason_text). Como DoorDash Merchant (ITEM_OUT_OF_STOCK, STORE_CLOSED, KITCHEN_BUSY, OTHER) y Uber Eats Manager
    (out of items, kitchen closed, restaurant too busy, other con texto); de To'Latino, «no hay quien entregue» y «dirección fuera de zona». */
 import { MOTIVO_SOLTAR_L, MOTIVOS_SOLTAR, type MotivoSoltar } from "./apartado-soltar-comun";
+import { notaLinea } from "./nota-linea";
 import { esNoEntrega, NO_ENTREGA_L } from "./encargo-no-entregado-comun";
+import { MOTIVO_TARDE_L } from "./pedido-tarde-comun";
 type Bi = { es: string; en: string };
 export const MOTIVOS_CX_NEG = ["agotado", "cierre", "saturado", "sin_reparto", "fuera_zona", "otro"] as const;
 export type MotivoCxNeg = (typeof MOTIVOS_CX_NEG)[number];
@@ -15,6 +17,8 @@ export const MOTIVO_CX_NEG_L: Record<MotivoCxNeg, Bi> = {
   fuera_zona: { es: "La dirección está fuera de la zona", en: "The address is outside the delivery area" },
   otro: { es: "Otro motivo", en: "Other reason" },
 };
+/* Los que solo tienen sentido con entrega. */
+export const SOLO_ENTREGA_CX: readonly MotivoCxNeg[] = ["sin_reparto", "fuera_zona"];
 /* A-1 · Los motivos con que cancela el EQUIPO de To'Latino (lista cerrada). No van a la tasa del negocio. */
 export const MOTIVOS_CX_EQ = ["negocio_no_puede", "cliente_pidio", "sin_reparto", "error", "otro"] as const;
 export const MOTIVO_CX_EQ_L: Record<(typeof MOTIVOS_CX_EQ)[number], Bi> = {
@@ -34,8 +38,9 @@ function leerMotivo<M extends string>(lista: readonly M[], motivo: unknown, text
   if (motivo !== "otro") return { ok: true, m: motivo as M, t: null };
   const t = String(texto ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim();
   if (t.length < OTRO_MIN || t.length > OTRO_MAX) return { ok: false, msg: { es: `Escribe el motivo (de ${OTRO_MIN} a ${OTRO_MAX} letras): el cliente lo ve.`, en: `Write the reason (${OTRO_MIN} to ${OTRO_MAX} characters): the client sees it.` } };
+  if (!notaLinea(t, OTRO_MAX).ok) return { ok: false, msg: { es: "En el motivo no van teléfonos, correos ni enlaces.", en: "No phone numbers, emails or links in the reason." } }; // el cliente lo lee en su aviso
   return { ok: true, m: motivo as M, t };
 }
 /* El motivo como lo lee el cliente (y el Super Admin): el de la lista, o el texto de «otro» tal cual (lo escribió el negocio, en su idioma); o por qué no se
    entregó un encargo (P-2b). */
-export const motivoCxNegTexto = (m: string, t: string | null): Bi => (esNoEntrega(m) ? NO_ENTREGA_L[m] : m === "otro" && t ? { es: t, en: t } : MOTIVO_CX_NEG_L[m as MotivoCxNeg] ?? MOTIVO_CX_EQ_L[m as keyof typeof MOTIVO_CX_EQ_L] ?? MOTIVO_SOLTAR_L[m as MotivoSoltar] ?? MOTIVO_CX_NEG_L.otro);
+export const motivoCxNegTexto = (m: string, t: string | null): Bi => (esNoEntrega(m) ? NO_ENTREGA_L[m] : m === "otro" && t ? { es: t, en: t } : MOTIVO_CX_NEG_L[m as MotivoCxNeg] ?? MOTIVO_CX_EQ_L[m as keyof typeof MOTIVO_CX_EQ_L] ?? MOTIVO_SOLTAR_L[m as MotivoSoltar] ?? MOTIVO_TARDE_L[m as keyof typeof MOTIVO_TARDE_L] ?? MOTIVO_CX_NEG_L.otro);

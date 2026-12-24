@@ -1,6 +1,6 @@
 # Permisos y licencias de lo que vendes · Permits and licenses for what you sell
 
-_Pantallas: Panel › Tu página › **Tus licencias** (`/panel/{negocio}/pagina/lic`); Panel › Lo que vendes › Servicios, Menú y Productos; «Publica tu negocio». Para toda categoría. Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
+_Pantallas: Panel › Tu página › **Tus licencias** (`/panel/{negocio}/pagina/lic`); Panel › Lo que vendes › Servicios, Menú y Productos; «Publica tu negocio». Para toda categoría. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 Algunos trabajos piden una licencia o un permiso, y cada estado tiene los suyos. **Tus licencias** junta en una sola pantalla:
@@ -21,21 +21,37 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 |---|---|
 | **Falta** | Tu estado lo pide y no lo has mandado. Escribe el número. |
 | **En revisión** | La estamos buscando en el registro. Todavía no cuenta. |
-| **Verificada** | Cuenta. Si tiene fecha, dice cuándo vence. |
+| **Verificada** | Cuenta. Dice cuándo vence. |
+| **Falta la fecha** | Está verificada, pero no sabemos hasta cuándo vale. Dice hasta qué día cuenta así (30 días). Escribe la fecha de tu documento en **Vence** y guarda: el equipo la confirma. Pasado ese día, deja de contar. |
 | **Vencida** | Pasó su fecha: lo que la pide dejó de salir ese día. Renuévala y toca **Ya la renové**. |
 | **No verificada** | Dice por qué: no aparece, el número no coincide, está a otro nombre o es de otro estado. Corrige el número y guarda: vuelve a revisión. |
 | **Aún no** | Todavía no podemos comprobar este permiso en tu estado. Hasta entonces, lo que lo pide no sale ni se vende. |
 | Un sugerido dice **Pide permiso** | Puedes hacerlo cuando tengas ese permiso verificado. Tócalo para ver cuál es. |
 | Cambias el número de una verificada | Vuelve a revisión, pierde su fecha y deja de contar hasta que se verifique. |
 | Vas a la casa de un cliente en **otro estado** | El permiso cuenta en tu estado y en el del cliente. Agrega la del otro estado en la misma pantalla; sin ella no te llegan visitas allá. |
-| Tenías citas confirmadas cuando venció | Siguen como estaban. Lo nuevo no se puede reservar. |
+| Tenías citas confirmadas cuando venció | No se cancelan: siguen como estaban. Lo nuevo no se vende ni se reserva. |
+| Tu permiso lo da una **oficina local** y no tiene fecha | No cuenta hasta que el equipo confirme hasta cuándo vale. |
+| Escribiste tú un servicio de **Profesionales**, sin especialidad | Si alguna de las especialidades de tu negocio pide permiso, ese servicio también lo pide. |
+| Un servicio dice **Especialidad en revisión** | Todavía no se ofrece aquí y ninguna licencia lo cambia. No sale en tu página. |
+| Ofreces servicios de **abogado** o de **inmigración** | Basta la licencia verificada del negocio o la de una persona activa de tu equipo. Si esa persona sale del equipo, deja de contar. |
 
-**Avisos:** te avisamos 30, 7 y 1 día antes de que venza, y el día que vence. Con 60 días o menos ya puedes tocar **Ya la renové**: tus servicios no dejan de salir mientras la revisamos.
+**Avisos:** te avisamos 30, 7 y 1 día antes de que venza, y el día que vence. Si le falta la fecha, te avisamos al empezar el plazo, 7 días antes de que termine y al pasar. Con 60 días o menos ya puedes tocar **Ya la renové**: tus servicios no dejan de salir mientras la revisamos.
 
 **Al publicar tu negocio:** nadie se queda fuera. Los servicios que piden permiso no vienen marcados; si los marcas, se crean sin salir y «Lo que sigue» te dice qué falta.
 
+## Transporte: cada servicio pide el suyo
+En **Lo que vendes › Servicios**, cada viaje, envío o mudanza dice **a qué estado va**. De ahí sale el permiso que pide: dentro de tu estado, a otro estado o a otro país.
+- Si haces varias cosas, marca también **cuál de tus servicios es**. Sin marcarlo, pide los permisos de todos. Después de guardarlo no cambia.
+- Sin el permiso no se puede mostrar: te decimos cuál falta y puedes guardarlo **sin mostrar**.
+- Con el permiso **en revisión**, o si le falta después de publicarlo, sale en tu página y **se reserva llamando**.
+- El permiso tiene que estar vigente **el día del viaje**. Los días después de que vence no se ofrecen; lo ya confirmado sigue igual. Si una reserva espera tu respuesta y la licencia ya no vale para ese día, no se puede confirmar: renuévala o usa «No hay cupo».
+- **Grúa y renta con precio a pedido** se muestran en tu página y se piden llamando.
+
+**Si cambias de tipo de negocio o de especialidad,** cada servicio sigue pidiendo el permiso que ya pedía. Si el tipo nuevo pide menos, escríbenos desde Ayuda: el equipo lo revisa y, si ya no hace falta, lo quita. Mientras tanto ese servicio no sale ni se reserva. Si ya tienes ese permiso verificado, no cambia nada.
+
 ## Preguntas frecuentes
 **¿Tengo que subir una foto o el papel?** No. Con el número, el equipo la busca en el registro oficial.
+**¿La fecha que escribo cuenta enseguida?** No. Es lo que dices tú; cuenta cuando el equipo la comprueba. Si no la escribes, el equipo igual la busca.
 **¿Los permisos cambian según el estado?** Sí: se pide lo de tu estado. Si todavía no podemos comprobar ese permiso allí, la pantalla lo dice.
 **¿Quién ve el número?** Tú y quien tenga «Tu página» en tu equipo, y el equipo de To’Latino que la revisa.
 **¿Puedo quitar una licencia?** Sí, si no es la única de tu categoría. Lo que la pide deja de salir.
@@ -61,21 +77,37 @@ Only the license To’Latino finds in the official registry counts. What needs a
 |---|---|
 | **Needed** | Your state requires it and you haven’t sent it. Enter the number. |
 | **In review** | We are looking it up in the registry. It doesn’t count yet. |
-| **Verified** | It counts. If it has a date, it says when it expires. |
+| **Verified** | It counts. It says when it expires. |
+| **Date missing** | It is verified, but we don’t know how long it is valid. It says until which day it counts this way (30 days). Enter the date on your document in **Expires** and save: the team confirms it. After that day, it stops counting. |
 | **Expired** | Its date passed: what needs it stopped showing that day. Renew it and tap **I renewed it**. |
 | **Not verified** | It says why: not in the registry, the number doesn’t match, it’s under another name, or it’s from another state. Fix the number and save: it goes back to review. |
 | **Not yet** | We can’t check this permit in your state yet. Until then, what needs it doesn’t show or get sold. |
 | A suggestion says **Permit needed** | You can offer it once you have that permit verified. Tap it to see which one. |
 | You change the number of a verified one | It goes back to review, loses its date and stops counting until it is verified. |
 | You go to a client’s home in **another state** | The permit counts in your state and in the client’s. Add the other state’s on the same screen; without it you don’t get visits there. |
-| You had confirmed appointments when it expired | They stay as they were. New ones can’t be booked. |
+| You had confirmed appointments when it expired | They are not cancelled: they stay as they were. Nothing new can be sold or booked. |
+| A **local office** issues your permit and it has no date | It doesn’t count until the team confirms how long it is good for. |
+| You wrote a **Professionals** service yourself, with no specialty | If any of your business’s specialties needs a permit, that service needs it too. |
+| A service says **Specialty under review** | It isn’t offered here yet and no license changes that. It doesn’t show on your page. |
+| You offer **lawyer** or **immigration** services | The business’s verified license is enough, or that of one active person on your team. If that person leaves the team, it stops counting. |
 
-**Notices:** we let you know 30, 7 and 1 day before it expires, and the day it expires. With 60 days or less you can already tap **I renewed it**: your services keep showing while we check it.
+**Notices:** we let you know 30, 7 and 1 day before it expires, and the day it expires. If its date is missing, we let you know when the period starts, 7 days before it ends and when it ends. With 60 days or less you can already tap **I renewed it**: your services keep showing while we check it.
 
 **When you list your business:** no one is left out. Services that need a permit don’t come checked; if you check them, they are created without showing and “What’s next” tells you what is missing.
 
+### Transportation: each service needs its own
+In **What you sell › Services**, each trip, shipment or move says **which state it goes to**. That decides the permit it needs: within your state, to another state or to another country.
+- If you do several things, also mark **which of your services it is**. Unmarked, it needs the permits of all of them. It can’t change after saving.
+- Without the permit it can’t be shown: we tell you which one is missing and you can save it **hidden**.
+- With the permit **under review**, or if it goes missing after publishing, it shows on your page and **is booked by phone**.
+- The permit has to be valid **on the day of the trip**. Days after it expires are not offered; what is already confirmed stays the same. If a booking awaits your answer and the license is no longer valid for that day, it can’t be confirmed: renew it or use “No room”.
+- **Towing and rentals with a price on request** show on your page and are requested by phone.
+
+**If you change your business type or specialty,** each service keeps needing the permit it already needed. If the new type needs less, write to us from Help: the team reviews it and, if it’s no longer needed, removes it. Until then that service doesn’t show and can’t be booked. If you already have that permit verified, nothing changes.
+
 ### FAQ
 **Do I have to upload a photo or the paper?** No. With the number, the team looks it up in the official registry.
+**Does the date I type count right away?** No. It is what you say; it counts once the team checks it. If you don’t enter it, the team still looks it up.
 **Do permits change by state?** Yes: your state’s requirements apply. If we can’t check that permit there yet, the screen says so.
 **Who sees the number?** You and whoever has “Your page” on your team, and the To’Latino team that reviews it.
 **Can I remove a license?** Yes, unless it is the only one in your category. What needs it stops showing.

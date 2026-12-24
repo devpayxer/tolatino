@@ -15,6 +15,7 @@ import { esClaseConTasa } from "@/lib/impuesto-clases";
 import { anularMargen, nuevoMargen, simularMargen, type EjemploMargen, type ValoresMargen } from "@/lib/margenes";
 import { avisarCambiosDeComision } from "@/lib/comision-aviso";
 import { after } from "next/server";
+import { revalidatePath } from "next/cache";
 
 async function negocioMio(s: Staff, negocio: string) {
   const r = (await db().query<{ city: string }>(`select city_id as city from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))`, [String(negocio ?? ""), s.cities])).rows[0];
@@ -84,6 +85,37 @@ export async function comisionProgramar(kind: string, pct: string, motivo: strin
   return { ok: true, mensaje: E2(`Programado: ${p} % en 30 días. Lo ya vendido no cambia.`, `Scheduled: ${p} % in 30 days. What was already sold does not change.`) };
 }
 
+/* P-3 · Mayorista confirmado: con la confirmación, sus pedidos al por mayor pagan la comisión «mayor»; sin ella, la de Mercados. Mismo permiso que cambiar una
+   comisión (plan:aprobar), negocios de sus ciudades y nunca el propio (la base lo vuelve a exigir). Lo ya pedido no cambia: cada pedido congeló la suya. */
+export async function mayoristaConfirmar(negocio: string, confirmar: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("plan", "aprobar")) return { ok: false, mensaje: E2("Tu rol no confirma mayoristas.", "Your role does not confirm wholesalers.") };
+  const m = String(motivo ?? "").trim(), id = String(negocio ?? ""), si = confirmar === true;
+  if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo: queda en la auditoría.", "Write the reason: it goes in the audit log.") };
+  if (m.length > 300) return { ok: false, mensaje: E2("El motivo va hasta 300 letras.", "The reason can be up to 300 characters.") };
+  const city = await negocioMio(s, id);
+  if (!city) return { ok: false, mensaje: E2("Ese negocio no es de tus ciudades.", "That business is not in your cities.") };
+  if (await esSuNegocio(db(), s.id, id)) return { ok: false, mensaje: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
+  const r = await tx(async (c): Promise<{ msg: string } | { nombre: string; bp: number }> => {
+    // El mismo candado que toma un pedido nuevo de ese negocio: un pedido sale entero con una comisión o con la otra.
+    await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [id]);
+    const b = (await c.query<{ nombre: string; estado: string | null; bp: number }>(`select b.name as nombre, mayorista_estado(b.id) as estado, mayoreo_comision_bp(b.id) as bp from businesses b where b.id = $1 for no key update`, [id])).rows[0];
+    if (!b?.estado) return { msg: E2("Ese negocio no está en la categoría Mayorista.", "That business is not in the Wholesaler category.") };
+    if ((b.estado === "confirmado") === si) return { msg: si ? E2("Ya estaba confirmado.", "It was already confirmed.") : E2("No estaba confirmado.", "It was not confirmed.") };
+    await c.query(`insert into mayorista_confirmaciones (business_id, city_id, confirmado, staff_id, motivo) values ($1, $2, $3, $4::uuid, $5)`, [id, city, si, s.id, m]);
+    const bp = (await c.query<{ bp: number }>(`select mayoreo_comision_bp($1) as bp`, [id])).rows[0]!.bp;
+    await auditar(c, { actor: s.id, action: si ? "negocio.mayorista.confirmar" : "negocio.mayorista.quitar", targetKind: "business", targetId: id, city,
+      before: { mayorista: { confirmado: "confirmado", quitada: "sin confirmación (quitada)" }[b.estado] ?? "sin confirmar", comision: `${b.bp / 100} %` }, after: { mayorista: si ? "confirmado" : "sin confirmación (quitada)", comision: `${bp / 100} %` }, reason: m });
+    return { nombre: b.nombre, bp };
+  });
+  if ("msg" in r) return { ok: false, mensaje: r.msg };
+  const aviso = await (await import("@/lib/avisos")).avisarNegocio(id, si ? "biz_may_conf" : "biz_may_desconf", { negocio: r.nombre, comision: `${r.bp / 100} %`, motivo: m }, { href: `/panel/${id}/vendes/herramienta` }).catch(() => false);
+  revalidatePath(`/admin/negocios/${id}`); revalidatePath("/admin/planes/mayoristas");
+  const fin = aviso ? E2("El negocio recibió el aviso.", "The business got the notice.") : E2("El aviso al negocio no salió.", "The notice to the business did not go out.");
+  return { ok: true, mensaje: `${si ? E2(`Mayorista confirmado: ${r.bp / 100} % desde ahora.`, `Wholesaler confirmed: ${r.bp / 100} % from now on.`) : E2(`Confirmación quitada: ${r.bp / 100} % desde ahora.`, `Confirmation removed: ${r.bp / 100} % from now on.`)} ${fin}` };
+}
+
 /* 9n-19 · Impuestos (L471): una regla NUEVA para una ciudad y categoría desde una fecha (ahora, el 1.º del mes que viene o el 1.º de enero, hora
    del este), con motivo. Cambia una sola parte (partes o mano de obra); la otra se copia de la vigente. Nunca toca lo ya cotizado o vendido
    (estimates y el total en la puerta guardan su copia). tax_rules es solo de inserción (0166). Permiso plan:aprobar y la ciudad en su rol. */
@@ -138,7 +170,8 @@ export async function impuestoClaseProgramar(ambito: string, clase: string, cuan
   const r = await tx(async (c) => {
     // La hora es la del lugar (la de esa ciudad, o la de la primera de su estado): el 1.º del mes que viene o el 1.º de enero, a medianoche.
     const l = (await c.query<{ tz: string; a: number; m: number }>(`select timezone as tz, extract(year from now() at time zone timezone)::int as a, extract(month from now() at time zone timezone)::int as m
-        from cities where id = $1::text or state = $2::text order by sort, id limit 1`, [ciudad, estado])).rows[0];
+        from (select id, state, timezone, sort from cities union all -- 0782 · un estado sin ciudad nuestra, con la hora de la ciudad del negocio que está en él
+              select b.id, b.state, bc.timezone, 1000000 from businesses b join cities bc on bc.id = b.city_id where $1::text is null and b.state = $2::text and b.status = 'active') l where id = $1::text or state = $2::text order by sort, id limit 1`, [ciudad, estado])).rows[0];
     if (!l) return null;
     const [anio, mes] = cuando === "enero" || l.m === 12 ? [l.a + 1, 1] : [l.a, l.m + 1];
     const antes = (await c.query<{ tasa: number }>(
@@ -152,7 +185,7 @@ export async function impuestoClaseProgramar(ambito: string, clase: string, cuan
       before: { tasa: antes ? `${antes.tasa} %` : "sin regla" }, after: { tasa: `${mil / 1000} %`, desde: n.desde, ...(fuente ? { fuente } : {}) }, reason: m });
     return n;
   });
-  if (!r) return { ok: false, mensaje: E2("Ahí no hay ninguna ciudad de To'Latino.", "There is no To'Latino city there.") };
+  if (!r) return { ok: false, mensaje: E2("Ahí no hay ninguna ciudad ni negocio de To'Latino.", "There is no To'Latino city or business there.") };
   const p = mil / 1000;
   return { ok: true, mensaje: cuando === "ahora" ? E2(`Listo: ${p} % desde ahora. Lo ya cobrado no cambia.`, `Done: ${p} % from now on. What was already charged does not change.`)
     : E2(`Programado: ${p} % desde el ${r.desde}. Lo ya cobrado no cambia.`, `Scheduled: ${p} % from ${r.desde}. What was already charged does not change.`) };

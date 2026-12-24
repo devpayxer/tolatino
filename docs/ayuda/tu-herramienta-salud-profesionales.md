@@ -14,6 +14,7 @@ Cada toque se guarda al momento y tu página y Buscar lo dicen enseguida.
   ejemplo, «Medicaid y Medicare · sin seguro $85».
 - **Idiomas en la consulta:** Español, English, Português, Kreyòl (al menos uno).
 - **Consulta por video**, **intérprete**, **pacientes nuevos**.
+- **Que llame si faltó 3 veces:** quien no llegó a 3 citas contigo en 6 meses te llama para pedir otra. Viene apagado y solo vale en tu consultorio.
 - **Espera ahora sin cita** (solo si tienes un servicio «Sin cita»): cámbiala cuando se llene.
 - **Quién puede venir:** precio según tus ingresos; sin papeles ni seguro social.
 
@@ -46,6 +47,7 @@ Cada toque se guarda al momento y tu página y Buscar lo dicen enseguida.
   del estado (en Pensilvania, PALS) en 72 h.
 - Mientras no esté verificada, la persona sale en tu equipo pero **no para elegir en «¿Con quién?»**. Recepción nunca se elige.
 - Si alguien del equipo con licencia verificada habla español, Buscar dice **«El médico habla español»**.
+- Si dice **Falta la fecha**, escribe en su hoja hasta cuándo vale y toca **Mandar la fecha**: el equipo la confirma. Sin ella cuenta 30 días y luego deja de contar.
 - Si la persona sale del equipo, su licencia se retira con ella.
 - EN: add each professional's license and number from their Team page; it shows only after To'Latino verifies it in the
   state registry. Only verified professionals can be picked when booking.
@@ -67,6 +69,7 @@ Every tap is saved right away, and your page and Search say so immediately.
   "Medicaid and Medicare · uninsured $85."
 - **Languages at the visit:** Spanish, English, Português, Kreyòl (at least one).
 - **Video visit**, **interpreter**, **new patients**.
+- **Ask for a call after 3 no-shows:** anyone who missed 3 visits with you in 6 months calls you to book again. It starts off and only applies to your clinic.
 - **Walk-in wait right now** (only if you have a "Walk-in" service): change it when it fills up.
 - **Who can come:** sliding scale pricing; no papers or Social Security number.
 
@@ -99,6 +102,7 @@ Every tap is saved right away, and your page and Search say so immediately.
   within 72 hours.
 - While it is not verified, the person shows on your team but **cannot be chosen under "With whom?"**. Reception is never chosen.
 - If someone on the team with a verified license speaks Spanish, Search says **"Doctor speaks Spanish."**
+- If it says **Date missing**, enter its expiration date on their page and tap **Send the date**: the team confirms it. Without it, it counts for 30 days and then stops.
 - If the person leaves the team, their license is withdrawn with them.
 
 ### Team settings

@@ -7,10 +7,12 @@ import type { PoolClient } from "pg";
 export const UMBRAL_NOCHE = 3;
 export type ColaNoche = "mesa" | "noid";
 /* Qué cuenta en cada cola (también lo usan el caso del Super Admin y la Analítica). */
+// El local canceló una mesa ya confirmada, o el cliente pidió ayuda porque no le respetaron la mesa o la lista. `k`: de dónde sale mesa o lista (Analítica
+// lee operations_cifras.k: Seguridad · S-36).
+export const incidenteMesa = (k: string) => `((o.cancelled_by = 'business' and o.confirmed_at is not null and ${k} <> 'lista')
+          or exists (select 1 from help_requests h where h.operation_id = o.id and h.reason in ('mesa', 'lista')))`;
 export const INCIDENTE_SQL: Record<ColaNoche, string> = {
-  // El local canceló una mesa ya confirmada, o el cliente pidió ayuda porque no le respetaron la mesa o la lista.
-  mesa: `((o.cancelled_by = 'business' and o.confirmed_at is not null and o.details->>'k' <> 'lista')
-          or exists (select 1 from help_requests h where h.operation_id = o.id and h.reason in ('mesa', 'lista')))`,
+  mesa: incidenteMesa("o.details->>'k'"),
   // «No entró: sin identificación» en una mesa con depósito (el depósito se queda con el local).
   noid: `(o.status_detail = 'noid' and coalesce(o.deposit_cents, 0) > 0)`,
 };

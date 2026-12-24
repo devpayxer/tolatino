@@ -52,6 +52,7 @@ async function pedir(p, neg, item, o = {}) {
   if (o.licencia) await clic(p.getByRole('checkbox', { name: /Sí, tengo licencia vigente/ }));
   if (o.trade) { await clic(p.getByRole('switch', { name: 'Carro a cambio' })); await (await vis(p.getByLabel('Año'))).fill('2012'); await (await vis(p.getByLabel('Marca'))).fill('Toyota'); await (await vis(p.getByLabel('Modelo'))).fill('Corolla'); await (await vis(p.getByLabel('Millas'))).fill('140000'); }
   if (o.nota) await (await vis(p.getByLabel('Nota'))).fill(o.nota);
+  if (o.sinNota) ok(!(await vis(p.getByLabel('Nota', { exact: true }))) && !(await vis(p.getByText('NOTA · OPCIONAL'))), 'al pedir la visita de una propiedad no hay dónde escribir una nota');
   if (o.shot2) await p.screenshot({ path: OUT + o.shot2, fullPage: true });
   if (o.sinEnviar) return null;
   await clic(p.getByRole('button', { name: 'Enviar solicitud' }));
@@ -105,10 +106,9 @@ async function inscFe(p, neg, svc, o = {}) {
 
   // 1 · Visita con una nota que trae un seguro social y una tarjeta → se guarda tapada. Hoy $0, la hora queda apartada.
   const g1 = grupo(`g.item_id = ${P1} and g.purpose = 'visita'`);
-  const V1 = await pedir(cli, INM, P1, { g: g1, nota: 'Mi seguro es 123-45-6789 y la tarjeta 4111 1111 1111 1111, llego en carro', shot1: 'v4ie-dia-m.png', shot2: 'v4ie-revisa-m.png' });
+  const V1 = await pedir(cli, INM, P1, { g: g1, sinNota: true, shot1: 'v4ie-dia-m.png', shot2: 'v4ie-revisa-m.png' });
   ok(st(V1) === 'pending' && booked(g1.id) === 1, `${V1}: pendiente y la hora apartada`);
-  const nota = sql(`select customer_note from operations where number = '${V1}'`);
-  ok(!/123-45-6789|4111/.test(nota) && /•••-••-••••/.test(nota) && /llego en carro/.test(nota), `la nota se guardó tapada: «${nota}»`);
+  ok(sql(`select customer_note is null from operations where number = '${V1}'`) === 't', 'Bienes Raíces: sin nota libre (Br-2, vivienda justa)');
   ok(sql(`select (details->>'move_in_cents') is not null and total_cents = 0 and deposit_cents = 0 and pay_mode = 'none' from operations where number = '${V1}'`) === 't', 'copia «Para mudarte» y nace con $0 y sin forma de pago');
   await cli.getByText('PENDIENTE').first().waitFor(); await cli.screenshot({ path: OUT + 'v4ie-pend-m.png', fullPage: true });
   ok(sql(`select count(*) from notifications n join business_members m on m.user_id = n.user_id and m.business_id = '${INM}' where n.ref_id = '${V1}' and n.tpl = 'biz_vis'`) !== '0', 'al negocio le llega «Nueva solicitud»');
@@ -158,6 +158,8 @@ async function inscFe(p, neg, svc, o = {}) {
   ok(R3.every((n) => st(n) === 'pending'), `3 visitas vivas a la misma propiedad (${R3.join(', ')})`);
   await yes.goto(`${B}/panel/${INM}/vendes/propiedades?det=inm:${P3}`); await yes.getByText('ESTADO · SE GUARDA AL TOCAR').first().waitFor();
   await clic(yes.getByText('Rentada', { exact: true }));
+  await yes.getByText(/¿Ya se rentó\?/).first().waitFor(); ok(R3.every((n) => st(n) === 'pending'), 'antes de marcarla rentada se avisa y se confirma: un toque solo no cancela nada');
+  await clic(yes.getByRole('button', { name: 'Sí, ya se rentó', exact: true }));
   ok(await espera(() => R3.every((n) => st(n) === 'cancelled:rentada')), 'se rentó → las 3 canceladas sin culpa (cancel_reason retirado · rentada)');
   ok(await espera(() => R3.every((n) => sql(`select count(*) from notifications where ref_id = '${n}' and tpl = 'vis_vendido'`) === '1')), 'y las 3 personas avisadas «Ya no está disponible»');
   await cli.goto(`${B}/vis/${R3[0]}`); await cli.getByText('Ya se rentó').first().waitFor(); await cli.screenshot({ path: OUT + 'v4ie-rentada-m.png', fullPage: true });
@@ -178,7 +180,9 @@ async function inscFe(p, neg, svc, o = {}) {
   // 7 · Prueba de manejo en casa: el dealer no ve la dirección antes de confirmar; confirmada sí, y cada vista queda auditada.
   await cli.goto(`${B}/n/${DL}?tab=svc`); await clic(cli.getByRole('button', { name: 'Prueba de manejo' }).first());
   await clic(cli.getByRole('dialog').getByRole('button', { name: 'Prueba de manejo' })); await cli.waitForURL(/\/ver\?item=/); ok(true, 'la hoja del carro lleva a «Prueba de manejo»');
-  const VP = await pedir(cli, DL, CARRO, { g: grupo(`g.business_id = '${DL}' and g.purpose = 'prueba' and g.item_id is null`), casa: { calle: '45 Calle de Prueba', zip: '18201' }, licencia: true, trade: true, shot1: 'v4ie-prueba-casa-m.png', shot2: 'v4ie-prueba-revisa-m.png' });
+  const VP = await pedir(cli, DL, CARRO, { g: grupo(`g.business_id = '${DL}' and g.purpose = 'prueba' and g.item_id is null`), casa: { calle: '45 Calle de Prueba', zip: '18201' }, licencia: true, trade: true, nota: 'Mi seguro es 123-45-6789 y la tarjeta 4111 1111 1111 1111, llego en carro', shot1: 'v4ie-prueba-casa-m.png', shot2: 'v4ie-prueba-revisa-m.png' });
+  const nota = sql(`select customer_note from operations where number = '${VP}'`);
+  ok(!/123-45-6789|4111/.test(nota) && /•••-••-••••/.test(nota) && /llego en carro/.test(nota), `la nota se guardó tapada: «${nota}»`);
   ok(sql(`select (details->>'at_home')::boolean and (details->>'has_license')::boolean and details->'trade_in'->>'make' = 'Toyota' and (details->>'otd_cents') is not null from operations where number = '${VP}'`) === 't', `${VP}: en casa, «tiene licencia», carro a cambio y la copia del total en la puerta`);
   ok(sql(`select count(*) from op_private p join operations o on o.id = p.operation_id where o.number = '${VP}' and p.reason = 'casa' and position('Calle' in encode(p.note_enc, 'escape')) = 0`) === '1', 'la dirección de su casa va cifrada');
   const audit0 = Number(sql(`select count(*) from audit_entries where action = 'vis.ver_direccion' and target_id = '${VP}'`));
@@ -216,7 +220,7 @@ async function inscFe(p, neg, svc, o = {}) {
   await luis.goto(`${B}/panel/${FE}/hoy?det=insc:${IC}`); await luis.getByText('Mateo').first().waitFor(); ok(true, 'la parroquia ve el nombre del niño solo en el detalle');
   await luis.screenshot({ path: OUT + 'v4ie-fe-panel-m.png', fullPage: true });
   await clic(detalleOPagina(luis).getByRole('button', { name: 'Confirmar', exact: true }));
-  ok(await espera(() => st(IC) === 'confirmed') && sql(`select count(*) from notifications where ref_id = '${IC}' and tpl = 'insc_fe_ok'`) === '1', 'confirmada con el aviso de la iglesia (insc_fe_ok)');
+  ok(await espera(() => st(IC) === 'confirmed') && sql(`select count(*) from notifications where ref_id = '${IC}' and tpl = 'insc_fen_ok'`) === '1', 'confirmada con el aviso neutro de la iglesia (insc_fen_ok)');
   sql(`update operations set status = 'cancelled', cancelled_at = now() - interval '31 days' where number = '${IC}'`); barrer();
   ok(await espera(() => sql(`select note_enc is null from op_private p join operations o on o.id = p.operation_id where o.number = '${IC}'`) === 't'), 'a los 30 días los datos del niño se borran');
   // «Pedir fecha» (la bendición de la casa): la fecha deseada y la franja; la oficina propone otra fecha.

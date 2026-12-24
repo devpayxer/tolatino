@@ -1,6 +1,7 @@
 import "server-only";
 import { fecha, horaL, huecos, ocupadas } from "./citas";
 import { DIAS_S, filtroHoy, prepararSP } from "./citas-salud";
+import { mesLleno } from "./citas-tope";
 import { db } from "./db";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 
@@ -18,20 +19,17 @@ export function etiquetaProxima(ymd: string, i: number, m: number, consulta: boo
   return { es: `${consulta ? "Consulta" : "Cita"} ${es} · ${h}`, en: `${consulta ? "Consult" : "Appointment"} ${en} · ${h}` };
 }
 
-/* La próxima hora libre de su consulta (o, si no tiene, de su primer servicio con cita). */
+/* La próxima hora libre de su consulta (o, si no tiene, de su primer servicio con cita). Si a ese nadie lo puede tomar, el siguiente: lo mismo que ofrece la ficha. */
 export async function proximaHora(negocio: string, cat: "NEG-PRO" = "NEG-PRO"): Promise<{ i: number; ymd: string; m: number; consulta: boolean; vence: number } | null> {
   const c = db();
-  const s = (await c.query<{ id: string; k: string }>(
+  const S = (await c.query<{ id: string; k: string }>(
     `select i.id::text, coalesce(i.svc_kind, 'cons') as k from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra
         and coalesce(i.svc_kind, 'cons') <> 'walk' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}
-      order by (coalesce(i.svc_kind, 'cons') = 'cons') desc, i.sort, i.id limit 1`, [negocio])).rows[0];
-  if (!s) return null;
-  const P = await prepararSP(c, negocio, s.id, "any", cat);
-  if (!P || !P.cand.length || !P.x.mods.includes("citas") || P.x.off.citas || P.x.off.svc) return null;
-  if (P.x.plan !== "pro") { // el mismo tope del mes que aplica al pedirla
-    const r = (await c.query<{ lleno: boolean }>(`select count(*) >= cfg_int('free_ops_cap') as lleno from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2`, [negocio, P.x.mes])).rows[0];
-    if (r?.lleno) return null;
-  }
+      order by (coalesce(i.svc_kind, 'cons') = 'cons') desc, i.sort, i.id limit 12`, [negocio])).rows;
+  let s = S[0], P: Awaited<ReturnType<typeof prepararSP>> = null;
+  for (const z of S) { s = z; P = await prepararSP(c, negocio, z.id, "any", cat); if (P?.cand.length) break; }
+  if (!s || !P || !P.cand.length || !P.x.mods.includes("citas") || P.x.off.citas || P.x.off.svc) return null;
+  if (P.x.plan !== "pro" && (await mesLleno(negocio, P.x.mes))) return null; // el mismo tope del mes que aplica al pedirla
   const dur = Math.max(15, P.s.dur), occ = await ocupadas(c, P.x);
   for (let i = 0; i < DIAS_S; i++) {
     const h = huecos(P.x, P.cand, i, dur, 0, occ).filter(filtroHoy(P.x, i, false)).find((z) => z.free);

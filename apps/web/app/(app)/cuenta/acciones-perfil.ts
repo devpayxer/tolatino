@@ -1,4 +1,5 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { mismoOrigen, sesionActual, yo } from "@/lib/cuenta";
 import { db } from "@/lib/db";
@@ -82,6 +83,14 @@ export async function letraGrande(on: boolean): Promise<ResP> {
   const u = await quien();
   if (!u) return NO;
   await db().query(`update users set big_text = $2 where id = $1`, [u.id, on === true]);
+  return { ok: true };
+}
+/* 24 dic (Doctores · DO-3) · «Ocultar lo de Doctores en Mi cuenta» (Privacidad): lo lee resumen() de lib/mi-cuenta.ts, en la base. */
+export async function saludOcultar(on: boolean): Promise<ResP> {
+  const u = await quien();
+  if (!u) return NO;
+  await db().query(`update users set health_hidden = $2 where id = $1`, [u.id, on === true]);
+  revalidatePath("/cuenta"); // «Atrás» no enseña la portada guardada
   return { ok: true };
 }
 /* Correo (2q): manda el enlace para confirmar el correo. En el sandbox devuelve el enlace (el correo no sale). */

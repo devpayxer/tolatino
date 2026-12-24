@@ -124,7 +124,7 @@ const caso = (vid) => sql(`select id from queue_items where queue = 'medios' and
     ok(r415.s === 415 && /no parece un video/.test(r415.j?.mensaje?.es ?? ''), `un archivo que no es video → 415 «${r415.j?.mensaje?.es}»`);
     sql(`update business_stats_cache set plan = 'free' where business_id = '${BIZ}'`);
     const r403 = await subirApi(pd, 'video/mp4', 'x');
-    ok(r403.s === 403 && /es de Pro/.test(r403.j?.mensaje?.es ?? ''), `Free → 403 «${r403.j?.mensaje?.es}»`);
+    ok(r403.s === 403 && /no está en tu plan/.test(r403.j?.mensaje?.es ?? ''), `Free → 403 «${r403.j?.mensaje?.es}»`);
     await pv.goto(B + `/n/${BIZ}`);
     ok(await pv.locator('[data-portada-video]').count() === 0, 'Free: el video aprobado no sale en la ficha');
     sql(`update business_stats_cache set plan = 'pro' where business_id = '${BIZ}'`);

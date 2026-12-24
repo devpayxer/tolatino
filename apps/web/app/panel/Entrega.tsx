@@ -14,10 +14,12 @@ import type { ValoresDrive } from "@/lib/drive-dinero";
 import type { Ctx, Editor } from "./Panel";
 import { alcoholEntrega } from "./AlcoholPanel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { cajaDinero, leerDinero, textoDeCentavos } from "@/lib/dinero-comun";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 /* 9dd-6 · El formulario de Entrega lleva también lo de «DoorDash de respaldo» (drv, solo si el negocio puede encenderlo) y la línea de las leyes de comida. */
-type EntregaForm = EntregaIn & { drv: ValoresDrive | null; leyes: boolean };
+type EntregaForm = EntregaIn & { drv: ValoresDrive | null; leyes: boolean; feeT: string; autoT: string /* C-4a · como se escriben; al servidor van en centavos */ };
+const AUTO_LIM = { min: 1, max: 10_000 }; // en dólares, como los del servidor (acciones-pedidos › AUTO_MAX)
 const mn = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
 const ZONA = (es: unknown): Record<number, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { 1: E2("Unas cuadras a la redonda", "A few blocks around"), 3: E2("Tu barrio y los de al lado", "Your neighborhood and nearby"), 5: E2("Casi toda la ciudad", "Most of the city"), 10: E2("La ciudad y pueblos cercanos", "The city and nearby towns") }; };
 export const extL = (ext: string | null, es: boolean) => (ext === "doordash" ? "DoorDash" : ext === "uber_eats" ? "Uber Eats" : es ? "una app externa" : "an external app");
@@ -32,8 +34,10 @@ export function entregaBloques(c: Ctx): Sec {
   else if (!a.on) out.push({ type: "note", tone: "info", icon: "bag", t: E2("Pedidos en línea está apagado: esto se aplica cuando lo enciendas.", "Online orders is off: this applies once you turn it on."), cta: E2("Pedidos en línea", "Online orders"), onCta: () => c.go("mod", "pedidos") });
 
   const A = c.ped?.drv ?? null, baseDrv: ValoresDrive | null = A?.puede ? A.valores : null;
-  const base: EntregaForm = { delivery: a.delivery, pickup: a.pickup, pkNote: (es ? a.pickupNote?.es : a.pickupNote?.en) ?? "", zone: a.zone, fee: a.fee, free: a.free, min: a.min, travel: a.travel, dEnd: a.dEnd, who: a.who, ext: a.ext, drv: baseDrv, leyes: A?.leyes ?? false };
+  const base: EntregaForm = { delivery: a.delivery, pickup: a.pickup, pkNote: (es ? a.pickupNote?.es : a.pickupNote?.en) ?? "", zone: a.zone, fee: a.fee, free: a.free, min: a.min, travel: a.travel, dEnd: a.dEnd, who: a.who, ext: a.ext, drv: baseDrv, leyes: A?.leyes ?? false, feeT: textoDeCentavos(a.fee), autoT: textoDeCentavos(a.autoMax) };
   const F = c.form<EntregaForm>(`dlv:${d.id}`, base), v = F.d;
+  // C-4a (regla 13) · De $0 a $15; uno mayor que ya estaba guardado se deja como está (ese mismo, ni un centavo distinto: lo que acepta el servidor).
+  const limDe = (t: string) => { const r = leerDinero(t); return { min: 0, max: r.ok && r.v === a.fee ? Math.max(15, a.fee / 100) : 15 }; }, feeLim = limDe(v.feeT);
   const pk = a.prep + a.busy, dl = [pk + v.travel, pk + 2 * v.travel];
   const chips = <K extends keyof EntregaIn>(k: string, key: K, ops: [EntregaIn[K], string][], help?: string): Bloque => ({ type: "chips", k, help, items: ops.map(([n, l]) => ({ l, v: v[key] === n ? "selected" : "filter", onClick: () => F.set({ [key]: n } as Partial<EntregaForm>) })) });
 
@@ -42,13 +46,14 @@ export function entregaBloques(c: Ctx): Sec {
     { icon: "store", t: E2("Recoger", "Pickup"), s: E2("Lo recogen en tu local", "They pick it up at your place"), tgOn: v.pickup, onTg: () => F.set({ pickup: !v.pickup }), chev: false },
   ] });
   const none = !v.delivery && !v.pickup;
+  if (a.sinPunto && v.delivery) out.push({ type: "note", tone: "warn", icon: "pin", t: E2("No ubicamos tu local en el mapa: hasta que pongas el pin, tu página solo ofrece recoger.", "We could not place your business on the map: until you set the pin, your page only offers pickup."), cta: E2("Poner el pin", "Set the pin"), onCta: () => c.go("pag", "dir") });
   if (none) out.push({ type: "note", tone: "warn", t: E2("Con todo apagado nadie puede pedir en la app. Enciende al menos una.", "With everything off nobody can order in the app. Turn on at least one.") });
   if (v.pickup) out.push({ type: "group", k: E2("RECOGER", "PICKUP") }, { type: "field", k: E2("CÓMO SE RECOGE · OPCIONAL", "HOW TO PICK UP · OPTIONAL"), val: v.pkNote, max: 120, onChange: (x) => F.set({ pkNote: x }),
     ph: E2("Ej. Pide en la caja con tu número de pedido.", "e.g. Ask at the register with your order number."), help: E2("Lo ve el cliente al pedir y en su pedido.", "The client sees it when ordering and in their order."), count: `${v.pkNote.length}/120` });
   if (v.delivery) {
     out.push({ type: "group", k: E2("ZONA Y COSTO", "AREA AND FEE") },
       chips(E2("HASTA DÓNDE LLEVAS", "HOW FAR YOU DELIVER"), "zone", [1, 3, 5, 10].map((z) => [z, `${z} mi`] as [number, string]), (ZONA(es)[v.zone]!).toUpperCase()),
-      chips(E2("LO QUE COBRAS POR LLEVARLO", "DELIVERY FEE"), "fee", [[0, E2("Gratis", "Free")], [200, "$2"], [300, "$3"], [400, "$4"], [500, "$5"]]));
+      cajaDinero(E2, { k: E2("LO QUE COBRAS POR LLEVARLO · DE $0 A $15", "DELIVERY FEE · $0 TO $15"), val: v.feeT, cero: true, ...feeLim, ph: "3.50", onChange: (t) => { const r = leerDinero(t, limDe(t)); F.set({ feeT: t, ...(r.ok ? { fee: r.v } : {}) }); } }));
     if (v.fee) out.push(chips(E2("GRATIS DESDE", "FREE FROM"), "free", [[0, E2("Nunca", "Never")], [2500, "$25"], [4000, "$40"], [6000, "$60"]]));
     out.push(chips(E2("PEDIDO MÍNIMO PARA DELIVERY", "DELIVERY MINIMUM"), "min", [[0, E2("Sin mínimo", "No minimum")], [1000, "$10"], [1500, "$15"], [2000, "$20"], [2500, "$25"]]));
     if (v.fee && v.free && v.min >= v.free) out.push({ type: "note", tone: "info", t: E2("Tu mínimo es igual o mayor que «gratis desde»: todos los delivery salen gratis.", "Your minimum is at or above “free from”: every delivery is free.") });
@@ -60,6 +65,10 @@ export function entregaBloques(c: Ctx): Sec {
     if (v.who === "external") out.push(chips(E2("CUÁL", "WHICH ONE"), "ext", [["doordash", "DoorDash"], ["uber_eats", "Uber Eats"], ["other", E2("Otra", "Other")]]),
       { type: "note", tone: "info", t: E2(`Tomas el pedido aquí y lo mandas por ${extL(v.ext, true)}. Pegas el enlace de seguimiento en el pedido y el cliente lo ve. Con una app externa no se cobra efectivo al entregar.`, `You take the order here and send it through ${extL(v.ext, false)}. Paste the tracking link on the order and the client sees it. External apps do not collect cash on delivery.`) });
   }
+  // C-4a (regla 10) · Desde qué monto un pedido lo decide una persona, aunque acepte al instante.
+  out.push({ type: "group", k: E2("PEDIDOS GRANDES", "LARGE ORDERS") }, cajaDinero(E2, { k: E2("DECÍDELO TÚ SI PASA DE", "DECIDE YOURSELF OVER"), val: v.autoT, cero: false, ...AUTO_LIM, ph: "150", onChange: (t) => F.set({ autoT: t }) }),
+    { type: "note", tone: "info", icon: "bag", t: a.auto ? E2("Aceptas al instante, menos los pedidos que pasen de este monto (sin impuestos ni envío) o que lleven muchos de un mismo plato: esos esperan tu respuesta.", "You accept instantly, except orders over this amount (before taxes and delivery) or with many of one dish: those wait for your answer.")
+      : E2("Hoy contestas cada pedido. Si enciendes «Aceptar al instante» en Pedidos en línea, los que pasen de este monto te siguen esperando.", "Today you answer every order. If you turn on “Accept instantly” in Online orders, the ones over this amount still wait for you.") });
   // 9dd-6 · DoorDash de respaldo (decisión BN): solo con delivery y «Mi equipo»; con una app externa a mano, DoorDash Drive no se mete.
   const needLeyes = !!(A?.puede && A.cocinaCasa && !A.leyes && v.drv && v.drv.modo !== "off" && !v.leyes);
   if (A && v.delivery && v.who === "team") out.push(...driveBloques(c, A, baseDrv, v, F));
@@ -79,10 +88,11 @@ export function entregaBloques(c: Ctx): Sec {
   if (v.delivery && a.delivery && !a.cashD && !a.card) out.push({ type: "note", tone: "warn", t: E2("Falta cómo te pagan en delivery: enciende «Efectivo al entregar» en Pedidos en línea.", "Missing how they pay on delivery: turn on “Cash on delivery” in Online orders."), cta: E2("Pedidos en línea", "Online orders"), onCta: () => c.go("mod", "pedidos") });
   if (none && F.dirty) out.push({ type: "note", tone: "warn", t: E2("Para guardar falta: una forma de entrega.", "To save, add: a delivery method.") });
   if (needLeyes && F.dirty) out.push({ type: "note", tone: "warn", t: E2("Para guardar falta: aceptar que cumples las leyes de comida de tu estado.", "To save, add: accept that you comply with your state’s food laws.") });
-  const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !none && !needLeyes, toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now."),
+  const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !none && !needLeyes && leerDinero(v.feeT, feeLim).ok && leerDinero(v.autoT, AUTO_LIM).ok, toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now."),
     apply: async (x: EntregaForm) => {
-      const { drv, leyes, ...e } = x;
-      const r = await entregaAjustes(d.id, e);
+      const { drv, leyes, feeT: _f, autoT, ...e } = x, tope = leerDinero(autoT, AUTO_LIM);
+      if (!tope.ok) return { ok: false as const, mensaje: tope.msg };
+      const r = await entregaAjustes(d.id, { ...e, ...(tope.v !== a.autoMax ? { autoMax: tope.v } : {}) });
       // La regla de DoorDash solo se guarda si cambió y el negocio la puede tener (el servidor la vuelve a comprobar con los límites de su ciudad).
       if (r.ok && A?.puede && drv && JSON.stringify(drv) !== JSON.stringify(baseDrv)) return driveGuardar(d.id, drv, A.vista, leyes);
       return r;
@@ -139,9 +149,10 @@ function repartidoresBloques(c: Ctx, a: AjustesPed, mercado: boolean): Bloque[] 
           : E2("Cuando aceptas un delivery, se ofrece solo a los que están en línea; el primero que acepta se lo lleva. Los programados, antes de su hora. Si nadie lo toma, te avisamos.", "When you accept a delivery, it is offered to the drivers who are online; the first to accept takes it. Scheduled ones, before their time. If nobody takes it, we tell you."),
         tgOn: a.autoOffer, onTg: () => c.run(() => repAuto(d.id, !a.autoOffer), a.autoOffer ? E2("Listo: ya no se ofrece solo.", "Done: no longer offered automatically.") : E2("Listo: los deliveries se ofrecen solos.", "Done: deliveries are offered automatically.")), chev: false },
     ] });
-    const cuadre = R.filter((x) => x.hoy.efectivo > 0);
+    const cuadre = R.filter((x) => x.hoy.efectivo > 0 || x.hoy.falta > 0);
 
-    if (cuadre.length) out.push({ type: "rows", k: E2("EFECTIVO DE HOY · LO ENTREGAN AL CERRAR", "TODAY'S CASH · THEY HAND IT IN AT CLOSING"), items: cuadre.map((x) => ({ key: `c${x.id}`, icon: "dollar", t: x.nombre, s: `${x.hoy.entregas} ${x.hoy.entregas === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")}`, r: mn(x.hoy.efectivo), chev: false, compact: true })) });
+    if (cuadre.length) out.push({ type: "rows", k: E2("EFECTIVO DE HOY · LO ENTREGAN AL CERRAR", "TODAY'S CASH · THEY HAND IT IN AT CLOSING"), items: cuadre.map((x) => ({ key: `c${x.id}`, icon: "dollar", t: x.nombre, s: [`${x.hoy.entregas} ${x.hoy.entregas === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")}`, E2(`sus propinas, ${mn(x.hoy.propinas)}, ya las tiene`, `already has their tips, ${mn(x.hoy.propinas)}`)].join(" · "),
+      r: mn(x.hoy.efectivo), tag: x.hoy.falta ? E2(`FALTARON ${mn(x.hoy.falta)}`, `${mn(x.hoy.falta)} SHORT`) : null, tone: "warn", chev: false, compact: true })) });
   }
   return out;
 }

@@ -147,7 +147,7 @@ const CASOS = [
     await q(`update service_templates set status = 'off' where id = $1`, [E.id]);
     ok((await prende()) === 'pasó' && (await cod(`update service_templates set status = 'on' where id = $1`, [E.id])).startsWith('23514') && (await cod(`update service_templates set age_min = 18 where key = 'zz_equipo'`)).startsWith('23514')
       && (await cod(`update service_templates set age_min = 16 where id = $1`, [E.id])).startsWith('23514'), 'apagado, sí; y ya encendida, ni se enciende el sugerido ni se le pone edad a uno encendido');
-    ok((await v1(`select (select string_agg(category_id, ',') from catalog_age_ready) = 'NEG-BELL' and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'insert') and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'delete') as b`)).b, 'la lista de categorías cuyo motor exige la edad trae solo Belleza (0603) y la app no la escribe');
+    ok((await v1(`select (select array_agg(category_id order by category_id) from catalog_age_ready) = array['NEG-BELL','NEG-SALUD'] and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'insert') and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'delete') as b`)).b, 'la lista de categorías cuyo motor exige la edad trae solo Belleza (0603) y Doctores (1077) y la app no la escribe');
     await q(`insert into catalog_age_ready (category_id) values ('NEG-NOCHE')`);
     ok((await cod(`update service_templates set status = 'on' where id = $1`, [E.id])).startsWith('23514'), 'que otra categoría la exija no abre esta');
     await q(`insert into catalog_age_ready (category_id) values ('NEG-DEPORTE')`);

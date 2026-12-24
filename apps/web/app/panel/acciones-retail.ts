@@ -2,7 +2,10 @@
 /* Tu herramienta de Mercados («Balanza y pedidos») y Tiendas («Tallas y apartados») desde el panel (4n, fase4-mercados-tiendas
    §6): cada toque se guarda. Mismo sitio, miembro activo con acceso a «Lo que vendes» (parte cat), datos revisados AQUÍ, una
    línea en la auditoría y los filtros de la categoría recalculados. Lo ya pedido o apartado guarda su copia y no cambia. */
+import { formaExigir } from "@/lib/formas-lugar";
+import { FORMA_CERRADA_PANEL } from "@/lib/formas-lugar-comun";
 import type { PoolClient } from "pg";
+import { avisoPanel } from "@/lib/derechos-retencion";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -77,6 +80,8 @@ export async function mercPrecioLb(negocio: string, item: string, cents: number)
 export async function mercAgotado(negocio: string, item: string, agotado: boolean): Promise<Res> {
   return hacer(negocio, "NEG-MERC", async (c, a) => {
     if (!ID.test(String(item))) return no("Ese producto no existe.", "That product does not exist.");
+    const der = !agotado && (await c.query(`select 1 from items where id = $2::bigint and business_id = $1`, [a.negocio.id, item])).rowCount ? await avisoPanel(c, "item", item) : null;
+    if (der) return no(der.es, der.en);
     const r = (await c.query<{ name: string }>(`update items set sold_out = $3, sold_out_until = 'hoy', sold_out_at = case when $3 then now() else null end, updated_at = now()
       where id = $2::bigint and business_id = $1 and module = 'shop' and removed_at is null returning name->>'es' as name`, [a.negocio.id, item, !!agotado])).rows[0];
     if (!r) return no("Ese producto no existe.", "That product does not exist.");
@@ -93,6 +98,7 @@ export async function tiendaGuardar(negocio: string, p: TiendaIn): Promise<Res> 
     if (!h0) return no("No encontramos el negocio.", "Business not found.");
     const h = { ...h0 }, after: Record<string, string> = {};
     if (p?.hold !== undefined) { if (![24, 48, 72].includes(Number(p.hold))) return no("Guardas un apartado 24, 48 o 72 horas.", "You hold an item 24, 48 or 72 hours."); h.hold = Number(p.hold) as HerrTienda["hold"]; after.guardas_un_apartado = `${h.hold} h`; }
+    if (p?.lay && !h0.lay && !(await formaExigir(c, "apartado_abonos", a.negocio.id))) return { ok: false, mensaje: FORMA_CERRADA_PANEL }; // DI (0787)
     if (p?.lay !== undefined) { h.lay = !!p.lay; after.layaway = SI(h.lay); }
     if (p?.down !== undefined) { const n = Math.round(Number(p.down)); if (!(n >= 10 && n <= 50 && n % 5 === 0)) return no("El abono va de 10 % a 50 %.", "The down payment goes from 10% to 50%."); h.down = n; after.abono = `${n} %`; }
     if (p?.pagos !== undefined) { const n = Math.round(Number(p.pagos)); if (!(n >= 2 && n <= 6)) return no("De 2 a 6 pagos.", "From 2 to 6 payments."); h.pagos = n; after.pagos = String(n); }

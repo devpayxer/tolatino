@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { idiomaCuenta, letraGrande } from "../acciones-perfil";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
-import { olvidarSinConexion } from "@/lib/boletos-sin-conexion";
+import { useSalir } from "../useSalir";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export function Ajustes({ es, yo, ciudad, negocio, letra = false }: { es: boolean; yo: Yo; ciudad: string | null; negocio: { id: string; name: string } | null; letra?: boolean }) {
@@ -24,14 +24,14 @@ export function Ajustes({ es, yo, ciudad, negocio, letra = false }: { es: boolea
     if (r?.ok) { ui.toast(on ? E2("Letra más grande activada.", "Larger text on.") : E2("Letra normal.", "Normal text.")); refrescar(router); }
     else { setGrande(!on); ui.toast(E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); }
   };
-  const salir = async () => { await olvidarSinConexion(); await fetch("/api/cuenta/salir", { method: "POST" }); router.replace("/entrar"); };
+  const salir = useSalir(es, ui);
   const B: Bloque[] = [
     { type: "sec", t: E2("Idioma y pantalla", "Language and display"), fs: "14px", mt: "0" },
     { type: "rows", rows: [{ ic: "globe", t: E2("Idioma", "Language"), s: es ? "ESPAÑOL" : "ENGLISH", acts: [["Español", es ? "primary" : "secondary", () => void lang("es")], ["English", es ? "secondary" : "primary", () => void lang("en")]] },
       { key: "letra", ic: "edit", t: E2("Letra más grande", "Larger text"), s: E2("MÁS FÁCIL DE LEER", "EASIER TO READ"), tog: grande, onTog: () => void cambiarLetra() }] },
     { type: "sec", t: E2("Tu cuenta", "Your account"), fs: "14px" },
     { type: "rows", rows: [
-      { ic: "pin", t: E2("Mi ciudad", "My city"), s: `${ciudad ? `${ciudad}, PA` : E2("SIN ELEGIR", "NOT CHOSEN")}${E2(" · CAMBIA CADA 30 DÍAS", " · CHANGES EVERY 30 DAYS")}`.toUpperCase(), chev: true, on: () => ir("/cuenta/ajustes/ciudad") },
+      { ic: "pin", t: E2("Mi ciudad", "My city"), s: `${ciudad ? ciudad : E2("SIN ELEGIR", "NOT CHOSEN")}${E2(" · CAMBIA CADA 30 DÍAS", " · CHANGES EVERY 30 DAYS")}`.toUpperCase(), chev: true, on: () => ir("/cuenta/ajustes/ciudad") },
       { ic: "bell", t: E2("Avisos", "Notifications"), s: E2("QUÉ TE LLEGA Y CUÁNDO", "WHAT YOU GET AND WHEN"), chev: true, on: () => ir("/cuenta/avisos") },
       { ic: "lock", t: E2("Privacidad y seguridad", "Privacy and security"), s: E2("QUIÉN TE VE · SESIONES", "WHO SEES YOU · SESSIONS"), chev: true, on: () => ir("/cuenta/ajustes/privacidad") },
       // 9k · Tus tarjetas guardadas (USR-PAGOS): quitar una.

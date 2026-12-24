@@ -111,6 +111,8 @@ The full list, item by item, is below in «The data we use and why».
 - A delivery's location: 14 days; after that only the distance and the time.
 - Our own analytics: 13 months. App crashes and errors: 90 days.
 - Conversations with El Compa: 12 months. Your Support cases: while open and one year after.
+- A turn for a church's or food pantry's help (your nickname, the time and for how many): 7 days after the turn, and right away if you ask to
+  delete your account. If that place asks you to wait before coming back, we keep the day you can return, for 31 days at most. Our backups are encrypted and erased after 35 days.
 - Ticket scans at the door: 13 months with detail; after that only the numbers.
 - A call with a hidden number: our record (the time, the duration, the cost and how it ended, without phone numbers) is kept as part of the order;
   the fingerprint of the caller's phone is erased the next day. [pending: own period for the record, to be set with the lawyer.]

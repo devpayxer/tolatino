@@ -135,12 +135,20 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     console.log('6 · El proceso cae después de guardar');
     const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': P.D });
     const real = cargarApp('apps/web/lib/cobros.ts', { 'apps/web/lib/db.ts': P.D }), cae = async () => { throw new Error('el proceso cayó'); };
-    const M = cargarSoltar({ 'apps/web/lib/cobros.ts': { ...real, devolverAlCancelar: cae, soltarRetencion: cae }, 'apps/web/lib/layaway.ts': { ...L, reembolsarPlan: cae } });
+    const M = cargarSoltar({ 'apps/web/lib/cobros.ts': { ...real, devolverPago: cae, soltarRetencion: cae }, 'apps/web/lib/layaway.ts': { ...L, reembolsarPlan: cae } });
     const m1 = await pagado(); await panel(m1, { que: 'tengo' }); await M.soltarApartadoNegocio({ negocio: T, userId: duena, cobros: true, numero: m1, motivo: 'danado' }).catch(() => 0);
     ok((await est(m1)).st === 'cancelled' && (await pago(m1)).st === 'held', 'quedó soltado con la tarjeta todavía retenida'); await APT.repararApartados(T); ok((await pago(m1)).st === 'released', 'el barrido la suelta');
     const m2 = await conPlan(); await M.soltarApartadoNegocio({ negocio: T, userId: duena, cobros: true, numero: m2, motivo: 'danado' }).catch(() => 0); ok((await plan(m2)).queda === 1800, 'el plan quedó soltado sin devolver');
-    await Promise.all([APT.repararApartados(T), APT.repararApartados(T)]); p = await plan(m2); ok(p.queda === 0 && p.dev === 1800, 'el barrido (dos a la vez) devuelve el abono una vez', p);
+    const DS = cargarApp('apps/web/lib/devolucion-sola.ts', { 'apps/web/lib/db.ts': P.D }), deuda = async (n) => q1(`select d.status as st, d.told_at is not null as dicho from refund_dues d join operations o on o.id = d.operation_id where o.number = $1`, [n]);
+    await db.query(`update refund_dues d set created_at = now() - interval '5 minutes', next_at = now() from operations o where o.id = d.operation_id and o.number = any($1::text[])`, [[m1, m2]]);
+    await Promise.all([APT.repararApartados(T), DS.barrerDeudas(m2), DS.barrerDeudas(m2)]); await DS.barrerDeudas(m1); await db.query(`update refund_dues set next_at = now() where status <> 'done' and operation_id = (select id from operations where number = $1)`, [m2]); await DS.barrerDeudas(m2);
+    p = await plan(m2); ok(p.queda === 0 && p.dev === 1800, 'los barridos (el del plan y el de las deudas, a la vez) devuelven el abono una vez', p); ok((await deuda(m1)).st === 'done' && (await deuda(m2)).st === 'done', 'y las dos deudas quedan cerradas', [await deuda(m1), await deuda(m2)]);
 
+    const mudo = cargarSoltar({ 'apps/web/lib/avisos.ts': { avisar: cae, avisarNegocio: cae } }), callado = async (n) => (await aviso(n, 'merc_cx_neg')).n, viejo = (n) => db.query(`update refund_dues d set created_at = now() - interval '5 minutes', next_at = now() from operations o where o.id = d.operation_id and o.number = $1`, [n]);
+    const mc = await pedir(CAMISA, {}); await panel(mc, { que: 'tengo' }); const mp = await conPlan(); await panel(mp, { que: 'pagoTienda' });
+    for (const n of [mc, mp]) { r = await mudo.soltarApartadoNegocio({ negocio: T, userId: duena, cobros: true, numero: n, motivo: 'danado' }); ok(r.ok && (await callado(n)) === 0, 'soltado, pero el aviso no salió', r); await viejo(n); await Promise.all([S.barrerSoltados(n), S.barrerSoltados(n)]); await DS.barrerDeudas(n); }
+    ok((await callado(mc)) === 1 && /No se le había cobrado|No se cobró/.test((await aviso(mc, 'merc_cx_neg')).b), `el barrido lo manda una vez, aunque no hubiera dinero: «${(await aviso(mc, 'merc_cx_neg')).b}»`);
+    ok((await callado(mp)) === 1 && /que pagaste allí/.test((await aviso(mp, 'merc_cx_neg')).b) && (await aviso(mp, 'dev_sola')).n === 0, `y el del plan dice lo pagado en la tienda, sin otro aviso encima: «${(await aviso(mp, 'merc_cx_neg')).b}»`);
     av = await aviso(m1, 'merc_cx_neg'); ok(av.n === 1 && /todavía no se soltó/.test(av.b), `y el cliente lo supo igual: «${av.b}»`, av);
     ok(/va en camino/.test((await aviso(m2, 'merc_cx_neg')).b), 'el del plan también, sin decir que ya volvió');
     // Una cuota que quedó retenida (el banco no dejó cobrarla): al soltar el plan se suelta, nunca se cobra; y la de un plan cancelado por otro camino, en el barrido.

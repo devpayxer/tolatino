@@ -3,6 +3,7 @@
    menuItemDet, menuCatDet, menuGrpDet): platos, categorías, opciones, inventario y horarios, con sus editores. Los datos
    los calcula el servidor (lib/menu.ts) y los cambios van por acciones-menu.ts. «Traducir con El Compa» llega con El
    Compa (Fase 7); las cifras de los últimos 30 días, con los pedidos. */
+import { estadoNombre } from "@/lib/estados";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { alcoholArticulo, alcoholSugeridos } from "./AlcoholPanel";
 import { comoTalla, LB_PASOS, nombreUnidad, porUnidad } from "@/lib/unidad-venta";
@@ -20,10 +21,13 @@ import { vendesCitas } from "./Servicios";
 import { vendesOficios } from "./Oficios";
 import { filaActividad } from "./Actividad";
 import type { Ctx, Sec } from "./Panel";
+import { siVendePro } from "./pro-cta";
 import { filaHerramientaRetail } from "./Retail";
+import { filaPuestos } from "./Puestos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { contradice, marSinDecir, type Dietary } from "@/lib/dieta";
 import { dietaBloques } from "./Dieta";
+import { alergiaAjuste } from "./AlergiaPanel";
 import { comboDet } from "./ComboEditor";
 import { CartaFoto } from "./CartaFoto";
 import { CLASES_RESTRINGIDAS, CLASE_NOMBRE } from "@/lib/drive-clases";
@@ -69,7 +73,7 @@ export function vendesBloques(c: Ctx): (Bloque | null)[] {
   const tiene = nAll > 0, permitido = d.cat === "NEG-FOOD";
   // Jobs (Pro, cualquier categoría): vacantes con pago real por hora.
   const J = c.jobs?.lista, nV = J ? J.filas.filter((j) => j.st === "live").length : 0, nP = J ? J.filas.reduce((n, j) => n + j.pend, 0) : 0;
-  const jobs: Fila = { icon: "brief", t: "Jobs", s: !d.pro ? E2("Vacantes con pago real por hora · con Pro", "Openings with real hourly pay · with Pro") : nV ? E2(`${nV} ${nV === 1 ? "vacante abierta" : "vacantes abiertas"}${nP ? ` · ${nP} por responder` : ""}`, `${nV} ${nV === 1 ? "opening" : "openings"} live${nP ? ` · ${nP} to answer` : ""}`) : E2("Sin vacantes abiertas", "No openings live"),
+  const jobs: Fila = { icon: "brief", t: "Jobs", s: !d.pro ? siVendePro(c, E2("Vacantes con pago real por hora · con Pro", "Openings with real hourly pay · with Pro"), E2("No está en tu plan", "Not in your plan")) : nV ? E2(`${nV} ${nV === 1 ? "vacante abierta" : "vacantes abiertas"}${nP ? ` · ${nP} por responder` : ""}`, `${nV} ${nV === 1 ? "opening" : "openings"} live${nP ? ` · ${nP} to answer` : ""}`) : E2("Sin vacantes abiertas", "No openings live"),
     ...(J?.pausa ? { m: E2("PAUSADO POR TO’LATINO · NO SALE EN TU PÁGINA", "PAUSED BY TO’LATINO · NOT ON YOUR PAGE"), mFg: "var(--tl-danger)" } : {}),
     lock: !d.pro, tag: !d.pro ? "PRO" : nP ? E2("POR RESPONDER", "TO ANSWER") : nV && J?.on && !J.pausa ? E2("EN TU PÁGINA", "LIVE") : null, tone: !d.pro ? "pro" : nP ? "action" : "signal", chev: true, onClick: () => c.go("mod", "jobs") };
   // 6b · Eventos (donde el módulo aplica): encendido o apagado; se maneja en Eventos.
@@ -91,7 +95,7 @@ export function vendesBloques(c: Ctx): (Bloque | null)[] {
       // TIE-1b · La tienda que atiende con hora: Servicios y Citas, como en Belleza; sin encenderlos, una fila que lo explica y los enciende.
       ...(d.cat === "NEG-TIENDA" && c.svc ? vendesCitas(c) : d.citaTienda ? [{ icon: "calendar", t: E2("Servicios con cita", "Services by appointment"), s: E2("Tus clientes reservan día y hora. Tócalo para encenderlo y poner tus servicios.", "Your customers book a day and time. Tap to turn it on and add your services."), tag: E2("APAGADO", "OFF"), tone: "neutral", chev: true,
         onClick: () => c.run(() => citasModulo(d.id, true), E2("Encendido. Pon tus servicios.", "On. Add your services."), () => c.go("mod", "servicios")) } as Fila] : []),
-      jobs, ...evt] },
+      ...[filaPuestos(c)].filter((x) => !!x), jobs, ...evt] },
   ];
   if (!permitido) return [
     { type: "head", t: E2("Lo que vendes", "What you sell"), s: E2("Cada módulo sale en tu página solo cuando tiene algo.", "Each module shows on your page only when it has something.") },
@@ -129,6 +133,8 @@ export function menuBloques(c: Ctx): Sec {
   const nH = M.items.filter((i) => i.hidden).length;
   if (M.off.menu || M.off.pedidos) out.push({ type: "note", tone: "danger", icon: "warning", t: M.off.menu ? E2(`To’Latino pausó tu Menú: la pestaña no sale en tu página. Motivo: ${M.off.menu}`, `To’Latino paused your Menu: the tab does not show on your page. Reason: ${M.off.menu}`) : E2(`To’Latino pausó tus pedidos en línea: tu menú se ve, pero no se puede pedir. Motivo: ${M.off.pedidos}`, `To’Latino paused your online orders: your menu shows but cannot be ordered. Reason: ${M.off.pedidos}`) });
   if (nH) out.push({ type: "note", tone: "danger", icon: "ban", t: nH === 1 ? E2("1 plato lo ocultó To’Latino: no sale en tu menú.", "1 item was hidden by To’Latino: it is not on your menu.") : E2(`${nH} platos los ocultó To’Latino: no salen en tu menú.`, `${nH} items were hidden by To’Latino: they are not on your menu.`) });
+  // 0782 · Un negocio en otro estado que su ciudad cobra el impuesto del suyo; sin esa tasa no vende, y aquí se le dice por qué.
+  if (M.estadoFuera && M.items.some((i) => i.sell && !i.hidden && i.sinTasa)) out.push({ type: "note", tone: "warn", icon: "info", t: E2(`Tu dirección está en ${estadoNombre(M.estadoFuera).es}. Todavía no tenemos el impuesto de ese estado para lo marcado «Sin impuesto»: sale en tu página y no se vende en la app hasta que lo pongamos.`, `Your address is in ${estadoNombre(M.estadoFuera).en}. We don’t have that state’s tax yet for what is marked “No tax set”: it shows on your page and isn’t sold in the app until we set it.`) });
   if (M.cfg.pause) out.push({ type: "note", tone: "ink", icon: "clock", t: E2(`Pedidos en línea en pausa hasta ${horaLocal(c, M.cfg.pause)}. Tu menú se sigue viendo.`, `Online orders paused until ${horaLocal(c, M.cfg.pause)}. Your menu still shows.`), cta: E2("Reanudar", "Resume"), onCta: () => c.run(() => menuAjustes(c.d.id, { pause: null }), E2("Recibes pedidos otra vez.", "Taking orders again.")) });
   const V: [string, string, number, string][] = [["items", shop ? E2("Productos", "Products") : E2("Platos", "Items"), M.items.length, shop ? "bag" : "restaurant"], ["cats", shop ? E2("Secciones", "Sections") : E2("Categorías", "Categories"), M.sections.length, "grid"], ["grps", E2("Opciones", "Options"), M.groups.length, "filter"], ["inv", E2("Inventario", "Stock"), nAgo + nOff, "bag"], ["hrs", E2("Horarios", "Hours"), 0, "clock"]];
   out.push({ type: "utabs", wrap: c.desk, items: V.map(([k, l, n, icon]) => ({ l, icon, n: k === "hrs" ? undefined : String(n), warn: k === "inv" && n > 0, on: v === k, onClick: () => c.setUi({ mv: k, msel: null, mAsk: null, mBulk: null, mq: "", mInvAdd: false, mOrd: false, mOrdC: null }) })) });
@@ -136,7 +142,7 @@ export function menuBloques(c: Ctx): Sec {
   return { blocks: [...out, ...body], ed: null };
 }
 
-function horaLocal(c: Ctx, iso: string) {
+export function horaLocal(c: Ctx, iso: string) {
   const d = new Date(iso), h = Number(new Intl.DateTimeFormat("en-US", { timeZone: c.d.hoy.tz, hour: "numeric", hour12: false }).format(d)) % 24, m = Number(new Intl.DateTimeFormat("en-US", { timeZone: c.d.hoy.tz, minute: "numeric" }).format(d));
   const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: c.d.hoy.tz }).format(new Date()), dia = new Intl.DateTimeFormat("en-CA", { timeZone: c.d.hoy.tz }).format(d);
   return dia !== hoy && h === 6 && m === 0 ? c.E2("mañana", "tomorrow") : tl(h * 60 + m);
@@ -146,14 +152,15 @@ function mRow(c: Ctx, M: MenuPanel, i: MItem): Fila {
   const { E2, ui } = c, sel: string[] | null = ui.msel ?? null, on = !!sel && sel.includes(i.id), low = M.cfg.low;
   const offO = i.grp.reduce((a, k) => a + (M.groups.find((g) => g.id === k)?.options.filter((x) => !x.on).length ?? 0), 0);
   const isLow = i.stk !== "none" && !i.ago && low > 0 && i.left <= low;
-  const meta = [i.ago ? agoL(c, i.agoU).toUpperCase() : null, offO ? (offO > 1 ? E2(`${offO} OPCIONES AGOTADAS`, `${offO} OPTIONS OUT`) : E2("1 OPCIÓN AGOTADA", "1 OPTION OUT")) : null,
+  // La etiqueta va corta: en el teléfono, una larga deja el nombre del plato sin ancho. Lo que significa va en su línea de abajo.
+  const meta = [i.ago ? agoL(c, i.agoU).toUpperCase() : null, i.sell && !i.hidden && !i.ago && i.sinTasa ? E2("NO SE VENDE", "NOT SOLD") : null, offO ? (offO > 1 ? E2(`${offO} OPCIONES AGOTADAS`, `${offO} OPTIONS OUT`) : E2("1 OPCIÓN AGOTADA", "1 OPTION OUT")) : null,
     i.stk === "day" && !i.ago && !isLow ? E2(`QUEDAN ${i.left} DE ${i.par}`, `${i.left} OF ${i.par} LEFT`) : null, i.stk === "qty" && !i.ago && !isLow ? E2(`${i.left} EN STOCK`, `${i.left} IN STOCK`) : null,
-    i.avail === "own" ? avL(c, "own", true, i.av) || null : null, i.sell && i.ch.length === 1 ? (i.ch[0] === "pick" ? E2("SOLO PICKUP", "PICKUP ONLY") : E2("SOLO DELIVERY", "DELIVERY ONLY")) : null,
+    i.avail === "own" ? avL(c, "own", true, i.av) || null : null, i.sell && i.ch.length === 1 ? (i.ch[0] === "pick" ? E2("SOLO RECOGER", "PICKUP ONLY") : E2("SOLO DELIVERY", "DELIVERY ONLY")) : null,
     i.maxQ ? E2(`MÁX. ${i.maxQ} POR PEDIDO`, `MAX ${i.maxQ} PER ORDER`) : null,
     i.shop ? skL(c, i.shop.k).toUpperCase() : null, i.shop?.tallas.length ? i.shop.tallas.map((t) => `${t.label} ${t.stock}`).join(" ") : null,
     i.edad ? E2("21+ · SOLO EN LA TIENDA", "21+ · IN STORE ONLY") : i.tienda ? E2("SOLO EN LA TIENDA", "IN STORE ONLY") : null, i.shop?.ebt ? "EBT" : null,
     i.rest && c.d.cat !== "NEG-TIENDA" ? E2("NO VA CON DOORDASH", "NOT BY DOORDASH") : null].filter(Boolean).join(" · ");
-  const tag = i.hidden ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : i.ago ? E2("AGOTADO", "SOLD OUT") : !i.sell ? E2("SOLO CATÁLOGO", "CATALOG ONLY") : i.sinTasa ? E2("SIN IMPUESTO · NO SE VENDE", "NO TAX SET · NOT SOLD") : isLow ? E2(`QUEDAN ${i.left}`, `${i.left} LEFT`) : null;
+  const tag = i.hidden ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : i.ago ? E2("AGOTADO", "SOLD OUT") : !i.sell ? E2("SOLO CATÁLOGO", "CATALOG ONLY") : i.sinTasa ? E2("SIN IMPUESTO", "NO TAX SET") : isLow ? E2(`QUEDAN ${i.left}`, `${i.left} LEFT`) : null;
   const pp = i.hidden ? null : ponPrecioTag(c, M.sug, i.id); // CA-5 · de una plantilla y sin precio: no sale hasta tenerlo
   const o: Fila = { key: i.id, ...img(i), imgW: "56px", t: i.name.es, s: i.desc.es || E2("Sin descripción", "No description"), m: meta || undefined, mFg: i.ago ? "var(--tl-danger)" : undefined, r: `${fp(i.cents)}${porUnidad(E2, i.unit)}`, tag, tone: i.hidden || i.ago || (i.sell && i.sinTasa) ? "danger" : isLow ? "ink" : "neutral", dim: (i.ago || i.hidden) && !sel };
   const fp0 = i.hidden || sel ? null : faltaPermiso(c, i.id); // CA-7a · sin su permiso no sale: lo dice y lleva a Tus licencias
@@ -206,14 +213,14 @@ function bulkB(c: Ctx, M: MenuPanel, vis: MItem[]): Bloque {
   const { E2, ui } = c, sel: string[] = ui.msel ?? [], n = sel.length, mb: string | null = ui.mBulk ?? null;
   const done = (t: string) => () => c.setUi({ msel: [], mBulk: null });
   const lote = (op: string, val: string | undefined, t: string) => c.run(() => platosLote(c.d.id, sel, op, val),
-    // Lo que quedó sin tocar por no tener precio lo dice el servidor (r.fuera, r.aviso): nunca «Listo en todos» si no fue así.
+    // Lo que quedó sin tocar por no tener precio, o por un aviso de derechos de autor, lo dice el servidor (r.fuera, r.aviso): nunca «Listo en todos» si no fue así.
     (r) => (r.fuera ? `${E2(`Listo en ${n - r.fuera}.`, `Done on ${n - r.fuera}.`)} ${E2(r.aviso.es, r.aviso.en)}` : t), done(t));
   const A = (k: string, l: string, icon: string, fn: () => void) => ({ l, icon, on: mb === k, off: !n, onClick: () => { if (n) fn(); } });
   const tog = (k: string) => () => c.setUi({ mBulk: mb === k ? null : k });
   let sub: { l: string; danger?: boolean; onClick: () => void }[] = [], subK = "";
   if (mb === "move") { subK = E2("MOVER A", "MOVE TO"); sub = M.sections.map((s) => ({ l: s.name.es, onClick: () => lote("move", s.id, E2(`${n} movidos a ${s.name.es}.`, `${n} moved to ${s.name.es}.`)) })); }
   if (mb === "price") { subK = E2(`CAMBIAR PRECIO · REDONDEA A ${fp(25)}`, `CHANGE PRICE · ROUNDS TO ${fp(25)}`); sub = [["p5", "+5 %"], ["p10", "+10 %"], ["a50", `+${fp(50)}`], ["a100", "+$1"], ["m100", "−$1"]].map(([k, l]) => ({ l: l!, onClick: () => lote("price", k, E2(`Precio nuevo en ${n} platos. Los pedidos ya hechos no cambian.`, `New price on ${n} items. Orders already placed do not change.`)) })); }
-  if (mb === "ch") { subK = E2("SE PIDEN", "ORDERED"); sub = [["ambos", E2("Delivery y pickup", "Delivery and pickup")], ["pick", E2("Solo pickup", "Pickup only")], ["cat", E2("Solo catálogo", "Catalog only")]].map(([k, l]) => ({ l: l!, onClick: () => lote("ch", k, E2(`Listo: ${l!.toLowerCase()} · ${n} platos.`, `Done: ${l!.toLowerCase()} · ${n} items.`)) })); }
+  if (mb === "ch") { subK = E2("SE PIDEN", "ORDERED"); sub = [["ambos", E2("Delivery y recoger", "Delivery and pickup")], ["pick", E2("Solo recoger", "Pickup only")], ["cat", E2("Solo catálogo", "Catalog only")]].map(([k, l]) => ({ l: l!, onClick: () => lote("ch", k, E2(`Listo: ${l!.toLowerCase()} · ${n} platos.`, `Done: ${l!.toLowerCase()} · ${n} items.`)) })); }
   if (mb === "del") { subK = E2(`¿QUITAR ${n} DEL MENÚ? LOS PEDIDOS YA HECHOS LOS CONSERVAN.`, `REMOVE ${n} FROM THE MENU? PAST ORDERS KEEP THEM.`); sub = [{ l: E2(`Sí, quitar ${n}`, `Yes, remove ${n}`), danger: true, onClick: () => lote("del", undefined, E2(`${n} quitados del menú.`, `${n} removed from the menu.`)) }, { l: E2("Cancelar", "Cancel"), onClick: tog("del") }]; }
   const allOn = vis.length > 0 && vis.every((i) => sel.includes(i.id));
   void done;
@@ -292,6 +299,7 @@ function hrsV(c: Ctx, M: MenuPanel): (Bloque | null)[] {
     { type: "group", k: E2("CUÁNDO SE PIDE", "WHEN PEOPLE CAN ORDER") },
     { type: "rows", items: [{ icon: "clock", t: E2("Tu horario", "Your hours"), s: x && x.on ? E2(`Hoy ${fmtH(x.a)}–${fmtH(x.b)}${x.two ? ` · ${fmtH(x.a2)}–${fmtH(x.b2)}` : ""}`, `Today ${fmtH(x.a)}–${fmtH(x.b)}${x.two ? ` · ${fmtH(x.a2)}–${fmtH(x.b2)}` : ""}`) : E2("Hoy cerrado", "Closed today"), onClick: () => c.go("pag", "hor") }] },
     ch(E2("ÚLTIMO PEDIDO EN LÍNEA", "LAST ONLINE ORDER"), "last", [[0, E2("Hasta que cierras", "Until closing")], [15, E2("15 min antes", "15 min before")], [30, E2("30 min antes", "30 min before")], [45, E2("45 min antes", "45 min before")]], cl != null ? E2(`HOY HASTA ${fmtH(cl - cf.last / 60)}`, `TODAY UNTIL ${fmtH(cl - cf.last / 60)}`) : "")];
+  if (cf.alergias !== null) out.push({ type: "group", k: E2("ALERGIAS", "ALLERGIES") }, ...alergiaAjuste(c, cf.alergias, (v) => c.run(() => menuAjustes(c.d.id, { alergias: v }), v ? E2("Las atiendes: te llegan con el pedido.", "You take them: they arrive with the order.") : E2("No las atiendes: al pagar se le dice al cliente.", "You don’t take them: the client is told at checkout."))));
   const cs = M.sections.filter((s) => s.avail === "own"), is = M.items.filter((i) => i.avail === "own");
   if (cs.length || is.length) out.push({ type: "group", k: E2("CON HORARIO PROPIO", "WITH THEIR OWN HOURS") }, { type: "rows", items: [
     ...cs.map((s): Fila => { const n = M.items.filter((i) => i.sec === s.id).length; return { key: `s${s.id}`, icon: "grid", t: s.name.es, s: `${avL(c, "own", false, s.av)} · ${n === 1 ? E2("1 plato", "1 item") : E2(`${n} platos`, `${n} items`)}`, onClick: () => c.det(`mcat:${s.id}`) }; }),
@@ -378,7 +386,7 @@ function platoDet(c: Ctx, iid: string): Sec {
   const T = it0?.tpl ?? null;
   if (!shop && it0 && nombreUnidad(E2, it0.unit)) out.push({ type: "note", tone: "info", icon: "info", t: deA ? E2("El precio es por libra y se cobra lo que el cliente pide. No se pesa.", "The price is per pound and the customer pays for what they order. It is not weighed.") : it0.unit === "lb" ? E2("El precio es por libra y se pide en libras enteras. No se pesa.", "The price is per pound and it is ordered in whole pounds. It is not weighed.") : E2(`El precio es ${nombreUnidad(E2, it0.unit)}: el cliente elige cuántas.`, `The price is ${nombreUnidad(E2, it0.unit)}: the customer picks how many.`) });
   // Un solo selector de impuesto, nunca los dos: con el catálogo encendido o en lo que salió de un sugerido, qué es (con la tasa de su ciudad); en lo demás, el de siempre.
-  const pct = (n: number) => (es ? `${n} %` : `${n}%`), deSiempre = d.tax === 0 ? E2("Exento", "Exempt") : E2(`Con impuesto · ${pct(M.tasaCiudad)}`, `Taxed · ${pct(M.tasaCiudad)}`);
+  const pct = (n: number | null) => (n === null ? E2("sin tasa todavía", "no rate yet") : es ? `${n} %` : `${n}%`), deSiempre = d.tax === 0 ? E2("Exento", "Exempt") : E2(`Con impuesto · ${pct(M.tasaCiudad)}`, `Taxed · ${pct(M.tasaCiudad)}`);
   // Con la categoría apagada, lo que ya dice qué es se sigue cobrando por eso: se dice, sin un selector que no cambiaría nada.
   if (d.clase && !M.cat && !T) { const N = CLASE_IMPUESTO_NOMBRE[d.clase as ClaseImpuesto], n = E2(N.es, N.en), t = M.tasas[d.clase] ?? null;
     out.push({ type: "note", tone: "info", icon: "info", t: d.clase === "exento" ? E2(`Para el impuesto es «${n}»: no se cobra impuesto.`, `For tax it is “${n}”: no tax is charged.`) : t === null ? E2(`Para el impuesto es «${n}». Todavía no hay tasa para eso en tu ciudad: no se vende en la app.`, `For tax it is “${n}”. There is no rate for that in your city yet: it is not sold in the app.`) : E2(`Para el impuesto es «${n}»: se cobra ${pct(t)}.`, `For tax it is “${n}”: ${pct(t)} is charged.`) });
@@ -450,8 +458,8 @@ function platoDet(c: Ctx, iid: string): Sec {
     out.push({ type: "group", k: tnd ? E2("CÓMO SE COMPRA", "HOW IT IS BOUGHT") : E2("DÓNDE SE PIDE", "WHERE IT IS ORDERED") });
     if (d.rest !== "tabaco") out.push({ type: "rows", items: [{ icon: "bag", t: tnd ? E2("Se aparta en la app", "Can be held in the app") : E2("Se pide en línea", "Ordered online"), s: tnd ? E2("Apagado = sale con su precio y dice «Se compra en la tienda».", "Off = shows with its price and says it is bought in store.") : E2("Apagado = solo catálogo: se ve con su precio, no se pide.", "Off = catalog only: shows with its price, cannot be ordered."), tgOn: d.sell, onTg: () => setF({ sell: !d.sell }) }] });
     if (d.sell && d.rest !== "tabaco" && (!tnd || d.ch.length < 2)) { const tgc = (k: string) => setF({ ch: d.ch.includes(k) ? d.ch.filter((x) => x !== k) : [...d.ch, k] });
-      out.push({ type: "rows", items: [{ icon: "truck", t: "Delivery", s: d.ch.includes("dlv") ? E2("Se lo llevan a casa.", "Brought to their home.") : E2("En tu menú sale «Solo pickup».", "Your menu says “Pickup only”."), tgOn: d.ch.includes("dlv"), onTg: () => tgc("dlv") },
-        { icon: "store", t: "Pickup", s: d.ch.includes("pick") ? E2("Lo recogen en tu local.", "Picked up at your place.") : E2("En tu menú sale «Solo delivery».", "Your menu says “Delivery only”."), tgOn: d.ch.includes("pick"), onTg: () => tgc("pick") }] }); }
+      out.push({ type: "rows", items: [{ icon: "truck", t: "Delivery", s: d.ch.includes("dlv") ? E2("Se lo llevan a casa.", "Brought to their home.") : E2("En tu menú sale «Solo recoger».", "Your menu says “Pickup only”."), tgOn: d.ch.includes("dlv"), onTg: () => tgc("dlv") },
+        { icon: "store", t: E2("Recoger", "Pickup"), s: d.ch.includes("pick") ? E2("Lo recogen en tu local.", "Picked up at your place.") : E2("En tu menú sale «Solo delivery».", "Your menu says “Delivery only”."), tgOn: d.ch.includes("pick"), onTg: () => tgc("pick") }] }); }
     if (d.sell && d.rest !== "tabaco" && !d.ch.length) out.push({ type: "note", tone: "warn", t: E2("Con los dos apagados no se puede pedir. Enciende al menos uno o apaga «Se pide en línea».", "With both off it cannot be ordered. Turn one on or turn off “Ordered online”.") });
     // 9dd-4 (plan doordash-drive.md §5) · Lo que DoorDash no lleva: la clase la revisa el servidor (acciones-menu.ts) y la base (0424); un pedido con este
     // artículo nunca va con DoorDash (driveSePuede). La marca de 21+ de los productos ya cuenta sola.
@@ -481,9 +489,10 @@ function platoDet(c: Ctx, iid: string): Sec {
   const askDel = !isNew && ui.mDel === iid;
   if (askDel) out.push({ type: "note", tone: "danger", icon: "trash", t: E2(`¿Quitar «${it0!.name.es}» del menú? Los pedidos ya hechos lo conservan. Si solo se acabó, mejor márcalo agotado.`, `Remove “${it0!.name.es}” from the menu? Past orders keep it. If it just ran out, mark it sold out instead.`) });
   const extra = isNew ? [] : askDel ? [{ l: E2("Sí, quitar", "Yes, remove"), v: "danger", icon: "trash", onClick: () => { c.setUi({ mDel: null }); c.run(() => platosLote(c.d.id, [iid], "del"), E2("Quitado del menú. Los pedidos ya hechos lo conservan.", "Removed from the menu. Past orders keep it."), back); } }, { l: E2("Cancelar", "Cancel"), v: "soft", onClick: () => c.setUi({ mDel: null }) }]
-    : [{ l: E2("Duplicar", "Duplicate"), onClick: () => c.run(() => platoDuplicar(c.d.id, iid), E2("Copia creada. Cámbiale el nombre y lo que haga falta.", "Copy created. Rename it and change what you need."), (r) => r.id && c.det(`item:${r.id}`)) }, { l: E2("Quitar", "Remove"), icon: "trash", onClick: () => c.setUi({ mDel: iid }) }];
+    : [{ l: E2("Duplicar", "Duplicate"), onClick: () => c.run(() => platoDuplicar(c.d.id, iid), (r) => `${E2("Copia creada. Cámbiale el nombre y lo que haga falta.", "Copy created. Rename it and change what you need.")}${r.aviso ? ` ${E2(r.aviso.es, r.aviso.en)}` : ""}`, (r) => r.id && c.det(`item:${r.id}`)) }, { l: E2("Quitar", "Remove"), icon: "trash", onClick: () => c.setUi({ mDel: iid }) }];
   return { blocks: out, tail: extra.length ? [{ type: "acts", items: extra }] : [],
-    ed: { F, l: isNew ? (shop ? E2("Agregar producto", "Add product") : E2("Agregar al menú", "Add to menu")) : E2("Guardar", "Save"), valid, always: isNew, apply: (x: FPlato) => platoGuardar(c.d.id, iid, { ...x, av: x.av }), onDone: back } };
+    ed: { F, l: isNew ? (shop ? E2("Agregar producto", "Add product") : E2("Agregar al menú", "Add to menu")) : E2("Guardar", "Save"), valid, always: isNew, apply: (x: FPlato) => platoGuardar(c.d.id, iid, { ...x, av: x.av }),
+      toast: (r) => (r.aviso ? `${E2("Guardado.", "Saved.")} ${E2(r.aviso.es, r.aviso.en)}` : E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now")), onDone: back } };
 }
 
 function catDet(c: Ctx, key: string): Sec {

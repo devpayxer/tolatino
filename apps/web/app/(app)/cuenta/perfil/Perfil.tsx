@@ -14,7 +14,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 type P = NonNullable<Awaited<ReturnType<typeof perfilDe>>>;
 const tel = (p: string) => p.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "+1 ($1) $2-$3");
 
-export function Perfil({ p, es, yo }: { p: P; es: boolean; yo: Yo }) {
+export function Perfil({ p, es, yo, drive = false }: { p: P; es: boolean; yo: Yo; drive?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi(), file = useRef<HTMLInputElement>(null);
   const base = { first: p.first ?? "", last: p.last ?? "", nick: p.nick ?? "", email: p.email ?? "" };
@@ -65,8 +65,8 @@ export function Perfil({ p, es, yo }: { p: P; es: boolean; yo: Yo }) {
     s: prueba ? E2("Modo pruebas: el correo no sale. Abre el enlace para confirmarlo.", "Test mode: the email is not sent. Open the link to confirm it.") : E2(`Te mandamos un enlace a ${p.email}. Hasta confirmarlo no te llegan recibos.`, `We send a link to ${p.email}. Until you confirm it you get no receipts.`),
     a: prueba ? E2("Abrir el enlace", "Open the link") : E2("Mandar el enlace", "Send the link"), onA: prueba ? () => router.push(prueba) : verificar });
   B.push({ type: "kv", kw: "120px", rows: [{ k: E2("TELÉFONO", "PHONE"), v: `${tel(p.phone)}${E2(" · verificado", " · verified")}`, l: E2("Cambiar", "Change"), on: () => router.push("/cuenta/perfil/telefono") },
-    { k: E2("MI CIUDAD", "MY CITY"), v: p.ciudad ? `${p.ciudad}, PA` : E2("Sin elegir", "Not chosen"), l: E2("Ver", "View"), on: () => router.push("/cuenta/ajustes/ciudad") }] });
-  B.push({ type: "note", tone: "info", ic: "lock", s: E2("En pedidos y reservaciones el negocio ve tu nombre y, solo mientras dura, tu teléfono.", "On orders and bookings the business sees your name and, only while it lasts, your phone.") });
+    { k: E2("MI CIUDAD", "MY CITY"), v: p.ciudad ? p.ciudad : E2("Sin elegir", "Not chosen"), l: E2("Ver", "View"), on: () => router.push("/cuenta/ajustes/ciudad") }] });
+  B.push({ type: "note", tone: "info", ic: "lock", s: E2("En pedidos y reservaciones el negocio ve tu nombre y, solo mientras dura, tu teléfono.", "On orders and bookings the business sees your name and, only while it lasts, your phone.") + (drive ? ` ${E2("Si DoorDash hace la entrega, recibe tu nombre, teléfono y dirección para llevarla.", "If DoorDash makes the delivery, it receives your name, phone and address to deliver it.")}` : "") });
   B.push({ type: "desk", b: [{ type: "acts", cols: "repeat(2,minmax(0,220px))", btns: [[E2("Guardar cambios", "Save changes"), "primary", "check", guardar, !dirty || busy], ...(dirty ? [[E2("Descartar", "Discard"), "secondary", "close", () => { setF(base); setErr({}); }] as [string, string, string, () => void]] : [])] }] });
   return (
     <>

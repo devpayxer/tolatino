@@ -14,7 +14,7 @@ const casos = [
   [G, M, 'check (cobro_pct = 100)', 'check (cobro_pct between 1 and 100)'],
   [G, M, 'new.modo, new.cobro_pct) is distinct from', 'new.modo) is distinct from'],
   [G, E, 'Math.min(24, x.responderH)', 'x.responderH'],
-  [G, E, 'least(now() + make_interval(hours => $5::int), p.prep) as resp', 'now() + make_interval(hours => $5::int) as resp'],
+  [G, E, '${PLAZO_HORAS("$6::text", "$5", "p.prep")} as resp', '${PLAZO_HORAS("$6::text", "$5", "null::timestamptz")} as resp'],
   // Cancelar: sin candado, el de otro, sin mirar el plazo, fuera de la transacción, otra llave, sin releer; el barrido repite, toca otros pedidos o no corre.
   [G, E, 'where e.operation_id = o.id) for update of o`', 'where e.operation_id = o.id)`'],
   [G, E, 'o.user_id = $2::uuid and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update', '$2::uuid is not null and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update'],
@@ -134,14 +134,14 @@ const casos = [
   [G, PS, 'if (o.enc && o.mode === "delivery" && (paso === "encamino" || paso === "entregado")) {', 'if (false) {'],
   // La dirección antes de aceptar: en el pedido y en la agenda.
   [G, PS, 'o.details?.to?.street && !recorta ?', 'o.details?.to?.street ?'],
-  [G, PS, '&& !recorta ? o.phone', '? o.phone'],
+  [G, PS, 'case when ${VT} then u.phone end as phone', 'u.phone'],
   [G, TP, "o.details->'to'->>'zip' as zip", "o.details->'to'->>'street' as zip"],
   // La base: sin día, sin «Listo», sin cobro, sin prueba, en efectivo, en la puerta, la cuenta borrada.
   [G, MS, "::date < e.fecha then 'dia'", "::date < e.fecha - 30 then 'dia'"],
   [G, MS, "not in ('ready', 'on_the_way') then 'listo'", "not in ('accepted', 'ready', 'on_the_way') then 'listo'"],
   [G, MS, "p.status in ('captured', 'partially_refunded')", "p.status in ('held', 'captured', 'partially_refunded')"],
-  [G, MS, 'if m is not null then raise exception', 'if false then raise exception'],
-  [G, MS, "if new.status = 'done' and not exists (", "if false and not exists ("],
+  [G, 'packages/db/migrations/0858_dd_decidido.sql', 'if m is not null then raise exception', 'if false then raise exception'],
+  [G, 'packages/db/migrations/0858_dd_decidido.sql', "if new.status = 'done' and not exists (", "if false and not exists ("],
   [G, MS, "and o.pay_mode = 'app' ", ''],
   [G, MS, "'drop', '') = 'mano'", "'drop', '') <> ''"],
   [G, MS, "if current_setting('tl.purga', true) = 'si' and encargo_vivo(old.id) then return null; end if;", ''],
@@ -167,7 +167,7 @@ const casos = [
   // dice, el barrido que devuelve el resto y sin permiso.
   [G, NC, 'queda - x.envio - x.propina', 'queda - x.envio'],
   [G, NC, 'm === "enc_no_llevado" ? queda', 'm === "enc_no_llevado" ? x.cobrado'],
-  [G, NE, 'devuelto: p.ref + pend', 'devuelto: p.ref'],
+  [G, NE, 'y.devuelto += q.devuelto;', 'y.devuelto += p.ref;'],
   [G, NE, 'const p = await cuentaDe(c, o0.id, true);', 'const p = await cuentaDe(c, o0.id, false);'],
   [G, NE, 'from operations o where o.id = $1::bigint for update of o`', 'from operations o where o.id = $1::bigint`'],
   [G, NE, 'if (m === "enc_nadie" && !o.empezo) return no(', 'if (false) return no('],
@@ -177,7 +177,7 @@ const casos = [
   [G, NE, 'if (!an.ok) throw new Alto(an.msg);', 'if (!an.ok) return null;'],
   [G, NE, 'Lo dice ${q', 'Cerrado ${q'],
   [G, E, "        and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}\n", ''],
-  [G, AP2, 'if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar', 'if (false) return no("Cerrar'],
+  [G, AP2, 'if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar un encargo', 'if (false) return no("Cerrar un encargo'],
   // A-1 · Lo que no es un encargo: devolver o cobrar de más, sin pruebas (o las de otro), Tiendas, alcohol, DoorDash, el candado de lo de más y los permisos.
   [G, NC, 'if (m === "enc_nadie" && regla === "normal") return 0;', ''],
   [G, NC, 'ESPERA_NADIE_MIN = 5', 'ESPERA_NADIE_MIN = 0'],

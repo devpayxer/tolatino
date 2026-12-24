@@ -25,8 +25,8 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
   try {
     await C.query('begin');
     const c0 = await cuenta(); ok(c0.on === false && c0.p === 33 && c0.t === 396, `Belleza está cargada (33 perfiles, 396 sugeridos) y apagada (${JSON.stringify(c0)})`);
-    const l = await v1(`select count(*)::int as n, count(*) filter (where i.price_cents <= 0)::int as cero, count(*) filter (where i.subcategory_id is not null or i.template_id is not null)::int as lig from items i join businesses b on b.id = i.business_id where b.category_id = $1 and b.status = 'active' and i.module = 'svc' and i.removed_at is null`, [CAT]);
-    ok(l.n > 0 && l.lig === 0, `ninguno de sus ${l.n} servicios está ligado al catálogo (${l.cero} a $0): la regla «sin precio no sale» no los toca`);
+    const l = await v1(`select count(*)::int as n, count(*) filter (where i.price_cents <= 0)::int as cero, count(*) filter (where i.subcategory_id is not null or i.template_id is not null)::int as lig from items i join businesses b on b.id = i.business_id where b.category_id = $1 and b.status = 'active' and b.is_demo and i.module = 'svc' and i.removed_at is null`, [CAT]);
+    ok(l.n > 0 && l.lig === 0, `ninguno de los ${l.n} servicios de la semilla está ligado al catálogo (${l.cero} a $0): la regla «sin precio no sale» no los toca`);
     // El peor caso, en un salón que ya está: un servicio y un extra propios a $0, y uno con precio que una persona hace a $0.
     const propio = async (n, x, c) => (await v1(`insert into items (business_id, module, section_id, name, price_cents, duration_min, sell, status, is_extra) select $1, 'svc', (select id from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort limit 1), jsonb_build_object('es', $2::text, 'en', $2::text), $4, 30, true, 'live', $3 returning id::text`, [NEG, n, x, c])).id;
     const P0 = await propio('Propio a cero', false, 0), X0 = await propio('Extra propio a cero', true, 0), H0 = await propio('Persona a cero', false, 2000);

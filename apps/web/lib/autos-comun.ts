@@ -173,19 +173,24 @@ export type CarroAuto = {
 export type HerrAutos = {
   kind: KindAutos; forzado: boolean; subs: string[]; pro: boolean; carros: CarroAuto[];
   fin: boolean; itin: boolean; noCredit: boolean; itinDown: number; aprBp: number | null; termM: number | null; trade: boolean; casa: boolean; reporta: boolean; garantia: number;
-  fee: number; tags: number; tope: number; taxBp: number | null; lot: number; vendidos30: number; bhphDown: number; bhphWeek: number; bhphMonths: number; lic: string | null;
+  fee: number; tags: number; tope: number; taxBp: number | null; vendidos30: number; bhphDown: number; bhphWeek: number; bhphMonths: number; lic: string | null;
   // 4ie · Horas de prueba de manejo «cualquier carro» (patrón semanal → 14 días adelante) y cuántas siguen abiertas.
   prueba: { pattern: { dow: number; min: number; on: boolean }[]; cupo: number; horas: number };
 };
 
 export function tituloAutos(h: Pick<HerrAutos, "kind">, es: boolean) { return conInventario(h.kind) ? (es ? "Inventario del lote" : "Lot inventory") : es ? "Tu herramienta" : "Your tool"; }
+/* D5 · Lo que la página dice de la garantía sale de los carros que se ven, nunca de una casilla general. */
+export function garantiaLote(L: Pick<CarroAuto, "warranty">[]): "todas" | "algunas" | "ninguna" {
+  const n = L.filter((x) => x.warranty !== "como_esta").length;
+  return n === 0 ? "ninguna" : n === L.length ? "todas" : "algunas";
+}
 const vivos = (h: HerrAutos) => h.carros.filter((x) => visibleCarro(x.status) && x.adm == null);
-/* summary L321: «36 en el lote · 2 vendidos · ITIN desde $1,500 · garantía 3 meses · cargo del dealer $399». */
+/* summary L321: «5 en tu página · 2 vendidos · ITIN desde $1,500 · 3 con garantía · cargo del dealer $399». */
 export function resumenAutos(h: HerrAutos, es: boolean) {
   if (!conInventario(h.kind)) return es ? "Lo tuyo va en Servicios: la gente pide cita o llama" : "Yours goes in Services: people book or call";
-  const n = Math.max(h.lot, vivos(h).length), v = h.vendidos30;
-  return [`${n} ${es ? "en el lote" : "on the lot"}`, v ? (es ? `${v} ${v === 1 ? "vendido" : "vendidos"}` : `${v} sold`) : "",
+  const V = vivos(h), n = V.length, v = h.vendidos30, g = V.filter((x) => x.warranty !== "como_esta").length;
+  return [`${n} ${es ? "en tu página" : "on your page"}`, v ? (es ? `${v} ${v === 1 ? "vendido" : "vendidos"}` : `${v} sold`) : "",
     h.kind === "bhph" ? `${es ? "enganche" : "down"} ${usd(h.bhphDown)} + ${usd(h.bhphWeek)}${es ? "/semana" : "/week"}`
-      : [h.itin ? `ITIN${es ? " desde" : " from"} ${usd(h.itinDown)}` : "", h.garantia ? (es ? `garantía ${h.garantia} meses` : `${h.garantia}-month warranty`) : es ? "como está" : "as is"].filter(Boolean).join(" · "),
+      : [h.itin ? `ITIN${es ? " desde" : " from"} ${usd(h.itinDown)}` : "", g ? (es ? `${g} con garantía` : `${g} with warranty`) : ""].filter(Boolean).join(" · "),
     `${es ? "cargo del dealer" : "dealer fee"} ${usd(h.fee)}`].filter(Boolean).join(" · ");
 }

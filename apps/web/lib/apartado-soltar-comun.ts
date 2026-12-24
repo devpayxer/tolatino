@@ -19,7 +19,7 @@ export const UNIDAD_DUDOSA = "negocio_no_puede";
 
 /* Lo que pasa con el dinero de un plan de pagos soltado: vuelve TODO lo abonado, sin el cargo de cancelación. Lo de la app, a la tarjeta; lo pagado en la tienda,
    en la tienda. Sale siempre de los cobros, nunca de lo que se quiso devolver. */
-export type PlanSoltado = { devuelto: number; camino: number; disputa: number; retenido: number; tienda: number };
+export type PlanSoltado = { devuelto: number; camino: number; disputa: number; banco: number; retenido: number; tienda: number };
 export function dineroPlanSoltado(p: PlanSoltado, para: "cliente" | "tienda", f: (c: number) => string): Bi {
   const T: Bi[] = [], cli = para === "cliente";
   if (p.devuelto) T.push(cli ? { es: `Te devolvimos ${f(p.devuelto)} a tu tarjeta; tu banco lo muestra en 3–5 días hábiles.`, en: `We refunded ${f(p.devuelto)} to your card; your bank shows it in 3–5 business days.` }
@@ -28,6 +28,8 @@ export function dineroPlanSoltado(p: PlanSoltado, para: "cliente" | "tienda", f:
     : { es: `La devolución de ${f(p.camino)} va en camino.`, en: `The ${f(p.camino)} refund is on its way.` });
   if (p.disputa) T.push(cli ? { es: `Los ${f(p.disputa)} que reclamaste a tu banco los decide tu banco.`, en: `The ${f(p.disputa)} you disputed with your bank is decided by your bank.` }
     : { es: `Los ${f(p.disputa)} que reclamó a su banco los decide el banco.`, en: `The ${f(p.disputa)} they disputed is decided by their bank.` });
+  if (p.banco) T.push(cli ? { es: `Tu banco ya te devolvió los ${f(p.banco)} que le reclamaste.`, en: `Your bank already gave you back the ${f(p.banco)} you disputed.` }
+    : { es: `Su banco ya le devolvió los ${f(p.banco)} que reclamó.`, en: `Their bank already gave them back the ${f(p.banco)} they disputed.` });
   if (p.retenido) T.push(cli ? { es: `La retención de ${f(p.retenido)} todavía no se soltó de tu tarjeta: la seguimos soltando sola.`, en: `The ${f(p.retenido)} hold has not come off your card yet: we keep releasing it automatically.` }
     : { es: `La retención de ${f(p.retenido)} todavía no se soltó: se sigue soltando sola.`, en: `The ${f(p.retenido)} hold has not been released yet: it keeps being released automatically.` });
   if (p.tienda) T.push(cli ? { es: `La tienda te devuelve los ${f(p.tienda)} que pagaste allí.`, en: `The store gives you back the ${f(p.tienda)} you paid there.` }

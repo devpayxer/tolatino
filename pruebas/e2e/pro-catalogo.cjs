@@ -38,14 +38,17 @@ async function enLaBase() {
   try {
     await C.query('begin');
     const enciende = (v) => q(`update categories set catalog_on = $2 where id = $1`, [CAT, v]);
-    const T = new Map((await q(`select id::text, subcategory_id || '/' || key as k, svc_kind, status, control, attrs from service_templates where subcategory_id like 'NEG-PRO-%'`)).rows.map((x) => [x.k, x]));
+    const T = new Map((await q(`select id::text, subcategory_id || '/' || key as k, svc_kind, status, control, license_need as need, attrs from service_templates where subcategory_id like 'NEG-PRO-%'`)).rows.map((x) => [x.k, x]));
     const L = [...LISTA.subcategorias.flatMap((s) => [...s.servicios, ...(s.fuera?.apagado_abogado ?? []).map((t) => ({ ...t, ab: 1 }))].map((t) => ({ s, t }))), ...LISTA.apagado_abogado.subcategorias.flatMap((s) => s.servicios.map((t) => ({ s, t: { ...t, ab: 1 } })))];
-    const faltan = L.filter(({ s, t }) => { const x = T.get(`${s.id}/${t.key}`); return !x || x.svc_kind !== t.kind || x.control !== (t.control?.grupo ?? 'normal') || (t.ab && x.control !== 'abogado'); });
+    // 0821 (GK 4) · Lo «normal» de los abogados (01, 04 a 13) pide licencia desde entonces; lo demás, como la lista.
+    const DE_ABOGADO = /^NEG-PRO-(01|0[4-9]|1[0-3])$/, control = (s, t) => { const g = t.control?.grupo ?? 'normal'; return g === 'normal' && !t.ab && DE_ABOGADO.test(s.id) ? 'permiso' : g; };
+    const faltan = L.filter(({ s, t }) => { const x = T.get(`${s.id}/${t.key}`); return !x || x.svc_kind !== t.kind || (t.ab ? x.control !== 'abogado' : x.control !== control(s, t)); });
     const por = (g) => [...T.values()].filter((x) => x.control === g);
-    ok(T.size === 509 && L.length === 509 && !faltan.length && por('normal').length === 408 && por('permiso').length === 9 && por('abogado').length === 92, `509 sugeridos como la lista: 408 normales, 9 con permiso, 92 de abogado${faltan.length ? ` (mal: ${faltan.slice(0, 3).map((x) => x.t.key)})` : ''}`);
-    ok([...por('permiso'), ...por('abogado')].every((x) => x.status === 'off'), 'los 101 regulados nacen apagados');
-    ok(por('normal').every((x) => ['cons', 'fijo', 'hora', 'pct', 'walk', 'cotiza'].includes(x.svc_kind) && !('gov' in (x.attrs ?? {}))), 'solo formas del motor de Profesionales; ningún sugerido trae una tarifa del gobierno');
-    ok(por('normal').every((x) => !x.attrs?.cred || x.svc_kind === 'cons'), '«se descuenta si lo contrata» solo en consultas');
+    ok(T.size === 509 && L.length === 509 && !faltan.length && por('normal').length === 325 && por('permiso').length === 92 && por('abogado').length === 92, `509 sugeridos como la lista: 325 normales, 92 con permiso (83 son de abogados), 92 que revisa un abogado${faltan.length ? ` (mal: ${faltan.slice(0, 3).map((x) => x.t.key)})` : ''}`);
+    const deAb = (x) => /^(inmigracion|abogado)$/.test(x.need ?? ''), pideLic = por('permiso').filter(deAb);
+    ok([...por('permiso').filter((x) => !deAb(x)), ...por('abogado')].every((x) => x.status === 'off') && pideLic.length === 83 && pideLic.every((x) => x.status === 'on'), 'los 101 regulados de la lista nacen apagados; los 83 de abogados siguen encendidos y piden su licencia');
+    ok([...por('normal'), ...pideLic].every((x) => ['cons', 'fijo', 'hora', 'pct', 'walk', 'cotiza'].includes(x.svc_kind) && !('gov' in (x.attrs ?? {}))), 'solo formas del motor de Profesionales; ningún sugerido trae una tarifa del gobierno');
+    ok([...por('normal'), ...pideLic].every((x) => !x.attrs?.cred || x.svc_kind === 'cons'), '«se descuenta si lo contrata» solo en consultas');
 
     const us = (await q(`select id::text from users order by users.created_at, users.id limit 2`)).rows.map((x) => x.id), [dueno, cliente] = us, NEG = 'procat-tx';
     const de = (f) => [...T.entries()].find(([k, x]) => x.control === 'normal' && x.status === 'on' && k.startsWith(f.sub ?? 'NEG-PRO-') && f.t(x));
@@ -54,7 +57,7 @@ async function enLaBase() {
     const ciudad = (await v1(`select city_id as c from businesses where id = $1`, [NEG])).c, yo = (await v1(`select id::text from business_members where business_id = $1`, [NEG])).id;
     const AC = cargarApp('apps/web/lib/onb/alta-catalogo.ts', { 'apps/web/lib/db.ts': DB }), ADB = { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C), ponerAcceso: async () => {} };
     await enciende(true);
-    await conSp(() => AC.altaCatalogo(C, { cat: CAT, negocio: NEG, ciudad, actor: dueno, op: 'local', tpls: [tU.id, tF.id, tC.id, ...por('permiso').concat(por('abogado')).slice(0, 20).map((x) => x.id)], cust: [] }));
+    await conSp(() => AC.altaCatalogo(C, { cat: CAT, negocio: NEG, ciudad, actor: dueno, op: 'local', tpls: [tU.id, tF.id, tC.id, ...por('permiso').filter((x) => x.status === 'off').concat(por('abogado')).slice(0, 20).map((x) => x.id)], cust: [] }));
     const F = (await q(`select id::text, template_id::text as t, section_id::text as sec, price_cents as c, sell, is_free as g, svc_kind as k, svc_attrs as a from items where business_id = $1`, [NEG])).rows, it = (t) => F.find((x) => x.t === t.id);
     ok(F.length === 3 && F.every((x) => x.c === 0 && !x.sell && !x.g), 'el alta crea los tres normales, sin precio y sin vender; nada de lo apagado');
     ok(it(tU).a.u.es === tU.attrs.u.es && it(tC).a.cred === true, 'la unidad y el «se descuenta» viajan con el sugerido');
@@ -87,6 +90,25 @@ async function enLaBase() {
     ok(r.ok && o.t === 0 && o.d === 0 && o.p === 'local' && /Desde \$25 por página/.test(o.details.precio.es) && /From \$25 per page/.test(o.details.precio.en), `pedirlo no cobra nada en la app y la cita dice «Desde $25 por página» (${r.msg?.es ?? 'ok'})`);
     r = await pide(it(tC).id, { nota: 'Es sobre mi contrato', resp: ['dato del caso'] }); o = r.ok ? await op(r.numero) : null;
     ok(r.ok && o.t === 5000 && o.details.cred === true && !o.a && !JSON.stringify(o.details).includes('contrato'), 'la consulta de $50 se paga en la oficina; ni la nota ni respuestas del caso quedan en claro');
+    // PR-2b H1 · Las preguntas del sugerido llegan al pedir; lo que contesta va cifrado con la nota, y se borra con ella.
+    const h0 = hora, pideEn = pide; await conSp(async () => {
+      const I = it(tF).id, QS = [{ es: '¿Ya tienes fecha de audiencia?', en: 'Do you have a hearing date?' }, { es: '¿En qué estado está el caso?', en: 'Which state is the case in?' }], { descifrar } = cargarApp('apps/web/lib/cifrado.ts');
+      await q(`update service_templates set questions = $2::jsonb where id = $1`, [tF.id, JSON.stringify(QS)]);
+      const priv = async (num) => (await v1(`select p.answers_enc as e, p.note_enc as n, o.customer_answers as claro, o.details::text || coalesce(o.customer_note, '') as d, o.id from op_private p join operations o on o.id = p.operation_id where o.number = $1`, [num]));
+      const CS = cargarApp('apps/web/lib/catalogo-sub.ts', { 'apps/web/lib/db.ts': DB }); ok((await CS.askServicio(NEG, I)).preguntas.length === 2, 'la página de pedir recibe las dos preguntas del trámite');
+      hora = 540; const pide = (id, o = {}) => pideEn(id, { i: 5, ...o }); // otro día: aquí se piden muchas
+      let z = await pide(I, { resp: ['El 14 de marzo', 'Ohio', 'una de más'] }); ok(z.ok, 'pide con sus respuestas'); let x = await priv(z.numero); const L = CP.respuestasPro(descifrar(x.e));
+      ok(L.length === 2 && L[0].q.es === QS[0].es && L[0].a === 'El 14 de marzo' && L[1].a === 'Ohio', 'la oficina las lee, cada una con su pregunta; la de más se ignora');
+      ok(!x.claro && !x.d.includes('marzo') && !x.d.includes('Ohio') && !Buffer.from(x.e).toString('utf8').includes('Ohio'), 'en la base van cifradas y en ningún otro sitio de la cita');
+      ok((z = await pide(I)).ok && !(await priv(z.numero)).e, 'sin contestar nada, o desde la app anterior, reserva igual');
+      ok(!(z = await pide(I, { resp: ['llámame al 570 555 0143'] })).ok && /teléfonos/.test(z.msg.es) && !(z = await pide(I, { resp: ['', 'mi número es A123456789'] })).ok && /A-number/.test(z.msg.es), 'ni teléfonos ni números de caso');
+      ok(CP.respuestasPro('no es json').length === 0 && CP.respuestasPro(null).length === 0, 'algo que no se puede leer no rompe la pantalla');
+      await enciende(false); z = await pide(I, { resp: ['El 14 de marzo'] }); ok(z.ok && !(await priv(z.numero)).e, 'con la categoría apagada no se pregunta ni se guarda'); await enciende(true);
+      z = await pide(I, { sit: null, resp: ['El 14 de marzo'] }); x = await priv(z.numero); ok(!x.n && x.e, 'una cita solo con respuestas');
+      const barrido = fs.readFileSync(path.join(ENT.RAIZ, 'apps/web/lib/citas-flujo.ts'), 'utf8').match(/`(update op_private p set note_enc = null[^`]*)`/)[1].replace(/\$\{cfgSql\("(\w+)"\)\}/, "cfg_int('$1')");
+      await q(barrido); ok((await priv(z.numero)).e, 'mientras la cita sigue viva, no se borran'); await q(`update operations set status = 'done', done_at = now() - interval '400 days', updated_at = now() - interval '400 days' where number = $1`, [z.numero]); await q(barrido); ok(!(await priv(z.numero)).e, 'cumplido el plazo, se borran aunque no hubiera nota');
+      throw new Error('deshacer');
+    }).catch((e) => { if (e.message !== 'deshacer') throw e; }); hora = h0;
 
     // Subcategorías con control (0570): quien YA estaba conserva y vende lo suyo; lo nuevo no sale, y nadie agrega de ahí un sugerido.
     { const K = (await q(`select subcategory_id as s, control as c, license_need as l, reason as r from subcategory_controls where subcategory_id like 'NEG-PRO-%' order by 1`)).rows;

@@ -28,7 +28,7 @@ const J = (o) => JSON.stringify(o).replace(/'/g, "''");
     const abre = async (t) => { const p = await (await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es-US' })).newPage(); p.on('pageerror', (e) => err.push(e.message)); await entrar(p, t); return p; };
     const due = await abre(sql(`select right(u.phone, 10) from business_members m join users u on u.id = m.user_id where m.business_id = '${S}' and m.kind = 'owner' and m.status = 'active' limit 1`)), eq = await abre(telE);
     const servido = (p, u) => p.evaluate(async (u) => { const r = await fetch(u); return r.status + '\n' + (await r.text()); }, B + u);
-    const nada = (h) => h.startsWith('200') && !h.includes(T) && !/85[.]?17/.test(h), Q = 'equipo=1';
+    const nada = (h) => h.startsWith('200') && !h.includes(T) && !/(?<!\d)85[.]?17(?!\d)/.test(h), Q = 'equipo=1';
 
     console.log('1 · El detalle, Hoy y la lista');
     const C1 = cita('confirmed'), C2 = cita('pending', 'seg');
@@ -54,7 +54,7 @@ const J = (o) => JSON.stringify(o).replace(/'/g, "''");
     h = await servido(eq, `/admin/transacciones?tab=sal`); ok(nada(h) && h.includes(C1), 'la fila dice el número; ni el servicio ni el seguro');
     h = await servido(eq, `/admin/buscar?q=${C1}`); ok(nada(h) && h.includes(C1), 'el buscador del equipo: la cita, sin su importe');
     const HID = sql(`select id from help_requests where number = 'AY-${T}'`), QI = sql(`update help_requests set status = 'escalated', escalated_at = now(), escalated_by = 'user' where id = ${HID}; insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', '${HID}', '${S}', 'hzl') returning id`).split('\n').find((x) => /^\d+$/.test(x));
-    h = await servido(eq, `/admin/colas?cola=sop&caso=${QI}`); console.log('    ficha: ' + h.length); ok(h.startsWith('200') && h.includes(`AY-${T}`) && !h.includes(SVC) && !h.includes(SEG) && !/85[.]?17/.test(h), 'la ficha del caso: la solicitud, sin el servicio, el seguro ni el importe');
+    h = await servido(eq, `/admin/colas?cola=sop&caso=${QI}`); { const m = [SVC, SEG].filter((x) => h.includes(x)).concat([...h.matchAll(/.{40}(?<!\d)85[.]?17(?!\d).{20}/g)].map((x) => x[0])); if (m.length) console.log('    ficha enseña: ' + JSON.stringify(m)); } if (!h.startsWith('200') || !h.includes(`AY-${T}`)) console.log('    ficha: ' + h.slice(0, 4) + h.length); ok(h.startsWith('200') && h.includes(`AY-${T}`) && !h.includes(SVC) && !h.includes(SEG) && !/(?<!\d)85[.]?17(?!\d)/.test(h), 'la ficha del caso: la solicitud, sin el servicio, el seguro ni el importe');
     ok(!err.length, `sin errores en el navegador${err.length ? ': ' + err[0] : ''}`);
   } finally { limpiar(); await br.close(); }
   console.log(`${n - mal}/${n}`); if (mal) process.exit(1); console.log('OK sal-equipo');

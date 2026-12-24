@@ -81,9 +81,9 @@ await q(`update business_members set chair_deposit_cents = null where business_i
       salud: (s, x = {}) => intenta(D, HORAS, (i, m) => SA.enviarCitaSalud(yo, 'centro-medico-quisqueya', { svc: s, con: 'any', i, m, seg: 'none', para: 'yo', clave: id(), ...x }, E)),
       profesionales: (s, x = {}) => intenta(D, HORAS, (i, m) => PR.enviarCitaPro(yo, 'bufete-almonte', { svc: s, con: 'any', i, m, modo: 'oficina', clave: id(), ...x }, E)),
       fiestas: (s, x = {}) => intenta(D.map((z) => z + 20), [600, 720, 840, 1080], (i, m) => FI.pedirFecha(yo, 'salon-imperial', { svc: s, day: mas(i), m, e: 'quince', g: 40, clave: id(), ...x }, E, null)),
-      transporte: (s, x = {}) => intenta(D.slice(0, 5), HORAS, (i, m) => VJ.reservarViaje(yo, 'van-express-nyc', { svc: s, day: mas(i), m, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, clave: id(), ...x }, E)),
-      noche: (s, x = {}) => intenta(D.slice(0, 6), [540, 570, 600, 630] /* minutos desde el mediodía */, (i, m) => NO.reservarNoche(yo, 'la-terraza-night', { svc: s, noche: mas(i), llega: m, pax: 2, clave: id(), ...x }, E)),
-      educacion: async (s, x = {}) => IN.inscribirme(yo, 'ingles-para-todos', { svc: s, grupo: (await v1(`select id::text from class_groups where item_id = $1::bigint and status = 'open' limit 1`, [s]))?.id, para: 'yo', clave: id(), ...x }, E, null),
+      transporte: (s, x = {}) => intenta(D.slice(0, 5), HORAS, (i, m) => VJ.reservarViaje(yo, 'van-express-nyc', { svc: s, day: mas(i), m, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, clave: id(), visto: { total: 9999999 }, ...x }, E)),
+      noche: (s, x = {}) => intenta(D.slice(0, 6), [540, 570, 600, 630] /* minutos desde el mediodía */, (i, m) => NO.reservarNoche(yo, 'la-terraza-night', { svc: s, noche: mas(i), llega: m, pax: 2, visto: { total: 1e8, deposito: 1e8, cover: 1e8, hr: false }, clave: id(), ...x }, E)),
+      educacion: async (s, x = {}) => IN.inscribirme(yo, 'ingles-para-todos', { svc: s, visto: await require('../lib/visto-insc.cjs')(v1, s), grupo: (await v1(`select id::text from class_groups where item_id = $1::bigint and status = 'open' limit 1`, [s]))?.id, para: 'yo', clave: id(), ...x }, E, null),
     };
 
     console.log('\n1 · Una reserva «Gratis» por motor, en un negocio que retiene');
@@ -168,7 +168,7 @@ await q(`update business_members set chair_deposit_cents = null where business_i
       ok(!r.ok && JSON.stringify(antes) === JSON.stringify(des), `${b}: el editor de otros negocios no escribe en Auto ni Hogar (${r.mensaje?.es ?? r.mensaje})`);
     }
     // Cada forma de GRATIS_K, guardada por el camino del panel (nunca por la base): crear, y volver a guardar con la marca puesta.
-    const { GRATIS_K } = L('oficios-texto'), FORMA = { mesa: { pax: 6, tables: 4, dep: 0 }, lista: { until: 600 }, asiento: { sal: [8], pax: 14, to: { es: 'Nueva York', en: 'New York' } }, priv: { pax: 4 }, curso: { sem: 8, horas: 40, dep: 0, plan_n: 0 } };
+    const { GRATIS_K } = L('oficios-texto'), FORMA = { mesa: { pax: 6, tables: 4, dep: 0 }, lista: { until: 600 }, asiento: { sal: [8], pax: 14, to: { es: 'Nueva York', en: 'New York' } }, priv: { pax: 4 }, caja: { st: 'NY' }, curso: { sem: 8, horas: 40, dep: 0, plan_n: 0 } };
     const NEGK = { gen: bel, auto: 'taller-hermanos-pena', hogar: 'hermanos-diaz-multiservicios', salud: 'centro-medico-quisqueya', pro: 'bufete-almonte', fiesta: 'salon-imperial', trans: 'van-express-nyc', noche: 'la-terraza-night', edu: 'ingles-para-todos', ninos: 'guarderia-mis-angelitos', dep: 'power-gym-hzl', fe: 'parroquia-san-gabriel', bell: bel };
     ok(Object.keys(GRATIS_K).sort().join() === Object.keys(NEGK).sort().join(), 'la prueba cubre todos los motores de GRATIS_K');
     const malas = []; let formas = 0;

@@ -79,6 +79,7 @@ async function inscribir(p, neg, svc, o = {}) {
   ok(sql(`select count(*) from plan_terms t join operations o on o.id = t.operation_id where o.number = '${I1}' and jsonb_array_length(t.schedule) = 3 and t.total_cents = 18500`) === '1', 'plan por escrito: 3 pagos que suman el resto ($185)');
   await cli.getByText('PENDIENTE').first().waitFor(); await cli.screenshot({ path: OUT + 'e4e-pend-m.png', fullPage: true });
   await edu.goto(`${B}/panel/${EDU}/hoy`); await edu.getByText(/INSCRIPCIONES QUE ESPERAN TU RESPUESTA/).first().waitFor(); ok(true, 'Hoy: la inscripción espera respuesta');
+  ok(/ESPERAN TU RESPUESTA\s*[1-9]/.test(await edu.locator('main, body').first().innerText()) && !(await edu.getByText('Nada pendiente', { exact: true }).count()), 'CAT-15 · la cifra de Hoy la cuenta y no dice «Nada pendiente»');
   await edu.goto(`${B}/panel/${EDU}/hoy?det=insc:${I1}`); await edu.getByText('PLAN DE PAGOS · POR ESCRITO · SE PAGA EN TU LUGAR').first().waitFor();
   await edu.screenshot({ path: OUT + 'e4e-panel-det-m.png', fullPage: true });
   await clic(detalleOPagina(edu).getByRole('button', { name: 'Confirmar', exact: true }));
@@ -94,6 +95,10 @@ async function inscribir(p, neg, svc, o = {}) {
   ok(!!(await vis(cli.getByText(/Todavía no empieza: es gratis\. Pedimos la devolución de \$55 a tu tarjeta/))), 'la hoja dice la regla real (antes de empezar) y lo que se pedirá, nunca «te devolvemos» antes de actuar');
   await clic(cli.getByRole('button', { name: 'Sí, cancelar' }));
   ok(await espera(() => st(I1) === 'cancelled' && pay(I1) === 'refunded:5500:5500' && booked(G1) === 0), 'cancelar antes de empezar → devolución completa y el cupo vuelve');
+  // ND-1 · Cancelada: la pantalla ya no dice lo que «queda por pagar» en la escuela.
+  await cli.goto(`${B}/insc/${I1}`); await cli.getByText('CANCELADA', { exact: true }).first().waitFor();
+  { const t = await cli.locator('body').innerText(); ok(!/El resto|el primer día|EN LA ESCUELA|Pago [2-9]/.test(t) && /Pago 1 [^\n]*\s+\$63 · PAGADO/.test(t), 'ND-1 · cancelada: ni el resto ni las cuotas sin pagar salen como pendientes; la que ya pagó allá se queda a la vista'); }
+  await cli.screenshot({ path: OUT + 'e4e-insc-cancelada-m.png', fullPage: true });
 
   // 2 · No hay cupo → se libera todo.
   const I2 = await inscribir(cli, EDU, CIU);
@@ -170,6 +175,7 @@ async function inscribir(p, neg, svc, o = {}) {
   ok(await espera(() => st(M1) === 'confirmed:cancel_req'), 'la baja queda pedida con fecha y hora');
   await cli.getByText('CANCELACIÓN PEDIDA').first().waitFor(); await cli.screenshot({ path: OUT + 'e4e-baja-m.png', fullPage: true });
   await gym.goto(`${B}/panel/${GYM}/hoy`); await gym.getByText(/CANCELACIONES DE MEMBRESÍA PEDIDAS/).first().waitFor();
+  ok(/ESPERAN TU RESPUESTA\s*[1-9]/.test(await gym.locator('main, body').first().innerText()) && !(await gym.getByText('Nada pendiente', { exact: true }).count()), 'CAT-15 · la cifra de Hoy la cuenta y no dice «Nada pendiente»');
   await gym.goto(`${B}/panel/${GYM}/hoy?det=insc:${M1}`); await clic(detalleOPagina(gym).getByRole('button', { name: 'Confirmar la cancelación' }));
   ok(await espera(() => st(M1) === 'cancelled' && sql(`select count(*) from notifications where ref_id = '${M1}' and tpl = 'insc_cancelada'`) === '1'), 'el gimnasio confirma → CANCELADA y le llega la constancia');
   // A las 72 h sin confirmar, queda sola.
