@@ -1111,7 +1111,7 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | — | — | No |
 | BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | — | — | No |
 | BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | Sí, en copia local de 129e7e7ca; falta servirse |
-| POR-10 | «No llegó» en las demás citas: no avisa al cliente y le dice «Cita terminada» | Servicios, con S-104 | — | — | No |
+| POR-10 | «No llegó» en las demás citas: no avisa al cliente y le dice «Cita terminada» | Servicios | En el 5b | Paquete 5b | Salud, sí, en copia local; falta servirse. Noche, por código |
 | HGR-3 | La visita sin cargo aceptada no se puede reservar | Auto y Hogar; en planes, Hogar 2 | — | — | No |
 | HGR-1, 2, 34, 35, 36, 37 y 41 | Dinero, en privado | Repartidos por la coordinación | — | — | No |
 | AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | 129e7e7ca | — | Sí, en copia local de 129e7e7ca; falta servirse |
@@ -1186,3 +1186,5 @@ De Fiestas FI-1a pasa lo demás que se miró: la política antes de la tarjeta, 
 **BEL-7 y HGR-44, arreglados:** alta de una barbería (teléfono ES) y de una plomería (computadora EN) con el catálogo de su categoría apagado. Lo que tiene precio sale en la ficha y se puede reservar; lo que no, queda en el panel con «Pon el precio». Los negocios dados de alta antes no se rellenan solos: `scripts/alta/que-les-falta.sql` los lista.
 
 **HGR-45, arreglado:** un negocio de Hogar que va a domicilio ya no se publica sin su punto en el mapa: vuelve a la dirección y dice qué revisar. En esta copia no hay mapa cargado, así que el punto se puso a mano para terminar el alta.
+
+**POR-10, arreglado en Salud:** C-4833 en `centro-medico-quisqueya`, teléfono ES. El cliente recibe «Marcaron que no llegaste a tu cita…», su página dice «No llegaste» y no le pide reseña. En Noche el aviso está en el código (`lib/noche-reservas.ts:465`), sin repetirlo en pantalla. Queda, y ya no frena: en la visita de un inmueble y la prueba de manejo la página lo dice bien, pero no llega aviso (`lib/visitas-inm.ts:451`).
