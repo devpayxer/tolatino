@@ -35,7 +35,7 @@ export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: s
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [hoja, setHoja] = useState<string | null>(null);
-  const [segHoja, setSegHoja] = useState(false);
+  const [segHoja, setSegHoja] = useState<boolean | "form">(false); // "form" = abre ya en el formulario
   const [tmp, setTmp] = useState<Seg | null>(null); // «solo esta visita» (sin cuenta)
   const [sel, setSel] = useState<string | null>(null);
   if (!sp) return null;
@@ -63,7 +63,7 @@ export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: s
     : !sp.h.nuevos ? (conSeg ? E2("Por ahora solo atiende a sus pacientes: si ya eres paciente, pide tu cita aquí.", "For now it only sees its own patients: if you already are one, request your visit here.") : E2("Por ahora solo atiende a sus clientes: si ya lo eres, pide tu cita aquí.", "For now it only sees its own customers: if you already are one, request your visit here."))
       : conSeg ? E2(`Booking es una solicitud: ${sitio} revisa tu seguro y confirma la hora.`, `Booking is a request: ${sitio} checks your insurance and confirms the time.`) : E2(`Booking es una solicitud: ${sitio} confirma la hora.`, `Booking is a request: ${sitio} confirms the time.`)]);
   const insL = sp.h.ins.map((k) => { const c = sp.cat.find((z) => z.key === k); return c ? nm(c.name).replace(/ \(.*\)$/, "") : k; });
-  const sinL = !sp.h.sin ? E2("No atienden", "Not seen") : sp.h.cash ? usd(sp.h.cash) : E2("Pregunta el precio", "Ask the price");
+  const sinL = !sp.h.sin ? E2("Solo con seguro", "Insurance only") : sp.h.cash ? usd(sp.h.cash) : E2("Pregunta el precio", "Ask the price");
   const riel = [soloSinCita || sp.espera ? { k: E2("SIN CITA AHORA", "WALK-IN NOW"), v: sp.espera ? E2(`Espera ~${sp.espera.min} min`, `~${sp.espera.min} min wait`) : E2("Llega y te atienden", "Walk in") } : { k: E2("SEGUROS", "INSURANCE"), v: `${sp.h.ins.length}` },
     { k: E2("SEGUROS", "INSURANCE"), v: insL.slice(0, 2).join(" · ") || "—" },
     medico && tg("medesp") ? { k: E2("IDIOMA", "LANGUAGE"), v: E2("El médico habla español", "Doctor speaks Spanish") } : { k: E2("SIN SEGURO", "UNINSURED"), v: sinL }];
@@ -214,7 +214,7 @@ export function SaHoja({ v }: { v: Sa }) {
 /* «Tu seguro» (segVals): lista (EN TU CUENTA / SOLO ESTA VISITA) o formulario. */
 export function SaSeguro({ v }: { v: Sa }) {
   const { sp, E2, es } = v;
-  const [modo, setModo] = useState<"list" | "form">(v.segs.length ? "list" : "form");
+  const [modo, setModo] = useState<"list" | "form">(v.segs.length && v.segHoja !== "form" ? "list" : "form");
   const [f, setF] = useState({ kind: "", plan: "", num: "", para: "yo" });
   const [err, setErr] = useState(""), [busy, start] = useTransition();
   const viva = useRef(true); useEffect(() => { viva.current = true; return () => { viva.current = false; }; }, []);
