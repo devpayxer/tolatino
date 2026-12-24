@@ -31,19 +31,32 @@ Detalles que el plan no traía:
 | 1 | Por mes o por semana, el grupo sigue abierto hasta que la escuela lo cierra. Lo decide la base | migración 0961, `edu.ts` | hecho |
 | 2 | La semana de campamento termina a los 7 días; en otra clase por semana la escuela elige «Solo esa semana» | 0961, `edu.ts`, `panel/Edu.tsx` | hecho |
 | 3 | Reparación única: se reabre lo que cerró el barrido, no lo que cerró la escuela. Quien entró sin grupo pasa al suyo si cabe; si no, queda marcado y conserva su sitio | 0961 | hecho |
-| 4 | El barrido no toca un grupo que sigue; una semana con fecha termina también sus inscripciones | `inscripciones.ts` | falta |
-| 4b | Se puede entrar en un grupo que sigue y ya empezó: hoy `grupos()` lo esconde desde el día siguiente. «El grupo no abre» y «Empezó» no salen en un grupo que ya va en marcha | `inscripciones.ts:87`, `panel/Inscripciones.tsx:74-78` | falta |
+| 4 | El barrido no toca un grupo que sigue; una semana con fecha termina también sus inscripciones | `inscripciones.ts` | hecho |
+| 4b | Se puede entrar en un grupo que sigue y ya empezó: hoy `grupos()` lo esconde desde el día siguiente. «El grupo no abre» y «Empezó» no salen en un grupo que ya va en marcha | `inscripciones.ts:87`, `panel/Inscripciones.tsx:74-78` | hecho |
 | 5 | El tope vale siempre: si el servicio tuvo grupos y todos cerraron, no se entra sin grupo | `inscripciones.ts` | falta |
-| 6 | «Cerrar este grupo»: avisa a cuántos alcanza y termina a sus inscritos en la misma transacción. Cerrar a nuevas inscripciones sin terminar a nadie es otra cosa: cupos en 0 | `inscripciones.ts`, `panel/Inscripciones.tsx` | falta |
-| 7 | Terminar a una sola persona de mes o semana | `inscripciones.ts`, panel | falta |
+| 6 | «Cerrar este grupo»: avisa a cuántos alcanza y termina a sus inscritos en la misma transacción. Cerrar a nuevas inscripciones sin terminar a nadie es otra cosa: cupos en 0 | `inscripciones.ts`, `panel/Inscripciones.tsx` | hecho |
+| 7 | Terminar a una sola persona de mes o semana | `inscripciones.ts`, panel | hecho |
 | 8 | La escuela ve a quien quedó sin grupo y lo pone en uno | panel | falta |
 | 9 | D1: «se cobró» solo si se cobró; si falla, lo saben la persona y la escuela | `inscripciones.ts` | falta |
-| 10 | D2: si la matrícula cambió mientras llenaba el formulario, se enseña la nueva antes de retener | `inscripciones.ts` | falta |
-| 11 | D4: si cancela la escuela con el curso empezado, puede devolver todo o una parte, nunca menos de lo que toca | `inscripciones.ts` | falta |
-| 11c | CAT-15 (carril Revisión): «Esperan 0» con inscripciones por contestar, y la fecha dos veces en la inscripción; mirar también una parroquia | Hoy del panel, `inscripciones.ts:900` | falta |
+| 10 | D2: si la matrícula cambió mientras llenaba el formulario, se enseña la nueva antes de retener | `inscripciones.ts` | hecho |
+| 11 | D4: si cancela la escuela con el curso empezado, puede devolver todo o una parte, nunca menos de lo que toca | `inscripciones.ts` | pasa a Cu-5, con la regla de retiro |
+| 11c | CAT-15 (carril Revisión): «Esperan 0» con inscripciones por contestar, y la fecha dos veces en la inscripción; mirar también una parroquia | Hoy del panel, `inscripciones.ts:900` | hecho; falta probar una parroquia |
 | 12 | D8: el Super Admin separa el precio del curso de lo que pasó por la app | Super Admin | hecho |
 
 Cerrar un grupo de Niños pone en marcha el plazo para borrar los datos del niño: solo pasa cuando la inscripción termina de verdad. Se conservan las comprobaciones de
 licencia vigente al responder y al enviar.
 
 **Orden de salida:** 1, 2 y 3 no salen sin 4b y 6: nadie podría entrar en un grupo ya empezado y la escuela no podría cerrarlo con inscritos.
+
+## Relevo (24 dic)
+
+Todo está en `claude/carril-cursos`, que trae S-36 (carril Pendientes) y FI-1a hasta 1593b99ed (carril Fiestas). Nada de esto está en `main`.
+
+- **Hecho:** Cu-1a filas 1 a 4b, 6, 7, 10 y 12, y Seguridad S-50, S-62, S-48 (solo Inscripciones) y S-46 (Inscripciones, primera mitad).
+- **Falta de Cu-1a:** filas 5, 8 y 9, y probar CAT-15 en una parroquia.
+- **Falta de S-46:** cancelar lo pendiente cuando se oculta por seguridad. Espera la pieza común de Planes (`lib/frenar.ts`).
+- **Falta juntar:** S-51 (Niños y Deporte) y S-42 en Inscripciones; S-70, cuando Servicios tenga la función común.
+- **Sin correr:** la verificación completa del CI y los 9 dispositivos.
+- **Rojos conocidos:** `repartoAsignado` y `dirigidaEnPartes` (los regenera Integración) y `loQueCuelgaClasificado` (`fiesta_dia`, de Fiestas). Por esos tres, las suites «al revés» terminan con «limpios después: NO», aunque cazan todos sus casos.
+- **Orden de subida:** detrás de S-36.
+- **Pruebas nuevas:** cursos-grupo-sigue, cancelar-pide-cobros, cancelar-cobros-pantalla, insc-lo-que-vio, insc-oculto. **«Al revés» nuevos:** alrevesCancelarPideCobros, alrevesCancelarInscLoQueVio, alrevesInscOculto.
